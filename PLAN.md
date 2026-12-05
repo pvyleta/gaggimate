@@ -72,17 +72,27 @@ board or a purchase), **A** = an agent can do it from the repo.
 - [x] A: Fork `jniebuhr/gaggimate` to the owner's account, shallow clone, branch
   `gaggiuino-v3-port`, `upstream` remote. (D-06)
 - [x] A: Add LEDGER.md, PLAN.md, HANDOVER.md at the repo root.
-- [ ] O: Decide where the working copy lives. It is currently inside a OneDrive
-  folder, which will sync `.pio/` build output and `node_modules/`. Moving it out
-  is recommended.
-- [ ] A: Install PlatformIO (CLI or the VS Code extension).
-- [ ] A: Build the stock `controller` env (`pio run -e controller`) as a baseline.
-- [ ] A: Build the stock `display-headless-8m` env as a baseline. The display
-  envs run `scripts/embed_webui_pre.py`, which stubs an empty web bundle if
-  `scripts/build_webui.sh` has not been run (see the comment in `platformio.ini`).
+- [x] O: Move the working copy out of the OneDrive-synced Documents folder (it
+  would have synced `.pio/` build output and `node_modules/`). Done 2026-12-05:
+  it now lives in `%USERPROFILE%\pvyleta\gaggimate`.
+- [x] A: Install PlatformIO Core (`python -m pip install --user platformio`;
+  invoke it as `python -m platformio`, it is not on PATH).
+- [x] A: Build the stock `controller` env as a baseline
+  (`python -m platformio run -e controller`). SUCCESS on 2026-12-05 at `459b16f`:
+  flash 735,153 B (22.0% of the 3,342,336 B app partition), RAM 61,812 B (18.9%).
+  The first run took about 31 minutes, almost all package downloads; it also
+  pip-installed `grpcio` and `grpcio-tools` into the user's Python for nanopb.
+- [x] A: Build the stock `display-headless-8m` env as a baseline. SUCCESS on
+  2026-12-05: flash 2,283,173 B (68.3% of the same app partition), RAM 82,652 B
+  (25.2%), 3 min 49 s with the toolchains already cached. The display envs run
+  `scripts/embed_webui_pre.py`, which stubs an empty web bundle if
+  `scripts/build_webui.sh` has not been run (see the comment in `platformio.ini`),
+  so this flash figure is **without the real web UI**. Re-measure after
+  `scripts/build_webui.sh` before trusting the headroom.
 - [ ] A: `git fetch --unshallow` if history is needed (large: roughly 955 MB).
 
-Gate: both stock envs build on this machine.
+Gate: both stock envs build on this machine. **Passed 2026-12-05.** (`git fetch
+--unshallow` is still open and optional.)
 
 ### Phase 1: Verify the hardware on the real board (no firmware)
 

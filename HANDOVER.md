@@ -23,14 +23,14 @@ built or tested, and a few hardware facts still need checking on the real board
 | Item | State |
 |---|---|
 | Fork | `gaggimate` under the owner's GitHub account (see `git remote -v`), **public**, forked from `jniebuhr/gaggimate` |
-| Local clone | `rebench\gaggimate` under the owner's Documents folder, which is OneDrive-synced. Shallow (depth 1). |
+| Local clone | `%USERPROFILE%\pvyleta\gaggimate` (outside OneDrive; moved there on 2026-12-05). Shallow (depth 1). |
 | Remotes | `origin` = the fork, `upstream` = `jniebuhr/gaggimate` |
 | Branch | `gaggiuino-v3-port`, created from `master` at `459b16f` |
 | Added files | `LEDGER.md`, `PLAN.md`, `HANDOVER.md` at the repo root. No other file changed. |
-| Commits | **None.** The three files are untracked. Nothing has been pushed. |
-| Git identity | Not configured in this clone (`user.name` and `user.email` are unset). Ask the owner which identity to use before committing. |
+| Commits | `9b4a5ed` (the three docs) is on `origin/gaggiuino-v3-port`. Check `git status` for anything newer; later doc edits are committed only when the owner says so. |
+| Git identity | Repo-local: the owner's name and their GitHub noreply address (the GitHub private-email setting rejects pushes with a real address). Not set globally. |
 | Firmware changes | **None yet.** The plan has draft snippets only (PLAN.md phase 3). |
-| Builds | **None run.** PlatformIO has not been installed or invoked. |
+| Builds | PlatformIO Core is installed (`python -m platformio`). The stock `controller` and `display-headless-8m` envs both build (2026-12-05, see PLAN phase 0 for sizes). No modified firmware has been built yet. |
 
 Because the fork is public, anything committed and pushed is public. Ask before
 pushing.
@@ -86,16 +86,14 @@ These will bite if ignored. Details and mitigations are in LEDGER section 8.
 
 For an agent working in the repo (no hardware needed):
 
-1. Ask the owner whether to commit and push these three files. If yes: set the
-   git identity they choose, commit on `gaggiuino-v3-port`, push to `origin`.
-2. Install PlatformIO and run the baseline builds (PLAN phase 0). Report any
-   build problem before changing code.
-3. Implement the PLAN phase 3 drafts (config, registration, env) behind the
+1. (Done: docs committed and pushed as `9b4a5ed`; PlatformIO installed; both stock
+   baseline builds pass.) Ask the owner before committing or pushing anything new.
+2. Implement the PLAN phase 3 drafts (config, registration, env) behind the
    `GAGGIUINO_V3` build flag and make `pio run -e controller-gaggiuino-v3` pass.
    Run `pio test -e native`.
-4. Decide with the owner how to treat the ADC (chip swap versus patch) before
+3. Decide with the owner how to treat the ADC (chip swap versus patch) before
    touching `ADSAdc`.
-5. When the owner picks a display panel (Q-03), get the vendor schematic and start
+4. When the owner picks a display panel (Q-03), get the vendor schematic and start
    the driver (PLAN phase 6).
 
 For the owner (needs the board):
@@ -187,8 +185,13 @@ references in LEDGER section 4 (`ControllerConfig.h`, `GaggiMateController.cpp`,
 - Python on this Windows console defaulted to cp1252 and crashed on some
   characters in fetched HTML. Use `sys.stdout.reconfigure(encoding="utf-8")`, and
   note that `python -I` ignores `PYTHONIOENCODING`.
-- The working copy sits in a OneDrive folder. PlatformIO's `.pio/` and the web UI's
-  `node_modules/` will be synced unless the folder moves or is excluded.
+- The working copy started in a OneDrive folder and was moved out. `mv` failed with
+  "Device or resource busy" while the session's working directory was the clone
+  itself; it worked after the session directory changed. There is no pre-existing
+  `pvyleta` folder on this machine (the owner's request named one), so
+  `%USERPROFILE%\pvyleta\` was created. Move it if they meant somewhere else.
+- PlatformIO is not on PATH. Run it as `python -m platformio` (set `PYTHONUTF8=1` on
+  Windows to avoid cp1252 console errors).
 - `docs.gaggimate.eu/docs/sourcing` is a 404; the pages are `sourcing-pcb`, `pinout`,
   `flashing`.
 - `core.autocrlf` is `true` on this machine. The repo's `.editorconfig` wants LF.

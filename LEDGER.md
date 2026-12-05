@@ -247,7 +247,7 @@ I2C1, the second I2C port (PB10, PB3), SPI MOSI (PA7), J27 UART1.
 | D-03 | 2026-12-05 | Approach: replace the BlackPill with an ESP32-S3 adapter running the GaggiMate controller firmware, and add a separate ESP32-S3 touch display on J1. | Assistant (recommended) | Proposed, not yet confirmed by the owner |
 | D-04 | 2026-12-05 | Rejected for now: porting the controller firmware to STM32 (depends on `esp_timer`, FreeRTOS, `Wire1.begin(sda, scl)`, NimBLE, ESP OTA). | Assistant | Proposed |
 | D-05 | 2026-12-05 | Display direction: a square 480x480 capacitive panel so the UI stays unchanged. | Assistant (recommended) | Proposed |
-| D-06 | 2026-12-05 | Fork of `jniebuhr/gaggimate` created under the owner's GitHub account (public), shallow clone, working branch `gaggiuino-v3-port`, `upstream` remote kept. Docs added at the repo root. Nothing committed or pushed yet. | Owner (asked), Assistant (did) | Done, uncommitted |
+| D-06 | 2026-12-05 | Fork of `jniebuhr/gaggimate` created under the owner's GitHub account (public), shallow clone, working branch `gaggiuino-v3-port`, `upstream` remote kept. Docs added at the repo root, committed as `9b4a5ed` and pushed to the fork branch. | Owner (asked), Assistant (did) | Done |
 
 ## 10. Open questions
 
