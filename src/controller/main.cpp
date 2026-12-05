@@ -15,7 +15,7 @@ static void controllerTask(void *) {
     // 5 s boot grace and the hardware check fit well inside 12 s even at the slow end of the LSI clock's 17 to 47 kHz.
     IWatchdog.begin(12000000);
     controller.setup();
-    // Spike placeholder: it only proves the loop task is still iterating. A real design must also check that the heater,
+    // Placeholder: it only proves the loop task is still iterating. A real design must also check that the heater,
     // thermocouple and pump tasks are alive. 4 s nominal is 2.7 s at the fast end of the LSI range, still >> the 250 ms pass.
     IWatchdog.set(4000000);
     for (;;) {

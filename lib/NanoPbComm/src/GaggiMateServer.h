@@ -5,7 +5,7 @@
 #include "GaggiMateComm.h"
 #include "LinkSelector.h"
 #ifdef GM_NO_BLE
-#include <NoBleServerTransport.h> // STM32 spike: no radio, a link that never connects
+#include <NoBleServerTransport.h> // STM32 port: no radio, a link that never connects
 #else
 #include "ble/BleServerTransport.h"
 #endif

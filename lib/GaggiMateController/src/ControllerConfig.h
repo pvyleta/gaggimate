@@ -304,17 +304,15 @@ const ControllerConfig GM_MAX_REV10 = {.name = "GaggiMate Max Rev 1.x",
                                        .ntcTiming = {{{}, {}, {100, 1120.355f}, {100, 1120.355f}}}};
 
 #ifdef GAGGIUINO_V3
-// Gaggiuino GaggiaBoard V3 with an ESP32-S3 adapter in the BlackPill socket.
-// Not a GaggiMate PCB: it only exists when the controller is built with -DGAGGIUINO_V3, and then
-// detectBoard() uses it directly with no autodetect. The guard matters: a namespace-scope const
-// holding a std::string is constructed at boot even if unused, so an unguarded copy would change
-// every stock binary.
-// The GPIOs deliberately equal GM_PRO_REV_11, so the adapter reproduces that board's pin map.
-// The comments name the BlackPill net each GPIO stands for. The pin map comes from the Eagle
-// file and is not yet checked on the real board.
-#ifdef GM_PLATFORM_STM32
-// The same board with its own STM32F411 BlackPill in the socket (STM32 spike, env:controller-stm32-blackpill). Pins are
-// STM32duino pin names for the BlackPill, from ADAPTER.md section 2 (the Eagle schematic, not yet checked on the board).
+// Gaggiuino GaggiaBoard V3 with its own STM32F411 BlackPill in the socket (env:controller-stm32-blackpill, STM32-PORT.md).
+// Not a GaggiMate PCB: it only exists when the controller is built with -DGAGGIUINO_V3, and then detectBoard() uses it
+// directly with no autodetect. The guard matters: a namespace-scope const holding a std::string is constructed at boot even
+// if unused, so an unguarded copy would change every stock binary.
+// Pins are STM32duino pin names, which are the V3 net names. They come from the Eagle schematic (LEDGER section 2) and agree
+// with the legacy Gaggiuino pindef.h (LEDGER L-040); they are not yet checked on the board.
+#ifndef GM_PLATFORM_STM32
+#error "GAGGIUINO_V3 is the STM32 BlackPill build: use env:controller-stm32-blackpill"
+#endif
 const ControllerConfig GAGGIUINO_V3_STM32 = {.name = "Gaggiuino PCB v3 (STM32F411 BlackPill)",
                                              .autodetectValue = 7, // unused, this build skips detection
                                              .heaterPin = PA15,    // J9 SSR1
@@ -350,43 +348,6 @@ const ControllerConfig GAGGIUINO_V3_STM32 = {.name = "Gaggiuino PCB v3 (STM32F41
                                              .adcRates = {500, 0, 0, 0},
                                              .pressureControlRate = PressureControlRate::Hz60};
 #define GAGGIUINO_V3_CONFIG GAGGIUINO_V3_STM32
-#else
-const ControllerConfig GAGGIUINO_V3_ESP = {.name = "Gaggiuino PCB v3 (ESP32-S3 adapter)",
-                                           .autodetectValue = 7, // unused, this build skips detection
-                                           .heaterPin = 14,      // PA15, J9 SSR1
-                                           .altPin = 47,         // PA8, J9 SSR2
-                                           .altOn = 1,
-                                           .pumpPin = 9,       // PA1, optotriac and triac
-                                           .pumpSensePin = 21, // PA0, zero-cross
-                                           .pumpOn = 1,
-                                           .valvePin = 10, // PC13, valve SSR
-                                           .valveOn = 1,
-                                           .pressureScl = 41,    // PB6
-                                           .pressureSda = 42,    // PB7
-                                           .maxSckPin = 6,       // PA5
-                                           .maxCsPin = 7,        // PA6
-                                           .maxMisoPin = 4,      // PB4
-                                           .brewButtonPin = 38,  // PC14
-                                           .steamButtonPin = 48, // PC15
-                                           .scaleClkPin = 17,    // PB0
-                                           .scaleDat0Pin = 18,   // PB8
-                                           .scaleDat1Pin = 39,   // PB9
-                                           .sunriseSclPin = 0,   // disabled: GPIO43/44 carry the display UART below
-                                           .sunriseSdaPin = 0,   // disabled
-                                           .ext1Pin = 1,         // PA9, J27 UART1 TX: keep J27 empty (see ADAPTER.md)
-                                           .ext2Pin = 2,         // PA10, J27 UART1 RX: keep J27 empty
-                                           .ext3Pin = 8,         // PB15, J5 pin 2: keep J5 empty
-                                           .ext4Pin = 44,        // PA3 via J1: UART RX from the display (U0RXD pad)
-                                           .ext5Pin = 43,        // PA2 via J1: UART TX to the display (U0TXD pad)
-                                           .capabilites =
-                                               {
-                                                   .dimming = true,
-                                                   .pressure = true,
-                                               },
-                                           .adcRates = {500, 0, 0, 0}, // lower this if the I2C bus is marginal
-                                           .pressureControlRate = PressureControlRate::Hz60};
-#define GAGGIUINO_V3_CONFIG GAGGIUINO_V3_ESP
-#endif // GM_PLATFORM_STM32
 #endif // GAGGIUINO_V3
 
 #endif // CONTROLLERCONFIG_H

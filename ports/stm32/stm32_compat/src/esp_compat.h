@@ -1,5 +1,5 @@
 #pragma once
-// STM32 spike: force-included (-include) into every C++ translation unit of env:controller-stm32-blackpill.
+// STM32 port: force-included (-include) into every C++ translation unit of env:controller-stm32-blackpill.
 //
 // The controller sources were written for Arduino-ESP32 / ESP-IDF, where <Arduino.h> drags in the log macros and
 // ESP-IDF FreeRTOS. This header supplies the subset they use, so the sources can stay as close to stock as possible.

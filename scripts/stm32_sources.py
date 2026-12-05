@@ -1,4 +1,4 @@
-"""Source selection and shim injection for the STM32 controller spike (env:controller-stm32-blackpill).
+"""Source selection and shim injection for the STM32 controller port (env:controller-stm32-blackpill).
 
 1. Drop the ESP-only translation units. The controller env pulls in NanoPbComm as one library; its BLE transports
    (NimBLE), display-side client and UART OTA sender have no use on the STM32, and several do not compile there.

@@ -1,5 +1,5 @@
 #pragma once
-// STM32 spike: Arduino-ESP32's Update (OTA) stand-in. There is no second flash bank on the F411 and no bootloader here,
+// STM32 port: Arduino-ESP32's Update (OTA) stand-in. There is no second flash bank on the F411 and no bootloader here,
 // so every update is refused. Flash the controller over USB DFU or ST-Link instead.
 #include <cstddef>
 #include <cstdint>

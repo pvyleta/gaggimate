@@ -1,4 +1,4 @@
-// STM32 spike: out-of-line parts of esp_compat.h. Untested on hardware.
+// STM32 port: out-of-line parts of esp_compat.h. Untested on hardware.
 #include "esp_compat.h"
 
 GmEsp ESP;

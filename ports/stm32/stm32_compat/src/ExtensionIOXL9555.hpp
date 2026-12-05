@@ -1,5 +1,5 @@
 #pragma once
-// STM32 spike: SensorLib is not built for the STM32 (it is in lib_ignore). The controller only uses the XL9555 I2C
+// STM32 port: SensorLib is not built for the STM32 (it is in lib_ignore). The controller only uses the XL9555 I2C
 // address range from this header, to probe for the gear pump add-on. No I/O expander class here.
 #include <cstdint>
 

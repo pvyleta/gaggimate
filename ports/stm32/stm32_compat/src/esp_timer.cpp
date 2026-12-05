@@ -1,4 +1,4 @@
-// STM32 spike: esp_timer on a STM32duino HardwareTimer plus a service task. Untested on hardware.
+// STM32 port: esp_timer on a STM32duino HardwareTimer plus a service task. Untested on hardware.
 //
 // ESP-IDF's esp_timer (ESP_TIMER_TASK dispatch) runs callbacks on a task, microseconds after they are due. The
 // controller uses it for the ADS ADC schedule: one-shots of about 100 us to 1.4 ms, restarted from the ADC task.

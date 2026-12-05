@@ -1,5 +1,5 @@
 #pragma once
-// STM32 spike: the slice of ESP-IDF's esp_timer the controller uses (ADSAdc one-shots, esp_timer_get_time).
+// STM32 port: the slice of ESP-IDF's esp_timer the controller uses (ADSAdc one-shots, esp_timer_get_time).
 // Callbacks run on a service task, like ESP_TIMER_TASK. Untested on hardware.
 #include <cstdint>
 

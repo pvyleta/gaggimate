@@ -1,5 +1,5 @@
 #pragma once
-// STM32 spike: Arduino-ESP32's Preferences (NVS) stand-in. RAM only: nothing survives a reset.
+// STM32 port: Arduino-ESP32's Preferences (NVS) stand-in. RAM only: nothing survives a reset.
 //
 // The controller stores one blob ("machine-hw"/"config") and only for dual boiler machines, so a Gaggiuino v3 build never
 // writes it. A persistent version belongs in the flash-emulated EEPROM; note that an F411 flash sector erase stalls the

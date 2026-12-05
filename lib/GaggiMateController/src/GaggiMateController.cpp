@@ -476,8 +476,8 @@ void GaggiMateController::registerBoardConfig(ControllerConfig config) { configs
 
 void GaggiMateController::detectBoard() {
 #ifdef GAGGIUINO_V3
-    // Fixed hardware: the ESP32-S3 adapter in the Gaggiuino PCB v3 socket carries no ID divider, so GPIO40 and
-    // GPIO11 are not used. Instead of reading an ID, confirm that the peripherals this config expects answer on
+    // Fixed hardware: the Gaggiuino PCB v3 has no GaggiMate ID divider, so the ID pins are not used. Instead of
+    // reading an ID, confirm that the peripherals this config expects answer on
     // their pins (GaggiuinoV3Check.cpp). No output pin has been configured at this point, so a failed check
     // leaves heater, pump and valve inert, the same as the stock detection failure below.
     _config = GAGGIUINO_V3_CONFIG;
@@ -537,7 +537,7 @@ void GaggiMateController::updateDualBoilerOutputs(unsigned long now) {
 
 void GaggiMateController::detectAddon() {
 #ifdef GM_PLATFORM_STM32
-    // STM32 spike: the Gaggiuino v3 has no add-on port, and TwoWire::begin(sda, scl, clock) is an ESP32 signature.
+    // STM32 port: the Gaggiuino v3 has no add-on port, and TwoWire::begin(sda, scl, clock) is an ESP32 signature.
     return;
 #else
     const bool sharedAdcBus = (_config.capabilites.pressure || _config.capabilites.dualBoiler) &&

@@ -1,5 +1,5 @@
 #pragma once
-// STM32 spike: GaggiMateServer builds a BLE transport next to the UART one. The F411 has no radio, so this stands in for
+// STM32 port: GaggiMateServer builds a BLE transport next to the UART one. The F411 has no radio, so this stands in for
 // BleServerTransport with the same calls and a link that is never up. LinkSelector then always carries the UART session.
 #include <Arduino.h>
 #include <Transport.h>
