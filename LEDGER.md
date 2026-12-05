@@ -1,0 +1,274 @@
+# LEDGER: GaggiMate on the Gaggiuino PCB v3
+
+Evidence, decisions and open risks for porting GaggiMate onto the Gaggiuino
+GaggiaBoard V3 hardware. Companion files: [PLAN.md](PLAN.md) (what to do) and
+[HANDOVER.md](HANDOVER.md) (where things stand, how to continue).
+
+As of: 2026-12-05. Branch: `gaggiuino-v3-port`. Nothing in this file has been
+tested on real hardware.
+
+## How to read this ledger
+
+Every claim carries a status:
+
+| Status | Meaning |
+|---|---|
+| **VERIFIED** | Read directly from a primary source (file at a pinned commit) during this research. |
+| **DERIVED** | Computed or inferred from VERIFIED facts. The reasoning is stated. Re-check before relying on it. |
+| **UNVERIFIED** | Came from a web-search snippet, memory, or a guess. Treat as a lead only. |
+| **BENCH** | Can only be settled with the physical board, a multimeter or a logic analyser. |
+
+Source paths are `repo:path@sha7`. Pinned commits are in the next section.
+
+## 1. Pinned sources
+
+| Short name | Repo and ref | SHA | Licence | Used for |
+|---|---|---|---|---|
+| `gm` | `jniebuhr/gaggimate` @ `master` | `459b16f` (2026-11-23) | CC BY-NC-SA 4.0 (stated in `README.md`; GitHub API reports none) | Firmware, pin tables, display drivers |
+| `ch` | `banoz/CoffeeHat` @ `HEAD` | `47d08f2` (2025-10-02) | CC0-1.0 (GitHub API) | GaggiaBoard V3 README and Eagle schematic |
+| `gg-legacy` | `Zer0-bit/gaggiuino` @ `release/stm32-blackpill` | `bddc57a` (2024-09-28) | Not read on this branch (it has a `LICENSE` file; the `main` one is CC BY-NC 4.0) | Legacy STM32 firmware: pins, ADC class, zero-cross edge |
+| `gg-main` | `Zer0-bit/gaggiuino` @ `main` | `6d5594e` (2025-04-18) | CC BY-NC 4.0 (`LICENSE`) | Confirms what the main branch contains |
+
+Web pages (`docs.gaggimate.eu`, Waveshare, ESPHome) were read on 2026-12-05 and
+are not pinned. Search-engine snippets are marked UNVERIFIED throughout.
+
+Not read: `gaggimate/parts` (GaggiMate's hardware files, referenced from
+`gm:README.md`), the GaggiaBoard V3.1 and V4 schematics, the official Gaggiuino
+documentation site, and any Waveshare or Guition datasheet.
+
+## 2. Gaggiuino GaggiaBoard V3 (the hardware being reused)
+
+### 2.1 Identity and revision
+
+| ID | Fact | Status | Source |
+|---|---|---|---|
+| L-001 | The V3 schematic has a `BLACKPILL` part (U1) in a socket, not an onboard STM32. The PCBWay listing also asks for two 1x20 2.54 mm female headers for U1. | VERIFIED (schematic), UNVERIFIED (PCBWay) | `ch:Hardware/GaggiaBoard_V3/EAGLE/GaggiaBoard_V3.sch` |
+| L-002 | Community listings say PCB v3.1 and v4 have the STM32 soldered on and are not drop-in with v3. The V4 README mentions USB-C (J15) and SWD (J27). | UNVERIFIED (listings), VERIFIED (V4 README) | `ch:Hardware/GaggiaBoard_V4/README.md` |
+| L-003 | The owner confirmed (2026-12-05) their board is the socketed-BlackPill v3. | VERIFIED (user statement) | Conversation |
+| L-004 | The V3 README is marked "WIP". The real board may differ from the Eagle file in small ways. | VERIFIED | `ch:Hardware/GaggiaBoard_V3/README.md` |
+
+### 2.2 Parts on the board
+
+| ID | Fact | Status | Source |
+|---|---|---|---|
+| L-010 | U1 BlackPill (STM32F411), U2 MAX31855K thermocouple amplifier, U4 ADC drawn as `ADC_ADS1015`, U5 TXS0102 level shifter, IC1 LD117AS33 (3.3 V regulator), PSU1 IRM-10-5 (AC-DC 5 V module). | VERIFIED | `ch:...GaggiaBoard_V3.sch` parts list |
+| L-011 | Pump drive: OK2 MOC3021M optotriac into TR1 Z0107MN triac, snubber R13 (220 R) + C5 (10 nF). Optotriac LED is fed from PA1 through R1 (470 R). | VERIFIED | `.sch` nets `N$39`, `N$8`, `N$9`, `PUMP_P` |
+| L-012 | Valve drive: PC13 to R4 (10 k) to a T1/T2 NPN pair to the input LED of K1 (AQH-type AC SSR). K1 switches `AC_P` to J13 pin 1. | VERIFIED | `.sch` nets `PC13`, `N$14`, `N$12`, `N$11`, `N$13`, `3WAY` |
+| L-013 | SSR outputs (J9): PA15 and PA8 each go through a 10 k base resistor (R34, R33) into a dual NPN (Q12), which pulls the gates of a dual P-FET (Q11) low. Q11 switches 5 V to J9 pins 2 and 3 (pin 1 is GND). The gates have 120 k pull-ups to 5 V (R31, R32). | VERIFIED | `.sch` nets `N$46`..`N$49`, `N$10`, `N$6` |
+| L-014 | The README maps PA15 to SSR1 and PA8 to SSR2. Which of J9 pins 2 and 3 is which was not resolved from the netlist. | VERIFIED (README), UNVERIFIED (pin order) | `ch:...V3/README.md` |
+| L-015 | Zero-cross detector: mains through two 220 k resistors (R20, R21) into bridge B1, then (through R15 and transistor Q10) the LED of optocoupler OK1. OK1's output goes to PA0 with a 10 k pull-up (R14) to 3.3 V. The pulse polarity was not worked out from the netlist. | VERIFIED (topology), BENCH (polarity) | `.sch` nets `AC_P`, `AC_N`, `N$36`, `N$37`, `N$44`, `N$45`, `N$7`, `PA0` |
+| L-016 | ADC: ADDR tied to GND (address 0x48). AIN1 to AIN3 tied to GND. AIN0 is the pressure input from J6 pin 3, with no divider. VDD is 5 V. | VERIFIED | `.sch` nets `GND`, `PRESSURE`, `5V` |
+| L-017 | I2C1 (PB6 SCL, PB7 SDA) has 10 k pull-ups to 3.3 V (R23, R24), a Qwiic connector (J2) on the 3.3 V side, and a TXS0102 translating to the 5 V side where the ADC sits. | VERIFIED | `.sch` nets `I2C1_SCL`, `I2C1_SDA`, `N$22`, `N$38` |
+| L-018 | MAX31855: VCC 3.3 V, CS = PA6, SCK = PA5, MISO = PB4. Thermocouple connector J4: pin 1 = T-, pin 2 = T+ (each through a ferrite bead). | VERIFIED | `.sch` nets `SPI1_*`, `PA6`, `N$3`, `N$4`, `N$26`, `N$5` |
+| L-019 | Nets that only reach BlackPill pins (spare): PB1, PB5, PB12, PB13, PB14, PA4 (SPI1_NSS), PA7 (SPI1_MOSI), PB10 and PB3 (I2C2). PA11 and PA12 have no net in V3. | VERIFIED | `.sch` nets list |
+
+### 2.3 Connectors
+
+| Connector | Pins (as drawn) | Status |
+|---|---|---|
+| J1 (JST, 4 pin) | 1 = 5 V, 2 = UART2_RX (PA3), 3 = UART2_TX (PA2), 4 = GND. Intended for the Nextion. | VERIFIED |
+| J2 (Qwiic) | 1 = GND, 2 = 3.3 V, 3 = SDA, 4 = SCL (I2C1). | VERIFIED |
+| J4 (3.5 mm) | 1 = T-, 2 = T+. | VERIFIED |
+| J5 (JST, 2 pin) | 1 = GND, 2 = PB15. | VERIFIED |
+| J6 (JST, 3 pin) | 1 = 5 V, 2 = GND, 3 = pressure signal to ADC AIN0. | VERIFIED |
+| J7 (JST, 3 pin) | 1 = GND, 2 = PC15 (steam), 3 = PC14 (brew). | VERIFIED |
+| J8 (JST, 5 pin) | 1 = PB8, 2 = PB0, 3 = GND, 4 = 5 V, 5 = PB9. Scale CLK is PB0. | VERIFIED |
+| J9 (JST, 3 pin) | 1 = GND, 2 and 3 = switched 5 V (SSR outputs). | VERIFIED |
+| J10, J11 | Mains in. | VERIFIED |
+| J12, J13 | Pump and 3-way valve (mains side). | VERIFIED |
+| J27 (JST, 6 pin) | 1 = 3.3 V, 2 = UART1_RX (PA10), 3 = UART1_TX (PA9), 4 = GND, 5 = NRST, 6 = BOOT1 (PB2). | VERIFIED |
+
+### 2.4 BlackPill header map
+
+From the `BLACKPILL` device in the schematic library. `P1` is one 1x20 header,
+`P2` the other. The numbers match the usual WeAct BlackPill pinout. The
+physical socket spacing was not measured.
+
+| Header | Pins 1 to 20 |
+|---|---|
+| P1 | 1 PB12, 2 PB13, 3 PB14, 4 PB15, 5 PA8, 6 PA9, 7 PA10, 8 PA11, 9 PA12, 10 PA15, 11 PB3, 12 PB4, 13 PB5, 14 PB6, 15 PB7, 16 PB8, 17 PB9, 18 5V, 19 GND, 20 3V3 |
+| P2 | 1 5V, 2 GND, 3 3V3, 4 PB10, 5 PB2, 6 PB1, 7 PB0, 8 PA7, 9 PA6, 10 PA5, 11 PA4, 12 PA3, 13 PA2, 14 PA1, 15 PA0, 16 NRST, 17 PC15, 18 PC14, 19 PC13, 20 VB |
+
+Status: VERIFIED against the schematic. BENCH check against the physical board
+is still required.
+
+### 2.5 Power and isolation
+
+| ID | Fact | Status | Source |
+|---|---|---|---|
+| L-030 | 5 V comes from PSU1 (IRM-10-5). IC1 (LD117AS33, 800 mA class) makes the 3.3 V rail. The BlackPill's own 3V3 header pins are wired to that same rail. | VERIFIED | `.sch` nets `3V3`, `5V` |
+| L-031 | The mains-referenced circuits (zero-cross, pump triac, valve SSR) reach the MCU side through optocouplers (OK1, OK2) or an SSR (K1). The IRM-10-5 is believed to be an isolated module. | VERIFIED (optocouplers), UNVERIFIED (PSU isolation: check the datasheet) | `.sch` parts list |
+| L-032 | Heater, steam and valve outputs default to off when their MCU pin floats: PA15, PA8 and PC13 have 3.3 kohm pull-downs (R6, R7, R9) and the P-FET gates are pulled up. PA1 (pump) has no pull-down. | VERIFIED | `.sch` nets `PA15`, `PA8`, `PC13`, `PA1` |
+
+## 3. Legacy Gaggiuino firmware (what the board was designed to run)
+
+| ID | Fact | Status | Source |
+|---|---|---|---|
+| L-040 | Pins: ZC PA0, dimmer PA1, heater relay PA15, brew PC14, steam PC15, valve PC13, thermocouple SPI PA5/PB4/PA6, HX711 PB0/PB8/PB9, Nextion on USART2, ESP on USART1. | VERIFIED | `gg-legacy:src/pindef.h` |
+| L-041 | The `SINGLE_BOARD` build instantiates `ADS1015 ADS(0x48)`. Other builds use `ADS1115`. So the V3 board is expected to carry an ADS1015. | VERIFIED | `gg-legacy:src/peripherals/pressure_sensor.cpp:9-13` |
+| L-042 | Zero-cross edge is `FALLING`. Pump uses `PSM pump(zcPin, dimmerPin, 100, FALLING, 1, 6)`. | VERIFIED | `gg-legacy:src/peripherals/pump.h:8`, `pump.cpp:8` |
+| L-043 | The `main` branch of the Gaggiuino repo holds only `README.md`, `LICENSE`, CI config and a logo. It points to Releases for binaries and to the legacy branch for source. | VERIFIED | `gg-main` tree (12 entries) |
+| L-044 | A Hackaday article says the newest Gaggiuino has no public source. Consistent with L-043 but not independently checked. | UNVERIFIED | Search snippet |
+
+## 4. GaggiMate (the firmware being ported)
+
+### 4.1 Architecture
+
+| ID | Fact | Status | Source |
+|---|---|---|---|
+| L-100 | Two separate firmwares: controller (`src/controller`, `lib/GaggiMateController`) on the PCB and display (`src/display`) on the screen unit. Both target ESP32-S3. | VERIFIED | `gm:platformio.ini:114-125`, `CONTRIBUTING.md` |
+| L-101 | The controller drives heater, pump, valve and sensors, and holds the safety logic (thermal runaway shutoff). The display holds UI, Wi-Fi, profiles, web UI, MQTT, HomeKit and shot history. | VERIFIED | `CONTRIBUTING.md`, `src/display/plugins/` listing |
+| L-102 | Controller-to-display transport is BLE or a wired UART. The UART link is preferred when both are up. Frames are COBS-framed with CRC-16. The controller can be updated over the UART. | VERIFIED | `gm:lib/NanoPbComm/src/uart/README.md` |
+| L-103 | The controller enables the UART with `enableUart(ext4Pin, ext5Pin)`. By the UART README, ext4 is RX and ext5 is TX. | VERIFIED | `gm:lib/GaggiMateController/src/GaggiMateController.cpp:182` |
+| L-104 | `display-headless` builds the display firmware without UI for a `seeed_xiao_esp32s3`. | VERIFIED | `gm:platformio.ini:100-112` |
+| L-105 | The controller board definition is ESP32-S3, `qio_opi` memory, 8 MB flash. That matches an ESP32-S3 N8R8 module, which the docs name. | VERIFIED | `gm:boards/Gaggimate-Controller.json`, docs sourcing and flashing pages |
+| L-106 | The docs say the web flasher only supports the suggested parts, and other setups need a PlatformIO build flashed over USB. | VERIFIED | `docs.gaggimate.eu/docs/flashing` |
+
+### 4.2 Board selection
+
+| ID | Fact | Status | Source |
+|---|---|---|---|
+| L-110 | Each hardware variant is a `ControllerConfig` struct of GPIO numbers and capability flags. | VERIFIED | `gm:lib/GaggiMateController/src/ControllerConfig.h` |
+| L-111 | IDs in use: 0 Standard 1.x, 1 Standard 2.x, 2 Pro 1.0, 3 Pro Lego, 4 Pro 1.1, 5 Max 1.x, 6 Standard 3.x. ID 7 and up are free. | VERIFIED | `ControllerConfig.h:75-266` |
+| L-112 | Detection: GPIO40 is driven high, GPIO11 is read with `analogReadMilliVolts`, and `boardId = round(mV / 100 - 0.5)`. That means ID 4 covers 400 to 499 mV. Three tries, then `ESP.restart()` forever. A board with no matching config reboot-loops. | VERIFIED | `GaggiMateController.h:28-29`, `GaggiMateController.cpp:472-496` |
+| L-113 | `registerBoardConfig(ControllerConfig)` exists and appends to the list. `src/controller/main.cpp` only calls `controller.setup()`, so a call added before `setup()` would register a custom board. | VERIFIED (method), DERIVED (usage) | `GaggiMateController.h:37`, `.cpp:470`, `src/controller/main.cpp` |
+
+### 4.3 The Pro Rev 1.1 pin set (the target for the adapter)
+
+From `gm:ControllerConfig.h:200-233` (`GM_PRO_REV_11`). VERIFIED.
+
+| Function | GPIO |
+|---|---|
+| heaterPin | 14 |
+| altPin | 47 (SimpleRelay, used when the board is not dual boiler; `GaggiMateController.cpp:100`) |
+| pumpPin / pumpSensePin (zero-cross) | 9 / 21 |
+| valvePin | 10 |
+| pressureScl / pressureSda | 41 / 42 |
+| maxSckPin / maxCsPin / maxMisoPin | 6 / 7 / 4 |
+| brewButtonPin / steamButtonPin | 38 / 48 |
+| scaleClkPin / scaleDat0Pin / scaleDat1Pin | 17 / 18 / 39 |
+| sunriseSclPin / sunriseSdaPin | 44 / 43 (UART0 pins; not needed on V3) |
+| ext1..ext5 | 1, 2, 8, 12, 13 (ext4 = 12 = UART RX, ext5 = 13 = UART TX) |
+| capabilities | dimming and pressure |
+| adcRates | `{500, 0, 0, 0}` samples per second on channel 0 |
+
+None of these GPIOs is in the 33 to 37 range that octal-PSRAM modules reserve.
+DERIVED from the pin list and the N8R8 module family.
+
+### 4.4 Drivers and libraries that matter for the port
+
+| ID | Fact | Status | Source |
+|---|---|---|---|
+| L-120 | The pressure ADC driver hardcodes `ADS1115(0x48, &Wire1)`, gain index 0 (+/-6.144 V), data rate code 7 (860 SPS), single-shot mode, a 400 kHz I2C clock, a total rate budget of 570 SPS, and 16-bit scaling (`ADC_STEP = 6.144 / 32767`). | VERIFIED | `gm:.../peripherals/ADSAdc.cpp:13-26`, `ADSAdc.h:13-17` |
+| L-121 | The library list uses `robtillaart/ADS1X15` (which has both ADS1015 and ADS1115 classes), `robtillaart/MAX31855`, a GaggiMate fork of the PSM library, `NayrodPID`, nanopb and NimBLE. | VERIFIED | `gm:lib/GaggiMateController/library.json` |
+| L-122 | Dimmed pump: `_psm(sense_pin, ssr_pin, 100, FALLING, 1, 4)`. Same edge as Gaggiuino (L-042). The last argument differs (4 versus 6). | VERIFIED | `gm:.../peripherals/DimmedPump.cpp:7` |
+| L-123 | Thermocouple (MAX31855 over SPI), brew and steam inputs, and the dual-HX711 scale (CLK plus two data lines) exist in GaggiMate with the same shape as on V3. | VERIFIED | `ControllerConfig.h`, `peripherals/` listing |
+| L-124 | GaggiMate's documented pressure transducer is 0 to 1.6 MPa, 5 V supply, 0.5 to 4.5 V output. Gaggiuino's transducer range was not checked. The scale is configurable (`PressureSensor::setScale`). | VERIFIED (GaggiMate), UNVERIFIED (Gaggiuino) | `docs.gaggimate.eu/docs/sourcing-pcb`, `PressureSensor.cpp` |
+
+## 5. Display
+
+| ID | Fact | Status | Source |
+|---|---|---|---|
+| L-200 | Supported panels in the display firmware: LilyGo T-RGB 2.1" (round, 480x480), a Waveshare 480x480 RGB driver with a TCA9554 I/O expander, and three AMOLED variants, all configured 466x466. No rectangular panel driver exists. | VERIFIED | `gm:src/display/drivers/`, `AmoledDisplay/pin_config.h:38-93`, `Waveshare/utilities.h:5-6` |
+| L-201 | The UI is generated with EEZ Studio for 480x480. `screens.c` has repeated `lv_obj_set_size(obj, 480, 480)` and 23 lines mentioning 480. | VERIFIED | `gm:src/display/ui/default/eez/screens.c` |
+| L-202 | The Waveshare driver's target board is not named in the code. The pin set looks like the Waveshare ESP32-S3-Touch-LCD-2.1 (round). | UNVERIFIED | `gm:src/display/drivers/Waveshare/utilities.h` |
+| L-203 | Display stack: LVGL 8.4.0, GFX Library for Arduino 1.5.9, SensorLib 0.2.3 (touch controllers), ESP32 Arduino core via `espressif32@6.12.0`. | VERIFIED | `gm:platformio.ini:16, 94-96` |
+| L-204 | Driver selection happens in `Controller::setupPanel()`. It tries a result cached in NVS (`panel` prefs) first, then probes in order: LilyGo (`isCompatible()` reads `LILYGO_DETECT_PIN = 8`), AMOLED (probes I2C devices for three variants), Waveshare. If none match it prints "No compatible display driver found" and reboots. `gaugeSetpointsInside` is set per panel type. A new panel needs a new `Driver` subclass, a new `PANEL_*` value and one more branch in both places. | VERIFIED | `gm:src/display/core/Controller.cpp:197-250`, `LilyGoDriver.cpp:8-9`, `AmoledDisplayDriver.cpp:25-36`, `Driver.h` |
+| L-205 | Candidate square 480x480 touch boards (all UNVERIFIED, from search snippets): Waveshare ESP32-S3-Touch-LCD-4 (IPS, capacitive touch on I2C GPIO7/GPIO15, I/O expander on GPIO8/9, 16 MB flash, 8 MB PSRAM, hardware V3.0 and V4.0 exist) and Guition ESP32-S3-4848S040 (ST7701S RGB panel with 3-wire SPI init, GT911 touch, sold with revision differences). | UNVERIFIED | Waveshare wiki, ESPHome devices page |
+| L-206 | A square 480x480 panel keeps the UI unchanged. A wide panel such as 800x480 would need the EEZ project redone. | DERIVED from L-201 | |
+
+## 6. Gap analysis: V3 versus GaggiMate Pro
+
+| Area | V3 | GaggiMate | Gap |
+|---|---|---|---|
+| MCU | STM32F411 BlackPill (no radio) | ESP32-S3 (Wi-Fi, BLE) | Swap MCU through the socket (adapter). |
+| Thermocouple | MAX31855K, SPI1 | MAX31855, SPI | None beyond pin mapping. |
+| Pressure ADC | ADS1015 (L-041), 5 V, 0x48 | ADS1115 hardcoded (L-120) | Replace the chip or patch the driver. |
+| Pump | Optotriac + triac, zero-cross, FALLING | PSM dimming, zero-cross, FALLING | Tune the PSM timing argument. |
+| Heater | 5 V SSR output on PA15 | `heaterPin` to SSR | Pin mapping only. |
+| Valve | AQH SSR on PC13 | `valvePin` | Pin mapping only. |
+| Scale | Dual HX711, **5 V supply** on J8 | Dual HX711, 3.3 V GPIO | Level shift or run the HX711 at 3.3 V. |
+| Switches | PC14, PC15 dry contacts, no external pull-ups | `brewButtonPin`, `steamButtonPin` | Use internal pull-ups (check in code). |
+| Display link | J1 UART2 (5 V, TX, RX, GND) | `enableUart(ext4, ext5)` | Wire J1 to the display ESP32. |
+| Board detect | n/a | Divider on GPIO11 / GPIO40 | Add a divider, or patch detection. |
+| Display | Nextion | Round 480x480 or 466x466 | New driver for a square 480x480 panel. |
+
+## 7. Adapter pin map (proposed)
+
+Reuses the Pro Rev 1.1 GPIOs so existing code paths and pin choices carry over.
+DERIVED from sections 2.4 and 4.3. BENCH check against the physical board
+before building the adapter.
+
+| Signal | V3 net | BlackPill header pin | ESP32-S3 GPIO |
+|---|---|---|---|
+| Heater SSR1 | PA15 | P1 10 | 14 |
+| SSR2 ("alt" relay, role to confirm) | PA8 | P1 5 | 47 |
+| Pump triac drive | PA1 | P2 14 | 9 |
+| Zero-cross sense | PA0 | P2 15 | 21 |
+| Valve SSR | PC13 | P2 19 | 10 |
+| ADC I2C SCL | PB6 | P1 14 | 41 |
+| ADC I2C SDA | PB7 | P1 15 | 42 |
+| MAX31855 SCK | PA5 | P2 10 | 6 |
+| MAX31855 MISO | PB4 | P1 12 | 4 |
+| MAX31855 CS | PA6 | P2 9 | 7 |
+| Brew switch | PC14 | P2 18 | 38 |
+| Steam switch | PC15 | P2 17 | 48 |
+| Scale CLK | PB0 | P2 7 | 17 |
+| Scale D1 | PB8 | P1 16 | 18 |
+| Scale D2 | PB9 | P1 17 | 39 |
+| Display link, controller RX (to PA3) | PA3 | P2 12 | 12 |
+| Display link, controller TX (to PA2) | PA2 | P2 13 | 13 |
+| 5 V / GND / 3V3 | | P1 18, 19, 20 and P2 1, 2, 3 | n/a |
+
+Not wired in this proposal: J5 (PB15, P1 4), Qwiic bus use beyond the shared
+I2C1, the second I2C port (PB10, PB3), SPI MOSI (PA7), J27 UART1.
+
+## 8. Risk register
+
+| ID | Risk | Severity | Mitigation | Status |
+|---|---|---|---|---|
+| R-01 | HX711 data lines are 5 V logic into ESP32-S3 pins, which are not 5 V tolerant (J8 pin 4 = 5 V, section 2.3). Can damage the ESP32. | High | Run the HX711 at 3.3 V, or divide or level-shift D1 and D2 on the adapter. Do not connect a scale until done. | Open |
+| R-02 | ADC mismatch: board has an ADS1015, firmware expects an ADS1115 (L-041, L-120). Pressure readings would be wrong or init would fail. | High | Replace U4 with an ADS1115 in the same package (confirm pin-compatible footprint), or patch `ADSAdc` for 12-bit and the ADS1015 data-rate codes. | Open |
+| R-03 | I2C timing: 10 k pull-ups and a TXS0102 on the path (L-017) against GaggiMate's 400 kHz and 500 SPS schedule. | Medium | Scope SCL/SDA rise times. Lower `adcRates` in the config or reduce the pull-up values. | BENCH |
+| R-04 | Pump dimming on the wrong zero-cross timing could chop the pump badly or fire the triac at the wrong phase. | Medium | Verify the PA0 pulse with a logic analyser. The last PSM constructor argument is 6 in Gaggiuino and 4 in GaggiMate: start there and tune. Test with a resistive load or a dimmer lamp first. | BENCH |
+| R-05 | Board detect: no config match means an endless reboot (L-112). | Medium | Add a V3 config and either a divider (ID 7, around 750 mV, window 700 to 799 mV) or a patch that skips detection. | Open |
+| R-06 | Power: two regulators (IC1 and the module's own) on one 3.3 V net, and USB 5 V back-feeding the PSU rail. | Medium | Pick one 3.3 V source. Add a Schottky diode in the USB 5 V path, or cut the dev board's VBUS to rail link. | Open |
+| R-07 | Boot-time pin states: ESP32-S3 strapping and JTAG pins at reset (GPIO0, 3, 45, 46, 39 to 42) could glitch outputs. The chosen mapping uses GPIO39, 41, 42 for inputs and I2C only. Outputs are on 9, 10, 14, 47. | Medium | Keep outputs off strapping pins. Confirm the pull-downs hold the SSR and valve off during reset. PA1 (pump) has no pull-down: add one on the adapter. | Open |
+| R-08 | Mains safety: the board carries mains. A firmware fault could leave the heater on. | High | Keep GaggiMate's thermal-runaway and link-loss logic unmodified. Bench-test with loads disconnected. Use an isolation transformer and RCD for any live test. Keep an independent thermal cutout in the machine. | Standing |
+| R-09 | Licence: GaggiMate firmware is CC BY-NC-SA 4.0. Distributing a derivative must stay non-commercial and share-alike. Upstreaming needs a signed CLA (`CONTRIBUTING.md`, `.clabot`). | Low | Personal use is fine. Keep changes isolated to ease a PR. | Info |
+| R-10 | The Eagle V3 file is marked WIP and the real board may differ (L-004). | Medium | Verify every mapped pin on the physical board before building anything. | BENCH |
+
+## 9. Decision log
+
+| ID | Date | Decision | By | State |
+|---|---|---|---|---|
+| D-01 | 2026-12-05 | Target board: socketed-BlackPill Gaggiuino PCB v3. | Owner | Decided |
+| D-02 | 2026-12-05 | Display must be a simple touch display, not the round one GaggiMate uses. | Owner | Decided |
+| D-03 | 2026-12-05 | Approach: replace the BlackPill with an ESP32-S3 adapter running the GaggiMate controller firmware, and add a separate ESP32-S3 touch display on J1. | Assistant (recommended) | Proposed, not yet confirmed by the owner |
+| D-04 | 2026-12-05 | Rejected for now: porting the controller firmware to STM32 (depends on `esp_timer`, FreeRTOS, `Wire1.begin(sda, scl)`, NimBLE, ESP OTA). | Assistant | Proposed |
+| D-05 | 2026-12-05 | Display direction: a square 480x480 capacitive panel so the UI stays unchanged. | Assistant (recommended) | Proposed |
+| D-06 | 2026-12-05 | Fork of `jniebuhr/gaggimate` created under the owner's GitHub account (public), shallow clone, working branch `gaggiuino-v3-port`, `upstream` remote kept. Docs added at the repo root. Nothing committed or pushed yet. | Owner (asked), Assistant (did) | Done, uncommitted |
+
+## 10. Open questions
+
+| ID | Question | Why it matters |
+|---|---|---|
+| Q-01 | Which ADC chip is actually on the owner's board (read the marking on U4)? | R-02. |
+| Q-02 | Is the HX711 module powered from 5 V on the owner's setup, and do they use a scale at all? | R-01. |
+| Q-03 | Which square touch panel will be used (Waveshare 4" or Guition 4848S040 or other)? | Driver work in the plan. |
+| Q-04 | Adapter as a custom PCB or perfboard? Is there an existing ESP32-S3 board in the BlackPill footprint? (not searched) | Plan phase 2. |
+| Q-05 | What does GaggiMate's `altPin` relay do in normal (non-dual-boiler) mode, and should SSR2 be wired to it? | Pin map row 2. |
+| Q-06 | Is the IRM-10-5 an isolated module (datasheet)? | L-031, safety notes. |
+| Q-07 | Does the owner want the work upstreamed (CLA), or kept as a private port? | How the firmware changes are structured. |
+
+## 11. Negative results and dead ends
+
+- No ready-made ESP32-S3 board in the BlackPill footprint was looked for.
+- The official Gaggiuino hardware or docs pages were not found by search. The
+  CoffeeHat repo (by the author of the V3 board) turned out to be the
+  authoritative hardware source.
+- Full-history clone of the GaggiMate repo is about 955 MB (GitHub API `size`
+  of 978,447 KB) and was too slow here. The current tree is about 19 MB.
+- Search snippets conflicted about whether "v3" means a socketed or onboard
+  MCU. The schematic settles it for the V3 Eagle file; the owner confirmed
+  their board is socketed (D-01).
