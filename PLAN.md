@@ -119,12 +119,16 @@ Gate: the pin map in LEDGER 7 is confirmed or corrected, and U4 is identified.
 
 ### Phase 2: Adapter hardware
 
-Purpose: carry an ESP32-S3 N8R8 module in the BlackPill footprint and route its
-GPIOs per LEDGER 7.
+Purpose: carry an ESP32-S3 module in the BlackPill footprint and route its GPIOs per
+LEDGER 7. Details, the pin table and open items are in [ADAPTER.md](ADAPTER.md).
 
-- [ ] A/O: Search for an existing ESP32-S3 board in the BlackPill footprint
-  (Q-04). If none, design a small carrier PCB or build on perfboard.
-- [ ] A: Produce the adapter schematic and netlist from LEDGER 7. Must include:
+- [x] A: Search for an existing ESP32-S3 board in the BlackPill footprint (Q-04).
+  Found: **RedPill for GaggiaBoard V2/V3** (PCBWay, CC BY-SA 3.0, ESP32-S3-MINI-1-N8).
+  Its schematic follows the GaggiMate Pro pin table, except that the display UART is on
+  IO44/IO43. The controller config was corrected to match (L-130). Proposed route: order
+  it (D-09, owner's call).
+- [x] A: The adapter spec and pin table are in ADAPTER.md. A custom adapter (route B in
+  that file) must include:
   - two 1x20 male headers matching the socket (Phase 1 geometry);
   - ESP32-S3 module with its own strapping, EN/BOOT access and native USB (GPIO19/20)
     reachable from outside the enclosure;
@@ -154,13 +158,16 @@ sits behind the `GAGGIUINO_V3` build flag, so stock boards are unchanged.
 
 1. **Board config.** `GAGGIUINO_V3_ESP` is at the end of
    `lib/GaggiMateController/src/ControllerConfig.h`: ID 7 (unused, see item 3), GPIOs identical to
-   `GM_PRO_REV_11` (LEDGER 4.3 and 7), each pin commented with its BlackPill net.
+   `GM_PRO_REV_11` (LEDGER 4.3 and 7) except the display UART, which is on GPIO44 (RX)
+   and 43 (TX) to match the RedPill (L-130, ADAPTER.md), with the SoftWire bus on those
+   pins disabled. Each pin is commented with its BlackPill net.
    It sits inside `#ifdef GAGGIUINO_V3` on purpose. A namespace-scope `const`
    holding a `std::string` is constructed at boot even when nothing uses it, and an
    unguarded copy added 436 B of flash and 320 B of RAM to every stock build (L-125).
-   Leave `ext1` to `ext3` (GPIO 1, 2, 8) unwired on the adapter: `detectAddon()`
-   then probes an empty I2C bus and finds no addon. That is from reading the code,
-   not from running it.
+   `ext1` to `ext3` (GPIO 1, 2, 8) are not used by the V3 hardware. With nothing
+   attached `detectAddon()` probes an empty I2C bus and finds no addon (from reading
+   the code, not from running it). On the RedPill these pins do reach J27 and J5 on the
+   main board, so keep those connectors empty (R-13).
 2. **Build env.** `[env:controller-gaggiuino-v3]` in `platformio.ini` extends
    `env:controller` and adds `-DGAGGIUINO_V3` (plus the ADC flag, item 4).
 3. **Board detection. Patched, chosen by the owner on 2026-12-05 (D-08).** Under

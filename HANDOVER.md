@@ -54,6 +54,8 @@ Proposed by the assistant and **not yet confirmed**:
   socket (D-03). The alternative, porting the controller to STM32, was rejected
   (D-04).
 - Use a square 480x480 panel so the UI stays unchanged (D-05).
+- Order the RedPill (an existing ESP32-S3 board for this socket) instead of designing an
+  adapter (D-09). See ADAPTER.md. The firmware already follows its pin map.
 
 ## 4. What research established (short form)
 
@@ -111,7 +113,8 @@ For the owner (needs the board):
 
 1. Identify the chip on U4 (Q-01) and check the scale module's supply (Q-02).
 2. Do the continuity checks of PLAN phase 1 against LEDGER 7.
-3. Pick the display and decide how to build the adapter (Q-03, Q-04).
+3. Pick the display (Q-03) and decide on the adapter: order the RedPill or build your own
+   (D-09, ADAPTER.md). Before ordering, check the solder jumper defaults in its gerbers.
 
 ## 7. Rules for whoever continues
 
@@ -241,4 +244,5 @@ references in LEDGER section 4 (`ControllerConfig.h`, `GaggiMateController.cpp`,
 |---|---|
 | `LEDGER.md` | Facts with sources and status, pin map, risks, decisions, open questions |
 | `PLAN.md` | Phased roadmap with gates, draft code, test steps, rollback |
+| `ADAPTER.md` | The ESP32-S3 board for the BlackPill socket: RedPill findings, pin table, open items |
 | `HANDOVER.md` | This file |
