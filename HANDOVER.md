@@ -47,6 +47,10 @@ Decided by the owner:
   U4 (D-07).
 - Board detection is skipped in the V3 build instead of adding a divider to the
   adapter (D-08). The owner picked the divider first, then switched to the patch.
+- The RedPill (an existing ESP32-S3 board for this socket) is the plan, and no custom
+  adapter will be built (D-09, ADAPTER.md). It is not ordered. The owner is still
+  weighing whether to keep the current BlackPill with Gaggiuino instead; that question
+  was open at the end of the session.
 
 Proposed by the assistant and **not yet confirmed**:
 
@@ -54,8 +58,6 @@ Proposed by the assistant and **not yet confirmed**:
   socket (D-03). The alternative, porting the controller to STM32, was rejected
   (D-04).
 - Use a square 480x480 panel so the UI stays unchanged (D-05).
-- Order the RedPill (an existing ESP32-S3 board for this socket) instead of designing an
-  adapter (D-09). See ADAPTER.md. The firmware already follows its pin map.
 
 ## 4. What research established (short form)
 
@@ -106,8 +108,11 @@ For an agent working in the repo (no hardware needed):
    `pio test -e native` once a host compiler exists, and the owner's decision on
    committing and pushing.)
 3. (No firmware decision is open now. The next firmware work is the display driver.)
-4. When the owner picks a display panel (Q-03), get the vendor schematic and start
-   the driver (PLAN phase 6).
+4. Display driver (PLAN phase 6). The Waveshare ESP32-S3-Touch-LCD-4 is recommended
+   (L-207, L-208): same RGB, I2C and touch pins as the existing Waveshare driver. Open
+   before coding: its schematic and vendor example (ST7701 init, RGB timing, backlight),
+   the touch IC, the link (the board has no TTL UART, so BLE first), the SD wiring and
+   power. Waiting for the owner to confirm the panel (Q-03).
 
 For the owner (needs the board):
 

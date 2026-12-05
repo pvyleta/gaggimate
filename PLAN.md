@@ -277,14 +277,26 @@ The UI is hardcoded at 480x480 (L-201). A square 480x480 panel needs only a new
 driver (L-206). Candidates: Waveshare ESP32-S3-Touch-LCD-4 or Guition
 ESP32-S3-4848S040 (L-205, UNVERIFIED).
 
-- [ ] O: Choose the panel (Q-03) and obtain the vendor schematic and pin table.
-  Do not trust the snippets in the ledger for pin numbers.
+- [ ] O: Choose the panel (Q-03). Recommended: **Waveshare ESP32-S3-Touch-LCD-4**. Its
+  vendor pin table is in the ledger (L-207) and matches the existing Waveshare driver on
+  the RGB bus, LCD SPI, I2C and touch INT (L-208), so the driver is a variant of
+  `WavesharePanel`. The Guition 4848S040 (L-209) is cheaper but has community data only.
+  Before writing the driver, still needed for the Waveshare board: the schematic and the
+  vendor example code for the ST7701 init, RGB timing and backlight control (the
+  expander pins EXIO1 BL_EN and EXIO4 BLC are not explained on the page), and the touch
+  IC model. These are download links on the vendor site, so the owner or a browser
+  session has to fetch them.
+- [ ] A: Decide the controller link. The 4 inch Waveshare board has no TTL UART:
+  GPIO43/44 feed an RS485 transceiver (L-207), and the controller's J1 is TTL. GaggiMate's
+  default link is BLE (L-102), which needs no wire, so plan on BLE first. A wired link
+  would need free GPIOs on a header (not stated) or an RS485 transceiver on both ends.
 - [ ] A: Add `src/display/drivers/<Panel>Driver.{h,cpp}` modelled on
   `WaveshareDriver` (RGB panel, expander if any) and `LilyGoDriver`. Touch through
   SensorLib (GT911 is supported by that library family; confirm the version in
   `platformio.ini`, 0.2.3).
-- [ ] A: Report the UART pins via `supportsUART()` and `getUARTConf()` (`Driver.h`) so
-  the display uses the wired link to J1.
+- [ ] A: Only if a wired link is chosen: report the UART pins via `supportsUART()` and
+  `getUARTConf()` (`Driver.h`) so the display uses it. Otherwise leave the defaults
+  (`supportsUART()` is false) and the display uses BLE.
 - [ ] A: Hook into `Controller::setupPanel()` (`src/display/core/Controller.cpp:197-250`):
   new `PANEL_*` value, cache and detection branch (an I2C probe of the touch chip
   works if it does not collide with the AMOLED probe), and the `gaugeSetpointsInside`
@@ -294,10 +306,16 @@ ESP32-S3-4848S040 (L-205, UNVERIFIED).
 - [ ] A: New PlatformIO env, for example `[env:display-square480]`, extending `env:display`.
 - [ ] O: Check the round-UI layout on a square panel (arcs, corner clipping, the
   position of indicators) and decide whether any cosmetic EEZ changes are wanted.
-- [ ] O: Power the display from J1's 5 V (check current draw against the PSU
-  headroom: IRM-10-5 is a 10 W module) or from its own supply.
+- [ ] O: Power the display. The Waveshare board takes USB-C 5 V or 7 to 36 V DC on its
+  terminal block (buck input, so 5 V does not work there). The Gaggiuino board only has
+  5 V (IRM-10-5, a 10 W module), so that means a 5 V feed to the USB-C port, with the
+  current checked against the PSU headroom, or a separate supply.
+- [ ] A: SD card: the 4 inch board wires the TF slot as MOSI 1, SCK 2, MISO 4 and CS on
+  EXIO3, not the SDMMC wiring `installSD()` assumes (L-208). GaggiMate keeps shot history
+  on SD, so this needs its own handling or a decision to run without SD.
 
-Gate: UI renders, touch works, and the display drives the controller over J1.
+Gate: UI renders, touch works, and the display drives the controller over its chosen
+link (BLE, or a wired UART if one is built).
 
 ### Phase 7: Mains tests (staged)
 

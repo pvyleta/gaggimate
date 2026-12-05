@@ -18,14 +18,22 @@ An existing board fits the socket, so a custom adapter is probably not needed.
 | Published 2026-01-05 by a PCBWay member named "The Vas". One-line description: an ESP32-S3 "pill" for GaggiaBoard V2/V3. | VERIFIED (page text) |
 | Licence on the page: CC BY-SA 3.0. | VERIFIED (page text) |
 | Offered as PCB only or PCB with assembly. Gerber zip, BOM csv and a schematic image are linked (JavaScript links, no direct file URLs). No price shown. No source repository linked. | VERIFIED (page text) |
-| One image file on the page is named for GaggiMate. No text on the page claims firmware support. | VERIFIED (page text) |
-| The page shows 2 comments; they were not read. | NOT READ |
+| One image file on the page is named for GaggiMate ("mounted redpill for gaggimate.png"). The description says nothing about firmware; the only claim is in a comment (next row). | VERIFIED (page text) |
+| Two comments, read 2026-12-05 (a plain-text extraction of the page does not show them). A member asked "For what this is?" (2026-02-06). The author answered on 2026-02-07: "I used it to convert GaggiaBoard V2 to be Gaggimate LEGO compatible e.g." That names V2 only. No firmware, photos or test results are shown anywhere on the page. | VERIFIED (comment text), UNVERIFIED (that it ran GaggiMate, and on V3) |
 | The schematic image (below) was read directly. It is the only source for section 2. | VERIFIED (image), single source |
 
 Other searches (BlackPill-footprint ESP32-S3 boards, a WeAct ESP32-S3 Black Pill, a socket
 adapter for GaggiMate) found no other drop-in board. A GitHub project named
 `lszlfrng/espresso-hat` appeared in results but returned 404 at both
 `www.github.com` and `github.com`.
+
+**Prior art (LEDGER L-132, L-133).** Nobody was found who ran GaggiMate on a Gaggiuino
+board. The closest case is upstream issue #119: a legacy-Gaggiuino Classic Pro whose owner
+swapped the controller for a GaggiMate Pro PCB and screen, reusing the sensors ("more or less
+a drop-in replacement"). The maintainer said the wiring and components are similar but was
+unsure about writing a conversion guide. "Lego" in GaggiMate's docs is a parts list for a
+DIY build with a display, not a conversion route. So the RedPill route is untested by anyone
+but its author.
 
 Schematic image:
 <https://pcb-files.s3.us-west-2.amazonaws.com/web/26/01/05/0519538982b1803dba14749d1851878c6db68b2084533.png>
@@ -110,7 +118,14 @@ on the Max board, so the firmware supports it. A custom adapter can use the same
 | R-13 | `ext1` to `ext3` (GPIO 1, 2, 8) reach J27 pins 3 and 2 and J5 pin 2 on the main board, and `detectAddon()` probes I2C on GPIO8 and 2. Nothing should be plugged into J27 or J5 during use. | Keep J5 and J27 empty, or check what is attached. J27 pins 5 and 6 (EN, IO0) are handy for flashing. |
 | R-07 | No pull-down on IO9 (pump drive), and none on the GaggiaBoard (L-032). | Add 10 k from PA1 to GND on the main board's low-voltage side, or on a RedPill variant. |
 | R-01 | No protection on the HX711 data lines (IO18, IO39), which see 5 V logic. | Protect them, or run the HX711 at 3.3 V, before connecting a scale. |
+| R-14 | The only public claim that the RedPill works with GaggiMate is the author's one-line comment about a V2 board. No firmware, photos or test report, and no other user found. | Treat the first power-up as bring-up. Consider asking the author (Q-08, the owner's call). |
 | R-06 | One 3.3 V source: the host IC1 (LD117AS33, 800 mA class). The module's Wi-Fi and BLE peaks must fit next to the MAX31855 and the Qwiic port. USB-only power goes through D1, so the 5V rail would sit well under 5 V and IC1 gets little headroom (DERIVED). | Check the module's current figures. Use a bench supply on the 5 V pin for bring-up, as PLAN phase 1 already does. |
+
+**Display side (LEDGER L-107).** The J1 UART (IO44 RX, IO43 TX on the RedPill) is the link
+the display firmware talks to, including the screenless `display-headless` build. "Headless"
+means a display board without a screen, not a controller-only mode: the controller takes its
+heater settings from the display and stops its outputs after 20 s without pings. So a
+screenless setup still needs a second ESP32-S3 on J1 (PLAN phase 5).
 
 ## 4. Options
 
@@ -120,14 +135,15 @@ on the Max board, so the firmware supports it. A custom adapter can use the same
 | B. Build the same design yourself | Full control, can add the pull-down and HX711 protection. | CC BY-SA 3.0: derived files must be shared under the same licence. A first PCB for this board. |
 | C. Perfboard with a devkit | Cheapest to try. | Mechanically poor in a socket next to mains parts. Not recommended. |
 
-Proposed as D-09 in the ledger: route A. It is the owner's call, since it involves buying a
-board.
+Decided as the plan (D-09, owner, 2026-12-05): route A, and no custom adapter, so routes B
+and C are off the table. The board is not ordered yet.
 
 ## 5. Before ordering or powering
 
 1. Download the gerbers and BOM from the PCBWay page (needs a browser) and check the
    solder jumper defaults (R-12), the header pin length against the socket, and the pin 1
-   marking. Read the two comments on the page.
+   marking. The two comments are read (L-131). Decide whether to ask the author what
+   "GaggiMate LEGO compatible" meant (Q-08).
 2. Phase 1: confirm the socket geometry and the pin map on the real board (R-10).
 3. Decide R-07 (IO9 pull-down) and R-01 (HX711) before any load or scale is connected.
 4. Power-up checks from PLAN phase 2: 3.3 V, 5 V and signal pins correct, and USB does not
