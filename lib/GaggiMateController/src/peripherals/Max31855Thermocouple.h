@@ -43,7 +43,7 @@ class Max31855Thermocouple : public TemperatureSensor {
     temperature_error_callback_t error_callback;
 
     const char *LOG_TAG = "Max31855Thermocouple";
-    static void monitorTask(void *arg);
+    [[noreturn]] static void monitorTask(void *arg); // GCC 12 wants the first declaration to carry [[noreturn]]
 };
 
 #endif // MAX31855THERMOCOUPLE_H

@@ -180,7 +180,11 @@ void GaggiMateController::setup() {
     }
 
     // A display plugged onto the board talks over the ext header: ext4 = our RX, ext5 = our TX.
+#ifdef GM_PLATFORM_STM32
+    _comms.enableUart(_config.ext4Pin, _config.ext5Pin, Serial2); // USART2 is PA3/PA2 on the BlackPill; Serial is the USB port
+#else
     _comms.enableUart(_config.ext4Pin, _config.ext5Pin);
+#endif
     // Flash writes stall the control loops, so a UART update starts from all outputs off.
     _comms.onUpdateStart([this]() { stopOutputs(); });
     // Steam switch held at power-on opens the BLE pairing window; read it here since steamBtn->setup() runs later.
@@ -476,7 +480,7 @@ void GaggiMateController::detectBoard() {
     // GPIO11 are not used. Instead of reading an ID, confirm that the peripherals this config expects answer on
     // their pins (GaggiuinoV3Check.cpp). No output pin has been configured at this point, so a failed check
     // leaves heater, pump and valve inert, the same as the stock detection failure below.
-    _config = GAGGIUINO_V3_ESP;
+    _config = GAGGIUINO_V3_CONFIG;
     constexpr int MAX_CHECK_RETRIES = 3;
     for (int attempt = 0; attempt < MAX_CHECK_RETRIES; attempt++) {
         if (verifyGaggiuinoV3Hardware(_config)) {
@@ -532,6 +536,10 @@ void GaggiMateController::updateDualBoilerOutputs(unsigned long now) {
 }
 
 void GaggiMateController::detectAddon() {
+#ifdef GM_PLATFORM_STM32
+    // STM32 spike: the Gaggiuino v3 has no add-on port, and TwoWire::begin(sda, scl, clock) is an ESP32 signature.
+    return;
+#else
     const bool sharedAdcBus = (_config.capabilites.pressure || _config.capabilites.dualBoiler) &&
                               _config.ext3Pin == _config.pressureSda && _config.ext2Pin == _config.pressureScl;
     TwoWire &bus = sharedAdcBus ? Wire1 : Wire;
@@ -550,6 +558,7 @@ void GaggiMateController::detectAddon() {
             }
         }
     }
+#endif // GM_PLATFORM_STM32
 }
 
 void GaggiMateController::handlePing() {

@@ -4,7 +4,11 @@
 #include "Endpoint.h"
 #include "GaggiMateComm.h"
 #include "LinkSelector.h"
+#ifdef GM_NO_BLE
+#include <NoBleServerTransport.h> // STM32 spike: no radio, a link that never connects
+#else
 #include "ble/BleServerTransport.h"
+#endif
 #include "uart/UartOtaReceiver.h"
 #include "uart/UartTransport.h"
 #include <Arduino.h>

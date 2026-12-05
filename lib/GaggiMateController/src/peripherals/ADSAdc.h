@@ -77,7 +77,7 @@ class ADSAdc {
     static void onTick(void *arg);
 
     const char *LOG_TAG = "ADSAdc";
-    static void loopTask(void *arg);
+    [[noreturn]] static void loopTask(void *arg); // the definition is [[noreturn]]; GCC 12 wants the first declaration to say so
 };
 
 #endif // ADS_ADC_H
