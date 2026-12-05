@@ -81,8 +81,8 @@ from the repo.
   `display-headless-8m` 2,283,173 B, 82,652 B.
 - [x] A: `env:controller-stm32-blackpill` builds: 153,860 B of 524,288 B flash, 23,164 B of
   131,072 B RAM (L-137, rebuilt 2026-12-06).
-- [x] A: `env:display-headless-n16r8` builds: 2,293,613 B flash, 83,084 B RAM, without the
-  real web UI (L-135, rebuilt 2026-12-06).
+- [x] A: `env:display-headless-n16r8` builds: 2,294,425 B flash, 83,124 B RAM with the
+  virtual scale, without the real web UI (L-135, L-141, rebuilt 2026-12-06).
 - [x] A: ADS1015 patch (D-07), fixed board selection with a hardware check (D-08, L-128,
   L-129), 18 host tests for the check (run with a substitute compiler, not `pio test`).
 
@@ -115,8 +115,8 @@ Gate: Q-01 and Q-13 answered.
   - a watchdog that checks the control tasks, not just the loop (T-05);
   - stack, heap and ADC timing logging for phase 4 (T-06);
   - optional: drop the dead UART OTA receiver and fix two build nits (T-07).
-- [ ] A: Optional, owner to confirm: weight targets without a scale from the pump flow
-  estimate (T-08, L-141).
+- [x] A: Weight targets without a scale from the pump flow estimate: the virtual scale is
+  enabled in the module's build (T-08, L-141, D-12).
 - [ ] A: Optional: run `pio test -e native` with a host compiler (T-09).
 
 Gate: T-01, T-02 and T-04 to T-06 done; both builds rebuilt; stock `controller` still
@@ -183,6 +183,8 @@ first run. Phase 2's owed safety code must be in.
 6. [ ] O: Optional, only with an isolation transformer and RCD: capture PA0 on a logic analyser
    to confirm the zero-cross polarity and the `FALLING` edge (L-015, R-04).
 7. [ ] O: A full shot with a profile.
+8. [ ] O: Weight-target shots into a cup on a kitchen scale: compare with the virtual scale
+   (L-141).
 
 Gate: every fault injection ends in a safe state, and a normal shot works.
 

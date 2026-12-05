@@ -45,7 +45,7 @@ As of 2026-12-06.
 | T-05 | Watchdog that checks the control tasks | agent | T-04 | ready after T-04 |
 | T-06 | Bring-up diagnostics: stacks, heap, ADC timing | agent | T-05 | ready after T-05 |
 | T-07 | Small STM32 cleanups | agent | T-06 | optional |
-| T-08 | Scale-less shots from the pump flow estimate | agent | T-02 | proposed, owner to confirm |
+| T-08 | Scale-less shots from the pump flow estimate | agent | none | done |
 | T-09 | Run the native tests through PlatformIO | agent | none | optional |
 | T-10 | Read the machine facts | agent, owner at the machine | none | ready |
 | T-11 | Back up both boards | agent, owner at the machine | T-10 | ready after T-10 |
@@ -88,14 +88,16 @@ all touch the STM32 start-up code: run them one after another.
   1. Make the release URL and the display asset names overridable by build flags (for
      example `GM_OTA_RELEASE_URL`, `GM_OTA_DISPLAY_FIRMWARE`), defaulting to today's values,
      so stock envs are unchanged.
-  2. Add a build flag that turns off controller updates (for example
+  2. Keep `-DNIGHTLY_BUILD` in `env:display-headless-n16r8`: it enables the virtual scale
+     (D-12), not anything about release channels.
+  3. Add a build flag that turns off controller updates (for example
      `GM_OTA_NO_CONTROLLER_UPDATE`): no controller update is offered, reported as available,
      or attempted. The STM32 controller cannot take one (L-137).
-  3. In `env:display-headless-n16r8` set the fork's release URL
+  4. In `env:display-headless-n16r8` set the fork's release URL
      (`https://github.com/<fork owner>/gaggimate/releases/`, take the owner from
      `git remote get-url origin`), an asset name unique to this build (for example
      `display-headless-n16r8-firmware.bin`), and the no-controller-update flag.
-  4. Make builds carry a real version: propose a tag scheme for the fork (it must be
+  5. Make builds carry a real version: propose a tag scheme for the fork (it must be
      `v<major>.<minor>.<patch>`, optionally `-suffix`, and must sort above the build it
      replaces) and write it into STM32-PORT.md or a short `RELEASES.md`. Ask the owner before
      creating any tag; do not push tags.
@@ -167,7 +169,11 @@ all touch the STM32 start-up code: run them one after another.
   in `firmware.bin` on 2026-12-06); fix or remove.
 - **Done when:** builds with fewer warnings; RAM figure updated everywhere it appears.
 
-### T-08 Scale-less shots from the pump flow estimate (proposed, owner to confirm)
+### T-08 Scale-less shots from the pump flow estimate (owner confirmed 2026-12-06)
+
+**Done 2026-12-06:** `NIGHTLY_BUILD` gates only the virtual scale in this tree, so
+`-DNIGHTLY_BUILD` was added to `env:display-headless-n16r8`; builds at 2,294,425 B flash,
+83,124 B RAM (L-141, D-12). Accuracy is checked in T-14.
 
 - **Read:** LEDGER L-141 and L-140; `src/display/core/Controller.cpp` (every `NIGHTLY_BUILD`
   block); `Controller.h`.
@@ -241,5 +247,8 @@ all touch the STM32 start-up code: run them one after another.
 - **Do:** The owner runs PLAN phase 6 step by step. The agent prepares the checklist, keeps
   the controller log running on the PC, reads it after each step and records results. The
   agent never tells the owner to skip a step or a safety condition.
-- **Done when:** the PLAN phase 6 gate holds; PSM tuning (if any) is recorded; HANDOVER says
-  the machine runs GaggiMate.
+- **Also:** pull a few weight-target shots into a cup on a kitchen scale and compare with the
+  virtual scale's final weight (L-141). Record the error; if it is large, that becomes a
+  new card.
+- **Done when:** the PLAN phase 6 gate holds; PSM tuning (if any) and the virtual-scale
+  error are recorded; HANDOVER says the machine runs GaggiMate.

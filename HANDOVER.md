@@ -29,7 +29,7 @@ nothing has run on hardware, and the STM32 port's run-time behaviour is the main
 | Shelved branches | Local only: `shelved/redpill-adapter` (`d3f1058`) and `shelved/square-display` (`3366b74`). See SHELVED.md. |
 | Other branches | `gaggiuino-v3-port` (= `shelved/square-display`, checked out in the worktree `.worktrees/display`); `origin/gaggiuino-v3-port` is at `d3f1058`. `master` = upstream `459b16f`. |
 | Firmware changes | All behind build flags; the stock `controller` binary is byte-identical to the baseline (735,153 B). Controller: `GAGGIUINO_V3_STM32` in `ControllerConfig.h`, fixed board selection with a hardware check (`detectBoard()`, `GaggiuinoV3Check.cpp`, `BoardCheck.h`), ADS1015 option in `ADSAdc` (`-DGM_ADC_ADS1015`), the shim library `ports/stm32/stm32_compat`, `scripts/stm32_sources.py`, a FreeRTOS start-up in `src/controller/main.cpp`. Display: `GM_HEADLESS_*_PIN` flags in `HeadlessDriver.h`. |
-| Builds (2026-12-06) | `controller-stm32-blackpill` 153,860 B flash / 23,164 B RAM; `controller` (stock) 735,153 B / 61,812 B; `display-headless-n16r8` 2,293,613 B / 83,084 B, still with the empty web UI stub. All SUCCESS. |
+| Builds (2026-12-06) | `controller-stm32-blackpill` 153,860 B flash / 23,164 B RAM; `controller` (stock) 735,153 B / 61,812 B; `display-headless-n16r8` 2,294,425 B / 83,124 B with the virtual scale (D-12), still with the empty web UI stub. All SUCCESS. |
 | Tests | `pio test -e native` cannot run here (no host `gcc`/`g++`). The suites were compiled with a scratchpad `ziglang` compiler instead: `test_board_check` (18 tests) and 7 of 8 older suites pass; `test_ota_loadtest` needs POSIX sockets. |
 
 ## 3. Decisions in force
@@ -42,6 +42,8 @@ nothing has run on hardware, and the STM32 port's run-time behaviour is the main
 - D-11: the goal is a drop-in software swap on unchanged hardware; the controller runs on the
   BlackPill through the STM32 port; the RedPill/ESP32 adapter and the touch display are
   shelved; no upstreaming.
+- D-12: weight targets without a scale use upstream's virtual scale (pump flow estimate),
+  enabled with `-DNIGHTLY_BUILD` in the module's build.
 
 ## 4. Known problems still open
 
