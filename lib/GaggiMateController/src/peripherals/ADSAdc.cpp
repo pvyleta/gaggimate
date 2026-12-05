@@ -15,15 +15,15 @@ void ADSAdc::setup() {
         return;
     }
     Wire1.begin(_sda_pin, _scl_pin, ADC_I2C_CLOCK_HZ);
-    ESP_LOGV(LOG_TAG, "Initializing ADS1115 on SDA: %d, SCL: %d", _sda_pin, _scl_pin);
+    ESP_LOGV(LOG_TAG, "Initializing " GM_ADC_CHIP_NAME " on SDA: %d, SCL: %d", _sda_pin, _scl_pin);
     delay(100);
-    ads = new ADS1115(0x48, &Wire1);
+    ads = new AdsChip(0x48, &Wire1);
     if (!ads->begin()) {
-        ESP_LOGE(LOG_TAG, "Failed to initialize ADS1115");
+        ESP_LOGE(LOG_TAG, "Failed to initialize " GM_ADC_CHIP_NAME);
         return;
     }
     ads->setGain(0);
-    ads->setDataRate(7); // ADS1115 maximum: 860 SPS (~1.16 ms/conversion)
+    ads->setDataRate(ADC_DATA_RATE_CODE); // about 1.1 ms per conversion, see ADSAdc.h
     ads->setMode(1);
     const esp_timer_create_args_t args = {.callback = onTick, .arg = this, .dispatch_method = ESP_TIMER_TASK, .name = "ADSAdc"};
     if (esp_timer_create(&args, &_timer) != ESP_OK) {

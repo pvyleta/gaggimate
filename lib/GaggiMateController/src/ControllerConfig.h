@@ -303,4 +303,49 @@ const ControllerConfig GM_MAX_REV10 = {.name = "GaggiMate Max Rev 1.x",
                                        .pressureControlRate = PressureControlRate::Hz60,
                                        .ntcTiming = {{{}, {}, {100, 1120.355f}, {100, 1120.355f}}}};
 
+#ifdef GAGGIUINO_V3
+// Gaggiuino GaggiaBoard V3 with an ESP32-S3 adapter in the BlackPill socket.
+// Not a GaggiMate PCB: it only exists when the controller is built with -DGAGGIUINO_V3, and then
+// detectBoard() uses it directly with no autodetect. The guard matters: a namespace-scope const
+// holding a std::string is constructed at boot even if unused, so an unguarded copy would change
+// every stock binary.
+// The GPIOs deliberately equal GM_PRO_REV_11, so the adapter reproduces that board's pin map.
+// The comments name the BlackPill net each GPIO stands for. The pin map comes from the Eagle
+// file and is not yet checked on the real board.
+const ControllerConfig GAGGIUINO_V3_ESP = {.name = "Gaggiuino PCB v3 (ESP32-S3 adapter)",
+                                           .autodetectValue = 7, // unused, this build skips detection
+                                           .heaterPin = 14,      // PA15, J9 SSR1
+                                           .altPin = 47,         // PA8, J9 SSR2
+                                           .altOn = 1,
+                                           .pumpPin = 9,       // PA1, optotriac and triac
+                                           .pumpSensePin = 21, // PA0, zero-cross
+                                           .pumpOn = 1,
+                                           .valvePin = 10, // PC13, valve SSR
+                                           .valveOn = 1,
+                                           .pressureScl = 41,    // PB6
+                                           .pressureSda = 42,    // PB7
+                                           .maxSckPin = 6,       // PA5
+                                           .maxCsPin = 7,        // PA6
+                                           .maxMisoPin = 4,      // PB4
+                                           .brewButtonPin = 38,  // PC14
+                                           .steamButtonPin = 48, // PC15
+                                           .scaleClkPin = 17,    // PB0
+                                           .scaleDat0Pin = 18,   // PB8
+                                           .scaleDat1Pin = 39,   // PB9
+                                           .sunriseSclPin = 44,  // not wired on the V3 board
+                                           .sunriseSdaPin = 43,  // not wired on the V3 board
+                                           .ext1Pin = 1,         // not wired on the adapter
+                                           .ext2Pin = 2,         // not wired on the adapter
+                                           .ext3Pin = 8,         // not wired on the adapter
+                                           .ext4Pin = 12,        // PA3, UART RX from the display (J1)
+                                           .ext5Pin = 13,        // PA2, UART TX to the display (J1)
+                                           .capabilites =
+                                               {
+                                                   .dimming = true,
+                                                   .pressure = true,
+                                               },
+                                           .adcRates = {500, 0, 0, 0}, // lower this if the I2C bus is marginal
+                                           .pressureControlRate = PressureControlRate::Hz60};
+#endif // GAGGIUINO_V3
+
 #endif // CONTROLLERCONFIG_H

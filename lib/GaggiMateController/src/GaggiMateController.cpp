@@ -1,4 +1,5 @@
 #include "GaggiMateController.h"
+#include "GaggiuinoV3Check.h"
 #include "MachineHardwareSettings.h"
 #include "utilities.h"
 #include <Arduino.h>
@@ -470,6 +471,25 @@ void GaggiMateController::sendTankLevel() {
 void GaggiMateController::registerBoardConfig(ControllerConfig config) { configs.push_back(config); }
 
 void GaggiMateController::detectBoard() {
+#ifdef GAGGIUINO_V3
+    // Fixed hardware: the ESP32-S3 adapter in the Gaggiuino PCB v3 socket carries no ID divider, so GPIO40 and
+    // GPIO11 are not used. Instead of reading an ID, confirm that the peripherals this config expects answer on
+    // their pins (GaggiuinoV3Check.cpp). No output pin has been configured at this point, so a failed check
+    // leaves heater, pump and valve inert, the same as the stock detection failure below.
+    _config = GAGGIUINO_V3_ESP;
+    constexpr int MAX_CHECK_RETRIES = 3;
+    for (int attempt = 0; attempt < MAX_CHECK_RETRIES; attempt++) {
+        if (verifyGaggiuinoV3Hardware(_config)) {
+            ESP_LOGI(LOG_TAG, "Using Board: %s (hardware verified)", _config.name.c_str());
+            return;
+        }
+        ESP_LOGW(LOG_TAG, "Hardware check failed on attempt %d/%d, retrying...", attempt + 1, MAX_CHECK_RETRIES);
+        delay(500);
+    }
+    ESP_LOGE(LOG_TAG, "The hardware does not match %s. Restarting...", _config.name.c_str());
+    delay(5000);
+    ESP.restart();
+#else
     constexpr int MAX_DETECT_RETRIES = 3;
     pinMode(DETECT_EN_PIN, OUTPUT);
     pinMode(DETECT_VALUE_PIN, INPUT_PULLDOWN);
@@ -494,6 +514,7 @@ void GaggiMateController::detectBoard() {
     ESP_LOGE(LOG_TAG, "No compatible board detected after %d attempts. Restarting...", MAX_DETECT_RETRIES);
     delay(5000);
     ESP.restart();
+#endif // GAGGIUINO_V3
 }
 
 void GaggiMateController::updateDualBoilerOutputs(unsigned long now) {
