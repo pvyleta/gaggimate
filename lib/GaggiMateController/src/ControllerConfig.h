@@ -332,13 +332,13 @@ const ControllerConfig GAGGIUINO_V3_ESP = {.name = "Gaggiuino PCB v3 (ESP32-S3 a
                                            .scaleClkPin = 17,    // PB0
                                            .scaleDat0Pin = 18,   // PB8
                                            .scaleDat1Pin = 39,   // PB9
-                                           .sunriseSclPin = 44,  // not wired on the V3 board
-                                           .sunriseSdaPin = 43,  // not wired on the V3 board
-                                           .ext1Pin = 1,         // not wired on the adapter
-                                           .ext2Pin = 2,         // not wired on the adapter
-                                           .ext3Pin = 8,         // not wired on the adapter
-                                           .ext4Pin = 12,        // PA3, UART RX from the display (J1)
-                                           .ext5Pin = 13,        // PA2, UART TX to the display (J1)
+                                           .sunriseSclPin = 0,   // disabled: GPIO43/44 carry the display UART below
+                                           .sunriseSdaPin = 0,   // disabled
+                                           .ext1Pin = 1,         // PA9, J27 UART1 TX: keep J27 empty (see ADAPTER.md)
+                                           .ext2Pin = 2,         // PA10, J27 UART1 RX: keep J27 empty
+                                           .ext3Pin = 8,         // PB15, J5 pin 2: keep J5 empty
+                                           .ext4Pin = 44,        // PA3 via J1: UART RX from the display (U0RXD pad)
+                                           .ext5Pin = 43,        // PA2 via J1: UART TX to the display (U0TXD pad)
                                            .capabilites =
                                                {
                                                    .dimming = true,
