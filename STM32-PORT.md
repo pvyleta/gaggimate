@@ -110,7 +110,7 @@ code (heater PID, pressure controller, pump, thermocouple, safety logic, protoco
 | Controller OTA | Refused. Flash over USB DFU or ST-Link. The receiver code still builds and wastes about 9 KB RAM |
 | Persistent settings (`Preferences`) | RAM only. The controller stores one blob, and only for dual-boiler machines, so a V3 never writes it |
 | Add-on port, gear pump, LED controller, ToF | Probing compiled out. The drivers still link (SoftWire, overrides) and are unused |
-| HX711 scale | Compiles. Its read loop (critical section, 24 clocks) is unreviewed on this core |
+| HX711 scale | Compiles. Its read loop (critical section, 24 clocks) is unreviewed on this core. Out of scope: the owner has no scale, and boot detection disables it (LEDGER L-140). Keep its pins: pin 0 is PA0 here |
 | Status LEDs | `analogWrite`; the V3 config has no LED pins |
 | Watchdog | `IWatchdog`, 12 s through setup then 4 s, fed from the loop task only. It proves the loop runs, not that the heater, thermocouple or pump tasks do. The LSI clock is 17 to 47 kHz, so the real timeout varies by about 2.7x |
 | Logging | USB CDC, dropped when no terminal is open. USART2 is the display link |

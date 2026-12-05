@@ -3,7 +3,9 @@
 How to get from "firmware builds" to "the espresso machine runs GaggiMate on the hardware it
 already has". Evidence lives in [LEDGER.md](LEDGER.md) (IDs like L-135, R-16 refer to it),
 the controller build in [STM32-PORT.md](STM32-PORT.md), current state and next actions in
-[HANDOVER.md](HANDOVER.md). Ideas set aside are in [SHELVED.md](SHELVED.md).
+[HANDOVER.md](HANDOVER.md). The work is cut into one-session agent tasks in
+[TASKS.md](TASKS.md); the task IDs (T-NN) are given with each phase below. Ideas set aside
+are in [SHELVED.md](SHELVED.md).
 
 As of 2026-12-06. Both firmwares build. Nothing has run on hardware.
 
@@ -13,11 +15,14 @@ As of 2026-12-06. Both firmwares build. Nothing has run on hardware.
 firmware only:
 
 - the official Gaggiuino PCB v3 (socketed BlackPill), unchanged;
-- its STM32F411 BlackPill (not from an official supplier), unchanged, running the GaggiMate
-  controller through the STM32 port;
+- its STM32F411 BlackPill (from the official Gaggiuino distribution), unchanged, running the
+  GaggiMate controller through the STM32 port;
 - the generic ESP32-S3 N16R8 headless module on J1 (not an official E177), unchanged, running
   GaggiMate's headless display firmware;
 - no cable, connector or component changes. The swap is reversible by flashing Gaggiuino back.
+
+Not fitted on this machine, and not needed: a hardware scale, a ToF sensor, an LED controller
+(L-140).
 
 **Rule that follows from it.** If a step turns out to need a hardware or cable change, it is
 out of scope: record it as a blocker in the ledger instead of doing it.
@@ -81,42 +86,43 @@ from the repo.
 - [x] A: ADS1015 patch (D-07), fixed board selection with a hardware check (D-08, L-128,
   L-129), 18 host tests for the check (run with a substitute compiler, not `pio test`).
 
-### Phase 1: Look at the machine (no flashing, no power)
+### Phase 1: Look at the machine (no flashing, no power) — T-10
 
 - [ ] O: Read the ADC marking on U4: ADS1015 or ADS1115 (Q-01, R-02).
-- [ ] O: Read the BlackPill's chip (expected STM32F411CEU6) and crystal (expected 25 MHz)
-  (Q-10, R-18).
 - [ ] O: Check that the BlackPill's USB-C and its BOOT0 and NRST buttons can be reached with
   the board installed (Q-12).
-- [ ] O: Note the pressure transducer range set in Gaggiuino (Q-11), whether a scale is on J8
-  (Q-02), and what is on J9 SSR2 (Q-05).
+- [ ] O: Note the pressure transducer range set in Gaggiuino (Q-11) and what is on J9 SSR2
+  (Q-05).
 - [ ] O: Confirm the headless module's wiring matches L-135 (UART on GPIO17/18, SD breakout on
   10 to 13). Check by pin, not by wire colour (L-134).
 - [ ] O: Collect the Gaggiuino files in use now: the STM32 release and the headless images
   (Q-13). Note their versions.
 
-Gate: Q-01, Q-10 and Q-13 answered. If Q-10 shows another chip or crystal, adjust the env
-before phase 4.
+Gate: Q-01 and Q-13 answered.
 
-### Phase 2: Software to finish before the first flash
+### Phase 2: Software to finish before the first flash — T-01 to T-09
 
 - [ ] A: Build the web UI (`scripts/build_webui.sh`, Node per `.nvmrc`) and rebuild
-  `display-headless-n16r8`, so the module serves a real UI (L-136).
-- [ ] A: If U4 is an ADS1115, drop `-DGM_ADC_ADS1015` from `env:controller-stm32-blackpill`.
-- [ ] A: Fix R-17: in these two builds, turn off the web UI update offer or point it at the
-  fork's own releases, so a click cannot flash the stock headless image or push an ESP32 image
-  at the STM32.
+  `display-headless-n16r8`, so the module serves a real UI (L-136). T-01.
+- [ ] A: If U4 is an ADS1115, drop `-DGM_ADC_ADS1015` from `env:controller-stm32-blackpill`
+  (part of T-10).
+- [ ] A: Fix R-17: point the module's update check at the fork's own releases and turn off
+  controller updates, so a click cannot flash the stock headless image or push an ESP32 image
+  at the STM32 (T-02), then a way to publish fork releases (T-03).
 - [ ] A: Code the STM32 port still owes (STM32-PORT.md section 7, R-16). Needed **before
-  phase 6**, useful before phase 4:
-  - force heater, pump, valve and SSR2 low in the fault paths (hard fault, `configASSERT`);
-  - a watchdog that checks the heater, thermocouple and pump tasks, not just the loop;
-  - stack high-water and free-heap logging for phase 4;
-  - optional: drop the dead UART OTA receiver (about 9 KB RAM).
-- [ ] A: Optional: run `pio test -e native` on a machine with a host compiler.
+  phase 4**:
+  - force heater, pump, valve and SSR2 off in the fault paths (T-04);
+  - a watchdog that checks the control tasks, not just the loop (T-05);
+  - stack, heap and ADC timing logging for phase 4 (T-06);
+  - optional: drop the dead UART OTA receiver and fix two build nits (T-07).
+- [ ] A: Optional, owner to confirm: weight targets without a scale from the pump flow
+  estimate (T-08, L-141).
+- [ ] A: Optional: run `pio test -e native` with a host compiler (T-09).
 
-Gate: both builds rebuilt with the changes; stock `controller` still 735,153 B.
+Gate: T-01, T-02 and T-04 to T-06 done; both builds rebuilt; stock `controller` still
+735,153 B.
 
-### Phase 3: Backups
+### Phase 3: Backups — T-11
 
 - [ ] O: Back up the headless module's full 16 MB flash with esptool before the first write.
   Unplug the J1 cable at the module while it is on USB (many dev boards tie USB 5 V to their
@@ -127,7 +133,7 @@ Gate: both builds rebuilt with the changes; stock `controller` still 735,153 B.
 
 Gate: a restore path exists for both boards (section 6).
 
-### Phase 4: Controller bring-up, mains unplugged
+### Phase 4: Controller bring-up, mains unplugged — T-12
 
 Machine unplugged from mains. Power from the BlackPill's USB-C. Whether that also feeds the
 board's 5 V rail (and so the MAX31855, the ADC and the J1 5 V) is UNVERIFIED: check with a
@@ -141,13 +147,13 @@ test hookup, not a cable change.
 - [ ] O: Thermocouple plausible at room temperature; unplug it and confirm a sensor fault.
 - [ ] O: Pressure about 0 bar open to air (0.5 V from the transducer).
 - [ ] O: Brew and steam switches register.
-- [ ] O: Scale reads and tares, if one is fitted (Q-02).
+- [ ] O: The log reports no hardware scale detected (none is fitted, L-140).
 - [ ] A/O: Read stack high-water marks, free heap and ADC timing from the log, then size the
   stacks (R-16).
 
 Gate: the controller boots clean, every input reads correctly, stacks have margin.
 
-### Phase 5: Display link bring-up, mains unplugged
+### Phase 5: Display link bring-up, mains unplugged — T-13
 
 - [ ] O: Flash `display-headless-n16r8` to the module over USB (J1 cable unplugged at the
   module while flashing).
@@ -161,7 +167,7 @@ Gate: the controller boots clean, every input reads correctly, stacks have margi
 
 Gate: live data in the web UI over the wired link, and link loss stops the outputs.
 
-### Phase 6: Mains, staged
+### Phase 6: Mains, staged — T-14
 
 Machine closed and assembled, water in the tank and boiler, someone at the plug for every
 first run. Phase 2's owed safety code must be in.

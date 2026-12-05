@@ -1,16 +1,17 @@
 # HANDOVER: GaggiMate on the Gaggiuino PCB v3
 
 Read this first. It tells you the goal, where the work stands and what to do next. Evidence
-is in [LEDGER.md](LEDGER.md), the roadmap in [PLAN.md](PLAN.md), the controller build in
-[STM32-PORT.md](STM32-PORT.md), ideas set aside in [SHELVED.md](SHELVED.md).
+is in [LEDGER.md](LEDGER.md), the roadmap in [PLAN.md](PLAN.md), the agent work queue in
+[TASKS.md](TASKS.md), the controller build in [STM32-PORT.md](STM32-PORT.md), ideas set aside
+in [SHELVED.md](SHELVED.md).
 
 Rewritten 2026-12-06, when the owner narrowed the goal (D-11) and the docs were cleaned up
 to match.
 
 ## 1. In three sentences
 
-The owner has an official Gaggiuino PCB v3 with a socketed STM32F411 BlackPill (not from an
-official supplier) and a generic ESP32-S3 N16R8 headless module on J1, and wants GaggiMate on
+The owner has an official Gaggiuino PCB v3 with a socketed STM32F411 BlackPill (from the
+official Gaggiuino distribution) and a generic ESP32-S3 N16R8 headless module on J1, and wants GaggiMate on
 it as a **drop-in software swap: no cable or hardware changes**. The BlackPill runs
 GaggiMate's controller through an STM32 port (`env:controller-stm32-blackpill`), and the
 module runs GaggiMate's headless display firmware with its existing pins
@@ -23,8 +24,8 @@ nothing has run on hardware, and the STM32 port's run-time behaviour is the main
 |---|---|
 | Fork | Under the owner's GitHub account (see `git remote -v`), **public**, forked from `jniebuhr/gaggimate`. Anything pushed is public. |
 | Local clone | `%USERPROFILE%\pvyleta\gaggimate` (outside OneDrive). Shallow. Remotes: `origin` = the fork, `upstream` = `jniebuhr/gaggimate`. |
-| Active branch | `stm32-blackpill-spike`. HEAD `8904bfa` (the STM32 build). The name is historical; this is the main branch of the work now. Not pushed. |
-| Uncommitted on it | The headless module env and pin flags (`platformio.ini`, `HeadlessDriver.h/.cpp`, D-10); the 2026-12-06 cleanup: ESP32 adapter config and envs removed, `upload_protocol = dfu`, "spike" wording in comments, `ADAPTER.md` deleted, `STM32-SPIKE.md` renamed `STM32-PORT.md`, new `SHELVED.md`, and rewrites of this file, `PLAN.md` and `LEDGER.md`. Commit only when the owner says so. |
+| Active branch | `stm32-blackpill-spike`. The name is historical; this is the main branch of the work now. Not pushed. On top of the shared history (`d3f1058`): `8904bfa` the STM32 build, `afa97d9` the headless module env (D-10), `45abf1a` the STM32 build as the only V3 target, `ba6627a` the docs cleanup, then the TASKS.md commit. |
+| Commits | Agents commit one card at a time (TASKS.md protocol). Nobody pushes unless the owner asks. |
 | Shelved branches | Local only: `shelved/redpill-adapter` (`d3f1058`) and `shelved/square-display` (`3366b74`). See SHELVED.md. |
 | Other branches | `gaggiuino-v3-port` (= `shelved/square-display`, checked out in the worktree `.worktrees/display`); `origin/gaggiuino-v3-port` is at `d3f1058`. `master` = upstream `459b16f`. |
 | Firmware changes | All behind build flags; the stock `controller` binary is byte-identical to the baseline (735,153 B). Controller: `GAGGIUINO_V3_STM32` in `ControllerConfig.h`, fixed board selection with a hardware check (`detectBoard()`, `GaggiuinoV3Check.cpp`, `BoardCheck.h`), ADS1015 option in `ADSAdc` (`-DGM_ADC_ADS1015`), the shim library `ports/stm32/stm32_compat`, `scripts/stm32_sources.py`, a FreeRTOS start-up in `src/controller/main.cpp`. Display: `GM_HEADLESS_*_PIN` flags in `HeadlessDriver.h`. |
@@ -55,29 +56,21 @@ Details and mitigations: LEDGER section 9.
    Until fixed: flash over USB only.
 3. **ADC chip (R-02).** The env builds for the ADS1015 the board was designed for. U4 is not
    yet read (Q-01).
-4. **The BlackPill is not a WeAct original (R-18).** The env assumes an STM32F411CEU6 with a
-   25 MHz crystal (L-139). Read the markings (Q-10).
+4. **BlackPill clock (R-18, low).** The env assumes the WeAct board's 25 MHz crystal (L-139).
+   The owner's BlackPill came from the official Gaggiuino distribution, so this is likely
+   fine; check the crystal only if USB or the UART misbehave.
 5. **Module bench checks (R-19, R-20).** That GPIO17 is TX (swap two flags if not), and that
    1-bit SD_MMC reads the SPI-wired SD breakout (if not, shot history stays on flash).
 6. **Rollback (R-21).** Back up the module's flash and keep the Gaggiuino files before the
    first flash.
 7. **Mains (R-08).** The board carries mains and the firmware controls a heater.
 
-## 5. What to do next, in order
+## 5. What to do next
 
-For an agent (no machine needed), PLAN phase 2:
-
-1. Build the web UI (`scripts/build_webui.sh`) and rebuild `display-headless-n16r8`.
-2. Fix R-17 in the two builds.
-3. Write the safety code the STM32 port owes and add stack and heap logging (R-16).
-4. Ask the owner before committing; ask again before pushing (the fork is public).
-
-For the owner (needs the machine), PLAN phases 1 and 3:
-
-1. Read U4, the BlackPill's chip and crystal, and the transducer range; check the USB-C is
-   reachable; collect the Gaggiuino files in use now.
-2. Back up the module's full flash with esptool.
-3. Then bring-up with mains unplugged (PLAN phases 4 and 5).
+Take the next card from [TASKS.md](TASKS.md) and follow its protocol: one card per session.
+Cards that need no machine (T-01, T-02, T-04, T-09) can start now; T-10 needs the owner at the
+machine and can also start now. The bring-up cards (T-12 to T-14) wait for the safety code
+(T-04 to T-06) and the backups (T-11).
 
 ## 6. Rules for whoever continues
 
@@ -197,6 +190,7 @@ The BlackPill clock facts (L-139) are in the STM32 core under
 |---|---|
 | `HANDOVER.md` | This file |
 | `PLAN.md` | Phases with gates, rollback |
+| `TASKS.md` | The agent work queue: one card per session, with the protocol every agent follows |
 | `LEDGER.md` | Facts with sources and status, pin map, risks, decisions, open questions |
 | `STM32-PORT.md` | The controller build for the BlackPill: what it took, what is stubbed, run-time risks, review |
 | `SHELVED.md` | Ideas set aside and the branches that hold them |

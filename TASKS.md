@@ -1,0 +1,245 @@
+# TASKS: one card per agent session
+
+The work queue for the drop-in software swap (PLAN.md). Each card is sized for one agent
+session: the owner starts a session with **"Do T-NN from TASKS.md"** and the agent does that
+card and nothing else. Cards marked **owner at the machine** are run by the agent with the
+owner doing the physical steps (plugging USB, pressing buttons, reading markings) and the
+agent doing everything on the PC (commands, logs, records).
+
+As of 2026-12-06.
+
+## Protocol for the agent
+
+1. Read [HANDOVER.md](HANDOVER.md), then your card, then the files the card lists. Do not
+   read the shelved branches.
+2. Check the card's **Depends on** in the table below. If a dependency is not `done`, stop
+   and tell the owner.
+3. Set the card's status to `in progress` in the table.
+4. Work in the main checkout on branch `stm32-blackpill-spike` (`git branch --show-current`).
+   If the session was started in a worktree, say so at the end and name the branch.
+5. Stay inside the card. If you find other work, add it as a new card at the end of this file
+   with status `proposed` instead of doing it.
+6. Standing rules (PLAN section 3): no hardware or cable changes; no web UI updates; do not
+   weaken the thermal-runaway shutoff or the 20 s link-loss stop; no mains work without the
+   owner and the PLAN section 3 setup; keep firmware changes behind build flags or in
+   `ports/stm32`; never push to `upstream`; push to the fork only when the owner asks.
+7. Builds: `python -m platformio run -e <env>` with `PYTHONUTF8=1`. After any firmware change,
+   rebuild `controller-stm32-blackpill`, `display-headless-n16r8` and the stock `controller`.
+   Stock `controller` must stay at 735,153 B flash and 61,812 B RAM.
+8. When **Done when** holds: set the card to `done` with a dated one-line result under it;
+   record new facts in LEDGER.md with a status (VERIFIED, DERIVED, UNVERIFIED, BENCH) and
+   update the risks and questions the card touches; tick the PLAN.md items; update
+   HANDOVER.md section 2 if builds, sizes or branches changed. Then commit on the branch
+   (conventional message, one commit per card is fine).
+9. If you are blocked on something only the owner can do or decide, write it under the card
+   as `Blocked:` and ask.
+
+## Queue
+
+| ID | Task | Who | Depends on | Status |
+|---|---|---|---|---|
+| T-01 | Build the real web UI into the headless firmware | agent | none | ready |
+| T-02 | Point web UI updates at the fork; no controller updates | agent | none | ready |
+| T-03 | Release pipeline on the fork | agent, owner approves publishing | T-02 | ready after T-02 |
+| T-04 | Force outputs off in the STM32 fault paths | agent | none | ready |
+| T-05 | Watchdog that checks the control tasks | agent | T-04 | ready after T-04 |
+| T-06 | Bring-up diagnostics: stacks, heap, ADC timing | agent | T-05 | ready after T-05 |
+| T-07 | Small STM32 cleanups | agent | T-06 | optional |
+| T-08 | Scale-less shots from the pump flow estimate | agent | T-02 | proposed, owner to confirm |
+| T-09 | Run the native tests through PlatformIO | agent | none | optional |
+| T-10 | Read the machine facts | agent, owner at the machine | none | ready |
+| T-11 | Back up both boards | agent, owner at the machine | T-10 | ready after T-10 |
+| T-12 | Controller bring-up, mains unplugged | agent, owner at the machine | T-04, T-05, T-06, T-10, T-11 | blocked |
+| T-13 | Display link bring-up, mains unplugged | agent, owner at the machine | T-01, T-02, T-11, T-12 | blocked |
+| T-14 | Mains tests, staged | owner, agent assists | T-12, T-13 | blocked |
+
+T-01, T-02, T-04, T-09 and T-10 touch different files and can run in parallel. T-04 to T-07
+all touch the STM32 start-up code: run them one after another.
+
+## Cards
+
+### T-01 Build the real web UI into the headless firmware
+
+- **Read:** LEDGER L-136; `scripts/build_webui.sh`; `scripts/embed_webui_pre.py`; `.nvmrc`;
+  the `display-headless*` envs in `platformio.ini`.
+- **Do:** Run `scripts/build_webui.sh` from Git Bash (it runs `npm ci` and `npm run build` in
+  `web/`, gzips the bundle and calls `python3 scripts/embed_webui.py`). `.nvmrc` asks for
+  `lts/krypton`; this machine has Node 26, so try it and fall back to the LTS only if the
+  build fails. On Windows `python3` may be the Microsoft Store alias; use `python` if so,
+  without editing the script. Then rebuild `display-headless-n16r8`.
+- **Done when:** `src/display/webassets/web_ui.bin` is no longer the 1-byte stub, the env
+  builds, and the new flash size is recorded in LEDGER L-135, PLAN phase 0 and HANDOVER
+  section 2.
+- **Out of scope:** changing the web app. `src/display/webassets/` is git-ignored: do not
+  commit the bundle; commit only the doc updates.
+
+### T-02 Point web UI updates at the fork; no controller updates
+
+- **Read:** LEDGER L-138 and R-17; `src/display/plugins/WebUIPlugin.h` (`RELEASE_URL`,
+  `OTA_DISPLAY_*`), `WebUIPlugin.cpp` (the `GitHubOTA` constructor, `loop()`,
+  `handleOTAStart`, the `controllerUpdateAvailable` status field); `lib/OTA/src/GitHubOTA.cpp`;
+  `scripts/auto_firmware_version.py`.
+- **Facts to respect:** the update check follows `<RELEASE_URL>latest` (or `tag/nightly`) to a
+  `.../tag/vX.Y.Z` redirect, parses that tag as semver, and downloads
+  `.../download/vX.Y.Z/<asset>`. A version counts as newer by semver. Builds are stamped by
+  `git describe --tags --match v*`; this shallow clone has no `v*` tags, so today the stamp is
+  empty and every release looks newer.
+- **Do:**
+  1. Make the release URL and the display asset names overridable by build flags (for
+     example `GM_OTA_RELEASE_URL`, `GM_OTA_DISPLAY_FIRMWARE`), defaulting to today's values,
+     so stock envs are unchanged.
+  2. Add a build flag that turns off controller updates (for example
+     `GM_OTA_NO_CONTROLLER_UPDATE`): no controller update is offered, reported as available,
+     or attempted. The STM32 controller cannot take one (L-137).
+  3. In `env:display-headless-n16r8` set the fork's release URL
+     (`https://github.com/<fork owner>/gaggimate/releases/`, take the owner from
+     `git remote get-url origin`), an asset name unique to this build (for example
+     `display-headless-n16r8-firmware.bin`), and the no-controller-update flag.
+  4. Make builds carry a real version: propose a tag scheme for the fork (it must be
+     `v<major>.<minor>.<patch>`, optionally `-suffix`, and must sort above the build it
+     replaces) and write it into STM32-PORT.md or a short `RELEASES.md`. Ask the owner before
+     creating any tag; do not push tags.
+- **Done when:** the three envs build; the stock `display-headless-8m` binary is unchanged in
+  size; the strings in the n16r8 binary show the fork URL and the new asset name; R-17 is
+  updated (fixed in firmware, waiting for T-03 releases).
+- **Out of scope:** publishing releases (T-03).
+
+### T-03 Release pipeline on the fork
+
+- **Read:** T-02's result; `.github/workflows/build.yml` and `build-nightly.yml` (how upstream
+  builds and names release assets).
+- **Do:** Add a way to publish a fork release that carries
+  `display-headless-n16r8-firmware.bin` (the asset name T-02 chose) and, for manual DFU
+  flashing, the `controller-stm32-blackpill` `firmware.bin`. Either a workflow that runs only
+  on the fork (guard it on the repository name so it never runs upstream) or a local script
+  using `gh release create`. Document the steps in the file T-02 created.
+- **Done when:** the workflow or script exists and is dry-run checked (workflow syntax, or the
+  script run with no publishing). Then ask the owner whether to publish a first release; a
+  release on the public fork is public.
+- **Out of scope:** changing upstream's workflows' behaviour for upstream.
+
+### T-04 Force outputs off in the STM32 fault paths
+
+- **Read:** STM32-PORT.md sections 5 to 7 (review finding 3), R-16, R-07; `src/controller/main.cpp`;
+  `ports/stm32/stm32_compat/src/esp_compat.h/.cpp`; the STM32duino core's fault handlers and
+  `Error_Handler` (under `%USERPROFILE%\.platformio\packages\framework-arduinoststm32`).
+- **Do:** Make every fault path drive heater (PA15), SSR2 (PA8), pump (PA1) and valve (PC13)
+  to their off level before it blinks, spins or resets: HardFault, MemManage, BusFault,
+  UsageFault, NMI, `Error_Handler`, a failed `configASSERT`, FreeRTOS stack-overflow and
+  malloc-failed hooks if enabled. Write the pins through registers (GPIO BSRR), not through
+  Arduino calls, because the fault may have broken the heap or the scheduler. Take the pins
+  from `GAGGIUINO_V3_CONFIG` or one shared constant, not a second hand-typed list.
+- **Done when:** builds; the map file shows the new handlers replacing the core's weak ones;
+  STM32-PORT.md section 7 finding 3 and R-16 updated. Not run on hardware (say so).
+- **Out of scope:** the task watchdog (T-05).
+
+### T-05 Watchdog that checks the control tasks
+
+- **Read:** STM32-PORT.md section 5 (watchdog row) and section 7; `src/controller/main.cpp`;
+  the controller's task setup in `lib/GaggiMateController/src/GaggiMateController.cpp` and
+  the peripherals that run their own tasks (heater, thermocouple, ADC, pump).
+- **Do:** Replace "the loop task reloads `IWatchdog`" with a checkpoint scheme: each critical
+  task (at least loop, heater control, thermocouple read, ADC) marks itself alive, and the
+  watchdog is reloaded only while every mark is fresh. Keep it inside `GM_PLATFORM_STM32`
+  code or `ports/stm32`, and keep the ESP32 path untouched. If the freshness logic can be
+  pure, put it in a header with host tests under `test/`.
+- **Done when:** builds; host tests (if any) pass with the method in LEDGER L-129; STM32-PORT.md
+  sections 5 and 7 and R-16 updated.
+- **Out of scope:** changing the control code's timing.
+
+### T-06 Bring-up diagnostics: stacks, heap, ADC timing
+
+- **Read:** STM32-PORT.md sections 2 and 6.
+- **Do:** Behind a build flag that is on in `env:controller-stm32-blackpill` for now, log
+  every 10 s or so over USB CDC: each task's stack high-water mark, free heap and its
+  low-water mark, the main-stack (MSP) margin if it can be measured cheaply, and the ADC
+  scheduling numbers (conversions per second, late wake-ups). Keep the log short enough not
+  to load the CDC port.
+- **Done when:** builds; STM32-PORT.md says what the lines mean and what values would be a
+  problem; T-12 can use them.
+
+### T-07 Small STM32 cleanups (optional)
+
+- **Do:** (1) Drop the UART OTA receiver from the STM32 build, since every update is refused
+  (about 9 KB of RAM, STM32-PORT.md section 2). (2) Remove the ambiguous `Wire1.begin`
+  overload warning in the shim (STM32-PORT.md section 6). (3) Check whether `USB_PRODUCT`
+  and `USB_MANUFACTURER` in the env reach the binary at all (the product string was not found
+  in `firmware.bin` on 2026-12-06); fix or remove.
+- **Done when:** builds with fewer warnings; RAM figure updated everywhere it appears.
+
+### T-08 Scale-less shots from the pump flow estimate (proposed, owner to confirm)
+
+- **Read:** LEDGER L-141 and L-140; `src/display/core/Controller.cpp` (every `NIGHTLY_BUILD`
+  block); `Controller.h`.
+- **Do:** Upstream's "virtual scale" (weight from the controller's pump flow estimate) exists
+  only in builds with `-DNIGHTLY_BUILD`. List everything that flag changes. If it only gates
+  the virtual scale, add it to `env:display-headless-n16r8`; otherwise add a narrower flag that
+  enables just the virtual scale.
+- **Done when:** builds; L-141 updated with what was enabled; the owner knows that the
+  estimate's accuracy on this machine is unknown until T-13 or T-14.
+
+### T-09 Run the native tests through PlatformIO (optional)
+
+- **Read:** LEDGER L-129; `[env:native]` in `platformio.ini`; `test/`.
+- **Do:** Get a host C++17 compiler that PlatformIO's native platform will use on this
+  Windows machine (for example MSYS2 MinGW-w64 GCC on PATH), without changing the env, and
+  run `python -m platformio test -e native`. Ask the owner before installing anything
+  system-wide.
+- **Done when:** results recorded in L-129 and HANDOVER section 2; failures listed, not fixed
+  (fixes become new cards).
+
+### T-10 Read the machine facts (owner at the machine)
+
+- **Read:** PLAN phase 1; LEDGER Q-01, Q-05, Q-11, Q-12, Q-13.
+- **Do:** Walk the owner through, machine unplugged and opened only as far as needed: the U4
+  marking (ADS1015 or ADS1115); whether the BlackPill's USB-C, BOOT0 and NRST can be reached
+  installed; the pressure transducer range set in Gaggiuino; what is on J9 SSR2; that the
+  headless module's wiring matches L-135 (pins, not wire colours); which Gaggiuino files
+  (STM32 release, headless loader and images) are in use and where copies are kept.
+- **Done when:** the questions are answered in the ledger. If U4 reads ADS1115, remove
+  `-DGM_ADC_ADS1015` from `env:controller-stm32-blackpill`, rebuild, and update R-02.
+
+### T-11 Back up both boards (owner at the machine)
+
+- **Read:** PLAN phase 3 and section 6; LEDGER R-21, L-134.
+- **Do:** With the J1 cable unplugged at the module, connect the module over USB and read its
+  full 16 MB flash with esptool (PlatformIO's copy: `python -m esptool`, or the one under
+  `%USERPROFILE%\.platformio\packages\tool-esptoolpy`). Verify the file is 16 MiB and read it
+  twice to compare hashes. Optionally read the BlackPill over DFU (`dfu-util -U`); it may be
+  read-protected. Store backups and the Gaggiuino files **outside the repo** in a folder the
+  owner chooses: the module image can hold Wi-Fi credentials.
+- **Done when:** the backup files and their SHA-256 are listed in a note outside the repo, and
+  R-21 says where (folder only, no secrets).
+
+### T-12 Controller bring-up, mains unplugged (owner at the machine)
+
+- **Read:** PLAN phase 4; STM32-PORT.md sections 6 to 8; LEDGER L-129, R-03, R-07, R-16.
+- **Do:** Machine unplugged from mains. Check with a meter whether the BlackPill's USB feeds
+  J1 pin 1; if not, agree on a temporary bench 5 V hookup with the owner. Flash over DFU
+  (PlatformIO upload, or STM32CubeProgrammer). Capture the USB log to a file. Check: hardware
+  check passes, no restart loop, thermocouple at room temperature and its fault when
+  unplugged, pressure about 0 bar, brew and steam switches, the hardware scale reporting
+  "not detected" (no scale fitted, L-140). Read the T-06 diagnostics and record stack and heap
+  margins and ADC timing.
+- **Done when:** the PLAN phase 4 gate holds and the results are in the ledger. Code changes
+  found necessary become new cards.
+
+### T-13 Display link bring-up, mains unplugged (owner at the machine)
+
+- **Read:** PLAN phase 5; LEDGER L-135, L-136, R-19, R-20.
+- **Do:** J1 unplugged at the module, flash `display-headless-n16r8` over USB (firmware and,
+  for a first install, the filesystem image as the upstream flashing docs describe for
+  headless). Replug J1. Bring up Wi-Fi (AP `4.4.4.1`, login on the module's serial log), check
+  live temperature and pressure in the web UI, set the transducer range (Q-11) and the alt
+  relay function (Q-05), check whether shot history goes to the SD card, and do the link-loss
+  test (J1 pulled, outputs stopped within 20 s per the controller log).
+- **Done when:** the PLAN phase 5 gate holds and the results are in the ledger.
+
+### T-14 Mains tests, staged (owner, agent assists)
+
+- **Read:** PLAN section 3 and phase 6; LEDGER R-04, R-08, R-16.
+- **Do:** The owner runs PLAN phase 6 step by step. The agent prepares the checklist, keeps
+  the controller log running on the PC, reads it after each step and records results. The
+  agent never tells the owner to skip a step or a safety condition.
+- **Done when:** the PLAN phase 6 gate holds; PSM tuning (if any) is recorded; HANDOVER says
+  the machine runs GaggiMate.

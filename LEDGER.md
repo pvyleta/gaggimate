@@ -2,8 +2,9 @@
 
 Evidence, decisions and open risks for running GaggiMate on the owner's existing Gaggiuino
 hardware without hardware or cable changes. Companion files: [PLAN.md](PLAN.md) (what to
-do), [HANDOVER.md](HANDOVER.md) (where things stand), [STM32-PORT.md](STM32-PORT.md) (the
-controller build for the BlackPill), [SHELVED.md](SHELVED.md) (ideas set aside).
+do), [HANDOVER.md](HANDOVER.md) (where things stand), [TASKS.md](TASKS.md) (one card per agent
+session), [STM32-PORT.md](STM32-PORT.md) (the controller build for the BlackPill),
+[SHELVED.md](SHELVED.md) (ideas set aside).
 
 As of 2026-12-06. Branch `stm32-blackpill-spike`. Nothing in this file has been tested on
 real hardware.
@@ -52,7 +53,7 @@ schematics, the closed-source current Gaggiuino firmware.
 |---|---|---|---|
 | L-001 | The V3 schematic has a `BLACKPILL` part (U1) in a socket, not an onboard STM32. The PCBWay listing also asks for two 1x20 2.54 mm female headers for U1. | VERIFIED (schematic), UNVERIFIED (PCBWay) | `ch:Hardware/GaggiaBoard_V3/EAGLE/GaggiaBoard_V3.sch` |
 | L-002 | Community listings say PCB v3.1 and v4 have the STM32 soldered on and are not drop-in with v3. The V4 README mentions USB-C (J15) and SWD (J27). | UNVERIFIED (listings), VERIFIED (V4 README) | `ch:Hardware/GaggiaBoard_V4/README.md` |
-| L-003 | The owner confirmed (2026-12-05) their board is the official socketed-BlackPill v3, carrying a BlackPill not bought from an official Gaggiuino supplier (2026-12-06). | VERIFIED (user statement) | Conversation |
+| L-003 | The owner confirmed (2026-12-05) their board is the official socketed-BlackPill v3. Its BlackPill is an STM32F411 BlackPill from the official Gaggiuino distribution of the PCB v3 era, which the owner calls "Gen 2" (2026-12-06). The owner has no hardware scale, no ToF distance sensor and no LED controller (2026-12-06). | VERIFIED (user statement) | Conversation |
 | L-004 | The V3 README is marked "WIP". The real board may differ from the Eagle file in small ways. | VERIFIED | `ch:Hardware/GaggiaBoard_V3/README.md` |
 
 ### 2.2 Parts on the board
@@ -174,6 +175,8 @@ firmware uses the STM32 pin names directly (section 8).
 |---|---|---|---|
 | L-137 | The controller builds for the STM32F411 BlackPill as `env:controller-stm32-blackpill`: a 12-file shim library under `ports/stm32/` plus small guarded edits; the control code is unchanged. No BLE (`GM_NO_BLE`), so the display link is the J1 UART only; controller OTA is refused (`Update.h` stand-in); `Preferences` is RAM-only, which the V3 config never writes; add-on probing is compiled out. Logs go to USB CDC on the BlackPill's USB-C. Flash and RAM figures are in STM32-PORT.md section 2. Compiled and linked; never run, not even emulated. Run-time risks and review findings: STM32-PORT.md sections 6 and 7. | VERIFIED (build), DERIVED (behaviour) | `platformio.ini` `[env:controller-stm32-blackpill]`, `ports/stm32/`, STM32-PORT.md |
 | L-139 | The STM32duino variant behind `board = blackpill_f411ce` assumes the WeAct board: STM32F411CEU6, 512 KB flash, 128 KB RAM, and a **25 MHz crystal** (PLLM 25, PLLN 192), unless the build defines `ARDUINO_BLACKPILL_F411CE_8M` (8 MHz crystal: PLLM 4, PLLN 100). The board file names the "WeAct Studio BlackPill V2.0" and defaults to `stlink` uploads, with `dfu` available; the env now sets `upload_protocol = dfu`. A BlackPill with another chip or crystal would run at wrong clocks (USB and UART baud off) or not fit (R-18). | VERIFIED (installed core source), DERIVED (effect on a clone) | `framework-arduinoststm32/variants/STM32F4xx/F411C(C-E)(U-Y)/variant_BLACKPILL_F411CE.cpp:94-104`, `variant_BLACKPILL_F411CE.h:146-152`, `platforms/ststm32/boards/blackpill_f411ce.json` |
+| L-140 | Scale, ToF and LED on this build need no change for a machine without them. The hardware scale is always created from the config's J8 pins and detects itself at boot: if the HX711 data lines never go ready, or fail the GM-249 check (data line released after the 25th clock in at least 4 of 5 warm-up reads, and non-zero data), it logs and disables itself, and the display sees no hardware scale. The ToF distance sensor and the LED controller live on the 4-pin peripheral port, which the V3 config disables (`sunriseSdaPin`, `sunriseSclPin` = 0), and add-on probing is compiled out on the STM32. **Do not set unused pins to 0 without checking the code:** 0 means "unused" only where the code tests `!= 0`, and on the BlackPill digital pin 0 is PA0, the zero-cross input. `HardwareScale` does not test its pins, so its J8 pins must stay as they are. | VERIFIED (code), BENCH (the scale reporting "not detected") | `GaggiMateController.cpp:118-147`, `peripherals/HardwareScale.cpp:45-101`, `variant_BLACKPILL_F411CE.cpp:17-18` |
+| L-141 | Weight-target (volumetric) shots and the predictive stop. A weight source is needed: release builds accept a Bluetooth scale paired with the display or a hardware scale (`isVolumetricAvailable`). The stop is predictive: a linear fit over the last 4 s of weight projects what will still drip during the learned brew delay (clamped to 8 g), stops early by that much, and adjusts the delay after each shot. Builds with `-DNIGHTLY_BUILD` add a virtual scale: the controller's pump flow estimate counts as a weight source whenever the controller can dim the pump, which this board can. Upstream sets `NIGHTLY_BUILD` only in its nightly CI; the envs here do not (T-08). Bluetooth scales pair with the headless module's own radio, so the STM32's lack of BLE does not matter (library `gaggimate/esp-arduino-ble-scales` v1.0.7). How accurate the flow estimate is on this machine is unknown. | VERIFIED (code), UNVERIFIED (accuracy) | `src/display/core/Controller.cpp:807-813,1340-1352,1466-1490,1587-1593`, `Controller.h:358-368`, `process/BrewProcess.h:66-80`, `process/Process.h:4`, `platformio.ini` `lib_deps`, `.github/workflows/build-nightly.yml:57,83,103` |
 
 ## 7. Gap analysis: the owner's hardware versus GaggiMate
 
@@ -186,7 +189,8 @@ firmware uses the STM32 pin names directly (section 8).
 | Pressure ADC | ADS1015 expected (L-041), 5 V, 0x48 | ADS1115 hardcoded (L-120) | Patched (D-07, L-127). Chip on U4 not yet read (Q-01). |
 | Pump | Optotriac + triac, zero-cross, FALLING | PSM dimming, zero-cross, FALLING | Same scheme. Last PSM argument 4 versus 6 (L-122). |
 | Heater, valve, SSR2 | PA15, PC13, PA8 | `heaterPin`, `valvePin`, `altPin` | Pin names only. SSR2 is the grinder relay (L-126). |
-| Scale | Dual HX711 on J8, 5 V | Dual HX711 | Same MCU and wiring as under Gaggiuino. |
+| Scale | None fitted on J8 (L-003) | Dual HX711, or a Bluetooth scale on the display | The hardware scale disables itself at boot (L-140). A Bluetooth scale can be added later without wiring; weight targets without any scale need the virtual scale (L-141, T-08). |
+| ToF, LED controller | None fitted | Add-ons on the 4-pin peripheral port | Port disabled in the V3 config, probing compiled out (L-140). |
 | Switches | PC14, PC15, dry contacts | `INPUT_PULLUP` inputs (L-123) | Pin names only. |
 | Pressure transducer | Not checked (Q-11) | 0 to 16 bar by default | A setting (L-124). |
 | Board detect | None | Divider on GPIO11 / GPIO40 | Skipped, with a hardware check instead (D-08, L-128, L-129). |
@@ -209,7 +213,7 @@ across. DERIVED from sections 2.2 to 2.4; it agrees with the legacy Gaggiuino `p
 | MAX31855 SCK / MISO / CS | PA5 / PB4 / PA6 | P2 10 / P1 12 / P2 9 | J4 | `maxSckPin` / `maxMisoPin` / `maxCsPin` | PA5 / PB4 / PA6 |
 | Brew switch | PC14 | P2 18 | J7 pin 3 | `brewButtonPin` | brew PC14 |
 | Steam switch | PC15 | P2 17 | J7 pin 2 | `steamButtonPin` | steam PC15 |
-| Scale CLK / D1 / D2 | PB0 / PB8 / PB9 | P2 7 / P1 16 / P1 17 | J8 pins 2, 1, 5 | `scaleClkPin` / `scaleDat0Pin` / `scaleDat1Pin` | HX711 PB0 / PB8 / PB9 |
+| Scale CLK / D1 / D2 (nothing fitted; keep, L-140) | PB0 / PB8 / PB9 | P2 7 / P1 16 / P1 17 | J8 pins 2, 1, 5 | `scaleClkPin` / `scaleDat0Pin` / `scaleDat1Pin` | HX711 PB0 / PB8 / PB9 |
 | Display link RX / TX | PA3 / PA2 | P2 12 / P2 13 | J1 pins 2 / 3 | `ext4Pin` / `ext5Pin` (USART2) | Nextion on USART2 |
 | Fault blink | PB1 | P2 6 | none (spare net) | `LED_BUILTIN` override | none |
 | Log | USB-C on the BlackPill (CDC) | | | | |
@@ -230,7 +234,7 @@ Not used: J5 (PB15), J27 (USART1), the Qwiic bus beyond the shared I2C1, I2C2, S
 | R-10 | The Eagle V3 file is marked WIP and the real board may differ (L-004). | Low | The pin map agrees with the legacy Gaggiuino firmware (L-040), and the board runs Gaggiuino today. The current closed Gaggiuino firmware's pins were not seen. Bring-up checks each input and output. | BENCH |
 | R-16 | STM32 port run-time behaviour is unproven: ADC scheduling on a 16-bit timer, task stack sizes copied from the ESP32, a 1 KB interrupt stack, several tasks writing USB CDC, a watchdog that only proves the loop task runs, and fault paths that leave outputs at their last level (STM32-PORT.md sections 6 and 7). | High | Code owed before mains: outputs forced low in the fault paths, a watchdog that checks the control tasks (PLAN phase 2). Measure stacks and ADC timing on the bench (PLAN phase 4). | Open |
 | R-17 | A firmware update started from the web UI breaks the drop-in: the display would flash the stock headless image (wrong UART and SD pins for this module, link lost), and a controller update cannot install on the STM32 (L-138). | Medium | Do not start updates from the web UI; flash both boards over USB from this repo. Software fix: disable or redirect the update check in these builds (PLAN phase 2). | Open |
-| R-18 | The BlackPill is not from an official supplier. The env assumes the WeAct board: STM32F411CEU6 and a 25 MHz crystal (L-139). | Medium | Read the chip and crystal markings (Q-10). An 8 MHz crystal needs `-DARDUINO_BLACKPILL_F411CE_8M` (untested). Another chip needs another board setting and may not have the RAM. | Open |
+| R-18 | The env assumes the WeAct board: STM32F411CEU6 and a 25 MHz crystal (L-139). The owner's BlackPill is an STM32F411 from the official Gaggiuino distribution (L-003), so a match is likely; the crystal was not read. | Low | If USB does not enumerate or the link baud is off at bring-up, read the crystal. An 8 MHz crystal needs `-DARDUINO_BLACKPILL_F411CE_8M` (untested). | Low, owner statement |
 | R-19 | The SD breakout is wired for SPI mode and read through SD_MMC in 1-bit mode (L-135). That may not work. | Low | If it fails, GaggiMate keeps shot history on internal flash. Reading the card in SPI mode would be a software change. | BENCH |
 | R-20 | The UART roles on the module (GPIO17 = TX) are derived, not read (L-134). | Low | If the link does not come up on UART, swap `GM_HEADLESS_UART_TX_PIN` and `_RX_PIN` in the env. | BENCH |
 | R-21 | Rollback depends on the Gaggiuino files and on the module's loader. The loader README warns about flash encryption on official modules (L-134); the owner's module is not official. | Medium | Before the first GaggiMate flash: back up the module's full flash with esptool, keep the exact Gaggiuino STM32 and ESP32 files in use now (Q-13). | Open |
@@ -244,21 +248,22 @@ Not used: J5 (PB15), J27 (USART1), the Qwiic bus beyond the shared I2C1, I2C2, S
 | D-07 | 2026-12-05 | ADC: patch `ADSAdc` for the ADS1015 (behind `-DGM_ADC_ADS1015`) instead of replacing U4. The default ADS1115 path stays untouched. | Owner (chose), Assistant (did) | Implemented, builds |
 | D-08 | 2026-12-05 | Board detection: skip it when built with `-DGAGGIUINO_V3` and use the fixed config, after a hardware check (L-129). First written for the ESP32 adapter; the STM32 build uses the same code. | Owner (chose), Assistant (did) | Implemented, builds |
 | D-10 | 2026-12-05 | Display: the owner's generic ESP32-S3-WROOM-1 N16R8 module, already wired for Gaggiuino headless. Reuse that wiring: `env:display-headless-n16r8` sets the UART to GPIO17 (TX) and GPIO18 (RX) and the SD pins to 10 to 13, and `HeadlessDriver.h` reads them from `GM_HEADLESS_*_PIN` flags whose defaults leave the stock envs unchanged. | Owner (asked), Assistant (did) | Implemented, builds (L-135). Not run on hardware. |
-| D-11 | 2026-12-06 | **Goal: a drop-in software swap on unchanged hardware.** The official PCB v3, its (unofficial) BlackPill and the (unofficial) headless ESP32-S3 N16R8 module stay as they are, with no cable changes. The controller runs on the BlackPill through the STM32 port (reverses the earlier rejection of an STM32 port, old D-04); the display is the headless module. The ESP32 adapter and RedPill route and the touch display are shelved (SHELVED.md). Upstreaming is not planned. Done the same day: the ESP32 adapter config and its two envs removed from this branch (kept on `shelved/redpill-adapter`), `ADAPTER.md` removed, `STM32-SPIKE.md` renamed to `STM32-PORT.md`, the STM32 env set to upload over DFU. | Owner (decided), Assistant (did the cleanup) | Decided |
+| D-11 | 2026-12-06 | **Goal: a drop-in software swap on unchanged hardware.** The official PCB v3, its BlackPill (from the official Gaggiuino distribution) and the (unofficial) headless ESP32-S3 N16R8 module stay as they are, with no cable changes. The controller runs on the BlackPill through the STM32 port (reverses the earlier rejection of an STM32 port, old D-04); the display is the headless module. The ESP32 adapter and RedPill route and the touch display are shelved (SHELVED.md). Upstreaming is not planned. Done the same day: the ESP32 adapter config and its two envs removed from this branch (kept on `shelved/redpill-adapter`), `ADAPTER.md` removed, `STM32-SPIKE.md` renamed to `STM32-PORT.md`, the STM32 env set to upload over DFU. | Owner (decided), Assistant (did the cleanup) | Decided |
 
 ## 11. Open questions
 
 | ID | Question | Why it matters |
 |---|---|---|
 | Q-01 | Which ADC chip is on U4 (read the marking)? ADS1015 keeps `-DGM_ADC_ADS1015` in the STM32 env; ADS1115 means dropping it. | R-02. |
-| Q-02 | Is a scale fitted on J8, and is it used? | Bring-up checks and settings; no hardware change either way. |
+| Q-02 | ~~Is a scale fitted on J8?~~ No hardware scale, no ToF, no LED controller (owner, 2026-12-06). Nothing to change in the build (L-140). | Bring-up checks. |
 | Q-05 | Is anything wired to J9 SSR2 that must not switch with a grind process (L-126)? | GaggiMate drives SSR2 as the grinder relay. |
 | Q-06 | Is the IRM-10-5 an isolated module (datasheet)? | Safety when a PC is on USB while mains is on (logs during mains tests). |
 | Q-09 | ~~Which GPIOs does the module wire to its SD slot?~~ Answered (L-135). Still a bench check: that 1-bit SD_MMC reads the SPI breakout (R-19). | `env:display-headless-n16r8`. |
-| Q-10 | What do the BlackPill's chip and crystal read (expected STM32F411CEU6 and 25 MHz)? | R-18, L-139. |
+| Q-10 | ~~What are the BlackPill's chip and crystal?~~ STM32F411 BlackPill from the official Gaggiuino distribution (owner, 2026-12-06). The crystal was not read; it only matters if USB or the UART misbehave (R-18). | L-139. |
 | Q-11 | What range is the machine's pressure transducer (as set in Gaggiuino)? | Set the same range in GaggiMate (L-124). |
 | Q-12 | Are the BlackPill's USB-C port and its BOOT0 and NRST buttons reachable with the board installed? | Flashing over DFU and reading logs without taking anything apart. If not, the BlackPill comes out of its socket for flashing, which is still no cable change. |
 | Q-13 | Which Gaggiuino files are on the machine now (STM32 release, headless loader and UI images), and are copies kept? | Rollback (R-21). |
+| Q-14 | Does the owner want weight-target shots without a scale, from the pump flow estimate (L-141)? | T-08. |
 
 ## 12. Negative results and dead ends
 
