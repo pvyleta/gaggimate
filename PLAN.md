@@ -194,11 +194,15 @@ sits behind the `GAGGIUINO_V3` build flag, so stock boards are unchanged.
    - Cost: pressure resolution falls from about 0.0005 to about 0.012 bar per count
      (4 V span, 1333 counts for 16 bar). The pressure filter's measurement noise is
      0.01, that is (0.1 bar)^2, so this sits well below it.
-5. **Unit tests.** Add or extend nothing in `test/` unless the patch touches
-   logic covered there. Run `pio test -e native` to make sure nothing regresses.
-   **Not run:** this machine has no host `gcc` or `g++`, so all 8 suites ERRORED at
-   the build step (2026-12-05). None of them includes the files changed so far.
-   Install a host compiler (MinGW-w64 or MSYS2) to get a real result.
+5. **Unit tests.** The board-check decisions are in `BoardCheck.h` with 18 tests in
+   `test/test_board_check/` (L-129). `pio test -e native` itself cannot run here: there
+   is no host `gcc` or `g++` (all suites ERRORED at the build step), and PlatformIO's
+   only MinGW package is GCC 4.9, too old for `-std=c++17`. Instead each suite was
+   compiled with a `ziglang` (clang) install in the scratchpad, using the native env's
+   flags and include paths, and run: `test_board_check` and 7 of the 8 older suites
+   pass (2026-12-05). `test_ota_loadtest` needs POSIX sockets and does not build on
+   Windows. Run `pio test -e native` on a machine with a host compiler to close the
+   gate through PlatformIO itself.
 
 Results on 2026-12-05 (PlatformIO, `python -m platformio run`):
 
@@ -220,9 +224,10 @@ Part of that is `analogReadMilliVolts` and the ESP ADC code it pulls in: 22 ADC-
 symbols, 3,652 B, are in the stock ELF and absent from the v3 one (L-128). The rest of
 the difference was not traced.
 
-Gate: `pio run -e controller-gaggiuino-v3` builds (**passed**), and `pio test -e native`
-passes (**not verified**, no host compiler). Items 1 to 4 are done in firmware, but
-nothing has run on hardware: not the fixed board selection, not the ADS1015.
+Gate: `pio run -e controller-gaggiuino-v3` builds (**passed**), and the native tests
+pass (**passed with a substitute compiler**, 8 of 9 suites; not through `pio test`).
+Items 1 to 4 are done in firmware and committed (`a9c05e1`), but nothing has run on
+hardware: not the hardware check, not the fixed board selection, not the ADS1015.
 
 ### Phase 4: Low-voltage bring-up (no mains, loads off)
 
