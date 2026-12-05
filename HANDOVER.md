@@ -1,143 +1,101 @@
 # HANDOVER: GaggiMate on the Gaggiuino PCB v3
 
-Read this first. It tells you where the work stands, what is decided, what is
-not, and what to do next. Evidence is in [LEDGER.md](LEDGER.md), the roadmap in
-[PLAN.md](PLAN.md).
+Read this first. It tells you the goal, where the work stands and what to do next. Evidence
+is in [LEDGER.md](LEDGER.md), the roadmap in [PLAN.md](PLAN.md), the controller build in
+[STM32-PORT.md](STM32-PORT.md), ideas set aside in [SHELVED.md](SHELVED.md).
 
-Written 2026-12-05 at the end of the research session.
+Rewritten 2026-12-06, when the owner narrowed the goal (D-11) and the docs were cleaned up
+to match.
 
 ## 1. In three sentences
 
-The owner has a Gaggiuino GaggiaBoard V3 (BlackPill socketed in two 1x20
-headers) and wants to run the open GaggiMate firmware on it with a simple,
-non-round touch display. Research says it is feasible with little hardware
-change: swap the STM32 BlackPill for an ESP32-S3 on an adapter that reproduces
-GaggiMate Pro Rev 1.1's GPIOs, run the stock controller firmware with a new
-board config, and use a separate ESP32-S3 with a square 480x480 touch panel as
-the display, linked over the board's existing J1 UART connector. Nothing has been
-built or tested, and a few hardware facts still need checking on the real board
-(ADC chip, 5 V on the scale connector, pin map).
+The owner has an official Gaggiuino PCB v3 with a socketed STM32F411 BlackPill (not from an
+official supplier) and a generic ESP32-S3 N16R8 headless module on J1, and wants GaggiMate on
+it as a **drop-in software swap: no cable or hardware changes**. The BlackPill runs
+GaggiMate's controller through an STM32 port (`env:controller-stm32-blackpill`), and the
+module runs GaggiMate's headless display firmware with its existing pins
+(`env:display-headless-n16r8`), linked over the existing J1 cable. Both firmwares build;
+nothing has run on hardware, and the STM32 port's run-time behaviour is the main open risk.
 
 ## 2. State of the repo
 
 | Item | State |
 |---|---|
-| Fork | `gaggimate` under the owner's GitHub account (see `git remote -v`), **public**, forked from `jniebuhr/gaggimate` |
-| Local clone | `%USERPROFILE%\pvyleta\gaggimate` (outside OneDrive; moved there on 2026-12-05). Shallow (depth 1). |
-| Remotes | `origin` = the fork, `upstream` = `jniebuhr/gaggimate` |
-| Branch | `gaggiuino-v3-port`, created from `master` at `459b16f` |
-| Added files | `LEDGER.md`, `PLAN.md`, `HANDOVER.md` at the repo root. |
-| Commits | `9b4a5ed` (the three docs) is on `origin/gaggiuino-v3-port`. Check `git status` for anything newer; later doc edits are committed only when the owner says so. |
-| Git identity | Repo-local: the owner's name and their GitHub noreply address (the GitHub private-email setting rejects pushes with a real address). Not set globally. |
-| Firmware changes | PLAN phase 3 items 1 to 4, committed on this branch: `GAGGIUINO_V3_ESP` in `ControllerConfig.h`, a fixed-board branch in `detectBoard()` (`GaggiMateController.cpp`, D-08) that first verifies the hardware (`GaggiuinoV3Check.cpp`, decisions in `BoardCheck.h`, unit-tested in `test/test_board_check`, L-129), two envs in `platformio.ini`, and an ADS1015 option in `ADSAdc.h/.cpp` (`-DGM_ADC_ADS1015`, D-07). `main.cpp` is stock. All behind build flags; the stock `controller` binary is byte-size identical to the baseline (L-125). The V3 build reads no ID: it checks that a MAX31855 and the expected ADS1x15 answer, so it still should only be flashed to the adapter. |
-| Builds | PlatformIO Core is installed (`python -m platformio`). The stock `controller` and `display-headless-8m` envs build (see PLAN phase 0). So do `controller-gaggiuino-v3` (ADS1015: 728,665 B flash, 62,644 B RAM) and `controller-gaggiuino-v3-ads1115` (728,729 B, 62,644 B), no warnings. They are about 6 KB smaller than stock because the ID-detection loop is gone (L-128), even with the hardware check added. Nothing has run on hardware. |
-| Tests | `pio test -e native` still cannot run here (no host `gcc`/`g++`). Instead the suites were compiled with a scratchpad `ziglang` compiler and the native env's flags: the new `test_board_check` (18 tests) and 7 of 8 older suites pass; `test_ota_loadtest` needs POSIX sockets. The V3 build now also verifies its hardware at boot (L-129): `detectBoard()` checks a MAX31855 and the ADS1x15 type, 3 tries, then restart. Builds: 728,665 B ADS1015 and 728,729 B ADS1115; stock unchanged. Docs: PLAN item 3 and the results table carry the new sizes. Nothing has run on hardware. |
+| Fork | Under the owner's GitHub account (see `git remote -v`), **public**, forked from `jniebuhr/gaggimate`. Anything pushed is public. |
+| Local clone | `%USERPROFILE%\pvyleta\gaggimate` (outside OneDrive). Shallow. Remotes: `origin` = the fork, `upstream` = `jniebuhr/gaggimate`. |
+| Active branch | `stm32-blackpill-spike`. HEAD `8904bfa` (the STM32 build). The name is historical; this is the main branch of the work now. Not pushed. |
+| Uncommitted on it | The headless module env and pin flags (`platformio.ini`, `HeadlessDriver.h/.cpp`, D-10); the 2026-12-06 cleanup: ESP32 adapter config and envs removed, `upload_protocol = dfu`, "spike" wording in comments, `ADAPTER.md` deleted, `STM32-SPIKE.md` renamed `STM32-PORT.md`, new `SHELVED.md`, and rewrites of this file, `PLAN.md` and `LEDGER.md`. Commit only when the owner says so. |
+| Shelved branches | Local only: `shelved/redpill-adapter` (`d3f1058`) and `shelved/square-display` (`3366b74`). See SHELVED.md. |
+| Other branches | `gaggiuino-v3-port` (= `shelved/square-display`, checked out in the worktree `.worktrees/display`); `origin/gaggiuino-v3-port` is at `d3f1058`. `master` = upstream `459b16f`. |
+| Firmware changes | All behind build flags; the stock `controller` binary is byte-identical to the baseline (735,153 B). Controller: `GAGGIUINO_V3_STM32` in `ControllerConfig.h`, fixed board selection with a hardware check (`detectBoard()`, `GaggiuinoV3Check.cpp`, `BoardCheck.h`), ADS1015 option in `ADSAdc` (`-DGM_ADC_ADS1015`), the shim library `ports/stm32/stm32_compat`, `scripts/stm32_sources.py`, a FreeRTOS start-up in `src/controller/main.cpp`. Display: `GM_HEADLESS_*_PIN` flags in `HeadlessDriver.h`. |
+| Builds (2026-12-06) | `controller-stm32-blackpill` 153,860 B flash / 23,164 B RAM; `controller` (stock) 735,153 B / 61,812 B; `display-headless-n16r8` 2,293,613 B / 83,084 B, still with the empty web UI stub. All SUCCESS. |
+| Tests | `pio test -e native` cannot run here (no host `gcc`/`g++`). The suites were compiled with a scratchpad `ziglang` compiler instead: `test_board_check` (18 tests) and 7 of 8 older suites pass; `test_ota_loadtest` needs POSIX sockets. |
 
-Because the fork is public, anything committed and pushed is public. Ask before
-pushing.
+## 3. Decisions in force
 
-## 3. Decisions
+- D-01: the target is the owner's socketed-BlackPill PCB v3.
+- D-06: fork and repo layout.
+- D-07: the ADS1015 is handled in firmware, not by swapping U4.
+- D-08: board detection is skipped in the V3 build, with a hardware check instead.
+- D-10: the display is the owner's headless module, with its wiring reused through pin flags.
+- D-11: the goal is a drop-in software swap on unchanged hardware; the controller runs on the
+  BlackPill through the STM32 port; the RedPill/ESP32 adapter and the touch display are
+  shelved; no upstreaming.
 
-Decided by the owner:
+## 4. Known problems still open
 
-- Hardware is the socketed-BlackPill v3 board (D-01).
-- The display should be a simple touch display, not the round one (D-02).
-- The three documents go at the repo root, and the repo is a fork (D-06).
-- The ADC is handled in firmware (`ADSAdc` patched for the ADS1015), not by swapping
-  U4 (D-07).
-- Board detection is skipped in the V3 build instead of adding a divider to the
-  adapter (D-08). The owner picked the divider first, then switched to the patch.
-- The RedPill (an existing ESP32-S3 board for this socket) is the plan, and no custom
-  adapter will be built (D-09, ADAPTER.md). It is not ordered. The owner is still
-  weighing whether to keep the current BlackPill with Gaggiuino instead; that question
-  was open at the end of the session.
+Details and mitigations: LEDGER section 9.
 
-Proposed by the assistant and **not yet confirmed**:
+1. **STM32 port run-time behaviour (R-16).** It compiles; nobody has run it. Owed code before
+   mains: outputs forced low in the fault paths, a watchdog that checks the control tasks.
+   Then stack sizes, ADC timing and the UART receive path need bench time. STM32-PORT.md
+   sections 6 and 7.
+2. **Web UI updates (R-17).** Starting an update from the web UI would flash the stock
+   headless image (wrong pins, link lost) or push an ESP32 image at the STM32 (refused).
+   Until fixed: flash over USB only.
+3. **ADC chip (R-02).** The env builds for the ADS1015 the board was designed for. U4 is not
+   yet read (Q-01).
+4. **The BlackPill is not a WeAct original (R-18).** The env assumes an STM32F411CEU6 with a
+   25 MHz crystal (L-139). Read the markings (Q-10).
+5. **Module bench checks (R-19, R-20).** That GPIO17 is TX (swap two flags if not), and that
+   1-bit SD_MMC reads the SPI-wired SD breakout (if not, shot history stays on flash).
+6. **Rollback (R-21).** Back up the module's flash and keep the Gaggiuino files before the
+   first flash.
+7. **Mains (R-08).** The board carries mains and the firmware controls a heater.
 
-- Run GaggiMate's controller firmware on an ESP32-S3 adapter in the BlackPill
-  socket (D-03). The alternative, porting the controller to STM32, was rejected
-  (D-04).
-- Use a square 480x480 panel so the UI stays unchanged (D-05).
+## 5. What to do next, in order
 
-## 4. What research established (short form)
+For an agent (no machine needed), PLAN phase 2:
 
-Full detail and sources: LEDGER.md.
+1. Build the web UI (`scripts/build_webui.sh`) and rebuild `display-headless-n16r8`.
+2. Fix R-17 in the two builds.
+3. Write the safety code the STM32 port owes and add stack and heap logging (R-16).
+4. Ask the owner before committing; ask again before pushing (the fork is public).
 
-- The V3 board is nearly a GaggiMate Pro in hardware terms: MAX31855 thermocouple,
-  a 5 V I2C ADC for the pressure transducer, a zero-cross detector with an
-  optotriac and triac pump drive, 5 V SSR outputs, a dual-HX711 scale connector,
-  and a 4-pin UART connector (J1) with 5 V (LEDGER 2, 6).
-- GaggiMate is two firmwares (controller and display) joined by BLE or a wired
-  UART (LEDGER 4.1). Each board variant is one `ControllerConfig` struct of GPIO
-  numbers (LEDGER 4.2, 4.3).
-- Every signal on the V3 has a counterpart in the Pro Rev 1.1 pin table (LEDGER 7).
-- Gaggiuino's current firmware is not open source; its legacy STM32 branch is
-  (LEDGER 3).
-- Every display GaggiMate supports is round, and the UI is hardcoded for 480x480
-  (LEDGER 5).
+For the owner (needs the machine), PLAN phases 1 and 3:
 
-## 5. Known problems still open
+1. Read U4, the BlackPill's chip and crystal, and the transducer range; check the USB-C is
+   reachable; collect the Gaggiuino files in use now.
+2. Back up the module's full flash with esptool.
+3. Then bring-up with mains unplugged (PLAN phases 4 and 5).
 
-These will bite if ignored. Details and mitigations are in LEDGER section 8.
+## 6. Rules for whoever continues
 
-1. **ADC mismatch.** The V3 uses an ADS1015 per the legacy Gaggiuino firmware;
-   GaggiMate hardcodes an ADS1115 (R-02). The firmware now supports both
-   (D-07, L-127). The risk left is flashing the env that does not match U4, and that
-   the ADS1015 path has never run on a real chip. Read U4 first (Q-01).
-2. **5 V scale lines.** J8 powers the HX711 from 5 V and its data lines go straight
-   to the MCU pins. ESP32-S3 pins are not 5 V tolerant (R-01).
-3. **Board detection.** Stock firmware reboots forever with no matching config
-   (R-05). The V3 build reads no ID (D-08). It checks that a MAX31855 and the
-   expected ADS1x15 answer on the config's pins (L-129) and otherwise logs the
-   reason and restarts, with every output still unconfigured. The checks are
-   untested on hardware: if one fails on the real board, read the log line first,
-   it names the check and the measured value. Flash only to the adapter.
-4. **Unverified pin map.** It comes from the Eagle file (marked WIP), not from the
-   physical board (R-10).
-5. **Power.** Two possible 3.3 V sources and a USB back-feed path (R-06).
-6. **Mains.** The board carries mains and the firmware controls a heater (R-08).
-
-## 6. What to do next, in order
-
-For an agent working in the repo (no hardware needed):
-
-1. (Done: docs committed and pushed as `9b4a5ed`; PlatformIO installed; both stock
-   baseline builds pass.) Ask the owner before committing or pushing anything new.
-2. (Done, uncommitted: PLAN phase 3 items 1 to 4: board config, env, fixed board
-   selection (D-08) and the ADS1015 patch (D-07). All build. Still open: run
-   `pio test -e native` once a host compiler exists, and the owner's decision on
-   committing and pushing.)
-3. (No firmware decision is open now. The next firmware work is the display driver.)
-4. Display driver (PLAN phase 6). The Waveshare ESP32-S3-Touch-LCD-4 is recommended
-   (L-207, L-208): same RGB, I2C and touch pins as the existing Waveshare driver. Open
-   before coding: its schematic and vendor example (ST7701 init, RGB timing, backlight),
-   the touch IC, the link (the board has no TTL UART, so BLE first), the SD wiring and
-   power. Waiting for the owner to confirm the panel (Q-03).
-
-For the owner (needs the board):
-
-1. Identify the chip on U4 (Q-01) and check the scale module's supply (Q-02).
-2. Do the continuity checks of PLAN phase 1 against LEDGER 7.
-3. Pick the display (Q-03) and decide on the adapter: order the RedPill or build your own
-   (D-09, ADAPTER.md). Before ordering, check the solder jumper defaults in its gerbers.
-
-## 7. Rules for whoever continues
-
-- **Never** run or suggest live-mains tests without the safety setup in PLAN
-  section 3. Do not weaken the controller's thermal-runaway or link-loss logic.
-- **Do not push to `upstream`.** Upstream contributions need a signed CLA
-  (`CONTRIBUTING.md`) and are not planned unless the owner says so (Q-07).
-- **Treat search-engine snippets as leads.** Several early claims were wrong or
-  contradictory until checked against the primary files. Mark new facts in the
-  ledger with their status.
+- **No hardware or cable changes.** If a step needs one, record it as a blocker (PLAN
+  section 1).
+- **Never** run or suggest live-mains tests without the setup in PLAN section 3. Do not
+  weaken the controller's thermal-runaway or link-loss logic.
+- **Do not push to `upstream`.** Push to the fork only when the owner says so.
 - **Keep the owner's private details out of the repo.** The fork is public.
-- **Licences.** GaggiMate firmware is CC BY-NC-SA 4.0 (non-commercial,
-  share-alike). The GaggiaBoard V3 files are CC0. Gaggiuino firmware is CC BY-NC
-  4.0. Anything added here inherits CC BY-NC-SA 4.0.
-- Follow `.editorconfig` (LF, 4 spaces in C/C++), use `scripts/format.sh`, and keep
-  firmware changes in new files or behind the new build flag.
+- **Treat search-engine snippets as leads.** Mark new facts in the ledger with their status.
+- **Licences.** GaggiMate firmware is CC BY-NC-SA 4.0 (non-commercial, share-alike). The
+  GaggiaBoard V3 files are CC0. Gaggiuino firmware is CC BY-NC 4.0. Anything added here
+  inherits CC BY-NC-SA 4.0.
+- Follow `.editorconfig` (LF, 4 spaces in C/C++), use `scripts/format.sh`, and keep firmware
+  changes behind build flags or in `ports/stm32`.
+- Do not let new ideas grow inside these docs. Park them in SHELVED.md.
 
-## 8. How to re-check the evidence
+## 7. How to re-check the evidence
 
 Pinned commits (full SHAs):
 
@@ -174,10 +132,6 @@ for name, pins in sorted(nets.items()):
         print(name, sorted(pins))
 ```
 
-The BlackPill pin-to-header-position table is in the library section of the
-same file: `deviceset name="BLACKPILL"`, `connects/connect` (`pin` to `pad`,
-for example `PA0` to `P2$15`).
-
 Gaggiuino legacy firmware facts (ADC class, zero-cross edge, pins):
 
 ```bash
@@ -188,66 +142,61 @@ curl -sL $B/src/peripherals/pressure_sensor.cpp | head -20
 curl -sL $B/src/peripherals/pump.h | grep -n ZC_MODE
 ```
 
-GaggiMate facts are in this checkout (`459b16f`): see the file and line
-references in LEDGER section 4 (`ControllerConfig.h`, `GaggiMateController.cpp`,
-`ADSAdc.cpp`, `DimmedPump.cpp`, `Controller.cpp`).
+GaggiMate facts are in this checkout: see the file and line references in LEDGER section 5.
+The BlackPill clock facts (L-139) are in the STM32 core under
+`%USERPROFILE%\.platformio\packages\framework-arduinoststm32\variants\STM32F4xx\F411C(C-E)(U-Y)\`.
 
-## 9. Gotchas hit during the research
+## 8. Gotchas
 
-- `gh repo fork <repo> --clone` pulls the **full history, about 955 MB**, and was
-  hours-slow on this connection. Use a shallow clone of the fork instead, and
-  `git fetch --unshallow` only if history is really needed.
-- `gh repo fork <repo> --remote` is rejected when a repository argument is given.
-- Default branch names differ: `master` (GaggiMate), `main` (Gaggiuino,
-  CoffeeHat uses `HEAD`), and the Gaggiuino source is on `release/stm32-blackpill`.
-  The Gaggiuino `main` branch has no source (L-043).
-- Python on this Windows console defaulted to cp1252 and crashed on some
-  characters in fetched HTML. Use `sys.stdout.reconfigure(encoding="utf-8")`, and
-  note that `python -I` ignores `PYTHONIOENCODING`.
-- The working copy started in a OneDrive folder and was moved out. `mv` failed with
-  "Device or resource busy" while the session's working directory was the clone
-  itself; it worked after the session directory changed. There is no pre-existing
-  `pvyleta` folder on this machine (the owner's request named one), so
-  `%USERPROFILE%\pvyleta\` was created. Move it if they meant somewhere else.
-- PlatformIO is not on PATH. Run it as `python -m platformio` (set `PYTHONUTF8=1` on
-  Windows to avoid cp1252 console errors).
+- PlatformIO is not on PATH. Run it as `python -m platformio`, with `PYTHONUTF8=1` on Windows
+  to avoid cp1252 console errors.
+- The first STM32 build downloads the `ststm32` platform and a GCC 12 toolchain (about 15
+  minutes here). The platform default GCC 7.2 is too old for C++17.
+- The STM32 shim must stay outside `lib/`: there its `freertos/*.h` shadow ESP-IDF's in every
+  ESP32 env (STM32-PORT.md section 4).
+- A display firmware built without `scripts/build_webui.sh` serves an empty web UI (L-136).
+- `gh repo fork --clone` pulls the full history, about 955 MB. Use shallow clones.
+- Default branch names differ: `master` (GaggiMate), `main` (Gaggiuino; source is on
+  `release/stm32-blackpill`), `HEAD` (CoffeeHat).
+- Python on this Windows console defaulted to cp1252 and crashed on some characters in fetched
+  HTML. Use `sys.stdout.reconfigure(encoding="utf-8")`; `python -I` ignores
+  `PYTHONIOENCODING`.
+- `core.autocrlf` is `true` on this machine. The repo's `.editorconfig` wants LF. Git
+  normalises on commit, but check the diff for stray line-ending changes.
 - `docs.gaggimate.eu/docs/sourcing` is a 404; the pages are `sourcing-pcb`, `pinout`,
   `flashing`.
-- `core.autocrlf` is `true` on this machine. The repo's `.editorconfig` wants LF.
-  Git normalises on commit, but check the diff for stray line-ending changes.
 
-## 10. Glossary
+## 9. Glossary
 
 | Term | Meaning |
 |---|---|
-| BlackPill | WeAct STM32F411 dev board with two 1x20 headers. The V3 board sockets one. |
-| v3 vs v3.1/v4 | v3 sockets the BlackPill. v3.1 and v4 reportedly solder the STM32 on (UNVERIFIED, L-002). |
+| BlackPill | STM32F411 dev board with two 1x20 headers (WeAct design; clones exist). The V3 board sockets one. |
+| Headless | GaggiMate's display firmware without a screen: Wi-Fi, web UI, profiles. Gaggiuino has its own, incompatible headless firmware. |
+| J1 | The board's 4-pin UART connector (5 V, RX, TX, GND), once for the Nextion, now for the headless module. |
+| DFU | The STM32's ROM USB bootloader (BOOT0 held at reset). |
 | ZC | Zero-cross detector. Gives the firmware the mains phase for pump dimming. |
 | PSM | Pulse skip modulation, the library used to dim a vibration pump with a triac. |
 | SSR | Solid-state relay (heater, valve). |
 | ADS1015 / ADS1115 | 12-bit and 16-bit I2C ADCs. Same pinout family, different firmware setup. |
 | HX711 | Load-cell amplifier used for the scale. |
-| EEZ | EEZ Studio, the tool that generated the fixed 480x480 LVGL UI. |
-| N8R8 | ESP32-S3 module with 8 MB flash and 8 MB octal PSRAM. |
-| `ControllerConfig` | GaggiMate's per-board struct of GPIOs and capabilities. |
-| Pro Rev 1.1 | The GaggiMate board whose GPIO numbers the adapter would reproduce. |
+| N16R8 | ESP32-S3 module with 16 MB flash and 8 MB octal PSRAM. |
+| `ControllerConfig` | GaggiMate's per-board struct of pins and capabilities. |
 
-## 11. Resources
+## 10. Resources
 
-- GaggiMate repo: https://github.com/jniebuhr/gaggimate and docs at
-  https://docs.gaggimate.eu (pinout, flashing, sourcing-pcb)
-- GaggiMate hardware files: https://github.com/gaggimate/parts (not read)
-- GaggiaBoard V3 and V4 hardware (CC0): https://github.com/banoz/CoffeeHat
-- Gaggiuino: https://github.com/Zer0-bit/gaggiuino (source on the
-  `release/stm32-blackpill` branch)
-- GaggiMate contributors reach the maintainer on the project's Discord for the
-  CLA (see `CONTRIBUTING.md`).
+- GaggiMate: https://github.com/jniebuhr/gaggimate, docs at https://docs.gaggimate.eu
+- GaggiaBoard V3 hardware (CC0): https://github.com/banoz/CoffeeHat
+- Gaggiuino: https://github.com/Zer0-bit/gaggiuino (source on `release/stm32-blackpill`),
+  docs repo https://github.com/GAGGIUINO/gaggiuino.github.io
+- Third-party Gaggiuino ESP32 loader and the owner's build log:
+  https://github.com/a4vgx7b2M/gaggiuino-esp32-loader (issue #22)
 
-## 12. File map of this work
+## 11. File map
 
 | File | Purpose |
 |---|---|
-| `LEDGER.md` | Facts with sources and status, pin map, risks, decisions, open questions |
-| `PLAN.md` | Phased roadmap with gates, draft code, test steps, rollback |
-| `ADAPTER.md` | The ESP32-S3 board for the BlackPill socket: RedPill findings, pin table, open items |
 | `HANDOVER.md` | This file |
+| `PLAN.md` | Phases with gates, rollback |
+| `LEDGER.md` | Facts with sources and status, pin map, risks, decisions, open questions |
+| `STM32-PORT.md` | The controller build for the BlackPill: what it took, what is stubbed, run-time risks, review |
+| `SHELVED.md` | Ideas set aside and the branches that hold them |

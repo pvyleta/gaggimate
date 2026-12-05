@@ -1,24 +1,31 @@
-# STM32-SPIKE: the GaggiMate controller on the BlackPill itself
+# STM32-PORT: the GaggiMate controller on the BlackPill itself
 
-Revisits LEDGER D-04 ("porting the controller firmware to STM32, rejected for now"). Branch `stm32-blackpill-spike`,
-env `controller-stm32-blackpill`. As of 2026-12-05. **It compiles and links. Nothing has run on hardware**, not even in an
-emulator, so every statement about run-time behaviour below is DERIVED from reading source, never BENCH.
+The controller half of the drop-in swap (LEDGER D-11, HANDOVER.md): GaggiMate's controller firmware built for the
+STM32F411 BlackPill that already sits in the Gaggiuino PCB v3 socket, so the board, the BlackPill and the cables stay as
+they are. Branch `stm32-blackpill-spike` (the name is from when this was a spike), env `controller-stm32-blackpill`.
+Written 2026-12-05, updated 2026-12-06. **It compiles and links. Nothing has run on hardware**, not even in an emulator,
+so every statement about run-time behaviour below is DERIVED from reading source, never BENCH.
+
+Changes on 2026-12-06: the ESP32 adapter config (`GAGGIUINO_V3_ESP`) and its two envs were removed from this branch
+(SHELVED.md), so `-DGAGGIUINO_V3` now means this build only and stops with an `#error` without `-DGM_PLATFORM_STM32`;
+the env uploads over DFU (`upload_protocol = dfu`); comments say "port" instead of "spike". Rebuilt the same day: flash
+and RAM identical to the figures below, stock `controller` still 735,153 B.
 
 ## 1. Result
 
 The controller firmware builds for the STM32F411 BlackPill with 107 added lines in 10 existing files, one new env, one
 build script and a 12-file shim library of about 500 lines. Flash use is 153,860 B of 524,288 B (29.3%), static RAM
-23,164 B of 131,072 B (17.7%). The stock ESP32 envs are byte-identical to the baseline afterwards (735,153 B,
-728,665 B, 728,729 B), so the edits do not touch the existing targets. An independent code review of the shim found ten
+23,164 B of 131,072 B (17.7%). The stock ESP32 `controller` env is byte-identical to the baseline afterwards
+(735,153 B), so the edits do not touch the existing targets. An independent code review of the shim found ten
 run-time problems that compile cleanly; section 7 lists them and which are fixed.
 
-What the spike shows: fit (flash and RAM have large headroom) and porting surface (small, mostly API shims). What it does
+What the build shows: fit (flash and RAM have large headroom) and porting surface (small, mostly API shims). What it does
 not show: that any of it works. The hard part of this port is behaviour on the real chip (timing, interrupts, the
 RTOS, the UART link), and that is the part nobody has run. See section 6.
 
 ## 2. Measurements (VERIFIED: PlatformIO build output and the linker map)
 
-| Item | STM32 spike | Stock ESP32-S3 `controller` |
+| Item | STM32 port | Stock ESP32-S3 `controller` |
 |---|---|---|
 | Flash | 153,860 B of 524,288 B (29.3%) | 735,153 B of 3,342,336 B |
 | Static RAM (.data + .bss) | 23,164 B of 131,072 B (17.7%) | 61,812 B of 327,680 B |
@@ -113,6 +120,10 @@ code (heater PID, pressure controller, pump, thermocouple, safety logic, protoco
 - **ADC timing.** `ADSAdc` schedules conversions with `esp_timer` one-shots of about 100 µs to 1.4 ms. The shim runs them on a
   16-bit `HardwareTimer` and wakes a task, then does blocking I2C. At 500 SPS that is my estimate of 15 to 20% of the
   single core in I2C waits (not measured). Pressure control depends on it.
+- **Ambiguous overload, resolved the intended way.** The build warns that `Wire1.begin(_sda_pin, _scl_pin,
+  ADC_I2C_CLOCK_HZ)` in `ADSAdc.cpp:17` is ambiguous under ISO C++. GCC picks candidate 1, the shim's
+  `GmTwoWire::begin(int, int, uint32_t)`, which is the one meant. A cast or an exact-type overload in the shim would
+  silence it. (Seen in the build log of 2026-12-06; pre-existing.)
 - **Main stack is 1 KB** (`_Min_Stack_Size = 0x400` in the variant linker script) and serves every interrupt, including
   the USB CDC stack's, with FPU frames. The newlib heap grows right up to it. Unmeasured.
 - **Stack sizes are copies of ESP32 figures.** Cortex-M frames are smaller, but `printf`-style logging and `std::function`
@@ -168,12 +179,22 @@ The first run downloads the `ststm32` platform, the GCC 12 toolchain, the STM32 
 about 15 minutes on this connection, almost all download). Run `python -m platformio run -e controller` afterwards and expect
 735,153 B flash.
 
+Flashing (not yet done on this machine): put the BlackPill in DFU mode (hold BOOT0, tap NRST, release BOOT0) and run
+
+```powershell
+python -m platformio run -e controller-stm32-blackpill -t upload
+```
+
+PlatformIO's DFU upload uses `dfu-util`, which on Windows usually needs the WinUSB driver on the "STM32 BOOTLOADER" device
+(UNVERIFIED here). The alternative is the tool used for Gaggiuino updates: write
+`.pio/build/controller-stm32-blackpill/firmware.bin` at `0x08000000` with STM32CubeProgrammer.
+
 ## 9. What would settle it
 
-In order of cost, none of which needs mains:
+These are folded into PLAN phases 2, 4 and 5. In order of cost, none of which needs mains:
 
-1. Flash a BlackPill on the bench with the board unpowered from mains, 5 V from a bench supply, and read the boot log over
-   USB CDC: hardware check, ADC detection, thermocouple.
+1. Flash the BlackPill in its socket with the machine unplugged from mains and read the boot log over USB CDC: hardware
+   check, ADC detection, thermocouple.
 2. Log task stack high-water marks and free heap, then size the stacks.
 3. Scope the zero-cross input (PA0) and the pump drive output (PA1) with a signal generator standing in for the mains
    zero-cross, before connecting any load.
