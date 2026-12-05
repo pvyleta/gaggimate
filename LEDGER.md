@@ -5,7 +5,7 @@ GaggiaBoard V3 hardware. Companion files: [PLAN.md](PLAN.md) (what to do) and
 [HANDOVER.md](HANDOVER.md) (where things stand, how to continue).
 
 As of: 2026-12-05. Branch: `gaggiuino-v3-port`. Nothing in this file has been
-tested on real hardware.
+tested on real hardware. The firmware builds are recorded in L-113 and L-125.
 
 ## How to read this ledger
 
@@ -131,7 +131,7 @@ is still required.
 | L-110 | Each hardware variant is a `ControllerConfig` struct of GPIO numbers and capability flags. | VERIFIED | `gm:lib/GaggiMateController/src/ControllerConfig.h` |
 | L-111 | IDs in use: 0 Standard 1.x, 1 Standard 2.x, 2 Pro 1.0, 3 Pro Lego, 4 Pro 1.1, 5 Max 1.x, 6 Standard 3.x. ID 7 and up are free. | VERIFIED | `ControllerConfig.h:75-266` |
 | L-112 | Detection: GPIO40 is driven high, GPIO11 is read with `analogReadMilliVolts`, and `boardId = round(mV / 100 - 0.5)`. That means ID 4 covers 400 to 499 mV. Three tries, then `ESP.restart()` forever. A board with no matching config reboot-loops. | VERIFIED | `GaggiMateController.h:28-29`, `GaggiMateController.cpp:472-496` |
-| L-113 | `registerBoardConfig(ControllerConfig)` exists and appends to the list. `src/controller/main.cpp` only calls `controller.setup()`, so a call added before `setup()` would register a custom board. | VERIFIED (method), DERIVED (usage) | `GaggiMateController.h:37`, `.cpp:470`, `src/controller/main.cpp` |
+| L-113 | `registerBoardConfig(ControllerConfig)` exists and appends to the list, and `src/controller/main.cpp` only calls `controller.setup()`, so a call added before `setup()` registers a custom board. It was used briefly for the V3 config, then dropped when the owner chose to skip detection (D-08, L-128). `main.cpp` is stock again; the method stays available. | VERIFIED | `GaggiMateController.h:37`, `.cpp:470`, `src/controller/main.cpp` |
 
 ### 4.3 The Pro Rev 1.1 pin set (the target for the adapter)
 
@@ -164,6 +164,11 @@ DERIVED from the pin list and the N8R8 module family.
 | L-122 | Dimmed pump: `_psm(sense_pin, ssr_pin, 100, FALLING, 1, 4)`. Same edge as Gaggiuino (L-042). The last argument differs (4 versus 6). | VERIFIED | `gm:.../peripherals/DimmedPump.cpp:7` |
 | L-123 | Thermocouple (MAX31855 over SPI), brew and steam inputs, and the dual-HX711 scale (CLK plus two data lines) exist in GaggiMate with the same shape as on V3. | VERIFIED | `ControllerConfig.h`, `peripherals/` listing |
 | L-124 | GaggiMate's documented pressure transducer is 0 to 1.6 MPa, 5 V supply, 0.5 to 4.5 V output. Gaggiuino's transducer range was not checked. The scale is configurable (`PressureSensor::setScale`). | VERIFIED (GaggiMate), UNVERIFIED (Gaggiuino) | `docs.gaggimate.eu/docs/sourcing-pcb`, `PressureSensor.cpp` |
+| L-125 | An unused namespace-scope `const ControllerConfig` still ends up in the binary: it holds a `std::string`, so it has a constructor that runs at boot. With the V3 config unguarded, the stock `controller` env grew from 735,153 B to 735,589 B of flash (+436 B) and from 61,812 B to 62,132 B of RAM (+320 B). Guarded by `#ifdef GAGGIUINO_V3`, stock returns to exactly 735,153 B and 61,812 B and the board name string is absent. The v3 env is 736,081 B and 62,132 B. | VERIFIED | Builds of 2026-12-05, `ControllerConfig.h` |
+| L-126 | In normal (non dual-boiler) mode `altPin` is a `SimpleRelay` driven by relay-control index 1 from the display. The display sends it only for an active grind process when the "alt relay function" setting is grind (the default). It is switched off in `stopOutputs()` and on ping timeout. So SSR2 on J9 stays off during brew and steam; do not wire a load to it that must not switch with the grinder. Answers Q-05. | VERIFIED | `GaggiMateController.cpp:100,235,303-325,556,597`; `src/display/core/Controller.cpp:1092-1095,1205-1206`; `Settings.h:641` |
+| L-127 | ADS1015 support, checked in `robtillaart/ADS1X15` 0.5.4 (the version in `.pio/libdeps`, pinned by `^0.5.2`). The `ADS1015` class sets `_bitShift = 4`, so `getValue()` returns the 12-bit result and +/-6.144 V full scale is 2047 counts (about 3 mV per count). Data-rate codes 0 to 7 are 128, 250, 490, 920, 1600, 2400, 3300, 3300 SPS (ADS111x: 8, 16, 32, 64, 128, 250, 475, 860). Same address 0x48, same single-shot request path, same `isReady()`. Patched in `ADSAdc.h/.cpp` behind `-DGM_ADC_ADS1015`: `ADC_STEP` 6.144 / 2047, code 3 (920 SPS, about 1.09 ms), `ADC_CONVERSION_WAIT_US` unchanged at 1400. Compiles; not run against a real ADS1015. Side effects: resolution about 0.012 bar per count (was about 0.0005), and `PressureSensor::_adc_floor` truncates 0.5 V to 166 counts (166.6 exact), a worst case of about 0.007 bar of offset. | VERIFIED (library, build), BENCH (behaviour on the chip) | `ADS1X15.cpp:256-289,569-616,678-725`, `README.md:284-293`, `ADSAdc.h:13-35`, `PressureSensor.cpp:8-9` |
+| L-128 | Board selection in the V3 build: `detectBoard()` under `#ifdef GAGGIUINO_V3` sets `_config = GAGGIUINO_V3_ESP`, logs `Using Board: ... (fixed, no autodetect)` and returns; the stock loop sits in the `#else` branch. GPIO40 and GPIO11 are never configured, so the adapter needs no divider. The stock `controller` binary is unchanged (735,153 B, 61,812 B). The V3 binaries are about 10 KB smaller (725,037 B ADS1015, 725,133 B ADS1115, 61,780 B RAM both) because the loop is gone. Of that, 22 ADC-related symbols (3,652 B, from `analogReadMilliVolts`) are in the stock ELF and not in the V3 one; the rest was not traced. Builds only, nothing run on hardware. | VERIFIED (build, binary strings, symbols), BENCH (behaviour) | `GaggiMateController.cpp:472-479,504`, builds of 2026-12-05 |
+| L-129 | Hardware check in the V3 build (`GaggiuinoV3Check.cpp`, pure logic in `BoardCheck.h`). MAX31855: 3 frames 120 ms apart, reserved bits D3 and D17 zero, fault bit D16 equals OR of D2..D0, not all 0 or all 1, cold junction in -40..125 C and within 1 C across frames. ADC: probe at 0x48, then one single-shot conversion at data-rate code 0 (ADS1015 128 SPS about 7.8 ms, ADS1115 8 SPS about 125 ms); windows 4 to 30 ms and 90 to 250 ms. Failure: 3 tries, log the reason, restart, as stock detection does. Limits: it checks the peripherals, not an identity, and the zero-cross and switches are not checked. Builds: 728,665 B / 62,644 B (ADS1015), 728,729 B (ADS1115); stock unchanged at 735,153 B / 61,812 B. Host tests: 18 new tests pass, 6 deliberate mutations of the logic each fail tests; 7 of 8 older suites pass (`test_ota_loadtest` needs POSIX sockets, not buildable on Windows). Run with a scratchpad `ziglang` compiler using the native env's flags, not through `pio test`. Not run on hardware. | VERIFIED (host tests, builds), BENCH (behaviour on the board) | `BoardCheck.h`, `GaggiuinoV3Check.cpp`, `test/test_board_check/` |
 
 ## 5. Display
 
@@ -190,7 +195,7 @@ DERIVED from the pin list and the N8R8 module family.
 | Scale | Dual HX711, **5 V supply** on J8 | Dual HX711, 3.3 V GPIO | Level shift or run the HX711 at 3.3 V. |
 | Switches | PC14, PC15 dry contacts, no external pull-ups | `brewButtonPin`, `steamButtonPin` | Use internal pull-ups (check in code). |
 | Display link | J1 UART2 (5 V, TX, RX, GND) | `enableUart(ext4, ext5)` | Wire J1 to the display ESP32. |
-| Board detect | n/a | Divider on GPIO11 / GPIO40 | Add a divider, or patch detection. |
+| Board detect | n/a | Divider on GPIO11 / GPIO40 | Patched: the V3 build skips detection (D-08, L-128). No divider needed. |
 | Display | Nextion | Round 480x480 or 466x466 | New driver for a square 480x480 panel. |
 
 ## 7. Adapter pin map (proposed)
@@ -228,10 +233,10 @@ I2C1, the second I2C port (PB10, PB3), SPI MOSI (PA7), J27 UART1.
 | ID | Risk | Severity | Mitigation | Status |
 |---|---|---|---|---|
 | R-01 | HX711 data lines are 5 V logic into ESP32-S3 pins, which are not 5 V tolerant (J8 pin 4 = 5 V, section 2.3). Can damage the ESP32. | High | Run the HX711 at 3.3 V, or divide or level-shift D1 and D2 on the adapter. Do not connect a scale until done. | Open |
-| R-02 | ADC mismatch: board has an ADS1015, firmware expects an ADS1115 (L-041, L-120). Pressure readings would be wrong or init would fail. | High | Replace U4 with an ADS1115 in the same package (confirm pin-compatible footprint), or patch `ADSAdc` for 12-bit and the ADS1015 data-rate codes. | Open |
+| R-02 | ADC mismatch: board has an ADS1015, firmware expects an ADS1115 (L-041, L-120). Pressure readings would be wrong or init would fail. | High | Replace U4 with an ADS1115 in the same package (confirm pin-compatible footprint), or patch `ADSAdc` for 12-bit and the ADS1015 data-rate codes. | Firmware side done (D-07, L-127): `controller-gaggiuino-v3` builds for the ADS1015, `controller-gaggiuino-v3-ads1115` for a swapped chip. Residual risk: flashing the env that does not match U4 (an ADS1115 on the ADS1015 settings runs at 64 SPS and errors), and no run on a real chip yet. Check the marking on U4 (Q-01) before flashing. |
 | R-03 | I2C timing: 10 k pull-ups and a TXS0102 on the path (L-017) against GaggiMate's 400 kHz and 500 SPS schedule. | Medium | Scope SCL/SDA rise times. Lower `adcRates` in the config or reduce the pull-up values. | BENCH |
 | R-04 | Pump dimming on the wrong zero-cross timing could chop the pump badly or fire the triac at the wrong phase. | Medium | Verify the PA0 pulse with a logic analyser. The last PSM constructor argument is 6 in Gaggiuino and 4 in GaggiMate: start there and tune. Test with a resistive load or a dimmer lamp first. | BENCH |
-| R-05 | Board detect: no config match means an endless reboot (L-112). | Medium | Add a V3 config and either a divider (ID 7, around 750 mV, window 700 to 799 mV) or a patch that skips detection. | Open |
+| R-05 | Board detect: no config match means an endless reboot (L-112). | Medium | Add a V3 config and either a divider (ID 7, around 750 mV, window 700 to 799 mV) or a patch that skips detection. | Done in firmware (D-08, L-128): the V3 build skips detection and uses `GAGGIUINO_V3_ESP` directly, so there is no divider to build. It then verifies the hardware (L-129): a MAX31855 and the expected ADS1x15 must answer, three tries, then log and restart. Residual risk: this proves the peripherals, not an identity, and it has not run on hardware. A wrong or miswired board now ends in a logged restart loop with every output unconfigured, instead of silently running. |
 | R-06 | Power: two regulators (IC1 and the module's own) on one 3.3 V net, and USB 5 V back-feeding the PSU rail. | Medium | Pick one 3.3 V source. Add a Schottky diode in the USB 5 V path, or cut the dev board's VBUS to rail link. | Open |
 | R-07 | Boot-time pin states: ESP32-S3 strapping and JTAG pins at reset (GPIO0, 3, 45, 46, 39 to 42) could glitch outputs. The chosen mapping uses GPIO39, 41, 42 for inputs and I2C only. Outputs are on 9, 10, 14, 47. | Medium | Keep outputs off strapping pins. Confirm the pull-downs hold the SSR and valve off during reset. PA1 (pump) has no pull-down: add one on the adapter. | Open |
 | R-08 | Mains safety: the board carries mains. A firmware fault could leave the heater on. | High | Keep GaggiMate's thermal-runaway and link-loss logic unmodified. Bench-test with loads disconnected. Use an isolation transformer and RCD for any live test. Keep an independent thermal cutout in the machine. | Standing |
@@ -248,16 +253,18 @@ I2C1, the second I2C port (PB10, PB3), SPI MOSI (PA7), J27 UART1.
 | D-04 | 2026-12-05 | Rejected for now: porting the controller firmware to STM32 (depends on `esp_timer`, FreeRTOS, `Wire1.begin(sda, scl)`, NimBLE, ESP OTA). | Assistant | Proposed |
 | D-05 | 2026-12-05 | Display direction: a square 480x480 capacitive panel so the UI stays unchanged. | Assistant (recommended) | Proposed |
 | D-06 | 2026-12-05 | Fork of `jniebuhr/gaggimate` created under the owner's GitHub account (public), shallow clone, working branch `gaggiuino-v3-port`, `upstream` remote kept. Docs added at the repo root, committed as `9b4a5ed` and pushed to the fork branch. | Owner (asked), Assistant (did) | Done |
+| D-07 | 2026-12-05 | ADC route: patch `ADSAdc` for the ADS1015 (behind `-DGM_ADC_ADS1015`) instead of replacing U4. The default ADS1115 path stays untouched, and a second env covers a swapped chip. | Owner (chose), Assistant (did) | Decided, implemented, builds |
+| D-08 | 2026-12-05 | Board detection: patch `detectBoard()` to skip detection when built with `-DGAGGIUINO_V3`, instead of fitting an ID 7 divider on the adapter. The owner first picked the divider, then switched to the patch in the same session. The registration call in `main.cpp` was removed as redundant. | Owner (chose), Assistant (did) | Decided, implemented, builds |
 
 ## 10. Open questions
 
 | ID | Question | Why it matters |
 |---|---|---|
-| Q-01 | Which ADC chip is actually on the owner's board (read the marking on U4)? | R-02. |
+| Q-01 | Which ADC chip is actually on the owner's board (read the marking on U4)? It decides which env to flash: `controller-gaggiuino-v3` (ADS1015) or `controller-gaggiuino-v3-ads1115`. | R-02. |
 | Q-02 | Is the HX711 module powered from 5 V on the owner's setup, and do they use a scale at all? | R-01. |
 | Q-03 | Which square touch panel will be used (Waveshare 4" or Guition 4848S040 or other)? | Driver work in the plan. |
 | Q-04 | Adapter as a custom PCB or perfboard? Is there an existing ESP32-S3 board in the BlackPill footprint? (not searched) | Plan phase 2. |
-| Q-05 | What does GaggiMate's `altPin` relay do in normal (non-dual-boiler) mode, and should SSR2 be wired to it? | Pin map row 2. |
+| Q-05 | ~~What does GaggiMate's `altPin` relay do in normal mode?~~ Answered in L-126: the display's alt relay function, grinder control by default. Still open for the owner: is anything on J9 SSR2 that must not switch with a grind process? | Pin map row 2. |
 | Q-06 | Is the IRM-10-5 an isolated module (datasheet)? | L-031, safety notes. |
 | Q-07 | Does the owner want the work upstreamed (CLA), or kept as a private port? | How the firmware changes are structured. |
 

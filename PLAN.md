@@ -5,8 +5,9 @@ Gaggiuino v3 board with a square touch display". Evidence lives in
 [LEDGER.md](LEDGER.md) (IDs like L-120, R-02 refer to it). Current state and
 next actions are in [HANDOVER.md](HANDOVER.md).
 
-As of 2026-12-05. Nothing below has been built, compiled or tested. Every code
-block is a **draft**.
+As of 2026-12-05. Phases 0 and 3 are done in software: the stock envs and the new
+`controller-gaggiuino-v3` env compile. Nothing has run on hardware, and the pin map
+is still unverified (R-10). Code blocks in later phases are **drafts**.
 
 ## 1. Goal and non-goals
 
@@ -56,9 +57,9 @@ Evidence: L-100 to L-106 (two firmwares, UART link on J1), L-103
    untouched. R-08.
 4. **Verify the schematic against the real board** before building hardware
    from it (R-10).
-5. **Keep the firmware diff small and isolated** (new config, new env, one
-   registration call, new driver). It keeps rebasing on `upstream/master`
-   cheap.
+5. **Keep the firmware diff small and isolated** (new config, new env, small
+   `#ifdef` patches such as board selection and the ADC chip, new driver). It keeps
+   rebasing on `upstream/master` cheap.
 6. **One thing at a time.** Each phase has a gate. Do not start the next phase
    until the gate passes.
 
@@ -135,112 +136,93 @@ GPIOs per LEDGER 7.
     reset (R-07);
   - HX711 D1 and D2 (GPIO18, GPIO39) protected from 5 V: a resistor divider or
     a level shifter, or a note that the HX711 runs at 3.3 V (R-01);
-  - the board-detect divider on GPIO11 fed from GPIO40 (R-05) if the unpatched
-    detection route is chosen;
+  - no board-detect divider: the firmware skips detection (D-08), so GPIO11 and GPIO40
+    need no routing. Leave them unconnected;
   - no routing on GPIO 33 to 37 (octal PSRAM).
-- [ ] O: Order or build the adapter and an ADS1115 if needed (R-02).
-- [ ] O: If the ADC is an ADS1015 and the chip route is chosen, replace U4 with
-  an ADS1115 (check the footprint is the same package first).
+- [ ] O: Order or build the adapter. An ADS1115 is only needed if U4 is replaced
+  (R-02); the firmware now also supports the ADS1015 (Phase 3.4, D-07).
+- [ ] O: Optional chip route: replace U4 with an ADS1115 (check the footprint is the
+  same package first) and build `controller-gaggiuino-v3-ads1115`.
 
 Gate: on the bench with no mains, the adapter in the socket shows the right
 voltages on 3.3 V, 5 V and the signal pins, and USB does not back-feed.
 
 ### Phase 3: Controller firmware
 
-All changes are DRAFTS. Keep them in new code paths so nothing changes for stock
-boards.
+Implemented and compiled on 2026-12-05 (uncommitted, see HANDOVER). Everything
+sits behind the `GAGGIUINO_V3` build flag, so stock boards are unchanged.
 
-1. **Board config.** Add to `lib/GaggiMateController/src/ControllerConfig.h`:
-
-   ```cpp
-   // DRAFT, not compiled. Same GPIOs as GM_PRO_REV_11 on purpose (LEDGER 4.3, 7).
-   const ControllerConfig GAGGIUINO_V3_ESP = {.name = "Gaggiuino PCB v3 (ESP32-S3 adapter)",
-                                              .autodetectValue = 7, // free ID (L-111)
-                                              .heaterPin = 14,      // PA15, J9 SSR1
-                                              .altPin = 47,         // PA8, J9 SSR2 (role: Q-05)
-                                              .altOn = 1,
-                                              .pumpPin = 9,         // PA1, optotriac + triac
-                                              .pumpSensePin = 21,   // PA0, zero-cross
-                                              .pumpOn = 1,
-                                              .valvePin = 10,       // PC13, valve SSR
-                                              .valveOn = 1,
-                                              .pressureScl = 41,    // PB6
-                                              .pressureSda = 42,    // PB7
-                                              .maxSckPin = 6,       // PA5
-                                              .maxCsPin = 7,        // PA6
-                                              .maxMisoPin = 4,      // PB4
-                                              .brewButtonPin = 38,  // PC14
-                                              .steamButtonPin = 48, // PC15
-                                              .scaleClkPin = 17,    // PB0
-                                              .scaleDat0Pin = 18,   // PB8
-                                              .scaleDat1Pin = 39,   // PB9
-                                              .sunriseSclPin = 44,  // not wired on V3
-                                              .sunriseSdaPin = 43,  // not wired on V3
-                                              .ext1Pin = 1,
-                                              .ext2Pin = 2,
-                                              .ext3Pin = 8,
-                                              .ext4Pin = 12,        // PA3, UART RX from display
-                                              .ext5Pin = 13,        // PA2, UART TX to display
-                                              .capabilites =
-                                                  {
-                                                      .dimming = true,
-                                                      .pressure = true,
-                                                  },
-                                              .adcRates = {500, 0, 0, 0}, // lower if I2C is marginal (R-03)
-                                              .pressureControlRate = PressureControlRate::Hz60};
-   ```
-
-   Check that `ext1` to `ext3` (GPIO 1, 2, 8) are left unconnected on the adapter,
-   or that nothing in the controller drives them (the addon detection in
-   `GaggiMateController.cpp` around `detectAddon()` uses `ext2Pin` and `ext3Pin`
-   as an I2C bus; confirm it does nothing harmful when nothing is attached).
-
-2. **Registration.** The constructor fills the list (`GaggiMateController.cpp:18-24`),
-   and `setup()` calls `detectBoard()` (line 42). So register before `setup()` in
-   `src/controller/main.cpp`:
-
-   ```cpp
-   // DRAFT
-   void setup() {
-       Serial.begin(115200);
-   #ifdef GAGGIUINO_V3
-       controller.registerBoardConfig(GAGGIUINO_V3_ESP);
-   #endif
-       controller.setup();
-   }
-   ```
-
-3. **Build env.** In `platformio.ini`:
-
-   ```ini
-   ; DRAFT
-   [env:controller-gaggiuino-v3]
-   extends = env:controller
-   build_flags =
-       ${env:controller.build_flags}
-       -DGAGGIUINO_V3
-   ```
-
-4. **Board detection.** Pick one:
-   - (a) Divider reading about 750 mV on GPIO11 when GPIO40 is high (ID 7 covers
-     700 to 799 mV). Example: 22 k + 12 k from GPIO40 to GPIO11, 10 k from GPIO11
-     to GND gives 750 mV. (L-112)
-   - (b) Patch `detectBoard()` to skip detection when `GAGGIUINO_V3` is defined.
-     More invasive, no hardware.
-   - (c) For first bring-up only: a divider for ID 4 (400 to 499 mV, for example
-     47 k over 7.5 k gives about 454 mV) and run the unmodified `controller` env.
-     It will report itself as "GaggiMate Pro Rev 1.1".
-5. **ADC.** Pick one (R-02):
-   - (a) Fit an ADS1115. No firmware change.
-   - (b) Patch `ADSAdc.cpp/.h` for the ADS1015: the `ADS1015` class, its data-rate
-     code (the ADS1015 has different SPS settings, up to 3300), the 12-bit result
-     range (`ADC_STEP`, `_adc_floor` and range in `PressureSensor`), and the
-     conversion wait (`ADC_CONVERSION_WAIT_US` is sized for 860 SPS). Keep it
-     behind a build flag so the ADS1115 path is untouched.
-6. **Unit tests.** Add or extend nothing in `test/` unless the patch touches
+1. **Board config.** `GAGGIUINO_V3_ESP` is at the end of
+   `lib/GaggiMateController/src/ControllerConfig.h`: ID 7 (unused, see item 3), GPIOs identical to
+   `GM_PRO_REV_11` (LEDGER 4.3 and 7), each pin commented with its BlackPill net.
+   It sits inside `#ifdef GAGGIUINO_V3` on purpose. A namespace-scope `const`
+   holding a `std::string` is constructed at boot even when nothing uses it, and an
+   unguarded copy added 436 B of flash and 320 B of RAM to every stock build (L-125).
+   Leave `ext1` to `ext3` (GPIO 1, 2, 8) unwired on the adapter: `detectAddon()`
+   then probes an empty I2C bus and finds no addon. That is from reading the code,
+   not from running it.
+2. **Build env.** `[env:controller-gaggiuino-v3]` in `platformio.ini` extends
+   `env:controller` and adds `-DGAGGIUINO_V3` (plus the ADC flag, item 4).
+3. **Board detection. Patched, chosen by the owner on 2026-12-05 (D-08).** Under
+   `#ifdef GAGGIUINO_V3`, `detectBoard()` in `GaggiMateController.cpp` sets
+   `_config = GAGGIUINO_V3_ESP`, logs `Using Board: ... (fixed, no autodetect)`
+   and returns. The stock detection loop is in the `#else` branch, so it is not in
+   the V3 binary. GPIO40 and GPIO11 are never touched and the endless
+   reboot of a missing config cannot happen (R-05). The earlier `registerBoardConfig`
+   call in `main.cpp` became redundant and was removed, so `main.cpp` is stock again.
+   Update, same day: after that the owner asked for a software check of the board,
+   so `detectBoard()` now also verifies the hardware (`GaggiuinoV3Check.cpp`, decisions
+   in `BoardCheck.h`, L-129): a MAX31855 with three steady, well-formed frames, and the
+   ADS1x15 the build was compiled for, told apart by conversion time at the slowest
+   rate. Three tries, then log and restart. It cannot prove identity (a GaggiMate Pro
+   with an ADS1115 passes the `-ads1115` env, which is harmless: same pin map). Hardware divider routes (ID 7 divider, or ID 4 to pose as
+   a Pro Rev 1.1) are no longer needed and were dropped.
+4. **ADC. Route (b), patch the firmware, chosen by the owner on 2026-12-05 (D-07).
+   Implemented and compiled** (R-02). Route (a), fitting an ADS1115, stays possible.
+   - `ADSAdc.h` picks the chip with `-DGM_ADC_ADS1015`; without it the code is the
+     stock ADS1115 path. For the ADS1015: class `ADS1015`; `ADC_STEP` =
+     6.144 / 2047 (the library shifts the 16-bit register right by 4, so full scale
+     is 2047 counts); data-rate code 3 (920 SPS, about 1.09 ms). Code 3 was picked
+     because it finishes inside the unchanged `ADC_CONVERSION_WAIT_US` (1400 us) the
+     way the ADS1115's 860 SPS does. Code 7 would be 3300 SPS. (L-127)
+   - `PressureSensor` is untouched: its floor and range come from `ADC_STEP`.
+   - `[env:controller-gaggiuino-v3]` builds the ADS1015 variant.
+     `[env:controller-gaggiuino-v3-ads1115]` is for a board whose U4 was replaced.
+     **Use the env that matches the chip on U4** (Phase 1, Q-01). A mismatch fails
+     at run time: an ADS1115 at the ADS1015's code 3 runs at 64 SPS, so conversions
+     miss the wait and the driver logs errors.
+   - Cost: pressure resolution falls from about 0.0005 to about 0.012 bar per count
+     (4 V span, 1333 counts for 16 bar). The pressure filter's measurement noise is
+     0.01, that is (0.1 bar)^2, so this sits well below it.
+5. **Unit tests.** Add or extend nothing in `test/` unless the patch touches
    logic covered there. Run `pio test -e native` to make sure nothing regresses.
+   **Not run:** this machine has no host `gcc` or `g++`, so all 8 suites ERRORED at
+   the build step (2026-12-05). None of them includes the files changed so far.
+   Install a host compiler (MinGW-w64 or MSYS2) to get a real result.
 
-Gate: `pio run -e controller-gaggiuino-v3` builds, and `pio test -e native` passes.
+Results on 2026-12-05 (PlatformIO, `python -m platformio run`):
+
+| Env | Result | Flash | RAM |
+|---|---|---|---|
+| `controller` (stock) | SUCCESS, identical to the Phase 0 baseline | 735,153 B | 61,812 B |
+| `controller-gaggiuino-v3` (ADS1015) | SUCCESS, no warnings (with hardware check) | 728,665 B (21.8%) | 62,644 B (19.1%) |
+| `controller-gaggiuino-v3-ads1115` | SUCCESS, no warnings (with hardware check) | 728,729 B (21.8%) | 62,644 B (19.1%) |
+
+Both v3 binaries contain the board name and the "fixed, no autodetect" log text, and
+neither contains the detection loop's text. The stock one is the other way round. The
+ADS1015 binary holds only "ADS1015" log text and the other two only "ADS1115". The
+96 B between the two v3 envs is the longer env name, which is embedded in the binary
+as build paths (13 times). It is not code. The stock result, unchanged after the ADC
+and detection patches, shows the default path is untouched.
+
+The v3 binaries are about 10 KB smaller than stock because the detection loop is gone.
+Part of that is `analogReadMilliVolts` and the ESP ADC code it pulls in: 22 ADC-related
+symbols, 3,652 B, are in the stock ELF and absent from the v3 one (L-128). The rest of
+the difference was not traced.
+
+Gate: `pio run -e controller-gaggiuino-v3` builds (**passed**), and `pio test -e native`
+passes (**not verified**, no host compiler). Items 1 to 4 are done in firmware, but
+nothing has run on hardware: not the fixed board selection, not the ADS1015.
 
 ### Phase 4: Low-voltage bring-up (no mains, loads off)
 
@@ -342,8 +324,8 @@ Gate: all fault injections end in a safe state.
 - ESP32-S3 module or dev board with N8R8 (octal PSRAM, 8 MB flash). L-105.
 - Two 1x20 male 2.54 mm headers (geometry from Phase 1), or a custom carrier PCB.
 - ADS1115 in the same package as U4 (if the chip route is taken).
-- Resistors for the detection divider and the pump-pin pull-down; a Schottky
-  diode; protection for the HX711 data lines.
+- Resistors for the pump-pin pull-down; a Schottky diode; protection for the HX711
+  data lines.
 - A square 480x480 capacitive touch ESP32-S3 board (Q-03).
 - A XIAO ESP32-S3 (for Phase 5), or any board the headless env supports.
 - Isolation transformer, RCD, a logic analyser, a multimeter, a bench supply.
@@ -361,7 +343,7 @@ Nextion to J1. Keep the original BlackPill untouched while developing.
    the only part that needs vendor-specific panel init.
 2. Adapter hardware (Phase 2): small, but a first-time design on a board that
    carries mains.
-3. ADS1015 handling (Phase 3.5): trivial if the chip is swapped, moderate if
-   patched.
-4. Config, registration and env (Phase 3.1 to 3.3): small.
+3. ADS1015 handling (Phase 3.4): patched in firmware (done); the remaining work is
+   checking it against a real chip.
+4. Config, board selection and env (Phase 3.1 to 3.3): small, done.
 5. Everything else is verification.

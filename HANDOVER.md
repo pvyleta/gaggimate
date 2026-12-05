@@ -26,11 +26,12 @@ built or tested, and a few hardware facts still need checking on the real board
 | Local clone | `%USERPROFILE%\pvyleta\gaggimate` (outside OneDrive; moved there on 2026-12-05). Shallow (depth 1). |
 | Remotes | `origin` = the fork, `upstream` = `jniebuhr/gaggimate` |
 | Branch | `gaggiuino-v3-port`, created from `master` at `459b16f` |
-| Added files | `LEDGER.md`, `PLAN.md`, `HANDOVER.md` at the repo root. No other file changed. |
+| Added files | `LEDGER.md`, `PLAN.md`, `HANDOVER.md` at the repo root. |
 | Commits | `9b4a5ed` (the three docs) is on `origin/gaggiuino-v3-port`. Check `git status` for anything newer; later doc edits are committed only when the owner says so. |
 | Git identity | Repo-local: the owner's name and their GitHub noreply address (the GitHub private-email setting rejects pushes with a real address). Not set globally. |
-| Firmware changes | **None yet.** The plan has draft snippets only (PLAN.md phase 3). |
-| Builds | PlatformIO Core is installed (`python -m platformio`). The stock `controller` and `display-headless-8m` envs both build (2026-12-05, see PLAN phase 0 for sizes). No modified firmware has been built yet. |
+| Firmware changes | PLAN phase 3 items 1 to 4, committed on this branch: `GAGGIUINO_V3_ESP` in `ControllerConfig.h`, a fixed-board branch in `detectBoard()` (`GaggiMateController.cpp`, D-08) that first verifies the hardware (`GaggiuinoV3Check.cpp`, decisions in `BoardCheck.h`, unit-tested in `test/test_board_check`, L-129), two envs in `platformio.ini`, and an ADS1015 option in `ADSAdc.h/.cpp` (`-DGM_ADC_ADS1015`, D-07). `main.cpp` is stock. All behind build flags; the stock `controller` binary is byte-size identical to the baseline (L-125). The V3 build reads no ID: it checks that a MAX31855 and the expected ADS1x15 answer, so it still should only be flashed to the adapter. |
+| Builds | PlatformIO Core is installed (`python -m platformio`). The stock `controller` and `display-headless-8m` envs build (see PLAN phase 0). So do `controller-gaggiuino-v3` (ADS1015: 728,665 B flash, 62,644 B RAM) and `controller-gaggiuino-v3-ads1115` (728,729 B, 62,644 B), no warnings. They are about 6 KB smaller than stock because the ID-detection loop is gone (L-128), even with the hardware check added. Nothing has run on hardware. |
+| Tests | `pio test -e native` still cannot run here (no host `gcc`/`g++`). Instead the suites were compiled with a scratchpad `ziglang` compiler and the native env's flags: the new `test_board_check` (18 tests) and 7 of 8 older suites pass; `test_ota_loadtest` needs POSIX sockets. The V3 build now also verifies its hardware at boot (L-129): `detectBoard()` checks a MAX31855 and the ADS1x15 type, 3 tries, then restart. Builds: 728,665 B ADS1015 and 728,729 B ADS1115; stock unchanged. Docs: PLAN item 3 and the results table carry the new sizes. Nothing has run on hardware. |
 
 Because the fork is public, anything committed and pushed is public. Ask before
 pushing.
@@ -42,6 +43,10 @@ Decided by the owner:
 - Hardware is the socketed-BlackPill v3 board (D-01).
 - The display should be a simple touch display, not the round one (D-02).
 - The three documents go at the repo root, and the repo is a fork (D-06).
+- The ADC is handled in firmware (`ADSAdc` patched for the ADS1015), not by swapping
+  U4 (D-07).
+- Board detection is skipped in the V3 build instead of adding a divider to the
+  adapter (D-08). The owner picked the divider first, then switched to the patch.
 
 Proposed by the assistant and **not yet confirmed**:
 
@@ -72,11 +77,17 @@ Full detail and sources: LEDGER.md.
 These will bite if ignored. Details and mitigations are in LEDGER section 8.
 
 1. **ADC mismatch.** The V3 uses an ADS1015 per the legacy Gaggiuino firmware;
-   GaggiMate hardcodes an ADS1115 (R-02).
+   GaggiMate hardcodes an ADS1115 (R-02). The firmware now supports both
+   (D-07, L-127). The risk left is flashing the env that does not match U4, and that
+   the ADS1015 path has never run on a real chip. Read U4 first (Q-01).
 2. **5 V scale lines.** J8 powers the HX711 from 5 V and its data lines go straight
    to the MCU pins. ESP32-S3 pins are not 5 V tolerant (R-01).
-3. **Board detection reboot loop.** With no matching config the controller
-   reboots forever (R-05).
+3. **Board detection.** Stock firmware reboots forever with no matching config
+   (R-05). The V3 build reads no ID (D-08). It checks that a MAX31855 and the
+   expected ADS1x15 answer on the config's pins (L-129) and otherwise logs the
+   reason and restarts, with every output still unconfigured. The checks are
+   untested on hardware: if one fails on the real board, read the log line first,
+   it names the check and the measured value. Flash only to the adapter.
 4. **Unverified pin map.** It comes from the Eagle file (marked WIP), not from the
    physical board (R-10).
 5. **Power.** Two possible 3.3 V sources and a USB back-feed path (R-06).
@@ -88,11 +99,11 @@ For an agent working in the repo (no hardware needed):
 
 1. (Done: docs committed and pushed as `9b4a5ed`; PlatformIO installed; both stock
    baseline builds pass.) Ask the owner before committing or pushing anything new.
-2. Implement the PLAN phase 3 drafts (config, registration, env) behind the
-   `GAGGIUINO_V3` build flag and make `pio run -e controller-gaggiuino-v3` pass.
-   Run `pio test -e native`.
-3. Decide with the owner how to treat the ADC (chip swap versus patch) before
-   touching `ADSAdc`.
+2. (Done, uncommitted: PLAN phase 3 items 1 to 4: board config, env, fixed board
+   selection (D-08) and the ADS1015 patch (D-07). All build. Still open: run
+   `pio test -e native` once a host compiler exists, and the owner's decision on
+   committing and pushing.)
+3. (No firmware decision is open now. The next firmware work is the display driver.)
 4. When the owner picks a display panel (Q-03), get the vendor schematic and start
    the driver (PLAN phase 6).
 
