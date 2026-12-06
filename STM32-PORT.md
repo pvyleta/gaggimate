@@ -39,6 +39,14 @@ Later on 2026-12-06 (T-18): the serial `S` status dump is held in a 2 KB backlog
 at a time as the USB queue has room, so a terminal that reads gets all of it and no task waits (section 6). Flash 157,012 B and
 RAM 24,460 B; stock `controller` still 735,153 B and 61,812 B. Not run on hardware either.
 
+Later on 2026-12-06 (T-19): the thermocouple filter starts from the first valid reading instead of from 0, so after a reset with
+a hot boiler the heater sees the boiler's temperature at once instead of a cold one for about 3 s (section 3); and the display
+link has a fallback to 115200 baud for T-13 (section 9, step 4). Both come from the other STM32 port of GaggiMate (LEDGER L-156).
+Flash 157,028 B and RAM 24,460 B; stock `controller` still 735,153 B and 61,812 B, its code and data byte-identical (section 3).
+The filter change is in the image flashed for T-13 (LEDGER L-157), which booted normally; a hot restart, the only case where it
+differs from upstream, has not been seen. With the stock display that case rarely heats: a restart drops the link and the module
+goes to Standby (heater target 0), so the change is defensive (TASKS T-19).
+
 ## 1. Result
 
 The controller firmware builds for the STM32F411 BlackPill with 107 added lines in 10 existing files, one new env, one
@@ -121,6 +129,7 @@ New files:
 | `.../gm_usb_log.h`, `.../gm_usb_log_logic.h` | The one non-blocking way to write to the USB port (`gm_usb_try_write`, T-17) and its pure room check and line framing, with host tests in `test/test_usb_log_logic` |
 | `src/controller/stm32_diag.cpp` | The diagnostics task (priority 0, not watched) and its counters (T-06, section 10) |
 | `lib/GaggiMateController/src/GaggiuinoV3Outputs.h` | Heater, SSR2, pump and valve pins and on levels as compile-time constants: the one list both the config and the fail-safe use |
+| `lib/GaggiMateController/src/peripherals/ThermocoupleFilter.h` | The STM32 build's thermocouple filter step (T-19): the first valid sample is taken as it is, every later one is averaged in with upstream's weights, bit for bit; host test `test/test_thermocouple_filter` |
 | `lib/NanoPbComm/src/uart/UartOtaReceiverStm32.cpp`, `UartOtaRefusal.h` | The refusing UART OTA receiver (T-07): the file compiles to nothing outside the STM32 build, the header holds the answers and is host-tested |
 | `scripts/stm32_sources.py` | Skips the BLE, display-client, UART-OTA-sender and full UART-OTA-receiver translation units, force-includes the shim into project code only, and renames the FreeRTOS library's own three fault handlers so the fail-safe's are linked |
 | `[env:controller-stm32-blackpill]` | 63 lines of `platformio.ini` |
@@ -137,9 +146,11 @@ Edits to existing files (all behind `GM_PLATFORM_STM32` or `GM_NO_BLE`, or neutr
 | `src/controller/main.cpp` | Drive the four output pins (`GAGGIUINO_V3_OUTPUTS`) off first, start the task watchdog (and `IWatchdog`), start FreeRTOS, run setup and loop inside a task that marks itself alive after each pass |
 | `Heater.cpp`, `Max31855Thermocouple.cpp`, `ADSAdc.cpp`, `DimmedPump.cpp` | Under `GM_PLATFORM_STM32`: include `gm_task_watchdog.h` and call `gm_task_alive()` after each pass of the task loop (T-05) |
 | `ADSAdc.cpp` (again), `esp_compat.h`, `esp_timer.cpp`, `gm_task_watchdog.h` | Under `GM_STM32_DIAG` only (T-06): the ADC task counts its samples and the lateness of its wake-ups; `gm_xTaskCreate` notes every task it creates; `esp_timer` exposes a timer's deadline; `gm_task_alive()` keeps the longest gap between marks |
+| `Max31855Thermocouple.h`, `.cpp` | Under `GM_PLATFORM_STM32` (T-19): a `filterSeeded` flag, and `loop()` filters through `thermocouple_filter::step()` in place of upstream's `0.2f * temp + 0.8f * temperature`. Upstream starts the filter at 0, so after a boot with the boiler at 93 C it reads more than 5 C low until the 14th sample, about 3.25 s, and the heater runs its PID on that once a setpoint arrives; the fail-safe resets the chip on purpose, so a hot boot is an expected path here. The include sits in the header so that no line of the `.cpp` moves above its `ESP_LOGE` calls, which embed `__LINE__`: the stock `controller` image built before and after differs only in the ELF hash it carries (`app_elf_sha256`, 32 B, which covers debug line info) and its trailing checksum and digest (33 B); its code and data are identical (`cmp` of the two `firmware.bin`) |
 
 Only the `[[noreturn]]` edits and the `main.cpp` and `GaggiMateServer` hooks are more than one line each. The control
-code (heater PID, pressure controller, pump, thermocouple, safety logic, protocol) is unchanged.
+code (heater PID, pressure controller, pump, thermocouple, safety logic, protocol) is unchanged, except where the thermocouple
+filter starts (T-19).
 
 ## 4. What went wrong on the way (each is a cost a real port pays)
 
@@ -315,6 +326,15 @@ These are folded into PLAN phases 2, 4 and 5. In order of cost, none of which ne
 3. Scope the zero-cross input (PA0) and the pump drive output (PA1) with a signal generator standing in for the mains
    zero-cross, before connecting any load.
 4. Bring up the UART link to the headless display env and check the 460800 baud receive path under load.
+   **Fallback: 115200 baud (T-19).** The other STM32 port of GaggiMate runs this same J1 link at 115200 because 460800 "caused
+   signal issues" there (LEDGER L-156; its cable and module may differ from the owner's). Signs at 460800: `Dropped N invalid
+   frames` warnings from `UartTransport` on either end, or `Link up` and `Link down` alternating. Both ends take their speed from
+   one constant, `gm_uart::DEFAULT_BAUD` in `lib/NanoPbComm/src/uart/UartFraming.h`, so set it to 115200 there, rebuild and flash
+   both `controller-stm32-blackpill` (ST-Link) and `display-headless-n16r8` (USB), and check that each log names the new speed
+   (`Display link on UART ... @ 115200 baud` on the controller, `Controller link on UART ... @ 115200 baud` on the module). Two
+   different speeds look like a link that never comes up. At 115200 the longest frame (1,040 B) takes about 91 ms on the wire,
+   well inside the link's 1 s timeout, and the controller's 4 KB receive buffer holds about 350 ms (DERIVED). The constant is
+   shared by every env, the stock ESP32 builds included: if the fallback stays, put it behind a build flag (TASKS rule 6).
 5. Run the task watchdog (T-05) through a boot and a long idle and brew with no stop, and check that killing one task
    (debugger) stops the outputs within its timeout.
 

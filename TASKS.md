@@ -56,6 +56,7 @@ As of 2026-12-06.
 | T-16 | Keep upstream's workflows from running on the fork | agent | none | paused (Actions off) |
 | T-17 | Make the controller's log never wait for the USB host | agent | T-06 | done |
 | T-18 | Pace the serial `S` status dump so the non-blocking log keeps all of it | agent | T-17 | done |
+| T-19 | Seed the thermocouple filter; 115200 baud fallback for the display link | agent | none | done |
 | T-20 | End a running brew when the controller link drops | agent, owner at the machine | T-13 | done |
 | T-21 | Shot history on the module's SD reader | agent, owner at the machine | T-13 | proposed |
 
@@ -310,7 +311,7 @@ all touch the STM32 start-up code: run them one after another.
 
 ### T-13 Display link bring-up, mains unplugged (owner at the machine)
 
-- **Read:** PLAN phase 5; LEDGER L-135, L-136, R-19, R-20.
+- **Read:** PLAN phase 5; LEDGER L-135, L-136, R-19, R-20; STM32-PORT.md section 9, step 4 (115200 baud fallback, T-19).
 - **Do:** J1 unplugged at the module, flash `display-headless-n16r8` over USB (firmware and,
   for a first install, the filesystem image as the upstream flashing docs describe for
   headless). Replug J1. Bring up Wi-Fi (AP `4.4.4.1`, login on the module's serial log), check
@@ -436,6 +437,24 @@ all touch the STM32 start-up code: run them one after another.
   the dump, no task waits, the loop's mark is not delayed. The loop task's later lines queue behind the backlog until it is empty;
   other tasks' lines go out directly as before. Host test `test/test_log_backlog`: 8 pass, 6 mutations each caught (L-153). STM32
   157,012 B / 24,460 B (+408 B / +2,064 B); stock `controller` 735,153 B / 61,812 B; `display-headless-n16r8` unchanged.
+
+### T-19 Seed the thermocouple filter; 115200 baud fallback for the display link
+
+- **Read:** LEDGER L-156; `Max31855Thermocouple::loop()`; STM32-PORT.md section 9.
+- **Do:** Found by comparing with the other STM32 port of GaggiMate (L-156), at the owner's request. (1) Upstream's thermocouple
+  filter starts at 0, so after a reset with a hot boiler the heater sees a cold one for about 3 s; under `GM_PLATFORM_STM32`, take
+  the first valid sample as it is. (2) That port runs the J1 link at 115200 because 460800 failed there; write the fallback into
+  STM32-PORT.md section 9, step 4, for T-13.
+- **Done when:** builds; host test of the filter passes and catches mutations; stock `controller` code and data unchanged.
+- **Result (2026-12-06):** done, built; on the bench controller since the T-13 build (L-157), booted normally there, and a hot
+  restart, the only case where it differs from upstream, has not been seen. The window is small in practice: a controller restart
+  drops the link, the module then goes to Standby (heater target 0, by design, L-157), so heating resumes only when the owner leaves
+  Standby, normally after the filter has settled; the change is defensive. `ThermocoupleFilter.h` (pure) and a `filterSeeded` flag in
+  `Max31855Thermocouple`, both under `GM_PLATFORM_STM32`. Host test `test/test_thermocouple_filter`: 5 pass; 5 of 6 mutations
+  caught, the sixth (0.8 written as 1 - 0.2) gives the same float. STM32 157,028 B / 24,460 B (+16 B / 0 B), no new warnings;
+  stock `controller` 735,153 B / 61,812 B, `firmware.bin` before and after differs only in the embedded ELF hash and the image
+  checksum (65 B, STM32-PORT.md section 3); `display-headless-n16r8` unchanged (3,081,789 B / 83,124 B). The baud fallback is documentation only: T-13
+  makes the change if 460800 drops frames.
 
 ### T-20 End a running brew when the controller link drops (was "re-apply targets after a restart")
 

@@ -61,7 +61,12 @@ void Max31855Thermocouple::loop() {
 
     if (temp <= 0.0f)
         return;
+#ifdef GM_PLATFORM_STM32
+    // Not averaged with the start value of 0: after a reset with a hot boiler the heater would see a cold one for ~3 s.
+    temperature = thermocouple_filter::step(temperature, temp, filterSeeded);
+#else
     temperature = 0.2f * temp + 0.8f * temperature;
+#endif
     ESP_LOGV(LOG_TAG, "Updated temperature: %2f\n", temperature);
     callback(temperature);
 }
