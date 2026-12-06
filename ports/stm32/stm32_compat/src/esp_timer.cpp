@@ -139,3 +139,8 @@ esp_err_t esp_timer_stop(esp_timer_handle_t timer) {
 }
 
 esp_err_t esp_timer_delete(esp_timer_handle_t timer) { return esp_timer_stop(timer); } // slot is not reused
+
+#ifdef GM_STM32_DIAG
+// For gm_diag_adc_woke(): read by the one task that arms the timer, right after it was woken, so the 64-bit read cannot tear.
+int64_t gm_esp_timer_deadline(esp_timer_handle_t timer) { return timer == nullptr ? 0 : timer->deadline; }
+#endif

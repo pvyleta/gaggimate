@@ -122,7 +122,8 @@ Gate: Q-01 and Q-13 answered.
     not run on the chip);
   - [x] a watchdog that checks the control tasks, not just the loop (T-05, 2026-12-06, L-147;
     not run on the chip);
-  - [ ] stack, heap and ADC timing logging for phase 4 (T-06);
+  - [x] stack, heap and ADC timing logging for phase 4 (T-06, 2026-12-06, L-148, STM32-PORT.md
+    section 10; not run on the chip);
   - [ ] optional: drop the dead UART OTA receiver and fix two build nits (T-07).
 - [x] A: Weight targets without a scale from the pump flow estimate: the virtual scale is
   enabled in the module's build (T-08, L-141, D-12).
@@ -157,8 +158,8 @@ test hookup, not a cable change.
 - [ ] O: Pressure about 0 bar open to air (0.5 V from the transducer).
 - [ ] O: Brew and steam switches register.
 - [ ] O: The log reports no hardware scale detected (none is fitted, L-140).
-- [ ] A/O: Read stack high-water marks, free heap and ADC timing from the log, then size the
-  stacks (R-16).
+- [ ] A/O: Read stack high-water marks, free heap and ADC timing from the log (the `[diag]`
+  lines, STM32-PORT.md section 10), then size the stacks (R-16).
 
 Gate: the controller boots clean, every input reads correctly, stacks have margin.
 

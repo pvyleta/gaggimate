@@ -43,7 +43,7 @@ As of 2026-12-06.
 | T-03 | Release pipeline on the fork | agent, owner approves publishing | T-02 | done (publishing waits for the owner) |
 | T-04 | Force outputs off in the STM32 fault paths | agent | none | done |
 | T-05 | Watchdog that checks the control tasks | agent | T-04 | done |
-| T-06 | Bring-up diagnostics: stacks, heap, ADC timing | agent | T-05 | ready |
+| T-06 | Bring-up diagnostics: stacks, heap, ADC timing | agent | T-05 | done |
 | T-07 | Small STM32 cleanups | agent | T-06 | optional |
 | T-08 | Scale-less shots from the pump flow estimate | agent | none | done |
 | T-09 | Run the native tests through PlatformIO | agent | none | optional |
@@ -54,6 +54,7 @@ As of 2026-12-06.
 | T-14 | Mains tests, staged | owner, agent assists | T-12, T-13 | blocked |
 | T-15 | Fault post-mortem across the reset; unused interrupt vectors | agent | T-06 | proposed |
 | T-16 | Keep upstream's workflows from running on the fork | agent | none | proposed |
+| T-17 | Make the controller's log never wait for the USB host | agent | T-06 | proposed |
 
 T-01, T-02, T-04, T-09 and T-10 touch different files and can run in parallel. T-04 to T-07
 all touch the STM32 start-up code: run them one after another.
@@ -179,6 +180,17 @@ all touch the STM32 start-up code: run them one after another.
   to load the CDC port.
 - **Done when:** builds; STM32-PORT.md says what the lines mean and what values would be a
   problem; T-12 can use them.
+- **Result (2026-12-06):** done, built, **not run on hardware**. Flag `-DGM_STM32_DIAG`, set in
+  `env:controller-stm32-blackpill`. A task `diag` (`src/controller/stm32_diag.cpp`, priority 0, not in the
+  watchdog's list) writes one record of 7 or 8 short lines every 10 s while a terminal has the port open: `sys`
+  (record number, uptime, main stack margin, task count, dropped lines), `heap` (free, total, smallest seen,
+  never-used top), `adc` (conversions and wake-ups per second, wake-ups later than 1 ms, longest lateness, stalls,
+  errors), `gap` (the longest time between each watched task's marks) and `stk` (every task's least free stack).
+  It never waits for USB: a line is written only if the 127-byte queue has room, checked and written in one critical
+  section (`write()` in `stm32_diag.cpp`), else retried 4 times and dropped. Fields and problem values:
+  STM32-PORT.md section 10; facts L-148, L-149; risk R-22. Host tests `test/test_diag_logic` (10, 6 mutations caught).
+  STM32 156,140 B / 23,532 B (+2,424 B / +336 B); stock `controller` 735,153 B / 61,812 B; `display-headless-n16r8`
+  unchanged. Found on the way: the USB queue is 127 B and `gm_log` can spin on it (L-149): card T-17.
 
 ### T-07 Small STM32 cleanups (optional)
 
@@ -302,3 +314,16 @@ all touch the STM32 start-up code: run them one after another.
   little noisier).
 - **Done when:** a pushed test branch and a pushed tag start no job on the fork, or the owner
   has chosen to leave it and RELEASES.md says so. Do not push anything without the owner.
+
+### T-17 Make the controller's log never wait for the USB host (proposed)
+
+- **Read:** STM32-PORT.md section 10; LEDGER L-149 and R-22; `gm_log` in
+  `ports/stm32/stm32_compat/src/esp_compat.cpp`; `write()` in `src/controller/stm32_diag.cpp`.
+- **Do:** Found by T-06. `gm_log` checks only that a host has the port open, then calls `Serial.println`,
+  which spins while the 127-byte transmit queue is full. Give it the room check the diagnostics use (write the
+  line only if `Serial.availableForWrite()` covers it, check and write in one critical section, else drop the
+  line and count it). Consider raising `CDC_TRANSMIT_QUEUE_BUFFER_PACKET_NUMBER` in the env so 192-byte lines
+  fit (64 B of RAM per packet). Keep the change inside `ports/stm32`.
+- **Done when:** builds; a control task's log call returns at once with a host that never reads (shown by the
+  code and the disassembly, or a host test if the room check can be made pure); STM32-PORT.md section 6, L-149 and
+  R-22 updated.

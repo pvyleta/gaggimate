@@ -2,6 +2,9 @@
 #include "Wire.h"
 #ifdef GM_PLATFORM_STM32
 #include <gm_task_watchdog.h> // STM32 port: this task marks itself alive for the task watchdog
+#ifdef GM_STM32_DIAG
+#include <gm_diag.h> // STM32 port, T-06: counters for the bring-up diagnostics
+#endif
 #endif
 
 ADSAdc::ADSAdc(uint8_t sda_pin, uint8_t scl_pin, AdcRates rates, SemaphoreHandle_t sharedBusMutex)
@@ -94,6 +97,9 @@ void ADSAdc::loop() {
     // Start the next conversion before delivering the previous sample.
     if (delivered) {
         ++_counts[completedChannel];
+#ifdef GM_STM32_DIAG
+        gm_diag_bump(gm_diag_adc.conversions);
+#endif
         portENTER_CRITICAL(&_mux);
         _value[completedChannel] = reading;
         auto &window = _windows[completedChannel];
@@ -112,6 +118,10 @@ void ADSAdc::loop() {
         ESP_LOGI(LOG_TAG, "SPS ch0=%.1f ch1=%.1f ch2=%.1f ch3=%.1f errors=%lu missed=%lu", _counts[0] / seconds,
                  _counts[1] / seconds, _counts[2] / seconds, _counts[3] / seconds, static_cast<unsigned long>(_errors),
                  static_cast<unsigned long>(_late));
+#ifdef GM_STM32_DIAG
+        gm_diag_bump(gm_diag_adc.stalls, _late);
+        gm_diag_bump(gm_diag_adc.errors, _errors);
+#endif
         for (auto &count : _counts)
             count = 0;
         _errors = _late = 0;
@@ -143,6 +153,9 @@ void ADSAdc::registerCallback(ads_callback_t callback) { _callback = callback; }
     auto *sensor = static_cast<ADSAdc *>(arg);
     while (true) {
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+#ifdef GM_STM32_DIAG
+        gm_diag_adc_woke(sensor->_timer);
+#endif
         sensor->loop();
 #ifdef GM_PLATFORM_STM32
         gm_task_alive(task_watchdog::TASK_ADC);

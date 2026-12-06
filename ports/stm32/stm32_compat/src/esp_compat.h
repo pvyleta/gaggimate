@@ -51,9 +51,24 @@ void gm_log(char level, const char *tag, const char *fmt, ...) __attribute__((fo
 #undef configMINIMAL_STACK_SIZE
 #define configMINIMAL_STACK_SIZE 768
 
+#ifdef GM_STM32_DIAG
+void gm_diag_register_task(TaskHandle_t handle, uint32_t stackBytes); // gm_diag.h, src/controller/stm32_diag.cpp
+#endif
 static inline BaseType_t gm_xTaskCreate(TaskFunction_t fn, const char *name, uint32_t stackBytes, void *arg, UBaseType_t priority,
                                         TaskHandle_t *handle) {
-    return xTaskCreate(fn, name, static_cast<configSTACK_DEPTH_TYPE>((stackBytes + 3u) / 4u), arg, priority, handle);
+#ifdef GM_STM32_DIAG
+    // T-06: every task the project creates is entered in the diagnostics' list, whether or not its caller keeps the handle.
+    TaskHandle_t created = nullptr;
+    if (handle == nullptr)
+        handle = &created;
+#endif
+    const configSTACK_DEPTH_TYPE words = static_cast<configSTACK_DEPTH_TYPE>((stackBytes + 3u) / 4u);
+    const BaseType_t result = xTaskCreate(fn, name, words, arg, priority, handle);
+#ifdef GM_STM32_DIAG
+    if (result == pdPASS)
+        gm_diag_register_task(*handle, (stackBytes + 3u) / 4u * 4u);
+#endif
+    return result;
 }
 #define xTaskCreate(fn, name, stackBytes, arg, priority, handle) gm_xTaskCreate(fn, name, stackBytes, arg, priority, handle)
 // One core: the "pinned to core" argument means nothing.

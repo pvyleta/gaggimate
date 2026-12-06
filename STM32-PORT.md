@@ -15,13 +15,19 @@ Later on 2026-12-06 (T-04): every fault path now drives heater, SSR2, pump and v
 finding 3), and FreeRTOS checks task stacks and reports failed allocations. Flash 153,404 B (-456 B), RAM 23,172 B
 (+8 B); stock `controller` still 735,153 B. Not run on hardware either.
 
+Later on 2026-12-06 (T-06): bring-up diagnostics behind `-DGM_STM32_DIAG`, which `env:controller-stm32-blackpill` sets for now
+(section 10): a low-priority task logs stack margins, heap, the main stack, ADC timing and the task watchdog's mark gaps over
+USB CDC every 10 s, without ever waiting for the host. Flash 156,140 B and RAM 23,532 B with it (153,716 B and 23,196 B without);
+stock `controller` still 735,153 B and 61,812 B. Not run on hardware either.
+
 ## 1. Result
 
 The controller firmware builds for the STM32F411 BlackPill with 107 added lines in 10 existing files, one new env, one
 build script and a 12-file shim library of about 500 lines; the fault-path fail-safe (T-04) added one source file, a pin
-header beside the config and three small headers in the shim, and the task watchdog (T-05) one source file, two shim
-headers and a guarded mark in four task loops. Flash use is 153,716 B of 524,288 B (29.3%), static RAM 23,196 B of
-131,072 B (17.7%). The stock ESP32 `controller` env is byte-identical to the baseline afterwards
+header beside the config and three small headers in the shim, the task watchdog (T-05) one source file, two shim
+headers and a guarded mark in four task loops, and the bring-up diagnostics (T-06) one source file, two shim headers and four
+guarded counter updates in the ADC task. Flash use is 156,140 B of 524,288 B (29.8%), static RAM 23,532 B of 131,072 B (18.0%)
+with the diagnostics (153,716 B and 23,196 B without). The stock ESP32 `controller` env is byte-identical to the baseline afterwards
 (735,153 B), so the edits do not touch the existing targets. An independent code review of the shim found ten
 run-time problems that compile cleanly; section 7 lists them and which are fixed.
 
@@ -33,8 +39,8 @@ RTOS, the UART link), and that is the part nobody has run. See section 6.
 
 | Item | STM32 port | Stock ESP32-S3 `controller` |
 |---|---|---|
-| Flash | 153,716 B of 524,288 B (29.3%) | 735,153 B of 3,342,336 B |
-| Static RAM (.data + .bss) | 23,196 B of 131,072 B (17.7%) | 61,812 B of 327,680 B |
+| Flash | 156,140 B of 524,288 B (29.8%) | 735,153 B of 3,342,336 B |
+| Static RAM (.data + .bss) | 23,532 B of 131,072 B (18.0%) | 61,812 B of 327,680 B |
 | Toolchain | GCC 12.3.1 (arm-none-eabi) | GCC 8.4 (xtensa) |
 
 Flash by owner, from the linker map (approximate, grouped by archive):
@@ -51,13 +57,14 @@ GaggiMate's own code is about 74 KB on the STM32. The rest is platform. Of that,
 only so the log can print floats (`-Wl,-u,_printf_float`); drop it if the log does not need them. The first build, before
 the review fixes, was 142,684 B and 18,940 B; the extra RAM is the UART buffers (4 KB receive, 1 KB transmit). Before
 the fail-safe (T-04) it was 153,860 B and 23,164 B: about 70 inline assert loops became 6-byte calls. Before the task
-watchdog (T-05) it was 153,404 B and 23,172 B.
+watchdog (T-05) it was 153,404 B and 23,172 B; before the diagnostics (T-06), 153,716 B and 23,196 B. The diagnostics cost 2,424 B
+of flash, 336 B of RAM and a 2 KB task stack from the heap.
 
 **RAM left for stacks and heap.** The linker script gives the FreeRTOS heap everything after `.bss` except 1 KB of main
 stack and 512 B reserved heap: about 106 KB. Task stacks keep the ESP byte sizes (the shim converts to words), which for
 this config is about 44 KB in the worst case (loop 8 KB, six 3 KB control tasks, link pump 4 KB, UART OTA 6 KB,
-`esp_timer` 1 KB, task watchdog supervisor 768 B, HX711 4.6 KB if a scale is fitted, idle and timer tasks 1.5 KB). That leaves roughly 60 KB for
-queues, TCBs and every `new`. DERIVED; the real high-water marks are unmeasured and the stacks are very likely too big.
+`esp_timer` 1 KB, task watchdog supervisor 768 B, diagnostics task 2 KB, HX711 4.6 KB if a scale is fitted, idle and timer tasks 1.5 KB). That leaves roughly 58 KB for
+queues, TCBs and every `new`. DERIVED; the real high-water marks are unmeasured on the chip (T-06 logs them, section 10) and the stacks are very likely too big.
 
 **Dead weight that can go:** the UART OTA receiver still builds and starts, with its 6 KB task stack, queue and a 1 KB static
 request buffer, although every update is refused (`Update.h` shim). About 9 KB of RAM.
@@ -82,6 +89,8 @@ New files:
 | `.../gm_task_watchdog.h` | The task watchdog's interface: the mark slots and `gm_task_alive()`, which the control tasks call once per pass (a tick read and one 32-bit store) |
 | `.../gm_task_watchdog_logic.h` | The task watchdog's rules and timeouts, pure, with host tests in `test/test_task_watchdog` |
 | `src/controller/stm32_task_watchdog.cpp` | The supervisor task (top priority, every 100 ms): reloads `IWatchdog` only while every mark is fresh, else calls the fail-safe stop |
+| `.../gm_diag.h`, `.../gm_diag_logic.h` | The bring-up diagnostics' interface (ADC counters, task registry, start) and its pure parts (text builder, main-stack scan, per-second rate), with host tests in `test/test_diag_logic` (T-06) |
+| `src/controller/stm32_diag.cpp` | The diagnostics task (priority 0, not watched) and its counters (T-06, section 10) |
 | `lib/GaggiMateController/src/GaggiuinoV3Outputs.h` | Heater, SSR2, pump and valve pins and on levels as compile-time constants: the one list both the config and the fail-safe use |
 | `scripts/stm32_sources.py` | Skips the BLE, display-client and UART-OTA-sender translation units, force-includes the shim into project code only, and renames the FreeRTOS library's own three fault handlers so the fail-safe's are linked |
 | `[env:controller-stm32-blackpill]` | 63 lines of `platformio.ini` |
@@ -97,6 +106,7 @@ Edits to existing files (all behind `GM_PLATFORM_STM32` or `GM_NO_BLE`, or neutr
 | `ADSAdc.h`, `HardwareScale.h`, `Max31855Thermocouple.h`, `NtcThermistor.h` | `[[noreturn]]` on the declaration of a task function that is defined `[[noreturn]]`. GCC 12 rejects it otherwise. Valid on the ESP toolchain too |
 | `src/controller/main.cpp` | Drive the four output pins (`GAGGIUINO_V3_OUTPUTS`) off first, start the task watchdog (and `IWatchdog`), start FreeRTOS, run setup and loop inside a task that marks itself alive after each pass |
 | `Heater.cpp`, `Max31855Thermocouple.cpp`, `ADSAdc.cpp`, `DimmedPump.cpp` | Under `GM_PLATFORM_STM32`: include `gm_task_watchdog.h` and call `gm_task_alive()` after each pass of the task loop (T-05) |
+| `ADSAdc.cpp` (again), `esp_compat.h`, `esp_timer.cpp`, `gm_task_watchdog.h` | Under `GM_STM32_DIAG` only (T-06): the ADC task counts its samples and the lateness of its wake-ups; `gm_xTaskCreate` notes every task it creates; `esp_timer` exposes a timer's deadline; `gm_task_alive()` keeps the longest gap between marks |
 
 Only the `[[noreturn]]` edits and the `main.cpp` and `GaggiMateServer` hooks are more than one line each. The control
 code (heater PID, pressure controller, pump, thermocouple, safety logic, protocol) is unchanged.
@@ -130,24 +140,29 @@ code (heater PID, pressure controller, pump, thermocouple, safety logic, protoco
 | HX711 scale | Compiles. Its read loop (critical section, 24 clocks) is unreviewed on this core. Out of scope: the owner has no scale, and boot detection disables it (LEDGER L-140). Keep its pins: pin 0 is PA0 here |
 | Status LEDs | `analogWrite`; the V3 config has no LED pins |
 | Watchdog | Task watchdog (T-05, LEDGER L-147). Loop, heater, thermocouple, ADC and pump tasks mark themselves alive after each pass; a supervisor at the top priority checks the marks every 100 ms on the crystal-driven tick and reloads `IWatchdog` only while all are fresh. Timeouts: loop 2 s, heater 2 s, thermocouple 1 s, ADC 2 s, pump 1 s. Start-up (`setup()` until the loop's first mark) gets 15 s; after it, a task that has not marked yet gets its own timeout, so one that never starts is caught too. A stale mark calls the fail-safe stop at once (outputs off, `GM_FAULT_TASK_STALL`, task in `gm_stalled_task`), and `IWatchdog` (2 s nominal, 1.4 to 3.8 s over the LSI clock's 17 to 47 kHz, started in `setup()`) then resets the chip. Not run on the chip |
-| Logging | USB CDC, dropped when no terminal is open. USART2 is the display link |
+| Logging | USB CDC, dropped when no terminal is open. USART2 is the display link. With `GM_STM32_DIAG` (on) the diagnostics task adds a few `[diag]` lines every 10 s (section 10) |
 
 ## 6. Run-time risks still open
 
 - **ADC timing.** `ADSAdc` schedules conversions with `esp_timer` one-shots of about 100 µs to 1.4 ms. The shim runs them on a
   16-bit `HardwareTimer` and wakes a task, then does blocking I2C. At 500 SPS that is my estimate of 15 to 20% of the
-  single core in I2C waits (not measured). Pressure control depends on it.
+  single core in I2C waits (not measured). Pressure control depends on it. T-06 logs conversions per second and late wake-ups
+  (section 10); not yet read on the chip.
 - **Ambiguous overload, resolved the intended way.** The build warns that `Wire1.begin(_sda_pin, _scl_pin,
   ADC_I2C_CLOCK_HZ)` in `ADSAdc.cpp:17` is ambiguous under ISO C++. GCC picks candidate 1, the shim's
   `GmTwoWire::begin(int, int, uint32_t)`, which is the one meant. A cast or an exact-type overload in the shim would
   silence it. (Seen in the build log of 2026-12-06; pre-existing.)
 - **Main stack is 1 KB** (`_Min_Stack_Size = 0x400` in the variant linker script) and serves every interrupt, including
-  the USB CDC stack's, with FPU frames. The newlib heap grows right up to it. Unmeasured.
+  the USB CDC stack's, with FPU frames. The newlib heap grows right up to it. Unmeasured; T-06 logs the margin (`msp`, section 10), not yet read on the chip.
 - **Stack sizes are copies of ESP32 figures.** Cortex-M frames are smaller, but `printf`-style logging and `std::function`
-  chains may not be. Measure with `uxTaskGetStackHighWaterMark` before trusting or trimming.
+  chains may not be. T-06 logs every task's least free stack (`stk`, section 10); read it before trusting or trimming.
 - **Zero-cross and pump drive.** PSM is plain Arduino API and ran on this chip in Gaggiuino, but not through this core,
   this RTOS or these interrupt priorities. Its interrupt can be held off by a kernel critical section.
-- **Several tasks write the USB CDC port**, which the core assumes has one writer.
+- **Several tasks write the USB CDC port**, which the core assumes has one writer. Worse, the transmit queue holds only 127
+  bytes (two 64-byte packets), and `USBSerial::write()` spins while it is full and the port is open: a `gm_log` line over 127
+  bytes (the buffer is 192) holds its task for the milliseconds the host needs to drain it, and a host that has the port open but
+  does not read (a paused terminal) holds it for good, until the task watchdog stops the controller (LEDGER L-149). The T-06
+  diagnostics avoid this for themselves (section 10) but `gm_log` still can; card T-17 proposes the same room check there.
 - **The PCB's driver stages** for PA15 (heater), PA1 (pump) and PC13 (valve) are unchecked, so whether a floating pin at
   reset switches anything is open. `setup()` now drives all four low first, which narrows the window to the bootloader and
   the first milliseconds. R-07 (no pull-down) applies unchanged.
@@ -167,7 +182,7 @@ code (heater PID, pressure controller, pump, thermocouple, safety logic, protoco
   MAX31855 would stop the same way.
 - **The task timeouts rest on pass lengths read from the code, not measured** (LEDGER L-147). The longest is the heater's
   autotune pass (999 ms against a 2 s timeout). If a log line over a stalled USB terminal or a slow I2C bus stretches a
-  pass past its timeout, the controller stops; T-06's logging should show the real figures.
+  pass past its timeout, the controller stops; the `gap` records of T-06 (section 10) show the real figures.
 - **The fail-safe cannot hold the outputs off through a reset.** After the watchdog resets the chip the pins float through
   the bootloader until `setup()` drives them again (R-07), and if the fault repeats the controller restarts in a loop with
   the outputs off most of the time. Nothing records why it stopped across the reset; `gm_fault_reason` (and, for a task
@@ -189,7 +204,7 @@ for places that compile but behave wrongly or unsafely. I checked its headline c
 | 7 | A comment claimed the zero-cross interrupt is never masked; EXTI priority 6 is masked by BASEPRI | Comment fixed |
 | 8 | `setOverflow` limit: the core multiplies in 32 bits, so the real limit is about 42 s, not 4000 s | Fixed: clamp to 40 s. CONFIRMED |
 | 9 | newlib-nano prints nothing for `%f` | Fixed with `-Wl,-u,_printf_float` (+10 KB flash). The platform's own float flag was not found in the installed `ststm32`, so I used the linker flag |
-| 10 | 1 KB interrupt stack; several tasks writing USB CDC | Open (section 6) |
+| 10 | 1 KB interrupt stack; several tasks writing USB CDC | Open (section 6); T-06 measures the stack margin (section 10) |
 | 11 | (Known before the review, section 5.) The watchdog was fed by the loop task only, so a dead heater, thermocouple, ADC or pump task went unnoticed while the loop ran | Fixed (T-05, 2026-12-06), built, not run: the five tasks mark themselves alive, a top-priority supervisor reloads `IWatchdog` only while every mark is fresh and calls the fail-safe stop on a stale one (section 5, LEDGER L-147). Host tests of the rules pass, with 8 mutations caught |
 
 Checked and found fine by the reviewer: TIM3 is not used by tone (TIM10), Servo (TIM11) or `analogWrite` in this config; timer
@@ -232,9 +247,87 @@ These are folded into PLAN phases 2, 4 and 5. In order of cost, none of which ne
 
 1. Flash the BlackPill in its socket with the machine unplugged from mains and read the boot log over USB CDC: hardware
    check, ADC detection, thermocouple.
-2. Log task stack high-water marks and free heap, then size the stacks.
+2. Read the T-06 diagnostics (section 10: task stack high-water marks, free heap, main stack, ADC timing, mark gaps), then size the stacks.
 3. Scope the zero-cross input (PA0) and the pump drive output (PA1) with a signal generator standing in for the mains
    zero-cross, before connecting any load.
 4. Bring up the UART link to the headless display env and check the 460800 baud receive path under load.
 5. Run the task watchdog (T-05) through a boot and a long idle and brew with no stop, and check that killing one task
    (debugger) stops the outputs within its timeout.
+
+## 10. Bring-up diagnostics (T-06)
+
+Built only with `-DGM_STM32_DIAG`, which `env:controller-stm32-blackpill` sets for now (the stock `controller` and the display
+envs never see it); delete the flag from the env to build without. One task, `diag`, writes a record to USB CDC every 10 s
+(`GM_DIAG_PERIOD_MS`) while a terminal has the port open, and nothing while none does. Not run on hardware: every number below
+is what the code is built to log, and every threshold is DERIVED from the source or UNVERIFIED until T-12 reads a real log.
+Capture the log with a reader that never stops draining the port (LEDGER L-149).
+
+**It must not slow the controller** (`src/controller/stm32_diag.cpp`):
+
+- The task runs at priority 0, below every control task (all priority 1 or higher) and is not in the task watchdog's list. It
+  runs only when no control task is ready and is preempted at once by any that becomes ready.
+- It never waits for USB. A line is written only if the 127-byte transmit queue has room for all of it (lines are at most 110
+  bytes), and the room check and the write run in one kernel critical section (a few microseconds per line, DERIVED, 7 or 8 lines per record), so no
+  other task can take the room in between and `USBSerial::write()` never reaches its spin loop. With no room it sleeps 3 ticks and
+  retries, at most 4 times, then drops the line and counts it (`drop`).
+- It takes no lock a control task needs. The task watchdog marks, the ADC counters and the gap maxima are plain relaxed atomics,
+  one writer each. A stack's margin is read with `uxTaskGetStackHighWaterMark()` on a handle noted when the task was created
+  (`gm_xTaskCreate` in `esp_compat.h`, so no task-creating code was edited); it takes no lock and counts the untouched bytes of
+  that stack, preemptible; for all stacks together that is about 1.5 ms of CPU per record (DERIVED: about 30 KB at 5 cycles a byte
+  at 100 MHz). `uxTaskGetSystemState()` is not used: it measures every stack with the scheduler suspended. The heap reading takes
+  newlib's malloc lock, which is `vTaskSuspendAll()` here, for one walk of the free list (tens of microseconds, DERIVED from the
+  disassembly of `_mallinfo_r`) and one `sbrk(0)`.
+- Cost to the watched tasks: `gm_task_alive()` gains one load, a subtraction and a compare. The ADC task gains two clock reads per
+  wake-up (about 1 us each, so about 0.1% of the CPU at 1000 wake-ups a second) and the counter updates, so the lateness it
+  measures includes about 1 us of its own.
+
+**Format.** Every line is `[ms][I][diag] <record> key=value ...`, one record type per line; `grep "\[diag\]"` keeps them. Example
+of the shape (invented numbers, not a measurement):
+
+```
+[10312][I][diag] sys n=1 up=10 msp=808 tasks=15 drop=0
+[10330][I][diag] heap free=57240 total=106516 min=57240 untouched=54904
+[10345][I][diag] adc conv=499 wake=998 late=3 maxlate=1380 stall=0 err=0
+[10361][I][diag] gap loop=258/258 heater=12/14 tc=253/254 adc=4/6 pump=18/19
+[10377][I][diag] stk loop=5972/8192 taskwdt=520/768 diag=1380/2048
+[10396][I][diag] stk Max31855Th=2216/3072 ADSAdc=2064/3072 Heater=2380/3072
+...
+```
+
+**Fields and what is a problem.** "Bad" values are starting points from the code (DERIVED); change them after the first real log.
+
+| Record, field | Meaning | Normal | Problem |
+|---|---|---|---|
+| `sys n` | Record number, from 1 | Rises by 1 | A jump: a record was lost (no host, or `drop`) |
+| `sys up` | Seconds since boot | Rises by about 10 | It goes back: the chip reset (watchdog stop, a fault, power) |
+| `sys msp` | Bytes of the 1 KB main (interrupt) stack never used since the `diag` task started, a few ms after the scheduler. 1024 is a stack nobody has touched | Several hundred | Under 256. 0: the stack reached the heap's top, which nothing checks (silent corruption possible) |
+| `sys tasks` | Tasks in the kernel | 15 (V3 config): `loop`, `taskwdt`, `diag`, `esp_timer`, thermocouple, ADC, heater, pump, two buttons, link pump, dispatch, UART OTA, idle, timer (DERIVED) | Fewer `stk` entries than `tasks`: a task was created without the shim |
+| `sys drop` | Lines dropped since boot because the USB queue had no room | 0 | Growing: the host drains slowly or not at all. The numbers are fine, lines are missing; see L-149 |
+| `sys lost` | Present only if tasks were created beyond the 16 the list holds | Absent | Present: raise `kMaxTasks` |
+| `heap free` | Free heap now: free blocks inside newlib's arena plus the part never taken from RAM (`xPortGetFreeHeapSize()`) | About 50 to 58 KB after start-up (DERIVED: heap less the stacks, TCBs and queues) | Falling by more than a few hundred bytes between records while the machine idles: a leak |
+| `heap total` | Bytes the heap may use: from the end of `.bss` to 1 KB below the top of RAM | About 106,500 | |
+| `heap min` | Smallest `free` seen in any record so far | Close to `free` | |
+| `heap untouched` | Bytes at the top of the heap that newlib has never taken from RAM. It only shrinks. The true low-water mark of `free` lies between `untouched` and `min` | Tens of KB | Under 8 KB: look; under 4 KB: problem. A failed allocation stops the controller (T-04), so running out shows as a reset |
+| `adc conv` | ADC samples delivered per second over the interval (the first record averages since boot) | 500 (`adcRates = {500, 0, 0, 0}`) | Under 490, or over 505 |
+| `adc wake` | Timer wake-ups of the ADC task per second: one at each deadline to request a sample, one 1.4 ms later to read it | About 1000 | Well above 1000: reads often not ready at 1.4 ms and retried after 100 us (wrong data rate or a slow chip) |
+| `adc late` | Wake-ups in the interval more than 1000 us after the deadline of the timer that caused them (`GM_DIAG_LATE_WAKE_US`) | UNVERIFIED. The ADC task has the priority of the other control tasks, so a wake-up can wait for the next 1 ms tick; record the idle value in T-12 | More than about 5% of `wake`: find what holds the CPU (compare `gap`) |
+| `adc maxlate` | Longest such lateness in the interval, microseconds | Under 2000 (the period is 2000, with 600 of slack after the 1.4 ms conversion) | 5000 or more: look. 10000 or more is a stall |
+| `adc stall` | Since boot, samples 10 ms or more behind schedule, resynchronised (`missed` in the ADC task's own log) | 0 | Anything above 0: a hole of 10 ms or more in the pressure data |
+| `adc err` | Since boot, I2C and ADC read errors (`errors` in that log) | 0 | Growing: bus or chip trouble. `stall` and `err` are added by the ADC task at its own 10 s report, so they lag up to 10 s and can step by two intervals at once |
+| `gap <task>=w/b` | For each task the watchdog checks (`loop`, `heater`, `tc`, `adc`, `pump`): the longest time in ms between two of its marks, in the interval (`w`) and since boot (`b`). This is what the supervisor compares with the timeout (2000, 2000, 1000, 2000, 1000). Resolution one tick | About 255, 12, 252, 4, 18 (DERIVED from the pass lengths in `gm_task_watchdog_logic.h`) | `b` above half the timeout (1000, 1000, 500, 1000, 500): the margin T-05 wanted is gone. Heater: a pass during autotune runs up to 999 ms, which is normal then |
+| `stk <task>=f/s` | Least stack ever free (`f`) and the stack's size (`s`), bytes. FreeRTOS fills a stack with a byte pattern and counts what is still untouched at the bottom, so `f` is as good as the code paths that have run | | `f` under 256: problem; under 512: caution. An overflow already stops the controller (check method 2, T-04) |
+
+Task labels in `stk` are the name up to `::`, at most 10 characters: `loop` (8192), `taskwdt` (768), `diag` (2048), `Max31855Th`,
+`ADSAdc`, `Heater`, `DimmedPump`, `DigitalInp` (two entries) (3072 each), `esp_timer` (1024), `GaggiMateS` (4096), `GmDispatch` and
+`UartOta` (6144 each), `idle` (512) and `timer` (1024). The sizes of `idle` and `timer` are the FreeRTOS defaults read from
+`FreeRTOSConfig_Default.h` (DERIVED); the others are the sizes the code asks for.
+
+**Reading it (T-12).** Run the machine through a boot, a long idle, a brew, a steam, an autotune if the owner wants one, and a link
+loss before trusting any `stk` or `gap` figure: they are maxima over the paths that ran. Size a stack to its used amount (`s - f`)
+plus half again, and never less than that plus 512 B. `adc late` and `maxlate` have no known normal yet: write down the idle values
+and the values during a brew in the ledger.
+
+**Limits.** The diagnostics see only what the timers allow: `msp` starts a few milliseconds after the scheduler, `gap` has one-tick
+resolution, a stack margin counts bytes that still hold the fill pattern (a deep frame that never wrote its whole span can hide).
+`conv`, `wake` and `late` come from the ADC task's own view of its timer, not from a scope. With the host closed nothing is logged,
+but the counters and maxima keep accumulating, so the first record after a terminal opens covers the whole gap.

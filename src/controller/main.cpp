@@ -6,6 +6,9 @@ GaggiMateController controller(BUILD_GIT_VERSION);
 
 #ifdef GM_PLATFORM_STM32
 #include <gm_task_watchdog.h>
+#ifdef GM_STM32_DIAG
+#include <gm_diag.h>
+#endif
 
 // STM32duino does not run loop() as a task: start FreeRTOS ourselves and run the controller in one, with the 8 KB stack
 // the ESP32 Arduino loop task has. Everything that uses the kernel (critical sections, tasks, timers) runs after the
@@ -30,6 +33,9 @@ void setup() {
     Serial.begin(115200); // USB CDC on the BlackPill's USB-C port
     xTaskCreate(controllerTask, "loop", 8192, nullptr, 1, nullptr);
     gm_task_watchdog_start(); // starts IWatchdog; from here on only the supervisor task reloads it
+#ifdef GM_STM32_DIAG
+    gm_diag_start(); // T-06: low-priority task that logs stack, heap, ADC and watchdog numbers; not watched, never waits for USB
+#endif
     vTaskStartScheduler();
 }
 
