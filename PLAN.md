@@ -63,8 +63,9 @@ Evidence: L-100 to L-107 and L-136 (two firmwares, UART link, headless), L-134 a
 3. **No hardware or cable changes** (section 1). Unplugging and replugging a connector for a
    test, or lifting the BlackPill out of its socket to flash it, is fine.
 4. **No web UI updates.** Flash both boards over USB from this repo. R-17 is fixed in
-   firmware (T-02) but the fork has no release yet; lift this rule only after T-03 and a
-   trial with the controller link unplugged.
+   firmware (T-02) and the release script exists (T-03), but the fork has no release yet;
+   lift this rule only after the owner has published one and tried an update with the
+   controller link unplugged.
 5. **Keep the firmware diff small and isolated** (build flags, the shim under `ports/stm32`,
    per-env pin flags) so rebasing on `upstream/master` stays cheap.
 6. **One thing at a time.** Each phase has a gate. Do not start the next phase until the
@@ -112,8 +113,9 @@ Gate: Q-01 and Q-13 answered.
   (part of T-10).
 - [x] A: Fix R-17 in firmware (T-02, done 2026-12-06, L-145; built, not run): point the module's update check at the fork's own releases and turn off
   controller updates, so a click cannot flash the stock headless image or push an ESP32 image
-  at the STM32. Still to do: a way to publish fork releases (T-03; tag scheme proposed in
-  RELEASES.md, nothing tagged).
+  at the STM32. Done: a way to publish fork releases (T-03, `scripts/release_fork.sh`, steps in
+  RELEASES.md section 4; dry-run checked, nothing tagged or published). Still to do, owner's
+  call: tag and publish a first release (Q-15).
 - [ ] A: Code the STM32 port still owes (STM32-PORT.md section 7, R-16). Needed **before
   phase 4**:
   - [x] force heater, pump, valve and SSR2 off in the fault paths (T-04, 2026-12-06, L-143;
@@ -215,6 +217,7 @@ Gate: every fault injection ends in a safe state, and a normal shot works.
 
 1. Run-time behaviour of the STM32 port (R-16): the safety code it owes, then bench time.
    This is the real risk; the build proves fit, not behaviour.
-2. The web UI update path (R-17): fixed in firmware (T-02); the fork's release pipeline is T-03.
+2. The web UI update path (R-17): fixed in firmware (T-02); the release script exists (T-03);
+   the owner still has to publish a first release and try an update on the bench.
 3. Facts only the machine can give: U4, the BlackPill's chip and crystal, the transducer range.
 4. Everything else is verification.

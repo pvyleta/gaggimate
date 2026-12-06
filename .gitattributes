@@ -1,0 +1,2 @@
+# Bash scripts the owner runs from Git Bash must stay LF in the working tree, whatever core.autocrlf says.
+scripts/release_fork.sh text eol=lf

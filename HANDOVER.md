@@ -57,8 +57,10 @@ Details and mitigations: LEDGER section 9.
 2. **Web UI updates (R-17).** Fixed in firmware by T-02 (L-145, built, not run): the
    module's update check follows the fork's releases, downloads
    `display-headless-n16r8-firmware.bin` and never offers a controller update. The fork has
-   no release yet (T-03; tag scheme in [RELEASES.md](RELEASES.md), first tag `v2.0.0` is the
-   owner's call, Q-15). Until then: flash over USB only.
+   no release yet. T-03 added `scripts/release_fork.sh` (dry-run checked; steps and tag scheme
+   in [RELEASES.md](RELEASES.md)); tagging and publishing the first release, proposed
+   `v2.0.0`, is the owner's call (Q-15). Until a release exists and is tried on the bench:
+   flash over USB only.
 3. **ADC chip (R-02).** The env builds for the ADS1015 the board was designed for. U4 is not
    yet read (Q-01).
 4. **BlackPill clock (R-18, low).** The env assumes the WeAct board's 25 MHz crystal (L-139).
@@ -73,7 +75,7 @@ Details and mitigations: LEDGER section 9.
 ## 5. What to do next
 
 Take the next card from [TASKS.md](TASKS.md) and follow its protocol: one card per session.
-Cards that need no machine (T-03, T-05, T-09) can start now; T-10 needs the owner at the
+Cards that need no machine (T-05, T-09, T-16) can start now; T-10 needs the owner at the
 machine and can also start now. The bring-up cards (T-12 to T-14) wait for the safety code
 (T-04 to T-06) and the backups (T-11).
 
@@ -159,6 +161,9 @@ The BlackPill clock facts (L-139) are in the STM32 core under
 - Python on this Windows console defaulted to cp1252 and crashed on some characters in fetched
   HTML. Use `sys.stdout.reconfigure(encoding="utf-8")`; `python -I` ignores
   `PYTHONIOENCODING`.
+- Actions are enabled on the fork. Pushing the branch starts `ota-testbench.yml` and `check.yml`
+  there, and pushing a `v*` tag also starts upstream's `build.yml`, which needs secrets the fork
+  lacks and is expected to fail (RELEASES.md section 4, proposed card T-16).
 - `core.autocrlf` is `true` on this machine. The repo's `.editorconfig` wants LF. Git
   normalises on commit, but check the diff for stray line-ending changes.
 - `docs.gaggimate.eu/docs/sourcing` is a 404; the pages are `sourcing-pcb`, `pinout`,
@@ -197,6 +202,6 @@ The BlackPill clock facts (L-139) are in the STM32 core under
 | `PLAN.md` | Phases with gates, rollback |
 | `TASKS.md` | The agent work queue: one card per session, with the protocol every agent follows |
 | `LEDGER.md` | Facts with sources and status, pin map, risks, decisions, open questions |
-| `RELEASES.md` | How the module finds updates on the fork, and the proposed tag scheme (T-02; T-03 extends it) |
+| `RELEASES.md` | How the module finds updates on the fork, the proposed tag scheme (T-02), and how to publish a fork release with `scripts/release_fork.sh` (T-03) |
 | `STM32-PORT.md` | The controller build for the BlackPill: what it took, what is stubbed, run-time risks, review |
 | `SHELVED.md` | Ideas set aside and the branches that hold them |

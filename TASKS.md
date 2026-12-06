@@ -40,7 +40,7 @@ As of 2026-12-06.
 |---|---|---|---|---|
 | T-01 | Build the real web UI into the headless firmware | agent | none | done |
 | T-02 | Point web UI updates at the fork; no controller updates | agent | none | done |
-| T-03 | Release pipeline on the fork | agent, owner approves publishing | T-02 | ready |
+| T-03 | Release pipeline on the fork | agent, owner approves publishing | T-02 | done (publishing waits for the owner) |
 | T-04 | Force outputs off in the STM32 fault paths | agent | none | done |
 | T-05 | Watchdog that checks the control tasks | agent | T-04 | ready after T-04 |
 | T-06 | Bring-up diagnostics: stacks, heap, ADC timing | agent | T-05 | ready after T-05 |
@@ -53,6 +53,7 @@ As of 2026-12-06.
 | T-13 | Display link bring-up, mains unplugged | agent, owner at the machine | T-01, T-02, T-11, T-12 | blocked |
 | T-14 | Mains tests, staged | owner, agent assists | T-12, T-13 | blocked |
 | T-15 | Fault post-mortem across the reset; unused interrupt vectors | agent | T-06 | proposed |
+| T-16 | Keep upstream's workflows from running on the fork | agent | none | proposed |
 
 T-01, T-02, T-04, T-09 and T-10 touch different files and can run in parallel. T-04 to T-07
 all touch the STM32 start-up code: run them one after another.
@@ -122,6 +123,7 @@ all touch the STM32 start-up code: run them one after another.
   script run with no publishing). Then ask the owner whether to publish a first release; a
   release on the public fork is public.
 - **Out of scope:** changing upstream's workflows' behaviour for upstream.
+- **Result (2026-12-06):** done; **nothing tagged, pushed or published**. `scripts/release_fork.sh <tag>` (bash, local; no workflow) stages `display-headless-n16r8-firmware.bin` and `controller-stm32-blackpill-firmware.bin` in `out/fork-release/<tag>/` and runs `gh release create <tag> --repo <origin's owner/repo> --verify-tag --latest ...`. It refuses unless the tag is `v2.<minor>.<patch>`, is on HEAD and on origin, the tree is clean, `git describe` equals the tag, the image carries the tag, the fork's release URL and asset name and no upstream URL, `web_ui.bin` is not the 1-byte stub and is fully embedded (link map), and the STM32 file is a Cortex-M image under 512 KiB; it refuses origin = `jniebuhr/gaggimate`, never overwrites a release, and a real run asks for the tag to be typed on a terminal. `--dry-run` prints the command; `--dry-run --ignore-tag-state` shows the rest before a tag exists; `--build` builds first; `--draft` creates an unpublished draft. Steps are in RELEASES.md section 4. Dry-run at HEAD `765382d`: without the override 5 checks fail (no tag, dirty tree, empty `git describe`, tag not on origin, image not stamped) and nothing is staged; with it everything else passes and the `gh` command is printed; synthetic images were refused for an upstream URL, a non-Cortex-M controller file, a `v2.0.0-1-g...` stamp and the stub. `--build --skip-web` ran the PlatformIO build (up to date, sizes unchanged). Not run: a real publish, a build from a tagged commit. Finding: Actions are enabled on the fork, so pushing a `v*` tag starts upstream's `build.yml` there (expected to fail at the upload step, read from the files, not observed): T-16. **Owner decision (Q-15):** publish a first release, and as which tag (proposal `v2.0.0`).
 
 ### T-04 Force outputs off in the STM32 fault paths
 
@@ -276,3 +278,18 @@ all touch the STM32 start-up code: run them one after another.
 - **Done when:** builds; the outputs are still driven off before anything else in the stop;
   T-12 has a way to trigger one fault on purpose (a build flag, off by default); STM32-PORT.md
   updated.
+
+### T-16 Keep upstream's workflows from running on the fork (proposed)
+
+- **Read:** RELEASES.md section 4 ("Pushing the tag also starts upstream's workflows on the
+  fork"); `.github/workflows/*.yml`.
+- **Do:** Found by T-03. Actions are enabled on the fork, so `build.yml` (on `v*` tags),
+  `build-nightly.yml` (on pushes to `master`), `ota-testbench.yml` and `check.yml` (on every
+  push) and `pr-flash.yml` (on pull requests) run there; the first two need secrets the fork
+  lacks, the others only cost minutes. Decide with the owner: disable Actions in the fork's
+  settings (owner's click, nothing in the repo), or add
+  `if: github.repository == 'jniebuhr/gaggimate'` to the jobs of the upstream workflows (no
+  change for upstream, but it edits upstream's files, which makes later merges from upstream a
+  little noisier).
+- **Done when:** a pushed test branch and a pushed tag start no job on the fork, or the owner
+  has chosen to leave it and RELEASES.md says so. Do not push anything without the owner.
