@@ -1,5 +1,9 @@
 # AT THE MACHINE: the owner's hand-off for T-10 and T-11 (then T-12)
 
+**Status 2026-12-06:** T-10 done, T-11 skipped by the owner, T-12 and T-13 done (both boards run GaggiMate, mains still
+unplugged). Flashing the BlackPill goes over the owner's ST-Link, not DFU. Next is T-14 (mains tests); T-20 (a brew survives a link drop) and T-21
+(SD card) are open findings. Results: LEDGER L-155 and L-157.
+
 Written 2026-12-06, when every card that needs no machine was done. Both firmwares build and
 all the safety code is in: outputs off on every fault, a watchdog over the control tasks, the
 stop reason kept across the reset, and a log that never holds up the controller. **Nothing has

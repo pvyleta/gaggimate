@@ -292,14 +292,17 @@ The first run downloads the `ststm32` platform, the GCC 12 toolchain, the STM32 
 about 15 minutes on this connection, almost all download). Run `python -m platformio run -e controller` afterwards and expect
 735,153 B flash.
 
-Flashing (not yet done on this machine): put the BlackPill in DFU mode (hold BOOT0, tap NRST, release BOOT0) and run
+Flashing (not yet done on this machine): the env uploads over the ST-Link wired to the owner's BlackPill (`upload_protocol =
+stlink`, through OpenOCD, which PlatformIO downloads on first use). With the BlackPill's USB-C also plugged in, leave the
+ST-Link's 3.3 V wire off. Then run
 
 ```powershell
 python -m platformio run -e controller-stm32-blackpill -t upload
 ```
 
-PlatformIO's DFU upload uses `dfu-util`, which on Windows usually needs the WinUSB driver on the "STM32 BOOTLOADER" device
-(UNVERIFIED here). The alternative is the tool used for Gaggiuino updates: write
+Without an ST-Link, set `upload_protocol = dfu`, put the BlackPill in DFU mode (hold BOOT0, tap NRST, release BOOT0) and run
+the same command; PlatformIO's DFU upload uses `dfu-util`, which on Windows usually needs the WinUSB driver on the "STM32
+BOOTLOADER" device (UNVERIFIED here). The alternative is the tool used for Gaggiuino updates: write
 `.pio/build/controller-stm32-blackpill/firmware.bin` at `0x08000000` with STM32CubeProgrammer.
 
 ## 9. What would settle it
@@ -368,7 +371,7 @@ of the shape (invented numbers, not a measurement):
 | `sys drop` | Diagnostic lines dropped since boot because the USB queue had no room | 0 | Growing: the host drains slowly or not at all. The numbers are fine, lines are missing; see L-149 |
 | `sys ldrop` | Log lines (`gm_log`, any task) dropped since boot because the USB queue had no room (T-17). Lines skipped because no terminal was open are not counted | 0 | Growing: the host drains slowly or not at all, or a task logs in bursts. The `S` dump is paced since T-18 and counts here only past the 2 KB backlog (several `S` in a row). Control is unaffected, log lines are missing |
 | `sys lost` | Present only if tasks were created beyond the 16 the list holds | Absent | Present: raise `kMaxTasks` |
-| `heap free` | Free heap now: free blocks inside newlib's arena plus the part never taken from RAM (`xPortGetFreeHeapSize()`) | About 58 to 66 KB after start-up (DERIVED: heap less the stacks, TCBs and queues; 50 to 58 KB before T-07) | Falling by more than a few hundred bytes between records while the machine idles: a leak |
+| `heap free` | Free heap now: free blocks inside newlib's arena plus the part never taken from RAM (`xPortGetFreeHeapSize()`) | Measured at idle on the owner's board (T-12, L-155): 41.2 to 41.4 KB. The earlier estimate of 58 to 66 KB (DERIVED) was wrong | Falling by more than a few hundred bytes between records while the machine idles: a leak |
 | `heap total` | Bytes the heap may use: from the end of `.bss` to 1 KB below the top of RAM | About 108,400 (106,500 before T-07) | |
 | `heap min` | Smallest `free` seen in any record so far | Close to `free` | |
 | `heap untouched` | Bytes at the top of the heap that newlib has never taken from RAM. It only shrinks. The true low-water mark of `free` lies between `untouched` and `min` | Tens of KB | Under 8 KB: look; under 4 KB: problem. A failed allocation stops the controller (T-04), so running out shows as a reset |

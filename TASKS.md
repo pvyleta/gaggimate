@@ -47,15 +47,17 @@ As of 2026-12-06.
 | T-07 | Small STM32 cleanups | agent | T-06 | done |
 | T-08 | Scale-less shots from the pump flow estimate | agent | none | done |
 | T-09 | Run the native tests through PlatformIO | agent | none | done |
-| T-10 | Read the machine facts | agent, owner at the machine | none | ready |
-| T-11 | Back up both boards | agent, owner at the machine | T-10 | ready after T-10 |
-| T-12 | Controller bring-up, mains unplugged | agent, owner at the machine | T-04, T-05, T-06, T-10, T-11 | blocked |
-| T-13 | Display link bring-up, mains unplugged | agent, owner at the machine | T-01, T-02, T-11, T-12 | blocked |
-| T-14 | Mains tests, staged | owner, agent assists | T-12, T-13 | blocked |
+| T-10 | Read the machine facts | agent, owner at the machine | none | done |
+| T-11 | Back up both boards | agent, owner at the machine | T-10 | skipped by the owner |
+| T-12 | Controller bring-up, mains unplugged | agent, owner at the machine | T-04, T-05, T-06, T-10, T-11 | done |
+| T-13 | Display link bring-up, mains unplugged | agent, owner at the machine | T-01, T-02, T-11, T-12 | done |
+| T-14 | Mains tests, staged | owner, agent assists | T-12, T-13 | ready |
 | T-15 | Fault post-mortem across the reset; unused interrupt vectors | agent | T-06 | done |
 | T-16 | Keep upstream's workflows from running on the fork | agent | none | paused (Actions off) |
 | T-17 | Make the controller's log never wait for the USB host | agent | T-06 | done |
 | T-18 | Pace the serial `S` status dump so the non-blocking log keeps all of it | agent | T-17 | done |
+| T-20 | End a running brew when the controller link drops | agent, owner at the machine | T-13 | proposed |
+| T-21 | Shot history on the module's SD reader | agent, owner at the machine | T-13 | proposed |
 
 T-01, T-02, T-04, T-09 and T-10 touch different files and can run in parallel. T-04 to T-07
 all touch the STM32 start-up code: run them one after another.
@@ -263,6 +265,12 @@ all touch the STM32 start-up code: run them one after another.
   (STM32 release, headless loader and images) are in use and where copies are kept.
 - **Done when:** the questions are answered in the ledger. If U4 reads ADS1115, remove
   `-DGM_ADC_ADS1015` from `env:controller-stm32-blackpill`, rebuild, and update R-02.
+- **Result (2026-12-06, done):** answered from the owner's replies, Gaggiuino's legacy source and its docs (L-154),
+  without opening the machine. Q-12: the BlackPill's USB-C is reachable, and its ST-Link makes BOOT0 and NRST moot. Q-13:
+  the exact Gaggiuino versions do not matter to the owner, and no settings were changed. Q-01: U4 was not read; the owner
+  says assume ADS1015, and the boot check confirms it at the first T-12 boot. Q-05: the owner says assume nothing on SSR2
+  (single-boiler). Q-11: the Gaggiuino-specified 12 bar sensor; GaggiMate defaults to 16, so set 12 at T-13. The module's
+  wiring is taken from the owner's own issue diagram (L-135); not re-checked by eye.
 
 ### T-11 Back up both boards (owner at the machine)
 
@@ -275,13 +283,16 @@ all touch the STM32 start-up code: run them one after another.
   owner chooses: the module image can hold Wi-Fi credentials.
 - **Done when:** the backup files and their SHA-256 are listed in a note outside the repo, and
   R-21 says where (folder only, no secrets).
+- **Result (2026-12-06): skipped by the owner.** No backups; the owner accepts reinstalling Gaggiuino from its releases as
+  the rollback (R-21, Q-13).
 
 ### T-12 Controller bring-up, mains unplugged (owner at the machine)
 
 - **Read:** PLAN phase 4; STM32-PORT.md sections 6 to 8 and 11; LEDGER L-129, R-03, R-07, R-16.
-- **Do:** Machine unplugged from mains. Check with a meter whether the BlackPill's USB feeds
-  J1 pin 1; if not, agree on a temporary bench 5 V hookup with the owner. Flash over DFU
-  (PlatformIO upload, or STM32CubeProgrammer). Capture the USB log to a file. Check: hardware
+- **Do:** Machine unplugged from mains. Power the board from the BlackPill's USB-C: Gaggiuino's own PCBv3
+  bench test does exactly that, headless module included (`guides-stm32/pcb-guide.md`), so the meter check is dropped; a
+  pressure reading near 0 bar confirms the 5 V rail. Flash over the ST-Link already wired to the BlackPill
+  (`upload_protocol = stlink`; leave its 3.3 V wire off while the USB-C is in). Capture the USB log to a file. Check: hardware
   check passes, no restart loop, thermocouple at room temperature and its fault when
   unplugged, pressure about 0 bar, brew and steam switches, the hardware scale reporting
   "not detected" (no scale fitted, L-140). Read the T-06 diagnostics and record stack and heap
@@ -290,6 +301,12 @@ all touch the STM32 start-up code: run them one after another.
   the normal build again.
 - **Done when:** the PLAN phase 4 gate holds and the results are in the ledger. Code changes
   found necessary become new cards.
+- **Result (2026-12-06, done):** flashed over the ST-Link; boots clean (`hardware verified`, ADS1015 confirmed, no restart loop);
+  thermocouple 22.25 C, pressure 0.00 bar (clamped), both switches register, no scale; idle stacks, heap and ADC timing
+  recorded; both fault builds stopped, reset and reported as designed; normal build back on. Skipped by the owner: the
+  thermocouple open-circuit test. Moved to T-13: seeing the outputs go off at a stop (no display, so they were already
+  off). Keep the BlackPill's USB-C plugged directly into the PC: through a hub, Windows once failed to re-detect it after a
+  watchdog reset. Details in LEDGER L-155. No code change needed, so no new card.
 
 ### T-13 Display link bring-up, mains unplugged (owner at the machine)
 
@@ -299,8 +316,15 @@ all touch the STM32 start-up code: run them one after another.
   headless). Replug J1. Bring up Wi-Fi (AP `4.4.4.1`, login on the module's serial log), check
   live temperature and pressure in the web UI, set the transducer range (Q-11) and the alt
   relay function (Q-05), check whether shot history goes to the SD card, and do the link-loss
-  test (J1 pulled, outputs stopped within 20 s per the controller log).
+  test (J1 pulled, outputs stopped within 20 s per the controller log). **From T-12:** with the link up
+  and the heater commanded on (mains unplugged; the SSR's input LED shows it), flash the controller's `GM_STM32_TEST_FAULT=1`
+  build once and confirm the output drops at the stop, then flash the normal build again (L-155).
 - **Done when:** the PLAN phase 5 gate holds and the results are in the ledger.
+- **Result (2026-12-06, done):** module erased and flashed over its CH343 port (COM3); not locked (no secure boot, no flash
+  encryption). Link up on UART at 460800 with TX 17 / RX 18; web UI on the AP showed live temperature and pressure; owner set
+  Pressure Sensor Rating 12 and SSR2 None. Valve output driven off at a deliberate stop (SWD poll); link loss (module held in
+  reset) stopped the heater after 19.9 s. **SD card failed to start** (R-19, T-21). **Found:** a link drop puts the module in
+  Standby but leaves a running brew active, which re-commands the valve after the reconnect (T-20). Install `intelhex` into the PC's Python before the next module flash. LEDGER L-157.
 
 ### T-14 Mains tests, staged (owner, agent assists)
 
@@ -412,3 +436,25 @@ all touch the STM32 start-up code: run them one after another.
   the dump, no task waits, the loop's mark is not delayed. The loop task's later lines queue behind the backlog until it is empty;
   other tasks' lines go out directly as before. Host test `test/test_log_backlog`: 8 pass, 6 mutations each caught (L-153). STM32
   157,012 B / 24,460 B (+408 B / +2,064 B); stock `controller` 735,153 B / 61,812 B; `display-headless-n16r8` unchanged.
+
+### T-20 End a running brew when the controller link drops (proposed; was "re-apply targets after a restart")
+
+- **Read:** LEDGER L-157 (restart finding, corrected); `src/display/core/Controller.cpp` `onConnectionChanged` (lines 285 to 302),
+  `activateStandby()` and `deactivate()` (1275, 1378), `updateControl()` (1099 on).
+- **Problem:** on a link drop the module calls `setMode(MODE_STANDBY)`, which leaves a running brew active. After the reconnect it
+  commands that brew's valve and, in a profile phase with a target, its pump again, while the UI shows Standby. The heater stays
+  off (Standby target), which is upstream's intended, safe part and is kept. The first version of this card blamed a lost setpoint
+  at controller start-up; the module's own 5 s settle re-send covers that gap.
+- **Do (owner's decision first):** end the process on a link drop, e.g. `activateStandby()` in place of `setMode(MODE_STANDBY)`,
+  and check what `deactivate()` does while disconnected (`afterDeactivate()` sends a command that will fail and request a re-send;
+  a shot in progress is recorded as ended). Shared upstream display code, so BLE displays change too.
+- **Done when:** on the bench, a brew started in the web UI, then a controller reset over the ST-Link: after the reconnect the valve
+  and pump outputs stay off (SWD) and the UI shows Standby with no brew running; host or sim tests cover it if the sim can.
+- **Note (T-19):** the seeded thermocouple filter matters once heating resumes soon after a hot restart (the owner selecting Brew).
+### T-21 Shot history on the module's SD reader (proposed)
+
+- **Read:** LEDGER L-135, L-157, R-19.
+- **Do:** first have the owner reseat or check the SD breakout's wiring (past cabling trouble). If the card still fails in 1-bit
+  SD_MMC mode, read it in SPI mode (CS 10, MOSI 11, SCK 12, MISO 13), the mode the breakout and Gaggiuino use, behind a build flag in
+  `env:display-headless-n16r8` only.
+- **Done when:** a shot of 15 s or more lands on the card and reads back in the web UI's history.

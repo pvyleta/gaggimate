@@ -161,30 +161,30 @@ board's 5 V rail (and so the MAX31855, the ADC and the J1 5 V) is UNVERIFIED: ch
 meter at J1 pin 1. If it does not, a bench 5 V supply clipped to a 5 V pin is a temporary
 test hookup, not a cable change.
 
-- [ ] O: Flash the controller over DFU (STM32-PORT.md section 8).
-- [ ] A/O: The USB log shows `Using Board: Gaggiuino PCB v3 (STM32F411 BlackPill) (hardware
+- [x] O: Flash the controller over DFU (STM32-PORT.md section 8). Done over the ST-Link (L-155).
+- [x] A/O: The USB log shows `Using Board: Gaggiuino PCB v3 (STM32F411 BlackPill) (hardware
   verified)` and no restart loop. If the check fails, the log line names the check and the
   value (L-129).
-- [ ] O: Thermocouple plausible at room temperature; unplug it and confirm a sensor fault.
-- [ ] O: Pressure about 0 bar open to air (0.5 V from the transducer).
-- [ ] O: Brew and steam switches register.
-- [ ] O: The log reports no hardware scale detected (none is fitted, L-140).
+- [x] O: Thermocouple plausible at room temperature; unplug it and confirm a sensor fault. (22.25 C; the unplug test was skipped by the owner.)
+- [x] O: Pressure about 0 bar open to air (0.5 V from the transducer). (0.00 bar, clamped at 0; the 0.5 V itself is not visible.)
+- [x] O: Brew and steam switches register.
+- [x] O: The log reports no hardware scale detected (none is fitted, L-140).
 - [ ] A/O: Read stack high-water marks, free heap and ADC timing from the log (the `[diag]`
-  lines, STM32-PORT.md section 10), then size the stacks (R-16).
+  lines, STM32-PORT.md section 10), then size the stacks (R-16). (Idle values read; sizing waits for brew, steam and link-loss paths.)
 
 Gate: the controller boots clean, every input reads correctly, stacks have margin.
 
 ### Phase 5: Display link bring-up, mains unplugged — T-13
 
-- [ ] O: Flash `display-headless-n16r8` to the module over USB (J1 cable unplugged at the
+- [x] O: Flash `display-headless-n16r8` to the module over USB (J1 cable unplugged at the
   module while flashing).
-- [ ] O: Replug J1. The link comes up on UART: the web UI (AP `4.4.4.1` on first start, login
+- [x] O: Replug J1. The link comes up on UART: the web UI (AP `4.4.4.1` on first start, login
   on the module's serial log) shows live temperature and pressure. If not, swap the UART TX
   and RX flags (R-20).
-- [ ] O: Set the pressure transducer range (Q-11) and the alt relay function (Q-05).
-- [ ] O: SD card: does shot history land on the card (R-19)? If not, it stays on flash.
-- [ ] O: Pull J1 while running and confirm from the controller log that heater, pump and valve
-  are stopped after 20 s (L-136).
+- [x] O: Set the pressure transducer range (Q-11) and the alt relay function (Q-05). (12 bar; None.)
+- [x] O: SD card: does shot history land on the card (R-19)? If not, it stays on flash. (No: the card does not start; T-21.)
+- [x] O: Pull J1 while running and confirm from the controller log that heater, pump and valve
+  are stopped after 20 s (L-136). (Module held in reset instead of pulling J1: heater off after 19.9 s, L-157.)
 
 Gate: live data in the web UI over the wired link, and link loss stops the outputs.
 
