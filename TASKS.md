@@ -52,7 +52,7 @@ As of 2026-12-06.
 | T-12 | Controller bring-up, mains unplugged | agent, owner at the machine | T-04, T-05, T-06, T-10, T-11 | blocked |
 | T-13 | Display link bring-up, mains unplugged | agent, owner at the machine | T-01, T-02, T-11, T-12 | blocked |
 | T-14 | Mains tests, staged | owner, agent assists | T-12, T-13 | blocked |
-| T-15 | Fault post-mortem across the reset; unused interrupt vectors | agent | T-06 | proposed |
+| T-15 | Fault post-mortem across the reset; unused interrupt vectors | agent | T-06 | done |
 | T-16 | Keep upstream's workflows from running on the fork | agent | none | proposed |
 | T-17 | Make the controller's log never wait for the USB host | agent | T-06 | done |
 | T-18 | Pace the serial `S` status dump so the non-blocking log keeps all of it | agent | T-17 | proposed |
@@ -268,14 +268,16 @@ all touch the STM32 start-up code: run them one after another.
 
 ### T-12 Controller bring-up, mains unplugged (owner at the machine)
 
-- **Read:** PLAN phase 4; STM32-PORT.md sections 6 to 8; LEDGER L-129, R-03, R-07, R-16.
+- **Read:** PLAN phase 4; STM32-PORT.md sections 6 to 8 and 11; LEDGER L-129, R-03, R-07, R-16.
 - **Do:** Machine unplugged from mains. Check with a meter whether the BlackPill's USB feeds
   J1 pin 1; if not, agree on a temporary bench 5 V hookup with the owner. Flash over DFU
   (PlatformIO upload, or STM32CubeProgrammer). Capture the USB log to a file. Check: hardware
   check passes, no restart loop, thermocouple at room temperature and its fault when
   unplugged, pressure about 0 bar, brew and steam switches, the hardware scale reporting
   "not detected" (no scale fitted, L-140). Read the T-06 diagnostics and record stack and heap
-  margins and ADC timing.
+  margins and ADC timing. After any restart read the `[boot]` report (STM32-PORT.md section 11). Flash the T-15 test build
+  once with each fault (`GM_STM32_TEST_FAULT=1`, `=2`), check the outputs go off and the report names the fault, then flash
+  the normal build again.
 - **Done when:** the PLAN phase 4 gate holds and the results are in the ledger. Code changes
   found necessary become new cards.
 
@@ -302,7 +304,7 @@ all touch the STM32 start-up code: run them one after another.
 - **Done when:** the PLAN phase 6 gate holds; PSM tuning (if any) and the virtual-scale
   error are recorded; HANDOVER says the machine runs GaggiMate.
 
-### T-15 Fault post-mortem across the reset; unused interrupt vectors (proposed)
+### T-15 Fault post-mortem across the reset; unused interrupt vectors
 
 - **Read:** STM32-PORT.md sections 6 and 7 (finding 3); LEDGER L-142, L-143;
   `src/controller/stm32_failsafe.cpp`.
@@ -316,6 +318,22 @@ all touch the STM32 start-up code: run them one after another.
 - **Done when:** builds; the outputs are still driven off before anything else in the stop;
   T-12 has a way to trigger one fault on purpose (a build flag, off by default); STM32-PORT.md
   updated.
+- **Result (2026-12-06):** done, built, **not run on hardware**. Every stop masks interrupts and drives the outputs off first, as
+  before, then writes a 17-word record into the RTC backup registers BKP0R to BKP16R (`gm_postmortem_record()`,
+  `src/controller/stm32_postmortem.cpp`): reason, IPSR, stacked PC and LR and EXC_RETURN for an exception (else the caller's
+  address), CFSR, HFSR, MMFAR, BFAR, the stalled task (`gm_stalled_task`) or the overflowing task's name, uptime, stop and boot
+  counts, a seen flag, magic and checksum; no heap, no kernel, interrupts masked, frame and name read only if they lie in RAM. The
+  fault vectors now run the stop on a 512-B fault stack so the stacked frame stays intact. `setup()` reads and clears the RCC reset
+  flags and the record; a priority-0 task `postmortem` sends `[boot] reset=...`, `stop=...` and for exceptions the registers each
+  time a terminal opens the port (DTR), a whole line or nothing per try; the first time the stop line is queued the record is
+  marked seen and the next boot clears it, so a stop in a boot without a terminal is reported in a later one (L-151). Test faults
+  for T-12: `-DGM_STM32_TEST_FAULT=1` (read of 0x60000000, HardFault) or `=2` (loop task blocks, task stall), via
+  `PLATFORMIO_BUILD_FLAGS`, 20 s after a boot that found no record; absent from the normal build (STM32-PORT.md section 11).
+  Unused vectors: decided to point them at the stop; the 32 that resolved to `Default_Handler` are strong aliases of
+  `gm_unused_vector` (reason 12); nothing in the build defined any of them, and afterwards no vector-table entry points at
+  `Default_Handler` and every other entry is unchanged (L-152). Host tests `test/test_postmortem_logic`: 30 pass, 12 mutations each
+  caught. STM32 156,604 B / 22,396 B (+2,264 B / +792 B); stock `controller` 735,153 B / 61,812 B; `display-headless-n16r8`
+  unchanged.
 
 ### T-16 Keep upstream's workflows from running on the fork (proposed)
 

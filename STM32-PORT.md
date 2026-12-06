@@ -30,6 +30,11 @@ the ambiguous `Wire1.begin` warning is gone (section 6); the USB manufacturer an
 Flash 154,340 B and RAM 21,604 B (151,956 B and 21,260 B without the diagnostics), 8 KB less heap in use at start-up; stock
 `controller` still 735,153 B and 61,812 B. Not run on hardware either.
 
+Later on 2026-12-06 (T-15): the fail-safe stop, after the outputs are off, keeps why it stopped in the RTC backup registers, and a
+low-priority task reports it with the reset cause each time a terminal opens the port (section 11); the 32 interrupt vectors that
+nothing handled now end in the stop too (section 6). A build flag, off by default, makes a fault on purpose for T-12.
+Flash 156,604 B and RAM 22,396 B; stock `controller` still 735,153 B and 61,812 B. Not run on hardware either.
+
 ## 1. Result
 
 The controller firmware builds for the STM32F411 BlackPill with 107 added lines in 10 existing files, one new env, one
@@ -206,11 +211,12 @@ code (heater PID, pressure controller, pump, thermocouple, safety logic, protoco
 - **The PCB's driver stages** for PA15 (heater), PA1 (pump) and PC13 (valve) are unchecked, so whether a floating pin at
   reset switches anything is open. `setup()` now drives all four low first, which narrows the window to the bootloader and
   the first milliseconds. R-07 (no pull-down) applies unchanged.
-- **Fault paths: one left.** Since T-04 every fault ends with the outputs off (section 7, finding 3), except an interrupt
-  that the build enables without a handler: its vector still points at the startup file's `Default_Handler` loop, which
-  leaves the outputs at their last level until the watchdog resets the chip (1.4 to 3.8 s over the LSI clock's range, from
-  the supervisor's last reload; T-05).
-  Covering it means naming every unused vector; nothing in this build is known to enable one.
+- **Fault paths: unused vectors covered by T-15.** Since T-04 every fault ends with the outputs off (section 7, finding 3). An
+  interrupt that the build enabled without a handler was the one exception: its vector pointed at the startup file's
+  `Default_Handler` loop, which left the outputs at their last level until the watchdog reset the chip (1.4 to 3.8 s over the
+  LSI clock's range, from the supervisor's last reload; T-05). Since T-15 the 32 vectors that pointed there are strong aliases of
+  one handler that enters the stop like a fault (`unused-vector`, the record's IPSR names the vector; section 11). Nothing in
+  this build is known to enable one.
 - **A failed allocation now stops the controller** (malloc-failed hook), also where the caller would have coped with a null
   pointer. In this build a null from `new`, a FreeRTOS create call (the controller asserts on its queue) or the `Wire`
   buffers already ended in a stop or a spin, so no working path is known to be lost; the trade is deliberate.
@@ -225,8 +231,8 @@ code (heater PID, pressure controller, pump, thermocouple, safety logic, protoco
   pass past its timeout, the controller stops; the `gap` records of T-06 (section 10) show the real figures.
 - **The fail-safe cannot hold the outputs off through a reset.** After the watchdog resets the chip the pins float through
   the bootloader until `setup()` drives them again (R-07), and if the fault repeats the controller restarts in a loop with
-  the outputs off most of the time. Nothing records why it stopped across the reset; `gm_fault_reason` (and, for a task
-  stall, `gm_stalled_task`) is visible to a debugger only while it spins.
+  the outputs off most of the time. Since T-15 the stop records why it stopped in the RTC backup registers and the next boots
+  report it with the reset cause (section 11); a restart loop shows as `count` above 1.
 
 ## 7. Independent review
 
@@ -237,7 +243,7 @@ for places that compile but behave wrongly or unsafely. I checked its headline c
 |---|---|---|
 | 1 | The 64-bit clock treated the core's backward steps (about 1 ms, with SysTick masked) as a 71.6 minute wrap. Would give `DimmedPump` an `elapsed` of about 4295 s and wind up the pressure controller | Fixed: only a jump of under half the range that lands below the last value is a wrap. CONFIRMED by the reviewer from source, not run |
 | 2 | Every timer re-arm fired the interrupt at once (update flag left set by `setOverflow`, `resume()` does not clear it), so the service task at priority 5 would spin and starve the control tasks | Fixed: clear the update flag before `resume()`. `resume()`'s own comment and code disagree, which I confirmed. The flag-set half is the reviewer's reading of the HAL, not checked |
-| 3 | The core's fault handlers blink `LED_BUILTIN` (PC13, the valve SSR here); `configASSERT` masks interrupts and spins with the outputs at their last level; the watchdog started only after setup | Fixed (T-04, 2026-12-06), built, not run: every path ends in `gm_failsafe_stop()` (`src/controller/stm32_failsafe.cpp`), which masks interrupts, drives heater, SSR2, pump and valve to their off level through the GPIO registers (`BSRR`, then push-pull and output mode, port clock enabled first) from the constants in `GaggiuinoV3Outputs.h`, and spins without feeding the watchdog. Covered: HardFault, MemManage, BusFault, UsageFault and NMI (each restarts the main stack at its top first), the core's `Error_Handler()` and `_Error_Handler()` (macros, as the build defines `NDEBUG`), a failed `configASSERT`, the FreeRTOS stack-overflow hook (check 2, newly on) and malloc-failed hook (newly on), and `_exit()`, where `abort()` ends. The map and disassembly show the vector table pointing at these handlers, the FreeRTOS library's blinking ones discarded, and 69 call sites reaching the stop (LEDGER L-142, L-143). Earlier: `LED_BUILTIN` is PB1, the watchdog starts first (since T-05 in `setup()`, before the scheduler), outputs are off at start. Left open: unused interrupt vectors (section 6) |
+| 3 | The core's fault handlers blink `LED_BUILTIN` (PC13, the valve SSR here); `configASSERT` masks interrupts and spins with the outputs at their last level; the watchdog started only after setup | Fixed (T-04, 2026-12-06), built, not run: every path ends in `gm_failsafe_stop()` (`src/controller/stm32_failsafe.cpp`), which masks interrupts, drives heater, SSR2, pump and valve to their off level through the GPIO registers (`BSRR`, then push-pull and output mode, port clock enabled first) from the constants in `GaggiuinoV3Outputs.h`, and spins without feeding the watchdog. Covered: HardFault, MemManage, BusFault, UsageFault and NMI (each restarts the main stack at its top first), the core's `Error_Handler()` and `_Error_Handler()` (macros, as the build defines `NDEBUG`), a failed `configASSERT`, the FreeRTOS stack-overflow hook (check 2, newly on) and malloc-failed hook (newly on), and `_exit()`, where `abort()` ends. The map and disassembly show the vector table pointing at these handlers, the FreeRTOS library's blinking ones discarded, and 69 call sites reaching the stop (LEDGER L-142, L-143). Earlier: `LED_BUILTIN` is PB1, the watchdog starts first (since T-05 in `setup()`, before the scheduler), outputs are off at start. Unused interrupt vectors: covered by T-15 (section 6), which also records each stop for the next boot (section 11) |
 | 4 | PA15 (heater) is JTDI with a pull-up after reset and is not configured until after the 5 s boot grace | Fixed in firmware (pins low first thing in `setup()`). Whether it ever reached the SSR depends on the PCB driver stage, which nobody has checked |
 | 5 | `if (!Serial)` sleeps 10 ms per log call (`USBSerial::operator bool` calls `delay(10)`) | Fixed: `Serial.dtr()`. CONFIRMED |
 | 6 | 1 KB receive buffer at 460800 baud is 22 ms, thinner than the 15 ms poll plus scheduling delay | Fixed: 4096 B receive, 1024 B transmit. Polling still 15 ms |
@@ -343,7 +349,7 @@ of the shape (invented numbers, not a measurement):
 | `sys n` | Record number, from 1 | Rises by 1 | A jump: a record was lost (no host, or `drop`) |
 | `sys up` | Seconds since boot | Rises by about 10 | It goes back: the chip reset (watchdog stop, a fault, power) |
 | `sys msp` | Bytes of the 1 KB main (interrupt) stack never used since the `diag` task started, a few ms after the scheduler. 1024 is a stack nobody has touched | Several hundred | Under 256. 0: the stack reached the heap's top, which nothing checks (silent corruption possible) |
-| `sys tasks` | Tasks in the kernel | 14 (V3 config): `loop`, `taskwdt`, `diag`, `esp_timer`, thermocouple, ADC, heater, pump, two buttons, link pump, dispatch, idle, timer (DERIVED; 15 before T-07, with the UART OTA task) | Fewer `stk` entries than `tasks`: a task was created without the shim |
+| `sys tasks` | Tasks in the kernel | 15 (V3 config): `loop`, `taskwdt`, `diag`, `postmortem`, `esp_timer`, thermocouple, ADC, heater, pump, two buttons, link pump, dispatch, idle, timer (DERIVED; T-15 added `postmortem`; T-07 removed the UART OTA task) | Fewer `stk` entries than `tasks`: a task was created without the shim |
 | `sys drop` | Diagnostic lines dropped since boot because the USB queue had no room | 0 | Growing: the host drains slowly or not at all. The numbers are fine, lines are missing; see L-149 |
 | `sys ldrop` | Log lines (`gm_log`, any task) dropped since boot because the USB queue had no room (T-17). Lines skipped because no terminal was open are not counted | 0 | Growing: the host drains slowly or not at all, or a task logs in bursts (the `S` command does). Control is unaffected, log lines are missing |
 | `sys lost` | Present only if tasks were created beyond the 16 the list holds | Absent | Present: raise `kMaxTasks` |
@@ -360,7 +366,7 @@ of the shape (invented numbers, not a measurement):
 | `gap <task>=w/b` | For each task the watchdog checks (`loop`, `heater`, `tc`, `adc`, `pump`): the longest time in ms between two of its marks, in the interval (`w`) and since boot (`b`). This is what the supervisor compares with the timeout (2000, 2000, 1000, 2000, 1000). Resolution one tick | About 255, 12, 252, 4, 18 (DERIVED from the pass lengths in `gm_task_watchdog_logic.h`) | `b` above half the timeout (1000, 1000, 500, 1000, 500): the margin T-05 wanted is gone. Heater: a pass during autotune runs up to 999 ms, which is normal then |
 | `stk <task>=f/s` | Least stack ever free (`f`) and the stack's size (`s`), bytes. FreeRTOS fills a stack with a byte pattern and counts what is still untouched at the bottom, so `f` is as good as the code paths that have run | | `f` under 256: problem; under 512: caution. An overflow already stops the controller (check method 2, T-04) |
 
-Task labels in `stk` are the name up to `::`, at most 10 characters: `loop` (8192), `taskwdt` (768), `diag` (2048), `Max31855Th`,
+Task labels in `stk` are the name up to `::`, at most 10 characters: `loop` (8192), `taskwdt` (768), `diag` (2048), `postmortem` (1024), `Max31855Th`,
 `ADSAdc`, `Heater`, `DimmedPump`, `DigitalInp` (two entries) (3072 each), `esp_timer` (1024), `GaggiMateS` (4096), `GmDispatch` (6144),
 `idle` (512) and `timer` (1024). The sizes of `idle` and `timer` are the FreeRTOS defaults read from
 `FreeRTOSConfig_Default.h` (DERIVED); the others are the sizes the code asks for.
@@ -374,3 +380,112 @@ and the values during a brew in the ledger.
 resolution, a stack margin counts bytes that still hold the fill pattern (a deep frame that never wrote its whole span can hide).
 `conv`, `wake` and `late` come from the ADC task's own view of its timer, not from a scope. With the host closed nothing is logged,
 but the counters and maxima keep accumulating, so the first record after a terminal opens covers the whole gap.
+
+## 11. Fault post-mortem and reset cause (T-15)
+
+In every STM32 build (no flag). Not run on hardware. Code: `src/controller/stm32_postmortem.cpp`, the stop in
+`src/controller/stm32_failsafe.cpp`, the pure rules and the line format in `ports/stm32/stm32_compat/src/gm_postmortem_logic.h`
+(host test `test/test_postmortem_logic`).
+
+**What is kept, and where.** Every stop (section 7, finding 3: faults, NMI, unused vectors, `Error_Handler`, a failed
+`configASSERT`, stack overflow, failed allocation, `abort()`, and the task watchdog's stall) first masks interrupts and drives the
+four outputs off, as before. Only then does it write a record of 17 words into the RTC backup registers `BKP0R` to `BKP16R`: the
+reason, the exception number (IPSR), for an exception the PC and LR it stacked and its EXC_RETURN, otherwise the address the stop
+was called from, the fault status registers (CFSR, HFSR, MMFAR, BFAR), the stalled task or the overflowing task's name, the uptime,
+a stop count, a boot count, a seen flag, a magic word and a checksum. It needs no heap and no kernel and runs with interrupts still
+masked: register reads, register writes, and reads of a stacked frame or a task name only after checking that they lie in RAM. The
+backup registers are untouched by a system reset (the watchdog's, a software reset, NRST, a brown-out); only a backup-domain reset
+clears them, which a power-off does if VBAT goes with VDD (how the BlackPill wires VBAT is UNVERIFIED; it does not matter for the
+watchdog reset that follows a stop). A record counts only with the right magic and checksum, so registers that come up as zeros
+or garbage report nothing. Nothing else in the build uses the backup registers. A `.noinit` RAM section would also survive the
+watchdog reset, but the variant's linker script has none, and the heap starts right after `.bss`.
+
+**At each boot.** `setup()` drives the outputs off (unchanged), then `gm_postmortem_boot()` reads the RCC reset flags and clears
+them (`RMVF`), and checks the record: not valid, or seen by a host in an earlier boot: cleared, nothing to report; otherwise this
+boot is counted in it (`boots`) and a copy is kept for the report.
+
+**When it is reported.** A task `postmortem` (priority 0, 1 KB, not checked by the task watchdog) looks every 100 ms whether a
+terminal has the USB port open (DTR). Each time one opens it, the task sends the report, a line at a time, each only if the whole
+line fits the transmit queue (`gm_usb_try_write()`, T-17), else again 100 ms later; nothing waits for the host. The first time the
+stop line goes out, the record is marked seen and the next boot clears it. Until then every boot reports it again, so a stop in a
+boot with no terminal open is not lost; a new stop replaces the details and counts on in `count` while no host has seen the last
+one. The report is three lines for an exception, two otherwise:
+
+```
+[6012][I][boot] reset=iwdg,pin csr=0x24000000
+[6012][E][boot] stop=hardfault code=4 count=1 boots=1 upms=20007 ipsr=3
+[6012][E][boot] pc=0x0800b5fa lr=0x0800b5eb exc=0xffffffed cfsr=0x00008200 hfsr=0x40000000 mmfar=0x60000000 bfar=0x60000000
+```
+
+or, after a clean boot, `[...][I][boot] reset=por,bor,pin csr=0x0e000000` and `[...][I][boot] stop=none`. (Values illustrative.)
+
+| Field | Meaning |
+|---|---|
+| `reset` | The RCC reset flags of this boot: `iwdg` (the independent watchdog: after a stop, or a supervisor that stopped), `wwdg`, `software` (`NVIC_SystemReset()`, which `ESP.restart()` calls, e.g. after a failed hardware check), `lowpower`, `por` (power-on), `bor` (brown-out; a power-on sets it too), `pin` (NRST; every other reset sets it too, because the chip pulls NRST low itself). `csr`: the raw bits. |
+| `stop`, `code` | The reason and its number (`GM_FAULT_*` in `gm_failsafe.h`): `assert` 1, `malloc` 2, `stack-overflow` 3, `hardfault` 4, `busfault` 5, `usagefault` 6, `memmanage` 7, `nmi` 8, `error-handler` 9, `exit` 10, `task-stall` 11, `unused-vector` 12. |
+| `count` | Stops recorded since a host last saw a record. Above 1: a restart loop; only the last stop's details are kept. |
+| `boots` | Boots that found this record, this one included. Above 1: boots went by with no terminal open. |
+| `upms` | Milliseconds from boot to the stop. |
+| `ipsr` | The exception active at the stop: 0 in a task (a task stall, an assert or `abort()` in a task), 2 NMI, 3 HardFault, 12 DebugMon, 14 PendSV (the stack-overflow hook runs in the context switch), 15 SysTick, 16 + n interrupt n (for `unused-vector`, which one: the `IRQn_Type` list in `stm32f411xe.h`). |
+| `task` | `task-stall` only: the task whose mark was stale (`loop`, `heater`, `tc`, `adc`, `pump`; `supervisor` if the supervisor task could not be created). |
+| `name` | `stack-overflow` only: the first 8 characters of the task's name. |
+| `at` | Not an exception: the return address of the call into the stop, just after the assert, `Error_Handler`, hook or watchdog check. `arm-none-eabi-addr2line -f -C -e .pio/build/controller-stm32-blackpill/firmware.elf <address>` gives the function and line; use the ELF of the build that ran. |
+| `pc`, `lr` | Exceptions: the PC and LR the exception stacked. For a precise fault `pc` is the faulting instruction; for an imprecise bus fault (CFSR bit 10) it is later. 0 if the stack pointer did not point into RAM. |
+| `exc` | EXC_RETURN: `0xfffffffd` or `0xffffffed` the fault came from a task (process stack; `e` with an FPU frame), `0xfffffff9` or `0xffffffe9` from an interrupt or from before the scheduler (main stack), `0xfffffff1` or `0xffffffe1` from inside another exception. |
+| `cfsr`, `hfsr`, `mmfar`, `bfar` | The fault status registers at the stop (ARMv7-M: CFSR bit 9 PRECISERR and bit 15 BFARVALID for a bus fault, bit 16 UNDEFINSTR, bit 25 DIVBYZERO, bit 1 DACCVIOL and bit 7 MMARVALID for a memory-management fault; HFSR bit 30 FORCED: a fault escalated to HardFault, which is how every fault arrives here, because MemManage, BusFault and UsageFault are not enabled). `mmfar` and `bfar` mean something only with their VALID bit set. For a call into the stop they are whatever the last fault left (normally 0). |
+
+**How T-12 reads it.** Keep a terminal on the port and log it to a file (`python -m platformio device monitor` reopens the port
+after the chip resets). After any restart the report is the first thing after the port reopens:
+
+- `reset=iwdg,pin` and a `stop=` line: the fail-safe stopped; the reset is its own. Look up `pc` or `at` with `addr2line`.
+- `reset=iwdg,pin` and `stop=none`: the watchdog reset the chip without a stop: the supervisor stopped running (or the chip locked
+  up inside a fault handler before it could write the record).
+- `reset=software,pin`: the firmware restarted itself (for example the hardware check's restart).
+- `reset=por,bor,pin` and `stop=none`: power-on. `count` above 1 at any time: a restart loop.
+
+**Faults on purpose (T-12).** Off by default: the trigger and its call are compiled only with `-DGM_STM32_TEST_FAULT`, so a normal
+build cannot reach them (`gm_test_fault_poll` is absent from its symbol table). Build and flash a test build, then the normal one
+again:
+
+```powershell
+$env:PYTHONUTF8 = "1"
+$env:PLATFORMIO_BUILD_FLAGS = "-DGM_STM32_TEST_FAULT=1"   # 1: HardFault, 2: task stall
+python -m platformio run -e controller-stm32-blackpill -t upload
+Remove-Item Env:PLATFORMIO_BUILD_FLAGS                    # afterwards: build and flash the normal firmware
+python -m platformio run -e controller-stm32-blackpill -t upload
+```
+
+The test build logs `[W][test] test-fault build: ...` at the loop's first pass. 20 s after boot (`GM_STM32_TEST_FAULT_DELAY_MS`),
+in a boot that found no record, the loop task faults:
+
+- `=1`, HardFault through the real vector: a read from 0x60000000, where the F411 has no memory (no FMC). Expected record:
+  `stop=hardfault ipsr=3`, `pc` = the `ldr` in `gm_test_fault_poll()`, `cfsr=0x00008200`, `hfsr=0x40000000`, `bfar=0x60000000`,
+  `exc=0xffffffed` (or `0xfffffffd`). That this address faults is UNVERIFIED; if it does not, the next instruction is undefined and
+  the record shows `cfsr=0x00010000` with `pc` 2 bytes further on.
+- `=2`, task stall through the supervisor: the loop task blocks for good. Expected about 2 s later: `stop=task-stall task=loop
+  ipsr=0`, `at` in the supervisor task, then `reset=iwdg,pin` 1.4 to 3.8 s after the stop.
+
+In both, the outputs must go off at the moment of the stop (check as in T-12). The boot after the fault reports it and does not
+fault again; once a terminal has shown the report, press NRST to run the test again (that boot clears the record).
+
+**Unused vectors (decision: pointed at the stop).** The 32 vectors that still pointed at `Default_Handler` in the T-15 build
+(DebugMon, WWDG, PVD, TAMP_STAMP, RTC_WKUP, RTC_Alarm, FLASH, RCC, ADC, FPU, SDIO, SPI1 to SPI5, DMA1 and DMA2 streams 0 to 7) are
+strong aliases of one handler in `stm32_failsafe.cpp` that stops with `unused-vector`. Before, an interrupt enabled without a handler
+spun at interrupt level with the outputs at their last level until the watchdog reset the chip, and left no trace; now the outputs
+go off at once and the record names the vector. Checked in the build: no object or archive defined any of the 32 (nm over every
+`.o` and `.a` of the build); afterwards the vector table (`.isr_vector`, 102 entries) has no entry at `Default_Handler`, whose
+section the linker now discards, 32 entries at `gm_unused_vector`, and every other entry at the handler the core or a library
+defines (EXTI, TIM1 to TIM5 and TIM9 to TIM11, I2C1 to I2C3, USART1, 2 and 6, OTG_FS; SVC, PendSV, SysTick; the five fault
+handlers). The aliases cost no code. A library added later that defines one of these names either breaks the link (a strong
+definition) or loses its vector to the stop (a weak one, which then stops the controller and says so in the record); repeat the
+check (LEDGER L-152) when adding a library that uses interrupts.
+
+**Exception entry.** The fault vectors now switch to a 512-byte stack of their own (`gm_fault_stack`) before they call the stop,
+instead of restarting the main stack at its top as T-04 did, so a frame that a fault inside an interrupt stacked near the top of
+the main stack is still intact when the stop reads its PC and LR. No memory is read before the outputs are off.
+
+**Limits.** Not run. If writing the record faulted (it should not), the outputs would already be off and the chip would lock up
+until the watchdog reset it, with no record. A stop before `setup()` has started the watchdog (a fault in a static constructor, a
+clock that does not start) is recorded, but nothing resets the chip, so it is reported only after a manual reset. A power-off
+may lose the record. The report goes only to a terminal that opens the port; a host that has the port open but does not read gets
+nothing new, and the record is marked seen once its line is queued, not once it is read.

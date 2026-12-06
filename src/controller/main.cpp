@@ -5,6 +5,7 @@
 GaggiMateController controller(BUILD_GIT_VERSION);
 
 #ifdef GM_PLATFORM_STM32
+#include <gm_postmortem.h>
 #include <gm_task_watchdog.h>
 #ifdef GM_STM32_DIAG
 #include <gm_diag.h>
@@ -20,6 +21,9 @@ static void controllerTask(void *) {
     for (;;) {
         controller.loop();
         gm_task_alive(task_watchdog::TASK_LOOP);
+#ifdef GM_STM32_TEST_FAULT
+        gm_test_fault_poll(); // T-12 only: a fault on purpose (gm_postmortem.h); not in a normal build
+#endif
     }
 }
 
@@ -30,9 +34,11 @@ void setup() {
         digitalWrite(out.pin, out.onLevel ? LOW : HIGH);
         pinMode(out.pin, OUTPUT);
     }
+    gm_postmortem_boot(); // T-15: take and clear the reset flags and the last stop's record before anything can stop again
     Serial.begin(115200); // USB CDC on the BlackPill's USB-C port
     xTaskCreate(controllerTask, "loop", 8192, nullptr, 1, nullptr);
     gm_task_watchdog_start(); // starts IWatchdog; from here on only the supervisor task reloads it
+    gm_postmortem_start();    // T-15: low-priority task that reports the reset cause and the last stop when a terminal opens
 #ifdef GM_STM32_DIAG
     gm_diag_start(); // T-06: low-priority task that logs stack, heap, ADC and watchdog numbers; not watched, never waits for USB
 #endif
