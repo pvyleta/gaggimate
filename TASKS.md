@@ -54,7 +54,8 @@ As of 2026-12-06.
 | T-14 | Mains tests, staged | owner, agent assists | T-12, T-13 | blocked |
 | T-15 | Fault post-mortem across the reset; unused interrupt vectors | agent | T-06 | proposed |
 | T-16 | Keep upstream's workflows from running on the fork | agent | none | proposed |
-| T-17 | Make the controller's log never wait for the USB host | agent | T-06 | proposed |
+| T-17 | Make the controller's log never wait for the USB host | agent | T-06 | done |
+| T-18 | Pace the serial `S` status dump so the non-blocking log keeps all of it | agent | T-17 | proposed |
 
 T-01, T-02, T-04, T-09 and T-10 touch different files and can run in parallel. T-04 to T-07
 all touch the STM32 start-up code: run them one after another.
@@ -315,7 +316,7 @@ all touch the STM32 start-up code: run them one after another.
 - **Done when:** a pushed test branch and a pushed tag start no job on the fork, or the owner
   has chosen to leave it and RELEASES.md says so. Do not push anything without the owner.
 
-### T-17 Make the controller's log never wait for the USB host (proposed)
+### T-17 Make the controller's log never wait for the USB host
 
 - **Read:** STM32-PORT.md section 10; LEDGER L-149 and R-22; `gm_log` in
   `ports/stm32/stm32_compat/src/esp_compat.cpp`; `write()` in `src/controller/stm32_diag.cpp`.
@@ -327,3 +328,30 @@ all touch the STM32 start-up code: run them one after another.
 - **Done when:** builds; a control task's log call returns at once with a host that never reads (shown by the
   code and the disassembly, or a host test if the room check can be made pure); STM32-PORT.md section 6, L-149 and
   R-22 updated.
+- **Result (2026-12-06):** done, built, **not run on hardware**. One function, `gm_usb_try_write()`
+  (`ports/stm32/stm32_compat/src/esp_compat.cpp:40-54`), now does every write to the USB port: under one critical section
+  (`taskENTER_CRITICAL_FROM_ISR`, valid in a task, an interrupt or before the scheduler) it tests `Serial.dtr()` and that
+  `Serial.availableForWrite()` covers the whole line, and only then calls `USBSerial::write()`; else it returns and the caller
+  drops the line. `gm_log` (`esp_compat.cpp:56-79`) formats outside the section, appends CR LF in the same buffer (one write
+  instead of `println`'s two), counts a drop (`gm_log_dropped()`, `ldrop=` in the diagnostics' `sys` line) and never waits; a
+  line longer than the free room is dropped whole. The diagnostics' `write()` (`stm32_diag.cpp:123-137`) uses the same helper and
+  keeps its 4 retries. The room rule and the line framing are pure (`gm_usb_log_logic.h`), host test `test/test_usb_log_logic`: 14
+  pass, 8 mutations each caught. The env sets `-DCDC_TRANSMIT_QUEUE_BUFFER_PACKET_NUMBER=4` (255 B usable, +128 B) so the
+  longest line (193 B) fits an empty queue; a `static_assert` ties it to the line buffer. Disassembly: `USBSerial::write()` has
+  one caller in the image, `gm_usb_try_write()`, behind the room check. The core's `Print` and its blocking debug-UART `_write` fell
+  out of the link, so the shim now defines a discarding `_write` (newlib needs one). Warnings 28 before and after (the same 28:
+  VL53L0X `boolean`, two `Wire1.begin` overloads, one newlib `#warning`). STM32 155,628 B / 23,668 B (-512 B / +136 B; 153,228 B /
+  23,324 B without the diagnostics); stock `controller` 735,153 B / 61,812 B; `display-headless-n16r8` 3,081,789 B / 83,124 B,
+  both unchanged. Cost found: a burst of lines faster than the host drains loses all but the first 255 B, which hits the `S`
+  serial command (about 35 lines in a row): card T-18.
+
+### T-18 Pace the serial `S` status dump (proposed)
+
+- **Read:** LEDGER L-149; `handleSerialCommand` in `lib/GaggiMateController/src/GaggiMateController.cpp` (the `S` branch).
+- **Do:** Found by T-17. The `S` command prints about 35 `ESP_LOGI` lines in one burst from the loop task. Since T-17 a line that
+  does not fit the 255-byte USB queue is dropped, so on a working terminal only the first few lines of the dump survive. Without
+  waiting for the host in any task: print the dump over several loop passes (a few lines per pass, the loop already sleeps 250 ms),
+  or drop the command from the STM32 build if T-12 shows the `[diag]` records are enough. Keep it behind `GM_PLATFORM_STM32`;
+  the ESP32 firmware prints the dump as before.
+- **Done when:** builds; the dump arrives whole on a terminal that reads (bench, T-12), or the command is removed from the STM32
+  build and the docs say so; the stock `controller` stays at 735,153 B / 61,812 B.

@@ -20,14 +20,19 @@ Later on 2026-12-06 (T-06): bring-up diagnostics behind `-DGM_STM32_DIAG`, which
 USB CDC every 10 s, without ever waiting for the host. Flash 156,140 B and RAM 23,532 B with it (153,716 B and 23,196 B without);
 stock `controller` still 735,153 B and 61,812 B. Not run on hardware either.
 
+Later on 2026-12-06 (T-17): `gm_log` and the diagnostics now share one write function that queues a line only if the whole line
+fits the USB CDC transmit queue, so no task ever waits for the host (section 6, the `ldrop` field in section 10). The queue is
+raised to 4 packets. Flash 155,628 B and RAM 23,668 B (153,228 B and 23,324 B without the diagnostics); stock `controller` still
+735,153 B and 61,812 B. Not run on hardware either.
+
 ## 1. Result
 
 The controller firmware builds for the STM32F411 BlackPill with 107 added lines in 10 existing files, one new env, one
 build script and a 12-file shim library of about 500 lines; the fault-path fail-safe (T-04) added one source file, a pin
 header beside the config and three small headers in the shim, the task watchdog (T-05) one source file, two shim
 headers and a guarded mark in four task loops, and the bring-up diagnostics (T-06) one source file, two shim headers and four
-guarded counter updates in the ADC task. Flash use is 156,140 B of 524,288 B (29.8%), static RAM 23,532 B of 131,072 B (18.0%)
-with the diagnostics (153,716 B and 23,196 B without). The stock ESP32 `controller` env is byte-identical to the baseline afterwards
+guarded counter updates in the ADC task; the non-blocking log (T-17) two shim headers and a host test. Flash use is 155,628 B of
+524,288 B (29.7%), static RAM 23,668 B of 131,072 B (18.1%) with the diagnostics (153,228 B and 23,324 B without). The stock ESP32 `controller` env is byte-identical to the baseline afterwards
 (735,153 B), so the edits do not touch the existing targets. An independent code review of the shim found ten
 run-time problems that compile cleanly; section 7 lists them and which are fixed.
 
@@ -39,8 +44,8 @@ RTOS, the UART link), and that is the part nobody has run. See section 6.
 
 | Item | STM32 port | Stock ESP32-S3 `controller` |
 |---|---|---|
-| Flash | 156,140 B of 524,288 B (29.8%) | 735,153 B of 3,342,336 B |
-| Static RAM (.data + .bss) | 23,532 B of 131,072 B (18.0%) | 61,812 B of 327,680 B |
+| Flash | 155,628 B of 524,288 B (29.7%) | 735,153 B of 3,342,336 B |
+| Static RAM (.data + .bss) | 23,668 B of 131,072 B (18.1%) | 61,812 B of 327,680 B |
 | Toolchain | GCC 12.3.1 (arm-none-eabi) | GCC 8.4 (xtensa) |
 
 Flash by owner, from the linker map (approximate, grouped by archive):
@@ -58,7 +63,9 @@ only so the log can print floats (`-Wl,-u,_printf_float`); drop it if the log do
 the review fixes, was 142,684 B and 18,940 B; the extra RAM is the UART buffers (4 KB receive, 1 KB transmit). Before
 the fail-safe (T-04) it was 153,860 B and 23,164 B: about 70 inline assert loops became 6-byte calls. Before the task
 watchdog (T-05) it was 153,404 B and 23,172 B; before the diagnostics (T-06), 153,716 B and 23,196 B. The diagnostics cost 2,424 B
-of flash, 336 B of RAM and a 2 KB task stack from the heap.
+of flash, 336 B of RAM and a 2 KB task stack from the heap. The non-blocking log (T-17) took the flash down by 512 B (the core's
+`Print` class and its debug-UART `_write` are no longer linked, section 6) and the RAM up by 136 B (the bigger USB queue, 128 B,
+and the drop counter).
 
 **RAM left for stacks and heap.** The linker script gives the FreeRTOS heap everything after `.bss` except 1 KB of main
 stack and 512 B reserved heap: about 106 KB. Task stacks keep the ESP byte sizes (the shim converts to words), which for
@@ -77,7 +84,7 @@ New files:
 |---|---|
 | `ports/stm32/stm32_compat/src/esp_compat.h` | The shim, force-included into the project's own C++ sources: `ESP_LOGx`, `xTaskCreate` with ESP byte stack depths converted to words, `xTaskCreatePinnedToCore`, `portMUX_TYPE` and `portENTER_CRITICAL(&mux)` onto `vPortEnterCritical`, `std::mutex` on a FreeRTOS mutex, an `int`-mode `attachInterrupt`, a `Wire1.begin(sda, scl, clock)` shim, `ESP.restart()`, `heap_caps_*` |
 | `.../esp_timer.h`, `esp_timer.cpp` | `esp_timer_get_time()` as a 64-bit clock and one-shot timers on a `HardwareTimer` (TIM3) plus a service task. Used by `ADSAdc` |
-| `.../esp_compat.cpp` | `gm_log`, `ESP`, `gm_Wire1`, and a `yield()` that sleeps one tick so `delay()` stops spinning |
+| `.../esp_compat.cpp` | `gm_log`, `gm_usb_try_write` (the one non-blocking way to the USB port, T-17), a discarding `_write`, `ESP`, `gm_Wire1`, and a `yield()` that sleeps one tick so `delay()` stops spinning |
 | `.../Preferences.h` | RAM-only stand-in. Nothing persists |
 | `.../Update.h` | OTA stand-in that refuses every update |
 | `.../NoBleServerTransport.h` | A transport that is never up, in place of NimBLE |
@@ -90,6 +97,7 @@ New files:
 | `.../gm_task_watchdog_logic.h` | The task watchdog's rules and timeouts, pure, with host tests in `test/test_task_watchdog` |
 | `src/controller/stm32_task_watchdog.cpp` | The supervisor task (top priority, every 100 ms): reloads `IWatchdog` only while every mark is fresh, else calls the fail-safe stop |
 | `.../gm_diag.h`, `.../gm_diag_logic.h` | The bring-up diagnostics' interface (ADC counters, task registry, start) and its pure parts (text builder, main-stack scan, per-second rate), with host tests in `test/test_diag_logic` (T-06) |
+| `.../gm_usb_log.h`, `.../gm_usb_log_logic.h` | The one non-blocking way to write to the USB port (`gm_usb_try_write`, T-17) and its pure room check and line framing, with host tests in `test/test_usb_log_logic` |
 | `src/controller/stm32_diag.cpp` | The diagnostics task (priority 0, not watched) and its counters (T-06, section 10) |
 | `lib/GaggiMateController/src/GaggiuinoV3Outputs.h` | Heater, SSR2, pump and valve pins and on levels as compile-time constants: the one list both the config and the fail-safe use |
 | `scripts/stm32_sources.py` | Skips the BLE, display-client and UART-OTA-sender translation units, force-includes the shim into project code only, and renames the FreeRTOS library's own three fault handlers so the fail-safe's are linked |
@@ -140,7 +148,7 @@ code (heater PID, pressure controller, pump, thermocouple, safety logic, protoco
 | HX711 scale | Compiles. Its read loop (critical section, 24 clocks) is unreviewed on this core. Out of scope: the owner has no scale, and boot detection disables it (LEDGER L-140). Keep its pins: pin 0 is PA0 here |
 | Status LEDs | `analogWrite`; the V3 config has no LED pins |
 | Watchdog | Task watchdog (T-05, LEDGER L-147). Loop, heater, thermocouple, ADC and pump tasks mark themselves alive after each pass; a supervisor at the top priority checks the marks every 100 ms on the crystal-driven tick and reloads `IWatchdog` only while all are fresh. Timeouts: loop 2 s, heater 2 s, thermocouple 1 s, ADC 2 s, pump 1 s. Start-up (`setup()` until the loop's first mark) gets 15 s; after it, a task that has not marked yet gets its own timeout, so one that never starts is caught too. A stale mark calls the fail-safe stop at once (outputs off, `GM_FAULT_TASK_STALL`, task in `gm_stalled_task`), and `IWatchdog` (2 s nominal, 1.4 to 3.8 s over the LSI clock's 17 to 47 kHz, started in `setup()`) then resets the chip. Not run on the chip |
-| Logging | USB CDC, dropped when no terminal is open. USART2 is the display link. With `GM_STM32_DIAG` (on) the diagnostics task adds a few `[diag]` lines every 10 s (section 10) |
+| Logging | USB CDC, dropped when no terminal is open or the line does not fit the transmit queue (T-17, section 6); no task ever waits for the host. USART2 is the display link. With `GM_STM32_DIAG` (on) the diagnostics task adds a few `[diag]` lines every 10 s (section 10) |
 
 ## 6. Run-time risks still open
 
@@ -158,11 +166,23 @@ code (heater PID, pressure controller, pump, thermocouple, safety logic, protoco
   chains may not be. T-06 logs every task's least free stack (`stk`, section 10); read it before trusting or trimming.
 - **Zero-cross and pump drive.** PSM is plain Arduino API and ran on this chip in Gaggiuino, but not through this core,
   this RTOS or these interrupt priorities. Its interrupt can be held off by a kernel critical section.
-- **Several tasks write the USB CDC port**, which the core assumes has one writer. Worse, the transmit queue holds only 127
-  bytes (two 64-byte packets), and `USBSerial::write()` spins while it is full and the port is open: a `gm_log` line over 127
-  bytes (the buffer is 192) holds its task for the milliseconds the host needs to drain it, and a host that has the port open but
-  does not read (a paused terminal) holds it for good, until the task watchdog stops the controller (LEDGER L-149). The T-06
-  diagnostics avoid this for themselves (section 10) but `gm_log` still can; card T-17 proposes the same room check there.
+- **Several tasks write the USB CDC port**, which the core assumes has one writer, and `USBSerial::write()` spins while the transmit
+  queue is full and the port is open (127 bytes by default, two 64-byte packets): a `gm_log` line over 127 bytes (the buffer is
+  192) held its task for the milliseconds the host needs to drain it, and a host that has the port open but does not read (a paused
+  terminal) held it for good, until the task watchdog stopped the controller (LEDGER L-149). **Fixed by T-17 (built, not run):**
+  every write to the port, from `gm_log` and from the diagnostics, goes through one function, `gm_usb_try_write()`
+  (`ports/stm32/stm32_compat/src/esp_compat.cpp`, rule in `gm_usb_log_logic.h`, host test `test/test_usb_log_logic`). It checks
+  `Serial.dtr()` and that `Serial.availableForWrite()` covers all of the line (text, CR and LF), and writes it, in one critical
+  section (interrupts masked up to the kernel's ceiling, a few microseconds, the format work stays outside); with no host it does
+  nothing, with no room the line is dropped and counted (`ldrop` in the `sys` record, `gm_log_dropped()`), and a task never waits.
+  The queue is raised to 4 packets (`-DCDC_TRANSMIT_QUEUE_BUFFER_PACKET_NUMBER=4` in the env, 255 bytes usable, 128 B of RAM) so
+  that the longest line (192 bytes plus CR LF) fits an empty queue; a `static_assert` in `esp_compat.cpp` keeps the two in step.
+  Disassembly: `USBSerial::write()` has exactly one caller in the whole image, `gm_usb_try_write()`, after the room check. Because
+  one critical section covers the whole write, two tasks can no longer interleave bytes or corrupt the queue's write index. The
+  cost: a burst of lines faster than the host drains (64 bytes per millisecond at most) is cut off after the first 255 bytes.
+  The `S` status command in the serial console prints about 35 lines in a row and is the case that is hit (card T-18). Nothing in
+  the controller prints to stdout (`printf`, `puts`); the shim now defines `_write` to discard, so the core's version, a
+  blocking write to the debug UART, is no longer linked at all.
 - **The PCB's driver stages** for PA15 (heater), PA1 (pump) and PC13 (valve) are unchecked, so whether a floating pin at
   reset switches anything is open. `setup()` now drives all four low first, which narrows the window to the bootloader and
   the first milliseconds. R-07 (no pull-down) applies unchanged.
@@ -260,16 +280,18 @@ Built only with `-DGM_STM32_DIAG`, which `env:controller-stm32-blackpill` sets f
 envs never see it); delete the flag from the env to build without. One task, `diag`, writes a record to USB CDC every 10 s
 (`GM_DIAG_PERIOD_MS`) while a terminal has the port open, and nothing while none does. Not run on hardware: every number below
 is what the code is built to log, and every threshold is DERIVED from the source or UNVERIFIED until T-12 reads a real log.
-Capture the log with a reader that never stops draining the port (LEDGER L-149).
+Capture the log with a reader that never stops draining the port, so that no line is lost to a full queue (LEDGER L-149; since T-17 a
+reader that stops costs lines, not control).
 
 **It must not slow the controller** (`src/controller/stm32_diag.cpp`):
 
 - The task runs at priority 0, below every control task (all priority 1 or higher) and is not in the task watchdog's list. It
   runs only when no control task is ready and is preempted at once by any that becomes ready.
-- It never waits for USB. A line is written only if the 127-byte transmit queue has room for all of it (lines are at most 110
-  bytes), and the room check and the write run in one kernel critical section (a few microseconds per line, DERIVED, 7 or 8 lines per record), so no
-  other task can take the room in between and `USBSerial::write()` never reaches its spin loop. With no room it sleeps 3 ticks and
-  retries, at most 4 times, then drops the line and counts it (`drop`).
+- It never waits for USB. A line is written only if the transmit queue (255 bytes since T-17, 127 before) has room for all of it
+  (lines are at most 110 bytes), and the room check and the write run in one critical section (a few microseconds per line,
+  DERIVED, 7 or 8 lines per record; `gm_usb_try_write()`, shared with `gm_log` since T-17), so no other task can take the room in
+  between and `USBSerial::write()` never reaches its spin loop. With no room it sleeps 3 ticks and retries, at most 4 times, then
+  drops the line and counts it (`drop`).
 - It takes no lock a control task needs. The task watchdog marks, the ADC counters and the gap maxima are plain relaxed atomics,
   one writer each. A stack's margin is read with `uxTaskGetStackHighWaterMark()` on a handle noted when the task was created
   (`gm_xTaskCreate` in `esp_compat.h`, so no task-creating code was edited); it takes no lock and counts the untouched bytes of
@@ -285,7 +307,7 @@ Capture the log with a reader that never stops draining the port (LEDGER L-149).
 of the shape (invented numbers, not a measurement):
 
 ```
-[10312][I][diag] sys n=1 up=10 msp=808 tasks=15 drop=0
+[10312][I][diag] sys n=1 up=10 msp=808 tasks=15 drop=0 ldrop=0
 [10330][I][diag] heap free=57240 total=106516 min=57240 untouched=54904
 [10345][I][diag] adc conv=499 wake=998 late=3 maxlate=1380 stall=0 err=0
 [10361][I][diag] gap loop=258/258 heater=12/14 tc=253/254 adc=4/6 pump=18/19
@@ -302,7 +324,8 @@ of the shape (invented numbers, not a measurement):
 | `sys up` | Seconds since boot | Rises by about 10 | It goes back: the chip reset (watchdog stop, a fault, power) |
 | `sys msp` | Bytes of the 1 KB main (interrupt) stack never used since the `diag` task started, a few ms after the scheduler. 1024 is a stack nobody has touched | Several hundred | Under 256. 0: the stack reached the heap's top, which nothing checks (silent corruption possible) |
 | `sys tasks` | Tasks in the kernel | 15 (V3 config): `loop`, `taskwdt`, `diag`, `esp_timer`, thermocouple, ADC, heater, pump, two buttons, link pump, dispatch, UART OTA, idle, timer (DERIVED) | Fewer `stk` entries than `tasks`: a task was created without the shim |
-| `sys drop` | Lines dropped since boot because the USB queue had no room | 0 | Growing: the host drains slowly or not at all. The numbers are fine, lines are missing; see L-149 |
+| `sys drop` | Diagnostic lines dropped since boot because the USB queue had no room | 0 | Growing: the host drains slowly or not at all. The numbers are fine, lines are missing; see L-149 |
+| `sys ldrop` | Log lines (`gm_log`, any task) dropped since boot because the USB queue had no room (T-17). Lines skipped because no terminal was open are not counted | 0 | Growing: the host drains slowly or not at all, or a task logs in bursts (the `S` command does). Control is unaffected, log lines are missing |
 | `sys lost` | Present only if tasks were created beyond the 16 the list holds | Absent | Present: raise `kMaxTasks` |
 | `heap free` | Free heap now: free blocks inside newlib's arena plus the part never taken from RAM (`xPortGetFreeHeapSize()`) | About 50 to 58 KB after start-up (DERIVED: heap less the stacks, TCBs and queues) | Falling by more than a few hundred bytes between records while the machine idles: a leak |
 | `heap total` | Bytes the heap may use: from the end of `.bss` to 1 KB below the top of RAM | About 106,500 | |

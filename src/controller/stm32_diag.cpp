@@ -7,12 +7,13 @@
 // lines: [ms][I][diag] <record> key=value ...
 //
 // It must never block or slow a control task, and USB CDC writes can spin when no host is reading (USBSerial::write loops
-// while the 127-byte transmit queue is full), so:
+// while the transmit queue is full), so:
 // - nothing is read or written while no host has the port open (Serial.dtr(), the test gm_log uses);
-// - a line is written only if the transmit queue has room for all of it, and the room check and the write happen under the
-//   kernel's critical section (a few microseconds, once per line), so no other task can use the room in between and the
-//   write never reaches the spin loop; if there is no room the task sleeps 3 ticks and tries again, at most 4 times, then
-//   drops the line (counted in drop=). Lines are at most 110 bytes so that they fit the empty queue;
+// - a line is written only if the transmit queue has room for all of it, and the room check and the write happen under one
+//   critical section (gm_usb_try_write() in esp_compat.cpp, a few microseconds, once per line, shared with gm_log since T-17), so
+//   no other task can use the room in between and the write never reaches the spin loop; if there is no room the task sleeps 3
+//   ticks and tries again, at most 4 times, then drops the line (counted in drop=). Lines are at most 110 bytes so that they fit
+//   the empty queue;
 // - the numbers come from reads that take no lock a control task needs: the marks and counters are plain atomics, each stack
 //   is read with uxTaskGetStackHighWaterMark() on a handle noted when the task was created (a read of its stack, no lock; a
 //   few thousand byte compares per task, preemptible), the main stack by comparing it with a pattern, the heap with
@@ -25,6 +26,7 @@
 #include <gm_diag.h>
 #include <gm_diag_logic.h>
 #include <gm_task_watchdog.h>
+#include <gm_usb_log.h>
 #include <malloc.h>
 #include <timers.h>
 #include <unistd.h>
@@ -48,7 +50,7 @@ using gm_diag_logic::Line;
 
 constexpr const char *kWatchedLabels[task_watchdog::TASK_COUNT] = {"loop", "heater", "tc", "adc", "pump"};
 
-// Longest line text, without the CR LF. The USB CDC transmit queue is 2 packets of 64 bytes, 127 usable.
+// Longest line text, without the CR LF. The USB CDC transmit queue is 4 packets of 64 bytes, 255 usable (2 and 127 by default).
 constexpr size_t kMaxText = 108;
 constexpr int kWriteAttempts = 4;
 constexpr TickType_t kRetryTicks = 3;
@@ -117,21 +119,17 @@ void begin(Line &line, const char *record) {
     line.chr('[').u32(millis()).str("][I][diag] ").str(record);
 }
 
-// Queue the line for USB CDC if the transmit queue has room for all of it, else drop it. Never waits for the host.
+// Queue the line for USB CDC if the transmit queue has room for all of it, else drop it. Never waits for the host. The room check
+// and the write are gm_usb_try_write(), the one that gm_log uses too (T-17); this only adds the retries a low-priority task can
+// afford.
 void write(Line &line) {
     size_t length = line.size();
     lineBuffer[length++] = '\r';
     lineBuffer[length++] = '\n';
     for (int attempt = 0; attempt < kWriteAttempts; ++attempt) {
-        if (!Serial.dtr())
-            return; // the host closed the port meanwhile: not a drop
-        vPortEnterCritical();
-        const bool room = Serial.availableForWrite() >= static_cast<int>(length);
-        if (room)
-            Serial.write(reinterpret_cast<const uint8_t *>(lineBuffer), length); // fits, so USBSerial::write() does not spin
-        vPortExitCritical();
-        if (room)
-            return;
+        const gm_usb_log::Verdict verdict = gm_usb_try_write(reinterpret_cast<const uint8_t *>(lineBuffer), length);
+        if (verdict != gm_usb_log::Verdict::NoRoom)
+            return; // written, or the host closed the port meanwhile (not a drop)
         vTaskDelay(kRetryTicks); // let the USB interrupt drain the queue (64 bytes per millisecond at most)
     }
     ++report.dropped;
@@ -173,12 +171,14 @@ void reportAll() {
     ++report.seq;
     Line line(lineBuffer, kMaxText + 1);
 
-    // sys: n = report number, up = seconds since boot, msp = bytes of the main stack never used, tasks = tasks in the kernel.
+    // sys: n = report number, up = seconds since boot, msp = bytes of the main stack never used, tasks = tasks in the kernel,
+    // drop = lines of this task dropped for lack of room, ldrop = log lines (gm_log, any task) dropped for lack of room.
     begin(line, "sys");
     line.field("n", report.seq).field("up", nowMs / 1000u);
     if (mainStackPainted)
         line.field("msp", gm_diag_logic::untouchedBytes(mainStackLow(), mainStackWords(), gm_diag_logic::MSP_PATTERN));
     line.field("tasks", static_cast<uint32_t>(uxTaskGetNumberOfTasks())).field("drop", report.dropped);
+    line.field("ldrop", gm_log_dropped());
     if (taskSlotsLost.load(std::memory_order_relaxed) != 0)
         line.field("lost", taskSlotsLost.load(std::memory_order_relaxed));
     write(line);

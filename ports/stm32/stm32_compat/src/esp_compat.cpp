@@ -1,6 +1,11 @@
 // STM32 port: out-of-line parts of esp_compat.h. Untested on hardware.
 #include "esp_compat.h"
 
+#include "gm_usb_log.h"
+#ifdef USBCON
+#include <cdc_queue.h> // CDC_TRANSMIT_QUEUE_BUFFER_SIZE
+#endif
+
 GmEsp ESP;
 GmTwoWire gm_Wire1;
 
@@ -11,21 +16,64 @@ extern "C" void yield(void) {
         vTaskDelay(1);
 }
 
+// newlib's stdio needs a _write to link. The core supplies one, weak, in Print.cpp: it sends stdout and stderr to the debug UART
+// with a polled, blocking write, and it is linked only when something calls a Print member such as Serial.println(), which the
+// log no longer does (gm_usb_try_write queues bytes directly). Nothing in the controller prints to stdout, but if something did,
+// that path would wait on a UART and, in this build, could disturb the display link. This strong definition replaces it and
+// discards.
+extern "C" int _write(int, char *, int length) { return length; }
+
+namespace {
+
+// The longest log text, NUL included; gm_log adds CR LF after it. A line this long plus CR LF must fit the empty transmit queue,
+// or it could never be written (the env raises the queue to 4 packets for this, see platformio.ini).
+constexpr size_t kLogTextBytes = 192;
+std::atomic<uint32_t> logDropped{0};
+
+#ifdef USBCON
+static_assert(CDC_TRANSMIT_QUEUE_BUFFER_SIZE - 1 >= kLogTextBytes + 2, "raise CDC_TRANSMIT_QUEUE_BUFFER_PACKET_NUMBER");
+#endif
+
+} // namespace
+
+uint32_t gm_log_dropped() { return logDropped.load(std::memory_order_relaxed); }
+
+gm_usb_log::Verdict gm_usb_try_write(const uint8_t *data, size_t length) {
+    // portSET_INTERRUPT_MASK_FROM_ISR is a plain save-and-raise of BASEPRI: unlike taskENTER_CRITICAL it has no nesting count and
+    // no "not from an interrupt" assertion, so this works from a task, an interrupt or before the scheduler starts.
+    const UBaseType_t saved = taskENTER_CRITICAL_FROM_ISR();
+#ifdef USBCON
+    const bool hostOpen = Serial.dtr(); // true only while a terminal has the port open
+#else
+    const bool hostOpen = true;
+#endif
+    const gm_usb_log::Verdict verdict = gm_usb_log::judge(hostOpen, Serial.availableForWrite(), length);
+    if (verdict == gm_usb_log::Verdict::Fits)
+        Serial.write(data, length); // all of it fits, so USBSerial::write() copies it in one pass and does not spin
+    taskEXIT_CRITICAL_FROM_ISR(saved);
+    return verdict;
+}
+
 void gm_log(char level, const char *tag, const char *fmt, ...) {
-    // The log goes to the USB CDC port. With no terminal open a write can block, and this is called from the control
-    // tasks, so drop the line instead. dtr() is true only while a host has the port open. (`if (!Serial)` would do the
-    // same but USBSerial::operator bool() sleeps 10 ms on every call.)
+    // The log goes to the USB CDC port, and the control tasks call this, so it must never wait for the host: a line is queued
+    // only if the transmit queue has room for all of it, else it is dropped and counted (gm_usb_try_write). With no terminal
+    // open nothing is formatted at all. (`if (!Serial)` would do the same as dtr() but USBSerial::operator bool() sleeps 10 ms on
+    // every call.) The line and its CR LF go out in one write, so lines from two tasks cannot interleave either.
 #ifdef USBCON
     if (!Serial.dtr())
         return;
 #endif
-    char line[192];
-    int used = snprintf(line, sizeof(line), "[%lu][%c][%s] ", static_cast<unsigned long>(millis()), level, tag);
-    if (used < 0 || used >= static_cast<int>(sizeof(line)))
+    char line[kLogTextBytes + 2];
+    int used = snprintf(line, kLogTextBytes, "[%lu][%c][%s] ", static_cast<unsigned long>(millis()), level, tag);
+    if (used < 0 || used >= static_cast<int>(kLogTextBytes))
         return;
     va_list args;
     va_start(args, fmt);
-    vsnprintf(line + used, sizeof(line) - used, fmt, args);
+    const int more = vsnprintf(line + used, kLogTextBytes - used, fmt, args);
     va_end(args);
-    Serial.println(line); // not serialised between tasks: lines from two tasks can interleave
+    const size_t length = gm_usb_log::finishLine(line, sizeof(line), more < 0 ? used : used + more);
+    if (length == 0)
+        return;
+    if (gm_usb_try_write(reinterpret_cast<const uint8_t *>(line), length) == gm_usb_log::Verdict::NoRoom)
+        logDropped.fetch_add(1, std::memory_order_relaxed);
 }
