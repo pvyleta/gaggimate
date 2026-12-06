@@ -81,8 +81,9 @@ from the repo.
   `display-headless-8m` 2,283,173 B, 82,652 B.
 - [x] A: `env:controller-stm32-blackpill` builds: 153,404 B of 524,288 B flash, 23,172 B of
   131,072 B RAM (L-137, rebuilt 2026-12-06 with the T-04 fail-safe).
-- [x] A: `env:display-headless-n16r8` builds: 2,294,425 B flash, 83,124 B RAM with the
-  virtual scale, without the real web UI (L-135, L-141, rebuilt 2026-12-06).
+- [x] A: `env:display-headless-n16r8` builds: 3,085,341 B flash, 83,124 B RAM with the
+  virtual scale and the real web UI (786,236 B bundle) (L-135, L-141, L-144, rebuilt
+  2026-12-06 by T-01; 2,294,425 B with the empty stub).
 - [x] A: ADS1015 patch (D-07), fixed board selection with a hardware check (D-08, L-128,
   L-129), 18 host tests for the check (run with a substitute compiler, not `pio test`).
 
@@ -102,8 +103,9 @@ Gate: Q-01 and Q-13 answered.
 
 ### Phase 2: Software to finish before the first flash — T-01 to T-09
 
-- [ ] A: Build the web UI (`scripts/build_webui.sh`, Node per `.nvmrc`) and rebuild
-  `display-headless-n16r8`, so the module serves a real UI (L-136). T-01.
+- [x] A: Build the web UI (`scripts/build_webui.sh`, Node per `.nvmrc`) and rebuild
+  `display-headless-n16r8`, so the module serves a real UI (L-136). T-01, done 2026-12-06
+  (L-144): Node v26.13.1, 3,085,341 B flash.
 - [ ] A: If U4 is an ADS1115, drop `-DGM_ADC_ADS1015` from `env:controller-stm32-blackpill`
   (part of T-10).
 - [ ] A: Fix R-17: point the module's update check at the fork's own releases and turn off

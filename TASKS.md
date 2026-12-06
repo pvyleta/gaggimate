@@ -38,7 +38,7 @@ As of 2026-12-06.
 
 | ID | Task | Who | Depends on | Status |
 |---|---|---|---|---|
-| T-01 | Build the real web UI into the headless firmware | agent | none | ready |
+| T-01 | Build the real web UI into the headless firmware | agent | none | done |
 | T-02 | Point web UI updates at the fork; no controller updates | agent | none | ready |
 | T-03 | Release pipeline on the fork | agent, owner approves publishing | T-02 | ready after T-02 |
 | T-04 | Force outputs off in the STM32 fault paths | agent | none | done |
@@ -73,6 +73,7 @@ all touch the STM32 start-up code: run them one after another.
   section 2.
 - **Out of scope:** changing the web app. `src/display/webassets/` is git-ignored: do not
   commit the bundle; commit only the doc updates.
+- **Result (2026-12-06):** done. `scripts/build_webui.sh` ran unchanged on Node v26.13.1 (npm 11.20.0, `python3` worked, no fallback to the LTS needed); `web_ui.bin` is 786,236 B (104 assets) and `display-headless-n16r8` builds at 3,085,341 B flash (47.1%) / 83,124 B RAM. Built, not run on hardware.
 
 ### T-02 Point web UI updates at the fork; no controller updates
 
