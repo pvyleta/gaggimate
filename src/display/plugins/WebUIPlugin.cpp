@@ -83,7 +83,7 @@ void WebUIPlugin::loop() {
         // firmware over the controller link (BLE wants low latency), a display update
         // is over Wi-Fi (wants BLE to stay out of the radio's way). "" = both.
         pluginManager->trigger("ota:update:start", "component", updateComponent);
-        ota->update(updateComponent != "display", updateComponent != "controller",
+        ota->update(OTA_CONTROLLER_UPDATES_ENABLED && updateComponent != "display", updateComponent != "controller",
                     controller->getClientController()->getOtaSender());
         pluginManager->trigger("ota:update:end");
         updating = false;
@@ -306,6 +306,14 @@ void WebUIPlugin::handleOTASettings(JsonDocument &request) {
 }
 
 void WebUIPlugin::handleOTAStart(JsonDocument &request) {
+#ifdef GM_OTA_NO_CONTROLLER_UPDATE
+    // Refuse a controller-only request outright; "" (both) still reaches the display, because
+    // GitHubOTA::update() leaves the controller out.
+    if (request["cp"].is<String>() && request["cp"].as<String>() == "controller") {
+        ESP_LOGW("WebUIPlugin", "Controller updates are disabled in this build; ignoring the request");
+        return;
+    }
+#endif
     updating = true;
     if (request["cp"].is<String>()) {
         updateComponent = request["cp"].as<String>();

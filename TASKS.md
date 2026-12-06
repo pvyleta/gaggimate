@@ -39,8 +39,8 @@ As of 2026-12-06.
 | ID | Task | Who | Depends on | Status |
 |---|---|---|---|---|
 | T-01 | Build the real web UI into the headless firmware | agent | none | done |
-| T-02 | Point web UI updates at the fork; no controller updates | agent | none | ready |
-| T-03 | Release pipeline on the fork | agent, owner approves publishing | T-02 | ready after T-02 |
+| T-02 | Point web UI updates at the fork; no controller updates | agent | none | done |
+| T-03 | Release pipeline on the fork | agent, owner approves publishing | T-02 | ready |
 | T-04 | Force outputs off in the STM32 fault paths | agent | none | done |
 | T-05 | Watchdog that checks the control tasks | agent | T-04 | ready after T-04 |
 | T-06 | Bring-up diagnostics: stacks, heap, ADC timing | agent | T-05 | ready after T-05 |
@@ -107,6 +107,7 @@ all touch the STM32 start-up code: run them one after another.
   size; the strings in the n16r8 binary show the fork URL and the new asset name; R-17 is
   updated (fixed in firmware, waiting for T-03 releases).
 - **Out of scope:** publishing releases (T-03).
+- **Result (2026-12-06):** done. Flags `GM_OTA_RELEASE_URL`, `GM_OTA_DISPLAY_FIRMWARE`, `GM_OTA_DISPLAY_FILESYSTEM` (read in `WebUIPlugin.h`) and `GM_OTA_NO_CONTROLLER_UPDATE` (read in `GitHubOTA.h`); defaults are today's values. `env:display-headless-n16r8` sets the fork URL (owner from `git remote get-url origin`), `display-headless-n16r8-firmware.bin` and the no-controller flag. The controller path is shut in `GitHubOTA.cpp` (:60, :76, :84, :107, :216) and `WebUIPlugin.cpp` (:86, :309-316). Sizes before and after: n16r8 3,085,341 B / 83,124 B to 3,081,789 B / 83,124 B; `display-headless-8m` 3,074,077 B / 82,652 B, unchanged; `controller` 735,153 B / 61,812 B and `controller-stm32-blackpill` 153,404 B / 23,172 B, unchanged. The n16r8 image holds the fork URL and the new asset name and no upstream URL. Tag scheme (`v2.<minor>.<patch>`, first tag `v2.0.0`) is a proposal in `RELEASES.md` (LEDGER Q-15); nothing was tagged or pushed. R-17 is fixed in firmware (L-145). Built, not run; the fork has no release yet, so the check offers nothing until T-03.
 
 ### T-03 Release pipeline on the fork
 

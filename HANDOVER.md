@@ -28,8 +28,8 @@ nothing has run on hardware, and the STM32 port's run-time behaviour is the main
 | Commits | Agents commit one card at a time (TASKS.md protocol). Nobody pushes unless the owner asks. |
 | Shelved branches | Local only: `shelved/redpill-adapter` (`d3f1058`) and `shelved/square-display` (`3366b74`). See SHELVED.md. |
 | Other branches | `gaggiuino-v3-port` (= `shelved/square-display`, checked out in the worktree `.worktrees/display`); `origin/gaggiuino-v3-port` is at `d3f1058`. `master` = upstream `459b16f`. |
-| Firmware changes | All behind build flags; the stock `controller` binary is byte-identical to the baseline (735,153 B). Controller: `GAGGIUINO_V3_STM32` in `ControllerConfig.h`, fixed board selection with a hardware check (`detectBoard()`, `GaggiuinoV3Check.cpp`, `BoardCheck.h`), ADS1015 option in `ADSAdc` (`-DGM_ADC_ADS1015`), the shim library `ports/stm32/stm32_compat`, `scripts/stm32_sources.py`, a FreeRTOS start-up in `src/controller/main.cpp`, a fail-safe that drives the outputs off in every fault path (`src/controller/stm32_failsafe.cpp`, `GaggiuinoV3Outputs.h`, T-04). Display: `GM_HEADLESS_*_PIN` flags in `HeadlessDriver.h`. |
-| Builds (2026-12-06) | `controller-stm32-blackpill` 153,404 B flash / 23,172 B RAM (with the T-04 fail-safe); `controller` (stock) 735,153 B / 61,812 B; `display-headless-n16r8` 3,085,341 B / 83,124 B with the virtual scale (D-12) and the real web UI (T-01; `web_ui.bin` 786,236 B, git-ignored, built with Node v26.13.1). All SUCCESS. |
+| Firmware changes | All behind build flags; the stock `controller` binary is byte-identical to the baseline (735,153 B). Controller: `GAGGIUINO_V3_STM32` in `ControllerConfig.h`, fixed board selection with a hardware check (`detectBoard()`, `GaggiuinoV3Check.cpp`, `BoardCheck.h`), ADS1015 option in `ADSAdc` (`-DGM_ADC_ADS1015`), the shim library `ports/stm32/stm32_compat`, `scripts/stm32_sources.py`, a FreeRTOS start-up in `src/controller/main.cpp`, a fail-safe that drives the outputs off in every fault path (`src/controller/stm32_failsafe.cpp`, `GaggiuinoV3Outputs.h`, T-04). Display: `GM_HEADLESS_*_PIN` flags in `HeadlessDriver.h`; `GM_OTA_RELEASE_URL`, `GM_OTA_DISPLAY_FIRMWARE`, `GM_OTA_DISPLAY_FILESYSTEM` (`WebUIPlugin.h`) and `GM_OTA_NO_CONTROLLER_UPDATE` (`GitHubOTA.h`) for the update path (T-02, L-145; the stock `display-headless-8m` binary is unchanged). |
+| Builds (2026-12-06) | `controller-stm32-blackpill` 153,404 B flash / 23,172 B RAM (with the T-04 fail-safe); `controller` (stock) 735,153 B / 61,812 B; `display-headless-n16r8` 3,081,789 B / 83,124 B with the virtual scale (D-12), the real web UI (T-01; `web_ui.bin` 786,236 B, git-ignored, built with Node v26.13.1) and the fork update flags (T-02); `display-headless-8m` (stock) 3,074,077 B / 82,652 B with the real web UI. All SUCCESS. |
 | Tests | `pio test -e native` cannot run here (no host `gcc`/`g++`). The suites were compiled with a scratchpad `ziglang` compiler instead: `test_board_check` (18 tests) and 7 of 8 older suites pass; `test_ota_loadtest` needs POSIX sockets. |
 
 ## 3. Decisions in force
@@ -54,9 +54,11 @@ Details and mitigations: LEDGER section 9.
    checks the control tasks (T-05).
    Then stack sizes, ADC timing and the UART receive path need bench time. STM32-PORT.md
    sections 6 and 7.
-2. **Web UI updates (R-17).** Starting an update from the web UI would flash the stock
-   headless image (wrong pins, link lost) or push an ESP32 image at the STM32 (refused).
-   Until fixed: flash over USB only.
+2. **Web UI updates (R-17).** Fixed in firmware by T-02 (L-145, built, not run): the
+   module's update check follows the fork's releases, downloads
+   `display-headless-n16r8-firmware.bin` and never offers a controller update. The fork has
+   no release yet (T-03; tag scheme in [RELEASES.md](RELEASES.md), first tag `v2.0.0` is the
+   owner's call, Q-15). Until then: flash over USB only.
 3. **ADC chip (R-02).** The env builds for the ADS1015 the board was designed for. U4 is not
    yet read (Q-01).
 4. **BlackPill clock (R-18, low).** The env assumes the WeAct board's 25 MHz crystal (L-139).
@@ -71,7 +73,7 @@ Details and mitigations: LEDGER section 9.
 ## 5. What to do next
 
 Take the next card from [TASKS.md](TASKS.md) and follow its protocol: one card per session.
-Cards that need no machine (T-02, T-04, T-09) can start now; T-10 needs the owner at the
+Cards that need no machine (T-03, T-05, T-09) can start now; T-10 needs the owner at the
 machine and can also start now. The bring-up cards (T-12 to T-14) wait for the safety code
 (T-04 to T-06) and the backups (T-11).
 
@@ -195,5 +197,6 @@ The BlackPill clock facts (L-139) are in the STM32 core under
 | `PLAN.md` | Phases with gates, rollback |
 | `TASKS.md` | The agent work queue: one card per session, with the protocol every agent follows |
 | `LEDGER.md` | Facts with sources and status, pin map, risks, decisions, open questions |
+| `RELEASES.md` | How the module finds updates on the fork, and the proposed tag scheme (T-02; T-03 extends it) |
 | `STM32-PORT.md` | The controller build for the BlackPill: what it took, what is stubbed, run-time risks, review |
 | `SHELVED.md` | Ideas set aside and the branches that hold them |

@@ -17,15 +17,31 @@ constexpr size_t UPDATE_CHECK_INTERVAL = 30 * 60 * 1000;
 constexpr size_t DNS_PERIOD = 50;
 
 const String LOCAL_URL = "http://4.4.4.1/";
-const String RELEASE_URL = "https://github.com/jniebuhr/gaggimate/releases/";
+// A fork overrides these with build flags (GM_OTA_RELEASE_URL, GM_OTA_DISPLAY_FIRMWARE,
+// GM_OTA_DISPLAY_FILESYSTEM); without them the values are upstream's, so stock envs are unchanged.
+// GM_OTA_RELEASE_URL ends in a slash. GM_OTA_NO_CONTROLLER_UPDATE (see GitHubOTA.h) turns off controller updates.
+#ifndef GM_OTA_RELEASE_URL
+#define GM_OTA_RELEASE_URL "https://github.com/jniebuhr/gaggimate/releases/"
+#endif
+const String RELEASE_URL = GM_OTA_RELEASE_URL;
 // Headless builds must pull their own release assets; the screen firmware would not boot on them.
 #ifdef GAGGIMATE_HEADLESS
-constexpr char OTA_DISPLAY_FIRMWARE[] = "display-headless-firmware.bin";
-constexpr char OTA_DISPLAY_FILESYSTEM[] = "display-headless-filesystem.bin";
-#else
-constexpr char OTA_DISPLAY_FIRMWARE[] = "display-firmware.bin";
-constexpr char OTA_DISPLAY_FILESYSTEM[] = "display-filesystem.bin";
+#ifndef GM_OTA_DISPLAY_FIRMWARE
+#define GM_OTA_DISPLAY_FIRMWARE "display-headless-firmware.bin"
 #endif
+#ifndef GM_OTA_DISPLAY_FILESYSTEM
+#define GM_OTA_DISPLAY_FILESYSTEM "display-headless-filesystem.bin"
+#endif
+#else
+#ifndef GM_OTA_DISPLAY_FIRMWARE
+#define GM_OTA_DISPLAY_FIRMWARE "display-firmware.bin"
+#endif
+#ifndef GM_OTA_DISPLAY_FILESYSTEM
+#define GM_OTA_DISPLAY_FILESYSTEM "display-filesystem.bin"
+#endif
+#endif
+constexpr char OTA_DISPLAY_FIRMWARE[] = GM_OTA_DISPLAY_FIRMWARE;
+constexpr char OTA_DISPLAY_FILESYSTEM[] = GM_OTA_DISPLAY_FILESYSTEM;
 
 class ProfileManager;
 class MachineProfileStore;
