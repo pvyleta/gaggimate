@@ -6,7 +6,7 @@ is in [LEDGER.md](LEDGER.md), the roadmap in [PLAN.md](PLAN.md), the agent work 
 in [SHELVED.md](SHELVED.md).
 
 Rewritten 2026-12-06, when the owner narrowed the goal (D-11) and the docs were cleaned up
-to match.
+to match. Updated late on 2026-12-06 after the first sessions at the machine (T-10 to T-13, T-20).
 
 ## 1. In three sentences
 
@@ -15,8 +15,9 @@ official Gaggiuino distribution) and a generic ESP32-S3 N16R8 headless module on
 it as a **drop-in software swap: no cable or hardware changes**. The BlackPill runs
 GaggiMate's controller through an STM32 port (`env:controller-stm32-blackpill`), and the
 module runs GaggiMate's headless display firmware with its existing pins
-(`env:display-headless-n16r8`), linked over the existing J1 cable. Both firmwares build;
-nothing has run on hardware, and the STM32 port's run-time behaviour is the main open risk.
+(`env:display-headless-n16r8`), linked over the existing J1 cable. **Both boards now run
+GaggiMate on the owner's machine and passed their bench checks with mains unplugged (T-12, T-13,
+LEDGER L-155, L-157); nothing has run with mains yet, and the staged mains tests (T-14) are next.**
 
 ## 2. State of the repo
 
@@ -24,13 +25,14 @@ nothing has run on hardware, and the STM32 port's run-time behaviour is the main
 |---|---|
 | Fork | Under the owner's GitHub account (see `git remote -v`), **public**, forked from `jniebuhr/gaggimate`. Anything pushed is public. |
 | Local clone | `%USERPROFILE%\pvyleta\gaggimate` (outside OneDrive). Shallow. Remotes: `origin` = the fork, `upstream` = `jniebuhr/gaggimate`. |
-| Active branch | `stm32-blackpill-spike`. The name is historical; this is the main branch of the work now. Not pushed. On top of the shared history (`d3f1058`): `8904bfa` the STM32 build, `afa97d9` the headless module env (D-10), `45abf1a` the STM32 build as the only V3 target, `ba6627a` the docs cleanup, then the TASKS.md commit. |
-| Commits | Agents commit one card at a time (TASKS.md protocol). Nobody pushes unless the owner asks. |
+| Active branch | `stm32-blackpill-spike`. The name is historical; this is the main branch of the work now. **Pushed to `origin` on 2026-12-06 at the owner's request** (Actions are off on the fork, so a push starts no workflow). On top of the shared history (`d3f1058`): `8904bfa` the STM32 build, `afa97d9` the headless module env (D-10), `45abf1a` the STM32 build as the only V3 target, `ba6627a` the docs cleanup, the TASKS.md commit, one commit per card T-01 to T-18, then `cdab72d` (bench records T-10 to T-13, ST-Link upload), `64c2829` (T-20 fix), `c71fee2` (T-19) and the commit that adds this update and `scripts/bench/`. |
+| Commits | Agents commit one card at a time (TASKS.md protocol). Nobody pushes unless the owner asks. Two Claude sessions shared this working tree on 2026-12-06: check `git status` for someone else's uncommitted work before committing, and stage only your own hunks. |
+| On the hardware now | Controller: the normal `controller-stm32-blackpill` build of the controller code now at `c71fee2` (T-19 included; nothing in the controller changed after it was flashed at 22:48). Module: `display-headless-n16r8` with the T-20 fix (flashed 23:06), settings Pressure Sensor Rating 12 and SSR2 None, access point `GaggiMate` (the password is on the module's first-boot log and in the web UI, not in the repo). Mains unplugged; the BlackPill's USB-C and the ST-Link go to the PC. |
 | Shelved branches | Local only: `shelved/redpill-adapter` (`d3f1058`) and `shelved/square-display` (`3366b74`). See SHELVED.md. |
 | Other branches | `gaggiuino-v3-port` (= `shelved/square-display`, checked out in the worktree `.worktrees/display`); `origin/gaggiuino-v3-port` is at `d3f1058`. `master` = upstream `459b16f`. |
 | Firmware changes | All behind build flags; the stock `controller` binary is byte-identical to the baseline (735,153 B). Controller: `GAGGIUINO_V3_STM32` in `ControllerConfig.h`, fixed board selection with a hardware check (`detectBoard()`, `GaggiuinoV3Check.cpp`, `BoardCheck.h`), ADS1015 option in `ADSAdc` (`-DGM_ADC_ADS1015`), the shim library `ports/stm32/stm32_compat`, `scripts/stm32_sources.py`, a FreeRTOS start-up in `src/controller/main.cpp`, a fail-safe that drives the outputs off in every fault path (`src/controller/stm32_failsafe.cpp`, `GaggiuinoV3Outputs.h`, T-04), a task watchdog: loop, heater, thermocouple, ADC and pump tasks mark themselves alive and a top-priority supervisor reloads `IWatchdog` only while all marks are fresh (`src/controller/stm32_task_watchdog.cpp`, `ports/stm32/stm32_compat/src/gm_task_watchdog{,_logic}.h`, guarded marks in four peripheral task loops, T-05, L-147), bring-up diagnostics behind `GM_STM32_DIAG` (on in the env): a priority-0 task logs every task's stack margin, the heap, the main stack, ADC timing and the watchdog's mark gaps over USB CDC every 10 s and never waits for the host (`src/controller/stm32_diag.cpp`, `gm_diag{,_logic}.h`, T-06, L-148), and a log that never waits for the host either: `gm_log` and the diagnostics write through `gm_usb_try_write()`, which queues a line only if the whole line fits the USB queue (4 packets) and otherwise drops and counts it (`esp_compat.cpp`, `gm_usb_log{,_logic}.h`, T-17, L-149), and the T-07 cleanups: the UART OTA receiver is replaced by one that only refuses, with the same answers and no task, queue or buffers (`UartOtaReceiverStm32.cpp`, `UartOtaRefusal.h`, `scripts/stm32_sources.py`, L-150), an exact-typed `Wire1.begin` in the shim, and the `USB_*_STRING` flags the core reads, and a fault post-mortem (T-15, L-151, L-152): after the outputs are off every stop writes why it stopped (reason, IPSR, stacked PC/LR or caller, fault status registers, stalled task) into the RTC backup registers, `setup()` reads and clears it and the RCC reset flags, and a priority-0 task `postmortem` reports both each time a terminal opens the port (`src/controller/stm32_postmortem.cpp`, `gm_postmortem{,_logic}.h`); the 32 unused interrupt vectors are aliases of the stop; `-DGM_STM32_TEST_FAULT=1`/`=2` (off by default) faults on purpose for T-12, and a paced `S` status dump (T-18, L-153): the dump's lines go into a 2 KB backlog (`gm_log_burst_*`, `esp_compat.cpp`, `gm_log_backlog_logic.h`, two guarded calls in `GaggiMateController::handleSerialCommand`) and the loop task sends as many whole lines as the USB queue takes after each pass. Display: `GM_HEADLESS_*_PIN` flags in `HeadlessDriver.h`; `GM_OTA_RELEASE_URL`, `GM_OTA_DISPLAY_FIRMWARE`, `GM_OTA_DISPLAY_FILESYSTEM` (`WebUIPlugin.h`) and `GM_OTA_NO_CONTROLLER_UPDATE` (`GitHubOTA.h`) for the update path (T-02, L-145; the stock `display-headless-8m` binary is unchanged). |
-| Builds (2026-12-06) | `controller-stm32-blackpill` 157,012 B flash / 24,460 B RAM (with the T-04 fail-safe, the T-05 task watchdog, the T-06 diagnostics, the T-17 non-blocking log, the T-07 cleanups, the T-15 post-mortem and the T-18 paced dump; 26 warning lines, none of them ours); `controller` (stock) 735,153 B / 61,812 B; `display-headless-n16r8` 3,081,789 B / 83,124 B with the virtual scale (D-12), the real web UI (T-01; `web_ui.bin` 786,236 B, git-ignored, built with Node v26.13.1) and the fork update flags (T-02); `display-headless-8m` (stock) 3,074,077 B / 82,652 B with the real web UI. All SUCCESS. |
-| Tests | `python -m platformio test -e native` runs here since T-09 (2026-12-06; WinLibs GCC 16.2.0 from winget, its `bin` on the user PATH; `[env:native]` unchanged): **14 of 15 suites pass, 185 test cases, 0 failed**, about 18 s. That includes every suite first run by hand with zig: `test_board_check` (18 tests), `test_task_watchdog` (20, T-05), `test_diag_logic` (10, T-06), `test_usb_log_logic` (14, T-17), `test_uart_ota_refusal` (9, T-07), `test_postmortem_logic` (30, T-15) and `test_log_backlog` (8, T-18). `test_ota_loadtest` does not build on Windows (needs POSIX sockets, `arpa/inet.h`); it runs on Linux through `scripts/ota_testbench.sh`. Per-suite counts: LEDGER L-129. |
+| Builds (2026-12-06) | `controller-stm32-blackpill` 157,028 B flash / 24,460 B RAM with T-19 (157,012 B before; with the T-04 fail-safe, the T-05 task watchdog, the T-06 diagnostics, the T-17 non-blocking log, the T-07 cleanups, the T-15 post-mortem and the T-18 paced dump; 26 warning lines, none of them ours); `display` (stock, with the T-20 fix) 3,984,549 B / 97,016 B; `controller` (stock) 735,153 B / 61,812 B; `display-headless-n16r8` 3,081,789 B / 83,124 B with the virtual scale (D-12), the real web UI (T-01; `web_ui.bin` 786,236 B, git-ignored, built with Node v26.13.1) and the fork update flags (T-02); `display-headless-8m` (stock) 3,074,077 B / 82,652 B with the real web UI. All SUCCESS. |
+| Tests | `python -m platformio test -e native` runs here since T-09 (2026-12-06; WinLibs GCC 16.2.0 from winget, its `bin` on the user PATH; `[env:native]` unchanged): **14 of 15 suites pass, 185 test cases, 0 failed**, about 18 s. Re-run on 2026-12-06 after T-19 and T-20: **15 of 16 suites, 190 test cases, 0 failed** (T-19 added `test_thermocouple_filter`, 5 tests; T-20 has no host test). That includes every suite first run by hand with zig: `test_board_check` (18 tests), `test_task_watchdog` (20, T-05), `test_diag_logic` (10, T-06), `test_usb_log_logic` (14, T-17), `test_uart_ota_refusal` (9, T-07), `test_postmortem_logic` (30, T-15) and `test_log_backlog` (8, T-18). `test_ota_loadtest` does not build on Windows (needs POSIX sockets, `arpa/inet.h`); it runs on Linux through `scripts/ota_testbench.sh`. Per-suite counts: LEDGER L-129. |
 
 ## 3. Decisions in force
 
@@ -49,39 +51,53 @@ nothing has run on hardware, and the STM32 port's run-time behaviour is the main
 
 Details and mitigations: LEDGER section 9.
 
-1. **STM32 port run-time behaviour (R-16).** It compiles; nobody has run it. The fault paths
-   now drive the outputs off (T-04, built, not run), and a task watchdog checks the loop, heater,
-   thermocouple, ADC and pump tasks (T-05, built, not run), and a low-priority task logs stack, heap, ADC timing and
-   mark gaps for the bench (T-06, built, not run; STM32-PORT.md section 10), and no task waits for the USB host when it logs (T-17, built, not run), and every stop is reported with the reset cause after the restart (T-15, built, not run; STM32-PORT.md section 11).
-   Then stack sizes, ADC timing and the UART receive path need bench time. STM32-PORT.md
-   sections 6, 7 and 10.
-2. **Web UI updates (R-17).** Fixed in firmware by T-02 (L-145, built, not run): the
+1. **STM32 port run-time behaviour (R-16).** Runs on the owner's board, mains unplugged (T-12,
+   L-155): board check, idle stacks, heap (41 KB free) and ADC timing (500 SPS, 0 errors) are
+   recorded; both deliberate fault builds stopped, reset and reported as designed; a valve output
+   was seen driven off at a stop (T-13, L-157). Still open: behaviour under load (brew, steam,
+   pump and heater with mains, T-14), stack sizing after those paths have run, and the 1 or 2
+   ADC stalls of 10 ms or more that every boot shows before the controller is ready (R-03).
+2. **Mains (R-08, T-14).** Nothing has run with mains. The board carries mains and the firmware
+   controls a heater; PLAN section 3 and phase 6 set the rules. Before keeping a PC on USB while
+   mains is on, settle Q-06 (is the IRM-10-5 supply isolated). The ST-Link is wired to the
+   BlackPill and also powers it from the PC: decide with the owner whether it stays connected.
+3. **SD card (R-19, T-21).** The card in the module's breakout does not start in 1-bit SD_MMC
+   mode (`0x107`). The owner reports past cabling trouble; SPI mode is the software option.
+   Shot history is on the module's flash meanwhile.
+4. **Web UI updates (R-17).** Fixed in firmware by T-02 (L-145, built, not run): the
    module's update check follows the fork's releases, downloads
    `display-headless-n16r8-firmware.bin` and never offers a controller update. The fork has
    no release yet. T-03 added `scripts/release_fork.sh` (dry-run checked; steps and tag scheme
    in [RELEASES.md](RELEASES.md)); tagging and publishing the first release, proposed
-   `v2.0.0`, is the owner's call (Q-15). Until a release exists and is tried on the bench:
-   flash over USB only.
-3. **ADC chip (R-02).** The env builds for the ADS1015 the board was designed for. U4 is not
-   yet read (Q-01).
-4. **BlackPill clock (R-18, low).** The env assumes the WeAct board's 25 MHz crystal (L-139).
-   The owner's BlackPill came from the official Gaggiuino distribution, so this is likely
-   fine; check the crystal only if USB or the UART misbehave.
-5. **Module bench checks (R-19, R-20).** That GPIO17 is TX (swap two flags if not), and that
-   1-bit SD_MMC reads the SPI-wired SD breakout (if not, shot history stays on flash).
-6. **Rollback (R-21).** Back up the module's flash and keep the Gaggiuino files before the
-   first flash.
-7. **Mains (R-08).** The board carries mains and the firmware controls a heater.
+   `v2.0.0`, is the owner's call (Q-15, deferred). Until then: flash over USB only.
+5. **Rollback (R-21).** No backups were taken (the owner's choice, T-11). Rolling back means a
+   current Gaggiuino release on the BlackPill and reinstalling the module with the
+   third-party loader (L-135), as first done.
+6. **Upstream's link-loss behaviour.** On a link drop the module goes to Standby (heater off);
+   since T-20 it also ends a running brew. Heating resumes only when the owner selects Brew.
+
+Closed today: the ADC chip is an ADS1015 (R-02, Q-01), the crystal is 25 MHz (R-18), GPIO17 is
+the module's TX (R-20), the sensor is 12 bar (Q-11).
 
 ## 5. What to do next
 
-Every card that needs no machine is done. The next steps are T-10 and T-11, with the owner at
-the machine; [AT-THE-MACHINE.md](AT-THE-MACHINE.md) is the owner's checklist for them.
+T-01 to T-13 and T-15 to T-20 are done (T-11 skipped by the owner, T-16 paused). Take the next
+card from [TASKS.md](TASKS.md) and follow its protocol: one card per session.
 
-Take the next card from [TASKS.md](TASKS.md) and follow its protocol: one card per session.
-T-16 (paused) is the only card that needs no machine; T-10 needs the
-owner at the machine and can start now. The bring-up cards (T-12 to T-14) wait for the machine facts (T-10) and
-the backups (T-11); T-04 to T-07, T-15, T-17 and T-18 are done.
+1. **T-14, mains tests, staged.** The owner runs PLAN phase 6 step by step; the agent prepares
+   the checklist, keeps the controller log running (`scripts/bench/stm32_log.py`) and records
+   results. Read PLAN section 3 first, settle Q-06 and the ST-Link question (section 4, item 2)
+   with the owner before mains goes on, and recheck the startup ADC stalls and the stacks under
+   load. The first pump run is also the first real test of the pressure sensor (0.00 bar so far
+   is clamped).
+2. **T-21, SD card.** Owner checks the breakout's wiring first; then SPI mode behind a flag in
+   `env:display-headless-n16r8` only.
+3. After T-14: size the STM32 stacks from the `[diag]` maxima (R-16, STM32-PORT.md section 10),
+   and decide on a first fork release (Q-15).
+
+The owner works hands-on and prefers that agents work facts out from docs, source and the
+owner's own GitHub issue before asking them to inspect hardware, and that every step says up
+front what to connect where.
 
 ## 6. Rules for whoever continues
 
@@ -165,13 +181,34 @@ The BlackPill clock facts (L-139) are in the STM32 core under
 - Python on this Windows console defaulted to cp1252 and crashed on some characters in fetched
   HTML. Use `sys.stdout.reconfigure(encoding="utf-8")`; `python -I` ignores
   `PYTHONIOENCODING`.
-- Actions are enabled on the fork. Pushing the branch starts `ota-testbench.yml` and `check.yml`
-  there, and pushing a `v*` tag also starts upstream's `build.yml`, which needs secrets the fork
-  lacks and is expected to fail (RELEASES.md section 4, proposed card T-16).
+- Actions are off for the whole fork since 2026-12-06 (T-16, paused), so pushing starts no
+  workflow. If they are turned back on, a pushed `v*` tag would start upstream's `build.yml`,
+  which needs secrets the fork lacks (RELEASES.md section 4).
+
+Bench (the owner's Windows PC, 2026-12-06):
+
+- **BlackPill flashing** goes over the owner's ST-Link clone (V2, `0483:3748`) with
+  `upload_protocol = stlink`. Windows needed the WinUSB driver on it, installed by the owner with
+  Zadig. With the BlackPill's USB-C also plugged in, the ST-Link's 3.3 V wire should be off.
+- **Plug the BlackPill's USB-C straight into the PC.** Through a USB hub, Windows once failed to
+  re-detect it after a watchdog reset (code 43) until it was replugged (L-155).
+- The controller logs on its USB-C port (COM4 here) only while a host holds DTR. Each boot
+  waits about 5 s, then runs the hardware check; the `[boot]` report comes when the port opens.
+- **Module flashing** goes over its CH343 port (COM3 here, also its log at 115200). PlatformIO's
+  esptool 4.9.0 fails to start without the `intelhex` Python package, which is not installed
+  in this PC's Python; T-13 used a stand-in module on `PYTHONPATH`. Ask the owner before
+  installing it (`python -m pip install intelhex`). Always pass `--upload-port COM3`, or
+  PlatformIO may pick the BlackPill's port.
+- A COM port, and the ST-Link, serve one program at a time: stop a log reader before flashing
+  or resetting through that port, and never run two OpenOCD sessions or two PlatformIO builds in
+  the same tree at once (two sessions building into `.pio/build` together made builds fail).
+- After a `PLATFORMIO_BUILD_FLAGS` change the next build recompiles everything. Unset the
+  variable after a test-fault build, and check `arm-none-eabi-nm ... | grep gm_test_fault_poll`
+  finds nothing in the image you leave on the board.
 - `python -m platformio test -e native` needs `gcc`/`g++` on PATH. Here they come from WinLibs (winget
   `BrechtSanders.WinLibs.POSIX.UCRT`, T-09), and its `bin` is on the user PATH, so a shell opened before the install does not see it:
   in Git Bash, `export PATH="$LOCALAPPDATA/Microsoft/WinGet/Packages/BrechtSanders.WinLibs.POSIX.UCRT_Microsoft.Winget.Source_8wekyb3d8bbwe/mingw64/bin:$PATH"`.
-  `test_ota_loadtest` cannot build on Windows (POSIX sockets); run `python -m platformio test -e native -i test_ota_loadtest` there (exit 0, 185 cases).
+  `test_ota_loadtest` cannot build on Windows (POSIX sockets); run `python -m platformio test -e native -i test_ota_loadtest` there (exit 0, 190 cases since T-19).
 - `core.autocrlf` is `true` on this machine. The repo's `.editorconfig` wants LF. Git
   normalises on commit, but check the diff for stray line-ending changes.
 - `docs.gaggimate.eu/docs/sourcing` is a 404; the pages are `sourcing-pcb`, `pinout`,
@@ -184,7 +221,8 @@ The BlackPill clock facts (L-139) are in the STM32 core under
 | BlackPill | STM32F411 dev board with two 1x20 headers (WeAct design; clones exist). The V3 board sockets one. |
 | Headless | GaggiMate's display firmware without a screen: Wi-Fi, web UI, profiles. Gaggiuino has its own, incompatible headless firmware. |
 | J1 | The board's 4-pin UART connector (5 V, RX, TX, GND), once for the Nextion, now for the headless module. |
-| DFU | The STM32's ROM USB bootloader (BOOT0 held at reset). |
+| DFU | The STM32's ROM USB bootloader (BOOT0 held at reset). Not used on this machine: the owner has an ST-Link. |
+| ST-Link, SWD | ST's debug probe and the two-wire debug port it drives; used to flash the BlackPill and to read its registers while it runs. |
 | ZC | Zero-cross detector. Gives the firmware the mains phase for pump dimming. |
 | PSM | Pulse skip modulation, the library used to dim a vibration pump with a triac. |
 | SSR | Solid-state relay (heater, valve). |
@@ -209,7 +247,8 @@ The BlackPill clock facts (L-139) are in the STM32 core under
 | `HANDOVER.md` | This file |
 | `PLAN.md` | Phases with gates, rollback |
 | `TASKS.md` | The agent work queue: one card per session, with the protocol every agent follows |
-| `AT-THE-MACHINE.md` | The owner's checklist for the sessions at the machine (T-10, T-11, then T-12) |
+| `AT-THE-MACHINE.md` | The owner's checklist for the first sessions at the machine (T-10 to T-12); its status note says what was done |
+| `scripts/bench/` | Bench tools: controller and module log readers, a module reset hold, a log waiter, an SWD output watcher (README inside) |
 | `LEDGER.md` | Facts with sources and status, pin map, risks, decisions, open questions |
 | `RELEASES.md` | How the module finds updates on the fork, the proposed tag scheme (T-02), and how to publish a fork release with `scripts/release_fork.sh` (T-03) |
 | `STM32-PORT.md` | The controller build for the BlackPill: what it took, what is stubbed, run-time risks, review |
