@@ -42,8 +42,8 @@ As of 2026-12-06.
 | T-02 | Point web UI updates at the fork; no controller updates | agent | none | done |
 | T-03 | Release pipeline on the fork | agent, owner approves publishing | T-02 | done (publishing waits for the owner) |
 | T-04 | Force outputs off in the STM32 fault paths | agent | none | done |
-| T-05 | Watchdog that checks the control tasks | agent | T-04 | ready after T-04 |
-| T-06 | Bring-up diagnostics: stacks, heap, ADC timing | agent | T-05 | ready after T-05 |
+| T-05 | Watchdog that checks the control tasks | agent | T-04 | done |
+| T-06 | Bring-up diagnostics: stacks, heap, ADC timing | agent | T-05 | ready |
 | T-07 | Small STM32 cleanups | agent | T-06 | optional |
 | T-08 | Scale-less shots from the pump flow estimate | agent | none | done |
 | T-09 | Run the native tests through PlatformIO | agent | none | optional |
@@ -159,6 +159,15 @@ all touch the STM32 start-up code: run them one after another.
 - **Done when:** builds; host tests (if any) pass with the method in LEDGER L-129; STM32-PORT.md
   sections 5 and 7 and R-16 updated.
 - **Out of scope:** changing the control code's timing.
+- **Result (2026-12-06):** done, built, **not run on hardware**. Loop, heater, thermocouple, ADC and pump tasks
+  each call `gm_task_alive()` once per pass (a tick read and one 32-bit store, under `GM_PLATFORM_STM32`); a
+  supervisor task at the top priority (`src/controller/stm32_task_watchdog.cpp`) checks the marks every 100 ms with
+  the pure rules in `ports/stm32/stm32_compat/src/gm_task_watchdog_logic.h` and is now the only one that reloads
+  `IWatchdog` (2 s nominal, started in `setup()`). Timeouts 2, 2, 1, 2 and 1 s; start-up gets 15 s, then a task that
+  has not marked yet gets its own timeout. A stale mark calls the T-04 stop at once (`GM_FAULT_TASK_STALL`, task in
+  `gm_stalled_task`). Host tests: 20 pass, 8 mutations of the rules each caught (L-147). STM32 153,716 B / 23,196 B;
+  stock `controller` 735,153 B / 61,812 B; `display-headless-n16r8` unchanged. New trade: an ADC that does not answer
+  at boot now ends in a stop and reset instead of running without pressure (L-147).
 
 ### T-06 Bring-up diagnostics: stacks, heap, ADC timing
 

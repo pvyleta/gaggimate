@@ -22,6 +22,7 @@
 #define GM_FAULT_NMI 8u
 #define GM_FAULT_ERROR_HANDLER 9u // the core's Error_Handler() or _Error_Handler(), e.g. a clock that does not start
 #define GM_FAULT_EXIT 10u         // _exit(): abort(), assert(), std::terminate, a pure virtual call
+#define GM_FAULT_TASK_STALL 11u   // the task watchdog found a stale mark; which task: gm_stalled_task (stm32_task_watchdog.cpp)
 
 #ifdef __cplusplus
 extern "C" {

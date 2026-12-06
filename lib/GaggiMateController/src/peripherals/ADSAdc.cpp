@@ -1,5 +1,8 @@
 #include "ADSAdc.h"
 #include "Wire.h"
+#ifdef GM_PLATFORM_STM32
+#include <gm_task_watchdog.h> // STM32 port: this task marks itself alive for the task watchdog
+#endif
 
 ADSAdc::ADSAdc(uint8_t sda_pin, uint8_t scl_pin, AdcRates rates, SemaphoreHandle_t sharedBusMutex)
     : _sharedBusMutex(sharedBusMutex), _sda_pin(sda_pin), _scl_pin(scl_pin), _rates(rates), taskHandle(nullptr) {}
@@ -141,5 +144,8 @@ void ADSAdc::registerCallback(ads_callback_t callback) { _callback = callback; }
     while (true) {
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
         sensor->loop();
+#ifdef GM_PLATFORM_STM32
+        gm_task_alive(task_watchdog::TASK_ADC);
+#endif
     }
 }

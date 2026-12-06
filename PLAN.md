@@ -120,7 +120,8 @@ Gate: Q-01 and Q-13 answered.
   phase 4**:
   - [x] force heater, pump, valve and SSR2 off in the fault paths (T-04, 2026-12-06, L-143;
     not run on the chip);
-  - [ ] a watchdog that checks the control tasks, not just the loop (T-05);
+  - [x] a watchdog that checks the control tasks, not just the loop (T-05, 2026-12-06, L-147;
+    not run on the chip);
   - [ ] stack, heap and ADC timing logging for phase 4 (T-06);
   - [ ] optional: drop the dead UART OTA receiver and fix two build nits (T-07).
 - [x] A: Weight targets without a scale from the pump flow estimate: the virtual scale is

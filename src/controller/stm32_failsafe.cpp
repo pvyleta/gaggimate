@@ -11,8 +11,9 @@
 //
 // The stop touches no heap, no kernel and no Arduino API, since any of them may be what failed. It writes the GPIO
 // registers directly, with the pins from GAGGIUINO_V3_OUTPUTS (GaggiuinoV3Outputs.h) and the core's own pin table, both in
-// flash. It does not feed the watchdog: once IWatchdog runs (main.cpp), the chip resets within its timeout and boots with
-// the outputs off again. Before that (a fault in static constructors, or a clock that does not start) it stays stopped.
+// flash. It does not feed the watchdog: once IWatchdog runs (started in setup(), stm32_task_watchdog.cpp), the chip resets
+// within its timeout and boots with the outputs off again. Before that (a fault in static constructors, or a clock that does
+// not start) it stays stopped. The task watchdog also ends here when a control task stops marking itself alive.
 #ifdef GM_PLATFORM_STM32
 
 #include <Arduino.h>
