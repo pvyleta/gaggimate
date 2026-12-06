@@ -90,7 +90,7 @@ from the repo.
   virtual scale and the real web UI (786,236 B bundle) (L-135, L-141, L-144, rebuilt
   2026-12-06 by T-01; 2,294,425 B with the empty stub).
 - [x] A: ADS1015 patch (D-07), fixed board selection with a hardware check (D-08, L-128,
-  L-129), 18 host tests for the check (run with a substitute compiler, not `pio test`).
+  L-129), 18 host tests for the check (run through `pio test -e native` since T-09).
 
 ### Phase 1: Look at the machine (no flashing, no power) — T-10
 
@@ -137,7 +137,8 @@ Gate: Q-01 and Q-13 answered.
     and no task waits (T-18, 2026-12-06, L-153; not run on the chip).
 - [x] A: Weight targets without a scale from the pump flow estimate: the virtual scale is
   enabled in the module's build (T-08, L-141, D-12).
-- [ ] A: Optional: run `pio test -e native` with a host compiler (T-09).
+- [x] A: Optional: run `pio test -e native` with a host compiler (T-09, 2026-12-06, L-129): WinLibs GCC 16.2.0 from
+  winget; 14 of 15 suites pass (185 test cases); `test_ota_loadtest` needs POSIX sockets and does not build on Windows.
 
 Gate: T-01, T-02, T-04 to T-07 and T-17 done; both builds rebuilt; stock `controller` still
 735,153 B.

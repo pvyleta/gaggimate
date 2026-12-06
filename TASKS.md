@@ -46,7 +46,7 @@ As of 2026-12-06.
 | T-06 | Bring-up diagnostics: stacks, heap, ADC timing | agent | T-05 | done |
 | T-07 | Small STM32 cleanups | agent | T-06 | done |
 | T-08 | Scale-less shots from the pump flow estimate | agent | none | done |
-| T-09 | Run the native tests through PlatformIO | agent | none | optional |
+| T-09 | Run the native tests through PlatformIO | agent | none | done |
 | T-10 | Read the machine facts | agent, owner at the machine | none | ready |
 | T-11 | Back up both boards | agent, owner at the machine | T-10 | ready after T-10 |
 | T-12 | Controller bring-up, mains unplugged | agent, owner at the machine | T-04, T-05, T-06, T-10, T-11 | blocked |
@@ -242,6 +242,16 @@ all touch the STM32 start-up code: run them one after another.
   system-wide.
 - **Done when:** results recorded in L-129 and HANDOVER section 2; failures listed, not fixed
   (fixes become new cards).
+- **Result (2026-12-06):** done; no failure, so no new card. The owner approved a system-wide host compiler: `winget install
+  BrechtSanders.WinLibs.POSIX.UCRT` (GCC 16.2.0, MinGW-w64, UCRT, POSIX threads; `g++` and `gcc` in
+  `%LOCALAPPDATA%\Microsoft\WinGet\Packages\BrechtSanders.WinLibs.POSIX.UCRT_Microsoft.Winget.Source_8wekyb3d8bbwe\mingw64\bin`, added to the **user** PATH, so only new shells see it). `[env:native]` is unchanged.
+  `python -m platformio test -e native` (PlatformIO Core 6.2.0, `PYTHONUTF8=1`, about 18 s): **14 of 15 suites pass, 185 test
+  cases, 0 failed**; all seven suites that were compiled by hand with zig pass (`test_board_check` 18, `test_task_watchdog` 20,
+  `test_diag_logic` 10, `test_usb_log_logic` 14, `test_uart_ota_refusal` 9, `test_postmortem_logic` 30, `test_log_backlog` 8),
+  and so do `test_autotune_simc` 5, `test_button_handler` 13, `test_heater_coordinator` 29, `test_ota_download` 23,
+  `test_puckflow_latch` 2, `test_shot_log_layout` 1 and `test_simple_pid_rate` 3. **Not runnable on Windows:**
+  `test_ota_loadtest` fails to build (`arpa/inet.h` missing: it needs POSIX sockets); it runs on Linux through
+  `scripts/ota_testbench.sh` (`ota-testbench.yml`, off on the fork). Not a defect, so not a card. Details in LEDGER L-129.
 
 ### T-10 Read the machine facts (owner at the machine)
 
