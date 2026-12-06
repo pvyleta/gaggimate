@@ -5,6 +5,8 @@
 2. Force-include ports/stm32/stm32_compat/src/esp_compat.h into the project's own C++ sources only (src/controller, lib/*
    and the shim itself),
    not into the Arduino core or third-party libraries, which neither need it nor can see the headers it pulls in.
+3. Rename the fault handlers of the STM32duino FreeRTOS library out of the way, so src/controller/stm32_failsafe.cpp
+   supplies them.
 """
 
 Import("env")  # noqa: F821
@@ -20,6 +22,18 @@ for pattern in (
     "*/NanoPbComm/src/uart/UartOtaSender.cpp",
 ):
     env.AddBuildMiddleware(skip_node, pattern)  # noqa: F821
+
+
+def rename_freertos_fault_handlers(lib_env, node):
+    # STM32FreeRTOS.c defines these three as strong symbols that blink LED_BUILTIN with the outputs left as they were.
+    # The library is linked as objects, not an archive, so a second definition would not link. Renamed, its copies are
+    # unreferenced and dropped by --gc-sections; the file's other functions (idle and tick hooks) are kept.
+    renames = ["-D%s=stm32freertos_unused_%s" % (name, name)
+               for name in ("HardFault_Handler", "BusFault_Handler", "UsageFault_Handler")]
+    return lib_env.Object(node, CCFLAGS=lib_env["CCFLAGS"] + renames)
+
+
+env.AddBuildMiddleware(rename_freertos_fault_handlers, "*/STM32duino FreeRTOS/src/STM32FreeRTOS.c")  # noqa: F821
 
 
 def force_include(lib_env, node):

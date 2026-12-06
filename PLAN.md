@@ -79,8 +79,8 @@ from the repo.
   `python -m platformio` (not on PATH).
 - [x] A: Baseline builds: stock `controller` 735,153 B flash, 61,812 B RAM; stock
   `display-headless-8m` 2,283,173 B, 82,652 B.
-- [x] A: `env:controller-stm32-blackpill` builds: 153,860 B of 524,288 B flash, 23,164 B of
-  131,072 B RAM (L-137, rebuilt 2026-12-06).
+- [x] A: `env:controller-stm32-blackpill` builds: 153,404 B of 524,288 B flash, 23,172 B of
+  131,072 B RAM (L-137, rebuilt 2026-12-06 with the T-04 fail-safe).
 - [x] A: `env:display-headless-n16r8` builds: 2,294,425 B flash, 83,124 B RAM with the
   virtual scale, without the real web UI (L-135, L-141, rebuilt 2026-12-06).
 - [x] A: ADS1015 patch (D-07), fixed board selection with a hardware check (D-08, L-128,
@@ -111,10 +111,11 @@ Gate: Q-01 and Q-13 answered.
   at the STM32 (T-02), then a way to publish fork releases (T-03).
 - [ ] A: Code the STM32 port still owes (STM32-PORT.md section 7, R-16). Needed **before
   phase 4**:
-  - force heater, pump, valve and SSR2 off in the fault paths (T-04);
-  - a watchdog that checks the control tasks, not just the loop (T-05);
-  - stack, heap and ADC timing logging for phase 4 (T-06);
-  - optional: drop the dead UART OTA receiver and fix two build nits (T-07).
+  - [x] force heater, pump, valve and SSR2 off in the fault paths (T-04, 2026-12-06, L-143;
+    not run on the chip);
+  - [ ] a watchdog that checks the control tasks, not just the loop (T-05);
+  - [ ] stack, heap and ADC timing logging for phase 4 (T-06);
+  - [ ] optional: drop the dead UART OTA receiver and fix two build nits (T-07).
 - [x] A: Weight targets without a scale from the pump flow estimate: the virtual scale is
   enabled in the module's build (T-08, L-141, D-12).
 - [ ] A: Optional: run `pio test -e native` with a host compiler (T-09).

@@ -1,0 +1,100 @@
+// STM32 port: every fault path drives the outputs that switch loads (heater, SSR2, pump, valve) to their off level before
+// it stops. Untested on hardware.
+//
+// Entry points, all ending in gm_failsafe_stop():
+// - the Cortex-M fault exceptions and NMI (vector names below);
+// - the core's Error_Handler() and _Error_Handler() (redirected in ports/stm32/stm32_compat/src/hal_conf_extra.h);
+// - a failed configASSERT and the FreeRTOS stack-overflow and malloc-failed hooks (STM32FreeRTOSConfig.h there);
+// - _exit(), where newlib's abort() ends.
+// Before this, the core and the FreeRTOS library looped or blinked there with every output at its last level until the
+// watchdog reset the chip, if it had been started.
+//
+// The stop touches no heap, no kernel and no Arduino API, since any of them may be what failed. It writes the GPIO
+// registers directly, with the pins from GAGGIUINO_V3_OUTPUTS (GaggiuinoV3Outputs.h) and the core's own pin table, both in
+// flash. It does not feed the watchdog: once IWatchdog runs (main.cpp), the chip resets within its timeout and boots with
+// the outputs off again. Before that (a fault in static constructors, or a clock that does not start) it stays stopped.
+#ifdef GM_PLATFORM_STM32
+
+#include <Arduino.h>
+#include <GaggiuinoV3Outputs.h>
+#include <gm_failsafe.h>
+
+namespace {
+
+// GPIO ports on the F4 sit 0x400 apart from GPIOA, in port order, and their clock enables are consecutive bits from
+// GPIOAEN. That lets a port index from the core's pin table become a register address without the core's GPIOPort_list,
+// which lives in RAM.
+constexpr uint32_t kGpioStride = GPIOB_BASE - GPIOA_BASE;
+static_assert(kGpioStride == 0x400u && GPIOC_BASE == GPIOA_BASE + 2u * kGpioStride &&
+                  GPIOH_BASE == GPIOA_BASE + 7u * kGpioStride,
+              "GPIO port addresses are not GPIOA + index * 0x400 on this chip");
+static_assert(RCC_AHB1ENR_GPIOCEN == (RCC_AHB1ENR_GPIOAEN << 2) && RCC_AHB1ENR_GPIOHEN == (RCC_AHB1ENR_GPIOAEN << 7),
+              "GPIO clock enables are not consecutive bits on this chip");
+
+void driveOutputsOff() {
+    for (const GaggiuinoV3Output &out : GAGGIUINO_V3_OUTPUTS) {
+        // The same lookup digitalWrite() uses, so this is the pin the controller drives. digitalPin[] is const, in flash.
+        const PinName name = digitalPinToPinName(out.pin);
+        const uint32_t port = STM_PORT(name);
+        if (name == NC || port > 7u)
+            continue;
+        const uint32_t bit = STM_PIN(name);
+        GPIO_TypeDef *const gpio = reinterpret_cast<GPIO_TypeDef *>(GPIOA_BASE + port * kGpioStride);
+
+        // A fault before setup() can find the port clock still off, and then the writes below would be lost.
+        RCC->AHB1ENR |= RCC_AHB1ENR_GPIOAEN << port;
+        (void)RCC->AHB1ENR; // read back: the port answers two cycles after its clock is enabled
+        // Output data first, then push-pull, then output mode, so the pin never drives the on level. The mode write also
+        // takes the pin back from a timer or from JTAG (PA15 is JTDI after reset), where the data register has no effect.
+        gpio->BSRR = out.onLevel ? (1u << (bit + 16u)) : (1u << bit); // upper half resets the pin, lower half sets it
+        gpio->OTYPER &= ~(1u << bit);
+        gpio->MODER = (gpio->MODER & ~(3u << (2u * bit))) | (1u << (2u * bit));
+    }
+}
+
+} // namespace
+
+// For a debugger: which entry stopped the controller (GM_FAULT_* in gm_failsafe.h). Zeroed again by the reset.
+extern "C" {
+volatile uint32_t gm_fault_reason = 0;
+}
+
+// noinline: one copy, which every entry below tail-calls.
+extern "C" [[noreturn]] __attribute__((noinline)) void gm_failsafe_stop(uint32_t reason) {
+    __disable_irq(); // nothing may run after this: the zero-cross interrupt would switch the pump back on
+    driveOutputsOff();
+    gm_fault_reason = reason;
+    for (;;)
+        driveOutputsOff(); // no watchdog reload
+}
+
+// Exceptions: start the main stack again at its top, so a handler entered with a damaged or exhausted stack has room, then
+// stop. Nothing returns, so what was on the stack no longer matters. The STM32duino FreeRTOS library also defines
+// HardFault_Handler, BusFault_Handler and UsageFault_Handler (blinking LED_BUILTIN); scripts/stm32_sources.py renames its
+// copies so these are the ones the vector table gets. MemManage_Handler and NMI_Handler replace the startup file's weak
+// aliases of its Default_Handler loop. A naked function may only hold basic asm, so the reason is passed by a small C
+// function that the vector branches to.
+#define GM_FAULT_VECTOR(handler, reason)                                                                                         \
+    extern "C" [[noreturn]] void handler##_stop(void) { gm_failsafe_stop(reason); }                                              \
+    extern "C" __attribute__((naked)) void handler(void) {                                                                       \
+        __asm volatile("ldr r0, =_estack\n\t"                                                                                    \
+                       "msr msp, r0\n\t"                                                                                         \
+                       "b " #handler "_stop\n\t"                                                                                 \
+                       ".ltorg");                                                                                                \
+    }
+
+GM_FAULT_VECTOR(HardFault_Handler, GM_FAULT_HARD)
+GM_FAULT_VECTOR(MemManage_Handler, GM_FAULT_MEMMANAGE)
+GM_FAULT_VECTOR(BusFault_Handler, GM_FAULT_BUS)
+GM_FAULT_VECTOR(UsageFault_Handler, GM_FAULT_USAGE)
+GM_FAULT_VECTOR(NMI_Handler, GM_FAULT_NMI)
+
+// FreeRTOS hooks, enabled in ports/stm32/stm32_compat/src/STM32FreeRTOSConfig.h.
+extern "C" void vApplicationStackOverflowHook(TaskHandle_t, char *) { gm_failsafe_stop(GM_FAULT_STACK_OVERFLOW); }
+extern "C" void vApplicationMallocFailedHook(void) { gm_failsafe_stop(GM_FAULT_MALLOC); }
+
+// newlib's abort() calls _exit(), and assert(), std::terminate and a pure virtual call end in abort(). The core's weak
+// _exit() loops with the outputs as they were.
+extern "C" [[noreturn]] void _exit(int) { gm_failsafe_stop(GM_FAULT_EXIT); }
+
+#endif // GM_PLATFORM_STM32

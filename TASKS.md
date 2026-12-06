@@ -41,7 +41,7 @@ As of 2026-12-06.
 | T-01 | Build the real web UI into the headless firmware | agent | none | ready |
 | T-02 | Point web UI updates at the fork; no controller updates | agent | none | ready |
 | T-03 | Release pipeline on the fork | agent, owner approves publishing | T-02 | ready after T-02 |
-| T-04 | Force outputs off in the STM32 fault paths | agent | none | ready |
+| T-04 | Force outputs off in the STM32 fault paths | agent | none | done |
 | T-05 | Watchdog that checks the control tasks | agent | T-04 | ready after T-04 |
 | T-06 | Bring-up diagnostics: stacks, heap, ADC timing | agent | T-05 | ready after T-05 |
 | T-07 | Small STM32 cleanups | agent | T-06 | optional |
@@ -52,6 +52,7 @@ As of 2026-12-06.
 | T-12 | Controller bring-up, mains unplugged | agent, owner at the machine | T-04, T-05, T-06, T-10, T-11 | blocked |
 | T-13 | Display link bring-up, mains unplugged | agent, owner at the machine | T-01, T-02, T-11, T-12 | blocked |
 | T-14 | Mains tests, staged | owner, agent assists | T-12, T-13 | blocked |
+| T-15 | Fault post-mortem across the reset; unused interrupt vectors | agent | T-06 | proposed |
 
 T-01, T-02, T-04, T-09 and T-10 touch different files and can run in parallel. T-04 to T-07
 all touch the STM32 start-up code: run them one after another.
@@ -134,6 +135,12 @@ all touch the STM32 start-up code: run them one after another.
 - **Done when:** builds; the map file shows the new handlers replacing the core's weak ones;
   STM32-PORT.md section 7 finding 3 and R-16 updated. Not run on hardware (say so).
 - **Out of scope:** the task watchdog (T-05).
+- **Result (2026-12-06):** done, built, **not run on hardware**. Every listed path, plus `_exit()`
+  where `abort()` ends, calls `gm_failsafe_stop()` (`src/controller/stm32_failsafe.cpp`) with the
+  pins from `GaggiuinoV3Outputs.h`; stack-overflow check 2 and the malloc-failed hook are now on.
+  Three of the replaced handlers were the FreeRTOS library's strong ones, not the core's weak
+  ones (L-142). STM32 153,404 B / 23,172 B; stock `controller` 735,153 B / 61,812 B;
+  `display-headless-n16r8` unchanged (L-143). Unused interrupt vectors are not covered (T-15).
 
 ### T-05 Watchdog that checks the control tasks
 
@@ -252,3 +259,18 @@ all touch the STM32 start-up code: run them one after another.
   new card.
 - **Done when:** the PLAN phase 6 gate holds; PSM tuning (if any) and the virtual-scale
   error are recorded; HANDOVER says the machine runs GaggiMate.
+
+### T-15 Fault post-mortem across the reset; unused interrupt vectors (proposed)
+
+- **Read:** STM32-PORT.md sections 6 and 7 (finding 3); LEDGER L-142, L-143;
+  `src/controller/stm32_failsafe.cpp`.
+- **Do:** (1) In `gm_failsafe_stop()`, after the outputs are off, keep the reason (for
+  exceptions also the stacked PC and LR and the fault status registers) where it survives a
+  watchdog reset without heap or kernel, for example an RTC backup register, and log it with
+  the RCC reset flags at the next boot over USB CDC. Today the reason is lost at the reset, so
+  a fault during T-12 shows only as a restart. (2) Decide whether to point the unused interrupt
+  vectors at the fail-safe (each is a weak alias of the startup file's `Default_Handler`, so
+  each needs its own definition) or record why not.
+- **Done when:** builds; the outputs are still driven off before anything else in the stop;
+  T-12 has a way to trigger one fault on purpose (a build flag, off by default); STM32-PORT.md
+  updated.

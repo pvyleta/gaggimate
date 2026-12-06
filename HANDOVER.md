@@ -28,8 +28,8 @@ nothing has run on hardware, and the STM32 port's run-time behaviour is the main
 | Commits | Agents commit one card at a time (TASKS.md protocol). Nobody pushes unless the owner asks. |
 | Shelved branches | Local only: `shelved/redpill-adapter` (`d3f1058`) and `shelved/square-display` (`3366b74`). See SHELVED.md. |
 | Other branches | `gaggiuino-v3-port` (= `shelved/square-display`, checked out in the worktree `.worktrees/display`); `origin/gaggiuino-v3-port` is at `d3f1058`. `master` = upstream `459b16f`. |
-| Firmware changes | All behind build flags; the stock `controller` binary is byte-identical to the baseline (735,153 B). Controller: `GAGGIUINO_V3_STM32` in `ControllerConfig.h`, fixed board selection with a hardware check (`detectBoard()`, `GaggiuinoV3Check.cpp`, `BoardCheck.h`), ADS1015 option in `ADSAdc` (`-DGM_ADC_ADS1015`), the shim library `ports/stm32/stm32_compat`, `scripts/stm32_sources.py`, a FreeRTOS start-up in `src/controller/main.cpp`. Display: `GM_HEADLESS_*_PIN` flags in `HeadlessDriver.h`. |
-| Builds (2026-12-06) | `controller-stm32-blackpill` 153,860 B flash / 23,164 B RAM; `controller` (stock) 735,153 B / 61,812 B; `display-headless-n16r8` 2,294,425 B / 83,124 B with the virtual scale (D-12), still with the empty web UI stub. All SUCCESS. |
+| Firmware changes | All behind build flags; the stock `controller` binary is byte-identical to the baseline (735,153 B). Controller: `GAGGIUINO_V3_STM32` in `ControllerConfig.h`, fixed board selection with a hardware check (`detectBoard()`, `GaggiuinoV3Check.cpp`, `BoardCheck.h`), ADS1015 option in `ADSAdc` (`-DGM_ADC_ADS1015`), the shim library `ports/stm32/stm32_compat`, `scripts/stm32_sources.py`, a FreeRTOS start-up in `src/controller/main.cpp`, a fail-safe that drives the outputs off in every fault path (`src/controller/stm32_failsafe.cpp`, `GaggiuinoV3Outputs.h`, T-04). Display: `GM_HEADLESS_*_PIN` flags in `HeadlessDriver.h`. |
+| Builds (2026-12-06) | `controller-stm32-blackpill` 153,404 B flash / 23,172 B RAM (with the T-04 fail-safe); `controller` (stock) 735,153 B / 61,812 B; `display-headless-n16r8` 2,294,425 B / 83,124 B with the virtual scale (D-12), still with the empty web UI stub. All SUCCESS. |
 | Tests | `pio test -e native` cannot run here (no host `gcc`/`g++`). The suites were compiled with a scratchpad `ziglang` compiler instead: `test_board_check` (18 tests) and 7 of 8 older suites pass; `test_ota_loadtest` needs POSIX sockets. |
 
 ## 3. Decisions in force
@@ -49,8 +49,9 @@ nothing has run on hardware, and the STM32 port's run-time behaviour is the main
 
 Details and mitigations: LEDGER section 9.
 
-1. **STM32 port run-time behaviour (R-16).** It compiles; nobody has run it. Owed code before
-   mains: outputs forced low in the fault paths, a watchdog that checks the control tasks.
+1. **STM32 port run-time behaviour (R-16).** It compiles; nobody has run it. The fault paths
+   now drive the outputs off (T-04, built, not run). Owed code before mains: a watchdog that
+   checks the control tasks (T-05).
    Then stack sizes, ADC timing and the UART receive path need bench time. STM32-PORT.md
    sections 6 and 7.
 2. **Web UI updates (R-17).** Starting an update from the web UI would flash the stock

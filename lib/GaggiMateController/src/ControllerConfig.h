@@ -313,16 +313,17 @@ const ControllerConfig GM_MAX_REV10 = {.name = "GaggiMate Max Rev 1.x",
 #ifndef GM_PLATFORM_STM32
 #error "GAGGIUINO_V3 is the STM32 BlackPill build: use env:controller-stm32-blackpill"
 #endif
+#include "GaggiuinoV3Outputs.h" // heater, SSR2, pump and valve pins, shared with the STM32 fail-safe
 const ControllerConfig GAGGIUINO_V3_STM32 = {.name = "Gaggiuino PCB v3 (STM32F411 BlackPill)",
                                              .autodetectValue = 7, // unused, this build skips detection
-                                             .heaterPin = PA15,    // J9 SSR1
-                                             .altPin = PA8,        // J9 SSR2
-                                             .altOn = 1,
-                                             .pumpPin = PA1,       // optotriac and triac
-                                             .pumpSensePin = PA0,  // zero-cross, EXTI0
-                                             .pumpOn = 1,
-                                             .valvePin = PC13, // valve SSR
-                                             .valveOn = 1,
+                                             .heaterPin = GAGGIUINO_V3_HEATER.pin,
+                                             .altPin = GAGGIUINO_V3_ALT.pin,
+                                             .altOn = GAGGIUINO_V3_ALT.onLevel,
+                                             .pumpPin = GAGGIUINO_V3_PUMP.pin,
+                                             .pumpSensePin = PA0, // zero-cross, EXTI0
+                                             .pumpOn = GAGGIUINO_V3_PUMP.onLevel,
+                                             .valvePin = GAGGIUINO_V3_VALVE.pin,
+                                             .valveOn = GAGGIUINO_V3_VALVE.onLevel,
                                              .pressureScl = PB6, // I2C1
                                              .pressureSda = PB7,
                                              .maxSckPin = PA5,

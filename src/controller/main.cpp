@@ -25,12 +25,11 @@ static void controllerTask(void *) {
 }
 
 void setup() {
-    // Outputs low before anything else. After reset these pins float (PA15 is JTDI with a pull-up), and the controller does
-    // not configure them until the end of its 5 s boot grace.
-    for (const uint8_t pin : {GAGGIUINO_V3_CONFIG.heaterPin, GAGGIUINO_V3_CONFIG.altPin, GAGGIUINO_V3_CONFIG.pumpPin,
-                              GAGGIUINO_V3_CONFIG.valvePin}) {
-        digitalWrite(pin, LOW);
-        pinMode(pin, OUTPUT);
+    // Outputs off before anything else. After reset these pins float (PA15 is JTDI with a pull-up), and the controller does
+    // not configure them until the end of its 5 s boot grace. The fault paths drive the same list (stm32_failsafe.cpp).
+    for (const GaggiuinoV3Output &out : GAGGIUINO_V3_OUTPUTS) {
+        digitalWrite(out.pin, out.onLevel ? LOW : HIGH);
+        pinMode(out.pin, OUTPUT);
     }
     Serial.begin(115200); // USB CDC on the BlackPill's USB-C port
     xTaskCreate(controllerTask, "loop", 8192, nullptr, 1, nullptr);
