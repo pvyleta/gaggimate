@@ -137,7 +137,10 @@ class GmTwoWire : public TwoWire {
   public:
     GmTwoWire() : TwoWire() {}
     using TwoWire::begin;
-    bool begin(int sda, int scl, uint32_t clockHz) {
+    // Both callers pass (uint8_t pin, uint8_t pin, uint32_t clock): ControllerConfig's pins, ADSAdc's pins and ADC_I2C_CLOCK_HZ.
+    // With int pins this overload needed a promotion where TwoWire::begin(uint8_t address, bool, bool) needed none, so ISO C++
+    // called the pair ambiguous (GCC chose this one, with a warning at both calls). An exact match on all three is not.
+    bool begin(uint8_t sda, uint8_t scl, uint32_t clockHz) {
         setSDA(sda);
         setSCL(scl);
         TwoWire::begin();

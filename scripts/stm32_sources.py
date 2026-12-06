@@ -1,7 +1,9 @@
 """Source selection and shim injection for the STM32 controller port (env:controller-stm32-blackpill).
 
 1. Drop the ESP-only translation units. The controller env pulls in NanoPbComm as one library; its BLE transports
-   (NimBLE), display-side client and UART OTA sender have no use on the STM32, and several do not compile there.
+   (NimBLE), display-side client and UART OTA sender have no use on the STM32, and several do not compile there. The
+   full UART OTA receiver goes too (task, queue, buffers, 9 KB of RAM for a link that refuses every update); a small
+   one that only refuses (UartOtaReceiverStm32.cpp) takes its place.
 2. Force-include ports/stm32/stm32_compat/src/esp_compat.h into the project's own C++ sources only (src/controller, lib/*
    and the shim itself),
    not into the Arduino core or third-party libraries, which neither need it nor can see the headers it pulls in.
@@ -20,6 +22,7 @@ for pattern in (
     "*/NanoPbComm/src/ble/*",
     "*/NanoPbComm/src/GaggiMateClient.cpp",
     "*/NanoPbComm/src/uart/UartOtaSender.cpp",
+    "*/NanoPbComm/src/uart/UartOtaReceiver.cpp",  # replaced by UartOtaReceiverStm32.cpp, which only refuses (T-07)
 ):
     env.AddBuildMiddleware(skip_node, pattern)  # noqa: F821
 

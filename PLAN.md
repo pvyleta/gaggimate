@@ -82,9 +82,9 @@ from the repo.
   `python -m platformio` (not on PATH).
 - [x] A: Baseline builds: stock `controller` 735,153 B flash, 61,812 B RAM; stock
   `display-headless-8m` 2,283,173 B, 82,652 B.
-- [x] A: `env:controller-stm32-blackpill` builds: 155,628 B of 524,288 B flash, 23,668 B of
+- [x] A: `env:controller-stm32-blackpill` builds: 154,340 B of 524,288 B flash, 21,604 B of
   131,072 B RAM (L-137, rebuilt 2026-12-06 with the T-04 fail-safe, the T-05 watchdog, the T-06
-  diagnostics and the T-17 non-blocking log).
+  diagnostics, the T-17 non-blocking log and the T-07 cleanups).
 - [x] A: `env:display-headless-n16r8` builds: 3,085,341 B flash (3,081,789 B after T-02), 83,124 B RAM with the
   virtual scale and the real web UI (786,236 B bundle) (L-135, L-141, L-144, rebuilt
   2026-12-06 by T-01; 2,294,425 B with the empty stub).
@@ -127,12 +127,13 @@ Gate: Q-01 and Q-13 answered.
     section 10; not run on the chip);
   - [x] the log never waits for the USB host: a line that does not fit the queue is dropped and
     counted (T-17, 2026-12-06, L-149; not run on the chip);
-  - [ ] optional: drop the dead UART OTA receiver and fix two build nits (T-07).
+  - [x] optional: drop the dead UART OTA receiver, fix the `Wire1.begin` warning and the USB strings
+    (T-07, 2026-12-06, L-150; not run on the chip).
 - [x] A: Weight targets without a scale from the pump flow estimate: the virtual scale is
   enabled in the module's build (T-08, L-141, D-12).
 - [ ] A: Optional: run `pio test -e native` with a host compiler (T-09).
 
-Gate: T-01, T-02, T-04 to T-06 and T-17 done; both builds rebuilt; stock `controller` still
+Gate: T-01, T-02, T-04 to T-07 and T-17 done; both builds rebuilt; stock `controller` still
 735,153 B.
 
 ### Phase 3: Backups — T-11

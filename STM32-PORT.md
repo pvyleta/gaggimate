@@ -25,6 +25,11 @@ fits the USB CDC transmit queue, so no task ever waits for the host (section 6, 
 raised to 4 packets. Flash 155,628 B and RAM 23,668 B (153,228 B and 23,324 B without the diagnostics); stock `controller` still
 735,153 B and 61,812 B. Not run on hardware either.
 
+Later on 2026-12-06 (T-07): the UART OTA receiver is replaced by one that only refuses, with the same answers (section 2, 5);
+the ambiguous `Wire1.begin` warning is gone (section 6); the USB manufacturer and product strings now reach the binary (section 6).
+Flash 154,340 B and RAM 21,604 B (151,956 B and 21,260 B without the diagnostics), 8 KB less heap in use at start-up; stock
+`controller` still 735,153 B and 61,812 B. Not run on hardware either.
+
 ## 1. Result
 
 The controller firmware builds for the STM32F411 BlackPill with 107 added lines in 10 existing files, one new env, one
@@ -32,7 +37,7 @@ build script and a 12-file shim library of about 500 lines; the fault-path fail-
 header beside the config and three small headers in the shim, the task watchdog (T-05) one source file, two shim
 headers and a guarded mark in four task loops, and the bring-up diagnostics (T-06) one source file, two shim headers and four
 guarded counter updates in the ADC task; the non-blocking log (T-17) two shim headers and a host test. Flash use is 155,628 B of
-524,288 B (29.7%), static RAM 23,668 B of 131,072 B (18.1%) with the diagnostics (153,228 B and 23,324 B without). The stock ESP32 `controller` env is byte-identical to the baseline afterwards
+524,288 B (29.4%), static RAM 21,604 B of 131,072 B (16.5%) with the diagnostics (151,956 B and 21,260 B without). The stock ESP32 `controller` env is byte-identical to the baseline afterwards
 (735,153 B), so the edits do not touch the existing targets. An independent code review of the shim found ten
 run-time problems that compile cleanly; section 7 lists them and which are fixed.
 
@@ -44,8 +49,8 @@ RTOS, the UART link), and that is the part nobody has run. See section 6.
 
 | Item | STM32 port | Stock ESP32-S3 `controller` |
 |---|---|---|
-| Flash | 155,628 B of 524,288 B (29.7%) | 735,153 B of 3,342,336 B |
-| Static RAM (.data + .bss) | 23,668 B of 131,072 B (18.1%) | 61,812 B of 327,680 B |
+| Flash | 154,340 B of 524,288 B (29.4%) | 735,153 B of 3,342,336 B |
+| Static RAM (.data + .bss) | 21,604 B of 131,072 B (16.5%) | 61,812 B of 327,680 B |
 | Toolchain | GCC 12.3.1 (arm-none-eabi) | GCC 8.4 (xtensa) |
 
 Flash by owner, from the linker map (approximate, grouped by archive):
@@ -65,16 +70,23 @@ the fail-safe (T-04) it was 153,860 B and 23,164 B: about 70 inline assert loops
 watchdog (T-05) it was 153,404 B and 23,172 B; before the diagnostics (T-06), 153,716 B and 23,196 B. The diagnostics cost 2,424 B
 of flash, 336 B of RAM and a 2 KB task stack from the heap. The non-blocking log (T-17) took the flash down by 512 B (the core's
 `Print` class and its debug-UART `_write` are no longer linked, section 6) and the RAM up by 136 B (the bigger USB queue, 128 B,
-and the drop counter).
+and the drop counter). Dropping the UART OTA receiver (T-07) took 1,288 B of flash and 2,064 B of RAM (its two static request
+buffers) and, from the heap, a 6 KB task stack and a 2 KB queue.
 
 **RAM left for stacks and heap.** The linker script gives the FreeRTOS heap everything after `.bss` except 1 KB of main
 stack and 512 B reserved heap: about 106 KB. Task stacks keep the ESP byte sizes (the shim converts to words), which for
-this config is about 44 KB in the worst case (loop 8 KB, six 3 KB control tasks, link pump 4 KB, UART OTA 6 KB,
-`esp_timer` 1 KB, task watchdog supervisor 768 B, diagnostics task 2 KB, HX711 4.6 KB if a scale is fitted, idle and timer tasks 1.5 KB). That leaves roughly 58 KB for
-queues, TCBs and every `new`. DERIVED; the real high-water marks are unmeasured on the chip (T-06 logs them, section 10) and the stacks are very likely too big.
+this config is about 38 KB in the worst case (loop 8 KB, six 3 KB control tasks, link pump 4 KB,
+`esp_timer` 1 KB, task watchdog supervisor 768 B, diagnostics task 2 KB, HX711 4.6 KB if a scale is fitted, idle and timer tasks 1.5 KB). That leaves roughly 70 KB for
+queues, TCBs and every `new` (the heap is about 108 KB since T-07, 106 KB before; the figures above are the worst case, see section 10 for the measured ones). DERIVED; the real high-water marks are unmeasured on the chip (T-06 logs them, section 10) and the stacks are very likely too big.
 
-**Dead weight that can go:** the UART OTA receiver still builds and starts, with its 6 KB task stack, queue and a 1 KB static
-request buffer, although every update is refused (`Update.h` shim). About 9 KB of RAM.
+**Dead weight removed (T-07):** the UART OTA receiver used to build and start with a 6 KB task stack, a 2 KB queue and two 1 KB
+static request buffers, although every update is refused (`Update.h` shim). `scripts/stm32_sources.py` now leaves out
+`UartOtaReceiver.cpp`, and `UartOtaReceiverStm32.cpp` registers a small handler on the OTA channel that answers from the link's own
+thread: no task, queue or state. It gives the display the same answers as before, because the display's updater waits for them: a
+`BEGIN` gets `BEGIN_FAILED` with value 1, `DATA` and `END` get `BAD_STATE`, `ABORT` gets `OK`, a short `BEGIN` gets `MALFORMED`, and
+anything else gets silence, as in the full receiver with the `Update` stand-in (`lib/NanoPbComm/src/uart/UartOtaRefusal.h`, host
+test `test/test_uart_ota_refusal`, 9 tests, 8 mutations caught). Without it the OTA channel would have no handler, the frame would be
+dropped and the display's updater would sit through its retries before failing. T-02 already stops the display from asking.
 
 ## 3. What it took
 
@@ -100,7 +112,8 @@ New files:
 | `.../gm_usb_log.h`, `.../gm_usb_log_logic.h` | The one non-blocking way to write to the USB port (`gm_usb_try_write`, T-17) and its pure room check and line framing, with host tests in `test/test_usb_log_logic` |
 | `src/controller/stm32_diag.cpp` | The diagnostics task (priority 0, not watched) and its counters (T-06, section 10) |
 | `lib/GaggiMateController/src/GaggiuinoV3Outputs.h` | Heater, SSR2, pump and valve pins and on levels as compile-time constants: the one list both the config and the fail-safe use |
-| `scripts/stm32_sources.py` | Skips the BLE, display-client and UART-OTA-sender translation units, force-includes the shim into project code only, and renames the FreeRTOS library's own three fault handlers so the fail-safe's are linked |
+| `lib/NanoPbComm/src/uart/UartOtaReceiverStm32.cpp`, `UartOtaRefusal.h` | The refusing UART OTA receiver (T-07): the file compiles to nothing outside the STM32 build, the header holds the answers and is host-tested |
+| `scripts/stm32_sources.py` | Skips the BLE, display-client, UART-OTA-sender and full UART-OTA-receiver translation units, force-includes the shim into project code only, and renames the FreeRTOS library's own three fault handlers so the fail-safe's are linked |
 | `[env:controller-stm32-blackpill]` | 63 lines of `platformio.ini` |
 
 Edits to existing files (all behind `GM_PLATFORM_STM32` or `GM_NO_BLE`, or neutral):
@@ -142,7 +155,7 @@ code (heater PID, pressure controller, pump, thermocouple, safety logic, protoco
 | Feature | State |
 |---|---|
 | BLE link | Not present. The display must be wired to J1 (USART2, PA2/PA3) |
-| Controller OTA | Refused. Flash over USB DFU or ST-Link. The receiver code still builds and wastes about 9 KB RAM |
+| Controller OTA | Refused. Flash over USB DFU or ST-Link. A small receiver (`UartOtaReceiverStm32.cpp`) answers the display's requests with a refusal and keeps no task, queue or buffer (T-07, section 2) |
 | Persistent settings (`Preferences`) | RAM only. The controller stores one blob, and only for dual-boiler machines, so a V3 never writes it |
 | Add-on port, gear pump, LED controller, ToF | Probing compiled out. The drivers still link (SoftWire, overrides) and are unused |
 | HX711 scale | Compiles. Its read loop (critical section, 24 clocks) is unreviewed on this core. Out of scope: the owner has no scale, and boot detection disables it (LEDGER L-140). Keep its pins: pin 0 is PA0 here |
@@ -156,10 +169,17 @@ code (heater PID, pressure controller, pump, thermocouple, safety logic, protoco
   16-bit `HardwareTimer` and wakes a task, then does blocking I2C. At 500 SPS that is my estimate of 15 to 20% of the
   single core in I2C waits (not measured). Pressure control depends on it. T-06 logs conversions per second and late wake-ups
   (section 10); not yet read on the chip.
-- **Ambiguous overload, resolved the intended way.** The build warns that `Wire1.begin(_sda_pin, _scl_pin,
-  ADC_I2C_CLOCK_HZ)` in `ADSAdc.cpp:17` is ambiguous under ISO C++. GCC picks candidate 1, the shim's
-  `GmTwoWire::begin(int, int, uint32_t)`, which is the one meant. A cast or an exact-type overload in the shim would
-  silence it. (Seen in the build log of 2026-12-06; pre-existing.)
+- **Ambiguous overload: fixed by T-07.** The build used to warn, at `ADSAdc.cpp:23` and `GaggiuinoV3Check.cpp:67`, that
+  `Wire1.begin(uint8_t, uint8_t, uint32_t)` was ambiguous under ISO C++ between the shim's `GmTwoWire::begin(int, int, uint32_t)`
+  and `TwoWire::begin(uint8_t, bool, bool)`; GCC picked the shim's, the one meant. The shim's overload now takes
+  `(uint8_t, uint8_t, uint32_t)`, an exact match, and both warnings are gone (28 warning lines in a clean build before, 26 after:
+  25 are the VL53L0X `boolean` typedef in `lib/overrides`, which this build does not use, and one is newlib's version `#warning`).
+- **USB identity: fixed by T-07.** The env set `USB_MANUFACTURER` and `USB_PRODUCT`, which the core never reads; it reads
+  `USB_MANUFACTURER_STRING` and `USB_PRODUCT_STRING` (`libraries/USBDevice/src/usbd_desc.c`). The binary held "STMicroelectronics"
+  and "BLACKPILL_F411CE CDC in FS Mode" and no "GaggiMate" (searched in `firmware.bin`). The env now sets the two `_STRING` macros
+  and `firmware.bin` holds "GaggiMate" and "GaggiMate STM32 controller" instead. VID and PID are unchanged, so the host driver
+  binding is the same; only the name shown for the COM port changes (UNVERIFIED on a PC; Windows may keep showing the old name
+  for a port it has already seen until the device entry is refreshed).
 - **Main stack is 1 KB** (`_Min_Stack_Size = 0x400` in the variant linker script) and serves every interrupt, including
   the USB CDC stack's, with FPU frames. The newlib heap grows right up to it. Unmeasured; T-06 logs the margin (`msp`, section 10), not yet read on the chip.
 - **Stack sizes are copies of ESP32 figures.** Cortex-M frames are smaller, but `printf`-style logging and `std::function`
@@ -307,8 +327,8 @@ reader that stops costs lines, not control).
 of the shape (invented numbers, not a measurement):
 
 ```
-[10312][I][diag] sys n=1 up=10 msp=808 tasks=15 drop=0 ldrop=0
-[10330][I][diag] heap free=57240 total=106516 min=57240 untouched=54904
+[10312][I][diag] sys n=1 up=10 msp=808 tasks=14 drop=0 ldrop=0
+[10330][I][diag] heap free=63240 total=108444 min=63240 untouched=60904
 [10345][I][diag] adc conv=499 wake=998 late=3 maxlate=1380 stall=0 err=0
 [10361][I][diag] gap loop=258/258 heater=12/14 tc=253/254 adc=4/6 pump=18/19
 [10377][I][diag] stk loop=5972/8192 taskwdt=520/768 diag=1380/2048
@@ -323,12 +343,12 @@ of the shape (invented numbers, not a measurement):
 | `sys n` | Record number, from 1 | Rises by 1 | A jump: a record was lost (no host, or `drop`) |
 | `sys up` | Seconds since boot | Rises by about 10 | It goes back: the chip reset (watchdog stop, a fault, power) |
 | `sys msp` | Bytes of the 1 KB main (interrupt) stack never used since the `diag` task started, a few ms after the scheduler. 1024 is a stack nobody has touched | Several hundred | Under 256. 0: the stack reached the heap's top, which nothing checks (silent corruption possible) |
-| `sys tasks` | Tasks in the kernel | 15 (V3 config): `loop`, `taskwdt`, `diag`, `esp_timer`, thermocouple, ADC, heater, pump, two buttons, link pump, dispatch, UART OTA, idle, timer (DERIVED) | Fewer `stk` entries than `tasks`: a task was created without the shim |
+| `sys tasks` | Tasks in the kernel | 14 (V3 config): `loop`, `taskwdt`, `diag`, `esp_timer`, thermocouple, ADC, heater, pump, two buttons, link pump, dispatch, idle, timer (DERIVED; 15 before T-07, with the UART OTA task) | Fewer `stk` entries than `tasks`: a task was created without the shim |
 | `sys drop` | Diagnostic lines dropped since boot because the USB queue had no room | 0 | Growing: the host drains slowly or not at all. The numbers are fine, lines are missing; see L-149 |
 | `sys ldrop` | Log lines (`gm_log`, any task) dropped since boot because the USB queue had no room (T-17). Lines skipped because no terminal was open are not counted | 0 | Growing: the host drains slowly or not at all, or a task logs in bursts (the `S` command does). Control is unaffected, log lines are missing |
 | `sys lost` | Present only if tasks were created beyond the 16 the list holds | Absent | Present: raise `kMaxTasks` |
-| `heap free` | Free heap now: free blocks inside newlib's arena plus the part never taken from RAM (`xPortGetFreeHeapSize()`) | About 50 to 58 KB after start-up (DERIVED: heap less the stacks, TCBs and queues) | Falling by more than a few hundred bytes between records while the machine idles: a leak |
-| `heap total` | Bytes the heap may use: from the end of `.bss` to 1 KB below the top of RAM | About 106,500 | |
+| `heap free` | Free heap now: free blocks inside newlib's arena plus the part never taken from RAM (`xPortGetFreeHeapSize()`) | About 58 to 66 KB after start-up (DERIVED: heap less the stacks, TCBs and queues; 50 to 58 KB before T-07) | Falling by more than a few hundred bytes between records while the machine idles: a leak |
+| `heap total` | Bytes the heap may use: from the end of `.bss` to 1 KB below the top of RAM | About 108,400 (106,500 before T-07) | |
 | `heap min` | Smallest `free` seen in any record so far | Close to `free` | |
 | `heap untouched` | Bytes at the top of the heap that newlib has never taken from RAM. It only shrinks. The true low-water mark of `free` lies between `untouched` and `min` | Tens of KB | Under 8 KB: look; under 4 KB: problem. A failed allocation stops the controller (T-04), so running out shows as a reset |
 | `adc conv` | ADC samples delivered per second over the interval (the first record averages since boot) | 500 (`adcRates = {500, 0, 0, 0}`) | Under 490, or over 505 |
@@ -341,8 +361,8 @@ of the shape (invented numbers, not a measurement):
 | `stk <task>=f/s` | Least stack ever free (`f`) and the stack's size (`s`), bytes. FreeRTOS fills a stack with a byte pattern and counts what is still untouched at the bottom, so `f` is as good as the code paths that have run | | `f` under 256: problem; under 512: caution. An overflow already stops the controller (check method 2, T-04) |
 
 Task labels in `stk` are the name up to `::`, at most 10 characters: `loop` (8192), `taskwdt` (768), `diag` (2048), `Max31855Th`,
-`ADSAdc`, `Heater`, `DimmedPump`, `DigitalInp` (two entries) (3072 each), `esp_timer` (1024), `GaggiMateS` (4096), `GmDispatch` and
-`UartOta` (6144 each), `idle` (512) and `timer` (1024). The sizes of `idle` and `timer` are the FreeRTOS defaults read from
+`ADSAdc`, `Heater`, `DimmedPump`, `DigitalInp` (two entries) (3072 each), `esp_timer` (1024), `GaggiMateS` (4096), `GmDispatch` (6144),
+`idle` (512) and `timer` (1024). The sizes of `idle` and `timer` are the FreeRTOS defaults read from
 `FreeRTOSConfig_Default.h` (DERIVED); the others are the sizes the code asks for.
 
 **Reading it (T-12).** Run the machine through a boot, a long idle, a brew, a steam, an autotune if the owner wants one, and a link
