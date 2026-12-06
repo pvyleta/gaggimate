@@ -75,6 +75,9 @@ Details and mitigations: LEDGER section 9.
 
 ## 5. What to do next
 
+Every card that needs no machine is done. The next steps are T-10 and T-11, with the owner at
+the machine; [AT-THE-MACHINE.md](AT-THE-MACHINE.md) is the owner's checklist for them.
+
 Take the next card from [TASKS.md](TASKS.md) and follow its protocol: one card per session.
 Cards that need no machine (T-09 and T-16) can start now; T-10 needs the
 owner at the machine and can also start now. The bring-up cards (T-12 to T-14) wait for the machine facts (T-10) and
@@ -202,6 +205,7 @@ The BlackPill clock facts (L-139) are in the STM32 core under
 | `HANDOVER.md` | This file |
 | `PLAN.md` | Phases with gates, rollback |
 | `TASKS.md` | The agent work queue: one card per session, with the protocol every agent follows |
+| `AT-THE-MACHINE.md` | The owner's checklist for the sessions at the machine (T-10, T-11, then T-12) |
 | `LEDGER.md` | Facts with sources and status, pin map, risks, decisions, open questions |
 | `RELEASES.md` | How the module finds updates on the fork, the proposed tag scheme (T-02), and how to publish a fork release with `scripts/release_fork.sh` (T-03) |
 | `STM32-PORT.md` | The controller build for the BlackPill: what it took, what is stubbed, run-time risks, review |

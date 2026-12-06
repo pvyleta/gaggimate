@@ -4,6 +4,9 @@ Written by T-02 (2026-12-06); T-03 added section 4, the publishing steps and the
 `scripts/release_fork.sh`. Nothing has been tagged or published yet; the first tag below is a
 proposal for the owner.
 
+**Status (2026-12-06):** the owner deferred releases (Q-15). Both boards are updated over USB
+only, and GitHub Actions are turned off on the fork (T-16).
+
 ## 1. What the module does
 
 `env:display-headless-n16r8` is built with three flags (`platformio.ini`), read in

@@ -53,7 +53,7 @@ As of 2026-12-06.
 | T-13 | Display link bring-up, mains unplugged | agent, owner at the machine | T-01, T-02, T-11, T-12 | blocked |
 | T-14 | Mains tests, staged | owner, agent assists | T-12, T-13 | blocked |
 | T-15 | Fault post-mortem across the reset; unused interrupt vectors | agent | T-06 | done |
-| T-16 | Keep upstream's workflows from running on the fork | agent | none | proposed |
+| T-16 | Keep upstream's workflows from running on the fork | agent | none | paused (Actions off) |
 | T-17 | Make the controller's log never wait for the USB host | agent | T-06 | done |
 | T-18 | Pace the serial `S` status dump so the non-blocking log keeps all of it | agent | T-17 | done |
 
@@ -349,6 +349,11 @@ all touch the STM32 start-up code: run them one after another.
   little noisier).
 - **Done when:** a pushed test branch and a pushed tag start no job on the fork, or the owner
   has chosen to leave it and RELEASES.md says so. Do not push anything without the owner.
+- **Paused (2026-12-06):** at the owner's request Actions were turned off for the whole fork
+  (`gh api -X PUT repos/<fork>/actions/permissions -F enabled=false`; read back
+  `enabled: false`; the fork had never run a workflow). Nothing in the repo changed. The card
+  stays open: before the first release, turn Actions back on (`-F enabled=true`) and pick the
+  per-job guard or leave them off.
 
 ### T-17 Make the controller's log never wait for the USB host
 
