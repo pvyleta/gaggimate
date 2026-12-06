@@ -56,7 +56,7 @@ As of 2026-12-06.
 | T-16 | Keep upstream's workflows from running on the fork | agent | none | paused (Actions off) |
 | T-17 | Make the controller's log never wait for the USB host | agent | T-06 | done |
 | T-18 | Pace the serial `S` status dump so the non-blocking log keeps all of it | agent | T-17 | done |
-| T-20 | End a running brew when the controller link drops | agent, owner at the machine | T-13 | proposed |
+| T-20 | End a running brew when the controller link drops | agent, owner at the machine | T-13 | done |
 | T-21 | Shot history on the module's SD reader | agent, owner at the machine | T-13 | proposed |
 
 T-01, T-02, T-04, T-09 and T-10 touch different files and can run in parallel. T-04 to T-07
@@ -437,7 +437,7 @@ all touch the STM32 start-up code: run them one after another.
   other tasks' lines go out directly as before. Host test `test/test_log_backlog`: 8 pass, 6 mutations each caught (L-153). STM32
   157,012 B / 24,460 B (+408 B / +2,064 B); stock `controller` 735,153 B / 61,812 B; `display-headless-n16r8` unchanged.
 
-### T-20 End a running brew when the controller link drops (proposed; was "re-apply targets after a restart")
+### T-20 End a running brew when the controller link drops (was "re-apply targets after a restart")
 
 - **Read:** LEDGER L-157 (restart finding, corrected); `src/display/core/Controller.cpp` `onConnectionChanged` (lines 285 to 302),
   `activateStandby()` and `deactivate()` (1275, 1378), `updateControl()` (1099 on).
@@ -451,6 +451,11 @@ all touch the STM32 start-up code: run them one after another.
 - **Done when:** on the bench, a brew started in the web UI, then a controller reset over the ST-Link: after the reconnect the valve
   and pump outputs stay off (SWD) and the UI shows Standby with no brew running; host or sim tests cover it if the sim can.
 - **Note (T-19):** the seeded thermocouple filter matters once heating resumes soon after a hot restart (the owner selecting Brew).
+- **Result (2026-12-06, done):** the owner chose to end the brew. `onConnectionChanged` calls `activateStandby()` in place of
+  `setMode(MODE_STANDBY)`. Bench: brew running (heater and valve on), controller reset over the ST-Link, the four outputs stayed
+  off for 45 s (SWD), where before the valve came back about 11 s after boot. No automated test (no SDL2 sim here, no host tests
+  for the display controller). LEDGER L-158.
+
 ### T-21 Shot history on the module's SD reader (proposed)
 
 - **Read:** LEDGER L-135, L-157, R-19.

@@ -297,7 +297,9 @@ void Controller::setupBluetooth() {
         } else if (initialized) {
             pluginManager->trigger("controller:bluetooth:disconnect");
             waitingForController = true;
-            setMode(MODE_STANDBY);
+            // End the running process too (T-20): setMode() alone left a brew active in standby, and after the reconnect
+            // updateControl() commanded its valve and pump again while the UI showed standby. Same pattern as onError().
+            activateStandby();
         }
     });
     comms.onSystemInfo([this](const char *hardware, const char *version, uint32_t protocolVersion, bool dimming, bool pressure,
