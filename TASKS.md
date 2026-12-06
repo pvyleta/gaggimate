@@ -55,7 +55,7 @@ As of 2026-12-06.
 | T-15 | Fault post-mortem across the reset; unused interrupt vectors | agent | T-06 | done |
 | T-16 | Keep upstream's workflows from running on the fork | agent | none | proposed |
 | T-17 | Make the controller's log never wait for the USB host | agent | T-06 | done |
-| T-18 | Pace the serial `S` status dump so the non-blocking log keeps all of it | agent | T-17 | proposed |
+| T-18 | Pace the serial `S` status dump so the non-blocking log keeps all of it | agent | T-17 | done |
 
 T-01, T-02, T-04, T-09 and T-10 touch different files and can run in parallel. T-04 to T-07
 all touch the STM32 start-up code: run them one after another.
@@ -379,7 +379,7 @@ all touch the STM32 start-up code: run them one after another.
   both unchanged. Cost found: a burst of lines faster than the host drains loses all but the first 255 B, which hits the `S`
   serial command (about 35 lines in a row): card T-18.
 
-### T-18 Pace the serial `S` status dump (proposed)
+### T-18 Pace the serial `S` status dump
 
 - **Read:** LEDGER L-149; `handleSerialCommand` in `lib/GaggiMateController/src/GaggiMateController.cpp` (the `S` branch).
 - **Do:** Found by T-17. The `S` command prints about 35 `ESP_LOGI` lines in one burst from the loop task. Since T-17 a line that
@@ -389,3 +389,11 @@ all touch the STM32 start-up code: run them one after another.
   the ESP32 firmware prints the dump as before.
 - **Done when:** builds; the dump arrives whole on a terminal that reads (bench, T-12), or the command is removed from the STM32
   build and the docs say so; the stock `controller` stays at 735,153 B / 61,812 B.
+- **Result (2026-12-06):** done, built, **not run on hardware** (that the dump arrives whole is for T-12 to see). The dump is 26
+  lines, up to about 1.4 KB, in the V3 config (not 35). Under `GM_PLATFORM_STM32` the `S` branch opens and closes a burst
+  (`gm_log_burst_begin()`/`_end()`, `esp_compat.h`); meanwhile `gm_log` puts the loop task's finished lines into a 2,048-B backlog
+  instead of the USB queue, and the loop task calls `gm_log_burst_send()` after every pass (`src/controller/main.cpp`), which
+  queues whole lines through `gm_usb_try_write()` until one does not fit and returns: 3 or 4 lines per 250-ms pass, about 2 s for
+  the dump, no task waits, the loop's mark is not delayed. The loop task's later lines queue behind the backlog until it is empty;
+  other tasks' lines go out directly as before. Host test `test/test_log_backlog`: 8 pass, 6 mutations each caught (L-153). STM32
+  157,012 B / 24,460 B (+408 B / +2,064 B); stock `controller` 735,153 B / 61,812 B; `display-headless-n16r8` unchanged.

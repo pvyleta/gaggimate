@@ -21,6 +21,7 @@ static void controllerTask(void *) {
     for (;;) {
         controller.loop();
         gm_task_alive(task_watchdog::TASK_LOOP);
+        gm_log_burst_send(); // T-18: the next lines of a held burst (the `S` dump), as many as the USB queue takes; never waits
 #ifdef GM_STM32_TEST_FAULT
         gm_test_fault_poll(); // T-12 only: a fault on purpose (gm_postmortem.h); not in a normal build
 #endif

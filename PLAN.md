@@ -82,9 +82,10 @@ from the repo.
   `python -m platformio` (not on PATH).
 - [x] A: Baseline builds: stock `controller` 735,153 B flash, 61,812 B RAM; stock
   `display-headless-8m` 2,283,173 B, 82,652 B.
-- [x] A: `env:controller-stm32-blackpill` builds: 156,604 B of 524,288 B flash, 22,396 B of
+- [x] A: `env:controller-stm32-blackpill` builds: 157,012 B of 524,288 B flash, 24,460 B of
   131,072 B RAM (L-137, rebuilt 2026-12-06 with the T-04 fail-safe, the T-05 watchdog, the T-06
-  diagnostics, the T-17 non-blocking log, the T-07 cleanups and the T-15 post-mortem).
+  diagnostics, the T-17 non-blocking log, the T-07 cleanups, the T-15 post-mortem and the T-18
+  paced status dump).
 - [x] A: `env:display-headless-n16r8` builds: 3,085,341 B flash (3,081,789 B after T-02), 83,124 B RAM with the
   virtual scale and the real web UI (786,236 B bundle) (L-135, L-141, L-144, rebuilt
   2026-12-06 by T-01; 2,294,425 B with the empty stub).
@@ -131,7 +132,9 @@ Gate: Q-01 and Q-13 answered.
     (T-07, 2026-12-06, L-150; not run on the chip);
   - [x] keep why the controller stopped across the reset and report it with the reset cause; unused
     interrupt vectors end in the fail-safe; a test build faults on purpose for phase 4 (T-15,
-    2026-12-06, L-151, L-152, STM32-PORT.md section 11; not run on the chip).
+    2026-12-06, L-151, L-152, STM32-PORT.md section 11; not run on the chip);
+  - [x] the serial `S` status dump goes out over several loop passes, so a terminal gets all of it
+    and no task waits (T-18, 2026-12-06, L-153; not run on the chip).
 - [x] A: Weight targets without a scale from the pump flow estimate: the virtual scale is
   enabled in the module's build (T-08, L-141, D-12).
 - [ ] A: Optional: run `pio test -e native` with a host compiler (T-09).

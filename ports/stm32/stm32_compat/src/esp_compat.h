@@ -31,6 +31,14 @@
 // ---- Logging ---------------------------------------------------------------------------------------------------
 // ESP builds run with CORE_DEBUG_LEVEL=3, so debug and verbose are compiled out; keep that.
 void gm_log(char level, const char *tag, const char *fmt, ...) __attribute__((format(printf, 3, 4)));
+// T-18: a burst of lines from one task, kept and sent over the task's later passes instead of dropped. Between begin and end,
+// the calling task's gm_log lines go to a 2 KB backlog (esp_compat.cpp); the task then calls gm_log_burst_send() once per pass,
+// which queues as many whole lines as the USB transmit queue has room for and never waits. Until the backlog is empty, the task's
+// other lines queue behind it, so the order holds. One task at a time; another task's begin is ignored and its lines go out
+// directly as before. Used by the `S` status dump (GaggiMateController::handleSerialCommand), sent by the loop task (main.cpp).
+void gm_log_burst_begin();
+void gm_log_burst_end();
+void gm_log_burst_send();
 #define ESP_LOGE(tag, fmt, ...) gm_log('E', tag, fmt, ##__VA_ARGS__)
 #define ESP_LOGW(tag, fmt, ...) gm_log('W', tag, fmt, ##__VA_ARGS__)
 #define ESP_LOGI(tag, fmt, ...) gm_log('I', tag, fmt, ##__VA_ARGS__)

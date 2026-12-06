@@ -35,6 +35,10 @@ low-priority task reports it with the reset cause each time a terminal opens the
 nothing handled now end in the stop too (section 6). A build flag, off by default, makes a fault on purpose for T-12.
 Flash 156,604 B and RAM 22,396 B; stock `controller` still 735,153 B and 61,812 B. Not run on hardware either.
 
+Later on 2026-12-06 (T-18): the serial `S` status dump is held in a 2 KB backlog and sent over the next loop passes, a whole line
+at a time as the USB queue has room, so a terminal that reads gets all of it and no task waits (section 6). Flash 157,012 B and
+RAM 24,460 B; stock `controller` still 735,153 B and 61,812 B. Not run on hardware either.
+
 ## 1. Result
 
 The controller firmware builds for the STM32F411 BlackPill with 107 added lines in 10 existing files, one new env, one
@@ -205,7 +209,18 @@ code (heater PID, pressure controller, pump, thermocouple, safety logic, protoco
   Disassembly: `USBSerial::write()` has exactly one caller in the whole image, `gm_usb_try_write()`, after the room check. Because
   one critical section covers the whole write, two tasks can no longer interleave bytes or corrupt the queue's write index. The
   cost: a burst of lines faster than the host drains (64 bytes per millisecond at most) is cut off after the first 255 bytes.
-  The `S` status command in the serial console prints about 35 lines in a row and is the case that is hit (card T-18). Nothing in
+  The `S` status command in the serial console was the case that hit it: 26 lines in a row in the V3 config (31 with a dual
+  boiler), up to about 1.4 KB, of which a reading terminal got the first 255 bytes. **Paced by T-18 (built, not run):** the `S`
+  branch (`GaggiMateController::handleSerialCommand`, under `GM_PLATFORM_STM32`) opens a burst with `gm_log_burst_begin()` and
+  closes it with `gm_log_burst_end()`; in between, `gm_log` puts the loop task's lines, fully formatted, into a 2,048-byte backlog
+  (`esp_compat.cpp`, pure part `gm_log_backlog_logic.h`, host test `test/test_log_backlog`) instead of the transmit queue. After
+  every pass the loop task calls `gm_log_burst_send()` (`src/controller/main.cpp`), which queues whole lines from the backlog
+  through `gm_usb_try_write()` until one does not fit, and returns; the rest goes on the next pass. So the dump takes about 7 to 9
+  passes of 250 ms (3 or 4 lines per 255-byte queue), the loop task never waits, and its mark is not delayed (the burst costs it
+  the formatting of 26 lines, about the same as before). Until the backlog is empty, the loop task's other lines queue behind it,
+  so the order holds; other tasks' lines go straight to the port as before and may appear between dump lines. If the terminal
+  closes, the rest is discarded; a line that does not fit the backlog (several `S` in a row) is dropped and counted in `ldrop`.
+  The ESP32 firmware is unchanged. Nothing in
   the controller prints to stdout (`printf`, `puts`); the shim now defines `_write` to discard, so the core's version, a
   blocking write to the debug UART, is no longer linked at all.
 - **The PCB's driver stages** for PA15 (heater), PA1 (pump) and PC13 (valve) are unchecked, so whether a floating pin at
@@ -351,7 +366,7 @@ of the shape (invented numbers, not a measurement):
 | `sys msp` | Bytes of the 1 KB main (interrupt) stack never used since the `diag` task started, a few ms after the scheduler. 1024 is a stack nobody has touched | Several hundred | Under 256. 0: the stack reached the heap's top, which nothing checks (silent corruption possible) |
 | `sys tasks` | Tasks in the kernel | 15 (V3 config): `loop`, `taskwdt`, `diag`, `postmortem`, `esp_timer`, thermocouple, ADC, heater, pump, two buttons, link pump, dispatch, idle, timer (DERIVED; T-15 added `postmortem`; T-07 removed the UART OTA task) | Fewer `stk` entries than `tasks`: a task was created without the shim |
 | `sys drop` | Diagnostic lines dropped since boot because the USB queue had no room | 0 | Growing: the host drains slowly or not at all. The numbers are fine, lines are missing; see L-149 |
-| `sys ldrop` | Log lines (`gm_log`, any task) dropped since boot because the USB queue had no room (T-17). Lines skipped because no terminal was open are not counted | 0 | Growing: the host drains slowly or not at all, or a task logs in bursts (the `S` command does). Control is unaffected, log lines are missing |
+| `sys ldrop` | Log lines (`gm_log`, any task) dropped since boot because the USB queue had no room (T-17). Lines skipped because no terminal was open are not counted | 0 | Growing: the host drains slowly or not at all, or a task logs in bursts. The `S` dump is paced since T-18 and counts here only past the 2 KB backlog (several `S` in a row). Control is unaffected, log lines are missing |
 | `sys lost` | Present only if tasks were created beyond the 16 the list holds | Absent | Present: raise `kMaxTasks` |
 | `heap free` | Free heap now: free blocks inside newlib's arena plus the part never taken from RAM (`xPortGetFreeHeapSize()`) | About 58 to 66 KB after start-up (DERIVED: heap less the stacks, TCBs and queues; 50 to 58 KB before T-07) | Falling by more than a few hundred bytes between records while the machine idles: a leak |
 | `heap total` | Bytes the heap may use: from the end of `.bss` to 1 KB below the top of RAM | About 108,400 (106,500 before T-07) | |

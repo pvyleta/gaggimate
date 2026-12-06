@@ -1,6 +1,7 @@
 // STM32 port: out-of-line parts of esp_compat.h. Untested on hardware.
 #include "esp_compat.h"
 
+#include "gm_log_backlog_logic.h"
 #include "gm_usb_log.h"
 #ifdef USBCON
 #include <cdc_queue.h> // CDC_TRANSMIT_QUEUE_BUFFER_SIZE
@@ -34,7 +35,54 @@ std::atomic<uint32_t> logDropped{0};
 static_assert(CDC_TRANSMIT_QUEUE_BUFFER_SIZE - 1 >= kLogTextBytes + 2, "raise CDC_TRANSMIT_QUEUE_BUFFER_PACKET_NUMBER");
 #endif
 
+// T-18: the burst backlog (esp_compat.h). Only the owning task touches `backlog` and `burstOpen`; other tasks only read the owner
+// to see that it is not them. The `S` dump of the V3 config is 26 lines, at most about 1.4 KB with the longest numbers (2,048 B
+// also holds the 31 lines of a dual-boiler config).
+constexpr size_t kBacklogBytes = 2048;
+gm_usb_log::Backlog<kBacklogBytes> backlog;
+std::atomic<TaskHandle_t> backlogOwner{nullptr};
+bool burstOpen = false;
+
+// True in the owning task only; never in an interrupt, which may have interrupted the owner.
+bool callerOwnsBacklog() {
+    const TaskHandle_t owner = backlogOwner.load(std::memory_order_relaxed);
+    return owner != nullptr && __get_IPSR() == 0 && xTaskGetCurrentTaskHandle() == owner;
+}
+
 } // namespace
+
+void gm_log_burst_begin() {
+    if (__get_IPSR() != 0 || xTaskGetSchedulerState() != taskSCHEDULER_RUNNING)
+        return;
+    TaskHandle_t owner = nullptr;
+    if (backlogOwner.compare_exchange_strong(owner, xTaskGetCurrentTaskHandle(), std::memory_order_relaxed) ||
+        owner == xTaskGetCurrentTaskHandle())
+        burstOpen = true; // else another task's burst is still being sent: this one's lines go out directly, as before T-18
+}
+
+void gm_log_burst_end() {
+    if (callerOwnsBacklog())
+        burstOpen = false; // what is in the backlog still goes out; the task stays the owner until it is empty
+}
+
+void gm_log_burst_send() {
+    if (!callerOwnsBacklog())
+        return;
+    const char *line = nullptr;
+    size_t length;
+    while ((length = backlog.front(line)) != 0) {
+        const gm_usb_log::Verdict verdict = gm_usb_try_write(reinterpret_cast<const uint8_t *>(line), length);
+        if (verdict == gm_usb_log::Verdict::NoRoom)
+            return; // the rest at the next pass
+        if (verdict == gm_usb_log::Verdict::NoHost) {
+            backlog.clear(); // the terminal closed: nobody to send the rest to (not counted, like any line with no host)
+            break;
+        }
+        backlog.pop(length);
+    }
+    if (!burstOpen)
+        backlogOwner.store(nullptr, std::memory_order_relaxed); // empty: the task's lines go out directly again
+}
 
 uint32_t gm_log_dropped() { return logDropped.load(std::memory_order_relaxed); }
 
@@ -74,6 +122,11 @@ void gm_log(char level, const char *tag, const char *fmt, ...) {
     const size_t length = gm_usb_log::finishLine(line, sizeof(line), more < 0 ? used : used + more);
     if (length == 0)
         return;
+    if (callerOwnsBacklog() && (burstOpen || !backlog.empty())) {
+        if (!backlog.append(line, length)) // T-18: a burst, or a line behind one; sent by gm_log_burst_send()
+            logDropped.fetch_add(1, std::memory_order_relaxed);
+        return;
+    }
     if (gm_usb_try_write(reinterpret_cast<const uint8_t *>(line), length) == gm_usb_log::Verdict::NoRoom)
         logDropped.fetch_add(1, std::memory_order_relaxed);
 }

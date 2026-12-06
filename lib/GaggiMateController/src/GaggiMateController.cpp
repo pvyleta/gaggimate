@@ -747,6 +747,11 @@ void GaggiMateController::storeMachineHardware(const gm::MachineHardwareSettings
 
 void GaggiMateController::handleSerialCommand(char c) {
     if (c == 'S') {
+#ifdef GM_PLATFORM_STM32
+        // T-18: the log never waits for the USB host, so a dump this long would mostly be dropped; it goes out over the next
+        // loop passes instead, as the transmit queue drains (gm_log_burst_* in esp_compat.h, sent from main.cpp).
+        gm_log_burst_begin();
+#endif
         ESP_LOGI("Controller", "");
         ESP_LOGI("Controller", "╔════════════════╗");
         ESP_LOGI("Controller", "║ Status Summary ║");
@@ -793,6 +798,9 @@ void GaggiMateController::handleSerialCommand(char c) {
         ESP_LOGI("Controller", "║  ├─ Heap: %d / %d (%.2f%%)", (total - free), total, (100.0f * (total - free)) / total);
         ESP_LOGI("Controller", "║  └─ Fragmentation: %.2f%%", fragmentation);
         ESP_LOGI("Controller", "");
+#ifdef GM_PLATFORM_STM32
+        gm_log_burst_end();
+#endif
     } else {
         ESP_LOGI("Controller", "Unrecognized Input! Available commands: S (Status)");
     }
