@@ -101,6 +101,10 @@ void GaggiMateClient::pumpTask(void *arg) {
         if (self->_uart)
             self->_uart->loop();
         self->_endpoint.loop();
+#ifdef GM_REMOTE_LOG
+        if (self->_pumpPassCb)
+            self->_pumpPassCb(); // SQ-03
+#endif
         // Woken at once by a send, an ACK or UART RX; the timeout paces keepalives and the retransmit check while idle.
         ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(PUMP_IDLE_INTERVAL_MS));
     }
@@ -112,6 +116,10 @@ void GaggiMateClient::loop() {
         if (_uart)
             _uart->loop();
         _endpoint.loop();
+#ifdef GM_REMOTE_LOG
+        if (_pumpPassCb)
+            _pumpPassCb(); // SQ-03
+#endif
     }
 }
 

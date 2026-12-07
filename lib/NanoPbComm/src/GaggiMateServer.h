@@ -80,6 +80,14 @@ class GaggiMateServer {
     // Forget the paired display and advertise openly again (re-pairing escape hatch, e.g. after a screen swap).
     void clearBonds() { _ble.clearBonds(); }
 
+#ifdef GM_REMOTE_LOG
+    // SQ-03: the wired link and its port (null without enableUart()), and a step run on the pump task after every pass of the
+    // UART loop. Register before init(); the remote log (gm_remote_log.h) sends from there.
+    UartTransport *uartTransport() { return _uart.get(); }
+    HardwareSerial *uartPort() { return _uartPort; }
+    void onPumpPass(std::function<void()> cb) { _pumpPassCb = std::move(cb); }
+#endif
+
     // Send a pre-built payload / batch of payloads (one frame).
     void send(const gm::Payload &payload) { _endpoint.send(payload); }
     void sendBatch(const gm::Payload *payloads, size_t count) { _endpoint.sendBatch(payloads, count); }
@@ -118,6 +126,9 @@ class GaggiMateServer {
     LinkSelector _link;
     Endpoint _endpoint{_link};
     std::function<void()> _updateStartCb;
+#ifdef GM_REMOTE_LOG
+    std::function<void()> _pumpPassCb;
+#endif
     gm::SystemInfo _systemInfo = gaggimate_SystemInfo_init_zero;
     // The connect-time SystemInfo can go out before the display is listening; the first ping proves the session is ready.
     bool _sentSystemInfoAfterHandshake = false;

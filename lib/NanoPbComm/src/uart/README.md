@@ -23,6 +23,7 @@ The channel byte multiplexes the wire:
 |---------|------------------------------------------------|
 | 0       | nanopb `Frame`s for the `Endpoint` (≤ 256 B)   |
 | 1       | controller firmware update (`UartOta.h`)       |
+| 2       | controller log and serial console (`UartLog.h`), only with `-DGM_REMOTE_LOG` (SQ-03) |
 
 A keepalive has no channel byte, see below.
 
@@ -90,6 +91,16 @@ and `ControllerOTA` drives whichever sender belongs to the active link.
   flowing during sector erases and the final verification.
 - While an update runs the controller switches heater, pump and valves off and
   ignores control commands.
+
+## Controller log over the wire (SQ-03)
+
+Built only with `-DGM_REMOTE_LOG` (the STM32 controller and the N16R8 headless module of the Gaggiuino port; every
+other build has no channel 2). The display sends `SUBSCRIBE` when the link comes up and every 10 s; from then until the
+link drops, the controller sends its log lines as `TEXT` frames, at most 240 B of text every 50 ms and only when its
+transmit buffer has room for the whole frame. `CONSOLE` carries characters the other way, into the controller's serial
+command handler. Wire format: `UartLog.h`. The facades only expose the transport and a per-pass hook for it
+(`uartTransport()`, `onPumpPass()`); the two ends live in `src/controller/stm32_remote_log.cpp` and
+`src/display/core/ControllerLog.cpp`. Design and limits: `side-quests/SQ-03-controller-log-over-wifi.md`.
 
 ## Notes
 

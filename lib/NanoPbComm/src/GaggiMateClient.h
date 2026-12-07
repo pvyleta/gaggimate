@@ -60,6 +60,13 @@ class GaggiMateClient {
     // Forget the paired controller so the display can pair to a different one.
     void clearBonds() { _ble.clearBonds(); }
 
+#ifdef GM_REMOTE_LOG
+    // SQ-03: the wired link (null without enableUart()), and a step run on the pump task after every pass of the UART loop.
+    // Register before init(); the module's copy of the controller log (ControllerLog) subscribes and listens from there.
+    UartTransport *uartTransport() { return _uart.get(); }
+    void onPumpPass(std::function<void()> cb) { _pumpPassCb = std::move(cb); }
+#endif
+
     // EWMA-smoothed send->ACK round-trip (ms); hasLatency() is false until the first ACK of a link.
     uint32_t getLatencyMs() const { return _endpoint.latencyMs(); }
     uint32_t getLastLatencyMs() const { return _endpoint.lastLatencyMs(); }
@@ -160,6 +167,9 @@ class GaggiMateClient {
     unsigned long _bleReadySince = 0;
     LinkSelector _link;
     Endpoint _endpoint{_link};
+#ifdef GM_REMOTE_LOG
+    std::function<void()> _pumpPassCb;
+#endif
 
     // Sole runner of the UART RX drain and the endpoint's send pump; woken by sends/ACKs/UART RX, else ticks at the idle
     // interval.

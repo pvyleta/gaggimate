@@ -2,6 +2,7 @@
 #include "esp_compat.h"
 
 #include "gm_log_backlog_logic.h"
+#include "gm_remote_log.h"
 #include "gm_usb_log.h"
 #ifdef USBCON
 #include <cdc_queue.h> // CDC_TRANSMIT_QUEUE_BUFFER_SIZE
@@ -107,8 +108,15 @@ void gm_log(char level, const char *tag, const char *fmt, ...) {
     // only if the transmit queue has room for all of it, else it is dropped and counted (gm_usb_try_write). With no terminal
     // open nothing is formatted at all. (`if (!Serial)` would do the same as dtr() but USBSerial::operator bool() sleeps 10 ms on
     // every call.) The line and its CR LF go out in one write, so lines from two tasks cannot interleave either.
+    // SQ-03: with GM_REMOTE_LOG every line is also put into the ring the module is sent from, host or not, so it is always
+    // formatted.
 #ifdef USBCON
-    if (!Serial.dtr())
+    const bool usbHost = Serial.dtr();
+#else
+    const bool usbHost = true;
+#endif
+#ifndef GM_REMOTE_LOG
+    if (!usbHost)
         return;
 #endif
     char line[kLogTextBytes + 2];
@@ -122,6 +130,11 @@ void gm_log(char level, const char *tag, const char *fmt, ...) {
     const size_t length = gm_usb_log::finishLine(line, sizeof(line), more < 0 ? used : used + more);
     if (length == 0)
         return;
+#ifdef GM_REMOTE_LOG
+    gm_remote_log_append(line, length);
+    if (!usbHost)
+        return;
+#endif
     if (callerOwnsBacklog() && (burstOpen || !backlog.empty())) {
         if (!backlog.append(line, length)) // T-18: a burst, or a line behind one; sent by gm_log_burst_send()
             logDropped.fetch_add(1, std::memory_order_relaxed);

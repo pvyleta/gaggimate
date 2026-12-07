@@ -8,7 +8,8 @@
 //
 // It must never block or slow a control task, and USB CDC writes can spin when no host is reading (USBSerial::write loops
 // while the transmit queue is full), so:
-// - nothing is read or written while no host has the port open (Serial.dtr(), the test gm_log uses);
+// - nothing is read or written while no host has the port open (Serial.dtr(), the test gm_log uses) and, with GM_REMOTE_LOG
+//   (SQ-03), the module is not subscribed to the log; each line also goes into the module's ring, which never waits;
 // - a line is written only if the transmit queue has room for all of it, and the room check and the write happen under one
 //   critical section (gm_usb_try_write() in esp_compat.cpp, a few microseconds, once per line, shared with gm_log since T-17), so
 //   no other task can use the room in between and the write never reaches the spin loop; if there is no room the task sleeps 3
@@ -25,6 +26,7 @@
 #include <Arduino.h>
 #include <gm_diag.h>
 #include <gm_diag_logic.h>
+#include <gm_remote_log.h>
 #include <gm_task_watchdog.h>
 #include <gm_usb_log.h>
 #include <malloc.h>
@@ -126,6 +128,9 @@ void write(Line &line) {
     size_t length = line.size();
     lineBuffer[length++] = '\r';
     lineBuffer[length++] = '\n';
+#ifdef GM_REMOTE_LOG
+    gm_remote_log_append(lineBuffer, length); // SQ-03: to the module too; never waits, never refuses
+#endif
     for (int attempt = 0; attempt < kWriteAttempts; ++attempt) {
         const gm_usb_log::Verdict verdict = gm_usb_try_write(reinterpret_cast<const uint8_t *>(lineBuffer), length);
         if (verdict != gm_usb_log::Verdict::NoRoom)
@@ -230,7 +235,12 @@ void diagTask(void *) {
     mainStackPainted = paintMainStack();
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(GM_DIAG_PERIOD_MS));
-        if (Serial.dtr()) // no host, nothing to read or write; the counters and windows keep accumulating
+#ifdef GM_REMOTE_LOG
+        const bool reader = Serial.dtr() || gm_remote_log_subscribed(); // SQ-03: the module reads it too
+#else
+        const bool reader = Serial.dtr();
+#endif
+        if (reader) // no host, nothing to read or write; the counters and windows keep accumulating
             reportAll();
     }
 }

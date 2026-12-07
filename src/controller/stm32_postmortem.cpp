@@ -12,6 +12,7 @@
 
 #include <Arduino.h>
 #include <gm_postmortem.h>
+#include <gm_remote_log.h>
 #include <gm_usb_log.h>
 #include <stddef.h>
 
@@ -56,14 +57,33 @@ void markSeen() {
 
 // Priority 0, not checked by the task watchdog. Polls the port every 100 ms; each time a terminal opens it, sends the report a
 // line at a time, each only if the whole line fits the transmit queue (gm_usb_try_write); a line that does not fit is tried
-// again at the next poll. The first time the stop line is queued, the record is marked seen.
+// again at the next poll. SQ-03: with GM_REMOTE_LOG it also puts the whole report into the module's ring each time the module
+// subscribes (the ring takes every line at once). The first time the stop line is queued to either, the record is marked seen.
 void reporterTask(void *) {
     const uint32_t *record = haveRecord ? snapshot : nullptr;
     const uint8_t lines = pm::lineCount(record);
     pm::Pacer pacer;
+#ifdef GM_REMOTE_LOG
+    pm::Pacer remotePacer; // SQ-03: the same report to the module, each time it subscribes
+#endif
     bool seen = false;
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(kPollMs));
+#ifdef GM_REMOTE_LOG
+        while (remotePacer.poll(gm_remote_log_subscribed(), lines)) {
+            pm::Line line(lineBuffer, pm::MAX_TEXT + 1);
+            pm::formatLine(line, remotePacer.next(), millis(), resetFlags, record);
+            size_t length = line.size();
+            lineBuffer[length++] = '\r';
+            lineBuffer[length++] = '\n';
+            gm_remote_log_append(lineBuffer, length); // the ring never refuses a line
+            if (record != nullptr && remotePacer.next() == 1 && !seen) {
+                markSeen();
+                seen = true;
+            }
+            remotePacer.written();
+        }
+#endif
         while (pacer.poll(Serial.dtr(), lines)) {
             pm::Line line(lineBuffer, pm::MAX_TEXT + 1);
             pm::formatLine(line, pacer.next(), millis(), resetFlags, record);

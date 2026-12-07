@@ -77,6 +77,10 @@ class WebUIPlugin : public Plugin {
 
     // Core dump download
     void handleCoreDumpDownload(AsyncWebServerRequest *request);
+#ifdef GM_REMOTE_LOG
+    void handleControllerLog(AsyncWebServerRequest *request);
+    void handleControllerConsole(AsyncWebServerRequest *request);
+#endif
 
     // Profile images on the SD card (pre-converted 300x300 RGB565 from the web UI)
     void handleProfileImage(AsyncWebServerRequest *request);

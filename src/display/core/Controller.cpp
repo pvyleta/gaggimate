@@ -9,6 +9,9 @@
 #include <ctime>
 #include <display/config.h>
 #include <display/core/constants.h>
+#ifdef GM_REMOTE_LOG
+#include <display/core/ControllerLog.h>
+#endif
 #include <display/core/process/BrewProcess.h>
 #include <display/core/process/GrindProcess.h>
 #include <display/core/process/PumpProcess.h>
@@ -279,6 +282,9 @@ void Controller::setupBluetooth() {
     if (driver->supportsUART()) {
         const UartConf uart = driver->getUARTConf();
         comms.enableUart(uart.rxPin, uart.txPin);
+#ifdef GM_REMOTE_LOG
+        ControllerLog::instance().attach(comms); // SQ-03: the controller's log over J1, served at /api/controller/log
+#endif
     }
     comms.init("GPBLC");
     comms.onSendFailed([this]() { requestStateResend(); });

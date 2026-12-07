@@ -62,6 +62,7 @@ As of 2026-12-07.
 | T-22 | Version stamp: the first fork tag | agent, owner decides on publishing | none | ready |
 | T-23 | Upstream-merge runbook | agent | T-22 | ready after T-22 |
 | T-24 | Update the BlackPill through the module | - | - | moved to side quest [SQ-02](side-quests/SQ-02-blackpill-update-through-module.md) (2026-12-07) |
+| T-25 | Controller log and console over Wi-Fi (SQ-03 stage 1) | agent | none | done (built, not run; stage 2 is the bench) |
 
 T-01, T-02, T-04, T-09 and T-10 touch different files and can run in parallel. T-04 to T-07
 all touch the STM32 start-up code: run them one after another.
@@ -538,3 +539,29 @@ all touch the STM32 start-up code: run them one after another.
 Moved to the side quest [SQ-02](side-quests/SQ-02-blackpill-update-through-module.md) on 2026-12-07 at the owner's
 request: it is an improvement beyond the drop-in swap. Its stages that change firmware get new T-cards when they start
 (side-quest rule 4). The number T-24 is not reused.
+
+### T-25 Controller log and console over Wi-Fi (SQ-03 stage 1)
+
+- **Read:** [SQ-03](side-quests/SQ-03-controller-log-over-wifi.md) sections 2 and 3; `gm_log` in
+  `ports/stm32/stm32_compat/src/esp_compat.cpp`; `UartTransport`; the pump tasks in `GaggiMateServer.cpp` and
+  `GaggiMateClient.cpp`; `WebUIPlugin::setupServer`.
+- **Do:** a third J1 channel (`CHANNEL_LOG`) behind `-DGM_REMOTE_LOG`, set in `env:controller-stm32-blackpill` and
+  `env:display-headless-n16r8` only. Controller: a 4 KB ring of whole log lines fed by `gm_log`, the diagnostics and the
+  post-mortem report, sent by the server's pump task while the module is subscribed, never waiting for room; `CONSOLE`
+  characters into the serial command handler. Module: subscribe, keep 32 KB of text, `GET /api/controller/log` and
+  `POST /api/controller/console`. Bench: `scripts/bench/remote_log.py`. Host tests for the pure parts.
+- **Done when:** all builds pass; host tests pass and catch mutations; stock `controller` 735,153 B / 61,812 B,
+  `display` and `display-headless-8m` unchanged; SQ-03, the UART README, STM32-PORT.md, LEDGER and HANDOVER updated.
+- **Result (2026-12-07):** done, built, **not run on hardware** (SQ-03 stage 2). Channel 2 on J1 behind `-DGM_REMOTE_LOG`
+  in the two envs. Controller: `src/controller/stm32_remote_log.cpp` with the ring in `gm_remote_log_logic.h`; `gm_log`, the
+  diagnostics and the post-mortem reporter feed it; the server's pump task sends one frame per 50 ms at most, only when
+  USART2's transmit buffer has room; `CONSOLE` characters reach `handleSerialCommand` from the loop task. Module:
+  `src/display/core/ControllerLog.cpp` and `LogTextRing.h`, routes in `WebUIPlugin`. The facades gained only
+  `uartTransport()`, `uartPort()` and `onPumpPass()`, all behind the flag. Host test `test/test_remote_log`: 22 pass, 15
+  mutations each caught; the full native run passes 16 of 17 suites, 212 test cases (`test_ota_loadtest` does not build on
+  Windows, as before). Sizes, each against a clean build of `e2871df` with the same version stamp: STM32 158,180 B / 28,852 B
+  (+1,112 B / +4,392 B); `display-headless-n16r8` 3,085,661 B / 83,180 B (+3,836 B / +56 B); stock `controller`
+  735,185 B / 61,812 B, `display-headless-8m` 3,074,109 B / 82,652 B and `display` 3,984,605 B / 97,016 B, each equal to the
+  clean build. Against the recorded
+  735,153 B the stock `controller` is 32 B larger only because this tree's version stamp is longer
+  (`v1.10.0-gaggifree1-1-ge2871df-dirty`). LEDGER L-161, R-23.

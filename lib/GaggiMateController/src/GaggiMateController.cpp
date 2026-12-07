@@ -4,6 +4,9 @@
 #include "utilities.h"
 #include <Arduino.h>
 #include <ExtensionIOXL9555.hpp>
+#if defined(GM_PLATFORM_STM32) && defined(GM_REMOTE_LOG)
+#include <gm_remote_log.h>
+#endif
 #include <Preferences.h>
 #include <peripherals/DimmedPump.h>
 #include <peripherals/SimplePump.h>
@@ -182,6 +185,9 @@ void GaggiMateController::setup() {
     // A display plugged onto the board talks over the ext header: ext4 = our RX, ext5 = our TX.
 #ifdef GM_PLATFORM_STM32
     _comms.enableUart(_config.ext4Pin, _config.ext5Pin, Serial2); // USART2 is PA3/PA2 on the BlackPill; Serial is the USB port
+#ifdef GM_REMOTE_LOG
+    gm_remote_log_attach(_comms); // SQ-03: the log and the serial commands over the same wire, for the module's Wi-Fi
+#endif
 #else
     _comms.enableUart(_config.ext4Pin, _config.ext5Pin);
 #endif
@@ -464,6 +470,12 @@ void GaggiMateController::loop() {
             handleSerialCommand(c);
         }
     }
+#if defined(GM_PLATFORM_STM32) && defined(GM_REMOTE_LOG)
+    // SQ-03: commands sent from the module's Wi-Fi console arrive over J1 and are handled as if typed on USB.
+    char remote;
+    while (gm_remote_console_read(remote))
+        handleSerialCommand(remote);
+#endif
 }
 
 // Reed switch closed (state true) means water present, so report a full-tank distance.
