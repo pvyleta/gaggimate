@@ -266,3 +266,4 @@ Bench (the owner's Windows PC, 2026-12-06):
 | `RELEASES.md` | How the module finds updates on the fork, the proposed tag scheme (T-02), and how to publish a fork release with `scripts/release_fork.sh` (T-03) |
 | `STM32-PORT.md` | The controller build for the BlackPill: what it took, what is stubbed, run-time risks, review |
 | `SHELVED.md` | Ideas set aside and the branches that hold them |
+| `side-quests/` | Optional projects outside the drop-in goal, one file each; index and rules in its `README.md` |

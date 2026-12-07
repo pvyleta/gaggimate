@@ -1,0 +1,40 @@
+# Side quests
+
+Optional projects that fall outside the current goal, which is a drop-in software swap on the
+owner's unchanged Gaggiuino hardware (see [PLAN.md](../PLAN.md)). They are improvements to try
+once the machine runs well. They are not required for it to run.
+
+How they differ from the other lists:
+
+- [TASKS.md](../TASKS.md) is the work queue for the drop-in swap: one card per session.
+- [SHELVED.md](../SHELVED.md) holds ideas that were tried and set aside, each with a branch.
+- A side quest is an idea worth doing later. It records what is known, the plan in stages, and
+  what each stage needs.
+
+## Index
+
+| ID | Title | Status | Next stage | Owner at the machine |
+|---|---|---|---|---|
+| [SQ-01](SQ-01-steam-refill-estimate.md) | Steam refill from an energy budget | idea | Stage 0: record a steam session | yes |
+
+**Status** is one of: `idea` (written up, nothing run), `in progress` (a stage is under way),
+`parked` (waiting on something, which the file says), `done`, or `dropped` (the file says why).
+
+## Layout
+
+- One file per quest: `SQ-NN-short-name.md`, written from [TEMPLATE.md](TEMPLATE.md).
+- Anything else a quest produces, such as scripts or recordings, goes in a folder named after
+  its ID: `SQ-NN/`.
+- Use the next free number. Never reuse a number, even for a dropped quest.
+
+## Rules
+
+1. The standing rules in [PLAN.md](../PLAN.md) section 3 apply to side quests too. Keep firmware
+   changes behind a build flag or in `ports/stm32`, make no web UI changes, and never weaken
+   the thermal-runaway shutoff or the link-loss stop.
+2. Facts in a quest file carry the [LEDGER.md](../LEDGER.md) status labels: VERIFIED,
+   DERIVED, UNVERIFIED, BENCH. Once a fact is settled, copy it into LEDGER.md and point to it.
+3. To start a quest, the owner says **"Do SQ-NN stage N"**. The agent does that stage only,
+   adds a dated line to the quest's log, and updates the index above.
+4. If a stage changes firmware, it gets a T-card in [TASKS.md](../TASKS.md) first, so the build
+   and size checks in the TASKS protocol run on it.
