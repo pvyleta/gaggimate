@@ -66,7 +66,7 @@ As of 2026-12-07.
 | T-26 | Autofill autotune heater wattage from machine profiles | agent | none | done |
 | T-27 | Keep PID autotune alive under the STM32 task watchdog | agent, owner at the machine for verification | T-05 | done; verified on mains 2026-12-07 (L-167) |
 | T-28 | A machine-profile reload must not undo autotuned PID gains | agent | T-26 | proposed |
-| T-30 | Bootloader and slot builds (SQ-02 stage 1) | agent, owner at the machine for flashing | SQ-02 stage 0 | in progress (firmware built and host-tested 2026-12-07; bench with the owner pending) |
+| T-30 | Bootloader and slot builds (SQ-02 stage 1) | agent, owner at the machine for flashing | SQ-02 stage 0 | done (2026-12-07; bench passed off mains, L-168) |
 
 T-01, T-02, T-04, T-09 and T-10 touch different files and can run in parallel. T-04 to T-07
 all touch the STM32 start-up code: run them one after another.
@@ -675,20 +675,22 @@ request: it is an improvement beyond the drop-in swap. Its stages that change fi
   - Builds, sizes and the full native run: LEDGER L-168. What was built and where it differs from the design: STM32-PORT.md
     13.15.
   - Not done: clang-format (not installed on this PC; the code is formatted by hand to `.clang-format`'s 128 columns).
-- **Still to do: the stage 1 bench, with the owner.** Connect the ST-Link to the BlackPill and unplug the machine at the
-  wall. Power the module on its USB port, with J1 connected as usual, so that its Wi-Fi log works. Nothing else to connect.
-  1. Flash the bootloader, then slot A on trial, so that the confirm can be watched:
-     `python -m platformio run -e stm32-bootloader -t upload`, then
-     `GM_SLOT_TRIAL=1 python -m platformio run -e controller-stm32-blackpill-a -t upload` (Git Bash; in PowerShell, set
-     `$env:GM_SLOT_TRIAL = "1"` first and remove it afterwards).
-  2. Read the log with `scripts/bench/remote_log.py`. Expect `slot A: image ..., seq 1, on trial, 1 boots on trial (0 failed),
-     bootloader v1`, then `slot A confirmed after 6x s` once the module pings. After a reset over the ST-Link:
-     `... confirmed, 1 boots on trial ...`.
-  3. A slot A build with `PLATFORMIO_BUILD_FLAGS=-DGM_STM32_TEST_FAULT=1`, uploaded the same way (confirmed): after 20 s it
-     faults, and the next boot report shows `reset=iwdg` (read through BKP18R) and `stop=hardfault`.
-  4. `scripts/bench/outputs_poll.tcl` with `RESET_FIRST 1` shows the four outputs never on across a reset.
-  5. Flash the normal slot A again (confirmed). Running the machine on bootloader and slot A is the owner's choice. The way
-     back is `-e controller-stm32-blackpill -t upload`.
+- **Bench (2026-12-07), done, machine off mains** (`Detected ZC frequency: 0Hz`), ST-Link and the module's USB on the PC, J1
+  connected; the agent flashed and read the log over Wi-Fi (`remote_log.py`). Commit `4966f5a`, stamp `v0.0.0-g4966f5a`.
+  1. Bootloader flashed, `Verified OK`. With no valid slot it waited: BKP17R `BLRN`, BKP18R `0x14000000` and BKP19R its
+     complement, PA15, PA8, PA1 and PC13 push-pull outputs and low, SWD pins untouched (read over SWD, core running).
+  2. Slot A flashed on trial (`GM_SLOT_TRIAL=1`). Log: `slot A: image v0.0.0-g4966f5a, seq 1, on trial, 1 boots on trial (0
+     failed), bootloader v1`, boot report `reset=software,pin csr=0x14000000` (through BKP18R), then
+     `slot A confirmed after 60 s`. Header over SWD: `GMS1`, layout 1, seq 1, size 160,164 B, confirmed `CONF`, not rejected,
+     one boot word "clean"; slot B's header erased.
+  3. Reset over the ST-Link: `... confirmed, 1 boots on trial (0 failed) ...`: started as confirmed, no new boot word.
+  4. Test-fault build (`-DGM_STM32_TEST_FAULT=1`, confirmed): HardFault after 20.1 s, then `reset=iwdg,pin csr=0x24000000`
+     and `stop=hardfault ... cfsr=0x00008200 hfsr=0x40000000 bfar=0x60000000`; the slot was restarted, the crash not counted.
+  5. Normal slot A flashed (confirmed). `outputs_poll.tcl` with `RESET_FIRST 1`: from 2 ms after the reset to 45 s, 2,837
+     samples, all four outputs low as outputs (the module had the machine in Standby). The first microseconds are covered by
+     the disassembly, not by the poll.
 
-  Watch out: a slot on trial that never confirms is rejected after 10 boots. With no other valid slot, the board then waits in
-  the bootloader with the outputs off until the ST-Link flashes it again. Use `GM_SLOT_TRIAL=1` only on the bench.
+  Left on the board: bootloader v1 and slot A at `4966f5a`, confirmed. Upload the controller with
+  `-e controller-stm32-blackpill-a -t upload` from now on; `-e controller-stm32-blackpill` removes the bootloader (the way
+  back). Seen on the side: while the bootloader waited with no slot, the module logged `link down` and `link up` every 1 to
+  2 s, although nothing was sent on J1. It does not affect stage 1; stage 2 talks over J1, so look at it there.

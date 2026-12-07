@@ -562,7 +562,7 @@ cost 4,392 B of RAM.
 ## 13. Updating the BlackPill through the module (SQ-02 design, stage 0)
 
 Design written 2026-12-07 for SQ-02 stage 0. Stage 1 (T-30) built the bootloader and the slot builds the same day; 13.15
-records what was built and where it differs. Nothing in this section has run on the board yet. The owner's decisions D1 to D11
+records what was built and where it differs, and the bench that ran it on the board the same day. The owner's decisions D1 to D11
 and the findings F1 to F6 are in [SQ-02 section 8](side-quests/SQ-02-blackpill-update-through-module.md). This section turns
 them into a design that stages 1 to 3 can build and test. Where the two disagree, D1 to D11 win and this section must be fixed.
 
@@ -894,7 +894,9 @@ The owner answered "continue" on 2026-12-07, taken as these defaults (T-30).
 
 ### 13.15 Stage 1 as built (T-30, 2026-12-07)
 
-Built and host-tested on 2026-12-07, not flashed. LEDGER L-168 has the numbers.
+Built, host-tested and run on the board on 2026-12-07, off mains (TASKS T-30, LEDGER L-168): the board boots through the
+bootloader, a trial image confirms itself after 60 s with the module, a test fault reports `reset=iwdg` through BKP18R,
+and SWD reads show the four outputs low. Since then the BlackPill runs bootloader v1 and slot A.
 
 **Bootloader**, `env:stm32-bootloader`, sources in `src/stm32_bootloader/`:
 

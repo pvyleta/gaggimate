@@ -195,6 +195,10 @@ in TASKS.md before it starts.
   and the reset cause through BKP18R are built and host-tested (`test_slots_logic`, 30 tests), not flashed. One addition to
   the design: the bootloader also checks the image's vector table (STM32-PORT.md 13.15). Next: the stage 1 bench with the
   owner, under the T-30 card.
+- 2026-12-07, evening: stage 1 bench passed off mains (T-30 done, L-168): boot through the bootloader, trial and confirm after
+  60 s, `reset=iwdg` through BKP18R after a test fault, outputs low over SWD. The BlackPill now runs bootloader v1 and slot A.
+  Next: stage 2 (the receiver in the bootloader and the module's sender), which needs a T-card. Note for stage 2: while the
+  bootloader waited with no slot, the module's link state flapped every 1 to 2 s with nothing sent on J1.
 
 ## 8. Handover (2026-12-07): decisions and findings
 
