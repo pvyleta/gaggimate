@@ -1,6 +1,9 @@
 // Unit test: the real Heater autotune loop with a host clock and GPIO.
 // pio test -e native -f test_heater_autotune
 
+// Turns on the contents of native_stubs/Arduino.h, which is empty for the other suites that share the include path.
+#define GM_TEST_HEATER_AUTOTUNE_STUBS
+
 #include <unity.h>
 
 #include <cstdint>
