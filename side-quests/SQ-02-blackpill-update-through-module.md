@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | idea |
+| Status | in progress: stage 0 design written 2026-12-07 ([STM32-PORT.md section 13](../STM32-PORT.md)), waiting for the owner to read it |
 | Opened | 2026-12-07 (was card T-24 in TASKS.md) |
 | Owner at the machine | stages 1 and 3 (ST-Link and bench, mains unplugged) |
 | Touches | controller firmware (`controller-stm32-blackpill` and a new bootloader build), module firmware (`display-headless-n16r8`), both behind build flags; no web UI change |
@@ -26,10 +26,10 @@ would the display be able to update the stm?"
 - The STM32F411CE has 512 KB of flash in one bank (read over SWD, L-155) and no bootloader of
   ours: the application starts at `0x08000000`, so it cannot overwrite the program it runs
   from. VERIFIED (chip read, linker script).
-- The chip's ROM serial bootloader listens on USART1, PA9/PA10, which the PCB brings out on
-  J27, not on USART2 (PA2/PA3), which J1 and the module use (LEDGER section 2.3). UNVERIFIED for
-  the ROM side: from ST's AN2606 as remembered, to be re-read in stage 0. Either way the module
-  cannot hold BOOT0 or NRST, and rewiring is out (PLAN section 1).
+- The chip's ROM serial bootloader listens on USART1 (PA9/PA10), which the PCB brings out on
+  J27, and on USART2 only on PD5/PD6, which the 48-pin F411CE does not have. J1 and the module
+  use USART2 on PA2/PA3. So the module cannot reach the ROM bootloader, and it cannot hold BOOT0
+  or NRST either; rewiring is out (PLAN section 1). VERIFIED (AN2606 Rev 71, F1, LEDGER L-164).
 
 ### 2.2 What already exists and can be reused
 
@@ -53,32 +53,41 @@ would the display be able to update the stm?"
 
 - Application today: 157,028 B flash, 24,460 B RAM (HANDOVER section 2). VERIFIED (build).
 - F411 flash sectors: four of 16 KB, one of 64 KB, three of 128 KB (`0x08000000` to
-  `0x0807FFFF`). DERIVED (reference manual RM0383; to be re-read in stage 0).
+  `0x0807FFFF`). DERIVED: ST's usual F4 layout; RM0383 could not be fetched in stage 0 (over the
+  fetch tool's 10 MB limit), and the ST-Link log in stage 1 will show the addresses.
+- Erase and write times (Q2): a 128 KB sector takes 1 s typical, 2 s at most; one word 16 to
+  100 us. VERIFIED (datasheet DS10314 Rev 8, Table 45; all figures in LEDGER L-165).
 
-## 3. The idea
+## 3. The design
 
-The module carries the BlackPill firmware built from the same commit as itself. When the
-controller reports a different version, the web UI's existing "Update Controller" button lights
-up. One click sends the image over J1; the BlackPill keeps heater, pump and valve off, stores
-the image, checks it, and installs it at the next reset through a small bootloader of its own.
-If anything goes wrong it ends on the old firmware, or in the bootloader waiting with the
-outputs off for the module to try again.
+Stage 0 (2026-12-07) wrote the design out in [STM32-PORT.md section 13](../STM32-PORT.md). It
+builds on the owner's decisions in section 8.1 and replaces the button and staging plan that
+stood here before. In short:
 
-Details:
+- A bootloader of our own in sector 0 (16 KB), written only over the ST-Link. Its first
+  instructions drive heater, SSR2, pump and valve off.
+- Two slots that run in place: A (sectors 1 to 5, `0x08004000`) and B (sectors 6 and 7,
+  `0x08040000`). Each slot has a 512 B header in front of its vector table. The header holds
+  magic, sequence number, size, CRC-32, MD5, version, and write-once words for boots, confirm,
+  reject and activation.
+- At each reset a pure function, `decide()`, picks the newest valid slot that is not rejected.
+  A new image runs on trial. Three watchdog resets, or ten boots without a confirm, reject it,
+  and the other slot runs again. Power cuts never count as failures.
+- The application confirms its slot after 60 s of healthy running with the module's pings
+  arriving. That word is the only flash write the application ever makes.
+- On `BEGIN` the application resets into the bootloader without answering. The bootloader
+  answers the module's retransmitted `BEGIN` and takes the transfer with upstream's protocol.
+  It erases each sector as the data reaches it, and treats a repeated `BEGIN` as a duplicate,
+  which also resumes a transfer after a module restart. It runs from RAM, so its keepalives go
+  on during an erase.
+- New requests `INFO` and `ACTIVATE`. At start the module compares MD5s, not versions. It sends
+  the build for the free slot, switches back with `ACTIVATE` when the free slot already holds a
+  confirmed copy, and never resends a rejected image.
+- The module carries both slot builds of its own commit, embedded the way the web UI is. The
+  build refuses images from another commit. No web UI change.
 
-- **Flash layout** (a proposal): sector 0 (16 KB) for the bootloader; sectors 1 to 5 (240 KB at
-  `0x08004000`) for the application, linked there with `VTOR` set; sectors 6 and 7 (256 KB at
-  `0x08040000`) for the incoming image.
-- **Who receives the image** (Q1): either the running application writes it into sectors 6 and
-  7 and the bootloader copies it after a reset, or the application only reboots into the
-  bootloader, which receives the image itself over USART2 with no RTOS and the outputs off.
-- **Image header:** magic, length, check value (the protocol already sends MD5), version. The
-  bootloader starts an application only if its check passes.
-- **Module side:** bundle the STM32 image into the module's build at build time (as the web UI
-  is), compare its version with the one the controller reports, set `controllerUpdateAvailable`,
-  and send the bundled image with upstream's sender. This replaces `GM_OTA_NO_CONTROLLER_UPDATE`
-  for `env:display-headless-n16r8` only. The module never downloads a controller image and
-  never sends anything but its bundled one.
+Section 13.14 lists the numbers and the one change to existing code (the T-15 post-mortem) that
+the owner should confirm.
 
 ## 4. Stages
 
@@ -94,35 +103,46 @@ in TASKS.md before it starts.
   erase, write or copy, bad image, version mismatch after install). Re-read AN2606 and RM0383
   for the facts in section 2 marked UNVERIFIED or DERIVED.
 - **Done when:** the owner has read the design and chosen Q1.
+- **Result (2026-12-07):** design written in STM32-PORT.md section 13; Q1 was settled by D2 and
+  Q2 by the datasheet. Waiting for the owner to read it and answer Q4.
 
 ### Stage 1: Bootloader and relinked application
 
-- **Needs:** stage 0; owner connects the ST-Link, machine unplugged from mains.
-- **Do:** a bootloader build that drives the four outputs off first, checks the application and
-  starts it; the application linked at its new address; host tests for the image check. Flash
-  both over the ST-Link.
+- **Needs:** stage 0 read by the owner, and a T-card in TASKS.md. The owner connects the ST-Link,
+  with the machine unplugged from mains.
+- **Do:** `env:stm32-bootloader` with the output-off start, the watchdog, the slot header,
+  `decide()` and the start of a slot (STM32-PORT.md 13.3, 13.4, 13.7). The slot builds
+  `controller-stm32-blackpill-a` and `-b`, with `slot.bin` for the ST-Link, and the confirm
+  (13.5). The post-mortem reads the reset cause from BKP18R (13.8). Host tests for the header and
+  `decide()`. Flash the bootloader and slot A over the ST-Link.
 - **Done when:** the application boots through the bootloader, the controller log shows the
-  normal boot, and the T-15 post-mortem still reports a deliberate fault.
+  normal boot, the slot is confirmed after a minute with the module, and the T-15 post-mortem
+  still reports a deliberate fault with the right reset cause.
 
 ### Stage 2: Receiver and module side
 
-- **Needs:** stage 1.
-- **Do:** the STM32 receiver in place of the refusal (under `GM_PLATFORM_STM32`), the bundled
-  image in the module's build, the version comparison and `controllerUpdateAvailable`; host
-  tests where the logic allows. Build all envs; the stock `controller` stays unchanged.
-- **Done when:** both builds pass, the host tests pass, and the module's image holds the
-  controller image of the same commit.
+- **Needs:** stage 1, and a T-card in TASKS.md.
+- **Do:** the bootloader's receiver with `INFO` and `ACTIVATE` (13.6). In the slot builds, the
+  handler that answers `INFO` and hands `BEGIN` and `ACTIVATE` to the bootloader, in place of the
+  refusal. `scripts/build_controller_images.sh`, the module's embedded images and its start-up
+  check (13.9, 13.12). Host tests for the receive state machine and `INFO`. Build all envs; the
+  stock `controller` stays unchanged.
+- **Done when:** all builds pass, the host tests pass, and the module's image holds both
+  controller builds of the same commit.
 
 ### Stage 3: Bench
 
 - **Needs:** stage 2; owner at the machine, mains unplugged; ST-Link wired for the SWD poll.
-- **Do:** flash an older controller over the ST-Link, update it from the web UI, then interrupt
-  updates on purpose (module held in reset mid-transfer, power cut mid-erase and mid-copy) while
+- **Do:** flash an older controller over the ST-Link, restart the module so that its start-up
+  check updates the controller (D1, no button), then interrupt updates on purpose (module held in reset mid-transfer, power cut mid-erase and mid-copy) while
   `scripts/bench/outputs_poll.tcl` watches the four outputs.
-- **Done when:** the web UI update installs, the System page shows the same version for both
-  boards, every interrupted update ends with the outputs off and the controller on a valid
-  image or waiting in the bootloader, and RELEASES.md, STM32-PORT.md and HANDOVER describe the
-  new path.
+- **Also (8.3):** a deliberately crashing image is reverted; power cycles during a trial do not
+  revert it; a rejected image is not sent again; a module taken back to an older release
+  switches the controller back with no transfer; keepalives continue during an erase.
+- **Done when:** the module's start-up update installs, the System page shows the same version
+  for both boards, every case in STM32-PORT.md 13.10 that the bench can stage ends as the table
+  says, with the outputs off and the controller on a valid image or waiting in the bootloader,
+  and RELEASES.md, STM32-PORT.md and HANDOVER describe the new path.
 
 ## 5. Risks and limits
 
@@ -130,12 +150,11 @@ in TASKS.md before it starts.
   instruction of the bootloader (`GaggiuinoV3Outputs.h`); the pins float only for the
   microseconds before that, as today (R-07). An update starts only from the owner's click, with
   the machine in Standby. The thermal-runaway and link-loss stops are not touched.
-- **Erase stalls.** Erasing a 128 KB sector stalls every flash read on this single-bank chip,
-  so every task and interrupt stops for the erase (about 1 to 2 s per sector, Q2). That
-  collides with the task watchdog (1 to 2 s per task), the UART receive buffer (4 KB, about
-  90 ms at 460800 baud) and the module's 1.5 s retransmit, where a repeated `BEGIN` restarts the
-  update. The design must settle all three, for example by erasing before answering `BEGIN`
-  with the sender's timeout raised for this env only, or by receiving in the bootloader.
+- **Erase stalls.** Erasing a 128 KB sector stalls every flash read on this single-bank chip
+  for 1 s typical, 2 s at most (Q2, LEDGER L-165). Settled by the design (STM32-PORT.md 13.6,
+  13.7): only the bootloader erases; it runs from RAM; it erases each sector as the data reaches
+  it; a repeated `BEGIN` is a duplicate, not a restart; its own watchdog is set to about 8 s.
+  The running application never erases, so its task watchdog never meets an erase.
 - **The bootloader is the one part the link cannot fix.** Keep it small, give it host tests,
   and update it only over the ST-Link.
 - **Recovery needs the machine open.** If both the application and the bootloader fail, only
@@ -145,12 +164,14 @@ in TASKS.md before it starts.
 
 ## 6. Open questions
 
-1. Q1: does the application or the bootloader receive the image? Agent proposes in stage 0,
-   owner decides.
-2. Q2: sector erase and word-program times for this chip at 3.3 V and the parallelism used
-   (RM0383, F411 datasheet). Agent, stage 0.
-3. Q3: offer the controller update only on the owner's click (the plan), or also install it on
-   its own right after a module update? Owner.
+1. ~~Q1: does the application or the bootloader receive the image?~~ The bootloader (D2).
+2. ~~Q2: sector erase and word-program times~~ At 32-bit parallelism, 3.3 V: 128 KB sector
+   1 s typical, 2 s at most; one word 16 to 100 us (DS10314 Rev 8 Table 45, LEDGER L-165).
+3. ~~Q3: on the owner's click only, or on its own?~~ On its own at module start, no button (D1).
+4. Q4: the numbers and the one change to existing code in STM32-PORT.md 13.14. They are 3
+   failed trials, 10 unconfirmed boots, confirm after 60 s, a 30 s give-up in the bootloader,
+   and an 8 s bootloader watchdog; the change is that the T-15 post-mortem reads the reset cause
+   from BKP18R in the slot builds. Owner, before stage 1.
 
 ## 7. Log
 
@@ -158,6 +179,10 @@ in TASKS.md before it starts.
 - 2026-12-07: design chat with the owner. Q1 and Q3 decided, two-slot rollback chosen,
   controller only. Section 8 holds the decisions, the findings and the stage 0 to-do. No stage
   run; status stays `idea`.
+- 2026-12-07: stage 0. The design is in STM32-PORT.md section 13. Q2 was answered from the
+  datasheet; F1 and the chip facts went into LEDGER L-164 and L-165. RM0383 could not be fetched;
+  the design depends on none of the three points it would settle (13.1). Status `in progress`;
+  next, the owner reads the design and answers Q4, then stage 1.
 
 ## 8. Handover (2026-12-07): decisions and findings
 
@@ -306,3 +331,14 @@ here. Where this section and sections 3 to 6 disagree, this section wins (see 8.
    `scripts/release_fork.sh` and the module's build pick them up.
 6. Replace section 3 with the design, update the index in README.md, add a log line. Stage 0 is
    done when the owner has read the design.
+
+All six were done on 2026-12-07:
+
+1. LEDGER L-164; section 2.1 corrected.
+2. The erase and program times, `VTOR` alignment and `IWatchdog.begin()` are in LEDGER L-165.
+   Whether a system reset stops the IWDG stays open, because RM0383 was not read. The design
+   sets the watchdog up first thing either way, so it does not matter (STM32-PORT.md 13.7).
+3. STM32-PORT.md 13.6.
+4. STM32-PORT.md 13.2 to 13.11.
+5. STM32-PORT.md 13.12.
+6. Section 3, the README index and the log.

@@ -16,7 +16,7 @@ How they differ from the other lists:
 | ID | Title | Status | Next stage | Owner at the machine |
 |---|---|---|---|---|
 | [SQ-01](SQ-01-steam-refill-estimate.md) | Steam refill from an energy budget | idea | Stage 0: record a steam session | yes |
-| [SQ-02](SQ-02-blackpill-update-through-module.md) | Update the BlackPill through the module | idea | Stage 0: design | stages 1 and 3 |
+| [SQ-02](SQ-02-blackpill-update-through-module.md) | Update the BlackPill through the module | in progress | Owner reads the stage 0 design (STM32-PORT.md section 13) and answers Q4; then stage 1 | stages 1 and 3 |
 | [SQ-03](SQ-03-controller-log-over-wifi.md) | Controller log and console over Wi-Fi | in progress | Stage 2: bench (flash both boards, read the log over Wi-Fi) | stage 2 |
 
 **Status** is one of: `idea` (written up, nothing run), `in progress` (a stage is under way),

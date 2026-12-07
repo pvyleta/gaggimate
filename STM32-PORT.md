@@ -558,3 +558,329 @@ it). The log still goes to USB CDC exactly as before; every line also goes to th
 **Limits.** The log reaches the module only while J1 is up; with the link down, read the USB-C port as before. Lines logged while
 no module is subscribed stay in the ring until it fills (about 4 KB, the newest kept). The ring's 4 KB and the frame buffers
 cost 4,392 B of RAM.
+
+## 13. Updating the BlackPill through the module (SQ-02 design, stage 0)
+
+Design only, written 2026-12-07 for SQ-02 stage 0. Nothing in this section is built or run. The owner's decisions D1 to D11
+and the findings F1 to F6 are in [SQ-02 section 8](side-quests/SQ-02-blackpill-update-through-module.md). This section turns
+them into a design that stages 1 to 3 can build and test. Where the two disagree, D1 to D11 win and this section must be fixed.
+
+**In plain words.** A small program of our own, the bootloader, takes the first 16 KB of the BlackPill's flash. It is only ever
+written over the ST-Link. The rest of the flash holds two copies of the controller firmware, slot A and slot B. At every reset
+the bootloader first switches the heater, SSR2, pump and valve off, then picks a slot and starts it. When the module starts and
+sees that the controller runs a different build from the one the module carries, it asks the controller to reset into the
+bootloader. It then sends its build over J1 into the slot that is not running, and the bootloader starts the new build on trial.
+After a minute of healthy running with the module, the new build confirms itself. If it keeps crashing, or never confirms, the
+bootloader goes back to the other slot, which nothing touched.
+
+### 13.1 Chip facts the design rests on
+
+| Fact | Status, source |
+|---|---|
+| Flash timings at 32-bit parallelism (2.7 to 3.6 V), typical / maximum: one word 16 / 100 us; a 16 KB sector 250 / 500 ms; 64 KB 550 / 1,100 ms; 128 KB 1 / 2 s. Endurance 10,000 erase cycles. This answers Q2. | VERIFIED: DS10314 Rev 8, Tables 45 and 47 |
+| The internal 16 MHz clock (HSI) is within 1 % only at 25 C. From -10 to 85 C it can be 8 % slow or 4.5 % fast. That is too loose for 460800 baud next to a boiler, so the bootloader runs from the 25 MHz crystal (L-139): a divider of 3.375 gives 462,963 baud, 0.47 % fast. | VERIFIED: DS10314 Table 39; DERIVED: the divider |
+| The watchdog's clock (LSI) runs at 17 to 47 kHz, 32 kHz typical. | VERIFIED: DS10314 Table 40 |
+| There are 20 backup registers. A system reset or a power reset does not clear them, and they are powered from VDD or VBAT. Whether VBAT has a battery on the owner's BlackPill is not known, so nothing that must survive switching the machine off is kept there. | VERIFIED: DS10314 section 3.17; UNVERIFIED: VBAT |
+| The F411's vector table has 102 entries (16 + interrupts 0 to 85). `VTOR` must be aligned to the number of entries rounded up to a power of two: 128 entries, 512 B. A 512 B header in front of the vector table keeps it aligned. | VERIFIED: PM0214 Rev 10 section 4.4.4, `startup_stm32f411xe.s`, `stm32f411xe.h`; DERIVED: 512 B |
+| The chip's ROM bootloader cannot be reached over J1 (F1). | VERIFIED: AN2606 Rev 71 (LEDGER L-164) |
+| STM32duino's `IWatchdog.begin()` writes the start key, then sets the prescaler and the reload value, so it takes over a watchdog that the bootloader already started. The controller calls it within milliseconds of `setup()` (`src/controller/main.cpp:41`), before its 5 s boot grace. | VERIFIED: `IWatchdog.cpp`, `main.cpp` |
+| The STM32 core links an image to run at an offset with two board settings. `build.flash_offset` sets both `VECT_TAB_OFFSET` and the linker's `LD_FLASH_OFFSET`. `upload.maximum_size` sets `LD_MAX_SIZE`, and the flash length is `LD_MAX_SIZE` minus the offset. The core's `SystemInit()` writes `VTOR` only when `USER_VECT_TAB_ADDRESS` is defined, and nothing in the core or this repo defines it today, so an image at an offset keeps whatever `VTOR` it was started with. | VERIFIED: `framework-arduinoststm32/tools/platformio/platformio-build.py:149-160, 355`, the variant's `ldscript.ld`, `system_stm32f4xx.c:94-111, 179-180` |
+| The module has two app partitions of 6.25 MB each (`default_16MB.csv`). Its image is about 3.09 MB, so two controller builds (about 2 x 160 KB) fit with about 2.8 MB to spare. | VERIFIED: partition file, build sizes; DERIVED: the sum |
+
+These facts are written up in LEDGER L-165. The reference manual RM0383 could not be fetched, because it is larger than the
+fetch tool's 10 MB limit. Three points would come from it, and the design depends on none of them:
+
+1. That an erase stalls only reads from flash, so code that runs from RAM keeps going. 13.6 relies on this for keepalives only,
+   and stage 3 checks it.
+2. Whether a system reset stops a running watchdog. The bootloader sets the watchdog up first thing either way (13.7).
+3. The sector addresses. They are ST's usual F4 layout (DERIVED), and the ST-Link log in stage 1 shows them.
+
+### 13.2 Flash layout
+
+| Region | Sectors | Header | Vector table | Room for the image |
+|---|---|---|---|---|
+| Bootloader | 0 (16 KB) | none | `0x08000000` | 16,384 B; the link fails beyond that |
+| Slot A | 1 to 5 (16 + 16 + 16 + 64 + 128 KB) | `0x08004000` | `0x08004200` | 245,248 B |
+| Slot B | 6 and 7 (128 + 128 KB) | `0x08040000` | `0x08040200` | 261,632 B |
+
+The controller is 158,204 B today (T-27), 65 % of slot A, so slot A sets the size limit. Each build is linked for one slot. The
+two builds of one commit differ only in their addresses.
+
+### 13.3 Slot header (layout 1)
+
+Each slot starts with a 512 B header, little-endian. The bootloader writes the fixed part when it installs an image. After that,
+each flag word is written at most once, and nothing in the header is erased until the slot is installed again. A flag word
+counts as set when it is not `0xFFFFFFFF` (erased), whatever it holds, so a write that a power cut tore still counts.
+
+| Offset | Field | Written by, when |
+|---|---|---|
+| `0x000` | magic `0x31534D47` ("GMS1") | bootloader, last step of the install |
+| `0x004` | layout version: 1 | bootloader, install |
+| `0x008` | install sequence number: one more than the highest in either slot | bootloader, install |
+| `0x00C` | image size in bytes | bootloader, install |
+| `0x010` | image CRC-32, as the F411's CRC unit computes it: polynomial `0x04C11DB7`, start `0xFFFFFFFF`, 32-bit words, no reflection, no final XOR | bootloader, install |
+| `0x014` | image MD5, 16 B, as sent in `BEGIN` and checked against the received image | bootloader, install |
+| `0x024` | the slot the image was linked for: 0 = A, 1 = B | bootloader, install, from the image info block |
+| `0x028` | version string, 32 B, padded with NUL | bootloader, install, from the image info block |
+| `0x048` | CRC-32 of `0x004` to `0x047` | bootloader, install |
+| `0x080` | confirmed | application, once (13.5) |
+| `0x084` | rejected, holding the reason: 1 = crashed, 2 = never confirmed | bootloader |
+| `0x088` | 10 boot words, one for each start of an image that is not confirmed. Each holds the cause of the reset before that start: 1 = clean, 2 = watchdog (a failed trial), 3 = watchdog while the bootloader ran (not the image's fault) | bootloader |
+| `0x0C0` | 8 activation pairs (`ACTIVATE`, D8), each a new sequence number and its complement. A pair counts only if its two words match, so a torn pair is ignored | bootloader |
+| `0x100` to `0x1FF` | reserved, left erased | |
+
+A slot is **valid** when all of these hold: the magic is there, the layout is 1, the header CRC matches, the size fits the slot,
+the slot field names this slot, and the image CRC matches. The bootloader checks this at every boot; the CRC unit takes about
+40,000 words, a few milliseconds. A slot's **sequence number** is that of its last matching activation pair, or else its install
+number.
+
+The **image info block** is how the bootloader knows what it received. The application carries a 48 B constant, aligned to 16 B:
+two magic words (`"GMII"` and its complement), the block's version, the slot it was linked for, the highest header layout it
+writes (1), and its version string. The bootloader finds the block while it reads the image back for the MD5 at `END`. It
+refuses an image that has no block, is linked for the other slot, or writes a header layout newer than the bootloader knows
+(13.6).
+
+### 13.4 Boot decision
+
+At each reset the bootloader first drives the outputs off and sets up the watchdog (13.7). It then reads the reset cause and
+hands it to the application (13.8). Finally it runs one pure function, `decide()`. `decide()` takes the two headers, the mode
+word and the reset cause, and returns which slot to start and which flag words to write. It has host tests, and nothing else in
+the bootloader makes a decision.
+
+1. If the mode word says **enter update**, clear it and wait for the module (13.6).
+2. The **candidates** are the valid slots that are not rejected, highest sequence number first.
+3. If the first candidate is **confirmed**, start it. If not, it is on **trial**:
+   - This reset is a **failed trial** if it was a watchdog reset (`IWDGRSTF`) and the mode word does not say that the bootloader
+     was running (D6). Power-on, brown-out, pin and software resets are not failures.
+   - If the failures, this one included, reach **3**, write rejected (crashed) and go to the next candidate.
+   - Otherwise, if all 10 boot words are used, write rejected (never confirmed) and go to the next candidate.
+   - Otherwise, write the next boot word with this reset's cause and start the slot.
+4. With no candidate left, wait for the module, with no time limit.
+
+| Case | Slot A | Slot B | Reset | Result |
+|---|---|---|---|---|
+| Normal | confirmed, seq 4 | confirmed, seq 3 | any | start A |
+| First boot of a new image | confirmed, seq 4 | valid, seq 5, no boot words | software | boot word "clean", start B |
+| Trial crashed once | confirmed, seq 4 | seq 5, 1 boot word | watchdog | boot word "failure", start B |
+| Trial crashed a third time | confirmed, seq 4 | seq 5, 2 failures | watchdog | reject B (crashed), start A |
+| Machine switched off during the trial | confirmed, seq 4 | seq 5, 3 boot words | power-on | boot word "clean", start B |
+| Trial never confirmed | confirmed, seq 4 | seq 5, 10 boot words | any | reject B (never confirmed), start A |
+| Trial confirmed | confirmed, seq 4 | confirmed, seq 5 | any | start B |
+| Update requested | any | any | software, mode "enter update" | wait for the module |
+| Image cut short | confirmed, seq 4 | no magic | any | start A |
+| Both unusable | invalid | rejected | any | wait for the module |
+| Module went back to an older release | confirmed, seq 4, activation pair 6 | confirmed, seq 5 | any | start A |
+
+To start a slot, the bootloader:
+
+1. sets the mode word back to empty;
+2. sets the watchdog to its longest timeout (prescaler 256, reload 4095: 22 s with the fastest LSI, 62 s with the slowest) and
+   reloads it;
+3. switches the clock back to the 16 MHz HSI and turns the crystal off;
+4. resets the USART, DMA and CRC units through their RCC reset bits, stops SysTick and clears the NVIC;
+5. sets `VTOR` to the slot's vector table, loads the stack pointer from it and jumps to its reset handler.
+
+The output pins stay driven off. The application's `setup()` drives them off again as its first step.
+
+### 13.5 Confirming a trial (D5)
+
+The application confirms its own slot once, in the slot builds only (`GM_STM32_SLOTS`), when all of these hold:
+
+- at least 60 s have passed since boot;
+- every task watchdog mark has stayed fresh the whole time;
+- the module's ping arrived within the last 5 s (`lastPingTime`). The module pings only when the protocol versions match (F2);
+- pump and valve are off.
+
+It then programs the confirmed word: unlock, 32-bit parallelism, one word, lock. That stalls the chip once, for 16 to 100 us
+(13.1). This word is the only flash write the application ever makes (D2). If its own header is not valid, it writes nothing.
+
+### 13.6 The update over J1
+
+The module keeps upstream's sender, `UartOtaSender`, with its framing and its timeouts: 1.5 s for each answer, 10 s for `END`,
+and 8 retries. Both ends add two commands, which D11 allows.
+
+| Request | Bytes | The application | The bootloader |
+|---|---|---|---|
+| `INFO` (new) | `[0x05]` | answers from the two headers | answers from the two headers |
+| `BEGIN` | `[0x01][size][md5]` | machine idle: outputs off, mode word "enter update", reset, **no answer**. Not idle: `BAD_STATE`, value 1 | starts or resumes the transfer into the free slot |
+| `DATA`, `END`, `ABORT` | as upstream | `BAD_STATE` (`ABORT`: OK), as the refusal does today | as upstream, see the timing below. `ABORT` drops the transfer and the slot stays invalid |
+| `ACTIVATE` (new) | `[0x06][slot][md5]` | as `BEGIN` | if that slot is valid, confirmed and not rejected, and holds that MD5: writes the next activation pair (one more than the highest sequence number), answers OK and resets |
+
+For the application, **idle** means pump power 0, valve closed and heater setpoint 0, which is what the module's Standby sends.
+Stage 2 checks that it does. In the slot builds this handler replaces the refusal receiver (T-07, L-150);
+`controller-stm32-blackpill` keeps the refusal.
+
+The **free slot** is the slot the application is not running from. In the bootloader it is the slot that `decide()` would not
+start, or A when there is no candidate. Both ends use the same function.
+
+The `INFO` answer starts with the usual 6 B response, `[0x85][OK][layout 1]`, so a sender that reads only 6 B is not confused.
+The rest is about 130 B:
+
+- who answers: 0 = application, 1 = bootloader;
+- the running slot (0xFF in the bootloader) and the free slot;
+- the bootloader's version, a constant at a fixed address at the end of sector 0;
+- for each slot: valid, confirmed, rejected and why, boot words used, failures, sequence number, size, MD5 and version string.
+
+The bootloader speaks the transport's keepalive (F3): every 250 ms, or every 50 ms while it does not hear the module. It drops
+frames on every channel except the OTA channel.
+
+**Timing, settled (SQ-02 8.4 item 3):**
+
+1. The application does not answer `BEGIN`. It resets into the bootloader, which is listening within milliseconds. The sender
+   sends `BEGIN` again after 1.5 s, and the bootloader answers at once: nothing is erased at `BEGIN`.
+2. A `BEGIN` with the same size and MD5 as the transfer under way is a duplicate, not a restart. It is answered OK and nothing
+   is lost. The next `DATA` then arrives at the wrong offset and gets `BAD_OFFSET` with the expected offset, from which
+   upstream's sender carries on. The same rule resumes a transfer after the module restarts. A `BEGIN` with another size or MD5
+   starts again from offset 0.
+3. Each sector is erased when the first `DATA` for it arrives, before that chunk is written. The slot's first sector holds the
+   header and is erased first, so the slot is invalid from the first erase on. The longest wait for one answer is one 128 KB
+   erase, up to 2 s, which is longer than the sender's 1.5 s. The sender then sends the chunk again. The bootloader answers the
+   first copy when the erase ends and acknowledges the repeat again, which is upstream's rule for a repeated chunk. At most two of
+   the eight retries are used.
+4. The first `DATA` (offset 0, the vector table) is checked before anything is erased: the initial stack pointer must be inside
+   SRAM and the reset handler inside the free slot. A build for the other slot is refused there (`WRITE_FAILED`).
+5. The bootloader copies itself to RAM and runs from there, with its vector table in RAM. So during an erase it still receives
+   and sends keepalives (DERIVED, 13.1), and the module's 1 s link timeout does not run out. If the bench shows otherwise,
+   step 3 still carries the transfer, and the module only logs a link drop.
+6. At `END` the bootloader reads the image back from flash for the MD5. MD5 of 160 KB takes about a tenth of a second at
+   25 MHz (DERIVED), well inside the sender's 10 s. It finds the image info block, computes the CRC-32, writes the header's
+   fixed part and then the magic, answers OK and resets 100 ms later. If a check fails, it answers `VERIFY_FAILED` with a reason,
+   leaves the slot invalid and starts the newest valid slot.
+
+A transfer of 160 KB takes about 160 chunks of 22 ms on the wire, plus the answers and 2 to 5 s of erases: about 10 s in all
+(DERIVED; F6 estimated 10 to 20 s).
+
+### 13.7 Outputs and watchdog during an update
+
+- The bootloader's first instructions drive PA15 (heater), PA8 (SSR2), PA1 (pump) and PC13 (valve) low as push-pull outputs.
+  All four switch their load on with HIGH (`GaggiuinoV3Outputs.h`). A host test keeps the bootloader's list equal to
+  `GAGGIUINO_V3_OUTPUTS`. The pins float only from reset to these instructions. Today they float until the C runtime and the
+  core's start-up reach `setup()`, which takes longer (R-07).
+- Next it starts the watchdog and sets it to about 8 s (prescaler 256, reload 1000: 5.4 s with the fastest LSI, 15 s with the
+  slowest), whether or not the reset left it running. Its main loop reloads it. That is longer than any single erase (2 s), so
+  even a stalled CPU (13.6 step 5) cannot trip it.
+- The bootloader never switches an output on. The heater stays off for the whole update, so the thermal-runaway shutoff has
+  nothing to watch. The application's shutoff, link-loss stop, fail-safe and task watchdog do not change.
+- The application enters the bootloader only through `BEGIN` or `ACTIVATE`, only when idle, and only after `stopOutputs()`.
+- While the bootloader waits for the module, it gives up after **30 s without a valid frame** (keepalives count) and starts the
+  first candidate. With no candidate it keeps waiting, outputs off.
+
+### 13.8 Backup registers and reset flags
+
+- BKP0R to BKP16R stay T-15's post-mortem record (F4).
+- BKP17R is the mode word. The application writes "enter update" before it resets. The bootloader writes "in bootloader" while it
+  runs and clears it just before it starts a slot. A watchdog reset while "in bootloader" is set is the bootloader's own and does
+  not count against a slot.
+- BKP18R holds `RCC_CSR` as the bootloader read it at this reset, and BKP19R holds its complement. The bootloader then clears
+  the reset flags, so the next reset shows only its own cause. In the slot builds the post-mortem (`gm_postmortem_boot()`) takes
+  the reset cause from BKP18R when BKP19R matches, and from `RCC_CSR` otherwise, as it does today. This is the only change to
+  T-15.
+
+### 13.9 What the module does at start (D1, D7, D8, D10)
+
+Once after each module boot, the module checks the controller. It does this in a task of its own, so the web UI stays up, and
+waits until J1 is up and the module is in Standby. While a transfer runs it raises the same `ota:update:start` and
+`ota:update:end` events as upstream's update.
+
+1. Send `INFO`. If nothing answers, the controller has no slot support (the current refusal ignores unknown commands): log it and
+   stop.
+2. If the application answers and its running slot holds the module's build for that slot (same MD5), the controller is up to
+   date: stop.
+3. Take the free slot from `INFO`, and the module's build for that slot. If the free slot already holds that MD5:
+   - and it is rejected, log the reason and stop. The module never sends a rejected image again on its own (D7);
+   - otherwise it is an earlier confirmed image, for example after the module went back to an older release: send `ACTIVATE`
+     (D8).
+4. Otherwise send that build with `UartOtaSender::run()`.
+5. After a transfer or an activation, send `INFO` every 10 s for up to 5 minutes, and log whether the new slot was confirmed or
+   rejected.
+
+If the controller refuses `BEGIN` because the machine is busy, the module logs it and tries again at its next start.
+
+### 13.10 Failure cases
+
+| Case | What happens | How it ends |
+|---|---|---|
+| Transfer cut: J1 unplugged, or the module stops | the bootloader waits, outputs off | after 30 s of silence it starts the newest valid slot. The half-written slot has no magic. The module sends again at its next start |
+| Module reset mid-transfer | the module is back within seconds and sends `INFO`, then the same `BEGIN` | the duplicate `BEGIN` resumes the transfer (13.6 step 2) |
+| Power cut during an erase | the sector may be half erased | the slot fails its magic, header CRC or image CRC. The other slot starts at power-on, and the module sends again at its next start |
+| Power cut while writing the image or the header | no magic yet, or a torn magic | as above |
+| Power cut while confirming | a torn confirmed word | counts as confirmed: the image had run 60 s in good health |
+| Power cut while writing a boot word, the rejected word or an activation pair | a torn word | a torn boot word counts as a boot, not a failure. A torn rejected word counts as rejected. A torn activation pair is ignored, and the old order stays |
+| Bad image: MD5, image info, wrong slot, newer header layout | refused at the first `DATA` or at `END` | the slot stays invalid and the newest valid slot starts. The module logs it and tries at its next start |
+| Crash during a trial: fail-safe stop, fault or task stall | watchdog reset, one failure counted | at the third failure the slot is rejected and the other slot starts. The module logs it and does not send it again (D7) |
+| Machine switched off during a trial | power-on reset, not a failure | the trial goes on. After 10 unconfirmed boots the slot is rejected |
+| Rejected image | it stays in its slot with its MD5 and reason | the module skips it while it carries that MD5. A module release with a different controller build, or the ST-Link, moves on |
+| Module back to an older release | the other slot may hold its build, confirmed | `ACTIVATE`, with no transfer. Otherwise a normal transfer |
+| Update while a trial runs | the free slot is the confirmed fallback | the fallback is replaced, and there is no confirmed slot until the new image confirms. Two slots cannot keep three images |
+| A bug hangs the bootloader | its watchdog resets it, not counted against a slot | if it repeats, only the ST-Link brings the board back. The bootloader is the one part the link cannot fix |
+| No valid slot | the bootloader waits for good, outputs off | the module's start check sends the slot A build |
+
+### 13.11 The frozen path (D11)
+
+None of these may change between releases, or an older controller or bootloader can no longer be brought up to date:
+
+- the J1 framing (COBS, CRC-16, 460800 baud) and the keepalive format;
+- the OTA channel number (1);
+- the command codes and request layouts of `BEGIN`, `DATA`, `END`, `ABORT`, `INFO` and `ACTIVATE`, and the 6 B response;
+- the `INFO` layout. New fields may only be appended, under a new layout number;
+- the version field of the controller's system info;
+- the slot addresses, slot header layout 1 and the image info block;
+- the meaning of BKP17R to BKP19R.
+
+The bootloader is updated only over the ST-Link, so everything it reads is frozen by definition.
+
+### 13.12 Builds and files
+
+- **`env:stm32-bootloader`** (new). No Arduino: CMSIS and the LL headers only, C++ without exceptions, RTTI or heap. Sources
+  in `src/stm32_bootloader/`. `board_upload.maximum_size = 16384`, so the link fails if the bootloader outgrows sector 0. F6
+  estimated 6 to 10 KB: framing, MD5 (a small public-domain implementation), UART with DMA receive, flash, the CRC unit and
+  `decide()`.
+- **Shared pure headers**, host-tested. The slot header and `decide()` go in `ports/stm32/stm32_compat/src/`, for the bootloader
+  and the slot builds. `INFO` and `ACTIVATE` go in `lib/NanoPbComm/src/uart/` next to `UartOta.h`, because the module uses them
+  too. The framing comes from `UartFraming.h` unchanged.
+- **`env:controller-stm32-blackpill-a` and `-b`** (new), each `extends = env:controller-stm32-blackpill`. Slot A sets
+  `board_build.flash_offset = 0x4200` and `board_upload.maximum_size = 0x40000`; slot B sets `0x40200` and `0x80000`. Both add
+  `-DGM_STM32_SLOTS`, the slot number and `-DUSER_VECT_TAB_ADDRESS`, so that `SystemInit()` sets `VTOR` to the slot's vector
+  table itself (13.1); the bootloader sets it before the jump as well. A post-build script writes `firmware.bin`, the image the module sends, and `slot.bin`,
+  the header and image, confirmed, sequence 1, for the ST-Link. Uploading a slot env writes `slot.bin` at the slot's address and
+  erases the other slot's first sector, so the flashed image is the only valid one.
+- **`env:controller-stm32-blackpill`** stays as it is, linked at `0x08000000`. Flashing it over the ST-Link overwrites the
+  bootloader and returns the board to today's layout. That is the way back from this whole feature.
+- **Module.** A new `scripts/build_controller_images.sh`, like `build_webui.sh`, builds the two slot envs one after the other.
+  It copies both `firmware.bin` files into `src/display/controllerimages/` (git-ignored), with a generated header of their sizes,
+  MD5s, version and commit. `env:display-headless-n16r8` gets `-DGM_CONTROLLER_SLOTS` and a pre-build hook modelled on
+  `embed_webui_pre.py`. With no images, it builds without the feature and says so. With images from another commit than its
+  own, it stops the build (D10). The images are linked into the module's firmware with `.incbin`, as `web_ui_blob.S` does, and
+  the sender reads them straight from flash. `GM_OTA_NO_CONTROLLER_UPDATE` stays, so upstream's download path stays off, and no
+  web UI change is needed (D1).
+- **Release.** `scripts/release_fork.sh --build` runs `build_controller_images.sh` before the module's build. What a release
+  ships for the ST-Link, such as the bootloader and slot A as one file, is settled in stage 3 with RELEASES.md.
+- The stock envs (`controller`, `display`, `display-headless-8m`) see none of this.
+
+### 13.13 Tests and stage gates
+
+- **Host tests** (stages 1 and 2):
+  - `decide()` against the table in 13.4 and every torn-word case;
+  - the header CRC and the image info parser;
+  - the bootloader's receive state machine: duplicate `BEGIN`, resume, erase points, repeated chunk, the refusal at offset 0,
+    the checks at `END`;
+  - `INFO` encoding and decoding;
+  - the output pin list against `GAGGIUINO_V3_OUTPUTS`;
+  - the Python header writer against the C++ reader on one fixed image.
+- **Stage 1 bench** (ST-Link, mains unplugged): flash the bootloader and the slot A build. The board boots normally through the
+  bootloader. A T-15 test fault is still reported with the right reset cause, now read through BKP18R. An SWD poll shows the
+  outputs off from the first instructions.
+- **Stage 3 bench**: the interrupted updates in 13.10, with `scripts/bench/outputs_poll.tcl` watching the outputs, and a check
+  that keepalives continue during an erase (13.6 step 5).
+
+### 13.14 For the owner to confirm
+
+These numbers are the agent's proposal:
+
+- 3 failed trials before a revert;
+- 10 unconfirmed boots;
+- confirm after 60 s;
+- 30 s of silence before the bootloader gives up waiting;
+- an 8 s watchdog in the bootloader.
+
+One change touches existing code: in the slot builds, T-15's post-mortem takes the reset cause from BKP18R (13.8).

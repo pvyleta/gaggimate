@@ -6,7 +6,8 @@ is in [LEDGER.md](LEDGER.md), the roadmap in [PLAN.md](PLAN.md), the agent work 
 in [SHELVED.md](SHELVED.md).
 
 Rewritten 2026-12-06, when the owner narrowed the goal (D-11) and the docs were cleaned up
-to match. Updated 2026-12-07 after the first mains use, SQ-03 stage 1, T-26 profile wattage and the T-27 autotune fix.
+to match. Updated 2026-12-07 after the first mains use, SQ-03 stage 1, T-26 profile wattage, the T-27 autotune fix and the
+SQ-02 stage 0 design.
 
 ## 1. In three sentences
 
@@ -104,8 +105,12 @@ protocol: one card per session. The owner's focus now is maintenance (2026-12-07
 3. **T-23, upstream-merge runbook** (`UPSTREAM.md`), so any session can bring in upstream's
    releases: merge, STM32 review points, builds, flash both boards together, tag.
 4. **Updating the BlackPill through the module** is the side quest
-   [SQ-02](side-quests/SQ-02-blackpill-update-through-module.md) (was T-24). Until it is done
-   the BlackPill is flashed over the ST-Link, with the machine unplugged.
+   [SQ-02](side-quests/SQ-02-blackpill-update-through-module.md) (was T-24). Stage 0 (design)
+   was written on 2026-12-07 in [STM32-PORT.md section 13](STM32-PORT.md): a bootloader of our
+   own in sector 0, two slots that run in place with trial boot and revert, and the module
+   updating the controller on its own at start. Next, the owner reads it and answers Q4 (the
+   numbers and the T-15 change in 13.14). Stage 1 then needs a T-card and the ST-Link. Until
+   SQ-02 is done the BlackPill is flashed over the ST-Link, with the machine unplugged.
 5. **Controller log over Wi-Fi** is the side quest
    [SQ-03](side-quests/SQ-03-controller-log-over-wifi.md); its firmware is in (T-25, built, not
    run). Stage 2 is the bench: flash both boards once, unplug the BlackPill's USB-C, and read the
