@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | idea |
+| Status | in progress |
 | Opened | 2026-12-07 |
 | Owner at the machine | stages 0 and 3 |
 | Touches | stage 0 and 1: tools only. Stages 2 and 3: display firmware (`display-headless-n16r8`), behind a build flag |
@@ -24,7 +24,11 @@ follows how much steam goes out.
 - **Start.** The steam switch puts the display in steam mode (`Controller.cpp:1794-1813`). The
   assist starts by itself once the boiler is within 5 °C of the steam target: `loopLogic`
   calls `activate()` (`Controller.cpp:679-682`). It runs for at most 10 minutes
-  (`STEAM_SAFETY_DURATION_MS`, `constants.h:8`).
+  (`STEAM_SAFETY_DURATION_MS`, `constants.h:8`). It starts once per entry into steam mode:
+  every mode change clears `steamReady` (`Controller.cpp:1429`), and once the 10 minutes are up
+  the steam process ends (`SteamProcess.h`, `isActive()`) and does not start again until steam
+  mode is left and entered again. Flipping the steam switch off goes to brew mode
+  (`Controller.cpp:1808-1810`).
 - **Pump command.** On boards with a pressure sensor the display sends flow mode with a target
   flow of `steamPumpPercentage` × 0.1 ml/s and a pressure limit of `steamPumpCutoff`, with the
   brew valve closed (`Controller.cpp:1114-1121`). The controller takes the lower of the duty
@@ -79,9 +83,12 @@ The module's websocket (`ws://gaggimate.local/ws`) sends `evt:status` every 500 
 | `fl` | pump flow from the controller's pump model, ml/s |
 | `pw` | pump power, % |
 | `hp` | heater duty, % (`Heater::getDutyCycle()`, `Heater.h:33`; sent at `GaggiMateController.cpp:635`) |
+| `process.a` | 1 while the current process runs; in steam mode, 1 while the pump assist runs (`WebSocketHandler.cpp`, `publishTelemetry`) |
 
-The mode is in the slower part of the same message (`m`). This is enough to record a steam
-session from a PC on the same network.
+The mode is in the slower part of the same message (`m`), sent when it changes and at least
+every 10 s. This is enough to record a steam session from a PC on the same network:
+`SQ-01/record_status.mjs` does it (2026-12-07, run against the machine in standby: a reading
+about every 500 ms, as expected).
 
 ## 3. The idea
 
@@ -163,24 +170,31 @@ thermocouple is mounted (Q3). UNVERIFIED on this machine.
 
 ### Stage 0: Record a steam session (no firmware change)
 
-- **Needs:** the owner at the machine; a kitchen scale; a jug of about 300 g cold water; this
-  PC on the same network. A Node script on the PC that subscribes to `evt:status` and writes
-  time, `m`, `ct`, `tt`, `pr`, `fl`, `pw`, `hp` to CSV. Script and recordings go in
-  `side-quests/SQ-01/`.
-- **Do:**
-  1. **Idle run.** Start recording with the machine in brew mode and warm. Flip the steam
-     switch, wait until the assist starts, then keep the wand closed for 5 minutes. This
-     gives `Q_loss` and `C`.
-  2. **Jug runs.** Tare the jug on the scale. Steam into the cold water with the wand fully
-     open for 30 s, then let the machine recover, then 60 s, then 90 s. Write down the weight
-     gained after each run and the clock time at which it started and stopped. The weight
-     gained is the steam that left the boiler.
-  3. **One partly open run** of 60 s, to see how the estimate does when the opening is
-     unknown.
+- **Needs:** the owner at the machine; a kitchen scale; a jug of about 1 litre and about
+  3 litres of cold water (fresh water for every run, see below); this PC on the same network.
+  The tools are ready in `side-quests/SQ-01/` (2026-12-07): `record_status.mjs` writes every
+  `evt:status` reading to CSV with typed notes for the wand and the weights, and
+  `check_recording.mjs` checks a recording against the done-when below. The step-by-step run
+  sheet is [SQ-01/README.md](SQ-01/README.md).
+- **Do** (in two steam sessions, because the assist stops 10 minutes after it starts, see 2.1):
+  1. **Idle run** (session A). Start recording with the machine in brew mode and warm. Flip
+     the steam switch, wait until the assist starts, then keep the wand closed for 5 minutes.
+     This gives `Q_loss` and `C`.
+  2. **Jug runs.** For each run, fresh cold water in the jug, tared on the scale. Steam into it
+     with the wand fully open, close, weigh. Session A: 30 s, recover, 60 s; flip the switch off
+     (this records the refill after steam), then on again for session B: 90 s. The weight
+     gained is the steam that left the boiler. DERIVED: condensing 1 g of steam and warming
+     it to 60 °C gives off about 2.47 kJ, enough to warm about 13 g of water from 15 °C to
+     60 °C. So 600 g covers a 60 s run at about 0.6 g/s and 800 g the 90 s run. The 300 g in
+     one jug for all runs first planned here would have come near boiling, letting steam
+     escape uncondensed.
+  3. **One partly open run** of 60 s (session B), to see how the estimate does when the
+     opening is unknown.
   4. Flip the steam switch off and record for 30 s more, to catch the refill after steam.
 - **Done when:** the CSV and the weights for at least three jug runs are in
   `side-quests/SQ-01/`, and the recording shows pressure following the steam temperature
-  with the wand closed. That shows the sensor sees boiler pressure (R5).
+  with the wand closed. That shows the sensor sees boiler pressure (R5). `check_recording.mjs`
+  prints `PASS` for both.
 
 ### Stage 1: Fit the budget offline
 
@@ -233,10 +247,18 @@ thermocouple is mounted (Q3). UNVERIFIED on this machine.
 
 ## 6. Open questions
 
-- **Q1.** What heater wattage is on the machine's nameplate? (owner)
+- **Q1.** What heater wattage is on the machine's nameplate? (owner) Not needed for stage 0:
+  the jug runs set the scale. Lead, UNVERIFIED: Gaggia's own spec for the Classic Pro gives
+  1200 W at 230 V (1350 W at 120 V); retailers list 1100 W to 1450 W, and older Classics differ.
 - **Q2.** How much water does the boiler hold? This depends on which Classic it is. (owner,
   then a source)
 - **Q3.** Where is the thermocouple mounted on the boiler? (owner, or the install photos)
+  Lead, UNVERIFIED (search results, pages not read in full): the GaggiMate install guides for
+  the Classic and the Classic Pro put the M4 thermocouple in the threaded hole of the brew
+  thermostat on top of the boiler (<https://docs.gaggimate.eu/docs/installation-gcp>,
+  <https://docs.gaggimate.eu/docs/installation-gc>). Gaggiuino's install is the same kind of
+  M4 sensor; a forum post says some later boilers clamp the thermostats instead of screwing
+  them in.
 - **Q4.** What is the usual mains voltage at the machine? (owner, from a meter or a smart
   plug, if one is to hand)
 - **Q5.** With today's 0.4 ml/s and 2 bar, does a long steaming session run out of steam
@@ -246,3 +268,9 @@ thermocouple is mounted (Q3). UNVERIFIED on this machine.
 
 - 2026-12-07: Opened from a question in a session. The facts in section 2 come from the code,
   the machine's own API and Gaggiuino's source on that day. Nothing has run yet.
+- 2026-12-07: Stage 0 prepared (branch `sq-01-steam-refill`). Added `SQ-01/record_status.mjs`,
+  `check_recording.mjs`, `steam_table.mjs` and the run sheet `SQ-01/README.md`. The recorder ran
+  against the machine in standby for 15 s (24 readings, notes written, no secrets in the
+  settings file); the check ran on that recording and on a synthetic steam session. Stage 0
+  changed in two ways: two steam sessions, because the assist stops after 10 minutes, and
+  fresh water for each jug run. Next: the owner records the session.

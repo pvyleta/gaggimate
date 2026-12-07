@@ -15,7 +15,7 @@ How they differ from the other lists:
 
 | ID | Title | Status | Next stage | Owner at the machine |
 |---|---|---|---|---|
-| [SQ-01](SQ-01-steam-refill-estimate.md) | Steam refill from an energy budget | idea | Stage 0: record a steam session | yes |
+| [SQ-01](SQ-01-steam-refill-estimate.md) | Steam refill from an energy budget | in progress | Stage 0: the owner records a steam session ([run sheet](SQ-01/README.md); tools ready) | yes |
 | [SQ-02](SQ-02-blackpill-update-through-module.md) | Update the BlackPill through the module | idea | Stage 0: design | stages 1 and 3 |
 
 **Status** is one of: `idea` (written up, nothing run), `in progress` (a stage is under way),
