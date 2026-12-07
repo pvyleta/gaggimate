@@ -59,8 +59,8 @@ As of 2026-12-07.
 | T-19 | Seed the thermocouple filter; 115200 baud fallback for the display link | agent | none | done |
 | T-20 | End a running brew when the controller link drops | agent, owner at the machine | T-13 | done |
 | T-21 | Shot history on the module's SD reader | agent, owner at the machine | T-13 | deferred by the owner (2026-12-07) |
-| T-22 | Version stamp: the first fork tag | agent, owner decides on publishing | none | ready |
-| T-23 | Upstream-merge runbook | agent | T-22 | ready after T-22 |
+| T-22 | Version stamp for untagged builds | agent | none | done (2026-12-07; no tags, D-14) |
+| T-23 | Upstream-merge runbook | agent | T-22 | ready |
 | T-24 | Update the BlackPill through the module | - | - | moved to side quest [SQ-02](side-quests/SQ-02-blackpill-update-through-module.md) (2026-12-07) |
 | T-25 | Controller log and console over Wi-Fi (SQ-03 stage 1) | agent | none | done (built, not run; stage 2 is the bench) |
 | T-26 | Autofill autotune heater wattage from machine profiles | agent | none | done |
@@ -489,33 +489,29 @@ all touch the STM32 start-up code: run them one after another.
   `env:display-headless-n16r8` only.
 - **Done when:** a shot of 15 s or more lands on the card and reads back in the web UI's history.
 
-### T-22 Version stamp: the first fork tag
+### T-22 Version stamp for untagged builds
 
-- **Read:** RELEASES.md sections 2 and 4; LEDGER L-159, Q-15; `scripts/auto_firmware_version.py`.
-- **Why:** the web UI's System page shows empty display and controller versions. The build stamps
-  `git describe --tags --dirty --match "v*"`, and this shallow clone has no `v*` tag (L-159). Version comparisons
-  (the module's update check today, side quest SQ-02 later) need real versions.
-- **Do:** with the owner's yes, create the annotated tag `v1.10.0-gaggifree1` on the commit to be flashed (scheme in
-  RELEASES.md section 2: upstream's release, then the owner's own build number). Keep it local unless the owner says to
-  push it. Rebuild `controller-stm32-blackpill` and `display-headless-n16r8` on a clean tree, check that each build
-  prints `Build version: v1.10.0-gaggifree1` and that each image holds that string. Flash both with the machine
-  unplugged from mains: the BlackPill over the ST-Link, the module over USB with `--upload-port COM3` (HANDOVER
-  section 8). Check the web UI's System page.
-- **Optional, the owner's call (Q-15):** push the tag and publish the release with `scripts/release_fork.sh`
-  (RELEASES.md section 4), which also lifts PLAN rule 4 for the module once one update has been tried with the
-  controller link unplugged.
-- **Done when:** the System page shows `v1.10.0-gaggifree1` for both the display and the controller; LEDGER and
-  RELEASES.md say what was tagged, and whether it was pushed or published.
+- **Read:** LEDGER D-14, L-166; `scripts/auto_firmware_version.py`; `lib/OTA/src/semver_extensions.cpp`.
+- **Why:** the web UI's System page showed empty display and controller versions. The build stamps
+  `git describe --tags --dirty --match "v*"`, and this shallow clone has no `v*` tag (L-159).
+- **Changed by the owner (2026-12-07):** the card first planned a fork tag `v1.10.0-gaggifree1` and a release
+  (RELEASES.md section 2). The owner wants no tags or releases: builds are named by their commit (D-14). The tag had
+  been created locally on `4db45c7`, never pushed; it is deleted.
+- **Do:** when no `v*` tag describes the commit, stamp the fork's two envs `v0.0.0-g<sha>[-dirty]`, switched on by
+  `custom_version_fallback = commit` in their `platformio.ini` sections. The stock envs stay as they were.
+- **Done when:** both fork builds print the commit stamp and their images hold it; the stock `controller` still stamps
+  an empty version; the module's own version parser takes the new stamp.
+- **Result (2026-12-07):** done; see L-166. All three builds pass; the fork images carry `v0.0.0-g539e877-dirty` (built before the commit), the stock `controller` stamps nothing and is the 735,153 B baseline. Not flashed: the boards run T-27's flash of `86e934a`, built while the tag existed, and show `v1.10.0-gaggifree1-7-g86e934a`; the next flash of both boards shows `v0.0.0-g<sha>`.
 
 ### T-23 Upstream-merge runbook
 
 - **Read:** HANDOVER section 2 (the "Firmware changes" row); STM32-PORT.md sections 3 to 5; `scripts/stm32_sources.py`;
-  `ports/stm32/stm32_compat/`; PLAN section 3 rule 5; RELEASES.md section 2.
+  `ports/stm32/stm32_compat/`; PLAN section 3 rule 5; LEDGER D-14 (no tags; builds named by commit).
 - **Why:** the owner wants upstream's releases (about one every two months; `v1.10.0` on 2026-11-18). On 2026-12-07 the
   branch sat on upstream `master` `459b16f`, with nothing new upstream. The fork modifies 23 upstream files (about 450
   added lines, mostly behind build flags); everything else it adds is new files upstream never touches.
 - **Do:** write `UPSTREAM.md`, a step-by-step runbook a later session follows on its own:
-  1. `git fetch upstream master` (shallow clone: no tags, see T-22). List the upstream commits and the files they touch,
+  1. `git fetch upstream master` (shallow clone: no tags; builds are named by commit, D-14). List the upstream commits and the files they touch,
      and flag those in the 23 files (`git diff --diff-filter=M --name-only master...HEAD`) and in
      `lib/GaggiMateController`, `lib/NanoPbComm` and `src/controller`.
   2. Merge, do not rebase: the branch is public. Move `master` to the new upstream commit first.
@@ -530,8 +526,8 @@ all touch the STM32 start-up code: run them one after another.
      check becomes: the stock `controller` built from the merged tree matches the one built from the upstream commit
      alone, apart from the embedded version, ELF hash and checksum (the method in T-19's result).
   6. Flash both boards (machine unplugged), then with the controller log running: boot report, `Link up`, heat-up, one
-     shot. Tag it (RELEASES.md section 2): after a merge that brings a new upstream release `X.Y.Z`, the next tag is
-     `vX.Y.Z-gaggifree1`; otherwise bump the number after `gaggifree`. Update HANDOVER section 2.
+     shot. No tag (D-14): the System page shows `v0.0.0-g<sha>` of the merged commit. Update HANDOVER section 2 with
+     the upstream commit merged and the newest upstream release it contains.
   Also a short list of where conflicts are expected and how each was resolved last time, kept current by every merge.
 - **Done when:** `UPSTREAM.md` exists and HANDOVER links it. If upstream has moved by then, the session also does the
   merge by the runbook and records it; if not, it walks steps 1 and 5 on the current tree to check that they work.

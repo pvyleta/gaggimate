@@ -116,8 +116,8 @@ Gate: Q-01 and Q-13 answered.
 - [x] A: Fix R-17 in firmware (T-02, done 2026-12-06, L-145; built, not run): point the module's update check at the fork's own releases and turn off
   controller updates, so a click cannot flash the stock headless image or push an ESP32 image
   at the STM32. Done: a way to publish fork releases (T-03, `scripts/release_fork.sh`, steps in
-  RELEASES.md section 4; dry-run checked, nothing tagged or published). Still to do, owner's
-  call: tag and publish a first release (Q-15).
+  RELEASES.md section 4; dry-run checked, nothing tagged or published). The owner decided
+  against tags and releases (D-14, 2026-12-07): both boards are flashed over the ST-Link and USB.
 - [ ] A: Code the STM32 port still owes (STM32-PORT.md section 7, R-16). Needed **before
   phase 4**:
   - [x] force heater, pump, valve and SSR2 off in the fault paths (T-04, 2026-12-06, L-143;

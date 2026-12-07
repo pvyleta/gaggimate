@@ -4,8 +4,10 @@ Written by T-02 (2026-12-06); T-03 added section 4, the publishing steps and the
 `scripts/release_fork.sh`. Nothing has been tagged or published yet; the first tag below is a
 proposal for the owner.
 
-**Status (2026-12-06):** the owner deferred releases (Q-15). Both boards are updated over USB
-only, and GitHub Actions are turned off on the fork (T-16).
+**Status (2026-12-07):** no tags and no releases (D-14, closes Q-15). Both boards are flashed
+over the ST-Link and USB, and GitHub Actions are turned off on the fork (T-16). The fork's two
+envs name an untagged build by its commit, `v0.0.0-g<sha>[-dirty]` (L-166). Sections 2 and 4
+are kept for reference in case releases come back.
 
 ## 1. What the module does
 
@@ -30,7 +32,11 @@ release on the fork the redirect is missing and nothing is offered.
 With `GM_OTA_NO_CONTROLLER_UPDATE` the STM32 controller (flashed over USB, L-137) is never
 offered, reported or sent an update; see L-145 in LEDGER.md for where this is enforced.
 
-## 2. Tag scheme for the fork (owner's choice, 2026-12-07)
+## 2. Tag scheme for the fork (owner's choice, 2026-12-07; not in use, D-14)
+
+**Not in use.** Later on 2026-12-07 the owner decided against tags and releases (D-14). The
+fork's two envs stamp an untagged build `v0.0.0-g<sha>[-dirty]` instead (L-166). Should
+releases ever be published, every such build reads as 0.0.0 and would be offered any release.
 
 - Tags and release names are `v<upstream X.Y.Z>-gaggifree<N>`, for example
   `v1.10.0-gaggifree1`. `X.Y.Z` is the newest upstream release contained in the merged upstream
@@ -52,11 +58,11 @@ offered, reported or sent an update; see L-145 in LEDGER.md for where this is en
   module does not offer the release it has already passed. An empty stamp reads as 0.0.0, below
   everything. Unlike standard semver, this library ranks a suffixed version above the plain one
   (`1.10.0-gaggifree1` above `1.10.0`): harmless, since every fork version carries the suffix.
-- A shallow clone like this one has no upstream `v*` tag; a build before the first fork tag
-  stamps an empty version (LEDGER L-159). In a full clone, upstream's tags are in the history,
+- A shallow clone like this one has no upstream `v*` tag: without a fork tag the stock envs
+  stamp an empty version (LEDGER L-159), the fork's two envs `v0.0.0-g<sha>` (L-166). In a full clone, upstream's tags are in the history,
   but `git describe` takes the nearest tag, so a fork tag on the built commit wins.
-- The first release is `v1.10.0-gaggifree1` (T-22). Create it only after the owner agrees (a tag
-  and a release on the public fork are public).
+- The first release would have been `v1.10.0-gaggifree1` (T-22). The tag was created locally and
+  deleted unpushed when the owner decided against tags (D-14).
 - Give a release the "latest" mark in GitHub, not "pre-release" or "draft": `releases/latest`
   skips those, whatever the tag looks like.
 - Release images must be built from the tagged, clean commit, so `git describe --tags

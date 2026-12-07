@@ -138,7 +138,7 @@ without it logs one "unknown channel" warning per `SUBSCRIBE`, every 10 s, on it
   Q3.
 - **No authentication.** Anyone on the Wi-Fi can read the log and send `S`, as anyone can already run the machine from
   the web UI. Q1.
-- **Flashing still needs cables.** The BlackPill until SQ-02, the module until the first fork release (T-22).
+- **Flashing still needs cables.** The BlackPill until SQ-02, the module always: there are no fork releases (D-14).
 
 ## 6. Open questions
 

@@ -43,9 +43,12 @@ would the display be able to update the stm?"
 - The web UI already has an "Update Controller" button, enabled by `controllerUpdateAvailable`,
   and shows the controller's version (`web/src/pages/Settings/tabs/SystemTab.jsx`). So no web
   UI change is needed (side-quest rule 1). VERIFIED (code).
-- Versions: both boards stamp `git describe` (T-22). The module's parser orders the fork's tags
-  `v<X.Y.Z>-gaggifree<N>` correctly (RELEASES.md section 2). VERIFIED (host compile of the
-  module's own parser).
+- Versions: no tags (D-14). The fork's builds are stamped `v0.0.0-g<sha>[-dirty]` (L-166), so
+  versions only compare for equality, which is what D1 needs ("different", section 8.1). Two
+  limits: the controller's version reaches the module cut to 23 characters (`SystemInfo.version`,
+  24 bytes; the commit stamp fits), and two builds of one commit with different uncommitted
+  changes both read `-dirty`. VERIFIED (host compile of the module's own parser; versions read
+  from the live module, L-166).
 - Recovery stays outside anything we flash: the ROM USB bootloader (BOOT0 at reset) and SWD over
   the ST-Link work whatever the flash holds; the chip is at RDP level 0 (L-155). DERIVED.
 

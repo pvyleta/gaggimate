@@ -86,7 +86,7 @@ The agent keeps a reader on the log the whole time.
 
 ## Parked decisions (no action needed now)
 
-- **Release numbering (Q-15):** deferred. Both boards are updated over USB only; no tag, no
-  release.
+- **Release numbering (Q-15):** closed: no tags, no releases (D-14). Both boards are flashed over
+  the ST-Link and USB; builds are named by commit, `v0.0.0-g<sha>` (L-166).
 - **GitHub Actions on the fork (T-16):** turned off for the whole fork on 2026-12-06, so a push
   starts no workflow. The card stays open until a release is wanted.
