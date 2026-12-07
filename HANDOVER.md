@@ -209,10 +209,11 @@ Bench (the owner's Windows PC, 2026-12-06):
 - The controller logs on its USB-C port (COM4 here) only while a host holds DTR. Each boot
   waits about 5 s, then runs the hardware check; the `[boot]` report comes when the port opens.
 - **Module flashing** goes over its CH343 port (COM3 here, also its log at 115200). PlatformIO's
-  esptool 4.9.0 fails to start without the `intelhex` Python package, which is not installed
-  in this PC's Python; T-13 used a stand-in module on `PYTHONPATH`. Ask the owner before
-  installing it (`python -m pip install intelhex`). Always pass `--upload-port COM3`, or
-  PlatformIO may pick the BlackPill's port.
+  esptool 4.9.0 (`tool-esptoolpy`) does not bring its Python packages along. Since 2026-12-07
+  they are all installed in the Python PlatformIO runs from, the Microsoft Store Python 3.13
+  (user site-packages): `intelhex` for esptool, `cryptography` and `ecdsa` for espsecure,
+  `PyYAML`, `bitstring` and `reedsolo` for espefuse. No stand-in on `PYTHONPATH` is needed any
+  more (L-160). Always pass `--upload-port COM3`, or PlatformIO may pick the BlackPill's port.
 - A COM port, and the ST-Link, serve one program at a time: stop a log reader before flashing
   or resetting through that port, and never run two OpenOCD sessions or two PlatformIO builds in
   the same tree at once (two sessions building into `.pio/build` together made builds fail).

@@ -328,7 +328,7 @@ all touch the STM32 start-up code: run them one after another.
   encryption). Link up on UART at 460800 with TX 17 / RX 18; web UI on the AP showed live temperature and pressure; owner set
   Pressure Sensor Rating 12 and SSR2 None. Valve output driven off at a deliberate stop (SWD poll); link loss (module held in
   reset) stopped the heater after 19.9 s. **SD card failed to start** (R-19, T-21). **Found:** a link drop puts the module in
-  Standby but leaves a running brew active, which re-commands the valve after the reconnect (T-20). Install `intelhex` into the PC's Python before the next module flash. LEDGER L-157.
+  Standby but leaves a running brew active, which re-commands the valve after the reconnect (T-20). `intelhex`, which esptool needs, was missing from the PC's Python; it and esptool's other packages were installed on 2026-12-07 (L-160). LEDGER L-157.
 
 ### T-14 Mains tests, staged (owner, agent assists)
 
@@ -496,8 +496,8 @@ all touch the STM32 start-up code: run them one after another.
   RELEASES.md section 2: upstream's release, then the owner's own build number). Keep it local unless the owner says to
   push it. Rebuild `controller-stm32-blackpill` and `display-headless-n16r8` on a clean tree, check that each build
   prints `Build version: v1.10.0-gaggifree1` and that each image holds that string. Flash both with the machine
-  unplugged from mains: the BlackPill over the ST-Link, the module over USB with `--upload-port COM3` (`intelhex`
-  first, HANDOVER section 8). Check the web UI's System page.
+  unplugged from mains: the BlackPill over the ST-Link, the module over USB with `--upload-port COM3` (HANDOVER
+  section 8). Check the web UI's System page.
 - **Optional, the owner's call (Q-15):** push the tag and publish the release with `scripts/release_fork.sh`
   (RELEASES.md section 4), which also lifts PLAN rule 4 for the module once one update has been tried with the
   controller link unplugged.
