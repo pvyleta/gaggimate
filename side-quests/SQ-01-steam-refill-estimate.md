@@ -53,7 +53,8 @@ follows how much steam goes out.
 | `temperatureOffset` | 8 | the controller holds the raw thermocouple at 163 °C for steam |
 | `boilerFillActive`, `steamFillTime` | true, 1 s | full-power refill after leaving steam |
 | `pumpModelCoeffs` | 10.205, 5.521 | pump flow model: ml/s at 1 bar and at 9 bar |
-| Machine profile | `gaggia-classic` | single boiler, pressure sensor, no hardware scale |
+| Machine profile | `gaggia-classic` | GaggiMate's "Gaggia Classic (1991–2014)"; single boiler, pressure sensor, no hardware scale |
+| `pid` | 58.397, 1.027, 249.055, 0 | the profile's default; the fourth value (heater feedforward from wattage) is 0, so no autotune with a wattage has run |
 
 ### 2.3 What Gaggiuino does: VERIFIED (source)
 
@@ -248,8 +249,14 @@ thermocouple is mounted (Q3). UNVERIFIED on this machine.
 ## 6. Open questions
 
 - **Q1.** What heater wattage is on the machine's nameplate? (owner) Not needed for stage 0:
-  the jug runs set the scale. Lead, UNVERIFIED: Gaggia's own spec for the Classic Pro gives
-  1200 W at 230 V (1350 W at 120 V); retailers list 1100 W to 1450 W, and older Classics differ.
+  the jug runs set the scale. VERIFIED (code, 2026-12-07): GaggiMate's machine profiles carry
+  no wattage; `gaggia-classic.json` and `gaggia-classic-pro.json` set only `pid` and
+  `temperatureOffset`, and they are identical. The only wattage in GaggiMate is the PID
+  autotune input (`CalibrationTab.jsx:20`, default 1360 W, hint "Gaggia Classic: 1360 W"),
+  used once to set the feedforward gain to 1000 / W and not stored as a wattage. Lead,
+  UNVERIFIED: 1360 W fits the profile chosen (the 1991 to 2014 Classic) and a replacement
+  element listing of 680 W at 230 V, if the boiler has two; Gaggia's spec for the later
+  Classic Pro gives 1200 W at 230 V. Stage 1 can start from 1360 W.
 - **Q2.** How much water does the boiler hold? This depends on which Classic it is. (owner,
   then a source)
 - **Q3.** Where is the thermocouple mounted on the boiler? (owner, or the install photos)
