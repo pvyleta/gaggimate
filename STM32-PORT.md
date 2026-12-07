@@ -2,7 +2,7 @@
 
 The controller half of the drop-in swap (LEDGER D-11, HANDOVER.md): GaggiMate's controller firmware built for the
 STM32F411 BlackPill that already sits in the Gaggiuino PCB v3 socket, so the board, the BlackPill and the cables stay as
-they are. Branch `stm32-blackpill-spike` (the name is from when this was a spike), env `controller-stm32-blackpill`.
+they are. Branch `master` (until 2026-12-07 `stm32-blackpill-spike`, named when this was a spike; LEDGER D-13), env `controller-stm32-blackpill`.
 Written 2026-12-05, updated 2026-12-06. **It compiles and links. Nothing has run on hardware**, not even in an emulator,
 so every statement about run-time behaviour below is DERIVED from reading source, never BENCH.
 

@@ -96,7 +96,7 @@ No `filesystem.bin`, partition or bootloader assets: the module never downloads 
 
 ### Steps (owner, in Git Bash, in the main checkout)
 
-1. Get to a clean commit on `stm32-blackpill-spike` with everything committed.
+1. Get to a clean commit on `master` with everything committed.
 2. Tag it (annotated): `git tag -a v1.10.0-gaggifree1 -m "v1.10.0-gaggifree1"` (section 2 for
    the name). The tag is the owner's decision; see LEDGER Q-15.
    `git describe --tags --dirty --match "v*"` must now print exactly that tag.
@@ -108,7 +108,7 @@ No `filesystem.bin`, partition or bootloader assets: the module never downloads 
    whatever it reports; it prints the `gh release create` command it would run and publishes
    nothing.
 5. Push the tag and the branch, which makes them public:
-   `git push origin stm32-blackpill-spike v1.10.0-gaggifree1`. The script does not push; it
+   `git push origin master v1.10.0-gaggifree1`. The script does not push; it
    passes `--verify-tag` to `gh`, so the release uses the tag already on the fork and cannot
    create one from the wrong commit.
 6. Publish: `scripts/release_fork.sh v1.10.0-gaggifree1` (add `--draft` to create it unpublished and

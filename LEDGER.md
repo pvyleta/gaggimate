@@ -6,7 +6,7 @@ do), [HANDOVER.md](HANDOVER.md) (where things stand), [TASKS.md](TASKS.md) (one 
 session), [STM32-PORT.md](STM32-PORT.md) (the controller build for the BlackPill),
 [SHELVED.md](SHELVED.md) (ideas set aside).
 
-As of 2026-12-06. Branch `stm32-blackpill-spike`. Nothing in this file has been tested on
+As of 2026-12-06. Branch `master` (until 2026-12-07 `stm32-blackpill-spike`, D-13). Nothing in this file has been tested on
 real hardware.
 
 ## How to read this ledger
@@ -264,12 +264,13 @@ Not used: J5 (PB15), J27 (USART1), the Qwiic bus beyond the shared I2C1, I2C2, S
 | ID | Date | Decision | By | State |
 |---|---|---|---|---|
 | D-01 | 2026-12-05 | Target board: the owner's socketed-BlackPill Gaggiuino PCB v3. | Owner | Decided |
-| D-06 | 2026-12-05 | Fork of `jniebuhr/gaggimate` under the owner's GitHub account (public), shallow clone, `upstream` remote kept. Docs at the repo root. The first working branch was `gaggiuino-v3-port`; the active branch is now `stm32-blackpill-spike` (HANDOVER section 2). | Owner (asked), Assistant (did) | Done |
+| D-06 | 2026-12-05 | Fork of `jniebuhr/gaggimate` under the owner's GitHub account (public), shallow clone, `upstream` remote kept. Docs at the repo root. The first working branch was `gaggiuino-v3-port`; then `stm32-blackpill-spike`, and since 2026-12-07 `master` (D-13, HANDOVER section 2). | Owner (asked), Assistant (did) | Done |
 | D-07 | 2026-12-05 | ADC: patch `ADSAdc` for the ADS1015 (behind `-DGM_ADC_ADS1015`) instead of replacing U4. The default ADS1115 path stays untouched. | Owner (chose), Assistant (did) | Implemented, builds |
 | D-08 | 2026-12-05 | Board detection: skip it when built with `-DGAGGIUINO_V3` and use the fixed config, after a hardware check (L-129). First written for the ESP32 adapter; the STM32 build uses the same code. | Owner (chose), Assistant (did) | Implemented, builds |
 | D-10 | 2026-12-05 | Display: the owner's generic ESP32-S3-WROOM-1 N16R8 module, already wired for Gaggiuino headless. Reuse that wiring: `env:display-headless-n16r8` sets the UART to GPIO17 (TX) and GPIO18 (RX) and the SD pins to 10 to 13, and `HeadlessDriver.h` reads them from `GM_HEADLESS_*_PIN` flags whose defaults leave the stock envs unchanged. | Owner (asked), Assistant (did) | Implemented, builds (L-135). Not run on hardware. |
 | D-11 | 2026-12-06 | **Goal: a drop-in software swap on unchanged hardware.** The official PCB v3, its BlackPill (from the official Gaggiuino distribution) and the (unofficial) headless ESP32-S3 N16R8 module stay as they are, with no cable changes. The controller runs on the BlackPill through the STM32 port (reverses the earlier rejection of an STM32 port, old D-04); the display is the headless module. The ESP32 adapter and RedPill route and the touch display are shelved (SHELVED.md). Upstreaming is not planned. Done the same day: the ESP32 adapter config and its two envs removed from this branch (kept on `shelved/redpill-adapter`), `ADAPTER.md` removed, `STM32-SPIKE.md` renamed to `STM32-PORT.md`, the STM32 env set to upload over DFU. | Owner (decided), Assistant (did the cleanup) | Decided |
 | D-12 | 2026-12-06 | Weight targets without a scale: enable upstream's virtual scale (the pump flow estimate) in `env:display-headless-n16r8` with `-DNIGHTLY_BUILD`, since that flag gates nothing else here. Re-check `grep -rn NIGHTLY_BUILD src lib` after every rebase on upstream. | Owner (asked), Assistant (did, T-08) | Implemented, builds. Accuracy untested. |
+| D-13 | 2026-12-07 | The work lives on the fork's `master`. `master` was only a copy of upstream (`459b16f`), and Claude session worktrees start from `master`, so they lacked the port. `master` was fast-forwarded to `stm32-blackpill-spike` (`3052c87`, no history rewritten), the main checkout switched to it, and it was pushed. From now on: take upstream changes with `git fetch upstream` and `git merge upstream/master` (a merge commit, never a rebase of the pushed `master`), and run the checks D-12 asks for after each such merge; on GitHub's Sync fork never choose Discard commits; a fix meant for upstream starts from `upstream/master`. | Owner (decided), Assistant (did) | Done |
 
 ## 11. Open questions
 
