@@ -63,6 +63,7 @@ As of 2026-12-07.
 | T-23 | Upstream-merge runbook | agent | T-22 | ready after T-22 |
 | T-24 | Update the BlackPill through the module | - | - | moved to side quest [SQ-02](side-quests/SQ-02-blackpill-update-through-module.md) (2026-12-07) |
 | T-25 | Controller log and console over Wi-Fi (SQ-03 stage 1) | agent | none | done (built, not run; stage 2 is the bench) |
+| T-26 | Autofill autotune heater wattage from machine profiles | agent | none | done |
 
 T-01, T-02, T-04, T-09 and T-10 touch different files and can run in parallel. T-04 to T-07
 all touch the STM32 start-up code: run them one after another.
@@ -565,3 +566,27 @@ request: it is an improvement beyond the drop-in swap. Its stages that change fi
   clean build. Against the recorded
   735,153 B the stock `controller` is 32 B larger only because this tree's version stamp is longer
   (`v1.10.0-gaggifree1-1-ge2871df-dirty`). LEDGER L-161, R-23.
+
+### T-26 Autofill autotune heater wattage from machine profiles
+
+- **Read:** `web/src/utils/machineProfiles.js`; `web/src/components/MachineProfileControl.jsx`;
+  `web/src/pages/Settings/tabs/CalibrationTab.jsx`; `src/display/core/MachineProfiles.cpp`; the
+  built-in profiles in `web/src/data/machineProfiles/`.
+- **Do:** add optional top-level `heaterWattage` metadata to machine profiles, validate it in both
+  the web app and display firmware, retain it in saved profile references and exports, and use it
+  to prefill the Calibration tab's autotune wattage. Keep it out of controller settings, preserve
+  the 1360 W fallback for profiles without the field, and do not overwrite manual edits unless the
+  selected profile changes. Populate only profiles whose wattage is already documented in the UI.
+- **Done when:** web tests, lint and the production build pass; the required firmware builds pass;
+  a browser check shows a non-default profile wattage in the real input and preserves a subsequent
+  manual edit; LEDGER and HANDOVER record the result.
+- **Result (2026-12-07):** done. Optional integer `heaterWattage` from 300 to 1500 W is validated
+  in both implementations, retained in saved references and exports, and resolved from full profiles,
+  saved imported references or the built-in catalog. Both Gaggia Classic profiles are revision 2 with
+  1360 W; other profiles keep the existing fallback rather than guessing voltage-dependent values.
+  `web/test/heater-wattage.test.js` adds 5 tests; all 33 web tests pass, ESLint has no errors (13
+  existing warnings elsewhere), and the production web build succeeds. Browser verification against
+  a local mock settings response populated 950 W from a saved reference, then preserved a manual
+  change to 1000 W. All required firmware builds pass: `display-headless`, `display-headless-n16r8`,
+  `controller` and `controller-stm32-blackpill`. No autotune was started and nothing was flashed.
+  LEDGER L-162.

@@ -2,6 +2,7 @@ import { t } from '@lingui/core/macro';
 import { requestSettings } from './settingsRequest.js';
 import fields from '../data/machineProfileFields.json';
 import { splitPidString } from '../pages/Settings/settingsForm.js';
+import { normalizeHeaterWattage } from './heaterWattage.js';
 
 const modules = import.meta.glob('../data/machineProfiles/*.json', {
   eager: true,
@@ -72,6 +73,7 @@ export function normalizeProfile(input) {
     'id',
     'name',
     'revision',
+    'heaterWattage',
     'requires',
     'settings',
     'plugins',
@@ -79,6 +81,7 @@ export function normalizeProfile(input) {
   ];
   if (Object.keys(input).some(key => !allowed.includes(key)))
     throw new Error('Unknown profile property.');
+  const heaterWattage = normalizeHeaterWattage(input.heaterWattage);
   if (
     'locks' in input &&
     (!input.locks ||
@@ -156,6 +159,7 @@ export function normalizeProfile(input) {
     id: input.id,
     name: input.name.trim(),
     revision: input.revision,
+    ...(heaterWattage !== undefined ? { heaterWattage } : {}),
     requires,
     settings,
     ...(input.plugins ? { plugins: input.plugins } : {}),

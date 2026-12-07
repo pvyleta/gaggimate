@@ -2,7 +2,8 @@
   "schemaVersion": 1,
   "id": "gaggia-classic-pro",
   "name": "Gaggia Classic Pro / Evo / E24",
-  "revision": 1,
+  "revision": 2,
+  "heaterWattage": 1360,
   "requires": {
     "dualBoiler": false
   },
