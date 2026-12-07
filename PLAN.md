@@ -136,8 +136,8 @@ Gate: Q-01 and Q-13 answered.
   - [x] the serial `S` status dump goes out over several loop passes, so a terminal gets all of it
     and no task waits (T-18, 2026-12-06, L-153; not run on the chip).
   - [x] the heater task marks itself alive inside each approximately 1 s autotune control cycle, so the 2 s watchdog does
-    not reset the controller during the initial heater-off baseline (T-27, 2026-12-07, L-163; host-tested and built,
-    physical autotune still open).
+    not reset the controller during the initial heater-off baseline (T-27, 2026-12-07, L-163; verified on mains the same
+    day, L-167).
 - [x] A: Weight targets without a scale from the pump flow estimate: the virtual scale is
   enabled in the module's build (T-08, L-141, D-12).
 - [x] A: Optional: run `pio test -e native` with a host compiler (T-09, 2026-12-06, L-129): WinLibs GCC 16.2.0 from
@@ -199,9 +199,10 @@ first run. Phase 2's owed safety code must be in.
 1. [ ] O: Confirm an independent thermal cutout in the machine protects the boiler regardless
    of firmware.
 2. [ ] O: Power on. Heater reaches the target and holds it; pump and valve stay off.
-3. [ ] O: With the boiler below 50 C, run PID Autotune (T-27): about 6 s of heater-off baseline, then full power, no
+3. [x] O: With the boiler below 50 C, run PID Autotune (T-27): about 6 s of heater-off baseline, then full power, no
    `task-stall` reset, and either valid saved gains or the explicit autotune-failed UI. First run the no-mains output and
-   watchdog check in TASKS T-27 after flashing.
+   watchdog check in TASKS T-27 after flashing. (2026-12-07, L-167: from 28.8 C, full power after the flat cycles, no reset,
+   gains saved; the owner skipped the no-mains check.)
 4. [ ] O: Brew with no coffee, short. The valve opens, pressure follows the profile, the pump
    does not chop badly. Tune the last PSM argument if needed (L-122, R-04).
 5. [ ] O: Steam cycle.

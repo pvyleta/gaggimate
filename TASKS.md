@@ -62,9 +62,10 @@ As of 2026-12-07.
 | T-22 | Version stamp for untagged builds | agent | none | done (2026-12-07; no tags, D-14) |
 | T-23 | Upstream-merge runbook | agent | T-22 | ready |
 | T-24 | Update the BlackPill through the module | - | - | moved to side quest [SQ-02](side-quests/SQ-02-blackpill-update-through-module.md) (2026-12-07) |
-| T-25 | Controller log and console over Wi-Fi (SQ-03 stage 1) | agent | none | done (built, not run; stage 2 is the bench) |
+| T-25 | Controller log and console over Wi-Fi (SQ-03 stage 1) | agent | none | done; run on the machine 2026-12-07 (SQ-03 stage 2, L-167) |
 | T-26 | Autofill autotune heater wattage from machine profiles | agent | none | done |
-| T-27 | Keep PID autotune alive under the STM32 task watchdog | agent, owner at the machine for verification | T-05 | in progress (fix and tests done; flash and bench pending) |
+| T-27 | Keep PID autotune alive under the STM32 task watchdog | agent, owner at the machine for verification | T-05 | done; verified on mains 2026-12-07 (L-167) |
+| T-28 | A machine-profile reload must not undo autotuned PID gains | agent | T-26 | proposed |
 
 T-01, T-02, T-04, T-09 and T-10 touch different files and can run in parallel. T-04 to T-07
 all touch the STM32 start-up code: run them one after another.
@@ -563,6 +564,9 @@ request: it is an improvement beyond the drop-in swap. Its stages that change fi
   clean build. Against the recorded
   735,153 B the stock `controller` is 32 B larger only because this tree's version stamp is longer
   (`v1.10.0-gaggifree1-1-ge2871df-dirty`). LEDGER L-161, R-23.
+- **Bench (2026-12-07):** flashed on both boards at `86e934a` and run on the owner's machine, off and on mains (SQ-03
+  stage 2): boot lines, boot report, `S` over the console, diagnostics, a controller reset and about 10 minutes on mains
+  without lost lines or dropped frames. LEDGER L-167.
 
 ### T-26 Autofill autotune heater wattage from machine profiles
 
@@ -587,6 +591,8 @@ request: it is an improvement beyond the drop-in swap. Its stages that change fi
   change to 1000 W. All required firmware builds pass: `display-headless`, `display-headless-n16r8`,
   `controller` and `controller-stm32-blackpill`. No autotune was started and nothing was flashed.
   LEDGER L-162.
+- **Bench (2026-12-07):** on the module at `86e934a`, the 1360 W reached the autotune. The revision bump makes the UI ask
+  for a reload that would undo autotuned gains: proposed as T-28. LEDGER L-167.
 
 ### T-27 Keep PID autotune alive under the STM32 task watchdog
 
@@ -615,3 +621,22 @@ request: it is an improvement beyond the drop-in swap. Its stages that change fi
   stock size for the same-length stamp. `display-headless-n16r8` also builds successfully at 3,086,333 B / 83,180 B; that
   image includes the separate uncommitted machine-profile changes, so its size delta is not a T-27 result. The fix is
   committed on `master` after `f2e3de1` and not yet flashed. LEDGER L-163.
+- **Bench (2026-12-07), done:** controller flashed at `86e934a` over the ST-Link, mains unplugged. The owner skipped the
+  no-mains autotune and went straight to mains with the machine closed. Autotune from 28.8 C: 12 flat cycles, then full
+  power (about 1.5 C/s) to 46.4 C, heater mark gap 1 s, no reset; gains Kp 30.06, Ki 0.334, Kd 138.83, Kff 0.735 saved.
+  The following heat-up to 93 C overshot by 3.0 C and was still 1.75 C over 3 minutes later; whether these gains beat
+  the profile's is not settled. LEDGER L-167.
+
+### T-28 A machine-profile reload must not undo autotuned PID gains (proposed)
+
+- **Found 2026-12-07 (L-167):** T-26 moved both Gaggia Classic profiles to revision 2, so a module that saved the
+  revision 1 reference now shows "Profile has been updated - please reload". The reload (`selectProfile()` →
+  `profileToForm()` in `web/src/utils/machineProfiles.js`) writes the profile's `settings`, `pid` included, into the
+  settings form, so saving it puts the profile's default gains back over gains that autotune saved. On the owner's
+  machine the only real change in revision 2 is the `heaterWattage` metadata, so the prompt asks the owner to give up a
+  tune for nothing. DERIVED from the code; the owner has not clicked it.
+- **Options:** keep metadata such as `heaterWattage` out of the definition hash, so a metadata-only change prompts no
+  reload; or have a reload keep the current `pid` when it differs from the profile's (an autotune result), or ask first.
+  Either way, add a web test.
+- **Done when:** a saved revision 1 Gaggia Classic reference with tuned gains either shows no reload prompt, or a reload
+  keeps the tuned gains; web tests, lint and `npm run build` pass; `scripts/build_webui.sh` and the module are rebuilt.

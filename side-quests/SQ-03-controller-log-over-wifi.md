@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | in progress |
+| Status | stages 1 and 2 done (2026-12-07): the controller log is read over Wi-Fi on the owner's machine; stage 3 waits for Q2 |
 | Opened | 2026-12-07 |
 | Owner at the machine | stage 2 (flash both boards once, then nothing to plug in) |
 | Touches | controller firmware (`controller-stm32-blackpill`) and module firmware (`display-headless-n16r8`), both behind `-DGM_REMOTE_LOG`; bench tools; no web UI change |
@@ -156,3 +156,10 @@ without it logs one "unknown channel" warning per `SUBSCRIBE`, every 10 s, on it
   +1,112 B flash, +4,392 B RAM; module +3,836 B flash, +56 B RAM and 32 KB of PSRAM; the stock `controller`, `display`
   and `display-headless-8m` builds unchanged (LEDGER
   L-161). Next: stage 2 at the machine.
+- 2026-12-07: stage 2 done on the owner's machine (LEDGER L-167). Both boards flashed at `86e934a`, mains unplugged.
+  Off mains: the boot lines from the first one on, the boot report, `S` through the console (whole dump), diagnostics
+  every 10 s with `drop=0 ldrop=0`, and a controller reset over the ST-Link (`[module] link down`, `link up` 4 s later,
+  the new boot complete). On mains with no cable at the machine for about 10 minutes, autotune and a heat-up included: no
+  lost lines, no missing frames, no `Dropped ... invalid frames` on the controller side. The module's own log (COM3) was
+  not read, so its side of the frame check is not recorded. `remote_log.py` kept reading across a module power cycle.
+  Log reading no longer needs the BlackPill's USB-C while J1 is up. Stage 3 waits for Q2.
