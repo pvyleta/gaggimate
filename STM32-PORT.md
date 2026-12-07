@@ -252,9 +252,11 @@ filter starts (T-19).
   hardware check (about 13 s to its own restart) can be ended by the 15 s start-up budget instead, with the same reset.
   The trade is deliberate. The list of checked tasks fits the V3 config only; a config without a dimmed pump, an ADC or a
   MAX31855 would stop the same way.
-- **The task timeouts rest on pass lengths read from the code, not measured** (LEDGER L-147). The longest is the heater's
-  autotune pass (999 ms against a 2 s timeout). If a log line over a stalled USB terminal or a slow I2C bus stretches a
-  pass past its timeout, the controller stops; the `gap` records of T-06 (section 10) show the real figures.
+- **The task timeouts rest on pass lengths read from the code, not measured** (T-27, L-163; watchdog rules in L-147).
+  The longest normal gap is the heater's autotune control cycle (999 ms against a 2 s timeout); `Heater::loopAutotune()` marks the task at the start of
+  every cycle because the full tune does not return to `Heater::loopTask()`. If a log line over a stalled USB terminal or a
+  slow I2C bus stretches a pass past its timeout, the controller stops; the `gap` records of T-06 (section 10) show the real
+  figures.
 - **The fail-safe cannot hold the outputs off through a reset.** After the watchdog resets the chip the pins float through
   the bootloader until `setup()` drives them again (R-07), and if the fault repeats the controller restarts in a loop with
   the outputs off most of the time. Since T-15 the stop records why it stopped in the RTC backup registers and the next boots
@@ -401,7 +403,7 @@ of the shape (invented numbers, not a measurement):
 | `adc maxlate` | Longest such lateness in the interval, microseconds | Under 2000 (the period is 2000, with 600 of slack after the 1.4 ms conversion) | 5000 or more: look. 10000 or more is a stall |
 | `adc stall` | Since boot, samples 10 ms or more behind schedule, resynchronised (`missed` in the ADC task's own log) | 0 | Anything above 0: a hole of 10 ms or more in the pressure data |
 | `adc err` | Since boot, I2C and ADC read errors (`errors` in that log) | 0 | Growing: bus or chip trouble. `stall` and `err` are added by the ADC task at its own 10 s report, so they lag up to 10 s and can step by two intervals at once |
-| `gap <task>=w/b` | For each task the watchdog checks (`loop`, `heater`, `tc`, `adc`, `pump`): the longest time in ms between two of its marks, in the interval (`w`) and since boot (`b`). This is what the supervisor compares with the timeout (2000, 2000, 1000, 2000, 1000). Resolution one tick | About 255, 12, 252, 4, 18 (DERIVED from the pass lengths in `gm_task_watchdog_logic.h`) | `b` above half the timeout (1000, 1000, 500, 1000, 500): the margin T-05 wanted is gone. Heater: a pass during autotune runs up to 999 ms, which is normal then |
+| `gap <task>=w/b` | For each task the watchdog checks (`loop`, `heater`, `tc`, `adc`, `pump`): the longest time in ms between two of its marks, in the interval (`w`) and since boot (`b`). This is what the supervisor compares with the timeout (2000, 2000, 1000, 2000, 1000). Resolution one tick | About 255, 12, 252, 4, 18 (DERIVED from the pass lengths in `gm_task_watchdog_logic.h`) | `b` above half the timeout (1000, 1000, 500, 1000, 500): the margin T-05 wanted is gone. Heater: autotune marks once per control cycle of up to 999 ms, which is normal then |
 | `stk <task>=f/s` | Least stack ever free (`f`) and the stack's size (`s`), bytes. FreeRTOS fills a stack with a byte pattern and counts what is still untouched at the bottom, so `f` is as good as the code paths that have run | | `f` under 256: problem; under 512: caution. An overflow already stops the controller (check method 2, T-04) |
 
 Task labels in `stk` are the name up to `::`, at most 10 characters: `loop` (8192), `taskwdt` (768), `diag` (2048), `postmortem` (1024), `Max31855Th`,

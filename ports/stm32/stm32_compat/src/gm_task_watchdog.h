@@ -1,7 +1,8 @@
 #pragma once
-// STM32 port: the task watchdog. Each control task calls gm_task_alive() once per pass; a supervisor task at the highest
+// STM32 port: the task watchdog. Each control task calls gm_task_alive() as it runs, normally once per pass and from inside
+// long-running control loops; a supervisor task at the highest
 // priority (src/controller/stm32_task_watchdog.cpp) checks the marks every 100 ms and reloads the hardware watchdog
-// (IWatchdog) only while all of them are fresh. When one is stale it calls gm_failsafe_stop(GM_FAULT_TASK_STALL), which
+// (IWatchdog) only while all of them are fresh. When one is stale the supervisor calls gm_failsafe_stop(GM_FAULT_TASK_STALL), which
 // drives the outputs off at once and stops feeding the watchdog, so the chip resets within the watchdog's timeout. The
 // rules and timeouts are in gm_task_watchdog_logic.h.
 //

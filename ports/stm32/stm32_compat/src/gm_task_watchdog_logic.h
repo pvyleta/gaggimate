@@ -3,7 +3,8 @@
 // FreeRTOS and Arduino so that the host tests in test/test_task_watchdog can run them. Times are FreeRTOS ticks, which are
 // milliseconds in this build (stm32_task_watchdog.cpp checks configTICK_RATE_HZ).
 //
-// Each checked task stores the tick count in its slot once per pass (a mark). The supervisor takes a copy of the slots
+// Each checked task stores the tick count in its slot as it runs (a mark), normally once per pass and from inside
+// long-running control loops. The supervisor takes a copy of the slots
 // every CHECK_PERIOD_MS and calls check(). A task is stalled when:
 // - it has marked, and its last mark is older than its timeout; this holds from its first mark on, also during start-up;
 // - it has never marked, and either start-up is over (the loop task has marked) and its timeout has passed since then, or
@@ -33,7 +34,7 @@ enum Task : uint8_t {
 // within about two seconds.
 inline constexpr uint32_t TIMEOUT_MS[TASK_COUNT] = {
     2000, // LOOP: one pass is about 250 ms, most of it delay(250)
-    2000, // HEATER: a pass every 10 ms, but one autotune pass waits up to 999 ms inside Heater::loop()
+    2000, // HEATER: PID every 10 ms; autotune marks once per approximately 1 s control cycle
     1000, // THERMOCOUPLE: a pass every 250 ms
     2000, // ADC: a pass per conversion step, about every 2 ms at 500 SPS; with the I2C bus stuck, up to about 1 s (below)
     1000, // PUMP: a pass every 16 or 17 ms (60 Hz pressure control)

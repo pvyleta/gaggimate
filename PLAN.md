@@ -7,7 +7,7 @@ the controller build in [STM32-PORT.md](STM32-PORT.md), current state and next a
 [TASKS.md](TASKS.md); the task IDs (T-NN) are given with each phase below. Ideas set aside
 are in [SHELVED.md](SHELVED.md).
 
-As of 2026-12-06. Both firmwares build. Nothing has run on hardware.
+As of 2026-12-07. Both boards run GaggiMate on the owner's machine, which has also run on mains (L-159). The staged mains tests remain deferred, and the T-27 autotune fix is built but still needs its on-machine check.
 
 ## 1. Goal and non-goals
 
@@ -135,6 +135,9 @@ Gate: Q-01 and Q-13 answered.
     2026-12-06, L-151, L-152, STM32-PORT.md section 11; not run on the chip);
   - [x] the serial `S` status dump goes out over several loop passes, so a terminal gets all of it
     and no task waits (T-18, 2026-12-06, L-153; not run on the chip).
+  - [x] the heater task marks itself alive inside each approximately 1 s autotune control cycle, so the 2 s watchdog does
+    not reset the controller during the initial heater-off baseline (T-27, 2026-12-07, L-163; host-tested and built,
+    physical autotune still open).
 - [x] A: Weight targets without a scale from the pump flow estimate: the virtual scale is
   enabled in the module's build (T-08, L-141, D-12).
 - [x] A: Optional: run `pio test -e native` with a host compiler (T-09, 2026-12-06, L-129): WinLibs GCC 16.2.0 from
@@ -196,15 +199,18 @@ first run. Phase 2's owed safety code must be in.
 1. [ ] O: Confirm an independent thermal cutout in the machine protects the boiler regardless
    of firmware.
 2. [ ] O: Power on. Heater reaches the target and holds it; pump and valve stay off.
-3. [ ] O: Brew with no coffee, short. The valve opens, pressure follows the profile, the pump
+3. [ ] O: With the boiler below 50 C, run PID Autotune (T-27): about 6 s of heater-off baseline, then full power, no
+   `task-stall` reset, and either valid saved gains or the explicit autotune-failed UI. First run the no-mains output and
+   watchdog check in TASKS T-27 after flashing.
+4. [ ] O: Brew with no coffee, short. The valve opens, pressure follows the profile, the pump
    does not chop badly. Tune the last PSM argument if needed (L-122, R-04).
-4. [ ] O: Steam cycle.
-5. [ ] O: Fault injection, one at a time: unplug the thermocouple (heater must cut), unplug J1
+5. [ ] O: Steam cycle.
+6. [ ] O: Fault injection, one at a time: unplug the thermocouple (heater must cut), unplug J1
    (everything off within 20 s), unplug the pressure sensor.
-6. [ ] O: Optional, only with an isolation transformer and RCD: capture PA0 on a logic analyser
+7. [ ] O: Optional, only with an isolation transformer and RCD: capture PA0 on a logic analyser
    to confirm the zero-cross polarity and the `FALLING` edge (L-015, R-04).
-7. [ ] O: A full shot with a profile.
-8. [ ] O: Weight-target shots into a cup on a kitchen scale: compare with the virtual scale
+8. [ ] O: A full shot with a profile.
+9. [ ] O: Weight-target shots into a cup on a kitchen scale: compare with the virtual scale
    (L-141).
 
 Gate: every fault injection ends in a safe state, and a normal shot works.
@@ -228,8 +234,8 @@ Gate: every fault injection ends in a safe state, and a normal shot works.
 
 ## 7. What is left, ranked (no time estimates)
 
-1. Run-time behaviour of the STM32 port (R-16): the safety code it owes, then bench time.
-   This is the real risk; the build proves fit, not behaviour.
+1. Run-time behaviour of the STM32 port (R-16): the T-27 autotune bench first, then the remaining load and fault checks.
+   The build and host tests prove fit and the heartbeat mechanism, not a physical tune.
 2. The web UI update path (R-17): fixed in firmware (T-02); the release script exists (T-03);
    the owner still has to publish a first release and try an update on the bench.
 3. Facts only the machine can give: U4, the BlackPill's chip and crystal, the transducer range.

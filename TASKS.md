@@ -64,6 +64,7 @@ As of 2026-12-07.
 | T-24 | Update the BlackPill through the module | - | - | moved to side quest [SQ-02](side-quests/SQ-02-blackpill-update-through-module.md) (2026-12-07) |
 | T-25 | Controller log and console over Wi-Fi (SQ-03 stage 1) | agent | none | done (built, not run; stage 2 is the bench) |
 | T-26 | Autofill autotune heater wattage from machine profiles | agent | none | done |
+| T-27 | Keep PID autotune alive under the STM32 task watchdog | agent, owner at the machine for verification | T-05 | in progress (fix and tests done; flash and bench pending) |
 
 T-01, T-02, T-04, T-09 and T-10 touch different files and can run in parallel. T-04 to T-07
 all touch the STM32 start-up code: run them one after another.
@@ -590,3 +591,31 @@ request: it is an improvement beyond the drop-in swap. Its stages that change fi
   change to 1000 W. All required firmware builds pass: `display-headless`, `display-headless-n16r8`,
   `controller` and `controller-stm32-blackpill`. No autotune was started and nothing was flashed.
   LEDGER L-162.
+
+### T-27 Keep PID autotune alive under the STM32 task watchdog
+
+- **Read:** LEDGER L-147 and R-16; `Heater::loopAutotune()` and `Heater::loopTask()` in
+  `lib/GaggiMateController/src/peripherals/Heater.cpp`; `gm_task_watchdog{,_logic}.h`;
+  `test/test_task_watchdog` and `test/test_autotune_simc`.
+- **Problem:** the owner started PID Autotune in Calibration; the UI said it was in progress, but the boiler never showed
+  full power. `loopAutotune()` contains the whole tune, while T-05 marks the heater task alive only after `loop()` returns.
+  The six-sample baseline keeps the heater off for about 6 s, longer than the heater task's 2 s watchdog timeout, so the
+  STM32 fail-safe can stop and reset the controller before `Autotune::maxPowerOn` is acted on. This mechanism is DERIVED
+  from the code and the owner's symptom until the bench reproduces it.
+- **Do:** mark `TASK_HEATER` alive at the start of every approximately 1 s autotune control cycle under
+  `GM_PLATFORM_STM32`; do not raise or bypass the watchdog timeout. Add a native regression test that executes the real
+  `Heater.cpp` autotune loop with a simulated clock, GPIO and flat temperature sensor. Check that the baseline finishes,
+  the output reaches full power, heartbeat gaps stay within 1 s, and the flat plant ends in the normal timeout callback.
+- **Done when:** the new test and the existing autotune/watchdog suites pass; `controller-stm32-blackpill`,
+  `display-headless-n16r8` and stock `controller` build; STM32-PORT.md, LEDGER, PLAN and HANDOVER are updated. Then flash
+  the controller over ST-Link with mains unplugged and run autotune once without mains: after the baseline the heater
+  output must turn on and no `task-stall` reset may occur before the expected no-heat timeout. Finally, with the machine
+  closed and the PLAN section 3 / phase 6 mains setup, start below 50 C and confirm full power after the baseline, no
+  reset, and either saved valid gains or the explicit autotune-failed UI without a watchdog fault.
+- **Result (2026-12-07, code and host verification done; bench open):** `Heater::loopAutotune()` now calls
+  `gm_task_alive(TASK_HEATER)` at each control-cycle boundary. `test_heater_autotune` passes, along with
+  `test_autotune_simc` (5) and `test_task_watchdog` (20): 26 focused cases total. STM32 158,204 B flash / 28,852 B RAM;
+  stock `controller` 735,185 B / 61,812 B with build stamp `v1.10.0-gaggifree1-5-g20fc70d-dirty`, matching the T-25
+  stock size for the same-length stamp. `display-headless-n16r8` also builds successfully at 3,086,333 B / 83,180 B; that
+  image includes the separate uncommitted machine-profile changes, so its size delta is not a T-27 result. The fix is
+  committed on `master` after `f2e3de1` and not yet flashed. LEDGER L-163.

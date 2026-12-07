@@ -142,6 +142,9 @@ void Heater::loopAutotune() {
     long microseconds;
     long loopInterval = (static_cast<long>(TUNER_OUTPUT_SPAN) - 1L) * 1000L;
     while (autotuning && !autotuner->isFinished()) {
+#ifdef GM_PLATFORM_STM32
+        gm_task_alive(task_watchdog::TASK_HEATER);
+#endif
         microseconds = micros();
         // Re-check sensor every iteration. Heater::loop entry gate sampled
         // once — mid-test fault would leave relay stuck at full power for
