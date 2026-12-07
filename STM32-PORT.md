@@ -561,7 +561,8 @@ cost 4,392 B of RAM.
 
 ## 13. Updating the BlackPill through the module (SQ-02 design, stage 0)
 
-Design only, written 2026-12-07 for SQ-02 stage 0. Nothing in this section is built or run. The owner's decisions D1 to D11
+Design written 2026-12-07 for SQ-02 stage 0. Stage 1 (T-30) built the bootloader and the slot builds the same day; 13.15
+records what was built and where it differs. Nothing in this section has run on the board yet. The owner's decisions D1 to D11
 and the findings F1 to F6 are in [SQ-02 section 8](side-quests/SQ-02-blackpill-update-through-module.md). This section turns
 them into a design that stages 1 to 3 can build and test. Where the two disagree, D1 to D11 win and this section must be fixed.
 
@@ -621,20 +622,23 @@ counts as set when it is not `0xFFFFFFFF` (erased), whatever it holds, so a writ
 | `0x010` | image CRC-32, as the F411's CRC unit computes it: polynomial `0x04C11DB7`, start `0xFFFFFFFF`, 32-bit words, no reflection, no final XOR | bootloader, install |
 | `0x014` | image MD5, 16 B, as sent in `BEGIN` and checked against the received image | bootloader, install |
 | `0x024` | the slot the image was linked for: 0 = A, 1 = B | bootloader, install, from the image info block |
-| `0x028` | version string, 32 B, padded with NUL | bootloader, install, from the image info block |
-| `0x048` | CRC-32 of `0x004` to `0x047` | bootloader, install |
+| `0x028` | version string, 64 B, padded with NUL (stamps such as `v1.10.0-gaggifree1-1-ge2871df-dirty` are 35 characters) | bootloader, install, from the image info block |
+| `0x068` | CRC-32 of `0x004` to `0x067` | bootloader, install |
 | `0x080` | confirmed | application, once (13.5) |
 | `0x084` | rejected, holding the reason: 1 = crashed, 2 = never confirmed | bootloader |
 | `0x088` | 10 boot words, one for each start of an image that is not confirmed. Each holds the cause of the reset before that start: 1 = clean, 2 = watchdog (a failed trial), 3 = watchdog while the bootloader ran (not the image's fault) | bootloader |
 | `0x0C0` | 8 activation pairs (`ACTIVATE`, D8), each a new sequence number and its complement. A pair counts only if its two words match, so a torn pair is ignored | bootloader |
 | `0x100` to `0x1FF` | reserved, left erased | |
 
+The layout is defined in code by `ports/stm32/stm32_compat/src/gm_slots_logic.h`, which wins over this table.
+`scripts/gm_slot_header.py` mirrors it, and `test/test_slots_logic` checks the two against each other.
+
 A slot is **valid** when all of these hold: the magic is there, the layout is 1, the header CRC matches, the size fits the slot,
 the slot field names this slot, and the image CRC matches. The bootloader checks this at every boot; the CRC unit takes about
 40,000 words, a few milliseconds. A slot's **sequence number** is that of its last matching activation pair, or else its install
 number.
 
-The **image info block** is how the bootloader knows what it received. The application carries a 48 B constant, aligned to 16 B:
+The **image info block** is how the bootloader knows what it received. The application carries an 80 B constant, aligned to 16 B:
 two magic words (`"GMII"` and its complement), the block's version, the slot it was linked for, the highest header layout it
 writes (1), and its version string. The bootloader finds the block while it reads the image back for the MD5 at `END`. It
 refuses an image that has no block, is linked for the other slot, or writes a header layout newer than the bootloader knows
@@ -651,7 +655,8 @@ the bootloader makes a decision.
 2. The **candidates** are the valid slots that are not rejected, highest sequence number first.
 3. If the first candidate is **confirmed**, start it. If not, it is on **trial**:
    - This reset is a **failed trial** if it was a watchdog reset (`IWDGRSTF`) and the mode word does not say that the bootloader
-     was running (D6). Power-on, brown-out, pin and software resets are not failures.
+     was running (D6). Power-on, brown-out, pin and software resets are not failures. Nor is a watchdog reset before the image's
+     first start (no boot word yet), which cannot be its fault.
    - If the failures, this one included, reach **3**, write rejected (crashed) and go to the next candidate.
    - Otherwise, if all 10 boot words are used, write rejected (never confirmed) and go to the next candidate.
    - Otherwise, write the next boot word with this reset's cause and start the slot.
@@ -884,3 +889,69 @@ These numbers are the agent's proposal:
 - an 8 s watchdog in the bootloader.
 
 One change touches existing code: in the slot builds, T-15's post-mortem takes the reset cause from BKP18R (13.8).
+
+The owner answered "continue" on 2026-12-07, taken as these defaults (T-30).
+
+### 13.15 Stage 1 as built (T-30, 2026-12-07)
+
+Built and host-tested on 2026-12-07, not flashed. LEDGER L-168 has the numbers.
+
+**Bootloader**, `env:stm32-bootloader`, sources in `src/stm32_bootloader/`:
+
+- No framework: the platform's bare builder, CMSIS registers only. `scripts/stm32_bootloader_build.py` adds the CMSIS and device
+  include folders of two packages the controller env already installs, the C++-only flags and `-nostartfiles`. It uses
+  1,844 B of sector 0, about 11 %. PlatformIO's own size line says 0 B because the sections have their own names, so read the
+  linker's `Memory region` lines instead. The info words `GMBL`, version 1, sit at `0x08003FF0`.
+- `vectors.c` holds the 16 system vectors. `boot_start.cpp` holds `Reset_Handler` and the fault handler. Both run from flash,
+  in the `.boot` section. `bootloader.ld` puts everything else (1,544 B of code, constants and data) in SRAM, loaded from flash.
+  It also fails the link if there is a static constructor, if the info words are missing or if less than 4 KB of stack is
+  left.
+- `Reset_Handler` checked in the disassembly: the GPIOA and GPIOC clocks; then for PA15, PA8 and PA1 the `BSRR` reset bits
+  (10th instruction), push-pull, no pull and output mode (22nd); then the same for PC13; then the watchdog (prescaler 256,
+  reload 1000); then the copy and the call into SRAM through a long call. Nothing is read from SRAM before the copy. Each
+  value is an immediate or in the `.boot` literal pool. After a change to `boot_start.cpp`, check this again with
+  `arm-none-eabi-objdump -d -j .boot`.
+- `boot_main.cpp`: the reset cause goes to BKP18R and BKP19R, the flags are cleared, and BKP17R is set to "in bootloader"
+  (13.8). Then each slot is checked: `checkHeader()`, the vector table, and the image CRC with the CRC unit. Then
+  `decide()` runs and its flag words are written, 32 bits at a time, skipping a word that is already set. Then the slot
+  starts (13.4). An update request (BKP17R "UPDT", which nothing writes before stage 2) waits 30 s and then starts the first
+  candidate. With no candidate it waits for good, with the outputs off.
+
+**Slot builds**, `env:controller-stm32-blackpill-a` and `-b`, as 13.12:
+
+- Slot A is 159,660 B of flash and 28,852 B of RAM. Its image is 160,180 B, 65 % of slot A. `SystemInit()` writes
+  `VTOR = 0x08004200` (checked in the disassembly).
+- `scripts/stm32_slot_image.py` writes `slot.bin` after each build: confirmed, sequence 1. With `GM_SLOT_TRIAL=1` in the
+  environment it leaves the image on trial instead. It also replaces the upload's `program` command: write `slot.bin` at the
+  slot's address, verify it, erase the other slot's first sector (6 for A, 1 for B), reset. It refuses any upload protocol
+  but the ST-Link, because another one would write the image over the bootloader.
+- `src/controller/stm32_slots.cpp` holds the image info block `gm_image_info` and `gm_slots_poll()`, which the loop task calls
+  after each pass. At the first pass it logs one line, for example
+  `slot A: image v0.0.0-g..., seq 1, on trial, 1 boots on trial (0 failed), bootloader v1` (`v0` means no bootloader was
+  found). After 60 s, the first time `GaggiMateController::slotConfirmReady()` is true, it writes the confirmed word and logs
+  `slot A confirmed after N s`. `slotConfirmReady()` is true when J1 is connected, a ping or control message came within 5 s,
+  there is no error, the pump power is 0 and the valve is closed. After the write it resets the flash data cache, which may
+  still hold the erased word.
+- Post-mortem: `gm_postmortem_boot()` takes the reset flags from BKP18R when BKP19R holds their complement, then zeroes both.
+  An assertion keeps the record within BKP0R to BKP16R.
+
+**Where the build differs from 13.1 to 13.14:**
+
+- The bootloader also checks the image's vector table (`vectorTableFits()` in `gm_slots_logic.h`): the stack pointer must be
+  in SRAM, and the reset handler must be Thumb code inside the image. `gm_slot_header.py` checks the same before it writes
+  `slot.bin`. So the bootloader never jumps into an image that has a valid CRC but is not a program for that slot.
+- `startSlot()` also turns the PWR clock off again. Stage 1 never leaves the 16 MHz HSI and has no UART or DMA, so it has no
+  clock or peripheral of its own to undo.
+- The version field is 64 B (13.3), and a watchdog reset before an image's first start does not count (13.4). Both changes
+  were made earlier in stage 1.
+
+**Flashing**, with the ST-Link connected and the machine unplugged at the wall:
+
+```
+python -m platformio run -e stm32-bootloader -t upload
+python -m platformio run -e controller-stm32-blackpill-a -t upload
+```
+
+The first command writes sector 0 only. Until the second one runs, the bootloader finds no valid slot and waits with the
+outputs off. The way back is `python -m platformio run -e controller-stm32-blackpill -t upload`, which overwrites the
+bootloader.

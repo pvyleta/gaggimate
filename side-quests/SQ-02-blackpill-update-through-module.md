@@ -186,6 +186,15 @@ in TASKS.md before it starts.
   datasheet; F1 and the chip facts went into LEDGER L-164 and L-165. RM0383 could not be fetched;
   the design depends on none of the three points it would settle (13.1). Status `in progress`;
   next, the owner reads the design and answers Q4, then stage 1.
+- 2026-12-07: the owner said "continue", taken as the Q4 defaults. Stage 1 started as T-30 and
+  paused part-way: `gm_slots_logic.h`, `gm_boot_outputs.h`, `scripts/gm_slot_header.py` and
+  `test/test_slots_logic` written, the test not run yet. The header's version field became 64 B
+  (STM32-PORT.md 13.3). The handover under the T-30 card in TASKS.md lists what is left.
+- 2026-12-07, later: stage 1 firmware finished in a second session (T-30). The bootloader (`env:stm32-bootloader`, 1,844 B),
+  the slot builds (`controller-stm32-blackpill-a` and `-b`, with `slot.bin` and an ST-Link upload), the confirm after 60 s
+  and the reset cause through BKP18R are built and host-tested (`test_slots_logic`, 30 tests), not flashed. One addition to
+  the design: the bootloader also checks the image's vector table (STM32-PORT.md 13.15). Next: the stage 1 bench with the
+  owner, under the T-30 card.
 
 ## 8. Handover (2026-12-07): decisions and findings
 

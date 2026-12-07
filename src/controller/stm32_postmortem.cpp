@@ -24,6 +24,10 @@ static_assert(pm::RESET_BOR == RCC_CSR_BORRSTF && pm::RESET_PIN == RCC_CSR_PINRS
               "the RCC_CSR reset flags are not where gm_postmortem_logic.h expects them");
 static_assert(offsetof(RTC_TypeDef, BKP19R) - offsetof(RTC_TypeDef, BKP0R) == 19u * 4u, "backup registers not consecutive");
 static_assert(pm::WORDS <= 20, "the record needs more than the F411's 20 backup registers");
+#ifdef GM_STM32_SLOTS
+// SQ-02 (STM32-PORT.md 13.8): BKP17R to BKP19R belong to the bootloader.
+static_assert(pm::WORDS <= 17, "the record runs into BKP17R, the bootloader's mode word");
+#endif
 
 namespace {
 
@@ -112,6 +116,16 @@ void gm_postmortem_boot() {
     resetFlags = RCC->CSR & pm::RESET_FLAGS;
     RCC->CSR |= RCC_CSR_RMVF; // cleared, so the next boot sees only its own cause
     unlockBackup();
+#ifdef GM_STM32_SLOTS
+    // SQ-02 (13.8): the bootloader read RCC_CSR and cleared it, and left what it read in BKP18R with the complement in BKP19R.
+    // Taken once and zeroed. Without a matching pair (the bootloader is not there), RCC_CSR as read above.
+    const uint32_t handed = RTC->BKP18R;
+    if (RTC->BKP19R == ~handed) {
+        resetFlags = handed & pm::RESET_FLAGS;
+        RTC->BKP18R = 0;
+        RTC->BKP19R = 0;
+    }
+#endif
     haveRecord = pm::onBoot(backup());
     if (haveRecord) {
         for (uint8_t i = 0; i < pm::WORDS; ++i)

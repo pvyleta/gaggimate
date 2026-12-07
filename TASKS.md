@@ -66,6 +66,7 @@ As of 2026-12-07.
 | T-26 | Autofill autotune heater wattage from machine profiles | agent | none | done |
 | T-27 | Keep PID autotune alive under the STM32 task watchdog | agent, owner at the machine for verification | T-05 | done; verified on mains 2026-12-07 (L-167) |
 | T-28 | A machine-profile reload must not undo autotuned PID gains | agent | T-26 | proposed |
+| T-30 | Bootloader and slot builds (SQ-02 stage 1) | agent, owner at the machine for flashing | SQ-02 stage 0 | in progress (firmware built and host-tested 2026-12-07; bench with the owner pending) |
 
 T-01, T-02, T-04, T-09 and T-10 touch different files and can run in parallel. T-04 to T-07
 all touch the STM32 start-up code: run them one after another.
@@ -640,3 +641,54 @@ request: it is an improvement beyond the drop-in swap. Its stages that change fi
   Either way, add a web test.
 - **Done when:** a saved revision 1 Gaggia Classic reference with tuned gains either shows no reload prompt, or a reload
   keeps the tuned gains; web tests, lint and `npm run build` pass; `scripts/build_webui.sh` and the module are rebuilt.
+
+### T-30 Bootloader and slot builds (SQ-02 stage 1)
+
+- **Read:** [SQ-02](side-quests/SQ-02-blackpill-update-through-module.md) sections 4 and 8; [STM32-PORT.md](STM32-PORT.md)
+  section 13 (13.2 to 13.5, 13.7, 13.8, 13.12, 13.13); `src/controller/stm32_postmortem.cpp`; `GaggiuinoV3Outputs.h`.
+- **Do:** `env:stm32-bootloader`: outputs off first, the watchdog, the slot header checks, `decide()`, the flag writes and the
+  start of a slot, running from RAM, in sector 0. `env:controller-stm32-blackpill-a` and `-b`: the controller linked for each
+  slot, with its image info block, `slot.bin` for the ST-Link, and an upload that writes `slot.bin` and erases the other
+  slot's first sector. The confirm after 60 s (13.5). The post-mortem takes the reset cause from BKP18R in the slot builds
+  (13.8). Host tests for the header, `decide()` and the output pin list. No receiver yet: that is stage 2.
+- **Owner at the machine:** ST-Link connected, machine unplugged at the wall, to flash the bootloader and slot A and watch
+  the boot.
+- **Done when:** all builds pass, with the stock `controller` unchanged; the host tests pass; on the bench the controller
+  boots through the bootloader, confirms slot A after a minute with the module, a T-15 test fault is reported with the
+  right reset cause, and the outputs are off from the first instructions.
+- **Owner's answer to SQ-02 Q4 (2026-12-07):** "continue" after stage 0, taken as accepting the defaults in STM32-PORT.md
+  13.14 (3 failed trials, 10 unconfirmed boots, confirm after 60 s, 30 s give-up, 8 s bootloader watchdog, BKP18R
+  handover).
+- **Result so far (2026-12-07): firmware built and host-tested, not flashed.** Two sessions: the first wrote the pure logic
+  on branch `claude/stm-uart-update-af0882` and stopped part-way at the owner's request; the second (worktree
+  `stm-uart-update-continue-c47a60`) took it over and did the rest. The card was numbered T-28 on that branch; `master` had
+  given T-28 to another card meanwhile, and an uncommitted session (SQ-04, the MCP server) had claimed T-29, so it is T-30.
+  - `gm_slots_logic.h` (layout, header, CRC, `decide()`, and `vectorTableFits()`), `gm_boot_outputs.h`,
+    `scripts/gm_slot_header.py` and `test/test_slots_logic` (30 tests, all pass; one test fixed: it zeroed a version word
+    that was already zero).
+  - `env:stm32-bootloader` (`src/stm32_bootloader/`, `scripts/stm32_bootloader_build.py`): 1,844 B of sector 0. The start-up
+    code was checked in the disassembly: outputs off within the first 34 instructions, then the watchdog, and no SRAM read
+    before the copy.
+  - `env:controller-stm32-blackpill-a` and `-b` with `scripts/stm32_slot_image.py` (`slot.bin`, ST-Link upload),
+    `src/controller/stm32_slots.cpp` (image info block, confirm), `GaggiMateController::slotConfirmReady()`, and the BKP18R
+    reset cause in `stm32_postmortem.cpp`. All of it is behind `GM_STM32_SLOTS`.
+  - Builds, sizes and the full native run: LEDGER L-168. What was built and where it differs from the design: STM32-PORT.md
+    13.15.
+  - Not done: clang-format (not installed on this PC; the code is formatted by hand to `.clang-format`'s 128 columns).
+- **Still to do: the stage 1 bench, with the owner.** Connect the ST-Link to the BlackPill and unplug the machine at the
+  wall. Power the module on its USB port, with J1 connected as usual, so that its Wi-Fi log works. Nothing else to connect.
+  1. Flash the bootloader, then slot A on trial, so that the confirm can be watched:
+     `python -m platformio run -e stm32-bootloader -t upload`, then
+     `GM_SLOT_TRIAL=1 python -m platformio run -e controller-stm32-blackpill-a -t upload` (Git Bash; in PowerShell, set
+     `$env:GM_SLOT_TRIAL = "1"` first and remove it afterwards).
+  2. Read the log with `scripts/bench/remote_log.py`. Expect `slot A: image ..., seq 1, on trial, 1 boots on trial (0 failed),
+     bootloader v1`, then `slot A confirmed after 6x s` once the module pings. After a reset over the ST-Link:
+     `... confirmed, 1 boots on trial ...`.
+  3. A slot A build with `PLATFORMIO_BUILD_FLAGS=-DGM_STM32_TEST_FAULT=1`, uploaded the same way (confirmed): after 20 s it
+     faults, and the next boot report shows `reset=iwdg` (read through BKP18R) and `stop=hardfault`.
+  4. `scripts/bench/outputs_poll.tcl` with `RESET_FIRST 1` shows the four outputs never on across a reset.
+  5. Flash the normal slot A again (confirmed). Running the machine on bootloader and slot A is the owner's choice. The way
+     back is `-e controller-stm32-blackpill -t upload`.
+
+  Watch out: a slot on trial that never confirms is rejected after 10 boots. With no other valid slot, the board then waits in
+  the bootloader with the outputs off until the ST-Link flashes it again. Use `GM_SLOT_TRIAL=1` only on the bench.

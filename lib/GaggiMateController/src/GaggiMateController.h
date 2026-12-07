@@ -35,6 +35,11 @@ class GaggiMateController {
     void loop(void);
 
     void registerBoardConfig(ControllerConfig config);
+#ifdef GM_STM32_SLOTS
+    // SQ-02 (STM32-PORT.md 13.5): true while a trial image may confirm itself: linked to the module with a ping in the last
+    // 5 s, no error, pump and valve off. The 60 s and the task watchdog's marks are checked by gm_slots_poll() and the watchdog.
+    bool slotConfirmReady(unsigned long now) const;
+#endif
 
   private:
     void clearRetainedOutputDemands();

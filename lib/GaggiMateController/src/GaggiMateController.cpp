@@ -583,6 +583,19 @@ void GaggiMateController::handlePing() {
 
 void GaggiMateController::clearRetainedOutputDemands() { steamRequestedSetpoint = 0.0f; }
 
+#ifdef GM_STM32_SLOTS
+bool GaggiMateController::slotConfirmReady(unsigned long now) const {
+    constexpr unsigned long PING_FRESH_MS = 5000; // the module pings every 2 s while the protocol versions match (F2)
+    const unsigned long lastPing = lastPingTime;
+    if (!_comms.isConnected() || lastPing == 0 || lastPing > now || now - lastPing > PING_FRESH_MS)
+        return false;
+    if (errorState != ERROR_CODE_NONE)
+        return false;
+    const float pumpPower = pump != nullptr && pump->getPumpPowerPtr() != nullptr ? *pump->getPumpPowerPtr() : 0.0f;
+    return pumpPower <= 0.0f && (valve == nullptr || !valve->getState());
+}
+#endif
+
 void GaggiMateController::stopOutputs() {
     clearRetainedOutputDemands();
     this->heater->stop();

@@ -7,6 +7,9 @@ GaggiMateController controller(BUILD_GIT_VERSION);
 #ifdef GM_PLATFORM_STM32
 #include <gm_postmortem.h>
 #include <gm_task_watchdog.h>
+#ifdef GM_STM32_SLOTS
+#include <gm_slots.h>
+#endif
 #ifdef GM_STM32_DIAG
 #include <gm_diag.h>
 #endif
@@ -21,6 +24,9 @@ static void controllerTask(void *) {
     for (;;) {
         controller.loop();
         gm_task_alive(task_watchdog::TASK_LOOP);
+#ifdef GM_STM32_SLOTS
+        gm_slots_poll(controller.slotConfirmReady(millis())); // SQ-02: confirm a trial image after 60 s with the module
+#endif
         gm_log_burst_send(); // T-18: the next lines of a held burst (the `S` dump), as many as the USB queue takes; never waits
 #ifdef GM_STM32_TEST_FAULT
         gm_test_fault_poll(); // T-12 only: a fault on purpose (gm_postmortem.h); not in a normal build
