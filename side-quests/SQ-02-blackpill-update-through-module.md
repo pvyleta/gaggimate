@@ -155,3 +155,154 @@ in TASKS.md before it starts.
 ## 7. Log
 
 - 2026-12-07: written from card T-24 at the owner's request; T-24 retired in TASKS.md.
+- 2026-12-07: design chat with the owner. Q1 and Q3 decided, two-slot rollback chosen,
+  controller only. Section 8 holds the decisions, the findings and the stage 0 to-do. No stage
+  run; status stays `idea`.
+
+## 8. Handover (2026-12-07): decisions and findings
+
+Written at the end of a design chat with the owner, so the next agent can start stage 0 from
+here. Where this section and sections 3 to 6 disagree, this section wins (see 8.3).
+
+### 8.1 Owner decisions
+
+- **D1. Trigger (answers Q3).** No button and no web UI change. When the module starts and the
+  controller reports a version different from the controller image bundled in the module, the
+  module updates the controller on its own. "Different", not "older": a module taken back to an
+  older release takes the controller back with it, because both must speak the same link
+  protocol. Only while the machine is idle (Standby, no process running), checked by the module
+  and again by the controller.
+- **D2. The bootloader receives the image (answers Q1).** The application answers nothing to
+  `BEGIN`: it switches the outputs off, sets an "enter update" flag in an RTC backup register and
+  resets. The bootloader answers the module's retransmitted `BEGIN` and takes the transfer. It
+  speaks upstream's UART OTA protocol on USART2 (`UartOta.h`, framing from `UartFraming.h`, reused
+  as shared code), so the module keeps upstream's `UartOtaSender`. Only the bootloader ever
+  erases flash; the application never does.
+- **D3. Two slots that run in place, with trial boot and revert.** The same idea as MCUboot's
+  direct-XIP mode with revert, and as the module's own `ota_0`/`ota_1` scheme. Nothing is ever
+  copied between slots and the running slot is never erased.
+
+  | Region | Sectors | Address | Size |
+  |---|---|---|---|
+  | Bootloader, updated only over the ST-Link | 0 | `0x08000000` | 16 KB |
+  | Slot A: 512 B header, then the application linked to run there | 1 to 5 | `0x08004000` | 240 KB |
+  | Slot B: 512 B header, then the application linked to run there | 6 and 7 | `0x08040000` | 256 KB |
+
+  The 512 B header sits in front of the vector table, which keeps `VTOR` aligned (DERIVED, check
+  in stage 0). It holds a magic word (written last, once the image checks out), an install
+  sequence number, the size, a CRC-32 (the F411's CRC unit makes the check at every boot cheap),
+  the hash the module sent in `BEGIN`, the version string, and write-once flag words: one per
+  trial boot, "confirmed", and "rejected" with a reason. Each flag is its own erased word,
+  programmed once, so no flag write needs an erase.
+- **D4. The bootloader's choice at each reset.** Drive the four outputs off first. If the
+  "enter update" flag is set, or no slot is valid, stay and wait for an image with the outputs
+  off. Otherwise take the newest valid slot (highest sequence number) that is not rejected. If it
+  is confirmed, start it. If not, program the next trial word and start it; once the trials run
+  out, mark it rejected and start the other slot. Write this as a pure function with host tests.
+- **D5. The application confirms itself** after about 60 s with every task watchdog mark fresh
+  and the module's pings arriving. The module pings only when the protocol versions match
+  (`src/display/core/Controller.cpp:755`), so a confirmed slot means the pair has worked
+  together; no new message is needed. Confirming programs one word in the application's own
+  slot header, a stall of microseconds.
+- **D6. Only failures count as failed trials.** A trial fails when the reset was an IWDG reset,
+  which is how the fail-safe stop and the fault handlers end. Power-on, brown-out and pin resets
+  (switching the machine off during the first minute, the ST-Link) do not count, capped at about
+  10 unconfirmed boots.
+- **D7. No update loops.** The bootloader keeps the rejected image's hash and reason. The module
+  reads them with a new `INFO` request and does not send that same image again on its own; it
+  logs the rejection instead.
+- **D8. Switching back needs no transfer.** If the module's bundled image has the same hash as
+  the other slot's earlier confirmed image (for example after the module went back to an older
+  release), the module sends a new `ACTIVATE` request and the bootloader makes that slot the
+  newest (a spare write-once word in its header).
+- **D9. Rollback is controller only.** The owner declined a pair rollback (the module holding back
+  its own confirm until the controller confirms). The module's own update and boot path stays as
+  upstream has it. Consequence: if the controller rejects a new image, it runs its old slot and
+  the module stays on its new release. With an unchanged link protocol the machine keeps working;
+  with a changed one the module will not drive the controller, and the machine stays stopped until
+  the owner flashes a fixed module or uses the ST-Link.
+- **D10. The module carries two controller builds** from its own commit, one linked for slot A
+  and one for slot B (about 2 x 160 KB of its 16 MB), embedded in the firmware the way the web UI
+  is. It never downloads a controller image. `INFO` tells it which slot is free, and it sends the
+  build for that slot.
+- **D11. The update path is frozen.** The J1 framing, the OTA channel number, the existing
+  commands and the version field of the controller's system info must never change between
+  releases, or an old controller cannot be brought up to date. `INFO` and `ACTIVATE` are added as
+  new command codes.
+
+### 8.2 Findings
+
+- **F1. The ROM bootloader cannot be reached over J1.** AN2606 Rev 71, section 38, Table 84: on
+  the STM32F411xx the system bootloader uses USART1 on PA10/PA9 and USART2 on PD6/PD5. The 48-pin
+  F411CE has no PD5 or PD6, and J1 is PA3/PA2. Bootloader version V13.0 (Table 85). So even a jump
+  into system memory from the application lands in a bootloader the module cannot talk to. USB
+  DFU (BOOT0) and SWD stay the recovery paths. VERIFIED (AN2606 Rev 71). This settles the
+  UNVERIFIED bullet in section 2.1.
+- **F2. Upstream already keeps recovery open on a protocol mismatch.** The module stops driving a
+  controller whose protocol version differs, with the comment that OTA recovery still works
+  (`src/display/core/Controller.cpp:1076`). VERIFIED (code).
+- **F3. The sender checks the link only before `BEGIN`** (`lib/NanoPbComm/src/uart/UartOtaSender.cpp:66`).
+  The transport counts as connected only with keepalives in both directions, so the bootloader
+  must send and answer keepalives (format in `UartTransport.cpp`, `sendKeepalive()`), or the
+  module will not start a transfer to a controller that has no application. VERIFIED (code).
+- **F4. T-15's post-mortem owns BKP0R to BKP16R and clears the RCC reset flags**
+  (`src/controller/stm32_postmortem.cpp:29` and `:93`). The bootloader must read the reset flags
+  without clearing them, or hand them over, and keep its own flag in BKP17R to BKP19R. VERIFIED
+  (code). The slot state lives in flash, not in backup registers, because the backup registers
+  may not survive switching the machine off (whether VBAT is battery-backed on the BlackPill is
+  UNVERIFIED); the "enter update" flag only has to survive one reset.
+- **F5. Existing solutions checked and set aside.**
+  - MCUboot: its direct-XIP mode with revert is the idea in D3, but it has no bare-metal STM32
+    port upstream, it boots the slot with the higher version number (we need downgrades in step
+    with the module), and its serial recovery protocol (SMP) is not the one the module speaks.
+    DERIVED (MCUboot docs).
+  - OpenBLT: a complete F4 bootloader over UART, but its XCP protocol needs a new sender on the
+    module, and it is GPLv3; its host library LibMicroBLT cannot be linked into the CC BY-NC-SA
+    firmware. DERIVED (OpenBLT and LibMicroBLT docs).
+  - An AN3155 bootloader on PA2/PA3 (ST's OpenBootloader, ported): a standard protocol with PC
+    tools, but no F4 release, ST's licence, and a new sender on the module. DERIVED (ST community
+    pages).
+  - The application receiving into a staging slot (section 3's plan): erasing a 128 KB sector
+    stalls the whole single-bank chip for about 1 to 2 s, which stops UART receive, trips the
+    module's 1 s link timeout and would make the task watchdog stop the machine, so the safety
+    code would have to change. Set aside for D2. DERIVED.
+  - Rewriting itself from RAM with no bootloader: a power cut mid-copy leaves only the ST-Link.
+    Rejected.
+- **F6. Sizes.** The application (157,028 B, HANDOVER section 2) fills about 65 % of slot A
+  (240 KB less the header); slot A is the size limit, not 496 KB. The bootloader, with UART,
+  protocol, MD5 and the slot logic, is estimated at 6 to 10 KB and must fit sector 0. A transfer
+  is estimated at 10 to 20 s at 460800 baud. Estimates only, nothing built or measured.
+
+### 8.3 What this changes in sections 3 to 6
+
+- Section 3: the button, the staging image in sectors 6 and 7 and the copy at reset are replaced
+  by D1 to D10.
+- Section 4: stage 1 builds the bootloader with the slot logic and links the application for
+  both slots. Stage 2 adds the bootloader's receiver, `INFO` and `ACTIVATE`, the module's two
+  bundled builds and its start-up check. Stage 3 adds: a deliberately crashing image is reverted;
+  power cycles during a trial do not revert; a rejected image is not sent again; a module taken
+  back to an older release switches the controller back with no transfer.
+- Section 5: the erase stalls no longer touch the running application (D2), except the `BEGIN`
+  timing in 8.4 item 3.
+- Section 6: Q1 is answered by D2 and Q3 by D1. Q2 is still open.
+
+### 8.4 Stage 0 to-do for the next agent
+
+1. Copy F1 into LEDGER.md (side-quest rule 2) and correct the UNVERIFIED bullet in section 2.1.
+2. From RM0383 and the F411 datasheet: sector erase and word-program times (Q2), the `VTOR`
+   alignment for this vector table, and how the IWDG behaves once the bootloader has started it
+   and the application calls `IWatchdog.begin()`.
+3. Settle the `BEGIN` timing. Erasing slot B (two 128 KB sectors) takes longer than the sender's
+   1.5 s, the chip cannot receive while it erases, and in upstream's protocol a repeated `BEGIN`
+   restarts the update. Options: the bootloader treats a repeated `BEGIN` with the same size and
+   MD5 as a duplicate; it erases sector by sector as `DATA` reaches each one; or the sender's
+   timeout is raised for this env only.
+4. Write the STM32-PORT.md section: the layout, the header format, the boot decision as a pure
+   function with a table of cases, the confirm and failed-trial rules, `INFO` and `ACTIVATE`, the
+   frozen-path rule (D11), and every failure case with how it ends: transfer cut, module reset
+   mid-transfer, power cut during erase, write, header write or confirm, bad image, crash during a
+   trial, power cycles during a trial, rejected image, module taken back to an older release.
+5. Decide how the build makes the two controller images (the STM32 env linked twice) and how
+   `scripts/release_fork.sh` and the module's build pick them up.
+6. Replace section 3 with the design, update the index in README.md, add a log line. Stage 0 is
+   done when the owner has read the design.
