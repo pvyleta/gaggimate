@@ -6,7 +6,7 @@ card and nothing else. Cards marked **owner at the machine** are run by the agen
 owner doing the physical steps (plugging USB, pressing buttons, reading markings) and the
 agent doing everything on the PC (commands, logs, records).
 
-As of 2026-12-06.
+As of 2026-12-07.
 
 ## Protocol for the agent
 
@@ -51,14 +51,17 @@ As of 2026-12-06.
 | T-11 | Back up both boards | agent, owner at the machine | T-10 | skipped by the owner |
 | T-12 | Controller bring-up, mains unplugged | agent, owner at the machine | T-04, T-05, T-06, T-10, T-11 | done |
 | T-13 | Display link bring-up, mains unplugged | agent, owner at the machine | T-01, T-02, T-11, T-12 | done |
-| T-14 | Mains tests, staged | owner, agent assists | T-12, T-13 | ready |
+| T-14 | Mains tests, staged | owner, agent assists | T-12, T-13 | deferred by the owner (2026-12-07); the machine already runs on mains (L-159) |
 | T-15 | Fault post-mortem across the reset; unused interrupt vectors | agent | T-06 | done |
 | T-16 | Keep upstream's workflows from running on the fork | agent | none | paused (Actions off) |
 | T-17 | Make the controller's log never wait for the USB host | agent | T-06 | done |
 | T-18 | Pace the serial `S` status dump so the non-blocking log keeps all of it | agent | T-17 | done |
 | T-19 | Seed the thermocouple filter; 115200 baud fallback for the display link | agent | none | done |
 | T-20 | End a running brew when the controller link drops | agent, owner at the machine | T-13 | done |
-| T-21 | Shot history on the module's SD reader | agent, owner at the machine | T-13 | proposed |
+| T-21 | Shot history on the module's SD reader | agent, owner at the machine | T-13 | deferred by the owner (2026-12-07) |
+| T-22 | Version stamp: the first fork tag | agent, owner decides on publishing | none | ready |
+| T-23 | Upstream-merge runbook | agent | T-22 | ready after T-22 |
+| T-24 | Update the BlackPill through the module (four parts, one session each) | agent, owner at the machine for part 4 | T-22 | proposed |
 
 T-01, T-02, T-04, T-09 and T-10 touch different files and can run in parallel. T-04 to T-07
 all touch the STM32 start-up code: run them one after another.
@@ -482,3 +485,95 @@ all touch the STM32 start-up code: run them one after another.
   SD_MMC mode, read it in SPI mode (CS 10, MOSI 11, SCK 12, MISO 13), the mode the breakout and Gaggiuino use, behind a build flag in
   `env:display-headless-n16r8` only.
 - **Done when:** a shot of 15 s or more lands on the card and reads back in the web UI's history.
+
+### T-22 Version stamp: the first fork tag
+
+- **Read:** RELEASES.md sections 2 and 4; LEDGER L-159, Q-15; `scripts/auto_firmware_version.py`.
+- **Why:** the web UI's System page shows empty display and controller versions. The build stamps
+  `git describe --tags --dirty --match "v*"`, and this shallow clone has no `v*` tag (L-159). Version comparisons
+  (the module's update check today, T-24 later) need real versions.
+- **Do:** with the owner's yes, create the annotated tag `v2.0.0` on the commit to be flashed (RELEASES.md section 2
+  explains why `v2.x`). Keep it local unless the owner says to push it. Rebuild `controller-stm32-blackpill` and
+  `display-headless-n16r8` on a clean tree, check that each build prints `Build version: v2.0.0` and that each image
+  holds that string. Flash both with the machine unplugged from mains: the BlackPill over the ST-Link, the module over
+  USB with `--upload-port COM3` (`intelhex` first, HANDOVER section 8). Check the web UI's System page.
+- **Optional, the owner's call (Q-15):** push the tag and publish the release with `scripts/release_fork.sh`
+  (RELEASES.md section 4), which also lifts PLAN rule 4 for the module once one update has been tried with the
+  controller link unplugged.
+- **Done when:** the System page shows `v2.0.0` for both the display and the controller; LEDGER and RELEASES.md say
+  what was tagged, and whether it was pushed or published.
+
+### T-23 Upstream-merge runbook
+
+- **Read:** HANDOVER section 2 (the "Firmware changes" row); STM32-PORT.md sections 3 to 5; `scripts/stm32_sources.py`;
+  `ports/stm32/stm32_compat/`; PLAN section 3 rule 5; RELEASES.md section 2.
+- **Why:** the owner wants upstream's releases (about one every two months; `v1.10.0` on 2026-11-18). On 2026-12-07 the
+  branch sat on upstream `master` `459b16f`, with nothing new upstream. The fork modifies 23 upstream files (about 450
+  added lines, mostly behind build flags); everything else it adds is new files upstream never touches.
+- **Do:** write `UPSTREAM.md`, a step-by-step runbook a later session follows on its own:
+  1. `git fetch upstream master` (shallow clone: no tags, see T-22). List the upstream commits and the files they touch,
+     and flag those in the 23 files (`git diff --diff-filter=M --name-only master...HEAD`) and in
+     `lib/GaggiMateController`, `lib/NanoPbComm` and `src/controller`.
+  2. Merge, do not rebase: the branch is public. Move `master` to the new upstream commit first.
+  3. Review for the STM32 port in particular: ESP32-only calls new to controller code (the STM32 build fails, or worse,
+     links a stub), new controller source files (`scripts/stm32_sources.py`), new tasks (stack size, task watchdog mark,
+     `[diag]` entry), timing changes in `Heater`, `DimmedPump`, `ADSAdc`, `Max31855Thermocouple`, and any change to the
+     thermal-runaway or link-loss stops (keep them).
+  4. The link protocol version (`proto=` in the logs): if it changed, the two boards only talk after both are flashed.
+     Always flash both boards together anyway.
+  5. Build `controller-stm32-blackpill`, `display-headless-n16r8` (after `scripts/build_webui.sh`, since the web UI
+     changes too) and the stock `controller`; run `python -m platformio test -e native -i test_ota_loadtest`. The stock
+     check becomes: the stock `controller` built from the merged tree matches the one built from the upstream commit
+     alone, apart from the embedded version, ELF hash and checksum (the method in T-19's result).
+  6. Flash both boards (machine unplugged), then with the controller log running: boot report, `Link up`, heat-up, one
+     shot. Tag the next `v2.x.y` (T-22's scheme) and update HANDOVER section 2.
+  Also a short list of where conflicts are expected and how each was resolved last time, kept current by every merge.
+- **Done when:** `UPSTREAM.md` exists and HANDOVER links it. If upstream has moved by then, the session also does the
+  merge by the runbook and records it; if not, it walks steps 1 and 5 on the current tree to check that they work.
+
+### T-24 Update the BlackPill through the module (four parts)
+
+- **Read:** STM32-PORT.md sections 5 to 7 and 11; `lib/NanoPbComm/src/uart/UartOta.h`, `UartOtaSender.*`,
+  `UartOtaReceiverStm32.cpp`, `UartOtaRefusal.h`; `lib/OTA/src/ControllerOTA.*`, `GitHubOTA.*`; `WebUIPlugin.h`
+  (`GM_OTA_NO_CONTROLLER_UPDATE`); the variant linker script under
+  `framework-arduinoststm32\variants\STM32F4xx\F411C(C-E)(U-Y)\`; LEDGER L-138, L-145, L-150; RELEASES.md.
+- **Goal (owner, 2026-12-07):** update only the module (over USB, or from the web UI once releases exist) and let it
+  bring the BlackPill to the matching firmware over J1. No cable or hardware change; the ST-Link and the chip's ROM USB
+  bootloader (BOOT0) stay the recovery path.
+- **Why it is work:** the STM32 has one flash bank and no bootloader, so it cannot overwrite the program it runs from;
+  the build refuses updates today (T-07). Its ROM serial bootloader listens on USART1 (J27, PA9/PA10), not on J1's
+  USART2, so the module cannot use it without a cable change.
+- **Constraints any design must meet:**
+  - Outputs: heater, SSR2, pump and valve are off for the whole update and from the first instruction of any new boot
+    code (`GaggiuinoV3Outputs.h`); an update starts only from the owner's click in the web UI, with the machine in
+    Standby. The thermal-runaway and link-loss stops stay as they are.
+  - Flash (STM32F411CE, 512 KB, single bank): a possible layout is sector 0 (16 KB) for a bootloader, sectors 1 to 5
+    (240 KB at `0x08004000`) for the application (157 KB today), sectors 6 and 7 (256 KB at `0x08040000`) for the
+    incoming image. The application is then linked at `0x08004000` with `VTOR` set.
+  - Erasing a 128 KB sector stalls every flash read, so every task and interrupt handler stops for about 1 to 2 s per
+    sector (check the F411 datasheet's figures for this supply and parallelism). The task watchdog (1 to 2 s per task)
+    would stop the controller, the UART receive buffer (4 KB, about 90 ms at 460800 baud) can overflow, and the module
+    retransmits after 1.5 s (`UartOtaSender::RESPONSE_TIMEOUT_MS`; a repeated `BEGIN` restarts the update). The design
+    has to settle all three: for example erase before answering `BEGIN` with the sender's timeout raised for this env
+    only, or let a small bootloader receive the image itself, with no RTOS and the outputs off.
+  - An interrupted transfer or a power cut during the copy must end either on the old application or in a bootloader
+    that waits, outputs off, for the module to retry. The image carries a length, a check value (the protocol already
+    sends MD5) and its version.
+  - The module carries the STM32 image built from the same commit (bundled at build time, like the web UI), compares it
+    with the version the controller reports (T-22) and offers "Update controller" in the web UI only when they differ.
+    It sends the image with upstream's stop-and-wait protocol (1 KB chunks). This replaces `GM_OTA_NO_CONTROLLER_UPDATE`
+    for `env:display-headless-n16r8` only; it never downloads an ESP32 controller image.
+- **Parts, one session each, in order:**
+  1. **Design:** a new STM32-PORT.md section: layout, which side receives the image, the image header, timings against
+     the protocol's timeouts, the watchdog and the outputs during the update, every failure case and how it ends. The
+     owner reads it before part 2.
+  2. **Bootloader and relinked application:** a bootloader env, the application at its new address, host tests for the
+     image check, both flashed over the ST-Link (machine unplugged); the application boots through the bootloader and
+     the T-15 post-mortem still works.
+  3. **Receiver and module side:** the STM32 receiver in place of the refusal (under `GM_PLATFORM_STM32`), the bundled
+     image, the version comparison and the web UI offer; host tests where the logic allows.
+  4. **Bench (owner at the machine, mains unplugged):** an update from the web UI; then interrupt one (module held in
+     reset mid-transfer, power cut mid-copy) and check over SWD that the outputs stay off and the controller ends on a
+     valid image.
+- **Done when:** an update started in the web UI installs on the BlackPill, the System page shows the same version for
+  both boards, every interrupted update ends safe, and RELEASES.md, STM32-PORT.md and HANDOVER describe the new path.

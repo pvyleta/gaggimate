@@ -17,7 +17,8 @@ GaggiMate's controller through an STM32 port (`env:controller-stm32-blackpill`),
 module runs GaggiMate's headless display firmware with its existing pins
 (`env:display-headless-n16r8`), linked over the existing J1 cable. **Both boards now run
 GaggiMate on the owner's machine and passed their bench checks with mains unplugged (T-12, T-13,
-LEDGER L-155, L-157); nothing has run with mains yet, and the staged mains tests (T-14) are next.**
+LEDGER L-155, L-157). The owner has since run the machine on mains and it works (L-159); the staged
+mains tests (T-14) and the SD card (T-21) are deferred. Next is how to maintain it (section 5).**
 
 ## 2. State of the repo
 
@@ -57,10 +58,11 @@ Details and mitigations: LEDGER section 9.
    was seen driven off at a stop (T-13, L-157). Still open: behaviour under load (brew, steam,
    pump and heater with mains, T-14), stack sizing after those paths have run, and the 1 or 2
    ADC stalls of 10 ms or more that every boot shows before the controller is ready (R-03).
-2. **Mains (R-08, T-14).** Nothing has run with mains. The board carries mains and the firmware
-   controls a heater; PLAN section 3 and phase 6 set the rules. Before keeping a PC on USB while
-   mains is on, settle Q-06 (is the IRM-10-5 supply isolated). The ST-Link is wired to the
-   BlackPill and also powers it from the PC: decide with the owner whether it stays connected.
+2. **Mains (R-08, T-14).** The owner runs the machine on mains and it works (L-159), but no log
+   was taken under load, and PLAN phase 6 (fault injection included) was not run step by step;
+   T-14 is deferred, not done. Q-06: Mean Well rates the IRM-10-5 at 3 kVAC input to output, so a
+   PC on the BlackPill's USB-C for logs is acceptable (a laptop on battery adds margin). Leave the
+   ST-Link unplugged while mains is on: its 3.3 V would meet the board's own 3.3 V rail.
 3. **SD card (R-19, T-21).** The card in the module's breakout does not start in 1-bit SD_MMC
    mode (`0x107`). The owner reports past cabling trouble; SPI mode is the software option.
    Shot history is on the module's flash meanwhile.
@@ -81,19 +83,30 @@ the module's TX (R-20), the sensor is 12 bar (Q-11).
 
 ## 5. What to do next
 
-T-01 to T-13 and T-15 to T-20 are done (T-11 skipped by the owner, T-16 paused). Take the next
-card from [TASKS.md](TASKS.md) and follow its protocol: one card per session.
+T-01 to T-13 and T-15 to T-20 are done (T-11 skipped by the owner, T-16 paused, T-14 and T-21
+deferred by the owner on 2026-12-07). Take the next card from [TASKS.md](TASKS.md) and follow its
+protocol: one card per session. The owner's focus now is maintenance (2026-12-07):
 
-1. **T-14, mains tests, staged.** The owner runs PLAN phase 6 step by step; the agent prepares
+1. **T-22, version stamp.** The System page shows empty versions because this clone has no `v*`
+   tag (L-159). Tag `v2.0.0` with the owner, rebuild, flash both boards.
+2. **T-23, upstream-merge runbook** (`UPSTREAM.md`), so any session can bring in upstream's
+   releases: merge, STM32 review points, builds, flash both boards together, tag.
+3. **T-24, update the BlackPill through the module**, in four parts (design, bootloader,
+   receiver and module side, bench). Until it is done the BlackPill is flashed over the ST-Link,
+   with the machine unplugged.
+
+The deferred cards stay listed:
+
+1. **T-14, mains tests, staged (deferred).** The owner runs PLAN phase 6 step by step; the agent prepares
    the checklist, keeps the controller log running (`scripts/bench/stm32_log.py`) and records
-   results. Read PLAN section 3 first, settle Q-06 and the ST-Link question (section 4, item 2)
-   with the owner before mains goes on, and recheck the startup ADC stalls and the stacks under
+   results. Read PLAN section 3 first, unplug the ST-Link before mains goes on (section 4,
+   item 2; Q-06 is closed), and recheck the startup ADC stalls and the stacks under
    load. The first pump run is also the first real test of the pressure sensor (0.00 bar so far
    is clamped).
-2. **T-21, SD card.** Owner checks the breakout's wiring first; then SPI mode behind a flag in
+2. **T-21, SD card (deferred).** Owner checks the breakout's wiring first; then SPI mode behind a flag in
    `env:display-headless-n16r8` only.
-3. After T-14: size the STM32 stacks from the `[diag]` maxima (R-16, STM32-PORT.md section 10),
-   and decide on a first fork release (Q-15).
+3. After T-14: size the STM32 stacks from the `[diag]` maxima (R-16, STM32-PORT.md section 10).
+   The first fork release (Q-15) is now part of T-22.
 
 The owner works hands-on and prefers that agents work facts out from docs, source and the
 owner's own GitHub issue before asking them to inspect hardware, and that every step says up
