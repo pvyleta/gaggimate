@@ -30,31 +30,40 @@ release on the fork the redirect is missing and nothing is offered.
 With `GM_OTA_NO_CONTROLLER_UPDATE` the STM32 controller (flashed over USB, L-137) is never
 offered, reported or sent an update; see L-145 in LEDGER.md for where this is enforced.
 
-## 2. Tag scheme for the fork (proposal)
+## 2. Tag scheme for the fork (owner's choice, 2026-12-07)
 
-- Tags and release names are `v2.<minor>.<patch>`, with no suffix. Bump the patch for a
-  firmware fix, the minor for a pin-map or flag change.
-- Why major 2: upstream's latest release is `v1.10.0` (2026-12-06), this branch sits 19
-  commits above it, and the fork inherited upstream's `v1.x` tags. A full clone therefore
-  stamps local builds `v1.10.0-<n>-g<sha>`, which the semver check reads as a pre-release
-  of 1.10.0. Any fork tag below that, such as `v0.1.0`, would never be offered. `v2.x.y` sorts
-  above everything upstream has tagged and cannot collide with a future upstream `v1.x` tag.
-  A shallow clone like this one has no `v*` tag, so it stamps an empty version, read as
-  0.0.0: every release is newer.
-- No suffix on release tags: a plain `vX.Y.Z` is greater than any pre-release of the same
-  numbers, and the parser (`lib/OTA/src/semver_extensions.cpp`) splits on dots, so a suffix
-  such as `-rc.1` is cut to `-rc`.
-- The first release is `v2.0.0`. Create it only after the owner agrees (a tag and a release
-  on the public fork are public).
+- Tags and release names are `v<upstream X.Y.Z>-gaggifree<N>`, for example
+  `v1.10.0-gaggifree1`. `X.Y.Z` is the newest upstream release contained in the merged upstream
+  commit (on 2026-12-07: `v1.10.0`, 2026-11-18; the branch sits on upstream `master` `459b16f`,
+  five days later). `N` is the owner's own build number on that base: bump it for every fork
+  release, and start again at 1 after merging a new upstream release (`v1.11.0-gaggifree1`).
+- Why not the owner's own patch numbers (`v1.10.1`, ...): upstream ships patch releases too
+  (`v1.7.3`, `v1.8.1`), so the names would clash, and after a merge of upstream's own `1.10.1`
+  the number would no longer say which upstream the build is on. Upstream never uses the
+  `-gaggifree` suffix.
+- Why `N` is glued to the word: the parser (`lib/OTA/src/semver_extensions.cpp`) splits on
+  dots, so `-gaggifree.1` and `-gaggifree.2` both read as `-gaggifree` and compare equal: no
+  update would ever be offered.
+- How the module orders these (VERIFIED 2026-12-07 by compiling the module's own
+  `semver_extensions.cpp` and `semver.c` on the host with a stub `String`): `gaggifree2` is
+  above `gaggifree1`, `gaggifree10` above `gaggifree9` (digit runs compare as numbers),
+  `v1.11.0-gaggifree1` above `v1.10.0-gaggifree9`. A build after a tag
+  (`v1.10.0-gaggifree1-3-g<sha>`) or a dirty one reads above that tag and below the next, so the
+  module does not offer the release it has already passed. An empty stamp reads as 0.0.0, below
+  everything. Unlike standard semver, this library ranks a suffixed version above the plain one
+  (`1.10.0-gaggifree1` above `1.10.0`): harmless, since every fork version carries the suffix.
+- A shallow clone like this one has no upstream `v*` tag; a build before the first fork tag
+  stamps an empty version (LEDGER L-159). In a full clone, upstream's tags are in the history,
+  but `git describe` takes the nearest tag, so a fork tag on the built commit wins.
+- The first release is `v1.10.0-gaggifree1` (T-22). Create it only after the owner agrees (a tag
+  and a release on the public fork are public).
 - Give a release the "latest" mark in GitHub, not "pre-release" or "draft": `releases/latest`
-  skips those.
+  skips those, whatever the tag looks like.
 - Release images must be built from the tagged, clean commit, so `git describe --tags
-  --dirty --match "v*"` prints exactly `v2.0.0`. A build one commit later prints
-  `v2.0.0-1-g<sha>`, which reads as older than `v2.0.0`, so the module would offer `v2.0.0`
-  as an update. That is harmless for a build flashed over USB, but a CI image built without
-  tags (a shallow checkout) stamps an empty version and would offer the same release again
-  after every update. `scripts/release_fork.sh` (section 4) refuses unless `git describe`
-  equals the tag and the image carries that exact version string.
+  --dirty --match "v*"` prints exactly the tag. A CI image built without tags (a shallow
+  checkout) stamps an empty version and would offer the same release again after every update.
+  `scripts/release_fork.sh` (section 4) refuses unless `git describe` equals the tag and the
+  image carries that exact version string.
 
 ## 3. Facts and limits
 
@@ -87,21 +96,22 @@ No `filesystem.bin`, partition or bootloader assets: the module never downloads 
 
 ### Steps (owner, in Git Bash, in the main checkout)
 
-1. Get to a clean commit on `stm32-blackpill-spike` with everything committed, and fetch no
-   tags you do not need (`git describe --tags --match "v*"` must find nothing but your own).
-2. Tag it (annotated): `git tag -a v2.0.0 -m "v2.0.0"`. The tag is the owner's decision; see
-   LEDGER Q-15. `git describe --tags --dirty --match "v*"` must now print `v2.0.0`.
+1. Get to a clean commit on `stm32-blackpill-spike` with everything committed.
+2. Tag it (annotated): `git tag -a v1.10.0-gaggifree1 -m "v1.10.0-gaggifree1"` (section 2 for
+   the name). The tag is the owner's decision; see LEDGER Q-15.
+   `git describe --tags --dirty --match "v*"` must now print exactly that tag.
 3. Build from that exact commit. `scripts/build_webui.sh` first (the bundle in
    `src/display/webassets/` is git-ignored; a bare build links the 1-byte stub, L-136), then
    `python -m platformio run -e display-headless-n16r8 -e controller-stm32-blackpill` with
    `PYTHONUTF8=1`. Or let the script do both: add `--build`.
-4. Check without publishing: `scripts/release_fork.sh --dry-run v2.0.0`. Fix whatever it
-   reports; it prints the `gh release create` command it would run and publishes nothing.
+4. Check without publishing: `scripts/release_fork.sh --dry-run v1.10.0-gaggifree1`. Fix
+   whatever it reports; it prints the `gh release create` command it would run and publishes
+   nothing.
 5. Push the tag and the branch, which makes them public:
-   `git push origin stm32-blackpill-spike v2.0.0`. The script does not push; it passes
-   `--verify-tag` to `gh`, so the release uses the tag already on the fork and cannot create
-   one from the wrong commit.
-6. Publish: `scripts/release_fork.sh v2.0.0` (add `--draft` to create it unpublished and
+   `git push origin stm32-blackpill-spike v1.10.0-gaggifree1`. The script does not push; it
+   passes `--verify-tag` to `gh`, so the release uses the tag already on the fork and cannot
+   create one from the wrong commit.
+6. Publish: `scripts/release_fork.sh v1.10.0-gaggifree1` (add `--draft` to create it unpublished and
    press Publish in GitHub after looking at it; a draft is invisible to the module). It asks
    you to type the tag, needs `gh auth login` done, and refuses to overwrite an existing
    release of that tag. The release is marked "latest", which is what `releases/latest` finds.
@@ -125,7 +135,8 @@ jobs (proposed card T-16). Neither is done here; upstream's workflow files are u
 
 ### What the script checks (`scripts/release_fork.sh --help`)
 
-- The tag matches `v2.<minor>.<patch>`. The target is `origin` (read with
+- The tag matches `v<X>.<Y>.<Z>-gaggifree<N>` (section 2; before 2026-12-07 the script
+  wanted `v2.<minor>.<patch>`). The target is `origin` (read with
   `git remote get-url origin`), never `upstream`: it stops if that is `jniebuhr/gaggimate`.
 - The tag exists, points at HEAD, the tracked files are clean, `git describe --tags --dirty
   --match "v*"` prints exactly the tag, and the tag is on origin at the same commit.
@@ -133,7 +144,7 @@ jobs (proposed card T-16). Neither is done here; upstream's workflow files are u
   is the real bundle, not the 1-byte stub, is older than the image, and the link map shows the
   image embeds all of its bytes; the image holds `github.com/<owner>/gaggimate/releases/` and
   the asset name, holds no `jniebuhr/gaggimate/releases`, and holds the string
-  `<tag>` as a whole C string (so a build at `v2.0.0-1-g...` or without tags fails).
+  `<tag>` as a whole C string (so a build at `<tag>-1-g...` or without tags fails).
 - The controller image: under 512 KiB and with a Cortex-M vector table for the F411 (stack
   pointer in RAM, reset vector in flash, Thumb bit set).
 - Then it copies the two files to `out/fork-release/<tag>/` (git-ignored) under the asset

@@ -13,7 +13,8 @@ usage() {
     cat <<'EOF'
 Usage: scripts/release_fork.sh [options] <tag>
 
-  <tag>                 v2.<minor>.<patch>, for example v2.0.0 (RELEASES.md section 2)
+  <tag>                 v<X>.<Y>.<Z>-gaggifree<N>: upstream's release X.Y.Z, the owner's build N,
+                        for example v1.10.0-gaggifree1 (RELEASES.md section 2)
 
 Checks, then stages the two assets in out/fork-release/<tag>/ and runs `gh release create` on origin.
 Run it from the tagged commit with a clean tree, after `git push origin <branch> <tag>` (the release uses the tag
@@ -117,7 +118,9 @@ has_cstr() { LC_ALL=C grep -a -q -P -- "$(sed 's/[.]/\\./g' <<<"$2")\\x00" "$1";
 
 # --- 1. the tag name and the target repository (never upstream) --------------------------------------------------------
 echo "==> Tag and target"
-[[ "$TAG" =~ ^v2\.[0-9]+\.[0-9]+$ ]] || die "'$TAG' does not match the fork's scheme v2.<minor>.<patch> (RELEASES.md section 2)"
+# No dot after "gaggifree": the module's version parser splits on dots and would read -gaggifree.1 and -gaggifree.2 as equal.
+[[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-gaggifree[1-9][0-9]*$ ]] ||
+    die "'$TAG' does not match the fork's scheme v<X>.<Y>.<Z>-gaggifree<N>, for example v1.10.0-gaggifree1 (RELEASES.md section 2)"
 ok "tag name $TAG follows the scheme"
 
 ORIGIN_URL="$(git remote get-url origin)" || die "no 'origin' remote"

@@ -71,7 +71,7 @@ Details and mitigations: LEDGER section 9.
    `display-headless-n16r8-firmware.bin` and never offers a controller update. The fork has
    no release yet. T-03 added `scripts/release_fork.sh` (dry-run checked; steps and tag scheme
    in [RELEASES.md](RELEASES.md)); tagging and publishing the first release, proposed
-   `v2.0.0`, is the owner's call (Q-15, deferred). Until then: flash over USB only.
+   `v1.10.0-gaggifree1` (T-22), is the owner's call (Q-15). Until then: flash over USB only.
 5. **Rollback (R-21).** No backups were taken (the owner's choice, T-11). Rolling back means a
    current Gaggiuino release on the BlackPill and reinstalling the module with the
    third-party loader (L-135), as first done.
@@ -88,12 +88,13 @@ deferred by the owner on 2026-12-07). Take the next card from [TASKS.md](TASKS.m
 protocol: one card per session. The owner's focus now is maintenance (2026-12-07):
 
 1. **T-22, version stamp.** The System page shows empty versions because this clone has no `v*`
-   tag (L-159). Tag `v2.0.0` with the owner, rebuild, flash both boards.
+   tag (L-159). Tag `v1.10.0-gaggifree1` with the owner (scheme: RELEASES.md section 2), rebuild,
+   flash both boards.
 2. **T-23, upstream-merge runbook** (`UPSTREAM.md`), so any session can bring in upstream's
    releases: merge, STM32 review points, builds, flash both boards together, tag.
-3. **T-24, update the BlackPill through the module**, in four parts (design, bootloader,
-   receiver and module side, bench). Until it is done the BlackPill is flashed over the ST-Link,
-   with the machine unplugged.
+3. **Updating the BlackPill through the module** is the side quest
+   [SQ-02](side-quests/SQ-02-blackpill-update-through-module.md) (was T-24). Until it is done
+   the BlackPill is flashed over the ST-Link, with the machine unplugged.
 
 The deferred cards stay listed:
 
