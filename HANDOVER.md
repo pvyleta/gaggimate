@@ -275,6 +275,8 @@ Bench (the owner's Windows PC, 2026-12-06):
 
 | File | Purpose |
 |---|---|
+| `AGENTS.md` | Standing instructions for every AI agent: rules, commands, how to work with the owner, git workflow |
+| `CLAUDE.md` | Imports AGENTS.md for Claude Code, plus a few Claude-only notes |
 | `HANDOVER.md` | This file |
 | `PLAN.md` | Phases with gates, rollback |
 | `TASKS.md` | The agent work queue: one card per session, with the protocol every agent follows |

@@ -15,8 +15,8 @@ As of 2026-12-07.
 2. Check the card's **Depends on** in the table below. If a dependency is not `done`, stop
    and tell the owner.
 3. Set the card's status to `in progress` in the table.
-4. Work in the main checkout on branch `master` (`git branch --show-current`; LEDGER D-13).
-   If the session was started in a worktree, say so at the end and name the branch.
+4. Work on `master` (LEDGER D-13), either in the main checkout or in a session worktree cut from it.
+   Land the commit on `master` as [AGENTS.md](AGENTS.md) (Git workflow) describes.
 5. Stay inside the card. If you find other work, add it as a new card at the end of this file
    with status `proposed` instead of doing it.
 6. Standing rules (PLAN section 3): no hardware or cable changes; no web UI updates; do not

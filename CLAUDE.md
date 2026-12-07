@@ -1,0 +1,17 @@
+@AGENTS.md
+
+The project instructions are in AGENTS.md, imported above, so that every agent reads the same rules. Change them
+there, not here. This file only adds notes specific to Claude Code.
+
+## Claude Code notes
+
+- Desktop-app sessions start in a worktree under `.claude/worktrees/`, cut from `master`. A hook blocks Edit and
+  Write on the main checkout from inside a worktree, so land commits with `git -C <main checkout> merge --ff-only`
+  (AGENTS.md, Git workflow).
+- The main checkout's `.claude/settings.local.json` is excluded from git. It turns off connectors and skills that this
+  project does not need. If a tool you expect is missing, it is probably turned off there. A worktree session cannot
+  edit that file, so give the owner the change to make instead.
+- Keep token use low. Search the long docs (LEDGER.md, TASKS.md, STM32-PORT.md) instead of reading them whole. Use
+  subagents for wide searches or for problems that are hard. Use the most expensive model only for problems that are
+  exceptionally hard, and use it sparingly.
+- Run long builds, such as the first STM32 build or a full native test run, in the background.

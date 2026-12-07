@@ -1,0 +1,136 @@
+# AGENTS.md
+
+Instructions for AI coding agents (Claude Code, Codex, Copilot, Cursor and others) working in this repository.
+`CLAUDE.md` imports this file, so keep shared rules here. Human contributors: see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## What this repo is
+
+A public fork of [jniebuhr/gaggimate](https://github.com/jniebuhr/gaggimate). It has one goal (LEDGER D-11): run
+GaggiMate on the owner's existing Gaggiuino hardware as a **drop-in software swap, with no cable or hardware changes**.
+
+| Board | Firmware | PlatformIO env |
+|---|---|---|
+| Gaggiuino PCB v3 with its socketed STM32F411 BlackPill | GaggiMate controller, through an STM32 port | `controller-stm32-blackpill` |
+| Generic ESP32-S3 N16R8 headless module on the J1 UART | GaggiMate headless display firmware (Wi-Fi, web UI) | `display-headless-n16r8` |
+
+Both boards run GaggiMate, and the owner uses the machine daily on mains. Most new work is maintenance, checks on the
+machine and side quests.
+
+## Read first
+
+1. **[HANDOVER.md](HANDOVER.md)**: where things stand, what to do next, and the gotchas. Start every session here.
+2. What the request names:
+   - "Do T-NN": that card in [TASKS.md](TASKS.md). Follow the protocol at the top of that file.
+   - "Do SQ-NN stage N": that file in [side-quests/](side-quests/README.md). Do that stage only.
+3. Look up the rest when you need it. These files are long, so search them rather than reading them whole:
+   - [LEDGER.md](LEDGER.md): facts with sources, the pin map, risks (R-), decisions (D-) and questions (Q-).
+   - [PLAN.md](PLAN.md): phases, gates, and the safety rules in section 3.
+   - [STM32-PORT.md](STM32-PORT.md): the controller port, what is stubbed, and the run-time risks.
+   - [RELEASES.md](RELEASES.md), [SHELVED.md](SHELVED.md), [scripts/bench/README.md](scripts/bench/README.md).
+
+The code map in CONTRIBUTING.md describes upstream's layout and is still accurate. The fork's own code is here:
+
+- `ports/stm32/stm32_compat/`: the Arduino/ESP-IDF shim for the STM32 build. Keep it outside `lib/`: its
+  `freertos/*.h` headers would shadow ESP-IDF's in every ESP32 env.
+- `src/controller/main.cpp` and `src/controller/stm32_*.cpp`: the STM32 start-up, fail-safe, task watchdog,
+  diagnostics, post-mortem and remote log.
+- `scripts/stm32_sources.py` selects the sources for the STM32 build.
+- `lib/GaggiMateController/src/ControllerConfig.h` (`GAGGIUINO_V3_STM32`) and `GaggiuinoV3Check.cpp` hold the board
+  config and the boot-time hardware check.
+- `src/display/drivers/HeadlessDriver.h` has the module's pin flags. `src/display/core/ControllerLog.cpp` serves the
+  controller log over Wi-Fi.
+- `test/test_*`: native host tests (Unity) for the port's logic headers.
+- `scripts/bench/`: log readers and other bench tools.
+
+## Hard rules
+
+1. **Safety.** The board switches mains and a boiler heater. Never weaken the thermal-runaway shutoff, the 20 s
+   link-loss stop, the STM32 fail-safe or the task watchdog. Never run or suggest a live-mains test without the setup
+   in PLAN section 3. Flashing and bring-up happen with the machine unplugged at the wall.
+2. **No hardware or cable changes.** If a step would need one, record it as a blocker in LEDGER.md and do not do it.
+3. **Keep the firmware diff isolated.** Put changes behind build flags (`GM_*`, `GAGGIUINO_V3_STM32`) or in
+   `ports/stm32/`, so that the stock envs (`controller`, `display`, `display-headless-8m`) build as they did and upstream
+   merges stay cheap.
+4. **The fork is public.** Never commit or repeat the owner's email, Wi-Fi or AP passwords, LAN addresses or other
+   private details. The module's `/api/settings` and its first-boot serial log contain passwords in plain text. Keep
+   bench logs outside the repo and copy only the findings into LEDGER.md.
+5. **Git remotes.** Never push to `upstream`. Push to `origin` only when the owner asks. Create, move or push tags and
+   releases only when the owner asks.
+6. **Stay in scope.** Do one card or one side-quest stage per session. Record other work you find as a `proposed` card
+   at the end of TASKS.md, a new side quest, or an entry in SHELVED.md. Do not do it, and do not let new ideas grow
+   inside the existing docs.
+7. **Say what you actually checked.** "Built" or "host-tested" is not "verified on the machine". Never claim hardware
+   behaviour you have not seen in a log or a reading from the board.
+
+## Commands
+
+The owner works on Windows. PlatformIO is not on PATH, and Python needs UTF-8 mode:
+
+```bash
+export PYTHONUTF8=1
+python -m platformio run -e controller-stm32-blackpill   # BlackPill controller
+python -m platformio run -e display-headless-n16r8       # headless module
+python -m platformio run -e controller                   # stock controller, must stay unchanged
+python -m platformio test -e native -i test_ota_loadtest # host tests; test_ota_loadtest needs POSIX sockets
+```
+
+- After any firmware change, build all three envs. The stock `controller` must match a clean build of the same commit.
+  Its size changes with the length of the version stamp, and HANDOVER section 2 has the latest figures.
+- Run `scripts/build_webui.sh` (Git Bash) before building a display env. Without it the module serves an empty web UI.
+- Web app, in `web/`: `npm ci`, `npm run build`, `npm run lint:check`, `node --test`.
+- Formatting: `scripts/format.sh` for C/C++ (clang-format), and `npm run format` in `web/`. `.editorconfig` asks for LF
+  line endings and 4-space indents in C/C++. This machine has `core.autocrlf=true`, so check diffs for line-ending noise.
+- Run one PlatformIO build per working tree at a time. A COM port or the ST-Link serves one program at a time, so stop
+  a log reader before you flash.
+- The first STM32 build downloads a toolchain and takes about 15 minutes. Run it in the background.
+- Flashing, with the machine unplugged: the BlackPill goes over the ST-Link (`-t upload`, `upload_protocol = stlink`).
+  The module goes over its own USB port with J1 unplugged at the module. Always pass `--upload-port` (COM3 on the
+  owner's PC), or PlatformIO may pick the BlackPill's port.
+
+## Working with the owner
+
+- The owner works hands-on, with the machine next to the PC, but is not a hardware specialist. Use plain language and
+  explain any unfamiliar term in one line.
+- **Work facts out before asking.** Before you ask the owner to inspect hardware or settings, check LEDGER.md, the
+  pinned Gaggiuino sources and docs (HANDOVER section 7), the owner's loader issue (LEDGER L-135) and the live machine.
+  Ask only for what remains.
+- **Read the live machine at `http://gaggimate.local`.**
+  - `GET /api/status` and `GET /api/settings` (passwords inside, so never repeat them).
+  - Profiles over the WebSocket `/ws`.
+  - Shot history at `/api/history/`. The parsers are in `web/src/pages/ShotHistory/`.
+  - The controller log at `GET /api/controller/log` and `POST /api/controller/console`, or with
+    `scripts/bench/remote_log.py`. This works only once a `GM_REMOTE_LOG` build is flashed on both boards.
+- **Prefer wireless.** The owner wants checks done over Wi-Fi, not USB. Ask for a cable only when Wi-Fi cannot do it.
+- **Every hands-on step says up front what to connect where**: which cable, which port, and what to unplug. If nothing
+  needs connecting, say that.
+- The owner prefers documented defaults to extra verification and may skip steps, as with the backups. Record the skip
+  and carry on.
+- The owner wants solid solutions, not a hacky proof of concept. For design questions, give a few alternatives with
+  trade-offs and a recommendation, and prefer existing standard solutions.
+- Before a session ends, leave the docs so that the next agent can start cold: the card's result, LEDGER.md entries
+  and HANDOVER.md.
+
+## Git workflow
+
+- `master` on the fork is the working branch (LEDGER D-13). Older notes that name `stm32-blackpill-spike` mean
+  `master`.
+- Agent sessions often run in a worktree under `.claude/worktrees/`, cut from `master`. Check
+  `git log --oneline HEAD..master` first. If it lists commits, run `git merge --ff-only master`.
+- Commit messages are conventional, with the card ID: `feat(stm32): ... (T-NN)`, `fix(controller): ...`,
+  `docs: ...`. Make one commit per card.
+- **When the owner asks you to commit, landing the commit on `master` is part of the request.** Commit on your branch.
+  Then, if `git -C <main checkout> status` is clean, run `git -C <main checkout> merge --ff-only <your branch>`. Do
+  not ask a second time. The exception is a branch the owner said to keep separate, such as `sq-01-steam-refill`.
+- Other sessions may be working in the main checkout. Stage only your own hunks. Never use a bare `git stash`.
+- Take upstream changes with `git fetch upstream` and `git merge upstream/master`. Never rebase the pushed `master`.
+- The clone is shallow, and a full-history fetch is about 955 MB. Do not unshallow it.
+
+## Documentation conventions
+
+- IDs are stable and never reused: L-NNN facts, R-NN risks, D-NN decisions and Q-NN questions (all in LEDGER.md),
+  T-NN task cards and SQ-NN side quests.
+- Every fact in LEDGER.md and the side quests carries a status: VERIFIED, DERIVED, UNVERIFIED or BENCH. Search-engine
+  snippets are UNVERIFIED leads.
+- Write absolute dates (2026-12-07), never "today" or "yesterday".
+- Licence: GaggiMate is CC BY-NC-SA 4.0, and anything added here inherits it. Gaggiuino is CC BY-NC 4.0, and the
+  GaggiaBoard V3 hardware files are CC0.
