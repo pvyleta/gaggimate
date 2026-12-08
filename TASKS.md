@@ -1418,12 +1418,15 @@ T-39 builds, not through the local ff-only merge.
       purpose. It writes sequence 1 and erases the other slot, so that the image just flashed is the one that starts. An
       upload cut short is repaired by running it again, since it depends on no image on the board. A trial upload
       (`GM_SLOT_TRIAL=1`) is for watching a confirm or a rejection on the bench; a rejected one leaves the bootloader
-      waiting for the module, which sends its build. `verify_image` passes unchecked only if OpenOCD cannot allocate the
+      waiting for the module. The module sends its build unless the rejected slot holds that very build; then it sends
+      nothing (a rejected build is never sent again on its own), and the ST-Link upload without `GM_SLOT_TRIAL` is the
+      way back. `verify_image` passes unchecked only if OpenOCD cannot allocate the
       image's 160 KB on the PC, and the bootloader checks the image CRC at every boot anyway. Keeping a fallback is the
       job of the update through the module.
   - **The module.**
     - Real, fixed (PR 26): the 60 s limit released a held Brew during an install; the owner's Standby did not cancel a
-      held mode; a drop between `poll()` and `setMode()` was lost.
+      held mode; a drop between `poll()` and `setMode()` was lost. One narrow race remains (L-187): if the 60 s limit runs
+      out in the instant the install starts, the held mode can still be applied once.
     - Wrong in effect, the console route: it reaches `handleSerialCommand()`, whose one command is `S`, a read-only status
       dump. The module's HTTP API has no authentication by upstream's design, and any client on the LAN can already start
       a brew or install firmware. A console command that changes anything would need a gate first.
