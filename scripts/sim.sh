@@ -26,10 +26,12 @@
 #   scripts/sim.sh stm32 setup           one-time: Renode 1.17.1 (Linux portable, checksum-pinned) in ~/.local/opt and a
 #                                        Python venv for its Robot tests (safe to run again; run and test do it too)
 #   scripts/sim.sh stm32 build           build env:stm32-bootloader and env:controller-stm32-blackpill-a on Windows
-#   scripts/sim.sh stm32 run [--for SECONDS] [--j1 PORT] [--monitor PORT] [--no-build]
+#   scripts/sim.sh stm32 run [--for SECONDS] [--j1 PORT | --heat SETPOINT] [--monitor PORT] [--no-build]
 #                                        build, then boot both images and print the controller log; runs until stopped,
-#                                        or for SECONDS of virtual time. --j1: J1 on a TCP socket. --monitor: Renode's
-#                                        monitor on a telnet port. Run folders: ~/.cache/gm-sim/<checkout>/stm32-runs/
+#                                        or for SECONDS of virtual time. --j1: J1 on a TCP socket. --heat: a stand-in
+#                                        for the module on J1 that makes the controller heat the simulated boiler to
+#                                        SETPOINT C. --monitor: Renode's monitor on a telnet port. Run folders:
+#                                        ~/.cache/gm-sim/<checkout>/stm32-runs/
 #   scripts/sim.sh stm32 test [--no-build] [ROBOT FILE...]
 #                                        build, then run the Robot tests in sim-stm32/tests/ (default: all) with
 #                                        renode-test; exits non-zero if one fails
@@ -282,7 +284,7 @@ do_stm32_run() {
     while [[ $# -gt 0 ]]; do
         case "$1" in
         --no-build) build="" && shift ;;
-        --for | --j1 | --monitor)
+        --for | --j1 | --heat | --monitor)
             [[ $# -ge 2 ]] || die "$1 needs a value"
             args+=("$1" "$2") && shift 2
             ;;

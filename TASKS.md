@@ -1403,3 +1403,29 @@ T-39 builds, not through the local ff-only merge.
   identical. Point ENVIRONMENT.md section 2.7 at it. Ask the owner before switching the PC from the `~/bin` copy.
 - **Done when:** a fresh worktree on the PC gets cache hits through the repo's hook, and the images are byte for byte
   the same with and without it.
+
+### T-64 BlackPill sim: see every Renode that runs, and Renode's own errors (proposed)
+
+- **Why:** found 2026-12-08 in SQ-07 stage 4c (L-186). `scripts/sim.sh stm32 status` matches only the Renode that
+  `stm32 run` starts, so a `stm32 test` run (Renode under `renode-test`) or a Renode started by hand from another session
+  is not listed, and "one sim at a time" cannot be checked. And a C# model that does not compile, or any other error in
+  a Renode script, makes Renode wait without a word until the time limit: the error never reaches `renode-console.txt`
+  or the Robot output.
+- **Do:** make `stm32 status` (and the check in `stm32 run` and `stm32 test`) list every Renode process in WSL, with the
+  checkout or script it runs. Make a failed model compile or script error visible: for example, `run.sh` compiles the
+  models once through Renode's compiler from a Python file and prints its errors before it starts the machine.
+- **Done when:** a running `stm32 test` shows in `stm32 status`, and a model with a syntax error fails `stm32 run` and
+  `stm32 test` at once with the compiler's message.
+
+### T-65 The controller reports its heater at the last PID output after a stop (proposed)
+
+- **Why:** found 2026-12-08 in SQ-07 stage 4c (L-186). After the link-loss stop the plant saw the heater pin go low,
+  but the controller kept reporting `heater 100 %` to the module in every sensor message. `Heater::getDutyCycle()`
+  returns the last PID output, and `Heater::stop()` and the `setpoint <= 0` branch of `Heater::loop()` switch the pin
+  off without resetting it. The module, its web UI and the shot history then show a heater that is off as fully on.
+  Upstream code (`lib/GaggiMateController/src/peripherals/Heater.cpp`, `Heater.h`).
+- **Do:** report 0 while the heater is stopped or has no setpoint (for example, reset `output` when the loop takes the
+  off branch), behind the fork's flags or offered upstream, per hard rule 3. Add a host test, and check it in the sim:
+  `plant.robot`'s link-loss test can then require the module to see `heater 0 %` after the stop.
+- **Done when:** the module sees 0 % within a report after the stop, the stock `controller` binary is unchanged or the
+  change is labelled, and the sim test checks it.

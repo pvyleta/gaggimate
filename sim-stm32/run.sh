@@ -7,9 +7,11 @@
 # Linux Renode. It also runs from Git Bash with the Windows portable Renode, the fallback (README.md).
 # No firmware change: the log hook sits on the function that every gm_log line already passes through.
 #
-# Usage: sim-stm32/run.sh [--for SECONDS] [--j1 PORT] [--monitor PORT] [--setup-only]
+# Usage: sim-stm32/run.sh [--for SECONDS] [--j1 PORT | --heat SETPOINT] [--monitor PORT] [--setup-only]
 #   --for SECONDS   run this much virtual time, then quit (default: run until Ctrl+C or SIGTERM)
 #   --j1 PORT       put J1 (USART2) on a TCP server socket on this port, for j1_probe.py or a module-side program
+#   --heat SETPOINT a stand-in for the module on J1 (tests/module.py): it keeps the link up, pings, and sends the
+#                   heater gains and this boiler setpoint in C, so the controller heats the simulated boiler
 #   --monitor PORT  open Renode's monitor on this telnet port (default: none)
 #   --setup-only    only write OUT/setup.resc (machine, images, hooks) for a Robot test to include, then exit
 # Env:
@@ -36,19 +38,21 @@ MINGW* | MSYS*) windows=1 ;;
 *) windows="" ;;
 esac
 
-run_for="" j1_port="" monitor_port="" setup_only=""
+run_for="" j1_port="" heat="" monitor_port="" setup_only=""
 while [[ $# -gt 0 ]]; do
     case "$1" in
     --for) run_for="${2:-}" && shift 2 || die "--for needs a number of seconds" ;;
     --j1) j1_port="${2:-}" && shift 2 || die "--j1 needs a TCP port" ;;
+    --heat) heat="${2:-}" && shift 2 || die "--heat needs a setpoint in C" ;;
     --monitor) monitor_port="${2:-}" && shift 2 || die "--monitor needs a TCP port" ;;
     --setup-only) setup_only=1 && shift ;;
-    *) die "unknown option: $1 (usage: run.sh [--for SECONDS] [--j1 PORT] [--monitor PORT] [--setup-only])" ;;
+    *) die "unknown option: $1 (usage: run.sh [--for SECONDS] [--j1 PORT | --heat SETPOINT] [--monitor PORT] [--setup-only])" ;;
     esac
 done
-for n in "$run_for" "$j1_port" "$monitor_port"; do
+for n in "$run_for" "$j1_port" "$heat" "$monitor_port"; do
     [[ -z "$n" || "$n" =~ ^[0-9]+$ ]] || die "not a number: $n"
 done
+[[ -z "$j1_port" || -z "$heat" ]] || die "--j1 and --heat both drive J1: pick one"
 
 stamp="$(date +%Y%m%d-%H%M%S)"
 if [[ -n "$windows" ]]; then
@@ -138,11 +142,14 @@ mark() { # address, text, then NAME=0xADDRESS for each 32-bit word to log as it 
     for cs in "$HERE"/models/*.cs; do
         echo "include @$(winpath "$cs")"
     done
-    printf '$sensors=@%s\n$svd=@%s\n' "$(winpath "$HERE/gaggiuino_v3_sensors.repl")" "$(winpath "$SVD")"
+    printf '$sensors=@%s\n$plant=@%s\n$svd=@%s\n' "$(winpath "$HERE/gaggiuino_v3_sensors.repl")" \
+        "$(winpath "$HERE/gaggiuino_v3_plant.repl")" "$(winpath "$SVD")"
     printf '$repl=@%s\n$boot=@%s\n$slot=@%s\n$bootelf=@%s\n$appelf=@%s\n' \
         "$(winpath "$HERE/blackpill_f411ce.repl")" "$(winpath "$BOOT_DIR/firmware.bin")" "$(winpath "$APP_DIR/slot.bin")" \
         "$(winpath "$BOOT_DIR/firmware.elf")" "$(winpath "$APP_DIR/firmware.elf")"
     echo "include @$(winpath "$HERE/gaggimate_blackpill.resc")"
+    # The plant's own lines (outputs, boiler, pressure) go into the controller log too, between the firmware's.
+    printf 'gpioPortA.plant TraceFile "%s"\n' "$TRACE"
     # Every gm_log line: r0 is the text, r1 its length (CR LF included).
     printf 'cpu AddHook %s "%s; a=int(self.GetRegister(0).RawValue); n=int(self.GetRegister(1).RawValue); s=%s.join([chr(x) for x in machine.SystemBus.ReadBytes(a, n)]).rstrip(); %s"\n' \
         "$LOG_APPEND" "$HOOK_TIME" "''" "$HOOK_LOG"
@@ -168,6 +175,10 @@ fi
 {
     echo "logFile @$(winpath "$OUT/renode.log")"
     echo "include @$(winpath "$OUT/setup.resc")"
+    if [[ -n "$heat" ]]; then
+        echo "include @$(winpath "$HERE/tests/module.py")"
+        echo "module_start $heat"
+    fi
     if [[ -n "$run_for" ]]; then
         printf 'emulation RunFor "%02d:%02d:%02d"\nquit\n' $((run_for / 3600)) $((run_for % 3600 / 60)) $((run_for % 60))
     else
@@ -178,6 +189,7 @@ fi
 echo "run folder: $OUT"
 echo "controller log: $LOG"
 [[ -n "$j1_port" ]] && echo "J1 on TCP port $j1_port"
+[[ -n "$heat" ]] && echo "module stand-in on J1, boiler setpoint $heat C"
 [[ -n "$monitor_port" ]] && echo "Renode monitor on telnet port $monitor_port"
 renode_args=(--disable-gui --plain -P "${monitor_port:--1}" "$(winpath "$OUT/run.resc")")
 start=$(date +%s)
