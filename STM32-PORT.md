@@ -786,7 +786,8 @@ A transfer of 160 KB takes about 160 chunks of 22 ms on the wire, plus the answe
 
 Once after each module boot, the module checks the controller. It does this in a task of its own, so the web UI stays up, and
 waits until J1 is up. The application acts only with the machine idle (D1), and since T-35 (13.18) the module keeps it idle
-for the check: the startup mode, and the auto-wakeup's switch to Brew, wait until the check has decided, for at most 60 s, so
+for the check: the startup mode, and the auto-wakeup's switch to Brew, wait until the check has decided, for at most 60 s
+unless an install has started (13.18), so
 at start the machine is still in Standby and the update goes ahead at once. While a transfer runs the module raises the same
 `ota:update:start` and `ota:update:end` events as upstream's update.
 
@@ -1139,18 +1140,23 @@ startup mode used to be applied, switches to the held mode when:
 - the check decides: up to date, rejected (D7), no answer to `INFO`, or the first `INFO` answer from an application after
   `ACTIVATE` or a transfer. That is the new build after its restart, or the old one after a refusal or a revert. The follow-up
   asks every second until then, and every 10 s after, as before; the hold does not wait for the 60 s confirm;
-- or 60 s have passed since the first hold (`StartupModeHold::LIMIT_MS`), so that a stuck check never keeps the machine cold.
-  If the check has not sent anything yet, it then waits for Standby, as before T-35. If a transfer runs, the bootloader ignores
-  the control frames, and the new build starts in the module's mode, as after any install (13.17).
+- or 60 s have passed since the first hold (`StartupModeHold::LIMIT_MS`) and the check has not sent `ACTIVATE` or `BEGIN`
+  yet, so that a stuck check never keeps the machine cold. The check then waits for Standby, as before T-35. Since T-58 the
+  limit does not cut an install short: from `ACTIVATE` or `BEGIN` until an application answers, the mode stays held, so it is
+  never applied to whichever build answers first. The install ends on its own: the transfer gives up after its retries and
+  the follow-up after 5 minutes, which bounds how long a controller that never comes back keeps the machine in Standby.
 
 The held mode is dropped, and the machine stays in Standby, when something else decides first:
 
-- any other change to a mode other than Standby (`controller:mode:change`): the owner pressing Brew, or a plugin. The owner's
-  choice wins, and the update waits for Standby, as before T-35;
+- any other change of mode (`controller:mode:change`): the owner pressing Brew or Standby, a plugin, the standby timeout. The
+  owner's choice wins, and the update waits for Standby, as before T-35. The exception is the Standby that the module's
+  disconnect path sets after a link loss during the install (`StartupModeHold::linkLost()`): it keeps the held mode (T-58;
+  before, every Standby kept it, so the owner's Standby in the web UI was undone when the check ended);
 - a link loss that the update did not cause (`controller:bluetooth:disconnect` outside the install phase), a controller
   error and an autotune start. Before T-35 each of them left the machine in Standby after the startup mode had been applied.
   From `ACTIVATE` or `BEGIN` until an application answers, the link drops on the controller's resets, and those drops keep
-  the held mode.
+  the held mode. If one of these, or the owner's Standby, comes between `loop()` taking the held mode and the switch to it,
+  `loop()` sees it in `StartupModeHold::cancels()` and goes back to Standby (T-58).
 
 With a protocol mismatch nothing changes for the controller: the module drives nothing (`updateControl()` returns early),
 `machineIdle()` counts the machine as idle, as before, and the startup mode waits the same way. Standby itself is never held:
