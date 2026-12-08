@@ -36,6 +36,10 @@ class Definitions(unittest.TestCase):
         self.assertEqual({A}, defines("### %s Title\n" % A))
         self.assertEqual({L}, defines("# %s: a fact\n" % L))
 
+    def test_a_heading_over_two_lines(self):
+        self.assertEqual({A}, defines("%s\nReset diagnostics\n---\n" % A))
+        self.assertEqual({B}, defines("%s\nReset diagnostics\n===\n" % B))
+
     def test_an_id_later_in_a_heading_defines_nothing(self):
         self.assertEqual(set(), defines("### About %s\n" % A))
 

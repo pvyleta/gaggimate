@@ -47,8 +47,15 @@ def tracked_files():
 
 
 def plain_text(inline):
-    """The visible text of an inline token: `**L-180**` and `[SQ-05](...)` read as L-180 and SQ-05."""
-    return "".join(child.content for child in inline.children or [] if child.type in ("text", "code_inline"))
+    """The visible text of an inline token: `**L-180**` and `[SQ-05](...)` read as L-180 and SQ-05; a line break reads as a
+    space, so a heading over two lines keeps its ID apart from its title."""
+    parts = []
+    for child in inline.children or []:
+        if child.type in ("text", "code_inline"):
+            parts.append(child.content)
+        elif child.type in ("softbreak", "hardbreak"):
+            parts.append(" ")
+    return "".join(parts)
 
 
 def definitions(text):
