@@ -129,7 +129,8 @@ for one only for what the PC cannot reach (SQ-07).
 
 - **Module side: the simulator.** `scripts/sim.sh` runs upstream's `display-sim` (sim/README.md) in WSL2. It builds the
   real display firmware from your checkout, with a mock controller in place of the BlackPill, and serves the web UI,
-  the `/api/` endpoints and `/ws` on `http://localhost:8080/`. From Git Bash:
+  the `/api/` endpoints and `/ws` on `http://127.0.0.1:8080/`. Use 127.0.0.1, not `localhost`, which is slow from
+  Windows (L-188). From Git Bash:
   - `bash scripts/sim.sh run --headless` (start it in the background), then exercise the feature over HTTP and the
     WebSocket as on the live machine, or in the in-app browser. `bash scripts/sim.sh stop` when done.
   - `bash scripts/sim.sh shot <file.png>` saves the simulated touchscreen; `status`, `reset` (deletes `sim_data/`) and
