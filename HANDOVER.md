@@ -160,8 +160,9 @@ front what to connect where.
 - **Licences.** GaggiMate firmware is CC BY-NC-SA 4.0 (non-commercial, share-alike). The
   GaggiaBoard V3 files are CC0. Gaggiuino firmware is CC BY-NC 4.0. Anything added here
   inherits CC BY-NC-SA 4.0.
-- Follow `.editorconfig` (LF, 4 spaces in C/C++), use `scripts/format.sh`, and keep firmware
-  changes behind build flags or in `ports/stm32`.
+- Follow `.editorconfig` (LF, 4 spaces in C/C++), format C/C++ before every commit (AGENTS.md,
+  hard rule 8; not `scripts/format.sh`), and keep firmware changes behind build flags or in
+  `ports/stm32`.
 - Do not let new ideas grow inside these docs. Park them in SHELVED.md.
 
 ## 7. How to re-check the evidence

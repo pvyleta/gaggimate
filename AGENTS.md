@@ -61,6 +61,10 @@ The code map in CONTRIBUTING.md describes upstream's layout and is still accurat
    inside the existing docs.
 7. **Say what you actually checked.** "Built" or "host-tested" is not "verified on the machine". Never claim hardware
    behaviour you have not seen in a log or a reading from the board.
+8. **Format your C/C++ before every commit, with clang-format and never by hand.** In a file the fork added (such as
+   under `ports/stm32/`, `src/stm32_bootloader/` or `src/controller/stm32_*`), format the whole file. In upstream's
+   files, format only the lines you changed. Leave files you are not otherwise changing as they are, and leave
+   `src/display/ui/` and `src/display/drivers/` out (generated and vendor code). How: see Commands.
 
 ## Commands
 
@@ -78,8 +82,20 @@ python -m platformio test -e native -i test_ota_loadtest # host tests; test_ota_
   Its size changes with the length of the version stamp, and HANDOVER section 2 has the latest figures.
 - Run `scripts/build_webui.sh` (Git Bash) before building a display env. Without it the module serves an empty web UI.
 - Web app, in `web/`: `npm ci`, `npm run build`, `npm run lint:check`, `node --test`.
-- Formatting: `scripts/format.sh` for C/C++ (clang-format), and `npm run format` in `web/`. `.editorconfig` asks for LF
-  line endings and 4-space indents in C/C++. This machine has `core.autocrlf=true`, so check diffs for line-ending noise.
+- Formatting C/C++ (hard rule 8):
+  - Your changed lines: `git add` your files, run `git clang-format`, review, then `git add` again.
+    `git clang-format --diff` previews. A new file is formatted whole.
+  - A whole file the fork added: `clang-format -i <file>` (Git Bash).
+  - Do not run it on an upstream merge, or it reformats the lines upstream brought in.
+  - Use clang-format **20.1.8** (`python -m pip install --user clang-format==20.1.8`). From 21 on, `.c` files miss the
+    `Language: Cpp` section of `.clang-format` and are reflowed to 80 columns. VS Code's C/C++ extension bundles a newer
+    one.
+  - On the owner's PC, copies of `clang-format.exe` and `git-clang-format.exe` are in `~/bin`, which Git and Git Bash
+    search. PowerShell has `git clang-format` but no bare `clang-format`.
+  - Do not use `scripts/format.sh`, even though CONTRIBUTING.md names it. It reformats every file under `src/`, `lib/`
+    and `sim/`, including the ones it means to exclude, and skips `ports/` and `test/`.
+- Formatting the web app: `npm run format` in `web/`. `.editorconfig` asks for LF line endings and 4-space indents in
+  C/C++. This machine has `core.autocrlf=true`, so check diffs for line-ending noise.
 - Run one PlatformIO build per working tree at a time. A COM port or the ST-Link serves one program at a time, so stop
   a log reader before you flash.
 - The first STM32 build downloads a toolchain and takes about 15 minutes. Run it in the background.
