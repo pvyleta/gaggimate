@@ -287,7 +287,7 @@ Stages 4 and 5 are provisional. Stage 3 rewrites them from what it finds.
     95.6 C (+2.6 C) and holds within 1 C under and 3 C over for a minute, the heater at 4 % at the end, and the controller's
     reports over J1 follow the plant; with the heater on, the valve open and the pump at half power, the outputs stay on
     for 20 s after the stand-in stops pinging and go off with the link-loss stop 21.04 s after the last command (heater and valve in the same millisecond as the stop's log line, the pump's gate at once, logged off 1 s later), and the controller reports
-    error 5 once the link is back. `bash scripts/sim.sh stm32 test` passed in full twice in a row (RESULT_RUNS).
+    error 5 once the link is back. `bash scripts/sim.sh stm32 test` passed in full on master `c01290b` (21 min on a busy PC) and on master `b1cea61` after the rebase (7 min); a second run on `b1cea61` is still to be done.
   - Not modelled: a lag between element, water and thermocouple (the machine has about 9 s, L-167), the water tank,
     steam, a puck that changes during a shot, the scale; the stand-in has no Wi-Fi, web UI, profiles or brew process.
 
