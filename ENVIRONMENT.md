@@ -223,16 +223,17 @@ long apt run can take over 30 s.
 - Dependabot (`.github/dependabot.yml`): npm in `web/` weekly, the Actions monthly.
 - The branch `upstream-base` marks the last upstream commit the fork took (`459b16f`).
 
-The commands that set this up on 2026-12-08 (T-38, T-39), for a new fork:
+The commands that set this up on 2026-12-08 (T-38, T-39). For a new fork, put its `<owner>/<repo>` in place:
 
 ```bash
-gh api -X PUT repos/pvyleta/gaggimate/actions/permissions -F enabled=true
-gh workflow disable build.yml -R pvyleta/gaggimate          # and build-nightly.yml, pr-flash.yml
-gh api -X PATCH repos/pvyleta/gaggimate -F allow_squash_merge=true -F allow_merge_commit=false \
+gh api -X PUT repos/<owner>/<repo>/actions/permissions -F enabled=true
+gh workflow disable build.yml -R <owner>/<repo>          # and build-nightly.yml, pr-flash.yml
+gh api -X PATCH repos/<owner>/<repo> -F allow_squash_merge=true -F allow_merge_commit=false \
     -F allow_rebase_merge=false -F allow_auto_merge=true -F delete_branch_on_merge=true
-gh api -X PATCH repos/pvyleta/gaggimate/code-scanning/default-setup -f state=configured \
-    -f 'languages[]=c-cpp' -f 'languages[]=python' -f 'languages[]=javascript-typescript' -f 'languages[]=actions'
-gh label create stock-binary-changed --color B60205 -R pvyleta/gaggimate \
+gh api -X PATCH repos/<owner>/<repo>/code-scanning/default-setup -f state=configured \
+    -f 'languages[]=c-cpp' -f 'languages[]=python' -f 'languages[]=javascript-typescript' -f 'languages[]=actions' \
+    -f 'languages[]=csharp'
+gh label create stock-binary-changed --color B60205 -R <owner>/<repo> \
     --description "This PR changes the stock controller binary; the description says why"
 ```
 
@@ -295,7 +296,7 @@ The ruleset "master merge gate" (Settings > Rules) protects the default branch:
 
 It was made with `gh api -X POST repos/pvyleta/gaggimate/rulesets --input <ruleset.json>`, after reading the exact check
 names from a pull request's check runs. To copy it, read it with `gh api repos/pvyleta/gaggimate/rulesets/<id>` and
-post that. An upstream merge needs a merge commit, which this ruleset and the repository settings refuse: the owner
+post that to `repos/<owner>/<repo>/rulesets`. An upstream merge needs a merge commit, which this ruleset and the repository settings refuse: the owner
 allows one for that pull request and switches it off again (AGENTS.md, Git workflow).
 
 ## 5. Claude Code
@@ -321,7 +322,8 @@ allows one for that pull request and switches it off again (AGENTS.md, Git workf
    `python -m pip install --user platformio==6.2.0 websocket-client clang-format==20.1.8 intelhex cryptography "ecdsa>=0.16.0" "PyYAML>=5.1" "bitstring>=3.1.6,!=4.2.0" "reedsolo>=1.5.3,<1.8"`,
    then copy the two clang-format programs into `~/bin` (2.4).
 3. `winget install BrechtSanders.WinLibs.POSIX.UCRT`, then open a new shell (2.3).
-4. The ccache hook and its two environment variables (2.7). The hook is not in the repo yet (T-59).
+4. Optional: the ccache hook and its two environment variables (2.7). The hook is not in the repo yet (T-59). Until it
+   is, skip this step: do not set `PLATFORMIO_EXTRA_SCRIPTS` without the hook file in place.
 5. The ST-Link's WinUSB driver with Zadig (2.6).
 6. In the background, from Git Bash with `PYTHONUTF8=1`: `bash scripts/build_webui.sh`,
    `bash scripts/build_controller_images.sh`, the three envs in AGENTS.md, Commands, and
