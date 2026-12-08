@@ -217,7 +217,7 @@ long apt run can take over 30 s.
   2026-12-08). Any date before that commit works, also after a later upstream merge.
 - Commits use a repo-local `user.name` and `user.email`, the email being the account's GitHub noreply address.
 - `.git/info/exclude` in the main checkout lists `.worktrees/`, `.claude/worktrees/` and `.claude/settings.local.json`.
-- Settings, read on 2026-12-08: squash merges only, auto-merge allowed, branches deleted on merge, the squash commit
+- Settings, read on 2026-12-08: squash merges and, for upstream merges, merge commits (D-20), auto-merge allowed, branches deleted on merge, the squash commit
   titled after the pull request (or its only commit). Secret scanning and push protection are on; Dependabot security
   updates are off.
 - Actions: on, all actions allowed, the workflow token read-only by default, and Actions may not approve pull requests.
@@ -227,14 +227,15 @@ long apt run can take over 30 s.
   `claude.yml`, and CodeQL.
 - The label `stock-binary-changed` (hard rule 3).
 - Dependabot (`.github/dependabot.yml`): npm in `web/` weekly, the Actions monthly.
-- The branch `upstream-base` marks the last upstream commit the fork took (`459b16f`).
+- The branch `upstream-base` marks the last upstream commit the fork took; each upstream merge moves it (UPSTREAM.md
+  section 5).
 
 The commands that set this up on 2026-12-08 (T-38, T-39). For a new fork, put its `<owner>/<repo>` in place:
 
 ```bash
 gh api -X PUT repos/<owner>/<repo>/actions/permissions -F enabled=true
 gh workflow disable build.yml -R <owner>/<repo>          # and build-nightly.yml, pr-flash.yml
-gh api -X PATCH repos/<owner>/<repo> -F allow_squash_merge=true -F allow_merge_commit=false \
+gh api -X PATCH repos/<owner>/<repo> -F allow_squash_merge=true -F allow_merge_commit=true \
     -F allow_rebase_merge=false -F allow_auto_merge=true -F delete_branch_on_merge=true
 gh api -X PATCH repos/<owner>/<repo>/code-scanning/default-setup -f state=configured \
     -f 'languages[]=c-cpp' -f 'languages[]=python' -f 'languages[]=javascript-typescript' -f 'languages[]=actions' \
@@ -296,14 +297,14 @@ The ruleset "master merge gate" (Settings > Rules) protects the default branch:
 
 - no deletion and no force push;
 - a pull request with one approving review, stale approvals dismissed on a push, every conversation resolved, squash
-  merges only;
+  merges or merge commits, no rebase merges;
 - the checks `ci-gate`, `CodeQL`, `CodeRabbit` and `SonarCloud Code Analysis`;
 - bypass: the repository's admin role, for pull requests only. That is the owner's, never an agent's.
 
 It was made with `gh api -X POST repos/pvyleta/gaggimate/rulesets --input <ruleset.json>`, after reading the exact check
 names from a pull request's check runs. To copy it, read it with `gh api repos/pvyleta/gaggimate/rulesets/<id>` and
-post that to `repos/<owner>/<repo>/rulesets`. An upstream merge needs a merge commit, which this ruleset and the repository settings refuse: the owner
-allows one for that pull request and switches it off again (AGENTS.md, Git workflow).
+post that to `repos/<owner>/<repo>/rulesets`. An upstream merge lands as a merge commit, which is why both allow one (LEDGER D-20, UPSTREAM.md section 5). Nothing
+enforces which pull request uses which: agents use `--squash` for everything else.
 
 ## 5. Claude Code
 

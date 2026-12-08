@@ -93,24 +93,17 @@ diff /tmp/base.dis /tmp/head.dis | grep '^[<>]' | awk '{print $1, $3}' | sort | 
 ## 5. The pull request: a merge commit, not a squash
 
 A squash would drop upstream's history from `master`, and the next merge would conflict with itself. The repository
-and the `master merge gate` ruleset allow only squash merges, so **ask the owner before opening the pull request**.
-With their yes:
+and the `master merge gate` ruleset allow merge commits next to squash merges, permanently (LEDGER D-20), so nothing
+needs switching. Which one a pull request gets is up to whoever turns auto-merge on.
 
-1. Allow merge commits, in both places:
-   - repository Settings, General, Pull Requests: tick "Allow merge commits";
-   - Settings, Rules, Rulesets, `master merge gate`, "Require a pull request", Allowed merge methods: add Merge.
-2. Push, open the pull request, then `gh pr merge <number> -R pvyleta/gaggimate --auto --merge`. **Never `--squash`.**
-3. See it through review as usual. Fix review points about upstream's own code only if they matter for this machine;
+1. Push, open the pull request, then `gh pr merge <number> -R pvyleta/gaggimate --auto --merge`. **Never `--squash`**
+   for this one. Every other pull request keeps `--squash`.
+2. See it through review as usual. Fix review points about upstream's own code only if they matter for this machine;
    answer the rest in their thread.
-4. As soon as it has merged, switch both settings back. Check:
+3. After it has merged, check that `git log -1 --format=%p origin/master` prints two parents. Then move the marker
+   branch that the whole-fork review compares against: `git push origin <merged upstream commit>:refs/heads/upstream-base`.
 
-```bash
-gh api repos/pvyleta/gaggimate --jq .allow_merge_commit
-gh api repos/pvyleta/gaggimate/rulesets --jq '.[] | select(.name=="master merge gate") | .id'
-gh api repos/pvyleta/gaggimate/rulesets/<id> --jq '.rules[] | select(.type=="pull_request") | .parameters.allowed_merge_methods'
-```
-
-The first prints `false` and the last `["squash"]`.
+Do not use GitHub's "Sync fork" button: it goes round the review, the tests and the checks above.
 
 ## 6. Onto the machine, when the owner asks
 
