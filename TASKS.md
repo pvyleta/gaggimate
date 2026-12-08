@@ -1036,7 +1036,9 @@ T-39 builds, not through the local ff-only merge.
      - A docs-only PR merges on its own once it is green and reviewed.
      - A PR with a failing check, or with an unresolved CodeRabbit thread, stays blocked.
      - Open a draft "whole-fork review" PR: `master` against a branch `upstream-base` at the upstream merge base. It is
-       never merged. Record CodeRabbit's and SonarQube Cloud's baseline numbers in SQ-06's log.
+       never merged. Record the baseline numbers in SQ-06's log: CodeRabbit's from that PR, and SonarQube Cloud's from its
+       analysis of `master` (its free plan analyses no pull request into another branch): open issues by type and
+       severity, split into the fork's files and upstream's, with lines of code and duplication.
 - **Done when:** everything above holds; HANDOVER section 2 says how changes land; LEDGER D-15 says the change is in
   force.
 - **Progress (2026-12-08):** steps 1 to 7 are in [PR 3](https://github.com/pvyleta/gaggimate/pull/3), the owner did O1 to

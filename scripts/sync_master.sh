@@ -28,7 +28,8 @@ top=$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null) || exit 0
 common=$(git -C "$top" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0
 main=${common%/.git}
 
-if ! timeout 30 git -C "$top" fetch --quiet --no-tags origin master 2>/dev/null; then
+# Both sides of the refspec are named: a single-branch clone may not map master to origin/master by itself.
+if ! timeout 30 git -C "$top" fetch --quiet --no-tags origin +refs/heads/master:refs/remotes/origin/master 2>/dev/null; then
     say "could not fetch origin/master (offline?), so master may be stale"
     exit 0
 fi

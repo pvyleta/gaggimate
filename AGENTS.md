@@ -214,10 +214,16 @@ The exception is a branch the owner said to keep separate, such as `sq-01-steam-
 1. `git -C <main checkout> fetch origin`, then `git -C <main checkout> log --oneline origin/master..master` lists them.
 2. Put them on a branch and push it: `git -C <main checkout> branch <name> master`, then
    `git -C <main checkout> push -u origin <name>`. Open its pull request as in steps 3 to 5.
-3. Only once the branch is on `origin`, move the local `master` back. Check first that
-   `git -C <main checkout> rev-parse master origin/<name>` prints the same commit twice (nobody added one since), and that
-   the main checkout is on `master` and clean. Then `git -C <main checkout> reset --keep origin/master`. Never
-   `reset --hard`.
+3. Only once the branch is on `origin`, move the local `master` back, with the main checkout on `master` and clean. This
+   clone fetches only `master`, so fetch the branch by name, then reset only if `master` is still what was pushed:
+
+   ```bash
+   git -C <main checkout> fetch origin +refs/heads/<name>:refs/remotes/origin/<name>
+   test "$(git -C <main checkout> rev-parse master)" = "$(git -C <main checkout> rev-parse origin/<name>)" &&
+       git -C <main checkout> reset --keep origin/master
+   ```
+
+   Never `reset --hard`. A commit that left `master` by mistake is still listed by `git -C <main checkout> reflog master`.
 
 **Also:**
 
