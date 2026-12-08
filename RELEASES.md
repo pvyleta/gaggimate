@@ -182,8 +182,9 @@ bootloader assets: the module never downloads them, and its first install is ove
    tag already on the fork and cannot create one from the wrong commit.
 5. Publish: `scripts/release_fork.sh v1.10.0-gaggifree1` (no `--build`: it checks and stages the images step 3 built). Add
    `--draft` to create it unpublished and press Publish in GitHub after a look; a draft is invisible to the module. It asks
-   you to type the tag, needs `gh auth login` done, and refuses to overwrite an existing release of that tag. The release is
-   marked "latest", which is what `releases/latest` finds.
+   you to type the tag, needs `gh auth login` done, and refuses to overwrite an existing release of that tag. After you type
+   it, it reads the tag on the fork again and stops if the tag moved meanwhile. The release is marked "latest", which is
+   what `releases/latest` finds.
 6. Update the module (section 1).
 
 ### A nightly
@@ -201,7 +202,9 @@ nightly before the first release.
 4. Publish: `scripts/release_fork.sh --nightly`. It asks you to type `nightly`, deletes the current nightly release (its tag
    stays where step 3 put it) and creates the new one: `gh` creates it as a draft, uploads the assets and then publishes it,
    so a module never sees a nightly with some files missing. Between the delete and the publish there is no nightly, and a
-   module that checks then finds nothing to offer.
+   module that checks then finds nothing to offer. If the upload fails, the old nightly is already gone: run it again
+   (T-59 would keep the old one until the new one is up). `--draft` is refused while a public nightly exists, since it
+   would delete that one and publish nothing.
 
 The rolling nightly needs GitHub's "immutable releases" off for the fork (off on 2026-12-08): with them on, the tag of a
 published release can no longer move. The nightly mode checks this. Releases do not move their tags and work either way.
