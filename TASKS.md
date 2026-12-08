@@ -550,6 +550,8 @@ all touch the STM32 start-up code: run them one after another.
      and flag those in the 23 files (`git diff --diff-filter=M --name-only master...HEAD`) and in
      `lib/GaggiMateController`, `lib/NanoPbComm` and `src/controller`.
   2. Merge, do not rebase: the branch is public. Move `master` to the new upstream commit first.
+     Since T-39 `master` takes only pull requests and the repository allows only squash merges, which would drop
+     upstream's history. The runbook has to say how the merge lands as a merge commit (AGENTS.md, Git workflow).
   3. Review for the STM32 port in particular: ESP32-only calls new to controller code (the STM32 build fails, or worse,
      links a stub), new controller source files (`scripts/stm32_sources.py`), new tasks (stack size, task watchdog mark,
      `[diag]` entry), timing changes in `Heater`, `DimmedPump`, `ADSAdc`, `Max31855Thermocouple`, and any change to the
