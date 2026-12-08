@@ -1,0 +1,275 @@
+# The fork's own checks. Upstream's check.yml and ota-testbench.yml run beside it, unchanged.
+#
+# The one check to require is ci-gate: it fails when any job here failed or was cancelled. A job that a change does not
+# need reports as skipped, so it is never missing.
+name: Fork CI
+
+on:
+  pull_request:
+    # labeled/unlabeled: the stock job reads the stock-binary-changed label.
+    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  UPSTREAM_URL: https://github.com/jniebuhr/gaggimate.git
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      base: ${{ steps.base.outputs.sha }}
+      code: ${{ steps.filter.outputs.code }}
+      web: ${{ steps.filter.outputs.web }}
+      sonar: ${{ steps.sonar.outputs.enabled }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Find the commit this change is compared with
+        id: base
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          # A pull request is checked out as its merge into the base branch, so the first parent is the base.
+          if [[ "$EVENT" == pull_request ]]; then
+            sha=$(git rev-parse HEAD^1)
+          elif git fetch --quiet --no-tags --depth=1 origin "$BEFORE"; then
+            sha=$BEFORE
+          else
+            sha=
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - name: Decide which jobs are needed
+        id: filter
+        env:
+          BASE: ${{ steps.base.outputs.sha }}
+        run: bash scripts/ci/changes.sh "$BASE"
+      - name: Is SonarQube Cloud set up?
+        id: sonar
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          if [[ -n "$SONAR_TOKEN" ]]; then echo "enabled=true"; else echo "enabled=false"; fi >> "$GITHUB_OUTPUT"
+
+  format:
+    needs: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      REPORT_ONLY: "1" # report only until the fork's files are formatted
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the fork's own files are found from the last commit shared with upstream
+          filter: blob:none
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - run: pip install clang-format==20.1.8
+      - name: Fetch upstream's branch
+        run: |
+          git remote add upstream "$UPSTREAM_URL"
+          git fetch --quiet --no-tags --filter=blob:none upstream master
+      - name: Check the changed lines and the fork's own files
+        env:
+          BASE: ${{ needs.changes.outputs.base }}
+        run: bash scripts/ci/check_format.sh "$BASE"
+
+  doc-refs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      REPORT_ONLY: "1" # report only until the comments are rewritten
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: python3 scripts/ci/check_doc_refs.py
+
+  stm32:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/fork-setup-pio
+        with:
+          cache-name: stm32
+      - name: Build the controller, its slot builds and the bootloader
+        run: >-
+          bash scripts/ci/build_report.sh controller-stm32-blackpill controller-stm32-blackpill-a
+          controller-stm32-blackpill-b stm32-bootloader
+
+  stock:
+    needs: changes
+    if: github.event_name == 'pull_request' && needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: ./.github/actions/fork-setup-pio
+        with:
+          cache-name: stock
+      - name: Compare the stock controller with the pull request's base
+        env:
+          BASE: ${{ needs.changes.outputs.base }}
+          ALLOWED: ${{ contains(github.event.pull_request.labels.*.name, 'stock-binary-changed') }}
+        run: |
+          status=0
+          bash scripts/ci/compare_images.sh "$BASE" controller || status=$?
+          if [[ $status == 1 && "$ALLOWED" == true ]]; then
+            echo "::notice::The stock controller differs from the base, as the stock-binary-changed label says."
+          elif [[ $status == 1 ]]; then
+            echo "::error::The stock controller differs from the base. If that is intended, label the pull request stock-binary-changed and say why."
+            exit 1
+          elif [[ $status != 0 ]]; then
+            exit "$status"
+          fi
+
+  module:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: ./.github/actions/fork-setup-pio
+        with:
+          cache-name: module
+      - name: Build the web UI
+        run: bash scripts/build_webui.sh
+      - name: Build the controller images the module carries
+        run: bash scripts/build_controller_images.sh
+      - name: Build the module
+        run: bash scripts/ci/build_report.sh display-headless-n16r8
+
+  native:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/fork-setup-pio
+        with:
+          cache-name: native
+      - name: Run every host test suite, the OTA load test against its local server included
+        env:
+          OTA_CHAOS_URL: http://127.0.0.1:8765
+          OTA_LOAD_ITERATIONS: "60"
+        run: |
+          python3 test/ota_common/chaos_server.py --port 8765 --seed 1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl --silent --show-error --output /dev/null --retry 50 --retry-delay 1 --retry-all-errors "$OTA_CHAOS_URL/control/ping"
+          python3 -m platformio test -e native
+
+  web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run lint:check
+      - run: node --test
+      - run: npm run build
+
+  cppcheck:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      REPORT_ONLY: "1" # report only until the findings are fixed
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - uses: ./.github/actions/fork-setup-pio
+        with:
+          cache-name: cppcheck
+      - name: Fetch upstream's branch
+        run: |
+          git remote add upstream "$UPSTREAM_URL"
+          git fetch --quiet --no-tags --filter=blob:none upstream master
+      - run: bash scripts/ci/cppcheck_fork.sh
+
+  # Skipped while the repository has no SONAR_TOKEN secret. Not limited to code changes: its quality gate is a required
+  # check, so a documentation-only pull request needs it to report too. SonarQube Cloud's free plan analyses only master
+  # and pull requests into it.
+  sonar:
+    needs: changes
+    if: needs.changes.outputs.sonar == 'true' && (github.event_name != 'pull_request' || github.base_ref == 'master')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # SonarQube Cloud tells new code from old by the history
+          persist-credentials: false
+      - uses: ./.github/actions/fork-setup-pio
+        with:
+          cache-name: sonar
+      # In this order: in a fresh clone the second run wipes .pio/build, and the analysis needs the generated headers.
+      - name: Write the compile database, then build
+        run: |
+          python3 -m platformio run -e controller-stm32-blackpill -t compiledb
+          python3 -m platformio run -e controller-stm32-blackpill
+      - uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+  ci-gate:
+    needs: [changes, format, doc-refs, stm32, stock, module, native, web, cppcheck, sonar]
+    # always(): a required check that is skipped counts as passed, so this one must run whatever happened before it.
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail if any job failed or was cancelled
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "- \(.key): \(.value.result)"' <<<"$NEEDS" | tee -a "$GITHUB_STEP_SUMMARY"
+          jq -e 'all(.[]; .result == "success" or .result == "skipped")' <<<"$NEEDS" >/dev/null
