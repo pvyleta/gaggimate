@@ -129,12 +129,15 @@ for one only for what the PC cannot reach (SQ-07).
 - **Module side: the simulator.** `scripts/sim.sh` runs upstream's `display-sim` (sim/README.md) in WSL2. It builds the
   real display firmware from your checkout, with a mock controller in place of the BlackPill, and serves the web UI,
   the `/api/` endpoints and `/ws` on `http://localhost:8080/`. From Git Bash:
-  - `bash scripts/sim.sh run --headless` (start it in the background), then exercise the feature over HTTP and the
-    WebSocket as on the live machine, or in the in-app browser. `bash scripts/sim.sh stop` when done.
+  - `bash scripts/sim.sh run --headless` (start it in the background), then `bash scripts/sim.sh wait`, then exercise
+    the feature over HTTP and the WebSocket as on the live machine, or in the in-app browser. `bash scripts/sim.sh stop`
+    when done.
   - `bash scripts/sim.sh shot <file.png>` saves the simulated touchscreen; `status`, `reset` (deletes `sim_data/`) and
     `build` also exist. Always pass `--headless` to `run`, or a window opens on the owner's screen.
-  - One simulator at a time, on port 8080. Run `status` first. If one runs from another checkout, it belongs to another
-    session: wait for it, don't stop it.
+  - One simulator at a time, on port 8080, so sessions take turns: `run` and `shot` build, then queue for up to 30
+    minutes. **Talk to port 8080 only after `wait` has returned**; until then it may be another checkout's simulator.
+    `status` shows who holds it and who is queued. `stop` leaves other checkouts' simulators alone: never use
+    `stop --force` on another session's. A checkout with an older `sim.sh` neither queues nor spares others on `stop`.
   - If the sim does not build with your change, fix it inside `sim/` or behind `GAGGIMATE_SIM`, never in the stock envs.
 - **Controller side: host tests.** `python -m platformio test -e native`. Logic you add to a header the tests can
   include gets a test.
