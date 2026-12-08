@@ -69,6 +69,7 @@ As of 2026-12-07.
 | T-30 | Bootloader and slot builds (SQ-02 stage 1) | agent, owner at the machine for flashing | SQ-02 stage 0 | done (2026-12-07; bench passed off mains, L-168) |
 | T-31 | Receiver and module side of the update (SQ-02 stage 2) | agent | T-30 | done (2026-12-08; built and host-tested, not flashed, L-169) |
 | T-32 | Bench the update through the module (SQ-02 stage 3) | agent, owner at the machine | T-31 | open |
+| T-33 | Test that guards the frozen link against upstream merges | agent | T-31 | done (2026-12-08; host-tested, L-170) |
 
 T-01, T-02, T-04, T-09 and T-10 touch different files and can run in parallel. T-04 to T-07
 all touch the STM32 start-up code: run them one after another.
@@ -529,6 +530,8 @@ all touch the STM32 start-up code: run them one after another.
      changes too) and the stock `controller`; run `python -m platformio test -e native -i test_ota_loadtest`. The stock
      check becomes: the stock `controller` built from the merged tree matches the one built from the upstream commit
      alone, apart from the embedded version, ELF hash and checksum (the method in T-19's result).
+     The runbook must name `test_frozen_link` (T-33): if it fails, the merged module may no longer talk to the
+     bootloader on the board, so stop before flashing and follow its header (STM32-PORT.md 13.11).
   6. Flash both boards (machine unplugged), then with the controller log running: boot report, `Link up`, heat-up, one
      shot. No tag (D-14): the System page shows `v0.0.0-g<sha>` of the merged commit. Update HANDOVER section 2 with
      the upstream commit merged and the newest upstream release it contains.
@@ -748,3 +751,15 @@ request: it is an improvement beyond the drop-in swap. Its stages that change fi
   of STM32-PORT.md 13.10 that the bench can stage ends as its table says, with the outputs off and the controller on a
   valid image or waiting in the bootloader; the cases that could not be staged are named as not verified; and RELEASES.md,
   STM32-PORT.md and HANDOVER.md describe the new path.
+
+### T-33 Test that guards the frozen link against upstream merges
+
+- **Why:** the bootloader is written only over the ST-Link, so an upstream merge that changes the J1 format would leave a new
+  module unable to talk to it. Upstream changed that format once, on 2026-11-12 (L-170), and only the baud rate was checked
+  at build time. Asked for by the owner on 2026-12-08.
+- **Do:** a host test that records the bytes of the frozen path (STM32-PORT.md 13.11) and fails when upstream's code no
+  longer produces them; a note where upstream merges are described. No firmware change.
+- **Done when:** the test passes on the current tree and fails on deliberate changes to upstream's link code.
+- **Result (2026-12-08):** done. `test/test_frozen_link` (6 tests) compiles upstream's `UartTransport.cpp` on the host; it
+  passes, and 17 of 17 deliberate changes made it fail. Noted in AGENTS.md (Git workflow), STM32-PORT.md 13.11 and T-23,
+  whose `UPSTREAM.md` does not exist yet. Test code and docs only, so no firmware env was built.

@@ -123,6 +123,9 @@ python -m platformio test -e native -i test_ota_loadtest # host tests; test_ota_
   not ask a second time. The exception is a branch the owner said to keep separate, such as `sq-01-steam-refill`.
 - Other sessions may be working in the main checkout. Stage only your own hunks. Never use a bare `git stash`.
 - Take upstream changes with `git fetch upstream` and `git merge upstream/master`. Never rebase the pushed `master`.
+- After an upstream merge, run `python -m platformio test -e native -f test_frozen_link` before anything is flashed. A
+  failure means the merged module may no longer talk to the bootloader already on the BlackPill. Do not just update the
+  test's bytes: tell the owner, and follow the choice in the test's header (STM32-PORT.md 13.11).
 - The clone is shallow, and a full-history fetch is about 955 MB. Do not unshallow it.
 
 ## Documentation conventions
