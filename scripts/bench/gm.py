@@ -800,20 +800,28 @@ def _brew_activate_and_follow(m, args):
     return started, stopped_by_us
 
 
+FLUSH_STOP_WAIT_S = 5.0  # the drain after a released hold-to-flush takes 1 s
+
+
 def cmd_flush(m, args):
     if args.action == "stop":
-        # req:flush:stop only releases a hold-to-flush (flush duration 0); a timed flush runs on through it. So stop the
-        # process itself, and only if it is a flush.
+        # req:flush:stop releases a hold-to-flush (flush duration 0): its pump phase ends and its 1 s drain runs. It leaves
+        # a timed flush, a descale, a backflush and a brew alone. The status cannot tell a timed flush from the other
+        # utility processes, so gm.py does not end one here; `gm.py brew stop` ends any process. Success means that no
+        # process runs any more, never that the request was merely accepted.
         status = m.status()
         if not _process_active(status):
-            # Nothing to stop. No deactivate either: it also clears the last process, which can cut short the shot
-            # record's last weight samples.
+            # Nothing to stop, and nothing sent: a deactivate would also clear the last process, which can cut short the
+            # shot record's last weight samples.
             emit({"success": True, "status": summarize_status(status)})
             return EXIT_OK
         if not (status.get("process") or {}).get("utility"):
             raise GmError("a brew is running, not a flush: stop it with gm.py brew stop")
-        m.send({"tp": "req:process:deactivate"})
-        stopped = _wait_inactive(m, 5.0)
+        m.request("req:flush:stop")
+        stopped = _wait_inactive(m, FLUSH_STOP_WAIT_S)
+        if not stopped:
+            print("gm.py: the process runs on: a timed flush, a descale or a backflush is not released; gm.py brew stop "
+                  "ends any process", file=sys.stderr)
         emit({"success": stopped, "status": summarize_status(decode_status(m.raw_status))})
         return EXIT_OK if stopped else EXIT_FAIL
     set_mode(m, "brew")
