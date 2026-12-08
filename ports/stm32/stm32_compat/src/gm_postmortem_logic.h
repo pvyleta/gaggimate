@@ -30,7 +30,8 @@ enum Word : uint8_t {
     HFSR,
     MMFAR,
     BFAR,
-    NAME0, // stack overflow: the first 8 characters of the task's name, little-endian; else 0
+    NAME0, // stack overflow: the first 8 characters of the task's name, little-endian; a fault on a stack guard: the stack's
+           // name ("msp" for the main stack); else 0
     NAME1,
     UPTIME_MS, // milliseconds from boot to the stop (the HAL tick)
     STOPS,     // stops recorded since a host last saw a record; only the last one's details are kept
@@ -128,7 +129,7 @@ inline void markSeen(volatile uint32_t *w) {
 
 // ---- Reading memory the stop cannot trust ----------------------------------------------------------------------------------
 // True if [address, address + bytes) lies within [low, high). The stop reads a stacked frame or a task name only if this holds
-// for RAM, so a damaged stack pointer cannot make it fault (with no MPU, RAM reads cannot fault).
+// for RAM, so a damaged stack pointer cannot make it fault (the stop turns the MPU off first, and then RAM reads cannot fault).
 inline bool within(uintptr_t address, size_t bytes, uintptr_t low, uintptr_t high) {
     return address >= low && address <= high && bytes <= high - address;
 }
@@ -140,6 +141,11 @@ inline constexpr uint8_t FRAME_PC = 6;
 inline bool frameReadable(uintptr_t frame, uintptr_t ramLow, uintptr_t ramHigh) {
     return frame % 4u == 0 && within(frame, FRAME_BYTES, ramLow, ramHigh);
 }
+
+// False if the exception entry could not push its frame (CFSR MSTKERR or STKERR: the stack pointer was at a stack guard or
+// outside memory). The entry then gives up part way, and the words where the frame should be are not the PC and LR.
+inline constexpr uint32_t CFSR_STACKING_ERRORS = (1u << 4) | (1u << 12);
+inline bool frameStacked(uint32_t cfsr) { return (cfsr & CFSR_STACKING_ERRORS) == 0; }
 
 // Up to 8 characters of a name, stopping at the NUL, packed little-endian into two words.
 inline void packName(const volatile char *name, uint32_t &w0, uint32_t &w1) {
@@ -282,6 +288,10 @@ inline void formatLine(Line &line, uint8_t index, uint32_t nowMs, uint32_t reset
             char name[9];
             unpackName(record[NAME0], record[NAME1], name);
             line.str(" name=").str(name);
+        } else if (isException(reason) && record[NAME0] != 0) {
+            char name[9];
+            unpackName(record[NAME0], record[NAME1], name);
+            line.str(" guard=").str(name); // the stack whose guard the fault hit
         }
         if (!isException(reason))
             hexField(line, "at", record[PC]);

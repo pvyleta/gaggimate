@@ -4,6 +4,7 @@
 // #ifndef guards, which is why this is a replacement that includes it rather than a STM32FreeRTOSConfig_extra.h.
 #include "FreeRTOSConfig_Default.h"
 #include "gm_failsafe.h"
+#include "gm_fault_traps.h"
 
 // The default masks interrupts and spins with every output at its last level.
 #undef configASSERT
@@ -18,6 +19,11 @@
 // done here because configUSE_TRACE_FACILITY is 1). A hit calls vApplicationStackOverflowHook (stm32_failsafe.cpp).
 #undef configCHECK_FOR_STACK_OVERFLOW
 #define configCHECK_FOR_STACK_OVERFLOW 2
+
+// That check runs only at a task switch, after the damage. The MPU guard of the running task's stack (gm_fault_traps.h)
+// faults at the instruction that reaches it; the context switch moves it to the stack of the task that runs next. Expanded in
+// FreeRTOS's tasks.c only, where pxCurrentTCB is the task just selected.
+#define traceTASK_SWITCHED_IN() gm_stack_guard_switch_in((const void *)pxCurrentTCB->pxStack, pxCurrentTCB->pcTaskName)
 
 // The heap is newlib's (heap_useNewlib_ST.c). With this set, its _sbrk calls vApplicationMallocFailedHook instead of
 // letting malloc, new or a FreeRTOS create call return null, which the controller code does not check.

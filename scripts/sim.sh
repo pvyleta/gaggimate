@@ -32,7 +32,8 @@
 #                                        monitor on a telnet port. Run folders: ~/.cache/gm-sim/<checkout>/stm32-runs/
 #   scripts/sim.sh stm32 test [--no-build] [ROBOT FILE...]
 #                                        build, then run the Robot tests in sim-stm32/tests/ (default: all) with
-#                                        renode-test; exits non-zero if one fails
+#                                        renode-test; exits non-zero if one fails. Also builds a test-fault slot A image
+#                                        into .pio/build-faulttest for fault_traps.robot
 #   scripts/sim.sh stm32 status          show whether a BlackPill sim runs, and from which checkout
 #   scripts/sim.sh stm32 stop            stop it, whichever checkout started it
 set -euo pipefail
@@ -83,6 +84,10 @@ RENODE_SHA256=ac94177678f0ad8f76f0a95bb1b8ad666b448d9a71545b1a06c80b3a847f8d9c
 RENODE_DIR="$HOME/.local/opt/renode_$RENODE_VERSION-portable"
 RENODE_VENV="$HOME/.venvs/renode"
 STM32_ENVS=(stm32-bootloader controller-stm32-blackpill-a)
+# The test-fault slot A image for sim-stm32/tests/fault_traps.robot: a build folder of its own, so that it never replaces the
+# normal image the other tests boot. Fault 3 ten seconds after boot; each test writes the kind it wants into the image's RAM.
+STM32_FAULTTEST_DIR="$ROOT/.pio/build-faulttest"
+STM32_FAULTTEST_FLAGS="-DGM_STM32_TEST_FAULT=3 -DGM_STM32_TEST_FAULT_DELAY_MS=10000"
 STM32_PATTERN="^$RENODE_DIR/renode --disable-gui .*/gm-sim/[^ ]*/stm32-runs/"
 
 running_pids() { pgrep -f "$SIM_PATTERN" || true; }
@@ -277,6 +282,17 @@ do_stm32_build() {
     grep -E '^slot\.bin: |  SUCCESS  ' "$log" | sed 's/^/  /'
 }
 
+do_stm32_build_faulttest() {
+    local log="$WORKSPACE/stm32-build-faulttest.log"
+    say "building the test-fault slot A image ($STM32_FAULTTEST_FLAGS) into $(wslpath -w "$STM32_FAULTTEST_DIR")"
+    if ! "$GIT_BASH" -lc "cd '$(wslpath -m "$ROOT")' && PYTHONUTF8=1 PLATFORMIO_BUILD_DIR='$(wslpath -m "$STM32_FAULTTEST_DIR")' \
+        PLATFORMIO_BUILD_FLAGS='$STM32_FAULTTEST_FLAGS' python -m platformio run -e ${STM32_ENVS[1]}" >"$log" 2>&1; then
+        tail -30 "$log" >&2
+        die "the test-fault build failed; full output in $(wslpath -w "$log")"
+    fi
+    grep -E '^slot\.bin: |  SUCCESS  ' "$log" | sed 's/^/  /'
+}
+
 do_stm32_run() {
     local build=1 args=() out
     while [[ $# -gt 0 ]]; do
@@ -311,17 +327,28 @@ do_stm32_test() {
     done
     [[ ${#files[@]} -gt 0 ]] || files=("$ROOT"/sim-stm32/tests/*.robot)
     [[ -x "$RENODE_DIR/renode" && -x "$RENODE_VENV/bin/robot" ]] || do_stm32_setup
-    [[ -n "$build" ]] && do_stm32_build
+    if [[ -n "$build" ]]; then
+        do_stm32_build
+        do_stm32_build_faulttest
+    fi
     out="$WORKSPACE/stm32-tests/$(date +%Y%m%d-%H%M%S)"
     mkdir -p "$out"
     ln -sfn "$out" "$WORKSPACE/stm32-tests/latest"
     # The tests include the same machine set-up (images, models, log hooks) that stm32 run uses.
     env RENODE="$RENODE_DIR/renode" OUT="$out" bash "$ROOT/sim-stm32/run.sh" --setup-only >/dev/null
+    # And the same with the test-fault image in slot A, if there is one (fault_traps.robot fails without it).
+    local faulttest=()
+    if [[ -f "$STM32_FAULTTEST_DIR/${STM32_ENVS[1]}/slot.bin" ]]; then
+        mkdir -p "$out/faulttest"
+        env RENODE="$RENODE_DIR/renode" OUT="$out/faulttest" APP_BUILD_DIR="$STM32_FAULTTEST_DIR" \
+            bash "$ROOT/sim-stm32/run.sh" --setup-only >/dev/null
+        faulttest=(--variable "SETUP_FAULTTEST:$out/faulttest/setup.resc")
+    fi
     say "results folder from Windows: $(wslpath -w "$out")"
     cd "$out"
     # No snapshot of a failed test: saving this machine failed with a serialization error (2026-12-08), which then
     # buried the real failure.
-    exec env PATH="$RENODE_VENV/bin:$PATH" "$RENODE_DIR/renode-test" --variable "SETUP:$out/setup.resc" \
+    exec env PATH="$RENODE_VENV/bin:$PATH" "$RENODE_DIR/renode-test" --variable "SETUP:$out/setup.resc" "${faulttest[@]}" \
         --variable CREATE_SNAPSHOT_ON_FAIL:False "${files[@]}"
 }
 

@@ -19,6 +19,8 @@
 #               %LOCALAPPDATA%\renode-sq06\runs (Windows)
 #   BUILD_DIR   PlatformIO build folder holding env:stm32-bootloader and env:controller-stm32-blackpill-a.
 #               Default: the checkout's .pio/build
+#   APP_BUILD_DIR  build folder of the slot A image only, for a test-fault build kept apart from the normal one.
+#               Default: BUILD_DIR
 #   NM          an nm that reads ARM ELF files. Default: nm (Linux), PlatformIO's arm-none-eabi-nm (Windows)
 #   WALL_LIMIT  with --for: stop Renode after this many wall-clock seconds (default 30 x the virtual time + 120)
 set -euo pipefail
@@ -64,11 +66,11 @@ else
 fi
 BUILD_DIR="${BUILD_DIR:-$ROOT/.pio/build}"
 BOOT_DIR="$BUILD_DIR/stm32-bootloader"
-APP_DIR="$BUILD_DIR/controller-stm32-blackpill-a"
+APP_DIR="${APP_BUILD_DIR:-$BUILD_DIR}/controller-stm32-blackpill-a"
 # The generated monitor scripts name files as @path, which Renode ends at whitespace, and the log hooks put a path in a
 # Python string literal. Neither can carry a space or a quote, so such a folder is refused here rather than written into a
 # set-up that does not load.
-for p in "$HERE" "$BUILD_DIR" "$OUT" "$CACHE"; do
+for p in "$HERE" "$BUILD_DIR" "$APP_DIR" "$OUT" "$CACHE"; do
     [[ "$p" != *[[:space:]\"\']* ]] ||
         die "Renode cannot take a path with a space or a quote: '$p'. Use a checkout, BUILD_DIR and OUT without them"
 done
@@ -110,6 +112,10 @@ LOG_APPEND="$(addr "$APP_DIR/firmware.elf" 'gm_remote_log_append(char const*, un
 APP_RESET="$(addr "$APP_DIR/firmware.elf" 'Reset_Handler')"
 APP_STOP="$(addr "$APP_DIR/firmware.elf" 'gm_failsafe_stop')"
 APP_HARDFAULT="$(addr "$APP_DIR/firmware.elf" 'HardFault_Handler')"
+APP_MEMMANAGE="$(addr "$APP_DIR/firmware.elf" 'MemManage_Handler')"
+APP_BUSFAULT="$(addr "$APP_DIR/firmware.elf" 'BusFault_Handler')"
+APP_USAGEFAULT="$(addr "$APP_DIR/firmware.elf" 'UsageFault_Handler')"
+APP_PM_BOOT="$(addr "$APP_DIR/firmware.elf" 'gm_postmortem_boot()')"
 BL_RESET="$(addr "$BOOT_DIR/firmware.elf" 'Reset_Handler')"
 BL_UPDATE="$(addr "$BOOT_DIR/firmware.elf" 'boot::runUpdate(gm_slots::SlotState const*)')"
 
@@ -153,6 +159,13 @@ mark() { # address, text, then NAME=0xADDRESS for each 32-bit word to log as it 
     mark "$APP_RESET" 'slot A Reset_Handler (the bootloader started the application)' BKP18R=0x40002898 BKP19R=0x4000289C
     mark "$APP_STOP" 'gm_failsafe_stop (the application stopped itself)'
     mark "$APP_HARDFAULT" 'HardFault_Handler'
+    mark "$APP_MEMMANAGE" 'MemManage_Handler'
+    mark "$APP_BUSFAULT" 'BusFault_Handler'
+    mark "$APP_USAGEFAULT" 'UsageFault_Handler'
+    # The post-mortem record as the last stop left it, before this boot counts or clears it. BKPnR holds word n of the layout
+    # in gm_postmortem_logic.h: 1 the reason, 3 IPSR, 4 PC, 5 LR, 6 CFSR, 7 HFSR, 8 MMFAR, 10 and 11 a name.
+    mark "$APP_PM_BOOT" 'gm_postmortem_boot (the record of the last stop)' REASON=0x40002854 IPSR=0x4000285C PC=0x40002860 \
+        LR=0x40002864 CFSR=0x40002868 HFSR=0x4000286C MMFAR=0x40002870 NAME0=0x40002878 NAME1=0x4000287C
     if [[ -n "$j1_port" ]]; then
         # J1 (USART2) on a TCP server socket: the module side (a probe now, display-sim's transport in stage 5) connects
         # to it. Raw bytes, no telnet negotiation.

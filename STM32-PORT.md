@@ -201,9 +201,13 @@ filter starts (T-19).
   binding is the same; only the name shown for the COM port changes (UNVERIFIED on a PC; Windows may keep showing the old name
   for a port it has already seen until the device entry is refreshed).
 - **Main stack is 1 KB** (`_Min_Stack_Size = 0x400` in the variant linker script) and serves every interrupt, including
-  the USB CDC stack's, with FPU frames. The newlib heap grows right up to it. Unmeasured; T-06 logs the margin (`msp`, section 10), not yet read on the chip.
+  the USB CDC stack's, with FPU frames. The newlib heap grows right up to it. T-12 read a margin of 672 to 800 B at idle (`msp`,
+  section 10, LEDGER L-155). Since T-61 its lowest 32 B are an MPU guard, so an overflow faults instead of running into the heap
+  (section 14).
 - **Stack sizes are copies of ESP32 figures.** Cortex-M frames are smaller, but `printf`-style logging and `std::function`
-  chains may not be. T-06 logs every task's least free stack (`stk`, section 10); read it before trusting or trimming.
+  chains may not be. T-06 logs every task's least free stack (`stk`, section 10); read it before trusting or trimming. Since
+  T-61 an overflow faults at the instruction that reaches a 32 B MPU guard near the stack's low end, not at the next task
+  switch, and each task gives 48 to 72 B of its stack to it (section 14).
 - **Zero-cross and pump drive.** PSM is plain Arduino API and ran on this chip in Gaggiuino, but not through this core,
   this RTOS or these interrupt priorities. Its interrupt can be held off by a kernel critical section.
 - **Several tasks write the USB CDC port**, which the core assumes has one writer, and `USBSerial::write()` spins while the transmit
@@ -388,7 +392,7 @@ of the shape (invented numbers, not a measurement):
 |---|---|---|---|
 | `sys n` | Record number, from 1 | Rises by 1 | A jump: a record was lost (no host, or `drop`) |
 | `sys up` | Seconds since boot | Rises by about 10 | It goes back: the chip reset (watchdog stop, a fault, power) |
-| `sys msp` | Bytes of the 1 KB main (interrupt) stack never used since the `diag` task started, a few ms after the scheduler. 1024 is a stack nobody has touched | Several hundred | Under 256. 0: the stack reached the heap's top, which nothing checks (silent corruption possible) |
+| `sys msp` | Bytes of the 1 KB main (interrupt) stack never used since the `diag` task started, a few ms after the scheduler, counted above its 32 B guard (section 14). 992 is a stack nobody has touched | Several hundred | Under 256. 0: the stack reached its guard; one more push faults and stops the controller |
 | `sys tasks` | Tasks in the kernel | 15 (V3 config): `loop`, `taskwdt`, `diag`, `postmortem`, `esp_timer`, thermocouple, ADC, heater, pump, two buttons, link pump, dispatch, idle, timer (DERIVED; T-15 added `postmortem`; T-07 removed the UART OTA task) | Fewer `stk` entries than `tasks`: a task was created without the shim |
 | `sys drop` | Diagnostic lines dropped since boot because the USB queue had no room | 0 | Growing: the host drains slowly or not at all. The numbers are fine, lines are missing; see L-149 |
 | `sys ldrop` | Log lines (`gm_log`, any task) dropped since boot because the USB queue had no room (T-17). Lines skipped because no terminal was open are not counted | 0 | Growing: the host drains slowly or not at all, or a task logs in bursts. The `S` dump is paced since T-18 and counts here only past the 2 KB backlog (several `S` in a row). Control is unaffected, log lines are missing |
@@ -404,7 +408,7 @@ of the shape (invented numbers, not a measurement):
 | `adc stall` | Since boot, samples 10 ms or more behind schedule, resynchronised (`missed` in the ADC task's own log) | 0 | Anything above 0: a hole of 10 ms or more in the pressure data |
 | `adc err` | Since boot, I2C and ADC read errors (`errors` in that log) | 0 | Growing: bus or chip trouble. `stall` and `err` are added by the ADC task at its own 10 s report, so they lag up to 10 s and can step by two intervals at once |
 | `gap <task>=w/b` | For each task the watchdog checks (`loop`, `heater`, `tc`, `adc`, `pump`): the longest time in ms between two of its marks, in the interval (`w`) and since boot (`b`). This is what the supervisor compares with the timeout (2000, 2000, 1000, 2000, 1000). Resolution one tick | About 255, 12, 252, 4, 18 (DERIVED from the pass lengths in `gm_task_watchdog_logic.h`) | `b` above half the timeout (1000, 1000, 500, 1000, 500): the margin T-05 wanted is gone. Heater: autotune marks once per control cycle of up to 999 ms, which is normal then |
-| `stk <task>=f/s` | Least stack ever free (`f`) and the stack's size (`s`), bytes. FreeRTOS fills a stack with a byte pattern and counts what is still untouched at the bottom, so `f` is as good as the code paths that have run | | `f` under 256: problem; under 512: caution. An overflow already stops the controller (check method 2, T-04) |
+| `stk <task>=f/s` | Least stack ever free (`f`) and the stack's size (`s`), bytes. FreeRTOS fills a stack with a byte pattern; the diagnostics count what is still untouched from just above the task's guard (section 14), so `f` is what the task can still use, and as good as the code paths that have run. The 48 to 72 B below that (FreeRTOS's check bytes, alignment, the guard) are in `s` but never in `f` | | `f` under 256: problem; under 512: caution. An overflow stops the controller at the guard (T-61), or at the next task switch if a frame jumps over it (check method 2, T-04) |
 
 Task labels in `stk` are the name up to `::`, at most 10 characters: `loop` (8192), `taskwdt` (768), `diag` (2048), `postmortem` (1024), `Max31855Th`,
 `ADSAdc`, `Heater`, `DimmedPump`, `DigitalInp` (two entries) (3072 each), `esp_timer` (1024), `GaggiMateS` (4096), `GmDispatch` (6144),
@@ -431,7 +435,8 @@ In every STM32 build (no flag). Not run on hardware. Code: `src/controller/stm32
 `configASSERT`, stack overflow, failed allocation, `abort()`, and the task watchdog's stall) first masks interrupts and drives the
 four outputs off, as before. Only then does it write a record of 17 words into the RTC backup registers `BKP0R` to `BKP16R`: the
 reason, the exception number (IPSR), for an exception the PC and LR it stacked and its EXC_RETURN, otherwise the address the stop
-was called from, the fault status registers (CFSR, HFSR, MMFAR, BFAR), the stalled task or the overflowing task's name, the uptime,
+was called from, the fault status registers (CFSR, HFSR, MMFAR, BFAR), the stalled task, the overflowing task's name or, since
+T-61, the name of the stack whose guard a fault hit, the uptime,
 a stop count, a boot count, a seen flag, a magic word and a checksum. It needs no heap and no kernel and runs with interrupts still
 masked: register reads, register writes, and reads of a stacked frame or a task name only after checking that they lie in RAM. The
 backup registers are untouched by a system reset (the watchdog's, a software reset, NRST, a brown-out); only a backup-domain reset
@@ -469,10 +474,11 @@ or, after a clean boot, `[...][I][boot] reset=por,bor,pin csr=0x0e000000` and `[
 | `ipsr` | The exception active at the stop: 0 in a task (a task stall, an assert or `abort()` in a task), 2 NMI, 3 HardFault, 12 DebugMon, 14 PendSV (the stack-overflow hook runs in the context switch), 15 SysTick, 16 + n interrupt n (for `unused-vector`, which one: the `IRQn_Type` list in `stm32f411xe.h`). |
 | `task` | `task-stall` only: the task whose mark was stale (`loop`, `heater`, `tc`, `adc`, `pump`; `supervisor` if the supervisor task could not be created). |
 | `name` | `stack-overflow` only: the first 8 characters of the task's name. |
+| `guard` | An exception that hit a stack guard (T-61, section 14): the first 8 characters of the running task's name, or `msp` for the main stack. Absent otherwise. |
 | `at` | Not an exception: the return address of the call into the stop, just after the assert, `Error_Handler`, hook or watchdog check. `arm-none-eabi-addr2line -f -C -e .pio/build/controller-stm32-blackpill/firmware.elf <address>` gives the function and line; use the ELF of the build that ran. |
-| `pc`, `lr` | Exceptions: the PC and LR the exception stacked. For a precise fault `pc` is the faulting instruction; for an imprecise bus fault (CFSR bit 10) it is later. 0 if the stack pointer did not point into RAM. |
+| `pc`, `lr` | Exceptions: the PC and LR the exception stacked. For a precise fault `pc` is the faulting instruction; for an imprecise bus fault (CFSR bit 10) it is later. 0 if the stack pointer did not point into RAM, or if the exception could not push its frame (CFSR bit 4 MSTKERR or bit 12 STKERR: a stack at its guard), so a stack overflow into a guard has no `pc`; `guard` and `mmfar` say where. |
 | `exc` | EXC_RETURN: `0xfffffffd` or `0xffffffed` the fault came from a task (process stack; `e` with an FPU frame), `0xfffffff9` or `0xffffffe9` from an interrupt or from before the scheduler (main stack), `0xfffffff1` or `0xffffffe1` from inside another exception. |
-| `cfsr`, `hfsr`, `mmfar`, `bfar` | The fault status registers at the stop (ARMv7-M: CFSR bit 9 PRECISERR and bit 15 BFARVALID for a bus fault, bit 16 UNDEFINSTR, bit 25 DIVBYZERO, bit 1 DACCVIOL and bit 7 MMARVALID for a memory-management fault; HFSR bit 30 FORCED: a fault escalated to HardFault, which is how every fault arrives here, because MemManage, BusFault and UsageFault are not enabled). `mmfar` and `bfar` mean something only with their VALID bit set. For a call into the stop they are whatever the last fault left (normally 0). |
+| `cfsr`, `hfsr`, `mmfar`, `bfar` | The fault status registers at the stop (ARMv7-M: CFSR bit 9 PRECISERR and bit 15 BFARVALID for a bus fault, bit 16 UNDEFINSTR, bit 25 DIVBYZERO, bit 0 IACCVIOL (a fetch the MPU refused), bit 1 DACCVIOL and bit 7 MMARVALID (a load or store it refused, at `mmfar`) and bit 4 MSTKERR (the exception's frame could not be pushed) for a memory-management fault; HFSR bit 30 FORCED: a fault escalated to HardFault). Since T-61 MemManage, BusFault and UsageFault each have their own vector, so FORCED means a fault that could not be taken through it: with interrupts disabled, or inside a fault handler. Before T-61 every fault arrived as a forced HardFault. `mmfar` and `bfar` mean something only with their VALID bit set. For a call into the stop they are whatever the last fault left (normally 0). |
 
 **How T-12 reads it.** Keep a terminal on the port and log it to a file (`python -m platformio device monitor` reopens the port
 after the chip resets). After any restart the report is the first thing after the port reopens:
@@ -489,7 +495,7 @@ again:
 
 ```powershell
 $env:PYTHONUTF8 = "1"
-$env:PLATFORMIO_BUILD_FLAGS = "-DGM_STM32_TEST_FAULT=1"   # 1: HardFault, 2: task stall
+$env:PLATFORMIO_BUILD_FLAGS = "-DGM_STM32_TEST_FAULT=1"   # 1 to 8, below
 python -m platformio run -e controller-stm32-blackpill -t upload
 Remove-Item Env:PLATFORMIO_BUILD_FLAGS                    # afterwards: build and flash the normal firmware
 python -m platformio run -e controller-stm32-blackpill -t upload
@@ -498,12 +504,22 @@ python -m platformio run -e controller-stm32-blackpill -t upload
 The test build logs `[W][test] test-fault build: ...` at the loop's first pass. 20 s after boot (`GM_STM32_TEST_FAULT_DELAY_MS`),
 in a boot that found no record, the loop task faults:
 
-- `=1`, HardFault through the real vector: a read from 0x60000000, where the F411 has no memory (no FMC). Expected record:
-  `stop=hardfault ipsr=3`, `pc` = the `ldr` in `gm_test_fault_poll()`, `cfsr=0x00008200`, `hfsr=0x40000000`, `bfar=0x60000000`,
-  `exc=0xffffffed` (or `0xfffffffd`). That this address faults is UNVERIFIED; if it does not, the next instruction is undefined and
-  the record shows `cfsr=0x00010000` with `pc` 2 bytes further on.
+- `=1`, a bus error: a read from 0x60000000, where the F411 has no memory (no FMC). Since T-61 it arrives through BusFault:
+  `stop=busfault ipsr=5`, `pc` = the `ldr` in `gm_test_fault_poll()`, `cfsr=0x00008200`, `hfsr=0x00000000`, `bfar=0x60000000`,
+  `exc=0xffffffed` (or `0xfffffffd`). Before T-61 it was `stop=hardfault ipsr=3 hfsr=0x40000000`, as T-12 saw (LEDGER L-155). If
+  the read does not fault, the next instruction is undefined and the record shows `stop=usagefault cfsr=0x00010000`.
 - `=2`, task stall through the supervisor: the loop task blocks for good. Expected about 2 s later: `stop=task-stall task=loop
   ipsr=0`, `at` in the supervisor task, then `reset=iwdg,pin` 1.4 to 3.8 s after the stop.
+- `=3` to `=8`, the fault traps of section 14 (T-61). Expected records:
+
+  | Build | What it does | Expected record |
+  |---|---|---|
+  | `=3` | reads through a null pointer | `stop=memmanage ipsr=4`, `cfsr` with `0x00000082` (DACCVIOL, MMARVALID), `mmfar=0x00000000`, `pc` in `gm_test_fault_poll()` |
+  | `=4` | divides a 32-bit integer by zero | `stop=usagefault ipsr=6`, `cfsr=0x02000000` (DIVBYZERO), `pc` = the `sdiv` in `gm_test_fault_poll()` |
+  | `=5` | recurses in the loop task until its stack reaches the guard | `stop=memmanage ipsr=4 guard=loop`, `cfsr` with `0x00000082`, `mmfar` in the guard, `pc` in `gm_test_fault_descend()`; with MSTKERR (`0x10`, the exception's own frame landed in the guard) `pc=0` |
+  | `=6` | calls into RAM | `stop=memmanage ipsr=4`, `cfsr=0x00000001` (IACCVIOL), `pc` = the RAM address (`ramCode`), `lr` in `gm_test_fault_poll()` |
+  | `=7` | moves the loop task onto the main stack and recurses there | `stop=memmanage ipsr=4 guard=msp`, `cfsr` with `0x00000082`, `mmfar` in 0x2001FC00 to 0x2001FC1F, `exc=0xffffffe9` or `0xfffffff9`; `pc` as for `=5` |
+  | `=8` | divides a 64-bit integer by zero | `stop=usagefault ipsr=6`, `cfsr=0x02000000`, `pc` in `__aeabi_ldiv0`, `lr` in `gm_test_fault_poll()` |
 
 In both, the outputs must go off at the moment of the stop (check as in T-12). The boot after the fault reports it and does not
 fault again; once a terminal has shown the report, press NRST to run the test again (that boot clears the record).
@@ -1178,3 +1194,94 @@ that never confirmed, its boots. Both notes (`run()`, `followUp()`) use it. `tes
 **Not changed, found on the way** (TASKS T-37): every request on the OTA channel restarts the bootloader's 30 s give-up,
 `INFO` included, so the follow-up's `INFO` keeps a bootloader that waits after a failure (a refused `ACTIVATE`, no answer to
 `BEGIN`) in update mode until the 5 minutes end. The outputs stay off meanwhile.
+
+## 14. Fault traps (T-61, 2026-12-08)
+
+**Why.** Every fault the Cortex-M raises already ends in the fail-safe stop (section 7, finding 3; section 11). Some bugs raise
+nothing on this chip, and the firmware ran on with bad data and the outputs as they were:
+
+- A read through a null pointer. With BOOT0 low the F411 mirrors flash at address 0, so the read returned the bootloader's
+  bytes, and a call through one ran them.
+- An integer division by zero returned 0 (`CCR.DIV_0_TRP` is clear after reset). On the ESP32, the platform the controller code
+  is written for, it raises an exception.
+- A stack overflow. FreeRTOS's check (method 2) looks only at a task switch, after the overflow has overwritten whatever lies
+  below the stack (another task's control block, heap data); an overflow of the main stack ran into the top of the heap and
+  nothing looked at all.
+- A corrupted function pointer into RAM ran whatever lay there.
+
+**What.** `src/controller/stm32_fault_traps.cpp`, `ports/stm32/stm32_compat/src/gm_fault_traps.h` and the pure parts in
+`gm_fault_traps_logic.h` (host test `test/test_fault_traps_logic`). In every STM32 build, no flag; `setup()` calls
+`gm_fault_traps_enable()` right after `gm_postmortem_boot()`, before anything else can fault. Not in the bootloader.
+
+| Trap | How | A hit ends as |
+|---|---|---|
+| Integer division by zero | `SCB->CCR` `DIV_0_TRP`. The run-time library's 64-bit division has no instruction to trap: for a zero divisor it tail-calls `__aeabi_ldiv0` (in libgcc a weak `bx lr`, so the result was a quiet 0 or all ones); the fork's `__aeabi_ldiv0` and `__aeabi_idiv0` divide by zero in hardware, which traps the same way, with the stacked LR in the code that divided. `UNALIGN_TRP` stays off: nanopb and packed structures make unaligned accesses on purpose, which the Cortex-M4 does in hardware | `stop=usagefault`, `cfsr=0x02000000` |
+| Null guard | MPU region 1: 0x00000000 to 0x07FFFFFF (the boot alias of flash and the reserved space up to flash), no access, execute-never | `stop=memmanage`, `cfsr` with DACCVIOL and MMARVALID (`mmfar` = the address), or IACCVIOL for a call |
+| SRAM execute-never | MPU region 0: 0x20000000 to 0x3FFFFFFF (SRAM and its bit-band alias) with the default map's attributes (normal memory, write-back, read and write) plus execute-never | `stop=memmanage`, `cfsr` IACCVIOL, `pc` = the RAM address |
+| Main stack guard | MPU region 2: the lowest 32 B of the main stack (0x2001FC00 to 0x2001FC1F), no access | `stop=memmanage guard=msp` |
+| Task stack guard | MPU region 3: 32 B near the low end of the running task's stack, no access, moved at every task switch (`traceTASK_SWITCHED_IN()` in `STM32FreeRTOSConfig.h` calls `gm_stack_guard_switch_in()` with the incoming task's `pxStack`): the first 32 B boundary at least 16 B above `pxStack`, so the 16 bytes FreeRTOS's check reads stay readable below it and still catch a frame that jumps over the guard | `stop=memmanage guard=<task>` |
+| Own vectors | `SCB->SHCSR` `MEMFAULTENA`, `BUSFAULTENA`, `USGFAULTENA`, each at priority 0 (the reset value, written explicitly). The handlers existed already (section 11) | the record names the fault; HFSR FORCED only for one taken with interrupts disabled |
+
+The MPU runs with `PRIVDEFENA` (the default map behind the regions; all code runs privileged, and the FreeRTOS port in use has
+no MPU support of its own) and with `HFNMIENA` clear. Regions 4 to 7 are off. The stop (`gm_failsafe_stop()`, the exception
+vectors, the stack-overflow hook) turns the MPU off right after the outputs are off, before it reads a stacked frame or a name,
+and names the stack when `mmfar` lies in a guard (`gm_fault_traps_guard()`).
+
+**Facts the design rests on.**
+
+- `VTOR` is never 0. The core's `SystemInit()` (`system/STM32F4xx/system_stm32f4xx.c` in `framework-arduinoststm32` 4.30100.0,
+  the file the core compiles) writes `VTOR = FLASH_BASE | VECT_TAB_OFFSET` whether or not `USER_VECT_TAB_ADDRESS` is set; the
+  disassembly of `controller-stm32-blackpill` stores 0x08000000 there. (13.1 describes the CMSIS template, which guards the write;
+  the slot builds set the flag anyway.) `gm_fault_traps_enable()` writes `VTOR = g_pfnVectors` itself before it turns the MPU on,
+  so the null guard depends on nothing else. VERIFIED (source, disassembly).
+- Vector fetches never go through the MPU: ARMv7-M ARM (DDI 0403C, B3.5, the MPU pseudocode on page B3-37) "if
+  isvectortablelookup OR isPPBaccess then // bypass MPU for these accesses". The one ordinary read of the vector table is
+  FreeRTOS's `prvPortStartFirstTask()`, which loads the first stack pointer through `VTOR`; with `VTOR` at 0x08000000 that read
+  is outside the guard. VERIFIED (ARM text, FreeRTOS source).
+- With `HFNMIENA` clear "the MPU will be disabled when in these handlers" (HardFault, NMI, FAULTMASK; MPU_CTRL, B3-40), and Table
+  B1-10 (B1-45 and B1-46) gives "lock-up cannot occur" for a MemManage on data and for MSTKERR on NMI entry with `HFNMIENA == 0`. VERIFIED
+  (ARM text).
+- A fault while the exception entry pushes its frame is a derived exception: the entry gives up part way (B1-21, "PushStack() can
+  abandon memory accesses"), and the derived fault is taken, or escalated to HardFault if it cannot pre-empt (B1-34). VERIFIED
+  (ARM text).
+- No code runs from RAM: `arm-none-eabi-nm` lists no function between 0x20000000 and 0x2001FFFF, and HAL's `__RAM_FUNC` flash
+  functions are not linked. The hand-over to the bootloader for an update is `NVIC_SystemReset()`
+  (`gm_slots_enter_bootloader()`), and a reset turns the MPU off. VERIFIED (nm, source).
+- The heap stays below the main stack guard. `heap_useNewlib_ST.c` limits `_sbrk` to `_estack - configISR_STACK_SIZE_WORDS * 4`
+  once the scheduler runs, and the library sets that to `_estack - _Min_Stack_Size`, the guard's base. Before the scheduler the
+  limit is the stack pointer itself ("risky!" in its source); the allocations made then are the first tasks' stacks, and one that
+  reached the guard would fault at its first use instead of overwriting the stack. VERIFIED (source); DERIVED (the margin).
+
+**Lockup.** The chip locks up only on a fault at priority -1 or -2 (B1.5.15), and it must never sit there with the outputs on.
+
+- HardFault and NMI run with the MPU off (`HFNMIENA` clear), so no guard can fault them. Their vectors read no memory before they
+  switch the main stack to `gm_fault_stack`, as before.
+- MemManage, BusFault and UsageFault run at priority 0 with the MPU on. A fault inside them escalates to HardFault, not lockup.
+  Their vectors push nothing before they switch to `gm_fault_stack` (in `.bss`, under no guard), so a fault taken with the main
+  stack at its guard still runs; the stop then drives the outputs off from flash tables and GPIO registers, and turns the MPU off
+  before it reads anything else.
+- With interrupts disabled (the stop itself, a few core routines), a fault escalates to HardFault, which runs with the MPU off.
+- What remains is the case section 11 already had: a fault while the record is written, after the outputs are off; the
+  watchdog resets the chip.
+
+**What it costs.**
+
+- Each task gives 48 to 72 B of its stack to the guard (16 check bytes, alignment, 32 B); the smallest idle margin T-12 read was
+  432 of 512 B (`idle`, LEDGER L-155). The main stack gives 32 B (992 B usable; T-12 read 672 to 800 B free).
+- Each task switch: one call, three register writes and a `DSB`, about 15 cycles.
+- Flash +856 B, RAM +16 B (`controller-stm32-blackpill` 159,060 B / 28,868 B against 158,204 B / 28,852 B).
+- The diagnostics no longer use `uxTaskGetStackHighWaterMark()`, which reads a stack from `pxStack` up and would read the running
+  task's guard: `stk` counts from just above each guard (`vTaskGetInfo()` for `pxStack`), and `msp` from above the main guard
+  (section 10).
+- A stack overflow into a guard may record no `pc`: when the exception's own frame would land in the guard (MSTKERR), the stop
+  leaves `pc` and `lr` at 0, and `guard` and `mmfar` say where it happened. In the sim the frame landed below the guard both
+  times, and `pc` named the overflowing function.
+- A 64-bit division by zero now stops the controller instead of giving a quiet result, like a 32-bit one.
+- Test fault 1 now records `busfault` instead of a forced `hardfault` (section 11).
+
+**Tests.** Host: `test_fault_traps_logic` (12 cases: the region encodings checked bit by bit against MPU_RASR, the guard
+placement for every 8-byte stack alignment, which guard an address hit, the margin scan) and 3 more in `test_postmortem_logic`
+(`guard=`, no frame after a stacking error). Sim: `sim-stm32/tests/fault_traps.robot` boots a normal image for a minute with no
+handler hit, then one test-fault image (built by `scripts/sim.sh stm32 test` into `.pio/build-faulttest`) with faults 3 to 8,
+each of which stops through its own vector and leaves the expected record (LEDGER L-186). Faults on purpose: test faults 3 to 8
+(section 11). Not yet on the machine: the bench steps are in TASKS T-61.
