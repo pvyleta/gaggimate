@@ -272,12 +272,44 @@ void ControllerSlots::run() {
 
     InfoAnswer state;
     Plan plan;
+    bool reverted = false; // at most one switch back per start
+    while (nextPlan(bundled, state, plan)) {
+        if (plan.kind == PlanKind::Revert && reverted) {
+            note("slot %c still holds the only confirmed build after the switch back: nothing sent", slotName(plan.slot));
+            return;
+        }
+        // From here the controller resets, and its link drops, until the application answers again in followUp().
+        _phase = Phase::Installing;
+        // As upstream's update: the module shows "updating" and starts no process meanwhile (Controller::isReady()).
+        PluginManager *plugins = _controller->getPluginManager();
+        plugins->trigger("ota:update:start", "component", "controller");
+        if (plan.kind == PlanKind::Revert) {
+            reverted = revert(plan.slot, state.slots[plan.slot]);
+            plugins->trigger("ota:update:end");
+            if (!reverted)
+                return;
+            continue; // the confirmed build runs: plan again, and the trial's slot is now the free one
+        }
+        if (plan.kind == PlanKind::Activate) {
+            note("slot %c already holds this build, confirmed: switching to it with no transfer (D8)", slotName(plan.slot));
+            activate(plan.slot, CONTROLLER_IMAGES[plan.slot].md5);
+        } else {
+            send(plan.slot);
+        }
+        plugins->trigger("ota:update:end");
+        followUp(plan.slot); // also after a failure: an END whose answer was lost may still have installed the image
+        return;
+    }
+}
+
+// INFO and planUpdate(), after waiting for Standby if the application has to act. False if there is nothing to send.
+bool ControllerSlots::nextPlan(const uint8_t bundled[SLOT_COUNT][MD5_LEN], InfoAnswer &state, Plan &plan) {
     bool waited = false;
     for (;;) {
         if (!info(state)) {
             note("no answer to INFO: this controller cannot be updated over J1 (no slot build with a stage 2 receiver); "
                  "nothing sent");
-            return;
+            return false;
         }
         plan = planUpdate(state, bundled);
         char running[9] = "-";
@@ -291,16 +323,16 @@ void ControllerSlots::run() {
              CONTROLLER_IMAGES_VERSION);
         if (plan.kind == PlanKind::UpToDate) {
             note("up to date");
-            return;
+            return false;
         }
         if (plan.kind == PlanKind::Rejected) {
             note("slot %c holds this build, rejected (reason %u, %u failed trials): not sent again (D7)", slotName(plan.slot),
                  state.slots[plan.slot].rejectReason, failedTrials(state.slots[plan.slot]));
-            return;
+            return false;
         }
         // Nothing runs while the bootloader waits; the application needs the machine idle (D1).
         if (state.who == WHO_BOOTLOADER || machineIdle())
-            break;
+            return true;
         if (!waited)
             note("waiting for Standby before the update");
         waited = true;
@@ -308,24 +340,35 @@ void ControllerSlots::run() {
             vTaskDelay(pdMS_TO_TICKS(2000));
         // The controller may have changed meanwhile (a restart, another module): ask again.
     }
-
-    // From here the controller resets, and its link drops, until the application answers again in followUp() (T-35).
-    _phase = Phase::Installing;
-    // As upstream's update: the module shows "updating" and starts no process meanwhile (Controller::isReady()).
-    PluginManager *plugins = _controller->getPluginManager();
-    plugins->trigger("ota:update:start", "component", "controller");
-    if (plan.kind == PlanKind::Activate)
-        activate(plan.slot);
-    else
-        send(plan.slot);
-    plugins->trigger("ota:update:end");
-    followUp(plan.slot); // also after a failure: an END whose answer was lost may still have installed the image
 }
 
-bool ControllerSlots::activate(uint8_t slot) {
-    note("slot %c already holds this build, confirmed: switching to it with no transfer (D8)", slotName(slot));
+// PlanKind::Revert: the current build runs on trial and the free slot holds another build, the only confirmed one. A transfer
+// would erase it before the new build had proved itself, and a bootloader before v3 lets it. So switch back to it with no
+// transfer and wait for its application; the trial's slot is then the free one.
+bool ControllerSlots::revert(uint8_t slot, const SlotInfo &target) {
+    note("slot %c runs on trial and slot %c holds the only confirmed build (%s): switching back to it first, so that the "
+         "update never erases it",
+         slotName(static_cast<uint8_t>(1 - slot)), slotName(slot), target.version);
+    if (!activate(slot, target.md5))
+        return false;
+    const unsigned long started = millis();
+    while (millis() - started < FOLLOW_UP_MS) {
+        vTaskDelay(pdMS_TO_TICKS(RESTART_POLL_MS));
+        InfoAnswer state;
+        if (!info(state) || state.who != WHO_APPLICATION)
+            continue; // restarting, or the bootloader is busy
+        if (state.running == slot)
+            return true;
+        note("slot %c runs after the switch back, not slot %c: nothing sent", slotName(state.running), slotName(slot));
+        return false;
+    }
+    note("no application answered within %lu minutes of the switch back: nothing sent", FOLLOW_UP_MS / 60000);
+    return false;
+}
+
+bool ControllerSlots::activate(uint8_t slot, const uint8_t md5[MD5_LEN]) {
     uint8_t request[ACTIVATE_LEN];
-    encodeActivate(slot, CONTROLLER_IMAGES[slot].md5, request);
+    encodeActivate(slot, md5, request);
     Answer answer{};
     // The application resets into the bootloader without an answer; the bootloader answers the retransmit.
     if (!transact(request, sizeof(request), RESPONSE_TIMEOUT_MS, ATTEMPTS, answer)) {
@@ -365,8 +408,12 @@ bool ControllerSlots::send(uint8_t slot) {
         return false;
     }
     if (status(answer.data) != STATUS_OK) {
+        const bool busy = status(answer.data) == STATUS_BAD_STATE && value(answer.data) == REASON_BUSY;
+        const bool lastConfirmed = status(answer.data) == STATUS_BEGIN_FAILED && value(answer.data) == REASON_LAST_CONFIRMED;
         note("BEGIN refused: %s, reason %lu%s", statusName(status(answer.data)), static_cast<unsigned long>(value(answer.data)),
-             status(answer.data) == STATUS_BAD_STATE && value(answer.data) == REASON_BUSY ? " (machine not idle)" : "");
+             busy            ? " (machine not idle)"
+             : lastConfirmed ? " (the free slot holds the only confirmed build)"
+                             : "");
         return false;
     }
     uint32_t offset = 0;

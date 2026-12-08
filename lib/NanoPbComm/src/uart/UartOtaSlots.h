@@ -36,7 +36,8 @@ enum Reason : uint32_t {
     // BAD_STATE from the application to BEGIN or ACTIVATE
     REASON_BUSY = 1, // pump, valve or heater on, or autotune running: the machine is not idle
     // BEGIN_FAILED from the bootloader
-    REASON_SIZE = 1, // size 0, or more than the free slot holds
+    REASON_SIZE = 1,           // size 0, or more than the free slot holds
+    REASON_LAST_CONFIRMED = 2, // the free slot holds the only confirmed image (bootloader v3 on)
     // WRITE_FAILED from the bootloader to DATA
     REASON_NOT_FOR_SLOT = 1, // the first chunk's vector table is not a program for the free slot
     REASON_ERASE = 2,
@@ -223,8 +224,14 @@ enum class PlanKind : uint8_t {
     UpToDate, // the slot that runs (or that the bootloader will start) holds the module's build for it
     Rejected, // the free slot holds the module's build, rejected: never sent again on its own (D7)
     Activate, // the free slot holds the module's build, confirmed: switch to it with no transfer (D8)
+    Revert,   // the free slot holds another build, the only confirmed one, and the current build is on trial: switch back to
+              // the free slot first with ACTIVATE (no transfer), then plan again. Sending would erase the last confirmed build
+              // before the new one had proved itself, and a bootloader before v3 does not refuse that.
     Send,     // send the module's build for the free slot
 };
+
+// Valid, confirmed and not rejected: a build the bootloader can always fall back to.
+inline bool confirmedBuild(const SlotInfo &slot) { return slot.valid && slot.confirmed && !slot.rejected; }
 
 struct Plan {
     PlanKind kind = PlanKind::Send;
@@ -255,7 +262,7 @@ inline Plan planUpdate(const InfoAnswer &info, const uint8_t md5ForSlot[SLOT_COU
             return plan;
         }
     }
-    plan.kind = PlanKind::Send;
+    plan.kind = confirmedBuild(target) && !confirmedBuild(now) ? PlanKind::Revert : PlanKind::Send;
     return plan;
 }
 

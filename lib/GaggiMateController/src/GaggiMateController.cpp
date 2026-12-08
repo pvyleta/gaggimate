@@ -579,20 +579,20 @@ void GaggiMateController::handlePing() {
     }
     lastPingTime = millis();
     ESP_LOGV(LOG_TAG, "Ping received, system is alive");
+#ifdef GM_STM32_SLOTS
+    lastModulePingTime.store(lastPingTime, std::memory_order_relaxed);
+#endif
 }
 
 void GaggiMateController::clearRetainedOutputDemands() { steamRequestedSetpoint = 0.0f; }
 
 #ifdef GM_STM32_SLOTS
 bool GaggiMateController::slotConfirmReady(unsigned long now) const {
-    constexpr unsigned long PING_FRESH_MS = 5000; // the module pings every 2 s while the protocol versions match (F2)
-    const unsigned long lastPing = lastPingTime;
-    if (!_comms.isConnected() || lastPing == 0 || lastPing > now || now - lastPing > PING_FRESH_MS)
-        return false;
-    if (errorState != ERROR_CODE_NONE)
-        return false;
+    constexpr unsigned long PING_FRESH_MS = 5000;  // the module pings every 2 s while the protocol versions match
+    const unsigned long ping = lastModulePingTime.load(std::memory_order_relaxed); // a reconnect sets lastPingTime too
     const float pumpPower = pump != nullptr && pump->getPumpPowerPtr() != nullptr ? *pump->getPumpPowerPtr() : 0.0f;
-    return pumpPower <= 0.0f && (valve == nullptr || !valve->getState());
+    return _comms.isConnected() && errorState == ERROR_CODE_NONE && ping != 0 && ping <= now && now - ping <= PING_FRESH_MS &&
+           pumpPower <= 0.0f && (valve == nullptr || !valve->getState());
 }
 #endif
 
