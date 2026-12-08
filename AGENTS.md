@@ -204,7 +204,9 @@ the main checkout and a new session worktree to `origin/master`, and warns about
 5. Fix or answer every review comment and every failed check, then resolve the thread. **So that review rounds end:**
    from the second round on, push a fix only for correctness, safety, a broken check or a real gap in what the card asks
    for, and put all of a round's fixes into one push. Answer other points (wording, style, nitpicks) in their thread with
-   a one-line reason, then resolve it without pushing, and do not reopen what is resolved.
+   a one-line reason, then resolve it without pushing, and do not reopen what is resolved. Read the review's text too:
+   points outside the changed lines have no thread, and CodeRabbit may approve while they stand. CodeRabbit never approves
+   a pull request that changes `reviews.auto_approvals` in `.coderabbit.yaml`: ask the owner how to merge that one.
    If a suggestion would weaken a safety path, decline it in the thread with the reason. `@coderabbitai review` asks for
    a review that did not start. Never write `@claude` in a comment: from the owner's account it starts the Claude Action.
 6. After the merge, bring the local `master` up: `git -C <main checkout> fetch origin`, then, if the main checkout is

@@ -19,7 +19,7 @@ How they differ from the other lists:
 | [SQ-02](SQ-02-blackpill-update-through-module.md) | Update the BlackPill through the module | done | Stage 3 benched 2026-12-08 (T-32, L-171): the module updates the BlackPill at start | stages 1 and 3 |
 | [SQ-03](SQ-03-controller-log-over-wifi.md) | Controller log and console over Wi-Fi | in progress | Stage 2: bench (flash both boards, read the log over Wi-Fi) | stage 2 |
 | [SQ-05](SQ-05-module-update-over-wifi.md) | Update the module over Wi-Fi | in progress | Stage 3: the module's first update on mains (needs the next release) and the docs. Both boards run `v1.10.0-gaggifree1` since 2026-12-08 (L-179, L-180); module restarts after that power-on: T-57 | stages 2 and 3 |
-| [SQ-06](SQ-06-upstream-grade-code.md) | Code at upstream's bar, through an agentic PR pipeline | in progress | Stage 0: T-38 (fork CI), then T-39 (reviewers and merge gate) | stage 5 (T-54) |
+| [SQ-06](SQ-06-upstream-grade-code.md) | Code at upstream's bar, through an agentic PR pipeline | in progress | Stage 0 done (T-38, T-39). Next: stage 1, T-40 (move the docs) | stage 5 (T-54) |
 | [SQ-07](SQ-07-simulate-the-machine.md) | Simulate the machine on the PC | in progress | Stage 4c: the plant (stages 1 to 3, 4a and 4b done 2026-12-08) | no |
 
 **Status** is one of: `idea` (written up, nothing run), `in progress` (a stage is under way),
