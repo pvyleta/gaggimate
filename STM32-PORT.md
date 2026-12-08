@@ -835,6 +835,14 @@ None of these may change between releases, or an older controller or bootloader 
 
 The bootloader is updated only over the ST-Link, so everything it reads is frozen by definition.
 
+**Guard (T-33).** `test/test_frozen_link` compiles upstream's `UartTransport.cpp` and compares what it sends and accepts with
+recorded bytes: the framing, both keepalives and their timing, the OTA channel, the six requests, the answers, the chunk and
+status values, the baud rate constant, a new command in upstream's list, and the version field in `gaggimate.proto` and
+`.options`. Run it after every upstream merge. A failure is not a reason to update the bytes: either keep the old form in the
+fork, or flash the bootloader and a slot over the ST-Link together with the module's new firmware, and record the new bytes
+in that same commit. It does not check how `GaggiMateClient` opens the port (8N1), or the slot layout and backup registers,
+which are the fork's own and which no merge touches.
+
 ### 13.12 Builds and files
 
 - **`env:stm32-bootloader`** (new). No Arduino: CMSIS and the LL headers only, C++ without exceptions, RTTI or heap. Sources
