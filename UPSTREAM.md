@@ -77,18 +77,15 @@ GM_COMPARE_DIR=/tmp/gm-compare-up bash scripts/ci/compare_images.sh upstream/mas
 - Against `origin/master` it differs only if upstream changed the controller. Then label the pull request
   `stock-binary-changed` and name the upstream commits that did it.
 - Against `upstream/master` it **reports differences even when all is well**: the lines the fork adds to upstream's files
-  move the line numbers that log calls carry. The fork must change nothing else. Check that every differing instruction
-  is a constant load (`movi`, `movi.n`):
+  move the line numbers that log calls carry. Check that nothing else differs:
 
 ```bash
-od=$(ls "$HOME"/.platformio/packages/toolchain-xtensa-esp32s3/bin/*-objdump* | head -1)
-for s in base head; do
-    "$od" -d --no-show-raw-insn /tmp/gm-compare-up/out/$s/controller/firmware.elf | grep -E '^ *[0-9a-f]{8}:' > /tmp/$s.dis
-done
-diff /tmp/base.dis /tmp/head.dis | grep '^[<>]' | awk '{print $1, $3}' | sort | uniq -c
+python scripts/ci/check_upstream_stock.py /tmp/gm-compare-up/out
 ```
 
-  Anything else listed, or a change of image size, is the fork leaking into the stock build: find it before going on.
+  It must end with `0 other differences`. It accepts a changed constant only if it moved by as many lines as its source
+  line did, and no other byte of the image may differ apart from the ELF hash and the checksum. Anything else is the fork
+  leaking into the stock build: find it before going on.
 
 ## 5. The pull request: a merge commit, not a squash
 
