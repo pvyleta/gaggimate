@@ -21,6 +21,7 @@
 //   chip accepts a write. A CPU write to flash while it is locked lands unchecked (the chip ignores it and sets PGSERR).
 // - Fault injection from the monitor, for stage 5's update tests: FailNextErase, FailNextProgram, ResetDuringNextErase.
 // - A reset during an erase leaves the sector partly erased: the share of the erase time that had passed, from the start.
+//   A reset while a word is being programmed leaves that word as it was.
 //
 // What it does not do (stage-3-feasibility.md, G8 and G9): flash reads do not stall during an erase or a program, and there
 // are no wait states. A write while BSY is set is done once the operation ends (the chip stalls the bus until then).
@@ -85,12 +86,17 @@ namespace Antmicro.Renode.Peripherals.MTD
             {
                 InterruptErase();
             }
+            if(program != null)
+            {
+                InterruptProgram();
+            }
             base.Reset();
             controlLock.Reset();
             optionControlLock.Reset();
             generation++;
             busy = false;
             erase = null;
+            program = null;
             UpdateInterception();
         }
 
@@ -168,6 +174,7 @@ namespace Antmicro.Renode.Peripherals.MTD
 
         public long CountNotErased(long offset, long length)
         {
+            CheckRange(offset, length);
             long count = 0;
             for(var at = offset & ~3L; at < offset + length; at += 4)
             {
@@ -182,6 +189,7 @@ namespace Antmicro.Renode.Peripherals.MTD
         // Writes flash directly, as a programmer over SWD would: no lock, no PG, no AND. For setting up a test.
         public void Fill(long offset, long length, uint word)
         {
+            CheckRange(offset, length);
             for(var at = offset & ~3L; at < offset + length; at += 4)
             {
                 flash.WriteDoubleWord(at, word);
@@ -190,6 +198,10 @@ namespace Antmicro.Renode.Peripherals.MTD
 
         public int EraseCount(int sector)
         {
+            if(sector < 0 || sector >= SectorCount)
+            {
+                throw new RecoverableException($"the STM32F411 has sectors 0 to {SectorCount - 1}");
+            }
             return eraseCounts[sector];
         }
 
@@ -282,6 +294,12 @@ namespace Antmicro.Renode.Peripherals.MTD
         private void InterruptErase()
         {
             var e = erase;
+            if(e.ErrorFlags != 0)
+            {
+                // An erase injected to fail with an error flag erases nothing, interrupted or not.
+                this.Log(LogLevel.Info, "reset during the erase of sector {0}, which was set to fail: nothing erased", e.First);
+                return;
+            }
             var done = (Now() - e.Start).Ticks / (double)e.Duration.Ticks;
             done = Math.Max(0, Math.Min(1, done));
             for(var s = e.First; s <= e.Last; s++)
@@ -362,19 +380,40 @@ namespace Antmicro.Renode.Peripherals.MTD
                 this.Log(LogLevel.Debug, "write of 0x{0:X} over 0x{1:X} at 0x{2:X}: flash now holds 0x{3:X}", value, old, offset, result);
             }
 
+            // The new value is visible at once: on the chip a read during programming stalls until it ends and then sees
+            // the new value. What is kept is what a reset in the meantime undoes, and the error the operation ends with.
+            program = new Program { Offset = offset, Width = width, Old = old, ErrorFlags = errorFlags };
             busy = true;
             var op = ++generation;
-            var time = ProgramTime;
-            machine.ScheduleAction(time, _ => { if(op == generation) EndOperation(errorFlags); }, "flash program");
+            machine.ScheduleAction(ProgramTime, _ => { if(op == generation) FinishProgram(); }, "flash program");
             return result;
         }
 
+        private void FinishProgram()
+        {
+            var p = program;
+            program = null;
+            EndOperation(p.ErrorFlags);
+        }
+
+        // A reset while a word is being programmed: the word keeps its old value.
+        private void InterruptProgram()
+        {
+            Write(program.Offset, program.Width, program.Old);
+            this.Log(LogLevel.Info, "reset while the word at 0x{0:X} was being programmed: left as it was", program.Offset);
+        }
+
+        // Ends the operation in progress at once, the same way its scheduled end would.
         private void FinishNow()
         {
             generation++;
             if(erase != null)
             {
                 FinishErase();
+            }
+            else if(program != null)
+            {
+                FinishProgram();
             }
             else
             {
@@ -425,6 +464,33 @@ namespace Antmicro.Renode.Peripherals.MTD
         }
 
         // ---- Helpers -------------------------------------------------------------------------------------------------------
+
+        private void CheckRange(long offset, long length)
+        {
+            if(offset < 0 || offset > flash.Size || length < 0 || length > flash.Size - offset)
+            {
+                throw new RecoverableException($"0x{offset:X} + 0x{length:X} lies outside the flash's 0x{flash.Size:X} bytes");
+            }
+        }
+
+        private void Write(long offset, int width, ulong value)
+        {
+            switch(width)
+            {
+            case 1:
+                flash.WriteByte(offset, (byte)value);
+                break;
+            case 2:
+                flash.WriteWord(offset, (ushort)value);
+                break;
+            case 4:
+                flash.WriteDoubleWord(offset, (uint)value);
+                break;
+            default:
+                flash.WriteQuadWord(offset, value);
+                break;
+            }
+        }
 
         private ulong Read(long offset, int width)
         {
@@ -579,8 +645,9 @@ namespace Antmicro.Renode.Peripherals.MTD
                 .WithFlag(24, out endOfOperationInterruptEnable, name: "EOPIE")
                 .WithFlag(25, out errorInterruptEnable, name: "ERRIE")
                 .WithReservedBits(26, 5)
-                .WithFlag(31, FieldMode.Read | FieldMode.Set, name: "LOCK", valueProviderCallback: _ => controlLock.IsLocked,
-                    changeCallback: (_, value) =>
+                // Writing 1 locks the interface, whatever the bit held before; writing 0 does nothing (only the keys unlock).
+                .WithFlag(31, name: "LOCK", valueProviderCallback: _ => controlLock.IsLocked,
+                    writeCallback: (_, value) =>
                     {
                         if(value)
                         {
@@ -605,8 +672,8 @@ namespace Antmicro.Renode.Peripherals.MTD
                 });
 
             Registers.OptionControl.Define(this, 0x0FFFAAED)
-                .WithFlag(0, FieldMode.Read | FieldMode.Set, name: "OPTLOCK", valueProviderCallback: _ => optionControlLock.IsLocked,
-                    changeCallback: (_, value) =>
+                .WithFlag(0, name: "OPTLOCK", valueProviderCallback: _ => optionControlLock.IsLocked,
+                    writeCallback: (_, value) =>
                     {
                         if(value)
                         {
@@ -662,6 +729,7 @@ namespace Antmicro.Renode.Peripherals.MTD
 
         private bool busy;
         private Erase erase;
+        private Program program;
         private ulong generation;
         private bool intercepting;
         private bool pagesMarked;
@@ -706,6 +774,14 @@ namespace Antmicro.Renode.Peripherals.MTD
             public TimeInterval Duration;
             public uint ErrorFlags;
             public bool LeaveStuckWord;
+        }
+
+        private class Program
+        {
+            public long Offset;
+            public int Width;
+            public ulong Old;
+            public uint ErrorFlags;
         }
 
         private class Fault

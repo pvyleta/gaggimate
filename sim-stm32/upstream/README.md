@@ -13,9 +13,12 @@ pull requests is the owner's call**, as is anything else made public in the fork
 
 - Both patches are against [renode-infrastructure](https://github.com/renode/renode-infrastructure) commit `137582ff`
   (2026-11-22), the sources of Renode 1.17.1. They apply with `git apply` from that repository's root; checked
-  2026-12-08 on a copy of the two files. They were not built inside Renode's own tree: the same code runs here as the
-  load-time models `models/GaggiF411Dma.cs` (the DMA patch, renamed) and `models/GaggiF411Flash.cs` (which goes much
-  further than the sector table), and `scripts/sim.sh stm32 test` passes with them.
+  2026-12-08 on a copy of the two files. Neither was built inside Renode's own tree.
+  - The DMA patch is what runs here: `models/GaggiF411Dma.cs` is the patched file under another class name, and
+    `scripts/sim.sh stm32 test` passes with it.
+  - The flash patch has not been run at all. The sim uses `models/GaggiF411Flash.cs`, a separate model with its own
+    sector table (`SectorOffsets`), not Renode's `Sectors` dictionary that the patch changes. The tests show that the
+    bootloader works with the F411 layout the patch sets, not that the patched file builds or behaves.
 - Licence: the patched files are Renode's, under the MIT licence. Offering the patches means licensing these changes under
   MIT, which the owner decides along with posting them.
 - Before posting, check the manual references in the issue texts against the current reference manuals: this session read

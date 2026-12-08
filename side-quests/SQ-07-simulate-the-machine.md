@@ -210,12 +210,15 @@ Stages 4 and 5 are provisional. Stage 3 rewrites them from what it finds.
     (`sim-stm32/README.md`).
 - **Result 4b (2026-12-08, done, L-181):** BENCH on the PC, no machine, no firmware change. The four gaps an update test
   would hit (stage 3, G1 to G4) are closed by C# models that Renode compiles at load time (`sim-stm32/models/`, each
-  header says what it changes), and each has a Robot suite that drives the real bootloader. `bash scripts/sim.sh stm32
-  test` runs all five suites, 11 tests: all passed, 216 s in all on a quiet PC (boot 59 s, clocks 91 s, DMA 3 s, flash 49 s,
-  reset flags 11 s).
+  header says what it changes), but for one check G1 asked for, left open: the lock check on a CPU write to flash while
+  the interface is locked (below). Each gap has a Robot suite that drives the real bootloader. `bash scripts/sim.sh stm32
+  test` runs six suites, 18 tests: all passed, 165 s on a quiet PC. The sixth, `models.robot`, checks the models' edge
+  cases at register level, added after the pull request's review.
   - **G1 flash** (`GaggiF411Flash.cs`, `flash.robot`): the F411's sector table; BSY for the datasheet's typical times in
     virtual time (x32: 250 ms, 550 ms, 1 s by sector size, 16 us a word); CPU writes checked for PG, PSIZE, the 128-bit
-    row and write protection, AND-only, with the chip's error flags; fault injection from the monitor; a reset during an
+    row and write protection, AND-only, with the chip's error flags, but only while the flash interface is unlocked:
+    **open:** a CPU write while it is locked lands unchecked, where the chip ignores it and sets PGSERR (checking every
+    write made the boot four times slower; the firmware writes flash only with the interface unlocked); fault injection from the monitor; a reset during an
     erase leaves the sector partly erased. The test sends the real slot A image over J1 into a slot full of junk, as the
     module would (BEGIN, 158 DATA chunks, END, from `tests/j1.py`): the bootloader erases sectors 1 to 5 once each, the
     tail past the image reads 0xFF (Renode's stock table left 0x14000-0x1FFFF and 0x30000-0x3FFFF unerased), and the new

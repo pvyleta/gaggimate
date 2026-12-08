@@ -31,6 +31,9 @@ macro reset
     gpioPortC OnGPIO 15 true
 """
 
+# Flash as the ST-Link leaves it after a mass erase: 0xFF wherever no image lies (Renode's memory starts zero-filled), so
+# slot B and the space past each image read as erased, as on the chip.
+flash_controller Fill 0 0x80000 0xFFFFFFFF
 sysbus LoadBinary $boot 0x08000000
 sysbus LoadBinary $slot 0x08004000
 sysbus LoadSymbolsFrom $bootelf

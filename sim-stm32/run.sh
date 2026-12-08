@@ -73,15 +73,18 @@ mkdir -p "$OUT"
 
 # The register descriptions for the system bus (STM32F40x SVD): register names in the log, and reset values for the
 # registers no model covers. Renode's stm32f4.repl downloads it at every load, with no time limit; a stalled download hung a
-# run (2026-12-08), so it is fetched once, checked and kept.
+# run (2026-12-08), so it is fetched once and kept. The copy is checked against the pin at every run, and a download lands
+# under a name of its own and replaces the cached file in one rename, so two first runs at once cannot mix their bytes.
 SVD_URL=https://dl.antmicro.com/projects/renode/svd/STM32F40x.svd.gz
 SVD_SHA256=d71b3e11c870ec83346eb994e98a57c5eacdf0082d2949ed495d7a3828bf41ec
 SVD="$CACHE/STM32F40x.svd.gz"
-if [[ ! -f "$SVD" ]]; then
+svd_ok() { [[ -f "$1" ]] && echo "$SVD_SHA256  $1" | sha256sum -c --quiet - >/dev/null 2>&1; }
+if ! svd_ok "$SVD"; then
     mkdir -p "$CACHE"
-    curl -fsSL --max-time 60 -o "$SVD.tmp" "$SVD_URL" || die "could not download $SVD_URL"
-    echo "$SVD_SHA256  $SVD.tmp" | sha256sum -c --quiet - || die "$SVD_URL does not match its pinned SHA-256"
-    mv "$SVD.tmp" "$SVD"
+    svd_tmp="$(mktemp "$CACHE/STM32F40x.svd.gz.XXXXXX")"
+    curl -fsSL --max-time 60 -o "$svd_tmp" "$SVD_URL" || { rm -f "$svd_tmp"; die "could not download $SVD_URL"; }
+    svd_ok "$svd_tmp" || { rm -f "$svd_tmp"; die "$SVD_URL does not match its pinned SHA-256"; }
+    mv -f "$svd_tmp" "$SVD"
 fi
 
 # Renode on Windows wants Windows paths; cygpath is there in Git Bash. On Linux the paths stay as they are.

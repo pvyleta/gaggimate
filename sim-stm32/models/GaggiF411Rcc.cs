@@ -127,13 +127,16 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             case ClockSource.Hse:
                 return hseOn.Value;
             case ClockSource.Pll:
-                return pllOn.Value && PllClock() > 0;
+                return PllLocked && PllClock() > 0;
             case ClockSource.Hsi:
                 return hsiOn.Value;
             default:
                 return false;
             }
         }
+
+        // The PLL locks only with its input running: PLLRDY stays 0 while PLLSRC's oscillator is off.
+        private bool PllLocked => pllOn.Value && (pllSource.Value ? hseOn.Value : hsiOn.Value);
 
         private static int AhbShift(uint hpre)
         {
@@ -195,7 +198,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                 .WithFlag(19, name: "CSSON")
                 .WithReservedBits(20, 4)
                 .WithFlag(24, out pllOn, name: "PLLON")
-                .WithFlag(25, FieldMode.Read, valueProviderCallback: _ => pllOn.Value, name: "PLLRDY")
+                .WithFlag(25, FieldMode.Read, valueProviderCallback: _ => PllLocked, name: "PLLRDY")
                 .WithFlag(26, out var pllI2sOn, name: "PLLI2SON")
                 .WithFlag(27, FieldMode.Read, valueProviderCallback: _ => pllI2sOn.Value, name: "PLLI2SRDY")
                 .WithReservedBits(28, 4)

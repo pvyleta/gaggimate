@@ -41,6 +41,7 @@ namespace Antmicro.Renode.Peripherals.Timers
             base.Reset();
             counter.Reset();
             unlocked = false;
+            prescaler = 0;
             reload = ResetReload;
             ResetRequest.Unset();
         }
@@ -89,20 +90,22 @@ namespace Antmicro.Renode.Peripherals.Timers
                 }, name: "KEY")
                 .WithReservedBits(16, 16);
 
+            // PR and RLR read back what the watchdog uses: a write while they are locked changes neither.
             Registers.Prescaler.Define(this)
-                .WithValueField(0, 3, writeCallback: (_, value) =>
+                .WithValueField(0, 3, valueProviderCallback: _ => prescaler, writeCallback: (_, value) =>
                 {
                     if(!unlocked)
                     {
                         this.Log(LogLevel.Warning, "IWDG_PR written while locked: ignored");
                         return;
                     }
+                    prescaler = (uint)value;
                     counter.Divider = Math.Min(256ul, 4ul << (int)value);
                 }, name: "PR")
                 .WithReservedBits(3, 29);
 
             Registers.Reload.Define(this, ResetReload)
-                .WithValueField(0, 12, writeCallback: (_, value) =>
+                .WithValueField(0, 12, valueProviderCallback: _ => reload, writeCallback: (_, value) =>
                 {
                     if(!unlocked)
                     {
@@ -120,6 +123,7 @@ namespace Antmicro.Renode.Peripherals.Timers
         }
 
         private bool unlocked;
+        private uint prescaler;
         private uint reload;
 
         private readonly LimitTimer counter;
