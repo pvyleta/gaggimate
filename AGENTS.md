@@ -40,7 +40,7 @@ The code map in CONTRIBUTING.md describes upstream's layout and is still accurat
 - `src/display/drivers/HeadlessDriver.h` has the module's pin flags. `src/display/core/ControllerLog.cpp` serves the
   controller log over Wi-Fi.
 - `test/test_*`: native host tests (Unity) for the port's logic headers.
-- `scripts/bench/`: log readers and other bench tools.
+- `scripts/bench/`: `gm.py` (the live machine over Wi-Fi), log readers and other bench tools.
 - `.github/workflows/fork-ci.yml` and `scripts/ci/`: the fork's CI. `ci-gate` is the job that sums it up.
 
 ## Hard rules
@@ -85,6 +85,8 @@ python -m platformio test -e native -i test_ota_loadtest # host tests; test_ota_
   from another commit's: it builds both at one path with a pinned version and build time. It takes several minutes.
 - Run `scripts/build_webui.sh` (Git Bash) before building a display env. Without it the module serves an empty web UI.
 - Web app, in `web/`: `npm ci`, `npm run build`, `npm run lint:check`, `node --test`.
+- `scripts/bench/gm.py` needs `python -m pip install --user websocket-client` (installed on the owner's PC). Its host
+  tests: `python -m unittest discover -s scripts/bench -p "test_*.py"`.
 - Formatting C/C++ (hard rule 8):
   - Your changed lines: `git add` your files, run `git clang-format`, review, then `git add` again.
     `git clang-format --diff` previews. A new file is formatted whole.
@@ -140,12 +142,20 @@ for one only for what the PC cannot reach (SQ-07).
 - **Work facts out before asking.** Before you ask the owner to inspect hardware or settings, check LEDGER.md, the
   pinned Gaggiuino sources and docs (HANDOVER section 7), the owner's loader issue (LEDGER L-135) and the live machine.
   Ask only for what remains.
-- **Read the live machine at `http://gaggimate.local`.**
-  - `GET /api/status` and `GET /api/settings` (passwords inside, so never repeat them).
-  - Profiles over the WebSocket `/ws`.
-  - Shot history at `/api/history/`. The parsers are in `web/src/pages/ShotHistory/`.
-  - The controller log at `GET /api/controller/log` and `POST /api/controller/console`, or with
-    `scripts/bench/remote_log.py`. This works only once a `GM_REMOTE_LOG` build is flashed on both boards.
+- **Talk to the live machine with `scripts/bench/gm.py`**, not with hand-written curl or WebSocket code. It reaches
+  `http://gaggimate.local` (the module) over Wi-Fi and covers the status, waiting on a condition, modes, brews and
+  flushes, profiles, shot history with decoded samples, settings, the controller log and console, and raw HTTP or
+  WebSocket calls. `gm.py -h` lists the commands, and [scripts/bench/README.md](scripts/bench/README.md) has examples.
+  - Reading (`status`, `watch`, `wait`, `profiles`, `shots`, `shot`, `settings`, `log`) is fine at any time.
+  - Commands that change the machine (`mode`, `brew`, `flush`, `temp`, `autotune`, `set`, `profile save|select|delete`,
+    `shot delete`) run only when the owner asked for them in this session. Those that run the pump or the heater also
+    need the owner to have set the machine up (water, portafilter or cup, drip tray). `brew start` stops the brew
+    after 120 s unless told otherwise. gm.py does what the web UI does and nothing more: the firmware's safety stops
+    stay in charge.
+  - `settings` hides passwords. Use `--show-secrets` only when a task needs a password. Never copy one into the repo
+    or a reply. Set one with `gm.py set wifiPassword=@<file outside the repo>`.
+  - The controller log and console work only with a `GM_REMOTE_LOG` build on both boards. For a log that keeps running
+    through a session, use `scripts/bench/remote_log.py`.
 - **Prefer wireless.** The owner wants checks done over Wi-Fi, not USB. Ask for a cable only when Wi-Fi cannot do it.
 - **Every hands-on step says up front what to connect where**: which cable, which port, and what to unplug. If nothing
   needs connecting, say that.

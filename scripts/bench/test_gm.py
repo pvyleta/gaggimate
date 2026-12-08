@@ -1,0 +1,272 @@
+"""Host tests for gm.py: decoders, conditions, shot files, redaction and the WebSocket request logic.
+
+Run: python -m unittest discover -s scripts/bench -p "test_*.py"
+No machine needed; the WebSocket is replaced by a fake.
+"""
+import json
+import os
+import struct
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import gm  # noqa: E402
+
+
+STATE = {"tp": "evt:status", "m": 1, "p": "Classic", "puid": "abc", "sa": False,
+         "sys": {"s": "ready", "m": "", "c": 0},
+         "warn": [{"k": "water", "l": 2, "a": True}, {"k": "flush", "l": 0, "a": True},
+                  {"k": "descaling", "l": 1, "a": False}],
+         "newKey": 7}
+TELEMETRY = {"tp": "evt:status", "ct": 92.5, "tt": 93, "pr": 0.1, "fl": 0.0, "pw": 0, "hp": 12.5, "lnk": "uart",
+             "process": None}
+
+
+class StatusTests(unittest.TestCase):
+    def test_decode_names_and_unknown_keys(self):
+        status = gm.decode_status({**STATE, **TELEMETRY})
+        self.assertEqual(status["mode"], "brew")
+        self.assertEqual(status["state"], "ready")
+        self.assertEqual(status["temp"], 92.5)
+        self.assertEqual(status["profile_id"], "abc")
+        self.assertIsNone(status["process"])
+        self.assertEqual(status["other"], {"newKey": 7})
+
+    def test_only_shown_warnings(self):
+        self.assertEqual(gm.decode_status(STATE)["warnings"], ["water"])
+
+    def test_process(self):
+        status = gm.decode_status({"process": {"a": 1, "s": "brew", "l": "Extraction", "e": 12000, "u": 0}})
+        self.assertEqual(status["process"], {"active": True, "stage": "brew", "phase": "Extraction",
+                                             "elapsed_ms": 12000, "utility": False})
+
+    def test_summary_drops_capabilities(self):
+        summary = gm.summarize_status(gm.decode_status({**STATE, **TELEMETRY, "cp": True}))
+        self.assertNotIn("has_pressure_sensor", summary)
+        self.assertIn("temp", summary)
+
+    def test_line_with_partial_status(self):
+        self.assertIn("standby/?", gm.line_for({"mode": "standby"}))
+        line = gm.line_for(gm.decode_status({**STATE, **TELEMETRY}))
+        self.assertIn("T=92.5/93C", line)
+        self.assertIn("warn=water", line)
+
+
+class ConditionTests(unittest.TestCase):
+    status = gm.decode_status({**STATE, **TELEMETRY, "process": {"a": 0}})
+
+    def check(self, text):
+        return gm.check_condition(self.status, gm.parse_condition(text))
+
+    def test_numbers(self):
+        self.assertTrue(self.check("temp>=92"))
+        self.assertTrue(self.check("temp < 93"))
+        self.assertFalse(self.check("temp>92.5"))
+        self.assertTrue(self.check("target_temp==93"))
+
+    def test_strings_and_bools(self):
+        self.assertTrue(self.check("state==ready"))
+        self.assertTrue(self.check("mode=BREW"))
+        self.assertTrue(self.check("mode!=steam"))
+        self.assertTrue(self.check("process.active==false"))
+        self.assertTrue(self.check("steam_heater_active==false"))
+
+    def test_missing_field_is_not_met(self):
+        self.assertFalse(self.check("nothing>1"))
+        self.assertTrue(self.check("nothing==null"))
+        self.assertFalse(self.check("state>1"))
+
+    def test_bad_syntax(self):
+        with self.assertRaises(gm.GmError):
+            gm.parse_condition("temp about 92")
+
+
+def index_bytes(entries):
+    header = struct.pack("<IHHII", gm.INDEX_MAGIC, 1, gm.INDEX_ENTRY_SIZE, len(entries), 99) + bytes(gm.INDEX_HEADER_SIZE - 16)
+    body = b""
+    for shot_id, flags, name in entries:
+        entry = struct.pack("<IIIHBB", shot_id, 1765000000, 28500, 361, 4, flags)
+        entry += b"id-" + str(shot_id).encode() + bytes(32 - 3 - len(str(shot_id)))
+        entry += name.encode() + bytes(48 - len(name.encode()))
+        entry += struct.pack("<HHH", 931, 92, 180)
+        body += entry + bytes(gm.INDEX_ENTRY_SIZE - len(entry))
+    return header + body
+
+
+class IndexTests(unittest.TestCase):
+    def test_entries(self):
+        data = index_bytes([(12, gm.SHOT_FLAG_COMPLETED | gm.SHOT_FLAG_HAS_NOTES, "Café"),
+                            (11, gm.SHOT_FLAG_DELETED, "Old")])
+        entries = gm.parse_index(data)
+        self.assertEqual(len(entries), 1)
+        e = entries[0]
+        self.assertEqual((e["id"], e["profile"], e["profile_id"]), (12, "Café", "id-12"))
+        self.assertEqual((e["duration_s"], e["weight"], e["avg_temp"], e["max_pressure"], e["avg_flow"]),
+                         (28.5, 36.1, 93.1, 9.2, 1.8))
+        self.assertTrue(e["completed"] and e["has_notes"])
+        self.assertEqual(len(gm.parse_index(data, include_deleted=True)), 2)
+
+    def test_bad_magic(self):
+        with self.assertRaises(gm.GmError):
+            gm.parse_index(bytes(64))
+
+
+def shot_bytes(version=7, samples=((0, 925, 10, 150, 0), (250, 930, 85, 210, 12), (500, 931, 90, 200, 361)),
+               transitions=((0, 0, 5, "Preinfusion"), (2, 1, 1, "Extraction")), sample_count=None):
+    """A shot file with tick, current temp, current pressure, pump flow and weight (mask bits 0, 2, 4, 5, 9)."""
+    mask = (1 << 0) | (1 << 2) | (1 << 4) | (1 << 5) | (1 << 9)
+    elapsed = version >= 6
+    sample_size = 4 * 2 + (4 if elapsed else 2)
+    header = bytearray(gm.SHOT_HEADER_V5 if version >= 5 else gm.SHOT_HEADER_V4)
+    struct.pack_into("<IBBH", header, 0, gm.SHOT_MAGIC, version, sample_size, len(header))
+    struct.pack_into("<H", header, 8, 250)
+    count = len(samples) if sample_count is None else sample_count
+    struct.pack_into("<IIII", header, 12, mask, count, 500, 1765000000)
+    header[28:28 + 5] = b"prof1"
+    header[60:60 + 7] = b"Classic"
+    struct.pack_into("<H", header, 108, 361)
+    if version >= 5:
+        for i, (index, phase, reason, name) in enumerate(transitions):
+            offset = gm.TRANSITIONS_OFFSET + i * gm.TRANSITION_SIZE
+            struct.pack_into("<HBB", header, offset, index, phase, reason)
+            header[offset + 4:offset + 4 + len(name)] = name.encode()
+        tail = gm.TRANSITIONS_OFFSET + gm.MAX_TRANSITIONS * gm.TRANSITION_SIZE
+        struct.pack_into("<BBH", header, tail, len(transitions), 1, 120)
+    body = b""
+    for t, ct, cp, fl, v in samples:
+        body += struct.pack("<I" if elapsed else "<H", t if elapsed else t // 250)
+        body += struct.pack("<HHhH", ct, cp, fl, v)
+    return bytes(header) + body
+
+
+class ShotTests(unittest.TestCase):
+    def test_v7(self):
+        header, samples = gm.parse_shot(shot_bytes())
+        self.assertEqual((header["profile"], header["profile_id"], header["samples"]), ("Classic", "prof1", 3))
+        self.assertEqual((header["duration_s"], header["weight"], header["exit_reason"]), (0.5, 36.1, "volumetric target"))
+        self.assertFalse(header["incomplete"])
+        self.assertEqual([p["name"] for p in header["phases"]], ["Preinfusion", "Extraction"])
+        self.assertEqual(samples[1], {"time_ms": 250, "temp": 93.0, "pressure": 8.5, "pump_flow": 2.1,
+                                      "weight": 1.2, "phase": "Preinfusion"})
+        self.assertEqual(samples[2]["phase"], "Extraction")
+        stats = gm.shot_stats(samples)
+        self.assertEqual(stats["pressure"]["max"], 9.0)
+
+    def test_v4_ticks(self):
+        header, samples = gm.parse_shot(shot_bytes(version=4))
+        self.assertEqual([s["time_ms"] for s in samples], [0, 250, 500])
+        self.assertEqual(header["phases"], [])
+
+    def test_unfinished_file(self):
+        header, samples = gm.parse_shot(shot_bytes(sample_count=0)[:-3])
+        self.assertTrue(header["incomplete"])
+        self.assertEqual(len(samples), 2)
+
+    def test_wrong_sample_size(self):
+        data = bytearray(shot_bytes())
+        data[5] = 99
+        with self.assertRaises(gm.GmError):
+            gm.parse_shot(bytes(data))
+
+
+class SettingsTests(unittest.TestCase):
+    def test_redact(self):
+        settings = {"wifiSsid": "net", "wifiPassword": "secret", "apPassword": "", "haPassword": "x",
+                    "nested": {"tokenValue": "t"}, "pid": "1,2,3"}
+        out = gm.redact(settings)
+        self.assertEqual(out["wifiPassword"], gm.REDACTED)
+        self.assertEqual(out["apPassword"], "")
+        self.assertEqual(out["nested"]["tokenValue"], gm.REDACTED)
+        self.assertEqual((out["wifiSsid"], out["pid"]), ("net", "1,2,3"))
+        self.assertEqual(gm.redact(settings, show_secrets=True), settings)
+
+    def test_assignments(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "pw.txt")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("hunter2\n")
+            fields = gm.parse_assignments(["targetSteamTemp=145", f"wifiPassword=@{path}", "pid=1=2"])
+        self.assertEqual(fields, {"targetSteamTemp": "145", "wifiPassword": "hunter2", "pid": "1=2"})
+        with self.assertRaises(gm.GmError):
+            gm.parse_assignments(["novalue"])
+
+
+class FakeSocket:
+    """Stands in for websocket-client: queued messages come back from recv; replies are produced by a callback."""
+
+    def __init__(self, messages=(), on_send=None):
+        self.queue = [json.dumps(m) for m in messages]
+        self.sent = []
+        self.on_send = on_send
+
+    def settimeout(self, _timeout):
+        pass
+
+    def send(self, text):
+        message = json.loads(text)
+        self.sent.append(message)
+        if self.on_send:
+            self.queue.extend(json.dumps(m) for m in self.on_send(message))
+
+    def recv(self):
+        import websocket
+
+        if not self.queue:
+            raise websocket.WebSocketTimeoutException("timed out")
+        return self.queue.pop(0)
+
+    def close(self):
+        pass
+
+
+def machine_with(socket):
+    m = gm.Machine("test.invalid", timeout=0.3)
+    m._ws = socket
+    return m
+
+
+class MachineTests(unittest.TestCase):
+    def test_status_waits_for_both_halves(self):
+        m = machine_with(FakeSocket([STATE, {"tp": "evt:other"}, TELEMETRY]))
+        status = m.status()
+        self.assertEqual((status["mode"], status["temp"]), ("brew", 92.5))
+        self.assertEqual(m.events, [{"tp": "evt:other"}])
+
+    def test_status_times_out(self):
+        with self.assertRaises(gm.GmError):
+            machine_with(FakeSocket([STATE])).status()
+
+    def test_request_matches_rid(self):
+        def reply(message):
+            return [{"tp": "res:profiles:load", "rid": "someone-else"},
+                    {"tp": "res:profiles:load", "rid": message["rid"], "profile": {"id": message["id"]}}]
+
+        m = machine_with(FakeSocket(on_send=reply))
+        answer = m.request("req:profiles:load", {"id": "p1"})
+        self.assertEqual(answer["profile"], {"id": "p1"})
+        self.assertEqual(m.events, [{"tp": "res:profiles:load", "rid": "someone-else"}])
+
+    def test_set_mode(self):
+        def reply(message):
+            return [{**STATE, "m": message["mode"]}] if message["tp"] == "req:change-mode" else []
+
+        sock = FakeSocket([{**STATE, "m": 0}, TELEMETRY], on_send=reply)
+        status = gm.set_mode(machine_with(sock), "steam")
+        self.assertEqual(status["mode"], "steam")
+        self.assertEqual(sock.sent, [{"tp": "req:change-mode", "mode": 2}])
+
+    def test_set_mode_refuses_when_not_ready(self):
+        sock = FakeSocket([{**STATE, "sys": {"s": "waiting_controller", "m": "Waiting", "c": 0}}, TELEMETRY])
+        with self.assertRaises(gm.GmError):
+            gm.set_mode(machine_with(sock), "brew")
+        self.assertEqual(sock.sent, [])
+
+    def test_wait_reports_not_met(self):
+        m = machine_with(FakeSocket([STATE, TELEMETRY]))
+        met, _status = m.wait_for([gm.parse_condition("temp>=100")], timeout=0.2)
+        self.assertFalse(met)
+
+
+if __name__ == "__main__":
+    unittest.main()

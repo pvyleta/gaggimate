@@ -1,5 +1,55 @@
 # Bench tools
 
+## gm.py: the live machine over Wi-Fi
+
+`gm.py` reads and drives the machine through the headless module, the same way the web UI does: HTTP for settings,
+shot files and the controller log, and the WebSocket `/ws` for status, profiles, modes and processes. Use it instead
+of writing curl calls or a WebSocket client in a session. It needs `python -m pip install --user websocket-client`
+(installed on the owner's PC). The host is `gaggimate.local`, or `$GM_HOST`, or `--host`. Output is JSON unless a
+command says otherwise. Exit status: 0 done, 1 refused or condition not met, 2 machine not reachable.
+
+```bash
+G="python scripts/bench/gm.py"
+$G status                              # mode, state, temperatures, pressure, flow, process, warnings (--all, --raw)
+$G watch --seconds 300 --jsonl "$TEMP/soak.jsonl"   # one line a second; every snapshot kept in the file
+$G wait "temp>=92" "state==ready" --timeout 900 -v  # exit 0 when all hold, 1 on timeout
+$G profiles                            # id, label, utility, selected; `profile show <id>` for one in full
+$G shots --limit 5                     # recent shots; `shot <id>` gives phases and min/avg/max, --csv FILE the samples
+$G settings targetSteamTemp pid        # passwords redacted; --show-secrets only when a task needs one
+$G log --tail 50                       # controller log (GM_REMOTE_LOG builds); `console S` prints the status dump
+```
+
+Commands that change the machine:
+
+```bash
+$G mode brew                           # standby | brew | steam | water | grind; waits until the mode shows
+$G brew start --profile <id>           # selects, switches to brew, starts, follows, prints the saved shot id
+$G brew start --max-seconds 30         # stops it after 30 s (default 120; 0 = let the profile run on)
+$G brew stop
+$G flush start                         # flush stop ends a hold-to-flush
+$G temp up --steps 2                   # target of the current mode, 1 C a step
+$G set targetSteamTemp=145             # any /api/settings field; prints before and after
+$G set wifiPassword=@/path/outside/repo/pw.txt   # KEY=@file keeps a secret off the command line
+$G profile save my-profile.json        # also select, delete, favorite, unfavorite
+$G autotune --wattage <heater W>       # PID autotune; heats the boiler for minutes
+$G http GET /api/machine-profiles      # any other HTTP call; `ws '{"tp": "req:..."}' --reply` for the WebSocket
+```
+
+Rules (AGENTS.md, Working with the owner):
+
+- Reading is fine at any time. Commands that change the machine run only when the owner asked for them in this
+  session. Those that run the pump or the heater (`mode brew|steam|water`, `brew`, `flush`, `autotune`) also need the
+  owner to have set the machine up: water in the tank, a portafilter and cup for a brew, the drip tray in place.
+- gm.py does what the web UI does and nothing more. The firmware's safety stops (thermal runaway, the 20 s link-loss
+  stop, the brew safety timeout) stay in charge, and gm.py has no firmware update command: flashing stays with
+  PlatformIO (AGENTS.md, Commands).
+- `mode` and `brew start` refuse unless the module reports the machine ready. `brew start` cancels a warning
+  confirmation (for example low water) unless given `--ignore-warnings`.
+- Passwords: `settings` and `set` redact them unless `--show-secrets`. Never copy one into the repo or a reply.
+- Host tests: `python -m unittest discover -s scripts/bench -p "test_*.py"` (no machine needed).
+
+## The other tools
+
 Small tools from the first bench sessions (T-12, T-13, T-20, 2026-12-06), for an agent on the owner's Windows PC with
 the machine on the bench. Python needs `pyserial` (PlatformIO brings it). OpenOCD comes with PlatformIO as
 `%USERPROFILE%\.platformio\packages\tool-openocd` after the first ST-Link upload.

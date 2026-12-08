@@ -278,8 +278,8 @@ Bench (the owner's Windows PC, 2026-12-06):
   flashed only with `-e stm32-bootloader -t upload`. `scripts/bench/slots_read.py` reads both slot headers over SWD.
 - **Since T-35 the module's start-up update goes before the startup mode** (the owner's is Brew): the machine stays in
   Standby until the check has decided, for at most 60 s, then enters Brew (STM32-PORT.md 13.18). The update waits for Standby
-  only if a mode is selected during the check, or if the check takes over 60 s. Then send
-  `{"tp":"req:change-mode","mode":0}` over `ws://gaggimate.local/ws` (what the web UI's Standby button sends).
+  only if a mode is selected during the check, or if the check takes over 60 s. Then run
+  `python scripts/bench/gm.py mode standby` (what the web UI's Standby button sends).
 - **The owner keeps J1 connected** when the module is flashed (four loose wires at the module). That is fine with the
   machine unplugged at the wall (L-167, L-171); unplug the module's USB-C and the ST-Link before mains goes back on.
 - **Plug the BlackPill's USB-C straight into the PC.** Through a USB hub, Windows once failed to
@@ -352,7 +352,7 @@ Bench (the owner's Windows PC, 2026-12-06):
 | `PLAN.md` | Phases with gates, rollback |
 | `TASKS.md` | The agent work queue: one card per session, with the protocol every agent follows |
 | `AT-THE-MACHINE.md` | The owner's checklist for the first sessions at the machine (T-10 to T-12); its status note says what was done |
-| `scripts/bench/` | Bench tools: controller and module log readers, a module reset hold, a log waiter, an SWD output watcher (README inside) |
+| `scripts/bench/` | Bench tools: `gm.py` for the live machine over Wi-Fi (status, modes, brews, shots, settings, log), controller and module log readers, a module reset hold, a log waiter, an SWD output watcher (README inside) |
 | `LEDGER.md` | Facts with sources and status, pin map, risks, decisions, open questions |
 | `RELEASES.md` | How the module finds updates on the fork, the proposed tag scheme (T-02), and how to publish a fork release with `scripts/release_fork.sh` (T-03) |
 | `STM32-PORT.md` | The controller build for the BlackPill: what it took, what is stubbed, run-time risks, review |
