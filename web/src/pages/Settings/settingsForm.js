@@ -29,6 +29,13 @@ export function splitPidString(pidString) {
   return { pid: pidString, kf: '0.000' };
 }
 
+// Puts autotuned gains into a loaded form and leaves its other, possibly unsaved, fields alone. A form that has not
+// loaded stays empty, so that it does not pass for a loaded one.
+export function withAutotunePid(formData, pidString) {
+  if (!pidString || !Object.keys(formData).length) return formData;
+  return { ...formData, ...splitPidString(pidString) };
+}
+
 export function parseAutoWakeupSchedules(autowakeupSchedules) {
   const defaultSchedule = [{ time: '07:00', days: [true, true, true, true, true, true, true] }];
   if (!autowakeupSchedules) {

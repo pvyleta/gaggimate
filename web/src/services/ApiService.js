@@ -139,6 +139,9 @@ export default class ApiService {
       this._onHardwareScale(message);
     } else if (message.tp.startsWith('evt:scale:')) {
       this._onScaleEvent(message);
+    } else if (message.tp === 'evt:autotune-result' && this.state === machine) {
+      // The cache holds the shown machine's settings only, so another machine's result must not reach it.
+      cacheAutotunePid(message.pid);
     }
     for (const listener of listeners) {
       listener(message);
@@ -392,6 +395,12 @@ export const getCachedSettings = () => settingsData;
 export const updateSettingsCache = data => {
   settingsData = data;
   settingsCache = Promise.resolve(data);
+};
+
+// The module saves autotuned gains by itself. A settings page opened later from an old cached copy would show the old
+// gains and write them back on its next save.
+const cacheAutotunePid = pid => {
+  if (settingsData && pid) updateSettingsCache({ ...settingsData, pid });
 };
 
 export const invalidateSettingsCache = () => {

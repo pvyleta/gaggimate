@@ -4,11 +4,12 @@ import { faFileExport } from '@fortawesome/free-solid-svg-icons/faFileExport';
 import { faFileImport } from '@fortawesome/free-solid-svg-icons/faFileImport';
 import { faEllipsisVertical } from '@fortawesome/free-solid-svg-icons/faEllipsisVertical';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
+import { useCallback, useContext, useEffect, useRef, useState } from 'preact/hooks';
 import { useLocation, useRoute } from 'preact-iso';
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import { t } from '@lingui/core/macro';
 import {
+  ApiServiceContext,
   machine,
   prefetchSettings,
   updateSettingsCache,
@@ -67,6 +68,7 @@ import {
   parseAutoWakeupSchedules,
   serializeAutoWakeupSchedules,
   splitPidString,
+  withAutotunePid,
 } from './settingsForm.js';
 
 // Device facts GET /api/settings reports for display only; never saved, exported or imported.
@@ -299,6 +301,16 @@ export function Settings() {
       setAutoWakeupSchedules([{ time: '07:00', days: [true, true, true, true, true, true, true] }]);
     }
   }, [fetchedSettings]);
+
+  // Autotune saves its gains on the module by itself, and saving this form from any tab would write the old ones back.
+  // Listen here, not on the Calibration tab, so that the result is caught after a switch to another tab.
+  const apiService = useContext(ApiServiceContext);
+  useEffect(() => {
+    const listener = apiService.on('evt:autotune-result', msg => {
+      setFormData(prev => withAutotunePid(prev, msg.pid));
+    });
+    return () => apiService.off('evt:autotune-result', listener);
+  }, [apiService]);
 
   useEffect(() => {
     setCurrentTheme(getStoredTheme());
