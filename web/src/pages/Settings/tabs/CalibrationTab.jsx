@@ -28,9 +28,10 @@ export function CalibrationTab({ formData, setField }) {
   const selection = parseProfileSelection(formData.machineProfileSelection);
   const profileWattage = heaterWattageFromSelection(selection, MACHINE_PROFILES);
 
+  // A newly selected profile without a wattage of its own gets the default, not the previous profile's number.
   useEffect(() => {
-    if (profileWattage !== undefined) setAutotuneWattage(profileWattage);
-  }, [profileWattage]);
+    setAutotuneWattage(profileWattage ?? DEFAULT_HEATER_WATTAGE);
+  }, [selection?.id, profileWattage]);
 
   const onStartAutotune = useCallback(() => {
     apiService.send({

@@ -368,9 +368,11 @@ export const updateScaleState = patch => {
 
 let settingsCache = null;
 let settingsData = null;
+let autotuned = null; // The latest autotune result, as { pid }.
 
 export const prefetchSettings = () => {
   if (!settingsCache) {
+    const autotunedBefore = autotuned;
     settingsCache = fetch('/api/settings')
       .then(res => {
         if (!res.ok) {
@@ -379,8 +381,9 @@ export const prefetchSettings = () => {
         return res.json();
       })
       .then(data => {
-        settingsData = data;
-        return data;
+        // A result that arrived while this request was out is newer than its answer.
+        settingsData = autotuned === autotunedBefore ? data : { ...data, ...autotuned };
+        return settingsData;
       })
       .catch(err => {
         settingsCache = null;
@@ -400,7 +403,9 @@ export const updateSettingsCache = data => {
 // The module saves autotuned gains by itself. A settings page opened later from an old cached copy would show the old
 // gains and write them back on its next save.
 const cacheAutotunePid = pid => {
-  if (settingsData && pid) updateSettingsCache({ ...settingsData, pid });
+  if (!pid) return;
+  autotuned = { pid };
+  if (settingsData) updateSettingsCache({ ...settingsData, pid });
 };
 
 export const invalidateSettingsCache = () => {

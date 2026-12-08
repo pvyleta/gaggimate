@@ -305,8 +305,10 @@ export function Settings() {
   // Autotune saves its gains on the module by itself, and saving this form from any tab would write the old ones back.
   // Listen here, not on the Calibration tab, so that the result is caught after a switch to another tab.
   const apiService = useContext(ApiServiceContext);
+  const autotunedRef = useRef(null); // For a save that is already under way when the result arrives.
   useEffect(() => {
     const listener = apiService.on('evt:autotune-result', msg => {
+      if (msg.pid) autotunedRef.current = { pid: msg.pid };
       setFormData(prev => withAutotunePid(prev, msg.pid));
     });
     return () => apiService.off('evt:autotune-result', listener);
@@ -404,6 +406,7 @@ export function Settings() {
       }
       if (smartDoseSaving || submitting) return;
       setSubmitting(true);
+      const autotunedBefore = autotunedRef.current;
       const formDataToSubmit = buildSubmitFormData(
         formData,
         autowakeupSchedules,
@@ -413,6 +416,10 @@ export function Settings() {
 
       try {
         if (!(await confirmProfileApply(formData))) return;
+        // The data to submit was built before that wait, so it may hold gains from before an autotune result.
+        if (autotunedRef.current !== autotunedBefore) {
+          formDataToSubmit.set('pid', autotunedRef.current.pid);
+        }
         let data = await requestSettings({
           method: 'POST',
           body: formDataToSubmit,
