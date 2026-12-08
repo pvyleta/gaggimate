@@ -27,6 +27,8 @@ Updated 2026-12-08 for SQ-07 stage 4a (L-178): the BlackPill sim runs in Renode 
 Updated 2026-12-08 for SQ-07 stage 4b (L-181): the sim's flash, reset flags, watchdog, DMA and clocks now behave like the
 chip's for an update. `stm32 test` runs six suites: five drive the real bootloader, including a whole install over J1, and
 `models.robot` checks the models' edge cases through register accesses from the monitor, not through the firmware.
+Updated 2026-12-08 for T-39 (L-183): changes land only through pull requests, behind a merge gate (section 2, "How
+changes land").
 
 ## 1. In three sentences
 
@@ -41,7 +43,7 @@ LEDGER L-155, L-157). The owner has since run the machine on mains and it works 
 mains tests (T-14) and the SD card (T-21) are deferred.** **Since 2026-12-08 the BlackPill runs bootloader v2 with two
 slots, and the module brings it to the controller build it carries at each start (SQ-02, T-32, L-171): to update the
 controller, build the module after `scripts/build_controller_images.sh` and flash the module over USB (RELEASES.md section 1).
-Both boards run `8edc163`.** **Both boards ran `86e934a` from 2026-12-07: the controller log is read over
+Both boards run the first fork release, `v1.10.0-gaggifree1` (L-180).** **Both boards ran `86e934a` from 2026-12-07: the controller log is read over
 Wi-Fi with no cable (SQ-03), and PID Autotune completes on mains (T-27, L-167). Maintenance continues as in section 5.**
 
 ## 2. State of the repo
@@ -146,15 +148,15 @@ protocol: one card per session. The owner's focus now is maintenance (2026-12-07
    after `scripts/build_controller_images.sh` (RELEASES.md section 1). The ST-Link is for recovery and for the bootloader
    only. Open from the bench: one follow-up note went missing once (not reproduced). **T-34 (SQ-05 stage 1) is done
    (2026-12-08, L-177, dry runs only):** `scripts/release_fork.sh` publishes a release or the `nightly` pre-release with the
-   controller inside the module image; next is SQ-05 stage 2, when the owner asks for the first tag. **T-35** (L-173, STM32-PORT.md 13.18, built and host-tested) makes the module update the controller before
-   it applies the startup mode, and the rejection note count every crash. Its bench is deferred by the owner until SQ-05
-   stage 2 (the first release installed over Wi-Fi); the module on the machine has no T-35 yet. T-37 (proposed) stops the follow-up
+   controller inside the module image; SQ-05 stage 2 followed the same day (L-179). **T-35** (L-173, STM32-PORT.md 13.18, built and host-tested) makes the module update the controller before
+   it applies the startup mode, and the rejection note count every crash. The release on the machine has it, and the update
+   before Brew was seen by log on mains (L-180); the outputs over SWD and the crash-loop note are still unchecked. T-37 (proposed) stops the follow-up
    from keeping a waiting bootloader in update mode.
 4. **Controller log over Wi-Fi** ([SQ-03](side-quests/SQ-03-controller-log-over-wifi.md)) works on the machine since
    2026-12-07 (stage 2, L-167): read it with `scripts/bench/remote_log.py <log>` or `GET http://gaggimate.local/api/controller/log`,
    send `S` with `POST /api/controller/console`. Log checks need no cable while J1 is up. Stage 3 (the module's own log)
    waits for the owner (Q2).
-5. **Code at upstream's bar** ([SQ-06](side-quests/SQ-06-upstream-grade-code.md), opened 2026-12-08): first a PR pipeline on the fork (T-38 CI, done 2026-12-08; T-39 reviewers and merge gate, in progress until its gate proofs and review baselines are recorded), then cleanup cards T-40 to T-54, one session and one PR each, run by an orchestrating session. **Since T-39 every change goes through a PR (D-15).** The owner keeps the benched `8edc163` on the machine until T-54.
+5. **Code at upstream's bar** ([SQ-06](side-quests/SQ-06-upstream-grade-code.md), opened 2026-12-08): first a PR pipeline on the fork (T-38 CI and T-39 reviewers and merge gate, both done 2026-12-08), then cleanup cards T-40 to T-54, one session and one PR each, run by an orchestrating session. **Since T-39 every change goes through a PR (D-15).** Only T-54, the closing bench with the owner, flashes anything. Until then the machine keeps what it runs, which since SQ-05 is `v1.10.0-gaggifree1` (L-180), no longer the `8edc163` the quest planned to keep there.
 6. **Simulating the machine** ([SQ-07](side-quests/SQ-07-simulate-the-machine.md)). Stages 1 to 3 done 2026-12-08:
    the display simulator runs in WSL2 through `scripts/sim.sh` (L-176), AGENTS.md (Testing) makes a test on the PC the
    default, and the real bootloader and controller image run unchanged in Renode (stage 3). Stage 4a done 2026-12-08

@@ -160,8 +160,9 @@ below. A card blocked on the owner says so under the card and in its PR.
 
 - Q1. What does the simulator check, and how is it run? The owner's parallel session on a hardware simulator answers this
   when it lands on `master`.
-- Q2. Can CodeRabbit's approval count as a required approval on the fork? Agents open PRs from the owner's account, so the
-  owner cannot approve their own PRs. T-39 tests this.
+- Q2. Can CodeRabbit's approval count as a required approval on the fork? **Yes** (T-39, 2026-12-08, VERIFIED: GitHub
+  reported `reviewDecision: APPROVED` on PR 5, and PR 4 merged the moment CodeRabbit approved it). The ruleset requires
+  one approval.
 
 ## 7. Log
 
@@ -171,3 +172,23 @@ below. A card blocked on the owner says so under the card and in its PR.
   clang-format would rewrite 12 of the 82 C/C++ files the fork added; 170 lines in 84 files name a private ID; cppcheck
   over the 54 controller-side files the fork added finds 4 high, 5 medium and 21 low. CodeQL's 6 open alerts on `master`
   are all in upstream's files.
+- 2026-12-08: T-39 done (L-183): the merge gate is on and was tried with PRs 4 to 6. **Baselines**, for T-54 to compare
+  against:
+  - SonarQube Cloud, `master` at `7c60946` (VERIFIED, its API): 91,160 lines of code, 169 open issues, duplication 0.8 %,
+    no security hotspots; ratings reliability E, security D, maintainability A. In the files the fork added: 63 issues
+    (1 bug, 26 vulnerabilities, 36 code smells; 1 blocker, 4 critical, 55 major, 3 minor), 33 of them one rule,
+    `cpp:S8417` (an explicit `memory_order_seq_cst`). In upstream files the fork changed: 2 issues (2 bugs; 2 major). In
+    untouched upstream files: 104 (42 bugs, 12 vulnerabilities, 50 code smells; 2 blocker, 1 critical, 75 major,
+    26 minor).
+  - CodeRabbit, chill profile (VERIFIED, its reviews of [PR 13](https://github.com/pvyleta/gaggimate/pull/13),
+    [14](https://github.com/pvyleta/gaggimate/pull/14), [16](https://github.com/pvyleta/gaggimate/pull/16) and
+    [17](https://github.com/pvyleta/gaggimate/pull/17)). One review of the whole fork failed twice while publishing
+    (18 and 25 minutes), and a merge into `master` cancels a review of the standing draft, so the fork's code at `cd20542`
+    was reviewed in four parts, without Markdown. Findings, as critical / major / minor / trivial / nitpick:
+    `ports/` 1 / 4 / 14 / 0 / 4; `lib/`, `src/controller` and the bootloader 0 / 1 / 9 / 1 / 4; display, web, tests and
+    `platformio.ini` 1 / 12 / 12 / 0 / 7; scripts, CI and the BlackPill sim 0 / 15 / 29 / 0 / 7. Total 2 / 32 / 64 / 1 / 22,
+    121 findings. The display part's critical and at least 11 of the majors exist only because a part cannot see the other
+    parts' files. The rest are CodeRabbit's claims, not checked here (T-58). To compare later, split the same way:
+    `ports`; `lib src/controller src/stm32_bootloader`; `src/display web sim test platformio.ini`; `scripts .github
+    sim-stm32 sonar-project.properties .claude .gitignore .gitattributes`; each with `.coderabbit.yaml` and `AGENTS.md`.
+  - Rule 7 of section 4 names `8edc163` on the machine. SQ-05 has since put `v1.10.0-gaggifree1` on both boards (L-180).
