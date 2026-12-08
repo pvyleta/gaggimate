@@ -99,7 +99,7 @@ As of 2026-12-07.
 | T-55 | Refuse an update while a process runs, and go to standby first (SQ-05 Q4, Q6) | agent | none | proposed (2026-12-08) |
 | T-56 | Roll back a module image that does not come up healthy (SQ-05 Q5) | agent, owner at the machine for the bench | T-34 | proposed (2026-12-08) |
 | T-57 | Why the module restarted three times after the first on-mains start of `v1.10.0-gaggifree1` | agent, owner at the machine | none | proposed (2026-12-08, L-180) |
-| T-58 | Triage the serious findings of the first whole-fork review | agent | none | proposed (2026-12-08, T-39) |
+| T-58 | Triage the serious findings of the first whole-fork review | agent | none | done (2026-12-08, L-185) |
 | T-59 | Keep the PC's ccache hook in the repo, with a set-up script | agent | none | proposed (2026-12-08) |
 
 T-01, T-02, T-04, T-09 and T-10 touch different files and can run in parallel. T-04 to T-07
@@ -1292,6 +1292,8 @@ T-39 builds, not through the local ff-only merge.
      - Check a post-mortem after a faulttest image.
      - Check the watchdog mark gaps and stack margins in `[diag]`.
      - Check an update through J1 from slot A to slot B and its confirm after 60 s.
+     - Check bootloader v3 (T-58): the module's log names `bootloader v3`, and an update started while slot B still runs on
+       trial first switches back to slot A (`switching back to it first`), then sends into slot B.
      - Check that the outputs are off over SWD at a stop, as T-13 did.
   3. Record what now runs on the board in HANDOVER section 2 and LEDGER. Set SQ-06 to `done`.
 - **Done when:** every check passes and is recorded.
@@ -1357,7 +1359,7 @@ T-39 builds, not through the local ff-only merge.
 - **Done when:** the reset reason of a module restart reaches the PC over Wi-Fi, and the restarts are explained and either
   fixed or shown not to recur at a later power-on on mains.
 
-### T-58 Triage the serious findings of the first whole-fork review (proposed)
+### T-58 Triage the serious findings of the first whole-fork review (done)
 
 - **Why:** T-39's baseline (SQ-06 section 7). CodeRabbit raised these on the fork's code at `cd20542`: every critical
   and major finding that is not caused by the split into parts, 22 in all. None has been checked, and some may be wrong.
@@ -1387,6 +1389,46 @@ T-39 builds, not through the local ff-only merge.
 - **Do:** check each against the code. Fix what is real, safety paths and the password first, under SQ-06 section 4's
   rules; answer the others here.
 - **Done when:** every item is fixed or answered.
+- **Result (2026-12-08):** done (L-185). 15 findings were real and are fixed, 6 were wrong or had no effect, and 1 is
+  fixed in part, its rest going away with T-60. PRs: [23](https://github.com/pvyleta/gaggimate/pull/23) `gm.py`,
+  [25](https://github.com/pvyleta/gaggimate/pull/25) update safety, [26](https://github.com/pvyleta/gaggimate/pull/26)
+  the module's start-up hold, [27](https://github.com/pvyleta/gaggimate/pull/27) release, CI and sim scripts. Verdicts:
+  - **Update safety.**
+    - Real, fixed (PR 25): an update while the newest image ran on trial could erase the last confirmed slot (the critical
+      finding and its twin on the receiver). STM32-PORT.md 13.10 had accepted that window. The module now switches back
+      to the confirmed build with `ACTIVATE` and sends into the trial's slot (`PlanKind::Revert`); this guards bootloader
+      v2 on the board today. Bootloader v3 also refuses such a `BEGIN` (`REASON_LAST_CONFIRMED`) and then leaves; it
+      reaches the board only with T-54's ST-Link flash.
+    - Real, fixed (PR 25): `slotConfirmReady()` counted a reconnect like a ping. It now uses `lastModulePingTime`, which
+      only a message from the module sets.
+    - Wrong, all three `stm32_slot_image.py` findings: the ST-Link upload is the recovery path and replaces both slots on
+      purpose. It writes sequence 1 and erases the other slot, so that the image just flashed is the one that starts. An
+      upload cut short is repaired by running it again, since it depends on no image on the board. A trial upload
+      (`GM_SLOT_TRIAL=1`) is for watching a confirm or a rejection on the bench; a rejected one leaves the bootloader
+      waiting for the module, which sends its build. `verify_image` passes unchecked only if OpenOCD cannot allocate the
+      image's 160 KB on the PC, and the bootloader checks the image CRC at every boot anyway. Keeping a fallback is the
+      job of the update through the module.
+  - **The module.**
+    - Real, fixed (PR 26): the 60 s limit released a held Brew during an install; the owner's Standby did not cancel a
+      held mode; a drop between `poll()` and `setMode()` was lost.
+    - Wrong in effect, the console route: it reaches `handleSerialCommand()`, whose one command is `S`, a read-only status
+      dump. The module's HTTP API has no authentication by upstream's design, and any client on the LAN can already start
+      a brew or install firmware. A console command that changes anything would need a gate first.
+  - **`gm.py`.** Real, fixed (PR 23): the password in `set`'s comparison; `brew start` over a running process; Ctrl+C
+    during the start; `flush stop` with a timed flush.
+  - **Logging.** Real as a gap in the contract, fixed (PR 25): no interrupt above the kernel's ceiling calls
+    `gm_usb_try_write()`, so nothing could block. The USB and UART interrupts at priority 1 do not log, the fault handlers
+    write RTC registers, and EXTI and the timer run at priorities 6 and 14, which the mask holds off. `gm_usb_log.h` now
+    states the rule.
+  - **Release, build, CI and sim.**
+    - Real, fixed (PR 27): the reset vector check; `--build` with `--build-dir`; the tag read again after the prompt;
+      `compare_images.sh` ending with status 1 on an operational failure; paths with a space in `sim-stm32/run.sh`
+      (refused with a clear message).
+    - Real, fixed in part (PR 27): `--nightly --draft` no longer deletes the public nightly. The rest, keeping the old
+      nightly until a new one is uploaded, goes away with T-60, which removes the nightly mode (owner's decision D-19).
+      Serialising publishers is not needed: the owner is the only one, and upstream's publishing workflows are off.
+    - Wrong, CI jobs that only report: `format`, `doc-refs` and `cppcheck` report only until T-41 and T-42 clear their
+      baselines, and T-54 makes every check blocking. That is SQ-06's plan, not an oversight.
 
 ### T-59 Keep the PC's ccache hook in the repo, with a set-up script (proposed)
 
