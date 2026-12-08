@@ -250,11 +250,11 @@ jobs:
       - uses: ./.github/actions/fork-setup-pio
         with:
           cache-name: sonar
-      - name: Build, then write the compile database
+      # In this order: in a fresh clone the second run wipes .pio/build, and the analysis needs the generated headers.
+      - name: Write the compile database, then build
         run: |
-          python3 -m platformio run -e controller-stm32-blackpill
           python3 -m platformio run -e controller-stm32-blackpill -t compiledb
-          echo "$HOME/.platformio/packages/toolchain-gccarmnoneeabi/bin" >> "$GITHUB_PATH"
+          python3 -m platformio run -e controller-stm32-blackpill
       - uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}

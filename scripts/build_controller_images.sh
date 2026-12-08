@@ -23,9 +23,9 @@ if [[ -n "${PLATFORMIO_BUILD_FLAGS:-}" ]]; then
     exit 1
 fi
 
-for slot in a b; do
-    "$PYTHON" -m platformio run -e "controller-stm32-blackpill-$slot"
-done
+# Both in one run. PlatformIO wipes .pio/build when a run starts and finds new source files, and in a fresh clone the
+# first build creates one (src/version.h): a second run for slot B would delete slot A's image before the copy below.
+"$PYTHON" -m platformio run -e controller-stm32-blackpill-a -e controller-stm32-blackpill-b
 
 mkdir -p "$OUT"
 cp ".pio/build/controller-stm32-blackpill-a/firmware.bin" "$OUT/controller-a.bin"

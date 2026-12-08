@@ -24,12 +24,17 @@ for env in "$@"; do
     "$PYTHON" -m platformio run -e "$env" 2>&1 | tee "$log"
     # Read the size now: the next env's build may wipe .pio/build.
     bytes=$(wc -c <".pio/build/$env/firmware.bin" | tr -d ' ')
-    table+=$'\n'"| $env | $(used Flash "$log") | $(used RAM "$log") | $bytes |"
-    # A build without a framework (the bootloader) has no PlatformIO figures; the linker prints its memory regions.
-    memory=$(grep -A 4 '^Memory region' "$log" || true)
+    flash=$(used Flash "$log")
+    ram=$(used RAM "$log")
+    # PlatformIO's figures are meaningless for a build without a framework (the bootloader). The linker's own report of
+    # its memory regions, "FLASH:  8100 B  16368 B  49.49%", is right.
+    memory=$(grep -A 3 '^Memory region' "$log" || true)
     if [[ -n "$memory" ]]; then
+        flash=$(awk '$1 == "FLASH:" { print $2 ($3 == "B" ? "" : " " $3) }' <<<"$memory")
+        ram=$(awk '$1 == "RAM:" { print $2 ($3 == "B" ? "" : " " $3) }' <<<"$memory")
         regions+=$'\n'"$env, from the linker:"$'\n```\n'"$memory"$'\n```\n'
     fi
+    table+=$'\n'"| $env | $flash | $ram | $bytes |"
 done
 rm -f "$log"
 

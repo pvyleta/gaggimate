@@ -5,7 +5,8 @@ Written by T-02 (2026-12-06); T-03 added section 4, the publishing steps and the
 proposal for the owner.
 
 **Status (2026-12-07):** no tags and no releases (D-14, closes Q-15). Both boards are flashed
-over the ST-Link and USB, and GitHub Actions are turned off on the fork (T-16). **Since 2026-12-08 the BlackPill gets its
+over the ST-Link and USB. GitHub Actions run on the fork since 2026-12-08, with upstream's publishing
+workflows disabled (section 4, T-38). **Since 2026-12-08 the BlackPill gets its
 updates through the module (SQ-02, section 1 below)**: flashing the module over USB is enough. The fork's two
 envs name an untagged build by its commit, `v0.0.0-g<sha>[-dirty]` (L-166). Sections 2 and 4
 are kept for reference in case releases come back.
@@ -151,19 +152,16 @@ No `filesystem.bin`, partition or bootloader assets: the module never downloads 
    unplugged first). To rehearse, flash an older build over USB and update it from the web UI
    on the bench.
 
-### Pushing the tag also starts upstream's workflows on the fork
+### Which workflows run on the fork
 
-Actions are enabled on the fork (`gh api repos/pvyleta/gaggimate/actions/permissions`:
-enabled, all actions allowed; no run so far), and `build.yml` runs on every pushed `v*` tag;
-`ota-testbench.yml` and `check.yml` run on every push. `build.yml` needs the secrets `UPDATE_SERVER_HOST`,
-`UPDATE_SERVER_API_KEY` and `RELEASE_SIGNING_KEY`, which the fork does not have. Its upload
-step posts to `${UPDATE_SERVER_HOST}/api/admin/releases/upload`, so it should fail on an empty
-host, and its `release` job (which would attach upstream's stock images under upstream's asset
-names) needs the build job and is then skipped. This is read from the workflow files, not
-observed. Consequences: expect a red `Build` run on the tag; do not re-run it; if a release of
-that tag shows up that you did not create with the script, delete it and use the script. To
-avoid the runs, disable Actions for the fork in its GitHub settings, or guard the workflow
-jobs (proposed card T-16). Neither is done here; upstream's workflow files are unchanged.
+Actions are on since 2026-12-08 (T-38). Upstream's three publishing workflows, `build.yml` (on
+`v*` tags), `build-nightly.yml` (on pushes to `master`) and `pr-flash.yml` (on pull requests),
+are disabled in the fork's Actions settings (`gh workflow disable`; `gh workflow list --all
+-R pvyleta/gaggimate` shows `disabled_manually`). They need secrets the fork lacks or they
+publish. So a pushed tag starts no publishing job. Do not enable them again without guarding
+them. Upstream's `check.yml` and `ota-testbench.yml` run on every push, and the fork's own
+`fork-ci.yml` on pull requests and on pushes to `master`; both of upstream's files are
+unchanged.
 
 ### What the script checks (`scripts/release_fork.sh --help`)
 

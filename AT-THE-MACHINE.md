@@ -88,5 +88,5 @@ The agent keeps a reader on the log the whole time.
 
 - **Release numbering (Q-15):** closed: no tags, no releases (D-14). Both boards are flashed over
   the ST-Link and USB; builds are named by commit, `v0.0.0-g<sha>` (L-166).
-- **GitHub Actions on the fork (T-16):** turned off for the whole fork on 2026-12-06, so a push
-  starts no workflow. The card stays open until a release is wanted.
+- **GitHub Actions on the fork (T-16):** closed by T-38 on 2026-12-08. Actions are on, and
+  upstream's publishing workflows are disabled (RELEASES.md section 4).
