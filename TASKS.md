@@ -77,7 +77,7 @@ As of 2026-12-07.
 | T-33 | Test that guards the frozen link against upstream merges | agent | T-31 | done (2026-12-08; host-tested, L-170) |
 | T-34 | Release script embeds the controller images; nightly pre-releases (SQ-05 stage 1) | agent | T-32 | done (2026-12-08; dry runs only, nothing tagged or published, L-174, L-177) |
 | T-35 | Controller update before the startup mode; rejection note counts every crash | agent, owner at the machine for the bench | T-32; the bench: SQ-05 | built and host-tested (2026-12-08, L-173); update before Brew seen on mains by log (L-180); outputs over SWD and the crash-loop note not yet checked |
-| T-36 | Zero-cross count at a power-on with mains | agent, owner at the machine | none | proposed (2026-12-08, L-172) |
+| T-36 | Zero-cross count at a power-on with mains | agent, owner at the machine | none | done (2026-12-08; the count works on mains, L-172, L-180) |
 | T-37 | The follow-up's `INFO` must not keep a waiting bootloader in update mode | agent | T-35 | proposed |
 | T-38 | Fork CI and image comparison (SQ-06 stage 0) | agent | none | done (2026-12-08; `ci-gate` green, L-175) |
 | T-39 | Reviewers, merge gate and the new git workflow (SQ-06 stage 0) | agent, owner at the PC | T-38 | done (2026-12-08; the gate is on, L-183) |
@@ -100,6 +100,7 @@ As of 2026-12-07.
 | T-56 | Roll back a module image that does not come up healthy (SQ-05 Q5) | agent, owner at the machine for the bench | T-34 | proposed (2026-12-08) |
 | T-57 | Why the module restarted three times after the first on-mains start of `v1.10.0-gaggifree1` | agent, owner at the machine | none | proposed (2026-12-08, L-180) |
 | T-58 | Triage the serious findings of the first whole-fork review | agent | none | proposed (2026-12-08, T-39) |
+| T-59 | Keep the PC's ccache hook in the repo, with a set-up script | agent | none | proposed (2026-12-08) |
 | T-60 | Test builds as pre-releases, installed by agents over Wi-Fi; no nightly (D-19) | agent | T-34 | open (2026-12-08): code in its pull request; first install on the machine pending |
 
 T-01, T-02, T-04, T-09 and T-10 touch different files and can run in parallel. T-04 to T-07
@@ -900,11 +901,11 @@ request: it is an improvement beyond the drop-in swap. Its stages that change fi
   `scripts/embed_controller_images.py --dir src/display/controllerimages --write`, then the module with the variable unset).
   The ST-Link stays on the PC to read the outputs over SWD. Since the release (L-180) the module on the machine has T-35.
 
-### T-36 Zero-cross count at a power-on with mains (proposed)
+### T-36 Zero-cross count at a power-on with mains
 
-- **Seen on 2026-12-08 evening (L-180):** at a power-on on mains the count read 99 Hz and 100 Hz with `dividing down`,
-  the reading step 2 looks for. By itself it does not show that the 0 Hz boot had no mains. Recording it in L-172 and
-  deciding about the card are left to this card's session.
+- **Result (2026-12-08):** done, with no firmware change and no new bench run. At the power-on on mains recorded in L-180
+  the count read 99 Hz (dividing down to 49 Hz), and 100 Hz (50 Hz) at the next boot: the count works on mains. A boot
+  without mains is the likely cause of the 0 Hz reading, not a proven one. L-172 and R-04 updated.
 
 - **Why:** L-172. At a power-on boot the pump's start-up count logged `Detected ZC frequency: 0Hz`, so PSM kept deciding
   every half-cycle, where Gaggiuino decides every full cycle. The shot in that boot dimmed normally, and that boot may have
@@ -1072,8 +1073,8 @@ T-39 builds, not through the local ff-only merge.
 - **Before starting:** check that no open PR and no running session has unmerged edits to these docs
   (`gh pr list`). If one does, stop and tell the owner.
 - **Do:**
-  1. `git mv` these to `docs/fork/`: HANDOVER, LEDGER, TASKS, PLAN, STM32-PORT, RELEASES, SHELVED, AT-THE-MACHINE and
-     `side-quests/`.
+  1. `git mv` these to `docs/fork/`: HANDOVER, LEDGER, TASKS, PLAN, STM32-PORT, RELEASES, SHELVED, AT-THE-MACHINE,
+     ENVIRONMENT and `side-quests/`.
   2. Fix every link and path to them: about 50 files, found with grep, including `scripts/`, `platformio.ini`, the CI
      patterns and `.coderabbit.yaml`.
   3. AGENTS.md and CLAUDE.md stay at the root and point to the new paths. README.md and CONTRIBUTING.md stay as they are.
@@ -1387,6 +1388,18 @@ T-39 builds, not through the local ff-only merge.
 - **Do:** check each against the code. Fix what is real, safety paths and the password first, under SQ-06 section 4's
   rules; answer the others here.
 - **Done when:** every item is fixed or answered.
+
+### T-59 Keep the PC's ccache hook in the repo, with a set-up script (proposed)
+
+- **Why:** found 2026-12-08 while writing ENVIRONMENT.md. The compiler cache that cuts a module rebuild from about 4
+  minutes to under 1 (ENVIRONMENT.md section 2.7) depends on `%USERPROFILE%\bin\pio_ccache.py`, which exists only on
+  the owner's PC. A new PC cannot set it up from the repo.
+- **Do:** copy the hook into the repo (for example `scripts/dev/pio_ccache.py`, header comment kept), and add a script
+  that sets the two user environment variables and writes `ccache.conf` with `base_dir` set to the checkout's parent
+  folder. It must do nothing when `ccache` is missing, and change no build output: the stock `controller` image stays
+  identical. Point ENVIRONMENT.md section 2.7 at it. Ask the owner before switching the PC from the `~/bin` copy.
+- **Done when:** a fresh worktree on the PC gets cache hits through the repo's hook, and the images are byte for byte
+  the same with and without it.
 
 ### T-60 Test builds as pre-releases, installed by agents over Wi-Fi; no nightly
 
