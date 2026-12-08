@@ -21,7 +21,7 @@ import sys
 ID = re.compile(r"(?<![A-Za-z0-9_-])(?:L-\d{3,4}|(?:T|R|D|Q|SQ)-\d{2,3})(?![A-Za-z0-9_])")
 DEFINITION = re.compile(r"^\s*(?:\|\s*|#+\s+)((?:L-\d{3,4}|(?:T|R|D|Q|SQ)-\d{2,3}))(?![A-Za-z0-9_])")
 SIDE_QUEST_FILE = re.compile(r"(?:^|/)(SQ-\d{2,3})-[^/]*\.md$")
-FENCE = re.compile(r"^\s*(?:```|~~~)")
+FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 SUFFIXES = (
     ".c", ".cpp", ".h", ".hpp", ".s", ".ld", ".proto", ".options", ".py", ".sh", ".tcl", ".ini", ".properties",
     ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".yml", ".yaml",
@@ -39,23 +39,36 @@ def defined_ids(paths):
     for path in paths:
         if not path.lower().endswith(".md"):
             continue
-        name = SIDE_QUEST_FILE.search(path)
-        if name:
-            defined.add(name.group(1))
         try:
             with open(path, "r", encoding="utf-8", errors="replace") as f:
                 lines = f.readlines()
         except OSError:
-            continue  # a tracked link whose target is missing defines nothing
-        fenced = False
+            continue  # a tracked link whose target is missing defines nothing, not even by its name
+        name = SIDE_QUEST_FILE.search(path)
+        if name:
+            defined.add(name.group(1))
+        fence = None  # the opening fence of the code block we are in: an example there is not a definition
         for line in lines:
-            if FENCE.match(line):
-                fenced = not fenced  # an example inside a code block is not a definition
-                continue
-            match = None if fenced else DEFINITION.match(line)
-            if match:
-                defined.add(match.group(1))
+            opening = FENCE.match(line)
+            if fence is None:
+                if opening:
+                    fence = opening.group(1)
+                    continue
+                match = DEFINITION.match(line)
+                if match:
+                    defined.add(match.group(1))
+            elif closes(line, fence):
+                fence = None
     return defined
+
+
+def closes(line, fence):
+    """CommonMark: a closing fence uses the opener's character, at least as many of them, and nothing else."""
+    match = FENCE.match(line)
+    if not match or match.group(2).strip():
+        return False
+    marker = match.group(1)
+    return marker[0] == fence[0] and len(marker) >= len(fence)
 
 
 def source_files(paths):
