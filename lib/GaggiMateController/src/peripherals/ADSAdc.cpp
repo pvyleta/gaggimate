@@ -1,5 +1,11 @@
 #include "ADSAdc.h"
 #include "Wire.h"
+#ifdef GM_PLATFORM_STM32
+#include <gm_task_watchdog.h> // STM32 port: this task marks itself alive for the task watchdog
+#ifdef GM_STM32_DIAG
+#include <gm_diag.h> // STM32 port, T-06: counters for the bring-up diagnostics
+#endif
+#endif
 
 ADSAdc::ADSAdc(uint8_t sda_pin, uint8_t scl_pin, AdcRates rates, SemaphoreHandle_t sharedBusMutex)
     : _sharedBusMutex(sharedBusMutex), _sda_pin(sda_pin), _scl_pin(scl_pin), _rates(rates), taskHandle(nullptr) {}
@@ -15,15 +21,15 @@ void ADSAdc::setup() {
         return;
     }
     Wire1.begin(_sda_pin, _scl_pin, ADC_I2C_CLOCK_HZ);
-    ESP_LOGV(LOG_TAG, "Initializing ADS1115 on SDA: %d, SCL: %d", _sda_pin, _scl_pin);
+    ESP_LOGV(LOG_TAG, "Initializing " GM_ADC_CHIP_NAME " on SDA: %d, SCL: %d", _sda_pin, _scl_pin);
     delay(100);
-    ads = new ADS1115(0x48, &Wire1);
+    ads = new AdsChip(0x48, &Wire1);
     if (!ads->begin()) {
-        ESP_LOGE(LOG_TAG, "Failed to initialize ADS1115");
+        ESP_LOGE(LOG_TAG, "Failed to initialize " GM_ADC_CHIP_NAME);
         return;
     }
     ads->setGain(0);
-    ads->setDataRate(7); // ADS1115 maximum: 860 SPS (~1.16 ms/conversion)
+    ads->setDataRate(ADC_DATA_RATE_CODE); // about 1.1 ms per conversion, see ADSAdc.h
     ads->setMode(1);
     const esp_timer_create_args_t args = {.callback = onTick, .arg = this, .dispatch_method = ESP_TIMER_TASK, .name = "ADSAdc"};
     if (esp_timer_create(&args, &_timer) != ESP_OK) {
@@ -91,6 +97,9 @@ void ADSAdc::loop() {
     // Start the next conversion before delivering the previous sample.
     if (delivered) {
         ++_counts[completedChannel];
+#ifdef GM_STM32_DIAG
+        gm_diag_bump(gm_diag_adc.conversions);
+#endif
         portENTER_CRITICAL(&_mux);
         _value[completedChannel] = reading;
         auto &window = _windows[completedChannel];
@@ -109,6 +118,10 @@ void ADSAdc::loop() {
         ESP_LOGI(LOG_TAG, "SPS ch0=%.1f ch1=%.1f ch2=%.1f ch3=%.1f errors=%lu missed=%lu", _counts[0] / seconds,
                  _counts[1] / seconds, _counts[2] / seconds, _counts[3] / seconds, static_cast<unsigned long>(_errors),
                  static_cast<unsigned long>(_late));
+#ifdef GM_STM32_DIAG
+        gm_diag_bump(gm_diag_adc.stalls, _late);
+        gm_diag_bump(gm_diag_adc.errors, _errors);
+#endif
         for (auto &count : _counts)
             count = 0;
         _errors = _late = 0;
@@ -140,6 +153,12 @@ void ADSAdc::registerCallback(ads_callback_t callback) { _callback = callback; }
     auto *sensor = static_cast<ADSAdc *>(arg);
     while (true) {
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+#ifdef GM_STM32_DIAG
+        gm_diag_adc_woke(sensor->_timer);
+#endif
         sensor->loop();
+#ifdef GM_PLATFORM_STM32
+        gm_task_alive(task_watchdog::TASK_ADC);
+#endif
     }
 }

@@ -4,9 +4,69 @@
 
 GaggiMateController controller(BUILD_GIT_VERSION);
 
+#ifdef GM_PLATFORM_STM32
+#include <gm_postmortem.h>
+#include <gm_task_watchdog.h>
+#ifdef GM_STM32_SLOTS
+#include <gm_slots.h>
+#endif
+#ifdef GM_STM32_DIAG
+#include <gm_diag.h>
+#endif
+
+// STM32duino does not run loop() as a task: start FreeRTOS ourselves and run the controller in one, with the 8 KB stack
+// the ESP32 Arduino loop task has. Everything that uses the kernel (critical sections, tasks, timers) runs after the
+// scheduler starts; before that a vPortEnterCritical() would leave interrupts masked for good.
+static void controllerTask(void *) {
+    // The task watchdog (gm_task_watchdog.h) gives setup() 15 s; the loop's first mark ends start-up, after which the heater,
+    // thermocouple, ADC and pump tasks that setup() created must each have marked within their own timeout.
+    controller.setup();
+    for (;;) {
+        controller.loop();
+        gm_task_alive(task_watchdog::TASK_LOOP);
+#ifdef GM_STM32_SLOTS
+        gm_slots_poll(controller.slotConfirmReady(millis())); // SQ-02: confirm a trial image after 60 s with the module
+#endif
+        gm_log_burst_send(); // T-18: the next lines of a held burst (the `S` dump), as many as the USB queue takes; never waits
+#ifdef GM_STM32_TEST_FAULT
+        gm_test_fault_poll(); // T-12 only: a fault on purpose (gm_postmortem.h); not in a normal build
+#endif
+    }
+}
+
+void setup() {
+    // Outputs off before anything else. After reset these pins float (PA15 is JTDI with a pull-up), and the controller does
+    // not configure them until the end of its 5 s boot grace. The fault paths drive the same list (stm32_failsafe.cpp).
+    for (const GaggiuinoV3Output &out : GAGGIUINO_V3_OUTPUTS) {
+        digitalWrite(out.pin, out.onLevel ? LOW : HIGH);
+        pinMode(out.pin, OUTPUT);
+    }
+    gm_postmortem_boot(); // T-15: take and clear the reset flags and the last stop's record before anything can stop again
+    Serial.begin(115200); // USB CDC on the BlackPill's USB-C port
+    xTaskCreate(controllerTask, "loop", 8192, nullptr, 1, nullptr);
+    gm_task_watchdog_start(); // starts IWatchdog; from here on only the supervisor task reloads it
+    gm_postmortem_start();    // T-15: low-priority task that reports the reset cause and the last stop when a terminal opens
+#ifdef GM_STM32_DIAG
+    gm_diag_start(); // T-06: low-priority task that logs stack, heap, ADC and watchdog numbers; not watched, never waits for USB
+#endif
+    vTaskStartScheduler();
+}
+
+void loop() {} // never reached
+
+#else
+
 void setup() {
     Serial.begin(115200);
     controller.setup();
 }
 
 void loop() { controller.loop(); }
+
+#endif
+
+#if defined(GM_PLATFORM_STM32) && defined(GM_STM32_SLOTS)
+// SQ-02 stage 2 (STM32-PORT.md 13.6): asked by the OTA channel's receiver before it resets into the bootloader. At the end of
+// the file, so that the stock build's lines above keep their numbers in the ELF.
+bool gm_slots_prepare_update() { return controller.slotEnterUpdate(); }
+#endif

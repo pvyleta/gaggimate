@@ -10,6 +10,28 @@
 // Controller side of the UART firmware update (protocol in UartOta.h). Writes straight into the next OTA partition via
 // Update, so a failed transfer leaves the running image untouched. Flash work runs on its own task so the transport
 // keeps pumping keepalives and protocol frames while a sector erases.
+#ifdef GM_PLATFORM_STM32
+// The STM32 build cannot take firmware itself (one flash bank), so this receiver answers from the transport's thread, with no
+// task, queue, buffers or state (about 9 KB of RAM less, STM32-PORT.md section 2): controller-stm32-blackpill refuses every
+// update (UartOtaRefusal.h); the slot builds answer INFO and hand BEGIN and ACTIVATE to the bootloader (SQ-02, UartOtaSlots.h).
+// Both in UartOtaReceiverStm32.cpp; scripts/stm32_sources.py leaves out UartOtaReceiver.cpp, the full receiver, from that build.
+class UartOtaReceiver {
+  public:
+    using StartCallback = std::function<void()>;
+
+    explicit UartOtaReceiver(UartTransport &transport) : _transport(transport) {}
+
+    void begin(); // hook the OTA channel
+
+    bool isUpdating() const { return false; }
+    void onStart(StartCallback) {} // an update never starts here, so the callback would never fire
+
+  private:
+    UartTransport &_transport;
+
+    static constexpr const char *LOG_TAG = "UartOtaReceiver";
+};
+#else
 class UartOtaReceiver {
   public:
     using StartCallback = std::function<void()>;
@@ -55,5 +77,6 @@ class UartOtaReceiver {
 
     static constexpr const char *LOG_TAG = "UartOtaReceiver";
 };
+#endif // GM_PLATFORM_STM32
 
 #endif // NANOPBCOMM_UART_OTA_RECEIVER_H
