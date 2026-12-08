@@ -48,22 +48,17 @@ def defined_ids(paths):
         if name:
             defined.add(name.group(1))
         fence = None  # the opening fence of the code block we are in: an example there is not a definition
-        held = set()  # what would be a definition inside that block
         for line in lines:
-            match = DEFINITION.match(line)
+            opening = FENCE.match(line)
             if fence is None:
-                opening = FENCE.match(line)
                 if opening:
                     fence = opening.group(1)
-                elif match:
+                    continue
+                match = DEFINITION.match(line)
+                if match:
                     defined.add(match.group(1))
             elif closes(line, fence):
-                fence, held = None, set()
-            elif match:
-                held.add(match.group(1))
-        # A fence that never closes was most likely a fence-like line in an example, not a block running to the end:
-        # count what followed it, so a misread line cannot hide real definitions.
-        defined |= held
+                fence = None
     return defined
 
 
