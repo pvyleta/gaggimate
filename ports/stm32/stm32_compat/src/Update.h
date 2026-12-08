@@ -1,0 +1,30 @@
+#pragma once
+// STM32 port: Arduino-ESP32's Update (OTA) stand-in. There is no second flash bank on the F411 and no bootloader here,
+// so every update is refused. Flash the controller over USB DFU or ST-Link instead.
+#include <cstddef>
+#include <cstdint>
+
+#ifndef U_FLASH
+#define U_FLASH 0
+#endif
+
+class UpdateClass {
+  public:
+    bool begin(size_t size = 0, int command = U_FLASH) {
+        (void)size;
+        (void)command;
+        return false;
+    }
+    void setMD5(const char *) {}
+    size_t write(uint8_t *, size_t) { return 0; }
+    bool end(bool evenIfRemaining = false) {
+        (void)evenIfRemaining;
+        return false;
+    }
+    void abort() {}
+    bool isRunning() const { return false; }
+    uint8_t getError() const { return 1; }
+    const char *errorString() const { return "firmware update is not supported on the STM32 build"; }
+};
+
+inline UpdateClass Update;
