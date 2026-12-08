@@ -26,7 +26,8 @@ As of 2026-12-07.
    `ports/stm32`; never push to `upstream`; push to the fork only when the owner asks.
 7. Builds: `python -m platformio run -e <env>` with `PYTHONUTF8=1`. After any firmware change,
    rebuild `controller-stm32-blackpill`, `display-headless-n16r8` and the stock `controller`.
-   Stock `controller` must stay at 735,153 B flash and 61,812 B RAM.
+   Stock `controller` must stay at 735,153 B flash and 61,812 B RAM. Test on the PC first, as
+   [AGENTS.md](AGENTS.md) (Testing) says: the simulator for the module, host tests for the controller.
 8. When **Done when** holds: set the card to `done` with a dated one-line result under it;
    record new facts in LEDGER.md with a status (VERIFIED, DERIVED, UNVERIFIED, BENCH) and
    update the risks and questions the card touches; tick the PLAN.md items; update

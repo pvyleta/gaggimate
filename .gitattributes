@@ -1,2 +1,4 @@
 # Bash scripts the owner runs from Git Bash must stay LF in the working tree, whatever core.autocrlf says.
 scripts/release_fork.sh text eol=lf
+# Run inside WSL by scripts/sim.sh, where bash rejects CRLF (SQ-07).
+scripts/sim.sh text eol=lf

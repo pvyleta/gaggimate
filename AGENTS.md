@@ -59,8 +59,8 @@ The code map in CONTRIBUTING.md describes upstream's layout and is still accurat
 6. **Stay in scope.** Do one card or one side-quest stage per session. Record other work you find as a `proposed` card
    at the end of TASKS.md, a new side quest, or an entry in SHELVED.md. Do not do it, and do not let new ideas grow
    inside the existing docs.
-7. **Say what you actually checked.** "Built" or "host-tested" is not "verified on the machine". Never claim hardware
-   behaviour you have not seen in a log or a reading from the board.
+7. **Say what you actually checked.** "Built", "host-tested" or "sim-tested" is not "verified on the machine". Never
+   claim hardware behaviour you have not seen in a log or a reading from the board.
 8. **Format your C/C++ before every commit, with clang-format and never by hand.** In a file the fork added (such as
    under `ports/stm32/`, `src/stm32_bootloader/` or `src/controller/stm32_*`), format the whole file. In upstream's
    files, format only the lines you changed. Leave files you are not otherwise changing as they are, and leave
@@ -104,6 +104,31 @@ python -m platformio test -e native -i test_ota_loadtest # host tests; test_ota_
   module goes over its own USB port. The owner keeps J1 connected (four loose wires at the module), which is fine while the
   machine is unplugged at the wall; unplug the module's USB-C before mains goes back on. Always pass `--upload-port` (COM3
   on the owner's PC), or PlatformIO may pick the BlackPill's port.
+
+## Testing
+
+Test every new feature on the PC before you report it done. Tests on the machine are slow and need the owner, so ask
+for one only for what the PC cannot reach (SQ-07).
+
+- **Module side: the simulator.** `scripts/sim.sh` runs upstream's `display-sim` (sim/README.md) in WSL2. It builds the
+  real display firmware from your checkout, with a mock controller in place of the BlackPill, and serves the web UI,
+  the `/api/` endpoints and `/ws` on `http://localhost:8080/`. From Git Bash:
+  - `bash scripts/sim.sh run --headless` (start it in the background), then exercise the feature over HTTP and the
+    WebSocket as on the live machine, or in the in-app browser. `bash scripts/sim.sh stop` when done.
+  - `bash scripts/sim.sh shot <file.png>` saves the simulated touchscreen; `status`, `reset` (deletes `sim_data/`) and
+    `build` also exist. Always pass `--headless` to `run`, or a window opens on the owner's screen.
+  - One simulator at a time, on port 8080. Run `status` first. If one runs from another checkout, it belongs to another
+    session: wait for it, don't stop it.
+  - If the sim does not build with your change, fix it inside `sim/` or behind `GAGGIMATE_SIM`, never in the stock envs.
+- **Controller side: host tests.** `python -m platformio test -e native`. Logic you add to a header the tests can
+  include gets a test.
+- **A sim run is enough** for a change to the display firmware's logic or the web UI that the sim builds and that
+  touches nothing in the next item. Report it as "sim-tested" and do not ask for a machine test.
+- **The machine is still needed** for: anything running on the BlackPill; the J1 link and its timing (the sim's mock
+  sits above the transport); fork features the sim does not build (`GM_REMOTE_LOG`, the controller update through the
+  module); pins and drivers (`src/display/drivers/`); Wi-Fi, mDNS, MQTT, HomeKit, BLE scales and OTA; real temperatures
+  and pressures (the mock is not calibrated). Safety paths (thermal-runaway shutoff, link-loss stop, fail-safe,
+  watchdogs) and anything on mains always need the bench setup in PLAN section 3, whatever the sim shows.
 
 ## Working with the owner
 
