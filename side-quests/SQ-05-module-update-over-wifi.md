@@ -282,7 +282,7 @@ releases. Sections 3.3 and 3.4 apply to whichever option is chosen.
 - **Done when:** a release has installed over Wi-Fi, and a LEDGER entry records the stamp, the restart time and the link
   drop.
 
-- **Result (2026-12-08, L-179):** `v1.10.0-gaggifree1` was published and installed on the module over Wi-Fi. The download
+- **Result (2026-12-08, L-179; BENCH, the length of the web UI outage DERIVED):** `v1.10.0-gaggifree1` was published and installed on the module over Wi-Fi. The download
   took 26 s, and the web UI was gone for about 10 s while the module restarted. The owner left the ST-Link off. Without
   it, the BlackPill did not run (the J1 link came up and dropped within a second, again and again), so the module sent it
   nothing, and the link drop during a module restart could not be measured. The owner moved the BlackPill's update to the
@@ -298,7 +298,7 @@ releases. Sections 3.3 and 3.4 apply to whichever option is chosen.
   the release's slot build to the BlackPill over J1 (`8edc163` to `v1.10.0-gaggifree1`), keep the machine in Standby until
   the new build answers (T-35), then apply the startup mode (Brew). The new build is confirmed after 60 s. Record the times,
   the controller's version in the web UI, and whether the 20 s link-loss stop fired.
-- **Result of that first step (2026-12-08 evening, L-180):** done. Brew waited, the slot A build went over in 10 s, the J1
+- **Result of that first step (2026-12-08 evening, L-180; BENCH):** done. Brew waited, the slot A build went over in 10 s, the J1
   link was down 7.5 s, Brew came 26.5 s after the module's start, and the controller confirmed after 63 s. Both boards run
   `v1.10.0-gaggifree1`. The link-loss stop did not fire. The module then restarted three times in its first minute (T-57).
 - **Do:** the first update on mains, with the machine idle and the module's USB-C unplugged. Then make "release and Update

@@ -901,7 +901,8 @@ request: it is an improvement beyond the drop-in swap. Its stages that change fi
 ### T-36 Zero-cross count at a power-on with mains (proposed)
 
 - **Seen on 2026-12-08 evening (L-180):** at a power-on on mains the count read 99 Hz and 100 Hz with `dividing down`,
-  which is step 2's case. Recording it in L-172 and closing the card are left to this card's session.
+  the reading step 2 looks for. By itself it does not show that the 0 Hz boot had no mains. Recording it in L-172 and
+  deciding about the card are left to this card's session.
 
 - **Why:** L-172. At a power-on boot the pump's start-up count logged `Detected ZC frequency: 0Hz`, so PSM kept deciding
   every half-cycle, where Gaggiuino decides every full cycle. The shot in that boot dimmed normally, and that boot may have
@@ -1339,7 +1340,9 @@ T-39 builds, not through the local ff-only merge.
 - **Do:**
   1. Make the cause visible over Wi-Fi first: behind `GM_REMOTE_LOG`, the module writes its own reset reason
      (`esp_reset_reason()`) and, after a panic, the core dump's summary to the controller log at start, like the BlackPill's
-     `[boot]` line. Check that a panic leaves a core dump that `gm.py coredump` can fetch.
+     `[boot]` line. Check that a panic leaves a core dump that `gm.py coredump` can fetch. `remote_log.py` notices a restart
+     only when the log's start moves, so a new boot that has already logged past the reader's old offset loses its first
+     lines, this one among them: give the log a boot identity, or read it from the start again after a restart.
   2. Reproduce: a controller update with a trial, off mains with the ST-Link powering the BlackPill (L-179), or in the
      simulator (SQ-07). Then on mains if needed, with `remote_log.py` running before the power-on.
   3. Fix the cause, or record why it cannot recur.
