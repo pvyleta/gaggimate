@@ -255,6 +255,11 @@ releases. Sections 3.3 and 3.4 apply to whichever option is chosen.
   `build-nightly.yml` does (L-174); test on the host how the module orders builds made after a tag; find out what a pushed
   `v*` tag starts in the fork's Actions; bring RELEASES.md up to date for D-17.
 - **Done when:** T-34's **Done when** holds.
+- **Done (2026-12-08, T-34, L-174, L-177):** dry runs only; nothing was tagged, pushed or published. The release and the
+  nightly mode passed on a throwaway clone with a local tag, and a module built without the controller images is refused.
+  Two things for stage 2: there is no nightly before the first release (an untagged stamp does not order by age, L-174),
+  and a test build such as T-35's crash loop needs its flag in a commit (`platformio.ini`), because
+  `scripts/build_controller_images.sh` and `scripts/release_fork.sh --build` refuse `PLATFORMIO_BUILD_FLAGS`.
 
 ### Stage 2: First release, installed over Wi-Fi off mains
 
@@ -336,3 +341,6 @@ All answered by the owner on 2026-12-08. The answers are in 3.0.
   Q7 (yes). Test builds may go out publicly as pre-releases. Recorded as LEDGER D-17, which replaces D-14. The pre-release
   route through the nightly channel was read from the code (L-174). T-34 becomes stage 1. The idle check and standby
   (Q4, Q6) became T-55 and the rollback (Q5) T-56, both proposed. PLAN section 3 rule 4 was amended.
+- 2026-12-08: stage 1 done (T-34, L-177). `scripts/release_fork.sh` builds the controller's slot builds into the module and
+  checks them, publishes the bootloader and slot A for the ST-Link, and has a nightly mode; the module's ordering of the
+  stamps is host-tested (L-174); upstream's publishing workflows are disabled on the fork. Next: stage 2.

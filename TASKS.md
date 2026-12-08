@@ -75,7 +75,7 @@ As of 2026-12-07.
 | T-31 | Receiver and module side of the update (SQ-02 stage 2) | agent | T-30 | done (2026-12-08; built and host-tested, not flashed, L-169) |
 | T-32 | Bench the update through the module (SQ-02 stage 3) | agent, owner at the machine | T-31 | done (2026-12-08; benched off mains, both boards at `8edc163`, L-171) |
 | T-33 | Test that guards the frozen link against upstream merges | agent | T-31 | done (2026-12-08; host-tested, L-170) |
-| T-34 | Release script embeds the controller images; nightly pre-releases (SQ-05 stage 1) | agent | T-32 | open (releases are back, D-17) |
+| T-34 | Release script embeds the controller images; nightly pre-releases (SQ-05 stage 1) | agent | T-32 | done (2026-12-08; dry runs only, nothing tagged or published, L-174, L-177) |
 | T-35 | Controller update before the startup mode; rejection note counts every crash | agent, owner at the machine for the bench | T-32; the bench: SQ-05 | built and host-tested (2026-12-08, L-173); bench deferred by the owner until SQ-05 stage 2 (the first release installed over Wi-Fi) |
 | T-36 | Zero-cross count at a power-on with mains | agent, owner at the machine | none | proposed (2026-12-08, L-172) |
 | T-37 | The follow-up's `INFO` must not keep a waiting bootloader in update mode | agent | T-35 | proposed |
@@ -834,6 +834,16 @@ request: it is an improvement beyond the drop-in swap. Its stages that change fi
      steps name the Wi-Fi update with USB as the fallback once SQ-05 stage 2 has run.
 - **Done when:** `--dry-run --build` passes on a tagged test tree and refuses a module built without the images; the nightly
   mode's dry run prints a correct `version.txt` and `gh` command; the ordering check is recorded.
+- **Result (2026-12-08):** done, dry runs only; nothing was tagged, pushed or published. `scripts/release_fork.sh` builds the
+  slot builds into the module and checks that the module image holds both byte for byte, stamped like the module; it
+  publishes the bootloader and slot A for the ST-Link instead of the image without the bootloader; `--nightly` replaces the
+  `nightly` pre-release with a `version.txt` after the owner has moved the tag. In a throwaway clone with a local tag,
+  `--dry-run --build v1.10.0-gaggifree1` passed, `--dry-run --build --nightly` one commit later printed `version.txt`
+  `v1.10.0-gaggifree1-1-g10717b6` and the `gh` commands, and a module built without the images was refused (L-177).
+  `scripts/build_controller_images.sh` failed in a fresh tree (PlatformIO wiped slot A before its copy); T-38 fixed it.
+  `test/test_ota_version_order` (11 cases) records the ordering in L-174: no nightly before the first release. A pushed
+  `v*` or `nightly` tag starts only upstream's read-only `check.yml` and `ota-testbench.yml`; upstream's publishing
+  workflows are disabled on the fork (T-38), and the script refuses to run while one is active.
 
 ### T-35 Controller update before the startup mode; rejection note counts every crash
 
