@@ -3,12 +3,15 @@
 Run: python -m unittest discover -s scripts/bench -p "test_*.py"
 No machine needed; the WebSocket is replaced by a fake.
 """
+import contextlib
+import io
 import json
 import os
 import struct
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gm  # noqa: E402
@@ -255,6 +258,146 @@ def machine_with(socket):
     m = gm.Machine("test.invalid", timeout=0.3)
     m._ws = socket
     return m
+
+
+OLD, NEW = "v1.10.0-gaggifree1", "v1.10.0-g1a2b3c4"
+
+
+class FakeModule(gm.Machine):
+    """A module as `update` sees it: versions, modes, progress events and a restart that applies the startup mode."""
+
+    def __init__(self, mode=0, install_by_tag=True, install="ok", process=None, offered=False):
+        super().__init__("test.invalid", timeout=0.2)
+        self.mode, self.install, self.install_by_tag, self.process = mode, install, install_by_tag, process
+        self.display = self.controller = OLD
+        self.offered, self.latest = offered, "1.10.0-gaggifree2"
+        self.pending = None
+        self.sock = FakeSocket(on_send=self.answer)
+        self._ws = self.sock
+        self.sock.queue = [json.dumps(m) for m in self.status_messages()]
+
+    def status_messages(self):
+        return [{**STATE, "m": self.mode}, {**TELEMETRY, "process": self.process}]
+
+    def ota_settings(self):
+        info = {"tp": "res:ota-settings", "displayVersion": self.display, "controllerVersion": self.controller,
+                "channel": "latest", "latestVersion": self.latest, "displayUpdateAvailable": self.offered}
+        if self.install_by_tag:
+            info["installTag"] = True
+        return info
+
+    def answer(self, message):
+        if message["tp"] == "req:ota-settings":
+            return [self.ota_settings()]
+        if message["tp"] == "req:change-mode":
+            self.mode = message["mode"]
+            return self.status_messages()
+        if message["tp"] == "req:ota-start":
+            if self.install == "refused":
+                return [{"tp": "evt:ota-progress", "phase": 5, "progress": 0}]
+            self.pending = message.get("tag") or "v" + self.latest
+            return [{"tp": "evt:ota-progress", "phase": 1, "progress": 50},
+                    {"tp": "evt:ota-progress", "phase": 4, "progress": 0}]
+        return []
+
+    def reset(self):
+        # The restart: the new build comes up, brings the controller along, then applies the startup mode (Brew).
+        self.raw_status, self.events = {}, []
+        if self.pending:
+            self.display = self.pending
+            self.controller = OLD if self.install == "controller_reverted" else self.pending
+            self.pending = None
+            self.mode = 1
+        self.sock.queue = [json.dumps(m) for m in self.status_messages()]
+
+    def sent(self, tp):
+        return [m for m in self.sock.sent if m["tp"] == tp]
+
+
+class UpdateTests(unittest.TestCase):
+    def run_update(self, module, *argv):
+        args = gm.build_parser().parse_args(["update", *argv, "--settle", "0.2", "--wait", "1",
+                                             "--check-timeout", "0.3", "--start-timeout", "0.3"])
+        out = io.StringIO()
+        with mock.patch.object(gm.time, "sleep"), contextlib.redirect_stdout(out), \
+                contextlib.redirect_stderr(io.StringIO()):
+            status = args.run(module, args)
+        return status, json.loads(out.getvalue())
+
+    def test_without_a_tag_it_only_reports(self):
+        module = FakeModule()
+        _status, report = self.run_update(module)
+        self.assertEqual((report["module"], report["installs_by_tag"]), (OLD, True))
+        self.assertEqual(module.sent("req:ota-start"), [])
+        self.assertEqual(module.sent("req:change-mode"), [])
+
+    def test_install_by_tag_ends_in_the_mode_it_found(self):
+        module = FakeModule(mode=0)
+        status, report = self.run_update(module, NEW)
+        self.assertEqual(status, gm.EXIT_OK)
+        self.assertEqual(module.sent("req:ota-start"), [{"tp": "req:ota-start", "cp": "display", "tag": NEW}])
+        self.assertEqual((report["module"], report["controller"], report["mode"]), (NEW, NEW, "standby"))
+        self.assertEqual(module.mode, 0)  # the restart's Brew was undone
+
+    def test_a_brewing_temperature_machine_goes_back_to_brew(self):
+        module = FakeModule(mode=1)
+        _status, report = self.run_update(module, NEW)
+        self.assertEqual(module.sent("req:change-mode")[0]["mode"], 0)  # Standby before the install
+        self.assertEqual((module.mode, report["mode_before"]), (1, "brew"))
+
+    def test_refuses_during_a_process(self):
+        module = FakeModule(mode=1, process={"a": 1, "s": "brew"})
+        with self.assertRaises(gm.GmError):
+            self.run_update(module, NEW)
+        self.assertEqual(module.sent("req:ota-start"), [])
+        self.assertEqual(module.sent("req:change-mode"), [])
+
+    def test_never_sends_a_tag_to_firmware_that_would_ignore_it(self):
+        # Older firmware ignores "tag" and would install the latest release instead.
+        module = FakeModule(install_by_tag=False)
+        with self.assertRaises(gm.GmError):
+            self.run_update(module, NEW)
+        self.assertEqual(module.sent("req:ota-start"), [])
+
+    def test_refuses_a_tag_that_is_not_the_forks(self):
+        for tag in ("v1.10.0", "latest", "v1.10.0-gaggifree1-3-g1a2b3c4", "v1.10.0-g1a2b3c4/x"):
+            module = FakeModule()
+            with self.assertRaises(gm.GmError):
+                self.run_update(module, tag)
+            self.assertEqual(module.sent("req:ota-start"), [])
+
+    def test_a_refused_install_restores_the_mode(self):
+        module = FakeModule(mode=1, install="refused")
+        with self.assertRaises(gm.GmError):
+            self.run_update(module, NEW)
+        self.assertEqual(module.mode, 1)
+
+    def test_reports_a_controller_that_did_not_take_the_build(self):
+        module = FakeModule(install="controller_reverted")
+        with self.assertRaises(gm.GmError) as caught:
+            self.run_update(module, NEW)
+        self.assertIn(OLD, str(caught.exception))
+        self.assertEqual(module.mode, 0)  # left in Standby
+
+    def test_nothing_to_do_when_both_boards_run_it(self):
+        module = FakeModule()
+        module.display = module.controller = NEW
+        _status, report = self.run_update(module, NEW)
+        self.assertFalse(report["changed"])
+        self.assertEqual(module.sent("req:ota-start"), [])
+
+    def test_latest_installs_what_the_module_offers(self):
+        module = FakeModule(install_by_tag=False, offered=True)
+        _status, report = self.run_update(module, "--latest")
+        self.assertEqual(module.sent("req:ota-start"), [{"tp": "req:ota-start", "cp": "display"}])
+        self.assertEqual(report["installed"], "v1.10.0-gaggifree2")
+
+    def test_latest_with_nothing_offered(self):
+        module = FakeModule(mode=1)
+        with self.assertRaises(gm.GmError):
+            self.run_update(module, "--latest")
+        self.assertEqual(module.sent("req:ota-start"), [])
+        self.assertEqual(module.mode, 1)
 
 
 class MachineTests(unittest.TestCase):

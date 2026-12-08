@@ -1,49 +1,47 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Publish the fork's firmware on THIS FORK (the `origin` remote), as a release or as the rolling `nightly` pre-release:
-#   display-headless-n16r8-firmware.bin        the module's image. Its update (web UI or app) downloads this exact name. Since
-#                                              SQ-02 it carries the BlackPill's two slot builds, so it updates both boards.
+# Publish the fork's firmware on THIS FORK (the `origin` remote), as a release or as a test build (a pre-release):
+#   display-headless-n16r8-firmware.bin        the module's image. Its update downloads this exact name. Since SQ-02 it
+#                                              carries the BlackPill's two slot builds, so it updates both boards.
 #   controller-stm32-blackpill-bootloader.bin  the BlackPill's bootloader, for the ST-Link at 0x08000000 (recovery only)
 #   controller-stm32-blackpill-slot-a.bin      slot A, header and image, for the ST-Link at 0x08004000 (recovery only)
-#   version.txt                                nightly only: the build's version stamp, which a module on the nightly
-#                                              channel reads before it downloads anything
 # It builds nothing unless asked (--build), checks that the files really are the clean commit's and carry the version they
 # are published as, and then runs `gh release create` against origin. With --dry-run it prints the commands instead and
-# publishes nothing. It never creates, moves or pushes a tag: it prints the push for the owner.
-# Scheme, reasons and the owner's steps: RELEASES.md. Not for upstream: the target is read from `git remote get-url origin`,
+# publishes nothing. For a release it never creates, moves or pushes a tag. For a test build (--test) it pushes the new
+# tag itself; it never moves one.
+# Scheme, reasons and the steps: RELEASES.md. Not for upstream: the target is read from `git remote get-url origin`,
 # and a target of jniebuhr/gaggimate is refused. scripts/release.sh is upstream's one-off script and is not used here.
 
 usage() {
     cat <<'EOF'
-Usage: scripts/release_fork.sh [options] <tag>       a release, marked latest (the module's default update channel)
-       scripts/release_fork.sh [options] --nightly   the rolling nightly pre-release (the module's nightly channel)
+Usage: scripts/release_fork.sh [options] <tag>    a release, marked latest (what the module's own Update offers)
+       scripts/release_fork.sh [options] --test   a test build of HEAD, published as a pre-release
 
-  <tag>                 v<X>.<Y>.<Z>-gaggifree<N>: upstream's release X.Y.Z, the owner's build N,
+  <tag>                 v<X>.<Y>.<Z>-gaggifree<N>: upstream's release X.Y.Z, the fork's build N,
                         for example v1.10.0-gaggifree1 (RELEASES.md section 2)
-  --nightly             Publish HEAD as the pre-release tagged `nightly`, replacing the one there, with a version.txt that
-                        holds the build's stamp, for example v1.10.0-gaggifree1-3-g1a2b3c4. HEAD must be a build after one
-                        of the fork's release tags: an untagged stamp (v0.0.0-g<sha>) does not order by age.
+  --test                Publish HEAD as the pre-release v<X>.<Y>.<Z>-g<sha7>: upstream's release X.Y.Z (the highest v* tag
+                        merged into HEAD) and the commit. The script pushes that tag to origin itself and asks nothing. A
+                        module installs it only when told to by name: scripts/bench/gm.py update <tag>.
 
-Checks, then stages the assets in out/fork-release/<tag or nightly>/ and runs `gh release create` on origin. Run it from the
-commit to publish with a clean tree, after pushing the tag (a release) or moving `nightly` to HEAD on origin (a nightly):
-the release uses the tag that is already on origin, so no tag is created or moved by this script. Nothing is pushed.
+Checks, then stages the assets in out/fork-release/<tag>/ and runs `gh release create` on origin. Run it from the commit to
+publish with a clean tree. For a release, push its tag first: the release uses the tag that is already on origin.
 
 Options:
-  --dry-run             Run every check, stage the files and print the commands; publish nothing. The tag push still to
-                        do is printed as TODO and does not fail the dry run.
-  --ignore-tag-state    Dry run only. Report as warnings: no such tag, HEAD is not the tag, dirty tree, no fork tag before
-                        a nightly, images not stamped with the version. For looking at the rest before a tag exists.
+  --dry-run             Run every check, stage the files and print the commands; publish and push nothing. A release's tag
+                        push still to do is printed as TODO and does not fail the dry run.
+  --ignore-tag-state    Dry run only. Report as warnings: no such tag, HEAD is not the tag, dirty tree, images not stamped
+                        with the version. For looking at the rest before a tag exists.
   --build               Build first: the web UI, the controller's slot builds (scripts/build_controller_images.sh), then
                         the bootloader and the module. Default: use what is in .pio/build.
   --skip-web            With --build: do not rebuild the web UI; use src/display/webassets/ as it is.
   --build-dir DIR       Where PlatformIO put its output (default .pio/build).
   --notes-file FILE     Release notes (default: a generated text with commit, files and SHA-256).
-  --draft               Create a draft, visible only to the owner until published in the GitHub UI. The module sees no
-                        draft: neither as latest nor as nightly.
+  --draft               Create a draft, visible only to the owner until published in the GitHub UI. The module sees no draft.
+  --yes                 Publish a release without asking to type the tag (for an agent the owner told to publish it).
   -h, --help            This help.
 
-A real run asks you to type the tag (or "nightly") before it publishes, and refuses to run without a terminal.
+Without --yes, a release asks you to type the tag before it publishes, and refuses to run without a terminal.
 EOF
 }
 
@@ -59,14 +57,15 @@ BOOT_ENV="stm32-bootloader"
 DISPLAY_ASSET="display-headless-n16r8-firmware.bin"
 BOOT_ASSET="controller-stm32-blackpill-bootloader.bin"
 SLOT_A_ASSET="controller-stm32-blackpill-slot-a.bin"
-VERSION_ASSET="version.txt"
 UPSTREAM_REPO="jniebuhr/gaggimate"
-NIGHTLY_TAG="nightly"
+# The tags of test builds, as scripts/auto_firmware_version.py excludes them from every other build's version.
+TEST_TAG_GLOB="v*-g[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]"
 IMAGES_DIR="src/display/controllerimages"
 BOOT_SECTOR_BYTES=16384 # sector 0, the bootloader's (STM32-PORT.md 13.3)
 
 TAG=""
-NIGHTLY=0
+TEST=0
+YES=0
 DRY_RUN=0
 IGNORE_TAG_STATE=0
 BUILD=0
@@ -77,7 +76,8 @@ NOTES_FILE=""
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-    --nightly) NIGHTLY=1; shift ;;
+    --test) TEST=1; shift ;;
+    --yes) YES=1; shift ;;
     --dry-run) DRY_RUN=1; shift ;;
     --ignore-tag-state) IGNORE_TAG_STATE=1; shift ;;
     --build) BUILD=1; shift ;;
@@ -106,15 +106,13 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-if [[ $NIGHTLY -eq 1 ]]; then
-    [[ -z "$TAG" ]] || die "--nightly takes no tag: its version is what git describe says about HEAD"
-    RELEASE_TAG="$NIGHTLY_TAG"
+if [[ $TEST -eq 1 ]]; then
+    [[ -z "$TAG" ]] || die "--test takes no tag: it is made from HEAD"
 else
     [[ -n "$TAG" ]] || {
         usage >&2
         exit 1
     }
-    RELEASE_TAG="$TAG"
 fi
 [[ $IGNORE_TAG_STATE -eq 0 || $DRY_RUN -eq 1 ]] || die "--ignore-tag-state is only allowed together with --dry-run"
 [[ $SKIP_WEB -eq 0 || $BUILD -eq 1 ]] || die "--skip-web only makes sense with --build"
@@ -160,8 +158,12 @@ if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then GH_OK=1
 
 # --- 1. what is published, and where (never upstream) ------------------------------------------------------------------
 echo "==> What and where"
-if [[ $NIGHTLY -eq 1 ]]; then
-    ok "nightly: the pre-release tagged $NIGHTLY_TAG, which only a module on the nightly update channel reads"
+if [[ $TEST -eq 1 ]]; then
+    # The highest upstream number among the tags merged into HEAD: a release of the fork carries it in its name, too.
+    BASE="$(git tag --merged HEAD --list 'v*' | sed -n -E 's/^(v[0-9]+\.[0-9]+\.[0-9]+).*/\1/p' | sort -V | tail -n 1)"
+    [[ -n "$BASE" ]] || die "no v* tag is merged into HEAD, so there is no upstream version to name the test build after"
+    TAG="$BASE-g$(git rev-parse HEAD | cut -c1-7)"
+    ok "test build $TAG: upstream $BASE and the commit, to be published as a pre-release"
 else
     # No dot after "gaggifree": the module's version parser splits on dots and would read -gaggifree.1 and -gaggifree.2 as
     # equal.
@@ -193,14 +195,17 @@ else
 fi
 
 # What scripts/auto_firmware_version.py stamps: git describe, or v0.0.0-g<sha> in the fork's envs when no v* tag is reachable.
-DESCRIBE="$(git describe --tags --dirty --match 'v*' 2>/dev/null || true)"
-if [[ -n "$DESCRIBE" ]]; then
-    STAMP="$DESCRIBE"
+# A test build's version is pinned instead (GM_BUILD_VERSION), because its tag is not made locally.
+DESCRIBE="$(git describe --tags --dirty --match 'v*' --exclude "$TEST_TAG_GLOB" 2>/dev/null || true)"
+if [[ $TEST -eq 1 ]]; then
+    STAMP="$TAG"
+    ok "the build is stamped $TAG (GM_BUILD_VERSION)"
 else
-    STAMP="v0.0.0-g$(git describe --always --dirty --abbrev=7 --exclude '*')"
-fi
-
-if [[ $NIGHTLY -eq 0 ]]; then
+    if [[ -n "$DESCRIBE" ]]; then
+        STAMP="$DESCRIBE"
+    else
+        STAMP="v0.0.0-g$(git describe --always --dirty --abbrev=7 --exclude '*')"
+    fi
     TAG_SHA="$(git rev-parse -q --verify "refs/tags/${TAG}^{commit}" || true)"
     if [[ -z "$TAG_SHA" ]]; then
         tagbad "tag $TAG does not exist locally; create it on the commit to release: git tag -a $TAG -m \"$TAG\""
@@ -214,23 +219,6 @@ if [[ $NIGHTLY -eq 0 ]]; then
     else
         tagbad "the build would stamp '$STAMP', not $TAG (git describe --tags --dirty --match 'v*')"
     fi
-    STAMP_WANTED="$TAG"
-else
-    # The module orders a nightly against its own stamp by the commit count after the fork's tag. Without a fork tag the
-    # stamp is v0.0.0-g<sha> (or v<upstream>-<n>-g<sha>), and two such builds order by their hash text, not by age
-    # (test/test_ota_version_order).
-    if [[ "$STAMP" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-gaggifree[1-9][0-9]*-[0-9]+-g[0-9a-f]+$ ]]; then
-        ok "stamp $STAMP: a build after the fork's release ${STAMP%-*-g*}"
-    elif [[ "$STAMP" == *-dirty ]]; then
-        tagbad "stamp $STAMP is dirty: commit first, so the stamp names the commit that is published"
-    elif [[ "$STAMP" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-gaggifree[1-9][0-9]*$ ]]; then
-        tagbad "HEAD is the release $STAMP itself; a nightly is a build after a release (a module on $STAMP would not take it)"
-    elif [[ -z "$DESCRIBE" ]]; then
-        tagbad "stamp $STAMP: no v* tag is reachable, and untagged builds order by hash text, not by age; publish a release first, or build after one"
-    else
-        tagbad "stamp $STAMP: the nearest v* tag is not one of the fork's (v<X>.<Y>.<Z>-gaggifree<N>), and such a build reads below every fork release"
-    fi
-    STAMP_WANTED="$STAMP"
 fi
 
 # --- 3. optional build ----------------------------------------------------------------------------------------------------
@@ -240,6 +228,8 @@ if [[ $BUILD -eq 1 ]]; then
     fi
     # A test-fault build (STM32-PORT.md section 11) or any other extra flag must never ride along into a published image.
     [[ -z "${PLATFORMIO_BUILD_FLAGS:-}" ]] || die "PLATFORMIO_BUILD_FLAGS is set ($PLATFORMIO_BUILD_FLAGS); unset it first"
+    [[ -z "${GM_BUILD_VERSION:-}" ]] || die "GM_BUILD_VERSION is set ($GM_BUILD_VERSION); unset it first"
+    if [[ $TEST -eq 1 ]]; then export GM_BUILD_VERSION="$TAG"; fi
     echo "==> Build"
     PIO=()
     if command -v pio >/dev/null 2>&1; then PIO=(pio)
@@ -326,10 +316,10 @@ else
     else
         bad "image does not hold the asset name $DISPLAY_ASSET (platformio.ini GM_OTA_DISPLAY_FIRMWARE)"
     fi
-    if has_cstr "$DISPLAY_BIN" "$STAMP_WANTED"; then
-        ok "image is stamped with the version $STAMP_WANTED"
+    if has_cstr "$DISPLAY_BIN" "$STAMP"; then
+        ok "image is stamped with the version $STAMP"
     else
-        tagbad "image is not stamped with $STAMP_WANTED (built before the tag, from another commit, dirty, or without tags in the checkout)"
+        tagbad "image is not stamped with $STAMP (built before the tag, from another commit, dirty, or without tags in the checkout)"
     fi
 
     # Since SQ-02 the module carries the controller: a module built without the slot builds only warns, and then never
@@ -342,10 +332,10 @@ else
     else
         ok "${PAIR#embed_controller_images: }"
         IMAGES_VERSION="$(sed -n 's/^static const char \*const CONTROLLER_IMAGES_VERSION = "\(.*\)";$/\1/p' "$IMAGES_HEADER")"
-        if [[ "$IMAGES_VERSION" == "$STAMP_WANTED" ]]; then
-            ok "both slot builds are stamped $STAMP_WANTED"
+        if [[ "$IMAGES_VERSION" == "$STAMP" ]]; then
+            ok "both slot builds are stamped $STAMP"
         else
-            tagbad "the slot builds are stamped '$IMAGES_VERSION', not $STAMP_WANTED"
+            tagbad "the slot builds are stamped '$IMAGES_VERSION', not $STAMP"
         fi
         if [[ "$IMAGE_A" -nt "$DISPLAY_BIN" || "$IMAGE_B" -nt "$DISPLAY_BIN" ]]; then
             bad "$IMAGES_DIR holds slot builds newer than $DISPLAY_BIN: the module was linked before them; build it again"
@@ -440,47 +430,34 @@ remote_sha() {
     [[ -n "$sha" ]] || sha="$(awk 'NR==1 {print $1}' <<<"$refs")"
     echo "$sha"
 }
-if ! REMOTE_SHA="$(remote_sha "$RELEASE_TAG")"; then
+PUSH_TAG=0
+if ! REMOTE_SHA="$(remote_sha "$TAG")"; then
     tagbad "could not read the tags on origin (offline or no access)"
-elif [[ $NIGHTLY -eq 0 ]]; then
-    if [[ -z "$REMOTE_SHA" ]]; then
+elif [[ -z "$REMOTE_SHA" ]]; then
+    if [[ $TEST -eq 1 ]]; then
+        PUSH_TAG=1
+        ok "tag $TAG is not on origin yet: a real run pushes it"
+    else
         todo "tag $TAG is not on origin yet" "git push origin $TAG"
-    elif [[ "$REMOTE_SHA" != "$HEAD_SHA" ]]; then
-        tagbad "tag $TAG on origin points at ${REMOTE_SHA:0:10}, not HEAD ${HEAD_SHA:0:10}"
-    else
-        ok "tag $TAG is on origin at HEAD"
     fi
+elif [[ "$REMOTE_SHA" != "$HEAD_SHA" ]]; then
+    tagbad "tag $TAG on origin points at ${REMOTE_SHA:0:10}, not HEAD ${HEAD_SHA:0:10}"
 else
-    if [[ "$REMOTE_SHA" == "$HEAD_SHA" ]]; then
-        ok "tag $NIGHTLY_TAG is on origin at HEAD"
-    else
-        if [[ -z "$REMOTE_SHA" ]]; then
-            WHERE="is not on origin yet"
-        else
-            WHERE="on origin points at ${REMOTE_SHA:0:10}, not HEAD ${HEAD_SHA:0:10}"
-        fi
-        todo "tag $NIGHTLY_TAG $WHERE" "git push --force origin $HEAD_SHA:refs/tags/$NIGHTLY_TAG"
-    fi
+    ok "tag $TAG is on origin at HEAD"
 fi
 
 EXISTING=""
 if [[ $GH_OK -eq 1 ]]; then
-    EXISTING="$(gh release view "$RELEASE_TAG" --repo "$REPO" --json name --jq .name 2>/dev/null || true)"
-    if [[ $NIGHTLY -eq 0 && -n "$EXISTING" ]]; then
-        bad "$REPO already has a release $TAG ('$EXISTING'); not overwriting it (delete it in GitHub first if that is what you want)"
-    elif [[ $NIGHTLY -eq 1 && -n "$EXISTING" ]]; then
-        ok "replaces the current nightly release '$EXISTING' (its tag stays)"
+    EXISTING="$(gh release view "$TAG" --repo "$REPO" --json name --jq .name 2>/dev/null || true)"
+    if [[ -z "$EXISTING" ]]; then
+        ok "$REPO has no release $TAG yet"
+    elif [[ $TEST -eq 1 && "$REMOTE_SHA" == "$HEAD_SHA" ]]; then
+        # Nothing to do: the same commit under the same name.
+        echo
+        echo "==> $TAG is already published: https://github.com/$REPO/releases/tag/$TAG"
+        exit 0
     else
-        ok "$REPO has no release $RELEASE_TAG yet"
-    fi
-    if [[ $NIGHTLY -eq 1 ]]; then
-        # With immutable releases, the tag of a published release can no longer move: the rolling nightly would be stuck.
-        IMMUTABLE="$(gh api "repos/$REPO/immutable-releases" --jq .enabled 2>/dev/null || echo unknown)"
-        case "$IMMUTABLE" in
-        false) ok "immutable releases are off on $REPO, so the nightly tag can move" ;;
-        true) bad "immutable releases are on for $REPO: a published nightly's tag can never move again. Turn them off (repository settings) to use the rolling nightly" ;;
-        *) warn "could not read whether immutable releases are on for $REPO" ;;
-        esac
+        bad "$REPO already has a release $TAG ('$EXISTING'); not overwriting it (delete it in GitHub first if that is what you want)"
     fi
 elif [[ $DRY_RUN -eq 1 ]]; then
     warn "gh is not installed or not signed in: cannot read the releases on $REPO"
@@ -495,7 +472,7 @@ if [[ $FAILURES -ne 0 ]]; then
 fi
 
 # --- 8. stage the assets and the notes ------------------------------------------------------------------------------------
-STAGE="out/fork-release/$RELEASE_TAG"
+STAGE="out/fork-release/$TAG"
 echo "==> Staging in $STAGE"
 rm -rf "$STAGE"
 mkdir -p "$STAGE"
@@ -503,11 +480,6 @@ cp "$DISPLAY_BIN" "$STAGE/$DISPLAY_ASSET"
 cp "$BOOT_BIN" "$STAGE/$BOOT_ASSET"
 "$PYTHON" scripts/gm_slot_header.py "$IMAGE_A" --slot 0 -o "$STAGE/$SLOT_A_ASSET" | sed 's/^/  /'
 ASSETS=("$DISPLAY_ASSET" "$BOOT_ASSET" "$SLOT_A_ASSET")
-if [[ $NIGHTLY -eq 1 ]]; then
-    printf '%s\n' "$STAMP" >"$STAGE/$VERSION_ASSET"
-    ASSETS+=("$VERSION_ASSET")
-    echo "  $VERSION_ASSET: $STAMP"
-fi
 SUMS="$(cd "$STAGE" && sha256sum "${ASSETS[@]}")"
 echo "$SUMS" | sed 's/^/  /'
 
@@ -516,8 +488,8 @@ if [[ -n "$NOTES_FILE" ]]; then
 else
     NOTES="$STAGE/RELEASE_NOTES.md"
     {
-        if [[ $NIGHTLY -eq 1 ]]; then
-            echo "Nightly build **$STAMP** of the fork, built from commit \`${HEAD_SHA:0:10}\`. A test build: only a module set to the nightly channel in its update settings installs it."
+        if [[ $TEST -eq 1 ]]; then
+            echo "Test build $TAG of the fork, built from commit \`${HEAD_SHA:0:10}\`. Not a release: a module installs it only when told to by name."
         else
             echo "Fork release $TAG, built from commit \`${HEAD_SHA:0:10}\`."
         fi
@@ -527,9 +499,6 @@ else
         echo "| \`$DISPLAY_ASSET\` | The ESP32-S3 N16R8 headless module. Its own update (web UI or app) downloads this file from this fork. It carries the BlackPill's controller ($STAMP) and installs it over J1 at the module's next start. |"
         echo "| \`$BOOT_ASSET\` | The BlackPill's bootloader, for the ST-Link only: write it at 0x08000000. Recovery; never sent over the air. |"
         echo "| \`$SLOT_A_ASSET\` | The BlackPill's controller in slot A (header and image), for the ST-Link only: write it at 0x08004000 and erase sector 6 (0x08040000), as \`pio run -e controller-stm32-blackpill-a -t upload\` does. Recovery; never sent over the air. |"
-        if [[ $NIGHTLY -eq 1 ]]; then
-            echo "| \`$VERSION_ASSET\` | The build's version, which a module on the nightly channel compares with its own. |"
-        fi
         echo
         echo "Experimental. The controller switches a mains heater: read STM32-PORT.md, PLAN.md and RELEASES.md in the repository before flashing."
         echo "Licence: CC BY-NC-SA 4.0, as GaggiMate."
@@ -545,16 +514,16 @@ fi
 # --- 9. the publish commands ------------------------------------------------------------------------------------------------
 FILES=()
 for asset in "${ASSETS[@]}"; do FILES+=("$STAGE/$asset"); done
-DELETE=()
-if [[ $NIGHTLY -eq 1 ]]; then
-    # Without --cleanup-tag: the nightly tag stays where the owner put it.
-    DELETE=(gh release delete "$NIGHTLY_TAG" --repo "$REPO" --yes)
-    CMD=(gh release create "$NIGHTLY_TAG" --repo "$REPO" --verify-tag --title "Nightly $STAMP" --notes-file "$NOTES" --prerelease --latest=false)
+CMD=(gh release create "$TAG" --repo "$REPO" --verify-tag --title "$TAG" --notes-file "$NOTES")
+if [[ $TEST -eq 1 ]]; then
+    CMD+=(--prerelease --latest=false)
     [[ $DRAFT -eq 0 ]] || CMD+=(--draft)
+elif [[ $DRAFT -eq 1 ]]; then
+    CMD+=(--draft)
 else
-    CMD=(gh release create "$TAG" --repo "$REPO" --verify-tag --title "$TAG" --notes-file "$NOTES")
-    if [[ $DRAFT -eq 1 ]]; then CMD+=(--draft); else CMD+=(--latest); fi
+    CMD+=(--latest)
 fi
+PUSH=(git push origin "$HEAD_SHA:refs/tags/$TAG")
 CMD+=("${FILES[@]}")
 
 print_cmd() {
@@ -567,34 +536,27 @@ echo
 if [[ $DRY_RUN -eq 1 ]]; then
     echo "==> DRY RUN: nothing is published. Warnings: $WARNINGS."
     if [[ ${#TODOS[@]} -gt 0 ]]; then
-        echo "Before the real run, the owner pushes (this script never does):"
+        echo "Before the real run, push the tag (this script does not push a release's tag):"
         for t in "${TODOS[@]}"; do echo "  $t"; done
     fi
     echo "The commands a real run would execute:"
-    if [[ $NIGHTLY -eq 1 ]]; then
-        if [[ -n "$EXISTING" ]]; then
-            print_cmd "${DELETE[@]}"
-        else
-            echo "  (only if a nightly release exists by then)"
-            print_cmd "${DELETE[@]}"
-        fi
-    fi
+    if [[ $PUSH_TAG -eq 1 ]]; then print_cmd "${PUSH[@]}"; fi
     print_cmd "${CMD[@]}"
     exit 0
 fi
 
-[[ -t 0 ]] || die "a real run needs a terminal to ask for confirmation"
-if [[ $NIGHTLY -eq 1 ]]; then
-    echo "About to replace the nightly pre-release on https://github.com/$REPO with $STAMP${EXISTING:+ (now: '$EXISTING')}$([[ $DRAFT -eq 1 ]] && echo ', as a draft')."
-    [[ -z "$EXISTING" ]] || print_cmd "${DELETE[@]}"
-else
+if [[ $TEST -eq 0 && $YES -eq 0 ]]; then
+    [[ -t 0 ]] || die "a release needs a terminal to ask for confirmation, or --yes"
     echo "About to create release $TAG on https://github.com/$REPO ($([[ $DRAFT -eq 1 ]] && echo draft || echo 'public, marked latest'))."
+    print_cmd "${CMD[@]}"
+    read -r -p "Type '$TAG' to publish, anything else cancels: " ANSWER
+    [[ "$ANSWER" == "$TAG" ]] || die "cancelled"
 fi
-print_cmd "${CMD[@]}"
-read -r -p "Type '$RELEASE_TAG' to publish, anything else cancels: " ANSWER
-[[ "$ANSWER" == "$RELEASE_TAG" ]] || die "cancelled"
-if [[ $NIGHTLY -eq 1 && -n "$EXISTING" ]]; then
-    "${DELETE[@]}"
+if [[ $PUSH_TAG -eq 1 ]]; then
+    "${PUSH[@]}"
 fi
 "${CMD[@]}"
-echo "==> Done: https://github.com/$REPO/releases/tag/$RELEASE_TAG"
+echo "==> Done: https://github.com/$REPO/releases/tag/$TAG"
+if [[ $TEST -eq 1 ]]; then
+    echo "Install it on the module: python scripts/bench/gm.py update $TAG"
+fi

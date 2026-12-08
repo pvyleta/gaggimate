@@ -14,6 +14,7 @@ controller log, and the WebSocket /ws for status, profiles, modes and processes.
     python scripts/bench/gm.py settings                  passwords redacted unless --show-secrets
     python scripts/bench/gm.py set targetSteamTemp=145   any /api/settings field; KEY=@file reads the value from a file
     python scripts/bench/gm.py log --follow              controller log (GM_REMOTE_LOG builds); `console S` sends a command
+    python scripts/bench/gm.py update                    the versions of both boards; `update <tag>` installs that release
 
 Run `gm.py -h` or `gm.py <command> -h` for the rest. The host is gaggimate.local, or $GM_HOST, or --host.
 Output is JSON unless a command says otherwise. Exit status: 0 done, 1 refused or not met, 2 machine not reachable.
@@ -45,6 +46,13 @@ MODES = {"standby": 0, "brew": 1, "steam": 2, "water": 3, "grind": 4}
 MODE_NAMES = {v: k for k, v in MODES.items()}
 
 EXIT_OK, EXIT_FAIL, EXIT_UNREACHABLE = 0, 1, 2
+
+# The fork's release tags (RELEASES.md section 2), as the module accepts them: a test build, or a release.
+RELEASE_TAG = re.compile(r"v\d+\.\d+\.\d+-(g[0-9a-f]{7}|gaggifree[1-9]\d*)")
+# The module's update phases (lib/OTA/src/GitHubOTA.h).
+OTA_PHASE_FINISHED, OTA_PHASE_FAILED = 4, 5
+# The controller's version crosses J1 in 24 bytes, so the module reports at most this much of it.
+CONTROLLER_VERSION_CHARS = 23
 
 # Settings fields whose values are secrets (Wi-Fi, access point and Home Assistant passwords).
 SECRET_KEY = re.compile(r"pass|secret|token|psk", re.IGNORECASE)
@@ -494,6 +502,13 @@ class Machine:
             except (OSError, websocket.WebSocketException) as e:
                 raise GmError(f"cannot open the WebSocket on {self.host}: {e}", EXIT_UNREACHABLE) from None
         return self._ws
+
+    def reset(self):
+        """Forget the connection and what it told us, for a module that restarts."""
+        self.close()
+        self._address = None
+        self.raw_status = {}
+        self.events = []
 
     def close(self):
         if self._ws is not None:
@@ -1026,6 +1041,154 @@ def cmd_ws(m, args):
     return EXIT_OK
 
 
+def ota_info(m, accept=lambda info: True, timeout=None):
+    """Ask for the module's res:ota-settings (versions, what it can do) and return the first one that `accept` takes."""
+    m.send({"tp": "req:ota-settings"})
+    deadline = time.monotonic() + (timeout or m.timeout)
+    while (remaining := deadline - time.monotonic()) > 0:
+        message = m.receive(remaining)
+        if message and message.get("tp") == "res:ota-settings" and message.get("displayVersion") and accept(message):
+            return message
+    raise GmError("the module sent no matching res:ota-settings in time")
+
+
+def versions(info):
+    return {"module": info.get("displayVersion"), "controller": info.get("controllerVersion")}
+
+
+def runs(info, tag):
+    """Whether both boards report the build `tag`."""
+    return info.get("displayVersion") == tag and info.get("controllerVersion") == tag[:CONTROLLER_VERSION_CHARS]
+
+
+def _standby_for_update(m):
+    """Return the mode the machine was in, and leave it idle in Standby. Refuse when it is doing something."""
+    status = m.status()
+    process = status.get("process")
+    if process and process.get("active"):
+        raise GmError("a process is running: not updating")
+    if status.get("state") in ("starting", "updating", "autotuning"):
+        raise GmError(f"the machine is {status.get('state')}: not updating")
+    previous = status.get("mode")
+    if previous != "standby":
+        set_mode(m, "standby")
+    return previous
+
+
+def _restore_mode(m, previous):
+    """Back to Standby or Brew. Steam, water and grind are not restored unattended: they come back as Brew."""
+    set_mode(m, "standby" if previous == "standby" else "brew")
+
+
+def _follow_install(m, start_timeout, deadline):
+    """Follow evt:ota-progress until the module says it is done, goes quiet or drops the connection for its restart."""
+    started = False
+    last = time.monotonic()
+    shown = None
+    while time.monotonic() < deadline:
+        try:
+            message = m.receive(1.0)
+        except GmError:
+            if started:
+                return
+            raise
+        if message and message.get("tp") == "evt:ota-progress":
+            phase = message.get("phase")
+            if phase == OTA_PHASE_FAILED:
+                raise GmError("the module refused the install or it failed; the module keeps the build it had")
+            started, last = True, time.monotonic()
+            if phase == OTA_PHASE_FINISHED:
+                return
+            step = (message.get("progress") or 0) // 10
+            if step != shown:
+                shown = step
+                print(f"{now_stamp()} installing: {message.get('progress', 0)}%", file=sys.stderr, flush=True)
+        quiet = time.monotonic() - last
+        if not started and quiet > start_timeout:
+            raise GmError(f"the module did not start the install within {start_timeout:.0f} s")
+        if started and quiet > 60:
+            return  # it restarted without saying so; the versions will tell
+    raise GmError("the install did not finish in time")
+
+
+def _wait_for_build(m, tag, deadline):
+    """Wait through the restart until both boards report `tag`. The module updates the controller only in Standby."""
+    seen = None
+    while time.monotonic() < deadline:
+        time.sleep(3)
+        try:
+            m.reset()
+            info = ota_info(m)
+            seen = versions(info)
+            status = m.status()
+            if status.get("state") == "ready" and status.get("mode") != "standby":
+                set_mode(m, "standby")
+            if status.get("state") == "ready" and runs(info, tag):
+                return info
+        except GmError:
+            continue  # still restarting
+    raise GmError(f"not running {tag} on both boards in time; last seen: {seen or 'no answer from the module'}")
+
+
+def _stay_in_standby(m, seconds):
+    """The module applies its startup mode once its controller check ends, which can be just after the versions match."""
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        m.pump(1.0)
+        status = m.status()
+        if status.get("state") == "ready" and status.get("mode") != "standby":
+            set_mode(m, "standby")
+
+
+def cmd_update(m, args):
+    if args.tag and args.latest:
+        raise GmError("name a release tag, or give --latest, not both")
+    before = ota_info(m)
+    if not args.tag and not args.latest:
+        emit({**versions(before), "installs_by_tag": bool(before.get("installTag")),
+              "latest_release": before.get("latestVersion"), "update_offered": before.get("displayUpdateAvailable")})
+        return EXIT_OK
+    if args.tag:
+        if not RELEASE_TAG.fullmatch(args.tag):
+            raise GmError(f"{args.tag!r} is not one of the fork's release tags")
+        if not before.get("installTag"):
+            raise GmError(f"the module's firmware ({before.get('displayVersion')}) cannot install a release by tag: "
+                          "publish a release and use --latest, or flash it over USB")
+        if runs(before, args.tag):
+            emit({"installed": args.tag, "changed": False, **versions(before)})
+            return EXIT_OK
+
+    previous = _standby_for_update(m)
+    request = {"tp": "req:ota-start", "cp": "display"}
+    try:
+        if args.tag:
+            target = args.tag
+            request["tag"] = target
+        else:
+            # Setting the channel to what it already is makes the module look for a release now, not within 30 minutes.
+            m.send({"tp": "req:ota-settings", "update": True, "channel": before.get("channel") or "latest"})
+            try:
+                offer = ota_info(m, lambda info: info.get("displayUpdateAvailable"), timeout=args.check_timeout)
+            except GmError:
+                raise GmError(f"the module offers no update over {before.get('displayVersion')}") from None
+            target = "v" + offer["latestVersion"]
+        deadline = time.monotonic() + args.wait
+        m.send(request)
+        _follow_install(m, args.start_timeout, deadline)
+    except GmError:
+        try:
+            _restore_mode(m, previous)  # nothing was installed, so leave the machine as it was
+        except GmError as e:
+            print(f"gm.py: and the mode was not restored: {e}", file=sys.stderr)
+        raise
+    after = _wait_for_build(m, target, deadline)
+    _stay_in_standby(m, args.settle)
+    _restore_mode(m, previous)
+    emit({"installed": target, "changed": True, **versions(after), "mode": decode_status(m.raw_status).get("mode"),
+          "mode_before": previous})
+    return EXIT_OK
+
+
 # ---------------------------------------------------------------------------------------------------------------------
 # Command line
 # ---------------------------------------------------------------------------------------------------------------------
@@ -1150,6 +1313,15 @@ def build_parser():
     p.add_argument("--out", help="write the body to a file")
     p.add_argument("--show-secrets", action="store_true")
     p.set_defaults(run=cmd_http)
+
+    p = sub.add_parser("update", help="show both boards' versions, or install a release on them (restarts the module)")
+    p.add_argument("tag", nargs="?", help="a release or test build of the fork, e.g. v1.10.0-g1a2b3c4")
+    p.add_argument("--latest", action="store_true", help="instead of a tag: the module's own Update, if it offers one")
+    p.add_argument("--wait", type=float, default=600, help="seconds for the whole update (default %(default)s)")
+    p.add_argument("--start-timeout", type=float, default=30, help="seconds for the module to start")
+    p.add_argument("--check-timeout", type=float, default=30, help="with --latest, seconds for the module's check")
+    p.add_argument("--settle", type=float, default=15, help="seconds to hold Standby after both boards are up")
+    p.set_defaults(run=cmd_update)
 
     p = sub.add_parser("ws", help="send any WebSocket message (JSON with tp) and show what comes back")
     p.add_argument("message", help='e.g. \'{"tp": "req:history:notes:get", "id": "12"}\'')

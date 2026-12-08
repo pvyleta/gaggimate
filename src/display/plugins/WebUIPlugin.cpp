@@ -81,6 +81,11 @@ void WebUIPlugin::setup(Controller *_controller, PluginManager *_pluginManager) 
 }
 
 void WebUIPlugin::loop() {
+#ifdef GM_OTA_INSTALL_TAG
+    if (tagRequested) {
+        installRequestedTag();
+    }
+#endif
     if (updating) {
         // Pass which component is being flashed: a controller update streams the
         // firmware over the controller link (BLE wants low latency), a display update
@@ -315,6 +320,20 @@ void WebUIPlugin::handleOTASettings(JsonDocument &request) {
 }
 
 void WebUIPlugin::handleOTAStart(JsonDocument &request) {
+#ifdef GM_OTA_INSTALL_TAG
+    // A request that names a tag installs that tag or nothing: it must never fall through to the latest release.
+    if (!request["tag"].isNull()) {
+        const String tag = request["tag"].as<String>();
+        if (updating || tagRequested || !gm_ota::isInstallableTag(tag.c_str())) {
+            ESP_LOGW("WebUIPlugin", "Refusing to install the tag '%s'", tag.c_str());
+            updateOTAProgress(PHASE_FAILED, 0);
+            return;
+        }
+        updateTag = tag;
+        tagRequested = true;
+        return;
+    }
+#endif
 #ifdef GM_OTA_NO_CONTROLLER_UPDATE
     // Refuse a controller-only request outright; "" (both) still reaches the display, because
     // GitHubOTA::update() leaves the controller out.
@@ -330,6 +349,24 @@ void WebUIPlugin::handleOTAStart(JsonDocument &request) {
         updateComponent = "";
     }
 }
+
+#ifdef GM_OTA_INSTALL_TAG
+void WebUIPlugin::installRequestedTag() {
+    const String tag = updateTag;
+    tagRequested = false;
+    // Checked here, on the main task right before the write, not when the request arrived.
+    if (!gm_ota::installAllowed(controller->getMode() == MODE_STANDBY, controller->isActive(), controller->isAutotuning(),
+                                controller->isUpdating())) {
+        ESP_LOGW("WebUIPlugin", "Not installing %s: the machine is not idle in Standby", tag.c_str());
+        updateOTAProgress(PHASE_FAILED, 0);
+        return;
+    }
+    ESP_LOGI("WebUIPlugin", "Installing %s", tag.c_str());
+    pluginManager->trigger("ota:update:start", "component", "display");
+    ota->installDisplay(RELEASE_URL + "download/" + tag + "/");
+    pluginManager->trigger("ota:update:end"); // only reached when the install failed: success restarts the module
+}
+#endif
 
 // Booleans are only touched when present, so a partial POST keeps the rest (GM-214).
 static void writeMachineHardware(JsonObject object, const gm::MachineHardwareSettings &value) {
@@ -959,6 +996,9 @@ void WebUIPlugin::updateOTAStatus(const String &version) {
     doc["latestVersion"] = ota->getCurrentVersion();
     doc["channel"] = settings.getOTAChannel();
     doc["updating"] = updating;
+#ifdef GM_OTA_INSTALL_TAG
+    doc["installTag"] = true; // req:ota-start takes a "tag" (scripts/bench/gm.py update)
+#endif
     // LittleFS usage metrics
     {
         size_t total = LittleFS.totalBytes();

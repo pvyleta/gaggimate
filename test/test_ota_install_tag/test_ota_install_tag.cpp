@@ -1,0 +1,82 @@
+// Fork (pvyleta/gaggimate): the rules for installing a release by its tag (lib/OTA/src/OtaTag.h).
+
+#include <unity.h>
+
+#include "OtaTag.h"
+
+using namespace gm_ota;
+
+void setUp() {}
+void tearDown() {}
+
+void test_the_two_shapes_the_release_script_makes_are_installable() {
+    TEST_ASSERT_TRUE(isInstallableTag("v1.10.0-g1a2b3c4"));
+    TEST_ASSERT_TRUE(isInstallableTag("v1.10.0-gabcdef0"));
+    TEST_ASSERT_TRUE(isInstallableTag("v1.10.0-gaggifree1"));
+    TEST_ASSERT_TRUE(isInstallableTag("v12.0.3-gaggifree10"));
+}
+
+void test_nothing_else_reaches_the_download_url() {
+    const char *refused[] = {
+        "",
+        "latest",
+        "nightly",
+        "1.10.0-g1a2b3c4",   // no v
+        "v1.10.0",           // upstream's own name
+        "v1.10-g1a2b3c4",    // two numbers
+        "v1.10.0-g1a2b3c",   // six digits
+        "v1.10.0-g1a2b3c4d", // eight
+        "v1.10.0-g1A2B3C4",  // upper case
+        "v1.10.0-gaggifree", // no build number
+        "v1.10.0-gaggifree0",
+        "v1.10.0-gaggifree1-3-g1a2b3c4", // an untagged build after a release: no release has that name
+        "v1.10.0-g1a2b3c4-dirty",
+        "v1.10.0-g1a2b3c4/",
+        "v1.10.0-g1a2b3c4?x=1",
+        "v1.10.0-g1a2b3c4 ",
+        "v1.10.0-../../../other/repo",
+        "../v1.10.0-g1a2b3c4",
+        "v1.10.0-gaggifree1111111111111111111", // longer than any real tag
+    };
+    for (const char *tag : refused)
+        TEST_ASSERT_FALSE_MESSAGE(isInstallableTag(tag), tag);
+    TEST_ASSERT_FALSE(isInstallableTag(nullptr));
+}
+
+void test_a_test_build_is_always_offered_the_latest_release() {
+    // Whatever upstream's comparison says: it orders a commit hash by its text.
+    TEST_ASSERT_TRUE(offered("g1a2b3c4", "gaggifree1", false));
+    TEST_ASSERT_TRUE(offered("gfedcba9", "gaggifree1", true));
+}
+
+void test_a_test_build_is_offered_nothing_without_a_release() {
+    TEST_ASSERT_FALSE(offered("g1a2b3c4", nullptr, false));
+    TEST_ASSERT_FALSE(offered("g1a2b3c4", nullptr, true));
+    TEST_ASSERT_FALSE(offered("g1a2b3c4", "g7654321", true));
+}
+
+void test_other_builds_keep_upstreams_comparison() {
+    TEST_ASSERT_TRUE(offered("gaggifree1", "gaggifree2", true));
+    TEST_ASSERT_FALSE(offered("gaggifree2", "gaggifree1", false));
+    TEST_ASSERT_TRUE(offered("gaggifree1-3-g1a2b3c4", "gaggifree2", true));
+    TEST_ASSERT_FALSE(offered(nullptr, "gaggifree1", false));
+}
+
+void test_an_install_needs_an_idle_machine_in_standby() {
+    TEST_ASSERT_TRUE(installAllowed(true, false, false, false));
+    TEST_ASSERT_FALSE(installAllowed(false, false, false, false)); // brew, steam, water or grind
+    TEST_ASSERT_FALSE(installAllowed(true, true, false, false));   // a process runs
+    TEST_ASSERT_FALSE(installAllowed(true, false, true, false));   // autotune
+    TEST_ASSERT_FALSE(installAllowed(true, false, false, true));   // another update, the controller's included
+}
+
+int main(int, char **) {
+    UNITY_BEGIN();
+    RUN_TEST(test_the_two_shapes_the_release_script_makes_are_installable);
+    RUN_TEST(test_nothing_else_reaches_the_download_url);
+    RUN_TEST(test_a_test_build_is_always_offered_the_latest_release);
+    RUN_TEST(test_a_test_build_is_offered_nothing_without_a_release);
+    RUN_TEST(test_other_builds_keep_upstreams_comparison);
+    RUN_TEST(test_an_install_needs_an_idle_machine_in_standby);
+    return UNITY_END();
+}

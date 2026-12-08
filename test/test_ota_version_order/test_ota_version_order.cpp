@@ -7,10 +7,11 @@
 // publishes (RELEASES.md section 2):
 //
 //   v1.10.0-gaggifree1                 a release (the tag itself)
-//   v1.10.0-gaggifree1-12-g86e934a     a build 12 commits after that tag, as a nightly carries it in version.txt
+//   v1.10.0-gaggifree1-12-g86e934a     a build 12 commits after that tag, as a USB flash of master carries it
 //   v1.10.0-gaggifree1-12-g86e934a-dirty
 //   v0.0.0-g8edc163                    an untagged build (L-166)
 //   v1.10.0-87-g20fc70d                a build after upstream's tag, in a clone that has upstream's tags
+//   v1.10.0-g1a2b3c4                   a test build, published as a pre-release and installed by its tag only
 #include <unity.h>
 
 #include <cstdio>
@@ -110,15 +111,12 @@ void test_the_same_build_is_not_offered_again() {
     NOT_OFFERED("v0.0.0-g8edc163", "v0.0.0-g8edc163");
 }
 
-void test_a_nightly_and_the_releases_around_it() {
-    const char *nightly = "v1.10.0-gaggifree1-12-g86e934a";
-    // A module on the nightly, switched back to the latest channel, takes the next release...
-    OFFERED("v1.10.0-gaggifree2", nightly);
-    // ...but not the release the nightly was built after.
-    NOT_OFFERED("v1.10.0-gaggifree1", nightly);
-    // A module on the next release, switched to the nightly channel, takes only a nightly built after that release.
-    OFFERED("v1.10.0-gaggifree2-1-gabcdef1", "v1.10.0-gaggifree2");
-    NOT_OFFERED(nightly, "v1.10.0-gaggifree2");
+void test_test_builds_order_by_hash_text_so_they_are_installed_by_tag() {
+    // The same upstream number and a hash: the comparison says nothing about age, between two test builds or against a
+    // release. So the module does not rely on it for them (lib/OTA/src/OtaTag.h).
+    OFFERED("v1.10.0-gfedcba9", "v1.10.0-g1a2b3c4");
+    OFFERED("v1.10.0-gaggifree1", "v1.10.0-g1a2b3c4");
+    NOT_OFFERED("v1.10.0-gaggifree1", "v1.10.0-gfedcba9");
 }
 
 void test_every_release_is_above_an_untagged_build() {
@@ -130,8 +128,7 @@ void test_every_release_is_above_an_untagged_build() {
 
 void test_untagged_builds_order_by_hash_text_not_by_age() {
     // Without a tag the only difference is the hash, and the parser ranks a digit below a letter and compares digit runs
-    // as numbers. Which of two commits is "newer" is then an accident of their hashes, so release_fork.sh refuses to
-    // publish a nightly that is not built after one of the fork's tags.
+    // as numbers. Which of two commits is "newer" is then an accident of their hashes.
     OFFERED("v0.0.0-gabcdef1", "v0.0.0-g8edc163");
     NOT_OFFERED("v0.0.0-g8edc163", "v0.0.0-gabcdef1");
     OFFERED("v0.0.0-g9000000", "v0.0.0-g0999999");
@@ -148,7 +145,7 @@ void test_builds_after_an_upstream_tag_are_below_the_forks_releases() {
 
 void test_a_stamp_cut_to_23_characters_still_parses() {
     // The controller's stamp crosses J1 in SystemInfo.version (24 bytes), so the module sees at most 23 characters of it
-    // and parses them at controller:ready (L-166). A nightly's stamp is longer than that.
+    // and parses them at controller:ready (L-166). The stamp of a build after a tag is longer than that.
     const std::vector<std::string> stamps = {"v1.10.0-gaggifree1-12-g86e934a", "v1.10.0-gaggifree10-123-g86e934a-dirty",
                                              "v12.345.678-gaggifree99-1234-g86e934a"};
     for (const std::string &stamp : stamps) {
@@ -167,7 +164,7 @@ int main(int, char **) {
     RUN_TEST(test_builds_after_a_tag_order_by_their_distance_not_their_hash);
     RUN_TEST(test_a_dirty_build_is_above_its_commit_and_below_the_next);
     RUN_TEST(test_the_same_build_is_not_offered_again);
-    RUN_TEST(test_a_nightly_and_the_releases_around_it);
+    RUN_TEST(test_test_builds_order_by_hash_text_so_they_are_installed_by_tag);
     RUN_TEST(test_every_release_is_above_an_untagged_build);
     RUN_TEST(test_untagged_builds_order_by_hash_text_not_by_age);
     RUN_TEST(test_builds_after_an_upstream_tag_are_below_the_forks_releases);
