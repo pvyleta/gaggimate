@@ -143,6 +143,9 @@ the release script build them in).
 | Q7 PLAN rule 4 | Yes: amended on 2026-12-08. The module may update from a fork release once stage 2 has rehearsed one off mains. |
 | Q8 Windows Firewall | Does not apply: the module downloads, and the PC sends nothing. |
 
+**Superseded on 2026-12-08 by LEDGER D-19:** there is no nightly any more. Test builds are the pre-releases
+`v<upstream>-g<sha>`, published and installed by agents (RELEASES.md sections 1 and 4, T-60). As decided at the time:
+
 **Test builds go out as pre-releases.** Builds that need testing are published as the rolling `nightly` pre-release, which
 only a module set to the nightly channel in its update settings sees (L-174). The owner is fine with these being public,
 and with the simulator (SQ-06 Q1) fewer builds need the machine. Stable releases are tagged
@@ -276,9 +279,8 @@ releases. Sections 3.3 and 3.4 apply to whichever option is chosen.
   - Press Update in the web UI (channel `latest`). Check the new stamp in `/api/status`. From the log, find how long the
     module took to come back and whether the BlackPill's 20 s link-loss stop fired. Then the module updates the
     controller over J1 before it applies the startup mode (SQ-02, T-35).
-  - In the same sitting, if the owner wants: the T-35 bench. Its crash-loop module goes out as the `nightly` pre-release,
-    built from a later commit (the same commit gives the same stamp, L-174). Switch the module to the nightly channel and
-    update. Afterwards, publish a clean nightly from a still later commit to go back, then switch back to `latest`.
+  - In the same sitting, if the owner wants: the T-35 bench. Its crash-loop module goes out as a test build (D-19):
+    publish it, install it with `gm.py update <tag>`, and go back the same way with the release's tag.
 - **Done when:** a release has installed over Wi-Fi, and a LEDGER entry records the stamp, the restart time and the link
   drop.
 
