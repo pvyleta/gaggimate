@@ -1422,7 +1422,7 @@ T-39 builds, not through the local ff-only merge.
 - **Result (2026-12-08):** built, host-tested and sim-tested, **not run on the machine** (L-186, STM32-PORT.md section 14).
   `gm_fault_traps_enable()` (`src/controller/stm32_fault_traps.cpp`, called right after `gm_postmortem_boot()`) sets `VTOR` to
   the linked vector table, enables the three fault vectors at priority 0, sets `DIV_0_TRP`, and programs the MPU with
-  `PRIVDEFENA` and `HFNMIENA` clear: region 0 SRAM 0x20000000 to 0x3FFFFFFF execute-never, region 1 0x00000000 to 0x07FFFFFF no
+  `PRIVDEFENA` set and `HFNMIENA` clear: region 0 SRAM 0x20000000 to 0x3FFFFFFF execute-never, region 1 0x00000000 to 0x07FFFFFF no
   access, region 2 the main stack's lowest 32 B, region 3 a 32 B guard near the bottom of the running task's stack, moved by
   `traceTASK_SWITCHED_IN()`. The 64-bit division's `__aeabi_ldiv0` divides by zero in hardware, so it traps too. The stop turns the
   MPU off right after the outputs, skips a frame the exception could not push (MSTKERR, STKERR) and records `guard=<stack>`.

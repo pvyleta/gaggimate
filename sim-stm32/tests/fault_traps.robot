@@ -39,8 +39,10 @@ A Normal Build Runs Without A Trap
     Set Up The BlackPill
     ${record}=    Wait For Log Entry    ${RECORD}    timeout=1
     Should Contain    ${record}    REASON=0x00000000
-    Wait For Log Entry    Initialization done    timeout=15
-    Wait For Log Entry    Ping timeout detected. Turning off heater and pump for safety.    timeout=25
+    # keep=true: these two waits leave the lines before their match in the log tester, so that a fault or a reset before
+    # them still fails the check below.
+    Wait For Log Entry    Initialization done    timeout=15    keep=true
+    Wait For Log Entry    Ping timeout detected. Turning off heater and pump for safety.    timeout=25    keep=true
     Should Not Be In Log    == (HardFault|MemManage|BusFault|UsageFault)_Handler|== gm_failsafe_stop|== bootloader Reset_Handler
     ...    timeout=35    treatAsRegex=true
 
