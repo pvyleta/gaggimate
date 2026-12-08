@@ -26,7 +26,7 @@ machine and side quests.
    - [LEDGER.md](LEDGER.md): facts with sources, the pin map, risks (R-), decisions (D-) and questions (Q-).
    - [PLAN.md](PLAN.md): phases, gates, and the safety rules in section 3.
    - [STM32-PORT.md](STM32-PORT.md): the controller port, what is stubbed, and the run-time risks.
-   - [RELEASES.md](RELEASES.md), [SHELVED.md](SHELVED.md), [scripts/bench/README.md](scripts/bench/README.md).
+   - [RELEASES.md](RELEASES.md), [UPSTREAM.md](UPSTREAM.md), [SHELVED.md](SHELVED.md), [scripts/bench/README.md](scripts/bench/README.md).
 
 The code map in CONTRIBUTING.md describes upstream's layout and is still accurate. The fork's own code is here:
 
@@ -247,7 +247,8 @@ The exception is a branch the owner said to keep separate, such as `sq-01-steam-
 **Also:**
 
 - Other sessions may be working in the main checkout. Stage only your own hunks. Never use a bare `git stash`.
-- Take upstream changes with `git fetch upstream` and `git merge upstream/master` on a branch. Its pull request must
+- Take upstream changes by [UPSTREAM.md](UPSTREAM.md): `git fetch upstream` and `git merge upstream/master` on a branch.
+  Its pull request must
   land as a **merge commit** (`--auto --merge`, never `--squash`): a squash would drop upstream's history from
   `master`. The repository and the ruleset allow only squash merges, so ask the owner before you open it: merge commits
   have to be allowed for that one pull request and switched off again. Never rebase `master`.

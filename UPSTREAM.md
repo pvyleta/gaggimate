@@ -66,16 +66,29 @@ bootloader on the board. The choices are in the test's header and STM32-PORT.md 
 
 For a change to the display firmware or the web UI, also run the simulator (AGENTS.md, Testing).
 
-Then compare the stock `controller`. Both take several minutes and build only committed changes:
+Then compare the stock `controller`. Both take several minutes and build only committed changes. Give each its own
+work folder, or the second removes the first one's images:
 
 ```bash
-bash scripts/ci/compare_images.sh upstream/master controller
-bash scripts/ci/compare_images.sh origin/master controller
+GM_COMPARE_DIR=/tmp/gm-compare-base bash scripts/ci/compare_images.sh origin/master controller
+GM_COMPARE_DIR=/tmp/gm-compare-up bash scripts/ci/compare_images.sh upstream/master controller
 ```
 
-- Against `upstream/master` it must be **identical**: the fork adds nothing to the stock controller.
 - Against `origin/master` it differs only if upstream changed the controller. Then label the pull request
   `stock-binary-changed` and name the upstream commits that did it.
+- Against `upstream/master` it **reports differences even when all is well**: the lines the fork adds to upstream's files
+  move the line numbers that log calls carry. The fork must change nothing else. Check that every differing instruction
+  is a constant load (`movi`, `movi.n`):
+
+```bash
+od=$(ls "$HOME"/.platformio/packages/toolchain-xtensa-esp32s3/bin/*-objdump* | head -1)
+for s in base head; do
+    "$od" -d --no-show-raw-insn /tmp/gm-compare-up/out/$s/controller/firmware.elf | grep -E '^ *[0-9a-f]{8}:' > /tmp/$s.dis
+done
+diff /tmp/base.dis /tmp/head.dis | grep '^[<>]' | awk '{print $1, $3}' | sort | uniq -c
+```
+
+  Anything else listed, or a change of image size, is the fork leaking into the stock build: find it before going on.
 
 ## 5. The pull request: a merge commit, not a squash
 
