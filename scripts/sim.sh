@@ -130,12 +130,20 @@ webui_stale() {
         -type f -newer "$WEB_UI_BIN" -print -quit)" ]]
 }
 
+# Runs a command line in Git Bash on Windows, from this checkout.
+in_git_bash() {
+    # The Windows side above turns Git Bash's path conversion off to start wsl.exe, and WSL hands that environment on to
+    # the Windows programs started from here. Turn conversion back on, or Python gets /c/Users/... paths as they are and
+    # reads them as C:\c\Users\...
+    "$GIT_BASH" -lc "unset MSYS_NO_PATHCONV MSYS2_ARG_CONV_EXCL; cd '$(wslpath -m "$ROOT")' && PYTHONUTF8=1 $1"
+}
+
 do_webui() {
     # The web UI is built on Windows: web/node_modules holds Windows binaries, and npm ci in WSL would replace them.
     [[ "$ROOT" == /mnt/* && -x "$GIT_BASH" ]] ||
         die "build the web UI on Windows first, in Git Bash: scripts/build_webui.sh"
     say "building the web UI bundle (Windows, Git Bash)"
-    "$GIT_BASH" -lc "cd '$(wslpath -m "$ROOT")' && PYTHONUTF8=1 scripts/build_webui.sh"
+    in_git_bash "scripts/build_webui.sh"
 }
 
 do_build() {
@@ -262,8 +270,7 @@ do_stm32_build() {
     local log="$WORKSPACE/stm32-build.log"
     mkdir -p "$WORKSPACE"
     say "building ${STM32_ENVS[*]} with Windows PlatformIO (full output: $(wslpath -w "$log"))"
-    if ! "$GIT_BASH" -lc "cd '$(wslpath -m "$ROOT")' && PYTHONUTF8=1 python -m platformio run -e ${STM32_ENVS[0]} -e ${STM32_ENVS[1]}" \
-        >"$log" 2>&1; then
+    if ! in_git_bash "python -m platformio run -e ${STM32_ENVS[0]} -e ${STM32_ENVS[1]}" >"$log" 2>&1; then
         tail -30 "$log" >&2
         die "the STM32 build failed; full output in $(wslpath -w "$log")"
     fi
