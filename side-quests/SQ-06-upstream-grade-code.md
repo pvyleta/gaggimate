@@ -177,8 +177,9 @@ below. A card blocked on the owner says so under the card and in its PR.
   - SonarQube Cloud, `master` at `7c60946` (VERIFIED, its API): 91,160 lines of code, 169 open issues, duplication 0.8 %,
     no security hotspots; ratings reliability E, security D, maintainability A. In the files the fork added: 63 issues
     (1 bug, 26 vulnerabilities, 36 code smells; 1 blocker, 4 critical, 55 major, 3 minor), 33 of them one rule,
-    `cpp:S8417` (an explicit `memory_order_seq_cst`). In upstream files the fork changed: 2 bugs. In untouched upstream
-    files: 104.
+    `cpp:S8417` (an explicit `memory_order_seq_cst`). In upstream files the fork changed: 2 issues (2 bugs; 2 major). In
+    untouched upstream files: 104 (42 bugs, 12 vulnerabilities, 50 code smells; 2 blocker, 1 critical, 75 major,
+    26 minor).
   - CodeRabbit, chill profile (VERIFIED, its reviews of [PR 13](https://github.com/pvyleta/gaggimate/pull/13),
     [14](https://github.com/pvyleta/gaggimate/pull/14), [16](https://github.com/pvyleta/gaggimate/pull/16) and
     [17](https://github.com/pvyleta/gaggimate/pull/17)). One review of the whole fork failed twice while publishing

@@ -1060,7 +1060,8 @@ T-39 builds, not through the local ff-only merge.
   [PR 4](https://github.com/pvyleta/gaggimate/pull/4) merged by itself once approved; a failing check
   ([PR 5](https://github.com/pvyleta/gaggimate/pull/5)) and an open review thread
   ([PR 6](https://github.com/pvyleta/gaggimate/pull/6)) each kept a pull request blocked with auto-merge on. The baselines
-  from the [whole-fork draft](https://github.com/pvyleta/gaggimate/pull/7) and SonarQube Cloud are in SQ-06's log. One
+  are in SQ-06's log. The [whole-fork draft](https://github.com/pvyleta/gaggimate/pull/7) stays open, but CodeRabbit could
+  not publish one review of the whole fork, so its numbers come from four temporary drafts of its parts. One
   exception: the owner had PR 3 merged past the gate, because CodeRabbit does not approve the pull request that
   introduces its approval settings.
 
