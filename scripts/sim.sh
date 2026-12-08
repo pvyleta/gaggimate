@@ -63,6 +63,10 @@ if ! in_wsl; then
     wsl_script="/mnt/$drive${win_root:2}/scripts/sim.sh"
     distro=()
     [[ -n "${GM_SIM_DISTRO:-}" ]] && distro=(-d "$GM_SIM_DISTRO")
+    # WSL hands on only the variables that WSLENV names, so a build time the caller pinned would not reach do_build.
+    if [[ -n "${SOURCE_DATE_EPOCH:-}" ]]; then
+        export SOURCE_DATE_EPOCH WSLENV="${WSLENV:+$WSLENV:}SOURCE_DATE_EPOCH"
+    fi
     # -e runs bash directly; without it wsl.exe hands the line to a login shell, which expands $ and quotes again.
     exec env MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' wsl.exe "${distro[@]}" --cd "$(pwd -W)" -e bash "$wsl_script" "$@"
 fi
