@@ -9,6 +9,12 @@
 #include <ctime>
 #include <display/config.h>
 #include <display/core/constants.h>
+#ifdef GM_REMOTE_LOG
+#include <display/core/ControllerLog.h>
+#endif
+#ifdef GM_CONTROLLER_SLOTS
+#include <display/core/ControllerSlots.h>
+#endif
 #include <display/core/process/BrewProcess.h>
 #include <display/core/process/GrindProcess.h>
 #include <display/core/process/PumpProcess.h>
@@ -279,6 +285,9 @@ void Controller::setupBluetooth() {
     if (driver->supportsUART()) {
         const UartConf uart = driver->getUARTConf();
         comms.enableUart(uart.rxPin, uart.txPin);
+#ifdef GM_REMOTE_LOG
+        ControllerLog::instance().attach(comms); // SQ-03: the controller's log over J1, served at /api/controller/log
+#endif
     }
     comms.init("GPBLC");
     comms.onSendFailed([this]() { requestStateResend(); });
@@ -297,7 +306,9 @@ void Controller::setupBluetooth() {
         } else if (initialized) {
             pluginManager->trigger("controller:bluetooth:disconnect");
             waitingForController = true;
-            setMode(MODE_STANDBY);
+            // End the running process too (T-20): setMode() alone left a brew active in standby, and after the reconnect
+            // updateControl() commanded its valve and pump again while the UI showed standby. Same pattern as onError().
+            activateStandby();
         }
     });
     comms.onSystemInfo([this](const char *hardware, const char *version, uint32_t protocolVersion, bool dimming, bool pressure,
@@ -462,7 +473,13 @@ void Controller::onSystemInfo(const char *hardware, const char *version, uint32_
         if (!mismatch && settings.getStartupMode() == MODE_STANDBY)
             activateStandby();
         pluginManager->trigger("controller:ready");
+#ifdef GM_CONTROLLER_SLOTS
+        // T-35: not before the module's start-up update check has decided, which needs Standby (D1); Standby meanwhile
+        if (!ControllerSlots::instance().holdMode(settings.getStartupMode()))
+            setMode(settings.getStartupMode());
+#else
         setMode(settings.getStartupMode());
+#endif
     }
     pluginManager->trigger("controller:bluetooth:connect");
 }

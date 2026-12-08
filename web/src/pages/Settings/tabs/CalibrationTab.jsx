@@ -6,6 +6,13 @@ import { Spinner } from '../../../components/Spinner.jsx';
 import Section from '../../../components/Card.jsx';
 import PumpFlowCalibration from '../../../components/PumpFlowCalibration/index.jsx';
 import { SettingsFormField } from '../../../components/SettingsFormField.jsx';
+import { MACHINE_PROFILES, parseProfileSelection } from '../../../utils/machineProfiles.js';
+import {
+  DEFAULT_HEATER_WATTAGE,
+  MIN_HEATER_WATTAGE,
+  MAX_HEATER_WATTAGE,
+  heaterWattageFromSelection,
+} from '../../../utils/heaterWattage.js';
 
 export function CalibrationTab({ formData, setField }) {
   const { t } = useLingui();
@@ -17,7 +24,13 @@ export function CalibrationTab({ formData, setField }) {
   const [autotuneFailed, setAutotuneFailed] = useState(false);
   const [autotuneTime, setAutotuneTime] = useState(120);
   const [autotuneSamples, setAutotuneSamples] = useState(6);
-  const [autotuneWattage, setAutotuneWattage] = useState(1360);
+  const [autotuneWattage, setAutotuneWattage] = useState(DEFAULT_HEATER_WATTAGE);
+  const selection = parseProfileSelection(formData.machineProfileSelection);
+  const profileWattage = heaterWattageFromSelection(selection, MACHINE_PROFILES);
+
+  useEffect(() => {
+    if (profileWattage !== undefined) setAutotuneWattage(profileWattage);
+  }, [profileWattage]);
 
   const onStartAutotune = useCallback(() => {
     apiService.send({
@@ -184,12 +197,12 @@ export function CalibrationTab({ formData, setField }) {
                 <input
                   id='heaterWattage'
                   type='number'
-                  min='300'
-                  max='1500'
+                  min={MIN_HEATER_WATTAGE}
+                  max={MAX_HEATER_WATTAGE}
                   className='input input-bordered w-full'
                   value={autotuneWattage}
                   onChange={e => setAutotuneWattage(Number.parseInt(e.target.value, 10) || 0)}
-                  placeholder='1360'
+                  placeholder={DEFAULT_HEATER_WATTAGE}
                 />
               </SettingsFormField>
             </div>
@@ -204,8 +217,8 @@ export function CalibrationTab({ formData, setField }) {
                   autotuneTime > 300 ||
                   autotuneSamples < 4 ||
                   autotuneSamples > 20 ||
-                  autotuneWattage < 300 ||
-                  autotuneWattage > 1500
+                  autotuneWattage < MIN_HEATER_WATTAGE ||
+                  autotuneWattage > MAX_HEATER_WATTAGE
                 }
               >
                 <Trans>Start Autotune</Trans>

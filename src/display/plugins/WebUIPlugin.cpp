@@ -4,6 +4,9 @@
 #include <SD_MMC.h>
 #include <algorithm>
 #include <display/core/Controller.h>
+#ifdef GM_REMOTE_LOG
+#include <display/core/ControllerLog.h>
+#endif
 #include <display/core/MachineProfileStore.h>
 #include <display/core/MachineProfiles.h>
 #include <display/core/ProfileImage.h>
@@ -83,7 +86,7 @@ void WebUIPlugin::loop() {
         // firmware over the controller link (BLE wants low latency), a display update
         // is over Wi-Fi (wants BLE to stay out of the radio's way). "" = both.
         pluginManager->trigger("ota:update:start", "component", updateComponent);
-        ota->update(updateComponent != "display", updateComponent != "controller",
+        ota->update(OTA_CONTROLLER_UPDATES_ENABLED && updateComponent != "display", updateComponent != "controller",
                     controller->getClientController()->getOtaSender());
         pluginManager->trigger("ota:update:end");
         updating = false;
@@ -181,6 +184,12 @@ void WebUIPlugin::setupServer() {
         serializeJson(doc, *response);
         request->send(response);
     });
+#ifdef GM_REMOTE_LOG
+    // SQ-03: the controller's log and serial console, over J1 (ControllerLog). Not part of the web UI.
+    server.on("/api/controller/log", HTTP_GET, [this](AsyncWebServerRequest *request) { handleControllerLog(request); });
+    server.on("/api/controller/console", HTTP_POST,
+              [this](AsyncWebServerRequest *request) { handleControllerConsole(request); });
+#endif
     server.on("/api/scales/list", [this](AsyncWebServerRequest *request) { handleBLEScaleList(request); });
     server.on("/api/scales/connect", [this](AsyncWebServerRequest *request) { handleBLEScaleConnect(request); });
     server.on("/api/scales/scan", [this](AsyncWebServerRequest *request) { handleBLEScaleScan(request); });
@@ -306,6 +315,14 @@ void WebUIPlugin::handleOTASettings(JsonDocument &request) {
 }
 
 void WebUIPlugin::handleOTAStart(JsonDocument &request) {
+#ifdef GM_OTA_NO_CONTROLLER_UPDATE
+    // Refuse a controller-only request outright; "" (both) still reaches the display, because
+    // GitHubOTA::update() leaves the controller out.
+    if (request["cp"].is<String>() && request["cp"].as<String>() == "controller") {
+        ESP_LOGW("WebUIPlugin", "Controller updates are disabled in this build; ignoring the request");
+        return;
+    }
+#endif
     updating = true;
     if (request["cp"].is<String>()) {
         updateComponent = request["cp"].as<String>();
@@ -1134,3 +1151,53 @@ void WebUIPlugin::handleCoreDumpDownload(AsyncWebServerRequest *request) {
 
     request->send(response);
 }
+
+#ifdef GM_REMOTE_LOG
+// SQ-03: GET /api/controller/log[?since=N], the controller's log as plain text. X-Log-Start is the offset of the first byte
+// returned and X-Log-Next where to continue: a reader polls with since=<X-Log-Next>. If X-Log-Start is past its `since`, the
+// bytes in between were overwritten before it asked (or the module restarted). Without `since`: the newest 16 KB, from a whole
+// line on. X-Log-Link says whether the wire to the controller is up.
+void WebUIPlugin::handleControllerLog(AsyncWebServerRequest *request) {
+    constexpr size_t kMaxBytes = 16 * 1024;
+    const bool fromGiven = request->hasArg("since");
+    const uint64_t from = fromGiven ? strtoull(request->arg("since").c_str(), nullptr, 10) : 0;
+    auto *buffer = static_cast<char *>(heap_caps_malloc(kMaxBytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+    if (buffer == nullptr)
+        buffer = static_cast<char *>(heap_caps_malloc(kMaxBytes, MALLOC_CAP_8BIT));
+    if (buffer == nullptr) {
+        request->send(503, "text/plain", "no memory\n");
+        return;
+    }
+    ControllerLog &log = ControllerLog::instance();
+    uint64_t start = 0;
+    uint64_t next = 0;
+    const size_t length = log.read(from, fromGiven, buffer, kMaxBytes, start, next);
+    AsyncResponseStream *response = request->beginResponseStream("text/plain; charset=utf-8", length > 0 ? length : 64);
+    char number[24];
+    snprintf(number, sizeof(number), "%llu", static_cast<unsigned long long>(start));
+    response->addHeader("X-Log-Start", number);
+    snprintf(number, sizeof(number), "%llu", static_cast<unsigned long long>(next));
+    response->addHeader("X-Log-Next", number);
+    response->addHeader("X-Log-Link", log.isLinkUp() ? "up" : "down");
+    response->addHeader("Cache-Control", "no-store");
+    response->write(reinterpret_cast<const uint8_t *>(buffer), length);
+    heap_caps_free(buffer);
+    request->send(response);
+}
+
+// SQ-03: POST /api/controller/console with the form field `cmd`. Its characters go to the controller's serial command handler
+// as if typed on the BlackPill's USB port (`S` = status dump; the answer appears in the log). 202 when sent, 400 without `cmd`,
+// 503 while the wire to the controller is down.
+void WebUIPlugin::handleControllerConsole(AsyncWebServerRequest *request) {
+    const String cmd = request->hasArg("cmd") ? request->arg("cmd") : String();
+    if (cmd.length() == 0) {
+        request->send(400, "text/plain", "cmd missing\n");
+        return;
+    }
+    if (!ControllerLog::instance().sendConsole(cmd.c_str(), cmd.length())) {
+        request->send(503, "text/plain", "controller link down\n");
+        return;
+    }
+    request->send(202, "text/plain", "sent\n");
+}
+#endif

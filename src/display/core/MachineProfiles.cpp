@@ -14,6 +14,9 @@
 
 namespace {
 bool isObject(JsonVariantConst v) { return v.is<JsonObjectConst>(); }
+bool validHeaterWattage(JsonVariantConst value) {
+    return value.is<int>() && value.as<int>() >= 300 && value.as<int>() <= 1500;
+}
 bool fail(String &error, const String &text) {
     error = text;
     return false;
@@ -110,9 +113,11 @@ bool validateMachineProfile(JsonVariantConst value, String &error) {
     for (auto entry : value.as<JsonObjectConst>()) {
         const String key = entry.key().c_str();
         if (key != "schemaVersion" && key != "id" && key != "name" && key != "revision" && key != "requires" &&
-            key != "settings" && key != "plugins" && key != "locks")
+            key != "heaterWattage" && key != "settings" && key != "plugins" && key != "locks")
             return fail(error, "Unknown profile property");
     }
+    if (!value["heaterWattage"].isUnbound() && !validHeaterWattage(value["heaterWattage"]))
+        return fail(error, "Invalid heater wattage");
     if (!value["locks"].isUnbound()) {
         if (!isObject(value["locks"]))
             return fail(error, "Invalid profile field locks");
@@ -297,6 +302,8 @@ bool machineProfileReference(const String &selection, String &result) {
     JsonDocument reference;
     reference["id"] = profile["id"];
     reference["hash"] = hash;
+    if (!profile["heaterWattage"].isUnbound())
+        reference["heaterWattage"] = profile["heaterWattage"];
     if (profile["locks"].is<JsonObjectConst>())
         reference["locks"] = profile["locks"];
     if (reference.overflowed() || !isMachineProfileReference(reference.as<JsonVariantConst>()))
@@ -323,8 +330,11 @@ bool isMachineProfileReference(JsonVariantConst value) {
         if (!((hash[i] >= '0' && hash[i] <= '9') || (hash[i] >= 'a' && hash[i] <= 'f')))
             return false;
     for (auto entry : value.as<JsonObjectConst>())
-        if (strcmp(entry.key().c_str(), "id") && strcmp(entry.key().c_str(), "hash") && strcmp(entry.key().c_str(), "locks"))
+        if (strcmp(entry.key().c_str(), "id") && strcmp(entry.key().c_str(), "hash") &&
+            strcmp(entry.key().c_str(), "heaterWattage") && strcmp(entry.key().c_str(), "locks"))
             return false;
+    if (!value["heaterWattage"].isUnbound() && !validHeaterWattage(value["heaterWattage"]))
+        return false;
     if (!value["locks"].isUnbound()) {
         if (!value["locks"].is<JsonObjectConst>())
             return false;

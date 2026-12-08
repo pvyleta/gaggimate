@@ -7,6 +7,13 @@
 
 class OtaSender;
 
+// Mirrors lib/OTA/src/GitHubOTA.h, which WebUIPlugin.cpp reads (fork, T-02).
+#ifdef GM_OTA_NO_CONTROLLER_UPDATE
+constexpr bool OTA_CONTROLLER_UPDATES_ENABLED = false;
+#else
+constexpr bool OTA_CONTROLLER_UPDATES_ENABLED = true;
+#endif
+
 using phase_callback_t = std::function<void(uint8_t phase)>;
 using progress_callback_t = std::function<void(uint8_t phase, int progress)>;
 

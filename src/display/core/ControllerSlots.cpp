@@ -1,0 +1,411 @@
+#include "ControllerSlots.h"
+
+#ifdef GM_CONTROLLER_SLOTS
+
+#include <algorithm>
+#include <cstdarg>
+#include <cstdio>
+#include <cstring>
+#include <display/controllerimages/controller_images.h>
+#include <display/core/Controller.h>
+#include <display/core/Event.h>
+#include <display/core/PluginManager.h>
+#include <display/core/constants.h>
+#ifdef GM_REMOTE_LOG
+#include <display/core/ControllerLog.h>
+#endif
+
+using namespace gm_uart_ota;
+
+namespace {
+
+constexpr const char *LOG_TAG = "ControllerSlots";
+
+char slotName(uint8_t slot) { return slot < SLOT_COUNT ? static_cast<char>('A' + slot) : '-'; }
+
+const char *statusName(uint8_t status) {
+    switch (status) {
+    case STATUS_OK:
+        return "ok";
+    case STATUS_BAD_STATE:
+        return "bad state";
+    case STATUS_BEGIN_FAILED:
+        return "begin failed";
+    case STATUS_WRITE_FAILED:
+        return "write failed";
+    case STATUS_BAD_OFFSET:
+        return "bad offset";
+    case STATUS_VERIFY_FAILED:
+        return "verify failed";
+    case STATUS_MALFORMED:
+        return "malformed";
+    default:
+        return "?";
+    }
+}
+
+const char *modeName(int mode) {
+    switch (mode) {
+    case MODE_STANDBY:
+        return "Standby";
+    case MODE_BREW:
+        return "Brew";
+    case MODE_STEAM:
+        return "Steam";
+    case MODE_WATER:
+        return "Water";
+    case MODE_GRIND:
+        return "Grind";
+    default:
+        return "?";
+    }
+}
+
+// The first 4 bytes of an MD5, enough to tell builds apart in a log line.
+void shortMd5(const uint8_t md5[MD5_LEN], char out[9]) { snprintf(out, 9, "%02x%02x%02x%02x", md5[0], md5[1], md5[2], md5[3]); }
+
+uint8_t status(const uint8_t *answer) { return answer[1]; }
+uint32_t value(const uint8_t *answer) { return getU32(answer + 2); }
+
+} // namespace
+
+ControllerSlots &ControllerSlots::instance() {
+    static ControllerSlots slots;
+    return slots;
+}
+
+void ControllerSlots::start(Controller &controller) {
+    if (GM_CONTROLLER_IMAGE_COUNT < SLOT_COUNT) {
+        ESP_LOGW(LOG_TAG, "Built without the controller images (scripts/build_controller_images.sh): the controller is not "
+                          "updated from this module");
+        return;
+    }
+    _controller = &controller;
+    _answers = xQueueCreate(2, sizeof(Answer));
+    if (_answers == nullptr) {
+        ESP_LOGE(LOG_TAG, "Could not start the controller update task");
+        return;
+    }
+    // T-35: what ends a held mode besides the check (StartupModeHold.h). Before the task starts, so that nothing is held
+    // without them.
+    PluginManager *plugins = controller.getPluginManager();
+    plugins->on("controller:mode:change", [this](Event const &event) {
+        std::lock_guard<std::mutex> lock(_holdLock);
+        _hold.onModeChange(event.getInt("value"));
+    });
+    plugins->on("controller:bluetooth:disconnect", [this](Event const &) {
+        if (_phase.load() != Phase::Installing)
+            dropHeld("the controller link dropped");
+    });
+    plugins->on("controller:error", [this](Event const &) { dropHeld("the controller reported an error"); });
+    plugins->on("controller:autotune:start", [this](Event const &) { dropHeld("autotune started"); });
+    _phase = Phase::Checking;
+    if (xTaskCreatePinnedToCore(taskFn, "CtrlSlots", 6144, this, 1, nullptr, 1) != pdPASS) {
+        _phase = Phase::Off;
+        ESP_LOGE(LOG_TAG, "Could not start the controller update task");
+        return;
+    }
+}
+
+void ControllerSlots::taskFn(void *arg) {
+    auto *self = static_cast<ControllerSlots *>(arg);
+    self->run();
+    self->decided(); // every way out of the check ends it, also one that did not reach followUp()
+    vTaskDelete(nullptr);
+}
+
+bool ControllerSlots::checking() const {
+    const Phase phase = _phase.load();
+    return phase == Phase::Checking || phase == Phase::Installing;
+}
+
+void ControllerSlots::decided() {
+    if (checking())
+        _phase = Phase::Done;
+}
+
+bool ControllerSlots::holdMode(int mode) {
+    bool held;
+    {
+        std::lock_guard<std::mutex> lock(_holdLock);
+        held = _hold.request(mode, checking(), millis());
+    }
+    if (held)
+        note("%s waits until the controller check has decided (at most %lu s)", modeName(mode),
+             static_cast<unsigned long>(StartupModeHold::LIMIT_MS / 1000));
+    return held;
+}
+
+void ControllerSlots::dropHeld(const char *why) {
+    bool held;
+    {
+        std::lock_guard<std::mutex> lock(_holdLock);
+        held = _hold.drop();
+    }
+    if (held)
+        note("%s: the held mode is dropped, the machine stays in Standby", why);
+}
+
+void ControllerSlots::loop() {
+    const bool stillChecking = checking();
+    int mode;
+    {
+        std::lock_guard<std::mutex> lock(_holdLock);
+        mode = _hold.poll(stillChecking, millis());
+    }
+    if (mode == StartupModeHold::NONE)
+        return;
+    if (stillChecking)
+        note("the check takes over %lu s: switching to %s now; an update waits for Standby",
+             static_cast<unsigned long>(StartupModeHold::LIMIT_MS / 1000), modeName(mode));
+    else
+        note("switching to %s", modeName(mode));
+    _controller->setMode(mode);
+}
+
+void ControllerSlots::note(const char *fmt, ...) {
+    char line[160];
+    va_list args;
+    va_start(args, fmt);
+    vsnprintf(line, sizeof(line), fmt, args);
+    va_end(args);
+    ESP_LOGI(LOG_TAG, "%s", line);
+#ifdef GM_REMOTE_LOG
+    ControllerLog::instance().note("controller update: %s", line);
+#endif
+}
+
+void ControllerSlots::onData(const uint8_t *data, size_t length) {
+    if (length < RESPONSE_LEN || (data[0] & RESPONSE_FLAG) == 0)
+        return;
+    static Answer answer; // the transport's pump task is the only caller
+    answer.length = static_cast<uint16_t>(std::min(length, sizeof(answer.data)));
+    memcpy(answer.data, data, answer.length);
+    xQueueSend(_answers, &answer, 0); // transact() drops stale answers, so a full queue may drop one
+}
+
+// Stop-and-wait as UartOtaSender::transact(): send, wait for the answer to this command, send again on a timeout.
+bool ControllerSlots::transact(const uint8_t *request, size_t length, unsigned long timeoutMs, uint8_t attempts, Answer &out) {
+    const uint8_t cmd = request[0];
+    for (uint8_t attempt = 0; attempt < attempts; attempt++) {
+        if (attempt > 0)
+            ESP_LOGW(LOG_TAG, "No answer to 0x%02x, retry %u/%u", cmd, attempt, attempts - 1);
+        xQueueReset(_answers); // anything queued belongs to an earlier, settled request
+        if (!_uart->sendOn(UartTransport::CHANNEL_OTA, request, length)) {
+            vTaskDelay(pdMS_TO_TICKS(100));
+            continue;
+        }
+        const TickType_t deadline = xTaskGetTickCount() + pdMS_TO_TICKS(timeoutMs);
+        for (;;) {
+            const TickType_t now = xTaskGetTickCount();
+            if (static_cast<int32_t>(deadline - now) <= 0)
+                break;
+            if (xQueueReceive(_answers, &out, deadline - now) != pdTRUE)
+                break;
+            if ((out.data[0] & ~RESPONSE_FLAG) == cmd)
+                return true;
+        }
+    }
+    return false;
+}
+
+bool ControllerSlots::info(InfoAnswer &out) {
+    const uint8_t request = CMD_INFO;
+    Answer answer{};
+    return transact(&request, 1, RESPONSE_TIMEOUT_MS, INFO_ATTEMPTS, answer) && decodeInfo(answer.data, answer.length, out);
+}
+
+// D1: only with the machine idle. With a protocol mismatch the module does not drive the controller at all
+// (Controller::updateControl()), so the controller is idle whatever the module's mode.
+bool ControllerSlots::machineIdle() const {
+    if (_controller->isUpdating())
+        return false;
+    if (_controller->getSystemInfo().protocolMismatch)
+        return true;
+    return _controller->getMode() == MODE_STANDBY && !_controller->isActive() && !_controller->isAutotuning();
+}
+
+void ControllerSlots::run() {
+    GaggiMateClient *client = _controller->getClientController();
+    while ((_uart = client->uartTransport()) == nullptr || !_uart->isConnected())
+        vTaskDelay(pdMS_TO_TICKS(500));
+    // The OTA channel is this task's from here on; upstream's UartOtaSender, which held it, is not used in this build
+    // (GM_OTA_NO_CONTROLLER_UPDATE). Neither the application nor the bootloader sends on it unasked, so no frame for it is in
+    // flight while its callback changes.
+    _uart->onChannelData(UartTransport::CHANNEL_OTA, [this](const uint8_t *data, size_t length) { onData(data, length); });
+
+    uint8_t bundled[SLOT_COUNT][MD5_LEN];
+    for (uint8_t slot = 0; slot < SLOT_COUNT; ++slot)
+        memcpy(bundled[slot], CONTROLLER_IMAGES[slot].md5, MD5_LEN);
+
+    InfoAnswer state;
+    Plan plan;
+    bool waited = false;
+    for (;;) {
+        if (!info(state)) {
+            note("no answer to INFO: this controller cannot be updated over J1 (no slot build with a stage 2 receiver); "
+                 "nothing sent");
+            return;
+        }
+        plan = planUpdate(state, bundled);
+        char running[9] = "-";
+        const uint8_t current = static_cast<uint8_t>(1 - state.free);
+        if (state.slots[current].valid)
+            shortMd5(state.slots[current].md5, running);
+        note("%s, bootloader v%lu, slot %c %s (%s), free slot %c; carrying %s",
+             state.who == WHO_BOOTLOADER ? "bootloader waits" : "application runs",
+             static_cast<unsigned long>(state.bootloaderVersion), slotName(current),
+             state.slots[current].valid ? state.slots[current].version : "invalid", running, slotName(state.free),
+             CONTROLLER_IMAGES_VERSION);
+        if (plan.kind == PlanKind::UpToDate) {
+            note("up to date");
+            return;
+        }
+        if (plan.kind == PlanKind::Rejected) {
+            note("slot %c holds this build, rejected (reason %u, %u failed trials): not sent again (D7)", slotName(plan.slot),
+                 state.slots[plan.slot].rejectReason, failedTrials(state.slots[plan.slot]));
+            return;
+        }
+        // Nothing runs while the bootloader waits; the application needs the machine idle (D1).
+        if (state.who == WHO_BOOTLOADER || machineIdle())
+            break;
+        if (!waited)
+            note("waiting for Standby before the update");
+        waited = true;
+        while (!machineIdle())
+            vTaskDelay(pdMS_TO_TICKS(2000));
+        // The controller may have changed meanwhile (a restart, another module): ask again.
+    }
+
+    // From here the controller resets, and its link drops, until the application answers again in followUp() (T-35).
+    _phase = Phase::Installing;
+    // As upstream's update: the module shows "updating" and starts no process meanwhile (Controller::isReady()).
+    PluginManager *plugins = _controller->getPluginManager();
+    plugins->trigger("ota:update:start", "component", "controller");
+    if (plan.kind == PlanKind::Activate)
+        activate(plan.slot);
+    else
+        send(plan.slot);
+    plugins->trigger("ota:update:end");
+    followUp(plan.slot); // also after a failure: an END whose answer was lost may still have installed the image
+}
+
+bool ControllerSlots::activate(uint8_t slot) {
+    note("slot %c already holds this build, confirmed: switching to it with no transfer (D8)", slotName(slot));
+    uint8_t request[ACTIVATE_LEN];
+    encodeActivate(slot, CONTROLLER_IMAGES[slot].md5, request);
+    Answer answer{};
+    // The application resets into the bootloader without an answer; the bootloader answers the retransmit.
+    if (!transact(request, sizeof(request), RESPONSE_TIMEOUT_MS, ATTEMPTS, answer)) {
+        note("no answer to ACTIVATE");
+        return false;
+    }
+    if (status(answer.data) != STATUS_OK) {
+        note("ACTIVATE refused: %s, reason %lu", statusName(status(answer.data)), static_cast<unsigned long>(value(answer.data)));
+        return false;
+    }
+    note("slot %c activated (sequence %lu); the controller restarts into it", slotName(slot),
+         static_cast<unsigned long>(value(answer.data)));
+    return true;
+}
+
+void ControllerSlots::sendAbort() {
+    const uint8_t request = CMD_ABORT;
+    Answer ignored{};
+    transact(&request, 1, RESPONSE_TIMEOUT_MS, ATTEMPTS, ignored);
+}
+
+// As UartOtaSender::run(), with the image read straight from the module's flash.
+bool ControllerSlots::send(uint8_t slot) {
+    const ControllerImage &image = CONTROLLER_IMAGES[slot];
+    char md5[9];
+    shortMd5(image.md5, md5);
+    note("sending the slot %c build, %lu B, md5 %s...", slotName(slot), static_cast<unsigned long>(image.size), md5);
+    const unsigned long started = millis();
+    Answer answer{};
+    uint8_t begin[BEGIN_LEN];
+    begin[0] = CMD_BEGIN;
+    putU32(begin + 1, image.size);
+    memcpy(begin + 5, image.md5, MD5_LEN);
+    // The application resets into the bootloader without an answer; the bootloader answers the retransmit (13.6 step 1).
+    if (!transact(begin, sizeof(begin), RESPONSE_TIMEOUT_MS, ATTEMPTS, answer)) {
+        note("no answer to BEGIN");
+        return false;
+    }
+    if (status(answer.data) != STATUS_OK) {
+        note("BEGIN refused: %s, reason %lu%s", statusName(status(answer.data)), static_cast<unsigned long>(value(answer.data)),
+             status(answer.data) == STATUS_BAD_STATE && value(answer.data) == REASON_BUSY ? " (machine not idle)" : "");
+        return false;
+    }
+    uint32_t offset = 0;
+    unsigned lastTenth = 0;
+    while (offset < image.size) {
+        const size_t length = std::min<size_t>(CHUNK_SIZE, image.size - offset);
+        _tx[0] = CMD_DATA;
+        putU32(_tx + 1, offset);
+        memcpy(_tx + DATA_HEADER_LEN, image.data + offset, length);
+        if (!transact(_tx, DATA_HEADER_LEN + length, RESPONSE_TIMEOUT_MS, ATTEMPTS, answer)) {
+            note("the controller stopped answering at offset %lu", static_cast<unsigned long>(offset));
+            sendAbort();
+            return false;
+        }
+        if (status(answer.data) == STATUS_BAD_OFFSET && value(answer.data) <= image.size) {
+            ESP_LOGW(LOG_TAG, "Resyncing from %lu to %lu", static_cast<unsigned long>(offset),
+                     static_cast<unsigned long>(value(answer.data)));
+            offset = value(answer.data); // a resumed transfer, or a lost answer
+            continue;
+        }
+        if (status(answer.data) != STATUS_OK) {
+            note("DATA at %lu refused: %s, reason %lu", static_cast<unsigned long>(offset), statusName(status(answer.data)),
+                 static_cast<unsigned long>(value(answer.data)));
+            sendAbort();
+            return false;
+        }
+        offset = value(answer.data);
+        const unsigned tenth = static_cast<unsigned>(10ull * offset / image.size);
+        if (tenth != lastTenth) {
+            lastTenth = tenth;
+            ESP_LOGI(LOG_TAG, "Sent %u %%", tenth * 10);
+        }
+    }
+    const uint8_t end = CMD_END;
+    if (!transact(&end, 1, END_TIMEOUT_MS, ATTEMPTS, answer)) {
+        note("no answer to END; INFO will tell");
+        return false;
+    }
+    if (status(answer.data) != STATUS_OK) {
+        note("the controller refused the image: %s, reason %lu", statusName(status(answer.data)),
+             static_cast<unsigned long>(value(answer.data)));
+        return false;
+    }
+    note("the controller verified the image in %lu s and restarts into slot %c, on trial", (millis() - started) / 1000,
+         slotName(slot));
+    return true;
+}
+
+// 13.9 step 5: a trial confirms itself after 60 s with the module (13.5), or is rejected after 3 crashes or 10 boots.
+void ControllerSlots::followUp(uint8_t slot) {
+    const unsigned long started = millis();
+    while (millis() - started < FOLLOW_UP_MS) {
+        // Until an application answers, ask often: a held startup mode waits for that (T-35), not for the confirm.
+        vTaskDelay(pdMS_TO_TICKS(_phase.load() == Phase::Installing ? RESTART_POLL_MS : FOLLOW_UP_INTERVAL_MS));
+        InfoAnswer state;
+        if (!info(state))
+            continue; // restarting, or the bootloader is busy
+        if (state.who == WHO_APPLICATION)
+            decided(); // the new build, or after a refusal or a revert the old one: the machine may leave Standby
+        const SlotInfo &target = state.slots[slot];
+        if (target.valid && target.rejected) {
+            note("slot %c was rejected (reason %u, %u failed trials); slot %c runs", slotName(slot), target.rejectReason,
+                 failedTrials(target), slotName(state.running));
+            return;
+        }
+        if (state.who == WHO_APPLICATION && state.running == slot && target.confirmed) {
+            note("slot %c runs %s, confirmed", slotName(slot), target.version);
+            return;
+        }
+    }
+    note("slot %c not confirmed within %lu minutes", slotName(slot), FOLLOW_UP_MS / 60000);
+}
+
+#endif // GM_CONTROLLER_SLOTS

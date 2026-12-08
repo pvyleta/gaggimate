@@ -2,7 +2,8 @@
   "schemaVersion": 1,
   "id": "gaggia-classic",
   "name": "Gaggia Classic (1991\u20132014)",
-  "revision": 1,
+  "revision": 2,
+  "heaterWattage": 1360,
   "requires": {
     "dualBoiler": false
   },

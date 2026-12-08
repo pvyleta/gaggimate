@@ -227,6 +227,9 @@ export function MachineProfileControl({
         id,
         name,
         revision: 1,
+        ...(savedProfile?.heaterWattage !== undefined
+          ? { heaterWattage: savedProfile.heaterWattage }
+          : {}),
         ...(savedProfile?.locks ? { locks: savedProfile.locks } : {}),
         requires: {
           dualBoiler: !!saved.machineProfileCapabilities?.dualBoiler,
