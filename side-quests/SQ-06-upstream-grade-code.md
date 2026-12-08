@@ -80,7 +80,7 @@ Recorded in LEDGER.md as D-15 (the pipeline) and D-16 (the code).
 | 6 | #ifdefs in upstream's files | One no-op hook header for the watchdog marks, each mark at exactly the same place. ESP32 API differences move into the shim. The controller log and the slot updater become display Plugins. Protocol constants and accessors become unconditional. |
 | 7 | Naming | Upstream's style: PascalCase classes, camelCase methods, `_member`, UPPER_SNAKE constants. `extern "C"` only where C linkage is needed. |
 | 8 | Bootloader | Full cleanup, reflashed over the ST-Link at the final bench. |
-| 9 | Comments and docs | No dead references. The fork's docs move to `docs/fork/`. Comments explain why on their own, and point to a doc only by path (`docs/fork/STM32-PORT.md` section 13), never by a bare ID. A CI check enforces this. |
+| 9 | Comments and docs | No dead references. The fork's docs move to `docs/fork/`. Comments explain why in their own words and may name the fork's IDs as pointers; the helpful ones stay (amended 2026-12-08, LEDGER D-18). A CI check (`doc-refs`) rejects an ID the docs do not define. |
 | 10 | Test hooks | Fault injection goes in one source file and a separate `-faulttest` env. Diagnostics and the remote log stay on as features, kept out of the watchdog mark path. |
 | 11 | Layout | Three port libraries. `ports/stm32/compat`: the shims. `ports/stm32/runtime`: fail-safe, watchdog, diagnostics, post-mortem, remote log and slots. `ports/stm32/boot`: logic shared by the bootloader, the controller and the tests. Header-only files over about 100 lines are split into .h and .cpp. |
 | 12 | Checks on hardware | A simulator check after each stage, once the owner's simulator work is on `master`. One bench at the end (T-54). |
@@ -121,7 +121,7 @@ and `ports/stm32/boot`, so it may run beside T-46 to T-49. T-50 also waits for T
    - The stock `controller` is unchanged, or the PR has the `stock-binary-changed` label and a one-line reason.
 4. **Fix or answer every CodeRabbit comment.** If a suggestion would weaken a safety path, decline it in the thread with
    a reason.
-5. **Docs that name something you renamed or moved** are updated in the same PR. No new private IDs in code (decision 9).
+5. **Docs that name something you renamed or moved** are updated in the same PR. An ID in code must exist in the docs (decision 9).
 6. **Work found outside the card** becomes a `proposed` card at the end of TASKS.md, as the TASKS protocol says.
 7. **The owner keeps the last benched build on the machine** (`8edc163`) until T-54. A card never flashes anything.
 

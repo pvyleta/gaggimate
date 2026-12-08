@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""Finds the fork's private documentation IDs in source files.
+"""Finds IDs in source files that name nothing in the fork's docs.
 
-The fork's docs number their facts, risks, decisions, questions, task cards and side quests. A bare number in a source
-file tells a reader of the code nothing. A comment has to explain itself, and may name an ID only on a line that also
-points at the document under docs/fork/ that explains it.
+The fork's docs number their facts (L-NNN), risks (R-NN), decisions (D-NN), questions (Q-NN), task cards (T-NN) and side
+quests (SQ-NN). A comment explains why in its own words and may name such an ID as a pointer to the detail behind it
+(AGENTS.md hard rule 9, LEDGER D-18). This check flags an ID that the docs do not define: a typo, or a dead reference.
+
+An ID counts as defined when a tracked Markdown file has a table row that starts with it (`| L-180 |`, `| T-57 |`), a
+heading that starts with it (`### T-57 ...`), or, for a side quest, a file named after it (`SQ-05-....md`).
 
     python scripts/ci/check_doc_refs.py            exit 1 if there are findings
     REPORT_ONLY=1 python scripts/ci/check_doc_refs.py    report them, exit 0
@@ -14,8 +17,9 @@ import re
 import subprocess
 import sys
 
-ID = re.compile(r"(?<![A-Za-z0-9_-])(?:L-\d{3}|(?:T|R|D|Q|SQ)-\d{2})(?![A-Za-z0-9_])")
-ALLOWED_POINTER = "docs/fork/"
+ID = re.compile(r"(?<![A-Za-z0-9_-])(?:L-\d{3,4}|(?:T|R|D|Q|SQ)-\d{2,3})(?![A-Za-z0-9_])")
+DEFINITION = re.compile(r"^\s*(?:\|\s*|#+\s+)((?:L-\d{3,4}|(?:T|R|D|Q|SQ)-\d{2,3}))(?![A-Za-z0-9_])")
+SIDE_QUEST_FILE = re.compile(r"(?:^|/)(SQ-\d{2,3})-[^/]*\.md$")
 SUFFIXES = (
     ".c", ".cpp", ".h", ".hpp", ".s", ".ld", ".proto", ".options", ".py", ".sh", ".tcl", ".ini", ".properties",
     ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".yml", ".yaml",
@@ -23,38 +27,59 @@ SUFFIXES = (
 SKIPPED_FOLDERS = ("docs/", "src/display/ui/", "pcb/", "eez-ui/")
 
 
-def source_files():
+def tracked_files():
     listing = subprocess.run(["git", "ls-files", "-z"], check=True, stdout=subprocess.PIPE).stdout.decode("utf-8")
-    for path in listing.split("\0"):
+    return [path for path in listing.split("\0") if path]
+
+
+def defined_ids(paths):
+    defined = set()
+    for path in paths:
+        if not path.lower().endswith(".md"):
+            continue
+        name = SIDE_QUEST_FILE.search(path)
+        if name:
+            defined.add(name.group(1))
+        with open(path, "r", encoding="utf-8", errors="replace") as f:
+            for line in f:
+                match = DEFINITION.match(line)
+                if match:
+                    defined.add(match.group(1))
+    return defined
+
+
+def source_files(paths):
+    for path in paths:
         if path.lower().endswith(SUFFIXES) and not path.startswith(SKIPPED_FOLDERS):
             yield path
 
 
-def findings(path):
+def findings(path, defined):
     with open(path, "r", encoding="utf-8", errors="replace") as f:
         for number, line in enumerate(f, 1):
-            ids = ID.findall(line)
-            if ids and ALLOWED_POINTER not in line:
-                yield number, ids
+            unknown = [i for i in ID.findall(line) if i not in defined]
+            if unknown:
+                yield number, unknown
 
 
 def main():
     root = subprocess.run(["git", "rev-parse", "--show-toplevel"], check=True, stdout=subprocess.PIPE, text=True)
     os.chdir(root.stdout.strip())
 
+    paths = tracked_files()
+    defined = defined_ids(paths)
     found = {}
-    for path in source_files():
-        lines = list(findings(path))
+    for path in source_files(paths):
+        lines = list(findings(path, defined))
         if lines:
             found[path] = lines
 
     total = sum(len(lines) for lines in found.values())
-    report = ["## Private documentation IDs in source files", ""]
+    report = ["## IDs in source files that the docs do not define", ""]
     if not found:
-        report.append("None.")
+        report.append("None (%d IDs defined in the docs)." % len(defined))
     else:
-        report.append("%d lines in %d files. Explain the point in the comment, or point at the file under %s." % (
-            total, len(found), ALLOWED_POINTER))
+        report.append("%d lines in %d files. Fix the ID, or define it in the docs." % (total, len(found)))
         report += ["", "| file | lines | IDs |", "|---|---|---|"]
         for path, lines in sorted(found.items()):
             ids = sorted({i for _, line_ids in lines for i in line_ids})
@@ -69,7 +94,7 @@ def main():
     if not found:
         return 0
     if os.environ.get("REPORT_ONLY") == "1":
-        print("::warning title=doc-refs::%d lines name a private ID (report only); see the job summary." % total)
+        print("::warning title=doc-refs::%d lines name an ID the docs do not define (report only)." % total)
         return 0
     return 1
 

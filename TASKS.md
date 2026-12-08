@@ -1078,13 +1078,12 @@ T-39 builds, not through the local ff-only merge.
   (`git diff 459b16f`), tests and the bootloader included.
 - **Do:**
   - Delete history and diary text; it belongs in the commit messages and the docs.
-  - Replace each bare ID with an explanation that stands on its own. Add a `docs/fork/...` path only where the doc holds
-    detail the reader needs.
+  - Make each comment explain why in its own words. Keep the IDs that point at detail the reader needs (D-18); drop
+    only those that add nothing. Add a `docs/fork/...` path only where the doc holds detail the reader needs.
   - Fix the stale claims: "untested on hardware", "flashed over USB", and the wrong test name in `UartLog.h:5`.
   - Cut file headers to about 8 lines.
   - Change no code.
-  - Make `doc-refs` blocking.
-- **Done when:** `doc-refs` is blocking and green; `compare_images.sh` shows every STM32 image, the bootloader and the
+- **Done when:** `doc-refs` is green (blocking since D-18); `compare_images.sh` shows every STM32 image, the bootloader and the
   stock `controller` identical to the base, or names the cause of each difference (for example `__LINE__`).
 
 ### T-42 Formatting and static-analysis warnings (SQ-06 stage 1)

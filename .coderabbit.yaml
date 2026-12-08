@@ -40,9 +40,11 @@ reviews:
         This is a fork of GaggiMate, the firmware of an espresso machine. The boards switch mains and a boiler heater.
         AGENTS.md in the repository's root has the rules.
 
-        Comments added or changed by a pull request explain why on their own. They may point at a document only by its
-        path (for example docs/fork/STM32-PORT.md section 13), never by a bare private number of the form L-NNN, T-NN,
-        R-NN, D-NN, Q-NN or SQ-NN. Flag a new bare number. Do not ask for untouched comments to be rewritten.
+        Comments added or changed by a pull request explain why in their own words. They may also name the fork's IDs
+        (L-NNN, T-NN, R-NN, D-NN, Q-NN, SQ-NN) as pointers to detail in LEDGER.md, TASKS.md or side-quests/; the owner
+        wants the helpful ones kept (LEDGER D-18), so do not flag an ID for being an ID and do not ask for one to be
+        removed. Flag an ID that the docs do not define (the doc-refs job checks this too), and a comment that holds
+        only history (what was done when) with no reason. Do not ask for untouched comments to be rewritten.
 
         The stock ESP32 environments (controller, display, display-headless-8m) are to keep building as upstream's do.
         The fork's changes sit behind build flags (GM_*, GAGGIUINO_V3_STM32) or in ports/stm32/.

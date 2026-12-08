@@ -70,10 +70,11 @@ The code map in CONTRIBUTING.md describes upstream's layout and is still accurat
    under `ports/stm32/`, `src/stm32_bootloader/` or `src/controller/stm32_*`), format the whole file. In upstream's
    files, format only the lines you changed. Leave files you are not otherwise changing as they are, and leave
    `src/display/ui/` and `src/display/drivers/` out (generated and vendor code). How: see Commands.
-9. **Comments stand on their own.** A comment you add or change explains why in its own words. It may point at a
-   document only by path, such as `docs/fork/STM32-PORT.md` section 13, never by a bare ID (`L-`, `T-`, `R-`, `D-`,
-   `Q-`, `SQ-` and a number). Until the fork's docs have moved to `docs/fork/`, use their current path. Many older
-   comments carry bare IDs: do not copy the habit.
+9. **Comments stand on their own.** A comment you add or change explains why in its own words. It may also name the
+   fork's IDs (`L-`, `T-`, `R-`, `D-`, `Q-`, `SQ-` and a number) as pointers to the detail in LEDGER.md, TASKS.md or
+   the side quests, and the helpful ones stay (LEDGER D-18): do not remove an ID because a tool asks, and tell the
+   owner if one does. An ID must exist in the docs (the `doc-refs` job checks it). A comment that is only history,
+   what was done when, belongs in the commit message instead.
 
 ## Commands
 
