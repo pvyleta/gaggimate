@@ -830,3 +830,20 @@ void GaggiMateController::handleSerialCommand(char c) {
         ESP_LOGI("Controller", "Unrecognized Input! Available commands: S (Status)");
     }
 }
+
+#ifdef GM_STM32_SLOTS
+// SQ-02 stage 2 (STM32-PORT.md 13.6): at the end of the file, so that no line above it moves and the stock controller, whose
+// log calls carry their line numbers, stays byte-identical. Idle is what the module's Standby sends: pump power 0, valve
+// closed, heater setpoint 0 (T-31 checked Controller::getTargetTemp()), and no autotune. Runs on the comms task, where the
+// module's control messages are applied, so no command can slip in between the check and stopOutputs().
+bool GaggiMateController::slotEnterUpdate() {
+    const float pumpPower = pump != nullptr && pump->getPumpPowerPtr() != nullptr ? *pump->getPumpPowerPtr() : 0.0f;
+    const bool idle = pumpPower <= 0.0f && (valve == nullptr || !valve->getState()) && heater != nullptr &&
+                      heater->getSetpoint() <= 0.0f && !heater->isAutotuning() &&
+                      (heater2 == nullptr || (heater2->getSetpoint() <= 0.0f && !heater2->isAutotuning()));
+    if (!idle)
+        return false;
+    stopOutputs();
+    return true;
+}
+#endif

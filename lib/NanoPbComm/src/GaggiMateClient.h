@@ -60,10 +60,13 @@ class GaggiMateClient {
     // Forget the paired controller so the display can pair to a different one.
     void clearBonds() { _ble.clearBonds(); }
 
-#ifdef GM_REMOTE_LOG
-    // SQ-03: the wired link (null without enableUart()), and a step run on the pump task after every pass of the UART loop.
-    // Register before init(); the module's copy of the controller log (ControllerLog) subscribes and listens from there.
+#if defined(GM_REMOTE_LOG) || defined(GM_CONTROLLER_SLOTS)
+    // SQ-03 and SQ-02: the wired link (null without enableUart()). The controller log (ControllerLog) listens on its log
+    // channel; the controller update at start (ControllerSlots) talks on its OTA channel.
     UartTransport *uartTransport() { return _uart.get(); }
+#endif
+#ifdef GM_REMOTE_LOG
+    // SQ-03: a step run on the pump task after every pass of the UART loop. Register before init().
     void onPumpPass(std::function<void()> cb) { _pumpPassCb = std::move(cb); }
 #endif
 

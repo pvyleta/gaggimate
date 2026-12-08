@@ -29,6 +29,10 @@ class ControllerLog {
 
     bool isLinkUp() const { return _linkUp; }
 
+    // A line of the module's own in the controller's stream, in its format with the module's clock: [ms][I][module] text.
+    // SQ-02's controller update (ControllerSlots) logs here too, so its outcome can be read over Wi-Fi. Any task.
+    void note(const char *fmt, ...) __attribute__((format(printf, 2, 3)));
+
   private:
     ControllerLog() = default;
 
@@ -43,10 +47,9 @@ class ControllerLog {
     unsigned long _lastSubscribeMs = 0;
 
     void onChannel(const uint8_t *data, size_t length); // pump task
-    void pumpStep();                                     // pump task
+    void pumpStep();                                    // pump task
     void subscribe();
     void append(const char *text, size_t length);
-    void note(const char *fmt, ...) __attribute__((format(printf, 2, 3)));
 };
 
 #endif // GM_REMOTE_LOG

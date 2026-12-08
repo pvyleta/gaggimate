@@ -562,7 +562,8 @@ cost 4,392 B of RAM.
 ## 13. Updating the BlackPill through the module (SQ-02 design, stage 0)
 
 Design written 2026-12-07 for SQ-02 stage 0. Stage 1 (T-30) built the bootloader and the slot builds the same day; 13.15
-records what was built and where it differs, and the bench that ran it on the board the same day. The owner's decisions D1 to D11
+records what was built and where it differs, and the bench that ran it on the board the same day. Stage 2 (T-31, 2026-12-08)
+built the receiver and the module's side, not yet run; 13.16 records it. The owner's decisions D1 to D11
 and the findings F1 to F6 are in [SQ-02 section 8](side-quests/SQ-02-blackpill-update-through-module.md). This section turns
 them into a design that stages 1 to 3 can build and test. Where the two disagree, D1 to D11 win and this section must be fixed.
 
@@ -768,7 +769,7 @@ A transfer of 160 KB takes about 160 chunks of 22 ms on the wire, plus the answe
   nothing to watch. The application's shutoff, link-loss stop, fail-safe and task watchdog do not change.
 - The application enters the bootloader only through `BEGIN` or `ACTIVATE`, only when idle, and only after `stopOutputs()`.
 - While the bootloader waits for the module, it gives up after **30 s without a valid frame** (keepalives count) and starts the
-  first candidate. With no candidate it keeps waiting, outputs off.
+  first candidate. With no candidate it keeps waiting, outputs off. Stage 2 counts update requests only (13.16).
 
 ### 13.8 Backup registers and reset flags
 
@@ -957,3 +958,87 @@ python -m platformio run -e controller-stm32-blackpill-a -t upload
 The first command writes sector 0 only. Until the second one runs, the bootloader finds no valid slot and waits with the
 outputs off. The way back is `python -m platformio run -e controller-stm32-blackpill -t upload`, which overwrites the
 bootloader.
+
+### 13.16 Stage 2 as built (T-31, 2026-12-08)
+
+Built and host-tested, **not flashed and not run** (TASKS T-31, LEDGER L-169). Stage 3 runs it on the board with the owner.
+
+**Shared protocol**, `lib/NanoPbComm/src/uart/UartOtaSlots.h`: the command codes `INFO` (`0x05`) and `ACTIVATE` (`0x06`), the
+`INFO` answer, the reason values that refusals carry, what the application does with each request (`appAction()`), and the
+module's choice (`planUpdate()`). The `INFO` answer is 198 B: the 6 B response (`[0x85][OK][layout 1]`), then who answers,
+the running slot, the free slot, the bootloader's version, and per slot its flags (valid, confirmed, rejected), reject reason,
+boot words, failures, sequence number, size, MD5 and the whole 64 B version field. 13.6 estimated about 130 B with a shorter
+version. `ports/stm32/stm32_compat/src/gm_slots_ota.h` turns a slot header into that answer for both ends.
+
+**Bootloader v2** (`BL_VERSION` 2; v1 was stage 1):
+
+- `boot_main.cpp` drives PA2, J1's TX, to the UART's idle level (high) right after the reset cause, on every path. Before, the
+  line floated from reset until the application opened USART2 about 5 s later, and for as long as stage 1's bootloader
+  waited. Where `decide()` says wait, `boot::runUpdate()` takes over; stage 1's 30 s wait is gone.
+- `boot_update.cpp`, the update mode: the 25 MHz crystal (HSI if it does not start), SysTick polled for milliseconds,
+  USART2 at 460800 baud (`BRR` 54, 462,963 baud) with DMA1 stream 5 channel 4 filling a 4 KB ring, flash erase and program
+  with read-back. The wait for an erase polls the link, so keepalives go on (13.6 step 5). A request that arrives while the
+  flash is busy is dropped, and the sender's retransmit gets the answer to the first copy. That avoids a second answer that
+  upstream's sender would take for the next chunk's. The update mode always ends in a reset, never in a jump, so the next
+  boot's `decide()` runs on what is in flash.
+- `gm_boot_link_logic.h`: UartTransport's frames and keepalive rules. One addition: it listens for 300 ms before its first
+  keepalive, so that after the application's reset the module, still sending every 250 ms, is heard first. The first
+  keepalive then already says the bootloader hears the module, and the module does not drop the link.
+- `gm_boot_receiver_logic.h`: the receive state machine of 13.6 (duplicate `BEGIN`, erase on the first chunk of each sector,
+  the vector table check at offset 0, repeated chunks, the checks at `END`, header fixed part then magic, `ACTIVATE` with the
+  next activation pair) and `INFO`. `gm_md5.h`: MD5 after RFC 1321. `gm_slots_logic.h` gained the sector table,
+  `freeSlotFor()` and `bootloaderVersion()`.
+- 8,100 B of sector 0 (49 %); the linker's RAM line says 13,552 B including the copy to SRAM.
+
+**Slot builds** (`GM_STM32_SLOTS`): `UartOtaReceiverStm32.cpp` answers on the comms task. `INFO` comes from both headers,
+each checked as the bootloader checks it, with the CRC unit (`gm_slots_info()` in `stm32_slots.cpp`). `BEGIN` and
+`ACTIVATE` call `gm_slots_prepare_update()` in `main.cpp`, that is `GaggiMateController::slotEnterUpdate()`. It is idle when
+the pump power is 0, the valve is closed, no heater has a setpoint and no autotune runs, and then it calls `stopOutputs()`.
+Then `gm_slots_enter_bootloader()` masks interrupts, writes BKP17R "enter update" and resets, with no answer. If not idle,
+the answer is `BAD_STATE`, reason 1 (busy). `DATA`, `END` and `ABORT` get what the refusal gives. Checked: the module's
+Standby sends heater setpoint 0 (`Controller::getTargetTemp()` returns 0 in `MODE_STANDBY`). `controller-stm32-blackpill`
+keeps the refusal.
+
+**Module** (`GM_CONTROLLER_SLOTS`, `display-headless-n16r8`):
+
+- `scripts/build_controller_images.sh` builds `-a` and `-b` and copies their `firmware.bin` to
+  `src/display/controllerimages/` (git-ignored). It refuses to run with `PLATFORMIO_BUILD_FLAGS` set, so a test-fault build
+  cannot ride along.
+- `scripts/embed_controller_images_pre.py`, a pre-build hook after the version stamp, runs
+  `scripts/embed_controller_images.py`: it checks the pair with `gm_slot_header.py`'s checks and writes
+  `controller_images_blob.S` (`.incbin` into `.rodata.embedded`, as the web UI is) and `controller_images.h` (sizes, MD5s,
+  version). Images whose version is not the module's own stop the build (D10). With no images it writes a stub, warns, and
+  the module does not update the controller.
+- `src/display/core/ControllerSlots.cpp`, started from `src/display/main.cpp`: 13.9 in a task of its own. It waits for J1,
+  sends `INFO` (three tries; no answer means no update support), runs `planUpdate()`, waits for Standby if the application
+  answered, then sends `ACTIVATE` or the image between `ota:update:start` and `ota:update:end`, and asks `INFO` every 10 s for
+  5 minutes. Each step goes to the serial log and, with `GM_REMOTE_LOG`, into the controller log at
+  `/api/controller/log` as `[module] controller update: ...`.
+
+**Where the build differs from 13.6 to 13.12:**
+
+- **The 30 s give-up counts update requests, not keepalives** (13.7 said keepalives count). A module that stays connected but
+  sends no request, for example after it gave up on an error, would otherwise keep the machine stopped in the bootloader
+  until a power cycle. An `ABORT` makes the bootloader leave at once. With no slot that can start, it still waits for good.
+- **PA2 is driven high from the bootloader on** (above). The application gets the chip as a reset leaves it, apart from the
+  four outputs, the watchdog and this pin.
+- **The module does not call `UartOtaSender::run()`.** Its OTA channel callback is private and keeps 6 B of each answer, too
+  little for `INFO`, and changing it would move line numbers in a file the stock display builds compile. `ControllerSlots`
+  takes the OTA channel over once J1 is up (upstream's sender is not used in this build, `GM_OTA_NO_CONTROLLER_UPDATE`) and
+  does the same stop-and-wait with the same numbers: 1.5 s per answer, 10 s for `END`, 8 retries.
+- **The bootloader is v2, and the `INFO` answer is 198 B** (above).
+- Not done: `scripts/release_fork.sh` does not call `build_controller_images.sh`. There are no releases (D-14); stage 3
+  settles what ships, with RELEASES.md.
+
+**The T-30 link flapping.** While the stage 1 bootloader waited, the module logged `link down` and `link up` every 1 to 2 s.
+The module counts the link up only after a frame that passes COBS and the CRC-16 and says the peer hears it
+(`UartTransport::handleFrame()`), so it read valid frames from a wire that nothing drove: PA2 floated. Random noise passes the
+CRC once in 65,536 frames, so the likelier source is the module's own keepalives coupling from its TX wire into the floating
+RX wire of the same cable: an echo of its own keepalive says it hears itself. DERIVED from the code, not measured. Stage 2
+removes the floating line (PA2 driven from the bootloader on, USART2 in the update mode) and speaks the keepalive while it
+waits. Stage 3 checks that the link stays up with no flapping while the bootloader waits.
+
+**Before stage 3.** The board runs bootloader v1 and slot A at `4966f5a`, whose receiver refuses everything and ignores
+`INFO`. A module with this stage would log `no answer to INFO` and send nothing. So stage 3 starts by flashing bootloader v2
+and a stage 2 slot A over the ST-Link (13.15's two commands), then a module built from a later commit, so its images
+differ from the controller's.

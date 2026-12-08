@@ -64,3 +64,9 @@ void setup() {
 void loop() { controller.loop(); }
 
 #endif
+
+#if defined(GM_PLATFORM_STM32) && defined(GM_STM32_SLOTS)
+// SQ-02 stage 2 (STM32-PORT.md 13.6): asked by the OTA channel's receiver before it resets into the bootloader. At the end of
+// the file, so that the stock build's lines above keep their numbers in the ELF.
+bool gm_slots_prepare_update() { return controller.slotEnterUpdate(); }
+#endif

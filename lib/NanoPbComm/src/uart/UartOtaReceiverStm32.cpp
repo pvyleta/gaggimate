@@ -1,13 +1,54 @@
-// STM32 build only (GM_PLATFORM_STM32): the refusing UartOtaReceiver, see UartOtaReceiver.h. scripts/stm32_sources.py leaves out
-// UartOtaReceiver.cpp, the full receiver, from that build; every other build compiles this file to nothing. The full receiver's
-// source stays untouched, so the ESP32 binaries are byte-identical (a log call's line number is part of its machine code).
+// STM32 build only (GM_PLATFORM_STM32): the UartOtaReceiver of the STM32 builds, see UartOtaReceiver.h. scripts/stm32_sources.py
+// leaves out UartOtaReceiver.cpp, the full receiver, from that build; every other build compiles this file to nothing. The full
+// receiver's source stays untouched, so the ESP32 binaries are byte-identical (a log call's line number is part of its machine
+// code).
+//
+// controller-stm32-blackpill, with no bootloader, refuses every update (T-07, UartOtaRefusal.h). The slot builds
+// (GM_STM32_SLOTS, SQ-02 stage 2, STM32-PORT.md 13.6) answer INFO from the two slot headers and hand BEGIN and ACTIVATE to
+// the bootloader: if the machine is idle, every output goes off and the controller resets into the bootloader without an
+// answer, and the bootloader answers the module's retransmit. The application never erases or writes flash for an update.
 #ifdef GM_PLATFORM_STM32
 
 #include "UartOtaReceiver.h"
-#include "UartOtaRefusal.h"
 #include <esp_log.h>
+#ifdef GM_STM32_SLOTS
+#include "UartOtaSlots.h"
+#include <gm_slots.h>
+#else
+#include "UartOtaRefusal.h"
+#endif
 
 using namespace gm_uart_ota;
+
+#ifdef GM_STM32_SLOTS
+
+void UartOtaReceiver::begin() {
+    _transport.onChannelData(UartTransport::CHANNEL_OTA, [this](const uint8_t *data, size_t length) {
+        static uint8_t out[INFO_RESPONSE_LEN]; // the comms task is the only caller
+        switch (appAction(data, length, out)) {
+        case AppAction::Ignore:
+            return;
+        case AppAction::Answer:
+            _transport.sendOn(UartTransport::CHANNEL_OTA, out, RESPONSE_LEN);
+            return;
+        case AppAction::Info: {
+            const size_t outLength = gm_slots_info(out, sizeof(out));
+            if (outLength > 0)
+                _transport.sendOn(UartTransport::CHANNEL_OTA, out, outLength);
+            return;
+        }
+        case AppAction::EnterBootloader:
+            if (gm_slots_prepare_update())
+                gm_slots_enter_bootloader();
+            ESP_LOGW(LOG_TAG, "Update request 0x%02x refused: the machine is not idle", data[0]);
+            busyAnswer(data[0], out);
+            _transport.sendOn(UartTransport::CHANNEL_OTA, out, RESPONSE_LEN);
+            return;
+        }
+    });
+}
+
+#else
 
 void UartOtaReceiver::begin() {
     _transport.onChannelData(UartTransport::CHANNEL_OTA, [this](const uint8_t *data, size_t length) {
@@ -20,5 +61,7 @@ void UartOtaReceiver::begin() {
         _transport.sendOn(UartTransport::CHANNEL_OTA, out, outLength);
     });
 }
+
+#endif // GM_STM32_SLOTS
 
 #endif // GM_PLATFORM_STM32

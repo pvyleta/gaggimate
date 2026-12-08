@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | in progress: stage 0 design written 2026-12-07 ([STM32-PORT.md section 13](../STM32-PORT.md)), waiting for the owner to read it |
+| Status | in progress: stages 0 and 1 done 2026-12-07 (stage 1 benched, T-30); stage 2 built and host-tested 2026-12-08, not flashed (T-31); next stage 3, the bench with the owner ([STM32-PORT.md 13.15, 13.16](../STM32-PORT.md)) |
 | Opened | 2026-12-07 (was card T-24 in TASKS.md) |
 | Owner at the machine | stages 1 and 3 (ST-Link and bench, mains unplugged) |
 | Touches | controller firmware (`controller-stm32-blackpill` and a new bootloader build), module firmware (`display-headless-n16r8`), both behind build flags; no web UI change |
@@ -132,10 +132,16 @@ in TASKS.md before it starts.
   stock `controller` stays unchanged.
 - **Done when:** all builds pass, the host tests pass, and the module's image holds both
   controller builds of the same commit.
+- **Result (2026-12-08, T-31):** built and host-tested, nothing flashed. See STM32-PORT.md 13.16 for what was built and where
+  it differs from the design (the 30 s give-up counts update requests only; PA2 driven from the bootloader on; the module does
+  its own stop-and-wait with upstream's numbers), and LEDGER L-169 for sizes and tests.
 
 ### Stage 3: Bench
 
 - **Needs:** stage 2; owner at the machine, mains unplugged; ST-Link wired for the SWD poll.
+- **First (T-31):** the board's bootloader v1 and slot A at `4966f5a` cannot take an update: that slot A ignores `INFO`.
+  Flash bootloader v2 and a stage 2 slot A over the ST-Link, then a module built from a later commit (STM32-PORT.md 13.16).
+  Also check that the module's link no longer flaps while the bootloader waits (13.16, the T-30 observation).
 - **Do:** flash an older controller over the ST-Link, restart the module so that its start-up
   check updates the controller (D1, no button), then interrupt updates on purpose (module held in reset mid-transfer, power cut mid-erase and mid-copy) while
   `scripts/bench/outputs_poll.tcl` watches the four outputs.
@@ -199,6 +205,10 @@ in TASKS.md before it starts.
   60 s, `reset=iwdg` through BKP18R after a test fault, outputs low over SWD. The BlackPill now runs bootloader v1 and slot A.
   Next: stage 2 (the receiver in the bootloader and the module's sender), which needs a T-card. Note for stage 2: while the
   bootloader waited with no slot, the module's link state flapped every 1 to 2 s with nothing sent on J1.
+- 2026-12-08: stage 2 as T-31: the bootloader's receiver with `INFO` and `ACTIVATE` (bootloader v2), the slot builds' handler,
+  `scripts/build_controller_images.sh` and the module's embedded images and start-up check. Built and host-tested, not flashed
+  (L-169, STM32-PORT.md 13.16). The link flapping is put down to the floating PA2 (DERIVED); the bootloader now drives it.
+  Next: stage 3 with the owner, which first flashes bootloader v2 and a stage 2 slot A over the ST-Link.
 
 ## 8. Handover (2026-12-07): decisions and findings
 

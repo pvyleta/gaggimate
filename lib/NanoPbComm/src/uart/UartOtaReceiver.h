@@ -11,10 +11,10 @@
 // Update, so a failed transfer leaves the running image untouched. Flash work runs on its own task so the transport
 // keeps pumping keepalives and protocol frames while a sector erases.
 #ifdef GM_PLATFORM_STM32
-// The STM32 build cannot take firmware over this link (no second flash bank, no bootloader), so here the receiver only refuses:
-// it answers each request on the OTA channel from the transport's own thread with what the full receiver gave when every update
-// failed (UartOtaRefusal.h, UartOtaReceiverStm32.cpp). No worker task, queue, request buffers or state: about 9 KB of RAM less
-// (STM32-PORT.md section 2). scripts/stm32_sources.py leaves out UartOtaReceiver.cpp, the full receiver, from that build.
+// The STM32 build cannot take firmware itself (one flash bank), so this receiver answers from the transport's thread, with no
+// task, queue, buffers or state (about 9 KB of RAM less, STM32-PORT.md section 2): controller-stm32-blackpill refuses every
+// update (UartOtaRefusal.h); the slot builds answer INFO and hand BEGIN and ACTIVATE to the bootloader (SQ-02, UartOtaSlots.h).
+// Both in UartOtaReceiverStm32.cpp; scripts/stm32_sources.py leaves out UartOtaReceiver.cpp, the full receiver, from that build.
 class UartOtaReceiver {
   public:
     using StartCallback = std::function<void()>;

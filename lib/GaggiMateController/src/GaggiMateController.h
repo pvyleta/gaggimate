@@ -114,6 +114,15 @@ class GaggiMateController {
     size_t errorState = ERROR_CODE_NONE;
 
     const char *LOG_TAG = "GaggiMateController";
+#ifdef GM_STM32_SLOTS
+    // Last in the class, so that no declaration above moves: the stock controller's ELF records their line numbers.
+
+  public:
+    // SQ-02 stage 2 (STM32-PORT.md 13.6): asked on the comms task before the controller resets into the bootloader for an
+    // update. True if the machine is idle (pump power 0, valve closed, no heater setpoint, no autotune); every output is then
+    // switched off.
+    bool slotEnterUpdate();
+#endif
 };
 
 #endif // GAGGIMATECONTROLLER_H

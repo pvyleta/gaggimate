@@ -1,11 +1,13 @@
 // SQ-02 stage 1 (T-30, STM32-PORT.md 13.3 and 13.5): what a slot build of the controller adds for the bootloader. The image
 // info block, which tells the bootloader and scripts/gm_slot_header.py what the image is, and the confirm of a trial image.
+// Stage 2 (T-31, 13.6): the INFO answer and the reset into the bootloader for the OTA channel's receiver.
 // Not in controller-stm32-blackpill, which runs without a bootloader.
 #if defined(GM_PLATFORM_STM32) && defined(GM_STM32_SLOTS)
 
 #include <Arduino.h>
 #include <gm_slots.h>
 #include <gm_slots_logic.h>
+#include <gm_slots_ota.h>
 #include <stdint.h>
 #include <version.h>
 
@@ -128,6 +130,66 @@ void gm_slots_poll(bool ready) {
     else
         gm_log('E', "slots", "slot %c: confirm failed, FLASH_SR errors 0x%08lx, word 0x%08lx", SLOT_NAME,
                static_cast<unsigned long>(errors), static_cast<unsigned long>(*word));
+}
+
+namespace {
+
+// The image CRC with the CRC unit, as the bootloader computes it (crc32Image()): about 64,000 words for the larger slot, a few
+// milliseconds. Only this code uses the unit in the application.
+uint32_t flashCrc(uint32_t address, uint32_t size) {
+    RCC->AHB1ENR |= RCC_AHB1ENR_CRCEN;
+    (void)RCC->AHB1ENR;
+    const uint32_t *image = reinterpret_cast<const uint32_t *>(address);
+    CRC->CR = CRC_CR_RESET;
+    const uint32_t whole = size / 4u;
+    for (uint32_t i = 0; i < whole; ++i)
+        CRC->DR = image[i];
+    const uint32_t rest = size % 4u;
+    if (rest != 0u) {
+        const uint8_t *bytes = reinterpret_cast<const uint8_t *>(image + whole);
+        uint32_t word = gs::ERASED;
+        for (uint32_t i = 0; i < rest; ++i)
+            word = (word & ~(0xFFu << (8u * i))) | (static_cast<uint32_t>(bytes[i]) << (8u * i));
+        CRC->DR = word;
+    }
+    return CRC->DR;
+}
+
+// Valid as the bootloader judges it (boot_main.cpp, slotValid()): header, vector table, image CRC.
+bool slotValid(uint8_t slot) {
+    const uint32_t *header = reinterpret_cast<const uint32_t *>(gs::SLOT_BASE[slot]);
+    if (gs::checkHeader(header, slot) != gs::HeaderCheck::Ok)
+        return false;
+    const uint32_t size = header[gs::H_SIZE];
+    const uint32_t *table = reinterpret_cast<const uint32_t *>(gs::vectorTableAddress(slot));
+    return gs::vectorTableFits(slot, size, table[0], table[1]) &&
+           flashCrc(gs::vectorTableAddress(slot), size) == header[gs::H_IMAGE_CRC];
+}
+
+} // namespace
+
+size_t gm_slots_info(uint8_t *out, size_t cap) {
+    gm_uart_ota::InfoAnswer answer;
+    answer.who = gm_uart_ota::WHO_APPLICATION;
+    answer.running = GM_STM32_SLOT;
+    answer.free = gs::otherSlot(GM_STM32_SLOT);
+    answer.bootloaderVersion = gs::bootloaderVersion(reinterpret_cast<const uint32_t *>(gs::BL_INFO_ADDRESS));
+    for (uint8_t slot = 0; slot < gs::SLOT_COUNT; ++slot) {
+        const uint32_t *header = reinterpret_cast<const uint32_t *>(gs::SLOT_BASE[slot]);
+        answer.slots[slot] = gs::slotInfo(header, gs::slotState(header, slotValid(slot)));
+    }
+    return gm_uart_ota::encodeInfo(answer, out, cap);
+}
+
+void gm_slots_enter_bootloader() {
+    __disable_irq(); // nothing may switch an output on again between here and the bootloader's first instructions
+    RCC->APB1ENR |= RCC_APB1ENR_PWREN;
+    (void)RCC->APB1ENR;
+    PWR->CR |= PWR_CR_DBP;
+    (void)PWR->CR;
+    RTC->BKP17R = gs::MODE_ENTER_UPDATE; // 13.8: read by the bootloader's decide(), which then waits for the module
+    __DSB();
+    NVIC_SystemReset();
 }
 
 #endif // GM_PLATFORM_STM32 && GM_STM32_SLOTS

@@ -75,6 +75,8 @@ void ControllerLog::append(const char *text, size_t length) {
 
 // The module's own lines in the controller's stream, in its format but with the module's clock: [ms][I][module] text
 void ControllerLog::note(const char *fmt, ...) {
+    if (_mutex == nullptr)
+        return; // not attached: no wired link, so no log to add to
     char line[160];
     int used = snprintf(line, sizeof(line) - 2, "[%lu][I][module] ", millis());
     if (used < 0 || used >= static_cast<int>(sizeof(line) - 2))

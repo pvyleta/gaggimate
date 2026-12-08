@@ -67,6 +67,7 @@ As of 2026-12-07.
 | T-27 | Keep PID autotune alive under the STM32 task watchdog | agent, owner at the machine for verification | T-05 | done; verified on mains 2026-12-07 (L-167) |
 | T-28 | A machine-profile reload must not undo autotuned PID gains | agent | T-26 | proposed |
 | T-30 | Bootloader and slot builds (SQ-02 stage 1) | agent, owner at the machine for flashing | SQ-02 stage 0 | done (2026-12-07; bench passed off mains, L-168) |
+| T-31 | Receiver and module side of the update (SQ-02 stage 2) | agent | T-30 | done (2026-12-08; built and host-tested, not flashed, L-169) |
 
 T-01, T-02, T-04, T-09 and T-10 touch different files and can run in parallel. T-04 to T-07
 all touch the STM32 start-up code: run them one after another.
@@ -694,3 +695,33 @@ request: it is an improvement beyond the drop-in swap. Its stages that change fi
   `-e controller-stm32-blackpill-a -t upload` from now on; `-e controller-stm32-blackpill` removes the bootloader (the way
   back). Seen on the side: while the bootloader waited with no slot, the module logged `link down` and `link up` every 1 to
   2 s, although nothing was sent on J1. It does not affect stage 1; stage 2 talks over J1, so look at it there.
+
+### T-31 Receiver and module side of the update (SQ-02 stage 2)
+
+- **Read:** [SQ-02](side-quests/SQ-02-blackpill-update-through-module.md) sections 4 and 8; [STM32-PORT.md](STM32-PORT.md)
+  section 13 (13.6, 13.9, 13.10, 13.12, 13.15); `src/stm32_bootloader/`; `lib/NanoPbComm/src/uart/`.
+- **Do:** the bootloader's receiver with `INFO` and `ACTIVATE` (13.6). In the slot builds, the handler that answers `INFO`
+  and hands `BEGIN` and `ACTIVATE` to the bootloader, in place of the refusal. `scripts/build_controller_images.sh`, the
+  module's embedded images and its start-up check (13.9, 13.12), behind build flags. Host tests for the receive state
+  machine and `INFO`.
+- **Not in this card:** flashing and the bench (SQ-02 stage 3, with the owner at the machine).
+- **Done when:** all required builds pass, the stock `controller` matches a clean build of the same commit, the host tests
+  pass, and the module's image holds both controller builds of the same commit.
+- **Result (2026-12-08): done; built and host-tested, nothing flashed.** What was built and where it differs from the design:
+  STM32-PORT.md 13.16. Figures: LEDGER L-169.
+  - Bootloader v2 (`src/stm32_bootloader/boot_update.cpp`, `boot_hw.h`; pure logic in `gm_boot_link_logic.h`,
+    `gm_boot_receiver_logic.h`, `gm_md5.h`, `gm_slots_ota.h`): `INFO`, `ACTIVATE` and upstream's `BEGIN`/`DATA`/`END`/`ABORT`
+    over J1, from the crystal, with DMA receive; 8,100 B of sector 0. PA2 driven to the UART's idle level from boot.
+  - Slot builds: `UartOtaReceiverStm32.cpp` answers `INFO` and hands `BEGIN` and `ACTIVATE` to the bootloader when
+    `GaggiMateController::slotEnterUpdate()` finds the machine idle; `controller-stm32-blackpill` keeps the refusal.
+  - Module: `lib/NanoPbComm/src/uart/UartOtaSlots.h`, `src/display/core/ControllerSlots.{h,cpp}`,
+    `scripts/build_controller_images.sh`, `scripts/embed_controller_images{,_pre}.py`, `-DGM_CONTROLLER_SLOTS` in
+    `display-headless-n16r8`. The module image holds both slot builds of its own stamp, byte for byte (checked by search).
+  - Stock `controller` byte-identical to a clean build of `6d90292` (735,153 B / 61,812 B). Two placements make that so:
+    `slotEnterUpdate()` is declared last in its class and defined, like `gm_slots_prepare_update()`, at the end of its file,
+    because the ELF's SHA-256 in the ESP32 app descriptor covers the debug info and its line numbers.
+  - Host tests: `test_uart_ota_slots` (16), `test_boot_link` (9), `test_boot_receiver` (22); full native run 21 of 21 suites
+    (without `test_ota_loadtest`), 290 cases, 0 failed. 24 of 24 deliberate mutations caught.
+  - The T-30 link flapping: put down to the floating PA2 (DERIVED, STM32-PORT.md 13.16); stage 3 checks it.
+  - Not done: clang-format left T-30's hand-formatted lines as they were (only this card's lines were formatted);
+    `scripts/release_fork.sh` does not run `build_controller_images.sh` (no releases, D-14; stage 3 settles it).

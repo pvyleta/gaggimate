@@ -29,6 +29,28 @@ inline constexpr uint32_t imageRoom(uint8_t slot) { return SLOT_SIZE[slot] - HEA
 inline constexpr uint32_t vectorTableAddress(uint8_t slot) { return SLOT_BASE[slot] + HEADER_BYTES; }
 inline constexpr uint8_t otherSlot(uint8_t slot) { return slot == SLOT_A ? SLOT_B : SLOT_A; }
 
+// The F411's eight flash sectors (13.1, 13.2): four of 16 KB, one of 64 KB, three of 128 KB. SECTOR_BASE[8] is the end of flash.
+// Stage 2's receiver erases a sector when the first chunk for it arrives (13.6).
+inline constexpr uint8_t SECTOR_COUNT = 8;
+inline constexpr uint32_t SECTOR_BASE[SECTOR_COUNT + 1] = {0x08000000u, 0x08004000u, 0x08008000u, 0x0800C000u, 0x08010000u,
+                                                           0x08020000u, 0x08040000u, 0x08060000u, 0x08080000u};
+// The sector that holds `address`, or SECTOR_COUNT outside flash.
+inline constexpr uint8_t sectorOf(uint32_t address) {
+    if (address < SECTOR_BASE[0])
+        return SECTOR_COUNT;
+    for (uint8_t sector = 0; sector < SECTOR_COUNT; ++sector)
+        if (address < SECTOR_BASE[sector + 1])
+            return sector;
+    return SECTOR_COUNT;
+}
+inline constexpr uint8_t slotLastSector(uint8_t slot) { return sectorOf(SLOT_BASE[slot] + SLOT_SIZE[slot] - 1); }
+static_assert(SECTOR_BASE[SLOT_FIRST_SECTOR[SLOT_A]] == SLOT_BASE[SLOT_A] &&
+                  SECTOR_BASE[SLOT_FIRST_SECTOR[SLOT_B]] == SLOT_BASE[SLOT_B],
+              "a slot does not start at its first sector");
+static_assert(SLOT_BASE[SLOT_A] + SLOT_SIZE[SLOT_A] == SLOT_BASE[SLOT_B] &&
+                  SLOT_BASE[SLOT_B] + SLOT_SIZE[SLOT_B] == SECTOR_BASE[SECTOR_COUNT],
+              "the slots do not fill sectors 1 to 7");
+
 // The first two words of an image are its vector table's initial stack pointer and reset handler. The bootloader starts an image
 // only if the stack pointer is in the F411's 128 KB of SRAM and the reset handler is Thumb code inside the image;
 // scripts/gm_slot_header.py makes the same check before it writes slot.bin.
@@ -45,7 +67,12 @@ inline constexpr bool vectorTableFits(uint8_t slot, uint32_t size, uint32_t stac
 // they talk to (BL_INFO_* words, in this order).
 inline constexpr uint32_t BL_INFO_ADDRESS = BOOTLOADER_BASE + BOOTLOADER_SIZE - 16;
 inline constexpr uint32_t BL_INFO_MAGIC = 0x4C424D47u; // "GMBL"
-inline constexpr uint32_t BL_VERSION = 1;
+inline constexpr uint32_t BL_VERSION = 2;              // 1: stage 1, no receiver; 2: stage 2, receives updates over J1 (13.6)
+
+// The bootloader's version from its info words, or 0 if sector 0 holds no bootloader of ours.
+inline constexpr uint32_t bootloaderVersion(const uint32_t *info) {
+    return info[0] == BL_INFO_MAGIC && info[2] == ~BL_INFO_MAGIC ? info[1] : 0;
+}
 
 // ---- Slot header, layout 1 (13.3) ----------------------------------------------------------------------------------------
 // Word indices into the 128-word header. The fixed part (MAGIC to HEADER_CRC) is written once, at install; the flag words
@@ -336,6 +363,13 @@ inline Decision decide(const SlotState slots[SLOT_COUNT], uint32_t mode, uint32_
         return d;
     }
     return d; // no candidate: wait for the module, with no time limit
+}
+
+// The slot an update goes to (13.6): the one decide() would not start after a clean reset, or A when it would start none. The
+// application's free slot is simply the other one; the two agree except when the running image is about to be rejected.
+inline uint8_t freeSlotFor(const SlotState slots[SLOT_COUNT]) {
+    const Decision d = decide(slots, MODE_NONE, 0);
+    return d.action == Action::Start ? otherSlot(d.slot) : SLOT_A;
 }
 
 } // namespace gm_slots

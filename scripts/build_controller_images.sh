@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# SQ-02 stage 2 (T-31, STM32-PORT.md 13.12): build the BlackPill's two slot builds and put them where the module's build embeds
+# them (D10: the module carries the controller builds of its own commit and updates the controller at start).
+#
+#   scripts/build_controller_images.sh                       then
+#   python -m platformio run -e display-headless-n16r8
+#
+# Like scripts/build_webui.sh: run it again whenever the controller's code changed, and build the module from the same tree.
+# The module's build checks that the images carry its own version stamp and stops otherwise. Nothing is flashed.
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+export PYTHONUTF8=1
+PYTHON="${PYTHON:-python}"
+command -v "$PYTHON" >/dev/null 2>&1 || PYTHON=python3
+OUT="src/display/controllerimages"
+
+# A test-fault build (STM32-PORT.md section 11) or any other extra flag must never ride along into the module.
+if [[ -n "${PLATFORMIO_BUILD_FLAGS:-}" ]]; then
+    echo "build_controller_images: PLATFORMIO_BUILD_FLAGS is set ($PLATFORMIO_BUILD_FLAGS); unset it first" >&2
+    exit 1
+fi
+
+for slot in a b; do
+    "$PYTHON" -m platformio run -e "controller-stm32-blackpill-$slot"
+done
+
+mkdir -p "$OUT"
+cp ".pio/build/controller-stm32-blackpill-a/firmware.bin" "$OUT/controller-a.bin"
+cp ".pio/build/controller-stm32-blackpill-b/firmware.bin" "$OUT/controller-b.bin"
+# Writes controller_images.h and controller_images_blob.S now, not during the module's build: PlatformIO wipes .pio/build
+# when new source files appear under src/, and the module's image would be the build it wiped (embed_controller_images.py).
+"$PYTHON" scripts/embed_controller_images.py --dir "$OUT" --write
+echo "Next: $PYTHON -m platformio run -e display-headless-n16r8"
