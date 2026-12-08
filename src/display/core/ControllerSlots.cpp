@@ -90,12 +90,26 @@ void ControllerSlots::start(Controller &controller) {
     // without them.
     PluginManager *plugins = controller.getPluginManager();
     plugins->on("controller:mode:change", [this](Event const &event) {
-        std::lock_guard<std::mutex> lock(_holdLock);
-        _hold.onModeChange(event.getInt("value"));
+        const int mode = event.getInt("value");
+        bool dropped;
+        {
+            std::lock_guard<std::mutex> lock(_holdLock);
+            const bool held = _hold.holding();
+            _hold.onModeChange(mode);
+            dropped = held && !_hold.holding() && mode == MODE_STANDBY;
+        }
+        if (dropped)
+            note("Standby selected: the held mode is dropped");
     });
     plugins->on("controller:bluetooth:disconnect", [this](Event const &) {
-        if (_phase.load() != Phase::Installing)
+        if (_phase.load() != Phase::Installing) {
             dropHeld("the controller link dropped");
+            return;
+        }
+        // The install's own reset. Controller's disconnect path sets Standby right after this event; that Standby is not the
+        // owner's, so the held mode stays.
+        std::lock_guard<std::mutex> lock(_holdLock);
+        _hold.linkLost();
     });
     plugins->on("controller:error", [this](Event const &) { dropHeld("the controller reported an error"); });
     plugins->on("controller:autotune:start", [this](Event const &) { dropHeld("autotune started"); });
@@ -147,20 +161,38 @@ void ControllerSlots::dropHeld(const char *why) {
 }
 
 void ControllerSlots::loop() {
-    const bool stillChecking = checking();
+    using Stage = StartupModeHold::Stage;
+    const Phase phase = _phase.load();
+    const Stage stage = phase == Phase::Installing ? Stage::Installing
+                        : phase == Phase::Checking ? Stage::Checking
+                                                   : Stage::Decided;
     int mode;
+    uint32_t cancels;
     {
         std::lock_guard<std::mutex> lock(_holdLock);
-        mode = _hold.poll(stillChecking, millis());
+        mode = _hold.poll(stage, millis());
+        cancels = _hold.cancels();
     }
     if (mode == StartupModeHold::NONE)
         return;
-    if (stillChecking)
+    if (stage == Stage::Checking)
         note("the check takes over %lu s: switching to %s now; an update waits for Standby",
              static_cast<unsigned long>(StartupModeHold::LIMIT_MS / 1000), modeName(mode));
     else
         note("switching to %s", modeName(mode));
+    // Not under _holdLock: setMode() announces the change, and that handler takes the lock.
     _controller->setMode(mode);
+    bool cancelled;
+    {
+        std::lock_guard<std::mutex> lock(_holdLock);
+        cancelled = _hold.cancels() != cancels;
+    }
+    if (cancelled) {
+        // A link loss, a controller error, an autotune start or the owner's Standby came between poll() and the switch. Each
+        // of them would have dropped the held mode a moment earlier, so it wins over the switch.
+        note("%s was cancelled while it was applied: back to Standby", modeName(mode));
+        _controller->activateStandby();
+    }
 }
 
 void ControllerSlots::note(const char *fmt, ...) {
