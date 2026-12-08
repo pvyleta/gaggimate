@@ -3,12 +3,16 @@
 Run: python -m unittest discover -s scripts/bench -p "test_*.py"
 No machine needed; the WebSocket is replaced by a fake.
 """
+import argparse
+import contextlib
+import io
 import json
 import os
 import struct
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gm  # noqa: E402
@@ -193,6 +197,35 @@ class SettingsTests(unittest.TestCase):
         self.assertEqual((out["wifiSsid"], out["pid"]), ("net", "1,2,3"))
         self.assertEqual(gm.redact(settings, show_secrets=True), settings)
 
+    def test_redact_hides_both_sides_of_a_secret_comparison(self):
+        changes = {"wifiPassword": {"before": "old-secret", "after": "new-secret"},
+                   "targetSteamTemp": {"before": "140", "after": "145"},
+                   "apPassword": {"before": "", "after": "---unchanged---"}}
+        out = gm.redact(changes)
+        self.assertEqual(out["wifiPassword"], {"before": gm.REDACTED, "after": gm.REDACTED})
+        self.assertEqual(out["targetSteamTemp"], {"before": "140", "after": "145"})
+        self.assertEqual(out["apPassword"], {"before": "", "after": "---unchanged---"})
+        self.assertEqual(gm.redact(changes, show_secrets=True), changes)
+
+    def test_set_prints_no_password(self):
+        settings = {"wifiPassword": "old-secret", "targetSteamTemp": 140}
+
+        class FakeMachine(gm.Machine):
+            def http_json(self, method, path, form=None):
+                return dict(settings)
+
+            def http(self, method, path, form=None, timeout=None):
+                settings.update(form)
+                return 200, {}, b"{}"
+
+        args = argparse.Namespace(assignments=["wifiPassword=new-secret", "targetSteamTemp=145"], force=False,
+                                  show_secrets=False)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(gm.cmd_set(FakeMachine("test.invalid"), args), gm.EXIT_OK)
+        self.assertNotIn("secret", out.getvalue())
+        self.assertEqual(json.loads(out.getvalue())["targetSteamTemp"], {"before": 140, "after": "145"})
+
     def test_assignments(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "pw.txt")
@@ -297,6 +330,83 @@ class MachineTests(unittest.TestCase):
         m = machine_with(FakeSocket([STATE, TELEMETRY]))
         met, _status = m.wait_for([gm.parse_condition("temp>=100")], timeout=0.2)
         self.assertFalse(met)
+
+
+RUNNING = {"tp": "evt:status", "process": {"a": 1, "s": "brew", "l": "Extraction", "e": 5000, "u": 0}}
+FLUSHING = {"tp": "evt:status", "process": {"a": 1, "s": "brew", "l": "Flush", "e": 2000, "u": 1}}
+IDLE = {"tp": "evt:status", "process": {"a": 0, "u": 1}}
+
+
+def brew_args(**overrides):
+    values = dict(action="start", profile=None, max_seconds=120, ignore_warnings=False, no_follow=False, quiet=True,
+                  save_timeout=0.1)
+    values.update(overrides)
+    return argparse.Namespace(**values)
+
+
+class ProcessTests(unittest.TestCase):
+    def test_brew_start_refuses_a_running_process(self):
+        sock = FakeSocket([{**STATE, "m": 1}, TELEMETRY, RUNNING])
+        m = machine_with(sock)
+        m.pump(0.1)
+        with self.assertRaises(gm.GmError) as caught:
+            gm.cmd_brew(m, brew_args())
+        self.assertIn("already running", str(caught.exception))
+        self.assertEqual(sock.sent, [])
+
+    def test_interrupt_while_the_brew_starts_stops_it(self):
+        class InterruptingSocket(FakeSocket):
+            activated = False
+
+            def recv(self):
+                if self.activated:
+                    raise KeyboardInterrupt
+                return super().recv()
+
+        def on_send(message):
+            if message["tp"] == "req:process:activate":
+                sock.activated = True
+            return []
+
+        sock = InterruptingSocket([{**STATE, "m": 1}, TELEMETRY], on_send=on_send)
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(KeyboardInterrupt):
+            gm.cmd_brew(machine_with(sock), brew_args())
+        self.assertEqual([s["tp"] for s in sock.sent], ["req:process:activate", "req:process:deactivate"])
+
+    def test_flush_stop_ends_a_timed_flush(self):
+        def on_send(message):
+            return [IDLE] if message["tp"] == "req:process:deactivate" else []
+
+        sock = FakeSocket([STATE, TELEMETRY, FLUSHING], on_send=on_send)
+        m = machine_with(sock)
+        m.pump(0.1)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(gm.cmd_flush(m, argparse.Namespace(action="stop")), gm.EXIT_OK)
+        self.assertEqual(sock.sent, [{"tp": "req:process:deactivate"}])
+        self.assertTrue(json.loads(out.getvalue())["success"])
+
+    def test_flush_stop_leaves_a_brew_alone(self):
+        sock = FakeSocket([STATE, TELEMETRY, RUNNING])
+        m = machine_with(sock)
+        m.pump(0.1)
+        with self.assertRaises(gm.GmError):
+            gm.cmd_flush(m, argparse.Namespace(action="stop"))
+        self.assertEqual(sock.sent, [])
+
+    def test_flush_stop_fails_if_the_flush_runs_on(self):
+        sock = FakeSocket([STATE, TELEMETRY, FLUSHING])
+        m = machine_with(sock)
+        m.pump(0.1)
+        with contextlib.redirect_stdout(io.StringIO()), mock.patch.object(gm.time, "monotonic", side_effect=_clock()):
+            self.assertEqual(gm.cmd_flush(m, argparse.Namespace(action="stop")), gm.EXIT_FAIL)
+
+
+def _clock():
+    t = 0.0
+    while True:
+        yield t
+        t += 1.0
 
 
 if __name__ == "__main__":
