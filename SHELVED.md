@@ -5,7 +5,7 @@ swap on the owner's unchanged Gaggiuino hardware (see [HANDOVER.md](HANDOVER.md)
 is preserved on a local branch with its docs and code as they last stood. Nothing on these
 branches has run on hardware.
 
-Shelved on 2026-12-06 by the owner.
+Sections 1 to 3 were shelved on 2026-12-06 by the owner, section 4 on 2026-12-08.
 
 ## 1. ESP32-S3 controller in the BlackPill socket (RedPill or custom adapter)
 
@@ -51,3 +51,20 @@ section 5 (L-200 to L-210), R-15, D-02, D-05, D-10 (panel choice), Q-03.
 
 Contributing the port to `jniebuhr/gaggimate` needs a signed CLA (`CONTRIBUTING.md`). Not
 planned. Do not push to `upstream`.
+
+## 4. Updating the module over Wi-Fi (SQ-05)
+
+**Idea.** Send new module firmware from the PC over Wi-Fi, so that no USB cable is needed. The
+design recommends ArduinoOTA on the module and `espota` on the PC behind a new flag,
+`-DGM_OTA_PUSH`, with a password kept out of git.
+
+**Why shelved.** The owner set it aside for now (2026-12-08). The module is flashed over USB.
+SQ-02, which updates the BlackPill from the module, does not depend on it.
+
+**Where.** Branch `shelved/module-wifi-update` (commit `852ebe5`): the design only, in
+`side-quests/SQ-05-module-update-over-wifi.md` with its index row. Nothing was built or run. The
+number SQ-05 is taken. Its open questions Q1 to Q8 are unanswered.
+
+**Check before a revival** (read from the code by that design, not tested): Arduino's start-up
+accepts any new image at once, so the module has no effective rollback today; and upstream's
+web UI update does not check that the machine is idle.

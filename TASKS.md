@@ -68,6 +68,7 @@ As of 2026-12-07.
 | T-28 | A machine-profile reload must not undo autotuned PID gains | agent | T-26 | proposed |
 | T-30 | Bootloader and slot builds (SQ-02 stage 1) | agent, owner at the machine for flashing | SQ-02 stage 0 | done (2026-12-07; bench passed off mains, L-168) |
 | T-31 | Receiver and module side of the update (SQ-02 stage 2) | agent | T-30 | done (2026-12-08; built and host-tested, not flashed, L-169) |
+| T-32 | Bench the update through the module (SQ-02 stage 3) | agent, owner at the machine | T-31 | open |
 
 T-01, T-02, T-04, T-09 and T-10 touch different files and can run in parallel. T-04 to T-07
 all touch the STM32 start-up code: run them one after another.
@@ -725,3 +726,25 @@ request: it is an improvement beyond the drop-in swap. Its stages that change fi
   - The T-30 link flapping: put down to the floating PA2 (DERIVED, STM32-PORT.md 13.16); stage 3 checks it.
   - Not done: clang-format left T-30's hand-formatted lines as they were (only this card's lines were formatted);
     `scripts/release_fork.sh` does not run `build_controller_images.sh` (no releases, D-14; stage 3 settles it).
+
+### T-32 Bench the update through the module (SQ-02 stage 3)
+
+- **Read:** [SQ-02](side-quests/SQ-02-blackpill-update-through-module.md) section 4 (stage 3) and 8.3;
+  [STM32-PORT.md](STM32-PORT.md) 13.10 and 13.16; LEDGER L-168 and L-169; [scripts/bench/README.md](scripts/bench/README.md).
+- **Owner at the machine:** unplugged at the wall for the whole card; ST-Link wired for flashing and for the SWD poll. Say
+  before every step which cable goes where and what to unplug.
+- **Do:**
+  1. Flash bootloader v2 (`-e stm32-bootloader`) and a stage 2 slot A (`-e controller-stm32-blackpill-a`) over the ST-Link.
+     The board's bootloader v1 and slot A at `4966f5a` cannot take an update.
+  2. From a later commit, with the web UI rebuilt, run `scripts/build_controller_images.sh`, build the module and flash it
+     over USB (J1 unplugged at the module while flashing). Its start-up check should then update the controller over J1.
+  3. Stage the cases while `scripts/bench/outputs_poll.tcl` watches the four outputs: module held in reset mid-transfer;
+     power cut mid-erase and mid-write; a crashing image is reverted; power cycles during a trial do not revert it; a
+     rejected image is not sent again; a module taken back to an older build switches the controller back with no transfer;
+     keepalives continue during an erase.
+  4. Check that the link flapping seen in T-30 is gone (T-31 expects so, from the code only).
+  5. Settle whether `scripts/release_fork.sh` should run `build_controller_images.sh` (left open by T-31).
+- **Done when:** the module's start-up update installs; the System page shows the same version for both boards; every case
+  of STM32-PORT.md 13.10 that the bench can stage ends as its table says, with the outputs off and the controller on a
+  valid image or waiting in the bootloader; the cases that could not be staged are named as not verified; and RELEASES.md,
+  STM32-PORT.md and HANDOVER.md describe the new path.
