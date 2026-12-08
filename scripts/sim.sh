@@ -120,11 +120,12 @@ is_run_process() {
     script="${argv[1]}"
 }
 
-# Prints "PID<tab>STATE<tab>CHECKOUT" for every run or shot that has no simulator yet. It is read from the process list,
-# so nothing can go stale. A waiting one has the lock file open and a building one does not; one that holds the lock is
-# not queued. A run that has started is the simulator itself (exec) and no longer matches.
+# Prints "PID<tab>STATE<tab>CHECKOUT" for every run or shot that stop can still cancel. It is read from the process list,
+# so nothing can go stale. File descriptor 9 tells how far it is: not open, building; open on the lock file, waiting, or
+# starting once it holds the lock; open on /dev/null, a shot that is only saving its picture, which is left alone. A run
+# that has started is the simulator itself (exec) and no longer matches.
 queued_runs() {
-    local pid parent script root state
+    local pid parent script root state held
     for pid in $(pgrep -f 'sim\.sh (run|shot)' || true); do
         [[ "$pid" != "$$" ]] && is_run_process "$pid" || continue
         # Subshells carry their script's command line: skip this process's own and other runs'.
@@ -134,15 +135,26 @@ queued_runs() {
         [[ "$script" == /* ]] || script="$(checkout_of "$pid")/$script"
         root="$(cd "$(dirname "$script")/.." 2>/dev/null && pwd)" || continue
         state=building
-        if [[ "$(readlink "/proc/$pid/fd/9" 2>/dev/null)" == "$SIM_LOCK" ]]; then
-            if grep -q '^lock:' "/proc/$pid/fdinfo/9" 2>/dev/null; then continue; fi
+        held="$(readlink "/proc/$pid/fd/9" 2>/dev/null || true)"
+        [[ "$held" != /dev/null ]] || continue
+        if [[ "$held" == "$SIM_LOCK" ]]; then
             state=waiting
+            if grep -q '^lock:' "/proc/$pid/fdinfo/9" 2>/dev/null; then state=starting; fi
         fi
         printf '%s\t%s\t%s\n' "$pid" "$state" "$root"
     done
 }
 
 own_run_queued() { queued_runs | cut -f3 | grep -xF "$ROOT" >/dev/null; }
+
+# Is the listener on the port one of this checkout's simulators, not just any program?
+own_sim_listens() {
+    local pid
+    for pid in $(own_running_pids); do
+        if ss -Hltnp "sport = :$PORT" | grep "pid=$pid," >/dev/null; then return 0; fi
+    done
+    return 1
+}
 
 # Two builds in one workspace would trip over each other, and a second run would wait for this checkout's own first one.
 require_no_own_sim() {
@@ -262,6 +274,9 @@ do_wait() {
     [[ "$max" =~ ^[0-9]+$ ]] || die "usage: scripts/sim.sh wait [SECONDS]"
     while true; do
         if [[ -n "$(own_running_pids)" ]] && port_taken; then
+            # The simulator stays up when it cannot get the port, and does not try again.
+            own_sim_listens ||
+                die "another program holds port $PORT, not this checkout's simulator; stop yours and run it again"
             say "this checkout's simulator is up: http://localhost:$PORT/"
             return
         fi
@@ -288,7 +303,7 @@ do_shot() {
         tail -20 "$log" >&2
         die "the simulator wrote no screenshot"
     fi
-    exec 9>&- # the next one's turn
+    exec 9>/dev/null # the next one's turn; stop now leaves this shot to save its picture
     rm -f "$log"
     case "$out" in
     *.bmp) mv "$bmp" "$out" ;;
