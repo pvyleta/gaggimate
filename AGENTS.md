@@ -203,9 +203,10 @@ the main checkout and a new session worktree to `origin/master`, and warns about
    safety path, decline it in the thread with the reason. `@coderabbitai review` asks for a review that did not start.
    Never write `@claude` in a comment: from the owner's account it starts the Claude Action.
 6. After the merge, bring the local `master` up: `git -C <main checkout> fetch origin`, then, if the main checkout is
-   on `master` and clean, `git -C <main checkout> merge --ff-only origin/master`. If it is on another branch, leave it
-   there (another session may be using it): `git -C <main checkout> fetch origin master:master` moves `master` alone.
-   GitHub deletes the merged branch. A squash merge makes a new commit, so cut the next branch from `origin/master`.
+   on `master` and clean, `git -C <main checkout> merge --ff-only --no-overwrite-ignore origin/master`. If it is on
+   another branch, leave it there (another session may be using it): `git -C <main checkout> fetch origin master:master`
+   moves `master` alone. If git refuses because an ignored file is in the way, tell the owner. GitHub deletes the merged
+   branch. A squash merge makes a new commit, so cut the next branch from `origin/master`.
 
 The exception is a branch the owner said to keep separate, such as `sq-01-steam-refill`: push it, open no pull request.
 
@@ -215,16 +216,18 @@ The exception is a branch the owner said to keep separate, such as `sq-01-steam-
 2. Put them on a branch and push it: `git -C <main checkout> branch <name> master`, then
    `git -C <main checkout> push -u origin <name>`.
 3. Move the local `master` back **now, before the pull request exists** (after a merge GitHub deletes the branch), with
-   the main checkout on `master` and clean. This clone fetches only `master`, so fetch the branch by name, and reset
-   only if the fetch worked and `master` is still what was pushed:
+   the main checkout on `master` and clean. This clone fetches only `master`, so fetch the branch by name, and move
+   `master` only if the fetch worked and `master` is still what was pushed:
 
    ```bash
    git -C <main checkout> fetch origin +refs/heads/<name>:refs/remotes/origin/<name> &&
        test "$(git -C <main checkout> rev-parse master)" = "$(git -C <main checkout> rev-parse origin/<name>)" &&
-       git -C <main checkout> reset --keep origin/master
+       git -C <main checkout> checkout --no-overwrite-ignore -B master origin/master
    ```
 
-   Never `reset --hard`. A commit that left `master` by mistake is still listed by `git -C <main checkout> reflog master`.
+   Use this form, not `git reset`: it refuses to overwrite an ignored file (then tell the owner), where `reset --keep`
+   and `reset --hard` replace it. A commit that left `master` by mistake is still listed by
+   `git -C <main checkout> reflog master`.
 4. Open the branch's pull request as in steps 3 to 5 above.
 
 **Also:**
