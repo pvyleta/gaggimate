@@ -21,7 +21,7 @@ import sys
 ID = re.compile(r"(?<![A-Za-z0-9_-])(?:L-\d{3,4}|(?:T|R|D|Q|SQ)-\d{2,3})(?![A-Za-z0-9_])")
 DEFINITION = re.compile(r"^\s*(?:\|\s*|#+\s+)((?:L-\d{3,4}|(?:T|R|D|Q|SQ)-\d{2,3}))(?![A-Za-z0-9_])")
 SIDE_QUEST_FILE = re.compile(r"(?:^|/)(SQ-\d{2,3})-[^/]*\.md$")
-FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 SUFFIXES = (
     ".c", ".cpp", ".h", ".hpp", ".s", ".ld", ".proto", ".options", ".py", ".sh", ".tcl", ".ini", ".properties",
     ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".yml", ".yaml",
@@ -65,7 +65,7 @@ def defined_ids(paths):
 def closes(line, fence):
     """CommonMark: a closing fence uses the opener's character, at least as many of them, and nothing else."""
     match = FENCE.match(line)
-    if not match or match.group(2).strip():
+    if not match or line[match.end() :].strip():
         return False
     marker = match.group(1)
     return marker[0] == fence[0] and len(marker) >= len(fence)
