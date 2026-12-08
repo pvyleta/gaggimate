@@ -65,7 +65,7 @@ As of 2026-12-07.
 | T-20 | End a running brew when the controller link drops | agent, owner at the machine | T-13 | done |
 | T-21 | Shot history on the module's SD reader | agent, owner at the machine | T-13 | deferred by the owner (2026-12-07) |
 | T-22 | Version stamp for untagged builds | agent | none | done (2026-12-07; no tags, D-14) |
-| T-23 | Upstream-merge runbook | agent | T-22 | ready |
+| T-23 | Upstream-merge runbook | agent | T-22 | done (2026-12-08; `UPSTREAM.md`, upstream `27fe64d` merged; not on the machine) |
 | T-24 | Update the BlackPill through the module | - | - | moved to side quest [SQ-02](side-quests/SQ-02-blackpill-update-through-module.md) (2026-12-07) |
 | T-25 | Controller log and console over Wi-Fi (SQ-03 stage 1) | agent | none | done; run on the machine 2026-12-07 (SQ-03 stage 2, L-167) |
 | T-26 | Autofill autotune heater wattage from machine profiles | agent | none | done |
@@ -542,6 +542,10 @@ all touch the STM32 start-up code: run them one after another.
 - **Result (2026-12-07):** done; see L-166. All three builds pass; the fork images carry `v0.0.0-g539e877-dirty` (built before the commit), the stock `controller` stamps nothing and is the 735,153 B baseline. Not flashed: the boards run T-27's flash of `86e934a`, built while the tag existed, and show `v1.10.0-gaggifree1-7-g86e934a`; the next flash of both boards shows `v0.0.0-g<sha>`.
 
 ### T-23 Upstream-merge runbook
+
+- **Result (2026-12-08):** done. [UPSTREAM.md](UPSTREAM.md) is the runbook; where it differs from the steps below (no
+  tags, flashing both boards by hand), it is the current one. Upstream had moved, so the same pull request merges `459b16f`
+  to `27fe64d` with no conflicts (L-185). Built and host-tested; nothing was flashed.
 
 - **Read:** HANDOVER section 2 (the "Firmware changes" row); STM32-PORT.md sections 3 to 5; `scripts/stm32_sources.py`;
   `ports/stm32/stm32_compat/`; PLAN section 3 rule 5; LEDGER D-14 (no tags; builds named by commit).
