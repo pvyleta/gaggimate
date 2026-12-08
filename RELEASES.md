@@ -203,7 +203,7 @@ nightly before the first release.
    stays where step 3 put it) and creates the new one: `gh` creates it as a draft, uploads the assets and then publishes it,
    so a module never sees a nightly with some files missing. Between the delete and the publish there is no nightly, and a
    module that checks then finds nothing to offer. If the upload fails, the old nightly is already gone: run it again
-   (the nightly mode goes away with T-60). `--draft` is refused while a public nightly exists, since it
+   (PR 21, T-60, removes the nightly mode). `--draft` is refused while a public nightly exists, since it
    would delete that one and publish nothing.
 
 The rolling nightly needs GitHub's "immutable releases" off for the fork (off on 2026-12-08): with them on, the tag of a

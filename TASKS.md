@@ -1299,8 +1299,9 @@ T-39 builds, not through the local ff-only merge.
      - Check bootloader v3 (T-58). The `stm32-bootloader` built from `master` since PR 25 is v3; after its flash the
        module's start log names `bootloader v3`.
      - The switch back before an update (T-58, works with v2 as well) needs the newest slot still on trial when a module
-       carrying another controller build first asks `INFO`. A trial confirms itself at the first module ping after 60 s of
-       controller uptime, and a module flash over USB takes longer than that, so the bench cannot stage it reliably. Leave
+       carrying another controller build first asks `INFO`. A trial confirms itself once the controller has run 60 s and
+       has had a message from the module in the last 5 s, and a module flash over USB takes longer than that, so the bench
+       cannot stage it reliably. Leave
        it to the host tests (`test_uart_ota_slots`, `test_boot_receiver`) and to the BlackPill sim's stage 5, which can
        hold a trial; record it as not benched.
      - Check that the outputs are off over SWD at a stop, as T-13 did.
@@ -1399,15 +1400,17 @@ T-39 builds, not through the local ff-only merge.
   rules; answer the others here.
 - **Done when:** every item is fixed or answered.
 - **Result (2026-12-08):** done (L-187). 15 findings were real and are fixed, 6 were wrong or had no effect, and 1 is
-  fixed in part, its rest going away with T-60. PRs: [23](https://github.com/pvyleta/gaggimate/pull/23) `gm.py`,
+  fixed in part, its rest going away with T-60 ([PR 21](https://github.com/pvyleta/gaggimate/pull/21), open). PRs: [23](https://github.com/pvyleta/gaggimate/pull/23) `gm.py`,
   [25](https://github.com/pvyleta/gaggimate/pull/25) update safety, [26](https://github.com/pvyleta/gaggimate/pull/26)
   the module's start-up hold, [27](https://github.com/pvyleta/gaggimate/pull/27) release, CI and sim scripts. Verdicts:
   - **Update safety.**
     - Real, fixed (PR 25): an update while the newest image ran on trial could erase the last confirmed slot (the critical
       finding and its twin on the receiver). STM32-PORT.md 13.10 had accepted that window. The module now switches back
       to the confirmed build with `ACTIVATE` and sends into the trial's slot (`PlanKind::Revert`); this guards bootloader
-      v2 on the board today. Bootloader v3 also refuses such a `BEGIN` (`REASON_LAST_CONFIRMED`) and then leaves; it
-      reaches the board only with T-54's ST-Link flash.
+      v2 on the board. The guard is in the source only: the module on the machine (`v1.10.0-gaggifree1`) does not carry
+      it, so until the next module release is installed, an update while a slot is still on trial can still erase the
+      confirmed one. Bootloader v3 also refuses such a `BEGIN` (`REASON_LAST_CONFIRMED`) and then leaves; it reaches the
+      board only with T-54's ST-Link flash.
     - Real, fixed (PR 25): `slotConfirmReady()` counted a reconnect like a ping. It now uses `lastModulePingTime`, which
       only a message from the module sets.
     - Wrong, all three `stm32_slot_image.py` findings: the ST-Link upload is the recovery path and replaces both slots on
@@ -1436,7 +1439,7 @@ T-39 builds, not through the local ff-only merge.
       `compare_images.sh` ending with status 1 on an operational failure; paths with a space in `sim-stm32/run.sh`
       (refused with a clear message).
     - Real, fixed in part (PR 27): `--nightly --draft` no longer deletes the public nightly. The rest, keeping the old
-      nightly until a new one is uploaded, goes away with T-60, which removes the nightly mode (owner's decision D-19).
+      nightly until a new one is uploaded, goes away with T-60 ([PR 21](https://github.com/pvyleta/gaggimate/pull/21), open), which removes the nightly mode at the owner's request.
       Serialising publishers is not needed: the owner is the only one, and upstream's publishing workflows are off.
     - Wrong, CI jobs that only report: `format`, `doc-refs` and `cppcheck` report only until T-41 and T-42 clear their
       baselines, and T-54 makes every check blocking. That is SQ-06's plan, not an oversight.
