@@ -879,7 +879,11 @@ request: it is an improvement beyond the drop-in swap. Its stages that change fi
 - **Bench deferred (owner, 2026-12-08):** run the bench above once the module can be updated over Wi-Fi
   ([SQ-05](side-quests/SQ-05-module-update-over-wifi.md)), and flash the module that way instead of over COM3. Since D-17
   that means SQ-05 stage 2: the normal module is the first release, and the crash-loop module goes out as the `nightly`
-  pre-release from a later commit (L-174). Build the
+  pre-release from a later commit (L-174).
+- **2026-12-08 (L-179):** the module runs the first release, but the BlackPill had no power without the ST-Link, so nothing
+  was sent. The owner left the controller update for the next power-on on mains: that start runs T-35's
+  update-before-the-startup-mode on the machine for the first time, with no SWD reads. The SWD check and the crash-loop
+  part stay open. Build the
   modules from the master of that day: the normal one, and one whose controller images were built with
   `PLATFORMIO_BUILD_FLAGS="-DGM_STM32_TEST_FAULT=1 -DGM_STM32_TEST_FAULT_EVERY_BOOT"` (each slot env, then
   `scripts/embed_controller_images.py --dir src/display/controllerimages --write`, then the module with the variable unset).

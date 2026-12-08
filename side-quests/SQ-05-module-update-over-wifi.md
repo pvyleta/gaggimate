@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | in progress (stage 0 done 2026-12-08: option D, upstream's own update path, LEDGER D-17) |
+| Status | in progress (stages 0 to 2 done 2026-12-08: option D, LEDGER D-17; the first release is on the module, L-179) |
 | Opened | 2026-12-08 |
 | Owner at the machine | stage 2 (first release, installed over Wi-Fi off mains); stage 3 (first update on mains) |
 | Touches | no firmware: the module on the machine can already update from the fork's releases (L-145). `scripts/release_fork.sh` (T-34), RELEASES.md and the docs. Option A's firmware design (sections 3.2 to 3.5) is not used |
@@ -282,9 +282,22 @@ releases. Sections 3.3 and 3.4 apply to whichever option is chosen.
 - **Done when:** a release has installed over Wi-Fi, and a LEDGER entry records the stamp, the restart time and the link
   drop.
 
+- **Result (2026-12-08, L-179):** `v1.10.0-gaggifree1` was published and installed on the module over Wi-Fi. The download
+  took 26 s, and the web UI was gone for about 10 s while the module restarted. The owner left the ST-Link off. Without
+  it, the BlackPill did not run (the J1 link came up and dropped within a second, again and again), so the module sent it
+  nothing, and the link drop during a module restart could not be measured. The owner moved the BlackPill's update to the
+  next power-on on mains (stage 3).
+
 ### Stage 3: Daily use
 
 - **Needs:** stage 2. PLAN section 3 rule 4 is already amended (Q7, 2026-12-08).
+- **Owner at the machine:** unplug the module's USB-C from the PC, then plug the machine in at the wall as for daily use.
+  Nothing else to connect.
+- **First, the BlackPill's update (left over from stage 2).** Before the owner plugs in, start
+  `python -u scripts/bench/remote_log.py "$TEMP/sq05-stage3.log"` in the background. At this start the module should send
+  the release's slot build to the BlackPill over J1 (`8edc163` to `v1.10.0-gaggifree1`), keep the machine in Standby until
+  the new build answers (T-35), then apply the startup mode (Brew). The new build is confirmed after 60 s. Record the times,
+  the controller's version in the web UI, and whether the 20 s link-loss stop fired.
 - **Do:** the first update on mains, with the machine idle and the module's USB-C unplugged. Then make "release and Update
   over Wi-Fi, USB as the fallback" the module's flashing step in AGENTS.md, HANDOVER.md, RELEASES.md and the bench README.
 - **Done when:** one update on mains has gone through, and the docs say so.
@@ -344,3 +357,6 @@ All answered by the owner on 2026-12-08. The answers are in 3.0.
 - 2026-12-08: stage 1 done (T-34, L-177). `scripts/release_fork.sh` builds the controller's slot builds into the module and
   checks them, publishes the bootloader and slot A for the ST-Link, and has a nightly mode; the module's ordering of the
   stamps is host-tested (L-174); upstream's publishing workflows are disabled on the fork. Next: stage 2.
+- 2026-12-08 evening: stage 2 done for the module (L-179). The owner asked for the tag and the release; `v1.10.0-gaggifree1`
+  (`ca76738`) was published, and the module installed it over Wi-Fi off mains. The BlackPill had no power without the
+  ST-Link, so its update moved to the first power-on on mains (stage 3), the owner's choice. Next: stage 3.
