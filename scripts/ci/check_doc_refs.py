@@ -6,7 +6,8 @@ quests (SQ-NN). A comment explains why in its own words and may name such an ID 
 (AGENTS.md hard rule 9, LEDGER D-18). This check flags an ID that the docs do not define: a typo, or a dead reference.
 
 An ID counts as defined when a tracked Markdown file has a table row that starts with it (`| L-180 |`, `| T-57 |`), a
-heading that starts with it (`### T-57 ...`), or, for a side quest, a file named after it (`SQ-05-....md`).
+heading that starts with it (`### T-57 ...`), or, for a side quest, a file named after it (`SQ-05-....md`). Lines inside
+fenced code blocks are examples, not definitions.
 
     python scripts/ci/check_doc_refs.py            exit 1 if there are findings
     REPORT_ONLY=1 python scripts/ci/check_doc_refs.py    report them, exit 0
@@ -20,6 +21,7 @@ import sys
 ID = re.compile(r"(?<![A-Za-z0-9_-])(?:L-\d{3,4}|(?:T|R|D|Q|SQ)-\d{2,3})(?![A-Za-z0-9_])")
 DEFINITION = re.compile(r"^\s*(?:\|\s*|#+\s+)((?:L-\d{3,4}|(?:T|R|D|Q|SQ)-\d{2,3}))(?![A-Za-z0-9_])")
 SIDE_QUEST_FILE = re.compile(r"(?:^|/)(SQ-\d{2,3})-[^/]*\.md$")
+FENCE = re.compile(r"^\s*(?:```|~~~)")
 SUFFIXES = (
     ".c", ".cpp", ".h", ".hpp", ".s", ".ld", ".proto", ".options", ".py", ".sh", ".tcl", ".ini", ".properties",
     ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".yml", ".yaml",
@@ -40,11 +42,19 @@ def defined_ids(paths):
         name = SIDE_QUEST_FILE.search(path)
         if name:
             defined.add(name.group(1))
-        with open(path, "r", encoding="utf-8", errors="replace") as f:
-            for line in f:
-                match = DEFINITION.match(line)
-                if match:
-                    defined.add(match.group(1))
+        try:
+            with open(path, "r", encoding="utf-8", errors="replace") as f:
+                lines = f.readlines()
+        except OSError:
+            continue  # a tracked link whose target is missing defines nothing
+        fenced = False
+        for line in lines:
+            if FENCE.match(line):
+                fenced = not fenced  # an example inside a code block is not a definition
+                continue
+            match = None if fenced else DEFINITION.match(line)
+            if match:
+                defined.add(match.group(1))
     return defined
 
 
