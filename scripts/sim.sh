@@ -3,9 +3,10 @@
 # the BlackPill controller (the real bootloader and slot A image in Renode, sim-stm32/README.md).
 #
 # Runs from Git Bash (what agents use), from PowerShell as `bash scripts/sim.sh ...` (that `bash` is WSL's), or in an
-# Ubuntu terminal. The code is read straight from the Windows checkout. Build output goes to ~/.cache/gm-sim/ inside
-# WSL, one folder per checkout, so Windows and WSL builds never share a .pio folder. Simulator state (settings,
-# profiles, shot history) stays in the checkout's sim_data/ (git-ignored).
+# Ubuntu terminal. Each checkout gets a folder in ~/.cache/gm-sim/ inside WSL. The display simulator is built there,
+# from a copy of the checkout that every build first brings up to date, because WSL reads the Windows disk slowly
+# (T-62). Edit the checkout, never the copy: the next build overwrites the copy. Windows and WSL builds never share a
+# .pio folder. Simulator state (settings, profiles, shot history) stays in the checkout's sim_data/ (git-ignored).
 #
 #   scripts/sim.sh setup                 one-time: Ubuntu packages and PlatformIO (safe to run again)
 #   scripts/sim.sh build                 build display-sim; rebuilds the web UI bundle first if web/ is newer
@@ -83,9 +84,18 @@ WORKSPACE="$HOME/.cache/gm-sim/$CHECKOUT_ID"
 VENV="$HOME/.venvs/pio"
 PIO="$VENV/bin/pio"
 PROG="$WORKSPACE/build/display-sim/program"
-WEB_UI_BIN="$ROOT/src/display/webassets/web_ui.bin"
 GIT_BASH="/mnt/c/Program Files/Git/bin/bash.exe"
-PACKAGES=(build-essential libsdl2-dev python3-venv python3-pil)
+PACKAGES=(build-essential libsdl2-dev python3-venv python3-pil rsync)
+
+# Where the display simulator is built from. A checkout on the Linux disk is built in place.
+SRC="$ROOT"
+[[ "$ROOT" == /mnt/* ]] && SRC="$WORKSPACE/tree"
+# Left out of the copy: what no build reads and can be large (git data, the Windows build output, the session
+# worktrees under .claude/, the web app's packages and output), sim_data/ (the simulator runs in the checkout, so its
+# state stays there), and the two headers the build writes itself, which --delete would otherwise remove each time.
+SRC_EXCLUDES=(--exclude=/.git --exclude=/.pio --exclude=/.claude --exclude=node_modules/ --exclude=/web/dist/
+    --exclude=/sim_data/ --exclude=/out/ --exclude=/src/version.h --exclude='/src/version.h.*.tmp'
+    --exclude=/src/display/webassets/machine_profile_schema.h)
 SIM_LOCK="$HOME/.cache/gm-sim/display.lock"
 WAIT_DEFAULT=1800
 
@@ -235,10 +245,24 @@ do_setup() {
     say "ready: $("$PIO" --version), $(gcc --version | head -1), SDL $(sdl2-config --version)"
 }
 
+# Looks at the copy where there is one: it keeps the checkout's modification times and is faster to search.
 webui_stale() {
-    [[ -f "$WEB_UI_BIN" ]] || return 0
-    [[ -n "$(find "$ROOT/web" -path "$ROOT/web/node_modules" -prune -o -path "$ROOT/web/dist" -prune -o \
-        -type f -newer "$WEB_UI_BIN" -print -quit)" ]]
+    local bin="$SRC/src/display/webassets/web_ui.bin"
+    [[ -f "$bin" ]] || return 0
+    [[ -n "$(find "$SRC/web" -path "$SRC/web/node_modules" -prune -o -path "$SRC/web/dist" -prune -o \
+        -type f -newer "$bin" -print -quit)" ]]
+}
+
+# Brings the copy up to date with the checkout. --delete, so that a source file deleted or renamed in the checkout is
+# not compiled from the copy.
+sync_src() {
+    [[ "$SRC" != "$ROOT" ]] || return 0
+    command -v rsync >/dev/null || die "rsync is missing: scripts/sim.sh setup"
+    mkdir -p "$SRC"
+    local rc=0
+    rsync -a --delete "${SRC_EXCLUDES[@]}" "$ROOT/" "$SRC/" || rc=$?
+    # 24: a file vanished while it was being copied, such as an editor's temporary file. What is left is complete.
+    [[ $rc == 0 || $rc == 24 ]] || die "could not copy the checkout to $SRC (rsync exit $rc)"
 }
 
 # Runs a command line in Git Bash on Windows, from this checkout.
@@ -259,25 +283,38 @@ do_webui() {
 
 # PlatformIO deletes the build folder whenever the names of the source files under src/, include/ and lib/ change (its
 # project checksum, taken before the build starts). In a new checkout two pre: scripts of display-sim create such files
-# during the first build, so the second build would find a new list and compile everything again. Create them up front.
-# auto_firmware_version.py replaces the placeholder version.h before anything compiles; the schema script writes only
-# when its content changes.
+# during the first build, so the second build would find a new list and compile everything again. Create them up front,
+# in the tree that is built ($SRC: the copy leaves both out). auto_firmware_version.py replaces the placeholder
+# version.h before anything compiles; the schema script writes only when its content changes.
 create_generated_sources() {
-    python3 "$ROOT/scripts/generate_machine_profile_schema.py"
-    [[ -f "$ROOT/src/version.h" ]] || printf '#pragma once\n' >"$ROOT/src/version.h"
+    python3 "$SRC/scripts/generate_machine_profile_schema.py"
+    [[ -f "$SRC/src/version.h" ]] || printf '#pragma once\n' >"$SRC/src/version.h"
 }
 
 do_build() {
     [[ -x "$PIO" ]] || die "not set up yet: scripts/sim.sh setup"
-    if webui_stale; then do_webui; fi
+    sync_src
+    if webui_stale; then
+        do_webui
+        sync_src
+    fi
     create_generated_sources
-    # Linux git cannot read a worktree made by Windows git, so the build prints "not a git repository" and stamps an
-    # empty version. Harmless here: the simulator's update code is a stub.
+    # Linux git cannot read a worktree made by Windows git, and the copy has no git data, so the build prints "not a
+    # git repository" and stamps an empty version. Harmless here: the simulator's update code is a stub.
     # A fixed build time (SOURCE_DATE_EPOCH, read by scripts/auto_firmware_version.py and GCC) keeps src/version.h the
     # same from one build to the next; with the current time, every build recompiled the files that include it. Nothing
     # in the firmware reads BUILD_TIMESTAMP. HEAD's commit time would be nicer, but git cannot read this worktree here.
-    (cd "$ROOT" && SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-0}" PLATFORMIO_WORKSPACE_DIR="$WORKSPACE" \
-        "$PIO" run -e display-sim)
+    local epoch="${SOURCE_DATE_EPOCH:-0}"
+    if [[ "$SRC" == "$ROOT" ]]; then
+        (cd "$ROOT" && SOURCE_DATE_EPOCH="$epoch" PLATFORMIO_WORKSPACE_DIR="$WORKSPACE" "$PIO" run -e display-sim)
+        return
+    fi
+    # Compiler messages name the copy's files. Name the checkout's instead, so that a fix goes where it is kept.
+    local from to
+    from="$(printf '%s/' "$SRC" | sed 's/[][\.*^$|]/\\&/g')"
+    to="$(printf '%s/' "$ROOT" | sed 's/[\&|]/\\&/g')"
+    (cd "$SRC" && SOURCE_DATE_EPOCH="$epoch" PYTHONUNBUFFERED=1 PLATFORMIO_WORKSPACE_DIR="$WORKSPACE" \
+        "$PIO" run -e display-sim) 2>&1 | sed -u "s|$from|$to|g"
 }
 
 do_run() {

@@ -102,7 +102,8 @@ As of 2026-12-07.
 | T-58 | Triage the serious findings of the first whole-fork review | agent | none | proposed (2026-12-08, T-39) |
 | T-59 | Keep the PC's ccache hook in the repo, with a set-up script | agent | none | proposed (2026-12-08) |
 | T-60 | Test builds as pre-releases, installed by agents over Wi-Fi; no nightly (D-19) | agent | T-34 | open (2026-12-08): code in its pull request; first install on the machine pending |
-| T-62 | Build the display simulator from a copy of the sources inside WSL | agent | none | proposed (2026-12-08) |
+| T-62 | Build the display simulator from a copy of the sources inside WSL | agent | none | done |
+| T-63 | `sim.sh shot` says it saved a file it did not write | agent | none | proposed (2026-12-08, T-62) |
 | T-66 | A new worktree's second firmware build on Windows compiles everything again | agent | none | proposed (2026-12-09) |
 
 T-01, T-02, T-04, T-09 and T-10 touch different files and can run in parallel. T-04 to T-07
@@ -1425,7 +1426,7 @@ T-39 builds, not through the local ff-only merge.
 - **Done when:** both installs and the way back have run on the machine, and a LEDGER entry records the stamps, the times
   and the mode before and after.
 
-### T-62 Build the display simulator from a copy of the sources inside WSL (proposed)
+### T-62 Build the display simulator from a copy of the sources inside WSL
 
 - **Why:** `scripts/sim.sh` compiles the sources straight from the Windows disk (`/mnt/c`), which WSL reads slowly and
   warns about in a Windows notification ("Performance Tip"). Measured 2026-12-08 on the busy PC: reading the 387 C and
@@ -1435,6 +1436,22 @@ T-39 builds, not through the local ff-only merge.
   `~/.cache/gm-sim/<checkout>/` up to date before each build (`rsync`), keeping `sim_data/` in the checkout and `status`
   and `stop` working. Do not move the repository: the Windows builds and flashing need it where it is.
 - **Done when:** the timings are written down, and either the faster build is in or the card says why not.
+- **Result (2026-12-08):** done, sim-tested (L-192). `sim.sh` keeps a copy of the checkout in
+  `~/.cache/gm-sim/<checkout>/tree/` and brings it up to date with `rsync --delete` before every display-sim build;
+  `sim_data/`, `status`, `stop`, `wait` and `shot` work as before, since the simulator still runs in the checkout. A
+  build with no change took 4.9 s instead of 8.4 s, one changed file 5.7 s instead of 9.7 s, and a clean build 23-29 s
+  instead of 27-35 s (medians, copying included). The PC was never idle that evening (load 2 to 14 on 16 threads), so
+  the runs alternated between the two ways. Compiler messages name the checkout's files, not the copy's.
+
+### T-63 `sim.sh shot` says it saved a file it did not write (proposed)
+
+- **Why:** found in T-62. `bash scripts/sim.sh shot /c/Users/.../x.png` from Git Bash printed "screenshot saved" after
+  Python failed with `FileNotFoundError`: WSL has no `/c/...` path, and the `&&` list that converts the image does not
+  stop the script under `set -e`. A relative path (`sim_data/x.png`) works.
+- **Do:** fail when the conversion fails, and turn a Git Bash or Windows path into a WSL one (`wslpath`) before the
+  hand-over to WSL, or say in the usage that the path is relative to the checkout.
+- **Done when:** a bad path makes `shot` exit non-zero with a clear message, and an absolute Git Bash path works or is
+  refused up front.
 
 ### T-66 A new worktree's second firmware build on Windows compiles everything again (proposed)
 
