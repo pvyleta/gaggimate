@@ -71,8 +71,9 @@ As of 2026-12-07.
 | T-32 | Bench the update through the module (SQ-02 stage 3) | agent, owner at the machine | T-31 | done (2026-12-08; benched off mains, both boards at `8edc163`, L-171) |
 | T-33 | Test that guards the frozen link against upstream merges | agent | T-31 | done (2026-12-08; host-tested, L-170) |
 | T-34 | Release script embeds the controller images | agent | T-32 | proposed (only if releases come back, D-14) |
-| T-35 | Controller update before the startup mode; rejection note counts every crash | agent, owner at the machine for the bench | T-32 | open (asked for by the owner, 2026-12-08) |
+| T-35 | Controller update before the startup mode; rejection note counts every crash | agent, owner at the machine for the bench | T-32 | in progress (built and host-tested 2026-12-08, L-173; bench next) |
 | T-36 | Zero-cross count at a power-on with mains | agent, owner at the machine | none | proposed (2026-12-08, L-172) |
+| T-37 | The follow-up's `INFO` must not keep a waiting bootloader in update mode | agent | T-35 | proposed |
 
 T-01, T-02, T-04, T-09 and T-10 touch different files and can run in parallel. T-04 to T-07
 all touch the STM32 start-up code: run them one after another.
@@ -823,6 +824,9 @@ request: it is an improvement beyond the drop-in swap. Its stages that change fi
   within about a second; the outputs stay off over SWD until Brew is applied; a crash-loop image (built as in T-32 with
   `-DGM_STM32_TEST_FAULT_EVERY_BOOT`) ends with a note that says 3 failed trials; the docs (STM32-PORT.md 13.9, RELEASES.md
   section 1, HANDOVER) no longer say the update waits for Standby at start.
+- **So far (2026-12-08):** built and host-tested (L-173, STM32-PORT.md 13.18): the hold (`StartupModeHold.h`,
+  `ControllerSlots::holdMode()` and `loop()`), `failedTrials()`, 13 new host tests, the five builds; the docs are updated.
+  The bench with the owner is next. Found on the way: T-37.
 
 ### T-36 Zero-cross count at a power-on with mains (proposed)
 
@@ -843,3 +847,18 @@ request: it is an improvement beyond the drop-in swap. Its stages that change fi
      behind `GAGGIUINO_V3_STM32`, with the stock envs unchanged.
 - **Done when:** a power-on on mains is logged with its zero-cross count, and either the count is right or the cause is
   found and fixed; L-172 and R-04 updated.
+
+### T-37 The follow-up's INFO must not keep a waiting bootloader in update mode (proposed)
+
+- **Why:** found in T-35 (STM32-PORT.md 13.18). The bootloader restarts its 30 s give-up at every request on the OTA channel
+  (`poll()` in `src/stm32_bootloader/boot_update.cpp` sets `g_lastRequestMs`), `INFO` included. After a failure that leaves the
+  bootloader waiting, for example a refused `ACTIVATE` (`REASON_NO_ACTIVATION_LEFT` once a slot's 8 activation pairs are
+  used) or no answer to `BEGIN`, `ControllerSlots::followUp()` keeps asking `INFO` (every second until an application answers,
+  every 10 s after) for 5 minutes. The machine stays stopped in the bootloader for about 5.5 minutes instead of 30 s. The
+  outputs stay off, so it is not a safety problem.
+- **Do:** on the module only, since the bootloader changes only over the ST-Link (13.11): when the follow-up's `INFO` comes
+  from the bootloader and no transfer of the module's runs, send `ABORT`, which makes the bootloader leave at once (13.16), or
+  stop asking until the bootloader has given up. Make the decision a pure helper with host tests. Check that a module started
+  while the bootloader waits with no valid slot still sends (13.17).
+- **Done when:** host tests and the three standard builds pass; on the bench, if a refused `ACTIVATE` can be staged, the
+  application starts about 30 s after the refusal at most.

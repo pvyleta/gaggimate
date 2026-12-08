@@ -12,6 +12,9 @@
 #ifdef GM_REMOTE_LOG
 #include <display/core/ControllerLog.h>
 #endif
+#ifdef GM_CONTROLLER_SLOTS
+#include <display/core/ControllerSlots.h>
+#endif
 #include <display/core/process/BrewProcess.h>
 #include <display/core/process/GrindProcess.h>
 #include <display/core/process/PumpProcess.h>
@@ -470,7 +473,13 @@ void Controller::onSystemInfo(const char *hardware, const char *version, uint32_
         if (!mismatch && settings.getStartupMode() == MODE_STANDBY)
             activateStandby();
         pluginManager->trigger("controller:ready");
+#ifdef GM_CONTROLLER_SLOTS
+        // T-35: not before the module's start-up update check has decided, which needs Standby (D1); Standby meanwhile
+        if (!ControllerSlots::instance().holdMode(settings.getStartupMode()))
+            setMode(settings.getStartupMode());
+#else
         setMode(settings.getStartupMode());
+#endif
     }
     pluginManager->trigger("controller:bluetooth:connect");
 }

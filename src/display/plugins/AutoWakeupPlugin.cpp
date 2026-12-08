@@ -1,6 +1,9 @@
 #include "AutoWakeupPlugin.h"
 #include <display/core/constants.h>
 #include <esp_log.h>
+#ifdef GM_CONTROLLER_SLOTS
+#include <display/core/ControllerSlots.h>
+#endif
 
 const String LOG_TAG = F("AutoWakeupPlugin");
 
@@ -76,7 +79,13 @@ void AutoWakeupPlugin::checkAutoWakeup() {
             ESP_LOGI(LOG_TAG.c_str(), "Auto-wakeup schedule matched (time: %s, day: %d), switching to brew mode",
                      schedule.time.c_str(), currentDayOfWeek);
 
+#ifdef GM_CONTROLLER_SLOTS
+            // T-35: not before the module's start-up update check has decided, which needs Standby (D1)
+            if (!ControllerSlots::instance().holdMode(MODE_BREW))
+                controller->setMode(MODE_BREW);
+#else
             controller->setMode(MODE_BREW);
+#endif
 
             // Trigger plugin events
             pluginManager->trigger("autowakeup:activated", "time", schedule.time);

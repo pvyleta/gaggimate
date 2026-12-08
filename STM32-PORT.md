@@ -785,8 +785,10 @@ A transfer of 160 KB takes about 160 chunks of 22 ms on the wire, plus the answe
 ### 13.9 What the module does at start (D1, D7, D8, D10)
 
 Once after each module boot, the module checks the controller. It does this in a task of its own, so the web UI stays up, and
-waits until J1 is up and the module is in Standby. While a transfer runs it raises the same `ota:update:start` and
-`ota:update:end` events as upstream's update.
+waits until J1 is up. The application acts only with the machine idle (D1), and since T-35 (13.18) the module keeps it idle
+for the check: the startup mode, and the auto-wakeup's switch to Brew, wait until the check has decided, for at most 60 s, so
+at start the machine is still in Standby and the update goes ahead at once. While a transfer runs the module raises the same
+`ota:update:start` and `ota:update:end` events as upstream's update.
 
 1. Send `INFO`. If nothing answers, the controller has no slot support (the current refusal ignores unknown commands): log it and
    stop.
@@ -797,10 +799,12 @@ waits until J1 is up and the module is in Standby. While a transfer runs it rais
    - otherwise it is an earlier confirmed image, for example after the module went back to an older release: send `ACTIVATE`
      (D8).
 4. Otherwise send that build with `UartOtaSender::run()`.
-5. After a transfer or an activation, send `INFO` every 10 s for up to 5 minutes, and log whether the new slot was confirmed or
-   rejected.
+5. After a transfer or an activation, send `INFO` every second until an application answers, which ends the check and lets the
+   startup mode go (T-35), then every 10 s for up to 5 minutes in all, and log whether the new slot was confirmed or rejected.
 
-If the controller refuses `BEGIN` because the machine is busy, the module logs it and tries again at its next start.
+If the machine is not idle when the check wants to send (the owner pressed Brew during the check, or the check took over 60 s),
+the module waits for Standby, as before T-35. If the controller refuses `BEGIN` because the machine is busy, the module logs it
+and tries again at its next start.
 
 ### 13.10 Failure cases
 
@@ -1090,12 +1094,12 @@ link flapped again every 4 to 5 s, which supports the floating-PA2 explanation (
 
 **Findings.**
 
-- **Startup mode Brew delays the update.** The module waits for Standby while the application runs (D1). With the owner's
-  `startupMode` Brew that is the 15 min standby timeout or a press of Standby. When the bootloader already waits (a module
-  restart mid-update, no valid slot) the module sends at once, and after the install the machine carries on in the module's
-  mode, as after a power-on. The bench sent Standby over `/ws` (`req:change-mode`).
-- **The module's rejection note undercounts crashes.** After three crashes it says `2 failed trials`: the third crash is
-  written as the rejected word, not as a boot word, and the note counts boot words. Cosmetic.
+- **Startup mode Brew delays the update** (fixed by T-35, 13.18). The module waits for Standby while the application runs
+  (D1). With the owner's `startupMode` Brew that is the 15 min standby timeout or a press of Standby. When the bootloader
+  already waits (a module restart mid-update, no valid slot) the module sends at once, and after the install the machine
+  carries on in the module's mode, as after a power-on. The bench sent Standby over `/ws` (`req:change-mode`).
+- **The module's rejection note undercounts crashes** (fixed by T-35, 13.18). After three crashes it says `2 failed trials`:
+  the third crash is written as the rejected word, not as a boot word, and the note counts boot words. Cosmetic.
 - **One follow-up note did not appear.** After the 5 s reset case the trial confirmed (log and header) but the module did not
   log `slot B runs ..., confirmed`; the PC slept about two minutes later, and the same situation (module started while the
   bootloader waited) logged it correctly in the no-valid-slot case. Not reproduced.
@@ -1117,3 +1121,49 @@ images for the ST-Link. Not done now: there are no releases (D-14). Proposed as 
 
 **On the machine since 2026-12-08:** bootloader v2; slot A `7c487d7` (confirmed, activation sequence 3) as the fallback; slot
 B `8edc163` (sequence 5, confirmed), running; module `8edc163`.
+
+### 13.18 The update before the startup mode (T-35, 2026-12-08)
+
+Two findings of the bench (13.17) that the owner wanted fixed (TASKS T-35, LEDGER L-173). Module only (`GM_CONTROLLER_SLOTS`, `display-headless-n16r8`):
+no change to the `INFO` layout, the bootloader or the controller, and the stock display builds compile what they did.
+
+**The startup mode waits for the check.** Upstream's `Controller::onSystemInfo()` applies the startup mode the first time the
+application answers, about half a second before `ControllerSlots` asks `INFO`; with the owner's Brew the update then waited
+for Standby. Now `Controller::onSystemInfo()` and `AutoWakeupPlugin::checkAutoWakeup()` (both upstream's files, a guarded
+`#ifdef` each) ask `ControllerSlots::holdMode()` first. While the check runs, a mode other than Standby is held
+(`src/display/core/StartupModeHold.h`, pure, `test/test_startup_mode_hold`), and the machine stays in the Standby that
+`Controller::setup()` starts in: `updateControl()` sends heater setpoint 0, pump power 0 and the valves closed, which is what
+`slotEnterUpdate()` takes as idle. `ControllerSlots::loop()`, called from the Arduino loop (`src/display/main.cpp`) where the
+startup mode used to be applied, switches to the held mode when:
+
+- the check decides: up to date, rejected (D7), no answer to `INFO`, or the first `INFO` answer from an application after
+  `ACTIVATE` or a transfer. That is the new build after its restart, or the old one after a refusal or a revert. The follow-up
+  asks every second until then, and every 10 s after, as before; the hold does not wait for the 60 s confirm;
+- or 60 s have passed since the first hold (`StartupModeHold::LIMIT_MS`), so that a stuck check never keeps the machine cold.
+  If the check has not sent anything yet, it then waits for Standby, as before T-35. If a transfer runs, the bootloader ignores
+  the control frames, and the new build starts in the module's mode, as after any install (13.17).
+
+The held mode is dropped, and the machine stays in Standby, when something else decides first:
+
+- any other change to a mode other than Standby (`controller:mode:change`): the owner pressing Brew, or a plugin. The owner's
+  choice wins, and the update waits for Standby, as before T-35;
+- a link loss that the update did not cause (`controller:bluetooth:disconnect` outside the install phase), a controller
+  error and an autotune start. Before T-35 each of them left the machine in Standby after the startup mode had been applied.
+  From `ACTIVATE` or `BEGIN` until an application answers, the link drops on the controller's resets, and those drops keep
+  the held mode.
+
+With a protocol mismatch nothing changes for the controller: the module drives nothing (`updateControl()` returns early),
+`machineIdle()` counts the machine as idle, as before, and the startup mode waits the same way. Standby itself is never held:
+a startup mode of Standby is applied at once, as before. Each hold, release and drop is a
+`[module] controller update: ...` line in the controller log. Untouched: the boiler fill at start (`BoilerFillPlugin`, on
+`controller:ready`) still starts its pump process at once; the check waits until it ends, a few seconds, since the pump is not
+idle.
+
+**The rejection note counts every crash.** `gm_uart_ota::failedTrials()` in `UartOtaSlots.h`: for an image rejected after
+crashing, the boot words' failures plus the crash that rejected it, which the bootloader writes as the rejected word; for one
+that never confirmed, its boots. Both notes (`run()`, `followUp()`) use it. `test_uart_ota_slots` runs the bootloader's own
+`decide()` through a crash loop (3) and through 10 unconfirmed boots (10).
+
+**Not changed, found on the way** (TASKS T-37): every request on the OTA channel restarts the bootloader's 30 s give-up,
+`INFO` included, so the follow-up's `INFO` keeps a bootloader that waits after a failure (a refused `ACTIVATE`, no answer to
+`BEGIN`) in update mode until the 5 minutes end. The outputs stay off meanwhile.

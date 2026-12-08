@@ -63,7 +63,7 @@ struct SlotInfo {
     bool valid = false; // header and image check out (the bootloader would start it)
     bool confirmed = false;
     bool rejected = false;
-    uint8_t rejectReason = 0; // the header's rejected word, 0 if not rejected (1 crashed, 2 never confirmed)
+    uint8_t rejectReason = 0; // the header's rejected word, 0 if not rejected (REJECTED_CRASHED, REJECTED_NEVER_CONFIRMED)
     uint8_t bootsUsed = 0;    // boot words written while on trial
     uint8_t failures = 0;     // of those, failed trials
     uint32_t seq = 0;
@@ -257,6 +257,24 @@ inline Plan planUpdate(const InfoAnswer &info, const uint8_t md5ForSlot[SLOT_COU
     }
     plan.kind = PlanKind::Send;
     return plan;
+}
+
+// SlotInfo::rejectReason, the values of gm_slots::RejectReason (ports/stm32/stm32_compat/src/gm_slots_logic.h).
+constexpr uint8_t REJECTED_CRASHED = 1;
+constexpr uint8_t REJECTED_NEVER_CONFIRMED = 2;
+
+// The failed trials of a rejected slot, for the module's note (T-35). The bootloader writes the crash that rejects an image as
+// the rejected word, not as a boot word (gm_slots::decide()), so `failures` misses that last crash. An image that never
+// confirmed itself failed every boot it had.
+inline uint8_t failedTrials(const SlotInfo &slot) {
+    switch (slot.rejectReason) {
+    case REJECTED_CRASHED:
+        return static_cast<uint8_t>(slot.failures + 1);
+    case REJECTED_NEVER_CONFIRMED:
+        return slot.bootsUsed;
+    default:
+        return slot.failures;
+    }
 }
 
 } // namespace gm_uart_ota

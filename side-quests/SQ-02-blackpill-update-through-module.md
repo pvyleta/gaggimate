@@ -216,6 +216,8 @@ in TASKS.md before it starts.
   staged: power cuts in the single-word writes, bad images, an update during a trial, a hung bootloader. Findings: the
   owner's startup mode Brew delays the update until Standby; the module's rejection note counts 2 failures for 3 crashes.
   Done: a new controller now reaches the BlackPill by flashing the module.
+- 2026-12-08: T-35 fixes both findings on the module (L-173, STM32-PORT.md 13.18): the startup mode waits in Standby until
+  the start-up check has decided, for at most 60 s, and the rejection note counts the rejecting crash.
 
 ## 8. Handover (2026-12-07): decisions and findings
 

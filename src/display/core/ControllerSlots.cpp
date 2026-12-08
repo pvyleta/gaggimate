@@ -8,6 +8,7 @@
 #include <cstring>
 #include <display/controllerimages/controller_images.h>
 #include <display/core/Controller.h>
+#include <display/core/Event.h>
 #include <display/core/PluginManager.h>
 #include <display/core/constants.h>
 #ifdef GM_REMOTE_LOG
@@ -43,6 +44,23 @@ const char *statusName(uint8_t status) {
     }
 }
 
+const char *modeName(int mode) {
+    switch (mode) {
+    case MODE_STANDBY:
+        return "Standby";
+    case MODE_BREW:
+        return "Brew";
+    case MODE_STEAM:
+        return "Steam";
+    case MODE_WATER:
+        return "Water";
+    case MODE_GRIND:
+        return "Grind";
+    default:
+        return "?";
+    }
+}
+
 // The first 4 bytes of an MD5, enough to tell builds apart in a log line.
 void shortMd5(const uint8_t md5[MD5_LEN], char out[9]) { snprintf(out, 9, "%02x%02x%02x%02x", md5[0], md5[1], md5[2], md5[3]); }
 
@@ -64,15 +82,85 @@ void ControllerSlots::start(Controller &controller) {
     }
     _controller = &controller;
     _answers = xQueueCreate(2, sizeof(Answer));
-    if (_answers == nullptr || xTaskCreatePinnedToCore(taskFn, "CtrlSlots", 6144, this, 1, nullptr, 1) != pdPASS) {
+    if (_answers == nullptr) {
+        ESP_LOGE(LOG_TAG, "Could not start the controller update task");
+        return;
+    }
+    // T-35: what ends a held mode besides the check (StartupModeHold.h). Before the task starts, so that nothing is held
+    // without them.
+    PluginManager *plugins = controller.getPluginManager();
+    plugins->on("controller:mode:change", [this](Event const &event) {
+        std::lock_guard<std::mutex> lock(_holdLock);
+        _hold.onModeChange(event.getInt("value"));
+    });
+    plugins->on("controller:bluetooth:disconnect", [this](Event const &) {
+        if (_phase.load() != Phase::Installing)
+            dropHeld("the controller link dropped");
+    });
+    plugins->on("controller:error", [this](Event const &) { dropHeld("the controller reported an error"); });
+    plugins->on("controller:autotune:start", [this](Event const &) { dropHeld("autotune started"); });
+    _phase = Phase::Checking;
+    if (xTaskCreatePinnedToCore(taskFn, "CtrlSlots", 6144, this, 1, nullptr, 1) != pdPASS) {
+        _phase = Phase::Off;
         ESP_LOGE(LOG_TAG, "Could not start the controller update task");
         return;
     }
 }
 
 void ControllerSlots::taskFn(void *arg) {
-    static_cast<ControllerSlots *>(arg)->run();
+    auto *self = static_cast<ControllerSlots *>(arg);
+    self->run();
+    self->decided(); // every way out of the check ends it, also one that did not reach followUp()
     vTaskDelete(nullptr);
+}
+
+bool ControllerSlots::checking() const {
+    const Phase phase = _phase.load();
+    return phase == Phase::Checking || phase == Phase::Installing;
+}
+
+void ControllerSlots::decided() {
+    if (checking())
+        _phase = Phase::Done;
+}
+
+bool ControllerSlots::holdMode(int mode) {
+    bool held;
+    {
+        std::lock_guard<std::mutex> lock(_holdLock);
+        held = _hold.request(mode, checking(), millis());
+    }
+    if (held)
+        note("%s waits until the controller check has decided (at most %lu s)", modeName(mode),
+             static_cast<unsigned long>(StartupModeHold::LIMIT_MS / 1000));
+    return held;
+}
+
+void ControllerSlots::dropHeld(const char *why) {
+    bool held;
+    {
+        std::lock_guard<std::mutex> lock(_holdLock);
+        held = _hold.drop();
+    }
+    if (held)
+        note("%s: the held mode is dropped, the machine stays in Standby", why);
+}
+
+void ControllerSlots::loop() {
+    const bool stillChecking = checking();
+    int mode;
+    {
+        std::lock_guard<std::mutex> lock(_holdLock);
+        mode = _hold.poll(stillChecking, millis());
+    }
+    if (mode == StartupModeHold::NONE)
+        return;
+    if (stillChecking)
+        note("the check takes over %lu s: switching to %s now; an update waits for Standby",
+             static_cast<unsigned long>(StartupModeHold::LIMIT_MS / 1000), modeName(mode));
+    else
+        note("switching to %s", modeName(mode));
+    _controller->setMode(mode);
 }
 
 void ControllerSlots::note(const char *fmt, ...) {
@@ -175,7 +263,7 @@ void ControllerSlots::run() {
         }
         if (plan.kind == PlanKind::Rejected) {
             note("slot %c holds this build, rejected (reason %u, %u failed trials): not sent again (D7)", slotName(plan.slot),
-                 state.slots[plan.slot].rejectReason, state.slots[plan.slot].failures);
+                 state.slots[plan.slot].rejectReason, failedTrials(state.slots[plan.slot]));
             return;
         }
         // Nothing runs while the bootloader waits; the application needs the machine idle (D1).
@@ -189,6 +277,8 @@ void ControllerSlots::run() {
         // The controller may have changed meanwhile (a restart, another module): ask again.
     }
 
+    // From here the controller resets, and its link drops, until the application answers again in followUp() (T-35).
+    _phase = Phase::Installing;
     // As upstream's update: the module shows "updating" and starts no process meanwhile (Controller::isReady()).
     PluginManager *plugins = _controller->getPluginManager();
     plugins->trigger("ota:update:start", "component", "controller");
@@ -297,14 +387,17 @@ bool ControllerSlots::send(uint8_t slot) {
 void ControllerSlots::followUp(uint8_t slot) {
     const unsigned long started = millis();
     while (millis() - started < FOLLOW_UP_MS) {
-        vTaskDelay(pdMS_TO_TICKS(FOLLOW_UP_INTERVAL_MS));
+        // Until an application answers, ask often: a held startup mode waits for that (T-35), not for the confirm.
+        vTaskDelay(pdMS_TO_TICKS(_phase.load() == Phase::Installing ? RESTART_POLL_MS : FOLLOW_UP_INTERVAL_MS));
         InfoAnswer state;
         if (!info(state))
             continue; // restarting, or the bootloader is busy
+        if (state.who == WHO_APPLICATION)
+            decided(); // the new build, or after a refusal or a revert the old one: the machine may leave Standby
         const SlotInfo &target = state.slots[slot];
         if (target.valid && target.rejected) {
             note("slot %c was rejected (reason %u, %u failed trials); slot %c runs", slotName(slot), target.rejectReason,
-                 target.failures, slotName(state.running));
+                 failedTrials(target), slotName(state.running));
             return;
         }
         if (state.who == WHO_APPLICATION && state.running == slot && target.confirmed) {

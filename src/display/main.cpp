@@ -19,5 +19,8 @@ void setup() {
 
 void loop() {
     controller.loop();
+#ifdef GM_CONTROLLER_SLOTS
+    ControllerSlots::instance().loop(); // T-35: a held startup mode, once the update check has decided
+#endif
     delay(50);
 }

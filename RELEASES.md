@@ -37,10 +37,11 @@ offered, reported or sent an update; see L-145 in LEDGER.md for where this is en
 
 The module carries the controller. `display-headless-n16r8` embeds the two slot builds of its own commit
 (`-DGM_CONTROLLER_SLOTS`, STM32-PORT.md 13.12 and 13.16), and at each start it brings the BlackPill to them over J1: it asks
-the controller which build runs, waits until the machine is in Standby, and sends the build for the free slot, or switches
-back with no transfer when the other slot already holds it. The new image runs on trial and confirms itself after 60 s; a
-crashing or never-confirmed image is reverted and not sent again. Benched on the machine on 2026-12-08 (T-32, L-171,
-STM32-PORT.md 13.17).
+the controller which build runs, and sends the build for the free slot, or switches back with no transfer when the other slot
+already holds it. The new image runs on trial and confirms itself after 60 s; a crashing or never-confirmed image is reverted
+and not sent again. Benched on the machine on 2026-12-08 (T-32, L-171, STM32-PORT.md 13.17). Since T-35 (STM32-PORT.md 13.18)
+the module keeps the machine in Standby until that check has decided, for at most 60 s, and only then applies the startup mode
+(the owner's is Brew): the update goes ahead at once, and the machine enters Brew as soon as the new build answers.
 
 So a controller update is a module update:
 
@@ -49,8 +50,9 @@ So a controller update is a module update:
    another version stamp).
 2. Flash the module over its USB-C port with the machine unplugged at the wall (`--upload-port COM3`). J1 may stay connected
    while mains is off (L-167, L-171).
-3. Unplug the module's USB-C before mains goes back on. The controller update runs the next time the module starts with the
-   machine in Standby. With the owner's startup mode Brew that is the next Standby (the standby timeout or the button).
+3. Unplug the module's USB-C before mains goes back on. The controller update runs the next time the module starts, before
+   the startup mode is applied. It waits for Standby only if the owner selects a mode during the check, or if the check takes
+   over 60 s.
 
 The ST-Link stays the way to recover the BlackPill or to change its bootloader (`-e stm32-bootloader`, then
 `-e controller-stm32-blackpill-a`; that upload also erases slot B). If releases come back, the release script must embed the

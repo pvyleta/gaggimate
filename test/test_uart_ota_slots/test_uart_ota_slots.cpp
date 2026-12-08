@@ -1,12 +1,14 @@
 // SQ-02 stage 2 (T-31): the requests the fork adds to the UART update protocol (lib/NanoPbComm/src/uart/UartOtaSlots.h): the
 // INFO answer's bytes, what the application does with each request, and the module's choice at start (STM32-PORT.md 13.9).
-// The INFO layout is part of the frozen path (13.11), so the byte offsets are pinned here.
+// The INFO layout is part of the frozen path (13.11), so the byte offsets are pinned here. T-35 added the failed trials the
+// module's rejection note names, checked against the bootloader's own decide() (gm_slots_logic.h).
 #include <unity.h>
 
 #include <string.h>
 
 #include "../../lib/NanoPbComm/src/uart/UartOtaRefusal.h"
 #include "../../lib/NanoPbComm/src/uart/UartOtaSlots.h"
+#include "../../ports/stm32/stm32_compat/src/gm_slots_ota.h"
 
 using namespace gm_uart_ota;
 
@@ -320,6 +322,80 @@ void test_plan_uses_the_build_for_each_slot() {
     TEST_ASSERT_EQUAL_UINT8(1, plan.slot);
 }
 
+// ---- The rejection note's count (T-35) -------------------------------------------------------------------------------------
+static_assert(REJECTED_CRASHED == gm_slots::REJECT_CRASHED && REJECTED_NEVER_CONFIRMED == gm_slots::REJECT_NEVER_CONFIRMED,
+              "the module names the bootloader's reject reasons");
+
+void test_failed_trials_by_reason() {
+    SlotInfo s = slot(true, false, false, 5, 0xB0);
+    s.bootsUsed = 3;
+    s.failures = 2;
+    TEST_ASSERT_EQUAL_UINT8(2, failedTrials(s)); // not rejected: the boot words
+    s.rejected = true;
+    s.rejectReason = REJECTED_CRASHED;
+    TEST_ASSERT_EQUAL_UINT8(3, failedTrials(s)); // the rejecting crash is not a boot word
+    s.bootsUsed = 10;
+    s.failures = 1;
+    s.rejectReason = REJECTED_NEVER_CONFIRMED;
+    TEST_ASSERT_EQUAL_UINT8(10, failedTrials(s));
+    s.rejectReason = 0xFF; // torn or unknown: what the boot words say
+    TEST_ASSERT_EQUAL_UINT8(1, failedTrials(s));
+}
+
+namespace {
+
+uint32_t g_headers[gm_slots::SLOT_COUNT][gm_slots::HEADER_WORDS];
+
+// Slot A confirmed, slot B just installed and on trial: the flag words as the bootloader writes them, the rest erased.
+void installed() {
+    for (auto &header : g_headers)
+        for (uint32_t &word : header)
+            word = gm_slots::ERASED;
+    g_headers[0][gm_slots::H_SEQ] = 4;
+    g_headers[0][gm_slots::H_CONFIRMED] = gm_slots::CONFIRM_VALUE;
+    g_headers[1][gm_slots::H_SEQ] = 5;
+}
+
+// One reset, decided and written as the bootloader does it. Returns the slot that starts.
+uint8_t boot(bool watchdog) {
+    gm_slots::SlotState states[gm_slots::SLOT_COUNT];
+    for (uint8_t s = 0; s < gm_slots::SLOT_COUNT; ++s)
+        states[s] = gm_slots::slotState(g_headers[s], true);
+    const gm_slots::Decision d = gm_slots::decide(states, gm_slots::MODE_NONE, watchdog ? gm_slots::RESET_IWDG : 0);
+    for (uint8_t i = 0; i < d.writeCount; ++i)
+        g_headers[d.writes[i].slot][d.writes[i].word] = d.writes[i].value;
+    return d.slot;
+}
+
+SlotInfo infoOfB() { return gm_slots::slotInfo(g_headers[1], gm_slots::slotState(g_headers[1], true)); }
+
+} // namespace
+
+void test_failed_trials_of_a_crash_loop() {
+    // T-32's bench: a build that crashes at every boot. Its first start follows the bootloader's own reset after the install.
+    installed();
+    TEST_ASSERT_EQUAL_UINT8(1, boot(false));
+    TEST_ASSERT_EQUAL_UINT8(1, boot(true));
+    TEST_ASSERT_EQUAL_UINT8(1, boot(true));
+    TEST_ASSERT_EQUAL_UINT8(0, boot(true)); // the third crash rejects it
+    const SlotInfo b = infoOfB();
+    TEST_ASSERT_TRUE(b.rejected);
+    TEST_ASSERT_EQUAL_UINT8(REJECTED_CRASHED, b.rejectReason);
+    TEST_ASSERT_EQUAL_UINT8(2, b.failures); // what the note said before T-35
+    TEST_ASSERT_EQUAL_UINT8(gm_slots::MAX_FAILURES, failedTrials(b));
+}
+
+void test_failed_trials_of_a_build_that_never_confirms() {
+    installed();
+    for (uint8_t i = 0; i < gm_slots::MAX_BOOTS; ++i)
+        TEST_ASSERT_EQUAL_UINT8(1, boot(i == 4)); // one crash among them
+    TEST_ASSERT_EQUAL_UINT8(0, boot(false));
+    const SlotInfo b = infoOfB();
+    TEST_ASSERT_EQUAL_UINT8(REJECTED_NEVER_CONFIRMED, b.rejectReason);
+    TEST_ASSERT_EQUAL_UINT8(1, b.failures);
+    TEST_ASSERT_EQUAL_UINT8(gm_slots::MAX_BOOTS, failedTrials(b));
+}
+
 int main(int, char **) {
     UNITY_BEGIN();
     RUN_TEST(test_info_answer_bytes_are_pinned);
@@ -338,5 +414,8 @@ int main(int, char **) {
     RUN_TEST(test_plan_never_resends_a_rejected_image);
     RUN_TEST(test_plan_from_the_bootloader);
     RUN_TEST(test_plan_uses_the_build_for_each_slot);
+    RUN_TEST(test_failed_trials_by_reason);
+    RUN_TEST(test_failed_trials_of_a_crash_loop);
+    RUN_TEST(test_failed_trials_of_a_build_that_never_confirms);
     return UNITY_END();
 }
