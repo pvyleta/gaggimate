@@ -5,7 +5,6 @@ import test from 'node:test';
 import {
   withAutotunePid,
   withEdit,
-  withLaterResult,
   withoutUneditedPid,
 } from '../src/pages/Settings/settingsForm.js';
 
@@ -37,14 +36,6 @@ test('gains the user did not set are left out of a save, however old the form is
 test('gains the user set are saved, even when they equal the ones shown', () => {
   assert.deepEqual(withoutUneditedPid(withEdit(loaded, { kf: '0.5' })), { ...loaded, kf: '0.5' });
   assert.deepEqual(withoutUneditedPid(withEdit(loaded, { pid: loaded.pid })), loaded);
-});
-
-test('a later autotune result beats the response of a save that sent no gains, only then', () => {
-  const response = { pid: '58.397,1.027,249.055,0' };
-  const result = '30.056,0.334,138.830,0.735';
-  assert.deepEqual(withLaterResult(response, false, result), { pid: result });
-  assert.equal(withLaterResult(response, true, result), response);
-  assert.equal(withLaterResult(response, false, false), response);
 });
 
 // The same fingerprint as machineProfileHash() in MachineProfiles.cpp: sorted keys, no spaces, 8 bytes of SHA-256.

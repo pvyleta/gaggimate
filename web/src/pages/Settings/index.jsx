@@ -70,7 +70,6 @@ import {
   splitPidString,
   withAutotunePid,
   withEdit,
-  withLaterResult,
   withoutUneditedPid,
 } from './settingsForm.js';
 
@@ -309,10 +308,10 @@ export function Settings() {
   // Autotune saves its gains on the module by itself. Show them, and listen here rather than on the Calibration tab, so
   // that the result is caught after a switch to another tab.
   const apiService = useContext(ApiServiceContext);
-  const autotunedRef = useRef(null); // Tells a save that a result arrived while it was out.
+  const autotunedRef = useRef(0); // Counts results, so a save can tell that one arrived while it was out.
   useEffect(() => {
     const listener = apiService.on('evt:autotune-result', msg => {
-      if (msg.pid) autotunedRef.current = { pid: msg.pid };
+      autotunedRef.current += 1;
       setFormData(prev => withAutotunePid(prev, msg.pid));
     });
     return () => apiService.off('evt:autotune-result', listener);
@@ -424,11 +423,11 @@ export function Settings() {
         });
         if (!restart && data.machineHardwareApplyPending) data = await waitForMachineHardware();
 
-        data = withLaterResult(
-          data,
-          formDataToSubmit.has('pid'),
-          autotunedRef.current !== autotunedBefore && autotunedRef.current.pid,
-        );
+        // An autotune finished while the save was out, and the response may be from before it or after it. Only a new read
+        // says which gains the module holds now.
+        if (autotunedRef.current !== autotunedBefore) {
+          data = await requestSettings().catch(() => data);
+        }
 
         const splitPid = data.pid ? splitPidString(data.pid) : null;
         const buttonFields = data.buttonBehavior ? splitButtons(data.buttonBehavior) : {};

@@ -54,12 +54,6 @@ export function withAutotunePid(formData, pidString) {
   return { ...formData, ...splitPidString(pidString), pidEdited: false };
 }
 
-// A save that sent no gains cannot have changed them, so a result that arrived while it was out is newer than the gains
-// in its response.
-export function withLaterResult(response, sentPid, resultPid) {
-  return !sentPid && resultPid ? { ...response, pid: resultPid } : response;
-}
-
 export function parseAutoWakeupSchedules(autowakeupSchedules) {
   const defaultSchedule = [{ time: '07:00', days: [true, true, true, true, true, true, true] }];
   if (!autowakeupSchedules) {
