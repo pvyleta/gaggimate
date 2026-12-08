@@ -1,4 +1,4 @@
-// T-57: the module writes why it last restarted into the controller log, so the reason can be read over Wi-Fi
+// The module writes why it last restarted into the controller log, so the reason can be read over Wi-Fi
 // (src/display/core/ModuleResetReport.h).
 #include <unity.h>
 

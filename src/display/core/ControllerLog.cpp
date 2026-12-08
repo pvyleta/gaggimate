@@ -23,7 +23,7 @@ static_assert(ESP_RST_UNKNOWN == gm::MODULE_RESET_UNKNOWN && ESP_RST_POWERON == 
 
 namespace {
 
-// T-57: why the module last restarted, once at start. A core dump stays in flash for `gm.py coredump`.
+// Why the module last restarted, once at start. A core dump stays in flash for `gm.py coredump`.
 void noteModuleReset(ControllerLog &log) {
     gm::ModuleCoreDump dump;
     size_t address = 0;
@@ -34,7 +34,9 @@ void noteModuleReset(ControllerLog &log) {
 #if CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH && CONFIG_ESP_COREDUMP_DATA_FORMAT_ELF
         static esp_core_dump_summary_t summary; // a few hundred bytes: kept off the caller's stack
         static char task[sizeof(summary.exc_task) + 1];
-        if (esp_core_dump_get_summary(&summary) == ESP_OK) {
+        // image_get() checks only the length; a dump cut short by a power loss would send the summary parser through
+        // unchecked ELF offsets, so the checksum has to pass first. A dump that fails it is reported without a summary.
+        if (esp_core_dump_image_check() == ESP_OK && esp_core_dump_get_summary(&summary) == ESP_OK) {
             memcpy(task, summary.exc_task, sizeof(summary.exc_task));
             task[sizeof(summary.exc_task)] = '\0';
             dump.summarised = true;
