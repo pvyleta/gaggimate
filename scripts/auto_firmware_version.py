@@ -13,7 +13,11 @@ def get_firmware_specifier_build_flag():
         print("Build version: " + pinned + " (pinned by GM_BUILD_VERSION)")
         return "#define BUILD_GIT_VERSION \"" + pinned + "\""
     # Only v* release tags count; nightly, db and one-off release tags (scripts/release.sh) must not leak into the version.
-    ret = subprocess.run(["git", "describe", "--tags", "--dirty", "--match", "v*"], stdout=subprocess.PIPE, text=True)
+    # Fork (pvyleta/gaggimate): nor do the tags of its test builds, v<X>.<Y>.<Z>-g<sha>. A hash does not order by age, so a
+    # build after one must not take its name; scripts/release_fork.sh --test pins the test build's own version above.
+    test_tags = "v*-g" + "[0-9a-f]" * 7
+    ret = subprocess.run(["git", "describe", "--tags", "--dirty", "--match", "v*", "--exclude", test_tags],
+                         stdout=subprocess.PIPE, text=True)
     build_version = ret.stdout.strip()
     if not build_version and env.GetProjectOption("custom_version_fallback", "") == "commit":
         # Fork (pvyleta/gaggimate), set only in its two envs: builds are not tagged (LEDGER D-14), so

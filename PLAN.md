@@ -62,13 +62,14 @@ Evidence: L-100 to L-107 and L-136 (two firmwares, UART link, headless), L-134 a
    controller's 20 s link-loss stop untouched (R-08).
 3. **No hardware or cable changes** (section 1). Unplugging and replugging a connector for a
    test, or lifting the BlackPill out of its socket to flash it, is fine.
-4. **Web UI updates of the module only from a fork release, and only after the rehearsal.**
-   Until SQ-05 stage 2 has installed a release over Wi-Fi off mains, flash both boards over
-   USB from this repo. After that (owner, 2026-12-08, LEDGER D-17), the module may update
-   from a release on the fork with Update in the web UI or the app, with no process
-   running; the release brings the controller along (SQ-02). USB (COM3) and the ST-Link stay
-   the fallback. R-17 is fixed in firmware (T-02); SQ-05 stage 2 says why J1 may stay
-   connected for the rehearsal.
+4. **Updates of the module over Wi-Fi only from the fork's own releases, with no process
+   running.** The rehearsal is done: SQ-05 stage 2 installed a release off mains (L-179).
+   The module may update from a release with Update in the web UI or the app (owner,
+   2026-12-08, LEDGER D-17), and an agent may install a release or a test build with
+   `scripts/bench/gm.py update` while the machine is on mains (owner, 2026-12-08, D-19;
+   AGENTS.md hard rule 5, which keeps changes to safety paths for the owner). Either brings
+   the controller along (SQ-02). USB (COM3) and the ST-Link stay the fallback. R-17 is
+   fixed in firmware (T-02).
 5. **Keep the firmware diff small and isolated** (build flags, the shim under `ports/stm32`,
    per-env pin flags) so rebasing on `upstream/master` stays cheap.
 6. **One thing at a time.** Each phase has a gate. Do not start the next phase until the
