@@ -32,6 +32,8 @@ if [[ -z "$cr" && -n "${LOCALAPPDATA:-}" ]]; then
     cr="$(cygpath -u "$LOCALAPPDATA")/Programs/coderabbit/coderabbit.exe"
 fi
 [[ -n "$cr" && -x "$cr" ]] || skip "the CodeRabbit CLI is not installed"
+# Absolute, because the second try below runs from another folder.
+cr="$(cd "$(dirname "$cr")" && pwd)/$(basename "$cr")"
 
 base=$(git merge-base "$ref" HEAD) || {
     echo "local_review: no common commit with $ref" >&2
