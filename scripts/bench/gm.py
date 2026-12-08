@@ -25,6 +25,7 @@ Commands that run the pump or the heater act on a powered machine: see scripts/b
 import argparse
 import csv
 import datetime
+import http.client
 import json
 import os
 import re
@@ -165,8 +166,13 @@ def decode_status(raw):
     return out
 
 
+# Steam boiler readings mean nothing on a single-boiler machine (they read 0); the summary leaves them out there.
+DUAL_BOILER_ONLY = ("steam_temp", "target_steam_temp", "steam_heater_active")
+
+
 def summarize_status(status):
-    return {k: status[k] for k in STATUS_SUMMARY if k in status}
+    skip = DUAL_BOILER_ONLY if status.get("dual_boiler") is False else ()
+    return {k: status[k] for k in STATUS_SUMMARY if k in status and k not in skip}
 
 
 def lookup(status, path):
@@ -465,8 +471,10 @@ class Machine:
                 return response.status, response.headers, response.read()
         except urllib.error.HTTPError as e:
             return e.code, e.headers, e.read()
-        except (urllib.error.URLError, OSError) as e:
+        except (urllib.error.URLError, http.client.HTTPException, OSError) as e:
             raise GmError(f"{self.host} did not answer {method} {path}: {e}", EXIT_UNREACHABLE) from None
+        except ValueError as e:  # a path urllib refuses, such as one with spaces
+            raise GmError(f"bad request path {path!r}: {e}") from None
 
     def http_json(self, method, path, form=None):
         status, _headers, body = self.http(method, path, form)
@@ -596,10 +604,10 @@ def line_for(status):
         if number(key) is not None:
             parts.append(fmt.format(number(key)))
     process = status.get("process")
-    if process:
+    if process and (process.get("active") or process.get("stage")):
         state = "running" if process.get("active") else "done"
-        parts.append(f"[{process.get('stage', '')} {process.get('phase', '')} {state} "
-                     f"{(process.get('elapsed_ms') or 0) / 1000:.1f}s]")
+        words = [process.get("stage"), process.get("phase"), state, f"{(process.get('elapsed_ms') or 0) / 1000:.1f}s"]
+        parts.append("[" + " ".join(w for w in words if w) + "]")
     if status.get("warnings"):
         parts.append("warn=" + ",".join(status["warnings"]))
     if status.get("error"):
@@ -977,8 +985,17 @@ def cmd_coredump(m, args):
     return EXIT_OK
 
 
+def request_path(path):
+    """Accept "api/x" or "/api/x". Git Bash rewrites a leading-slash argument into a Windows path; refuse that clearly."""
+    if re.match(r"^[A-Za-z]:[\\/]", path):
+        raise GmError(f"{path!r} is a Windows path: Git Bash rewrote the leading slash. Write the path without it "
+                      "(api/history/index.bin) or set MSYS_NO_PATHCONV=1")
+    return path if path.startswith("/") else "/" + path
+
+
 def cmd_http(m, args):
     form = parse_assignments(args.data) if args.data else None
+    args.path = request_path(args.path)
     status, headers, body = m.http(args.method.upper(), args.path, form=form, timeout=30)
     if args.out:
         with open(args.out, "wb") as f:
@@ -1125,7 +1142,7 @@ def build_parser():
     p.add_argument("out", help="file to write (keep it outside the repo)")
     p.set_defaults(run=cmd_coredump)
 
-    p = sub.add_parser("http", help="any HTTP call: METHOD PATH [-d KEY=VALUE ...]")
+    p = sub.add_parser("http", help="any HTTP call: METHOD PATH [-d KEY=VALUE ...]; in Git Bash write PATH as api/...")
     p.add_argument("method")
     p.add_argument("path")
     p.add_argument("-d", "--data", action="append", help="form field KEY=VALUE (KEY=@file reads a file)")
