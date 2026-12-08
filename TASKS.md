@@ -100,6 +100,7 @@ As of 2026-12-07.
 | T-56 | Roll back a module image that does not come up healthy (SQ-05 Q5) | agent, owner at the machine for the bench | T-34 | proposed (2026-12-08) |
 | T-57 | Why the module restarted three times after the first on-mains start of `v1.10.0-gaggifree1` | agent, owner at the machine | none | proposed (2026-12-08, L-180) |
 | T-58 | Triage the serious findings of the first whole-fork review | agent | none | proposed (2026-12-08, T-39) |
+| T-59 | Keep the PC's ccache hook in the repo, with a set-up script | agent | none | proposed (2026-12-08) |
 
 T-01, T-02, T-04, T-09 and T-10 touch different files and can run in parallel. T-04 to T-07
 all touch the STM32 start-up code: run them one after another.
@@ -1071,8 +1072,8 @@ T-39 builds, not through the local ff-only merge.
 - **Before starting:** check that no open PR and no running session has unmerged edits to these docs
   (`gh pr list`). If one does, stop and tell the owner.
 - **Do:**
-  1. `git mv` these to `docs/fork/`: HANDOVER, LEDGER, TASKS, PLAN, STM32-PORT, RELEASES, SHELVED, AT-THE-MACHINE and
-     `side-quests/`.
+  1. `git mv` these to `docs/fork/`: HANDOVER, LEDGER, TASKS, PLAN, STM32-PORT, RELEASES, SHELVED, AT-THE-MACHINE,
+     ENVIRONMENT and `side-quests/`.
   2. Fix every link and path to them: about 50 files, found with grep, including `scripts/`, `platformio.ini`, the CI
      patterns and `.coderabbit.yaml`.
   3. AGENTS.md and CLAUDE.md stay at the root and point to the new paths. README.md and CONTRIBUTING.md stay as they are.
@@ -1386,3 +1387,15 @@ T-39 builds, not through the local ff-only merge.
 - **Do:** check each against the code. Fix what is real, safety paths and the password first, under SQ-06 section 4's
   rules; answer the others here.
 - **Done when:** every item is fixed or answered.
+
+### T-59 Keep the PC's ccache hook in the repo, with a set-up script (proposed)
+
+- **Why:** found 2026-12-08 while writing ENVIRONMENT.md. The compiler cache that cuts a module rebuild from about 4
+  minutes to under 1 (ENVIRONMENT.md section 2.7) depends on `%USERPROFILE%\bin\pio_ccache.py`, which exists only on
+  the owner's PC. A new PC cannot set it up from the repo.
+- **Do:** copy the hook into the repo (for example `scripts/dev/pio_ccache.py`, header comment kept), and add a script
+  that sets the two user environment variables and writes `ccache.conf` with `base_dir` set to the checkout's parent
+  folder. It must do nothing when `ccache` is missing, and change no build output: the stock `controller` image stays
+  identical. Point ENVIRONMENT.md section 2.7 at it. Ask the owner before switching the PC from the `~/bin` copy.
+- **Done when:** a fresh worktree on the PC gets cache hits through the repo's hook, and the images are byte for byte
+  the same with and without it.
