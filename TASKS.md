@@ -77,7 +77,7 @@ As of 2026-12-07.
 | T-33 | Test that guards the frozen link against upstream merges | agent | T-31 | done (2026-12-08; host-tested, L-170) |
 | T-34 | Release script embeds the controller images; nightly pre-releases (SQ-05 stage 1) | agent | T-32 | done (2026-12-08; dry runs only, nothing tagged or published, L-174, L-177) |
 | T-35 | Controller update before the startup mode; rejection note counts every crash | agent, owner at the machine for the bench | T-32; the bench: SQ-05 | built and host-tested (2026-12-08, L-173); update before Brew seen on mains by log (L-180); outputs over SWD and the crash-loop note not yet checked |
-| T-36 | Zero-cross count at a power-on with mains | agent, owner at the machine | none | proposed (2026-12-08, L-172) |
+| T-36 | Zero-cross count at a power-on with mains | agent, owner at the machine | none | done (2026-12-08; the count works on mains, L-172, L-180) |
 | T-37 | The follow-up's `INFO` must not keep a waiting bootloader in update mode | agent | T-35 | proposed |
 | T-38 | Fork CI and image comparison (SQ-06 stage 0) | agent | none | done (2026-12-08; `ci-gate` green, L-175) |
 | T-39 | Reviewers, merge gate and the new git workflow (SQ-06 stage 0) | agent, owner at the PC | T-38 | done (2026-12-08; the gate is on, L-183) |
@@ -899,11 +899,11 @@ request: it is an improvement beyond the drop-in swap. Its stages that change fi
   `scripts/embed_controller_images.py --dir src/display/controllerimages --write`, then the module with the variable unset).
   The ST-Link stays on the PC to read the outputs over SWD. Since the release (L-180) the module on the machine has T-35.
 
-### T-36 Zero-cross count at a power-on with mains (proposed)
+### T-36 Zero-cross count at a power-on with mains
 
-- **Seen on 2026-12-08 evening (L-180):** at a power-on on mains the count read 99 Hz and 100 Hz with `dividing down`,
-  the reading step 2 looks for. By itself it does not show that the 0 Hz boot had no mains. Recording it in L-172 and
-  deciding about the card are left to this card's session.
+- **Result (2026-12-08):** done, with no firmware change and no new bench run. At the power-on on mains recorded in L-180
+  the count read 99 Hz (dividing down to 49 Hz), and 100 Hz (50 Hz) at the next boot: the count works on mains. A boot
+  without mains is the likely cause of the 0 Hz reading, not a proven one. L-172 and R-04 updated.
 
 - **Why:** L-172. At a power-on boot the pump's start-up count logged `Detected ZC frequency: 0Hz`, so PSM kept deciding
   every half-cycle, where Gaggiuino decides every full cycle. The shot in that boot dimmed normally, and that boot may have
