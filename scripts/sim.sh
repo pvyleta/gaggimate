@@ -11,7 +11,7 @@
 #   scripts/sim.sh build                 build display-sim; rebuilds the web UI bundle first if web/ is newer
 #   scripts/sim.sh run [--headless] [--ap] [--sd] [--wait SECONDS]
 #                                        build, wait for its turn, then run until stopped; web UI on
-#                                        http://localhost:8080/
+#                                        http://127.0.0.1:8080/
 #                                        --headless: no window   --ap: start without Wi-Fi credentials (setup wizard)
 #                                        --sd: simulate an SD card (sim_data/sdcard)
 #                                        --wait: give up waiting after this long (default 1800; 0: don't wait)
@@ -46,6 +46,9 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)" # physical, as /proc reports a process's directory
 SIM_PATTERN='^/[^ ]*/gm-sim/[^ ]*/build/display-sim/program'
 PORT=8080
+# 127.0.0.1, not localhost: Windows resolves localhost to ::1 first, and WSL2's NAT mode forwards only IPv4, so every
+# request from Windows to localhost waits for the IPv6 attempt to fail (0.2 s with curl, 2 s with Python; L-188).
+URL="http://127.0.0.1:$PORT/"
 
 die() {
     echo "sim.sh: $*" >&2
@@ -281,7 +284,7 @@ do_run() {
     take_sim "$max"
     [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]] || headless=1
     [[ -n "$headless" ]] && export SDL_VIDEODRIVER=offscreen
-    say "starting; web UI on http://localhost:$PORT/ (stop: Ctrl+C, close the window, or scripts/sim.sh stop)"
+    say "starting; web UI on $URL (stop: Ctrl+C, close the window, or scripts/sim.sh stop)"
     cd "$ROOT"
     exec "$PROG" "${args[@]}"
 }
@@ -296,7 +299,7 @@ do_wait() {
             # The simulator stays up when it cannot get the port, and does not try again.
             own_sim_listens ||
                 die "another program holds port $PORT, not this checkout's simulator; stop yours and run it again"
-            say "this checkout's simulator is up: http://localhost:$PORT/"
+            say "this checkout's simulator is up: $URL"
             return
         fi
         waited=$((SECONDS - start))
@@ -337,7 +340,7 @@ do_status() {
     local pid state root
     if [[ -n "$(running_pids)" ]]; then
         say "running: $(describe_running)"
-        say "web UI on http://localhost:$PORT/"
+        say "web UI on $URL"
     else
         say "not running"
     fi
