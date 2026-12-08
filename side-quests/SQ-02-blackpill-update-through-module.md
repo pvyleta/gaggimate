@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | in progress: stages 0 and 1 done 2026-12-07 (stage 1 benched, T-30); stage 2 built and host-tested 2026-12-08, not flashed (T-31); next stage 3, the bench with the owner ([STM32-PORT.md 13.15, 13.16](../STM32-PORT.md)) |
+| Status | done 2026-12-08: stages 0 and 1 on 2026-12-07 (stage 1 benched, T-30); stage 2 built 2026-12-08 (T-31); stage 3 benched on the machine off mains 2026-12-08 (T-32, L-171) ([STM32-PORT.md 13.15 to 13.17](../STM32-PORT.md)). The module now updates the BlackPill at start |
 | Opened | 2026-12-07 (was card T-24 in TASKS.md) |
 | Owner at the machine | stages 1 and 3 (ST-Link and bench, mains unplugged) |
 | Touches | controller firmware (`controller-stm32-blackpill` and a new bootloader build), module firmware (`display-headless-n16r8`), both behind build flags; no web UI change |
@@ -209,6 +209,13 @@ in TASKS.md before it starts.
   `scripts/build_controller_images.sh` and the module's embedded images and start-up check. Built and host-tested, not flashed
   (L-169, STM32-PORT.md 13.16). The link flapping is put down to the floating PA2 (DERIVED); the bootloader now drives it.
   Next: stage 3 with the owner, which first flashes bootloader v2 and a stage 2 slot A over the ST-Link.
+- 2026-12-08: stage 3 as T-32, off mains with the owner (L-171, STM32-PORT.md 13.17). Bootloader v2 and slot A `7c487d7` over
+  the ST-Link; the link flapping is gone. A module from `8edc163` updated the controller at start and both boards show the
+  same version. Interrupted transfers, resets during both erases, power cuts with a half-written slot and during a trial, a
+  never-confirmed and a crashing trial, D7 and D8, and no valid slot all ended as 13.10 says, with the outputs off. Not
+  staged: power cuts in the single-word writes, bad images, an update during a trial, a hung bootloader. Findings: the
+  owner's startup mode Brew delays the update until Standby; the module's rejection note counts 2 failures for 3 crashes.
+  Done: a new controller now reaches the BlackPill by flashing the module.
 
 ## 8. Handover (2026-12-07): decisions and findings
 

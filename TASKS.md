@@ -68,8 +68,9 @@ As of 2026-12-07.
 | T-28 | A machine-profile reload must not undo autotuned PID gains | agent | T-26 | proposed |
 | T-30 | Bootloader and slot builds (SQ-02 stage 1) | agent, owner at the machine for flashing | SQ-02 stage 0 | done (2026-12-07; bench passed off mains, L-168) |
 | T-31 | Receiver and module side of the update (SQ-02 stage 2) | agent | T-30 | done (2026-12-08; built and host-tested, not flashed, L-169) |
-| T-32 | Bench the update through the module (SQ-02 stage 3) | agent, owner at the machine | T-31 | open |
+| T-32 | Bench the update through the module (SQ-02 stage 3) | agent, owner at the machine | T-31 | done (2026-12-08; benched off mains, both boards at `8edc163`, L-171) |
 | T-33 | Test that guards the frozen link against upstream merges | agent | T-31 | done (2026-12-08; host-tested, L-170) |
+| T-34 | Release script embeds the controller images | agent | T-32 | proposed (only if releases come back, D-14) |
 
 T-01, T-02, T-04, T-09 and T-10 touch different files and can run in parallel. T-04 to T-07
 all touch the STM32 start-up code: run them one after another.
@@ -751,6 +752,19 @@ request: it is an improvement beyond the drop-in swap. Its stages that change fi
   of STM32-PORT.md 13.10 that the bench can stage ends as its table says, with the outputs off and the controller on a
   valid image or waiting in the bootloader; the cases that could not be staged are named as not verified; and RELEASES.md,
   STM32-PORT.md and HANDOVER.md describe the new path.
+- **Result (2026-12-08): done**, off mains with the owner (LEDGER L-171, STM32-PORT.md 13.17). Bootloader v2 and slot A
+  `7c487d7` went on over the ST-Link; the T-30 link flapping is gone. A module from `8edc163` updated the controller at
+  start (161,268 B in 9 s, confirmed after 60 s), and the System page's data shows `v0.0.0-g8edc163` for both boards. Every
+  case that could be staged ended as 13.10 says, with the outputs off: module reset mid-transfer (resumed), module silent 40 s
+  (bootloader gave up after 30 s), SWD reset during each sector erase, owner's power cut with a half-written slot and during
+  a trial, 10 unconfirmed boots (rejected), a crash-loop image (rejected at the third crash), D7 (rejected image not resent)
+  and D8 (older module switched back with `ACTIVATE`), no valid slot (slot A sent). Not staged, so not verified: power cuts
+  during the single-word flag writes, bad images, an update during a trial, a hung bootloader, J1 pulled mid-transfer, a real
+  power cut timed into an erase. Commits: `8edc163` bench tools (`slots_read.py`, `reset_during_erase.tcl`, `esp_log.py`
+  reset command, `outputs_poll.tcl` duration), `6c5823a` `-DGM_STM32_TEST_FAULT_EVERY_BOOT` (test builds only). Item 5
+  settled: a release must embed the images (T-34), not done because there are no releases. J1 stayed connected throughout,
+  module flashing included (owner's choice). Left on the machine: slot B `8edc163` running, slot A `7c487d7` as the fallback,
+  module `8edc163`.
 
 ### T-33 Test that guards the frozen link against upstream merges
 
@@ -763,3 +777,13 @@ request: it is an improvement beyond the drop-in swap. Its stages that change fi
 - **Result (2026-12-08):** done. `test/test_frozen_link` (6 tests) compiles upstream's `UartTransport.cpp` on the host; it
   passes, and 17 of 17 deliberate changes made it fail. Noted in AGENTS.md (Git workflow), STM32-PORT.md 13.11 and T-23,
   whose `UPSTREAM.md` does not exist yet. Test code and docs only, so no firmware env was built.
+
+### T-34 Release script embeds the controller images (proposed)
+
+- **Why:** since SQ-02 the module's embedded slot builds are the controller's only update path (D10), and a module built
+  without them only warns. T-32 settled that a release must carry them (STM32-PORT.md 13.17). Only needed if releases come
+  back (D-14).
+- **Do:** in `scripts/release_fork.sh --build`, run `scripts/build_controller_images.sh` before the module; add a check that the
+  module image embeds both slot builds stamped with the tag (link map or `controller_images.h`); replace the
+  `controller-stm32-blackpill` asset (no bootloader) with the bootloader and slot A images for the ST-Link. Update RELEASES.md.
+- **Done when:** a `--dry-run --build` passes on a tagged test tree and refuses a module built without the images.

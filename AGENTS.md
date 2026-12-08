@@ -83,9 +83,11 @@ python -m platformio test -e native -i test_ota_loadtest # host tests; test_ota_
 - Run one PlatformIO build per working tree at a time. A COM port or the ST-Link serves one program at a time, so stop
   a log reader before you flash.
 - The first STM32 build downloads a toolchain and takes about 15 minutes. Run it in the background.
-- Flashing, with the machine unplugged: the BlackPill goes over the ST-Link (`-t upload`, `upload_protocol = stlink`).
-  The module goes over its own USB port with J1 unplugged at the module. Always pass `--upload-port` (COM3 on the
-  owner's PC), or PlatformIO may pick the BlackPill's port.
+- Flashing, with the machine unplugged: since SQ-02 (2026-12-08) a new controller reaches the BlackPill through the module
+  (RELEASES.md section 1); the ST-Link (`-t upload`, `upload_protocol = stlink`) is for recovery and the bootloader. The
+  module goes over its own USB port. The owner keeps J1 connected (four loose wires at the module), which is fine while the
+  machine is unplugged at the wall; unplug the module's USB-C before mains goes back on. Always pass `--upload-port` (COM3
+  on the owner's PC), or PlatformIO may pick the BlackPill's port.
 
 ## Working with the owner
 

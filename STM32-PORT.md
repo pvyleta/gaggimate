@@ -1036,7 +1036,7 @@ keeps the refusal.
   does the same stop-and-wait with the same numbers: 1.5 s per answer, 10 s for `END`, 8 retries.
 - **The bootloader is v2, and the `INFO` answer is 198 B** (above).
 - Not done: `scripts/release_fork.sh` does not call `build_controller_images.sh`. There are no releases (D-14); stage 3
-  settles what ships, with RELEASES.md.
+  settled what ships (13.17).
 
 **The T-30 link flapping.** While the stage 1 bootloader waited, the module logged `link down` and `link up` every 1 to 2 s.
 The module counts the link up only after a frame that passes COBS and the CRC-16 and says the peer hears it
@@ -1050,3 +1050,70 @@ waits. Stage 3 checks that the link stays up with no flapping while the bootload
 `INFO`. A module with this stage would log `no answer to INFO` and send nothing. So stage 3 starts by flashing bootloader v2
 and a stage 2 slot A over the ST-Link (13.15's two commands), then a module built from a later commit, so its images
 differ from the controller's.
+
+### 13.17 Stage 3, the bench (T-32, 2026-12-08)
+
+Run on the owner's machine with the owner, **mains unplugged** (`Detected ZC frequency: 0Hz` at every boot), the ST-Link and
+the module's USB-C on the PC and **J1 connected the whole time**, also while the module was flashed (the owner will not unplug
+J1: four loose wires at the module; L-167 flashed the same way). LEDGER L-171 has the figures. Builds: bootloader v2 and slot
+A at `7c487d7`; module at `7c487d7` (the "older release") and at `8edc163` (images `8edc163`); a module at `6c5823a` carrying
+crash-loop images. Modules were flashed with esptool from saved builds; the four outputs were read over SWD with
+`scripts/bench/outputs_poll.tcl`, the slot headers with `scripts/bench/slots_read.py`.
+
+**Start-up update (D1).** The module asks `INFO`, waits for Standby, and sends the build for the free slot: 161,268 B in 9 s
+including the two 128 KB erases (about 1.6 s each, visible as the slow 10 % steps), with no `DATA` retry. `BEGIN` and
+`ACTIVATE` are answered at the first retry after 1.5 s, as 13.6 step 1 says. The trial confirms after 60 s and the module's
+follow-up logs `slot B runs v0.0.0-g8edc163, confirmed`. The link never dropped during a transfer, erases included
+(keepalives from RAM, 13.6 step 5); it drops only for the 4 to 5 s the application takes to open the UART after the reset into
+the new slot. The System page's data (`res:ota-settings`) gives the same version for both boards.
+
+| 13.10 case | How it was staged | Result |
+|---|---|---|
+| Module reset mid-transfer | module held in reset 5 s at 64 % | it came back to `bootloader waits`, sent the same `BEGIN`, resynced from 0 to 103,424 and finished; verified, confirmed |
+| Transfer cut, the module stops | module held in reset 40 s at 40 % | the bootloader started slot A 30 s after the last request; the module sent again from 0 at its start |
+| Power cut during an erase | SWD reset 200 ms into the erase of sector 6, then of sector 7 (at 81 %), `scripts/bench/reset_during_erase.tcl` | slot A started, slot B invalid; the module got `bad state` from the application, sent `ABORT` and stopped; it sent again at its next start |
+| Power cut while writing the image | owner pulled both USB cables with slot B 40 % written (the module held in reset) | power-on reset, slot A started, slot B invalid; the module sent again |
+| Machine switched off during a trial | owner pulled both USB cables 19 s into a trial | `reset=por,bor,pin`, a clean boot word, the trial went on and confirmed |
+| Trial never confirmed | 10 SWD resets 15 s apart during a trial | 10 clean boot words, then `REJECTED (never confirmed)` and slot A |
+| Crash during a trial | a slot B build that faults 20 s after every boot | two failure boot words, rejected (crashed) at the third crash, slot A |
+| Rejected image | module restarted after each rejection | `holds this build, rejected ...: not sent again (D7)`; a module with another build replaced it |
+| Module back to an older release | module `7c487d7` flashed over `8edc163` | `ACTIVATE` slot A with no transfer, activation pair sequence 3, confirmed (D8) |
+| No valid slot | both slot headers erased over SWD | the bootloader waited; the module sent the slot A build; confirmed |
+
+Outputs: all four low and driven (mode 1) in every bootloader wait, transfer, erase reset, crash loop and revert (one 60 s, one
+240 s and several 60 to 150 s polls). The heater pin went high only in normal operation: the module starts in the owner's
+startup mode, Brew, and the controller heated until Standby came, or after an install while the module was still in Brew.
+
+**The T-30 link flapping is gone.** With bootloader v2 waiting and no slot, the link stayed up for over a minute with one
+`down`/`up` pair 27 ms apart at the reset. While the ST-Link held the chip in reset to flash it (all pins floating) the module's
+link flapped again every 4 to 5 s, which supports the floating-PA2 explanation (13.16).
+
+**Findings.**
+
+- **Startup mode Brew delays the update.** The module waits for Standby while the application runs (D1). With the owner's
+  `startupMode` Brew that is the 15 min standby timeout or a press of Standby. When the bootloader already waits (a module
+  restart mid-update, no valid slot) the module sends at once, and after the install the machine carries on in the module's
+  mode, as after a power-on. The bench sent Standby over `/ws` (`req:change-mode`).
+- **The module's rejection note undercounts crashes.** After three crashes it says `2 failed trials`: the third crash is
+  written as the rejected word, not as a boot word, and the note counts boot words. Cosmetic.
+- **One follow-up note did not appear.** After the 5 s reset case the trial confirmed (log and header) but the module did not
+  log `slot B runs ..., confirmed`; the PC slept about two minutes later, and the same situation (module started while the
+  bootloader waited) logged it correctly in the no-valid-slot case. Not reproduced.
+- **The T-12 test fault fires once.** It skips the fault when the boot finds a post-mortem record, so a trial crashed once
+  and then confirmed. `-DGM_STM32_TEST_FAULT_EVERY_BOOT` (test builds only, `stm32_postmortem.cpp`) faults at every boot.
+
+**Not staged, so not verified on the board:** a power cut during the confirm word, a boot word, the rejected word or an
+activation pair (microsecond windows; host tests cover torn words); a bad image refused at the first `DATA` or at `END` (MD5,
+wrong slot, newer layout; host tests only); an update while a trial runs; a bootloader that hangs; J1 pulled mid-transfer
+(the module held in reset stands in). A real power cut during an erase was not timed: the SWD reset cuts the erase off the
+same way, but with a software reset cause. Several power cuts within one trial were not done: one power cut and ten SWD resets
+were.
+
+**What ships (T-32 item 5, settled).** The module's embedded images are the controller's only update path (D10), and a module
+built without them only warns. So if releases come back, `scripts/release_fork.sh --build` must run
+`scripts/build_controller_images.sh` before the module, and its checks must refuse a module image that does not embed both
+slot builds of the tag; its controller asset (the layout without a bootloader) should become the bootloader and slot A
+images for the ST-Link. Not done now: there are no releases (D-14). Proposed as T-34.
+
+**On the machine since 2026-12-08:** bootloader v2; slot A `7c487d7` (confirmed, activation sequence 3) as the fallback; slot
+B `8edc163` (sequence 5, confirmed), running; module `8edc163`.

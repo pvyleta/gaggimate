@@ -5,7 +5,8 @@ Written by T-02 (2026-12-06); T-03 added section 4, the publishing steps and the
 proposal for the owner.
 
 **Status (2026-12-07):** no tags and no releases (D-14, closes Q-15). Both boards are flashed
-over the ST-Link and USB, and GitHub Actions are turned off on the fork (T-16). The fork's two
+over the ST-Link and USB, and GitHub Actions are turned off on the fork (T-16). **Since 2026-12-08 the BlackPill gets its
+updates through the module (SQ-02, section 1 below)**: flashing the module over USB is enough. The fork's two
 envs name an untagged build by its commit, `v0.0.0-g<sha>[-dirty]` (L-166). Sections 2 and 4
 are kept for reference in case releases come back.
 
@@ -31,6 +32,29 @@ release on the fork the redirect is missing and nothing is offered.
 
 With `GM_OTA_NO_CONTROLLER_UPDATE` the STM32 controller (flashed over USB, L-137) is never
 offered, reported or sent an update; see L-145 in LEDGER.md for where this is enforced.
+
+### How the controller is updated since SQ-02 (2026-12-08)
+
+The module carries the controller. `display-headless-n16r8` embeds the two slot builds of its own commit
+(`-DGM_CONTROLLER_SLOTS`, STM32-PORT.md 13.12 and 13.16), and at each start it brings the BlackPill to them over J1: it asks
+the controller which build runs, waits until the machine is in Standby, and sends the build for the free slot, or switches
+back with no transfer when the other slot already holds it. The new image runs on trial and confirms itself after 60 s; a
+crashing or never-confirmed image is reverted and not sent again. Benched on the machine on 2026-12-08 (T-32, L-171,
+STM32-PORT.md 13.17).
+
+So a controller update is a module update:
+
+1. `scripts/build_webui.sh`, then `scripts/build_controller_images.sh`, then
+   `python -m platformio run -e display-headless-n16r8`, all from the same clean commit (the build stops if the images carry
+   another version stamp).
+2. Flash the module over its USB-C port with the machine unplugged at the wall (`--upload-port COM3`). J1 may stay connected
+   while mains is off (L-167, L-171).
+3. Unplug the module's USB-C before mains goes back on. The controller update runs the next time the module starts with the
+   machine in Standby. With the owner's startup mode Brew that is the next Standby (the standby timeout or the button).
+
+The ST-Link stays the way to recover the BlackPill or to change its bootloader (`-e stm32-bootloader`, then
+`-e controller-stm32-blackpill-a`; that upload also erases slot B). If releases come back, the release script must embed the
+slot builds in the module (T-34).
 
 ## 2. Tag scheme for the fork (owner's choice, 2026-12-07; not in use, D-14)
 
