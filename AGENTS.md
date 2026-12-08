@@ -194,8 +194,10 @@ the main checkout and a new session worktree to `origin/master`, and warns about
 3. Push the branch (`git push -u origin <branch>`) and open the pull request:
    `gh pr create -R pvyleta/gaggimate --base master --title "..." --body-file <file>`. The body follows
    `.github/pull_request_template.md`, and the title becomes the squash commit's message. One card is one pull request.
-4. Turn auto-merge on: `gh pr merge <number> -R pvyleta/gaggimate --auto --squash`. GitHub merges once everything is
-   green. **Never merge past the gate** (`gh pr merge --admin`, or the owner's bypass): that is for the owner.
+4. Turn auto-merge on: `gh pr merge <number> -R pvyleta/gaggimate --auto --squash` (an upstream merge is the one
+   exception, below). GitHub merges once everything is green. **Never merge past the gate** (`gh pr merge --admin`, or
+   the owner's bypass): that is for the owner. A pull request that cannot read the repository's secrets (from Dependabot
+   or another fork) gets no SonarQube Cloud result and stays blocked on purpose: the owner decides about it.
 5. Fix or answer every review comment and every failed check, then resolve the thread. If a suggestion would weaken a
    safety path, decline it in the thread with the reason. `@coderabbitai review` asks for a review that did not start.
    Never write `@claude` in a comment: from the owner's account it starts the Claude Action.
@@ -217,8 +219,9 @@ The exception is a branch the owner said to keep separate, such as `sq-01-steam-
 
 - Other sessions may be working in the main checkout. Stage only your own hunks. Never use a bare `git stash`.
 - Take upstream changes with `git fetch upstream` and `git merge upstream/master` on a branch. Its pull request must
-  land as a **merge commit**: a squash would drop upstream's history from `master`. The repository allows only squash
-  merges, so ask the owner before you open it. Never rebase `master`.
+  land as a **merge commit** (`--auto --merge`, never `--squash`): a squash would drop upstream's history from
+  `master`. The repository and the ruleset allow only squash merges, so ask the owner before you open it: merge commits
+  have to be allowed for that one pull request and switched off again. Never rebase `master`.
 - After an upstream merge, run `python -m platformio test -e native -f test_frozen_link` before anything is flashed. A
   failure means the merged module may no longer talk to the bootloader already on the BlackPill. Do not just update the
   test's bytes: tell the owner, and follow the choice in the test's header (STM32-PORT.md 13.11).

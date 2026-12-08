@@ -1039,6 +1039,8 @@ T-39 builds, not through the local ff-only merge.
        never merged. Record CodeRabbit's and SonarQube Cloud's baseline numbers in SQ-06's log.
 - **Done when:** everything above holds; HANDOVER section 2 says how changes land; LEDGER D-15 says the change is in
   force.
+- **Progress (2026-12-08):** steps 1 to 7 are in [PR 3](https://github.com/pvyleta/gaggimate/pull/3), and the owner did O1
+  to O3. Remaining: the ruleset, step 8, and the dated result line, which follow in a second pull request.
 
 ### T-40 Move the fork's docs to docs/fork/ (SQ-06 stage 1)
 

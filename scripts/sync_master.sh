@@ -14,9 +14,20 @@ export GIT_TERMINAL_PROMPT=0
 
 say() { echo "sync_master: $*"; }
 
-top=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
+# Claude Code gives a hook its input as JSON on stdin. In a desktop-app worktree session the hook runs in the main
+# checkout, so only the "cwd" field of that input names the session's worktree. Run by hand, the current folder counts.
+dir=$PWD
+if [[ ! -t 0 ]]; then
+    input=$(timeout 5 cat 2>/dev/null) || input=""
+    cwd=$(sed -n -E 's/.*"cwd"[[:space:]]*:[[:space:]]*"(([^"\\]|\\.)*)".*/\1/p' <<<"$input" | head -n 1)
+    cwd=${cwd//\\\\/\/} # a Windows path arrives with its backslashes doubled
+    if [[ -n "$cwd" && -d "$cwd" ]]; then dir=$cwd; fi
+fi
+
+top=$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null) || exit 0
 common=$(git -C "$top" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0
 main=${common%/.git}
+shopt -s nocasematch # Windows paths: the drive letter's case varies between sources
 
 if ! timeout 30 git -C "$top" fetch --quiet --no-tags origin master 2>/dev/null; then
     say "could not fetch origin/master (offline?), so master may be stale"

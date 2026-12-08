@@ -147,7 +147,7 @@ protocol: one card per session. The owner's focus now is maintenance (2026-12-07
    2026-12-07 (stage 2, L-167): read it with `scripts/bench/remote_log.py <log>` or `GET http://gaggimate.local/api/controller/log`,
    send `S` with `POST /api/controller/console`. Log checks need no cable while J1 is up. Stage 3 (the module's own log)
    waits for the owner (Q2).
-5. **Code at upstream's bar** ([SQ-06](side-quests/SQ-06-upstream-grade-code.md), opened 2026-12-08): first a PR pipeline on the fork (T-38 CI and T-39 reviewers and merge gate, done 2026-12-08), then cleanup cards T-40 to T-54, one session and one PR each, run by an orchestrating session. **Since T-39 every change goes through a PR (D-15).** The owner keeps the benched `8edc163` on the machine until T-54.
+5. **Code at upstream's bar** ([SQ-06](side-quests/SQ-06-upstream-grade-code.md), opened 2026-12-08): first a PR pipeline on the fork (T-38 CI, done 2026-12-08; T-39 reviewers and merge gate, in progress until its gate proofs and review baselines are recorded), then cleanup cards T-40 to T-54, one session and one PR each, run by an orchestrating session. **Since T-39 every change goes through a PR (D-15).** The owner keeps the benched `8edc163` on the machine until T-54.
 6. **Simulating the machine** ([SQ-07](side-quests/SQ-07-simulate-the-machine.md)). Stages 1 to 3 done 2026-12-08:
    the display simulator runs in WSL2 through `scripts/sim.sh` (L-176), AGENTS.md (Testing) makes a test on the PC the
    default, and the real bootloader and controller image run unchanged in Renode (stage 3). Next: stage 4 (BlackPill sim

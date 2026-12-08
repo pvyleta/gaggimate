@@ -6,8 +6,9 @@ there, not here. This file only adds notes specific to Claude Code.
 ## Claude Code notes
 
 - Desktop-app sessions start in a worktree under `.claude/worktrees/`, cut from the local `master`. The SessionStart
-  hook in `.claude/settings.json` runs `scripts/sync_master.sh`, which brings both up to `origin/master`. A hook blocks
-  Edit and Write on the main checkout from inside a worktree.
+  hook in `.claude/settings.json` runs `scripts/sync_master.sh`, which brings both up to `origin/master`. The desktop
+  app takes that hook, and the script, from the main checkout, not from your worktree. A hook blocks Edit and Write on
+  the main checkout from inside a worktree.
 - Changes land through pull requests (AGENTS.md, Git workflow). In the desktop app, after opening one, check it is
   bound to the session (`get_status`, else `bind_pr`) and turn Auto-fix on.
 - The main checkout's `.claude/settings.local.json` is excluded from git. It turns off connectors and skills that this
