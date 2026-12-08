@@ -327,7 +327,7 @@ void WebUIPlugin::handleOTAStart(JsonDocument &request) {
         const String rid = request["rid"] | "";
         if (!gm_ota::isInstallableTag(tag.c_str())) {
             refuseTag(tag, rid, "not one of the fork's release tags");
-        } else if (updating || tagRequested || controller->isUpdating()) {
+        } else if (updating || tagRequested || controller->isUpdating() || !UpdateClaim::take()) {
             refuseTag(tag, rid, "another update is under way");
         } else {
             // Reserved here, on the task that handles every WebSocket request: no mode change from one is half way through,
@@ -339,6 +339,7 @@ void WebUIPlugin::handleOTAStart(JsonDocument &request) {
                 tagRequested = true;
             } else {
                 pluginManager->trigger("ota:update:end");
+                UpdateClaim::release();
                 refuseTag(tag, rid, "the machine is not idle in Standby");
             }
         }
@@ -393,6 +394,7 @@ void WebUIPlugin::installRequestedTag() {
         refuseTag(updateTag, updateRid, "the machine is not idle in Standby");
     }
     pluginManager->trigger("ota:update:end");
+    UpdateClaim::release();
     tagRequested = false;
 }
 #endif

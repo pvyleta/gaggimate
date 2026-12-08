@@ -301,6 +301,7 @@ class FakeModule(gm.Machine):
         self.mode, self.install, self.install_by_tag, self.process = mode, install, install_by_tag, process
         self.display = self.controller = OLD
         self.offered, self.latest = offered, "1.10.0-gaggifree2"
+        self.channel = "latest"
         self.pending = None
         self.asked_since_restart = None
         self.sock = FakeSocket(on_send=self.answer)
@@ -312,7 +313,7 @@ class FakeModule(gm.Machine):
 
     def ota_settings(self):
         info = {"tp": "res:ota-settings", "displayVersion": self.display, "controllerVersion": self.controller,
-                "channel": "latest", "latestVersion": self.latest, "displayUpdateAvailable": self.offered}
+                "channel": self.channel, "latestVersion": self.latest, "displayUpdateAvailable": self.offered}
         if self.install_by_tag:
             info["installTag"] = True
         return info
@@ -328,6 +329,10 @@ class FakeModule(gm.Machine):
             self.mode = message["mode"]
             return self.status_messages()
         if message["tp"] == "req:ota-start":
+            if self.install == "taken_over":
+                self.mode, self.process = 1, {"a": 1, "s": "brew"}
+                refusal = {"tp": "evt:ota-refused", "tag": message.get("tag"), "rid": message["rid"], "reason": "not idle"}
+                return [*self.status_messages(), refusal]
             if self.install == "refused":
                 return [{"tp": "evt:ota-refused", "tag": message.get("tag"), "rid": message["rid"], "reason": "not idle"}]
             if self.install == "failed":
@@ -416,6 +421,19 @@ class UpdateTests(unittest.TestCase):
         with self.assertRaises(gm.GmError):
             self.run_update(module, NEW)
         self.assertEqual(module.mode, 1)
+
+    def test_leaves_a_machine_that_someone_else_has_taken_over(self):
+        module = FakeModule(mode=1, install="taken_over")
+        with self.assertRaises(gm.GmError):
+            self.run_update(module, NEW)
+        self.assertEqual(module.sent("req:change-mode"), [{"tp": "req:change-mode", "mode": 0}])  # only the first one
+
+    def test_latest_looks_for_releases_whatever_channel_the_module_is_on(self):
+        module = FakeModule(install_by_tag=False, offered=True)
+        module.channel = "nightly"
+        self.run_update(module, "--latest")
+        looks = [m for m in module.sent("req:ota-settings") if m.get("update")]
+        self.assertEqual([m["channel"] for m in looks], ["latest"])
 
     def test_a_failed_download_restores_the_mode(self):
         module = FakeModule(mode=1, install="failed")

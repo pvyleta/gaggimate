@@ -3,6 +3,7 @@
 #include <unity.h>
 
 #include "OtaTag.h"
+#include "display/core/UpdateClaim.h"
 
 using namespace gm_ota;
 
@@ -70,6 +71,14 @@ void test_an_install_needs_an_idle_machine_in_standby() {
     TEST_ASSERT_FALSE(installAllowed(true, false, false, true));   // another update, the controller's included
 }
 
+void test_one_writer_at_a_time() {
+    TEST_ASSERT_TRUE(UpdateClaim::take());
+    TEST_ASSERT_FALSE(UpdateClaim::take()); // the other updater, or a second request
+    UpdateClaim::release();
+    TEST_ASSERT_TRUE(UpdateClaim::take());
+    UpdateClaim::release();
+}
+
 int main(int, char **) {
     UNITY_BEGIN();
     RUN_TEST(test_the_two_shapes_the_release_script_makes_are_installable);
@@ -78,5 +87,6 @@ int main(int, char **) {
     RUN_TEST(test_a_test_build_is_offered_nothing_without_a_release);
     RUN_TEST(test_other_builds_keep_upstreams_comparison);
     RUN_TEST(test_an_install_needs_an_idle_machine_in_standby);
+    RUN_TEST(test_one_writer_at_a_time);
     return UNITY_END();
 }

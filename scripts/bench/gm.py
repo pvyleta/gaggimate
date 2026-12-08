@@ -1115,11 +1115,15 @@ def runs(info, tag):
     return info.get("displayVersion") == tag and info.get("controllerVersion") == tag[:CONTROLLER_VERSION_CHARS]
 
 
+def _in_use(status):
+    process = status.get("process")
+    return bool(process and process.get("active"))
+
+
 def _standby_for_update(m):
     """Return the mode the machine was in, and leave it idle in Standby. Refuse when it is doing something."""
     status = m.status()
-    process = status.get("process")
-    if process and process.get("active"):
+    if _in_use(status):
         raise GmError("a process is running: not updating")
     if status.get("state") in ("starting", "updating", "autotuning"):
         raise GmError(f"the machine is {status.get('state')}: not updating")
@@ -1129,9 +1133,19 @@ def _standby_for_update(m):
     return previous
 
 
+def _still_idle_in_standby(m):
+    """Whether the machine is as this command left it. Anything else is another client's, or someone at the machine's."""
+    m.pump(0.6)  # one status interval, so that a process started a moment ago shows
+    status = m.status()
+    return status.get("mode") == "standby" and not _in_use(status)
+
+
 def _restore_mode(m, previous):
     """Back to Standby or Brew. Steam, water and grind are not restored unattended: they come back as Brew."""
-    set_mode(m, "standby" if previous == "standby" else "brew")
+    if not _still_idle_in_standby(m):
+        print("gm.py: the machine was taken over meanwhile: leaving it as it is", file=sys.stderr)
+    elif previous != "standby":
+        set_mode(m, "brew")
 
 
 def _follow_install(m, rid, start_timeout, deadline):
@@ -1178,7 +1192,7 @@ def _wait_for_build(m, wanted, label, deadline):
             info = ota_info(m)
             seen = versions(info)
             status = m.status()
-            if status.get("state") == "ready" and status.get("mode") != "standby":
+            if status.get("state") == "ready" and status.get("mode") != "standby" and not _in_use(status):
                 set_mode(m, "standby")
             if status.get("state") == "ready" and wanted(info):
                 return info
@@ -1194,7 +1208,7 @@ def _stay_in_standby(m, seconds):
     while time.monotonic() < deadline:
         m.pump(1.0)
         status = m.status()
-        if status.get("state") == "ready" and status.get("mode") != "standby":
+        if status.get("state") == "ready" and status.get("mode") != "standby" and not _in_use(status):
             set_mode(m, "standby")
 
 
@@ -1223,14 +1237,17 @@ def cmd_update(m, args):
             target = args.tag
             request["tag"] = target
         else:
-            # Setting the channel to what it already is makes the module look for a release now, not within 30 minutes.
-            m.send({"tp": "req:ota-settings", "update": True, "channel": before.get("channel") or "latest"})
+            # Sending a channel makes the module look now, not within 30 minutes. It is "latest", where releases are.
+            m.send({"tp": "req:ota-settings", "update": True, "channel": "latest"})
             try:
                 offer = ota_info(m, lambda info: info.get("displayUpdateAvailable"), timeout=args.check_timeout)
             except GmError:
                 raise GmError(f"the module offers no update over {before.get('displayVersion')}") from None
             target = None  # what the module offered may be older than what its check now finds: see what it comes up with
         deadline = time.monotonic() + args.wait
+        # The module's own Update, which --latest presses, checks nothing: look once more right before asking.
+        if not _still_idle_in_standby(m):
+            raise GmError("the machine was taken over meanwhile: not updating")
         m.send(request)
         _follow_install(m, request["rid"], args.start_timeout, deadline)
     except GmError:

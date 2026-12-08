@@ -10,6 +10,7 @@
 #ifdef GM_OTA_INSTALL_TAG
 #include "OtaTag.h"
 #include <atomic>
+#include <display/core/UpdateClaim.h>
 #endif
 #include <ArduinoJson.h>
 #include <ESPAsyncWebServer.h>
