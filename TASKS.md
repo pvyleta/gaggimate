@@ -71,7 +71,7 @@ As of 2026-12-07.
 | T-32 | Bench the update through the module (SQ-02 stage 3) | agent, owner at the machine | T-31 | done (2026-12-08; benched off mains, both boards at `8edc163`, L-171) |
 | T-33 | Test that guards the frozen link against upstream merges | agent | T-31 | done (2026-12-08; host-tested, L-170) |
 | T-34 | Release script embeds the controller images | agent | T-32 | proposed (only if releases come back, D-14) |
-| T-35 | Controller update before the startup mode; rejection note counts every crash | agent, owner at the machine for the bench | T-32 | in progress (built and host-tested 2026-12-08, L-173; bench next) |
+| T-35 | Controller update before the startup mode; rejection note counts every crash | agent, owner at the machine for the bench | T-32; the bench: SQ-05 | built and host-tested (2026-12-08, L-173); bench deferred by the owner until SQ-05 (module update over Wi-Fi) is implemented |
 | T-36 | Zero-cross count at a power-on with mains | agent, owner at the machine | none | proposed (2026-12-08, L-172) |
 | T-37 | The follow-up's `INFO` must not keep a waiting bootloader in update mode | agent | T-35 | proposed |
 
@@ -826,7 +826,13 @@ request: it is an improvement beyond the drop-in swap. Its stages that change fi
   section 1, HANDOVER) no longer say the update waits for Standby at start.
 - **So far (2026-12-08):** built and host-tested (L-173, STM32-PORT.md 13.18): the hold (`StartupModeHold.h`,
   `ControllerSlots::holdMode()` and `loop()`), `failedTrials()`, 13 new host tests, the five builds; the docs are updated.
-  The bench with the owner is next. Found on the way: T-37.
+  Found on the way: T-37.
+- **Bench deferred (owner, 2026-12-08):** run the bench above once the module can be updated over Wi-Fi
+  ([SQ-05](side-quests/SQ-05-module-update-over-wifi.md)), and flash the module that way instead of over COM3. Build the
+  modules from the master of that day: the normal one, and one whose controller images were built with
+  `PLATFORMIO_BUILD_FLAGS="-DGM_STM32_TEST_FAULT=1 -DGM_STM32_TEST_FAULT_EVERY_BOOT"` (each slot env, then
+  `scripts/embed_controller_images.py --dir src/display/controllerimages --write`, then the module with the variable unset).
+  The ST-Link stays on the PC to read the outputs over SWD. Until then, the module on the machine (`8edc163`) has no T-35.
 
 ### T-36 Zero-cross count at a power-on with mains (proposed)
 

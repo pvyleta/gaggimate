@@ -11,7 +11,8 @@ SQ-02 stage 0 design, and the flash of both boards at `86e934a` that verified SQ
 again 2026-12-07 after the SQ-02 stage 1 firmware (T-30, run on the board off mains the same evening; L-168), and 2026-12-08
 after the SQ-02 stage 2 firmware (T-31, built and host-tested, not flashed; L-169), and 2026-12-08 after the SQ-02 stage 3
 bench (T-32, L-171): the module now updates the BlackPill over J1, and both boards run `8edc163`. Updated 2026-12-08 for T-35
-(L-173, built and host-tested): the module updates the controller before it applies the startup mode.
+(L-173, built and host-tested; bench deferred until SQ-05): the module updates the controller before it applies the startup
+mode.
 
 ## 1. In three sentences
 
@@ -127,8 +128,9 @@ protocol: one card per session. The owner's focus now is maintenance (2026-12-07
    after `scripts/build_controller_images.sh` (RELEASES.md section 1). The ST-Link is for recovery and for the bootloader
    only. Open from the bench: one follow-up note went missing once (not reproduced); T-34 (release script) waits for releases
    to come back. **T-35** (L-173, STM32-PORT.md 13.18, built and host-tested) makes the module update the controller before
-   it applies the startup mode, and the rejection note count every crash; T-37 (proposed) stops the follow-up from keeping a
-   waiting bootloader in update mode.
+   it applies the startup mode, and the rejection note count every crash. Its bench is deferred by the owner until SQ-05
+   (module update over Wi-Fi) is implemented; the module on the machine has no T-35 yet. T-37 (proposed) stops the follow-up
+   from keeping a waiting bootloader in update mode.
 4. **Controller log over Wi-Fi** ([SQ-03](side-quests/SQ-03-controller-log-over-wifi.md)) works on the machine since
    2026-12-07 (stage 2, L-167): read it with `scripts/bench/remote_log.py <log>` or `GET http://gaggimate.local/api/controller/log`,
    send `S` with `POST /api/controller/console`. Log checks need no cable while J1 is up. Stage 3 (the module's own log)

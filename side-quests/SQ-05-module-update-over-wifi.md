@@ -6,6 +6,7 @@
 | Opened | 2026-12-08 |
 | Owner at the machine | stage 2 (one last USB flash of the module, then a bench session off mains); stage 3 (first update on mains) |
 | Touches | module firmware (`display-headless-n16r8`) behind a new flag `-DGM_OTA_PUSH`; one new upload env in `platformio.ini`; no web UI change; nothing on the BlackPill |
+| Waiting on it | the T-35 bench (TASKS.md), deferred by the owner on 2026-12-08 until the module can be updated over Wi-Fi |
 
 ## 1. The question
 
