@@ -2,8 +2,8 @@
 set -euo pipefail
 
 # Publish the fork's firmware on THIS FORK (the `origin` remote), as a release or as a test build (a pre-release):
-#   display-headless-n16r8-firmware.bin        the module's image. Its update downloads this exact name. Since SQ-02 it
-#                                              carries the BlackPill's two slot builds, so it updates both boards.
+#   display-headless-n16r8-firmware.bin        the module's image. Its update downloads this exact name. It carries the
+#                                              BlackPill's two slot builds, so it updates both boards.
 #   controller-stm32-blackpill-bootloader.bin  the BlackPill's bootloader, for the ST-Link at 0x08000000 (recovery only)
 #   controller-stm32-blackpill-slot-a.bin      slot A, header and image, for the ST-Link at 0x08004000 (recovery only)
 # It builds nothing unless asked (--build), checks that the files really are the clean commit's and carry the version they

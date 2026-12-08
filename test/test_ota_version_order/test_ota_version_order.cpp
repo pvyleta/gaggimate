@@ -145,7 +145,7 @@ void test_builds_after_an_upstream_tag_are_below_the_forks_releases() {
 
 void test_a_stamp_cut_to_23_characters_still_parses() {
     // The controller's stamp crosses J1 in SystemInfo.version (24 bytes), so the module sees at most 23 characters of it
-    // and parses them at controller:ready (L-166). The stamp of a build after a tag is longer than that.
+    // and parses them at controller:ready. The stamp of a build after a tag is longer than that.
     const std::vector<std::string> stamps = {"v1.10.0-gaggifree1-12-g86e934a", "v1.10.0-gaggifree10-123-g86e934a-dirty",
                                              "v12.345.678-gaggifree99-1234-g86e934a"};
     for (const std::string &stamp : stamps) {

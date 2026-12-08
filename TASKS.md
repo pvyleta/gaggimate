@@ -99,6 +99,7 @@ As of 2026-12-07.
 | T-55 | Refuse an update while a process runs, and go to standby first (SQ-05 Q4, Q6) | agent | none | proposed (2026-12-08) |
 | T-56 | Roll back a module image that does not come up healthy (SQ-05 Q5) | agent, owner at the machine for the bench | T-34 | proposed (2026-12-08) |
 | T-57 | Why the module restarted three times after the first on-mains start of `v1.10.0-gaggifree1` | agent, owner at the machine | none | proposed (2026-12-08, L-180) |
+| T-60 | Test builds as pre-releases, installed by agents over Wi-Fi; no nightly (D-19) | agent | T-34 | open (2026-12-08): merged code; first install on the machine pending |
 
 T-01, T-02, T-04, T-09 and T-10 touch different files and can run in parallel. T-04 to T-07
 all touch the STM32 start-up code: run them one after another.
@@ -884,8 +885,8 @@ request: it is an improvement beyond the drop-in swap. Its stages that change fi
   Found on the way: T-37.
 - **Bench deferred (owner, 2026-12-08):** run the bench above once the module can be updated over Wi-Fi
   ([SQ-05](side-quests/SQ-05-module-update-over-wifi.md)), and flash the module that way instead of over COM3. Since D-17
-  that means SQ-05 stage 2: the normal module is the first release, and the crash-loop module goes out as the `nightly`
-  pre-release from a later commit (L-174).
+  that means SQ-05 stage 2: the normal module is the first release, and the crash-loop module goes out as a test build
+  (D-19).
 - **2026-12-08 (L-179):** the module runs the first release, but the BlackPill had no power without the ST-Link, so nothing
   was sent. The owner left the controller update for the next power-on on mains: that start runs T-35's
   update-before-the-startup-mode on the machine for the first time, with no SWD reads. The SWD check and the crash-loop
@@ -1323,7 +1324,7 @@ T-39 builds, not through the local ff-only merge.
   2. The controller update over J1 at start can take minutes. Leave J1 out of the check, or make the window cover it.
   3. Check that the module's bootloader was built with rollback on. If it was not, the override does nothing.
 - **Done when:** the host tests and the three standard builds pass, with the stock envs unchanged. On the bench off mains,
-  a test build that never passes its check, published as the `nightly` pre-release (L-174), rolls back to the previous
+  a test build that never passes its check (`release_fork.sh --test`, D-19), rolls back to the previous
   image by itself, and a healthy build stays.
 - **Size (estimate, 2026-12-08):** small. About 100 lines in one new file, one line to register it, host tests, and one
   bench sitting. The work is mostly in the three points above, not in the amount of code.
@@ -1348,3 +1349,18 @@ T-39 builds, not through the local ff-only merge.
   3. Fix the cause, or record why it cannot recur.
 - **Done when:** the reset reason of a module restart reaches the PC over Wi-Fi, and the restarts are explained and either
   fixed or shown not to recur at a later power-on on mains.
+
+### T-60 Test builds as pre-releases, installed by agents over Wi-Fi; no nightly
+
+- **Why:** the owner, 2026-12-08 (D-19): drop the fork's nightly, publish test builds named after upstream's version and the
+  commit, as pre-releases if possible, and have agents install them without the owner pressing anything.
+- **Done (2026-12-08, L-184; built and host-tested, nothing published or installed):** `GM_OTA_INSTALL_TAG` in the module,
+  `release_fork.sh --test`, `gm.py update`, the nightly mode removed, AGENTS.md hard rule 5, PLAN section 3 rule 4 and
+  RELEASES.md. Numbers T-58, T-59, L-183 and D-18 were held by other open pull requests.
+- **Left (needs the owner's yes for the one release):**
+  1. Publish `v1.10.0-gaggifree2` from `master` with this merged, and install it with `gm.py update --latest` (the module's
+     firmware cannot install by tag before that).
+  2. Publish a test build with `release_fork.sh --test --build` and install it with `gm.py update <tag>`; then go back with
+     `gm.py update v1.10.0-gaggifree2`.
+- **Done when:** both installs and the way back have run on the machine, and a LEDGER entry records the stamps, the times
+  and the mode before and after.

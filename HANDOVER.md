@@ -75,8 +75,11 @@ Wi-Fi with no cable (SQ-03), and PID Autotune completes on mains (T-27, L-167). 
 - D-12: weight targets without a scale use upstream's virtual scale (pump flow estimate),
   enabled with `-DNIGHTLY_BUILD` in the module's build.
 - D-17 (2026-12-08, replaces D-14): releases come back. The module updates over Wi-Fi from the fork's releases with
-  Update in the web UI, and test builds go out as the `nightly` pre-release (L-174, SQ-05). Until SQ-05 stage 2, builds
-  stay untagged, `v0.0.0-g<sha>` (L-166).
+  Update in the web UI.
+- D-19 (2026-12-08): no nightly. A change that needs the machine goes out as a test build, the pre-release
+  `v<upstream>-g<sha>`, which the agent publishes (`scripts/release_fork.sh --test --build`) and installs
+  (`python scripts/bench/gm.py update <tag>`) without asking (AGENTS.md hard rule 5). **Not run on the machine yet**
+  (T-60, L-184): the module there needs one more release, `v1.10.0-gaggifree2`, before it can install by tag.
 
 ## 4. Known problems still open
 
@@ -145,8 +148,8 @@ protocol: one card per session. The owner's focus now is maintenance (2026-12-07
    every case that could be staged ended as designed. **SQ-02 is done: update the controller by flashing the module** built
    after `scripts/build_controller_images.sh` (RELEASES.md section 1). The ST-Link is for recovery and for the bootloader
    only. Open from the bench: one follow-up note went missing once (not reproduced). **T-34 (SQ-05 stage 1) is done
-   (2026-12-08, L-177, dry runs only):** `scripts/release_fork.sh` publishes a release or the `nightly` pre-release with the
-   controller inside the module image; next is SQ-05 stage 2, when the owner asks for the first tag. **T-35** (L-173, STM32-PORT.md 13.18, built and host-tested) makes the module update the controller before
+   (2026-12-08, L-177, dry runs only):** `scripts/release_fork.sh` publishes a release with the controller inside the
+   module image (its nightly mode went with D-19); next is SQ-05 stage 2, when the owner asks for the first tag. **T-35** (L-173, STM32-PORT.md 13.18, built and host-tested) makes the module update the controller before
    it applies the startup mode, and the rejection note count every crash. Its bench is deferred by the owner until SQ-05
    stage 2 (the first release installed over Wi-Fi); the module on the machine has no T-35 yet. T-37 (proposed) stops the follow-up
    from keeping a waiting bootloader in update mode.
@@ -288,7 +291,7 @@ The BlackPill clock facts (L-139) are in the STM32 core under
 - **Actions are on since 2026-12-08 (T-38), so every push to the fork now runs workflows** (public logs). Upstream's
   `build.yml`, `build-nightly.yml` and `pr-flash.yml` are disabled in the repo's settings, not in the files: do not
   enable them (RELEASES.md section 4). A new upstream workflow arrives enabled with an upstream merge: check it then.
-  A pushed `v*` or `nightly` tag starts only upstream's read-only `check.yml` and `ota-testbench.yml` (L-177), and
+  A pushed `v*` tag, a test build's included, starts only upstream's read-only `check.yml` and `ota-testbench.yml` (L-177), and
   `scripts/release_fork.sh` refuses to run while any workflow that publishes releases is active on the fork.
 - `gh` on this fork can pick upstream as the target. Always pass `-R pvyleta/gaggimate` to `gh pr`, `gh run` and the like.
 
@@ -396,7 +399,7 @@ Bench (the owner's Windows PC, 2026-12-06):
 | `AT-THE-MACHINE.md` | The owner's checklist for the first sessions at the machine (T-10 to T-12); its status note says what was done |
 | `scripts/bench/` | Bench tools: `gm.py` for the live machine over Wi-Fi (status, modes, brews, shots, settings, log), controller and module log readers, a module reset hold, a log waiter, an SWD output watcher (README inside) |
 | `LEDGER.md` | Facts with sources and status, pin map, risks, decisions, open questions |
-| `RELEASES.md` | How the module finds updates on the fork (both channels), the tag scheme and how the module orders versions, and how to publish a release or a nightly with `scripts/release_fork.sh` (T-02, T-03, T-34) |
+| `RELEASES.md` | How the module finds updates on the fork (both channels), the tag scheme and how the module orders versions, and how to publish a release or a test build with `scripts/release_fork.sh` and install it (T-02, T-03, T-34, T-60) |
 | `STM32-PORT.md` | The controller build for the BlackPill: what it took, what is stubbed, run-time risks, review |
 | `SHELVED.md` | Ideas set aside and the branches that hold them |
 | `sim-stm32/` | The BlackPill sim: Renode platform, sensor models, `run.sh` and Robot tests (SQ-07; README inside) |
