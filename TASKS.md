@@ -1415,7 +1415,9 @@ T-39 builds, not through the local ff-only merge.
       dump. The module's HTTP API has no authentication by upstream's design, and any client on the LAN can already start
       a brew or install firmware. A console command that changes anything would need a gate first.
   - **`gm.py`.** Real, fixed (PR 23): the password in `set`'s comparison; `brew start` over a running process; Ctrl+C
-    during the start; `flush stop` with a timed flush.
+    during the start. `flush stop` with a timed flush: fixed in [PR 29](https://github.com/pvyleta/gaggimate/pull/29),
+    which reports a process that runs on instead of claiming success. PR 23 had it end any utility process, which would
+    also end a descale or a backflush.
   - **Logging.** Real as a gap in the contract, fixed (PR 25): no interrupt above the kernel's ceiling calls
     `gm_usb_try_write()`, so nothing could block. The USB and UART interrupts at priority 1 do not log, the fault handlers
     write RTC registers, and EXTI and the timer run at priorities 6 and 14, which the mask holds off. `gm_usb_log.h` now
