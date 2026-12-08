@@ -2,11 +2,57 @@
 
 #ifdef GM_REMOTE_LOG
 
+#include "ModuleResetReport.h"
 #include <cstdarg>
 #include <cstdio>
+#include <cstring>
+#include <esp_core_dump.h>
 #include <esp_heap_caps.h>
+#include <esp_rom_sys.h>
+#include <esp_system.h>
 
 namespace wire = gm_uart_log;
+
+static_assert(ESP_RST_UNKNOWN == gm::MODULE_RESET_UNKNOWN && ESP_RST_POWERON == gm::MODULE_RESET_POWERON &&
+                  ESP_RST_EXT == gm::MODULE_RESET_EXT && ESP_RST_SW == gm::MODULE_RESET_SW &&
+                  ESP_RST_PANIC == gm::MODULE_RESET_PANIC && ESP_RST_INT_WDT == gm::MODULE_RESET_INT_WDT &&
+                  ESP_RST_TASK_WDT == gm::MODULE_RESET_TASK_WDT && ESP_RST_WDT == gm::MODULE_RESET_WDT &&
+                  ESP_RST_DEEPSLEEP == gm::MODULE_RESET_DEEPSLEEP && ESP_RST_BROWNOUT == gm::MODULE_RESET_BROWNOUT &&
+                  ESP_RST_SDIO == gm::MODULE_RESET_SDIO,
+              "esp_reset_reason_t changed: update ModuleResetReport.h");
+
+namespace {
+
+// Why the module last restarted, once at start. A core dump stays in flash for `gm.py coredump`.
+void noteModuleReset(ControllerLog &log) {
+    gm::ModuleCoreDump dump;
+    size_t address = 0;
+    size_t size = 0;
+    if (esp_core_dump_image_get(&address, &size) == ESP_OK && size > 0) {
+        dump.present = true;
+        dump.bytes = static_cast<uint32_t>(size);
+#if CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH && CONFIG_ESP_COREDUMP_DATA_FORMAT_ELF
+        static esp_core_dump_summary_t summary; // a few hundred bytes: kept off the caller's stack
+        static char task[sizeof(summary.exc_task) + 1];
+        // image_get() checks only the length; a dump cut short by a power loss would send the summary parser through
+        // unchecked ELF offsets, so the checksum has to pass first. A dump that fails it is reported without a summary.
+        if (esp_core_dump_image_check() == ESP_OK && esp_core_dump_get_summary(&summary) == ESP_OK) {
+            memcpy(task, summary.exc_task, sizeof(summary.exc_task));
+            task[sizeof(summary.exc_task)] = '\0';
+            dump.summarised = true;
+            dump.task = task;
+            dump.pc = summary.exc_pc;
+        }
+#endif
+    }
+    char line[128];
+    if (gm::formatModuleResetReport(line, sizeof(line), static_cast<int>(esp_reset_reason()),
+                                    static_cast<unsigned>(esp_rom_get_reset_reason(0)),
+                                    static_cast<unsigned>(esp_rom_get_reset_reason(1)), dump) > 0)
+        log.note("%s", line);
+}
+
+} // namespace
 
 ControllerLog &ControllerLog::instance() {
     static ControllerLog log;
@@ -32,6 +78,7 @@ void ControllerLog::attach(GaggiMateClient &client) {
     _uart->onChannelData(UartTransport::CHANNEL_LOG, [this](const uint8_t *data, size_t length) { onChannel(data, length); });
     client.onPumpPass([this]() { pumpStep(); });
     note("controller log over J1, %u bytes kept", static_cast<unsigned>(capacity));
+    noteModuleReset(*this);
 }
 
 void ControllerLog::pumpStep() {
