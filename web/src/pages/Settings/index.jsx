@@ -68,7 +68,9 @@ import {
   parseAutoWakeupSchedules,
   serializeAutoWakeupSchedules,
   splitPidString,
+  pidFields,
   withAutotunePid,
+  withoutUneditedPid,
 } from './settingsForm.js';
 
 // Device facts GET /api/settings reports for display only; never saved, exported or imported.
@@ -85,6 +87,7 @@ const READ_ONLY_KEYS = [
   'machineProfileCapabilities',
   'machineHardwareConfiguration',
   'machineProfileSupportedFields',
+  'loadedPid', // Not a device fact but the form's own copy, see withoutUneditedPid().
 ];
 
 // Form-only fields that never come back from GET /api/settings.
@@ -148,9 +151,7 @@ function transformFetchedSettings(fetchedSettings) {
       : DEFAULT_HARDWARE_SCALE_FILTER_ALPHA;
 
   if (fetchedSettings.pid) {
-    const split = splitPidString(fetchedSettings.pid);
-    settingsWithToggle.pid = split.pid;
-    settingsWithToggle.kf = split.kf;
+    Object.assign(settingsWithToggle, pidFields(fetchedSettings.pid));
   }
   return settingsWithToggle;
 }
@@ -302,13 +303,11 @@ export function Settings() {
     }
   }, [fetchedSettings]);
 
-  // Autotune saves its gains on the module by itself, and saving this form from any tab would write the old ones back.
-  // Listen here, not on the Calibration tab, so that the result is caught after a switch to another tab.
+  // Autotune saves its gains on the module by itself. Show them, and listen here rather than on the Calibration tab, so
+  // that the result is caught after a switch to another tab.
   const apiService = useContext(ApiServiceContext);
-  const autotunedRef = useRef(null); // For a save that is already under way when the result arrives.
   useEffect(() => {
     const listener = apiService.on('evt:autotune-result', msg => {
-      if (msg.pid) autotunedRef.current = { pid: msg.pid };
       setFormData(prev => withAutotunePid(prev, msg.pid));
     });
     return () => apiService.off('evt:autotune-result', listener);
@@ -406,32 +405,27 @@ export function Settings() {
       }
       if (smartDoseSaving || submitting) return;
       setSubmitting(true);
-      const autotunedBefore = autotunedRef.current;
+      const submitted = withoutUneditedPid(formData);
       const formDataToSubmit = buildSubmitFormData(
-        formData,
+        submitted,
         autowakeupSchedules,
         restart,
         importedKeys,
       );
 
       try {
-        if (!(await confirmProfileApply(formData))) return;
-        // The data to submit was built before that wait, so it may hold gains from before an autotune result.
-        if (autotunedRef.current !== autotunedBefore) {
-          formDataToSubmit.set('pid', autotunedRef.current.pid);
-        }
+        if (!(await confirmProfileApply(submitted))) return;
         let data = await requestSettings({
           method: 'POST',
           body: formDataToSubmit,
         });
         if (!restart && data.machineHardwareApplyPending) data = await waitForMachineHardware();
 
-        const splitPid = data.pid ? splitPidString(data.pid) : null;
         const buttonFields = data.buttonBehavior ? splitButtons(data.buttonBehavior) : {};
 
         const updatedData = {
           ...data,
-          ...(splitPid !== null ? { pid: splitPid.pid, kf: splitPid.kf } : {}),
+          ...(data.pid ? pidFields(data.pid) : {}),
           ...buttonFields,
           standbyDisplayEnabled:
             data.standbyBrightness > 0 ? formData.standbyDisplayEnabled : false,

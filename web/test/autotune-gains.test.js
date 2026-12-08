@@ -2,13 +2,18 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { withAutotunePid } from '../src/pages/Settings/settingsForm.js';
+import {
+  pidFields,
+  withAutotunePid,
+  withoutUneditedPid,
+} from '../src/pages/Settings/settingsForm.js';
 
 test('autotuned gains replace the old ones in a loaded form and keep unsaved edits', () => {
   const form = { pid: '58.397,1.027,249.055', kf: '0', targetSteamTemp: '150' };
   assert.deepEqual(withAutotunePid(form, '30.056,0.334,138.830,0.735'), {
     pid: '30.056,0.334,138.830',
     kf: '0.735',
+    loadedPid: '30.056,0.334,138.830,0.735',
     targetSteamTemp: '150',
   });
 });
@@ -18,6 +23,23 @@ test('a form that has not loaded, or a result without gains, is left as it is', 
   assert.equal(withAutotunePid(empty, '30.056,0.334,138.830,0.735'), empty);
   const form = { pid: '58.397,1.027,249.055', kf: '0' };
   assert.equal(withAutotunePid(form, undefined), form);
+});
+
+test('gains that were not edited are left out of a save, however old the form is', () => {
+  const form = { ...pidFields('58.397,1.027,249.055,0'), targetSteamTemp: '150' };
+  assert.deepEqual(withoutUneditedPid(form), { targetSteamTemp: '150' });
+});
+
+test('edited gains are saved, without the form copy of the loaded ones', () => {
+  const loaded = pidFields('58.397,1.027,249.055,0');
+  assert.deepEqual(withoutUneditedPid({ ...loaded, kf: '0.5' }), {
+    pid: '58.397,1.027,249.055',
+    kf: '0.5',
+  });
+  assert.deepEqual(withoutUneditedPid({ ...loaded, pid: '30,0.3,138' }), {
+    pid: '30,0.3,138',
+    kf: '0',
+  });
 });
 
 // The same fingerprint as machineProfileHash() in MachineProfiles.cpp: sorted keys, no spaces, 8 bytes of SHA-256.

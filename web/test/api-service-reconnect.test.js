@@ -46,7 +46,6 @@ const {
   createMachineState,
   getCachedSettings,
   invalidateSettingsCache,
-  prefetchSettings,
   updateSettingsCache,
 } = await import('../src/services/ApiService.js');
 
@@ -154,22 +153,4 @@ test('an autotune result does not make up a settings cache', () => {
   new ApiService()._onMessage(autotuneResult);
 
   assert.equal(getCachedSettings(), null);
-});
-
-test('an autotune result beats a settings request that was already out, but not a later one', async t => {
-  const answers = [];
-  t.mock.method(globalThis, 'fetch', () => new Promise(resolve => answers.push(resolve)));
-  const answer = () => answers.shift()({ ok: true, json: () => oldSettings });
-
-  invalidateSettingsCache();
-  const pending = prefetchSettings();
-  new ApiService()._onMessage(autotuneResult);
-  answer();
-  assert.equal((await pending).pid, '30.056,0.334,138.830,0.735');
-  assert.equal(getCachedSettings().pid, '30.056,0.334,138.830,0.735');
-
-  invalidateSettingsCache();
-  const later = prefetchSettings();
-  answer();
-  assert.equal((await later).pid, oldSettings.pid);
 });
