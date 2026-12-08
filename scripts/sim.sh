@@ -63,6 +63,10 @@ if ! in_wsl; then
     wsl_script="/mnt/$drive${win_root:2}/scripts/sim.sh"
     distro=()
     [[ -n "${GM_SIM_DISTRO:-}" ]] && distro=(-d "$GM_SIM_DISTRO")
+    # WSL hands on only the variables that WSLENV names, so a build time the caller pinned would not reach do_build.
+    if [[ -n "${SOURCE_DATE_EPOCH:-}" ]]; then
+        export SOURCE_DATE_EPOCH WSLENV="${WSLENV:+$WSLENV:}SOURCE_DATE_EPOCH"
+    fi
     # -e runs bash directly; without it wsl.exe hands the line to a login shell, which expands $ and quotes again.
     exec env MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' wsl.exe "${distro[@]}" --cd "$(pwd -W)" -e bash "$wsl_script" "$@"
 fi
@@ -154,7 +158,11 @@ do_build() {
     if webui_stale; then do_webui; fi
     # Linux git cannot read a worktree made by Windows git, so the build prints "not a git repository" and stamps an
     # empty version. Harmless here: the simulator's update code is a stub.
-    (cd "$ROOT" && PLATFORMIO_WORKSPACE_DIR="$WORKSPACE" "$PIO" run -e display-sim)
+    # A fixed build time (SOURCE_DATE_EPOCH, read by scripts/auto_firmware_version.py and GCC) keeps src/version.h the
+    # same from one build to the next; with the current time, every build recompiled the files that include it. Nothing
+    # in the firmware reads BUILD_TIMESTAMP. HEAD's commit time would be nicer, but git cannot read this worktree here.
+    (cd "$ROOT" && SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-0}" PLATFORMIO_WORKSPACE_DIR="$WORKSPACE" \
+        "$PIO" run -e display-sim)
 }
 
 do_run() {
