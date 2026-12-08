@@ -349,8 +349,8 @@ class ProcessTests(unittest.TestCase):
         sock = FakeSocket([{**STATE, "m": 1}, TELEMETRY, RUNNING])
         m = machine_with(sock)
         m.pump(0.1)
-        with self.assertRaises(gm.GmError) as caught:
-            gm.cmd_brew(m, brew_args())
+        with contextlib.redirect_stdout(io.StringIO()), self.assertRaises(gm.GmError) as caught:
+            gm.cmd_brew(m, brew_args(max_seconds=0.5))
         self.assertIn("already running", str(caught.exception))
         self.assertEqual(sock.sent, [])
 
