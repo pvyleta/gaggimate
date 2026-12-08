@@ -1,0 +1,70 @@
+--- a/src/Emulator/Peripherals/Peripherals/DMA/STM32DMA.cs
++++ b/src/Emulator/Peripherals/Peripherals/DMA/STM32DMA.cs
+@@ -158,6 +158,8 @@
+             public void Reset()
+             {
+                 dataOffset = 0;
++                initialNrOfData = 0;
++                running = false;
+                 IRQ.Unset();
+             }
+ 
+@@ -198,7 +200,7 @@
+                     .WithFlag(4, out transferCompleteIrqEnable, name: "TCIE")
+                     .WithTaggedFlag("PFCTRL", 5)
+                     .WithEnumField(6, 2, out direction, name: "DIR")
+-                    .WithTaggedFlag("CIRC", 8)
++                    .WithFlag(8, out circular, name: "CIRC")
+                     .WithFlag(9, out peripheralIncrementOffset, name: "PINC")
+                     .WithFlag(10, out memoryIncrementOffset, name: "MINC")
+                     .WithEnumField(11, 2, out peripheralDataSize, name: "PSIZE")
+@@ -236,9 +238,18 @@
+ 
+             private void HandleEnable(bool value)
+             {
++                var starting = value && !running;
++                running = value;
++                if(!starting)
++                {
++                    return;
++                }
++                // A stream starts from the programmed addresses, and circular mode reloads the programmed count.
++                dataOffset = 0;
++                initialNrOfData = nrOfData.Value;
+                 // Only transfers from peripheral are using interrupt driven approach.
+                 // In other cases we can just transfer all data immediately.
+-                if(value && direction.Value != Direction.PeripheralToMemory)
++                if(direction.Value != Direction.PeripheralToMemory)
+                 {
+                     PerformTransfer();
+                 }
+@@ -260,6 +271,17 @@
+                     {
+                         parent.transferCompleteIrqStatus[id].Value = true;
+                         dataOffset = 0;
++                        if(circular.Value && direction.Value != Direction.MemoryToMemory)
++                        {
++                            // Circular mode: the count and the addresses reload and the stream goes on.
++                            nrOfData.Value = initialNrOfData;
++                        }
++                        else
++                        {
++                            // Normal mode: the hardware clears EN at the end of the transfer.
++                            isEnabled.Value = false;
++                            running = false;
++                        }
+                         parent.UpdateInterrupts();
+                     }
+                 }
+@@ -376,8 +398,11 @@
+             private IValueRegisterField memory0Address;
+             private IEnumRegisterField<FIFOThreshold> fifoThreshold;
+             private IFlagRegisterField directMode;
++            private IFlagRegisterField circular;
+ 
+             private ulong dataOffset;
++            private ulong initialNrOfData;
++            private bool running;
+ 
+             private readonly STM32DMA parent;
+             private readonly int id;
