@@ -15,24 +15,27 @@ As of 2026-12-07.
 2. Check the card's **Depends on** in the table below. If a dependency is not `done`, stop
    and tell the owner.
 3. Set the card's status to `in progress` in the table.
-4. Work on `master` (LEDGER D-13), either in the main checkout or in a session worktree cut from it.
-   Land the commit on `master` as [AGENTS.md](AGENTS.md) (Git workflow) describes.
+4. Work on a branch cut from `origin/master`, in a session worktree or in the main checkout. The card lands as one
+   pull request, never as a commit on `master` ([AGENTS.md](AGENTS.md), Git workflow).
 5. Stay inside the card. If you find other work, add it as a new card at the end of this file
    with status `proposed` instead of doing it.
 6. Standing rules (PLAN section 3): no hardware or cable changes; no web UI updates except as
    PLAN section 3 rule 4 allows; do not
    weaken the thermal-runaway shutoff or the 20 s link-loss stop; no mains work without the
    owner and the PLAN section 3 setup; keep firmware changes behind build flags or in
-   `ports/stm32`; never push to `upstream`; push to the fork only when the owner asks.
+   `ports/stm32`; never push to `upstream`; push your branch and open the pull request without asking, but
+   never push `master`; tags, releases and flashing only when the owner asks.
 7. Builds: `python -m platformio run -e <env>` with `PYTHONUTF8=1`. After any firmware change,
    rebuild `controller-stm32-blackpill`, `display-headless-n16r8` and the stock `controller`.
-   Stock `controller` must stay at 735,153 B flash and 61,812 B RAM. Test on the PC first, as
+   The stock `controller` stays identical to the pull request's base, or the pull request says why
+   (AGENTS.md, hard rule 3). Test on the PC first, as
    [AGENTS.md](AGENTS.md) (Testing) says: the simulator for the module, host tests for the controller.
 8. When **Done when** holds: set the card to `done` with a dated one-line result under it;
    record new facts in LEDGER.md with a status (VERIFIED, DERIVED, UNVERIFIED, BENCH) and
    update the risks and questions the card touches; tick the PLAN.md items; update
-   HANDOVER.md section 2 if builds, sizes or branches changed. Then commit on the branch
-   (conventional message, one commit per card is fine).
+   HANDOVER.md section 2 if builds, sizes or branches changed. Then commit (conventional
+   message), push the branch, open the pull request with auto-merge on and see it through review
+   until it is merged (AGENTS.md, Git workflow).
 9. If you are blocked on something only the owner can do or decide, write it under the card
    as `Blocked:` and ask.
 
@@ -77,7 +80,7 @@ As of 2026-12-07.
 | T-36 | Zero-cross count at a power-on with mains | agent, owner at the machine | none | proposed (2026-12-08, L-172) |
 | T-37 | The follow-up's `INFO` must not keep a waiting bootloader in update mode | agent | T-35 | proposed |
 | T-38 | Fork CI and image comparison (SQ-06 stage 0) | agent | none | done (2026-12-08; `ci-gate` green, L-175) |
-| T-39 | Reviewers, merge gate and the new git workflow (SQ-06 stage 0) | agent, owner at the PC | T-38 | open |
+| T-39 | Reviewers, merge gate and the new git workflow (SQ-06 stage 0) | agent, owner at the PC | T-38 | in progress |
 | T-40 | Move the fork's docs to `docs/fork/` (SQ-06 stage 1) | agent | T-39 | open |
 | T-41 | Comments that explain why, not history (SQ-06 stage 1) | agent | T-40 | open |
 | T-42 | Formatting and static-analysis warnings (SQ-06 stage 1) | agent | T-41 | open |
@@ -547,7 +550,9 @@ all touch the STM32 start-up code: run them one after another.
   1. `git fetch upstream master` (shallow clone: no tags; builds are named by commit, D-14). List the upstream commits and the files they touch,
      and flag those in the 23 files (`git diff --diff-filter=M --name-only master...HEAD`) and in
      `lib/GaggiMateController`, `lib/NanoPbComm` and `src/controller`.
-  2. Merge, do not rebase: the branch is public. Move `master` to the new upstream commit first.
+  2. Merge, do not rebase: the branch is public. Merge on a branch cut from `origin/master`. Since T-39 `master` takes
+     only pull requests and the repository allows only squash merges, which would drop upstream's history. The runbook
+     has to say how that pull request lands as a merge commit (AGENTS.md, Git workflow).
   3. Review for the STM32 port in particular: ESP32-only calls new to controller code (the STM32 build fails, or worse,
      links a stub), new controller source files (`scripts/stm32_sources.py`), new tasks (stack size, task watchdog mark,
      `[diag]` entry), timing changes in `Heater`, `DimmedPump`, `ADSAdc`, `Max31855Thermocouple`, and any change to the
@@ -1042,9 +1047,14 @@ T-39 builds, not through the local ff-only merge.
      - A docs-only PR merges on its own once it is green and reviewed.
      - A PR with a failing check, or with an unresolved CodeRabbit thread, stays blocked.
      - Open a draft "whole-fork review" PR: `master` against a branch `upstream-base` at the upstream merge base. It is
-       never merged. Record CodeRabbit's and SonarQube Cloud's baseline numbers in SQ-06's log.
+       never merged. Record the baseline numbers in SQ-06's log: CodeRabbit's from that PR, and SonarQube Cloud's from its
+       analysis of `master` (its free plan analyses no pull request into another branch): open issues by type and
+       severity, split into the fork's files and upstream's, with lines of code and duplication.
 - **Done when:** everything above holds; HANDOVER section 2 says how changes land; LEDGER D-15 says the change is in
   force.
+- **Progress (2026-12-08):** steps 1 to 7 are in [PR 3](https://github.com/pvyleta/gaggimate/pull/3), the owner did O1 to
+  O3, and the ruleset was turned on before that pull request merged. Remaining: step 8 and the dated result line, which
+  follow in a second pull request.
 
 ### T-40 Move the fork's docs to docs/fork/ (SQ-06 stage 1)
 

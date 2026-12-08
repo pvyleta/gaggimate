@@ -235,11 +235,12 @@ jobs:
           git fetch --quiet --no-tags --filter=blob:none upstream master
       - run: bash scripts/ci/cppcheck_fork.sh
 
-  # Skipped while the repository has no SONAR_TOKEN secret. Not limited to code changes: once its quality gate is a
-  # required check, a documentation-only pull request needs it to report too.
+  # Skipped while the repository has no SONAR_TOKEN secret. Not limited to code changes: its quality gate is a required
+  # check, so a documentation-only pull request needs it to report too. SonarQube Cloud's free plan analyses only master
+  # and pull requests into it.
   sonar:
     needs: changes
-    if: needs.changes.outputs.sonar == 'true'
+    if: needs.changes.outputs.sonar == 'true' && (github.event_name != 'pull_request' || github.base_ref == 'master')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
