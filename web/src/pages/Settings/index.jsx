@@ -68,8 +68,9 @@ import {
   parseAutoWakeupSchedules,
   serializeAutoWakeupSchedules,
   splitPidString,
-  pidFields,
   withAutotunePid,
+  withEdit,
+  withLaterResult,
   withoutUneditedPid,
 } from './settingsForm.js';
 
@@ -87,7 +88,7 @@ const READ_ONLY_KEYS = [
   'machineProfileCapabilities',
   'machineHardwareConfiguration',
   'machineProfileSupportedFields',
-  'loadedPid', // Not a device fact but the form's own copy, see withoutUneditedPid().
+  'pidEdited', // Not a device fact but the form's own mark, see withoutUneditedPid().
 ];
 
 // Form-only fields that never come back from GET /api/settings.
@@ -151,7 +152,9 @@ function transformFetchedSettings(fetchedSettings) {
       : DEFAULT_HARDWARE_SCALE_FILTER_ALPHA;
 
   if (fetchedSettings.pid) {
-    Object.assign(settingsWithToggle, pidFields(fetchedSettings.pid));
+    const split = splitPidString(fetchedSettings.pid);
+    settingsWithToggle.pid = split.pid;
+    settingsWithToggle.kf = split.kf;
   }
   return settingsWithToggle;
 }
@@ -306,8 +309,10 @@ export function Settings() {
   // Autotune saves its gains on the module by itself. Show them, and listen here rather than on the Calibration tab, so
   // that the result is caught after a switch to another tab.
   const apiService = useContext(ApiServiceContext);
+  const autotunedRef = useRef(null); // Tells a save that a result arrived while it was out.
   useEffect(() => {
     const listener = apiService.on('evt:autotune-result', msg => {
+      if (msg.pid) autotunedRef.current = { pid: msg.pid };
       setFormData(prev => withAutotunePid(prev, msg.pid));
     });
     return () => apiService.off('evt:autotune-result', listener);
@@ -341,15 +346,12 @@ export function Settings() {
       if (key === 'dashboardLayout') {
         setDashboardLayout(value);
       }
-      setFormData({
-        ...formData,
-        [key]: value,
-      });
+      setFormData(withEdit(formData, { [key]: value }));
     };
   };
 
   const setField = useCallback((key, value) => {
-    setFormData(prev => ({ ...prev, [key]: value }));
+    setFormData(prev => withEdit(prev, { [key]: value }));
   }, []);
 
   const onSmartDoseSaved = useCallback((key, value, settings) => {
@@ -405,6 +407,7 @@ export function Settings() {
       }
       if (smartDoseSaving || submitting) return;
       setSubmitting(true);
+      const autotunedBefore = autotunedRef.current;
       const submitted = withoutUneditedPid(formData);
       const formDataToSubmit = buildSubmitFormData(
         submitted,
@@ -421,11 +424,18 @@ export function Settings() {
         });
         if (!restart && data.machineHardwareApplyPending) data = await waitForMachineHardware();
 
+        data = withLaterResult(
+          data,
+          formDataToSubmit.has('pid'),
+          autotunedRef.current !== autotunedBefore && autotunedRef.current.pid,
+        );
+
+        const splitPid = data.pid ? splitPidString(data.pid) : null;
         const buttonFields = data.buttonBehavior ? splitButtons(data.buttonBehavior) : {};
 
         const updatedData = {
           ...data,
-          ...(data.pid ? pidFields(data.pid) : {}),
+          ...(splitPid !== null ? { pid: splitPid.pid, kf: splitPid.kf } : {}),
           ...buttonFields,
           standbyDisplayEnabled:
             data.standbyBrightness > 0 ? formData.standbyDisplayEnabled : false,
@@ -478,7 +488,7 @@ export function Settings() {
       );
       if (!count) throw new Error(t`The file contains no known settings.`);
 
-      setFormData(prev => ({ ...prev, ...fields }));
+      setFormData(prev => withEdit(prev, fields));
       setImportedKeys(prev => new Set([...prev, ...Object.keys(fields)]));
       if (schedules) setAutoWakeupSchedules(schedules);
       if (fields.clock24hFormat !== undefined) setClock24h(fields.clock24hFormat);

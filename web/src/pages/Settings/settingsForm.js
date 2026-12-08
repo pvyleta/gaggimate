@@ -29,28 +29,35 @@ export function splitPidString(pidString) {
   return { pid: pidString, kf: '0.000' };
 }
 
-// The form's gains as the module reported them, with a copy that tells a later edit apart from an old value.
-export function pidFields(pidString) {
-  const { pid, kf } = splitPidString(pidString);
-  return { pid, kf, loadedPid: `${pid},${kf}` };
+// Applies what the user typed, took from a profile or imported, and marks gains among it as set by the user, even when
+// they equal the ones shown: the page may have missed a change on the module.
+export function withEdit(formData, fields) {
+  const gains = 'pid' in fields || 'kf' in fields;
+  return { ...formData, ...fields, ...(gains ? { pidEdited: true } : {}) };
+}
+
+// Gains go back to the module only when the user set them. The module saves autotuned gains by itself, and a save that
+// does not mention them cannot overwrite those, however old the form is.
+export function withoutUneditedPid(formData) {
+  const { pidEdited, ...fields } = formData;
+  if (!pidEdited) {
+    delete fields.pid;
+    delete fields.kf;
+  }
+  return fields;
 }
 
 // Puts autotuned gains into a loaded form and leaves its other, possibly unsaved, fields alone. A form that has not
 // loaded stays empty, so that it does not pass for a loaded one.
 export function withAutotunePid(formData, pidString) {
   if (!pidString || !Object.keys(formData).length) return formData;
-  return { ...formData, ...pidFields(pidString) };
+  return { ...formData, ...splitPidString(pidString), pidEdited: false };
 }
 
-// The gains go back to the module only when the form's differ from the loaded ones. The module saves autotuned gains by
-// itself, and a save that does not mention them cannot overwrite those, however old the form is.
-export function withoutUneditedPid(formData) {
-  const { loadedPid, ...fields } = formData;
-  if (`${fields.pid},${fields.kf}` === loadedPid) {
-    delete fields.pid;
-    delete fields.kf;
-  }
-  return fields;
+// A save that sent no gains cannot have changed them, so a result that arrived while it was out is newer than the gains
+// in its response.
+export function withLaterResult(response, sentPid, resultPid) {
+  return !sentPid && resultPid ? { ...response, pid: resultPid } : response;
 }
 
 export function parseAutoWakeupSchedules(autowakeupSchedules) {

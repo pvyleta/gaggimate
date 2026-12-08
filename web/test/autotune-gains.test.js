@@ -3,17 +3,18 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
-  pidFields,
   withAutotunePid,
+  withEdit,
+  withLaterResult,
   withoutUneditedPid,
 } from '../src/pages/Settings/settingsForm.js';
 
 test('autotuned gains replace the old ones in a loaded form and keep unsaved edits', () => {
-  const form = { pid: '58.397,1.027,249.055', kf: '0', targetSteamTemp: '150' };
+  const form = { pid: '58.397,1.027,249.055', kf: '0', pidEdited: true, targetSteamTemp: '150' };
   assert.deepEqual(withAutotunePid(form, '30.056,0.334,138.830,0.735'), {
     pid: '30.056,0.334,138.830',
     kf: '0.735',
-    loadedPid: '30.056,0.334,138.830,0.735',
+    pidEdited: false,
     targetSteamTemp: '150',
   });
 });
@@ -25,21 +26,25 @@ test('a form that has not loaded, or a result without gains, is left as it is', 
   assert.equal(withAutotunePid(form, undefined), form);
 });
 
-test('gains that were not edited are left out of a save, however old the form is', () => {
-  const form = { ...pidFields('58.397,1.027,249.055,0'), targetSteamTemp: '150' };
-  assert.deepEqual(withoutUneditedPid(form), { targetSteamTemp: '150' });
+const loaded = { pid: '58.397,1.027,249.055', kf: '0', targetSteamTemp: '150' };
+
+test('gains the user did not set are left out of a save, however old the form is', () => {
+  assert.deepEqual(withoutUneditedPid(loaded), { targetSteamTemp: '150' });
+  const other = withEdit(loaded, { targetSteamTemp: '140' });
+  assert.deepEqual(withoutUneditedPid(other), { targetSteamTemp: '140' });
 });
 
-test('edited gains are saved, without the form copy of the loaded ones', () => {
-  const loaded = pidFields('58.397,1.027,249.055,0');
-  assert.deepEqual(withoutUneditedPid({ ...loaded, kf: '0.5' }), {
-    pid: '58.397,1.027,249.055',
-    kf: '0.5',
-  });
-  assert.deepEqual(withoutUneditedPid({ ...loaded, pid: '30,0.3,138' }), {
-    pid: '30,0.3,138',
-    kf: '0',
-  });
+test('gains the user set are saved, even when they equal the ones shown', () => {
+  assert.deepEqual(withoutUneditedPid(withEdit(loaded, { kf: '0.5' })), { ...loaded, kf: '0.5' });
+  assert.deepEqual(withoutUneditedPid(withEdit(loaded, { pid: loaded.pid })), loaded);
+});
+
+test('a later autotune result beats the response of a save that sent no gains, only then', () => {
+  const response = { pid: '58.397,1.027,249.055,0' };
+  const result = '30.056,0.334,138.830,0.735';
+  assert.deepEqual(withLaterResult(response, false, result), { pid: result });
+  assert.equal(withLaterResult(response, true, result), response);
+  assert.equal(withLaterResult(response, false, false), response);
 });
 
 // The same fingerprint as machineProfileHash() in MachineProfiles.cpp: sorted keys, no spaces, 8 bytes of SHA-256.
