@@ -728,16 +728,37 @@ def cmd_brew(m, args):
     set_mode(m, "brew")
     m.events.clear()
     try:
-        return _brew_activate_and_follow(m, args)
+        followed = _brew_activate_and_follow(m, args)
     except KeyboardInterrupt:
-        # Ctrl+C from the activation on, the wait for the start included, stops the brew: the module keeps a process
-        # running when this WebSocket closes.
+        # Ctrl+C from the activation until the brew ends, the wait for the start included, stops the brew: the module keeps
+        # a process running when this WebSocket closes.
         m.send({"tp": "req:process:deactivate"})
         print("gm.py: interrupted; brew stopped", file=sys.stderr)
         raise
+    if followed is None:
+        return EXIT_OK  # --no-follow: the brew runs on, as asked
+    started, stopped_by_us = followed
+
+    # The brew has ended. From here a Ctrl+C only ends the wait for the shot record: a process running now is not ours.
+    result = {"stopped_by_gm": stopped_by_us, "elapsed_s": round(time.monotonic() - started, 1)}
+    deadline = time.monotonic() + args.save_timeout
+    while time.monotonic() < deadline:
+        saved = next((e for e in m.events if e.get("tp") == "evt:history-shot-saved"), None)
+        if saved:
+            result["shot_id"] = saved.get("id")
+            break
+        m.receive(deadline - time.monotonic())
+    stats = next((e for e in m.events if e.get("tp") == "evt:shot-finished-stats"), None)
+    if stats:
+        result["max_pressure"] = stats.get("maxPressure")
+        result["avg_flow"] = stats.get("avgFlow")
+    result["status"] = summarize_status(decode_status(m.raw_status))
+    emit(result)
+    return EXIT_OK
 
 
 def _brew_activate_and_follow(m, args):
+    """Activate and follow until the brew ends. Returns (start time, whether gm.py stopped it), or None with --no-follow."""
     m.send({"tp": "req:process:activate", "ignoreWarnings": bool(args.ignore_warnings)})
 
     # The process shows up in the next status, or the module asks for confirmation of an error-level warning.
@@ -757,7 +778,7 @@ def _brew_activate_and_follow(m, args):
 
     if args.no_follow:
         emit(summarize_status(decode_status(m.raw_status)))
-        return EXIT_OK
+        return None
 
     started = time.monotonic()
     stopped_by_us = False
@@ -776,22 +797,7 @@ def _brew_activate_and_follow(m, args):
             stopped_by_us = True
             m.pump(1.0)
             break
-
-    result = {"stopped_by_gm": stopped_by_us, "elapsed_s": round(time.monotonic() - started, 1)}
-    deadline = time.monotonic() + args.save_timeout
-    while time.monotonic() < deadline:
-        saved = next((e for e in m.events if e.get("tp") == "evt:history-shot-saved"), None)
-        if saved:
-            result["shot_id"] = saved.get("id")
-            break
-        m.receive(deadline - time.monotonic())
-    stats = next((e for e in m.events if e.get("tp") == "evt:shot-finished-stats"), None)
-    if stats:
-        result["max_pressure"] = stats.get("maxPressure")
-        result["avg_flow"] = stats.get("avgFlow")
-    result["status"] = summarize_status(decode_status(m.raw_status))
-    emit(result)
-    return EXIT_OK
+    return started, stopped_by_us
 
 
 def cmd_flush(m, args):
@@ -799,7 +805,12 @@ def cmd_flush(m, args):
         # req:flush:stop only releases a hold-to-flush (flush duration 0); a timed flush runs on through it. So stop the
         # process itself, and only if it is a flush.
         status = m.status()
-        if _process_active(status) and not (status.get("process") or {}).get("utility"):
+        if not _process_active(status):
+            # Nothing to stop. No deactivate either: it also clears the last process, which can cut short the shot
+            # record's last weight samples.
+            emit({"success": True, "status": summarize_status(status)})
+            return EXIT_OK
+        if not (status.get("process") or {}).get("utility"):
             raise GmError("a brew is running, not a flush: stop it with gm.py brew stop")
         m.send({"tp": "req:process:deactivate"})
         stopped = _wait_inactive(m, 5.0)

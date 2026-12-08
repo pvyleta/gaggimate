@@ -373,6 +373,34 @@ class ProcessTests(unittest.TestCase):
             gm.cmd_brew(machine_with(sock), brew_args())
         self.assertEqual([s["tp"] for s in sock.sent], ["req:process:activate", "req:process:deactivate"])
 
+    def test_interrupt_after_the_brew_ended_stops_nothing(self):
+        # Another client may start a process while gm.py waits for the shot record; a Ctrl+C then must not stop it.
+        class EndingSocket(FakeSocket):
+            def recv(self):
+                if not self.queue and any(s["tp"] == "req:process:activate" for s in self.sent):
+                    raise KeyboardInterrupt
+                return super().recv()
+
+        def on_send(message):
+            if message["tp"] == "req:process:activate":
+                return [RUNNING, {"tp": "evt:status", "process": {"a": 0, "u": 0}}]
+            return []
+
+        sock = EndingSocket([{**STATE, "m": 1}, TELEMETRY], on_send=on_send)
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(KeyboardInterrupt):
+            gm.cmd_brew(machine_with(sock), brew_args(save_timeout=5))
+        self.assertEqual([s["tp"] for s in sock.sent], ["req:process:activate"])
+
+    def test_flush_stop_when_idle_sends_nothing(self):
+        sock = FakeSocket([STATE, TELEMETRY, IDLE])
+        m = machine_with(sock)
+        m.pump(0.1)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(gm.cmd_flush(m, argparse.Namespace(action="stop")), gm.EXIT_OK)
+        self.assertEqual(sock.sent, [])
+        self.assertTrue(json.loads(out.getvalue())["success"])
+
     def test_flush_stop_ends_a_timed_flush(self):
         def on_send(message):
             return [IDLE] if message["tp"] == "req:process:deactivate" else []
