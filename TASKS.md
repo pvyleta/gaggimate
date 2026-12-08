@@ -1408,8 +1408,9 @@ T-39 builds, not through the local ff-only merge.
 - **Done (2026-12-08, L-184; built, host- and sim-tested, nothing published or installed):** `GM_OTA_INSTALL_TAG` in the module,
   `release_fork.sh --test`, `gm.py update`, the nightly mode removed, AGENTS.md hard rule 5, PLAN section 3 rule 4 and
   RELEASES.md. Numbers T-58, T-59, L-183 and D-18 were taken by other pull requests.
-  `gm.py update` returns only after the new controller's 60 s trial, so that a following install cannot meet a trial slot
-  (the first finding under T-58, unchecked).
+  After an install `gm.py update` waits past the new controller's 60 s trial window, so that a following install is
+  unlikely to meet a trial slot (the first finding under T-58, unchecked). This is no guarantee: it does not read whether
+  the slot confirmed, and a retry that finds the tag already running returns at once.
 - **Left (needs the owner's yes for the one release):**
   1. Publish `v1.10.0-gaggifree2` from `master` with this merged, and install it with `gm.py update --latest` (the module's
      firmware cannot install by tag before that).

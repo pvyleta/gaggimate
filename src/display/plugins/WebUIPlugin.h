@@ -67,8 +67,11 @@ class WebUIPlugin : public Plugin {
 #ifdef GM_OTA_INSTALL_TAG
     // Fork: a start request that names a release tag, run from loop()
     void installRequestedTag();
+    void refuseTag(const String &tag, const char *reason);
     String updateTag;
-    std::atomic<bool> tagRequested{false}; // set after updateTag: the request arrives on the AsyncTCP task
+    // Set after updateTag, as the request arrives on the AsyncTCP task, and cleared only when the install has ended: while
+    // it is set, no other update request is taken.
+    std::atomic<bool> tagRequested{false};
 #endif
 
     // HTTP handlers

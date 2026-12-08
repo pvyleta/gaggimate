@@ -324,13 +324,18 @@ void WebUIPlugin::handleOTAStart(JsonDocument &request) {
     // A request that names a tag installs that tag or nothing: it must never fall through to the latest release.
     if (!request["tag"].isNull()) {
         const String tag = request["tag"].as<String>();
-        if (updating || tagRequested || !gm_ota::isInstallableTag(tag.c_str())) {
-            ESP_LOGW("WebUIPlugin", "Refusing to install the tag '%s'", tag.c_str());
-            updateOTAProgress(PHASE_FAILED, 0);
-            return;
+        if (!gm_ota::isInstallableTag(tag.c_str())) {
+            refuseTag(tag, "not one of the fork's release tags");
+        } else if (updating || tagRequested) {
+            refuseTag(tag, "another update is under way");
+        } else {
+            updateTag = tag;
+            tagRequested = true;
         }
-        updateTag = tag;
-        tagRequested = true;
+        return;
+    }
+    if (tagRequested) {
+        ESP_LOGW("WebUIPlugin", "An install by tag is under way; ignoring the update request");
         return;
     }
 #endif
@@ -351,20 +356,35 @@ void WebUIPlugin::handleOTAStart(JsonDocument &request) {
 }
 
 #ifdef GM_OTA_INSTALL_TAG
+// A refusal names its tag, so that a client does not take another client's refusal for the end of its own install.
+void WebUIPlugin::refuseTag(const String &tag, const char *reason) {
+    ESP_LOGW("WebUIPlugin", "Not installing '%s': %s", tag.c_str(), reason);
+    JsonDocument doc(&psramAllocator);
+    doc["tp"] = "evt:ota-refused";
+    doc["tag"] = tag;
+    doc["reason"] = reason;
+    wsHandler.broadcastJson(doc);
+}
+
 void WebUIPlugin::installRequestedTag() {
     const String tag = updateTag;
-    tagRequested = false;
-    // Checked here, on the main task right before the write, not when the request arrived.
-    if (!gm_ota::installAllowed(controller->getMode() == MODE_STANDBY, controller->isActive(), controller->isAutotuning(),
-                                controller->isUpdating())) {
-        ESP_LOGW("WebUIPlugin", "Not installing %s: the machine is not idle in Standby", tag.c_str());
-        updateOTAProgress(PHASE_FAILED, 0);
-        return;
+    const bool busy = controller->isUpdating(); // another update, the controller's at start included
+    if (!busy) {
+        // Reserve first, then check: while the machine reports updating, the web UI cannot change the mode and no process
+        // can start. The pause lets a request that passed that gate just before finish its change, so the check sees it.
+        pluginManager->trigger("ota:update:start", "component", "display");
+        delay(100);
     }
-    ESP_LOGI("WebUIPlugin", "Installing %s", tag.c_str());
-    pluginManager->trigger("ota:update:start", "component", "display");
-    ota->installDisplay(RELEASE_URL + "download/" + tag + "/");
-    pluginManager->trigger("ota:update:end"); // only reached when the install failed: success restarts the module
+    if (gm_ota::installAllowed(controller->getMode() == MODE_STANDBY, controller->isActive(), controller->isAutotuning(), busy)) {
+        ESP_LOGI("WebUIPlugin", "Installing %s", tag.c_str());
+        ota->installDisplay(RELEASE_URL + "download/" + tag + "/"); // returns only when the install failed
+    } else {
+        refuseTag(tag, "the machine is not idle in Standby");
+    }
+    if (!busy) {
+        pluginManager->trigger("ota:update:end");
+    }
+    tagRequested = false;
 }
 #endif
 
@@ -997,6 +1017,7 @@ void WebUIPlugin::updateOTAStatus(const String &version) {
     doc["channel"] = settings.getOTAChannel();
     doc["updating"] = updating;
 #ifdef GM_OTA_INSTALL_TAG
+    doc["updating"] = updating || tagRequested;
     doc["installTag"] = true; // req:ota-start takes a "tag" (scripts/bench/gm.py update)
 #endif
     // LittleFS usage metrics

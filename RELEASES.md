@@ -36,8 +36,9 @@ is still in the web UI's update settings, and the fork publishes nothing there.
 
 **Install by tag** (`GM_OTA_INSTALL_TAG`, `lib/OTA/src/OtaTag.h`): the WebSocket request `req:ota-start` with a `"tag"`
 installs `.../download/<tag>/<GM_OTA_DISPLAY_FIRMWARE>`, whatever its version, test builds included. It accepts only the
-two tag shapes of section 2, and only in Standby with no process, autotune or other update. A refusal shows as phase 5 in
-`evt:ota-progress`. `res:ota-settings` says `installTag: true`. There is no password: anyone on the Wi-Fi can send it,
+two tag shapes of section 2, and only in Standby with no process, autotune or other update. A refusal is the event
+`evt:ota-refused` with the tag and the reason; a failed download is phase 5 in `evt:ota-progress`. `res:ota-settings`
+says `installTag: true`. There is no password: anyone on the Wi-Fi can send it,
 and gets only what the fork has published, older releases and test builds included.
 
 With `GM_OTA_NO_CONTROLLER_UPDATE` upstream's controller update (an ESP32 image sent over the link) is never
@@ -199,6 +200,10 @@ bootloader assets: the module never downloads them, and its first install is ove
 ### A test build
 
 For a change that has to be tried on the machine. An agent does this without asking (AGENTS.md hard rule 5).
+
+The build is named after the `v*` tags merged into HEAD. A shallow or tag-less checkout may have none (`sync_master.sh`
+fetches no tags), and the script then stops: fetch the newest release tag (`git fetch origin tag v1.10.0-gaggifree<N>`),
+and if its commit is still not part of the history, deepen it (`git fetch --deepen=200 origin master`).
 
 1. Commit. The commit need not be on `master`: the tag push takes it along.
 2. In Git Bash: `scripts/release_fork.sh --test --build`. It names the build (for example `v1.10.0-g1a2b3c4`), builds the

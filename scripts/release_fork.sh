@@ -452,10 +452,15 @@ if [[ $GH_OK -eq 1 ]]; then
     if [[ -z "$EXISTING" ]]; then
         ok "$REPO has no release $TAG yet"
     elif [[ $TEST -eq 1 && "$REMOTE_SHA" == "$HEAD_SHA" ]]; then
-        # Nothing to do: the same commit under the same name.
-        echo
-        echo "==> $TAG is already published: https://github.com/$REPO/releases/tag/$TAG"
-        exit 0
+        # Nothing to do only if a module can install it: published, not a draft, and with the module's image.
+        STATE="$(gh release view "$TAG" --repo "$REPO" --json isDraft,assets \
+            --jq "\"\(.isDraft) \([.assets[].name] | index(\"$DISPLAY_ASSET\") != null)\"" 2>/dev/null || true)"
+        if [[ "$STATE" == "false true" ]]; then
+            echo
+            echo "==> $TAG is already published: https://github.com/$REPO/releases/tag/$TAG"
+            exit 0
+        fi
+        bad "$REPO has a release $TAG that a module cannot install (a draft, or $DISPLAY_ASSET is missing): delete it in GitHub and run again"
     else
         bad "$REPO already has a release $TAG ('$EXISTING'); not overwriting it (delete it in GitHub first if that is what you want)"
     fi

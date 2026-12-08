@@ -1080,7 +1080,7 @@ def _restore_mode(m, previous):
     set_mode(m, "standby" if previous == "standby" else "brew")
 
 
-def _follow_install(m, start_timeout, deadline):
+def _follow_install(m, tag, start_timeout, deadline):
     """Follow evt:ota-progress until the module says it is done, goes quiet or drops the connection for its restart."""
     started = False
     last = time.monotonic()
@@ -1092,10 +1092,13 @@ def _follow_install(m, start_timeout, deadline):
             if started:
                 return
             raise
+        # A refusal names its tag: another client's does not end this install.
+        if message and message.get("tp") == "evt:ota-refused" and message.get("tag") == tag:
+            raise GmError(f"the module refused to install {tag}: {message.get('reason')}")
         if message and message.get("tp") == "evt:ota-progress":
             phase = message.get("phase")
             if phase == OTA_PHASE_FAILED:
-                raise GmError("the module refused the install or it failed; the module keeps the build it had")
+                raise GmError("the install failed; the module keeps the build it had")
             started, last = True, time.monotonic()
             if phase == OTA_PHASE_FINISHED:
                 return
@@ -1111,8 +1114,8 @@ def _follow_install(m, start_timeout, deadline):
     raise GmError("the install did not finish in time")
 
 
-def _wait_for_build(m, tag, deadline):
-    """Wait through the restart until both boards report `tag`. The module updates the controller only in Standby."""
+def _wait_for_build(m, wanted, label, deadline):
+    """Wait through the restart until `wanted` takes the versions. The module updates the controller only in Standby."""
     seen = None
     while time.monotonic() < deadline:
         time.sleep(3)
@@ -1123,11 +1126,12 @@ def _wait_for_build(m, tag, deadline):
             status = m.status()
             if status.get("state") == "ready" and status.get("mode") != "standby":
                 set_mode(m, "standby")
-            if status.get("state") == "ready" and runs(info, tag):
+            if status.get("state") == "ready" and wanted(info):
                 return info
         except GmError:
             continue  # still restarting
-    raise GmError(f"not running {tag} on both boards in time; last seen: {seen or 'no answer from the module'}")
+    raise GmError(f"not running {label} on both boards in time; last seen: {seen or 'no answer from the module'}. "
+                  "The machine may have gone to its startup mode.")
 
 
 def _stay_in_standby(m, seconds):
@@ -1171,20 +1175,30 @@ def cmd_update(m, args):
                 offer = ota_info(m, lambda info: info.get("displayUpdateAvailable"), timeout=args.check_timeout)
             except GmError:
                 raise GmError(f"the module offers no update over {before.get('displayVersion')}") from None
-            target = "v" + offer["latestVersion"]
+            target = None  # what the module offered may be older than what its check now finds: see what it comes up with
         deadline = time.monotonic() + args.wait
         m.send(request)
-        _follow_install(m, args.start_timeout, deadline)
+        _follow_install(m, target, args.start_timeout, deadline)
     except GmError:
         try:
             _restore_mode(m, previous)  # nothing was installed, so leave the machine as it was
         except GmError as e:
             print(f"gm.py: and the mode was not restored: {e}", file=sys.stderr)
         raise
-    after = _wait_for_build(m, target, deadline)
+    def arrived(info):
+        if target:
+            return runs(info, target)
+        new = info.get("displayVersion")
+        return new != before.get("displayVersion") and runs(info, new)
+
+    installed = _wait_for_build(m, arrived, target or "the new release", deadline)["displayVersion"]
     _stay_in_standby(m, args.settle)
+    # The controller can go back to its old build during the trial: report only what runs now.
+    settled = ota_info(m)
+    if not runs(settled, installed):
+        raise GmError(f"{installed} no longer runs on both boards: {versions(settled)}. Left in Standby.")
     _restore_mode(m, previous)
-    emit({"installed": target, "changed": True, **versions(after), "mode": decode_status(m.raw_status).get("mode"),
+    emit({"installed": installed, "changed": True, **versions(settled), "mode": decode_status(m.raw_status).get("mode"),
           "mode_before": previous})
     return EXIT_OK
 

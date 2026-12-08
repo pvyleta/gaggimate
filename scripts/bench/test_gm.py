@@ -272,6 +272,7 @@ class FakeModule(gm.Machine):
         self.display = self.controller = OLD
         self.offered, self.latest = offered, "1.10.0-gaggifree2"
         self.pending = None
+        self.asked_since_restart = None
         self.sock = FakeSocket(on_send=self.answer)
         self._ws = self.sock
         self.sock.queue = [json.dumps(m) for m in self.status_messages()]
@@ -288,14 +289,25 @@ class FakeModule(gm.Machine):
 
     def answer(self, message):
         if message["tp"] == "req:ota-settings":
+            if self.install == "reverts_in_trial" and self.asked_since_restart is not None:
+                self.asked_since_restart += 1
+                if self.asked_since_restart > 1:
+                    self.controller = OLD
             return [self.ota_settings()]
         if message["tp"] == "req:change-mode":
             self.mode = message["mode"]
             return self.status_messages()
         if message["tp"] == "req:ota-start":
             if self.install == "refused":
+                return [{"tp": "evt:ota-refused", "tag": message.get("tag"), "reason": "not idle"}]
+            if self.install == "failed":
                 return [{"tp": "evt:ota-progress", "phase": 5, "progress": 0}]
             self.pending = message.get("tag") or "v" + self.latest
+            if self.install == "newer_than_offered":
+                self.pending = "v1.10.0-gaggifree3"
+            if self.install == "other_refused":
+                return [{"tp": "evt:ota-refused", "tag": "v1.10.0-g0000000", "reason": "busy"},
+                        {"tp": "evt:ota-progress", "phase": 4, "progress": 0}]
             return [{"tp": "evt:ota-progress", "phase": 1, "progress": 50},
                     {"tp": "evt:ota-progress", "phase": 4, "progress": 0}]
         return []
@@ -308,6 +320,7 @@ class FakeModule(gm.Machine):
             self.controller = OLD if self.install == "controller_reverted" else self.pending
             self.pending = None
             self.mode = 1
+            self.asked_since_restart = 0
         self.sock.queue = [json.dumps(m) for m in self.status_messages()]
 
     def sent(self, tp):
@@ -371,6 +384,28 @@ class UpdateTests(unittest.TestCase):
         with self.assertRaises(gm.GmError):
             self.run_update(module, NEW)
         self.assertEqual(module.mode, 1)
+
+    def test_a_failed_download_restores_the_mode(self):
+        module = FakeModule(mode=1, install="failed")
+        with self.assertRaises(gm.GmError):
+            self.run_update(module, NEW)
+        self.assertEqual(module.mode, 1)
+
+    def test_another_clients_refusal_does_not_end_this_install(self):
+        _status, report = self.run_update(FakeModule(install="other_refused"), NEW)
+        self.assertEqual(report["installed"], NEW)
+
+    def test_a_controller_that_goes_back_during_the_trial_is_not_a_success(self):
+        module = FakeModule(mode=1, install="reverts_in_trial")
+        with self.assertRaises(gm.GmError) as caught:
+            self.run_update(module, NEW)
+        self.assertIn("no longer runs", str(caught.exception))
+        self.assertEqual(module.mode, 0)  # left in Standby
+
+    def test_latest_reports_what_was_installed_not_what_was_first_offered(self):
+        module = FakeModule(install_by_tag=False, offered=True, install="newer_than_offered")
+        _status, report = self.run_update(module, "--latest")
+        self.assertEqual((report["installed"], report["controller"]), ("v1.10.0-gaggifree3", "v1.10.0-gaggifree3"))
 
     def test_reports_a_controller_that_did_not_take_the_build(self):
         module = FakeModule(install="controller_reverted")
