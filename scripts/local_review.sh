@@ -32,6 +32,8 @@ if [[ -z "$cr" && -n "${LOCALAPPDATA:-}" ]]; then
     cr="$(cygpath -u "$LOCALAPPDATA")/Programs/coderabbit/coderabbit.exe"
 fi
 [[ -n "$cr" && -x "$cr" ]] || skip "the CodeRabbit CLI is not installed"
+# Absolute, because the second try below runs from another folder.
+cr="$(cd "$(dirname "$cr")" && pwd)/$(basename "$cr")"
 
 base=$(git merge-base "$ref" HEAD) || {
     echo "local_review: no common commit with $ref" >&2
@@ -47,4 +49,27 @@ left=$(grep -o '"includedReviews":{[^}]*}' <<<"$usage" | grep -o '"remaining":[0
 [[ "$left" =~ ^[1-9][0-9]*$ ]] || skip "no included review is left this hour, or the usage could not be read"
 echo "local_review: $left included reviews left; reviewing $(git rev-list --count "$base"..HEAD) commits since $ref" >&2
 
-exec "$cr" review --committed --base-commit "$base" --agent
+head=$(git rev-parse HEAD)
+top=$(git rev-parse --show-toplevel)
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+status=0
+"$cr" review --committed --base-commit "$base" --agent | tee "$tmp/out" || status=$?
+if [[ $status -eq 0 ]] || ! grep -q 'Failed to start review' "$tmp/out"; then exit "$status"; fi
+
+# CodeRabbit can refuse to start a review for a checkout it links to a GitHub repository, while it reviews the same
+# files in a repository with no remote. So try once more in a throwaway one: the base as master and, on top of it, one
+# commit with this branch's files and messages. Only committed files get there.
+echo "local_review: CodeRabbit did not start; trying a temporary copy that is not linked to GitHub" >&2
+copy=$tmp/copy
+git init -q "$copy"
+git -C "$copy" config core.autocrlf false
+git -C "$copy" fetch -q --no-tags --depth=1 "file://$top" "$base" "$head"
+git -C "$copy" checkout -q -b master "$base"
+commit=$(git log --format=%B "$base..$head" |
+    git -C "$copy" -c user.name=local_review -c user.email=local_review@invalid commit-tree "$head^{tree}" -p "$base")
+git -C "$copy" checkout -q -b review "$commit"
+status=0
+(cd "$copy" && "$cr" review --committed --base master --agent) || status=$?
+exit "$status"
