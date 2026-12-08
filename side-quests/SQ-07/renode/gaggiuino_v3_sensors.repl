@@ -1,0 +1,14 @@
+// SQ-07 stage 3 trial: the Gaggiuino V3 parts the controller's boot check looks for, on top of blackpill_f411ce.repl.
+// The two models are C# files that the start script compiles first (models/). Pins: LEDGER section 2, ControllerConfig.h.
+
+// MAX31855 on software SPI: CS PA6, SCK PA5, MISO PB4. These pin connections replace the timer links that stm32f4.repl
+// gives PA5 and PA6; the firmware does not use those timers on these pins.
+max31855: Sensors.GaggiMax31855 @ none
+    MISO -> gpioPortB@4
+
+gpioPortA:
+    5 -> max31855@1
+    6 -> max31855@0
+
+// ADS1015 pressure ADC at 0x48 on I2C1 (PB6 SCL, PB7 SDA).
+ads1015: Sensors.GaggiAds1015 @ i2c1 0x48

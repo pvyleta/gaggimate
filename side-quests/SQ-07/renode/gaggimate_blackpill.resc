@@ -1,0 +1,39 @@
+:name: GaggiMate BlackPill (SQ-07 stage 3 trial)
+:description: The real bootloader and a slot A controller image on a simulated STM32F411CE, with the boot check's two sensors.
+
+# Set before including this script (run_trial.sh does it):
+#   $repl     the platform file (blackpill_f411ce.repl)
+#   $boot     env:stm32-bootloader's firmware.bin, written at 0x08000000 (sector 0)
+#   $slot     env:controller-stm32-blackpill-a's slot.bin (header + image), written at 0x08004000 (slot A)
+#   $bootelf  and $appelf: the two ELFs, for symbol names in the log only
+#   $sensors  gaggiuino_v3_sensors.repl, and $max31855_cs, $ads1015_cs: its two C# models (models/)
+
+using sysbus
+# Renode compiles the models before the platform file names them.
+include $max31855_cs
+include $ads1015_cs
+mach create "blackpill"
+machine LoadPlatformDescription $repl
+machine LoadPlatformDescription $sensors
+
+# Virtual time follows the instruction count: about one instruction per clock at 96 MHz, close enough for a first look.
+cpu PerformanceInMips 96
+
+# Flash is written once. A reset (the watchdog, SYSRESETREQ) keeps flash, SRAM and the RTC backup registers, as the chip
+# does: Renode's MappedMemory.Reset() leaves memory alone, and STM32F4_RTC's backup registers are not soft-resettable.
+# So the reset macro only points the core at the bootloader's vector table again; it must never reload an image.
+# Renode keeps PUPDR but does not apply pull-ups to inputs, so an open input reads low. The brew and steam switches (PC14,
+# PC15) are INPUT_PULLUP and active low: drive them to the released (high) level, or the controller sees both switched on.
+macro reset
+"""
+    cpu VectorTableOffset 0x08000000
+    gpioPortC OnGPIO 14 true
+    gpioPortC OnGPIO 15 true
+"""
+
+sysbus LoadBinary $boot 0x08000000
+sysbus LoadBinary $slot 0x08004000
+sysbus LoadSymbolsFrom $bootelf
+sysbus LoadSymbolsFrom $appelf
+
+runMacro $reset

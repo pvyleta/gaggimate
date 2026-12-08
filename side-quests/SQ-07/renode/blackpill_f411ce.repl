@@ -1,0 +1,46 @@
+// SQ-07 stage 3: the BlackPill (STM32F411CE) for Renode 1.17.1, as far as the stock models go.
+// Built on Renode's generic STM32F4 description (platforms/cpus/stm32f4.repl, an F407/F429 superset). The extra peripherals
+// it declares (CAN, Ethernet, TIM6-8/12-14, UART4/5, USART3, RNG) do not exist on the F411; the firmware never touches them.
+// See ../stage-3-feasibility.md for what each model does and does not do.
+
+using "platforms/cpus/stm32f4.repl"
+
+// The F411 has an FPU and the firmware is built with -mfloat-abi=hard.
+cpu:
+    cpuType: "cortex-m4f"
+
+// STM32F411CE: 512 KB flash, 128 KB SRAM (DS10314).
+flash:
+    size: 0x80000
+
+sram:
+    size: 0x20000
+
+// SysTick runs from HCLK. The application runs at 96 MHz: STM32duino's BlackPill variant (core 4.30100) sets the 25 MHz
+// crystal, PLLM 25, PLLN 192, PLLP 2 (variant_BLACKPILL_F411CE.cpp). Renode does not follow the RCC: this value is fixed, so
+// the bootloader, which runs at 16 or 25 MHz, sees SysTick 4 to 6 times too fast (stage-3-feasibility.md, gap G4).
+nvic:
+    systickFrequency: 96000000
+
+// APB1 is HCLK / 2 = 48 MHz; its timers run at 2 x 48 = 96 MHz. TIM3 carries esp_timer (ports/stm32/stm32_compat).
+timer2:
+    frequency: 96000000
+
+timer3:
+    frequency: 96000000
+
+timer4:
+    frequency: 96000000
+
+timer5:
+    frequency: 96000000
+
+// J1 to the module. The bootloader's update mode receives by DMA1 stream 5 (channel 4).
+usart2:
+    frequency: 48000000
+    DMARequest -> dma1@5
+
+// The Cortex-M cycle counter (DWT CYCCNT). STM32duino's delayMicroseconds() spins on it, so without it the MAX31855 driver and
+// the ADC check hang (trial run 2). Not in Renode's stm32f4.repl; the model exists (Cores/Arm-M/DWT.cs).
+dwt: Miscellaneous.DWT @ sysbus 0xE0001000
+    frequency: 96000000
