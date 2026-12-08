@@ -46,6 +46,18 @@ class StatusTests(unittest.TestCase):
         self.assertNotIn("has_pressure_sensor", summary)
         self.assertIn("temp", summary)
 
+    def test_summary_drops_steam_boiler_on_single_boiler(self):
+        single = gm.summarize_status(gm.decode_status({**TELEMETRY, "db": False, "cst": 0, "sa": False}))
+        self.assertNotIn("steam_temp", single)
+        self.assertNotIn("steam_heater_active", single)
+        dual = gm.summarize_status(gm.decode_status({**TELEMETRY, "db": True, "cst": 120.5}))
+        self.assertEqual(dual["steam_temp"], 120.5)
+
+    def test_line_hides_an_idle_process(self):
+        self.assertNotIn("[", gm.line_for(gm.decode_status({**TELEMETRY, "process": {"a": 0}})))
+        line = gm.line_for(gm.decode_status({**TELEMETRY, "process": {"a": 1, "s": "brew", "l": "Brew", "e": 5000}}))
+        self.assertIn("[brew Brew running 5.0s]", line)
+
     def test_line_with_partial_status(self):
         self.assertIn("standby/?", gm.line_for({"mode": "standby"}))
         line = gm.line_for(gm.decode_status({**STATE, **TELEMETRY}))
@@ -190,6 +202,25 @@ class SettingsTests(unittest.TestCase):
         self.assertEqual(fields, {"targetSteamTemp": "145", "wifiPassword": "hunter2", "pid": "1=2"})
         with self.assertRaises(gm.GmError):
             gm.parse_assignments(["novalue"])
+
+
+class PathTests(unittest.TestCase):
+    def test_paths(self):
+        self.assertEqual(gm.request_path("api/status"), "/api/status")
+        self.assertEqual(gm.request_path("/api/status"), "/api/status")
+        with self.assertRaises(gm.GmError):
+            gm.request_path("C:/Program Files/Git/api/status")
+        with self.assertRaises(gm.GmError):
+            gm.request_path(r"C:\Program Files\Git\api\status")
+
+    def test_refused_path_is_not_unreachable(self):
+        # http.client refuses the space before it opens a connection, so no machine is needed.
+        m = gm.Machine("test.invalid")
+        m._address = "127.0.0.1"
+        with self.assertRaises(gm.GmError) as caught:
+            m.http("GET", "/api/bad path")
+        self.assertEqual(caught.exception.status, gm.EXIT_FAIL)
+        self.assertIn("bad request path", str(caught.exception))
 
 
 class FakeSocket:

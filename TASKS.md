@@ -80,7 +80,7 @@ As of 2026-12-07.
 | T-36 | Zero-cross count at a power-on with mains | agent, owner at the machine | none | proposed (2026-12-08, L-172) |
 | T-37 | The follow-up's `INFO` must not keep a waiting bootloader in update mode | agent | T-35 | proposed |
 | T-38 | Fork CI and image comparison (SQ-06 stage 0) | agent | none | done (2026-12-08; `ci-gate` green, L-175) |
-| T-39 | Reviewers, merge gate and the new git workflow (SQ-06 stage 0) | agent, owner at the PC | T-38 | done (2026-12-08; the gate is on, L-182) |
+| T-39 | Reviewers, merge gate and the new git workflow (SQ-06 stage 0) | agent, owner at the PC | T-38 | done (2026-12-08; the gate is on, L-183) |
 | T-40 | Move the fork's docs to `docs/fork/` (SQ-06 stage 1) | agent | T-39 | open |
 | T-41 | Comments that explain why, not history (SQ-06 stage 1) | agent | T-40 | open |
 | T-42 | Formatting and static-analysis warnings (SQ-06 stage 1) | agent | T-41 | open |
@@ -1056,7 +1056,7 @@ T-39 builds, not through the local ff-only merge.
 - **Done when:** everything above holds; HANDOVER section 2 says how changes land; LEDGER D-15 says the change is in
   force.
 - **Done (2026-12-08):** [PR 3](https://github.com/pvyleta/gaggimate/pull/3) added the reviewers and the new workflow, and
-  the ruleset is on (L-182). A CodeRabbit approval counts, so one approval is required. A docs-only
+  the ruleset is on (L-183). A CodeRabbit approval counts, so one approval is required. A docs-only
   [PR 4](https://github.com/pvyleta/gaggimate/pull/4) merged by itself once approved; a failing check
   ([PR 5](https://github.com/pvyleta/gaggimate/pull/5)) and an open review thread
   ([PR 6](https://github.com/pvyleta/gaggimate/pull/6)) each kept a pull request blocked with auto-merge on. The baselines

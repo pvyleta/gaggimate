@@ -172,7 +172,7 @@ below. A card blocked on the owner says so under the card and in its PR.
   clang-format would rewrite 12 of the 82 C/C++ files the fork added; 170 lines in 84 files name a private ID; cppcheck
   over the 54 controller-side files the fork added finds 4 high, 5 medium and 21 low. CodeQL's 6 open alerts on `master`
   are all in upstream's files.
-- 2026-12-08: T-39 done (L-182): the merge gate is on and was tried with PRs 4 to 6. **Baselines**, for T-54 to compare
+- 2026-12-08: T-39 done (L-183): the merge gate is on and was tried with PRs 4 to 6. **Baselines**, for T-54 to compare
   against:
   - SonarQube Cloud, `master` at `7c60946` (VERIFIED, its API): 91,160 lines of code, 169 open issues, duplication 0.8 %,
     no security hotspots; ratings reliability E, security D, maintainability A. In the files the fork added: 63 issues
