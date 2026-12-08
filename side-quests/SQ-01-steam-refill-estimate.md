@@ -172,13 +172,22 @@ thermocouple is mounted (Q3). UNVERIFIED on this machine.
 ### Stage 0: Record a steam session (no firmware change)
 
 - **Needs:** the owner at the machine; a kitchen scale; a jug of about 1 litre and about
-  3 litres of cold water (fresh water for every run, see below); this PC on the same network.
+  3 litres of cold water (fresh water for every run, see below); a bowl for the pump check;
+  this PC on the same network.
   The tools are ready in `side-quests/SQ-01/` (2026-12-07): `record_status.mjs` writes every
   `evt:status` reading to CSV with typed notes for the wand and the weights, and
   `check_recording.mjs` checks a recording against the done-when below. The step-by-step run
   sheet is [SQ-01/README.md](SQ-01/README.md). Since 2026-12-08 the recorder also says when
   the boiler has recovered after each run.
 - **Do** (in two steam sessions, because the assist stops 10 minutes after it starts, see 2.1):
+  0. **Pump check** (Q6, added 2026-12-08), first, in brew mode, while the boiler is full:
+     the profile `SQ-01/pump-check-profile.json` (imported in the web UI) runs the pump at
+     0.4 ml/s with a 2 bar limit for 120 s, the command the steam assist sends
+     (`Controller.cpp:1114-1121`), but with the brew valve open and no portafilter. With the
+     boiler full, every gram pumped in pushes a gram out of the group into a bowl on the
+     scale. About 48 g if the pump model is right; 120 s rather than 60 s so the scale's 1 g
+     steps cost 2 % rather than 4 %. The profile validates against `schema/profile.json`; as
+     a utility profile it is not saved to the shot history (`ShotHistoryPlugin.cpp:351`).
   1. **Idle run** (session A). Start recording with the machine in brew mode and warm. Flip
      the steam switch, wait until the assist starts, then keep the wand closed for 4 minutes
      (5 first planned; 4 leaves room in the assist's 10 minutes for the waits below). This
@@ -228,14 +237,20 @@ thermocouple is mounted (Q3). UNVERIFIED on this machine.
   4. **The per-session sum starts when the steam process starts** (or the wand first opens),
      not on entering steam mode. During the heat-up before it nothing leaves, and the
      one-store budget would read the heat going into the metal ahead of the water as steam.
+  5. **The pump check corrects the pump's water in steam mode only.** It measures the pump
+     at the assist's low power; the 1 s full-power refill after steam keeps the model's
+     figure, sized as the model's flow during the pulse times `steamFillTime`. Summing the
+     readings instead catches the 1 s pulse as 2 or 3 readings and is off by up to 25 %.
 - **Tested (DERIVED, simulation only):** `SQ-01/simulate_session.mjs` follows the run sheet on
   a boiler model with two heat stores (metal and water) where the fit assumes one, and
-  `SQ-01/test_fit.mjs` runs ten such boilers (heater 1100 to 1450 W, heavier metal, slower
-  metal-to-water heat flow, more loss, a smaller boiler, a pump that gives 70 % of its
-  model). All ten pass: `W` within 8 %, every fully open run within 11 % of its true steam
-  with `W` left out, steam per session within 6 %, and the water missing per session within
-  4 g, except with the weak pump (7 g low, see R3). The simulation's constants are guesses,
-  so this shows the fit works on a boiler of the right kind, not that it will on this one.
+  `SQ-01/test_fit.mjs` runs eleven such boilers (heater 1100 to 1450 W, heavier metal,
+  slower metal-to-water heat flow, more loss, a smaller boiler, a pump that gives 70 % of its
+  model with and without the pump check). All eleven pass: `W` within 4 % (7 % with the weak
+  pump and no check), every fully open run within 6 % of its true steam with `W` left out,
+  steam per session within 5 %, and the water missing per session within 5 g wherever the
+  session has a pump check. Without it, the weak pump's missing water read 7 g low (R3). The
+  simulation's constants are guesses, so this shows the fit works on a boiler of the right
+  kind, not that it will on this one.
 
 ### Stage 2: Estimator in the firmware, report only
 
@@ -272,7 +287,8 @@ thermocouple is mounted (Q3). UNVERIFIED on this machine.
   show the model is wrong, because it could also come from the grind. UNVERIFIED.
   DERIVED (simulation, 2026-12-08): the jug runs cannot show this. With a pump that gives 70 %
   of its model, the fit still passed, but `W` came out 8 % high and the water missing per
-  session 7 g low (of about 40 g). Q6 would settle it.
+  session 7 g low (of about 40 g). The pump check (Q6, stage 0 step 0) measures it; with the
+  check in the simulated session, the missing water came within 4 g.
 - **R4. Heater power follows the square of the mains voltage.** A 5 % voltage sag gives about
   10 % less heat, which goes straight into the estimate.
 - **R5. The pressure sensor must see boiler pressure** while the brew valve is closed. Today's
@@ -304,10 +320,12 @@ thermocouple is mounted (Q3). UNVERIFIED on this machine.
   plug, if one is to hand)
 - **Q5.** With today's 0.4 ml/s and 2 bar, does a long steaming session run out of steam
   pressure, or does the boiler come back noticeably low? (owner)
-- **Q6.** Does the pump deliver 0.4 ml/s when its model says so (R3)? One way, optional and
-  not yet in the run sheet: a brew profile with a flow target of 0.4 ml/s for 60 s, with no
-  portafilter, into a cup on the scale; about 24 g if the model is right. That checks the pump
-  at about 0 bar, where the assist works against 1 to 2 bar. (owner, at the machine)
+- **Q6.** Does the pump deliver 0.4 ml/s when its model says so (R3)? In the run sheet since
+  2026-12-08 as stage 0 step 0: the pump-check profile for 120 s with no portafilter, into a
+  bowl on the scale; about 48 g if the model is right. `fit_budget.mjs` uses the result. It
+  checks the pump at about 0 bar, where the assist works against 1 to 2 bar; the pump model
+  allows for back pressure, so the two should agree if its low-power end is right.
+  (owner, at the machine)
 
 ## 7. Log
 
@@ -327,3 +345,8 @@ thermocouple is mounted (Q3). UNVERIFIED on this machine.
   has recovered after a run (tested against a fake module replaying a simulated run). The run
   sheet changed: a 4-minute idle run and a wait for recovery after every run. Added Q6. Next:
   still the owner's recording (stage 0); then run `fit_budget.mjs` on it.
+- 2026-12-08: The owner asked for the pump check (Q6) in the run sheet. Added
+  `SQ-01/pump-check-profile.json` (validated against `schema/profile.json`) as stage 0 step 0,
+  the recorder's `p` note, a pump check section in `check_recording.mjs`, and the measured
+  pump share in `fit_budget.mjs` (steam-mode flows only); the refill after steam is now sized
+  from `steamFillTime`. Simulator and test cover it: eleven cases pass.

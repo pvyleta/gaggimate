@@ -10,7 +10,7 @@
 // It fits nothing: that is stage 1.
 
 import { tSatFromGauge } from './steam_table.mjs';
-import { MODES, MODE_STEAM, findRuns, loadRecording, median, f } from './recording.mjs';
+import { MODES, MODE_STEAM, findPumpChecks, findRuns, loadRecording, median, f } from './recording.mjs';
 
 const ranks = xs => {
     const order = xs.map((x, i) => [x, i]).sort((a, b) => a[0] - b[0]);
@@ -143,6 +143,23 @@ for (let i = 1; i < readings.length; i++) {
     refills++;
 }
 if (!refills) console.log('  steam mode was not left during this recording');
+
+// --- pump check (Q6, optional) ----------------------------------------------------------------
+
+console.log('\nPump check (Q6, optional: the pump-check profile with no portafilter)');
+const checks = findPumpChecks(readings, notes);
+for (const c of checks) {
+    if (!c.found) {
+        console.log(`  ${c.note.time}  cup +${c.grams} g, but no brew with the pump on in the 3 minutes before the note`);
+        continue;
+    }
+    console.log(
+        `  ${c.from}  ${f(c.seconds, 0)} s, pump model ${f(c.meanFlow, 2)} ml/s on average, ${f(c.modelMl, 1)} ml in all; ` +
+            `cup +${c.grams} g: the pump gave ${f(c.scale * 100, 0)} % of its model; highest pressure ${f(c.maxPr, 2)} bar`,
+    );
+    if (c.maxPr > 0.5) console.log('    the pressure rose above 0.5 bar: was a portafilter in?');
+}
+if (!checks.length) console.log('  none: type p <grams> after the pump check');
 
 // --- R5: pressure against temperature with the wand closed ----------------------------------
 

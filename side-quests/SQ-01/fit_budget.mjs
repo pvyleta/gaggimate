@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // SQ-01 stage 1: fit the steam energy budget to a recording and test it against the jug weights.
 //
-//   node side-quests/SQ-01/fit_budget.mjs <recording.csv> [--watts 1360] [--room 20] [--csv]
+//   node side-quests/SQ-01/fit_budget.mjs <recording.csv> [--watts 1360] [--room 20]
+//                                          [--pump-scale k] [--csv]
 //
 // The budget (quest file, section 3.2), per reading:
 //
@@ -28,11 +29,16 @@
 //    each reading, for plotting.
 //
 // The heater wattage (--watts) is only a starting point: the jug runs set W.
+//
+// The pump's water in steam mode is the pump model's flow times the pump scale: what the pump
+// check (Q6) measured if the recording has one, --pump-scale if given, else 1. Brew-mode flows,
+// such as the full-power refill after steam, keep the model's figure: the check measures the
+// pump at the assist's low power only.
 
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { tSatFromGauge, hfg, CP_WATER } from './steam_table.mjs';
-import { MODES, MODE_STEAM, findRuns, isClosedNote, isOpenNote, loadRecording, median, f } from './recording.mjs';
+import { MODES, MODE_STEAM, findPumpChecks, findRuns, isClosedNote, isOpenNote, loadRecording, median, f } from './recording.mjs';
 
 export const DEFAULTS = {
     watts: 1360, // starting value only (CalibrationTab.jsx default for a Gaggia Classic)
@@ -46,6 +52,8 @@ export const DEFAULTS = {
     settle: 20, // s added after recovery
     maxGap: 2, // s: a longer step between readings is a gap and is not bridged
     tolerance: 0.15, // the done-when: every fully open run within 15 %
+    pumpScale: null, // water the pump gives / what its model says, at the assist's low power; null: from the pump check, else 1
+    pumpScaleRange: [0.5, 1.3], // a pump check outside this is reported and not used
 };
 
 // --- readings to samples ------------------------------------------------------------------------
@@ -80,7 +88,7 @@ export function prepare(rec, o) {
             raw: r.raw,
             tw,
             h: hfg(tw),
-            pump: r.fl,
+            pump: r.m === MODE_STEAM ? r.fl * (o.pumpScaleUsed ?? 1) : r.fl, // g/s
             pa: r.pa, // 1 while the steam process (the pump assist) runs
             tin,
             wand,
@@ -288,7 +296,10 @@ export function perSample(samples, idle, W, o) {
     return out;
 }
 
-export function sessions(samples, est) {
+// The refill after steam is a pulse of steamFillTime seconds (1 s on the owner's machine), which
+// readings every 0.5 s catch as 2 or 3 samples: summed, it reads anywhere from 6 to 10 g for 8 g.
+// With the setting known, the refill is the pump model's flow during the pulse times its length.
+export function sessions(samples, est, fillTimeS = null) {
     const list = [];
     for (let i = 0; i < samples.length; i++) {
         if (samples[i].m !== MODE_STEAM || (i > 0 && samples[i - 1].m === MODE_STEAM)) continue;
@@ -302,12 +313,14 @@ export function sessions(samples, est) {
             pump += ((samples[k].pump + samples[k - 1].pump) / 2) * samples[k].dt;
         }
         let refill = 0;
-        let refillS = 0;
+        const flows = [];
         const left = j + 1 < samples.length;
         for (let k = j + 1; k < samples.length && samples[k].t - samples[j + 1].t <= 15; k++) {
-            if (samples[k].pump > 0) refillS += samples[k].dt ?? 0.5;
+            if (samples[k].pump > 0) flows.push(samples[k].pump);
             if (k > j + 1 && samples[k].dt !== null) refill += ((samples[k].pump + samples[k - 1].pump) / 2) * samples[k].dt;
         }
+        const fromSetting = fillTimeS !== null && flows.length > 0;
+        if (fromSetting) refill = median(flows) * fillTimeS;
         list.push({
             from: samples[i].time,
             to: samples[j].time,
@@ -318,7 +331,7 @@ export function sessions(samples, est) {
             left,
             leftTo: left ? (MODES[samples[j + 1].m] ?? samples[j + 1].m) : null,
             refill,
-            refillS,
+            refillFrom: fromSetting ? `${f(median(flows), 1)} ml/s for the ${fillTimeS} s steamFillTime` : 'readings summed; a 1 s refill reads 25 % either way',
         });
         i = j;
     }
@@ -329,6 +342,21 @@ export function sessions(samples, est) {
 
 export function analyse(rec, opts = {}) {
     const o = { ...DEFAULTS, ...opts };
+    const pumpChecks = findPumpChecks(rec.readings, rec.notes).filter(c => c.found && c.scale !== null);
+    const [lo, hi] = o.pumpScaleRange;
+    const usable = pumpChecks.filter(c => c.scale >= lo && c.scale <= hi);
+    if (o.pumpScale !== null) {
+        o.pumpScaleUsed = o.pumpScale;
+        o.pumpScaleFrom = 'given with --pump-scale';
+    } else if (usable.length) {
+        o.pumpScaleUsed = median(usable.map(c => c.scale));
+        o.pumpScaleFrom = `from the pump check at ${usable.map(c => c.from).join(', ')}`;
+    } else {
+        o.pumpScaleUsed = 1;
+        o.pumpScaleFrom = pumpChecks.length
+            ? `pump check at ${pumpChecks[0].from} gave ${f(pumpChecks[0].scale * 100, 0)} %, outside ${lo * 100} to ${hi * 100} %: not used; model taken as right`
+            : 'no pump check: model taken as right (R3)';
+    }
     const samples = prepare(rec, o);
     const windows = idleWindows(samples, o);
     const runWins = runWindows(samples, rec.notes, o);
@@ -374,7 +402,8 @@ export function analyse(rec, opts = {}) {
     }
 
     const est = idle ? perSample(samples, idle, W, o) : samples.map(() => ({ steam: 0, deficit: 0 }));
-    const sess = idle ? sessions(samples, est) : [];
+    const fillTime = Number(rec.settings?.steamFillTime);
+    const sess = idle ? sessions(samples, est, Number.isFinite(fillTime) && fillTime > 0 ? fillTime : null) : [];
 
     // The quest's 3.4 gap, wand closed, by heater duty.
     const bins = [
@@ -403,6 +432,7 @@ export function report(path, rec, res) {
     const out = s => lines.push(s);
     out(path);
     out(`  room ${o.room} °C, tank water ${o.tankWater ?? o.room} °C, starting heater value ${o.watts} W`);
+    out(`  pump in steam mode: model x ${f(o.pumpScaleUsed, 2)}, ${o.pumpScaleFrom}`);
 
     out('\n1. Idle fit (wand closed, steam mode, no steam leaving)');
     if (!idle) {
@@ -454,7 +484,7 @@ export function report(path, rec, res) {
         out(
             `  ${s.from} to ${s.to} (${f(s.minutes)} min): steam out ${f(s.steam, 0)} g, pump in ${f(s.pump, 0)} g, ` +
                 `missing at the end ${f(s.missing, 0)} g` +
-                (s.left ? `; refill after it (${s.leftTo}) ${f(s.refill, 1)} g in ${f(s.refillS, 1)} s, still missing ${f(s.missing - s.refill, 0)} g` : ''),
+                (s.left ? `; refill after it (${s.leftTo}) ${f(s.refill, 1)} g (${s.refillFrom}), still missing ${f(s.missing - s.refill, 0)} g` : ''),
         );
     }
     if (!res.sessions.length) out('  no steam mode in this recording');
@@ -500,7 +530,7 @@ function main() {
     const opts = {};
     let path = null;
     let csv = false;
-    const numeric = { '--watts': 'watts', '--room': 'room', '--tank': 'tankWater', '--window': 'window', '--settle': 'settle', '--min-pr': 'minPr' };
+    const numeric = { '--watts': 'watts', '--room': 'room', '--tank': 'tankWater', '--window': 'window', '--settle': 'settle', '--min-pr': 'minPr', '--pump-scale': 'pumpScale' };
     for (let i = 0; i < argv.length; i++) {
         if (argv[i] in numeric) {
             const v = Number(argv[++i]);
@@ -530,7 +560,7 @@ function main() {
 
 function usage(problem) {
     console.error(
-        `${problem}\nusage: node fit_budget.mjs <recording.csv> [--watts W] [--room °C] [--tank °C] [--window s] [--settle s] [--min-pr bar] [--csv]`,
+        `${problem}\nusage: node fit_budget.mjs <recording.csv> [--watts W] [--room °C] [--tank °C] [--window s] [--settle s] [--min-pr bar] [--pump-scale k] [--csv]`,
     );
     process.exit(2);
 }

@@ -8,6 +8,7 @@
 //
 //   o          wand open            c          wand closed
 //   h          wand partly open     g 31.5     jug gained 31.5 g
+//   p 23       pump check: the cup under the group gained 23 g
 //   anything else is kept as typed
 //
 // Next to the CSV it writes <out>.settings.json with the steam-related settings in force. Only
@@ -238,7 +239,9 @@ rl.on('line', line => {
     const text = line.trim();
     if (!text) return;
     const g = /^g\s+([\d.,]+)$/i.exec(text);
+    const p = /^p\s+([\d.,]+)$/i.exec(text);
     if (g) note(`jug gained ${g[1].replace(',', '.')} g`);
+    else if (p) note(`pump cup gained ${p[1].replace(',', '.')} g`);
     else note(SHORTCUTS[text.toLowerCase()] ?? text);
 });
 

@@ -6,9 +6,10 @@
 // Each case runs simulate_session.mjs, then the fit, and compares with the simulation's truth.
 // A case fails if the stage 1 verdict is not PASS, if a fully open run's leave-one-out estimate
 // is off its true steam by more than 15 %, or if the fitted heater power is off by more than 10 %.
-// The water missing per steam session is printed against the truth but not checked: a pump
-// that delivers less than its model says (pump-scale below 1, risk R3) shifts it, and nothing in
-// the recording can show that. Exit code 1 if a case fails. --keep leaves the files in the
+// With a pump check in the session (the run sheet's step 2), the water missing at the end of
+// each steam session must also be within 5 g of the truth. Without one it is only printed: a
+// pump that gives less than its model says (risk R3) shifts it, and nothing else in the
+// recording can show that. Exit code 1 if a case fails. --keep leaves the files in the
 // temporary folder.
 
 import { execFileSync } from 'node:child_process';
@@ -34,6 +35,7 @@ const CASES = [
     { name: 'leaky', args: ['--set', 'k=1.6', '--seed', '8'] },
     { name: 'small boiler', args: ['--set', 'mw0=90', '--set', 'valveOpen=0.45', '--seed', '9'] },
     { name: 'pump at 70 %', args: ['--pump-scale', '0.7', '--seed', '10'] },
+    { name: '70 %, no check', args: ['--pump-scale', '0.7', '--seed', '10', '--no-pump-check'] },
 ];
 
 const pct = v => `${v >= 0 ? '+' : ''}${(v * 100).toFixed(0)}%`;
@@ -60,6 +62,12 @@ for (const c of CASES) {
         if (Math.abs(e) > 0.15) problems.push(`run ${it.rw.run.open.time} off its true steam by ${pct(e)}`);
     }
     const missing = res.sessions.map((s, k) => `${s.missing.toFixed(0)} / ${truth.sessions[k]?.missingAtExit_g.toFixed(0) ?? '-'} g`).join(', ');
+    if (truth.pumpCheck) {
+        res.sessions.forEach((s, k) => {
+            const t = truth.sessions[k]?.missingAtExit_g;
+            if (t === undefined || Math.abs(s.missing - t) > 5) problems.push(`session ${k + 1} missing ${s.missing.toFixed(1)} g, truth ${t ?? '-'} g`);
+        });
+    }
     const steamTrue = sessionSteam(truth);
     const steamEst = res.sessions.map(s => s.steam);
     const steamCmp = steamEst.map((v, k) => (steamTrue[k] ? pct((v - steamTrue[k]) / steamTrue[k]) : '-')).join(', ');

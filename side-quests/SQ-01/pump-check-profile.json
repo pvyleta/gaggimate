@@ -1,0 +1,20 @@
+{
+  "label": "[Utility] SQ-01 pump check",
+  "type": "pro",
+  "description": "SQ-01 Q6: runs the pump at 0.4 ml/s with a 2 bar limit for 120 s, the command the steam pump assist sends, with the brew valve open. No portafilter; weigh what comes out of the group. About 48 g if the pump model is right.",
+  "temperature": 93,
+  "utility": true,
+  "phases": [
+    {
+      "name": "Pump at 0.4 ml/s",
+      "phase": "brew",
+      "valve": 1,
+      "duration": 120,
+      "pump": {
+        "target": "flow",
+        "pressure": 2,
+        "flow": 0.4
+      }
+    }
+  ]
+}

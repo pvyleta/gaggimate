@@ -3,6 +3,7 @@
 // It tests check_recording.mjs and fit_budget.mjs before a real recording exists.
 //
 //   node side-quests/SQ-01/simulate_session.mjs <out.csv> [--seed N] [--watts W] [--pump-scale k]
+//                                               [--no-pump-check]
 //                                               [--set name=value ...]   (any constant in K below)
 //
 // Writes <out>.csv, <out>.settings.json, and <out>.truth.json with the model's constants and the
@@ -18,12 +19,13 @@
 import { writeFileSync } from 'node:fs';
 import { gaugeFromTSat, hfg, CP_WATER } from './steam_table.mjs';
 
-const args = { out: null, seed: 1, watts: 1250, pumpScale: 1, set: {} };
+const args = { out: null, seed: 1, watts: 1250, pumpScale: 1, pumpCheck: true, set: {} };
 const argv = process.argv.slice(2);
 for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--seed') args.seed = Number(argv[++i]);
     else if (argv[i] === '--watts') args.watts = Number(argv[++i]);
     else if (argv[i] === '--pump-scale') args.pumpScale = Number(argv[++i]);
+    else if (argv[i] === '--no-pump-check') args.pumpCheck = false;
     else if (argv[i] === '--set') {
         const [k, v] = argv[++i].split('=');
         args.set[k] = Number(v);
@@ -51,7 +53,8 @@ const K = {
     valveOpen: 0.55, // steam out = valve * sqrt(gauge bar), g/s
     valvePartly: 0.15,
     assistFlow: 0.4, // pump assist as the pump model reports it, ml/s
-    pumpScale: args.pumpScale, // water the pump really delivers / what the model reports
+    pumpScale: args.pumpScale, // water the pump really delivers / what the model reports, at low power
+    refillScale: 1, // the same at full power
     refillFlow: 8, // full-power refill after steam, ml/s, for steamFillTime
     steamFillS: 1,
     offset: 8,
@@ -88,6 +91,8 @@ const s = {
     assistStart: null, // t at which the steam process started, this steam session
     everProcess: false,
     refillLeft: 0,
+    checkLeft: 0, // s of the pump check still to run
+    checkOut: 0, // g that came out of the group in the pump check
     steamOut: 0, // g, running total of steam that left
     pumpIn: 0, // g, running total of water the pump really put in
 };
@@ -105,18 +110,29 @@ function physics() {
     const gauge = s.Tw > 100 ? gaugeFromTSat(s.Tw) : 0;
     const steam = s.wand > 0 && gauge > 0 ? s.wand * Math.sqrt(gauge) : 0;
     let pumpReported = 0;
+    let pump = 0;
+    let through = false; // pump check: the water passes through the full boiler and out of the group
     if (s.refillLeft > 0) {
         pumpReported = K.refillFlow;
+        pump = pumpReported * K.refillScale;
         s.refillLeft -= DT;
-    } else if (assistActive() && gauge < 2) pumpReported = K.assistFlow;
-    const pump = pumpReported * K.pumpScale;
+    } else if (s.checkLeft > 0) {
+        pumpReported = K.assistFlow;
+        pump = pumpReported * K.pumpScale;
+        through = true;
+        s.checkLeft -= DT;
+        s.checkOut += pump * DT;
+    } else if (assistActive() && gauge < 2) {
+        pumpReported = K.assistFlow;
+        pump = pumpReported * K.pumpScale;
+    }
 
     const toWater = K.G * (s.Tm - s.Tw);
     s.Tm += ((K.W * s.u - toWater - K.k * (s.Tm - K.Troom)) / K.Cm) * DT;
     s.Tw += ((toWater - steam * hfg(s.Tw) - pump * CP_WATER * (s.Tw - K.Troom)) / (s.mw * CP_WATER)) * DT;
-    s.mw += (pump - steam) * DT;
+    s.mw += ((through ? 0 : pump) - steam) * DT;
     s.steamOut += steam * DT;
-    s.pumpIn += pump * DT;
+    s.pumpIn += (through ? 0 : pump) * DT;
     s.t += DT;
     if (s.mode === 2 && s.assistStart === null && s.Tm - K.offset + 5 > K.steamTarget) {
         s.assistStart = s.t;
@@ -146,7 +162,7 @@ function advance(seconds) {
         if (s.t >= nextSample) {
             nextSample += 0.5 + (rand() - 0.5) * 0.04;
             const pr = Math.max(0, gauge + 0.015 * gauss());
-            const pa = s.refillLeft > 0 || assistActive() ? 1 : s.everProcess ? 0 : '';
+            const pa = s.refillLeft > 0 || s.checkLeft > 0 || assistActive() ? 1 : s.everProcess ? 0 : '';
             rows.push({
                 ...stamp(s.t),
                 m: s.mode,
@@ -154,9 +170,9 @@ function advance(seconds) {
                 tt: s.mode === 2 ? K.steamTarget : K.brewTarget,
                 cst: 0,
                 pr: pr.toFixed(3),
-                pt: assistActive() ? 2 : 0,
+                pt: assistActive() || s.checkLeft > 0 ? 2 : 0,
                 fl: pumpReported.toFixed(3),
-                tf: assistActive() ? K.assistFlow : 0,
+                tf: assistActive() || s.checkLeft > 0 ? K.assistFlow : 0,
                 pw: pumpReported >= K.refillFlow ? 100 : pumpReported > 0 ? 4 : 0,
                 hp: (s.u * 100).toFixed(3),
                 pa,
@@ -211,6 +227,17 @@ function setMode(m) {
 
 // The run sheet.
 advance(60); // warm, brew mode
+let pumpCheck = null;
+if (args.pumpCheck) {
+    // The pump-check profile: 0.4 ml/s for 120 s, no portafilter, the cup weighed after.
+    s.checkLeft = 120;
+    s.everProcess = true;
+    advance(120);
+    advance(10);
+    pumpCheck = { modelMl: 120 * K.assistFlow, out_g: +s.checkOut.toFixed(2), weighed_g: Math.round(s.checkOut + 0.5 * gauss()) };
+    note(`pump cup gained ${pumpCheck.weighed_g} g`);
+    advance(20);
+}
 setMode(2); // session A
 advanceUntil(() => s.assistStart !== null, 300);
 const waterAtSteamA = s.mw;
@@ -246,6 +273,7 @@ const truth = {
     constants: K,
     lumpedHeatCapacityJperK: Math.round(K.Cm + K.mw0 * CP_WATER),
     idleLossW: +idleLossW.toFixed(1),
+    pumpCheck,
     runs: truthRuns,
     sessions: truthSessions,
     water_g: { start: K.mw0, steamA: +waterAtSteamA.toFixed(1), afterA: +waterAfterA.toFixed(1), end: +s.mw.toFixed(1) },

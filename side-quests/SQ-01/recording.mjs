@@ -119,3 +119,43 @@ export const median = xs => {
 };
 
 export const f = (v, d = 1) => (v === null || v === undefined || Number.isNaN(v) ? '-' : v.toFixed(d));
+
+export const MODE_BREW = 1;
+
+// The pump check (Q6): the pump-check profile (0.4 ml/s, 2 bar limit, 60 s) run with no
+// portafilter, and what came out of the group weighed. Each "pump cup gained N g" note goes with
+// the last stretch of brew-mode readings with the process running and the pump on that ended in
+// the 3 minutes before the note. scale is grams out per ml the pump model counted.
+export function findPumpChecks(readings, notes) {
+    const checks = [];
+    const running = r => r.m === MODE_BREW && r.pa === 1;
+    for (const n of notes) {
+        const g = /^pump cup gained ([\d.]+) g$/.exec(n.text);
+        if (!g) continue;
+        const grams = Number(g[1]);
+        let end = -1;
+        for (let k = Math.min(n.idx, readings.length) - 1; k >= 0 && n.epoch - readings[k].epoch <= 180000; k--) {
+            if (running(readings[k]) && readings[k].fl > 0) {
+                end = k;
+                break;
+            }
+        }
+        if (end < 0) {
+            checks.push({ note: n, grams, found: false });
+            continue;
+        }
+        let start = end;
+        while (start > 0 && running(readings[start - 1]) && readings[start].epoch - readings[start - 1].epoch <= 2000) start--;
+        // Each reading stands for the time until the next one (the last for the usual 0.5 s).
+        let ml = 0;
+        let maxPr = 0;
+        for (let k = start; k <= end; k++) {
+            const step = k < end ? Math.min((readings[k + 1].epoch - readings[k].epoch) / 1000, 2) : 0.5;
+            ml += readings[k].fl * step;
+            maxPr = Math.max(maxPr, readings[k].pr);
+        }
+        const seconds = (readings[end].epoch - readings[start].epoch) / 1000 + 0.5;
+        checks.push({ note: n, grams, found: true, from: readings[start].time, seconds, modelMl: ml, meanFlow: ml / seconds, maxPr, scale: ml > 0 ? grams / ml : null });
+    }
+    return checks;
+}
