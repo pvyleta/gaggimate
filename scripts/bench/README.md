@@ -32,7 +32,7 @@ $G set targetSteamTemp=145             # any /api/settings field; prints before 
 $G set wifiPassword=@/path/outside/repo/pw.txt   # KEY=@file keeps a secret off the command line
 $G profile save my-profile.json        # also select, delete, favorite, unfavorite
 $G autotune --wattage <heater W>       # PID autotune; heats the boiler for minutes
-$G http GET /api/machine-profiles      # any other HTTP call; `ws '{"tp": "req:..."}' --reply` for the WebSocket
+$G http GET api/machine-profiles       # any other HTTP call; `ws '{"tp": "req:..."}' --reply` for the WebSocket
 ```
 
 Rules (AGENTS.md, Working with the owner):
@@ -46,7 +46,14 @@ Rules (AGENTS.md, Working with the owner):
 - `mode` and `brew start` refuse unless the module reports the machine ready. `brew start` cancels a warning
   confirmation (for example low water) unless given `--ignore-warnings`.
 - Passwords: `settings` and `set` redact them unless `--show-secrets`. Never copy one into the repo or a reply.
-- Host tests: `python -m unittest discover -s scripts/bench -p "test_*.py"` (no machine needed).
+- In Git Bash, write `http` paths without the leading slash (`api/status`): Git Bash turns `/api/status` into a
+  Windows path, which gm.py refuses.
+- Reading the numbers: `temp` already has the `temperatureOffset` setting subtracted, so it is lower than what the
+  controller's own log reports. In standby with no autotune running, `heater_power` keeps the last value the PID
+  computed while the heater is off (`Heater.cpp`, `setpoint <= 0` turns the output off without clearing that value).
+  An autotune also runs in standby and does heat: `state` then reads `autotuning`, and `heater_power` is real.
+- Host tests: `python -m unittest discover -s scripts/bench -p "test_*.py"` (no machine needed). Checked against
+  the machine on 2026-12-08: every reading command, and a shot decoded the same as the web UI's parser.
 
 ## The other tools
 
