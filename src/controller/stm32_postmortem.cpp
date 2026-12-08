@@ -147,11 +147,22 @@ void gm_test_fault_poll() {
     static bool announced = false;
     if (!announced) {
         announced = true;
+#ifdef GM_STM32_TEST_FAULT_EVERY_BOOT
+        gm_log('W', "test", "test-fault build: fault %d in %u ms at every boot", GM_STM32_TEST_FAULT,
+               static_cast<unsigned>(GM_STM32_TEST_FAULT_DELAY_MS));
+#else
         gm_log('W', "test", "test-fault build: fault %d in %u ms unless this boot found a record", GM_STM32_TEST_FAULT,
                static_cast<unsigned>(GM_STM32_TEST_FAULT_DELAY_MS));
+#endif
     }
+#ifdef GM_STM32_TEST_FAULT_EVERY_BOOT
+    // T-32 (SQ-02 stage 3): fault at every boot, record or not, so a slot on trial fails three times and is rejected.
+    if (millis() < GM_STM32_TEST_FAULT_DELAY_MS)
+        return;
+#else
     if (haveRecord || millis() < GM_STM32_TEST_FAULT_DELAY_MS)
         return;
+#endif
 #if GM_STM32_TEST_FAULT == 1
     // A read from 0x60000000, the external-memory region, where the F411 has nothing (no FMC): a precise bus error, which
     // becomes a HardFault because BusFault is not enabled. Expected record: stop=hardfault, pc in this function,
