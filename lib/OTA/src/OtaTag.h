@@ -26,9 +26,10 @@ inline bool isTestSuffix(const char *suffix) {
 // The same for a release: "gaggifree7".
 inline bool isReleaseSuffix(const char *suffix) {
     static const char PREFIX[] = "gaggifree";
-    if (suffix == nullptr || strncmp(suffix, PREFIX, sizeof(PREFIX) - 1) != 0)
+    const size_t prefixLength = strlen(PREFIX);
+    if (suffix == nullptr || strncmp(suffix, PREFIX, prefixLength) != 0)
         return false;
-    const char *number = suffix + sizeof(PREFIX) - 1;
+    const char *number = suffix + prefixLength;
     if (*number < '1' || *number > '9')
         return false;
     while (isDigit(*number))
