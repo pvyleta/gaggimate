@@ -42,6 +42,8 @@ The code map in CONTRIBUTING.md describes upstream's layout and is still accurat
 - `test/test_*`: native host tests (Unity) for the port's logic headers.
 - `scripts/bench/`: `gm.py` (the live machine over Wi-Fi), log readers and other bench tools.
 - `.github/workflows/fork-ci.yml` and `scripts/ci/`: the fork's CI. `ci-gate` is the job that sums it up.
+- The reviewers and the merge gate: `.coderabbit.yaml`, `sonar-project.properties`, `.github/workflows/claude.yml` (the
+  Claude Action, on the owner's `@claude` only), and `scripts/sync_master.sh` (Git workflow).
 
 ## Hard rules
 
@@ -51,12 +53,14 @@ The code map in CONTRIBUTING.md describes upstream's layout and is still accurat
 2. **No hardware or cable changes.** If a step would need one, record it as a blocker in LEDGER.md and do not do it.
 3. **Keep the firmware diff isolated.** Put changes behind build flags (`GM_*`, `GAGGIUINO_V3_STM32`) or in
    `ports/stm32/`, so that the stock envs (`controller`, `display`, `display-headless-8m`) build as they did and upstream
-   merges stay cheap.
+   merges stay cheap. **The stock `controller` binary stays identical to the pull request's base** (CI compares them).
+   If it has to change, label the pull request `stock-binary-changed` and say why in its description.
 4. **The fork is public.** Never commit or repeat the owner's email, Wi-Fi or AP passwords, LAN addresses or other
    private details. The module's `/api/settings` and its first-boot serial log contain passwords in plain text. Keep
    bench logs outside the repo and copy only the findings into LEDGER.md.
-5. **Git remotes.** Never push to `upstream`. Push to `origin` only when the owner asks. Create, move or push tags and
-   releases only when the owner asks.
+5. **Git remotes.** Never push to `upstream`. Agents push their branches to `origin` and open pull requests without
+   asking (LEDGER D-15). **Nobody pushes `master`**: it changes only through merged pull requests. Create, move or push
+   tags and releases only when the owner asks, and flash only when the owner asks.
 6. **Stay in scope.** Do one card or one side-quest stage per session. Record other work you find as a `proposed` card
    at the end of TASKS.md, a new side quest, or an entry in SHELVED.md. Do not do it, and do not let new ideas grow
    inside the existing docs.
@@ -66,6 +70,10 @@ The code map in CONTRIBUTING.md describes upstream's layout and is still accurat
    under `ports/stm32/`, `src/stm32_bootloader/` or `src/controller/stm32_*`), format the whole file. In upstream's
    files, format only the lines you changed. Leave files you are not otherwise changing as they are, and leave
    `src/display/ui/` and `src/display/drivers/` out (generated and vendor code). How: see Commands.
+9. **Comments stand on their own.** A comment you add or change explains why in its own words. It may point at a
+   document only by path, such as `docs/fork/STM32-PORT.md` section 13, never by a bare ID (`L-`, `T-`, `R-`, `D-`,
+   `Q-`, `SQ-` and a number). Until the fork's docs have moved to `docs/fork/`, use their current path. Many older
+   comments carry bare IDs: do not copy the habit.
 
 ## Commands
 
@@ -79,8 +87,8 @@ python -m platformio run -e controller                   # stock controller, mus
 python -m platformio test -e native -i test_ota_loadtest # host tests; test_ota_loadtest needs POSIX sockets
 ```
 
-- After any firmware change, build all three envs. The stock `controller` must match a clean build of the same commit.
-  Its size changes with the length of the version stamp, and HANDOVER section 2 has the latest figures.
+- After any firmware change, build all three envs. The stock `controller` must stay identical to the base (hard rule
+  3). Its size changes with the length of the version stamp, and HANDOVER section 2 has the latest figures.
 - `scripts/ci/compare_images.sh <base-ref> [env...]` (Git Bash, committed changes only) shows whether the images differ
   from another commit's: it builds both at one path with a pinned version and build time. It takes several minutes.
 - Run `scripts/build_webui.sh` (Git Bash) before building a display env. Without it the module serves an empty web UI.
@@ -168,17 +176,49 @@ for one only for what the PC cannot reach (SQ-07).
 
 ## Git workflow
 
-- `master` on the fork is the working branch (LEDGER D-13). Older notes that name `stm32-blackpill-spike` mean
-  `master`.
-- Agent sessions often run in a worktree under `.claude/worktrees/`, cut from `master`. Check
-  `git log --oneline HEAD..master` first. If it lists commits, run `git merge --ff-only master`.
-- Commit messages are conventional, with the card ID: `feat(stm32): ... (T-NN)`, `fix(controller): ...`,
-  `docs: ...`. Make one commit per card.
-- **When the owner asks you to commit, landing the commit on `master` is part of the request.** Commit on your branch.
-  Then, if `git -C <main checkout> status` is clean, run `git -C <main checkout> merge --ff-only <your branch>`. Do
-  not ask a second time. The exception is a branch the owner said to keep separate, such as `sq-01-steam-refill`.
+`master` on the fork is the working branch (LEDGER D-13), and **it changes only through pull requests** (D-15, in
+force since 2026-12-08). A ruleset on it requires a pull request, the checks `ci-gate`, CodeRabbit, SonarQube Cloud
+(`SonarCloud Code Analysis`) and `CodeQL`, CodeRabbit's approval and every conversation resolved, and refuses force
+pushes and deletion. The local `master` only ever fast-forwards to `origin/master`. Older notes that name
+`stm32-blackpill-spike` mean `master`.
+
+**At the start of a session** run `bash scripts/sync_master.sh` (Claude Code runs it through a hook). It fast-forwards
+the main checkout and a new session worktree to `origin/master`, and warns about commits that exist only on the local
+`master`.
+
+**Every change goes this way, docs included.** Asking the owner to commit includes all of it:
+
+1. Work on a branch cut from `origin/master`: `sq06/t-NN-short-name` for SQ-06's cards, otherwise `t-NN-short-name`,
+   `fix/...` or `docs/...`.
+2. Commit. Messages are conventional, with the card ID: `feat(stm32): ... (T-NN)`, `fix(controller): ...`, `docs: ...`.
+3. Push the branch (`git push -u origin <branch>`) and open the pull request:
+   `gh pr create -R pvyleta/gaggimate --base master --title "..." --body-file <file>`. The body follows
+   `.github/pull_request_template.md`, and the title becomes the squash commit's message. One card is one pull request.
+4. Turn auto-merge on: `gh pr merge <number> -R pvyleta/gaggimate --auto --squash`. GitHub merges once everything is
+   green. **Never merge past the gate** (`gh pr merge --admin`, or the owner's bypass): that is for the owner.
+5. Fix or answer every review comment and every failed check, then resolve the thread. If a suggestion would weaken a
+   safety path, decline it in the thread with the reason. `@coderabbitai review` asks for a review that did not start.
+   Never write `@claude` in a comment: from the owner's account it starts the Claude Action.
+6. After the merge, if the main checkout is clean: `git -C <main checkout> fetch origin`, then
+   `git -C <main checkout> merge --ff-only origin/master`. GitHub deletes the branch. A squash merge makes a new commit,
+   so cut the next branch from `origin/master`, not from the old one.
+
+The exception is a branch the owner said to keep separate, such as `sq-01-steam-refill`: push it, open no pull request.
+
+**A commit on the local `master`** (a session that still followed the old flow):
+
+1. `git -C <main checkout> fetch origin`, then `git -C <main checkout> log --oneline origin/master..master` lists them.
+2. Put them on a branch and push it: `git -C <main checkout> branch <name> master`, then
+   `git -C <main checkout> push -u origin <name>`. Open its pull request as in steps 3 to 5.
+3. Only once the branch is on `origin`, move the local `master` back: with the main checkout on `master` and clean,
+   `git -C <main checkout> reset --keep origin/master`. Never `reset --hard`.
+
+**Also:**
+
 - Other sessions may be working in the main checkout. Stage only your own hunks. Never use a bare `git stash`.
-- Take upstream changes with `git fetch upstream` and `git merge upstream/master`. Never rebase the pushed `master`.
+- Take upstream changes with `git fetch upstream` and `git merge upstream/master` on a branch. Its pull request must
+  land as a **merge commit**: a squash would drop upstream's history from `master`. The repository allows only squash
+  merges, so ask the owner before you open it. Never rebase `master`.
 - After an upstream merge, run `python -m platformio test -e native -f test_frozen_link` before anything is flashed. A
   failure means the merged module may no longer talk to the bootloader already on the BlackPill. Do not just update the
   test's bytes: tell the owner, and follow the choice in the test's header (STM32-PORT.md 13.11).
