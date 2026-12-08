@@ -1,12 +1,14 @@
 # OpenOCD script: watch the Gaggiuino PCB v3's four load outputs over SWD without halting the core, and print every
-# change for 45 s. PA15 heater (J9 SSR1), PA8 SSR2, PA1 pump, PC13 valve; all switch on when high. "mode" is the pin's
+# change for 45 s (DURATION_S). PA15 heater (J9 SSR1), PA8 SSR2, PA1 pump, PC13 valve; all switch on when high. "mode" is the pin's
 # MODER field: 1 = output (driven by the firmware or the fail-safe), 0 = input and 2 = alternate (reset state; PA15 resets
 # to JTDI). A pin that drops to 0 while still mode 1 was driven off by the firmware, not by a reset.
 #
-# Set RESET_FIRST to 1 to restart the controller (`reset run`) before watching, as the T-20 bench check did.
+# Set RESET_FIRST to 1 to restart the controller (`reset run`) before watching, as the T-20 bench check did. Set DURATION_S to
+# watch longer than 45 s (T-32 watched whole updates and trials).
 #   openocd -s <openocd scripts> -f interface/stlink.cfg -c "transport select swd" -f target/stm32f4x.cfg \
 #           -c "set RESET_FIRST 0" -f scripts/bench/outputs_poll.tcl
 if {![info exists RESET_FIRST]} { set RESET_FIRST 0 }
+if {![info exists DURATION_S]} { set DURATION_S 45 }
 init
 if {$RESET_FIRST} {
     reset run
@@ -15,7 +17,7 @@ if {$RESET_FIRST} {
 set prev ""
 set t0 [ms]
 set n 0
-while {[expr {[ms] - $t0}] < 45000} {
+while {[expr {[ms] - $t0}] < $DURATION_S * 1000} {
     if {[catch {
         set oa [lindex [read_memory 0x40020014 32 1] 0]
         set ma [lindex [read_memory 0x40020000 32 1] 0]

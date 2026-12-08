@@ -5,10 +5,15 @@ pulses RTS once (EN low with IO0 high: a normal reboot) so the boot log, which p
 password on a first start, is captured. Reopens without resetting after the port is lost. Each line gets the PC's
 wall-clock time.
 
+To hold the board in reset while the reader keeps the port (esp_hold_reset.py cannot open a port that is being read),
+write `reset <seconds>` to `<logfile>.cmd`: the reader holds EN low that long, lets the board boot and deletes the file.
+`reset 0` is a plain reboot. T-32 used it to stop the module mid-transfer.
+
 Usage: python scripts/bench/esp_log.py <port> <logfile> [--no-reset] [--baud 115200]
 """
 import argparse
 import datetime
+import os
 import time
 
 import serial
@@ -16,6 +21,22 @@ import serial
 
 def stamp():
     return datetime.datetime.now().strftime("%H:%M:%S.%f")[:-3]
+
+
+def read_command(path):
+    """The seconds of a pending `reset <seconds>` command, or None. The file is deleted once read."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            words = f.read().split()
+        os.remove(path)
+    except OSError:
+        return None
+    if len(words) == 2 and words[0] == "reset":
+        try:
+            return float(words[1])
+        except ValueError:
+            pass
+    return None
 
 
 def main():
@@ -43,6 +64,13 @@ def main():
                 reset_pending = False
             buf = b""
             while True:
+                hold = read_command(args.logfile + ".cmd")
+                if hold is not None:
+                    s.rts = True
+                    out.write(f"{stamp()} ## held in reset for {hold:g} s\n")
+                    time.sleep(max(hold, 0.1))
+                    s.rts = False
+                    out.write(f"{stamp()} ## released\n")
                 chunk = s.read(4096)
                 if chunk:
                     buf += chunk
