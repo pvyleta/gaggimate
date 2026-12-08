@@ -148,9 +148,9 @@ protocol: one card per session. The owner's focus now is maintenance (2026-12-07
    after `scripts/build_controller_images.sh` (RELEASES.md section 1). The ST-Link is for recovery and for the bootloader
    only. Open from the bench: one follow-up note went missing once (not reproduced). **T-34 (SQ-05 stage 1) is done
    (2026-12-08, L-177, dry runs only):** `scripts/release_fork.sh` publishes a release or the `nightly` pre-release with the
-   controller inside the module image; next is SQ-05 stage 2, when the owner asks for the first tag. **T-35** (L-173, STM32-PORT.md 13.18, built and host-tested) makes the module update the controller before
-   it applies the startup mode, and the rejection note count every crash. Its bench is deferred by the owner until SQ-05
-   stage 2 (the first release installed over Wi-Fi); the release on the machine has it, seen by log on mains (L-180). T-37 (proposed) stops the follow-up
+   controller inside the module image; SQ-05 stage 2 followed the same day (L-179). **T-35** (L-173, STM32-PORT.md 13.18, built and host-tested) makes the module update the controller before
+   it applies the startup mode, and the rejection note count every crash. The release on the machine has it, and the update
+   before Brew was seen by log on mains (L-180); the outputs over SWD and the crash-loop note are still unchecked. T-37 (proposed) stops the follow-up
    from keeping a waiting bootloader in update mode.
 4. **Controller log over Wi-Fi** ([SQ-03](side-quests/SQ-03-controller-log-over-wifi.md)) works on the machine since
    2026-12-07 (stage 2, L-167): read it with `scripts/bench/remote_log.py <log>` or `GET http://gaggimate.local/api/controller/log`,
