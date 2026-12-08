@@ -471,10 +471,11 @@ class Machine:
                 return response.status, response.headers, response.read()
         except urllib.error.HTTPError as e:
             return e.code, e.headers, e.read()
+        # Before HTTPException, its base: a path http.client refuses (one with a space) never reached the machine.
+        except (http.client.InvalidURL, ValueError) as e:
+            raise GmError(f"bad request path {path!r}: {e}") from None
         except (urllib.error.URLError, http.client.HTTPException, OSError) as e:
             raise GmError(f"{self.host} did not answer {method} {path}: {e}", EXIT_UNREACHABLE) from None
-        except ValueError as e:  # a path urllib refuses, such as one with spaces
-            raise GmError(f"bad request path {path!r}: {e}") from None
 
     def http_json(self, method, path, form=None):
         status, _headers, body = self.http(method, path, form)

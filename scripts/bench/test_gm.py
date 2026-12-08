@@ -213,6 +213,15 @@ class PathTests(unittest.TestCase):
         with self.assertRaises(gm.GmError):
             gm.request_path(r"C:\Program Files\Git\api\status")
 
+    def test_refused_path_is_not_unreachable(self):
+        # http.client refuses the space before it opens a connection, so no machine is needed.
+        m = gm.Machine("test.invalid")
+        m._address = "127.0.0.1"
+        with self.assertRaises(gm.GmError) as caught:
+            m.http("GET", "/api/bad path")
+        self.assertEqual(caught.exception.status, gm.EXIT_FAIL)
+        self.assertIn("bad request path", str(caught.exception))
+
 
 class FakeSocket:
     """Stands in for websocket-client: queued messages come back from recv; replies are produced by a callback."""
