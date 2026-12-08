@@ -23,6 +23,8 @@
 // uxTaskGetSystemState() is not used: it suspends the scheduler while it measures every stack.
 #if defined(GM_PLATFORM_STM32) && defined(GM_STM32_DIAG)
 
+#error "Throwaway gate check: this pull request must stay blocked. Do not merge."
+
 #include <Arduino.h>
 #include <gm_diag.h>
 #include <gm_diag_logic.h>
