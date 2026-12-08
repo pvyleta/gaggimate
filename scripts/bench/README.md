@@ -49,8 +49,9 @@ Rules (AGENTS.md, Working with the owner):
 - In Git Bash, write `http` paths without the leading slash (`api/status`): Git Bash turns `/api/status` into a
   Windows path, which gm.py refuses.
 - Reading the numbers: `temp` already has the `temperatureOffset` setting subtracted, so it is lower than what the
-  controller's own log reports. In standby `heater_power` keeps the last value the PID computed, while the heater
-  is off (`Heater.cpp`, `setpoint <= 0` turns the output off without clearing that value).
+  controller's own log reports. In standby with no autotune running, `heater_power` keeps the last value the PID
+  computed while the heater is off (`Heater.cpp`, `setpoint <= 0` turns the output off without clearing that value).
+  An autotune also runs in standby and does heat: `state` then reads `autotuning`, and `heater_power` is real.
 - Host tests: `python -m unittest discover -s scripts/bench -p "test_*.py"` (no machine needed). Checked against
   the machine on 2026-12-08: every reading command, and a shot decoded the same as the web UI's parser.
 
