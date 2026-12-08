@@ -177,9 +177,10 @@ for one only for what the PC cannot reach (SQ-07).
 ## Git workflow
 
 `master` on the fork is the working branch (LEDGER D-13), and **it changes only through pull requests** (D-15, in
-force since 2026-12-08). A ruleset on it requires a pull request, the checks `ci-gate`, CodeRabbit, SonarQube Cloud
-(`SonarCloud Code Analysis`) and `CodeQL`, CodeRabbit's approval and every conversation resolved, and refuses force
-pushes and deletion. The local `master` only ever fast-forwards to `origin/master`. Older notes that name
+force since 2026-12-08). A ruleset on it requires a pull request, the checks `ci-gate`, `CodeRabbit`,
+`SonarCloud Code Analysis` and `CodeQL`, one approving review and every conversation resolved, and refuses force pushes
+and deletion. In practice the approval is CodeRabbit's: agents open pull requests from the owner's account, and nobody
+can approve their own. The local `master` only ever fast-forwards to `origin/master`. Older notes that name
 `stm32-blackpill-spike` mean `master`.
 
 **At the start of a session** run `bash scripts/sync_master.sh` (Claude Code runs it through a hook). It fast-forwards
@@ -201,9 +202,10 @@ the main checkout and a new session worktree to `origin/master`, and warns about
 5. Fix or answer every review comment and every failed check, then resolve the thread. If a suggestion would weaken a
    safety path, decline it in the thread with the reason. `@coderabbitai review` asks for a review that did not start.
    Never write `@claude` in a comment: from the owner's account it starts the Claude Action.
-6. After the merge, if the main checkout is clean: `git -C <main checkout> fetch origin`, then
-   `git -C <main checkout> merge --ff-only origin/master`. GitHub deletes the branch. A squash merge makes a new commit,
-   so cut the next branch from `origin/master`, not from the old one.
+6. After the merge, bring the local `master` up: `git -C <main checkout> fetch origin`, then, if the main checkout is
+   on `master` and clean, `git -C <main checkout> merge --ff-only origin/master`. If it is on another branch, leave it
+   there (another session may be using it): `git -C <main checkout> fetch origin master:master` moves `master` alone.
+   GitHub deletes the merged branch. A squash merge makes a new commit, so cut the next branch from `origin/master`.
 
 The exception is a branch the owner said to keep separate, such as `sq-01-steam-refill`: push it, open no pull request.
 
@@ -212,8 +214,10 @@ The exception is a branch the owner said to keep separate, such as `sq-01-steam-
 1. `git -C <main checkout> fetch origin`, then `git -C <main checkout> log --oneline origin/master..master` lists them.
 2. Put them on a branch and push it: `git -C <main checkout> branch <name> master`, then
    `git -C <main checkout> push -u origin <name>`. Open its pull request as in steps 3 to 5.
-3. Only once the branch is on `origin`, move the local `master` back: with the main checkout on `master` and clean,
-   `git -C <main checkout> reset --keep origin/master`. Never `reset --hard`.
+3. Only once the branch is on `origin`, move the local `master` back. Check first that
+   `git -C <main checkout> rev-parse master origin/<name>` prints the same commit twice (nobody added one since), and that
+   the main checkout is on `master` and clean. Then `git -C <main checkout> reset --keep origin/master`. Never
+   `reset --hard`.
 
 **Also:**
 

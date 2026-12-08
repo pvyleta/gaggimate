@@ -27,7 +27,6 @@ fi
 top=$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null) || exit 0
 common=$(git -C "$top" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0
 main=${common%/.git}
-shopt -s nocasematch # Windows paths: the drive letter's case varies between sources
 
 if ! timeout 30 git -C "$top" fetch --quiet --no-tags origin master 2>/dev/null; then
     say "could not fetch origin/master (offline?), so master may be stale"
@@ -35,22 +34,28 @@ if ! timeout 30 git -C "$top" fetch --quiet --no-tags origin master 2>/dev/null;
 fi
 git -C "$top" rev-parse --verify --quiet origin/master >/dev/null || exit 0
 
-# The main checkout: only while it is on master, has nothing of its own and is clean.
-if [[ "$(git -C "$main" symbolic-ref --quiet --short HEAD 2>/dev/null)" == master ]]; then
-    ahead=$(git -C "$main" rev-list --count origin/master..master 2>/dev/null || echo 0)
-    if ((ahead > 0)); then
-        say "WARNING: the local master has $ahead commit(s) that origin/master lacks. They have to go through a pull"
-        say "request first: AGENTS.md, Git workflow, 'A commit on the local master'."
-    elif [[ -n "$(git -C "$main" status --porcelain)" ]]; then
-        say "the main checkout has uncommitted changes, so it was not updated"
-    else
-        git -C "$main" merge --quiet --ff-only origin/master || say "could not fast-forward the main checkout"
-    fi
+# The local master: never moved while it has commits of its own. In the main checkout it moves with a clean tree only.
+ahead=$(git -C "$main" rev-list --count origin/master..master 2>/dev/null || echo 0)
+if ((ahead > 0)); then
+    say "WARNING: the local master has $ahead commit(s) that origin/master lacks. They have to go through a pull"
+    say "request first: AGENTS.md, Git workflow, 'A commit on the local master'."
+elif [[ "$(git -C "$main" symbolic-ref --quiet --short HEAD 2>/dev/null)" != master ]]; then
+    # Another branch is checked out there, so move master alone. git refuses if a worktree has master checked out.
+    git -C "$main" fetch --quiet . refs/remotes/origin/master:refs/heads/master 2>/dev/null ||
+        say "could not move the local master"
+elif [[ -n "$(git -C "$main" status --porcelain)" ]]; then
+    say "the main checkout has uncommitted changes, so it was not updated"
+else
+    git -C "$main" merge --quiet --ff-only origin/master || say "could not fast-forward the main checkout"
 fi
 
 # A session worktree is cut from the local master. Move it up too while it has no work of its own. Other worktrees (the
 # shelved branches) are left alone.
-if [[ "$top" == "$main"/.claude/worktrees/* ]]; then
+shopt -s nocasematch # Windows paths: the drive letter's case varies between sources
+in_session_worktree=false
+if [[ "$top" == "$main"/.claude/worktrees/* ]]; then in_session_worktree=true; fi
+shopt -u nocasematch
+if $in_session_worktree; then
     if [[ -z "$(git -C "$top" status --porcelain)" ]] && git -C "$top" merge-base --is-ancestor HEAD origin/master; then
         git -C "$top" merge --quiet --ff-only origin/master || say "could not fast-forward this worktree"
     else

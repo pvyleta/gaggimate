@@ -1,7 +1,8 @@
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
 #
-# CodeRabbit on the fork. Its check and its approval are required to merge into master, so a change to this file can
-# weaken the merge gate: review it as such.
+# CodeRabbit on the fork. Merging into master requires its check and one approving review, which for a pull request
+# from the owner's account only CodeRabbit gives. A change to this file can therefore weaken the merge gate: review it
+# as such.
 language: en-US
 
 reviews:

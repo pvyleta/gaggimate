@@ -549,9 +549,9 @@ all touch the STM32 start-up code: run them one after another.
   1. `git fetch upstream master` (shallow clone: no tags; builds are named by commit, D-14). List the upstream commits and the files they touch,
      and flag those in the 23 files (`git diff --diff-filter=M --name-only master...HEAD`) and in
      `lib/GaggiMateController`, `lib/NanoPbComm` and `src/controller`.
-  2. Merge, do not rebase: the branch is public. Move `master` to the new upstream commit first.
-     Since T-39 `master` takes only pull requests and the repository allows only squash merges, which would drop
-     upstream's history. The runbook has to say how the merge lands as a merge commit (AGENTS.md, Git workflow).
+  2. Merge, do not rebase: the branch is public. Merge on a branch cut from `origin/master`. Since T-39 `master` takes
+     only pull requests and the repository allows only squash merges, which would drop upstream's history. The runbook
+     has to say how that pull request lands as a merge commit (AGENTS.md, Git workflow).
   3. Review for the STM32 port in particular: ESP32-only calls new to controller code (the STM32 build fails, or worse,
      links a stub), new controller source files (`scripts/stm32_sources.py`), new tasks (stack size, task watchdog mark,
      `[diag]` entry), timing changes in `Heater`, `DimmedPump`, `ADSAdc`, `Max31855Thermocouple`, and any change to the
@@ -1039,8 +1039,9 @@ T-39 builds, not through the local ff-only merge.
        never merged. Record CodeRabbit's and SonarQube Cloud's baseline numbers in SQ-06's log.
 - **Done when:** everything above holds; HANDOVER section 2 says how changes land; LEDGER D-15 says the change is in
   force.
-- **Progress (2026-12-08):** steps 1 to 7 are in [PR 3](https://github.com/pvyleta/gaggimate/pull/3), and the owner did O1
-  to O3. Remaining: the ruleset, step 8, and the dated result line, which follow in a second pull request.
+- **Progress (2026-12-08):** steps 1 to 7 are in [PR 3](https://github.com/pvyleta/gaggimate/pull/3), the owner did O1 to
+  O3, and the ruleset was turned on before that pull request merged. Remaining: step 8 and the dated result line, which
+  follow in a second pull request.
 
 ### T-40 Move the fork's docs to docs/fork/ (SQ-06 stage 1)
 
