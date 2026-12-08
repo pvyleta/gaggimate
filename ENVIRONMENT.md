@@ -37,7 +37,7 @@ both.
 | Tool | Known-good version (2026-12-08) | Install | Notes |
 |---|---|---|---|
 | Git for Windows (Git Bash) | 2.55.0 | its installer | `core.autocrlf=true` (system config); see 2.8 |
-| GitHub CLI `gh` | 2.103.3 | its installer | `gh auth login` (HTTPS, keyring). Token scopes `repo`, `read:org`, `gist` were enough for everything so far, workflow files and rulesets included. Always pass `-R pvyleta/gaggimate`: `gh` can pick upstream. |
+| GitHub CLI `gh` | 2.103.3 | its installer | `gh auth login` (HTTPS, keyring). Its token scopes `repo`, `read:org`, `gist` were enough for every `gh` call so far, repository settings and rulesets included. `git push` does not use that token: it goes through Git Credential Manager (Git for Windows' default helper), whose sign-in also pushes workflow files. If git uses `gh`'s token instead (`gh auth setup-git`), add the `workflow` scope (`gh auth refresh -s workflow`), or pushes that change `.github/workflows/` are refused. Always pass `-R pvyleta/gaggimate`: `gh` can pick upstream. |
 | Python | 3.13.14, Microsoft Store | Microsoft Store | see 2.2 |
 | Node.js, npm | 26.13.1, 11.20.0 | its installer | CI uses `.nvmrc` (`lts/krypton`, Node 24). Node 26 also works. |
 | WinLibs GCC (MinGW-w64, UCRT) | GCC 16.2.0, ccache 4.14.2 | `winget install BrechtSanders.WinLibs.POSIX.UCRT` | 2.3 |
@@ -208,7 +208,8 @@ long apt run can take over 30 s.
 - A public fork of `jniebuhr/gaggimate`, made with `gh repo fork`. Clone it shallow, out of OneDrive:
   `git clone --depth 1 https://github.com/pvyleta/gaggimate.git`, then
   `git remote add upstream https://github.com/jniebuhr/gaggimate.git`. Never unshallow it: the full history is about
-  955 MB. The clone fetches only `master`; fetch another branch by name.
+  955 MB. The clone fetches only `master`. Fetch another branch with an explicit refspec, or no `origin/<name>` is made:
+  `git fetch origin +refs/heads/<name>:refs/remotes/origin/<name>`.
 - `scripts/ci/check_format.sh` (through `fork_files.sh`) needs the commit where the fork last took upstream's code
   (`459b16f`, 2026-11-23, branch `upstream-base`) in both histories. Deepen both to just before it:
   `git fetch --shallow-since=2026-11-20 origin master`, then `git fetch --shallow-since=2026-11-20 upstream master`.
@@ -330,7 +331,8 @@ allows one for that pull request and switches it off again (AGENTS.md, Git workf
 4. Optional: the ccache hook and its two environment variables (2.7). The hook is not in the repo yet (T-59). Until it
    is, skip this step: do not set `PLATFORMIO_EXTRA_SCRIPTS` without the hook file in place.
 5. The ST-Link's WinUSB driver with Zadig (2.6).
-6. In the background, from Git Bash with `PYTHONUTF8=1`: `bash scripts/build_webui.sh`,
+6. From Git Bash with `PYTHONUTF8=1`, one after another in this order (one background job is fine, parallel runs are
+   not: the module needs the first two, and one PlatformIO run per tree at a time): `bash scripts/build_webui.sh`,
    `bash scripts/build_controller_images.sh`, the three envs in AGENTS.md, Commands, and
    `python -m platformio test -e native -i test_ota_loadtest`.
 7. WSL2: `wsl --install`, then `bash scripts/sim.sh setup` and `bash scripts/sim.sh stm32 setup` (3).
