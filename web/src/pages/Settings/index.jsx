@@ -424,10 +424,8 @@ export function Settings() {
         if (!restart && data.machineHardwareApplyPending) data = await waitForMachineHardware();
 
         // An autotune finished while the save was out, and the response may be from before it or after it. Only a new read
-        // says which gains the module holds now.
-        if (autotunedRef.current !== autotunedBefore) {
-          data = await requestSettings().catch(() => data);
-        }
+        // says which gains the module holds now. If it fails, the response is not applied: the page keeps the result.
+        if (autotunedRef.current !== autotunedBefore) data = await requestSettings();
 
         const splitPid = data.pid ? splitPidString(data.pid) : null;
         const buttonFields = data.buttonBehavior ? splitButtons(data.buttonBehavior) : {};
