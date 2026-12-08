@@ -99,7 +99,7 @@ As of 2026-12-07.
 | T-55 | Refuse an update while a process runs, and go to standby first (SQ-05 Q4, Q6) | agent | none | proposed (2026-12-08) |
 | T-56 | Roll back a module image that does not come up healthy (SQ-05 Q5) | agent, owner at the machine for the bench | T-34 | proposed (2026-12-08) |
 | T-57 | Why the module restarted three times after the first on-mains start of `v1.10.0-gaggifree1` | agent, owner at the machine | none | proposed (2026-12-08, L-180) |
-| T-60 | Test builds as pre-releases, installed by agents over Wi-Fi; no nightly (D-19) | agent | T-34 | open (2026-12-08): merged code; first install on the machine pending |
+| T-60 | Test builds as pre-releases, installed by agents over Wi-Fi; no nightly (D-19) | agent | T-34 | open (2026-12-08): code in its pull request; first install on the machine pending |
 
 T-01, T-02, T-04, T-09 and T-10 touch different files and can run in parallel. T-04 to T-07
 all touch the STM32 start-up code: run them one after another.
@@ -1354,7 +1354,7 @@ T-39 builds, not through the local ff-only merge.
 
 - **Why:** the owner, 2026-12-08 (D-19): drop the fork's nightly, publish test builds named after upstream's version and the
   commit, as pre-releases if possible, and have agents install them without the owner pressing anything.
-- **Done (2026-12-08, L-184; built and host-tested, nothing published or installed):** `GM_OTA_INSTALL_TAG` in the module,
+- **Done (2026-12-08, L-184; built, host- and sim-tested, nothing published or installed):** `GM_OTA_INSTALL_TAG` in the module,
   `release_fork.sh --test`, `gm.py update`, the nightly mode removed, AGENTS.md hard rule 5, PLAN section 3 rule 4 and
   RELEASES.md. Numbers T-58, T-59, L-183 and D-18 were held by other open pull requests.
 - **Left (needs the owner's yes for the one release):**

@@ -1047,7 +1047,7 @@ def ota_info(m, accept=lambda info: True, timeout=None):
     deadline = time.monotonic() + (timeout or m.timeout)
     while (remaining := deadline - time.monotonic()) > 0:
         message = m.receive(remaining)
-        if message and message.get("tp") == "res:ota-settings" and message.get("displayVersion") and accept(message):
+        if message and message.get("tp") == "res:ota-settings" and "displayVersion" in message and accept(message):
             return message
     raise GmError("the module sent no matching res:ota-settings in time")
 
