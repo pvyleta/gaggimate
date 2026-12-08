@@ -209,6 +209,11 @@ long apt run can take over 30 s.
   `git clone --depth 1 https://github.com/pvyleta/gaggimate.git`, then
   `git remote add upstream https://github.com/jniebuhr/gaggimate.git`. Never unshallow it: the full history is about
   955 MB. The clone fetches only `master`; fetch another branch by name.
+- `scripts/ci/check_format.sh` (through `fork_files.sh`) needs the commit where the fork last took upstream's code
+  (`459b16f`, 2026-11-23, branch `upstream-base`) in both histories. Deepen both to just before it:
+  `git fetch --shallow-since=2026-11-20 origin master`, then `git fetch --shallow-since=2026-11-20 upstream master`.
+  On a fresh clone that is under 100 commits; `git merge-base HEAD upstream/master` then prints `459b16f...` (checked
+  2026-12-08). Any date before that commit works, also after a later upstream merge.
 - Commits use a repo-local `user.name` and `user.email`, the email being the account's GitHub noreply address.
 - `.git/info/exclude` in the main checkout lists `.worktrees/`, `.claude/worktrees/` and `.claude/settings.local.json`.
 - Settings, read on 2026-12-08: squash merges only, auto-merge allowed, branches deleted on merge, the squash commit
