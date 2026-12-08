@@ -6,6 +6,8 @@
 // The rules, as 13.6 sets them:
 // - BEGIN erases nothing. A BEGIN with the size and MD5 of the transfer under way is a duplicate: answered OK, nothing lost,
 //   and the next DATA gets BAD_OFFSET with the offset to go on from. Any other BEGIN starts again from offset 0.
+// - BEGIN is refused while the free slot holds the only confirmed image (gm_slots::lastConfirmed()), so a failed transfer or
+//   a rejected trial never leaves the board with nothing confirmed to start. The bootloader then leaves, as after an ABORT.
 // - The first DATA (offset 0, the vector table) is checked before anything is erased: a build for the other slot is refused.
 // - Each sector is erased when the first chunk that reaches it arrives, the slot's first sector (the header) first, so the
 //   slot is invalid from the first erase on. A repeated chunk is acknowledged again, as upstream's receiver does.
@@ -119,6 +121,14 @@ template <class Flash> class Receiver {
         const uint8_t *md5 = request + 5;
         if (active_ && size == size_ && ota::sameMd5(md5, md5_))
             return respond(out, ota::CMD_BEGIN, ota::STATUS_OK, written_); // a duplicate: carry on (13.6 step 2)
+        if (gs::lastConfirmed(states_, free_)) {
+            // The newest image runs on trial and the free slot holds the only confirmed one. The module switches back to that
+            // one with ACTIVATE first; then the trial's slot is free and nothing confirmed is lost. A sender that does not
+            // know this refusal sends no ABORT, so the bootloader leaves at once and the trial starts again.
+            active_ = false;
+            after_ = After::Reset;
+            return respond(out, ota::CMD_BEGIN, ota::STATUS_BEGIN_FAILED, ota::REASON_LAST_CONFIRMED);
+        }
         if (size == 0 || size > gs::imageRoom(free_)) {
             active_ = false;
             return respond(out, ota::CMD_BEGIN, ota::STATUS_BEGIN_FAILED, ota::REASON_SIZE);

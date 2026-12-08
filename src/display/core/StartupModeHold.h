@@ -12,15 +12,29 @@
 // Standby, the mode Controller::setup() starts in, with heater setpoint 0. Pure, no Arduino: test/test_startup_mode_hold.
 //
 // - Only a mode other than Standby is held, and only while the check runs.
-// - The check deciding releases it. So does LIMIT_MS after the first hold, so that a stuck check never keeps the machine
-//   cold; past the limit the check waits for Standby, as before T-35.
-// - Any other change to a mode other than Standby (the owner pressing Brew, a plugin) drops the held mode: that choice wins.
-// - The caller drops it too on a link loss that the update did not cause, a controller error and an autotune start. Before
-//   T-35 each of these left the machine in Standby after the startup mode, so that is where it stays.
+// - The check deciding releases it. So does LIMIT_MS after the first hold while the check has not started an install, so
+//   that a stuck check never keeps the machine cold; past the limit the check waits for Standby, as it did without the hold.
+// - Once the install has started (ACTIVATE or BEGIN sent), the time limit no longer releases the mode: the controller resets
+//   and is written meanwhile, and switching it to Brew then would apply that mode to whichever build answers first. The
+//   install always ends: the transfer gives up after its retries, and the follow-up stops asking 5 minutes after it, so a
+//   controller that never comes back keeps the machine in Standby for at most that long.
+// - Any other change of mode drops the held mode: the owner pressing Brew, Steam or Standby, a plugin, the standby timeout.
+//   The one exception is the Standby that the module's disconnect path sets when the install's own reset drops the link: the
+//   caller reports that link loss with linkLost() first, and the Standby after it keeps the hold.
+// - The caller drops it too on a link loss outside the install, a controller error and an autotune start. Without the hold
+//   each of these left the machine in Standby after the startup mode, so that is where it stays.
+// - cancels() counts the drops and the owner's Standby, so that the caller can tell whether one came between poll() handing
+//   out the mode and the switch to it.
 class StartupModeHold {
   public:
     static constexpr uint32_t LIMIT_MS = 60000;
     static constexpr int NONE = -1;
+
+    enum class Stage : uint8_t {
+        Checking,   // the check runs and has sent nothing that changes the controller
+        Installing, // ACTIVATE or BEGIN sent: until an application answers again
+        Decided,
+    };
 
     // The module would switch to `mode` on its own. True if the mode is held: the caller must not apply it now.
     bool request(int mode, bool checking, uint32_t now) {
@@ -32,22 +46,31 @@ class StartupModeHold {
         return true;
     }
 
+    // The link dropped while the install runs: the Standby that the disconnect path sets next is not the owner's.
+    void linkLost() { automaticStandby = true; }
+
     // Every mode change, as Controller::setMode() announces it ("controller:mode:change"), the release's own included.
     void onModeChange(int mode) {
-        if (mode != MODE_STANDBY)
-            pending = NONE;
+        const bool expected = mode == MODE_STANDBY && automaticStandby;
+        automaticStandby = false;
+        if (expected)
+            return;
+        if (mode == MODE_STANDBY)
+            ++cancelCount;
+        pending = NONE;
     }
 
     // True if a mode was held.
     bool drop() {
         const bool held = pending != NONE;
         pending = NONE;
+        ++cancelCount;
         return held;
     }
 
     // Polled. The mode to switch to now, or NONE.
-    int poll(bool checking, uint32_t now) {
-        if (pending == NONE || (checking && now - since < LIMIT_MS))
+    int poll(Stage stage, uint32_t now) {
+        if (pending == NONE || stage == Stage::Installing || (stage == Stage::Checking && now - since < LIMIT_MS))
             return NONE;
         const int mode = pending;
         pending = NONE;
@@ -55,10 +78,13 @@ class StartupModeHold {
     }
 
     bool holding() const { return pending != NONE; }
+    uint32_t cancels() const { return cancelCount; }
 
   private:
     int pending = NONE;
     uint32_t since = 0;
+    bool automaticStandby = false;
+    uint32_t cancelCount = 0;
 };
 
 #endif // STARTUP_MODE_HOLD_H

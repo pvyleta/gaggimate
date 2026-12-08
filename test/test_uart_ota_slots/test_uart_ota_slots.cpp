@@ -322,6 +322,76 @@ void test_plan_uses_the_build_for_each_slot() {
     TEST_ASSERT_EQUAL_UINT8(1, plan.slot);
 }
 
+void test_plan_reverts_before_erasing_the_last_confirmed_build() {
+    bundle();
+    InfoAnswer a = app(1);
+    a.slots[1] = slot(true, false, false, 5, 0x33); // B runs another build on trial
+    a.slots[0] = slot(true, true, false, 4, 0x11);  // A holds an older build, the only confirmed one
+    Plan plan = planUpdate(a, g_bundle);
+    TEST_ASSERT_EQUAL(PlanKind::Revert, plan.kind);
+    TEST_ASSERT_EQUAL_UINT8(0, plan.slot);
+    // The same from a bootloader that waits for the module while B is the newest.
+    a.who = WHO_BOOTLOADER;
+    a.running = SLOT_NONE;
+    plan = planUpdate(a, g_bundle);
+    TEST_ASSERT_EQUAL(PlanKind::Revert, plan.kind);
+    TEST_ASSERT_EQUAL_UINT8(0, plan.slot);
+    // After the switch A runs, confirmed: B, the old trial, is free and the module's build goes there.
+    a = app(0);
+    a.slots[0] = slot(true, true, false, 6, 0x11);
+    a.slots[1] = slot(true, false, false, 5, 0x33);
+    plan = planUpdate(a, g_bundle);
+    TEST_ASSERT_EQUAL(PlanKind::Send, plan.kind);
+    TEST_ASSERT_EQUAL_UINT8(1, plan.slot);
+}
+
+void test_plan_sends_when_something_confirmed_stays() {
+    bundle();
+    InfoAnswer a = app(1);
+    a.slots[1] = slot(true, true, false, 5, 0x33); // B confirmed: A may be written over
+    a.slots[0] = slot(true, true, false, 4, 0x11);
+    TEST_ASSERT_EQUAL(PlanKind::Send, planUpdate(a, g_bundle).kind);
+    a.slots[1].confirmed = false;
+    a.slots[0].rejected = true; // nothing to fall back to in A anyway
+    TEST_ASSERT_EQUAL(PlanKind::Send, planUpdate(a, g_bundle).kind);
+    a.slots[0] = slot(false, false, false, 0, 0x11); // A empty
+    a.slots[0].valid = false;
+    TEST_ASSERT_EQUAL(PlanKind::Send, planUpdate(a, g_bundle).kind);
+}
+
+// The module's Revert and the bootloader's refusal of BEGIN (gm_slots::lastConfirmed()) agree on every combination of slot
+// states, read from the INFO answer of the bootloader itself (its free slot is freeSlotFor()).
+void test_plan_reverts_exactly_when_the_bootloader_would_refuse() {
+    bundle();
+    namespace gs = gm_slots;
+    int reverts = 0;
+    for (unsigned bits = 0; bits < 64; ++bits) {
+        gs::SlotState states[gs::SLOT_COUNT];
+        for (uint8_t s = 0; s < gs::SLOT_COUNT; ++s) {
+            const unsigned b = bits >> (3 * s);
+            states[s].valid = (b & 1) != 0;
+            states[s].confirmed = states[s].valid && (b & 2) != 0;
+            states[s].rejected = states[s].valid && (b & 4) != 0;
+            states[s].seq = states[s].valid ? 4u + s : 0u;
+        }
+        for (int newerA = 0; newerA < 2; ++newerA) {
+            if (newerA && states[gs::SLOT_A].valid)
+                states[gs::SLOT_A].seq = 9;
+            InfoAnswer a;
+            a.who = WHO_BOOTLOADER;
+            a.running = SLOT_NONE;
+            a.free = gs::freeSlotFor(states);
+            for (uint8_t s = 0; s < gs::SLOT_COUNT; ++s)
+                a.slots[s] = slot(states[s].valid, states[s].confirmed, states[s].rejected, states[s].seq, 0x40 + s);
+            const bool refused = gs::lastConfirmed(states, a.free);
+            const PlanKind kind = planUpdate(a, g_bundle).kind;
+            TEST_ASSERT_EQUAL_MESSAGE(refused, kind == PlanKind::Revert, "plan and bootloader disagree");
+            reverts += refused ? 1 : 0;
+        }
+    }
+    TEST_ASSERT_TRUE(reverts > 0);
+}
+
 // ---- The rejection note's count (T-35) -------------------------------------------------------------------------------------
 static_assert(REJECTED_CRASHED == gm_slots::REJECT_CRASHED && REJECTED_NEVER_CONFIRMED == gm_slots::REJECT_NEVER_CONFIRMED,
               "the module names the bootloader's reject reasons");
@@ -414,6 +484,9 @@ int main(int, char **) {
     RUN_TEST(test_plan_never_resends_a_rejected_image);
     RUN_TEST(test_plan_from_the_bootloader);
     RUN_TEST(test_plan_uses_the_build_for_each_slot);
+    RUN_TEST(test_plan_reverts_before_erasing_the_last_confirmed_build);
+    RUN_TEST(test_plan_sends_when_something_confirmed_stays);
+    RUN_TEST(test_plan_reverts_exactly_when_the_bootloader_would_refuse);
     RUN_TEST(test_failed_trials_by_reason);
     RUN_TEST(test_failed_trials_of_a_crash_loop);
     RUN_TEST(test_failed_trials_of_a_build_that_never_confirms);
