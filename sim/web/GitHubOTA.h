@@ -3,6 +3,7 @@
 
 #include "WString.h"
 #include <cstdint>
+#include <cstdio>
 #include <functional>
 
 class OtaSender;
@@ -14,15 +15,20 @@ constexpr bool OTA_CONTROLLER_UPDATES_ENABLED = false;
 constexpr bool OTA_CONTROLLER_UPDATES_ENABLED = true;
 #endif
 
+// The phases WebUIPlugin.cpp names when it refuses an install by tag.
+constexpr uint8_t PHASE_DISPLAY_FW = 1;
+constexpr uint8_t PHASE_FINISHED = 4;
+constexpr uint8_t PHASE_FAILED = 5;
+
 using phase_callback_t = std::function<void(uint8_t phase)>;
 using progress_callback_t = std::function<void(uint8_t phase, int progress)>;
 
 class GitHubOTA {
   public:
     GitHubOTA(const String &display_version, const String &controller_version, const String &release_url,
-              phase_callback_t = nullptr, progress_callback_t = nullptr, const String & = "firmware.bin",
+              phase_callback_t phase_callback = nullptr, progress_callback_t = nullptr, const String & = "firmware.bin",
               const String & = "filesystem.bin", const String & = "controller.bin")
-        : _version(display_version) {}
+        : _version(display_version), _phase_callback(phase_callback) {}
 
     void init() {}
     void checkForUpdates() {}
@@ -31,7 +37,18 @@ class GitHubOTA {
     void update(bool = true, bool = true, OtaSender * = nullptr) {}
     void setReleaseUrl(const String &) {}
     void setControllerVersion(const String &) {}
+#ifdef GM_OTA_INSTALL_TAG
+    // Nothing is downloaded or restarted: it reports the phases, so that the request can be followed over /ws.
+    void installDisplay(const String &base_url) {
+        printf("sim: would install %s\n", base_url.c_str());
+        if (_phase_callback) {
+            _phase_callback(PHASE_DISPLAY_FW);
+            _phase_callback(PHASE_FINISHED);
+        }
+    }
+#endif
 
   private:
     String _version;
+    phase_callback_t _phase_callback;
 };
