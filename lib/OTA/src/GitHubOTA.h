@@ -38,8 +38,13 @@ class GitHubOTA {
     void update(bool controller = true, bool display = true, OtaSender *controllerLink = nullptr);
     void setReleaseUrl(const String &release_url);
     void setControllerVersion(const String &controller_version);
+#ifdef GM_OTA_INSTALL_TAG
+    // Fork: installs the module image of one named release, whatever its version, and restarts. base_url ends in a slash.
+    void installDisplay(const String &base_url);
+#endif
 
   private:
+    bool displayUpdateOffered() const;
     bool flashDisplayFirmware(const String &url);
     void setPhase(uint8_t newPhase);
 

@@ -1,4 +1,5 @@
 #include "ControllerSlots.h"
+#include "UpdateClaim.h"
 
 #ifdef GM_CONTROLLER_SLOTS
 
@@ -278,6 +279,11 @@ void ControllerSlots::run() {
             note("slot %c still holds the only confirmed build after the switch back: nothing sent", slotName(plan.slot));
             return;
         }
+        // Not while the module installs an image of its own: that ends in a restart, or releases the claim. Plan again then.
+        if (!UpdateClaim::take()) {
+            vTaskDelay(pdMS_TO_TICKS(1000));
+            continue;
+        }
         // From here the controller resets, and its link drops, until the application answers again in followUp().
         _phase = Phase::Installing;
         // As upstream's update: the module shows "updating" and starts no process meanwhile (Controller::isReady()).
@@ -286,6 +292,7 @@ void ControllerSlots::run() {
         if (plan.kind == PlanKind::Revert) {
             reverted = revert(plan.slot, state.slots[plan.slot]);
             plugins->trigger("ota:update:end");
+            UpdateClaim::release();
             if (!reverted)
                 return;
             continue; // the confirmed build runs: plan again, and the trial's slot is now the free one
@@ -297,6 +304,7 @@ void ControllerSlots::run() {
             send(plan.slot);
         }
         plugins->trigger("ota:update:end");
+        UpdateClaim::release();
         followUp(plan.slot); // also after a failure: an END whose answer was lost may still have installed the image
         return;
     }

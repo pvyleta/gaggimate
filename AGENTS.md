@@ -51,7 +51,8 @@ The code map in CONTRIBUTING.md describes upstream's layout and is still accurat
 
 1. **Safety.** The board switches mains and a boiler heater. Never weaken the thermal-runaway shutoff, the 20 s
    link-loss stop, the STM32 fail-safe or the task watchdog. Never run or suggest a live-mains test without the setup
-   in PLAN section 3. Flashing and bring-up happen with the machine unplugged at the wall.
+   in PLAN section 3. Flashing over a cable and bring-up happen with the machine unplugged at the wall; updating the
+   module over Wi-Fi is the exception (PLAN section 3 rule 4).
 2. **No hardware or cable changes.** If a step would need one, record it as a blocker in LEDGER.md and do not do it.
 3. **Keep the firmware diff isolated.** Put changes behind build flags (`GM_*`, `GAGGIUINO_V3_STM32`) or in
    `ports/stm32/`, so that the stock envs (`controller`, `display`, `display-headless-8m`) build as they did and upstream
@@ -60,9 +61,18 @@ The code map in CONTRIBUTING.md describes upstream's layout and is still accurat
 4. **The fork is public.** Never commit or repeat the owner's email, Wi-Fi or AP passwords, LAN addresses or other
    private details. The module's `/api/settings` and its first-boot serial log contain passwords in plain text. Keep
    bench logs outside the repo and copy only the findings into LEDGER.md.
-5. **Git remotes.** Never push to `upstream`. Agents push their branches to `origin` and open pull requests without
-   asking (LEDGER D-15). **Nobody pushes `master`**: it changes only through merged pull requests. Create, move or push
-   tags and releases only when the owner asks, and flash only when the owner asks.
+5. **Git remotes, test builds and updates.** Never push to `upstream`. Agents push their branches to `origin` and open
+   pull requests without asking (LEDGER D-15). **Nobody pushes `master`**: it changes only through merged pull requests.
+   Without asking, whenever a test needs it or the owner says so (LEDGER D-19), agents may:
+   - publish a committed change as a **test build**, the pre-release `v<upstream>-g<sha>`
+     (`scripts/release_fork.sh --test --build`, which pushes that tag), and
+   - **install** a test build or a release of the fork on the module over Wi-Fi
+     (`python scripts/bench/gm.py update <tag>`), which also replaces the BlackPill's controller. Say that you did, and
+     what both boards run now.
+
+   A build that changes a safety path (hard rule 1) is installed only once the owner has agreed and set up PLAN section
+   3. Releases (`-gaggifree<N>`), any other tag, moving or deleting tags and releases, and flashing over USB or the
+   ST-Link happen only when the owner asks.
 6. **Stay in scope.** Do one card or one side-quest stage per session. Record other work you find as a `proposed` card
    at the end of TASKS.md, a new side quest, or an entry in SHELVED.md. Do not do it, and do not let new ideas grow
    inside the existing docs.
@@ -89,6 +99,8 @@ python -m platformio run -e controller-stm32-blackpill   # BlackPill controller
 python -m platformio run -e display-headless-n16r8       # headless module
 python -m platformio run -e controller                   # stock controller, must stay unchanged
 python -m platformio test -e native -i test_ota_loadtest # host tests; test_ota_loadtest needs POSIX sockets
+scripts/release_fork.sh --test --build                   # publish HEAD as a test build (Git Bash, hard rule 5)
+python scripts/bench/gm.py update v1.10.0-g1a2b3c4       # install it on the module over Wi-Fi
 ```
 
 - After any firmware change, build all three envs. The stock `controller` must stay identical to the base (hard rule
@@ -146,6 +158,8 @@ for one only for what the PC cannot reach (SQ-07).
   module); pins and drivers (`src/display/drivers/`); Wi-Fi, mDNS, MQTT, HomeKit, BLE scales and OTA; real temperatures
   and pressures (the mock is not calibrated). Safety paths (thermal-runaway shutoff, link-loss stop, fail-safe,
   watchdogs) and anything on mains always need the bench setup in PLAN section 3, whatever the sim shows.
+- **Put the build on the machine yourself** when it needs a check there (hard rule 5), and ask the owner only for what
+  needs hands or eyes at the machine.
 
 ## Working with the owner
 
@@ -162,8 +176,10 @@ for one only for what the PC cannot reach (SQ-07).
   - Commands that change the machine (`mode`, `brew`, `flush`, `temp`, `autotune`, `set`, `profile save|select|delete`,
     `shot delete`) run only when the owner asked for them in this session. Those that run the pump or the heater also
     need the owner to have set the machine up (water, portafilter or cup, drip tray). `brew start` stops the brew
-    after 120 s unless told otherwise. gm.py does what the web UI does and nothing more: the firmware's safety stops
-    stay in charge.
+    after 120 s unless told otherwise. gm.py does what the web UI does, plus installing by tag, and the firmware's
+    safety stops stay in charge.
+  - `update` is the exception: use it as hard rule 5 says. It refuses while a process runs, installs in Standby and
+    then puts the machine back in Standby or Brew. With no argument it only shows both boards' versions.
   - `settings` hides passwords. Use `--show-secrets` only when a task needs a password. Never copy one into the repo
     or a reply. Set one with `gm.py set wifiPassword=@<file outside the repo>`.
   - The controller log and console work only with a `GM_REMOTE_LOG` build on both boards. For a log that keeps running
