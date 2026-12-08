@@ -1,5 +1,6 @@
 // STM32 port: out-of-line parts of esp_compat.h. Untested on hardware.
 #include "esp_compat.h"
+#error "deliberate build error: ci-gate has to turn red"
 
 #include "gm_log_backlog_logic.h"
 #include "gm_remote_log.h"

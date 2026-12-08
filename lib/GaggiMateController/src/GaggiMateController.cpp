@@ -414,7 +414,7 @@ void GaggiMateController::setup() {
             }
             hardwareScale->setConfiguration(scaleFactor1, scaleFactor2, sampleRateSps, idleFilterAlpha, activeFilterAlpha);
         });
-    ESP_LOGI(LOG_TAG, "Initialization done");
+    ESP_LOGI(LOG_TAG, "Initialization done (throwaway)");
 }
 
 void GaggiMateController::loop() {
