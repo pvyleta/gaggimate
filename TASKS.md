@@ -1294,11 +1294,11 @@ T-39 builds, not through the local ff-only merge.
      - Check an update through J1 from slot A to slot B and its confirm after 60 s.
      - Check bootloader v3 (T-58). The `stm32-bootloader` built from `master` since PR 25 is v3; after its flash the
        module's start log names `bootloader v3`.
-     - Check the switch back before an update (T-58), which works with v2 as well. It needs the newest slot still on trial
-       when the module checks, and a module build whose controller differs from it. Flash a module build (say X) and let
-       it update the controller; then, within the trial's first 60 s and with the machine idle, flash another module build
-       (say Y) over USB. At Y's start the log shows `switching back to it first`, the confirmed slot runs again, and Y's
-       build goes into the slot that was on trial. Skip it if the 60 s window cannot be met; the host tests cover the plan.
+     - The switch back before an update (T-58, works with v2 as well) needs the newest slot still on trial when a module
+       carrying another controller build first asks `INFO`. A trial confirms itself at the first module ping after 60 s of
+       controller uptime, and a module flash over USB takes longer than that, so the bench cannot stage it reliably. Leave
+       it to the host tests (`test_uart_ota_slots`, `test_boot_receiver`) and to the BlackPill sim's stage 5, which can
+       hold a trial; record it as not benched.
      - Check that the outputs are off over SWD at a stop, as T-13 did.
   3. Record what now runs on the board in HANDOVER section 2 and LEDGER. Set SQ-06 to `done`.
 - **Done when:** every check passes and is recorded.
