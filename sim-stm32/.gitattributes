@@ -6,3 +6,5 @@
 *.cs text eol=lf
 *.py text eol=lf
 *.robot text eol=lf
+*.resource text eol=lf
+*.patch text eol=lf

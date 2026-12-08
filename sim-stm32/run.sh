@@ -55,10 +55,12 @@ if [[ -n "$windows" ]]; then
     RENODE="${RENODE:-$LOCALAPPDATA/renode-sq06/renode/renode_$RENODE_VERSION-portable/renode.exe}"
     NM="${NM:-$HOME/.platformio/packages/toolchain-gccarmnoneeabi/bin/arm-none-eabi-nm}"
     OUT="${OUT:-$LOCALAPPDATA/renode-sq06/runs/$stamp}"
+    CACHE="$LOCALAPPDATA/renode-sq06"
 else
     RENODE="${RENODE:-$HOME/.local/opt/renode_$RENODE_VERSION-portable/renode}"
     NM="${NM:-nm}"
     OUT="${OUT:-$HOME/.cache/gm-sim/stm32-runs/$stamp}"
+    CACHE="$HOME/.cache/gm-sim"
 fi
 BUILD_DIR="${BUILD_DIR:-$ROOT/.pio/build}"
 BOOT_DIR="$BUILD_DIR/stm32-bootloader"
@@ -68,6 +70,19 @@ for f in "$BOOT_DIR/firmware.bin" "$BOOT_DIR/firmware.elf" "$APP_DIR/slot.bin" "
 done
 [[ -n "$setup_only" || -x "$RENODE" ]] || die "no Renode at $RENODE (scripts/sim.sh stm32 setup, or set RENODE)"
 mkdir -p "$OUT"
+
+# The register descriptions for the system bus (STM32F40x SVD): register names in the log, and reset values for the
+# registers no model covers. Renode's stm32f4.repl downloads it at every load, with no time limit; a stalled download hung a
+# run (2026-12-08), so it is fetched once, checked and kept.
+SVD_URL=https://dl.antmicro.com/projects/renode/svd/STM32F40x.svd.gz
+SVD_SHA256=d71b3e11c870ec83346eb994e98a57c5eacdf0082d2949ed495d7a3828bf41ec
+SVD="$CACHE/STM32F40x.svd.gz"
+if [[ ! -f "$SVD" ]]; then
+    mkdir -p "$CACHE"
+    curl -fsSL --max-time 60 -o "$SVD.tmp" "$SVD_URL" || die "could not download $SVD_URL"
+    echo "$SVD_SHA256  $SVD.tmp" | sha256sum -c --quiet - || die "$SVD_URL does not match its pinned SHA-256"
+    mv "$SVD.tmp" "$SVD"
+fi
 
 # Renode on Windows wants Windows paths; cygpath is there in Git Bash. On Linux the paths stay as they are.
 winpath() { if [[ -n "$windows" ]]; then cygpath -m "$1"; else echo "$1"; fi; }
@@ -93,26 +108,39 @@ TRACE="$(winpath "$LOG")"
 : >"$LOG"
 
 # The hooks append to the controller log, each line stamped with the virtual time, and also send the line to Renode's
-# log, where a Robot test's log tester sees it. IronPython 2.7, so no f-strings.
-mark() { # address, text
-    printf 'cpu AddHook %s "s=%s; f=open(%s, %s); f.write(%s + str(machine.ElapsedVirtualTime.TimeElapsed) + %s + s + chr(10)); f.close(); self.InfoLog(s)"\n' \
-        "$1" "'== $2'" "'$TRACE'" "'a'" "'['" "'] '"
+# log, where a Robot test's log tester sees it, ending in " t=<virtual seconds>". A test takes values and times from these
+# lines rather than reading them after a pause: the log tester's pause lands at the end of a quantum, or not at all if the
+# line was already logged, and the firmware may have moved on by then. IronPython 2.7, so no f-strings.
+HOOK_TIME="self.SyncTime(); t=machine.ElapsedVirtualTime.TimeElapsed"
+HOOK_LOG="f=open('$TRACE', 'a'); f.write('[' + str(t) + '] ' + s + chr(10)); f.close(); self.InfoLog(s + ' t=%.9f' % t.TotalSeconds)"
+mark() { # address, text, then NAME=0xADDRESS for each 32-bit word to log as it reads at that instruction
+    local at="$1" expr="'== $2'"
+    shift 2
+    for word in "$@"; do
+        expr+=" + ' ${word%%=*}=0x%08X' % int(machine.SystemBus.ReadDoubleWord(${word#*=}))"
+    done
+    printf 'cpu AddHook %s "%s; s=%s; %s"\n' "$at" "$HOOK_TIME" "$expr" "$HOOK_LOG"
 }
 {
     echo "# Written by sim-stm32/run.sh: the BlackPill, its images and the log hooks. Include it, then start the emulation."
     echo "using sysbus"
-    printf '$sensors=@%s\n$max31855_cs=@%s\n$ads1015_cs=@%s\n' "$(winpath "$HERE/gaggiuino_v3_sensors.repl")" \
-        "$(winpath "$HERE/models/GaggiMax31855.cs")" "$(winpath "$HERE/models/GaggiAds1015.cs")"
+    # Renode compiles the C# models (models/*.cs) here, before the platform files name them.
+    for cs in "$HERE"/models/*.cs; do
+        echo "include @$(winpath "$cs")"
+    done
+    printf '$sensors=@%s\n$svd=@%s\n' "$(winpath "$HERE/gaggiuino_v3_sensors.repl")" "$(winpath "$SVD")"
     printf '$repl=@%s\n$boot=@%s\n$slot=@%s\n$bootelf=@%s\n$appelf=@%s\n' \
         "$(winpath "$HERE/blackpill_f411ce.repl")" "$(winpath "$BOOT_DIR/firmware.bin")" "$(winpath "$APP_DIR/slot.bin")" \
         "$(winpath "$BOOT_DIR/firmware.elf")" "$(winpath "$APP_DIR/firmware.elf")"
     echo "include @$(winpath "$HERE/gaggimate_blackpill.resc")"
     # Every gm_log line: r0 is the text, r1 its length (CR LF included).
-    printf 'cpu AddHook %s "a=int(self.GetRegister(0).RawValue); n=int(self.GetRegister(1).RawValue); s=%s.join([chr(x) for x in machine.SystemBus.ReadBytes(a, n)]).rstrip(); f=open(%s, %s); f.write(%s + str(machine.ElapsedVirtualTime.TimeElapsed) + %s + s + chr(10)); f.close(); self.InfoLog(s)"\n' \
-        "$LOG_APPEND" "''" "'$TRACE'" "'a'" "'['" "'] '"
-    mark "$BL_RESET" 'bootloader Reset_Handler (a reset)'
+    printf 'cpu AddHook %s "%s; a=int(self.GetRegister(0).RawValue); n=int(self.GetRegister(1).RawValue); s=%s.join([chr(x) for x in machine.SystemBus.ReadBytes(a, n)]).rstrip(); %s"\n' \
+        "$LOG_APPEND" "$HOOK_TIME" "''" "$HOOK_LOG"
+    # The reset flags as the reset left them, before the bootloader reads and clears them; what the bootloader handed the
+    # application in BKP18R and BKP19R, before the application reads and clears them (stm32_postmortem.cpp).
+    mark "$BL_RESET" 'bootloader Reset_Handler (a reset)' RCC_CSR=0x40023874
     mark "$BL_UPDATE" 'bootloader update mode (runUpdate)'
-    mark "$APP_RESET" 'slot A Reset_Handler (the bootloader started the application)'
+    mark "$APP_RESET" 'slot A Reset_Handler (the bootloader started the application)' BKP18R=0x40002898 BKP19R=0x4000289C
     mark "$APP_STOP" 'gm_failsafe_stop (the application stopped itself)'
     mark "$APP_HARDFAULT" 'HardFault_Handler'
     if [[ -n "$j1_port" ]]; then

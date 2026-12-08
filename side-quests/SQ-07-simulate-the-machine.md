@@ -208,6 +208,49 @@ Stages 4 and 5 are provisional. Stage 3 rewrites them from what it finds.
     to feed it the boiler temperature.
   - The Windows run (stage 3's portable Renode, `sim-stm32/run.sh` from Git Bash) stays as the fallback
     (`sim-stm32/README.md`).
+- **Result 4b (2026-12-08, done, L-181):** BENCH on the PC, no machine, no firmware change. The four gaps an update test
+  would hit (stage 3, G1 to G4) are closed by C# models that Renode compiles at load time (`sim-stm32/models/`, each
+  header says what it changes), and each has a Robot suite that drives the real bootloader. `bash scripts/sim.sh stm32
+  test` runs all five suites, 11 tests: all passed, 216 s in all on a quiet PC (boot 59 s, clocks 91 s, DMA 3 s, flash 49 s,
+  reset flags 11 s).
+  - **G1 flash** (`GaggiF411Flash.cs`, `flash.robot`): the F411's sector table; BSY for the datasheet's typical times in
+    virtual time (x32: 250 ms, 550 ms, 1 s by sector size, 16 us a word); CPU writes checked for PG, PSIZE, the 128-bit
+    row and write protection, AND-only, with the chip's error flags; fault injection from the monitor; a reset during an
+    erase leaves the sector partly erased. The test sends the real slot A image over J1 into a slot full of junk, as the
+    module would (BEGIN, 158 DATA chunks, END, from `tests/j1.py`): the bootloader erases sectors 1 to 5 once each, the
+    tail past the image reads 0xFF (Renode's stock table left 0x14000-0x1FFFF and 0x30000-0x3FFFF unerased), and the new
+    image boots on trial. A write over unerased flash reads back wrong with no flag, and the bootloader refuses the chunk
+    (WRITE_FAILED, REASON_PROGRAM); each injected fault reaches it as the matching refusal; a reset halfway through an
+    erase leaves the sector half erased and the bootloader back in its update mode.
+  - **G2 reset flags** (`GaggiF411Rcc.cs`, `GaggiF411Iwdg.cs`, `reset_flags.robot`, and the software reset in
+    `clocks.robot`): power-on gives PORRSTF, PINRSTF and BORRSTF in BKP18R and RMVF clears them; SYSRESETREQ goes from
+    the NVIC to the RCC model (SFTRSTF); the watchdog resets through it (IWDGRSTF). With slot A on trial and the CPU halted
+    from the monitor after "Initialization done", the watchdog resets the chip after its 2 s, the bootloader hands
+    IWDGRSTF and PINRSTF on and writes BOOT_FAILURE (2) into the slot's second boot word.
+  - **G3 DMA** (`GaggiF411Dma.cs`, `dma.robot`): circular mode, EN cleared at the end of a normal transfer, a stream
+    restarting from its programmed addresses. The update mode receives 12,285 bytes, then a frame across the end of its
+    4 KB ring for the third time, and answers it; NDTR matches the ring's write position.
+  - **G4 clocks** (in `GaggiF411Rcc.cs`, `clocks.robot`): SYSCLK from CR, PLLCFGR and CFGR, with SysTick, the DWT and the
+    CPU's instruction rate following HCLK: 16 MHz out of reset, 25 MHz in the update mode, 96 MHz in the application. The
+    update mode gives up and resets 30.0001 s of virtual time after it starts, the same in every run (it took 7.8 s with
+    stage 3's fixed SysTick).
+  - `sim-stm32/blackpill_f411ce.repl` is now the whole F411 description: a platform file cannot replace an entry it takes
+    with `using` (Renode's parser allows one declaration per name across the whole hierarchy), so it follows Renode's
+    `stm32f4.repl` and drops what the F411 lacks. The CPU's rate now follows the clock, so the boot timeline moved:
+    "Initialization done" at 6.389 s virtual (6.376 s before), the link-loss stop at 27.389 s.
+  - Speed: routing every data read from flash through the bus (needed to see CPU writes) made the boot four times slower
+    (30 s virtual in 202 s, against 51 s). The flash pages go through the bus only while the flash interface is unlocked,
+    the only time the chip takes a write, which brings the speed back; a CPU write while it is locked lands unchecked
+    (sim-stm32/README.md, known gaps).
+  - Found on the way: Renode's `stm32f4.repl` downloads an SVD file at every load with no time limit, and one load hung on
+    it; `run.sh` now fetches it once, checks a pinned SHA-256 and keeps it. The application clears BKP18R and BKP19R as soon
+    as it has read them (`stm32_postmortem.cpp`), and the log tester's pause lands at the end of a quantum or not at all
+    if the line was already logged: a first version of the watchdog test that read BKP18R after a pause failed in a full
+    run and passed alone. The hooks now log `RCC_CSR` at the bootloader's first instruction, BKP18R/BKP19R at the
+    application's and the virtual time on every line, and the tests take values and times from those lines. J1 bytes sent before
+    the update mode has started USART2 and its DMA are lost, as on the chip; the tests wait 10 ms.
+  - Offered upstream, not sent (the owner decides): the stock flash controller's sector-table fix and the DMA's circular
+    mode, as patches against renode-infrastructure `137582ff` with issue texts in `sim-stm32/upstream/`.
 
 ### Stage 5: The whole machine
 
@@ -254,3 +297,6 @@ Stages 4 and 5 are provisional. Stage 3 rewrites them from what it finds.
 - 2026-12-08: stage 4a done in its own session (L-178). The BlackPill sim runs in Renode inside WSL2 from
   `bash scripts/sim.sh stm32 run`, and `stm32 test` runs the first Robot test (boot and the link-loss stop). Next: 4b,
   the four replacement models.
+- 2026-12-08: stage 4b done in its own session (L-181). Models of the F411's flash interface, RCC (reset flags and
+  clocks), watchdog and DMA replace Renode's stock ones, and five Robot suites drive the real bootloader, including a whole
+  install over J1. The Renode fixes wait in `sim-stm32/upstream/` for the owner. Next: 4c, the plant.

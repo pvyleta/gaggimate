@@ -6,18 +6,18 @@
 #   $boot     env:stm32-bootloader's firmware.bin, written at 0x08000000 (sector 0)
 #   $slot     env:controller-stm32-blackpill-a's slot.bin (header + image), written at 0x08004000 (slot A)
 #   $bootelf  and $appelf: the two ELFs, for symbol names in the log only
-#   $sensors  gaggiuino_v3_sensors.repl, and $max31855_cs, $ads1015_cs: its two C# models (models/)
+#   $sensors  gaggiuino_v3_sensors.repl
+#   $svd      a local copy of Renode's STM32F40x SVD (run.sh downloads it once)
+# and every C# model in models/ included (compiled) first, as run.sh does.
 
 using sysbus
-# Renode compiles the models before the platform file names them.
-include $max31855_cs
-include $ads1015_cs
 mach create "blackpill"
 machine LoadPlatformDescription $repl
+sysbus ApplySVD $svd
 machine LoadPlatformDescription $sensors
 
-# Virtual time follows the instruction count: about one instruction per clock at 96 MHz, close enough for a first look.
-cpu PerformanceInMips 96
+# Virtual time follows the instruction count, about one instruction per clock: the RCC model (models/GaggiF411Rcc.cs) sets
+# the CPU's rate to HCLK on every clock change, 16 MIPS out of reset, 25 in the bootloader's update mode, 96 in the application.
 
 # Flash is written once. A reset (the watchdog, SYSRESETREQ) keeps flash, SRAM and the RTC backup registers, as the chip
 # does: Renode's MappedMemory.Reset() leaves memory alone, and STM32F4_RTC's backup registers are not soft-resettable.

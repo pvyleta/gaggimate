@@ -1,12 +1,12 @@
 *** Comments ***
 SQ-07 stage 4a: the first BlackPill sim test. Run it with scripts/sim.sh stm32 test, which builds the two images, writes
 the machine set-up (sim-stm32/run.sh --setup-only: platform, sensor models, images, log hooks) and passes its path in as
-SETUP. The log hooks copy every gm_log line into Renode's log, where the log tester sees it.
+SETUP. The log hooks copy every gm_log line into Renode's log, where the log tester sees it, stamped with the virtual time.
 Timeouts are virtual time (Renode's LogTester), so the result does not depend on how busy the PC is.
 
 
-*** Variables ***
-${SETUP}                        ${EMPTY}
+*** Settings ***
+Resource            ${CURDIR}/common.resource
 
 
 *** Test Cases ***
@@ -20,10 +20,13 @@ Boots The Real Images And Stops On Link Loss
 
     Wait For Log Entry    == slot A Reset_Handler    timeout=1
     Wait For Log Entry    (hardware verified)
-    Wait For Log Entry    Initialization done    pauseEmulation=true
+    ${ready}=    Wait For Log Entry    Initialization done
 
     # The check counts whole seconds since the last ping ((now - lastPingTime) / 1000 > 20), so it must stay quiet for
-    # the first 20 s and trip within the next few. Stage 3 saw it 21.0 s after "Initialization done". With
-    # pauseEmulation, the log tester pauses the emulation when its timeout runs out, so the 20 s are exact.
-    Should Not Be In Log    Ping timeout detected    timeout=20    pauseEmulation=true
-    Wait For Log Entry    Ping timeout detected. Turning off heater and pump for safety.    timeout=3
+    # the first 20 s and trip within the next few. Stage 3 saw it 21.0 s after "Initialization done". The two times come
+    # from the log lines themselves, so they do not depend on when the test looked.
+    ${stop}=    Wait For Log Entry    Ping timeout detected. Turning off heater and pump for safety.    timeout=25
+    ${from}=    Time Of    ${ready}
+    ${to}=    Time Of    ${stop}
+    ${quiet}=    Evaluate    ${to} - ${from}
+    Should Be True    20.0 < ${quiet} < 23.0    the link-loss stop came ${quiet} s after "Initialization done"
