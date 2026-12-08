@@ -212,7 +212,7 @@ Stages 4 and 5 are provisional. Stage 3 rewrites them from what it finds.
   would hit (stage 3, G1 to G4) are closed by C# models that Renode compiles at load time (`sim-stm32/models/`, each
   header says what it changes), but for one check G1 asked for, left open: the lock check on a CPU write to flash while
   the interface is locked (below). Each gap has a Robot suite that drives the real bootloader. `bash scripts/sim.sh stm32
-  test` runs six suites, 18 tests: all passed, 165 s on a quiet PC. The sixth, `models.robot`, checks the models' edge
+  test` runs six suites, 19 tests: all passed, 115 s on a quiet PC. The sixth, `models.robot`, checks the models' edge
   cases at register level, added after the pull request's review.
   - **G1 flash** (`GaggiF411Flash.cs`, `flash.robot`): the F411's sector table; BSY for the datasheet's typical times in
     virtual time (x32: 250 ms, 550 ms, 1 s by sector size, 16 us a word); CPU writes checked for PG, PSIZE, the 128-bit

@@ -41,7 +41,7 @@ bash scripts/sim.sh stm32 test sim-stm32/tests/flash.robot   # one suite
 
 ## The tests
 
-`tests/*.robot`, run by `stm32 test` (2026-12-08: 6 suites, 18 tests, all passing, 165 s on a quiet PC). Timeouts
+`tests/*.robot`, run by `stm32 test` (2026-12-08: 6 suites, 19 tests, all passing, 115 s on a quiet PC). Timeouts
 are virtual time, so the results do not depend on the PC's load. The tests take values and times from the lines the
 hooks log: `RCC_CSR` at the bootloader's first instruction, BKP18R and BKP19R at the application's, and the virtual time
 at the end of every line (` t=<seconds>`, read with `Time Of`). They never read firmware state after a log tester pause,
@@ -55,7 +55,7 @@ checked against the bytes `test/test_frozen_link` records.
 | `flash.robot` (G1) | The bootloader installs the real image sent over J1 into a slot full of junk: every sector of slot A erased once, nothing left past the image, the new image boots on trial; the first erase holds BSY for 250 ms. A write over unerased flash reads back wrong and the bootloader refuses the chunk. Injected erase and program faults each reach the bootloader as the matching refusal. A reset halfway through an erase leaves the sector half erased. |
 | `reset_flags.robot` (G2) | Power-on flags reach BKP18R and RMVF clears them. A hung application is reset by the watchdog with IWDGRSTF, and the bootloader counts the failed trial in the slot header. |
 | `dma.robot` (G3) | The J1 helper against the frozen bytes. The update mode receives 12,285 bytes and then a frame across the end of its 4 KB DMA ring, and answers it. |
-| `models.robot` | The models' edge cases at register level, with the machine never started: writing LOCK relocks the flash, a reset mid-program leaves the word as it was, a store during BSY keeps the first store's error, an erase set to fail erases nothing when a reset cuts it short, the monitor helpers refuse ranges outside flash, a locked watchdog write changes nothing, the PLL locks only with its input oscillator on. |
+| `models.robot` | The models' edge cases through register accesses from the monitor, not through the firmware: the keys unlock the flash and writing LOCK relocks it, a reset mid-program leaves the word as it was, a store during BSY keeps the first store's error, an erase set to fail erases nothing when a reset cuts it short, the monitor helpers refuse ranges outside flash, a locked watchdog write changes nothing, the PLL locks only with its input oscillator on. |
 | `clocks.robot` (G4) | 16 MHz out of reset, 96 MHz in the application, 25 MHz in the update mode, which gives up after 30.0 s of virtual time and resets with SFTRSTF. |
 
 ## The models

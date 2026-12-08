@@ -29,7 +29,7 @@ namespace Antmicro.Renode.Peripherals.Timers
     {
         public GaggiF411Iwdg(IMachine machine, ulong frequency = 32000) : base(machine)
         {
-            counter = new LimitTimer(machine.ClockSource, frequency, this, "IWDG", ResetReload, workMode: WorkMode.OneShot,
+            counter = new LimitTimer(machine.ClockSource, frequency, this, "IWDG", Ticks(ResetReload), workMode: WorkMode.OneShot,
                 enabled: false, eventEnabled: true, autoUpdate: true, divider: ResetDivider);
             counter.LimitReached += Expired;
             DefineRegisters();
@@ -73,12 +73,12 @@ namespace Antmicro.Renode.Peripherals.Timers
                     switch(value)
                     {
                     case ReloadKey:
-                        counter.Limit = reload;
+                        counter.Limit = Ticks(reload);
                         break;
                     case StartKey:
                         if(!counter.Enabled)
                         {
-                            counter.Limit = ResetReload; // the first count runs from 0xFFF, whatever RLR holds
+                            counter.Limit = Ticks(ResetReload); // the first count runs from 0xFFF, whatever RLR holds
                             counter.Enabled = true;
                             this.Log(LogLevel.Debug, "started");
                         }
@@ -125,6 +125,10 @@ namespace Antmicro.Renode.Peripherals.Timers
         private bool unlocked;
         private uint prescaler;
         private uint reload;
+
+        // The counter runs down from RL through 0, so a timeout is RL + 1 prescaled ticks: 4 << PR x (RL + 1) LSI cycles
+        // (RM0383's table of IWDG timeouts at 32 kHz: 125 us for PR 0 and RL 0, 512 ms for PR 0 and RL 0xFFF).
+        private static ulong Ticks(uint reloadValue) => reloadValue + 1ul;
 
         private readonly LimitTimer counter;
 

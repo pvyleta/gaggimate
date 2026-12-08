@@ -250,6 +250,7 @@ namespace Antmicro.Renode.Peripherals.MTD
             machine.ScheduleAction(duration, _ => { if(op == generation) FinishErase(); }, "flash erase");
             if(!mass && Take(ref resetFault))
             {
+                erase.ResetArmed = true;
                 machine.ScheduleAction(duration * lastFault.Fraction, _ =>
                 {
                     if(op == generation)
@@ -409,6 +410,10 @@ namespace Antmicro.Renode.Peripherals.MTD
             generation++;
             if(erase != null)
             {
+                if(erase.ResetArmed)
+                {
+                    this.Log(LogLevel.Warning, "a flash store during the erase ended it early, so its armed reset did not fire");
+                }
                 FinishErase();
             }
             else if(program != null)
@@ -774,6 +779,7 @@ namespace Antmicro.Renode.Peripherals.MTD
             public TimeInterval Duration;
             public uint ErrorFlags;
             public bool LeaveStuckWord;
+            public bool ResetArmed;
         }
 
         private class Program

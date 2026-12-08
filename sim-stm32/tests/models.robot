@@ -1,7 +1,7 @@
 *** Comments ***
 Register-level checks of the models' edge cases that the real firmware does not reach: what a driver written differently
-from ours, or a test's fault injection, would meet. Stage 4b of side-quests/SQ-07-simulate-the-machine.md. The machine is
-set up but never started: every step is a register access from the monitor, at virtual time 0.
+from ours, or a test's fault injection, would meet. Stage 4b of side-quests/SQ-07-simulate-the-machine.md. Every step is a
+register access from the monitor at virtual time 0, except where a test must let virtual time pass (with the CPU held).
 
 
 *** Settings ***
@@ -32,10 +32,17 @@ Bits Should Be
 
 
 *** Test Cases ***
-Writing LOCK Locks The Flash Without A Read First
+The Keys Unlock The Flash
     Set Up The BlackPill
+    Bits Should Be    ${FLASH_CR}    0x80000000    0x80000000
     Unlock The Flash
     Bits Should Be    ${FLASH_CR}    0x80000000    0
+
+Writing LOCK Locks The Flash Without A Read First
+    [Documentation]    No read of FLASH_CR between the keys and the write: a read would refresh the stored LOCK bit and
+    ...    hide a handler that acts only when the bit changes.
+    Set Up The BlackPill
+    Unlock The Flash
     Execute Command    sysbus WriteDoubleWord ${FLASH_CR} 0x80000000
     Bits Should Be    ${FLASH_CR}    0x80000000    0x80000000
     # Writing 0 does not unlock it: only the key sequence does.
@@ -65,6 +72,8 @@ A Store During BSY Keeps The First Store's Error
     Word Should Be    0x08060004    0x12345678
 
 An Erase Set To Fail Erases Nothing When A Reset Cuts It Short
+    [Documentation]    The armed reset fires halfway through the 1 s erase of sector 7, so an interrupted erase that ignored
+    ...    the injected error would leave half the sector erased.
     Set Up The BlackPill
     Execute Command    flash_controller Fill 0x60000 0x20000 0x12345678
     Unlock The Flash
@@ -74,7 +83,10 @@ An Erase Set To Fail Erases Nothing When A Reset Cuts It Short
     Execute Command    sysbus WriteDoubleWord ${FLASH_CR} 0x23A
     Execute Command    sysbus WriteDoubleWord ${FLASH_CR} 0x1023A
     Bits Should Be    ${FLASH_SR}    0x10000    0x10000
-    Execute Command    machine Reset
+    # Only virtual time moves, past the armed reset at 0.5 s; the CPU is held so nothing else touches flash first.
+    Execute Command    cpu IsHalted true
+    Execute Command    emulation RunFor "0.6"
+    Wait For Log Entry    reset during the erase of sector 7, which was set to fail: nothing erased    timeout=0
     ${left}=    Value Of    flash_controller CountNotErased 0x60000 0x20000
     Should Be Equal As Integers    ${left}    0x8000
 
