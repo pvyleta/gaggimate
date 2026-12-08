@@ -27,7 +27,8 @@ machine and side quests.
    - [PLAN.md](PLAN.md): phases, gates, and the safety rules in section 3.
    - [STM32-PORT.md](STM32-PORT.md): the controller port, what is stubbed, and the run-time risks.
    - [ENVIRONMENT.md](ENVIRONMENT.md): how the PC, WSL2, CI and the reviewers are set up, and why.
-   - [RELEASES.md](RELEASES.md), [SHELVED.md](SHELVED.md), [scripts/bench/README.md](scripts/bench/README.md).
+   - [RELEASES.md](RELEASES.md), [UPSTREAM.md](UPSTREAM.md), [SHELVED.md](SHELVED.md),
+     [scripts/bench/README.md](scripts/bench/README.md).
 
 The code map in CONTRIBUTING.md describes upstream's layout and is still accurate. The fork's own code is here:
 
@@ -265,10 +266,10 @@ The exception is a branch the owner said to keep separate, such as `sq-01-steam-
 **Also:**
 
 - Other sessions may be working in the main checkout. Stage only your own hunks. Never use a bare `git stash`.
-- Take upstream changes with `git fetch upstream` and `git merge upstream/master` on a branch. Its pull request must
-  land as a **merge commit** (`--auto --merge`, never `--squash`): a squash would drop upstream's history from
-  `master`. The repository and the ruleset allow only squash merges, so ask the owner before you open it: merge commits
-  have to be allowed for that one pull request and switched off again. Never rebase `master`.
+- Take upstream changes by [UPSTREAM.md](UPSTREAM.md): `git fetch upstream` and `git merge upstream/master` on a branch.
+  Its pull request must land as a **merge commit** (`--auto --merge`, never `--squash`): a squash would drop upstream's
+  history from `master`. Merge commits are allowed for this (LEDGER D-20); every other pull request keeps `--squash`.
+  Never use GitHub's "Sync fork" button. Never rebase `master`.
 - After an upstream merge, run `python -m platformio test -e native -f test_frozen_link` before anything is flashed. A
   failure means the merged module may no longer talk to the bootloader already on the BlackPill. Do not just update the
   test's bytes: tell the owner, and follow the choice in the test's header (STM32-PORT.md 13.11).
