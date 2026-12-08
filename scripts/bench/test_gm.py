@@ -401,9 +401,11 @@ class ProcessTests(unittest.TestCase):
         self.assertEqual(sock.sent, [])
         self.assertTrue(json.loads(out.getvalue())["success"])
 
-    def test_flush_stop_ends_a_timed_flush(self):
+    def test_flush_stop_releases_a_held_flush(self):
         def on_send(message):
-            return [IDLE] if message["tp"] == "req:process:deactivate" else []
+            if message["tp"] == "req:flush:stop":
+                return [{"tp": "res:flush:stop", "rid": message["rid"], "success": True}, IDLE]
+            return []
 
         sock = FakeSocket([STATE, TELEMETRY, FLUSHING], on_send=on_send)
         m = machine_with(sock)
@@ -411,7 +413,7 @@ class ProcessTests(unittest.TestCase):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             self.assertEqual(gm.cmd_flush(m, argparse.Namespace(action="stop")), gm.EXIT_OK)
-        self.assertEqual(sock.sent, [{"tp": "req:process:deactivate"}])
+        self.assertEqual([s["tp"] for s in sock.sent], ["req:flush:stop"])  # never a deactivate
         self.assertTrue(json.loads(out.getvalue())["success"])
 
     def test_flush_stop_leaves_a_brew_alone(self):
@@ -422,19 +424,20 @@ class ProcessTests(unittest.TestCase):
             gm.cmd_flush(m, argparse.Namespace(action="stop"))
         self.assertEqual(sock.sent, [])
 
-    def test_flush_stop_fails_if_the_flush_runs_on(self):
-        sock = FakeSocket([STATE, TELEMETRY, FLUSHING])
+    def test_flush_stop_reports_a_process_that_runs_on(self):
+        # A timed flush, a descale or a backflush: the release leaves it running, and gm.py says so rather than end it.
+        def on_send(message):
+            return [{"tp": "res:flush:stop", "rid": message["rid"], "success": True}] if "rid" in message else []
+
+        sock = FakeSocket([STATE, TELEMETRY, FLUSHING], on_send=on_send)
         m = machine_with(sock)
         m.pump(0.1)
-        with contextlib.redirect_stdout(io.StringIO()), mock.patch.object(gm.time, "monotonic", side_effect=_clock()):
-            self.assertEqual(gm.cmd_flush(m, argparse.Namespace(action="stop")), gm.EXIT_FAIL)
-
-
-def _clock():
-    t = 0.0
-    while True:
-        yield t
-        t += 1.0
+        err = io.StringIO()
+        with mock.patch.object(gm, "FLUSH_STOP_WAIT_S", 0.2):
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+                self.assertEqual(gm.cmd_flush(m, argparse.Namespace(action="stop")), gm.EXIT_FAIL)
+        self.assertEqual([s["tp"] for s in sock.sent], ["req:flush:stop"])
+        self.assertIn("brew stop", err.getvalue())
 
 
 if __name__ == "__main__":
