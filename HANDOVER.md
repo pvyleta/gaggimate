@@ -13,8 +13,9 @@ after the SQ-02 stage 2 firmware (T-31, built and host-tested, not flashed; L-16
 bench (T-32, L-171): the module now updates the BlackPill over J1, and both boards run `8edc163`. Updated 2026-12-08 for T-35
 (L-173, built and host-tested; bench deferred until SQ-05): the module updates the controller before it applies the startup
 mode. Updated 2026-12-08 for SQ-05 stage 0: the module will update over Wi-Fi from releases on the fork, as upstream's does
-(D-17, which replaces D-14); next is T-34. Updated 2026-12-08 for SQ-07 stages 1 and 2 (L-176): upstream's display simulator runs on the PC in WSL2
-(`scripts/sim.sh`), and AGENTS.md (Testing) makes a test on the PC the default for new features.
+(D-17, which replaces D-14); next is T-34. Updated 2026-12-08 for SQ-07 stages 1 to 3 (L-176): upstream's display
+simulator runs on the PC in WSL2 (`scripts/sim.sh`), AGENTS.md (Testing) makes a test on the PC the default for new
+features, and the BlackPill's real images run in Renode.
 
 ## 1. In three sentences
 
@@ -139,13 +140,11 @@ protocol: one card per session. The owner's focus now is maintenance (2026-12-07
    2026-12-07 (stage 2, L-167): read it with `scripts/bench/remote_log.py <log>` or `GET http://gaggimate.local/api/controller/log`,
    send `S` with `POST /api/controller/console`. Log checks need no cable while J1 is up. Stage 3 (the module's own log)
    waits for the owner (Q2).
-5. **Simulating the machine** ([SQ-07](side-quests/SQ-07-simulate-the-machine.md)). Stages 1 and 2 done 2026-12-08
-   (L-176): the display simulator runs in WSL2 through `scripts/sim.sh`, and AGENTS.md (Testing) makes it the default
-   test. Stage 3, whether the BlackPill can be simulated (Renode is the lead), ran in its own session the same day; its
-   report is on that session's branch until the owner merges it. Stages 4 and 5 (BlackPill sim, then the whole machine
-   with a controller update through the module) depend on it.
-
 5. **Code at upstream's bar** ([SQ-06](side-quests/SQ-06-upstream-grade-code.md), opened 2026-12-08): first a PR pipeline on the fork (T-38 CI, T-39 CodeRabbit, SonarQube Cloud, CodeQL, the Claude Action and auto-merge), then cleanup cards T-40 to T-54, one session and one PR each, run by an orchestrating session. **Once T-39 lands, every change goes through a PR (D-15)**; until then commits land on the local `master` as before. The owner keeps the benched `8edc163` on the machine until T-54.
+6. **Simulating the machine** ([SQ-07](side-quests/SQ-07-simulate-the-machine.md)). Stages 1 to 3 done 2026-12-08:
+   the display simulator runs in WSL2 through `scripts/sim.sh` (L-176), AGENTS.md (Testing) makes a test on the PC the
+   default, and the real bootloader and controller image run unchanged in Renode (stage 3). Next: stage 4 (BlackPill sim
+   in Renode, sessions 4a to 4d), then stage 5 (the whole machine, including a controller update through the module).
 
 The deferred cards stay listed:
 

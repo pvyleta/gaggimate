@@ -5,7 +5,7 @@
 | Status | in progress |
 | Opened | 2026-12-08 |
 | Owner at the machine | no. Stage 1 needed the owner at the PC once, to install WSL2 (done 2026-12-08) |
-| Touches | tools and docs (stages 1 to 3); sim-only code in `sim/` or a new sim folder, behind `GAGGIMATE_SIM` or a new `GM_SIM_*` flag (stages 4 and 5) |
+| Touches | tools and docs (stages 1 to 4: `scripts/sim.sh`, Renode models, scripts and tests); stage 5 adds a `display-sim` variant with the real J1 client, behind `GAGGIMATE_SIM` and `GM_SIM_J1`, with T-cards first |
 
 ## 1. The question
 
@@ -76,6 +76,8 @@ Three layers, each useful on its own:
    - **B. A host build of the controller**, the way `display-sim` builds the display: fast and simple, but without the
      bootloader, flash, watchdog or real timing, so it cannot check a firmware update faithfully.
    - **C. QEMU.** Mainline QEMU models a few STM32F4 boards, with fewer peripherals than Renode. UNVERIFIED.
+
+   **Stage 3 chose A** (2026-12-08): see its result below and [SQ-07/stage-3-feasibility.md](SQ-07/stage-3-feasibility.md).
 3. **Whole machine** (stage 5): `display-sim` built with the real J1 transport instead of the mock, talking over a
    virtual serial line to the simulated BlackPill. Then a brew, a link drop, the controller log (SQ-03) and a controller
    update through the module (SQ-02), including a failed one, can all be run on the PC.
@@ -144,22 +146,60 @@ Stages 4 and 5 are provisional. Stage 3 rewrites them from what it finds.
   - Judge whether stage 5's firmware-update test is reachable, and at what cost.
 - **Done when:** a written verdict with a recommended option and its cost, a boot log if the trial got that far, and
   stages 4 and 5 rewritten to match. All in `side-quests/SQ-07/`.
+- **Result (2026-12-08, done; ran in its own session, landed with stages 1 and 2):** go, with **option A, Renode
+  1.17.1**. Full write-up: [SQ-07/stage-3-feasibility.md](SQ-07/stage-3-feasibility.md); trial files in
+  `SQ-07/renode/`.
+  - In Renode on Windows the real bootloader starts the real slot A image, unchanged. It passes its hardware check
+    with two new sensor models (MAX31855, ADS1015), logs "Initialization done" and trips the 20 s link-loss stop, at
+    close to real time (35 s simulated in 46 s). J1 reaches a TCP socket on the PC. VERIFIED (trial).
+  - Four of Renode's stock models differ from the chip in ways an update test would hit: the flash sector table and
+    write rules (G1), the reset-cause flags (G2), DMA circular mode (G3) and the SysTick clock (G4). Each is fixed by a
+    model Renode compiles at load time. No firmware change. VERIFIED (Renode source); DERIVED (fix sizes).
+  - Option B loses its one advantage, simplicity, and cannot test the bootloader, flash or an update. Option C is ruled
+    out: no STM32F411, and no GPIO, flash, I2C, watchdog or DMA models for its STM32F4 boards.
+  - Not tried: Renode in WSL2 (stage 4a).
 
-### Stage 4: BlackPill sim (provisional)
+### Stage 4: BlackPill sim in Renode
 
-- **Needs:** stage 3 says go.
-- **Do:** run the real controller image in the chosen simulator, with models for the boiler (heat in, heat lost), the
-  pressure sensor, the zero-cross signal, and the heater, pump and valve outputs. Make the controller's own safety
-  paths testable: the thermal-runaway shutoff, the 20 s link-loss stop, the fail-safe and the task watchdog.
-- **Done when:** the image boots, heats a simulated boiler to the setpoint, and each safety path trips in the sim.
+- **Needs:** stage 3's go (`SQ-07/stage-3-feasibility.md`). No machine.
+- **Do:**
+  - Move the stage 3 trial files from `side-quests/SQ-07/renode/` to a new top-level `sim-stm32/` folder (not `sim/`,
+    which is upstream's, and not under `ports/stm32/`, which PlatformIO scans for libraries). Run Renode 1.17.1 from the
+    Linux portable tarball in WSL2's home folder (no `apt`), with the Windows portable zip as a fallback. One command
+    builds both images and starts the sim.
+  - Replace four stock models (stage 3, gaps G1 to G4): the flash controller (F411 sector table, erase time, `PG` and
+    lock checks, AND-only writes, error injection), the RCC (reset-cause flags, and SysTick following the clock), the IWDG
+    (sets `IWDGRSTF`) and the DMA (circular mode). Offer the flash and DMA fixes to Renode upstream.
+  - Add the plant: a 100 Hz zero-cross source on PA0, observers on the four outputs, a first-order boiler that feeds the
+    MAX31855 model, a pressure model that feeds the ADS1015 model. Plausible, not calibrated.
+  - Write Robot Framework tests (`renode-test`) for: boot to "Initialization done"; heat to the setpoint; the 20 s
+    link-loss stop; thermal runaway; the fail-safe on a fault and the task-watchdog stall (`GM_STM32_TEST_FAULT` builds);
+    the post-mortem report after the watchdog reset.
+- **Sessions,** one each and in order (agent days from stage 3, section 7):
+  - **4a** Renode in WSL2, the files moved to `sim-stm32/`, one command that builds both images and starts the sim, the
+    Windows fallback kept (0.5).
+  - **4b** G1 to G4 as models compiled at load time, with a small Robot test each; offer G1 and G3 upstream (2 to 3).
+  - **4c** The plant (1.5 to 2).
+  - **4d** The safety scenarios as Robot tests (1 to 1.5).
+- **Done when:** one command boots the real bootloader and slot image, the simulated boiler reaches the setpoint, each
+  safety path trips in a Robot test, and HANDOVER.md says how to run it. No firmware change.
 
-### Stage 5: The whole machine (provisional)
+### Stage 5: The whole machine
 
-- **Needs:** stages 1 and 4.
-- **Do:** build `display-sim` with the real J1 transport and connect it to the simulated BlackPill. Run a brew, a link
-  drop, the controller log over the sim's web server, and a controller update through the module (SQ-02), including
-  one that fails part-way.
-- **Done when:** each of those runs on the PC, with one command to start the whole setup.
+- **Needs:** stages 1 and 4. Firmware build changes, so each session gets a T-card in TASKS.md first (side-quest rule 4).
+- **Do:**
+  - Add a `display-sim` env (new files, flag `GM_SIM_J1` beside `GAGGIMATE_SIM`) that builds the real J1 client and
+    transport on a host serial port: a TCP client or a PTY to Renode's USART2. Add `GM_REMOTE_LOG` and
+    `GM_CONTROLLER_SLOTS`, with the slot A and B images embedded for the host.
+  - Run: a brew; a link drop; the controller log and console over the sim's web server; a controller update through the
+    module (SQ-02); an update cut off part-way (socket closed mid-transfer, a reset during an erase, a corrupt chunk); and
+    a revert after three failed trials of a slot image that stalls.
+- **Sessions,** one each and in order: **5a** the `display-sim` env with the real J1 client (1.5 to 2); **5b**
+  `GM_CONTROLLER_SLOTS` and `GM_REMOTE_LOG` in the sim (1); **5c** the scenarios (2 to 3); **5d** one command for the
+  whole machine, and the docs (0.5).
+- **Done when:** each of those runs on the PC from one command, as Robot tests where possible, and AGENTS.md says which
+  claims a sim run supports ("sim-tested", not "verified on the machine"). Limits that stay with the machine: microsecond
+  timing, flash read stalls during an erase, electrical faults and mains.
 
 ## 5. Risks and limits
 
@@ -174,7 +214,7 @@ Stages 4 and 5 are provisional. Stage 3 rewrites them from what it finds.
 ## 6. Open questions
 
 - Q1: Where do WSL builds run from (the `/mnt/c` worktree or a Linux clone)? Answered in stage 1: `/mnt/c`.
-- Q2: Which BlackPill simulator, if any? Stage 3 answers.
+- Q2: Which BlackPill simulator, if any? Answered in stage 3: Renode (option A).
 - Q3: Does the owner want stage 5 to cover the module's own update over Wi-Fi (SQ-05) once that exists? Owner.
 
 ## 7. Log
@@ -183,3 +223,6 @@ Stages 4 and 5 are provisional. Stage 3 rewrites them from what it finds.
   session that opened the quest, and stage 3 runs at the same time in its own session.
 - 2026-12-08: stages 1 and 2 done (L-176). The display simulator builds and runs in WSL2 through `scripts/sim.sh`, and
   AGENTS.md makes a test on the PC the default. Stage 3 still running.
+- 2026-12-08: stage 3 done in its own session: go, with Renode. The quest was renumbered from SQ-06 to SQ-07 when it
+  landed, because another quest took SQ-06 on master the same afternoon. Stages 1 to 3 landed on master together, and
+  the owner asked for stage 4 to start; 4a runs in its own session.
