@@ -24,9 +24,11 @@ SIDE_QUEST_FILE = re.compile(r"(?:^|/)(SQ-\d{2,3})-[^/]*\.md$")
 FENCE = re.compile(r"^[ \t]*(`{3,}|~{3,})")
 SUFFIXES = (
     ".c", ".cpp", ".h", ".hpp", ".s", ".ld", ".proto", ".options", ".py", ".sh", ".tcl", ".ini", ".properties",
-    ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".yml", ".yaml",
+    ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".yml", ".yaml", ".cs", ".java", ".swift", ".gradle", ".repl", ".resc",
+    ".robot", ".resource",
 )  # fmt: skip
-SKIPPED_FOLDERS = ("docs/", "src/display/ui/", "pcb/", "eez-ui/")
+# Docs define IDs rather than cite them; the rest is generated (the EEZ UI) or vendor and hardware files.
+SKIPPED_FOLDERS = ("docs/", "src/display/ui/default/eez/", "pcb/", "eez-ui/")
 
 
 def tracked_files():
