@@ -399,20 +399,17 @@ def shot_stats(samples):
     return stats
 
 
-def redact(value, show_secrets=False):
-    """Replace secret settings values with a marker; nested objects too."""
+def redact(value, show_secrets=False, secret=False):
+    """Replace secret settings values with a marker; nested objects too. Every string under a secret key is secret, so the
+    before and after values that `set` shows for a password are hidden as well."""
     if show_secrets:
         return value
     if isinstance(value, dict):
-        out = {}
-        for key, item in value.items():
-            if SECRET_KEY.search(key) and isinstance(item, str):
-                out[key] = REDACTED if item and item != "---unchanged---" else item
-            else:
-                out[key] = redact(item)
-        return out
+        return {key: redact(item, secret=secret or bool(SECRET_KEY.search(key))) for key, item in value.items()}
     if isinstance(value, list):
-        return [redact(item) for item in value]
+        return [redact(item, secret=secret) for item in value]
+    if secret and isinstance(value, str):
+        return REDACTED if value and value != "---unchanged---" else value
     return value
 
 
@@ -668,6 +665,29 @@ def _require_ready(status):
         raise GmError(f"the machine is not ready (state {status.get('state')!r}: {status.get('state_message')!r})")
 
 
+def _process_active(status):
+    return bool((status.get("process") or {}).get("active"))
+
+
+def _require_no_process(status):
+    # The module reports "ready" while a process runs and ignores an activation then, so this command would take that
+    # process for its own and could stop it at its own time limit.
+    if _process_active(status):
+        kind = "flush" if (status.get("process") or {}).get("utility") else "brew"
+        raise GmError(f"a {kind} is already running; stop it first")
+
+
+def _wait_inactive(m, timeout):
+    """Read status messages until no process is active; True if that happened within `timeout` seconds."""
+    deadline = time.monotonic() + timeout
+    while _process_active(decode_status(m.raw_status)):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return False
+        m.receive(min(remaining, 0.5))
+    return True
+
+
 def set_mode(m, name, timeout=5.0):
     status = m.status()
     _require_ready(status)
@@ -700,12 +720,45 @@ def cmd_brew(m, args):
 
     status = m.status()
     _require_ready(status)
+    _require_no_process(status)
     if args.profile:
         reply = m.request("req:profiles:select", {"id": args.profile})
         if reply.get("error"):
             raise GmError(f"cannot select profile {args.profile}: {reply['error']}")
     set_mode(m, "brew")
     m.events.clear()
+    try:
+        followed = _brew_activate_and_follow(m, args)
+    except KeyboardInterrupt:
+        # Ctrl+C from the activation until the brew ends, the wait for the start included, stops the brew: the module keeps
+        # a process running when this WebSocket closes.
+        m.send({"tp": "req:process:deactivate"})
+        print("gm.py: interrupted; brew stopped", file=sys.stderr)
+        raise
+    if followed is None:
+        return EXIT_OK  # --no-follow: the brew runs on, as asked
+    started, stopped_by_us = followed
+
+    # The brew has ended. From here a Ctrl+C only ends the wait for the shot record: a process running now is not ours.
+    result = {"stopped_by_gm": stopped_by_us, "elapsed_s": round(time.monotonic() - started, 1)}
+    deadline = time.monotonic() + args.save_timeout
+    while time.monotonic() < deadline:
+        saved = next((e for e in m.events if e.get("tp") == "evt:history-shot-saved"), None)
+        if saved:
+            result["shot_id"] = saved.get("id")
+            break
+        m.receive(deadline - time.monotonic())
+    stats = next((e for e in m.events if e.get("tp") == "evt:shot-finished-stats"), None)
+    if stats:
+        result["max_pressure"] = stats.get("maxPressure")
+        result["avg_flow"] = stats.get("avgFlow")
+    result["status"] = summarize_status(decode_status(m.raw_status))
+    emit(result)
+    return EXIT_OK
+
+
+def _brew_activate_and_follow(m, args):
+    """Activate and follow until the brew ends. Returns (start time, whether gm.py stopped it), or None with --no-follow."""
     m.send({"tp": "req:process:activate", "ignoreWarnings": bool(args.ignore_warnings)})
 
     # The process shows up in the next status, or the module asks for confirmation of an error-level warning.
@@ -725,53 +778,46 @@ def cmd_brew(m, args):
 
     if args.no_follow:
         emit(summarize_status(decode_status(m.raw_status)))
-        return EXIT_OK
+        return None
 
     started = time.monotonic()
     stopped_by_us = False
     last_line = 0.0
-    try:
-        while True:
-            m.receive(0.5)
-            status = decode_status(m.raw_status)
-            process = status.get("process") or {}
-            if not args.quiet and time.monotonic() - last_line >= 1.0:
-                last_line = time.monotonic()
-                print(line_for(status), file=sys.stderr, flush=True)
-            if not process.get("active"):
-                break
-            if args.max_seconds and time.monotonic() - started >= args.max_seconds:
-                m.send({"tp": "req:process:deactivate"})
-                stopped_by_us = True
-                m.pump(1.0)
-                break
-    except KeyboardInterrupt:
-        # Ctrl+C while following means stop the brew, not leave it running unwatched.
-        m.send({"tp": "req:process:deactivate"})
-        print("gm.py: interrupted; brew stopped", file=sys.stderr)
-        raise
-
-    result = {"stopped_by_gm": stopped_by_us, "elapsed_s": round(time.monotonic() - started, 1)}
-    deadline = time.monotonic() + args.save_timeout
-    while time.monotonic() < deadline:
-        saved = next((e for e in m.events if e.get("tp") == "evt:history-shot-saved"), None)
-        if saved:
-            result["shot_id"] = saved.get("id")
+    while True:
+        m.receive(0.5)
+        status = decode_status(m.raw_status)
+        process = status.get("process") or {}
+        if not args.quiet and time.monotonic() - last_line >= 1.0:
+            last_line = time.monotonic()
+            print(line_for(status), file=sys.stderr, flush=True)
+        if not process.get("active"):
             break
-        m.receive(deadline - time.monotonic())
-    stats = next((e for e in m.events if e.get("tp") == "evt:shot-finished-stats"), None)
-    if stats:
-        result["max_pressure"] = stats.get("maxPressure")
-        result["avg_flow"] = stats.get("avgFlow")
-    result["status"] = summarize_status(decode_status(m.raw_status))
-    emit(result)
-    return EXIT_OK
+        if args.max_seconds and time.monotonic() - started >= args.max_seconds:
+            m.send({"tp": "req:process:deactivate"})
+            stopped_by_us = True
+            m.pump(1.0)
+            break
+    return started, stopped_by_us
 
 
 def cmd_flush(m, args):
-    if args.action == "start":
-        set_mode(m, "brew")
-    reply = m.request(f"req:flush:{args.action}")
+    if args.action == "stop":
+        # req:flush:stop only releases a hold-to-flush (flush duration 0); a timed flush runs on through it. So stop the
+        # process itself, and only if it is a flush.
+        status = m.status()
+        if not _process_active(status):
+            # Nothing to stop. No deactivate either: it also clears the last process, which can cut short the shot
+            # record's last weight samples.
+            emit({"success": True, "status": summarize_status(status)})
+            return EXIT_OK
+        if not (status.get("process") or {}).get("utility"):
+            raise GmError("a brew is running, not a flush: stop it with gm.py brew stop")
+        m.send({"tp": "req:process:deactivate"})
+        stopped = _wait_inactive(m, 5.0)
+        emit({"success": stopped, "status": summarize_status(decode_status(m.raw_status))})
+        return EXIT_OK if stopped else EXIT_FAIL
+    set_mode(m, "brew")
+    reply = m.request("req:flush:start")
     m.pump(1.0)
     emit({"success": reply.get("success", False), "status": summarize_status(m.status())})
     return EXIT_OK if reply.get("success") else EXIT_FAIL
