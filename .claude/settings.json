@@ -1,4 +1,12 @@
 {
+    "permissions": {
+        "deny": [
+            "Bash(coderabbit *--use-credits*)",
+            "Bash(cr *--use-credits*)",
+            "PowerShell(coderabbit *--use-credits*)",
+            "PowerShell(cr *--use-credits*)"
+        ]
+    },
     "hooks": {
         "SessionStart": [
             {
