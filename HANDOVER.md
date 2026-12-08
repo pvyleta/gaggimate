@@ -136,6 +136,8 @@ protocol: one card per session. The owner's focus now is maintenance (2026-12-07
    send `S` with `POST /api/controller/console`. Log checks need no cable while J1 is up. Stage 3 (the module's own log)
    waits for the owner (Q2).
 
+5. **Code at upstream's bar** ([SQ-06](side-quests/SQ-06-upstream-grade-code.md), opened 2026-12-08): first a PR pipeline on the fork (T-38 CI, T-39 CodeRabbit, SonarQube Cloud, CodeQL, the Claude Action and auto-merge), then cleanup cards T-40 to T-54, one session and one PR each, run by an orchestrating session. **Once T-39 lands, every change goes through a PR (D-15)**; until then commits land on the local `master` as before. The owner keeps the benched `8edc163` on the machine until T-54.
+
 The deferred cards stay listed:
 
 1. **T-14, mains tests, staged (deferred).** The owner runs PLAN phase 6 step by step; the agent prepares

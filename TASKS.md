@@ -53,7 +53,7 @@ As of 2026-12-07.
 | T-13 | Display link bring-up, mains unplugged | agent, owner at the machine | T-01, T-02, T-11, T-12 | done |
 | T-14 | Mains tests, staged | owner, agent assists | T-12, T-13 | deferred by the owner (2026-12-07); the machine already runs on mains (L-159) |
 | T-15 | Fault post-mortem across the reset; unused interrupt vectors | agent | T-06 | done |
-| T-16 | Keep upstream's workflows from running on the fork | agent | none | paused (Actions off) |
+| T-16 | Keep upstream's workflows from running on the fork | agent | none | folded into T-38 (SQ-06, 2026-12-08) |
 | T-17 | Make the controller's log never wait for the USB host | agent | T-06 | done |
 | T-18 | Pace the serial `S` status dump so the non-blocking log keeps all of it | agent | T-17 | done |
 | T-19 | Seed the thermocouple filter; 115200 baud fallback for the display link | agent | none | done |
@@ -74,6 +74,23 @@ As of 2026-12-07.
 | T-35 | Controller update before the startup mode; rejection note counts every crash | agent, owner at the machine for the bench | T-32; the bench: SQ-05 | built and host-tested (2026-12-08, L-173); bench deferred by the owner until SQ-05 (module update over Wi-Fi) is implemented |
 | T-36 | Zero-cross count at a power-on with mains | agent, owner at the machine | none | proposed (2026-12-08, L-172) |
 | T-37 | The follow-up's `INFO` must not keep a waiting bootloader in update mode | agent | T-35 | proposed |
+| T-38 | Fork CI and image comparison (SQ-06 stage 0) | agent | none | open |
+| T-39 | Reviewers, merge gate and the new git workflow (SQ-06 stage 0) | agent, owner at the PC | T-38 | open |
+| T-40 | Move the fork's docs to `docs/fork/` (SQ-06 stage 1) | agent | T-39 | open |
+| T-41 | Comments that explain why, not history (SQ-06 stage 1) | agent | T-40 | open |
+| T-42 | Formatting and static-analysis warnings (SQ-06 stage 1) | agent | T-41 | open |
+| T-43 | Split the port into compat, runtime and boot libraries (SQ-06 stage 2) | agent | T-42 | open |
+| T-44 | Upstream naming in the fork's code (SQ-06 stage 2) | agent | T-43 | open |
+| T-45 | Named constants, one task table, local duplicates (SQ-06 stage 2) | agent | T-44 | open |
+| T-46 | Replace the shim's hacks (SQ-06 stage 3) | agent | T-45 | open |
+| T-47 | Stubs that tell the truth (SQ-06 stage 3) | agent | T-46 | open |
+| T-48 | Fault injection in its own env; diagnostics out of the watchdog path (SQ-06 stage 3) | agent | T-47 | open |
+| T-49 | Fewer #ifdefs in upstream's controller and link code (SQ-06 stage 3) | agent | T-48 | open |
+| T-50 | The display side as plugins; one OTA sender (SQ-06 stage 3) | agent | T-49, T-35 | open |
+| T-51 | Bootloader cleanup (SQ-06 stage 3) | agent | T-45 | open |
+| T-52 | Build configuration (SQ-06 stage 4) | agent | T-50, T-51 | open |
+| T-53 | Scripts and tests (SQ-06 stage 4) | agent | T-52 | open |
+| T-54 | Strict gates, whole-fork review and the bench (SQ-06 stage 5) | agent, owner at the machine | T-53 | open |
 
 T-01, T-02, T-04, T-09 and T-10 touch different files and can run in parallel. T-04 to T-07
 all touch the STM32 start-up code: run them one after another.
@@ -399,6 +416,7 @@ all touch the STM32 start-up code: run them one after another.
   little noisier).
 - **Done when:** a pushed test branch and a pushed tag start no job on the fork, or the owner
   has chosen to leave it and RELEASES.md says so. Do not push anything without the owner.
+- **Folded into T-38 (2026-12-08, SQ-06):** the owner chose PRs and CI on the fork (D-15); T-38 turns Actions back on and disables upstream's publishing workflows with `gh workflow disable`, so upstream's files stay unedited.
 - **Paused (2026-12-06):** at the owner's request Actions were turned off for the whole fork
   (`gh api -X PUT repos/<fork>/actions/permissions -F enabled=false`; read back
   `enabled: false`; the fork had never run a workflow). Nothing in the repo changed. The card
@@ -868,3 +886,345 @@ request: it is an improvement beyond the drop-in swap. Its stages that change fi
   while the bootloader waits with no valid slot still sends (13.17).
 - **Done when:** host tests and the three standard builds pass; on the bench, if a refused `ACTIVATE` can be staged, the
   application starts about 30 s after the refusal at most.
+
+## SQ-06: code at upstream's bar (T-38 to T-54)
+
+The plan, the owner's decisions and the rules every card follows are in
+[side-quests/SQ-06-upstream-grade-code.md](side-quests/SQ-06-upstream-grade-code.md), sections 3 and 4. Read them first.
+"Decision N" below means row N of its section 3 table. Each card is one PR. From T-39 on, cards land through the gate that
+T-39 builds, not through the local ff-only merge.
+
+### T-38 Fork CI and image comparison (SQ-06 stage 0)
+
+- **Model:** Sonnet. **Owner:** none needed; the agent pushes and merges by decisions 2 and 3.
+- **Why:** SQ-06 decisions 2 to 5. Replaces T-16.
+- **Read:**
+  - SQ-06;
+  - `.github/workflows/*.yml` and RELEASES.md section 4;
+  - `scripts/auto_firmware_version.py`, `scripts/build_webui.sh` and `scripts/build_controller_images.sh`;
+  - AGENTS.md (Commands) and HANDOVER section 8;
+  - L-173, which explains how images differ when built at another path.
+- **Do:**
+  1. Push the local `master` to `origin`. It is a fast-forward, and with Actions off nothing runs. Then turn Actions on.
+     Right away, disable upstream's `build.yml`, `build-nightly.yml` and `pr-flash.yml` with `gh workflow disable`: they
+     need secrets the fork lacks or they publish. Keep `check.yml` and `ota-testbench.yml`. Do not edit upstream's workflow
+     files. Mark T-16 done.
+  2. Make builds comparable. `auto_firmware_version.py` should honour `SOURCE_DATE_EPOCH` for the build time and a
+     fork-only variable (for example `GM_BUILD_VERSION`) for the version, and behave exactly as today when neither is
+     set. Add `scripts/ci/compare_images.sh <base-ref> [env...]`: it builds the base and the head at the same path with a
+     pinned stamp and compares the images by hash, bootloader included. It has to work in Git Bash and in CI.
+  3. Add `.github/workflows/fork-ci.yml`, a file only the fork has. It runs on pull requests and on pushes to `master`, with
+     these jobs:
+     - `format`: clang-format 20.1.8 over the PR's changed lines, plus a whole-file check of the fork-added C/C++ files.
+       Report-only until T-42.
+     - `doc-refs`: rejects bare private IDs (`L-NNN`, `T-NN`, `R-NN`, `D-NN`, `Q-NN`, `SQ-NN`) in source files unless the
+       line points at `docs/fork/`. Report-only until T-41.
+     - `stm32`: builds `controller-stm32-blackpill`, `-a`, `-b` and `stm32-bootloader`, and writes the sizes to the job
+       summary.
+     - `stock`: compares the stock `controller` with the PR's base. It fails unless the PR has the label
+       `stock-binary-changed`; create that label.
+     - `module`: the web UI, the controller images, then `display-headless-n16r8`.
+     - `native`: `pio test -e native`, all suites, `test_ota_loadtest` included (it runs on Linux).
+     - `web`: when `web/` changed, `npm ci`, `lint:check`, `node --test` and `build`.
+     - `cppcheck`: `pio check` on the STM32 env over the fork's code. Report-only until T-42.
+     - `sonar`: a SonarQube Cloud scan with a compile database (`pio run -t compiledb`). Skipped while `SONAR_TOKEN` is
+       missing; T-39 adds it.
+     - `ci-gate`: always runs, and fails if any job it depends on failed. Path-filtered jobs report as skipped, never as
+       missing, so a docs-only PR passes. T-39 makes this the required check.
+
+     Cache the PlatformIO toolchains and the pip and npm caches.
+  4. Turn on CodeQL default setup through the API, for c-cpp, python, javascript-typescript and actions.
+  5. Add `.github/pull_request_template.md` with these sections: Card; What changed; Checked (built, host-tested,
+     simulator, on the machine); Safety impact; Stock binary.
+  6. In `.gitattributes`, add `*.sh text eol=lf`.
+- **Done when:**
+  - Every job reports on this card's PR and `ci-gate` is green.
+  - A throwaway PR with a deliberate build error turns `ci-gate` red. Close it and delete its branch.
+  - `compare_images.sh` reports identical images for a comment-only change.
+  - CodeQL has a first analysis.
+  - The agent merges this PR once it is green (squash).
+
+### T-39 Reviewers, merge gate and the new git workflow (SQ-06 stage 0)
+
+- **Model:** Sonnet. **Owner at the PC** (not the machine) for steps O1 to O3; the agent never sees a secret.
+- **Depends on:** T-38.
+- **Owner steps:**
+  - O1. Install the CodeRabbit GitHub App on `pvyleta/gaggimate` only.
+  - O2. Sign in at sonarcloud.io with GitHub and import the fork (free for public repos). Choose analysis in CI, which
+    turns automatic analysis off; automatic analysis cannot see code behind the STM32 flags. Save the token as the repo
+    secret `SONAR_TOKEN`, and tell the agent the organization and project keys.
+  - O3. Run `claude setup-token` in a terminal and save its output as the repo secret `CLAUDE_CODE_OAUTH_TOKEN`. Install
+    the Claude GitHub App if the action's docs say it is needed.
+- **Do:**
+  1. Add `.coderabbit.yaml` (decision 14):
+     - chill profile, `request_changes_workflow` on, and author approval off, so an agent cannot approve its own PR;
+     - drafts are not reviewed;
+     - generated paths are excluded (`src/display/ui/**`, the web assets, `web/dist/**`);
+     - strict path instructions for the fail-safe, the task watchdog, `Heater.cpp`'s thermal runaway, the link-loss
+       stop, `src/stm32_bootloader/**`, the slot code and `UartOtaSlots.h`. They state the safety rules (AGENTS.md hard
+       rule 1, SQ-06 section 4) and the comment policy (decision 9).
+  2. Add `.github/workflows/claude.yml` with `anthropics/claude-code-action`. It runs only on comments that mention
+     `@claude` and come from the repo owner (`author_association == 'OWNER'`), with secret `CLAUDE_CODE_OAUTH_TOKEN`. No
+     automatic review.
+  3. Make the `sonar` job live, with the keys from O2.
+  4. Repo settings: squash merge only, auto-merge allowed, delete the branch on merge.
+  5. Add a ruleset on `master`:
+     - a PR is required;
+     - required checks: `ci-gate`, CodeRabbit, the SonarQube Cloud gate and CodeQL;
+     - conversations must be resolved before merging;
+     - no force pushes and no deletion;
+     - the owner, as admin, may bypass it in an emergency.
+
+     Test SQ-06 Q2: if a CodeRabbit approval counts, also require one approval.
+  6. Rewrite the git workflow in AGENTS.md and CLAUDE.md, and steps 4 and 6 of the TASKS protocol:
+     - The flow is branch, push, `gh pr create` from the template, `gh pr merge --auto --squash`, then fix or answer
+       every review comment.
+     - After the merge, if the main checkout is clean: `git -C <main> fetch origin` and
+       `git -C <main> merge --ff-only origin/master`.
+     - Hard rule 5 becomes: agents push branches and open PRs; nobody pushes `master`; tags and releases still need the
+       owner's word.
+     - Add the stock-binary rule (decision 5) and the comment policy (decision 9).
+     - In the Claude desktop app, after opening a PR, bind it and turn on Auto-fix.
+
+     Make new session worktrees start from an up-to-date `master`, for example with a SessionStart hook in a checked-in
+     `.claude/settings.json` that fast-forwards the main checkout when it is clean.
+  7. Transition: any commit on the local `master` that is not on `origin/master` goes in through a PR from a branch at
+     that commit.
+  8. Prove the gate:
+     - A docs-only PR merges on its own once it is green and reviewed.
+     - A PR with a failing check, or with an unresolved CodeRabbit thread, stays blocked.
+     - Open a draft "whole-fork review" PR: `master` against a branch `upstream-base` at the upstream merge base. It is
+       never merged. Record CodeRabbit's and SonarQube Cloud's baseline numbers in SQ-06's log.
+- **Done when:** everything above holds; HANDOVER section 2 says how changes land; LEDGER D-15 says the change is in
+  force.
+
+### T-40 Move the fork's docs to docs/fork/ (SQ-06 stage 1)
+
+- **Model:** Sonnet. **Depends on:** T-39.
+- **Before starting:** check that no open PR and no running session has unmerged edits to these docs
+  (`gh pr list`). If one does, stop and tell the owner.
+- **Do:**
+  1. `git mv` these to `docs/fork/`: HANDOVER, LEDGER, TASKS, PLAN, STM32-PORT, RELEASES, SHELVED, AT-THE-MACHINE and
+     `side-quests/`.
+  2. Fix every link and path to them: about 50 files, found with grep, including `scripts/`, `platformio.ini`, the CI
+     patterns and `.coderabbit.yaml`.
+  3. AGENTS.md and CLAUDE.md stay at the root and point to the new paths. README.md and CONTRIBUTING.md stay as they are.
+- **Done when:** no link to an old path remains (grep, or a small link check added to `doc-refs`), and CI is green. Tell
+  the orchestrating session the move has landed, so it can update the Claude memory pointers.
+
+### T-41 Comments that explain why, not history (SQ-06 stage 1)
+
+- **Model:** Sonnet. **Depends on:** T-40.
+- **Scope:** every C/C++, Python and shell line and every `platformio.ini` line the fork added or changed
+  (`git diff 459b16f`), tests and the bootloader included.
+- **Do:**
+  - Delete history and diary text; it belongs in the commit messages and the docs.
+  - Replace each bare ID with an explanation that stands on its own. Add a `docs/fork/...` path only where the doc holds
+    detail the reader needs.
+  - Fix the stale claims: "untested on hardware", "flashed over USB", and the wrong test name in `UartLog.h:5`.
+  - Cut file headers to about 8 lines.
+  - Change no code.
+  - Make `doc-refs` blocking.
+- **Done when:** `doc-refs` is blocking and green; `compare_images.sh` shows every STM32 image, the bootloader and the
+  stock `controller` identical to the base, or names the cause of each difference (for example `__LINE__`).
+
+### T-42 Formatting and static-analysis warnings (SQ-06 stage 1)
+
+- **Model:** Sonnet. **Depends on:** T-41.
+- **Do:**
+  - Run clang-format over the fork-added files (whole files) and over the fork's changed lines in upstream's files
+    (hard rule 8).
+  - Fix the cppcheck findings: the four `uninitMemberVar`, `constParameter` and `shadowFunction`.
+  - In the bootloader, fix `danglingLifetime`, and suppress `comparePointers` on the linker symbols with a reason.
+  - Make `format` and `cppcheck` blocking for the fork's code.
+- **Done when:** both jobs are blocking and green, and the PR lists the sizes.
+
+### T-43 Split the port into compat, runtime and boot libraries (SQ-06 stage 2)
+
+- **Model:** Opus. **Depends on:** T-42.
+- **Do:** decision 11.
+  - `ports/stm32/compat` gets the shims: `esp_compat`, `esp_timer`, `Preferences`, the FreeRTOS wrapper headers,
+    `NoBleServerTransport`, `ExtensionIOXL9555`, the FreeRTOS config and `hal_conf_extra`.
+  - `ports/stm32/runtime` gets the fail-safe, the task watchdog, the diagnostics, the post-mortem, the remote log, the
+    slots, the USB log and the log backlog, together with the `src/controller/stm32_*.cpp` files that implement them.
+  - `ports/stm32/boot` gets the slot, boot-link, boot-receiver, MD5 and boot-output logic, used by the bootloader, the
+    controller and the tests.
+  - Split header-only files over about 100 lines into .h and .cpp, and make the tests compile the .cpp.
+  - Replace every `../../../../lib/...` include with a library dependency or an include path.
+  - Update `scripts/stm32_sources.py`, `platformio.ini` and `[env:native]`.
+  - Make `GaggiuinoV3Outputs.h` include what it needs itself.
+  - Keep the port outside `lib/` (HANDOVER section 8).
+- **Done when:** all envs build and the host tests pass; no include climbs out of a library's root; every size change is
+  explained.
+
+### T-44 Upstream naming in the fork's code (SQ-06 stage 2)
+
+- **Model:** Opus. **Depends on:** T-43.
+- **Do:** decision 7, over `ports/stm32/**`, the fork's own files in `lib/` and `src/display/core/`, and the bootloader.
+  - Use classes or namespaces instead of `gm_*` free functions and globals.
+  - Use camelCase methods, `_member` fields and UPPER_SNAKE constants, and match upstream's file naming.
+  - Keep every name that the core, the linker script, the vector table or assembly refers to: `_exit`, `yield`, `_write`,
+    the handler names and `Reset_Handler`. Compare `arm-none-eabi-nm` before and after, so that no handler silently
+    falls back to a weak default.
+  - Update the docs that name renamed symbols.
+- **Done when:** everything builds, the tests pass, and the nm check shows the same strong handlers.
+
+### T-45 Named constants, one task table, local duplicates (SQ-06 stage 2)
+
+- **Model:** Sonnet. **Depends on:** T-44.
+- **Do:**
+  - Put the task stack sizes and priorities in one table. Values stay identical; list them before and after in the PR.
+  - Name the magic numbers: the fault stack sizes and the assembly offset tied to them, `port > 7`, the 40 MHz clock, and
+    the wire offsets in the receiver.
+  - Remove the duplicates in the controller and the runtime:
+    - the task labels;
+    - little-endian packing, as one helper (`ota::getU32` where it fits);
+    - the flash keys, using the HAL's `FLASH_KEY1` and `FLASH_KEY2`;
+    - the reset flags;
+    - the backup-domain unlock;
+    - the two post-mortem report loops.
+  - Move `extern` declarations into headers, and check every `xTaskCreate` result the same way. The bootloader's
+    duplicates are T-51's.
+- **Done when:** everything builds and the tests pass, with the task table's values unchanged.
+
+### T-46 Replace the shim's hacks (SQ-06 stage 3)
+
+- **Model:** Opus. **Depends on:** T-45.
+- **Do:**
+  - Remove `class mutex` from `namespace std`. Compare a standard mechanism in the PR, for example a FreeRTOS
+    gthreads backend or a project mutex type.
+  - Replace the `xTaskCreate` and `Wire1` macros with functions or objects that do not redefine upstream's names, or
+    explain why a macro is the only way.
+  - Make `portENTER_CRITICAL(mux)` honour its argument, or document why it ignores it.
+  - Stop redefining `configMINIMAL_STACK_SIZE` and `Error_Handler`, or justify each.
+  - Document each strong override of a core weak symbol (`yield`, `_write`, `_exit`).
+  - Derive or check the unused-vector alias list against the device header instead of keeping it by hand.
+  - Drop the `-D` symbol renames in `stm32_sources.py` if a cleaner mechanism exists.
+  - Task creation, critical sections and fault vectors keep their exact behaviour. Run the nm check as in T-44.
+- **Done when:** everything builds, the tests pass, and the PR lists each hack and what replaced it.
+
+### T-47 Stubs that tell the truth (SQ-06 stage 3)
+
+- **Model:** Sonnet. **Depends on:** T-46.
+- **Do:**
+  - `esp_timer`:
+    - reject `ESP_TIMER_ISR` dispatch;
+    - free deleted timers;
+    - recover from a failed start of the service task;
+    - drop `volatile` from values read inside critical sections;
+    - make the timer count safe.
+  - `Preferences`: report failure where nothing is stored, but read every caller first. If upstream's code treats a
+    failure as fatal, document the behaviour instead.
+  - `heap_caps_get_largest_free_block`: return the real largest block, or document what it returns.
+  - Delete `Update.h` if nothing in the STM32 build includes it.
+  - `ADSAdc` runs on `esp_timer`, so its timing must not change. Host-test the timer bookkeeping if it can be made pure.
+- **Done when:** everything builds and the tests pass; if the simulator is available, the ADC timing in the `[diag]` line
+  is unchanged.
+
+### T-48 Fault injection in its own env; diagnostics out of the watchdog path (SQ-06 stage 3)
+
+- **Model:** Opus. **Depends on:** T-47.
+- **Do:** decision 10.
+  - Move the fault injection (`GM_STM32_TEST_FAULT`, `_DELAY_MS`, `_EVERY_BOOT`) into one source file. Only a new
+    `controller-stm32-blackpill-faulttest` env builds it, plus slot variants if the bench needs them. The daily envs no
+    longer accept these flags.
+  - Move the diagnostics branch out of `gm_task_alive`, so a mark is only the store. The diagnostics read the marks
+    elsewhere.
+  - Document `GM_STM32_DIAG` and `GM_REMOTE_LOG` as features that are on by default, without the "for now".
+  - The watchdog marks and timeouts stay identical, and `test_task_watchdog` passes unchanged.
+- **Done when:** every env builds, the new one included, and `nm` finds the fault symbol in the faulttest image and in no
+  daily image.
+
+### T-49 Fewer #ifdefs in upstream's controller and link code (SQ-06 stage 3)
+
+- **Model:** Opus. **Depends on:** T-48. May use the label `stock-binary-changed`.
+- **Do:** decision 6.
+  - Add one hook header for the watchdog marks. It replaces the five pasted blocks, and every mark stays at exactly the
+    same place, the one in `Heater`'s autotune included.
+  - Move the ESP32 API differences into the shim: `PwmLight`'s ledc calls and `GaggiMateServer`'s serial setup.
+  - Declare `UartOtaReceiver` once.
+  - Make `uartTransport()`, `onPumpPass()` and `CHANNEL_LOG` unconditional, after checking that `test_frozen_link` and the
+    stock link stay compatible.
+  - Move `detectBoard()`'s Gaggiuino branch into its own function, and add an `outputsIdle()` helper for the repeated
+    pump and valve test.
+  - Drop the layout tricks that only served byte identity.
+- **Done when:** everything builds and the tests pass; the PR gives the count of `#if` lines in upstream's files before
+  and after, and explains any change to the stock binary.
+
+### T-50 The display side as plugins; one OTA sender (SQ-06 stage 3)
+
+- **Model:** Opus. **Depends on:** T-49 and T-35. If T-37 is open, coordinate: it changes `ControllerSlots::followUp()`.
+- **Do:**
+  - Turn `ControllerLog` and `ControllerSlots` into `Plugin`s, registered the way upstream registers its own.
+  - Fold `ControllerSlots`' transact and send code into `UartOtaSender`: add `INFO`, `ACTIVATE` and retry parameters, and
+    drop the copied constants.
+  - Fix the robustness findings:
+    - report a failed allocation as a failure;
+    - make `_linkUp` a `std::atomic<bool>`;
+    - retry when `sendOn` fails;
+    - serve `/api/controller/log` in chunks, without the 16 KB double buffer;
+    - check `strtoull`;
+    - never wait `portMAX_DELAY` on the async_tcp task.
+  - Split `enum Reason` into scoped enums per status **without changing any value**; the protocol is frozen.
+  - Give the heater-wattage limits names.
+- **Done when:** everything builds; `test_uart_ota_slots`, `test_startup_mode_hold` and `test_frozen_link` pass; if the
+  simulator is available, a run shows the log and the start-up update still work.
+
+### T-51 Bootloader cleanup (SQ-06 stage 3)
+
+- **Model:** Opus. **Depends on:** T-45. May run beside T-46 to T-49, as it touches only `src/stm32_bootloader/` and
+  `ports/stm32/boot`.
+- **Do:** decision 8.
+  - Move the flash unlock, the error flags and the IWDG start into `boot_hw.h`. Keep `boot_start.cpp`'s inline sequence
+    before the SRAM copy where it must stay.
+  - Use CMSIS `_Pos` names instead of raw shifts.
+  - Name things by decision 7.
+  - Behaviour stays identical: the same J1 frames, the same slot decisions, the same watchdog timing.
+  - `test_boot_link`, `test_boot_receiver`, `test_slots_logic` and `test_frozen_link` pass.
+  - Recheck the start of `Reset_Handler`, up to the SRAM copy, as L-168 did.
+  - List the size in sector 0.
+  - The board keeps its current bootloader until T-54 reflashes it.
+- **Done when:** everything builds and the tests pass, and the PR records the `Reset_Handler` check.
+
+### T-52 Build configuration (SQ-06 stage 4)
+
+- **Model:** Sonnet. **Depends on:** T-50 and T-51.
+- **Do:**
+  - Give each port library's headers one route.
+  - Remove the hard-coded `.pio/libdeps` path.
+  - Give the slot envs a shared section.
+  - Drop flags nothing uses, such as `-DLED_BUILTIN=PB1` if that holds.
+  - Keep flag comments short.
+  - Make `stm32_sources.py` select by library or package name, not by path substring.
+  - Note why the USB VID and PID are ST's.
+- **Done when:** every env builds, and the image sizes are unchanged or each change is explained.
+
+### T-53 Scripts and tests (SQ-06 stage 4)
+
+- **Model:** Sonnet. **Depends on:** T-52.
+- **Do:**
+  - Make the C++ header the single source of the slot header layout, with a parity test in CI against
+    `gm_slot_header.py` and `scripts/bench/slots_read.py`.
+  - In `gm_slot_header.py`, compute the CRC from a table and make `selftest()` assert.
+  - In `embed_controller_images*.py`, drop the duplicated struct text, open files with an explicit encoding, and fail
+    clearly on a missing file.
+  - Mark MD5, used as a checksum, as such for Sonar.
+  - Make the tests reach the port headers through include paths in `[env:native]` instead of `../../`.
+- **Done when:** CI runs the parity test and all tests pass.
+
+### T-54 Strict gates, whole-fork review and the bench (SQ-06 stage 5)
+
+- **Model:** Opus. **Owner at the machine.** **Depends on:** T-53.
+- **Do:**
+  1. Make every CI check blocking. Refresh the whole-fork review PR and record CodeRabbit's and SonarQube Cloud's numbers
+     against T-39's baseline in SQ-06's log. Fix what is left, or record it as cards.
+  2. Bench, with the machine unplugged at the wall. Connect the ST-Link and the module's USB-C to the PC, and keep J1
+     connected.
+     - Flash the bootloader over the ST-Link with `-e stm32-bootloader -t upload`, and the controller through the module.
+     - Check the boot report.
+     - Check a post-mortem after a faulttest image.
+     - Check the watchdog mark gaps and stack margins in `[diag]`.
+     - Check an update through J1 from slot A to slot B and its confirm after 60 s.
+     - Check that the outputs are off over SWD at a stop, as T-13 did.
+  3. Record what now runs on the board in HANDOVER section 2 and LEDGER. Set SQ-06 to `done`.
+- **Done when:** every check passes and is recorded.
