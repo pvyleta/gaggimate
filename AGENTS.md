@@ -228,7 +228,9 @@ The exception is a branch the owner said to keep separate, such as `sq-01-steam-
    Use this form, not `git reset`: it refuses to overwrite an ignored file (then tell the owner), where `reset --keep`
    and `reset --hard` replace it. A commit that left `master` by mistake is still listed by
    `git -C <main checkout> reflog master`.
-4. Open the branch's pull request as in steps 3 to 5 above.
+4. Open the branch's pull request. The checkout is on `master`, so name the branch:
+   `gh pr create -R pvyleta/gaggimate --base master --head <name> --title "..." --body-file <file>`. Then steps 4 and 5
+   above.
 
 **Also:**
 
