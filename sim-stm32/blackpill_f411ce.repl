@@ -1,7 +1,7 @@
-// SQ-07 stage 3: the BlackPill (STM32F411CE) for Renode 1.17.1, as far as the stock models go.
+// SQ-07 (stage 3 trial, stage 4 sim): the BlackPill (STM32F411CE) for Renode 1.17.1, as far as the stock models go.
 // Built on Renode's generic STM32F4 description (platforms/cpus/stm32f4.repl, an F407/F429 superset). The extra peripherals
 // it declares (CAN, Ethernet, TIM6-8/12-14, UART4/5, USART3, RNG) do not exist on the F411; the firmware never touches them.
-// See ../stage-3-feasibility.md for what each model does and does not do.
+// See side-quests/SQ-07/stage-3-feasibility.md for what each model does and does not do.
 
 using "platforms/cpus/stm32f4.repl"
 

@@ -147,8 +147,8 @@ Stages 4 and 5 are provisional. Stage 3 rewrites them from what it finds.
 - **Done when:** a written verdict with a recommended option and its cost, a boot log if the trial got that far, and
   stages 4 and 5 rewritten to match. All in `side-quests/SQ-07/`.
 - **Result (2026-12-08, done; ran in its own session, landed with stages 1 and 2):** go, with **option A, Renode
-  1.17.1**. Full write-up: [SQ-07/stage-3-feasibility.md](SQ-07/stage-3-feasibility.md); trial files in
-  `SQ-07/renode/`.
+  1.17.1**. Full write-up: [SQ-07/stage-3-feasibility.md](SQ-07/stage-3-feasibility.md); the trial files were in
+  `SQ-07/renode/` and are now in [`sim-stm32/`](../sim-stm32/README.md) (stage 4a).
   - In Renode on Windows the real bootloader starts the real slot A image, unchanged. It passes its hardware check
     with two new sensor models (MAX31855, ADS1015), logs "Initialization done" and trips the 20 s link-loss stop, at
     close to real time (35 s simulated in 46 s). J1 reaches a TCP socket on the PC. VERIFIED (trial).
@@ -183,6 +183,31 @@ Stages 4 and 5 are provisional. Stage 3 rewrites them from what it finds.
   - **4d** The safety scenarios as Robot tests (1 to 1.5).
 - **Done when:** one command boots the real bootloader and slot image, the simulated boiler reaches the setpoint, each
   safety path trips in a Robot test, and HANDOVER.md says how to run it. No firmware change.
+- **Result 4a (2026-12-08, done, L-178):** BENCH on the PC, no machine. The files are in
+  [`sim-stm32/`](../sim-stm32/README.md) (`run_trial.sh` became `run.sh`), and `scripts/sim.sh stm32` is the entry
+  point: `setup`, `build`, `run [--for S] [--j1 PORT] [--monitor PORT]`, `test`, `status`, `stop`.
+  - Renode 1.17.1's Linux portable tarball runs in WSL2 Ubuntu 26.04 with no extra packages (.NET bundled, invariant
+    globalization). `stm32 setup` downloads it, checks GitHub's SHA-256 and unpacks it in `~/.local/opt`, plus a venv
+    `~/.venvs/renode` with `renode-test`'s Python packages (Robot Framework 6.1). Download 4 s, venv 7 s.
+  - The images are built by Windows PlatformIO through WSL interop, so they carry the real version
+    (`v0.0.0-gac9b8fd-dirty` in this session). A build with nothing to do takes 7 to 20 s, with the PC's load.
+  - `bash scripts/sim.sh stm32 run --for 30`, from Git Bash in this worktree, boots the real bootloader and slot A to
+    "Initialization done" at 6.376 s virtual and logs the link-loss stop at 27.375 s, the same nanosecond as stage 3 on
+    Windows: the sim is deterministic. 43 s in all on a quiet PC (build 8 s, then 30 s virtual in 35 s).
+  - Without `--for` it runs until `bash scripts/sim.sh stm32 stop`. With `--j1 3456`, `j1_probe.py` inside WSL got
+    the controller's keepalive frames over localhost. `--monitor PORT` answers with the `(blackpill)` prompt.
+  - `bash scripts/sim.sh stm32 test` runs the first Robot test (`sim-stm32/tests/boot.robot`): boot, hardware check,
+    "Initialization done", nothing for 20 s, then the link-loss stop within 3 s. The log tester counts virtual time,
+    so the result does not depend on the PC's load.
+  - Speed follows the PC's load: 30 to 35 s virtual in 35 to 44 s on a quiet PC, but 12 s in 82 to 139 s while
+    another session compiled. Stage 5 couples Renode to `display-sim` on the wall clock, so it needs a quiet PC or a check of the
+    speed first.
+  - Found on the way: the host's GNU `nm` prints Thumb functions at the odd symbol value, so the log hooks never fired
+    until `run.sh` cleared bit 0 (`arm-none-eabi-nm` on Windows prints the even address). And the MAX31855 model sits
+    on no bus (`@ none`), so the monitor cannot reach it by name, despite its source comment. 4c needs it reachable
+    to feed it the boiler temperature.
+  - The Windows run (stage 3's portable Renode, `sim-stm32/run.sh` from Git Bash) stays as the fallback
+    (`sim-stm32/README.md`).
 
 ### Stage 5: The whole machine
 
@@ -226,3 +251,6 @@ Stages 4 and 5 are provisional. Stage 3 rewrites them from what it finds.
 - 2026-12-08: stage 3 done in its own session: go, with Renode. The quest was renumbered from SQ-06 to SQ-07 when it
   landed, because another quest took SQ-06 on master the same afternoon. Stages 1 to 3 landed on master together, and
   the owner asked for stage 4 to start; 4a runs in its own session.
+- 2026-12-08: stage 4a done in its own session (L-178). The BlackPill sim runs in Renode inside WSL2 from
+  `bash scripts/sim.sh stm32 run`, and `stm32 test` runs the first Robot test (boot and the link-loss stop). Next: 4b,
+  the four replacement models.

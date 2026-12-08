@@ -1,4 +1,4 @@
-"""SQ-07 stage 3: connect to the simulated BlackPill's J1 (USART2 on a Renode TCP socket) and report what arrives.
+"""SQ-07 (stage 3 trial): connect to the simulated BlackPill's J1 (USART2 on a Renode TCP socket) and report what arrives.
 
 Usage: python j1_probe.py PORT SECONDS
 Retries the connection until Renode has opened the socket, then counts bytes and 0x00-delimited frames (the J1 link frames

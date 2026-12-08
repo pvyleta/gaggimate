@@ -1,7 +1,7 @@
-:name: GaggiMate BlackPill (SQ-07 stage 3 trial)
+:name: GaggiMate BlackPill (SQ-07 BlackPill sim)
 :description: The real bootloader and a slot A controller image on a simulated STM32F411CE, with the boot check's two sensors.
 
-# Set before including this script (run_trial.sh does it):
+# Set before including this script (run.sh does it, in the setup.resc it writes):
 #   $repl     the platform file (blackpill_f411ce.repl)
 #   $boot     env:stm32-bootloader's firmware.bin, written at 0x08000000 (sector 0)
 #   $slot     env:controller-stm32-blackpill-a's slot.bin (header + image), written at 0x08004000 (slot A)

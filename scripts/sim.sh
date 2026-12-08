@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Desktop simulator of the display firmware (upstream's display-sim, sim/README.md) in WSL2, for any checkout (SQ-07).
+# Desktop simulators in WSL2, for any checkout (SQ-07): the display firmware (upstream's display-sim, sim/README.md) and
+# the BlackPill controller (the real bootloader and slot A image in Renode, sim-stm32/README.md).
 #
 # Runs from Git Bash (what agents use), from PowerShell as `bash scripts/sim.sh ...` (that `bash` is WSL's), or in an
 # Ubuntu terminal. The code is read straight from the Windows checkout. Build output goes to ~/.cache/gm-sim/ inside
@@ -19,7 +20,21 @@
 #   scripts/sim.sh webui                 rebuild the web UI bundle now
 #   scripts/sim.sh reset                 delete this checkout's sim_data/
 #
-# Only one simulator runs at a time: every one listens on port 8080.
+# Only one display simulator runs at a time: every one listens on port 8080.
+#
+# BlackPill sim (Renode 1.17.1 in WSL2; the images are built on Windows, so they carry the real version):
+#   scripts/sim.sh stm32 setup           one-time: Renode 1.17.1 (Linux portable, checksum-pinned) in ~/.local/opt and a
+#                                        Python venv for its Robot tests (safe to run again; run and test do it too)
+#   scripts/sim.sh stm32 build           build env:stm32-bootloader and env:controller-stm32-blackpill-a on Windows
+#   scripts/sim.sh stm32 run [--for SECONDS] [--j1 PORT] [--monitor PORT] [--no-build]
+#                                        build, then boot both images and print the controller log; runs until stopped,
+#                                        or for SECONDS of virtual time. --j1: J1 on a TCP socket. --monitor: Renode's
+#                                        monitor on a telnet port. Run folders: ~/.cache/gm-sim/<checkout>/stm32-runs/
+#   scripts/sim.sh stm32 test [--no-build] [ROBOT FILE...]
+#                                        build, then run the Robot tests in sim-stm32/tests/ (default: all) with
+#                                        renode-test; exits non-zero if one fails
+#   scripts/sim.sh stm32 status          show whether a BlackPill sim runs, and from which checkout
+#   scripts/sim.sh stm32 stop            stop it, whichever checkout started it
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -58,6 +73,17 @@ PROG="$WORKSPACE/build/display-sim/program"
 WEB_UI_BIN="$ROOT/src/display/webassets/web_ui.bin"
 GIT_BASH="/mnt/c/Program Files/Git/bin/bash.exe"
 PACKAGES=(build-essential libsdl2-dev python3-venv python3-pil)
+
+# BlackPill sim. The portable build bundles .NET and runs with invariant globalization, so it needs no Ubuntu packages
+# beyond the ones above (checked on Ubuntu 26.04, 2026-12-08). The checksum is the one GitHub lists for the asset.
+RENODE_VERSION=1.17.1
+RENODE_TARBALL="renode-$RENODE_VERSION.linux-portable.tar.gz"
+RENODE_URL="https://github.com/renode/renode/releases/download/v$RENODE_VERSION/$RENODE_TARBALL"
+RENODE_SHA256=ac94177678f0ad8f76f0a95bb1b8ad666b448d9a71545b1a06c80b3a847f8d9c
+RENODE_DIR="$HOME/.local/opt/renode_$RENODE_VERSION-portable"
+RENODE_VENV="$HOME/.venvs/renode"
+STM32_ENVS=(stm32-bootloader controller-stm32-blackpill-a)
+STM32_PATTERN="^$RENODE_DIR/renode --disable-gui .*/gm-sim/[^ ]*/stm32-runs/"
 
 running_pids() { pgrep -f "$SIM_PATTERN" || true; }
 
@@ -191,6 +217,145 @@ do_reset() {
     say "deleted $ROOT/sim_data"
 }
 
+# --- BlackPill sim (Renode) -------------------------------------------------------------------------------------------
+stm32_pids() { pgrep -f "$STM32_PATTERN" || true; }
+
+describe_stm32() {
+    local pid
+    for pid in $(stm32_pids); do
+        echo "pid $pid, run folder $(tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null | grep -o '/[^ ]*/stm32-runs/[^ /]*' || echo '?')"
+    done
+}
+
+do_stm32_setup() {
+    if [[ ! -x "$RENODE_DIR/renode" ]]; then
+        local dl="$HOME/.cache/gm-sim/downloads/$RENODE_TARBALL" tmp
+        mkdir -p "$(dirname "$dl")" "$(dirname "$RENODE_DIR")"
+        if [[ ! -f "$dl" ]] || ! echo "$RENODE_SHA256  $dl" | sha256sum -c --status; then
+            say "downloading Renode $RENODE_VERSION (73 MB)"
+            curl -fsSL -o "$dl.part" "$RENODE_URL"
+            mv "$dl.part" "$dl"
+            echo "$RENODE_SHA256  $dl" | sha256sum -c --status || die "wrong checksum for $dl; delete it and try again"
+        fi
+        say "unpacking Renode into $RENODE_DIR"
+        tmp="$(mktemp -d "$(dirname "$RENODE_DIR")/.renode-XXXXXX")"
+        tar xzf "$dl" -C "$tmp"
+        mv "$tmp/renode_$RENODE_VERSION-portable" "$RENODE_DIR"
+        rmdir "$tmp"
+    fi
+    if [[ ! -x "$RENODE_VENV/bin/robot" ]]; then
+        dpkg -s python3-venv >/dev/null 2>&1 || die "python3-venv is missing: scripts/sim.sh setup"
+        say "installing the Python packages for renode-test in $RENODE_VENV"
+        python3 -m venv "$RENODE_VENV"
+        "$RENODE_VENV/bin/pip" install -q -r "$RENODE_DIR/tests/requirements.txt"
+    fi
+    say "ready: $("$RENODE_DIR/renode" --version | head -1), Robot Framework" \
+        "$("$RENODE_VENV/bin/python" -c 'import robot; print(robot.__version__)')"
+}
+
+do_stm32_build() {
+    # Built on Windows, like the web UI: Linux git cannot read a worktree made by Windows git, so a WSL build would stamp
+    # an empty version, and the version matters once the module updates the simulated controller (stage 5). Windows
+    # PlatformIO also has the ARM toolchain already.
+    [[ "$ROOT" == /mnt/* && -x "$GIT_BASH" ]] ||
+        die "the STM32 images are built on Windows: build them in Git Bash, then pass --no-build"
+    local log="$WORKSPACE/stm32-build.log"
+    mkdir -p "$WORKSPACE"
+    say "building ${STM32_ENVS[*]} with Windows PlatformIO (full output: $(wslpath -w "$log"))"
+    if ! "$GIT_BASH" -lc "cd '$(wslpath -m "$ROOT")' && PYTHONUTF8=1 python -m platformio run -e ${STM32_ENVS[0]} -e ${STM32_ENVS[1]}" \
+        >"$log" 2>&1; then
+        tail -30 "$log" >&2
+        die "the STM32 build failed; full output in $(wslpath -w "$log")"
+    fi
+    grep -E '^slot\.bin: |  SUCCESS  ' "$log" | sed 's/^/  /'
+}
+
+do_stm32_run() {
+    local build=1 args=() out
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+        --no-build) build="" && shift ;;
+        --for | --j1 | --monitor)
+            [[ $# -ge 2 ]] || die "$1 needs a value"
+            args+=("$1" "$2") && shift 2
+            ;;
+        *) die "unknown option for stm32 run: $1" ;;
+        esac
+    done
+    [[ -z "$(stm32_pids)" ]] ||
+        die "a BlackPill sim is already running ($(describe_stm32 | head -1)); stop it first: scripts/sim.sh stm32 stop"
+    [[ -x "$RENODE_DIR/renode" && -x "$RENODE_VENV/bin/robot" ]] || do_stm32_setup
+    [[ -n "$build" ]] && do_stm32_build
+    out="$WORKSPACE/stm32-runs/$(date +%Y%m%d-%H%M%S)"
+    mkdir -p "$out"
+    ln -sfn "$out" "$WORKSPACE/stm32-runs/latest"
+    say "run folder from Windows: $(wslpath -w "$out")"
+    exec env RENODE="$RENODE_DIR/renode" OUT="$out" bash "$ROOT/sim-stm32/run.sh" "${args[@]}"
+}
+
+do_stm32_test() {
+    local build=1 files=() out
+    for a in "$@"; do
+        case "$a" in
+        --no-build) build="" ;;
+        -*) die "unknown option for stm32 test: $a" ;;
+        *) files+=("$(realpath "$a")") ;;
+        esac
+    done
+    [[ ${#files[@]} -gt 0 ]] || files=("$ROOT"/sim-stm32/tests/*.robot)
+    [[ -x "$RENODE_DIR/renode" && -x "$RENODE_VENV/bin/robot" ]] || do_stm32_setup
+    [[ -n "$build" ]] && do_stm32_build
+    out="$WORKSPACE/stm32-tests/$(date +%Y%m%d-%H%M%S)"
+    mkdir -p "$out"
+    ln -sfn "$out" "$WORKSPACE/stm32-tests/latest"
+    # The tests include the same machine set-up (images, models, log hooks) that stm32 run uses.
+    env RENODE="$RENODE_DIR/renode" OUT="$out" bash "$ROOT/sim-stm32/run.sh" --setup-only >/dev/null
+    say "results folder from Windows: $(wslpath -w "$out")"
+    cd "$out"
+    # No snapshot of a failed test: saving this machine failed with a serialization error (2026-12-08), which then
+    # buried the real failure.
+    exec env PATH="$RENODE_VENV/bin:$PATH" "$RENODE_DIR/renode-test" --variable "SETUP:$out/setup.resc" \
+        --variable CREATE_SNAPSHOT_ON_FAIL:False "${files[@]}"
+}
+
+do_stm32_status() {
+    if [[ -n "$(stm32_pids)" ]]; then
+        say "BlackPill sim running: $(describe_stm32)"
+    else
+        say "BlackPill sim not running"
+    fi
+}
+
+do_stm32_stop() {
+    if [[ -z "$(stm32_pids)" ]]; then
+        say "BlackPill sim not running"
+        return
+    fi
+    pkill -f "$STM32_PATTERN"
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+        [[ -z "$(stm32_pids)" ]] && break
+        sleep 0.5
+    done
+    [[ -z "$(stm32_pids)" ]] || pkill -9 -f "$STM32_PATTERN"
+    say "BlackPill sim stopped"
+}
+
+do_stm32() {
+    local sub="${1:-}"
+    [[ $# -gt 0 ]] && shift
+    case "$sub" in
+    setup) do_stm32_setup ;;
+    build) do_stm32_build ;;
+    run) do_stm32_run "$@" ;;
+    test) do_stm32_test "$@" ;;
+    status) do_stm32_status ;;
+    stop) do_stm32_stop ;;
+    *) usage ;;
+    esac
+}
+
+usage() { awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "${BASH_SOURCE[0]}"; }
+
 cmd="${1:-}"
 [[ $# -gt 0 ]] && shift
 case "$cmd" in
@@ -202,5 +367,6 @@ status) do_status ;;
 stop) do_stop ;;
 webui) do_webui ;;
 reset) do_reset ;;
-*) sed -n '2,22p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
+stm32) do_stm32 "$@" ;;
+*) usage ;;
 esac
