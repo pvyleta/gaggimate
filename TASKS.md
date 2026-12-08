@@ -95,6 +95,7 @@ As of 2026-12-07.
 | T-54 | Strict gates, whole-fork review and the bench (SQ-06 stage 5) | agent, owner at the machine | T-53 | open |
 | T-55 | Refuse an update while a process runs, and go to standby first (SQ-05 Q4, Q6) | agent | none | proposed (2026-12-08) |
 | T-56 | Roll back a module image that does not come up healthy (SQ-05 Q5) | agent, owner at the machine for the bench | T-34 | proposed (2026-12-08) |
+| T-57 | Why the module restarted three times after the first on-mains start of `v1.10.0-gaggifree1` | agent, owner at the machine | none | proposed (2026-12-08, L-180) |
 
 T-01, T-02, T-04, T-09 and T-10 touch different files and can run in parallel. T-04 to T-07
 all touch the STM32 start-up code: run them one after another.
@@ -883,13 +884,19 @@ request: it is an improvement beyond the drop-in swap. Its stages that change fi
 - **2026-12-08 (L-179):** the module runs the first release, but the BlackPill had no power without the ST-Link, so nothing
   was sent. The owner left the controller update for the next power-on on mains: that start runs T-35's
   update-before-the-startup-mode on the machine for the first time, with no SWD reads. The SWD check and the crash-loop
-  part stay open. Build the
+  part stay open.
+- **2026-12-08 evening, on mains (L-180):** the update ran before Brew as designed: Brew waited, the slot A build went over
+  in 10 s, and Brew came once the new build answered (26.5 s after the module's start). Not checked: the outputs over SWD
+  and the crash-loop note. The module then restarted three times (T-57). Build the
   modules from the master of that day: the normal one, and one whose controller images were built with
   `PLATFORMIO_BUILD_FLAGS="-DGM_STM32_TEST_FAULT=1 -DGM_STM32_TEST_FAULT_EVERY_BOOT"` (each slot env, then
   `scripts/embed_controller_images.py --dir src/display/controllerimages --write`, then the module with the variable unset).
   The ST-Link stays on the PC to read the outputs over SWD. Until then, the module on the machine (`8edc163`) has no T-35.
 
 ### T-36 Zero-cross count at a power-on with mains (proposed)
+
+- **Seen on 2026-12-08 evening (L-180):** at a power-on on mains the count read 99 Hz and 100 Hz with `dividing down`,
+  which is step 2's case. Recording it in L-172 and closing the card are left to this card's session.
 
 - **Why:** L-172. At a power-on boot the pump's start-up count logged `Detected ZC frequency: 0Hz`, so PSM kept deciding
   every half-cycle, where Gaggiuino decides every full cycle. The shot in that boot dimmed normally, and that boot may have
@@ -1309,3 +1316,22 @@ T-39 builds, not through the local ff-only merge.
   image by itself, and a healthy build stays.
 - **Size (estimate, 2026-12-08):** small. About 100 lines in one new file, one line to register it, host tests, and one
   bench sitting. The work is mostly in the three points above, not in the amount of code.
+
+### T-57 Why the module restarted three times after the first on-mains start of the release (proposed)
+
+- **Why:** L-180. At the first power-on on mains with `v1.10.0-gaggifree1` (2026-12-08), the module updated the BlackPill
+  and applied Brew, then rebooted about 10 s after each `switching to Brew`, three times, and stayed up from the fourth boot,
+  which began as the controller confirmed its trial. No core dump, and no reset reason reaches the PC over Wi-Fi. The
+  BlackPill ran on, and each gap (6 to 10 s) stayed under its 20 s link-loss stop, so the safety stops were not involved.
+- **Read:** LEDGER L-180, L-171 (T-32's module was `8edc163`, never run on mains); `src/display/core/ControllerSlots.cpp`
+  (the start-up check and the T-35 hold), `StartupModeHold.h`, `src/display/core/ControllerLog.cpp`; the module's sdkconfig
+  for the core dump (`CONFIG_ESP_COREDUMP_*`) and the brownout detector.
+- **Do:**
+  1. Make the cause visible over Wi-Fi first: behind `GM_REMOTE_LOG`, the module writes its own reset reason
+     (`esp_reset_reason()`) and, after a panic, the core dump's summary to the controller log at start, like the BlackPill's
+     `[boot]` line. Check that a panic leaves a core dump that `gm.py coredump` can fetch.
+  2. Reproduce: a controller update with a trial, off mains with the ST-Link powering the BlackPill (L-179), or in the
+     simulator (SQ-07). Then on mains if needed, with `remote_log.py` running before the power-on.
+  3. Fix the cause, or record why it cannot recur.
+- **Done when:** the reset reason of a module restart reaches the PC over Wi-Fi, and the restarts are explained and either
+  fixed or shown not to recur at a later power-on on mains.

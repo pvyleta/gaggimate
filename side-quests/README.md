@@ -18,7 +18,7 @@ How they differ from the other lists:
 | [SQ-01](SQ-01-steam-refill-estimate.md) | Steam refill from an energy budget | idea | Stage 0: record a steam session | yes |
 | [SQ-02](SQ-02-blackpill-update-through-module.md) | Update the BlackPill through the module | done | Stage 3 benched 2026-12-08 (T-32, L-171): the module updates the BlackPill at start | stages 1 and 3 |
 | [SQ-03](SQ-03-controller-log-over-wifi.md) | Controller log and console over Wi-Fi | in progress | Stage 2: bench (flash both boards, read the log over Wi-Fi) | stage 2 |
-| [SQ-05](SQ-05-module-update-over-wifi.md) | Update the module over Wi-Fi | in progress | Stage 3: first update on mains. Stage 2 (2026-12-08, L-179): `v1.10.0-gaggifree1` installed on the module over Wi-Fi; the BlackPill's update waits for the next power-on on mains | stages 2 and 3 |
+| [SQ-05](SQ-05-module-update-over-wifi.md) | Update the module over Wi-Fi | in progress | Stage 3: the module's first update on mains (needs the next release) and the docs. Both boards run `v1.10.0-gaggifree1` since 2026-12-08 (L-179, L-180); module restarts after that power-on: T-57 | stages 2 and 3 |
 | [SQ-06](SQ-06-upstream-grade-code.md) | Code at upstream's bar, through an agentic PR pipeline | in progress | Stage 0: T-38 (fork CI), then T-39 (reviewers and merge gate) | stage 5 (T-54) |
 | [SQ-07](SQ-07-simulate-the-machine.md) | Simulate the machine on the PC | in progress | Stage 4b: replacement models G1 to G4 (stages 1 to 3 and 4a done 2026-12-08) | no |
 
