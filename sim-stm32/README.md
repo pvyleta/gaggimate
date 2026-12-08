@@ -98,8 +98,8 @@ flash_controller EraseCount 5
 rcc HClock                                HCLK in Hz; nvic Frequency, dwt Frequency and cpu PerformanceInMips follow it
 cpu IsHalted true                         a hung CPU: the watchdog resets the chip after its timeout
 gpioPortA.plant BoilerC 90                the boiler's water temperature now, in C
-gpioPortA.plant MainsHz 0                 no mains: no zero-cross (50 by default)
-gpioPortA.plant PressureBar               the pressure at the transducer, in bar
+gpioPortA.plant MainsHz 0                 no mains: no zero-cross, and the heater and pump do nothing (50 by default)
+gpioPortA.plant PressureBar 9             the pressure at the transducer now, in bar (i2c1.ads1015 Ain0 is overwritten)
 gpioPortA.max31855 Fault 1                the thermocouple reads open-circuit (2 short to GND, 4 short to VCC, 0 none)
 ```
 

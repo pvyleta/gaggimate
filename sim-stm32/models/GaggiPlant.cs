@@ -181,8 +181,17 @@ namespace Antmicro.Renode.Peripherals.Sensors
             }
         }
 
-        // The pressure at the transducer, in bar.
-        public double PressureBar => pressureBar;
+        // The pressure at the transducer, in bar; set it to start from another pressure (the model moves it on from there).
+        // Write this rather than the ADS1015's Ain0, which the plant overwrites at every step.
+        public double PressureBar
+        {
+            get => pressureBar;
+            set
+            {
+                pressureBar = Math.Max(0.0, value);
+                Publish();
+            }
+        }
 
         // A file that gets the plant's own lines too, stamped as run.sh's hooks stamp theirs (the run's controller log).
         public string TraceFile { get; set; }
@@ -210,8 +219,10 @@ namespace Antmicro.Renode.Peripherals.Sensors
                 return;
             }
             dt = Math.Min(dt, 10 * StepSeconds);
-            var heater = outputs[Heater].Take(now) / dt;
-            var pump = outputs[Pump].Take(now) / dt;
+            // Without mains the SSR and the triac have nothing to switch: the outputs are still logged, but heat nothing.
+            var powered = mainsHz > 0 ? 1.0 : 0.0;
+            var heater = powered * outputs[Heater].Take(now) / dt;
+            var pump = powered * outputs[Pump].Take(now) / dt;
             var valve = outputs[Valve].Take(now) / dt;
             outputs[Alt].Take(now);
 
