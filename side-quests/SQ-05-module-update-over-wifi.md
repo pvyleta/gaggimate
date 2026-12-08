@@ -12,8 +12,9 @@
 The owner wants updates and checks done over Wi-Fi, not with cables (SQ-03 section 1). The headless module is still
 flashed over its own USB port (COM3), with J1 unplugged at the module (AGENTS.md, Commands). The firmware's only
 over-the-air path is upstream's `GitHubOTA`, which downloads a release of the fork from GitHub, and the fork has no
-releases (D-14). SQ-02 covers the module passing a bundled controller image to the BlackPill over J1. It does not cover
-how the module itself gets a new image.
+releases (D-14). SQ-02 (done 2026-12-08, L-171) lets the module update the BlackPill over J1 from controller images it
+carries, so a new module image now brings the controller along. It does not cover how the module itself gets a new
+image, which is the one cable left for routine updates.
 
 This quest decides how the module should take a new image over Wi-Fi, who may send one, what the machine does while an
 update runs, and what happens when an update fails.
@@ -68,8 +69,8 @@ update runs, and what happens when an update fails.
 
 - **Two app slots.** The board file (`boards/LilyGo-T-RGB.json`, inherited from `env:display`) uses
   `default_16MB.csv`: `app0` and `app1` of 0x640000 (6,553,600 B) each, plus `otadata`, `spiffs` (LittleFS, 0x360000)
-  and `coredump`. VERIFIED (framework file, Arduino-ESP32 package `3.20017.241212`). The module image is 3,087,152 B
-  (L-167), 47 % of a slot. DERIVED. That leaves room for SQ-02's two bundled controller builds (about 2 × 160 KB).
+  and `coredump`. VERIFIED (framework file, Arduino-ESP32 package `3.20017.241212`). The module build is 3,415,173 B
+  with SQ-02's two controller images inside (L-171), 52 % of a slot. DERIVED.
 - **Profiles and shots are safe.** The web UI ships inside the app image, and an update never writes LittleFS
   (`GitHubOTA.cpp:127`, `WebUIPlugin.cpp:254-256`). VERIFIED (code).
 - **What is checked before a boot.** `esp_ota_end` checks the image header, checksum and appended SHA-256 before the slot
@@ -157,9 +158,9 @@ releases. Sections 3.3 and 3.4 apply to whichever option is chosen.
   same password. AP mode is when the module is easiest to recover (Q3).
 - **What a push can do.** It runs any code on the module. The module drives the BlackPill only through the J1 protocol.
   The thermal-runaway shutoff and the link-loss stop run on the BlackPill and do not depend on the module's code (PLAN
-  section 3 rule 2). DERIVED. So a bad module image can do no more than the unauthenticated web UI already can. Once
-  SQ-02 stage 2 lets the module flash the BlackPill, a module push indirectly reaches the controller too, and SQ-02's own
-  checks then guard that step.
+  section 3 rule 2). DERIVED. So a bad module image can do no more than the unauthenticated web UI already can. Since
+  SQ-02 the module also updates the BlackPill from the images it carries (L-171), so a module push reaches the
+  controller too. SQ-02's own checks guard that step: the bootloader, the trial slot and the confirm after 60 s.
 
 ### 3.3 Brew and heating
 
@@ -172,6 +173,8 @@ releases. Sections 3.3 and 3.4 apply to whichever option is chosen.
   changes (2.1). Widen the task watchdog as `OtaWatchdogRelax` does. On error, fire `ota:update:end` and stay in
   standby.
 - **After the restart.** The module comes back in standby and then goes to the owner's start-up mode (2.1). If the
+  pushed image carries a different controller build, the module then updates the BlackPill once the machine is in
+  Standby. With the owner's start-up mode Brew, that waits until the machine next goes to Standby (L-171). If the
   module takes longer than 20 s to come back, the BlackPill's link-loss stop also cuts outputs, which are already off
   in standby.
 - **Brew mode with nothing running.** Pushing while the boiler holds temperature in brew mode with no process running
@@ -257,7 +260,8 @@ releases. Sections 3.3 and 3.4 apply to whichever option is chosen.
   install anything on the module. Today anyone on the Wi-Fi can already run the machine from the web UI (SQ-03 Q1).
 - **A busy main loop.** For the length of the transfer (not measured; roughly tens of seconds for 3 MB), the web UI
   stops responding. J1 should stay fed (2.1), and stage 2 checks this.
-- **Growing reach.** After SQ-02 stage 2, updating the module also updates what it can flash into the BlackPill.
+- **Growing reach.** Since SQ-02, updating the module also updates the BlackPill, so the push password guards both
+  boards.
 - **The PLAN rule conflict.** Until Q7 is answered, the rule "flash both boards over USB" stands.
 
 ## 6. Open questions
@@ -279,3 +283,6 @@ releases. Sections 3.3 and 3.4 apply to whichever option is chosen.
 
 - 2026-12-08: written (stage 0, design only), on request from another session. The facts were read from the code and
   from the installed framework (Arduino-ESP32 package `3.20017.241212`). Nothing was built or run.
+- 2026-12-08: shelved by the owner the same day (SHELVED.md section 4, branch `shelved/module-wifi-update`), then
+  un-shelved at the owner's request and landed on `master`. Updated for SQ-02 being done (L-171). Still stage 0; Q1 to
+  Q8 are unanswered.
