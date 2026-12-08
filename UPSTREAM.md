@@ -9,6 +9,20 @@ Bash with `export PYTHONUTF8=1`. The clone is shallow: do not unshallow it.
 ```bash
 git fetch origin
 git fetch upstream master
+git merge-base origin/master upstream/master
+```
+
+The clone is shallow, so the two histories may not meet. If the last command prints nothing, deepen both (ENVIRONMENT.md
+section 4.1) and run it again. Still nothing: stop and tell the owner, because every step below needs that commit.
+
+```bash
+git fetch --shallow-since=2026-11-20 origin master
+git fetch --shallow-since=2026-11-20 upstream master
+```
+
+Then list what is new:
+
+```bash
 git log --oneline origin/master..upstream/master
 ```
 
@@ -96,9 +110,19 @@ needs switching. Which one a pull request gets is up to whoever turns auto-merge
 1. Push, open the pull request, then `gh pr merge <number> -R pvyleta/gaggimate --auto --merge`. **Never `--squash`**
    for this one. Every other pull request keeps `--squash`.
 2. See it through review as usual. Fix review points about upstream's own code only if they matter for this machine;
-   answer the rest in their thread.
-3. After it has merged, check that `git log -1 --format=%p origin/master` prints two parents. Then move the marker
-   branch that the whole-fork review compares against: `git push origin <merged upstream commit>:refs/heads/upstream-base`.
+   answer the rest in their thread. **After any push that changes code or the build, run section 4 again:** its results
+   and the images in the work folders belong to the commit that was built.
+3. After it has merged, check this pull request's own merge commit, not whatever `master` ends in by then:
+
+```bash
+git fetch origin master
+sha=$(gh pr view <number> -R pvyleta/gaggimate --json mergeCommit --jq .mergeCommit.oid)
+git log -1 --format=%p "$sha"
+git merge-base --is-ancestor <merged upstream commit> "$sha" && echo contained
+```
+
+4. It must print two parents and `contained`. Then move the marker branch that the whole-fork review compares against:
+   `git push origin <merged upstream commit>:refs/heads/upstream-base`.
 
 Do not use GitHub's "Sync fork" button: it goes round the review, the tests and the checks above.
 
