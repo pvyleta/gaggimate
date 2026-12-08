@@ -41,6 +41,7 @@ The code map in CONTRIBUTING.md describes upstream's layout and is still accurat
   controller log over Wi-Fi.
 - `test/test_*`: native host tests (Unity) for the port's logic headers.
 - `scripts/bench/`: log readers and other bench tools.
+- `.github/workflows/fork-ci.yml` and `scripts/ci/`: the fork's CI. `ci-gate` is the job that sums it up.
 
 ## Hard rules
 
@@ -80,6 +81,8 @@ python -m platformio test -e native -i test_ota_loadtest # host tests; test_ota_
 
 - After any firmware change, build all three envs. The stock `controller` must match a clean build of the same commit.
   Its size changes with the length of the version stamp, and HANDOVER section 2 has the latest figures.
+- `scripts/ci/compare_images.sh <base-ref> [env...]` (Git Bash, committed changes only) shows whether the images differ
+  from another commit's: it builds both at one path with a pinned version and build time. It takes several minutes.
 - Run `scripts/build_webui.sh` (Git Bash) before building a display env. Without it the module serves an empty web UI.
 - Web app, in `web/`: `npm ci`, `npm run build`, `npm run lint:check`, `node --test`.
 - Formatting C/C++ (hard rule 8):

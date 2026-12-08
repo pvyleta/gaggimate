@@ -55,7 +55,7 @@ As of 2026-12-07.
 | T-13 | Display link bring-up, mains unplugged | agent, owner at the machine | T-01, T-02, T-11, T-12 | done |
 | T-14 | Mains tests, staged | owner, agent assists | T-12, T-13 | deferred by the owner (2026-12-07); the machine already runs on mains (L-159) |
 | T-15 | Fault post-mortem across the reset; unused interrupt vectors | agent | T-06 | done |
-| T-16 | Keep upstream's workflows from running on the fork | agent | none | folded into T-38 (SQ-06, 2026-12-08) |
+| T-16 | Keep upstream's workflows from running on the fork | agent | none | done by T-38 (2026-12-08) |
 | T-17 | Make the controller's log never wait for the USB host | agent | T-06 | done |
 | T-18 | Pace the serial `S` status dump so the non-blocking log keeps all of it | agent | T-17 | done |
 | T-19 | Seed the thermocouple filter; 115200 baud fallback for the display link | agent | none | done |
@@ -76,7 +76,7 @@ As of 2026-12-07.
 | T-35 | Controller update before the startup mode; rejection note counts every crash | agent, owner at the machine for the bench | T-32; the bench: SQ-05 | built and host-tested (2026-12-08, L-173); bench deferred by the owner until SQ-05 stage 2 (the first release installed over Wi-Fi) |
 | T-36 | Zero-cross count at a power-on with mains | agent, owner at the machine | none | proposed (2026-12-08, L-172) |
 | T-37 | The follow-up's `INFO` must not keep a waiting bootloader in update mode | agent | T-35 | proposed |
-| T-38 | Fork CI and image comparison (SQ-06 stage 0) | agent | none | open |
+| T-38 | Fork CI and image comparison (SQ-06 stage 0) | agent | none | done (2026-12-08; `ci-gate` green, L-175) |
 | T-39 | Reviewers, merge gate and the new git workflow (SQ-06 stage 0) | agent, owner at the PC | T-38 | open |
 | T-40 | Move the fork's docs to `docs/fork/` (SQ-06 stage 1) | agent | T-39 | open |
 | T-41 | Comments that explain why, not history (SQ-06 stage 1) | agent | T-40 | open |
@@ -421,6 +421,7 @@ all touch the STM32 start-up code: run them one after another.
 - **Done when:** a pushed test branch and a pushed tag start no job on the fork, or the owner
   has chosen to leave it and RELEASES.md says so. Do not push anything without the owner.
 - **Folded into T-38 (2026-12-08, SQ-06):** the owner chose PRs and CI on the fork (D-15); T-38 turns Actions back on and disables upstream's publishing workflows with `gh workflow disable`, so upstream's files stay unedited.
+- **Done (2026-12-08, T-38):** Actions are on; `build.yml`, `build-nightly.yml` and `pr-flash.yml` are `disabled_manually`; upstream's workflow files are unedited (RELEASES.md section 4).
 - **Paused (2026-12-06):** at the owner's request Actions were turned off for the whole fork
   (`gh api -X PUT repos/<fork>/actions/permissions -F enabled=false`; read back
   `enabled: false`; the fork had never run a workflow). Nothing in the repo changed. The card
@@ -965,6 +966,10 @@ T-39 builds, not through the local ff-only merge.
   - `compare_images.sh` reports identical images for a comment-only change.
   - CodeQL has a first analysis.
   - The agent merges this PR once it is green (squash).
+- **Done (2026-12-08):** [PR 1](https://github.com/pvyleta/gaggimate/pull/1): `ci-gate` green; a throwaway [PR 2](https://github.com/pvyleta/gaggimate/pull/2) with a compile error and a changed log
+  string turned it red, and its stock job passed once labelled; `compare_images.sh` found all 9 images identical for a
+  comment-only change; CodeQL analysed `master`. Landed by ff-only merge and push instead of a squash on GitHub, so that
+  the local and remote `master` do not diverge before T-39 (L-175).
 
 ### T-39 Reviewers, merge gate and the new git workflow (SQ-06 stage 0)
 

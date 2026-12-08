@@ -167,3 +167,7 @@ below. A card blocked on the owner says so under the card and in its PR.
 
 - 2026-12-08: planned. Two read-only reviews (section 2), then the owner's decisions (section 3), cards T-38 to T-54 in
   TASKS.md. T-16 is folded into T-38.
+- 2026-12-08: T-38 done (L-175): fork CI and `scripts/ci/compare_images.sh`. Report-only findings at the start:
+  clang-format would rewrite 12 of the 82 C/C++ files the fork added; 170 lines in 84 files name a private ID; cppcheck
+  over the 54 controller-side files the fork added finds 4 high, 5 medium and 21 low. CodeQL's 6 open alerts on `master`
+  are all in upstream's files.

@@ -1,0 +1,22 @@
+name: Set up PlatformIO
+description: Restores the PlatformIO and pip caches, then installs Python and PlatformIO.
+inputs:
+  cache-name:
+    description: Keeps apart the caches of jobs that need different toolchains.
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@v6
+      with:
+        path: |
+          ~/.platformio
+          ~/.cache/pip
+        key: fork-pio-${{ runner.os }}-${{ inputs.cache-name }}-${{ hashFiles('platformio.ini') }}
+        restore-keys: fork-pio-${{ runner.os }}-${{ inputs.cache-name }}-
+    - uses: actions/setup-python@v7
+      with:
+        python-version: "3.11"
+    - name: Install PlatformIO Core
+      shell: bash
+      run: pip install platformio==6.2.0

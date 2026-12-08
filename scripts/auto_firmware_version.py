@@ -6,6 +6,12 @@ import tempfile
 Import("env")
 
 def get_firmware_specifier_build_flag():
+    # Fork (pvyleta/gaggimate): GM_BUILD_VERSION pins the version, so that scripts/ci/compare_images.sh can build two
+    # commits whose images differ only where their code does. Unset or empty, the version comes from git.
+    pinned = os.environ.get("GM_BUILD_VERSION", "")
+    if pinned:
+        print("Build version: " + pinned + " (pinned by GM_BUILD_VERSION)")
+        return "#define BUILD_GIT_VERSION \"" + pinned + "\""
     # Only v* release tags count; nightly, db and one-off release tags (scripts/release.sh) must not leak into the version.
     ret = subprocess.run(["git", "describe", "--tags", "--dirty", "--match", "v*"], stdout=subprocess.PIPE, text=True)
     build_version = ret.stdout.strip()
@@ -26,7 +32,13 @@ def get_firmware_specifier_build_flag():
     return build_flag
 
 def get_time_specifier_build_flag():
-    build_timestamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    # SOURCE_DATE_EPOCH is the usual way to pin a build time (reproducible-builds.org); GCC reads it for __DATE__ too.
+    epoch = os.environ.get("SOURCE_DATE_EPOCH", "")
+    if epoch:
+        built = datetime.datetime.fromtimestamp(int(epoch), datetime.timezone.utc)
+    else:
+        built = datetime.datetime.now(datetime.timezone.utc)
+    build_timestamp = built.strftime("%Y-%m-%dT%H:%M:%SZ")
     build_flag = "#define BUILD_TIMESTAMP \"" + build_timestamp + "\""
     print ("Build date: " + build_timestamp)
     return build_flag
