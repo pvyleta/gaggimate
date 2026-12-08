@@ -278,6 +278,54 @@ void test_free_slot_is_the_one_decide_would_not_start() {
     TEST_ASSERT_EQUAL_UINT8(SLOT_B, freeSlotFor(s));
 }
 
+void test_last_confirmed_slot() {
+    SlotState s[SLOT_COUNT];
+    TEST_ASSERT_FALSE(lastConfirmed(s, SLOT_A)); // empty
+    s[SLOT_A].valid = true;
+    s[SLOT_A].seq = 4;
+    s[SLOT_A].confirmed = true;
+    TEST_ASSERT_TRUE(lastConfirmed(s, SLOT_A));
+    TEST_ASSERT_FALSE(lastConfirmed(s, SLOT_B)); // B is free and empty: the usual update
+    s[SLOT_B].valid = true;
+    s[SLOT_B].seq = 5; // newer, on trial: it starts, and A is the free slot that must not be written over
+    TEST_ASSERT_TRUE(lastConfirmed(s, freeSlotFor(s)));
+    s[SLOT_B].confirmed = true; // once B confirms itself, A may go
+    TEST_ASSERT_FALSE(lastConfirmed(s, freeSlotFor(s)));
+    s[SLOT_B].confirmed = false;
+    s[SLOT_A].rejected = true; // a rejected copy is nothing to fall back to
+    TEST_ASSERT_FALSE(lastConfirmed(s, SLOT_A));
+}
+
+// The critical case of the first whole-fork review: B runs on trial and A holds the only confirmed image. Before bootloader
+// v3 the update went to A and its first chunk erased it.
+void test_begin_refuses_to_erase_the_last_confirmed_slot() {
+    eraseAll();
+    SlotState states[SLOT_COUNT];
+    const std::vector<uint8_t> a = makeImage(SLOT_A, 9000, "confirmed", SLOT_A);
+    const std::vector<uint8_t> b = makeImage(SLOT_B, 9000, "trial", SLOT_B);
+    states[SLOT_A] = placeSlot(SLOT_A, a, 4, true);
+    states[SLOT_B] = placeSlot(SLOT_B, b, 5, false);
+    FakeFlash flash;
+    br::Receiver<FakeFlash> rx(flash, states, BL_VERSION);
+    TEST_ASSERT_EQUAL_UINT8(SLOT_A, rx.freeSlot());
+    const std::vector<uint8_t> image = makeImage(SLOT_A, 9000, "new", SLOT_A, LAYOUT, 0x400, 5);
+    uint8_t md5[16];
+    md5Of(image, md5);
+    const Answer begin = ask(rx, beginRequest(9000, md5));
+    TEST_ASSERT_EQUAL_UINT8(ota::STATUS_BEGIN_FAILED, begin.status);
+    TEST_ASSERT_EQUAL_UINT32(ota::REASON_LAST_CONFIRMED, begin.value);
+    TEST_ASSERT_FALSE(rx.transferActive());
+    TEST_ASSERT_EQUAL_UINT8(ota::STATUS_BAD_STATE, ask(rx, dataRequest(image, 0)).status);
+    TEST_ASSERT_TRUE(flash.eraseOrder.empty());
+    TEST_ASSERT_EQUAL(HeaderCheck::Ok, checkHeader(headerAt(SLOT_A), SLOT_A));
+    // The way out the module takes: ACTIVATE the confirmed copy, after which A starts and B is free.
+    md5Of(a, md5);
+    TEST_ASSERT_EQUAL_UINT8(ota::STATUS_OK, ask(rx, activateRequest(SLOT_A, md5)).status);
+    SlotState after[SLOT_COUNT] = {slotState(headerAt(SLOT_A), true), slotState(headerAt(SLOT_B), true)};
+    TEST_ASSERT_EQUAL_UINT8(SLOT_B, freeSlotFor(after));
+    TEST_ASSERT_FALSE(lastConfirmed(after, SLOT_B));
+}
+
 // ---- A whole update --------------------------------------------------------------------------------------------------------
 void test_install_into_slot_b() {
     Fixture f;
@@ -662,9 +710,15 @@ void test_activate_refusals() {
         r = ask(rx, activateRequest(2, md5A));
         TEST_ASSERT_EQUAL_UINT8(ota::STATUS_MALFORMED, r.status);
         TEST_ASSERT_EQUAL(br::After::Stay, rx.after());
-        ask(rx, beginRequest(100, md5A)); // a transfer is under way
-        r = ask(rx, activateRequest(SLOT_A, md5A));
-        TEST_ASSERT_EQUAL_UINT32(ota::REASON_TRANSFER_RUNNING, r.value);
+        // B runs on trial and A holds the only confirmed image, so no transfer into A starts.
+        TEST_ASSERT_EQUAL_UINT32(ota::REASON_LAST_CONFIRMED, ask(rx, beginRequest(100, md5A)).value);
+    }
+    {
+        SlotState bothConfirmed[SLOT_COUNT] = {states[SLOT_A], states[SLOT_B]};
+        bothConfirmed[SLOT_B].confirmed = true;
+        br::Receiver<FakeFlash> rx(flash, bothConfirmed, BL_VERSION);
+        TEST_ASSERT_EQUAL_UINT8(ota::STATUS_OK, ask(rx, beginRequest(100, md5A)).status); // a transfer is under way
+        TEST_ASSERT_EQUAL_UINT32(ota::REASON_TRANSFER_RUNNING, ask(rx, activateRequest(SLOT_A, md5A)).value);
     }
     {
         SlotState rejected[SLOT_COUNT] = {states[SLOT_A], states[SLOT_B]};
@@ -730,6 +784,8 @@ int main(int, char **) {
     RUN_TEST(test_md5_in_pieces_equals_md5_at_once);
     RUN_TEST(test_sectors_and_slot_ends);
     RUN_TEST(test_free_slot_is_the_one_decide_would_not_start);
+    RUN_TEST(test_last_confirmed_slot);
+    RUN_TEST(test_begin_refuses_to_erase_the_last_confirmed_slot);
     RUN_TEST(test_install_into_slot_b);
     RUN_TEST(test_install_into_slot_a_erases_each_sector_once_when_first_reached);
     RUN_TEST(test_duplicate_begin_resumes);

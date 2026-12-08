@@ -8,6 +8,8 @@
 //
 // 1. Wait for J1, ask INFO (UartOtaSlots.h). No answer: the controller has no update support; log it and stop.
 // 2. planUpdate(): up to date, a rejected copy (never sent again), a confirmed copy in the free slot (ACTIVATE), or a transfer.
+//    A transfer that would erase the only confirmed build (the current one still on trial) first switches back to that build
+//    with ACTIVATE and plans again, so the transfer goes to the trial's slot.
 // 3. The application acts only while the machine is idle; the module waits for Standby first (D1). The controller checks again.
 //    The startup mode and the auto-wakeup's Brew wait until the check has decided (holdMode(), StartupModeHold.h, T-35), so at
 //    start the machine is still in Standby.
@@ -83,7 +85,10 @@ class ControllerSlots {
     bool machineIdle() const;
     bool info(gm_uart_ota::InfoAnswer &out);
     bool transact(const uint8_t *request, size_t length, unsigned long timeoutMs, uint8_t attempts, Answer &out);
-    bool activate(uint8_t slot);
+    bool nextPlan(const uint8_t bundled[gm_uart_ota::SLOT_COUNT][gm_uart_ota::MD5_LEN], gm_uart_ota::InfoAnswer &state,
+                  gm_uart_ota::Plan &plan);
+    bool revert(uint8_t slot, const gm_uart_ota::SlotInfo &target);
+    bool activate(uint8_t slot, const uint8_t md5[gm_uart_ota::MD5_LEN]);
     bool send(uint8_t slot);
     void sendAbort();
     void followUp(uint8_t slot);

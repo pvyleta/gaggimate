@@ -717,7 +717,9 @@ Stage 2 checks that it does. In the slot builds this handler replaces the refusa
 `controller-stm32-blackpill` keeps the refusal.
 
 The **free slot** is the slot the application is not running from. In the bootloader it is the slot that `decide()` would not
-start, or A when there is no candidate. Both ends use the same function.
+start, or A when there is no candidate. Both ends use the same function. From bootloader v3 (T-58, waits for the T-54 reflash)
+the bootloader refuses `BEGIN` with `BEGIN_FAILED`, reason 2, while the free slot holds the only confirmed image: that is the
+case while the newest image runs on trial, and a transfer would erase the fallback before the new image had proved itself.
 
 The `INFO` answer starts with the usual 6 B response, `[0x85][OK][layout 1]`, so a sender that reads only 6 B is not confused.
 The rest is about 130 B:
@@ -798,8 +800,11 @@ at start the machine is still in Standby and the update goes ahead at once. Whil
    - and it is rejected, log the reason and stop. The module never sends a rejected image again on its own (D7);
    - otherwise it is an earlier confirmed image, for example after the module went back to an older release: send `ACTIVATE`
      (D8).
-4. Otherwise send that build with `UartOtaSender::run()`.
-5. After a transfer or an activation, send `INFO` every second until an application answers, which ends the check and lets the
+4. If the free slot holds another build, the only confirmed one, and the current build runs on trial, send `ACTIVATE` for the
+   free slot first, wait for its application and plan again: the trial's slot is then the free one, and the confirmed build
+   is never erased (T-58). The bootloader on the board (v2) would let the transfer erase it.
+5. Otherwise send that build with `UartOtaSender::run()`.
+6. After a transfer or an activation, send `INFO` every second until an application answers, which ends the check and lets the
    startup mode go (T-35), then every 10 s for up to 5 minutes in all, and log whether the new slot was confirmed or rejected.
 
 If the machine is not idle when the check wants to send (the owner pressed Brew during the check, or the check took over 60 s),
@@ -821,7 +826,7 @@ and tries again at its next start.
 | Machine switched off during a trial | power-on reset, not a failure | the trial goes on. After 10 unconfirmed boots the slot is rejected |
 | Rejected image | it stays in its slot with its MD5 and reason | the module skips it while it carries that MD5. A module release with a different controller build, or the ST-Link, moves on |
 | Module back to an older release | the other slot may hold its build, confirmed | `ACTIVATE`, with no transfer. Otherwise a normal transfer |
-| Update while a trial runs | the free slot is the confirmed fallback | the fallback is replaced, and there is no confirmed slot until the new image confirms. Two slots cannot keep three images |
+| Update while a trial runs | the free slot is the confirmed fallback | since T-58 the module switches back to the fallback with `ACTIVATE` and sends into the trial's slot, so a confirmed image always stays. Two slots cannot keep three images, and the unproven one goes. Bootloader v3 also refuses such a `BEGIN` |
 | A bug hangs the bootloader | its watchdog resets it, not counted against a slot | if it repeats, only the ST-Link brings the board back. The bootloader is the one part the link cannot fix |
 | No valid slot | the bootloader waits for good, outputs off | the module's start check sends the slot A build |
 

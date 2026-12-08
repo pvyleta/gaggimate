@@ -36,7 +36,7 @@ class GaggiMateController {
 
     void registerBoardConfig(ControllerConfig config);
 #ifdef GM_STM32_SLOTS
-    // SQ-02 (STM32-PORT.md 13.5): true while a trial image may confirm itself: linked to the module with a ping in the last
+    // SQ-02 (STM32-PORT.md 13.5): true while a trial image may confirm itself: linked, a message from the module in the last
     // 5 s, no error, pump and valve off. The 60 s and the task watchdog's marks are checked by gm_slots_poll() and the watchdog.
     bool slotConfirmReady(unsigned long now) const;
 #endif
@@ -122,6 +122,11 @@ class GaggiMateController {
     // update. True if the machine is idle (pump power 0, valve closed, no heater setpoint, no autotune); every output is then
     // switched off.
     bool slotEnterUpdate();
+
+  private:
+    // When the module last sent a message: a ping or a control message (handlePing()). Unlike lastPingTime it is not reset
+    // when the link comes up, so a reconnect alone never lets slotConfirmReady() confirm a trial image.
+    unsigned long lastModulePingTime = 0;
 #endif
 };
 
