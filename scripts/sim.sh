@@ -43,7 +43,7 @@
 #   scripts/sim.sh stm32 stop            stop it, whichever checkout started it
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)" # physical, as /proc reports a process's directory
 SIM_PATTERN='^/[^ ]*/gm-sim/[^ ]*/build/display-sim/program'
 PORT=8080
 
@@ -133,7 +133,7 @@ queued_runs() {
         [[ "$parent" != "$$" ]] || continue
         if (is_run_process "$parent"); then continue; fi
         [[ "$script" == /* ]] || script="$(checkout_of "$pid")/$script"
-        root="$(cd "$(dirname "$script")/.." 2>/dev/null && pwd)" || continue
+        root="$(cd "$(dirname "$script")/.." 2>/dev/null && pwd -P)" || continue
         state=building
         held="$(readlink "/proc/$pid/fd/9" 2>/dev/null || true)"
         [[ "$held" != /dev/null ]] || continue
@@ -158,8 +158,26 @@ own_sim_listens() {
 
 # Two builds in one workspace would trip over each other, and a second run would wait for this checkout's own first one.
 require_no_own_sim() {
-    [[ -z "$(own_running_pids)" ]] || die "this checkout's simulator is already running; stop it first: scripts/sim.sh stop"
+    # The queue first: a run that starts between the two looks is then still seen.
     ! own_run_queued || die "this checkout already has a run or shot queued; scripts/sim.sh stop cancels it"
+    [[ -z "$(own_running_pids)" ]] || die "this checkout's simulator is already running; stop it first: scripts/sim.sh stop"
+}
+
+# Process $1 and everything started from it.
+process_tree() {
+    local child
+    echo "$1"
+    for child in $(pgrep -P "$1" || true); do process_tree "$child"; done
+}
+
+# Ends the processes and returns when they are gone, by force after 5 s.
+end_processes() {
+    kill "$@" 2>/dev/null || true
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+        kill -0 "$@" 2>/dev/null || return 0
+        sleep 0.5
+    done
+    kill -9 "$@" 2>/dev/null || true
 }
 
 # Waits until no simulator runs, then takes the lock. The lock is on file descriptor 9, which the exec of the simulator
@@ -303,6 +321,7 @@ do_shot() {
         tail -20 "$log" >&2
         die "the simulator wrote no screenshot"
     fi
+    trap '' TERM     # a stop that saw this shot a moment ago must not cut off the saving
     exec 9>/dev/null # the next one's turn; stop now leaves this shot to save its picture
     rm -f "$log"
     case "$out" in
@@ -327,7 +346,7 @@ do_status() {
 }
 
 do_stop() {
-    local force="" pid state root pids=()
+    local force="" pid state root pids=() tree=()
     case "${1:-}" in
     "") ;;
     --force) force=1 ;;
@@ -336,12 +355,11 @@ do_stop() {
     # A run of this checkout that is still building or waiting would start the simulator later, so cancel it first.
     while IFS=$'\t' read -r pid state root; do
         [[ "$root" == "$ROOT" ]] || continue
-        # The whole process group where the run leads one, so that a build in progress ends with it.
-        if [[ "$(ps -o pgid= -p "$pid" | tr -d ' ')" == "$pid" ]]; then
-            kill -- "-$pid" 2>/dev/null || true
-        else
-            kill "$pid" 2>/dev/null || true
-        fi
+        # The run and everything it started, so that no build goes on writing to the workspace. Where the run leads a
+        # process group, signalling the group also reaches what it starts just now.
+        mapfile -t tree < <(process_tree "$pid")
+        if [[ "$(ps -o pgid= -p "$pid" | tr -d ' ')" == "$pid" ]]; then kill -- "-$pid" 2>/dev/null || true; fi
+        end_processes "${tree[@]}"
         say "cancelled this checkout's queued run (pid $pid, $state)"
     done < <(queued_runs)
 
@@ -359,17 +377,14 @@ do_stop() {
         fi
         return
     fi
-    kill "${pids[@]}" 2>/dev/null || true
-    for _ in 1 2 3 4 5 6 7 8 9 10; do
-        kill -0 "${pids[@]}" 2>/dev/null || break
-        sleep 0.5
-    done
-    kill -9 "${pids[@]}" 2>/dev/null || true
+    end_processes "${pids[@]}"
     say "stopped"
 }
 
 do_reset() {
     local pid
+    # A queued run would start in the middle of the deletion.
+    ! own_run_queued || die "this checkout has a run or shot queued; scripts/sim.sh stop cancels it"
     for pid in $(running_pids); do
         [[ "$(readlink "/proc/$pid/cwd")" == "$ROOT" ]] && die "the simulator runs from this checkout; stop it first"
     done
