@@ -33,6 +33,9 @@ $G set wifiPassword=@/path/outside/repo/pw.txt   # KEY=@file keeps a secret off 
 $G profile save my-profile.json        # also select, delete, favorite, unfavorite
 $G autotune --wattage <heater W>       # PID autotune; heats the boiler for minutes
 $G http GET api/machine-profiles       # any other HTTP call; `ws '{"tp": "req:..."}' --reply` for the WebSocket
+$G update                              # both boards' versions; changes nothing
+$G update v1.10.0-g1a2b3c4             # install that release or test build over Wi-Fi (RELEASES.md section 1)
+$G update --latest                     # the module's own Update: the latest release, if newer
 ```
 
 Rules (AGENTS.md, Working with the owner):
@@ -40,9 +43,14 @@ Rules (AGENTS.md, Working with the owner):
 - Reading is fine at any time. Commands that change the machine run only when the owner asked for them in this
   session. Those that run the pump or the heater (`mode brew|steam|water`, `brew`, `flush`, `autotune`) also need the
   owner to have set the machine up: water in the tank, a portafilter and cup for a brew, the drip tray in place.
-- gm.py does what the web UI does and nothing more. The firmware's safety stops (thermal runaway, the 20 s link-loss
-  stop, the brew safety timeout) stay in charge, and gm.py has no firmware update command: flashing stays with
-  PlatformIO (AGENTS.md, Commands).
+- `update` is the exception: agents run it without asking (AGENTS.md hard rule 5). It refuses while a process runs,
+  installs in Standby, holds it there past the new controller image's 60 s trial window, checks both versions again and
+  puts the machine back in Standby or Brew (steam, water and grind come back as Brew). If it fails after the module
+  restarted, it leaves the machine in Standby where it can still reach it. This is best effort: if it loses the module,
+  the module can apply its startup mode (Brew) on its own.
+- gm.py does what the web UI does, plus installing a release by its tag. The firmware's safety stops (thermal runaway,
+  the 20 s link-loss stop, the brew safety timeout) stay in charge. Flashing over a cable stays with PlatformIO
+  (AGENTS.md, Commands).
 - `mode` and `brew start` refuse unless the module reports the machine ready. `brew start` cancels a warning
   confirmation (for example low water) unless given `--ignore-warnings`.
 - Passwords: `settings` and `set` redact them unless `--show-secrets`. Never copy one into the repo or a reply.

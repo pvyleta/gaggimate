@@ -7,6 +7,11 @@
 #include <memory>
 
 #include "GitHubOTA.h"
+#ifdef GM_OTA_INSTALL_TAG
+#include "OtaTag.h"
+#include <atomic>
+#include <display/core/UpdateClaim.h>
+#endif
 #include <ArduinoJson.h>
 #include <ESPAsyncWebServer.h>
 #include <display/core/Plugin.h>
@@ -60,6 +65,17 @@ class WebUIPlugin : public Plugin {
     // OTA requests arrive over the WebSocket but are executed here, where GitHubOTA lives
     void handleOTASettings(JsonDocument &request);
     void handleOTAStart(JsonDocument &request);
+#ifdef GM_OTA_INSTALL_TAG
+    // Fork: a start request that names a release tag, run from loop()
+    void installRequestedTag();
+    void refuseTag(const String &tag, const String &rid, const char *reason);
+    bool tagInstallAllowed() const;
+    String updateTag;
+    String updateRid; // the request's id, which a refusal carries back
+    // Set after updateTag, as the request arrives on the AsyncTCP task, and cleared only when the install has ended: while
+    // it is set, no other update request is taken.
+    std::atomic<bool> tagRequested{false};
+#endif
 
     // HTTP handlers
     // Serves the web UI from the firmware-embedded, memory-mapped flash blob
