@@ -102,6 +102,7 @@ As of 2026-12-07.
 | T-58 | Triage the serious findings of the first whole-fork review | agent | none | proposed (2026-12-08, T-39) |
 | T-59 | Keep the PC's ccache hook in the repo, with a set-up script | agent | none | proposed (2026-12-08) |
 | T-60 | Test builds as pre-releases, installed by agents over Wi-Fi; no nightly (D-19) | agent | T-34 | open (2026-12-08): code in its pull request; first install on the machine pending |
+| T-62 | Build the display simulator from a copy of the sources inside WSL | agent | none | proposed (2026-12-08) |
 | T-66 | A new worktree's second firmware build on Windows compiles everything again | agent | none | proposed (2026-12-09) |
 
 T-01, T-02, T-04, T-09 and T-10 touch different files and can run in parallel. T-04 to T-07
@@ -1423,6 +1424,17 @@ T-39 builds, not through the local ff-only merge.
      `gm.py update v1.10.0-gaggifree2`.
 - **Done when:** both installs and the way back have run on the machine, and a LEDGER entry records the stamps, the times
   and the mode before and after.
+
+### T-62 Build the display simulator from a copy of the sources inside WSL (proposed)
+
+- **Why:** `scripts/sim.sh` compiles the sources straight from the Windows disk (`/mnt/c`), which WSL reads slowly and
+  warns about in a Windows notification ("Performance Tip"). Measured 2026-12-08 on the busy PC: reading the 387 C and
+  C++ files under `src/`, `lib/` and `sim/` took 21 s from `/mnt/c` and under 0.1 s from a copy on the Linux disk. How
+  much of a whole build that is has not been measured: one full build in a new worktree took 122 s from `/mnt/c`.
+- **Do:** time a build both ways on an idle PC. If the gain is worth it, have `sim.sh` bring a copy under
+  `~/.cache/gm-sim/<checkout>/` up to date before each build (`rsync`), keeping `sim_data/` in the checkout and `status`
+  and `stop` working. Do not move the repository: the Windows builds and flashing need it where it is.
+- **Done when:** the timings are written down, and either the faster build is in or the card says why not.
 
 ### T-66 A new worktree's second firmware build on Windows compiles everything again (proposed)
 
