@@ -1359,22 +1359,31 @@ T-39 builds, not through the local ff-only merge.
 
 ### T-58 Triage the serious findings of the first whole-fork review (proposed)
 
-- **Why:** T-39's baseline (SQ-06 section 7). CodeRabbit raised these on the fork's code at `cd20542`. None has been
-  checked, and some may be wrong.
-- **Update safety:**
-  - `gm_slots_logic.h`, `freeSlotFor()` (critical): an update while a newer image runs on trial could erase the last
-    confirmed slot ([comment](https://github.com/pvyleta/gaggimate/pull/16#discussion_r4847179745)).
-  - `scripts/stm32_slot_image.py`: the upload over the ST-Link can erase the confirmed slot, in two ways (PR 14).
+- **Why:** T-39's baseline (SQ-06 section 7). CodeRabbit raised these on the fork's code at `cd20542`: every critical
+  and major finding that is not caused by the split into parts, 22 in all. None has been checked, and some may be wrong.
+  Their full texts are in the reviews of [PR 13](https://github.com/pvyleta/gaggimate/pull/13),
+  [14](https://github.com/pvyleta/gaggimate/pull/14), [16](https://github.com/pvyleta/gaggimate/pull/16) and
+  [17](https://github.com/pvyleta/gaggimate/pull/17).
+- **Update safety (6):**
+  - `gm_slots_logic.h`, `freeSlotFor()` (the critical one), and the receiver that uses it: an update while the newest image
+    is on trial can erase the last confirmed slot before the new one is safe to boot
+    ([comment](https://github.com/pvyleta/gaggimate/pull/16#discussion_r4847179745)), 2 findings;
   - `GaggiMateController::slotConfirmReady()`: a reconnect counts like a ping
-    ([comment](https://github.com/pvyleta/gaggimate/pull/17#discussion_r4847172361)).
-- **The module's startup hold (T-35),** [PR 13](https://github.com/pvyleta/gaggimate/pull/13):
-  - `ControllerSlots.cpp`: the hold can switch the machine out of Standby during a controller update, and a disconnect
-    during a held Brew can leave Brew active without a controller link;
-  - `StartupModeHold.h`: a held wake-up is not cancelled when the user selects Standby.
-- **Logging:** `esp_compat.cpp`, `gm_usb_try_write()` can block when an interrupt above the kernel's ceiling calls it
+    ([comment](https://github.com/pvyleta/gaggimate/pull/17#discussion_r4847172361));
+  - `scripts/stm32_slot_image.py`: the upload over the ST-Link can overwrite or erase the confirmed slot, 3 findings.
+- **The module (4),** PR 13:
+  - `ControllerSlots.cpp`: the startup hold can switch the machine out of Standby during a controller update, and a
+    disconnect during a held Brew can leave Brew active without a controller link;
+  - `StartupModeHold.h`: a held wake-up is not cancelled when the user selects Standby;
+  - the controller console route passes input from any client that reaches the module on to J1.
+- **A secret (1),** PR 14: `gm.py set` can print a password in its before-and-after comparison.
+- **`gm.py` brew and flush (3),** PR 14: starting while a process runs, cleaning up after an interrupt during the start,
+  and a stop that does not stop a timed flush.
+- **Logging (1):** `esp_compat.cpp`, `gm_usb_try_write()` can block when an interrupt above the kernel's ceiling calls it
   ([comment](https://github.com/pvyleta/gaggimate/pull/16#discussion_r4847179593)).
-- **Bench and release scripts,** [PR 14](https://github.com/pvyleta/gaggimate/pull/14): `gm.py` starting and stopping a
-  brew or flush, and four findings in `release_fork.sh`.
-- **Do:** check each against the code. Fix what is real, safety paths first and under SQ-06 section 4's rules; answer the
-  others here.
+- **Release, build, CI and sim (7),** PR 14: four findings in `release_fork.sh` (the reset vector check, keeping the old
+  nightly until the new one is ready, one folder for building and staging, rechecking the remote tag); the status of
+  `compare_images.sh` when collecting an image fails; CI jobs that only report; paths not escaped in `sim-stm32/run.sh`.
+- **Do:** check each against the code. Fix what is real, safety paths and the password first, under SQ-06 section 4's
+  rules; answer the others here.
 - **Done when:** every item is fixed or answered.
