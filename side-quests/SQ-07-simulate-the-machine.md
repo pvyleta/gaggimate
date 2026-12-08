@@ -27,8 +27,9 @@ So the quest has three goals, in this order:
 ### 2.1 Upstream's display simulator
 
 - **It exists.** `[env:display-sim]` (`platform = native`) builds the real display firmware from `src/display/` for the
-  PC. The LVGL UI opens in an SDL2 window, the web UI is served on `http://localhost:8080`, and settings, profiles and
-  history persist under `sim_data/`. VERIFIED (code: `platformio.ini`, `[env:display-sim]`; `sim/README.md`).
+  PC. The LVGL UI opens in an SDL2 window, the web UI is served on port 8080 (from Windows, `http://127.0.0.1:8080`;
+  L-188), and settings, profiles and history persist under `sim_data/`. VERIFIED (code: `platformio.ini`,
+  `[env:display-sim]`; `sim/README.md`).
 - **The controller is a mock.** `sim/comms/` replaces the `GaggiMateClient` facade, so no transport (BLE or J1 UART) is
   exercised. `MockController` is an 82-line first-order model of boiler temperature, pressure, flow and weight. It is
   fine for UI flows and useless for tuning. VERIFIED (code: `sim/comms/MockController.cpp`).
@@ -95,7 +96,7 @@ Stages 4 and 5 are provisional. Stage 3 rewrites them from what it finds.
     in the Linux file system. Measure the first and an incremental build. Keep WSL build output out of the Windows
     `.pio` folder.
   - Check line endings of the scripts the build runs under Linux.
-  - Build and run `display-sim`. Open the web UI from Windows at `http://localhost:8080`, and take a screenshot with
+  - Build and run `display-sim`. Open the web UI from Windows at `http://127.0.0.1:8080`, and take a screenshot with
     `--screenshot`.
   - Write a one-command way for an agent in a Windows shell to build, start and stop the sim from its own worktree.
 - **Done when:** an agent builds and starts `display-sim` from a worktree with one command, the web UI loads from
