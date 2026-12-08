@@ -27,6 +27,8 @@ Updated 2026-12-08 for SQ-07 stage 4a (L-178): the BlackPill sim runs in Renode 
 Updated 2026-12-08 for SQ-07 stage 4b (L-181): the sim's flash, reset flags, watchdog, DMA and clocks now behave like the
 chip's for an update. `stm32 test` runs six suites: five drive the real bootloader, including a whole install over J1, and
 `models.robot` checks the models' edge cases through register accesses from the monitor, not through the firmware.
+Updated 2026-12-08 for T-39 (L-182): changes land only through pull requests, behind a merge gate (section 2, "How
+changes land").
 
 ## 1. In three sentences
 
