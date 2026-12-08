@@ -199,9 +199,12 @@ the main checkout and a new session worktree to `origin/master`, and warns about
    exception, below). GitHub merges once everything is green. **Never merge past the gate** (`gh pr merge --admin`, or
    the owner's bypass): that is for the owner. A pull request that cannot read the repository's secrets (from Dependabot
    or another fork) gets no SonarQube Cloud result and stays blocked on purpose: the owner decides about it.
-5. Fix or answer every review comment and every failed check, then resolve the thread. If a suggestion would weaken a
-   safety path, decline it in the thread with the reason. `@coderabbitai review` asks for a review that did not start.
-   Never write `@claude` in a comment: from the owner's account it starts the Claude Action.
+5. Fix or answer every review comment and every failed check, then resolve the thread. **So that review rounds end:**
+   from the second round on, push a fix only for correctness, safety, a broken check or a real gap in what the card asks
+   for, and put all of a round's fixes into one push. Answer other points (wording, style, nitpicks) in their thread with
+   a one-line reason, then resolve it without pushing, and do not reopen what is resolved.
+   If a suggestion would weaken a safety path, decline it in the thread with the reason. `@coderabbitai review` asks for
+   a review that did not start. Never write `@claude` in a comment: from the owner's account it starts the Claude Action.
 6. After the merge, bring the local `master` up: `git -C <main checkout> fetch origin`, then, if the main checkout is
    on `master` and clean, `git -C <main checkout> merge --ff-only --no-overwrite-ignore origin/master`. If it is on
    another branch, leave it there (another session may be using it): `git -C <main checkout> fetch origin master:master`
