@@ -5,8 +5,10 @@
 #   CODERABBIT   the CLI (default: coderabbit on PATH, else where its Windows installer puts it)
 #
 # It must never cost money. It passes no option that spends usage credits and takes none from the caller, and it starts
-# a review only while an included one is left. The second part matters: the account's setting for reviews over the limit
-# can be "Automatic", which bills them without any option.
+# a review only while the account's usage billing is reported as inactive and an included review is left. The billing
+# test is the one that protects: the account's setting for reviews over the limit can be "Automatic", which bills them
+# without any option, and the count of included reviews is not reserved, so another session can use the last one between
+# the check and the review. What stays open: billing switched on in those few seconds.
 #
 # Exit status: 0 the review ran (read its findings), 2 wrong use, 3 skipped (say so and carry on), anything else is the
 # CLI's own failure.
@@ -37,8 +39,10 @@ base=$(git merge-base "$ref" HEAD) || {
 }
 [[ "$base" != "$(git rev-parse HEAD)" ]] || skip "no commits on top of $ref"
 
-# Anything unexpected here (signed out, a changed output format) leaves "left" empty, and that skips the review.
+# Anything unexpected here (signed out, a changed output format) fails one of the two checks, and that skips the review.
 usage=$("$cr" usage --agent 2>/dev/null || true)
+grep -q '"usageBillingStatus":"inactive"' <<<"$usage" ||
+    skip "usage billing is not reported as inactive, so a review could be charged, or the usage could not be read"
 left=$(grep -o '"includedReviews":{[^}]*}' <<<"$usage" | grep -o '"remaining":[0-9]*' | cut -d: -f2 || true)
 [[ "$left" =~ ^[1-9][0-9]*$ ]] || skip "no included review is left this hour, or the usage could not be read"
 echo "local_review: $left included reviews left; reviewing $(git rev-list --count "$base"..HEAD) commits since $ref" >&2
