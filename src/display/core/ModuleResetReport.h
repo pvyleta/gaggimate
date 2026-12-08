@@ -1,7 +1,7 @@
 #ifndef MODULE_RESET_REPORT_H
 #define MODULE_RESET_REPORT_H
 
-// Why the module last restarted, as one line of the controller log (ControllerLog), so it can be read over Wi-Fi like
+// T-57: why the module last restarted, as one line of the controller log (ControllerLog), so it can be read over Wi-Fi like
 // the BlackPill's own [boot] line. Pure: the caller reads esp_reset_reason(), esp_rom_get_reset_reason() and the core dump
 // summary on the target; host tests in test/test_module_reset_report.
 
