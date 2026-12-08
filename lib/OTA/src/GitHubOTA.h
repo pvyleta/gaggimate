@@ -13,6 +13,14 @@ constexpr uint8_t PHASE_CONTROLLER_FW = 3;
 constexpr uint8_t PHASE_FINISHED = 4;
 constexpr uint8_t PHASE_FAILED = 5;
 
+// Build flag GM_OTA_NO_CONTROLLER_UPDATE: this build's controller cannot take an OTA image (the STM32 port is flashed
+// over USB), so no controller update is offered, reported as available or attempted, whoever asks for one.
+#ifdef GM_OTA_NO_CONTROLLER_UPDATE
+constexpr bool OTA_CONTROLLER_UPDATES_ENABLED = false;
+#else
+constexpr bool OTA_CONTROLLER_UPDATES_ENABLED = true;
+#endif
+
 using phase_callback_t = std::function<void(uint8_t phase)>;
 using progress_callback_t = std::function<void(uint8_t phase, int progress)>;
 

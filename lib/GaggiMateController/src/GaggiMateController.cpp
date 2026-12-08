@@ -1,8 +1,12 @@
 #include "GaggiMateController.h"
+#include "GaggiuinoV3Check.h"
 #include "MachineHardwareSettings.h"
 #include "utilities.h"
 #include <Arduino.h>
 #include <ExtensionIOXL9555.hpp>
+#if defined(GM_PLATFORM_STM32) && defined(GM_REMOTE_LOG)
+#include <gm_remote_log.h>
+#endif
 #include <Preferences.h>
 #include <peripherals/DimmedPump.h>
 #include <peripherals/SimplePump.h>
@@ -179,7 +183,14 @@ void GaggiMateController::setup() {
     }
 
     // A display plugged onto the board talks over the ext header: ext4 = our RX, ext5 = our TX.
+#ifdef GM_PLATFORM_STM32
+    _comms.enableUart(_config.ext4Pin, _config.ext5Pin, Serial2); // USART2 is PA3/PA2 on the BlackPill; Serial is the USB port
+#ifdef GM_REMOTE_LOG
+    gm_remote_log_attach(_comms); // SQ-03: the log and the serial commands over the same wire, for the module's Wi-Fi
+#endif
+#else
     _comms.enableUart(_config.ext4Pin, _config.ext5Pin);
+#endif
     // Flash writes stall the control loops, so a UART update starts from all outputs off.
     _comms.onUpdateStart([this]() { stopOutputs(); });
     // Steam switch held at power-on opens the BLE pairing window; read it here since steamBtn->setup() runs later.
@@ -459,6 +470,12 @@ void GaggiMateController::loop() {
             handleSerialCommand(c);
         }
     }
+#if defined(GM_PLATFORM_STM32) && defined(GM_REMOTE_LOG)
+    // SQ-03: commands sent from the module's Wi-Fi console arrive over J1 and are handled as if typed on USB.
+    char remote;
+    while (gm_remote_console_read(remote))
+        handleSerialCommand(remote);
+#endif
 }
 
 // Reed switch closed (state true) means water present, so report a full-tank distance.
@@ -470,6 +487,25 @@ void GaggiMateController::sendTankLevel() {
 void GaggiMateController::registerBoardConfig(ControllerConfig config) { configs.push_back(config); }
 
 void GaggiMateController::detectBoard() {
+#ifdef GAGGIUINO_V3
+    // Fixed hardware: the Gaggiuino PCB v3 has no GaggiMate ID divider, so the ID pins are not used. Instead of
+    // reading an ID, confirm that the peripherals this config expects answer on
+    // their pins (GaggiuinoV3Check.cpp). No output pin has been configured at this point, so a failed check
+    // leaves heater, pump and valve inert, the same as the stock detection failure below.
+    _config = GAGGIUINO_V3_CONFIG;
+    constexpr int MAX_CHECK_RETRIES = 3;
+    for (int attempt = 0; attempt < MAX_CHECK_RETRIES; attempt++) {
+        if (verifyGaggiuinoV3Hardware(_config)) {
+            ESP_LOGI(LOG_TAG, "Using Board: %s (hardware verified)", _config.name.c_str());
+            return;
+        }
+        ESP_LOGW(LOG_TAG, "Hardware check failed on attempt %d/%d, retrying...", attempt + 1, MAX_CHECK_RETRIES);
+        delay(500);
+    }
+    ESP_LOGE(LOG_TAG, "The hardware does not match %s. Restarting...", _config.name.c_str());
+    delay(5000);
+    ESP.restart();
+#else
     constexpr int MAX_DETECT_RETRIES = 3;
     pinMode(DETECT_EN_PIN, OUTPUT);
     pinMode(DETECT_VALUE_PIN, INPUT_PULLDOWN);
@@ -494,6 +530,7 @@ void GaggiMateController::detectBoard() {
     ESP_LOGE(LOG_TAG, "No compatible board detected after %d attempts. Restarting...", MAX_DETECT_RETRIES);
     delay(5000);
     ESP.restart();
+#endif // GAGGIUINO_V3
 }
 
 void GaggiMateController::updateDualBoilerOutputs(unsigned long now) {
@@ -511,6 +548,10 @@ void GaggiMateController::updateDualBoilerOutputs(unsigned long now) {
 }
 
 void GaggiMateController::detectAddon() {
+#ifdef GM_PLATFORM_STM32
+    // STM32 port: the Gaggiuino v3 has no add-on port, and TwoWire::begin(sda, scl, clock) is an ESP32 signature.
+    return;
+#else
     const bool sharedAdcBus = (_config.capabilites.pressure || _config.capabilites.dualBoiler) &&
                               _config.ext3Pin == _config.pressureSda && _config.ext2Pin == _config.pressureScl;
     TwoWire &bus = sharedAdcBus ? Wire1 : Wire;
@@ -529,6 +570,7 @@ void GaggiMateController::detectAddon() {
             }
         }
     }
+#endif // GM_PLATFORM_STM32
 }
 
 void GaggiMateController::handlePing() {
@@ -540,6 +582,19 @@ void GaggiMateController::handlePing() {
 }
 
 void GaggiMateController::clearRetainedOutputDemands() { steamRequestedSetpoint = 0.0f; }
+
+#ifdef GM_STM32_SLOTS
+bool GaggiMateController::slotConfirmReady(unsigned long now) const {
+    constexpr unsigned long PING_FRESH_MS = 5000; // the module pings every 2 s while the protocol versions match (F2)
+    const unsigned long lastPing = lastPingTime;
+    if (!_comms.isConnected() || lastPing == 0 || lastPing > now || now - lastPing > PING_FRESH_MS)
+        return false;
+    if (errorState != ERROR_CODE_NONE)
+        return false;
+    const float pumpPower = pump != nullptr && pump->getPumpPowerPtr() != nullptr ? *pump->getPumpPowerPtr() : 0.0f;
+    return pumpPower <= 0.0f && (valve == nullptr || !valve->getState());
+}
+#endif
 
 void GaggiMateController::stopOutputs() {
     clearRetainedOutputDemands();
@@ -717,6 +772,11 @@ void GaggiMateController::storeMachineHardware(const gm::MachineHardwareSettings
 
 void GaggiMateController::handleSerialCommand(char c) {
     if (c == 'S') {
+#ifdef GM_PLATFORM_STM32
+        // T-18: the log never waits for the USB host, so a dump this long would mostly be dropped; it goes out over the next
+        // loop passes instead, as the transmit queue drains (gm_log_burst_* in esp_compat.h, sent from main.cpp).
+        gm_log_burst_begin();
+#endif
         ESP_LOGI("Controller", "");
         ESP_LOGI("Controller", "╔════════════════╗");
         ESP_LOGI("Controller", "║ Status Summary ║");
@@ -763,7 +823,27 @@ void GaggiMateController::handleSerialCommand(char c) {
         ESP_LOGI("Controller", "║  ├─ Heap: %d / %d (%.2f%%)", (total - free), total, (100.0f * (total - free)) / total);
         ESP_LOGI("Controller", "║  └─ Fragmentation: %.2f%%", fragmentation);
         ESP_LOGI("Controller", "");
+#ifdef GM_PLATFORM_STM32
+        gm_log_burst_end();
+#endif
     } else {
         ESP_LOGI("Controller", "Unrecognized Input! Available commands: S (Status)");
     }
 }
+
+#ifdef GM_STM32_SLOTS
+// SQ-02 stage 2 (STM32-PORT.md 13.6): at the end of the file, so that no line above it moves and the stock controller, whose
+// log calls carry their line numbers, stays byte-identical. Idle is what the module's Standby sends: pump power 0, valve
+// closed, heater setpoint 0 (T-31 checked Controller::getTargetTemp()), and no autotune. Runs on the comms task, where the
+// module's control messages are applied, so no command can slip in between the check and stopOutputs().
+bool GaggiMateController::slotEnterUpdate() {
+    const float pumpPower = pump != nullptr && pump->getPumpPowerPtr() != nullptr ? *pump->getPumpPowerPtr() : 0.0f;
+    const bool idle = pumpPower <= 0.0f && (valve == nullptr || !valve->getState()) && heater != nullptr &&
+                      heater->getSetpoint() <= 0.0f && !heater->isAutotuning() &&
+                      (heater2 == nullptr || (heater2->getSetpoint() <= 0.0f && !heater2->isAutotuning()));
+    if (!idle)
+        return false;
+    stopOutputs();
+    return true;
+}
+#endif

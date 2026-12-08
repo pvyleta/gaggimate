@@ -1,0 +1,13 @@
+{
+  "name": "stm32_compat",
+  "version": "0.0.1",
+  "description": "ESP-IDF / Arduino-ESP32 API shims so the GaggiMate controller sources build for an STM32F411 BlackPill",
+  "frameworks": "arduino",
+  "platforms": "ststm32",
+  "dependencies": {
+    "Wire": "*"
+  },
+  "build": {
+    "flags": ["-I src"]
+  }
+}

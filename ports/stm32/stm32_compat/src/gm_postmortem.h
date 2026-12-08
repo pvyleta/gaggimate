@@ -1,0 +1,28 @@
+#pragma once
+// STM32 port, T-15: why the controller last stopped, kept across the reset, and why the chip last reset. Implemented in
+// src/controller/stm32_postmortem.cpp; the pure rules and the report format are in gm_postmortem_logic.h, what the lines mean
+// in STM32-PORT.md section 11.
+//
+// - The fail-safe stop (stm32_failsafe.cpp), after it has driven the outputs off, calls gm_postmortem_record(): a few register
+//   writes into the RTC backup registers, with no heap, no kernel and interrupts masked.
+// - setup() calls gm_postmortem_boot() first: it reads and clears the RCC reset flags, takes a copy of the record and counts
+//   this boot in it (or clears it, if a host saw it in an earlier boot, or if it is not valid).
+// - gm_postmortem_start() creates a low-priority task that sends the report (reset cause, last stop) each time a terminal
+//   opens the USB port, and marks the record seen once it is queued. It never waits for the host in a task the task watchdog
+//   checks; it is not one of them.
+//
+// For C++ translation units of env:controller-stm32-blackpill only; callers guard it with GM_PLATFORM_STM32.
+#include <stdint.h>
+
+#include "gm_postmortem_logic.h"
+
+void gm_postmortem_record(const gm_postmortem::Stop &stop);
+void gm_postmortem_boot();
+void gm_postmortem_start();
+
+#ifdef GM_STM32_TEST_FAULT
+// T-12 only: build with -DGM_STM32_TEST_FAULT=1 (a HardFault from a bad-address read) or =2 (the loop task stops marking
+// itself alive). Called by the loop task after each pass; GM_STM32_TEST_FAULT_DELAY_MS (20 s) after boot, and only in a boot
+// that found no post-mortem record, it faults. Without the flag neither this nor its call exists.
+void gm_test_fault_poll();
+#endif

@@ -2,6 +2,9 @@
 
 #include <ExtensionIOXL9555.hpp>
 #include <GaggiMateController.h>
+#ifdef GM_PLATFORM_STM32
+#include <gm_task_watchdog.h> // STM32 port: this task marks itself alive for the task watchdog
+#endif
 
 DimmedPump::DimmedPump(uint8_t ssr_pin, uint8_t sense_pin, PressureSensor *pressure_sensor, PressureControlRate controlRate)
     : _ssr_pin(ssr_pin), _sense_pin(sense_pin), _psm(_sense_pin, _ssr_pin, 100, FALLING, 1, 4), _pressureSensor(pressure_sensor),
@@ -66,6 +69,9 @@ void DimmedPump::loopTask(void *arg) {
     uint8_t intervalIndex = 0;
     while (true) {
         pump->loop();
+#ifdef GM_PLATFORM_STM32
+        gm_task_alive(task_watchdog::TASK_PUMP);
+#endif
         xTaskDelayUntil(&lastWake, pdMS_TO_TICKS(pressureControlIntervalMs(pump->_controlRate, intervalIndex)));
         intervalIndex = (intervalIndex + 1) % 3;
     }

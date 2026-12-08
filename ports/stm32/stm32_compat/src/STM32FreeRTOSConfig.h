@@ -1,0 +1,25 @@
+#pragma once
+// STM32 port: when this file is on the include path, the STM32duino FreeRTOS library reads it instead of its
+// FreeRTOSConfig_Default.h. Take the defaults and change only how failures end. That file defines these three without
+// #ifndef guards, which is why this is a replacement that includes it rather than a STM32FreeRTOSConfig_extra.h.
+#include "FreeRTOSConfig_Default.h"
+#include "gm_failsafe.h"
+
+// The default masks interrupts and spins with every output at its last level.
+#undef configASSERT
+#define configASSERT(x)                                                                                                          \
+    do {                                                                                                                         \
+        if ((x) == 0)                                                                                                            \
+            gm_failsafe_stop(GM_FAULT_ASSERT);                                                                                   \
+    } while (0)
+
+// Off by default, so an overflowing task stack silently overwrote its neighbours. Method 2 checks, at every switch away from
+// a task, its stack pointer and the last 16 bytes of its stack, which are filled with a known value at creation (already
+// done here because configUSE_TRACE_FACILITY is 1). A hit calls vApplicationStackOverflowHook (stm32_failsafe.cpp).
+#undef configCHECK_FOR_STACK_OVERFLOW
+#define configCHECK_FOR_STACK_OVERFLOW 2
+
+// The heap is newlib's (heap_useNewlib_ST.c). With this set, its _sbrk calls vApplicationMallocFailedHook instead of
+// letting malloc, new or a FreeRTOS create call return null, which the controller code does not check.
+#undef configUSE_MALLOC_FAILED_HOOK
+#define configUSE_MALLOC_FAILED_HOOK 1

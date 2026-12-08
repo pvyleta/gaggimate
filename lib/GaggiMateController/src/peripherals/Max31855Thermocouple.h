@@ -5,6 +5,11 @@
 #include <MAX31855.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
+#ifdef GM_PLATFORM_STM32
+// STM32 port: the first valid sample seeds the filter. Included here, not in the .cpp, so that no line of the .cpp moves before
+// its ESP_LOGE calls, which embed __LINE__: the ESP32 controller binary stays byte-identical.
+#include "ThermocoupleFilter.h"
+#endif
 
 constexpr int MAX31855_UPDATE_INTERVAL = 250;
 constexpr int MAX31855_ERROR_WINDOW = 20;
@@ -34,6 +39,9 @@ class Max31855Thermocouple : public TemperatureSensor {
     size_t bufferIndex = 0;
 
     float temperature = .0f;
+#ifdef GM_PLATFORM_STM32
+    bool filterSeeded = false; // set by the first valid sample (ThermocoupleFilter.h)
+#endif
 
     int csPin = 0;
     int misoPin = 0;
@@ -43,7 +51,7 @@ class Max31855Thermocouple : public TemperatureSensor {
     temperature_error_callback_t error_callback;
 
     const char *LOG_TAG = "Max31855Thermocouple";
-    static void monitorTask(void *arg);
+    [[noreturn]] static void monitorTask(void *arg); // GCC 12 wants the first declaration to carry [[noreturn]]
 };
 
 #endif // MAX31855THERMOCOUPLE_H

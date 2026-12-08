@@ -48,7 +48,7 @@ class NtcThermistor : public TemperatureSensor {
     temperature_error_callback_t error_callback;
 
     const char *LOG_TAG = "NtcThermocouple";
-    static void monitorTask(void *arg);
+    [[noreturn]] static void monitorTask(void *arg); // GCC 12 wants the first declaration to carry [[noreturn]]
 };
 
 #endif // NTCTHERMOCOUPLE_H
