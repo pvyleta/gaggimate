@@ -315,12 +315,14 @@ void test_begin_refuses_to_erase_the_last_confirmed_slot() {
     TEST_ASSERT_EQUAL_UINT8(ota::STATUS_BEGIN_FAILED, begin.status);
     TEST_ASSERT_EQUAL_UINT32(ota::REASON_LAST_CONFIRMED, begin.value);
     TEST_ASSERT_FALSE(rx.transferActive());
+    TEST_ASSERT_EQUAL(br::After::Reset, rx.after()); // an older module sends no ABORT: leave, and the trial starts again
     TEST_ASSERT_EQUAL_UINT8(ota::STATUS_BAD_STATE, ask(rx, dataRequest(image, 0)).status);
     TEST_ASSERT_TRUE(flash.eraseOrder.empty());
     TEST_ASSERT_EQUAL(HeaderCheck::Ok, checkHeader(headerAt(SLOT_A), SLOT_A));
     // The way out the module takes: ACTIVATE the confirmed copy, after which A starts and B is free.
+    br::Receiver<FakeFlash> next(flash, states, BL_VERSION);
     md5Of(a, md5);
-    TEST_ASSERT_EQUAL_UINT8(ota::STATUS_OK, ask(rx, activateRequest(SLOT_A, md5)).status);
+    TEST_ASSERT_EQUAL_UINT8(ota::STATUS_OK, ask(next, activateRequest(SLOT_A, md5)).status);
     SlotState after[SLOT_COUNT] = {slotState(headerAt(SLOT_A), true), slotState(headerAt(SLOT_B), true)};
     TEST_ASSERT_EQUAL_UINT8(SLOT_B, freeSlotFor(after));
     TEST_ASSERT_FALSE(lastConfirmed(after, SLOT_B));

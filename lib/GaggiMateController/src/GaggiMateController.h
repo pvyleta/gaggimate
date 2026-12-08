@@ -126,7 +126,7 @@ class GaggiMateController {
   private:
     // When the module last sent a message: a ping or a control message (handlePing()). Unlike lastPingTime it is not reset
     // when the link comes up, so a reconnect alone never lets slotConfirmReady() confirm a trial image.
-    unsigned long lastModulePingTime = 0;
+    std::atomic<unsigned long> lastModulePingTime{0}; // written on the comms task, read on the loop task
 #endif
 };
 
