@@ -28,8 +28,8 @@ reviews:
     # Keep reviewing every push: a paused review would leave a pull request without the approval it needs.
     auto_pause_after_reviewed_commits: 0
   path_filters:
-    # Generated code.
-    - "!src/display/ui/**"
+    # Generated code. Under src/display/ui only the eez folder is generated; the files beside it are written by hand.
+    - "!src/display/ui/default/eez/**"
     - "!src/display/webassets/**"
     - "!src/display/controllerimages/**"
     - "!lib/OTA/src/ca_bundle.c"

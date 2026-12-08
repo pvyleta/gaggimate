@@ -47,7 +47,9 @@ elif [[ "$(git -C "$main" symbolic-ref --quiet --short HEAD 2>/dev/null)" != mas
 elif [[ -n "$(git -C "$main" status --porcelain)" ]]; then
     say "the main checkout has uncommitted changes, so it was not updated"
 else
-    git -C "$main" merge --quiet --ff-only origin/master || say "could not fast-forward the main checkout"
+    # --no-overwrite-ignore: an ignored file, such as personal settings, is never replaced by one master now tracks.
+    git -C "$main" merge --quiet --ff-only --no-overwrite-ignore origin/master ||
+        say "could not fast-forward the main checkout"
 fi
 
 # A session worktree is cut from the local master. Move it up too while it has no work of its own. Other worktrees (the
@@ -58,7 +60,8 @@ if [[ "$top" == "$main"/.claude/worktrees/* ]]; then in_session_worktree=true; f
 shopt -u nocasematch
 if $in_session_worktree; then
     if [[ -z "$(git -C "$top" status --porcelain)" ]] && git -C "$top" merge-base --is-ancestor HEAD origin/master; then
-        git -C "$top" merge --quiet --ff-only origin/master || say "could not fast-forward this worktree"
+        git -C "$top" merge --quiet --ff-only --no-overwrite-ignore origin/master ||
+            say "could not fast-forward this worktree"
     else
         behind=$(git -C "$top" rev-list --count HEAD..origin/master 2>/dev/null || echo 0)
         if ((behind > 0)); then

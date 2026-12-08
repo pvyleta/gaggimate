@@ -213,17 +213,19 @@ The exception is a branch the owner said to keep separate, such as `sq-01-steam-
 
 1. `git -C <main checkout> fetch origin`, then `git -C <main checkout> log --oneline origin/master..master` lists them.
 2. Put them on a branch and push it: `git -C <main checkout> branch <name> master`, then
-   `git -C <main checkout> push -u origin <name>`. Open its pull request as in steps 3 to 5.
-3. Only once the branch is on `origin`, move the local `master` back, with the main checkout on `master` and clean. This
-   clone fetches only `master`, so fetch the branch by name, then reset only if `master` is still what was pushed:
+   `git -C <main checkout> push -u origin <name>`.
+3. Move the local `master` back **now, before the pull request exists** (after a merge GitHub deletes the branch), with
+   the main checkout on `master` and clean. This clone fetches only `master`, so fetch the branch by name, and reset
+   only if the fetch worked and `master` is still what was pushed:
 
    ```bash
-   git -C <main checkout> fetch origin +refs/heads/<name>:refs/remotes/origin/<name>
-   test "$(git -C <main checkout> rev-parse master)" = "$(git -C <main checkout> rev-parse origin/<name>)" &&
+   git -C <main checkout> fetch origin +refs/heads/<name>:refs/remotes/origin/<name> &&
+       test "$(git -C <main checkout> rev-parse master)" = "$(git -C <main checkout> rev-parse origin/<name>)" &&
        git -C <main checkout> reset --keep origin/master
    ```
 
    Never `reset --hard`. A commit that left `master` by mistake is still listed by `git -C <main checkout> reflog master`.
+4. Open the branch's pull request as in steps 3 to 5 above.
 
 **Also:**
 
