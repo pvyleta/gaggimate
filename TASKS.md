@@ -72,6 +72,7 @@ As of 2026-12-07.
 | T-33 | Test that guards the frozen link against upstream merges | agent | T-31 | done (2026-12-08; host-tested, L-170) |
 | T-34 | Release script embeds the controller images | agent | T-32 | proposed (only if releases come back, D-14) |
 | T-35 | Controller update before the startup mode; rejection note counts every crash | agent, owner at the machine for the bench | T-32 | open (asked for by the owner, 2026-12-08) |
+| T-36 | Zero-cross count at a power-on with mains | agent, owner at the machine | none | proposed (2026-12-08, L-172) |
 
 T-01, T-02, T-04, T-09 and T-10 touch different files and can run in parallel. T-04 to T-07
 all touch the STM32 start-up code: run them one after another.
@@ -822,3 +823,23 @@ request: it is an improvement beyond the drop-in swap. Its stages that change fi
   within about a second; the outputs stay off over SWD until Brew is applied; a crash-loop image (built as in T-32 with
   `-DGM_STM32_TEST_FAULT_EVERY_BOOT`) ends with a note that says 3 failed trials; the docs (STM32-PORT.md 13.9, RELEASES.md
   section 1, HANDOVER) no longer say the update waits for Standby at start.
+
+### T-36 Zero-cross count at a power-on with mains (proposed)
+
+- **Why:** L-172. At a power-on boot the pump's start-up count logged `Detected ZC frequency: 0Hz`, so PSM kept deciding
+  every half-cycle, where Gaggiuino decides every full cycle. The shot in that boot dimmed normally, and that boot may have
+  started on bench power without mains. Found while explaining why the pump sounds quieter than with Gaggiuino (2026-12-08).
+- **Read:** LEDGER L-172, L-015, L-042, L-122 and R-04; `lib/GaggiMateController/src/peripherals/DimmedPump.cpp`
+  (`setup()`); the PSM library under `.pio/libdeps/controller-stm32-blackpill/PSM`; `scripts/bench/remote_log.py`.
+- **Owner at the machine:** nothing to connect. ST-Link and the module's USB-C unplugged, J1 connected, machine on mains as
+  in daily use. Switch the machine off at its power switch, wait 10 s, switch it on.
+- **Do:**
+  1. Before the owner switches on, start `python -u scripts/bench/remote_log.py "$TEMP/t36.log"` in the background. It
+     keeps reading through the module's restart. Find `Detected ZC frequency`, `dividing down` and `reset=`.
+  2. About 100 Hz, with `dividing down to 50Hz`: the 0 Hz boot had no mains. Record it in L-172 and close the card. About
+     50 Hz: record it; no divider is expected.
+  3. 0 Hz on mains: a firmware fault. Make it visible first: behind `GM_STM32_DIAG`, count edges in PSM's weak
+     `onPSMInterrupt()` hook and add the rate to the 10 s `[diag]` line. Then find and fix the cause in `ports/stm32` or
+     behind `GAGGIUINO_V3_STM32`, with the stock envs unchanged.
+- **Done when:** a power-on on mains is logged with its zero-cross count, and either the count is right or the cause is
+  found and fixed; L-172 and R-04 updated.
