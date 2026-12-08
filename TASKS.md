@@ -80,7 +80,7 @@ As of 2026-12-07.
 | T-36 | Zero-cross count at a power-on with mains | agent, owner at the machine | none | proposed (2026-12-08, L-172) |
 | T-37 | The follow-up's `INFO` must not keep a waiting bootloader in update mode | agent | T-35 | proposed |
 | T-38 | Fork CI and image comparison (SQ-06 stage 0) | agent | none | done (2026-12-08; `ci-gate` green, L-175) |
-| T-39 | Reviewers, merge gate and the new git workflow (SQ-06 stage 0) | agent, owner at the PC | T-38 | in progress |
+| T-39 | Reviewers, merge gate and the new git workflow (SQ-06 stage 0) | agent, owner at the PC | T-38 | done (2026-12-08; the gate is on, L-182) |
 | T-40 | Move the fork's docs to `docs/fork/` (SQ-06 stage 1) | agent | T-39 | open |
 | T-41 | Comments that explain why, not history (SQ-06 stage 1) | agent | T-40 | open |
 | T-42 | Formatting and static-analysis warnings (SQ-06 stage 1) | agent | T-41 | open |
@@ -896,7 +896,7 @@ request: it is an improvement beyond the drop-in swap. Its stages that change fi
   modules from the master of that day: the normal one, and one whose controller images were built with
   `PLATFORMIO_BUILD_FLAGS="-DGM_STM32_TEST_FAULT=1 -DGM_STM32_TEST_FAULT_EVERY_BOOT"` (each slot env, then
   `scripts/embed_controller_images.py --dir src/display/controllerimages --write`, then the module with the variable unset).
-  The ST-Link stays on the PC to read the outputs over SWD. Until then, the module on the machine (`8edc163`) has no T-35.
+  The ST-Link stays on the PC to read the outputs over SWD. Since the release (L-180) the module on the machine has T-35.
 
 ### T-36 Zero-cross count at a power-on with mains (proposed)
 
@@ -914,8 +914,9 @@ request: it is an improvement beyond the drop-in swap. Its stages that change fi
 - **Do:**
   1. Before the owner switches on, start `python -u scripts/bench/remote_log.py "$TEMP/t36.log"` in the background. It
      keeps reading through the module's restart. Find `Detected ZC frequency`, `dividing down` and `reset=`.
-  2. About 100 Hz, with `dividing down to 50Hz`: the 0 Hz boot had no mains. Record it in L-172 and close the card. About
-     50 Hz: record it; no divider is expected.
+  2. About 100 Hz, with `dividing down to 50Hz`: the count works on mains. That makes a 0 Hz boot without mains the
+     likely explanation, but does not prove it: record the reading in L-172 as that and close the card. About 50 Hz:
+     record it; no divider is expected.
   3. 0 Hz on mains: a firmware fault. Make it visible first: behind `GM_STM32_DIAG`, count edges in PSM's weak
      `onPSMInterrupt()` hook and add the rate to the 10 s `[diag]` line. Then find and fix the cause in `ports/stm32` or
      behind `GAGGIUINO_V3_STM32`, with the stock envs unchanged.
@@ -1053,9 +1054,14 @@ T-39 builds, not through the local ff-only merge.
        severity, split into the fork's files and upstream's, with lines of code and duplication.
 - **Done when:** everything above holds; HANDOVER section 2 says how changes land; LEDGER D-15 says the change is in
   force.
-- **Progress (2026-12-08):** steps 1 to 7 are in [PR 3](https://github.com/pvyleta/gaggimate/pull/3), the owner did O1 to
-  O3, and the ruleset was turned on before that pull request merged. Remaining: step 8 and the dated result line, which
-  follow in a second pull request.
+- **Done (2026-12-08):** [PR 3](https://github.com/pvyleta/gaggimate/pull/3) added the reviewers and the new workflow, and
+  the ruleset is on (L-182). A CodeRabbit approval counts, so one approval is required. A docs-only
+  [PR 4](https://github.com/pvyleta/gaggimate/pull/4) merged by itself once approved; a failing check
+  ([PR 5](https://github.com/pvyleta/gaggimate/pull/5)) and an open review thread
+  ([PR 6](https://github.com/pvyleta/gaggimate/pull/6)) each kept a pull request blocked with auto-merge on. The baselines
+  from the [whole-fork draft](https://github.com/pvyleta/gaggimate/pull/7) and SonarQube Cloud are in SQ-06's log. One
+  exception: the owner had PR 3 merged past the gate, because CodeRabbit does not approve the pull request that
+  introduces its approval settings.
 
 ### T-40 Move the fork's docs to docs/fork/ (SQ-06 stage 1)
 

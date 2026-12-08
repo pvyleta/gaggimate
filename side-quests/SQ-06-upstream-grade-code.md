@@ -160,8 +160,9 @@ below. A card blocked on the owner says so under the card and in its PR.
 
 - Q1. What does the simulator check, and how is it run? The owner's parallel session on a hardware simulator answers this
   when it lands on `master`.
-- Q2. Can CodeRabbit's approval count as a required approval on the fork? Agents open PRs from the owner's account, so the
-  owner cannot approve their own PRs. T-39 tests this.
+- Q2. Can CodeRabbit's approval count as a required approval on the fork? **Yes** (T-39, 2026-12-08, VERIFIED: GitHub
+  reported `reviewDecision: APPROVED` on PR 5, and PR 4 merged the moment CodeRabbit approved it). The ruleset requires
+  one approval.
 
 ## 7. Log
 

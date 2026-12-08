@@ -170,7 +170,7 @@ bootloader assets: the module never downloads them, and its first install is ove
 
 ### A release (owner, in Git Bash, in the main checkout)
 
-1. Get to a clean commit on `master` with everything committed (once T-39 has landed, merged through its pull request).
+1. Get to a clean commit on `master` with everything committed, merged through its pull request.
 2. Tag it (annotated): `git tag -a v1.10.0-gaggifree1 -m "v1.10.0-gaggifree1"` (section 2 for the name). The tag is the
    owner's decision. `git describe --tags --dirty --match "v*"` must now print exactly that tag.
 3. Build and check without publishing: `scripts/release_fork.sh --dry-run --build v1.10.0-gaggifree1`. It builds the web UI,
