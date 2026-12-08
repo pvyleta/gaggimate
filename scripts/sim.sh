@@ -267,7 +267,7 @@ do_run() {
         --sd) export GAGGIMATE_SIM_SD=1 ;;
         --wait)
             [[ "${2:-}" =~ ^[0-9]+$ ]] || die "--wait needs a number of seconds"
-            max="$2"
+            max=$((10#$2)) # decimal: 08 is not octal
             shift
             ;;
         *) die "unknown option for run: $1" ;;
@@ -290,6 +290,7 @@ do_run() {
 do_wait() {
     local max="${1:-$WAIT_DEFAULT}" start=$SECONDS waited
     [[ "$max" =~ ^[0-9]+$ ]] || die "usage: scripts/sim.sh wait [SECONDS]"
+    max=$((10#$max))
     while true; do
         if [[ -n "$(own_running_pids)" ]] && port_taken; then
             # The simulator stays up when it cannot get the port, and does not try again.

@@ -136,9 +136,11 @@ for one only for what the PC cannot reach (SQ-07).
     `build` also exist. Always pass `--headless` to `run`, or a window opens on the owner's screen.
   - One simulator at a time, on port 8080, so sessions take turns: `run` and `shot` build, then queue for up to 30
     minutes. **Talk to port 8080 only after `wait` has succeeded**; until then it may be another checkout's simulator.
-    If `wait` fails, test nothing and read `run`'s output. `run` refuses while this checkout's own simulator runs, and
-    `wait` then succeeds on that older build: `stop` first. `status` shows who holds it and who is queued. `stop` leaves other checkouts' simulators alone: never use
-    `stop --force` on another session's. A checkout with an older `sim.sh` neither queues nor spares others on `stop`.
+    If `wait` fails, test nothing and read `run`'s output. A failed `wait` leaves `run` queued, and it would take the
+    simulator later: `wait` again, or `stop` to cancel it. `run` refuses while this checkout's own simulator runs, and
+    `wait` then succeeds on that older build: `stop` first. `status` shows who holds it and who is queued. `stop` leaves
+    other checkouts' simulators alone: never use `stop --force` on another session's. A checkout with an older `sim.sh`
+    neither queues nor spares others on `stop`.
   - If the sim does not build with your change, fix it inside `sim/` or behind `GAGGIMATE_SIM`, never in the stock envs.
 - **Controller side: host tests.** `python -m platformio test -e native`. Logic you add to a header the tests can
   include gets a test.
