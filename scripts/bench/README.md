@@ -44,7 +44,7 @@ Rules (AGENTS.md, Working with the owner):
   session. Those that run the pump or the heater (`mode brew|steam|water`, `brew`, `flush`, `autotune`) also need the
   owner to have set the machine up: water in the tank, a portafilter and cup for a brew, the drip tray in place.
 - `update` is the exception: agents run it without asking (AGENTS.md hard rule 5). It refuses while a process runs,
-  installs in Standby, and puts the machine back in Standby or Brew (steam, water and grind come back as Brew). If it
+  installs in Standby, holds it there until the new controller image's 60 s trial is over, and puts the machine back in Standby or Brew (steam, water and grind come back as Brew). If it
   fails after the module restarted, the machine is left in Standby.
 - gm.py does what the web UI does, plus installing a release by its tag. The firmware's safety stops (thermal runaway,
   the 20 s link-loss stop, the brew safety timeout) stay in charge. Flashing over a cable stays with PlatformIO

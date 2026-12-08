@@ -1320,7 +1320,8 @@ def build_parser():
     p.add_argument("--wait", type=float, default=600, help="seconds for the whole update (default %(default)s)")
     p.add_argument("--start-timeout", type=float, default=30, help="seconds for the module to start")
     p.add_argument("--check-timeout", type=float, default=30, help="with --latest, seconds for the module's check")
-    p.add_argument("--settle", type=float, default=15, help="seconds to hold Standby after both boards are up")
+    # The new controller image runs on trial for 60 s. Returning later keeps a following install out of that window.
+    p.add_argument("--settle", type=float, default=75, help="seconds to hold Standby after both boards are up")
     p.set_defaults(run=cmd_update)
 
     p = sub.add_parser("ws", help="send any WebSocket message (JSON with tp) and show what comes back")

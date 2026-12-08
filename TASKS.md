@@ -76,11 +76,11 @@ As of 2026-12-07.
 | T-32 | Bench the update through the module (SQ-02 stage 3) | agent, owner at the machine | T-31 | done (2026-12-08; benched off mains, both boards at `8edc163`, L-171) |
 | T-33 | Test that guards the frozen link against upstream merges | agent | T-31 | done (2026-12-08; host-tested, L-170) |
 | T-34 | Release script embeds the controller images; nightly pre-releases (SQ-05 stage 1) | agent | T-32 | done (2026-12-08; dry runs only, nothing tagged or published, L-174, L-177) |
-| T-35 | Controller update before the startup mode; rejection note counts every crash | agent, owner at the machine for the bench | T-32; the bench: SQ-05 | built and host-tested (2026-12-08, L-173); bench deferred by the owner until SQ-05 stage 2 (the first release installed over Wi-Fi) |
+| T-35 | Controller update before the startup mode; rejection note counts every crash | agent, owner at the machine for the bench | T-32; the bench: SQ-05 | built and host-tested (2026-12-08, L-173); update before Brew seen on mains by log (L-180); outputs over SWD and the crash-loop note not yet checked |
 | T-36 | Zero-cross count at a power-on with mains | agent, owner at the machine | none | proposed (2026-12-08, L-172) |
 | T-37 | The follow-up's `INFO` must not keep a waiting bootloader in update mode | agent | T-35 | proposed |
 | T-38 | Fork CI and image comparison (SQ-06 stage 0) | agent | none | done (2026-12-08; `ci-gate` green, L-175) |
-| T-39 | Reviewers, merge gate and the new git workflow (SQ-06 stage 0) | agent, owner at the PC | T-38 | in progress |
+| T-39 | Reviewers, merge gate and the new git workflow (SQ-06 stage 0) | agent, owner at the PC | T-38 | done (2026-12-08; the gate is on, L-183) |
 | T-40 | Move the fork's docs to `docs/fork/` (SQ-06 stage 1) | agent | T-39 | open |
 | T-41 | Comments that explain why, not history (SQ-06 stage 1) | agent | T-40 | open |
 | T-42 | Formatting and static-analysis warnings (SQ-06 stage 1) | agent | T-41 | open |
@@ -99,6 +99,7 @@ As of 2026-12-07.
 | T-55 | Refuse an update while a process runs, and go to standby first (SQ-05 Q4, Q6) | agent | none | proposed (2026-12-08) |
 | T-56 | Roll back a module image that does not come up healthy (SQ-05 Q5) | agent, owner at the machine for the bench | T-34 | proposed (2026-12-08) |
 | T-57 | Why the module restarted three times after the first on-mains start of `v1.10.0-gaggifree1` | agent, owner at the machine | none | proposed (2026-12-08, L-180) |
+| T-58 | Triage the serious findings of the first whole-fork review | agent | none | proposed (2026-12-08, T-39) |
 | T-60 | Test builds as pre-releases, installed by agents over Wi-Fi; no nightly (D-19) | agent | T-34 | open (2026-12-08): code in its pull request; first install on the machine pending |
 
 T-01, T-02, T-04, T-09 and T-10 touch different files and can run in parallel. T-04 to T-07
@@ -897,7 +898,7 @@ request: it is an improvement beyond the drop-in swap. Its stages that change fi
   modules from the master of that day: the normal one, and one whose controller images were built with
   `PLATFORMIO_BUILD_FLAGS="-DGM_STM32_TEST_FAULT=1 -DGM_STM32_TEST_FAULT_EVERY_BOOT"` (each slot env, then
   `scripts/embed_controller_images.py --dir src/display/controllerimages --write`, then the module with the variable unset).
-  The ST-Link stays on the PC to read the outputs over SWD. Until then, the module on the machine (`8edc163`) has no T-35.
+  The ST-Link stays on the PC to read the outputs over SWD. Since the release (L-180) the module on the machine has T-35.
 
 ### T-36 Zero-cross count at a power-on with mains (proposed)
 
@@ -915,8 +916,9 @@ request: it is an improvement beyond the drop-in swap. Its stages that change fi
 - **Do:**
   1. Before the owner switches on, start `python -u scripts/bench/remote_log.py "$TEMP/t36.log"` in the background. It
      keeps reading through the module's restart. Find `Detected ZC frequency`, `dividing down` and `reset=`.
-  2. About 100 Hz, with `dividing down to 50Hz`: the 0 Hz boot had no mains. Record it in L-172 and close the card. About
-     50 Hz: record it; no divider is expected.
+  2. About 100 Hz, with `dividing down to 50Hz`: the count works on mains. That makes a 0 Hz boot without mains the
+     likely explanation, but does not prove it: record the reading in L-172 as that and close the card. About 50 Hz:
+     record it; no divider is expected.
   3. 0 Hz on mains: a firmware fault. Make it visible first: behind `GM_STM32_DIAG`, count edges in PSM's weak
      `onPSMInterrupt()` hook and add the rate to the 10 s `[diag]` line. Then find and fix the cause in `ports/stm32` or
      behind `GAGGIUINO_V3_STM32`, with the stock envs unchanged.
@@ -1054,9 +1056,15 @@ T-39 builds, not through the local ff-only merge.
        severity, split into the fork's files and upstream's, with lines of code and duplication.
 - **Done when:** everything above holds; HANDOVER section 2 says how changes land; LEDGER D-15 says the change is in
   force.
-- **Progress (2026-12-08):** steps 1 to 7 are in [PR 3](https://github.com/pvyleta/gaggimate/pull/3), the owner did O1 to
-  O3, and the ruleset was turned on before that pull request merged. Remaining: step 8 and the dated result line, which
-  follow in a second pull request.
+- **Done (2026-12-08):** [PR 3](https://github.com/pvyleta/gaggimate/pull/3) added the reviewers and the new workflow, and
+  the ruleset is on (L-183). A CodeRabbit approval counts, so one approval is required. A docs-only
+  [PR 4](https://github.com/pvyleta/gaggimate/pull/4) merged by itself once approved; a failing check
+  ([PR 5](https://github.com/pvyleta/gaggimate/pull/5)) and an open review thread
+  ([PR 6](https://github.com/pvyleta/gaggimate/pull/6)) each kept a pull request blocked with auto-merge on. The baselines
+  are in SQ-06's log. The [whole-fork draft](https://github.com/pvyleta/gaggimate/pull/7) stays open, but CodeRabbit could
+  not publish one review of the whole fork, so its numbers come from four temporary drafts of its parts. One
+  exception: the owner had PR 3 merged past the gate, because CodeRabbit does not approve the pull request that
+  introduces its approval settings.
 
 ### T-40 Move the fork's docs to docs/fork/ (SQ-06 stage 1)
 
@@ -1350,13 +1358,46 @@ T-39 builds, not through the local ff-only merge.
 - **Done when:** the reset reason of a module restart reaches the PC over Wi-Fi, and the restarts are explained and either
   fixed or shown not to recur at a later power-on on mains.
 
+### T-58 Triage the serious findings of the first whole-fork review (proposed)
+
+- **Why:** T-39's baseline (SQ-06 section 7). CodeRabbit raised these on the fork's code at `cd20542`: every critical
+  and major finding that is not caused by the split into parts, 22 in all. None has been checked, and some may be wrong.
+  Their full texts are in the reviews of [PR 13](https://github.com/pvyleta/gaggimate/pull/13),
+  [14](https://github.com/pvyleta/gaggimate/pull/14), [16](https://github.com/pvyleta/gaggimate/pull/16) and
+  [17](https://github.com/pvyleta/gaggimate/pull/17).
+- **Update safety (6):**
+  - `gm_slots_logic.h`, `freeSlotFor()` (the critical one), and the receiver that uses it: an update while the newest image
+    is on trial can erase the last confirmed slot before the new one is safe to boot
+    ([comment](https://github.com/pvyleta/gaggimate/pull/16#discussion_r4847179745)), 2 findings;
+  - `GaggiMateController::slotConfirmReady()`: a reconnect counts like a ping
+    ([comment](https://github.com/pvyleta/gaggimate/pull/17#discussion_r4847172361));
+  - `scripts/stm32_slot_image.py`: the upload over the ST-Link can overwrite or erase the confirmed slot, 3 findings.
+- **The module (4),** PR 13:
+  - `ControllerSlots.cpp`: the startup hold can switch the machine out of Standby during a controller update, and a
+    disconnect during a held Brew can leave Brew active without a controller link;
+  - `StartupModeHold.h`: a held wake-up is not cancelled when the user selects Standby;
+  - the controller console route passes input from any client that reaches the module on to J1.
+- **A secret (1),** PR 14: `gm.py set` can print a password in its before-and-after comparison.
+- **`gm.py` brew and flush (3),** PR 14: starting while a process runs, cleaning up after an interrupt during the start,
+  and a stop that does not stop a timed flush.
+- **Logging (1):** `esp_compat.cpp`, `gm_usb_try_write()` can block when an interrupt above the kernel's ceiling calls it
+  ([comment](https://github.com/pvyleta/gaggimate/pull/16#discussion_r4847179593)).
+- **Release, build, CI and sim (7),** PR 14: four findings in `release_fork.sh` (the reset vector check, keeping the old
+  nightly until the new one is ready (moot since T-60), one folder for building and staging, rechecking the remote tag); the status of
+  `compare_images.sh` when collecting an image fails; CI jobs that only report; paths not escaped in `sim-stm32/run.sh`.
+- **Do:** check each against the code. Fix what is real, safety paths and the password first, under SQ-06 section 4's
+  rules; answer the others here.
+- **Done when:** every item is fixed or answered.
+
 ### T-60 Test builds as pre-releases, installed by agents over Wi-Fi; no nightly
 
 - **Why:** the owner, 2026-12-08 (D-19): drop the fork's nightly, publish test builds named after upstream's version and the
   commit, as pre-releases if possible, and have agents install them without the owner pressing anything.
 - **Done (2026-12-08, L-184; built, host- and sim-tested, nothing published or installed):** `GM_OTA_INSTALL_TAG` in the module,
   `release_fork.sh --test`, `gm.py update`, the nightly mode removed, AGENTS.md hard rule 5, PLAN section 3 rule 4 and
-  RELEASES.md. Numbers T-58, T-59, L-183 and D-18 were held by other open pull requests.
+  RELEASES.md. Numbers T-58, T-59, L-183 and D-18 were taken by other pull requests.
+  `gm.py update` returns only after the new controller's 60 s trial, so that a following install cannot meet a trial slot
+  (the first finding under T-58, unchecked).
 - **Left (needs the owner's yes for the one release):**
   1. Publish `v1.10.0-gaggifree2` from `master` with this merged, and install it with `gm.py update --latest` (the module's
      firmware cannot install by tag before that).
