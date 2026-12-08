@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# clang-format check (AGENTS.md, hard rule 8): the lines a change touched, and the whole of every file the fork added.
+#
+#   scripts/ci/check_format.sh [base-ref]     without a base only the fork's files are checked
+#   CLANG_FORMAT  the binary (default clang-format); it has to be the pinned version
+#   REPORT_ONLY   1: report what is wrong, but exit 0
+#   UPSTREAM_REF  see scripts/ci/fork_files.sh
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+VERSION=20.1.8
+base=${1:-}
+clang_format=$(command -v "${CLANG_FORMAT:-clang-format}") || {
+    echo "check_format: clang-format not found; install clang-format==$VERSION" >&2
+    exit 2
+}
+"$clang_format" --version | grep -qF "version $VERSION" || {
+    echo "check_format: need clang-format $VERSION, found: $("$clang_format" --version)" >&2
+    exit 2
+}
+
+report() {
+    echo "$1"
+    if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
+        echo "$1" >>"$GITHUB_STEP_SUMMARY"
+    fi
+}
+
+findings=0
+report "## clang-format $VERSION"
+
+if [[ -n "$base" ]]; then
+    changed=()
+    while IFS= read -r file; do
+        changed+=("$file")
+    done < <(git diff --name-only --diff-filter=ACMR "$base" HEAD -- \
+        '*.c' '*.cpp' '*.h' '*.hpp' ':(exclude)src/display/ui' ':(exclude)src/display/drivers')
+    diff=""
+    if [[ ${#changed[@]} -gt 0 ]]; then
+        # git clang-format exits 1 when it has something to change, so its output decides.
+        diff=$(git clang-format --binary "$clang_format" --diff "$base" HEAD -- "${changed[@]}") || true
+    fi
+    if grep -q '^diff --git' <<<"$diff"; then
+        findings=1
+        report "Changed lines that clang-format would rewrite:"
+        report '```diff'
+        report "$(head -n 400 <<<"$diff")"
+        report '```'
+    else
+        report "Changed lines: formatted (${#changed[@]} C/C++ files changed)."
+    fi
+fi
+
+added=$(scripts/ci/fork_files.sh)
+total=0
+unformatted=()
+while IFS= read -r file; do
+    [[ -n "$file" ]] || continue
+    total=$((total + 1))
+    "$clang_format" --dry-run --Werror "$file" >/dev/null 2>&1 || unformatted+=("$file")
+done <<<"$added"
+if [[ ${#unformatted[@]} -gt 0 ]]; then
+    findings=1
+    report "Files the fork added that are not formatted (${#unformatted[@]} of $total):"
+    for file in "${unformatted[@]}"; do
+        report "- \`$file\`"
+    done
+else
+    report "Files the fork added: all $total formatted."
+fi
+
+if [[ $findings -ne 0 ]]; then
+    if [[ "${REPORT_ONLY:-0}" == 1 ]]; then
+        echo "::warning title=clang-format::There are formatting findings (report only); see the job summary."
+        exit 0
+    fi
+    exit 1
+fi
