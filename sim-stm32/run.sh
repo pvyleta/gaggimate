@@ -65,6 +65,13 @@ fi
 BUILD_DIR="${BUILD_DIR:-$ROOT/.pio/build}"
 BOOT_DIR="$BUILD_DIR/stm32-bootloader"
 APP_DIR="$BUILD_DIR/controller-stm32-blackpill-a"
+# The generated monitor scripts name files as @path, which Renode ends at whitespace, and the log hooks put a path in a
+# Python string literal. Neither can carry a space or a quote, so such a folder is refused here rather than written into a
+# set-up that does not load.
+for p in "$HERE" "$BUILD_DIR" "$OUT" "$CACHE"; do
+    [[ "$p" != *[[:space:]\"\']* ]] ||
+        die "Renode cannot take a path with a space or a quote: '$p'. Use a checkout, BUILD_DIR and OUT without them"
+done
 for f in "$BOOT_DIR/firmware.bin" "$BOOT_DIR/firmware.elf" "$APP_DIR/slot.bin" "$APP_DIR/firmware.elf"; do
     [[ -f "$f" ]] || die "missing $f: build the images first (scripts/sim.sh stm32 build)"
 done

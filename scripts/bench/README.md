@@ -26,7 +26,7 @@ $G mode brew                           # standby | brew | steam | water | grind;
 $G brew start --profile <id>           # selects, switches to brew, starts, follows, prints the saved shot id
 $G brew start --max-seconds 30         # stops it after 30 s (default 120; 0 = let the profile run on)
 $G brew stop
-$G flush start                         # flush stop ends a hold-to-flush
+$G flush start                         # flush stop ends a hold-to-flush; brew stop ends any process
 $G temp up --steps 2                   # target of the current mode, 1 C a step
 $G set targetSteamTemp=145             # any /api/settings field; prints before and after
 $G set wifiPassword=@/path/outside/repo/pw.txt   # KEY=@file keeps a secret off the command line

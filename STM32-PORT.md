@@ -717,7 +717,9 @@ Stage 2 checks that it does. In the slot builds this handler replaces the refusa
 `controller-stm32-blackpill` keeps the refusal.
 
 The **free slot** is the slot the application is not running from. In the bootloader it is the slot that `decide()` would not
-start, or A when there is no candidate. Both ends use the same function.
+start, or A when there is no candidate. Both ends use the same function. From bootloader v3 (T-58, waits for the T-54 reflash)
+the bootloader refuses `BEGIN` with `BEGIN_FAILED`, reason 2, while the free slot holds the only confirmed image: that is the
+case while the newest image runs on trial, and a transfer would erase the fallback before the new image had proved itself.
 
 The `INFO` answer starts with the usual 6 B response, `[0x85][OK][layout 1]`, so a sender that reads only 6 B is not confused.
 The rest is about 130 B:
@@ -786,7 +788,8 @@ A transfer of 160 KB takes about 160 chunks of 22 ms on the wire, plus the answe
 
 Once after each module boot, the module checks the controller. It does this in a task of its own, so the web UI stays up, and
 waits until J1 is up. The application acts only with the machine idle (D1), and since T-35 (13.18) the module keeps it idle
-for the check: the startup mode, and the auto-wakeup's switch to Brew, wait until the check has decided, for at most 60 s, so
+for the check: the startup mode, and the auto-wakeup's switch to Brew, wait until the check has decided, for at most 60 s
+unless an install has started (13.18), so
 at start the machine is still in Standby and the update goes ahead at once. While a transfer runs the module raises the same
 `ota:update:start` and `ota:update:end` events as upstream's update.
 
@@ -798,8 +801,11 @@ at start the machine is still in Standby and the update goes ahead at once. Whil
    - and it is rejected, log the reason and stop. The module never sends a rejected image again on its own (D7);
    - otherwise it is an earlier confirmed image, for example after the module went back to an older release: send `ACTIVATE`
      (D8).
-4. Otherwise send that build with `UartOtaSender::run()`.
-5. After a transfer or an activation, send `INFO` every second until an application answers, which ends the check and lets the
+4. If the free slot holds another build, the only confirmed one, and the current build runs on trial, send `ACTIVATE` for the
+   free slot first, wait for its application and plan again: the trial's slot is then the free one, and the confirmed build
+   is never erased (T-58). The bootloader on the board (v2) would let the transfer erase it.
+5. Otherwise send that build with `UartOtaSender::run()`.
+6. After a transfer or an activation, send `INFO` every second until an application answers, which ends the check and lets the
    startup mode go (T-35), then every 10 s for up to 5 minutes in all, and log whether the new slot was confirmed or rejected.
 
 If the machine is not idle when the check wants to send (the owner pressed Brew during the check, or the check took over 60 s),
@@ -821,7 +827,7 @@ and tries again at its next start.
 | Machine switched off during a trial | power-on reset, not a failure | the trial goes on. After 10 unconfirmed boots the slot is rejected |
 | Rejected image | it stays in its slot with its MD5 and reason | the module skips it while it carries that MD5. A module release with a different controller build, or the ST-Link, moves on |
 | Module back to an older release | the other slot may hold its build, confirmed | `ACTIVATE`, with no transfer. Otherwise a normal transfer |
-| Update while a trial runs | the free slot is the confirmed fallback | the fallback is replaced, and there is no confirmed slot until the new image confirms. Two slots cannot keep three images |
+| Update while a trial runs | the free slot is the confirmed fallback | since T-58 the module switches back to the fallback with `ACTIVATE` and sends into the trial's slot, so a confirmed image always stays. Two slots cannot keep three images, and the unproven one goes. Bootloader v3 also refuses such a `BEGIN` |
 | A bug hangs the bootloader | its watchdog resets it, not counted against a slot | if it repeats, only the ST-Link brings the board back. The bootloader is the one part the link cannot fix |
 | No valid slot | the bootloader waits for good, outputs off | the module's start check sends the slot A build |
 
@@ -1139,18 +1145,23 @@ startup mode used to be applied, switches to the held mode when:
 - the check decides: up to date, rejected (D7), no answer to `INFO`, or the first `INFO` answer from an application after
   `ACTIVATE` or a transfer. That is the new build after its restart, or the old one after a refusal or a revert. The follow-up
   asks every second until then, and every 10 s after, as before; the hold does not wait for the 60 s confirm;
-- or 60 s have passed since the first hold (`StartupModeHold::LIMIT_MS`), so that a stuck check never keeps the machine cold.
-  If the check has not sent anything yet, it then waits for Standby, as before T-35. If a transfer runs, the bootloader ignores
-  the control frames, and the new build starts in the module's mode, as after any install (13.17).
+- or 60 s have passed since the first hold (`StartupModeHold::LIMIT_MS`) and the check has not sent `ACTIVATE` or `BEGIN`
+  yet, so that a stuck check never keeps the machine cold. The check then waits for Standby, as before T-35. Since T-58 the
+  limit does not cut an install short: from `ACTIVATE` or `BEGIN` until an application answers, the mode stays held, so it is
+  never applied to whichever build answers first. The install ends on its own: the transfer gives up after its retries and
+  the follow-up after 5 minutes, which bounds how long a controller that never comes back keeps the machine in Standby.
 
 The held mode is dropped, and the machine stays in Standby, when something else decides first:
 
-- any other change to a mode other than Standby (`controller:mode:change`): the owner pressing Brew, or a plugin. The owner's
-  choice wins, and the update waits for Standby, as before T-35;
+- any other change of mode (`controller:mode:change`): the owner pressing Brew or Standby, a plugin, the standby timeout. The
+  owner's choice wins, and the update waits for Standby, as before T-35. The exception is the Standby that the module's
+  disconnect path sets after a link loss during the install (`StartupModeHold::linkLost()`): it keeps the held mode (T-58;
+  before, every Standby kept it, so the owner's Standby in the web UI was undone when the check ended);
 - a link loss that the update did not cause (`controller:bluetooth:disconnect` outside the install phase), a controller
   error and an autotune start. Before T-35 each of them left the machine in Standby after the startup mode had been applied.
   From `ACTIVATE` or `BEGIN` until an application answers, the link drops on the controller's resets, and those drops keep
-  the held mode.
+  the held mode. If one of these, or the owner's Standby, comes between `loop()` taking the held mode and the switch to it,
+  `loop()` sees it in `StartupModeHold::cancels()` and goes back to Standby (T-58).
 
 With a protocol mismatch nothing changes for the controller: the module drives nothing (`updateControl()` returns early),
 `machineIdle()` counts the machine as idle, as before, and the startup mode waits the same way. Standby itself is never held:

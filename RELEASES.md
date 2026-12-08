@@ -193,8 +193,8 @@ bootloader assets: the module never downloads them, and its first install is ove
 5. Publish: `scripts/release_fork.sh v1.10.0-gaggifree1` (no `--build`: it checks and stages the images step 3 built). Add
    `--draft` to create it unpublished and press Publish in GitHub after a look; a draft is invisible to the module. It asks
    you to type the tag (`--yes` skips that, for an agent the owner told to publish), needs `gh auth login` done, and
-   refuses to overwrite an existing release of that tag. The release is marked "latest", which is what `releases/latest`
-   finds.
+   refuses to overwrite an existing release of that tag. Right before publishing it reads the tag on the fork again and
+   stops if the tag moved meanwhile. The release is marked "latest", which is what `releases/latest` finds.
 6. Update the module (section 1).
 
 ### A test build
