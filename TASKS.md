@@ -71,6 +71,7 @@ As of 2026-12-07.
 | T-32 | Bench the update through the module (SQ-02 stage 3) | agent, owner at the machine | T-31 | done (2026-12-08; benched off mains, both boards at `8edc163`, L-171) |
 | T-33 | Test that guards the frozen link against upstream merges | agent | T-31 | done (2026-12-08; host-tested, L-170) |
 | T-34 | Release script embeds the controller images | agent | T-32 | proposed (only if releases come back, D-14) |
+| T-35 | Controller update before the startup mode; rejection note counts every crash | agent, owner at the machine for the bench | T-32 | open (asked for by the owner, 2026-12-08) |
 
 T-01, T-02, T-04, T-09 and T-10 touch different files and can run in parallel. T-04 to T-07
 all touch the STM32 start-up code: run them one after another.
@@ -787,3 +788,37 @@ request: it is an improvement beyond the drop-in swap. Its stages that change fi
   module image embeds both slot builds stamped with the tag (link map or `controller_images.h`); replace the
   `controller-stm32-blackpill` asset (no bootloader) with the bootloader and slot A images for the ST-Link. Update RELEASES.md.
 - **Done when:** a `--dry-run --build` passes on a tagged test tree and refuses a module built without the images.
+
+### T-35 Controller update before the startup mode; rejection note counts every crash
+
+- **Why:** two findings of the T-32 bench (STM32-PORT.md 13.17, L-171) that the owner wants fixed (2026-12-08):
+  1. The owner's `startupMode` is Brew. `Controller::onSystemInfo()` applies it (`setMode(settings.getStartupMode())`, about
+     line 473) the first time the application answers, about half a second before `ControllerSlots` asks `INFO`. The update
+     then waits for Standby (D1): the 15 min standby timeout or the button. Owner: "that should not happen. can you squeeze
+     the update before any mode is applied?"
+  2. After three crashes the module logs `slot B was rejected (reason 1, 2 failed trials)`. The third crash is written as the
+     rejected word, not as a boot word, and the note prints the boot-word count.
+- **Read:** STM32-PORT.md 13.9, 13.16 and 13.17; `src/display/core/Controller.cpp` (`onSystemInfo()`, `setMode()`,
+  `updateControl()`), `src/display/core/ControllerSlots.cpp` (`run()`, `machineIdle()`, `followUp()`),
+  `src/display/plugins/AutoWakeupPlugin.cpp`, `lib/NanoPbComm/src/uart/UartOtaSlots.h`, `GaggiMateController::slotEnterUpdate()`.
+- **Do:**
+  1. Behind `GM_CONTROLLER_SLOTS` only (`Controller.cpp` is upstream's file; keep the stock display builds unchanged): hold
+     the startup mode, and the auto-wakeup's switch to Brew, until the module's start-up check has decided. The machine stays
+     in Standby meanwhile (heater setpoint 0), which is what D1 and `slotEnterUpdate()` need. Release the hold when the check
+     ends: up to date, rejected, no answer to `INFO`, a refusal, or the new build answering after its restart (do not wait for
+     the 60 s confirm; the follow-up keeps running). Put a time limit on the hold (for example 60 s) so that a stuck check
+     can never keep the machine cold; past it, apply the mode and fall back to today's wait for Standby. A press of Brew by
+     the owner during the hold still wins, as today. Check what the module sends to the controller before the mode is
+     applied (initial `mode`, setpoints), and that the protocol-mismatch path still works.
+  2. In the module's two rejection notes (`run()` and `followUp()`), count the rejecting crash: for reason 1 (crashed) print
+     failures + 1, for reason 2 (never confirmed) the boots. A small pure helper in `UartOtaSlots.h` with host tests in
+     `test_uart_ota_slots`. No change to the `INFO` layout, the bootloader or the controller.
+  3. Host tests for the hold's decision if it can be made pure; the three standard builds, with the stock `display` and
+     `display-headless-8m` unchanged.
+- **Owner at the machine:** mains unplugged, ST-Link and module USB-C on the PC, J1 connected (as T-32). Only the module is
+  flashed; the controller update it carries goes over J1.
+- **Done when:** with `startupMode` Brew left as it is, a module from a later commit updates the controller at start with
+  no Standby sent and no wait, and the machine enters Brew once the new build answers; an up-to-date start applies Brew
+  within about a second; the outputs stay off over SWD until Brew is applied; a crash-loop image (built as in T-32 with
+  `-DGM_STM32_TEST_FAULT_EVERY_BOOT`) ends with a note that says 3 failed trials; the docs (STM32-PORT.md 13.9, RELEASES.md
+  section 1, HANDOVER) no longer say the update waits for Standby at start.
