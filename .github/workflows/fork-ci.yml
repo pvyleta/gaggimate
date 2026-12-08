@@ -94,7 +94,12 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - run: python3 scripts/ci/check_doc_refs.py
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - run: python -m pip install --require-hashes -r scripts/ci/doc-refs-requirements.txt
+      - run: python -m unittest discover -s scripts/ci -p "test_check_doc_refs.py"
+      - run: python scripts/ci/check_doc_refs.py
 
   stm32:
     needs: changes

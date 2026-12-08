@@ -5,10 +5,15 @@ The fork's docs number their facts (L-NNN), risks (R-NN), decisions (D-NN), ques
 quests (SQ-NN). A comment explains why in its own words and may name such an ID as a pointer to the detail behind it
 (AGENTS.md hard rule 9, LEDGER D-18). This check flags an ID that the docs do not define: a typo, or a dead reference.
 
-An ID counts as defined when a tracked Markdown file has a table row that starts with it (`| L-180 |`, `| T-57 |`), a
-heading that starts with it (`### T-57 ...`), both at the start of the line, or, for a side quest, a file named after it
-(`SQ-05-....md`). Indented lines and lines inside fenced code blocks, at any indentation, are examples, not definitions.
+An ID counts as defined where a reader of the rendered docs sees it defined: a heading that starts with it
+(`### T-57 ...`), the first cell of a table body row (`| L-180 | ... |`), or, for a side quest, a file named after it
+(`SQ-05-....md`). The docs are read with markdown-it-py, a CommonMark parser with tables
+(scripts/ci/doc-refs-requirements.txt), so code blocks, HTML comments and HTML blocks never define anything.
 
+A source line that holds something shaped like an ID but is not a reference (a literal, a part number) is skipped when it
+also carries the marker `doc-refs: ignore`.
+
+    python -m pip install --require-hashes -r scripts/ci/doc-refs-requirements.txt
     python scripts/ci/check_doc_refs.py            exit 1 if there are findings
     REPORT_ONLY=1 python scripts/ci/check_doc_refs.py    report them, exit 0
 """
@@ -18,10 +23,13 @@ import re
 import subprocess
 import sys
 
-ID = re.compile(r"(?<![A-Za-z0-9_-])(?:L-\d{3,4}|(?:T|R|D|Q|SQ)-\d{2,3})(?![A-Za-z0-9_])")
-DEFINITION = re.compile(r"^(?:\|\s*|#{1,6}\s+)((?:L-\d{3,4}|(?:T|R|D|Q|SQ)-\d{2,3}))(?![A-Za-z0-9_])")
+from markdown_it import MarkdownIt
+
+ID_PATTERN = r"(?:L-\d{3,4}|(?:T|R|D|Q|SQ)-\d{2,3})(?![A-Za-z0-9_])"
+ID = re.compile(r"(?<![A-Za-z0-9_-])" + ID_PATTERN)
+LEADING_ID = re.compile(r"\s*(" + ID_PATTERN + ")")
 SIDE_QUEST_FILE = re.compile(r"(?:^|/)(SQ-\d{2,3})-[^/]*\.md$")
-FENCE = re.compile(r"^[ \t]*(`{3,}|~{3,})")
+IGNORE_MARKER = "doc-refs: ignore"
 SUFFIXES = (
     ".c", ".cpp", ".h", ".hpp", ".s", ".ld", ".proto", ".options", ".py", ".sh", ".tcl", ".ini", ".properties",
     ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".yml", ".yaml", ".cs", ".java", ".swift", ".gradle", ".repl", ".resc",
@@ -30,10 +38,40 @@ SUFFIXES = (
 # Docs define IDs rather than cite them; the rest is generated (the EEZ UI) or vendor and hardware files.
 SKIPPED_FOLDERS = ("docs/", "src/display/ui/default/eez/", "pcb/", "eez-ui/")
 
+MARKDOWN = MarkdownIt("commonmark").enable("table")
+
 
 def tracked_files():
     listing = subprocess.run(["git", "ls-files", "-z"], check=True, stdout=subprocess.PIPE).stdout.decode("utf-8")
     return [path for path in listing.split("\0") if path]
+
+
+def plain_text(inline):
+    """The visible text of an inline token: `**L-180**` and `[SQ-05](...)` read as L-180 and SQ-05."""
+    return "".join(child.content for child in inline.children or [] if child.type in ("text", "code_inline"))
+
+
+def definitions(text):
+    """The IDs one Markdown document defines: headings that start with an ID, and table body rows whose first cell does."""
+    found = set()
+    tokens = MARKDOWN.parse(text)
+    in_body = False
+    first_cell = False
+    for index, token in enumerate(tokens):
+        if token.type == "tbody_open":
+            in_body = True
+        elif token.type == "tbody_close":
+            in_body = False
+        elif token.type == "tr_open":
+            first_cell = in_body
+        elif token.type in ("heading_open", "td_open") and index + 1 < len(tokens):
+            if token.type == "td_open" and not first_cell:
+                continue
+            first_cell = False
+            match = LEADING_ID.match(plain_text(tokens[index + 1]))
+            if match:
+                found.add(match.group(1))
+    return found
 
 
 def defined_ids(paths):
@@ -43,34 +81,14 @@ def defined_ids(paths):
             continue
         try:
             with open(path, "r", encoding="utf-8", errors="replace") as f:
-                lines = f.readlines()
+                text = f.read()
         except OSError:
             continue  # a tracked link whose target is missing defines nothing, not even by its name
         name = SIDE_QUEST_FILE.search(path)
         if name:
             defined.add(name.group(1))
-        fence = None  # the opening fence of the code block we are in: an example there is not a definition
-        for line in lines:
-            opening = FENCE.match(line)
-            if fence is None:
-                if opening:
-                    fence = opening.group(1)
-                    continue
-                match = DEFINITION.match(line)
-                if match:
-                    defined.add(match.group(1))
-            elif closes(line, fence):
-                fence = None
+        defined |= definitions(text)
     return defined
-
-
-def closes(line, fence):
-    """CommonMark: a closing fence uses the opener's character, at least as many of them, and nothing else."""
-    match = FENCE.match(line)
-    if not match or line[match.end() :].strip():
-        return False
-    marker = match.group(1)
-    return marker[0] == fence[0] and len(marker) >= len(fence)
 
 
 def source_files(paths):
@@ -82,6 +100,8 @@ def source_files(paths):
 def findings(path, defined):
     with open(path, "r", encoding="utf-8", errors="replace") as f:
         for number, line in enumerate(f, 1):
+            if IGNORE_MARKER in line:
+                continue
             unknown = [i for i in ID.findall(line) if i not in defined]
             if unknown:
                 yield number, unknown
