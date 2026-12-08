@@ -24,3 +24,7 @@ sim_data/
 out/
 
 web/store
+
+# Claude Code: session worktrees and personal settings (.claude/settings.json itself is tracked)
+.claude/worktrees/
+.claude/settings.local.json

@@ -5,9 +5,12 @@ there, not here. This file only adds notes specific to Claude Code.
 
 ## Claude Code notes
 
-- Desktop-app sessions start in a worktree under `.claude/worktrees/`, cut from `master`. A hook blocks Edit and
-  Write on the main checkout from inside a worktree, so land commits with `git -C <main checkout> merge --ff-only`
-  (AGENTS.md, Git workflow).
+- Desktop-app sessions start in a worktree under `.claude/worktrees/`, cut from the local `master`. The SessionStart
+  hook in `.claude/settings.json` runs `scripts/sync_master.sh`, which brings both up to `origin/master`. The desktop
+  app takes that hook, and the script, from the main checkout, not from your worktree. A hook blocks Edit and Write on
+  the main checkout from inside a worktree.
+- Changes land through pull requests (AGENTS.md, Git workflow). In the desktop app, after opening one, check it is
+  bound to the session (`get_status`, else `bind_pr`) and turn Auto-fix on.
 - The main checkout's `.claude/settings.local.json` is excluded from git. It turns off connectors and skills that this
   project does not need. If a tool you expect is missing, it is probably turned off there. A worktree session cannot
   edit that file, so give the owner the change to make instead.

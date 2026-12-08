@@ -1,0 +1,17 @@
+{
+    "hooks": {
+        "SessionStart": [
+            {
+                "matcher": "startup",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "shell": "bash",
+                        "command": "bash \"${CLAUDE_PROJECT_DIR}/scripts/sync_master.sh\"",
+                        "timeout": 60
+                    }
+                ]
+            }
+        ]
+    }
+}
