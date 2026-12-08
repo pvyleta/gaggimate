@@ -99,6 +99,52 @@ function note(text) {
     const at = writeRow({ m: state.m, note: text });
     notes++;
     console.log(`  noted ${clock(at)}: ${text}`);
+    watchRecovery(text, at.getTime());
+}
+
+// After a jug run the boiler needs to recover before the next step: the run sheet waits until
+// the pressure is back where it was before the wand opened, then 30 s more. This says when.
+// fit_budget.mjs finds the recovery in the readings by itself; this only paces the owner.
+const RECOVERED_BAR = 0.08; // about 0.3 °C of water temperature at 5 bar
+const SETTLE_MS = 30000;
+const GIVE_UP_MS = 180000;
+const recentPr = [];
+let recovery = null; // { prBefore, phase: 'open' | 'recovering' | 'settling', at }
+
+function watchRecovery(text, now) {
+    if (text === 'wand open' || text === 'wand partly open') {
+        const sorted = [...recentPr].sort((a, b) => a - b);
+        recovery = sorted.length ? { prBefore: sorted[sorted.length >> 1], phase: 'open', at: now } : null;
+    } else if (text === 'wand closed' && recovery?.phase === 'open') {
+        recovery = { ...recovery, phase: 'recovering', at: now };
+        console.log(`  waiting for the pressure to come back to ${recovery.prBefore.toFixed(2)} bar`);
+    }
+}
+
+function checkRecovery(pr, now) {
+    if (state.m !== 2) {
+        recovery = null;
+        recentPr.length = 0;
+        return;
+    }
+    recentPr.push(pr);
+    if (recentPr.length > 10) recentPr.shift();
+    if (!recovery || recovery.phase === 'open') return;
+    if (recovery.phase === 'recovering') {
+        if (now - recovery.at >= 5000 && pr >= recovery.prBefore - RECOVERED_BAR) {
+            console.log(`  ${clock(new Date(now))}: pressure back to ${pr.toFixed(2)} bar; wait 30 s more`);
+            recovery = { ...recovery, phase: 'settling', at: now };
+        } else if (now - recovery.at > GIVE_UP_MS) {
+            console.log(
+                `  ${clock(new Date(now))}: pressure still ${pr.toFixed(2)} bar, ${recovery.prBefore.toFixed(2)} before the run, ` +
+                    '3 minutes after closing: go on anyway, and tell the agent',
+            );
+            recovery = null;
+        }
+    } else if (now - recovery.at >= SETTLE_MS) {
+        console.log(`  ${clock(new Date(now))}: ready for the next step`);
+        recovery = null;
+    }
 }
 
 writeFileSync(args.out, COLUMNS.join(',') + '\n');
@@ -143,7 +189,7 @@ function connect() {
         // Fast part (every 500 ms): live readings. One CSV row each.
         if (!('ct' in msg)) return;
         last = msg;
-        writeRow({
+        const at = writeRow({
             m: state.m,
             ct: msg.ct,
             tt: msg.tt,
@@ -159,6 +205,7 @@ function connect() {
             sys: state.sys,
         });
         rows++;
+        if (typeof msg.pr === 'number') checkRecovery(msg.pr, at.getTime());
     });
     ws.addEventListener('close', () => {
         if (stopping) return;

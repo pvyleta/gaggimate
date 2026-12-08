@@ -176,14 +176,18 @@ thermocouple is mounted (Q3). UNVERIFIED on this machine.
   The tools are ready in `side-quests/SQ-01/` (2026-12-07): `record_status.mjs` writes every
   `evt:status` reading to CSV with typed notes for the wand and the weights, and
   `check_recording.mjs` checks a recording against the done-when below. The step-by-step run
-  sheet is [SQ-01/README.md](SQ-01/README.md).
+  sheet is [SQ-01/README.md](SQ-01/README.md). Since 2026-12-08 the recorder also says when
+  the boiler has recovered after each run.
 - **Do** (in two steam sessions, because the assist stops 10 minutes after it starts, see 2.1):
   1. **Idle run** (session A). Start recording with the machine in brew mode and warm. Flip
-     the steam switch, wait until the assist starts, then keep the wand closed for 5 minutes.
-     This gives `Q_loss` and `C`.
+     the steam switch, wait until the assist starts, then keep the wand closed for 4 minutes
+     (5 first planned; 4 leaves room in the assist's 10 minutes for the waits below). This
+     gives `Q_loss` and `C`.
   2. **Jug runs.** For each run, fresh cold water in the jug, tared on the scale. Steam into it
-     with the wand fully open, close, weigh. Session A: 30 s, recover, 60 s; flip the switch off
-     (this records the refill after steam), then on again for session B: 90 s. The weight
+     with the wand fully open, close, weigh, then wait until the pressure is back where it was
+     before the run, plus 30 s: stage 1 sums each run until the boiler has recovered (see
+     stage 1). Session A: 30 s, recover, 60 s, recover; flip the switch off (this records the
+     refill after steam), then on again for session B: 90 s, recover. The weight
      gained is the steam that left the boiler. DERIVED: condensing 1 g of steam and warming
      it to 60 °C gives off about 2.47 kJ, enough to warm about 13 g of water from 15 °C to
      60 °C. So 600 g covers a 60 s run at about 0.6 g/s and 800 g the 90 s run. The 300 g in
@@ -205,6 +209,33 @@ thermocouple is mounted (Q3). UNVERIFIED on this machine.
   gap from 3.4.
 - **Done when:** the estimate is within ±15 % of the jug weight on every fully open run, or
   this file records why it cannot be, and the quest is set to `dropped` or `parked`.
+- **Tools (ready 2026-12-08, not yet run on a real recording):** `SQ-01/fit_budget.mjs` does
+  the steps above and prints the done-when. Choices made while testing it on simulated
+  sessions:
+  1. **Each run is summed from the opening until the boiler has recovered** (water
+     temperature back within 0.3 °C of its value before the run, plus 20 s), not only until
+     the closing. While the wand is open the heater runs flat out and the metal runs ahead of
+     the water; the heat held in the metal only reaches the water later. Summed to the closing
+     only, the estimate read 13 to 23 % high on the first simulated session; summed to
+     recovery, the fully open runs came within 3 % of their weights. A live estimator in stage 2 sees the same: its running total settles once
+     the boiler has recovered.
+  2. **The heater power `W` is fitted to the jug weights**, and each run is predicted with
+     `W` fitted to the other runs only (leave one out), so no run checks itself. The idle
+     readings only give `Q_loss` and `C` relative to `W` (3.2).
+  3. **`Q_loss` comes from the steady idle windows, `C` from the windows where `Tw` moves.**
+     Fitted together, the heat-up pulled the loss low, and the estimate then read 0.9 g of
+     steam a minute with the wand closed, about 4 g over a session.
+  4. **The per-session sum starts when the steam process starts** (or the wand first opens),
+     not on entering steam mode. During the heat-up before it nothing leaves, and the
+     one-store budget would read the heat going into the metal ahead of the water as steam.
+- **Tested (DERIVED, simulation only):** `SQ-01/simulate_session.mjs` follows the run sheet on
+  a boiler model with two heat stores (metal and water) where the fit assumes one, and
+  `SQ-01/test_fit.mjs` runs ten such boilers (heater 1100 to 1450 W, heavier metal, slower
+  metal-to-water heat flow, more loss, a smaller boiler, a pump that gives 70 % of its
+  model). All ten pass: `W` within 8 %, every fully open run within 11 % of its true steam
+  with `W` left out, steam per session within 6 %, and the water missing per session within
+  4 g, except with the weak pump (7 g low, see R3). The simulation's constants are guesses,
+  so this shows the fit works on a boiler of the right kind, not that it will on this one.
 
 ### Stage 2: Estimator in the firmware, report only
 
@@ -239,6 +270,9 @@ thermocouple is mounted (Q3). UNVERIFIED on this machine.
   runs at a few percent duty, where a vibration pump may deliver less than the model says.
   The 2026-12-07 08:19 shot ran capped at 2 ml/s and built only 2 bar. That alone does not
   show the model is wrong, because it could also come from the grind. UNVERIFIED.
+  DERIVED (simulation, 2026-12-08): the jug runs cannot show this. With a pump that gives 70 %
+  of its model, the fit still passed, but `W` came out 8 % high and the water missing per
+  session 7 g low (of about 40 g). Q6 would settle it.
 - **R4. Heater power follows the square of the mains voltage.** A 5 % voltage sag gives about
   10 % less heat, which goes straight into the estimate.
 - **R5. The pressure sensor must see boiler pressure** while the brew valve is closed. Today's
@@ -270,6 +304,10 @@ thermocouple is mounted (Q3). UNVERIFIED on this machine.
   plug, if one is to hand)
 - **Q5.** With today's 0.4 ml/s and 2 bar, does a long steaming session run out of steam
   pressure, or does the boiler come back noticeably low? (owner)
+- **Q6.** Does the pump deliver 0.4 ml/s when its model says so (R3)? One way, optional and
+  not yet in the run sheet: a brew profile with a flow target of 0.4 ml/s for 60 s, with no
+  portafilter, into a cup on the scale; about 24 g if the model is right. That checks the pump
+  at about 0 bar, where the assist works against 1 to 2 bar. (owner, at the machine)
 
 ## 7. Log
 
@@ -281,3 +319,11 @@ thermocouple is mounted (Q3). UNVERIFIED on this machine.
   settings file); the check ran on that recording and on a synthetic steam session. Stage 0
   changed in two ways: two steam sessions, because the assist stops after 10 minutes, and
   fresh water for each jug run. Next: the owner records the session.
+- 2026-12-08: Stage 1 tools written ahead of the recording, at the owner's request (branch
+  `sq-01-steam-refill`, still separate): `SQ-01/fit_budget.mjs`, the simulator
+  `simulate_session.mjs`, the test `test_fit.mjs`, and `recording.mjs` (shared with
+  `check_recording.mjs`, whose output did not change). The fit passes on ten simulated
+  boilers; the choices and results are under stage 1. The recorder now says when the boiler
+  has recovered after a run (tested against a fake module replaying a simulated run). The run
+  sheet changed: a 4-minute idle run and a wait for recovery after every run. Added Q6. Next:
+  still the owner's recording (stage 0); then run `fit_budget.mjs` on it.

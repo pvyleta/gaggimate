@@ -9,52 +9,9 @@
 // done-when checks: three jug runs with a weight, and pressure that follows the temperature (R5).
 // It fits nothing: that is stage 1.
 
-import { existsSync, readFileSync } from 'node:fs';
 import { tSatFromGauge } from './steam_table.mjs';
+import { MODES, MODE_STEAM, findRuns, loadRecording, median, f } from './recording.mjs';
 
-const MODES = ['standby', 'brew', 'steam', 'water', 'grind'];
-const MODE_STEAM = 2;
-
-function parseCsv(text) {
-    const lines = text.split(/\r?\n/).filter(l => l.length);
-    const header = splitLine(lines[0]);
-    return lines.slice(1).map(l => {
-        const cells = splitLine(l);
-        const row = {};
-        header.forEach((h, i) => (row[h] = cells[i] ?? ''));
-        return row;
-    });
-}
-
-function splitLine(line) {
-    const out = [];
-    let cur = '';
-    let quoted = false;
-    for (let i = 0; i < line.length; i++) {
-        const ch = line[i];
-        if (quoted) {
-            if (ch === '"' && line[i + 1] === '"') {
-                cur += '"';
-                i++;
-            } else if (ch === '"') quoted = false;
-            else cur += ch;
-        } else if (ch === '"') quoted = true;
-        else if (ch === ',') {
-            out.push(cur);
-            cur = '';
-        } else cur += ch;
-    }
-    out.push(cur);
-    return out;
-}
-
-const num = v => (v === '' || v === undefined ? null : Number(v));
-const median = xs => {
-    if (!xs.length) return null;
-    const s = [...xs].sort((a, b) => a - b);
-    const m = s.length >> 1;
-    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
-};
 const ranks = xs => {
     const order = xs.map((x, i) => [x, i]).sort((a, b) => a[0] - b[0]);
     const r = new Array(xs.length);
@@ -83,8 +40,6 @@ function spearman(xs, ys) {
     }
     return sxx && syy ? sxy / Math.sqrt(sxx * syy) : null;
 }
-const f = (v, d = 1) => (v === null || v === undefined || Number.isNaN(v) ? '-' : v.toFixed(d));
-const hms = r => r.local_time.slice(11, 19);
 
 // Integral of a column over time (trapezoid), between two indices of the readings.
 function integrate(readings, key, from, to) {
@@ -104,53 +59,15 @@ if (!path) {
     console.error('usage: node check_recording.mjs <recording.csv>');
     process.exit(2);
 }
-const rows = parseCsv(readFileSync(path, 'utf8'));
-const settingsPath = path.replace(/\.csv$/i, '') + '.settings.json';
-let offset = 8;
-if (existsSync(settingsPath)) {
-    const s = JSON.parse(readFileSync(settingsPath, 'utf8'));
-    offset = Number(s.temperatureOffset ?? offset);
-} else {
-    console.log(`(no ${settingsPath}; assuming temperatureOffset ${offset})`);
-}
-
-// A note added by hand may have only local_time ("2026-12-07 10:12:13"), and may sit anywhere
-// in the file: take its time from local_time and put every row in time order.
-for (const r of rows) {
-    if (r.epoch_ms === '' && r.local_time) r.epoch_ms = String(new Date(r.local_time.replace(' ', 'T')).getTime());
-    if (!r.local_time && r.epoch_ms) r.local_time = '0000-00-00 ' + new Date(Number(r.epoch_ms)).toTimeString().slice(0, 8);
-}
-const badTime = rows.filter(r => !Number.isFinite(Number(r.epoch_ms)) || r.epoch_ms === '');
-if (badTime.length) {
-    console.error(`${badTime.length} row(s) have no usable time, for example: ${JSON.stringify(badTime[0])}`);
+let recording;
+try {
+    recording = loadRecording(path);
+} catch (e) {
+    console.error(e.message);
     process.exit(1);
 }
-rows.sort((a, b) => Number(a.epoch_ms) - Number(b.epoch_ms));
-
-const readings = [];
-const notes = [];
-for (const r of rows) {
-    const epoch = Number(r.epoch_ms);
-    if (r.note) {
-        notes.push({ epoch, time: hms(r), text: r.note, idx: readings.length });
-        continue;
-    }
-    const pr = num(r.pr);
-    const ct = num(r.ct);
-    if (pr === null || ct === null) continue;
-    readings.push({
-        epoch,
-        time: hms(r),
-        m: num(r.m),
-        ct,
-        raw: ct + offset, // the thermocouple as the controller sees it
-        pr,
-        fl: num(r.fl) ?? 0,
-        pw: num(r.pw) ?? 0,
-        hp: num(r.hp) ?? 0,
-        pa: num(r.pa),
-    });
-}
+const { readings, notes, offset, settings, settingsPath } = recording;
+if (!settings) console.log(`(no ${settingsPath}; assuming temperatureOffset ${offset})`);
 if (!readings.length) {
     console.error('no readings in this file');
     process.exit(1);
@@ -191,19 +108,7 @@ for (const e of events) console.log(`  ${e.time}  ${e.text}`);
 
 // --- jug runs -------------------------------------------------------------------------------
 
-const isOpen = t => /^wand (open|partly open)$/.test(t);
-const isClosed = t => t === 'wand closed';
-const runs = [];
-for (let i = 0; i < notes.length; i++) {
-    if (!isOpen(notes[i].text)) continue;
-    const close = notes.slice(i + 1).find(n => isClosed(n.text) || isOpen(n.text));
-    if (!close || !isClosed(close.text)) continue;
-    const afterClose = notes.slice(notes.indexOf(close) + 1);
-    const nextOpen = afterClose.findIndex(n => isOpen(n.text));
-    const weighNote = (nextOpen < 0 ? afterClose : afterClose.slice(0, nextOpen)).find(n => /^jug gained /.test(n.text));
-    const grams = weighNote ? Number(/jug gained ([\d.]+)/.exec(weighNote.text)?.[1]) : null;
-    runs.push({ open: notes[i], close, partly: notes[i].text === 'wand partly open', grams });
-}
+const { runs, unpaired } = findRuns(notes);
 
 console.log('\nJug runs (from the wand notes)');
 if (!runs.length) console.log('  none: type o / c / g <grams> into the recorder, or add the times by hand');
@@ -242,7 +147,7 @@ if (!refills) console.log('  steam mode was not left during this recording');
 // --- R5: pressure against temperature with the wand closed ----------------------------------
 
 const openSpans = runs.map(r => [r.open.epoch, r.close.epoch + 20000]); // and 20 s of recovery
-const unpairedOpen = notes.filter(n => isOpen(n.text)).length > runs.length;
+const unpairedOpen = unpaired > 0;
 const closed = readings.filter(
     r => r.m === MODE_STEAM && r.raw >= 100 && !openSpans.some(([a, b]) => r.epoch >= a && r.epoch <= b),
 );
