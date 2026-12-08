@@ -1,0 +1,339 @@
+# Environment setup
+
+How to set up everything the fork builds, tests and reviews with: the Windows PC, WSL2 for the simulators, GitHub with
+its reviewers, and Claude Code. For each tool it says which version is known to work, how to install it and why it is
+needed, so that a new PC can be set up from it and a broken one understood.
+
+**Keep this file current.** Whoever adds, removes or upgrades a tool, a package, an environment variable, a CI job, a
+GitHub setting, a secret or a reviewer updates this file in the same pull request (AGENTS.md, Documentation
+conventions). Write what was done and checked, with the date, and mark anything not done as such.
+
+Sources: the sessions that set things up (2026-12-05 to 2026-12-08), and a read of the PC and of the repository's
+GitHub settings on 2026-12-08. More detail: HANDOVER.md section 8 (gotchas), LEDGER.md L-155, L-157, L-160 and L-175 to
+L-178, `sim/README.md`, `sim-stm32/README.md`.
+
+## 1. What runs where
+
+| Work | Where | Section |
+|---|---|---|
+| Firmware builds (`python -m platformio run`) | Windows, Git Bash | 2.2 |
+| Host tests (`-e native`) | Windows with WinLibs GCC; every suite on CI's Linux | 2.3 |
+| C/C++ formatting (clang-format 20.1.8) | Windows, Git Bash; CI's `format` job | 2.4 |
+| Web UI bundle (`scripts/build_webui.sh`) | Windows Node | 2.5 |
+| Flashing, serial logs, SWD reads | Windows: ST-Link and USB serial | 2.6 |
+| Compiler cache (ccache) | Windows, through user environment variables | 2.7 |
+| Display simulator and BlackPill simulator | WSL2 Ubuntu (the images are still built on Windows) | 3 |
+| CI, reviewers, merge gate | GitHub Actions, CodeRabbit, SonarQube Cloud, CodeQL | 4 |
+| Agent sessions | Claude Code desktop app | 5 |
+
+## 2. Windows PC
+
+The fork is developed on Windows 11. Agents work in Git Bash (Claude Code's Bash tool) and PowerShell. In PowerShell,
+`bash` is WSL's launcher, not Git Bash: run the repo's scripts from Git Bash, except `scripts/sim.sh`, which works from
+both.
+
+### 2.1 Base tools
+
+| Tool | Known-good version (2026-12-08) | Install | Notes |
+|---|---|---|---|
+| Git for Windows (Git Bash) | 2.55.0 | its installer | `core.autocrlf=true` (system config); see 2.8 |
+| GitHub CLI `gh` | 2.103.3 | its installer | `gh auth login` (HTTPS, keyring). Its token scopes `repo`, `read:org`, `gist` were enough for every `gh` call so far, repository settings and rulesets included. `git push` does not use that token: it goes through Git Credential Manager (Git for Windows' default helper), whose sign-in also pushes workflow files. If git uses `gh`'s token instead (`gh auth setup-git`), add the `workflow` scope (`gh auth refresh -s workflow`), or pushes that change `.github/workflows/` are refused. Always pass `-R pvyleta/gaggimate`: `gh` can pick upstream. |
+| Python | 3.13.14, Microsoft Store | Microsoft Store | see 2.2 |
+| Node.js, npm | 26.13.1, 11.20.0 | its installer | CI uses `.nvmrc` (`lts/krypton`, Node 24). Node 26 also works. |
+| WinLibs GCC (MinGW-w64, UCRT) | GCC 16.2.0, ccache 4.14.2 | `winget install BrechtSanders.WinLibs.POSIX.UCRT` | 2.3 |
+| clang-format, git-clang-format | 20.1.8 | pip, then copied to `~/bin` | 2.4 |
+| WSL2 with Ubuntu | Ubuntu 26.04 | `wsl --install` | 3 |
+| Claude Code CLI | n/a | comes with Claude Code, at `%USERPROFILE%\.local\bin\claude.exe`, not on PATH | needed for `claude setup-token` (4.3) |
+
+Not needed: Visual Studio or MSVC, `jq` in Git Bash (use `gh ... --jq`), `pipx`, `uv`, Chocolatey, Scoop. winget should
+also install Git, `gh` and Node (`Git.Git`, `GitHub.cli`, `OpenJS.NodeJS.LTS`); that route is untested.
+
+### 2.2 Python and PlatformIO
+
+- **Install:** `python -m pip install --user platformio==6.2.0`. CI pins the same version.
+- **Run it as `python -m platformio`.** The Store Python keeps `--user` packages under
+  `%LOCALAPPDATA%\Packages\PythonSoftwareFoundation.Python.3.13_<id>\LocalCache\local-packages\Python313\`, and that
+  folder's `Scripts` is not on PATH, so `pio` is not found.
+- **No `~/.platformio/penv`.** PlatformIO, and the esptool it ships, run in that same Python, which is why the packages
+  below are installed there.
+- **`export PYTHONUTF8=1`** in every shell (`$env:PYTHONUTF8 = "1"` in PowerShell). The console is cp1252 otherwise, and
+  PlatformIO and the scripts crash on some characters. The repo's build scripts set it themselves. It is not a user
+  environment variable.
+- **First builds download** into `%USERPROFILE%\.platformio`, so run them in the background:
+  - `espressif32@6.12.0`: the first stock build took about 30 minutes, mostly downloading.
+  - `ststm32@20.1.0` with `toolchain-gccarmnoneeabi@~1.120301.0` (GCC 12.3.1, pinned in `platformio.ini`: the platform's
+    GCC 7.2 is too old for C++17): about 15 minutes.
+  - `tool-openocd` and `tool-esptoolpy` 4.9.0 come with them.
+  - The first controller build pip-installs `grpcio` and `grpcio-tools` for nanopb into the user Python.
+- **One PlatformIO run per working tree at a time.** Two sessions building in one tree made builds fail. Unset
+  `PLATFORMIO_BUILD_FLAGS` after a fault-injection build.
+
+Python packages in the user site, all installed with the owner's yes:
+
+| Package | Version | Needed by | Install |
+|---|---|---|---|
+| `intelhex`, `cryptography`, `ecdsa`, `PyYAML`, `bitstring`, `reedsolo` | 2.3.0, 51.0.1, 0.19.2, 6.0.4, 5.0.0, 1.7.0 | esptool 4.9.0 (module flashing). `tool-esptoolpy` ships without the packages its `pyproject.toml` lists, and esptool does not start without `intelhex`. `espsecure` needs `cryptography` and `ecdsa`, `espefuse` needs `PyYAML`, `bitstring` and `reedsolo`. (2026-12-07, L-160) | `python -m pip install --user intelhex cryptography "ecdsa>=0.16.0" "PyYAML>=5.1" "bitstring>=3.1.6,!=4.2.0" "reedsolo>=1.5.3,<1.8"` |
+| `pyserial` | 3.5 | the bench log readers in `scripts/bench/` | was already there |
+| `websocket-client` | 1.9.2 | `scripts/bench/gm.py` | `python -m pip install --user websocket-client` |
+| `clang-format` | 20.1.8 | 2.4 | 2.4 |
+
+Check with `python -m pip check` and `python ~/.platformio/packages/tool-esptoolpy/esptool.py version`.
+
+### 2.3 Host compiler for the native tests
+
+- `python -m platformio test -e native` needs `gcc` and `g++`. They come from WinLibs:
+  `winget install BrechtSanders.WinLibs.POSIX.UCRT`. winget puts its `mingw64\bin` on the user PATH.
+- A shell or app started before the install does not see it. In Git Bash:
+  `export PATH="$LOCALAPPDATA/Microsoft/WinGet/Packages/BrechtSanders.WinLibs.POSIX.UCRT_Microsoft.Winget.Source_8wekyb3d8bbwe/mingw64/bin:$PATH"`.
+- On Windows run `python -m platformio test -e native -i test_ota_loadtest`: that suite needs POSIX sockets. CI runs
+  every suite on Linux.
+- The same folder holds `ccache` (2.7).
+
+### 2.4 Formatting
+
+- `python -m pip install --user --only-binary=:all: clang-format==20.1.8`, then copy `clang-format.exe` and
+  `git-clang-format.exe` from the user `Scripts` folder (2.2) into `%USERPROFILE%\bin`. Git and Git Bash search `~/bin`,
+  so Git Bash has both. PowerShell has `git clang-format` but no bare `clang-format`.
+- **Why 20.1.8:** versions 14 to 23 were compared on upstream's 376 C/C++ files. 20.1.8 leaves 369 unchanged. From 21
+  on, `.c` files miss the `Language: Cpp` section of `.clang-format` and are reflowed to 80 columns. CI's `format` job
+  pins the same version. VS Code's C/C++ extension bundles a 23.x: do not format with it.
+- How to use it: AGENTS.md, Commands. Never `scripts/format.sh`.
+- The web app formats with Prettier: `npm run format` in `web/`.
+
+### 2.5 Web UI bundle
+
+- `bash scripts/build_webui.sh` (Git Bash) runs `npm ci` and `npm run build` in `web/`, gzips the output and embeds it in
+  `src/display/webassets/` (git-ignored). Every display build and the display simulator need it. Run it again whenever
+  `web/src` changed: `pio run` never rebuilds it.
+- `npm ci` first deletes `web/node_modules`. A running `npm run dev` locks a `.node` file there and the delete stops
+  halfway. Stop the dev server first. To repair a broken tree, run `npm install` in `web/`.
+
+### 2.6 Flashing and serial
+
+- **ST-Link** (a V2 clone, USB ID `0483:3748`, wired to the BlackPill's SWD pins): Windows needs the WinUSB driver on it.
+  Install it with Zadig (zadig.akeo.ie, admin): Options > List All Devices, pick "STM32 STLink", choose WinUSB, Install
+  Driver. Without it Windows shows code 28 and OpenOCD fails with "open failed".
+  OpenOCD itself comes with PlatformIO (`tool-openocd`); the STM32 envs use `upload_protocol = stlink`. No DFU driver is
+  needed.
+- **Module:** its USB-C port (a CH343 USB-serial chip) shows up as a COM port with no extra driver. Always pass
+  `--upload-port`.
+- **BlackPill USB-C:** a USB CDC port, for its log. Plug it straight into the PC: behind a hub, Windows once failed to
+  see it again after a reset.
+- Check what is connected:
+  `Get-PnpDevice -PresentOnly | Where-Object InstanceId -match 'VID_0483|VID_1A86|VID_303A'`.
+- The live machine: Windows resolves `gaggimate.local` (mDNS) with no extra setup, while the module is on Wi-Fi.
+
+### 2.7 Compiler cache (ccache)
+
+Set up on 2026-12-08. A full rebuild of `display-headless-n16r8` went from 171-256 s to about
+48 s with a warm cache, and the STM32 controller from 19-43 s to 17-26 s. The images are byte for byte the same with and
+without it. A fresh worktree gets 100 % hits.
+
+1. `ccache` 4.14.2 is already in WinLibs' `mingw64\bin` (2.3).
+2. The hook `%USERPROFILE%\bin\pio_ccache.py` is a PlatformIO `pre:` extra script. It wraps SCons' `SPAWN`, so that
+   every compiler call runs as `ccache <command>`, and does nothing when `ccache` is not on PATH. **It is not in the
+   repo yet** (card T-59 would add it); its docstring explains it. Why it wraps `SPAWN`:
+   - Prefixing `CC` and `CXX` with ccache breaks on Windows. SCons moves a long command into an `@file` and keeps only
+     the first word, so ccache gets `@file` as the compiler.
+   - Calling ccache by its full path pushes long commands past cmd.exe's length limit.
+   - The command lines stay as they are, so SCons does not rebuild everything when ccache is switched on or off, and
+     `compile_commands.json` does not change.
+3. Two user environment variables (`[Environment]::SetEnvironmentVariable(<name>, <value>, 'User')`):
+   - `PLATFORMIO_EXTRA_SCRIPTS=pre:<%USERPROFILE% with forward slashes>/bin/pio_ccache.py`
+   - `CCACHE_DIR=%USERPROFILE%\.ccache`, outside AppData on purpose (2.8).
+4. `%USERPROFILE%\.ccache\ccache.conf` holds `base_dir = <the folder of the main checkout, forward slashes>` and
+   `hash_dir = false`, so that every worktree shares one cache.
+5. Restart the Claude app, VS Code and open terminals: they read environment variables only when they start.
+
+Use: `ccache -s` shows the statistics. `CCACHE_DISABLE=1` skips it for one build. Deleting `PLATFORMIO_EXTRA_SCRIPTS`
+turns it off. ccache refuses files with `.incbin` (the embedded web UI and controller images), so those are always
+compiled and never go stale. CI does not use ccache.
+
+Looked at on 2026-12-08 but not done:
+
+- PlatformIO already runs one job per core. More jobs do not help.
+- Defender's real-time scan (`MsMpEng`) takes a large share of the CPU during builds. Exclusions need admin and were not
+  tried.
+- A Dev Drive (ReFS) was advised as a VHDX file in the profile, shown as a drive letter. Time a build before moving
+  anything. Moving the repo also moves Claude Code's memory folder, which is keyed by the path.
+- A ccache in CI.
+
+### 2.8 Windows gotchas
+
+- **The Claude desktop app is a packaged (MSIX) app.** Windows redirects what its shells write under `%LOCALAPPDATA%` to
+  a private copy (`%LOCALAPPDATA%\Packages\Claude_<id>\LocalCache\Local\...`), which other programs do not see. Keep
+  configuration and caches that other programs share outside AppData; that is why the ccache is in `~/.ccache`.
+  `HKCU\Environment` is not redirected. To see the real state, start a process through WMI:
+  `Invoke-CimMethod Win32_Process -MethodName Create`.
+- **Power settings.** Build with the power mode on "Best performance": "Best power efficiency" holds the CPU well below
+  its base clock under load. Keep the sleep timeout longer than a long build or simulator run.
+- **Keep the clone out of OneDrive:** it would sync `.pio/` and `web/node_modules/`.
+- **Line endings.** With `core.autocrlf=true` many working-tree files are CRLF, and git warns "LF will be replaced by
+  CRLF". `.gitattributes` keeps `*.sh` LF, and `sim-stm32/.gitattributes` keeps the simulator's files LF, because bash
+  and Renode reject CRLF. A script that edits a file must keep its line endings (Python: `newline=""`). `sed -i` turns a
+  CRLF file into LF without a word.
+- **Git Bash rewrites arguments that look like paths** (`/api/status` becomes `C:/Program Files/Git/api/status`). Set
+  `MSYS_NO_PATHCONV=1`, or drop the leading slash.
+- **Windows does not keep the executable bit.** A new script needs `git update-index --chmod=+x <file>`.
+
+## 3. WSL2 for the simulators
+
+The display simulator needs POSIX sockets and SDL2, and Renode runs best on Linux, so both simulators run in WSL2. The
+firmware images and the web UI bundle are still built on Windows, through WSL interop, so they carry the real version.
+`scripts/sim.sh` does all of this; AGENTS.md, Testing, says how to use it.
+
+1. **WSL2 and Ubuntu:** `wsl --install` in an admin PowerShell, then a user name at the first start. Ubuntu 26.04 with
+   WSLg is known to work. No `.wslconfig` or `wsl.conf` changes are needed.
+2. **Display simulator:** `bash scripts/sim.sh setup` installs the apt packages `build-essential libsdl2-dev python3-venv
+   python3-pil` and PlatformIO in a venv, `~/.venvs/pio` (unpinned; 6.2.0 is known to work). It runs apt as root
+   through Windows interop (`wsl.exe -u root`), so it asks for no password and an agent can run it. A plain `sudo apt`
+   in WSL does ask.
+3. **BlackPill simulator:** `bash scripts/sim.sh stm32 setup` unpacks Renode 1.17.1's Linux portable build
+   (checksum-pinned) to `~/.local/opt/renode_1.17.1-portable` and makes a venv for its Robot Framework tests,
+   `~/.venvs/renode`. It needs no other apt packages: .NET comes bundled. The first run also downloads the STM32F40x
+   register descriptions (SHA-256 pinned) to `~/.cache/gm-sim/`, so it needs internet once.
+
+Build output goes to `~/.cache/gm-sim/<checkout>-<hash>/` inside WSL, so Windows and WSL never share a `.pio` folder.
+If WSL2 is not available, Renode's Windows portable build works too (`sim-stm32/README.md`, Fallback).
+
+Gotchas that `sim.sh` already handles: `wsl.exe` without `-e` hands its command line to a login shell that expands it
+again; Git Bash needs `MSYS_NO_PATHCONV=1` for `wsl.exe`; Linux git cannot read a worktree made by Windows git; the web
+UI bundle must be built on Windows. `wsl -l -v` prints UTF-16 (pipe it through `tr -d '\0'`). The first start after a
+long apt run can take over 30 s.
+
+## 4. GitHub
+
+### 4.1 The repository
+
+- A public fork of `jniebuhr/gaggimate`, made with `gh repo fork`. Clone it shallow, out of OneDrive:
+  `git clone --depth 1 https://github.com/pvyleta/gaggimate.git`, then
+  `git remote add upstream https://github.com/jniebuhr/gaggimate.git`. Never unshallow it: the full history is about
+  955 MB. The clone fetches only `master`. Fetch another branch with an explicit refspec, or no `origin/<name>` is made:
+  `git fetch origin +refs/heads/<name>:refs/remotes/origin/<name>`.
+- `scripts/ci/check_format.sh` (through `fork_files.sh`) needs the commit where the fork last took upstream's code
+  (`459b16f`, 2026-11-23, branch `upstream-base`) in both histories. Deepen both to just before it:
+  `git fetch --shallow-since=2026-11-20 origin master`, then `git fetch --shallow-since=2026-11-20 upstream master`.
+  On a fresh clone that is under 100 commits; `git merge-base HEAD upstream/master` then prints `459b16f...` (checked
+  2026-12-08). Any date before that commit works, also after a later upstream merge.
+- Commits use a repo-local `user.name` and `user.email`, the email being the account's GitHub noreply address.
+- `.git/info/exclude` in the main checkout lists `.worktrees/`, `.claude/worktrees/` and `.claude/settings.local.json`.
+- Settings, read on 2026-12-08: squash merges only, auto-merge allowed, branches deleted on merge, the squash commit
+  titled after the pull request (or its only commit). Secret scanning and push protection are on; Dependabot security
+  updates are off.
+- Actions: on, all actions allowed, the workflow token read-only by default, and Actions may not approve pull requests.
+  Upstream's `build.yml`, `build-nightly.yml` and `pr-flash.yml` are disabled in the settings, not in the files: they
+  publish releases and need upstream's signing secret. Keep them off. A new upstream workflow arrives enabled with an
+  upstream merge, so check after one. Active: `check.yml` and `ota-testbench.yml` (upstream's), `fork-ci.yml`,
+  `claude.yml`, and CodeQL.
+- The label `stock-binary-changed` (hard rule 3).
+- Dependabot (`.github/dependabot.yml`): npm in `web/` weekly, the Actions monthly.
+- The branch `upstream-base` marks the last upstream commit the fork took (`459b16f`).
+
+The commands that set this up on 2026-12-08 (T-38, T-39). For a new fork, put its `<owner>/<repo>` in place:
+
+```bash
+gh api -X PUT repos/<owner>/<repo>/actions/permissions -F enabled=true
+gh workflow disable build.yml -R <owner>/<repo>          # and build-nightly.yml, pr-flash.yml
+gh api -X PATCH repos/<owner>/<repo> -F allow_squash_merge=true -F allow_merge_commit=false \
+    -F allow_rebase_merge=false -F allow_auto_merge=true -F delete_branch_on_merge=true
+gh api -X PATCH repos/<owner>/<repo>/code-scanning/default-setup -f state=configured \
+    -f 'languages[]=c-cpp' -f 'languages[]=python' -f 'languages[]=javascript-typescript' -f 'languages[]=actions' \
+    -f 'languages[]=csharp'
+gh label create stock-binary-changed --color B60205 -R <owner>/<repo> \
+    --description "This PR changes the stock controller binary; the description says why"
+```
+
+### 4.2 The fork's CI
+
+`.github/workflows/fork-ci.yml` runs on pull requests and on pushes to `master`, on `ubuntu-latest`. `ci-gate` sums it
+up and is the check the ruleset requires. Jobs a change does not need report as skipped.
+
+| Job | What it installs and runs |
+|---|---|
+| `changes` | Finds the base commit and decides which jobs are needed (`scripts/ci/changes.sh`). |
+| `format` | Python 3.11, `pip install clang-format==20.1.8`, fetches upstream's `master` to find the fork's own files, `scripts/ci/check_format.sh`. Report-only for now. |
+| `doc-refs` | `scripts/ci/check_doc_refs.py`. Report-only for now. |
+| `stm32` | The controller, its two slot builds and the bootloader (`scripts/ci/build_report.sh`). |
+| `stock` | `scripts/ci/compare_images.sh <base> controller`: fails if the stock controller differs, unless the label is set. |
+| `module` | Node from `.nvmrc`, then `build_webui.sh`, `build_controller_images.sh` and `display-headless-n16r8`. |
+| `native` | Every host test suite, with the OTA load test against `test/ota_common/chaos_server.py`. |
+| `web` | `npm ci`, `npm run lint:check`, `node --test`, `npm run build`. |
+| `cppcheck` | `pio check` over the fork's controller-side files (`scripts/ci/cppcheck_fork.sh`). Report-only for now. |
+| `sonar` | A compile database, a build, then `SonarSource/sonarqube-scan-action` (v8.5.1, pinned by SHA). Skipped without the `SONAR_TOKEN` secret and for pull requests into other branches (the free plan analyses only `master`). |
+| `ci-gate` | `jq` over the other jobs' results: fails if any failed or was cancelled. |
+
+Every PlatformIO job uses the composite action `.github/actions/fork-setup-pio`: `actions/cache` for `~/.platformio`
+and `~/.cache/pip` (keyed by `platformio.ini`), Python 3.11, `pip install platformio==6.2.0`. GitHub's own actions are
+pinned by major version, others by SHA; Dependabot moves them.
+
+To run the checks on the PC: `bash scripts/ci/changes.sh origin/master`, `python scripts/ci/check_doc_refs.py`,
+`bash scripts/ci/check_format.sh <base>`, `bash scripts/ci/compare_images.sh <base> controller` (takes several minutes).
+
+### 4.3 Reviewers and services
+
+| Service | How it was set up | Config in the repo | Secret |
+|---|---|---|---|
+| CodeRabbit | The owner installed its GitHub App on the fork (2026-12-08). It reports the check `CodeRabbit` and gives the one approving review the gate needs. | `.coderabbit.yaml` | none |
+| SonarQube Cloud | The owner imported the fork at sonarcloud.io (organization `pvyleta`, project `pvyleta_gaggimate`, public) and made a token. Analysis runs in CI. It reports the check `SonarCloud Code Analysis`. | `sonar-project.properties` | `SONAR_TOKEN` |
+| CodeQL | Default setup (Settings > Code security), not a workflow file. It now covers actions, c-cpp, csharp, javascript-typescript and python. Only the aggregate check `CodeQL` is required, not the `Analyze (...)` jobs. | none | none |
+| Claude GitHub Action | The Claude GitHub App on the repository, and a subscription token: in the owner's own PowerShell, not the app's, `& "$env:USERPROFILE\.local\bin\claude.exe" setup-token`, then `gh secret set CLAUDE_CODE_OAUTH_TOKEN -R pvyleta/gaggimate`. It runs only on the owner's `@claude`. | `.github/workflows/claude.yml` | `CLAUDE_CODE_OAUTH_TOKEN` |
+
+Gotchas:
+
+- After the `SONAR_TOKEN` secret was added, the first `master` analysis came from re-running the last push's Fork CI run
+  (`gh run rerun <run-id>`).
+- A pull request that cannot read the secrets (from Dependabot or another fork) gets no SonarQube Cloud result and stays
+  blocked on purpose.
+- CodeRabbit never approves a pull request that changes `reviews.auto_approvals` in `.coderabbit.yaml`. The one that did
+  (T-39) needed the owner's admin merge.
+- CodeRabbit's "Autofix" option on app.coderabbit.ai is not in `.coderabbit.yaml` and costs credits. It is off, and
+  nobody decided to turn it on.
+- A review of the whole fork at once (about 194 files) failed to publish. Split it into pull requests of about 50 files.
+
+### 4.4 The merge gate
+
+The ruleset "master merge gate" (Settings > Rules) protects the default branch:
+
+- no deletion and no force push;
+- a pull request with one approving review, stale approvals dismissed on a push, every conversation resolved, squash
+  merges only;
+- the checks `ci-gate`, `CodeQL`, `CodeRabbit` and `SonarCloud Code Analysis`;
+- bypass: the repository's admin role, for pull requests only. That is the owner's, never an agent's.
+
+It was made with `gh api -X POST repos/pvyleta/gaggimate/rulesets --input <ruleset.json>`, after reading the exact check
+names from a pull request's check runs. To copy it, read it with `gh api repos/pvyleta/gaggimate/rulesets/<id>` and
+post that to `repos/<owner>/<repo>/rulesets`. An upstream merge needs a merge commit, which this ruleset and the repository settings refuse: the owner
+allows one for that pull request and switches it off again (AGENTS.md, Git workflow).
+
+## 5. Claude Code
+
+- **`.claude/settings.json`** (in the repo): the SessionStart hook runs `scripts/sync_master.sh`, which fast-forwards
+  the main checkout and the new session worktree to `origin/master`. The desktop app takes the hook from the main
+  checkout and passes the worktree's path in the hook's input.
+- **`.claude/settings.local.json`** in the main checkout (excluded from git) turns off the connectors, plugins and skills
+  this project does not need. A tool missing in a session is probably off there. A worktree session cannot edit the
+  file.
+- **Worktrees:** desktop sessions start in `.claude/worktrees/<name>`, cut from the local `master`. A hook blocks Edit
+  and Write on the main checkout from a worktree session.
+- **Pull requests:** the desktop app binds a session's pull request and has an Auto-fix switch, which wakes the session
+  on failed checks, review comments and conflicts.
+- **Measuring a session's start-up context** costs nothing: `claude.exe -p "/context" --no-session-persistence`, with
+  `MSYS_NO_PATHCONV=1` in Git Bash.
+
+## 6. A new PC, in order
+
+1. Git for Windows, `gh` (then `gh auth login`), Python 3.13 and Node (2.1). Clone the fork shallow, out of OneDrive
+   (4.1).
+2. Python packages:
+   `python -m pip install --user platformio==6.2.0 websocket-client clang-format==20.1.8 intelhex cryptography "ecdsa>=0.16.0" "PyYAML>=5.1" "bitstring>=3.1.6,!=4.2.0" "reedsolo>=1.5.3,<1.8"`,
+   then copy the two clang-format programs into `~/bin` (2.4).
+3. `winget install BrechtSanders.WinLibs.POSIX.UCRT`, then open a new shell (2.3).
+4. Optional: the ccache hook and its two environment variables (2.7). The hook is not in the repo yet (T-59). Until it
+   is, skip this step: do not set `PLATFORMIO_EXTRA_SCRIPTS` without the hook file in place.
+5. The ST-Link's WinUSB driver with Zadig (2.6).
+6. From Git Bash with `PYTHONUTF8=1`, one after another in this order (one background job is fine, parallel runs are
+   not: the module needs the first two, and one PlatformIO run per tree at a time): `bash scripts/build_webui.sh`,
+   `bash scripts/build_controller_images.sh`, the three envs in AGENTS.md, Commands, and
+   `python -m platformio test -e native -i test_ota_loadtest`.
+7. WSL2: `wsl --install`, then `bash scripts/sim.sh setup` and `bash scripts/sim.sh stm32 setup` (3).
+8. Power mode "Best performance" while building (2.8).

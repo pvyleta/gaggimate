@@ -26,7 +26,9 @@ machine and side quests.
    - [LEDGER.md](LEDGER.md): facts with sources, the pin map, risks (R-), decisions (D-) and questions (Q-).
    - [PLAN.md](PLAN.md): phases, gates, and the safety rules in section 3.
    - [STM32-PORT.md](STM32-PORT.md): the controller port, what is stubbed, and the run-time risks.
-   - [RELEASES.md](RELEASES.md), [UPSTREAM.md](UPSTREAM.md), [SHELVED.md](SHELVED.md), [scripts/bench/README.md](scripts/bench/README.md).
+   - [ENVIRONMENT.md](ENVIRONMENT.md): how the PC, WSL2, CI and the reviewers are set up, and why.
+   - [RELEASES.md](RELEASES.md), [UPSTREAM.md](UPSTREAM.md), [SHELVED.md](SHELVED.md),
+     [scripts/bench/README.md](scripts/bench/README.md).
 
 The code map in CONTRIBUTING.md describes upstream's layout and is still accurate. The fork's own code is here:
 
@@ -78,7 +80,8 @@ The code map in CONTRIBUTING.md describes upstream's layout and is still accurat
 
 ## Commands
 
-The owner works on Windows. PlatformIO is not on PATH, and Python needs UTF-8 mode:
+The owner works on Windows. [ENVIRONMENT.md](ENVIRONMENT.md) says how each tool below was installed and why.
+PlatformIO is not on PATH, and Python needs UTF-8 mode:
 
 ```bash
 export PYTHONUTF8=1
@@ -172,8 +175,8 @@ for one only for what the PC cannot reach (SQ-07).
   and carry on.
 - The owner wants solid solutions, not a hacky proof of concept. For design questions, give a few alternatives with
   trade-offs and a recommendation, and prefer existing standard solutions.
-- Before a session ends, leave the docs so that the next agent can start cold: the card's result, LEDGER.md entries
-  and HANDOVER.md.
+- Before a session ends, leave the docs so that the next agent can start cold: the card's result, LEDGER.md entries,
+  HANDOVER.md, and ENVIRONMENT.md if the setup changed.
 
 ## Git workflow
 
@@ -264,5 +267,10 @@ The exception is a branch the owner said to keep separate, such as `sq-01-steam-
 - Every fact in LEDGER.md and the side quests carries a status: VERIFIED, DERIVED, UNVERIFIED or BENCH. Search-engine
   snippets are UNVERIFIED leads.
 - Write absolute dates (2026-12-07), never "today" or "yesterday".
+- **Keep [ENVIRONMENT.md](ENVIRONMENT.md) current.** When you install, remove or upgrade anything the work depends on,
+  update it in the same pull request. That covers tools and their versions; Python packages and global npm tools; an
+  environment variable, PATH entry or script in `~/bin`; a driver or Windows setting; WSL packages; a CI job, action or
+  runner step; a GitHub setting, secret, label, app or ruleset; a reviewer; and Claude Code hooks or settings. Say what,
+  which version, how it was installed, why, and the date. Mark a step that was proposed but not done as not done.
 - Licence: GaggiMate is CC BY-NC-SA 4.0, and anything added here inherits it. Gaggiuino is CC BY-NC 4.0, and the
   GaggiaBoard V3 hardware files are CC0.

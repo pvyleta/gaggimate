@@ -12,12 +12,15 @@
 #
 #   GM_COMPARE_DIR   work folder (default $TMPDIR/gm-compare). The images and build logs stay in its out/ folder.
 #   GM_COMPARE_HEAD  commit to build as the head instead of HEAD
-set -euo pipefail
+set -Eeuo pipefail
 
 die() {
     echo "compare_images: $*" >&2
     exit 2
 }
+# Status 1 means "the images differ", and the CI's stock job accepts it under the stock-binary-changed label. Any other
+# failure must not end with set -e's status 1, so it goes through die: status 2, "no comparison".
+trap 'die "a command failed at line $LINENO; no comparison was made"' ERR
 
 [[ $# -ge 1 ]] || die "usage: scripts/ci/compare_images.sh <base-ref> [env...]"
 base_ref=$1
@@ -55,9 +58,10 @@ touch "$WORK/.gm-compare"
 mkdir "$WORK/lock" 2>/dev/null || die "another comparison is using $WORK (if none is running, remove $WORK/lock)"
 
 cleanup() {
+    trap - ERR # the result is decided by now; a failed clean-up must not turn it into status 2
     git -C "$ROOT" worktree remove --force "$TREE" >/dev/null 2>&1 || rm -rf "$TREE"
-    git -C "$ROOT" worktree prune
-    rmdir "$WORK/lock"
+    git -C "$ROOT" worktree prune || true
+    rmdir "$WORK/lock" || true
 }
 trap cleanup EXIT
 
@@ -92,7 +96,8 @@ build_side() {
             die "$env did not build on the $side side (log: $log)"
         fi
         # Copy now: the next env's build may wipe .pio/build.
-        cp "$TREE/.pio/build/$env/"*.bin "$TREE/.pio/build/$env/"*.elf "$OUT/$side/$env/"
+        cp "$TREE/.pio/build/$env/"*.bin "$TREE/.pio/build/$env/"*.elf "$OUT/$side/$env/" ||
+            die "could not copy the $side's $env images to $OUT/$side/$env"
     done
 }
 

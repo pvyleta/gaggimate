@@ -37,7 +37,7 @@ Options:
   --build               Build first: the web UI, the controller's slot builds (scripts/build_controller_images.sh), then
                         the bootloader and the module. Default: use what is in .pio/build.
   --skip-web            With --build: do not rebuild the web UI; use src/display/webassets/ as it is.
-  --build-dir DIR       Where PlatformIO put its output (default .pio/build).
+  --build-dir DIR       Where PlatformIO put its output (default .pio/build). Not with --build, which builds there.
   --notes-file FILE     Release notes (default: a generated text with commit, files and SHA-256).
   --draft               Create a draft, visible only to the owner until published in the GitHub UI. The module sees no
                         draft: neither as latest nor as nightly.
@@ -105,6 +105,10 @@ while [[ $# -gt 0 ]]; do
         ;;
     esac
 done
+
+if [[ $BUILD -eq 1 && "$BUILD_DIR" != ".pio/build" ]]; then
+    die "--build builds into .pio/build, so --build-dir would check other files than the ones it built; use one or the other"
+fi
 
 if [[ $NIGHTLY -eq 1 ]]; then
     [[ -z "$TAG" ]] || die "--nightly takes no tag: its version is what git describe says about HEAD"
@@ -381,8 +385,10 @@ else
     read -r B0 B1 B2 B3 B4 B5 B6 B7 < <(od -An -tx1 -N8 "$BOOT_BIN")
     SP=$((16#$B3$B2$B1$B0))
     RESET=$((16#$B7$B6$B5$B4))
-    if [[ $SP -ge $((16#20000000)) && $SP -le $((16#20020000)) && $RESET -ge $((16#08000000)) && $RESET -lt $((16#08004000)) && $((RESET & 1)) -eq 1 ]]; then
-        printf '  ok    vector table: stack pointer 0x%08x, reset vector 0x%08x in sector 0\n' "$SP" "$RESET"
+    # The reset handler must also lie inside the bytes this file supplies: past them, sector 0 holds erased flash.
+    if [[ $SP -ge $((16#20000000)) && $SP -le $((16#20020000)) && $RESET -ge $((16#08000000)) && $RESET -lt $((16#08004000)) &&
+        $((RESET & 1)) -eq 1 && $((RESET & ~1)) -lt $((16#08000000 + BSIZE)) ]]; then
+        printf '  ok    vector table: stack pointer 0x%08x, reset vector 0x%08x in sector 0, inside the file\n' "$SP" "$RESET"
     else
         printf '  FAIL  not the STM32F411 bootloader: stack pointer 0x%08x, reset vector 0x%08x\n' "$SP" "$RESET"
         FAILURES=$((FAILURES + 1))
@@ -468,6 +474,8 @@ if [[ $GH_OK -eq 1 ]]; then
     EXISTING="$(gh release view "$RELEASE_TAG" --repo "$REPO" --json name --jq .name 2>/dev/null || true)"
     if [[ $NIGHTLY -eq 0 && -n "$EXISTING" ]]; then
         bad "$REPO already has a release $TAG ('$EXISTING'); not overwriting it (delete it in GitHub first if that is what you want)"
+    elif [[ $NIGHTLY -eq 1 && -n "$EXISTING" && $DRAFT -eq 1 ]]; then
+        bad "--draft would delete the public nightly '$EXISTING' and leave the nightly channel empty until the draft is published; publish without --draft, or delete the nightly in GitHub first if that is what you want"
     elif [[ $NIGHTLY -eq 1 && -n "$EXISTING" ]]; then
         ok "replaces the current nightly release '$EXISTING' (its tag stays)"
     else
@@ -593,6 +601,10 @@ fi
 print_cmd "${CMD[@]}"
 read -r -p "Type '$RELEASE_TAG' to publish, anything else cancels: " ANSWER
 [[ "$ANSWER" == "$RELEASE_TAG" ]] || die "cancelled"
+# The tag may have moved while the prompt was open: read it again right before anything changes on GitHub.
+NOW_SHA="$(remote_sha "$RELEASE_TAG")" || die "could not read the tags on origin again; nothing was published"
+[[ "$NOW_SHA" == "$HEAD_SHA" ]] ||
+    die "tag $RELEASE_TAG on origin now points at ${NOW_SHA:0:10}, not HEAD ${HEAD_SHA:0:10}; nothing was published"
 if [[ $NIGHTLY -eq 1 && -n "$EXISTING" ]]; then
     "${DELETE[@]}"
 fi
