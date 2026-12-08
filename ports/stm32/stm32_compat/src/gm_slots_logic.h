@@ -67,7 +67,9 @@ inline constexpr bool vectorTableFits(uint8_t slot, uint32_t size, uint32_t stac
 // they talk to (BL_INFO_* words, in this order).
 inline constexpr uint32_t BL_INFO_ADDRESS = BOOTLOADER_BASE + BOOTLOADER_SIZE - 16;
 inline constexpr uint32_t BL_INFO_MAGIC = 0x4C424D47u; // "GMBL"
-inline constexpr uint32_t BL_VERSION = 2;              // 1: stage 1, no receiver; 2: stage 2, receives updates over J1 (13.6)
+// 1: stage 1, no receiver; 2: stage 2, receives updates over J1 (13.6); 3: refuses an update that would erase the only
+// confirmed image (lastConfirmed()).
+inline constexpr uint32_t BL_VERSION = 3;
 
 // The bootloader's version from its info words, or 0 if sector 0 holds no bootloader of ours.
 inline constexpr uint32_t bootloaderVersion(const uint32_t *info) {
@@ -370,6 +372,14 @@ inline Decision decide(const SlotState slots[SLOT_COUNT], uint32_t mode, uint32_
 inline uint8_t freeSlotFor(const SlotState slots[SLOT_COUNT]) {
     const Decision d = decide(slots, MODE_NONE, 0);
     return d.action == Action::Start ? otherSlot(d.slot) : SLOT_A;
+}
+
+// True if `slot` holds the only image decide() can fall back to for good: valid, confirmed and not rejected, while the other
+// slot holds no such image. That is the free slot while the newest image runs on trial, and an update into it would erase
+// the last confirmed build before the new one has proved itself, so the receiver refuses it.
+inline bool lastConfirmed(const SlotState slots[SLOT_COUNT], uint8_t slot) {
+    const auto good = [slots](uint8_t s) { return slots[s].valid && slots[s].confirmed && !slots[s].rejected; };
+    return good(slot) && !good(otherSlot(slot));
 }
 
 } // namespace gm_slots

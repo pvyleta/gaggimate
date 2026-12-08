@@ -173,7 +173,8 @@ Looked at on 2026-12-08 but not done:
   and Renode reject CRLF. A script that edits a file must keep its line endings (Python: `newline=""`). `sed -i` turns a
   CRLF file into LF without a word.
 - **Git Bash rewrites arguments that look like paths** (`/api/status` becomes `C:/Program Files/Git/api/status`). Set
-  `MSYS_NO_PATHCONV=1`, or drop the leading slash.
+  `MSYS_NO_PATHCONV=1` for that one command, or drop the leading slash. Do not export it: scripts that pass `/c/...`
+  paths to Python, such as `scripts/build_webui.sh`, then fail with `C:\c\...`.
 - **Windows does not keep the executable bit.** A new script needs `git update-index --chmod=+x <file>`.
 
 ## 3. WSL2 for the simulators
@@ -197,9 +198,10 @@ Build output goes to `~/.cache/gm-sim/<checkout>-<hash>/` inside WSL, so Windows
 If WSL2 is not available, Renode's Windows portable build works too (`sim-stm32/README.md`, Fallback).
 
 Gotchas that `sim.sh` already handles: `wsl.exe` without `-e` hands its command line to a login shell that expands it
-again; Git Bash needs `MSYS_NO_PATHCONV=1` for `wsl.exe`; Linux git cannot read a worktree made by Windows git; the web
-UI bundle must be built on Windows. `wsl -l -v` prints UTF-16 (pipe it through `tr -d '\0'`). The first start after a
-long apt run can take over 30 s.
+again; Git Bash needs `MSYS_NO_PATHCONV=1` for `wsl.exe`, and WSL hands that variable on to the Windows programs it
+starts, so `sim.sh` unsets it before it builds anything in Git Bash; Linux git cannot read a worktree made by Windows
+git; the web UI bundle must be built on Windows. `wsl -l -v` prints UTF-16 (pipe it through `tr -d '\0'`). The first
+start after a long apt run can take over 30 s.
 
 ## 4. GitHub
 
