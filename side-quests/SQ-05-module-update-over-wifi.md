@@ -2,16 +2,17 @@
 
 | | |
 |---|---|
-| Status | idea |
+| Status | in progress (stage 0 done 2026-12-08: option D, upstream's own update path, LEDGER D-17) |
 | Opened | 2026-12-08 |
-| Owner at the machine | stage 2 (one last USB flash of the module, then a bench session off mains); stage 3 (first update on mains) |
-| Touches | module firmware (`display-headless-n16r8`) behind a new flag `-DGM_OTA_PUSH`; one new upload env in `platformio.ini`; no web UI change; nothing on the BlackPill |
+| Owner at the machine | stage 2 (first release, installed over Wi-Fi off mains); stage 3 (first update on mains) |
+| Touches | no firmware: the module on the machine can already update from the fork's releases (L-145). `scripts/release_fork.sh` (T-34), RELEASES.md and the docs. Option A's firmware design (sections 3.2 to 3.5) is not used |
 | Waiting on it | the T-35 bench (TASKS.md), deferred by the owner on 2026-12-08 until the module can be updated over Wi-Fi |
 
 ## 1. The question
 
 The owner wants updates and checks done over Wi-Fi, not with cables (SQ-03 section 1). The headless module is still
-flashed over its own USB port (COM3), with J1 unplugged at the module (AGENTS.md, Commands). The firmware's only
+flashed over its own USB port (COM3); J1 stays connected while the machine is unplugged at the wall (AGENTS.md,
+Commands). The firmware's only
 over-the-air path is upstream's `GitHubOTA`, which downloads a release of the fork from GitHub, and the fork has no
 releases (D-14). SQ-02 (done 2026-12-08, L-171) lets the module update the BlackPill over J1 from controller images it
 carries, so a new module image now brings the controller along. It does not cover how the module itself gets a new
@@ -123,7 +124,33 @@ update runs, and what happens when an update fails.
 
 ## 3. The idea
 
-In plain words: the PC that builds the firmware sends it straight to the module over Wi-Fi with the standard Arduino
+### 3.0 Decision (owner, 2026-12-08)
+
+**Option D, the way upstream updates (LEDGER D-17, which replaces D-14).** The fork publishes releases on GitHub, and the
+module installs one when the owner presses Update in its web UI or in the Android app. No firmware change is needed: the
+module on the machine (`8edc163`) already follows the fork's releases and downloads `display-headless-n16r8-firmware.bin`
+(L-145). Since SQ-02 the module image carries the controller's slot builds, so one release updates both boards (T-34 makes
+the release script build them in).
+
+| Question | Answer |
+|---|---|
+| Q1 Option | D, as upstream. |
+| Q2 Password | None, as upstream. Only the owner's GitHub account can publish a release. Anyone on the Wi-Fi can press Update, but gets only what was published. |
+| Q3 Module's own access point | As upstream: the update needs internet, so it works on the home Wi-Fi and not on the module's own access point. |
+| Q4 Standby first | As upstream for now: no idle check and no standby before an update, so an update started during a shot restarts the module in the middle of it. The idle check and standby are proposed as T-55, written so it could go to upstream later. |
+| Q5 Rollback | As upstream for now: a new image is kept at once. The rollback after a health check (3.4) is proposed as T-56, also a candidate for upstream. |
+| Q6 Gate on the GitHub path | Part of T-55. |
+| Q7 PLAN rule 4 | Yes: amended on 2026-12-08. The module may update from a fork release once stage 2 has rehearsed one off mains. |
+| Q8 Windows Firewall | Does not apply: the module downloads, and the PC sends nothing. |
+
+**Test builds go out as pre-releases.** Builds that need testing are published as the rolling `nightly` pre-release, which
+only a module set to the nightly channel in its update settings sees (L-174). The owner is fine with these being public,
+and with the simulator (SQ-06 Q1) fewer builds need the machine. Stable releases are tagged
+`v<upstream X.Y.Z>-gaggifree<N>` (RELEASES.md section 2). Tags and releases are made when the owner asks (hard rule 5).
+
+The rest of section 3 was written before the decision and recommended option A. Sections 3.2 to 3.5 are option A's
+design and are not used. T-55 and T-56 reuse the idle check (3.3) and the rollback (3.4). Option A in plain words: the PC
+that builds the firmware sends it straight to the module over Wi-Fi with the standard Arduino
 tool for this (`espota`). The module accepts it only with the owner's password and only while the machine is idle. It
 puts the machine in standby before it writes anything, and it keeps the new image only if the image comes up healthy.
 Otherwise the module falls back to the old image by itself.
@@ -218,40 +245,60 @@ releases. Sections 3.3 and 3.4 apply to whichever option is chosen.
 
 - **Needs:** nothing at the machine.
 - **Do:** this file.
-- **Done when:** the owner has answered Q1 to Q4 (Q5 to Q8 have defaults).
+- **Done (2026-12-08):** the owner chose option D and answered Q1 to Q8 (3.0).
 
-### Stage 1: Firmware (needs a T-card)
+### Stage 1: Release tooling (T-34)
 
-- **Needs:** stage 0 and a T-card in TASKS.md.
-- **Do:** sections 3.2 to 3.5 for the chosen option, behind `GM_OTA_PUSH`. Re-read the ESP-IDF rollback documentation
-  and the two network watchdog plugins. Write host tests for the idle gate, the image marker check and the health
-  decision. Then build all three envs plus the new upload env.
-- **Done when:** the builds pass, the stock builds are unchanged, a build without the password has no listener (checked
-  in the image strings), and the host tests pass and catch mutations.
+- **Needs:** stage 0. Nothing at the machine.
+- **Do:** T-34 in TASKS.md. In short: `scripts/release_fork.sh --build` builds the controller's slot images into the module
+  and checks them; a nightly mode publishes or replaces the `nightly` pre-release with a `version.txt`, as upstream's
+  `build-nightly.yml` does (L-174); test on the host how the module orders builds made after a tag; find out what a pushed
+  `v*` tag starts in the fork's Actions; bring RELEASES.md up to date for D-17.
+- **Done when:** T-34's **Done when** holds.
 
-### Stage 2: Bench, off mains
+### Stage 2: First release, installed over Wi-Fi off mains
 
-- **Needs:** stage 1. The owner flashes the stage-1 build to the module one last time over USB (COM3, with J1
-  unplugged at the module), plugs J1 back in, and powers the boards off mains as in SQ-03 stage 2 (L-167). The owner
-  allows the Windows Firewall prompt for the push the first time.
+- **Needs:** stage 1. The owner asks for the tag and the release (hard rule 5). The machine is unplugged at the wall. The
+  module's USB-C goes to the PC for power and as the fallback, J1 stays connected, and the ST-Link goes on the PC if the
+  T-35 bench runs in the same sitting (it reads the outputs over SWD).
+- **J1 stays connected.** R-17 asked for the first web UI update to run with J1 unplugged, because the stock update
+  could send a controller image over it. Since T-02 the module never offers a controller update (L-145, VERIFIED code), and a
+  stock controller image cannot install on the STM32 anyway (R-17, L-138). Unplugging the four loose wires would add the
+  risk of plugging them back wrong and protect nothing. DERIVED (agent's call, 2026-12-08).
 - **Do:**
-  - Push a build with a new stamp and see it in `/api/status`.
-  - Push with a wrong password: refused.
-  - Push while a process runs: no answer.
-  - Push a stock `display-headless` image: refused.
-  - Push a test build that never passes its health check: it rolls back by itself.
-  - Stop the PC mid-transfer: the old image keeps running.
-  - Watch the controller log (`/api/controller/log`) for the link drop and how long the module takes to come back.
-- **Done when:** all of that holds, and a LEDGER entry records it with the measured restart time.
+  - Publish the first release (as a draft first, then publish it after a look).
+  - Start `scripts/bench/remote_log.py` in the background.
+  - Press Update in the web UI (channel `latest`). Check the new stamp in `/api/status`. From the log, find how long the
+    module took to come back and whether the BlackPill's 20 s link-loss stop fired. Then the module updates the
+    controller over J1 before it applies the startup mode (SQ-02, T-35).
+  - In the same sitting, if the owner wants: the T-35 bench. Its crash-loop module goes out as the `nightly` pre-release,
+    built from a later commit (the same commit gives the same stamp, L-174). Switch the module to the nightly channel and
+    update. Afterwards, publish a clean nightly from a still later commit to go back, then switch back to `latest`.
+- **Done when:** a release has installed over Wi-Fi, and a LEDGER entry records the stamp, the restart time and the link
+  drop.
 
 ### Stage 3: Daily use
 
-- **Needs:** stage 2. The owner amends PLAN section 3 rule 4 for this path (Q7).
-- **Do:** the first push on mains, with the machine idle. Then make "push over Wi-Fi, USB as the fallback" the
-  module's flashing step in AGENTS.md, HANDOVER.md and the bench README.
+- **Needs:** stage 2. PLAN section 3 rule 4 is already amended (Q7, 2026-12-08).
+- **Do:** the first update on mains, with the machine idle and the module's USB-C unplugged. Then make "release and Update
+  over Wi-Fi, USB as the fallback" the module's flashing step in AGENTS.md, HANDOVER.md, RELEASES.md and the bench README.
 - **Done when:** one update on mains has gone through, and the docs say so.
 
 ## 5. Risks and limits
+
+With option D (3.0):
+
+- **Safety code is untouched.** No firmware changes. The BlackPill's thermal-runaway shutoff and 20 s link-loss stop still
+  apply while the module restarts.
+- **An update during a shot** restarts the module in the middle of the shot, as on upstream. Don't press Update during a
+  shot. T-55 would refuse it.
+- **No rollback.** A release that boots but then crash-loops or never joins Wi-Fi stays installed, and recovery means USB
+  (COM3), as on upstream. T-56 would roll it back by itself.
+- **Public builds.** Every release and pre-release is public, test builds included (the owner's choice).
+- **Releases cost time.** Each one is a tag, a build and a publish, about 10 minutes, and needs internet.
+- **Two boards per release.** Since SQ-02 a module release also updates the BlackPill, guarded by SQ-02's own checks.
+
+Option A's risks, kept for reference:
 
 - **Safety code is untouched.** Nothing on the BlackPill changes. The push stops heating (standby) before it writes, and
   the BlackPill's own stops still apply.
@@ -267,18 +314,16 @@ releases. Sections 3.3 and 3.4 apply to whichever option is chosen.
 
 ## 6. Open questions
 
-1. Q1: Which option: A (recommended), B, or D (which reverses D-14)? C is not recommended. Owner.
-2. Q2: Where does the push password live: a PC environment variable (default) or a git-ignored local `.ini`? Owner.
-3. Q3: Listen on the module's own access point too (default yes, same password), or on the LAN only? Owner.
-4. Q4: Always switch to standby before a push (default), or allow a push while the boiler holds temperature with no
-   process running? Owner.
-5. Q5: What does a new image have to show to be kept? Default: Wi-Fi up, web server listening and J1 link up within 3
-   minutes. Owner, with the agent at stage 1.
-6. Q6: Add the same idle gate and standby to upstream's GitHub update path, behind the flag? Agent at stage 1. Default:
-   no while D-14 stands, because that path offers nothing.
-7. Q7: Amend PLAN section 3 rule 4 so that this push path is allowed after stage 2? Owner, at stage 3.
-8. Q8: Does the owner's PC allow espota's inbound connection (a one-time Windows Firewall prompt)? Owner, at stage 2. If
-   not, switch to option B.
+All answered by the owner on 2026-12-08. The answers are in 3.0.
+
+1. Q1: Which option: A (recommended), B, or D (which reverses D-14)? C is not recommended. **D.**
+2. Q2: Where does the push password live? **No password, as upstream.**
+3. Q3: Listen on the module's own access point too? **As upstream: home Wi-Fi only.**
+4. Q4: Always switch to standby before an update? **As upstream for now. Proposed as T-55.**
+5. Q5: What does a new image have to show to be kept? **As upstream for now (kept at once). Proposed as T-56.**
+6. Q6: The idle gate and standby on upstream's GitHub update path? **Part of T-55.**
+7. Q7: Amend PLAN section 3 rule 4? **Yes, amended on 2026-12-08.**
+8. Q8: Windows Firewall for espota? **Does not apply to option D.**
 
 ## 7. Log
 
@@ -287,3 +332,7 @@ releases. Sections 3.3 and 3.4 apply to whichever option is chosen.
 - 2026-12-08: shelved by the owner the same day (SHELVED.md section 4, branch `shelved/module-wifi-update`), then
   un-shelved at the owner's request and landed on `master`. Updated for SQ-02 being done (L-171). Still stage 0; Q1 to
   Q8 are unanswered.
+- 2026-12-08: stage 0 done. The owner chose option D, upstream's own update path, with every answer "as upstream" except
+  Q7 (yes). Test builds may go out publicly as pre-releases. Recorded as LEDGER D-17, which replaces D-14. The pre-release
+  route through the nightly channel was read from the code (L-174). T-34 becomes stage 1. The idle check and standby
+  (Q4, Q6) became T-55 and the rollback (Q5) T-56, both proposed. PLAN section 3 rule 4 was amended.

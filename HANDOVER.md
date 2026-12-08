@@ -12,7 +12,8 @@ again 2026-12-07 after the SQ-02 stage 1 firmware (T-30, run on the board off ma
 after the SQ-02 stage 2 firmware (T-31, built and host-tested, not flashed; L-169), and 2026-12-08 after the SQ-02 stage 3
 bench (T-32, L-171): the module now updates the BlackPill over J1, and both boards run `8edc163`. Updated 2026-12-08 for T-35
 (L-173, built and host-tested; bench deferred until SQ-05): the module updates the controller before it applies the startup
-mode.
+mode. Updated 2026-12-08 for SQ-05 stage 0: the module will update over Wi-Fi from releases on the fork, as upstream's does
+(D-17, which replaces D-14); next is T-34.
 
 ## 1. In three sentences
 
@@ -58,7 +59,9 @@ Wi-Fi with no cable (SQ-03), and PID Autotune completes on mains (T-27, L-167). 
   shelved; no upstreaming.
 - D-12: weight targets without a scale use upstream's virtual scale (pump flow estimate),
   enabled with `-DNIGHTLY_BUILD` in the module's build.
-- D-14: no tags and no releases; builds are named by commit, `v0.0.0-g<sha>` (L-166).
+- D-17 (2026-12-08, replaces D-14): releases come back. The module updates over Wi-Fi from the fork's releases with
+  Update in the web UI, and test builds go out as the `nightly` pre-release (L-174, SQ-05). Until SQ-05 stage 2, builds
+  stay untagged, `v0.0.0-g<sha>` (L-166).
 
 ## 4. Known problems still open
 
@@ -81,10 +84,10 @@ Details and mitigations: LEDGER section 9.
 4. **Web UI updates (R-17).** Fixed in firmware by T-02 (L-145, built, not run): the
    module's update check follows the fork's releases, downloads
    `display-headless-n16r8-firmware.bin` and never offers a controller update. The fork has
-   no release, and the owner wants none (D-14, 2026-12-07): no tags, builds named by commit
-   (`v0.0.0-g<sha>`, L-166), both boards flashed over the ST-Link and USB.
-   `scripts/release_fork.sh` and the tag scheme in [RELEASES.md](RELEASES.md) are kept for
-   reference only.
+   no release yet. On 2026-12-08 the owner chose releases as the module's Wi-Fi update (D-17,
+   replacing D-14), with `scripts/release_fork.sh` and the tag scheme in [RELEASES.md](RELEASES.md).
+   T-34 readies the script, and SQ-05 stage 2 installs the first release off mains. Until then,
+   both boards are flashed over the ST-Link and USB (PLAN section 3 rule 4).
 5. **Rollback (R-21).** No backups were taken (the owner's choice, T-11). Rolling back means a
    current Gaggiuino release on the BlackPill and reinstalling the module with the
    third-party loader (L-135), as first done.
@@ -110,7 +113,7 @@ protocol: one card per session. The owner's focus now is maintenance (2026-12-07
 1. **T-28, profile reload versus tuned gains** (proposed): the T-26 revision bump asks the owner to reload a profile,
    which would undo the autotuned `pid`.
 2. **T-23, upstream-merge runbook** (`UPSTREAM.md`), so any session can bring in upstream's
-   releases: merge, STM32 review points, builds, flash both boards together. No tag (D-14): T-22
+   releases: merge, STM32 review points, builds, flash both boards together. No tag (D-14, now replaced by D-17): T-22
    (done 2026-12-07) names untagged builds `v0.0.0-g<sha>`, which the System page shows after the
    next flash of both boards (L-166).
 3. **Updating the BlackPill through the module** is the side quest
@@ -126,10 +129,10 @@ protocol: one card per session. The owner's focus now is maintenance (2026-12-07
    controller at start. Stage 3 is **T-32, done 2026-12-08** (STM32-PORT.md 13.17, L-171): benched on the machine off mains,
    every case that could be staged ended as designed. **SQ-02 is done: update the controller by flashing the module** built
    after `scripts/build_controller_images.sh` (RELEASES.md section 1). The ST-Link is for recovery and for the bootloader
-   only. Open from the bench: one follow-up note went missing once (not reproduced); T-34 (release script) waits for releases
-   to come back. **T-35** (L-173, STM32-PORT.md 13.18, built and host-tested) makes the module update the controller before
+   only. Open from the bench: one follow-up note went missing once (not reproduced). T-34 (release script) is SQ-05 stage 1
+   now that releases are back (D-17). **T-35** (L-173, STM32-PORT.md 13.18, built and host-tested) makes the module update the controller before
    it applies the startup mode, and the rejection note count every crash. Its bench is deferred by the owner until SQ-05
-   (module update over Wi-Fi) is implemented; the module on the machine has no T-35 yet. T-37 (proposed) stops the follow-up
+   stage 2 (the first release installed over Wi-Fi); the module on the machine has no T-35 yet. T-37 (proposed) stops the follow-up
    from keeping a waiting bootloader in update mode.
 4. **Controller log over Wi-Fi** ([SQ-03](side-quests/SQ-03-controller-log-over-wifi.md)) works on the machine since
    2026-12-07 (stage 2, L-167): read it with `scripts/bench/remote_log.py <log>` or `GET http://gaggimate.local/api/controller/log`,
@@ -149,7 +152,7 @@ The deferred cards stay listed:
 2. **T-21, SD card (deferred).** Owner checks the breakout's wiring first; then SPI mode behind a flag in
    `env:display-headless-n16r8` only.
 3. After T-14: size the STM32 stacks from the `[diag]` maxima (R-16, STM32-PORT.md section 10).
-   Q-15 is closed: no tags or releases (D-14).
+   Q-15 is closed: no tags or releases (D-14), until D-17 brought them back on 2026-12-08 (SQ-05).
 
 The owner works hands-on and prefers that agents work facts out from docs, source and the
 owner's own GitHub issue before asking them to inspect hardware, and that every step says up

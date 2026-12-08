@@ -62,10 +62,13 @@ Evidence: L-100 to L-107 and L-136 (two firmwares, UART link, headless), L-134 a
    controller's 20 s link-loss stop untouched (R-08).
 3. **No hardware or cable changes** (section 1). Unplugging and replugging a connector for a
    test, or lifting the BlackPill out of its socket to flash it, is fine.
-4. **No web UI updates.** Flash both boards over USB from this repo. R-17 is fixed in
-   firmware (T-02) and the release script exists (T-03), but the fork has no release yet;
-   lift this rule only after the owner has published one and tried an update with the
-   controller link unplugged.
+4. **Web UI updates of the module only from a fork release, and only after the rehearsal.**
+   Until SQ-05 stage 2 has installed a release over Wi-Fi off mains, flash both boards over
+   USB from this repo. After that (owner, 2026-12-08, LEDGER D-17), the module may update
+   from a release on the fork with Update in the web UI or the app, with no process
+   running; the release brings the controller along (SQ-02). USB (COM3) and the ST-Link stay
+   the fallback. R-17 is fixed in firmware (T-02); SQ-05 stage 2 says why J1 may stay
+   connected for the rehearsal.
 5. **Keep the firmware diff small and isolated** (build flags, the shim under `ports/stm32`,
    per-env pin flags) so rebasing on `upstream/master` stays cheap.
 6. **One thing at a time.** Each phase has a gate. Do not start the next phase until the

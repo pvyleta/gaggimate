@@ -60,6 +60,9 @@ slot builds in the module (T-34).
 
 ## 2. Tag scheme for the fork (owner's choice, 2026-12-07; not in use, D-14)
 
+**In use again since 2026-12-08 (D-17, SQ-05).** T-34 brings this file up to date; until then the text below
+still reads as of D-14.
+
 **Not in use.** Later on 2026-12-07 the owner decided against tags and releases (D-14). The
 fork's two envs stamp an untagged build `v0.0.0-g<sha>[-dirty]` instead (L-166). Should
 releases ever be published, every such build reads as 0.0.0 and would be offered any release.

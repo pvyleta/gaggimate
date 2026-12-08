@@ -19,7 +19,8 @@ As of 2026-12-07.
    Land the commit on `master` as [AGENTS.md](AGENTS.md) (Git workflow) describes.
 5. Stay inside the card. If you find other work, add it as a new card at the end of this file
    with status `proposed` instead of doing it.
-6. Standing rules (PLAN section 3): no hardware or cable changes; no web UI updates; do not
+6. Standing rules (PLAN section 3): no hardware or cable changes; no web UI updates except as
+   PLAN section 3 rule 4 allows; do not
    weaken the thermal-runaway shutoff or the 20 s link-loss stop; no mains work without the
    owner and the PLAN section 3 setup; keep firmware changes behind build flags or in
    `ports/stm32`; never push to `upstream`; push to the fork only when the owner asks.
@@ -70,8 +71,8 @@ As of 2026-12-07.
 | T-31 | Receiver and module side of the update (SQ-02 stage 2) | agent | T-30 | done (2026-12-08; built and host-tested, not flashed, L-169) |
 | T-32 | Bench the update through the module (SQ-02 stage 3) | agent, owner at the machine | T-31 | done (2026-12-08; benched off mains, both boards at `8edc163`, L-171) |
 | T-33 | Test that guards the frozen link against upstream merges | agent | T-31 | done (2026-12-08; host-tested, L-170) |
-| T-34 | Release script embeds the controller images | agent | T-32 | proposed (only if releases come back, D-14) |
-| T-35 | Controller update before the startup mode; rejection note counts every crash | agent, owner at the machine for the bench | T-32; the bench: SQ-05 | built and host-tested (2026-12-08, L-173); bench deferred by the owner until SQ-05 (module update over Wi-Fi) is implemented |
+| T-34 | Release script embeds the controller images; nightly pre-releases (SQ-05 stage 1) | agent | T-32 | open (releases are back, D-17) |
+| T-35 | Controller update before the startup mode; rejection note counts every crash | agent, owner at the machine for the bench | T-32; the bench: SQ-05 | built and host-tested (2026-12-08, L-173); bench deferred by the owner until SQ-05 stage 2 (the first release installed over Wi-Fi) |
 | T-36 | Zero-cross count at a power-on with mains | agent, owner at the machine | none | proposed (2026-12-08, L-172) |
 | T-37 | The follow-up's `INFO` must not keep a waiting bootloader in update mode | agent | T-35 | proposed |
 | T-38 | Fork CI and image comparison (SQ-06 stage 0) | agent | none | open |
@@ -91,6 +92,8 @@ As of 2026-12-07.
 | T-52 | Build configuration (SQ-06 stage 4) | agent | T-50, T-51 | open |
 | T-53 | Scripts and tests (SQ-06 stage 4) | agent | T-52 | open |
 | T-54 | Strict gates, whole-fork review and the bench (SQ-06 stage 5) | agent, owner at the machine | T-53 | open |
+| T-55 | Refuse an update while a process runs, and go to standby first (SQ-05 Q4, Q6) | agent | none | proposed (2026-12-08) |
+| T-56 | Roll back a module image that does not come up healthy (SQ-05 Q5) | agent, owner at the machine for the bench | T-34 | proposed (2026-12-08) |
 
 T-01, T-02, T-04, T-09 and T-10 touch different files and can run in parallel. T-04 to T-07
 all touch the STM32 start-up code: run them one after another.
@@ -799,15 +802,31 @@ request: it is an improvement beyond the drop-in swap. Its stages that change fi
   passes, and 17 of 17 deliberate changes made it fail. Noted in AGENTS.md (Git workflow), STM32-PORT.md 13.11 and T-23,
   whose `UPSTREAM.md` does not exist yet. Test code and docs only, so no firmware env was built.
 
-### T-34 Release script embeds the controller images (proposed)
+### T-34 Release script embeds the controller images; nightly pre-releases (SQ-05 stage 1)
 
 - **Why:** since SQ-02 the module's embedded slot builds are the controller's only update path (D10), and a module built
-  without them only warns. T-32 settled that a release must carry them (STM32-PORT.md 13.17). Only needed if releases come
-  back (D-14).
-- **Do:** in `scripts/release_fork.sh --build`, run `scripts/build_controller_images.sh` before the module; add a check that the
-  module image embeds both slot builds stamped with the tag (link map or `controller_images.h`); replace the
-  `controller-stm32-blackpill` asset (no bootloader) with the bootloader and slot A images for the ST-Link. Update RELEASES.md.
-- **Done when:** a `--dry-run --build` passes on a tagged test tree and refuses a module built without the images.
+  without them only warns. T-32 settled that a release must carry them (STM32-PORT.md 13.17). Releases came back on
+  2026-12-08 (D-17): the module updates over Wi-Fi from the fork's releases, and test builds go out as the rolling `nightly`
+  pre-release (SQ-05 section 3.0, L-174).
+- **Read:** SQ-05 sections 3.0 and 4; RELEASES.md sections 1, 2 and 4; LEDGER L-174, D-17; `scripts/release_fork.sh`;
+  upstream's `.github/workflows/build-nightly.yml` (how it writes `version.txt` and publishes `nightly`).
+- **Do:**
+  1. In `scripts/release_fork.sh --build`, run `scripts/build_controller_images.sh` before the module; add a check that the
+     module image embeds both slot builds stamped with the tag (link map or `controller_images.h`); replace the
+     `controller-stm32-blackpill` asset (no bootloader) with the bootloader and slot A images for the ST-Link.
+  2. A nightly mode: publish or replace the release `nightly`, marked pre-release, with the module image, the controller
+     assets and a `version.txt` holding the build's exact stamp. The script moves no tag and pushes nothing; it prints the
+     tag push for the owner, as it does for releases.
+  3. On the host, with the module's own `semver_extensions.cpp` and `semver.c` as RELEASES.md section 2 did, check how
+     builds after a tag order (`-gaggifree1-3-g<sha>` against `-gaggifree1-12-g<sha>`, a nightly against the next tag), and
+     record the result in L-174.
+  4. Find out what a pushed `v*` tag and the `nightly` tag start in the fork's Actions now (RELEASES.md section 4 and
+     HANDOVER disagree; SQ-06's T-38 adds the fork's own CI), and make sure upstream's `build.yml` and `build-nightly.yml`
+     cannot publish under the fork's release names.
+  5. Update RELEASES.md for D-17: section 2 is in use again, section 4 gains the nightly mode, and section 1's flashing
+     steps name the Wi-Fi update with USB as the fallback once SQ-05 stage 2 has run.
+- **Done when:** `--dry-run --build` passes on a tagged test tree and refuses a module built without the images; the nightly
+  mode's dry run prints a correct `version.txt` and `gh` command; the ordering check is recorded.
 
 ### T-35 Controller update before the startup mode; rejection note counts every crash
 
@@ -846,7 +865,9 @@ request: it is an improvement beyond the drop-in swap. Its stages that change fi
   `ControllerSlots::holdMode()` and `loop()`), `failedTrials()`, 13 new host tests, the five builds; the docs are updated.
   Found on the way: T-37.
 - **Bench deferred (owner, 2026-12-08):** run the bench above once the module can be updated over Wi-Fi
-  ([SQ-05](side-quests/SQ-05-module-update-over-wifi.md)), and flash the module that way instead of over COM3. Build the
+  ([SQ-05](side-quests/SQ-05-module-update-over-wifi.md)), and flash the module that way instead of over COM3. Since D-17
+  that means SQ-05 stage 2: the normal module is the first release, and the crash-loop module goes out as the `nightly`
+  pre-release from a later commit (L-174). Build the
   modules from the master of that day: the normal one, and one whose controller images were built with
   `PLATFORMIO_BUILD_FLAGS="-DGM_STM32_TEST_FAULT=1 -DGM_STM32_TEST_FAULT_EVERY_BOOT"` (each slot env, then
   `scripts/embed_controller_images.py --dir src/display/controllerimages --write`, then the module with the variable unset).
@@ -1228,3 +1249,43 @@ T-39 builds, not through the local ff-only merge.
      - Check that the outputs are off over SWD at a stop, as T-13 did.
   3. Record what now runs on the board in HANDOVER section 2 and LEDGER. Set SQ-06 to `done`.
 - **Done when:** every check passes and is recorded.
+
+### T-55 Refuse an update while a process runs, and go to standby first (proposed)
+
+- **Why:** SQ-05 Q4 and Q6 (2026-12-08). Upstream's update starts from a WebSocket message (`handleOTAStart`,
+  `src/display/plugins/WebUIPlugin.cpp:317-332`) whether or not a shot, steam or water runs. It downloads in the main loop,
+  and the module then restarts in the middle of the process. `Controller::onOTAUpdate()`, which would put the machine in
+  standby first, has no caller (`src/display/core/Controller.cpp:1459-1462`). The owner wants this as an improvement that
+  could go to upstream later. Nothing goes upstream unless the owner asks (D-11).
+- **Read:** SQ-05 sections 2.1 and 3.3; `WebUIPlugin.cpp` (`handleOTAStart`, the periodic check at `:97-102`);
+  `Controller.cpp` (`onOTAUpdate`, `isActive`, `updating`); how the web app's update page shows a failed start (`web/src`).
+- **Do:** in `handleOTAStart`, refuse while a process or an autotune runs, with a reason the web UI can show. Otherwise,
+  call `onOTAUpdate()` (standby) before the download starts. Make the decision a pure helper with host tests. Put it behind
+  a flag in `display-headless-n16r8` only (hard rule 3), written so that a PR to upstream could drop the flag. If the refusal
+  needs new text in the web app, record that as a proposed card (side-quest rule 1 keeps web UI changes out of SQ-05).
+- **Done when:** the host tests and the three standard builds pass, with the stock envs unchanged. In the simulator or on
+  the bench off mains, Update during a running process is refused, and Update when idle goes through standby first.
+
+### T-56 Roll back a module image that does not come up healthy (proposed)
+
+- **Why:** SQ-05 Q5 (2026-12-08). Arduino's start-up marks a new image valid at once (`initArduino()` and the weak
+  `verifyRollbackLater()`, `cores/esp32/esp32-hal-misc.c:203-234`). So a release that boots and then crash-loops, or never
+  joins Wi-Fi, stays installed until it is reflashed over USB (SQ-05 section 2.2). ESP-IDF can roll back to the previous
+  image by itself, and the framework's SDK config turns that on. It is a candidate for upstream too: the hook is global and
+  covers upstream's own update. Nothing goes upstream unless the owner asks (D-11).
+- **Read:** SQ-05 sections 2.2 and 3.4; ESP-IDF's OTA rollback documentation (app states,
+  `esp_ota_mark_app_valid_cancel_rollback()`, `esp_ota_mark_app_invalid_rollback_and_reboot()`);
+  `src/display/plugins/NetworkWatchdogPlugin.cpp` (it restarts the module, `:93`) and `WifiStaWatchdogPlugin`;
+  `src/display/core/ControllerSlots.cpp` (the controller update over J1 at start).
+- **Do:** behind a flag in `display-headless-n16r8`, override `verifyRollbackLater()` to return `true`. When the running
+  image is pending verification, mark it valid once a health check passes, and roll back if the check has not passed
+  within a time window. Make the decision a pure helper with host tests. Points to settle first:
+  1. Any restart inside the window rolls back a good image: a network watchdog restart, or the machine switched off.
+     Keep the window short, or hold the watchdog restart off while the image is pending.
+  2. The controller update over J1 at start can take minutes. Leave J1 out of the check, or make the window cover it.
+  3. Check that the module's bootloader was built with rollback on. If it was not, the override does nothing.
+- **Done when:** the host tests and the three standard builds pass, with the stock envs unchanged. On the bench off mains,
+  a test build that never passes its check, published as the `nightly` pre-release (L-174), rolls back to the previous
+  image by itself, and a healthy build stays.
+- **Size (estimate, 2026-12-08):** small. About 100 lines in one new file, one line to register it, host tests, and one
+  bench sitting. The work is mostly in the three points above, not in the amount of code.
