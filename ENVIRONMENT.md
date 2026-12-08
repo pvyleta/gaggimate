@@ -1,8 +1,8 @@
 # Environment setup
 
 How to set up everything the fork builds, tests and reviews with: the Windows PC, WSL2 for the simulators, GitHub with
-its reviewers, and Claude Code. For each tool it says what is installed on the owner's PC, how it got there and why, so
-that a new PC can be set up from it and a broken one understood.
+its reviewers, and Claude Code. For each tool it says which version is known to work, how to install it and why it is
+needed, so that a new PC can be set up from it and a broken one understood.
 
 **Keep this file current.** Whoever adds, removes or upgrades a tool, a package, an environment variable, a CI job, a
 GitHub setting, a secret or a reviewer updates this file in the same pull request (AGENTS.md, Documentation
@@ -28,26 +28,25 @@ L-178, `sim/README.md`, `sim-stm32/README.md`.
 
 ## 2. Windows PC
 
-The owner's PC: Windows 11 Home, 16 cores, 32 GB RAM, one NTFS `C:` drive. Agents work in Git Bash (Claude Code's Bash
-tool) and PowerShell. In PowerShell, `bash` is WSL's launcher, not Git Bash: run the repo's scripts from Git Bash, except
-`scripts/sim.sh`, which works from both.
+The fork is developed on Windows 11. Agents work in Git Bash (Claude Code's Bash tool) and PowerShell. In PowerShell,
+`bash` is WSL's launcher, not Git Bash: run the repo's scripts from Git Bash, except `scripts/sim.sh`, which works from
+both.
 
 ### 2.1 Base tools
 
-| Tool | Version (2026-12-08) | How it got there | Notes |
+| Tool | Known-good version (2026-12-08) | Install | Notes |
 |---|---|---|---|
-| Git for Windows (Git Bash) | 2.55.0 | pre-installed | `core.autocrlf=true` (system config); see 2.8 |
-| GitHub CLI `gh` | 2.103.3 | pre-installed | `gh auth login` (HTTPS, keyring). Token scopes `repo`, `read:org`, `gist` were enough for everything so far, workflow files and rulesets included. Always pass `-R pvyleta/gaggimate`: `gh` can pick upstream. |
-| Python | 3.13.14, Microsoft Store | pre-installed | see 2.2 |
-| Node.js, npm | 26.13.1, 11.20.0 | pre-installed | CI uses `.nvmrc` (`lts/krypton`, Node 24). Node 26 works here. |
-| WinLibs GCC (MinGW-w64, UCRT) | GCC 16.2.0, ccache 4.14.2 | `winget install BrechtSanders.WinLibs.POSIX.UCRT` (2026-12-06) | 2.3 |
-| clang-format, git-clang-format | 20.1.8 | pip, then copied to `~/bin` (2026-12-07) | 2.4 |
-| WSL2 with Ubuntu | Ubuntu 26.04.1 | `wsl --install`, by the owner | 3 |
-| Claude Code CLI | n/a | at `%USERPROFILE%\.local\bin\claude.exe`, not on PATH | needed for `claude setup-token` (4.3) |
+| Git for Windows (Git Bash) | 2.55.0 | its installer | `core.autocrlf=true` (system config); see 2.8 |
+| GitHub CLI `gh` | 2.103.3 | its installer | `gh auth login` (HTTPS, keyring). Token scopes `repo`, `read:org`, `gist` were enough for everything so far, workflow files and rulesets included. Always pass `-R pvyleta/gaggimate`: `gh` can pick upstream. |
+| Python | 3.13.14, Microsoft Store | Microsoft Store | see 2.2 |
+| Node.js, npm | 26.13.1, 11.20.0 | its installer | CI uses `.nvmrc` (`lts/krypton`, Node 24). Node 26 also works. |
+| WinLibs GCC (MinGW-w64, UCRT) | GCC 16.2.0, ccache 4.14.2 | `winget install BrechtSanders.WinLibs.POSIX.UCRT` | 2.3 |
+| clang-format, git-clang-format | 20.1.8 | pip, then copied to `~/bin` | 2.4 |
+| WSL2 with Ubuntu | Ubuntu 26.04 | `wsl --install` | 3 |
+| Claude Code CLI | n/a | comes with Claude Code, at `%USERPROFILE%\.local\bin\claude.exe`, not on PATH | needed for `claude setup-token` (4.3) |
 
-Not installed and not needed: Visual Studio or MSVC, `jq` in Git Bash (use `gh ... --jq`), `pipx`, `uv`, Chocolatey,
-Scoop. On a new PC, Git, `gh` and Node come from their installers or winget (`Git.Git`, `GitHub.cli`,
-`OpenJS.NodeJS.LTS`); that route was not tried here.
+Not needed: Visual Studio or MSVC, `jq` in Git Bash (use `gh ... --jq`), `pipx`, `uv`, Chocolatey, Scoop. winget should
+also install Git, `gh` and Node (`Git.Git`, `GitHub.cli`, `OpenJS.NodeJS.LTS`); that route is untested.
 
 ### 2.2 Python and PlatformIO
 
@@ -83,8 +82,7 @@ Check with `python -m pip check` and `python ~/.platformio/packages/tool-esptool
 ### 2.3 Host compiler for the native tests
 
 - `python -m platformio test -e native` needs `gcc` and `g++`. They come from WinLibs:
-  `winget install BrechtSanders.WinLibs.POSIX.UCRT` (2026-12-06, the owner approved a system-wide compiler). winget puts
-  its `mingw64\bin` on the user PATH.
+  `winget install BrechtSanders.WinLibs.POSIX.UCRT`. winget puts its `mingw64\bin` on the user PATH.
 - A shell or app started before the install does not see it. In Git Bash:
   `export PATH="$LOCALAPPDATA/Microsoft/WinGet/Packages/BrechtSanders.WinLibs.POSIX.UCRT_Microsoft.Winget.Source_8wekyb3d8bbwe/mingw64/bin:$PATH"`.
 - On Windows run `python -m platformio test -e native -i test_ota_loadtest`: that suite needs POSIX sockets. CI runs
@@ -113,28 +111,28 @@ Check with `python -m pip check` and `python ~/.platformio/packages/tool-esptool
 ### 2.6 Flashing and serial
 
 - **ST-Link** (a V2 clone, USB ID `0483:3748`, wired to the BlackPill's SWD pins): Windows needs the WinUSB driver on it.
-  The owner installed it with Zadig on 2026-12-06 (zadig.akeo.ie, admin): Options > List All Devices, pick "STM32
-  STLink", choose WinUSB, Install Driver. Before that Windows showed code 28 and OpenOCD failed with "open failed".
+  Install it with Zadig (zadig.akeo.ie, admin): Options > List All Devices, pick "STM32 STLink", choose WinUSB, Install
+  Driver. Without it Windows shows code 28 and OpenOCD fails with "open failed".
   OpenOCD itself comes with PlatformIO (`tool-openocd`); the STM32 envs use `upload_protocol = stlink`. No DFU driver is
   needed.
-- **Module:** its USB-C port (a CH343 USB-serial chip) showed up as a COM port with no extra driver (COM3 here). Always
-  pass `--upload-port`.
-- **BlackPill USB-C:** a USB CDC port (COM4 here), for its log. Plug it straight into the PC: behind a hub, Windows once
-  failed to see it again after a reset.
+- **Module:** its USB-C port (a CH343 USB-serial chip) shows up as a COM port with no extra driver. Always pass
+  `--upload-port`.
+- **BlackPill USB-C:** a USB CDC port, for its log. Plug it straight into the PC: behind a hub, Windows once failed to
+  see it again after a reset.
 - Check what is connected:
   `Get-PnpDevice -PresentOnly | Where-Object InstanceId -match 'VID_0483|VID_1A86|VID_303A'`.
 - The live machine: Windows resolves `gaggimate.local` (mDNS) with no extra setup, while the module is on Wi-Fi.
 
 ### 2.7 Compiler cache (ccache)
 
-Set up on 2026-12-08 at the owner's request. A full rebuild of `display-headless-n16r8` went from 171-256 s to about
+Set up on 2026-12-08. A full rebuild of `display-headless-n16r8` went from 171-256 s to about
 48 s with a warm cache, and the STM32 controller from 19-43 s to 17-26 s. The images are byte for byte the same with and
 without it. A fresh worktree gets 100 % hits.
 
 1. `ccache` 4.14.2 is already in WinLibs' `mingw64\bin` (2.3).
 2. The hook `%USERPROFILE%\bin\pio_ccache.py` is a PlatformIO `pre:` extra script. It wraps SCons' `SPAWN`, so that
-   every compiler call runs as `ccache <command>`, and does nothing when `ccache` is not on PATH. **It lives only on the
-   owner's PC, not in the repo** (card T-59 would add it); its docstring explains it. Why it wraps `SPAWN`:
+   every compiler call runs as `ccache <command>`, and does nothing when `ccache` is not on PATH. **It is not in the
+   repo yet** (card T-59 would add it); its docstring explains it. Why it wraps `SPAWN`:
    - Prefixing `CC` and `CXX` with ccache breaks on Windows. SCons moves a long command into an `@file` and keeps only
      the first word, so ccache gets `@file` as the compiler.
    - Calling ccache by its full path pushes long commands past cmd.exe's length limit.
@@ -151,10 +149,11 @@ Use: `ccache -s` shows the statistics. `CCACHE_DISABLE=1` skips it for one build
 turns it off. ccache refuses files with `.incbin` (the embedded web UI and controller images), so those are always
 compiled and never go stale. CI does not use ccache.
 
-Measured on 2026-12-08 but not done, left to the owner:
+Looked at on 2026-12-08 but not done:
 
-- PlatformIO already runs `--jobs 16`, one per core. More jobs do not help.
-- Defender (`MsMpEng`) used 1.5 to 4 cores during builds. Exclusions need admin and were not measured.
+- PlatformIO already runs one job per core. More jobs do not help.
+- Defender's real-time scan (`MsMpEng`) takes a large share of the CPU during builds. Exclusions need admin and were not
+  tried.
 - A Dev Drive (ReFS) was advised as a VHDX file in the profile, shown as a drive letter. Time a build before moving
   anything. Moving the repo also moves Claude Code's memory folder, which is keyed by the path.
 - A ccache in CI.
@@ -166,12 +165,8 @@ Measured on 2026-12-08 but not done, left to the owner:
   configuration and caches that other programs share outside AppData; that is why the ccache is in `~/.ccache`.
   `HKCU\Environment` is not redirected. To see the real state, start a process through WMI:
   `Invoke-CimMethod Win32_Process -MethodName Create`.
-- **Power settings.** The owner's laptop ran on "Best power efficiency" even on AC, which held the CPU at 73-80 % of its
-  base clock under load. The Acer Quick Access service had also set sleep to 1-3 minutes, which cut off long builds and
-  simulator runs. On 2026-12-08 the owner disabled the service (admin PowerShell:
-  `Stop-Service AcerQAAgentSvis -Force; Set-Service AcerQAAgentSvis -StartupType Disabled`) and set "Best performance".
-  An Acer update may turn the service back on: check `Get-Service AcerQAAgentSvis` first if the PC sleeps early. On
-  another PC, check the power mode.
+- **Power settings.** Build with the power mode on "Best performance": "Best power efficiency" holds the CPU well below
+  its base clock under load. Keep the sleep timeout longer than a long build or simulator run.
 - **Keep the clone out of OneDrive:** it would sync `.pio/` and `web/node_modules/`.
 - **Line endings.** With `core.autocrlf=true` many working-tree files are CRLF, and git warns "LF will be replaced by
   CRLF". `.gitattributes` keeps `*.sh` LF, and `sim-stm32/.gitattributes` keeps the simulator's files LF, because bash
@@ -187,10 +182,12 @@ The display simulator needs POSIX sockets and SDL2, and Renode runs best on Linu
 firmware images and the web UI bundle are still built on Windows, through WSL interop, so they carry the real version.
 `scripts/sim.sh` does all of this; AGENTS.md, Testing, says how to use it.
 
-1. **WSL2 and Ubuntu** (the owner): `wsl --install` in an admin PowerShell, then a user name at the first start. Ubuntu 26.04.1 here, with WSLg. No `.wslconfig` or `wsl.conf` changes.
+1. **WSL2 and Ubuntu:** `wsl --install` in an admin PowerShell, then a user name at the first start. Ubuntu 26.04 with
+   WSLg is known to work. No `.wslconfig` or `wsl.conf` changes are needed.
 2. **Display simulator:** `bash scripts/sim.sh setup` installs the apt packages `build-essential libsdl2-dev python3-venv
-   python3-pil` and PlatformIO in a venv, `~/.venvs/pio` (unpinned; 6.2.0 here). It runs apt as root through Windows
-   interop (`wsl.exe -u root`), so it asks for no password and an agent can run it. A plain `sudo apt` in WSL does ask.
+   python3-pil` and PlatformIO in a venv, `~/.venvs/pio` (unpinned; 6.2.0 is known to work). It runs apt as root
+   through Windows interop (`wsl.exe -u root`), so it asks for no password and an agent can run it. A plain `sudo apt`
+   in WSL does ask.
 3. **BlackPill simulator:** `bash scripts/sim.sh stm32 setup` unpacks Renode 1.17.1's Linux portable build
    (checksum-pinned) to `~/.local/opt/renode_1.17.1-portable` and makes a venv for its Robot Framework tests,
    `~/.venvs/renode`. It needs no other apt packages: .NET comes bundled. The first run also downloads the STM32F40x
@@ -220,8 +217,8 @@ long apt run can take over 30 s.
 - Actions: on, all actions allowed, the workflow token read-only by default, and Actions may not approve pull requests.
   Upstream's `build.yml`, `build-nightly.yml` and `pr-flash.yml` are disabled in the settings, not in the files: they
   publish releases and need upstream's signing secret. Keep them off. A new upstream workflow arrives enabled with an
-  upstream merge, so check after one. Active: `check.yml` and `ota-testbench.yml` (upstream's), `fork-ci.yml`, `claude.yml`, and
-  CodeQL.
+  upstream merge, so check after one. Active: `check.yml` and `ota-testbench.yml` (upstream's), `fork-ci.yml`,
+  `claude.yml`, and CodeQL.
 - The label `stock-binary-changed` (hard rule 3).
 - Dependabot (`.github/dependabot.yml`): npm in `web/` weekly, the Actions monthly.
 - The branch `upstream-base` marks the last upstream commit the fork took (`459b16f`).
@@ -307,9 +304,8 @@ allows one for that pull request and switches it off again (AGENTS.md, Git workf
   the main checkout and the new session worktree to `origin/master`. The desktop app takes the hook from the main
   checkout and passes the worktree's path in the hook's input.
 - **`.claude/settings.local.json`** in the main checkout (excluded from git) turns off the connectors, plugins and skills
-  this project does not need. The owner's script `%USERPROFILE%\.claude\personas\apply.py`, outside the repo, writes it
-  for each of the owner's folders: run it with Claude and VS Code closed (preview by default, `--apply`, `--restore`). A
-  tool missing in a session is probably off there. A worktree session cannot edit the file.
+  this project does not need. A tool missing in a session is probably off there. A worktree session cannot edit the
+  file.
 - **Worktrees:** desktop sessions start in `.claude/worktrees/<name>`, cut from the local `master`. A hook blocks Edit
   and Write on the main checkout from a worktree session.
 - **Pull requests:** the desktop app binds a session's pull request and has an Auto-fix switch, which wakes the session
@@ -325,7 +321,7 @@ allows one for that pull request and switches it off again (AGENTS.md, Git workf
    `python -m pip install --user platformio==6.2.0 websocket-client clang-format==20.1.8 intelhex cryptography "ecdsa>=0.16.0" "PyYAML>=5.1" "bitstring>=3.1.6,!=4.2.0" "reedsolo>=1.5.3,<1.8"`,
    then copy the two clang-format programs into `~/bin` (2.4).
 3. `winget install BrechtSanders.WinLibs.POSIX.UCRT`, then open a new shell (2.3).
-4. The ccache hook and its two environment variables (2.7). The hook has to be copied from the owner's PC.
+4. The ccache hook and its two environment variables (2.7). The hook is not in the repo yet (T-59).
 5. The ST-Link's WinUSB driver with Zadig (2.6).
 6. In the background, from Git Bash with `PYTHONUTF8=1`: `bash scripts/build_webui.sh`,
    `bash scripts/build_controller_images.sh`, the three envs in AGENTS.md, Commands, and
