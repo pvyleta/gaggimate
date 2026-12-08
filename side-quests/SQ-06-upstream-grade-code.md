@@ -192,7 +192,7 @@ below. A card blocked on the owner says so under the card and in its PR.
     `ports`; `lib src/controller src/stm32_bootloader`; `src/display web sim test platformio.ini`; `scripts .github
     sim-stm32 sonar-project.properties .claude .gitignore .gitattributes`; each with `.coderabbit.yaml` and `AGENTS.md`.
   - Rule 7 of section 4 names `8edc163` on the machine. SQ-05 has since put `v1.10.0-gaggifree1` on both boards (L-180).
-- 2026-12-08: T-58 done (L-185): the 22 critical and major findings of T-39's baseline checked against the code. 15 real
+- 2026-12-08: T-58 done (L-187): the 22 critical and major findings of T-39's baseline checked against the code. 15 real
   and fixed in PRs 23, 25, 26 and 27, 6 wrong or without effect, 1 fixed in part (its rest goes away with T-60). The
   critical one was real: an update while the newest controller image ran on trial could erase the last confirmed slot.
   Bootloader v3 (prepared) waits for T-54's flash; until then the module guards the case.
