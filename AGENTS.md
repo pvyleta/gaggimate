@@ -80,10 +80,11 @@ The code map in CONTRIBUTING.md describes upstream's layout and is still accurat
    under `ports/stm32/`, `src/stm32_bootloader/` or `src/controller/stm32_*`), format the whole file. In upstream's
    files, format only the lines you changed. Leave files you are not otherwise changing as they are, and leave
    `src/display/ui/` and `src/display/drivers/` out (generated and vendor code). How: see Commands.
-9. **Comments stand on their own.** A comment you add or change explains why in its own words. It may point at a
-   document only by path, such as `docs/fork/STM32-PORT.md` section 13, never by a bare ID (`L-`, `T-`, `R-`, `D-`,
-   `Q-`, `SQ-` and a number). Until the fork's docs have moved to `docs/fork/`, use their current path. Many older
-   comments carry bare IDs: do not copy the habit.
+9. **Comments stand on their own.** A comment you add or change explains why in its own words. It may also name the
+   fork's IDs (`L-`, `T-`, `R-`, `D-`, `Q-`, `SQ-` and a number) as pointers to the detail in LEDGER.md, TASKS.md or
+   the side quests, and the helpful ones stay (LEDGER D-18): do not remove an ID because a tool asks, and tell the
+   owner if one does. An ID must exist in the docs (the `doc-refs` job checks it). A comment that is only history,
+   what was done when, belongs in the commit message instead.
 
 ## Commands
 
@@ -208,6 +209,12 @@ the main checkout and a new session worktree to `origin/master`, and warns about
 1. Work on a branch cut from `origin/master`: `sq06/t-NN-short-name` for SQ-06's cards, otherwise `t-NN-short-name`,
    `fix/...` or `docs/...`.
 2. Commit. Messages are conventional, with the card ID: `feat(stm32): ... (T-NN)`, `fix(controller): ...`, `docs: ...`.
+   **Review a larger change on the PC before you push it:** `bash scripts/local_review.sh`, once per pull request, in
+   the background (it can take 15 minutes). Larger means 200 or more changed lines outside `*.md`, or any change to a
+   file that `.coderabbit.yaml` marks STRICT. Fix the correctness and safety findings, commit, do not run it again, and
+   push. It is not a gate: if it skips or fails, say so in your report and push anyway.
+   **It must cost the owner nothing:** run CodeRabbit's CLI only through that script (`usage` and `doctor` are fine to
+   run directly), never spend usage credits (`--use-credits`), and never confirm a price it asks about.
 3. Push the branch (`git push -u origin <branch>`) and open the pull request:
    `gh pr create -R pvyleta/gaggimate --base master --title "..." --body-file <file>`. The body follows
    `.github/pull_request_template.md`, and the title becomes the squash commit's message. One card is one pull request.
