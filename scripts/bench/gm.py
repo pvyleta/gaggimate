@@ -1080,7 +1080,7 @@ def _restore_mode(m, previous):
     set_mode(m, "standby" if previous == "standby" else "brew")
 
 
-def _follow_install(m, tag, start_timeout, deadline):
+def _follow_install(m, rid, start_timeout, deadline):
     """Follow evt:ota-progress until the module says it is done, goes quiet or drops the connection for its restart."""
     started = False
     last = time.monotonic()
@@ -1092,9 +1092,9 @@ def _follow_install(m, tag, start_timeout, deadline):
             if started:
                 return
             raise
-        # A refusal names its tag: another client's does not end this install.
-        if message and message.get("tp") == "evt:ota-refused" and message.get("tag") == tag:
-            raise GmError(f"the module refused to install {tag}: {message.get('reason')}")
+        # A refusal carries its request's id: another client's, even for the same tag, does not end this install.
+        if message and message.get("tp") == "evt:ota-refused" and message.get("rid") == rid:
+            raise GmError(f"the module refused to install {message.get('tag')}: {message.get('reason')}")
         if message and message.get("tp") == "evt:ota-progress":
             phase = message.get("phase")
             if phase == OTA_PHASE_FAILED:
@@ -1163,7 +1163,7 @@ def cmd_update(m, args):
             return EXIT_OK
 
     previous = _standby_for_update(m)
-    request = {"tp": "req:ota-start", "cp": "display"}
+    request = {"tp": "req:ota-start", "cp": "display", "rid": uuid.uuid4().hex[:12]}
     try:
         if args.tag:
             target = args.tag
@@ -1178,7 +1178,7 @@ def cmd_update(m, args):
             target = None  # what the module offered may be older than what its check now finds: see what it comes up with
         deadline = time.monotonic() + args.wait
         m.send(request)
-        _follow_install(m, target, args.start_timeout, deadline)
+        _follow_install(m, request["rid"], args.start_timeout, deadline)
     except GmError:
         try:
             _restore_mode(m, previous)  # nothing was installed, so leave the machine as it was

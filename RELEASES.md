@@ -37,7 +37,7 @@ is still in the web UI's update settings, and the fork publishes nothing there.
 **Install by tag** (`GM_OTA_INSTALL_TAG`, `lib/OTA/src/OtaTag.h`): the WebSocket request `req:ota-start` with a `"tag"`
 installs `.../download/<tag>/<GM_OTA_DISPLAY_FIRMWARE>`, whatever its version, test builds included. It accepts only the
 two tag shapes of section 2, and only in Standby with no process, autotune or other update. A refusal is the event
-`evt:ota-refused` with the tag and the reason; a failed download is phase 5 in `evt:ota-progress`. `res:ota-settings`
+`evt:ota-refused` with the tag, the request's `rid` and the reason; a failed download is phase 5 in `evt:ota-progress`. `res:ota-settings`
 says `installTag: true`. There is no password: anyone on the Wi-Fi can send it,
 and gets only what the fork has published, older releases and test builds included.
 

@@ -324,13 +324,23 @@ void WebUIPlugin::handleOTAStart(JsonDocument &request) {
     // A request that names a tag installs that tag or nothing: it must never fall through to the latest release.
     if (!request["tag"].isNull()) {
         const String tag = request["tag"].as<String>();
+        const String rid = request["rid"] | "";
         if (!gm_ota::isInstallableTag(tag.c_str())) {
-            refuseTag(tag, "not one of the fork's release tags");
-        } else if (updating || tagRequested) {
-            refuseTag(tag, "another update is under way");
+            refuseTag(tag, rid, "not one of the fork's release tags");
+        } else if (updating || tagRequested || controller->isUpdating()) {
+            refuseTag(tag, rid, "another update is under way");
         } else {
-            updateTag = tag;
-            tagRequested = true;
+            // Reserved here, on the task that handles every WebSocket request: no mode change from one is half way through,
+            // and every later one finds the machine updating and is refused, as is the start of a process.
+            pluginManager->trigger("ota:update:start", "component", "display");
+            if (tagInstallAllowed()) {
+                updateTag = tag;
+                updateRid = rid;
+                tagRequested = true;
+            } else {
+                pluginManager->trigger("ota:update:end");
+                refuseTag(tag, rid, "the machine is not idle in Standby");
+            }
         }
         return;
     }
@@ -356,34 +366,33 @@ void WebUIPlugin::handleOTAStart(JsonDocument &request) {
 }
 
 #ifdef GM_OTA_INSTALL_TAG
-// A refusal names its tag, so that a client does not take another client's refusal for the end of its own install.
-void WebUIPlugin::refuseTag(const String &tag, const char *reason) {
+// A refusal carries its request's id, so that no other client takes it for the end of its own install.
+void WebUIPlugin::refuseTag(const String &tag, const String &rid, const char *reason) {
     ESP_LOGW("WebUIPlugin", "Not installing '%s': %s", tag.c_str(), reason);
     JsonDocument doc(&psramAllocator);
     doc["tp"] = "evt:ota-refused";
     doc["tag"] = tag;
+    doc["rid"] = rid;
     doc["reason"] = reason;
     wsHandler.broadcastJson(doc);
 }
 
+// "updating" is this install's own reservation by now, so it is not asked about.
+bool WebUIPlugin::tagInstallAllowed() const {
+    return gm_ota::installAllowed(controller->getMode() == MODE_STANDBY, controller->isActive(), controller->isAutotuning(),
+                                  false);
+}
+
 void WebUIPlugin::installRequestedTag() {
-    const String tag = updateTag;
-    const bool busy = controller->isUpdating(); // another update, the controller's at start included
-    if (!busy) {
-        // Reserve first, then check: while the machine reports updating, the web UI cannot change the mode and no process
-        // can start. The pause lets a request that passed that gate just before finish its change, so the check sees it.
-        pluginManager->trigger("ota:update:start", "component", "display");
-        delay(100);
-    }
-    if (gm_ota::installAllowed(controller->getMode() == MODE_STANDBY, controller->isActive(), controller->isAutotuning(), busy)) {
-        ESP_LOGI("WebUIPlugin", "Installing %s", tag.c_str());
-        ota->installDisplay(RELEASE_URL + "download/" + tag + "/"); // returns only when the install failed
+    // Once more, on the main task right before the write: a button, a schedule or another plugin can have changed the mode
+    // from outside the WebSocket.
+    if (tagInstallAllowed()) {
+        ESP_LOGI("WebUIPlugin", "Installing %s", updateTag.c_str());
+        ota->installDisplay(RELEASE_URL + "download/" + updateTag + "/"); // returns only when the install failed
     } else {
-        refuseTag(tag, "the machine is not idle in Standby");
+        refuseTag(updateTag, updateRid, "the machine is not idle in Standby");
     }
-    if (!busy) {
-        pluginManager->trigger("ota:update:end");
-    }
+    pluginManager->trigger("ota:update:end");
     tagRequested = false;
 }
 #endif

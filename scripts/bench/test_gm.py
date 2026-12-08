@@ -299,14 +299,15 @@ class FakeModule(gm.Machine):
             return self.status_messages()
         if message["tp"] == "req:ota-start":
             if self.install == "refused":
-                return [{"tp": "evt:ota-refused", "tag": message.get("tag"), "reason": "not idle"}]
+                return [{"tp": "evt:ota-refused", "tag": message.get("tag"), "rid": message["rid"], "reason": "not idle"}]
             if self.install == "failed":
                 return [{"tp": "evt:ota-progress", "phase": 5, "progress": 0}]
             self.pending = message.get("tag") or "v" + self.latest
             if self.install == "newer_than_offered":
                 self.pending = "v1.10.0-gaggifree3"
             if self.install == "other_refused":
-                return [{"tp": "evt:ota-refused", "tag": "v1.10.0-g0000000", "reason": "busy"},
+                # A second client asked for the same tag while this install runs.
+                return [{"tp": "evt:ota-refused", "tag": message.get("tag"), "rid": "someone-else", "reason": "busy"},
                         {"tp": "evt:ota-progress", "phase": 4, "progress": 0}]
             return [{"tp": "evt:ota-progress", "phase": 1, "progress": 50},
                     {"tp": "evt:ota-progress", "phase": 4, "progress": 0}]
@@ -324,7 +325,8 @@ class FakeModule(gm.Machine):
         self.sock.queue = [json.dumps(m) for m in self.status_messages()]
 
     def sent(self, tp):
-        return [m for m in self.sock.sent if m["tp"] == tp]
+        # Without the request id, which differs every time.
+        return [{k: v for k, v in m.items() if k != "rid"} for m in self.sock.sent if m["tp"] == tp]
 
 
 class UpdateTests(unittest.TestCase):
