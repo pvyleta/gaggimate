@@ -161,7 +161,7 @@ mark() { # address, text, then NAME=0xADDRESS for each 32-bit word to log as it 
     printf 'cpu AddHook %s "%s; a=int(self.GetRegister(0).RawValue); n=int(self.GetRegister(1).RawValue); s=%s.join([chr(x) for x in machine.SystemBus.ReadBytes(a, n)]).rstrip(); %s"\n' \
         "$LOG_APPEND" "$HOOK_TIME" "''" "$HOOK_LOG"
     # The reset flags as the reset left them, before the bootloader reads and clears them; what the bootloader handed the
-    # application in BKP18R and BKP19R, before the application reads and clears them (stm32_postmortem.cpp).
+    # application in BKP18R and BKP19R, before the application reads and clears them (gm_postmortem.cpp).
     mark "$BL_RESET" 'bootloader Reset_Handler (a reset)' RCC_CSR=0x40023874
     mark "$BL_UPDATE" 'bootloader update mode (runUpdate)'
     mark "$APP_RESET" 'slot A Reset_Handler (the bootloader started the application)' BKP18R=0x40002898 BKP19R=0x4000289C

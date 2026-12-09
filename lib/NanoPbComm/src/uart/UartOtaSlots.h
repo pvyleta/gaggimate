@@ -412,7 +412,7 @@ inline ActivateStep activateStep(const InfoAnswer &info, uint8_t slot, const Spe
     return ActivateStep::Send;
 }
 
-// SlotInfo::rejectReason, the values of gm_slots::RejectReason (ports/stm32/stm32_compat/src/gm_slots_logic.h).
+// SlotInfo::rejectReason, the values of gm_slots::RejectReason (ports/stm32/boot/src/gm_slots_logic.h).
 constexpr uint8_t REJECTED_CRASHED = 1;
 constexpr uint8_t REJECTED_NEVER_CONFIRMED = 2;
 

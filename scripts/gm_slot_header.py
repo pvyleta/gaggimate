@@ -1,6 +1,6 @@
 """SQ-02 (STM32-PORT.md section 13): the slot header (layout 1) and the image info block in Python.
 
-Mirrors ports/stm32/stm32_compat/src/gm_slots_logic.h, which is the reference. test/test_slots_logic checks the C++ side
+Mirrors ports/stm32/boot/src/gm_slots_logic.h, which is the reference. test/test_slots_logic checks the C++ side
 against the values `--selftest` prints, so a change on one side without the other fails a test.
 
 Used by scripts/stm32_slot_image.py (the PlatformIO post-build step of the slot envs) to write slot.bin: the header followed

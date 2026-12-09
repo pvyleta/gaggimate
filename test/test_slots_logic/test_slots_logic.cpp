@@ -7,8 +7,9 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "../../ports/stm32/stm32_compat/src/gm_boot_outputs.h"
-#include "../../ports/stm32/stm32_compat/src/gm_slots_logic.h"
+#include <gm_boot_outputs.h>
+#include <gm_slots_logic.cpp> // the code under test, built into this test program
+#include <gm_slots_logic.h>
 
 // GaggiuinoV3Outputs.h names its pins with STM32duino's pin names. Here each name is port * 16 + pin, the same encoding as
 // gm_boot_outputs::Pin, so the two tables can be compared. A pin added there that is not defined here stops the build.

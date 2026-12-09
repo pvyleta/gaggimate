@@ -1,4 +1,4 @@
-// The bootloader's receive state machine (ports/stm32/stm32_compat/src/gm_boot_receiver_logic.h) against a fake of the F411's
+// The bootloader's receive state machine (ports/stm32/boot/src/gm_boot_receiver_logic.h) against a fake of the F411's
 // flash, with the sector layout and its rule that programming can only clear bits. Pins the behaviour that
 // docs/fork/STM32-PORT.md 13.6 and 13.13 describe: duplicate BEGIN, resume, erase points, repeated chunk, the refusal at
 // offset 0, the checks at END, INFO from the bootloader and ACTIVATE. Also MD5 against RFC 1321's test vectors, and the
@@ -10,7 +10,8 @@
 #include <string.h>
 #include <vector>
 
-#include "../../ports/stm32/stm32_compat/src/gm_boot_receiver_logic.h"
+#include <gm_boot_receiver_logic.h>
+#include <gm_slots_logic.cpp> // the code under test, built into this test program
 
 using namespace gm_slots;
 namespace ota = gm_uart_ota;

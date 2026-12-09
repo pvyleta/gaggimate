@@ -107,27 +107,34 @@ dropped and the display's updater would sit through its retries before failing. 
 
 ## 3. What it took
 
+Since T-43 the port is three libraries in `ports/stm32/`, which only the STM32 envs add (`lib_extra_dirs`), outside `lib/`
+because the shim's `freertos/*.h` would shadow ESP-IDF's in every ESP32 env: `compat` (the shims, force-included),
+`runtime` (the controller's own code: fail-safe, task watchdog, fault traps, post-mortem, diagnostics, logs, slots) and
+`boot` (the pure slot, link and update logic that the bootloader, the slot builds and the host tests share). The table below
+lists the first files as they are named now.
+
 New files:
 
 | File | Purpose |
 |---|---|
-| `ports/stm32/stm32_compat/src/esp_compat.h` | The shim, force-included into the project's own C++ sources: `ESP_LOGx`, `xTaskCreate` with ESP byte stack depths converted to words, `xTaskCreatePinnedToCore`, `portMUX_TYPE` and `portENTER_CRITICAL(&mux)` onto `vPortEnterCritical`, `std::mutex` on a FreeRTOS mutex, an `int`-mode `attachInterrupt`, a `Wire1.begin(sda, scl, clock)` shim, `ESP.restart()`, `heap_caps_*` |
+| `ports/stm32/compat/src/esp_compat.h` | The shim, force-included into the project's own C++ sources: `ESP_LOGx`, `xTaskCreate` with ESP byte stack depths converted to words, `xTaskCreatePinnedToCore`, `portMUX_TYPE` and `portENTER_CRITICAL(&mux)` onto `vPortEnterCritical`, `std::mutex` on a FreeRTOS mutex, an `int`-mode `attachInterrupt`, a `Wire1.begin(sda, scl, clock)` shim, `ESP.restart()`, `heap_caps_*` |
 | `.../esp_timer.h`, `esp_timer.cpp` | `esp_timer_get_time()` as a 64-bit clock and one-shot timers on a `HardwareTimer` (TIM3) plus a service task. Used by `ADSAdc` |
-| `.../esp_compat.cpp` | `gm_log`, `gm_usb_try_write` (the one non-blocking way to the USB port, T-17), a discarding `_write`, `ESP`, `gm_Wire1`, and a `yield()` that sleeps one tick so `delay()` stops spinning |
+| `.../esp_compat.cpp` | A discarding `_write`, `ESP`, `gm_Wire1`, and a `yield()` that sleeps one tick so `delay()` stops spinning |
 | `.../Preferences.h` | RAM-only stand-in. Nothing persists |
 | `.../Update.h` | OTA stand-in that refuses every update |
 | `.../NoBleServerTransport.h` | A transport that is never up, in place of NimBLE |
 | `.../ExtensionIOXL9555.hpp` | The XL9555 address constants only, so `SensorLib` is not built |
-| `.../gm_failsafe.h` | Declares `gm_failsafe_stop()` and the `GM_FAULT_*` reason codes, in C, for the two headers below |
-| `.../hal_conf_extra.h` | Read by the core's HAL config: turns `Error_Handler()` and `_Error_Handler()` into calls to the fail-safe stop |
+| `ports/stm32/runtime/src/gm_usb_log.cpp` | `gm_log` with its burst backlog, and `gm_usb_try_write` (the one non-blocking way to the USB port, T-17) |
+| `ports/stm32/runtime/src/gm_failsafe.h` | Declares `gm_failsafe_stop()` and the `GM_FAULT_*` reason codes, in C, for the two headers below |
+| `ports/stm32/compat/src/hal_conf_extra.h` | Read by the core's HAL config: turns `Error_Handler()` and `_Error_Handler()` into calls to the fail-safe stop |
 | `.../STM32FreeRTOSConfig.h` | Read by STM32duino FreeRTOS in place of its default config: the defaults, plus `configASSERT` into the stop, stack-overflow check 2 and the malloc-failed hook |
-| `src/controller/stm32_failsafe.cpp` | The fail-safe stop (interrupts masked, the four outputs driven off through GPIO registers, spin without watchdog reloads) and the handlers that end in it: NMI, HardFault, MemManage, BusFault, UsageFault, the two FreeRTOS hooks, `_exit()` |
-| `.../gm_task_watchdog.h` | The task watchdog's interface: the mark slots and `gm_task_alive()`, which the control tasks call once per pass (a tick read and one 32-bit store) |
+| `ports/stm32/runtime/src/gm_failsafe.cpp` | The fail-safe stop (interrupts masked, the four outputs driven off through GPIO registers, spin without watchdog reloads) and the handlers that end in it: NMI, HardFault, MemManage, BusFault, UsageFault, the two FreeRTOS hooks, `_exit()` |
+| `ports/stm32/runtime/src/gm_task_watchdog.h` | The task watchdog's interface: the mark slots and `gm_task_alive()`, which the control tasks call once per pass (a tick read and one 32-bit store) |
 | `.../gm_task_watchdog_logic.h` | The task watchdog's rules and timeouts, pure, with host tests in `test/test_task_watchdog` |
-| `src/controller/stm32_task_watchdog.cpp` | The supervisor task (top priority, every 100 ms): reloads `IWatchdog` only while every mark is fresh, else calls the fail-safe stop |
+| `ports/stm32/runtime/src/gm_task_watchdog.cpp` | The supervisor task (top priority, every 100 ms): reloads `IWatchdog` only while every mark is fresh, else calls the fail-safe stop |
 | `.../gm_diag.h`, `.../gm_diag_logic.h` | The bring-up diagnostics' interface (ADC counters, task registry, start) and its pure parts (text builder, main-stack scan, per-second rate), with host tests in `test/test_diag_logic` (T-06) |
 | `.../gm_usb_log.h`, `.../gm_usb_log_logic.h` | The one non-blocking way to write to the USB port (`gm_usb_try_write`, T-17) and its pure room check and line framing, with host tests in `test/test_usb_log_logic` |
-| `src/controller/stm32_diag.cpp` | The diagnostics task (priority 0, not watched) and its counters (T-06, section 10) |
+| `ports/stm32/runtime/src/gm_diag.cpp` | The diagnostics task (priority 0, not watched) and its counters (T-06, section 10) |
 | `lib/GaggiMateController/src/GaggiuinoV3Outputs.h` | Heater, SSR2, pump and valve pins and on levels as compile-time constants: the one list both the config and the fail-safe use |
 | `lib/GaggiMateController/src/peripherals/ThermocoupleFilter.h` | The STM32 build's thermocouple filter step (T-19): the first valid sample is taken as it is, every later one is averaged in with upstream's weights, bit for bit; host test `test/test_thermocouple_filter` |
 | `lib/NanoPbComm/src/uart/UartOtaReceiverStm32.cpp`, `UartOtaRefusal.h` | The refusing UART OTA receiver (T-07): the file compiles to nothing outside the STM32 build, the header holds the answers and is host-tested |
@@ -194,7 +201,7 @@ filter starts (T-19).
   clocks the bus free (NXP UM10204 3.1.16), at most every 0.5 s and backing off to 16 s (`gm_i2c_recovery_logic.h`). A
   reading with no sample for 100 ms is stale: the controller reports 0 bar, holds a pump with a pressure or flow target off,
   and after 1 s stops every output and sends error 66 to the module, which clears by itself after 1 s of samples again
-  (`gm_pressure_guard_logic.h`, `src/controller/stm32_pressure_guard.cpp`). The task watchdog's ADC timeout is unchanged: a
+  (`gm_pressure_guard_logic.h`, `ports/stm32/runtime/src/gm_pressure_guard.cpp`). The task watchdog's ADC timeout is unchanged: a
   pass on a stuck bus still takes up to about 1 s before the recovery comes.
 - **Ambiguous overload: fixed by T-07.** The build used to warn, at `ADSAdc.cpp:23` and `GaggiuinoV3Check.cpp:67`, that
   `Wire1.begin(uint8_t, uint8_t, uint32_t)` was ambiguous under ISO C++ between the shim's `GmTwoWire::begin(int, int, uint32_t)`
@@ -223,12 +230,12 @@ filter starts (T-19).
   192) held its task for the milliseconds the host needs to drain it, and a host that has the port open but does not read (a paused
   terminal) held it for good, until the task watchdog stopped the controller (LEDGER L-149). **Fixed by T-17 (built, not run):**
   every write to the port, from `gm_log` and from the diagnostics, goes through one function, `gm_usb_try_write()`
-  (`ports/stm32/stm32_compat/src/esp_compat.cpp`, rule in `gm_usb_log_logic.h`, host test `test/test_usb_log_logic`). It checks
+  (`ports/stm32/runtime/src/gm_usb_log.cpp`, rule in `gm_usb_log_logic.h`, host test `test/test_usb_log_logic`). It checks
   `Serial.dtr()` and that `Serial.availableForWrite()` covers all of the line (text, CR and LF), and writes it, in one critical
   section (interrupts masked up to the kernel's ceiling, a few microseconds, the format work stays outside); with no host it does
   nothing, with no room the line is dropped and counted (`ldrop` in the `sys` record, `gm_log_dropped()`), and a task never waits.
   The queue is raised to 4 packets (`-DCDC_TRANSMIT_QUEUE_BUFFER_PACKET_NUMBER=4` in the env, 255 bytes usable, 128 B of RAM) so
-  that the longest line (192 bytes plus CR LF) fits an empty queue; a `static_assert` in `esp_compat.cpp` keeps the two in step.
+  that the longest line (192 bytes plus CR LF) fits an empty queue; a `static_assert` in `gm_usb_log.cpp` keeps the two in step.
   Disassembly: `USBSerial::write()` has exactly one caller in the whole image, `gm_usb_try_write()`, after the room check. Because
   one critical section covers the whole write, two tasks can no longer interleave bytes or corrupt the queue's write index. The
   cost: a burst of lines faster than the host drains (64 bytes per millisecond at most) is cut off after the first 255 bytes.
@@ -236,7 +243,7 @@ filter starts (T-19).
   boiler), up to about 1.4 KB, of which a reading terminal got the first 255 bytes. **Paced by T-18 (built, not run):** the `S`
   branch (`GaggiMateController::handleSerialCommand`, under `GM_PLATFORM_STM32`) opens a burst with `gm_log_burst_begin()` and
   closes it with `gm_log_burst_end()`; in between, `gm_log` puts the loop task's lines, fully formatted, into a 2,048-byte backlog
-  (`esp_compat.cpp`, pure part `gm_log_backlog_logic.h`, host test `test/test_log_backlog`) instead of the transmit queue. After
+  (`gm_usb_log.cpp`, pure part `gm_log_backlog_logic.h`, host test `test/test_log_backlog`) instead of the transmit queue. After
   every pass the loop task calls `gm_log_burst_send()` (`src/controller/main.cpp`), which queues whole lines from the backlog
   through `gm_usb_try_write()` until one does not fit, and returns; the rest goes on the next pass. So the dump takes about 7 to 9
   passes of 250 ms (3 or 4 lines per 255-byte queue), the loop task never waits, and its mark is not delayed (the burst costs it
@@ -283,7 +290,7 @@ for places that compile but behave wrongly or unsafely. I checked its headline c
 |---|---|---|
 | 1 | The 64-bit clock treated the core's backward steps (about 1 ms, with SysTick masked) as a 71.6 minute wrap. Would give `DimmedPump` an `elapsed` of about 4295 s and wind up the pressure controller | Fixed: only a jump of under half the range that lands below the last value is a wrap. CONFIRMED by the reviewer from source, not run |
 | 2 | Every timer re-arm fired the interrupt at once (update flag left set by `setOverflow`, `resume()` does not clear it), so the service task at priority 5 would spin and starve the control tasks | Fixed: clear the update flag before `resume()`. `resume()`'s own comment and code disagree, which I confirmed. The flag-set half is the reviewer's reading of the HAL, not checked |
-| 3 | The core's fault handlers blink `LED_BUILTIN` (PC13, the valve SSR here); `configASSERT` masks interrupts and spins with the outputs at their last level; the watchdog started only after setup | Fixed (T-04, 2026-12-06), built, not run: every path ends in `gm_failsafe_stop()` (`src/controller/stm32_failsafe.cpp`), which masks interrupts, drives heater, SSR2, pump and valve to their off level through the GPIO registers (`BSRR`, then push-pull and output mode, port clock enabled first) from the constants in `GaggiuinoV3Outputs.h`, and spins without feeding the watchdog. Covered: HardFault, MemManage, BusFault, UsageFault and NMI (each restarts the main stack at its top first), the core's `Error_Handler()` and `_Error_Handler()` (macros, as the build defines `NDEBUG`), a failed `configASSERT`, the FreeRTOS stack-overflow hook (check 2, newly on) and malloc-failed hook (newly on), and `_exit()`, where `abort()` ends. The map and disassembly show the vector table pointing at these handlers, the FreeRTOS library's blinking ones discarded, and 69 call sites reaching the stop (LEDGER L-142, L-143). Earlier: `LED_BUILTIN` is PB1, the watchdog starts first (since T-05 in `setup()`, before the scheduler), outputs are off at start. Unused interrupt vectors: covered by T-15 (section 6), which also records each stop for the next boot (section 11) |
+| 3 | The core's fault handlers blink `LED_BUILTIN` (PC13, the valve SSR here); `configASSERT` masks interrupts and spins with the outputs at their last level; the watchdog started only after setup | Fixed (T-04, 2026-12-06), built, not run: every path ends in `gm_failsafe_stop()` (`ports/stm32/runtime/src/gm_failsafe.cpp`), which masks interrupts, drives heater, SSR2, pump and valve to their off level through the GPIO registers (`BSRR`, then push-pull and output mode, port clock enabled first) from the constants in `GaggiuinoV3Outputs.h`, and spins without feeding the watchdog. Covered: HardFault, MemManage, BusFault, UsageFault and NMI (each restarts the main stack at its top first), the core's `Error_Handler()` and `_Error_Handler()` (macros, as the build defines `NDEBUG`), a failed `configASSERT`, the FreeRTOS stack-overflow hook (check 2, newly on) and malloc-failed hook (newly on), and `_exit()`, where `abort()` ends. The map and disassembly show the vector table pointing at these handlers, the FreeRTOS library's blinking ones discarded, and 69 call sites reaching the stop (LEDGER L-142, L-143). Earlier: `LED_BUILTIN` is PB1, the watchdog starts first (since T-05 in `setup()`, before the scheduler), outputs are off at start. Unused interrupt vectors: covered by T-15 (section 6), which also records each stop for the next boot (section 11) |
 | 4 | PA15 (heater) is JTDI with a pull-up after reset and is not configured until after the 5 s boot grace | Fixed in firmware (pins low first thing in `setup()`). Whether it ever reached the SSR depends on the PCB driver stage, which nobody has checked |
 | 5 | `if (!Serial)` sleeps 10 ms per log call (`USBSerial::operator bool` calls `delay(10)`) | Fixed: `Serial.dtr()`. CONFIRMED |
 | 6 | 1 KB receive buffer at 460800 baud is 22 ms, thinner than the 15 ms poll plus scheduling delay | Fixed: 4096 B receive, 1024 B transmit. Polling still 15 ms |
@@ -361,7 +368,7 @@ is what the code is built to log, and every threshold is DERIVED from the source
 Capture the log with a reader that never stops draining the port, so that no line is lost to a full queue (LEDGER L-149; since T-17 a
 reader that stops costs lines, not control).
 
-**It must not slow the controller** (`src/controller/stm32_diag.cpp`):
+**It must not slow the controller** (`ports/stm32/runtime/src/gm_diag.cpp`):
 
 - The task runs at priority 0, below every control task (all priority 1 or higher) and is not in the task watchdog's list. It
   runs only when no control task is ready and is preempted at once by any that becomes ready.
@@ -435,8 +442,8 @@ but the counters and maxima keep accumulating, so the first record after a termi
 
 ## 11. Fault post-mortem and reset cause (T-15)
 
-In every STM32 build (no flag). Not run on hardware. Code: `src/controller/stm32_postmortem.cpp`, the stop in
-`src/controller/stm32_failsafe.cpp`, the pure rules and the line format in `ports/stm32/stm32_compat/src/gm_postmortem_logic.h`
+In every STM32 build (no flag). Not run on hardware. Code: `ports/stm32/runtime/src/gm_postmortem.cpp`, the stop in
+`ports/stm32/runtime/src/gm_failsafe.cpp`, the pure rules and the line format in `ports/stm32/runtime/src/gm_postmortem_logic.h`
 (host test `test/test_postmortem_logic`).
 
 **What is kept, and where.** Every stop (section 7, finding 3: faults, NMI, unused vectors, `Error_Handler`, a failed
@@ -537,7 +544,7 @@ fault again; once a terminal has shown the report, press NRST to run the test ag
 
 **Unused vectors (decision: pointed at the stop).** The 32 vectors that still pointed at `Default_Handler` in the T-15 build
 (DebugMon, WWDG, PVD, TAMP_STAMP, RTC_WKUP, RTC_Alarm, FLASH, RCC, ADC, FPU, SDIO, SPI1 to SPI5, DMA1 and DMA2 streams 0 to 7) are
-strong aliases of one handler in `stm32_failsafe.cpp` that stops with `unused-vector`. Before, an interrupt enabled without a handler
+strong aliases of one handler in `gm_failsafe.cpp` that stops with `unused-vector`. Before, an interrupt enabled without a handler
 spun at interrupt level with the outputs at their last level until the watchdog reset the chip, and left no trace; now the outputs
 go off at once and the record names the vector. Checked in the build: no object or archive defined any of the 32 (nm over every
 `.o` and `.a` of the build); afterwards the vector table (`.isr_vector`, 102 entries) has no entry at `Default_Handler`, whose
@@ -564,7 +571,7 @@ it). The log still goes to USB CDC exactly as before; every line also goes to th
 `/api/controller/log` and passes `/api/controller/console` back to the serial command handler. Design, wire format and stages:
 [SQ-03](https://github.com/pvyleta/gaggimate/issues/88). Not run on hardware (stage 2).
 
-**It must not slow the controller** (`src/controller/stm32_remote_log.cpp`):
+**It must not slow the controller** (`ports/stm32/runtime/src/gm_remote_log.cpp`):
 
 - `gm_log`, the diagnostics' `write()` and the post-mortem reporter put each finished line into a 4 KB ring of whole lines
   (`gm_remote_log_append()`, `gm_remote_log_logic.h`): a copy of at most 194 bytes under BASEPRI, the same critical section as
@@ -658,7 +665,7 @@ counts as set when it is not `0xFFFFFFFF` (erased), whatever it holds, so a writ
 | `0x0C0` | 8 activation pairs (`ACTIVATE`, D8), each a new sequence number and its complement. A pair counts only if its two words match, so a torn pair is ignored | bootloader |
 | `0x100` to `0x1FF` | reserved, left erased | |
 
-The layout is defined in code by `ports/stm32/stm32_compat/src/gm_slots_logic.h`, which wins over this table.
+The layout is defined in code by `ports/stm32/boot/src/gm_slots_logic.h`, which wins over this table.
 `scripts/gm_slot_header.py` mirrors it, and `test/test_slots_logic` checks the two against each other.
 
 A slot is **valid** when all of these hold: the magic is there, the layout is 1, the header CRC matches, the size fits the slot,
@@ -892,7 +899,7 @@ which are the fork's own and which no merge touches.
   in `src/stm32_bootloader/`. `board_upload.maximum_size = 16384`, so the link fails if the bootloader outgrows sector 0. F6
   estimated 6 to 10 KB: framing, MD5 (a small public-domain implementation), UART with DMA receive, flash, the CRC unit and
   `decide()`.
-- **Shared pure headers**, host-tested. The slot header and `decide()` go in `ports/stm32/stm32_compat/src/`, for the bootloader
+- **Shared pure headers**, host-tested. The slot header and `decide()` go in `ports/stm32/boot/src/`, for the bootloader
   and the slot builds. `INFO` and `ACTIVATE` go in `lib/NanoPbComm/src/uart/` next to `UartOta.h`, because the module uses them
   too. The framing comes from `UartFraming.h` unchanged.
 - **`env:controller-stm32-blackpill-a` and `-b`** (new), each `extends = env:controller-stm32-blackpill`. Slot A sets
@@ -979,8 +986,8 @@ and SWD reads show the four outputs low. Since then the BlackPill runs bootloade
   environment it leaves the image on trial instead. It also replaces the upload's `program` command: write `slot.bin` at the
   slot's address, verify it, erase the other slot's first sector (6 for A, 1 for B), reset. It refuses any upload protocol
   but the ST-Link, because another one would write the image over the bootloader.
-- `src/controller/stm32_slots.cpp` holds the image info block `gm_image_info` and `gm_slots_poll()`, which the loop task calls
-  after each pass. At the first pass it logs one line, for example
+- `src/controller/stm32_image_info.cpp` holds the image info block `gm_image_info`, which carries the version stamp, and
+  `ports/stm32/runtime/src/gm_slots.cpp` holds `gm_slots_poll()`, which the loop task calls after each pass. At the first pass it logs one line, for example
   `slot A: image v0.0.0-g..., seq 1, on trial, 1 boots on trial (0 failed), bootloader v1` (`v0` means no bootloader was
   found). After 60 s, the first time `GaggiMateController::slotConfirmReady()` is true, it writes the confirmed word and logs
   `slot A confirmed after N s`. `slotConfirmReady()` is true when J1 is connected, a ping or control message came within 5 s,
@@ -1019,7 +1026,7 @@ Built and host-tested, **not flashed and not run** (T-31 (#123), LEDGER L-169). 
 module's choice (`planUpdate()`). The `INFO` answer is 198 B: the 6 B response (`[0x85][OK][layout 1]`), then who answers,
 the running slot, the free slot, the bootloader's version, and per slot its flags (valid, confirmed, rejected), reject reason,
 boot words, failures, sequence number, size, MD5 and the whole 64 B version field. 13.6 estimated about 130 B with a shorter
-version. `ports/stm32/stm32_compat/src/gm_slots_ota.h` turns a slot header into that answer for both ends.
+version. `ports/stm32/boot/src/gm_slots_ota.h` turns a slot header into that answer for both ends.
 
 **Bootloader v2** (`BL_VERSION` 2; v1 was stage 1):
 
@@ -1042,7 +1049,7 @@ version. `ports/stm32/stm32_compat/src/gm_slots_ota.h` turns a slot header into 
 - 8,100 B of sector 0 (49 %); the linker's RAM line says 13,552 B including the copy to SRAM.
 
 **Slot builds** (`GM_STM32_SLOTS`): `UartOtaReceiverStm32.cpp` answers on the comms task. `INFO` comes from both headers,
-each checked as the bootloader checks it, with the CRC unit (`gm_slots_info()` in `stm32_slots.cpp`). `BEGIN` and
+each checked as the bootloader checks it, with the CRC unit (`gm_slots_info()` in `gm_slots.cpp`). `BEGIN` and
 `ACTIVATE` call `gm_slots_prepare_update()` in `main.cpp`, that is `GaggiMateController::slotEnterUpdate()`. It is idle when
 the pump power is 0, the valve is closed, no heater has a setpoint and no autotune runs, and then it calls `stopOutputs()`.
 Then `gm_slots_enter_bootloader()` masks interrupts, writes BKP17R "enter update" and resets, with no answer. If not idle,
@@ -1143,7 +1150,7 @@ link flapped again every 4 to 5 s, which supports the floating-PA2 explanation (
   log `slot B runs ..., confirmed`; the PC slept about two minutes later, and the same situation (module started while the
   bootloader waited) logged it correctly in the no-valid-slot case. Not reproduced.
 - **The T-12 test fault fires once.** It skips the fault when the boot finds a post-mortem record, so a trial crashed once
-  and then confirmed. `-DGM_STM32_TEST_FAULT_EVERY_BOOT` (test builds only, `stm32_postmortem.cpp`) faults at every boot.
+  and then confirmed. `-DGM_STM32_TEST_FAULT_EVERY_BOOT` (test builds only, `gm_postmortem.cpp`) faults at every boot.
 
 **Not staged, so not verified on the board:** a power cut during the confirm word, a boot word, the rejected word or an
 activation pair (microsecond windows; host tests cover torn words); a bad image refused at the first `DATA` or at `END` (MD5,
@@ -1315,7 +1322,7 @@ nothing on this chip, and the firmware ran on with bad data and the outputs as t
   nothing looked at all.
 - A corrupted function pointer into RAM ran whatever lay there.
 
-**What.** `src/controller/stm32_fault_traps.cpp`, `ports/stm32/stm32_compat/src/gm_fault_traps.h` and the pure parts in
+**What.** `ports/stm32/runtime/src/gm_fault_traps.cpp`, `ports/stm32/runtime/src/gm_fault_traps.h` and the pure parts in
 `gm_fault_traps_logic.h` (host test `test/test_fault_traps_logic`). In every STM32 build, no flag; `setup()` calls
 `gm_fault_traps_enable()` right after `gm_postmortem_boot()`, before anything else can fault. Not in the bootloader.
 
@@ -1505,7 +1512,7 @@ T-77 (#169).
 - If the edges stop while the gate is high and mains still reaches the triac (OK1 or one of its resistors failed, an open
   joint on PA0), every stop leaves the pin high: `DimmedPump::setPower(0)` from Standby or the end of a shot,
   `stopOutputs()` (the 20 s link-loss stop, the start of an update) and `thermalRunawayShutdown()` each only store level 0 for
-  an edge that never comes. Only the fail-safe stop and a reset write the pin directly (`stm32_failsafe.cpp`), and no task
+  an edge that never comes. Only the fail-safe stop and a reset write the pin directly (`gm_failsafe.cpp`), and no task
   stalls, so the task watchdog does not fire.
 - Gaggiuino's PSM (`banoz/PSM.Library`, branch `feature/timer` at `8a920d6`, which `gg-legacy`'s `platformio.ini` uses)
   restarted a hardware timer (TIM9, interrupt priority 0) at every edge and forced the gate low when it ran out: 6 ms at
@@ -1525,8 +1532,8 @@ T-77 (#169).
 uncontrolled gate to 27 ms, at most two strokes of the vibratory pump, where there was no bound before. It shortens no pulse,
 so the triac's latching current does not come into it.
 
-**How it works.** The rules are a pure header with host tests, `ports/stm32/stm32_compat/src/gm_zero_cross_logic.h`;
-`src/controller/stm32_zero_cross.cpp` runs them, and `gm_zero_cross.h` is the interface. STM32 builds only
+**How it works.** The rules are a pure header with host tests, `ports/stm32/runtime/src/gm_zero_cross_logic.h`;
+`ports/stm32/runtime/src/gm_zero_cross.cpp` runs them, and `gm_zero_cross.h` is the interface. STM32 builds only
 (`GM_PLATFORM_STM32`).
 
 - **Edge.** `onPSMInterrupt()`, defined strong here (PSM's own is weak and empty), runs at every edge PSM accepts, after its

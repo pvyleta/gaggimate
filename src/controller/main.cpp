@@ -49,7 +49,7 @@ static void controllerTask(void *) {
 
 void setup() {
     // Outputs off before anything else. After reset these pins float (PA15 is JTDI with a pull-up), and the controller does
-    // not configure them until the end of its 5 s boot grace. The fault paths drive the same list (stm32_failsafe.cpp).
+    // not configure them until the end of its 5 s boot grace. The fault paths drive the same list (gm_failsafe.cpp).
     for (const GaggiuinoV3Output &out : GAGGIUINO_V3_OUTPUTS) {
         digitalWrite(out.pin, out.onLevel ? LOW : HIGH);
         pinMode(out.pin, OUTPUT);

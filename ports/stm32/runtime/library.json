@@ -1,0 +1,10 @@
+{
+  "name": "stm32_runtime",
+  "version": "0.0.1",
+  "description": "The STM32 controller's own runtime: fail-safe, task watchdog, fault traps, post-mortem, diagnostics, logs and slots",
+  "frameworks": "arduino",
+  "platforms": "ststm32",
+  "build": {
+    "libArchive": false
+  }
+}
