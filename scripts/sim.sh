@@ -264,10 +264,17 @@ sync_src() {
     [[ "$SRC" != "$ROOT" ]] || return 0
     command -v rsync >/dev/null || die "rsync is missing: scripts/sim.sh setup"
     mkdir -p "$SRC"
-    local rc=0
-    rsync -a --delete "${SRC_EXCLUDES[@]}" "$ROOT/" "$SRC/" || rc=$?
-    # 24: a file vanished while it was being copied, such as an editor's temporary file. What is left is complete.
-    [[ $rc == 0 || $rc == 24 ]] || die "could not copy the checkout to $SRC (rsync exit $rc)"
+    # --modify-window=-1 compares modification times to the nanosecond: by default rsync compares whole seconds, and
+    # would skip an edit that kept the file's size within the second of the last copy.
+    local rc try
+    for try in 1 2 3; do
+        rc=0
+        rsync -a --delete --modify-window=-1 "${SRC_EXCLUDES[@]}" "$ROOT/" "$SRC/" || rc=$?
+        # 24: a file vanished while it was being copied, such as an editor's temporary file. Its old copy may then
+        # still be in $SRC, so copy again rather than compile it.
+        [[ $rc == 24 ]] || break
+    done
+    [[ $rc == 0 ]] || die "could not copy the checkout to $SRC (rsync exit $rc after $try tries)"
 }
 
 # Runs a command line in Git Bash on Windows, from this checkout.
@@ -296,8 +303,22 @@ create_generated_sources() {
     [[ -f "$SRC/src/version.h" ]] || printf '#pragma once\n' >"$SRC/src/version.h"
 }
 
+# One build of a checkout at a time: a second one would re-copy and delete files under the first one's compiler, and
+# both write the same PlatformIO workspace. File descriptor 8 holds the lock, apart from the simulator's 9; the kernel
+# drops it if the build dies.
 do_build() {
     [[ -x "$PIO" ]] || die "not set up yet: scripts/sim.sh setup"
+    mkdir -p "$WORKSPACE"
+    exec 8>>"$WORKSPACE/build.lock"
+    if ! flock -n 8; then
+        say "waiting for this checkout's other build to finish"
+        flock 8
+    fi
+    build_locked
+    exec 8>&- # closed, so that the simulator started next does not keep it
+}
+
+build_locked() {
     sync_src
     if webui_stale; then
         do_webui
