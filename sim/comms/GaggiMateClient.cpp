@@ -67,8 +67,7 @@ void GaggiMateClient::loopSwitches() {
         _switchReportDue = false;
         for (uint8_t i = 0; i < SWITCH_COUNT; i++) {
             _switchChanged[i] = false;
-            if (!_switchReported[i])
-                _buttonCb(i, _switch[i]);
+            _buttonCb(i, _switch[i]);
         }
         return;
     }
@@ -114,8 +113,6 @@ void GaggiMateClient::loop() {
         _mock.begin();
         _switchReportDue = true;
         _switchReportAt = millis() + SWITCH_REPORT_DELAY_MS;
-        for (bool &reported : _switchReported)
-            reported = false;
     }
     loopSwitches();
     if (_autotunePending && (int32_t)(millis() - _autotuneDueMs) >= 0) {

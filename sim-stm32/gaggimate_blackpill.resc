@@ -1,5 +1,5 @@
 :name: GaggiMate BlackPill (SQ-07 BlackPill sim)
-:description: The real bootloader and a slot A controller image on a simulated STM32F411CE, with the boot check's two sensors.
+:description: The real bootloader and a slot A controller image on a simulated STM32F411CE, with the boot check's two sensors and the machine around them.
 
 # Set before including this script (run.sh does it, in the setup.resc it writes):
 #   $repl     the platform file (blackpill_f411ce.repl)
@@ -7,6 +7,7 @@
 #   $slot     env:controller-stm32-blackpill-a's slot.bin (header + image), written at 0x08004000 (slot A)
 #   $bootelf  and $appelf: the two ELFs, for symbol names in the log only
 #   $sensors  gaggiuino_v3_sensors.repl
+#   $plant    gaggiuino_v3_plant.repl
 #   $svd      a local copy of Renode's STM32F40x SVD (run.sh downloads it once)
 # and every C# model in models/ included (compiled) first, as run.sh does.
 
@@ -15,6 +16,7 @@ mach create "blackpill"
 machine LoadPlatformDescription $repl
 sysbus ApplySVD $svd
 machine LoadPlatformDescription $sensors
+machine LoadPlatformDescription $plant
 
 # Virtual time follows the instruction count, about one instruction per clock: the RCC model (models/GaggiF411Rcc.cs) sets
 # the CPU's rate to HCLK on every clock change, 16 MIPS out of reset, 25 in the bootloader's update mode, 96 in the application.
