@@ -203,7 +203,7 @@ void test_slot_state_counts_boots_and_failures() {
 void test_vector_table_fits() {
     const uint32_t start = vectorTableAddress(SLOT_A);
     TEST_ASSERT_TRUE(vectorTableFits(SLOT_A, 1000, 0x20020000u, (start + 0x1C4) | 1));
-    TEST_ASSERT_FALSE(vectorTableFits(SLOT_A, 1000, 0x20020000u, start + 0x1C4)); // not Thumb
+    TEST_ASSERT_FALSE(vectorTableFits(SLOT_A, 1000, 0x20020000u, start + 0x1C4));       // not Thumb
     TEST_ASSERT_FALSE(vectorTableFits(SLOT_A, 1000, 0x20020004u, (start + 0x1C4) | 1)); // stack past SRAM
     TEST_ASSERT_FALSE(vectorTableFits(SLOT_A, 1000, 0x20000000u, (start + 0x1C4) | 1)); // empty stack
     TEST_ASSERT_FALSE(vectorTableFits(SLOT_A, 1000, ERASED, ERASED));                   // erased flash

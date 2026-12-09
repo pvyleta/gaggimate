@@ -198,8 +198,7 @@ void WebUIPlugin::setupServer() {
 #ifdef GM_REMOTE_LOG
     // The controller's log and serial console, over J1 (ControllerLog). Not part of the web UI.
     server.on("/api/controller/log", HTTP_GET, [this](AsyncWebServerRequest *request) { handleControllerLog(request); });
-    server.on("/api/controller/console", HTTP_POST,
-              [this](AsyncWebServerRequest *request) { handleControllerConsole(request); });
+    server.on("/api/controller/console", HTTP_POST, [this](AsyncWebServerRequest *request) { handleControllerConsole(request); });
 #endif
     server.on("/api/scales/list", [this](AsyncWebServerRequest *request) { handleBLEScaleList(request); });
     server.on("/api/scales/connect", [this](AsyncWebServerRequest *request) { handleBLEScaleConnect(request); });

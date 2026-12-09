@@ -22,8 +22,8 @@ static_assert(sizeof(BUILD_GIT_VERSION) <= gs::VERSION_BYTES, "the version stamp
 // 13.3. Found by scanning the image for its magic, so it can sit anywhere 16 B aligned. gm_slots_poll() refers to it, which
 // keeps --gc-sections from dropping it; scripts/stm32_slot_image.py fails the build if it is missing.
 extern "C" __attribute__((used, aligned(16))) const gs::ImageInfo gm_image_info = {
-    gs::IMAGE_INFO_MAGIC, ~gs::IMAGE_INFO_MAGIC, gs::IMAGE_INFO_VERSION, GM_STM32_SLOT, static_cast<uint8_t>(gs::LAYOUT),
-    0,                    0,                     BUILD_GIT_VERSION};
+    gs::IMAGE_INFO_MAGIC, ~gs::IMAGE_INFO_MAGIC, gs::IMAGE_INFO_VERSION, GM_STM32_SLOT, static_cast<uint8_t>(gs::LAYOUT), 0, 0,
+    BUILD_GIT_VERSION};
 
 namespace {
 
@@ -94,8 +94,8 @@ bool report() {
     const uint32_t *blInfo = reinterpret_cast<const uint32_t *>(gs::BL_INFO_ADDRESS);
     const bool bootloader = blInfo[0] == gs::BL_INFO_MAGIC && blInfo[2] == ~gs::BL_INFO_MAGIC;
     if (check != gs::HeaderCheck::Ok) {
-        gm_log('W', "slots", "slot %c: image %s, header %s, bootloader %s: nothing to confirm", SLOT_NAME,
-               gm_image_info.version, checkName(check), bootloader ? "found" : "missing");
+        gm_log('W', "slots", "slot %c: image %s, header %s, bootloader %s: nothing to confirm", SLOT_NAME, gm_image_info.version,
+               checkName(check), bootloader ? "found" : "missing");
         return false;
     }
     const gs::SlotState state = gs::slotState(header, true);

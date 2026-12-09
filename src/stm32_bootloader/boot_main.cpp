@@ -38,8 +38,8 @@ static_assert(RESET_FLAGS == (RCC_CSR_BORRSTF | RCC_CSR_PINRSTF | RCC_CSR_PORRST
               "gm_slots::RESET_FLAGS are not RCC_CSR's reset flags");
 
 // The bootloader info words at the end of sector 0 (gm_slots::BL_INFO_ADDRESS, bootloader.ld).
-extern "C" __attribute__((section(".bl_info"), used)) const uint32_t g_bootloader_info[4] = {BL_INFO_MAGIC, BL_VERSION,
-                                                                                            ~BL_INFO_MAGIC, 0u};
+extern "C" __attribute__((section(".bl_info"), used))
+const uint32_t g_bootloader_info[4] = {BL_INFO_MAGIC, BL_VERSION, ~BL_INFO_MAGIC, 0u};
 
 namespace {
 

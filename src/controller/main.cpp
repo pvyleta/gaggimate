@@ -54,7 +54,7 @@ void setup() {
     }
     gm_postmortem_boot();    // takes and clears the reset flags and the last stop's record before anything can stop again
     gm_fault_traps_enable(); // null pointers, division by zero, code in RAM and stack overflows fault from here on
-    Serial.begin(115200); // USB CDC on the BlackPill's USB-C port
+    Serial.begin(115200);    // USB CDC on the BlackPill's USB-C port
     xTaskCreate(controllerTask, "loop", 8192, nullptr, 1, nullptr);
     gm_task_watchdog_start(); // starts IWatchdog; from here on only the supervisor task reloads it
     gm_postmortem_start();    // low-priority task that reports the reset cause and the last stop when a terminal opens

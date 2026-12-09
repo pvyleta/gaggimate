@@ -113,7 +113,7 @@ void begin(Line &line, const char *record) {
 // and the write happen under one critical section in gm_usb_try_write(), shared with gm_log, so that no other task can take the
 // room in between and the write never reaches USBSerial's spin loop. This only adds the retries a low-priority task can afford:
 // with no room it sleeps kRetryTicks and tries again, up to kWriteAttempts times, then counts the line in drop=.
-void write(Line &line) {
+void write(const Line &line) {
     size_t length = line.size();
     lineBuffer[length++] = '\r';
     lineBuffer[length++] = '\n';

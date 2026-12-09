@@ -157,10 +157,10 @@ void uartFlush() {
 // ---- The link and the receiver --------------------------------------------------------------------------------------------
 
 struct DeviceFlash;
-gl::Link *g_link;
-gm_boot_receiver::Receiver<DeviceFlash> *g_receiver;
+// Static storage, so the DeviceFlash calls into poll() reach it without a pointer to a local.
+gl::Link g_link;
 
-void poll(bool busy);
+void poll(gm_boot_receiver::Receiver<DeviceFlash> *receiver);
 
 void unlockFlash() {
     while ((FLASH->SR & FLASH_SR_BSY) != 0u) {
@@ -183,7 +183,7 @@ struct DeviceFlash {
         FLASH->CR |= FLASH_CR_STRT;
         __DSB();
         while ((FLASH->SR & FLASH_SR_BSY) != 0u)
-            poll(true);
+            poll(nullptr);
         const uint32_t errors = FLASH->SR & FLASH_ERRORS;
         FLASH->CR &= ~(FLASH_CR_SER | FLASH_CR_SNB);
         FLASH->CR |= FLASH_CR_LOCK;
@@ -221,7 +221,7 @@ struct DeviceFlash {
 
     uint32_t imageCrc(uint32_t address, uint32_t size) { return boot::flashCrc(address, size); }
 
-    void service() { poll(true); }
+    void service() { poll(nullptr); }
 };
 
 void sendFrame(const uint8_t *data, size_t length) {
@@ -231,31 +231,32 @@ void sendFrame(const uint8_t *data, size_t length) {
 
 void sendKeepalive(uint8_t flags) {
     uint8_t frame[8];
-    uartWrite(frame, gl::encodeKeepalive(flags, frame, sizeof(frame)));
+    const size_t length = gl::encodeKeepalive(flags, frame, sizeof(frame));
+    uartWrite(frame, length);
 }
 
-// Drains what the DMA received and answers the requests in it. While `busy` (an erase or a check under way) a request is
-// dropped: the sender retransmits after 1.5 s and gets the answer to its first copy meanwhile (13.6 step 3). Each request is
-// copied out of the link's buffer first, because the receiver keeps the link alive (poll(true)) while it works.
-void poll(bool busy) {
+// Drains what the DMA received and answers the requests in it. Without a `receiver` (an erase or a check under way) a request
+// is dropped: the sender retransmits after 1.5 s and gets the answer to its first copy meanwhile (13.6 step 3). Each request is
+// copied out of the link's buffer first, because the receiver keeps the link alive (poll(nullptr)) while it works.
+void poll(gm_boot_receiver::Receiver<DeviceFlash> *receiver) {
     boot::watchdogReload();
     uint32_t now = milliseconds();
     for (int byte = uartRead(); byte >= 0; byte = uartRead()) {
-        if (!g_link->receive(static_cast<uint8_t>(byte), now) || busy)
+        if (!g_link.receive(static_cast<uint8_t>(byte), now) || receiver == nullptr)
             continue;
-        const size_t length = g_link->payloadLength();
+        const size_t length = g_link.payloadLength();
         if (length > sizeof(g_request))
             continue;
         for (size_t i = 0; i < length; ++i)
-            g_request[i] = g_link->payload()[i];
+            g_request[i] = g_link.payload()[i];
         g_lastRequestMs = now;
-        const size_t answer = g_receiver->handle(g_request, length, g_answer, sizeof(g_answer));
+        const size_t answer = receiver->handle(g_request, length, g_answer, sizeof(g_answer));
         if (answer > 0)
             sendFrame(g_answer, answer);
         now = milliseconds();
     }
     uint8_t flags = 0;
-    if (g_link->keepaliveDue(now, flags))
+    if (g_link.keepaliveDue(now, flags))
         sendKeepalive(flags);
 }
 
@@ -267,18 +268,15 @@ void boot::runUpdate(const SlotState states[SLOT_COUNT]) {
     startUart();
 
     DeviceFlash flash;
-    gl::Link link;
-    link.begin(milliseconds());
+    g_link.begin(milliseconds());
     gm_boot_receiver::Receiver<DeviceFlash> receiver(flash, states, BL_VERSION);
-    g_link = &link;
-    g_receiver = &receiver;
 
     const bool canLeave = decide(states, MODE_NONE, 0).action == Action::Start;
     g_lastRequestMs = milliseconds();
     bool leaving = false;
     uint32_t leaveAt = 0;
     for (;;) {
-        poll(false);
+        poll(&receiver);
         const uint32_t now = milliseconds();
         if (!leaving && receiver.after() == gm_boot_receiver::After::Reset) {
             leaving = true;
