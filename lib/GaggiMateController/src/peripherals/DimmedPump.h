@@ -5,6 +5,9 @@
 #include "PressureSensor.h"
 #include "Pump.h"
 #include <Arduino.h>
+#ifdef GM_PLATFORM_STM32
+#include <gm_zero_cross.h> // T-71: the zero-cross watchdog sees the PSM level, and an off command cuts the gate at once
+#endif
 
 class DimmedPump : public Pump {
   public:
@@ -49,7 +52,11 @@ class DimmedPump : public Pump {
   private:
     uint8_t _ssr_pin;
     uint8_t _sense_pin;
+#ifdef GM_PLATFORM_STM32
+    zero_cross::WatchedPsm _psm;
+#else
     PSM _psm;
+#endif
     PressureSensor *_pressureSensor;
     const PressureControlRate _controlRate;
     PressureController _pressureController;

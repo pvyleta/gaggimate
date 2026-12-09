@@ -67,6 +67,10 @@ void DimmedPump::setPower(float setpoint) {
         _currentFlow = 0.0f;
     }
     _psm.set(static_cast<int>(_binaryMode ? (_power > 0 ? 100.0f : 0.0f) : _power));
+#ifdef GM_PLATFORM_STM32
+    // T-71: PSM would drive the gate low only at the next zero-cross edge, which may never come.
+    _psm.cutGateIfOff();
+#endif
 }
 
 float DimmedPump::getCoffeeVolume() { return _pressureController.getCoffeeOutputEstimate(); }

@@ -893,9 +893,11 @@ void GaggiMateController::holdRunawayLatch() {
     const float pumpPower = pump != nullptr && pump->getPumpPowerPtr() != nullptr ? *pump->getPumpPowerPtr() : 0.0f;
     outputs.waterOn = pumpPower > 0.0f || (valve != nullptr && valve->getState()) || (refill != nullptr && refill->getState()) ||
                       (aux != nullptr && aux->getState());
-    if (!heater_rise_guard::outputsBackOnWhileLatched(errorState == ERROR_CODE_RUNAWAY, outputs))
+    // The zero-cross fault (T-71) latches the same way and is refused the same way, so it is held the same way.
+    const bool latched = errorState == ERROR_CODE_RUNAWAY || errorState == ERROR_CODE_ZERO_CROSS;
+    if (!heater_rise_guard::outputsBackOnWhileLatched(latched, outputs))
         return;
-    ESP_LOGE(LOG_TAG, "Output back on while the temperature error is latched: stopping heater, pump and valve again");
+    ESP_LOGE(LOG_TAG, "Output back on while a latched error stands: stopping heater, pump and valve again");
     stopOutputs();
 }
 #endif
@@ -934,5 +936,18 @@ void GaggiMateController::checkPressureReading() {
                  static_cast<unsigned long>(pressure_guard::CLEAR_MS), ERROR_CODE_PRESSURE_SENSOR);
     }
     _comms.sendError(static_cast<int>(to));
+}
+
+// T-71 (STM32-PORT.md section 16). At the end of the file for the same reason as slotEnterUpdate(). Latched like the thermal
+// fault, and for the same reason: on this board the controller runs from the same mains as the zero-cross detector, so edges
+// that stop while the controller runs mean a failed detector, or a mains break shorter than the power supply's hold-up; either
+// way the pump can no longer be timed. A fault already latched stays the one reported.
+void GaggiMateController::zeroCrossShutdown() {
+    stopOutputs();
+    if (errorState == ERROR_CODE_RUNAWAY || errorState == ERROR_CODE_ZERO_CROSS)
+        return;
+    ESP_LOGE(LOG_TAG, "Zero-cross lost with the pump on: heater, pump and valve off until a restart");
+    errorState = ERROR_CODE_ZERO_CROSS;
+    _comms.sendError(ERROR_CODE_ZERO_CROSS);
 }
 #endif
