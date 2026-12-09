@@ -3,6 +3,7 @@
 
 #ifdef GM_CONTROLLER_SLOTS
 
+#include <Preferences.h>
 #include <algorithm>
 #include <cstdarg>
 #include <cstdio>
@@ -21,6 +22,8 @@ using namespace gm_uart_ota;
 namespace {
 
 constexpr const char *LOG_TAG = "ControllerSlots";
+// T-76: where the module keeps a slot whose activations are used up (SpentSlot), across its restarts.
+constexpr const char *PREFS_NAMESPACE = "ctrlslots";
 
 char slotName(uint8_t slot) { return slot < SLOT_COUNT ? static_cast<char>('A' + slot) : '-'; }
 
@@ -271,13 +274,33 @@ void ControllerSlots::run() {
     for (uint8_t slot = 0; slot < SLOT_COUNT; ++slot)
         memcpy(bundled[slot], CONTROLLER_IMAGES[slot].md5, MD5_LEN);
 
+    loadSpent();
+
     InfoAnswer state;
     Plan plan;
     bool reverted = false; // at most one switch back per start
-    while (nextPlan(bundled, state, plan)) {
+    uint8_t busyRefusals = 0;
+    while (nextPlan(bundled, state, plan, busyRefusals > 0)) {
         if (plan.kind == PlanKind::Revert && reverted) {
             note("slot %c still holds the only confirmed build after the switch back: nothing sent", slotName(plan.slot));
             return;
+        }
+        ActivateStep step = ActivateStep::Activate;
+        if (plan.kind == PlanKind::Activate) {
+            // T-76: an earlier start found this slot's activations used up. Ask nothing the controller would refuse.
+            step = activateStep(state, plan.slot, _spent);
+            if (step == ActivateStep::Stop) {
+                note("slot %c: no activation left, and sending this build into it failed at an earlier start: not tried again "
+                     "until the module carries another build",
+                     slotName(plan.slot));
+                return;
+            }
+            if (step == ActivateStep::Wait) {
+                note("slot %c holds this build with no activation left, and slot %c runs on trial: nothing sent until the trial "
+                     "has confirmed itself",
+                     slotName(plan.slot), slotName(static_cast<uint8_t>(1 - plan.slot)));
+                return;
+            }
         }
         // Not while the module installs an image of its own: that ends in a restart, or releases the claim. Plan again then.
         if (!UpdateClaim::take()) {
@@ -289,35 +312,66 @@ void ControllerSlots::run() {
         // As upstream's update: the module shows "updating" and starts no process meanwhile (Controller::isReady()).
         PluginManager *plugins = _controller->getPluginManager();
         plugins->trigger("ota:update:start", "component", "controller");
-        if (plan.kind == PlanKind::Revert) {
-            reverted = revert(plan.slot, state.slots[plan.slot]);
-            plugins->trigger("ota:update:end");
-            UpdateClaim::release();
-            if (!reverted)
-                return;
-            continue; // the confirmed build runs: plan again, and the trial's slot is now the free one
-        }
-        if (plan.kind == PlanKind::Activate) {
-            note("slot %c already holds this build, confirmed: switching to it with no transfer (D8)", slotName(plan.slot));
-            activate(plan.slot, CONTROLLER_IMAGES[plan.slot].md5);
-        } else {
-            send(plan.slot);
-        }
+        Outcome outcome;
+        if (plan.kind == PlanKind::Revert)
+            outcome = revert(plan.slot, state);
+        else if (plan.kind == PlanKind::Activate)
+            outcome = activateOrSend(plan.slot, state, step);
+        else
+            outcome = send(plan.slot, state.who);
         plugins->trigger("ota:update:end");
         UpdateClaim::release();
+        if (outcome == Outcome::Busy) {
+            if (!afterBusy(busyRefusals))
+                return;
+            continue; // plan again: the controller, or the machine's mode, may have changed meanwhile
+        }
+        if (plan.kind == PlanKind::Revert) {
+            if (outcome != Outcome::Done)
+                return;
+            reverted = true;
+            continue; // the confirmed build runs: plan again, and the trial's slot is now the free one
+        }
         followUp(plan.slot); // also after a failure: an END whose answer was lost may still have installed the image
         return;
     }
 }
 
+// T-76: the application refused because the machine was not idle. Nothing was reset, and the controller still runs. With a
+// protocol mismatch the module cannot see the machine, so it asks again after a growing wait, long enough to cover the
+// controller's link-loss stop. False once the tries are used up.
+bool ControllerSlots::afterBusy(uint8_t &refusals) {
+    _phase = Phase::Checking; // no reset: a held startup mode waits only up to its limit again (StartupModeHold::LIMIT_MS)
+    const uint32_t wait = busyRetryDelayMs(++refusals);
+    if (wait == 0) {
+        note("the controller was still busy after %u tries: nothing sent until the module's next start", refusals);
+        return false;
+    }
+    note("the controller is busy: asking again in %lu s", static_cast<unsigned long>(wait / 1000));
+    vTaskDelay(pdMS_TO_TICKS(wait));
+    // The link-loss stop mutes the controller's link for 2 s (UartTransport::disconnect()): let it come back first.
+    for (int i = 0; i < 20 && !_uart->isConnected(); ++i)
+        vTaskDelay(pdMS_TO_TICKS(500));
+    return true;
+}
+
 // INFO and planUpdate(), after waiting for Standby if the application has to act. False if there is nothing to send.
-bool ControllerSlots::nextPlan(const uint8_t bundled[SLOT_COUNT][MD5_LEN], InfoAnswer &state, Plan &plan) {
+// `retry`: a try again after a busy refusal.
+bool ControllerSlots::nextPlan(const uint8_t bundled[SLOT_COUNT][MD5_LEN], InfoAnswer &state, Plan &plan, bool retry) {
     bool waited = false;
     for (;;) {
         if (!info(state)) {
-            note("no answer to INFO: this controller cannot be updated over J1 (no slot build with a stage 2 receiver); "
-                 "nothing sent");
+            if (retry)
+                note("no answer to INFO after the busy refusal: nothing sent until the module's next start");
+            else
+                note("no answer to INFO: this controller cannot be updated over J1 (no slot build with a stage 2 receiver); "
+                     "nothing sent");
             return false;
+        }
+        if (_spent.known && !keepSpent(_spent, state, bundled)) {
+            note("slot %c was written since its activations ran out, or this module carries another build: forgotten (T-76)",
+                 slotName(_spent.slot));
+            forgetSpent();
         }
         plan = planUpdate(state, bundled);
         char running[9] = "-";
@@ -353,43 +407,130 @@ bool ControllerSlots::nextPlan(const uint8_t bundled[SLOT_COUNT][MD5_LEN], InfoA
 // PlanKind::Revert: the current build runs on trial and the free slot holds another build, the only confirmed one. A transfer
 // would erase it before the new build had proved itself, and a bootloader before v3 lets it. So switch back to it with no
 // transfer and wait for its application; the trial's slot is then the free one.
-bool ControllerSlots::revert(uint8_t slot, const SlotInfo &target) {
+ControllerSlots::Outcome ControllerSlots::revert(uint8_t slot, const InfoAnswer &state) {
+    const SlotInfo &target = state.slots[slot];
     note("slot %c runs on trial and slot %c holds the only confirmed build (%s): switching back to it first, so that the "
          "update never erases it",
          slotName(static_cast<uint8_t>(1 - slot)), slotName(slot), target.version);
-    if (!activate(slot, target.md5))
-        return false;
+    const Outcome switched = activate(slot, target.md5, state.who);
+    if (switched == Outcome::Busy)
+        return Outcome::Busy;
+    if (switched != Outcome::Done)
+        return Outcome::Failed;
     const unsigned long started = millis();
     while (millis() - started < FOLLOW_UP_MS) {
         vTaskDelay(pdMS_TO_TICKS(RESTART_POLL_MS));
-        InfoAnswer state;
-        if (!info(state) || state.who != WHO_APPLICATION)
+        InfoAnswer now;
+        if (!info(now) || now.who != WHO_APPLICATION)
             continue; // restarting, or the bootloader is busy
-        if (state.running == slot)
-            return true;
-        note("slot %c runs after the switch back, not slot %c: nothing sent", slotName(state.running), slotName(slot));
-        return false;
+        if (now.running == slot)
+            return Outcome::Done;
+        note("slot %c runs after the switch back, not slot %c: nothing sent", slotName(now.running), slotName(slot));
+        return Outcome::Failed;
     }
     note("no application answered within %lu minutes of the switch back: nothing sent", FOLLOW_UP_MS / 60000);
-    return false;
+    return Outcome::Failed;
 }
 
-bool ControllerSlots::activate(uint8_t slot, const uint8_t md5[MD5_LEN]) {
+// `who` answered the INFO before it: only an application refuses as busy (refusalOf()).
+ControllerSlots::Outcome ControllerSlots::activate(uint8_t slot, const uint8_t md5[MD5_LEN], uint8_t who) {
     uint8_t request[ACTIVATE_LEN];
     encodeActivate(slot, md5, request);
     Answer answer{};
     // The application resets into the bootloader without an answer; the bootloader answers the retransmit.
     if (!transact(request, sizeof(request), RESPONSE_TIMEOUT_MS, ATTEMPTS, answer)) {
         note("no answer to ACTIVATE");
-        return false;
+        return Outcome::Failed;
     }
     if (status(answer.data) != STATUS_OK) {
-        note("ACTIVATE refused: %s, reason %lu", statusName(status(answer.data)), static_cast<unsigned long>(value(answer.data)));
-        return false;
+        const Refusal refusal = refusalOf(answer.data, who);
+        note("ACTIVATE refused: %s, reason %lu%s", statusName(status(answer.data)),
+             static_cast<unsigned long>(value(answer.data)),
+             refusal == Refusal::Busy               ? " (machine not idle)"
+             : refusal == Refusal::NoActivationLeft ? " (no activation left)"
+                                                    : "");
+        if (refusal == Refusal::Busy)
+            return Outcome::Busy;
+        return refusal == Refusal::NoActivationLeft ? Outcome::NoActivationLeft : Outcome::Failed;
     }
     note("slot %c activated (sequence %lu); the controller restarts into it", slotName(slot),
          static_cast<unsigned long>(value(answer.data)));
-    return true;
+    return Outcome::Done;
+}
+
+// PlanKind::Activate (13.9 step 3): switch to the confirmed copy in the free slot with no transfer (D8). Once that slot's
+// activation pairs are used up, send the build into it instead, once: the transfer writes the slot again, which renews them
+// (T-76). `step` is activateStep() for what an earlier start found.
+ControllerSlots::Outcome ControllerSlots::activateOrSend(uint8_t slot, const InfoAnswer &state, ActivateStep step) {
+    uint8_t who = state.who;
+    if (step == ActivateStep::Activate) {
+        note("slot %c already holds this build, confirmed: switching to it with no transfer (D8)", slotName(slot));
+        const Outcome outcome = activate(slot, CONTROLLER_IMAGES[slot].md5, who);
+        if (outcome != Outcome::NoActivationLeft)
+            return outcome;
+        _spent = spentSlot(state, slot);
+        saveSpent();
+        // The bootloader refused without leaving (gm_boot_receiver_logic.h), so it takes a BEGIN at once.
+        who = WHO_BOOTLOADER;
+        if (activateStep(state, slot, _spent) != ActivateStep::Send) {
+            note("slot %c runs on trial, and slot %c holds the only confirmed build: nothing sent until the trial has confirmed "
+                 "itself",
+                 slotName(static_cast<uint8_t>(1 - slot)), slotName(slot));
+            return Outcome::Failed;
+        }
+        note("slot %c has no activation left: sending the build into it instead, which renews them", slotName(slot));
+    } else {
+        note("slot %c holds this build with no activation left, found at an earlier start: sending the build into it, which "
+             "renews them",
+             slotName(slot));
+    }
+    const Outcome outcome = send(slot, who);
+    if (outcome == Outcome::Done) {
+        forgetSpent();
+    } else if (outcome != Outcome::Busy) {
+        _spent.sendFailed = true;
+        saveSpent();
+        note("if slot %c still holds this build unchanged at the next start, it is left alone until this module carries "
+             "another controller build",
+             slotName(slot));
+    }
+    return outcome;
+}
+
+void ControllerSlots::loadSpent() {
+    Preferences prefs;
+    if (!prefs.begin(PREFS_NAMESPACE, false))
+        return;
+    if (prefs.getBytesLength("md5") == MD5_LEN) {
+        _spent.known = true;
+        _spent.slot = prefs.getUChar("slot", SLOT_NONE);
+        _spent.seq = prefs.getULong("seq", 0);
+        _spent.sendFailed = prefs.getBool("failed", false);
+        prefs.getBytes("md5", _spent.md5, MD5_LEN);
+    }
+    prefs.end();
+}
+
+void ControllerSlots::saveSpent() {
+    Preferences prefs;
+    if (!prefs.begin(PREFS_NAMESPACE, false)) {
+        ESP_LOGW(LOG_TAG, "Could not keep the used-up slot in the preferences");
+        return;
+    }
+    prefs.putUChar("slot", _spent.slot);
+    prefs.putULong("seq", _spent.seq);
+    prefs.putBool("failed", _spent.sendFailed);
+    prefs.putBytes("md5", _spent.md5, MD5_LEN); // last: a record without it is not read back
+    prefs.end();
+}
+
+void ControllerSlots::forgetSpent() {
+    _spent = SpentSlot{};
+    Preferences prefs;
+    if (!prefs.begin(PREFS_NAMESPACE, false))
+        return;
+    prefs.clear();
+    prefs.end();
 }
 
 void ControllerSlots::sendAbort() {
@@ -399,7 +540,7 @@ void ControllerSlots::sendAbort() {
 }
 
 // As UartOtaSender::run(), with the image read straight from the module's flash.
-bool ControllerSlots::send(uint8_t slot) {
+ControllerSlots::Outcome ControllerSlots::send(uint8_t slot, uint8_t who) {
     const ControllerImage &image = CONTROLLER_IMAGES[slot];
     char md5[9];
     shortMd5(image.md5, md5);
@@ -413,16 +554,16 @@ bool ControllerSlots::send(uint8_t slot) {
     // The application resets into the bootloader without an answer; the bootloader answers the retransmit (13.6 step 1).
     if (!transact(begin, sizeof(begin), RESPONSE_TIMEOUT_MS, ATTEMPTS, answer)) {
         note("no answer to BEGIN");
-        return false;
+        return Outcome::Failed;
     }
     if (status(answer.data) != STATUS_OK) {
-        const bool busy = status(answer.data) == STATUS_BAD_STATE && value(answer.data) == REASON_BUSY;
+        const bool busy = refusalOf(answer.data, who) == Refusal::Busy;
         const bool lastConfirmed = status(answer.data) == STATUS_BEGIN_FAILED && value(answer.data) == REASON_LAST_CONFIRMED;
         note("BEGIN refused: %s, reason %lu%s", statusName(status(answer.data)), static_cast<unsigned long>(value(answer.data)),
              busy            ? " (machine not idle)"
              : lastConfirmed ? " (the free slot holds the only confirmed build)"
                              : "");
-        return false;
+        return busy ? Outcome::Busy : Outcome::Failed;
     }
     uint32_t offset = 0;
     unsigned lastTenth = 0;
@@ -434,7 +575,7 @@ bool ControllerSlots::send(uint8_t slot) {
         if (!transact(_tx, DATA_HEADER_LEN + length, RESPONSE_TIMEOUT_MS, ATTEMPTS, answer)) {
             note("the controller stopped answering at offset %lu", static_cast<unsigned long>(offset));
             sendAbort();
-            return false;
+            return Outcome::Failed;
         }
         if (status(answer.data) == STATUS_BAD_OFFSET && value(answer.data) <= image.size) {
             ESP_LOGW(LOG_TAG, "Resyncing from %lu to %lu", static_cast<unsigned long>(offset),
@@ -446,7 +587,7 @@ bool ControllerSlots::send(uint8_t slot) {
             note("DATA at %lu refused: %s, reason %lu", static_cast<unsigned long>(offset), statusName(status(answer.data)),
                  static_cast<unsigned long>(value(answer.data)));
             sendAbort();
-            return false;
+            return Outcome::Failed;
         }
         offset = value(answer.data);
         const unsigned tenth = static_cast<unsigned>(10ull * offset / image.size);
@@ -458,16 +599,16 @@ bool ControllerSlots::send(uint8_t slot) {
     const uint8_t end = CMD_END;
     if (!transact(&end, 1, END_TIMEOUT_MS, ATTEMPTS, answer)) {
         note("no answer to END; INFO will tell");
-        return false;
+        return Outcome::Failed;
     }
     if (status(answer.data) != STATUS_OK) {
         note("the controller refused the image: %s, reason %lu", statusName(status(answer.data)),
              static_cast<unsigned long>(value(answer.data)));
-        return false;
+        return Outcome::Failed;
     }
     note("the controller verified the image in %lu s and restarts into slot %c, on trial", (millis() - started) / 1000,
          slotName(slot));
-    return true;
+    return Outcome::Done;
 }
 
 // 13.9 step 5: a trial confirms itself after 60 s with the module (13.5), or is rejected after 3 crashes or 10 boots.
