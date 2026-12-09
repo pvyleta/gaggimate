@@ -105,6 +105,8 @@ jobs:
       - run: python scripts/docs/index.py check
       # The script that turns the required Claude review into an approval (claude-review.yml) has no other test.
       - run: python -m unittest discover -s scripts/ci -p "test_claude_review.py"
+      # The split of the BlackPill sim's Robot files between its CI shards: no file may fall out of every shard (T-98).
+      - run: python -m unittest discover -s scripts/ci -p "test_shard_robot.py"
 
   stm32:
     needs: changes
@@ -234,12 +236,24 @@ jobs:
   # sim-stm32/tests/ against them (boot, updates over J1, reset flags, DMA, clocks, fault traps, the safety stops).
   # Only when something the two images or the sim are made from changed (scripts/ci/changes.sh). The tests time
   # virtual time, so a slow runner makes them slower, not wrong.
+  #
+  # Two shards, each on a runner of its own that builds the images itself: the files take 33 minutes of runner time in
+  # all, and the longest one alone 7, so one runner needed 10 minutes for the tests and two need 7 (T-98).
+  # scripts/ci/shard_robot.py gives each shard its files, and a file it has not heard of still goes to one of them.
+  # To change the number of shards, change the matrix and SHARDS together: the script refuses a shard past SHARDS.
   stm32-sim:
     needs: changes
     if: needs.changes.outputs.stm32sim == 'true'
     runs-on: ubuntu-latest
-    # A run takes 5 to 20 minutes. The tests stop themselves after 25 (GM_STM32_TEST_LIMIT below) and name the files that
-    # hung, so the job limit only catches a hang before or after them (T-97).
+    strategy:
+      # A failure in one shard is no reason to hide the other's result.
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    env:
+      SHARDS: "2"
+    # A shard takes 5 to 12 minutes. The tests stop themselves after 25 (GM_STM32_TEST_LIMIT below) and name the files
+    # that hung, so the job limit only catches a hang before or after them (T-97).
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -264,10 +278,15 @@ jobs:
           key: ${{ steps.renode.outputs.key }}
       - name: Install Renode and the Python packages of its test runner
         run: bash scripts/sim.sh stm32 setup
-      - name: Build the two images and the test-fault image, then run every Robot test, one file per CPU
+      - name: Build the two images and the test-fault image, then run this shard's Robot files, one per CPU
         env:
           GM_STM32_TEST_LIMIT: "1500"
-        run: bash scripts/sim.sh stm32 test --jobs "$(nproc)"
+        run: |
+          mapfile -t files < <(python3 scripts/ci/shard_robot.py "${{ matrix.shard }}" "$SHARDS")
+          echo "shard ${{ matrix.shard }} of $SHARDS: ${files[*]}"
+          # An empty list would run every file, which scripts/ci/shard_robot.py already refuses.
+          [[ ${#files[@]} -gt 0 ]]
+          bash scripts/sim.sh stm32 test --jobs "$(nproc)" "${files[@]}"
       - name: Collect the build logs and the Robot results
         if: failure() || cancelled()
         run: |
@@ -278,7 +297,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: failure() || cancelled()
         with:
-          name: stm32-sim-results
+          name: stm32-sim-results-${{ matrix.shard }}
           path: ${{ runner.temp }}/stm32-sim-results
           if-no-files-found: ignore
           retention-days: 14
