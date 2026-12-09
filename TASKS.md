@@ -1577,7 +1577,7 @@ T-39 builds, not through the local ff-only merge.
     startup mode Brew and the brew rocker on gave Brew and no process. The same build without the flag showed the finding:
     Steam and Brew after the restart, and a brew running 5 s after the start (sequence B of the review, so it can happen
     whenever the report lands after the link). The simulator does not cover the J1 link's own timing or a real controller.
-  - **Builds:** `display-headless-n16r8` 3,094,849 B / 84,756 B (without controller images, so not comparable with the
+  - **Builds:** `display-headless-n16r8` 3,095,209 B / 84,756 B (without controller images, so not comparable with the
     figures in HANDOVER section 2), `controller-stm32-blackpill` 159,060 B / 28,868 B and stock `controller` 735,185 B /
     61,812 B, both the same as at T-61. All SUCCESS. The flag is in neither controller env.
 - **Bench steps for the owner's batch test** (agent at the PC, owner at the machine; nothing is installed until the owner
