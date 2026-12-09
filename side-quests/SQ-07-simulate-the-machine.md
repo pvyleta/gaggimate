@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | in progress |
+| Status | parked (2026-12-09): stage 4 done; stage 5 waits for the owner, who shelved it (TASKS T-75) |
 | Opened | 2026-12-08 |
 | Owner at the machine | no. Stage 1 needed the owner at the PC once, to install WSL2 (done 2026-12-08) |
 | Touches | tools and docs (stages 1 to 4: `scripts/sim.sh`, Renode models, scripts and tests); stage 5 adds a `display-sim` variant with the real J1 client, behind `GAGGIMATE_SIM` and `GM_SIM_J1`, with T-cards first |
@@ -292,6 +292,71 @@ Stages 4 and 5 are provisional. Stage 3 rewrites them from what it finds.
   - Not modelled: a lag between element, water and thermocouple (the machine has about 9 s, L-167), the water tank,
     steam, a puck that changes during a shot, the scale; the stand-in has no Wi-Fi, web UI, profiles or brew process.
 
+- **Result 4d (2026-12-09, done, T-86, L-T86-1):** BENCH on the PC, no machine, no firmware change. The safety paths of
+  AGENTS.md hard rule 1 trip in Robot tests with the outputs on: `sim-stm32/tests/safety.robot`, four tests;
+  `bash scripts/sim.sh stm32 test` runs eleven suites, 38 tests (with T-37's `followup.robot` and T-76's
+  `refusals.robot`). Each test switches the heater, the valve and the pump on through the module stand-in, breaks
+  something, and takes the times from the plant's and the hooks' log lines. Which suite covers which path, and what the
+  sim cannot reach: `sim-stm32/README.md`, "Safety paths".
+  - **Overlap checked first:** `boot.robot` and `plant.robot` already had the 20 s link-loss stop, and T-61's
+    `fault_traps.robot` the fault traps and their post-mortem records, without the outputs. 4d adds what was missing:
+    the thermal-runaway stop, the outputs at a fault, the task-watchdog stall, and the post-mortem report as the module
+    gets it.
+  - **Thermocouple open circuit** (`gpioPortA.max31855 Fault 1`, at full power with the valve open and the pump at half
+    power): the controller reads every 250 ms and carries on while fewer than 10 of its last 20 reads failed. The heater
+    went off 2.250 s after the first failed read (the 10th failure), the thermal-runaway stop came 2.500 s after it,
+    with the valve closed at the same instant in the log, the module heard error 4, and the pump's gate had no pulse
+    after the stop.
+  - **Boiler past 170 C:** the plant got a heater relay that welds shut (`gpioPortA.plant HeaterStuckOn`, new): the
+    boiler heats at full power whatever PA15 says. From 160 C, with the controller's own heater output off (above the
+    setpoint) and the pump at half power, the stop came at the first filtered reading over `MAX_SAFE_TEMP`, 170.02 C,
+    about 10 s later; the pump went off and the module heard error 4. The boiler went on heating, as it would on the
+    machine: no software reaches past a welded relay.
+  - **Both runaway stops hold:** with the cause gone (the fault cleared, the boiler set to 90 C) and the stand-in
+    sending its whole state again, nothing came on for 15 s, and the thermocouple task went on reporting the failure
+    until a restart.
+  - **Fail-safe at a fault** (the test-fault image, a null-pointer read 10 s after boot): heater off and valve closed at
+    the same instant in the log as the MemManage handler's first instruction, the pump's gate low from then on, the
+    watchdog's reset 1.999 s later with IWDGRSTF, and nothing on through the next boot (5 s past "Initialization done";
+    the stand-in sent only keepalives after the stop).
+  - **Task-watchdog stall** (test-fault kind 2, the loop task blocks at its first pass after 10 s): the heater and pump
+    tasks ran on, so the outputs stayed on until the supervisor's stop at 12.222 s of uptime; the stop turned them off
+    at the same instant in the log, the watchdog reset the chip 1.900 s later, and the record held reason 11, task 0
+    (loop), IPSR 0. `run.sh`'s hook now also logs the record's DETAIL and UPMS words.
+  - **Post-mortem report after the watchdog reset:** the stand-in subscribes to the controller's log over J1 as the
+    module's `ControllerLog` does (`module_log 1`, new). Right after the link came back the next boot sent it
+    `[5322][I][boot] reset=iwdg,pin csr=0x24000000` and `[5322][E][boot] stop=task-stall code=11 count=1 boots=1
+    upms=12222 ipsr=0 task=loop at=0x08010750`.
+  - **Found, a gap in the firmware, not the sim:** nothing checks that the boiler warms while the heater is on. With the
+    heater at full power and no heat reaching the boiler (`gpioPortA.plant MainsHz 0` after the heater came on, standing
+    in for an element or a thermal fuse that has failed open), the controller kept the heater at 100 % for three minutes
+    with no error; a thermocouple that comes off the boiler but still reads would do the same (DERIVED from the code:
+    the only runaway checks are the failed-read count and 170 C). A fork review found the same gap the same day, and
+    pull request 49 (card T-77 there, open on 2026-12-09) adds a check with its own sim test (`heater_rise.robot`), a
+    safety-path change for the owner. T-84 proposes test-fault kinds for the other control tasks: only the loop task can
+    be stalled on purpose today, and it is the one that holds no output.
+  - `bash scripts/sim.sh stm32 test` passed in full twice in a row on `be7e01b` (master `27c5b99` with this change), 10
+    suites and 36 tests each time (the second run without a rebuild); before that rebase, twice on `931ed37` with 9
+    suites and 33 tests. The rebase onto master `38bbe0e` (T-74's one file per ledger entry and card) changed no file
+    the BlackPill sim builds or runs: display envs and docs only. The local CodeRabbit review's one finding (keep every
+    output line after a stop for the final check) is fixed.
+  - The shared helpers moved to `tests/common.resource` (setting up the plant, the plant summary, the record's fields);
+    `plant.robot` and `fault_traps.robot` use them unchanged.
+- **Stage 4 wrap-up (2026-12-09).** Stage 4 is done: one command builds the real bootloader and slot image and boots
+  them in Renode (`bash scripts/sim.sh stm32 run`, `--heat 93` with the module stand-in), the simulated boiler reaches
+  its setpoint, and each safety path the firmware has trips in a Robot test, with no firmware change.
+  - **What the sim covers:** the boot and the boot check; a controller update into slot A over J1 by the real
+    bootloader, with flash faults and a reset mid-erase; reset flags, the watchdog, the DMA ring and the clocks as an
+    update needs them; the zero-cross, heating to the setpoint and holding it; and the safety paths: the thermal-runaway
+    stop, the link-loss stop, the fail-safe at a fault, the task watchdog, the post-mortem record and its report.
+  - **What stays with the machine:** anything electrical or on mains (the SSRs, the triac, the zero-cross circuit, real
+    sensors and their noise); timing below a millisecond, flash read stalls and the LSI's spread (the watchdog's 2 s is
+    1.4 to 3.8 s on the chip); the bus-error fault; USB; the module's own firmware on J1 (the stand-in speaks the
+    protocol only); the calibrated thermal and pressure response; and every fail-safe entry and task stall that has no
+    test-fault kind (`sim-stm32/README.md`, "Safety paths"). "Sim-tested" is not "verified on the machine" (hard rule
+    7).
+  - **SQ-07 pauses here** until the owner revives stage 5, which the owner shelved on 2026-12-09 (TASKS T-75).
+
 ### Stage 5: The whole machine
 
 - **Shelved** 2026-12-09 by the owner, after stage 4: card [T-75](../docs/fork/tasks/T-75.md) and
@@ -351,3 +416,8 @@ Stages 4 and 5 are provisional. Stage 3 rewrites them from what it finds.
 - 2026-12-09: T-85, outside the stages, builds on stage 1: `bash scripts/sim.sh test` runs black-box tests of the display
   firmware in `display-sim`, on the fork and (`--upstream`) on upstream's firmware, and CI builds and tests the simulator
   (job `sim`; L-T85-1).
+- 2026-12-09: stage 4d done in its own session (L-T86-1), which closes stage 4. `safety.robot` trips the thermal-runaway
+  stop (a thermocouple reading open circuit, a boiler past 170 C), the fail-safe at a fault and the task watchdog with
+  the outputs on, and checks the post-mortem report the module gets after the watchdog's reset. Found: nothing in the
+  firmware on master checks that the boiler warms while the heater is on (pull request 49 (card T-77 there, open on
+  2026-12-09) adds a check). The owner has shelved stage 5 (T-75), so SQ-07 pauses here until the owner revives it.

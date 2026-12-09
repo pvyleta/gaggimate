@@ -170,9 +170,11 @@ mark() { # address, text, then NAME=0xADDRESS for each 32-bit word to log as it 
     mark "$APP_BUSFAULT" 'BusFault_Handler'
     mark "$APP_USAGEFAULT" 'UsageFault_Handler'
     # The post-mortem record as the last stop left it, before this boot counts or clears it. BKPnR holds word n of the layout
-    # in gm_postmortem_logic.h: 1 the reason, 3 IPSR, 4 PC, 5 LR, 6 CFSR, 7 HFSR, 8 MMFAR, 10 and 11 a name.
-    mark "$APP_PM_BOOT" 'gm_postmortem_boot (the record of the last stop)' REASON=0x40002854 IPSR=0x4000285C PC=0x40002860 \
-        LR=0x40002864 CFSR=0x40002868 HFSR=0x4000286C MMFAR=0x40002870 NAME0=0x40002878 NAME1=0x4000287C
+    # in gm_postmortem_logic.h: 1 the reason, 2 the detail (a stalled task's number), 3 IPSR, 4 PC, 5 LR, 6 CFSR, 7 HFSR,
+    # 8 MMFAR, 10 and 11 a name, 12 the uptime at the stop in ms.
+    mark "$APP_PM_BOOT" 'gm_postmortem_boot (the record of the last stop)' REASON=0x40002854 DETAIL=0x40002858 \
+        IPSR=0x4000285C PC=0x40002860 LR=0x40002864 CFSR=0x40002868 HFSR=0x4000286C MMFAR=0x40002870 NAME0=0x40002878 \
+        NAME1=0x4000287C UPMS=0x40002880
     if [[ -n "$j1_port" ]]; then
         # J1 (USART2) on a TCP server socket: the module side (a probe now, display-sim's transport in stage 5) connects
         # to it. Raw bytes, no telnet negotiation.
