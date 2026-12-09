@@ -78,7 +78,7 @@ As of 2026-12-07.
 | T-34 | Release script embeds the controller images; nightly pre-releases (SQ-05 stage 1) | agent | T-32 | done (2026-12-08; dry runs only, nothing tagged or published, L-174, L-177) |
 | T-35 | Controller update before the startup mode; rejection note counts every crash | agent, owner at the machine for the bench | T-32; the bench: SQ-05 | built and host-tested (2026-12-08, L-173); update before Brew seen on mains by log (L-180); outputs over SWD and the crash-loop note not yet checked |
 | T-36 | Zero-cross count at a power-on with mains | agent, owner at the machine | none | done (2026-12-08; the count works on mains, L-172, L-180) |
-| T-37 | The follow-up's `INFO` must not keep a waiting bootloader in update mode | agent | T-35 | proposed |
+| T-37 | The follow-up's `INFO` must not keep a waiting bootloader in update mode | agent | T-35 | done (2026-12-09; host-tested and sim-tested, not on the machine, L-197) |
 | T-38 | Fork CI and image comparison (SQ-06 stage 0) | agent | none | done (2026-12-08; `ci-gate` green, L-175) |
 | T-39 | Reviewers, merge gate and the new git workflow (SQ-06 stage 0) | agent, owner at the PC | T-38 | done (2026-12-08; the gate is on, L-183) |
 | T-40 | Move the fork's docs to `docs/fork/` (SQ-06 stage 1) | agent | T-39 | open |
@@ -943,7 +943,7 @@ request: it is an improvement beyond the drop-in swap. Its stages that change fi
 - **Done when:** a power-on on mains is logged with its zero-cross count, and either the count is right or the cause is
   found and fixed; L-172 and R-04 updated.
 
-### T-37 The follow-up's INFO must not keep a waiting bootloader in update mode (proposed)
+### T-37 The follow-up's INFO must not keep a waiting bootloader in update mode (done)
 
 - **Why:** found in T-35 (STM32-PORT.md 13.18). The bootloader restarts its 30 s give-up at every request on the OTA channel
   (`poll()` in `src/stm32_bootloader/boot_update.cpp` sets `g_lastRequestMs`), `INFO` included. After a failure that leaves the
@@ -957,6 +957,19 @@ request: it is an improvement beyond the drop-in swap. Its stages that change fi
   while the bootloader waits with no valid slot still sends (13.17).
 - **Done when:** host tests and the three standard builds pass; on the bench, if a refused `ACTIVATE` can be staged, the
   application starts about 30 s after the refusal at most.
+- **Result (2026-12-09):** done, host-tested and sim-tested, not on the machine (L-197, STM32-PORT.md 13.18). When the
+  bootloader answers the follow-up's `INFO` and holds a slot it can start, the module sends `ABORT` once, and the bootloader
+  leaves at once; otherwise the follow-up asks nothing for 40 s at a time, longer than the bootloader's give-up
+  (`gm_uart_ota::followUpStep()`). The start check is unchanged and still sends to a bootloader with no valid slot. In the
+  BlackPill sim the real bootloader left 0.1 s after the `ABORT`, where `INFO` every second had kept it 40 s.
+- **For the owner's batch test** (nothing was installed: the owner's rule since 2026-12-09):
+  1. After the next install of a build with this, the controller log (`gm.py log`) shows the usual
+     `controller update: slot X runs ..., confirmed` and no `ABORT` line: the normal update is unchanged.
+  2. Only if the owner wants the failure path on the machine (machine unplugged at the wall; the ST-Link on the PC and the
+     module's USB-C, J1 connected): fill the free slot's 8 activation pairs over the ST-Link (no script for it yet), then
+     install a module whose plan is `ACTIVATE` for that slot (the build that slot already holds). The log should show `ACTIVATE refused: bad state, reason 6`, then
+     `the bootloader still waits: ABORT ...`, and the application answering within about 10 s; the outputs stay off
+     meanwhile.
 
 ## SQ-06: code at upstream's bar (T-38 to T-54)
 
