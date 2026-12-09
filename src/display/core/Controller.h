@@ -194,7 +194,7 @@ class Controller {
 
     GaggiMateClient *getClientController() { return &comms; }
 #ifdef GM_CONTROLLER_SLOTS
-    // SQ-02: the controller update at start (ControllerSlots) raises ota:update:start and ota:update:end as upstream's does.
+    // ControllerSlots (the controller update at start) raises ota:update:start and ota:update:end through it, as upstream's.
     PluginManager *getPluginManager() { return pluginManager; }
 #endif
 

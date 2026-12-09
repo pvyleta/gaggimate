@@ -192,7 +192,8 @@ T-14 and T-21 deferred by the owner on 2026-12-07). Take the next card (`python 
    sim-tested, not on the machine)** tries a refused update again when it can succeed: after a busy refusal for about two
    minutes, which covers the link-loss stop that a protocol mismatch waits for, and after `REASON_NO_ACTIVATION_LEFT` by
    sending the build into the spent slot once, with the slot kept in the module's preferences so that no start repeats a
-   refusal. T-79 (proposed) covers the switch back before a transfer, which T-76 left as it was.
+   refusal. **T-79 (done 2026-12-09, L-T79-1, host-tested, not on the machine)** follows up a refused switch back before a
+   transfer too, so its `ABORT` starts the trial again at once instead of after the bootloader's 30 s.
 4. **Controller log over Wi-Fi** ([SQ-03](side-quests/SQ-03-controller-log-over-wifi.md)) works on the machine since
    2026-12-07 (stage 2, L-167): read it with `scripts/bench/remote_log.py <log>` or `GET http://gaggimate.local/api/controller/log`,
    send `S` with `POST /api/controller/console`. Log checks need no cable while J1 is up. Stage 3 (the module's own log)
@@ -207,6 +208,9 @@ T-14 and T-21 deferred by the owner on 2026-12-07). Take the next card (`python 
 7. **T-69, a rocker left on at a controller restart (built, host-tested and sim-tested 2026-12-09, L-194).** Module
    only. Not on the machine: the bench steps are in the card (machine unplugged at the wall; the ST-Link powers the
    BlackPill; a controller restart, rockers on, `gm.py watch`). It goes there with the owner's next batch of test builds.
+   T-94 step 5 failed once on `gaggifree2` (shot 7 started 2.3 s after the controller's link came up, because the controller
+   read the brew input off first and on 1.3 s later); T-96 (L-T96-1) fixed the rule in the module, built, host-tested and
+   sim-tested, not on the machine. The same step has to be run again with a build that has it.
 8. **T-77, the heater-not-rising stop (built and host-tested 2026-12-09, L-198).** A safety path, so it goes on the machine
    only once the owner agrees; the bench steps are in the card (the trip itself off mains, then normal use on mains). Q-16
    for the owner: is the boiler's thermal fuse still in the heater circuit? Not a blocker.

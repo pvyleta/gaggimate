@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# SQ-02 stage 2 (T-31, STM32-PORT.md 13.12): build the BlackPill's two slot builds and put them where the module's build embeds
-# them (D10: the module carries the controller builds of its own commit and updates the controller at start).
+# Builds the BlackPill's two slot builds and puts them where the module's build embeds them: the module carries the
+# controller builds of its own commit and updates the controller at start (SQ-02 D10, T-31, STM32-PORT.md 13.12).
 #
 #   scripts/build_controller_images.sh                       then
 #   python -m platformio run -e display-headless-n16r8

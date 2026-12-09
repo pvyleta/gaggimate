@@ -3,7 +3,7 @@
 
 #include <string.h>
 
-// Fork (pvyleta/gaggimate), used with GM_OTA_INSTALL_TAG. The fork publishes two kinds of release (RELEASES.md section 2):
+// Fork (pvyleta/gaggimate), used with GM_OTA_INSTALL_TAG. The fork publishes two kinds of release (docs/fork/RELEASES.md 2):
 //   v<X>.<Y>.<Z>-g<7 hex digits>   a test build of one commit, published as a pre-release
 //   v<X>.<Y>.<Z>-gaggifree<N>      a release
 // A commit hash says nothing about age, so a test build cannot be ordered against another version: the module installs it

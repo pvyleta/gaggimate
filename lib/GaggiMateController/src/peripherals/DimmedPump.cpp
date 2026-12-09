@@ -40,8 +40,8 @@ void DimmedPump::loop() {
 }
 
 #ifdef GM_PLATFORM_STM32
-// STM32 port, T-72: with no pressure sample for STALE_MS (gm_pressure_guard_logic.h) a pressure or flow target cannot be
-// regulated: both need the reading, and a frozen one below the target would drive the pump harder for the rest of the shot.
+// With no pressure sample for STALE_MS (T-72, gm_pressure_guard_logic.h) a pressure or flow target cannot be regulated:
+// both need the reading, and a frozen one below the target would drive the pump harder for the rest of the shot.
 // So the pump stays off and moves no water, and the pressure controller is not updated: it neither integrates nor estimates
 // on the stale value, and takes up where it stopped once samples come again. A POWER command needs no reading and runs on.
 // If the reading stays stale, GaggiMateController::checkPressureReading() ends the shot with an error after FAULT_MS.

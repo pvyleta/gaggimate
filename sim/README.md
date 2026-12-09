@@ -60,7 +60,8 @@ IDE (CLion/VSCode) it shows up under the `display-sim` environment as the
 - **Rockers and controller restarts over HTTP** (fork, T-69), for runs without a window:
   `POST /sim/switch?index=0&on=1` sets the brew (0) or steam (1) rocker, and
   `POST /sim/controller/restart?down=2000` drops the link and brings it back after `down` ms. After each link-up
-  the mock reports both rockers 1.2 s later, as the controller does at its start. The rockers are kept in
+  the mock reports both rockers 1.2 s later, as the controller does at its start. With `&settle=1300` that first
+  report has every rocker off, and a rocker that is on is reported on 1.3 s later (T-96). The rockers are kept in
   `sim_data/switches`, so a rocker left on is still on at the next start.
 - **AP mode**: `--ap` clears the Wi-Fi credentials, so the display falls back to
   its access point like a fresh device (setup wizard Wi-Fi step). The next run

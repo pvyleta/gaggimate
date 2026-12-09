@@ -1,11 +1,10 @@
-// SQ-02 bootloader, stage 2 (STM32-PORT.md 13.6 and 13.7): the update mode. The bootloader runs it when the application asked
-// for an update (BKP17R "enter update") or when no slot can start. It speaks the module's UART update protocol on J1 (USART2,
-// PA2/PA3) and writes the image into the free slot (gm_boot_receiver_logic.h). It never switches an output on: they stay
-// driven off from the start-up code's first instructions (boot_start.cpp). It ends in a reset, never in a jump:
-// - 100 ms after an install, an activation, an ABORT or a failed check, so the answer leaves first;
-// - after 30 s without an update request, if a slot could start (13.16: keepalives do not count, so a module that is there
-//   but does not update, for example after it gave up, does not keep the machine stopped);
-// with no slot that can start it waits for good. The next boot's decide() then starts the newest valid slot.
+// The bootloader's update mode (docs/fork/STM32-PORT.md 13.6 and 13.7), run when the application asked for an update (BKP17R
+// "enter update") or when no slot can start. It speaks the module's UART update protocol on J1 (USART2, PA2/PA3), writes the
+// image into the free slot (gm_boot_receiver_logic.h) and never switches an output on: they stay driven off from the start-up
+// code's first instructions (boot_start.cpp). It ends in a reset, never in a jump: 100 ms after an install, an activation, an
+// ABORT or a failed check, so the answer leaves first; or after 30 s without an update request, if a slot could start
+// (keepalives do not count, so a module that is there but does not update does not keep the machine stopped, 13.16). With no
+// slot that can start it waits for good. The next boot's decide() then starts the newest valid slot.
 //
 // Everything here runs from SRAM (bootloader.ld), so the link stays up while an erase stalls the flash: the wait for the
 // flash polls the UART and sends keepalives (13.6 step 5). Received bytes arrive by DMA in a ring, so none are lost while the
@@ -25,7 +24,7 @@ namespace gl = gm_boot_link;
 namespace ota = gm_uart_ota;
 
 constexpr uint32_t HSI_HZ = 16000000u;
-constexpr uint32_t HSE_HZ = 25000000u; // the BlackPill's crystal (LEDGER L-139)
+constexpr uint32_t HSE_HZ = 25000000u; // the BlackPill's crystal (L-139)
 constexpr uint32_t BAUD = 460800u;
 static_assert(BAUD == gm_uart::DEFAULT_BAUD, "the link's baud rate is part of the frozen path (13.11)");
 constexpr uint32_t GIVE_UP_MS = 30000u; // 13.7, counted from the last update request (13.16)

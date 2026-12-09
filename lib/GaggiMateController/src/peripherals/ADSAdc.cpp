@@ -3,7 +3,7 @@
 #ifdef GM_PLATFORM_STM32
 #include <gm_task_watchdog.h> // STM32 port: this task marks itself alive for the task watchdog
 #ifdef GM_STM32_DIAG
-#include <gm_diag.h> // STM32 port, T-06: counters for the bring-up diagnostics
+#include <gm_diag.h> // counters for the bring-up diagnostics (docs/fork/STM32-PORT.md 10)
 #endif
 #endif
 
@@ -157,7 +157,7 @@ void ADSAdc::registerCallback(ads_callback_t callback) { _callback = callback; }
         gm_diag_adc_woke(sensor->_timer);
 #endif
 #ifdef GM_PLATFORM_STM32
-        const StepMarks before = sensor->stepMarks(); // T-72
+        const StepMarks before = sensor->stepMarks(); // checkBus() compares these counters with the ones after the step
 #endif
         sensor->loop();
 #ifdef GM_PLATFORM_STM32
@@ -168,10 +168,10 @@ void ADSAdc::registerCallback(ads_callback_t callback) { _callback = callback; }
 }
 
 #ifdef GM_PLATFORM_STM32
-// STM32 port, T-72: the STM32 core leaves a stuck bus stuck (gm_i2c_recovery_logic.h), so after a few failed steps in a row
-// the port frees it. A step failed if it counted an error and delivered if it counted a sample. The 10 s report resets both
-// counters, so a step that ran it is left out. The conversion that was pending is dropped; the timer that loop() armed runs
-// the next step, which starts a new one. At the end of the file, so that no line moves before an ESP_LOGx call (ADSAdc.h).
+// The STM32 core leaves a stuck I2C bus stuck (T-72, gm_i2c_recovery_logic.h), so after a few failed steps in a row the port
+// frees it. A step failed if it counted an error and delivered if it counted a sample. The 10 s report resets both counters,
+// so a step that ran it is left out. The conversion that was pending is dropped; the timer that loop() armed runs the next
+// step, which starts a new one. At the end of the file, so that no line moves before an ESP_LOGx call (ADSAdc.h).
 void ADSAdc::checkBus(const StepMarks &before) {
     const StepMarks after = stepMarks();
     if (after.reportAt != before.reportAt)

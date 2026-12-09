@@ -2,7 +2,7 @@
 // STM32 port: traps that turn silent memory and arithmetic errors into faults, so that they end in the fail-safe stop
 // (gm_failsafe.h) with the outputs off instead of running on with bad data. Implemented in
 // src/controller/stm32_fault_traps.cpp; the pure parts are in gm_fault_traps_logic.h; why each one, and what it costs, is in
-// STM32-PORT.md section 14.
+// docs/fork/STM32-PORT.md section 14.
 //
 // - An integer division by zero faults (CCR.DIV_0_TRP) instead of returning 0, as on the ESP32.
 // - The MPU makes everything below flash unreadable, so a read through a null pointer faults instead of returning the

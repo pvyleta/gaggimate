@@ -85,8 +85,8 @@ done
 mkdir -p "$OUT"
 
 # The register descriptions for the system bus (STM32F40x SVD): register names in the log, and reset values for the
-# registers no model covers. Renode's stm32f4.repl downloads it at every load, with no time limit; a stalled download hung a
-# run (2026-12-08), so it is fetched once and kept. The copy is checked against the pin at every run, and a download lands
+# registers no model covers. Renode's stm32f4.repl downloads it at every load, with no time limit, and a stalled download
+# hangs the run, so it is fetched once and kept. The copy is checked against the pin at every run, and a download lands
 # under a name of its own and replaces the cached file in one rename, so two first runs at once cannot mix their bytes.
 SVD_URL=https://dl.antmicro.com/projects/renode/svd/STM32F40x.svd.gz
 SVD_SHA256=d71b3e11c870ec83346eb994e98a57c5eacdf0082d2949ed495d7a3828bf41ec
@@ -179,8 +179,8 @@ mark() { # address, text, then NAME=0xADDRESS for each 32-bit word to log as it 
     # T-71: an off command driving the pump's gate (PA1) low itself, with GPIOA's output data register as the call found it.
     mark "$APP_GATE_OFF" 'gm_pump_gate_off (an off command drives the pump gate low)' ODR=0x40020014
     if [[ -n "$j1_port" ]]; then
-        # J1 (USART2) on a TCP server socket: the module side (a probe now, display-sim's transport in stage 5) connects
-        # to it. Raw bytes, no telnet negotiation.
+        # J1 (USART2) on a TCP server socket: the module side (j1_probe.py, or display-sim's transport in SQ-07 stage 5)
+        # connects to it. Raw bytes, no telnet negotiation.
         echo "emulation CreateServerSocketTerminal $j1_port \"j1\" false"
         echo "connector Connect sysbus.usart2 j1"
     fi

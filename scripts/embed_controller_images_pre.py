@@ -1,9 +1,9 @@
-"""SQ-02 stage 2 (T-31, STM32-PORT.md 13.12): pre-build hook of env:display-headless-n16r8.
+"""Pre-build hook of env:display-headless-n16r8 (SQ-02 D10, T-31, STM32-PORT.md 13.12).
 
 Writes src/display/controllerimages/controller_images.h and controller_images_blob.S from the two slot builds that
 scripts/build_controller_images.sh left there (scripts/embed_controller_images.py). Without them the module is built without
 the controller images, never updates the controller, and this says so. With images from another build than the module's own,
-the build stops (D10). Listed after auto_firmware_version.py, which writes the module's version into src/version.h first.
+the build stops. Listed after auto_firmware_version.py, which writes the module's version into src/version.h first.
 """
 
 import os

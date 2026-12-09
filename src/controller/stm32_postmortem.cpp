@@ -1,13 +1,12 @@
-// STM32 port, T-15: why the controller last stopped, kept across the reset, and why the chip last reset, reported over USB CDC.
-// Not run on hardware. What the report lines mean and how T-12 uses them: STM32-PORT.md section 11. Rules and format:
-// gm_postmortem_logic.h.
+// STM32 port: why the controller last stopped, kept across the reset, and why the chip last reset, reported over USB CDC and to
+// the module's log. What the report lines mean: docs/fork/STM32-PORT.md section 11. Rules and format: gm_postmortem_logic.h.
 //
-// Where the record lives: the RTC backup registers BKP0R to BKP16R. They are in the backup domain, which a system reset (the
+// The record lives in the RTC backup registers BKP0R to BKP16R. They are in the backup domain, which a system reset (the
 // independent watchdog, a software reset, the NRST pin, a brown-out) does not touch; only a backup-domain reset clears them
 // (both VDD and VBAT gone, or the BDRST bit). Nothing else in this build uses them (the core writes one only for the HID
 // bootloader, which this build does not use). A RAM .noinit section would also survive a watchdog reset, but the variant's
 // linker script has none and the heap starts right after .bss. Writing them needs the PWR clock and the DBP bit, nothing else on
-// the F4 (the core's enableBackupDomain() does the same two; the RTC clock is not needed).
+// the F4 (the RTC clock is not needed).
 #ifdef GM_PLATFORM_STM32
 
 #include <Arduino.h>
@@ -25,7 +24,7 @@ static_assert(pm::RESET_BOR == RCC_CSR_BORRSTF && pm::RESET_PIN == RCC_CSR_PINRS
 static_assert(offsetof(RTC_TypeDef, BKP19R) - offsetof(RTC_TypeDef, BKP0R) == 19u * 4u, "backup registers not consecutive");
 static_assert(pm::WORDS <= 20, "the record needs more than the F411's 20 backup registers");
 #ifdef GM_STM32_SLOTS
-// SQ-02 (STM32-PORT.md 13.8): BKP17R to BKP19R belong to the bootloader.
+// BKP17R to BKP19R belong to the bootloader (section 13.8).
 static_assert(pm::WORDS <= 17, "the record runs into BKP17R, the bootloader's mode word");
 #endif
 
@@ -61,14 +60,14 @@ void markSeen() {
 
 // Priority 0, not checked by the task watchdog. Polls the port every 100 ms; each time a terminal opens it, sends the report a
 // line at a time, each only if the whole line fits the transmit queue (gm_usb_try_write); a line that does not fit is tried
-// again at the next poll. SQ-03: with GM_REMOTE_LOG it also puts the whole report into the module's ring each time the module
+// again at the next poll. With GM_REMOTE_LOG it also puts the whole report into the module's ring each time the module
 // subscribes (the ring takes every line at once). The first time the stop line is queued to either, the record is marked seen.
 void reporterTask(void *) {
     const uint32_t *record = haveRecord ? snapshot : nullptr;
     const uint8_t lines = pm::lineCount(record);
     pm::Pacer pacer;
 #ifdef GM_REMOTE_LOG
-    pm::Pacer remotePacer; // SQ-03: the same report to the module, each time it subscribes
+    pm::Pacer remotePacer; // the same report to the module, each time it subscribes
 #endif
     bool seen = false;
     for (;;) {
@@ -117,8 +116,8 @@ void gm_postmortem_boot() {
     RCC->CSR |= RCC_CSR_RMVF; // cleared, so the next boot sees only its own cause
     unlockBackup();
 #ifdef GM_STM32_SLOTS
-    // SQ-02 (13.8): the bootloader read RCC_CSR and cleared it, and left what it read in BKP18R with the complement in BKP19R.
-    // Taken once and zeroed. Without a matching pair (the bootloader is not there), RCC_CSR as read above.
+    // The bootloader read RCC_CSR and cleared it, and left what it read in BKP18R with the complement in BKP19R (13.8). Taken
+    // once and zeroed. Without a matching pair (the bootloader is not there), RCC_CSR as read above.
     const uint32_t handed = RTC->BKP18R;
     if (RTC->BKP19R == ~handed) {
         resetFlags = handed & pm::RESET_FLAGS;
@@ -136,7 +135,7 @@ void gm_postmortem_boot() {
 
 void gm_postmortem_start() { xTaskCreate(reporterTask, "postmortem", kReporterStackBytes, nullptr, tskIDLE_PRIORITY, nullptr); }
 
-// ---- Faults on purpose, for T-12 ---------------------------------------------------------------------------------------------
+// ---- Faults on purpose, for bench tests --------------------------------------------------------------------------------------
 #ifdef GM_STM32_TEST_FAULT
 #include <gm_task_watchdog.h> // kind 9 stops a watched task by the handle its marks left
 #ifndef GM_STM32_TEST_FAULT_DELAY_MS
@@ -191,14 +190,14 @@ void gm_test_fault_poll() {
 #endif
     }
 #ifdef GM_STM32_TEST_FAULT_EVERY_BOOT
-    // T-32 (SQ-02 stage 3): fault at every boot, record or not, so a slot on trial fails three times and is rejected.
+    // Fault at every boot, record or not, so that a slot on trial fails three times and is rejected (section 13.4).
     if (millis() < GM_STM32_TEST_FAULT_DELAY_MS)
         return;
 #else
     if (haveRecord || millis() < GM_STM32_TEST_FAULT_DELAY_MS)
         return;
 #endif
-    // What each must leave in the record: STM32-PORT.md section 11. Values go through volatiles, so that the compiler emits
+    // What each must leave in the record: section 11. Values go through volatiles, so that the compiler emits
     // the access or the division itself, not a trap of its own for a null address or a zero divisor it can see.
     switch (gm_test_fault_kind) {
     case 1: {

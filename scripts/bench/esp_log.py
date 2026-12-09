@@ -7,7 +7,7 @@ wall-clock time.
 
 To hold the board in reset while the reader keeps the port (esp_hold_reset.py cannot open a port that is being read),
 write `reset <seconds>` to `<logfile>.cmd`: the reader holds EN low that long, lets the board boot and deletes the file.
-`reset 0` is a plain reboot. T-32 used it to stop the module mid-transfer.
+`reset 0` is a plain reboot. That stops the module mid-transfer, to test an interrupted update (T-32).
 
 Usage: python scripts/bench/esp_log.py <port> <logfile> [--no-reset] [--baud 115200]
 """

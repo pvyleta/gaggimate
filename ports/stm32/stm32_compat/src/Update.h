@@ -1,6 +1,7 @@
 #pragma once
-// STM32 port: Arduino-ESP32's Update (OTA) stand-in. There is no second flash bank on the F411 and no bootloader here,
-// so every update is refused. Flash the controller over USB DFU or ST-Link instead.
+// STM32 port: stand-in for Arduino-ESP32's Update (OTA) class. It refuses every update, because the running application
+// never writes its own flash for an update. The controller is updated through the bootloader over J1 (docs/fork/STM32-PORT.md
+// 13.6, docs/fork/RELEASES.md section 1).
 #include <cstddef>
 #include <cstdint>
 

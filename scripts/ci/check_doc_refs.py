@@ -3,24 +3,22 @@
 
 The fork's docs number their facts (L-NNN), risks (R-NN), decisions (D-NN), questions (Q-NN), task cards (T-NN) and side
 quests (SQ-NN). A new fact, risk, decision or question is numbered within the card that adds it (`L-T<card>-<n>`, such as
-the first fact of card 74), so two pull requests never pick the same number (D-T74-1). A comment explains why in its own words and may name such an ID
-as a pointer to the detail behind it (AGENTS.md hard rule 9, LEDGER D-18). This check flags an ID that the docs do not
+the first fact of card 74), so two pull requests never pick the same number (D-T74-1). A comment may name such an ID as
+a pointer to the detail behind it (AGENTS.md hard rule 9, LEDGER D-18). This check flags an ID that the docs do not
 define: a typo, or a dead reference.
 
 An ID counts as defined where a reader of the rendered docs sees it defined: a heading that starts with it
 (`### T-57 ...`), the first cell of a table body row (`| L-180 | ... |`), or a file named after it: a ledger entry
-(`docs/fork/ledger/L-180.md`), a card (`docs/fork/tasks/T-57.md`) or a side quest (`SQ-05-....md`). The docs are read with markdown-it-py, a
-CommonMark parser with tables (scripts/ci/doc-refs-requirements.txt), so code blocks, HTML comments and HTML blocks never
-define anything.
+(`docs/fork/ledger/L-180.md`), a card (`docs/fork/tasks/T-57.md`) or a side quest (`SQ-05-....md`). The docs are read
+with markdown-it-py, a CommonMark parser with tables (scripts/ci/doc-refs-requirements.txt), so code blocks, HTML
+comments and HTML blocks never define anything.
 
-Every entry is a file of its own, so that pull requests running side by side add files instead of rows at the same spot
-(D-T74-1). The check also flags a file in `docs/fork/ledger/` or `docs/fork/tasks/` whose name is not an ID of that folder's kinds or whose
-first heading does not start with that ID, and an entry or card that docs/fork/LEDGER.md or docs/fork/TASKS.md defines
-again.
+Every entry is a file of its own (D-T74-1). The check also flags a file in `docs/fork/ledger/` or `docs/fork/tasks/`
+whose name is not an ID of that folder's kinds or whose first heading does not start with that ID, and an entry or card
+that docs/fork/LEDGER.md or docs/fork/TASKS.md defines again.
 
 It also follows the relative links of the fork's own Markdown files (LINK_CHECKED) and flags one whose target is no
-tracked file or folder: the docs moved to `docs/fork/` once (T-40), and a link that still names the old place would
-otherwise surface only when a reader clicks it.
+tracked file or folder, so that a link left behind when a doc moves (T-40) fails here, not when a reader clicks it.
 
 A source line that holds something shaped like an ID but is not a reference (a literal, a part number) is skipped when it
 also carries the marker `doc-refs: ignore`.

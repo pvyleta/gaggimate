@@ -1,10 +1,9 @@
 #pragma once
 // STM32 port: the task watchdog. Each control task calls gm_task_alive() as it runs, normally once per pass and from inside
-// long-running control loops; a supervisor task at the highest
-// priority (src/controller/stm32_task_watchdog.cpp) checks the marks every 100 ms and reloads the hardware watchdog
-// (IWatchdog) only while all of them are fresh. When one is stale the supervisor calls gm_failsafe_stop(GM_FAULT_TASK_STALL),
-// which drives the outputs off at once and stops feeding the watchdog, so the chip resets within the watchdog's timeout. The
-// rules and timeouts are in gm_task_watchdog_logic.h.
+// long-running control loops; a supervisor task at the highest priority (src/controller/stm32_task_watchdog.cpp) checks the
+// marks every 100 ms and reloads the hardware watchdog (IWatchdog) only while all of them are fresh. When one is stale the
+// supervisor calls gm_failsafe_stop(GM_FAULT_TASK_STALL), which drives the outputs off at once and stops feeding the watchdog,
+// so the chip resets within the watchdog's timeout. The rules and timeouts are in gm_task_watchdog_logic.h.
 //
 // For C++ translation units of env:controller-stm32-blackpill only; callers guard it with GM_PLATFORM_STM32.
 #include <STM32FreeRTOS.h>
@@ -17,9 +16,9 @@
 extern std::atomic<uint32_t> gm_task_marks[task_watchdog::TASK_COUNT];
 
 #ifdef GM_STM32_DIAG
-// T-06: the longest gap, in ticks, between two marks of each task since the diagnostics task last took it (it reads and
-// resets the slot). This is the quantity the supervisor compares with the task's timeout. Written only by the marking task.
-// Defined in src/controller/stm32_diag.cpp.
+// The longest gap, in ticks, between two marks of each task since the diagnostics task last took it (it reads and resets the
+// slot). This is the quantity the supervisor compares with the task's timeout. Written only by the marking task. Defined in
+// src/controller/stm32_diag.cpp.
 extern std::atomic<uint32_t> gm_diag_gap_max[task_watchdog::TASK_COUNT];
 #endif
 

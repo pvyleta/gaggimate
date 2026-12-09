@@ -1,5 +1,5 @@
-// SQ-02 bootloader: the vector table. In C, because C++ would treat the stack address below as a dynamic initializer, and
-// nothing runs those here. Only the 16 Cortex-M4 system entries: the bootloader enables no interrupt.
+// The bootloader's vector table. In C, because C++ would treat the stack address below as a dynamic initializer, and nothing
+// runs those here. Only the 16 Cortex-M4 system entries: the bootloader enables no interrupt.
 #include <stdint.h>
 
 extern uint32_t _estack;

@@ -1,8 +1,8 @@
 #ifndef CONTROLLER_LOG_H
 #define CONTROLLER_LOG_H
 
-// SQ-03: the module's copy of the controller's log, received over J1 (UartTransport::CHANNEL_LOG, wire format in UartLog.h)
-// and served by WebUIPlugin at /api/controller/log; serial commands go back through /api/controller/console. Built with
+// The module's copy of the controller's log, received over J1 (UartTransport::CHANNEL_LOG, wire format in UartLog.h) and
+// served by WebUIPlugin at /api/controller/log; serial commands go back through /api/controller/console. Built with
 // -DGM_REMOTE_LOG (env:display-headless-n16r8). Design: docs/fork/side-quests/SQ-03-controller-log-over-wifi.md section 3.3.
 #ifdef GM_REMOTE_LOG
 
@@ -30,7 +30,7 @@ class ControllerLog {
     bool isLinkUp() const { return _linkUp; }
 
     // A line of the module's own in the controller's stream, in its format with the module's clock: [ms][I][module] text.
-    // SQ-02's controller update (ControllerSlots) logs here too, so its outcome can be read over Wi-Fi. Any task.
+    // ControllerSlots (the controller update) logs here too, so its outcome can be read over Wi-Fi. Any task.
     void note(const char *fmt, ...) __attribute__((format(printf, 2, 3)));
 
   private:

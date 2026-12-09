@@ -196,7 +196,7 @@ void WebUIPlugin::setupServer() {
         request->send(response);
     });
 #ifdef GM_REMOTE_LOG
-    // SQ-03: the controller's log and serial console, over J1 (ControllerLog). Not part of the web UI.
+    // The controller's log and serial console, over J1 (ControllerLog). Not part of the web UI.
     server.on("/api/controller/log", HTTP_GET, [this](AsyncWebServerRequest *request) { handleControllerLog(request); });
     server.on("/api/controller/console", HTTP_POST,
               [this](AsyncWebServerRequest *request) { handleControllerConsole(request); });
@@ -407,7 +407,7 @@ bool WebUIPlugin::takeUpdate(const String &component) {
         return false;
     }
 #ifdef GM_OTA_INSTALL_TAG
-    // The fork's other writers: an install by tag, and the controller update at start (UpdateClaim).
+    // The other writers (UpdateClaim.h): an install by tag, and the controller update at start.
     if (tagRequested || !UpdateClaim::take()) {
         return false;
     }
@@ -1294,7 +1294,7 @@ void WebUIPlugin::handleCoreDumpDownload(AsyncWebServerRequest *request) {
 }
 
 #ifdef GM_REMOTE_LOG
-// SQ-03: GET /api/controller/log[?since=N], the controller's log as plain text. X-Log-Start is the offset of the first byte
+// GET /api/controller/log[?since=N], the controller's log as plain text. X-Log-Start is the offset of the first byte
 // returned and X-Log-Next where to continue: a reader polls with since=<X-Log-Next>. If X-Log-Start is past its `since`, the
 // bytes in between were overwritten before it asked (or the module restarted). Without `since`: the newest 16 KB, from a whole
 // line on. X-Log-Link says whether the wire to the controller is up.
@@ -1326,7 +1326,7 @@ void WebUIPlugin::handleControllerLog(AsyncWebServerRequest *request) {
     request->send(response);
 }
 
-// SQ-03: POST /api/controller/console with the form field `cmd`. Its characters go to the controller's serial command handler
+// POST /api/controller/console with the form field `cmd`. Its characters go to the controller's serial command handler
 // as if typed on the BlackPill's USB port (`S` = status dump; the answer appears in the log). 202 when sent, 400 without `cmd`,
 // 503 while the wire to the controller is down.
 void WebUIPlugin::handleControllerConsole(AsyncWebServerRequest *request) {

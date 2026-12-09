@@ -1,7 +1,7 @@
-// SQ-02 stage 1 (T-30, STM32-PORT.md 13.3 and 13.5): what a slot build of the controller adds for the bootloader. The image
-// info block, which tells the bootloader and scripts/gm_slot_header.py what the image is, and the confirm of a trial image.
-// Stage 2 (T-31, 13.6): the INFO answer and the reset into the bootloader for the OTA channel's receiver.
-// Not in controller-stm32-blackpill, which runs without a bootloader.
+// STM32 port: what a slot build of the controller adds for the bootloader (docs/fork/STM32-PORT.md 13.3 and 13.5). The image
+// info block, which tells the bootloader and scripts/gm_slot_header.py what the image is; the confirm of a trial image; and
+// the INFO answer and the reset into the bootloader for the OTA channel's receiver (13.6). Not in controller-stm32-blackpill,
+// which runs without a bootloader.
 #if defined(GM_PLATFORM_STM32) && defined(GM_STM32_SLOTS)
 
 #include <Arduino.h>
@@ -27,7 +27,7 @@ extern "C" __attribute__((used, aligned(16))) const gs::ImageInfo gm_image_info 
 
 namespace {
 
-constexpr unsigned long CONFIRM_AFTER_MS = 60000; // SQ-02 Q4
+constexpr unsigned long CONFIRM_AFTER_MS = 60000; // 13.5: the image must have run this long in good health
 constexpr uint32_t UNLOCK_KEY1 = 0x45670123u;
 constexpr uint32_t UNLOCK_KEY2 = 0xCDEF89ABu;
 constexpr uint32_t FLASH_ERRORS =

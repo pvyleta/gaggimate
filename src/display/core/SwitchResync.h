@@ -3,28 +3,31 @@
 
 #include <stdint.h>
 
-// T-69: a latching brew or steam switch that is already on when the controller link comes up is not a new press.
+// A latching brew or steam switch that is already on when the controller link comes up is not a new press (L-194).
 //
 // The controller reports each switch's first read after its own start as a change (its DigitalInput starts in an unknown
-// state). That report arrives 1 to 2 s after the link comes up, because the controller sets up its switches only after its
-// pump's 1 s start-up count (L-157). So after any controller restart (a fault, the task watchdog, a brown-out, an update
-// through the module) a rocker left on arrived as a press, and the module woke from Standby into Brew, or into Steam at about
-// 150 C, with nobody at the machine. Gaggiuino ignored a brew switch that was on at its start until it had been off once.
-// This does the same on the module, which knows when the link comes up. Pure, no Arduino: test/test_switch_resync.
+// state), 1 to 2 s after the link comes up: it sets up its switches only after the pump's 1 s start-up count (L-157). If
+// the module acted on it, a rocker left on through any controller restart (a fault, a watchdog reset, an update through
+// the module) woke the module from Standby into Brew, or into Steam at about 150 C, with nobody at the machine.
+// Pure, no Arduino: test/test_switch_resync.
 //
-// - After the link comes up, each switch's first report within WINDOW_MS is the state the controller found at its start.
-//   On is FOUND_ON: the caller takes the state and acts on nothing. Off is an ordinary edge, and a release starts nothing.
+// - After the link comes up, a latching switch reported on within WINDOW_MS is the state the controller found at its start:
+//   FOUND_ON, the caller takes the state and acts on nothing. That holds for every report of on inside the window, not only
+//   the first: the controller's first read of a rocker that is on can come back off, with the on following a moment later
+//   (L-T96-1), and the module cannot tell that from a flip. So inside the window an on is never a press. Off is an
+//   ordinary edge, and a release starts nothing.
 // - A switch found on acts again only once it has been reported off. Until then, reports of on are IGNORE. A link-up with
 //   no report of the switch within WINDOW_MS ends that: the controller did not restart, so it reports on only after a flip
 //   to off, whose report the link loss may have dropped.
-// - A later report, or a second one, is the owner's flip. When the link comes back without a controller restart (the
-//   module's own restart, a short link loss), the controller sends nothing, so the owner's first flip after WINDOW_MS counts.
-//   A flip inside WINDOW_MS after such a link-up is taken for the initial state: flipping off and on again starts it.
+// - After the window, a report is the owner's flip. When the link comes back without a controller restart (the module's own
+//   restart, a short link loss), the controller sends nothing, so the owner's first flip after WINDOW_MS counts. A flip on
+//   inside WINDOW_MS after such a link-up is taken for the initial state: flipping off and on again, after the window,
+//   starts it.
 // - Momentary buttons are left as they were: a button reported held at link-up is somebody pressing it.
 class SwitchResync {
   public:
     static constexpr uint8_t COUNT = 3; // brew, steam, and the water switch of a dual-boiler controller
-    // Two and a half times the slowest arrival above, and short enough that the owner rarely flips a switch inside it.
+    // Two and a half times the slowest expected arrival (2 s), and short enough that the owner rarely flips a switch inside it.
     static constexpr uint32_t WINDOW_MS = 5000;
 
     enum class Verdict : uint8_t {
@@ -36,6 +39,7 @@ class SwitchResync {
     // The controller link came up. The module's first link after its own start counts too.
     void linkUp(uint32_t now) {
         upAt = now;
+        armed = true;
         for (bool &a : awaiting)
             a = true;
     }
@@ -44,8 +48,8 @@ class SwitchResync {
     Verdict classify(uint8_t index, bool on, bool latching, uint32_t now) {
         if (index >= COUNT)
             return Verdict::EDGE;
-        const bool initial = awaiting[index] && now - upAt < WINDOW_MS;
-        if (awaiting[index] && !initial)
+        const bool inWindow = armed && now - upAt < WINDOW_MS;
+        if (awaiting[index] && !inWindow)
             foundOn[index] = false;
         awaiting[index] = false;
         if (!on || !latching) {
@@ -54,7 +58,7 @@ class SwitchResync {
         }
         if (foundOn[index])
             return Verdict::IGNORE;
-        if (!initial)
+        if (!inWindow)
             return Verdict::EDGE;
         foundOn[index] = true;
         return Verdict::FOUND_ON;
@@ -65,7 +69,8 @@ class SwitchResync {
 
   private:
     uint32_t upAt = 0;
-    bool awaiting[COUNT] = {};
+    bool armed = false;        // a link-up has happened
+    bool awaiting[COUNT] = {}; // no report of this switch since the last link-up
     bool foundOn[COUNT] = {};
 };
 

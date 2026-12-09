@@ -9,7 +9,7 @@
 
 class OtaSender;
 
-// Mirrors lib/OTA/src/GitHubOTA.h, which WebUIPlugin.cpp reads (fork, T-02).
+// Mirrors lib/OTA/src/GitHubOTA.h, which WebUIPlugin.cpp reads.
 #ifdef GM_OTA_NO_CONTROLLER_UPDATE
 constexpr bool OTA_CONTROLLER_UPDATES_ENABLED = false;
 #else

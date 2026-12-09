@@ -39,7 +39,7 @@ void test_a_line_one_byte_too_long_is_dropped_not_split() {
 }
 
 void test_a_line_longer_than_the_free_room_is_dropped_however_long() {
-    // The old log wrote 192 bytes into 127 and spun for the rest.
+    // Writing 192 bytes into 127 would make USBSerial::write() spin for the rest, so the whole line is dropped.
     TEST_ASSERT_EQUAL(Verdict::NoRoom, judge(true, 127, 194));
     TEST_ASSERT_EQUAL(Verdict::NoRoom, judge(true, 127, 100000));
 }

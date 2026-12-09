@@ -1,17 +1,13 @@
-// STM32 port: the supervisor of the task watchdog (gm_task_watchdog.h). Untested on hardware.
+// STM32 port: the supervisor of the task watchdog (gm_task_watchdog.h). Only this task reloads IWatchdog, and only while every
+// checked task has marked itself alive recently (rules and timeouts in gm_task_watchdog_logic.h); a watchdog reloaded by the
+// loop alone would not notice a dead heater, thermocouple, ADC or pump task.
 //
-// Before this, the loop task reloaded IWatchdog after every pass, which proved only that the loop ran: a dead heater,
-// thermocouple, ADC or pump task went unnoticed while the loop kept feeding the watchdog. Now only this supervisor reloads
-// it, and only while every checked task has marked itself alive recently (rules and timeouts in gm_task_watchdog_logic.h).
-//
-// The supervisor runs at the highest priority, so a task that spins or hogs the processor cannot keep it from running, and
-// it only loads the marks: it takes no lock and enters no critical section, so it cannot hold up a control task. Every
-// CHECK_PERIOD_MS it copies the slots and asks task_watchdog::Checker, then
-// - reloads IWatchdog if no task is stalled;
-// - otherwise records the task in gm_stalled_task and calls gm_failsafe_stop(GM_FAULT_TASK_STALL): outputs off at once,
-//   interrupts masked, no more reloads, so IWatchdog resets the chip within its timeout and it boots with the outputs off.
-// If the supervisor itself stops (a scheduler that no longer switches, an interrupt storm, interrupts left masked), nothing
-// reloads IWatchdog and the chip resets; the outputs stay at their last level until then.
+// It runs at the highest priority, so a task that hogs the processor cannot starve it, and it takes no lock and enters no
+// critical section, so it cannot hold up a control task. Every CHECK_PERIOD_MS it copies the marks and asks
+// task_watchdog::Checker: if no task is stalled it reloads IWatchdog; otherwise it records the task in gm_stalled_task and calls
+// gm_failsafe_stop(GM_FAULT_TASK_STALL) (outputs off, interrupts masked, no more reloads, so the chip resets within the
+// timeout). If the supervisor itself stops (a scheduler that no longer switches, interrupts left masked), nothing reloads
+// IWatchdog and the chip resets; the outputs stay at their last level until then.
 #ifdef GM_PLATFORM_STM32
 
 #include <Arduino.h>

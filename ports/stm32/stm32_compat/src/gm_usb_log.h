@@ -1,6 +1,6 @@
 #pragma once
-// STM32 port, T-17: the one way anything in the controller writes to the USB CDC port. Used by gm_log (esp_compat.cpp), so by
-// every ESP_LOGx, and by the bring-up diagnostics (src/controller/stm32_diag.cpp). Nothing here ever waits for the host; why that
+// STM32 port: the one way anything in the controller writes to the USB CDC port. Used by gm_log (esp_compat.cpp), so by every
+// ESP_LOGx, and by the bring-up diagnostics (src/controller/stm32_diag.cpp). Nothing here ever waits for the host; why that
 // matters and how the room is judged: gm_usb_log_logic.h.
 //
 // For C++ translation units of env:controller-stm32-blackpill.

@@ -1,6 +1,7 @@
 #pragma once
-// STM32 port: SensorLib is not built for the STM32 (it is in lib_ignore). The controller only uses the XL9555 I2C
-// address range from this header, to probe for the gear pump add-on. No I/O expander class here.
+// STM32 port: stands in for SensorLib's header, which the STM32 env leaves out (lib_ignore). GaggiMateController.cpp takes
+// only the XL9555 I2C address constants from it, for the gear pump add-on probe, which the STM32 build compiles out. There is
+// no I/O expander class here.
 #include <cstdint>
 
 constexpr uint8_t XL9555_SLAVE_ADDRESS0 = 0x20;

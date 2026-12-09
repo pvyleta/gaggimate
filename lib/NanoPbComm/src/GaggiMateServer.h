@@ -81,8 +81,8 @@ class GaggiMateServer {
     void clearBonds() { _ble.clearBonds(); }
 
 #ifdef GM_REMOTE_LOG
-    // SQ-03: the wired link and its port (null without enableUart()), and a step run on the pump task after every pass of the
-    // UART loop. Register before init(); the remote log (gm_remote_log.h) sends from there.
+    // The wired link and its port (null without enableUart()), and a step run on the pump task after every pass of the
+    // UART loop. Register before init(); the remote log (gm_remote_log.h, SQ-03) sends from there.
     UartTransport *uartTransport() { return _uart.get(); }
     HardwareSerial *uartPort() { return _uartPort; }
     void onPumpPass(std::function<void()> cb) { _pumpPassCb = std::move(cb); }
