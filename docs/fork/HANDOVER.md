@@ -213,7 +213,7 @@ T-14 and T-21 deferred by the owner on 2026-12-07). Take the next card (`python 
    BlackPill; a controller restart, rockers on, `gm.py watch`). It goes there with the owner's next batch of test builds.
    T-94 step 5 failed once on `gaggifree2` (shot 7 started 2.3 s after the controller's link came up, because the controller
    read the brew input off first and on 1.3 s later); T-96 (L-T96-1) fixed the rule in the module, built, host-tested and
-   sim-tested; the test build `v1.10.0-g9840c09` with it is on both boards, but the step has not been run again.
+   sim-tested; the test build `v1.10.0-g9840c09` with it is on both boards. The step was run again on 2026-12-09 at 20:09 PC clock: the first read was on and delivered, no process, no shot. Then the failed sequence was run on purpose at 20:14 the same day (first read off, the brew input on 0.2 s later, module first): Brew, no process, no shot. Why the first read was off at 18:55 is still open (the pins over SWD).
 8. **T-77, the heater-not-rising stop (built and host-tested 2026-12-09, L-198; shelved and off since 2026-12-09, T-95, D-T95-1).** If it is revived, a safety path, so it goes on the machine
    only once the owner agrees; the bench steps are in the card (the trip itself off mains, then normal use on mains). Q-16 (the thermal fuse) is answered: 180 C, the owner's reading (L-T94-1).
 9. **Simulating the machine** ([SQ-07](side-quests/SQ-07-simulate-the-machine.md)). Stages 1 to 3 done 2026-12-08:
