@@ -3,7 +3,7 @@
 #include <cstdint>
 
 namespace task_watchdog {
-enum Task : uint8_t { TASK_HEATER };
+enum Task : uint8_t { TASK_HEATER, TASK_THERMOCOUPLE }; // TASK_THERMOCOUPLE: test_thermocouple_cutoff
 }
 
 void recordTaskAlive(task_watchdog::Task task);
