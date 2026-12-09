@@ -25,7 +25,7 @@ Boots The Real Images And Stops On Link Loss
     # The check counts whole seconds since the last ping ((now - lastPingTime) / 1000 > 20), so it must stay quiet for
     # the first 20 s and trip within the next few. Stage 3 saw it 21.0 s after "Initialization done". The two times come
     # from the log lines themselves, so they do not depend on when the test looked.
-    ${stop}=    Wait For Log Entry    Ping timeout detected. Turning off heater and pump for safety!    timeout=25
+    ${stop}=    Wait For Log Entry    Ping timeout detected. Turning off heater and pump for safety.    timeout=25
     ${from}=    Time Of    ${ready}
     ${to}=    Time Of    ${stop}
     ${quiet}=    Evaluate    ${to} - ${from}
