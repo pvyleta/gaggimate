@@ -105,6 +105,7 @@ As of 2026-12-07.
 | T-61 | Turn silent memory and arithmetic errors into faults: MPU guards, division trap, own fault vectors | agent, owner at the machine for the bench | T-15 | built, host-tested and sim-tested (2026-12-08, L-186); bench steps open |
 | T-62 | Build the display simulator from a copy of the sources inside WSL | agent | none | proposed (2026-12-08) |
 | T-66 | A new worktree's second firmware build on Windows compiles everything again | agent | none | proposed (2026-12-09) |
+| T-70 | The bootloader's `INFO` reports a rejection in the boot that wrote it | agent | none | proposed (2026-12-09, T-58) |
 
 T-01, T-02, T-04, T-09 and T-10 touch different files and can run in parallel. T-04 to T-07
 all touch the STM32 start-up code: run them one after another.
@@ -1423,11 +1424,10 @@ T-39 builds, not through the local ff-only merge.
       purpose. It writes sequence 1 and erases the other slot, so that the image just flashed is the one that starts. An
       upload cut short is repaired by running it again, since it depends on no image on the board. A trial upload
       (`GM_SLOT_TRIAL=1`) is for watching a confirm or a rejection on the bench; a rejected one leaves the bootloader
-      waiting for the module. The module then sends its build for whichever slot that bootloader names free (which slot
-      depends on the trial's slot and on whether the reset that rejected it is the one the bootloader still runs in), or
-      nothing if that slot holds the very build that was rejected, since a rejected build is never sent again on its own.
-      The ST-Link upload without `GM_SLOT_TRIAL` recovers in every case. `verify_image` passes unchecked only if OpenOCD cannot allocate the image's
-      160 KB on the PC, and the bootloader checks the image CRC at every boot anyway. Keeping a fallback is the job of
+      waiting for the module. What the module then sends depends on the slot states that bootloader reports, which in the
+      boot that wrote the rejection are the ones from before it (T-70); the ST-Link upload without `GM_SLOT_TRIAL`
+      recovers in every case. `verify_image` passes unchecked only if OpenOCD cannot allocate the image's 160 KB on the
+      PC, and the bootloader checks the image CRC at every boot anyway. Keeping a fallback is the job of
       the update through the module.
   - **The module.**
     - Real, fixed (PR 26): the 60 s limit released a held Brew during an install; the owner's Standby did not cancel a
@@ -1563,3 +1563,15 @@ T-39 builds, not through the local ff-only merge.
   image stays identical (hard rule 3), and the stock envs build as before.
 - **Done when:** a new worktree's second build of each fork env compiles only what changed, and the images are byte
   for byte the same as without the fix.
+
+### T-70 The bootloader's `INFO` reports a rejection in the boot that wrote it (proposed)
+
+- **Why:** found in T-58's review (PR 28). `boot_main.cpp` reads the slot states, programs `decide()`'s flag words (a
+  rejection, a boot word), and then hands `runUpdate()` the states it read before those writes. In that boot the
+  bootloader's `INFO` and its free slot ignore the rejection, so a module that asks then plans from stale states: it may
+  send the rejected build again, or find it up to date. The next boot reads the rejection, and nothing confirmed is
+  erased, so the effect is a wasted transfer or a wait, not a lost fallback.
+- **Do:** read the slot states again after the flag writes (or apply the writes to the states in memory) before
+  `runUpdate()`, with a host test that a slot rejected in this boot is reported rejected. A bootloader change: it reaches
+  the board only with an ST-Link flash (T-54 or later), and the J1 format stays as it is (`test_frozen_link`).
+- **Done when:** the bootloader's `INFO` in the boot that rejected a slot reports it rejected, shown by a host test.
