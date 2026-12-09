@@ -49,11 +49,15 @@
 #                                        for the module on J1 that makes the controller heat the simulated boiler to
 #                                        SETPOINT C. --monitor: Renode's monitor on a telnet port. Run folders:
 #                                        ~/.cache/gm-sim/<checkout>/stm32-runs/
-#   scripts/sim.sh stm32 test [--no-build] [--jobs N] [ROBOT FILE...]
-#                                        build, then run the Robot tests in sim-stm32/tests/ (default: all) with
-#                                        renode-test; exits non-zero if one fails. Also builds a test-fault slot A image
-#                                        into .pio/build-faulttest for fault_traps.robot. --jobs: run N Robot files at
-#                                        once, each in its own Renode (default 1). While it runs it prints a line
+#   scripts/sim.sh stm32 test [--no-build] [--jobs N] [--slow] [--shard N/M | ROBOT FILE...]
+#                                        build, then run the Robot tests in sim-stm32/tests/ with renode-test; exits
+#                                        non-zero if one fails. Also builds a test-fault slot A image into
+#                                        .pio/build-faulttest for fault_traps.robot. Without files: every file, longest
+#                                        first by tests/weights.txt, leaving out the tests tagged slow unless --slow
+#                                        (pull-request CI leaves them out; the nightly CI run and the checks before a
+#                                        release run them, sim-stm32/README.md). --shard N/M: the same for CI's shard N
+#                                        of M (scripts/ci/shard_robot.py). Named files run whole, slow tests included.
+#                                        --jobs: run N Robot files at once, each in its own Renode (default 1). While it runs it prints a line
 #                                        every GM_STM32_HEARTBEAT seconds (default 60): the Robot files running, their CPU
 #                                        time and the newest output. With GM_STM32_TEST_LIMIT=SECONDS it stops the tests
 #                                        after that long, names the files still running and exits 124 (T-97)
@@ -719,10 +723,15 @@ do_stm32_run() {
 }
 
 do_stm32_test() {
-    local build=1 files=() jobs=1 out
+    local build=1 files=() jobs=1 out slow="" shard="" tags=()
     while [[ $# -gt 0 ]]; do
         case "$1" in
         --no-build) build="" ;;
+        --slow) slow=1 ;;
+        --shard)
+            [[ "${2:-}" =~ ^[1-9][0-9]*/[1-9][0-9]*$ ]] || die "--shard needs N/M, such as 1/2"
+            shard="$2" && shift
+            ;;
         --jobs)
             [[ "${2:-}" =~ ^[1-9][0-9]*$ ]] || die "--jobs needs a number of Robot files to run at once"
             jobs="$2" && shift
@@ -732,7 +741,20 @@ do_stm32_test() {
         esac
         shift
     done
-    [[ ${#files[@]} -gt 0 ]] || files=("$ROOT"/sim-stm32/tests/*.robot)
+    # Without named files: all of them (or CI's shard), longest first, because renode-test starts the files in the order
+    # given and a long file started last would leave the other jobs idle while it finishes. The slow tests stay out of
+    # that default run; a file named on purpose runs whole, so that naming a slow file never passes with nothing run.
+    if [[ ${#files[@]} -eq 0 ]]; then
+        local n=1 m=1
+        [[ -z "$shard" ]] || { n=${shard%/*} && m=${shard#*/}; }
+        # shard_robot.py refuses an empty shard, which would otherwise mean every file.
+        mapfile -t files < <(python3 "$ROOT/scripts/ci/shard_robot.py" "$n" "$m" | sed "s#^#$ROOT/#")
+        [[ ${#files[@]} -gt 0 ]] || die "no Robot files for shard $n of $m"
+        [[ -n "$shard" ]] && say "shard $shard: $(printf '%s ' "${files[@]##*/}")"
+        [[ -n "$slow" ]] || tags=(--exclude slow)
+    elif [[ -n "$shard" ]]; then
+        die "--shard picks the files itself: name no Robot file with it"
+    fi
     [[ -x "$RENODE_DIR/renode" && -x "$RENODE_VENV/bin/robot" ]] || do_stm32_setup
     if [[ -n "$build" ]]; then
         say "$(date +%T) building the BlackPill images"
@@ -763,7 +785,7 @@ do_stm32_test() {
     [[ "$interval" =~ ^[1-9][0-9]*$ && "$limit" =~ ^[0-9]+$ ]] || die "GM_STM32_HEARTBEAT and GM_STM32_TEST_LIMIT are whole seconds"
     say "$(date +%T) running ${#files[@]} Robot file(s), $jobs at once"
     env PATH="$RENODE_VENV/bin:$PATH" setsid "$RENODE_DIR/renode-test" --variable "SETUP:$out/setup.resc" "${faulttest[@]}" \
-        --variable CREATE_SNAPSHOT_ON_FAIL:False --jobs "$jobs" "${files[@]}" &
+        --variable CREATE_SNAPSHOT_ON_FAIL:False "${tags[@]}" --jobs "$jobs" "${files[@]}" &
     pid=$!
     trap 'kill -TERM -- -"$pid" 2>/dev/null || true' INT TERM
     next=$interval

@@ -1,0 +1,73 @@
+# The BlackPill sim's whole Robot suite, the tests tagged slow included (sim-stm32/README.md), on master. Pull requests run
+# the suite without the slow tests (Fork CI, job stm32-sim); this catches what those leave out within a day, and is the
+# run to check before a release (docs/fork/RELEASES.md).
+#
+# Nightly, but only when master changed something the sim is made from since the last full run that passed
+# (scripts/ci/changes.sh). Run it by hand: gh workflow run fork-sim-nightly.yml -R pvyleta/gaggimate
+name: Fork sim nightly
+
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: fork-sim-nightly
+  cancel-in-progress: false
+
+jobs:
+  decide:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Compare master with the last full run that passed
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [[ "$EVENT" == workflow_dispatch ]]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # A run that passed without its test job (nothing had changed) still names the commit it looked at.
+          last=$(gh run list -R "$GITHUB_REPOSITORY" --workflow fork-sim-nightly.yml --branch master --status success \
+            --limit 1 --json headSha -q '.[0].headSha // ""')
+          echo "last full run that passed: ${last:-none}"
+          if [[ -n "$last" ]] && git fetch --quiet --no-tags --depth=1 origin "$last"; then
+            run=$(GITHUB_OUTPUT= bash scripts/ci/changes.sh "$last" | sed -n 's/^stm32sim=//p')
+          else
+            run=true
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
+  stm32-sim-full:
+    needs: decide
+    if: needs.decide.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    env:
+      SHARDS: "2"
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/fork-stm32-sim-shard
+        with:
+          shard: ${{ matrix.shard }}
+          shards: ${{ env.SHARDS }}
+          slow: "true"
+          artifact-prefix: stm32-sim-full-results
