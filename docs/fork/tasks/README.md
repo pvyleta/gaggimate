@@ -30,7 +30,7 @@ a card ([docs/fork/ledger/README.md](../ledger/README.md)), so a session without
 - **Out of scope:** what this card does not do.
 ```
 
-**Status** starts with one word: `proposed`, `open`, `in progress`, `done`, `deferred`, `skipped` or `moved`, then
+**Status** starts with one word: `proposed`, `open`, `in progress`, `done`, `deferred`, `shelved`, `skipped` or `moved`, then
 anything that helps in brackets. **Who** is `agent`, `owner` or both (`agent, owner at the machine`). **Depends on** lists
 card IDs or `none`. When the card is done, add `- **Result (date):** ...` and set **Status** to `done (date; ...)`.
 

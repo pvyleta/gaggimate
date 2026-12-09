@@ -18,7 +18,7 @@ file starts with a heading that names its ID (a card's heading adds its title), 
     python scripts/docs/index.py next-card                   the next free card number in this checkout
     python scripts/docs/index.py check                       exit 1 if an entry lacks a field above, or a card's
                                                              Status starts with a word other than proposed, open,
-                                                             in progress, done, deferred, skipped or moved
+                                                             in progress, done, deferred, shelved, skipped or moved
 
 scripts/ci/check_doc_refs.py checks the file names and headings; this script reads only what is inside.
 """
@@ -41,7 +41,7 @@ REQUIRED = {
 }
 FIELD = re.compile(r"^- \*\*([^*:]+):\*\*(.*)$")
 # A card's Status starts with one of these words; `tasks --status` filters on it (docs/fork/tasks/README.md).
-STATUS_WORD = re.compile(r"^(?:proposed|open|in progress|done|deferred|skipped|moved)\b")
+STATUS_WORD = re.compile(r"^(?:proposed|open|in progress|done|deferred|shelved|skipped|moved)\b")
 SECTION = re.compile(r"^#{2,3}\s+(\d+(?:\.\d+)*)\.?\s")
 SECTION_NUMBER = re.compile(r"^(\d+(?:\.\d+)*)\.?(?:\s|$)")
 SHORT = 100
@@ -187,7 +187,7 @@ def problems(tasks, ledger, sections):
             if not e.fields.get(name):
                 yield e.path, "add the field `- **%s:** ...`" % name
         if e.kind == "T" and e.fields.get("Status") and not STATUS_WORD.match(e.fields["Status"]):
-            yield e.path, "start Status with proposed, open, in progress, done, deferred, skipped or moved"
+            yield e.path, "start Status with proposed, open, in progress, done, deferred, shelved, skipped or moved"
         if e.kind == "L" and e.fields.get("Section"):
             number = section_number(e.fields["Section"])
             if number not in sections:

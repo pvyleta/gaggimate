@@ -1,7 +1,8 @@
 // SQ-02 stage 2 (T-31): the bootloader's receive state machine (ports/stm32/stm32_compat/src/gm_boot_receiver_logic.h) against
 // a fake of the F411's flash, with the sector layout and its rule that programming can only clear bits. Covers STM32-PORT.md
 // 13.6 and 13.13: duplicate BEGIN, resume, erase points, repeated chunk, the refusal at offset 0, the checks at END, INFO from
-// the bootloader and ACTIVATE. Also MD5 against RFC 1321's test vectors. Host-side: pio test -e native -f test_boot_receiver.
+// the bootloader and ACTIVATE. Also MD5 against RFC 1321's test vectors, and the module's follow-up step (T-37) against what
+// this receiver answers. Host-side: pio test -e native -f test_boot_receiver.
 #include <unity.h>
 
 #include <algorithm>
@@ -780,6 +781,111 @@ void test_abort_drops_the_transfer_and_leaves() {
     TEST_ASSERT_EQUAL_HEX32(ERASED, *headerAt(SLOT_B));
 }
 
+// ---- The module's follow-up against this receiver (T-37) -------------------------------------------------------------------
+namespace {
+
+// What the follow-up does with the bootloader's INFO answer, as ControllerSlots::followUp() does it.
+ota::FollowUpStep followUpStepFor(br::Receiver<FakeFlash> &rx, bool abortSent) {
+    const Answer a = ask(rx, INFO_REQUEST);
+    TEST_ASSERT_EQUAL_UINT32(ota::INFO_RESPONSE_LEN, a.length);
+    ota::InfoAnswer info;
+    TEST_ASSERT_TRUE(ota::decodeInfo(g_out, a.length, info));
+    TEST_ASSERT_EQUAL_UINT8(ota::WHO_BOOTLOADER, info.who);
+    return ota::followUpStep(info, abortSent);
+}
+
+SlotState stateOf(uint8_t slot) { return slotState(headerAt(slot), checkHeader(headerAt(slot), slot) == HeaderCheck::Ok); }
+
+} // namespace
+
+void test_follow_up_abort_ends_the_wait_after_a_refused_activate() {
+    // T-37's case: B runs, the module went back to the build in A, and every activation pair of A is used, so the bootloader
+    // refuses ACTIVATE and waits for the next request.
+    eraseAll();
+    SlotState states[SLOT_COUNT];
+    const std::vector<uint8_t> a = makeImage(SLOT_A, 9000, "a", SLOT_A);
+    const std::vector<uint8_t> b = makeImage(SLOT_B, 9000, "b", SLOT_B);
+    placeSlot(SLOT_A, a, 4, true);
+    uint32_t *words = reinterpret_cast<uint32_t *>(at(SLOT_BASE[SLOT_A]));
+    for (uint8_t pair = 0; pair < ACTIVATION_PAIRS; ++pair) {
+        words[H_ACTIVATIONS + 2 * pair] = 10u + pair;
+        words[H_ACTIVATIONS + 2 * pair + 1] = ~(10u + pair);
+    }
+    states[SLOT_A] = slotState(words, true);
+    states[SLOT_B] = placeSlot(SLOT_B, b, 20, true); // newer than A's last activation (17)
+    FakeFlash flash;
+    br::Receiver<FakeFlash> rx(flash, states, BL_VERSION);
+    TEST_ASSERT_EQUAL_UINT8(SLOT_A, rx.freeSlot());
+    uint8_t md5[16];
+    md5Of(a, md5);
+    TEST_ASSERT_EQUAL_UINT32(ota::REASON_NO_ACTIVATION_LEFT, ask(rx, activateRequest(SLOT_A, md5)).value);
+    TEST_ASSERT_EQUAL(br::After::Stay, rx.after()); // each request, INFO included, restarts the 30 s give-up
+    TEST_ASSERT_EQUAL(ota::FollowUpStep::Abort, followUpStepFor(rx, false));
+    TEST_ASSERT_EQUAL(br::After::Stay, rx.after()); // INFO alone never ends the wait
+    const Answer abort = ask(rx, ABORT_REQUEST);
+    TEST_ASSERT_EQUAL_UINT8(ota::CMD_ABORT, abort.cmd);
+    TEST_ASSERT_EQUAL_UINT8(ota::STATUS_OK, abort.status);
+    TEST_ASSERT_EQUAL(br::After::Reset, rx.after()); // it leaves 100 ms later (boot_update.cpp)
+    TEST_ASSERT_TRUE(flash.eraseOrder.empty());
+    TEST_ASSERT_EQUAL_UINT32(0, flash.programmedWords);
+    // The reset that follows starts B again, as the give-up would have 30 s after the last request.
+    SlotState after[SLOT_COUNT] = {stateOf(SLOT_A), stateOf(SLOT_B)};
+    const Decision d = decide(after, MODE_IN_BOOTLOADER, 1u << 28);
+    TEST_ASSERT_EQUAL(Action::Start, d.action);
+    TEST_ASSERT_EQUAL_UINT8(SLOT_B, d.slot);
+}
+
+void test_follow_up_abort_after_a_cut_transfer_starts_the_old_slot() {
+    // The transfer to B stopped after its first chunk (the module gave up, or END went unanswered): B is invalid.
+    Fixture f;
+    br::Receiver<FakeFlash> rx(f.flash, f.states, BL_VERSION);
+    const std::vector<uint8_t> image = makeImage(SLOT_B, 9000, "v", SLOT_B);
+    uint8_t md5[16];
+    md5Of(image, md5);
+    ask(rx, beginRequest(9000, md5));
+    ask(rx, dataRequest(image, 0));
+    TEST_ASSERT_EQUAL(ota::FollowUpStep::Abort, followUpStepFor(rx, false));
+    TEST_ASSERT_EQUAL_UINT8(ota::STATUS_OK, ask(rx, ABORT_REQUEST).status);
+    TEST_ASSERT_EQUAL(br::After::Reset, rx.after());
+    SlotState after[SLOT_COUNT] = {stateOf(SLOT_A), stateOf(SLOT_B)};
+    TEST_ASSERT_FALSE(after[SLOT_B].valid);
+    const Decision d = decide(after, MODE_IN_BOOTLOADER, 1u << 28);
+    TEST_ASSERT_EQUAL(Action::Start, d.action);
+    TEST_ASSERT_EQUAL_UINT8(SLOT_A, d.slot);
+}
+
+void test_follow_up_abort_never_undoes_an_install() {
+    // If an INFO slipped in between END's answer and the bootloader's reset, the ABORT that follows changes nothing.
+    Fixture f;
+    br::Receiver<FakeFlash> rx(f.flash, f.states, BL_VERSION);
+    const std::vector<uint8_t> image = makeImage(SLOT_B, 9000, "new", SLOT_B);
+    transfer(rx, image);
+    TEST_ASSERT_EQUAL_UINT8(ota::STATUS_OK, ask(rx, END_REQUEST).status);
+    const uint32_t words = f.flash.programmedWords;
+    TEST_ASSERT_EQUAL(ota::FollowUpStep::Abort, followUpStepFor(rx, false));
+    TEST_ASSERT_EQUAL_UINT8(ota::STATUS_OK, ask(rx, ABORT_REQUEST).status);
+    TEST_ASSERT_EQUAL(br::After::Reset, rx.after());
+    TEST_ASSERT_EQUAL_UINT32(words, f.flash.programmedWords);
+    TEST_ASSERT_EQUAL(HeaderCheck::Ok, checkHeader(headerAt(SLOT_B), SLOT_B));
+    SlotState after[SLOT_COUNT] = {stateOf(SLOT_A), stateOf(SLOT_B)};
+    const Decision d = decide(after, MODE_IN_BOOTLOADER, 1u << 28);
+    TEST_ASSERT_EQUAL(Action::Start, d.action);
+    TEST_ASSERT_EQUAL_UINT8(SLOT_B, d.slot); // the new build starts on trial
+}
+
+void test_follow_up_never_aborts_a_bootloader_with_no_valid_slot() {
+    // 13.17: the bootloader waits for good; the module's check at start sends it the slot A build (planUpdate(), tested in
+    // test_uart_ota_slots). After a failed install the follow-up leaves it alone: an ABORT would only reset it into the same
+    // wait.
+    eraseAll();
+    SlotState states[SLOT_COUNT] = {stateOf(SLOT_A), stateOf(SLOT_B)};
+    FakeFlash flash;
+    br::Receiver<FakeFlash> rx(flash, states, BL_VERSION);
+    TEST_ASSERT_EQUAL(ota::FollowUpStep::Pause, followUpStepFor(rx, false));
+    TEST_ASSERT_EQUAL(br::After::Stay, rx.after());
+    TEST_ASSERT_EQUAL(Action::Wait, decide(states, MODE_IN_BOOTLOADER, 1u << 28).action);
+}
+
 int main(int, char **) {
     UNITY_BEGIN();
     RUN_TEST(test_md5_rfc1321_vectors);
@@ -806,5 +912,9 @@ int main(int, char **) {
     RUN_TEST(test_activate_refusals);
     RUN_TEST(test_activate_skips_a_torn_pair);
     RUN_TEST(test_abort_drops_the_transfer_and_leaves);
+    RUN_TEST(test_follow_up_abort_ends_the_wait_after_a_refused_activate);
+    RUN_TEST(test_follow_up_abort_after_a_cut_transfer_starts_the_old_slot);
+    RUN_TEST(test_follow_up_abort_never_undoes_an_install);
+    RUN_TEST(test_follow_up_never_aborts_a_bootloader_with_no_valid_slot);
     return UNITY_END();
 }
