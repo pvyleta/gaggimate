@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include <gm_boot_outputs.h>
+#include <gm_slots_logic.cpp> // the code under test, built into this test program
 #include <gm_slots_logic.h>
 
 // GaggiuinoV3Outputs.h names its pins with STM32duino's pin names. Here each name is port * 16 + pin, the same encoding as

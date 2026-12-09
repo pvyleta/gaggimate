@@ -11,6 +11,7 @@
 #include <vector>
 
 #include <gm_boot_receiver_logic.h>
+#include <gm_slots_logic.cpp> // the code under test, built into this test program
 
 using namespace gm_slots;
 namespace ota = gm_uart_ota;

@@ -6,6 +6,7 @@
 #include <stdint.h>
 #include <string.h>
 
+#include <gm_postmortem_logic.cpp> // the code under test, built into this test program
 #include <gm_postmortem_logic.h>
 
 namespace pm = gm_postmortem;

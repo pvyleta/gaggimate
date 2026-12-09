@@ -6,7 +6,8 @@
 // Unlike UartTransport, it listens for FIRST_LISTEN_MS before its first keepalive. Right after the application resets into the
 // bootloader the module is still sending keepalives; hearing one first makes the bootloader's first keepalive carry the
 // "hears you" flag. A keepalive without it would make the module drop the link and stop the machine's session mid-update.
-// Pure, no device headers. Host test: test/test_boot_link.
+// Pure, no device headers; the link's state machine and the frame encoders are in gm_boot_link_logic.cpp. Host test:
+// test/test_boot_link.
 #include <stddef.h>
 #include <stdint.h>
 #include <uart/UartFraming.h>
@@ -29,75 +30,17 @@ inline constexpr uint32_t FIRST_LISTEN_MS = 300;
 
 class Link {
   public:
-    void begin(uint32_t now) {
-        rawLength_ = 0;
-        overflow_ = false;
-        payloadLength_ = 0;
-        hearing_ = peerHears_ = connected_ = keepaliveDue_ = sentAny_ = false;
-        lastRx_ = lastKeepalive_ = now;
-        started_ = now;
-        dropped_ = 0;
-    }
+    void begin(uint32_t now);
 
     // One received byte. True when it ended a valid frame on the OTA channel; payload() and payloadLength() hold that
     // frame's data until the next call.
-    bool receive(uint8_t byte, uint32_t now) {
-        if (byte != 0x00) {
-            if (rawLength_ < sizeof(raw_))
-                raw_[rawLength_++] = byte;
-            else
-                overflow_ = true; // too big for any frame: dropped at its delimiter, as UartTransport does
-            return false;
-        }
-        const size_t length = rawLength_;
-        const bool overflow = overflow_;
-        rawLength_ = 0;
-        overflow_ = false;
-        if (overflow || length == 0)
-            return false;
-        const size_t decoded = gm_uart::cobsDecode(raw_, length, decoded_, sizeof(decoded_));
-        if (decoded < CRC_LEN) {
-            ++dropped_;
-            return false;
-        }
-        const size_t body = decoded - CRC_LEN;
-        const uint16_t received = static_cast<uint16_t>(decoded_[body] | decoded_[body + 1] << 8);
-        if (received != gm_uart::crc16(decoded_, body)) {
-            ++dropped_;
-            return false;
-        }
-        lastRx_ = now;
-        if (!hearing_) {
-            hearing_ = true;
-            keepaliveDue_ = true; // answer a newly heard peer at once
-        }
-        const bool keepalive = body <= CHANNEL_LEN;
-        peerHears_ = !keepalive || body == 0 || (decoded_[0] & KEEPALIVE_HEARS_PEER) != 0;
-        connected_ = peerHears_;
-        if (keepalive || decoded_[0] != CHANNEL_OTA)
-            return false;
-        payloadLength_ = body - CHANNEL_LEN;
-        return true;
-    }
+    bool receive(uint8_t byte, uint32_t now);
 
     const uint8_t *payload() const { return decoded_ + CHANNEL_LEN; }
     size_t payloadLength() const { return payloadLength_; }
 
     // Whether to send a keepalive now. If so, `flags` is its one byte (KEEPALIVE_HEARS_PEER while frames arrive).
-    bool keepaliveDue(uint32_t now, uint8_t &flags) {
-        if (hearing_ && now - lastRx_ > LINK_TIMEOUT_MS)
-            hearing_ = peerHears_ = connected_ = false;
-        if (!sentAny_ && !keepaliveDue_ && now - started_ < FIRST_LISTEN_MS)
-            return false;
-        const uint32_t interval = connected_ ? KEEPALIVE_INTERVAL_MS : KEEPALIVE_SEARCH_INTERVAL_MS;
-        if (sentAny_ && !keepaliveDue_ && now - lastKeepalive_ < interval)
-            return false;
-        keepaliveDue_ = false;
-        sentAny_ = true;
-        lastKeepalive_ = now;
-        flags = hearing_ ? KEEPALIVE_HEARS_PEER : 0;
-        return true;
-    }
+    bool keepaliveDue(uint32_t now, uint8_t &flags);
 
     bool connected() const { return connected_; }
     bool hearing() const { return hearing_; }
@@ -121,35 +64,12 @@ class Link {
 };
 
 // A keepalive frame, delimiter included: COBS(flags, CRC-16). Returns its length, or 0 if `cap` is too small.
-inline size_t encodeKeepalive(uint8_t flags, uint8_t *out, size_t cap) {
-    uint8_t body[1 + CRC_LEN] = {flags, 0, 0};
-    const uint16_t crc = gm_uart::crc16(body, 1);
-    body[1] = static_cast<uint8_t>(crc & 0xFF);
-    body[2] = static_cast<uint8_t>(crc >> 8);
-    if (cap < gm_uart::cobsMaxEncodedLen(sizeof(body)) + 1)
-        return 0;
-    size_t length = gm_uart::cobsEncode(body, sizeof(body), out);
-    out[length++] = 0x00;
-    return length;
-}
+size_t encodeKeepalive(uint8_t flags, uint8_t *out, size_t cap);
 
 // A frame on `channel`, delimiter included: COBS(channel, data, CRC-16), as UartTransport::writeFrame() builds it. `stage`
 // needs room for the body (CHANNEL_LEN + length + CRC_LEN), `out` for its encoding plus the delimiter. Returns the length, or
 // 0 if either is too small.
-inline size_t encodeFrame(uint8_t channel, const uint8_t *data, size_t length, uint8_t *stage, size_t stageCap, uint8_t *out,
-                          size_t outCap) {
-    const size_t body = CHANNEL_LEN + length;
-    if (length > MAX_DATAGRAM || stageCap < body + CRC_LEN || outCap < gm_uart::cobsMaxEncodedLen(body + CRC_LEN) + 1)
-        return 0;
-    stage[0] = channel;
-    for (size_t i = 0; i < length; ++i)
-        stage[CHANNEL_LEN + i] = data[i];
-    const uint16_t crc = gm_uart::crc16(stage, body);
-    stage[body] = static_cast<uint8_t>(crc & 0xFF);
-    stage[body + 1] = static_cast<uint8_t>(crc >> 8);
-    size_t encoded = gm_uart::cobsEncode(stage, body + CRC_LEN, out);
-    out[encoded++] = 0x00;
-    return encoded;
-}
+size_t encodeFrame(uint8_t channel, const uint8_t *data, size_t length, uint8_t *stage, size_t stageCap, uint8_t *out,
+                   size_t outCap);
 
 } // namespace gm_boot_link

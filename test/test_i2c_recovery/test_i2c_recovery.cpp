@@ -6,6 +6,7 @@
 
 #include <stdint.h>
 
+#include <gm_i2c_recovery_logic.cpp> // the code under test, built into this test program
 #include <gm_i2c_recovery_logic.h>
 
 namespace rc = i2c_recovery;

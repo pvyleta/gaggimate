@@ -3,6 +3,7 @@
 
 #include <unity.h>
 
+#include <gm_task_watchdog_logic.cpp> // the code under test, built into this test program
 #include <gm_task_watchdog_logic.h>
 
 using namespace task_watchdog;

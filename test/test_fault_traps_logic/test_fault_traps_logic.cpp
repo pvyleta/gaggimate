@@ -7,6 +7,7 @@
 #include <stdint.h>
 #include <string.h>
 
+#include <gm_fault_traps_logic.cpp> // the code under test, built into this test program
 #include <gm_fault_traps_logic.h>
 
 namespace ft = gm_fault_traps;

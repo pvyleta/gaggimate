@@ -10,7 +10,8 @@
 // - it has never marked, and either start-up is over (the loop task has marked) and its timeout has passed since then, or
 //   start-up is not over and STARTUP_BUDGET_MS has passed since checking began.
 // So a task that starts late is not stalled as long as it starts within its timeout of the end of start-up, and a task that
-// never starts is caught within STARTUP_BUDGET_MS plus its timeout of boot at the latest.
+// never starts is caught within STARTUP_BUDGET_MS plus its timeout of boot at the latest. Checker::check() is in
+// gm_task_watchdog_logic.cpp.
 #include <stdint.h>
 
 namespace task_watchdog {
@@ -84,24 +85,7 @@ class Checker {
         : _startTick(startTick), _timeouts(timeouts), _startupBudget(startupBudget) {}
 
     // marks: a copy of the slots. Returns the first stalled task in list order, or TASK_COUNT if none is.
-    uint8_t check(uint32_t now, const uint32_t (&marks)[TASK_COUNT]) {
-        if (!_started && marks[TASK_LOOP] != NEVER) {
-            _started = true;
-            _startedTick = now; // fixed from here on: later loop marks must not extend the others' grace
-        }
-        for (uint8_t task = 0; task < TASK_COUNT; ++task) {
-            bool stalled;
-            if (marks[task] != NEVER)
-                stalled = olderThan(now, marks[task], _timeouts[task]);
-            else if (_started)
-                stalled = olderThan(now, _startedTick, _timeouts[task]);
-            else
-                stalled = olderThan(now, _startTick, _startupBudget);
-            if (stalled)
-                return task;
-        }
-        return TASK_COUNT;
-    }
+    uint8_t check(uint32_t now, const uint32_t (&marks)[TASK_COUNT]);
 
     bool started() const { return _started; }
 

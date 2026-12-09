@@ -6,6 +6,7 @@
 #include <string.h>
 #include <vector>
 
+#include <gm_boot_link_logic.cpp> // the code under test, built into this test program
 #include <gm_boot_link_logic.h>
 
 using namespace gm_boot_link;

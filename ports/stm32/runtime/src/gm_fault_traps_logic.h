@@ -5,7 +5,8 @@
 // exists and what it costs: docs/fork/STM32-PORT.md section 14.
 //
 // Register layouts are ARMv7-M's (ARM DDI 0403, B3.5 "Protected Memory System Architecture"): an MPU region is a power of two
-// from 32 B to 4 GB, aligned to its own size, and where two regions overlap the higher region number decides.
+// from 32 B to 4 GB, aligned to its own size, and where two regions overlap the higher region number decides. Everything here
+// is constexpr, for the static_asserts and the traps' set-up, except the stack scan in gm_fault_traps_logic.cpp.
 #include <stddef.h>
 #include <stdint.h>
 
@@ -123,12 +124,7 @@ constexpr Guard guardHit(uint32_t cfsr, uint32_t mmfar, uintptr_t taskGuard, uin
 // How many bytes from `low` up still hold `fill`, at most `bytes`: how far a stack that grows down from `low + bytes` has never
 // come. The diagnostics count from the first usable byte above a guard, so the guard itself, which no code may read, is never
 // read, and the margin is what the task can still use.
-inline uint32_t untouchedBytes(const volatile uint8_t *low, uint32_t bytes, uint8_t fill) {
-    uint32_t n = 0;
-    while (n < bytes && low[n] == fill)
-        ++n;
-    return n;
-}
+uint32_t untouchedBytes(const volatile uint8_t *low, uint32_t bytes, uint8_t fill);
 
 // The bytes of a task's stack of `stackBytes` from `stackLow` that lie above its guard: what untouchedBytes() may scan.
 constexpr uint32_t usableBytes(uintptr_t stackLow, uint32_t stackBytes) {

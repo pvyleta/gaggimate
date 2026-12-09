@@ -4,9 +4,10 @@
 // (which mirrors the layout in Python) and test/test_slots_logic. Free of device headers, Arduino and FreeRTOS.
 //
 // What is here: the flash layout (13.2), the slot header and the image info block (13.3), the STM32 CRC unit's CRC-32 in
-// software, the header checks, and decide(), the bootloader's choice at each reset (13.4). Every layout value below is part
-// of the frozen path (13.11): the bootloader is written only over the ST-Link, so a change here would leave bootloaders in
-// the field reading a layout they do not know. A new layout needs a new LAYOUT value, never an edit of this one.
+// software, the header checks, and decide(), the bootloader's choice at each reset (13.4); the functions with a body of more
+// than one line are in gm_slots_logic.cpp. Every layout value below is part of the frozen path (13.11): the bootloader is
+// written only over the ST-Link, so a change here would leave bootloaders in the field reading a layout they do not know. A
+// new layout needs a new LAYOUT value, never an edit of this one.
 #include <stddef.h>
 #include <stdint.h>
 
@@ -142,48 +143,17 @@ struct ImageInfo {
 static_assert(sizeof(ImageInfo) == 80, "ImageInfo is part of the frozen path");
 
 // Offset of the image info block in `image` (size bytes), or -1. Only 16 B aligned offsets are looked at.
-inline long findImageInfo(const uint8_t *image, size_t size) {
-    for (size_t offset = 0; offset + sizeof(ImageInfo) <= size; offset += 16) {
-        const uint8_t *p = image + offset;
-        const uint32_t magic = static_cast<uint32_t>(p[0]) | static_cast<uint32_t>(p[1]) << 8 |
-                               static_cast<uint32_t>(p[2]) << 16 | static_cast<uint32_t>(p[3]) << 24;
-        const uint32_t check = static_cast<uint32_t>(p[4]) | static_cast<uint32_t>(p[5]) << 8 |
-                               static_cast<uint32_t>(p[6]) << 16 | static_cast<uint32_t>(p[7]) << 24;
-        if (magic == IMAGE_INFO_MAGIC && check == ~IMAGE_INFO_MAGIC)
-            return static_cast<long>(offset);
-    }
-    return -1;
-}
+long findImageInfo(const uint8_t *image, size_t size);
 
 // ---- CRC-32 as the F411's CRC unit computes it --------------------------------------------------------------------------
 // Polynomial 0x04C11DB7, start 0xFFFFFFFF, one 32-bit word at a time from bit 31, no reflection, no final XOR: CRC-32/MPEG-2
 // over each word's bytes from the most significant. The bootloader uses the unit; this is for the tests and the checks.
-inline uint32_t crc32Word(uint32_t crc, uint32_t word) {
-    crc ^= word;
-    for (int bit = 0; bit < 32; ++bit)
-        crc = (crc & 0x80000000u) ? (crc << 1) ^ 0x04C11DB7u : crc << 1;
-    return crc;
-}
+uint32_t crc32Word(uint32_t crc, uint32_t word);
 
-inline uint32_t crc32Words(const uint32_t *words, size_t count, uint32_t crc = 0xFFFFFFFFu) {
-    for (size_t i = 0; i < count; ++i)
-        crc = crc32Word(crc, words[i]);
-    return crc;
-}
+uint32_t crc32Words(const uint32_t *words, size_t count, uint32_t crc = 0xFFFFFFFFu);
 
 // The image CRC: little-endian words over the image, the last one padded with 0xFF bytes (erased flash).
-inline uint32_t crc32Image(const uint8_t *image, size_t size) {
-    uint32_t crc = 0xFFFFFFFFu;
-    for (size_t offset = 0; offset < size; offset += 4) {
-        uint32_t word = 0;
-        for (size_t i = 0; i < 4; ++i) {
-            const uint8_t byte = offset + i < size ? image[offset + i] : 0xFF;
-            word |= static_cast<uint32_t>(byte) << (8 * i);
-        }
-        crc = crc32Word(crc, word);
-    }
-    return crc;
-}
+uint32_t crc32Image(const uint8_t *image, size_t size);
 
 inline uint32_t headerCrc(const uint32_t *header) { return crc32Words(header + H_LAYOUT, H_HEADER_CRC - H_LAYOUT); }
 
@@ -199,55 +169,15 @@ struct HeaderFields {
 
 // A fresh header: the fixed part filled in, magic included, every flag word erased. The bootloader writes the same words in
 // flash (the magic last); scripts/gm_slot_header.py builds the same bytes for slot.bin.
-inline void buildHeader(uint32_t header[HEADER_WORDS], const HeaderFields &f) {
-    for (uint32_t i = 0; i < HEADER_WORDS; ++i)
-        header[i] = ERASED;
-    header[H_LAYOUT] = LAYOUT;
-    header[H_SEQ] = f.seq;
-    header[H_SIZE] = f.size;
-    header[H_IMAGE_CRC] = f.imageCrc;
-    for (uint8_t i = 0; i < MD5_WORDS; ++i)
-        header[H_MD5 + i] = static_cast<uint32_t>(f.md5[4 * i]) | static_cast<uint32_t>(f.md5[4 * i + 1]) << 8 |
-                            static_cast<uint32_t>(f.md5[4 * i + 2]) << 16 | static_cast<uint32_t>(f.md5[4 * i + 3]) << 24;
-    header[H_SLOT] = f.slot;
-    uint8_t text[VERSION_BYTES] = {};
-    for (uint8_t i = 0; f.version != nullptr && i < VERSION_BYTES - 1 && f.version[i] != '\0'; ++i)
-        text[i] = static_cast<uint8_t>(f.version[i]);
-    for (uint8_t i = 0; i < VERSION_BYTES / 4; ++i)
-        header[H_VERSION + i] = static_cast<uint32_t>(text[4 * i]) | static_cast<uint32_t>(text[4 * i + 1]) << 8 |
-                                static_cast<uint32_t>(text[4 * i + 2]) << 16 | static_cast<uint32_t>(text[4 * i + 3]) << 24;
-    header[H_HEADER_CRC] = headerCrc(header);
-    header[H_MAGIC] = MAGIC;
-}
+void buildHeader(uint32_t header[HEADER_WORDS], const HeaderFields &f);
 
 enum class HeaderCheck : uint8_t { Ok, NoMagic, BadLayout, BadHeaderCrc, BadSize, WrongSlot };
 
 // Everything about the header but the image CRC, which the caller computes over flash (the bootloader with the CRC unit).
-inline HeaderCheck checkHeader(const uint32_t *header, uint8_t slot) {
-    if (header[H_MAGIC] != MAGIC)
-        return HeaderCheck::NoMagic;
-    if (header[H_LAYOUT] != LAYOUT)
-        return HeaderCheck::BadLayout;
-    if (header[H_HEADER_CRC] != headerCrc(header))
-        return HeaderCheck::BadHeaderCrc;
-    if (header[H_SIZE] == 0 || header[H_SIZE] > imageRoom(slot))
-        return HeaderCheck::BadSize;
-    if (header[H_SLOT] != slot)
-        return HeaderCheck::WrongSlot;
-    return HeaderCheck::Ok;
-}
+HeaderCheck checkHeader(const uint32_t *header, uint8_t slot);
 
 // The sequence number of the last matching activation pair, else the install number. A torn pair does not match.
-inline uint32_t effectiveSeq(const uint32_t *header) {
-    uint32_t seq = header[H_SEQ];
-    for (uint8_t i = 0; i < ACTIVATION_PAIRS; ++i) {
-        const uint32_t value = header[H_ACTIVATIONS + 2 * i];
-        const uint32_t check = header[H_ACTIVATIONS + 2 * i + 1];
-        if (isSet(value) && check == ~value)
-            seq = value;
-    }
-    return seq;
-}
+uint32_t effectiveSeq(const uint32_t *header);
 
 // ---- What decide() needs to know about a slot ---------------------------------------------------------------------------
 struct SlotState {
@@ -259,24 +189,7 @@ struct SlotState {
     uint8_t failures = 0;  // boot words holding BOOT_FAILURE
 };
 
-inline SlotState slotState(const uint32_t *header, bool valid) {
-    SlotState s;
-    s.valid = valid;
-    if (!valid)
-        return s;
-    s.seq = effectiveSeq(header);
-    s.confirmed = isSet(header[H_CONFIRMED]);
-    s.rejected = isSet(header[H_REJECTED]);
-    for (uint8_t i = 0; i < MAX_BOOTS; ++i) {
-        const uint32_t word = header[H_BOOTS + i];
-        if (!isSet(word))
-            break; // written in order: the first erased word ends them
-        ++s.bootsUsed;
-        if (word == BOOT_FAILURE)
-            ++s.failures;
-    }
-    return s;
-}
+SlotState slotState(const uint32_t *header, bool valid);
 
 // ---- Mode word and reset flags (13.8) ------------------------------------------------------------------------------------
 // BKP17R: the application writes MODE_ENTER_UPDATE before it resets into the bootloader; the bootloader writes
@@ -288,11 +201,7 @@ inline constexpr uint32_t MODE_IN_BOOTLOADER = 0x4E524C42u; // "BLRN"
 inline constexpr uint32_t RESET_IWDG = 1u << 29;            // RCC_CSR_IWDGRSTF (checked against the device header)
 inline constexpr uint32_t RESET_FLAGS = 0xFE000000u;        // RCC_CSR bits 25 to 31, as gm_postmortem_logic.h
 
-inline BootCause resetCause(uint32_t resetFlags, uint32_t mode) {
-    if ((resetFlags & RESET_IWDG) == 0)
-        return BOOT_CLEAN;
-    return mode == MODE_IN_BOOTLOADER ? BOOT_BOOTLOADER_WATCHDOG : BOOT_FAILURE;
-}
+BootCause resetCause(uint32_t resetFlags, uint32_t mode);
 
 // ---- The boot decision (13.4) --------------------------------------------------------------------------------------------
 enum class Action : uint8_t { Start, Wait };
@@ -312,74 +221,19 @@ struct Decision {
 };
 
 // The valid slots that are not rejected, highest sequence number first (A first on a tie). Returns how many.
-inline uint8_t candidates(const SlotState slots[SLOT_COUNT], uint8_t out[SLOT_COUNT]) {
-    uint8_t count = 0;
-    for (uint8_t slot = 0; slot < SLOT_COUNT; ++slot)
-        if (slots[slot].valid && !slots[slot].rejected)
-            out[count++] = slot;
-    if (count == 2 && slots[out[1]].seq > slots[out[0]].seq) {
-        const uint8_t first = out[1];
-        out[1] = out[0];
-        out[0] = first;
-    }
-    return count;
-}
+uint8_t candidates(const SlotState slots[SLOT_COUNT], uint8_t out[SLOT_COUNT]);
 
 // What to start at this reset, and which flag words to write first. `mode` is BKP17R as the bootloader found it and
 // `resetFlags` is RCC_CSR as it found it. Pure: the bootloader applies the result.
-inline Decision decide(const SlotState slots[SLOT_COUNT], uint32_t mode, uint32_t resetFlags) {
-    Decision d;
-    if (mode == MODE_ENTER_UPDATE) {
-        d.updateRequested = true;
-        return d;
-    }
-    uint8_t order[SLOT_COUNT];
-    const uint8_t count = candidates(slots, order);
-    BootCause cause = resetCause(resetFlags, mode);
-    for (uint8_t i = 0; i < count; ++i) {
-        const uint8_t slot = order[i];
-        const SlotState &s = slots[slot];
-        if (s.confirmed) {
-            d.action = Action::Start;
-            d.slot = slot;
-            return d;
-        }
-        // On trial. A watchdog reset is this image's failure only if it ran before (bootsUsed > 0): its first start follows
-        // the bootloader's own reset after the install, or the failure of another slot.
-        if (s.bootsUsed == 0 && cause == BOOT_FAILURE)
-            cause = BOOT_CLEAN;
-        const uint8_t failures = s.failures + (cause == BOOT_FAILURE ? 1 : 0);
-        if (failures >= MAX_FAILURES) {
-            d.writes[d.writeCount++] = {slot, H_REJECTED, REJECT_CRASHED};
-            cause = BOOT_CLEAN; // the next candidate was not running
-            continue;
-        }
-        if (s.bootsUsed >= MAX_BOOTS) {
-            d.writes[d.writeCount++] = {slot, H_REJECTED, REJECT_NEVER_CONFIRMED};
-            cause = BOOT_CLEAN;
-            continue;
-        }
-        d.writes[d.writeCount++] = {slot, static_cast<uint8_t>(H_BOOTS + s.bootsUsed), cause};
-        d.action = Action::Start;
-        d.slot = slot;
-        return d;
-    }
-    return d; // no candidate: wait for the module, with no time limit
-}
+Decision decide(const SlotState slots[SLOT_COUNT], uint32_t mode, uint32_t resetFlags);
 
 // The slot an update goes to (13.6): the one decide() would not start after a clean reset, or A when it would start none. The
 // application's free slot is simply the other one; the two agree except when the running image is about to be rejected.
-inline uint8_t freeSlotFor(const SlotState slots[SLOT_COUNT]) {
-    const Decision d = decide(slots, MODE_NONE, 0);
-    return d.action == Action::Start ? otherSlot(d.slot) : SLOT_A;
-}
+uint8_t freeSlotFor(const SlotState slots[SLOT_COUNT]);
 
 // True if `slot` holds the only image decide() can fall back to for good: valid, confirmed and not rejected, while the other
 // slot holds no such image. That is the free slot while the newest image runs on trial, and an update into it would erase
 // the last confirmed build before the new one has proved itself, so the receiver refuses it.
-inline bool lastConfirmed(const SlotState slots[SLOT_COUNT], uint8_t slot) {
-    const auto good = [slots](uint8_t s) { return slots[s].valid && slots[s].confirmed && !slots[s].rejected; };
-    return good(slot) && !good(otherSlot(slot));
-}
+bool lastConfirmed(const SlotState slots[SLOT_COUNT], uint8_t slot);
 
 } // namespace gm_slots

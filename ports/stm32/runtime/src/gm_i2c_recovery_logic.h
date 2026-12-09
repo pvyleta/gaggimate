@@ -14,6 +14,7 @@
 // i2c_generic_scl_recovery(), SDA follows SCL half a clock later: the master pulls SDA low while SCL is low and lets it go
 // while SCL is high, so each clock in which the device does not hold SDA ends in a STOP, and the extra clocks can never start
 // a transfer. The caller then starts the I2C controller again (TwoWire end() and begin(), which reset it through RCC).
+// Monitor's decisions are in gm_i2c_recovery_logic.cpp; the line sequence is a template over the glue's lines and stays here.
 #include <stdint.h>
 
 namespace i2c_recovery {
@@ -39,41 +40,17 @@ class Monitor {
   public:
     // Called once per ADC step. failed: the step counted an error; delivered: it produced a sample. Returns true when the
     // caller should recover the bus now; it then calls recovered().
-    bool step(bool failed, bool delivered, int64_t nowUs) {
-        if (delivered) {
-            _failures = 0;
-            _episode = 0;
-        }
-        if (!failed)
-            return false;
-        if (_failures < FAILURES_BEFORE_RECOVERY)
-            ++_failures;
-        if (_failures < FAILURES_BEFORE_RECOVERY)
-            return false;
-        return _total == 0 || nowUs - _lastUs >= static_cast<int64_t>(waitMs()) * 1000;
-    }
+    bool step(bool failed, bool delivered, int64_t nowUs);
 
     // The caller has recovered the bus at nowUs.
-    void recovered(int64_t nowUs) {
-        _failures = 0;
-        _lastUs = nowUs;
-        if (_episode < UINT32_MAX)
-            ++_episode;
-        if (_total < UINT32_MAX)
-            ++_total;
-    }
+    void recovered(int64_t nowUs);
 
     // Recoveries since the last delivered sample, and since boot.
     uint32_t episodeRecoveries() const { return _episode; }
     uint32_t totalRecoveries() const { return _total; }
 
     // How long after the latest recovery the next one may come, in ms.
-    uint32_t waitMs() const {
-        uint32_t wait = FIRST_RETRY_MS;
-        for (uint32_t i = 1; i < _episode && wait < LONGEST_RETRY_MS; ++i)
-            wait *= 2;
-        return wait < LONGEST_RETRY_MS ? wait : LONGEST_RETRY_MS;
-    }
+    uint32_t waitMs() const;
 
   private:
     uint8_t _failures = 0;

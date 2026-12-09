@@ -43,6 +43,7 @@ unsigned long millis() { return fakeNow; }
 
 #include "../../lib/NanoPbComm/src/uart/UartOtaSlots.h"
 #include "../../lib/NanoPbComm/src/uart/UartTransport.cpp"
+#include <gm_boot_link_logic.cpp> // the code under test, built into this test program
 #include <gm_boot_link_logic.h>
 
 using namespace gm_uart_ota;
