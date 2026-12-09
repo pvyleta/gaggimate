@@ -210,7 +210,7 @@ filter starts (T-19).
   switch, and each task gives 48 to 72 B of its stack to it (section 14).
 - **Zero-cross and pump drive.** PSM is plain Arduino API and ran on this chip in Gaggiuino, but not through this core,
   this RTOS or these interrupt priorities. Its interrupt can be held off by a kernel critical section. Since T-71 a watchdog
-  drives the pump's gate low when the edges stop (section 15).
+  drives the pump's gate low when the edges stop (section 16).
 - **Several tasks write the USB CDC port**, which the core assumes has one writer, and `USBSerial::write()` spins while the transmit
   queue is full and the port is open (127 bytes by default, two 64-byte packets): a `gm_log` line over 127 bytes (the buffer is
   192) held its task for the milliseconds the host needs to drain it, and a host that has the port open but does not read (a paused
