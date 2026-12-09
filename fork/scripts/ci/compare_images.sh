@@ -70,7 +70,9 @@ git -C "$ROOT" worktree prune
 git -C "$ROOT" worktree add --quiet --detach "$TREE" "$base" || die "cannot create a work tree in $TREE"
 
 has_env() {
-    grep -q "^\[env:$1\]" "$TREE/platformio.ini"
+    # The fork's envs are in fork/platformio.ini, which platformio.ini reads (extra_configs); an older commit has them in
+    # platformio.ini itself. -s: a file that is not there is no error.
+    grep -qs "^\[env:$1\]" "$TREE/platformio.ini" "$TREE/fork/platformio.ini"
 }
 
 build_side() {
@@ -103,7 +105,7 @@ build_side() {
 
 git -C "$TREE" checkout --quiet --detach "$head"
 for env in "${envs[@]}"; do
-    has_env "$env" || die "there is no env $env in the head's platformio.ini"
+    has_env "$env" || die "there is no env $env in the head's platformio.ini files"
 done
 
 build_side base "$base"

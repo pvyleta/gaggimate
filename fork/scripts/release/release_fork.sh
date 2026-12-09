@@ -309,7 +309,7 @@ else
     if has_str "$DISPLAY_BIN" "github.com/$REPO/releases/"; then
         ok "image holds the release URL https://github.com/$REPO/releases/"
     else
-        bad "image does not hold https://github.com/$REPO/releases/ (platformio.ini GM_OTA_RELEASE_URL does not match origin?)"
+        bad "image does not hold https://github.com/$REPO/releases/ (fork/platformio.ini GM_OTA_RELEASE_URL does not match origin?)"
     fi
     if has_str "$DISPLAY_BIN" "$UPSTREAM_REPO/releases"; then
         bad "image holds upstream's release URL ($UPSTREAM_REPO/releases): it would update from upstream"
@@ -319,7 +319,7 @@ else
     if has_cstr "$DISPLAY_BIN" "$DISPLAY_ASSET"; then
         ok "image asks for the asset name $DISPLAY_ASSET"
     else
-        bad "image does not hold the asset name $DISPLAY_ASSET (platformio.ini GM_OTA_DISPLAY_FIRMWARE)"
+        bad "image does not hold the asset name $DISPLAY_ASSET (fork/platformio.ini GM_OTA_DISPLAY_FIRMWARE)"
     fi
     if has_cstr "$DISPLAY_BIN" "$STAMP"; then
         ok "image is stamped with the version $STAMP"
