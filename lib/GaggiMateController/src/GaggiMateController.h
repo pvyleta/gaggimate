@@ -128,6 +128,13 @@ class GaggiMateController {
     // when the link comes up, so a reconnect alone never lets slotConfirmReady() confirm a trial image.
     std::atomic<unsigned long> lastModulePingTime{0}; // written on the comms task, read on the loop task
 #endif
+#ifdef GM_PLATFORM_STM32
+  public:
+    // T-71 (STM32-PORT.md section 15): the zero-cross watchdog (gm_zero_cross.h) found the edges gone with the pump on, and
+    // already holds the pump's gate off. Stops every output and latches ERROR_CODE_ZERO_CROSS, reported to the module, until a
+    // restart. On the loop task.
+    void zeroCrossShutdown();
+#endif
 };
 
 #endif // GAGGIMATECONTROLLER_H

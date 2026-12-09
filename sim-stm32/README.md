@@ -51,7 +51,7 @@ bash scripts/sim.sh stm32 test sim-stm32/tests/flash.robot   # one suite
 
 ## The tests
 
-`tests/*.robot`, run by `stm32 test` (2026-12-09: 8 suites, 29 tests, all passing). T-61 added `fault_traps.robot`, 7
+`tests/*.robot`, run by `stm32 test` (2026-12-09: 9 suites, 34 tests, all passing; T-71 added `zero_cross.robot`, 5 tests). T-61 added `fault_traps.robot`, 7
 tests, which boots a test-fault slot A image that `stm32 test` builds into `.pio/build-faulttest` and reads the
 post-mortem record from the hook at `gm_postmortem_boot`; stage 4c added `plant.robot`. Timeouts are virtual time, so the
 results do not depend on the PC's load. The tests take values and times from the lines the hooks, the plant and the
@@ -71,6 +71,7 @@ bootloader over J1 use `tests/j1.py`, a small stand-in for the module's update s
 | `models.robot` | The models' edge cases through register accesses from the monitor, not through the firmware: the keys unlock the flash and writing LOCK relocks it, a reset mid-program leaves the word as it was, a store during BSY keeps the first store's error, an erase set to fail erases nothing when a reset cuts it short, the monitor helpers refuse ranges outside flash, a locked watchdog write changes nothing, the PLL locks only with its input oscillator on. |
 | `clocks.robot` (G4) | 16 MHz out of reset, 96 MHz in the application, 25 MHz in the update mode, which gives up after 30.0 s of virtual time and resets with SFTRSTF. |
 | `plant.robot` (4c) | The controller counts 100 zero-crosses a second on PA0 and divides down to 50 Hz. With the stand-in sending the display's default gains and a 93 C setpoint, the boiler heats at full power, reaches the setpoint in about a minute, overshoots by under 3 C and stays within 1 C under and 3 C over for the next minute, the heater cycling at part power; the controller's own reports over J1 follow the plant. With the heater on, the valve open and the pump at half power, the stand-in stops pinging: the outputs stay on for 20 s, then go off together with the link-loss stop and stay off, and the controller reports error 5 once the link is back. |
+| `zero_cross.robot` (T-71) | The pump's zero-cross watchdog, with the plant's zero-cross and the module stand-in asking for the pump. At full and at half power on 50 Hz mains it never trips. When the plant's mains goes off with the pump at full power, PA1 goes low 16 to 27 ms later (26 or 27 ms after the last edge), the controller logs the fault and reports error 64, and mains and pump commands that come back do not raise the gate again. An off command and the link-loss stop each drive the gate low through `gm_pump_gate_off()` while it is still high. With no mains at boot, asking for the pump does nothing and raises no fault, and mains that comes later runs the pump. |
 
 ## The models
 

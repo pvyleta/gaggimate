@@ -847,3 +847,18 @@ bool GaggiMateController::slotEnterUpdate() {
     return true;
 }
 #endif
+
+#ifdef GM_PLATFORM_STM32
+// T-71 (STM32-PORT.md section 15). At the end of the file for the same reason as slotEnterUpdate(). Latched like the thermal
+// fault, and for the same reason: on this board the controller runs from the same mains as the zero-cross detector, so edges
+// that stop while the controller runs mean a failed detector, or a mains break shorter than the power supply's hold-up; either
+// way the pump can no longer be timed. A fault already latched stays the one reported.
+void GaggiMateController::zeroCrossShutdown() {
+    stopOutputs();
+    if (errorState == ERROR_CODE_RUNAWAY || errorState == ERROR_CODE_ZERO_CROSS)
+        return;
+    ESP_LOGE(LOG_TAG, "Zero-cross lost with the pump on: heater, pump and valve off until a restart");
+    errorState = ERROR_CODE_ZERO_CROSS;
+    _comms.sendError(ERROR_CODE_ZERO_CROSS);
+}
+#endif

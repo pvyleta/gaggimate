@@ -51,7 +51,7 @@ CHANNEL_PROTOCOL = 0
 P_PING, P_BOILER, P_PUMP, P_RELAY, P_HEATER = 1, 2, 3, 4, 13
 P_SYSTEM_INFO, P_SENSOR, P_ERROR = 20, 21, 26
 ERRORS = {0: "none", 1: "send", 2: "receive", 3: "protocol", 4: "thermal runaway", 5: "ping timeout",
-          6: "autotune timeout"}
+          6: "autotune timeout", 64: "zero-cross lost"}  # 64: the fork's ERROR_CODE_ZERO_CROSS (GaggiMateComm.h, T-71)
 
 
 # --- Framing (UartFraming.h) -----------------------------------------------------------------------------------------

@@ -8,6 +8,7 @@ GaggiMateController controller(BUILD_GIT_VERSION);
 #include <gm_fault_traps.h>
 #include <gm_postmortem.h>
 #include <gm_task_watchdog.h>
+#include <gm_zero_cross.h>
 #ifdef GM_STM32_SLOTS
 #include <gm_slots.h>
 #endif
@@ -25,6 +26,10 @@ static void controllerTask(void *) {
     for (;;) {
         controller.loop();
         gm_task_alive(task_watchdog::TASK_LOOP);
+        // T-71: the gate is already off; this stops the other outputs and tells the module. Here rather than in the tick
+        // interrupt, because it logs and sends over J1.
+        if (gm_zero_cross_take_fault())
+            controller.zeroCrossShutdown();
 #ifdef GM_STM32_SLOTS
         gm_slots_poll(controller.slotConfirmReady(millis())); // SQ-02: confirm a trial image after 60 s with the module
 #endif

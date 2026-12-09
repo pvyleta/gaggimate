@@ -106,6 +106,8 @@ As of 2026-12-07.
 | T-62 | Build the display simulator from a copy of the sources inside WSL | agent | none | done |
 | T-63 | `sim.sh shot` says it saved a file it did not write | agent | none | proposed (2026-12-08, T-62) |
 | T-66 | A new worktree's second firmware build on Windows compiles everything again | agent | none | proposed (2026-12-09) |
+| T-71 | The pump's gate goes low when the zero-cross edges stop | agent, owner at the machine for the bench | none | built, host-tested and sim-tested (2026-12-09, L-196); not on the machine, bench steps open |
+| T-74 | Name the zero-cross fault on the module instead of "Unknown error" | agent | T-71 | proposed (2026-12-09) |
 
 T-01, T-02, T-04, T-09 and T-10 touch different files and can run in parallel. T-04 to T-07
 all touch the STM32 start-up code: run them one after another.
@@ -1557,3 +1559,72 @@ T-39 builds, not through the local ff-only merge.
   image stays identical (hard rule 3), and the stock envs build as before.
 - **Done when:** a new worktree's second build of each fork env compiles only what changed, and the images are byte
   for byte the same as without the fix.
+
+### T-71 The pump's gate goes low when the zero-cross edges stop
+
+- **Why:** finding 3 of a code review of the fork (2026-12-09). PSM writes the pump's gate (PA1) only in the zero-cross
+  interrupt, so every "pump off" (Standby, the end of a shot, the 20 s link-loss stop, the thermal shutdown) only stores level
+  0 for the next edge. If the edges stop with the gate high while mains still reaches the triac (a failed detector part, an
+  open joint on PA0), the pump runs at full power until someone cuts the power; only the fail-safe stop or a reset write the
+  pin. Gaggiuino's PSM ended every gate pulse 6 ms after its edge with a timer; the swap lost that. Upstream has the same gap.
+- **Read:** STM32-PORT.md section 15; LEDGER L-011, L-015, L-172, L-180, L-196; `DimmedPump.cpp`, `GaggiMateController.cpp`
+  (`stopOutputs()`, `thermalRunawayShutdown()`), the PSM library under `.pio/libdeps/controller-stm32-blackpill/PSM`.
+- **Do:** bound the time the gate can stay high with no edges to tens of milliseconds, whatever the requested power, and make
+  every off path drive the gate low at once. Weigh Gaggiuino's per-edge timer, a zero-cross watchdog, or both; prefer what
+  changes the normal drive least. No fault before the first edge (mains off at boot). Decide and document what happens after
+  a fault. STM32 builds only; stock `controller` identical. Pure logic with host tests; the Renode sim if it can drive PA0.
+- **Done when:** built, host-tested (and sim-tested if possible); the stock `controller` identical; bench steps written.
+- **Result (2026-12-09):** built, host-tested and sim-tested, **not on the machine** (L-196, STM32-PORT.md section 15). A
+  zero-cross watchdog (option b): PSM's `onPSMInterrupt()` hook restarts it at every edge, and the FreeRTOS tick hook drives
+  PA1 low through its GPIO register when an edge has been seen and none came for 25 ms (two missing edges at 50 Hz), so the
+  gate is off 26 to 27 ms after the last edge. Normal pump drive is unchanged. A fault (the gate high with no edges, or the
+  pump asked to run with no edges after mains had been seen) latches until a restart: the gate is held off, the controller
+  stops every output, and it reports `ERROR_CODE_ZERO_CROSS` (64, fork-only) to the module, which goes to Standby and shows
+  "Unknown error". Before mains is seen (two edges within 25 ms; a lone stray edge does not count) nothing changes. `DimmedPump::setPower(0)` drives the gate low at once. Gaggiuino's 6 ms pulse (option a) was not
+  taken: it changes the daily drive and needs a PSM fork, for about one pump stroke less.
+  - Host: 28 of 28 suites without `test_ota_loadtest`, 377 cases, 0 failed; `test_zero_cross` 20 new cases (a model of PSM's
+    interrupt at 50 and 60 Hz, every power, missing edges, boot without mains, a stray edge, the clock's wrap); 12 deliberate
+    mutations of the rules all caught.
+  - Sim (`bash scripts/sim.sh stm32 test`, on SQ-07 stage 4c's plant and module stand-in): `zero_cross.robot`, 5 tests,
+    passed: no trip at full and half power; with the plant's mains turned off at full power PA1 went low 26 ms later, the
+    controller logged the fault and the stand-in got error 64, and the gate stayed low when mains and pump commands came back;
+    an off command and the link-loss stop each cut the gate through `gm_pump_gate_off()` while it was still high; no fault
+    without mains at boot. Its first run caught a flaw: the sim gives one stray edge as PSM sets up PA0, which the first
+    version took for mains, so asking for the pump on the no-mains bench raised error 64; the rule now needs two edges within
+    25 ms. The full `stm32 test` passed: 9 suites, 34 tests, the existing suites (`plant.robot` too) unchanged.
+  - Builds: `controller-stm32-blackpill` 159,964 B / 28,888 B; `-a` and `-b` 162,556 B / 29,088 B, images 163,068 B; stock
+    `controller` 735,185 B / 61,812 B; `display-headless-n16r8` 2,302,861 B / 84,740 B (built without the web UI bundle and
+    the controller images, to check that it compiles). `scripts/ci/compare_images.sh` found the stock `controller` identical
+    to the base's.
+  - Local review (`scripts/local_review.sh`, on a temporary copy after the first start failed): completed, 0 findings.
+- **Blocked:** installing it and the bench below need the owner: it changes a safety path, so it goes on the machine only once
+  the owner agrees and has the PLAN section 3 set-up (AGENTS.md hard rule 5), and since 2026-12-09 the owner wants nothing
+  installed until a batch test.
+- **Bench steps left for the owner** (agent at the PC, owner at the machine). A detector failure cannot be staged without a
+  hardware change (hard rule 2), so the trip is staged by cutting mains while the BlackPill runs from a laptop:
+  0. **Install.** The agent installs a test build or release with this change over Wi-Fi (`gm.py update <tag>`), with the
+     owner's agreement; both boards then report the new version (`gm.py update` with no argument).
+  1. **No false trip, on mains, as in daily use.** ST-Link and the module's USB-C unplugged, J1 connected, machine plugged in.
+     The agent runs `python -u scripts/bench/remote_log.py "$TEMP/t71.log"` in the background. The owner pulls a flush
+     (water into the drip tray), a shot with a pressure profile (part power) and a steam cycle. Expected: no `[ZeroCross]` line,
+     `gm.py status` shows no error, and the pump sounds as before. Then a few days of normal use with no "Unknown error".
+  2. **The trip, staged by a mains cut.** Connect a laptop **on battery** to the BlackPill's USB-C (Q-06: acceptable on mains;
+     leave the ST-Link unplugged) and read its log with `scripts/bench/stm32_log.py`. Machine on mains, someone at the wall
+     switch. Start a flush, and after 2 s switch the machine off at the wall. Mains is gone, so the pump stops anyway, but the
+     BlackPill keeps running on USB and the edges stop with the gate high. Expected in the USB log within a second:
+     `[ZeroCross] No zero-cross edge for 26 ms with the gate high and the pump on`, then `Zero-cross lost with the pump on`,
+     then `Error state: 64` every 250 ms. Switch mains back on with the laptop still connected: the pump must stay off, and
+     if the module is up its web UI shows "Unknown error". Then unplug the laptop, switch the machine off and on: no error.
+  3. **Off mains, no edges since boot.** Machine unplugged at the wall, the BlackPill on the ST-Link or USB, the module on its
+     USB-C. Start a brew from the web UI: no error, no `[ZeroCross]` line (as before T-71).
+
+### T-74 Name the zero-cross fault on the module instead of "Unknown error" (proposed)
+
+- **Why:** found in T-71. The STM32 controller reports a lost zero-cross with the pump on as `ERROR_CODE_ZERO_CROSS` (64,
+  `lib/NanoPbComm/src/GaggiMateComm.h`). The module's `Controller::getSystemStateMessage()` names only the thermal code, so
+  the web UI and the app show "Unknown error", and the owner has to read the controller log to learn why.
+- **Do:** in the module's build only (`display-headless-n16r8`, behind a `GM_` flag), give code 64 a message such as "Pump
+  zero-cross lost, restart the machine", in the system message the web UI shows. Check it in the display simulator; its mock
+  controller (`sim/comms`) may first need a way to send an error.
+- **Done when:** the simulator shows the message for error 64; the stock display images are unchanged apart from log line
+  numbers.
