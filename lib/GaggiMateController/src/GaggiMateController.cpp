@@ -226,6 +226,11 @@ void GaggiMateController::setup() {
     heater->setup();
     valve->setup();
     pump->setup();
+#ifdef GM_PLATFORM_STM32
+    // T-83: the rockers' tasks are watched too; a dead one could no longer stop a shot or leave Steam mode.
+    brewBtn->watchAs(task_watchdog::TASK_BREW_SWITCH);
+    steamBtn->watchAs(task_watchdog::TASK_STEAM_SWITCH);
+#endif
     brewBtn->setup();
     steamBtn->setup();
     if (waterBtn != nullptr) {

@@ -41,7 +41,7 @@
 #endif
 
 static_assert(configTICK_RATE_HZ == 1000, "gaps are logged in milliseconds, which are ticks here");
-static_assert(task_watchdog::TASK_COUNT == 5, "add a label to kWatchedLabels for every checked task");
+static_assert(task_watchdog::TASK_COUNT == 7, "add a label to kWatchedLabels for every checked task");
 
 // heap_useNewlib_ST.c: the bytes the heap may use (from the end of .bss to 1 KB below the top of RAM), set by its first _sbrk().
 extern "C" uint32_t TotalHeapSize;
@@ -53,7 +53,7 @@ namespace {
 
 using gm_diag_logic::Line;
 
-constexpr const char *kWatchedLabels[task_watchdog::TASK_COUNT] = {"loop", "heater", "tc", "adc", "pump"};
+constexpr const char *kWatchedLabels[task_watchdog::TASK_COUNT] = {"loop", "heater", "tc", "adc", "pump", "brew", "steam"};
 
 // Longest line text, without the CR LF. The USB CDC transmit queue is 4 packets of 64 bytes, 255 usable (2 and 127 by default).
 constexpr size_t kMaxText = 108;
@@ -154,16 +154,20 @@ uint32_t stackMargin(TaskHandle_t handle, uint32_t stackBytes) {
                                           gm_fault_traps::usableBytes(low, stackBytes), gm_fault_traps::STACK_FILL_BYTE);
 }
 
-void addTask(Line &line, const char *record, const char *label, TaskHandle_t handle, uint32_t stackBytes) {
-    const uint32_t freeBytes = stackMargin(handle, stackBytes);
+// One " key=a/b" field, on a new line of the same record if it would not fit on this one.
+void addField(Line &line, const char *record, const char *label, uint32_t a, uint32_t b) {
     char entryBuffer[40];
     Line entry(entryBuffer, sizeof(entryBuffer));
-    entry.field(label, freeBytes, stackBytes);
+    entry.field(label, a, b);
     if (line.size() + entry.size() > kMaxText) {
         write(line);
         begin(line, record);
     }
     line.str(entry.c_str());
+}
+
+void addTask(Line &line, const char *record, const char *label, TaskHandle_t handle, uint32_t stackBytes) {
+    addField(line, record, label, stackMargin(handle, stackBytes), stackBytes);
 }
 
 void reportStacks() {
@@ -231,13 +235,14 @@ void reportAll() {
     write(line);
 
     // gap: for each task the task watchdog checks, the longest time between two of its marks in the interval and since boot
-    // (milliseconds). The supervisor stops the controller when a mark is older than the task's timeout.
+    // (milliseconds). The supervisor stops the controller when a mark is older than the task's timeout. Seven tasks can
+    // outgrow one line, so it wraps as the stack report does.
     begin(line, "gap");
     for (uint8_t task = 0; task < task_watchdog::TASK_COUNT; ++task) {
         const uint32_t window = gm_diag_gap_max[task].exchange(0, std::memory_order_relaxed);
         if (window > report.gapBoot[task])
             report.gapBoot[task] = window;
-        line.field(kWatchedLabels[task], window, report.gapBoot[task]);
+        addField(line, "gap", kWatchedLabels[task], window, report.gapBoot[task]);
     }
     write(line);
 

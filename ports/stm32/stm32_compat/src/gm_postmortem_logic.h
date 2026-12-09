@@ -221,9 +221,9 @@ inline bool isException(uint32_t reason) {
 }
 
 // The task watchdog's tasks, in task_watchdog::Task order (the same labels as the diagnostics' gap record).
-static_assert(task_watchdog::TASK_COUNT == 5, "add a label for every checked task");
+static_assert(task_watchdog::TASK_COUNT == 7, "add a label for every checked task");
 inline const char *stalledTaskName(uint32_t task) {
-    static constexpr const char *labels[] = {"loop", "heater", "tc", "adc", "pump"};
+    static constexpr const char *labels[] = {"loop", "heater", "tc", "adc", "pump", "brew", "steam"};
     return task < task_watchdog::TASK_COUNT ? labels[task] : "supervisor"; // TASK_COUNT: the supervisor was not created
 }
 

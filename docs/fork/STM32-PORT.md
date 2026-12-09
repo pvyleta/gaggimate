@@ -180,7 +180,7 @@ filter starts (T-19).
 | Add-on port, gear pump, LED controller, ToF | Probing compiled out. The drivers still link (SoftWire, overrides) and are unused |
 | HX711 scale | Compiles. Its read loop (critical section, 24 clocks) is unreviewed on this core. Out of scope: the owner has no scale, and boot detection disables it (LEDGER L-140). Keep its pins: pin 0 is PA0 here |
 | Status LEDs | `analogWrite`; the V3 config has no LED pins |
-| Watchdog | Task watchdog (T-05, LEDGER L-147). Loop, heater, thermocouple, ADC and pump tasks mark themselves alive after each pass; a supervisor at the top priority checks the marks every 100 ms on the crystal-driven tick and reloads `IWatchdog` only while all are fresh. Timeouts: loop 2 s, heater 2 s, thermocouple 1 s, ADC 2 s, pump 1 s. Start-up (`setup()` until the loop's first mark) gets 15 s; after it, a task that has not marked yet gets its own timeout, so one that never starts is caught too. A stale mark calls the fail-safe stop at once (outputs off, `GM_FAULT_TASK_STALL`, task in `gm_stalled_task`), and `IWatchdog` (2 s nominal, 1.4 to 3.8 s over the LSI clock's 17 to 47 kHz, started in `setup()`) then resets the chip. Not run on the chip |
+| Watchdog | Task watchdog (T-05, LEDGER L-147). Loop, heater, thermocouple, ADC and pump tasks, and since T-83 the brew and steam switch tasks (`DigitalInput`), mark themselves alive after each pass; a supervisor at the top priority checks the marks every 100 ms on the crystal-driven tick and reloads `IWatchdog` only while all are fresh. Timeouts: loop 2 s, heater 2 s, thermocouple 1 s, ADC 2 s, pump 1 s, each switch 2 s. Start-up (`setup()` until the loop's first mark) gets 15 s; after it, a task that has not marked yet gets its own timeout, so one that never starts is caught too. A stale mark calls the fail-safe stop at once (outputs off, `GM_FAULT_TASK_STALL`, task in `gm_stalled_task`), and `IWatchdog` (2 s nominal, 1.4 to 3.8 s over the LSI clock's 17 to 47 kHz, started in `setup()`) then resets the chip. Not run on the chip |
 | Logging | USB CDC, dropped when no terminal is open or the line does not fit the transmit queue (T-17, section 6); no task ever waits for the host. USART2 is the display link. With `GM_STM32_DIAG` (on) the diagnostics task adds a few `[diag]` lines every 10 s (section 10) |
 
 ## 6. Run-time risks still open
@@ -388,7 +388,7 @@ of the shape (invented numbers, not a measurement):
 [10312][I][diag] sys n=1 up=10 msp=808 tasks=14 drop=0 ldrop=0
 [10330][I][diag] heap free=63240 total=108444 min=63240 untouched=60904
 [10345][I][diag] adc conv=499 wake=998 late=3 maxlate=1380 stall=0 err=0
-[10361][I][diag] gap loop=258/258 heater=12/14 tc=253/254 adc=4/6 pump=18/19
+[10361][I][diag] gap loop=258/258 heater=12/14 tc=253/254 adc=4/6 pump=18/19 brew=101/101 steam=101/101
 [10377][I][diag] stk loop=5972/8192 taskwdt=520/768 diag=1380/2048
 [10396][I][diag] stk Max31855Th=2216/3072 ADSAdc=2064/3072 Heater=2380/3072
 ...
@@ -415,7 +415,7 @@ of the shape (invented numbers, not a measurement):
 | `adc maxlate` | Longest such lateness in the interval, microseconds | Under 2000 (the period is 2000, with 600 of slack after the 1.4 ms conversion) | 5000 or more: look. 10000 or more is a stall |
 | `adc stall` | Since boot, samples 10 ms or more behind schedule, resynchronised (`missed` in the ADC task's own log) | 0 | Anything above 0: a hole of 10 ms or more in the pressure data |
 | `adc err` | Since boot, I2C and ADC read errors (`errors` in that log) | 0 | Growing: bus or chip trouble. `stall` and `err` are added by the ADC task at its own 10 s report, so they lag up to 10 s and can step by two intervals at once |
-| `gap <task>=w/b` | For each task the watchdog checks (`loop`, `heater`, `tc`, `adc`, `pump`): the longest time in ms between two of its marks, in the interval (`w`) and since boot (`b`). This is what the supervisor compares with the timeout (2000, 2000, 1000, 2000, 1000). Resolution one tick | About 255, 12, 252, 4, 18 (DERIVED from the pass lengths in `gm_task_watchdog_logic.h`) | `b` above half the timeout (1000, 1000, 500, 1000, 500): the margin T-05 wanted is gone. Heater: autotune marks once per control cycle of up to 999 ms, which is normal then |
+| `gap <task>=w/b` | For each task the watchdog checks (`loop`, `heater`, `tc`, `adc`, `pump`, and since T-83 `brew` and `steam`): the longest time in ms between two of its marks, in the interval (`w`) and since boot (`b`). This is what the supervisor compares with the timeout (2000, 2000, 1000, 2000, 1000, 2000, 2000). Resolution one tick. A record that does not fit one line goes on in a second `gap` line | About 255, 12, 252, 4, 18, 101, 101 (DERIVED from the pass lengths in `gm_task_watchdog_logic.h`) | `b` above half the timeout (1000, 1000, 500, 1000, 500, 1000, 1000): the margin T-05 wanted is gone. Heater: autotune marks once per control cycle of up to 999 ms, which is normal then |
 | `stk <task>=f/s` | Least stack ever free (`f`) and the stack's size (`s`), bytes. FreeRTOS fills a stack with a byte pattern; the diagnostics count what is still untouched from just above the task's guard (section 14), so `f` is what the task can still use, and as good as the code paths that have run. The 48 to 72 B below that (FreeRTOS's check bytes, alignment, the guard) are in `s` but never in `f` | | `f` under 256: problem; under 512: caution. An overflow stops the controller at the guard (T-61), or at the next task switch if a frame jumps over it (check method 2, T-04) |
 
 Task labels in `stk` are the name up to `::`, at most 10 characters: `loop` (8192), `taskwdt` (768), `diag` (2048), `postmortem` (1024), `Max31855Th`,
@@ -503,7 +503,7 @@ again:
 
 ```powershell
 $env:PYTHONUTF8 = "1"
-$env:PLATFORMIO_BUILD_FLAGS = "-DGM_STM32_TEST_FAULT=1"   # 1 to 8, below
+$env:PLATFORMIO_BUILD_FLAGS = "-DGM_STM32_TEST_FAULT=1"   # 1 to 9, below
 python -m platformio run -e controller-stm32-blackpill -t upload
 Remove-Item Env:PLATFORMIO_BUILD_FLAGS                    # afterwards: build and flash the normal firmware
 python -m platformio run -e controller-stm32-blackpill -t upload
@@ -518,6 +518,9 @@ in a boot that found no record, the loop task faults:
   the read does not fault, the next instruction is undefined and the record shows `stop=usagefault cfsr=0x00010000`.
 - `=2`, task stall through the supervisor: the loop task blocks for good. Expected about 2 s later: `stop=task-stall task=loop
   ipsr=0`, `at` in the supervisor task, then `reset=iwdg,pin` 1.4 to 3.8 s after the stop.
+- `=9`, a stall of another task (T-83): the loop task suspends the brew switch's task, which stops marking itself alive while every
+  other task runs on. Expected about 2 s later: `stop=task-stall task=brew ipsr=0`, then the reset as for `=2`. T-83's bench
+  stall test uses it, and `sim-stm32/tests/safety.robot` runs it in the BlackPill sim.
 - `=3` to `=8`, the fault traps of section 14 (T-61). Expected records:
 
   | Build | What it does | Expected record |

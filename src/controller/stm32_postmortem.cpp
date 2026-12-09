@@ -138,14 +138,17 @@ void gm_postmortem_start() { xTaskCreate(reporterTask, "postmortem", kReporterSt
 
 // ---- Faults on purpose, for T-12 ---------------------------------------------------------------------------------------------
 #ifdef GM_STM32_TEST_FAULT
+#include <gm_task_watchdog.h> // kind 9 stops a watched task by the handle its marks left
 #ifndef GM_STM32_TEST_FAULT_DELAY_MS
 #define GM_STM32_TEST_FAULT_DELAY_MS 20000
 #endif
-static_assert(GM_STM32_TEST_FAULT >= 1 && GM_STM32_TEST_FAULT <= 8, "GM_STM32_TEST_FAULT is 1 to 8 (STM32-PORT.md section 11)");
+static_assert(GM_STM32_TEST_FAULT >= 1 && GM_STM32_TEST_FAULT <= 9, "GM_STM32_TEST_FAULT is 1 to 9 (STM32-PORT.md section 11)");
 
 // Which fault: GM_STM32_TEST_FAULT, unless something rewrote this before the fault time. The BlackPill sim's tests do, so that
 // one test build covers every kind (sim-stm32/tests/fault_traps.robot).
 extern "C" __attribute__((used)) volatile uint32_t gm_test_fault_kind = GM_STM32_TEST_FAULT;
+
+std::atomic<TaskHandle_t> gm_test_fault_marking_task[task_watchdog::TASK_COUNT] = {}; // gm_task_alive() fills it
 
 // Each call fills a 64-byte buffer from the top down, then calls again, so the stack is written downwards in order, as a real
 // overflow writes it, until a write reaches the guard. The buffer is still used after the call, so the recursion cannot
@@ -236,6 +239,16 @@ void gm_test_fault_poll() {
         taskENTER_CRITICAL();
         gm_test_fault_descend_main_stack();
         break;
+    case 9: {
+        // The brew switch's task is suspended, so it stops marking itself alive while the loop and the control tasks run on
+        // (T-83). Expected within about 2 s: stop=task-stall task=brew. Suspending it again at a later pass changes nothing.
+        const TaskHandle_t brewSwitch =
+            gm_test_fault_marking_task[task_watchdog::TASK_BREW_SWITCH].load(std::memory_order_relaxed);
+        if (brewSwitch == nullptr)
+            break; // it never marked: the trap below says so
+        vTaskSuspend(brewSwitch);
+        return;
+    }
     default: {
         // A 64-bit integer division by zero: the run-time library hands it to __aeabi_ldiv0 (stm32_fault_traps.cpp), which
         // divides by zero in hardware.
