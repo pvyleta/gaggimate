@@ -6,7 +6,7 @@ import tempfile
 Import("env")
 
 def get_firmware_specifier_build_flag():
-    # Fork (pvyleta/gaggimate): GM_BUILD_VERSION pins the version, so that scripts/ci/compare_images.sh can build two
+    # Fork (pvyleta/gaggimate): GM_BUILD_VERSION pins the version, so that fork/scripts/ci/compare_images.sh can build two
     # commits whose images differ only where their code does. Unset or empty, the version comes from git.
     pinned = os.environ.get("GM_BUILD_VERSION", "")
     if pinned:
@@ -14,7 +14,7 @@ def get_firmware_specifier_build_flag():
         return "#define BUILD_GIT_VERSION \"" + pinned + "\""
     # Only v* release tags count; nightly, db and one-off release tags (scripts/release.sh) must not leak into the version.
     # Fork (pvyleta/gaggimate): nor do the tags of its test builds, v<X>.<Y>.<Z>-g<sha>. A hash does not order by age, so a
-    # build after one must not take its name; scripts/release_fork.sh --test pins the test build's own version above.
+    # build after one must not take its name; fork/scripts/release/release_fork.sh --test pins the test build's own version above.
     test_tags = "v*-g" + "[0-9a-f]" * 7
     ret = subprocess.run(["git", "describe", "--tags", "--dirty", "--match", "v*", "--exclude", test_tags],
                          stdout=subprocess.PIPE, text=True)

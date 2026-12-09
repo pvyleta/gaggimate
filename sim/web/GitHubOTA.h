@@ -33,7 +33,7 @@ class GitHubOTA {
 
     void init() {}
     void checkForUpdates() {}
-    // `scripts/sim.sh run --ota-offer`: the last check found an update for both boards, so that Update can be tried.
+    // `fork/scripts/sim.sh run --ota-offer`: the last check found an update for both boards, so that Update can be tried.
     bool isUpdateAvailable(bool = false) const { return getenv("GAGGIMATE_SIM_OTA_OFFER") != nullptr; }
     String getCurrentVersion() const { return _version; }
     // Nothing is downloaded or restarted either; the phases show that the update ran and when it ended.

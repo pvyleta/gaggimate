@@ -3,11 +3,11 @@
 
 #include <string.h>
 
-// Fork (pvyleta/gaggimate), used with GM_OTA_INSTALL_TAG. The fork publishes two kinds of release (docs/fork/RELEASES.md 2):
+// Fork (pvyleta/gaggimate), used with GM_OTA_INSTALL_TAG. The fork publishes two kinds of release (fork/docs/RELEASES.md 2):
 //   v<X>.<Y>.<Z>-g<7 hex digits>   a test build of one commit, published as a pre-release
 //   v<X>.<Y>.<Z>-gaggifree<N>      a release
 // A commit hash says nothing about age, so a test build cannot be ordered against another version: the module installs it
-// only when it is asked for by name. Pure, no Arduino: test/test_ota_install_tag.
+// only when it is asked for by name. Pure, no Arduino: test/fork/test_ota_install_tag.
 namespace gm_ota {
 
 inline bool isDigit(char c) { return c >= '0' && c <= '9'; }

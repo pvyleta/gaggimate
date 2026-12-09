@@ -1097,7 +1097,7 @@ void WebUIPlugin::updateOTAStatus(const String &version) {
     doc["updating"] = updating;
 #ifdef GM_OTA_INSTALL_TAG
     doc["updating"] = updating || tagRequested;
-    doc["installTag"] = true; // req:ota-start takes a "tag" (scripts/bench/gm.py update)
+    doc["installTag"] = true; // req:ota-start takes a "tag" (fork/scripts/bench/gm.py update)
 #endif
     // LittleFS usage metrics
     {

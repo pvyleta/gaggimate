@@ -3,7 +3,7 @@
 
 // Why the module last restarted, as one line of the controller log (ControllerLog), so it can be read over Wi-Fi like the
 // BlackPill's own [boot] line. Pure: the caller reads esp_reset_reason(), esp_rom_get_reset_reason() and the core dump
-// summary on the target; host tests in test/test_module_reset_report.
+// summary on the target; host tests in test/fork/test_module_reset_report.
 
 #include <cstddef>
 #include <cstdint>

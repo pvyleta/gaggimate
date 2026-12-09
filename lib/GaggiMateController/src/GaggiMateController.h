@@ -36,7 +36,7 @@ class GaggiMateController {
 
     void registerBoardConfig(ControllerConfig config);
 #ifdef GM_STM32_SLOTS
-    // True while a trial image may confirm itself (docs/fork/STM32-PORT.md 13.5): linked, a message from the module in the
+    // True while a trial image may confirm itself (fork/docs/STM32-PORT.md 13.5): linked, a message from the module in the
     // last 5 s, no error, pump and valve off. gm_slots_poll() and the task watchdog check the 60 s and the marks.
     bool slotConfirmReady(unsigned long now) const;
 #endif
@@ -118,7 +118,7 @@ class GaggiMateController {
     // Last in the class, so that no declaration above moves: the stock controller's ELF records their line numbers.
 
   public:
-    // Asked on the comms task before the controller resets into the bootloader for an update (docs/fork/STM32-PORT.md 13.6).
+    // Asked on the comms task before the controller resets into the bootloader for an update (fork/docs/STM32-PORT.md 13.6).
     // True if the machine is idle (pump power 0, valve closed, no heater setpoint, no autotune); every output is then
     // switched off.
     bool slotEnterUpdate();
@@ -150,7 +150,7 @@ class GaggiMateController {
     // again for a second.
     void checkPressureReading();
 
-    // Called when the zero-cross watchdog (gm_zero_cross.h; T-71, docs/fork/STM32-PORT.md 16) found the edges gone with the
+    // Called when the zero-cross watchdog (gm_zero_cross.h; T-71, fork/docs/STM32-PORT.md 16) found the edges gone with the
     // pump on, and already holds the pump's gate off. Stops every output and latches ERROR_CODE_ZERO_CROSS, reported to the
     // module, until a restart. On the loop task.
     void zeroCrossShutdown();

@@ -14,7 +14,7 @@ constexpr uint8_t PHASE_FINISHED = 4;
 constexpr uint8_t PHASE_FAILED = 5;
 
 // Build flag GM_OTA_NO_CONTROLLER_UPDATE: upstream's controller update (an ESP32 image) does not fit a BlackPill, whose
-// controller comes with the module (docs/fork/RELEASES.md 1): none is offered, reported as available or attempted.
+// controller comes with the module (fork/docs/RELEASES.md 1): none is offered, reported as available or attempted.
 #ifdef GM_OTA_NO_CONTROLLER_UPDATE
 constexpr bool OTA_CONTROLLER_UPDATES_ENABLED = false;
 #else

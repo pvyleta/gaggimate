@@ -9,7 +9,7 @@
 // state), 1 to 2 s after the link comes up: it sets up its switches only after the pump's 1 s start-up count (L-157). If
 // the module acted on it, a rocker left on through any controller restart (a fault, a watchdog reset, an update through
 // the module) woke the module from Standby into Brew, or into Steam at about 150 C, with nobody at the machine.
-// Pure, no Arduino: test/test_switch_resync.
+// Pure, no Arduino: test/fork/test_switch_resync.
 //
 // - After the link comes up, a latching switch reported on within WINDOW_MS is the state the controller found at its start:
 //   FOUND_ON, the caller takes the state and acts on nothing. That holds for every report of on inside the window, not only

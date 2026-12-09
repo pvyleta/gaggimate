@@ -99,7 +99,7 @@ other build has no channel 2). The display sends `SUBSCRIBE` when the link comes
 link drops, the controller sends its log lines as `TEXT` frames, at most 240 B of text every 50 ms and only when its
 transmit buffer has room for the whole frame. `CONSOLE` carries characters the other way, into the controller's serial
 command handler. Wire format: `UartLog.h`. The facades only expose the transport and a per-pass hook for it
-(`uartTransport()`, `onPumpPass()`); the two ends live in `ports/stm32/runtime/src/gm_remote_log.cpp` and
+(`uartTransport()`, `onPumpPass()`); the two ends live in `fork/stm32/lib/runtime/src/gm_remote_log.cpp` and
 `src/display/core/ControllerLog.cpp`. Design and limits: SQ-03, https://github.com/pvyleta/gaggimate/issues/88.
 
 ## Notes
