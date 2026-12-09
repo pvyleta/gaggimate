@@ -1584,10 +1584,13 @@ T-39 builds, not through the local ff-only merge.
   which shows "Temperature error, restart..."). The decision is `HeaterRiseGuard.h`; `GaggiMateController::checkHeaterRise()`
   feeds it from the loop task (`src/controller/main.cpp`). The other cut-offs, the link-loss stop, the fail-safe and the
   watchdog are untouched.
-  - Host: `test_heater_rise_guard`, 30 cases, against the decision itself and against two models of the boiler fitted to
+  - Host: `test_heater_rise_guard`, 32 cases, against the decision itself and against two models of the boiler fitted to
     L-167 with the owner's PID gains; in normal use no window runs past 15.0 s (measured model) or 20.5 s (slow model)
     of its 30 s. A sensor stuck at 30 C trips at 30 s, one that comes off at brew temperature 36 s later. Ten deliberate
-    mutations all caught. Full native run: 28 of 28 suites without `test_ota_loadtest`, 387 cases, 0 failed.
+    mutations all caught. Full native run: 28 of 28 suites without `test_ota_loadtest`, 389 cases, 0 failed.
+  - The latch: a command that passed its error check just before a trip could switch the heater back on after the
+    stop, and nothing undid it (the Claude review of the pull request). `holdRunawayLatch()` now stops any output found
+    on while the error is latched, on every loop pass (STM32-PORT.md section 15, "The latch").
   - Sim: `sim-stm32/tests/heater_rise.robot` (new) runs the real image in Renode with the plant at no mains and the
     module stand-in in Brew at 93 C: the heater ran 30.06 s at full power, then the trip line, the pin off, error 4 at the
     stand-in, and nothing on again. With mains `plant.robot` passes (heat-up to 93 C at full power in 64.7 s, the

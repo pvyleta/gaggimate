@@ -1306,6 +1306,19 @@ restarts, `ERROR_CODE_RUNAWAY` to the module, which shows "Temperature error, re
 cut-offs, their thresholds and the tasks they run on are unchanged. Upstream could take it without the flag, with the call
 inside `loop()` and the guard as a member.
 
+**The latch.** The boiler, pump, relay and autotune handlers run on the comms task, at the same priority as the loop and
+sensor tasks, with time slicing. One that has passed its `errorState` check can be switched out before it applies its
+command; if a trip latches the error in that gap (this check on the loop task, or the over-temperature on the thermocouple
+task), the command lands after the stop and turns the heater (or pump, or valve) back on. `thermalRunawayShutdown()` returns at
+once while the error is latched, and every later command is refused, so nothing undid it (found by the Claude review of the
+T-70 pull request; upstream has the same window for its own trips). So `checkHeaterRise()` first calls `holdRunawayLatch()`:
+on every loop pass while `errorState` is `ERROR_CODE_RUNAWAY`, a setpoint above 0 or an autotune on either boiler, pump power,
+or an open brew, refill or hot-water valve is stopped again with `stopOutputs()`, with one log line. No command gets past the
+check once the error is set, so this closes the window within one loop pass, about 250 ms. The alternative of letting each
+later trip stop the outputs again would close it only at the next trip (30 s for this check) and needs lines inside the
+stock `thermalRunawayShutdown()`; re-checking `errorState` in every handler, or a critical section around each, needs lines
+in upstream's handlers too.
+
 **The rule.** While all of these hold, the reading has to rise 3 C above its lowest value in the window within 30 s. Each time
 it does, a new window starts from the current reading; a sample where one of them does not hold closes the window.
 
@@ -1349,7 +1362,8 @@ off mains keep the machine in Standby. A trial image that trips it before its 60
 (`slotConfirmReady()` needs no error); a power-off is not counted as a failed trial, so it confirms at the next boot on mains
 (section 13.10).
 
-**Tests.** Host: 30 cases in `test/test_heater_rise_guard`. Fifteen drive the decision directly (the trip at exactly 30 s,
+**Tests.** Host: 32 cases in `test/test_heater_rise_guard`. Two check the latch (`outputsBackOnWhileLatched()`, and the race
+replayed step by step). Fifteen drive the decision directly (the trip at exactly 30 s,
 3 C in time, 2.9 C not, the rise from the lowest reading, a falling reading, each condition that holds it off, a sensor in
 error and NaN, the counter wrapping, a fresh start after a trip). Fifteen run it against the two boiler models with the
 owner's PID gains, the 0.25 C steps and the controller's filter: the first heat-up from 20 C and from 5 C, a 60 s flush, a
