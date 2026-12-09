@@ -1,8 +1,9 @@
 # J1 from the test's side, as Renode monitor commands (IronPython 2.7, loaded with `include @j1.py`).
 # A stand-in for the module's update sender, small enough to read in one go, so the tests can drive the bootloader's real
-# update mode before stage 5 brings in the module's own code. The framing is UartFraming.h (COBS of channel, data and
-# CRC-16/CCITT-FALSE little-endian, then a 0x00) and the requests are UartOta.h's; dma.robot checks this file against the
-# bytes that test/test_frozen_link records, so it cannot drift from what the board expects.
+# update mode without the module's own code (SQ-07 stage 5 would run that, and is not built). The framing is
+# UartFraming.h (COBS of channel, data and CRC-16/CCITT-FALSE little-endian, then a 0x00) and the requests are
+# UartOta.h's; dma.robot checks this file against the bytes that test/test_frozen_link records, so it cannot drift from
+# what the board expects.
 #
 # Bytes go into USART2 as received bytes (the UART's WriteChar), all at once at the current virtual time; the tests pace
 # long transfers themselves. Each command that sends a request prints, as hex, the answer frame the board sends for

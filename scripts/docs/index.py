@@ -3,9 +3,8 @@
 
 Each card is a file `docs/fork/tasks/<ID>.md` and each fact, risk, decision or question a file
 `docs/fork/ledger/<ID>.md`, so that pull requests running side by side add files instead of rows at the same spot in one
-table (D-T74-1). The tables that used to sit in TASKS.md and LEDGER.md are printed from those files instead. An entry
-file starts with a heading that names its ID (a card's heading adds its title), then fields as list items,
-`- **Status:** open`:
+table (D-T74-1); the listings of TASKS.md and LEDGER.md are printed from those files. An entry file starts with a
+heading that names its ID (a card's heading adds its title), then fields as list items, `- **Status:** open`:
 
     card (T)        Status, Who, Depends on
     fact (L)        Section (a section of LEDGER.md, such as `6. The STM32 port`), Status

@@ -2,8 +2,8 @@
 
     python -m unittest discover -s scripts/ci -p "test_check_doc_refs.py"
 
-The cases are the ones raised in review: code blocks of every kind, HTML comments, tables without a delimiter row, and
-pipe-prefixed prose. The made-up IDs are built at run time, so this file never names them and doc-refs does not flag it.
+The cases are the ways a line can look like a definition without being one: code blocks of every kind, HTML comments,
+tables without a delimiter row, and pipe-prefixed prose. The made-up IDs are built at run time, so this file never names them and doc-refs does not flag it.
 """
 
 import importlib.util
