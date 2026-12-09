@@ -106,6 +106,10 @@ As of 2026-12-07.
 | T-62 | Build the display simulator from a copy of the sources inside WSL | agent | none | done |
 | T-63 | `sim.sh shot` says it saved a file it did not write | agent | none | proposed (2026-12-08, T-62) |
 | T-66 | A new worktree's second firmware build on Windows compiles everything again | agent | none | proposed (2026-12-09) |
+| T-80 | What an agent may install on its own: cover everything that switches heat, pump or valve | owner decides, agent edits the rules | none | proposed (2026-12-09, fork review A5) |
+| T-81 | Release the pressure left in the group at idle; the boiler fill on a hot boiler | owner decides, agent | none (an install waits for T-80) | proposed (2026-12-09, fork review) |
+| T-82 | Steam left on: a cap that does not depend on the standby timeout | owner decides, agent | none (an install waits for T-80) | proposed (2026-12-09, fork review) |
+| T-83 | Evidence for the controller's own stops: the over-temperature cut-off, and the switch tasks the watchdog does not watch | agent; owner decides the watchdog part | none | proposed (2026-12-09, fork review) |
 
 T-01, T-02, T-04, T-09 and T-10 touch different files and can run in parallel. T-04 to T-07
 all touch the STM32 start-up code: run them one after another.
@@ -1557,3 +1561,157 @@ T-39 builds, not through the local ff-only merge.
   image stays identical (hard rule 3), and the stock envs build as before.
 - **Done when:** a new worktree's second build of each fork env compiles only what changed, and the images are byte
   for byte the same as without the fix.
+
+### T-80 What an agent may install on its own: cover everything that switches heat, pump or valve (proposed)
+
+- **Why:** finding A5 of the fork review of 2026-12-09. It read the text of the rules, not the machine. AGENTS.md hard rule 5
+  lets an agent publish a test build and install it on the machine over Wi-Fi without asking, unless the build "changes a
+  safety path (hard rule 1)" (LEDGER D-19). Hard rule 1 names four paths: the thermal-runaway shutoff, the 20 s link-loss
+  stop, the STM32 fail-safe and the task watchdog. The code that decides when the heater, pump and valve switch is not on
+  that list: the heater PID and its output timing, the pump control, the switch handling, the start-up hold and the module's
+  process logic. A build that changes any of them can be installed with nobody at the machine, and this is the owner's daily
+  machine, on mains. An install is not inert either: the module restarts, runs the boiler fill (BENCH 2026-12-09: on, 1 s,
+  so the pump runs at full power) and then applies the startup mode (Brew here, so the heater comes on). That is read from
+  the settings and the code (`BoilerFillPlugin.cpp`, `Controller::onSystemInfo()`), not seen on a restart.
+- **Related, handled elsewhere (do not redo):** the pump gate's zero-cross watchdog (T-71, PR 47) and the heater-rise check
+  (T-70) are new safety paths, and their agents recommend adding them to rule 1's list once they land. T-70 also corrects the
+  wording "thermal-runaway shutoff": the cut-off at 170 C and on read errors is an over-temperature cut-off.
+- **Read:** AGENTS.md hard rules 1 and 5 and the `gm.py` paragraph under "Working with the owner"; LEDGER D-19; PLAN.md
+  section 3 (rules 1 to 4); RELEASES.md on test builds; `scripts/release_fork.sh`.
+- **Do:** the owner chooses, then an agent edits the text, because the hard rules are the owner's. Options:
+  1. Keep it. An agent decides for itself whether a diff "changes a safety path". Cheapest, but the list stays four items long.
+  2. Widen rule 1's list in words: add "anything that decides when the heater, pump or valve switch", with the examples above.
+     Still a judgement per diff, but the examples show where the line is.
+  3. Make rule 5 a rule on paths: a build whose diff touches `lib/GaggiMateController/`, `src/controller/`, `ports/stm32/`,
+     `src/stm32_bootloader/` or the module's process code (`src/display/core/Controller.cpp`, `src/display/core/process/`,
+     `ControllerSlots.cpp`, `StartupModeHold.h`, `ButtonHandler.cpp`) is installed only after the owner's yes. It can be
+     checked with `git diff --stat` against the running build, with no judgement. It also catches changes that were not meant
+     as safety changes.
+  4. Option 3, and `gm.py update` refuses such a build without an explicit flag. More work, and the clone is shallow, so the
+     diff against the running build's commit may not be at hand. Propose it as its own card if wanted.
+
+  Recommendation: option 3, and the two new watchdogs named in rule 1 when T-70 and T-71 land.
+
+  Second point, same text: AGENTS.md says `gm.py brew start` "stops the brew after 120 s unless told otherwise". That timer
+  runs in `gm.py` on the PC (`cmd_brew`'s wait loop, `--max-seconds`), and with `--no-follow` it does not run at all. If the PC
+  sleeps or the session ends, nothing sends the stop, and the profile's own end is the limit. Say where the timer runs, or
+  have the machine end it (a limit on the module's side, as another card).
+- **Done when:** the owner has chosen, and AGENTS.md rules 1 and 5, LEDGER D-19, PLAN.md section 3 rule 4 and RELEASES.md say
+  the same. The `brew start` sentence says where the timer runs.
+
+### T-81 Release the pressure left in the group at idle; the boiler fill on a hot boiler (proposed)
+
+- **Why:** the fork review of 2026-12-09, first pass. It read the pinned Gaggiuino source (`bddc57a`, HANDOVER section 7) and the
+  fork's code. Nothing here was seen on the machine except what is marked BENCH. Gaggiuino's `sysHealthCheck()`
+  (`src/gaggiuino.ino:797-883`) ran every 30 s (`HEALTHCHECK_EVERY`). With no brew, steam or water switch on, the pressure at
+  or above 0.7 bar (`SYS_PRESSURE_IDLE`, `src/gaggiuino.h`) and the boiler under 100 C, it switched the heater, pump and steam
+  relays off and opened the valve (`openValve()`) until the pressure was gone, then closed it. It was built only with
+  `LEGO_VALVE_RELAY` or `SINGLE_BOARD`, and the `all-pcb-*` envs of its `platformio.ini` set `SINGLE_BOARD`. GaggiMate has
+  nothing like it: at idle the valve command is closed (`Controller::updateControl()`: `relay.open = active &&
+  proc->isRelayActive()`), and a search of `lib/GaggiMateController/src`, `src/display/core` and `src/display/plugins` finds
+  no code that opens it to release pressure.
+- **Not known:**
+  1. Whether pressure stays in the machine at idle after steaming or a shot, and for how long. The one reading so far is
+     Standby, boiler at 62 C, pressure 0 bar (BENCH 2026-12-09, `gm.py status`). It says nothing about the minutes after steam.
+  2. How the valve is plumbed on this machine, and whether opening it vents the line the pressure sensor reads. The valve is
+     driven by PC13 through K1 to J13 (LEDGER L-012 and the pin map). Its rest state is not recorded here. The usual Gaggia
+     3-way valve vents the group to the drip tray when it is not energised, but that is general knowledge, not a fact about
+     this machine.
+  3. The boiler fill. It is on (BENCH 2026-12-09, read-only `gm.py settings`: `boilerFillActive` on, `startupFillTime` 1 s,
+     `steamFillTime` 1 s). `BoilerFillPlugin` starts a `PumpProcess` (pump at 100 %, valve closed) at each module start and each
+     time Steam mode is left for a mode other than Standby. Gaggiuino's fill (`fillBoiler()`) skipped a boiler above 85 C
+     (`BOILER_FILL_SKIP_TEMP`), opened
+     the valve while it ran, and ended when the boiler was full or after 8 s (`BOILER_FILL_TIMEOUT`). The plugin itself checks
+     no temperature and no pressure. What 1 s of full pump does to a hot boiler that still holds pressure is not known. A test
+     build installed over Wi-Fi restarts the module, so it runs the fill too (T-80).
+- **Read:** HANDOVER section 7 (fetching the pinned Gaggiuino source); `src/gaggiuino.ino:797-883` and `fillBoiler()` below
+  it; LEDGER L-012, L-040 and the pin map; `src/display/plugins/BoilerFillPlugin.cpp`; `Controller::updateControl()`; PLAN
+  section 3.
+- **Do:**
+  1. Measure first, read only. After the owner has used steam as usual and switched it off, an agent reads `gm.py watch` (or
+     `status` every few seconds) for a few minutes and writes down pressure and temperature. The same after a shot. If the
+     pressure reads 0 bar within seconds each time, record that in LEDGER (BENCH) and close the card with nothing added.
+  2. Look for the valve's rest state in the pinned Gaggiuino docs and in LEDGER before asking the owner.
+  3. If pressure does stay, the owner chooses: (a) leave it. (b) A release in the module: in Brew or Standby, with no process
+     and no switch on, pressure at or above 0.7 bar and the boiler under 100 C, send the valve open with the relay command
+     `updateControl()` already uses, until the pressure is under the threshold. Give it a time limit (Gaggiuino's loop had
+     none) and a pause between tries. Put it behind a `GM_*` flag in `display-headless-n16r8` (hard rule 3), with the
+     decision as a pure helper and host tests. The 20 s link-loss stop and the fail-safe close the valve as before. (c) The
+     same in the controller. Not recommended: it touches the safety paths. Recommendation: (a) if step 1 shows no pressure
+     left, otherwise (b).
+  4. For the boiler fill, the owner chooses: leave it, switch it off in the web UI (no code), or skip it above a temperature
+     as Gaggiuino did (a guard in `BoilerFillPlugin`, which is upstream's file: behind a flag, and offered upstream only if
+     the owner asks, D-11).
+- **Done when:** the readings are in LEDGER (BENCH) and the owner has decided on the release and on the fill. For (b) and for a
+  guard on the fill: host tests and the three standard builds pass, the stock envs are unchanged, and the module's logic is
+  sim-tested. It is installed only with the owner's yes (T-80), with the on-mains step written for the owner (PLAN section 3).
+
+### T-82 Steam left on: a cap that does not depend on the standby timeout (proposed)
+
+- **Why:** the fork review of 2026-12-09, first pass. Read from code, not from the machine, except the setting marked BENCH.
+  Gaggiuino cut the heater when steam was forgotten. `steamCtrl()` (`src/functional/just_do_coffee.cpp:78-110`) set
+  `isSteamForgottenON` once the pressure had stayed above 3 bar (`passiveSteamPressure_`) for 15 minutes (`STEAM_TIMEOUT`,
+  900000 ms). `sysHealthCheck()` (`src/gaggiuino.ino:819-828`) then held the heater, pump and steam relays off, with the popup
+  "TURN STEAM OFF NOW!", until the steam switch was off. In GaggiMate the heater holds the steam temperature for as long as the
+  mode is Steam (`Controller::getTargetTemp()`). The steam process (`SteamProcess`, `STEAM_SAFETY_DURATION_MS`, 10 minutes,
+  `src/display/core/constants.h`) stops only the pump at its end and does not leave Steam mode. Its end restarts the standby
+  timer (`deactivateLocked()` calls `updateLastAction()`), and `Controller::loopLogic()` goes to Standby once `standbyTimeout`
+  is above 0 and that time has passed. So a steam rocker left on ends in Standby about 25 minutes after steam is ready at the
+  default (10 + 15), against Gaggiuino's 15, and never if the standby timeout is 0. The web UI's field has no lower limit
+  (its placeholder is 0), so 0 can be set.
+- **Read on the machine (BENCH 2026-12-09, `gm.py settings`, read-only):** `standbyTimeout` 900 s, `momentaryButtons` off (the
+  rockers latch), `targetSteamTemp` 155 C, `startupMode` brew, `boilerFillActive` on. So the cap today is about 25 minutes, and
+  it rests on a setting that the web UI can change. Upstream's `BoilerFillPlugin` is off by default and on here: T-81 has that.
+- **Read:** the sources above; `src/display/core/Controller.cpp` (`loopLogic()`, `deactivateLocked()`, `handleSteamButton()`);
+  `src/display/core/process/SteamProcess.h`; `web/src/pages/Settings/tabs/GeneralTab.jsx`.
+- **Do:**
+  1. Read `gm.py settings` again at the start, since the value can have changed.
+  2. The owner chooses. (a) Keep the standby timeout as the cap, and write down that 0 removes it. No code. (b) In the module,
+     leave Steam mode for Standby when the steam process ends (one place, the process-ended branch of `loopLogic()`, and no new
+     timer), so that the cap is 10 minutes after steam is ready whatever the standby setting says. Put it behind a `GM_*` flag
+     in `display-headless-n16r8` (hard rule 3), with the decision as a pure helper and host tests, written so that a pull
+     request to upstream could drop the flag. (c) A limit in the controller (heater off after N minutes at the steam setpoint
+     with no new command). It would cover a hung module, but it is a safety path (rule 1, PLAN section 3), and a dead module
+     is already covered by the 20 s stop. Not recommended. Recommendation: (b), because the code already knows the moment and
+     the change only ever ends heating sooner.
+  3. With (b), the steam rocker stays on while the machine is in Standby, as it does with the standby timeout today. A
+     controller restart does not wake it again once T-69 (PR 42) is in.
+- **Done when:** the setting is recorded and the owner has chosen. For (b): host tests and the three standard builds pass with
+  the stock envs unchanged, and in the display simulator Steam mode ends in Standby when the process ends, with the standby
+  timeout at 0 (the simulator may need a shortened process time for the test). It is installed under T-80's rule.
+
+### T-83 Evidence for the controller's own stops: the over-temperature cut-off, and the switch tasks the watchdog does not watch (proposed)
+
+- **Why:** the fork review of 2026-12-09, second pass. Both points come from reading code. Nothing was run or tested.
+  1. The cut-off that hard rule 1 names first has no test or bench record on this port (LEDGER, STM32-PORT.md and PLAN.md were
+     searched). `Max31855Thermocouple::loop()` (upstream's file, `lib/GaggiMateController/src/peripherals/`) calls the error
+     callback, which is `GaggiMateController::thermalRunawayShutdown()`: heater, pump and valve off, and the runaway error to
+     the module. It does so when at least 10 of the last 20 reads failed or read 0 C or below, or when the filtered temperature
+     is above 170 C (`MAX_SAFE_TEMP`). While the error count is at 10 or more, `read()` returns 0 and `Heater::loop()` switches
+     the heater off. `test_thermocouple_filter` covers only the filter.
+  2. The task watchdog watches five tasks: loop, heater, thermocouple, ADC and pump (`gm_task_watchdog_logic.h`,
+     `TASK_COUNT`). The `DigitalInput::loop` tasks, which read the brew and steam rockers, are not watched. If one died or hung,
+     its rocker could no longer stop a shot or leave Steam mode. The web UI's stop and the profile's end would still work.
+     Each such task wakes on a fixed period (`INPUT_CHECK_INTERVAL_MS`), so a mark per pass is possible.
+- **Read:** `Max31855Thermocouple.cpp` and `.h`, `GaggiMateController::thermalRunawayShutdown()`, `Heater::loop()`;
+  `test/test_thermocouple_filter/` and the stubs under `test/*/native_stubs` (the host tests' way of faking Arduino and
+  FreeRTOS); `DigitalInput.cpp`; `gm_task_watchdog_logic.h`, `stm32_task_watchdog.cpp`; SQ-07 stage 4d (the Renode scenario for
+  thermal runaway); T-05 and T-61 for how a watchdog change is tested and benched.
+- **Do:**
+  1. A host test of `Max31855Thermocouple::loop()` with a stub MAX31855 chip: 9 failed reads in a window of 20 do not trip it
+     and the 10th does, on the next pass; a read of 0 C or below counts as failed; an error leaves the window after 20
+     reads; a filtered
+     temperature above 170 C trips it and 170 C does not; after a trip `read()` is 0. Check that deliberate mutations (10 to
+     11, 170 to 171) fail the test. Do not change upstream's behaviour; if the file needs a seam for the stub, keep it small
+     and behind the fork's flags. SQ-07 stage 4d runs the same scenario on the real binary in Renode; this test is the
+     cheap part and can land first.
+  2. For the switch tasks, the owner decides: (a) leave them, since the web UI's stop and the profile's end remain, and record
+     that. (b) Mark them, one mark per task or one shared mark (the session settles that, since which inputs exist depends on
+     the board's config), with `TASK_COUNT` and the two `static_assert`s that name it (`gm_postmortem_logic.h`,
+     `stm32_diag.cpp`) moved along. It is a safety path (rule 1) and it can only add a reason to reset: a task that is
+     starved would now reset the machine. The thermocouple task has the same priority and is already watched. Recommendation:
+     (b), as its own pull request, with host tests and a bench stall test off mains like T-05's, and the on-mains step for the
+     owner before an install (T-80).
+- **Done when:** the host test passes and its mutations fail it, and the result is in LEDGER as host-tested, not on the machine.
+  The owner has decided on the switch tasks. If they are marked: the host tests and the three standard builds pass with the
+  stock `controller` unchanged, and the stall test is recorded.
