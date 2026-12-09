@@ -310,7 +310,7 @@ up and is the check the ruleset requires. Jobs a change does not need report as 
 |---|---|
 | `changes` | Finds the base commit and decides which jobs are needed (`scripts/ci/changes.sh`). |
 | `format` | Python 3.11, `pip install clang-format==20.1.8`, fetches upstream's `master` to find the fork's own files, `scripts/ci/check_format.sh`. Report-only for now. |
-| `doc-refs` | `scripts/ci/check_doc_refs.py`, which blocks an ID the docs do not define (D-18), and the host tests of `scripts/ci/claude_review.py`. |
+| `doc-refs` | `scripts/ci/check_doc_refs.py`, which blocks an ID the docs do not define (D-18) and a ledger entry or card filed in the wrong place; `scripts/docs/index.py check`, which blocks an entry without the fields its listing needs; the host tests of both and of `scripts/ci/claude_review.py`. The filing checks and `index.py check` were added on 2026-12-09 (T-74, D-T74-1). |
 | `stm32` | The controller, its two slot builds and the bootloader (`scripts/ci/build_report.sh`). |
 | `stock` | `scripts/ci/compare_images.sh <base> controller`: fails if the stock controller differs, unless the label is set. |
 | `module` | Node from `.nvmrc`, then `build_webui.sh`, `build_controller_images.sh` and `display-headless-n16r8`. |
@@ -325,7 +325,7 @@ and `~/.cache/pip` (keyed by `platformio.ini`), Python 3.11, `pip install platfo
 pinned by major version, others by SHA; Dependabot moves them.
 
 To run the checks on the PC: `bash scripts/ci/changes.sh origin/master`, `python scripts/ci/check_doc_refs.py`,
-`bash scripts/ci/check_format.sh <base>`, `bash scripts/ci/compare_images.sh <base> controller` (takes several minutes).
+`python scripts/docs/index.py check`, `bash scripts/ci/check_format.sh <base>`, `bash scripts/ci/compare_images.sh <base> controller` (takes several minutes).
 
 ### 4.3 Reviewers and services
 

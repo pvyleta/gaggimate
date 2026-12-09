@@ -135,7 +135,7 @@ Merging changes nothing on the machine. Tags, releases and flashing need the own
 2. With the controller log running (`python -u scripts/bench/remote_log.py <file outside the repo>`), check: the boot
    report, `link up`, the controller's version, `proto=` in the module's system-info line, a heat-up and one shot. The
    owner sets the machine up for the shot (PLAN section 3).
-3. Record the result in LEDGER.md, and in HANDOVER.md section 2 the upstream commit merged and the newest upstream
+3. Record the result in the ledger (a `docs/fork/ledger/` entry numbered within the card), and in HANDOVER.md section 2 the upstream commit merged and the newest upstream
    release it contains.
 
 ## 7. Merges so far

@@ -294,7 +294,7 @@ Stages 4 and 5 are provisional. Stage 3 rewrites them from what it finds.
 
 ### Stage 5: The whole machine
 
-- **Shelved** 2026-12-09 by the owner, after stage 4: card T-75 in [TASKS.md](../TASKS.md) and
+- **Shelved** 2026-12-09 by the owner, after stage 4: card [T-75](../docs/fork/tasks/T-75.md) and
   [SHELVED.md](../SHELVED.md) section 4 say how to revive it. Nothing below has started.
 - **Needs:** stages 1 and 4. Firmware build changes, so each session gets a T-card in TASKS.md first (side-quest rule 4).
 - **Do:**
