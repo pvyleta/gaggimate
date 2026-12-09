@@ -19,14 +19,21 @@
 #   scripts/sim.sh wait [SECONDS]        return when this checkout's simulator listens (default: within 1800 s)
 #   scripts/sim.sh shot FILE [MS]        build, wait for its turn, render MS ms (default 4000) without a window, save
 #                                        the screen to FILE (.png, or .bmp), then exit
+#   scripts/sim.sh test [--upstream [REF]] [-- [-k PATTERN] [-v] [-f]]
+#                                        build, wait for its turn, then start the simulator on an empty state (not
+#                                        the checkout's sim_data/) and run the tests in scripts/sim_tests/ against it
+#                                        (T-85); exits non-zero if one fails. --upstream: the same tests on
+#                                        upstream's firmware at REF (default: the merge base with upstream/master),
+#                                        without the fork's features, built with this checkout's web UI bundle.
+#                                        After --: run_suite.py's -k PATTERN (as unittest's), -v, -f
 #   scripts/sim.sh status                show which checkout's simulator runs, and which runs are queued
 #   scripts/sim.sh stop [--force]        stop this checkout's simulator, and cancel its runs that have not started yet;
 #                                        --force also stops another checkout's simulator
 #   scripts/sim.sh webui                 rebuild the web UI bundle now
 #   scripts/sim.sh reset                 delete this checkout's sim_data/
 #
-# Only one display simulator runs at a time, because every one listens on port 8080: run and shot take turns. Until
-# `wait` returns, port 8080 may be another checkout's simulator. A checkout with an older copy of this script does not
+# Only one display simulator runs at a time, because every one listens on port 8080: run, shot and test take turns.
+# Until `wait` returns, port 8080 may be another checkout's simulator. A checkout with an older copy of this script does not
 # queue, and its stop stops any simulator.
 #
 # BlackPill sim (Renode 1.17.1 in WSL2; the images are built on Windows, so they carry the real version):
@@ -88,6 +95,7 @@ VENV="$HOME/.venvs/pio"
 PIO="$VENV/bin/pio"
 PROG="$WORKSPACE/build/display-sim/program"
 GIT_BASH="/mnt/c/Program Files/Git/bin/bash.exe"
+GIT_EXE="/mnt/c/Program Files/Git/cmd/git.exe"
 PACKAGES=(build-essential libsdl2-dev python3-venv python3-pil rsync)
 
 # Where the display simulator is built from. A checkout on the Linux disk is built in place.
@@ -101,6 +109,12 @@ SRC_EXCLUDES=(--exclude=/.git --exclude=/.pio --exclude=/.claude --exclude=node_
     --exclude=/src/display/webassets/machine_profile_schema.h)
 SIM_LOCK="$HOME/.cache/gm-sim/display.lock"
 WAIT_DEFAULT=1800
+# scripts/sim.sh test: where the simulator runs (a new folder each time, its sim_data/ inside), upstream's sources and
+# build, and the one package the tests need beyond Python (scripts/bench/gm.py talks to /ws through it).
+TEST_TMP="$WORKSPACE/tmp"
+UPSTREAM_TREE="$WORKSPACE/upstream-tree"
+UPSTREAM_WORKSPACE="$WORKSPACE/upstream"
+TEST_PACKAGES=(websocket-client==1.8.0)
 
 # BlackPill sim. The portable build bundles .NET and runs with invariant globalization, so it needs no Ubuntu packages
 # beyond the ones above (checked on Ubuntu 26.04, 2026-12-08). The checksum is the one GitHub lists for the asset.
@@ -120,6 +134,8 @@ STM32_PATTERN="^$RENODE_DIR/renode --disable-gui .*/gm-sim/[^ ]*/stm32-runs/"
 running_pids() { pgrep -f "$SIM_PATTERN" || true; }
 
 checkout_of() { readlink "/proc/$1/cwd" 2>/dev/null || echo '?'; }
+# A simulator runs in its checkout, or in the checkout's workspace for scripts/sim.sh test.
+is_own_folder() { [[ "$1" == "$ROOT" || "$1" == "$WORKSPACE"/* ]]; }
 port_taken() { ss -Hltn "sport = :$PORT" | grep -q .; }
 
 describe_running() {
@@ -132,25 +148,25 @@ describe_running() {
 own_running_pids() {
     local pid
     for pid in $(running_pids); do
-        if [[ "$(checkout_of "$pid")" == "$ROOT" ]]; then echo "$pid"; fi
+        if is_own_folder "$(checkout_of "$pid")"; then echo "$pid"; fi
     done
 }
 
-# Is process $1 a `sim.sh run` or `sim.sh shot`? Sets script to the path it was started with.
+# Is process $1 a `sim.sh run`, `shot` or `test`? Sets script to the path it was started with.
 is_run_process() {
     local argv=()
     mapfile -d '' -t argv 2>/dev/null <"/proc/$1/cmdline" || return 1
-    [[ "${argv[0]:-}" == *bash && "${argv[1]:-}" == *sim.sh && "${argv[2]:-}" =~ ^(run|shot)$ ]] || return 1
+    [[ "${argv[0]:-}" == *bash && "${argv[1]:-}" == *sim.sh && "${argv[2]:-}" =~ ^(run|shot|test)$ ]] || return 1
     script="${argv[1]}"
 }
 
-# Prints "PID<tab>STATE<tab>CHECKOUT" for every run or shot that stop can still cancel. It is read from the process list,
-# so nothing can go stale. File descriptor 9 tells how far it is: not open, building; open on the lock file, waiting, or
+# Prints "PID<tab>STATE<tab>CHECKOUT" for every run, shot or test that stop can still cancel. It is read from the
+# process list, so nothing can go stale. File descriptor 9 tells how far it is: not open, building; open on the lock file, waiting, or
 # starting once it holds the lock; open on /dev/null, a shot that is only saving its picture, which is left alone. A run
 # that has started is the simulator itself (exec) and no longer matches.
 queued_runs() {
     local pid parent script root state held
-    for pid in $(pgrep -f 'sim\.sh (run|shot)' || true); do
+    for pid in $(pgrep -f 'sim\.sh (run|shot|test)' || true); do
         [[ "$pid" != "$$" ]] && is_run_process "$pid" || continue
         # Subshells carry their script's command line: skip this process's own and other runs'.
         parent="$(ps -o ppid= -p "$pid" | tr -d ' ')" || continue
@@ -249,7 +265,14 @@ do_setup() {
         python3 -m venv "$VENV"
         "$VENV/bin/pip" install -q platformio
     fi
+    ensure_test_packages
     say "ready: $("$PIO" --version), $(gcc --version | head -1), SDL $(sdl2-config --version)"
+}
+
+ensure_test_packages() {
+    "$VENV/bin/python" -c 'import websocket' 2>/dev/null && return
+    say "installing ${TEST_PACKAGES[*]} in $VENV, for scripts/sim.sh test"
+    "$VENV/bin/pip" install -q "${TEST_PACKAGES[@]}"
 }
 
 # Looks at the copy where there is one: it keeps the checkout's modification times and is faster to search.
@@ -301,8 +324,9 @@ do_webui() {
 # in the tree that is built ($SRC: the copy leaves both out). auto_firmware_version.py replaces the placeholder
 # version.h before anything compiles; the schema script writes only when its content changes.
 create_generated_sources() {
-    python3 "$SRC/scripts/generate_machine_profile_schema.py"
-    [[ -f "$SRC/src/version.h" ]] || printf '#pragma once\n' >"$SRC/src/version.h"
+    local tree="${1:-$SRC}"
+    python3 "$tree/scripts/generate_machine_profile_schema.py"
+    [[ -f "$tree/src/version.h" ]] || printf '#pragma once\n' >"$tree/src/version.h"
 }
 
 # One build of a checkout at a time: a second one would re-copy and delete files under the first one's compiler, and
@@ -418,6 +442,95 @@ do_shot() {
         rm -f "$bmp" ;;
     esac
     say "screenshot saved: $out"
+}
+
+# Git for this checkout. Linux git cannot read a worktree made by Windows git, so a checkout on the Windows disk asks
+# Windows git, through WSL's interop; its output reaches this side byte for byte.
+checkout_git() {
+    if [[ "$ROOT" == /mnt/* ]]; then
+        "$GIT_EXE" -C "$(wslpath -w "$ROOT")" "$@"
+    else
+        git -C "$ROOT" "$@"
+    fi
+}
+
+# Builds upstream's display-sim at $1 (default: the merge base with upstream/master) from a tree of its own, in
+# $UPSTREAM_WORKSPACE. Upstream's web UI would need its own npm install, so the build embeds this checkout's bundle: the
+# tests compare the firmware, and the web UI's own tests run in web/.
+build_upstream() {
+    local ref="${1:-}" commit assets file
+    if [[ -z "$ref" ]]; then
+        commit="$(checkout_git merge-base HEAD upstream/master | tr -d '\r')" ||
+            die "no merge base with upstream/master; fetch it first: git fetch upstream"
+    else
+        commit="$(checkout_git rev-parse --verify --quiet "$ref^{commit}" | tr -d '\r')" || die "no commit $ref here"
+    fi
+    say "upstream's firmware at $(checkout_git log -1 --format='%h %s' "$commit" | tr -d '\r')"
+    if [[ "$(cat "$UPSTREAM_TREE/.gm-commit" 2>/dev/null)" != "$commit" ]]; then
+        rm -rf "$UPSTREAM_TREE"
+        mkdir -p "$UPSTREAM_TREE"
+        checkout_git archive --format=tar "$commit" | tar -x -C "$UPSTREAM_TREE"
+        echo "$commit" >"$UPSTREAM_TREE/.gm-commit"
+    fi
+    sync_src
+    if webui_stale; then
+        do_webui
+        sync_src
+    fi
+    # The bundle and the manifest that WebUIPlugin.cpp includes, as scripts/build_webui.sh writes them.
+    assets="src/display/webassets"
+    for file in web_ui.bin web_ui_manifest.h; do
+        [[ -f "$SRC/$assets/$file" ]] || die "no $assets/$file in $SRC; build the web UI: scripts/sim.sh webui"
+        mkdir -p "$UPSTREAM_TREE/$assets"
+        cmp -s "$SRC/$assets/$file" "$UPSTREAM_TREE/$assets/$file" ||
+            cp -p "$SRC/$assets/$file" "$UPSTREAM_TREE/$assets/"
+    done
+    create_generated_sources "$UPSTREAM_TREE"
+    (cd "$UPSTREAM_TREE" && SOURCE_DATE_EPOCH=0 PYTHONUNBUFFERED=1 PLATFORMIO_WORKSPACE_DIR="$UPSTREAM_WORKSPACE" \
+        "$PIO" run -e display-sim)
+}
+
+do_test() {
+    local upstream="" ref="" workspace="$WORKSPACE" target=fork extra=()
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+        --upstream)
+            upstream=1
+            if [[ -n "${2:-}" && "$2" != -* ]]; then
+                ref="$2"
+                shift
+            fi
+            ;;
+        --)
+            shift
+            extra=("$@")
+            break
+            ;;
+        *) die "unknown option for test: $1" ;;
+        esac
+        shift
+    done
+    require_no_own_sim
+    [[ -x "$PIO" ]] || die "not set up yet: scripts/sim.sh setup"
+    ensure_test_packages
+    if [[ -n "$upstream" ]]; then
+        mkdir -p "$WORKSPACE"
+        exec 8>>"$WORKSPACE/build.lock" # the same lock as do_build: both copy this checkout and may build its web UI
+        flock 8
+        build_upstream "$ref"
+        exec 8>&-
+        workspace="$UPSTREAM_WORKSPACE"
+        target=upstream
+    else
+        do_build
+    fi
+    take_sim "$WAIT_DEFAULT"
+    # The simulator gets the port only while this holds the lock (file descriptor 9, kept through exec). run_suite.py
+    # finds it in the workspace and runs it in a new folder under TMPDIR: inside this checkout's workspace, so that
+    # status and stop know it as this checkout's.
+    mkdir -p "$TEST_TMP"
+    exec env PLATFORMIO_WORKSPACE_DIR="$workspace" TMPDIR="$TEST_TMP" \
+        "$VENV/bin/python" "$ROOT/scripts/sim_tests/run_suite.py" --target "$target" "${extra[@]}"
 }
 
 do_status() {
@@ -649,6 +762,7 @@ run) do_run "$@" ;;
 shot) do_shot "$@" ;;
 status) do_status ;;
 stop) do_stop "$@" ;;
+test) do_test "$@" ;;
 wait) do_wait "$@" ;;
 webui) do_webui ;;
 reset) do_reset ;;

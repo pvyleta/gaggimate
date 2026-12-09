@@ -348,3 +348,6 @@ Stages 4 and 5 are provisional. Stage 3 rewrites them from what it finds.
 - 2026-12-08: stage 4c done in its own session (L-193). A plant model gives the simulated BlackPill the zero-cross, its
   four outputs, a boiler and a pump circuit, and a stand-in for the module on J1 makes the real controller heat the
   boiler to its setpoint and hold it (`bash scripts/sim.sh stm32 run --heat 93`). Next: 4d, the safety scenarios.
+- 2026-12-09: T-85, outside the stages, builds on stage 1: `bash scripts/sim.sh test` runs black-box tests of the display
+  firmware in `display-sim`, on the fork and (`--upstream`) on upstream's firmware, and CI builds and tests the simulator
+  (job `sim`; L-T85-1).
