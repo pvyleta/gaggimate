@@ -216,7 +216,8 @@ filter starts (T-19).
   T-61 an overflow faults at the instruction that reaches a 32 B MPU guard near the stack's low end, not at the next task
   switch, and each task gives 48 to 72 B of its stack to it (section 14).
 - **Zero-cross and pump drive.** PSM is plain Arduino API and ran on this chip in Gaggiuino, but not through this core,
-  this RTOS or these interrupt priorities. Its interrupt can be held off by a kernel critical section.
+  this RTOS or these interrupt priorities. Its interrupt can be held off by a kernel critical section. Since T-71 a watchdog
+  drives the pump's gate low when the edges stop (section 16).
 - **Several tasks write the USB CDC port**, which the core assumes has one writer, and `USBSerial::write()` spins while the transmit
   queue is full and the port is open (127 bytes by default, two 64-byte packets): a `gm_log` line over 127 bytes (the buffer is
   192) held its task for the milliseconds the host needs to drain it, and a host that has the port open but does not read (a paused
@@ -1463,3 +1464,119 @@ came at 40.39 s with the reading at 25.00 C, the pin went off 0.1 ms later, the 
 come on again. With mains, `plant.robot` passes with this build: the boiler heats at full power to 92.5 C in 64.7 s and holds
 there with no trip; its link-loss test opens the valve, which holds the check off. Not on the machine: the bench steps are in
 TASKS T-77.
+
+## 16. The pump's gate when the zero-cross stops (T-71, 2026-12-09)
+
+**The gap** (found by a code review on 2026-12-09; upstream has it too).
+
+- GaggiMate's PSM (`gaggimate/PSM.Library` at `ae3718c`, a git dependency of `lib/GaggiMateController/library.json` with no
+  pinned commit) writes the pump's gate, PA1, only in the zero-cross interrupt: at a deciding edge `calculateSkip()` calls
+  `updateControl()`, which writes the pin; `set()` only stores the level. With the divider of 2 (about 100 edges a second at
+  50 Hz, L-180) it decides at every second edge, and the gate keeps its level for the whole 20 ms mains cycle.
+- PA1 lights the LED of OK2, a MOC3021M random-phase optotriac, through R1 (470 R), and OK2 fires TR1, a Z0107MN triac
+  (L-011). While the LED is lit the optotriac fires the triac again whenever its current falls, so a gate left high runs the
+  pump at full power on every cycle.
+- If the edges stop while the gate is high and mains still reaches the triac (OK1 or one of its resistors failed, an open
+  joint on PA0), every stop leaves the pin high: `DimmedPump::setPower(0)` from Standby or the end of a shot,
+  `stopOutputs()` (the 20 s link-loss stop, the start of an update) and `thermalRunawayShutdown()` each only store level 0 for
+  an edge that never comes. Only the fail-safe stop and a reset write the pin directly (`stm32_failsafe.cpp`), and no task
+  stalls, so the task watchdog does not fire.
+- Gaggiuino's PSM (`banoz/PSM.Library`, branch `feature/timer` at `8a920d6`, which `gg-legacy`'s `platformio.ini` uses)
+  restarted a hardware timer (TIM9, interrupt priority 0) at every edge and forced the gate low when it ran out: 6 ms at
+  50 Hz, 5 ms at 60 Hz (`getCPS()` in `gg-legacy:src/peripherals/pump.cpp` calls `initTimer(cps > 110 ? 5000 : 6000)` after
+  setting the divider). Every edge of a cycle that fires raised the gate again. With no edges the gate was low within 6 ms;
+  the swap to GaggiMate lost that (LEDGER L-196).
+
+**Options weighed.**
+
+| Option | Gate high with no edges, at most | Normal pump drive | Notes |
+|---|---|---|---|
+| (a) Gaggiuino's timer: end every gate pulse 5 or 6 ms after its edge | 6 ms | Changes: 6 ms pulses where the gate is now held for the whole cycle | Ran on this board under Gaggiuino. Needs a fork of PSM, or a timer outside it that races PSM's writes. Before shortening the pulse, the triac's latching margin with the pump's inductive, half-wave load would have to be worked out. |
+| (b) A zero-cross watchdog: a missing-pulse detector that cuts the gate and raises a fault when no edge came for 25 ms | 27 ms | Unchanged: while edges come, it never touches the gate | Standard missing-pulse detection. Needs no change to PSM: its weak `onPSMInterrupt()` hook and its `_thePSM` pointer are public. |
+| (c) Both | 6 ms | As (a) | (a)'s change, for about 20 ms less, about one stroke of the pump. |
+
+**Chosen: (b).** It leaves the drive the owner uses every day exactly as it is, needs no fork of PSM, and bounds an
+uncontrolled gate to 27 ms, at most two strokes of the vibratory pump, where there was no bound before. It shortens no pulse,
+so the triac's latching current does not come into it.
+
+**How it works.** The rules are a pure header with host tests, `ports/stm32/stm32_compat/src/gm_zero_cross_logic.h`;
+`src/controller/stm32_zero_cross.cpp` runs them, and `gm_zero_cross.h` is the interface. STM32 builds only
+(`GM_PLATFORM_STM32`).
+
+- **Edge.** `onPSMInterrupt()`, defined strong here (PSM's own is weak and empty), runs at every edge PSM accepts, after its
+  4 ms debounce and before it decides. It records the time and, once a fault is latched, sets PSM's level to 0, so that the
+  decision that follows leaves the gate off.
+- **Tick.** `vApplicationTickHook()` (the STM32duino FreeRTOS defaults set `configUSE_TICK_HOOK` to 1, and the library's own
+  hook is weak and empty) runs the check every millisecond, also while the scheduler is suspended. It reads PA1's output
+  register and drives the pin low with one write to the port's reset register.
+- **Lost.** An edge has been seen since boot and none came for more than 25 ms. That is two edges in a row missing at 50 Hz;
+  at 60 Hz two or three, since the third is due at exactly 25 ms. One missing edge never trips it. With the tick's 1 ms steps
+  the gate is cut 26 to 27 ms after the last edge. Lost stays set until the next edge, so the clock's wrap after 49.7 days
+  cannot make an old edge look recent.
+- **Cut.** A tick that finds the gate high while lost, before any edge was seen, or after a fault, drives it low.
+- **Fault.** Raised once, and latched until a restart, when the gate was high while lost or before any edge, or when the
+  pump is asked to run (a PSM level above 0) while lost after mains had been seen, that is two edges no more than 25 ms
+  apart. The second case catches a detector that died while the machine was idle, at the next shot, and a shot at part power
+  whose gate happened to be low when the edges stopped.
+- **Before mains is seen** (no mains at boot, as on the bench, L-172): asking for the pump changes nothing and raises no
+  fault, as before, because PSM cannot raise the gate without an edge. A single stray edge is not mains: the BlackPill sim
+  gives one as PSM sets up PA0 and attaches its interrupt, and a first version of this rule took it for mains and reported a
+  fault at the first pump request on the no-mains bench. Mains that comes on later arms the watchdog at its second edge.
+- **Off commands.** DimmedPump holds its PSM as a `zero_cross::WatchedPsm`, whose `set()` hides PSM's and records whether the
+  level is above 0 (the watchdog's demand). `DimmedPump::setPower()` then calls `cutGateIfOff()`: with level 0 the gate goes
+  low at once, not at the next edge. That covers the module's Standby and the end of a process (power 0), `stopOutputs()`
+  (the link-loss stop, an update's start, `slotEnterUpdate()`) and `thermalRunawayShutdown()`. The zeros of the pressure and
+  flow control (`updatePower()`) still take effect at the next edge, so regulation is unchanged.
+- **Report.** The loop task (`main.cpp`) takes the fault after each pass, logs what the watchdog saw
+  (`[ZeroCross] No zero-cross edge for 26 ms with the gate high and the pump on: gate held off until restart`), and calls
+  `GaggiMateController::zeroCrossShutdown()`.
+
+**After a fault.** Latched until the controller restarts, like the thermal fault:
+
+- The gate stays off: each edge zeroes PSM's level before PSM decides, and a tick that still finds the gate high cuts it.
+- `zeroCrossShutdown()` runs `stopOutputs()` (heater, pump, valve and SSR2 off), sets `errorState` to `ERROR_CODE_ZERO_CROSS`
+  and sends it. The code is 64, fork-only and outside `gaggimate.ErrorCode`, far above upstream's codes so that a code upstream
+  adds later cannot take its value (`lib/NanoPbComm/src/GaggiMateComm.h`). While it is set the controller ignores boiler,
+  pump, valve and autotune commands and sends the code again whenever the link comes up. A thermal fault already latched stays
+  the one reported; a thermal fault that comes later replaces it, as it replaces any error today.
+- The module ends the process, goes to Standby and shows "Unknown error"; its message names only the thermal code (T-89
+  proposes a name). `gm.py status` shows `error=64`. A restart of the machine clears it.
+- **Why latched.** On this board the controller and the zero-cross detector run from the same mains (the IRM-10-5 feeds the
+  board), so edges that stop while the controller runs mean either a failed detector or a mains break shorter than the power
+  supply's hold-up. The first needs a person; the second spoils the shot anyway, and a restart clears it. Without the latch, a
+  detector that fails now and then would make the pump stutter with no message.
+- **Why the heater too.** The module goes to Standby on any error, which turns the heater off anyway; the thermal fault does
+  the same.
+- A slot build on trial is not confirmed while an error is set (`slotConfirmReady()`), so a zero-cross fault in a new build's
+  first minute leaves it unconfirmed, as a thermal fault would.
+
+**Contexts.** The edge hook runs in the zero-cross interrupt (EXTI0, priority 6). The tick hook runs in SysTick, which
+FreeRTOS's `xPortSysTickHandler()` enters with BASEPRI at the syscall ceiling (5); the hook raises it again itself. So no edge
+can interleave with a tick check. Tasks write the demand with one store and take the fault inside `taskENTER_CRITICAL()`.
+`cutGateIfOff()` runs after PSM's level is 0, so an edge that comes in between also leaves the gate low.
+
+**If PSM changes.** PSM is not pinned. If it stopped calling `onPSMInterrupt()`, the watchdog would see no edge, and the first
+gate PSM raised would be cut at the next tick and reported: no pump and error 64, not a pump left on. The sim test would fail
+at its first pump run.
+
+**What it does not cover.**
+
+- Edges at the wrong time or noise edges (PSM's 4 ms debounce is the only filter; R-04).
+- A gate path stuck on in hardware (a shorted optotriac or triac): no firmware can switch that off.
+- The detector failing while mains stays on cannot be staged in the sim: its plant takes the pump's power away with the
+  zero-cross. The firmware sees the same thing either way, no more edges with the gate high.
+
+**Cost.** `controller-stm32-blackpill` 159,964 B flash and 28,888 B RAM, about 0.9 KB and 20 B more than T-61's figures
+(section 14, with a version stamp one character shorter). The tick hook is 252 B of code and a few dozen cycles every
+millisecond; its frame adds 32 B to the main stack's use during a tick.
+
+**Tests.** Host: `test/test_zero_cross` (20 cases) runs the rules with a model of PSM's interrupt (debounce, divider, level
+accumulator): ten minutes of full power at 50 Hz and every power at 50 and 60 Hz never trip; one missing edge never trips;
+edges that stop with the gate high are cut at 26 ms; an off command with no edge after it is cut; part power, an idle
+detector, boot without mains, a stray edge, mains after boot, edges that resume after a fault, and the clock's wrap; 12
+deliberate mutations of the rules are all caught. Sim: `sim-stm32/tests/zero_cross.robot` (5 tests) uses the plant's
+zero-cross and the module stand-in: full and half power for 10 s each with no trip; the plant's mains turned off with the
+pump at full power, PA1 low 26 ms later, the fault logged and error 64 at the stand-in, and the gate staying low when mains
+and pump commands come back; an off command and the link-loss stop each calling `gm_pump_gate_off()` with the gate still
+high and leaving it low; no mains at boot with the pump asked for, no fault, then the pump running once mains comes. Not on
+the machine: the bench steps are in TASKS T-71.

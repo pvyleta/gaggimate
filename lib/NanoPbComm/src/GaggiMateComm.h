@@ -74,6 +74,10 @@ constexpr int ERROR_CODE_RUNAWAY = 4;
 constexpr int ERROR_CODE_TIMEOUT = 5;
 // Autotune saw no reaction within its test window (distinct from TIMEOUT): no PID persist, no watchdog-disconnect UX.
 constexpr int ERROR_CODE_AUTOTUNE_TIMEOUT = 6;
+// Fork only (T-71), not in gaggimate.ErrorCode: the STM32 controller lost the zero-cross with the pump on and stopped every
+// output until a restart. Far above upstream's codes, so that one upstream adds later cannot take its value. The module
+// handles it as any other error: it ends the process, goes to Standby and shows "Unknown error".
+constexpr int ERROR_CODE_ZERO_CROSS = 64;
 // Fork only (T-72), not in gaggimate.ErrorCode: the STM32 controller had no pressure reading for a second while the pump
 // regulated on it, and stopped every output. It clears the error itself, with NONE, once readings are back. Far above
 // upstream's codes, so that one upstream adds later cannot take its value; travels in Error.code like the others.

@@ -63,7 +63,8 @@ SUBSCRIBE_S = 10.0  # SUBSCRIBE_INTERVAL_MS
 P_PING, P_BOILER, P_PUMP, P_RELAY, P_HEATER = 1, 2, 3, 4, 13
 P_SYSTEM_INFO, P_SENSOR, P_ERROR = 20, 21, 26
 ERRORS = {0: "none", 1: "send", 2: "receive", 3: "protocol", 4: "thermal runaway", 5: "ping timeout",
-          6: "autotune timeout", 66: "pressure sensor"}  # 66: the fork's ERROR_CODE_PRESSURE_SENSOR (GaggiMateComm.h, T-72)
+          6: "autotune timeout", 64: "zero-cross lost", 66: "pressure sensor"}  # 64 and 66: the fork's ERROR_CODE_ZERO_CROSS (T-71)
+          # and ERROR_CODE_PRESSURE_SENSOR (T-72), GaggiMateComm.h
 
 
 # --- Framing (UartFraming.h) -----------------------------------------------------------------------------------------

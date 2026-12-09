@@ -148,6 +148,11 @@ class GaggiMateController {
     // error when the pressure reading has been stale for a second while the pump regulates on it, and clears it once samples
     // have come again for a second.
     void checkPressureReading();
+
+    // T-71 (STM32-PORT.md section 16): the zero-cross watchdog (gm_zero_cross.h) found the edges gone with the pump on, and
+    // already holds the pump's gate off. Stops every output and latches ERROR_CODE_ZERO_CROSS, reported to the module, until a
+    // restart. On the loop task.
+    void zeroCrossShutdown();
 #endif
 };
 
