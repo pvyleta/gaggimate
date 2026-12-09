@@ -1,10 +1,10 @@
 # PLAN: GaggiMate on the Gaggiuino PCB v3, as a drop-in software swap
 
 How to get from "firmware builds" to "the espresso machine runs GaggiMate on the hardware it
-already has". Evidence lives in [LEDGER.md](LEDGER.md) (IDs like L-135, R-16 refer to it),
+already has". Evidence lives in [LEDGER.md](LEDGER.md) (IDs like L-135, R-16 are its files in `docs/fork/ledger/`),
 the controller build in [STM32-PORT.md](STM32-PORT.md), current state and next actions in
 [HANDOVER.md](HANDOVER.md). The work is cut into one-session agent tasks in
-[TASKS.md](TASKS.md); the task IDs (T-NN) are given with each phase below. Ideas set aside
+[TASKS.md](TASKS.md) (the cards are in `docs/fork/tasks/`); the task IDs (T-NN) are given with each phase below. Ideas set aside
 are in [SHELVED.md](SHELVED.md).
 
 As of 2026-12-07. Both boards run GaggiMate on the owner's machine, which has also run on mains (L-159). The staged mains tests remain deferred, and the T-27 autotune fix is built but still needs its on-machine check.
@@ -58,8 +58,10 @@ Evidence: L-100 to L-107 and L-136 (two firmwares, UART link, headless), L-134 a
    from mains, so no load can switch. Probing the board while mains is applied needs an
    isolation transformer, an RCD, an insulated work area and a second person aware. Never
    touch the board while it is powered from mains.
-2. **Do not weaken safety code.** Leave GaggiMate's thermal-runaway shutoff and the
-   controller's 20 s link-loss stop untouched (R-08).
+2. **Do not weaken safety code.** Leave the controller's boiler temperature cut-offs and its
+   20 s link-loss stop untouched (R-08). GaggiMate calls its cut-offs "thermal runaway", but
+   they stop the heater only on a reading above 170 C or a failing sensor; on the BlackPill
+   the fork adds a stop for a heater at full output whose boiler does not warm (T-77).
 3. **No hardware or cable changes** (section 1). Unplugging and replugging a connector for a
    test, or lifting the BlackPill out of its socket to flash it, is fine.
 4. **Updates of the module over Wi-Fi only from the fork's own releases, with no process

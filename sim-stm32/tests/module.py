@@ -19,11 +19,15 @@
 #   module_valve 1      open (1) or close (0) the brew valve
 #   module_pings 0      stop (0) or resume (1) the pings and every command; keepalives and ACKs go on, as from a module
 #                       whose link works but whose application has stopped. Resuming sends the whole state again.
+#   module_log 1        subscribe (1) to the controller's log over J1, as the module's ControllerLog does: at once, at
+#                       every link up and every 10 s; 0 stops listening (the controller sends until the link drops)
 #   module_status       prints what it knows
 #
 # It logs to Renode's log, each line ending in " t=<virtual seconds>" as run.sh's hooks do: the link going up and down,
 # each ping, the controller's system info and errors, and every 5 s what the controller reports. The same lines, but the
-# pings, also go to the plant's trace file (the run's controller log).
+# pings, also go to the plant's trace file (the run's controller log). With module_log 1 each line of the controller's
+# log that arrives over J1 is logged too, as "controller log: <line>", to Renode's log only: the trace file already gets
+# those lines from run.sh's hook as the controller writes them.
 
 import clr
 import System
@@ -47,6 +51,13 @@ GAINS = (58.397, 1.027, 249.055, 0.0)
 
 HEARS_PEER = 0x01
 CHANNEL_PROTOCOL = 0
+# The controller's log (lib/NanoPbComm/src/uart/UartLog.h): SUBSCRIBE [0x01] to the controller, TEXT [0x02][seq u16]
+# [lost u32][whole lines] back.
+CHANNEL_LOG = 2
+LOG_SUBSCRIBE = 0x01
+LOG_TEXT = 0x02
+LOG_TEXT_HEADER = 7
+SUBSCRIBE_S = 10.0  # SUBSCRIBE_INTERVAL_MS
 # Payload fields (gaggimate.proto).
 P_PING, P_BOILER, P_PUMP, P_RELAY, P_HEATER = 1, 2, 3, 4, 13
 P_SYSTEM_INFO, P_SENSOR, P_ERROR = 20, 21, 26
@@ -215,6 +226,9 @@ class _Module(object):
         self.pings = 0
         self.sensor = None
         self.info = None
+        self.log = False  # subscribed to the controller's log
+        self.last_subscribe = -SUBSCRIBE_S
+        self.log_text = ""  # the start of a line whose end is still to come
         self.on_byte = System.Action[System.Byte](self._on_byte)
         self.uart.CharReceived += self.on_byte
         self._schedule()
@@ -254,6 +268,9 @@ class _Module(object):
             self.keepalive_due = False
             self.last_keepalive = now
             self._send(_wire([HEARS_PEER if self.hearing else 0]))
+        if self.connected and self.log and now - self.last_subscribe >= SUBSCRIBE_S:
+            self.last_subscribe = now
+            self._send(_wire([CHANNEL_LOG, LOG_SUBSCRIBE]))
         if self.connected and self.pinging:
             if now - self.last_ping >= PING_S:
                 self._ping(now)
@@ -282,6 +299,16 @@ class _Module(object):
         self.peer_hears = True
         if body[0] == CHANNEL_PROTOCOL:
             self._on_protocol(body[1:], now)
+        elif body[0] == CHANNEL_LOG and self.log:
+            self._on_log(body[1:], now)
+
+    def _on_log(self, data, now):
+        if len(data) < LOG_TEXT_HEADER or data[0] != LOG_TEXT:
+            return  # SUBSCRIBE and CONSOLE go the other way
+        lines = (self.log_text + _text(data[LOG_TEXT_HEADER:])).split("\n")
+        self.log_text = lines.pop()
+        for line in lines:
+            self._log(now, "controller log: " + line.rstrip("\r"), trace=False)
 
     def _on_protocol(self, data, now):
         fields = _fields(data)
@@ -351,6 +378,8 @@ class _Module(object):
         self.queue = []
         self.last_rx_id = 0
         self.next_id = 1
+        self.last_subscribe = -SUBSCRIBE_S  # a controller that restarted needs a new SUBSCRIBE
+        self.log_text = ""
         if connected:
             self._log(now, "link up")
             self.link_up_at = now
@@ -488,8 +517,18 @@ def mc_module_pings(state):
         m._log(now, "pings and commands stop, after ping %d" % m.pings)
 
 
+def mc_module_log(state):
+    m = _the_module()
+    m.log = int(state) != 0
+    m.last_subscribe = -SUBSCRIBE_S  # at the next step, if the link is up
+    m.log_text = ""
+    m._log(m._now(), "controller log %s" % ("subscribed" if m.log else "ignored"))
+
+
 def mc_module_status():
     m = _the_module()
-    print("link %s, hearing %s, pings %d (%s), setpoint %.1f C, pump %.0f %%, valve %s, in flight %s, last report %s" % (
-        "up" if m.connected else "down", m.hearing, m.pings, "on" if m.pinging else "stopped", m.setpoint, m.pump,
-        "open" if m.valve else "closed", m.in_flight[0] if m.in_flight else "none", m.sensor))
+    print("link %s, hearing %s, pings %d (%s), setpoint %.1f C, pump %.0f %%, valve %s, in flight %s, log %s, "
+          "last report %s" % (
+              "up" if m.connected else "down", m.hearing, m.pings, "on" if m.pinging else "stopped", m.setpoint, m.pump,
+              "open" if m.valve else "closed", m.in_flight[0] if m.in_flight else "none", "on" if m.log else "off",
+              m.sensor))

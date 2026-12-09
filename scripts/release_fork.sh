@@ -288,15 +288,16 @@ else
             else
                 ok "image is newer than the web UI bundle"
             fi
-            # The link map says how many bytes of web_ui.bin went into the image.
+            # The link map says how many bytes of web_ui.bin went into the image. web_ui_blob.S ends with `.align 4`,
+            # so the contribution is the bundle's size rounded up to a multiple of 4 (T-88).
             if [[ -f "$DISPLAY_MAP" ]]; then
                 MAP_HEX="$(LC_ALL=C grep -a -E '^ +0x[0-9a-f]+ +0x[0-9a-f]+ .*web_ui_blob\.S\.o[[:space:]]*$' "$DISPLAY_MAP" | awk 'NR==1 {print $2}' || true)"
                 if [[ -z "$MAP_HEX" ]]; then
                     bad "no web_ui_blob.S.o contribution in $DISPLAY_MAP: the web UI is not in the image"
-                elif [[ "$((MAP_HEX))" -ne "$WEB_SIZE" ]]; then
-                    bad "the image holds $((MAP_HEX)) bytes of web UI, $WEB_BLOB has $WEB_SIZE; rebuild"
+                elif [[ "$((MAP_HEX))" -ne "$(((WEB_SIZE + 3) / 4 * 4))" ]]; then
+                    bad "the image holds $((MAP_HEX)) bytes of web UI, $WEB_BLOB has $WEB_SIZE (padded to $(((WEB_SIZE + 3) / 4 * 4))); rebuild"
                 else
-                    ok "link map: the image embeds all $WEB_SIZE bytes of the web UI bundle"
+                    ok "link map: the image embeds all $WEB_SIZE bytes of the web UI bundle (padded to $((MAP_HEX)))"
                 fi
             else
                 bad "$DISPLAY_MAP not found: cannot confirm which web UI is in the image"

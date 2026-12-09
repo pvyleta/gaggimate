@@ -125,29 +125,74 @@ Check with `python -m pip check` and `python ~/.platformio/packages/tool-esptool
 
 ### 2.7 Compiler cache (ccache)
 
-Set up on 2026-12-08. A full rebuild of `display-headless-n16r8` went from 171-256 s to about
+Set up by hand on 2026-12-08. A full rebuild of `display-headless-n16r8` went from 171-256 s to about
 48 s with a warm cache, and the STM32 controller from 19-43 s to 17-26 s. The images are byte for byte the same with and
 without it. A fresh worktree gets 100 % hits.
 
+Since 2026-12-09 (T-59) the hook and a set-up script are in the repository, so that a new PC can be set up from it:
+`scripts/dev/pio_ccache.py` and `scripts/dev/setup_ccache.ps1`:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev\setup_ccache.ps1 -DryRun   # what it would change
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev\setup_ccache.ps1           # do it
+```
+
+It does nothing, and says so, when `ccache` is not on PATH, and a second run changes nothing. It leaves other lines of
+an existing `ccache.conf` and other entries of `PLATFORMIO_EXTRA_SCRIPTS` alone. `-NoEnv` skips the environment
+variables, for a test with `-CcacheDir <throw-away folder>`. Its tests:
+`python -m unittest discover -s scripts/dev -p "test_*.py"` (they use a fake user environment and throw-away folders).
+
 1. `ccache` 4.14.2 is already in WinLibs' `mingw64\bin` (2.3).
-2. The hook `%USERPROFILE%\bin\pio_ccache.py` is a PlatformIO `pre:` extra script. It wraps SCons' `SPAWN`, so that
-   every compiler call runs as `ccache <command>`, and does nothing when `ccache` is not on PATH. **It is not in the
-   repo yet** (card T-59 would add it); its docstring explains it. Why it wraps `SPAWN`:
+2. The hook is a PlatformIO `pre:` extra script. It wraps SCons' `SPAWN`, so that every compiler call runs as
+   `ccache <command>`, and does nothing when `ccache` is not on PATH; its docstring explains it. The script copies it to
+   `<cache folder>\pio_ccache.py` and the variable points there, not at a checkout: the variable applies to every
+   PlatformIO run on the PC, and a path into a checkout would break all of them as soon as that checkout is on a branch
+   without the file or is moved. After the hook changes, run the script again to refresh the copy. Why it wraps
+   `SPAWN`:
    - Prefixing `CC` and `CXX` with ccache breaks on Windows. SCons moves a long command into an `@file` and keeps only
      the first word, so ccache gets `@file` as the compiler.
    - Calling ccache by its full path pushes long commands past cmd.exe's length limit.
    - The command lines stay as they are, so SCons does not rebuild everything when ccache is switched on or off, and
      `compile_commands.json` does not change.
-3. Two user environment variables (`[Environment]::SetEnvironmentVariable(<name>, <value>, 'User')`):
-   - `PLATFORMIO_EXTRA_SCRIPTS=pre:<%USERPROFILE% with forward slashes>/bin/pio_ccache.py`
+3. Two user environment variables (the script sets them with
+   `[Environment]::SetEnvironmentVariable(<name>, <value>, 'User')`):
+   - `PLATFORMIO_EXTRA_SCRIPTS=pre:<the copied hook, with forward slashes>`. If the variable already holds other
+     scripts, they stay, one entry per line: PlatformIO adds the variable to a project's own `extra_scripts` after a new
+     line and then splits at new lines only, so a comma would glue two names into one.
    - `CCACHE_DIR=%USERPROFILE%\.ccache`, outside AppData on purpose (2.8).
-4. `%USERPROFILE%\.ccache\ccache.conf` holds `base_dir = <the folder of the main checkout, forward slashes>` and
-   `hash_dir = false`, so that every worktree shares one cache.
+4. `%CCACHE_DIR%\ccache.conf` holds `base_dir = <the folder of the main checkout, forward slashes>` and
+   `hash_dir = false`. Every worktree lives inside the main checkout's folder (`.claude\worktrees\`), so they all share
+   one cache. The script finds that folder through `git rev-parse --git-common-dir`, so it gives the same answer from
+   any worktree. This is the narrowest folder that holds them all: ccache rewrites every path under `base_dir`
+   relative to the build's folder, and a wider folder (for example the user profile, which holds `~\.platformio`) would
+   rewrite more than the project's own files. For worktrees outside the checkout, pass `-BaseDir <folder>`.
 5. Restart the Claude app, VS Code and open terminals: they read environment variables only when they start.
 
 Use: `ccache -s` shows the statistics. `CCACHE_DISABLE=1` skips it for one build. Deleting `PLATFORMIO_EXTRA_SCRIPTS`
 turns it off. ccache refuses files with `.incbin` (the embedded web UI and controller images), so those are always
 compiled and never go stale. CI does not use ccache.
+
+**Owner's PC, 2026-12-09: not switched yet.** The variable still points at `%USERPROFILE%\bin\pio_ccache.py`, an older
+copy of the same hook, which keeps working. T-59 asks the owner before it changes the PC. The switch is: run the script
+with `-DryRun` and read it (it would copy the hook into `~\.ccache`, update the hook's path in the comment of
+`ccache.conf` and point `PLATFORMIO_EXTRA_SCRIPTS` there; `CCACHE_DIR` and `base_dir` stay as they are, so the warm cache
+stays valid), run it for real, restart the Claude app, VS Code and the terminals, then delete `~\bin\pio_ccache.py`.
+
+Checked with the repository's hook on 2026-12-09 (T-59), with process-local `PLATFORMIO_EXTRA_SCRIPTS` and `CCACHE_DIR`
+and a throw-away cache folder that the script set up with `-NoEnv`, the version stamp and build time pinned as in
+`scripts/ci/compare_images.sh`. Each env was built three times: without the hook, with it on an empty cache, and with it
+again after deleting the env's build folder. Other agents were building at the same time, so the seconds are rough.
+
+| Env | Without hook | Hook, cold cache | Hook, warm cache | ccache hits on the warm build |
+|---|---|---|---|---|
+| `controller-stm32-blackpill` | 30 s | 35 s | 18 s | 314 of 314 (all direct) |
+| `controller` (stock) | 91 s | 379 s | 36 s | 294 of 294 |
+
+All three builds of each env gave the same `firmware.bin` and `firmware.elf` (also the stock `controller`'s
+`bootloader.bin` and `partitions.bin`), byte for byte. The same commit copied to another folder under the checkout and
+built there with that cache got 314 of 314 hits for the STM32 controller, and the same image again. The set-up script's
+tests passed. Not run: the display envs through the repository's hook (the 2026-12-08 figures above are from the first
+copy of the hook), and the script itself against the real user environment (the owner's switch above).
 
 Looked at on 2026-12-08 but not done:
 
@@ -189,7 +234,8 @@ firmware images and the web UI bundle are still built on Windows, through WSL in
    python3-pil rsync` and PlatformIO in a venv, `~/.venvs/pio` (unpinned; 6.2.0 is known to work). `rsync` was added
    on 2026-12-08 (T-62); Ubuntu 26.04 already ships it (3.4.1), so setups from before need nothing. It runs apt as root
    through Windows interop (`wsl.exe -u root`), so it asks for no password and an agent can run it. A plain `sudo apt`
-   in WSL does ask.
+   in WSL does ask. Since 2026-12-09 (T-85) it also puts `websocket-client==1.8.0` into that venv, for the tests that
+   `bash scripts/sim.sh test` runs; `test` installs it itself when it is missing.
 3. **BlackPill simulator:** `bash scripts/sim.sh stm32 setup` unpacks Renode 1.17.1's Linux portable build
    (checksum-pinned) to `~/.local/opt/renode_1.17.1-portable` and makes a venv for its Robot Framework tests,
    `~/.venvs/renode`. It needs no other apt packages: .NET comes bundled. The first run also downloads the STM32F40x
@@ -265,11 +311,12 @@ up and is the check the ruleset requires. Jobs a change does not need report as 
 |---|---|
 | `changes` | Finds the base commit and decides which jobs are needed (`scripts/ci/changes.sh`). |
 | `format` | Python 3.11, `pip install clang-format==20.1.8`, fetches upstream's `master` to find the fork's own files, `scripts/ci/check_format.sh`. Report-only for now. |
-| `doc-refs` | `scripts/ci/check_doc_refs.py`, which blocks an ID the docs do not define (D-18), and the host tests of `scripts/ci/claude_review.py`. |
+| `doc-refs` | `scripts/ci/check_doc_refs.py`, which blocks an ID the docs do not define (D-18) and a ledger entry or card filed in the wrong place; `scripts/docs/index.py check`, which blocks an entry without the fields its listing needs; the host tests of both and of `scripts/ci/claude_review.py`. The filing checks and `index.py check` were added on 2026-12-09 (T-74, D-T74-1). |
 | `stm32` | The controller, its two slot builds and the bootloader (`scripts/ci/build_report.sh`). |
 | `stock` | `scripts/ci/compare_images.sh <base> controller`: fails if the stock controller differs, unless the label is set. |
 | `module` | Node from `.nvmrc`, then `build_webui.sh`, `build_controller_images.sh` and `display-headless-n16r8`. |
 | `native` | Every host test suite, with the OTA load test against `test/ota_common/chaos_server.py`. |
+| `sim` | Since 2026-12-09 (T-85): apt `libsdl2-dev`, `pip install websocket-client==1.8.0`, Node from `.nvmrc`, `build_webui.sh`, `display-sim`, then `scripts/sim_tests/run_suite.py` (the simulator headless, the black-box tests against it). |
 | `web` | `npm ci`, `npm run lint:check`, `node --test`, `npm run build`. |
 | `cppcheck` | `pio check` over the fork's controller-side files (`scripts/ci/cppcheck_fork.sh`). Report-only for now. |
 | `sonar` | A compile database, a build, then `SonarSource/sonarqube-scan-action` (v8.5.1, pinned by SHA). Skipped without the `SONAR_TOKEN` secret and for pull requests into other branches (the free plan analyses only `master`). |
@@ -280,7 +327,7 @@ and `~/.cache/pip` (keyed by `platformio.ini`), Python 3.11, `pip install platfo
 pinned by major version, others by SHA; Dependabot moves them.
 
 To run the checks on the PC: `bash scripts/ci/changes.sh origin/master`, `python scripts/ci/check_doc_refs.py`,
-`bash scripts/ci/check_format.sh <base>`, `bash scripts/ci/compare_images.sh <base> controller` (takes several minutes).
+`python scripts/docs/index.py check`, `bash scripts/ci/check_format.sh <base>`, `bash scripts/ci/compare_images.sh <base> controller` (takes several minutes).
 
 ### 4.3 Reviewers and services
 
@@ -336,7 +383,10 @@ enforces which pull request uses which: agents use `--squash` for everything els
 
 - **`.claude/settings.json`** (in the repo): the SessionStart hook runs `scripts/sync_master.sh`, which fast-forwards
   the main checkout and the new session worktree to `origin/master`. The desktop app takes the hook from the main
-  checkout and passes the worktree's path in the hook's input.
+  checkout and passes the worktree's path in the hook's input. Since T-66 (2026-12-09) the script then runs
+  `scripts/prepare_checkout.py` in the session worktree (the `python` on the hook's PATH, 60 s limit, a failure only
+  prints a line): it creates the generated source files that a first build would, so that PlatformIO does not wipe
+  `.pio/build` at the second build. Nothing to install.
 - **`.claude/settings.local.json`** in the main checkout (excluded from git) turns off the connectors, plugins and skills
   this project does not need. A tool missing in a session is probably off there. A worktree session cannot edit the
   file.
@@ -355,8 +405,7 @@ enforces which pull request uses which: agents use `--squash` for everything els
    `python -m pip install --user platformio==6.2.0 websocket-client clang-format==20.1.8 intelhex cryptography "ecdsa>=0.16.0" "PyYAML>=5.1" "bitstring>=3.1.6,!=4.2.0" "reedsolo>=1.5.3,<1.8"`,
    then copy the two clang-format programs into `~/bin` (2.4).
 3. `winget install BrechtSanders.WinLibs.POSIX.UCRT`, then open a new shell (2.3).
-4. Optional: the ccache hook and its two environment variables (2.7). The hook is not in the repo yet (T-59). Until it
-   is, skip this step: do not set `PLATFORMIO_EXTRA_SCRIPTS` without the hook file in place.
+4. Optional: the compiler cache, with `scripts\dev\setup_ccache.ps1` (2.7).
 5. The ST-Link's WinUSB driver with Zadig (2.6).
 6. From Git Bash with `PYTHONUTF8=1`, one after another in this order (one background job is fine, parallel runs are
    not: the module needs the first two, and one PlatformIO run per tree at a time): `bash scripts/build_webui.sh`,

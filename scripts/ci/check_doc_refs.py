@@ -1,14 +1,21 @@
 #!/usr/bin/env python3
-"""Finds IDs in source files that name nothing in the fork's docs.
+"""Finds IDs in source files that name nothing in the fork's docs, and ledger entries or cards filed in the wrong place.
 
 The fork's docs number their facts (L-NNN), risks (R-NN), decisions (D-NN), questions (Q-NN), task cards (T-NN) and side
-quests (SQ-NN). A comment explains why in its own words and may name such an ID as a pointer to the detail behind it
-(AGENTS.md hard rule 9, LEDGER D-18). This check flags an ID that the docs do not define: a typo, or a dead reference.
+quests (SQ-NN). A new fact, risk, decision or question is numbered within the card that adds it (`L-T<card>-<n>`, such as
+the first fact of card 74), so two pull requests never pick the same number (D-T74-1). A comment explains why in its own words and may name such an ID
+as a pointer to the detail behind it (AGENTS.md hard rule 9, LEDGER D-18). This check flags an ID that the docs do not
+define: a typo, or a dead reference.
 
 An ID counts as defined where a reader of the rendered docs sees it defined: a heading that starts with it
-(`### T-57 ...`), the first cell of a table body row (`| L-180 | ... |`), or, for a side quest, a file named after it
-(`SQ-05-....md`). The docs are read with markdown-it-py, a CommonMark parser with tables
-(scripts/ci/doc-refs-requirements.txt), so code blocks, HTML comments and HTML blocks never define anything.
+(`### T-57 ...`), the first cell of a table body row (`| L-180 | ... |`), or a file named after it: a ledger entry
+(`docs/fork/ledger/L-180.md`), a card (`docs/fork/tasks/T-57.md`) or a side quest (`SQ-05-....md`). The docs are read with markdown-it-py, a
+CommonMark parser with tables (scripts/ci/doc-refs-requirements.txt), so code blocks, HTML comments and HTML blocks never
+define anything.
+
+Every entry is a file of its own, so that pull requests running side by side add files instead of rows at the same spot
+(D-T74-1). The check also flags a file in `docs/fork/ledger/` or `docs/fork/tasks/` whose name is not an ID of that folder's kinds or whose
+first heading does not start with that ID, and an entry or card that LEDGER.md or TASKS.md defines again.
 
 A source line that holds something shaped like an ID but is not a reference (a literal, a part number) is skipped when it
 also carries the marker `doc-refs: ignore`.
@@ -25,10 +32,15 @@ import sys
 
 from markdown_it import MarkdownIt
 
-ID_PATTERN = r"(?:L-\d{3,4}|(?:T|R|D|Q|SQ)-\d{2,3})(?![A-Za-z0-9_])"
+ID_PATTERN = r"(?:(?:L|R|D|Q)-T\d{2,3}-\d{1,3}|L-\d{3,4}|(?:T|R|D|Q|SQ)-\d{2,3})(?![A-Za-z0-9_])"
 ID = re.compile(r"(?<![A-Za-z0-9_-])" + ID_PATTERN)
 LEADING_ID = re.compile(r"\s*(" + ID_PATTERN + ")")
 SIDE_QUEST_FILE = re.compile(r"(?:^|/)(SQ-\d{2,3})-[^/]*\.md$")
+# The folder that holds each kind of entry, one file per ID. A README there describes the folder and is not an entry.
+ENTRY_FOLDERS = {"docs/fork/ledger/": ("L", "R", "D", "Q"), "docs/fork/tasks/": ("T",)}
+FOLDER_README = "README.md"
+# The files the entries were split out of (D-T74-1). An entry defined there again would be a second copy that drifts.
+OLD_HOMES = ("LEDGER.md", "TASKS.md")
 IGNORE_MARKER = "doc-refs: ignore"
 SUFFIXES = (
     ".c", ".cpp", ".h", ".hpp", ".s", ".ld", ".proto", ".options", ".py", ".sh", ".tcl", ".ini", ".properties",
@@ -94,8 +106,82 @@ def defined_ids(paths):
         name = SIDE_QUEST_FILE.search(path)
         if name:
             defined.add(name.group(1))
+        entry = entry_id(path)
+        if entry:
+            defined.add(entry)
         defined |= definitions(text)
     return defined
+
+
+def entry_folder(path):
+    """The entry folder a file sits in directly, or None."""
+    folder = under_entry_folder(path)
+    if folder and "/" not in path[len(folder) :]:
+        return folder
+    return None
+
+
+def under_entry_folder(path):
+    """The entry folder a file sits anywhere below, or None."""
+    for folder in ENTRY_FOLDERS:
+        if path.startswith(folder):
+            return folder
+    return None
+
+
+def entry_id(path):
+    """The ID an entry file is named after when the name is one of its folder's kinds (`docs/fork/ledger/D-15.md`), else None."""
+    folder = entry_folder(path)
+    if not folder or not path.endswith(".md"):
+        return None
+    name = path[len(folder) : -len(".md")]
+    if re.fullmatch(ID_PATTERN, name) and name.split("-")[0] in ENTRY_FOLDERS[folder]:
+        return name
+    return None
+
+
+def first_heading(text):
+    """The visible text of a document's first heading, or None."""
+    tokens = MARKDOWN.parse(text)
+    for index, token in enumerate(tokens):
+        if token.type == "heading_open" and index + 1 < len(tokens):
+            return plain_text(tokens[index + 1])
+    return None
+
+
+def layout_findings(paths):
+    """(path, problem) for each file in a subfolder of an entry folder, each entry file that is misnamed or headed with
+    another ID, and each entry that one of OLD_HOMES defines again."""
+    entry_kinds = {kind for kinds in ENTRY_FOLDERS.values() for kind in kinds}
+    for path in paths:
+        below = under_entry_folder(path)
+        if below and not entry_folder(path):
+            # A subfolder would hide the file from the listings and their field check (scripts/docs/index.py).
+            yield path, "move it into `%s` itself: entries are not kept in subfolders" % below
+            continue
+        folder = entry_folder(path)
+        if folder and path[len(folder) :] != FOLDER_README:
+            name = entry_id(path)
+            if not name:
+                kinds = ", ".join(ENTRY_FOLDERS[folder])
+                yield path, "name it `<ID>.md`, with an ID of kind %s (new ones are `<kind>-T<card>-<n>`)" % kinds
+                continue
+            try:
+                with open(path, "r", encoding="utf-8", errors="replace") as f:
+                    heading = first_heading(f.read())
+            except OSError:
+                continue  # a tracked link whose target is missing; git shows it, and it defines nothing here
+            match = LEADING_ID.match(heading or "")
+            if not match or match.group(1) != name:
+                yield path, "start its first heading with %s" % name
+        elif path in OLD_HOMES:
+            try:
+                with open(path, "r", encoding="utf-8", errors="replace") as f:
+                    again = sorted(i for i in definitions(f.read()) if i.split("-")[0] in entry_kinds)
+            except OSError:
+                continue
+            if again:
+                yield path, "defines %s; move each to `docs/fork/ledger/<ID>.md` or `docs/fork/tasks/<ID>.md`" % ", ".join(again)
 
 
 def source_files(paths):
@@ -136,17 +222,28 @@ def main():
         for path, lines in sorted(found.items()):
             ids = sorted({i for _, line_ids in lines for i in line_ids})
             report.append("| `%s` | %s | %s |" % (path, ", ".join(str(n) for n, _ in lines), ", ".join(ids)))
-    text = "\n".join(report) + "\n"
+
+    layout = list(layout_findings(paths))
+    report += ["", "## Ledger entries and cards out of place", ""]
+    if not layout:
+        report.append("None.")
+    else:
+        report.append("%d files. Each entry is `docs/fork/ledger/<ID>.md` or `docs/fork/tasks/<ID>.md`, headed with its ID." % len(layout))
+        report += ["", "| file | fix |", "|---|---|"]
+        for path, problem in layout:
+            report.append("| `%s` | %s |" % (path, problem))
+    text ="\n".join(report) + "\n"
     print(text, end="")
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
         with open(summary, "a", encoding="utf-8") as f:
             f.write(text)
 
-    if not found:
+    if not found and not layout:
         return 0
     if os.environ.get("REPORT_ONLY") == "1":
-        print("::warning title=doc-refs::%d lines name an ID the docs do not define (report only)." % total)
+        print("::warning title=doc-refs::%d lines name an ID the docs do not define, %d entry files are out of place "
+              "(report only)." % (total, len(layout)))
         return 0
     return 1
 

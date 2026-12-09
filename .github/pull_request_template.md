@@ -15,8 +15,8 @@
 
 ## Safety impact
 
-<!-- Does this touch the fail-safe, the task watchdog, the thermal-runaway shutoff, the 20 s link-loss stop, the slot
-confirm and idle gate, or the frozen J1 format? "None" needs a reason. -->
+<!-- Does this touch the fail-safe, the task watchdog, the boiler temperature cut-offs, the 20 s link-loss stop, the
+slot confirm and idle gate, or the frozen J1 format? "None" needs a reason. -->
 
 ## Stock binary
 

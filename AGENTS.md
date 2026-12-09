@@ -20,10 +20,11 @@ machine and side quests.
 
 1. **[HANDOVER.md](HANDOVER.md)**: where things stand, what to do next, and the gotchas. Start every session here.
 2. What the request names:
-   - "Do T-NN": that card in [TASKS.md](TASKS.md). Follow the protocol at the top of that file.
+   - "Do T-NN": that card, `docs/fork/tasks/T-NN.md`. Follow the protocol in [TASKS.md](TASKS.md).
    - "Do SQ-NN stage N": that file in [side-quests/](side-quests/README.md). Do that stage only.
 3. Look up the rest when you need it. These files are long, so search them rather than reading them whole:
-   - [LEDGER.md](LEDGER.md): facts with sources, the pin map, risks (R-), decisions (D-) and questions (Q-).
+   - [LEDGER.md](LEDGER.md): how to read the ledger, the sources and the pin map. Its facts (L-), risks (R-),
+     decisions (D-) and questions (Q-) are files in `docs/fork/ledger/`; `python scripts/docs/index.py ledger` lists them.
    - [PLAN.md](PLAN.md): phases, gates, and the safety rules in section 3.
    - [STM32-PORT.md](STM32-PORT.md): the controller port, what is stubbed, and the run-time risks.
    - [ENVIRONMENT.md](ENVIRONMENT.md): how the PC, WSL2, CI and the reviewers are set up, and why.
@@ -43,6 +44,7 @@ The code map in CONTRIBUTING.md describes upstream's layout and is still accurat
   controller log over Wi-Fi.
 - `test/test_*`: native host tests (Unity) for the port's logic headers.
 - `scripts/bench/`: `gm.py` (the live machine over Wi-Fi), log readers and other bench tools.
+- `scripts/prepare_checkout.py`: creates a new checkout's generated source files before its first build (Commands).
 - `.github/workflows/fork-ci.yml` and `scripts/ci/`: the fork's CI. `ci-gate` is the job that sums it up.
 - The reviewers and the merge gate: `.github/workflows/claude-review.yml` with `.github/claude-review/` and
   `scripts/ci/claude_review.py` (the required Claude review), `sonar-project.properties`, `.github/workflows/claude.yml`
@@ -50,18 +52,20 @@ The code map in CONTRIBUTING.md describes upstream's layout and is still accurat
 
 ## Hard rules
 
-1. **Safety.** The board switches mains and a boiler heater. Never weaken the thermal-runaway shutoff, the 20 s
-   link-loss stop, the STM32 fail-safe or the task watchdog. Never run or suggest a live-mains test without the setup
-   in PLAN section 3. Flashing over a cable and bring-up happen with the machine unplugged at the wall; updating the
-   module over Wi-Fi is the exception (PLAN section 3 rule 4).
-2. **No hardware or cable changes.** If a step would need one, record it as a blocker in LEDGER.md and do not do it.
+1. **Safety.** The board switches mains and a boiler heater. Never weaken the boiler temperature cut-offs (a reading
+   above 170 C; a sensor that reads 0 C or below or fails half its reads; on the BlackPill, a heater at 90 % or more
+   whose boiler reading does not rise, T-77), the 20 s link-loss stop, the STM32 fail-safe or the task watchdog. The code calls
+   all three cut-offs "thermal runaway"; none of them sees a sensor that still reads part of the heat. Never run or
+   suggest a live-mains test without the setup in PLAN section 3. Flashing over a cable and bring-up happen with the
+   machine unplugged at the wall; updating the module over Wi-Fi is the exception (PLAN section 3 rule 4).
+2. **No hardware or cable changes.** If a step would need one, record it as a blocker in the ledger and do not do it.
 3. **Keep the firmware diff isolated.** Put changes behind build flags (`GM_*`, `GAGGIUINO_V3_STM32`) or in
    `ports/stm32/`, so that the stock envs (`controller`, `display`, `display-headless-8m`) build as they did and upstream
    merges stay cheap. **The stock `controller` binary stays identical to the pull request's base** (CI compares them).
    If it has to change, label the pull request `stock-binary-changed` and say why in its description.
 4. **The fork is public.** Never commit or repeat the owner's email, Wi-Fi or AP passwords, LAN addresses or other
    private details. The module's `/api/settings` and its first-boot serial log contain passwords in plain text. Keep
-   bench logs outside the repo and copy only the findings into LEDGER.md.
+   bench logs outside the repo and copy only the findings into the ledger.
 5. **Git remotes, test builds and updates.** Never push to `upstream`. Agents push their branches to `origin` and open
    pull requests without asking (LEDGER D-15). **Nobody pushes `master`**: it changes only through merged pull requests.
    Without asking, whenever a test needs it or the owner says so (LEDGER D-19), agents may:
@@ -75,7 +79,7 @@ The code map in CONTRIBUTING.md describes upstream's layout and is still accurat
    3. Releases (`-gaggifree<N>`), any other tag, moving or deleting tags and releases, and flashing over USB or the
    ST-Link happen only when the owner asks.
 6. **Stay in scope.** Do one card or one side-quest stage per session. Record other work you find as a `proposed` card
-   at the end of TASKS.md, a new side quest, or an entry in SHELVED.md. Do not do it, and do not let new ideas grow
+   (a new file in `docs/fork/tasks/`), a new side quest, or an entry in SHELVED.md. Do not do it, and do not let new ideas grow
    inside the existing docs.
 7. **Say what you actually checked.** "Built", "host-tested" or "sim-tested" is not "verified on the machine". Never
    claim hardware behaviour you have not seen in a log or a reading from the board.
@@ -84,7 +88,7 @@ The code map in CONTRIBUTING.md describes upstream's layout and is still accurat
    files, format only the lines you changed. Leave files you are not otherwise changing as they are, and leave
    `src/display/ui/` and `src/display/drivers/` out (generated and vendor code). How: see Commands.
 9. **Comments stand on their own.** A comment you add or change explains why in its own words. It may also name the
-   fork's IDs (`L-`, `T-`, `R-`, `D-`, `Q-`, `SQ-` and a number) as pointers to the detail in LEDGER.md, TASKS.md or
+   fork's IDs (`L-`, `T-`, `R-`, `D-`, `Q-`, `SQ-` and a number) as pointers to the detail in `docs/fork/ledger/`, `docs/fork/tasks/` or
    the side quests, and the helpful ones stay (LEDGER D-18): do not remove an ID because a tool asks, and tell the
    owner if one does. An ID must exist in the docs (the `doc-refs` job checks it). A comment that is only history,
    what was done when, belongs in the commit message instead.
@@ -109,6 +113,10 @@ python scripts/bench/gm.py update v1.10.0-g1a2b3c4       # install it on the mod
 - `scripts/ci/compare_images.sh <base-ref> [env...]` (Git Bash, committed changes only) shows whether the images differ
   from another commit's: it builds both at one path with a pinned version and build time. It takes several minutes.
 - Run `scripts/build_webui.sh` (Git Bash) before building a display env. Without it the module serves an empty web UI.
+- In a new checkout or worktree, run `python scripts/prepare_checkout.py` once before the first build (a Claude Code
+  session worktree gets it from the SessionStart hook). It creates the generated source files that the first build would
+  create, missing ones only. Without it PlatformIO wipes `.pio/build` at the second build, which compiles everything
+  again (T-66, L-211).
 - Web app, in `web/`: `npm ci`, `npm run build`, `npm run lint:check`, `node --test`.
 - `scripts/bench/gm.py` needs `python -m pip install --user websocket-client` (installed on the owner's PC). Its host
   tests: `python -m unittest discover -s scripts/bench -p "test_*.py"`.
@@ -157,6 +165,11 @@ for one only for what the PC cannot reach (SQ-07).
     other checkouts' simulators alone: never use `stop --force` on another session's. A checkout with an older `sim.sh`
     neither queues nor spares others on `stop`.
   - If the sim does not build with your change, fix it inside `sim/` or behind `GAGGIMATE_SIM`, never in the stock envs.
+  - `bash scripts/sim.sh test` (in the background, about 3 minutes) runs the black-box tests in `scripts/sim_tests/` on
+    a simulator of its own with an empty state: the regression check for the display firmware, which CI also runs (job
+    `sim`). `bash scripts/sim.sh test --upstream` runs the same tests against upstream's firmware: a test that fails on
+    the fork but passes there is a regression the fork brought in. A display feature that the sim can reach gets a test
+    there, marked `@fork_only` (T-85). `gm.py --host 127.0.0.1:8080` drives the simulator like the machine.
 - **Controller side: host tests.** `python -m platformio test -e native`. Logic you add to a header the tests can
   include gets a test.
 - **A sim run is enough** for a change to the display firmware's logic or the web UI that the sim builds and that
@@ -164,7 +177,7 @@ for one only for what the PC cannot reach (SQ-07).
 - **The machine is still needed** for: anything running on the BlackPill; the J1 link and its timing (the sim's mock
   sits above the transport); fork features the sim does not build (`GM_REMOTE_LOG`, the controller update through the
   module); pins and drivers (`src/display/drivers/`); Wi-Fi, mDNS, MQTT, HomeKit, BLE scales and OTA; real temperatures
-  and pressures (the mock is not calibrated). Safety paths (thermal-runaway shutoff, link-loss stop, fail-safe,
+  and pressures (the mock is not calibrated). Safety paths (the boiler temperature cut-offs, link-loss stop, fail-safe,
   watchdogs) and anything on mains always need the bench setup in PLAN section 3, whatever the sim shows.
 - **Put the build on the machine yourself** when it needs a check there (hard rule 5), and ask the owner only for what
   needs hands or eyes at the machine.
@@ -173,7 +186,7 @@ for one only for what the PC cannot reach (SQ-07).
 
 - The owner works hands-on, with the machine next to the PC, but is not a hardware specialist. Use plain language and
   explain any unfamiliar term in one line.
-- **Work facts out before asking.** Before you ask the owner to inspect hardware or settings, check LEDGER.md, the
+- **Work facts out before asking.** Before you ask the owner to inspect hardware or settings, check the ledger, the
   pinned Gaggiuino sources and docs (HANDOVER section 7), the owner's loader issue (LEDGER L-135) and the live machine.
   Ask only for what remains.
 - **Talk to the live machine with `scripts/bench/gm.py`**, not with hand-written curl or WebSocket code. It reaches
@@ -187,7 +200,8 @@ for one only for what the PC cannot reach (SQ-07).
     after 120 s unless told otherwise. gm.py does what the web UI does, plus installing by tag, and the firmware's
     safety stops stay in charge.
   - `update` is the exception: use it as hard rule 5 says. It refuses while a process runs, installs in Standby and
-    then puts the machine back in Standby or Brew. With no argument it only shows both boards' versions.
+    then puts the machine back in Standby or Brew, unless someone else changed the mode meanwhile: then it leaves it
+    as it is and says why (scripts/bench/README.md). With no argument it only shows both boards' versions.
   - `settings` hides passwords. Use `--show-secrets` only when a task needs a password. Never copy one into the repo
     or a reply. Set one with `gm.py set wifiPassword=@<file outside the repo>`.
   - The controller log and console work only with a `GM_REMOTE_LOG` build on both boards. For a log that keeps running
@@ -199,7 +213,7 @@ for one only for what the PC cannot reach (SQ-07).
   and carry on.
 - The owner wants solid solutions, not a hacky proof of concept. For design questions, give a few alternatives with
   trade-offs and a recommendation, and prefer existing standard solutions.
-- Before a session ends, leave the docs so that the next agent can start cold: the card's result, LEDGER.md entries,
+- Before a session ends, leave the docs so that the next agent can start cold: the card's result, the ledger entries,
   HANDOVER.md, and ENVIRONMENT.md if the setup changed.
 
 ## Git workflow
@@ -213,7 +227,7 @@ CodeRabbit on 2026-12-09): agents open pull requests from the owner's account, a
 
 **At the start of a session** run `bash scripts/sync_master.sh` (Claude Code runs it through a hook). It fast-forwards
 the main checkout and a new session worktree to `origin/master`, and warns about commits that exist only on the local
-`master`.
+`master`. In a new session worktree it then runs `scripts/prepare_checkout.py` (Commands).
 
 **Every change goes this way, docs included.** Asking the owner to commit includes all of it:
 
@@ -290,9 +304,14 @@ The exception is a branch the owner said to keep separate, such as `sq-01-steam-
 
 ## Documentation conventions
 
-- IDs are stable and never reused: L-NNN facts, R-NN risks, D-NN decisions and Q-NN questions (all in LEDGER.md),
-  T-NN task cards and SQ-NN side quests.
-- Every fact in LEDGER.md and the side quests carries a status: VERIFIED, DERIVED, UNVERIFIED or BENCH. Search-engine
+- IDs are stable and never reused: L- facts, R- risks, D- decisions and Q- questions (each a file in `docs/fork/ledger/`), T-NN
+  task cards (each a file in `docs/fork/tasks/`) and SQ-NN side quests.
+- **One file per entry, so that pull requests do not conflict** (D-T74-1). Never add a row to LEDGER.md or a card to
+  TASKS.md: CI's `doc-refs` job fails on one. A new fact, risk, decision or question is numbered within the card that
+  adds it: `L-T<NN>-1`, `L-T<NN>-2`, `D-T<NN>-1` ([docs/fork/ledger/README.md](docs/fork/ledger/README.md) has the format). A session
+  without a card adds one first, `docs/fork/tasks/T-NN.md` with the number `python scripts/docs/index.py next-card` prints
+  ([docs/fork/tasks/README.md](docs/fork/tasks/README.md)). `python scripts/docs/index.py tasks` prints the queue.
+- Every fact in the ledger and the side quests carries a status: VERIFIED, DERIVED, UNVERIFIED or BENCH. Search-engine
   snippets are UNVERIFIED leads.
 - Write absolute dates (2026-12-07), never "today" or "yesterday".
 - **Keep [ENVIRONMENT.md](ENVIRONMENT.md) current.** When you install, remove or upgrade anything the work depends on,

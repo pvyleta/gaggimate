@@ -9,7 +9,8 @@
 //     relay SSR2 (PA8). Each change is logged with the virtual time; the pump, which PSM switches every one or two
 //     half-cycles, is logged as on and off with its duty (below).
 //   - A first-order boiler, heated by the heater output and cooled by the room and by the water drawn through the valve,
-//     that sets the MAX31855 model's temperature.
+//     that sets the MAX31855 model's temperature. HeaterStuckOn is a heater SSR welded shut: the boiler then heats at full
+//     power whatever the controller drives (SQ-07 stage 4d).
 //   - A pump circuit, driven by the pump's duty and the valve, that sets the pressure transducer's voltage on the ADS1015
 //     model's AIN0.
 //
@@ -194,6 +195,23 @@ namespace Antmicro.Renode.Peripherals.Sensors
             }
         }
 
+        // The heater's solid-state relay failed short, as an SSR does when it welds: with mains on, the boiler heats at full
+        // power whatever PA15 says. The output is still logged as the controller drives it, and the summary's heater share
+        // is the pin's. Logged as it changes.
+        public bool HeaterStuckOn
+        {
+            get => heaterStuckOn;
+            set
+            {
+                if(value == heaterStuckOn)
+                {
+                    return;
+                }
+                heaterStuckOn = value;
+                Report(Now, value ? "heater SSR stuck on" : "heater SSR switches again");
+            }
+        }
+
         // A file that gets the plant's own lines too, stamped as run.sh's hooks stamp theirs (the run's controller log).
         public string TraceFile { get; set; }
 
@@ -222,7 +240,8 @@ namespace Antmicro.Renode.Peripherals.Sensors
             dt = Math.Min(dt, 10 * StepSeconds);
             // Without mains the SSR and the triac have nothing to switch: the outputs are still logged, but heat nothing.
             var powered = mainsHz > 0 ? 1.0 : 0.0;
-            var heater = powered * outputs[Heater].Take(now) / dt;
+            var heaterPin = outputs[Heater].Take(now) / dt;
+            var heater = powered * (heaterStuckOn ? 1.0 : heaterPin);
             var pump = powered * outputs[Pump].Take(now) / dt;
             var valve = outputs[Valve].Take(now) / dt;
             outputs[Alt].Take(now);
@@ -310,6 +329,7 @@ namespace Antmicro.Renode.Peripherals.Sensors
         private readonly LimitTimer zeroCrossTimer;
         private int mainsHz;
         private bool lineHigh;
+        private bool heaterStuckOn;
         private double boilerC;
         private double pressureBar;
         private TimeInterval lastStep;

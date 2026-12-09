@@ -14,8 +14,13 @@
 //    The startup mode and the auto-wakeup's Brew wait until the check has decided (holdMode(), StartupModeHold.h, T-35), so at
 //    start the machine is still in Standby.
 // 4. ACTIVATE or BEGIN/DATA/END, with upstream's UartOtaSender timings, between ota:update:start and ota:update:end.
+//    Refused as busy: plan and try again after a growing wait, for about two minutes (busyRetryDelayMs(), T-76). ACTIVATE
+//    refused because the slot's activations are used up: send the build into that slot instead, once, and remember the slot
+//    in the preferences, so that later starts neither ask again nor repeat a transfer that failed (activateStep(), T-76).
 // 5. INFO every second until an application answers, which ends the check, then every 10 s for 5 minutes in all: log whether
-//    the new slot confirmed itself or was rejected.
+//    the new slot confirmed itself or was rejected. If the bootloader answers instead, it waits after a failure: ABORT ends its
+//    wait at once, and otherwise INFO pauses for longer than its 30 s give-up, so asking never keeps it there (followUpStep(),
+//    T-37).
 // Every step is logged with ESP_LOG and into the controller log served over Wi-Fi (ControllerLog, /api/controller/log).
 #ifdef GM_CONTROLLER_SLOTS
 
@@ -60,6 +65,14 @@ class ControllerSlots {
         uint8_t data[gm_uart_ota::INFO_RESPONSE_LEN];
     };
 
+    // How an install step ended (T-76).
+    enum class Outcome : uint8_t {
+        Done,             // the controller took it
+        Busy,             // the application refused: the machine is not idle. Nothing changed; try again
+        NoActivationLeft, // ACTIVATE refused: the slot's activation pairs are used up. The bootloader waits
+        Failed,           // anything else; the follow-up shows what runs
+    };
+
     // UartOtaSender's numbers (lib/NanoPbComm/src/uart/UartOtaSender.h), so the bootloader sees the timing it was designed for.
     static constexpr unsigned long RESPONSE_TIMEOUT_MS = 1500;
     static constexpr unsigned long END_TIMEOUT_MS = 10000;
@@ -68,6 +81,10 @@ class ControllerSlots {
     static constexpr unsigned long FOLLOW_UP_INTERVAL_MS = 10000;
     static constexpr unsigned long RESTART_POLL_MS = 1000; // until the application answers after its restart (T-35)
     static constexpr unsigned long FOLLOW_UP_MS = 5 * 60 * 1000;
+    // T-37: no INFO for this long once a bootloader that waits would not leave on ABORT. Longer than its 30 s give-up after the
+    // last request (GIVE_UP_MS in src/stm32_bootloader/boot_update.cpp), with room for its clock: on the HSI fallback it runs up
+    // to 8 % slow (STM32-PORT.md 13.1).
+    static constexpr unsigned long BOOTLOADER_PAUSE_MS = 40000;
 
     Controller *_controller = nullptr;
     std::atomic<Phase> _phase{Phase::Off};
@@ -76,6 +93,7 @@ class ControllerSlots {
     UartTransport *_uart = nullptr;
     QueueHandle_t _answers = nullptr;
     uint8_t _tx[gm_uart_ota::DATA_HEADER_LEN + gm_uart_ota::CHUNK_SIZE]{};
+    gm_uart_ota::SpentSlot _spent; // only the task uses it; kept in the preferences (T-76)
 
     static void taskFn(void *arg);
     bool checking() const;
@@ -86,10 +104,15 @@ class ControllerSlots {
     bool info(gm_uart_ota::InfoAnswer &out);
     bool transact(const uint8_t *request, size_t length, unsigned long timeoutMs, uint8_t attempts, Answer &out);
     bool nextPlan(const uint8_t bundled[gm_uart_ota::SLOT_COUNT][gm_uart_ota::MD5_LEN], gm_uart_ota::InfoAnswer &state,
-                  gm_uart_ota::Plan &plan);
-    bool revert(uint8_t slot, const gm_uart_ota::SlotInfo &target);
-    bool activate(uint8_t slot, const uint8_t md5[gm_uart_ota::MD5_LEN]);
-    bool send(uint8_t slot);
+                  gm_uart_ota::Plan &plan, bool retry);
+    bool afterBusy(uint8_t &refusals);
+    Outcome revert(uint8_t slot, const gm_uart_ota::InfoAnswer &state);
+    Outcome activate(uint8_t slot, const uint8_t md5[gm_uart_ota::MD5_LEN], uint8_t who);
+    Outcome activateOrSend(uint8_t slot, const gm_uart_ota::InfoAnswer &state, gm_uart_ota::ActivateStep step);
+    Outcome send(uint8_t slot, uint8_t who);
+    void loadSpent();
+    void saveSpent();
+    void forgetSpent();
     void sendAbort();
     void followUp(uint8_t slot);
     void onData(const uint8_t *data, size_t length);

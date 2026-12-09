@@ -294,10 +294,20 @@ OLD, NEW = "v1.10.0-gaggifree1", "v1.10.0-g1a2b3c4"
 
 
 class FakeModule(gm.Machine):
-    """A module as `update` sees it: versions, modes, progress events and a restart that applies the startup mode."""
+    """A module as `update` sees it: versions, modes, progress events and a restart that applies the startup mode.
 
-    def __init__(self, mode=0, install_by_tag=True, install="ok", process=None, offered=False):
+    `owner` is what a person does, as the modes they choose, at the moment named by `when`:
+    "downloading" (the install request), "startup" (right after the module applied its startup mode),
+    "restarting" (between two looks of gm.py, while the controller is not updated yet) or "settling" (the last look
+    before the end). `cancels_startup` is their Standby while the module still holds its startup mode back: nothing
+    shows, but the module drops the switch.
+    """
+
+    def __init__(self, mode=0, install_by_tag=True, install="ok", process=None, offered=False, startup=1, owner=(),
+                 when="settling", cancels_startup=False):
         super().__init__("test.invalid", timeout=0.2)
+        self.startup, self.owner, self.when, self.cancels_startup = startup, list(owner), when, cancels_startup
+        self.restarts_seen = 0
         self.mode, self.install, self.install_by_tag, self.process = mode, install, install_by_tag, process
         self.display = self.controller = OLD
         self.offered, self.latest = offered, "1.10.0-gaggifree2"
@@ -311,6 +321,20 @@ class FakeModule(gm.Machine):
     def status_messages(self):
         return [{**STATE, "m": self.mode}, {**TELEMETRY, "process": self.process}]
 
+    def owner_acts(self, moment):
+        """The status messages that the person's presses bring, if this is their moment."""
+        if moment != self.when:
+            return []
+        messages = []
+        for mode in self.owner:
+            self.mode = mode
+            messages += self.status_messages()
+        self.owner = []
+        return messages
+
+    def http_json(self, method, path, form=None):
+        return {"startupMode": "brew" if self.startup == 1 else "standby", "wifiPassword": "secret"}
+
     def ota_settings(self):
         info = {"tp": "res:ota-settings", "displayVersion": self.display, "controllerVersion": self.controller,
                 "channel": self.channel, "latestVersion": self.latest, "displayUpdateAvailable": self.offered}
@@ -320,23 +344,32 @@ class FakeModule(gm.Machine):
 
     def answer(self, message):
         if message["tp"] == "req:ota-settings":
-            if self.install == "reverts_in_trial" and self.asked_since_restart is not None:
+            before = []
+            if self.asked_since_restart is not None:
                 self.asked_since_restart += 1
-                if self.asked_since_restart > 1:
+                if self.install == "reverts_in_trial" and self.asked_since_restart > 1:
                     self.controller = OLD
-            return [self.ota_settings()]
+                if self.asked_since_restart == 2:
+                    before = self.owner_acts("settling")
+            elif message.get("update"):
+                before = self.owner_acts("checking")
+            answer = self.ota_settings()
+            # What the person does reaches gm.py after this answer: only listening on the same connection hears it.
+            after = self.owner_acts("restarting") if self.asked_since_restart == 1 else []
+            return [*before, answer, *after]
         if message["tp"] == "req:change-mode":
             self.mode = message["mode"]
             return self.status_messages()
         if message["tp"] == "req:ota-start":
+            pressed = self.owner_acts("downloading")
+            if self.install == "failed":
+                return [*pressed, {"tp": "evt:ota-progress", "phase": 5, "progress": 0}]
             if self.install == "taken_over":
                 self.mode, self.process = 1, {"a": 1, "s": "brew"}
                 refusal = {"tp": "evt:ota-refused", "tag": message.get("tag"), "rid": message["rid"], "reason": "not idle"}
                 return [*self.status_messages(), refusal]
             if self.install == "refused":
                 return [{"tp": "evt:ota-refused", "tag": message.get("tag"), "rid": message["rid"], "reason": "not idle"}]
-            if self.install == "failed":
-                return [{"tp": "evt:ota-progress", "phase": 5, "progress": 0}]
             self.pending = message.get("tag") or "v" + self.latest
             if self.install == "newer_than_offered":
                 self.pending = "v1.10.0-gaggifree3"
@@ -349,13 +382,18 @@ class FakeModule(gm.Machine):
         return []
 
     def reset(self):
-        # The restart: the new build comes up, brings the controller along, then applies the startup mode (Brew).
+        # The restart: the new build comes up, brings the controller along, then applies the startup mode.
         self.raw_status, self.events = {}, []
         if self.pending:
             self.display = self.pending
-            self.controller = OLD if self.install == "controller_reverted" else self.pending
+            self.controller = OLD if self.install in ("controller_reverted", "slow_controller") else self.pending
             self.pending = None
-            self.mode = 1
+            self.mode = 0 if self.cancels_startup else self.startup
+            self.asked_since_restart = 0
+            self.sock.queue = [json.dumps(m) for m in self.status_messages() + self.owner_acts("startup")]
+            return
+        if self.install == "slow_controller" and self.asked_since_restart:
+            self.controller = self.display
             self.asked_since_restart = 0
         self.sock.queue = [json.dumps(m) for m in self.status_messages()]
 
@@ -369,8 +407,9 @@ class UpdateTests(unittest.TestCase):
         args = gm.build_parser().parse_args(["update", *argv, "--settle", "0.2", "--wait", "1",
                                              "--check-timeout", "0.3", "--start-timeout", "0.3"])
         out = io.StringIO()
-        with mock.patch.object(gm.time, "sleep"), contextlib.redirect_stdout(out), \
-                contextlib.redirect_stderr(io.StringIO()):
+        self.err = io.StringIO()
+        with mock.patch.object(gm.time, "sleep"), mock.patch.object(gm, "UPDATE_POLL_S", 0.05), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(self.err):
             status = args.run(module, args)
         return status, json.loads(out.getvalue())
 
@@ -464,6 +503,68 @@ class UpdateTests(unittest.TestCase):
         self.assertIn(OLD, str(caught.exception))
         self.assertEqual(module.mode, 0)  # left in Standby
 
+    def changes(self, module):
+        """The modes that gm.py asked for, in order."""
+        return [m["mode"] for m in module.sent("req:change-mode")]
+
+    def test_an_untouched_machine_goes_back_to_brew_whatever_its_startup_mode(self):
+        for startup, asked in ((1, [0, 0, 1]), (0, [0, 1])):
+            module = FakeModule(mode=1, startup=startup)
+            self.run_update(module, NEW)
+            self.assertEqual((module.mode, self.changes(module)), (1, asked), f"startup mode {startup}")
+            self.assertNotIn("leaving", self.err.getvalue())
+
+    def test_a_standby_while_the_startup_mode_is_held_back_restores_nothing(self):
+        module = FakeModule(mode=1, cancels_startup=True)
+        _status, report = self.run_update(module, NEW)
+        self.assertEqual((module.mode, report["mode"], self.changes(module)), (0, "standby", [0]))
+        self.assertIn("did not switch to its startup mode", self.err.getvalue())
+
+    def test_a_standby_that_beats_gm_to_the_startup_mode_restores_nothing(self):
+        module = FakeModule(mode=1, owner=[0], when="startup")
+        self.run_update(module, NEW)
+        self.assertEqual((module.mode, self.changes(module)), (0, [0]))
+        self.assertIn("before this command sent it there", self.err.getvalue())
+
+    def test_a_standby_still_on_its_way_when_gm_undoes_the_startup_mode_restores_nothing(self):
+        module = FakeModule(mode=1, owner=[0], when="restarting")
+        self.run_update(module, NEW)
+        self.assertEqual((module.mode, self.changes(module)), (0, [0]))
+        self.assertIn("before this command sent it there", self.err.getvalue())
+
+    def test_a_standby_chosen_later_restores_nothing(self):
+        for startup in (0, 1):
+            module = FakeModule(mode=1, startup=startup, owner=[1, 0])
+            self.run_update(module, NEW)
+            self.assertEqual(module.mode, 0, f"startup mode {startup}")
+            self.assertNotIn(1, self.changes(module))
+            self.assertIn("not switching back to brew", self.err.getvalue())
+
+    def test_a_mode_chosen_during_the_update_is_not_overruled(self):
+        for before, startup, chosen, asked in ((1, 0, 1, [0]), (0, 0, 1, []), (1, 1, 1, [0, 0]), (1, 0, 2, [0])):
+            module = FakeModule(mode=before, startup=startup, owner=[chosen])
+            _status, report = self.run_update(module, NEW)
+            self.assertEqual((module.mode, self.changes(module)), (chosen, asked), (before, startup, chosen))
+            self.assertEqual(report["installed"], NEW)
+            self.assertIn("no longer holding Standby", self.err.getvalue())
+
+    def test_a_change_made_between_two_looks_is_heard(self):
+        module = FakeModule(mode=1, startup=0, install="slow_controller", owner=[1, 0], when="restarting")
+        self.run_update(module, NEW)
+        self.assertEqual((module.mode, self.changes(module)), (0, [0]))
+
+    def test_a_failed_install_restores_nothing_after_someone_changed_the_mode(self):
+        module = FakeModule(mode=1, install="failed", owner=[1, 0], when="downloading")
+        with self.assertRaises(gm.GmError):
+            self.run_update(module, NEW)
+        self.assertEqual((module.mode, self.changes(module)), (0, [0]))
+
+    def test_does_not_start_an_install_after_someone_changed_the_mode(self):
+        module = FakeModule(mode=1, install_by_tag=False, offered=True, owner=[1, 0], when="checking")
+        with self.assertRaises(gm.GmError):
+            self.run_update(module, "--latest")
+        self.assertEqual((module.mode, module.sent("req:ota-start"), self.changes(module)), (0, [], [0]))
+
     def test_nothing_to_do_when_both_boards_run_it(self):
         module = FakeModule()
         module.display = module.controller = NEW
@@ -483,6 +584,20 @@ class UpdateTests(unittest.TestCase):
             self.run_update(module, "--latest")
         self.assertEqual(module.sent("req:ota-start"), [])
         self.assertEqual(module.mode, 1)
+
+
+class HostTests(unittest.TestCase):
+    def test_split_host(self):
+        self.assertEqual(gm.split_host("gaggimate.local"), ("gaggimate.local", 80))
+        self.assertEqual(gm.split_host("127.0.0.1:8080"), ("127.0.0.1", 8080))
+        for bad in ("host:", ":8080", "host:http", "host:0", "host:65536", "::1"):
+            with self.subTest(bad=bad), self.assertRaises(gm.GmError):
+                gm.split_host(bad)
+
+    def test_address_keeps_a_port_other_than_80(self):
+        self.assertEqual(gm.Machine("127.0.0.1:8080").address(), "127.0.0.1:8080")
+        self.assertEqual(gm.Machine("127.0.0.1:80").address(), "127.0.0.1")
+        self.assertEqual(gm.Machine("127.0.0.1").address(), "127.0.0.1")
 
 
 class MachineTests(unittest.TestCase):
