@@ -94,7 +94,7 @@ void test_task_labels() {
 void test_task_label_stays_inside_its_buffer() {
     char area[2 + MAX_LABEL + 1 + 2];
     memset(area, 0x7e, sizeof(area));
-    char(&label)[MAX_LABEL + 1] = *reinterpret_cast<char(*)[MAX_LABEL + 1]>(area + 2);
+    char (&label)[MAX_LABEL + 1] = *reinterpret_cast<char (*)[MAX_LABEL + 1]>(area + 2);
     taskLabel("GaggiMateServer", label);
     TEST_ASSERT_EQUAL_STRING("GaggiMateS", label);
     TEST_ASSERT_EQUAL_UINT8(0x7e, static_cast<uint8_t>(area[1]));
@@ -106,7 +106,7 @@ void test_untouched_stack_is_counted_from_the_low_end() {
     for (auto &word : stack)
         word = MSP_PATTERN;
     TEST_ASSERT_EQUAL_UINT32(1024, untouchedBytes(stack, 256, MSP_PATTERN)); // never used
-    for (int i = 192; i < 256; ++i) // the top 256 bytes have been used
+    for (int i = 192; i < 256; ++i)                                          // the top 256 bytes have been used
         stack[i] = 0x12345678u;
     TEST_ASSERT_EQUAL_UINT32(768, untouchedBytes(stack, 256, MSP_PATTERN));
     stack[0] = 0; // the very bottom reached: nothing left
@@ -123,9 +123,9 @@ void test_per_second_rounds_to_the_nearest() {
     TEST_ASSERT_EQUAL_UINT32(500, perSecond(5000, 10000));
     TEST_ASSERT_EQUAL_UINT32(498, perSecond(4980, 10000));
     TEST_ASSERT_EQUAL_UINT32(1, perSecond(1, 1000));
-    TEST_ASSERT_EQUAL_UINT32(1, perSecond(5, 10000));  // 0.5 per second rounds up
-    TEST_ASSERT_EQUAL_UINT32(0, perSecond(4, 10000));  // 0.4 rounds down
-    TEST_ASSERT_EQUAL_UINT32(0, perSecond(100, 0));    // no time elapsed
+    TEST_ASSERT_EQUAL_UINT32(1, perSecond(5, 10000));                    // 0.5 per second rounds up
+    TEST_ASSERT_EQUAL_UINT32(0, perSecond(4, 10000));                    // 0.4 rounds down
+    TEST_ASSERT_EQUAL_UINT32(0, perSecond(100, 0));                      // no time elapsed
     TEST_ASSERT_EQUAL_UINT32(4294967u, perSecond(4294967295u, 1000000)); // no overflow of the intermediate product
 }
 

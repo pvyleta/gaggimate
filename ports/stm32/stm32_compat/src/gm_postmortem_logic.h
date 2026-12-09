@@ -152,6 +152,7 @@ inline void packName(const volatile char *name, uint32_t &w0, uint32_t &w1) {
     w0 = 0;
     w1 = 0;
     for (uint8_t i = 0; i < 8; ++i) {
+        // cppcheck-suppress arrayIndexOutOfBounds ; "msp" has 4 bytes, but its NUL ends the loop at i = 3
         const uint8_t c = static_cast<uint8_t>(name[i]);
         if (c == 0)
             break;

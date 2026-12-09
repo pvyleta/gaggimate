@@ -208,3 +208,8 @@ below. A card blocked on the owner says so under the card and in its PR.
   `scripts/ci/compare_images.sh` builds are identical to the base. VERIFIED by that comparison and by a script that compares
   every changed file without its comments; nothing was run on the board. Lesson for T-42 and later cards: an edit in a
   file that the stock `controller` compiles must keep every line where it is, or the image changes (`__LINE__` in the log calls).
+- 2026-12-09: T-42 done: the fork's C/C++ is clang-format 20.1.8 clean, the cppcheck findings of medium and high severity on the
+  STM32 env are fixed, and the `format` and `cppcheck` jobs block (the card has the findings and the image sizes). The stock
+  `controller` is identical to the base; the STM32 controller images shrink by 36 bytes (two start-up constructors are gone) and
+  the bootloader's code by 56 bytes. VERIFIED by `scripts/ci/compare_images.sh`, 506 host tests and the 14 BlackPill sim suites;
+  nothing was run on the board.

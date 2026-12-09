@@ -14,9 +14,7 @@
 
 namespace {
 bool isObject(JsonVariantConst v) { return v.is<JsonObjectConst>(); }
-bool validHeaterWattage(JsonVariantConst value) {
-    return value.is<int>() && value.as<int>() >= 300 && value.as<int>() <= 1500;
-}
+bool validHeaterWattage(JsonVariantConst value) { return value.is<int>() && value.as<int>() >= 300 && value.as<int>() <= 1500; }
 bool fail(String &error, const String &text) {
     error = text;
     return false;

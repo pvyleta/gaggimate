@@ -35,6 +35,17 @@ if [[ -n "$base" ]]; then
         echo "check_format: unknown base ref: $base" >&2
         exit 2
     }
+    # An upstream merge (UPSTREAM.md) brings upstream's own lines, which are never reformatted. When HEAD holds newer upstream
+    # commits than the base does, the fork's lines are those that differ from that upstream state, so that is the base.
+    upstream=${UPSTREAM_REF:-upstream/master}
+    if git rev-parse --verify --quiet "${upstream}^{commit}" >/dev/null; then
+        upstream_in_head=$(git merge-base HEAD "$upstream" || true)
+        upstream_in_base=$(git merge-base "$base" "$upstream" || true)
+        if [[ -n "$upstream_in_head" && "$upstream_in_head" != "$upstream_in_base" ]]; then
+            report "Upstream merge: the changed lines are taken against upstream's ${upstream_in_head:0:9}, not against the base."
+            base=$upstream_in_head
+        fi
+    fi
     changed=()
     while IFS= read -r file; do
         changed+=("$file")

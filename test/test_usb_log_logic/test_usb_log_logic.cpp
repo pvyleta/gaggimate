@@ -56,9 +56,7 @@ void test_a_length_beyond_int_is_no_room() {
     TEST_ASSERT_EQUAL(Verdict::NoRoom, judge(true, 127, static_cast<size_t>(-1)));
 }
 
-void test_an_empty_write_fits_when_a_host_is_there() {
-    TEST_ASSERT_EQUAL(Verdict::Fits, judge(true, 0, 0));
-}
+void test_an_empty_write_fits_when_a_host_is_there() { TEST_ASSERT_EQUAL(Verdict::Fits, judge(true, 0, 0)); }
 
 // ---- finishLine --------------------------------------------------------------------------------------------------------
 

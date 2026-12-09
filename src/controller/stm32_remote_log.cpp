@@ -83,7 +83,7 @@ void sendStep() {
 
     const size_t frameLength = wire::encodeText(frame, sizeof(frame), sequence, lost, text, length);
     uart->sendOn(UartTransport::CHANNEL_LOG, frame, frameLength); // false only if the link was muted meanwhile: lines gone
-    ++sequence;                                                    // the module counts a gap either way
+    ++sequence;                                                   // the module counts a gap either way
     lastTextMs = now;
 }
 

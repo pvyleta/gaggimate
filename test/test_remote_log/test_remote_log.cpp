@@ -151,8 +151,8 @@ static void test_text_frame_round_trip() {
 static void test_text_frame_limits() {
     uint8_t frame[wire::TEXT_HEADER_LEN + wire::MAX_TEXT + 1];
     char text[wire::MAX_TEXT + 1] = {};
-    TEST_ASSERT_EQUAL_size_t(0, wire::encodeText(frame, sizeof(frame), 0, 0, text, wire::MAX_TEXT + 1)); // too much text
-    TEST_ASSERT_EQUAL_size_t(0, wire::encodeText(frame, wire::TEXT_HEADER_LEN + 2, 0, 0, text, 3));       // buffer too small
+    TEST_ASSERT_EQUAL_size_t(0, wire::encodeText(frame, sizeof(frame), 0, 0, text, wire::MAX_TEXT + 1));    // too much text
+    TEST_ASSERT_EQUAL_size_t(0, wire::encodeText(frame, wire::TEXT_HEADER_LEN + 2, 0, 0, text, 3));         // buffer too small
     TEST_ASSERT_EQUAL_size_t(wire::TEXT_HEADER_LEN, wire::encodeText(frame, sizeof(frame), 0, 0, text, 0)); // empty is legal
 
     wire::Text decoded;
@@ -265,7 +265,7 @@ static void test_text_ring_tail() {
     ring.attach(storage, sizeof(storage));
     ring.append("abc", 3);
     TEST_ASSERT_EQUAL_UINT64(0, ring.tail(5)); // less kept than asked for
-    ring.append("defghij", 7);              // end 10, keeps "cdefghij"
+    ring.append("defghij", 7);                 // end 10, keeps "cdefghij"
     TEST_ASSERT_EQUAL_UINT64(7, ring.tail(3));
     TEST_ASSERT_EQUAL_UINT64(2, ring.tail(100));
 }

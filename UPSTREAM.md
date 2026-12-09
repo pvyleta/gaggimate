@@ -46,7 +46,9 @@ git merge --no-ff upstream/master
 ```
 
 `master` is public, so it is never rebased. Resolve conflicts so that the fork's code stays behind its build flags.
-Do not run clang-format on the merge: it would reformat the lines upstream brought in. Add what you resolved to section 7.
+Do not run clang-format on the merge: it would reformat the lines upstream brought in. CI's `format` job checks the lines that
+differ from upstream's side of the merge, so upstream's own lines do not fail it; a line you resolved by hand does, and you
+format that one yourself. Add what you resolved to section 7.
 
 ## 3. Review for the STM32 port
 

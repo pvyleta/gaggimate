@@ -104,10 +104,10 @@ class Link {
     uint32_t dropped() const { return dropped_; }
 
   private:
-    uint8_t raw_[ENCODED_CAP];
+    uint8_t raw_[ENCODED_CAP] = {};
     size_t rawLength_ = 0;
     bool overflow_ = false;
-    uint8_t decoded_[DECODE_CAP];
+    uint8_t decoded_[DECODE_CAP] = {};
     size_t payloadLength_ = 0;
     bool hearing_ = false;
     bool peerHears_ = false;

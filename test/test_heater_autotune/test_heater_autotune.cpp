@@ -29,10 +29,10 @@ void recordTaskAlive(task_watchdog::Task) { heartbeatTimes.push_back(fakeMillis)
 
 #define GM_PLATFORM_STM32
 #define MAX31855THERMOCOUPLE_H
-#include "peripherals/TemperatureSensor.h"
 #include "Autotune/Autotune.cpp"
-#include "peripherals/Heater.cpp"
 #include "SimplePID/SimplePID.cpp"
+#include "peripherals/Heater.cpp"
+#include "peripherals/TemperatureSensor.h"
 
 float TemperatureSensor::read() { return 0.0f; }
 bool TemperatureSensor::isErrorState() { return false; }

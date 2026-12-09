@@ -52,7 +52,7 @@ template <size_t N> class Backlog {
     }
 
   private:
-    char _buf[N];
+    char _buf[N] = {};
     size_t _head = 0;
     size_t _tail = 0;
 };

@@ -59,9 +59,12 @@ extern "C" __attribute__((section(".boot"), used)) void Reset_Handler() {
     IWDG->KR = 0xAAAAu;
 
     // 3. Code, constants and data to SRAM, .bss to zero. Volatile stores, so the compiler cannot turn the loops into calls.
+    // The linker script (bootloader.ld) places each pair of symbols in one region, but C++ sees separate objects.
     const uint32_t *src = &_sram_load;
+    // cppcheck-suppress comparePointers
     for (uint32_t *dst = &_sram_copy; dst < &_eram_copy; ++dst, ++src)
         *reinterpret_cast<volatile uint32_t *>(dst) = *src;
+    // cppcheck-suppress comparePointers
     for (uint32_t *dst = &_sbss; dst < &_ebss; ++dst)
         *reinterpret_cast<volatile uint32_t *>(dst) = 0u;
 

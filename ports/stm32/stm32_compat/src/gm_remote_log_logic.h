@@ -43,8 +43,8 @@ template <size_t N> class LineRing {
             size_t line = frontLineLength();
             if (line > cap - taken) {
                 if (taken > 0)
-                    break;      // the next line goes in the next frame
-                line = cap;     // one line longer than a whole frame: send it in pieces
+                    break;  // the next line goes in the next frame
+                line = cap; // one line longer than a whole frame: send it in pieces
             }
             if (line == 0)
                 break;
@@ -59,7 +59,7 @@ template <size_t N> class LineRing {
     }
 
   private:
-    char _buf[N];
+    char _buf[N] = {};
     size_t _head = 0;
     size_t _size = 0;
     uint32_t _lost = 0;
