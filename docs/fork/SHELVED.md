@@ -81,5 +81,5 @@ heat-up (L-T94-1). R-T95-1 says what the machine does without it.
 `test/test_heater_rise_guard` and `sim-stm32/tests/heater_rise.robot` (its trip test skipped). `GM_HEATER_RISE_TRIP`, which no
 env sets, turns the check on.
 
-**To revive.** Add `-DGM_HEATER_RISE_TRIP` to `controller-stm32-blackpill`, take the `Skip` out of `heater_rise.robot`, do
+**To revive.** Add `-DGM_HEATER_RISE_TRIP` to `controller-stm32-blackpill`, take the `Skip` out of `heater_rise.robot` and delete its first test (it asserts the off state), do
 [T-93](tasks/T-93.md) (tune the limits on a cold boiler, per machine) and T-77's bench, and set both cards back to `open`.

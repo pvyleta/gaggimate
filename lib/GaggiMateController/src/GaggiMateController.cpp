@@ -848,6 +848,11 @@ bool GaggiMateController::slotEnterUpdate() {
 }
 #endif
 
+// GM_HEATER_RISE_TRIP does nothing without GM_HEATER_RISE_GUARD (main.cpp never calls checkHeaterRise()), so refuse that build.
+#if defined(GM_HEATER_RISE_TRIP) && !defined(GM_HEATER_RISE_GUARD)
+#error "GM_HEATER_RISE_TRIP needs GM_HEATER_RISE_GUARD (T-95)"
+#endif
+
 #ifdef GM_HEATER_RISE_GUARD
 // T-77: at the end of the file for the same reason as slotEnterUpdate() above. Upstream would include the header at the top
 // and keep the guard as a member.
@@ -855,10 +860,7 @@ bool GaggiMateController::slotEnterUpdate() {
 
 // Two switches. GM_HEATER_RISE_GUARD builds this block: the latch hold below, which also covers the over-temperature
 // shutdown and the zero-cross fault, and so stays on. GM_HEATER_RISE_TRIP adds the heater-rise check itself, which the
-// owner shelved on 2026-12-09 (D-T95-1): no build sets it. Without the guard it would do nothing, so refuse that.
-#if defined(GM_HEATER_RISE_TRIP) && !defined(GM_HEATER_RISE_GUARD)
-#error "GM_HEATER_RISE_TRIP needs GM_HEATER_RISE_GUARD"
-#endif
+// owner shelved on 2026-12-09 (D-T95-1): no build sets it.
 
 #ifdef GM_HEATER_RISE_TRIP
 namespace {

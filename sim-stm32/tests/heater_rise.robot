@@ -7,7 +7,7 @@ not "verified on the machine".
 
 The owner shelved the check on 2026-12-09 (T-95, D-T95-1): no build sets GM_HEATER_RISE_TRIP, so the real image does not
 trip. The first test pins that down on the real image. The second is the trip test as it was; it is skipped until a build
-sets the flag, and then the Skip line comes out.
+sets the flag, and then the Skip line comes out and the first test goes, since it asserts the off state.
 
 
 *** Settings ***
