@@ -103,6 +103,7 @@ As of 2026-12-07.
 | T-59 | Keep the PC's ccache hook in the repo, with a set-up script | agent | none | proposed (2026-12-08) |
 | T-60 | Test builds as pre-releases, installed by agents over Wi-Fi; no nightly (D-19) | agent | T-34 | open (2026-12-08): code in its pull request; first install on the machine pending |
 | T-62 | Build the display simulator from a copy of the sources inside WSL | agent | none | proposed (2026-12-08) |
+| T-66 | A new worktree's second firmware build on Windows compiles everything again | agent | none | proposed (2026-12-09) |
 
 T-01, T-02, T-04, T-09 and T-10 touch different files and can run in parallel. T-04 to T-07
 all touch the STM32 start-up code: run them one after another.
@@ -1460,3 +1461,17 @@ T-39 builds, not through the local ff-only merge.
   `plant.robot`'s link-loss test can then require the module to see `heater 0 %` after the stop.
 - **Done when:** the module sees 0 % within a report after the stop, the stock `controller` binary is unchanged or the
   change is labelled, and the sim test checks it.
+
+### T-66 A new worktree's second firmware build on Windows compiles everything again (proposed)
+
+- **Why:** found 2026-12-09 while fixing the same thing for the display simulator (LEDGER L-189). PlatformIO deletes
+  an env's build folder when the names of the source files under `src/`, `include/` and `lib/` change. In a new
+  checkout the `pre:` scripts create `src/version.h` and `src/display/webassets/machine_profile_schema.h` during the
+  first build, so the second build of each env very likely starts from scratch. `scripts/sim.sh` now creates both
+  files before it builds; the Windows builds of the firmware envs still do not.
+- **Do:** first measure it: two builds of `display-headless-n16r8` in a new worktree, counting `Compiling` lines. If
+  the second starts over, fix it without changing any image, for example by creating both files before the build
+  (a helper the agents and CI run, or a step in `scripts/sync_master.sh` for new worktrees). The stock `controller`
+  image stays identical (hard rule 3), and the stock envs build as before.
+- **Done when:** a new worktree's second build of each fork env compiles only what changed, and the images are byte
+  for byte the same as without the fix.
