@@ -1,9 +1,10 @@
-// SQ-02 bootloader (STM32-PORT.md 13.4 and 13.8): runs from SRAM after the start-up code (boot_start.cpp). It hands the reset
-// cause to the application, checks both slots, runs decide() and writes its flag words, then starts a slot. Where decide()
-// says to wait for the module, stage 2's update mode takes over (boot_update.cpp, 13.6).
+// The bootloader's main (docs/fork/STM32-PORT.md 13.4 and 13.8): runs from SRAM after the start-up code (boot_start.cpp). It
+// hands the reset cause to the application, checks both slots, runs decide() and writes its flag words, then starts a slot.
+// Where decide() says to wait for the module, the update mode takes over (boot_update.cpp, 13.6).
 //
-// No Arduino, no HAL, no interrupts: CMSIS registers only. On the way to a slot the chip stays on its 16 MHz internal clock
-// (HSI), as the application expects to find it; only the update mode, which always ends in a reset, starts the crystal.
+// Frozen path: a board's bootloader changes only over the ST-Link, so never change what it reads: slots, backup registers, J1
+// (13.11). No Arduino, no HAL, no interrupts: CMSIS registers only. On the way to a slot the chip stays on its 16 MHz internal
+// clock (HSI), as the application expects to find it; only the update mode, which always ends in a reset, starts the crystal.
 #include "boot_hw.h"
 #include <gm_slots_logic.h>
 #include <stdint.h>
@@ -61,9 +62,9 @@ bool slotValid(uint8_t slot) {
     return boot::flashCrc(vectorTableAddress(slot), size) == header[H_IMAGE_CRC];
 }
 
-// 13.16: J1's TX line driven to the UART's idle level (high) instead of floating from reset until the application opens
-// USART2 about 5 s later, or for as long as the stage 1 bootloader waited. A floating line let the module read noise, or its
-// own frames coupled back from the next wire, as frames (T-30 bench: link down and up every 1 to 2 s). The application's
+// J1's TX line driven to the UART's idle level (high), where it would float from reset until the application opens USART2
+// about 5 s later. With the line floating, the module saw its link go down and up every 1 to 2 s while the bootloader waited,
+// most likely from its own keepalives coupled in through the next wire (derived from the code, 13.16). The application's
 // Serial2.begin() takes the pin over as USART2_TX; the update mode does the same (boot_update.cpp).
 void uartLineIdle() {
     GPIOA->BSRR = 1u << PA2;

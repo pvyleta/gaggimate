@@ -1,18 +1,18 @@
 #pragma once
 // STM32 port: the single stop that every fault path ends in. Implemented in src/controller/stm32_failsafe.cpp, which owns
-// the list of outputs (GAGGIUINO_V3_OUTPUTS in ControllerConfig.h). Declared here, in plain C, because the core's
-// Error_Handler (hal_conf_extra.h) and FreeRTOS's configASSERT (STM32FreeRTOSConfig.h) are compiled in C translation units
-// that cannot see the controller's headers.
+// the list of outputs (GAGGIUINO_V3_OUTPUTS in lib/GaggiMateController/src/GaggiuinoV3Outputs.h). Declared here, in plain C,
+// because the core's Error_Handler (hal_conf_extra.h) and FreeRTOS's configASSERT (STM32FreeRTOSConfig.h) are compiled in C
+// translation units that cannot see the controller's headers.
 //
 // gm_failsafe_stop() masks every interrupt, drives each output to its off level through the GPIO registers, then records why
-// it stopped in the RTC backup registers for the next boot to report (T-15, gm_postmortem.h), and spins without feeding the
-// watchdog. It does not return. The watchdog, if started, resets the chip.
+// it stopped in the RTC backup registers for the next boot to report (gm_postmortem.h, docs/fork/STM32-PORT.md section 11),
+// and spins without feeding the watchdog. It does not return. The watchdog, if started, resets the chip.
 
 #ifndef __ASSEMBLER__
 #include <stdint.h>
 
-// What stopped the controller, kept in gm_fault_reason for a debugger and in the post-mortem record (T-15). 1 to 6 are the
-// codes the STM32duino FreeRTOS library blinked for the same faults.
+// What stopped the controller, kept in gm_fault_reason for a debugger and in the post-mortem record. 1 to 6 are the codes the
+// STM32duino FreeRTOS library blinks for the same faults.
 #define GM_FAULT_ASSERT 1u         // a failed configASSERT
 #define GM_FAULT_MALLOC 2u         // vApplicationMallocFailedHook: malloc or new found no memory
 #define GM_FAULT_STACK_OVERFLOW 3u // vApplicationStackOverflowHook

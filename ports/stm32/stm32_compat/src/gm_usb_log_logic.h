@@ -1,6 +1,6 @@
 #pragma once
-// STM32 port, T-17: the pure part of "a log write never waits for the USB host", testable on the PC (test/test_usb_log_logic).
-// No Arduino, FreeRTOS or USB headers here. The firmware side is gm_usb_log.h.
+// STM32 port: the pure part of "a log write never waits for the USB host", testable on the PC (test/test_usb_log_logic). No
+// Arduino, FreeRTOS or USB headers here. The firmware side is gm_usb_log.h.
 //
 // Why the rule exists: USBSerial::write() copies what fits into a transmit queue of a few 64-byte packets and then loops, without
 // yielding, while bytes are left over and the port still looks connected (STM32duino core, USBSerial.cpp). A write larger than

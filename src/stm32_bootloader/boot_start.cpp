@@ -1,7 +1,7 @@
-// SQ-02 bootloader (STM32-PORT.md 13.4 and 13.7): the first instructions after a reset. They run from flash, before the copy
-// to SRAM, so they may call nothing outside the .boot section and read nothing from SRAM. Every helper is always-inline, and
-// every value comes from a constexpr in gm_boot_outputs.h, so the compiler puts it in an immediate or the .boot literal pool.
-// Check the disassembly after a change (STM32-PORT.md 13.15): no load from 0x2000xxxx before the copy loop.
+// The bootloader's first instructions after a reset (docs/fork/STM32-PORT.md 13.4 and 13.7). They run from flash, before the
+// copy to SRAM, so they may call nothing outside the .boot section and read nothing from SRAM. Every helper is always-inline,
+// and every value comes from a constexpr in gm_boot_outputs.h, so the compiler puts it in an immediate or the .boot literal
+// pool. After a change, check the disassembly (13.15): no load from 0x2000xxxx before the copy loop.
 #include <gm_boot_outputs.h>
 #include <stdint.h>
 #include <stm32f4xx.h>
@@ -42,7 +42,7 @@ template <uint32_t Base, uint16_t Pins, uint16_t OffHigh> __attribute__((always_
 } // namespace
 
 extern "C" __attribute__((section(".boot"), used)) void Reset_Handler() {
-    // 1. The heater, SSR2, pump and valve off (13.7). Until here they float, as they did from reset to setup() before.
+    // 1. The heater, SSR2, pump and valve off (13.7). Until here they float.
     RCC->AHB1ENR |= RCC_AHB1ENR_GPIOAEN | RCC_AHB1ENR_GPIOCEN;
     (void)RCC->AHB1ENR; // the clocks take effect two cycles after the write
     outputsOff<GPIOA_BASE, out::mask(out::PORT_A), out::offHighMask(out::PORT_A)>();

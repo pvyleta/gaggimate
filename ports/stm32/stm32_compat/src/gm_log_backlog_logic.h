@@ -1,8 +1,8 @@
 #pragma once
-// STM32 port, T-18: the pure part of the log backlog (esp_compat.cpp), free of FreeRTOS and Arduino so that test/test_log_backlog
-// can run it on the host. A task that logs a burst of lines (the serial `S` status dump, about 26 lines and 1.4 KB) would lose
-// all but the first 255 bytes, because gm_log never waits for the USB host (T-17). Instead it parks the lines here and sends them
-// a line at a time on its later passes, each only when the transmit queue has room for all of it.
+// STM32 port: the pure part of the log backlog (esp_compat.cpp), free of FreeRTOS and Arduino so that test/test_log_backlog can
+// run it on the host. A task that logs a burst of lines (the serial `S` status dump, about 26 lines and 1.4 KB) would lose all
+// but the first 255 bytes, because gm_log never waits for the USB host (gm_usb_log_logic.h). Instead it parks the lines here and
+// sends them a line at a time on its later passes, each only when the transmit queue has room for all of it.
 #include <stddef.h>
 #include <string.h>
 
