@@ -1,99 +1,22 @@
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
 #
-# CodeRabbit on the fork. Merging into master requires its check and one approving review, which for a pull request
-# from the owner's account only CodeRabbit gives. A change to this file can therefore weaken the merge gate: review it
-# as such.
+# CodeRabbit is switched off on the fork (LEDGER D-21): its free trial ran out on 2026-12-09, and the Claude review
+# (.github/workflows/claude-review.yml) took over the required check and the approving review. Its review rules moved to
+# .github/claude-review/rules.md. This file keeps the app quiet until the owner uninstalls it; then it can go.
 language: en-US
 
 reviews:
-  # Upstream runs the default "chill" profile. The path instructions below make it strict where a mistake could leave
-  # the heater or the pump on.
-  profile: chill
-  auto_approvals:
-    # Request changes while there are blocking findings, approve once they are resolved.
-    enabled: true
-    # The pull request's author may not run "@coderabbitai approve" or "resolve": agents open the pull requests.
-    allow_author_approval: false
-    approve_on_skipped_review: false
-  # A review that stops on an error must not turn the required check green.
-  fail_commit_status: true
+  auto_review:
+    enabled: false
+  # No status check and no status comment: the check `CodeRabbit` is no longer required, and a failing one would only
+  # mislead.
+  commit_status: false
+  review_status: false
+  request_changes_workflow: false
   poem: false
   in_progress_fortune: false
   suggested_reviewers: false
-  # A new label restarts the fork's CI, so never add one by itself.
   auto_apply_labels: false
-  auto_review:
-    enabled: true
-    drafts: false
-    # Keep reviewing every push: a paused review would leave a pull request without the approval it needs.
-    auto_pause_after_reviewed_commits: 0
-  path_filters:
-    # Generated code. Under src/display/ui only the eez folder is generated; the files beside it are written by hand.
-    - "!src/display/ui/default/eez/**"
-    - "!src/display/webassets/**"
-    - "!src/display/controllerimages/**"
-    - "!lib/OTA/src/ca_bundle.c"
-    - "!web/dist/**"
-  path_instructions:
-    - path: "**/*"
-      instructions: |
-        This is a fork of GaggiMate, the firmware of an espresso machine. The boards switch mains and a boiler heater.
-        AGENTS.md in the repository's root has the rules.
 
-        Comments added or changed by a pull request explain why in their own words. They may also name the fork's IDs
-        (L-NNN, T-NN, R-NN, D-NN, Q-NN, SQ-NN) as pointers to detail in LEDGER.md, TASKS.md or side-quests/; the owner
-        wants the helpful ones kept (LEDGER D-18), so do not flag an ID for being an ID and do not ask for one to be
-        removed. Flag an ID that the docs do not define (the doc-refs job checks this too), and a comment that holds
-        only history (what was done when) with no reason. Do not ask for untouched comments to be rewritten.
-
-        The stock ESP32 environments (controller, display, display-headless-8m) are to keep building as upstream's do.
-        The fork's changes sit behind build flags (GM_*, GAGGIUINO_V3_STM32) or in ports/stm32/.
-    - path: "{src/controller/stm32_failsafe.cpp,ports/stm32/**/gm_failsafe.h,ports/stm32/**/gm_boot_outputs.h,lib/GaggiMateController/src/GaggiuinoV3Outputs.h}"
-      instructions: |
-        STRICT: the fail-safe drives the heater, pump and valve outputs off in every fault path. Treat each of these as a
-        blocking finding:
-        - a changed order of the register writes that drive the outputs off (BSRR, then OTYPER, then MODER);
-        - a new dependency on the heap, on the RTOS kernel, on initialised RAM or on a driver object;
-        - a fault or reset path that no longer reaches the fail-safe, or an output pin that is no longer covered;
-        - work done before the outputs are off.
-        Ask for the evidence that behaviour did not change: image comparison, host tests, or a bench result.
-    - path: "{src/controller/stm32_task_watchdog.cpp,ports/stm32/**/gm_task_watchdog*,test/test_task_watchdog/**}"
-      instructions: |
-        STRICT: the task watchdog reloads the hardware watchdog only while the loop, heater, thermocouple, ADC and pump
-        tasks have all marked themselves alive. Blocking findings: a longer timeout or margin; a task that is no longer
-        watched; a reload that no longer depends on every mark; blocking work, locks or logging in the mark path or the
-        supervisor; a test of the margins that was removed or loosened.
-    - path: "lib/GaggiMateController/src/peripherals/{Heater,HeaterCoordinator,Max31855Thermocouple,NtcThermistor,ADSAdc,DimmedPump}.{cpp,h}"
-      instructions: |
-        STRICT: Heater.cpp holds the thermal-runaway shutoff, and these task loops carry the task watchdog's marks.
-        Blocking findings: a higher temperature limit or a later or weaker runaway shutoff; a sensor error that no longer
-        stops the heater; a watchdog mark that moved, was removed or now runs on a path that does not prove the task is
-        making progress; a new unbounded wait inside a control task.
-    - path: "{lib/GaggiMateController/src/GaggiMateController.{cpp,h},src/controller/main.cpp}"
-      instructions: |
-        STRICT: this holds the stop on a lost link (no ping for 20 s), the thermal-runaway shutdown, the slot confirm and
-        the idle gate before a firmware update. Blocking findings: a longer or removable ping timeout; a message that
-        counts as a ping without proving the display is alive; an output left on after either shutdown; an update that
-        can start while the heater, pump or valve is in use; a trial image confirmed earlier or on weaker conditions.
-    - path: "{src/stm32_bootloader/**,scripts/stm32_bootloader_build.py}"
-      instructions: |
-        STRICT: this bootloader is flashed with a debug probe and is not replaced by normal updates, so a mistake in it
-        stays on the machine. Blocking findings: a path that can leave no bootable slot or boot an unverified image;
-        outputs not held off while it runs; a change to the frozen link format the module relies on; an unchecked length
-        or offset in the flash write path.
-    - path: "{ports/stm32/**/gm_slots*,ports/stm32/**/gm_boot_*,ports/stm32/**/gm_md5.h,src/controller/stm32_slots.cpp,scripts/gm_slot_header.py,scripts/stm32_slot_image.py,src/display/core/ControllerSlots.{cpp,h},src/display/core/StartupModeHold.h}"
-      instructions: |
-        STRICT: this is the two-slot update of the controller. Blocking findings: the running or last confirmed slot can
-        be erased or marked bad; an image can be activated without its size, CRC and header checks; the revert after a
-        failed trial no longer happens; the slot header layout differs between the C++ and the Python writers; an update
-        that no longer waits until the machine is idle.
-    - path: "{lib/NanoPbComm/src/uart/{UartOtaSlots.h,UartOta.h,UartFraming.h,UartOtaReceiverStm32.cpp,UartOtaRefusal.h},test/test_frozen_link/**}"
-      instructions: |
-        STRICT: the bootloader already on the board speaks this wire format and cannot be updated with the module.
-        Blocking findings: any change to frame layout, opcodes, field sizes or byte order; expected bytes in
-        test_frozen_link changed to make the test pass.
-    - path: "{.coderabbit.yaml,.github/workflows/**,.github/actions/**,scripts/ci/**,sonar-project.properties}"
-      instructions: |
-        STRICT: these decide what may merge into master without a human. Blocking findings: a required job that can now
-        be skipped or ignore a failure; a check name that changed; wider token permissions; a way for someone other than
-        the repository's owner to start a workflow that holds a secret.
+chat:
+  auto_reply: false

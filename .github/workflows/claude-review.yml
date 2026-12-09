@@ -1,0 +1,82 @@
+# The review that the merge gate requires of every pull request into master (LEDGER D-21). It replaced CodeRabbit.
+#
+# Claude Code reads the change on the owner's subscription (secret CLAUDE_CODE_OAUTH_TOKEN) with read-only tools and
+# returns its findings in the shape of .github/claude-review/schema.json. scripts/ci/claude_review.py then posts them as
+# one review, as github-actions[bot]: it approves when no finding blocks, and requests changes otherwise. The check
+# `claude-review` and that approval are what the ruleset requires; the rules Claude follows are in
+# .github/claude-review/rules.md.
+#
+# Every push reviews again (the ruleset dismisses an approval on a push). After answering a finding in its thread
+# without a push, re-run the latest run of this workflow for the pull request (`gh run rerun <run id>`).
+name: Claude review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions: {}
+
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  claude-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      pull-requests: write # posts the review; the repository lets Actions approve for this job (ENVIRONMENT.md 4.3)
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number }}
+      REVIEW_DIR: ${{ github.workspace }}/.review
+    steps:
+      # Fails rather than skips: a required check that is skipped counts as passed. A pull request this job cannot
+      # review keeps a failed check, and the owner decides about it.
+      - name: Refuse what this review cannot cover
+        env:
+          ASSOCIATION: ${{ github.event.pull_request.author_association }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+        run: |
+          if [[ "$HEAD_REPO" != "$GITHUB_REPOSITORY" ]]; then
+            echo "::error::A pull request from another repository gets no secrets, so it is not reviewed here."
+            exit 1
+          fi
+          if [[ "$ASSOCIATION" != OWNER ]]; then
+            echo "::error::Only the repository owner's pull requests are reviewed (author association: $ASSOCIATION)."
+            exit 1
+          fi
+          if [[ "$DRAFT" == true ]]; then
+            echo "::error::A draft is not reviewed. Mark it ready for review to start one."
+            exit 1
+          fi
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Gather the change and the earlier threads
+        id: prepare
+        run: python3 scripts/ci/claude_review.py prepare --pr "$PR" --dir "$REVIEW_DIR"
+      - name: Review
+        id: claude
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # The workflow's own token: the action then makes no Claude GitHub App token, and Claude gets no tool that
+          # writes to GitHub.
+          github_token: ${{ github.token }}
+          prompt: Read .review/task.md and do what it says.
+          claude_args: >-
+            --model ${{ steps.prepare.outputs.model }}
+            --max-turns 80
+            --permission-mode dontAsk
+            --allowedTools Read,Grep,Glob
+            --disallowedTools Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch,Task
+            --json-schema '${{ steps.prepare.outputs.schema }}'
+      - name: Post the review
+        env:
+          RESULT: ${{ steps.claude.outputs.structured_output }}
+        run: python3 scripts/ci/claude_review.py publish --pr "$PR" --dir "$REVIEW_DIR"
