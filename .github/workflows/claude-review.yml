@@ -30,7 +30,7 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: read
-      pull-requests: write # posts the review; the repository lets Actions approve for this job (ENVIRONMENT.md 4.3)
+      pull-requests: write # posts the review; the repository lets Actions approve for this job (docs/fork/ENVIRONMENT.md 4.3)
     env:
       GH_TOKEN: ${{ github.token }}
       PR: ${{ github.event.pull_request.number }}

@@ -28,10 +28,11 @@ result, or which reader is misled by which sentence. A finding without that is n
 - **The stock build.** Hard rule 3: the fork's changes sit behind build flags (`GM_*`, `GAGGIUINO_V3_STM32`) or in
   `ports/stm32/`, so the stock environments (`controller`, `display`, `display-headless-8m`) build as upstream's do. A
   change to the stock `controller` image needs the label `stock-binary-changed` and a reason.
-- **Docs that disagree.** The fork's docs (HANDOVER.md, LEDGER.md, TASKS.md, STM32-PORT.md, ENVIRONMENT.md, the side
-  quests) are how the next agent starts cold, so a doc that contradicts the code, another doc or itself is a real
-  defect: a claimed register setting the code does not make, a status that the record's own text contradicts, a
-  procedure that a later decision replaced. Check claims about the code against the code.
+- **Docs that disagree.** The fork's docs (`docs/fork/`: HANDOVER.md, STM32-PORT.md, ENVIRONMENT.md, the ledger entries
+  in `ledger/`, the cards in `tasks/`, the side quests) are how the next agent starts cold, so a doc that contradicts
+  the code, another doc or itself is a real defect: a claimed register setting the code does not make, a status that
+  the record's own text contradicts, a procedure that a later decision replaced. Check claims about the code against
+  the code.
 - **What was checked.** Hard rule 7: "built", "host-tested" and "sim-tested" are not "verified on the machine". Flag a
   claim of hardware behaviour, in a doc or a pull request description, that no log or bench result supports.
 - **Doc conventions** (AGENTS.md, Documentation conventions): IDs that no doc defines (the `doc-refs` job checks this
@@ -164,7 +165,8 @@ Paths: `.github/workflows/**`, `.github/actions/**`, `.github/claude-review/**`,
 
 These decide what may merge into `master` without a human. Blocking: a required job that can now be skipped or ignore
 a failure; a check name that changed; wider token permissions; a way for someone other than the repository's owner to
-start a workflow that holds a secret; a review rule in this file that was weakened without a decision in LEDGER.md.
+start a workflow that holds a secret; a review rule in this file that was weakened without a decision in
+`docs/fork/ledger/`.
 
 ## Settled points
 
@@ -196,14 +198,14 @@ they apply.
 - `scripts/bench/gm.py flush stop`: the owner accepts the race between the client-side type check and
   `req:process:deactivate` rather than add a firmware request for a bench tool. `req:flush:stop` does not stop timed
   flushes.
-- TASKS.md, T-54's trial-slot switch-back: the newest controller slot must still be on trial when a module carrying a
-  different controller build first asks for INFO. Flashing the module over USB takes more than 60 s, and module traffic
-  can confirm the trial after 60 s, so flashing the module alone does not reliably stage this case; unobserved means
-  "not benched".
-- ST-Link trial recovery (TASKS.md): the erased slot is not always the bootloader's free slot. That depends on which
-  slot was on trial and whether the bootloader is still in the boot that rejected it; in bootloader versions where
-  `boot_main.cpp` passes the pre-write slot states to `runUpdate()`, INFO and the free-slot calculation do not show a
-  rejection written in that boot. Judge recovery by the states reported for that boot.
+- `docs/fork/tasks/T-54.md`, the trial-slot switch-back: the newest controller slot must still be on trial when a
+  module carrying a different controller build first asks for INFO. Flashing the module over USB takes more than 60 s,
+  and module traffic can confirm the trial after 60 s, so flashing the module alone does not reliably stage this case;
+  unobserved means "not benched".
+- ST-Link trial recovery (`docs/fork/tasks/T-58.md`): the erased slot is not always the bootloader's free slot. That
+  depends on which slot was on trial and whether the bootloader is still in the boot that rejected it; in bootloader
+  versions where `boot_main.cpp` passes the pre-write slot states to `runUpdate()`, INFO and the free-slot calculation
+  do not show a rejection written in that boot. Judge recovery by the states reported for that boot.
 - `web/src/pages/Settings/settingsForm.js`: the form can miss an autotune result while disconnected, so an unrelated
   save leaves out untouched PID gains; gains typed, imported or chosen through a profile are sent even when they equal
   the displayed ones. In `web/src/pages/Settings/index.jsx`, `evt:autotune-result` can overlap a `POST /api/settings`,
@@ -211,7 +213,7 @@ they apply.
 - `lib/GaggiMateController/src/peripherals/Heater.cpp`: autotune can run at any setpoint, zero included. A missing
   setpoint alone does not prove the heater is off while autotuning; T-65 reports the autotune output while
   `autotuning` is set.
-- HANDOVER.md may write `gm.py` for `scripts/bench/gm.py`; the file map and AGENTS.md give the full path.
+- `docs/fork/HANDOVER.md` may write `gm.py` for `scripts/bench/gm.py`; the file map and AGENTS.md give the full path.
 
 ## Not reviewed
 
