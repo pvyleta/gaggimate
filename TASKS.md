@@ -1661,7 +1661,7 @@ T-39 builds, not through the local ff-only merge.
     60 Hz control passes). While stale the controller reports 0 bar (`PressureSensor::getPressure()`), and a pump with a
     pressure or flow target is held off without updating the pressure controller (`DimmedPump::holdForStalePressure()`);
     POWER commands (flush, hot water, manual phases) run on. Stale for over 1 s while the pump has such a target: the loop
-    task stops every output and sends `ERROR_CODE_PRESSURE_SENSOR` = 66 (fork-only, next to T-71's 64; T-77, the heater-rise check, uses the existing 4, no
+    task stops every output and sends `ERROR_CODE_PRESSURE_SENSOR` = 66 (fork-only; the open pump-gate change in PR 47 takes 64; no
     proto change); the module ends the shot, goes to Standby and shows "Pressure sensor error" (module builds with
     `GM_CONTROLLER_SLOTS`; others show "Unknown error"). It clears by itself, with error 0, after 1 s of samples without a
     gap. `errorState` changes only from NONE to 66 and back, in a critical section, so a thermal runaway is never overwritten
@@ -1686,8 +1686,9 @@ T-39 builds, not through the local ff-only merge.
      connected. Install the build the usual way (RELEASES.md section 1) once the owner says so.
   1. **No false alarm at idle.** With `python scripts/bench/remote_log.py` running for 10 minutes: the `SPS ... errors=0` lines,
      no `ADC I2C` line, no `Pressure samples again` line, no `error 66`.
-  2. **Optional, the real bus held low, off mains.** Plugging into the Qwiic connector J2 for a test is allowed (PLAN
-     section 3 rule 3): J2 carries I2C1 on the 3.3 V side (L-017). With a wire **through a 470 ohm resistor**, connect J2's
+  2. **Optional, the real bus held low, off mains, only with the owner's agreement.** It needs a temporary wire on the
+     Qwiic connector J2, which PLAN section 3 rule 3 does not cover (it allows unplugging and replugging a connector), so
+     the owner decides it under hard rule 2. J2 carries I2C1 on the 3.3 V side (L-017). With a wire **through a 470 ohm resistor**, connect J2's
      SDA to its GND for about 2 s, then remove it. Never touch SCL or 3.3 V (the core's own recovery drives SCL push-pull).
      In Standby: the log shows `ADC I2C: ... SDA still low` recoveries, then, within a few seconds of the wire coming off
      (the F411's I2C controller may stay busy until the next recovery resets it), `Pressure samples again after none for
