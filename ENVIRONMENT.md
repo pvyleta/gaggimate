@@ -186,7 +186,8 @@ firmware images and the web UI bundle are still built on Windows, through WSL in
 1. **WSL2 and Ubuntu:** `wsl --install` in an admin PowerShell, then a user name at the first start. Ubuntu 26.04 with
    WSLg is known to work. No `.wslconfig` or `wsl.conf` changes are needed.
 2. **Display simulator:** `bash scripts/sim.sh setup` installs the apt packages `build-essential libsdl2-dev python3-venv
-   python3-pil` and PlatformIO in a venv, `~/.venvs/pio` (unpinned; 6.2.0 is known to work). It runs apt as root
+   python3-pil rsync` and PlatformIO in a venv, `~/.venvs/pio` (unpinned; 6.2.0 is known to work). `rsync` was added
+   on 2026-12-08 (T-62); Ubuntu 26.04 already ships it (3.4.1), so setups from before need nothing. It runs apt as root
    through Windows interop (`wsl.exe -u root`), so it asks for no password and an agent can run it. A plain `sudo apt`
    in WSL does ask.
 3. **BlackPill simulator:** `bash scripts/sim.sh stm32 setup` unpacks Renode 1.17.1's Linux portable build
@@ -195,7 +196,10 @@ firmware images and the web UI bundle are still built on Windows, through WSL in
    register descriptions (SHA-256 pinned) to `~/.cache/gm-sim/`, so it needs internet once.
 
 Build output goes to `~/.cache/gm-sim/<checkout>-<hash>/` inside WSL, so Windows and WSL never share a `.pio` folder.
-If WSL2 is not available, Renode's Windows portable build works too (`sim-stm32/README.md`, Fallback).
+The display simulator is compiled from a copy of the checkout in that folder's `tree/` (about 25 MB), which every
+build first brings up to date with `rsync`, because WSL reads the Windows disk slowly (T-62). The simulator still runs
+in the checkout, so `sim_data/` stays there. Edit the checkout, never the copy. The folders of deleted worktrees stay
+until removed by hand. If WSL2 is not available, Renode's Windows portable build works too (`sim-stm32/README.md`, Fallback).
 
 Gotchas that `sim.sh` already handles: `wsl.exe` without `-e` hands its command line to a login shell that expands it
 again; Git Bash needs `MSYS_NO_PATHCONV=1` for `wsl.exe`, and WSL hands that variable on to the Windows programs it
