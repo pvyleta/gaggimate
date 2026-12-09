@@ -128,6 +128,14 @@ class GaggiMateController {
     // when the link comes up, so a reconnect alone never lets slotConfirmReady() confirm a trial image.
     std::atomic<unsigned long> lastModulePingTime{0}; // written on the comms task, read on the loop task
 #endif
+#ifdef GM_HEATER_RISE_GUARD
+    // Last in the class, as above, so that the stock controller's declarations keep their line numbers.
+
+  public:
+    // T-70: stops the heater, as an over-temperature does, when it runs hard and the boiler's reading does not rise
+    // (peripherals/HeaterRiseGuard.h). Call it on the loop task after each loop(); upstream would call it inside loop().
+    void checkHeaterRise(unsigned long now);
+#endif
 };
 
 #endif // GAGGIMATECONTROLLER_H

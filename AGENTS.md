@@ -49,10 +49,12 @@ The code map in CONTRIBUTING.md describes upstream's layout and is still accurat
 
 ## Hard rules
 
-1. **Safety.** The board switches mains and a boiler heater. Never weaken the thermal-runaway shutoff, the 20 s
-   link-loss stop, the STM32 fail-safe or the task watchdog. Never run or suggest a live-mains test without the setup
-   in PLAN section 3. Flashing over a cable and bring-up happen with the machine unplugged at the wall; updating the
-   module over Wi-Fi is the exception (PLAN section 3 rule 4).
+1. **Safety.** The board switches mains and a boiler heater. Never weaken the boiler temperature cut-offs (a reading
+   above 170 C; a sensor that reads 0 C or below or fails half its reads; on the BlackPill, a heater at 90 % or more
+   whose boiler reading does not rise, T-70), the 20 s link-loss stop, the STM32 fail-safe or the task watchdog. The code calls
+   all three cut-offs "thermal runaway"; none of them sees a sensor that still reads part of the heat. Never run or
+   suggest a live-mains test without the setup in PLAN section 3. Flashing over a cable and bring-up happen with the
+   machine unplugged at the wall; updating the module over Wi-Fi is the exception (PLAN section 3 rule 4).
 2. **No hardware or cable changes.** If a step would need one, record it as a blocker in LEDGER.md and do not do it.
 3. **Keep the firmware diff isolated.** Put changes behind build flags (`GM_*`, `GAGGIUINO_V3_STM32`) or in
    `ports/stm32/`, so that the stock envs (`controller`, `display`, `display-headless-8m`) build as they did and upstream
@@ -163,7 +165,7 @@ for one only for what the PC cannot reach (SQ-07).
 - **The machine is still needed** for: anything running on the BlackPill; the J1 link and its timing (the sim's mock
   sits above the transport); fork features the sim does not build (`GM_REMOTE_LOG`, the controller update through the
   module); pins and drivers (`src/display/drivers/`); Wi-Fi, mDNS, MQTT, HomeKit, BLE scales and OTA; real temperatures
-  and pressures (the mock is not calibrated). Safety paths (thermal-runaway shutoff, link-loss stop, fail-safe,
+  and pressures (the mock is not calibrated). Safety paths (the boiler temperature cut-offs, link-loss stop, fail-safe,
   watchdogs) and anything on mains always need the bench setup in PLAN section 3, whatever the sim shows.
 - **Put the build on the machine yourself** when it needs a check there (hard rule 5), and ask the owner only for what
   needs hands or eyes at the machine.

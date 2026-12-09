@@ -783,8 +783,8 @@ A transfer of 160 KB takes about 160 chunks of 22 ms on the wire, plus the answe
 - Next it starts the watchdog and sets it to about 8 s (prescaler 256, reload 1000: 5.4 s with the fastest LSI, 15 s with the
   slowest), whether or not the reset left it running. Its main loop reloads it. That is longer than any single erase (2 s), so
   even a stalled CPU (13.6 step 5) cannot trip it.
-- The bootloader never switches an output on. The heater stays off for the whole update, so the thermal-runaway shutoff has
-  nothing to watch. The application's shutoff, link-loss stop, fail-safe and task watchdog do not change.
+- The bootloader never switches an output on. The heater stays off for the whole update, so the boiler temperature
+  cut-offs have nothing to watch. The application's cut-offs, link-loss stop, fail-safe and task watchdog do not change.
 - The application enters the bootloader only through `BEGIN` or `ACTIVATE`, only when idle, and only after `stopOutputs()`.
 - While the bootloader waits for the module, it gives up after **30 s without a valid frame** (keepalives count) and starts the
   first candidate. With no candidate it keeps waiting, outputs off. Stage 2 counts update requests only (13.16).
@@ -1285,3 +1285,82 @@ placement for every 8-byte stack alignment, which guard an address hit, the marg
 handler hit, then one test-fault image (built by `scripts/sim.sh stm32 test` into `.pio/build-faulttest`) with faults 3 to 8,
 each of which stops through its own vector and leaves the expected record (LEDGER L-186). Faults on purpose: test faults 3 to 8
 (section 11). Not yet on the machine: the bench steps are in TASKS T-61.
+
+## 15. Heater runaway check (T-70, 2026-12-09)
+
+**Why.** The controller stops the heater when the filtered boiler reading goes above 170 C (`MAX_SAFE_TEMP`), when a read
+gives 0 C or below, and when half of the last 20 reads fail (`Max31855Thermocouple.cpp`). The code calls that "thermal
+runaway", but nothing checked that the boiler warms while the heater runs. A thermocouple that has come off the boiler, or
+whose wires have shorted together away from the tip, reads a valid room temperature: the PID holds 100 %, and nothing stops
+the heater before the boiler's thermal fuse (if it is still in the circuit, LEDGER Q-16) or the module's standby timeout
+(15 minutes by default, and it can be off). Upstream and Gaggiuino have the same gap.
+
+**What.** Behind `-DGM_HEATER_RISE_GUARD`, set in `controller-stm32-blackpill` and so in its slot builds. The decision is
+`heater_rise_guard::Guard` in `lib/GaggiMateController/src/peripherals/HeaterRiseGuard.h`, pure, with the host test
+`test/test_heater_rise_guard`. `GaggiMateController::checkHeaterRise()`, at the end of `GaggiMateController.cpp` so that no
+stock line moves, feeds it from the loop task after each `loop()`, about every 250 ms: the filtered reading,
+`Heater::getDutyCycle()`, whether the heater is on (a setpoint above 0 or an autotune: the output keeps its last value in
+Standby), and whether water is drawn (pump power above 0 or the brew valve open). On a trip it logs `Heater runaway: ...` and
+calls `thermalRunawayShutdown()`, the over-temperature's own stop: heater, pump and valve off, latched until the controller
+restarts, `ERROR_CODE_RUNAWAY` to the module, which shows "Temperature error, restart..." and goes to Standby. The existing
+cut-offs, their thresholds and the tasks they run on are unchanged. Upstream could take it without the flag, with the call
+inside `loop()` and the guard as a member.
+
+**The rule.** While all of these hold, the reading has to rise 3 C above its lowest value in the window within 30 s. Each time
+it does, a new window starts from the current reading; a sample where one of them does not hold closes the window.
+
+- The heater is on and its output is 90 % or more.
+- The pump has no power and the brew valve is closed.
+- The reading is above 0 C and below 95 C.
+
+**Why these numbers.** From the boiler's response on this machine (LEDGER L-167) and a model of it in the host test.
+
+| Number | Why |
+|---|---|
+| 90 % | A sensor off the boiler reads tens of degrees below the setpoint, so the PID saturates (with Kp 30 per C, 100 % at 33 C below). Holding brew temperature takes about 7 %. In the model the threshold moves the trip by 3 to 4 s against 50 %, and 90 % keeps the PID's own approach to the setpoint out of the check. |
+| 3 C in 30 s | At full power the reading rose 1.48 C/s after 9 s of dead time and a 4.6 s lag (the T-27 autotune), so 3 C comes about 15 s after the heater goes to full, from cold or right after a shot. A model slowed to the PID heat-up of L-167 (0.8 C/s, 12 s of dead time) needs about 20 s. A longer window lets a boiler that the sensor cannot see heat for longer: in the measured model a sensor that comes off at brew temperature trips after about 36 s with the boiler near 146 C, about what Steam mode holds here (153 C); 40 s gives about 159 C, and 60 s about 185 C, where boiler thermal fuses often sit (184 C is a common rating; UNVERIFIED for this machine). 3 C rather than 2 C, so that the 0.25 C steps and noise cannot fake a rise, and a sensor hanging in the warm air next to the boiler has to climb at least 0.1 C/s to hold the heater on. |
+| No water drawn | A flush at about 6 ml/s takes more heat than the 1,360 W heater gives, so the reading falls at full output for as long as it runs; shots and hot water (Water mode runs the pump) are the same. |
+| Below 95 C | Above boiling the boiler loses heat as steam through the manual steam valve, which the controller cannot see; while steaming the reading falls, or settles at full output. The thermocouple sits on the boiler body, which the heater warms first, so it reads above the water; here about 8 C above it at brew temperature (the owner's offset). 95 C keeps the check 5 C below boiling. Brew temperature here is 101 C raw, so the check is off once the boiler is up to temperature, and a sensor that comes off soon reads below 95 C. |
+| From the lowest reading | After a shot the reading can go on falling for the dead time while the cold water reaches the sensor. |
+
+**Alternatives weighed.**
+
+1. Marlin's two checks as they are. Its heating watch (after a setpoint increase, a rise of a few degrees within a period) is
+   the check here, but armed by the output, not by a setpoint change: started only by a setpoint change it misses a sensor
+   that comes off a boiler already at temperature. Marlin's second check (more than a few degrees below the target for longer
+   than a period, once the target was reached) trips on every long shot, flush and steaming session.
+2. An energy balance: compare the rise with the heat put in and require part of it. It would also catch a sensor that still
+   sees part of the heat, but it needs the heater's wattage and the boiler's heat capacity for each machine, and the heat lost
+   to water and steam, which the controller does not measure. A wrong value stops the machine in normal use.
+3. A limit on the time at full output: simple, but steaming or shots back to back run at full output for minutes, so it would
+   have to be long, and the stop would come minutes late.
+4. Holding the check off when there is no mains (the zero-cross count), so that it stays quiet on the bench: the count is taken
+   once at boot (`DimmedPump::setup()`), a boot without mains followed by mains has been seen (L-172), and a dead zero-cross
+   circuit would switch the check off for good.
+5. On the module: it sees the same readings, but its stop would depend on the link and on the module running.
+
+**What it cannot see** (LEDGER R-26). A reading that rises with the heater, only too little or offset: a thermocouple resting
+loosely on the boiler, a short close to it, an amplifier with a large offset. The boiler's thermal fuse is the last stop for
+those (Q-16).
+
+**Off mains.** With the machine unplugged and the BlackPill on USB or ST-Link power, the heater output warms nothing, so Brew
+trips the check about 30 s after the heater goes to full. That is the check working, not a fault of the build. For benches
+off mains keep the machine in Standby. A trial image that trips it before its 60 s confirm stays unconfirmed for that boot
+(`slotConfirmReady()` needs no error); a power-off is not counted as a failed trial, so it confirms at the next boot on mains
+(section 13.10).
+
+**Tests.** Host: 30 cases in `test/test_heater_rise_guard`. Fifteen drive the decision directly (the trip at exactly 30 s,
+3 C in time, 2.9 C not, the rise from the lowest reading, a falling reading, each condition that holds it off, a sensor in
+error and NaN, the counter wrapping, a fresh start after a trip). Fifteen run it against the two boiler models with the
+owner's PID gains, the 0.25 C steps and the controller's filter: the first heat-up from 20 C and from 5 C, a 60 s flush, a
+2-minute shot, shots back to back, hot water, three minutes of steaming, steam from cold, an autotune from cold and from hot,
+setpoint steps up and down, Standby and back; none trips, and no window runs past 16 s (measured model) or 21 s (slow model).
+A sensor stuck at 30 C trips 30 s after the start, one that comes off at brew temperature 36 s after, and Brew without mains
+30 s after. Ten deliberate mutations of the decision were each caught.
+
+Sim: `sim-stm32/tests/heater_rise.robot` runs the real slot A image in Renode with the plant (SQ-07 stage 4c) set to no
+mains and the module stand-in sending a 93 C setpoint. The heater pin came on at 10.33 s virtual, the `Heater runaway` line
+came at 40.39 s with the reading at 25.00 C, the pin went off 0.1 ms later, the stand-in heard error 4, and the heater did not
+come on again. With mains, `plant.robot` passes with this build: the boiler heats at full power to 92.5 C in 64.7 s and holds
+there with no trip; its link-loss test opens the valve, which holds the check off. Not on the machine: the bench steps are in
+TASKS T-70.

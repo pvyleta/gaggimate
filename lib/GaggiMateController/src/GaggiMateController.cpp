@@ -847,3 +847,36 @@ bool GaggiMateController::slotEnterUpdate() {
     return true;
 }
 #endif
+
+#ifdef GM_HEATER_RISE_GUARD
+// T-70: at the end of the file for the same reason as slotEnterUpdate() above. Upstream would include the header at the top
+// and keep the guard as a member.
+#include <peripherals/HeaterRiseGuard.h>
+
+namespace {
+heater_rise_guard::Guard heaterRiseGuard; // one controller; used on the loop task only
+} // namespace
+
+// Watches the brew boiler only: the thresholds are worked out for a single small boiler (T-70). Reads what the heater, pump
+// and valve were last told, as sendSensorData() does from the same task. The over-temperature and read-error cut-offs stay
+// where they are; this adds a third way into the same shutdown.
+void GaggiMateController::checkHeaterRise(unsigned long now) {
+    if (heater == nullptr || brewTemperature == nullptr)
+        return;
+    const float pumpPower = pump != nullptr && pump->getPumpPowerPtr() != nullptr ? *pump->getPumpPowerPtr() : 0.0f;
+    heater_rise_guard::Sample sample{};
+    sample.nowMs = static_cast<uint32_t>(now);
+    sample.temperatureC = brewTemperature->read();
+    sample.outputPercent = heater->getDutyCycle();
+    sample.heaterOn = heater->isAutotuning() || heater->getSetpoint() > 0.0f;
+    sample.waterDrawn = pumpPower > 0.0f || (valve != nullptr && valve->getState());
+    if (!heaterRiseGuard.update(sample))
+        return;
+    ESP_LOGE(LOG_TAG,
+             "Heater runaway: output %.0f%% for %lu s, reading %.2f C, lowest %.2f C, from %.2f C, needs +%.0f C. "
+             "Thermocouple off the boiler?",
+             sample.outputPercent, static_cast<unsigned long>(heater_rise_guard::kWindowMs / 1000), sample.temperatureC,
+             heaterRiseGuard.windowLowestC(), heaterRiseGuard.windowStartC(), heater_rise_guard::kMinRiseC);
+    thermalRunawayShutdown();
+}
+#endif

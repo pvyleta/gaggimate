@@ -63,18 +63,24 @@ reviews:
         tasks have all marked themselves alive. Blocking findings: a longer timeout or margin; a task that is no longer
         watched; a reload that no longer depends on every mark; blocking work, locks or logging in the mark path or the
         supervisor; a test of the margins that was removed or loosened.
-    - path: "lib/GaggiMateController/src/peripherals/{Heater,HeaterCoordinator,Max31855Thermocouple,NtcThermistor,ADSAdc,DimmedPump}.{cpp,h}"
+    - path: "{lib/GaggiMateController/src/peripherals/{Heater,HeaterCoordinator,Max31855Thermocouple,NtcThermistor,ADSAdc,DimmedPump,HeaterRiseGuard}.{cpp,h},test/test_heater_rise_guard/**,sim-stm32/tests/heater_rise.robot}"
       instructions: |
-        STRICT: Heater.cpp holds the thermal-runaway shutoff, and these task loops carry the task watchdog's marks.
-        Blocking findings: a higher temperature limit or a later or weaker runaway shutoff; a sensor error that no longer
-        stops the heater; a watchdog mark that moved, was removed or now runs on a path that does not prove the task is
-        making progress; a new unbounded wait inside a control task.
+        STRICT: these hold the boiler temperature cut-offs that the code calls thermal runaway: the over-temperature and
+        sensor-error stops in Max31855Thermocouple.cpp and NtcThermistor.cpp, the autotune's limits in Heater.cpp, and
+        the stop for a heater that runs hard while the reading does not rise (HeaterRiseGuard.h, T-70). These task loops
+        also carry the task watchdog's marks.
+        Blocking findings: a higher temperature limit or a later or weaker runaway shutoff; a longer window, a smaller
+        required rise or more conditions that hold the rise check off; a test of its thresholds that was removed or
+        loosened; a sensor error that no longer stops the heater; a watchdog mark that moved, was removed or now runs on
+        a path that does not prove the task is making progress; a new unbounded wait inside a control task.
     - path: "{lib/GaggiMateController/src/GaggiMateController.{cpp,h},src/controller/main.cpp}"
       instructions: |
-        STRICT: this holds the stop on a lost link (no ping for 20 s), the thermal-runaway shutdown, the slot confirm and
-        the idle gate before a firmware update. Blocking findings: a longer or removable ping timeout; a message that
-        counts as a ping without proving the display is alive; an output left on after either shutdown; an update that
-        can start while the heater, pump or valve is in use; a trial image confirmed earlier or on weaker conditions.
+        STRICT: this holds the stop on a lost link (no ping for 20 s), the thermal-runaway shutdown and the call into the
+        heater rise check (T-70), the slot confirm and the idle gate before a firmware update. Blocking findings: a
+        longer or removable ping timeout; a message that counts as a ping without proving the display is alive; an
+        output left on after either shutdown; a heater rise check that is no longer called after every loop pass or
+        no longer ends in the shutdown; an update that can start while the heater, pump or valve is in use; a trial
+        image confirmed earlier or on weaker conditions.
     - path: "{src/stm32_bootloader/**,scripts/stm32_bootloader_build.py}"
       instructions: |
         STRICT: this bootloader is flashed with a debug probe and is not replaced by normal updates, so a mistake in it

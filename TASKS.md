@@ -21,7 +21,8 @@ As of 2026-12-07.
    with status `proposed` instead of doing it.
 6. Standing rules (PLAN section 3): no hardware or cable changes; no web UI updates except as
    PLAN section 3 rule 4 allows; do not
-   weaken the thermal-runaway shutoff or the 20 s link-loss stop; no mains work without the
+   weaken the boiler temperature cut-offs (over 170 C, sensor errors, heater not warming the
+   boiler) or the 20 s link-loss stop; no mains work without the
    owner and the PLAN section 3 setup; keep firmware changes behind build flags or in
    `ports/stm32`; never push to `upstream`; push your branch and open the pull request without asking, but
    never push `master`; tags, releases and flashing only when the owner asks.
@@ -106,6 +107,7 @@ As of 2026-12-07.
 | T-62 | Build the display simulator from a copy of the sources inside WSL | agent | none | done |
 | T-63 | `sim.sh shot` says it saved a file it did not write | agent | none | proposed (2026-12-08, T-62) |
 | T-66 | A new worktree's second firmware build on Windows compiles everything again | agent | none | proposed (2026-12-09) |
+| T-70 | Stop a heater that runs hard while the boiler's reading does not rise | agent, owner at the machine for the bench | none | built and host-tested (2026-12-09, L-198); bench steps open, a safety path: installed only once the owner agrees |
 
 T-01, T-02, T-04, T-09 and T-10 touch different files and can run in parallel. T-04 to T-07
 all touch the STM32 start-up code: run them one after another.
@@ -1557,3 +1559,60 @@ T-39 builds, not through the local ff-only merge.
   image stays identical (hard rule 3), and the stock envs build as before.
 - **Done when:** a new worktree's second build of each fork env compiles only what changed, and the images are byte
   for byte the same as without the fix.
+
+### T-70 Stop a heater that runs hard while the boiler's reading does not rise
+
+- **Why:** found by a read-only review of the fork on 2026-12-09. The controller's only temperature stops were a filtered
+  reading above 170 C and a failing sensor (a read at or below 0 C, or 10 of the last 20 reads failing; L-101). A
+  thermocouple that comes off the boiler, or whose wires short together away from the tip, reads a valid room temperature:
+  the PID holds 100 % and nothing stops the heater before the boiler's thermal fuse (if it is still fitted, Q-16) or the
+  module's standby timeout (15 minutes by default, and it can be off). Upstream and Gaggiuino have the same gap. The docs
+  called the existing stop the "thermal-runaway shutoff", which claimed more than it does.
+- **Read:** STM32-PORT.md section 15; `Max31855Thermocouple.cpp`, `Heater.cpp`, `GaggiMateController::thermalRunawayShutdown()`;
+  L-167, the boiler's measured response.
+- **Do:** the heater runaway check 3D-printer firmware runs (Marlin's heating watch): while the output stays high, the
+  reading must rise a minimum amount within a window, or the existing shutdown runs. Thresholds from L-167, so that no
+  heat-up, shot, flush, hot water, steaming, autotune or setpoint step trips it. A pure helper with host tests for each of
+  those and for a stuck sensor; behind a `GM_*` flag; the stock `controller` identical. Correct the docs' wording; ask the
+  owner about the thermal fuse.
+- **Done when:** built and host-tested with the stock `controller` identical and the bench steps written (this card); then
+  the bench below, on the machine.
+- **Result (2026-12-09):** built and host-tested, **not run on the machine** (L-198, STM32-PORT.md section 15). Behind
+  `-DGM_HEATER_RISE_GUARD` in `controller-stm32-blackpill` and its slot builds: while the heater is on at 90 % or more, the
+  pump has no power, the brew valve is closed and the reading is between 0 and 95 C, the reading has to rise 3 C above its
+  lowest value within 30 s, or `thermalRunawayShutdown()` runs (outputs off, latched, `ERROR_CODE_RUNAWAY` to the module,
+  which shows "Temperature error, restart..."). The decision is `HeaterRiseGuard.h`; `GaggiMateController::checkHeaterRise()`
+  feeds it from the loop task (`src/controller/main.cpp`). The other cut-offs, the link-loss stop, the fail-safe and the
+  watchdog are untouched.
+  - Host: `test_heater_rise_guard`, 30 cases, against the decision itself and against two models of the boiler fitted to
+    L-167 with the owner's PID gains; in normal use no window runs past 15.0 s (measured model) or 20.5 s (slow model)
+    of its 30 s. A sensor stuck at 30 C trips at 30 s, one that comes off at brew temperature 36 s later. Ten deliberate
+    mutations all caught. Full native run: 28 of 28 suites without `test_ota_loadtest`, 387 cases, 0 failed.
+  - Sim: `sim-stm32/tests/heater_rise.robot` (new) runs the real image in Renode with the plant at no mains and the
+    module stand-in in Brew at 93 C: the heater ran 30.06 s at full power, then the trip line, the pin off, error 4 at the
+    stand-in, and nothing on again. With mains `plant.robot` passes (heat-up to 93 C at full power in 64.7 s, the
+    hold, the link-loss stop), with no trip.
+  - Builds: `controller-stm32-blackpill` 159,604 B / 28,884 B (544 B and 16 B more than `2d8da60` with the same stamp),
+    `-a` and `-b` 162,196 B / 29,084 B, `display-headless-n16r8` 2,635,745 B / 84,940 B (without the web UI bundle),
+    stock `controller` 735,185 B / 61,812 B, identical to `2d8da60` apart from the ELF file's hash
+    (`scripts/ci/compare_images.sh`).
+  - Docs: AGENTS.md (hard rule 1, Testing), PLAN section 3 rule 2, this file's protocol, HANDOVER section 6,
+    side-quests/README.md, STM32-PORT.md 13.7, L-101, R-08, `.coderabbit.yaml` (the new files are STRICT) and the pull
+    request template now name what each cut-off does. New: R-26 (what no check sees), Q-16 (the thermal fuse).
+- **Bench steps for the owner** (agent at the PC, owner at the machine). This changes a safety path: the build goes on the
+  machine only once the owner agrees (AGENTS.md hard rule 5), by a test build installed over Wi-Fi or the module flashed
+  over USB (RELEASES.md section 1); the module brings the controller along.
+  1. **The trip, off mains (the safe way to see it fire).** Machine **unplugged at the wall**. Connect: the ST-Link's USB to
+     the PC, which powers the BlackPill (L-179); the module's USB-C to the PC or a USB charger; J1 stays connected. Start
+     `python scripts/bench/remote_log.py <file outside the repo>` and, for the pins, `scripts/bench/outputs_poll.tcl` over
+     the ST-Link with `-c "set DURATION_S 300"` (scripts/bench/README.md). Select Brew in the web UI. The heater output
+     goes to 100 % at once (the reading is room temperature), and about 30 s later the log shows `Heater runaway: output
+     100% for 30 s, ...`, then `Thermal runaway detected!`; the web UI shows "Temperature error, restart..." and Standby;
+     PA15 (heater), PA1 (pump) and PC13 (valve) read low from then on. To clear it, unplug the ST-Link's USB and plug it
+     back.
+  2. **No false trip in use, on mains** (PLAN section 3: machine closed, attended, RCD; unplug the ST-Link and the module's
+     USB-C before mains goes on). Keep `remote_log.py` running. Heat up from cold in Brew; pull a shot; flush 30 to 60 s;
+     draw hot water; steam milk for one to two minutes. Then `Heater runaway` must not appear in the log and `gm.py status`
+     shows no error. An autotune is optional (it overwrites the tuned gains only if it finishes and is saved).
+  3. Record the result in the ledger. If a false trip happens, note the mode, the reading and the output around it from
+     the log (the `PID Plot` lines), and do not widen the thresholds without the owner.
