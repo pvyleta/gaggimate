@@ -352,7 +352,8 @@ Bench (the owner's Windows PC, 2026-12-06):
   command line to a login shell that expands `$` and quotes again; Linux git cannot read a worktree made by Windows git,
   so WSL builds print "not a git repository" and stamp an empty version; the web UI bundle must be built on Windows
   (`web/node_modules` holds Windows binaries), and `scripts/build_webui.sh` is CRLF in the working tree, which Linux
-  bash rejects.
+  bash rejects. Since T-62 (L-192) it compiles the display sim from a copy of the checkout on WSL's own disk, which
+  every build overwrites: edit the checkout, never the copy.
 - **BlackPill sim in WSL2 (SQ-07 stage 4a, L-178).** Its speed follows the PC's load (30 s virtual in 35 s on a quiet
   PC; 12 s in up to 139 s while another session compiled). Results do not change, since the sim is deterministic and
   the Robot log tester counts virtual time, but a run that couples to the wall clock (stage 5, `display-sim`) needs a
