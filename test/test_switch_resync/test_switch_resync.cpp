@@ -176,6 +176,15 @@ void test_a_switch_turned_off_during_a_restart_is_free_again() {
     expectVerdict(Verdict::EDGE, r.classify(BREW, ON, LATCHING, LATE + 9000));
 }
 
+void test_a_link_back_without_a_report_frees_a_switch_found_on() {
+    SwitchResync r;
+    r.linkUp(UP);
+    expectVerdict(Verdict::FOUND_ON, r.classify(BREW, ON, LATCHING, REPORT));
+    const uint32_t up2 = LATE + 20000; // a short link loss: the report of the flip to off was dropped with it
+    r.linkUp(up2);
+    expectVerdict(Verdict::EDGE, r.classify(BREW, ON, LATCHING, up2 + SwitchResync::WINDOW_MS + 1000));
+}
+
 void test_other_indices_pass_through() {
     SwitchResync r;
     r.linkUp(UP);
@@ -250,7 +259,7 @@ void test_handler_both_switches_found_on_never_make_a_combo() {
     rig.expect({{BREW, Event::RELEASE}});
 }
 
-void test_handler_a_combo_held_through_a_restart_releases_each_switch() {
+void test_handler_a_combo_held_through_a_restart_stays_the_combo() {
     Rig rig(latching(true));
     rig.linkUp();
     rig.advance(6000);
@@ -262,11 +271,11 @@ void test_handler_a_combo_held_through_a_restart_releases_each_switch() {
     rig.advance(1200);
     rig.raw(BREW, ON);
     rig.raw(STEAM, ON);
-    rig.expect({{BREW, Event::FOUND_ON}, {STEAM, Event::FOUND_ON}});
-    rig.raw(STEAM, OFF); // its own release, so the steam warning clears
-    rig.expect({{STEAM, Event::RELEASE}});
-    rig.raw(BREW, OFF);
-    rig.expect({{BREW, Event::RELEASE}});
+    rig.expect({});      // both still belong to the combo, which counts as pressed: nothing acts
+    rig.raw(STEAM, OFF); // the first release ends the combo, so a combo set to steam clears its warning
+    rig.expect({{ButtonHandler::COMBO_BUTTON, Event::RELEASE}});
+    rig.raw(BREW, OFF); // and the other release is swallowed, as before
+    rig.expect({});
     rig.raw(BREW, ON);
     rig.raw(STEAM, ON);
     rig.expect({{ButtonHandler::COMBO_BUTTON, Event::PRESS}}); // combos work as before
@@ -284,10 +293,13 @@ void test_handler_a_combo_ends_when_one_switch_was_turned_off_during_the_restart
     rig.advance(1200);
     rig.raw(BREW, OFF); // the first release of a combo ends it, as before
     rig.expect({{ButtonHandler::COMBO_BUTTON, Event::RELEASE}});
+    rig.raw(STEAM, ON); // still the combo's: nothing acts
+    rig.expect({});
+    rig.raw(STEAM, OFF); // swallowed, as the second release of a combo always is
+    rig.expect({});
     rig.raw(STEAM, ON);
-    rig.expect({{STEAM, Event::FOUND_ON}});
-    rig.raw(STEAM, OFF);
-    rig.expect({{STEAM, Event::RELEASE}});
+    rig.advance(400); // past the combo window
+    rig.expect({{STEAM, Event::PRESS}});
 }
 
 void test_handler_momentary_buttons_click_as_before() {
@@ -314,6 +326,7 @@ int main(int, char **) {
     RUN_TEST(test_each_link_up_starts_again);
     RUN_TEST(test_a_switch_still_on_at_a_second_restart_stays_ignored);
     RUN_TEST(test_a_switch_turned_off_during_a_restart_is_free_again);
+    RUN_TEST(test_a_link_back_without_a_report_frees_a_switch_found_on);
     RUN_TEST(test_other_indices_pass_through);
     RUN_TEST(test_the_window_survives_the_millis_wrap);
     RUN_TEST(test_handler_without_a_link_up_presses_as_before);
@@ -321,7 +334,7 @@ int main(int, char **) {
     RUN_TEST(test_handler_a_switch_on_through_a_restart_is_not_pressed_twice);
     RUN_TEST(test_handler_after_the_window_a_flip_is_a_press);
     RUN_TEST(test_handler_both_switches_found_on_never_make_a_combo);
-    RUN_TEST(test_handler_a_combo_held_through_a_restart_releases_each_switch);
+    RUN_TEST(test_handler_a_combo_held_through_a_restart_stays_the_combo);
     RUN_TEST(test_handler_a_combo_ends_when_one_switch_was_turned_off_during_the_restart);
     RUN_TEST(test_handler_momentary_buttons_click_as_before);
     return UNITY_END();

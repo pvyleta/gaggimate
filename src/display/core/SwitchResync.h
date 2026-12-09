@@ -14,7 +14,9 @@
 //
 // - After the link comes up, each switch's first report within WINDOW_MS is the state the controller found at its start.
 //   On is FOUND_ON: the caller takes the state and acts on nothing. Off is an ordinary edge, and a release starts nothing.
-// - A switch found on acts again only once it has been reported off. Until then, reports of on are IGNORE.
+// - A switch found on acts again only once it has been reported off. Until then, reports of on are IGNORE. A link-up with
+//   no report of the switch within WINDOW_MS ends that: the controller did not restart, so it reports on only after a flip
+//   to off, whose report the link loss may have dropped.
 // - A later report, or a second one, is the owner's flip. When the link comes back without a controller restart (the
 //   module's own restart, a short link loss), the controller sends nothing, so the owner's first flip after WINDOW_MS counts.
 //   A flip inside WINDOW_MS after such a link-up is taken for the initial state: flipping off and on again starts it.
@@ -43,6 +45,8 @@ class SwitchResync {
         if (index >= COUNT)
             return Verdict::EDGE;
         const bool initial = awaiting[index] && now - upAt < WINDOW_MS;
+        if (awaiting[index] && !initial)
+            foundOn[index] = false;
         awaiting[index] = false;
         if (!on || !latching) {
             foundOn[index] = false;

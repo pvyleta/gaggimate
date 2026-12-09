@@ -41,7 +41,10 @@ int main(int argc, char **argv) {
             req->send(400, "text/plain", "POST /sim/switch?index=0|1&on=0|1\n");
             return;
         }
-        controller.getClientController()->setSwitch(static_cast<uint8_t>(index), req->arg("on").toInt() != 0);
+        if (!controller.getClientController()->setSwitch(static_cast<uint8_t>(index), req->arg("on").toInt() != 0)) {
+            req->send(500, "text/plain", "set, but sim_data/switches could not be written\n");
+            return;
+        }
         req->send(200, "text/plain", "ok\n");
     });
     gm_web_sim_route("/sim/controller/restart", [](AsyncWebServerRequest *req) {

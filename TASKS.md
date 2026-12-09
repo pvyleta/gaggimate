@@ -1557,18 +1557,22 @@ T-39 builds, not through the local ff-only merge.
     report within 5 s (`SwitchResync::WINDOW_MS`) of a link-up is the state the controller found at its start, not a flip
     (`src/display/core/SwitchResync.h`, pure). On is `FOUND_ON`: `ButtonHandler` counts the switch as pressed with no press,
     so that turning it off is an ordinary release, and `Controller` only logs it and, for a steam switch, sets the "switch"
-    warning. Further reports of on are ignored until one of off; then the next on is a press. Momentary buttons are as they
-    were. The controller's report lands 1 to 2 s after link-up (L-157), so 5 s leaves room.
+    warning. Further reports of on are ignored until one of off; then the next on is a press. A later link-up with no report
+    of the switch inside the window frees it too: the controller did not restart, so its next on follows a flip to off whose
+    report the link loss dropped. A switch that still belongs to a brew + steam combo held through the restart stays the
+    combo's: nothing acts, and its release ends the combo as before. Momentary buttons are as they were. The controller's
+    report lands 1 to 2 s after link-up (L-157), so 5 s leaves room.
   - **What it costs** (decided here, the owner was asleep): when the link comes back with no controller restart (the
     module's own restart, a short loss), the controller sends nothing, and an owner's flip inside those 5 s is taken for the
     initial state: flipping off and on again starts it. The other choice, a controller that re-sends its switch states at
     every link-up, would need no time window but changes upstream's controller and the protocol's meaning; not done.
-  - **Host:** `test_switch_resync`, 22 cases (the decision, and `ButtonHandler` with the flag), 9 deliberate mutations all
+  - **Host:** `test_switch_resync`, 23 cases (the decision, and `ButtonHandler` with the flag), 10 deliberate mutations all
     caught; `test_button_handler` unchanged and passing without the flag. Full native run without `test_ota_loadtest`: 28 of
-    28 suites, 379 cases, 0 failed.
-  - **Local review** (`scripts/local_review.sh`, before the push): one finding, fixed: with brew and steam held as a combo
-    through a controller restart, turning steam off released the combo, not steam, and the "switch" warning stayed.
-    A switch found on now leaves the combo it belonged to; two cases cover it.
+    28 suites, 380 cases, 0 failed.
+  - **Reviews:** the local review and CodeRabbit's first round each found a gap with a brew + steam combo held through a
+    controller restart (a "switch" warning that stayed on); the final rule is the one above, with two cases. CodeRabbit's
+    first round also gave the freeing after a link-up with no report, a simulator key press that the start-up report sent
+    a second time, and `/sim/switch` answering 500 when it cannot save the rockers.
   - **Simulator:** the mock controller had no way to send switch reports without a window, so `sim/` gained
     `POST /sim/switch?index=0|1&on=0|1` and `POST /sim/controller/restart?down=ms`; the mock reports both rockers 1.2 s
     after each link-up, as the controller does, and keeps them in `sim_data/switches` across simulator starts. Driven
@@ -1577,7 +1581,7 @@ T-39 builds, not through the local ff-only merge.
     startup mode Brew and the brew rocker on gave Brew and no process. The same build without the flag showed the finding:
     Steam and Brew after the restart, and a brew running 5 s after the start (sequence B of the review, so it can happen
     whenever the report lands after the link). The simulator does not cover the J1 link's own timing or a real controller.
-  - **Builds:** `display-headless-n16r8` 3,095,209 B / 84,756 B (without controller images, so not comparable with the
+  - **Builds:** `display-headless-n16r8` 3,095,177 B / 84,756 B (without controller images, so not comparable with the
     figures in HANDOVER section 2), `controller-stm32-blackpill` 159,060 B / 28,868 B and stock `controller` 735,185 B /
     61,812 B, both the same as at T-61. All SUCCESS. The flag is in neither controller env.
 - **Bench steps for the owner's batch test** (agent at the PC, owner at the machine; nothing is installed until the owner

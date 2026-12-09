@@ -32,20 +32,23 @@ GaggiMateClient::GaggiMateClient() {
     }
 }
 
-void GaggiMateClient::setSwitch(uint8_t index, bool on) {
-    if (index >= SWITCH_COUNT || _switch[index] == on)
-        return;
-    _switch[index] = on;
-    _switchChanged[index] = true;
-    saveSwitches();
+bool GaggiMateClient::setSwitch(uint8_t index, bool on) {
+    if (index >= SWITCH_COUNT)
+        return false;
+    if (_switch[index] != on) {
+        _switch[index] = on;
+        _switchChanged[index] = true;
+    }
+    return saveSwitches(); // also when unchanged, so that a failed write is tried again
 }
 
-void GaggiMateClient::saveSwitches() const {
+bool GaggiMateClient::saveSwitches() const {
     ::mkdir("sim_data", 0755);
-    if (FILE *f = std::fopen(SWITCH_FILE, "w")) {
-        std::fprintf(f, "%d %d\n", _switch[0] ? 1 : 0, _switch[1] ? 1 : 0);
-        std::fclose(f);
-    }
+    FILE *f = std::fopen(SWITCH_FILE, "w");
+    if (f == nullptr)
+        return false;
+    const bool written = std::fprintf(f, "%d %d\n", _switch[0] ? 1 : 0, _switch[1] ? 1 : 0) > 0;
+    return std::fclose(f) == 0 && written;
 }
 
 void GaggiMateClient::simulateControllerRestart(uint32_t downMs) {
@@ -64,7 +67,8 @@ void GaggiMateClient::loopSwitches() {
         _switchReportDue = false;
         for (uint8_t i = 0; i < SWITCH_COUNT; i++) {
             _switchChanged[i] = false;
-            _buttonCb(i, _switch[i]);
+            if (!_switchReported[i])
+                _buttonCb(i, _switch[i]);
         }
         return;
     }
@@ -110,6 +114,8 @@ void GaggiMateClient::loop() {
         _mock.begin();
         _switchReportDue = true;
         _switchReportAt = millis() + SWITCH_REPORT_DELAY_MS;
+        for (bool &reported : _switchReported)
+            reported = false;
     }
     loopSwitches();
     if (_autotunePending && (int32_t)(millis() - _autotuneDueMs) >= 0) {

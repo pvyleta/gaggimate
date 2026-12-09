@@ -106,7 +106,8 @@ void ButtonHandler::onLinkUp(unsigned long now) {
 }
 
 // True if the report is no edge (T-69, SwitchResync.h). A switch found on counts as pressed from then on, so that turning it
-// off is an ordinary release: it ends what a release ends (Steam, a brew) and clears the "steam switch on" warning.
+// off is an ordinary release: it ends what a release ends (Steam, a brew) and clears the "steam switch on" warning. A switch
+// that still belongs to a combo held through the restart stays the combo's: its release ends the combo as before.
 bool ButtonHandler::resyncReport(uint8_t index, bool pressed, unsigned long now) {
     {
         std::lock_guard<std::mutex> guard(mutex);
@@ -115,20 +116,11 @@ bool ButtonHandler::resyncReport(uint8_t index, bool pressed, unsigned long now)
             return false;
         case SwitchResync::Verdict::IGNORE:
             return true;
-        case SwitchResync::Verdict::FOUND_ON: {
-            State &s = state[index];
-            s.logical = true;
-            // A combo held through the controller's restart: the controller's report starts this switch afresh, so its
-            // release is its own again, and the combo ends once neither switch still belongs to it.
-            if (s.consumed) {
-                s.consumed = false;
-                if (comboActive && !state[1 - index].consumed) {
-                    comboActive = false;
-                    state[COMBO_BUTTON].logical = false;
-                }
-            }
+        case SwitchResync::Verdict::FOUND_ON:
+            if (state[index].consumed)
+                return true;
+            state[index].logical = true;
             break;
-        }
         }
     }
     emit({{index, Event::FOUND_ON}});

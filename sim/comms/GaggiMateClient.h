@@ -140,14 +140,17 @@ class GaggiMateClient {
     void onButtonState(ButtonCallback cb) { _buttonCb = std::move(cb); }
     // Sim only: inject a physical button edge as if the controller board reported it.
     void simulateButton(uint8_t index, bool pressed) {
-        if (index < SWITCH_COUNT)
+        if (index < SWITCH_COUNT) {
             _switch[index] = pressed;
+            _switchReported[index] = true; // the start-up report must not send it a second time
+        }
         if (_buttonCb)
             _buttonCb(index, pressed);
     }
     // Sim only (T-69): the brew (0) or steam (1) rocker set to `on`, reported from loop() while the link is up. Kept in
-    // sim_data/switches, so that a rocker left on is still on at the simulator's next start, as on the machine.
-    void setSwitch(uint8_t index, bool on);
+    // sim_data/switches, so that a rocker left on is still on at the simulator's next start, as on the machine. False if
+    // that file could not be written.
+    bool setSwitch(uint8_t index, bool on);
     // Sim only (T-69): the controller restarts. The link drops at the next loop() and comes back after `downMs`.
     void simulateControllerRestart(uint32_t downMs);
     void onAutotuneResult(AutotuneResultCallback cb) { _autotuneResultCb = std::move(cb); }
@@ -166,11 +169,12 @@ class GaggiMateClient {
     static constexpr uint32_t SWITCH_REPORT_DELAY_MS = 1200;
 
     void loopSwitches();
-    void saveSwitches() const;
+    bool saveSwitches() const;
 
     MockController _mock;
     bool _switch[SWITCH_COUNT] = {};
     bool _switchChanged[SWITCH_COUNT] = {};
+    bool _switchReported[SWITCH_COUNT] = {}; // by a key since the last link-up
     bool _switchReportDue = false;
     uint32_t _switchReportAt = 0;
     bool _restartPending = false;
