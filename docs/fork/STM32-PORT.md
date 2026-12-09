@@ -828,7 +828,9 @@ at start the machine is still in Standby and the update goes ahead at once. Whil
      instead, once, unless the other slot runs a trial (T-76, 13.18).
 4. If the free slot holds another build, the only confirmed one, and the current build runs on trial, send `ACTIVATE` for the
    free slot first, wait for its application and plan again: the trial's slot is then the free one, and the confirmed build
-   is never erased (T-58). The bootloader on the board (v2) would let the transfer erase it.
+   is never erased (T-58). The bootloader on the board (v2) would let the transfer erase it. If the switch back fails other
+   than as busy (for example the slot has no activation left), send nothing and follow up the trial's slot as in step 6, so
+   that a bootloader left waiting gets its `ABORT` (T-79, 13.18).
 5. Otherwise send that build with `UartOtaSender::run()`.
 6. After a transfer or an activation, send `INFO` every second until an application answers, which ends the check and lets the
    startup mode go (T-35), then every 10 s for up to 5 minutes in all, and log whether the new slot was confirmed or rejected.
@@ -1232,8 +1234,8 @@ real receiver: after a refused `ACTIVATE` the `ABORT` ends the wait with nothing
 transfer the old slot starts; an `ABORT` after an install leaves the new slot in place; a bootloader with no valid slot gets
 none. The BlackPill sim (`sim-stm32/tests/followup.robot`, with `j1.py` in the module's place) shows the real bootloader still
 waiting 40 s after a refused `ACTIVATE` with `INFO` every second, leaving at once on the `ABORT`, and leaving 30 s after a
-single `INFO`. Not run on the machine. Not changed: the switch back before a transfer (`revert()`). An `ACTIVATE` refused
-there ends the check with no follow-up, so the bootloader leaves after its 30 s, as before.
+single `INFO`. Not run on the machine. The switch back before a transfer (`revert()`) gets the same follow-up since T-79
+(below).
 
 **A refused update is tried again when it can succeed, and not at every start** (TASKS T-76, 2026-12-09, LEDGER L-210;
 module only, behind `GM_CONTROLLER_SLOTS`; found by the review of 2026-12-09). Two refusals used to end the check until the
@@ -1278,8 +1280,23 @@ trial the module sends nothing, and the receiver would refuse the `BEGIN`. The B
 `j1.py` in the module's place) shows the real controller refusing `BEGIN` as busy while it heats with no pings, and taking
 the module's fourth try after its link-loss stop, and the real bootloader still waiting after a `REASON_NO_ACTIVATION_LEFT`
 refusal and taking a `BEGIN` at once. The sim has only the slot A image, so the fallback into the same slot is checked only
-on the receiver. Not run on the machine. Not changed: a switch back before a transfer (`revert()`) refused other than as
-busy still ends the check with no follow-up (proposed T-79).
+on the receiver. Not run on the machine.
+
+**A refused switch back is followed up too** (TASKS T-79, 2026-12-09, LEDGER L-T79-1; module only, behind
+`GM_CONTROLLER_SLOTS`). When the current build runs on trial and the free slot holds the only confirmed build, the module
+first switches back to it with `ACTIVATE` (13.9 step 4). If that failed other than as busy, the check ended with no
+follow-up. A refusal (`REASON_NO_ACTIVATION_LEFT`, for example) comes from the bootloader that the application reset into,
+and the bootloader does not leave on it, so the machine stood stopped for the bootloader's 30 s, and every later start did
+the same until the trial had confirmed itself or used its boots. Now every way out of the switch back other than success
+or busy runs the follow-up on the trial's slot (`gm_uart_ota::followUpSlot()`): its `ABORT` starts the trial again at
+once, and it watches the trial until it confirms itself, which lets the next start send. The refused slot is not kept as
+a `SpentSlot`: that record holds only the module's own build for the slot (`keepSpent()`), and this slot holds another one;
+each later start costs the idle controller a restart of a few seconds instead. Host tests: `test_uart_ota_slots` checks
+the follow-up's slot for each plan and the whole case on the module's helpers; `test_boot_receiver` runs it against the
+bootloader's real receiver: the refused `ACTIVATE` leaves it waiting, the follow-up's step is `ABORT`, nothing is erased or
+written, and the reset starts the trial, the slot the follow-up watches. Not run in the BlackPill sim (the module's side is
+not in it; `followup.robot` already shows the real bootloader leaving at once on an `ABORT` after a refused `ACTIVATE`) or
+on the machine.
 
 ## 14. Fault traps (T-61, 2026-12-08)
 

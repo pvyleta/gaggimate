@@ -326,13 +326,15 @@ void ControllerSlots::run() {
                 return;
             continue; // plan again: the controller, or the machine's mode, may have changed meanwhile
         }
-        if (plan.kind == PlanKind::Revert) {
-            if (outcome != Outcome::Done)
-                return;
+        if (plan.kind == PlanKind::Revert && outcome == Outcome::Done) {
             reverted = true;
             continue; // the confirmed build runs: plan again, and the trial's slot is the free one
         }
-        followUp(plan.slot); // also after a failure: an END whose answer was lost may still have installed the image
+        // Also after a failure: an END whose answer was lost may still have installed the image, and a refused switch back
+        // leaves the bootloader waiting until the follow-up's ABORT (T-79). A slot whose switch back was refused is not kept
+        // as a SpentSlot: keepSpent() drops a record of a build the module does not carry, and each later start costs the
+        // idle controller only a restart of a few seconds, until the trial confirms itself or has used its boots.
+        followUp(followUpSlot(plan));
         return;
     }
 }
