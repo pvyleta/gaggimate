@@ -853,15 +853,26 @@ bool GaggiMateController::slotEnterUpdate() {
 // and keep the guard as a member.
 #include <peripherals/HeaterRiseGuard.h>
 
+// Two switches. GM_HEATER_RISE_GUARD builds this block: the latch hold below, which also covers the over-temperature
+// shutdown and the zero-cross fault, and so stays on. GM_HEATER_RISE_TRIP adds the heater-rise check itself, which the
+// owner shelved on 2026-12-09 (D-T95-1): no build sets it. Without the guard it would do nothing, so refuse that.
+#if defined(GM_HEATER_RISE_TRIP) && !defined(GM_HEATER_RISE_GUARD)
+#error "GM_HEATER_RISE_TRIP needs GM_HEATER_RISE_GUARD"
+#endif
+
+#ifdef GM_HEATER_RISE_TRIP
 namespace {
 heater_rise_guard::Guard heaterRiseGuard; // one controller; used on the loop task only
 } // namespace
+#endif
 
-// Watches the brew boiler only: the thresholds are worked out for a single small boiler (T-77). Reads what the heater, pump
-// and valve were last told, as sendSensorData() does from the same task. The over-temperature and read-error cut-offs stay
-// where they are; this adds a third way into the same shutdown.
+// With GM_HEATER_RISE_TRIP, watches the brew boiler only: the thresholds are worked out for a single small boiler (T-77).
+// Reads what the heater, pump and valve were last told, as sendSensorData() does from the same task. The over-temperature
+// and read-error cut-offs stay where they are; this adds a third way into the same shutdown. Without it, only the latch hold
+// runs, and the log says once that the check is off, so that nobody reads a quiet log as a boiler that was watched.
 void GaggiMateController::checkHeaterRise(unsigned long now) {
     holdRunawayLatch();
+#ifdef GM_HEATER_RISE_TRIP
     if (heater == nullptr || brewTemperature == nullptr)
         return;
     const float pumpPower = pump != nullptr && pump->getPumpPowerPtr() != nullptr ? *pump->getPumpPowerPtr() : 0.0f;
@@ -879,6 +890,14 @@ void GaggiMateController::checkHeaterRise(unsigned long now) {
              sample.outputPercent, static_cast<unsigned long>(heater_rise_guard::kWindowMs / 1000), sample.temperatureC,
              heaterRiseGuard.windowLowestC(), heaterRiseGuard.windowStartC(), heater_rise_guard::kMinRiseC);
     thermalRunawayShutdown();
+#else
+    (void)now;
+    static bool noted = false; // the loop task only
+    if (!noted) {
+        noted = true;
+        ESP_LOGW(LOG_TAG, "Heater rise check is off in this build (T-95): a boiler reading that does not rise stops nothing");
+    }
+#endif
 }
 
 // A boiler, pump, valve or autotune command checks errorState on the comms task, then applies itself. If a trip on another
