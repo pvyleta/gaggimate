@@ -1,4 +1,4 @@
-// Unit tests: the pure parts of the STM32 build's fault traps (ports/stm32/stm32_compat/src/gm_fault_traps_logic.h): the MPU
+// Unit tests: the pure parts of the STM32 build's fault traps (ports/stm32/runtime/src/gm_fault_traps_logic.h): the MPU
 // region encodings, where the stack guards lie, which guard a fault hit, and the stack margin the diagnostics report.
 // Host-side, no device headers: pio test -e native -f test_fault_traps_logic.
 
@@ -7,7 +7,7 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "../../ports/stm32/stm32_compat/src/gm_fault_traps_logic.h"
+#include <gm_fault_traps_logic.h>
 
 namespace ft = gm_fault_traps;
 

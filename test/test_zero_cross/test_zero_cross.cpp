@@ -1,8 +1,8 @@
-// Unit tests: the zero-cross watchdog of the pump's gate (ports/stm32/stm32_compat/src/gm_zero_cross_logic.h; the gap it closes
+// Unit tests: the zero-cross watchdog of the pump's gate (ports/stm32/runtime/src/gm_zero_cross_logic.h; the gap it closes
 // is in docs/fork/STM32-PORT.md section 16, T-71).
 // Host-side, no FreeRTOS or Arduino runtime: pio test -e native -f test_zero_cross.
 //
-// The tests drive the watchdog the way src/controller/stm32_zero_cross.cpp does, together with a model of PSM's interrupt
+// The tests drive the watchdog the way ports/stm32/runtime/src/gm_zero_cross.cpp does, together with a model of PSM's interrupt
 // (.pio/libdeps/controller-stm32-blackpill/PSM/src/PSM.cpp: the 4 ms debounce, the divider, the level accumulator, and the gate
 // that changes only at a deciding edge). Edge times are in microseconds, so 60 Hz half-cycles are not rounded; millis() is
 // their floor, and the tick runs at each millisecond.
@@ -11,7 +11,7 @@
 
 #include <stdint.h>
 
-#include "../../ports/stm32/stm32_compat/src/gm_zero_cross_logic.h"
+#include <gm_zero_cross_logic.h>
 
 using namespace zero_cross;
 
@@ -21,7 +21,7 @@ constexpr uint64_t HALF_50HZ_US = 10000;
 constexpr uint64_t HALF_60HZ_US = 8333;            // 8333.3; the 0.3 us drift over a run does not matter here
 constexpr uint32_t BOUND_MS = EDGE_TIMEOUT_MS + 2; // a cut comes 26 to 27 ms after the last edge
 
-// PSM's interrupt with stm32_zero_cross.cpp's hook in front of it. `level` is what DimmedPump last set (PSM::set through
+// PSM's interrupt with gm_zero_cross.cpp's hook in front of it. `level` is what DimmedPump last set (PSM::set through
 // WatchedPsm, so also the demand). While the watchdog is latched the hook sets PSM's own level to 0 before PSM decides;
 // DimmedPump sets its level again at its next pass, and the next edge zeroes it again, so a deciding edge always sees 0.
 struct PsmModel {

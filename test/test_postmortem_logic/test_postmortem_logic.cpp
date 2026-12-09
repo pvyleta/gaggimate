@@ -1,4 +1,4 @@
-// Unit tests: the pure parts of the STM32 build's fault post-mortem (ports/stm32/stm32_compat/src/gm_postmortem_logic.h).
+// Unit tests: the pure parts of the STM32 build's fault post-mortem (ports/stm32/runtime/src/gm_postmortem_logic.h).
 // Host-side, no FreeRTOS or Arduino runtime: pio test -e native -f test_postmortem_logic.
 
 #include <unity.h>
@@ -6,7 +6,7 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "../../ports/stm32/stm32_compat/src/gm_postmortem_logic.h"
+#include <gm_postmortem_logic.h>
 
 namespace pm = gm_postmortem;
 

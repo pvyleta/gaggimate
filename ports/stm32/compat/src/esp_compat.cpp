@@ -1,0 +1,19 @@
+// STM32 port: out-of-line parts of esp_compat.h: the yield() and _write() overrides, and the ESP and Wire1 objects. gm_log,
+// which the ESP_LOGx macros call, is the runtime library's (ports/stm32/runtime/src/gm_usb_log.cpp).
+#include "esp_compat.h"
+
+GmEsp ESP;
+GmTwoWire gm_Wire1;
+
+// Replaces the core's empty weak yield(). The core's delay() loops on it until the time is up, so each pass sleeps one tick
+// instead of spinning. From an interrupt, or before the scheduler runs, it stays a no-op like the original.
+extern "C" void yield(void) {
+    if (xTaskGetSchedulerState() == taskSCHEDULER_RUNNING && __get_IPSR() == 0)
+        vTaskDelay(1);
+}
+
+// newlib's stdio needs a _write to link. The core's weak one (Print.cpp) sends stdout and stderr to the debug UART with a
+// polled, blocking write, and is linked only when something calls a Print member such as Serial.println(); the log does not
+// (gm_usb_try_write queues bytes directly). Nothing in the controller prints to stdout, but a write there would wait on a UART
+// and, in this build, could disturb the display link. This strong definition replaces the core's and discards the output.
+extern "C" int _write(int, char *, int length) { return length; }

@@ -35,10 +35,12 @@ The fork's own docs are in `docs/fork/` (LEDGER D-16). `AGENTS.md` and `CLAUDE.m
 
 The code map in CONTRIBUTING.md describes upstream's layout and is still accurate. The fork's own code is here:
 
-- `ports/stm32/stm32_compat/`: the Arduino/ESP-IDF shim for the STM32 build. Keep it outside `lib/`: its
-  `freertos/*.h` headers would shadow ESP-IDF's in every ESP32 env.
-- `src/controller/main.cpp` and `src/controller/stm32_*.cpp`: the STM32 start-up, fail-safe, task watchdog,
-  diagnostics, post-mortem and remote log.
+- `ports/stm32/`: the STM32 port's three libraries. `compat` is the Arduino/ESP-IDF shim, `runtime` the fail-safe,
+  task watchdog, fault traps, diagnostics, post-mortem, logs and slots, and `boot` the slot and update logic that the
+  bootloader, the controller and the host tests share. Keep them outside `lib/`: the shim's `freertos/*.h` headers would
+  shadow ESP-IDF's in every ESP32 env.
+- `src/controller/main.cpp` and `src/controller/stm32_image_info.cpp`: the STM32 start-up and the slot builds' version
+  stamp.
 - `scripts/stm32_sources.py` selects the sources for the STM32 build.
 - `lib/GaggiMateController/src/ControllerConfig.h` (`GAGGIUINO_V3_STM32`) and `GaggiuinoV3Check.cpp` hold the board
   config and the boot-time hardware check.

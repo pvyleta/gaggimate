@@ -213,3 +213,6 @@ below. A card blocked on the owner says so under the card and in its PR.
   `controller` is identical to the base; the STM32 controller images shrink by 36 bytes (two start-up constructors are gone) and
   the bootloader's code by 56 bytes. VERIFIED by `scripts/ci/compare_images.sh`, 506 host tests and the 14 BlackPill sim suites;
   nothing was run on the board.
+- 2026-12-09: stage 1 closed. Fork CI on `master` at `0fd9be5` (T-42's merge) passed in full, the now-blocking `format` and
+  `cppcheck` jobs and both simulator suites included: `sim` (the display firmware's black-box tests) and `stm32-sim` (the
+  BlackPill's Robot tests). VERIFIED, GitHub Actions run 48396234344.
