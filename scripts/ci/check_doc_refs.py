@@ -115,8 +115,16 @@ def defined_ids(paths):
 
 def entry_folder(path):
     """The entry folder a file sits in directly, or None."""
+    folder = under_entry_folder(path)
+    if folder and "/" not in path[len(folder) :]:
+        return folder
+    return None
+
+
+def under_entry_folder(path):
+    """The entry folder a file sits anywhere below, or None."""
     for folder in ENTRY_FOLDERS:
-        if path.startswith(folder) and "/" not in path[len(folder) :]:
+        if path.startswith(folder):
             return folder
     return None
 
@@ -142,10 +150,15 @@ def first_heading(text):
 
 
 def layout_findings(paths):
-    """(path, problem) for each entry file that is misnamed or headed with another ID, and for each entry that one of
-    OLD_HOMES defines again."""
+    """(path, problem) for each file in a subfolder of an entry folder, each entry file that is misnamed or headed with
+    another ID, and each entry that one of OLD_HOMES defines again."""
     entry_kinds = {kind for kinds in ENTRY_FOLDERS.values() for kind in kinds}
     for path in paths:
+        below = under_entry_folder(path)
+        if below and not entry_folder(path):
+            # A subfolder would hide the file from the listings and their field check (scripts/docs/index.py).
+            yield path, "move it into `%s` itself: entries are not kept in subfolders" % below
+            continue
         folder = entry_folder(path)
         if folder and path[len(folder) :] != FOLDER_README:
             name = entry_id(path)

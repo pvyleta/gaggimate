@@ -11,7 +11,9 @@ python scripts/docs/index.py next-card                # the next free number in 
 ## A new card
 
 Cards still share one counter. Take the number `next-card` prints; if another open pull request already holds it, the
-second one to merge gets a conflict on the file and renumbers. Facts, risks, decisions and questions are numbered within
+second one to merge gets a conflict on the file and renumbers. Renumbering takes the card's own ledger entries along
+(`L-T<old>-1` becomes `L-T<new>-1`, file name and heading) and every reference to the card and to them, in one commit:
+`doc-refs` checks that an ID exists, not that it names the card you meant. Facts, risks, decisions and questions are numbered within
 a card ([docs/fork/ledger/README.md](../ledger/README.md)), so a session without a card adds one before it records any.
 
 ```markdown
@@ -33,4 +35,4 @@ anything that helps in brackets. **Who** is `agent`, `owner` or both (`agent, ow
 card IDs or `none`. When the card is done, add `- **Result (date):** ...` and set **Status** to `done (date; ...)`.
 
 CI's `doc-refs` job fails when a file here is not named by a `T-` ID or its first heading names another ID, and when a
-card lacks **Status**, **Who** or **Depends on**.
+card lacks **Status**, **Who** or **Depends on** or its **Status** starts with another word.

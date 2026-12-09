@@ -57,6 +57,10 @@ def entry(path, text):
     return index.parse(path, text)
 
 
+def file_of(ident, folder="ledger"):
+    return "docs/fork/%s/%s.md" % (folder, ident)
+
+
 class Parse(unittest.TestCase):
     def test_a_card(self):
         e = entry("tasks/%s.md" % CARD, CARD_FILE)
@@ -73,6 +77,14 @@ class Parse(unittest.TestCase):
     def test_a_file_without_a_heading_is_named_by_its_file(self):
         self.assertEqual(QUESTION, entry("ledger/%s.md" % QUESTION, "Text.\n").ident)
 
+    def test_the_file_names_the_id_and_emphasis_on_the_heading_id_is_dropped(self):
+        e = entry(file_of(CARD, "tasks"), "# **%s** A title\n\n- **Status:** open\n" % CARD)
+        self.assertEqual((CARD, "A title", "open"), (e.ident, e.title, e.fields["Status"]))
+
+    def test_the_first_paragraph_is_read_to_its_end(self):
+        e = entry(file_of(FACT), "# %s\n\n- **Status:** VERIFIED\n\nOne line,\nand the next.\n\nAnother.\n" % FACT)
+        self.assertEqual("One line, and the next.", e.text)
+
 
 class Order(unittest.TestCase):
     def test_numbered_ids_first_then_by_card_and_number(self):
@@ -81,7 +93,8 @@ class Order(unittest.TestCase):
                          sorted(ids, key=index.sort_key))
 
     def test_the_next_card_skips_nothing_and_ignores_other_ids(self):
-        cards = [entry("tasks/a.md", "# %s X\n" % CARD), entry("tasks/b.md", "# %s Y\n" % LATER_CARD)]
+        cards = [entry(file_of(CARD, "tasks"), "# %s X\n" % CARD),
+                 entry(file_of(LATER_CARD, "tasks"), "# %s Y\n" % LATER_CARD)]
         self.assertEqual(made_up("T", 93), index.next_card(cards))
         self.assertEqual("T-01", index.next_card([]))
 
@@ -89,7 +102,7 @@ class Order(unittest.TestCase):
 class Listings(unittest.TestCase):
     def test_a_section_includes_its_subsections_only(self):
         def fact(section):
-            return entry("ledger/x.md", "# %s\n\n- **Section:** %s\n" % (FACT, section))
+            return entry(file_of(FACT), "# %s\n\n- **Section:** %s\n" % (FACT, section))
 
         self.assertTrue(index.in_section(fact("2.1 Identity"), "2"))
         self.assertTrue(index.in_section(fact("2. Hardware"), "2"))
@@ -97,37 +110,44 @@ class Listings(unittest.TestCase):
         self.assertFalse(index.in_section(fact("2.1 Identity"), "2.2"))
 
     def test_tasks_filtered_by_the_start_of_their_status(self):
-        done = entry("tasks/b.md", CARD_FILE.replace(CARD, LATER_CARD).replace("open (waits", "done (waited"))
-        listing = index.list_tasks([entry("tasks/a.md", CARD_FILE), done], status="open")
+        done = entry(file_of(LATER_CARD, "tasks"),
+                     CARD_FILE.replace(CARD, LATER_CARD).replace("open (waits", "done (waited"))
+        listing = index.list_tasks([entry(file_of(CARD, "tasks"), CARD_FILE), done], status="open")
         self.assertIn(CARD, listing)
         self.assertNotIn(LATER_CARD, listing)
 
     def test_a_pipe_in_a_cell_is_escaped_and_long_text_shortened(self):
         long_fact = FACT_FILE.replace("**A fact.** More of it.", "a | b " + "x" * 200)
-        listing = index.list_ledger([entry("ledger/a.md", long_fact)])
+        listing = index.list_ledger([entry(file_of(FACT), long_fact)])
         self.assertIn("a \\| b", listing)
         self.assertIn("...", listing)
-        self.assertNotIn("...", index.list_ledger([entry("ledger/a.md", long_fact)], full=True))
+        self.assertNotIn("...", index.list_ledger([entry(file_of(FACT), long_fact)], full=True))
 
     def test_a_struck_question_reads_closed(self):
-        closed = entry("ledger/q.md", "# %s\n\n~~Asked?~~ Answered.\n" % QUESTION)
+        closed = entry(file_of(QUESTION), "# %s\n\n~~Asked?~~ Answered.\n" % QUESTION)
         self.assertIn("| closed |", index.list_ledger([closed]))
 
 
 class Check(unittest.TestCase):
     def test_complete_entries_pass(self):
-        self.assertEqual([], list(index.problems([entry("tasks/a.md", CARD_FILE)],
-                                                 [entry("ledger/a.md", FACT_FILE)], {"6"})))
+        self.assertEqual([], list(index.problems([entry(file_of(CARD, "tasks"), CARD_FILE)],
+                                                 [entry(file_of(FACT), FACT_FILE)], {"6"})))
 
     def test_a_missing_field_and_an_unknown_section(self):
-        risk = entry("ledger/r.md", "# %s\n\n- **Severity:** High\n\nA risk.\n" % RISK)
-        decision = entry("ledger/d.md", "# %s\n\nA decision.\n" % DECISION)
-        fact = entry("ledger/f.md", FACT_FILE.replace("6. The STM32 port", "13. Nowhere"))
+        risk = entry(file_of(RISK), "# %s\n\n- **Severity:** High\n\nA risk.\n" % RISK)
+        decision = entry(file_of(DECISION), "# %s\n\n- **Date:** 2026-12-09\n- **By:** Owner\n\nA decision.\n" % DECISION)
+        fact = entry(file_of(FACT), FACT_FILE.replace("6. The STM32 port", "13. Nowhere"))
         found = list(index.problems([], [risk, decision, fact], {"6"}))
         self.assertEqual(3, len(found))
         self.assertIn("Status", found[0][1])
-        self.assertIn("Date", found[1][1])
+        self.assertIn("State", found[1][1])
         self.assertIn("13. Nowhere", found[2][1])
+
+    def test_a_card_status_must_start_with_a_known_word(self):
+        built = entry(file_of(CARD, "tasks"), CARD_FILE.replace("open (waits for the owner)", "built and tested"))
+        found = list(index.problems([built], [], set()))
+        self.assertEqual(1, len(found))
+        self.assertIn("start Status with", found[0][1])
 
 
 if __name__ == "__main__":

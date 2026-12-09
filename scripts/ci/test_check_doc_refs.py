@@ -168,6 +168,13 @@ class EntryFiles(unittest.TestCase):
         self.assertEqual({misnamed, wrong_heading, no_heading}, set(found))
         self.assertIn(A, found[wrong_heading])
 
+    def test_a_file_in_a_subfolder_is_reported(self):
+        os.makedirs(TASKS_DIR + "archive")
+        nested = self.write(TASKS_DIR + "archive/%s.md" % A, "# %s Title\n" % A)
+        found = dict(check.layout_findings([nested]))
+        self.assertEqual([nested], list(found))
+        self.assertIn("subfolder", found[nested])
+
     def test_a_readme_and_files_elsewhere_are_not_entries(self):
         paths = [self.write(LEDGER_DIR + "README.md", "# Ledger\n"), self.write("notes.md", "# Notes\n")]
         self.assertEqual([], list(check.layout_findings(paths)))

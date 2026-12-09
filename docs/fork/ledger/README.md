@@ -31,7 +31,7 @@ A fact:
 The **Section** is the number and title of a section of LEDGER.md; the number alone is enough for the listing.
 
 A risk has `- **Severity:**` and `- **Status:**`, then the risk, then `**Mitigation:** ...`. A decision has
-`- **Date:**`, `- **By:**` and `- **State:**`, then the decision. A question is the question, then
+`- **Date:**`, `- **By:**` and `- **State:**` (all three required), then the decision. A question is the question, then
 `**Why it matters:** ...`; strike it through (`~~...~~`) and add the answer when it is closed.
 
 CI's `doc-refs` job fails when a file here is not named by an `L-`, `R-`, `D-` or `Q-` ID or its first heading names

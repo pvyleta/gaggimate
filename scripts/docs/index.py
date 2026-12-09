@@ -10,13 +10,15 @@ file starts with a heading that names its ID (a card's heading adds its title), 
     card (T)        Status, Who, Depends on
     fact (L)        Section (a section of LEDGER.md, such as `6. The STM32 port`), Status
     risk (R)        Severity, Status
-    decision (D)    Date, and By and State where known
+    decision (D)    Date, By, State
     question (Q)    none: a closed question is struck through, ~~like this~~
 
     python scripts/docs/index.py tasks [--status open]       the queue, by ID
     python scripts/docs/index.py ledger [--kind L] [--section 6]
     python scripts/docs/index.py next-card                   the next free card number in this checkout
-    python scripts/docs/index.py check                       exit 1 if an entry lacks a field above
+    python scripts/docs/index.py check                       exit 1 if an entry lacks a field above, or a card's
+                                                             Status starts with a word other than proposed, open,
+                                                             in progress, done, deferred, skipped or moved
 
 scripts/ci/check_doc_refs.py checks the file names and headings; this script reads only what is inside.
 """
@@ -34,11 +36,12 @@ REQUIRED = {
     "T": ("Status", "Who", "Depends on"),
     "L": ("Section", "Status"),
     "R": ("Severity", "Status"),
-    "D": ("Date",),
+    "D": ("Date", "By", "State"),
     "Q": (),
 }
-HEADING = re.compile(r"^#\s+(\S+)\s*(.*)$")
-FIELD = re.compile(r"^- \*\*([^*:]+):\*\*\s*(.*)$")
+FIELD = re.compile(r"^- \*\*([^*:]+):\*\*(.*)$")
+# A card's Status starts with one of these words; `tasks --status` filters on it (docs/fork/tasks/README.md).
+STATUS_WORD = re.compile(r"^(?:proposed|open|in progress|done|deferred|skipped|moved)\b")
 SECTION = re.compile(r"^#{2,3}\s+(\d+(?:\.\d+)*)\.?\s")
 SECTION_NUMBER = re.compile(r"^(\d+(?:\.\d+)*)\.?(?:\s|$)")
 SHORT = 100
@@ -58,21 +61,31 @@ class Entry:
 
 
 def parse(path, content):
-    """An entry from its file: the ID and title from the first heading, the first value of each `- **Name:**` field, and
-    the first paragraph that is not a field."""
-    ident, title, fields, text = None, "", {}, ""
+    """An entry from its file. The ID is the file's name, which check_doc_refs.py holds to the first heading; the title is
+    the rest of that heading. Then the first value of each `- **Name:**` field, and the first paragraph that is not a
+    field, joined over its lines."""
+    ident = os.path.basename(path)[: -len(".md")]
+    title, fields, paragraph = None, {}, []
+    done = False
     for line in content.splitlines():
-        if ident is None:
-            match = HEADING.match(line)
-            if match:
-                ident, title = match.group(1), match.group(2).strip()
+        if title is None:
+            if line.startswith("# "):
+                words = line[2:].strip().split(None, 1)
+                if words and words[0].strip("*_`") == ident:
+                    words = words[1:]
+                title = words[0].strip() if words else ""
             continue
         match = FIELD.match(line)
         if match:
             fields.setdefault(match.group(1).strip(), match.group(2).strip())
-        elif line.strip() and not text and not line.startswith(("-", " ", "#")):
-            text = line.strip()
-    return Entry(path, ident or os.path.basename(path)[: -len(".md")], title, fields, text)
+        elif paragraph and not done:
+            if line.strip():
+                paragraph.append(line.strip())
+            else:
+                done = True
+        elif line.strip() and not paragraph and not line.startswith(("-", " ", "#")):
+            paragraph.append(line.strip())
+    return Entry(path, ident, title or "", fields, " ".join(paragraph))
 
 
 def sort_key(ident):
@@ -167,11 +180,14 @@ def next_card(entries):
 
 
 def problems(tasks, ledger, sections):
-    """(path, problem) for each field a listing needs and an entry lacks, and each fact whose section LEDGER.md lacks."""
+    """(path, problem) for each field a listing needs and an entry lacks, each card whose Status starts with another
+    word, and each fact whose section LEDGER.md lacks."""
     for e in tasks + ledger:
         for name in REQUIRED.get(e.kind, ()):
             if not e.fields.get(name):
                 yield e.path, "add the field `- **%s:** ...`" % name
+        if e.kind == "T" and e.fields.get("Status") and not STATUS_WORD.match(e.fields["Status"]):
+            yield e.path, "start Status with proposed, open, in progress, done, deferred, skipped or moved"
         if e.kind == "L" and e.fields.get("Section"):
             number = section_number(e.fields["Section"])
             if number not in sections:
