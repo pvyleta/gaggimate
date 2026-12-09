@@ -34,10 +34,12 @@ The fork's own docs are in `docs/fork/` (LEDGER D-16). `AGENTS.md` and `CLAUDE.m
 
 The code map in CONTRIBUTING.md describes upstream's layout and is still accurate. The fork's own code is here:
 
-- `ports/stm32/stm32_compat/`: the Arduino/ESP-IDF shim for the STM32 build. Keep it outside `lib/`: its
-  `freertos/*.h` headers would shadow ESP-IDF's in every ESP32 env.
-- `src/controller/main.cpp` and `src/controller/stm32_*.cpp`: the STM32 start-up, fail-safe, task watchdog,
-  diagnostics, post-mortem and remote log.
+- `ports/stm32/`: the STM32 port's three libraries. `compat` is the Arduino/ESP-IDF shim, `runtime` the fail-safe,
+  task watchdog, fault traps, diagnostics, post-mortem, logs and slots, and `boot` the slot and update logic that the
+  bootloader, the controller and the host tests share. Keep them outside `lib/`: the shim's `freertos/*.h` headers would
+  shadow ESP-IDF's in every ESP32 env.
+- `src/controller/main.cpp` and `src/controller/stm32_image_info.cpp`: the STM32 start-up and the slot builds' version
+  stamp.
 - `scripts/stm32_sources.py` selects the sources for the STM32 build.
 - `lib/GaggiMateController/src/ControllerConfig.h` (`GAGGIUINO_V3_STM32`) and `GaggiuinoV3Check.cpp` hold the board
   config and the boot-time hardware check.
@@ -335,9 +337,19 @@ The exception is a branch the owner said to keep separate, such as `sq-01-steam-
   The old task cards, side quests, ledger questions and shelved ideas moved there on 2026-12-09, done ones included;
   [ISSUES.md](docs/fork/ISSUES.md) maps their old IDs (`T-`, `SQ-`, `Q-`) to issues. `gh issue list -R pvyleta/gaggimate`
   prints the queue. A new issue says why, what to do and when it is done (`.github/ISSUE_TEMPLATE/task.yml`); a larger
-  piece of work is a parent issue with sub-issues. Labels: `area: ...`, `safety`, `needs: owner`, `needs: machine`,
-  `on hold`, `shelved`. When you finish, the issue's closing comment is the handover: what changed, what was checked
-  (hard rule 7), what is left.
+  piece of work is a parent issue with sub-issues. Labels: `priority: P1` to `P3` (next bullet), `area: ...`, `safety`,
+  `needs: owner`, `needs: machine`, `on hold`, `shelved`. When you finish, the issue's closing comment is the handover:
+  what changed, what was checked (hard rule 7), what is left.
+- **Every open issue has one priority label** (#221). The owner sets the bar; agents follow it:
+  - `priority: P1`, do next: safety, the machine's daily use, or something that blocks other work (CI, the restructure).
+  - `priority: P2`, worth doing once P1 is clear: reliability, evidence for a safety path, a fix with clear value.
+  - `priority: P3`, the backlog: kept, not worked on. Nice to have, cosmetic, on hold, or waiting for something not
+    planned.
+
+  When you look for work or suggest what to do next, take P1 and P2 issues only; `gh issue list` takes
+  `--label "priority: P1"`. Work on a P3 issue only when the owner names it or raises its priority. An issue you open
+  gets a priority by these rules, and your report says which, so the owner can change it. When an issue's worth changes
+  (done in part, overtaken, now blocking other work), change its label and say why in a comment.
 - Ledger IDs are stable and never reused: L- facts, R- risks and D- decisions, each a file in `docs/fork/ledger/`
   (D-T74-1). The ledger is being split into decision records and reference docs; until then add no new ledger file, and
   put a new fact or decision in the issue's closing comment.

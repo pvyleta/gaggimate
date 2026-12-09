@@ -4,10 +4,11 @@
    (NimBLE), display-side client and UART OTA sender have no use on the STM32, and several do not compile there. The
    full UART OTA receiver goes too (task, queue, buffers, 9 KB of RAM for a link that refuses every update); a small
    one that only refuses (UartOtaReceiverStm32.cpp) takes its place.
-2. Force-include ports/stm32/stm32_compat/src/esp_compat.h into the project's own C++ sources only (src/controller, lib/*
-   and the shim itself), not into the Arduino core or third-party libraries, which neither need it nor can see the
-   headers it pulls in.
-3. Rename the fault handlers of the STM32duino FreeRTOS library out of the way, so src/controller/stm32_failsafe.cpp
+2. Force-include ports/stm32/compat/src/esp_compat.h into the project's own C++ sources only (src/controller, lib/*, the
+   shim itself and the runtime library), not into the Arduino core or third-party libraries, which neither need it nor can
+   see the headers it pulls in. The boot library is left out: it is pure and builds the same in the bootloader, which has
+   no Arduino.
+3. Rename the fault handlers of the STM32duino FreeRTOS library out of the way, so ports/stm32/runtime/src/gm_failsafe.cpp
    supplies them.
 """
 
@@ -46,5 +47,5 @@ def force_include(lib_env, node):
 
 # The leading * matters: the node paths are relative on one machine and absolute on another. PSM is a git dependency
 # that calls attachInterrupt() with an int mode, which the ArduinoCore-API based STM32 core 3 rejects (see esp_compat.h).
-for pattern in ("*lib/*", "*src/controller/*", "*ports/stm32/*", "*/PSM/src/*"):
+for pattern in ("*lib/*", "*src/controller/*", "*ports/stm32/compat/*", "*ports/stm32/runtime/*", "*/PSM/src/*"):
     env.AddBuildMiddleware(force_include, pattern)  # noqa: F821

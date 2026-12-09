@@ -1,4 +1,4 @@
-// Unit tests: the STM32 build's log backlog for bursts of lines (ports/stm32/stm32_compat/src/gm_log_backlog_logic.h), and the
+// Unit tests: the STM32 build's log backlog for bursts of lines (ports/stm32/runtime/src/gm_log_backlog_logic.h), and the
 // pacing it gives the serial `S` dump together with the non-blocking write rule (gm_usb_log_logic.h).
 // Host-side, no FreeRTOS or Arduino runtime: pio test -e native -f test_log_backlog.
 
@@ -8,8 +8,8 @@
 #include <string.h>
 #include <string>
 
-#include "../../ports/stm32/stm32_compat/src/gm_log_backlog_logic.h"
-#include "../../ports/stm32/stm32_compat/src/gm_usb_log_logic.h"
+#include <gm_log_backlog_logic.h>
+#include <gm_usb_log_logic.h>
 
 using gm_usb_log::Backlog;
 using gm_usb_log::judge;

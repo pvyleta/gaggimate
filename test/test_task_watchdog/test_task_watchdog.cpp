@@ -1,9 +1,10 @@
-// Unit tests: the decisions of the STM32 task watchdog (ports/stm32/stm32_compat/src/gm_task_watchdog_logic.h).
+// Unit tests: the decisions of the STM32 task watchdog (ports/stm32/runtime/src/gm_task_watchdog_logic.h).
 // Host-side, no FreeRTOS or Arduino runtime: pio test -e native -f test_task_watchdog.
 
 #include <unity.h>
 
-#include "../../ports/stm32/stm32_compat/src/gm_task_watchdog_logic.h"
+#include <gm_task_watchdog_logic.cpp> // the code under test, built into this test program
+#include <gm_task_watchdog_logic.h>
 
 using namespace task_watchdog;
 

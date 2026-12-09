@@ -1,0 +1,5 @@
+{
+  "name": "stm32_boot",
+  "version": "0.0.1",
+  "description": "Pure slot, link and update logic shared by the STM32 bootloader, the controller's slot builds and the host tests"
+}

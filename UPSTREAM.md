@@ -56,7 +56,7 @@ Read the merged diff (`git diff HEAD^1`) for each of these:
 
 | Look for | Why it matters, and what to do |
 |---|---|
-| A new ESP32-only call in controller code | The STM32 build fails, or links a stand-in that does nothing. Check what `ports/stm32/stm32_compat` does for it |
+| A new ESP32-only call in controller code | The STM32 build fails, or links a stand-in that does nothing. Check what `ports/stm32/compat` does for it |
 | A new source file under `lib/GaggiMateController` or `lib/NanoPbComm` | The STM32 env compiles it. If it is ESP32-only, skip it in `scripts/stm32_sources.py` |
 | A new or reprioritised task | On the controller: stack size, a task watchdog mark, a `[diag]` entry. On the module: what the fork runs inside it (`ControllerLog`, `ControllerSlots`) |
 | Timing in `Heater`, `DimmedPump`, `ADSAdc`, `Max31855Thermocouple` | The task watchdog's timeouts (docs/fork/STM32-PORT.md section 5) must still hold |

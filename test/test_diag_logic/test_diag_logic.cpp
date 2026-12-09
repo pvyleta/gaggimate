@@ -1,11 +1,11 @@
-// Unit tests: the pure parts of the STM32 bring-up diagnostics (ports/stm32/stm32_compat/src/gm_diag_logic.h).
+// Unit tests: the pure parts of the STM32 bring-up diagnostics (ports/stm32/runtime/src/gm_diag_logic.h).
 // Host-side, no FreeRTOS or Arduino runtime: pio test -e native -f test_diag_logic.
 
 #include <unity.h>
 
 #include <string.h>
 
-#include "../../ports/stm32/stm32_compat/src/gm_diag_logic.h"
+#include <gm_diag_logic.h>
 
 using namespace gm_diag_logic;
 

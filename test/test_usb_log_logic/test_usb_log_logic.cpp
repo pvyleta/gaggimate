@@ -1,4 +1,4 @@
-// Unit tests: the pure parts of the STM32 build's non-blocking USB log (ports/stm32/stm32_compat/src/gm_usb_log_logic.h).
+// Unit tests: the pure parts of the STM32 build's non-blocking USB log (ports/stm32/runtime/src/gm_usb_log_logic.h).
 // Host-side, no FreeRTOS or Arduino runtime: pio test -e native -f test_usb_log_logic.
 
 #include <unity.h>
@@ -7,7 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "../../ports/stm32/stm32_compat/src/gm_usb_log_logic.h"
+#include <gm_usb_log_logic.h>
 
 using gm_usb_log::judge;
 using gm_usb_log::Verdict;

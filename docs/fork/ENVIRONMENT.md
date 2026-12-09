@@ -283,6 +283,8 @@ start after a long apt run can take over 30 s.
   upstream merge, so check after one. Active: `check.yml` and `ota-testbench.yml` (upstream's), `fork-ci.yml`,
   `claude-review.yml`, `claude.yml`, and CodeQL.
 - The label `stock-binary-changed` (hard rule 3).
+- The labels `priority: P1`, `priority: P2` and `priority: P3`, one on every open issue (2026-12-09, #221; AGENTS.md,
+  Documentation conventions).
 - Dependabot (`.github/dependabot.yml`): npm in `web/` weekly, the Actions monthly.
 - The branch `upstream-base` marks the last upstream commit the fork took; each upstream merge moves it (UPSTREAM.md
   section 5).
@@ -302,6 +304,13 @@ gh label create stock-binary-changed --color B60205 -R <owner>/<repo> \
 # 2026-12-09 (D-21): let the Claude review approve
 gh api -X PUT repos/<owner>/<repo>/actions/permissions/workflow -f default_workflow_permissions=read \
     -F can_approve_pull_request_reviews=true
+# 2026-12-09 (#221): one priority per open issue
+gh label create "priority: P1" --color B60205 -R <owner>/<repo> \
+    --description "Do next: safety, the machine's daily use, or blocks other work"
+gh label create "priority: P2" --color FBCA04 -R <owner>/<repo> \
+    --description "Worth doing once P1 is clear: reliability, safety evidence, clear value"
+gh label create "priority: P3" --color C5DEF5 -R <owner>/<repo> \
+    --description "Backlog: kept, not worked on until the owner raises it"
 ```
 
 ### 4.2 The fork's CI
@@ -319,7 +328,7 @@ up and is the check the ruleset requires. Jobs a change does not need report as 
 | `stock` | `scripts/ci/compare_images.sh <base> controller`: fails if the stock controller differs, unless the label is set. |
 | `module` | Node from `.nvmrc`, then `build_webui.sh`, `build_controller_images.sh` and `display-headless-n16r8`. |
 | `native` | Every host test suite, with the OTA load test against `test/ota_common/chaos_server.py`. |
-| `sim` | Since 2026-12-09 (T-85): apt `libsdl2-dev`, `pip install websocket-client==1.8.0`, Node from `.nvmrc`, `build_webui.sh`, `display-sim`, then `scripts/sim_tests/run_suite.py` (the simulator headless, the black-box tests against it). |
+| `sim` | Since 2026-12-09 (T-85): apt `libsdl2-dev` (from universe, which the job enables because the `ubuntu-26.04` runner image does not, #215), `pip install websocket-client==1.8.0`, Node from `.nvmrc`, `build_webui.sh`, `display-sim`, then `scripts/sim_tests/run_suite.py` (the simulator headless, the black-box tests against it). |
 | `web` | `npm ci`, `npm run lint:check`, `node --test`, `npm run build`. |
 | `cppcheck` | `pio check` over the fork's controller-side files (`scripts/ci/cppcheck_fork.sh`): fails on a medium or high finding (`--fail-on-defect`), not on a low one. Blocking since 2026-12-09 (T-42). |
 | `sonar` | A compile database, a build, then `SonarSource/sonarqube-scan-action` (v8.5.1, pinned by SHA). Skipped without the `SONAR_TOKEN` secret and for pull requests into other branches (the free plan analyses only `master`). |

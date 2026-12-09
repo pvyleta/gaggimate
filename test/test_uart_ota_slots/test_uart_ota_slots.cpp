@@ -9,7 +9,8 @@
 
 #include "../../lib/NanoPbComm/src/uart/UartOtaRefusal.h"
 #include "../../lib/NanoPbComm/src/uart/UartOtaSlots.h"
-#include "../../ports/stm32/stm32_compat/src/gm_slots_ota.h"
+#include <gm_slots_logic.cpp> // the code under test, built into this test program
+#include <gm_slots_ota.h>
 
 using namespace gm_uart_ota;
 

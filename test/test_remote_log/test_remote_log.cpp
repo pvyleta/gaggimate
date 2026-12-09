@@ -1,5 +1,5 @@
 // Unit tests: the controller log over J1 (SQ-03; docs/fork/STM32-PORT.md 12). The controller's line ring
-// (ports/stm32/stm32_compat/src/gm_remote_log_logic.h), the channel's wire format and the module's frame tracker
+// (ports/stm32/runtime/src/gm_remote_log_logic.h), the channel's wire format and the module's frame tracker
 // (lib/NanoPbComm/src/uart/UartLog.h), and the module's text ring (src/display/core/LogTextRing.h).
 // Host-side, no FreeRTOS or Arduino runtime: pio test -e native -f test_remote_log.
 
@@ -10,8 +10,8 @@
 #include <string>
 
 #include "../../lib/NanoPbComm/src/uart/UartLog.h"
-#include "../../ports/stm32/stm32_compat/src/gm_remote_log_logic.h"
 #include "../../src/display/core/LogTextRing.h"
+#include <gm_remote_log_logic.h>
 
 using gm_remote_log::LineRing;
 namespace wire = gm_uart_log;
