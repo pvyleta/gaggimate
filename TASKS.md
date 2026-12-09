@@ -1612,6 +1612,11 @@ T-39 builds, not through the local ff-only merge.
   - **Builds:** `display-headless-n16r8` 3,095,177 B / 84,756 B (without controller images, so not comparable with the
     figures in HANDOVER section 2), `controller-stm32-blackpill` 159,060 B / 28,868 B and stock `controller` 735,185 B /
     61,812 B, both the same as at T-61. All SUCCESS. The flag is in neither controller env.
+- **Blocked (2026-12-09, owner):** pull request 42 cannot merge. Its review fixes for CodeRabbit's two rounds are pushed
+  and the threads resolved, but CodeRabbit's re-review fails with "You've exhausted your trial carrots for reviews" (PR 28
+  shows the same), so the required `CodeRabbit` check fails and its "changes requested" stands. Once the quota is back,
+  comment `@coderabbitai review` on the pull request; or merge past the gate yourself after reading the diff (AGENTS.md:
+  agents never do).
 - **Bench steps for the owner's batch test** (agent at the PC, owner at the machine; nothing is installed until the owner
   says so):
   0. **Set-up.** Both boards on a build with T-69 (a module update brings the controller along). Machine **unplugged at the
