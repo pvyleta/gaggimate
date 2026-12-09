@@ -118,9 +118,10 @@ Details and mitigations: LEDGER section 9.
    The fix and 26 focused host tests pass, and the firmware builds, but none of that proves the physical tune. Flash and
    bench gates are in TASKS T-27; keep this item open until those pass (L-163). **Passed on mains (L-167):** full power after
    the flat cycles, heater mark gap 1 s, no reset, gains saved. Open: the new gains overshot a heat-up by 3.0 C and settle
-   slowly; they have not been compared with the profile's. **Until the module runs a build with T-28 (L-191), do not reload
-   the Gaggia Classic profile** when the web UI asks: Save would put the profile's gains over the tuned ones (section 2,
-   `30.056,0.334,138.830,0.735`).
+   slowly; they have not been compared with the profile's. **Do not reload or restore the Gaggia Classic profile without
+   keeping the tuned `pid`** (section 2, `30.056,0.334,138.830,0.735`): Save would put the profile's gains over them.
+   Until the module runs a build with T-28 (L-191) the web UI asks for a reload that changes nothing else. After that, such
+   a prompt means the profile really changed, and the warning still holds.
 
 Closed today: the ADC chip is an ADS1015 (R-02, Q-01), the crystal is 25 MHz (R-18), GPIO17 is
 the module's TX (R-20), the sensor is 12 bar (Q-11).
@@ -132,10 +133,10 @@ T-14 and T-21 deferred by the owner on 2026-12-07). Take the next card from [TAS
 protocol: one card per session. The owner's focus now is maintenance (2026-12-07):
 
 1. **T-28, profile reload versus tuned gains, is merged but not on the module** (2026-12-09, `579e292`, L-191). It goes
-   there with the next release or module flash, which needs the owner's word. Until then the reload warning in section 4
-   item 7 holds. Once it is on: Settings, Machine shows no "Profile has been updated" prompt ("Settings differ from this
-   profile" is expected with tuned gains; do not restore the defaults), and `gm.py settings pid` still shows the tuned
-   gains.
+   there with the next release or module flash, which needs the owner's word. Until then the false prompt is still there.
+   The reload warning in section 4 item 7 holds before and after. Once it is on: Settings, Machine shows no "Profile has
+   been updated" prompt ("Settings differ from this profile" is expected with tuned gains; do not restore the defaults),
+   and `gm.py settings pid` still shows the tuned gains.
 2. **Upstream changes** come in by [UPSTREAM.md](UPSTREAM.md) (T-23, done 2026-12-08). The first run merged upstream up to
    `27fe64d`, two link fixes after `v1.10.0`, built and host-tested, not on the machine (L-185).
 3. **Updating the BlackPill through the module** is the side quest

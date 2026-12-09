@@ -694,7 +694,8 @@ request: it is an improvement beyond the drop-in swap. Its stages that change fi
   `heaterWattage`), so a saved revision 1 reference shows no prompt; the first option above would not have done it alone,
   because the revision is part of the hash. A settings save sends `pid` only when the user set it, and an open page takes
   an autotune result. 41 web tests pass; checked in the simulator and against a mock settings API. **Not on the module
-  yet:** until it runs a build with this, do not reload the profile. LEDGER L-191.
+  yet:** until it runs a build with this, the false prompt is still there. A reload or restore of the profile still writes
+  its gains over the tuned ones, before and after. LEDGER L-191.
 
 ### T-30 Bootloader and slot builds (SQ-02 stage 1)
 
