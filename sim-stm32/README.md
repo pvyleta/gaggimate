@@ -9,6 +9,11 @@ Since stage 4b the flash interface, the reset flags, the watchdog, the DMA and t
 controller update depends on them (four C# models in `models/`, below), so the bootloader's update mode can be tested
 here: the tests send it a whole image over J1 and it installs it.
 
+Since stage 4c the machine is around the board: a plant model (`models/GaggiPlant.cs`) pulses the mains zero-cross into
+PA0, watches the heater, pump, valve and alt outputs, and runs a boiler and a pump circuit that feed the two sensor models.
+A stand-in for the module (`tests/module.py`) keeps J1 up, pings and sends the commands, so the real controller heats the
+simulated boiler to its setpoint and holds it. The plant's numbers are plausible, not calibrated (below).
+
 Background and limits: [side-quests/SQ-07-simulate-the-machine.md](../side-quests/SQ-07-simulate-the-machine.md) (stage 4)
 and the stage 3 report, [side-quests/SQ-07/stage-3-feasibility.md](../side-quests/SQ-07/stage-3-feasibility.md).
 "Sim-tested" is never "verified on the machine" (AGENTS.md, hard rule 7).
@@ -20,6 +25,7 @@ From Git Bash in any checkout under `C:\` (WSL2 with Ubuntu, set up once with `b
 ```bash
 bash scripts/sim.sh stm32 run --for 30   # build both images on Windows, boot them in Renode in WSL2 for 30 s virtual time
 bash scripts/sim.sh stm32 run            # the same, until Ctrl+C or: bash scripts/sim.sh stm32 stop
+bash scripts/sim.sh stm32 run --for 180 --heat 93   # with the module stand-in on J1: the boiler heats to 93 C and holds
 bash scripts/sim.sh stm32 test           # every Robot suite in tests/ (renode-test); non-zero exit if one fails
 bash scripts/sim.sh stm32 test sim-stm32/tests/flash.robot   # one suite
 ```
@@ -31,25 +37,30 @@ bash scripts/sim.sh stm32 test sim-stm32/tests/flash.robot   # one suite
 - Each run writes a folder under `~/.cache/gm-sim/<checkout>/stm32-runs/` (`latest` links to the newest one; the script
   prints the path as Windows sees it): `controller-log.txt` (every `gm_log` line and the hook marks, stamped with virtual
   time), `renode.log`, `renode-console.txt`, and the generated `setup.resc` and `run.resc`.
-- `--j1 PORT` puts J1 (USART2) on a TCP server socket; `j1_probe.py PORT SECONDS` counts the frames that arrive.
-- `--monitor PORT` opens Renode's monitor on a telnet port (prompt `(blackpill)`). The ADS1015 model is `i2c1.ads1015`,
-  with its inputs in volts as properties `Ain0` to `Ain3`. The MAX31855 model sits on no bus (`@ none`), so the monitor
-  cannot reach it by name yet, whatever its source comment says; stage 4c's plant has to fix that.
+- The controller log also gets the plant's lines (each output change, and every 5 s the boiler, the heater's share, the
+  pressure, the pump's duty, the valve and the zero-cross rate) and, with `--heat`, the stand-in's (link up and down, what
+  it sent, the controller's errors, and every 5 s what the controller reports over J1).
+- `--heat SETPOINT` (whole degrees C) starts the module stand-in on J1 with that boiler setpoint. Without it nothing pings
+  the controller, which stops its outputs after 20 s (the link-loss stop). `--j1 PORT` instead puts J1 (USART2) on a TCP
+  server socket; `j1_probe.py PORT SECONDS` counts the frames that arrive. The two cannot be combined.
+- `--monitor PORT` opens Renode's monitor on a telnet port (prompt `(blackpill)`). The models' names there:
+  `gpioPortA.plant`, `gpioPortA.max31855` and `i2c1.ads1015` (below).
 - `run.sh` downloads Renode's STM32F40x register descriptions (SVD) once, checks them against a pinned SHA-256 and keeps
   them in `~/.cache/gm-sim/`; the stock platform file fetched them at every load, with no time limit.
 - One BlackPill sim runs at a time (`stm32 status`); it does not conflict with `display-sim`.
 
 ## The tests
 
-`tests/*.robot`, run by `stm32 test` (2026-12-08: 6 suites, 19 tests, all passing, 115 s on a quiet PC; T-61 added
-`fault_traps.robot`, 7 tests, which boots a test-fault slot A image that `stm32 test` builds into `.pio/build-faulttest` and
-reads the post-mortem record from the hook at `gm_postmortem_boot`). Timeouts
-are virtual time, so the results do not depend on the PC's load. The tests take values and times from the lines the
-hooks log: `RCC_CSR` at the bootloader's first instruction, BKP18R and BKP19R at the application's, and the virtual time
-at the end of every line (` t=<seconds>`, read with `Time Of`). They never read firmware state after a log tester pause,
-which lands at the end of a quantum, or not at all when the line was already logged. The tests that need J1 use
-`tests/j1.py`, a small stand-in for the module's update sender (BEGIN, DATA, END framed as `UartFraming.h` frames them),
-checked against the bytes `test/test_frozen_link` records.
+`tests/*.robot`, run by `stm32 test` (2026-12-09: 8 suites, 29 tests, all passing). T-61 added `fault_traps.robot`, 7
+tests, which boots a test-fault slot A image that `stm32 test` builds into `.pio/build-faulttest` and reads the
+post-mortem record from the hook at `gm_postmortem_boot`; stage 4c added `plant.robot`. Timeouts are virtual time, so the
+results do not depend on the PC's load. The tests take values and times from the lines the hooks, the plant and the
+stand-in log: `RCC_CSR` at the bootloader's first instruction, BKP18R and BKP19R at the application's, and the virtual
+time at the end of every line (` t=<seconds>`, read with `Time Of`). They never read firmware state after a log tester
+pause, which lands at the end of a quantum, or not at all when the line was already logged. The tests that drive the
+bootloader over J1 use `tests/j1.py`, a small stand-in for the module's update sender (BEGIN, DATA, END framed as
+`UartFraming.h` frames them), checked against the bytes `test/test_frozen_link` records; the plant tests use
+`tests/module.py`, the stand-in for the module's protocol side (below).
 
 | Suite | What it checks, on the real images |
 |---|---|
@@ -59,6 +70,7 @@ checked against the bytes `test/test_frozen_link` records.
 | `dma.robot` (G3) | The J1 helper against the frozen bytes. The update mode receives 12,285 bytes and then a frame across the end of its 4 KB DMA ring, and answers it. |
 | `models.robot` | The models' edge cases through register accesses from the monitor, not through the firmware: the keys unlock the flash and writing LOCK relocks it, a reset mid-program leaves the word as it was, a store during BSY keeps the first store's error, an erase set to fail erases nothing when a reset cuts it short, the monitor helpers refuse ranges outside flash, a locked watchdog write changes nothing, the PLL locks only with its input oscillator on. |
 | `clocks.robot` (G4) | 16 MHz out of reset, 96 MHz in the application, 25 MHz in the update mode, which gives up after 30.0 s of virtual time and resets with SFTRSTF. |
+| `plant.robot` (4c) | The controller counts 100 zero-crosses a second on PA0 and divides down to 50 Hz. With the stand-in sending the display's default gains and a 93 C setpoint, the boiler heats at full power, reaches the setpoint in about a minute, overshoots by under 3 C and stays within 1 C under and 3 C over for the next minute, the heater cycling at part power; the controller's own reports over J1 follow the plant. With the heater on, the valve open and the pump at half power, the stand-in stops pinging: the outputs stay on for 20 s, then go off together with the link-loss stop and stay off, and the controller reports error 5 once the link is back. |
 
 ## The models
 
@@ -71,7 +83,8 @@ Renode's own (MIT licence, `models/LICENSE-renode-MIT.txt`); each file's header 
 | `GaggiF411Rcc.cs` (`rcc`) | `STM32F4_RCC` | Reset flags as the chip keeps them (power-on, pin, software, watchdog; RMVF clears them); SYSCLK from CR/PLLCFGR/CFGR, with SysTick, the DWT and the CPU's instruction rate following HCLK. |
 | `GaggiF411Iwdg.cs` (`iwdg`) | `STM32_IndependentWatchdog` | Resets through the RCC, which sets IWDGRSTF first. |
 | `GaggiF411Dma.cs` (`dma1`, `dma2`) | `STM32DMA` | Circular mode; EN cleared at the end of a normal transfer; a stream starts from its programmed addresses. |
-| `GaggiMax31855.cs`, `GaggiAds1015.cs` | (none) | The boot check's two sensors; temperatures and voltages are properties, settable from the monitor. |
+| `GaggiMax31855.cs` (`gpioPortA.max31855`), `GaggiAds1015.cs` (`i2c1.ads1015`) | (none) | The boot check's two sensors; temperatures, the thermocouple fault and voltages are properties, settable from the monitor (the plant sets the temperature and AIN0). |
+| `GaggiPlant.cs` (`gpioPortA.plant`) | (none) | The machine around the board, in virtual time: a 1 ms low pulse on PA0 at each mains zero-cross (100 a second at 50 Hz); the heater (PA15), pump gate (PA1), valve (PC13) and alt relay (PA8) logged as they change, the pump as on and off with its duty; a first-order boiler (1360 W heater, about 920 J/K, 0.8 K/W to the room, cooled by the water drawn through the valve) that sets the MAX31855's temperature; a pump circuit (a vibration pump's flow falling with pressure, a puck, a 12 bar over-pressure valve) that sets the transducer's voltage on AIN0. Constants and their sources are in one block at the top of the file. |
 
 From the monitor (`stm32 run --monitor PORT`, or `Execute Command` in a test):
 
@@ -86,7 +99,30 @@ flash_controller CountNotErased 0x4000 0x3C000
 flash_controller EraseCount 5
 rcc HClock                                HCLK in Hz; nvic Frequency, dwt Frequency and cpu PerformanceInMips follow it
 cpu IsHalted true                         a hung CPU: the watchdog resets the chip after its timeout
+gpioPortA.plant BoilerC 90                the boiler's water temperature now, in C
+gpioPortA.plant MainsHz 0                 no mains: no zero-cross, and the heater and pump do nothing (50 by default)
+gpioPortA.plant PressureBar 9             the pressure at the transducer now, in bar (i2c1.ads1015 Ain0 is overwritten)
+gpioPortA.max31855 Fault 1                the thermocouple reads open-circuit (2 short to GND, 4 short to VCC, 0 none)
 ```
+
+The module stand-in, `tests/module.py` (IronPython, `include @sim-stm32/tests/module.py`; `--heat` loads and starts it), runs
+on Renode's clock: the keepalive handshake, frame ids and ACKs with one frame in flight, a ping every 2 s, the gains and
+outputs' state at link up and again as the module re-sends them. It is built from `lib/NanoPbComm` (`UartFraming.h`,
+`UartTransport.cpp`, `Endpoint.cpp`, `proto/gaggimate.proto`) and the display's `Controller.cpp`; stage 5 replaces it
+with the module's own code.
+
+```
+module_start 93     start it with a 93 C boiler setpoint (0: heater off)
+module_setpoint 95  a new setpoint
+module_pump 50      pump power in % (POWER mode), 0 = off
+module_valve 1      open (1) or close (0) the brew valve
+module_pings 0      stop (0) or resume (1) the pings and every command; keepalives and ACKs go on
+module_status       print what it knows
+```
+
+Start the stand-in only on a run without `--j1`: a program on the J1 socket would feed the same USART2, and the
+controller cannot tell the two senders apart. `run.sh` refuses `--j1` with `--heat`; `module_start` from the monitor does
+not check.
 
 ## Files
 
@@ -94,11 +130,13 @@ cpu IsHalted true                         a hung CPU: the watchdog resets the ch
 |---|---|
 | `blackpill_f411ce.repl` | The BlackPill, written out in full since stage 4b (a platform file cannot replace an entry it takes with `using`): the F411's peripherals from Renode's `stm32f4.repl`, the four models above, the DWT cycle counter and USART2's DMA request. |
 | `gaggiuino_v3_sensors.repl` | The MAX31855 and ADS1015 models wired to their pins and bus. |
+| `gaggiuino_v3_plant.repl` | The plant wired to the zero-cross input, the four outputs and the two sensor models. |
 | `models/` | The C# models (above) and the MIT licence of the Renode code they build on. |
 | `gaggimate_blackpill.resc` | Machine set-up: the platform, the SVD, flash erased to 0xFF, both images loaded once, the reset macro, switches released. |
 | `run.sh` | Writes `setup.resc` (the models, the set-up above, the images and the log hooks) and runs Renode headless. `scripts/sim.sh stm32 run` calls it in WSL2. |
 | `tests/*.robot`, `tests/common.resource` | The Robot Framework suites and what they share, for `renode-test`, run by `scripts/sim.sh stm32 test`. |
 | `tests/j1.py` | J1 from the test's side, as Renode monitor commands (IronPython): frames, BEGIN/DATA/END from `slot.bin`, the expected answers. |
+| `tests/module.py` | The module stand-in on J1 (above), also what `run.sh --heat` starts. |
 | `j1_probe.py` | Connects to the J1 socket and counts the frames that arrive. |
 | `upstream/` | The flash sector-table and DMA circular-mode fixes as patches for Renode, with issue texts. Not sent: the owner decides. |
 
@@ -127,3 +165,14 @@ wired up there. The stage 4b models have not been run on Windows.
 - The watchdog's LSI is the typical 32 kHz; the chip's runs anywhere from 17 to 47 kHz.
 - Limits that stay (stage 3, G8 and G9): flash reads do not stall during an erase, and timing is one instruction per clock,
   with no wait states or bus contention. USB is placeholders only (G7).
+- Since stage 4c: the plant is plausible, not calibrated. The boiler is a single heat store with no lag between element,
+  water and thermocouple (the machine has about 9 s of dead time, LEDGER L-167), so the simulated overshoot is the
+  controller's, not the machine's. No water tank, steam, puck that changes during a shot, or scale. The pump's duty is the
+  share of time PSM holds its gate high; the triac's own timing is not modelled.
+- `module.py` stands in for the module's protocol side only: no Wi-Fi, web UI, profiles or brew process, and fixed gains.
+- A C# model that does not compile, or any other error in a script, stops Renode here without a word: `run.sh --for`
+  waits until its wall-time limit, `run.sh` without `--for` until Ctrl+C or `scripts/sim.sh stm32 stop`, and
+  `renode-test` until the suite's time limit. To see the compiler's errors, include the models the file
+  uses, then a Python file (`include @check.py`) that calls
+  `Antmicro.Renode.Utilities.AdHocCompiler().Compile(System.Array[str](['<path>.cs']))` in a `try` block and writes the
+  exception's text to a file; printing it shows nothing either.
