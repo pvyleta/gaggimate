@@ -140,6 +140,15 @@ class GaggiMateController {
   private:
     void holdRunawayLatch();
 #endif
+#ifdef GM_PLATFORM_STM32
+    // After the block above and for the same reason, last in the class.
+
+  public:
+    // STM32 port, T-72 (gm_pressure_guard_logic.h): called on the loop task after each loop() pass. Raises the pressure sensor
+    // error when the pressure reading has been stale for a second while the pump regulates on it, and clears it once samples
+    // have come again for a second.
+    void checkPressureReading();
+#endif
 };
 
 #endif // GAGGIMATECONTROLLER_H

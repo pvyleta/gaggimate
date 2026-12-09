@@ -74,5 +74,9 @@ constexpr int ERROR_CODE_RUNAWAY = 4;
 constexpr int ERROR_CODE_TIMEOUT = 5;
 // Autotune saw no reaction within its test window (distinct from TIMEOUT): no PID persist, no watchdog-disconnect UX.
 constexpr int ERROR_CODE_AUTOTUNE_TIMEOUT = 6;
+// Fork only (T-72), not in gaggimate.ErrorCode: the STM32 controller had no pressure reading for a second while the pump
+// regulated on it, and stopped every output. It clears the error itself, with NONE, once readings are back. Far above
+// upstream's codes, so that one upstream adds later cannot take its value; travels in Error.code like the others.
+constexpr int ERROR_CODE_PRESSURE_SENSOR = 66;
 
 #endif // GAGGIMATE_COMM_H

@@ -23,7 +23,12 @@ class PressureSensor {
     bool consumeAverage();
     float getAveragedPressure() const { return _averagedPressure; }
     float getSampleTime() const { return _sampleTime; }
+#ifdef GM_PLATFORM_STM32
+    // STM32 port, T-72: with no sample for STALE_MS there is no reading, and the last one must not be shown as live.
+    float getPressure() const { return gm_pressure_stale() ? 0.0f : _pressure; }
+#else
     float getPressure() const { return _pressure; };
+#endif
     float getRawPressure() const { return _raw_pressure; };
     void setScale(float pressure_scale);
 

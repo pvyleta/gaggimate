@@ -35,7 +35,7 @@ namespace Antmicro.Renode.Peripherals.Sensors
 
         public void Write(byte[] data)
         {
-            if(data.Length == 0)
+            if(data.Length == 0 || !Answering)
             {
                 return;
             }
@@ -70,6 +70,10 @@ namespace Antmicro.Renode.Peripherals.Sensors
 
         public byte[] Read(int count = 1)
         {
+            if(!Answering)
+            {
+                return new byte[Math.Max(count, 2)]; // a hung chip: config reads as busy, so no conversion ever finishes
+            }
             ushort value;
             switch(pointer)
             {
@@ -98,6 +102,21 @@ namespace Antmicro.Renode.Peripherals.Sensors
 
         public void FinishTransmission()
         {
+        }
+
+        // T-72: false makes the chip hang: it ignores writes and every read gives 0, so the config register reads as busy and
+        // no conversion ever finishes. true brings it back. Renode's I2C controller model has no way to make a transfer fail
+        // (taking the device off the bus still left it answering, 2026-12-09), nor to hold SDA low, so this is the nearest
+        // fault the controller can see here: its steps fail by timing out, not by an I2C error.
+        public bool Answering
+        {
+            get => answering;
+            set
+            {
+                answering = value;
+                // Ends in " t=<virtual seconds>" like the plant's lines, so that a test can take the time from it.
+                this.Log(LogLevel.Info, "{0} t={1:F9}", value ? "ADS1015 answers again" : "ADS1015 hangs", Now.TotalSeconds);
+            }
         }
 
         public double Ain0 { get; set; } = 0.5;
@@ -138,6 +157,7 @@ namespace Antmicro.Renode.Peripherals.Sensors
         }
 
         private readonly IMachine machine;
+        private bool answering = true;
         private int pointer;
         private ushort config;
         private ushort lowThreshold;
