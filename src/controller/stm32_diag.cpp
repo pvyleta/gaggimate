@@ -1,28 +1,11 @@
-// STM32 port, T-06: bring-up diagnostics. Built only with -DGM_STM32_DIAG (env:controller-stm32-blackpill sets it for now).
-// Not run on hardware. What each logged field means and which values are a problem: STM32-PORT.md section 10.
+// STM32 port: bring-up diagnostics, built only with -DGM_STM32_DIAG. A task of its own, "diag", at tskIDLE_PRIORITY (below every
+// control task, and not in the task watchdog's list) logs stack margins, heap, ADC timing and task-mark gaps every
+// GM_DIAG_PERIOD_MS as "[ms][I][diag] <record> key=value ...". What each field means and which values are a problem:
+// docs/fork/STM32-PORT.md section 10.
 //
-// One task of its own, "diag", at priority 0 (tskIDLE_PRIORITY): below every control task (all priority 1 or higher), so it
-// runs only when none of them is ready, and it is not in the task watchdog's list (gm_task_watchdog_logic.h). Every
-// GM_DIAG_PERIOD_MS it reads the numbers below and writes a few short lines to USB CDC, in the same format as the other log
-// lines: [ms][I][diag] <record> key=value ...
-//
-// It must never block or slow a control task, and USB CDC writes can spin when no host is reading (USBSerial::write loops
-// while the transmit queue is full), so:
-// - nothing is read or written while no host has the port open (Serial.dtr(), the test gm_log uses) and, with GM_REMOTE_LOG
-//   (SQ-03), the module is not subscribed to the log; each line also goes into the module's ring, which never waits;
-// - a line is written only if the transmit queue has room for all of it, and the room check and the write happen under one
-//   critical section (gm_usb_try_write() in esp_compat.cpp, a few microseconds, once per line, shared with gm_log since T-17), so
-//   no other task can use the room in between and the write never reaches the spin loop; if there is no room the task sleeps 3
-//   ticks and tries again, at most 4 times, then drops the line (counted in drop=). Lines are at most 110 bytes so that they fit
-//   the empty queue;
-// - the numbers come from reads that take no lock a control task needs: the marks and counters are plain atomics, each stack
-//   is read from just above its MPU guard (gm_fault_traps.h) on a handle noted when the task was created (vTaskGetInfo() for
-//   where the stack lies, then a read of the stack, no lock; a few thousand byte compares per task, preemptible; FreeRTOS's
-//   uxTaskGetStackHighWaterMark() would read the guard of the running task and fault), the main stack, above its guard, by
-//   comparing it with a pattern, the heap with
-//   xPortGetFreeHeapSize() and sbrk(0). Those two take newlib's malloc lock, which is vTaskSuspendAll() here, but only to
-//   walk the free list (about 20 µs at most) or to read one pointer.
-// uxTaskGetSystemState() is not used: it suspends the scheduler while it measures every stack.
+// It must never block or slow a control task. USBSerial::write() spins while the transmit queue is full and no host reads, so
+// it reads and writes nothing while no reader exists, writes a line only if the queue has room for all of it (gm_usb_try_write(),
+// one critical section of a few microseconds per line), and takes the numbers from reads that need no lock a control task uses.
 #if defined(GM_PLATFORM_STM32) && defined(GM_STM32_DIAG)
 
 #include <Arduino.h>
@@ -41,7 +24,7 @@
 #endif
 
 static_assert(configTICK_RATE_HZ == 1000, "gaps are logged in milliseconds, which are ticks here");
-static_assert(task_watchdog::TASK_COUNT == 5, "add a label to kWatchedLabels for every checked task");
+static_assert(task_watchdog::TASK_COUNT == 7, "add a label to kWatchedLabels for every checked task");
 
 // heap_useNewlib_ST.c: the bytes the heap may use (from the end of .bss to 1 KB below the top of RAM), set by its first _sbrk().
 extern "C" uint32_t TotalHeapSize;
@@ -53,9 +36,10 @@ namespace {
 
 using gm_diag_logic::Line;
 
-constexpr const char *kWatchedLabels[task_watchdog::TASK_COUNT] = {"loop", "heater", "tc", "adc", "pump"};
+constexpr const char *kWatchedLabels[task_watchdog::TASK_COUNT] = {"loop", "heater", "tc", "adc", "pump", "brew", "steam"};
 
-// Longest line text, without the CR LF. The USB CDC transmit queue is 4 packets of 64 bytes, 255 usable (2 and 127 by default).
+// Longest line text, without the CR LF: a whole line must fit the empty USB CDC transmit queue, which is 4 packets of 64 bytes
+// (CDC_TRANSMIT_QUEUE_BUFFER_PACKET_NUMBER in platformio.ini) with 255 bytes usable.
 constexpr size_t kMaxText = 108;
 constexpr int kWriteAttempts = 4;
 constexpr TickType_t kRetryTicks = 3;
@@ -67,6 +51,7 @@ uint32_t idleStackBytes() { return reinterpret_cast<uintptr_t>(&_Min_Stack_Size)
 uint32_t timerStackBytes() { return idleStackBytes() * 2u; }
 
 // ---- The tasks created by the project (gm_xTaskCreate in esp_compat.h) ----------------------------------------------------
+// Each task's handle and stack size are noted at creation, so that the diagnostics task can read a stack without a lock.
 struct TaskSlot {
     std::atomic<TaskHandle_t> handle;
     uint32_t stackBytes; // written before `handle`
@@ -84,11 +69,11 @@ uint32_t mainStackWords() {
     return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(&_estack) - gm_main_stack_usable_low()) / 4u;
 }
 
-// Fill the main stack with a pattern, from the diagnostics task as its first act. Once the scheduler runs, tasks use their own
-// stacks (PSP) and the main stack holds only what interrupts push, so with interrupts masked and no exception active
-// (IPSR 0, thread mode on PSP) none of it is live. NMI and the faults do not return, they end in the fail-safe. Masks
-// interrupts for about two microseconds, once. Runs within milliseconds of the scheduler starting, before a USB host that
-// sees the connection can start enumerating (it waits 100 ms), so the margin covers enumeration, the deepest interrupt use.
+// Fill the main stack with a pattern, as the diagnostics task's first act; a later read counts the bytes still untouched. Once
+// the scheduler runs, tasks use their own stacks (PSP) and the main stack holds only what interrupts push, so with interrupts
+// masked and no exception active (IPSR 0, thread mode on PSP) none of it is live. NMI and the faults do not return, they end in
+// the fail-safe. Interrupts stay masked for about two microseconds, once. It runs within milliseconds of the scheduler starting,
+// before a USB host can start enumerating (it waits 100 ms), so the margin covers enumeration, the deepest interrupt use.
 bool paintMainStack() {
     bool painted = false;
     const uint32_t primask = __get_PRIMASK();
@@ -125,14 +110,15 @@ void begin(Line &line, const char *record) {
 }
 
 // Queue the line for USB CDC if the transmit queue has room for all of it, else drop it. Never waits for the host. The room check
-// and the write are gm_usb_try_write(), the one that gm_log uses too (T-17); this only adds the retries a low-priority task can
-// afford.
+// and the write happen under one critical section in gm_usb_try_write(), shared with gm_log, so that no other task can take the
+// room in between and the write never reaches USBSerial's spin loop. This only adds the retries a low-priority task can afford:
+// with no room it sleeps kRetryTicks and tries again, up to kWriteAttempts times, then counts the line in drop=.
 void write(Line &line) {
     size_t length = line.size();
     lineBuffer[length++] = '\r';
     lineBuffer[length++] = '\n';
 #ifdef GM_REMOTE_LOG
-    gm_remote_log_append(lineBuffer, length); // SQ-03: to the module too; never waits, never refuses
+    gm_remote_log_append(lineBuffer, length); // to the module's log ring too; never waits, never refuses
 #endif
     for (int attempt = 0; attempt < kWriteAttempts; ++attempt) {
         const gm_usb_log::Verdict verdict = gm_usb_try_write(reinterpret_cast<const uint8_t *>(lineBuffer), length);
@@ -144,8 +130,10 @@ void write(Line &line) {
 }
 
 // The least the task's stack has ever had free, in bytes: the fill FreeRTOS wrote at creation, still untouched, counted from
-// the first byte above the task's guard. What lies below (the bytes FreeRTOS checks, the alignment, the guard) is never
-// usable, and the running task's guard must not be read.
+// the first byte above the task's guard (gm_fault_traps.h). What lies below (the bytes FreeRTOS checks, the alignment, the
+// guard) is never usable, and the running task's guard must not be read. That is why FreeRTOS's
+// uxTaskGetStackHighWaterMark() is not used (it would read the running task's guard and fault), nor uxTaskGetSystemState() (it
+// suspends the scheduler while it measures every stack). This read takes no lock and is preemptible.
 uint32_t stackMargin(TaskHandle_t handle, uint32_t stackBytes) {
     TaskStatus_t status;
     vTaskGetInfo(handle, &status, pdFALSE, eRunning); // a state other than eInvalid: no lookup, so no scheduler suspension
@@ -154,16 +142,20 @@ uint32_t stackMargin(TaskHandle_t handle, uint32_t stackBytes) {
                                           gm_fault_traps::usableBytes(low, stackBytes), gm_fault_traps::STACK_FILL_BYTE);
 }
 
-void addTask(Line &line, const char *record, const char *label, TaskHandle_t handle, uint32_t stackBytes) {
-    const uint32_t freeBytes = stackMargin(handle, stackBytes);
+// One " key=a/b" field, on a new line of the same record if it would not fit on this one.
+void addField(Line &line, const char *record, const char *label, uint32_t a, uint32_t b) {
     char entryBuffer[40];
     Line entry(entryBuffer, sizeof(entryBuffer));
-    entry.field(label, freeBytes, stackBytes);
+    entry.field(label, a, b);
     if (line.size() + entry.size() > kMaxText) {
         write(line);
         begin(line, record);
     }
     line.str(entry.c_str());
+}
+
+void addTask(Line &line, const char *record, const char *label, TaskHandle_t handle, uint32_t stackBytes) {
+    addField(line, record, label, stackMargin(handle, stackBytes), stackBytes);
 }
 
 void reportStacks() {
@@ -204,6 +196,8 @@ void reportAll() {
 
     // heap: free now, its total, the smallest free seen in any report so far, and the bytes newlib never took from the
     // top of the heap (the arena only grows, so this only shrinks: the heap has never been fuller than total - untouched).
+    // xPortGetFreeHeapSize() and sbrk(0) take newlib's malloc lock, which is vTaskSuspendAll() here, but only to walk the free
+    // list (about 20 us at most) or to read one pointer.
     const uint32_t freeNow = static_cast<uint32_t>(xPortGetFreeHeapSize());
     const uint32_t arena = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(sbrk(0)) - reinterpret_cast<uintptr_t>(&_end));
     const uint32_t total = TotalHeapSize;
@@ -231,13 +225,14 @@ void reportAll() {
     write(line);
 
     // gap: for each task the task watchdog checks, the longest time between two of its marks in the interval and since boot
-    // (milliseconds). The supervisor stops the controller when a mark is older than the task's timeout.
+    // (milliseconds). The supervisor stops the controller when a mark is older than the task's timeout. Seven tasks can
+    // outgrow one line, so it wraps as the stack report does.
     begin(line, "gap");
     for (uint8_t task = 0; task < task_watchdog::TASK_COUNT; ++task) {
         const uint32_t window = gm_diag_gap_max[task].exchange(0, std::memory_order_relaxed);
         if (window > report.gapBoot[task])
             report.gapBoot[task] = window;
-        line.field(kWatchedLabels[task], window, report.gapBoot[task]);
+        addField(line, "gap", kWatchedLabels[task], window, report.gapBoot[task]);
     }
     write(line);
 
@@ -250,11 +245,11 @@ void diagTask(void *) {
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(GM_DIAG_PERIOD_MS));
 #ifdef GM_REMOTE_LOG
-        const bool reader = Serial.dtr() || gm_remote_log_subscribed(); // SQ-03: the module reads it too
+        const bool reader = Serial.dtr() || gm_remote_log_subscribed(); // a terminal with the port open, or the module
 #else
-        const bool reader = Serial.dtr();
+        const bool reader = Serial.dtr(); // the test gm_log uses for "a host has the port open"
 #endif
-        if (reader) // no host, nothing to read or write; the counters and windows keep accumulating
+        if (reader) // no reader, nothing to read or write; the counters and windows keep accumulating
             reportAll();
     }
 }

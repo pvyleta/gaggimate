@@ -29,8 +29,11 @@ ${SETPOINT}             93
 # null-pointer read. The image faults 10 s after boot.
 ${KIND_TASK_STALL}      2
 ${KIND_NULL_READ}       3
-# task_watchdog::TASK_LOOP (gm_task_watchdog_logic.h): the record's DETAIL after a stall.
+# 9: the brew switch's task is suspended and stops marking itself alive (T-83).
+${KIND_SWITCH_STALL}    9
+# task_watchdog::TASK_LOOP and TASK_BREW_SWITCH (gm_task_watchdog_logic.h): the record's DETAIL after a stall.
 ${TASK_LOOP}            0
+${TASK_BREW_SWITCH}     5
 ${ANY_OUTPUT_ON}        plant: (heater on|pump on|valve open|alt on)
 
 
@@ -188,6 +191,44 @@ A Stalled Task Trips The Task Watchdog And The Next Boot Reports It
     ...    treatAsRegex=true
     Should Contain    ${cause}    reset=iwdg,pin csr=0x24000000
     Should Contain    ${line}    stop=task-stall code=11 count=1 boots=1 upms=${upms} ipsr=0 task=loop at=0x
+
+A Stalled Switch Task Trips The Task Watchdog
+    [Documentation]    T-83: the tasks that read the brew and steam switches are watched too. With the heater at full
+    ...    power, the valve open and the pump at half power, the brew switch's task is suspended. Its switch drives no
+    ...    output, and the loop, heater and pump tasks run on, so the outputs stay on until the supervisor finds that
+    ...    task's mark more than 2 s old and calls the fail-safe stop: outputs off at once, the record names the task.
+    Set Up The Plant    ${SETUP_FAULTTEST}
+    ${at}=    Execute Command    sysbus GetSymbolAddress "gm_test_fault_kind"
+    Execute Command    module_start ${SETPOINT}
+    Execute Command    module_log 1
+    Wait For Log Entry    Initialization done    timeout=10    pauseEmulation=true
+    Execute Command    sysbus WriteDoubleWord ${at.strip()} ${KIND_SWITCH_STALL}
+    Switch On The Outputs
+    ${stop}=    Wait For Log Entry    == gm_failsafe_stop    timeout=6
+    ${heater}=    Wait For Log Entry    plant: heater off    timeout=1    keep=true
+    ${valve}=    Wait For Log Entry    plant: valve closed    timeout=1    keep=true
+    ${reset}=    Wait For Log Entry    == bootloader Reset_Handler    timeout=3    keep=true
+    ${record}=    Wait For Log Entry    ${RECORD}    timeout=1    keep=true
+    ${pump}=    Wait For Log Entry    plant: pump off    timeout=1    keep=true
+    Should Not Be In Log    ${ANY_OUTPUT_ON}    timeout=0.1    treatAsRegex=true
+    ${t_stop}=    Time Of    ${stop}
+    ${t_heater}=    Time Of    ${heater}
+    ${t_valve}=    Time Of    ${valve}
+    ${t_pump}=    Time Of    ${pump}
+    Should Be True    0 <= ${t_heater} - ${t_stop} < 0.001    the heater went off at ${t_heater} s, the stop at ${t_stop} s
+    Should Be True    0 <= ${t_valve} - ${t_stop} < 0.001    the valve closed at ${t_valve} s, the stop at ${t_stop} s
+    Should Be True    2.4 <= ${t_pump} - ${t_stop} < 2.7    the pump went off at ${t_pump} s, the stop at ${t_stop} s
+    The Watchdog Reset The Chip    ${reset}    ${t_stop}
+    Field Should Be    ${record}    REASON    ${STOP_TASK_STALL}
+    Field Should Be    ${record}    DETAIL    ${TASK_BREW_SWITCH}
+    Field Should Be    ${record}    IPSR    0
+    # The loop suspends the task at its first pass from 10 s of uptime on; the task marked at most 100 ms before, and the
+    # supervisor stops within 2 s plus one check (100 ms) of that mark.
+    ${upms}=    Field Of    ${record}    UPMS
+    Should Be True    11800 < ${upms} < 12400    the stop came at ${upms} ms of uptime
+    ${line}=    Wait For Log Entry    j1 module: controller log: \\[[0-9]+\\]\\[E\\]\\[boot\\] stop=    timeout=13
+    ...    treatAsRegex=true
+    Should Contain    ${line}    stop=task-stall code=11 count=1 boots=1 upms=${upms} ipsr=0 task=brew at=0x
 
 
 *** Keywords ***

@@ -1,19 +1,6 @@
 // STM32 port: traps that turn silent memory and arithmetic errors into faults (gm_fault_traps.h). Each fault then ends in the
 // fail-safe stop (stm32_failsafe.cpp): outputs off, a post-mortem record, and the watchdog's reset. What each trap catches, the
-// region map and why no fault in a fault handler can lock the chip up with the outputs on: STM32-PORT.md section 14.
-//
-// The MPU regions (gm_fault_traps_logic.h), with the default memory map behind them for everything else (PRIVDEFENA; all code
-// here runs privileged, and the FreeRTOS port in use has no MPU support of its own):
-// 0. 0x20000000 to 0x3FFFFFFF, SRAM and its bit-band alias: read and write as before, never executed. No code runs from RAM in
-//    this image (no .RamFunc), and the bootloader is reached through a reset, which turns the MPU off.
-// 1. 0x00000000 to 0x07FFFFFF: no access. With BOOT0 low the chip mirrors flash at address 0, so a read through a null pointer
-//    returned the bootloader's bytes and a call through one ran them. Nothing reads that alias once VTOR holds the vector
-//    table's flash address; vector fetches bypass the MPU in any case.
-// 2. The lowest 32 B of the main stack: no access. Interrupts, and setup() before the scheduler, use the main stack; below it
-//    lies the top of the heap.
-// 3. 32 B near the low end of the running task's stack: no access. Moved at every task switch.
-// MPU_CTRL.HFNMIENA stays clear: the MPU is off while HardFault or NMI runs, so neither handler can fault on a guard and lock
-// the chip up.
+// region map and why no fault in a fault handler can lock the chip up with the outputs on: docs/fork/STM32-PORT.md section 14.
 #ifdef GM_PLATFORM_STM32
 
 #include <Arduino.h>
@@ -45,10 +32,22 @@ void setRegion(uint32_t region, uintptr_t base, uint32_t rasr) {
 
 } // namespace
 
+// The MPU regions (gm_fault_traps_logic.h), with the default memory map behind them for everything else (PRIVDEFENA; all code
+// here runs privileged, and the FreeRTOS port in use has no MPU support of its own):
+// 0. 0x20000000 to 0x3FFFFFFF, SRAM and its bit-band alias: read and write as before, never executed. No code runs from RAM in
+//    this image (no .RamFunc), and the bootloader is reached through a reset, which turns the MPU off.
+// 1. 0x00000000 to 0x07FFFFFF: no access. With BOOT0 low the chip mirrors flash at address 0, so without this guard a read
+//    through a null pointer returns the bootloader's bytes and a call through one runs them. Nothing reads that alias once VTOR
+//    holds the vector table's flash address; vector fetches bypass the MPU in any case.
+// 2. The lowest 32 B of the main stack: no access. Interrupts, and setup() before the scheduler, use the main stack; below it
+//    lies the top of the heap.
+// 3. 32 B near the low end of the running task's stack: no access. Moved at every task switch.
+// MPU_CTRL.HFNMIENA stays clear: the MPU is off while HardFault or NMI runs, so neither handler can fault on a guard and lock
+// the chip up.
 void gm_fault_traps_enable() {
     // The vector table this image was linked with. The core's SystemInit() writes the same address already, but the null
     // guard below leaves address 0 unreadable, and FreeRTOS reads the first stack pointer through VTOR when the scheduler
-    // starts (prvPortStartFirstTask in its port.c). Here it is set where the guard depends on it.
+    // starts (prvPortStartFirstTask in its port.c). It is set here, where the guard depends on it.
     SCB->VTOR = reinterpret_cast<uintptr_t>(g_pfnVectors);
 
     // MemManage, BusFault and UsageFault, each through its own vector, so that the post-mortem names the fault instead of an

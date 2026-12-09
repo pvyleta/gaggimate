@@ -1,5 +1,5 @@
 #pragma once
-// SQ-02 (STM32-PORT.md section 13): the pure parts of the update path through the module. Shared by the bootloader
+// The pure parts of the update path through the module (docs/fork/STM32-PORT.md section 13). Shared by the bootloader
 // (src/stm32_bootloader/), the slot builds of the controller (src/controller/stm32_slots.cpp), scripts/gm_slot_header.py
 // (which mirrors the layout in Python) and test/test_slots_logic. Free of device headers, Arduino and FreeRTOS.
 //
@@ -30,7 +30,7 @@ inline constexpr uint32_t vectorTableAddress(uint8_t slot) { return SLOT_BASE[sl
 inline constexpr uint8_t otherSlot(uint8_t slot) { return slot == SLOT_A ? SLOT_B : SLOT_A; }
 
 // The F411's eight flash sectors (13.1, 13.2): four of 16 KB, one of 64 KB, three of 128 KB. SECTOR_BASE[8] is the end of flash.
-// Stage 2's receiver erases a sector when the first chunk for it arrives (13.6).
+// The bootloader's receiver erases a sector when the first chunk for it arrives (13.6).
 inline constexpr uint8_t SECTOR_COUNT = 8;
 inline constexpr uint32_t SECTOR_BASE[SECTOR_COUNT + 1] = {0x08000000u, 0x08004000u, 0x08008000u, 0x0800C000u, 0x08010000u,
                                                            0x08020000u, 0x08040000u, 0x08060000u, 0x08080000u};
@@ -67,8 +67,8 @@ inline constexpr bool vectorTableFits(uint8_t slot, uint32_t size, uint32_t stac
 // they talk to (BL_INFO_* words, in this order).
 inline constexpr uint32_t BL_INFO_ADDRESS = BOOTLOADER_BASE + BOOTLOADER_SIZE - 16;
 inline constexpr uint32_t BL_INFO_MAGIC = 0x4C424D47u; // "GMBL"
-// 1: stage 1, no receiver; 2: stage 2, receives updates over J1 (13.6); 3: refuses an update that would erase the only
-// confirmed image (lastConfirmed()).
+// 1: no receiver; 2: receives updates over J1 (13.6); 3: also refuses an update that would erase the only confirmed image
+// (lastConfirmed(), T-58).
 inline constexpr uint32_t BL_VERSION = 3;
 
 // The bootloader's version from its info words, or 0 if sector 0 holds no bootloader of ours.
@@ -92,7 +92,7 @@ enum HeaderWord : uint8_t {
     H_CONFIRMED = 32,  // the application writes CONFIRM_VALUE (any value but ERASED counts)
     H_REJECTED = 33,   // the bootloader writes the REJECT_* reason (any value but ERASED counts)
     H_BOOTS = 34,      // MAX_BOOTS words: one per start of an unconfirmed image, the BOOT_* cause of the reset before it
-    H_ACTIVATIONS = 48 // ACTIVATION_PAIRS pairs: a new sequence number and its complement (ACTIVATE, stage 2)
+    H_ACTIVATIONS = 48 // ACTIVATION_PAIRS pairs: a new sequence number and its complement (ACTIVATE)
 };
 
 inline constexpr uint32_t MAGIC = 0x31534D47u; // "GMS1"
@@ -108,7 +108,7 @@ inline constexpr uint8_t ACTIVATION_PAIRS = 8;
 
 enum BootCause : uint32_t {
     BOOT_CLEAN = 1,               // power-on, brown-out, pin or software reset, or the image's first start
-    BOOT_FAILURE = 2,             // watchdog reset while the image ran: a failed trial (D6)
+    BOOT_FAILURE = 2,             // watchdog reset while the image ran: a failed trial (SQ-02 D6)
     BOOT_BOOTLOADER_WATCHDOG = 3, // watchdog reset while the bootloader ran: not the image's fault
 };
 enum RejectReason : uint32_t {
@@ -279,7 +279,7 @@ inline SlotState slotState(const uint32_t *header, bool valid) {
 }
 
 // ---- Mode word and reset flags (13.8) ------------------------------------------------------------------------------------
-// BKP17R: the application writes MODE_ENTER_UPDATE before it resets into the bootloader (stage 2); the bootloader writes
+// BKP17R: the application writes MODE_ENTER_UPDATE before it resets into the bootloader; the bootloader writes
 // MODE_IN_BOOTLOADER while it runs and clears it just before it starts a slot. BKP18R and BKP19R carry RCC_CSR's reset flags
 // and their complement from the bootloader to the application's post-mortem.
 inline constexpr uint32_t MODE_NONE = 0;

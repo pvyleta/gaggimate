@@ -4,8 +4,8 @@
 // milliseconds in this build (stm32_task_watchdog.cpp checks configTICK_RATE_HZ).
 //
 // Each checked task stores the tick count in its slot as it runs (a mark), normally once per pass and from inside
-// long-running control loops. The supervisor takes a copy of the slots
-// every CHECK_PERIOD_MS and calls check(). A task is stalled when:
+// long-running control loops. The supervisor takes a copy of the slots every CHECK_PERIOD_MS and calls check(). A task is
+// stalled when:
 // - it has marked, and its last mark is older than its timeout; this holds from its first mark on, also during start-up;
 // - it has never marked, and either start-up is over (the loop task has marked) and its timeout has passed since then, or
 //   start-up is not over and STARTUP_BUDGET_MS has passed since checking began.
@@ -17,19 +17,25 @@ namespace task_watchdog {
 
 // The checked tasks, named TASK_* because the CMSIS device header defines ADC as a macro. TASK_LOOP must be first: its
 // first mark ends start-up, because by then controller.setup() has returned and has created every other task on the list.
-// The list fits the V3 config (GAGGIUINO_V3_STM32: one boiler with a MAX31855, an ADS ADC, a dimmed pump); a config
-// without one of these tasks would never mark that slot and would stop after start-up.
+// The list fits the V3 config (GAGGIUINO_V3_STM32: one boiler with a MAX31855, an ADS ADC, a dimmed pump, and the brew and
+// steam switches that every config has); a config without one of these tasks would never mark that slot and would stop
+// after start-up. New tasks go before TASK_COUNT, so that a record's task number keeps its meaning.
 enum Task : uint8_t {
     TASK_LOOP = 0,     // controllerTask in src/controller/main.cpp: GaggiMateController::loop(), with the 20 s link-loss stop
     TASK_HEATER,       // Heater::loopTask: heater PID and the heater pin
     TASK_THERMOCOUPLE, // Max31855Thermocouple::monitorTask: boiler temperature and the thermal-runaway check
     TASK_ADC,          // ADSAdc::loopTask: the pressure readings
     TASK_PUMP,         // DimmedPump::loopTask: pressure control, sets the pump's PSM level
+    // DigitalInput::loopTask of the brew and the steam switch (T-83). A dead one switches nothing on, but its rocker could no
+    // longer stop a shot or leave Steam mode, so it is watched as well. One slot each, so that a dead one is caught while
+    // the other runs on.
+    TASK_BREW_SWITCH,
+    TASK_STEAM_SWITCH,
     TASK_COUNT
 };
 
 // The longest gap allowed between two marks of a task, and between the end of start-up and its first mark. Each is at least
-// twice the longest gap the task has in normal running (test_task_watchdog checks that), so a busy pass or a burst of log
+// twice the longest gap the task has in normal running (test/test_task_watchdog checks that), so a busy pass or a burst of log
 // output does not stop the machine, and short enough that a heater or pump left switched on by a dead task is switched off
 // within about two seconds.
 inline constexpr uint32_t TIMEOUT_MS[TASK_COUNT] = {
@@ -38,12 +44,15 @@ inline constexpr uint32_t TIMEOUT_MS[TASK_COUNT] = {
     1000, // THERMOCOUPLE: a pass every 250 ms
     2000, // ADC: a pass per conversion step, about every 2 ms at 500 SPS; with the I2C bus stuck, up to about 1 s (below)
     1000, // PUMP: a pass every 16 or 17 ms (60 Hz pressure control)
+    2000, // BREW_SWITCH: a pass every 100 ms (INPUT_CHECK_INTERVAL_MS); no output hangs on it, so the loop's timeout
+    2000, // STEAM_SWITCH: the same
 };
 
 // Longest gap between marks in normal running, read from the code; only the tests use these, to check the margins above.
 // ADC: a pass makes up to five I2C transfers, and the core's twi.c lets each wait up to 100 ms to start and 100 ms to end
 // (I2C_TIMEOUT_TICK), so a stuck bus can stretch a pass to about 1 s while the task is alive and counting errors.
-inline constexpr uint32_t LONGEST_PASS_MS[TASK_COUNT] = {250, 1000, 250, 1000, 17};
+// The switches: a pin read, and at a change two log lines and one J1 frame, behind the transport's send lock.
+inline constexpr uint32_t LONGEST_PASS_MS[TASK_COUNT] = {250, 1000, 250, 1000, 17, 100, 100};
 
 // From the supervisor's first check to the loop task's first mark: the whole of controller.setup() and one loop pass. That
 // is the 5 s boot delay, the hardware check (under 1 s; when it fails, about 8 s more and then a restart), up to 1.2 s

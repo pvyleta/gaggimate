@@ -263,6 +263,8 @@ void test_stalled_task_names_follow_the_watchdog_list() {
     TEST_ASSERT_EQUAL_STRING("tc", pm::stalledTaskName(task_watchdog::TASK_THERMOCOUPLE));
     TEST_ASSERT_EQUAL_STRING("adc", pm::stalledTaskName(task_watchdog::TASK_ADC));
     TEST_ASSERT_EQUAL_STRING("pump", pm::stalledTaskName(task_watchdog::TASK_PUMP));
+    TEST_ASSERT_EQUAL_STRING("brew", pm::stalledTaskName(task_watchdog::TASK_BREW_SWITCH));
+    TEST_ASSERT_EQUAL_STRING("steam", pm::stalledTaskName(task_watchdog::TASK_STEAM_SWITCH));
     TEST_ASSERT_EQUAL_STRING("supervisor", pm::stalledTaskName(task_watchdog::TASK_COUNT));
     TEST_ASSERT_EQUAL_STRING("supervisor", pm::stalledTaskName(200));
 }

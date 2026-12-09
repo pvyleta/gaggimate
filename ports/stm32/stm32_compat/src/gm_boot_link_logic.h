@@ -1,14 +1,12 @@
 #pragma once
-// SQ-02 stage 2 (STM32-PORT.md 13.6): the bootloader's end of the J1 link. It speaks just enough of UartTransport
-// (lib/NanoPbComm/src/uart/UartTransport.cpp) for the module's sender: the same frames (COBS, CRC-16, a channel byte, from
-// UartFraming.h) and the same keepalive handshake, because the module counts the link as up only with keepalives in both
-// directions and checks that before BEGIN (SQ-02 F3). Frames on every channel but the OTA channel are dropped: the bootloader
-// has no protocol session and no log. Pure, no device headers: test/test_boot_link.
-//
-// One addition to UartTransport's rules: before its first keepalive the bootloader listens for FIRST_LISTEN_MS. When the
-// application has just reset into the bootloader, the module is still sending keepalives every 250 ms; hearing one first
-// means the bootloader's first keepalive already says it hears the module, so the module never sees a keepalive without that
-// flag and does not drop the link (and stop the machine's session) for the length of the update.
+// The bootloader's end of the J1 link (docs/fork/STM32-PORT.md 13.6): just enough of UartTransport
+// (lib/NanoPbComm/src/uart/UartTransport.cpp) for the module's sender. Same frames (COBS, CRC-16, a channel byte; UartFraming.h)
+// and same keepalive handshake: the module counts the link as up only with keepalives in both directions, and checks that
+// before BEGIN (SQ-02 F3). Frames on channels other than the OTA channel are dropped: the bootloader has no protocol session.
+// Unlike UartTransport, it listens for FIRST_LISTEN_MS before its first keepalive. Right after the application resets into the
+// bootloader the module is still sending keepalives; hearing one first makes the bootloader's first keepalive carry the
+// "hears you" flag. A keepalive without it would make the module drop the link and stop the machine's session mid-update.
+// Pure, no device headers. Host test: test/test_boot_link.
 #include "../../../../lib/NanoPbComm/src/uart/UartFraming.h"
 #include <stddef.h>
 #include <stdint.h>

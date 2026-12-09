@@ -1,5 +1,5 @@
 #pragma once
-// STM32 port, T-72: the pressure ADC's I2C bus recovery and the stale-pressure guard. The decisions are in
+// STM32 port: the pressure ADC's I2C bus recovery and the stale-pressure guard. The decisions are in
 // gm_i2c_recovery_logic.h and gm_pressure_guard_logic.h, which say why; the functions below are the glue, defined in
 // src/controller/stm32_pressure_guard.cpp.
 //

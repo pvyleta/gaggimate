@@ -1,5 +1,5 @@
 #pragma once
-// SQ-02 stage 2 (STM32-PORT.md 13.6): a slot header as the INFO answer reports it. Shared by the bootloader's receiver
+// A slot header as the INFO answer reports it (docs/fork/STM32-PORT.md 13.6). Shared by the bootloader's receiver
 // (gm_boot_receiver_logic.h) and the application's answer (src/controller/stm32_slots.cpp), so both ends describe the slots
 // the same way. Pure: test/test_boot_receiver.
 //

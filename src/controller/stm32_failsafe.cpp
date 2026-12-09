@@ -1,24 +1,14 @@
-// STM32 port: every fault path drives the outputs that switch loads (heater, SSR2, pump, valve) to their off level before
-// it stops. Untested on hardware.
+// STM32 port: every fault path drives the outputs that switch loads (heater, SSR2, pump, valve) to their off level before it
+// stops. Entry points, all ending in the same stop (gm_failsafe_stop() or its twins below): the Cortex-M fault exceptions, NMI
+// and every vector nothing else handles; the core's Error_Handler() (redirected in hal_conf_extra.h); a failed configASSERT and
+// the FreeRTOS stack-overflow and malloc-failed hooks (STM32FreeRTOSConfig.h); _exit(), where newlib's abort() ends; and the
+// task watchdog, when a control task stops marking itself alive.
 //
-// Entry points, all ending in a stop that does the same (gm_failsafe_stop() or its two twins below):
-// - the Cortex-M fault exceptions and NMI, and since T-15 every vector nothing else handles (vector names below);
-// - the core's Error_Handler() and _Error_Handler() (redirected in ports/stm32/stm32_compat/src/hal_conf_extra.h);
-// - a failed configASSERT and the FreeRTOS stack-overflow and malloc-failed hooks (STM32FreeRTOSConfig.h there);
-// - _exit(), where newlib's abort() ends.
-// Before this, the core and the FreeRTOS library looped or blinked there with every output at its last level until the
-// watchdog reset the chip, if it had been started.
-//
-// The stop touches no heap, no kernel and no Arduino API, since any of them may be what failed. It masks interrupts and
-// writes the GPIO registers first, with the pins from GAGGIUINO_V3_OUTPUTS (GaggiuinoV3Outputs.h) and the core's own pin
-// table, both in flash. Only once the outputs are off does it record why it stopped (T-15): the exception number, the fault
-// status registers, the stacked PC and LR (or where the stop was called), the stalled task or the overflowing task's name,
-// written into the RTC backup registers (gm_postmortem_record(), stm32_postmortem.cpp), still with no heap, no kernel and
-// interrupts masked; the next boot reports it over USB. Before it reads anything it cannot trust it turns the MPU off
-// (gm_fault_traps.h), so that a stack guard cannot make the stop fault. It does not feed the watchdog: once IWatchdog runs
-// (started in setup(), stm32_task_watchdog.cpp), the chip resets within its timeout and boots with the outputs off again. Before
-// that (a fault in static constructors, or a clock that does not start) it stays stopped. The task watchdog also ends here when a
-// control task stops marking itself alive.
+// The stop touches no heap, no kernel and no Arduino API, since any of them may be what failed: it masks interrupts and writes
+// the GPIO registers first, from tables in flash, and only then records why it stopped (docs/fork/STM32-PORT.md section 11),
+// with the MPU off so that a stack guard cannot fault it. It does not feed the watchdog: once IWatchdog runs the chip resets
+// within its timeout and boots with the outputs off again; before that (a fault in static constructors, a clock that does not
+// start) it stays stopped.
 #ifdef GM_PLATFORM_STM32
 
 #include <Arduino.h>
@@ -92,7 +82,7 @@ inline uint32_t returnAddress(void *address) { return reinterpret_cast<uintptr_t
 } // namespace
 
 // For a debugger: which entry stopped the controller (GM_FAULT_* in gm_failsafe.h). Zeroed again by the reset; the post-mortem
-// record (T-15) keeps it across.
+// record keeps it across.
 extern "C" {
 volatile uint32_t gm_fault_reason = 0;
 extern volatile uint8_t gm_stalled_task; // stm32_task_watchdog.cpp
@@ -104,7 +94,7 @@ extern "C" [[noreturn]] __attribute__((noinline)) void gm_failsafe_stop(uint32_t
     driveOutputsOff();
     gm_fault_traps_stop();
     gm_fault_reason = reason;
-    // T-15, only now that the outputs are off: what the next boot reports.
+    // Only now that the outputs are off: what the next boot reports.
     pm::Stop stop = baseStop(reason);
     stop.pc = returnAddress(__builtin_return_address(0)); // where the stop was called: the assert, Error_Handler, the hook
     if (reason == GM_FAULT_TASK_STALL)
@@ -121,7 +111,7 @@ namespace {
     driveOutputsOff();
     gm_fault_traps_stop();
     gm_fault_reason = reason;
-    // T-15, only now that the outputs are off. The frame is read only if it lies in RAM: a stack pointer that a fault damaged
+    // Only now that the outputs are off. The frame is read only if it lies in RAM: a stack pointer that a fault damaged
     // must not fault again here. If the exception could not push its frame (a stack guard), what lies there is no PC or LR.
     pm::Stop stop = baseStop(reason);
     stop.detail = excReturn;
@@ -150,8 +140,8 @@ namespace {
 } // namespace
 
 // Exceptions run the stop on a stack of their own, so a handler entered with a damaged or exhausted stack has room, and the
-// frame the exception stacked (which the stop reads) is not overwritten by the stop's own calls, wherever it lies. (Until
-// T-15 the vectors restarted the main stack at its top, which could overwrite a frame stacked by a fault in an interrupt.)
+// frame the exception stacked (which the stop reads) is not overwritten by the stop's own calls, wherever it lies; restarting
+// the main stack at its top would overwrite a frame stacked by a fault in an interrupt.
 // Nothing returns, so what was on the old stacks no longer matters. The STM32duino FreeRTOS library also defines
 // HardFault_Handler, BusFault_Handler and UsageFault_Handler (blinking LED_BUILTIN); scripts/stm32_sources.py renames its
 // copies so these are the ones the vector table gets. MemManage_Handler and NMI_Handler replace the startup file's weak
@@ -185,13 +175,13 @@ GM_FAULT_VECTOR(BusFault_Handler, GM_FAULT_BUS)
 GM_FAULT_VECTOR(UsageFault_Handler, GM_FAULT_USAGE)
 GM_FAULT_VECTOR(NMI_Handler, GM_FAULT_NMI)
 
-// T-15: every vector that nothing in this build handles. Each is a weak alias of the startup file's Default_Handler loop
+// Every vector that nothing in this build handles. Each is a weak alias of the startup file's Default_Handler loop
 // (startup_stm32f411xe.s), which would leave the outputs at their last level until the watchdog reset the chip (1.4 to 3.8 s).
-// They now enter the stop like a fault; the record's IPSR says which one (16 + IRQ number, 12 for DebugMon). The list is the
-// vectors that still pointed at Default_Handler in the T-15 build (arm-none-eabi-nm on firmware.elf): no object or archive in
-// the build defines any of them. If a library added later defines one, the link fails with a duplicate symbol (a strong
-// definition) or this one wins (a weak one: its interrupt would then stop the controller and say so in the record); either way
-// it shows. Strong aliases cost no code.
+// These enter the stop like a fault; the record's IPSR says which one (16 + IRQ number, 12 for DebugMon). The list is the
+// vectors that pointed at Default_Handler (arm-none-eabi-nm on firmware.elf): no object or archive in the build defines any of
+// them. If a library defines one later, the link fails with a duplicate symbol (a strong definition) or this one wins (a weak
+// one: its interrupt would then stop the controller and say so in the record); either way it shows. Strong aliases cost no
+// code.
 GM_FAULT_VECTOR(gm_unused_vector, GM_FAULT_UNUSED_VECTOR)
 #define GM_UNUSED_VECTOR(name) extern "C" void name(void) __attribute__((alias("gm_unused_vector")));
 GM_UNUSED_VECTOR(DebugMon_Handler)

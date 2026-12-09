@@ -1,20 +1,19 @@
 #pragma once
-// STM32 port, T-72: when the pressure ADC's I2C bus is recovered, and the line sequence that recovers it. Kept free of the
-// HAL and Arduino so that the host tests in test/test_i2c_recovery can run it; the glue that drives the pins and restarts
-// the I2C controller is src/controller/stm32_pressure_guard.cpp.
+// STM32 port: when the pressure ADC's I2C bus is recovered, and the line sequence that recovers it. Free of the HAL and
+// Arduino so that test/test_i2c_recovery can run it on the host; the glue that drives the pins and restarts the I2C
+// controller is src/controller/stm32_pressure_guard.cpp.
 //
-// Why the port needs it. On the ESP32 the I2C driver resets its controller and clocks a stuck bus free when a transfer
-// times out. The STM32 core does neither once it runs: a failed transfer returns an error and leaves the bus as it is
+// Why the port needs it: on the ESP32 the I2C driver resets its controller and clocks a stuck bus free when a transfer times
+// out. The STM32 core does neither once it runs: a failed transfer returns an error and leaves the bus as it is
 // (libraries/Wire/src/utility/twi.c), and only TwoWire::begin(), at boot, clocks the bus. A glitch that leaves the ADS1015
 // holding SDA low in the middle of a byte, or the F411's I2C controller stuck busy, would fail every later transfer until a
 // restart, and the pressure reading would stay frozen at its last value.
 //
 // The recovery is the one in NXP UM10204 (rev. 7, section 3.1.16): with the I2C controller released, clock SCL until the
-// device lets go of SDA, at most nine times (a device is at most eight data bits and an acknowledge into a byte), and end
-// with a STOP so that every device on the bus is idle. Like Linux's i2c_generic_scl_recovery(), SDA follows SCL half a
-// clock later: the master pulls SDA low while SCL is low and lets it go while SCL is high, so each clock in which the device
-// does not hold SDA ends in a STOP, and the extra clocks can never start a transfer. The caller then starts the I2C
-// controller again (TwoWire end() and begin(), which reset it through RCC).
+// device lets go of SDA, then end with a STOP so that every device on the bus is idle. As in Linux's
+// i2c_generic_scl_recovery(), SDA follows SCL half a clock later: the master pulls SDA low while SCL is low and lets it go
+// while SCL is high, so each clock in which the device does not hold SDA ends in a STOP, and the extra clocks can never start
+// a transfer. The caller then starts the I2C controller again (TwoWire end() and begin(), which reset it through RCC).
 #include <stdint.h>
 
 namespace i2c_recovery {
@@ -83,7 +82,7 @@ class Monitor {
     int64_t _lastUs = 0;
 };
 
-// At most this many clocks, as UM10204 says.
+// At most this many clocks, as UM10204 says: a device is at most eight data bits and an acknowledge into a byte.
 inline constexpr uint8_t MAX_CLOCKS = 9;
 
 // How many half clocks to wait for SCL to rise after it is let go: a device may hold it low for a while (clock stretching;
