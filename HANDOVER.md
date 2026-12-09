@@ -46,7 +46,7 @@ Updated 2026-12-09 for SQ-07 stage 4d (L-T86-1): the BlackPill sim trips each sa
 request 49 (card T-77 there, open on 2026-12-09) addresses. SQ-07 pauses until the owner revives stage 5 (T-75,
 shelved).
 Updated 2026-12-09 for T-87 (L-T87-1, D-T87-1): CI runs the BlackPill sim's Robot tests (job `stm32-sim`) whenever a
-controller-side path changes, and `ci-gate` fails with them; the job takes about 10 minutes (10 files, 34 tests).
+controller-side path changes, and `ci-gate` fails with them; the job takes 11 to 14 minutes (11 files, 38 tests).
 `scripts/sim.sh stm32` also runs on plain Linux.
 
 ## 1. In three sentences
