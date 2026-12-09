@@ -496,6 +496,42 @@ void test_start_check_still_sends_to_a_bootloader_with_no_valid_slot() {
     TEST_ASSERT_NOT_EQUAL(FollowUpStep::Abort, followUpStep(a, false)); // and the follow-up never aborts it either
 }
 
+// ---- The follow-up after a switch back (T-79) ------------------------------------------------------------------------------
+void test_follow_up_slot() {
+    Plan plan;
+    for (uint8_t s = 0; s < SLOT_COUNT; ++s) {
+        plan.slot = s;
+        plan.kind = PlanKind::Send; // the slot written
+        TEST_ASSERT_EQUAL_UINT8(s, followUpSlot(plan));
+        plan.kind = PlanKind::Activate; // the slot activated
+        TEST_ASSERT_EQUAL_UINT8(s, followUpSlot(plan));
+        plan.kind = PlanKind::Revert; // the switch back failed: the trial in the other slot goes on
+        TEST_ASSERT_EQUAL_UINT8(1 - s, followUpSlot(plan));
+    }
+}
+
+void test_a_refused_switch_back_is_followed_up() {
+    bundle();
+    InfoAnswer a = app(1);
+    a.slots[1] = slot(true, false, false, 5, 0x33); // B runs another build on trial
+    a.slots[0] = slot(true, true, false, 4, 0x11);  // A holds the only confirmed build
+    const Plan plan = planUpdate(a, g_bundle);
+    TEST_ASSERT_EQUAL(PlanKind::Revert, plan.kind);
+    TEST_ASSERT_EQUAL_UINT8(0, plan.slot);
+    // A's activations are used up: B resets into the bootloader, which refuses and waits. The follow-up aborts that wait.
+    uint8_t out[RESPONSE_LEN];
+    putResponse(out, CMD_ACTIVATE, STATUS_BAD_STATE, REASON_NO_ACTIVATION_LEFT);
+    TEST_ASSERT_EQUAL(Refusal::NoActivationLeft, refusalOf(out, a.who));
+    TEST_ASSERT_EQUAL(FollowUpStep::Abort, followUpStep(bootloaderWaits(a.slots[0], a.slots[1]), false));
+    // B runs again: the follow-up asks until it has confirmed itself, and the next start then sends into A.
+    TEST_ASSERT_EQUAL(FollowUpStep::Ask, followUpStep(a, true));
+    TEST_ASSERT_EQUAL_UINT8(followUpSlot(plan), a.running);
+    a.slots[1].confirmed = true;
+    const Plan next = planUpdate(a, g_bundle);
+    TEST_ASSERT_EQUAL(PlanKind::Send, next.kind);
+    TEST_ASSERT_EQUAL_UINT8(0, next.slot);
+}
+
 // ---- The module's answer to a refusal (T-76) -------------------------------------------------------------------------------
 namespace {
 void answerOf(uint8_t cmd, uint8_t status, uint32_t value, uint8_t out[RESPONSE_LEN]) { putResponse(out, cmd, status, value); }
@@ -775,6 +811,8 @@ int main(int, char **) {
     RUN_TEST(test_follow_up_leaves_a_bootloader_with_nothing_to_start_alone);
     RUN_TEST(test_follow_up_aborts_whenever_the_bootloader_would_start_a_slot);
     RUN_TEST(test_start_check_still_sends_to_a_bootloader_with_no_valid_slot);
+    RUN_TEST(test_follow_up_slot);
+    RUN_TEST(test_a_refused_switch_back_is_followed_up);
     RUN_TEST(test_refusal_busy_only_from_the_application);
     RUN_TEST(test_refusal_no_activation_left_only_to_activate);
     RUN_TEST(test_busy_retries_grow_and_end);

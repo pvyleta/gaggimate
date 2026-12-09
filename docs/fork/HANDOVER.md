@@ -192,7 +192,8 @@ T-14 and T-21 deferred by the owner on 2026-12-07). Take the next card (`python 
    sim-tested, not on the machine)** tries a refused update again when it can succeed: after a busy refusal for about two
    minutes, which covers the link-loss stop that a protocol mismatch waits for, and after `REASON_NO_ACTIVATION_LEFT` by
    sending the build into the spent slot once, with the slot kept in the module's preferences so that no start repeats a
-   refusal. T-79 (proposed) covers the switch back before a transfer, which T-76 left as it was.
+   refusal. **T-79 (done 2026-12-09, L-T79-1, host-tested, not on the machine)** follows up a refused switch back before a
+   transfer too, so its `ABORT` starts the trial again at once instead of after the bootloader's 30 s.
 4. **Controller log over Wi-Fi** ([SQ-03](side-quests/SQ-03-controller-log-over-wifi.md)) works on the machine since
    2026-12-07 (stage 2, L-167): read it with `scripts/bench/remote_log.py <log>` or `GET http://gaggimate.local/api/controller/log`,
    send `S` with `POST /api/controller/console`. Log checks need no cable while J1 is up. Stage 3 (the module's own log)
