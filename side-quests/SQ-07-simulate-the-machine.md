@@ -256,7 +256,7 @@ Stages 4 and 5 are provisional. Stage 3 rewrites them from what it finds.
   - Offered upstream, not sent (the owner decides): the stock flash controller's sector-table fix and the DMA's circular
     mode, as patches against renode-infrastructure `137582ff` with issue texts in `sim-stm32/upstream/`.
 
-- **Result 4c (2026-12-08, done, L-186):** BENCH on the PC, no machine, no firmware change. The machine around the board
+- **Result 4c (2026-12-08, done, L-193):** BENCH on the PC, no machine, no firmware change. The machine around the board
   is a plant model and the module is a stand-in on J1; `bash scripts/sim.sh stm32 test` runs seven suites, 22 tests.
   - **Zero-cross:** the plant (`sim-stm32/models/GaggiPlant.cs`, `gpioPortA.plant`) pulls PA0 low for 1 ms at each
     zero-cross of 50 Hz mains. 4b's open question is closed: PA0 still reaches EXTI0, since a later platform entry for a
@@ -340,6 +340,6 @@ Stages 4 and 5 are provisional. Stage 3 rewrites them from what it finds.
 - 2026-12-08: stage 4b done in its own session (L-181). Models of the F411's flash interface, RCC (reset flags and
   clocks), watchdog and DMA replace Renode's stock ones, and five Robot suites drive the real bootloader, including a whole
   install over J1. The Renode fixes wait in `sim-stm32/upstream/` for the owner. Next: 4c, the plant.
-- 2026-12-08: stage 4c done in its own session (L-186). A plant model gives the simulated BlackPill the zero-cross, its
+- 2026-12-08: stage 4c done in its own session (L-193). A plant model gives the simulated BlackPill the zero-cross, its
   four outputs, a boiler and a pump circuit, and a stand-in for the module on J1 makes the real controller heat the
   boiler to its setpoint and hold it (`bash scripts/sim.sh stm32 run --heat 93`). Next: 4d, the safety scenarios.

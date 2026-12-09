@@ -325,6 +325,42 @@ void test_a_stack_overflow_names_the_task() {
                              line(1, 5, 0, w));
 }
 
+void test_a_fault_on_a_stack_guard_names_the_stack() {
+    uint32_t w[pm::WORDS] = {};
+    pm::Stop s;
+    s.reason = GM_FAULT_MEMMANAGE;
+    s.ipsr = 4;
+    s.cfsr = 0x00000092u; // DACCVIOL, MSTKERR, MMARVALID
+    s.mmfar = 0x20009a40u;
+    pm::packName("loop", s.name0, s.name1);
+    pm::record(w, s);
+    pm::onBoot(w);
+    TEST_ASSERT_EQUAL_UINT8(3, pm::lineCount(w));
+    TEST_ASSERT_EQUAL_STRING("[5][E][boot] stop=memmanage code=7 count=1 boots=1 upms=0 ipsr=4 guard=loop", line(1, 5, 0, w));
+    TEST_ASSERT_EQUAL_STRING("[5][E][boot] pc=0x00000000 lr=0x00000000 exc=0x00000000 cfsr=0x00000092 hfsr=0x00000000 "
+                             "mmfar=0x20009a40 bfar=0x00000000",
+                             line(2, 5, 0, w));
+}
+
+void test_an_exception_without_a_guard_name_prints_none() {
+    uint32_t w[pm::WORDS] = {};
+    pm::Stop s;
+    s.reason = GM_FAULT_USAGE;
+    s.ipsr = 6;
+    s.cfsr = 0x02000000u; // DIVBYZERO
+    pm::record(w, s);
+    pm::onBoot(w);
+    TEST_ASSERT_EQUAL_STRING("[5][E][boot] stop=usagefault code=6 count=1 boots=1 upms=0 ipsr=6", line(1, 5, 0, w));
+}
+
+void test_a_frame_that_could_not_be_stacked_is_not_read() {
+    TEST_ASSERT_TRUE(pm::frameStacked(0));
+    TEST_ASSERT_TRUE(pm::frameStacked(0x00000082u));  // a load or store refused, the frame pushed
+    TEST_ASSERT_TRUE(pm::frameStacked(0x02000000u));  // DIVBYZERO
+    TEST_ASSERT_FALSE(pm::frameStacked(0x00000092u)); // MSTKERR: the push onto the guard failed
+    TEST_ASSERT_FALSE(pm::frameStacked(0x00001000u)); // STKERR: the push hit a bus error
+}
+
 void test_the_longest_lines_fit() {
     uint32_t w[pm::WORDS];
     fill(w, UINT32_MAX);
@@ -333,6 +369,8 @@ void test_the_longest_lines_fit() {
     w[pm::NAME1] = 0x41414141u;
     TEST_ASSERT_LESS_OR_EQUAL(pm::MAX_TEXT, strlen(line(1, UINT32_MAX, UINT32_MAX, w)));
     w[pm::REASON] = GM_FAULT_UNUSED_VECTOR;
+    TEST_ASSERT_LESS_OR_EQUAL(pm::MAX_TEXT, strlen(line(1, UINT32_MAX, UINT32_MAX, w)));
+    w[pm::REASON] = GM_FAULT_MEMMANAGE; // with a guard name
     TEST_ASSERT_LESS_OR_EQUAL(pm::MAX_TEXT, strlen(line(1, UINT32_MAX, UINT32_MAX, w)));
     TEST_ASSERT_LESS_OR_EQUAL(pm::MAX_TEXT, strlen(line(2, UINT32_MAX, UINT32_MAX, w)));
     TEST_ASSERT_LESS_OR_EQUAL(pm::MAX_TEXT, strlen(line(0, UINT32_MAX, UINT32_MAX, w)));
@@ -412,6 +450,9 @@ int main(int, char **) {
     RUN_TEST(test_a_task_stall_names_the_task_and_where_the_stop_was_called);
     RUN_TEST(test_a_hardfault_gets_a_third_line_with_its_registers);
     RUN_TEST(test_a_stack_overflow_names_the_task);
+    RUN_TEST(test_a_fault_on_a_stack_guard_names_the_stack);
+    RUN_TEST(test_an_exception_without_a_guard_name_prints_none);
+    RUN_TEST(test_a_frame_that_could_not_be_stacked_is_not_read);
     RUN_TEST(test_the_longest_lines_fit);
     RUN_TEST(test_nothing_is_sent_without_a_host);
     RUN_TEST(test_a_line_without_room_is_tried_again_at_the_next_poll);

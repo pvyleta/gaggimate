@@ -141,7 +141,39 @@ void gm_postmortem_start() { xTaskCreate(reporterTask, "postmortem", kReporterSt
 #ifndef GM_STM32_TEST_FAULT_DELAY_MS
 #define GM_STM32_TEST_FAULT_DELAY_MS 20000
 #endif
-static_assert(GM_STM32_TEST_FAULT == 1 || GM_STM32_TEST_FAULT == 2, "GM_STM32_TEST_FAULT is 1 (HardFault) or 2 (task stall)");
+static_assert(GM_STM32_TEST_FAULT >= 1 && GM_STM32_TEST_FAULT <= 8, "GM_STM32_TEST_FAULT is 1 to 8 (STM32-PORT.md section 11)");
+
+// Which fault: GM_STM32_TEST_FAULT, unless something rewrote this before the fault time. The BlackPill sim's tests do, so that
+// one test build covers every kind (sim-stm32/tests/fault_traps.robot).
+extern "C" __attribute__((used)) volatile uint32_t gm_test_fault_kind = GM_STM32_TEST_FAULT;
+
+// Each call fills a 64-byte buffer from the top down, then calls again, so the stack is written downwards in order, as a real
+// overflow writes it, until a write reaches the guard. The buffer is still used after the call, so the recursion cannot
+// become a loop; the check on `caller` never ends it, and keeps the compiler from calling it endless.
+extern "C" __attribute__((noinline, used)) void gm_test_fault_descend(volatile uint8_t *caller) {
+    volatile uint8_t frame[64];
+    if (caller == reinterpret_cast<volatile uint8_t *>(1))
+        return;
+    for (int i = static_cast<int>(sizeof(frame)) - 1; i >= 0; --i)
+        frame[i] = caller != nullptr ? caller[i] : 0;
+    gm_test_fault_descend(frame);
+    frame[0] = frame[1];
+}
+
+// Thread mode leaves its task stack for the main stack (CONTROL.SPSEL = 0) and descends there, as an interrupt that nests too
+// deep would. Naked, because compiled code would still address its locals on the task stack.
+extern "C" __attribute__((naked, noinline)) void gm_test_fault_descend_main_stack() {
+    __asm volatile("mrs r0, control\n\t"
+                   "bic r0, r0, #2\n\t"
+                   "msr control, r0\n\t"
+                   "isb\n\t"
+                   "movs r0, #0\n\t"
+                   "bl gm_test_fault_descend\n\t"
+                   "b .");
+}
+
+// A Thumb `bx lr` and a `nop` in RAM, where nothing may execute.
+static uint16_t ramCode[2] = {0x4770u, 0xbf00u};
 
 void gm_test_fault_poll() {
     static bool announced = false;
@@ -163,19 +195,58 @@ void gm_test_fault_poll() {
     if (haveRecord || millis() < GM_STM32_TEST_FAULT_DELAY_MS)
         return;
 #endif
-#if GM_STM32_TEST_FAULT == 1
-    // A read from 0x60000000, the external-memory region, where the F411 has nothing (no FMC): a precise bus error, which
-    // becomes a HardFault because BusFault is not enabled. Expected record: stop=hardfault, pc in this function,
-    // cfsr=0x00008200 (PRECISERR, BFARVALID), hfsr=0x40000000 (FORCED), bfar=0x60000000.
-    const uint32_t value = *reinterpret_cast<volatile uint32_t *>(0x60000000u);
-    __asm volatile("" : : "r"(value));
-    // Only if that read did not fault: an undefined instruction, a UsageFault that also becomes a HardFault (cfsr=0x00010000).
+    // What each must leave in the record: STM32-PORT.md section 11. Values go through volatiles, so that the compiler emits
+    // the access or the division itself, not a trap of its own for a null address or a zero divisor it can see.
+    switch (gm_test_fault_kind) {
+    case 1: {
+        // A read from 0x60000000, the external-memory region, where the F411 has nothing (no FMC): a precise bus error.
+        const uint32_t value = *reinterpret_cast<volatile uint32_t *>(0x60000000u);
+        __asm volatile("" : : "r"(value));
+        break;
+    }
+    case 2:
+        // The loop task blocks for good and stops marking itself alive. Expected within about 2 s: stop=task-stall task=loop.
+        for (;;)
+            vTaskDelay(portMAX_DELAY);
+    case 3: {
+        // A read through a null pointer: the null guard.
+        static volatile uintptr_t nullAddress = 0;
+        const uint32_t value = *reinterpret_cast<volatile uint32_t *>(nullAddress);
+        __asm volatile("" : : "r"(value));
+        break;
+    }
+    case 4: {
+        // A 32-bit integer division by zero: SDIV.
+        static volatile int32_t divisor = 0;
+        const int32_t quotient = 1000 / divisor;
+        __asm volatile("" : : "r"(quotient));
+        break;
+    }
+    case 5:
+        // The loop task's stack overflows into its guard.
+        gm_test_fault_descend(nullptr);
+        break;
+    case 6:
+        // A call into RAM: execute-never refuses the first instruction fetch.
+        reinterpret_cast<void (*)()>(reinterpret_cast<uintptr_t>(ramCode) | 1u)();
+        break;
+    case 7:
+        // The main stack overflows into its guard. The kernel's interrupts stay masked, so that no task switch sees the loop
+        // task on the main stack; the faults' priority is above that mask.
+        taskENTER_CRITICAL();
+        gm_test_fault_descend_main_stack();
+        break;
+    default: {
+        // A 64-bit integer division by zero: the run-time library hands it to __aeabi_ldiv0 (stm32_fault_traps.cpp), which
+        // divides by zero in hardware.
+        static volatile uint64_t divisor = 0;
+        const uint64_t quotient = 1000u / divisor;
+        __asm volatile("" : : "r"(static_cast<uint32_t>(quotient)));
+        break;
+    }
+    }
+    // Only if the fault did not happen: an undefined instruction, a UsageFault (cfsr=0x00010000) with pc here.
     __builtin_trap();
-#else
-    // The loop task blocks for good and stops marking itself alive. Expected within about 2 s: stop=task-stall task=loop.
-    for (;;)
-        vTaskDelay(portMAX_DELAY);
-#endif
 }
 #endif // GM_STM32_TEST_FAULT
 

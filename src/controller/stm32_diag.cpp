@@ -16,8 +16,10 @@
 //   ticks and tries again, at most 4 times, then drops the line (counted in drop=). Lines are at most 110 bytes so that they fit
 //   the empty queue;
 // - the numbers come from reads that take no lock a control task needs: the marks and counters are plain atomics, each stack
-//   is read with uxTaskGetStackHighWaterMark() on a handle noted when the task was created (a read of its stack, no lock; a
-//   few thousand byte compares per task, preemptible), the main stack by comparing it with a pattern, the heap with
+//   is read from just above its MPU guard (gm_fault_traps.h) on a handle noted when the task was created (vTaskGetInfo() for
+//   where the stack lies, then a read of the stack, no lock; a few thousand byte compares per task, preemptible; FreeRTOS's
+//   uxTaskGetStackHighWaterMark() would read the guard of the running task and fault), the main stack, above its guard, by
+//   comparing it with a pattern, the heap with
 //   xPortGetFreeHeapSize() and sbrk(0). Those two take newlib's malloc lock, which is vTaskSuspendAll() here, but only to
 //   walk the free list (about 20 µs at most) or to read one pointer.
 // uxTaskGetSystemState() is not used: it suspends the scheduler while it measures every stack.
@@ -26,6 +28,7 @@
 #include <Arduino.h>
 #include <gm_diag.h>
 #include <gm_diag_logic.h>
+#include <gm_fault_traps.h>
 #include <gm_remote_log.h>
 #include <gm_task_watchdog.h>
 #include <gm_usb_log.h>
@@ -74,12 +77,12 @@ std::atomic<uint32_t> taskSlotsUsed{0};
 std::atomic<uint32_t> taskSlotsLost{0};
 
 // ---- The main stack ------------------------------------------------------------------------------------------------------
-// The interrupt stack (MSP): the top _Min_Stack_Size (1 KB) of RAM, from _estack down. The heap ends where it begins.
-volatile uint32_t *mainStackLow() {
-    const uintptr_t top = reinterpret_cast<uintptr_t>(&_estack);
-    return reinterpret_cast<volatile uint32_t *>(top - reinterpret_cast<uintptr_t>(&_Min_Stack_Size));
+// The interrupt stack (MSP): the top _Min_Stack_Size (1 KB) of RAM, from _estack down, less its 32 B guard at the bottom,
+// which no code may touch. The heap ends below the guard.
+volatile uint32_t *mainStackLow() { return reinterpret_cast<volatile uint32_t *>(gm_main_stack_usable_low()); }
+uint32_t mainStackWords() {
+    return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(&_estack) - gm_main_stack_usable_low()) / 4u;
 }
-uint32_t mainStackWords() { return reinterpret_cast<uintptr_t>(&_Min_Stack_Size) / 4u; }
 
 // Fill the main stack with a pattern, from the diagnostics task as its first act. Once the scheduler runs, tasks use their own
 // stacks (PSP) and the main stack holds only what interrupts push, so with interrupts masked and no exception active
@@ -134,14 +137,25 @@ void write(Line &line) {
     for (int attempt = 0; attempt < kWriteAttempts; ++attempt) {
         const gm_usb_log::Verdict verdict = gm_usb_try_write(reinterpret_cast<const uint8_t *>(lineBuffer), length);
         if (verdict != gm_usb_log::Verdict::NoRoom)
-            return; // written, or the host closed the port meanwhile (not a drop)
+            return;              // written, or the host closed the port meanwhile (not a drop)
         vTaskDelay(kRetryTicks); // let the USB interrupt drain the queue (64 bytes per millisecond at most)
     }
     ++report.dropped;
 }
 
+// The least the task's stack has ever had free, in bytes: the fill FreeRTOS wrote at creation, still untouched, counted from
+// the first byte above the task's guard. What lies below (the bytes FreeRTOS checks, the alignment, the guard) is never
+// usable, and the running task's guard must not be read.
+uint32_t stackMargin(TaskHandle_t handle, uint32_t stackBytes) {
+    TaskStatus_t status;
+    vTaskGetInfo(handle, &status, pdFALSE, eRunning); // a state other than eInvalid: no lookup, so no scheduler suspension
+    const uintptr_t low = reinterpret_cast<uintptr_t>(status.pxStackBase);
+    return gm_fault_traps::untouchedBytes(reinterpret_cast<const volatile uint8_t *>(gm_fault_traps::taskUsableLow(low)),
+                                          gm_fault_traps::usableBytes(low, stackBytes), gm_fault_traps::STACK_FILL_BYTE);
+}
+
 void addTask(Line &line, const char *record, const char *label, TaskHandle_t handle, uint32_t stackBytes) {
-    const uint32_t freeBytes = static_cast<uint32_t>(uxTaskGetStackHighWaterMark(handle)) * 4u;
+    const uint32_t freeBytes = stackMargin(handle, stackBytes);
     char entryBuffer[40];
     Line entry(entryBuffer, sizeof(entryBuffer));
     entry.field(label, freeBytes, stackBytes);
@@ -272,8 +286,6 @@ void gm_diag_adc_woke(esp_timer_handle_t timer) {
         gm_diag_adc.maxLateUs.store(lateUs, std::memory_order_relaxed);
 }
 
-void gm_diag_start() {
-    xTaskCreate(diagTask, "diag", kDiagStackBytes, nullptr, tskIDLE_PRIORITY, nullptr);
-}
+void gm_diag_start() { xTaskCreate(diagTask, "diag", kDiagStackBytes, nullptr, tskIDLE_PRIORITY, nullptr); }
 
 #endif // GM_PLATFORM_STM32 && GM_STM32_DIAG
