@@ -120,11 +120,11 @@ New files:
 | `ports/stm32/compat/src/esp_compat.h` | The shim, force-included into the project's own C++ sources: `ESP_LOGx`, `xTaskCreate` with ESP byte stack depths converted to words, `xTaskCreatePinnedToCore`, `portMUX_TYPE` and `portENTER_CRITICAL(&mux)` onto `vPortEnterCritical`, `std::mutex` on a FreeRTOS mutex, an `int`-mode `attachInterrupt`, a `Wire1.begin(sda, scl, clock)` shim, `ESP.restart()`, `heap_caps_*` |
 | `.../esp_timer.h`, `esp_timer.cpp` | `esp_timer_get_time()` as a 64-bit clock and one-shot timers on a `HardwareTimer` (TIM3) plus a service task. Used by `ADSAdc` |
 | `.../esp_compat.cpp` | A discarding `_write`, `ESP`, `gm_Wire1`, and a `yield()` that sleeps one tick so `delay()` stops spinning |
-| `ports/stm32/runtime/src/gm_usb_log.cpp` | `gm_log` with its burst backlog, and `gm_usb_try_write` (the one non-blocking way to the USB port, T-17) |
 | `.../Preferences.h` | RAM-only stand-in. Nothing persists |
 | `.../Update.h` | OTA stand-in that refuses every update |
 | `.../NoBleServerTransport.h` | A transport that is never up, in place of NimBLE |
 | `.../ExtensionIOXL9555.hpp` | The XL9555 address constants only, so `SensorLib` is not built |
+| `ports/stm32/runtime/src/gm_usb_log.cpp` | `gm_log` with its burst backlog, and `gm_usb_try_write` (the one non-blocking way to the USB port, T-17) |
 | `ports/stm32/runtime/src/gm_failsafe.h` | Declares `gm_failsafe_stop()` and the `GM_FAULT_*` reason codes, in C, for the two headers below |
 | `ports/stm32/compat/src/hal_conf_extra.h` | Read by the core's HAL config: turns `Error_Handler()` and `_Error_Handler()` into calls to the fail-safe stop |
 | `.../STM32FreeRTOSConfig.h` | Read by STM32duino FreeRTOS in place of its default config: the defaults, plus `configASSERT` into the stop, stack-overflow check 2 and the malloc-failed hook |
