@@ -61,7 +61,7 @@ Evidence: L-100 to L-107 and L-136 (two firmwares, UART link, headless), L-134 a
 2. **Do not weaken safety code.** Leave the controller's boiler temperature cut-offs and its
    20 s link-loss stop untouched (R-08). GaggiMate calls its cut-offs "thermal runaway", but
    they stop the heater only on a reading above 170 C or a failing sensor; on the BlackPill
-   the fork adds a stop for a heater at full output whose boiler does not warm (T-70).
+   the fork adds a stop for a heater at full output whose boiler does not warm (T-77).
 3. **No hardware or cable changes** (section 1). Unplugging and replugging a connector for a
    test, or lifting the BlackPill out of its socket to flash it, is fine.
 4. **Updates of the module over Wi-Fi only from the fork's own releases, with no process

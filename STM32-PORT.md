@@ -1286,7 +1286,7 @@ handler hit, then one test-fault image (built by `scripts/sim.sh stm32 test` int
 each of which stops through its own vector and leaves the expected record (LEDGER L-186). Faults on purpose: test faults 3 to 8
 (section 11). Not yet on the machine: the bench steps are in TASKS T-61.
 
-## 15. Heater runaway check (T-70, 2026-12-09)
+## 15. Heater runaway check (T-77, 2026-12-09)
 
 **Why.** The controller stops the heater when the filtered boiler reading goes above 170 C (`MAX_SAFE_TEMP`), when a read
 gives 0 C or below, and when half of the last 20 reads fail (`Max31855Thermocouple.cpp`). The code calls that "thermal
@@ -1311,7 +1311,7 @@ sensor tasks, with time slicing. One that has passed its `errorState` check can 
 command; if a trip latches the error in that gap (this check on the loop task, or the over-temperature on the thermocouple
 task), the command lands after the stop and turns the heater (or pump, or valve) back on. `thermalRunawayShutdown()` returns at
 once while the error is latched, and every later command is refused, so nothing undid it (found by the Claude review of the
-T-70 pull request; upstream has the same window for its own trips). So `checkHeaterRise()` first calls `holdRunawayLatch()`:
+T-77 pull request; upstream has the same window for its own trips). So `checkHeaterRise()` first calls `holdRunawayLatch()`:
 on every loop pass while `errorState` is `ERROR_CODE_RUNAWAY`, a setpoint above 0 or an autotune on either boiler, pump power,
 or an open brew, refill or hot-water valve is stopped again with `stopOutputs()`, with one log line. No command gets past the
 check once the error is set, so this closes the window within one loop pass, about 250 ms. The alternative of letting each
@@ -1377,4 +1377,4 @@ mains and the module stand-in sending a 93 C setpoint. The heater pin came on at
 came at 40.39 s with the reading at 25.00 C, the pin went off 0.1 ms later, the stand-in heard error 4, and the heater did not
 come on again. With mains, `plant.robot` passes with this build: the boiler heats at full power to 92.5 C in 64.7 s and holds
 there with no trip; its link-loss test opens the valve, which holds the check off. Not on the machine: the bench steps are in
-TASKS T-70.
+TASKS T-77.

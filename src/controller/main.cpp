@@ -25,7 +25,7 @@ static void controllerTask(void *) {
     for (;;) {
         controller.loop();
 #ifdef GM_HEATER_RISE_GUARD
-        controller.checkHeaterRise(millis()); // T-70: stop a heater that runs hard while the boiler's reading does not rise
+        controller.checkHeaterRise(millis()); // T-77: stop a heater that runs hard while the boiler's reading does not rise
 #endif
         gm_task_alive(task_watchdog::TASK_LOOP);
 #ifdef GM_STM32_SLOTS

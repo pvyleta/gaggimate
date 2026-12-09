@@ -1,4 +1,4 @@
-// Unit tests: the heater runaway check (lib/GaggiMateController/src/peripherals/HeaterRiseGuard.h, T-70). While the heater
+// Unit tests: the heater runaway check (lib/GaggiMateController/src/peripherals/HeaterRiseGuard.h, T-77). While the heater
 // runs hard with no water drawn and the reading below boiling, the reading must rise 3 C within 30 s, or the heater stops.
 // The first half drives the decision with hand-made samples. The second half runs it against a model of the owner's boiler
 // in normal use (heat-up, shots, hot water, steam, autotune, setpoint steps), where it must never trip, and in the failures
@@ -210,7 +210,7 @@ void test_an_output_back_on_while_latched_is_stopped_again() {
 
 void test_a_setpoint_that_lands_after_the_trip_is_undone_at_the_next_loop_pass() {
     // The race the latch check closes: the boiler handler passes its error check, the trip runs on another task and sets
-    // the setpoint to 0, then the handler writes its setpoint back. Before T-70 nothing undid that.
+    // the setpoint to 0, then the handler writes its setpoint back. Before T-77 nothing undid that.
     struct Controller {
         bool latched = false;
         float setpoint = 0.0f;
