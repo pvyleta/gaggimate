@@ -302,8 +302,10 @@ Stages 4 and 5 are provisional. Stage 3 rewrites them from what it finds.
     transport on a host serial port: a TCP client or a PTY to Renode's USART2. Add `GM_REMOTE_LOG` and
     `GM_CONTROLLER_SLOTS`, with the slot A and B images embedded for the host.
   - Run: a brew; a link drop; the controller log and console over the sim's web server; a controller update through the
-    module (SQ-02); an update cut off part-way (socket closed mid-transfer, a reset during an erase, a corrupt chunk); and
-    a revert after three failed trials of a slot image that stalls.
+    module (SQ-02); an update cut off part-way (socket closed mid-transfer, a reset during an erase, a corrupt chunk); a
+    revert after three failed trials of a slot image that stalls; and an update while the newest slot is still on trial,
+    which must switch back to the confirmed slot first and then send into the trial's slot (T-58; the bench cannot stage
+    it, T-54).
 - **Sessions,** one each and in order: **5a** the `display-sim` env with the real J1 client (1.5 to 2); **5b**
   `GM_CONTROLLER_SLOTS` and `GM_REMOTE_LOG` in the sim (1); **5c** the scenarios (2 to 3); **5d** one command for the
   whole machine, and the docs (0.5).
