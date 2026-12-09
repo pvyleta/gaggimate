@@ -257,9 +257,20 @@ do_webui() {
     in_git_bash "scripts/build_webui.sh"
 }
 
+# PlatformIO deletes the build folder whenever the names of the source files under src/, include/ and lib/ change (its
+# project checksum, taken before the build starts). In a new checkout two pre: scripts of display-sim create such files
+# during the first build, so the second build would find a new list and compile everything again. Create them up front.
+# auto_firmware_version.py replaces the placeholder version.h before anything compiles; the schema script writes only
+# when its content changes.
+create_generated_sources() {
+    python3 "$ROOT/scripts/generate_machine_profile_schema.py"
+    [[ -f "$ROOT/src/version.h" ]] || printf '#pragma once\n' >"$ROOT/src/version.h"
+}
+
 do_build() {
     [[ -x "$PIO" ]] || die "not set up yet: scripts/sim.sh setup"
     if webui_stale; then do_webui; fi
+    create_generated_sources
     # Linux git cannot read a worktree made by Windows git, so the build prints "not a git repository" and stamps an
     # empty version. Harmless here: the simulator's update code is a stub.
     # A fixed build time (SOURCE_DATE_EPOCH, read by scripts/auto_firmware_version.py and GCC) keeps src/version.h the
