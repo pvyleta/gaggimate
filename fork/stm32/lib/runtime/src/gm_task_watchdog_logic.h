@@ -36,8 +36,8 @@ enum Task : uint8_t {
 };
 
 // The longest gap allowed between two marks of a task, and between the end of start-up and its first mark. Each is at least
-// twice the longest gap the task has in normal running (test/fork/test_task_watchdog checks that), so a busy pass or a burst of log
-// output does not stop the machine, and short enough that a heater or pump left switched on by a dead task is switched off
+// twice the longest gap the task has in normal running (test/fork/test_task_watchdog checks that), so a busy pass or a burst of
+// log output does not stop the machine, and short enough that a heater or pump left switched on by a dead task is switched off
 // within about two seconds.
 inline constexpr uint32_t TIMEOUT_MS[TASK_COUNT] = {
     2000, // LOOP: one pass is about 250 ms, most of it delay(250)

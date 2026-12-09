@@ -1,0 +1,21 @@
+# The fork's own files
+
+This fork of [jniebuhr/gaggimate](https://github.com/jniebuhr/gaggimate) runs GaggiMate on a Gaggiuino PCB v3, with no
+change to its hardware or cables: the controller on the board's STM32F411 BlackPill, and the display firmware on a generic
+ESP32-S3 N16R8 headless module wired to J1. Everything the fork adds lives in this folder, apart from the few hooks that
+have to sit in upstream's files (each behind a `GM_*` or `GAGGIUINO_V3` build flag) and fixes of upstream bugs, which stay
+where upstream would take them.
+
+| Folder | What it holds |
+|---|---|
+| [`stm32/lib/`](stm32/lib/) | The STM32 port as three PlatformIO libraries: `compat` (stand-ins for the ESP-IDF and Arduino-ESP32 APIs), `runtime` (fail-safe, task watchdog, fault traps, post-mortem, diagnostics, logs, slots) and `boot` (the slot and update logic the controller shares with the bootloader and the host tests) |
+| [`stm32/src/`](stm32/src/) | Sources built with upstream's controller in the slot builds |
+| [`stm32/bootloader/`](stm32/bootloader/) | The BlackPill's bootloader: trial boot, revert, and updates over J1 |
+| [`platformio.ini`](platformio.ini) | The fork's envs, read by the project's `platformio.ini` through `extra_configs` |
+| [`sim-stm32/`](sim-stm32/README.md) | The BlackPill in Renode, with the machine around it, and its Robot tests |
+| [`scripts/`](scripts/) | `bench/` (the live machine over Wi-Fi), `build/` (PlatformIO hooks and images), `ci/`, `dev/` (checkout set-up, reviews), `docs/`, `release/`, and `sim.sh` with `sim_tests/` (both simulators) |
+| [`docs/`](docs/) | The fork's documentation; start at [HANDOVER.md](docs/HANDOVER.md) |
+
+The fork's native test suites are in `test/fork/`, because PlatformIO reads tests from one folder. `AGENTS.md`,
+`CLAUDE.md` and `.github/` stay in the root, where the tools look for them. Work is tracked in
+[GitHub Issues](https://github.com/pvyleta/gaggimate/issues).

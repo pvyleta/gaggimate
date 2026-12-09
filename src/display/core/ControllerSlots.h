@@ -3,8 +3,8 @@
 
 // Once after each module boot, brings the BlackPill to the controller build this module carries (fork/docs/STM32-PORT.md 13.9
 // and 13.18). Built with -DGM_CONTROLLER_SLOTS (env:display-headless-n16r8) and the two slot builds that
-// fork/scripts/build/build_controller_images.sh puts in src/display/controllerimages/ (embedded by fork/scripts/build/embed_controller_images_pre.py).
-// No button and no web UI change: it runs on its own, in its own task.
+// fork/scripts/build/build_controller_images.sh puts in src/display/controllerimages/ (embedded by
+// fork/scripts/build/embed_controller_images_pre.py). No button and no web UI change: it runs on its own, in its own task.
 //
 // 1. Wait for J1, ask INFO (UartOtaSlots.h). No answer: the controller has no update support; log it and stop.
 // 2. planUpdate(): up to date, a rejected copy (never sent again), a confirmed copy in the free slot (ACTIVATE), or a transfer.

@@ -1,8 +1,8 @@
 // Unit tests: the zero-cross watchdog of the pump's gate (fork/stm32/lib/runtime/src/gm_zero_cross_logic.h; the gap it closes
 // is in fork/docs/STM32-PORT.md section 16, T-71).
-// Host-side, no FreeRTOS or Arduino runtime: pio test -e native -f test_zero_cross.
+// Host-side, no FreeRTOS or Arduino runtime: pio test -e native -f fork/test_zero_cross.
 //
-// The tests drive the watchdog the way fork/stm32/lib/runtime/src/gm_zero_cross.cpp does, together with a model of PSM's interrupt
+// The tests drive the watchdog the way the runtime library's gm_zero_cross.cpp does, together with a model of PSM's interrupt
 // (.pio/libdeps/controller-stm32-blackpill/PSM/src/PSM.cpp: the 4 ms debounce, the divider, the level accumulator, and the gate
 // that changes only at a deciding edge). Edge times are in microseconds, so 60 Hz half-cycles are not rounded; millis() is
 // their floor, and the tick runs at each millisecond.

@@ -1,7 +1,7 @@
 #pragma once
 // A slot header as the INFO answer reports it (fork/docs/STM32-PORT.md 13.6). Shared by the bootloader's receiver
-// (gm_boot_receiver_logic.h) and the application's answer (fork/stm32/lib/runtime/src/gm_slots.cpp), so both ends describe the slots
-// the same way. Pure: test/fork/test_boot_receiver.
+// (gm_boot_receiver_logic.h) and the application's answer (fork/stm32/lib/runtime/src/gm_slots.cpp), so both ends describe the
+// slots the same way. Pure: test/fork/test_boot_receiver.
 //
 // The wire format lives with the rest of the UART update protocol in lib/NanoPbComm, because the module reads it too. Every
 // build that compiles this header has lib/NanoPbComm/src on its include path: the controller's through the NanoPbComm library,

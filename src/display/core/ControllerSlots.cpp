@@ -80,8 +80,8 @@ ControllerSlots &ControllerSlots::instance() {
 
 void ControllerSlots::start(Controller &controller) {
     if (GM_CONTROLLER_IMAGE_COUNT < SLOT_COUNT) {
-        ESP_LOGW(LOG_TAG, "Built without the controller images (fork/scripts/build/build_controller_images.sh): the controller is not "
-                          "updated from this module");
+        ESP_LOGW(LOG_TAG, "Built without the controller images (fork/scripts/build/build_controller_images.sh): the controller "
+                          "is not updated from this module");
         return;
     }
     _controller = &controller;

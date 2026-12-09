@@ -143,8 +143,8 @@ namespace {
 // frame the exception stacked (which the stop reads) is not overwritten by the stop's own calls, wherever it lies; restarting
 // the main stack at its top would overwrite a frame stacked by a fault in an interrupt.
 // Nothing returns, so what was on the old stacks no longer matters. The STM32duino FreeRTOS library also defines
-// HardFault_Handler, BusFault_Handler and UsageFault_Handler (blinking LED_BUILTIN); fork/scripts/build/stm32_sources.py renames its
-// copies so these are the ones the vector table gets. MemManage_Handler and NMI_Handler replace the startup file's weak
+// HardFault_Handler, BusFault_Handler and UsageFault_Handler (blinking LED_BUILTIN); fork/scripts/build/stm32_sources.py renames
+// its copies so these are the ones the vector table gets. MemManage_Handler and NMI_Handler replace the startup file's weak
 // aliases of its Default_Handler loop. A naked function may only hold basic asm, so the vector picks the stacked frame
 // (bit 2 of EXC_RETURN in LR: 0 main stack, 1 process stack), switches MSP to the fault stack and branches to a small C
 // function with the frame and EXC_RETURN as its arguments; no memory is read before the outputs are off.

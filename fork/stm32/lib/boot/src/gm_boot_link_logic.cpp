@@ -1,6 +1,6 @@
 // The out-of-line parts of gm_boot_link_logic.h: the receive and keepalive state of the bootloader's end of the J1 link, and
-// the frames it sends. Pure, like the header: the bootloader and test/fork/test_boot_link and test/fork/test_frozen_link compile the
-// same code.
+// the frames it sends. Pure, like the header: the bootloader and test/fork/test_boot_link and test/fork/test_frozen_link compile
+// the same code.
 #include "gm_boot_link_logic.h"
 
 namespace gm_boot_link {

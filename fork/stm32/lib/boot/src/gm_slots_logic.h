@@ -1,7 +1,7 @@
 #pragma once
 // The pure parts of the update path through the module (fork/docs/STM32-PORT.md section 13). Shared by the bootloader
-// (fork/stm32/bootloader/), the slot builds of the controller (fork/stm32/lib/runtime/src/gm_slots.cpp), fork/scripts/build/gm_slot_header.py
-// (which mirrors the layout in Python) and test/fork/test_slots_logic. Free of device headers, Arduino and FreeRTOS.
+// (fork/stm32/bootloader/), the slot builds of the controller (runtime library, gm_slots.cpp), gm_slot_header.py (which
+// mirrors the layout in Python) and test/fork/test_slots_logic. Free of device headers, Arduino and FreeRTOS.
 //
 // What is here: the flash layout (13.2), the slot header and the image info block (13.3), the STM32 CRC unit's CRC-32 in
 // software, the header checks, and decide(), the bootloader's choice at each reset (13.4); the functions with a body of more
