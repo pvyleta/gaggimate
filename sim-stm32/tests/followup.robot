@@ -25,7 +25,7 @@ INFO Keeps A Waiting Bootloader Until The Follow-Up's ABORT
     ...    answers OK, resets 100 ms later and starts slot A.
     Set Up The BlackPill
     Ask For The Update Mode
-    Create Terminal Tester    sysbus.usart2    binaryMode=true
+    Create Terminal Tester    sysbus.usart2    binaryMode=true    defaultPauseEmulation=true
     ${update}=    Wait For Log Entry    == bootloader update mode    timeout=1    pauseEmulation=true
     Execute Command    emulation RunFor "0.01"
     Send On J1 And Expect Answer    j1_request "${ACTIVATE_B}"    6    1    2
@@ -34,12 +34,12 @@ INFO Keeps A Waiting Bootloader Until The Follow-Up's ABORT
         Send On J1 And Expect    j1_info 1    timeout=1
     END
     Send On J1 And Expect Answer    j1_request "04"    4    0    0    timeout=1
-    ${reset}=    Wait For Log Entry    == bootloader Reset_Handler    timeout=1
+    ${reset}=    Wait For Log Entry    == bootloader Reset_Handler    timeout=1    pauseEmulation=true
     ${from}=    Time Of    ${update}
     ${to}=    Time Of    ${reset}
     ${after}=    Evaluate    ${to} - ${from}
     Should Be True    40.0 < ${after} < 41.5    the bootloader left ${after} s after its update mode started
-    Wait For Log Entry    == slot A Reset_Handler    timeout=1
+    Wait For Log Entry    == slot A Reset_Handler    timeout=1    pauseEmulation=true
 
 Without INFO The Wait Ends 30 s After The Last Request
     [Documentation]    The fallback when an ABORT cannot end the wait: the follow-up asks nothing for 40 s, longer than the
@@ -47,28 +47,28 @@ Without INFO The Wait Ends 30 s After The Last Request
     ...    mode started, and slot A starts.
     Set Up The BlackPill
     Ask For The Update Mode
-    Create Terminal Tester    sysbus.usart2    binaryMode=true
+    Create Terminal Tester    sysbus.usart2    binaryMode=true    defaultPauseEmulation=true
     ${update}=    Wait For Log Entry    == bootloader update mode    timeout=1    pauseEmulation=true
     Execute Command    emulation RunFor "0.01"
     Send On J1 And Expect Answer    j1_request "${ACTIVATE_B}"    6    1    2
     Execute Command    emulation RunFor "10"
     Send On J1 And Expect    j1_info 1    timeout=1
-    ${reset}=    Wait For Log Entry    == bootloader Reset_Handler    timeout=31
+    ${reset}=    Wait For Log Entry    == bootloader Reset_Handler    timeout=31    pauseEmulation=true
     ${from}=    Time Of    ${update}
     ${to}=    Time Of    ${reset}
     ${after}=    Evaluate    ${to} - ${from}
     Should Be True    40.0 <= ${after} < 40.3    the bootloader left ${after} s after its update mode started
-    Wait For Log Entry    == slot A Reset_Handler    timeout=1
+    Wait For Log Entry    == slot A Reset_Handler    timeout=1    pauseEmulation=true
 
 With No Slot To Start An ABORT Only Resets Into The Same Wait
     [Documentation]    Why the follow-up sends no ABORT to a bootloader with no valid slot: it answers OK, resets, finds
     ...    nothing to start and waits again. The module's check at start sends it the slot A build (13.17).
     Set Up The BlackPill
     Leave No Valid Slot
-    Create Terminal Tester    sysbus.usart2    binaryMode=true
+    Create Terminal Tester    sysbus.usart2    binaryMode=true    defaultPauseEmulation=true
     Wait For The Update Mode
     Send On J1 And Expect    j1_info 0    timeout=1
     Send On J1 And Expect Answer    j1_request "04"    4    0    0    timeout=1
-    Wait For Log Entry    == bootloader Reset_Handler    timeout=1
+    Wait For Log Entry    == bootloader Reset_Handler    timeout=1    pauseEmulation=true
     Wait For The Update Mode
     Send On J1 And Expect    j1_info 0    timeout=1
