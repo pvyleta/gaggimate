@@ -110,7 +110,7 @@ Wi-Fi with no cable (SQ-03), and PID Autotune completes on mains (T-27, L-167). 
   `v<upstream>-g<sha>`, which the agent publishes (`scripts/release_fork.sh --test --build`) and installs
   (`python scripts/bench/gm.py update <tag>`) without asking (AGENTS.md hard rule 5). **Run on the machine on 2026-12-09
   (T-60, T-92, L-T92-1):** `v1.10.0-gaggifree2` (commit `3fb04eb`) was installed by another session with `gm.py update --latest`
-  (not observed in T-92), then the test build `v1.10.0-g9f30335` was installed and rolled back by tag. Both boards run `v1.10.0-gaggifree2`. It carries T-77 (a
+  (not observed in T-92), then the test build `v1.10.0-g9f30335` was installed and rolled back by tag. Both boards ran `v1.10.0-gaggifree2` until the owner said "install it" (T-96): since about 20:00 PC clock on 2026-12-09 both run the test build `v1.10.0-g9840c09` (master with T-96; slot A confirmed after 60 s). `gaggifree2` carries T-77 (a
   safety path), T-61, T-55, T-69, T-37, T-76 and T-28; L-T92-1 says which of them were seen on the machine and which were not.
 
 ## 4. Known problems still open
@@ -213,7 +213,7 @@ T-14 and T-21 deferred by the owner on 2026-12-07). Take the next card (`python 
    BlackPill; a controller restart, rockers on, `gm.py watch`). It goes there with the owner's next batch of test builds.
    T-94 step 5 failed once on `gaggifree2` (shot 7 started 2.3 s after the controller's link came up, because the controller
    read the brew input off first and on 1.3 s later); T-96 (L-T96-1) fixed the rule in the module, built, host-tested and
-   sim-tested, not on the machine. The same step has to be run again with a build that has it.
+   sim-tested; the test build `v1.10.0-g9840c09` with it is on both boards, but the step has not been run again.
 8. **T-77, the heater-not-rising stop (built and host-tested 2026-12-09, L-198; shelved and off since 2026-12-09, T-95, D-T95-1).** If it is revived, a safety path, so it goes on the machine
    only once the owner agrees; the bench steps are in the card (the trip itself off mains, then normal use on mains). Q-16 (the thermal fuse) is answered: 180 C, the owner's reading (L-T94-1).
 9. **Simulating the machine** ([SQ-07](side-quests/SQ-07-simulate-the-machine.md)). Stages 1 to 3 done 2026-12-08:

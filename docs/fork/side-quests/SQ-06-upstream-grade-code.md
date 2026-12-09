@@ -203,3 +203,8 @@ below. A card blocked on the owner says so under the card and in its PR.
   are left to T-41. The review's own files (`.github/claude-review/rules.md`, `claude-review.yml`) got their paths in a
   separate pull request, which the owner merges. DERIVED: docs only; checked by `doc-refs`, its tests and
   `scripts/docs/index.py check`.
+- 2026-12-09: T-41 done (PRs 71, 72, 73): the comments of the fork's C/C++, Python and shell files and of `platformio.ini`
+  explain why and no longer tell history, and the stale claims are fixed (the card has the list). All nine images that
+  `scripts/ci/compare_images.sh` builds are identical to the base. VERIFIED by that comparison and by a script that compares
+  every changed file without its comments; nothing was run on the board. Lesson for T-42 and later cards: an edit in a
+  file that the stock `controller` compiles must keep every line where it is, or the image changes (`__LINE__` in the log calls).
