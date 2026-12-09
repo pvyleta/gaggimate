@@ -2,7 +2,7 @@
 
 The work queue for the drop-in software swap (PLAN.md). Each card is sized for one agent
 session: the owner starts a session with **"Do T-NN from TASKS.md"** and the agent does that
-card and nothing else. The card is the file `tasks/T-NN.md`; this file holds the protocol. Cards marked **owner at the machine** are run by the agent with the
+card and nothing else. The card is the file `docs/fork/tasks/T-NN.md`; this file holds the protocol. Cards marked **owner at the machine** are run by the agent with the
 owner doing the physical steps (plugging USB, pressing buttons, reading markings) and the
 agent doing everything on the PC (commands, logs, records).
 
@@ -18,8 +18,8 @@ As of 2026-12-07.
 4. Work on a branch cut from `origin/master`, in a session worktree or in the main checkout. The card lands as one
    pull request, never as a commit on `master` ([AGENTS.md](AGENTS.md), Git workflow).
 5. Stay inside the card. If you find other work, add it as a new card with **Status** `proposed` instead of
-   doing it: a new file `tasks/T-NN.md` with the next free number (`python scripts/docs/index.py next-card`,
-   [tasks/README.md](tasks/README.md) shows the format).
+   doing it: a new file `docs/fork/tasks/T-NN.md` with the next free number (`python scripts/docs/index.py next-card`,
+   [docs/fork/tasks/README.md](docs/fork/tasks/README.md) shows the format).
 6. Standing rules (PLAN section 3): no hardware or cable changes; no web UI updates except as
    PLAN section 3 rule 4 allows; do not
    weaken the thermal-runaway shutoff or the 20 s link-loss stop; no mains work without the
@@ -32,8 +32,8 @@ As of 2026-12-07.
    (AGENTS.md, hard rule 3). Test on the PC first, as
    [AGENTS.md](AGENTS.md) (Testing) says: the simulator for the module, host tests for the controller.
 8. When **Done when** holds: set the card's **Status** to `done` with a dated one-line result in the card;
-   record each new fact, risk, decision or question as a file of its own in `ledger/`, numbered within your
-   card (`L-T<NN>-1`, `L-T<NN>-2`, `D-T<NN>-1`; [ledger/README.md](ledger/README.md)), facts with a status
+   record each new fact, risk, decision or question as a file of its own in `docs/fork/ledger/`, numbered within your
+   card (`L-T<NN>-1`, `L-T<NN>-2`, `D-T<NN>-1`; [docs/fork/ledger/README.md](docs/fork/ledger/README.md)), facts with a status
    (VERIFIED, DERIVED, UNVERIFIED, BENCH); update the risks and questions the card touches in their own files;
    do not add rows to LEDGER.md or cards to this file; tick the PLAN.md items; update
    HANDOVER.md section 2 if builds, sizes or branches changed. Then commit (conventional
@@ -44,7 +44,7 @@ As of 2026-12-07.
 
 ## Queue
 
-Each card is a file in [tasks/](tasks/), named by its ID, with **Status**, **Who** and **Depends on** at the top.
+Each card is a file in [docs/fork/tasks/](docs/fork/tasks/), named by its ID, with **Status**, **Who** and **Depends on** at the top.
 Pull requests that each add or change their own card no longer conflict (D-T63-1). Print the queue with:
 
 ```bash
@@ -59,5 +59,5 @@ all touch the STM32 start-up code: run them one after another.
 
 The plan, the owner's decisions and the rules every card follows are in
 [side-quests/SQ-06-upstream-grade-code.md](side-quests/SQ-06-upstream-grade-code.md), sections 3 and 4. Read them first.
-"Decision N" in those cards (`tasks/T-38.md` to `tasks/T-54.md`) means row N of its section 3 table. Each card is one PR. From T-39 on, cards land through the gate that
+"Decision N" in those cards (`docs/fork/tasks/T-38.md` to `docs/fork/tasks/T-54.md`) means row N of its section 3 table. Each card is one PR. From T-39 on, cards land through the gate that
 T-39 builds, not through the local ff-only merge.

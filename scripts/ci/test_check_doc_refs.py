@@ -121,6 +121,10 @@ class CardScopedIds(unittest.TestCase):
         self.assertEqual({S}, defines("# %s\n" % S))
 
 
+LEDGER_DIR = next(f for f, kinds in check.ENTRY_FOLDERS.items() if "L" in kinds)
+TASKS_DIR = next(f for f, kinds in check.ENTRY_FOLDERS.items() if "T" in kinds)
+
+
 class EntryFiles(unittest.TestCase):
     """Entry files are read relative to the repository root, so each test works in a folder of its own."""
 
@@ -128,8 +132,8 @@ class EntryFiles(unittest.TestCase):
         self.old = os.getcwd()
         self.root = tempfile.mkdtemp()
         os.chdir(self.root)
-        os.makedirs("ledger")
-        os.makedirs("tasks")
+        os.makedirs(LEDGER_DIR)
+        os.makedirs(TASKS_DIR)
 
     def tearDown(self):
         os.chdir(self.old)
@@ -140,32 +144,32 @@ class EntryFiles(unittest.TestCase):
         return path
 
     def test_the_file_name_names_the_id(self):
-        self.assertEqual(S, check.entry_id("ledger/%s.md" % S))
-        self.assertEqual(L, check.entry_id("ledger/%s.md" % L))
-        self.assertEqual(A, check.entry_id("tasks/%s.md" % A))
+        self.assertEqual(S, check.entry_id(LEDGER_DIR + "%s.md" % S))
+        self.assertEqual(L, check.entry_id(LEDGER_DIR + "%s.md" % L))
+        self.assertEqual(A, check.entry_id(TASKS_DIR + "%s.md" % A))
 
     def test_a_kind_in_the_wrong_folder_or_a_name_that_is_no_id(self):
-        self.assertIsNone(check.entry_id("ledger/%s.md" % A))
-        self.assertIsNone(check.entry_id("tasks/%s.md" % L))
-        self.assertIsNone(check.entry_id("ledger/%s-notes.md" % L))
-        self.assertIsNone(check.entry_id("ledger/sub/%s.md" % L))
+        self.assertIsNone(check.entry_id(LEDGER_DIR + "%s.md" % A))
+        self.assertIsNone(check.entry_id(TASKS_DIR + "%s.md" % L))
+        self.assertIsNone(check.entry_id(LEDGER_DIR + "%s-notes.md" % L))
+        self.assertIsNone(check.entry_id(LEDGER_DIR + "sub/%s.md" % L))
 
     def test_a_well_filed_entry_defines_its_id_and_passes(self):
-        paths = [self.write("ledger/%s.md" % S, "# %s\n\nA fact.\n" % S),
-                 self.write("tasks/%s.md" % A, "# %s Title\n\n- **Status:** open\n" % A)]
+        paths = [self.write(LEDGER_DIR + "%s.md" % S, "# %s\n\nA fact.\n" % S),
+                 self.write(TASKS_DIR + "%s.md" % A, "# %s Title\n\n- **Status:** open\n" % A)]
         self.assertEqual({S, A}, check.defined_ids(paths))
         self.assertEqual([], list(check.layout_findings(paths)))
 
     def test_a_misnamed_file_and_a_heading_with_another_id(self):
-        misnamed = self.write("ledger/%s-notes.md" % L, "# %s\n" % L)
-        wrong_heading = self.write("tasks/%s.md" % A, "# %s Title\n" % B)
-        no_heading = self.write("ledger/%s.md" % SD, "Text only.\n")
+        misnamed = self.write(LEDGER_DIR + "%s-notes.md" % L, "# %s\n" % L)
+        wrong_heading = self.write(TASKS_DIR + "%s.md" % A, "# %s Title\n" % B)
+        no_heading = self.write(LEDGER_DIR + "%s.md" % SD, "Text only.\n")
         found = dict(check.layout_findings([misnamed, wrong_heading, no_heading]))
         self.assertEqual({misnamed, wrong_heading, no_heading}, set(found))
         self.assertIn(A, found[wrong_heading])
 
     def test_a_readme_and_files_elsewhere_are_not_entries(self):
-        paths = [self.write("ledger/README.md", "# Ledger\n"), self.write("notes.md", "# Notes\n")]
+        paths = [self.write(LEDGER_DIR + "README.md", "# Ledger\n"), self.write("notes.md", "# Notes\n")]
         self.assertEqual([], list(check.layout_findings(paths)))
 
     def test_an_entry_defined_again_in_its_old_home(self):

@@ -95,4 +95,4 @@ OCD="$USERPROFILE/.platformio/packages/tool-openocd"
   -f target/stm32f4x.cfg -c "set RESET_FIRST 0" -f "$(cygpath -m scripts/bench/outputs_poll.tcl)"
 ```
 
-Logs are working files: keep them outside the repo, and copy only the findings into the ledger (`ledger/`).
+Logs are working files: keep them outside the repo, and copy only the findings into the ledger (`docs/fork/ledger/`).

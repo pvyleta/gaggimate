@@ -1,6 +1,6 @@
 # Task cards
 
-One file per card, named by its ID. The protocol every agent follows is in [TASKS.md](../TASKS.md). Print the queue with:
+One file per card, named by its ID. The protocol every agent follows is in [TASKS.md](../../../TASKS.md). Print the queue with:
 
 ```bash
 python scripts/docs/index.py tasks                    # every card, by ID
@@ -12,7 +12,7 @@ python scripts/docs/index.py next-card                # the next free number in 
 
 Cards still share one counter. Take the number `next-card` prints; if another open pull request already holds it, the
 second one to merge gets a conflict on the file and renumbers. Facts, risks, decisions and questions are numbered within
-a card ([ledger/README.md](../ledger/README.md)), so a session without a card adds one before it records any.
+a card ([docs/fork/ledger/README.md](../ledger/README.md)), so a session without a card adds one before it records any.
 
 ```markdown
 # T-NN A short title that says what changes

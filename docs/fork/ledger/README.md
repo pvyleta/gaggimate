@@ -1,7 +1,7 @@
 # Ledger entries
 
 One file per fact (`L-`), risk (`R-`), decision (`D-`) or question (`Q-`), named by its ID. How to read them, the status
-words and the sections are in [LEDGER.md](../LEDGER.md). List them with:
+words and the sections are in [LEDGER.md](../../../LEDGER.md). List them with:
 
 ```bash
 python scripts/docs/index.py ledger                 # all, shortened
@@ -12,8 +12,8 @@ python scripts/docs/index.py ledger --section 6     # the facts of LEDGER.md sec
 ## A new entry
 
 Number it within the card you work on: the first fact card T-63 adds is `L-T63-1`, the next `L-T63-2`, its first decision
-`D-T63-1`. The file is `ledger/<ID>.md` and starts with a heading that is the ID. A session without a card adds one to
-[tasks/](../tasks/README.md) first. Change an existing entry in its own file.
+`D-T63-1`. The file is `docs/fork/ledger/<ID>.md` and starts with a heading that is the ID. A session without a card adds one to
+[docs/fork/tasks/](../tasks/README.md) first. Change an existing entry in its own file.
 
 A fact:
 

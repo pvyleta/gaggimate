@@ -14,7 +14,7 @@ there, not here. This file only adds notes specific to Claude Code.
 - The main checkout's `.claude/settings.local.json` is excluded from git. It turns off connectors and skills that this
   project does not need. If a tool you expect is missing, it is probably turned off there. A worktree session cannot
   edit that file, so give the owner the change to make instead.
-- Keep token use low. Search the long docs (STM32-PORT.md, HANDOVER.md, PLAN.md) and the `ledger/` and `tasks/` folders instead of
+- Keep token use low. Search the long docs (STM32-PORT.md, HANDOVER.md, PLAN.md) and the `docs/fork/ledger/` and `docs/fork/tasks/` folders instead of
   reading them whole; `python scripts/docs/index.py ledger` or `tasks` prints a one-line list. Use
   subagents for wide searches or for problems that are hard. Use the most expensive model only for problems that are
   exceptionally hard, and use it sparingly.

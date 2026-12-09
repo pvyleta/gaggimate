@@ -10,7 +10,7 @@ As of 2026-12-07. Branch `master` (until 2026-12-07 `stm32-blackpill-spike`, D-1
 
 ## How to read this ledger
 
-The entries are files in [ledger/](ledger/), one per ID: facts (`L-`), risks (`R-`), decisions (`D-`) and questions
+The entries are files in [docs/fork/ledger/](docs/fork/ledger/), one per ID: facts (`L-`), risks (`R-`), decisions (`D-`) and questions
 (`Q-`). Each pull request adds files rather than rows at the end of the same table, so parallel pull requests do not
 conflict (D-T63-1). This file keeps the sources, the tables without IDs (header map, gap analysis, pin map), the dead ends,
 and the section headings that each fact names in its **Section** field.
@@ -19,7 +19,7 @@ and the section headings that each fact names in its **Section** field.
   section 6 (`--section 2` includes 2.1 to 2.5), `--full` stops shortening the text.
 - A new entry is numbered within the card that adds it: `L-T<card>-<n>` for facts, likewise `R-`, `D-` and `Q-`, counting
   from 1 in each card and kind. Two sessions never pick the same number. IDs from before (`L-185`, `D-20`) stay as they
-  are. [ledger/README.md](ledger/README.md) shows the file format.
+  are. [docs/fork/ledger/README.md](docs/fork/ledger/README.md) shows the file format.
 - Do not add rows to this file: CI's `doc-refs` job fails on an entry defined here.
 
 Every claim carries a status:
@@ -60,11 +60,11 @@ schematics, the closed-source current Gaggiuino firmware.
 
 ### 2.1 Identity and revision
 
-Facts: the `ledger/` files whose **Section** is 2.1 (`python scripts/docs/index.py ledger --section 2.1`).
+Facts: the `docs/fork/ledger/` files whose **Section** is 2.1 (`python scripts/docs/index.py ledger --section 2.1`).
 
 ### 2.2 Parts on the board
 
-Facts: the `ledger/` files whose **Section** is 2.2 (`python scripts/docs/index.py ledger --section 2.2`).
+Facts: the `docs/fork/ledger/` files whose **Section** is 2.2 (`python scripts/docs/index.py ledger --section 2.2`).
 
 ### 2.3 Connectors
 
@@ -97,37 +97,37 @@ firmware uses the STM32 pin names directly (section 8).
 
 ### 2.5 Power and isolation
 
-Facts: the `ledger/` files whose **Section** is 2.5 (`python scripts/docs/index.py ledger --section 2.5`).
+Facts: the `docs/fork/ledger/` files whose **Section** is 2.5 (`python scripts/docs/index.py ledger --section 2.5`).
 
 ## 3. Legacy Gaggiuino firmware (what the board was designed to run)
 
-Facts: the `ledger/` files whose **Section** is 3 (`python scripts/docs/index.py ledger --section 3`).
+Facts: the `docs/fork/ledger/` files whose **Section** is 3 (`python scripts/docs/index.py ledger --section 3`).
 
 ## 4. The owner's headless module (unchanged hardware)
 
-Facts: the `ledger/` files whose **Section** is 4 (`python scripts/docs/index.py ledger --section 4`).
+Facts: the `docs/fork/ledger/` files whose **Section** is 4 (`python scripts/docs/index.py ledger --section 4`).
 
 ## 5. GaggiMate (the firmware being ported)
 
 ### 5.1 Architecture and headless mode
 
-Facts: the `ledger/` files whose **Section** is 5.1 (`python scripts/docs/index.py ledger --section 5.1`).
+Facts: the `docs/fork/ledger/` files whose **Section** is 5.1 (`python scripts/docs/index.py ledger --section 5.1`).
 
 ### 5.2 Board selection
 
-Facts: the `ledger/` files whose **Section** is 5.2 (`python scripts/docs/index.py ledger --section 5.2`).
+Facts: the `docs/fork/ledger/` files whose **Section** is 5.2 (`python scripts/docs/index.py ledger --section 5.2`).
 
 ### 5.3 Drivers and libraries
 
-Facts: the `ledger/` files whose **Section** is 5.3 (`python scripts/docs/index.py ledger --section 5.3`).
+Facts: the `docs/fork/ledger/` files whose **Section** is 5.3 (`python scripts/docs/index.py ledger --section 5.3`).
 
 ### 5.4 Prior art
 
-Facts: the `ledger/` files whose **Section** is 5.4 (`python scripts/docs/index.py ledger --section 5.4`).
+Facts: the `docs/fork/ledger/` files whose **Section** is 5.4 (`python scripts/docs/index.py ledger --section 5.4`).
 
 ## 6. The STM32 port (controller on the BlackPill)
 
-Facts: the `ledger/` files whose **Section** is 6 (`python scripts/docs/index.py ledger --section 6`).
+Facts: the `docs/fork/ledger/` files whose **Section** is 6 (`python scripts/docs/index.py ledger --section 6`).
 
 ## 7. Gap analysis: the owner's hardware versus GaggiMate
 
@@ -173,15 +173,15 @@ Not used: J5 (PB15), J27 (USART1), the Qwiic bus beyond the shared I2C1, I2C2, S
 
 ## 9. Risk register
 
-Risks: `ledger/R-*.md` (`python scripts/docs/index.py ledger --kind R`).
+Risks: `docs/fork/ledger/R-*.md` (`python scripts/docs/index.py ledger --kind R`).
 
 ## 10. Decision log
 
-Decisions: `ledger/D-*.md` (`python scripts/docs/index.py ledger --kind D`).
+Decisions: `docs/fork/ledger/D-*.md` (`python scripts/docs/index.py ledger --kind D`).
 
 ## 11. Open questions
 
-Questions: `ledger/Q-*.md` (`python scripts/docs/index.py ledger --kind Q`).
+Questions: `docs/fork/ledger/Q-*.md` (`python scripts/docs/index.py ledger --kind Q`).
 
 ## 12. Negative results and dead ends
 

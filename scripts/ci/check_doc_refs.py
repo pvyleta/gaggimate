@@ -9,12 +9,12 @@ define: a typo, or a dead reference.
 
 An ID counts as defined where a reader of the rendered docs sees it defined: a heading that starts with it
 (`### T-57 ...`), the first cell of a table body row (`| L-180 | ... |`), or a file named after it: a ledger entry
-(`ledger/L-180.md`), a card (`tasks/T-57.md`) or a side quest (`SQ-05-....md`). The docs are read with markdown-it-py, a
+(`docs/fork/ledger/L-180.md`), a card (`docs/fork/tasks/T-57.md`) or a side quest (`SQ-05-....md`). The docs are read with markdown-it-py, a
 CommonMark parser with tables (scripts/ci/doc-refs-requirements.txt), so code blocks, HTML comments and HTML blocks never
 define anything.
 
 Every entry is a file of its own, so that pull requests running side by side add files instead of rows at the same spot
-(D-T63-1). The check also flags a file in `ledger/` or `tasks/` whose name is not an ID of that folder's kinds or whose
+(D-T63-1). The check also flags a file in `docs/fork/ledger/` or `docs/fork/tasks/` whose name is not an ID of that folder's kinds or whose
 first heading does not start with that ID, and an entry or card that LEDGER.md or TASKS.md defines again.
 
 A source line that holds something shaped like an ID but is not a reference (a literal, a part number) is skipped when it
@@ -37,7 +37,7 @@ ID = re.compile(r"(?<![A-Za-z0-9_-])" + ID_PATTERN)
 LEADING_ID = re.compile(r"\s*(" + ID_PATTERN + ")")
 SIDE_QUEST_FILE = re.compile(r"(?:^|/)(SQ-\d{2,3})-[^/]*\.md$")
 # The folder that holds each kind of entry, one file per ID. A README there describes the folder and is not an entry.
-ENTRY_FOLDERS = {"ledger/": ("L", "R", "D", "Q"), "tasks/": ("T",)}
+ENTRY_FOLDERS = {"docs/fork/ledger/": ("L", "R", "D", "Q"), "docs/fork/tasks/": ("T",)}
 FOLDER_README = "README.md"
 # The files the entries were split out of (D-T63-1). An entry defined there again would be a second copy that drifts.
 OLD_HOMES = ("LEDGER.md", "TASKS.md")
@@ -122,7 +122,7 @@ def entry_folder(path):
 
 
 def entry_id(path):
-    """The ID an entry file is named after when the name is one of its folder's kinds (`ledger/D-15.md`), else None."""
+    """The ID an entry file is named after when the name is one of its folder's kinds (`docs/fork/ledger/D-15.md`), else None."""
     folder = entry_folder(path)
     if not folder or not path.endswith(".md"):
         return None
@@ -168,7 +168,7 @@ def layout_findings(paths):
             except OSError:
                 continue
             if again:
-                yield path, "defines %s; move each to `ledger/<ID>.md` or `tasks/<ID>.md`" % ", ".join(again)
+                yield path, "defines %s; move each to `docs/fork/ledger/<ID>.md` or `docs/fork/tasks/<ID>.md`" % ", ".join(again)
 
 
 def source_files(paths):
@@ -215,7 +215,7 @@ def main():
     if not layout:
         report.append("None.")
     else:
-        report.append("%d files. Each entry is `ledger/<ID>.md` or `tasks/<ID>.md`, headed with its ID." % len(layout))
+        report.append("%d files. Each entry is `docs/fork/ledger/<ID>.md` or `docs/fork/tasks/<ID>.md`, headed with its ID." % len(layout))
         report += ["", "| file | fix |", "|---|---|"]
         for path, problem in layout:
             report.append("| `%s` | %s |" % (path, problem))

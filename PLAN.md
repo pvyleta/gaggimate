@@ -1,10 +1,10 @@
 # PLAN: GaggiMate on the Gaggiuino PCB v3, as a drop-in software swap
 
 How to get from "firmware builds" to "the espresso machine runs GaggiMate on the hardware it
-already has". Evidence lives in [LEDGER.md](LEDGER.md) (IDs like L-135, R-16 are its files in `ledger/`),
+already has". Evidence lives in [LEDGER.md](LEDGER.md) (IDs like L-135, R-16 are its files in `docs/fork/ledger/`),
 the controller build in [STM32-PORT.md](STM32-PORT.md), current state and next actions in
 [HANDOVER.md](HANDOVER.md). The work is cut into one-session agent tasks in
-[TASKS.md](TASKS.md) (the cards are in `tasks/`); the task IDs (T-NN) are given with each phase below. Ideas set aside
+[TASKS.md](TASKS.md) (the cards are in `docs/fork/tasks/`); the task IDs (T-NN) are given with each phase below. Ideas set aside
 are in [SHELVED.md](SHELVED.md).
 
 As of 2026-12-07. Both boards run GaggiMate on the owner's machine, which has also run on mains (L-159). The staged mains tests remain deferred, and the T-27 autotune fix is built but still needs its on-machine check.

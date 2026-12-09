@@ -1,8 +1,8 @@
 # HANDOVER: GaggiMate on the Gaggiuino PCB v3
 
 Read this first. It tells you the goal, where the work stands and what to do next. Evidence
-is in [LEDGER.md](LEDGER.md) (entries in `ledger/`), the roadmap in [PLAN.md](PLAN.md), the agent work queue in
-[TASKS.md](TASKS.md) (cards in `tasks/`), the controller build in [STM32-PORT.md](STM32-PORT.md), ideas set aside
+is in [LEDGER.md](LEDGER.md) (entries in `docs/fork/ledger/`), the roadmap in [PLAN.md](PLAN.md), the agent work queue in
+[TASKS.md](TASKS.md) (cards in `docs/fork/tasks/`), the controller build in [STM32-PORT.md](STM32-PORT.md), ideas set aside
 in [SHELVED.md](SHELVED.md).
 
 Rewritten 2026-12-06, when the owner narrowed the goal (D-11) and the docs were cleaned up
@@ -402,11 +402,11 @@ Bench (the owner's Windows PC, 2026-12-06):
 | `HANDOVER.md` | This file |
 | `PLAN.md` | Phases with gates, rollback |
 | `TASKS.md` | The protocol every agent follows for its card: one card per session |
-| `tasks/` | The cards, one file each (`T-NN.md`); `python scripts/docs/index.py tasks` prints the queue |
+| `docs/fork/tasks/` | The cards, one file each (`T-NN.md`); `python scripts/docs/index.py tasks` prints the queue |
 | `AT-THE-MACHINE.md` | The owner's checklist for the first sessions at the machine (T-10 to T-12); its status note says what was done |
 | `scripts/bench/` | Bench tools: `gm.py` for the live machine over Wi-Fi (status, modes, brews, shots, settings, log), controller and module log readers, a module reset hold, a log waiter, an SWD output watcher (README inside) |
 | `LEDGER.md` | How to read the ledger, sources, pin map, gap analysis, dead ends |
-| `ledger/` | Facts, risks, decisions and questions, one file each (`L-185.md`, `D-T63-1.md`); `python scripts/docs/index.py ledger` lists them |
+| `docs/fork/ledger/` | Facts, risks, decisions and questions, one file each (`L-185.md`, `D-T63-1.md`); `python scripts/docs/index.py ledger` lists them |
 | `RELEASES.md` | How the module finds updates on the fork (both channels), the tag scheme and how the module orders versions, and how to publish a release or a test build with `scripts/release_fork.sh` and install it (T-02, T-03, T-34, T-60) |
 | `STM32-PORT.md` | The controller build for the BlackPill: what it took, what is stubbed, run-time risks, review |
 | `UPSTREAM.md` | How to bring in upstream's changes: review points for the port, tests, the merge-commit pull request |

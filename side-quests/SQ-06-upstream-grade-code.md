@@ -122,7 +122,7 @@ and `ports/stm32/boot`, so it may run beside T-46 to T-49. T-50 also waits for T
 4. **Fix or answer every CodeRabbit comment.** If a suggestion would weaken a safety path, decline it in the thread with
    a reason.
 5. **Docs that name something you renamed or moved** are updated in the same PR. An ID in code must exist in the docs (decision 9).
-6. **Work found outside the card** becomes a `proposed` card (a new file in `tasks/`), as the TASKS protocol says.
+6. **Work found outside the card** becomes a `proposed` card (a new file in `docs/fork/tasks/`), as the TASKS protocol says.
 7. **The owner keeps the last benched build on the machine** (`8edc163`) until T-54. A card never flashes anything.
 
 ### Orchestration
