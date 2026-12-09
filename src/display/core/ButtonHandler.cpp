@@ -115,9 +115,20 @@ bool ButtonHandler::resyncReport(uint8_t index, bool pressed, unsigned long now)
             return false;
         case SwitchResync::Verdict::IGNORE:
             return true;
-        case SwitchResync::Verdict::FOUND_ON:
-            state[index].logical = true;
+        case SwitchResync::Verdict::FOUND_ON: {
+            State &s = state[index];
+            s.logical = true;
+            // A combo held through the controller's restart: the controller's report starts this switch afresh, so its
+            // release is its own again, and the combo ends once neither switch still belongs to it.
+            if (s.consumed) {
+                s.consumed = false;
+                if (comboActive && !state[1 - index].consumed) {
+                    comboActive = false;
+                    state[COMBO_BUTTON].logical = false;
+                }
+            }
             break;
+        }
         }
     }
     emit({{index, Event::FOUND_ON}});

@@ -250,6 +250,46 @@ void test_handler_both_switches_found_on_never_make_a_combo() {
     rig.expect({{BREW, Event::RELEASE}});
 }
 
+void test_handler_a_combo_held_through_a_restart_releases_each_switch() {
+    Rig rig(latching(true));
+    rig.linkUp();
+    rig.advance(6000);
+    rig.raw(BREW, ON);
+    rig.raw(STEAM, ON);
+    rig.expect({{ButtonHandler::COMBO_BUTTON, Event::PRESS}});
+    rig.advance(60000);
+    rig.linkUp(); // the controller restarted with both switches on
+    rig.advance(1200);
+    rig.raw(BREW, ON);
+    rig.raw(STEAM, ON);
+    rig.expect({{BREW, Event::FOUND_ON}, {STEAM, Event::FOUND_ON}});
+    rig.raw(STEAM, OFF); // its own release, so the steam warning clears
+    rig.expect({{STEAM, Event::RELEASE}});
+    rig.raw(BREW, OFF);
+    rig.expect({{BREW, Event::RELEASE}});
+    rig.raw(BREW, ON);
+    rig.raw(STEAM, ON);
+    rig.expect({{ButtonHandler::COMBO_BUTTON, Event::PRESS}}); // combos work as before
+}
+
+void test_handler_a_combo_ends_when_one_switch_was_turned_off_during_the_restart() {
+    Rig rig(latching(true));
+    rig.linkUp();
+    rig.advance(6000);
+    rig.raw(BREW, ON);
+    rig.raw(STEAM, ON);
+    rig.expect({{ButtonHandler::COMBO_BUTTON, Event::PRESS}});
+    rig.advance(60000);
+    rig.linkUp();
+    rig.advance(1200);
+    rig.raw(BREW, OFF); // the first release of a combo ends it, as before
+    rig.expect({{ButtonHandler::COMBO_BUTTON, Event::RELEASE}});
+    rig.raw(STEAM, ON);
+    rig.expect({{STEAM, Event::FOUND_ON}});
+    rig.raw(STEAM, OFF);
+    rig.expect({{STEAM, Event::RELEASE}});
+}
+
 void test_handler_momentary_buttons_click_as_before() {
     Rig rig(momentary());
     rig.linkUp();
@@ -281,6 +321,8 @@ int main(int, char **) {
     RUN_TEST(test_handler_a_switch_on_through_a_restart_is_not_pressed_twice);
     RUN_TEST(test_handler_after_the_window_a_flip_is_a_press);
     RUN_TEST(test_handler_both_switches_found_on_never_make_a_combo);
+    RUN_TEST(test_handler_a_combo_held_through_a_restart_releases_each_switch);
+    RUN_TEST(test_handler_a_combo_ends_when_one_switch_was_turned_off_during_the_restart);
     RUN_TEST(test_handler_momentary_buttons_click_as_before);
     return UNITY_END();
 }

@@ -1546,9 +1546,12 @@ T-39 builds, not through the local ff-only merge.
     module's own restart, a short loss), the controller sends nothing, and an owner's flip inside those 5 s is taken for the
     initial state: flipping off and on again starts it. The other choice, a controller that re-sends its switch states at
     every link-up, would need no time window but changes upstream's controller and the protocol's meaning; not done.
-  - **Host:** `test_switch_resync`, 20 cases (the decision, and `ButtonHandler` with the flag), 8 deliberate mutations all
+  - **Host:** `test_switch_resync`, 22 cases (the decision, and `ButtonHandler` with the flag), 9 deliberate mutations all
     caught; `test_button_handler` unchanged and passing without the flag. Full native run without `test_ota_loadtest`: 28 of
-    28 suites, 377 cases, 0 failed.
+    28 suites, 379 cases, 0 failed.
+  - **Local review** (`scripts/local_review.sh`, before the push): one finding, fixed: with brew and steam held as a combo
+    through a controller restart, turning steam off released the combo, not steam, and the "switch" warning stayed.
+    A switch found on now leaves the combo it belonged to; two cases cover it.
   - **Simulator:** the mock controller had no way to send switch reports without a window, so `sim/` gained
     `POST /sim/switch?index=0|1&on=0|1` and `POST /sim/controller/restart?down=ms`; the mock reports both rockers 1.2 s
     after each link-up, as the controller does, and keeps them in `sim_data/switches` across simulator starts. Driven
