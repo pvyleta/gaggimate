@@ -1573,7 +1573,9 @@ T-39 builds, not through the local ff-only merge.
   clears the rejection, so the build that was just rejected gets a new trial: that undoes the rule that a rejected
   build is never sent again on its own. Nothing confirmed is erased (this boot runs the receiver only when no slot can
   start), so the fallback is not at stake.
-- **Do:** read the slot states again after the flag writes (or apply the writes to the states in memory) before
-  `runUpdate()`, with a host test that a slot rejected in this boot is reported rejected. A bootloader change: it reaches
+- **Do:** read the slot states again from flash after the flag writes, before `runUpdate()`, so that `INFO` reports
+  what flash holds; not a copy patched in memory, since a write that failed and left its word erased would then be
+  reported as done. Host tests: a slot rejected in this boot is reported rejected, and one whose rejection write failed
+  is not. A bootloader change: it reaches
   the board only with an ST-Link flash (T-54 or later), and the J1 format stays as it is (`test_frozen_link`).
 - **Done when:** the bootloader's `INFO` in the boot that rejected a slot reports it rejected, shown by a host test.
