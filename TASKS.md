@@ -1600,8 +1600,12 @@ T-39 builds, not through the local ff-only merge.
     Renode cannot fail an I2C transfer or hold SDA low, so the steps fail by the 10 ms conversion timeout) at 15.000 s with a
     9 bar target and the valve open: first recovery at 15.029 s, the pump's last gate pulse about 0.08 s after the hang,
     error 66 at 16.139 s and at the module stand-in; the chip back at 20.000 s, samples at once, error 0 at 21.139 s. In
-    Standby the same hang gives 0.00 bar in the next report and no error. RESULTS_SIMALL
-  - Builds: RESULTS_BUILD
+    Standby the same hang gives 0.00 bar in the next report and no error. The whole `bash scripts/sim.sh stm32 test`: 9
+    suites, 31 tests, all passing (the other suites with the changed module stand-in and ADS1015 model).
+  - Builds (2026-12-09, at `f1d081a`): `controller-stm32-blackpill` 161,332 B / 28,916 B (T-61 recorded 159,060 B / 28,868 B);
+    slot A image 164,460 B, 67 % of the slot; stock `controller` 735,185 B / 61,812 B, identical to the base `2d8da60` by
+    `scripts/ci/compare_images.sh`; `display-headless-n16r8` 2,302,905 B / 84,740 B (this worktree had no web UI bundle and no
+    controller images, so smaller than a release build). No proto change: `test_frozen_link` passes.
 - **Bench steps left for the owner** (agent at the PC, owner at the machine; nothing is installed until the owner says so):
   0. **Set-up, off mains.** Machine **unplugged at the wall** (AGENTS.md hard rule 1, PLAN.md section 3). The module's
      USB-C to the PC or a charger; the ST-Link's USB to the PC, which powers the BlackPill off mains (L-179); J1 stays
