@@ -29,6 +29,7 @@ jobs:
       base: ${{ steps.base.outputs.sha }}
       code: ${{ steps.filter.outputs.code }}
       web: ${{ steps.filter.outputs.web }}
+      stm32sim: ${{ steps.filter.outputs.stm32sim }}
       sonar: ${{ steps.sonar.outputs.enabled }}
     steps:
       - uses: actions/checkout@v7
@@ -229,6 +230,55 @@ jobs:
       - name: Run the tests against it
         run: python3 scripts/sim_tests/run_suite.py -v
 
+  # The BlackPill sim (SQ-07, T-87): the real bootloader and slot A image in Renode 1.17.1, and the Robot tests in
+  # sim-stm32/tests/ against them (boot, updates over J1, reset flags, DMA, clocks, fault traps, the safety stops).
+  # Only when something the two images or the sim are made from changed (scripts/ci/changes.sh). The tests time
+  # virtual time, so a slow runner makes them slower, not wrong.
+  stm32-sim:
+    needs: changes
+    if: needs.changes.outputs.stm32sim == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # The stm32 job's cache: the same platform and toolchain.
+      - uses: ./.github/actions/fork-setup-pio
+        with:
+          cache-name: stm32
+      - name: Name the cache of Renode and the register descriptions by their pinned checksums
+        id: renode
+        run: |
+          renode=$(sed -n 's/^RENODE_SHA256=//p' scripts/sim.sh)
+          svd=$(sed -n 's/^SVD_SHA256=//p' sim-stm32/run.sh)
+          [[ -n "$renode" && -n "$svd" ]]
+          echo "key=fork-renode-${renode:0:16}-${svd:0:16}" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cache/gm-sim/downloads
+            ~/.cache/gm-sim/STM32F40x.svd.gz
+          key: ${{ steps.renode.outputs.key }}
+      - name: Install Renode and the Python packages of its test runner
+        run: bash scripts/sim.sh stm32 setup
+      - name: Build the two images and the test-fault image, then run every Robot test, one file per CPU
+        run: bash scripts/sim.sh stm32 test --jobs "$(nproc)"
+      - name: Collect the build logs and the Robot results
+        if: failure()
+        run: |
+          dest="$RUNNER_TEMP/stm32-sim-results"
+          mkdir -p "$dest"
+          cp ~/.cache/gm-sim/*/stm32-build*.log "$dest/" || true
+          cp -rL ~/.cache/gm-sim/*/stm32-tests/latest "$dest/tests" || true
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: stm32-sim-results
+          path: ${{ runner.temp }}/stm32-sim-results
+          if-no-files-found: ignore
+          retention-days: 14
+
   web:
     needs: changes
     if: needs.changes.outputs.web == 'true'
@@ -299,7 +349,7 @@ jobs:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
   ci-gate:
-    needs: [changes, format, doc-refs, stm32, stock, module, native, sim, web, cppcheck, sonar]
+    needs: [changes, format, doc-refs, stm32, stm32-sim, stock, module, native, sim, web, cppcheck, sonar]
     # always(): a required check that is skipped counts as passed, so this one must run whatever happened before it.
     if: always()
     runs-on: ubuntu-latest

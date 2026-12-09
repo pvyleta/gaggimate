@@ -172,6 +172,12 @@ for one only for what the PC cannot reach (SQ-07).
     there, marked `@fork_only` (T-85). `gm.py --host 127.0.0.1:8080` drives the simulator like the machine.
 - **Controller side: host tests.** `python -m platformio test -e native`. Logic you add to a header the tests can
   include gets a test.
+- **Controller side: the BlackPill sim.** `bash scripts/sim.sh stm32 test` builds the real bootloader and slot A image
+  and runs the Robot tests in `sim-stm32/tests/` against them in Renode (sim-stm32/README.md): boot, updates over J1,
+  reset flags, DMA, clocks, fault traps and the safety stops. Name a `.robot` file to run only that one; `--jobs N`
+  runs N files at once. CI's `stm32-sim` job runs all of them whenever a controller-side path changes, in 11 to 14
+  minutes, and `ci-gate` fails with it. On the owner's PC `--jobs 8` runs all of them in about 9 minutes. Run the suite
+  you touch on the PC before you push.
 - **A sim run is enough** for a change to the display firmware's logic or the web UI that the sim builds and that
   touches nothing in the next item. Report it as "sim-tested" and do not ask for a machine test.
 - **The machine is still needed** for: anything running on the BlackPill; the J1 link and its timing (the sim's mock

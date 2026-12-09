@@ -48,6 +48,9 @@ shelved).
 Updated 2026-12-09 for T-77 (L-198): the controller stops a heater that runs at 90 % or more while the boiler's reading
 does not rise 3 C in 30 s (STM32-PORT.md section 15), and the docs now say what each temperature cut-off does. Built and
 host-tested; not on the machine (a safety path: only once the owner agrees), the bench steps are in TASKS T-77.
+Updated 2026-12-09 for T-87 (L-T87-1, D-T87-1): CI runs the BlackPill sim's Robot tests (job `stm32-sim`) whenever a
+controller-side path changes, and `ci-gate` fails with them; the job took 11 to 14 minutes with 11 files and 38 tests,
+before T-77 added `heater_rise.robot`. `scripts/sim.sh stm32` also runs on plain Linux.
 
 ## 1. In three sentences
 
@@ -206,7 +209,8 @@ T-14 and T-21 deferred by the owner on 2026-12-07). Take the next card (`python 
    - `bash scripts/sim.sh stm32 run --for 30` (or without `--for`, until `bash scripts/sim.sh stm32 stop`) builds
      `stm32-bootloader` and `controller-stm32-blackpill-a` on Windows and prints the controller log, stamped with
      virtual time. `--j1 PORT` puts J1 on a TCP socket; `--monitor PORT` opens Renode's monitor.
-   - `bash scripts/sim.sh stm32 test` runs the Robot tests in `sim-stm32/tests/` with `renode-test`.
+   - `bash scripts/sim.sh stm32 test` runs the Robot tests in `sim-stm32/tests/` with `renode-test`. Since T-87
+     (2026-12-09) CI runs them too, in the job `stm32-sim`, when a controller-side path changes (ENVIRONMENT.md 4.2).
    - Stage 4b done 2026-12-08 (L-181): the flash interface, the reset flags and watchdog, the DMA and the clocks are C#
      models that behave like the chip's where an update depends on them (`sim-stm32/models/`). The tests drive the real
      bootloader's update mode over J1 with `sim-stm32/tests/j1.py` (checked against the frozen J1 bytes): a whole install

@@ -239,7 +239,9 @@ firmware images and the web UI bundle are still built on Windows, through WSL in
 3. **BlackPill simulator:** `bash scripts/sim.sh stm32 setup` unpacks Renode 1.17.1's Linux portable build
    (checksum-pinned) to `~/.local/opt/renode_1.17.1-portable` and makes a venv for its Robot Framework tests,
    `~/.venvs/renode`. It needs no other apt packages: .NET comes bundled. The first run also downloads the STM32F40x
-   register descriptions (SHA-256 pinned) to `~/.cache/gm-sim/`, so it needs internet once.
+   register descriptions (SHA-256 pinned) to `~/.cache/gm-sim/`, so it needs internet once. Since 2026-12-09 (T-87) the
+   `stm32` commands also run on plain Linux, as in the CI job `stm32-sim` (section 4.2): there, and for a checkout on
+   WSL's own disk, the images are built with that machine's PlatformIO instead of Windows'.
 
 Build output goes to `~/.cache/gm-sim/<checkout>-<hash>/` inside WSL, so Windows and WSL never share a `.pio` folder.
 The display simulator is compiled from a copy of the checkout in that folder's `tree/` (about 25 MB), which every
@@ -313,6 +315,7 @@ up and is the check the ruleset requires. Jobs a change does not need report as 
 | `format` | Python 3.11, `pip install clang-format==20.1.8`, fetches upstream's `master` to find the fork's own files, `scripts/ci/check_format.sh`. Report-only for now. |
 | `doc-refs` | `scripts/ci/check_doc_refs.py`, which blocks an ID the docs do not define (D-18) and a ledger entry or card filed in the wrong place; `scripts/docs/index.py check`, which blocks an entry without the fields its listing needs; the host tests of both and of `scripts/ci/claude_review.py`. The filing checks and `index.py check` were added on 2026-12-09 (T-74, D-T74-1). |
 | `stm32` | The controller, its two slot builds and the bootloader (`scripts/ci/build_report.sh`). |
+| `stm32-sim` | The BlackPill sim's Robot tests, only when something the bootloader, slot A or the sim are made from changed (`scripts/ci/changes.sh`, output `stm32sim`: `platformio.ini`, `src/controller/`, `src/stm32_bootloader/`, `lib/`, `ports/stm32/`, the STM32 build scripts and `scripts/gm_slot_header.py`, `sim-stm32/`, `scripts/sim.sh`, the fork's CI). `bash scripts/sim.sh stm32 setup` (Renode 1.17.1 Linux portable, checksum-pinned, and the venv for its Robot Framework from Renode's `tests/requirements.txt`), then `bash scripts/sim.sh stm32 test --jobs $(nproc)`: builds the two images and the test-fault slot A image with the runner's PlatformIO, then runs every file in `sim-stm32/tests/`, one per CPU at once. `~/.platformio` comes from the `stm32` job's cache; the Renode download and the STM32F40x register descriptions are cached under a key made of their pinned checksums. Uploads the build logs and Robot results (`stm32-sim-results`, 14 days) when it fails. 11 to 14 minutes on 2026-12-09 (L-T87-1): Renode's set-up 12 s, the three images about 1 minute from the cached toolchain, the tests 9 to 12 minutes (11 files, 38 tests, before T-77 added `heater_rise.robot`; 4 at once; `fault_traps.robot` and `plant.robot` alone take 7 to 10 minutes each). Added 2026-12-09 (T-87, D-T87-1). |
 | `stock` | `scripts/ci/compare_images.sh <base> controller`: fails if the stock controller differs, unless the label is set. |
 | `module` | Node from `.nvmrc`, then `build_webui.sh`, `build_controller_images.sh` and `display-headless-n16r8`. |
 | `native` | Every host test suite, with the OTA load test against `test/ota_common/chaos_server.py`. |
@@ -327,7 +330,7 @@ and `~/.cache/pip` (keyed by `platformio.ini`), Python 3.11, `pip install platfo
 pinned by major version, others by SHA; Dependabot moves them.
 
 To run the checks on the PC: `bash scripts/ci/changes.sh origin/master`, `python scripts/ci/check_doc_refs.py`,
-`python scripts/docs/index.py check`, `bash scripts/ci/check_format.sh <base>`, `bash scripts/ci/compare_images.sh <base> controller` (takes several minutes).
+`python scripts/docs/index.py check`, `bash scripts/ci/check_format.sh <base>`, `bash scripts/ci/compare_images.sh <base> controller` (takes several minutes), `bash scripts/sim.sh stm32 test --jobs 8` (about 9 minutes).
 
 ### 4.3 Reviewers and services
 
