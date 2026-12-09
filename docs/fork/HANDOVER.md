@@ -49,7 +49,7 @@ Updated 2026-12-09 for T-77 (L-198): the controller stops a heater that runs at 
 does not rise 3 C in 30 s (STM32-PORT.md section 15), and the docs now say what each temperature cut-off does. Built and
 host-tested; not on the machine (a safety path: only once the owner agrees), the bench steps are in TASKS T-77.
 Updated 2026-12-09 for T-95 (D-T95-1, R-T95-1): the owner shelved that check. It is off in every build behind
-`GM_HEATER_RISE_TRIP`; the latch hold stays. `v1.10.0-gaggifree2` on the machine still has the check until a build with T-95 is
+`GM_HEATER_RISE_TRIP`; the latch hold stays. The installed test build `v1.10.0-g9840c09` (like `gaggifree2`) still has the check until a build with T-95 is
 installed. T-94's batch test found a shot that starts when the controller comes up long after the module (L-T94-1; fixed in the module by T-96).
 Updated 2026-12-09 for T-87 (L-T87-1, D-T87-1): CI runs the BlackPill sim's Robot tests (job `stm32-sim`) whenever a
 controller-side path changes, and `ci-gate` fails with them; the job took 11 to 14 minutes with 11 files and 38 tests,
