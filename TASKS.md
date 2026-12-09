@@ -1332,19 +1332,21 @@ T-39 builds, not through the local ff-only merge.
   the bench off mains, Update during a running process is refused, and Update when idle goes through standby first.
 - **Result (2026-12-09):** done, host-tested and sim-tested, not on the machine (L-195). Behind `GM_OTA_START_GATE`
   (`display-headless-n16r8` and `display-sim`), `handleOTAStart()` reserves the update first (the machine then reads
-  "updating", so no process or autotune can start), then refuses it while a process or an autotune runs, or while another
-  update holds the module, with `evt:ota-refused` (`cp`, `rid`, `reason`) to every client. Otherwise it calls
+  "updating", so no process or autotune can start), then refuses it while a process or an autotune runs, while another
+  update holds the module, or when the last update check offered nothing for the parts asked for (added after the review
+  of PR 43), with `evt:ota-refused` (`cp`, `rid`, `reason`) to every client. Otherwise it calls
   `Controller::onOTAUpdate()`, which puts the machine in Standby, and the download runs as before. The decision is
-  `src/display/core/OtaStartGate.h` (`test_ota_start_gate`, 6 cases). The install by tag and the controller update at start
-  had their own gates already; the periodic check starts nothing. The web app does not show the refusal yet (T-73).
+  `src/display/core/OtaStartGate.h` (`test_ota_start_gate`, 7 cases). The install by tag and the controller update at start
+  had their own gates already; the periodic check starts nothing. `scripts/sim.sh run --ota-offer` makes the simulator's
+  update check offer an update. The web app does not show the refusal yet (T-73).
 - **Batch test on the machine** (with a build that has it; nothing to connect, all over Wi-Fi):
   1. Before anything else, `python scripts/bench/gm.py update` must show `update_offered: false`. While an update is
-     offered, an accepted request below really installs it.
+     offered, an idle machine accepts the request below, and it really installs the update.
   2. Start a flush in the web UI. While it runs:
      `python scripts/bench/gm.py ws '{"tp": "req:ota-start", "cp": "display", "rid": "t55"}'`. Expected: an
      `evt:ota-refused` event with "a shot, steam, hot water or grind is running", the flush goes on, the mode stays Brew.
-  3. Idle in Brew, the same command. Expected: no refusal, the machine goes to Standby (the boiler's target drops), the
-     state reads `updating` for a moment and then `ready`, and the module does not restart (nothing was offered).
+  3. Idle in Brew, the same command. Expected: an `evt:ota-refused` event with "no update is offered", and the machine
+     stays in Brew.
   4. With the next release: Update in the web UI from Brew mode puts the machine in Standby before the download.
 
 ### T-56 Roll back a module image that does not come up healthy (proposed)

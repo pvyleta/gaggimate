@@ -4,6 +4,7 @@
 #include "WString.h"
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <functional>
 
 class OtaSender;
@@ -32,7 +33,8 @@ class GitHubOTA {
 
     void init() {}
     void checkForUpdates() {}
-    bool isUpdateAvailable(bool = false) const { return false; }
+    // `scripts/sim.sh run --ota-offer`: the last check found an update for both boards, so that Update can be tried.
+    bool isUpdateAvailable(bool = false) const { return getenv("GAGGIMATE_SIM_OTA_OFFER") != nullptr; }
     String getCurrentVersion() const { return _version; }
     // Nothing is downloaded or restarted either; the phases show that the update ran and when it ended.
     void update(bool controller = true, bool display = true, OtaSender * = nullptr) {

@@ -383,8 +383,12 @@ void WebUIPlugin::handleOTAStart(JsonDocument &request) {
 // (Controller::isReady()), so the look below sees every one that started before. Refused, it leaves the machine as it was.
 bool WebUIPlugin::startUpdate(const String &component, const String &rid) {
     const bool otherUpdate = !takeUpdate(component);
+    // The same parts loop() passes to ota->update(): a stale page, the app or a script can ask when nothing is offered.
+    const bool offered =
+        ota_start_gate::offered(OTA_CONTROLLER_UPDATES_ENABLED && component != "display", ota->isUpdateAvailable(true),
+                                component != "controller", ota->isUpdateAvailable(false));
     const ota_start_gate::Refusal refusal =
-        ota_start_gate::refusal(otherUpdate, controller->isActive(), controller->isAutotuning());
+        ota_start_gate::refusal(otherUpdate, controller->isActive(), controller->isAutotuning(), offered);
     if (refusal != ota_start_gate::Refusal::None) {
         if (!otherUpdate) {
             releaseUpdate();

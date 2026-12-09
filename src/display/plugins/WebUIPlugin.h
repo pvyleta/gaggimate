@@ -80,7 +80,8 @@ class WebUIPlugin : public Plugin {
     std::atomic<bool> tagRequested{false};
 #endif
 #ifdef GM_OTA_START_GATE
-    // An update from req:ota-start starts only with no process or autotune running, and puts the machine in Standby first
+    // An update from req:ota-start starts only when one is offered and no process or autotune runs, and puts the machine
+    // in Standby first
     bool startUpdate(const String &component, const String &rid);
     bool takeUpdate(const String &component);
     void releaseUpdate();
