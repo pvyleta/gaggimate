@@ -208,6 +208,9 @@ T-14 and T-21 deferred by the owner on 2026-12-07). Take the next card (`python 
 7. **T-69, a rocker left on at a controller restart (built, host-tested and sim-tested 2026-12-09, L-194).** Module
    only. Not on the machine: the bench steps are in the card (machine unplugged at the wall; the ST-Link powers the
    BlackPill; a controller restart, rockers on, `gm.py watch`). It goes there with the owner's next batch of test builds.
+   T-94 step 5 failed once on `gaggifree2` (shot 7 started 2.3 s after the controller's link came up, because the controller
+   read the brew input off first and on 1.3 s later); T-96 (L-T96-1) fixed the rule in the module, built, host-tested and
+   sim-tested, not on the machine. The same step has to be run again with a build that has it.
 8. **T-77, the heater-not-rising stop (built and host-tested 2026-12-09, L-198).** A safety path, so it goes on the machine
    only once the owner agrees; the bench steps are in the card (the trip itself off mains, then normal use on mains). Q-16
    for the owner: is the boiler's thermal fuse still in the heater circuit? Not a blocker.

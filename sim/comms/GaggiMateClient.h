@@ -151,8 +151,10 @@ class GaggiMateClient {
     // sim_data/switches, so that a rocker left on is still on at the simulator's next start, as on the machine. False if
     // that file could not be written.
     bool setSwitch(uint8_t index, bool on);
-    // Sim only (T-69): the controller restarts. The link drops at the next loop() and comes back after `downMs`.
-    void simulateControllerRestart(uint32_t downMs);
+    // Sim only (T-69): the controller restarts. The link drops at the next loop() and comes back after `downMs`. With
+    // `settleMs` the controller's inputs read every rocker off at first and a rocker that is on reads on `settleMs` later:
+    // what the machine's controller reported on 2026-12-09 (T-96).
+    void simulateControllerRestart(uint32_t downMs, uint32_t settleMs = 0);
     void onAutotuneResult(AutotuneResultCallback cb) { _autotuneResultCb = std::move(cb); }
     void onVolumetricMeasurement(VolumetricCallback cb) { _volumetricCb = std::move(cb); }
     void onScaleMeasurement(ScaleCallback cb) { _scaleCb = std::move(cb); }
@@ -178,6 +180,10 @@ class GaggiMateClient {
     uint32_t _switchReportAt = 0;
     bool _restartPending = false;
     uint32_t _restartDownMs = 0;
+    uint32_t _restartSettleMs = 0;
+    uint32_t _settleMs = 0; // of the current start; 0: the first report is the rockers' state
+    bool _settleDue = false;
+    uint32_t _settleAt = 0;
     bool _down = false;
     uint32_t _downUntil = 0;
 

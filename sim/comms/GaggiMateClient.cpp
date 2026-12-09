@@ -51,9 +51,10 @@ bool GaggiMateClient::saveSwitches() const {
     return std::fclose(f) == 0 && written;
 }
 
-void GaggiMateClient::simulateControllerRestart(uint32_t downMs) {
+void GaggiMateClient::simulateControllerRestart(uint32_t downMs, uint32_t settleMs) {
     _restartPending = true; // applied in loop(), outside the web server's request handling
     _restartDownMs = downMs;
+    _restartSettleMs = settleMs;
 }
 
 // The controller sends a switch's state only when it changes, and once after each of its starts. A change while the
@@ -67,7 +68,18 @@ void GaggiMateClient::loopSwitches() {
         _switchReportDue = false;
         for (uint8_t i = 0; i < SWITCH_COUNT; i++) {
             _switchChanged[i] = false;
-            _buttonCb(i, _switch[i]);
+            _buttonCb(i, _settleMs > 0 ? false : _switch[i]);
+        }
+        _settleDue = _settleMs > 0;
+        _settleAt = millis() + _settleMs;
+        return;
+    }
+    if (_settleDue && (int32_t)(millis() - _settleAt) >= 0) {
+        _settleDue = false;
+        for (uint8_t i = 0; i < SWITCH_COUNT; i++) {
+            _switchChanged[i] = false;
+            if (_switch[i])
+                _buttonCb(i, true);
         }
         return;
     }
@@ -96,6 +108,8 @@ void GaggiMateClient::loop() {
         _downUntil = millis() + _restartDownMs;
         _pendingConnect = false;
         _switchReportDue = false;
+        _settleDue = false;
+        _settleMs = _restartSettleMs;
         if (_connected) {
             _connected = false;
             if (_connCb)

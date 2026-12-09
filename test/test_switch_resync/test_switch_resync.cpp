@@ -102,11 +102,35 @@ void test_a_switch_found_on_acts_only_after_off_then_on() {
     expectVerdict(Verdict::EDGE, r.classify(STEAM, ON, LATCHING, LATE + 62000));
 }
 
-void test_a_switch_off_at_link_up_is_an_edge_and_its_next_on_a_press() {
+void test_a_switch_off_at_link_up_is_an_edge() {
     SwitchResync r;
     r.linkUp(UP);
     expectVerdict(Verdict::EDGE, r.classify(BREW, OFF, LATCHING, REPORT));
-    expectVerdict(Verdict::EDGE, r.classify(BREW, ON, LATCHING, REPORT + 500)); // inside the window, but the second report
+    TEST_ASSERT_FALSE(r.isFoundOn(BREW));
+}
+
+// T-96, the machine on 2026-12-09: the controller's first read of the brew rocker was off, 1.3 s later on, 2.3 s after the
+// link-up. The second report is inside the window, so it is the rocker's state, not a press.
+void test_a_switch_read_off_first_and_on_inside_the_window_is_found_on() {
+    SwitchResync r;
+    r.linkUp(UP);
+    expectVerdict(Verdict::EDGE, r.classify(BREW, OFF, LATCHING, UP + 1030));
+    expectVerdict(Verdict::EDGE, r.classify(STEAM, OFF, LATCHING, UP + 1030));
+    expectVerdict(Verdict::FOUND_ON, r.classify(BREW, ON, LATCHING, UP + 2330));
+    TEST_ASSERT_TRUE(r.isFoundOn(BREW));
+    TEST_ASSERT_FALSE(r.isFoundOn(STEAM));
+    expectVerdict(Verdict::IGNORE, r.classify(BREW, ON, LATCHING, UP + 2400));
+    expectVerdict(Verdict::EDGE, r.classify(BREW, OFF, LATCHING, UP + 9000)); // the user turns it off, later
+    expectVerdict(Verdict::EDGE, r.classify(BREW, ON, LATCHING, UP + 9500));  // and on: a press
+}
+
+void test_an_on_after_the_window_is_a_press_whatever_came_before() {
+    SwitchResync r;
+    r.linkUp(UP);
+    expectVerdict(Verdict::EDGE, r.classify(BREW, OFF, LATCHING, REPORT));
+    expectVerdict(Verdict::FOUND_ON, r.classify(BREW, ON, LATCHING, LATE - 1));
+    expectVerdict(Verdict::EDGE, r.classify(BREW, OFF, LATCHING, LATE + 100));
+    expectVerdict(Verdict::EDGE, r.classify(BREW, ON, LATCHING, LATE + 200));
 }
 
 void test_the_window_ends_after_window_ms() {
@@ -125,11 +149,13 @@ void test_a_link_back_without_a_controller_restart_counts_the_owners_flip_after_
 }
 
 void test_a_flip_inside_the_window_is_taken_for_the_initial_state() {
-    SwitchResync r; // the documented cost: the user flips off and on again
+    SwitchResync r; // the documented cost: the user flips off and on again, after the window
     r.linkUp(UP);
     expectVerdict(Verdict::FOUND_ON, r.classify(BREW, ON, LATCHING, UP + 300));
     expectVerdict(Verdict::EDGE, r.classify(BREW, OFF, LATCHING, UP + 2000));
-    expectVerdict(Verdict::EDGE, r.classify(BREW, ON, LATCHING, UP + 2500));
+    expectVerdict(Verdict::FOUND_ON, r.classify(BREW, ON, LATCHING, UP + 2500)); // still inside the window
+    expectVerdict(Verdict::EDGE, r.classify(BREW, OFF, LATCHING, LATE + 1000));
+    expectVerdict(Verdict::EDGE, r.classify(BREW, ON, LATCHING, LATE + 2000));
 }
 
 void test_momentary_buttons_are_left_as_they_were() {
@@ -220,6 +246,7 @@ void test_handler_reports_found_on_then_release_then_press() {
     rig.expect({});
     rig.raw(BREW, OFF); // the switch counts as on, so turning it off is a release
     rig.expect({{BREW, Event::RELEASE}});
+    rig.advance(SwitchResync::WINDOW_MS); // an on inside the window would be the initial state again (T-96)
     rig.raw(BREW, ON);
     rig.expect({{BREW, Event::PRESS}});
 }
@@ -237,6 +264,24 @@ void test_handler_a_switch_on_through_a_restart_is_not_pressed_twice() {
     rig.expect({{STEAM, Event::FOUND_ON}});
     rig.raw(STEAM, OFF);
     rig.expect({{STEAM, Event::RELEASE}});
+}
+
+// The sequence of the machine's log of 2026-12-09 (T-96): both switches read off at 1.03 s, the brew switch on at 2.33 s.
+void test_handler_a_switch_read_off_first_and_on_a_moment_later_is_not_pressed() {
+    Rig rig(latching());
+    rig.linkUp();
+    rig.advance(1050);
+    rig.raw(BREW, OFF);
+    rig.raw(STEAM, OFF);
+    rig.expect({});
+    rig.advance(1300);
+    rig.raw(BREW, ON);
+    rig.expect({{BREW, Event::FOUND_ON}});
+    rig.raw(BREW, OFF); // the user turns it off: an ordinary release
+    rig.expect({{BREW, Event::RELEASE}});
+    rig.advance(SwitchResync::WINDOW_MS);
+    rig.raw(BREW, ON); // and on, after the window: a press
+    rig.expect({{BREW, Event::PRESS}});
 }
 
 void test_handler_after_the_window_a_flip_is_a_press() {
@@ -276,6 +321,7 @@ void test_handler_a_combo_held_through_a_restart_stays_the_combo() {
     rig.expect({{ButtonHandler::COMBO_BUTTON, Event::RELEASE}});
     rig.raw(BREW, OFF); // and the other release is swallowed, as in any combo
     rig.expect({});
+    rig.advance(SwitchResync::WINDOW_MS);
     rig.raw(BREW, ON);
     rig.raw(STEAM, ON);
     rig.expect({{ButtonHandler::COMBO_BUTTON, Event::PRESS}}); // a new combo works as usual
@@ -297,6 +343,7 @@ void test_handler_a_combo_ends_when_one_switch_was_turned_off_during_the_restart
     rig.expect({});
     rig.raw(STEAM, OFF); // swallowed, as the second release of a combo always is
     rig.expect({});
+    rig.advance(SwitchResync::WINDOW_MS);
     rig.raw(STEAM, ON);
     rig.advance(400); // past the combo window
     rig.expect({{STEAM, Event::PRESS}});
@@ -317,7 +364,9 @@ int main(int, char **) {
     RUN_TEST(test_before_any_link_up_every_report_is_an_edge);
     RUN_TEST(test_a_switch_on_at_link_up_is_found_on_not_pressed);
     RUN_TEST(test_a_switch_found_on_acts_only_after_off_then_on);
-    RUN_TEST(test_a_switch_off_at_link_up_is_an_edge_and_its_next_on_a_press);
+    RUN_TEST(test_a_switch_off_at_link_up_is_an_edge);
+    RUN_TEST(test_a_switch_read_off_first_and_on_inside_the_window_is_found_on);
+    RUN_TEST(test_an_on_after_the_window_is_a_press_whatever_came_before);
     RUN_TEST(test_the_window_ends_after_window_ms);
     RUN_TEST(test_a_link_back_without_a_controller_restart_counts_the_owners_flip_after_the_window);
     RUN_TEST(test_a_flip_inside_the_window_is_taken_for_the_initial_state);
@@ -332,6 +381,7 @@ int main(int, char **) {
     RUN_TEST(test_handler_without_a_link_up_presses_as_before);
     RUN_TEST(test_handler_reports_found_on_then_release_then_press);
     RUN_TEST(test_handler_a_switch_on_through_a_restart_is_not_pressed_twice);
+    RUN_TEST(test_handler_a_switch_read_off_first_and_on_a_moment_later_is_not_pressed);
     RUN_TEST(test_handler_after_the_window_a_flip_is_a_press);
     RUN_TEST(test_handler_both_switches_found_on_never_make_a_combo);
     RUN_TEST(test_handler_a_combo_held_through_a_restart_stays_the_combo);
