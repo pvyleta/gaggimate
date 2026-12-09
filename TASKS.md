@@ -99,7 +99,7 @@ As of 2026-12-07.
 | T-55 | Refuse an update while a process runs, and go to standby first (SQ-05 Q4, Q6) | agent | none | proposed (2026-12-08) |
 | T-56 | Roll back a module image that does not come up healthy (SQ-05 Q5) | agent, owner at the machine for the bench | T-34 | proposed (2026-12-08) |
 | T-57 | Why the module restarted three times after the first on-mains start of `v1.10.0-gaggifree1` | agent, owner at the machine | none | proposed (2026-12-08, L-180) |
-| T-58 | Triage the serious findings of the first whole-fork review | agent | none | proposed (2026-12-08, T-39) |
+| T-58 | Triage the serious findings of the first whole-fork review | agent | none | done (2026-12-08, L-187) |
 | T-59 | Keep the PC's ccache hook in the repo, with a set-up script | agent | none | proposed (2026-12-08) |
 | T-60 | Test builds as pre-releases, installed by agents over Wi-Fi; no nightly (D-19) | agent | T-34 | open (2026-12-08): code in its pull request; first install on the machine pending |
 | T-61 | Turn silent memory and arithmetic errors into faults: MPU guards, division trap, own fault vectors | agent, owner at the machine for the bench | T-15 | built, host-tested and sim-tested (2026-12-08, L-186); bench steps open |
@@ -107,6 +107,7 @@ As of 2026-12-07.
 | T-63 | `sim.sh shot` says it saved a file it did not write | agent | none | proposed (2026-12-08, T-62) |
 | T-66 | A new worktree's second firmware build on Windows compiles everything again | agent | none | proposed (2026-12-09) |
 | T-68 | `gm.py update` must not turn Brew back on after someone chose Standby | agent | T-60 | done (2026-12-09); not run on the machine |
+| T-70 | The bootloader's `INFO` reports a rejection in the boot that wrote it | agent | none | proposed (2026-12-09, T-58) |
 
 T-01, T-02, T-04, T-09 and T-10 touch different files and can run in parallel. T-04 to T-07
 all touch the STM32 start-up code: run them one after another.
@@ -1302,8 +1303,8 @@ T-39 builds, not through the local ff-only merge.
 
 - **Model:** Opus. **Owner at the machine.** **Depends on:** T-53.
 - **Do:**
-  1. Make every CI check blocking. Refresh the whole-fork review PR and record CodeRabbit's and SonarQube Cloud's numbers
-     against T-39's baseline in SQ-06's log. Fix what is left, or record it as cards.
+  1. Make every CI check blocking. Refresh the whole-fork review PR and record the Claude review's (CodeRabbit's until
+     D-21) and SonarQube Cloud's numbers against T-39's baseline in SQ-06's log. Fix what is left, or record it as cards.
   2. Bench, with the machine unplugged at the wall. Connect the ST-Link and the module's USB-C to the PC, and keep J1
      connected.
      - Flash the bootloader over the ST-Link with `-e stm32-bootloader -t upload`, and the controller through the module.
@@ -1311,6 +1312,14 @@ T-39 builds, not through the local ff-only merge.
      - Check a post-mortem after a faulttest image.
      - Check the watchdog mark gaps and stack margins in `[diag]`.
      - Check an update through J1 from slot A to slot B and its confirm after 60 s.
+     - Check bootloader v3 (T-58). The `stm32-bootloader` built from `master` since PR 25 is v3; after its flash the
+       module's start log names `bootloader v3`.
+     - The switch back before an update (T-58, works with v2 as well, in SQ-07 stage 5's scenarios) needs the newest slot still on trial when a module
+       carrying another controller build first asks `INFO`. A trial confirms itself once the controller has run 60 s and
+       has had a message from the module in the last 5 s, and a module flash over USB takes longer than that, so the bench
+       cannot stage it reliably. Leave
+       it to the host tests (`test_uart_ota_slots`, `test_boot_receiver`) and to the BlackPill sim's stage 5, which can
+       hold a trial; record it as not benched.
      - Check that the outputs are off over SWD at a stop, as T-13 did.
   3. Record what now runs on the board in HANDOVER section 2 and LEDGER. Set SQ-06 to `done`.
 - **Done when:** every check passes and is recorded.
@@ -1376,7 +1385,7 @@ T-39 builds, not through the local ff-only merge.
 - **Done when:** the reset reason of a module restart reaches the PC over Wi-Fi, and the restarts are explained and either
   fixed or shown not to recur at a later power-on on mains.
 
-### T-58 Triage the serious findings of the first whole-fork review (proposed)
+### T-58 Triage the serious findings of the first whole-fork review (done)
 
 - **Why:** T-39's baseline (SQ-06 section 7). CodeRabbit raised these on the fork's code at `cd20542`: every critical
   and major finding that is not caused by the split into parts, 22 in all. None has been checked, and some may be wrong.
@@ -1406,6 +1415,56 @@ T-39 builds, not through the local ff-only merge.
 - **Do:** check each against the code. Fix what is real, safety paths and the password first, under SQ-06 section 4's
   rules; answer the others here.
 - **Done when:** every item is fixed or answered.
+- **Result (2026-12-08):** done (L-187). 16 findings were real and are fixed, 5 were wrong or had no effect, and 1 is
+  fixed in part, its rest gone with T-60 ([PR 21](https://github.com/pvyleta/gaggimate/pull/21)). PRs: [23](https://github.com/pvyleta/gaggimate/pull/23) `gm.py`,
+  [25](https://github.com/pvyleta/gaggimate/pull/25) update safety, [26](https://github.com/pvyleta/gaggimate/pull/26)
+  the module's start-up hold, [27](https://github.com/pvyleta/gaggimate/pull/27) release, CI and sim scripts,
+  [29](https://github.com/pvyleta/gaggimate/pull/29) `flush stop`. Verdicts, one per finding as the card lists them
+  above (16 + 5 + 1 = 22):
+  - **Update safety.**
+    - Real, fixed (PR 25): an update while the newest image ran on trial could erase the last confirmed slot (the critical
+      finding and its twin on the receiver). STM32-PORT.md 13.10 had accepted that window. The module now switches back
+      to the confirmed build with `ACTIVATE` and sends into the trial's slot (`PlanKind::Revert`); this guards bootloader
+      v2 on the board. The guard is in the source only: the module on the machine (`v1.10.0-gaggifree1`) does not carry
+      it, so until the next module release is installed, an update while a slot is still on trial can still erase the
+      confirmed one. Bootloader v3 also refuses such a `BEGIN` (`REASON_LAST_CONFIRMED`) and then leaves; it reaches the
+      board only with T-54's ST-Link flash.
+    - Real, fixed (PR 25): `slotConfirmReady()` counted a reconnect like a ping. It now uses `lastModulePingTime`, which
+      only a message from the module sets.
+    - Wrong, all three `stm32_slot_image.py` findings: the ST-Link upload is the recovery path and replaces both slots on
+      purpose. It writes sequence 1 and erases the other slot, so that the image just flashed is the one that starts. An
+      upload cut short is repaired by running it again, since it depends on no image on the board. A trial upload
+      (`GM_SLOT_TRIAL=1`) is for watching a confirm or a rejection on the bench; a rejected one leaves the bootloader
+      waiting for the module. What the module then sends depends on the slot states that bootloader reports, which in the
+      boot that wrote the rejection are the ones from before it (T-70); the ST-Link upload without `GM_SLOT_TRIAL`
+      recovers in every case. `verify_image` passes unchecked only if OpenOCD cannot allocate the image's 160 KB on the
+      PC, and the bootloader checks the image CRC at every boot anyway. Keeping a fallback is the job of
+      the update through the module.
+  - **The module.**
+    - Real, fixed (PR 26): the 60 s limit released a held Brew during an install; the owner's Standby did not cancel a
+      held mode; a drop between `poll()` and `setMode()` was lost. One narrow race remains (L-187): if the 60 s limit runs
+      out in the instant the install starts, the held mode can still be applied once.
+    - Wrong in effect, the console route: it reaches `handleSerialCommand()`, whose one command is `S`, a read-only status
+      dump. The module's HTTP API has no authentication by upstream's design, and any client on the LAN can already start
+      a brew or install firmware. A console command that changes anything would need a gate first.
+  - **`gm.py`.** Real, fixed (PR 23): the password in `set`'s comparison; `brew start` over a running process; Ctrl+C
+    during the start. `flush stop` with a timed flush: fixed in [PR 29](https://github.com/pvyleta/gaggimate/pull/29),
+    which reports a process that runs on instead of claiming success. PR 23 had it end any utility process, which would
+    also end a descale or a backflush.
+  - **Logging.** Real as a gap in the contract, fixed (PR 25): no interrupt above the kernel's ceiling calls
+    `gm_usb_try_write()`, so nothing could block. The USB and UART interrupts at priority 1 do not log, the fault handlers
+    write RTC registers, and EXTI and the timer run at priorities 6 and 14, which the mask holds off. `gm_usb_log.h` now
+    states the rule.
+  - **Release, build, CI and sim.**
+    - Real, fixed (PR 27): the reset vector check; `--build` with `--build-dir`; the tag read again after the prompt;
+      `compare_images.sh` ending with status 1 on an operational failure; paths with a space in `sim-stm32/run.sh`
+      (refused with a clear message).
+    - Real, fixed in part (PR 27): `--nightly --draft` no longer deletes the public nightly. The rest, keeping the old
+      nightly until a new one is uploaded, went away with T-60 ([PR 21](https://github.com/pvyleta/gaggimate/pull/21)), which removed the nightly mode (D-19).
+      Serialising publishers is not needed: the owner is the only one, and upstream's publishing workflows are off.
+    - Wrong, CI jobs that only report: `format` and `cppcheck` report only until T-42 clears their baselines, and T-54
+      makes every check blocking. That is SQ-06's plan, not an oversight. `doc-refs`, which the review also named, has
+      blocked `ci-gate` since D-18: an undefined ID fails it.
 
 ### T-59 Keep the PC's ccache hook in the repo, with a set-up script (proposed)
 
@@ -1602,3 +1661,18 @@ T-39 builds, not through the local ff-only merge.
   the new code, sleeping instead of listening, ignoring a startup mode that never came and not waiting for a Standby on
   its way, each fail one). Not run against the machine. No module change, so a Standby chosen while Standby shows stays
   invisible (above).
+
+### T-70 The bootloader's `INFO` reports a rejection in the boot that wrote it (proposed)
+
+- **Why:** found in T-58's review (PR 28). `boot_main.cpp` reads the slot states, programs `decide()`'s flag words (a
+  rejection, a boot word), and then hands `runUpdate()` the states it read before those writes. In that boot the
+  bootloader's `INFO` and its free slot ignore the rejection, so a module that asks then plans from stale states: it may
+  send the rejected build again, or find it up to date. A build sent again is installed with a fresh header, which
+  clears the rejection, so the build that was just rejected gets a new trial: that undoes the rule that a rejected
+  build is never sent again on its own. Nothing confirmed is erased (this boot runs the receiver only when no slot can
+  start), so the fallback is not at stake.
+- **Do:** design and test the fix in the session that takes this card, likely together with T-51 (the bootloader
+  cleanup). It is a bootloader change: it reaches the board only with an ST-Link flash (T-54 or later), and the J1
+  format stays as it is (`test_frozen_link`).
+- **Done when:** in the boot that rejected a slot, the bootloader's `INFO` and free slot match what flash holds, shown
+  by a host test.
