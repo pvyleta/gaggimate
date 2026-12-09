@@ -1,8 +1,8 @@
 # HANDOVER: GaggiMate on the Gaggiuino PCB v3
 
 Read this first. It tells you the goal, where the work stands and what to do next. Evidence
-is in [LEDGER.md](LEDGER.md), the roadmap in [PLAN.md](PLAN.md), the agent work queue in
-[TASKS.md](TASKS.md), the controller build in [STM32-PORT.md](STM32-PORT.md), ideas set aside
+is in [LEDGER.md](LEDGER.md) (entries in `ledger/`), the roadmap in [PLAN.md](PLAN.md), the agent work queue in
+[TASKS.md](TASKS.md) (cards in `tasks/`), the controller build in [STM32-PORT.md](STM32-PORT.md), ideas set aside
 in [SHELVED.md](SHELVED.md).
 
 Rewritten 2026-12-06, when the owner narrowed the goal (D-11) and the docs were cleaned up
@@ -130,8 +130,8 @@ the module's TX (R-20), the sensor is 12 bar (Q-11).
 ## 5. What to do next
 
 T-01 to T-13, T-15 to T-20, T-22, T-25 to T-27, T-30 to T-33 and T-38 are done, T-25, T-27, T-30 and T-32 verified on the machine (T-11 skipped by the owner, T-16 closed by T-38,
-T-14 and T-21 deferred by the owner on 2026-12-07). Take the next card from [TASKS.md](TASKS.md) and follow its
-protocol: one card per session. The owner's focus now is maintenance (2026-12-07):
+T-14 and T-21 deferred by the owner on 2026-12-07). Take the next card (`python scripts/docs/index.py tasks --status open`) and follow the
+[TASKS.md](TASKS.md) protocol: one card per session. The owner's focus now is maintenance (2026-12-07):
 
 1. **T-28, profile reload versus tuned gains** (proposed): the T-26 revision bump asks the owner to reload a profile,
    which would undo the autotuned `pid`.
@@ -401,10 +401,12 @@ Bench (the owner's Windows PC, 2026-12-06):
 | `CLAUDE.md` | Imports AGENTS.md for Claude Code, plus a few Claude-only notes |
 | `HANDOVER.md` | This file |
 | `PLAN.md` | Phases with gates, rollback |
-| `TASKS.md` | The agent work queue: one card per session, with the protocol every agent follows |
+| `TASKS.md` | The protocol every agent follows for its card: one card per session |
+| `tasks/` | The cards, one file each (`T-NN.md`); `python scripts/docs/index.py tasks` prints the queue |
 | `AT-THE-MACHINE.md` | The owner's checklist for the first sessions at the machine (T-10 to T-12); its status note says what was done |
 | `scripts/bench/` | Bench tools: `gm.py` for the live machine over Wi-Fi (status, modes, brews, shots, settings, log), controller and module log readers, a module reset hold, a log waiter, an SWD output watcher (README inside) |
-| `LEDGER.md` | Facts with sources and status, pin map, risks, decisions, open questions |
+| `LEDGER.md` | How to read the ledger, sources, pin map, gap analysis, dead ends |
+| `ledger/` | Facts, risks, decisions and questions, one file each (`L-185.md`, `D-T63-1.md`); `python scripts/docs/index.py ledger` lists them |
 | `RELEASES.md` | How the module finds updates on the fork (both channels), the tag scheme and how the module orders versions, and how to publish a release or a test build with `scripts/release_fork.sh` and install it (T-02, T-03, T-34, T-60) |
 | `STM32-PORT.md` | The controller build for the BlackPill: what it took, what is stubbed, run-time risks, review |
 | `UPSTREAM.md` | How to bring in upstream's changes: review points for the port, tests, the merge-commit pull request |

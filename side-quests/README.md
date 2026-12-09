@@ -38,8 +38,8 @@ How they differ from the other lists:
    changes behind a build flag or in `ports/stm32`, make no web UI changes, and never weaken
    the thermal-runaway shutoff or the link-loss stop.
 2. Facts in a quest file carry the [LEDGER.md](../LEDGER.md) status labels: VERIFIED,
-   DERIVED, UNVERIFIED, BENCH. Once a fact is settled, copy it into LEDGER.md and point to it.
+   DERIVED, UNVERIFIED, BENCH. Once a fact is settled, copy it into the ledger (a `ledger/` entry numbered within the card) and point to it.
 3. To start a quest, the owner says **"Do SQ-NN stage N"**. The agent does that stage only,
    adds a dated line to the quest's log, and updates the index above.
-4. If a stage changes firmware, it gets a T-card in [TASKS.md](../TASKS.md) first, so the build
+4. If a stage changes firmware, it gets a card in [tasks/](../tasks/README.md) first, so the build
    and size checks in the TASKS protocol run on it.

@@ -10,6 +10,18 @@ As of 2026-12-07. Branch `master` (until 2026-12-07 `stm32-blackpill-spike`, D-1
 
 ## How to read this ledger
 
+The entries are files in [ledger/](ledger/), one per ID: facts (`L-`), risks (`R-`), decisions (`D-`) and questions
+(`Q-`). Each pull request adds files rather than rows at the end of the same table, so parallel pull requests do not
+conflict (D-T63-1). This file keeps the sources, the tables without IDs (header map, gap analysis, pin map), the dead ends,
+and the section headings that each fact names in its **Section** field.
+
+- `python scripts/docs/index.py ledger` lists the entries; `--kind R` keeps the risks, `--section 6` the facts of
+  section 6 (`--section 2` includes 2.1 to 2.5), `--full` stops shortening the text.
+- A new entry is numbered within the card that adds it: `L-T<card>-<n>` for facts, likewise `R-`, `D-` and `Q-`, counting
+  from 1 in each card and kind. Two sessions never pick the same number. IDs from before (`L-185`, `D-20`) stay as they
+  are. [ledger/README.md](ledger/README.md) shows the file format.
+- Do not add rows to this file: CI's `doc-refs` job fails on an entry defined here.
+
 Every claim carries a status:
 
 | Status | Meaning |
