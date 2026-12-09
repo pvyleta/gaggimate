@@ -1,23 +1,33 @@
 #!/usr/bin/env bash
-# Which jobs a change needs. Writes code=true|false and web=true|false to $GITHUB_OUTPUT (stdout without it).
+# Which jobs a change needs. Writes code=, web= and stm32sim=true|false to $GITHUB_OUTPUT (stdout without it).
 #
 #   scripts/ci/changes.sh [base-ref]     without a base, or with one that is not here, everything runs
 #
-# code: anything but Markdown changed. web: something under web/ changed. A change to the fork's CI runs everything.
+# code: anything but Markdown changed. web: something under web/ changed. stm32sim: something that the BlackPill sim's
+# two images or the sim itself are made from changed, Markdown aside (T-87). A change to the fork's CI runs everything.
 set -euo pipefail
+
+# The two images (env:stm32-bootloader, env:controller-stm32-blackpill-a) by platformio.ini and its extra scripts, all of
+# lib/ because the controller's library search (chain+) may pull in any of it, then the sim and its scripts.
+STM32SIM_PATHS='^(platformio\.ini|src/controller/|src/stm32_bootloader/|lib/|ports/stm32/|scripts/auto_firmware_version\.py|scripts/stm32_[^/]*\.py|sim-stm32/|scripts/sim\.sh)'
 
 base=${1:-}
 code=true
 web=true
+stm32sim=true
 if [[ -n "$base" ]] && git rev-parse --verify --quiet "${base}^{commit}" >/dev/null; then
     files=$(git diff --name-only --no-renames "$base" HEAD)
     code=false
     web=false
+    stm32sim=false
     if grep -qv '\.md$' <<<"$files"; then code=true; fi
     if grep -q '^web/' <<<"$files"; then web=true; fi
+    not_md=$(grep -v '\.md$' <<<"$files" || true)
+    if grep -qE "$STM32SIM_PATHS" <<<"$not_md"; then stm32sim=true; fi
     if grep -qE '^(\.github/workflows/fork-ci\.yml|\.github/actions/fork-|scripts/ci/)' <<<"$files"; then
         code=true
         web=true
+        stm32sim=true
     fi
 fi
-printf 'code=%s\nweb=%s\n' "$code" "$web" | tee -a "${GITHUB_OUTPUT:-/dev/null}"
+printf 'code=%s\nweb=%s\nstm32sim=%s\n' "$code" "$web" "$stm32sim" | tee -a "${GITHUB_OUTPUT:-/dev/null}"

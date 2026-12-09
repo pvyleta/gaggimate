@@ -29,20 +29,23 @@
 # `wait` returns, port 8080 may be another checkout's simulator. A checkout with an older copy of this script does not
 # queue, and its stop stops any simulator.
 #
-# BlackPill sim (Renode 1.17.1 in WSL2; the images are built on Windows, so they carry the real version):
+# BlackPill sim (Renode 1.17.1 in WSL2; the images of a checkout on the Windows disk are built on Windows, so they carry
+# the real version). It also runs on plain Linux, such as the fork's CI (job stm32-sim, T-87): there the images are built
+# with that machine's PlatformIO. The display simulator's commands above still need WSL and Windows.
 #   scripts/sim.sh stm32 setup           one-time: Renode 1.17.1 (Linux portable, checksum-pinned) in ~/.local/opt and a
 #                                        Python venv for its Robot tests (safe to run again; run and test do it too)
-#   scripts/sim.sh stm32 build           build env:stm32-bootloader and env:controller-stm32-blackpill-a on Windows
+#   scripts/sim.sh stm32 build           build env:stm32-bootloader and env:controller-stm32-blackpill-a
 #   scripts/sim.sh stm32 run [--for SECONDS] [--j1 PORT | --heat SETPOINT] [--monitor PORT] [--no-build]
 #                                        build, then boot both images and print the controller log; runs until stopped,
 #                                        or for SECONDS of virtual time. --j1: J1 on a TCP socket. --heat: a stand-in
 #                                        for the module on J1 that makes the controller heat the simulated boiler to
 #                                        SETPOINT C. --monitor: Renode's monitor on a telnet port. Run folders:
 #                                        ~/.cache/gm-sim/<checkout>/stm32-runs/
-#   scripts/sim.sh stm32 test [--no-build] [ROBOT FILE...]
+#   scripts/sim.sh stm32 test [--no-build] [--jobs N] [ROBOT FILE...]
 #                                        build, then run the Robot tests in sim-stm32/tests/ (default: all) with
 #                                        renode-test; exits non-zero if one fails. Also builds a test-fault slot A image
-#                                        into .pio/build-faulttest for fault_traps.robot
+#                                        into .pio/build-faulttest for fault_traps.robot. --jobs: run N Robot files at
+#                                        once, each in its own Renode (default 1)
 #   scripts/sim.sh stm32 status          show whether a BlackPill sim runs, and from which checkout
 #   scripts/sim.sh stm32 stop            stop it, whichever checkout started it
 set -euo pipefail
@@ -61,11 +64,15 @@ die() {
 say() { echo "sim.sh: $*"; }
 in_wsl() { grep -qi microsoft /proc/version 2>/dev/null; }
 
+# Where messages name a file: as Windows sees it in WSL, as it is on plain Linux.
+shown_path() { if in_wsl; then wslpath -w "$1"; else echo "$1"; fi; }
+
 # --- Windows side (Git Bash): hand everything to WSL ----------------------------------------------------------------
-if ! in_wsl; then
+# Plain Linux, such as a CI runner, skips this and runs the Linux side below itself.
+if ! in_wsl && [[ "$(uname -s)" != Linux ]]; then
     case "$(uname -s)" in
     MINGW* | MSYS*) ;;
-    *) die "run this from Git Bash, PowerShell (bash scripts/sim.sh) or an Ubuntu terminal" ;;
+    *) die "run this from Git Bash, PowerShell (bash scripts/sim.sh), an Ubuntu terminal or on Linux" ;;
     esac
     command -v wsl.exe >/dev/null || die "WSL is not installed (PowerShell as administrator: wsl --install)"
     win_root="$(cd "$ROOT" && pwd -W)"  # C:/Users/...
@@ -81,7 +88,7 @@ if ! in_wsl; then
     exec env MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' wsl.exe "${distro[@]}" --cd "$(pwd -W)" -e bash "$wsl_script" "$@"
 fi
 
-# --- Linux side (WSL) -------------------------------------------------------------------------------------------------
+# --- Linux side (WSL, or plain Linux) ---------------------------------------------------------------------------------
 CHECKOUT_ID="$(basename "$ROOT")-$(printf %s "$ROOT" | md5sum | cut -c1-6)"
 WORKSPACE="$HOME/.cache/gm-sim/$CHECKOUT_ID"
 VENV="$HOME/.venvs/pio"
@@ -507,7 +514,8 @@ do_stm32_setup() {
         rmdir "$tmp"
     fi
     if [[ ! -x "$RENODE_VENV/bin/robot" ]]; then
-        dpkg -s python3-venv >/dev/null 2>&1 || die "python3-venv is missing: scripts/sim.sh setup"
+        # Ubuntu's own Python makes a venv only with python3-venv, which brings ensurepip; others have it built in.
+        python3 -c 'import ensurepip' 2>/dev/null || die "python3-venv is missing: scripts/sim.sh setup"
         say "installing the Python packages for renode-test in $RENODE_VENV"
         python3 -m venv "$RENODE_VENV"
         "$RENODE_VENV/bin/pip" install -q -r "$RENODE_DIR/tests/requirements.txt"
@@ -516,29 +524,54 @@ do_stm32_setup() {
         "$("$RENODE_VENV/bin/python" -c 'import robot; print(robot.__version__)')"
 }
 
+# A checkout on the Windows disk builds its STM32 images on Windows, like the web UI: Linux git cannot read a worktree
+# made by Windows git, so a WSL build would stamp an empty version, and the version matters once the module updates the
+# simulated controller (stage 5). Windows PlatformIO also has the ARM toolchain already. Any other checkout (plain Linux,
+# such as CI, or WSL's own disk) has a git that reads it, and builds with this machine's PlatformIO.
+windows_build() {
+    [[ "$ROOT" == /mnt/* ]] || return 1
+    [[ -x "$GIT_BASH" ]] || die "the STM32 images are built on Windows: build them in Git Bash, then pass --no-build"
+}
+
+# This machine's PlatformIO, run in the checkout: the venv that scripts/sim.sh setup makes, else the Python on PATH (the
+# CI job installs PlatformIO there).
+native_pio() {
+    local pio=(python3 -m platformio)
+    [[ -x "$PIO" ]] && pio=("$PIO")
+    (cd "$ROOT" && PYTHONUTF8=1 "${pio[@]}" "$@")
+}
+
+stm32_build_failed() {
+    tail -30 "$2" >&2
+    die "$1 failed; full output in $(shown_path "$2")"
+}
+
 do_stm32_build() {
-    # Built on Windows, like the web UI: Linux git cannot read a worktree made by Windows git, so a WSL build would stamp
-    # an empty version, and the version matters once the module updates the simulated controller (stage 5). Windows
-    # PlatformIO also has the ARM toolchain already.
-    [[ "$ROOT" == /mnt/* && -x "$GIT_BASH" ]] ||
-        die "the STM32 images are built on Windows: build them in Git Bash, then pass --no-build"
     local log="$WORKSPACE/stm32-build.log"
     mkdir -p "$WORKSPACE"
-    say "building ${STM32_ENVS[*]} with Windows PlatformIO (full output: $(wslpath -w "$log"))"
-    if ! in_git_bash "python -m platformio run -e ${STM32_ENVS[0]} -e ${STM32_ENVS[1]}" >"$log" 2>&1; then
-        tail -30 "$log" >&2
-        die "the STM32 build failed; full output in $(wslpath -w "$log")"
+    if windows_build; then
+        say "building ${STM32_ENVS[*]} with Windows PlatformIO (full output: $(shown_path "$log"))"
+        in_git_bash "python -m platformio run -e ${STM32_ENVS[0]} -e ${STM32_ENVS[1]}" >"$log" 2>&1 ||
+            stm32_build_failed "the STM32 build" "$log"
+    else
+        say "building ${STM32_ENVS[*]} with this machine's PlatformIO (full output: $log)"
+        native_pio run -e "${STM32_ENVS[0]}" -e "${STM32_ENVS[1]}" >"$log" 2>&1 ||
+            stm32_build_failed "the STM32 build" "$log"
     fi
     grep -E '^slot\.bin: |  SUCCESS  ' "$log" | sed 's/^/  /'
 }
 
 do_stm32_build_faulttest() {
     local log="$WORKSPACE/stm32-build-faulttest.log"
-    say "building the test-fault slot A image ($STM32_FAULTTEST_FLAGS) into $(wslpath -w "$STM32_FAULTTEST_DIR")"
-    if ! "$GIT_BASH" -lc "cd '$(wslpath -m "$ROOT")' && PYTHONUTF8=1 PLATFORMIO_BUILD_DIR='$(wslpath -m "$STM32_FAULTTEST_DIR")' \
-        PLATFORMIO_BUILD_FLAGS='$STM32_FAULTTEST_FLAGS' python -m platformio run -e ${STM32_ENVS[1]}" >"$log" 2>&1; then
-        tail -30 "$log" >&2
-        die "the test-fault build failed; full output in $(wslpath -w "$log")"
+    mkdir -p "$WORKSPACE"
+    say "building the test-fault slot A image ($STM32_FAULTTEST_FLAGS) into $(shown_path "$STM32_FAULTTEST_DIR")"
+    if windows_build; then
+        "$GIT_BASH" -lc "cd '$(wslpath -m "$ROOT")' && PYTHONUTF8=1 PLATFORMIO_BUILD_DIR='$(wslpath -m "$STM32_FAULTTEST_DIR")' \
+            PLATFORMIO_BUILD_FLAGS='$STM32_FAULTTEST_FLAGS' python -m platformio run -e ${STM32_ENVS[1]}" >"$log" 2>&1 ||
+            stm32_build_failed "the test-fault build" "$log"
+    else
+        PLATFORMIO_BUILD_DIR="$STM32_FAULTTEST_DIR" PLATFORMIO_BUILD_FLAGS="$STM32_FAULTTEST_FLAGS" \
+            native_pio run -e "${STM32_ENVS[1]}" >"$log" 2>&1 || stm32_build_failed "the test-fault build" "$log"
     fi
     grep -E '^slot\.bin: |  SUCCESS  ' "$log" | sed 's/^/  /'
 }
@@ -562,18 +595,23 @@ do_stm32_run() {
     out="$WORKSPACE/stm32-runs/$(date +%Y%m%d-%H%M%S)"
     mkdir -p "$out"
     ln -sfn "$out" "$WORKSPACE/stm32-runs/latest"
-    say "run folder from Windows: $(wslpath -w "$out")"
+    say "run folder: $(shown_path "$out")"
     exec env RENODE="$RENODE_DIR/renode" OUT="$out" bash "$ROOT/sim-stm32/run.sh" "${args[@]}"
 }
 
 do_stm32_test() {
-    local build=1 files=() out
-    for a in "$@"; do
-        case "$a" in
+    local build=1 files=() jobs=1 out
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
         --no-build) build="" ;;
-        -*) die "unknown option for stm32 test: $a" ;;
-        *) files+=("$(realpath "$a")") ;;
+        --jobs)
+            [[ "${2:-}" =~ ^[1-9][0-9]*$ ]] || die "--jobs needs a number of Robot files to run at once"
+            jobs="$2" && shift
+            ;;
+        -*) die "unknown option for stm32 test: $1" ;;
+        *) files+=("$(realpath "$1")") ;;
         esac
+        shift
     done
     [[ ${#files[@]} -gt 0 ]] || files=("$ROOT"/sim-stm32/tests/*.robot)
     [[ -x "$RENODE_DIR/renode" && -x "$RENODE_VENV/bin/robot" ]] || do_stm32_setup
@@ -594,12 +632,12 @@ do_stm32_test() {
             bash "$ROOT/sim-stm32/run.sh" --setup-only >/dev/null
         faulttest=(--variable "SETUP_FAULTTEST:$out/faulttest/setup.resc")
     fi
-    say "results folder from Windows: $(wslpath -w "$out")"
+    say "results folder: $(shown_path "$out")"
     cd "$out"
     # No snapshot of a failed test: saving this machine failed with a serialization error (2026-12-08), which then
     # buried the real failure.
     exec env PATH="$RENODE_VENV/bin:$PATH" "$RENODE_DIR/renode-test" --variable "SETUP:$out/setup.resc" "${faulttest[@]}" \
-        --variable CREATE_SNAPSHOT_ON_FAIL:False "${files[@]}"
+        --variable CREATE_SNAPSHOT_ON_FAIL:False --jobs "$jobs" "${files[@]}"
 }
 
 do_stm32_status() {
