@@ -105,7 +105,7 @@ As of 2026-12-07.
 | T-61 | Turn silent memory and arithmetic errors into faults: MPU guards, division trap, own fault vectors | agent, owner at the machine for the bench | T-15 | built, host-tested and sim-tested (2026-12-08, L-186); bench steps open |
 | T-62 | Build the display simulator from a copy of the sources inside WSL | agent | none | done |
 | T-63 | `sim.sh shot` says it saved a file it did not write | agent | none | proposed (2026-12-08, T-62) |
-| T-66 | A new worktree's second firmware build on Windows compiles everything again | agent | none | proposed (2026-12-09) |
+| T-66 | A new worktree's second firmware build on Windows compiles everything again | agent | none | done |
 
 T-01, T-02, T-04, T-09 and T-10 touch different files and can run in parallel. T-04 to T-07
 all touch the STM32 start-up code: run them one after another.
@@ -1544,7 +1544,7 @@ T-39 builds, not through the local ff-only merge.
 - **Done when:** the module sees 0 % within a report after the stop, the stock `controller` binary is unchanged or the
   change is labelled, and the sim test checks it.
 
-### T-66 A new worktree's second firmware build on Windows compiles everything again (proposed)
+### T-66 A new worktree's second firmware build on Windows compiles everything again
 
 - **Why:** found 2026-12-09 while fixing the same thing for the display simulator (LEDGER L-189). PlatformIO deletes
   an env's build folder when the names of the source files under `src/`, `include/` and `lib/` change. In a new
@@ -1557,3 +1557,11 @@ T-39 builds, not through the local ff-only merge.
   image stays identical (hard rule 3), and the stock envs build as before.
 - **Done when:** a new worktree's second build of each fork env compiles only what changed, and the images are byte
   for byte the same as without the fix.
+- **Result (2026-12-09):** done, built on the PC (L-211); not run on the machine, as nothing in the firmware changed. The
+  second build did start over: `display-headless-n16r8` compiled 366 files, then 366 again, then 0;
+  `controller-stm32-blackpill` 314, 314, 0; the stock `controller` 294, 294. `python scripts/prepare_checkout.py`
+  (new) creates the generated files first, missing ones only, in about a second, and `scripts/sync_master.sh` runs it
+  in a session worktree (so does `scripts/build_controller_images.sh`; elsewhere by hand, AGENTS.md Commands). Then the
+  counts are 366 then 0, 314 then 0, 294 then 0, also with the three envs built in turn in one tree. `firmware.bin` and
+  `firmware.elf` of all three have the same SHA-256 as without it. Its host test: `python -m unittest discover -s
+  scripts -p "test_prepare_checkout.py"`. The hook change reaches new sessions once the main checkout has this commit.
