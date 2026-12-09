@@ -10,11 +10,12 @@
 #
 #   scripts/sim.sh setup                 one-time: Ubuntu packages and PlatformIO (safe to run again)
 #   scripts/sim.sh build                 build display-sim; rebuilds the web UI bundle first if web/ is newer
-#   scripts/sim.sh run [--headless] [--ap] [--sd] [--wait SECONDS]
+#   scripts/sim.sh run [--headless] [--ap] [--sd] [--ota-offer] [--wait SECONDS]
 #                                        build, wait for its turn, then run until stopped; web UI on
 #                                        http://127.0.0.1:8080/
 #                                        --headless: no window   --ap: start without Wi-Fi credentials (setup wizard)
 #                                        --sd: simulate an SD card (sim_data/sdcard)
+#                                        --ota-offer: the update check finds an update (nothing is downloaded)
 #                                        --wait: give up waiting after this long (default 1800; 0: don't wait)
 #   scripts/sim.sh wait [SECONDS]        return when this checkout's simulator listens (default: within 1800 s)
 #   scripts/sim.sh shot FILE [MS]        build, wait for its turn, render MS ms (default 4000) without a window, save
@@ -383,6 +384,7 @@ do_run() {
         --headless) headless=1 ;;
         --ap) args+=(--ap) ;;
         --sd) export GAGGIMATE_SIM_SD=1 ;;
+        --ota-offer) export GAGGIMATE_SIM_OTA_OFFER=1 ;;
         --wait)
             [[ "${2:-}" =~ ^[0-9]+$ ]] || die "--wait needs a number of seconds"
             max=$((10#$2)) # decimal: 08 is not octal
