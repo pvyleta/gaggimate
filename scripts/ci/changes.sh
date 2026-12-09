@@ -8,8 +8,9 @@
 set -euo pipefail
 
 # The two images (env:stm32-bootloader, env:controller-stm32-blackpill-a) by platformio.ini and its extra scripts, all of
-# lib/ because the controller's library search (chain+) may pull in any of it, then the sim and its scripts.
-STM32SIM_PATHS='^(platformio\.ini|src/controller/|src/stm32_bootloader/|lib/|ports/stm32/|scripts/auto_firmware_version\.py|scripts/stm32_[^/]*\.py|sim-stm32/|scripts/sim\.sh)'
+# lib/ because the controller's library search (chain+) may pull in any of it, gm_slot_header.py because
+# stm32_slot_image.py writes slot.bin's header with it, then the sim and its scripts.
+STM32SIM_PATHS='^(platformio\.ini|src/controller/|src/stm32_bootloader/|lib/|ports/stm32/|scripts/auto_firmware_version\.py|scripts/stm32_[^/]*\.py|scripts/gm_slot_header\.py|sim-stm32/|scripts/sim\.sh)'
 
 base=${1:-}
 code=true
