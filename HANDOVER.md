@@ -134,7 +134,7 @@ the module's TX (R-20), the sensor is 12 bar (Q-11).
 
 ## 5. What to do next
 
-T-01 to T-13, T-15 to T-20, T-22, T-25 to T-28, T-30 to T-33, T-37 and T-38 are done, T-25, T-27, T-30 and T-32 verified on the machine (T-11 skipped by the owner, T-16 closed by T-38,
+T-01 to T-13, T-15 to T-20, T-22, T-25 to T-28, T-30 to T-33 and T-38 are done, T-25, T-27, T-30 and T-32 verified on the machine (T-11 skipped by the owner, T-16 closed by T-38,
 T-14 and T-21 deferred by the owner on 2026-12-07). Take the next card from [TASKS.md](TASKS.md) and follow its
 protocol: one card per session. The owner's focus now is maintenance (2026-12-07):
 
@@ -162,8 +162,8 @@ protocol: one card per session. The owner's focus now is maintenance (2026-12-07
    (2026-12-08, L-177, dry runs only):** `scripts/release_fork.sh` publishes a release with the controller inside the
    module image (its nightly mode went with D-19); SQ-05 stage 2 followed the same day (L-179). **T-35** (L-173, STM32-PORT.md 13.18, built and host-tested) makes the module update the controller before
    it applies the startup mode, and the rejection note count every crash. The release on the machine has it, and the update
-   before Brew was seen by log on mains (L-180); the outputs over SWD and the crash-loop note are still unchecked. **T-37 (done
-   2026-12-09, L-197, host-tested and sim-tested, not on the machine)** stops the follow-up from keeping a waiting bootloader
+   before Brew was seen by log on mains (L-180); the outputs over SWD and the crash-loop note are still unchecked. **T-37 (built,
+   host-tested and sim-tested 2026-12-09, L-197; the bench check of a refused `ACTIVATE` is still due)** stops the follow-up from keeping a waiting bootloader
    in update mode: it sends `ABORT` once when the bootloader answers and holds a slot it can start, and otherwise pauses `INFO`
    for 40 s. What the owner's batch test should check is in the card.
 4. **Controller log over Wi-Fi** ([SQ-03](side-quests/SQ-03-controller-log-over-wifi.md)) works on the machine since
