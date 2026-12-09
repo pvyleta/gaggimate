@@ -234,7 +234,8 @@ firmware images and the web UI bundle are still built on Windows, through WSL in
    python3-pil rsync` and PlatformIO in a venv, `~/.venvs/pio` (unpinned; 6.2.0 is known to work). `rsync` was added
    on 2026-12-08 (T-62); Ubuntu 26.04 already ships it (3.4.1), so setups from before need nothing. It runs apt as root
    through Windows interop (`wsl.exe -u root`), so it asks for no password and an agent can run it. A plain `sudo apt`
-   in WSL does ask.
+   in WSL does ask. Since 2026-12-09 (T-85) it also puts `websocket-client==1.8.0` into that venv, for the tests that
+   `bash scripts/sim.sh test` runs; `test` installs it itself when it is missing.
 3. **BlackPill simulator:** `bash scripts/sim.sh stm32 setup` unpacks Renode 1.17.1's Linux portable build
    (checksum-pinned) to `~/.local/opt/renode_1.17.1-portable` and makes a venv for its Robot Framework tests,
    `~/.venvs/renode`. It needs no other apt packages: .NET comes bundled. The first run also downloads the STM32F40x
@@ -315,6 +316,7 @@ up and is the check the ruleset requires. Jobs a change does not need report as 
 | `stock` | `scripts/ci/compare_images.sh <base> controller`: fails if the stock controller differs, unless the label is set. |
 | `module` | Node from `.nvmrc`, then `build_webui.sh`, `build_controller_images.sh` and `display-headless-n16r8`. |
 | `native` | Every host test suite, with the OTA load test against `test/ota_common/chaos_server.py`. |
+| `sim` | Since 2026-12-09 (T-85): apt `libsdl2-dev`, `pip install websocket-client==1.8.0`, Node from `.nvmrc`, `build_webui.sh`, `display-sim`, then `scripts/sim_tests/run_suite.py` (the simulator headless, the black-box tests against it). |
 | `web` | `npm ci`, `npm run lint:check`, `node --test`, `npm run build`. |
 | `cppcheck` | `pio check` over the fork's controller-side files (`scripts/ci/cppcheck_fork.sh`). Report-only for now. |
 | `sonar` | A compile database, a build, then `SonarSource/sonarqube-scan-action` (v8.5.1, pinned by SHA). Skipped without the `SONAR_TOKEN` secret and for pull requests into other branches (the free plan analyses only `master`). |

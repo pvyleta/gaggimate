@@ -78,7 +78,13 @@ python -m platformio run -e display-headless-n16r8
 **If `test_frozen_link` fails, stop: flash nothing and tell the owner.** The merged module may no longer talk to the
 bootloader on the board. The choices are in the test's header and STM32-PORT.md 13.11. Do not just update the bytes.
 
-For a change to the display firmware or the web UI, also run the simulator (AGENTS.md, Testing).
+For a change to the display firmware or the web UI, also run the simulator (AGENTS.md, Testing). After every upstream
+merge, run its tests on the merge and on upstream's side alone; a test that fails only on the merge is a regression:
+
+```bash
+bash scripts/sim.sh test
+bash scripts/sim.sh test --upstream upstream/master
+```
 
 Then compare the stock `controller`. Both take several minutes and build only committed changes. Give each its own
 work folder, or the second removes the first one's images:
