@@ -131,28 +131,40 @@ class SetupCcacheTest(unittest.TestCase):
         self.assertIn("STORE PLATFORMIO_EXTRA_SCRIPTS=pre:" + hook, out)
         self.assertIn("Nothing to change", out)
 
+    # What Merge-ExtraScripts makes of a user's existing value (a PowerShell expression), as the entries it must give.
+    ENTRY = "pre:C:/new/pio_ccache.py"
+    MERGE_CASES = [
+        ("''", [ENTRY]),
+        ("'pre:C:/old/bin/pio_ccache.py'", [ENTRY]),
+        ("'pre:a.py, pre:C:\\old\\pio_ccache.py, post:b.py'", ["pre:a.py", ENTRY, "post:b.py"]),
+        ('"pre:a.py`r`npre:C:/old/pio_ccache.py`npost:b.py"', ["pre:a.py", ENTRY, "post:b.py"]),
+        ("'pre:a.py'", ["pre:a.py", ENTRY]),
+        ('"pre:a.py`npre:C:/new/pio_ccache.py"', ["pre:a.py", ENTRY]),
+    ]
+
+    def merged_values(self):
+        """The merged value of each case, as the list of its entries (PowerShell prints a new line as a bar)."""
+        body = "".join(
+            "(Merge-ExtraScripts %s '%s').Replace(\"`n\", '|')\n" % (expr, self.ENTRY) for expr, _ in self.MERGE_CASES
+        )
+        return [line.split("|") for line in self.run_harness(body).splitlines()]
+
     def test_merge_keeps_other_extra_scripts(self):
-        entry = "pre:C:/new/pio_ccache.py"
-        out = self.run_harness(
-            """\
-            Merge-ExtraScripts '' '%(e)s'
-            Merge-ExtraScripts 'pre:C:/old/bin/pio_ccache.py' '%(e)s'
-            Merge-ExtraScripts 'pre:a.py, pre:C:\\old\\pio_ccache.py, post:b.py' '%(e)s'
-            Merge-ExtraScripts 'pre:a.py' '%(e)s'
-            Merge-ExtraScripts 'pre:a.py, %(e)s' '%(e)s'
-            """
-            % {"e": entry}
-        )
-        self.assertEqual(
-            out.splitlines(),
-            [
-                entry,
-                entry,
-                "pre:a.py, " + entry + ", post:b.py",
-                "pre:a.py, " + entry,
-                "pre:a.py, " + entry,
-            ],
-        )
+        self.assertEqual(self.merged_values(), [entries for _, entries in self.MERGE_CASES])
+
+    def test_merged_entries_survive_platformios_own_parsing(self):
+        """PlatformIO adds the variable to a project's extra_scripts after a new line and splits at new lines only."""
+        try:
+            from platformio.project.config import ProjectConfigBase
+        except ImportError:
+            self.skipTest("platformio is not installed for this Python")
+        project = "pre:scripts/auto_firmware_version.py\npre:scripts/stm32_sources.py"
+        for entries in self.merged_values():
+            combined = project + "\n" + "\n".join(entries)
+            self.assertEqual(
+                ProjectConfigBase.parse_multi_values(combined),
+                ["pre:scripts/auto_firmware_version.py", "pre:scripts/stm32_sources.py", *entries],
+            )
 
 
 if __name__ == "__main__":

@@ -156,7 +156,9 @@ variables, for a test with `-CcacheDir <throw-away folder>`. Its tests:
      `compile_commands.json` does not change.
 3. Two user environment variables (the script sets them with
    `[Environment]::SetEnvironmentVariable(<name>, <value>, 'User')`):
-   - `PLATFORMIO_EXTRA_SCRIPTS=pre:<the copied hook, with forward slashes>`
+   - `PLATFORMIO_EXTRA_SCRIPTS=pre:<the copied hook, with forward slashes>`. If the variable already holds other
+     scripts, they stay, one entry per line: PlatformIO adds the variable to a project's own `extra_scripts` after a new
+     line and then splits at new lines only, so a comma would glue two names into one.
    - `CCACHE_DIR=%USERPROFILE%\.ccache`, outside AppData on purpose (2.8).
 4. `%CCACHE_DIR%\ccache.conf` holds `base_dir = <the folder of the main checkout, forward slashes>` and
    `hash_dir = false`. Every worktree lives inside the main checkout's folder (`.claude\worktrees\`), so they all share

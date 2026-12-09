@@ -83,16 +83,14 @@ function Get-MainCheckout([string]$RepoRoot) {
     return $RepoRoot
 }
 
-# PlatformIO splits the variable at new lines if there are any, otherwise at ", ". Ours replaces an earlier copy of
-# the hook where that stood, and goes last otherwise; other entries stay.
+# PlatformIO appends the variable to a project's own extra_scripts after a new line, then splits the whole text at new
+# lines only, so a ", " between two entries would glue them into one name. The entries are therefore always separated by
+# new lines. A value that has none is read as PlatformIO reads it alone, split at ", ". Ours replaces an earlier copy
+# of the hook where that stood, and goes last otherwise; other entries stay.
 function Merge-ExtraScripts([string]$Current, [string]$Entry) {
     if ([string]::IsNullOrWhiteSpace($Current)) { return $Entry }
-    $sep = ', '
     $items = @($Current -split ', ')
-    if ($Current.Contains("`n")) {
-        $sep = "`n"
-        $items = @($Current -split '\r?\n')
-    }
+    if ($Current.Contains("`n")) { $items = @($Current -split '\r?\n') }
     $result = @()
     $placed = $false
     foreach ($item in $items) {
@@ -106,7 +104,7 @@ function Merge-ExtraScripts([string]$Current, [string]$Entry) {
         }
     }
     if (-not $placed) { $result += $Entry }
-    return ($result -join $sep)
+    return ($result -join "`n")
 }
 
 # The new text of ccache.conf: the managed settings are set, the rest of an existing file stays as it is.
@@ -116,15 +114,15 @@ function Get-ConfText([string]$Existing, [string]$CacheDir, [string]$Hook, [stri
     $hookLine = "$HookCommentPrefix $Hook"
     if ([string]::IsNullOrEmpty($Existing)) {
         return (@(
-                "# Set up by scripts/dev/setup_ccache.ps1 (ENVIRONMENT.md section 2.7). Run it again to change this file.",
+                "# Set up by scripts/dev/setup_ccache.ps1 (ENVIRONMENT.md 2.7); run it again to change this file.",
                 "# Read by ccache through the user environment variable CCACHE_DIR=$CacheDir.",
                 '# Kept outside AppData: the Claude desktop app is a packaged app, and Windows redirects its child',
                 "# processes' writes under AppData\Local to a private copy, so a cache there would not be the same for",
                 '# every program.',
                 $hookLine,
                 '',
-                "# Hash paths under the main checkout's folder relative to the build's folder, and leave that folder out",
-                '# of the hash, so that every worktree shares the same cache entries.',
+                "# Hash paths under the main checkout's folder relative to the build's folder, and leave that",
+                '# folder out of the hash, so that every worktree shares the same cache entries.',
                 $baseLine,
                 $hashLine,
                 '') -join "`n")
@@ -227,7 +225,9 @@ function Invoke-Setup {
 
     # 3 and 4. The user environment variables.
     if ($NoEnv) {
-        Write-Step 'skip' "user environment variables (-NoEnv). They would be CCACHE_DIR=$cacheDir and PLATFORMIO_EXTRA_SCRIPTS=$hookEntry"
+        Write-Step 'skip' "user environment variables (-NoEnv); they would be:"
+        Write-Host "        CCACHE_DIR=$cacheDir"
+        Write-Host "        PLATFORMIO_EXTRA_SCRIPTS=$hookEntry"
     } else {
         $wanted = [ordered]@{
             CCACHE_DIR = $cacheDir
@@ -254,7 +254,7 @@ function Invoke-Setup {
     } elseif ($DryRun) {
         Write-Host 'Dry run: nothing was changed. Run it again without -DryRun to apply the changes above.'
     } elseif ($envChanges -gt 0) {
-        Write-Host 'Done. Restart the Claude app, VS Code and open terminals: they read environment variables only when they start.'
+        Write-Host 'Done. Restart the Claude app, VS Code and open terminals: they read environment variables at start.'
     } else {
         Write-Host 'Done.'
     }
