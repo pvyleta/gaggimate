@@ -98,7 +98,7 @@ As of 2026-12-07.
 | T-54 | Strict gates, whole-fork review and the bench (SQ-06 stage 5) | agent, owner at the machine | T-53 | open |
 | T-55 | Refuse an update while a process runs, and go to standby first (SQ-05 Q4, Q6) | agent | none | proposed (2026-12-08) |
 | T-56 | Roll back a module image that does not come up healthy (SQ-05 Q5) | agent, owner at the machine for the bench | T-34 | proposed (2026-12-08) |
-| T-57 | Why the module restarted three times after the first on-mains start of `v1.10.0-gaggifree1` | agent, owner at the machine | none | proposed (2026-12-08, L-180) |
+| T-57 | Why the module restarted three times after the first on-mains start of `v1.10.0-gaggifree1` | agent, owner at the machine | none | proposed (2026-12-08, L-180, L-212) |
 | T-58 | Triage the serious findings of the first whole-fork review | agent | none | done (2026-12-08, L-187) |
 | T-59 | Keep the PC's ccache hook in the repo, with a set-up script | agent | none | done apart from the owner's switch of the PC (2026-12-09) |
 | T-60 | Test builds as pre-releases, installed by agents over Wi-Fi; no nightly (D-19) | agent | T-34 | open (2026-12-08): code in its pull request; first install on the machine pending |
@@ -1386,20 +1386,31 @@ T-39 builds, not through the local ff-only merge.
   and applied Brew, then rebooted about 10 s after each `switching to Brew`, three times, and stayed up from the fourth boot,
   which began as the controller confirmed its trial. No core dump, and no reset reason reaches the PC over Wi-Fi. The
   BlackPill ran on, and each gap (6 to 10 s) stayed under its 20 s link-loss stop, so the safety stops were not involved.
-- **Read:** LEDGER L-180, L-171 (T-32's module was `8edc163`, never run on mains); `src/display/core/ControllerSlots.cpp`
-  (the start-up check and the T-35 hold), `StartupModeHold.h`, `src/display/core/ControllerLog.cpp`; the module's sdkconfig
-  for the core dump (`CONFIG_ESP_COREDUMP_*`) and the brownout detector.
+  **Likely again in daily use (L-212, 2026-12-09):** the machine looked dead from the phone until a power cycle, and later
+  the module was on its own access point: it had restarted, missed its 10 s window to join the home Wi-Fi, and does not
+  try again until the next restart. No reason could be read: the release has no reset-reason line, and the module keeps
+  only about 7 minutes of log, in RAM.
+- **Read:** LEDGER L-180, L-212, L-171 (T-32's module was `8edc163`, never run on mains);
+  `src/display/core/ControllerSlots.cpp` (the start-up check and the T-35 hold), `StartupModeHold.h`,
+  `src/display/core/ControllerLog.cpp`; the module's sdkconfig for the core dump (`CONFIG_ESP_COREDUMP_*`) and the
+  brownout detector.
 - **Do:**
-  1. Make the cause visible over Wi-Fi first: behind `GM_REMOTE_LOG`, the module writes its own reset reason
-     (`esp_reset_reason()`) and, after a panic, the core dump's summary to the controller log at start, like the BlackPill's
-     `[boot]` line. Check that a panic leaves a core dump that `gm.py coredump` can fetch. `remote_log.py` notices a restart
-     only when the log's start moves, so a new boot that has already logged past the reader's old offset loses its first
-     lines, this one among them: give the log a boot identity, or read it from the start again after a restart.
+  1. Make the cause visible over Wi-Fi first. **Partly done:** behind `GM_REMOTE_LOG`, the module writes its own reset
+     reason (`esp_reset_reason()`) and, after a panic, the core dump's summary to the controller log at start, like the
+     BlackPill's `[boot]` line (`ModuleResetReport.h`, `ControllerLog.cpp`;
+     [PR 8](https://github.com/pvyleta/gaggimate/pull/8), squash commit `cd20542` on `master`, built and host-tested
+     only). It is not in `v1.10.0-gaggifree1`, so the machine
+     does not have it yet. Still to do: put it on the machine in a build; check that a panic leaves a core dump that
+     `gm.py coredump` can fetch; and close the reader's gap: `remote_log.py` notices a restart only when the log's start
+     moves, so a new boot that has already logged past the reader's old offset loses its first lines, this one among them.
+     Give the log a boot identity, or read it from the start again after a restart. The line sits in the module's 32 KB
+     log in RAM, which holds about 7 minutes and is lost at a power cycle (L-212): after an incident, read it within
+     minutes and before switching off, or have `remote_log.py` running.
   2. Reproduce: a controller update with a trial, off mains with the ST-Link powering the BlackPill (L-179), or in the
      simulator (SQ-07). Then on mains if needed, with `remote_log.py` running before the power-on.
   3. Fix the cause, or record why it cannot recur.
-- **Done when:** the reset reason of a module restart reaches the PC over Wi-Fi, and the restarts are explained and either
-  fixed or shown not to recur at a later power-on on mains.
+- **Done when:** the reset reason of a module restart on the machine has been read on the PC over Wi-Fi, and the restarts
+  are explained and either fixed or shown not to recur at a later power-on on mains.
 
 ### T-58 Triage the serious findings of the first whole-fork review (done)
 
