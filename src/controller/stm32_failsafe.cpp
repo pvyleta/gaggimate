@@ -14,15 +14,17 @@
 // table, both in flash. Only once the outputs are off does it record why it stopped (T-15): the exception number, the fault
 // status registers, the stacked PC and LR (or where the stop was called), the stalled task or the overflowing task's name,
 // written into the RTC backup registers (gm_postmortem_record(), stm32_postmortem.cpp), still with no heap, no kernel and
-// interrupts masked; the next boot reports it over USB. It does not feed the watchdog: once IWatchdog runs (started in
-// setup(), stm32_task_watchdog.cpp), the chip resets within its timeout and boots with the outputs off again. Before that (a
-// fault in static constructors, or a clock that does not start) it stays stopped. The task watchdog also ends here when a
+// interrupts masked; the next boot reports it over USB. Before it reads anything it cannot trust it turns the MPU off
+// (gm_fault_traps.h), so that a stack guard cannot make the stop fault. It does not feed the watchdog: once IWatchdog runs
+// (started in setup(), stm32_task_watchdog.cpp), the chip resets within its timeout and boots with the outputs off again. Before
+// that (a fault in static constructors, or a clock that does not start) it stays stopped. The task watchdog also ends here when a
 // control task stops marking itself alive.
 #ifdef GM_PLATFORM_STM32
 
 #include <Arduino.h>
 #include <GaggiuinoV3Outputs.h>
 #include <gm_failsafe.h>
+#include <gm_fault_traps.h>
 #include <gm_postmortem.h>
 
 namespace pm = gm_postmortem;
@@ -33,8 +35,7 @@ namespace {
 // GPIOAEN. That lets a port index from the core's pin table become a register address without the core's GPIOPort_list,
 // which lives in RAM.
 constexpr uint32_t kGpioStride = GPIOB_BASE - GPIOA_BASE;
-static_assert(kGpioStride == 0x400u && GPIOC_BASE == GPIOA_BASE + 2u * kGpioStride &&
-                  GPIOH_BASE == GPIOA_BASE + 7u * kGpioStride,
+static_assert(kGpioStride == 0x400u && GPIOC_BASE == GPIOA_BASE + 2u * kGpioStride && GPIOH_BASE == GPIOA_BASE + 7u * kGpioStride,
               "GPIO port addresses are not GPIOA + index * 0x400 on this chip");
 static_assert(RCC_AHB1ENR_GPIOCEN == (RCC_AHB1ENR_GPIOAEN << 2) && RCC_AHB1ENR_GPIOHEN == (RCC_AHB1ENR_GPIOAEN << 7),
               "GPIO clock enables are not consecutive bits on this chip");
@@ -101,6 +102,7 @@ extern volatile uint8_t gm_stalled_task; // stm32_task_watchdog.cpp
 extern "C" [[noreturn]] __attribute__((noinline)) void gm_failsafe_stop(uint32_t reason) {
     __disable_irq(); // nothing may run after this: the zero-cross interrupt would switch the pump back on
     driveOutputsOff();
+    gm_fault_traps_stop();
     gm_fault_reason = reason;
     // T-15, only now that the outputs are off: what the next boot reports.
     pm::Stop stop = baseStop(reason);
@@ -117,15 +119,30 @@ namespace {
 [[noreturn]] __attribute__((noinline)) void stopFromException(uint32_t reason, uintptr_t frame, uint32_t excReturn) {
     __disable_irq();
     driveOutputsOff();
+    gm_fault_traps_stop();
     gm_fault_reason = reason;
     // T-15, only now that the outputs are off. The frame is read only if it lies in RAM: a stack pointer that a fault damaged
-    // must not fault again here.
+    // must not fault again here. If the exception could not push its frame (a stack guard), what lies there is no PC or LR.
     pm::Stop stop = baseStop(reason);
     stop.detail = excReturn;
-    if (pm::frameReadable(frame, ramLow(), ramHigh())) {
+    if (pm::frameStacked(stop.cfsr) && pm::frameReadable(frame, ramLow(), ramHigh())) {
         const volatile uint32_t *stacked = reinterpret_cast<const volatile uint32_t *>(frame);
         stop.lr = stacked[pm::FRAME_LR];
         stop.pc = stacked[pm::FRAME_PC];
+    }
+    // A stack guard names the stack that overflowed: the running task's (its name is read only if it lies in RAM) or the main
+    // stack, "msp".
+    const char *task = nullptr;
+    switch (gm_fault_traps_guard(stop.cfsr, stop.mmfar, &task)) {
+    case gm_fault_traps::Guard::TASK:
+        if (pm::within(reinterpret_cast<uintptr_t>(task), 8, ramLow(), ramHigh()))
+            pm::packName(task, stop.name0, stop.name1);
+        break;
+    case gm_fault_traps::Guard::MAIN:
+        pm::packName("msp", stop.name0, stop.name1);
+        break;
+    case gm_fault_traps::Guard::NONE:
+        break;
     }
     recordAndSpin(stop);
 }
@@ -215,6 +232,7 @@ GM_UNUSED_VECTOR(SPI5_IRQHandler)
 extern "C" void vApplicationStackOverflowHook(TaskHandle_t, char *name) {
     __disable_irq();
     driveOutputsOff();
+    gm_fault_traps_stop();
     gm_fault_reason = GM_FAULT_STACK_OVERFLOW;
     pm::Stop stop = baseStop(GM_FAULT_STACK_OVERFLOW);
     stop.pc = returnAddress(__builtin_return_address(0));
