@@ -53,7 +53,10 @@
 #                                        build, then run the Robot tests in sim-stm32/tests/ (default: all) with
 #                                        renode-test; exits non-zero if one fails. Also builds a test-fault slot A image
 #                                        into .pio/build-faulttest for fault_traps.robot. --jobs: run N Robot files at
-#                                        once, each in its own Renode (default 1)
+#                                        once, each in its own Renode (default 1). While it runs it prints a line
+#                                        every GM_STM32_HEARTBEAT seconds (default 60): the Robot files running, their CPU
+#                                        time and the newest output. With GM_STM32_TEST_LIMIT=SECONDS it stops the tests
+#                                        after that long, names the files still running and exits 124 (T-97)
 #   scripts/sim.sh stm32 status          show whether a BlackPill sim runs, and from which checkout
 #   scripts/sim.sh stm32 stop            stop it, whichever checkout started it
 set -euo pipefail
@@ -732,8 +735,10 @@ do_stm32_test() {
     [[ ${#files[@]} -gt 0 ]] || files=("$ROOT"/sim-stm32/tests/*.robot)
     [[ -x "$RENODE_DIR/renode" && -x "$RENODE_VENV/bin/robot" ]] || do_stm32_setup
     if [[ -n "$build" ]]; then
+        say "$(date +%T) building the BlackPill images"
         do_stm32_build
         do_stm32_build_faulttest
+        say "$(date +%T) build done"
     fi
     out="$WORKSPACE/stm32-tests/$(date +%Y%m%d-%H%M%S)"
     mkdir -p "$out"
@@ -752,8 +757,44 @@ do_stm32_test() {
     cd "$out"
     # No snapshot of a failed test: saving the simulated machine can fail with a serialization error, which then buries
     # the real failure.
-    exec env PATH="$RENODE_VENV/bin:$PATH" "$RENODE_DIR/renode-test" --variable "SETUP:$out/setup.resc" "${faulttest[@]}" \
-        --variable CREATE_SNAPSHOT_ON_FAIL:False --jobs "$jobs" "${files[@]}"
+    # Own process group (setsid), so that a stuck run can be stopped with all its Renode children. The wait loop prints a
+    # heartbeat: a test that hangs shows as a heartbeat whose figures stop moving, with the files it runs named (T-97).
+    local interval="${GM_STM32_HEARTBEAT:-60}" limit="${GM_STM32_TEST_LIMIT:-0}" started=$SECONDS next pid status=0
+    [[ "$interval" =~ ^[1-9][0-9]*$ && "$limit" =~ ^[0-9]+$ ]] || die "GM_STM32_HEARTBEAT and GM_STM32_TEST_LIMIT are whole seconds"
+    say "$(date +%T) running ${#files[@]} Robot file(s), $jobs at once"
+    env PATH="$RENODE_VENV/bin:$PATH" setsid "$RENODE_DIR/renode-test" --variable "SETUP:$out/setup.resc" "${faulttest[@]}" \
+        --variable CREATE_SNAPSHOT_ON_FAIL:False --jobs "$jobs" "${files[@]}" &
+    pid=$!
+    trap 'kill -TERM -- -"$pid" 2>/dev/null || true' INT TERM
+    next=$interval
+    while kill -0 "$pid" 2>/dev/null; do
+        sleep 1
+        ((SECONDS - started >= next)) || continue
+        stm32_test_progress "$out" "$((SECONDS - started))"
+        next=$((next + interval))
+        if ((limit > 0 && SECONDS - started >= limit)); then
+            say "no result after $limit s: stopping the tests (GM_STM32_TEST_LIMIT)"
+            kill -TERM -- -"$pid" 2>/dev/null || true
+            sleep 10
+            kill -KILL -- -"$pid" 2>/dev/null || true
+            wait "$pid" 2>/dev/null || true
+            exit 124
+        fi
+    done
+    wait "$pid" || status=$?
+    say "$(date +%T) the tests ended after $((SECONDS - started)) s with status $status"
+    exit "$status"
+}
+
+# One heartbeat line of a test run: the Robot files that run (with the CPU time of each process) and how long ago the
+# results folder $1 last changed. $2: seconds since the start.
+stm32_test_progress() {
+    local running newest age
+    running=$(ps -eo time=,args= | awk '/\.robot/ && !/awk/ { if (match($0, /[^ \/]+\.robot/)) print $1 " " substr($0, RSTART, RLENGTH) }' |
+        sort -u | tr '\n' ';')
+    newest=$(find "$1" -type f -printf '%T@ %P\n' 2>/dev/null | sort -n | tail -n 1)
+    age=$(($(date +%s) - ${newest%%.*}))
+    say "$(date +%T) $2 s: running (CPU time, file): ${running:-none}; newest output ${newest#* } ${age} s ago"
 }
 
 do_stm32_status() {
