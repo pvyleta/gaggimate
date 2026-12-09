@@ -336,7 +336,10 @@ enforces which pull request uses which: agents use `--squash` for everything els
 
 - **`.claude/settings.json`** (in the repo): the SessionStart hook runs `scripts/sync_master.sh`, which fast-forwards
   the main checkout and the new session worktree to `origin/master`. The desktop app takes the hook from the main
-  checkout and passes the worktree's path in the hook's input.
+  checkout and passes the worktree's path in the hook's input. Since T-66 (2026-12-09) the script then runs
+  `scripts/prepare_checkout.py` in the session worktree (the `python` on the hook's PATH, 60 s limit, a failure only
+  prints a line): it creates the generated source files that a first build would, so that PlatformIO does not wipe
+  `.pio/build` at the second build. Nothing to install.
 - **`.claude/settings.local.json`** in the main checkout (excluded from git) turns off the connectors, plugins and skills
   this project does not need. A tool missing in a session is probably off there. A worktree session cannot edit the
   file.
