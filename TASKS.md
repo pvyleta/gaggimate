@@ -103,7 +103,8 @@ As of 2026-12-07.
 | T-59 | Keep the PC's ccache hook in the repo, with a set-up script | agent | none | proposed (2026-12-08) |
 | T-60 | Test builds as pre-releases, installed by agents over Wi-Fi; no nightly (D-19) | agent | T-34 | open (2026-12-08): code in its pull request; first install on the machine pending |
 | T-61 | Turn silent memory and arithmetic errors into faults: MPU guards, division trap, own fault vectors | agent, owner at the machine for the bench | T-15 | built, host-tested and sim-tested (2026-12-08, L-186); bench steps open |
-| T-62 | Build the display simulator from a copy of the sources inside WSL | agent | none | proposed (2026-12-08) |
+| T-62 | Build the display simulator from a copy of the sources inside WSL | agent | none | done |
+| T-63 | `sim.sh shot` says it saved a file it did not write | agent | none | proposed (2026-12-08, T-62) |
 | T-66 | A new worktree's second firmware build on Windows compiles everything again | agent | none | proposed (2026-12-09) |
 | T-68 | `gm.py update` must not turn Brew back on after someone chose Standby | agent | T-60 | done (2026-12-09); not run on the machine |
 
@@ -1490,7 +1491,7 @@ T-39 builds, not through the local ff-only merge.
   4. **Under load, later.** The first brew and steam with this build, on mains with the PLAN section 3 set-up, with
      `remote_log.py` running: no stop, and the `stk` maxima after those paths (T-14 sizes the stacks from them).
 
-### T-62 Build the display simulator from a copy of the sources inside WSL (proposed)
+### T-62 Build the display simulator from a copy of the sources inside WSL
 
 - **Why:** `scripts/sim.sh` compiles the sources straight from the Windows disk (`/mnt/c`), which WSL reads slowly and
   warns about in a Windows notification ("Performance Tip"). Measured 2026-12-08 on the busy PC: reading the 387 C and
@@ -1500,6 +1501,49 @@ T-39 builds, not through the local ff-only merge.
   `~/.cache/gm-sim/<checkout>/` up to date before each build (`rsync`), keeping `sim_data/` in the checkout and `status`
   and `stop` working. Do not move the repository: the Windows builds and flashing need it where it is.
 - **Done when:** the timings are written down, and either the faster build is in or the card says why not.
+- **Result (2026-12-08):** done, sim-tested (L-192). `sim.sh` keeps a copy of the checkout in
+  `~/.cache/gm-sim/<checkout>/tree/` and brings it up to date with `rsync --delete` before every display-sim build;
+  `sim_data/`, `status`, `stop`, `wait` and `shot` work as before, since the simulator still runs in the checkout. A
+  build with no change took 4.9 s instead of 8.4 s, one changed file 5.7 s instead of 9.7 s, and a clean build 23-29 s
+  instead of 27-35 s (medians, copying included). The PC was never idle that evening (load 2 to 14 on 16 threads), so
+  the runs alternated between the two ways. Compiler messages name the checkout's files, not the copy's.
+
+### T-63 `sim.sh shot` says it saved a file it did not write (proposed)
+
+- **Why:** found in T-62. `bash scripts/sim.sh shot /c/Users/.../x.png` from Git Bash printed "screenshot saved" after
+  Python failed with `FileNotFoundError`: WSL has no `/c/...` path, and the `&&` list that converts the image does not
+  stop the script under `set -e`. A relative path (`sim_data/x.png`) works.
+- **Do:** fail when the conversion fails, and turn a Git Bash or Windows path into a WSL one (`wslpath`) before the
+  hand-over to WSL, or say in the usage that the path is relative to the checkout.
+- **Done when:** a bad path makes `shot` exit non-zero with a clear message, and an absolute Git Bash path works or is
+  refused up front.
+
+### T-64 BlackPill sim: see every Renode that runs, and Renode's own errors (proposed)
+
+- **Why:** found 2026-12-08 in SQ-07 stage 4c (L-193). `scripts/sim.sh stm32 status` matches only the Renode that
+  `stm32 run` starts, so a `stm32 test` run (Renode under `renode-test`) or a Renode started by hand from another session
+  is not listed, and "one sim at a time" cannot be checked. And a C# model that does not compile, or any other error in
+  a Renode script, makes Renode wait without a word until the time limit: the error never reaches `renode-console.txt`
+  or the Robot output.
+- **Do:** make `stm32 status` (and the check in `stm32 run` and `stm32 test`) list every Renode process in WSL, with the
+  checkout or script it runs. Make a failed model compile or script error visible: for example, `run.sh` compiles the
+  models once through Renode's compiler from a Python file and prints its errors before it starts the machine.
+- **Done when:** a running `stm32 test` shows in `stm32 status`, and a model with a syntax error fails `stm32 run` and
+  `stm32 test` at once with the compiler's message.
+
+### T-65 The controller reports its heater at the last PID output after a stop (proposed)
+
+- **Why:** found 2026-12-08 in SQ-07 stage 4c (L-193). After the link-loss stop the plant saw the heater pin go low,
+  but the controller kept reporting `heater 100 %` to the module in every sensor message. `Heater::getDutyCycle()`
+  returns the last PID output, and `Heater::stop()` and the `setpoint <= 0` branch of `Heater::loop()` switch the pin
+  off without resetting it. The module, its web UI and the shot history then show a heater that is off as fully on.
+  Upstream code (`lib/GaggiMateController/src/peripherals/Heater.cpp`, `Heater.h`).
+- **Do:** report 0 while the heater is not autotuning and either is stopped or has no setpoint (for example, reset
+  `output` when the loop takes the off branch); keep reporting the autotune output while `autotuning` is set, which runs
+  with any setpoint. Put it behind the fork's flags or offer it upstream, per hard rule 3. Add a host test, and check it in the sim:
+  `plant.robot`'s link-loss test can then require the module to see `heater 0 %` after the stop.
+- **Done when:** the module sees 0 % within a report after the stop, the stock `controller` binary is unchanged or the
+  change is labelled, and the sim test checks it.
 
 ### T-66 A new worktree's second firmware build on Windows compiles everything again (proposed)
 
