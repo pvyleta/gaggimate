@@ -106,6 +106,7 @@ As of 2026-12-07.
 | T-62 | Build the display simulator from a copy of the sources inside WSL | agent | none | done |
 | T-63 | `sim.sh shot` says it saved a file it did not write | agent | none | proposed (2026-12-08, T-62) |
 | T-66 | A new worktree's second firmware build on Windows compiles everything again | agent | none | proposed (2026-12-09) |
+| T-75 | Simulate the whole machine, including a controller update through the module (SQ-07 stage 5) | agent | SQ-07 stage 4 | shelved (2026-12-09, owner) |
 
 T-01, T-02, T-04, T-09 and T-10 touch different files and can run in parallel. T-04 to T-07
 all touch the STM32 start-up code: run them one after another.
@@ -1557,3 +1558,25 @@ T-39 builds, not through the local ff-only merge.
   image stays identical (hard rule 3), and the stock envs build as before.
 - **Done when:** a new worktree's second build of each fork env compiles only what changed, and the images are byte
   for byte the same as without the fix.
+
+### T-75 Simulate the whole machine, including a controller update through the module (shelved)
+
+- **Shelved** 2026-12-09 by the owner, once SQ-07 stage 4 had the BlackPill running in Renode on the PC. To revive it:
+  set the status to `proposed`, answer SQ-07's open question Q3 (should it also cover the module's own update over
+  Wi-Fi, SQ-05?), and split this card into one card per session below, since each one changes a firmware build
+  (side-quest rule 4).
+- **Why:** stage 4 simulates the BlackPill alone, with a Python stand-in for the module on J1
+  (`sim-stm32/tests/module.py`). The module's real firmware runs only in `display-sim`, against a mock controller above
+  the transport. So a controller update through the module (SQ-02), the J1 link itself and the controller log over
+  Wi-Fi can still be checked only on the machine.
+- **Do:** stage 5 of [side-quests/SQ-07-simulate-the-machine.md](side-quests/SQ-07-simulate-the-machine.md), in four
+  sessions:
+  - 5a: a `display-sim` variant (flag `GM_SIM_J1` beside `GAGGIMATE_SIM`) that builds the real J1 client and transport
+    on a host socket to Renode's USART2 (1.5 to 2 agent days).
+  - 5b: `GM_CONTROLLER_SLOTS` and `GM_REMOTE_LOG` in that variant, with the slot images embedded for the host (1).
+  - 5c: the scenarios as Robot tests: a brew; a link drop; the controller log and console over the sim's web server; a
+    controller update through the module; an update cut off part way (socket closed, a reset during an erase, a corrupt
+    chunk); a revert after three failed trials of a slot image that stalls (2 to 3).
+  - 5d: one command for the whole machine, and the docs (0.5).
+- **Done when:** each scenario runs on the PC from one command, as a Robot test where possible, and AGENTS.md (Testing)
+  says which claims such a run supports. The stock envs build as before.
