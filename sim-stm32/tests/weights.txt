@@ -2,26 +2,27 @@
 # of the CI job `stm32-sim` (T-98) and to start the longest first. It only balances the work: a file that is missing here
 # still runs, with a default weight, and a stale number costs time, not coverage.
 #
-# Measured on 2026-12-09 on a CI runner (4 vCPUs, four files at once; run 48380994933). Refresh them when a file's tests
-# change much: each `Running suite ... tests/<file>.robot` line of the job log and the `Suite ... finished` line after it
-# give the file's time.
-fault_traps   200
-no_trap       190
+# Measured on 2026-12-10 on CI runners (4 vCPUs, four files at once; run 48429702919, the two shards of pull request 228,
+# after #223 split the long files). Refresh them when a file's tests change much: each `Running suite ... tests/<file>.robot`
+# line of the job log and the `Suite ... finished` line after it give the file's time.
+fault_traps   294
+runaway       280
+pressure      264
+no_trap       240
+zero_cross    213
+plant         204
+safety        191
+refusals      187
+heater_rise   140
+clocks        120
 followup_info 100
-plant         110
-runaway       130
-safety         80
-followup       75
-pressure      158
-zero_cross    150
-heater_rise   126
-refusals      109
-clocks         82
-boot           70
-flash          49
-reset_flags    16
-dma            11
+followup       97
+boot           84
+flash          57
+reset_flags    19
+dma            16
 models         11
-# Only the slow tests (boiler_hold, about 300 s): pull requests skip them, so they weigh what an empty file costs, and
-# the nightly run, which nobody waits for, carries them unbalanced.
+# Only the slow tests (boiler_hold, about 380 s on the owner's PC with eight files at once, not yet weighed in CI): pull
+# requests skip them, so they weigh what an empty file costs, and the nightly run, which nobody waits for, carries them
+# unbalanced.
 boiler_hold     5

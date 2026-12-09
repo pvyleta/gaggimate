@@ -196,7 +196,7 @@ for one only for what the PC cannot reach (SQ-07).
   heat-up and hold, `boiler_hold.robot`), and so does CI's `stm32-sim` job, which runs the rest whenever a
   controller-side path changes, in two shards on two runners (`scripts/ci/shard_robot.py`), and `ci-gate` fails with
   it. `--slow` adds them; `fork-sim-nightly.yml` runs them on master every night that the sim's sources changed, and
-  before a release (docs/fork/RELEASES.md). On the owner's PC `--jobs 8` runs the default set in about 7 minutes. Run
+  before a release (docs/fork/RELEASES.md). On the owner's PC `--jobs 8` runs the default set in about 6.5 minutes. Run
   the suite you touch on the PC before you push, with `--slow` when you change heater or temperature control.
 - **A sim run is enough** for a change to the display firmware's logic or the web UI that the sim builds and that
   touches nothing in the next item. Report it as "sim-tested" and do not ask for a machine test.

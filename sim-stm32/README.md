@@ -82,7 +82,8 @@ microseconds. The application in normal running makes about 276,000 of them per 
 re-arms, its I2C transfers, task switches), which alone takes about a second of wall time per virtual second; the
 bootloader's update mode polls SysTick, the DMA counter and the watchdog about 1.1 million times per virtual second, so
 it runs slower than real time even at 25 MHz. The idle task spins through 92 % of the instructions, but an image whose
-idle task sleeps (WFI) was no faster once the ADC ran. So the tests:
+idle task sleeps (WFI) was no faster once the ADC ran. So the tests (on 2026-12-10, `--jobs 8` on the owner's PC, the
+same images back to back: 383 s for the default run against 509 s for master's tests before these changes):
 
 - let the emulation run ahead of real time (`Load The Machine` in `common.resource`): by default Renode holds virtual
   time back to real time whenever the PC could go faster, as in the bootloader and the controller's first seconds;
