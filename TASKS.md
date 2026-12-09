@@ -1451,8 +1451,9 @@ T-39 builds, not through the local ff-only merge.
     - Real, fixed in part (PR 27): `--nightly --draft` no longer deletes the public nightly. The rest, keeping the old
       nightly until a new one is uploaded, went away with T-60 ([PR 21](https://github.com/pvyleta/gaggimate/pull/21)), which removed the nightly mode (D-19).
       Serialising publishers is not needed: the owner is the only one, and upstream's publishing workflows are off.
-    - Wrong, CI jobs that only report: `format`, `doc-refs` and `cppcheck` report only until T-41 and T-42 clear their
-      baselines, and T-54 makes every check blocking. That is SQ-06's plan, not an oversight.
+    - Wrong, CI jobs that only report: `format` and `cppcheck` report only until T-42 clears their baselines, and T-54
+      makes every check blocking. That is SQ-06's plan, not an oversight. `doc-refs`, which the review also named, has
+      blocked `ci-gate` since D-18: an undefined ID fails it.
 
 ### T-59 Keep the PC's ccache hook in the repo, with a set-up script (proposed)
 
