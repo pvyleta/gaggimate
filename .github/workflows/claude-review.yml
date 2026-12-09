@@ -1,7 +1,7 @@
 # The review that the merge gate requires of every pull request into master (LEDGER D-21). It replaced CodeRabbit.
 #
 # Claude Code reads the change on the owner's subscription (secret CLAUDE_CODE_OAUTH_TOKEN) with read-only tools and
-# returns its findings in the shape of .github/claude-review/schema.json. scripts/ci/claude_review.py then posts them as
+# returns its findings in the shape of ANSWER_SCHEMA in scripts/ci/claude_review.py, which then posts them as
 # one review, as github-actions[bot]: it approves when no finding blocks, and requests changes otherwise. The check
 # `claude-review` and that approval are what the ruleset requires; the rules Claude follows are in
 # .github/claude-review/rules.md.

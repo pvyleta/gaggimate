@@ -8,8 +8,8 @@
 Claude only reads and returns findings. This script decides the verdict: it approves when no finding is blocking and
 no earlier blocking finding is still open, and requests changes otherwise. It never approves a pull request that
 changes the review itself (SELF_PATHS): the owner merges those. Claude's rules are in .github/claude-review/rules.md;
-the shape of its answer is .github/claude-review/schema.json. In CI this file and those two come from the base branch,
-so a pull request is judged by the review already merged.
+the shape of its answer is ANSWER_SCHEMA below. In CI this file and the rules come from the base branch, so a pull
+request is judged by the review already merged.
 
 Exit status of local: 0 the review ran, 2 wrong use, 3 skipped, anything else the claude CLI's own failure.
 """
@@ -29,7 +29,65 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 RULES = ROOT / ".github" / "claude-review" / "rules.md"
-SCHEMA = ROOT / ".github" / "claude-review" / "schema.json"
+
+# The shape of Claude's answer (claude --json-schema). It lives here, not in a file, so that no file's content reaches
+# the claude CLI's arguments.
+_FINDING = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["path", "line", "severity", "category", "title", "body"],
+    "properties": {
+        "path": {"type": "string", "description": "Repository-relative path of the file, as in the diff."},
+        "line": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Line number in the file as the change leaves it (the right side of the diff).",
+        },
+        "severity": {"type": "string", "enum": ["blocking", "minor", "nit"]},
+        "category": {
+            "type": "string",
+            "enum": ["correctness", "safety", "security", "docs", "tests", "maintainability"],
+        },
+        "title": {"type": "string", "description": "One sentence that states the defect."},
+        "body": {
+            "type": "string",
+            "description": "Markdown: the concrete failure (input or state, then the wrong result) and the fix you "
+            "suggest.",
+        },
+    },
+}
+_STILL_OPEN = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["comment_id", "reason"],
+    "properties": {
+        "comment_id": {"type": "integer", "description": "The comment id shown for it in threads.md."},
+        "reason": {"type": "string", "description": "Why it still applies, in one or two sentences."},
+    },
+}
+ANSWER_SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["summary", "findings", "still_open"],
+    "properties": {
+        "summary": {
+            "type": "string",
+            "description": "Two to six sentences for the author: what the change does, how you checked it, and what "
+            "blocks it if anything does.",
+        },
+        "findings": {
+            "type": "array",
+            "maxItems": 25,
+            "description": "New findings of this review, most severe first. Empty when there are none.",
+            "items": _FINDING,
+        },
+        "still_open": {
+            "type": "array",
+            "description": "Your own earlier blocking findings that the code still has and no reply settled.",
+            "items": _STILL_OPEN,
+        },
+    },
+}
 
 # The review is posted with the workflow's token, so it comes from this account. REST calls it "github-actions[bot]",
 # GraphQL "github-actions".
@@ -390,10 +448,10 @@ def write_output(**values: str) -> None:
 
 
 def compact_schema() -> str:
-    schema = json.dumps(json.loads(SCHEMA.read_text(encoding="utf-8")), separators=(",", ":"))
+    schema = json.dumps(ANSWER_SCHEMA, separators=(",", ":"))
     # The workflow passes it inside single quotes in claude_args.
     if "'" in schema or "\n" in schema:
-        raise ValueError("schema.json must not contain a single quote")
+        raise ValueError("ANSWER_SCHEMA must not contain a single quote")
     return schema
 
 
@@ -707,10 +765,13 @@ def cmd_local(args) -> int:
         )
         model = MODEL_STRICT if strict else MODEL_DEFAULT
         print(f"local_review: {len(kept)} files, STRICT: {', '.join(strict) or 'none'}, model {model}", file=sys.stderr)
-        cmd = [claude, "-p", task, "--model", model, "--output-format", "json", "--json-schema", compact_schema()]
+        # The task goes in on stdin, not as an argument.
+        cmd = [claude, "-p", "--model", model, "--output-format", "json", "--json-schema", compact_schema()]
         cmd += ["--permission-mode", "dontAsk", "--allowedTools", ALLOWED_TOOLS, "--disallowedTools", DENIED_TOOLS]
         cmd += ["--add-dir", str(review_dir), "--max-turns", MAX_TURNS]
-        r = subprocess.run(cmd, cwd=ROOT, env=claude_env(), capture_output=True, text=True, encoding="utf-8")
+        r = subprocess.run(
+            cmd, input=task, cwd=ROOT, env=claude_env(), capture_output=True, text=True, encoding="utf-8"
+        )
     if r.returncode:
         print(r.stdout[-4000:], r.stderr[-4000:], sep="\n", file=sys.stderr)
         return r.returncode
