@@ -83,3 +83,30 @@ env sets, turns the check on.
 
 **To revive.** Add `-DGM_HEATER_RISE_TRIP` to `controller-stm32-blackpill`, take the `Skip` out of `heater_rise.robot` and delete its first test (it asserts the off state), do
 [T-93](tasks/T-93.md) (tune the limits on a cold boiler, per machine) and T-77's bench, and set both cards back to `open`.
+
+## 5. Steam refill from an energy budget (SQ-01)
+
+Parked on 2026-12-09 by the owner, after the stage 0 recording attempt caught no steam. **Idea.** Estimate the water the
+boiler loses as steam from the temperature, the pressure and the heater duty, and refill to match, instead of today's fixed
+pump assist. **Why parked.** The owner is leaving it for now; it is an improvement, not part of the drop-in swap.
+Stages 0 and 1 are tools only, and nothing of them has met real data.
+
+**Where.** Branch `sq-01-steam-refill` on `origin` (commit `61429b5`, based on 2026-12-07; no pull request). On that
+branch: the recorder, the check, the budget fit, a simulator and its test, the pump-check profile and the run sheet, in
+`side-quests/SQ-01/`, and a longer version of the card. How to pick it up again:
+[SQ-01/HANDOVER.md](side-quests/SQ-01/HANDOVER.md). The card is
+[SQ-01](side-quests/SQ-01-steam-refill-estimate.md).
+
+## 6. Native MCP server on the module (SQ-04, T-29)
+
+Parked on 2026-12-09 by the owner. **Idea.** `POST /mcp` on the display firmware, so an AI assistant can read the machine's
+status, profiles and recent shots without a companion server: MCP revision `2026-07-28`, four read-only tools, behind
+`GM_MCP_SERVER`. **Why parked.** The owner is leaving it for now; it is not part of the drop-in swap, and it has never been
+tried on the module or with an MCP client.
+
+**Where.** Branch `sq-04-native-mcp` on `origin` (commit `0cc6cd2`, based on `6d90292` of 2026-12-07; no pull request).
+On that branch: the plugin in `src/display/plugins/mcp/`, 26 host tests, `docs/mcp-api.md`, the card, the adversarial
+review's brief and result, and the review fixes (findings 1 to 4). Its IDs `L-169` and `R-24` clash with entries on
+`master`: rename them when it is merged. How to pick it up again:
+[SQ-04/HANDOVER.md](side-quests/SQ-04/HANDOVER.md). The cards are
+[SQ-04](side-quests/SQ-04-native-mcp-server.md) and [T-29](tasks/T-29.md).

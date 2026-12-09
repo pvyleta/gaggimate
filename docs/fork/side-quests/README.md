@@ -15,9 +15,10 @@ How they differ from the other lists:
 
 | ID | Title | Status | Next stage | Owner at the machine |
 |---|---|---|---|---|
-| [SQ-01](SQ-01-steam-refill-estimate.md) | Steam refill from an energy budget | idea | Stage 0: record a steam session | yes |
+| [SQ-01](SQ-01-steam-refill-estimate.md) | Steam refill from an energy budget | parked | Stage 0 tools are on branch `sq-01-steam-refill`; the recording is not made. See [SQ-01/HANDOVER.md](SQ-01/HANDOVER.md) | yes |
 | [SQ-02](SQ-02-blackpill-update-through-module.md) | Update the BlackPill through the module | done | Stage 3 benched 2026-12-08 (T-32, L-171): the module updates the BlackPill at start | stages 1 and 3 |
 | [SQ-03](SQ-03-controller-log-over-wifi.md) | Controller log and console over Wi-Fi | in progress | Stage 2: bench (flash both boards, read the log over Wi-Fi) | stage 2 |
+| [SQ-04](SQ-04-native-mcp-server.md) | Native MCP server on the module | parked | Stage 1 is written on branch `sq-04-native-mcp` and never flashed; stage 2 is the curl check and a client on the module. See [SQ-04/HANDOVER.md](SQ-04/HANDOVER.md) | stage 2 only |
 | [SQ-05](SQ-05-module-update-over-wifi.md) | Update the module over Wi-Fi | in progress | Stage 3: the module's first update on mains (needs the next release) and the docs. Both boards run `v1.10.0-gaggifree1` since 2026-12-08 (L-179, L-180); module restarts after that power-on: T-57 | stages 2 and 3 |
 | [SQ-06](SQ-06-upstream-grade-code.md) | Code at upstream's bar, through an agentic PR pipeline | in progress | Stages 0 and 1 so far: T-38, T-39, T-40 done. Next: T-41 (comments) | stage 5 (T-54) |
 | [SQ-07](SQ-07-simulate-the-machine.md) | Simulate the machine on the PC | parked | Stages 1 to 4 done (4d, the safety tests, 2026-12-09, L-T86-1); stage 5 shelved by the owner (T-75) | no |

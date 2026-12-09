@@ -2,10 +2,12 @@
 
 | | |
 |---|---|
-| Status | idea |
+| Status | parked |
 | Opened | 2026-12-07 |
 | Owner at the machine | stages 0 and 3 |
 | Touches | stage 0 and 1: tools only. Stages 2 and 3: display firmware (`display-headless-n16r8`), behind a build flag |
+
+**Parked 2026-12-09 by the owner.** Stages 0 and 1 exist as tools on the branch `sq-01-steam-refill` of `origin` (commit `61429b5`, based on 2026-12-07, with a longer version of this card); the stage 0 recording on the machine has not been made. Nothing of it is on `master` except this card. How to pick it up again: [SQ-01/HANDOVER.md](SQ-01/HANDOVER.md).
 
 ## 1. The question
 
@@ -246,3 +248,8 @@ thermocouple is mounted (Q3). UNVERIFIED on this machine.
 
 - 2026-12-07: Opened from a question in a session. The facts in section 2 come from the code,
   the machine's own API and Gaggiuino's source on that day. Nothing has run yet.
+- 2026-12-07 and 2026-12-08 (branch `sq-01-steam-refill`): stage 0 prepared (recorder, check, run sheet), then the stage 1 fit,
+  a simulator and its test, the pump check (Q6) and the recovery wait after each jug run, all tested on simulated boilers
+  only.
+- 2026-12-09: the owner started the stage 0 recording at 18:39. It ran two hours with no steam and no jug run, and its link to
+  the module dropped nine times, so stage 0 is not done. The owner parked the side quest the same evening.
