@@ -25,7 +25,7 @@ if [[ -n "$base" ]] && git rev-parse --verify --quiet "${base}^{commit}" >/dev/n
     if grep -q '^web/' <<<"$files"; then web=true; fi
     not_md=$(grep -v '\.md$' <<<"$files" || true)
     if grep -qE "$STM32SIM_PATHS" <<<"$not_md"; then stm32sim=true; fi
-    if grep -qE '^(\.github/workflows/fork-ci\.yml|\.github/actions/fork-|scripts/ci/)' <<<"$files"; then
+    if grep -qE '^(\.github/workflows/fork-|\.github/actions/fork-|scripts/ci/)' <<<"$files"; then
         code=true
         web=true
         stm32sim=true

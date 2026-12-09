@@ -257,7 +257,7 @@ jobs:
         with:
           persist-credentials: false
       # The tests tagged slow run in fork-sim-nightly.yml instead (sim-stm32/README.md).
-      - uses: ./.github/actions/stm32-sim-shard
+      - uses: ./.github/actions/fork-stm32-sim-shard
         with:
           shard: ${{ matrix.shard }}
           shards: ${{ env.SHARDS }}

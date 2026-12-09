@@ -32,7 +32,7 @@ bash scripts/sim.sh stm32 run            # the same, until Ctrl+C or: bash scrip
 bash scripts/sim.sh stm32 run --for 180 --heat 93   # with the module stand-in on J1: the boiler heats to 93 C and holds
 bash scripts/sim.sh stm32 test --jobs 8  # every Robot suite in tests/ (renode-test), 8 at once; non-zero exit if one fails
 bash scripts/sim.sh stm32 test --slow --jobs 8   # the same with the slow tests (below), as the nightly CI run does
-bash scripts/sim.sh stm32 test sim-stm32/tests/flash.robot   # one suite
+bash scripts/sim.sh stm32 test sim-stm32/tests/flash.robot   # one suite, whole (slow tests too)
 ```
 
 - The first `run` or `test` installs Renode 1.17.1 (the Linux portable build, checksum-pinned, in `~/.local/opt` inside
@@ -73,7 +73,8 @@ J1 use `tests/j1.py`, a small stand-in for the module's update sender (BEGIN, DA
 A test that needs minutes of virtual time and guards something no other test covers is tagged `slow` (`Test Tags    slow`
 in its file). `stm32 test` and pull-request CI leave those out; `stm32 test --slow`, the nightly workflow
 `fork-sim-nightly.yml` (only when master changed something the sim is made from since the last full run that passed) and
-the checks before a release (docs/fork/RELEASES.md section 4) run them. Today that is `boiler_hold.robot`.
+the checks before a release (docs/fork/RELEASES.md section 4) run them, and so does naming the file. On 2026-12-10
+the only one is `boiler_hold.robot`.
 
 Measured on 2026-12-09 (#223): Renode runs the controller's instructions at 90 to 100 million a second on the owner's
 PC, but every access to a modelled peripheral register leaves the translated code for the C# models and costs
@@ -102,7 +103,7 @@ idle task sleeps (WFI) was no faster once the ADC ran. So the tests:
 | `dma.robot` (G3) | The J1 helper against the frozen bytes. The update mode receives 12,285 bytes and then a frame across the end of its 4 KB DMA ring, and answers it. |
 | `models.robot` | The models' edge cases through register accesses from the monitor, not through the firmware: the keys unlock the flash and writing LOCK relocks it, a reset mid-program leaves the word as it was, a store during BSY keeps the first store's error, an erase set to fail erases nothing when a reset cuts it short, the monitor helpers refuse ranges outside flash, a locked watchdog write changes nothing, the PLL locks only with its input oscillator on. |
 | `clocks.robot` (G4) | 16 MHz out of reset, 96 MHz in the application, 25 MHz in the update mode, which gives up after 30.0 s of virtual time and resets with SFTRSTF. |
-| `plant.robot` (4c) | The controller counts 100 zero-crosses a second on PA0 and divides down to 50 Hz. With the stand-in sending the display's default gains and a 93 C setpoint, the heater runs at full power far below the setpoint, the boiler rises 1.0 to 2.0 C/s, and the controller's own reports over J1 follow the plant. With the heater on, the valve open and the pump at half power, the stand-in stops pinging: the outputs stay on for 20 s, then go off together with the link-loss stop and stay off, and the controller reports error 5 once the link is back. |
+| `plant.robot` (4c) | The controller counts 100 zero-crosses a second on PA0 and divides down to 50 Hz. With the stand-in sending the display's default gains and a 93 C setpoint, the heater runs at full power far below the setpoint, the boiler rises 1.0 to 2.0 C/s, and the controller's own reports over J1 follow the plant 0.75 to 1.75 s behind (its filter's lag). With the heater on, the valve open and the pump at half power, the stand-in stops pinging: the outputs stay on for 20 s, then go off together with the link-loss stop and stay off, and the controller reports error 5 once the link is back. |
 | `boiler_hold.robot` (4c, slow) | With the same stand-in, a cold boiler heats at full power, reaches the setpoint in about a minute, overshoots by under 3 C and stays within 1 C under and 3 C over for the next minute, the heater cycling at part power; the controller's reports follow the plant. About 140 s of virtual time. |
 | `refusals.robot` (T-76) | What the module's answers to a refused update rest on, with `j1.py` in the module's place and `module.py` heating: a controller that heats with no pings refuses `BEGIN` as busy at the module's first three tries and takes the fourth, 35 s after the first refusal, once its link-loss stop has turned everything off; after a `REASON_NO_ACTIVATION_LEFT` refusal (slot A's 8 activation pairs filled) the bootloader still waits and takes a `BEGIN` at once. |
 | `followup.robot` (T-37) | The module's follow-up after a refused ACTIVATE, with `j1.py` in the module's place: INFO every second keeps the update mode past 30 s, and the ABORT the follow-up now sends ends it at once and slot A starts (`followup_info.robot`); one INFO and then silence ends it 30 s after that INFO; with no valid slot an ABORT only resets into the same wait. |

@@ -49,13 +49,9 @@ runs:
         SHARDS: ${{ inputs.shards }}
         SLOW: ${{ inputs.slow }}
       run: |
-        mapfile -t files < <(python3 scripts/ci/shard_robot.py "$SHARD" "$SHARDS")
-        echo "shard $SHARD of $SHARDS: ${files[*]}"
-        # An empty list would run every file, which scripts/ci/shard_robot.py already refuses.
-        [[ ${#files[@]} -gt 0 ]]
         slow=()
         [[ "$SLOW" == true ]] && slow=(--slow)
-        bash scripts/sim.sh stm32 test --jobs "$(nproc)" "${slow[@]}" "${files[@]}"
+        bash scripts/sim.sh stm32 test --jobs "$(nproc)" --shard "$SHARD/$SHARDS" "${slow[@]}"
     - name: Collect the build logs and the Robot results
       if: failure() || cancelled()
       shell: bash

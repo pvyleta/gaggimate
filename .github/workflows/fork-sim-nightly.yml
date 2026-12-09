@@ -65,7 +65,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: ./.github/actions/stm32-sim-shard
+      - uses: ./.github/actions/fork-stm32-sim-shard
         with:
           shard: ${{ matrix.shard }}
           shards: ${{ env.SHARDS }}

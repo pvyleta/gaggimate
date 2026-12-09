@@ -50,13 +50,16 @@ The Heater Heats A Cold Boiler At Full Power
     ${rate}=    Evaluate    (${b2} - ${b1}) / (${t2} - ${t1})
     Should Be True    1.0 < ${rate} < 2.0    the boiler rose ${rate} C/s at full power
 
-    # The stand-in logs what the controller last reported; the controller reads the thermocouple and reports every 250 ms,
-    # so at 1.4 C/s its report may lag the plant by a few tenths of a degree.
+    # On a ramp the controller's reading trails the boiler: its filter moves a fifth of the way to each 250 ms sample
+    # (ThermocoupleFilter.h), which lags 4 samples (1 s), the sample is up to 250 ms old, and the stand-in logs the last
+    # report, sent every 250 ms. So the report shows the plant of 1.0 to 1.5 s before (1.01 s on 2026-12-09).
     ${report}=    Wait For Log Entry    j1 module: controller reports    timeout=6
     ${t}=    Time Of    ${report}
     ${reported}=    Evaluate    float(re.search(r'controller reports ([0-9.]+) C', $report).group(1))    modules=re
     ${plant}=    Evaluate    ${b2} + ${rate} * (${t} - ${t2})
-    Should Be True    abs(${reported} - ${plant}) < 1.5    the controller reports ${reported} C, the plant has about ${plant} C
+    ${lag}=    Evaluate    (${plant} - ${reported}) / ${rate}
+    Should Be True    0.75 < ${lag} < 1.75
+    ...    the controller reports ${reported} C at ${t} s, the plant's boiler of ${lag} s before (now about ${plant} C)
 
 The Outputs Go Off When The Pings Stop
     [Documentation]    With the heater at full power, the valve open and the pump at half power, the stand-in stops
