@@ -187,7 +187,8 @@ for one only for what the PC cannot reach (SQ-07).
     after 120 s unless told otherwise. gm.py does what the web UI does, plus installing by tag, and the firmware's
     safety stops stay in charge.
   - `update` is the exception: use it as hard rule 5 says. It refuses while a process runs, installs in Standby and
-    then puts the machine back in Standby or Brew. With no argument it only shows both boards' versions.
+    then puts the machine back in Standby or Brew, unless someone else changed the mode meanwhile: then it leaves it
+    as it is and says why (scripts/bench/README.md). With no argument it only shows both boards' versions.
   - `settings` hides passwords. Use `--show-secrets` only when a task needs a password. Never copy one into the repo
     or a reply. Set one with `gm.py set wifiPassword=@<file outside the repo>`.
   - The controller log and console work only with a `GM_REMOTE_LOG` build on both boards. For a log that keeps running
