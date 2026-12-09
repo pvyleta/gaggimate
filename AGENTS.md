@@ -203,7 +203,9 @@ for one only for what the PC cannot reach (SQ-07).
   - Commands that change the machine (`mode`, `brew`, `flush`, `temp`, `autotune`, `set`, `profile save|select|delete`,
     `shot delete`) run only when the owner asked for them in this session. Those that run the pump or the heater also
     need the owner to have set the machine up (water, portafilter or cup, drip tray). `brew start` stops the brew
-    after 120 s unless told otherwise. gm.py does what the web UI does, plus installing by tag, and the firmware's
+    after 120 s unless told otherwise (`--max-seconds`). That limit is gm.py's, on the PC: the module keeps a brew
+    running when gm.py's connection drops, so with `--no-follow`, or if the PC sleeps or gm.py ends first, the
+    profile's own end is the limit. gm.py does what the web UI does, plus installing by tag, and the firmware's
     safety stops stay in charge.
   - `update` is the exception: use it as hard rule 5 says. It refuses while a process runs, installs in Standby and
     then puts the machine back in Standby or Brew, unless someone else changed the mode meanwhile: then it leaves it
