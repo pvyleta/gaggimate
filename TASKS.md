@@ -1299,7 +1299,7 @@ T-39 builds, not through the local ff-only merge.
      - Check an update through J1 from slot A to slot B and its confirm after 60 s.
      - Check bootloader v3 (T-58). The `stm32-bootloader` built from `master` since PR 25 is v3; after its flash the
        module's start log names `bootloader v3`.
-     - The switch back before an update (T-58, works with v2 as well) needs the newest slot still on trial when a module
+     - The switch back before an update (T-58, works with v2 as well, in SQ-07 stage 5's scenarios) needs the newest slot still on trial when a module
        carrying another controller build first asks `INFO`. A trial confirms itself once the controller has run 60 s and
        has had a message from the module in the last 5 s, and a module flash over USB takes longer than that, so the bench
        cannot stage it reliably. Leave
@@ -1400,10 +1400,12 @@ T-39 builds, not through the local ff-only merge.
 - **Do:** check each against the code. Fix what is real, safety paths and the password first, under SQ-06 section 4's
   rules; answer the others here.
 - **Done when:** every item is fixed or answered.
-- **Result (2026-12-08):** done (L-187). 15 findings were real and are fixed, 6 were wrong or had no effect, and 1 is
+- **Result (2026-12-08):** done (L-187). 16 findings were real and are fixed, 5 were wrong or had no effect, and 1 is
   fixed in part, its rest gone with T-60 ([PR 21](https://github.com/pvyleta/gaggimate/pull/21)). PRs: [23](https://github.com/pvyleta/gaggimate/pull/23) `gm.py`,
   [25](https://github.com/pvyleta/gaggimate/pull/25) update safety, [26](https://github.com/pvyleta/gaggimate/pull/26)
-  the module's start-up hold, [27](https://github.com/pvyleta/gaggimate/pull/27) release, CI and sim scripts. Verdicts:
+  the module's start-up hold, [27](https://github.com/pvyleta/gaggimate/pull/27) release, CI and sim scripts,
+  [29](https://github.com/pvyleta/gaggimate/pull/29) `flush stop`. Verdicts, one per finding as the card lists them
+  above (16 + 5 + 1 = 22):
   - **Update safety.**
     - Real, fixed (PR 25): an update while the newest image ran on trial could erase the last confirmed slot (the critical
       finding and its twin on the receiver). STM32-PORT.md 13.10 had accepted that window. The module now switches back
@@ -1418,9 +1420,9 @@ T-39 builds, not through the local ff-only merge.
       purpose. It writes sequence 1 and erases the other slot, so that the image just flashed is the one that starts. An
       upload cut short is repaired by running it again, since it depends on no image on the board. A trial upload
       (`GM_SLOT_TRIAL=1`) is for watching a confirm or a rejection on the bench; a rejected one leaves the bootloader
-      waiting for the module. The module sends its build unless the rejected slot holds that very build; then it sends
-      nothing (a rejected build is never sent again on its own), and the ST-Link upload without `GM_SLOT_TRIAL` is the
-      way back. `verify_image` passes unchecked only if OpenOCD cannot allocate the
+      waiting for the module. The upload erased the other slot, so that one is free, and the module sends its build
+      there; it never sends a build again to a free slot that holds it rejected. `verify_image` passes unchecked only if
+      OpenOCD cannot allocate the
       image's 160 KB on the PC, and the bootloader checks the image CRC at every boot anyway. Keeping a fallback is the
       job of the update through the module.
   - **The module.**
