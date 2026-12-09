@@ -232,3 +232,6 @@ class AsyncWebServer {
 
 // Pump every running AsyncWebServer once (call from the simulator main loop).
 void gm_web_pump();
+
+// A route that every server answers before its own: the simulator's test hooks under /sim/ (sim/main.cpp).
+void gm_web_sim_route(const char *uri, ArRequestHandlerFunction handler);
