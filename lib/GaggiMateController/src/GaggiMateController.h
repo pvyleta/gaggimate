@@ -132,9 +132,10 @@ class GaggiMateController {
     // Last in the class, as above, so that the stock controller's declarations keep their line numbers.
 
   public:
-    // Stops the heater, as an over-temperature does, when it runs hard and the boiler's reading does not rise (T-77,
-    // peripherals/HeaterRiseGuard.h). Call it on the loop task after each loop(); upstream would call it inside loop().
-    // While the temperature error is latched it also stops any output that a racing command switched back on.
+    // T-77: with GM_HEATER_RISE_TRIP, stops the heater, as an over-temperature does, when it runs hard and the boiler's
+    // reading does not rise (peripherals/HeaterRiseGuard.h); no build sets that flag (T-95). Call it on the loop task after
+    // each loop(); upstream would call it inside loop(). While the temperature error is latched it also stops any output
+    // that a racing command switched back on, with or without the flag.
     void checkHeaterRise(unsigned long now);
 
   private:
