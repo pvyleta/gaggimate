@@ -65,3 +65,21 @@ off part way and the revert to the old slot can be checked on the PC before the 
 
 **To revive.** Follow T-75: set it to `proposed`, answer SQ-07's Q3, and split it into one
 card per session (5a to 5d).
+
+## 5. The heater-rise check (T-77, T-93)
+
+Shelved on 2026-12-09 by the owner (D-T95-1), after the first bench attempts. The code stays on `master`, behind a flag.
+
+**Idea.** Stop a boiler heater that runs at 90 % or more while the boiler's reading does not rise 3 C in 30 s. A thermocouple
+that comes off the boiler reads room temperature, so the PID holds 100 % and nothing else stops it before the thermal fuse.
+See [T-77](tasks/T-77.md) and STM32-PORT.md section 15.
+
+**Why shelved.** The owner's call, for now. Its limits were never tuned on the machine (T-93), and it has not seen a cold
+heat-up (L-T94-1). R-T95-1 says what the machine does without it.
+
+**Where.** `lib/GaggiMateController/src/peripherals/HeaterRiseGuard.h`, `GaggiMateController::checkHeaterRise()`, the host test
+`test/test_heater_rise_guard` and `sim-stm32/tests/heater_rise.robot` (its trip test skipped). `GM_HEATER_RISE_TRIP`, which no
+env sets, turns the check on.
+
+**To revive.** Add `-DGM_HEATER_RISE_TRIP` to `controller-stm32-blackpill`, take the `Skip` out of `heater_rise.robot`, do
+[T-93](tasks/T-93.md) (tune the limits on a cold boiler, per machine) and T-77's bench, and set both cards back to `open`.

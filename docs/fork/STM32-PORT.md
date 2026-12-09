@@ -1381,6 +1381,12 @@ whose wires have shorted together away from the tip, reads a valid room temperat
 the heater before the boiler's thermal fuse (if it is still in the circuit, LEDGER Q-16) or the module's standby timeout
 (15 minutes by default, and it can be off). Upstream and Gaggiuino have the same gap.
 
+**Shelved (T-95, D-T95-1, 2026-12-09).** The owner switched the check off for now. `GM_HEATER_RISE_TRIP` gates the check and no
+env sets it; `GM_HEATER_RISE_GUARD` stays and builds only the latch hold below, which also covers the over-temperature
+shutdown and the zero-cross fault. The log says once at start-up that the check is off, and `sim-stm32/tests/heater_rise.robot`
+pins that on the real image; its trip test is skipped. What this gives up: R-T95-1. To revive: SHELVED.md section 5. The rest of
+this section describes the check as built.
+
 **What.** Behind `-DGM_HEATER_RISE_GUARD`, set in `controller-stm32-blackpill` and so in its slot builds. The decision is
 `heater_rise_guard::Guard` in `lib/GaggiMateController/src/peripherals/HeaterRiseGuard.h`, pure, with the host test
 `test/test_heater_rise_guard`. `GaggiMateController::checkHeaterRise()`, at the end of `GaggiMateController.cpp` so that no

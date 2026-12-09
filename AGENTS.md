@@ -55,10 +55,11 @@ The code map in CONTRIBUTING.md describes upstream's layout and is still accurat
 ## Hard rules
 
 1. **Safety.** The board switches mains and a boiler heater. Never weaken the boiler temperature cut-offs (a reading
-   above 170 C; a sensor that reads 0 C or below or fails half its reads; on the BlackPill, a heater at 90 % or more
-   whose boiler reading does not rise, T-77), the 20 s link-loss stop, the pump gate's zero-cross watchdog (T-71), the
-   STM32 fail-safe or the task watchdog. The code calls all three cut-offs "thermal runaway"; none of them sees a sensor
-   that still reads part of the heat. Never run or suggest a live-mains test without the setup in PLAN section 3.
+   above 170 C; a sensor that reads 0 C or below or fails half its reads), the 20 s link-loss stop, the pump gate's
+   zero-cross watchdog (T-71), the STM32 fail-safe or the task watchdog. The BlackPill's heater-rise check (T-77: a heater
+   at 90 % or more whose boiler reading does not rise) is built but off, shelved by the owner on 2026-12-09 (D-T95-1): do
+   not turn it on or remove its flag without the owner. The code calls the two temperature cut-offs "thermal runaway";
+   none of them sees a sensor that still reads part of the heat. Never run or suggest a live-mains test without the setup in PLAN section 3.
    Flashing over a cable and bring-up happen with the machine unplugged at the wall; updating the module over Wi-Fi is
    the exception (PLAN section 3 rule 4).
 2. **No hardware or cable changes.** If a step would need one, record it as a blocker in the ledger and do not do it.

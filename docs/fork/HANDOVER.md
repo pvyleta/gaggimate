@@ -48,6 +48,9 @@ shelved).
 Updated 2026-12-09 for T-77 (L-198): the controller stops a heater that runs at 90 % or more while the boiler's reading
 does not rise 3 C in 30 s (STM32-PORT.md section 15), and the docs now say what each temperature cut-off does. Built and
 host-tested; not on the machine (a safety path: only once the owner agrees), the bench steps are in TASKS T-77.
+Updated 2026-12-09 for T-95 (D-T95-1, R-T95-1): the owner shelved that check. It is off in every build behind
+`GM_HEATER_RISE_TRIP`; the latch hold stays. `v1.10.0-gaggifree2` on the machine still has the check until a build with T-95 is
+installed. T-94's batch test found a shot that starts when the controller comes up long after the module (L-T94-1, pull request 74).
 Updated 2026-12-09 for T-87 (L-T87-1, D-T87-1): CI runs the BlackPill sim's Robot tests (job `stm32-sim`) whenever a
 controller-side path changes, and `ci-gate` fails with them; the job took 11 to 14 minutes with 11 files and 38 tests,
 before T-77 added `heater_rise.robot`. `scripts/sim.sh stm32` also runs on plain Linux.
@@ -207,7 +210,7 @@ T-14 and T-21 deferred by the owner on 2026-12-07). Take the next card (`python 
 7. **T-69, a rocker left on at a controller restart (built, host-tested and sim-tested 2026-12-09, L-194).** Module
    only. Not on the machine: the bench steps are in the card (machine unplugged at the wall; the ST-Link powers the
    BlackPill; a controller restart, rockers on, `gm.py watch`). It goes there with the owner's next batch of test builds.
-8. **T-77, the heater-not-rising stop (built and host-tested 2026-12-09, L-198).** A safety path, so it goes on the machine
+8. **T-77, the heater-not-rising stop (built and host-tested 2026-12-09, L-198; shelved and off since 2026-12-09, T-95, D-T95-1).** If it is revived, a safety path, so it goes on the machine
    only once the owner agrees; the bench steps are in the card (the trip itself off mains, then normal use on mains). Q-16
    for the owner: is the boiler's thermal fuse still in the heater circuit? Not a blocker.
 9. **Simulating the machine** ([SQ-07](side-quests/SQ-07-simulate-the-machine.md)). Stages 1 to 3 done 2026-12-08:
@@ -345,7 +348,7 @@ The BlackPill clock facts (L-139) are in the STM32 core under
 - A display firmware built without `scripts/build_webui.sh` serves an empty web UI (L-136). The bundle in `src/display/webassets/` is git-ignored: a fresh clone needs `scripts/build_webui.sh` (Git Bash, Node 26 works) before the final build.
   **Run it again whenever anything under `web/src` changed** (T-26 did): the bundle is never rebuilt by `pio run`, so a
   stale one is embedded silently. On 2026-12-07 the main checkout's bundle dated from 2026-12-06 and lacked T-26 (L-167).
-- With a T-77 build on the BlackPill (L-198), Brew with the machine unplugged at the wall (BlackPill on ST-Link or USB
+- With the T-77 check on (`gaggifree2`, L-198; no build since T-95 has it), Brew with the machine unplugged at the wall (BlackPill on ST-Link or USB
   power) ends in `Heater runaway` and "Temperature error, restart..." about 30 s after the heater goes to full: the heater
   warms nothing, which is what the check looks for. Keep benches off mains in Standby. A trial image that trips it before
   its 60 s confirm stays unconfirmed for that boot and confirms at the next one on mains (STM32-PORT.md section 15).
