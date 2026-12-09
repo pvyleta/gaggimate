@@ -265,7 +265,7 @@ up and is the check the ruleset requires. Jobs a change does not need report as 
 |---|---|
 | `changes` | Finds the base commit and decides which jobs are needed (`scripts/ci/changes.sh`). |
 | `format` | Python 3.11, `pip install clang-format==20.1.8`, fetches upstream's `master` to find the fork's own files, `scripts/ci/check_format.sh`. Report-only for now. |
-| `doc-refs` | `scripts/ci/check_doc_refs.py`. Report-only for now. Also runs the host tests of `scripts/ci/claude_review.py`. |
+| `doc-refs` | `scripts/ci/check_doc_refs.py`, which blocks an ID the docs do not define (D-18), and the host tests of `scripts/ci/claude_review.py`. |
 | `stm32` | The controller, its two slot builds and the bootloader (`scripts/ci/build_report.sh`). |
 | `stock` | `scripts/ci/compare_images.sh <base> controller`: fails if the stock controller differs, unless the label is set. |
 | `module` | Node from `.nvmrc`, then `build_webui.sh`, `build_controller_images.sh` and `display-headless-n16r8`. |
