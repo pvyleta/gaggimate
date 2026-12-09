@@ -69,7 +69,8 @@ Evidence: L-100 to L-107 and L-136 (two firmwares, UART link, headless), L-134 a
    The module may update from a release with Update in the web UI or the app (owner,
    2026-12-08, LEDGER D-17), and an agent may install a release or a test build with
    `scripts/bench/gm.py update` while the machine is on mains (owner, 2026-12-08, D-19;
-   AGENTS.md hard rule 5, which keeps changes to safety paths for the owner). Either brings
+   AGENTS.md hard rule 5, which keeps for the owner's yes any build that changes the
+   controller, the J1 link or the module's process code, read from the diff, D-T80-1). Either brings
    the controller along (SQ-02). USB (COM3) and the ST-Link stay the fallback. R-17 is
    fixed in firmware (T-02).
 5. **Keep the firmware diff small and isolated** (build flags, the shim under `ports/stm32`,

@@ -23,7 +23,8 @@ machine profile is `gaggia-classic`, upstream's revision 1) and from the bench t
 - **Brew and flush.** A GaggiMate flush ends by itself after about 7 s. A shot against a blind basket reaches about 8.5 bar
   within 25 s. The owner's rockers are latching, and `momentaryButtons` is off (R-24).
 - **Standby.** The module puts the machine in Standby after 15 minutes idle (`standbyTimeout` 900 s), so a test that
-  waits for the owner should say so first.
+  waits for the owner should say so first. The same timeout is what ends Steam mode when the steam rocker is left on,
+  about 25 minutes after steam is ready; at 0 nothing ends it, so keep it above 0 (D-T82-1).
 
 ## Hot water and steam are not needed by a firmware test
 
