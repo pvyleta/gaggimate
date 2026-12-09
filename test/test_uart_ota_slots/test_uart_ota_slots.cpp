@@ -496,6 +496,184 @@ void test_start_check_still_sends_to_a_bootloader_with_no_valid_slot() {
     TEST_ASSERT_NOT_EQUAL(FollowUpStep::Abort, followUpStep(a, false)); // and the follow-up never aborts it either
 }
 
+// ---- The module's answer to a refusal (T-76) -------------------------------------------------------------------------------
+namespace {
+void answerOf(uint8_t cmd, uint8_t status, uint32_t value, uint8_t out[RESPONSE_LEN]) { putResponse(out, cmd, status, value); }
+} // namespace
+
+void test_refusal_busy_only_from_the_application() {
+    uint8_t out[RESPONSE_LEN];
+    busyAnswer(CMD_BEGIN, out); // what UartOtaReceiverStm32.cpp sends
+    TEST_ASSERT_EQUAL(Refusal::Busy, refusalOf(out, WHO_APPLICATION));
+    busyAnswer(CMD_ACTIVATE, out);
+    TEST_ASSERT_EQUAL(Refusal::Busy, refusalOf(out, WHO_APPLICATION));
+    // The bootloader's REASON_TRANSFER_RUNNING to ACTIVATE has the same value: it comes only from a bootloader that already
+    // waited, and the module knows that from the INFO before.
+    static_assert(static_cast<uint32_t>(REASON_TRANSFER_RUNNING) == static_cast<uint32_t>(REASON_BUSY), "the two share a value");
+    answerOf(CMD_ACTIVATE, STATUS_BAD_STATE, REASON_TRANSFER_RUNNING, out);
+    TEST_ASSERT_EQUAL(Refusal::Other, refusalOf(out, WHO_BOOTLOADER));
+    // The bootloader's BAD_STATE to BEGIN (after an install or an activation) carries 0.
+    answerOf(CMD_BEGIN, STATUS_BAD_STATE, 0, out);
+    TEST_ASSERT_EQUAL(Refusal::Other, refusalOf(out, WHO_APPLICATION));
+    TEST_ASSERT_EQUAL(Refusal::Other, refusalOf(out, WHO_BOOTLOADER));
+    // Other statuses with the same value are not busy.
+    answerOf(CMD_BEGIN, STATUS_BEGIN_FAILED, REASON_SIZE, out);
+    TEST_ASSERT_EQUAL(Refusal::Other, refusalOf(out, WHO_APPLICATION));
+    answerOf(CMD_DATA, STATUS_BAD_STATE, 1, out);
+    TEST_ASSERT_EQUAL(Refusal::Other, refusalOf(out, WHO_APPLICATION));
+}
+
+void test_refusal_no_activation_left_only_to_activate() {
+    uint8_t out[RESPONSE_LEN];
+    answerOf(CMD_ACTIVATE, STATUS_BAD_STATE, REASON_NO_ACTIVATION_LEFT, out);
+    TEST_ASSERT_EQUAL(Refusal::NoActivationLeft, refusalOf(out, WHO_BOOTLOADER));
+    TEST_ASSERT_EQUAL(Refusal::NoActivationLeft, refusalOf(out, WHO_APPLICATION)); // the application reset into the bootloader
+    const uint32_t others[] = {REASON_NOT_VALID, REASON_NOT_CONFIRMED, REASON_REJECTED, REASON_OTHER_MD5};
+    for (uint32_t reason : others) {
+        answerOf(CMD_ACTIVATE, STATUS_BAD_STATE, reason, out);
+        TEST_ASSERT_EQUAL(Refusal::Other, refusalOf(out, WHO_BOOTLOADER));
+    }
+    answerOf(CMD_ACTIVATE, STATUS_WRITE_FAILED, REASON_ACTIVATION_WRITE, out);
+    TEST_ASSERT_EQUAL(Refusal::Other, refusalOf(out, WHO_BOOTLOADER));
+    answerOf(CMD_BEGIN, STATUS_BAD_STATE, REASON_NO_ACTIVATION_LEFT, out);
+    TEST_ASSERT_EQUAL(Refusal::Other, refusalOf(out, WHO_BOOTLOADER));
+}
+
+void test_busy_retries_grow_and_end() {
+    const uint32_t expected[] = {5000, 10000, 20000, 30000, 30000, 30000};
+    static_assert(sizeof(expected) / sizeof(expected[0]) == BUSY_RETRIES, "one wait per try");
+    TEST_ASSERT_EQUAL_UINT32(0, busyRetryDelayMs(0));
+    for (uint8_t i = 0; i < BUSY_RETRIES; ++i)
+        TEST_ASSERT_EQUAL_UINT32(expected[i], busyRetryDelayMs(static_cast<uint8_t>(i + 1)));
+    TEST_ASSERT_EQUAL_UINT32(0, busyRetryDelayMs(BUSY_RETRIES + 1));
+    TEST_ASSERT_EQUAL_UINT32(0, busyRetryDelayMs(255));
+}
+
+// The tries cover the controller's link-loss stop: it trips at most 20 s after the last ping, checked every 250 ms
+// (PING_TIMEOUT_SECONDS, GaggiMateController::loop()), on a clock up to 8 % slow on the HSI fallback (STM32-PORT.md 13.1).
+// The worst case for the module is a first refusal at once: then a later try must come after that, with a margin.
+void test_busy_retries_cover_the_link_loss_stop() {
+    const uint32_t stopMs = (20000 + 250) * 108 / 100;
+    uint32_t at = 0;
+    uint8_t after = 0; // tries after the stop
+    for (uint8_t refusals = 1; busyRetryDelayMs(refusals) != 0; ++refusals) {
+        at += busyRetryDelayMs(refusals);
+        after += at > stopMs + 5000 ? 1 : 0;
+    }
+    TEST_ASSERT_TRUE(after >= 3);          // and a few more for a link that drops at the stop, or a slow machine
+    TEST_ASSERT_TRUE(at <= 3 * 60 * 1000); // bounded: the module gives up for this start
+}
+
+namespace {
+// Slot A holds the module's slot A build, confirmed, and is free; B runs another build. planUpdate() gives Activate.
+InfoAnswer activatePlan(bool bConfirmed) {
+    bundle();
+    InfoAnswer a = app(1);
+    a.slots[0] = slot(true, true, false, 7, 0xA0);
+    a.slots[1] = slot(true, bConfirmed, false, 9, 0x33);
+    TEST_ASSERT_EQUAL(PlanKind::Activate, planUpdate(a, g_bundle).kind);
+    return a;
+}
+} // namespace
+
+void test_spent_slot_holds_while_the_slot_is_unchanged() {
+    InfoAnswer a = activatePlan(true);
+    const SpentSlot spent = spentSlot(a, 0);
+    TEST_ASSERT_TRUE(spent.known);
+    TEST_ASSERT_EQUAL_UINT8(0, spent.slot);
+    TEST_ASSERT_EQUAL_UINT32(7, spent.seq);
+    TEST_ASSERT_FALSE(spent.sendFailed);
+    TEST_ASSERT_TRUE(stillSpent(spent, a));
+    TEST_ASSERT_TRUE(keepSpent(spent, a, g_bundle));
+    a.who = WHO_BOOTLOADER; // the same slot seen from the bootloader
+    a.running = SLOT_NONE;
+    TEST_ASSERT_TRUE(stillSpent(spent, a));
+    a.slots[1] = slot(true, true, false, 11, 0x44); // the other slot changing does not matter
+    TEST_ASSERT_TRUE(stillSpent(spent, a));
+
+    InfoAnswer b = a;
+    b.slots[0].seq = 12; // written again: an install gives it a new, higher sequence number
+    TEST_ASSERT_FALSE(stillSpent(spent, b));
+    b = a;
+    b.slots[0].valid = false; // erased by a transfer's first chunk
+    TEST_ASSERT_FALSE(stillSpent(spent, b));
+    b = a;
+    fillMd5(b.slots[0].md5, 0x55); // another build
+    TEST_ASSERT_FALSE(stillSpent(spent, b));
+    TEST_ASSERT_FALSE(stillSpent(SpentSlot{}, a));
+    TEST_ASSERT_FALSE(stillSpent(spentSlot(a, SLOT_NONE), a));
+
+    // The module carries another build: forgotten, although the slot is unchanged.
+    fillMd5(g_bundle[0], 0xC0);
+    TEST_ASSERT_TRUE(stillSpent(spent, a));
+    TEST_ASSERT_FALSE(keepSpent(spent, a, g_bundle));
+}
+
+void test_activate_step() {
+    InfoAnswer a = activatePlan(true);
+    TEST_ASSERT_EQUAL(ActivateStep::Activate, activateStep(a, 0, SpentSlot{}));
+    SpentSlot spent = spentSlot(a, 0);
+    TEST_ASSERT_EQUAL(ActivateStep::Send, activateStep(a, 0, spent)); // B confirmed: writing A loses nothing
+    spent.sendFailed = true;
+    TEST_ASSERT_EQUAL(ActivateStep::Stop, activateStep(a, 0, spent));
+    // A record of another slot, or of this slot before it was written again, is no reason to skip ACTIVATE.
+    TEST_ASSERT_EQUAL(ActivateStep::Activate, activateStep(a, 1, spent));
+    InfoAnswer written = a;
+    written.slots[0].seq = 12;
+    TEST_ASSERT_EQUAL(ActivateStep::Activate, activateStep(written, 0, spent));
+
+    // B runs on trial: A is the only confirmed build, so nothing is sent into it, whatever the record says.
+    a = activatePlan(false);
+    spent = spentSlot(a, 0);
+    TEST_ASSERT_EQUAL(ActivateStep::Wait, activateStep(a, 0, spent));
+    a.slots[1].confirmed = true; // the trial confirmed itself: a later start sends
+    TEST_ASSERT_EQUAL(ActivateStep::Send, activateStep(a, 0, spent));
+    a.slots[1].confirmed = false;
+    a.slots[1].rejected = true; // nothing to fall back to in B either: the bootloader starts A, nothing to send
+    TEST_ASSERT_EQUAL(ActivateStep::Wait, activateStep(a, 0, spent));
+}
+
+// The fallback transfer goes only where the bootloader itself would take it: never into the only confirmed build
+// (gm_slots::lastConfirmed(), which bootloader v3 refuses and v2 does not), for every slot state in which the plan is Activate.
+void test_activate_fallback_sends_exactly_when_the_bootloader_would_take_it() {
+    namespace gs = gm_slots;
+    bundle();
+    int sends = 0;
+    int waits = 0;
+    for (unsigned bits = 0; bits < 64; ++bits) {
+        gs::SlotState states[gs::SLOT_COUNT];
+        for (uint8_t s = 0; s < gs::SLOT_COUNT; ++s) {
+            const unsigned b = bits >> (3 * s);
+            states[s].valid = (b & 1) != 0;
+            states[s].confirmed = states[s].valid && (b & 2) != 0;
+            states[s].rejected = states[s].valid && (b & 4) != 0;
+            states[s].seq = states[s].valid ? 4u + s : 0u;
+        }
+        for (int newerA = 0; newerA < 2; ++newerA) {
+            if (newerA && states[gs::SLOT_A].valid)
+                states[gs::SLOT_A].seq = 9;
+            InfoAnswer a;
+            a.who = WHO_BOOTLOADER;
+            a.running = SLOT_NONE;
+            a.free = gs::freeSlotFor(states);
+            for (uint8_t s = 0; s < gs::SLOT_COUNT; ++s)
+                a.slots[s] = slot(states[s].valid, states[s].confirmed, states[s].rejected, states[s].seq,
+                                  s == a.free ? 0xA0 + 0x10 * s : 0x40);
+            const Plan plan = planUpdate(a, g_bundle);
+            if (plan.kind != PlanKind::Activate)
+                continue;
+            const ActivateStep step = activateStep(a, plan.slot, spentSlot(a, plan.slot));
+            const bool refused = gs::lastConfirmed(states, a.free);
+            TEST_ASSERT_EQUAL_MESSAGE(refused, step == ActivateStep::Wait, "fallback and bootloader disagree");
+            TEST_ASSERT_EQUAL_MESSAGE(!refused, step == ActivateStep::Send, "fallback and bootloader disagree");
+            sends += step == ActivateStep::Send ? 1 : 0;
+            waits += step == ActivateStep::Wait ? 1 : 0;
+        }
+    }
+    TEST_ASSERT_TRUE(sends > 0);
+    TEST_ASSERT_TRUE(waits > 0);
+}
+
 // ---- The rejection note's count (T-35) -------------------------------------------------------------------------------------
 static_assert(REJECTED_CRASHED == gm_slots::REJECT_CRASHED && REJECTED_NEVER_CONFIRMED == gm_slots::REJECT_NEVER_CONFIRMED,
               "the module names the bootloader's reject reasons");
@@ -596,6 +774,13 @@ int main(int, char **) {
     RUN_TEST(test_follow_up_leaves_a_bootloader_with_nothing_to_start_alone);
     RUN_TEST(test_follow_up_aborts_whenever_the_bootloader_would_start_a_slot);
     RUN_TEST(test_start_check_still_sends_to_a_bootloader_with_no_valid_slot);
+    RUN_TEST(test_refusal_busy_only_from_the_application);
+    RUN_TEST(test_refusal_no_activation_left_only_to_activate);
+    RUN_TEST(test_busy_retries_grow_and_end);
+    RUN_TEST(test_busy_retries_cover_the_link_loss_stop);
+    RUN_TEST(test_spent_slot_holds_while_the_slot_is_unchanged);
+    RUN_TEST(test_activate_step);
+    RUN_TEST(test_activate_fallback_sends_exactly_when_the_bootloader_would_take_it);
     RUN_TEST(test_failed_trials_by_reason);
     RUN_TEST(test_failed_trials_of_a_crash_loop);
     RUN_TEST(test_failed_trials_of_a_build_that_never_confirms);
