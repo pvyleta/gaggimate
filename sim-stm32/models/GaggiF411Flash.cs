@@ -1,5 +1,5 @@
-// Part of the machine sim, stage 4b of side-quests/SQ-07-simulate-the-machine.md; gap G1 of
-// side-quests/SQ-07/stage-3-feasibility.md section 5.
+// Part of the machine sim, stage 4b of docs/fork/side-quests/SQ-07-simulate-the-machine.md; gap G1 of
+// docs/fork/side-quests/SQ-07/stage-3-feasibility.md section 5.
 // The STM32F411's flash interface for Renode 1.17.1, in place of the stock STM32F4_FlashController.
 // Renode compiles this file at load time (`include @GaggiF411Flash.cs`). Based on Renode's STM32F4_FlashController.cs
 // (renode-infrastructure 137582ff, MIT licence, Copyright (c) 2010-2026 Antmicro); the changes are what an update test hits:

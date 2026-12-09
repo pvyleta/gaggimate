@@ -1,7 +1,7 @@
 #pragma once
 // STM32 port, SQ-03: the controller's log and serial console over J1, for the module to serve on Wi-Fi. Built with
 // -DGM_REMOTE_LOG; defined in src/controller/stm32_remote_log.cpp. Wire format: lib/NanoPbComm/src/uart/UartLog.h. Design:
-// side-quests/SQ-03-controller-log-over-wifi.md section 3.
+// docs/fork/side-quests/SQ-03-controller-log-over-wifi.md section 3.
 //
 // For C++ translation units of env:controller-stm32-blackpill.
 #include <stddef.h>

@@ -18,17 +18,19 @@ machine and side quests.
 
 ## Read first
 
-1. **[HANDOVER.md](HANDOVER.md)**: where things stand, what to do next, and the gotchas. Start every session here.
+The fork's own docs are in `docs/fork/` (LEDGER D-16). `AGENTS.md` and `CLAUDE.md` stay in the root.
+
+1. **[HANDOVER.md](docs/fork/HANDOVER.md)**: where things stand, what to do next, and the gotchas. Start every session here.
 2. What the request names:
-   - "Do T-NN": that card, `docs/fork/tasks/T-NN.md`. Follow the protocol in [TASKS.md](TASKS.md).
-   - "Do SQ-NN stage N": that file in [side-quests/](side-quests/README.md). Do that stage only.
+   - "Do T-NN": that card, `docs/fork/tasks/T-NN.md`. Follow the protocol in [TASKS.md](docs/fork/TASKS.md).
+   - "Do SQ-NN stage N": that file in [docs/fork/side-quests/](docs/fork/side-quests/README.md). Do that stage only.
 3. Look up the rest when you need it. These files are long, so search them rather than reading them whole:
-   - [LEDGER.md](LEDGER.md): how to read the ledger, the sources and the pin map. Its facts (L-), risks (R-),
+   - [LEDGER.md](docs/fork/LEDGER.md): how to read the ledger, the sources and the pin map. Its facts (L-), risks (R-),
      decisions (D-) and questions (Q-) are files in `docs/fork/ledger/`; `python scripts/docs/index.py ledger` lists them.
-   - [PLAN.md](PLAN.md): phases, gates, and the safety rules in section 3.
-   - [STM32-PORT.md](STM32-PORT.md): the controller port, what is stubbed, and the run-time risks.
-   - [ENVIRONMENT.md](ENVIRONMENT.md): how the PC, WSL2, CI and the reviewers are set up, and why.
-   - [RELEASES.md](RELEASES.md), [UPSTREAM.md](UPSTREAM.md), [SHELVED.md](SHELVED.md),
+   - [PLAN.md](docs/fork/PLAN.md): phases, gates, and the safety rules in section 3.
+   - [STM32-PORT.md](docs/fork/STM32-PORT.md): the controller port, what is stubbed, and the run-time risks.
+   - [ENVIRONMENT.md](docs/fork/ENVIRONMENT.md): how the PC, WSL2, CI and the reviewers are set up, and why.
+   - [RELEASES.md](docs/fork/RELEASES.md), [UPSTREAM.md](UPSTREAM.md), [SHELVED.md](docs/fork/SHELVED.md),
      [scripts/bench/README.md](scripts/bench/README.md).
 
 The code map in CONTRIBUTING.md describes upstream's layout and is still accurate. The fork's own code is here:
@@ -79,7 +81,7 @@ The code map in CONTRIBUTING.md describes upstream's layout and is still accurat
    3. Releases (`-gaggifree<N>`), any other tag, moving or deleting tags and releases, and flashing over USB or the
    ST-Link happen only when the owner asks.
 6. **Stay in scope.** Do one card or one side-quest stage per session. Record other work you find as a `proposed` card
-   (a new file in `docs/fork/tasks/`), a new side quest, or an entry in SHELVED.md. Do not do it, and do not let new ideas grow
+   (a new file in `docs/fork/tasks/`), a new side quest, or an entry in docs/fork/SHELVED.md. Do not do it, and do not let new ideas grow
    inside the existing docs.
 7. **Say what you actually checked.** "Built", "host-tested" or "sim-tested" is not "verified on the machine". Never
    claim hardware behaviour you have not seen in a log or a reading from the board.
@@ -95,7 +97,7 @@ The code map in CONTRIBUTING.md describes upstream's layout and is still accurat
 
 ## Commands
 
-The owner works on Windows. [ENVIRONMENT.md](ENVIRONMENT.md) says how each tool below was installed and why.
+The owner works on Windows. [ENVIRONMENT.md](docs/fork/ENVIRONMENT.md) says how each tool below was installed and why.
 PlatformIO is not on PATH, and Python needs UTF-8 mode:
 
 ```bash
@@ -138,7 +140,7 @@ python scripts/bench/gm.py update v1.10.0-g1a2b3c4       # install it on the mod
   a log reader before you flash.
 - The first STM32 build downloads a toolchain and takes about 15 minutes. Run it in the background.
 - Flashing, with the machine unplugged: since SQ-02 (2026-12-08) a new controller reaches the BlackPill through the module
-  (RELEASES.md section 1); the ST-Link (`-t upload`, `upload_protocol = stlink`) is for recovery and the bootloader. The
+  (docs/fork/RELEASES.md section 1); the ST-Link (`-t upload`, `upload_protocol = stlink`) is for recovery and the bootloader. The
   module goes over its own USB port. The owner keeps J1 connected (four loose wires at the module), which is fine while the
   machine is unplugged at the wall; unplug the module's USB-C before mains goes back on. Always pass `--upload-port` (COM3
   on the owner's PC), or PlatformIO may pick the BlackPill's port.
@@ -220,7 +222,7 @@ for one only for what the PC cannot reach (SQ-07).
 - The owner wants solid solutions, not a hacky proof of concept. For design questions, give a few alternatives with
   trade-offs and a recommendation, and prefer existing standard solutions.
 - Before a session ends, leave the docs so that the next agent can start cold: the card's result, the ledger entries,
-  HANDOVER.md, and ENVIRONMENT.md if the setup changed.
+  HANDOVER.md, and ENVIRONMENT.md if the setup changed (all in `docs/fork/`).
 
 ## Git workflow
 
@@ -305,22 +307,22 @@ The exception is a branch the owner said to keep separate, such as `sq-01-steam-
   Never use GitHub's "Sync fork" button. Never rebase `master`.
 - After an upstream merge, run `python -m platformio test -e native -f test_frozen_link` before anything is flashed. A
   failure means the merged module may no longer talk to the bootloader already on the BlackPill. Do not just update the
-  test's bytes: tell the owner, and follow the choice in the test's header (STM32-PORT.md 13.11).
+  test's bytes: tell the owner, and follow the choice in the test's header (docs/fork/STM32-PORT.md 13.11).
 - The clone is shallow, and a full-history fetch is about 955 MB. Do not unshallow it.
 
 ## Documentation conventions
 
 - IDs are stable and never reused: L- facts, R- risks, D- decisions and Q- questions (each a file in `docs/fork/ledger/`), T-NN
   task cards (each a file in `docs/fork/tasks/`) and SQ-NN side quests.
-- **One file per entry, so that pull requests do not conflict** (D-T74-1). Never add a row to LEDGER.md or a card to
-  TASKS.md: CI's `doc-refs` job fails on one. A new fact, risk, decision or question is numbered within the card that
+- **One file per entry, so that pull requests do not conflict** (D-T74-1). Never add a row to docs/fork/LEDGER.md or a card to
+  docs/fork/TASKS.md: CI's `doc-refs` job fails on one. A new fact, risk, decision or question is numbered within the card that
   adds it: `L-T<NN>-1`, `L-T<NN>-2`, `D-T<NN>-1` ([docs/fork/ledger/README.md](docs/fork/ledger/README.md) has the format). A session
   without a card adds one first, `docs/fork/tasks/T-NN.md` with the number `python scripts/docs/index.py next-card` prints
   ([docs/fork/tasks/README.md](docs/fork/tasks/README.md)). `python scripts/docs/index.py tasks` prints the queue.
 - Every fact in the ledger and the side quests carries a status: VERIFIED, DERIVED, UNVERIFIED or BENCH. Search-engine
   snippets are UNVERIFIED leads.
 - Write absolute dates (2026-12-07), never "today" or "yesterday".
-- **Keep [ENVIRONMENT.md](ENVIRONMENT.md) current.** When you install, remove or upgrade anything the work depends on,
+- **Keep [ENVIRONMENT.md](docs/fork/ENVIRONMENT.md) current.** When you install, remove or upgrade anything the work depends on,
   update it in the same pull request. That covers tools and their versions; Python packages and global npm tools; an
   environment variable, PATH entry or script in `~/bin`; a driver or Windows setting; WSL packages; a CI job, action or
   runner step; a GitHub setting, secret, label, app or ruleset; a reviewer; and Claude Code hooks or settings. Say what,

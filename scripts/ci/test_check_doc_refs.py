@@ -180,13 +180,71 @@ class EntryFiles(unittest.TestCase):
         self.assertEqual([], list(check.layout_findings(paths)))
 
     def test_an_entry_defined_again_in_its_old_home(self):
-        old = self.write("LEDGER.md", "## Facts\n\n| ID | Fact |\n|---|---|\n| %s | x |\n\n### %s Card\n" % (L, A))
+        ledger_home, tasks_home = check.OLD_HOMES
+        old = self.write(ledger_home, "## Facts\n\n| ID | Fact |\n|---|---|\n| %s | x |\n\n### %s Card\n" % (L, A))
         sq = made_up("SQ", 97)
-        tasks = self.write("TASKS.md", "### %s Side quest\n" % sq)
+        tasks = self.write(tasks_home, "### %s Side quest\n" % sq)
         found = dict(check.layout_findings([old, tasks]))
         self.assertEqual([old], list(found))
         self.assertIn(L, found[old])
         self.assertIn(A, found[old])
+
+
+class BrokenLinks(unittest.TestCase):
+    """Links are followed relative to the file that holds them, and the files are read from the repository's root, so each
+    test works in a folder of its own."""
+
+    def setUp(self):
+        self.old = os.getcwd()
+        self.root = tempfile.mkdtemp()
+        os.chdir(self.root)
+        self.write("docs/fork/HANDOVER.md", "# Handover\n")
+        self.write("docs/fork/side-quests/notes.md", "# Side quest\n")
+        self.write("AGENTS.md", "# Agents\n")
+        self.paths = ["docs/fork/HANDOVER.md", "docs/fork/side-quests/notes.md", "AGENTS.md"]
+
+    def tearDown(self):
+        os.chdir(self.old)
+
+    def write(self, path, text):
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+        return path
+
+    def broken(self, path, text):
+        self.write(path, text)
+        return [target for found, target in check.broken_links(self.paths + [path]) if found == path]
+
+    def test_a_link_to_a_file_or_a_folder_that_exists(self):
+        text = "[a](HANDOVER.md) [b](side-quests/notes.md) [c](../../AGENTS.md) [d](side-quests/) [e](./HANDOVER.md)\n"
+        self.assertEqual([], self.broken("docs/fork/README.md", text))
+
+    def test_a_link_to_the_old_place_of_a_moved_file(self):
+        found = self.broken("docs/fork/README.md", "[a](../../HANDOVER.md) [b](side-quests/gone.md) [c](/HANDOVER.md)\n")
+        self.assertEqual(["../../HANDOVER.md", "side-quests/gone.md", "/HANDOVER.md"], found)
+
+    def test_a_slash_at_the_start_reads_from_the_repository_root(self):
+        self.assertEqual([], self.broken("docs/fork/README.md", "[a](/docs/fork/HANDOVER.md)\n"))
+
+    def test_the_part_after_a_hash_or_a_question_mark_does_not_count(self):
+        text = "[a](HANDOVER.md#gotchas) [b](HANDOVER.md?plain=1) [c](#top) [d](https://example.com/x.md) [e](mailto:a@b.c)\n"
+        self.assertEqual([], self.broken("docs/fork/README.md", text))
+
+    def test_a_link_in_a_code_block_or_a_code_span_is_not_a_link(self):
+        text = "```\n[a](gone.md)\n```\n\nText `[b](gone.md)` and a reference [c][ref].\n\n[ref]: HANDOVER.md\n"
+        self.assertEqual([], self.broken("docs/fork/README.md", text))
+
+    def test_a_reference_definition_and_an_image_are_followed(self):
+        found = self.broken("docs/fork/README.md", "[c][ref] ![i](gone.png)\n\n[ref]: gone.md\n")
+        self.assertEqual(["gone.md", "gone.png"], sorted(found))
+
+    def test_a_link_that_leaves_the_repository(self):
+        self.assertEqual(["../../../x.md"], self.broken("docs/fork/README.md", "[a](../../../x.md)\n"))
+
+    def test_only_the_fork_s_own_files_are_followed(self):
+        self.assertEqual([], self.broken("README.md", "[a](gone.md)\n"))
+        self.assertEqual(["gone.md"], self.broken("sim-stm32/README.md", "[a](gone.md)\n"))
 
 
 if __name__ == "__main__":

@@ -18,8 +18,8 @@ Since stage 4d the tests break the machine on purpose and watch the controller's
 open circuit, a heater relay welded shut, a fault and a stalled task, each with the outputs on (`tests/safety.robot`).
 Which suite covers which safety path, and what stays with the machine: [Safety paths](#safety-paths).
 
-Background and limits: [side-quests/SQ-07-simulate-the-machine.md](../side-quests/SQ-07-simulate-the-machine.md) (stage
-4) and the stage 3 report, [side-quests/SQ-07/stage-3-feasibility.md](../side-quests/SQ-07/stage-3-feasibility.md).
+Background and limits: [docs/fork/side-quests/SQ-07-simulate-the-machine.md](../docs/fork/side-quests/SQ-07-simulate-the-machine.md) (stage
+4) and the stage 3 report, [docs/fork/side-quests/SQ-07/stage-3-feasibility.md](../docs/fork/side-quests/SQ-07/stage-3-feasibility.md).
 "Sim-tested" is never "verified on the machine" (AGENTS.md, hard rule 7).
 
 ## Run it

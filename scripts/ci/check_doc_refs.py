@@ -15,7 +15,12 @@ define anything.
 
 Every entry is a file of its own, so that pull requests running side by side add files instead of rows at the same spot
 (D-T74-1). The check also flags a file in `docs/fork/ledger/` or `docs/fork/tasks/` whose name is not an ID of that folder's kinds or whose
-first heading does not start with that ID, and an entry or card that LEDGER.md or TASKS.md defines again.
+first heading does not start with that ID, and an entry or card that docs/fork/LEDGER.md or docs/fork/TASKS.md defines
+again.
+
+It also follows the relative links of the fork's own Markdown files (LINK_CHECKED) and flags one whose target is no
+tracked file or folder: the docs moved to `docs/fork/` once (T-40), and a link that still names the old place would
+otherwise surface only when a reader clicks it.
 
 A source line that holds something shaped like an ID but is not a reference (a literal, a part number) is skipped when it
 also carries the marker `doc-refs: ignore`.
@@ -27,8 +32,10 @@ also carries the marker `doc-refs: ignore`.
 
 import os
 import re
+import posixpath
 import subprocess
 import sys
+from urllib.parse import unquote
 
 from markdown_it import MarkdownIt
 
@@ -40,7 +47,11 @@ SIDE_QUEST_FILE = re.compile(r"(?:^|/)(SQ-\d{2,3})-[^/]*\.md$")
 ENTRY_FOLDERS = {"docs/fork/ledger/": ("L", "R", "D", "Q"), "docs/fork/tasks/": ("T",)}
 FOLDER_README = "README.md"
 # The files the entries were split out of (D-T74-1). An entry defined there again would be a second copy that drifts.
-OLD_HOMES = ("LEDGER.md", "TASKS.md")
+OLD_HOMES = ("docs/fork/LEDGER.md", "docs/fork/TASKS.md")
+# The Markdown files whose relative links are followed: the fork's own docs. Upstream's files are left out, so that a merge
+# from upstream is never held up by a link of theirs.
+LINK_CHECKED = ("docs/fork/", "sim-stm32/", "scripts/", "ports/", "AGENTS.md", "CLAUDE.md", "UPSTREAM.md")
+URL_SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 IGNORE_MARKER = "doc-refs: ignore"
 SUFFIXES = (
     ".c", ".cpp", ".h", ".hpp", ".s", ".ld", ".proto", ".options", ".py", ".sh", ".tcl", ".ini", ".properties",
@@ -184,6 +195,51 @@ def layout_findings(paths):
                 yield path, "defines %s; move each to `docs/fork/ledger/<ID>.md` or `docs/fork/tasks/<ID>.md`" % ", ".join(again)
 
 
+def link_targets(text):
+    """The destination of each link and image in a Markdown document, as it is written. Code and HTML are not parsed."""
+
+    def walk(tokens):
+        for token in tokens:
+            if token.type == "link_open":
+                yield token.attrGet("href")
+            elif token.type == "image":
+                yield token.attrGet("src")
+            if token.children:
+                yield from walk(token.children)
+
+    return [target for target in walk(MARKDOWN.parse(text)) if target]
+
+
+def broken_links(paths):
+    """(path, target) for each relative link in the fork's Markdown files whose target is no tracked file or folder. A
+    link to a web address or only to a heading is left alone, and so is the part of a target after `#` or `?`."""
+    files = set(paths)
+    folders = {"."}
+    for path in paths:
+        folder = posixpath.dirname(path)
+        while folder:
+            folders.add(folder)
+            folder = posixpath.dirname(folder)
+    for path in paths:
+        if not path.endswith(".md") or not path.startswith(LINK_CHECKED):
+            continue
+        try:
+            with open(path, "r", encoding="utf-8", errors="replace") as f:
+                text = f.read()
+        except OSError:
+            continue  # a tracked link whose target is missing; git shows it, and it links nowhere here
+        for target in link_targets(text):
+            name = unquote(re.split(r"[#?]", target, maxsplit=1)[0])
+            if not name or URL_SCHEME.match(target):
+                continue
+            if name.startswith("/"):
+                resolved = posixpath.normpath(name.lstrip("/"))  # GitHub reads a leading slash from the repository's root
+            else:
+                resolved = posixpath.normpath(posixpath.join(posixpath.dirname(path), name))
+            if resolved not in files and resolved not in folders:
+                yield path, target
+
+
 def source_files(paths):
     for path in paths:
         if path.lower().endswith(SUFFIXES) and not path.startswith(SKIPPED_FOLDERS):
@@ -232,18 +288,27 @@ def main():
         report += ["", "| file | fix |", "|---|---|"]
         for path, problem in layout:
             report.append("| `%s` | %s |" % (path, problem))
-    text ="\n".join(report) + "\n"
+    broken = list(broken_links(paths))
+    report += ["", "## Links to files that do not exist", ""]
+    if not broken:
+        report.append("None.")
+    else:
+        report.append("%d links in the fork's Markdown files point at nothing. Fix the path." % len(broken))
+        report += ["", "| file | link |", "|---|---|"]
+        for path, target in broken:
+            report.append("| `%s` | `%s` |" % (path, target))
+    text = "\n".join(report) + "\n"
     print(text, end="")
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
         with open(summary, "a", encoding="utf-8") as f:
             f.write(text)
 
-    if not found and not layout:
+    if not found and not layout and not broken:
         return 0
     if os.environ.get("REPORT_ONLY") == "1":
-        print("::warning title=doc-refs::%d lines name an ID the docs do not define, %d entry files are out of place "
-              "(report only)." % (total, len(layout)))
+        print("::warning title=doc-refs::%d lines name an ID the docs do not define, %d entry files are out of place, "
+              "%d links point at nothing (report only)." % (total, len(layout), len(broken)))
         return 0
     return 1
 
