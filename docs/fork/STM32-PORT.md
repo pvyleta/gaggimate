@@ -7,7 +7,7 @@ Written 2026-12-05, updated 2026-12-06. **It compiles and links. Nothing has run
 so every statement about run-time behaviour below is DERIVED from reading source, never BENCH.
 
 Changes on 2026-12-06: the ESP32 adapter config (`GAGGIUINO_V3_ESP`) and its two envs were removed from this branch
-(SHELVED.md), so `-DGAGGIUINO_V3` now means this build only and stops with an `#error` without `-DGM_PLATFORM_STM32`;
+(issues labelled `shelved`), so `-DGAGGIUINO_V3` now means this build only and stops with an `#error` without `-DGM_PLATFORM_STM32`;
 the env uploads over DFU (`upload_protocol = dfu`); comments say "port" instead of "spike". Rebuilt the same day: flash
 and RAM identical to the figures below, stock `controller` still 735,153 B.
 
@@ -45,7 +45,7 @@ link has a fallback to 115200 baud for T-13 (section 9, step 4). Both come from 
 Flash 157,028 B and RAM 24,460 B; stock `controller` still 735,153 B and 61,812 B, its code and data byte-identical (section 3).
 The filter change is in the image flashed for T-13 (LEDGER L-157), which booted normally; a hot restart, the only case where it
 differs from upstream, has not been seen. With the stock display that case rarely heats: a restart drops the link and the module
-goes to Standby (heater target 0), so the change is defensive (TASKS T-19).
+goes to Standby (heater target 0), so the change is defensive (T-19 (#111)).
 
 ## 1. Result
 
@@ -946,7 +946,7 @@ The owner answered "continue" on 2026-12-07, taken as these defaults (T-30).
 
 ### 13.15 Stage 1 as built (T-30, 2026-12-07)
 
-Built, host-tested and run on the board on 2026-12-07, off mains (TASKS T-30, LEDGER L-168): the board boots through the
+Built, host-tested and run on the board on 2026-12-07, off mains (T-30 (#122), LEDGER L-168): the board boots through the
 bootloader, a trial image confirms itself after 60 s with the module, a test fault reports `reset=iwdg` through BKP18R,
 and SWD reads show the four outputs low. Since then the BlackPill runs bootloader v1 and slot A.
 
@@ -1012,7 +1012,7 @@ bootloader.
 
 ### 13.16 Stage 2 as built (T-31, 2026-12-08)
 
-Built and host-tested, **not flashed and not run** (TASKS T-31, LEDGER L-169). Stage 3 runs it on the board with the owner.
+Built and host-tested, **not flashed and not run** (T-31 (#123), LEDGER L-169). Stage 3 runs it on the board with the owner.
 
 **Shared protocol**, `lib/NanoPbComm/src/uart/UartOtaSlots.h`: the command codes `INFO` (`0x05`) and `ACTIVATE` (`0x06`), the
 `INFO` answer, the reason values that refusals carry, what the application does with each request (`appAction()`), and the
@@ -1163,7 +1163,7 @@ B `8edc163` (sequence 5, confirmed), running; module `8edc163`.
 
 ### 13.18 The update before the startup mode (T-35, 2026-12-08)
 
-Two findings of the bench (13.17) that the owner wanted fixed (TASKS T-35, LEDGER L-173). Module only (`GM_CONTROLLER_SLOTS`, `display-headless-n16r8`):
+Two findings of the bench (13.17) that the owner wanted fixed (T-35 (#127), LEDGER L-173). Module only (`GM_CONTROLLER_SLOTS`, `display-headless-n16r8`):
 no change to the `INFO` layout, the bootloader or the controller, and the stock display builds compile what they did.
 
 **The startup mode waits for the check.** Upstream's `Controller::onSystemInfo()` applies the startup mode the first time the
@@ -1208,7 +1208,7 @@ crashing, the boot words' failures plus the crash that rejected it, which the bo
 that never confirmed, its boots. Both notes (`run()`, `followUp()`) use it. `test_uart_ota_slots` runs the bootloader's own
 `decide()` through a crash loop (3) and through 10 unconfirmed boots (10).
 
-**The follow-up no longer keeps a waiting bootloader in update mode** (TASKS T-37, 2026-12-09, LEDGER L-197; module only,
+**The follow-up no longer keeps a waiting bootloader in update mode** (T-37 (#129), 2026-12-09, LEDGER L-197; module only,
 behind `GM_CONTROLLER_SLOTS`). Every request on the OTA channel restarts the bootloader's 30 s give-up, `INFO` included
 (`poll()` in `boot_update.cpp`). So the follow-up, which asks `INFO` every second until an application answers, kept a
 bootloader that waits after a failure in update mode until its 5 minutes ended: about 5.5 minutes with the machine stopped
@@ -1240,7 +1240,7 @@ waiting 40 s after a refused `ACTIVATE` with `INFO` every second, leaving at onc
 single `INFO`. Not run on the machine. The switch back before a transfer (`revert()`) gets the same follow-up since T-79
 (below).
 
-**A refused update is tried again when it can succeed, and not at every start** (TASKS T-76, 2026-12-09, LEDGER L-210;
+**A refused update is tried again when it can succeed, and not at every start** (T-76 (#168), 2026-12-09, LEDGER L-210;
 module only, behind `GM_CONTROLLER_SLOTS`; found by the review of 2026-12-09). Two refusals used to end the check until the
 module's next start, and neither changes the bootloader, the slot builds or the `INFO` layout.
 
@@ -1285,7 +1285,7 @@ the module's fourth try after its link-loss stop, and the real bootloader still 
 refusal and taking a `BEGIN` at once. The sim has only the slot A image, so the fallback into the same slot is checked only
 on the receiver. Not run on the machine.
 
-**A refused switch back is followed up too** (TASKS T-79, 2026-12-09, LEDGER L-T79-1; module only, behind
+**A refused switch back is followed up too** (T-79 (#170), 2026-12-09, LEDGER L-T79-1; module only, behind
 `GM_CONTROLLER_SLOTS`). When the current build runs on trial and the free slot holds the only confirmed build, the module
 first switches back to it with `ACTIVATE` (13.9 step 4). If that failed other than as busy, the check ended with no
 follow-up. A refusal (`REASON_NO_ACTIVATION_LEFT`, for example) comes from the bootloader that the application reset into,
@@ -1390,7 +1390,7 @@ placement for every 8-byte stack alignment, which guard an address hit, the marg
 (`guard=`, no frame after a stacking error). Sim: `sim-stm32/tests/fault_traps.robot` boots a normal image for a minute with no
 handler hit, then one test-fault image (built by `scripts/sim.sh stm32 test` into `.pio/build-faulttest`) with faults 3 to 8,
 each of which stops through its own vector and leaves the expected record (LEDGER L-186). Faults on purpose: test faults 3 to 8
-(section 11). Not yet on the machine: the bench steps are in TASKS T-61.
+(section 11). Not yet on the machine: the bench steps are in T-61 (#153).
 
 ## 15. Heater runaway check (T-77, 2026-12-09)
 
@@ -1404,7 +1404,7 @@ the heater before the boiler's thermal fuse (if it is still in the circuit, LEDG
 **Shelved (T-95, D-T95-1, 2026-12-09).** The owner switched the check off for now. `GM_HEATER_RISE_TRIP` gates the check and no
 env sets it; `GM_HEATER_RISE_GUARD` stays and builds only the latch hold below, which also covers the over-temperature
 shutdown and the zero-cross fault. The log says once at start-up that the check is off, and `sim-stm32/tests/heater_rise.robot`
-pins that on the real image; its trip test is skipped. What this gives up: R-T95-1. To revive: SHELVED.md section 5. The rest of
+pins that on the real image; its trip test is skipped. What this gives up: R-T95-1. To revive: T-77 (#169). The rest of
 this section describes the check as built.
 
 **What.** Behind `-DGM_HEATER_RISE_GUARD`, set in `controller-stm32-blackpill` and so in its slot builds. The decision is
@@ -1489,7 +1489,7 @@ mains and the module stand-in sending a 93 C setpoint. The heater pin came on at
 came at 40.39 s with the reading at 25.00 C, the pin went off 0.1 ms later, the stand-in heard error 4, and the heater did not
 come on again. With mains, `plant.robot` passes with this build: the boiler heats at full power to 92.5 C in 64.7 s and holds
 there with no trip; its link-loss test opens the valve, which holds the check off. Not on the machine: the bench steps are in
-TASKS T-77.
+T-77 (#169).
 
 ## 16. The pump's gate when the zero-cross stops (T-71, 2026-12-09)
 
@@ -1605,4 +1605,4 @@ zero-cross and the module stand-in: full and half power for 10 s each with no tr
 pump at full power, PA1 low 26 ms later, the fault logged and error 64 at the stand-in, and the gate staying low when mains
 and pump commands come back; an off command and the link-loss stop each calling `gm_pump_gate_off()` with the gate still
 high and leaving it low; no mains at boot with the pump asked for, no fault, then the pump running once mains comes. Not on
-the machine: the bench steps are in TASKS T-71.
+the machine: the bench steps are in T-71 (#163).

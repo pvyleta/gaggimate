@@ -12,7 +12,7 @@ run on hardware yet.** This page is the plan for your first sessions at the mach
 ## How to run it
 
 Open a Claude session in this repo, on branch `master`, and say
-**"Do T-10 from TASKS.md"**. When it is done, start a new session with "Do T-11", then "Do
+**"Do T-10"**. When it is done, start a new session with "Do T-11", then "Do
 T-12". The agent runs the PC side (commands, logs, records). You do the physical steps and
 read out what you see. Photos help: the agent can read a picture of a chip marking or a wiring
 run.
