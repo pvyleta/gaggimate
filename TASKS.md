@@ -1303,8 +1303,8 @@ T-39 builds, not through the local ff-only merge.
 
 - **Model:** Opus. **Owner at the machine.** **Depends on:** T-53.
 - **Do:**
-  1. Make every CI check blocking. Refresh the whole-fork review PR and record CodeRabbit's and SonarQube Cloud's numbers
-     against T-39's baseline in SQ-06's log. Fix what is left, or record it as cards.
+  1. Make every CI check blocking. Refresh the whole-fork review PR and record the Claude review's (CodeRabbit's until
+     D-21) and SonarQube Cloud's numbers against T-39's baseline in SQ-06's log. Fix what is left, or record it as cards.
   2. Bench, with the machine unplugged at the wall. Connect the ST-Link and the module's USB-C to the PC, and keep J1
      connected.
      - Flash the bootloader over the ST-Link with `-e stm32-bootloader -t upload`, and the controller through the module.
@@ -1597,8 +1597,13 @@ T-39 builds, not through the local ff-only merge.
     stock `controller` 735,185 B / 61,812 B, identical to `2d8da60` apart from the ELF file's hash
     (`scripts/ci/compare_images.sh`).
   - Docs: AGENTS.md (hard rule 1, Testing), PLAN section 3 rule 2, this file's protocol, HANDOVER section 6,
-    side-quests/README.md, STM32-PORT.md 13.7, L-101, R-08, `.coderabbit.yaml` (the new files are STRICT) and the pull
-    request template now name what each cut-off does. New: R-26 (what no check sees), Q-16 (the thermal fuse).
+    side-quests/README.md, STM32-PORT.md 13.7, L-101, R-08 and the pull request template now name what each cut-off
+    does. New: R-26 (what no check sees), Q-16 (the thermal fuse).
+  - Left for a pull request the owner merges, since the Claude review never approves a change to itself (AGENTS.md, Git
+    workflow step 5): add `HeaterRiseGuard.h`, `test/test_heater_rise_guard/` and `sim-stm32/tests/heater_rise.robot`
+    to the heater's STRICT paths in `.github/claude-review/rules.md`, name the call to `checkHeaterRise()` in the
+    controller's STRICT rule, and replace "thermal-runaway shutoff" there with what each cut-off does (its lines 26, 119
+    and 128 on 2026-12-09).
 - **Bench steps for the owner** (agent at the PC, owner at the machine). This changes a safety path: the build goes on the
   machine only once the owner agrees (AGENTS.md hard rule 5), by a test build installed over Wi-Fi or the module flashed
   over USB (RELEASES.md section 1); the module brings the controller along.
