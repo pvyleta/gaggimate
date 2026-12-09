@@ -903,6 +903,41 @@ void GaggiMateController::holdRunawayLatch() {
 #endif
 
 #ifdef GM_PLATFORM_STM32
+// STM32 port, T-72: the pressure sensor error (gm_pressure_guard_logic.h). At the end of the file, like slotEnterUpdate().
+// The error is the controller's own errorState, as for a thermal runaway: the module ends the shot and shows it, the
+// controller ignores commands while it stands and sends it again when the link comes back. Unlike a thermal runaway it clears
+// by itself, since a pressure reading that is back is as good as before. errorState is changed only from NONE to the pressure
+// error and back, each in one critical section, so that a thermal runaway set at the same time by the thermocouple task is
+// never overwritten or cleared from here.
+void GaggiMateController::checkPressureReading() {
+    if (!_config.capabilites.pressure || !_config.capabilites.dimming)
+        return;
+    static portMUX_TYPE errorMux = portMUX_INITIALIZER_UNLOCKED;
+    const bool regulating = static_cast<DimmedPump *>(pump.get())->regulatesOnPressure();
+    const pressure_guard::Action action = gm_pressure_decide(regulating, errorState == ERROR_CODE_PRESSURE_SENSOR);
+    if (action == pressure_guard::Action::NONE)
+        return;
+    const bool raise = action == pressure_guard::Action::RAISE;
+    const size_t from = raise ? ERROR_CODE_NONE : ERROR_CODE_PRESSURE_SENSOR;
+    const size_t to = raise ? ERROR_CODE_PRESSURE_SENSOR : ERROR_CODE_NONE;
+    portENTER_CRITICAL(&errorMux);
+    const bool changed = errorState == from;
+    if (changed)
+        errorState = to;
+    portEXIT_CRITICAL(&errorMux);
+    if (!changed)
+        return; // another fault stands, and it keeps the outputs off
+    if (raise) {
+        stopOutputs(); // after errorState, so that a command arriving from now on is ignored
+        ESP_LOGE(LOG_TAG, "No pressure reading for %lu ms while the pump regulates on it: outputs off, error %d",
+                 static_cast<unsigned long>(gm_pressure_age_ms()), ERROR_CODE_PRESSURE_SENSOR);
+    } else {
+        ESP_LOGI(LOG_TAG, "Pressure readings back for %lu ms: error %d cleared",
+                 static_cast<unsigned long>(pressure_guard::CLEAR_MS), ERROR_CODE_PRESSURE_SENSOR);
+    }
+    _comms.sendError(static_cast<int>(to));
+}
+
 // T-71 (STM32-PORT.md section 16). At the end of the file for the same reason as slotEnterUpdate(). Latched like the thermal
 // fault, and for the same reason: on this board the controller runs from the same mains as the zero-cross detector, so edges
 // that stop while the controller runs mean a failed detector, or a mains break shorter than the power supply's hold-up; either

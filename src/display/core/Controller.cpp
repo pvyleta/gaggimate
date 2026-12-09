@@ -814,6 +814,11 @@ String Controller::getSystemStateMessage() const {
         return systemInfo.protocolVersion > gm_proto::PROTOCOL_VERSION ? "Version mismatch, update display"
                                                                        : "Version mismatch, update controller";
     case SYSTEM_ERROR:
+#ifdef GM_CONTROLLER_SLOTS
+        // T-72: only the fork's STM32 controller, the one this module serves, sends it; it clears by itself.
+        if (error == ERROR_CODE_PRESSURE_SENSOR)
+            return "Pressure sensor error";
+#endif
         return error == ERROR_CODE_RUNAWAY ? "Temperature error, restart..." : "Unknown error";
     case SYSTEM_WAITING_CONTROLLER:
         return "Waiting for controller...";

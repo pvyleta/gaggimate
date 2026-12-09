@@ -78,5 +78,9 @@ constexpr int ERROR_CODE_AUTOTUNE_TIMEOUT = 6;
 // output until a restart. Far above upstream's codes, so that one upstream adds later cannot take its value. The module
 // handles it as any other error: it ends the process, goes to Standby and shows "Unknown error".
 constexpr int ERROR_CODE_ZERO_CROSS = 64;
+// Fork only (T-72), not in gaggimate.ErrorCode: the STM32 controller had no pressure reading for a second while the pump
+// regulated on it, and stopped every output. It clears the error itself, with NONE, once readings are back. Far above
+// upstream's codes, so that one upstream adds later cannot take its value; travels in Error.code like the others.
+constexpr int ERROR_CODE_PRESSURE_SENSOR = 66;
 
 #endif // GAGGIMATE_COMM_H

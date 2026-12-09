@@ -44,6 +44,10 @@ class DimmedPump : public Pump {
     void setBinaryMode(bool binaryMode);
     // Floor (0..100) for a pump with a pressure or flow setpoint above zero, so an FOC drive keeps spinning.
     void setMinPower(float minPower);
+#ifdef GM_PLATFORM_STM32
+    // STM32 port, T-72: the pump has a pressure or flow target, so it regulates on the pressure reading.
+    bool regulatesOnPressure() const { return _mode != ControlMode::POWER && (_ctrlPressure > 0.0f || _ctrlFlow > 0.0f); }
+#endif
 
   private:
     uint8_t _ssr_pin;
@@ -81,6 +85,9 @@ class DimmedPump : public Pump {
 
     void updatePower(bool freshPressure, float sampleTime, float elapsed);
     int64_t _lastUpdateUs = 0;
+#ifdef GM_PLATFORM_STM32
+    bool holdForStalePressure(); // STM32 port, T-72: in DimmedPump.cpp
+#endif
     void onPressureUpdate(float pressure);
 
     const char *LOG_TAG = "DimmedPump";

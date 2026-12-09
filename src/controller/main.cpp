@@ -28,6 +28,7 @@ static void controllerTask(void *) {
 #ifdef GM_HEATER_RISE_GUARD
         controller.checkHeaterRise(millis()); // T-77: stop a heater that runs hard while the boiler's reading does not rise
 #endif
+        controller.checkPressureReading(); // T-72: the pressure sensor error, when the reading has been stale for a second
         gm_task_alive(task_watchdog::TASK_LOOP);
         // T-71: the gate is already off; this stops the other outputs and tells the module. Here rather than in the tick
         // interrupt, because it logs and sends over J1.

@@ -189,6 +189,13 @@ filter starts (T-19).
   16-bit `HardwareTimer` and wakes a task, then does blocking I2C. At 500 SPS that is my estimate of 15 to 20% of the
   single core in I2C waits (not measured). Pressure control depends on it. T-06 logs conversions per second and late wake-ups
   (section 10); not yet read on the chip.
+- **A stuck I2C bus and a frozen pressure reading: handled since T-72 (L-199), not yet on the machine.** The STM32 core never
+  frees a stuck bus after boot, where the ESP32's driver does. After 3 failed ADC steps in a row the port resets I2C1 and
+  clocks the bus free (NXP UM10204 3.1.16), at most every 0.5 s and backing off to 16 s (`gm_i2c_recovery_logic.h`). A
+  reading with no sample for 100 ms is stale: the controller reports 0 bar, holds a pump with a pressure or flow target off,
+  and after 1 s stops every output and sends error 66 to the module, which clears by itself after 1 s of samples again
+  (`gm_pressure_guard_logic.h`, `src/controller/stm32_pressure_guard.cpp`). The task watchdog's ADC timeout is unchanged: a
+  pass on a stuck bus still takes up to about 1 s before the recovery comes.
 - **Ambiguous overload: fixed by T-07.** The build used to warn, at `ADSAdc.cpp:23` and `GaggiuinoV3Check.cpp:67`, that
   `Wire1.begin(uint8_t, uint8_t, uint32_t)` was ambiguous under ISO C++ between the shim's `GmTwoWire::begin(int, int, uint32_t)`
   and `TwoWire::begin(uint8_t, bool, bool)`; GCC picked the shim's, the one meant. The shim's overload now takes

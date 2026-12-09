@@ -6,7 +6,7 @@
 | Opened | 2026-12-08 |
 | Owner at the machine | stage 2 (first release, installed over Wi-Fi off mains); stage 3 (first update on mains) |
 | Touches | no firmware: the module on the machine can already update from the fork's releases (L-145). `scripts/release_fork.sh` (T-34), RELEASES.md and the docs. Option A's firmware design (sections 3.2 to 3.5) is not used |
-| Waiting on it | the T-35 bench (TASKS.md), deferred by the owner on 2026-12-08 until the module can be updated over Wi-Fi |
+| Waiting on it | nothing: the T-35 bench it waited for ran on mains by log (L-180), and the owner closed T-35 on 2026-12-09 |
 
 ## 1. The question
 

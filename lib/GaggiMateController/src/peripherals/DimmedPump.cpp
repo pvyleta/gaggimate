@@ -31,9 +31,29 @@ void DimmedPump::loop() {
     const bool fresh = _pressureSensor->consumeAverage();
     if (fresh)
         _currentPressure = _pressureSensor->getAveragedPressure();
+#ifdef GM_PLATFORM_STM32
+    if (holdForStalePressure())
+        return;
+#endif
     updatePower(fresh, _pressureSensor->getSampleTime(), elapsed);
     _currentFlow = _pressureController.getPumpFlowRate();
 }
+
+#ifdef GM_PLATFORM_STM32
+// STM32 port, T-72: with no pressure sample for STALE_MS (gm_pressure_guard_logic.h) a pressure or flow target cannot be
+// regulated: both need the reading, and a frozen one below the target would drive the pump harder for the rest of the shot.
+// So the pump stays off and moves no water, and the pressure controller is not updated: it neither integrates nor estimates
+// on the stale value, and takes up where it stopped once samples come again. A POWER command needs no reading and runs on.
+// If the reading stays stale, GaggiMateController::checkPressureReading() ends the shot with an error after FAULT_MS.
+bool DimmedPump::holdForStalePressure() {
+    if (_mode == ControlMode::POWER || !gm_pressure_stale())
+        return false;
+    _power = 0.0f;
+    _currentFlow = 0.0f;
+    _psm.set(0);
+    return true;
+}
+#endif
 
 void DimmedPump::setPower(float setpoint) {
     ESP_LOGV(LOG_TAG, "Setting power to %2f", setpoint);
