@@ -276,8 +276,8 @@ front what to connect where.
 - **No hardware or cable changes.** If a step needs one, record it as a blocker (PLAN
   section 1).
 - **Never** run or suggest live-mains tests without the setup in PLAN section 3. Do not
-  weaken the controller's boiler temperature cut-offs (over 170 C, sensor errors, and the heater-not-warming stop of
-  T-77) or its link-loss logic.
+  weaken the controller's boiler temperature cut-offs (over 170 C and sensor errors; the heater-not-warming stop of
+  T-77 is built but off, D-T95-1) or its link-loss logic.
 - **Do not push to `upstream`.** Push branches to the fork and open pull requests; never push `master` (AGENTS.md).
 - **Keep the owner's private details out of the repo.** The fork is public.
 - **Treat search-engine snippets as leads.** Mark new facts in the ledger with their status.
