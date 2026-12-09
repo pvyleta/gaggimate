@@ -1302,8 +1302,8 @@ T-39 builds, not through the local ff-only merge.
 
 - **Model:** Opus. **Owner at the machine.** **Depends on:** T-53.
 - **Do:**
-  1. Make every CI check blocking. Refresh the whole-fork review PR and record CodeRabbit's and SonarQube Cloud's numbers
-     against T-39's baseline in SQ-06's log. Fix what is left, or record it as cards.
+  1. Make every CI check blocking. Refresh the whole-fork review PR and record the Claude review's (CodeRabbit's until
+     D-21) and SonarQube Cloud's numbers against T-39's baseline in SQ-06's log. Fix what is left, or record it as cards.
   2. Bench, with the machine unplugged at the wall. Connect the ST-Link and the module's USB-C to the PC, and keep J1
      connected.
      - Flash the bootloader over the ST-Link with `-e stm32-bootloader -t upload`, and the controller through the module.

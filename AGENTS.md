@@ -44,8 +44,9 @@ The code map in CONTRIBUTING.md describes upstream's layout and is still accurat
 - `test/test_*`: native host tests (Unity) for the port's logic headers.
 - `scripts/bench/`: `gm.py` (the live machine over Wi-Fi), log readers and other bench tools.
 - `.github/workflows/fork-ci.yml` and `scripts/ci/`: the fork's CI. `ci-gate` is the job that sums it up.
-- The reviewers and the merge gate: `.coderabbit.yaml`, `sonar-project.properties`, `.github/workflows/claude.yml` (the
-  Claude Action, on the owner's `@claude` only), and `scripts/sync_master.sh` (Git workflow).
+- The reviewers and the merge gate: `.github/workflows/claude-review.yml` with `.github/claude-review/` and
+  `scripts/ci/claude_review.py` (the required Claude review), `sonar-project.properties`, `.github/workflows/claude.yml`
+  (the Claude Action, on the owner's `@claude` only), and `scripts/sync_master.sh` (Git workflow).
 
 ## Hard rules
 
@@ -205,10 +206,10 @@ for one only for what the PC cannot reach (SQ-07).
 ## Git workflow
 
 `master` on the fork is the working branch (LEDGER D-13), and **it changes only through pull requests** (D-15, in
-force since 2026-12-08). A ruleset on it requires a pull request, the checks `ci-gate`, `CodeRabbit`,
+force since 2026-12-08). A ruleset on it requires a pull request, the checks `ci-gate`, `claude-review`,
 `SonarCloud Code Analysis` and `CodeQL`, one approving review and every conversation resolved, and refuses force pushes
-and deletion. In practice the approval is CodeRabbit's: agents open pull requests from the owner's account, and nobody
-can approve their own. The local `master` only ever fast-forwards to `origin/master`. Older notes that name
+and deletion. In practice the approval is the Claude review's, posted by `github-actions[bot]` (LEDGER D-21; it replaced
+CodeRabbit on 2026-12-09): agents open pull requests from the owner's account, and nobody can approve their own. The local `master` only ever fast-forwards to `origin/master`. Older notes that name
 `stm32-blackpill-spike` mean `master`.
 
 **At the start of a session** run `bash scripts/sync_master.sh` (Claude Code runs it through a hook). It fast-forwards
@@ -222,10 +223,9 @@ the main checkout and a new session worktree to `origin/master`, and warns about
 2. Commit. Messages are conventional, with the card ID: `feat(stm32): ... (T-NN)`, `fix(controller): ...`, `docs: ...`.
    **Review a larger change on the PC before you push it:** `bash scripts/local_review.sh`, once per pull request, in
    the background (it can take 15 minutes). Larger means 200 or more changed lines outside `*.md`, or any change to a
-   file that `.coderabbit.yaml` marks STRICT. Fix the correctness and safety findings, commit, do not run it again, and
-   push. It is not a gate: if it skips or fails, say so in your report and push anyway.
-   **It must cost the owner nothing:** run CodeRabbit's CLI only through that script (`usage` and `doctor` are fine to
-   run directly), never spend usage credits (`--use-credits`), and never confirm a price it asks about.
+   file under a STRICT path of `.github/claude-review/rules.md`. Fix the correctness and safety findings, commit, do not
+   run it again, and push. It is not a gate: if it skips or fails, say so in your report and push anyway. It runs the
+   local `claude` CLI on the owner's subscription with the review's own rules, never on an API key.
 3. Push the branch (`git push -u origin <branch>`) and open the pull request:
    `gh pr create -R pvyleta/gaggimate --base master --title "..." --body-file <file>`. The body follows
    `.github/pull_request_template.md`, and the title becomes the squash commit's message. One card is one pull request.
@@ -237,10 +237,16 @@ the main checkout and a new session worktree to `origin/master`, and warns about
    from the second round on, push a fix only for correctness, safety, a broken check or a real gap in what the card asks
    for, and put all of a round's fixes into one push. Answer other points (wording, style, nitpicks) in their thread with
    a one-line reason, then resolve it without pushing, and do not reopen what is resolved. Read the review's text too:
-   points outside the changed lines have no thread, and CodeRabbit may approve while they stand. CodeRabbit never approves
-   a pull request that changes `reviews.auto_approvals` in `.coderabbit.yaml`: ask the owner how to merge that one.
-   If a suggestion would weaken a safety path, decline it in the thread with the reason. `@coderabbitai review` asks for
-   a review that did not start. Never write `@claude` in a comment: from the owner's account it starts the Claude Action.
+   points outside the changed lines have no thread, and the review may approve while they stand.
+   The Claude review runs on every push to a pull request that is not a draft, and approves once no finding is
+   **blocking**; minor findings and nits only open threads. If you answer a blocking finding instead of fixing it (it is
+   wrong, or the owner decided otherwise), reply in its thread, then re-run the review on the same commit with the
+   command at the end of its text (`gh run rerun <run id> -R pvyleta/gaggimate`, the latest run only); it reads your
+   reply. Each run costs the owner's Claude usage, so re-run only for that or for a run that failed. The review never
+   approves a pull request that changes the review itself (`claude-review.yml`, `.github/claude-review/`,
+   `scripts/ci/claude_review.py`): ask the owner to merge that one. If a suggestion would weaken a safety
+   path, decline it in the thread with the reason. Never write `@claude` in a comment: from the owner's account it
+   starts the Claude Action.
 6. After the merge, bring the local `master` up: `git -C <main checkout> fetch origin`, then, if the main checkout is
    on `master` and clean, `git -C <main checkout> merge --ff-only --no-overwrite-ignore origin/master`. If it is on
    another branch, leave it there (another session may be using it): `git -C <main checkout> fetch origin master:master`
