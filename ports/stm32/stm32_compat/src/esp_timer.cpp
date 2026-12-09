@@ -1,4 +1,4 @@
-// STM32 port: esp_timer on a STM32duino HardwareTimer plus a service task. Untested on hardware.
+// STM32 port: esp_timer on a STM32duino HardwareTimer plus a service task.
 //
 // ESP-IDF's esp_timer (ESP_TIMER_TASK dispatch) runs callbacks on a task, microseconds after they are due. The
 // controller uses it for the ADS ADC schedule: one-shots of about 100 us to 1.4 ms, restarted from the ADC task.
@@ -107,7 +107,8 @@ esp_err_t esp_timer_create(const esp_timer_create_args_t *args, esp_timer_handle
     if (hw == nullptr) {
         hw = new HardwareTimer(GM_ESP_TIMER_INSTANCE);
         hw->attachInterrupt(onHardwareTimer);
-        // Above the display link and the ADC task, below nothing else: callbacks hold the ADC schedule.
+        // Above every control task, the display link and the ADC task included, and below only the task watchdog's supervisor
+        // (src/controller/stm32_task_watchdog.cpp): callbacks hold the ADC schedule.
         if (xTaskCreate(serviceLoop, "esp_timer", 1024, nullptr, configMAX_PRIORITIES - 2, &serviceTask) != pdPASS)
             return ESP_FAIL;
     }

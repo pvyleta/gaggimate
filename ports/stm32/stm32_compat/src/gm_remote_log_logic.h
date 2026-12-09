@@ -1,5 +1,5 @@
 #pragma once
-// STM32 port, SQ-03: the pure part of the controller's remote log (src/controller/stm32_remote_log.cpp), free of FreeRTOS and
+// STM32 port: the pure part of the controller's remote log (src/controller/stm32_remote_log.cpp), free of FreeRTOS and
 // Arduino so that test/test_remote_log runs it on the host. Every finished log line goes into this ring as well as to USB; the
 // server's pump task takes whole lines out and sends them to the module over J1 (lib/NanoPbComm/src/uart/UartLog.h).
 #include <stddef.h>

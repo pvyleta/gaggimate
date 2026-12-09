@@ -1,29 +1,13 @@
 #pragma once
-// SQ-02 stage 2 (STM32-PORT.md 13.6): the bootloader's receiver. It answers the module's requests on the OTA channel
-// (UartOta.h, UartOtaSlots.h) and writes the image into the free slot. Pure: the flash is a template parameter, the
-// bootloader's registers in src/stm32_bootloader/boot_update.cpp and a byte array in test/test_boot_receiver.
-//
-// The rules, as 13.6 sets them:
-// - BEGIN erases nothing. A BEGIN with the size and MD5 of the transfer under way is a duplicate: answered OK, nothing lost,
-//   and the next DATA gets BAD_OFFSET with the offset to go on from. Any other BEGIN starts again from offset 0.
-// - BEGIN is refused while the free slot holds the only confirmed image (gm_slots::lastConfirmed()), so a failed transfer or
-//   a rejected trial never leaves the board with nothing confirmed to start. The bootloader then leaves, as after an ABORT.
-// - The first DATA (offset 0, the vector table) is checked before anything is erased: a build for the other slot is refused.
-// - Each sector is erased when the first chunk that reaches it arrives, the slot's first sector (the header) first, so the
-//   slot is invalid from the first erase on. A repeated chunk is acknowledged again, as upstream's receiver does.
-// - END reads the image back from flash: MD5, the image info block (slot, header layout), the vector table, the image CRC.
-//   Only then does it write the header's fixed part and, last, the magic. The image starts on trial.
-// - ACTIVATE writes the next activation pair of a valid, confirmed, not rejected slot that holds the MD5 asked for (D8).
-// - After an install, an activation, an ABORT or a failed END the bootloader leaves (after() == Reset): it resets, and the next
-//   boot's decide() starts the newest valid slot. Requests that arrive while the flash is busy never reach handle(): the
-//   bootloader drops them, and the sender's retransmit is answered (13.6 step 3).
-//
-// Flash, the template parameter:
-//   const uint8_t *map(uint32_t address) const             memory-mapped read
-//   bool eraseSector(uint8_t sector)                        false on an error; calls back to keep the link alive while busy
-//   bool programWords(uint32_t address, const uint32_t *words, uint32_t count)   false on an error or a read-back mismatch
-//   uint32_t imageCrc(uint32_t address, uint32_t size)      gm_slots::crc32Image() of that flash
-//   void service()                                          keepalives and the watchdog during long work
+// The bootloader's receiver (docs/fork/STM32-PORT.md 13.6): it answers the module's requests on the OTA channel (UartOta.h,
+// UartOtaSlots.h) and writes the image into the free slot. Pure: the flash is a template parameter, backed by the bootloader's
+// registers in src/stm32_bootloader/boot_update.cpp and by a byte array in test/test_boot_receiver.
+// Invariants: BEGIN erases nothing, and a duplicate BEGIN (same size and MD5) resumes the transfer. BEGIN is refused while the
+// free slot holds the only confirmed image (gm_slots::lastConfirmed()), so the board never has nothing confirmed to fall back
+// on. A sector is erased when the first chunk that reaches it arrives, the header sector first, so the slot is invalid from the
+// first erase on. END verifies the image read back from flash, writes the header's fixed part and the magic last, and the image
+// starts on trial. After an install, an activation, an ABORT, a failed END or a refused BEGIN, after() == Reset and the next
+// boot's decide() starts the newest valid slot.
 #include "gm_md5.h"
 #include "gm_slots_ota.h"
 
@@ -34,6 +18,14 @@ namespace ota = gm_uart_ota;
 
 enum class After : uint8_t { Stay, Reset };
 
+// Flash, the template parameter:
+//   const uint8_t *map(uint32_t address) const             memory-mapped read
+//   bool eraseSector(uint8_t sector)                        false on an error; calls back to keep the link alive while busy
+//   bool programWords(uint32_t address, const uint32_t *words, uint32_t count)   false on an error or a read-back mismatch
+//   uint32_t imageCrc(uint32_t address, uint32_t size)      gm_slots::crc32Image() of that flash
+//   void service()                                          keepalives and the watchdog during long work
+// Requests that arrive while the flash is busy never reach handle(): the bootloader drops them, and the sender's retransmit is
+// answered (13.6 step 3).
 template <class Flash> class Receiver {
   public:
     Receiver(Flash &flash, const gs::SlotState states[gs::SLOT_COUNT], uint32_t bootloaderVersion)
@@ -254,6 +246,8 @@ template <class Flash> class Receiver {
         return respond(out, ota::CMD_END, ota::STATUS_OK, written_);
     }
 
+    // Switches back to a slot that is valid, confirmed, not rejected and holds the MD5 asked for, with no transfer (SQ-02 D8): it
+    // writes the slot's next activation pair, which makes that slot the newest at the next boot.
     size_t activate(const uint8_t *request, size_t length, uint8_t *out) {
         if (length < ota::ACTIVATE_LEN || request[1] >= gs::SLOT_COUNT)
             return respond(out, ota::CMD_ACTIVATE, ota::STATUS_MALFORMED, 0);

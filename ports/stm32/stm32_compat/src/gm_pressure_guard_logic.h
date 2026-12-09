@@ -1,6 +1,6 @@
 #pragma once
-// STM32 port, T-72: when the pressure reading counts as stale, and when the controller raises and clears its pressure sensor
-// error. Kept free of FreeRTOS and Arduino so that the host tests in test/test_pressure_guard can run it; the glue is
+// STM32 port: when the pressure reading counts as stale, and when the controller raises and clears its pressure sensor error.
+// Free of FreeRTOS and Arduino so that test/test_pressure_guard can run it on the host; the glue is
 // src/controller/stm32_pressure_guard.cpp, and the hooks are in PressureSensor, DimmedPump and GaggiMateController.
 //
 // Upstream's code keeps the last pressure when no new sample comes (PressureSensor::consumeAverage(), DimmedPump::loop()),
@@ -17,8 +17,8 @@
 
 namespace pressure_guard {
 
-// The ADC delivers a pressure sample every 2 ms (500 SPS, L-155; at most 125 us late at idle, L-155), and the pump's control
-// pass consumes them every 16 or 17 ms (60 Hz). 100 ms without one is 50 samples missed and six control passes without a new
+// The ADC delivers a pressure sample every 2 ms (500 SPS, at most 125 us late at idle: L-155), and the pump's control pass
+// consumes them every 16 or 17 ms (60 Hz). 100 ms without one is 50 samples missed and six control passes without a new
 // reading: far outside the normal timing. It is also short against how fast the pressure moves: a pump of about 10 ml/s into
 // a closed basket of about 1 ml/bar (the sim's plant, L-193) raises it by about 10 bar/s, so regulating on the last reading
 // for 100 ms is off by about a bar at the worst, and a frozen value goes no further.

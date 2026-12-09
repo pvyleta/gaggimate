@@ -1,8 +1,8 @@
 #pragma once
-// STM32 port, T-15: the pure parts of the fault post-mortem (gm_postmortem.h, src/controller/stm32_postmortem.cpp and
-// stm32_failsafe.cpp), free of FreeRTOS, Arduino and the device headers so that test/test_postmortem_logic can run them on the
-// host: the layout of the record, its checksum, what the stop and each boot do to it, the address check the stop makes before
-// it reads memory it cannot trust, the reset-flag and reason names, the report lines, and when to send them.
+// The pure parts of the fault post-mortem (gm_postmortem.h, src/controller/stm32_postmortem.cpp and stm32_failsafe.cpp), free
+// of FreeRTOS, Arduino and the device headers so that test/test_postmortem_logic can run them on the host: the layout of the
+// record, its checksum, what the stop and each boot do to it, the address check the stop makes before it reads memory it cannot
+// trust, the reset-flag and reason names, the report lines, and when to send them (docs/fork/STM32-PORT.md section 11).
 //
 // The record is WORDS 32-bit words kept in the RTC backup registers (BKP0R up), which a system reset (watchdog, software,
 // NRST pin, brown-out) leaves alone and only a backup-domain reset clears. Every function here works on a `volatile uint32_t *`
@@ -228,7 +228,7 @@ inline const char *stalledTaskName(uint32_t task) {
 }
 
 // ---- The report ------------------------------------------------------------------------------------------------------------
-// Longest line text, without the CR LF; the longest line (an exception's registers) is about 150 bytes.
+// Longest line text, without the CR LF; the longest lines (the stop's fields, an exception's registers) stay under 150 bytes.
 inline constexpr size_t MAX_TEXT = 200;
 
 inline Line &hex(Line &line, uint32_t value) {

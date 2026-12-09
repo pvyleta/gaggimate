@@ -3,7 +3,6 @@
 //
 // The controller sources were written for Arduino-ESP32 / ESP-IDF, where <Arduino.h> drags in the log macros and
 // ESP-IDF FreeRTOS. This header supplies the subset they use, so the sources can stay as close to stock as possible.
-// Everything here is untested on hardware.
 #ifdef __cplusplus
 
 #include <Arduino.h>
@@ -31,11 +30,11 @@
 // ---- Logging ---------------------------------------------------------------------------------------------------
 // ESP builds run with CORE_DEBUG_LEVEL=3, so debug and verbose are compiled out; keep that.
 void gm_log(char level, const char *tag, const char *fmt, ...) __attribute__((format(printf, 3, 4)));
-// T-18: a burst of lines from one task, kept and sent over the task's later passes instead of dropped. Between begin and end,
-// the calling task's gm_log lines go to a 2 KB backlog (esp_compat.cpp); the task then calls gm_log_burst_send() once per pass,
-// which queues as many whole lines as the USB transmit queue has room for and never waits. Until the backlog is empty, the task's
-// other lines queue behind it, so the order holds. One task at a time; another task's begin is ignored and its lines go out
-// directly as before. Used by the `S` status dump (GaggiMateController::handleSerialCommand), sent by the loop task (main.cpp).
+// A burst of lines from one task, kept and sent over the task's later passes instead of dropped. Between begin and end, the
+// calling task's gm_log lines go to a 2 KB backlog (esp_compat.cpp); the task then calls gm_log_burst_send() once per pass,
+// which queues as many whole lines as the USB transmit queue has room for and never waits. Until the backlog is empty, the
+// task's other lines queue behind it, so the order holds. One task at a time; another task's begin is ignored and its lines go
+// out directly. Used by the `S` status dump (GaggiMateController::handleSerialCommand), sent by the loop task (main.cpp).
 void gm_log_burst_begin();
 void gm_log_burst_end();
 void gm_log_burst_send();
@@ -65,7 +64,7 @@ void gm_diag_register_task(TaskHandle_t handle, uint32_t stackBytes); // gm_diag
 static inline BaseType_t gm_xTaskCreate(TaskFunction_t fn, const char *name, uint32_t stackBytes, void *arg, UBaseType_t priority,
                                         TaskHandle_t *handle) {
 #ifdef GM_STM32_DIAG
-    // T-06: every task the project creates is entered in the diagnostics' list, whether or not its caller keeps the handle.
+    // Every task the project creates is entered in the diagnostics' list (gm_diag.h), whether or not its caller keeps the handle.
     TaskHandle_t created = nullptr;
     if (handle == nullptr)
         handle = &created;
@@ -146,8 +145,9 @@ class GmTwoWire : public TwoWire {
     GmTwoWire() : TwoWire() {}
     using TwoWire::begin;
     // Both callers pass (uint8_t pin, uint8_t pin, uint32_t clock): ControllerConfig's pins, ADSAdc's pins and ADC_I2C_CLOCK_HZ.
-    // With int pins this overload needed a promotion where TwoWire::begin(uint8_t address, bool, bool) needed none, so ISO C++
-    // called the pair ambiguous (GCC chose this one, with a warning at both calls). An exact match on all three is not.
+    // The pins are uint8_t on purpose: with int pins this overload needs a promotion where TwoWire::begin(uint8_t address, bool,
+    // bool) needs none, so ISO C++ finds the pair ambiguous (GCC picks this one, with a warning at each call). An exact match on
+    // all three is not ambiguous.
     bool begin(uint8_t sda, uint8_t scl, uint32_t clockHz) {
         setSDA(sda);
         setSCL(scl);
