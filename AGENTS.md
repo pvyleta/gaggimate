@@ -21,17 +21,16 @@ machine and side quests.
 The fork's own docs are in `docs/fork/` (LEDGER D-16). `AGENTS.md` and `CLAUDE.md` stay in the root.
 
 1. **[HANDOVER.md](docs/fork/HANDOVER.md)**: where things stand, what to do next, and the gotchas. Start every session here.
-2. What the request names:
-   - "Do T-NN": that card, `docs/fork/tasks/T-NN.md`. Follow the protocol in [TASKS.md](docs/fork/TASKS.md).
-   - "Do SQ-NN stage N": that file in [docs/fork/side-quests/](docs/fork/side-quests/README.md). Do that stage only.
+2. What the request names: an issue, "Do #NN" (`gh issue view NN -R pvyleta/gaggimate --comments`). An old ID
+   ("Do T-NN", "SQ-NN") is in the issue's title and in [ISSUES.md](docs/fork/ISSUES.md). A side quest is a parent issue
+   with sub-issues: do the sub-issue or stage named, and only that.
 3. Look up the rest when you need it. These files are long, so search them rather than reading them whole:
-   - [LEDGER.md](docs/fork/LEDGER.md): how to read the ledger, the sources and the pin map. Its facts (L-), risks (R-),
-     decisions (D-) and questions (Q-) are files in `docs/fork/ledger/`; `python scripts/docs/index.py ledger` lists them.
+   - [LEDGER.md](docs/fork/LEDGER.md): how to read the ledger, the sources and the pin map. Its facts (L-), risks (R-)
+     and decisions (D-) are files in `docs/fork/ledger/`; `python scripts/docs/index.py ledger` lists them.
    - [PLAN.md](docs/fork/PLAN.md): phases, gates, and the safety rules in section 3.
    - [STM32-PORT.md](docs/fork/STM32-PORT.md): the controller port, what is stubbed, and the run-time risks.
    - [ENVIRONMENT.md](docs/fork/ENVIRONMENT.md): how the PC, WSL2, CI and the reviewers are set up, and why.
-   - [RELEASES.md](docs/fork/RELEASES.md), [UPSTREAM.md](UPSTREAM.md), [SHELVED.md](docs/fork/SHELVED.md),
-     [scripts/bench/README.md](scripts/bench/README.md).
+   - [RELEASES.md](docs/fork/RELEASES.md), [UPSTREAM.md](UPSTREAM.md), [scripts/bench/README.md](scripts/bench/README.md).
 
 The code map in CONTRIBUTING.md describes upstream's layout and is still accurate. The fork's own code is here:
 
@@ -95,9 +94,8 @@ The code map in CONTRIBUTING.md describes upstream's layout and is still accurat
    A build that changes a safety path (hard rule 1) also needs the set-up of PLAN section 3 before it is installed.
    Releases (`-gaggifree<N>`), any other tag, moving or deleting tags and releases, and flashing over USB or the ST-Link
    happen only when the owner asks.
-6. **Stay in scope.** Do one card or one side-quest stage per session. Record other work you find as a `proposed` card
-   (a new file in `docs/fork/tasks/`), a new side quest, or an entry in docs/fork/SHELVED.md. Do not do it, and do not let new ideas grow
-   inside the existing docs.
+6. **Stay in scope.** Do one issue per session. Record other work you find as a new issue (Documentation
+   conventions). Do not do it, and do not let new ideas grow inside the existing docs.
 7. **Say what you actually checked.** "Built", "host-tested" or "sim-tested" is not "verified on the machine". Never
    claim hardware behaviour you have not seen in a log or a reading from the board.
 8. **Format your C/C++ before every commit, with clang-format and never by hand.** In a file the fork added (such as
@@ -105,8 +103,8 @@ The code map in CONTRIBUTING.md describes upstream's layout and is still accurat
    files, format only the lines you changed. Leave files you are not otherwise changing as they are, and leave
    `src/display/ui/` and `src/display/drivers/` out (generated and vendor code). How: see Commands.
 9. **Comments stand on their own.** A comment you add or change explains why in its own words. It may also name the
-   fork's IDs (`L-`, `T-`, `R-`, `D-`, `Q-`, `SQ-` and a number) as pointers to the detail in `docs/fork/ledger/`, `docs/fork/tasks/` or
-   the side quests, and the helpful ones stay (LEDGER D-18): do not remove an ID because a tool asks, and tell the
+   fork's IDs (`L-`, `R-`, `D-` and a number for the ledger in `docs/fork/ledger/`; `T-`, `Q-` and `SQ-` for the issues
+   that took over the old cards, listed in docs/fork/ISSUES.md) as pointers to the detail, and the helpful ones stay (LEDGER D-18): do not remove an ID because a tool asks, and tell the
    owner if one does. An ID must exist in the docs (the `doc-refs` job checks it). A comment that is only history,
    what was done when, belongs in the commit message instead.
 
@@ -238,7 +236,7 @@ for one only for what the PC cannot reach (SQ-07).
   and carry on.
 - The owner wants solid solutions, not a hacky proof of concept. For design questions, give a few alternatives with
   trade-offs and a recommendation, and prefer existing standard solutions.
-- Before a session ends, leave the docs so that the next agent can start cold: the card's result, the ledger entries,
+- Before a session ends, leave the docs so that the next agent can start cold: the issue's closing comment, the ledger entries,
   HANDOVER.md, and ENVIRONMENT.md if the setup changed (all in `docs/fork/`).
 
 ## Git workflow
@@ -256,9 +254,10 @@ the main checkout and a new session worktree to `origin/master`, and warns about
 
 **Every change goes this way, docs included.** Asking the owner to commit includes all of it:
 
-1. Work on a branch cut from `origin/master`: `sq06/t-NN-short-name` for SQ-06's cards, otherwise `t-NN-short-name`,
+1. Work on a branch cut from `origin/master`: `<issue>-short-name` (such as `142-pump-gate`), otherwise
    `fix/...` or `docs/...`.
-2. Commit. Messages are conventional, with the card ID: `feat(stm32): ... (T-NN)`, `fix(controller): ...`, `docs: ...`.
+2. Commit. Messages are conventional: `feat(stm32): ...`, `fix(controller): ...`, `docs: ...`. The pull request's body
+   names its issue with `Closes #NN` (or `Part of #NN` when the issue stays open), which links the two.
    **Review a larger change on the PC before you push it:** `bash scripts/local_review.sh`, once per pull request, in
    the background (it can take 15 minutes). Larger means 200 or more changed lines outside `*.md`, or any change to a
    file under a STRICT path of `.github/claude-review/rules.md`. Fix the correctness and safety findings, commit, do not
@@ -266,13 +265,13 @@ the main checkout and a new session worktree to `origin/master`, and warns about
    local `claude` CLI on the owner's subscription with the review's own rules, never on an API key.
 3. Push the branch (`git push -u origin <branch>`) and open the pull request:
    `gh pr create -R pvyleta/gaggimate --base master --title "..." --body-file <file>`. The body follows
-   `.github/pull_request_template.md`, and the title becomes the squash commit's message. One card is one pull request.
+   `.github/pull_request_template.md`, and the title becomes the squash commit's message. One issue is one pull request.
 4. Turn auto-merge on: `gh pr merge <number> -R pvyleta/gaggimate --auto --squash` (an upstream merge is the one
    exception, below). GitHub merges once everything is green. **Never merge past the gate** (`gh pr merge --admin`, or
    the owner's bypass): that is for the owner. A pull request that cannot read the repository's secrets (from Dependabot
    or another fork) gets no SonarQube Cloud result and stays blocked on purpose: the owner decides about it.
 5. Fix or answer every review comment and every failed check, then resolve the thread. **So that review rounds end:**
-   from the second round on, push a fix only for correctness, safety, a broken check or a real gap in what the card asks
+   from the second round on, push a fix only for correctness, safety, a broken check or a real gap in what the issue asks
    for, and put all of a round's fixes into one push. Answer other points (wording, style, nitpicks) in their thread with
    a one-line reason, then resolve it without pushing, and do not reopen what is resolved. Read the review's text too:
    points outside the changed lines have no thread, and the review may approve while they stand.
@@ -329,14 +328,17 @@ The exception is a branch the owner said to keep separate, such as `sq-01-steam-
 
 ## Documentation conventions
 
-- IDs are stable and never reused: L- facts, R- risks, D- decisions and Q- questions (each a file in `docs/fork/ledger/`), T-NN
-  task cards (each a file in `docs/fork/tasks/`) and SQ-NN side quests.
-- **One file per entry, so that pull requests do not conflict** (D-T74-1). Never add a row to docs/fork/LEDGER.md or a card to
-  docs/fork/TASKS.md: CI's `doc-refs` job fails on one. A new fact, risk, decision or question is numbered within the card that
-  adds it: `L-T<NN>-1`, `L-T<NN>-2`, `D-T<NN>-1` ([docs/fork/ledger/README.md](docs/fork/ledger/README.md) has the format). A session
-  without a card adds one first, `docs/fork/tasks/T-NN.md` with the number `python scripts/docs/index.py next-card` prints
-  ([docs/fork/tasks/README.md](docs/fork/tasks/README.md)). `python scripts/docs/index.py tasks` prints the queue.
-- Every fact in the ledger and the side quests carries a status: VERIFIED, DERIVED, UNVERIFIED or BENCH. Search-engine
+- **Work is tracked in [GitHub Issues](https://github.com/pvyleta/gaggimate/issues)** and on the fork's project board.
+  The old task cards, side quests, ledger questions and shelved ideas moved there on 2026-12-09, done ones included;
+  [ISSUES.md](docs/fork/ISSUES.md) maps their old IDs (`T-`, `SQ-`, `Q-`) to issues. `gh issue list -R pvyleta/gaggimate`
+  prints the queue. A new issue says why, what to do and when it is done (`.github/ISSUE_TEMPLATE/task.yml`); a larger
+  piece of work is a parent issue with sub-issues. Labels: `area: ...`, `safety`, `needs: owner`, `needs: machine`,
+  `on hold`, `shelved`. When you finish, the issue's closing comment is the handover: what changed, what was checked
+  (hard rule 7), what is left.
+- Ledger IDs are stable and never reused: L- facts, R- risks and D- decisions, each a file in `docs/fork/ledger/`
+  (D-T74-1). The ledger is being split into decision records and reference docs; until then add no new ledger file, and
+  put a new fact or decision in the issue's closing comment.
+- Every fact in the ledger carries a status: VERIFIED, DERIVED, UNVERIFIED or BENCH. Search-engine
   snippets are UNVERIFIED leads.
 - Write absolute dates (2026-12-07), never "today" or "yesterday".
 - **Keep [ENVIRONMENT.md](docs/fork/ENVIRONMENT.md) current.** When you install, remove or upgrade anything the work depends on,
