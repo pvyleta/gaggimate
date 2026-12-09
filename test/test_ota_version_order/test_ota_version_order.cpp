@@ -1,13 +1,13 @@
-// T-34 (SQ-05): how the module orders the fork's version stamps when it looks for an update.
+// How the module orders the fork's version stamps when it looks for an update.
 //
 // The module offers an update when the published version is above its own stamp (update_required() in
 // lib/OTA/src/common.cpp). Both sides are parsed with from_string() after the leading 'v' is cut (GitHubOTA.cpp), and
 // compared with semver_compare() from the module's own semver.c. This suite runs those two files unchanged, so it shows
 // what the module will do with the stamps that scripts/auto_firmware_version.py writes and that scripts/release_fork.sh
-// publishes (RELEASES.md section 2):
+// publishes (docs/fork/RELEASES.md section 2):
 //
 //   v1.10.0-gaggifree1                 a release (the tag itself)
-//   v1.10.0-gaggifree1-12-g86e934a     a build 12 commits after that tag, as a USB flash of master carries it
+//   v1.10.0-gaggifree1-12-g86e934a     a build 12 commits after that tag, as a build of master carries it
 //   v1.10.0-gaggifree1-12-g86e934a-dirty
 //   v0.0.0-g8edc163                    an untagged build (L-166)
 //   v1.10.0-87-g20fc70d                a build after upstream's tag, in a clone that has upstream's tags
@@ -120,7 +120,7 @@ void test_test_builds_order_by_hash_text_so_they_are_installed_by_tag() {
 }
 
 void test_every_release_is_above_an_untagged_build() {
-    // The module on the machine since T-32 runs v0.0.0-g8edc163: it is offered the first release.
+    // A module on an untagged build such as v0.0.0-g8edc163 is offered the first release.
     OFFERED("v1.10.0-gaggifree1", "v0.0.0-g8edc163");
     OFFERED("v1.10.0-gaggifree1", "v0.0.0-g8edc163-dirty");
     NOT_OFFERED("v0.0.0-gfffffff", "v1.10.0-gaggifree1");

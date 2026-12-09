@@ -1,4 +1,5 @@
-// Unit tests: the zero-cross watchdog of the pump's gate (ports/stm32/stm32_compat/src/gm_zero_cross_logic.h, T-71).
+// Unit tests: the zero-cross watchdog of the pump's gate (ports/stm32/stm32_compat/src/gm_zero_cross_logic.h; the gap it closes
+// is in docs/fork/STM32-PORT.md section 16, T-71).
 // Host-side, no FreeRTOS or Arduino runtime: pio test -e native -f test_zero_cross.
 //
 // The tests drive the watchdog the way src/controller/stm32_zero_cross.cpp does, together with a model of PSM's interrupt
@@ -171,7 +172,7 @@ void test_timeout_lies_between_two_and_three_half_cycles_at_50hz() {
 
 // ---- edges stop ----------------------------------------------------------------------------------------------------
 
-// The gap of finding 3 (T-71): the gate high during a shot, then no more edges while mains still reaches the triac.
+// The gap the watchdog closes: the gate high during a shot, then no more edges while mains still reaches the triac.
 void test_edges_stop_with_the_gate_high_cut_and_fault_within_the_bound() {
     const uint64_t periods[] = {HALF_50HZ_US, HALF_60HZ_US};
     for (uint64_t period : periods) {
@@ -259,7 +260,7 @@ void test_pump_asked_to_run_after_the_edges_stopped_is_a_fault() {
 
 // ---- boot ----------------------------------------------------------------------------------------------------------
 
-// No mains at boot, as on the bench: the pump stays off and nothing is reported, as before.
+// No mains at boot (a board on the bench, unplugged): the pump stays off and nothing is reported.
 void test_boot_without_edges_asks_for_the_pump_without_a_fault() {
     Sim sim(1); // the start-up count read 0, so no divider
     sim.quiet(30ull * 1000 * 1000);

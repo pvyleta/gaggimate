@@ -1,5 +1,6 @@
-// T-35: the module holds the modes it chooses on its own (the startup mode, the auto-wakeup's Brew) until its start-up update
-// check has decided, so that the check finds the machine in Standby (src/display/core/StartupModeHold.h, STM32-PORT.md 13.9).
+// Pins StartupModeHold: the module holds the modes it chooses on its own (the startup mode, the auto-wakeup's Brew) until its
+// start-up update check has decided, so that the check finds the machine in Standby (src/display/core/StartupModeHold.h,
+// docs/fork/STM32-PORT.md 13.9 and 13.18).
 #include <unity.h>
 
 #include "../../src/display/core/StartupModeHold.h"
@@ -66,7 +67,7 @@ void test_a_second_request_keeps_the_first_time_limit() {
 void test_the_owners_choice_wins() {
     StartupModeHold hold;
     TEST_ASSERT_TRUE(hold.request(MODE_BREW, CHECKING, 1000));
-    hold.onModeChange(MODE_STEAM); // the owner pressed Steam during the hold
+    hold.onModeChange(MODE_STEAM); // the user pressed Steam during the hold
     TEST_ASSERT_FALSE(hold.holding());
     TEST_ASSERT_EQUAL_INT(NONE, hold.poll(Stage::Decided, 2000));
 
@@ -92,7 +93,7 @@ void test_the_standby_after_the_installs_link_loss_keeps_the_hold() {
 void test_the_owners_standby_drops_the_hold() {
     StartupModeHold hold;
     TEST_ASSERT_TRUE(hold.request(MODE_BREW, CHECKING, 1000));
-    hold.onModeChange(MODE_STANDBY); // the owner selected Standby in the web UI
+    hold.onModeChange(MODE_STANDBY); // the user selected Standby in the web UI
     TEST_ASSERT_FALSE(hold.holding());
     TEST_ASSERT_EQUAL_INT(NONE, hold.poll(Stage::Decided, 2000));
     // A link loss excuses only the one Standby that follows it.
@@ -129,7 +130,7 @@ void test_cancels_count_what_would_have_dropped_the_mode() {
     TEST_ASSERT_EQUAL_UINT32(before, hold.cancels());
     TEST_ASSERT_FALSE(hold.drop()); // a link loss after poll(): nothing held any more, but it counts
     TEST_ASSERT_EQUAL_UINT32(before + 1, hold.cancels());
-    hold.onModeChange(MODE_STANDBY); // the owner's Standby counts too
+    hold.onModeChange(MODE_STANDBY); // the user's Standby counts too
     TEST_ASSERT_EQUAL_UINT32(before + 2, hold.cancels());
     hold.linkLost();
     hold.onModeChange(MODE_STANDBY); // the install's own does not

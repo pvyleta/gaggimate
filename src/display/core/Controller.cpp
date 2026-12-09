@@ -286,7 +286,7 @@ void Controller::setupBluetooth() {
         const UartConf uart = driver->getUARTConf();
         comms.enableUart(uart.rxPin, uart.txPin);
 #ifdef GM_REMOTE_LOG
-        ControllerLog::instance().attach(comms); // SQ-03: the controller's log over J1, served at /api/controller/log
+        ControllerLog::instance().attach(comms); // the controller's log over J1, served at /api/controller/log
 #endif
     }
     comms.init("GPBLC");
@@ -304,13 +304,13 @@ void Controller::setupBluetooth() {
             applyConnectionPriority(true);
             requestStateResend();
 #ifdef GM_SWITCH_RESYNC
-            buttons.onLinkUp(millis()); // T-69: the switch states the controller reports next may be from its start
+            buttons.onLinkUp(millis()); // the switch states the controller reports next may be from its start (L-194)
 #endif
         } else if (initialized) {
             pluginManager->trigger("controller:bluetooth:disconnect");
             waitingForController = true;
-            // End the running process too (T-20): setMode() alone left a brew active in standby, and after the reconnect
-            // updateControl() commanded its valve and pump again while the UI showed standby. Same pattern as onError().
+            // End the running process too: setMode() alone would leave a brew active in standby, and after the reconnect
+            // updateControl() would command its valve and pump again while the UI showed standby (L-158). Same as onError().
             activateStandby();
         }
     });
@@ -477,7 +477,7 @@ void Controller::onSystemInfo(const char *hardware, const char *version, uint32_
             activateStandby();
         pluginManager->trigger("controller:ready");
 #ifdef GM_CONTROLLER_SLOTS
-        // T-35: not before the module's start-up update check has decided, which needs Standby (D1); Standby meanwhile
+        // Standby until the module's start-up controller update check has decided; it needs Standby (STM32-PORT.md 13.18)
         if (!ControllerSlots::instance().holdMode(settings.getStartupMode()))
             setMode(settings.getStartupMode());
 #else
@@ -815,7 +815,7 @@ String Controller::getSystemStateMessage() const {
                                                                        : "Version mismatch, update controller";
     case SYSTEM_ERROR:
 #ifdef GM_CONTROLLER_SLOTS
-        // T-72: only the fork's STM32 controller, the one this module serves, sends it; it clears by itself.
+        // Only the fork's STM32 controller, the one this module serves, sends this error; it clears by itself (L-199).
         if (error == ERROR_CODE_PRESSURE_SENSOR)
             return "Pressure sensor error";
 #endif
@@ -1753,7 +1753,7 @@ void Controller::onButtonEvent(uint8_t index, ButtonHandler::Event event) {
             handleWaterButton(false);
         break;
 #ifdef GM_SWITCH_RESYNC
-    case Event::FOUND_ON: // T-69: it acts once it has been off and on again; only the "steam switch on" warning follows it
+    case Event::FOUND_ON: // no action until the switch has been off and on again; only the "steam switch on" warning follows
         ESP_LOGI(LOG_TAG, "Button %d (%s) was on when the controller link came up: no action until it has been off", index,
                  behavior.c_str());
         if (behavior == "steam" && !systemInfo.capabilities.dualBoiler)

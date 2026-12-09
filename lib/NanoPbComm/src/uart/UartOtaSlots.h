@@ -3,12 +3,12 @@
 
 #include "UartOta.h"
 
-// SQ-02 (STM32-PORT.md 13.6 and 13.9): the two requests the fork adds to the UART update protocol in UartOta.h, for a
-// controller with a bootloader and two flash slots (the BlackPill's slot builds, GM_STM32_SLOTS), and the module's choices at
-// start and in the follow-up (GM_CONTROLLER_SLOTS). Shared by three programs that are updated separately: the bootloader
-// (src/stm32_bootloader/), the slot builds' receiver (UartOtaReceiverStm32.cpp) and the module (src/display/core/). So
-// everything here is part of the frozen path (13.11): the command codes, the request and answer layouts and the reason
-// values never change. A new field is appended under a new INFO_LAYOUT. Pure, no Arduino: test/test_uart_ota_slots.
+// The two requests the fork adds to the UART update protocol in UartOta.h, for a controller with a bootloader and two flash
+// slots (the BlackPill's slot builds, GM_STM32_SLOTS), and the module's choices at start and in the follow-up
+// (GM_CONTROLLER_SLOTS); docs/fork/STM32-PORT.md 13.6 and 13.9 (SQ-02). Shared by three programs that are updated separately:
+// the bootloader (src/stm32_bootloader/), the slot builds' receiver (UartOtaReceiverStm32.cpp) and the module
+// (src/display/core/). So everything here is part of the frozen path (13.11): the command codes, the request and answer layouts
+// and the reason values never change. A new field is appended under a new INFO_LAYOUT. Pure, no Arduino: test_uart_ota_slots.
 //
 //   INFO      [0x05]                    -> [0x85][OK][INFO_LAYOUT u32] then the InfoAnswer fields below (INFO_RESPONSE_LEN)
 //   ACTIVATE  [0x06][slot u8][md5 x16]  -> make that slot, which already holds an image with this MD5, the one that starts
@@ -269,8 +269,8 @@ inline Plan planUpdate(const InfoAnswer &info, const uint8_t md5ForSlot[SLOT_COU
 // ---- The module's follow-up after an install (13.9 step 6, T-37) ---------------------------------------------------------
 // The bootloader restarts its 30 s give-up at every request on the OTA channel, INFO included (src/stm32_bootloader/
 // boot_update.cpp), and it is updated only over the ST-Link (13.11), so the module has to stop holding it there itself. A
-// follow-up that kept asking INFO kept a bootloader that waits after a failure (a refused ACTIVATE, no answer to BEGIN) in its
-// update mode for the follow-up's 5 minutes, with the machine stopped.
+// follow-up that kept asking INFO would keep a bootloader that waits after a failure (a refused ACTIVATE, no answer to BEGIN)
+// in its update mode for the follow-up's 5 minutes, with the machine stopped.
 enum class FollowUpStep : uint8_t {
     Ask,   // an application answered: ask again at the follow-up's pace
     Abort, // the bootloader waits although it holds a slot it can start: ABORT makes it leave and start that slot at once
@@ -297,9 +297,9 @@ inline FollowUpStep followUpStep(const InfoAnswer &info, bool abortSent) {
 }
 
 // ---- The module's answer to a refused request (T-76) ----------------------------------------------------------------------
-// Two refusals used to end the check until the module's next start. A busy application may be idle seconds later, and nobody
-// asked again. A slot whose activations are used up refuses every later ACTIVATE, and the module asked again at every start,
-// each time resetting the controller into its bootloader and back.
+// Two refusals need a reaction of their own. A busy application may be idle seconds later, so the module asks again. A slot
+// whose activations are used up refuses every later ACTIVATE: asking again at every start would reset the controller into its
+// bootloader and back each time, so the module sends the build into that slot once instead (activateStep()).
 enum class Refusal : uint8_t {
     Other,            // logged; the follow-up shows what runs
     Busy,             // the application is not idle (REASON_BUSY): ask again after busyRetryDelayMs()
@@ -326,7 +326,7 @@ inline Refusal refusalOf(const uint8_t *answer, uint8_t who) {
 // and sends it nothing, so the controller keeps the old module's last setpoint until its link-loss stop, about 21 s after
 // the last ping or after the new module's link came up (PING_TIMEOUT_SECONDS in GaggiMateController.h). From then on it is
 // idle. The module asks again 5, 10, 20, 30, 30 and 30 s after each refusal, about two minutes in all, which covers the stop
-// even on the HSI fallback's slow clock (STM32-PORT.md 13.1), and then gives up until its next start. Each try plans again
+// even on the HSI fallback's slow clock (13.1), and then gives up until its next start. Each try plans again
 // and waits for Standby first wherever the module can see the machine, so no try reaches a process that runs.
 constexpr uint8_t BUSY_RETRIES = 6;
 constexpr uint32_t BUSY_FIRST_RETRY_MS = 5000;
@@ -408,9 +408,9 @@ inline ActivateStep activateStep(const InfoAnswer &info, uint8_t slot, const Spe
 constexpr uint8_t REJECTED_CRASHED = 1;
 constexpr uint8_t REJECTED_NEVER_CONFIRMED = 2;
 
-// The failed trials of a rejected slot, for the module's note (T-35). The bootloader writes the crash that rejects an image as
-// the rejected word, not as a boot word (gm_slots::decide()), so `failures` misses that last crash. An image that never
-// confirmed itself failed every boot it had.
+// The failed trials of a rejected slot, for the module's note. The bootloader writes the crash that rejects an image as the
+// rejected word, not as a boot word (gm_slots::decide()), so `failures` misses that last crash. An image that never confirmed
+// itself failed every boot it had.
 inline uint8_t failedTrials(const SlotInfo &slot) {
     switch (slot.rejectReason) {
     case REJECTED_CRASHED:

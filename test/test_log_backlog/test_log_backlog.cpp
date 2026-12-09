@@ -97,10 +97,10 @@ void test_clear_empties_it() {
     TEST_ASSERT_EQUAL_STRING("y\r\n", take(b).c_str());
 }
 
-// The case T-18 is about: the 26-line `S` dump of the V3 config, each line as gm_log frames it (at most 192 + 2 bytes), parked
-// in the 2,048-byte backlog in one pass and sent a line at a time on later passes. A pass may queue only whole lines that fit
-// the room left in the 255-byte transmit queue; the host empties the queue between passes (a loop pass is 250 ms, the host
-// drains 64 bytes per millisecond). Everything arrives, in order, and no pass waits.
+// The case the backlog exists for (T-18): the 26-line `S` dump of the V3 config, each line as gm_log frames it (at most
+// 192 + 2 bytes), parked in the 2,048-byte backlog in one pass and sent a line at a time on later passes. A pass may queue only
+// whole lines that fit the room left in the 255-byte transmit queue; the host empties the queue between passes (a loop pass is
+// 250 ms, the host drains 64 bytes per millisecond). Everything arrives, in order, and no pass waits.
 void test_the_status_dump_arrives_whole_over_a_few_passes() {
     static Backlog<2048> b;
     std::string sent, expected;

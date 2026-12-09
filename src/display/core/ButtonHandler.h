@@ -26,7 +26,7 @@ class ButtonHandler {
         CLICK_END,      // momentary: released after a click that fired on press
         LONG_PRESS_END, // momentary: released after a long press
 #ifdef GM_SWITCH_RESYNC
-        FOUND_ON, // latching switch already on when the controller link came up: no action (T-69, SwitchResync.h)
+        FOUND_ON, // latching switch already on when the controller link came up: take the state, no action (SwitchResync.h)
 #endif
     };
 
@@ -46,7 +46,7 @@ class ButtonHandler {
     // Emits deferred presses and long presses; call frequently (every ~50 ms).
     void loop(unsigned long now);
 #ifdef GM_SWITCH_RESYNC
-    // The controller link came up: a latching switch reported on next may be the controller's start, not a flip (T-69).
+    // The controller link came up: a latching switch reported on next may be the controller's start, not a flip (L-194).
     void onLinkUp(unsigned long now);
 #endif
 

@@ -1,8 +1,9 @@
-// Unit tests: the heater runaway check (lib/GaggiMateController/src/peripherals/HeaterRiseGuard.h, T-77). While the heater
-// runs hard with no water drawn and the reading below boiling, the reading must rise 3 C within 30 s, or the heater stops.
-// The first half drives the decision with hand-made samples. The second half runs it against a model of the owner's boiler
-// in normal use (heat-up, shots, hot water, steam, autotune, setpoint steps), where it must never trip, and in the failures
-// it is for, where it must. Host-side, no FreeRTOS or Arduino runtime: pio test -e native -f test_heater_rise_guard.
+// Unit tests: the heater runaway check (lib/GaggiMateController/src/peripherals/HeaterRiseGuard.h; T-77, and
+// docs/fork/STM32-PORT.md 15). While the heater runs hard with no water drawn and the reading below boiling, the reading must
+// rise 3 C within 30 s, or the heater stops. The first half drives the decision with hand-made samples. The second half runs
+// it against a model of the machine's boiler in normal use (heat-up, shots, hot water, steam, autotune, setpoint steps), where
+// it must never trip, and in the failures it is for, where it must. Host-side, no FreeRTOS or Arduino runtime:
+// pio test -e native -f test_heater_rise_guard.
 
 #include <unity.h>
 
@@ -210,7 +211,7 @@ void test_an_output_back_on_while_latched_is_stopped_again() {
 
 void test_a_setpoint_that_lands_after_the_trip_is_undone_at_the_next_loop_pass() {
     // The race the latch check closes: the boiler handler passes its error check, the trip runs on another task and sets
-    // the setpoint to 0, then the handler writes its setpoint back. Before T-77 nothing undid that.
+    // the setpoint to 0, then the handler writes its setpoint back. The latch check undoes that at the next loop pass.
     struct Controller {
         bool latched = false;
         float setpoint = 0.0f;
@@ -234,17 +235,17 @@ void test_a_setpoint_that_lands_after_the_trip_is_undone_at_the_next_loop_pass()
     TEST_ASSERT_TRUE(c.latched);
 }
 
-// ---- The owner's boiler in use ----
+// ---- The machine's boiler in use ----
 //
-// A first-order boiler with dead time, as the T-27 autotune identified it on the machine (LEDGER L-167), in two versions
-// that bracket the two measurements there:
+// A first-order boiler with dead time, as the autotune identified it on the machine (L-167), in two versions that bracket
+// the two measurements there:
 // - `measured`: the autotune's step response. At full power the reading rises 1.48 C/s after a dead time of 9 s and a
 //   lag of 4.6 s; from 28.76 C it read 46.42 C 24 s after the power came on.
 // - `slow`: the same shape with 0.8 C/s and 12 s of dead time, which is what it takes for the PID heat-up to need the
 //   102 s measured from 44.2 to 101 C. Slower than the machine from cold, so a harder case for the check.
 // Holding 101 C takes about 7 % output. The heater is 1360 W, which sets the heat the boiler holds; water drawn through it
 // comes in at 20 C. With the steam valve open (no signal to the controller) it loses heat as steam above 100 C and settles
-// about 20 C above boiling at full power (assumed). The PID uses the owner's tuned gains (L-167) the way SimplePID does:
+// about 20 C above boiling at full power (assumed). The PID uses the gains tuned on the machine (L-167) the way SimplePID does:
 // 1 Hz, derivative on the error, clamping anti-windup. The reading goes through a quarter step of noise, the MAX31855's
 // 0.25 C steps and the controller's filter, every 250 ms.
 
@@ -387,7 +388,7 @@ Outcome run(const Model &model, Script script, float startC, float seconds, Deta
 
 Step brew(float) {
     Step s;
-    s.setpointC = 101.0f; // 93 C shown plus the owner's offset of 8 (L-167)
+    s.setpointC = 101.0f; // 93 C shown plus the temperature offset of 8 (L-167)
     return s;
 }
 
@@ -448,8 +449,8 @@ Step steamFromCold(float t) {
 
 Step autotuneFromCold(float t) {
     Step s;
-    // Heater::loopAutotune(): output 0 while the baseline fills (6 samples), then full until the inflection; L-167's ran
-    // 30 cycles. Run it to the 125 C limit instead, the longest it can go.
+    // Heater::loopAutotune(): output 0 while the baseline fills (6 samples), then full until the inflection; the tune in L-167
+    // ran 30 cycles. Run it to the 125 C limit instead, the longest it can go.
     if (t < 6.0f)
         s.autotuneOutput = 0.0f;
     else if (t < 70.0f)
@@ -497,8 +498,7 @@ float offTheBoilerAt300s(float t) {
 
 float roomTemperature(float) { return 22.0f; }
 
-// In normal use no window may run past these, so that each scenario passes with time to spare: about 15 s with the
-// measured model and 10 s with the slow one.
+// In normal use no window may run past these, which keeps every scenario well inside the 30 s the guard allows.
 constexpr float kMostWindowMeasuredS = 16.0f;
 constexpr float kMostWindowSlowS = 21.0f;
 

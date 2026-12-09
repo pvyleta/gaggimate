@@ -1,10 +1,11 @@
-// T-33: the guard for the frozen path (STM32-PORT.md 13.11). The BlackPill's bootloader is written only over the ST-Link, so
-// after an upstream merge a new module must still speak to the one already on the board. This suite compiles upstream's real
-// UartTransport.cpp and compares what it puts on J1 with recorded bytes. Host-side: pio test -e native -f test_frozen_link.
+// Guard for the frozen path (docs/fork/STM32-PORT.md 13.11). The BlackPill's bootloader is written only over the ST-Link, so
+// after an upstream merge the rebuilt module must still speak to the one already on the board. This suite compiles
+// upstream's real UartTransport.cpp and compares what it puts on J1 with recorded bytes.
+// Host-side: pio test -e native -f test_frozen_link.
 //
-// IF THIS FAILS AFTER A MERGE, DO NOT JUST UPDATE THE BYTES. The board still speaks the recorded form. Either keep the old
-// form in the fork, or plan one ST-Link flash of the bootloader and a slot build together with the module's new firmware,
-// and only then record the new bytes, in the same commit.
+// IF THIS FAILS AFTER A MERGE, DO NOT JUST UPDATE THE BYTES. The board still speaks the recorded form. Either keep the
+// recorded form in the fork, or plan one ST-Link flash of the bootloader and a slot build together with the module's
+// changed firmware, and only then record the changed bytes, in the same commit.
 //
 // The recorded frames were computed by a separate implementation of COBS and CRC-16/CCITT-FALSE, not by the code under test.
 #include <unity.h>

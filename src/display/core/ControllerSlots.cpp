@@ -22,7 +22,7 @@ using namespace gm_uart_ota;
 namespace {
 
 constexpr const char *LOG_TAG = "ControllerSlots";
-// T-76: where the module keeps a slot whose activations are used up (SpentSlot), across its restarts.
+// Where the module keeps, across its restarts, a slot whose activations are used up (SpentSlot).
 constexpr const char *PREFS_NAMESPACE = "ctrlslots";
 
 char slotName(uint8_t slot) { return slot < SLOT_COUNT ? static_cast<char>('A' + slot) : '-'; }
@@ -90,7 +90,7 @@ void ControllerSlots::start(Controller &controller) {
         ESP_LOGE(LOG_TAG, "Could not start the controller update task");
         return;
     }
-    // T-35: what ends a held mode besides the check (StartupModeHold.h). Before the task starts, so that nothing is held
+    // What ends a held mode besides the check (StartupModeHold.h). Registered before the task starts, so that nothing is held
     // without them.
     PluginManager *plugins = controller.getPluginManager();
     plugins->on("controller:mode:change", [this](Event const &event) {
@@ -251,8 +251,8 @@ bool ControllerSlots::info(InfoAnswer &out) {
     return transact(&request, 1, RESPONSE_TIMEOUT_MS, INFO_ATTEMPTS, answer) && decodeInfo(answer.data, answer.length, out);
 }
 
-// D1: only with the machine idle. With a protocol mismatch the module does not drive the controller at all
-// (Controller::updateControl()), so the controller is idle whatever the module's mode.
+// The application acts only with the machine idle (docs/fork/STM32-PORT.md 13.9). With a protocol mismatch the module does
+// not drive the controller at all (Controller::updateControl()), so the controller is idle whatever the module's mode.
 bool ControllerSlots::machineIdle() const {
     if (_controller->isUpdating())
         return false;
@@ -287,7 +287,7 @@ void ControllerSlots::run() {
         }
         ActivateStep step = ActivateStep::Activate;
         if (plan.kind == PlanKind::Activate) {
-            // T-76: an earlier start found this slot's activations used up. Ask nothing the controller would refuse.
+            // An earlier start found this slot's activations used up. Ask nothing the controller would refuse.
             step = activateStep(state, plan.slot, _spent);
             if (step == ActivateStep::Stop) {
                 note("slot %c: no activation left, and sending this build into it failed at an earlier start: not tried again "
@@ -330,14 +330,14 @@ void ControllerSlots::run() {
             if (outcome != Outcome::Done)
                 return;
             reverted = true;
-            continue; // the confirmed build runs: plan again, and the trial's slot is now the free one
+            continue; // the confirmed build runs: plan again, and the trial's slot is the free one
         }
         followUp(plan.slot); // also after a failure: an END whose answer was lost may still have installed the image
         return;
     }
 }
 
-// T-76: the application refused because the machine was not idle. Nothing was reset, and the controller still runs. With a
+// The application refused because the machine was not idle. Nothing was reset, and the controller still runs. With a
 // protocol mismatch the module cannot see the machine, so it asks again after a growing wait, long enough to cover the
 // controller's link-loss stop. False once the tries are used up.
 bool ControllerSlots::afterBusy(uint8_t &refusals) {
@@ -392,7 +392,7 @@ bool ControllerSlots::nextPlan(const uint8_t bundled[SLOT_COUNT][MD5_LEN], InfoA
                  state.slots[plan.slot].rejectReason, failedTrials(state.slots[plan.slot]));
             return false;
         }
-        // Nothing runs while the bootloader waits; the application needs the machine idle (D1).
+        // Nothing runs while the bootloader waits; the application needs the machine idle.
         if (state.who == WHO_BOOTLOADER || machineIdle())
             return true;
         if (!waited)
@@ -458,9 +458,9 @@ ControllerSlots::Outcome ControllerSlots::activate(uint8_t slot, const uint8_t m
     return Outcome::Done;
 }
 
-// PlanKind::Activate (13.9 step 3): switch to the confirmed copy in the free slot with no transfer (D8). Once that slot's
-// activation pairs are used up, send the build into it instead, once: the transfer writes the slot again, which renews them
-// (T-76). `step` is activateStep() for what an earlier start found.
+// PlanKind::Activate (13.9 step 3): switch to the confirmed copy in the free slot with no transfer. Once that slot's
+// activation pairs are used up, send the build into it instead, once: the transfer writes the slot again, which renews them.
+// `step` is activateStep() for what an earlier start found.
 ControllerSlots::Outcome ControllerSlots::activateOrSend(uint8_t slot, const InfoAnswer &state, ActivateStep step) {
     uint8_t who = state.who;
     if (step == ActivateStep::Activate) {
@@ -551,7 +551,7 @@ ControllerSlots::Outcome ControllerSlots::send(uint8_t slot, uint8_t who) {
     begin[0] = CMD_BEGIN;
     putU32(begin + 1, image.size);
     memcpy(begin + 5, image.md5, MD5_LEN);
-    // The application resets into the bootloader without an answer; the bootloader answers the retransmit (13.6 step 1).
+    // The application resets into the bootloader without an answer; the bootloader answers the retransmit (13.6, timing item 1).
     if (!transact(begin, sizeof(begin), RESPONSE_TIMEOUT_MS, ATTEMPTS, answer)) {
         note("no answer to BEGIN");
         return Outcome::Failed;
@@ -611,14 +611,14 @@ ControllerSlots::Outcome ControllerSlots::send(uint8_t slot, uint8_t who) {
     return Outcome::Done;
 }
 
-// 13.9 step 5: a trial confirms itself after 60 s with the module (13.5), or is rejected after 3 crashes or 10 boots.
+// 13.9 step 5: a trial confirms itself after 60 s with the module (13.5), or is rejected after 3 crashes or 10 boots (13.4).
 void ControllerSlots::followUp(uint8_t slot) {
     const unsigned long started = millis();
     bool abortSent = false;
-    bool pausing = false; // FollowUpStep::Pause: the next INFO waits until the bootloader could have given up (T-37)
+    bool pausing = false; // FollowUpStep::Pause: the next INFO waits until the bootloader could have given up
     while (millis() - started < FOLLOW_UP_MS) {
-        // Until an application answers, ask often: a held startup mode waits for that (T-35), not for the confirm. A bootloader
-        // that waits is left alone for longer than its give-up (T-37).
+        // Until an application answers, ask often: a held startup mode waits for that, not for the confirm. A bootloader that
+        // waits is left alone for longer than its give-up.
         vTaskDelay(pdMS_TO_TICKS(pausing                              ? BOOTLOADER_PAUSE_MS
                                  : _phase.load() == Phase::Installing ? RESTART_POLL_MS
                                                                       : FOLLOW_UP_INTERVAL_MS));
@@ -628,8 +628,8 @@ void ControllerSlots::followUp(uint8_t slot) {
         if (!info(state))
             continue; // restarting, or the bootloader is busy
         if (state.who == WHO_APPLICATION)
-            decided(); // the new build, or after a refusal or a revert the old one: the machine may leave Standby
-        // T-37: asking would keep a bootloader that waits after a failure in its update mode, with the machine stopped.
+            decided(); // the installed build, or the one still running after a refusal or revert: the machine may leave Standby
+        // Asking would keep a bootloader that waits after a failure in its update mode, with the machine stopped.
         switch (followUpStep(state, abortSent)) {
         case FollowUpStep::Ask:
             break;

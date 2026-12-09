@@ -17,13 +17,13 @@ void PressureSensor::setup() {
         }
     });
 #ifdef GM_PLATFORM_STM32
-    gm_pressure_watch_start(); // STM32 port, T-72: from here on a sample is due every few ms (gm_pressure_guard_logic.h)
+    gm_pressure_watch_start(); // from here on a sample is due every few ms (T-72, gm_pressure_guard_logic.h)
 #endif
 }
 
 void PressureSensor::onReading(int reading) {
 #ifdef GM_PLATFORM_STM32
-    gm_pressure_sample(); // STM32 port, T-72
+    gm_pressure_sample(); // tells the stale-pressure guard that a sample came (T-72)
 #endif
     reading = reading - _adc_floor;
     const float pressure = static_cast<float>(reading) * _pressure_step;
