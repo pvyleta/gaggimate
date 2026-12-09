@@ -1,7 +1,4 @@
 #include "DigitalInput.h"
-#ifdef GM_PLATFORM_STM32
-#include <gm_task_watchdog.h> // STM32 port: a watched input's task marks itself alive for the task watchdog
-#endif
 
 DigitalInput::DigitalInput(uint8_t pin, const input_callback_t &callback, const int debounce_count,
                            const int release_debounce_count)
@@ -35,8 +32,9 @@ void DigitalInput::loopTask(void *arg) {
     while (true) {
         input->loop();
 #ifdef GM_PLATFORM_STM32
-        if (input->_watchdogTask != task_watchdog::TASK_COUNT)
-            gm_task_alive(input->_watchdogTask);
+        const uint8_t watched = input->_watchdogTask.load(std::memory_order_relaxed);
+        if (watched != task_watchdog::TASK_COUNT)
+            gm_task_alive(static_cast<task_watchdog::Task>(watched));
 #endif
         vTaskDelay(INPUT_CHECK_INTERVAL_MS / portTICK_PERIOD_MS);
     }

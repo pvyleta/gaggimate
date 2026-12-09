@@ -153,6 +153,10 @@ class GaggiMateController {
     // already holds the pump's gate off. Stops every output and latches ERROR_CODE_ZERO_CROSS, reported to the module, until a
     // restart. On the loop task.
     void zeroCrossShutdown();
+
+    // T-83: the brew and steam switches' tasks mark the task watchdog's slots from here on. Once, on the loop task, right
+    // after setup() and before the loop's first mark, so each gets its full timeout from the end of start-up.
+    void watchSwitchTasks();
 #endif
 };
 

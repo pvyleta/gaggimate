@@ -62,8 +62,8 @@ constexpr TaskPlan GOOD_BOOT[TASK_COUNT] = {
     {6000, 250, NEVER_STOPS}, // TASK_THERMOCOUPLE
     {7000, 2, NEVER_STOPS},   // TASK_ADC
     {8000, 17, NEVER_STOPS},  // TASK_PUMP
-    {8400, 100, NEVER_STOPS}, // TASK_BREW_SWITCH: the switches' setup() comes last
-    {8400, 100, NEVER_STOPS}, // TASK_STEAM_SWITCH
+    {8550, 100, NEVER_STOPS}, // TASK_BREW_SWITCH: marks once setup() has returned (watchSwitchTasks())
+    {8550, 100, NEVER_STOPS}, // TASK_STEAM_SWITCH
 };
 
 } // namespace
@@ -300,7 +300,7 @@ void test_a_dead_switch_task_is_caught_while_the_other_runs() {
         plan[task].last = 40000;
         const Stall stall = run(0, 60000, plan);
         TEST_ASSERT_EQUAL_UINT8(task, stall.task);
-        const uint32_t lastMark = 8400 + (40000 - 8400) / 100 * 100;
+        const uint32_t lastMark = 8550 + (40000 - 8550) / 100 * 100;
         TEST_ASSERT_GREATER_THAN_UINT32(lastMark + TIMEOUT_MS[task], stall.tick);
         TEST_ASSERT_LESS_OR_EQUAL_UINT32(lastMark + TIMEOUT_MS[task] + CHECK_PERIOD_MS, stall.tick);
     }

@@ -226,11 +226,6 @@ void GaggiMateController::setup() {
     heater->setup();
     valve->setup();
     pump->setup();
-#ifdef GM_PLATFORM_STM32
-    // T-83: the rockers' tasks are watched too; a dead one could no longer stop a shot or leave Steam mode.
-    brewBtn->watchAs(task_watchdog::TASK_BREW_SWITCH);
-    steamBtn->watchAs(task_watchdog::TASK_STEAM_SWITCH);
-#endif
     brewBtn->setup();
     steamBtn->setup();
     if (waterBtn != nullptr) {
@@ -954,5 +949,12 @@ void GaggiMateController::zeroCrossShutdown() {
     ESP_LOGE(LOG_TAG, "Zero-cross lost with the pump on: heater, pump and valve off until a restart");
     errorState = ERROR_CODE_ZERO_CROSS;
     _comms.sendError(ERROR_CODE_ZERO_CROSS);
+}
+
+// T-83: the rockers' tasks are watched too; a dead one could no longer stop a shot or leave Steam mode. Here rather than in
+// setup(), where a line would move the line numbers that the stock build's log calls carry.
+void GaggiMateController::watchSwitchTasks() {
+    brewBtn->watchAs(task_watchdog::TASK_BREW_SWITCH);
+    steamBtn->watchAs(task_watchdog::TASK_STEAM_SWITCH);
 }
 #endif
