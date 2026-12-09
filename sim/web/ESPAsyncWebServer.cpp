@@ -24,6 +24,10 @@ void gm_web_pump() {
         s->pump();
 }
 
+static std::vector<std::pair<std::string, ArRequestHandlerFunction>> g_simRoutes;
+
+void gm_web_sim_route(const char *uri, ArRequestHandlerFunction handler) { g_simRoutes.emplace_back(uri, std::move(handler)); }
+
 // ---- SHA1 + base64 (for the WebSocket handshake) --------------------------
 namespace {
 struct Sha1 {
@@ -544,6 +548,12 @@ bool AsyncWebServer::handleHttp(Conn &c) {
 
 void AsyncWebServer::dispatch(Conn &c, AsyncWebServerRequest &req) {
     std::string path(req._url.c_str());
+    for (auto &r : g_simRoutes) {
+        if (r.first == path) {
+            r.second(&req);
+            return;
+        }
+    }
     for (auto &r : _routes) {
         const bool uriMatch = r._prefix ? path.rfind(r._uri, 0) == 0 : r._uri == path;
         if ((r._method == HTTP_ANY || (r._method & req._method)) && uriMatch && (!r._filter || r._filter(&req))) {

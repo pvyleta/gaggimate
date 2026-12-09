@@ -54,7 +54,7 @@ Rules (AGENTS.md, Working with the owner):
   leaves the machine in Standby, or as it was found if someone changed it. This is best effort: if it loses the module,
   the module can apply its startup mode (Brew) on its own. **Limit:** a Standby chosen while the machine already shows
   Standby changes nothing the module reports, so `update` cannot see it and still restores Brew. Closing that needs the
-  module to report who changed the mode, or `update` never switching Brew on (TASKS.md T-68).
+  module to report who changed the mode, or `update` never switching Brew on (card T-68).
 - gm.py does what the web UI does, plus installing a release by its tag. The firmware's safety stops (thermal runaway,
   the 20 s link-loss stop, the brew safety timeout) stay in charge. Flashing over a cable stays with PlatformIO
   (AGENTS.md, Commands).
@@ -102,4 +102,4 @@ OCD="$USERPROFILE/.platformio/packages/tool-openocd"
   -f target/stm32f4x.cfg -c "set RESET_FIRST 0" -f "$(cygpath -m scripts/bench/outputs_poll.tcl)"
 ```
 
-Logs are working files: keep them outside the repo, and copy only the findings into LEDGER.md.
+Logs are working files: keep them outside the repo, and copy only the findings into the ledger (`docs/fork/ledger/`).
