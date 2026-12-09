@@ -20,7 +20,7 @@ How they differ from the other lists:
 | [SQ-03](SQ-03-controller-log-over-wifi.md) | Controller log and console over Wi-Fi | in progress | Stage 2: bench (flash both boards, read the log over Wi-Fi) | stage 2 |
 | [SQ-05](SQ-05-module-update-over-wifi.md) | Update the module over Wi-Fi | in progress | Stage 3: the module's first update on mains (needs the next release) and the docs. Both boards run `v1.10.0-gaggifree1` since 2026-12-08 (L-179, L-180); module restarts after that power-on: T-57 | stages 2 and 3 |
 | [SQ-06](SQ-06-upstream-grade-code.md) | Code at upstream's bar, through an agentic PR pipeline | in progress | Stage 0 done (T-38, T-39). Next: stage 1, T-40 (move the docs) | stage 5 (T-54) |
-| [SQ-07](SQ-07-simulate-the-machine.md) | Simulate the machine on the PC | in progress | Stage 4c: the plant (stages 1 to 3, 4a and 4b done 2026-12-08) | no |
+| [SQ-07](SQ-07-simulate-the-machine.md) | Simulate the machine on the PC | parked | Stages 1 to 4 done (4d, the safety tests, 2026-12-09, L-T86-1); stage 5 shelved by the owner (T-75) | no |
 
 **Status** is one of: `idea` (written up, nothing run), `in progress` (a stage is under way),
 `parked` (waiting on something, which the file says), `done`, or `dropped` (the file says why).
@@ -38,8 +38,8 @@ How they differ from the other lists:
    changes behind a build flag or in `ports/stm32`, make no web UI changes, and never weaken
    the boiler temperature cut-offs (AGENTS.md hard rule 1) or the link-loss stop.
 2. Facts in a quest file carry the [LEDGER.md](../LEDGER.md) status labels: VERIFIED,
-   DERIVED, UNVERIFIED, BENCH. Once a fact is settled, copy it into LEDGER.md and point to it.
+   DERIVED, UNVERIFIED, BENCH. Once a fact is settled, copy it into the ledger (a `docs/fork/ledger/` entry numbered within the card) and point to it.
 3. To start a quest, the owner says **"Do SQ-NN stage N"**. The agent does that stage only,
    adds a dated line to the quest's log, and updates the index above.
-4. If a stage changes firmware, it gets a T-card in [TASKS.md](../TASKS.md) first, so the build
+4. If a stage changes firmware, it gets a card in [docs/fork/tasks/](../docs/fork/tasks/README.md) first, so the build
    and size checks in the TASKS protocol run on it.

@@ -5,7 +5,8 @@
 `gm.py` reads and drives the machine through the headless module, the same way the web UI does: HTTP for settings,
 shot files and the controller log, and the WebSocket `/ws` for status, profiles, modes and processes. Use it instead
 of writing curl calls or a WebSocket client in a session. It needs `python -m pip install --user websocket-client`
-(installed on the owner's PC). The host is `gaggimate.local`, or `$GM_HOST`, or `--host`. Output is JSON unless a
+(installed on the owner's PC). The host is `gaggimate.local`, or `$GM_HOST`, or `--host`; `--host 127.0.0.1:8080`
+reaches the display simulator (AGENTS.md, Testing). Output is JSON unless a
 command says otherwise. Exit status: 0 done, 1 refused or condition not met, 2 machine not reachable.
 
 ```bash
@@ -54,7 +55,7 @@ Rules (AGENTS.md, Working with the owner):
   leaves the machine in Standby, or as it was found if someone changed it. This is best effort: if it loses the module,
   the module can apply its startup mode (Brew) on its own. **Limit:** a Standby chosen while the machine already shows
   Standby changes nothing the module reports, so `update` cannot see it and still restores Brew. Closing that needs the
-  module to report who changed the mode, or `update` never switching Brew on (TASKS.md T-68).
+  module to report who changed the mode, or `update` never switching Brew on (card T-68).
 - gm.py does what the web UI does, plus installing a release by its tag. The firmware's safety stops (thermal runaway,
   the 20 s link-loss stop, the brew safety timeout) stay in charge. Flashing over a cable stays with PlatformIO
   (AGENTS.md, Commands).
@@ -102,4 +103,4 @@ OCD="$USERPROFILE/.platformio/packages/tool-openocd"
   -f target/stm32f4x.cfg -c "set RESET_FIRST 0" -f "$(cygpath -m scripts/bench/outputs_poll.tcl)"
 ```
 
-Logs are working files: keep them outside the repo, and copy only the findings into LEDGER.md.
+Logs are working files: keep them outside the repo, and copy only the findings into the ledger (`docs/fork/ledger/`).

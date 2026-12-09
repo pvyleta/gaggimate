@@ -816,7 +816,8 @@ at start the machine is still in Standby and the update goes ahead at once. Whil
 3. Take the free slot from `INFO`, and the module's build for that slot. If the free slot already holds that MD5:
    - and it is rejected, log the reason and stop. The module never sends a rejected image again on its own (D7);
    - otherwise it is an earlier confirmed image, for example after the module went back to an older release: send `ACTIVATE`
-     (D8).
+     (D8). If the bootloader refuses it because the slot's 8 activation pairs are used up, send the build into that slot
+     instead, once, unless the other slot runs a trial (T-76, 13.18).
 4. If the free slot holds another build, the only confirmed one, and the current build runs on trial, send `ACTIVATE` for the
    free slot first, wait for its application and plan again: the trial's slot is then the free one, and the confirmed build
    is never erased (T-58). The bootloader on the board (v2) would let the transfer erase it.
@@ -827,8 +828,9 @@ at start the machine is still in Standby and the update goes ahead at once. Whil
    otherwise send no `INFO` for 40 s at a time, so that asking never keeps it in update mode (T-37, 13.18).
 
 If the machine is not idle when the check wants to send (the owner pressed Brew during the check, or the check took over 60 s),
-the module waits for Standby, as before T-35. If the controller refuses `BEGIN` because the machine is busy, the module logs it
-and tries again at its next start.
+the module waits for Standby, as before T-35. If the application refuses `BEGIN` or `ACTIVATE` because the machine is busy,
+the module plans and tries again 5, 10, 20, 30, 30 and 30 s after each refusal, and only after that waits for its next start
+(T-76, 13.18).
 
 ### 13.10 Failure cases
 
@@ -844,7 +846,7 @@ and tries again at its next start.
 | Crash during a trial: fail-safe stop, fault or task stall | watchdog reset, one failure counted | at the third failure the slot is rejected and the other slot starts. The module logs it and does not send it again (D7) |
 | Machine switched off during a trial | power-on reset, not a failure | the trial goes on. After 10 unconfirmed boots the slot is rejected |
 | Rejected image | it stays in its slot with its MD5 and reason | the module skips it while it carries that MD5. A module release with a different controller build, or the ST-Link, moves on |
-| Module back to an older release | the other slot may hold its build, confirmed | `ACTIVATE`, with no transfer. Otherwise a normal transfer |
+| Module back to an older release | the other slot may hold its build, confirmed | `ACTIVATE`, with no transfer. Otherwise a normal transfer. After 8 such switches the slot has no activation left: the module sends the build into it instead, which renews them (T-76) |
 | Update while a trial runs | the free slot is the confirmed fallback | since T-58 the module switches back to the fallback with `ACTIVATE` and sends into the trial's slot, so a confirmed image always stays. Two slots cannot keep three images, and the unproven one goes. Bootloader v3 also refuses such a `BEGIN` |
 | A bug hangs the bootloader | its watchdog resets it, not counted against a slot | if it repeats, only the ST-Link brings the board back. The bootloader is the one part the link cannot fix |
 | No valid slot | the bootloader waits for good, outputs off | the module's start check sends the slot A build |
@@ -1224,6 +1226,52 @@ none. The BlackPill sim (`sim-stm32/tests/followup.robot`, with `j1.py` in the m
 waiting 40 s after a refused `ACTIVATE` with `INFO` every second, leaving at once on the `ABORT`, and leaving 30 s after a
 single `INFO`. Not run on the machine. Not changed: the switch back before a transfer (`revert()`). An `ACTIVATE` refused
 there ends the check with no follow-up, so the bootloader leaves after its 30 s, as before.
+
+**A refused update is tried again when it can succeed, and not at every start** (TASKS T-76, 2026-12-09, LEDGER L-210;
+module only, behind `GM_CONTROLLER_SLOTS`; found by the review of 2026-12-09). Two refusals used to end the check until the
+module's next start, and neither changes the bootloader, the slot builds or the `INFO` layout.
+
+- **Busy.** The application refuses `BEGIN` and `ACTIVATE` with `BAD_STATE`, `REASON_BUSY` while a pump, valve or heater
+  setpoint is on. The module waits for Standby before it asks, but with a protocol mismatch it cannot see the machine and
+  sends it nothing (`machineIdle()` counts it as idle). After a web UI update in Brew to a module with another protocol, the
+  controller kept the old module's brew setpoint, refused at once, and was idle 20 s later after its link-loss stop, with
+  nobody asking again: the machine showed "Version mismatch" until a power cycle. Now the module plans and asks again 5,
+  10, 20, 30, 30 and 30 s after each refusal (`gm_uart_ota::busyRetryDelayMs()`), about two minutes, which covers the stop
+  (21 to 21.25 s after the last ping or the link coming up, up to 23 s on the HSI fallback's slow clock) by four tries, and
+  then gives up until the next start. Each try goes through `nextPlan()` again, so it waits for Standby wherever the module
+  can see the machine, and never reaches a process that runs; the check's phase goes back to "checking", so a held startup
+  mode waits only up to its 60 s limit. Before each try the module waits for J1 to be up, since the stop mutes the link for
+  2 s. Only the application answers `REASON_BUSY`: the bootloader's `REASON_TRANSFER_RUNNING` to `ACTIVATE` has the same
+  value, so `gm_uart_ota::refusalOf()` counts a refusal as busy only when the `INFO` before came from the application, and a
+  bootloader reached through the application's reset has no transfer to refuse for.
+- **No activation left.** Each switch back to a build still in the other slot writes one of that slot's 8 activation pairs,
+  which come back only when the slot is written again. The ninth was refused with `REASON_NO_ACTIVATION_LEFT`, and the
+  module asked again at every start: at every power-on the controller reset into its bootloader, was refused, and came back
+  on the old build (about a second since T-37). Now, on that refusal, the bootloader still waits (the receiver does not
+  leave on it), and the module sends the build into the same slot at once: the transfer erases and rewrites the slot's
+  header, which frees all 8 pairs, and the new copy starts on trial, as any install. Not when the other slot runs a trial:
+  then the spent slot holds the only confirmed build, which bootloader v3 refuses to erase and v2 would erase
+  (`gm_uart_ota::activateStep()`, checked against `gm_slots::lastConfirmed()` for every slot state). The module keeps the
+  spent slot in its preferences (namespace `ctrlslots`: the slot, its sequence number and its MD5 as `INFO` reported them,
+  and whether the transfer failed; `SpentSlot`). While `INFO` shows that slot unchanged, a later start does not send the
+  `ACTIVATE` that would be refused: it sends the build if the other slot holds a confirmed build, does nothing while the
+  other slot runs a trial (once the trial has confirmed itself, a later start sends), and does nothing at all once that
+  transfer failed with the slot left as it was, until the module carries another controller build. The record is
+  forgotten when the slot is written (an install gives it a new, higher sequence number; no activation can change a spent
+  slot's) or the module carries another build for it. A transfer that fails after its first chunk has erased the slot, so
+  the next start plans an ordinary transfer, which is retried at each start as before.
+
+Host tests: `test_uart_ota_slots` checks the refusal's classification, the retry schedule and that it covers the link-loss
+stop, the record, and the step, also against `gm_slots::lastConfirmed()` for every slot state in which the plan is
+`ACTIVATE`. `test_boot_receiver` runs the fallback against the bootloader's real receiver: the refused `ACTIVATE` leaves it
+waiting, the transfer of the same build into the same slot is taken without a reset, all 8 pairs are free afterwards, the
+next start forgets the record, and once the copy has confirmed itself an `ACTIVATE` is taken again; with the other slot on
+trial the module sends nothing, and the receiver would refuse the `BEGIN`. The BlackPill sim (`sim-stm32/tests/refusals.robot`,
+`j1.py` in the module's place) shows the real controller refusing `BEGIN` as busy while it heats with no pings, and taking
+the module's fourth try after its link-loss stop, and the real bootloader still waiting after a `REASON_NO_ACTIVATION_LEFT`
+refusal and taking a `BEGIN` at once. The sim has only the slot A image, so the fallback into the same slot is checked only
+on the receiver. Not run on the machine. Not changed: a switch back before a transfer (`revert()`) refused other than as
+busy still ends the check with no follow-up (proposed T-79).
 
 ## 14. Fault traps (T-61, 2026-12-08)
 

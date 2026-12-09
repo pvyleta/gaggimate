@@ -18,6 +18,7 @@
 #   j1_size $slot                   the image's size in bytes
 #   j1_end                          END
 #   j1_info 1                       INFO; prints the start of the bootloader's answer when its free slot is 1 (T-37)
+#   j1_activate $slot 0             ACTIVATE slot 0 with the MD5 of slot.bin's image (T-76)
 
 import clr
 import System
@@ -30,7 +31,7 @@ CHUNK_SIZE = 1024
 HEADER_BYTES = 512
 RESPONSE_FLAG = 0x80
 CMD_BEGIN, CMD_DATA, CMD_END = 1, 2, 3
-CMD_INFO = 5  # UartOtaSlots.h
+CMD_INFO, CMD_ACTIVATE = 5, 6  # UartOtaSlots.h
 INFO_LAYOUT = 1
 WHO_BOOTLOADER, SLOT_NONE = 1, 0xFF
 
@@ -159,3 +160,10 @@ def mc_j1_info(free):
     _send(_frame([CMD_INFO]))
     head = [CMD_INFO | RESPONSE_FLAG, 0] + _u32(INFO_LAYOUT) + [WHO_BOOTLOADER, SLOT_NONE, int(free), 0]
     print(_hex(_cobs([CHANNEL_OTA] + head)[:-1]))
+
+
+# ACTIVATE (UartOtaSlots.h encodeActivate()): the slot, then the MD5 the slot's header must hold, here that of slot.bin's image.
+# Prints nothing: the tests name the answer they expect with j1_answer.
+def mc_j1_activate(path, slot):
+    digest = MD5.Create().ComputeHash(System.Array[System.Byte](_image(path)))
+    _send(_frame([CMD_ACTIVATE, int(slot)] + [int(b) for b in digest]))
