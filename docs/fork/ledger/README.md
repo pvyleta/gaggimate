@@ -11,19 +11,19 @@ python scripts/docs/index.py ledger --section 6     # the facts of LEDGER.md sec
 
 ## A new entry
 
-Number it within the card you work on: the first fact card T-63 adds is `L-T63-1`, the next `L-T63-2`, its first decision
-`D-T63-1`. The file is `docs/fork/ledger/<ID>.md` and starts with a heading that is the ID. A session without a card adds one to
+Number it within the card you work on: the first fact card T-74 adds is `L-T74-1`, the next `L-T74-2`, its first decision
+`D-T74-1`. The file is `docs/fork/ledger/<ID>.md` and starts with a heading that is the ID. A session without a card adds one to
 [docs/fork/tasks/](../tasks/README.md) first. Change an existing entry in its own file.
 
 A fact:
 
 ```markdown
-# L-T63-1
+# L-T74-1
 
 - **Section:** 6. The STM32 port (controller on the BlackPill)
 - **Status:** VERIFIED (build), BENCH (behaviour)
 
-**One sentence that says what is true (T-63, 2026-12-09).** The detail.
+**One sentence that says what is true (T-74, 2026-12-09).** The detail.
 
 **Source:** `path/in/repo.cpp:123`, a pinned commit, or the log it was read from.
 ```

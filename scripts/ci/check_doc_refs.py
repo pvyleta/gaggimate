@@ -3,7 +3,7 @@
 
 The fork's docs number their facts (L-NNN), risks (R-NN), decisions (D-NN), questions (Q-NN), task cards (T-NN) and side
 quests (SQ-NN). A new fact, risk, decision or question is numbered within the card that adds it (`L-T<card>-<n>`, such as
-the first fact of card 63), so two pull requests never pick the same number (D-T63-1). A comment explains why in its own words and may name such an ID
+the first fact of card 74), so two pull requests never pick the same number (D-T74-1). A comment explains why in its own words and may name such an ID
 as a pointer to the detail behind it (AGENTS.md hard rule 9, LEDGER D-18). This check flags an ID that the docs do not
 define: a typo, or a dead reference.
 
@@ -14,7 +14,7 @@ CommonMark parser with tables (scripts/ci/doc-refs-requirements.txt), so code bl
 define anything.
 
 Every entry is a file of its own, so that pull requests running side by side add files instead of rows at the same spot
-(D-T63-1). The check also flags a file in `docs/fork/ledger/` or `docs/fork/tasks/` whose name is not an ID of that folder's kinds or whose
+(D-T74-1). The check also flags a file in `docs/fork/ledger/` or `docs/fork/tasks/` whose name is not an ID of that folder's kinds or whose
 first heading does not start with that ID, and an entry or card that LEDGER.md or TASKS.md defines again.
 
 A source line that holds something shaped like an ID but is not a reference (a literal, a part number) is skipped when it
@@ -39,7 +39,7 @@ SIDE_QUEST_FILE = re.compile(r"(?:^|/)(SQ-\d{2,3})-[^/]*\.md$")
 # The folder that holds each kind of entry, one file per ID. A README there describes the folder and is not an entry.
 ENTRY_FOLDERS = {"docs/fork/ledger/": ("L", "R", "D", "Q"), "docs/fork/tasks/": ("T",)}
 FOLDER_README = "README.md"
-# The files the entries were split out of (D-T63-1). An entry defined there again would be a second copy that drifts.
+# The files the entries were split out of (D-T74-1). An entry defined there again would be a second copy that drifts.
 OLD_HOMES = ("LEDGER.md", "TASKS.md")
 IGNORE_MARKER = "doc-refs: ignore"
 SUFFIXES = (

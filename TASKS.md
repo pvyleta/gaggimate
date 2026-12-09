@@ -45,7 +45,7 @@ As of 2026-12-07.
 ## Queue
 
 Each card is a file in [docs/fork/tasks/](docs/fork/tasks/), named by its ID, with **Status**, **Who** and **Depends on** at the top.
-Pull requests that each add or change their own card no longer conflict (D-T63-1). Print the queue with:
+Pull requests that each add or change their own card no longer conflict (D-T74-1). Print the queue with:
 
 ```bash
 python scripts/docs/index.py tasks                    # every card

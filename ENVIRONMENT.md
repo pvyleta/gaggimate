@@ -255,7 +255,7 @@ up and is the check the ruleset requires. Jobs a change does not need report as 
 |---|---|
 | `changes` | Finds the base commit and decides which jobs are needed (`scripts/ci/changes.sh`). |
 | `format` | Python 3.11, `pip install clang-format==20.1.8`, fetches upstream's `master` to find the fork's own files, `scripts/ci/check_format.sh`. Report-only for now. |
-| `doc-refs` | `scripts/ci/check_doc_refs.py` (IDs, and where ledger entries and cards are filed), then `scripts/docs/index.py check` (the fields of each entry), each with its unit tests. Blocking. The second step and the filing checks were added on 2026-12-09 (T-63, D-T63-1). |
+| `doc-refs` | `scripts/ci/check_doc_refs.py` (IDs, and where ledger entries and cards are filed), then `scripts/docs/index.py check` (the fields of each entry), each with its unit tests. Blocking. The second step and the filing checks were added on 2026-12-09 (T-74, D-T74-1). |
 | `stm32` | The controller, its two slot builds and the bootloader (`scripts/ci/build_report.sh`). |
 | `stock` | `scripts/ci/compare_images.sh <base> controller`: fails if the stock controller differs, unless the label is set. |
 | `module` | Node from `.nvmrc`, then `build_webui.sh`, `build_controller_images.sh` and `display-headless-n16r8`. |

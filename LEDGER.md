@@ -12,7 +12,7 @@ As of 2026-12-07. Branch `master` (until 2026-12-07 `stm32-blackpill-spike`, D-1
 
 The entries are files in [docs/fork/ledger/](docs/fork/ledger/), one per ID: facts (`L-`), risks (`R-`), decisions (`D-`) and questions
 (`Q-`). Each pull request adds files rather than rows at the end of the same table, so parallel pull requests do not
-conflict (D-T63-1). This file keeps the sources, the tables without IDs (header map, gap analysis, pin map), the dead ends,
+conflict (D-T74-1). This file keeps the sources, the tables without IDs (header map, gap analysis, pin map), the dead ends,
 and the section headings that each fact names in its **Section** field.
 
 - `python scripts/docs/index.py ledger` lists the entries; `--kind R` keeps the risks, `--section 6` the facts of

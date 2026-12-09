@@ -287,7 +287,7 @@ The exception is a branch the owner said to keep separate, such as `sq-01-steam-
 
 - IDs are stable and never reused: L- facts, R- risks, D- decisions and Q- questions (each a file in `docs/fork/ledger/`), T-NN
   task cards (each a file in `docs/fork/tasks/`) and SQ-NN side quests.
-- **One file per entry, so that pull requests do not conflict** (D-T63-1). Never add a row to LEDGER.md or a card to
+- **One file per entry, so that pull requests do not conflict** (D-T74-1). Never add a row to LEDGER.md or a card to
   TASKS.md: CI's `doc-refs` job fails on one. A new fact, risk, decision or question is numbered within the card that
   adds it: `L-T<NN>-1`, `L-T<NN>-2`, `D-T<NN>-1` ([docs/fork/ledger/README.md](docs/fork/ledger/README.md) has the format). A session
   without a card adds one first, `docs/fork/tasks/T-NN.md` with the number `python scripts/docs/index.py next-card` prints

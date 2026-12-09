@@ -411,7 +411,7 @@ Bench (the owner's Windows PC, 2026-12-06):
 | `AT-THE-MACHINE.md` | The owner's checklist for the first sessions at the machine (T-10 to T-12); its status note says what was done |
 | `scripts/bench/` | Bench tools: `gm.py` for the live machine over Wi-Fi (status, modes, brews, shots, settings, log), controller and module log readers, a module reset hold, a log waiter, an SWD output watcher (README inside) |
 | `LEDGER.md` | How to read the ledger, sources, pin map, gap analysis, dead ends |
-| `docs/fork/ledger/` | Facts, risks, decisions and questions, one file each (`L-185.md`, `D-T63-1.md`); `python scripts/docs/index.py ledger` lists them |
+| `docs/fork/ledger/` | Facts, risks, decisions and questions, one file each (`L-185.md`, `D-T74-1.md`); `python scripts/docs/index.py ledger` lists them |
 | `RELEASES.md` | How the module finds updates on the fork (both channels), the tag scheme and how the module orders versions, and how to publish a release or a test build with `scripts/release_fork.sh` and install it (T-02, T-03, T-34, T-60) |
 | `STM32-PORT.md` | The controller build for the BlackPill: what it took, what is stubbed, run-time risks, review |
 | `UPSTREAM.md` | How to bring in upstream's changes: review points for the port, tests, the merge-commit pull request |
