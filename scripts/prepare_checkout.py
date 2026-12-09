@@ -8,16 +8,16 @@ src/display/controllerimages/*), so the second run finds a new list and compiles
 the files in place from the start, the first run's checksum is the last one.
 
 The files come from the build's own pre: scripts (scripts/auto_firmware_version.py, embed_webui_pre.py, ca_bundle_pre.py
-and embed_controller_images_pre.py), through the same code, and the build runs those again as before. Only files that
-are missing are created, and none that is there is replaced, so the real web bundle and the controller images that
-build_webui.sh and build_controller_images.sh made stay. What this writes is therefore what the build would write, or,
-for src/version.h, a placeholder that auto_firmware_version.py replaces first thing in every build: no image changes.
+and embed_controller_images_pre.py), through the same code. Only missing files are created, so the real web bundle and
+controller images that build_webui.sh and build_controller_images.sh made stay. What this writes is what the build would
+write, or, for src/version.h, a placeholder that auto_firmware_version.py replaces first thing in every build: no image
+changes.
 
     python scripts/prepare_checkout.py [--quiet]
 
 Run it once in a new checkout or worktree, before the first build (scripts/sync_master.sh does it for a session's
-worktree). It takes about a second and is safe to run at any time. The files of every env are created, whichever env is
-built first: the checksum counts the names under src/ and lib/, not only the env's own.
+worktree). It is safe to run at any time. It creates the files of every env, whichever env is built first: the checksum
+counts the names under src/ and lib/, not only the env's own.
 
 When a pre: script gains a file under src/, include/ or lib/ that the build creates, create it here too.
 Test: python -m unittest discover -s scripts -p "test_prepare_checkout.py"

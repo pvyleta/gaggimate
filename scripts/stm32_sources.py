@@ -5,8 +5,8 @@
    full UART OTA receiver goes too (task, queue, buffers, 9 KB of RAM for a link that refuses every update); a small
    one that only refuses (UartOtaReceiverStm32.cpp) takes its place.
 2. Force-include ports/stm32/stm32_compat/src/esp_compat.h into the project's own C++ sources only (src/controller, lib/*
-   and the shim itself),
-   not into the Arduino core or third-party libraries, which neither need it nor can see the headers it pulls in.
+   and the shim itself), not into the Arduino core or third-party libraries, which neither need it nor can see the
+   headers it pulls in.
 3. Rename the fault handlers of the STM32duino FreeRTOS library out of the way, so src/controller/stm32_failsafe.cpp
    supplies them.
 """

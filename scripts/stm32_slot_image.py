@@ -1,9 +1,9 @@
-"""SQ-02 stage 1 (T-30, STM32-PORT.md 13.12): post-build step of env:controller-stm32-blackpill-a and -b.
+"""Post-build step of env:controller-stm32-blackpill-a and -b (SQ-02, T-30, STM32-PORT.md 13.12).
 
 After the link it writes $BUILD_DIR/slot.bin: the slot header (layout 1, sequence 1, confirmed) followed by firmware.bin, to
-be written at the slot's address (scripts/gm_slot_header.py). firmware.bin itself is the image the module sends in stage 2.
+be written at the slot's address (scripts/gm_slot_header.py). firmware.bin itself is the image the module embeds and sends.
 With GM_SLOT_TRIAL=1 in the environment, slot.bin is left unconfirmed, so that the bench can watch the image confirm itself
-after 60 s (13.5) or be rejected.
+after 60 s (STM32-PORT.md 13.5) or be rejected.
 
 Uploading writes slot.bin at the slot's address over the ST-Link, verifies it, and erases the other slot's first sector, so
 the image just flashed is the only valid one and the bootloader starts it. Only the ST-Link can do this: any other upload

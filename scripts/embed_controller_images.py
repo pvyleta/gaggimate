@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SQ-02 stage 2 (T-31, STM32-PORT.md 13.12): embed the BlackPill's two slot builds in the module's firmware (D10).
+"""Embed the BlackPill's two slot builds in the module's firmware (SQ-02 D10, T-31, STM32-PORT.md 13.12).
 
 scripts/build_controller_images.sh builds controller-stm32-blackpill-a and -b and copies their firmware.bin to
 src/display/controllerimages/controller-a.bin and controller-b.bin (git-ignored). Before each display-headless-n16r8 build,
@@ -11,15 +11,14 @@ scripts/embed_controller_images_pre.py runs write_artifacts() here, which writes
 
 With neither image there it writes a stub: the module is built without them and never updates the controller. It refuses
 (ValueError, exit 1 from the command line) a pair that is not slot A and slot B builds that fit their slots, whose versions
-differ, or whose version is not the module's own: the module carries the controller builds of its own commit (D10).
+differ, or whose version is not the module's own: the module carries the controller builds of its own commit.
 
     embed_controller_images.py --dir src/display/controllerimages --check            # show the pair
     embed_controller_images.py --dir src/display/controllerimages --write            # header and blob for the pair as it is
     embed_controller_images.py --dir src/display/controllerimages --version <v>     # what the build hook does
 
---write is what build_controller_images.sh runs: the two generated files then exist before the module's first build.
-PlatformIO wipes .pio/build for every env whenever the set of source file names under src/ or lib/ changes, so files that
-first appeared during the module's build would wipe that build at the next `pio run` (as lib/OTA/src/ca_bundle.c does).
+build_controller_images.sh runs --write, so that both generated files exist before the module's first build
+(scripts/prepare_checkout.py says why that matters).
 """
 
 import argparse
@@ -148,7 +147,7 @@ def write_if_changed(path, text):
 
 
 def write_artifacts(directory, images, module_version):
-    """Write the header and the blob; raises ValueError if the images are not the module's own build (D10)."""
+    """Write the header and the blob; raises ValueError if the images are not the module's own build."""
     if images is not None and images[0]["version"] != module_version:
         raise ValueError("the controller images are '%s', the module is '%s': the module carries the controller build of its "
                          "own commit (D10). Run scripts/build_controller_images.sh, then build the module again"

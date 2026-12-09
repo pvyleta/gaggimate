@@ -1,4 +1,4 @@
-"""SQ-02 stage 1 (T-30): the settings of env:stm32-bootloader that build_flags cannot carry.
+"""The settings of env:stm32-bootloader that build_flags cannot carry (SQ-02, T-30).
 
 - The device and core headers come from two packages the controller env already installs (platform_packages of the env).
   Their folders are asked from the platform here: `${platformio.packages_dir}` in build_flags loses its backslashes on Windows.
