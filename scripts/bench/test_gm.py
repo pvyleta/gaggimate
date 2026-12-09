@@ -586,6 +586,20 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual(module.mode, 1)
 
 
+class HostTests(unittest.TestCase):
+    def test_split_host(self):
+        self.assertEqual(gm.split_host("gaggimate.local"), ("gaggimate.local", 80))
+        self.assertEqual(gm.split_host("127.0.0.1:8080"), ("127.0.0.1", 8080))
+        for bad in ("host:", ":8080", "host:http", "host:0", "host:65536", "::1"):
+            with self.subTest(bad=bad), self.assertRaises(gm.GmError):
+                gm.split_host(bad)
+
+    def test_address_keeps_a_port_other_than_80(self):
+        self.assertEqual(gm.Machine("127.0.0.1:8080").address(), "127.0.0.1:8080")
+        self.assertEqual(gm.Machine("127.0.0.1:80").address(), "127.0.0.1")
+        self.assertEqual(gm.Machine("127.0.0.1").address(), "127.0.0.1")
+
+
 class MachineTests(unittest.TestCase):
     def test_status_waits_for_both_halves(self):
         m = machine_with(FakeSocket([STATE, {"tp": "evt:other"}, TELEMETRY]))

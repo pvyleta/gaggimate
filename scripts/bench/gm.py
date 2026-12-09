@@ -16,7 +16,8 @@ controller log, and the WebSocket /ws for status, profiles, modes and processes.
     python scripts/bench/gm.py log --follow              controller log (GM_REMOTE_LOG builds); `console S` sends a command
     python scripts/bench/gm.py update                    the versions of both boards; `update <tag>` installs that release
 
-Run `gm.py -h` or `gm.py <command> -h` for the rest. The host is gaggimate.local, or $GM_HOST, or --host.
+Run `gm.py -h` or `gm.py <command> -h` for the rest. The host is gaggimate.local, or $GM_HOST, or --host; NAME:PORT
+reaches the display simulator (`--host 127.0.0.1:8080`, scripts/sim.sh).
 Output is JSON unless a command says otherwise. Exit status: 0 done, 1 refused or not met, 2 machine not reachable.
 
 Needs `websocket-client` for the WebSocket commands: python -m pip install --user websocket-client
@@ -444,6 +445,17 @@ def parse_assignments(items):
 # Connection
 # ---------------------------------------------------------------------------------------------------------------------
 
+def split_host(host):
+    """("name", port) from "name" or "name:port". The display simulator serves on 127.0.0.1:8080 (scripts/sim.sh).
+    IPv6 addresses are refused: the module is reached over IPv4 only (address())."""
+    name, sep, port = host.rpartition(":")
+    if not sep:
+        return host, 80
+    if not name or ":" in name or not port.isdigit() or not 0 < int(port) < 65536:
+        raise GmError(f"bad host {host!r}: expected NAME or NAME:PORT")
+    return name, int(port)
+
+
 class Machine:
     """One connection to the module: HTTP calls and a lazily opened WebSocket that keeps the latest status."""
 
@@ -456,15 +468,18 @@ class Machine:
         self.events = []  # non-status messages seen while waiting, newest last
         self.watch = None  # called with the decoded status after every status message
 
-    # Resolve once: Windows can take a second or more per mDNS lookup, and every HTTP call would repeat it.
+    # Resolve once: Windows can take a second or more per mDNS lookup, and every HTTP call would repeat it. Returns
+    # "IP" or "IP:PORT", ready to put into a URL.
     def address(self):
         if self._address is None:
+            name, port = split_host(self.host)
             try:
-                infos = socket.getaddrinfo(self.host, 80, socket.AF_INET, socket.SOCK_STREAM)
+                infos = socket.getaddrinfo(name, port, socket.AF_INET, socket.SOCK_STREAM)
             except socket.gaierror:
-                raise GmError(f"cannot find {self.host} on the network: is the machine on and on Wi-Fi?",
+                raise GmError(f"cannot find {name} on the network: is the machine on and on Wi-Fi?",
                               EXIT_UNREACHABLE) from None
-            self._address = infos[0][4][0]
+            ip = infos[0][4][0]
+            self._address = ip if port == 80 else f"{ip}:{port}"
         return self._address
 
     def http(self, method, path, form=None, timeout=None):
@@ -478,7 +493,8 @@ class Machine:
             with urllib.request.urlopen(request, timeout=timeout or self.timeout) as response:
                 return response.status, response.headers, response.read()
         except urllib.error.HTTPError as e:
-            return e.code, e.headers, e.read()
+            with e:  # closed here, or Python warns about the open response
+                return e.code, e.headers, e.read()
         # Before HTTPException, its base: a path http.client refuses (one with a space) never reached the machine.
         except (http.client.InvalidURL, ValueError) as e:
             raise GmError(f"bad request path {path!r}: {e}") from None
@@ -1367,7 +1383,9 @@ def cmd_update(m, args):
 def build_parser():
     parser = argparse.ArgumentParser(prog="gm.py", description=__doc__.split("\n\n")[0],
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--host", default=DEFAULT_HOST, help="module host name (default: %(default)s, or $GM_HOST)")
+    parser.add_argument("--host", default=DEFAULT_HOST,
+                        help="module host name, or NAME:PORT such as the simulator's 127.0.0.1:8080 "
+                             "(default: %(default)s, or $GM_HOST)")
     parser.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT_S, help="network timeout in seconds")
     sub = parser.add_subparsers(dest="command", required=True, metavar="command")
 

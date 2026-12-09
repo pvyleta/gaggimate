@@ -5,7 +5,8 @@
 `gm.py` reads and drives the machine through the headless module, the same way the web UI does: HTTP for settings,
 shot files and the controller log, and the WebSocket `/ws` for status, profiles, modes and processes. Use it instead
 of writing curl calls or a WebSocket client in a session. It needs `python -m pip install --user websocket-client`
-(installed on the owner's PC). The host is `gaggimate.local`, or `$GM_HOST`, or `--host`. Output is JSON unless a
+(installed on the owner's PC). The host is `gaggimate.local`, or `$GM_HOST`, or `--host`; `--host 127.0.0.1:8080`
+reaches the display simulator (AGENTS.md, Testing). Output is JSON unless a
 command says otherwise. Exit status: 0 done, 1 refused or condition not met, 2 machine not reachable.
 
 ```bash
