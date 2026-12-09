@@ -1647,8 +1647,8 @@ T-39 builds, not through the local ff-only merge.
   machine, on mains. An install is not inert either: the module restarts, runs the boiler fill (BENCH 2026-12-09: on, 1 s,
   so the pump runs at full power) and then applies the startup mode (Brew here, so the heater comes on). That is read from
   the settings and the code (`BoilerFillPlugin.cpp`, `Controller::onSystemInfo()`), not seen on a restart.
-- **Related, handled elsewhere (do not redo):** the pump gate's zero-cross watchdog (T-71, PR 47) and the heater-rise check
-  (T-77, PR 49) are new safety paths, and their agents recommend adding them to rule 1's list once they land. T-77 also corrects the
+- **Related, handled elsewhere (do not redo):** the pump gate's zero-cross watchdog (T-71, pending in PR 47) and the heater-rise check
+  (T-77, pending in PR 49) are new safety paths, and their agents recommend adding them to rule 1's list once they land. T-77 also corrects the
   wording "thermal-runaway shutoff": the cut-off at 170 C and on read errors is an over-temperature cut-off.
 - **Read:** AGENTS.md hard rules 1 and 5 and the `gm.py` paragraph under "Working with the owner"; LEDGER D-19; PLAN.md
   section 3 (rules 1 to 4); RELEASES.md on test builds; `scripts/release_fork.sh`.
@@ -1749,7 +1749,7 @@ T-39 builds, not through the local ff-only merge.
      is already covered by the 20 s stop. Not recommended. Recommendation: (b), because the code already knows the moment and
      the change only ever ends heating sooner.
   3. With (b), the steam rocker stays on while the machine is in Standby, as it does with the standby timeout today. A
-     controller restart does not wake it again once T-69 (PR 42) is in.
+     controller restart does not wake it again once T-69 (pending in PR 42) is in.
 - **Done when:** the setting is recorded and the owner has chosen. For (b): host tests and the three standard builds pass with
   the stock envs unchanged, and in the display simulator Steam mode ends in Standby when the process ends, with the standby
   timeout at 0 (the simulator may need a shortened process time for the test). It is installed under T-80's rule.
