@@ -106,6 +106,7 @@ As of 2026-12-07.
 | T-62 | Build the display simulator from a copy of the sources inside WSL | agent | none | done |
 | T-63 | `sim.sh shot` says it saved a file it did not write | agent | none | proposed (2026-12-08, T-62) |
 | T-66 | A new worktree's second firmware build on Windows compiles everything again | agent | none | proposed (2026-12-09) |
+| T-72 | Recover a stuck I2C bus, and never regulate on a frozen pressure reading | agent, owner at the machine for the bench | none | built, host-tested and sim-tested (2026-12-09, L-199); bench steps open |
 
 T-01, T-02, T-04, T-09 and T-10 touch different files and can run in parallel. T-04 to T-07
 all touch the STM32 start-up code: run them one after another.
@@ -1557,3 +1558,64 @@ T-39 builds, not through the local ff-only merge.
   image stays identical (hard rule 3), and the stock envs build as before.
 - **Done when:** a new worktree's second build of each fork env compiles only what changed, and the images are byte
   for byte the same as without the fix.
+
+### T-72 Recover a stuck I2C bus, and never regulate on a frozen pressure reading
+
+- **Why:** finding A3 of a read-only review of the fork (2026-12-09). On the ESP32 the I2C driver resets its controller
+  and clocks a stuck bus free when a transfer times out; the STM32 core does neither once it runs (`twi.c` returns the
+  error, and only `TwoWire::begin()` at boot clocks the bus). After a glitch that leaves the ADS1015 holding SDA low, or
+  the F411's I2C controller busy, every transfer fails until a restart, each ADC pass takes up to about 1 s (under the
+  task watchdog's 2 s), and the pressure stays frozen: upstream's `PressureSensor` and `DimmedPump` keep the last value,
+  the web UI shows it as live, and a shot with a pressure target is regulated on it (frozen below the target, the pump is
+  driven harder for the whole shot, with only the machine's over-pressure valve as the limit). The only trace was
+  `errors=` in the ADC's 10 s log line.
+- **Do:** recover the bus by NXP UM10204 section 3.1.16 after a few failed transfers, rate-limited and logged; mark the
+  pressure stale after a time chosen from the ADC rate and react safely during a pressure-controlled phase; never show a
+  stale reading as live. STM32 builds only, stock `controller` identical; decisions in pure headers with host tests; the
+  BlackPill sim where it can.
+- **Done when:** built, host-tested and sim-tested; stock `controller` identical; bench steps written for the owner.
+- **Result (2026-12-09):** built, host-tested and sim-tested, **not run on the machine** (L-199, STM32-PORT.md section 6).
+  - **Bus recovery** (`gm_i2c_recovery_logic.h`, glue in `src/controller/stm32_pressure_guard.cpp`, hook in
+    `ADSAdc::loopTask()`): after 3 failed ADC steps in a row (6 ms at 500 SPS when the chip does not answer, 0.3 to 0.5 s on
+    a bus held low) `TwoWire::end()` resets I2C1 through RCC, both pins become open-drain GPIO with the latch high first, up to
+    9 clocks at 100 kHz with SDA following SCL half a clock later so each free clock ends in a STOP (as Linux's
+    `i2c_generic_scl_recovery()`), then `Wire1.begin()`. The pending conversion is dropped. Recoveries are at least 0.5 s
+    apart and, while the failures go on, 0.5, 1, 2, 4, 8, then 16 s; a delivered sample ends the episode. Each recovery logs
+    `ADC I2C: 3 failed steps in a row; bus recovered with N clocks, SDA high|still low, SCL high|stuck low (recovery N, next
+    no sooner than N ms)`, and the first sample after them `ADC answers again after N bus recoveries`.
+  - **Stale pressure** (`gm_pressure_guard_logic.h`): stale after 100 ms without a valid sample (50 samples at 500 SPS, six
+    60 Hz control passes). While stale the controller reports 0 bar (`PressureSensor::getPressure()`), and a pump with a
+    pressure or flow target is held off without updating the pressure controller (`DimmedPump::holdForStalePressure()`);
+    POWER commands (flush, hot water, manual phases) run on. Stale for over 1 s while the pump has such a target: the loop
+    task stops every output and sends `ERROR_CODE_PRESSURE_SENSOR` = 66 (fork-only, next to T-71's 64 and T-70's 65, no
+    proto change); the module ends the shot, goes to Standby and shows "Pressure sensor error" (module builds with
+    `GM_CONTROLLER_SLOTS`; others show "Unknown error"). It clears by itself, with error 0, after 1 s of samples without a
+    gap. `errorState` changes only from NONE to 66 and back, in a critical section, so a thermal runaway is never overwritten
+    or cleared from here. `Pressure samples again after none for N ms` logs every gap.
+  - Not changed: the task watchdog's timeouts, the thermal-runaway check, the link-loss stop, the fail-safe.
+  - Host: `test_i2c_recovery` (15 cases, a model of a device stuck mid-read at every bit of 8 bytes: freed within 9 clocks,
+    never a START) and `test_pressure_guard` (16 cases); 10 deliberate mutations of the two headers, all caught. All host
+    tests without `test_ota_loadtest`: 29 of 29 suites, 388 cases, 0 failed, `test_frozen_link` included.
+  - Sim (`sim-stm32/tests/pressure.robot`, new, 2 tests, pass): the ADS1015 model hangs (`i2c1.ads1015 Answering false`;
+    Renode cannot fail an I2C transfer or hold SDA low, so the steps fail by the 10 ms conversion timeout) at 15.000 s with a
+    9 bar target and the valve open: first recovery at 15.029 s, the pump's last gate pulse about 0.08 s after the hang,
+    error 66 at 16.139 s and at the module stand-in; the chip back at 20.000 s, samples at once, error 0 at 21.139 s. In
+    Standby the same hang gives 0.00 bar in the next report and no error. RESULTS_SIMALL
+  - Builds: RESULTS_BUILD
+- **Bench steps left for the owner** (agent at the PC, owner at the machine; nothing is installed until the owner says so):
+  0. **Set-up, off mains.** Machine **unplugged at the wall** (AGENTS.md hard rule 1, PLAN.md section 3). The module's
+     USB-C to the PC or a charger; the ST-Link's USB to the PC, which powers the BlackPill off mains (L-179); J1 stays
+     connected. Install the build the usual way (RELEASES.md section 1) once the owner says so.
+  1. **No false alarm at idle.** With `python scripts/bench/remote_log.py` running for 10 minutes: the `SPS ... errors=0` lines,
+     no `ADC I2C` line, no `Pressure samples again` line, no `error 66`.
+  2. **Optional, the real bus held low, off mains.** Plugging into the Qwiic connector J2 for a test is allowed (PLAN
+     section 3 rule 3): J2 carries I2C1 on the 3.3 V side (L-017). With a wire **through a 470 ohm resistor**, connect J2's
+     SDA to its GND for about 2 s, then remove it. Never touch SCL or 3.3 V (the core's own recovery drives SCL push-pull).
+     In Standby: the log shows `ADC I2C: ... SDA still low` recoveries, then, within a few seconds of the wire coming off
+     (the F411's I2C controller may stay busy until the next recovery resets it), `Pressure samples again after none for
+     N ms` and `ADC answers again`, and no error. Then select Brew and start a shot with a pressure profile (nothing heats
+     or pumps off mains; if the web UI refuses a shot with a cold boiler, skip this half) and hold SDA low again for about
+     2 s: the web UI shows "Pressure sensor error" and Standby about 1.3 s after the wire went on, and the log
+     `No pressure reading for ... error 66`; a second after the samples are back, `error 66 cleared`.
+  3. **On mains, with the PLAN section 3 set-up:** a few days of normal shots and steaming with `remote_log.py` running: no
+     `error 66`, no `Pressure samples again` line, `errors=0` in the ADC lines, and shot graphs with no drop to 0 bar.

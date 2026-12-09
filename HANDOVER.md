@@ -172,6 +172,9 @@ protocol: one card per session. The owner's focus now is maintenance (2026-12-07
 6. **T-61, fault traps (built, host-tested and sim-tested 2026-12-08, L-186).** Not on the machine: the bench steps are in the
    card (machine unplugged at the wall, ST-Link and module only); the first brew and steam with it, on mains, are part of T-14.
    Until then the machine keeps the release it runs.
+   **T-72, the I2C bus recovery and the stale-pressure stop (built, host-tested and sim-tested 2026-12-09, L-199),** is in
+   the same state: it changes pump control, so it goes on the machine only with the owner's word, then the bench steps in
+   its card (off mains first; error 66 is the new "Pressure sensor error").
 7. **Simulating the machine** ([SQ-07](side-quests/SQ-07-simulate-the-machine.md)). Stages 1 to 3 done 2026-12-08:
    the display simulator runs in WSL2 through `scripts/sim.sh` (L-176), AGENTS.md (Testing) makes a test on the PC the
    default, and the real bootloader and controller image run unchanged in Renode (stage 3). Stage 4a done 2026-12-08

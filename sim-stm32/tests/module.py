@@ -16,6 +16,7 @@
 #   module_start 93     start it, boiler setpoint 93 C (0: heater off)
 #   module_setpoint 93  a new boiler setpoint
 #   module_pump 50      pump power in % (POWER mode); 0 = off
+#   module_pressure 9   pump pressure target in bar (PRESSURE mode, no flow limit), as a profile's pressure phase
 #   module_valve 1      open (1) or close (0) the brew valve
 #   module_pings 0      stop (0) or resume (1) the pings and every command; keepalives and ACKs go on, as from a module
 #                       whose link works but whose application has stopped. Resuming sends the whole state again.
@@ -51,7 +52,7 @@ CHANNEL_PROTOCOL = 0
 P_PING, P_BOILER, P_PUMP, P_RELAY, P_HEATER = 1, 2, 3, 4, 13
 P_SYSTEM_INFO, P_SENSOR, P_ERROR = 20, 21, 26
 ERRORS = {0: "none", 1: "send", 2: "receive", 3: "protocol", 4: "thermal runaway", 5: "ping timeout",
-          6: "autotune timeout"}
+          6: "autotune timeout", 66: "pressure sensor"}  # 66: the fork's ERROR_CODE_PRESSURE_SENSOR (GaggiMateComm.h, T-72)
 
 
 # --- Framing (UartFraming.h) -----------------------------------------------------------------------------------------
@@ -193,6 +194,7 @@ class _Module(object):
             self.trace = None
         self.setpoint = float(setpoint)
         self.pump = 0.0
+        self.pump_message = _f_float(3, 0.0)  # the PumpControl message the state sends: power 0
         self.valve = False
         self.pinging = True
         self.rx = []  # bytes from the controller, handled at the next step
@@ -383,7 +385,7 @@ class _Module(object):
     def _send_outputs(self, now):
         self._enqueue(P_BOILER, _f_float(3, self.setpoint))
         self._enqueue(P_RELAY, _f_varint(2, 1 if self.valve else 0))
-        self._enqueue(P_PUMP, _f_float(3, self.pump))
+        self._enqueue(P_PUMP, self.pump_message)
 
     def _enqueue(self, kind, message):
         payload = _f_bytes(kind, message)
@@ -464,7 +466,15 @@ def mc_module_setpoint(setpoint):
 def mc_module_pump(power):
     m = _the_module()
     m.pump = float(power)
-    m.command(P_PUMP, _f_float(3, m.pump), "pump %.0f %%" % m.pump)
+    m.pump_message = _f_float(3, m.pump)
+    m.command(P_PUMP, m.pump_message, "pump %.0f %%" % m.pump)
+
+
+def mc_module_pressure(bar):
+    m = _the_module()
+    m.pump = 0.0
+    m.pump_message = _f_varint(2, 1) + _f_float(4, float(bar))  # mode PUMP_MODE_PRESSURE, flow limit 0 (none)
+    m.command(P_PUMP, m.pump_message, "pump pressure target %.1f bar" % float(bar))
 
 
 def mc_module_valve(state):

@@ -71,6 +71,7 @@ bootloader over J1 use `tests/j1.py`, a small stand-in for the module's update s
 | `models.robot` | The models' edge cases through register accesses from the monitor, not through the firmware: the keys unlock the flash and writing LOCK relocks it, a reset mid-program leaves the word as it was, a store during BSY keeps the first store's error, an erase set to fail erases nothing when a reset cuts it short, the monitor helpers refuse ranges outside flash, a locked watchdog write changes nothing, the PLL locks only with its input oscillator on. |
 | `clocks.robot` (G4) | 16 MHz out of reset, 96 MHz in the application, 25 MHz in the update mode, which gives up after 30.0 s of virtual time and resets with SFTRSTF. |
 | `plant.robot` (4c) | The controller counts 100 zero-crosses a second on PA0 and divides down to 50 Hz. With the stand-in sending the display's default gains and a 93 C setpoint, the boiler heats at full power, reaches the setpoint in about a minute, overshoots by under 3 C and stays within 1 C under and 3 C over for the next minute, the heater cycling at part power; the controller's own reports over J1 follow the plant. With the heater on, the valve open and the pump at half power, the stand-in stops pinging: the outputs stay on for 20 s, then go off together with the link-loss stop and stay off, and the controller reports error 5 once the link is back. |
+| `pressure.robot` (T-72) | With the valve open and a 9 bar pressure target (`module_pressure 9`), the ADS1015 model hangs (`Answering false`): the controller recovers the bus within 0.5 s (here 29 ms: three 10 ms conversion timeouts), its pump's last pulse comes under 0.2 s after the hang, and 1.0 to 1.4 s after it the controller turns the outputs off and the stand-in receives error 66. When the chip answers again the samples come back at once and error 0 follows 1.0 to 1.3 s later. In Standby the same hang is recovered and the controller reports 0.00 bar, with no error. |
 
 ## The models
 
@@ -83,7 +84,7 @@ Renode's own (MIT licence, `models/LICENSE-renode-MIT.txt`); each file's header 
 | `GaggiF411Rcc.cs` (`rcc`) | `STM32F4_RCC` | Reset flags as the chip keeps them (power-on, pin, software, watchdog; RMVF clears them); SYSCLK from CR/PLLCFGR/CFGR, with SysTick, the DWT and the CPU's instruction rate following HCLK. |
 | `GaggiF411Iwdg.cs` (`iwdg`) | `STM32_IndependentWatchdog` | Resets through the RCC, which sets IWDGRSTF first. |
 | `GaggiF411Dma.cs` (`dma1`, `dma2`) | `STM32DMA` | Circular mode; EN cleared at the end of a normal transfer; a stream starts from its programmed addresses. |
-| `GaggiMax31855.cs` (`gpioPortA.max31855`), `GaggiAds1015.cs` (`i2c1.ads1015`) | (none) | The boot check's two sensors; temperatures, the thermocouple fault and voltages are properties, settable from the monitor (the plant sets the temperature and AIN0). |
+| `GaggiMax31855.cs` (`gpioPortA.max31855`), `GaggiAds1015.cs` (`i2c1.ads1015`) | (none) | The boot check's two sensors; temperatures, the thermocouple fault and voltages are properties, settable from the monitor (the plant sets the temperature and AIN0). The ADS1015 can hang (`Answering`, T-72); Renode's I2C controller model cannot fail a transfer or hold SDA low, and taking the device out of its child collection left it answering (2026-12-09). |
 | `GaggiPlant.cs` (`gpioPortA.plant`) | (none) | The machine around the board, in virtual time: a 1 ms low pulse on PA0 at each mains zero-cross (100 a second at 50 Hz); the heater (PA15), pump gate (PA1), valve (PC13) and alt relay (PA8) logged as they change, the pump as on and off with its duty; a first-order boiler (1360 W heater, about 920 J/K, 0.8 K/W to the room, cooled by the water drawn through the valve) that sets the MAX31855's temperature; a pump circuit (a vibration pump's flow falling with pressure, a puck, a 12 bar over-pressure valve) that sets the transducer's voltage on AIN0. Constants and their sources are in one block at the top of the file. |
 
 From the monitor (`stm32 run --monitor PORT`, or `Execute Command` in a test):
@@ -103,6 +104,7 @@ gpioPortA.plant BoilerC 90                the boiler's water temperature now, in
 gpioPortA.plant MainsHz 0                 no mains: no zero-cross, and the heater and pump do nothing (50 by default)
 gpioPortA.plant PressureBar 9             the pressure at the transducer now, in bar (i2c1.ads1015 Ain0 is overwritten)
 gpioPortA.max31855 Fault 1                the thermocouple reads open-circuit (2 short to GND, 4 short to VCC, 0 none)
+i2c1.ads1015 Answering false              the ADC hangs: writes ignored, reads 0, no conversion finishes (T-72); true brings it back
 ```
 
 The module stand-in, `tests/module.py` (IronPython, `include @sim-stm32/tests/module.py`; `--heat` loads and starts it), runs
@@ -115,6 +117,7 @@ with the module's own code.
 module_start 93     start it with a 93 C boiler setpoint (0: heater off)
 module_setpoint 95  a new setpoint
 module_pump 50      pump power in % (POWER mode), 0 = off
+module_pressure 9   pump pressure target in bar (PRESSURE mode, no flow limit), as a profile's pressure phase
 module_valve 1      open (1) or close (0) the brew valve
 module_pings 0      stop (0) or resume (1) the pings and every command; keepalives and ACKs go on
 module_status       print what it knows
