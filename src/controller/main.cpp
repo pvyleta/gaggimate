@@ -24,6 +24,9 @@ static void controllerTask(void *) {
     controller.setup();
     for (;;) {
         controller.loop();
+#ifdef GM_HEATER_RISE_GUARD
+        controller.checkHeaterRise(millis()); // T-77: stop a heater that runs hard while the boiler's reading does not rise
+#endif
         gm_task_alive(task_watchdog::TASK_LOOP);
 #ifdef GM_STM32_SLOTS
         gm_slots_poll(controller.slotConfirmReady(millis())); // SQ-02: confirm a trial image after 60 s with the module
