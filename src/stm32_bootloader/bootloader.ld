@@ -1,8 +1,8 @@
-/* SQ-02 bootloader (STM32-PORT.md section 13): the linker script of env:stm32-bootloader.
+/* The linker script of env:stm32-bootloader (docs/fork/STM32-PORT.md section 13).
  *
  * Sector 0 (16 KB) holds the vector table, the start-up code (.boot) and a load image of everything else, which the start-up
- * code copies to SRAM before it calls bootloader_main(). The bootloader then runs from SRAM, so that in stage 2 it keeps
- * running while it erases and writes the slots. The last 16 B of the sector hold the bootloader info words (.bl_info,
+ * code copies to SRAM before it calls bootloader_main(). The bootloader then runs from SRAM, so that it keeps running
+ * while it erases and writes the slots. The last 16 B of the sector hold the bootloader info words (.bl_info,
  * gm_slots::BL_INFO_ADDRESS). The link fails if the code grows into them. */
 
 ENTRY(Reset_Handler)

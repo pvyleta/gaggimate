@@ -8,7 +8,7 @@
 // still reaches the triac (a failed optocoupler or resistor in the detector, an open joint on PA0), the pump runs at full
 // power, and nothing that "switches the pump off" changes the pin: each only sets the level PSM would apply at the next edge.
 // Gaggiuino's PSM ended every gate pulse 5 or 6 ms after its edge with a hardware timer; GaggiMate's PSM has no such timer
-// (LEDGER L-196, T-71).
+// (L-196; docs/fork/STM32-PORT.md section 16).
 //
 // This is a missing-pulse detector. Every edge PSM accepts restarts it, and the 1 ms system tick checks it:
 // - The zero-cross is lost once an edge has been seen and none came for more than EDGE_TIMEOUT_MS. It stays lost until the next
@@ -25,7 +25,7 @@
 
 namespace zero_cross {
 
-// The detector on this board gives an edge every half-cycle: about 10 ms at 50 Hz, 8.3 ms at 60 Hz (LEDGER L-180). 25 ms trips
+// The detector on this board gives an edge every half-cycle: about 10 ms at 50 Hz, 8.3 ms at 60 Hz (L-180). 25 ms trips
 // once two edges in a row are missing at 50 Hz, and two or three at 60 Hz, never on a single missing edge. With the tick's
 // 1 ms steps the gate is cut 26 to 27 ms after the last edge.
 inline constexpr uint32_t EDGE_TIMEOUT_MS = 25;
@@ -37,7 +37,7 @@ constexpr bool olderThan(uint32_t now, uint32_t since, uint32_t limit) {
 
 struct TickResult {
     bool cutGate = false; // drive the gate low now
-    bool fault = false;   // a new fault: report it; set at most once
+    bool fault = false;   // this tick raised the fault: report it; set at most once
 };
 
 // What a fault saw, for its log line.

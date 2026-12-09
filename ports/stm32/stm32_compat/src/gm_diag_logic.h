@@ -1,6 +1,6 @@
 #pragma once
-// STM32 port, T-06: the pure parts of the bring-up diagnostics (gm_diag.h, src/controller/stm32_diag.cpp), free of FreeRTOS
-// and Arduino so that test/test_diag_logic can run them on the host: a bounded text builder for the log lines, the scan that
+// STM32 port: the pure parts of the bring-up diagnostics (gm_diag.h, src/controller/stm32_diag.cpp), free of FreeRTOS and
+// Arduino so that test/test_diag_logic can run them on the host: a bounded text builder for the log lines, the scan that
 // measures how much of the main stack was never used, and the per-second rate.
 #include <stddef.h>
 #include <stdint.h>

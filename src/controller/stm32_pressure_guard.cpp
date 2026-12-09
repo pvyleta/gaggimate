@@ -1,5 +1,5 @@
-// STM32 port, T-72: the glue of the pressure ADC's I2C bus recovery and of the stale-pressure guard (gm_pressure_guard.h).
-// The decisions, and why, are in gm_i2c_recovery_logic.h and gm_pressure_guard_logic.h. Not yet run on the machine.
+// STM32 port: the glue of the pressure ADC's I2C bus recovery and of the stale-pressure guard (gm_pressure_guard.h, T-72). The
+// decisions, and why, are in gm_i2c_recovery_logic.h and gm_pressure_guard_logic.h.
 #ifdef GM_PLATFORM_STM32
 
 #include <Arduino.h>

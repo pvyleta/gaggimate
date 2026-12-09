@@ -1,9 +1,9 @@
 #pragma once
-// STM32 port: Arduino-ESP32's Preferences (NVS) stand-in. RAM only: nothing survives a reset.
+// STM32 port: stand-in for Arduino-ESP32's Preferences (NVS). RAM only: nothing survives a reset.
 //
 // The controller stores one blob ("machine-hw"/"config") and only for dual boiler machines, so a Gaggiuino v3 build never
-// writes it. A persistent version belongs in the flash-emulated EEPROM; note that an F411 flash sector erase stalls the
-// whole CPU for a long time, so it may only be written while the heater, pump and valve are off.
+// writes it. A persistent version would have to write flash only while the heater, pump and valve are off: a sector erase
+// takes 0.25 to 2 s (docs/fork/STM32-PORT.md 13.1), and code that runs from flash is expected to stall meanwhile.
 #include <cstddef>
 #include <cstdint>
 #include <cstring>

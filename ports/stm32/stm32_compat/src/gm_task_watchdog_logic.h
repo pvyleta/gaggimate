@@ -4,8 +4,8 @@
 // milliseconds in this build (stm32_task_watchdog.cpp checks configTICK_RATE_HZ).
 //
 // Each checked task stores the tick count in its slot as it runs (a mark), normally once per pass and from inside
-// long-running control loops. The supervisor takes a copy of the slots
-// every CHECK_PERIOD_MS and calls check(). A task is stalled when:
+// long-running control loops. The supervisor takes a copy of the slots every CHECK_PERIOD_MS and calls check(). A task is
+// stalled when:
 // - it has marked, and its last mark is older than its timeout; this holds from its first mark on, also during start-up;
 // - it has never marked, and either start-up is over (the loop task has marked) and its timeout has passed since then, or
 //   start-up is not over and STARTUP_BUDGET_MS has passed since checking began.
@@ -29,7 +29,7 @@ enum Task : uint8_t {
 };
 
 // The longest gap allowed between two marks of a task, and between the end of start-up and its first mark. Each is at least
-// twice the longest gap the task has in normal running (test_task_watchdog checks that), so a busy pass or a burst of log
+// twice the longest gap the task has in normal running (test/test_task_watchdog checks that), so a busy pass or a burst of log
 // output does not stop the machine, and short enough that a heater or pump left switched on by a dead task is switched off
 // within about two seconds.
 inline constexpr uint32_t TIMEOUT_MS[TASK_COUNT] = {
