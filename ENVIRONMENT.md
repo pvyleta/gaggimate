@@ -23,7 +23,7 @@ L-178, `sim/README.md`, `sim-stm32/README.md`.
 | Flashing, serial logs, SWD reads | Windows: ST-Link and USB serial | 2.6 |
 | Compiler cache (ccache) | Windows, through user environment variables | 2.7 |
 | Display simulator and BlackPill simulator | WSL2 Ubuntu (the images are still built on Windows) | 3 |
-| CI, reviewers, merge gate | GitHub Actions, CodeRabbit, SonarQube Cloud, CodeQL | 4 |
+| CI, reviewers, merge gate | GitHub Actions, the Claude review, SonarQube Cloud, CodeQL | 4 |
 | Agent sessions | Claude Code desktop app | 5 |
 
 ## 2. Windows PC
@@ -271,11 +271,14 @@ start after a long apt run can take over 30 s.
 - Settings, read on 2026-12-08: squash merges and, for upstream merges, merge commits (D-20), auto-merge allowed, branches deleted on merge, the squash commit
   titled after the pull request (or its only commit). Secret scanning and push protection are on; Dependabot security
   updates are off.
-- Actions: on, all actions allowed, the workflow token read-only by default, and Actions may not approve pull requests.
+- Actions: on, all actions allowed, the workflow token read-only by default. Since 2026-12-09 Actions may approve pull
+  requests, so that the Claude review's approval can come from `github-actions[bot]` (D-21). Only the owner can push a
+  workflow that uses this: a pull request from a fork gets a read-only token, and the upstream workflows that ask for
+  `pull-requests: write` are disabled (below).
   Upstream's `build.yml`, `build-nightly.yml` and `pr-flash.yml` are disabled in the settings, not in the files: they
   publish releases and need upstream's signing secret. Keep them off. A new upstream workflow arrives enabled with an
   upstream merge, so check after one. Active: `check.yml` and `ota-testbench.yml` (upstream's), `fork-ci.yml`,
-  `claude.yml`, and CodeQL.
+  `claude-review.yml`, `claude.yml`, and CodeQL.
 - The label `stock-binary-changed` (hard rule 3).
 - Dependabot (`.github/dependabot.yml`): npm in `web/` weekly, the Actions monthly.
 - The branch `upstream-base` marks the last upstream commit the fork took; each upstream merge moves it (UPSTREAM.md
@@ -293,6 +296,9 @@ gh api -X PATCH repos/<owner>/<repo>/code-scanning/default-setup -f state=config
     -f 'languages[]=csharp'
 gh label create stock-binary-changed --color B60205 -R <owner>/<repo> \
     --description "This PR changes the stock controller binary; the description says why"
+# 2026-12-09 (D-21): let the Claude review approve
+gh api -X PUT repos/<owner>/<repo>/actions/permissions/workflow -f default_workflow_permissions=read \
+    -F can_approve_pull_request_reviews=true
 ```
 
 ### 4.2 The fork's CI
@@ -304,7 +310,7 @@ up and is the check the ruleset requires. Jobs a change does not need report as 
 |---|---|
 | `changes` | Finds the base commit and decides which jobs are needed (`scripts/ci/changes.sh`). |
 | `format` | Python 3.11, `pip install clang-format==20.1.8`, fetches upstream's `master` to find the fork's own files, `scripts/ci/check_format.sh`. Report-only for now. |
-| `doc-refs` | `scripts/ci/check_doc_refs.py`. Report-only for now. |
+| `doc-refs` | `scripts/ci/check_doc_refs.py`, which blocks an ID the docs do not define (D-18), and the host tests of `scripts/ci/claude_review.py`. |
 | `stm32` | The controller, its two slot builds and the bootloader (`scripts/ci/build_report.sh`). |
 | `stock` | `scripts/ci/compare_images.sh <base> controller`: fails if the stock controller differs, unless the label is set. |
 | `module` | Node from `.nvmrc`, then `build_webui.sh`, `build_controller_images.sh` and `display-headless-n16r8`. |
@@ -325,7 +331,8 @@ To run the checks on the PC: `bash scripts/ci/changes.sh origin/master`, `python
 
 | Service | How it was set up | Config in the repo | Secret |
 |---|---|---|---|
-| CodeRabbit | The owner installed its GitHub App on the fork (2026-12-08). It reports the check `CodeRabbit` and gives the one approving review the gate needs. | `.coderabbit.yaml` | none |
+| Claude review | A workflow, `claude-review.yml`, on every pull request that is not a draft (2026-12-09, D-21). Claude Code reads the change with read-only tools on the owner's subscription token, the same one as the Claude GitHub Action; `scripts/ci/claude_review.py` posts its findings as one review from `github-actions[bot]`, approving when none is blocking. It reports the check `claude-review` and gives the one approving review the gate needs. Model: `opus` when a STRICT path changed, else `sonnet`. | `.github/claude-review/rules.md` (what to report, STRICT paths, settled points); the answer's shape is in the script | `CLAUDE_CODE_OAUTH_TOKEN` |
+| CodeRabbit (2026-12-08 to 2026-12-09) | Its GitHub App gave the required check and approval until its free trial ran out ("You've exhausted your trial carrots for reviews"). Switched off in `.coderabbit.yaml`; the owner uninstalls the app. Its path rules and what it learned from replies moved to `.github/claude-review/rules.md`. | `.coderabbit.yaml` (off) | none |
 | SonarQube Cloud | The owner imported the fork at sonarcloud.io (organization `pvyleta`, project `pvyleta_gaggimate`, public) and made a token. Analysis runs in CI. It reports the check `SonarCloud Code Analysis`. | `sonar-project.properties` | `SONAR_TOKEN` |
 | CodeQL | Default setup (Settings > Code security), not a workflow file. It now covers actions, c-cpp, csharp, javascript-typescript and python. Only the aggregate check `CodeQL` is required, not the `Analyze (...)` jobs. | none | none |
 | Claude GitHub Action | The Claude GitHub App on the repository, and a subscription token: in the owner's own PowerShell, not the app's, `& "$env:USERPROFILE\.local\bin\claude.exe" setup-token`, then `gh secret set CLAUDE_CODE_OAUTH_TOKEN -R pvyleta/gaggimate`. It runs only on the owner's `@claude`. | `.github/workflows/claude.yml` | `CLAUDE_CODE_OAUTH_TOKEN` |
@@ -336,11 +343,23 @@ Gotchas:
   (`gh run rerun <run-id>`).
 - A pull request that cannot read the secrets (from Dependabot or another fork) gets no SonarQube Cloud result and stays
   blocked on purpose.
-- CodeRabbit never approves a pull request that changes `reviews.auto_approvals` in `.coderabbit.yaml`. The one that did
-  (T-39) needed the owner's admin merge.
-- CodeRabbit's "Autofix" option on app.coderabbit.ai is not in `.coderabbit.yaml` and costs credits. It is off, and
-  nobody decided to turn it on.
-- A review of the whole fork at once (about 194 files) failed to publish. Split it into pull requests of about 50 files.
+- The Claude review fails, rather than skips, a draft, a pull request from a fork and one by anyone but the owner: a
+  skipped required check would count as passed. The owner decides about those.
+- Each review run uses the owner's Claude usage (the subscription's limits, not API credits: the monthly API credits do
+  not cover the Claude Code GitHub Action). A push cancels the run still going for the same pull request.
+- The review's text ends with the `gh run rerun` command that reviews the same commit again, for after a blocking
+  finding was answered in its thread instead of fixed. A rerun of an older run, after a newer push, fails on purpose.
+- The script and `rules.md` run from the pull request's base commit, so a change to them takes effect once merged. A
+  pull request that changes the review's own files gets a comment, not an approval, and the owner merges it. Only the
+  owner's replies in review threads reach Claude.
+- A CodeRabbit "changes requested" left on an open pull request keeps it blocked, as CodeRabbit can no longer review
+  again. On 2026-12-09 the agent dismissed those on PRs 28, 41 and 42 at the owner's request
+  (`gh api -X PUT repos/pvyleta/gaggimate/pulls/<n>/reviews/<id>/dismissals -f message=... -f event=DISMISS`); any
+  other that turns up is the owner's call.
+- `scripts/local_review.sh` runs the same rules through the local `claude` CLI and strips `ANTHROPIC_API_KEY`, so it
+  never bills an API key.
+- CodeRabbit could not review a whole fork at once (about 194 files). The Claude review has no such limit, but a very
+  large pull request costs a lot of usage: split it.
 
 ### 4.4 The merge gate
 
@@ -349,7 +368,8 @@ The ruleset "master merge gate" (Settings > Rules) protects the default branch:
 - no deletion and no force push;
 - a pull request with one approving review, stale approvals dismissed on a push, every conversation resolved, squash
   merges or merge commits, no rebase merges;
-- the checks `ci-gate`, `CodeQL`, `CodeRabbit` and `SonarCloud Code Analysis`;
+- the checks `ci-gate`, `CodeQL`, `claude-review` and `SonarCloud Code Analysis` (`claude-review` replaced `CodeRabbit` on
+  2026-12-09, D-21; like `ci-gate` it must come from GitHub Actions, app id 15368);
 - bypass: the repository's admin role, for pull requests only. That is the owner's, never an agent's.
 
 It was made with `gh api -X POST repos/pvyleta/gaggimate/rulesets --input <ruleset.json>`, after reading the exact check
