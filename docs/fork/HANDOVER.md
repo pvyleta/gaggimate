@@ -251,6 +251,10 @@ T-14 and T-21 deferred by the owner on 2026-12-07). Take the next card (`python 
    the pump's gate low within 27 ms when the zero-cross edges stop, and latches error 64 ("Unknown error" on the module)
    until a restart; an off command drives the gate low at once. It changes a safety path, so it goes on the machine only
    with the owner's agreement and the PLAN section 3 set-up; the bench steps are in TASKS T-71.
+12. **T-83, the task watchdog also watches the brew and steam switch tasks (built, host-tested and sim-tested
+   2026-12-09, L-T83-2).** A dead switch task now stops the machine within about 2 s, where before its rocker silently
+   stopped working. It changes a safety path, so it goes on the machine only with the owner's agreement; the bench stall
+   test (off mains) and the on-mains step are in TASKS T-83.
 
 The deferred cards stay listed:
 

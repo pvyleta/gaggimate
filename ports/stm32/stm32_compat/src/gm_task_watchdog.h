@@ -22,9 +22,16 @@ extern std::atomic<uint32_t> gm_task_marks[task_watchdog::TASK_COUNT];
 extern std::atomic<uint32_t> gm_diag_gap_max[task_watchdog::TASK_COUNT];
 #endif
 
+#ifdef GM_STM32_TEST_FAULT
+// Test-fault builds only (STM32-PORT.md section 11): the task that last marked each slot, so that gm_test_fault_poll() can
+// stop a task other than the loop and the supervisor sees that task's mark go stale (T-83). Defined in
+// src/controller/stm32_postmortem.cpp.
+extern std::atomic<TaskHandle_t> gm_test_fault_marking_task[task_watchdog::TASK_COUNT];
+#endif
+
 // Mark the calling task alive: one read of the tick counter (a plain load on this port) and one 32-bit store. No lock, no
 // critical section, nothing that can block or delay the caller. With GM_STM32_DIAG it also reads the slot's previous mark and
-// keeps the longest gap: one more load, a subtraction and a compare.
+// keeps the longest gap: one more load, a subtraction and a compare. A test-fault build also stores the caller's handle.
 inline void gm_task_alive(task_watchdog::Task task) {
     const uint32_t now = xTaskGetTickCount();
 #ifdef GM_STM32_DIAG
@@ -34,6 +41,9 @@ inline void gm_task_alive(task_watchdog::Task task) {
         if (gap > static_cast<int32_t>(gm_diag_gap_max[task].load(std::memory_order_relaxed)))
             gm_diag_gap_max[task].store(static_cast<uint32_t>(gap), std::memory_order_relaxed);
     }
+#endif
+#ifdef GM_STM32_TEST_FAULT
+    gm_test_fault_marking_task[task].store(xTaskGetCurrentTaskHandle(), std::memory_order_relaxed);
 #endif
     gm_task_marks[task].store(task_watchdog::mark(now), std::memory_order_relaxed);
 }

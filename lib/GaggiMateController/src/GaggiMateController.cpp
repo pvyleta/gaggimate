@@ -950,4 +950,11 @@ void GaggiMateController::zeroCrossShutdown() {
     errorState = ERROR_CODE_ZERO_CROSS;
     _comms.sendError(ERROR_CODE_ZERO_CROSS);
 }
+
+// T-83: the rockers' tasks are watched too; a dead one could no longer stop a shot or leave Steam mode. Here rather than in
+// setup(), where a line would move the line numbers that the stock build's log calls carry.
+void GaggiMateController::watchSwitchTasks() {
+    brewBtn->watchAs(task_watchdog::TASK_BREW_SWITCH);
+    steamBtn->watchAs(task_watchdog::TASK_STEAM_SWITCH);
+}
 #endif

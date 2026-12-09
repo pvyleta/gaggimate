@@ -55,13 +55,15 @@ Stall run(uint32_t start, uint32_t end, const TaskPlan (&plan)[TASK_COUNT]) {
 constexpr uint32_t NEVER_STOPS = UINT32_MAX;
 constexpr uint32_t NOT_STARTED = UINT32_MAX;
 
-// A good boot: setup() creates the tasks between 6 and 8 s and returns at 8.5 s; the loop's first pass ends at 8.75 s.
+// A good boot: setup() creates the tasks between 6 and 8.4 s and returns at 8.5 s; the loop's first pass ends at 8.75 s.
 constexpr TaskPlan GOOD_BOOT[TASK_COUNT] = {
     {8750, 250, NEVER_STOPS}, // TASK_LOOP
     {6200, 10, NEVER_STOPS},  // TASK_HEATER
     {6000, 250, NEVER_STOPS}, // TASK_THERMOCOUPLE
     {7000, 2, NEVER_STOPS},   // TASK_ADC
     {8000, 17, NEVER_STOPS},  // TASK_PUMP
+    {8550, 100, NEVER_STOPS}, // TASK_BREW_SWITCH: marks once setup() has returned (watchSwitchTasks())
+    {8550, 100, NEVER_STOPS}, // TASK_STEAM_SWITCH
 };
 
 } // namespace
@@ -281,6 +283,29 @@ void test_heater_and_pump_are_switched_off_within_about_two_seconds() {
     TEST_ASSERT_LESS_OR_EQUAL_UINT32(2000, TIMEOUT_MS[TASK_THERMOCOUPLE]);
 }
 
+// T-83: a dead switch task leaves no output on, so its timeout is not held to the two seconds above; it is held to the loop's,
+// which a dead rocker is no worse than.
+void test_switch_tasks_are_checked_within_the_loops_timeout() {
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(TIMEOUT_MS[TASK_LOOP], TIMEOUT_MS[TASK_BREW_SWITCH]);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(TIMEOUT_MS[TASK_LOOP], TIMEOUT_MS[TASK_STEAM_SWITCH]);
+}
+
+// T-83: the two switch tasks have a slot each, so a dead one is caught while the other runs on.
+void test_a_dead_switch_task_is_caught_while_the_other_runs() {
+    const uint8_t switches[] = {TASK_BREW_SWITCH, TASK_STEAM_SWITCH};
+    for (uint8_t task : switches) {
+        TaskPlan plan[TASK_COUNT];
+        for (uint8_t t = 0; t < TASK_COUNT; ++t)
+            plan[t] = GOOD_BOOT[t];
+        plan[task].last = 40000;
+        const Stall stall = run(0, 60000, plan);
+        TEST_ASSERT_EQUAL_UINT8(task, stall.task);
+        const uint32_t lastMark = 8550 + (40000 - 8550) / 100 * 100;
+        TEST_ASSERT_GREATER_THAN_UINT32(lastMark + TIMEOUT_MS[task], stall.tick);
+        TEST_ASSERT_LESS_OR_EQUAL_UINT32(lastMark + TIMEOUT_MS[task] + CHECK_PERIOD_MS, stall.tick);
+    }
+}
+
 void test_startup_budget_covers_setup() {
     // About 8 s on a good board (gm_task_watchdog_logic.h); keep at least half of that again in hand.
     TEST_ASSERT_GREATER_OR_EQUAL_UINT32(8000 + 8000 / 2, STARTUP_BUDGET_MS);
@@ -307,6 +332,8 @@ int main(int, char **) {
     RUN_TEST(test_task_that_starts_late_within_its_timeout_is_not_stalled);
     RUN_TEST(test_timeouts_leave_margin_over_the_longest_pass);
     RUN_TEST(test_heater_and_pump_are_switched_off_within_about_two_seconds);
+    RUN_TEST(test_switch_tasks_are_checked_within_the_loops_timeout);
+    RUN_TEST(test_a_dead_switch_task_is_caught_while_the_other_runs);
     RUN_TEST(test_startup_budget_covers_setup);
     return UNITY_END();
 }

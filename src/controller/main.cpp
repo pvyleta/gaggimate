@@ -23,6 +23,7 @@ static void controllerTask(void *) {
     // The task watchdog (gm_task_watchdog.h) gives setup() 15 s; the loop's first mark ends start-up, after which the heater,
     // thermocouple, ADC and pump tasks that setup() created must each have marked within their own timeout.
     controller.setup();
+    controller.watchSwitchTasks(); // T-83: before the loop's first mark, which starts the switch tasks' timeouts
     for (;;) {
         controller.loop();
 #ifdef GM_HEATER_RISE_GUARD
