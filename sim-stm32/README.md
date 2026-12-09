@@ -14,8 +14,12 @@ PA0, watches the heater, pump, valve and alt outputs, and runs a boiler and a pu
 A stand-in for the module (`tests/module.py`) keeps J1 up, pings and sends the commands, so the real controller heats the
 simulated boiler to its setpoint and holds it. The plant's numbers are plausible, not calibrated (below).
 
-Background and limits: [side-quests/SQ-07-simulate-the-machine.md](../side-quests/SQ-07-simulate-the-machine.md) (stage 4)
-and the stage 3 report, [side-quests/SQ-07/stage-3-feasibility.md](../side-quests/SQ-07/stage-3-feasibility.md).
+Since stage 4d the tests break the machine on purpose and watch the controller's safety paths: a thermocouple that reads
+open circuit, a heater relay welded shut, a fault and a stalled task, each with the outputs on (`tests/safety.robot`).
+Which suite covers which safety path, and what stays with the machine: [Safety paths](#safety-paths).
+
+Background and limits: [side-quests/SQ-07-simulate-the-machine.md](../side-quests/SQ-07-simulate-the-machine.md) (stage
+4) and the stage 3 report, [side-quests/SQ-07/stage-3-feasibility.md](../side-quests/SQ-07/stage-3-feasibility.md).
 "Sim-tested" is never "verified on the machine" (AGENTS.md, hard rule 7).
 
 ## Run it
@@ -51,17 +55,17 @@ bash scripts/sim.sh stm32 test sim-stm32/tests/flash.robot   # one suite
 
 ## The tests
 
-`tests/*.robot`, run by `stm32 test` (2026-12-09: 8 suites, 29 tests, all passing). T-61 added `fault_traps.robot`, 7
+`tests/*.robot`, run by `stm32 test` (2026-12-09: 10 suites, 36 tests, all passing). T-61 added `fault_traps.robot`, 7
 tests, which boots a test-fault slot A image that `stm32 test` builds into `.pio/build-faulttest` and reads the
 post-mortem record from the hook at `gm_postmortem_boot`; stage 4c added `plant.robot`; T-37 added `followup.robot`, 3
-tests. Timeouts are virtual time, so the
-results do not depend on the PC's load. The tests take values and times from the lines the hooks, the plant and the
-stand-in log: `RCC_CSR` at the bootloader's first instruction, BKP18R and BKP19R at the application's, and the virtual
-time at the end of every line (` t=<seconds>`, read with `Time Of`). They never read firmware state after a log tester
-pause, which lands at the end of a quantum, or not at all when the line was already logged. The tests that drive the
-bootloader over J1 use `tests/j1.py`, a small stand-in for the module's update sender (BEGIN, DATA, END and INFO framed as
-`UartFraming.h` frames them), checked against the bytes `test/test_frozen_link` records; the plant tests use
-`tests/module.py`, the stand-in for the module's protocol side (below).
+tests; stage 4d added `safety.robot`. Timeouts are virtual time, so the results do not depend on the PC's load. The
+tests take values and times from the lines the hooks, the plant and the stand-in log: `RCC_CSR` at the bootloader's
+first instruction, BKP18R and BKP19R at the application's, and the virtual time at the end of every line
+(` t=<seconds>`, read with `Time Of`). They never read firmware state after a log tester pause, which lands at the end
+of a quantum, or not at all when the line was already logged. The tests that drive the bootloader over J1 use
+`tests/j1.py`, a small stand-in for the module's update sender (BEGIN, DATA, END and INFO framed as `UartFraming.h`
+frames them), checked against the bytes `test/test_frozen_link` records; the plant tests use `tests/module.py`, the
+stand-in for the module's protocol side (below).
 
 | Suite | What it checks, on the real images |
 |---|---|
@@ -73,6 +77,25 @@ bootloader over J1 use `tests/j1.py`, a small stand-in for the module's update s
 | `clocks.robot` (G4) | 16 MHz out of reset, 96 MHz in the application, 25 MHz in the update mode, which gives up after 30.0 s of virtual time and resets with SFTRSTF. |
 | `plant.robot` (4c) | The controller counts 100 zero-crosses a second on PA0 and divides down to 50 Hz. With the stand-in sending the display's default gains and a 93 C setpoint, the boiler heats at full power, reaches the setpoint in about a minute, overshoots by under 3 C and stays within 1 C under and 3 C over for the next minute, the heater cycling at part power; the controller's own reports over J1 follow the plant. With the heater on, the valve open and the pump at half power, the stand-in stops pinging: the outputs stay on for 20 s, then go off together with the link-loss stop and stay off, and the controller reports error 5 once the link is back. |
 | `followup.robot` (T-37) | The module's follow-up after a refused ACTIVATE, with `j1.py` in the module's place: INFO every second keeps the update mode past 30 s, and the ABORT the follow-up now sends ends it at once and slot A starts; one INFO and then silence ends it 30 s after that INFO; with no valid slot an ABORT only resets into the same wait. |
+| `safety.robot` (4d) | Each test switches the heater, the valve and the pump on through the stand-in, breaks something and checks from the plant's lines when the outputs go off. The thermocouple reads open circuit: the heater goes off 2.25 s after the first failed read (the 10th failure in a row), the thermal-runaway stop 0.25 s later turns off the valve and the pump, and the module hears error 4. The heater relay welds shut with the boiler at 160 C: the runaway stop comes at the first reading over 170 C (170.02 C), and the boiler goes on heating. Both stops hold with the cause gone and the module sending its whole state again. A null-pointer read in the test-fault image: every output off at the same instant in the log as the MemManage handler, the watchdog's reset 2.0 s later, nothing on through the next boot. The loop task stalls: the outputs stay on until the task watchdog stops the controller at 12.2 s of uptime, the watchdog resets the chip 1.9 s later, and the next boot sends the module `reset=iwdg,pin` and `stop=task-stall ... task=loop` over J1. |
+
+## Safety paths
+
+The safety paths of AGENTS.md hard rule 1, and where the sim tests them (2026-12-09, SQ-07 stage 4d):
+
+| Safety path | Tested in the sim | Not reached in the sim |
+|---|---|---|
+| Thermal-runaway stop (`Max31855Thermocouple`, `GaggiMateController::thermalRunawayShutdown`) | `safety.robot`: 10 of 20 failed reads (open circuit), a reading over 170 C (welded relay); the stop holds | Shorts to GND or VCC (the same branch as open circuit); the autotune's own aborts; real sensor noise |
+| 20 s link-loss stop | `boot.robot` (no module), `plant.robot` (outputs on, pings stop) | The module's side of a link drop (T-75, shelved) |
+| Fail-safe stop (`gm_failsafe_stop` and the fault vectors) | `safety.robot`: outputs off at once at a fault, nothing on through the reset; `fault_traps.robot`: each trap (null pointer, division by zero, stack overflows, code in RAM) and its record | The bus-error fault (Renode reads 0 from unmapped memory); the entries with no test-fault kind: a failed assert, malloc, the stack-overflow hook, `Error_Handler`, `_exit`, NMI, an unused vector |
+| Task watchdog | `safety.robot`: the loop task stalls from 10 s of uptime, the stop turns the outputs off at 12.2 s; `reset_flags.robot`: a hung processor, reset by the hardware watchdog | A stall of the heater, thermocouple, ADC or pump task (only the loop task has a test-fault kind, T-84); the LSI's 17 to 47 kHz spread (1.4 to 3.8 s) |
+| Post-mortem | `fault_traps.robot`: the record of each trap; `safety.robot`: the report the module gets over J1 after the watchdog's reset | The report over USB (USB is placeholders only) |
+
+Not a safety path the firmware has on master (2026-12-09): nothing checks that the boiler warms while the heater is on.
+With the heater at full power and no heat reaching the boiler (`gpioPortA.plant MainsHz 0`, as with an element or
+thermal fuse that has failed open), the controller ran the heater at 100 % for three minutes with no error (LEDGER
+L-T86-1); a thermocouple that comes off the boiler but still reads would do the same (DERIVED from the code). Pull
+request 49 (card T-77 there, open on 2026-12-09) adds such a check, with its own sim test.
 
 ## The models
 
@@ -104,14 +127,16 @@ cpu IsHalted true                         a hung CPU: the watchdog resets the ch
 gpioPortA.plant BoilerC 90                the boiler's water temperature now, in C
 gpioPortA.plant MainsHz 0                 no mains: no zero-cross, and the heater and pump do nothing (50 by default)
 gpioPortA.plant PressureBar 9             the pressure at the transducer now, in bar (i2c1.ads1015 Ain0 is overwritten)
+gpioPortA.plant HeaterStuckOn true        the heater's SSR welded shut: full heat to the boiler whatever PA15 says
 gpioPortA.max31855 Fault 1                the thermocouple reads open-circuit (2 short to GND, 4 short to VCC, 0 none)
 ```
 
 The module stand-in, `tests/module.py` (IronPython, `include @sim-stm32/tests/module.py`; `--heat` loads and starts it), runs
 on Renode's clock: the keepalive handshake, frame ids and ACKs with one frame in flight, a ping every 2 s, the gains and
 outputs' state at link up and again as the module re-sends them. It is built from `lib/NanoPbComm` (`UartFraming.h`,
-`UartTransport.cpp`, `Endpoint.cpp`, `proto/gaggimate.proto`) and the display's `Controller.cpp`; stage 5 replaces it
-with the module's own code.
+`UartTransport.cpp`, `Endpoint.cpp`, `proto/gaggimate.proto`), the display's `Controller.cpp` and, for the controller's
+log, `uart/UartLog.h` and the display's `ControllerLog.cpp`. Stage 5, shelved (TASKS T-75), would put the module's own
+code in its place.
 
 ```
 module_start 93     start it with a 93 C boiler setpoint (0: heater off)
@@ -119,6 +144,8 @@ module_setpoint 95  a new setpoint
 module_pump 50      pump power in % (POWER mode), 0 = off
 module_valve 1      open (1) or close (0) the brew valve
 module_pings 0      stop (0) or resume (1) the pings and every command; keepalives and ACKs go on
+module_log 1        subscribe to the controller's log over J1, as the module does (again at each link up and every
+                    10 s); each line that arrives is logged as "j1 module: controller log: <line>"
 module_status       print what it knows
 ```
 

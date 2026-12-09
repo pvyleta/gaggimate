@@ -114,19 +114,3 @@ The Outputs Go Off When The Pings Stop
     Should Contain    ${summary}    heater 0 %
     Should Contain    ${summary}    pump 0 %
     Should Contain    ${summary}    valve 0 % open
-
-
-*** Keywords ***
-Set Up The Plant
-    [Documentation]    The BlackPill and its plant, with the module stand-in loaded but not started.
-    Set Up The BlackPill
-    Execute Command    include @${CURDIR}/module.py
-
-Next Plant Summary
-    [Documentation]    The plant's next five-second summary: its virtual time, the boiler in C and the heater's share in %.
-    ${line}=    Wait For Log Entry    plant: boiler    timeout=6
-    ${t}=    Time Of    ${line}
-    ${m}=    Evaluate    re.search(r'plant: boiler ([0-9.]+) C, heater (\\d+) %', $line)    modules=re
-    ${boiler}=    Evaluate    float($m.group(1))
-    ${heater}=    Evaluate    int($m.group(2))
-    RETURN    ${t}    ${boiler}    ${heater}

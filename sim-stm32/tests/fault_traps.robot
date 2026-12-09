@@ -18,10 +18,6 @@ Resource            ${CURDIR}/common.resource
 
 
 *** Variables ***
-${SETUP_FAULTTEST}          ${EMPTY}
-# GM_FAULT_* in gm_failsafe.h.
-${STOP_USAGE}               6
-${STOP_MEMMANAGE}           7
 # CFSR bits (ARMv7-M): IACCVIOL, DACCVIOL, MMARVALID, DIVBYZERO.
 ${IACCVIOL}                 0x00000001
 ${DACCVIOL_MMARVALID}       0x00000082
@@ -29,7 +25,6 @@ ${DIVBYZERO}                0x02000000
 # Task names as the record packs them: the first characters, little-endian.
 ${NAME_LOOP}                0x706F6F6C
 ${NAME_MSP}                 0x0070736D
-${RECORD}                   == gm_postmortem_boot (the record of the last stop)
 
 
 *** Test Cases ***
@@ -122,19 +117,3 @@ Fault On Purpose
         Should Be True    ${start} <= ${pc} < ${start} + 512    the stacked PC ${pc} is not in ${pc_in} (${start}): ${record}
     END
     RETURN    ${record}
-
-Field Of
-    [Arguments]    ${line}    ${name}
-    ${value}=    Evaluate    int(re.search(r' ${name}=0x([0-9A-Fa-f]+)', $line).group(1), 16)    modules=re
-    RETURN    ${value}
-
-Field Should Be
-    [Arguments]    ${line}    ${name}    ${expected}
-    ${value}=    Field Of    ${line}    ${name}
-    Should Be Equal As Integers    ${value}    ${expected}    ${name} in: ${line}
-
-Bits Should Be Set
-    [Arguments]    ${line}    ${name}    ${bits}
-    ${value}=    Field Of    ${line}    ${name}
-    ${set}=    Evaluate    ${value} & ${bits}
-    Should Be Equal As Integers    ${set}    ${bits}    ${name} lacks ${bits} in: ${line}
