@@ -419,5 +419,75 @@ class InstallByTagTests(SimTestCase):
         self.assertTrue(gm._process_active(self.m.status()))
 
 
+@fork_only
+class SwitchResyncTests(SimTestCase):
+    """GM_SWITCH_RESYNC (T-69, T-96): a latching rocker that is on when the controller link comes up is its state, not a
+    press. The mock controller's hooks (sim/main.cpp) set a rocker and restart the controller; with `settle` its first read
+    has every rocker off and a rocker that is on reads on a moment later. That is what the machine's controller reported
+    on 2026-12-09: the report of on came 2.3 s after the link-up and started a shot.
+
+    The restart takes the machine to Standby, so an on that acted would show as Brew or Steam mode."""
+
+    BREW, STEAM = 0, 1
+    DOWN_MS = 300
+    SETTLE_MS = 1300
+    # After the restart request: the link is back after DOWN_MS, the mock reports 1.2 s later, the rocker SETTLE_MS after
+    # that. SwitchResync::WINDOW_MS (5 s) counts from the link-up.
+    AFTER_REPORTS_S = 3.8
+    AFTER_WINDOW_S = 6.5
+
+    def tearDown(self):
+        try:
+            for index in (self.BREW, self.STEAM):
+                self.rocker(index, False)
+            self.m.pump(0.5)
+        finally:
+            super().tearDown()
+
+    def rocker(self, index, on):
+        status, _headers, body = self.m.http("POST", f"/sim/switch?index={index}&on={int(on)}")
+        self.assertEqual(status, 200, body)
+
+    def restart_with_late_rocker(self):
+        status, _headers, body = self.m.http(
+            "POST", f"/sim/controller/restart?down={self.DOWN_MS}&settle={self.SETTLE_MS}")
+        self.assertEqual(status, 200, body)
+
+    def rocker_on_through_a_late_restart(self, index):
+        """The rocker is on and the machine in Standby; the controller restarts and reads it off first, on later."""
+        self.rocker(index, True)
+        self.m.pump(0.5)  # a press if the simulator is past its own first window, which the next line undoes
+        gm.set_mode(self.m, "standby")
+        self.restart_with_late_rocker()
+        self.m.pump(self.AFTER_REPORTS_S)
+
+    def test_a_brew_rocker_read_off_first_and_on_inside_the_window_is_no_press(self):
+        self.rocker_on_through_a_late_restart(self.BREW)
+        status = self.m.status()
+        self.assertEqual(status["mode"], "standby", status)
+        self.assertFalse(gm._process_active(status), status)
+        self.m.pump(self.AFTER_WINDOW_S - self.AFTER_REPORTS_S)
+        self.assertEqual(self.m.status()["mode"], "standby")
+        # Off and on again, after the window, is the owner's press.
+        self.rocker(self.BREW, False)
+        self.m.pump(0.5)
+        self.assertEqual(self.m.status()["mode"], "standby")
+        self.rocker(self.BREW, True)
+        self.wait(["mode==brew"], 10, "the rocker turned on again, after the window, is a press")
+
+    def test_a_steam_rocker_read_off_first_and_on_inside_the_window_is_no_press(self):
+        self.rocker_on_through_a_late_restart(self.STEAM)
+        status = self.m.status()
+        self.assertEqual(status["mode"], "standby", status)
+        self.assertIn("switch", status.get("warnings") or [], status)  # the steam switch is on: shown, not acted on
+        self.m.pump(self.AFTER_WINDOW_S - self.AFTER_REPORTS_S)
+        self.assertEqual(self.m.status()["mode"], "standby")
+        self.rocker(self.STEAM, False)
+        self.m.pump(0.5)
+        self.assertNotIn("switch", self.m.status().get("warnings") or [])
+        self.rocker(self.STEAM, True)
+        self.wait(["mode==steam"], 10, "the rocker turned on again, after the window, is a press")
+
+
 if __name__ == "__main__":
     unittest.main()
