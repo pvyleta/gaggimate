@@ -3,7 +3,7 @@
 // fork/docs/STM32-PORT.md 13.6 and 13.13 describe: duplicate BEGIN, resume, erase points, repeated chunk, the refusal at
 // offset 0, the checks at END, INFO from the bootloader and ACTIVATE. Also MD5 against RFC 1321's test vectors, and the
 // module's follow-up step (ControllerSlots::followUp()) against what this receiver answers.
-// Host-side: pio test -e native -f test_boot_receiver.
+// Host-side: pio test -e native -f fork/test_boot_receiver.
 #include <unity.h>
 
 #include <algorithm>

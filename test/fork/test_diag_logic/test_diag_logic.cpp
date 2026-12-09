@@ -1,5 +1,5 @@
 // Unit tests: the pure parts of the STM32 bring-up diagnostics (fork/stm32/lib/runtime/src/gm_diag_logic.h).
-// Host-side, no FreeRTOS or Arduino runtime: pio test -e native -f test_diag_logic.
+// Host-side, no FreeRTOS or Arduino runtime: pio test -e native -f fork/test_diag_logic.
 
 #include <unity.h>
 

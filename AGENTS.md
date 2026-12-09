@@ -45,7 +45,7 @@ The code map in CONTRIBUTING.md describes upstream's layout and is still accurat
   config and the boot-time hardware check.
 - `src/display/drivers/HeadlessDriver.h` has the module's pin flags. `src/display/core/ControllerLog.cpp` serves the
   controller log over Wi-Fi.
-- `test/test_*`: native host tests (Unity) for the port's logic headers.
+- `test/fork/test_*`: native host tests (Unity) for the port's logic headers.
 - `fork/scripts/bench/`: `gm.py` (the live machine over Wi-Fi), log readers and other bench tools.
 - `fork/scripts/dev/prepare_checkout.py`: creates a new checkout's generated source files before its first build (Commands).
 - `.github/workflows/fork-ci.yml` and `fork/scripts/ci/`: the fork's CI. `ci-gate` is the job that sums it up.
@@ -88,7 +88,7 @@ The code map in CONTRIBUTING.md describes upstream's layout and is still accurat
    ```bash
    git fetch origin tag <running tag> tag <new tag>   # the clone is shallow
    git diff --stat <running tag> <new tag> -- lib/GaggiMateController lib/NanoPbComm lib/NayrodPID src/controller \
-       fork/stm32/lib fork/stm32/bootloader fork/scripts/build/stm32_sources.py platformio.ini src/display/core/process \
+       fork/stm32 fork/scripts/build/stm32_sources.py platformio.ini fork/platformio.ini src/display/core/process \
        'src/display/core/Controller.*' 'src/display/core/ControllerSlots.*' 'src/display/core/ButtonHandler.*' \
        src/display/core/StartupModeHold.h src/display/core/SwitchResync.h src/display/plugins/BoilerFillPlugin.cpp
    ```
@@ -148,7 +148,7 @@ python fork/scripts/bench/gm.py update v1.10.0-g1a2b3c4       # install it on th
   - On the owner's PC, copies of `clang-format.exe` and `git-clang-format.exe` are in `~/bin`, which Git and Git Bash
     search. PowerShell has `git clang-format` but no bare `clang-format`.
   - Do not use `scripts/format.sh`, even though CONTRIBUTING.md names it. It reformats every file under `src/`, `lib/`
-    and `sim/`, including the ones it means to exclude, and skips `ports/` and `test/`.
+    and `sim/`, including the ones it means to exclude, and skips `fork/` and `test/`.
 - Formatting the web app: `npm run format` in `web/`. `.editorconfig` asks for LF line endings and 4-space indents in
   C/C++. This machine has `core.autocrlf=true`, so check diffs for line-ending noise.
 - Run one PlatformIO build per working tree at a time. A COM port or the ST-Link serves one program at a time, so stop

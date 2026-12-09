@@ -1,7 +1,7 @@
 // Guard for the frozen path (fork/docs/STM32-PORT.md 13.11). The BlackPill's bootloader is written only over the ST-Link, so
 // after an upstream merge the rebuilt module must still speak to the one already on the board. This suite compiles
 // upstream's real UartTransport.cpp and compares what it puts on J1 with recorded bytes.
-// Host-side: pio test -e native -f test_frozen_link.
+// Host-side: pio test -e native -f fork/test_frozen_link.
 //
 // IF THIS FAILS AFTER A MERGE, DO NOT JUST UPDATE THE BYTES. The board still speaks the recorded form. Either keep the
 // recorded form in the fork, or plan one ST-Link flash of the bootloader and a slot build together with the module's

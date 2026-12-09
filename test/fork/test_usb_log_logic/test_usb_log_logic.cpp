@@ -1,5 +1,5 @@
 // Unit tests: the pure parts of the STM32 build's non-blocking USB log (fork/stm32/lib/runtime/src/gm_usb_log_logic.h).
-// Host-side, no FreeRTOS or Arduino runtime: pio test -e native -f test_usb_log_logic.
+// Host-side, no FreeRTOS or Arduino runtime: pio test -e native -f fork/test_usb_log_logic.
 
 #include <unity.h>
 

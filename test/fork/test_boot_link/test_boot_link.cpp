@@ -1,6 +1,6 @@
 // Pins the bootloader's end of the J1 link (fork/stm32/lib/boot/src/gm_boot_link_logic.h). The frames fed in are built
 // the way UartTransport::writeFrame() and sendKeepalive() build them, with UartFraming.h, so the bootloader and the module's
-// transport cannot drift apart unnoticed. Host-side: pio test -e native -f test_boot_link.
+// transport cannot drift apart unnoticed. Host-side: pio test -e native -f fork/test_boot_link.
 #include <unity.h>
 
 #include <string.h>

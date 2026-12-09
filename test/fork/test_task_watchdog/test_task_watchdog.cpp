@@ -1,5 +1,5 @@
 // Unit tests: the decisions of the STM32 task watchdog (fork/stm32/lib/runtime/src/gm_task_watchdog_logic.h).
-// Host-side, no FreeRTOS or Arduino runtime: pio test -e native -f test_task_watchdog.
+// Host-side, no FreeRTOS or Arduino runtime: pio test -e native -f fork/test_task_watchdog.
 
 #include <unity.h>
 

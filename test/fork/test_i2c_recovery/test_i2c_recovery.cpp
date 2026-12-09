@@ -1,6 +1,6 @@
 // Unit tests: the pure parts of the STM32 build's I2C bus recovery (fork/stm32/lib/runtime/src/gm_i2c_recovery_logic.h):
 // when ADSAdc's bus is recovered, and the line sequence that frees it, against a model of a device stuck in a read.
-// Host-side, no device headers: pio test -e native -f test_i2c_recovery.
+// Host-side, no device headers: pio test -e native -f fork/test_i2c_recovery.
 
 #include <unity.h>
 

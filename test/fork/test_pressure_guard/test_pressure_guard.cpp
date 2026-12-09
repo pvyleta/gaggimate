@@ -1,6 +1,6 @@
 // Unit tests: the pure parts of the STM32 build's stale-pressure guard (fork/stm32/lib/runtime/src/gm_pressure_guard_logic.h):
 // when the pressure reading counts as stale, and when the controller raises and clears its pressure sensor error. Also checks
-// the times against the bus recovery's (gm_i2c_recovery_logic.h). Host-side: pio test -e native -f test_pressure_guard.
+// the times against the bus recovery's (gm_i2c_recovery_logic.h). Host-side: pio test -e native -f fork/test_pressure_guard.
 
 #include <unity.h>
 

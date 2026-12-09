@@ -1,6 +1,6 @@
 // Pins SwitchResync (src/display/core/SwitchResync.h, T-69): a latching brew or steam switch that is already on when the
 // controller link comes up is not a new press. Also how ButtonHandler passes that on with GM_SWITCH_RESYNC set.
-// Host-side, no ESP32/Arduino runtime: pio test -e native -f test_switch_resync.
+// Host-side, no ESP32/Arduino runtime: pio test -e native -f fork/test_switch_resync.
 
 #define GM_SWITCH_RESYNC 1
 

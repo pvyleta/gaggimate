@@ -1,7 +1,7 @@
 // Unit tests: the controller log over J1 (SQ-03; fork/docs/STM32-PORT.md 12). The controller's line ring
 // (fork/stm32/lib/runtime/src/gm_remote_log_logic.h), the channel's wire format and the module's frame tracker
 // (lib/NanoPbComm/src/uart/UartLog.h), and the module's text ring (src/display/core/LogTextRing.h).
-// Host-side, no FreeRTOS or Arduino runtime: pio test -e native -f test_remote_log.
+// Host-side, no FreeRTOS or Arduino runtime: pio test -e native -f fork/test_remote_log.
 
 #include <unity.h>
 

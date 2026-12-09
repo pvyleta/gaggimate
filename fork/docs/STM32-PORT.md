@@ -139,7 +139,7 @@ New files:
 | `lib/GaggiMateController/src/peripherals/ThermocoupleFilter.h` | The STM32 build's thermocouple filter step (T-19): the first valid sample is taken as it is, every later one is averaged in with upstream's weights, bit for bit; host test `test/fork/test_thermocouple_filter` |
 | `lib/NanoPbComm/src/uart/UartOtaReceiverStm32.cpp`, `UartOtaRefusal.h` | The refusing UART OTA receiver (T-07): the file compiles to nothing outside the STM32 build, the header holds the answers and is host-tested |
 | `fork/scripts/build/stm32_sources.py` | Skips the BLE, display-client, UART-OTA-sender and full UART-OTA-receiver translation units, force-includes the shim into project code only, and renames the FreeRTOS library's own three fault handlers so the fail-safe's are linked |
-| `[env:controller-stm32-blackpill]` | 63 lines of `platformio.ini` |
+| `[env:controller-stm32-blackpill]` | 63 lines of `fork/platformio.ini` |
 
 Edits to existing files (all behind `GM_PLATFORM_STM32` or `GM_NO_BLE`, or neutral):
 

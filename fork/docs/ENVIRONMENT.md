@@ -61,7 +61,7 @@ also install Git, `gh` and Node (`Git.Git`, `GitHub.cli`, `OpenJS.NodeJS.LTS`); 
   environment variable.
 - **First builds download** into `%USERPROFILE%\.platformio`, so run them in the background:
   - `espressif32@6.12.0`: the first stock build took about 30 minutes, mostly downloading.
-  - `ststm32@20.1.0` with `toolchain-gccarmnoneeabi@~1.120301.0` (GCC 12.3.1, pinned in `platformio.ini`: the platform's
+  - `ststm32@20.1.0` with `toolchain-gccarmnoneeabi@~1.120301.0` (GCC 12.3.1, pinned in `fork/platformio.ini`: the platform's
     GCC 7.2 is too old for C++17): about 15 minutes.
   - `tool-openocd` and `tool-esptoolpy` 4.9.0 come with them.
   - The first controller build pip-installs `grpcio` and `grpcio-tools` for nanopb into the user Python.
@@ -335,7 +335,7 @@ up and is the check the ruleset requires. Jobs a change does not need report as 
 | `ci-gate` | `jq` over the other jobs' results: fails if any failed or was cancelled. |
 
 Every PlatformIO job uses the composite action `.github/actions/fork-setup-pio`: `actions/cache` for `~/.platformio`
-and `~/.cache/pip` (keyed by `platformio.ini`), Python 3.11, `pip install platformio==6.2.0`. GitHub's own actions are
+and `~/.cache/pip` (keyed by `platformio.ini` and `fork/platformio.ini`), Python 3.11, `pip install platformio==6.2.0`. GitHub's own actions are
 pinned by major version, others by SHA; Dependabot moves them.
 
 To run the checks on the PC: `bash fork/scripts/ci/changes.sh origin/master`, `python fork/scripts/ci/check_doc_refs.py`,

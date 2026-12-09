@@ -1,5 +1,5 @@
 // Unit tests: hardware-verification decisions for the Gaggiuino PCB v3 build (BoardCheck.h).
-// Host-side, no ESP32/Arduino runtime — pio test -e native -f test_board_check.
+// Host-side, no ESP32/Arduino runtime — pio test -e native -f fork/test_board_check.
 
 #include <unity.h>
 

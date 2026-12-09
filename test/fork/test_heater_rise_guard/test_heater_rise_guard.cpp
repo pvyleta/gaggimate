@@ -3,7 +3,7 @@
 // rise 3 C within 30 s, or the heater stops. The first half drives the decision with hand-made samples. The second half runs
 // it against a model of the machine's boiler in normal use (heat-up, shots, hot water, steam, autotune, setpoint steps), where
 // it must never trip, and in the failures it is for, where it must. Host-side, no FreeRTOS or Arduino runtime:
-// pio test -e native -f test_heater_rise_guard.
+// pio test -e native -f fork/test_heater_rise_guard.
 
 #include <unity.h>
 

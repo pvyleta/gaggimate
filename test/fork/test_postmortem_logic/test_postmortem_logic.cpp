@@ -1,5 +1,5 @@
 // Unit tests: the pure parts of the STM32 build's fault post-mortem (fork/stm32/lib/runtime/src/gm_postmortem_logic.h).
-// Host-side, no FreeRTOS or Arduino runtime: pio test -e native -f test_postmortem_logic.
+// Host-side, no FreeRTOS or Arduino runtime: pio test -e native -f fork/test_postmortem_logic.
 
 #include <unity.h>
 

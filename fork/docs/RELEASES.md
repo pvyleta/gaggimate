@@ -13,7 +13,7 @@ machine yet** (L-184): the module there takes it with one more release first (se
 
 ## 1. What the module does
 
-`env:display-headless-n16r8` is built with three flags (`platformio.ini`), read in
+`env:display-headless-n16r8` is built with three flags (`fork/platformio.ini`), read in
 `src/display/plugins/WebUIPlugin.h` and `lib/OTA/src/GitHubOTA.h`:
 
 | Flag | Value in `display-headless-n16r8` | Default (stock envs) |
