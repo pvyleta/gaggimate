@@ -549,11 +549,12 @@ void test_busy_retries_grow_and_end() {
     TEST_ASSERT_EQUAL_UINT32(0, busyRetryDelayMs(255));
 }
 
-// The tries cover the controller's link-loss stop: it trips at most 20 s after the last ping, checked every 250 ms
-// (PING_TIMEOUT_SECONDS, GaggiMateController::loop()), on a clock up to 8 % slow on the HSI fallback (STM32-PORT.md 13.1).
-// The worst case for the module is a first refusal at once: then a later try must come after that, with a margin.
+// The tries cover the controller's link-loss stop: GaggiMateController::loop() trips once the whole seconds since the last
+// ping exceed PING_TIMEOUT_SECONDS (20), so 21 s after it, and runs every 250 ms; on the HSI fallback its clock is up to 8 %
+// slow (STM32-PORT.md 13.1). The worst case for the module is a first refusal at once: later tries must come after that,
+// with a margin.
 void test_busy_retries_cover_the_link_loss_stop() {
-    const uint32_t stopMs = (20000 + 250) * 108 / 100;
+    const uint32_t stopMs = (21000 + 250) * 108 / 100;
     uint32_t at = 0;
     uint8_t after = 0; // tries after the stop
     for (uint8_t refusals = 1; busyRetryDelayMs(refusals) != 0; ++refusals) {

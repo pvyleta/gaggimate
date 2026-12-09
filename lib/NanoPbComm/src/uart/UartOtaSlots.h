@@ -323,8 +323,8 @@ inline Refusal refusalOf(const uint8_t *answer, uint8_t who) {
 }
 
 // After a busy refusal. The module waits for Standby before it asks, but with a protocol mismatch it cannot see the machine
-// and sends it nothing, so the controller keeps the old module's last setpoint until its link-loss stop: 20 s after the
-// last ping, or after the new module's link came up (PING_TIMEOUT_SECONDS in GaggiMateController.h). From then on it is
+// and sends it nothing, so the controller keeps the old module's last setpoint until its link-loss stop, about 21 s after
+// the last ping or after the new module's link came up (PING_TIMEOUT_SECONDS in GaggiMateController.h). From then on it is
 // idle. The module asks again 5, 10, 20, 30, 30 and 30 s after each refusal, about two minutes in all, which covers the stop
 // even on the HSI fallback's slow clock (STM32-PORT.md 13.1), and then gives up until its next start. Each try plans again
 // and waits for Standby first wherever the module can see the machine, so no try reaches a process that runs.
