@@ -28,8 +28,8 @@ result, or which reader is misled by which sentence. A finding without that is n
 - **The stock build.** Hard rule 3: the fork's changes sit behind build flags (`GM_*`, `GAGGIUINO_V3_STM32`) or in
   `ports/stm32/`, so the stock environments (`controller`, `display`, `display-headless-8m`) build as upstream's do. A
   change to the stock `controller` image needs the label `stock-binary-changed` and a reason.
-- **Docs that disagree.** The fork's docs (HANDOVER.md, LEDGER.md and its entries in `docs/fork/ledger/`, TASKS.md and
-  the cards in `docs/fork/tasks/`, STM32-PORT.md, ENVIRONMENT.md, the side quests) are how the next agent starts cold, so a doc that contradicts the code, another doc or itself is a real
+- **Docs that disagree.** The fork's docs (HANDOVER.md, LEDGER.md, TASKS.md, STM32-PORT.md, ENVIRONMENT.md, the side
+  quests) are how the next agent starts cold, so a doc that contradicts the code, another doc or itself is a real
   defect: a claimed register setting the code does not make, a status that the record's own text contradicts, a
   procedure that a later decision replaced. Check claims about the code against the code.
 - **What was checked.** Hard rule 7: "built", "host-tested" and "sim-tested" are not "verified on the machine". Flag a
@@ -164,7 +164,7 @@ Paths: `.github/workflows/**`, `.github/actions/**`, `.github/claude-review/**`,
 
 These decide what may merge into `master` without a human. Blocking: a required job that can now be skipped or ignore
 a failure; a check name that changed; wider token permissions; a way for someone other than the repository's owner to
-start a workflow that holds a secret; a review rule in this file that was weakened without a decision in the ledger.
+start a workflow that holds a secret; a review rule in this file that was weakened without a decision in LEDGER.md.
 
 ## Settled points
 
@@ -196,11 +196,11 @@ they apply.
 - `scripts/bench/gm.py flush stop`: the owner accepts the race between the client-side type check and
   `req:process:deactivate` rather than add a firmware request for a bench tool. `req:flush:stop` does not stop timed
   flushes.
-- T-54's trial-slot switch-back: the newest controller slot must still be on trial when a module carrying a
+- TASKS.md, T-54's trial-slot switch-back: the newest controller slot must still be on trial when a module carrying a
   different controller build first asks for INFO. Flashing the module over USB takes more than 60 s, and module traffic
   can confirm the trial after 60 s, so flashing the module alone does not reliably stage this case; unobserved means
   "not benched".
-- ST-Link trial recovery (the cards in `docs/fork/tasks/`): the erased slot is not always the bootloader's free slot. That depends on which
+- ST-Link trial recovery (TASKS.md): the erased slot is not always the bootloader's free slot. That depends on which
   slot was on trial and whether the bootloader is still in the boot that rejected it; in bootloader versions where
   `boot_main.cpp` passes the pre-write slot states to `runUpdate()`, INFO and the free-slot calculation do not show a
   rejection written in that boot. Judge recovery by the states reported for that boot.
