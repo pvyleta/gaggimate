@@ -119,7 +119,7 @@ and `ports/stm32/boot`, so it may run beside T-46 to T-49. T-50 also waits for T
      a `__LINE__` constant.
    - Other cards: flash and RAM of every STM32 env before and after, and the host tests that cover the code that moved.
    - The stock `controller` is unchanged, or the PR has the `stock-binary-changed` label and a one-line reason.
-4. **Fix or answer every CodeRabbit comment.** If a suggestion would weaken a safety path, decline it in the thread with
+4. **Fix or answer every review comment** (the Claude review's since D-21, CodeRabbit's before). If a suggestion would weaken a safety path, decline it in the thread with
    a reason.
 5. **Docs that name something you renamed or moved** are updated in the same PR. An ID in code must exist in the docs (decision 9).
 6. **Work found outside the card** becomes a `proposed` card (a new file in `docs/fork/tasks/`), as the TASKS protocol says.
