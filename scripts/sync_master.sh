@@ -5,8 +5,9 @@
 #
 #   bash scripts/sync_master.sh
 #
-# It only fetches and fast-forwards, and only clean trees. It reports what it left alone and always exits 0, so it
-# cannot stop a session from starting. It does nothing in CI.
+# It only fetches and fast-forwards, and only clean trees. In a session worktree it then runs
+# scripts/prepare_checkout.py, which creates the generated files that the first firmware build would (T-66). It reports
+# what it left alone and always exits 0, so it cannot stop a session from starting. It does nothing in CI.
 set -u
 
 if [[ -n "${CI:-}" || -n "${GITHUB_ACTIONS:-}" ]]; then exit 0; fi
@@ -66,6 +67,17 @@ if $in_session_worktree; then
         behind=$(git -C "$top" rev-list --count HEAD..origin/master 2>/dev/null || echo 0)
         if ((behind > 0)); then
             say "this worktree has work of its own and lacks $behind commit(s) of origin/master"
+        fi
+    fi
+    # A new worktree lacks the files that a first firmware build generates, and PlatformIO then wipes .pio/build at the
+    # second build, which compiles everything again (T-66). Create them now, after the fast-forward. Missing files only.
+    if [[ -f "$top/scripts/prepare_checkout.py" ]]; then
+        py=$(command -v python python3 2>/dev/null | head -n 1)
+        if [[ -z "$py" ]]; then
+            say "no python found, so scripts/prepare_checkout.py was not run"
+        else
+            PYTHONUTF8=1 timeout 60 "$py" "$top/scripts/prepare_checkout.py" --quiet </dev/null ||
+                say "scripts/prepare_checkout.py failed; run it before the first build"
         fi
     fi
 fi

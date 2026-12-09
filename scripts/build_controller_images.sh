@@ -23,8 +23,12 @@ if [[ -n "${PLATFORMIO_BUILD_FLAGS:-}" ]]; then
     exit 1
 fi
 
-# Both in one run. PlatformIO wipes .pio/build when a run starts and finds new source files, and in a fresh clone the
-# first build creates one (src/version.h): a second run for slot B would delete slot A's image before the copy below.
+# The generated files that a first build would create (T-66): PlatformIO wipes .pio/build at the run after the one that
+# created them, and that would be the module's build, which follows this script.
+"$PYTHON" scripts/prepare_checkout.py --quiet
+
+# Both in one run, as a precaution: PlatformIO wipes .pio/build when a run starts and finds new source files, and a
+# second run for slot B would then delete slot A's image before the copy below.
 "$PYTHON" -m platformio run -e controller-stm32-blackpill-a -e controller-stm32-blackpill-b
 
 mkdir -p "$OUT"

@@ -43,6 +43,7 @@ The code map in CONTRIBUTING.md describes upstream's layout and is still accurat
   controller log over Wi-Fi.
 - `test/test_*`: native host tests (Unity) for the port's logic headers.
 - `scripts/bench/`: `gm.py` (the live machine over Wi-Fi), log readers and other bench tools.
+- `scripts/prepare_checkout.py`: creates a new checkout's generated source files before its first build (Commands).
 - `.github/workflows/fork-ci.yml` and `scripts/ci/`: the fork's CI. `ci-gate` is the job that sums it up.
 - The reviewers and the merge gate: `.github/workflows/claude-review.yml` with `.github/claude-review/` and
   `scripts/ci/claude_review.py` (the required Claude review), `sonar-project.properties`, `.github/workflows/claude.yml`
@@ -109,6 +110,10 @@ python scripts/bench/gm.py update v1.10.0-g1a2b3c4       # install it on the mod
 - `scripts/ci/compare_images.sh <base-ref> [env...]` (Git Bash, committed changes only) shows whether the images differ
   from another commit's: it builds both at one path with a pinned version and build time. It takes several minutes.
 - Run `scripts/build_webui.sh` (Git Bash) before building a display env. Without it the module serves an empty web UI.
+- In a new checkout or worktree, run `python scripts/prepare_checkout.py` once before the first build (a Claude Code
+  session worktree gets it from the SessionStart hook). It creates the generated source files that the first build would
+  create, missing ones only. Without it PlatformIO wipes `.pio/build` at the second build, which compiles everything
+  again (T-66, L-211).
 - Web app, in `web/`: `npm ci`, `npm run build`, `npm run lint:check`, `node --test`.
 - `scripts/bench/gm.py` needs `python -m pip install --user websocket-client` (installed on the owner's PC). Its host
   tests: `python -m unittest discover -s scripts/bench -p "test_*.py"`.
@@ -214,7 +219,7 @@ CodeRabbit on 2026-12-09): agents open pull requests from the owner's account, a
 
 **At the start of a session** run `bash scripts/sync_master.sh` (Claude Code runs it through a hook). It fast-forwards
 the main checkout and a new session worktree to `origin/master`, and warns about commits that exist only on the local
-`master`.
+`master`. In a new session worktree it then runs `scripts/prepare_checkout.py` (Commands).
 
 **Every change goes this way, docs included.** Asking the owner to commit includes all of it:
 

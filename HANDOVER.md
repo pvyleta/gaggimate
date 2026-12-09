@@ -302,9 +302,14 @@ The BlackPill clock facts (L-139) are in the STM32 core under
   `src/version.h`, so the script builds both slots in one `pio run` (T-38: CI's fresh clone lost slot A's image). Generated files that first appear during a build
   (`ca_bundle.c`, `webassets/machine_profile_schema.h`, the module's stub `controllerimages/` files) therefore wipe the image
   just built. The script writes the `controllerimages/` files itself, before the module's build, for that reason.
-- The first `display-headless-n16r8` build in a fresh tree writes `lib/OTA/src/ca_bundle.c` after PlatformIO has taken its
-  project checksum, so the next `pio run` of **any** env wipes `.pio/build` for every env. Build each env once more
-  before relying on an image staying there (L-167).
+- **A new checkout's second build used to compile everything again** (L-167, L-189, fixed in T-66, L-211). The first
+  build of a fresh tree creates source files (`src/version.h`, `src/display/webassets/*`, `lib/OTA/src/ca_bundle.c`,
+  `src/display/controllerimages/*`) after PlatformIO has taken its project checksum, so the next `pio run` of **any**
+  env wiped `.pio/build` for every env. `python scripts/prepare_checkout.py` creates those files first (missing ones only,
+  about a second). `scripts/sync_master.sh` runs it in a session worktree, and `scripts/build_controller_images.sh`
+  before its builds. In any other new checkout (a clone, `git worktree add`) run it once before the first build. A pre:
+  script that gains a generated file under `src/`, `include/` or `lib/` needs it added there. A branch that adds or
+  removes a source file still costs one full build, which is right.
 - `gh repo fork --clone` pulls the full history, about 955 MB. Use shallow clones.
 - Default branch names differ: `master` (GaggiMate), `main` (Gaggiuino; source is on
   `release/stm32-blackpill`), `HEAD` (CoffeeHat).
