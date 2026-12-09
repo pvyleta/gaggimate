@@ -103,7 +103,10 @@ Wi-Fi with no cable (SQ-03), and PID Autotune completes on mains (T-27, L-167). 
 - D-19 (2026-12-08): no nightly. A change that needs the machine goes out as a test build, the pre-release
   `v<upstream>-g<sha>`, which the agent publishes (`scripts/release_fork.sh --test --build`) and installs
   (`python scripts/bench/gm.py update <tag>`) without asking (AGENTS.md hard rule 5). **Not run on the machine yet**
-  (T-60, L-184): the module there needs one more release, `v1.10.0-gaggifree2`, before it can install by tag.
+  (T-60, L-184): the module there needs one more release before it can install by tag. **That release, `v1.10.0-gaggifree2`
+  (commit `3fb04eb`), was published on 2026-12-09 at the owner's request and is not installed yet**: both boards still run
+  `v1.10.0-gaggifree1`. The owner loads it with Update in the web UI or `gm.py update --latest`. It carries T-77 (a safety
+  path), T-61, T-55, T-69, T-37, T-76 and T-28, none of them seen on the machine yet.
 
 ## 4. Known problems still open
 

@@ -70,7 +70,7 @@ So a controller update is a module update, and a release carries both (section 4
   update channel to `latest`). From the web UI, as upstream: the
   module does not check for a running process or go to standby first (T-55 proposes it).
 - **A module without install by tag** (`v1.10.0-gaggifree1`, on the machine on 2026-12-08) takes only a release. Publish
-  `v1.10.0-gaggifree2` from a commit that has T-60, then `gm.py update --latest`. Once.
+  `v1.10.0-gaggifree2` (commit `3fb04eb`, published 2026-12-09, has T-60), then `gm.py update --latest` or Update in the web UI. Once.
 
 The module restarts on the new image, and at that start brings the controller to the build it carries (above). It keeps
 the new image at once, with no rollback (D-17; T-56 proposes it), so an image that does not boot or join Wi-Fi needs USB.
