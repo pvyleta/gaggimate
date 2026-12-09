@@ -25,8 +25,8 @@ constexpr size_t UPDATE_CHECK_INTERVAL = 30 * 60 * 1000;
 constexpr size_t DNS_PERIOD = 50;
 
 const String LOCAL_URL = "http://4.4.4.1/";
-// A fork overrides these with build flags (GM_OTA_RELEASE_URL, GM_OTA_DISPLAY_FIRMWARE,
-// GM_OTA_DISPLAY_FILESYSTEM); without them the values are upstream's, so stock envs are unchanged.
+// The fork's envs override these with build flags (GM_OTA_RELEASE_URL, GM_OTA_DISPLAY_FIRMWARE,
+// GM_OTA_DISPLAY_FILESYSTEM); without them the values are upstream's, so the stock envs are unchanged.
 // GM_OTA_RELEASE_URL ends in a slash. GM_OTA_NO_CONTROLLER_UPDATE (see GitHubOTA.h) turns off controller updates.
 #ifndef GM_OTA_RELEASE_URL
 #define GM_OTA_RELEASE_URL "https://github.com/jniebuhr/gaggimate/releases/"
@@ -69,7 +69,7 @@ class WebUIPlugin : public Plugin {
     void handleOTASettings(JsonDocument &request);
     void handleOTAStart(JsonDocument &request);
 #ifdef GM_OTA_INSTALL_TAG
-    // Fork: a start request that names a release tag, run from loop()
+    // A start request that names a release tag, run from loop()
     void installRequestedTag();
     void refuseTag(const String &tag, const String &rid, const char *reason);
     bool tagInstallAllowed() const;

@@ -1,8 +1,8 @@
 #ifndef MODULE_RESET_REPORT_H
 #define MODULE_RESET_REPORT_H
 
-// T-57: why the module last restarted, as one line of the controller log (ControllerLog), so it can be read over Wi-Fi like
-// the BlackPill's own [boot] line. Pure: the caller reads esp_reset_reason(), esp_rom_get_reset_reason() and the core dump
+// Why the module last restarted, as one line of the controller log (ControllerLog), so it can be read over Wi-Fi like the
+// BlackPill's own [boot] line. Pure: the caller reads esp_reset_reason(), esp_rom_get_reset_reason() and the core dump
 // summary on the target; host tests in test/test_module_reset_report.
 
 #include <cstddef>
@@ -11,7 +11,7 @@
 
 namespace gm {
 
-// The values of ESP-IDF 4.4's esp_reset_reason_t (esp_system.h). ControllerLog.cpp checks them with static_asserts.
+// The values of ESP-IDF's esp_reset_reason_t (esp_system.h). ControllerLog.cpp checks them with static_asserts.
 enum ModuleResetReason : int {
     MODULE_RESET_UNKNOWN = 0,
     MODULE_RESET_POWERON = 1,

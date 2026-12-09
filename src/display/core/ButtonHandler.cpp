@@ -105,9 +105,9 @@ void ButtonHandler::onLinkUp(unsigned long now) {
     resync.linkUp(now);
 }
 
-// True if the report is no edge (T-69, SwitchResync.h). A switch found on counts as pressed from then on, so that turning it
-// off is an ordinary release: it ends what a release ends (Steam, a brew) and clears the "steam switch on" warning. A switch
-// that still belongs to a combo held through the restart stays the combo's: its release ends the combo as before.
+// True if the report was handled here and the normal edge path must not run (SwitchResync.h, L-194). A switch found on counts
+// as pressed from then on, so turning it off is an ordinary release: it ends what a release ends (Steam, a brew) and clears
+// the "steam switch on" warning. A switch that still belongs to a combo held through the restart stays the combo's.
 bool ButtonHandler::resyncReport(uint8_t index, bool pressed, unsigned long now) {
     {
         std::lock_guard<std::mutex> guard(mutex);

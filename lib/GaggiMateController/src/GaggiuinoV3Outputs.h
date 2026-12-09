@@ -14,7 +14,7 @@
 #include <stdint.h>
 
 struct GaggiuinoV3Output {
-    uint8_t pin;     // STM32duino pin name, which is the V3 net name (LEDGER section 2)
+    uint8_t pin;     // STM32duino pin name, which is the V3 net name (docs/fork/LEDGER.md section 2)
     uint8_t onLevel; // the level that switches the load on; off is the other one
 };
 

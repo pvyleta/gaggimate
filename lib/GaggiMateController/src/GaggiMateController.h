@@ -36,8 +36,8 @@ class GaggiMateController {
 
     void registerBoardConfig(ControllerConfig config);
 #ifdef GM_STM32_SLOTS
-    // SQ-02 (STM32-PORT.md 13.5): true while a trial image may confirm itself: linked, a message from the module in the last
-    // 5 s, no error, pump and valve off. The 60 s and the task watchdog's marks are checked by gm_slots_poll() and the watchdog.
+    // True while a trial image may confirm itself (docs/fork/STM32-PORT.md 13.5): linked, a message from the module in the
+    // last 5 s, no error, pump and valve off. gm_slots_poll() and the task watchdog check the 60 s and the marks.
     bool slotConfirmReady(unsigned long now) const;
 #endif
 
@@ -118,8 +118,8 @@ class GaggiMateController {
     // Last in the class, so that no declaration above moves: the stock controller's ELF records their line numbers.
 
   public:
-    // SQ-02 stage 2 (STM32-PORT.md 13.6): asked on the comms task before the controller resets into the bootloader for an
-    // update. True if the machine is idle (pump power 0, valve closed, no heater setpoint, no autotune); every output is then
+    // Asked on the comms task before the controller resets into the bootloader for an update (docs/fork/STM32-PORT.md 13.6).
+    // True if the machine is idle (pump power 0, valve closed, no heater setpoint, no autotune); every output is then
     // switched off.
     bool slotEnterUpdate();
 
@@ -145,14 +145,14 @@ class GaggiMateController {
     // After the block above and for the same reason, last in the class.
 
   public:
-    // STM32 port, T-72 (gm_pressure_guard_logic.h): called on the loop task after each loop() pass. Raises the pressure sensor
-    // error when the pressure reading has been stale for a second while the pump regulates on it, and clears it once samples
-    // have come again for a second.
+    // Called on the loop task after each loop() pass (T-72, gm_pressure_guard_logic.h). Raises the pressure sensor error when
+    // the pressure reading has been stale for a second while the pump regulates on it, and clears it once samples have come
+    // again for a second.
     void checkPressureReading();
 
-    // T-71 (STM32-PORT.md section 16): the zero-cross watchdog (gm_zero_cross.h) found the edges gone with the pump on, and
-    // already holds the pump's gate off. Stops every output and latches ERROR_CODE_ZERO_CROSS, reported to the module, until a
-    // restart. On the loop task.
+    // Called when the zero-cross watchdog (gm_zero_cross.h; T-71, docs/fork/STM32-PORT.md 16) found the edges gone with the
+    // pump on, and already holds the pump's gate off. Stops every output and latches ERROR_CODE_ZERO_CROSS, reported to the
+    // module, until a restart. On the loop task.
     void zeroCrossShutdown();
 #endif
 };

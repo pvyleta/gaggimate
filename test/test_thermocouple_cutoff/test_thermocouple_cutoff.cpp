@@ -1,7 +1,8 @@
-// Unit tests: the boiler's over-temperature and read-error cut-off, in the real Max31855Thermocouple::loop() (upstream's
-// lib/GaggiMateController/src/peripherals/Max31855Thermocouple.cpp, unchanged) as the STM32 build compiles it, with a
-// scripted MAX31855 chip (native_stubs/MAX31855.h). The cut-off calls the error callback, which on the controller is
-// GaggiMateController::thermalRunawayShutdown(): heater, pump and valve off, and the error to the module (T-83).
+// Unit tests: the boiler's over-temperature and read-error cut-off, in the real Max31855Thermocouple::loop()
+// (lib/GaggiMateController/src/peripherals/Max31855Thermocouple.cpp, compiled with GM_PLATFORM_STM32 as the STM32 build does,
+// so its filter seeding and watchdog mark are in) with a scripted MAX31855 chip (native_stubs/MAX31855.h). The cut-off calls
+// the error callback, which on the controller is GaggiMateController::thermalRunawayShutdown(): heater, pump and valve off,
+// and the error to the module (T-83).
 // sim-stm32/tests/safety.robot runs the same stop on the real binary in Renode; this suite pins its limits.
 // pio test -e native -f test_thermocouple_cutoff
 

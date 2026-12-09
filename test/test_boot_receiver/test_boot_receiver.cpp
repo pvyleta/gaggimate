@@ -1,8 +1,9 @@
-// SQ-02 stage 2 (T-31): the bootloader's receive state machine (ports/stm32/stm32_compat/src/gm_boot_receiver_logic.h) against
-// a fake of the F411's flash, with the sector layout and its rule that programming can only clear bits. Covers STM32-PORT.md
-// 13.6 and 13.13: duplicate BEGIN, resume, erase points, repeated chunk, the refusal at offset 0, the checks at END, INFO from
-// the bootloader and ACTIVATE. Also MD5 against RFC 1321's test vectors, and the module's follow-up step (T-37) against what
-// this receiver answers. Host-side: pio test -e native -f test_boot_receiver.
+// The bootloader's receive state machine (ports/stm32/stm32_compat/src/gm_boot_receiver_logic.h) against a fake of the F411's
+// flash, with the sector layout and its rule that programming can only clear bits. Pins the behaviour that
+// docs/fork/STM32-PORT.md 13.6 and 13.13 describe: duplicate BEGIN, resume, erase points, repeated chunk, the refusal at
+// offset 0, the checks at END, INFO from the bootloader and ACTIVATE. Also MD5 against RFC 1321's test vectors, and the
+// module's follow-up step (ControllerSlots::followUp()) against what this receiver answers.
+// Host-side: pio test -e native -f test_boot_receiver.
 #include <unity.h>
 
 #include <algorithm>
@@ -297,8 +298,8 @@ void test_last_confirmed_slot() {
     TEST_ASSERT_FALSE(lastConfirmed(s, SLOT_A));
 }
 
-// The critical case of the first whole-fork review: B runs on trial and A holds the only confirmed image. Before bootloader
-// v3 the update went to A and its first chunk erased it.
+// B runs on trial and A holds the only confirmed image. A transfer into A would erase that fallback with its first chunk,
+// before B had proved itself, so BEGIN is refused (bootloader v3 and later).
 void test_begin_refuses_to_erase_the_last_confirmed_slot() {
     eraseAll();
     SlotState states[SLOT_COUNT];
@@ -799,8 +800,8 @@ SlotState stateOf(uint8_t slot) { return slotState(headerAt(slot), checkHeader(h
 } // namespace
 
 void test_follow_up_abort_ends_the_wait_after_a_refused_activate() {
-    // T-37's case: B runs, the module went back to the build in A, and every activation pair of A is used, so the bootloader
-    // refuses ACTIVATE and waits for the next request.
+    // B runs, the module went back to the build in A, and every activation pair of A is used, so the bootloader refuses
+    // ACTIVATE and waits for the next request.
     eraseAll();
     SlotState states[SLOT_COUNT];
     const std::vector<uint8_t> a = makeImage(SLOT_A, 9000, "a", SLOT_A);
@@ -870,13 +871,13 @@ void test_follow_up_abort_never_undoes_an_install() {
     SlotState after[SLOT_COUNT] = {stateOf(SLOT_A), stateOf(SLOT_B)};
     const Decision d = decide(after, MODE_IN_BOOTLOADER, 1u << 28);
     TEST_ASSERT_EQUAL(Action::Start, d.action);
-    TEST_ASSERT_EQUAL_UINT8(SLOT_B, d.slot); // the new build starts on trial
+    TEST_ASSERT_EQUAL_UINT8(SLOT_B, d.slot); // the installed build starts on trial
 }
 
 void test_follow_up_never_aborts_a_bootloader_with_no_valid_slot() {
-    // 13.17: the bootloader waits for good; the module's check at start sends it the slot A build (planUpdate(), tested in
-    // test_uart_ota_slots). After a failed install the follow-up leaves it alone: an ABORT would only reset it into the same
-    // wait.
+    // With no valid slot the bootloader waits for good (13.17): the module's check at start sends it the slot A build
+    // (planUpdate(), tested in test_uart_ota_slots). After a failed install the follow-up leaves it alone: an ABORT would only
+    // reset it into the same wait.
     eraseAll();
     SlotState states[SLOT_COUNT] = {stateOf(SLOT_A), stateOf(SLOT_B)};
     FakeFlash flash;
@@ -914,8 +915,8 @@ void spendSlotA(const std::vector<uint8_t> &a, const std::vector<uint8_t> &b, bo
 } // namespace
 
 void test_fallback_transfer_renews_a_spent_slot() {
-    // T-76's case: B runs, the module went back to the build in A for the ninth time. The module asks INFO, plans, sends
-    // ACTIVATE, is refused, and sends the build into A at once.
+    // B runs, the module went back to the build in A for the ninth time. The module asks INFO, plans, sends ACTIVATE, is
+    // refused, and sends the build into A at once.
     SlotState states[SLOT_COUNT];
     const std::vector<uint8_t> a = makeImage(SLOT_A, 9000, "a", SLOT_A);
     const std::vector<uint8_t> b = makeImage(SLOT_B, 9000, "b", SLOT_B);
@@ -955,7 +956,7 @@ void test_fallback_transfer_renews_a_spent_slot() {
     const ota::InfoAnswer now = infoFrom(rx2);
     TEST_ASSERT_FALSE(ota::stillSpent(spent, now));
     TEST_ASSERT_EQUAL(ota::ActivateStep::Activate, ota::activateStep(now, SLOT_A, spent));
-    // Once the new A has confirmed itself, an ACTIVATE of it is taken again.
+    // Once the rewritten A has confirmed itself, an ACTIVATE of it is taken again.
     uint32_t confirm = CONFIRM_VALUE;
     TEST_ASSERT_TRUE(flash2.programWords(SLOT_BASE[SLOT_A] + 4 * H_CONFIRMED, &confirm, 1));
     SlotState confirmed[SLOT_COUNT] = {stateOf(SLOT_A), stateOf(SLOT_B)};
@@ -982,6 +983,41 @@ void test_fallback_never_sends_into_the_only_confirmed_build() {
     TEST_ASSERT_EQUAL_UINT8(ota::STATUS_BEGIN_FAILED, begin.status);
     TEST_ASSERT_EQUAL_UINT32(ota::REASON_LAST_CONFIRMED, begin.value);
     TEST_ASSERT_TRUE(flash.eraseOrder.empty());
+}
+
+// ---- The module's follow-up after a refused switch back, against this receiver (T-79) -------------------------------------
+void test_follow_up_after_a_refused_switch_back_starts_the_trial() {
+    // B runs another build on trial; A, spent, holds the only confirmed build; the module carries a third build. The module
+    // switches back to A before it sends, the bootloader refuses, and the follow-up watches B and ends the wait.
+    SlotState states[SLOT_COUNT];
+    const std::vector<uint8_t> a = makeImage(SLOT_A, 9000, "a", SLOT_A);
+    const std::vector<uint8_t> b = makeImage(SLOT_B, 9000, "b", SLOT_B);
+    spendSlotA(a, b, false, states);
+    FakeFlash flash;
+    br::Receiver<FakeFlash> rx(flash, states, BL_VERSION);
+    uint8_t bundle[SLOT_COUNT][16];
+    md5Of(makeImage(SLOT_A, 9000, "c", SLOT_A), bundle[SLOT_A]);
+    md5Of(makeImage(SLOT_B, 9000, "c", SLOT_B), bundle[SLOT_B]);
+
+    const ota::InfoAnswer before = infoFrom(rx);
+    const ota::Plan plan = ota::planUpdate(before, bundle);
+    TEST_ASSERT_EQUAL(ota::PlanKind::Revert, plan.kind);
+    TEST_ASSERT_EQUAL_UINT8(SLOT_A, plan.slot);
+    TEST_ASSERT_EQUAL_UINT8(SLOT_B, ota::followUpSlot(plan));
+    uint8_t md5A[16];
+    md5Of(a, md5A);
+    TEST_ASSERT_EQUAL_UINT32(ota::REASON_NO_ACTIVATION_LEFT, ask(rx, activateRequest(SLOT_A, md5A)).value);
+    TEST_ASSERT_EQUAL(br::After::Stay, rx.after()); // left alone, it waits 30 s with the machine stopped
+    TEST_ASSERT_EQUAL(ota::FollowUpStep::Abort, followUpStepFor(rx, false));
+    TEST_ASSERT_EQUAL_UINT8(ota::STATUS_OK, ask(rx, ABORT_REQUEST).status);
+    TEST_ASSERT_EQUAL(br::After::Reset, rx.after());
+    TEST_ASSERT_TRUE(flash.eraseOrder.empty());
+    TEST_ASSERT_EQUAL_UINT32(0, flash.programmedWords);
+    // The reset starts the trial again: the slot the follow-up watches until it confirms itself.
+    SlotState after[SLOT_COUNT] = {stateOf(SLOT_A), stateOf(SLOT_B)};
+    const Decision d = decide(after, MODE_IN_BOOTLOADER, 1u << 28);
+    TEST_ASSERT_EQUAL(Action::Start, d.action);
+    TEST_ASSERT_EQUAL_UINT8(ota::followUpSlot(plan), d.slot);
 }
 
 int main(int, char **) {
@@ -1016,5 +1052,6 @@ int main(int, char **) {
     RUN_TEST(test_follow_up_never_aborts_a_bootloader_with_no_valid_slot);
     RUN_TEST(test_fallback_transfer_renews_a_spent_slot);
     RUN_TEST(test_fallback_never_sends_into_the_only_confirmed_build);
+    RUN_TEST(test_follow_up_after_a_refused_switch_back_starts_the_trial);
     return UNITY_END();
 }

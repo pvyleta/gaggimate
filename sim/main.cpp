@@ -35,6 +35,7 @@ int main(int argc, char **argv) {
     // Test hooks for runs without a window (T-69): set a rocker, or restart the mock controller.
     //   POST /sim/switch?index=0&on=1          brew (0) or steam (1) rocker on (1) or off (0)
     //   POST /sim/controller/restart?down=2000 the link drops and comes back after `down` ms (default 2000)
+    //   ...&settle=1300                        its first read has every rocker off, and the ones that are on read on 1.3 s later
     gm_web_sim_route("/sim/switch", [](AsyncWebServerRequest *req) {
         const int index = req->arg("index").toInt();
         if (req->method() != HTTP_POST || (index != 0 && index != 1) || !req->hasArg("on")) {
@@ -49,11 +50,13 @@ int main(int argc, char **argv) {
     });
     gm_web_sim_route("/sim/controller/restart", [](AsyncWebServerRequest *req) {
         if (req->method() != HTTP_POST) {
-            req->send(400, "text/plain", "POST /sim/controller/restart[?down=ms]\n");
+            req->send(400, "text/plain", "POST /sim/controller/restart[?down=ms][&settle=ms]\n");
             return;
         }
         const long down = req->hasArg("down") ? req->arg("down").toInt() : 2000;
-        controller.getClientController()->simulateControllerRestart(static_cast<uint32_t>(down > 0 ? down : 0));
+        const long settle = req->hasArg("settle") ? req->arg("settle").toInt() : 0;
+        controller.getClientController()->simulateControllerRestart(static_cast<uint32_t>(down > 0 ? down : 0),
+                                                                    static_cast<uint32_t>(settle > 0 ? settle : 0));
         req->send(200, "text/plain", "ok\n");
     });
 

@@ -1,9 +1,10 @@
 # The module's side of J1 as a stand-in that runs inside Renode, on its virtual clock (IronPython 2.7, loaded with
 # `include @module.py`). It does the least a module does to keep the controller working: the link handshake, pings, and
-# the few commands a test needs to make the controller heat, pump and stop. Stage 5 replaces it with the module's own
-# code. Built from lib/NanoPbComm: UartFraming.h and UartTransport.cpp (frames, keepalives, the link), Endpoint.cpp (frame
-# ids, ACKs, one frame in flight, payloads of a kind coalesced) and proto/gaggimate.proto (the messages). The framing is
-# j1.py's, which dma.robot checks against the bytes test/test_frozen_link records.
+# the few commands a test needs to make the controller heat, pump and stop. It stands in for the module's own code,
+# which SQ-07 stage 5 would run and is not built. Built from lib/NanoPbComm: UartFraming.h and UartTransport.cpp
+# (frames, keepalives, the link), Endpoint.cpp (frame ids, ACKs, one frame in flight, payloads of a kind coalesced) and
+# proto/gaggimate.proto (the messages). The framing is j1.py's, which dma.robot checks against the bytes
+# test/test_frozen_link records.
 #
 # Like the module, it sends a keepalive every 250 ms (every 50 ms until it hears the controller), ACKs each controller
 # frame that asks for one and pings every 2 s once the link is up. At link up it sends a ping, the heater gains and the

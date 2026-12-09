@@ -110,7 +110,7 @@ void test_first_stalled_task_in_list_order_is_reported() {
     TEST_ASSERT_EQUAL_UINT8(TASK_THERMOCOUPLE, checker.check(50001, marks));
 }
 
-// The requirement this card is about: a dead heater task is caught while the loop task keeps running.
+// A dead heater task is caught while the loop task keeps running: the loop's own marks must not hide it.
 void test_dead_heater_is_caught_while_the_loop_runs() {
     TaskPlan plan[TASK_COUNT];
     for (uint8_t t = 0; t < TASK_COUNT; ++t)

@@ -125,7 +125,7 @@ UPSTREAM_WORKSPACE="$WORKSPACE/upstream"
 TEST_PACKAGES=(websocket-client==1.8.0)
 
 # BlackPill sim. The portable build bundles .NET and runs with invariant globalization, so it needs no Ubuntu packages
-# beyond the ones above (checked on Ubuntu 26.04, 2026-12-08). The checksum is the one GitHub lists for the asset.
+# beyond the ones above (checked on Ubuntu 26.04). The checksum is the one GitHub lists for the asset.
 RENODE_VERSION=1.17.1
 RENODE_TARBALL="renode-$RENODE_VERSION.linux-portable.tar.gz"
 RENODE_URL="https://github.com/renode/renode/releases/download/v$RENODE_VERSION/$RENODE_TARBALL"
@@ -362,7 +362,7 @@ build_locked() {
     # Linux git cannot read a worktree made by Windows git, and the copy has no git data, so the build prints "not a
     # git repository" and stamps an empty version. Harmless here: the simulator's update code is a stub.
     # A fixed build time (SOURCE_DATE_EPOCH, read by scripts/auto_firmware_version.py and GCC) keeps src/version.h the
-    # same from one build to the next; with the current time, every build recompiled the files that include it. Nothing
+    # same from one build to the next; with the current time, every build would recompile the files that include it. Nothing
     # in the firmware reads BUILD_TIMESTAMP. HEAD's commit time would be nicer, but git cannot read this worktree here.
     local epoch="${SOURCE_DATE_EPOCH:-0}"
     if [[ "$SRC" == "$ROOT" ]]; then
@@ -640,9 +640,10 @@ do_stm32_setup() {
 }
 
 # A checkout on the Windows disk builds its STM32 images on Windows, like the web UI: Linux git cannot read a worktree
-# made by Windows git, so a WSL build would stamp an empty version, and the version matters once the module updates the
-# simulated controller (stage 5). Windows PlatformIO also has the ARM toolchain already. Any other checkout (plain Linux,
-# such as CI, or WSL's own disk) has a git that reads it, and builds with this machine's PlatformIO.
+# made by Windows git, so a WSL build would stamp an empty version, and the version matters once the module's own code
+# updates the simulated controller (SQ-07 stage 5, not built yet). Windows PlatformIO also has the ARM toolchain
+# already. Any other checkout (plain Linux, such as CI, or WSL's own disk) has a git that reads it, and builds with this
+# machine's PlatformIO.
 windows_build() {
     [[ "$ROOT" == /mnt/* ]] || return 1
     [[ -x "$GIT_BASH" ]] || die "the STM32 images are built on Windows: build them in Git Bash, then pass --no-build"
@@ -749,8 +750,8 @@ do_stm32_test() {
     fi
     say "results folder: $(shown_path "$out")"
     cd "$out"
-    # No snapshot of a failed test: saving this machine failed with a serialization error (2026-12-08), which then
-    # buried the real failure.
+    # No snapshot of a failed test: saving the simulated machine can fail with a serialization error, which then buries
+    # the real failure.
     exec env PATH="$RENODE_VENV/bin:$PATH" "$RENODE_DIR/renode-test" --variable "SETUP:$out/setup.resc" "${faulttest[@]}" \
         --variable CREATE_SNAPSHOT_ON_FAIL:False --jobs "$jobs" "${files[@]}"
 }

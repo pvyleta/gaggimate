@@ -1,6 +1,6 @@
-// Unit tests, SQ-03: the controller log over J1. The controller's line ring (ports/stm32/stm32_compat/src/gm_remote_log_logic.h),
-// the channel's wire format and the module's frame tracker (lib/NanoPbComm/src/uart/UartLog.h), and the module's text ring
-// (src/display/core/LogTextRing.h).
+// Unit tests: the controller log over J1 (SQ-03; docs/fork/STM32-PORT.md 12). The controller's line ring
+// (ports/stm32/stm32_compat/src/gm_remote_log_logic.h), the channel's wire format and the module's frame tracker
+// (lib/NanoPbComm/src/uart/UartLog.h), and the module's text ring (src/display/core/LogTextRing.h).
 // Host-side, no FreeRTOS or Arduino runtime: pio test -e native -f test_remote_log.
 
 #include <unity.h>
@@ -76,7 +76,7 @@ static void test_ring_refuses_a_line_longer_than_itself() {
     push(ring, "ok\n");
     push(ring, "much too long\n");
     TEST_ASSERT_EQUAL_UINT32(1, ring.lost());
-    TEST_ASSERT_EQUAL_STRING("ok\n", take(ring, 64).c_str()); // the ring is as before
+    TEST_ASSERT_EQUAL_STRING("ok\n", take(ring, 64).c_str()); // the refused line left the ring unchanged
 }
 
 static void test_ring_takes_a_line_exactly_its_size() {
