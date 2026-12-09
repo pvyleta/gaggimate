@@ -36,7 +36,6 @@ jobs:
       PR: ${{ github.event.pull_request.number }}
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
       REVIEW_DIR: ${{ github.workspace }}/.review
-      TOOLS: ${{ runner.temp }}/review-tools
     steps:
       # Fails rather than skips: a required check that is skipped counts as passed. A pull request this job cannot
       # review keeps a failed check, and the owner decides about it.
@@ -67,7 +66,8 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          mkdir -p "$TOOLS"
+          tools=$RUNNER_TEMP/review-tools
+          mkdir -p "$tools"
           git fetch --quiet --no-tags --depth=1 origin "$BASE_SHA"
           from=$BASE_SHA
           if ! git cat-file -e "$BASE_SHA:scripts/ci/claude_review.py" 2>/dev/null; then
@@ -75,10 +75,10 @@ jobs:
             echo "::warning::The base commit has no review script yet; this pull request's copy runs."
             from=HEAD
           fi
-          git archive "$from" scripts/ci/claude_review.py .github/claude-review | tar -x -C "$TOOLS"
+          git archive "$from" scripts/ci/claude_review.py .github/claude-review | tar -x -C "$tools"
       - name: Gather the change and the earlier threads
         id: prepare
-        run: python3 "$TOOLS/scripts/ci/claude_review.py" prepare --pr "$PR" --head "$HEAD_SHA" --dir "$REVIEW_DIR"
+        run: python3 "$RUNNER_TEMP/review-tools/scripts/ci/claude_review.py" prepare --pr "$PR" --head "$HEAD_SHA" --dir "$REVIEW_DIR"
       - name: Review
         id: claude
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1
@@ -98,4 +98,4 @@ jobs:
       - name: Post the review
         env:
           RESULT: ${{ steps.claude.outputs.structured_output }}
-        run: python3 "$TOOLS/scripts/ci/claude_review.py" publish --pr "$PR" --dir "$REVIEW_DIR"
+        run: python3 "$RUNNER_TEMP/review-tools/scripts/ci/claude_review.py" publish --pr "$PR" --dir "$REVIEW_DIR"
