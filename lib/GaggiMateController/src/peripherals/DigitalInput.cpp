@@ -32,7 +32,7 @@ void DigitalInput::loopTask(void *arg) {
     while (true) {
         input->loop();
 #ifdef GM_PLATFORM_STM32
-        const uint8_t watched = input->_watchdogTask.load(std::memory_order_relaxed);
+        const uint8_t watched = input->_watchdogTask.load();
         if (watched != task_watchdog::TASK_COUNT)
             gm_task_alive(static_cast<task_watchdog::Task>(watched));
 #endif

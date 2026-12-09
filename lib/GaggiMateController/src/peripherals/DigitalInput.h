@@ -22,7 +22,7 @@ class DigitalInput {
 #ifdef GM_PLATFORM_STM32
     // STM32 port (T-83): the task watchdog's slot this input's task marks after each pass, from its next pass on; an input
     // that is not set is not watched. May be called while the task runs.
-    void watchAs(task_watchdog::Task task) { _watchdogTask.store(task, std::memory_order_relaxed); }
+    void watchAs(task_watchdog::Task task) { _watchdogTask.store(task); }
 #endif
 
   private:
