@@ -100,7 +100,7 @@ As of 2026-12-07.
 | T-56 | Roll back a module image that does not come up healthy (SQ-05 Q5) | agent, owner at the machine for the bench | T-34 | proposed (2026-12-08) |
 | T-57 | Why the module restarted three times after the first on-mains start of `v1.10.0-gaggifree1` | agent, owner at the machine | none | proposed (2026-12-08, L-180) |
 | T-58 | Triage the serious findings of the first whole-fork review | agent | none | proposed (2026-12-08, T-39) |
-| T-59 | Keep the PC's ccache hook in the repo, with a set-up script | agent | none | proposed (2026-12-08) |
+| T-59 | Keep the PC's ccache hook in the repo, with a set-up script | agent | none | done apart from the owner's switch of the PC (2026-12-09) |
 | T-60 | Test builds as pre-releases, installed by agents over Wi-Fi; no nightly (D-19) | agent | T-34 | open (2026-12-08): code in its pull request; first install on the machine pending |
 | T-61 | Turn silent memory and arithmetic errors into faults: MPU guards, division trap, own fault vectors | agent, owner at the machine for the bench | T-15 | built, host-tested and sim-tested (2026-12-08, L-186); bench steps open |
 | T-62 | Build the display simulator from a copy of the sources inside WSL | agent | none | done |
@@ -1406,7 +1406,7 @@ T-39 builds, not through the local ff-only merge.
   rules; answer the others here.
 - **Done when:** every item is fixed or answered.
 
-### T-59 Keep the PC's ccache hook in the repo, with a set-up script (proposed)
+### T-59 Keep the PC's ccache hook in the repo, with a set-up script
 
 - **Why:** found 2026-12-08 while writing ENVIRONMENT.md. The compiler cache that cuts a module rebuild from about 4
   minutes to under 1 (ENVIRONMENT.md section 2.7) depends on `%USERPROFILE%\bin\pio_ccache.py`, which exists only on
@@ -1417,6 +1417,20 @@ T-39 builds, not through the local ff-only merge.
   identical. Point ENVIRONMENT.md section 2.7 at it. Ask the owner before switching the PC from the `~/bin` copy.
 - **Done when:** a fresh worktree on the PC gets cache hits through the repo's hook, and the images are byte for byte
   the same with and without it.
+- **Done (2026-12-09; the PC itself not switched, see Blocked):** the hook is `scripts/dev/pio_ccache.py` and the set-up
+  script is `scripts/dev/setup_ccache.ps1` (`-DryRun`, `-NoEnv`, `-CcacheDir`, `-BaseDir`; tests in
+  `scripts/dev/test_setup_ccache.py`). In this fresh worktree, through the repo's hook and a throw-away `CCACHE_DIR`, a
+  clean rebuild hit 314 of 314 calls for `controller-stm32-blackpill` and 294 of 294 for the stock `controller`, and the
+  images were byte for byte the same with and without the hook. ENVIRONMENT.md section 2.7 has the figures and the
+  design: the script puts a copy of the hook in the cache folder (a pointer into a checkout would break every PlatformIO
+  run once that checkout lacked the file), and `base_dir` is the main checkout's folder, as on the PC today, not its
+  parent: the worktrees are inside it, and a wider folder would rewrite more paths than the project's.
+- **Blocked:** the owner's PC still runs the `~\bin` copy of the hook. Switching it changes the owner's user environment
+  variable, so it waits for the owner. Once this is merged, in the main checkout (the command is in ENVIRONMENT.md
+  section 2.7): run the script with `-DryRun` first. It should say it would copy the hook to `~\.ccache`, update the
+  hook's path in `~\.ccache\ccache.conf` and change `PLATFORMIO_EXTRA_SCRIPTS` from `~/bin/pio_ccache.py` to
+  `~/.ccache/pio_ccache.py`, and nothing else. Then run it without `-DryRun`, restart the Claude app, VS Code and open
+  terminals, and delete `~\bin\pio_ccache.py`. Until then the PC works as before.
 
 ### T-60 Test builds as pre-releases, installed by agents over Wi-Fi; no nightly
 
