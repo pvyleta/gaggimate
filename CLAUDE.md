@@ -11,6 +11,11 @@ there, not here. This file only adds notes specific to Claude Code.
   the main checkout from inside a worktree.
 - Changes land through pull requests (AGENTS.md, Git workflow). In the desktop app, after opening one, check it is
   bound to the session (`get_status`, else `bind_pr`) and turn Auto-fix on.
+- **Always say when the session can be archived.** You are not told when a pull request merges, and the owner cannot
+  tell from the session whether it is safe to archive. So in every message that reports on a pull request (opened,
+  pushed, CI or review status, waiting for merge), end with one plain line on archiving: "Safe to archive once this
+  merges", "Not yet: <what is still open>", or "Safe to archive now: nothing left to do here". Say it every time, not
+  only the first. If the session has several open pull requests or unfinished work, name which of them gate archiving.
 - The main checkout's `.claude/settings.local.json` is excluded from git. It turns off connectors and skills that this
   project does not need. If a tool you expect is missing, it is probably turned off there. A worktree session cannot
   edit that file, so give the owner the change to make instead.
