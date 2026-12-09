@@ -303,6 +303,9 @@ void Controller::setupBluetooth() {
             waitingForController = false;
             applyConnectionPriority(true);
             requestStateResend();
+#ifdef GM_SWITCH_RESYNC
+            buttons.onLinkUp(millis()); // T-69: the switch states the controller reports next may be from its start
+#endif
         } else if (initialized) {
             pluginManager->trigger("controller:bluetooth:disconnect");
             waitingForController = true;
@@ -1749,6 +1752,14 @@ void Controller::onButtonEvent(uint8_t index, ButtonHandler::Event event) {
         else if (behavior == "water" && systemInfo.capabilities.dualBoiler)
             handleWaterButton(false);
         break;
+#ifdef GM_SWITCH_RESYNC
+    case Event::FOUND_ON: // T-69: it acts once it has been off and on again; only the "steam switch on" warning follows it
+        ESP_LOGI(LOG_TAG, "Button %d (%s) was on when the controller link came up: no action until it has been off", index,
+                 behavior.c_str());
+        if (behavior == "steam" && !systemInfo.capabilities.dualBoiler)
+            steamSwitchOn = true;
+        break;
+#endif
     }
 }
 

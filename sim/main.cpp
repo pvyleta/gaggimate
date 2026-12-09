@@ -32,6 +32,31 @@ int main(int argc, char **argv) {
 
     controller.setup(); // builds the UI, installs the SDL driver, marks screen ready
 
+    // Test hooks for runs without a window (T-69): set a rocker, or restart the mock controller.
+    //   POST /sim/switch?index=0&on=1          brew (0) or steam (1) rocker on (1) or off (0)
+    //   POST /sim/controller/restart?down=2000 the link drops and comes back after `down` ms (default 2000)
+    gm_web_sim_route("/sim/switch", [](AsyncWebServerRequest *req) {
+        const int index = req->arg("index").toInt();
+        if (req->method() != HTTP_POST || (index != 0 && index != 1) || !req->hasArg("on")) {
+            req->send(400, "text/plain", "POST /sim/switch?index=0|1&on=0|1\n");
+            return;
+        }
+        if (!controller.getClientController()->setSwitch(static_cast<uint8_t>(index), req->arg("on").toInt() != 0)) {
+            req->send(500, "text/plain", "set, but sim_data/switches could not be written\n");
+            return;
+        }
+        req->send(200, "text/plain", "ok\n");
+    });
+    gm_web_sim_route("/sim/controller/restart", [](AsyncWebServerRequest *req) {
+        if (req->method() != HTTP_POST) {
+            req->send(400, "text/plain", "POST /sim/controller/restart[?down=ms]\n");
+            return;
+        }
+        const long down = req->hasArg("down") ? req->arg("down").toInt() : 2000;
+        controller.getClientController()->simulateControllerRestart(static_cast<uint32_t>(down > 0 ? down : 0));
+        req->send(200, "text/plain", "ok\n");
+    });
+
     // The sim has a real network (the WebUI is reachable), so present as Wi-Fi
     // connected: seeding credentials sends setupWifi() down the STA path, and the
     // WiFi shim's begin() reports WL_CONNECTED. This makes the standby screen show

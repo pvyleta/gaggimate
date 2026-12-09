@@ -790,8 +790,8 @@ A transfer of 160 KB takes about 160 chunks of 22 ms on the wire, plus the answe
 - Next it starts the watchdog and sets it to about 8 s (prescaler 256, reload 1000: 5.4 s with the fastest LSI, 15 s with the
   slowest), whether or not the reset left it running. Its main loop reloads it. That is longer than any single erase (2 s), so
   even a stalled CPU (13.6 step 5) cannot trip it.
-- The bootloader never switches an output on. The heater stays off for the whole update, so the thermal-runaway shutoff has
-  nothing to watch. The application's shutoff, link-loss stop, fail-safe and task watchdog do not change.
+- The bootloader never switches an output on. The heater stays off for the whole update, so the boiler temperature
+  cut-offs have nothing to watch. The application's cut-offs, link-loss stop, fail-safe and task watchdog do not change.
 - The application enters the bootloader only through `BEGIN` or `ACTIVATE`, only when idle, and only after `stopOutputs()`.
 - While the bootloader waits for the module, it gives up after **30 s without a valid frame** (keepalives count) and starts the
   first candidate. With no candidate it keeps waiting, outputs off. Stage 2 counts update requests only (13.16).
@@ -823,17 +823,21 @@ at start the machine is still in Standby and the update goes ahead at once. Whil
 3. Take the free slot from `INFO`, and the module's build for that slot. If the free slot already holds that MD5:
    - and it is rejected, log the reason and stop. The module never sends a rejected image again on its own (D7);
    - otherwise it is an earlier confirmed image, for example after the module went back to an older release: send `ACTIVATE`
-     (D8).
+     (D8). If the bootloader refuses it because the slot's 8 activation pairs are used up, send the build into that slot
+     instead, once, unless the other slot runs a trial (T-76, 13.18).
 4. If the free slot holds another build, the only confirmed one, and the current build runs on trial, send `ACTIVATE` for the
    free slot first, wait for its application and plan again: the trial's slot is then the free one, and the confirmed build
    is never erased (T-58). The bootloader on the board (v2) would let the transfer erase it.
 5. Otherwise send that build with `UartOtaSender::run()`.
 6. After a transfer or an activation, send `INFO` every second until an application answers, which ends the check and lets the
    startup mode go (T-35), then every 10 s for up to 5 minutes in all, and log whether the new slot was confirmed or rejected.
+   If the bootloader answers instead, it waits after a failure: send `ABORT` once if it holds a slot it can start, and
+   otherwise send no `INFO` for 40 s at a time, so that asking never keeps it in update mode (T-37, 13.18).
 
 If the machine is not idle when the check wants to send (the owner pressed Brew during the check, or the check took over 60 s),
-the module waits for Standby, as before T-35. If the controller refuses `BEGIN` because the machine is busy, the module logs it
-and tries again at its next start.
+the module waits for Standby, as before T-35. If the application refuses `BEGIN` or `ACTIVATE` because the machine is busy,
+the module plans and tries again 5, 10, 20, 30, 30 and 30 s after each refusal, and only after that waits for its next start
+(T-76, 13.18).
 
 ### 13.10 Failure cases
 
@@ -849,7 +853,7 @@ and tries again at its next start.
 | Crash during a trial: fail-safe stop, fault or task stall | watchdog reset, one failure counted | at the third failure the slot is rejected and the other slot starts. The module logs it and does not send it again (D7) |
 | Machine switched off during a trial | power-on reset, not a failure | the trial goes on. After 10 unconfirmed boots the slot is rejected |
 | Rejected image | it stays in its slot with its MD5 and reason | the module skips it while it carries that MD5. A module release with a different controller build, or the ST-Link, moves on |
-| Module back to an older release | the other slot may hold its build, confirmed | `ACTIVATE`, with no transfer. Otherwise a normal transfer |
+| Module back to an older release | the other slot may hold its build, confirmed | `ACTIVATE`, with no transfer. Otherwise a normal transfer. After 8 such switches the slot has no activation left: the module sends the build into it instead, which renews them (T-76) |
 | Update while a trial runs | the free slot is the confirmed fallback | since T-58 the module switches back to the fallback with `ACTIVATE` and sends into the trial's slot, so a confirmed image always stays. Two slots cannot keep three images, and the unproven one goes. Bootloader v3 also refuses such a `BEGIN` |
 | A bug hangs the bootloader | its watchdog resets it, not counted against a slot | if it repeats, only the ST-Link brings the board back. The bootloader is the one part the link cannot fix |
 | No valid slot | the bootloader waits for good, outputs off | the module's start check sends the slot A build |
@@ -1198,9 +1202,83 @@ crashing, the boot words' failures plus the crash that rejected it, which the bo
 that never confirmed, its boots. Both notes (`run()`, `followUp()`) use it. `test_uart_ota_slots` runs the bootloader's own
 `decide()` through a crash loop (3) and through 10 unconfirmed boots (10).
 
-**Not changed, found on the way** (TASKS T-37): every request on the OTA channel restarts the bootloader's 30 s give-up,
-`INFO` included, so the follow-up's `INFO` keeps a bootloader that waits after a failure (a refused `ACTIVATE`, no answer to
-`BEGIN`) in update mode until the 5 minutes end. The outputs stay off meanwhile.
+**The follow-up no longer keeps a waiting bootloader in update mode** (TASKS T-37, 2026-12-09, LEDGER L-197; module only,
+behind `GM_CONTROLLER_SLOTS`). Every request on the OTA channel restarts the bootloader's 30 s give-up, `INFO` included
+(`poll()` in `boot_update.cpp`). So the follow-up, which asks `INFO` every second until an application answers, kept a
+bootloader that waits after a failure in update mode until its 5 minutes ended: about 5.5 minutes with the machine stopped
+(outputs off) instead of 30 s. Such failures are a refused `ACTIVATE` (for example `REASON_NO_ACTIVATION_LEFT` once a slot's 8
+activation pairs are used), a `BEGIN` with no answer or refused for its size, and a transfer cut short. The bootloader changes
+only over the ST-Link (13.11), so the module stops holding it. `gm_uart_ota::followUpStep()` (`UartOtaSlots.h`) decides for
+each `INFO` answer in the follow-up:
+
+- from an application: ask again, as before;
+- from the bootloader, the first time, while a slot is valid and not rejected: `ABORT`. The bootloader answers OK and resets
+  100 ms later, and the next boot's `decide()` starts the newest valid slot, the one the give-up would have started;
+- from the bootloader otherwise (no slot to start, or still waiting after the `ABORT`): no `INFO` for 40 s at a time. That is
+  longer than the give-up, with room for the HSI fallback's 8 % (13.1), so the give-up runs if it can.
+
+Why `ABORT` rather than only the silence: the stop ends within about a second instead of 30 s, and the module needs no
+assumption about the bootloader's give-up time. The bootloader on the board (v2) already handles it as today's does
+(`gm_boot_receiver_logic.h` is the same there), and it erases and writes nothing. It drops a transfer whose slot is invalid
+from its first erase anyway, and after an install or an activation it changes nothing (`done_`). The silence stays as the
+fallback, for a bootloader that did not get the `ABORT`. A bootloader with nothing to start gets no `ABORT`: it would only
+reset into the same wait. The check at start does not use the step, because there a waiting bootloader, also one with no
+valid slot, is what lets the module send at once (13.17); that path is unchanged.
+
+Host tests: `test_uart_ota_slots` checks the step, and against the bootloader's own `decide()` for every slot state: every
+wait that a reset would end by starting a slot gets the `ABORT`. `test_boot_receiver` runs the step against the bootloader's
+real receiver: after a refused `ACTIVATE` the `ABORT` ends the wait with nothing erased and the old slot starts; after a cut
+transfer the old slot starts; an `ABORT` after an install leaves the new slot in place; a bootloader with no valid slot gets
+none. The BlackPill sim (`sim-stm32/tests/followup.robot`, with `j1.py` in the module's place) shows the real bootloader still
+waiting 40 s after a refused `ACTIVATE` with `INFO` every second, leaving at once on the `ABORT`, and leaving 30 s after a
+single `INFO`. Not run on the machine. Not changed: the switch back before a transfer (`revert()`). An `ACTIVATE` refused
+there ends the check with no follow-up, so the bootloader leaves after its 30 s, as before.
+
+**A refused update is tried again when it can succeed, and not at every start** (TASKS T-76, 2026-12-09, LEDGER L-210;
+module only, behind `GM_CONTROLLER_SLOTS`; found by the review of 2026-12-09). Two refusals used to end the check until the
+module's next start, and neither changes the bootloader, the slot builds or the `INFO` layout.
+
+- **Busy.** The application refuses `BEGIN` and `ACTIVATE` with `BAD_STATE`, `REASON_BUSY` while a pump, valve or heater
+  setpoint is on. The module waits for Standby before it asks, but with a protocol mismatch it cannot see the machine and
+  sends it nothing (`machineIdle()` counts it as idle). After a web UI update in Brew to a module with another protocol, the
+  controller kept the old module's brew setpoint, refused at once, and was idle 20 s later after its link-loss stop, with
+  nobody asking again: the machine showed "Version mismatch" until a power cycle. Now the module plans and asks again 5,
+  10, 20, 30, 30 and 30 s after each refusal (`gm_uart_ota::busyRetryDelayMs()`), about two minutes, which covers the stop
+  (21 to 21.25 s after the last ping or the link coming up, up to 23 s on the HSI fallback's slow clock) by four tries, and
+  then gives up until the next start. Each try goes through `nextPlan()` again, so it waits for Standby wherever the module
+  can see the machine, and never reaches a process that runs; the check's phase goes back to "checking", so a held startup
+  mode waits only up to its 60 s limit. Before each try the module waits for J1 to be up, since the stop mutes the link for
+  2 s. Only the application answers `REASON_BUSY`: the bootloader's `REASON_TRANSFER_RUNNING` to `ACTIVATE` has the same
+  value, so `gm_uart_ota::refusalOf()` counts a refusal as busy only when the `INFO` before came from the application, and a
+  bootloader reached through the application's reset has no transfer to refuse for.
+- **No activation left.** Each switch back to a build still in the other slot writes one of that slot's 8 activation pairs,
+  which come back only when the slot is written again. The ninth was refused with `REASON_NO_ACTIVATION_LEFT`, and the
+  module asked again at every start: at every power-on the controller reset into its bootloader, was refused, and came back
+  on the old build (about a second since T-37). Now, on that refusal, the bootloader still waits (the receiver does not
+  leave on it), and the module sends the build into the same slot at once: the transfer erases and rewrites the slot's
+  header, which frees all 8 pairs, and the new copy starts on trial, as any install. Not when the other slot runs a trial:
+  then the spent slot holds the only confirmed build, which bootloader v3 refuses to erase and v2 would erase
+  (`gm_uart_ota::activateStep()`, checked against `gm_slots::lastConfirmed()` for every slot state). The module keeps the
+  spent slot in its preferences (namespace `ctrlslots`: the slot, its sequence number and its MD5 as `INFO` reported them,
+  and whether the transfer failed; `SpentSlot`). While `INFO` shows that slot unchanged, a later start does not send the
+  `ACTIVATE` that would be refused: it sends the build if the other slot holds a confirmed build, does nothing while the
+  other slot runs a trial (once the trial has confirmed itself, a later start sends), and does nothing at all once that
+  transfer failed with the slot left as it was, until the module carries another controller build. The record is
+  forgotten when the slot is written (an install gives it a new, higher sequence number; no activation can change a spent
+  slot's) or the module carries another build for it. A transfer that fails after its first chunk has erased the slot, so
+  the next start plans an ordinary transfer, which is retried at each start as before.
+
+Host tests: `test_uart_ota_slots` checks the refusal's classification, the retry schedule and that it covers the link-loss
+stop, the record, and the step, also against `gm_slots::lastConfirmed()` for every slot state in which the plan is
+`ACTIVATE`. `test_boot_receiver` runs the fallback against the bootloader's real receiver: the refused `ACTIVATE` leaves it
+waiting, the transfer of the same build into the same slot is taken without a reset, all 8 pairs are free afterwards, the
+next start forgets the record, and once the copy has confirmed itself an `ACTIVATE` is taken again; with the other slot on
+trial the module sends nothing, and the receiver would refuse the `BEGIN`. The BlackPill sim (`sim-stm32/tests/refusals.robot`,
+`j1.py` in the module's place) shows the real controller refusing `BEGIN` as busy while it heats with no pings, and taking
+the module's fourth try after its link-loss stop, and the real bootloader still waiting after a `REASON_NO_ACTIVATION_LEFT`
+refusal and taking a `BEGIN` at once. The sim has only the slot A image, so the fallback into the same slot is checked only
+on the receiver. Not run on the machine. Not changed: a switch back before a transfer (`revert()`) refused other than as
+busy still ends the check with no follow-up (proposed T-79).
 
 ## 14. Fault traps (T-61, 2026-12-08)
 
@@ -1292,3 +1370,96 @@ placement for every 8-byte stack alignment, which guard an address hit, the marg
 handler hit, then one test-fault image (built by `scripts/sim.sh stm32 test` into `.pio/build-faulttest`) with faults 3 to 8,
 each of which stops through its own vector and leaves the expected record (LEDGER L-186). Faults on purpose: test faults 3 to 8
 (section 11). Not yet on the machine: the bench steps are in TASKS T-61.
+
+## 15. Heater runaway check (T-77, 2026-12-09)
+
+**Why.** The controller stops the heater when the filtered boiler reading goes above 170 C (`MAX_SAFE_TEMP`), when a read
+gives 0 C or below, and when half of the last 20 reads fail (`Max31855Thermocouple.cpp`). The code calls that "thermal
+runaway", but nothing checked that the boiler warms while the heater runs. A thermocouple that has come off the boiler, or
+whose wires have shorted together away from the tip, reads a valid room temperature: the PID holds 100 %, and nothing stops
+the heater before the boiler's thermal fuse (if it is still in the circuit, LEDGER Q-16) or the module's standby timeout
+(15 minutes by default, and it can be off). Upstream and Gaggiuino have the same gap.
+
+**What.** Behind `-DGM_HEATER_RISE_GUARD`, set in `controller-stm32-blackpill` and so in its slot builds. The decision is
+`heater_rise_guard::Guard` in `lib/GaggiMateController/src/peripherals/HeaterRiseGuard.h`, pure, with the host test
+`test/test_heater_rise_guard`. `GaggiMateController::checkHeaterRise()`, at the end of `GaggiMateController.cpp` so that no
+stock line moves, feeds it from the loop task after each `loop()`, about every 250 ms: the filtered reading,
+`Heater::getDutyCycle()`, whether the heater is on (a setpoint above 0 or an autotune: the output keeps its last value in
+Standby), and whether water is drawn (pump power above 0 or the brew valve open). On a trip it logs `Heater runaway: ...` and
+calls `thermalRunawayShutdown()`, the over-temperature's own stop: heater, pump and valve off, latched until the controller
+restarts, `ERROR_CODE_RUNAWAY` to the module, which shows "Temperature error, restart..." and goes to Standby. The existing
+cut-offs, their thresholds and the tasks they run on are unchanged. Upstream could take it without the flag, with the call
+inside `loop()` and the guard as a member.
+
+**The latch.** The boiler, pump, relay and autotune handlers run on the comms task, at the same priority as the loop and
+sensor tasks, with time slicing. One that has passed its `errorState` check can be switched out before it applies its
+command; if a trip latches the error in that gap (this check on the loop task, or the over-temperature on the thermocouple
+task), the command lands after the stop and turns the heater (or pump, or valve) back on. `thermalRunawayShutdown()` returns at
+once while the error is latched, and every later command is refused, so nothing undid it (found by the Claude review of the
+T-77 pull request; upstream has the same window for its own trips). So `checkHeaterRise()` first calls `holdRunawayLatch()`:
+on every loop pass while `errorState` is `ERROR_CODE_RUNAWAY`, a setpoint above 0 or an autotune on either boiler, pump power,
+or an open brew, refill or hot-water valve is stopped again with `stopOutputs()`, with one log line. No command gets past the
+check once the error is set, so this closes the window within one loop pass, about 250 ms. The alternative of letting each
+later trip stop the outputs again would close it only at the next trip (30 s for this check) and needs lines inside the
+stock `thermalRunawayShutdown()`; re-checking `errorState` in every handler, or a critical section around each, needs lines
+in upstream's handlers too.
+
+**The rule.** While all of these hold, the reading has to rise 3 C above its lowest value in the window within 30 s. Each time
+it does, a new window starts from the current reading; a sample where one of them does not hold closes the window.
+
+- The heater is on and its output is 90 % or more.
+- The pump has no power and the brew valve is closed.
+- The reading is above 0 C and below 95 C.
+
+**Why these numbers.** From the boiler's response on this machine (LEDGER L-167) and a model of it in the host test.
+
+| Number | Why |
+|---|---|
+| 90 % | A sensor off the boiler reads tens of degrees below the setpoint, so the PID saturates (with Kp 30 per C, 100 % at 33 C below). Holding brew temperature takes about 7 %. In the model the threshold moves the trip by 3 to 4 s against 50 %, and 90 % keeps the PID's own approach to the setpoint out of the check. |
+| 3 C in 30 s | At full power the reading rose 1.48 C/s after 9 s of dead time and a 4.6 s lag (the T-27 autotune), so 3 C comes about 15 s after the heater goes to full, from cold or right after a shot. A model slowed to the PID heat-up of L-167 (0.8 C/s, 12 s of dead time) needs about 20 s. A longer window lets a boiler that the sensor cannot see heat for longer: in the measured model a sensor that comes off at brew temperature trips after about 36 s with the boiler near 146 C, about what Steam mode holds here (153 C); 40 s gives about 159 C, and 60 s about 185 C, where boiler thermal fuses often sit (184 C is a common rating; UNVERIFIED for this machine). 3 C rather than 2 C, so that the 0.25 C steps and noise cannot fake a rise, and a sensor hanging in the warm air next to the boiler has to climb at least 0.1 C/s to hold the heater on. |
+| No water drawn | A flush at about 6 ml/s takes more heat than the 1,360 W heater gives, so the reading falls at full output for as long as it runs; shots and hot water (Water mode runs the pump) are the same. |
+| Below 95 C | Above boiling the boiler loses heat as steam through the manual steam valve, which the controller cannot see; while steaming the reading falls, or settles at full output. The thermocouple sits on the boiler body, which the heater warms first, so it reads above the water; here about 8 C above it at brew temperature (the owner's offset). 95 C keeps the check 5 C below boiling. Brew temperature here is 101 C raw, so the check is off once the boiler is up to temperature, and a sensor that comes off soon reads below 95 C. |
+| From the lowest reading | After a shot the reading can go on falling for the dead time while the cold water reaches the sensor. |
+
+**Alternatives weighed.**
+
+1. Marlin's two checks as they are. Its heating watch (after a setpoint increase, a rise of a few degrees within a period) is
+   the check here, but armed by the output, not by a setpoint change: started only by a setpoint change it misses a sensor
+   that comes off a boiler already at temperature. Marlin's second check (more than a few degrees below the target for longer
+   than a period, once the target was reached) trips on every long shot, flush and steaming session.
+2. An energy balance: compare the rise with the heat put in and require part of it. It would also catch a sensor that still
+   sees part of the heat, but it needs the heater's wattage and the boiler's heat capacity for each machine, and the heat lost
+   to water and steam, which the controller does not measure. A wrong value stops the machine in normal use.
+3. A limit on the time at full output: simple, but steaming or shots back to back run at full output for minutes, so it would
+   have to be long, and the stop would come minutes late.
+4. Holding the check off when there is no mains (the zero-cross count), so that it stays quiet on the bench: the count is taken
+   once at boot (`DimmedPump::setup()`), a boot without mains followed by mains has been seen (L-172), and a dead zero-cross
+   circuit would switch the check off for good.
+5. On the module: it sees the same readings, but its stop would depend on the link and on the module running.
+
+**What it cannot see** (LEDGER R-26). A reading that rises with the heater, only too little or offset: a thermocouple resting
+loosely on the boiler, a short close to it, an amplifier with a large offset. The boiler's thermal fuse is the last stop for
+those (Q-16).
+
+**Off mains.** With the machine unplugged and the BlackPill on USB or ST-Link power, the heater output warms nothing, so Brew
+trips the check about 30 s after the heater goes to full. That is the check working, not a fault of the build. For benches
+off mains keep the machine in Standby. A trial image that trips it before its 60 s confirm stays unconfirmed for that boot
+(`slotConfirmReady()` needs no error); a power-off is not counted as a failed trial, so it confirms at the next boot on mains
+(section 13.10).
+
+**Tests.** Host: 32 cases in `test/test_heater_rise_guard`. Two check the latch (`outputsBackOnWhileLatched()`, and the race
+replayed step by step). Fifteen drive the decision directly (the trip at exactly 30 s,
+3 C in time, 2.9 C not, the rise from the lowest reading, a falling reading, each condition that holds it off, a sensor in
+error and NaN, the counter wrapping, a fresh start after a trip). Fifteen run it against the two boiler models with the
+owner's PID gains, the 0.25 C steps and the controller's filter: the first heat-up from 20 C and from 5 C, a 60 s flush, a
+2-minute shot, shots back to back, hot water, three minutes of steaming, steam from cold, an autotune from cold and from hot,
+setpoint steps up and down, Standby and back; none trips, and no window runs past 16 s (measured model) or 21 s (slow model).
+A sensor stuck at 30 C trips 30 s after the start, one that comes off at brew temperature 36 s after, and Brew without mains
+30 s after. Ten deliberate mutations of the decision were each caught.
+
+Sim: `sim-stm32/tests/heater_rise.robot` runs the real slot A image in Renode with the plant (SQ-07 stage 4c) set to no
+mains and the module stand-in sending a 93 C setpoint. The heater pin came on at 10.33 s virtual, the `Heater runaway` line
+came at 40.39 s with the reading at 25.00 C, the pin went off 0.1 ms later, the stand-in heard error 4, and the heater did not
+come on again. With mains, `plant.robot` passes with this build: the boiler heats at full power to 92.5 C in 64.7 s and holds
+there with no trip; its link-loss test opens the valve, which holds the check off. Not on the machine: the bench steps are in
+TASKS T-77.

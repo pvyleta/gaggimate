@@ -64,12 +64,13 @@ So a controller update is a module update, and a release carries both (section 4
 
 - **A test build or a release, by its tag:** `python scripts/bench/gm.py update <tag>`. It refuses while a process runs,
   puts the machine in Standby, installs, waits until both boards report the tag, holds Standby while the module would
-  apply its startup mode, and then restores Standby or Brew. `gm.py update` alone shows both versions.
+  apply its startup mode, and then restores Standby or Brew, unless someone changed the mode meanwhile (then it leaves
+  the machine as it is and says why). `gm.py update` alone shows both versions.
 - **The latest release:** Update in the web UI or the app, or `gm.py update --latest` (which also sets the module's
   update channel to `latest`). From the web UI, as upstream: the
   module does not check for a running process or go to standby first (T-55 proposes it).
 - **A module without install by tag** (`v1.10.0-gaggifree1`, on the machine on 2026-12-08) takes only a release. Publish
-  `v1.10.0-gaggifree2` from a commit that has T-60, then `gm.py update --latest`. Once.
+  `v1.10.0-gaggifree2` (commit `3fb04eb`, published 2026-12-09, has T-60), then `gm.py update --latest` or Update in the web UI. Once.
 
 The module restarts on the new image, and at that start brings the controller to the build it carries (above). It keeps
 the new image at once, with no rollback (D-17; T-56 proposes it), so an image that does not boot or join Wi-Fi needs USB.

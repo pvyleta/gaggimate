@@ -16,7 +16,8 @@ controller log, and the WebSocket /ws for status, profiles, modes and processes.
     python scripts/bench/gm.py log --follow              controller log (GM_REMOTE_LOG builds); `console S` sends a command
     python scripts/bench/gm.py update                    the versions of both boards; `update <tag>` installs that release
 
-Run `gm.py -h` or `gm.py <command> -h` for the rest. The host is gaggimate.local, or $GM_HOST, or --host.
+Run `gm.py -h` or `gm.py <command> -h` for the rest. The host is gaggimate.local, or $GM_HOST, or --host; NAME:PORT
+reaches the display simulator (`--host 127.0.0.1:8080`, scripts/sim.sh).
 Output is JSON unless a command says otherwise. Exit status: 0 done, 1 refused or not met, 2 machine not reachable.
 
 Needs `websocket-client` for the WebSocket commands: python -m pip install --user websocket-client
@@ -53,6 +54,8 @@ RELEASE_TAG = re.compile(r"v\d+\.\d+\.\d+-(g[0-9a-f]{7}|gaggifree[1-9]\d*)")
 OTA_PHASE_FINISHED, OTA_PHASE_FAILED = 4, 5
 # The controller's version crosses J1 in 24 bytes, so the module reports at most this much of it.
 CONTROLLER_VERSION_CHARS = 23
+# Between two looks at a module that is installing or restarting.
+UPDATE_POLL_S = 3.0
 
 # Settings fields whose values are secrets (Wi-Fi, access point and Home Assistant passwords).
 SECRET_KEY = re.compile(r"pass|secret|token|psk", re.IGNORECASE)
@@ -442,6 +445,17 @@ def parse_assignments(items):
 # Connection
 # ---------------------------------------------------------------------------------------------------------------------
 
+def split_host(host):
+    """("name", port) from "name" or "name:port". The display simulator serves on 127.0.0.1:8080 (scripts/sim.sh).
+    IPv6 addresses are refused: the module is reached over IPv4 only (address())."""
+    name, sep, port = host.rpartition(":")
+    if not sep:
+        return host, 80
+    if not name or ":" in name or not port.isdigit() or not 0 < int(port) < 65536:
+        raise GmError(f"bad host {host!r}: expected NAME or NAME:PORT")
+    return name, int(port)
+
+
 class Machine:
     """One connection to the module: HTTP calls and a lazily opened WebSocket that keeps the latest status."""
 
@@ -452,16 +466,20 @@ class Machine:
         self._ws = None
         self.raw_status = {}
         self.events = []  # non-status messages seen while waiting, newest last
+        self.watch = None  # called with the decoded status after every status message
 
-    # Resolve once: Windows can take a second or more per mDNS lookup, and every HTTP call would repeat it.
+    # Resolve once: Windows can take a second or more per mDNS lookup, and every HTTP call would repeat it. Returns
+    # "IP" or "IP:PORT", ready to put into a URL.
     def address(self):
         if self._address is None:
+            name, port = split_host(self.host)
             try:
-                infos = socket.getaddrinfo(self.host, 80, socket.AF_INET, socket.SOCK_STREAM)
+                infos = socket.getaddrinfo(name, port, socket.AF_INET, socket.SOCK_STREAM)
             except socket.gaierror:
-                raise GmError(f"cannot find {self.host} on the network: is the machine on and on Wi-Fi?",
+                raise GmError(f"cannot find {name} on the network: is the machine on and on Wi-Fi?",
                               EXIT_UNREACHABLE) from None
-            self._address = infos[0][4][0]
+            ip = infos[0][4][0]
+            self._address = ip if port == 80 else f"{ip}:{port}"
         return self._address
 
     def http(self, method, path, form=None, timeout=None):
@@ -475,7 +493,8 @@ class Machine:
             with urllib.request.urlopen(request, timeout=timeout or self.timeout) as response:
                 return response.status, response.headers, response.read()
         except urllib.error.HTTPError as e:
-            return e.code, e.headers, e.read()
+            with e:  # closed here, or Python warns about the open response
+                return e.code, e.headers, e.read()
         # Before HTTPException, its base: a path http.client refuses (one with a space) never reached the machine.
         except (http.client.InvalidURL, ValueError) as e:
             raise GmError(f"bad request path {path!r}: {e}") from None
@@ -541,6 +560,8 @@ class Machine:
             return None
         if message.get("tp") == "evt:status":
             self.raw_status.update(message)
+            if self.watch:
+                self.watch(decode_status(self.raw_status))
         else:
             self.events.append(message)
             del self.events[:-50]
@@ -1120,6 +1141,55 @@ def _in_use(status):
     return bool(process and process.get("active"))
 
 
+class StandbyHold:
+    """Whether the Standby that `update` set is still its own. It is shown every status the module sends.
+
+    A mode change that this command did not ask for ends the hold for good: no more Standby, nothing restored. The one
+    exception is the module's startup mode, which it applies once after its restart: `update` undoes that. While that
+    switch has not been seen, the Standby in force may be someone else's: a person's Standby makes the module drop it.
+    Not visible at all: a Standby chosen while the machine already shows Standby, which changes nothing the module says.
+    """
+
+    def __init__(self):
+        self.mode = "standby"  # what the machine showed last
+        self.due = None  # the startup mode that the module has yet to apply
+        self.undo = False  # that mode shows now, and is this command's to undo
+        self.asked = False  # this command has sent the Standby that undoes it
+        self.lost = None  # why the machine is no longer this command's
+
+    def expect_restart(self, startup_mode):
+        if startup_mode and startup_mode != "standby":
+            self.due = startup_mode
+
+    def observe(self, status):
+        mode = status.get("mode")
+        # Not ready: a restart or a lost link, in which the module takes no mode from anyone.
+        if status.get("state") != "ready" or mode == self.mode:
+            return
+        self.mode = mode
+        if self.lost:
+            return
+        if mode == "standby":
+            if self.undo and not self.asked:
+                self._lose("it went to Standby before this command sent it there")
+            self.undo = False
+        elif mode == self.due:
+            self.due, self.undo, self.asked = None, True, False
+        else:
+            self._lose(f"it was switched to {mode}")
+
+    def _lose(self, why):
+        self.lost, self.undo = why, False
+        print(f"gm.py: {why}: no longer holding Standby", file=sys.stderr, flush=True)
+
+    def why_not_restore(self):
+        if self.lost:
+            return self.lost
+        if self.due:
+            return f"the module did not switch to its startup mode ({self.due}), so someone may have chosen Standby"
+        return None
+
+
 def _standby_for_update(m):
     """Return the mode the machine was in, and leave it idle in Standby. Refuse when it is doing something."""
     status = m.status()
@@ -1140,12 +1210,37 @@ def _still_idle_in_standby(m):
     return status.get("mode") == "standby" and not _in_use(status)
 
 
-def _restore_mode(m, previous):
-    """Back to Standby or Brew. Steam, water and grind are not restored unattended: they come back as Brew."""
-    if not _still_idle_in_standby(m):
-        print("gm.py: the machine was taken over meanwhile: leaving it as it is", file=sys.stderr)
-    elif previous != "standby":
+def _restore_mode(m, previous, hold):
+    """Back to Brew, only while the Standby in force is this command's. Steam, water and grind come back as Brew."""
+    if previous == "standby":
+        return
+    idle = _still_idle_in_standby(m)
+    why = hold.why_not_restore() or (None if idle else "it is no longer idle in Standby")
+    m.watch = None  # what follows is this command's own change, and its last
+    if why:
+        print(f"gm.py: not switching back to brew, leaving the machine as it is: {why}", file=sys.stderr)
+    else:
         set_mode(m, "brew")
+
+
+def _undo_startup_mode(m, hold):
+    """Back to Standby from the module's startup mode, the only mode change that `update` undoes."""
+    if not hold.undo:
+        return
+    m.pump(0.6)  # one status interval: someone's own Standby may be on its way
+    status = m.status()
+    if hold.undo and status.get("state") == "ready" and not _in_use(status):
+        hold.asked = True
+        set_mode(m, "standby")
+
+
+def _listen(m, seconds):
+    """Wait while hearing the module out: a mode changed and changed back would not show afterwards."""
+    end = time.monotonic() + seconds
+    try:
+        m.pump(seconds)
+    except GmError:
+        time.sleep(max(0.0, end - time.monotonic()))  # it is restarting
 
 
 def _follow_install(m, rid, start_timeout, deadline):
@@ -1182,34 +1277,33 @@ def _follow_install(m, rid, start_timeout, deadline):
     raise GmError("the install did not finish in time")
 
 
-def _wait_for_build(m, wanted, label, deadline):
+def _wait_for_build(m, wanted, label, deadline, hold):
     """Wait through the restart until `wanted` takes the versions. The module updates the controller only in Standby."""
     seen = None
     while time.monotonic() < deadline:
-        time.sleep(3)
+        _listen(m, UPDATE_POLL_S)
         try:
             m.reset()
             info = ota_info(m)
             seen = versions(info)
             status = m.status()
-            if status.get("state") == "ready" and status.get("mode") != "standby" and not _in_use(status):
-                set_mode(m, "standby")
+            _undo_startup_mode(m, hold)
             if status.get("state") == "ready" and wanted(info):
                 return info
         except GmError:
             continue  # still restarting
-    raise GmError(f"not running {label} on both boards in time; last seen: {seen or 'no answer from the module'}. "
-                  "The machine may have gone to its startup mode.")
+    hint = (f"The module updates the controller only in Standby, and gm.py no longer holds it: {hold.lost}."
+            if hold.lost else "The machine may have gone to its startup mode.")
+    last = seen or "no answer from the module"
+    raise GmError(f"not running {label} on both boards in time; last seen: {last}. {hint}")
 
 
-def _stay_in_standby(m, seconds):
+def _stay_in_standby(m, seconds, hold):
     """The module applies its startup mode once its controller check ends, which can be just after the versions match."""
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
         m.pump(1.0)
-        status = m.status()
-        if status.get("state") == "ready" and status.get("mode") != "standby" and not _in_use(status):
-            set_mode(m, "standby")
+        _undo_startup_mode(m, hold)
 
 
 def cmd_update(m, args):
@@ -1230,7 +1324,12 @@ def cmd_update(m, args):
             emit({"installed": args.tag, "changed": False, **versions(before)})
             return EXIT_OK
 
+    # Read before anything changes. The answer also holds passwords: only this key is kept, and nothing is printed.
+    # A module that does not say is taken to apply Brew: that is the mode that has to be undone and cannot be mistaken.
+    startup_mode = m.http_json("GET", "/api/settings").get("startupMode", "brew")
     previous = _standby_for_update(m)
+    hold = StandbyHold()
+    m.watch = hold.observe
     request = {"tp": "req:ota-start", "cp": "display", "rid": uuid.uuid4().hex[:12]}
     try:
         if args.tag:
@@ -1246,29 +1345,32 @@ def cmd_update(m, args):
             target = None  # what the module offered may be older than what its check now finds: see what it comes up with
         deadline = time.monotonic() + args.wait
         # The module's own Update, which --latest presses, checks nothing: look once more right before asking.
-        if not _still_idle_in_standby(m):
+        if not _still_idle_in_standby(m) or hold.lost:
             raise GmError("the machine was taken over meanwhile: not updating")
         m.send(request)
         _follow_install(m, request["rid"], args.start_timeout, deadline)
     except GmError:
         try:
-            _restore_mode(m, previous)  # nothing was installed, so leave the machine as it was
+            _restore_mode(m, previous, hold)  # nothing was installed, so leave the machine as it was
         except GmError as e:
             print(f"gm.py: and the mode was not restored: {e}", file=sys.stderr)
         raise
+    hold.expect_restart(startup_mode)
+
     def arrived(info):
         if target:
             return runs(info, target)
         new = info.get("displayVersion")
         return new != before.get("displayVersion") and runs(info, new)
 
-    installed = _wait_for_build(m, arrived, target or "the new release", deadline)["displayVersion"]
-    _stay_in_standby(m, args.settle)
+    installed = _wait_for_build(m, arrived, target or "the new release", deadline, hold)["displayVersion"]
+    _stay_in_standby(m, args.settle, hold)
     # The controller can go back to its old build during the trial: report only what runs now.
     settled = ota_info(m)
     if not runs(settled, installed):
-        raise GmError(f"{installed} no longer runs on both boards: {versions(settled)}. Left in Standby.")
-    _restore_mode(m, previous)
+        left = f"Left as it is: {hold.lost}." if hold.lost else "Left in Standby."
+        raise GmError(f"{installed} no longer runs on both boards: {versions(settled)}. {left}")
+    _restore_mode(m, previous, hold)
     emit({"installed": installed, "changed": True, **versions(settled), "mode": decode_status(m.raw_status).get("mode"),
           "mode_before": previous})
     return EXIT_OK
@@ -1281,7 +1383,9 @@ def cmd_update(m, args):
 def build_parser():
     parser = argparse.ArgumentParser(prog="gm.py", description=__doc__.split("\n\n")[0],
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--host", default=DEFAULT_HOST, help="module host name (default: %(default)s, or $GM_HOST)")
+    parser.add_argument("--host", default=DEFAULT_HOST,
+                        help="module host name, or NAME:PORT such as the simulator's 127.0.0.1:8080 "
+                             "(default: %(default)s, or $GM_HOST)")
     parser.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT_S, help="network timeout in seconds")
     sub = parser.add_subparsers(dest="command", required=True, metavar="command")
 

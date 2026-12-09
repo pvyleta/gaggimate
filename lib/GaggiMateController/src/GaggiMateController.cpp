@@ -848,6 +848,58 @@ bool GaggiMateController::slotEnterUpdate() {
 }
 #endif
 
+#ifdef GM_HEATER_RISE_GUARD
+// T-77: at the end of the file for the same reason as slotEnterUpdate() above. Upstream would include the header at the top
+// and keep the guard as a member.
+#include <peripherals/HeaterRiseGuard.h>
+
+namespace {
+heater_rise_guard::Guard heaterRiseGuard; // one controller; used on the loop task only
+} // namespace
+
+// Watches the brew boiler only: the thresholds are worked out for a single small boiler (T-77). Reads what the heater, pump
+// and valve were last told, as sendSensorData() does from the same task. The over-temperature and read-error cut-offs stay
+// where they are; this adds a third way into the same shutdown.
+void GaggiMateController::checkHeaterRise(unsigned long now) {
+    holdRunawayLatch();
+    if (heater == nullptr || brewTemperature == nullptr)
+        return;
+    const float pumpPower = pump != nullptr && pump->getPumpPowerPtr() != nullptr ? *pump->getPumpPowerPtr() : 0.0f;
+    heater_rise_guard::Sample sample{};
+    sample.nowMs = static_cast<uint32_t>(now);
+    sample.temperatureC = brewTemperature->read();
+    sample.outputPercent = heater->getDutyCycle();
+    sample.heaterOn = heater->isAutotuning() || heater->getSetpoint() > 0.0f;
+    sample.waterDrawn = pumpPower > 0.0f || (valve != nullptr && valve->getState());
+    if (!heaterRiseGuard.update(sample))
+        return;
+    ESP_LOGE(LOG_TAG,
+             "Heater runaway: output %.0f%% for %lu s, reading %.2f C, lowest %.2f C, from %.2f C, needs +%.0f C. "
+             "Thermocouple off the boiler?",
+             sample.outputPercent, static_cast<unsigned long>(heater_rise_guard::kWindowMs / 1000), sample.temperatureC,
+             heaterRiseGuard.windowLowestC(), heaterRiseGuard.windowStartC(), heater_rise_guard::kMinRiseC);
+    thermalRunawayShutdown();
+}
+
+// A boiler, pump, valve or autotune command checks errorState on the comms task, then applies itself. If a trip on another
+// task (this one, or the thermocouple's) latches the error in between, the command lands after the stop, and
+// thermalRunawayShutdown() returns at once from then on. Here, on every loop pass (about every 250 ms), whatever is found on
+// while the error is latched is stopped again; no new command gets past the error check once it is set. This covers every
+// caller of the shutdown without moving a stock line.
+void GaggiMateController::holdRunawayLatch() {
+    heater_rise_guard::Outputs outputs{};
+    outputs.heaterOn = (heater != nullptr && (heater->getSetpoint() > 0.0f || heater->isAutotuning())) ||
+                       (heater2 != nullptr && (heater2->getSetpoint() > 0.0f || heater2->isAutotuning()));
+    const float pumpPower = pump != nullptr && pump->getPumpPowerPtr() != nullptr ? *pump->getPumpPowerPtr() : 0.0f;
+    outputs.waterOn = pumpPower > 0.0f || (valve != nullptr && valve->getState()) || (refill != nullptr && refill->getState()) ||
+                      (aux != nullptr && aux->getState());
+    if (!heater_rise_guard::outputsBackOnWhileLatched(errorState == ERROR_CODE_RUNAWAY, outputs))
+        return;
+    ESP_LOGE(LOG_TAG, "Output back on while the temperature error is latched: stopping heater, pump and valve again");
+    stopOutputs();
+}
+#endif
+
 #ifdef GM_PLATFORM_STM32
 // STM32 port, T-72: the pressure sensor error (gm_pressure_guard_logic.h). At the end of the file, like slotEnterUpdate().
 // The error is the controller's own errorState, as for a thermal runaway: the module ends the shot and shows it, the

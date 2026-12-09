@@ -24,6 +24,9 @@ static void controllerTask(void *) {
     controller.setup();
     for (;;) {
         controller.loop();
+#ifdef GM_HEATER_RISE_GUARD
+        controller.checkHeaterRise(millis()); // T-77: stop a heater that runs hard while the boiler's reading does not rise
+#endif
         controller.checkPressureReading(); // T-72: the pressure sensor error, when the reading has been stale for a second
         gm_task_alive(task_watchdog::TASK_LOOP);
 #ifdef GM_STM32_SLOTS

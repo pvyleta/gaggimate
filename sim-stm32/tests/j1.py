@@ -17,6 +17,8 @@
 #   j1_chunks $slot                 how many chunks the image has
 #   j1_size $slot                   the image's size in bytes
 #   j1_end                          END
+#   j1_info 1                       INFO; prints the start of the bootloader's answer when its free slot is 1 (T-37)
+#   j1_activate $slot 0             ACTIVATE slot 0 with the MD5 of slot.bin's image (T-76)
 
 import clr
 import System
@@ -29,6 +31,9 @@ CHUNK_SIZE = 1024
 HEADER_BYTES = 512
 RESPONSE_FLAG = 0x80
 CMD_BEGIN, CMD_DATA, CMD_END = 1, 2, 3
+CMD_INFO, CMD_ACTIVATE = 5, 6  # UartOtaSlots.h
+INFO_LAYOUT = 1
+WHO_BOOTLOADER, SLOT_NONE = 1, 0xFF
 
 
 def _crc16(data):
@@ -146,3 +151,19 @@ def mc_j1_data(path, index):
 def mc_j1_end(path):
     _send(_frame([CMD_END]))
     print(_hex(_answer(CMD_END, 0, len(_image(path)))))
+
+
+# The INFO answer is 198 B and carries the slot headers, so the tests match only its start: the 6 B response, then who
+# answers (the bootloader), the running slot (none) and the free slot. Those bytes framed, up to the free slot: the frame's
+# last code byte stands for what follows and is dropped. The application's answer starts differently (who = 0).
+def mc_j1_info(free):
+    _send(_frame([CMD_INFO]))
+    head = [CMD_INFO | RESPONSE_FLAG, 0] + _u32(INFO_LAYOUT) + [WHO_BOOTLOADER, SLOT_NONE, int(free), 0]
+    print(_hex(_cobs([CHANNEL_OTA] + head)[:-1]))
+
+
+# ACTIVATE (UartOtaSlots.h encodeActivate()): the slot, then the MD5 the slot's header must hold, here that of slot.bin's image.
+# Prints nothing: the tests name the answer they expect with j1_answer.
+def mc_j1_activate(path, slot):
+    digest = MD5.Create().ComputeHash(System.Array[System.Byte](_image(path)))
+    _send(_frame([CMD_ACTIVATE, int(slot)] + [int(b) for b in digest]))
