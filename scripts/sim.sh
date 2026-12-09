@@ -9,18 +9,24 @@
 #
 #   scripts/sim.sh setup                 one-time: Ubuntu packages and PlatformIO (safe to run again)
 #   scripts/sim.sh build                 build display-sim; rebuilds the web UI bundle first if web/ is newer
-#   scripts/sim.sh run [--headless] [--ap] [--sd]
-#                                        build, then run until stopped; web UI on http://127.0.0.1:8080/
+#   scripts/sim.sh run [--headless] [--ap] [--sd] [--wait SECONDS]
+#                                        build, wait for its turn, then run until stopped; web UI on
+#                                        http://127.0.0.1:8080/
 #                                        --headless: no window   --ap: start without Wi-Fi credentials (setup wizard)
 #                                        --sd: simulate an SD card (sim_data/sdcard)
-#   scripts/sim.sh shot FILE [MS]        build, render MS ms (default 4000) without a window, save the screen to FILE
-#                                        (.png, or .bmp), then exit
-#   scripts/sim.sh status                show whether a simulator runs, and from which checkout
-#   scripts/sim.sh stop                  stop the running simulator, whichever checkout started it
+#                                        --wait: give up waiting after this long (default 1800; 0: don't wait)
+#   scripts/sim.sh wait [SECONDS]        return when this checkout's simulator listens (default: within 1800 s)
+#   scripts/sim.sh shot FILE [MS]        build, wait for its turn, render MS ms (default 4000) without a window, save
+#                                        the screen to FILE (.png, or .bmp), then exit
+#   scripts/sim.sh status                show which checkout's simulator runs, and which runs are queued
+#   scripts/sim.sh stop [--force]        stop this checkout's simulator, and cancel its runs that have not started yet;
+#                                        --force also stops another checkout's simulator
 #   scripts/sim.sh webui                 rebuild the web UI bundle now
 #   scripts/sim.sh reset                 delete this checkout's sim_data/
 #
-# Only one display simulator runs at a time: every one listens on port 8080.
+# Only one display simulator runs at a time, because every one listens on port 8080: run and shot take turns. Until
+# `wait` returns, port 8080 may be another checkout's simulator. A checkout with an older copy of this script does not
+# queue, and its stop stops any simulator.
 #
 # BlackPill sim (Renode 1.17.1 in WSL2; the images are built on Windows, so they carry the real version):
 #   scripts/sim.sh stm32 setup           one-time: Renode 1.17.1 (Linux portable, checksum-pinned) in ~/.local/opt and a
@@ -32,12 +38,13 @@
 #                                        monitor on a telnet port. Run folders: ~/.cache/gm-sim/<checkout>/stm32-runs/
 #   scripts/sim.sh stm32 test [--no-build] [ROBOT FILE...]
 #                                        build, then run the Robot tests in sim-stm32/tests/ (default: all) with
-#                                        renode-test; exits non-zero if one fails
+#                                        renode-test; exits non-zero if one fails. Also builds a test-fault slot A image
+#                                        into .pio/build-faulttest for fault_traps.robot
 #   scripts/sim.sh stm32 status          show whether a BlackPill sim runs, and from which checkout
 #   scripts/sim.sh stm32 stop            stop it, whichever checkout started it
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)" # physical, as /proc reports a process's directory
 SIM_PATTERN='^/[^ ]*/gm-sim/[^ ]*/build/display-sim/program'
 PORT=8080
 # 127.0.0.1, not localhost: Windows resolves localhost to ::1 first, and WSL2's NAT mode forwards only IPv4, so every
@@ -63,6 +70,10 @@ if ! in_wsl; then
     wsl_script="/mnt/$drive${win_root:2}/scripts/sim.sh"
     distro=()
     [[ -n "${GM_SIM_DISTRO:-}" ]] && distro=(-d "$GM_SIM_DISTRO")
+    # WSL hands on only the variables that WSLENV names, so a build time the caller pinned would not reach do_build.
+    if [[ -n "${SOURCE_DATE_EPOCH:-}" ]]; then
+        export SOURCE_DATE_EPOCH WSLENV="${WSLENV:+$WSLENV:}SOURCE_DATE_EPOCH"
+    fi
     # -e runs bash directly; without it wsl.exe hands the line to a login shell, which expands $ and quotes again.
     exec env MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' wsl.exe "${distro[@]}" --cd "$(pwd -W)" -e bash "$wsl_script" "$@"
 fi
@@ -76,6 +87,8 @@ PROG="$WORKSPACE/build/display-sim/program"
 WEB_UI_BIN="$ROOT/src/display/webassets/web_ui.bin"
 GIT_BASH="/mnt/c/Program Files/Git/bin/bash.exe"
 PACKAGES=(build-essential libsdl2-dev python3-venv python3-pil)
+SIM_LOCK="$HOME/.cache/gm-sim/display.lock"
+WAIT_DEFAULT=1800
 
 # BlackPill sim. The portable build bundles .NET and runs with invariant globalization, so it needs no Ubuntu packages
 # beyond the ones above (checked on Ubuntu 26.04, 2026-12-08). The checksum is the one GitHub lists for the asset.
@@ -86,24 +99,124 @@ RENODE_SHA256=ac94177678f0ad8f76f0a95bb1b8ad666b448d9a71545b1a06c80b3a847f8d9c
 RENODE_DIR="$HOME/.local/opt/renode_$RENODE_VERSION-portable"
 RENODE_VENV="$HOME/.venvs/renode"
 STM32_ENVS=(stm32-bootloader controller-stm32-blackpill-a)
+# The test-fault slot A image for sim-stm32/tests/fault_traps.robot: a build folder of its own, so that it never replaces the
+# normal image the other tests boot. Fault 3 ten seconds after boot; each test writes the kind it wants into the image's RAM.
+STM32_FAULTTEST_DIR="$ROOT/.pio/build-faulttest"
+STM32_FAULTTEST_FLAGS="-DGM_STM32_TEST_FAULT=3 -DGM_STM32_TEST_FAULT_DELAY_MS=10000"
 STM32_PATTERN="^$RENODE_DIR/renode --disable-gui .*/gm-sim/[^ ]*/stm32-runs/"
 
 running_pids() { pgrep -f "$SIM_PATTERN" || true; }
 
+checkout_of() { readlink "/proc/$1/cwd" 2>/dev/null || echo '?'; }
+port_taken() { ss -Hltn "sport = :$PORT" | grep -q .; }
+
 describe_running() {
     local pid
     for pid in $(running_pids); do
-        echo "pid $pid, checkout $(readlink "/proc/$pid/cwd" 2>/dev/null || echo '?')"
+        echo "pid $pid, checkout $(checkout_of "$pid"), up $(ps -o etime= -p "$pid" | tr -d ' ')"
     done
 }
 
-require_free_port() {
-    if [[ -n "$(running_pids)" ]]; then
-        die "a simulator is already running ($(describe_running | head -1)); stop it first: scripts/sim.sh stop"
-    fi
-    if ss -Hltn "sport = :$PORT" | grep -q .; then
-        die "port $PORT is taken by another program"
-    fi
+own_running_pids() {
+    local pid
+    for pid in $(running_pids); do
+        if [[ "$(checkout_of "$pid")" == "$ROOT" ]]; then echo "$pid"; fi
+    done
+}
+
+# Is process $1 a `sim.sh run` or `sim.sh shot`? Sets script to the path it was started with.
+is_run_process() {
+    local argv=()
+    mapfile -d '' -t argv 2>/dev/null <"/proc/$1/cmdline" || return 1
+    [[ "${argv[0]:-}" == *bash && "${argv[1]:-}" == *sim.sh && "${argv[2]:-}" =~ ^(run|shot)$ ]] || return 1
+    script="${argv[1]}"
+}
+
+# Prints "PID<tab>STATE<tab>CHECKOUT" for every run or shot that stop can still cancel. It is read from the process list,
+# so nothing can go stale. File descriptor 9 tells how far it is: not open, building; open on the lock file, waiting, or
+# starting once it holds the lock; open on /dev/null, a shot that is only saving its picture, which is left alone. A run
+# that has started is the simulator itself (exec) and no longer matches.
+queued_runs() {
+    local pid parent script root state held
+    for pid in $(pgrep -f 'sim\.sh (run|shot)' || true); do
+        [[ "$pid" != "$$" ]] && is_run_process "$pid" || continue
+        # Subshells carry their script's command line: skip this process's own and other runs'.
+        parent="$(ps -o ppid= -p "$pid" | tr -d ' ')" || continue
+        [[ "$parent" != "$$" ]] || continue
+        if (is_run_process "$parent"); then continue; fi
+        [[ "$script" == /* ]] || script="$(checkout_of "$pid")/$script"
+        root="$(cd "$(dirname "$script")/.." 2>/dev/null && pwd -P)" || continue
+        state=building
+        held="$(readlink "/proc/$pid/fd/9" 2>/dev/null || true)"
+        [[ "$held" != /dev/null ]] || continue
+        if [[ "$held" == "$SIM_LOCK" ]]; then
+            state=waiting
+            if grep -q '^lock:' "/proc/$pid/fdinfo/9" 2>/dev/null; then state=starting; fi
+        fi
+        printf '%s\t%s\t%s\n' "$pid" "$state" "$root"
+    done
+}
+
+own_run_queued() { queued_runs | cut -f3 | grep -xF "$ROOT" >/dev/null; }
+
+# Is the listener on the port one of this checkout's simulators, not just any program?
+own_sim_listens() {
+    local pid
+    for pid in $(own_running_pids); do
+        if ss -Hltnp "sport = :$PORT" | grep "pid=$pid," >/dev/null; then return 0; fi
+    done
+    return 1
+}
+
+# Two builds in one workspace would trip over each other, and a second run would wait for this checkout's own first one.
+require_no_own_sim() {
+    # The queue first: a run that starts between the two looks is then still seen.
+    ! own_run_queued || die "this checkout already has a run or shot queued; scripts/sim.sh stop cancels it"
+    [[ -z "$(own_running_pids)" ]] || die "this checkout's simulator is already running; stop it first: scripts/sim.sh stop"
+}
+
+# Process $1 and everything started from it.
+process_tree() {
+    local child
+    echo "$1"
+    for child in $(pgrep -P "$1" || true); do process_tree "$child"; done
+}
+
+# Ends the processes and returns when they are gone, by force after 5 s.
+end_processes() {
+    kill "$@" 2>/dev/null || true
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+        kill -0 "$@" 2>/dev/null || return 0
+        sleep 0.5
+    done
+    kill -9 "$@" 2>/dev/null || true
+}
+
+# Waits until no simulator runs, then takes the lock. The lock is on file descriptor 9, which the exec of the simulator
+# keeps, so the kernel releases it when the simulator ends, however it ends. A simulator started by an older copy of
+# this script holds no lock, so the processes and the port are checked too.
+take_sim() {
+    local max="$1" start=$SECONDS told=-60 waited holder
+    mkdir -p "$(dirname "$SIM_LOCK")"
+    exec 9>>"$SIM_LOCK"
+    while true; do
+        if flock -n 9; then
+            if [[ -z "$(running_pids)" ]]; then
+                ! port_taken || die "port $PORT is taken by another program"
+                return
+            fi
+            flock -u 9
+        fi
+        holder="$(describe_running | head -1 || true)"
+        holder="${holder:-another run that is just starting}"
+        waited=$((SECONDS - start))
+        ((waited < max)) || die "the simulator is still taken after $waited s: $holder"
+        if ((waited - told >= 60)); then
+            say "waiting for the simulator ($waited s so far, gives up at $max s): $holder"
+            told=$waited
+        fi
+        sleep 2
+    done
 }
 
 do_setup() {
@@ -149,26 +262,50 @@ do_webui() {
     in_git_bash "scripts/build_webui.sh"
 }
 
+# PlatformIO deletes the build folder whenever the names of the source files under src/, include/ and lib/ change (its
+# project checksum, taken before the build starts). In a new checkout two pre: scripts of display-sim create such files
+# during the first build, so the second build would find a new list and compile everything again. Create them up front.
+# auto_firmware_version.py replaces the placeholder version.h before anything compiles; the schema script writes only
+# when its content changes.
+create_generated_sources() {
+    python3 "$ROOT/scripts/generate_machine_profile_schema.py"
+    [[ -f "$ROOT/src/version.h" ]] || printf '#pragma once\n' >"$ROOT/src/version.h"
+}
+
 do_build() {
     [[ -x "$PIO" ]] || die "not set up yet: scripts/sim.sh setup"
     if webui_stale; then do_webui; fi
+    create_generated_sources
     # Linux git cannot read a worktree made by Windows git, so the build prints "not a git repository" and stamps an
     # empty version. Harmless here: the simulator's update code is a stub.
-    (cd "$ROOT" && PLATFORMIO_WORKSPACE_DIR="$WORKSPACE" "$PIO" run -e display-sim)
+    # A fixed build time (SOURCE_DATE_EPOCH, read by scripts/auto_firmware_version.py and GCC) keeps src/version.h the
+    # same from one build to the next; with the current time, every build recompiled the files that include it. Nothing
+    # in the firmware reads BUILD_TIMESTAMP. HEAD's commit time would be nicer, but git cannot read this worktree here.
+    (cd "$ROOT" && SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-0}" PLATFORMIO_WORKSPACE_DIR="$WORKSPACE" \
+        "$PIO" run -e display-sim)
 }
 
 do_run() {
-    local headless="" args=()
-    for a in "$@"; do
-        case "$a" in
+    local headless="" args=() max=$WAIT_DEFAULT
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
         --headless) headless=1 ;;
         --ap) args+=(--ap) ;;
         --sd) export GAGGIMATE_SIM_SD=1 ;;
-        *) die "unknown option for run: $a" ;;
+        --wait)
+            [[ "${2:-}" =~ ^[0-9]+$ ]] || die "--wait needs a number of seconds"
+            max=$((10#$2)) # decimal: 08 is not octal
+            shift
+            ;;
+        *) die "unknown option for run: $1" ;;
         esac
+        shift
     done
-    require_free_port
+    require_no_own_sim
+    [[ "$max" != 0 || -z "$(running_pids)" ]] || die "a simulator is already running: $(describe_running)"
+    # Build before queueing for the port: builds of different checkouts do not disturb each other.
     do_build
+    take_sim "$max"
     [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]] || headless=1
     [[ -n "$headless" ]] && export SDL_VIDEODRIVER=offscreen
     say "starting; web UI on $URL (stop: Ctrl+C, close the window, or scripts/sim.sh stop)"
@@ -176,17 +313,44 @@ do_run() {
     exec "$PROG" "${args[@]}"
 }
 
+# Returns once this checkout's simulator listens, so that a test does not talk to another checkout's.
+do_wait() {
+    local max="${1:-$WAIT_DEFAULT}" start=$SECONDS waited
+    [[ "$max" =~ ^[0-9]+$ ]] || die "usage: scripts/sim.sh wait [SECONDS]"
+    max=$((10#$max))
+    while true; do
+        if [[ -n "$(own_running_pids)" ]] && port_taken; then
+            # The simulator stays up when it cannot get the port, and does not try again.
+            own_sim_listens ||
+                die "another program holds port $PORT, not this checkout's simulator; stop yours and run it again"
+            say "this checkout's simulator is up: $URL"
+            return
+        fi
+        waited=$((SECONDS - start))
+        # 30 s of grace for a run started in the background a moment ago. Look at the queue first, then at the running
+        # processes: a run that starts between the two looks is then still seen.
+        if ((waited >= 30)) && ! own_run_queued && [[ -z "$(own_running_pids)" ]]; then
+            die "no run from this checkout is queued or running; see that run's output"
+        fi
+        ((waited < max)) || die "this checkout's simulator did not come up within $max s (scripts/sim.sh status)"
+        sleep 2
+    done
+}
+
 do_shot() {
     local out="${1:-}" ms="${2:-4000}"
     [[ -n "$out" ]] || die "usage: scripts/sim.sh shot FILE.png [MS]"
     [[ "$ms" =~ ^[0-9]+$ ]] || die "MS must be a number of milliseconds"
-    require_free_port
+    require_no_own_sim
     do_build
+    take_sim "$WAIT_DEFAULT"
     local bmp="/tmp/gm-sim-shot-$$.bmp" log="/tmp/gm-sim-shot-$$.log"
     if ! (cd "$ROOT" && SDL_VIDEODRIVER=offscreen "$PROG" --screenshot "$bmp" "$ms" >"$log" 2>&1) || [[ ! -f "$bmp" ]]; then
         tail -20 "$log" >&2
         die "the simulator wrote no screenshot"
     fi
+    trap '' TERM     # a stop that saw this shot a moment ago must not cut off the saving
+    exec 9>/dev/null # the next one's turn; stop now leaves this shot to save its picture
     rm -f "$log"
     case "$out" in
     *.bmp) mv "$bmp" "$out" ;;
@@ -197,30 +361,58 @@ do_shot() {
 }
 
 do_status() {
+    local pid state root
     if [[ -n "$(running_pids)" ]]; then
         say "running: $(describe_running)"
         say "web UI on $URL"
     else
         say "not running"
     fi
+    while IFS=$'\t' read -r pid state root; do
+        say "queued: $state, pid $pid, checkout $root"
+    done < <(queued_runs)
 }
 
 do_stop() {
-    if [[ -z "$(running_pids)" ]]; then
-        say "not running"
+    local force="" pid state root pids=() tree=()
+    case "${1:-}" in
+    "") ;;
+    --force) force=1 ;;
+    *) die "usage: scripts/sim.sh stop [--force]" ;;
+    esac
+    # A run of this checkout that is still building or waiting would start the simulator later, so cancel it first.
+    while IFS=$'\t' read -r pid state root; do
+        [[ "$root" == "$ROOT" ]] || continue
+        # The run and everything it started, so that no build goes on writing to the workspace. Where the run leads a
+        # process group, signalling the group also reaches what it starts just now.
+        mapfile -t tree < <(process_tree "$pid")
+        if [[ "$(ps -o pgid= -p "$pid" | tr -d ' ')" == "$pid" ]]; then kill -- "-$pid" 2>/dev/null || true; fi
+        end_processes "${tree[@]}"
+        say "cancelled this checkout's queued run (pid $pid, $state)"
+    done < <(queued_runs)
+
+    if [[ -n "$force" ]]; then
+        mapfile -t pids < <(running_pids)
+    else
+        mapfile -t pids < <(own_running_pids)
+    fi
+    if [[ ${#pids[@]} -eq 0 ]]; then
+        if [[ -n "$(running_pids)" ]]; then
+            say "left running, it is another checkout's: $(describe_running)"
+            say "to stop it anyway, if no session needs it: scripts/sim.sh stop --force"
+        else
+            say "not running"
+        fi
         return
     fi
-    pkill -f "$SIM_PATTERN"
-    for _ in 1 2 3 4 5 6 7 8 9 10; do
-        [[ -z "$(running_pids)" ]] && break
-        sleep 0.5
-    done
-    [[ -z "$(running_pids)" ]] || pkill -9 -f "$SIM_PATTERN"
+    end_processes "${pids[@]}"
     say "stopped"
 }
 
 do_reset() {
     local pid
+    # A queued run would start in the middle of the deletion.
+    ! own_run_queued || die "this checkout has a run or shot queued; scripts/sim.sh stop cancels it"
     for pid in $(running_pids); do
         [[ "$(readlink "/proc/$pid/cwd")" == "$ROOT" ]] && die "the simulator runs from this checkout; stop it first"
     done
@@ -280,6 +472,17 @@ do_stm32_build() {
     grep -E '^slot\.bin: |  SUCCESS  ' "$log" | sed 's/^/  /'
 }
 
+do_stm32_build_faulttest() {
+    local log="$WORKSPACE/stm32-build-faulttest.log"
+    say "building the test-fault slot A image ($STM32_FAULTTEST_FLAGS) into $(wslpath -w "$STM32_FAULTTEST_DIR")"
+    if ! "$GIT_BASH" -lc "cd '$(wslpath -m "$ROOT")' && PYTHONUTF8=1 PLATFORMIO_BUILD_DIR='$(wslpath -m "$STM32_FAULTTEST_DIR")' \
+        PLATFORMIO_BUILD_FLAGS='$STM32_FAULTTEST_FLAGS' python -m platformio run -e ${STM32_ENVS[1]}" >"$log" 2>&1; then
+        tail -30 "$log" >&2
+        die "the test-fault build failed; full output in $(wslpath -w "$log")"
+    fi
+    grep -E '^slot\.bin: |  SUCCESS  ' "$log" | sed 's/^/  /'
+}
+
 do_stm32_run() {
     local build=1 args=() out
     while [[ $# -gt 0 ]]; do
@@ -314,17 +517,28 @@ do_stm32_test() {
     done
     [[ ${#files[@]} -gt 0 ]] || files=("$ROOT"/sim-stm32/tests/*.robot)
     [[ -x "$RENODE_DIR/renode" && -x "$RENODE_VENV/bin/robot" ]] || do_stm32_setup
-    [[ -n "$build" ]] && do_stm32_build
+    if [[ -n "$build" ]]; then
+        do_stm32_build
+        do_stm32_build_faulttest
+    fi
     out="$WORKSPACE/stm32-tests/$(date +%Y%m%d-%H%M%S)"
     mkdir -p "$out"
     ln -sfn "$out" "$WORKSPACE/stm32-tests/latest"
     # The tests include the same machine set-up (images, models, log hooks) that stm32 run uses.
     env RENODE="$RENODE_DIR/renode" OUT="$out" bash "$ROOT/sim-stm32/run.sh" --setup-only >/dev/null
+    # And the same with the test-fault image in slot A, if there is one (fault_traps.robot fails without it).
+    local faulttest=()
+    if [[ -f "$STM32_FAULTTEST_DIR/${STM32_ENVS[1]}/slot.bin" ]]; then
+        mkdir -p "$out/faulttest"
+        env RENODE="$RENODE_DIR/renode" OUT="$out/faulttest" APP_BUILD_DIR="$STM32_FAULTTEST_DIR" \
+            bash "$ROOT/sim-stm32/run.sh" --setup-only >/dev/null
+        faulttest=(--variable "SETUP_FAULTTEST:$out/faulttest/setup.resc")
+    fi
     say "results folder from Windows: $(wslpath -w "$out")"
     cd "$out"
     # No snapshot of a failed test: saving this machine failed with a serialization error (2026-12-08), which then
     # buried the real failure.
-    exec env PATH="$RENODE_VENV/bin:$PATH" "$RENODE_DIR/renode-test" --variable "SETUP:$out/setup.resc" \
+    exec env PATH="$RENODE_VENV/bin:$PATH" "$RENODE_DIR/renode-test" --variable "SETUP:$out/setup.resc" "${faulttest[@]}" \
         --variable CREATE_SNAPSHOT_ON_FAIL:False "${files[@]}"
 }
 
@@ -374,7 +588,8 @@ build) do_build ;;
 run) do_run "$@" ;;
 shot) do_shot "$@" ;;
 status) do_status ;;
-stop) do_stop ;;
+stop) do_stop "$@" ;;
+wait) do_wait "$@" ;;
 webui) do_webui ;;
 reset) do_reset ;;
 stm32) do_stm32 "$@" ;;

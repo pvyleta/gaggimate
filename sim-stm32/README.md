@@ -41,7 +41,9 @@ bash scripts/sim.sh stm32 test sim-stm32/tests/flash.robot   # one suite
 
 ## The tests
 
-`tests/*.robot`, run by `stm32 test` (2026-12-08: 6 suites, 19 tests, all passing, 115 s on a quiet PC). Timeouts
+`tests/*.robot`, run by `stm32 test` (2026-12-08: 6 suites, 19 tests, all passing, 115 s on a quiet PC; T-61 added
+`fault_traps.robot`, 7 tests, which boots a test-fault slot A image that `stm32 test` builds into `.pio/build-faulttest` and
+reads the post-mortem record from the hook at `gm_postmortem_boot`). Timeouts
 are virtual time, so the results do not depend on the PC's load. The tests take values and times from the lines the
 hooks log: `RCC_CSR` at the bootloader's first instruction, BKP18R and BKP19R at the application's, and the virtual time
 at the end of every line (` t=<seconds>`, read with `Time Of`). They never read firmware state after a log tester pause,

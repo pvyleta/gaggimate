@@ -16,7 +16,7 @@
 #define GM_FAULT_ASSERT 1u         // a failed configASSERT
 #define GM_FAULT_MALLOC 2u         // vApplicationMallocFailedHook: malloc or new found no memory
 #define GM_FAULT_STACK_OVERFLOW 3u // vApplicationStackOverflowHook
-#define GM_FAULT_HARD 4u           // HardFault (also MemManage, BusFault and UsageFault, which escalate to it by default)
+#define GM_FAULT_HARD 4u           // HardFault: a fault that could not be taken through its own vector (interrupts disabled)
 #define GM_FAULT_BUS 5u
 #define GM_FAULT_USAGE 6u
 #define GM_FAULT_MEMMANAGE 7u
