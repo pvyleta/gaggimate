@@ -321,7 +321,8 @@ Stages 4 and 5 are provisional. Stage 3 rewrites them from what it finds.
 
 ## 6. Open questions
 
-- Q1: Where do WSL builds run from (the `/mnt/c` worktree or a Linux clone)? Answered in stage 1: `/mnt/c`.
+- Q1: Where do WSL builds run from (the `/mnt/c` worktree or a Linux clone)? Answered in stage 1: `/mnt/c`. Changed
+  by T-62: a copy on the Linux disk, synced before each build (L-192).
 - Q2: Which BlackPill simulator, if any? Answered in stage 3: Renode (option A).
 - Q3: Does the owner want stage 5 to cover the module's own update over Wi-Fi (SQ-05) once that exists? Owner.
 
