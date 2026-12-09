@@ -1,12 +1,13 @@
 // Host shim for ESPAsyncWebServer, backed by a tiny non-blocking HTTP/1.1 +
 // WebSocket server (ESPAsyncWebServer.cpp). It is pumped cooperatively from the
 // simulator main loop (gm_web_pump), so all handlers run on the main thread and
-// never race the firmware. Only the subset WebUIPlugin uses is implemented.
+// never race the firmware. Only the subset the firmware's web routes use is implemented.
 #pragma once
 
 #include "FS.h"
 #include "Print.h"
 #include "WString.h"
+#include <cctype>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -68,12 +69,41 @@ using AwsResponseFiller = std::function<size_t(uint8_t *, size_t, size_t)>;
 
 class AsyncWebServer;
 
+class AsyncWebHeader {
+  public:
+    AsyncWebHeader() = default;
+    AsyncWebHeader(const String &name, const String &value) : _name(name), _value(value) {}
+    const String &value() const { return _value; }
+
+  private:
+    String _name;
+    String _value;
+};
+
 class AsyncWebServerRequest {
   public:
     AsyncWebServerRequest(int fd, AsyncWebServer *server) : _fd(fd), _server(server) {}
+    ~AsyncWebServerRequest() {
+        if (_onDisconnect)
+            _onDisconnect();
+    }
 
     const String &url() const { return _url; }
+    const String &host() const { return _host; }
+    const String &contentType() const { return _contentType; }
+    size_t contentLength() const { return _body.size(); }
     int method() const { return _method; }
+    const AsyncWebHeader *getHeader(const char *name) const {
+        std::string key(name);
+        for (char &c : key)
+            c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
+        auto it = _headers.find(key);
+        if (it == _headers.end())
+            return nullptr;
+        _header = AsyncWebHeader(String(it->first.c_str()), String(it->second.c_str()));
+        return &_header;
+    }
+    void onDisconnect(std::function<void()> handler) { _onDisconnect = std::move(handler); }
     bool hasArg(const char *name) const { return _args.count(name) > 0; }
     bool hasArg(const String &name) const { return hasArg(name.c_str()); }
     String arg(const char *name) const {
@@ -93,8 +123,14 @@ class AsyncWebServerRequest {
 
     // Populated by the server before dispatch.
     String _url;
+    String _host;
+    String _contentType;
     int _method = HTTP_GET;
     std::map<std::string, std::string> _args;
+    std::map<std::string, std::string> _headers;
+    mutable AsyncWebHeader _header;
+    std::function<void()> _onDisconnect;
+    void *_tempObject = nullptr;
     std::string _body;
     int _fd;
     AsyncWebServer *_server;

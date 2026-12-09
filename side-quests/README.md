@@ -18,6 +18,7 @@ How they differ from the other lists:
 | [SQ-01](SQ-01-steam-refill-estimate.md) | Steam refill from an energy budget | idea | Stage 0: record a steam session | yes |
 | [SQ-02](SQ-02-blackpill-update-through-module.md) | Update the BlackPill through the module | in progress | Stage 2 (receiver and sender), needs a T-card; stage 1 done 2026-12-07 (T-30) | stages 1 and 3 |
 | [SQ-03](SQ-03-controller-log-over-wifi.md) | Controller log and console over Wi-Fi | in progress | Stage 2: bench (flash both boards, read the log over Wi-Fi) | stage 2 |
+| [SQ-04](SQ-04-native-mcp-server.md) | Native MCP server on the ESP32 | in progress | Stage 2: on-module MCP client verification; T-29 remains open for that gate | stage 2 |
 
 **Status** is one of: `idea` (written up, nothing run), `in progress` (a stage is under way),
 `parked` (waiting on something, which the file says), `done`, or `dropped` (the file says why).

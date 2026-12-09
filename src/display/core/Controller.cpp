@@ -28,6 +28,10 @@
 #include <display/plugins/SmartGrindPlugin.h>
 #include <display/plugins/WebUIPlugin.h>
 #include <display/plugins/mahlkonig/MahlkonigPlugin.h>
+#ifdef GM_MCP_SERVER
+#include <display/plugins/mcp/McpPlugin.h>
+#endif
+#line 31
 #include <display/util/FsUtil.h>
 #ifndef GAGGIMATE_SIM // network/BLE plugins are device-only
 #include <display/plugins/BLEScalePlugin.h>
@@ -108,6 +112,10 @@ void Controller::setup() {
     }
 #endif
     pluginManager->registerPlugin(new WebUIPlugin());
+#ifdef GM_MCP_SERVER
+    pluginManager->registerPlugin(new McpPlugin());
+#endif
+#line 111
     if (settings.isMahlkonigActive()) {
         pluginManager->registerPlugin(new MahlkonigPlugin());
     }

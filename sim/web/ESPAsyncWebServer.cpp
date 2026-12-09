@@ -215,7 +215,7 @@ static std::string httpReason(int code) {
     }
 }
 
-static void writeResponse(int fd, AsyncWebServerResponse *resp) {
+static void writeResponse(int fd, AsyncWebServerResponse *resp, bool allowCors) {
     const uint8_t *body = resp->_blob ? resp->_blob : (const uint8_t *)resp->_body.data();
     size_t bodyLen = resp->_blob ? resp->_blobLen : resp->_body.size();
     std::string head = "HTTP/1.1 " + std::to_string(resp->_code) + " " + httpReason(resp->_code) + "\r\n";
@@ -224,7 +224,8 @@ static void writeResponse(int fd, AsyncWebServerResponse *resp) {
     for (auto &h : resp->_headers)
         head += std::string(h.first.c_str()) + ": " + std::string(h.second.c_str()) + "\r\n";
     // The companion app (web/, `vite --mode app`) is served from another origin; let it talk to the simulator.
-    head += "Access-Control-Allow-Origin: *\r\n";
+    if (allowCors)
+        head += "Access-Control-Allow-Origin: *\r\n";
     head += "Connection: close\r\n\r\n";
     sendAll(fd, head.data(), head.size());
     if (bodyLen)
@@ -256,7 +257,7 @@ AsyncResponseStream *AsyncWebServerRequest::beginResponseStream(const String &co
 }
 
 void AsyncWebServerRequest::send(AsyncWebServerResponse *response) {
-    writeResponse(_fd, response);
+    writeResponse(_fd, response, _url != "/mcp");
     delete response;
 }
 void AsyncWebServerRequest::send(int code, const String &contentType, const String &body) {
@@ -264,7 +265,7 @@ void AsyncWebServerRequest::send(int code, const String &contentType, const Stri
     r._code = code;
     r._contentType = contentType;
     r._body.assign(body.c_str(), body.length());
-    writeResponse(_fd, &r);
+    writeResponse(_fd, &r, _url != "/mcp");
 }
 void AsyncWebServerRequest::send(FS &fs, const String &path, const String &contentType) {
     File f = fs.open(path.c_str(), "r");
@@ -279,13 +280,13 @@ void AsyncWebServerRequest::send(FS &fs, const String &path, const String &conte
     while ((n = f.read(chunk, sizeof(chunk))) > 0)
         r._body.append((const char *)chunk, n);
     f.close();
-    writeResponse(_fd, &r);
+    writeResponse(_fd, &r, _url != "/mcp");
 }
 void AsyncWebServerRequest::redirect(const String &url) {
     AsyncWebServerResponse r;
     r._code = 302;
     r.addHeader("Location", url);
-    writeResponse(_fd, &r);
+    writeResponse(_fd, &r, _url != "/mcp");
 }
 
 // ---- server ----------------------------------------------------------------
@@ -503,7 +504,7 @@ bool AsyncWebServer::handleHttp(Conn &c) {
         query = target.substr(q + 1);
     }
 
-    if (method == "OPTIONS") { // CORS preflight from the companion app
+    if (method == "OPTIONS" && path != "/mcp") { // CORS preflight from the companion app
         const std::string head = "HTTP/1.1 204 No Content\r\nAccess-Control-Allow-Origin: *\r\n"
                                  "Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS\r\n"
                                  "Access-Control-Allow-Headers: *\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
@@ -513,6 +514,9 @@ bool AsyncWebServer::handleHttp(Conn &c) {
 
     AsyncWebServerRequest req(c.fd, this);
     req._url = String(path.c_str());
+    req._headers = headers;
+    req._host = String(headers.count("host") ? headers["host"].c_str() : "");
+    req._contentType = String(headers.count("content-type") ? headers["content-type"].c_str() : "");
     req._body = body;
     req._method = method == "POST" ? HTTP_POST : method == "PUT" ? HTTP_PUT : method == "DELETE" ? HTTP_DELETE : HTTP_GET;
     auto parseArgs = [&](const std::string &s) {
