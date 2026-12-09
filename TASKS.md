@@ -106,6 +106,8 @@ As of 2026-12-07.
 | T-62 | Build the display simulator from a copy of the sources inside WSL | agent | none | done |
 | T-63 | `sim.sh shot` says it saved a file it did not write | agent | none | proposed (2026-12-08, T-62) |
 | T-66 | A new worktree's second firmware build on Windows compiles everything again | agent | none | proposed (2026-12-09) |
+| T-76 | A controller update the BlackPill refuses is tried again when it can succeed, and not at every start | agent | T-37 | done (2026-12-09; host-tested and sim-tested, not on the machine, L-210) |
+| T-79 | A switch back refused before a transfer leaves the bootloader waiting, at every start | agent | T-76 | proposed (2026-12-09) |
 
 T-01, T-02, T-04, T-09 and T-10 touch different files and can run in parallel. T-04 to T-07
 all touch the STM32 start-up code: run them one after another.
@@ -1570,3 +1572,63 @@ T-39 builds, not through the local ff-only merge.
   image stays identical (hard rule 3), and the stock envs build as before.
 - **Done when:** a new worktree's second build of each fork env compiles only what changed, and the images are byte
   for byte the same as without the fix.
+
+### T-76 A controller update the BlackPill refuses is tried again when it can succeed, and not at every start (done)
+
+- **Why:** finding A4 of the review of 2026-12-09, confirmed in the code, fork only. (1) The application refuses `BEGIN`
+  and `ACTIVATE` as busy while a heater setpoint, the pump or the valve is on. After a web UI update in Brew to a module
+  with another protocol version, the new module sends the controller nothing and counts it as idle, so its `BEGIN` came
+  at once and was refused, because the controller still held the old module's brew setpoint. The link-loss stop made it
+  idle about 21 s later, but nobody asked again, and the machine showed "Version mismatch" until a power cycle. (2) Each
+  switch back to a build still in the other slot uses one of that slot's 8 activation pairs, and they come back only when
+  the slot is written again. The ninth `ACTIVATE` was refused (`REASON_NO_ACTIVATION_LEFT`), the module had no fallback,
+  and it asked again at every start, so the controller reset into its bootloader at every power-on.
+- **Do:** after a busy refusal, try again when the controller can accept, bounded, and never while a process runs where
+  the module can tell. After `REASON_NO_ACTIVATION_LEFT`, send the build into that slot once; if that fails too, stop
+  asking at every start until another build is offered, and log it. Pure helpers with host tests, behind
+  `GM_CONTROLLER_SLOTS`. Test in the BlackPill sim if it can stage the refusals.
+- **Done when:** host tests and the three standard builds pass, the stock `controller` image is unchanged, and the sim
+  shows what it can.
+- **Result (2026-12-09):** done, host-tested and sim-tested, not on the machine (L-210, STM32-PORT.md 13.9, 13.10 and
+  13.18). Module only; no change to the bootloader, the slot builds or the `INFO` layout. Busy: the module plans and asks
+  again 5, 10, 20, 30, 30 and 30 s after each refusal (`gm_uart_ota::busyRetryDelayMs()`), which covers the link-loss stop
+  by four tries, waits for Standby first where it can see the machine, and gives up for that start after about two
+  minutes. No activation left: the bootloader still waits after that refusal, and the module sends the build into the
+  same slot at once, which frees all 8 pairs; not while the other slot runs a trial, since that would erase the only
+  confirmed build (`gm_uart_ota::activateStep()`). The spent slot (slot, sequence number, MD5, and whether the transfer
+  failed) is kept in the module's preferences (namespace `ctrlslots`), so later starts skip the `ACTIVATE` that would be
+  refused and, after a failed transfer that left the slot as it was, do nothing until the module carries another
+  controller build or the slot is written. Host tests: 7 new cases in `test_uart_ota_slots` and 2 in `test_boot_receiver`
+  (the fallback against the bootloader's real receiver). BlackPill sim: `sim-stm32/tests/refusals.robot`, 2 tests (L-210).
+- **Decisions taken without the owner (asleep, 2026-12-09):** retry the busy refusal on a fixed back-off for about two
+  minutes rather than until the next start, so that a controller that stays busy is not asked for ever; remember the spent
+  slot by its sequence number and MD5 rather than by the module's build alone, so that a slot written meanwhile (by the
+  ST-Link, or by the module's own transfer) is asked for again as usual; give up after one failed transfer, as the card
+  asks, although such a failure is most likely a passing link fault. Installing a module build that carries another
+  controller build clears it.
+- **For the owner's batch test** (nothing was installed: the owner's rule since 2026-12-09):
+  1. After the next install of a build with this, `gm.py log` shows the usual `controller update: slot X runs ...,
+     confirmed` and no `asking again` or `no activation left` line: the normal update is unchanged.
+  2. Busy, only with a test build whose protocol version differs from the running one (as after an upstream merge that
+     changes it): install it over Wi-Fi with the machine in Brew and the boiler hot. Nothing to connect. The log should show
+     `BEGIN refused: bad state, reason 1 (machine not idle)`, `the controller is busy: asking again in 5 s` and later
+     tries, the transfer within about 40 s of the module's start, and `slot X runs ..., confirmed`, with no power cycle.
+  3. No activation left, only if the owner wants it (machine unplugged at the wall; the ST-Link on the PC and the module's
+     USB-C, J1 connected): fill the free slot's 8 activation pairs over the ST-Link (no script for it yet), then start a
+     module whose plan is `ACTIVATE` for that slot. The log should show `ACTIVATE refused: bad state, reason 6 (no
+     activation left)`, `slot X has no activation left: sending the build into it instead, which renews them`, the
+     transfer and `slot X runs ..., confirmed`; the next module start shows `up to date`. This replaces what T-37's step 2
+     expects: its `ABORT` now follows such a refusal only while the other slot runs a trial.
+
+### T-79 A switch back refused before a transfer leaves the bootloader waiting, at every start (proposed)
+
+- **Why:** found 2026-12-09 in T-76. When the current build runs on trial and the free slot holds the only confirmed
+  build, the module first switches back to that build with `ACTIVATE` (`ControllerSlots::revert()`, STM32-PORT.md 13.9
+  step 4). If the bootloader refuses it (for example `REASON_NO_ACTIVATION_LEFT`), the check ends with no follow-up, so
+  the bootloader waits 30 s with the machine stopped, and the next start does the same, until the trial confirms itself
+  (it needs the module's pings, so not with a protocol mismatch) or is rejected after 10 boots. T-76 retries a busy
+  refusal there and nothing else; T-37 left this path out of the follow-up's `ABORT`.
+- **Do:** after a switch back refused other than as busy, end the bootloader's wait as the follow-up does (`ABORT` when a
+  slot can start), and decide whether a spent fallback slot should be remembered as T-76 does for `ACTIVATE` (then a
+  later start would do nothing until the trial decides). Pure helper and host tests, behind `GM_CONTROLLER_SLOTS`.
+- **Done when:** host tests and the three standard builds pass, and the stock `controller` image is unchanged.

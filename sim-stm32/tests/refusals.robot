@@ -40,18 +40,20 @@ A Busy Refusal Is Taken After The Link-Loss Stop
 
     Execute Command    emulation RunFor "1"
     Send On J1 And Expect Answer    j1_begin $slot    1    1    1    timeout=1
-    Wait For Log Entry    Update request 0x01 refused: the machine is not idle    timeout=1
+    Wait For Log Entry    Update request 0x01 refused: the machine is not idle    timeout=1    pauseEmulation=true
     Execute Command    emulation RunFor "5"
     Send On J1 And Expect Answer    j1_begin $slot    1    1    1    timeout=1
     Execute Command    emulation RunFor "10"
     Send On J1 And Expect Answer    j1_begin $slot    1    1    1    timeout=1
 
     ${stop}=    Wait For Log Entry    Ping timeout detected. Turning off heater and pump for safety.    timeout=10
+    ...    pauseEmulation=true
     ${t_stop}=    Time Of    ${stop}
     ${waited}=    Evaluate    ${t_stop} - ${from}
     Should Be True    16 < ${waited} < 23.5    the stop came ${waited} s after the pings stopped
     # The fourth try, 35 s after the first refusal.
     ${rest}=    Evaluate    ${from} + 36 - ${t_stop}
+    Log To Console    the stop came ${waited} s after the pings stopped; the fourth try ${rest} s after the stop
     Execute Command    emulation RunFor "${rest}"
     Execute Command    j1_begin $slot
     ${update}=    Wait For Log Entry    == bootloader update mode    timeout=2    pauseEmulation=true
