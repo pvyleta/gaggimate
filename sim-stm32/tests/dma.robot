@@ -1,5 +1,6 @@
 *** Comments ***
-Stage 4b of side-quests/SQ-07-simulate-the-machine.md; gap G3 of side-quests/SQ-07/stage-3-feasibility.md section 5.
+Stage 4b of docs/fork/side-quests/SQ-07-simulate-the-machine.md;
+gap G3 of docs/fork/side-quests/SQ-07/stage-3-feasibility.md section 5.
 DMA circular mode (models/GaggiF411Dma.cs). The bootloader's update mode receives J1 by DMA1 stream 5
 into a 4 KB ring (boot_update.cpp); Renode's stock DMA stopped at the end of the buffer, so after 4,096 bytes nothing more
 arrived and an update could not finish.

@@ -16,10 +16,10 @@ As of 2026-12-07.
    dependency is not `done`, stop and tell the owner.
 3. Set the **Status** field in your card's file to `in progress`.
 4. Work on a branch cut from `origin/master`, in a session worktree or in the main checkout. The card lands as one
-   pull request, never as a commit on `master` ([AGENTS.md](AGENTS.md), Git workflow).
+   pull request, never as a commit on `master` ([AGENTS.md](../../AGENTS.md), Git workflow).
 5. Stay inside the card. If you find other work, add it as a new card with **Status** `proposed` instead of
    doing it: a new file `docs/fork/tasks/T-NN.md` with the next free number (`python scripts/docs/index.py next-card`,
-   [docs/fork/tasks/README.md](docs/fork/tasks/README.md) shows the format).
+   [docs/fork/tasks/README.md](tasks/README.md) shows the format).
 6. Standing rules (PLAN section 3): no hardware or cable changes; no web UI updates except as
    PLAN section 3 rule 4 allows; do not
    weaken the boiler temperature cut-offs (over 170 C, sensor errors, heater not warming the
@@ -31,10 +31,10 @@ As of 2026-12-07.
    rebuild `controller-stm32-blackpill`, `display-headless-n16r8` and the stock `controller`.
    The stock `controller` stays identical to the pull request's base, or the pull request says why
    (AGENTS.md, hard rule 3). Test on the PC first, as
-   [AGENTS.md](AGENTS.md) (Testing) says: the simulator for the module, host tests for the controller.
+   [AGENTS.md](../../AGENTS.md) (Testing) says: the simulator for the module, host tests for the controller.
 8. When **Done when** holds: set the card's **Status** to `done` with a dated one-line result in the card;
    record each new fact, risk, decision or question as a file of its own in `docs/fork/ledger/`, numbered within your
-   card (`L-T<NN>-1`, `L-T<NN>-2`, `D-T<NN>-1`; [docs/fork/ledger/README.md](docs/fork/ledger/README.md)), facts with a status
+   card (`L-T<NN>-1`, `L-T<NN>-2`, `D-T<NN>-1`; [docs/fork/ledger/README.md](ledger/README.md)), facts with a status
    (VERIFIED, DERIVED, UNVERIFIED, BENCH); update the risks and questions the card touches in their own files;
    do not add rows to LEDGER.md or cards to this file; tick the PLAN.md items; update
    HANDOVER.md section 2 if builds, sizes or branches changed. Then commit (conventional
@@ -45,7 +45,7 @@ As of 2026-12-07.
 
 ## Queue
 
-Each card is a file in [docs/fork/tasks/](docs/fork/tasks/), named by its ID, with **Status**, **Who** and **Depends on** at the top.
+Each card is a file in [docs/fork/tasks/](tasks/), named by its ID, with **Status**, **Who** and **Depends on** at the top.
 Pull requests that each add or change their own card no longer conflict (D-T74-1). Print the queue with:
 
 ```bash
@@ -59,6 +59,6 @@ all touch the STM32 start-up code: run them one after another.
 ## SQ-06: code at upstream's bar (T-38 to T-54)
 
 The plan, the owner's decisions and the rules every card follows are in
-[side-quests/SQ-06-upstream-grade-code.md](side-quests/SQ-06-upstream-grade-code.md), sections 3 and 4. Read them first.
+[docs/fork/side-quests/SQ-06-upstream-grade-code.md](side-quests/SQ-06-upstream-grade-code.md), sections 3 and 4. Read them first.
 "Decision N" in those cards (`docs/fork/tasks/T-38.md` to `docs/fork/tasks/T-54.md`) means row N of its section 3 table. Each card is one PR. From T-39 on, cards land through the gate that
 T-39 builds, not through the local ff-only merge.

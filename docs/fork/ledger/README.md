@@ -1,7 +1,7 @@
 # Ledger entries
 
 One file per fact (`L-`), risk (`R-`), decision (`D-`) or question (`Q-`), named by its ID. How to read them, the status
-words and the sections are in [LEDGER.md](../../../LEDGER.md). List them with:
+words and the sections are in [LEDGER.md](../LEDGER.md). List them with:
 
 ```bash
 python scripts/docs/index.py ledger                 # all, shortened

@@ -1,7 +1,8 @@
 *** Comments ***
 Register-level checks of the models' edge cases that the real firmware does not reach: what a driver written differently
-from ours, or a test's fault injection, would meet. Stage 4b of side-quests/SQ-07-simulate-the-machine.md. Every step is a
-register access from the monitor at virtual time 0, except where a test must let virtual time pass (with the CPU held).
+from ours, or a test's fault injection, would meet. Stage 4b of
+docs/fork/side-quests/SQ-07-simulate-the-machine.md. Every step is a register access from the
+monitor at virtual time 0, except where a test must let virtual time pass (with the CPU held).
 
 
 *** Settings ***

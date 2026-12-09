@@ -12,7 +12,7 @@ git fetch upstream master
 git merge-base origin/master upstream/master
 ```
 
-The clone is shallow, so the two histories may not meet. If the last command prints nothing, deepen both (ENVIRONMENT.md
+The clone is shallow, so the two histories may not meet. If the last command prints nothing, deepen both (docs/fork/ENVIRONMENT.md
 section 4.1) and run it again. Still nothing: stop and tell the owner, because every step below needs that commit.
 
 ```bash
@@ -57,14 +57,14 @@ Read the merged diff (`git diff HEAD^1`) for each of these:
 | A new ESP32-only call in controller code | The STM32 build fails, or links a stand-in that does nothing. Check what `ports/stm32/stm32_compat` does for it |
 | A new source file under `lib/GaggiMateController` or `lib/NanoPbComm` | The STM32 env compiles it. If it is ESP32-only, skip it in `scripts/stm32_sources.py` |
 | A new or reprioritised task | On the controller: stack size, a task watchdog mark, a `[diag]` entry. On the module: what the fork runs inside it (`ControllerLog`, `ControllerSlots`) |
-| Timing in `Heater`, `DimmedPump`, `ADSAdc`, `Max31855Thermocouple` | The task watchdog's timeouts (STM32-PORT.md section 5) must still hold |
+| Timing in `Heater`, `DimmedPump`, `ADSAdc`, `Max31855Thermocouple` | The task watchdog's timeouts (docs/fork/STM32-PORT.md section 5) must still hold |
 | Thermal-runaway shutoff, 20 s link-loss stop | Keep them. A merge never weakens them |
-| The link protocol, J1 framing or OTA messages | The frozen path (STM32-PORT.md 13.11): the bootloader on the board cannot be updated over J1 |
-| A new `.github/workflows` file | It arrives enabled. Disable any that publishes releases or builds (RELEASES.md section 4): `gh workflow list -R pvyleta/gaggimate --all` |
+| The link protocol, J1 framing or OTA messages | The frozen path (docs/fork/STM32-PORT.md 13.11): the bootloader on the board cannot be updated over J1 |
+| A new `.github/workflows` file | It arrives enabled. Disable any that publishes releases or builds (docs/fork/RELEASES.md section 4): `gh workflow list -R pvyleta/gaggimate --all` |
 
 ## 4. Test and build
 
-One PlatformIO build per working tree at a time. Native tests need `gcc` on PATH (HANDOVER.md section 8).
+One PlatformIO build per working tree at a time. Native tests need `gcc` on PATH (docs/fork/HANDOVER.md section 8).
 
 ```bash
 python -m platformio test -e native -f test_frozen_link
@@ -76,7 +76,7 @@ python -m platformio run -e display-headless-n16r8
 ```
 
 **If `test_frozen_link` fails, stop: flash nothing and tell the owner.** The merged module may no longer talk to the
-bootloader on the board. The choices are in the test's header and STM32-PORT.md 13.11. Do not just update the bytes.
+bootloader on the board. The choices are in the test's header and docs/fork/STM32-PORT.md 13.11. Do not just update the bytes.
 
 For a change to the display firmware or the web UI, also run the simulator (AGENTS.md, Testing). After every upstream
 merge, run its tests on the merge and on upstream's side alone; a test that fails only on the merge is a regression:
@@ -136,12 +136,12 @@ Do not use GitHub's "Sync fork" button: it goes round the review, the tests and 
 
 Merging changes nothing on the machine. Tags, releases and flashing need the owner's word.
 
-1. Get the build onto the module as RELEASES.md section 1 says (a release over Wi-Fi, or USB with the machine unplugged
+1. Get the build onto the module as docs/fork/RELEASES.md section 1 says (a release over Wi-Fi, or USB with the machine unplugged
    at the wall). The module brings the BlackPill's controller along at its next start.
 2. With the controller log running (`python -u scripts/bench/remote_log.py <file outside the repo>`), check: the boot
    report, `link up`, the controller's version, `proto=` in the module's system-info line, a heat-up and one shot. The
    owner sets the machine up for the shot (PLAN section 3).
-3. Record the result in the ledger (a `docs/fork/ledger/` entry numbered within the card), and in HANDOVER.md section 2 the upstream commit merged and the newest upstream
+3. Record the result in the ledger (a `docs/fork/ledger/` entry numbered within the card), and in docs/fork/HANDOVER.md section 2 the upstream commit merged and the newest upstream
    release it contains.
 
 ## 7. Merges so far

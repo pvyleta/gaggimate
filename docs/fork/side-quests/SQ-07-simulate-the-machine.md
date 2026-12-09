@@ -146,10 +146,10 @@ Stages 4 and 5 are provisional. Stage 3 rewrites them from what it finds.
     output.
   - Judge whether stage 5's firmware-update test is reachable, and at what cost.
 - **Done when:** a written verdict with a recommended option and its cost, a boot log if the trial got that far, and
-  stages 4 and 5 rewritten to match. All in `side-quests/SQ-07/`.
+  stages 4 and 5 rewritten to match. All in `docs/fork/side-quests/SQ-07/`.
 - **Result (2026-12-08, done; ran in its own session, landed with stages 1 and 2):** go, with **option A, Renode
   1.17.1**. Full write-up: [SQ-07/stage-3-feasibility.md](SQ-07/stage-3-feasibility.md); the trial files were in
-  `SQ-07/renode/` and are now in [`sim-stm32/`](../sim-stm32/README.md) (stage 4a).
+  `SQ-07/renode/` and are now in [`sim-stm32/`](../../../sim-stm32/README.md) (stage 4a).
   - In Renode on Windows the real bootloader starts the real slot A image, unchanged. It passes its hardware check
     with two new sensor models (MAX31855, ADS1015), logs "Initialization done" and trips the 20 s link-loss stop, at
     close to real time (35 s simulated in 46 s). J1 reaches a TCP socket on the PC. VERIFIED (trial).
@@ -185,7 +185,7 @@ Stages 4 and 5 are provisional. Stage 3 rewrites them from what it finds.
 - **Done when:** one command boots the real bootloader and slot image, the simulated boiler reaches the setpoint, each
   safety path trips in a Robot test, and HANDOVER.md says how to run it. No firmware change.
 - **Result 4a (2026-12-08, done, L-178):** BENCH on the PC, no machine. The files are in
-  [`sim-stm32/`](../sim-stm32/README.md) (`run_trial.sh` became `run.sh`), and `scripts/sim.sh stm32` is the entry
+  [`sim-stm32/`](../../../sim-stm32/README.md) (`run_trial.sh` became `run.sh`), and `scripts/sim.sh stm32` is the entry
   point: `setup`, `build`, `run [--for S] [--j1 PORT] [--monitor PORT]`, `test`, `status`, `stop`.
   - Renode 1.17.1's Linux portable tarball runs in WSL2 Ubuntu 26.04 with no extra packages (.NET bundled, invariant
     globalization). `stm32 setup` downloads it, checks GitHub's SHA-256 and unpacks it in `~/.local/opt`, plus a venv
@@ -359,7 +359,7 @@ Stages 4 and 5 are provisional. Stage 3 rewrites them from what it finds.
 
 ### Stage 5: The whole machine
 
-- **Shelved** 2026-12-09 by the owner, after stage 4: card [T-75](../docs/fork/tasks/T-75.md) and
+- **Shelved** 2026-12-09 by the owner, after stage 4: card [T-75](../tasks/T-75.md) and
   [SHELVED.md](../SHELVED.md) section 4 say how to revive it. Nothing below has started.
 - **Needs:** stages 1 and 4. Firmware build changes, so each session gets a T-card in TASKS.md first (side-quest rule 4).
 - **Do:**

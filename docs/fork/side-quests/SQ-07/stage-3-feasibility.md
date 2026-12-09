@@ -1,6 +1,6 @@
 # SQ-07 stage 3: can the BlackPill be simulated?
 
-> Moved on 2026-12-08 (stage 4a): the files in `renode/` are now in [`sim-stm32/`](../../sim-stm32/README.md), and
+> Moved on 2026-12-08 (stage 4a): the files in `renode/` are now in [`sim-stm32/`](../../../../sim-stm32/README.md), and
 > `run_trial.sh` is `sim-stm32/run.sh`, started by `scripts/sim.sh stm32 run`. The report below keeps the old paths.
 
 | | |

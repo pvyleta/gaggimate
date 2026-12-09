@@ -112,7 +112,7 @@ def read_entries(folder):
     return entries
 
 
-def ledger_sections(path="LEDGER.md"):
+def ledger_sections(path="docs/fork/LEDGER.md"):
     """The section numbers LEDGER.md has headings for: `2.1`, `6`."""
     try:
         with open(path, "r", encoding="utf-8", errors="replace") as f:

@@ -166,7 +166,7 @@ thermocouple is mounted (Q3). UNVERIFIED on this machine.
 - **Needs:** the owner at the machine; a kitchen scale; a jug of about 300 g cold water; this
   PC on the same network. A Node script on the PC that subscribes to `evt:status` and writes
   time, `m`, `ct`, `tt`, `pr`, `fl`, `pw`, `hp` to CSV. Script and recordings go in
-  `side-quests/SQ-01/`.
+  `docs/fork/side-quests/SQ-01/`.
 - **Do:**
   1. **Idle run.** Start recording with the machine in brew mode and warm. Flip the steam
      switch, wait until the assist starts, then keep the wand closed for 5 minutes. This
@@ -179,7 +179,7 @@ thermocouple is mounted (Q3). UNVERIFIED on this machine.
      unknown.
   4. Flip the steam switch off and record for 30 s more, to catch the refill after steam.
 - **Done when:** the CSV and the weights for at least three jug runs are in
-  `side-quests/SQ-01/`, and the recording shows pressure following the steam temperature
+  `docs/fork/side-quests/SQ-01/`, and the recording shows pressure following the steam temperature
   with the wand closed. That shows the sensor sees boiler pressure (R5).
 
 ### Stage 1: Fit the budget offline

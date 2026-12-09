@@ -1,6 +1,6 @@
 # Task cards
 
-One file per card, named by its ID. The protocol every agent follows is in [TASKS.md](../../../TASKS.md). Print the queue with:
+One file per card, named by its ID. The protocol every agent follows is in [TASKS.md](../TASKS.md). Print the queue with:
 
 ```bash
 python scripts/docs/index.py tasks                    # every card, by ID

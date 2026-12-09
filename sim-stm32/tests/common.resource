@@ -1,5 +1,5 @@
 *** Settings ***
-Documentation       What the BlackPill sim tests share (side-quests/SQ-07-simulate-the-machine.md). scripts/sim.sh stm32
+Documentation       What the BlackPill sim tests share (docs/fork/side-quests/SQ-07-simulate-the-machine.md). scripts/sim.sh stm32
 ...                 test passes SETUP: the machine set-up that sim-stm32/run.sh --setup-only writes (platform, models,
 ...                 images, log hooks). Timeouts are virtual time.
 

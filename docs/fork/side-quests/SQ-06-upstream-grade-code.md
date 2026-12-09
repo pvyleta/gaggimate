@@ -198,3 +198,8 @@ below. A card blocked on the owner says so under the card and in its PR.
   Bootloader v3 (prepared) waits for T-54's flash; until then the module's guard covers the case, once the next module
   release is installed (the module on the machine, `v1.10.0-gaggifree1`, predates it). VERIFIED by code reading, builds
   and host tests; nothing was run on the board.
+- 2026-12-09: T-40 done: the fork's docs and the side quests are in `docs/fork/`, and `doc-refs` follows the relative links
+  of the fork's own Markdown files, so a link to an old place fails CI. The comments that name a doc by its file name
+  are left to T-41. The review's own files (`.github/claude-review/rules.md`, `claude-review.yml`) got their paths in a
+  separate pull request, which the owner merges. DERIVED: docs only; checked by `doc-refs`, its tests and
+  `scripts/docs/index.py check`.

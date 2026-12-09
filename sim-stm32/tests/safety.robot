@@ -1,5 +1,5 @@
 *** Comments ***
-Stage 4d of side-quests/SQ-07-simulate-the-machine.md: the controller's safety paths with the machine around the board.
+Stage 4d of docs/fork/side-quests/SQ-07-simulate-the-machine.md: the controller's safety paths with the machine around the board.
 Each test switches the heater, the valve and the pump on through the module stand-in (module.py), as the module would,
 then breaks something and checks, from the plant's lines and the hooks' lines (" t=<seconds>"), that the controller
 turns the outputs off within the limits its code sets, that they stay off, and what the module hears. The tests only
