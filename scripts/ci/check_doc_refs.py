@@ -50,7 +50,7 @@ FOLDER_README = "README.md"
 OLD_HOMES = ("docs/fork/LEDGER.md", "docs/fork/TASKS.md")
 # The Markdown files whose relative links are followed: the fork's own docs. Upstream's files are left out, so that a merge
 # from upstream is never held up by a link of theirs.
-LINK_CHECKED = ("docs/fork/", "sim-stm32/", "scripts/", "ports/", "AGENTS.md", "CLAUDE.md", "UPSTREAM.md")
+LINK_CHECKED = ("docs/fork/", "sim-stm32/", "scripts/bench/", "ports/", "AGENTS.md", "CLAUDE.md", "UPSTREAM.md")
 URL_SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 IGNORE_MARKER = "doc-refs: ignore"
 SUFFIXES = (

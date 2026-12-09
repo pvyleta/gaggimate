@@ -164,7 +164,7 @@ Stages 4 and 5 are provisional. Stage 3 rewrites them from what it finds.
 
 - **Needs:** stage 3's go (`SQ-07/stage-3-feasibility.md`). No machine.
 - **Do:**
-  - Move the stage 3 trial files from `docs/fork/side-quests/SQ-07/renode/` to a new top-level `sim-stm32/` folder (not `sim/`,
+  - Move the stage 3 trial files from `side-quests/SQ-07/renode/` to a new top-level `sim-stm32/` folder (not `sim/`,
     which is upstream's, and not under `ports/stm32/`, which PlatformIO scans for libraries). Run Renode 1.17.1 from the
     Linux portable tarball in WSL2's home folder (no `apt`), with the Windows portable zip as a fallback. One command
     builds both images and starts the sim.

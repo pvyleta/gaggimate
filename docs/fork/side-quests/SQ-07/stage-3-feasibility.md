@@ -155,7 +155,7 @@ Set-up: Renode 1.17.1 Windows portable, unpacked under `%LOCALAPPDATA%\renode-sq
 with no installer, and nothing outside it was changed. Images: `stm32-bootloader` (8,100 B in the 16 KB sector, built in
 20 s) and `controller-stm32-blackpill-a` (slot.bin: image 161,268 B of 245,248 B, version `v0.0.0-g2974332`, confirmed,
 built in 28 s). The run folders (`%LOCALAPPDATA%\renode-sq06\runs\`) stay outside the repo. Each run is
-`docs/fork/side-quests/SQ-07/renode/run_trial.sh <virtual seconds>`.
+`side-quests/SQ-07/renode/run_trial.sh <virtual seconds>`.
 
 | Run | Virtual / wall | What happened | Change after it |
 |---|---|---|---|
@@ -268,7 +268,7 @@ To paste into `SQ-07-simulate-the-machine.md` by the session that owns it, if th
 >
 > - **Needs:** stage 3's go (`SQ-07/stage-3-feasibility.md`). No machine.
 > - **Do:**
->   - Move the stage 3 trial files from `docs/fork/side-quests/SQ-07/renode/` to a new top-level `sim-stm32/` folder (not `sim/`,
+>   - Move the stage 3 trial files from `side-quests/SQ-07/renode/` to a new top-level `sim-stm32/` folder (not `sim/`,
 >     which is upstream's, and not under `ports/stm32/`, which PlatformIO scans for libraries). Run Renode 1.17.1 from the
 >     Linux portable tarball in WSL2's home folder (no `apt`), with the Windows portable zip as a fallback. One command
 >     builds both images and starts the sim.

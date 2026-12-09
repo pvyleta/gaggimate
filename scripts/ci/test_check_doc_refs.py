@@ -244,6 +244,8 @@ class BrokenLinks(unittest.TestCase):
 
     def test_only_the_fork_s_own_files_are_followed(self):
         self.assertEqual([], self.broken("README.md", "[a](gone.md)\n"))
+        self.assertEqual([], self.broken("scripts/README.md", "[a](gone.md)\n"))
+        self.assertEqual(["gone.md"], self.broken("scripts/bench/README.md", "[a](gone.md)\n"))
         self.assertEqual(["gone.md"], self.broken("sim-stm32/README.md", "[a](gone.md)\n"))
 
 
