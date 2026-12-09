@@ -63,9 +63,10 @@ namespace Antmicro.Renode.Peripherals.Sensors
         // The model's step, and how often it logs a summary.
         private const double StepSeconds = 0.01;
         private const double SummarySeconds = 5.0;
-        // PSM decides at every second zero-cross and fires as rarely as once in 100 decisions at 1 %, so the pump counts as
-        // off only once its gate has stayed low this long.
-        private const double PumpIdleSeconds = 1.0;
+        // PSM decides at every second zero-cross (every 20 ms at 50 Hz) and fires as rarely as once in 100 decisions at 1 %,
+        // which leaves the gate low for 1.98 s between pulses; the pump counts as off only once the gate has stayed low
+        // longer than that, with a margin.
+        private const double PumpIdleSeconds = 2.5;
         // -------------------------------------------------------------------------------------------------------------------
 
         public GaggiPlant(IMachine machine, GaggiMax31855 thermocouple, GaggiAds1015 adc)

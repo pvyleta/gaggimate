@@ -86,11 +86,14 @@ The Outputs Go Off When The Pings Stop
     ${quiet}=    Wait For Log Entry    j1 module: pings and commands stop    timeout=1
     ${from}=    Time Of    ${quiet}
 
-    # The last ping or command went out at most 2 s before; the controller trips 21 to 21.25 s after it.
-    Should Not Be In Log    plant: heater off    timeout=18    pauseEmulation=true
-    ${heater}=    Wait For Log Entry    plant: heater off    timeout=6
+    # The last ping or command went out at most 2 s before; the controller trips 21 to 21.25 s after it. The heater runs
+    # at full power until then, so its first "off" is the stop; the times below check that it stayed on long enough.
+    ${heater}=    Wait For Log Entry    plant: heater off    timeout=25
     ${valve}=    Wait For Log Entry    plant: valve closed    timeout=1
     ${stop}=    Wait For Log Entry    Ping timeout detected. Turning off heater and pump for safety.    timeout=1
+    # The controller mutes the link for 2 s at the stop; once it is back it tells the module, about 2.2 s after the
+    # stop, before the plant calls the pump off.
+    Wait For Log Entry    j1 module: controller error 5 (ping timeout)    timeout=4
     ${pump}=    Wait For Log Entry    plant: pump off    timeout=2
     ${t_heater}=    Time Of    ${heater}
     ${t_valve}=    Time Of    ${valve}
@@ -100,11 +103,10 @@ The Outputs Go Off When The Pings Stop
     Should Be True    19 < ${waited} < 23.5    the heater went off ${waited} s after the pings stopped
     Should Be True    0 <= ${t_stop} - ${t_heater} < 0.1    the heater went off at ${t_heater} s, the stop logged at ${t_stop} s
     Should Be True    0 <= ${t_stop} - ${t_valve} < 0.1    the valve closed at ${t_valve} s, the stop logged at ${t_stop} s
-    # The pump counts as off once its gate has stayed low for 1 s (GaggiPlant.cs).
-    Should Be True    0.9 <= ${t_pump} - ${t_stop} < 1.2    the pump went off at ${t_pump} s
+    # The pump counts as off once its gate has stayed low for 2.5 s (GaggiPlant.cs).
+    Should Be True    2.4 <= ${t_pump} - ${t_stop} < 2.7    the pump went off at ${t_pump} s
 
-    # The controller tells the module once the link is back, and nothing comes on again.
-    Wait For Log Entry    j1 module: controller error 5 (ping timeout)    timeout=5
+    # Nothing comes on again.
     Should Not Be In Log    plant: heater on    timeout=10    pauseEmulation=true
     # The first summary after the stop still covers the seconds before it; the next one is all after.
     Wait For Log Entry    plant: boiler    timeout=5

@@ -266,7 +266,7 @@ Stages 4 and 5 are provisional. Stage 3 rewrites them from what it finds.
   - **Outputs:** heater SSR1 (PA15), pump gate (PA1), valve (PC13) and alt relay SSR2 (PA8), all active high
     (`GaggiuinoV3Outputs.h`), go into the plant, which logs each change with the virtual time. PSM switches the pump's
     gate at every second zero-cross, so the pump is logged as on, and as off with its duty once the gate has stayed low
-    for 1 s.
+    for 2.5 s (at 1 % PSM leaves it low for 1.98 s between pulses).
   - **Boiler:** first order: 1360 W heater, about 920 J/K (the 1.48 C/s rise of L-167), 0.8 K/W to the room (about 7 %
     output to hold, L-167), cooled by the water drawn through the valve. It sets the MAX31855 model's temperature, which
     is now reachable as `gpioPortA.max31855` (registered on port A instead of `@ none`).
@@ -287,7 +287,7 @@ Stages 4 and 5 are provisional. Stage 3 rewrites them from what it finds.
   - **`plant.robot`:** the count is 99 to 101 Hz; with a 93 C setpoint the boiler reaches 92.5 C 65 s after the heater comes on, peaks at
     95.6 C (+2.6 C) and holds within 1 C under and 3 C over for a minute, the heater at 4 % at the end, and the controller's
     reports over J1 follow the plant; with the heater on, the valve open and the pump at half power, the outputs stay on
-    for 20 s after the stand-in stops pinging and go off with the link-loss stop 21.04 s after the last command (heater and valve in the same millisecond as the stop's log line, the pump's gate at once, logged off 1 s later), and the controller reports
+    for 20 s after the stand-in stops pinging and go off with the link-loss stop 21.04 s after the last command (heater and valve in the same millisecond as the stop's log line, the pump's gate at once, logged off 2.5 s later), and the controller reports
     error 5 once the link is back. `bash scripts/sim.sh stm32 test` passed in full on master `c01290b` (21 min on a busy PC) and twice in a row on master `b1cea61` after the rebase (7 min each); `plant.robot` passed again after master `0f1e5a9` was merged in and the review's fixes (no heating without mains, a settable pressure), and all 8 suites, 29 tests with T-61's `fault_traps.robot`, passed after master `ece3c3b` (T-61's fault traps) was merged in.
   - Not modelled: a lag between element, water and thermocouple (the machine has about 9 s, L-167), the water tank,
     steam, a puck that changes during a shot, the scale; the stand-in has no Wi-Fi, web UI, profiles or brew process.
