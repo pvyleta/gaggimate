@@ -8,6 +8,10 @@ void ButtonHandler::setConfig(const Config &cfg) {
 void ButtonHandler::onRawState(uint8_t index, bool pressed, unsigned long now) {
     if (index >= BUTTON_COUNT)
         return;
+#ifdef GM_SWITCH_RESYNC
+    if (resyncReport(index, pressed, now))
+        return;
+#endif
     std::vector<Pending> events;
     {
         std::lock_guard<std::mutex> guard(mutex);
@@ -94,6 +98,32 @@ void ButtonHandler::release(uint8_t index, std::vector<Pending> &out) {
         out.push_back({index, Event::CLICK});
     }
 }
+
+#ifdef GM_SWITCH_RESYNC
+void ButtonHandler::onLinkUp(unsigned long now) {
+    std::lock_guard<std::mutex> guard(mutex);
+    resync.linkUp(now);
+}
+
+// True if the report is no edge (T-69, SwitchResync.h). A switch found on counts as pressed from then on, so that turning it
+// off is an ordinary release: it ends what a release ends (Steam, a brew) and clears the "steam switch on" warning.
+bool ButtonHandler::resyncReport(uint8_t index, bool pressed, unsigned long now) {
+    {
+        std::lock_guard<std::mutex> guard(mutex);
+        switch (resync.classify(index, pressed, !config.momentary, now)) {
+        case SwitchResync::Verdict::EDGE:
+            return false;
+        case SwitchResync::Verdict::IGNORE:
+            return true;
+        case SwitchResync::Verdict::FOUND_ON:
+            state[index].logical = true;
+            break;
+        }
+    }
+    emit({{index, Event::FOUND_ON}});
+    return true;
+}
+#endif
 
 void ButtonHandler::emit(const std::vector<Pending> &events) {
     if (!callback)

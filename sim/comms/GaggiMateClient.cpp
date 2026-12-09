@@ -1,5 +1,12 @@
 #include "GaggiMateClient.h"
 
+#include <cstdio>
+#include <sys/stat.h>
+
+namespace {
+const char *const SWITCH_FILE = "sim_data/switches"; // "<brew> <steam>", 1 = on
+}
+
 GaggiMateClient::GaggiMateClient() {
     // Forward the mock's telemetry to whatever the firmware registered.
     _mock.onSensor = [this](float t, float t2, float p, float pf, float mf, float pr, float pp, float hp, float wp) {
@@ -14,6 +21,59 @@ GaggiMateClient::GaggiMateClient() {
         if (_tofCb)
             _tofCb(d);
     };
+    if (FILE *f = std::fopen(SWITCH_FILE, "r")) {
+        int brew = 0;
+        int steam = 0;
+        if (std::fscanf(f, "%d %d", &brew, &steam) == 2) {
+            _switch[0] = brew != 0;
+            _switch[1] = steam != 0;
+        }
+        std::fclose(f);
+    }
+}
+
+void GaggiMateClient::setSwitch(uint8_t index, bool on) {
+    if (index >= SWITCH_COUNT || _switch[index] == on)
+        return;
+    _switch[index] = on;
+    _switchChanged[index] = true;
+    saveSwitches();
+}
+
+void GaggiMateClient::saveSwitches() const {
+    ::mkdir("sim_data", 0755);
+    if (FILE *f = std::fopen(SWITCH_FILE, "w")) {
+        std::fprintf(f, "%d %d\n", _switch[0] ? 1 : 0, _switch[1] ? 1 : 0);
+        std::fclose(f);
+    }
+}
+
+void GaggiMateClient::simulateControllerRestart(uint32_t downMs) {
+    _restartPending = true; // applied in loop(), outside the web server's request handling
+    _restartDownMs = downMs;
+}
+
+// The controller sends a switch's state only when it changes, and once after each of its starts. A change while the
+// controller starts up is in that first report.
+void GaggiMateClient::loopSwitches() {
+    if (!_connected || !_buttonCb)
+        return;
+    if (_switchReportDue) {
+        if ((int32_t)(millis() - _switchReportAt) < 0)
+            return;
+        _switchReportDue = false;
+        for (uint8_t i = 0; i < SWITCH_COUNT; i++) {
+            _switchChanged[i] = false;
+            _buttonCb(i, _switch[i]);
+        }
+        return;
+    }
+    for (uint8_t i = 0; i < SWITCH_COUNT; i++) {
+        if (_switchChanged[i]) {
+            _switchChanged[i] = false;
+            _buttonCb(i, _switch[i]);
+        }
+    }
 }
 
 void GaggiMateClient::init(const String &) { _initialized = true; }
@@ -27,6 +87,20 @@ bool GaggiMateClient::connectToServer() {
 }
 
 void GaggiMateClient::loop() {
+    if (_restartPending) {
+        _restartPending = false;
+        _down = true;
+        _downUntil = millis() + _restartDownMs;
+        _pendingConnect = false;
+        _switchReportDue = false;
+        if (_connected) {
+            _connected = false;
+            if (_connCb)
+                _connCb(false);
+        }
+    }
+    if (_down && (int32_t)(millis() - _downUntil) >= 0)
+        _down = false;
     if (_pendingConnect) {
         _pendingConnect = false;
         if (_connCb)
@@ -34,7 +108,10 @@ void GaggiMateClient::loop() {
         if (_systemInfoCb)
             _systemInfoCb("GaggiMate Sim", "sim-3.0", gm_proto::PROTOCOL_VERSION, true, true, true, true, false, {});
         _mock.begin();
+        _switchReportDue = true;
+        _switchReportAt = millis() + SWITCH_REPORT_DELAY_MS;
     }
+    loopSwitches();
     if (_autotunePending && (int32_t)(millis() - _autotuneDueMs) >= 0) {
         _autotunePending = false;
         if (_autotuneResultCb)

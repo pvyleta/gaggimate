@@ -76,7 +76,7 @@ class GaggiMateClient {
     void init(const String &deviceName);
     void loop();
 
-    bool isReadyForConnection() const { return _initialized; }
+    bool isReadyForConnection() const { return _initialized && !_down; }
     bool connectToServer();
     bool isConnected() const { return _connected; }
     void disconnect() { _connected = false; }
@@ -140,9 +140,16 @@ class GaggiMateClient {
     void onButtonState(ButtonCallback cb) { _buttonCb = std::move(cb); }
     // Sim only: inject a physical button edge as if the controller board reported it.
     void simulateButton(uint8_t index, bool pressed) {
+        if (index < SWITCH_COUNT)
+            _switch[index] = pressed;
         if (_buttonCb)
             _buttonCb(index, pressed);
     }
+    // Sim only (T-69): the brew (0) or steam (1) rocker set to `on`, reported from loop() while the link is up. Kept in
+    // sim_data/switches, so that a rocker left on is still on at the simulator's next start, as on the machine.
+    void setSwitch(uint8_t index, bool on);
+    // Sim only (T-69): the controller restarts. The link drops at the next loop() and comes back after `downMs`.
+    void simulateControllerRestart(uint32_t downMs);
     void onAutotuneResult(AutotuneResultCallback cb) { _autotuneResultCb = std::move(cb); }
     void onVolumetricMeasurement(VolumetricCallback cb) { _volumetricCb = std::move(cb); }
     void onScaleMeasurement(ScaleCallback cb) { _scaleCb = std::move(cb); }
@@ -153,7 +160,23 @@ class GaggiMateClient {
     void onError(ErrorCallback cb) { _errorCb = std::move(cb); }
 
   private:
+    // After each link-up the mock reports both rockers, as the controller's DigitalInput reports its first read once the
+    // pump's 1 s start-up count is done (L-157).
+    static constexpr uint8_t SWITCH_COUNT = 2;
+    static constexpr uint32_t SWITCH_REPORT_DELAY_MS = 1200;
+
+    void loopSwitches();
+    void saveSwitches() const;
+
     MockController _mock;
+    bool _switch[SWITCH_COUNT] = {};
+    bool _switchChanged[SWITCH_COUNT] = {};
+    bool _switchReportDue = false;
+    uint32_t _switchReportAt = 0;
+    bool _restartPending = false;
+    uint32_t _restartDownMs = 0;
+    bool _down = false;
+    uint32_t _downUntil = 0;
 
     bool _initialized = false;
     bool _connected = false;
