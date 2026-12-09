@@ -193,7 +193,7 @@ for one only for what the PC cannot reach (SQ-07).
   and runs the Robot tests in `sim-stm32/tests/` against them in Renode (sim-stm32/README.md): boot, updates over J1,
   reset flags, DMA, clocks, fault traps and the safety stops. Name a `.robot` file to run only that one; `--jobs N`
   runs N files at once. CI's `stm32-sim` job runs all of them whenever a controller-side path changes, in two shards
-  on two runners (`scripts/ci/shard_robot.py`), in about 9 minutes, and `ci-gate` fails with it. On the owner's PC `--jobs 8` runs all of them in about 9 minutes. Run the suite
+  on two runners (`scripts/ci/shard_robot.py`), in 9 to 11 minutes, and `ci-gate` fails with it. On the owner's PC `--jobs 8` runs all of them in about 9 minutes. Run the suite
   you touch on the PC before you push.
 - **A sim run is enough** for a change to the display firmware's logic or the web UI that the sim builds and that
   touches nothing in the next item. Report it as "sim-tested" and do not ask for a machine test.
