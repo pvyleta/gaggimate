@@ -986,7 +986,7 @@ and SWD reads show the four outputs low. Since then the BlackPill runs bootloade
   environment it leaves the image on trial instead. It also replaces the upload's `program` command: write `slot.bin` at the
   slot's address, verify it, erase the other slot's first sector (6 for A, 1 for B), reset. It refuses any upload protocol
   but the ST-Link, because another one would write the image over the bootloader.
-- `fork/stm32/src/stm32_image_info.cpp` holds the image info block `gm_image_info`, which carries the version stamp, and
+- `src/controller/stm32_image_info.cpp` holds the image info block `gm_image_info`, which carries the version stamp, and
   `fork/stm32/lib/runtime/src/gm_slots.cpp` holds `gm_slots_poll()`, which the loop task calls after each pass. At the first pass it logs one line, for example
   `slot A: image v0.0.0-g..., seq 1, on trial, 1 boots on trial (0 failed), bootloader v1` (`v0` means no bootloader was
   found). After 60 s, the first time `GaggiMateController::slotConfirmReady()` is true, it writes the confirmed word and logs

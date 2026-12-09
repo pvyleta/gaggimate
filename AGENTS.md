@@ -38,7 +38,7 @@ The code map in CONTRIBUTING.md describes upstream's layout and is still accurat
   task watchdog, fault traps, diagnostics, post-mortem, logs and slots, and `boot` the slot and update logic that the
   bootloader, the controller and the host tests share. Keep them outside `lib/`: the shim's `freertos/*.h` headers would
   shadow ESP-IDF's in every ESP32 env.
-- `src/controller/main.cpp` and `fork/stm32/src/stm32_image_info.cpp`: the STM32 start-up and the slot builds' version
+- `src/controller/main.cpp` and `src/controller/stm32_image_info.cpp`: the STM32 start-up and the slot builds' version
   stamp.
 - `fork/scripts/build/stm32_sources.py` selects the sources for the STM32 build.
 - `lib/GaggiMateController/src/ControllerConfig.h` (`GAGGIUINO_V3_STM32`) and `GaggiuinoV3Check.cpp` hold the board

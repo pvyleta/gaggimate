@@ -79,7 +79,7 @@ class RulesTest(unittest.TestCase):
             ("fork/stm32/lib/runtime/src/gm_failsafe.cpp", "Fail-safe"),
             ("fork/stm32/lib/runtime/src/gm_failsafe.h", "Fail-safe"),
             ("fork/stm32/lib/runtime/src/gm_task_watchdog.cpp", "Task watchdog"),
-            ("fork/stm32/src/stm32_image_info.cpp", "Controller slots"),
+            ("src/controller/stm32_image_info.cpp", "Controller slots"),
             ("lib/GaggiMateController/src/peripherals/Heater.cpp", "Heater and sensor tasks"),
             ("lib/GaggiMateController/src/GaggiMateController.cpp", "Link-loss stop and update gate"),
             ("src/controller/main.cpp", "Link-loss stop and update gate"),

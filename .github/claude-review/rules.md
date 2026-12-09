@@ -142,7 +142,7 @@ runs; a change to the frozen link format the module relies on; an unchecked leng
 ### Controller slots
 
 Paths: `fork/stm32/lib/**/gm_slots*`, `fork/stm32/lib/**/gm_boot_*`, `fork/stm32/lib/**/gm_md5.h`,
-`fork/stm32/src/stm32_image_info.cpp`, `fork/scripts/build/gm_slot_header.py`, `fork/scripts/build/stm32_slot_image.py`,
+`src/controller/stm32_image_info.cpp`, `fork/scripts/build/gm_slot_header.py`, `fork/scripts/build/stm32_slot_image.py`,
 `src/display/core/ControllerSlots.{cpp,h}`, `src/display/core/StartupModeHold.h`
 
 This is the two-slot update of the controller. Blocking: the running or last confirmed slot can be erased or marked

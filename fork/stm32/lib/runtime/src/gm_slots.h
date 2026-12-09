@@ -11,7 +11,7 @@ struct ImageInfo; // gm_slots_logic.h
 
 // The image info block (fork/docs/STM32-PORT.md 13.3), 16 B aligned, found by the bootloader and gm_slot_header.py by its
 // magic. It carries the build's version stamp, which only the application's sources can see, so the application defines it
-// (fork/stm32/src/stm32_image_info.cpp). gm_slots_poll() reads it, which keeps --gc-sections from dropping it.
+// (src/controller/stm32_image_info.cpp). gm_slots_poll() reads it, which keeps --gc-sections from dropping it.
 extern "C" const gm_slots::ImageInfo gm_image_info;
 
 // Called by the loop task after each controller.loop(). `ready` is GaggiMateController::slotConfirmReady(): idle, no error and
