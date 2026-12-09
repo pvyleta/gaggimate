@@ -12,8 +12,9 @@ machine profile is `gaggia-classic`, upstream's revision 1) and from the bench t
   The wand is very hot, and the first jets spit.
   - In GaggiMate's Water mode (`PumpProcess`) the pump runs at 100 % for up to 120 s with the brew valve closed. The steam
     knob is the only way out. **A pump pressure of 10 to 11 bar in Water mode means the knob is shut** (BENCH 2026-12-09:
-    8 s at 10.4 to 11.4 bar, nothing flowed). It is harmless, the over-pressure valve relieves it, but it proves nothing
-    about hot water.
+    8 s at 10.4 to 11.4 bar, nothing flowed, no ill effect seen). That the over-pressure valve is what holds it there is
+    DERIVED from the flat pressure, not seen, and a longer run against a shut knob is untested. So open the knob before the
+    pump runs, and never let the 120 s run out against a shut one: stop the process (`req:process:deactivate`) instead.
   - Hot water heats the boiler above brew temperature. Before a shot, bring it back down: flush a few times, or wait.
 - **Steam** needs the boiler at about 150 C. BENCH 2026-12-09: from a 93 C boiler, 140 C after 65 s, 154 C after another
   60 s with the target at 155 C and the knob shut; heater output fell from 64 % to 39 % as it got there. To draw steam:
