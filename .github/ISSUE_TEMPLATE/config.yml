@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: GaggiMate itself
+    url: https://github.com/jniebuhr/gaggimate/issues
+    about: Bugs and ideas for GaggiMate on its own hardware belong upstream, not in this fork.

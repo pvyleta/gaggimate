@@ -4,8 +4,8 @@ How to get from "firmware builds" to "the espresso machine runs GaggiMate on the
 already has". Evidence lives in [LEDGER.md](LEDGER.md) (IDs like L-135, R-16 are its files in `docs/fork/ledger/`),
 the controller build in [STM32-PORT.md](STM32-PORT.md), current state and next actions in
 [HANDOVER.md](HANDOVER.md). The work is cut into one-session agent tasks in
-[TASKS.md](TASKS.md) (the cards are in `docs/fork/tasks/`); the task IDs (T-NN) are given with each phase below. Ideas set aside
-are in [SHELVED.md](SHELVED.md).
+[GitHub Issues](ISSUES.md); the old task IDs (T-NN) given with each phase below are in the issues' titles. Ideas set aside
+are issues labelled `shelved`.
 
 As of 2026-12-07. Both boards run GaggiMate on the owner's machine, which has also run on mains (L-159). The staged mains tests remain deferred, and the T-27 autotune fix is built but still needs its on-machine check.
 
@@ -28,7 +28,7 @@ Not fitted on this machine, and not needed: a hardware scale, a ToF sensor, an L
 out of scope: record it as a blocker in the ledger instead of doing it.
 
 **Non-goals.** A touch display, any ESP32 board in the BlackPill socket, changes to the
-board, upstreaming (SHELVED.md). Running Gaggiuino and GaggiMate side by side: the two
+board, upstreaming (issues labelled `shelved`). Running Gaggiuino and GaggiMate side by side: the two
 firmwares do not talk to each other (L-134), so both boards change together.
 
 ## 2. Target architecture
@@ -210,7 +210,7 @@ first run. Phase 2's owed safety code must be in.
 2. [ ] O: Power on. Heater reaches the target and holds it; pump and valve stay off.
 3. [x] O: With the boiler below 50 C, run PID Autotune (T-27): about 6 s of heater-off baseline, then full power, no
    `task-stall` reset, and either valid saved gains or the explicit autotune-failed UI. First run the no-mains output and
-   watchdog check in TASKS T-27 after flashing. (2026-12-07, L-167: from 28.8 C, full power after the flat cycles, no reset,
+   watchdog check in T-27 (#119) after flashing. (2026-12-07, L-167: from 28.8 C, full power after the flat cycles, no reset,
    gains saved; the owner skipped the no-mains check.)
 4. [ ] O: Brew with no coffee, short. The valve opens, pressure follows the profile, the pump
    does not chop badly. Tune the last PSM argument if needed (L-122, R-04).

@@ -1,6 +1,7 @@
 # Ledger entries
 
-One file per fact (`L-`), risk (`R-`), decision (`D-`) or question (`Q-`), named by its ID. How to read them, the status
+One file per fact (`L-`), risk (`R-`) or decision (`D-`), named by its ID. The questions (`Q-`) moved to GitHub Issues
+([ISSUES.md](../ISSUES.md)). How to read them, the status
 words and the sections are in [LEDGER.md](../LEDGER.md). List them with:
 
 ```bash
@@ -11,9 +12,9 @@ python scripts/docs/index.py ledger --section 6     # the facts of LEDGER.md sec
 
 ## A new entry
 
-Number it within the card you work on: the first fact card T-74 adds is `L-T74-1`, the next `L-T74-2`, its first decision
-`D-T74-1`. The file is `docs/fork/ledger/<ID>.md` and starts with a heading that is the ID. A session without a card adds one to
-[docs/fork/tasks/](../tasks/README.md) first. Change an existing entry in its own file.
+**None for now.** The ledger is being split into decision records and reference docs
+([#207](https://github.com/pvyleta/gaggimate/issues/207)); until then a new fact or decision goes in the closing comment
+of the issue you work on. Change an existing entry in its own file. The format below is how the existing entries read.
 
 A fact:
 

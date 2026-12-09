@@ -18,8 +18,8 @@ Since stage 4d the tests break the machine on purpose and watch the controller's
 open circuit, a heater relay welded shut, a fault and a stalled task, each with the outputs on (`tests/safety.robot`).
 Which suite covers which safety path, and what stays with the machine: [Safety paths](#safety-paths).
 
-Background and limits: [docs/fork/side-quests/SQ-07-simulate-the-machine.md](../docs/fork/side-quests/SQ-07-simulate-the-machine.md) (stage
-4) and the stage 3 report, [docs/fork/side-quests/SQ-07/stage-3-feasibility.md](../docs/fork/side-quests/SQ-07/stage-3-feasibility.md).
+Background and limits: [SQ-07](https://github.com/pvyleta/gaggimate/issues/92) (stage
+4) and the stage 3 report, [stage-3-feasibility.md](https://github.com/pvyleta/gaggimate/blob/40fc377f7213b1092cad35db7244a0f84b726ee1/docs/fork/side-quests/SQ-07/stage-3-feasibility.md).
 "Sim-tested" is never "verified on the machine" (AGENTS.md, hard rule 7).
 
 ## Run it
@@ -140,7 +140,7 @@ The module stand-in, `tests/module.py` (IronPython, `include @sim-stm32/tests/mo
 on Renode's clock: the keepalive handshake, frame ids and ACKs with one frame in flight, a ping every 2 s, the gains and
 outputs' state at link up and again as the module re-sends them. It is built from `lib/NanoPbComm` (`UartFraming.h`,
 `UartTransport.cpp`, `Endpoint.cpp`, `proto/gaggimate.proto`), the display's `Controller.cpp` and, for the controller's
-log, `uart/UartLog.h` and the display's `ControllerLog.cpp`. Stage 5, shelved (TASKS T-75), would put the module's own
+log, `uart/UartLog.h` and the display's `ControllerLog.cpp`. Stage 5, shelved (T-75 (#167)), would put the module's own
 code in its place.
 
 ```

@@ -2,9 +2,9 @@
 
 Evidence, decisions and open risks for running GaggiMate on the owner's existing Gaggiuino
 hardware without hardware or cable changes. Companion files: [PLAN.md](PLAN.md) (what to
-do), [HANDOVER.md](HANDOVER.md) (where things stand), [TASKS.md](TASKS.md) (one card per agent
+do), [HANDOVER.md](HANDOVER.md) (where things stand), [GitHub Issues](ISSUES.md) (the work, one issue per agent
 session), [STM32-PORT.md](STM32-PORT.md) (the controller build for the BlackPill),
-[SHELVED.md](SHELVED.md) (ideas set aside).
+and the issues labelled `shelved` (ideas set aside).
 
 As of 2026-12-07. Branch `master` (until 2026-12-07 `stm32-blackpill-spike`, D-13). Hardware results and remaining bench checks are marked on the individual entries.
 
@@ -36,7 +36,7 @@ Source paths are `repo:path@sha7`. Pinned commits are in the next section.
 IDs are stable. On 2026-12-06 the entries that only served shelved ideas were removed: L-105,
 L-111, L-113, the Pro Rev 1.1 pin table, L-130, L-131, L-133, L-200 to L-209, the ESP32
 adapter pin map, R-01, R-06, R-11 to R-14, D-02 to D-05, D-09, Q-03, Q-04, Q-07 and Q-08.
-They are on the branches named in SHELVED.md.
+They are on the branches named in the issues labelled `shelved`.
 
 ## 1. Sources
 
@@ -181,7 +181,7 @@ Decisions: `docs/fork/ledger/D-*.md` (`python scripts/docs/index.py ledger --kin
 
 ## 11. Open questions
 
-Questions: `docs/fork/ledger/Q-*.md` (`python scripts/docs/index.py ledger --kind Q`).
+The questions moved to GitHub Issues on 2026-12-09, labelled `question` ([ISSUES.md](ISSUES.md)).
 
 ## 12. Negative results and dead ends
 
