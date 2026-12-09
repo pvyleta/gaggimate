@@ -2,8 +2,9 @@
 // on three GPIOs (Gaggiuino V3: PA6 = CS, PA5 = SCK, PB4 = MISO; RobTillaart MAX31855 library: CS low, then 32 times
 // "SCK low, read MISO, SCK high"). Renode compiles this file at load time (`include @GaggiMax31855.cs`).
 //
-// Inputs: 0 = CS, 1 = SCK. Output: MISO. The temperatures are properties, settable from the monitor or a Python script:
-//   max31855 Temperature 93.5
+// Inputs: 0 = CS, 1 = SCK. Output: MISO. The temperatures and the fault are properties, settable from the monitor or a
+// Python script (the plant, GaggiPlant.cs, sets Temperature from its boiler every 10 ms: set its BoilerC instead):
+//   gpioPortA.max31855 Fault 1
 // Frame layout (MAX31855 datasheet): D31-18 thermocouple, signed, 0.25 C; D16 fault; D15-4 cold junction, signed, 0.0625 C;
 // D2 short to VCC, D1 short to GND, D0 open circuit. D17 and D3 are reserved, always 0.
 using System;

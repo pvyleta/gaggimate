@@ -256,6 +256,42 @@ Stages 4 and 5 are provisional. Stage 3 rewrites them from what it finds.
   - Offered upstream, not sent (the owner decides): the stock flash controller's sector-table fix and the DMA's circular
     mode, as patches against renode-infrastructure `137582ff` with issue texts in `sim-stm32/upstream/`.
 
+- **Result 4c (2026-12-08, done, L-193):** BENCH on the PC, no machine, no firmware change. The machine around the board
+  is a plant model and the module is a stand-in on J1; `bash scripts/sim.sh stm32 test` runs seven suites, 22 tests.
+  - **Zero-cross:** the plant (`sim-stm32/models/GaggiPlant.cs`, `gpioPortA.plant`) pulls PA0 low for 1 ms at each
+    zero-cross of 50 Hz mains. 4b's open question is closed: PA0 still reaches EXTI0, since a later platform entry for a
+    pin adds destinations rather than replacing the earlier ones (DERIVED from the count). The controller's start-up count
+    reports `Detected ZC frequency: 100Hz` and divides down to 50 Hz, as on the machine at a power-on on mains (L-180).
+    `MainsHz 0` is a machine without mains.
+  - **Outputs:** heater SSR1 (PA15), pump gate (PA1), valve (PC13) and alt relay SSR2 (PA8), all active high
+    (`GaggiuinoV3Outputs.h`), go into the plant, which logs each change with the virtual time. PSM switches the pump's
+    gate at every second zero-cross, so the pump is logged as on, and as off with its duty once the gate has stayed low
+    for 2.5 s (at 1 % PSM leaves it low for 1.98 s between pulses).
+  - **Boiler:** first order: 1360 W heater, about 920 J/K (the 1.48 C/s rise of L-167), 0.8 K/W to the room (about 7 %
+    output to hold, L-167), cooled by the water drawn through the valve. It sets the MAX31855 model's temperature, which
+    is now reachable as `gpioPortA.max31855` (registered on port A instead of `@ none`).
+  - **Pressure:** a vibration pump whose flow falls with pressure (the owner's 10.2 and 5.5 ml/s at 1 and 9 bar), a puck
+    (2 ml/s at 9 bar) behind the valve, a 12 bar over-pressure valve and 1 ml/bar of compliance; it sets the transducer's
+    0.5 to 4.5 V on the ADS1015 model's AIN0. The constants sit in one commented block at the top of the model.
+  - **The module:** `sim-stm32/tests/module.py` runs inside Renode on its virtual clock: keepalives and the link
+    handshake, frame ids and ACKs with one frame in flight, a ping every 2 s, the display's default gains and the outputs'
+    state at link up, sent again as the display's `Controller.cpp` does. `run.sh --heat SETPOINT` (and `sim.sh stm32 run
+    --heat`) starts it; monitor commands set the setpoint, pump, valve and stop the pings.
+  - **Found:** the controller's J1 link comes up at 5.3 s, but it registers its command handlers only at "Initialization
+    done", 6.39 s, after the pump's one-second zero-cross count; the gains and setpoint sent at link up are dropped
+    without a word. The display covers it by sending its configuration again every second for 8 s and its whole state
+    after 5 s, so the stand-in does the same, and the heater comes on at 10.3 s. On the machine this costs nothing while
+    the display keeps re-sending (DERIVED). And a C# model that does not compile, or any script error, makes Renode wait
+    silently until the time limit (`sim-stm32/README.md`, known gaps; T-64). After the link-loss stop the controller
+    keeps reporting `heater 100 %` to the module while the pin is off: it reports the last PID output (T-65).
+  - **`plant.robot`:** the count is 99 to 101 Hz; with a 93 C setpoint the boiler reaches 92.5 C 65 s after the heater comes on, peaks at
+    95.6 C (+2.6 C) and holds within 1 C under and 3 C over for a minute, the heater at 4 % at the end, and the controller's
+    reports over J1 follow the plant; with the heater on, the valve open and the pump at half power, the outputs stay on
+    for 20 s after the stand-in stops pinging and go off with the link-loss stop 21.04 s after the last command (heater and valve in the same millisecond as the stop's log line, the pump's gate at once, logged off 2.5 s later), and the controller reports
+    error 5 once the link is back. `bash scripts/sim.sh stm32 test` passed in full on master `c01290b` (21 min on a busy PC) and twice in a row on master `b1cea61` after the rebase (7 min each); `plant.robot` passed again after master `0f1e5a9` was merged in and the review's fixes (no heating without mains, a settable pressure), and all 8 suites, 29 tests with T-61's `fault_traps.robot`, passed after master `ece3c3b` (T-61's fault traps) was merged in.
+  - Not modelled: a lag between element, water and thermocouple (the machine has about 9 s, L-167), the water tank,
+    steam, a puck that changes during a shot, the scale; the stand-in has no Wi-Fi, web UI, profiles or brew process.
+
 ### Stage 5: The whole machine
 
 - **Needs:** stages 1 and 4. Firmware build changes, so each session gets a T-card in TASKS.md first (side-quest rule 4).
@@ -287,7 +323,8 @@ Stages 4 and 5 are provisional. Stage 3 rewrites them from what it finds.
 
 ## 6. Open questions
 
-- Q1: Where do WSL builds run from (the `/mnt/c` worktree or a Linux clone)? Answered in stage 1: `/mnt/c`.
+- Q1: Where do WSL builds run from (the `/mnt/c` worktree or a Linux clone)? Answered in stage 1: `/mnt/c`. Changed
+  by T-62: a copy on the Linux disk, synced before each build (L-192).
 - Q2: Which BlackPill simulator, if any? Answered in stage 3: Renode (option A).
 - Q3: Does the owner want stage 5 to cover the module's own update over Wi-Fi (SQ-05) once that exists? Owner.
 
@@ -306,3 +343,6 @@ Stages 4 and 5 are provisional. Stage 3 rewrites them from what it finds.
 - 2026-12-08: stage 4b done in its own session (L-181). Models of the F411's flash interface, RCC (reset flags and
   clocks), watchdog and DMA replace Renode's stock ones, and five Robot suites drive the real bootloader, including a whole
   install over J1. The Renode fixes wait in `sim-stm32/upstream/` for the owner. Next: 4c, the plant.
+- 2026-12-08: stage 4c done in its own session (L-193). A plant model gives the simulated BlackPill the zero-cross, its
+  four outputs, a boiler and a pump circuit, and a stand-in for the module on J1 makes the real controller heat the
+  boiler to its setpoint and hold it (`bash scripts/sim.sh stm32 run --heat 93`). Next: 4d, the safety scenarios.

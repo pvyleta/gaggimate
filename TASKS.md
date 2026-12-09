@@ -70,7 +70,7 @@ As of 2026-12-07.
 | T-25 | Controller log and console over Wi-Fi (SQ-03 stage 1) | agent | none | done; run on the machine 2026-12-07 (SQ-03 stage 2, L-167) |
 | T-26 | Autofill autotune heater wattage from machine profiles | agent | none | done |
 | T-27 | Keep PID autotune alive under the STM32 task watchdog | agent, owner at the machine for verification | T-05 | done; verified on mains 2026-12-07 (L-167) |
-| T-28 | A machine-profile reload must not undo autotuned PID gains | agent | T-26 | proposed |
+| T-28 | A machine-profile reload must not undo autotuned PID gains | agent | T-26 | done; not on the module yet |
 | T-30 | Bootloader and slot builds (SQ-02 stage 1) | agent, owner at the machine for flashing | SQ-02 stage 0 | done (2026-12-07; bench passed off mains, L-168) |
 | T-31 | Receiver and module side of the update (SQ-02 stage 2) | agent | T-30 | done (2026-12-08; built and host-tested, not flashed, L-169) |
 | T-32 | Bench the update through the module (SQ-02 stage 3) | agent, owner at the machine | T-31 | done (2026-12-08; benched off mains, both boards at `8edc163`, L-171) |
@@ -103,7 +103,8 @@ As of 2026-12-07.
 | T-59 | Keep the PC's ccache hook in the repo, with a set-up script | agent | none | proposed (2026-12-08) |
 | T-60 | Test builds as pre-releases, installed by agents over Wi-Fi; no nightly (D-19) | agent | T-34 | open (2026-12-08): code in its pull request; first install on the machine pending |
 | T-61 | Turn silent memory and arithmetic errors into faults: MPU guards, division trap, own fault vectors | agent, owner at the machine for the bench | T-15 | built, host-tested and sim-tested (2026-12-08, L-186); bench steps open |
-| T-62 | Build the display simulator from a copy of the sources inside WSL | agent | none | proposed (2026-12-08) |
+| T-62 | Build the display simulator from a copy of the sources inside WSL | agent | none | done |
+| T-63 | `sim.sh shot` says it saved a file it did not write | agent | none | proposed (2026-12-08, T-62) |
 | T-66 | A new worktree's second firmware build on Windows compiles everything again | agent | none | proposed (2026-12-09) |
 | T-70 | The bootloader's `INFO` reports a rejection in the boot that wrote it | agent | none | proposed (2026-12-09, T-58) |
 
@@ -643,6 +644,8 @@ request: it is an improvement beyond the drop-in swap. Its stages that change fi
   LEDGER L-162.
 - **Bench (2026-12-07):** on the module at `86e934a`, the 1360 W reached the autotune. The revision bump makes the UI ask
   for a reload that would undo autotuned gains: proposed as T-28. LEDGER L-167.
+- **Changed by T-28 (2026-12-09):** the two Gaggia Classic profiles are back at revision 1 without `heaterWattage`
+  (1360 W is the default anyway). The field stays supported for other profiles. LEDGER L-191.
 
 ### T-27 Keep PID autotune alive under the STM32 task watchdog
 
@@ -677,7 +680,7 @@ request: it is an improvement beyond the drop-in swap. Its stages that change fi
   The following heat-up to 93 C overshot by 3.0 C and was still 1.75 C over 3 minutes later; whether these gains beat
   the profile's is not settled. LEDGER L-167.
 
-### T-28 A machine-profile reload must not undo autotuned PID gains (proposed)
+### T-28 A machine-profile reload must not undo autotuned PID gains
 
 - **Found 2026-12-07 (L-167):** T-26 moved both Gaggia Classic profiles to revision 2, so a module that saved the
   revision 1 reference now shows "Profile has been updated - please reload". The reload (`selectProfile()` →
@@ -690,6 +693,13 @@ request: it is an improvement beyond the drop-in swap. Its stages that change fi
   Either way, add a web test.
 - **Done when:** a saved revision 1 Gaggia Classic reference with tuned gains either shows no reload prompt, or a reload
   keeps the tuned gains; web tests, lint and `npm run build` pass; `scripts/build_webui.sh` and the module are rebuilt.
+- **Result (2026-12-09):** done, merged as `579e292` (pull request 31). The owner chose to remove the false prompt and to
+  protect against a stale settings page. Both Gaggia Classic profiles are upstream's files again (revision 1, no
+  `heaterWattage`), so a saved revision 1 reference shows no prompt; the first option above would not have done it alone,
+  because the revision is part of the hash. A settings save sends `pid` only when the user set it, and an open page takes
+  an autotune result. 41 web tests pass; checked in the simulator and against a mock settings API. **Not on the module
+  yet:** until it runs a build with this, the false prompt is still there. A reload or restore of the profile still writes
+  its gains over the tuned ones, before and after. LEDGER L-191.
 
 ### T-30 Bootloader and slot builds (SQ-02 stage 1)
 
@@ -1292,8 +1302,8 @@ T-39 builds, not through the local ff-only merge.
 
 - **Model:** Opus. **Owner at the machine.** **Depends on:** T-53.
 - **Do:**
-  1. Make every CI check blocking. Refresh the whole-fork review PR and record CodeRabbit's and SonarQube Cloud's numbers
-     against T-39's baseline in SQ-06's log. Fix what is left, or record it as cards.
+  1. Make every CI check blocking. Refresh the whole-fork review PR and record the Claude review's (CodeRabbit's until
+     D-21) and SonarQube Cloud's numbers against T-39's baseline in SQ-06's log. Fix what is left, or record it as cards.
   2. Bench, with the machine unplugged at the wall. Connect the ST-Link and the module's USB-C to the PC, and keep J1
      connected.
      - Flash the bootloader over the ST-Link with `-e stm32-bootloader -t upload`, and the controller through the module.
@@ -1539,7 +1549,7 @@ T-39 builds, not through the local ff-only merge.
   4. **Under load, later.** The first brew and steam with this build, on mains with the PLAN section 3 set-up, with
      `remote_log.py` running: no stop, and the `stk` maxima after those paths (T-14 sizes the stacks from them).
 
-### T-62 Build the display simulator from a copy of the sources inside WSL (proposed)
+### T-62 Build the display simulator from a copy of the sources inside WSL
 
 - **Why:** `scripts/sim.sh` compiles the sources straight from the Windows disk (`/mnt/c`), which WSL reads slowly and
   warns about in a Windows notification ("Performance Tip"). Measured 2026-12-08 on the busy PC: reading the 387 C and
@@ -1549,6 +1559,49 @@ T-39 builds, not through the local ff-only merge.
   `~/.cache/gm-sim/<checkout>/` up to date before each build (`rsync`), keeping `sim_data/` in the checkout and `status`
   and `stop` working. Do not move the repository: the Windows builds and flashing need it where it is.
 - **Done when:** the timings are written down, and either the faster build is in or the card says why not.
+- **Result (2026-12-08):** done, sim-tested (L-192). `sim.sh` keeps a copy of the checkout in
+  `~/.cache/gm-sim/<checkout>/tree/` and brings it up to date with `rsync --delete` before every display-sim build;
+  `sim_data/`, `status`, `stop`, `wait` and `shot` work as before, since the simulator still runs in the checkout. A
+  build with no change took 4.9 s instead of 8.4 s, one changed file 5.7 s instead of 9.7 s, and a clean build 23-29 s
+  instead of 27-35 s (medians, copying included). The PC was never idle that evening (load 2 to 14 on 16 threads), so
+  the runs alternated between the two ways. Compiler messages name the checkout's files, not the copy's.
+
+### T-63 `sim.sh shot` says it saved a file it did not write (proposed)
+
+- **Why:** found in T-62. `bash scripts/sim.sh shot /c/Users/.../x.png` from Git Bash printed "screenshot saved" after
+  Python failed with `FileNotFoundError`: WSL has no `/c/...` path, and the `&&` list that converts the image does not
+  stop the script under `set -e`. A relative path (`sim_data/x.png`) works.
+- **Do:** fail when the conversion fails, and turn a Git Bash or Windows path into a WSL one (`wslpath`) before the
+  hand-over to WSL, or say in the usage that the path is relative to the checkout.
+- **Done when:** a bad path makes `shot` exit non-zero with a clear message, and an absolute Git Bash path works or is
+  refused up front.
+
+### T-64 BlackPill sim: see every Renode that runs, and Renode's own errors (proposed)
+
+- **Why:** found 2026-12-08 in SQ-07 stage 4c (L-193). `scripts/sim.sh stm32 status` matches only the Renode that
+  `stm32 run` starts, so a `stm32 test` run (Renode under `renode-test`) or a Renode started by hand from another session
+  is not listed, and "one sim at a time" cannot be checked. And a C# model that does not compile, or any other error in
+  a Renode script, makes Renode wait without a word until the time limit: the error never reaches `renode-console.txt`
+  or the Robot output.
+- **Do:** make `stm32 status` (and the check in `stm32 run` and `stm32 test`) list every Renode process in WSL, with the
+  checkout or script it runs. Make a failed model compile or script error visible: for example, `run.sh` compiles the
+  models once through Renode's compiler from a Python file and prints its errors before it starts the machine.
+- **Done when:** a running `stm32 test` shows in `stm32 status`, and a model with a syntax error fails `stm32 run` and
+  `stm32 test` at once with the compiler's message.
+
+### T-65 The controller reports its heater at the last PID output after a stop (proposed)
+
+- **Why:** found 2026-12-08 in SQ-07 stage 4c (L-193). After the link-loss stop the plant saw the heater pin go low,
+  but the controller kept reporting `heater 100 %` to the module in every sensor message. `Heater::getDutyCycle()`
+  returns the last PID output, and `Heater::stop()` and the `setpoint <= 0` branch of `Heater::loop()` switch the pin
+  off without resetting it. The module, its web UI and the shot history then show a heater that is off as fully on.
+  Upstream code (`lib/GaggiMateController/src/peripherals/Heater.cpp`, `Heater.h`).
+- **Do:** report 0 while the heater is not autotuning and either is stopped or has no setpoint (for example, reset
+  `output` when the loop takes the off branch); keep reporting the autotune output while `autotuning` is set, which runs
+  with any setpoint. Put it behind the fork's flags or offer it upstream, per hard rule 3. Add a host test, and check it in the sim:
+  `plant.robot`'s link-loss test can then require the module to see `heater 0 %` after the stop.
+- **Done when:** the module sees 0 % within a report after the stop, the stock `controller` binary is unchanged or the
+  change is labelled, and the sim test checks it.
 
 ### T-66 A new worktree's second firmware build on Windows compiles everything again (proposed)
 
