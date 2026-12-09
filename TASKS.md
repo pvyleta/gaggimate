@@ -96,7 +96,7 @@ As of 2026-12-07.
 | T-52 | Build configuration (SQ-06 stage 4) | agent | T-50, T-51 | open |
 | T-53 | Scripts and tests (SQ-06 stage 4) | agent | T-52 | open |
 | T-54 | Strict gates, whole-fork review and the bench (SQ-06 stage 5) | agent, owner at the machine | T-53 | open |
-| T-55 | Refuse an update while a process runs, and go to standby first (SQ-05 Q4, Q6) | agent | none | proposed (2026-12-08) |
+| T-55 | Refuse an update while a process runs, and go to standby first (SQ-05 Q4, Q6) | agent | none | done (2026-12-09): host-tested and sim-tested, not on the machine (L-195) |
 | T-56 | Roll back a module image that does not come up healthy (SQ-05 Q5) | agent, owner at the machine for the bench | T-34 | proposed (2026-12-08) |
 | T-57 | Why the module restarted three times after the first on-mains start of `v1.10.0-gaggifree1` | agent, owner at the machine | none | proposed (2026-12-08, L-180) |
 | T-58 | Triage the serious findings of the first whole-fork review | agent | none | proposed (2026-12-08, T-39) |
@@ -106,6 +106,7 @@ As of 2026-12-07.
 | T-62 | Build the display simulator from a copy of the sources inside WSL | agent | none | done |
 | T-63 | `sim.sh shot` says it saved a file it did not write | agent | none | proposed (2026-12-08, T-62) |
 | T-66 | A new worktree's second firmware build on Windows compiles everything again | agent | none | proposed (2026-12-09) |
+| T-73 | Show why an update was refused, in the web app and in `gm.py` | agent | T-55 | proposed (2026-12-09, T-55) |
 
 T-01, T-02, T-04, T-09 and T-10 touch different files and can run in parallel. T-04 to T-07
 all touch the STM32 start-up code: run them one after another.
@@ -1314,7 +1315,7 @@ T-39 builds, not through the local ff-only merge.
   3. Record what now runs on the board in HANDOVER section 2 and LEDGER. Set SQ-06 to `done`.
 - **Done when:** every check passes and is recorded.
 
-### T-55 Refuse an update while a process runs, and go to standby first (proposed)
+### T-55 Refuse an update while a process runs, and go to standby first
 
 - **Why:** SQ-05 Q4 and Q6 (2026-12-08). Upstream's update starts from a WebSocket message (`handleOTAStart`,
   `src/display/plugins/WebUIPlugin.cpp:317-332`) whether or not a shot, steam or water runs. It downloads in the main loop,
@@ -1329,6 +1330,22 @@ T-39 builds, not through the local ff-only merge.
   needs new text in the web app, record that as a proposed card (side-quest rule 1 keeps web UI changes out of SQ-05).
 - **Done when:** the host tests and the three standard builds pass, with the stock envs unchanged. In the simulator or on
   the bench off mains, Update during a running process is refused, and Update when idle goes through standby first.
+- **Result (2026-12-09):** done, host-tested and sim-tested, not on the machine (L-195). Behind `GM_OTA_START_GATE`
+  (`display-headless-n16r8` and `display-sim`), `handleOTAStart()` reserves the update first (the machine then reads
+  "updating", so no process or autotune can start), then refuses it while a process or an autotune runs, or while another
+  update holds the module, with `evt:ota-refused` (`cp`, `rid`, `reason`) to every client. Otherwise it calls
+  `Controller::onOTAUpdate()`, which puts the machine in Standby, and the download runs as before. The decision is
+  `src/display/core/OtaStartGate.h` (`test_ota_start_gate`, 6 cases). The install by tag and the controller update at start
+  had their own gates already; the periodic check starts nothing. The web app does not show the refusal yet (T-73).
+- **Batch test on the machine** (with a build that has it; nothing to connect, all over Wi-Fi):
+  1. Before anything else, `python scripts/bench/gm.py update` must show `update_offered: false`. While an update is
+     offered, an accepted request below really installs it.
+  2. Start a flush in the web UI. While it runs:
+     `python scripts/bench/gm.py ws '{"tp": "req:ota-start", "cp": "display", "rid": "t55"}'`. Expected: an
+     `evt:ota-refused` event with "a shot, steam, hot water or grind is running", the flush goes on, the mode stays Brew.
+  3. Idle in Brew, the same command. Expected: no refusal, the machine goes to Standby (the boiler's target drops), the
+     state reads `updating` for a moment and then `ready`, and the module does not restart (nothing was offered).
+  4. With the next release: Update in the web UI from Brew mode puts the machine in Standby before the download.
 
 ### T-56 Roll back a module image that does not come up healthy (proposed)
 
@@ -1530,3 +1547,15 @@ T-39 builds, not through the local ff-only merge.
   image stays identical (hard rule 3), and the stock envs build as before.
 - **Done when:** a new worktree's second build of each fork env compiles only what changed, and the images are byte
   for byte the same as without the fix.
+
+### T-73 Show why an update was refused, in the web app and in `gm.py` (proposed)
+
+- **Why:** found in T-55. The module now answers an Update during a process or an autotune with `evt:ota-refused`
+  (`cp`, `rid`, `reason`; L-195), but the web app's System tab does not listen for it, so the button seems to do nothing.
+  The Android app does not show it either. `scripts/bench/gm.py update --latest` reports it as "the module refused to
+  install None: ..." because it reads the install-by-tag refusal's `tag` field.
+- **Do:** in `web/src/pages/Settings/tabs/SystemTab.jsx`, send `req:ota-start` with a `rid` and show the matching
+  refusal's `reason` next to the Update buttons (and re-enable them). In `gm.py`, name the component when the refusal has
+  no `tag`. Keep the module's event as it is. A web change is not part of SQ-05 (side-quest rule 1).
+- **Done when:** in the simulator, Update during a brew shows the reason in the web app, and `node --test`, the web lint
+  and the `gm.py` host tests pass.

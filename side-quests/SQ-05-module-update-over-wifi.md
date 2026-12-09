@@ -314,7 +314,8 @@ With option D (3.0):
 - **Safety code is untouched.** No firmware changes. The BlackPill's thermal-runaway shutoff and 20 s link-loss stop still
   apply while the module restarts.
 - **An update during a shot** restarts the module in the middle of the shot, as on upstream. Don't press Update during a
-  shot. T-55 would refuse it.
+  shot. T-55 (done 2026-12-09, L-195) refuses it and puts the machine in Standby before any other update, once the module
+  runs a build with it; until then the module on the machine does not have it.
 - **No rollback.** A release that boots but then crash-loops or never joins Wi-Fi stays installed, and recovery means USB
   (COM3), as on upstream. T-56 would roll it back by itself.
 - **Public builds.** Every release and pre-release is public, test builds included (the owner's choice).
@@ -342,9 +343,10 @@ All answered by the owner on 2026-12-08. The answers are in 3.0.
 1. Q1: Which option: A (recommended), B, or D (which reverses D-14)? C is not recommended. **D.**
 2. Q2: Where does the push password live? **No password, as upstream.**
 3. Q3: Listen on the module's own access point too? **As upstream: home Wi-Fi only.**
-4. Q4: Always switch to standby before an update? **As upstream for now. Proposed as T-55.**
+4. Q4: Always switch to standby before an update? **As upstream for now. Proposed as T-55.** Done in T-55 (2026-12-09,
+   L-195), not on the machine yet.
 5. Q5: What does a new image have to show to be kept? **As upstream for now (kept at once). Proposed as T-56.**
-6. Q6: The idle gate and standby on upstream's GitHub update path? **Part of T-55.**
+6. Q6: The idle gate and standby on upstream's GitHub update path? **Part of T-55.** Done (2026-12-09, L-195).
 7. Q7: Amend PLAN section 3 rule 4? **Yes, amended on 2026-12-08.**
 8. Q8: Windows Firewall for espota? **Does not apply to option D.**
 
@@ -368,3 +370,6 @@ All answered by the owner on 2026-12-08. The answers are in 3.0.
 - 2026-12-08 evening: stage 3's first step done on mains (L-180): the module updated the BlackPill before Brew. Then the
   module restarted three times in its first minute and stayed up after that; the cause is unknown (T-57). Still open in
   stage 3: the first update of the module itself on mains, which needs the next release, and the docs.
+- 2026-12-09: T-55 done (L-195), host-tested and sim-tested, not on the machine. Behind `GM_OTA_START_GATE`, the web UI's
+  Update is refused while a process or an autotune runs and otherwise puts the machine in Standby before the download.
+  The web app does not show the refusal yet (T-73).

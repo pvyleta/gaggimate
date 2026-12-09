@@ -34,7 +34,16 @@ class GitHubOTA {
     void checkForUpdates() {}
     bool isUpdateAvailable(bool = false) const { return false; }
     String getCurrentVersion() const { return _version; }
-    void update(bool = true, bool = true, OtaSender * = nullptr) {}
+    // Nothing is downloaded or restarted either; the phases show that the update ran and when it ended.
+    void update(bool controller = true, bool display = true, OtaSender * = nullptr) {
+        printf("sim: would update (controller %d, display %d)\n", controller ? 1 : 0, display ? 1 : 0);
+        if (_phase_callback) {
+            if (display) {
+                _phase_callback(PHASE_DISPLAY_FW);
+            }
+            _phase_callback(PHASE_FINISHED);
+        }
+    }
     void setReleaseUrl(const String &) {}
     void setControllerVersion(const String &) {}
 #ifdef GM_OTA_INSTALL_TAG

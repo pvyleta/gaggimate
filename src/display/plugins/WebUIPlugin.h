@@ -12,6 +12,9 @@
 #include <atomic>
 #include <display/core/UpdateClaim.h>
 #endif
+#ifdef GM_OTA_START_GATE
+#include <display/core/OtaStartGate.h>
+#endif
 #include <ArduinoJson.h>
 #include <ESPAsyncWebServer.h>
 #include <display/core/Plugin.h>
@@ -75,6 +78,13 @@ class WebUIPlugin : public Plugin {
     // Set after updateTag, as the request arrives on the AsyncTCP task, and cleared only when the install has ended: while
     // it is set, no other update request is taken.
     std::atomic<bool> tagRequested{false};
+#endif
+#ifdef GM_OTA_START_GATE
+    // An update from req:ota-start starts only with no process or autotune running, and puts the machine in Standby first
+    bool startUpdate(const String &component, const String &rid);
+    bool takeUpdate(const String &component);
+    void releaseUpdate();
+    void refuseUpdate(const String &component, const String &rid, const char *reason);
 #endif
 
     // HTTP handlers
