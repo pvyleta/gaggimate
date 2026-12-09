@@ -235,7 +235,7 @@ inline bool confirmedBuild(const SlotInfo &slot) { return slot.valid && slot.con
 
 struct Plan {
     PlanKind kind = PlanKind::Send;
-    uint8_t slot = 0; // the free slot (Rejected, Activate, Send) or the current one (UpToDate)
+    uint8_t slot = 0; // the free slot (Rejected, Activate, Revert, Send) or the current one (UpToDate)
 };
 
 // `md5ForSlot[s]` is the MD5 of the module's build linked for slot s.
@@ -294,6 +294,14 @@ inline FollowUpStep followUpStep(const InfoAnswer &info, bool abortSent) {
     if (!abortSent && (startable(info.slots[0]) || startable(info.slots[1])))
         return FollowUpStep::Abort;
     return FollowUpStep::Pause;
+}
+
+// The slot the follow-up watches once the module's step for `plan` has ended, also after a failure: the slot that step wrote
+// or activated. A switch back (PlanKind::Revert) that did not end with the confirmed build running leaves the trial's slot,
+// the other one, in charge (T-79). A refused ACTIVATE leaves the bootloader waiting, with the machine stopped, until its 30 s
+// give-up, and the module's next start would ask the same again; the follow-up's ABORT starts the trial at once instead.
+inline uint8_t followUpSlot(const Plan &plan) {
+    return plan.kind == PlanKind::Revert ? static_cast<uint8_t>(1 - plan.slot) : plan.slot;
 }
 
 // ---- The module's answer to a refused request (T-76) ----------------------------------------------------------------------
