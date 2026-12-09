@@ -79,7 +79,7 @@ As of 2026-12-07.
 | T-34 | Release script embeds the controller images; nightly pre-releases (SQ-05 stage 1) | agent | T-32 | done (2026-12-08; dry runs only, nothing tagged or published, L-174, L-177) |
 | T-35 | Controller update before the startup mode; rejection note counts every crash | agent, owner at the machine for the bench | T-32; the bench: SQ-05 | built and host-tested (2026-12-08, L-173); update before Brew seen on mains by log (L-180); outputs over SWD and the crash-loop note not yet checked |
 | T-36 | Zero-cross count at a power-on with mains | agent, owner at the machine | none | done (2026-12-08; the count works on mains, L-172, L-180) |
-| T-37 | The follow-up's `INFO` must not keep a waiting bootloader in update mode | agent | T-35 | proposed |
+| T-37 | The follow-up's `INFO` must not keep a waiting bootloader in update mode | agent | T-35 | built, host-tested and sim-tested (2026-12-09, L-197); bench of a refused `ACTIVATE` pending (owner's batch test) |
 | T-38 | Fork CI and image comparison (SQ-06 stage 0) | agent | none | done (2026-12-08; `ci-gate` green, L-175) |
 | T-39 | Reviewers, merge gate and the new git workflow (SQ-06 stage 0) | agent, owner at the PC | T-38 | done (2026-12-08; the gate is on, L-183) |
 | T-40 | Move the fork's docs to `docs/fork/` (SQ-06 stage 1) | agent | T-39 | open |
@@ -107,7 +107,9 @@ As of 2026-12-07.
 | T-62 | Build the display simulator from a copy of the sources inside WSL | agent | none | done |
 | T-63 | `sim.sh shot` says it saved a file it did not write | agent | none | proposed (2026-12-08, T-62) |
 | T-66 | A new worktree's second firmware build on Windows compiles everything again | agent | none | proposed (2026-12-09) |
+| T-68 | `gm.py update` must not turn Brew back on after someone chose Standby | agent | T-60 | done (2026-12-09); not run on the machine |
 | T-70 | The bootloader's `INFO` reports a rejection in the boot that wrote it | agent | none | proposed (2026-12-09, T-58) |
+| T-75 | Simulate the whole machine, including a controller update through the module (SQ-07 stage 5) | agent | SQ-07 stage 4 | shelved (2026-12-09, owner) |
 | T-77 | Stop a heater that runs hard while the boiler's reading does not rise | agent, owner at the machine for the bench | none | built and host-tested (2026-12-09, L-198); bench steps open, a safety path: installed only once the owner agrees |
 
 T-01, T-02, T-04, T-09 and T-10 touch different files and can run in parallel. T-04 to T-07
@@ -946,7 +948,7 @@ request: it is an improvement beyond the drop-in swap. Its stages that change fi
 - **Done when:** a power-on on mains is logged with its zero-cross count, and either the count is right or the cause is
   found and fixed; L-172 and R-04 updated.
 
-### T-37 The follow-up's INFO must not keep a waiting bootloader in update mode (proposed)
+### T-37 The follow-up's INFO must not keep a waiting bootloader in update mode (built and sim-tested; bench pending)
 
 - **Why:** found in T-35 (STM32-PORT.md 13.18). The bootloader restarts its 30 s give-up at every request on the OTA channel
   (`poll()` in `src/stm32_bootloader/boot_update.cpp` sets `g_lastRequestMs`), `INFO` included. After a failure that leaves the
@@ -960,6 +962,20 @@ request: it is an improvement beyond the drop-in swap. Its stages that change fi
   while the bootloader waits with no valid slot still sends (13.17).
 - **Done when:** host tests and the three standard builds pass; on the bench, if a refused `ACTIVATE` can be staged, the
   application starts about 30 s after the refusal at most.
+- **Result (2026-12-09):** built, host-tested and sim-tested, not on the machine; the bench check of a refused `ACTIVATE`
+  in **Done when** is still due, in the owner's batch test (L-197, STM32-PORT.md 13.18). When the
+  bootloader answers the follow-up's `INFO` and holds a slot it can start, the module sends `ABORT` once, and the bootloader
+  leaves at once; otherwise the follow-up asks nothing for 40 s at a time, longer than the bootloader's give-up
+  (`gm_uart_ota::followUpStep()`). The start check is unchanged and still sends to a bootloader with no valid slot. In the
+  BlackPill sim the real bootloader left 0.1 s after the `ABORT`, where `INFO` every second had kept it 40 s.
+- **For the owner's batch test** (nothing was installed: the owner's rule since 2026-12-09):
+  1. After the next install of a build with this, the controller log (`gm.py log`) shows the usual
+     `controller update: slot X runs ..., confirmed` and no `ABORT` line: the normal update is unchanged.
+  2. Only if the owner wants the failure path on the machine (machine unplugged at the wall; the ST-Link on the PC and the
+     module's USB-C, J1 connected): fill the free slot's 8 activation pairs over the ST-Link (no script for it yet), then
+     install a module whose plan is `ACTIVATE` for that slot (the build that slot already holds). The log should show `ACTIVATE refused: bad state, reason 6`, then
+     `the bootloader still waits: ABORT ...`, and the application answering within about 10 s; the outputs stay off
+     meanwhile.
 
 ## SQ-06: code at upstream's bar (T-38 to T-54)
 
@@ -1619,6 +1635,50 @@ T-39 builds, not through the local ff-only merge.
 - **Done when:** a new worktree's second build of each fork env compiles only what changed, and the images are byte
   for byte the same as without the fix.
 
+### T-68 `gm.py update` must not turn Brew back on after someone chose Standby
+
+- **Found 2026-12-09** by the read-only review of the fork against upstream (finding 4, from reading code). `gm.py update`
+  remembered the mode before the install (say Brew), set Standby, and at the end restored that mode whenever the machine
+  was in Standby with no process: which is also true after a person's own Standby, so the heater came back on though the
+  last thing anyone asked for was Standby. While it waited it also sent Standby again whenever it saw another mode with
+  no process, so a person who selected Brew during the update was overruled until it finished.
+- **Design:** the Standby is `update`'s only while it has seen every mode change and each one was its own. The module
+  sends the mode in every `evt:status`, so `Machine` now passes each status to a `watch` function (`StandbyHold` in
+  `scripts/bench/gm.py`), and the waits listen on one connection instead of sleeping between reconnects. Turning the
+  heater off is never harmful, turning it on is: so the hold may undo, and only restores, on evidence.
+  - One change is expected and undone: the startup mode the module applies once after its restart (the owner's is Brew,
+    read from `/api/settings` before anything changes; only that key is kept). `update` waits one status interval for a
+    person's Standby on its way, then sends Standby.
+  - Any other change ends the hold for good: Brew, Steam, Water or Grind chosen, a Standby that `update` did not send
+    (including one right after the startup mode), a second startup switch after another restart, an auto-wakeup. No
+    more Standby is sent, nothing is restored, stderr says why. A change seen before the install request means "taken
+    over: not updating"; one seen during a failed install means no restore either.
+  - After the restart, Brew is restored only if the startup mode was seen and undone. If it never came, something held
+    it back: a person's Standby drops the module's held startup mode (`StartupModeHold.h`), so nothing is restored.
+  - Steam, water and grind still come back as Brew, as before; a process is still never interrupted.
+- **Not covered, found while designing:** the module's status carries the mode and nothing about who set it, so a
+  Standby chosen while the machine already shows Standby (the web UI's button, HomeKit, MQTT) changes nothing any client
+  can see. `update` cannot tell it from silence and restores Brew after it. That is the one way left to turn the heater
+  on after a person's Standby. Closing it takes a module change, for example a counter of mode requests in `evt:status`
+  behind a build flag, which `update` compares before it restores. Not done: it is outside this card's scope (gm.py
+  only), and since 2026-12-09 nothing is installed on the machine until the owner batch-tests. The cheaper alternative
+  is that `update` never restores Brew and leaves the machine in Standby, and the owner presses Brew. Recommendation:
+  decide after the first on-machine update (T-60), when it is clear how often the gap matters.
+- **Ambiguity left in:** with the startup mode Brew, a Brew that a person chooses right at the restart, before the
+  module's own switch, looks like the module's and is undone once; their second Brew is respected. Undoing is always
+  the safe direction.
+- **Also:** a second module restart in the settle window (L-180 saw three on the first start) is the module's own
+  startup switch again; it is now taken as someone's change, so `update` leaves the machine as the module put it (Brew,
+  until the standby timeout) instead of forcing Standby again, and says why.
+- **Done when:** host tests with a fake module cover an untouched machine (Brew restored, with the startup mode Brew and
+  Standby), a person's Standby (held back startup mode, beating `update` to it, still on its way, chosen later), a person's
+  Brew or Steam (not overruled), a change between two looks, a failed install and a change before the install request;
+  the tests fail on the old code. `python -m unittest discover -s scripts/bench -p "test_*.py"` passes.
+- **Result (2026-12-09):** done, 62 host tests pass (9 are new; 8 of them fail on the old `gm.py`, and three mutations of
+  the new code, sleeping instead of listening, ignoring a startup mode that never came and not waiting for a Standby on
+  its way, each fail one). Not run against the machine. No module change, so a Standby chosen while Standby shows stays
+  invisible (above).
+
 ### T-70 The bootloader's `INFO` reports a rejection in the boot that wrote it (proposed)
 
 - **Why:** found in T-58's review (PR 28). `boot_main.cpp` reads the slot states, programs `decide()`'s flag words (a
@@ -1633,6 +1693,28 @@ T-39 builds, not through the local ff-only merge.
   format stays as it is (`test_frozen_link`).
 - **Done when:** in the boot that rejected a slot, the bootloader's `INFO` and free slot match what flash holds, shown
   by a host test.
+
+### T-75 Simulate the whole machine, including a controller update through the module (shelved)
+
+- **Shelved** 2026-12-09 by the owner, once SQ-07 stage 4 had the BlackPill running in Renode on the PC. To revive it:
+  set the status to `proposed`, answer SQ-07's open question Q3 (should it also cover the module's own update over
+  Wi-Fi, SQ-05?), and split this card into one card per session below, since each one changes a firmware build
+  (side-quest rule 4).
+- **Why:** stage 4 simulates the BlackPill alone, with a Python stand-in for the module on J1
+  (`sim-stm32/tests/module.py`). The module's real firmware runs only in `display-sim`, against a mock controller above
+  the transport. So a controller update through the module (SQ-02), the J1 link itself and the controller log over
+  Wi-Fi can still be checked only on the machine.
+- **Do:** stage 5 of [side-quests/SQ-07-simulate-the-machine.md](side-quests/SQ-07-simulate-the-machine.md), in four
+  sessions:
+  - 5a: a `display-sim` variant (flag `GM_SIM_J1` beside `GAGGIMATE_SIM`) that builds the real J1 client and transport
+    on a host socket to Renode's USART2 (1.5 to 2 agent days).
+  - 5b: `GM_CONTROLLER_SLOTS` and `GM_REMOTE_LOG` in that variant, with the slot images embedded for the host (1).
+  - 5c: the scenarios as Robot tests: a brew; a link drop; the controller log and console over the sim's web server; a
+    controller update through the module; an update cut off part way (socket closed, a reset during an erase, a corrupt
+    chunk); a revert after three failed trials of a slot image that stalls (2 to 3).
+  - 5d: one command for the whole machine, and the docs (0.5).
+- **Done when:** each scenario runs on the PC from one command, as a Robot test where possible, and AGENTS.md (Testing)
+  says which claims such a run supports. The stock envs build as before.
 
 ### T-77 Stop a heater that runs hard while the boiler's reading does not rise
 

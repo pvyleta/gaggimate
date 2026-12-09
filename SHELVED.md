@@ -51,3 +51,17 @@ section 5 (L-200 to L-210), R-15, D-02, D-05, D-10 (panel choice), Q-03.
 
 Contributing the port to `jniebuhr/gaggimate` needs a signed CLA (`CONTRIBUTING.md`). Not
 planned. Do not push to `upstream`.
+
+## 4. Whole-machine simulation (SQ-07 stage 5)
+
+Shelved on 2026-12-09 by the owner, once SQ-07 stage 4 had the BlackPill running in Renode
+on the PC. There is no branch: nothing of it has started. The plan is stage 5 of
+[side-quests/SQ-07-simulate-the-machine.md](side-quests/SQ-07-simulate-the-machine.md), and
+card T-75 in [TASKS.md](TASKS.md) holds it.
+
+**Idea.** Run the module's real firmware (`display-sim`) and the BlackPill sim together,
+talking over a simulated J1, so that a controller update through the module, an update cut
+off part way and the revert to the old slot can be checked on the PC before the machine.
+
+**To revive.** Follow T-75: set it to `proposed`, answer SQ-07's Q3, and split it into one
+card per session (5a to 5d).

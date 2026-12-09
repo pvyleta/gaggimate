@@ -823,6 +823,8 @@ at start the machine is still in Standby and the update goes ahead at once. Whil
 5. Otherwise send that build with `UartOtaSender::run()`.
 6. After a transfer or an activation, send `INFO` every second until an application answers, which ends the check and lets the
    startup mode go (T-35), then every 10 s for up to 5 minutes in all, and log whether the new slot was confirmed or rejected.
+   If the bootloader answers instead, it waits after a failure: send `ABORT` once if it holds a slot it can start, and
+   otherwise send no `INFO` for 40 s at a time, so that asking never keeps it in update mode (T-37, 13.18).
 
 If the machine is not idle when the check wants to send (the owner pressed Brew during the check, or the check took over 60 s),
 the module waits for Standby, as before T-35. If the controller refuses `BEGIN` because the machine is busy, the module logs it
@@ -1191,9 +1193,37 @@ crashing, the boot words' failures plus the crash that rejected it, which the bo
 that never confirmed, its boots. Both notes (`run()`, `followUp()`) use it. `test_uart_ota_slots` runs the bootloader's own
 `decide()` through a crash loop (3) and through 10 unconfirmed boots (10).
 
-**Not changed, found on the way** (TASKS T-37): every request on the OTA channel restarts the bootloader's 30 s give-up,
-`INFO` included, so the follow-up's `INFO` keeps a bootloader that waits after a failure (a refused `ACTIVATE`, no answer to
-`BEGIN`) in update mode until the 5 minutes end. The outputs stay off meanwhile.
+**The follow-up no longer keeps a waiting bootloader in update mode** (TASKS T-37, 2026-12-09, LEDGER L-197; module only,
+behind `GM_CONTROLLER_SLOTS`). Every request on the OTA channel restarts the bootloader's 30 s give-up, `INFO` included
+(`poll()` in `boot_update.cpp`). So the follow-up, which asks `INFO` every second until an application answers, kept a
+bootloader that waits after a failure in update mode until its 5 minutes ended: about 5.5 minutes with the machine stopped
+(outputs off) instead of 30 s. Such failures are a refused `ACTIVATE` (for example `REASON_NO_ACTIVATION_LEFT` once a slot's 8
+activation pairs are used), a `BEGIN` with no answer or refused for its size, and a transfer cut short. The bootloader changes
+only over the ST-Link (13.11), so the module stops holding it. `gm_uart_ota::followUpStep()` (`UartOtaSlots.h`) decides for
+each `INFO` answer in the follow-up:
+
+- from an application: ask again, as before;
+- from the bootloader, the first time, while a slot is valid and not rejected: `ABORT`. The bootloader answers OK and resets
+  100 ms later, and the next boot's `decide()` starts the newest valid slot, the one the give-up would have started;
+- from the bootloader otherwise (no slot to start, or still waiting after the `ABORT`): no `INFO` for 40 s at a time. That is
+  longer than the give-up, with room for the HSI fallback's 8 % (13.1), so the give-up runs if it can.
+
+Why `ABORT` rather than only the silence: the stop ends within about a second instead of 30 s, and the module needs no
+assumption about the bootloader's give-up time. The bootloader on the board (v2) already handles it as today's does
+(`gm_boot_receiver_logic.h` is the same there), and it erases and writes nothing. It drops a transfer whose slot is invalid
+from its first erase anyway, and after an install or an activation it changes nothing (`done_`). The silence stays as the
+fallback, for a bootloader that did not get the `ABORT`. A bootloader with nothing to start gets no `ABORT`: it would only
+reset into the same wait. The check at start does not use the step, because there a waiting bootloader, also one with no
+valid slot, is what lets the module send at once (13.17); that path is unchanged.
+
+Host tests: `test_uart_ota_slots` checks the step, and against the bootloader's own `decide()` for every slot state: every
+wait that a reset would end by starting a slot gets the `ABORT`. `test_boot_receiver` runs the step against the bootloader's
+real receiver: after a refused `ACTIVATE` the `ABORT` ends the wait with nothing erased and the old slot starts; after a cut
+transfer the old slot starts; an `ABORT` after an install leaves the new slot in place; a bootloader with no valid slot gets
+none. The BlackPill sim (`sim-stm32/tests/followup.robot`, with `j1.py` in the module's place) shows the real bootloader still
+waiting 40 s after a refused `ACTIVATE` with `INFO` every second, leaving at once on the `ABORT`, and leaving 30 s after a
+single `INFO`. Not run on the machine. Not changed: the switch back before a transfer (`revert()`). An `ACTIVATE` refused
+there ends the check with no follow-up, so the bootloader leaves after its 30 s, as before.
 
 ## 14. Fault traps (T-61, 2026-12-08)
 

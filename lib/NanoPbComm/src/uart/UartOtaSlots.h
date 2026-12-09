@@ -4,8 +4,8 @@
 #include "UartOta.h"
 
 // SQ-02 (STM32-PORT.md 13.6 and 13.9): the two requests the fork adds to the UART update protocol in UartOta.h, for a
-// controller with a bootloader and two flash slots (the BlackPill's slot builds, GM_STM32_SLOTS), and the module's choice at
-// start (GM_CONTROLLER_SLOTS). Shared by three programs that are updated separately: the bootloader
+// controller with a bootloader and two flash slots (the BlackPill's slot builds, GM_STM32_SLOTS), and the module's choices at
+// start and in the follow-up (GM_CONTROLLER_SLOTS). Shared by three programs that are updated separately: the bootloader
 // (src/stm32_bootloader/), the slot builds' receiver (UartOtaReceiverStm32.cpp) and the module (src/display/core/). So
 // everything here is part of the frozen path (13.11): the command codes, the request and answer layouts and the reason
 // values never change. A new field is appended under a new INFO_LAYOUT. Pure, no Arduino: test/test_uart_ota_slots.
@@ -264,6 +264,36 @@ inline Plan planUpdate(const InfoAnswer &info, const uint8_t md5ForSlot[SLOT_COU
     }
     plan.kind = confirmedBuild(target) && !confirmedBuild(now) ? PlanKind::Revert : PlanKind::Send;
     return plan;
+}
+
+// ---- The module's follow-up after an install (13.9 step 6, T-37) ---------------------------------------------------------
+// The bootloader restarts its 30 s give-up at every request on the OTA channel, INFO included (src/stm32_bootloader/
+// boot_update.cpp), and it is updated only over the ST-Link (13.11), so the module has to stop holding it there itself. A
+// follow-up that kept asking INFO kept a bootloader that waits after a failure (a refused ACTIVATE, no answer to BEGIN) in its
+// update mode for the follow-up's 5 minutes, with the machine stopped.
+enum class FollowUpStep : uint8_t {
+    Ask,   // an application answered: ask again at the follow-up's pace
+    Abort, // the bootloader waits although it holds a slot it can start: ABORT makes it leave and start that slot at once
+    Pause, // the bootloader waits with no slot to start, or still waits after the ABORT: ask nothing for longer than its give-up,
+           // so that INFO never keeps it in update mode
+};
+
+// A slot the bootloader may start after a reset: one of gm_slots::candidates() (valid, not rejected). decide() can still reject
+// a trial that has used its boots at that reset; then the ABORT costs one more reset into the same wait, and the next answer
+// shows the rejection.
+inline bool startable(const SlotInfo &slot) { return slot.valid && !slot.rejected; }
+
+// What the follow-up does with one INFO answer. Only for the follow-up, which runs after the module's own install step has
+// ended, so no transfer of the module's runs that an ABORT would cut. Not for the check at start: there a waiting bootloader is
+// what lets the module send at once, also when it has no valid slot (13.17). An ABORT never undoes an install or an
+// activation (the bootloader leaves after those anyway) and erases nothing; it only ends the wait that the 30 s give-up would
+// end later. At most one per follow-up: a bootloader that answered it has reset, so one that still waits has nothing to start.
+inline FollowUpStep followUpStep(const InfoAnswer &info, bool abortSent) {
+    if (info.who != WHO_BOOTLOADER)
+        return FollowUpStep::Ask;
+    if (!abortSent && (startable(info.slots[0]) || startable(info.slots[1])))
+        return FollowUpStep::Abort;
+    return FollowUpStep::Pause;
 }
 
 // SlotInfo::rejectReason, the values of gm_slots::RejectReason (ports/stm32/stm32_compat/src/gm_slots_logic.h).
