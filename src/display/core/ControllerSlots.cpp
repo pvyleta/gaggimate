@@ -473,14 +473,40 @@ bool ControllerSlots::send(uint8_t slot) {
 // 13.9 step 5: a trial confirms itself after 60 s with the module (13.5), or is rejected after 3 crashes or 10 boots.
 void ControllerSlots::followUp(uint8_t slot) {
     const unsigned long started = millis();
+    bool abortSent = false;
+    bool pausing = false; // FollowUpStep::Pause: the next INFO waits until the bootloader could have given up (T-37)
     while (millis() - started < FOLLOW_UP_MS) {
-        // Until an application answers, ask often: a held startup mode waits for that (T-35), not for the confirm.
-        vTaskDelay(pdMS_TO_TICKS(_phase.load() == Phase::Installing ? RESTART_POLL_MS : FOLLOW_UP_INTERVAL_MS));
+        // Until an application answers, ask often: a held startup mode waits for that (T-35), not for the confirm. A bootloader
+        // that waits is left alone for longer than its give-up (T-37).
+        vTaskDelay(pdMS_TO_TICKS(pausing                              ? BOOTLOADER_PAUSE_MS
+                                 : _phase.load() == Phase::Installing ? RESTART_POLL_MS
+                                                                      : FOLLOW_UP_INTERVAL_MS));
+        const bool wasPausing = pausing;
+        pausing = false;
         InfoAnswer state;
         if (!info(state))
             continue; // restarting, or the bootloader is busy
         if (state.who == WHO_APPLICATION)
             decided(); // the new build, or after a refusal or a revert the old one: the machine may leave Standby
+        // T-37: asking would keep a bootloader that waits after a failure in its update mode, with the machine stopped.
+        switch (followUpStep(state, abortSent)) {
+        case FollowUpStep::Ask:
+            break;
+        case FollowUpStep::Abort:
+            note("the bootloader still waits: ABORT, so that it starts the slot it holds now rather than 30 s after the last "
+                 "request");
+            sendAbort();
+            abortSent = true;
+            break;
+        case FollowUpStep::Pause:
+            if (!wasPausing)
+                note(abortSent ? "the bootloader still waits after the ABORT: no INFO for %lu s at a time, so that it gives up "
+                                 "if it can"
+                               : "the bootloader waits with no slot it can start: no INFO for %lu s at a time",
+                     BOOTLOADER_PAUSE_MS / 1000);
+            pausing = true;
+            break;
+        }
         const SlotInfo &target = state.slots[slot];
         if (target.valid && target.rejected) {
             note("slot %c was rejected (reason %u, %u failed trials); slot %c runs", slotName(slot), target.rejectReason,

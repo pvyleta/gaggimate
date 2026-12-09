@@ -15,7 +15,9 @@
 //    start the machine is still in Standby.
 // 4. ACTIVATE or BEGIN/DATA/END, with upstream's UartOtaSender timings, between ota:update:start and ota:update:end.
 // 5. INFO every second until an application answers, which ends the check, then every 10 s for 5 minutes in all: log whether
-//    the new slot confirmed itself or was rejected.
+//    the new slot confirmed itself or was rejected. If the bootloader answers instead, it waits after a failure: ABORT ends its
+//    wait at once, and otherwise INFO pauses for longer than its 30 s give-up, so asking never keeps it there (followUpStep(),
+//    T-37).
 // Every step is logged with ESP_LOG and into the controller log served over Wi-Fi (ControllerLog, /api/controller/log).
 #ifdef GM_CONTROLLER_SLOTS
 
@@ -68,6 +70,10 @@ class ControllerSlots {
     static constexpr unsigned long FOLLOW_UP_INTERVAL_MS = 10000;
     static constexpr unsigned long RESTART_POLL_MS = 1000; // until the application answers after its restart (T-35)
     static constexpr unsigned long FOLLOW_UP_MS = 5 * 60 * 1000;
+    // T-37: no INFO for this long once a bootloader that waits would not leave on ABORT. Longer than its 30 s give-up after the
+    // last request (GIVE_UP_MS in src/stm32_bootloader/boot_update.cpp), with room for its clock: on the HSI fallback it runs up
+    // to 8 % slow (STM32-PORT.md 13.1).
+    static constexpr unsigned long BOOTLOADER_PAUSE_MS = 40000;
 
     Controller *_controller = nullptr;
     std::atomic<Phase> _phase{Phase::Off};
