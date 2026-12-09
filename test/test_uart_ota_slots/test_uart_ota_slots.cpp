@@ -1,7 +1,8 @@
 // SQ-02 stage 2 (T-31): the requests the fork adds to the UART update protocol (lib/NanoPbComm/src/uart/UartOtaSlots.h): the
 // INFO answer's bytes, what the application does with each request, and the module's choice at start (STM32-PORT.md 13.9).
 // The INFO layout is part of the frozen path (13.11), so the byte offsets are pinned here. T-35 added the failed trials the
-// module's rejection note names, checked against the bootloader's own decide() (gm_slots_logic.h).
+// module's rejection note names, checked against the bootloader's own decide() (gm_slots_logic.h). T-37 added the follow-up's
+// step after an install, checked against decide() the same way.
 #include <unity.h>
 
 #include <string.h>
@@ -392,6 +393,109 @@ void test_plan_reverts_exactly_when_the_bootloader_would_refuse() {
     TEST_ASSERT_TRUE(reverts > 0);
 }
 
+// ---- The follow-up after an install (T-37) ---------------------------------------------------------------------------------
+namespace {
+InfoAnswer bootloaderWaits(const SlotInfo &a, const SlotInfo &b) {
+    InfoAnswer info;
+    info.who = WHO_BOOTLOADER;
+    info.running = SLOT_NONE;
+    info.free = 1;
+    info.slots[0] = a;
+    info.slots[1] = b;
+    return info;
+}
+
+SlotInfo invalidSlot() { return SlotInfo{}; }
+} // namespace
+
+void test_follow_up_asks_an_application_again() {
+    InfoAnswer a = app(1);
+    a.slots[0] = slot(true, true, false, 4, 0x11);
+    a.slots[1] = slot(true, false, false, 5, 0xB0);
+    TEST_ASSERT_EQUAL(FollowUpStep::Ask, followUpStep(a, false));
+    TEST_ASSERT_EQUAL(FollowUpStep::Ask, followUpStep(a, true));
+    a.slots[0] = invalidSlot(); // whatever the slots hold: only a bootloader is kept waiting by INFO
+    a.slots[1].rejected = true;
+    TEST_ASSERT_EQUAL(FollowUpStep::Ask, followUpStep(a, false));
+}
+
+void test_follow_up_aborts_a_bootloader_that_holds_a_slot_to_start() {
+    // A refused ACTIVATE: both slots valid, the bootloader waits for the module's next request.
+    InfoAnswer a = bootloaderWaits(slot(true, true, false, 4, 0xA0), slot(true, true, false, 5, 0x33));
+    TEST_ASSERT_EQUAL(FollowUpStep::Abort, followUpStep(a, false));
+    // A transfer to B that failed: B is invalid from its first erase on, A starts.
+    a = bootloaderWaits(slot(true, true, false, 4, 0x11), invalidSlot());
+    TEST_ASSERT_EQUAL(FollowUpStep::Abort, followUpStep(a, false));
+    // A trial counts: the bootloader starts it again.
+    a = bootloaderWaits(invalidSlot(), slot(true, false, false, 5, 0xB0));
+    TEST_ASSERT_EQUAL(FollowUpStep::Abort, followUpStep(a, false));
+    // One ABORT per follow-up: a bootloader that answered it has reset, so if it still waits it has nothing to start, and
+    // asking less often lets a give-up run if the ABORT did not reach it.
+    TEST_ASSERT_EQUAL(FollowUpStep::Pause, followUpStep(a, true));
+}
+
+void test_follow_up_leaves_a_bootloader_with_nothing_to_start_alone() {
+    // An ABORT would only reset it into the same wait; INFO pauses instead.
+    InfoAnswer a = bootloaderWaits(invalidSlot(), invalidSlot());
+    TEST_ASSERT_EQUAL(FollowUpStep::Pause, followUpStep(a, false));
+    a = bootloaderWaits(slot(true, true, true, 4, 0x11), slot(true, false, true, 5, 0xB0)); // both rejected
+    TEST_ASSERT_EQUAL(FollowUpStep::Pause, followUpStep(a, false));
+    a = bootloaderWaits(slot(true, true, true, 4, 0x11), invalidSlot());
+    TEST_ASSERT_EQUAL(FollowUpStep::Pause, followUpStep(a, false));
+}
+
+// The follow-up aborts every wait that the bootloader can end by starting a slot, read from the bootloader's own INFO answer
+// and checked against its own decide() at the reset that the ABORT causes. The two may differ only where decide() rejects a
+// trial that has used its boots at that reset: then the ABORT costs one more reset into the same wait.
+void test_follow_up_aborts_whenever_the_bootloader_would_start_a_slot() {
+    namespace gs = gm_slots;
+    uint32_t header[gs::HEADER_WORDS];
+    for (uint32_t &word : header)
+        word = gs::ERASED;
+    int aborts = 0;
+    int extraResets = 0;
+    for (unsigned bits = 0; bits < (1u << 8); ++bits) {
+        gs::SlotState states[gs::SLOT_COUNT];
+        for (uint8_t s = 0; s < gs::SLOT_COUNT; ++s) {
+            const unsigned b = bits >> (4 * s);
+            states[s].valid = (b & 1) != 0;
+            states[s].confirmed = states[s].valid && (b & 2) != 0;
+            states[s].rejected = states[s].valid && (b & 4) != 0;
+            states[s].bootsUsed = states[s].valid && (b & 8) != 0 ? gs::MAX_BOOTS : 0;
+            states[s].seq = states[s].valid ? 4u + s : 0u;
+        }
+        InfoAnswer info;
+        info.who = WHO_BOOTLOADER;
+        info.running = SLOT_NONE;
+        info.free = gs::freeSlotFor(states);
+        for (uint8_t s = 0; s < gs::SLOT_COUNT; ++s)
+            info.slots[s] = gs::slotInfo(header, states[s]);
+        const bool starts = gs::decide(states, gs::MODE_IN_BOOTLOADER, 1u << 28).action == gs::Action::Start;
+        const FollowUpStep step = followUpStep(info, false);
+        if (starts)
+            TEST_ASSERT_EQUAL_MESSAGE(FollowUpStep::Abort, step, "a bootloader that could start a slot is not aborted");
+        uint8_t order[gs::SLOT_COUNT];
+        TEST_ASSERT_EQUAL_MESSAGE(gs::candidates(states, order) > 0, step == FollowUpStep::Abort, "abort without a candidate");
+        aborts += step == FollowUpStep::Abort ? 1 : 0;
+        extraResets += step == FollowUpStep::Abort && !starts ? 1 : 0;
+        TEST_ASSERT_EQUAL(FollowUpStep::Pause, followUpStep(info, true));
+    }
+    TEST_ASSERT_TRUE(aborts > 0);
+    TEST_ASSERT_TRUE(extraResets > 0); // the trial at its limit is in the table
+}
+
+// 13.17: a module that starts while the bootloader waits with no valid slot sends the slot A build at once. The follow-up's
+// rule is not the start check's: there the waiting bootloader is what the transfer needs, and nothing is aborted.
+void test_start_check_still_sends_to_a_bootloader_with_no_valid_slot() {
+    bundle();
+    InfoAnswer a = bootloaderWaits(invalidSlot(), invalidSlot());
+    a.free = 0; // freeSlotFor() with no candidate
+    const Plan plan = planUpdate(a, g_bundle);
+    TEST_ASSERT_EQUAL(PlanKind::Send, plan.kind);
+    TEST_ASSERT_EQUAL_UINT8(0, plan.slot);
+    TEST_ASSERT_NOT_EQUAL(FollowUpStep::Abort, followUpStep(a, false)); // and the follow-up never aborts it either
+}
+
 // ---- The rejection note's count (T-35) -------------------------------------------------------------------------------------
 static_assert(REJECTED_CRASHED == gm_slots::REJECT_CRASHED && REJECTED_NEVER_CONFIRMED == gm_slots::REJECT_NEVER_CONFIRMED,
               "the module names the bootloader's reject reasons");
@@ -487,6 +591,11 @@ int main(int, char **) {
     RUN_TEST(test_plan_reverts_before_erasing_the_last_confirmed_build);
     RUN_TEST(test_plan_sends_when_something_confirmed_stays);
     RUN_TEST(test_plan_reverts_exactly_when_the_bootloader_would_refuse);
+    RUN_TEST(test_follow_up_asks_an_application_again);
+    RUN_TEST(test_follow_up_aborts_a_bootloader_that_holds_a_slot_to_start);
+    RUN_TEST(test_follow_up_leaves_a_bootloader_with_nothing_to_start_alone);
+    RUN_TEST(test_follow_up_aborts_whenever_the_bootloader_would_start_a_slot);
+    RUN_TEST(test_start_check_still_sends_to_a_bootloader_with_no_valid_slot);
     RUN_TEST(test_failed_trials_by_reason);
     RUN_TEST(test_failed_trials_of_a_crash_loop);
     RUN_TEST(test_failed_trials_of_a_build_that_never_confirms);
