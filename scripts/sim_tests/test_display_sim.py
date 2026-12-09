@@ -10,8 +10,9 @@ Two kinds of test (T-85):
   - Fork features, marked @fork_only: skipped when GM_SIM_TARGET=upstream.
 
 Run them with scripts/sim.sh test (a fresh simulator, then these tests), or scripts/sim.sh test --upstream for the same
-tests against upstream's firmware. scripts/sim_tests/run_suite.py does the same around a simulator it is given. The
-environment says where and what:
+tests against upstream's firmware. scripts/sim_tests/run_suite.py starts the simulator that PlatformIO built and runs
+these tests against it; against a simulator that already runs, run unittest in this folder. The environment says
+where and what:
   GM_SIM_HOST     the simulator, default 127.0.0.1:8080
   GM_SIM_TARGET   fork (default) or upstream
 

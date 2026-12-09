@@ -19,13 +19,13 @@
 #   scripts/sim.sh wait [SECONDS]        return when this checkout's simulator listens (default: within 1800 s)
 #   scripts/sim.sh shot FILE [MS]        build, wait for its turn, render MS ms (default 4000) without a window, save
 #                                        the screen to FILE (.png, or .bmp), then exit
-#   scripts/sim.sh test [--upstream [REF]] [-- UNITTEST ARGS]
+#   scripts/sim.sh test [--upstream [REF]] [-- [-k PATTERN] [-v] [-f]]
 #                                        build, wait for its turn, then start the simulator on an empty state (not
 #                                        the checkout's sim_data/) and run the tests in scripts/sim_tests/ against it
 #                                        (T-85); exits non-zero if one fails. --upstream: the same tests on
 #                                        upstream's firmware at REF (default: the merge base with upstream/master),
 #                                        without the fork's features, built with this checkout's web UI bundle.
-#                                        After --: unittest's -k PATTERN, -v, -f
+#                                        After --: run_suite.py's -k PATTERN (as unittest's), -v, -f
 #   scripts/sim.sh status                show which checkout's simulator runs, and which runs are queued
 #   scripts/sim.sh stop [--force]        stop this checkout's simulator, and cancel its runs that have not started yet;
 #                                        --force also stops another checkout's simulator
@@ -109,9 +109,9 @@ SRC_EXCLUDES=(--exclude=/.git --exclude=/.pio --exclude=/.claude --exclude=node_
     --exclude=/src/display/webassets/machine_profile_schema.h)
 SIM_LOCK="$HOME/.cache/gm-sim/display.lock"
 WAIT_DEFAULT=1800
-# scripts/sim.sh test: the folders the simulator runs in (its sim_data/ inside), upstream's sources and build, and the
-# one package the tests need beyond Python (scripts/bench/gm.py talks to /ws through it).
-TEST_DATA="$WORKSPACE/test-data"
+# scripts/sim.sh test: where the simulator runs (a new folder each time, its sim_data/ inside), upstream's sources and
+# build, and the one package the tests need beyond Python (scripts/bench/gm.py talks to /ws through it).
+TEST_TMP="$WORKSPACE/tmp"
 UPSTREAM_TREE="$WORKSPACE/upstream-tree"
 UPSTREAM_WORKSPACE="$WORKSPACE/upstream"
 TEST_PACKAGES=(websocket-client==1.8.0)
@@ -454,8 +454,8 @@ checkout_git() {
     fi
 }
 
-# Builds upstream's display-sim at $1 (default: the merge base with upstream/master) from a tree of its own, and sets
-# UPSTREAM_PROG. Upstream's web UI would need its own npm install, so the build embeds this checkout's bundle: the
+# Builds upstream's display-sim at $1 (default: the merge base with upstream/master) from a tree of its own, in
+# $UPSTREAM_WORKSPACE. Upstream's web UI would need its own npm install, so the build embeds this checkout's bundle: the
 # tests compare the firmware, and the web UI's own tests run in web/.
 build_upstream() {
     local ref="${1:-}" commit assets file
@@ -488,11 +488,10 @@ build_upstream() {
     create_generated_sources "$UPSTREAM_TREE"
     (cd "$UPSTREAM_TREE" && SOURCE_DATE_EPOCH=0 PYTHONUNBUFFERED=1 PLATFORMIO_WORKSPACE_DIR="$UPSTREAM_WORKSPACE" \
         "$PIO" run -e display-sim)
-    UPSTREAM_PROG="$UPSTREAM_WORKSPACE/build/display-sim/program"
 }
 
 do_test() {
-    local upstream="" ref="" prog="$PROG" data="$TEST_DATA" target=fork extra=()
+    local upstream="" ref="" workspace="$WORKSPACE" target=fork extra=()
     while [[ $# -gt 0 ]]; do
         case "$1" in
         --upstream)
@@ -520,16 +519,18 @@ do_test() {
         flock 8
         build_upstream "$ref"
         exec 8>&-
-        prog="$UPSTREAM_PROG"
-        data="$TEST_DATA-upstream"
+        workspace="$UPSTREAM_WORKSPACE"
         target=upstream
     else
         do_build
     fi
     take_sim "$WAIT_DEFAULT"
-    # The simulator gets the port only while this holds the lock (file descriptor 9, kept through exec).
-    exec "$VENV/bin/python" "$ROOT/scripts/sim_tests/run_suite.py" --program "$prog" --data "$data" --target "$target" \
-        -- "${extra[@]}"
+    # The simulator gets the port only while this holds the lock (file descriptor 9, kept through exec). run_suite.py
+    # finds it in the workspace and runs it in a new folder under TMPDIR: inside this checkout's workspace, so that
+    # status and stop know it as this checkout's.
+    mkdir -p "$TEST_TMP"
+    exec env PLATFORMIO_WORKSPACE_DIR="$workspace" TMPDIR="$TEST_TMP" \
+        "$VENV/bin/python" "$ROOT/scripts/sim_tests/run_suite.py" --target "$target" "${extra[@]}"
 }
 
 do_status() {
