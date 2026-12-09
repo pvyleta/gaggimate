@@ -102,6 +102,7 @@ As of 2026-12-07.
 | T-58 | Triage the serious findings of the first whole-fork review | agent | none | proposed (2026-12-08, T-39) |
 | T-59 | Keep the PC's ccache hook in the repo, with a set-up script | agent | none | proposed (2026-12-08) |
 | T-60 | Test builds as pre-releases, installed by agents over Wi-Fi; no nightly (D-19) | agent | T-34 | open (2026-12-08): code in its pull request; first install on the machine pending |
+| T-61 | Turn silent memory and arithmetic errors into faults: MPU guards, division trap, own fault vectors | agent, owner at the machine for the bench | T-15 | built, host-tested and sim-tested (2026-12-08, L-186); bench steps open |
 | T-62 | Build the display simulator from a copy of the sources inside WSL | agent | none | proposed (2026-12-08) |
 | T-66 | A new worktree's second firmware build on Windows compiles everything again | agent | none | proposed (2026-12-09) |
 
@@ -1424,6 +1425,60 @@ T-39 builds, not through the local ff-only merge.
      `gm.py update v1.10.0-gaggifree2`.
 - **Done when:** both installs and the way back have run on the machine, and a LEDGER entry records the stamps, the times
   and the mode before and after.
+
+### T-61 Turn silent memory and arithmetic errors into faults: MPU guards, division trap, own fault vectors
+
+- **Why:** asked by the owner on 2026-12-08: what more could make sure everything turns off after a software bug. Every fault
+  the Cortex-M raises already ends in the fail-safe stop (T-04, T-05, T-15), but a null-pointer read (address 0 mirrors flash),
+  an integer division by zero (returns 0), a stack overflow between task switches and a call into RAM raise nothing, and the
+  controller ran on with bad data. The owner approved the list on 2026-12-08; a repeated-crash latch and a "temperature not
+  rising" check were discussed separately and are not part of this card.
+- **Read:** STM32-PORT.md sections 6, 10, 11 and 14; `src/controller/stm32_failsafe.cpp`, `stm32_postmortem.cpp`; T-48 (fault
+  injection gets its own env later; this card only adds kinds to the existing `GM_STM32_TEST_FAULT`).
+- **Do:** `CCR.DIV_0_TRP` (not `UNALIGN_TRP`); an MPU no-access region over address 0, with `VTOR` checked and set; SRAM
+  execute-never; stack guards (the main stack's bottom, and the running task's, moved at every switch), with the lockup cases
+  worked out; MemManage, BusFault and UsageFault on their own vectors. Fork files only, from early in `setup()`; stock
+  `controller` identical. Host tests for the pure parts, test faults for each trap, Renode tests if Renode models them.
+- **Done when:** built, host-tested and sim-tested; the stock `controller` identical; the bench steps below written for the owner.
+- **Result (2026-12-08):** built, host-tested and sim-tested, **not run on the machine** (L-186, STM32-PORT.md section 14).
+  `gm_fault_traps_enable()` (`src/controller/stm32_fault_traps.cpp`, called right after `gm_postmortem_boot()`) sets `VTOR` to
+  the linked vector table, enables the three fault vectors at priority 0, sets `DIV_0_TRP`, and programs the MPU with
+  `PRIVDEFENA` set and `HFNMIENA` clear: region 0 SRAM 0x20000000 to 0x3FFFFFFF execute-never, region 1 0x00000000 to 0x07FFFFFF no
+  access, region 2 the main stack's lowest 32 B, region 3 a 32 B guard near the bottom of the running task's stack, moved by
+  `traceTASK_SWITCHED_IN()`. The 64-bit division's `__aeabi_ldiv0` divides by zero in hardware, so it traps too. The stop turns the
+  MPU off right after the outputs, skips a frame the exception could not push (MSTKERR, STKERR) and records `guard=<stack>`.
+  The diagnostics count stack margins from above the guards. Test faults `=3` to `=8` (null read, 32-bit division, task stack
+  overflow, call into RAM, main stack overflow, 64-bit division); `=1` now records `busfault`.
+  - Checked: `VTOR` is 0x08000000 in `controller-stm32-blackpill` too (the core's `SystemInit()` writes it unconditionally);
+    vector fetches bypass the MPU (ARMv7-M ARM B3-37); no code in RAM; the hand-over to the bootloader is a reset; the heap's
+    limit after the scheduler starts is the main guard's base.
+  - Host: 26 of 26 suites without `test_ota_loadtest`, 342 cases, 0 failed; `test_fault_traps_logic` 12 new cases, 3 new in
+    `test_postmortem_logic`; 6 deliberate mutations all caught.
+  - Sim (`bash scripts/sim.sh stm32 test`): the 6 existing suites (19 tests) pass with the traps on; `fault_traps.robot` (7
+    tests) passes: a normal image runs 60 s with no handler hit, and faults 3 to 8 each stop through MemManage or UsageFault,
+    reset 2 s later by the watchdog, and leave the record STM32-PORT.md section 11 expects (`guard=loop`, `guard=msp`). Fault 1 is
+    left to the bench: Renode reads unmapped memory as 0.
+  - Builds: `controller-stm32-blackpill` 159,060 B / 28,868 B (+856 B / +16 B), `-a` and `-b` 161,628 B / 29,068 B (images 162,148 B),
+    stock `controller` 735,185 B / 61,812 B (built; CI compares it with the base). `display-headless-n16r8` has no change of its own
+    and was not rebuilt here (this worktree's controller images were stale); CI builds it.
+- **Bench steps left for the owner** (agent at the PC, owner at the machine; nothing is flashed until the owner asks):
+  0. **Set-up.** Machine **unplugged at the wall** for the whole card (AGENTS.md hard rule 1, PLAN.md section 3). Connect: the
+     ST-Link to the BlackPill's SWD pins as wired, its USB to the PC (it powers the BlackPill, L-179); the module's USB-C to the PC
+     or a USB charger, so it has power and Wi-Fi; J1 stays connected. Start the module first and leave it running for the whole
+     card: at each of its starts it puts the controller build it carries back on the BlackPill (SQ-02).
+  1. **Normal build, no false trap.** Flash this card's normal slot A over the ST-Link
+     (`python -m platformio run -e controller-stm32-blackpill-a -t upload`). Let it run 10 minutes with the module linked:
+     `python scripts/bench/gm.py log` shows `stop=none`, no restart, the `[diag]` lines every 10 s with `msp` and every `stk` above
+     256 B. Then press the buttons the web UI offers in Standby only (no brew, no steam: no water or mains).
+  2. **Each trap once.** For N in 3, 4, 5, 6, 7, 8 (and 1 for the bus fault): build and flash
+     `$env:PLATFORMIO_BUILD_FLAGS = "-DGM_STM32_TEST_FAULT=N"` the same way; 20 s after boot the controller stops, the watchdog
+     resets it, and `gm.py log` shows the `[boot]` report. Compare it with the table in STM32-PORT.md section 11 (`stop=`, `ipsr`,
+     `cfsr`, `mmfar`, `guard=`). With `scripts/bench/outputs_poll.tcl` running, the four outputs read off across the stop.
+  3. **Back to normal.** `Remove-Item Env:PLATFORMIO_BUILD_FLAGS`, flash the normal build again, check `gm_test_fault_poll` is
+     absent from its ELF (`arm-none-eabi-nm`), and `gm.py log` shows `stop=none` after one restart. Or restart the module, which
+     puts its own release back on the BlackPill.
+  4. **Under load, later.** The first brew and steam with this build, on mains with the PLAN section 3 set-up, with
+     `remote_log.py` running: no stop, and the `stk` maxima after those paths (T-14 sizes the stacks from them).
 
 ### T-62 Build the display simulator from a copy of the sources inside WSL (proposed)
 

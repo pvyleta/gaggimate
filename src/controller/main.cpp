@@ -5,6 +5,7 @@
 GaggiMateController controller(BUILD_GIT_VERSION);
 
 #ifdef GM_PLATFORM_STM32
+#include <gm_fault_traps.h>
 #include <gm_postmortem.h>
 #include <gm_task_watchdog.h>
 #ifdef GM_STM32_SLOTS
@@ -42,6 +43,7 @@ void setup() {
         pinMode(out.pin, OUTPUT);
     }
     gm_postmortem_boot(); // T-15: take and clear the reset flags and the last stop's record before anything can stop again
+    gm_fault_traps_enable(); // null pointers, division by zero, code in RAM and stack overflows fault from here on
     Serial.begin(115200); // USB CDC on the BlackPill's USB-C port
     xTaskCreate(controllerTask, "loop", 8192, nullptr, 1, nullptr);
     gm_task_watchdog_start(); // starts IWatchdog; from here on only the supervisor task reloads it
