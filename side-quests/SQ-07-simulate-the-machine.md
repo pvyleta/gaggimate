@@ -293,10 +293,11 @@ Stages 4 and 5 are provisional. Stage 3 rewrites them from what it finds.
     steam, a puck that changes during a shot, the scale; the stand-in has no Wi-Fi, web UI, profiles or brew process.
 
 - **Result 4d (2026-12-09, done, T-86, L-T86-1):** BENCH on the PC, no machine, no firmware change. The safety paths of
-  AGENTS.md hard rule 1 trip in Robot tests with the outputs on: `sim-stm32/tests/safety.robot`, four tests; `bash
-  scripts/sim.sh stm32 test` runs ten suites, 36 tests (with T-37's `followup.robot`). Each test switches the heater,
-  the valve and the pump on through the module stand-in, breaks something, and takes the times from the plant's and the
-  hooks' log lines. Which suite covers which path, and what the sim cannot reach: `sim-stm32/README.md`, "Safety paths".
+  AGENTS.md hard rule 1 trip in Robot tests with the outputs on: `sim-stm32/tests/safety.robot`, four tests;
+  `bash scripts/sim.sh stm32 test` runs eleven suites, 38 tests (with T-37's `followup.robot` and T-76's
+  `refusals.robot`). Each test switches the heater, the valve and the pump on through the module stand-in, breaks
+  something, and takes the times from the plant's and the hooks' log lines. Which suite covers which path, and what the
+  sim cannot reach: `sim-stm32/README.md`, "Safety paths".
   - **Overlap checked first:** `boot.robot` and `plant.robot` already had the 20 s link-loss stop, and T-61's
     `fault_traps.robot` the fault traps and their post-mortem records, without the outputs. 4d adds what was missing:
     the thermal-runaway stop, the outputs at a fault, the task-watchdog stall, and the post-mortem report as the module

@@ -296,6 +296,114 @@ inline FollowUpStep followUpStep(const InfoAnswer &info, bool abortSent) {
     return FollowUpStep::Pause;
 }
 
+// ---- The module's answer to a refused request (T-76) ----------------------------------------------------------------------
+// Two refusals used to end the check until the module's next start. A busy application may be idle seconds later, and nobody
+// asked again. A slot whose activations are used up refuses every later ACTIVATE, and the module asked again at every start,
+// each time resetting the controller into its bootloader and back.
+enum class Refusal : uint8_t {
+    Other,            // logged; the follow-up shows what runs
+    Busy,             // the application is not idle (REASON_BUSY): ask again after busyRetryDelayMs()
+    NoActivationLeft, // ACTIVATE: the slot's activation pairs are used up (activateStep())
+};
+
+// `answer` is the answer to BEGIN or ACTIVATE, at least RESPONSE_LEN bytes; `who` answered the INFO just before. REASON_BUSY
+// comes only from the application. The bootloader's REASON_TRANSFER_RUNNING to ACTIVATE has the same value, and it answers
+// so only when it was already waiting with a transfer of its own: never when the request reached it through the
+// application's reset, which starts a bootloader with no transfer.
+inline Refusal refusalOf(const uint8_t *answer, uint8_t who) {
+    const uint8_t cmd = static_cast<uint8_t>(answer[0] & ~RESPONSE_FLAG);
+    const uint32_t value = getU32(answer + 2);
+    if (answer[1] != STATUS_BAD_STATE || (cmd != CMD_BEGIN && cmd != CMD_ACTIVATE))
+        return Refusal::Other;
+    if (value == REASON_BUSY && who == WHO_APPLICATION)
+        return Refusal::Busy;
+    if (value == REASON_NO_ACTIVATION_LEFT && cmd == CMD_ACTIVATE)
+        return Refusal::NoActivationLeft;
+    return Refusal::Other;
+}
+
+// After a busy refusal. The module waits for Standby before it asks, but with a protocol mismatch it cannot see the machine
+// and sends it nothing, so the controller keeps the old module's last setpoint until its link-loss stop, about 21 s after
+// the last ping or after the new module's link came up (PING_TIMEOUT_SECONDS in GaggiMateController.h). From then on it is
+// idle. The module asks again 5, 10, 20, 30, 30 and 30 s after each refusal, about two minutes in all, which covers the stop
+// even on the HSI fallback's slow clock (STM32-PORT.md 13.1), and then gives up until its next start. Each try plans again
+// and waits for Standby first wherever the module can see the machine, so no try reaches a process that runs.
+constexpr uint8_t BUSY_RETRIES = 6;
+constexpr uint32_t BUSY_FIRST_RETRY_MS = 5000;
+constexpr uint32_t BUSY_RETRY_CAP_MS = 30000;
+
+// The wait after the `refusals`-th busy refusal in a row (from 1) before the next try; 0: no more tries at this start.
+inline uint32_t busyRetryDelayMs(uint8_t refusals) {
+    if (refusals == 0 || refusals > BUSY_RETRIES)
+        return 0;
+    uint32_t delay = BUSY_FIRST_RETRY_MS;
+    for (uint8_t i = 1; i < refusals && delay < BUSY_RETRY_CAP_MS; ++i)
+        delay *= 2;
+    return delay < BUSY_RETRY_CAP_MS ? delay : BUSY_RETRY_CAP_MS;
+}
+
+// A slot whose activations are used up: the free slot of a PlanKind::Activate whose ACTIVATE the bootloader refused with
+// REASON_NO_ACTIVATION_LEFT. The bootloader writes one pair per activation and erases them only when the slot is written
+// again (gm_boot_receiver_logic.h), so they never come back on their own. The module keeps this in its preferences, so that
+// a later start does not ask again for what is refused. It holds for as long as INFO reports the same slot valid with the
+// same sequence number and MD5: an install gives a slot a new, higher sequence number, and no activation can change it.
+struct SpentSlot {
+    bool known = false;
+    uint8_t slot = SLOT_NONE;
+    uint32_t seq = 0;
+    uint8_t md5[MD5_LEN] = {};
+    bool sendFailed = false; // the transfer that was to renew the pairs failed
+};
+
+inline SpentSlot spentSlot(const InfoAnswer &info, uint8_t slot) {
+    SpentSlot spent;
+    if (slot >= SLOT_COUNT)
+        return spent;
+    spent.known = true;
+    spent.slot = slot;
+    spent.seq = info.slots[slot].seq;
+    for (size_t i = 0; i < MD5_LEN; ++i)
+        spent.md5[i] = info.slots[slot].md5[i];
+    return spent;
+}
+
+// True while `info` shows the slot exactly as it was when its ACTIVATE was refused.
+inline bool stillSpent(const SpentSlot &spent, const InfoAnswer &info) {
+    if (!spent.known || spent.slot >= SLOT_COUNT)
+        return false;
+    const SlotInfo &now = info.slots[spent.slot];
+    return now.valid && now.seq == spent.seq && sameMd5(now.md5, spent.md5);
+}
+
+// Whether the module keeps the record: while the slot is unchanged and the module still carries that build for it
+// (`md5ForSlot` as for planUpdate()). A module with another build forgets it, so that coming back to this build later tries
+// the transfer once more.
+inline bool keepSpent(const SpentSlot &spent, const InfoAnswer &info, const uint8_t md5ForSlot[SLOT_COUNT][MD5_LEN]) {
+    return stillSpent(spent, info) && sameMd5(spent.md5, md5ForSlot[spent.slot]);
+}
+
+enum class ActivateStep : uint8_t {
+    Activate, // nothing known against it: ACTIVATE, as planned
+    Send,     // its activations are used up: send the module's build into the slot instead, once. A full transfer writes the
+              // slot again with a new header, which renews them
+    Wait,     // used up, and the other slot runs a trial: sending would erase the only confirmed build, which bootloader v3
+              // refuses and v2 allows. Nothing at this start; once the trial has confirmed itself, a later start sends
+    Stop,     // used up, and the transfer that was to renew them failed with the slot left as it was: nothing more while that
+              // lasts, so that no start repeats the same refusals. Another controller build on the module, or a slot written
+              // meanwhile, ends it
+};
+
+// For PlanKind::Activate, whose `slot` is the free slot and holds the module's build, confirmed.
+inline ActivateStep activateStep(const InfoAnswer &info, uint8_t slot, const SpentSlot &spent) {
+    if (slot >= SLOT_COUNT || spent.slot != slot || !stillSpent(spent, info))
+        return ActivateStep::Activate;
+    if (spent.sendFailed)
+        return ActivateStep::Stop;
+    if (!confirmedBuild(info.slots[1 - slot]))
+        return ActivateStep::Wait;
+    return ActivateStep::Send;
+}
+
 // SlotInfo::rejectReason, the values of gm_slots::RejectReason (ports/stm32/stm32_compat/src/gm_slots_logic.h).
 constexpr uint8_t REJECTED_CRASHED = 1;
 constexpr uint8_t REJECTED_NEVER_CONFIRMED = 2;

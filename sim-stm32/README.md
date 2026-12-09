@@ -55,17 +55,17 @@ bash scripts/sim.sh stm32 test sim-stm32/tests/flash.robot   # one suite
 
 ## The tests
 
-`tests/*.robot`, run by `stm32 test` (2026-12-09: 10 suites, 36 tests, all passing). T-61 added `fault_traps.robot`, 7
+`tests/*.robot`, run by `stm32 test` (2026-12-09: 11 suites, 38 tests, all passing). T-61 added `fault_traps.robot`, 7
 tests, which boots a test-fault slot A image that `stm32 test` builds into `.pio/build-faulttest` and reads the
 post-mortem record from the hook at `gm_postmortem_boot`; stage 4c added `plant.robot`; T-37 added `followup.robot`, 3
-tests; stage 4d added `safety.robot`. Timeouts are virtual time, so the results do not depend on the PC's load. The
-tests take values and times from the lines the hooks, the plant and the stand-in log: `RCC_CSR` at the bootloader's
-first instruction, BKP18R and BKP19R at the application's, and the virtual time at the end of every line
-(` t=<seconds>`, read with `Time Of`). They never read firmware state after a log tester pause, which lands at the end
-of a quantum, or not at all when the line was already logged. The tests that drive the bootloader over J1 use
-`tests/j1.py`, a small stand-in for the module's update sender (BEGIN, DATA, END and INFO framed as `UartFraming.h`
-frames them), checked against the bytes `test/test_frozen_link` records; the plant tests use `tests/module.py`, the
-stand-in for the module's protocol side (below).
+tests; T-76 added `refusals.robot`, 2 tests; stage 4d added `safety.robot`. Timeouts are virtual time, so the results
+do not depend on the PC's load. The tests take values and times from the lines the hooks, the plant and the stand-in
+log: `RCC_CSR` at the bootloader's first instruction, BKP18R and BKP19R at the application's, and the virtual time at the
+end of every line (` t=<seconds>`, read with `Time Of`). They never read firmware state after a log tester pause, which
+lands at the end of a quantum, or not at all when the line was already logged. The tests that drive the bootloader over
+J1 use `tests/j1.py`, a small stand-in for the module's update sender (BEGIN, DATA, END, INFO and ACTIVATE framed as
+`UartFraming.h` frames them), checked against the bytes `test/test_frozen_link` records; the plant tests use
+`tests/module.py`, the stand-in for the module's protocol side (below).
 
 | Suite | What it checks, on the real images |
 |---|---|
@@ -76,6 +76,7 @@ stand-in for the module's protocol side (below).
 | `models.robot` | The models' edge cases through register accesses from the monitor, not through the firmware: the keys unlock the flash and writing LOCK relocks it, a reset mid-program leaves the word as it was, a store during BSY keeps the first store's error, an erase set to fail erases nothing when a reset cuts it short, the monitor helpers refuse ranges outside flash, a locked watchdog write changes nothing, the PLL locks only with its input oscillator on. |
 | `clocks.robot` (G4) | 16 MHz out of reset, 96 MHz in the application, 25 MHz in the update mode, which gives up after 30.0 s of virtual time and resets with SFTRSTF. |
 | `plant.robot` (4c) | The controller counts 100 zero-crosses a second on PA0 and divides down to 50 Hz. With the stand-in sending the display's default gains and a 93 C setpoint, the boiler heats at full power, reaches the setpoint in about a minute, overshoots by under 3 C and stays within 1 C under and 3 C over for the next minute, the heater cycling at part power; the controller's own reports over J1 follow the plant. With the heater on, the valve open and the pump at half power, the stand-in stops pinging: the outputs stay on for 20 s, then go off together with the link-loss stop and stay off, and the controller reports error 5 once the link is back. |
+| `refusals.robot` (T-76) | What the module's answers to a refused update rest on, with `j1.py` in the module's place and `module.py` heating: a controller that heats with no pings refuses `BEGIN` as busy at the module's first three tries and takes the fourth, 35 s after the first refusal, once its link-loss stop has turned everything off; after a `REASON_NO_ACTIVATION_LEFT` refusal (slot A's 8 activation pairs filled) the bootloader still waits and takes a `BEGIN` at once. |
 | `followup.robot` (T-37) | The module's follow-up after a refused ACTIVATE, with `j1.py` in the module's place: INFO every second keeps the update mode past 30 s, and the ABORT the follow-up now sends ends it at once and slot A starts; one INFO and then silence ends it 30 s after that INFO; with no valid slot an ABORT only resets into the same wait. |
 | `safety.robot` (4d) | Each test switches the heater, the valve and the pump on through the stand-in, breaks something and checks from the plant's lines when the outputs go off. The thermocouple reads open circuit: the heater goes off 2.25 s after the first failed read (the 10th failure in a row), the thermal-runaway stop 0.25 s later turns off the valve and the pump, and the module hears error 4. The heater relay welds shut with the boiler at 160 C: the runaway stop comes at the first reading over 170 C (170.02 C), and the boiler goes on heating. Both stops hold with the cause gone and the module sending its whole state again. A null-pointer read in the test-fault image: every output off at the same instant in the log as the MemManage handler, the watchdog's reset 2.0 s later, nothing on through the next boot. The loop task stalls: the outputs stay on until the task watchdog stops the controller at 12.2 s of uptime, the watchdog resets the chip 1.9 s later, and the next boot sends the module `reset=iwdg,pin` and `stop=task-stall ... task=loop` over J1. |
 
