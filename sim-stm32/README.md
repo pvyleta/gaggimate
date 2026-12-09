@@ -120,6 +120,10 @@ module_pings 0      stop (0) or resume (1) the pings and every command; keepaliv
 module_status       print what it knows
 ```
 
+Start the stand-in only on a run without `--j1`: a program on the J1 socket would feed the same USART2, and the
+controller cannot tell the two senders apart. `run.sh` refuses `--j1` with `--heat`; `module_start` from the monitor does
+not check.
+
 ## Files
 
 | File | What it is |
@@ -166,8 +170,9 @@ wired up there. The stage 4b models have not been run on Windows.
   controller's, not the machine's. No water tank, steam, puck that changes during a shot, or scale. The pump's duty is the
   share of time PSM holds its gate high; the triac's own timing is not modelled.
 - `module.py` stands in for the module's protocol side only: no Wi-Fi, web UI, profiles or brew process, and fixed gains.
-- A C# model that does not compile, or any other error in a script, stops Renode here without a word: `run.sh` waits
-  until its time limit and `renode-test` until the suite's. To see the compiler's errors, include the models the file
+- A C# model that does not compile, or any other error in a script, stops Renode here without a word: `run.sh --for`
+  waits until its wall-time limit, `run.sh` without `--for` until Ctrl+C or `scripts/sim.sh stm32 stop`, and
+  `renode-test` until the suite's time limit. To see the compiler's errors, include the models the file
   uses, then a Python file (`include @check.py`) that calls
   `Antmicro.Renode.Utilities.AdHocCompiler().Compile(System.Array[str](['<path>.cs']))` in a `try` block and writes the
   exception's text to a file; printing it shows nothing either.

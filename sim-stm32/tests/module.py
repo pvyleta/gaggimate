@@ -484,6 +484,7 @@ def mc_module_pings(state):
             m._send_state(now)
     else:
         m.queue = []
+        m.in_flight = None  # no resend either: from here on the controller hears keepalives and ACKs only
         m._log(now, "pings and commands stop, after ping %d" % m.pings)
 
 

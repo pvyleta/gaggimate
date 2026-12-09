@@ -381,8 +381,9 @@ Bench (the owner's Windows PC, 2026-12-06):
   started USART2 and its DMA are lost, as on the chip: wait 10 ms after the `runUpdate` mark. The Robot log tester drops
   entries before a match, so wait for log lines in the order they appear.
 - **BlackPill sim plant (SQ-07 stage 4c, L-193).** A C# model that does not compile, or any error in a Renode script,
-  makes Renode wait without a word until `run.sh`'s or `renode-test`'s time limit; `sim-stm32/README.md` (known gaps)
-  says how to see the compiler's errors. The controller's J1 link comes up about a second before it takes commands (the
+  makes Renode wait without a word: `run.sh --for` until its wall-time limit, `run.sh` without `--for` (as in
+  `stm32 run --heat 93`) until Ctrl+C or `scripts/sim.sh stm32 stop`, `renode-test` until the suite's time limit;
+  `sim-stm32/README.md` (known gaps) says how to see the compiler's errors. The controller's J1 link comes up about a second before it takes commands (the
   pump's one-second zero-cross count sits between), so commands sent at link up are dropped; the module, and the
   stand-in, send them again. `scripts/sim.sh stm32 status` lists only `stm32 run`: a `stm32 test` run or a Renode
   started by hand is not listed, so check `ps` in WSL too before a long run (T-64).

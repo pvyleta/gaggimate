@@ -1537,8 +1537,9 @@ T-39 builds, not through the local ff-only merge.
   returns the last PID output, and `Heater::stop()` and the `setpoint <= 0` branch of `Heater::loop()` switch the pin
   off without resetting it. The module, its web UI and the shot history then show a heater that is off as fully on.
   Upstream code (`lib/GaggiMateController/src/peripherals/Heater.cpp`, `Heater.h`).
-- **Do:** report 0 while the heater is stopped or has no setpoint (for example, reset `output` when the loop takes the
-  off branch), behind the fork's flags or offered upstream, per hard rule 3. Add a host test, and check it in the sim:
+- **Do:** report 0 while the heater is not autotuning and either is stopped or has no setpoint (for example, reset
+  `output` when the loop takes the off branch); keep reporting the autotune output while `autotuning` is set, which runs
+  with any setpoint. Put it behind the fork's flags or offer it upstream, per hard rule 3. Add a host test, and check it in the sim:
   `plant.robot`'s link-loss test can then require the module to see `heater 0 %` after the stop.
 - **Done when:** the module sees 0 % within a report after the stop, the stock `controller` binary is unchanged or the
   change is labelled, and the sim test checks it.

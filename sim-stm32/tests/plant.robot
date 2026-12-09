@@ -87,7 +87,7 @@ The Outputs Go Off When The Pings Stop
     ${from}=    Time Of    ${quiet}
 
     # The last ping or command went out at most 2 s before; the controller trips 21 to 21.25 s after it.
-    Should Not Be In Log    plant: heater off    timeout=18
+    Should Not Be In Log    plant: heater off    timeout=18    pauseEmulation=true
     ${heater}=    Wait For Log Entry    plant: heater off    timeout=6
     ${valve}=    Wait For Log Entry    plant: valve closed    timeout=1
     ${stop}=    Wait For Log Entry    Ping timeout detected. Turning off heater and pump for safety.    timeout=1
@@ -105,7 +105,7 @@ The Outputs Go Off When The Pings Stop
 
     # The controller tells the module once the link is back, and nothing comes on again.
     Wait For Log Entry    j1 module: controller error 5 (ping timeout)    timeout=5
-    Should Not Be In Log    plant: heater on    timeout=10
+    Should Not Be In Log    plant: heater on    timeout=10    pauseEmulation=true
     # The first summary after the stop still covers the seconds before it; the next one is all after.
     Wait For Log Entry    plant: boiler    timeout=5
     ${summary}=    Wait For Log Entry    plant: boiler    timeout=6
