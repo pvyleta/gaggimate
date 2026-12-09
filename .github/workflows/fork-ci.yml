@@ -238,7 +238,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.stm32sim == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # A run takes 5 to 20 minutes. The tests stop themselves after 25 (GM_STM32_TEST_LIMIT below) and name the files that
+    # hung, so the job limit only catches a hang before or after them (T-97).
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
@@ -263,16 +265,18 @@ jobs:
       - name: Install Renode and the Python packages of its test runner
         run: bash scripts/sim.sh stm32 setup
       - name: Build the two images and the test-fault image, then run every Robot test, one file per CPU
+        env:
+          GM_STM32_TEST_LIMIT: "1500"
         run: bash scripts/sim.sh stm32 test --jobs "$(nproc)"
       - name: Collect the build logs and the Robot results
-        if: failure()
+        if: failure() || cancelled()
         run: |
           dest="$RUNNER_TEMP/stm32-sim-results"
           mkdir -p "$dest"
           cp ~/.cache/gm-sim/*/stm32-build*.log "$dest/" || true
           cp -rL ~/.cache/gm-sim/*/stm32-tests/latest "$dest/tests" || true
       - uses: actions/upload-artifact@v7
-        if: failure()
+        if: failure() || cancelled()
         with:
           name: stm32-sim-results
           path: ${{ runner.temp }}/stm32-sim-results
