@@ -163,6 +163,11 @@ for one only for what the PC cannot reach (SQ-07).
     other checkouts' simulators alone: never use `stop --force` on another session's. A checkout with an older `sim.sh`
     neither queues nor spares others on `stop`.
   - If the sim does not build with your change, fix it inside `sim/` or behind `GAGGIMATE_SIM`, never in the stock envs.
+  - `bash scripts/sim.sh test` (in the background, about 3 minutes) runs the black-box tests in `scripts/sim_tests/` on
+    a simulator of its own with an empty state: the regression check for the display firmware, which CI also runs (job
+    `sim`). `bash scripts/sim.sh test --upstream` runs the same tests against upstream's firmware: a test that fails on
+    the fork but passes there is a regression the fork brought in. A display feature that the sim can reach gets a test
+    there, marked `@fork_only` (T-85). `gm.py --host 127.0.0.1:8080` drives the simulator like the machine.
 - **Controller side: host tests.** `python -m platformio test -e native`. Logic you add to a header the tests can
   include gets a test.
 - **Controller side: the BlackPill sim.** `bash scripts/sim.sh stm32 test` builds the real bootloader and slot A image

@@ -199,8 +199,39 @@ jobs:
           curl --silent --show-error --output /dev/null --retry 50 --retry-delay 1 --retry-all-errors "$OTA_CHAOS_URL/control/ping"
           python3 -m platformio test -e native
 
+  # The display firmware in upstream's desktop simulator, and the black-box tests in scripts/sim_tests/ against it
+  # (T-85). Upstream's CI does not build the simulator either, so a change could break it unseen.
+  sim:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: ./.github/actions/fork-setup-pio
+        with:
+          cache-name: sim
+      - name: Install SDL2, and the WebSocket client the tests use
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libsdl2-dev
+          pip install websocket-client==1.8.0
+      - name: Build the web UI
+        run: bash scripts/build_webui.sh
+      - name: Build the simulator
+        run: python3 -m platformio run -e display-sim
+      - name: Run the tests against it
+        run: python3 scripts/sim_tests/run_suite.py -v
+
   # The BlackPill sim (SQ-07, T-87): the real bootloader and slot A image in Renode 1.17.1, and the Robot tests in
-  # sim-stm32/tests/ against them (boot, updates over J1, reset flags, DMA, clocks, fault traps, the link-loss stop).
+  # sim-stm32/tests/ against them (boot, updates over J1, reset flags, DMA, clocks, fault traps, the safety stops).
   # Only when something the two images or the sim are made from changed (scripts/ci/changes.sh). The tests time
   # virtual time, so a slow runner makes them slower, not wrong.
   stm32-sim:
@@ -318,7 +349,7 @@ jobs:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
   ci-gate:
-    needs: [changes, format, doc-refs, stm32, stm32-sim, stock, module, native, web, cppcheck, sonar]
+    needs: [changes, format, doc-refs, stm32, stm32-sim, stock, module, native, sim, web, cppcheck, sonar]
     # always(): a required check that is skipped counts as passed, so this one must run whatever happened before it.
     if: always()
     runs-on: ubuntu-latest

@@ -6,6 +6,8 @@ Documentation       What the BlackPill sim tests share (side-quests/SQ-07-simula
 
 *** Variables ***
 ${SETUP}                    ${EMPTY}
+# The same machine with the test-fault slot A image (-DGM_STM32_TEST_FAULT), which scripts/sim.sh stm32 test builds.
+${SETUP_FAULTTEST}          ${EMPTY}
 # RM0383 memory map.
 ${FLASH}                    0x08000000
 ${FLASH_SR}                 0x40023C0C
@@ -24,15 +26,38 @@ ${H_BOOTS_0}                0x4088
 ${H_BOOTS_1}                0x408C
 ${MODE_ENTER_UPDATE}        0x54445055
 ${FLASH_ERRORS}             0x1F2
+# What run.sh's hook at gm_postmortem_boot logs: the record of the last stop, before the new boot counts or clears it.
+${RECORD}                   == gm_postmortem_boot (the record of the last stop)
+# GM_FAULT_* in gm_failsafe.h: why the controller stopped, the record's REASON.
+${STOP_USAGE}               6
+${STOP_MEMMANAGE}           7
+${STOP_TASK_STALL}          11
 
 
 *** Keywords ***
 Set Up The BlackPill
-    [Documentation]    The machine as stm32 run builds it, the J1 helper (j1.py) and a log tester; not started yet.
-    Should Not Be Empty    ${SETUP}    Start this with scripts/sim.sh stm32 test, which sets SETUP
-    Execute Command    include @${SETUP}
+    [Documentation]    The machine as stm32 run builds it, the J1 helper (j1.py) and a log tester; not started yet. With
+    ...    `setup`, another machine set-up that run.sh wrote: SETUP_FAULTTEST has the test-fault image in slot A.
+    [Arguments]    ${setup}=${SETUP}
+    Should Not Be Empty    ${setup}    Start this with scripts/sim.sh stm32 test, which sets SETUP and SETUP_FAULTTEST
+    Execute Command    include @${setup}
     Execute Command    include @${CURDIR}/j1.py
     Create Log Tester    10
+
+Set Up The Plant
+    [Documentation]    The BlackPill and its plant, with the module stand-in (module.py) loaded but not started.
+    [Arguments]    ${setup}=${SETUP}
+    Set Up The BlackPill    ${setup}
+    Execute Command    include @${CURDIR}/module.py
+
+Next Plant Summary
+    [Documentation]    The plant's next five-second summary: its virtual time, the boiler in C and the heater's share in %.
+    ${line}=    Wait For Log Entry    plant: boiler    timeout=6
+    ${t}=    Time Of    ${line}
+    ${m}=    Evaluate    re.search(r'plant: boiler ([0-9.]+) C, heater (\\d+) %', $line)    modules=re
+    ${boiler}=    Evaluate    float($m.group(1))
+    ${heater}=    Evaluate    int($m.group(2))
+    RETURN    ${t}    ${boiler}    ${heater}
 
 Ask For The Update Mode
     [Documentation]    As the application does before its reset into the bootloader: BKP17R = MODE_ENTER_UPDATE.
@@ -104,3 +129,20 @@ Send On J1 And Expect Answer
     Execute Command    ${command}
     ${answer}=    Execute Command    j1_answer ${cmd} ${status} ${value}
     Wait For Bytes On Uart    ${answer.strip()}    timeout=${timeout}
+
+Field Of
+    [Documentation]    The value of NAME=0x... in a line that a run.sh hook logged.
+    [Arguments]    ${line}    ${name}
+    ${value}=    Evaluate    int(re.search(r' ${name}=0x([0-9A-Fa-f]+)', $line).group(1), 16)    modules=re
+    RETURN    ${value}
+
+Field Should Be
+    [Arguments]    ${line}    ${name}    ${expected}
+    ${value}=    Field Of    ${line}    ${name}
+    Should Be Equal As Integers    ${value}    ${expected}    ${name} in: ${line}
+
+Bits Should Be Set
+    [Arguments]    ${line}    ${name}    ${bits}
+    ${value}=    Field Of    ${line}    ${name}
+    ${set}=    Evaluate    ${value} & ${bits}
+    Should Be Equal As Integers    ${set}    ${bits}    ${name} lacks ${bits} in: ${line}
