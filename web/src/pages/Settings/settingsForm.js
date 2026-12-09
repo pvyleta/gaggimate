@@ -29,6 +29,31 @@ export function splitPidString(pidString) {
   return { pid: pidString, kf: '0.000' };
 }
 
+// Applies what the user typed, took from a profile or imported, and marks gains among it as set by the user, even when
+// they equal the ones shown: the page may have missed a change on the module.
+export function withEdit(formData, fields) {
+  const gains = 'pid' in fields || 'kf' in fields;
+  return { ...formData, ...fields, ...(gains ? { pidEdited: true } : {}) };
+}
+
+// Gains go back to the module only when the user set them. The module saves autotuned gains by itself, and a save that
+// does not mention them cannot overwrite those, however old the form is.
+export function withoutUneditedPid(formData) {
+  const { pidEdited, ...fields } = formData;
+  if (!pidEdited) {
+    delete fields.pid;
+    delete fields.kf;
+  }
+  return fields;
+}
+
+// Puts autotuned gains into a loaded form and leaves its other, possibly unsaved, fields alone. A form that has not
+// loaded stays empty, so that it does not pass for a loaded one.
+export function withAutotunePid(formData, pidString) {
+  if (!pidString || !Object.keys(formData).length) return formData;
+  return { ...formData, ...splitPidString(pidString), pidEdited: false };
+}
+
 export function parseAutoWakeupSchedules(autowakeupSchedules) {
   const defaultSchedule = [{ time: '07:00', days: [true, true, true, true, true, true, true] }];
   if (!autowakeupSchedules) {

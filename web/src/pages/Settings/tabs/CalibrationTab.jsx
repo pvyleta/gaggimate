@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useContext } from 'preact/hooks';
+import { useState, useEffect, useCallback, useContext, useRef } from 'preact/hooks';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { ApiServiceContext } from '../../../services/ApiService.js';
 import { OverviewChart } from '../../../components/OverviewChart.jsx';
@@ -28,9 +28,17 @@ export function CalibrationTab({ formData, setField }) {
   const selection = parseProfileSelection(formData.machineProfileSelection);
   const profileWattage = heaterWattageFromSelection(selection, MACHINE_PROFILES);
 
+  // A newly selected profile without a wattage of its own gets the default, not the previous profile's number. The first
+  // load of the settings is not a new selection, so a number typed before it stays.
+  const selectedId =
+    formData.machineProfileSelection === undefined ? undefined : (selection?.id ?? '');
+  const previousId = useRef(selectedId);
   useEffect(() => {
+    const changed = previousId.current !== undefined && previousId.current !== selectedId;
+    previousId.current = selectedId;
     if (profileWattage !== undefined) setAutotuneWattage(profileWattage);
-  }, [profileWattage]);
+    else if (changed) setAutotuneWattage(DEFAULT_HEATER_WATTAGE);
+  }, [selectedId, profileWattage]);
 
   const onStartAutotune = useCallback(() => {
     apiService.send({
