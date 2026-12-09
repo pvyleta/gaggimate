@@ -57,6 +57,11 @@ IDE (CLion/VSCode) it shows up under the `display-sim` environment as the
   (profile images, history on SD). Without it the sim behaves like a panel without a card.
 - **Bluetooth scale**: keys `3` (empty scale), `4` (empty dosing cup, 62.4 g), `5` / `6` (cup with 18.0 g / 20.5 g),
   `t` (tare) and `0` (scale off) drive a simulated scale, so weight-based features and Smart Dose can be tried.
+- **Rockers and controller restarts over HTTP** (fork, T-69), for runs without a window:
+  `POST /sim/switch?index=0&on=1` sets the brew (0) or steam (1) rocker, and
+  `POST /sim/controller/restart?down=2000` drops the link and brings it back after `down` ms. After each link-up
+  the mock reports both rockers 1.2 s later, as the controller does at its start. The rockers are kept in
+  `sim_data/switches`, so a rocker left on is still on at the next start.
 - **AP mode**: `--ap` clears the Wi-Fi credentials, so the display falls back to
   its access point like a fresh device (setup wizard Wi-Fi step). The next run
   without it seeds the sim network again.
