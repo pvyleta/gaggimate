@@ -1,0 +1,21 @@
+# How long each Robot file takes, in seconds. scripts/ci/shard_robot.py reads it to split the files between the shards
+# of the CI job `stm32-sim` (T-98) and to start the longest first. It only balances the work: a file that is missing here
+# still runs, with a default weight, and a stale number costs time, not coverage.
+#
+# Measured on 2026-12-09 on a CI runner (4 vCPUs, four files at once; run 48380994933). Refresh them when a file's tests
+# change much: each `Running suite ... tests/<file>.robot` line of the job log and the `Suite ... finished` line after it
+# give the file's time.
+plant         401
+fault_traps   388
+safety        206
+followup      173
+pressure      158
+zero_cross    150
+heater_rise   126
+refusals      109
+clocks         82
+boot           70
+flash          49
+reset_flags    16
+dma            11
+models         11
