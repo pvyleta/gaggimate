@@ -56,10 +56,11 @@ The code map in CONTRIBUTING.md describes upstream's layout and is still accurat
 
 1. **Safety.** The board switches mains and a boiler heater. Never weaken the boiler temperature cut-offs (a reading
    above 170 C; a sensor that reads 0 C or below or fails half its reads; on the BlackPill, a heater at 90 % or more
-   whose boiler reading does not rise, T-77), the 20 s link-loss stop, the STM32 fail-safe or the task watchdog. The code calls
-   all three cut-offs "thermal runaway"; none of them sees a sensor that still reads part of the heat. Never run or
-   suggest a live-mains test without the setup in PLAN section 3. Flashing over a cable and bring-up happen with the
-   machine unplugged at the wall; updating the module over Wi-Fi is the exception (PLAN section 3 rule 4).
+   whose boiler reading does not rise, T-77), the 20 s link-loss stop, the pump gate's zero-cross watchdog (T-71), the
+   STM32 fail-safe or the task watchdog. The code calls all three cut-offs "thermal runaway"; none of them sees a sensor
+   that still reads part of the heat. Never run or suggest a live-mains test without the setup in PLAN section 3.
+   Flashing over a cable and bring-up happen with the machine unplugged at the wall; updating the module over Wi-Fi is
+   the exception (PLAN section 3 rule 4).
 2. **No hardware or cable changes.** If a step would need one, record it as a blocker in the ledger and do not do it.
 3. **Keep the firmware diff isolated.** Put changes behind build flags (`GM_*`, `GAGGIUINO_V3_STM32`) or in
    `ports/stm32/`, so that the stock envs (`controller`, `display`, `display-headless-8m`) build as they did and upstream
@@ -77,9 +78,22 @@ The code map in CONTRIBUTING.md describes upstream's layout and is still accurat
      (`python scripts/bench/gm.py update <tag>`), which also replaces the BlackPill's controller. Say that you did, and
      what both boards run now.
 
-   A build that changes a safety path (hard rule 1) is installed only once the owner has agreed and set up PLAN section
-   3. Releases (`-gaggifree<N>`), any other tag, moving or deleting tags and releases, and flashing over USB or the
-   ST-Link happen only when the owner asks.
+   **An install waits for the owner's yes when the build changes what switches the heater, pump or valve** (LEDGER
+   D-T80-1): the controller, the J1 link or the module's process code. Whether it does is read from the diff, not
+   judged: compare the tag to install with the tag the machine runs (`gm.py update` alone shows it). Any file listed, or
+   a running build whose commit cannot be fetched, means ask first:
+
+   ```bash
+   git fetch origin tag <running tag> tag <new tag>   # the clone is shallow
+   git diff --stat <running tag> <new tag> -- lib/GaggiMateController lib/NanoPbComm lib/NayrodPID src/controller \
+       ports/stm32 src/stm32_bootloader scripts/stm32_sources.py platformio.ini src/display/core/process \
+       'src/display/core/Controller.*' 'src/display/core/ControllerSlots.*' 'src/display/core/ButtonHandler.*' \
+       src/display/core/StartupModeHold.h src/display/core/SwitchResync.h src/display/plugins/BoilerFillPlugin.cpp
+   ```
+
+   A build that changes a safety path (hard rule 1) also needs the set-up of PLAN section 3 before it is installed.
+   Releases (`-gaggifree<N>`), any other tag, moving or deleting tags and releases, and flashing over USB or the ST-Link
+   happen only when the owner asks.
 6. **Stay in scope.** Do one card or one side-quest stage per session. Record other work you find as a `proposed` card
    (a new file in `docs/fork/tasks/`), a new side quest, or an entry in docs/fork/SHELVED.md. Do not do it, and do not let new ideas grow
    inside the existing docs.
