@@ -562,7 +562,7 @@ nothing new, and the record is marked seen once its line is queued, not once it 
 Built only with `-DGM_REMOTE_LOG`, set in `env:controller-stm32-blackpill` and `env:display-headless-n16r8` (no other env sees
 it). The log still goes to USB CDC exactly as before; every line also goes to the module over J1, which serves it on Wi-Fi at
 `/api/controller/log` and passes `/api/controller/console` back to the serial command handler. Design, wire format and stages:
-[SQ-03](side-quests/SQ-03-controller-log-over-wifi.md). Not run on hardware (stage 2).
+[SQ-03](https://github.com/pvyleta/gaggimate/issues/88). Not run on hardware (stage 2).
 
 **It must not slow the controller** (`src/controller/stm32_remote_log.cpp`):
 
@@ -591,7 +591,7 @@ cost 4,392 B of RAM.
 Design written 2026-12-07 for SQ-02 stage 0. Stage 1 (T-30) built the bootloader and the slot builds the same day; 13.15
 records what was built and where it differs, and the bench that ran it on the board the same day. Stage 2 (T-31, 2026-12-08)
 built the receiver and the module's side, not yet run; 13.16 records it. The owner's decisions D1 to D11
-and the findings F1 to F6 are in [SQ-02 section 8](side-quests/SQ-02-blackpill-update-through-module.md). This section turns
+and the findings F1 to F6 are in [SQ-02 section 8](https://github.com/pvyleta/gaggimate/issues/87). This section turns
 them into a design that stages 1 to 3 can build and test. Where the two disagree, D1 to D11 win and this section must be fixed.
 
 **In plain words.** A small program of our own, the bootloader, takes the first 16 KB of the BlackPill's flash. It is only ever

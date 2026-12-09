@@ -2,8 +2,8 @@
 
 Read this first. It tells you the goal, where the work stands and what to do next. Evidence
 is in [LEDGER.md](LEDGER.md) (entries in `docs/fork/ledger/`), the roadmap in [PLAN.md](PLAN.md), the agent work queue in
-[TASKS.md](TASKS.md) (cards in `docs/fork/tasks/`), the controller build in [STM32-PORT.md](STM32-PORT.md), ideas set aside
-in [SHELVED.md](SHELVED.md).
+[GitHub Issues](ISSUES.md) (the old cards included), the controller build in [STM32-PORT.md](STM32-PORT.md), ideas set aside
+in issues labelled `shelved`.
 
 Rewritten 2026-12-06, when the owner narrowed the goal (D-11) and the docs were cleaned up
 to match. Updated 2026-12-07 after the first mains use, SQ-03 stage 1, T-26 profile wattage, the T-27 autotune fix, the
@@ -82,7 +82,7 @@ Wi-Fi with no cable (SQ-03), and PID Autotune completes on mains (T-27, L-167). 
 | Local clone | `%USERPROFILE%\pvyleta\gaggimate` (outside OneDrive). Shallow. Remotes: `origin` = the fork, `upstream` = `jniebuhr/gaggimate`. |
 | Active branch | `master`, since 2026-12-07 (LEDGER D-13). Before that the work was on `stm32-blackpill-spike`; `master` was fast-forwarded to it, so the history is the same, and Claude session worktrees, which start from `master`, now have the port. **Pushed to `origin` on 2026-12-07 at the owner's request, and again on 2026-12-08 for T-38** (Actions were off until then; see CI below). On top of the shared history (`d3f1058`): `8904bfa` the STM32 build, `afa97d9` the headless module env (D-10), `45abf1a` the STM32 build as the only V3 target, `ba6627a` the docs cleanup, the TASKS.md commit, one commit per card T-01 to T-18, then `cdab72d` (bench records T-10 to T-13, ST-Link upload), `64c2829` (T-20 fix), `c71fee2` (T-19) and the commit that adds this update and `scripts/bench/`. The main checkout includes T-26 at `f2e3de1`, followed by the T-27 fix and its tests/docs on `master`. The fix has not been flashed. |
 | How changes land (T-39, 2026-12-08, D-15) | **Only through pull requests, docs included.** Branch from `origin/master`, push, `gh pr create` from the template, `gh pr merge --auto --squash` (an upstream merge: `--merge`, UPSTREAM.md, D-20), answer every review comment; then fast-forward the main checkout to `origin/master`. Nobody pushes `master`; tags, releases and flashing need the owner's word. A ruleset requires `ci-gate`, `claude-review`, the SonarQube Cloud gate, `CodeQL`, one approving review (in practice the Claude review's, which replaced CodeRabbit on 2026-12-09, D-21) and resolved conversations. A commit that landed on the local `master` goes through a branch and a PR. Details: AGENTS.md, Git workflow. |
-| Commits | One card at a time (TASKS.md protocol), conventional messages. Other sessions may share the main checkout: check `git status` for someone else's uncommitted work, and stage only your own hunks. |
+| Commits | One issue at a time, conventional messages. Other sessions may share the main checkout: check `git status` for someone else's uncommitted work, and stage only your own hunks. |
 | CI (T-38, 2026-12-08, L-175) | **The fork has CI on GitHub.** `.github/workflows/fork-ci.yml` runs on every pull request and on pushes to `master`; **`ci-gate` is the one job to look at**. It builds the STM32 envs and the module, compares the stock `controller` with the PR's base (label `stock-binary-changed` to allow a difference), runs every host test and, when `web/` changed, the web checks. `format` (the changed lines and every file the fork added, clang-format 20.1.8) and `cppcheck` (medium and high findings on the STM32 env, over the fork's controller-side files) block since T-42 (2026-12-09); `doc-refs` blocks an ID the docs do not define (D-18, 2026-12-08). `sonar` scans for SonarQube Cloud. CodeQL default setup is on. Upstream's `check.yml` and `ota-testbench.yml` also run; its three publishing workflows are disabled. What merging requires: the row above. |
 | Last recorded on hardware | **2026-12-08 evening, SQ-05 stages 2 and 3 (L-179, L-180), on mains: both boards run the first fork release `v1.10.0-gaggifree1` (`ca76738`). The module installed it over Wi-Fi from GitHub; at the first power-on on mains it updated the BlackPill (slot A, seq 6, confirmed after 63 s) before applying Brew (T-35). Open: the module restarted three times in that first minute, cause unknown (T-57).** Before that, **2026-12-08 evening, SQ-05 stage 2 (L-179), off mains: the module took the release over Wi-Fi; the BlackPill had no power without the ST-Link.** Before that, **2026-12-08, T-32 bench (L-171), off mains: bootloader v2 (`7c487d7`); slot B `8edc163` (seq 5, confirmed) running, slot A `7c487d7` (confirmed, activation seq 3) as the fallback; module `display-headless-n16r8` at `8edc163` with the `8edc163` slot builds, web UI rebuilt (786,424 B). Both report `v0.0.0-g8edc163`.** The module was flashed over COM3 with J1 connected. The owner's `startupMode` is Brew; the machine was left in Standby. Before that: **2026-12-07, evening: the BlackPill runs bootloader v1 (`stm32-bootloader`) and slot A (`controller-stm32-blackpill-a`) at `4966f5a`, stamp `v0.0.0-g4966f5a`, confirmed**, flashed by the agent over the ST-Link off mains during the T-30 bench (L-168); the module is still at `86e934a`. Before that: **2026-12-07, both boards at `86e934a`** (stamp `v1.10.0-gaggifree1-7-g86e934a`), built in a clean worktree with the web UI rebuilt, flashed with mains unplugged: the BlackPill over the ST-Link, the module over COM3 (L-167). This includes T-25 (log over J1 and Wi-Fi), T-26 and T-27. Autotune gains saved on the module: `30.056,0.334,138.830,0.735`. Before that: controller `c71fee2`, flashed 2026-12-06 at 22:48; module `display-headless-n16r8` with the T-20 fix (flashed 23:06), settings Pressure Sensor Rating 12 and SSR2 None, access point `GaggiMate` (the password is on the module's first-boot log and in the web UI, not in the repo). The owner ran the closed machine on mains (L-159) and again after the 2026-12-07 flash, with the ST-Link and the module's USB unplugged and J1 connected. |
 | Shelved branches | Local only: `shelved/redpill-adapter` (`d3f1058`) and `shelved/square-display` (`3366b74`). On `origin`, no pull request, parked by the owner on 2026-12-09: `sq-01-steam-refill` (`61429b5`, SQ-01) and `sq-04-native-mcp` (`0cc6cd2`, SQ-04 and T-29), each with a handover in `docs/fork/side-quests/SQ-NN/HANDOVER.md`. See SHELVED.md. |
@@ -161,8 +161,7 @@ the module's TX (R-20), the sensor is 12 bar (Q-11).
 ## 5. What to do next
 
 T-01 to T-13, T-15 to T-20, T-22, T-25 to T-28, T-30 to T-33, T-38 and T-76 are done, T-25, T-27, T-30 and T-32 verified on the machine (T-11 skipped by the owner, T-16 closed by T-38,
-T-14 and T-21 deferred by the owner on 2026-12-07). Take the next card (`python scripts/docs/index.py tasks --status open`) and follow the
-[TASKS.md](TASKS.md) protocol: one card per session. The owner's focus now is maintenance (2026-12-07):
+T-14 and T-21 deferred by the owner on 2026-12-07). Take the next open issue (`gh issue list -R pvyleta/gaggimate`), one issue per session. The owner's focus now is maintenance (2026-12-07):
 
 1. **T-28, profile reload versus tuned gains, is merged but not on the module** (2026-12-09, `579e292`, L-191). It goes
    there with the next release or module flash, which needs the owner's word. Until then the false prompt is still there.
@@ -172,7 +171,7 @@ T-14 and T-21 deferred by the owner on 2026-12-07). Take the next card (`python 
 2. **Upstream changes** come in by [UPSTREAM.md](../../UPSTREAM.md) (T-23, done 2026-12-08). The first run merged upstream up to
    `27fe64d`, two link fixes after `v1.10.0`, built and host-tested, not on the machine (L-185).
 3. **Updating the BlackPill through the module** is the side quest
-   [SQ-02](side-quests/SQ-02-blackpill-update-through-module.md) (was T-24). Stage 0 (design)
+   [SQ-02](https://github.com/pvyleta/gaggimate/issues/87) (was T-24). Stage 0 (design)
    was written on 2026-12-07 in [STM32-PORT.md section 13](STM32-PORT.md): a bootloader of our
    own in sector 0, two slots that run in place with trial boot and revert, and the module
    updating the controller on its own at start. The owner took the defaults of Q4 (13.14). Stage 1 is
@@ -197,11 +196,11 @@ T-14 and T-21 deferred by the owner on 2026-12-07). Take the next card (`python 
    sending the build into the spent slot once, with the slot kept in the module's preferences so that no start repeats a
    refusal. **T-79 (done 2026-12-09, L-T79-1, host-tested, not on the machine)** follows up a refused switch back before a
    transfer too, so its `ABORT` starts the trial again at once instead of after the bootloader's 30 s.
-4. **Controller log over Wi-Fi** ([SQ-03](side-quests/SQ-03-controller-log-over-wifi.md)) works on the machine since
+4. **Controller log over Wi-Fi** ([SQ-03](https://github.com/pvyleta/gaggimate/issues/88)) works on the machine since
    2026-12-07 (stage 2, L-167): read it with `scripts/bench/remote_log.py <log>` or `GET http://gaggimate.local/api/controller/log`,
    send `S` with `POST /api/controller/console`. Log checks need no cable while J1 is up. Stage 3 (the module's own log)
    waits for the owner (Q2).
-5. **Code at upstream's bar** ([SQ-06](side-quests/SQ-06-upstream-grade-code.md), opened 2026-12-08): first a PR pipeline on the fork (T-38 CI and T-39 reviewers and merge gate, both done 2026-12-08), then cleanup cards T-40 to T-54, one session and one PR each, run by an orchestrating session. **Since T-39 every change goes through a PR (D-15).** Only T-54, the closing bench with the owner, flashes anything. Until then the machine keeps what it runs, which since SQ-05 is `v1.10.0-gaggifree1` (L-180), no longer the `8edc163` the quest planned to keep there. **T-58 is done (2026-12-08, L-187):** of the first whole-fork review's 22 serious findings, 16 were real and are fixed (PRs 23, 25, 26, 27, 29), among them an update that could erase the last confirmed controller slot while the newest image ran on trial. The module's source now switches back to the confirmed build first, but the module on the machine (`v1.10.0-gaggifree1`) does not have that yet: it arrives with the next module release. Bootloader v3, which also refuses such an update, waits for T-54's ST-Link flash.
+5. **Code at upstream's bar** ([SQ-06](https://github.com/pvyleta/gaggimate/issues/91), opened 2026-12-08): first a PR pipeline on the fork (T-38 CI and T-39 reviewers and merge gate, both done 2026-12-08), then cleanup cards T-40 to T-54, one session and one PR each, run by an orchestrating session. **Since T-39 every change goes through a PR (D-15).** Only T-54, the closing bench with the owner, flashes anything. Until then the machine keeps what it runs, which since SQ-05 is `v1.10.0-gaggifree1` (L-180), no longer the `8edc163` the quest planned to keep there. **T-58 is done (2026-12-08, L-187):** of the first whole-fork review's 22 serious findings, 16 were real and are fixed (PRs 23, 25, 26, 27, 29), among them an update that could erase the last confirmed controller slot while the newest image ran on trial. The module's source now switches back to the confirmed build first, but the module on the machine (`v1.10.0-gaggifree1`) does not have that yet: it arrives with the next module release. Bootloader v3, which also refuses such an update, waits for T-54's ST-Link flash.
 6. **T-61, fault traps (built, host-tested and sim-tested 2026-12-08, L-186).** Not on the machine: the bench steps are in the
    card (machine unplugged at the wall, ST-Link and module only); the first brew and steam with it, on mains, are part of T-14.
    Until then the machine keeps the release it runs.
@@ -216,7 +215,7 @@ T-14 and T-21 deferred by the owner on 2026-12-07). Take the next card (`python 
    sim-tested; the test build `v1.10.0-g9840c09` with it is on both boards. The step was run again on 2026-12-09 at 20:09 PC clock: the first read was on and delivered, no process, no shot. Then the failed sequence was run on purpose at 20:14 the same day (first read off, the brew input on 0.2 s later, module first): Brew, no process, no shot. Why the first read was off at 18:55 is still open (the pins over SWD).
 8. **T-77, the heater-not-rising stop (built and host-tested 2026-12-09, L-198; shelved and off since 2026-12-09, T-95, D-T95-1).** If it is revived, a safety path, so it goes on the machine
    only once the owner agrees; the bench steps are in the card (the trip itself off mains, then normal use on mains). Q-16 (the thermal fuse) is answered: 180 C, the owner's reading (L-T94-1).
-9. **Simulating the machine** ([SQ-07](side-quests/SQ-07-simulate-the-machine.md)). Stages 1 to 3 done 2026-12-08:
+9. **Simulating the machine** ([SQ-07](https://github.com/pvyleta/gaggimate/issues/92)). Stages 1 to 3 done 2026-12-08:
    the display simulator runs in WSL2 through `scripts/sim.sh` (L-176), AGENTS.md (Testing) makes a test on the PC the
    default, and the real bootloader and controller image run unchanged in Renode (stage 3). Stage 4a done 2026-12-08
    (L-178): the BlackPill sim runs in Renode in WSL2 (`sim-stm32/`, README inside):
@@ -291,7 +290,7 @@ front what to connect where.
 - Follow `.editorconfig` (LF, 4 spaces in C/C++), format C/C++ before every commit (AGENTS.md,
   hard rule 8; not `scripts/format.sh`), and keep firmware changes behind build flags or in
   `ports/stm32`.
-- Do not let new ideas grow inside these docs. Park them in SHELVED.md.
+- Do not let new ideas grow inside these docs. Record them as issues.
 
 ## 7. How to re-check the evidence
 
@@ -502,16 +501,13 @@ Bench (the owner's Windows PC, 2026-12-06):
 | `CLAUDE.md` | Imports AGENTS.md for Claude Code, plus a few Claude-only notes |
 | `docs/fork/HANDOVER.md` | This file |
 | `docs/fork/PLAN.md` | Phases with gates, rollback |
-| `docs/fork/TASKS.md` | The protocol every agent follows for its card: one card per session |
-| `docs/fork/tasks/` | The cards, one file each (`T-NN.md`); `python scripts/docs/index.py tasks` prints the queue |
+| `docs/fork/ISSUES.md` | Where the old cards, side quests, questions and shelved ideas went: GitHub Issues, by old ID |
 | `docs/fork/AT-THE-MACHINE.md` | The owner's checklist for the first sessions at the machine (T-10 to T-12); its status note says what was done |
 | `scripts/bench/` | Bench tools: `gm.py` for the live machine over Wi-Fi (status, modes, brews, shots, settings, log), controller and module log readers, a module reset hold, a log waiter, an SWD output watcher (README inside) |
 | `docs/fork/LEDGER.md` | How to read the ledger, sources, pin map, gap analysis, dead ends |
-| `docs/fork/ledger/` | Facts, risks, decisions and questions, one file each (`L-185.md`, `D-T74-1.md`); `python scripts/docs/index.py ledger` lists them |
+| `docs/fork/ledger/` | Facts, risks and decisions, one file each (`L-185.md`, `D-T74-1.md`); `python scripts/docs/index.py ledger` lists them |
 | `docs/fork/RELEASES.md` | How the module finds updates on the fork (both channels), the tag scheme and how the module orders versions, and how to publish a release or a test build with `scripts/release_fork.sh` and install it (T-02, T-03, T-34, T-60) |
 | `docs/fork/ENVIRONMENT.md` | How the PC, WSL2, CI and the reviewers are set up, and why |
 | `docs/fork/STM32-PORT.md` | The controller build for the BlackPill: what it took, what is stubbed, run-time risks, review |
 | `UPSTREAM.md` | How to bring in upstream's changes: review points for the port, tests, the merge-commit pull request |
-| `docs/fork/SHELVED.md` | Ideas set aside and the branches that hold them |
 | `sim-stm32/` | The BlackPill sim: Renode platform, sensor models, `run.sh` and Robot tests (SQ-07; README inside) |
-| `docs/fork/side-quests/` | Optional projects outside the drop-in goal, one file each; index and rules in its `README.md` |

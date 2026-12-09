@@ -1,6 +1,6 @@
-## Card
+## Issue
 
-<!-- The task card or side-quest stage this does, or "none". -->
+<!-- "Closes #NN" for the issue this finishes, "Part of #NN" when the issue stays open, or "none" with a reason. -->
 
 ## What changed
 

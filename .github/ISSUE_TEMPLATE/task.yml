@@ -1,0 +1,38 @@
+name: Task (fork)
+description: One piece of work on the fork, sized for one session and one pull request.
+body:
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: What was found, and where. Link the evidence (a log, a file and line, an issue).
+    validations:
+      required: true
+  - type: textarea
+    id: do
+    attributes:
+      label: Do
+      description: The steps, and the files or docs to start from.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: What must hold, and how it is shown (built, host-tested, sim-tested, on the machine).
+    validations:
+      required: true
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: Out of scope
+  - type: dropdown
+    id: safety
+    attributes:
+      label: Safety path
+      description: Does this touch the fail-safe, the task watchdog, the boiler cut-offs, the link-loss stop or the pump gate (AGENTS.md hard rule 1)? If yes, add the `safety` label.
+      options:
+        - "No"
+        - "Yes"
+    validations:
+      required: true
