@@ -1,5 +1,5 @@
 *** Comments ***
-T-71: the zero-cross watchdog of the pump's gate (STM32-PORT.md section 15). The plant (models/GaggiPlant.cs) pulses the
+T-71: the zero-cross watchdog of the pump's gate (STM32-PORT.md section 16). The plant (models/GaggiPlant.cs) pulses the
 mains zero-cross into PA0, 100 times a second at 50 Hz, and `gpioPortA.plant MainsHz 0` stops it, as a failed detector
 would; the module stand-in (module.py) keeps J1 up and asks for the pump. The gate is PA1, read from GPIOA's output data
 register; the plant logs the pump as on at the gate's first rise and as off only 2.5 s after its last fall, so the times

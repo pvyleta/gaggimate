@@ -1,5 +1,5 @@
 // STM32 port: the zero-cross watchdog of the pump's gate (T-71). What it does and why: gm_zero_cross.h and
-// gm_zero_cross_logic.h; the design and its alternatives: STM32-PORT.md section 15.
+// gm_zero_cross_logic.h; the design and its alternatives: STM32-PORT.md section 16.
 //
 // Three contexts share the watchdog. The edge hook runs in the zero-cross interrupt (EXTI0, priority 6). The tick hook runs in
 // the SysTick interrupt, which FreeRTOS's port enters with interrupts up to its syscall ceiling (5) masked, so no edge can

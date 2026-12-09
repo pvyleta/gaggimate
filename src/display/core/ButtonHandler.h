@@ -6,6 +6,10 @@
 #include <mutex>
 #include <vector>
 
+#ifdef GM_SWITCH_RESYNC
+#include "SwitchResync.h"
+#endif
+
 // Turns raw press/release edges from the controller board into button actions
 class ButtonHandler {
   public:
@@ -21,6 +25,9 @@ class ButtonHandler {
         LONG_PRESS,     // momentary: held for LONG_PRESS_MS
         CLICK_END,      // momentary: released after a click that fired on press
         LONG_PRESS_END, // momentary: released after a long press
+#ifdef GM_SWITCH_RESYNC
+        FOUND_ON, // latching switch already on when the controller link came up: no action (T-69, SwitchResync.h)
+#endif
     };
 
     struct Config {
@@ -38,6 +45,10 @@ class ButtonHandler {
     void onRawState(uint8_t index, bool pressed, unsigned long now);
     // Emits deferred presses and long presses; call frequently (every ~50 ms).
     void loop(unsigned long now);
+#ifdef GM_SWITCH_RESYNC
+    // The controller link came up: a latching switch reported on next may be the controller's start, not a flip (T-69).
+    void onLinkUp(unsigned long now);
+#endif
 
   private:
     struct Pending {
@@ -56,12 +67,18 @@ class ButtonHandler {
     void press(uint8_t index, unsigned long now, std::vector<Pending> &out);
     void release(uint8_t index, std::vector<Pending> &out);
     void emit(const std::vector<Pending> &events);
+#ifdef GM_SWITCH_RESYNC
+    bool resyncReport(uint8_t index, bool pressed, unsigned long now);
+#endif
 
     std::mutex mutex;
     Config config;
     Callback callback;
     State state[BUTTON_COUNT];
     bool comboActive = false;
+#ifdef GM_SWITCH_RESYNC
+    SwitchResync resync;
+#endif
 };
 
 #endif // BUTTONHANDLER_H

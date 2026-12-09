@@ -1,5 +1,5 @@
 #pragma once
-// STM32 port: the zero-cross watchdog of the pump's gate (T-71, STM32-PORT.md section 15). The rules are in
+// STM32 port: the zero-cross watchdog of the pump's gate (T-71, STM32-PORT.md section 16). The rules are in
 // gm_zero_cross_logic.h; src/controller/stm32_zero_cross.cpp runs them:
 // - PSM's onPSMInterrupt() hook, at every edge PSM accepts, restarts the watchdog, and keeps PSM's level at 0 once a fault is
 //   latched.

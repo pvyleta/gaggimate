@@ -848,8 +848,62 @@ bool GaggiMateController::slotEnterUpdate() {
 }
 #endif
 
+#ifdef GM_HEATER_RISE_GUARD
+// T-77: at the end of the file for the same reason as slotEnterUpdate() above. Upstream would include the header at the top
+// and keep the guard as a member.
+#include <peripherals/HeaterRiseGuard.h>
+
+namespace {
+heater_rise_guard::Guard heaterRiseGuard; // one controller; used on the loop task only
+} // namespace
+
+// Watches the brew boiler only: the thresholds are worked out for a single small boiler (T-77). Reads what the heater, pump
+// and valve were last told, as sendSensorData() does from the same task. The over-temperature and read-error cut-offs stay
+// where they are; this adds a third way into the same shutdown.
+void GaggiMateController::checkHeaterRise(unsigned long now) {
+    holdRunawayLatch();
+    if (heater == nullptr || brewTemperature == nullptr)
+        return;
+    const float pumpPower = pump != nullptr && pump->getPumpPowerPtr() != nullptr ? *pump->getPumpPowerPtr() : 0.0f;
+    heater_rise_guard::Sample sample{};
+    sample.nowMs = static_cast<uint32_t>(now);
+    sample.temperatureC = brewTemperature->read();
+    sample.outputPercent = heater->getDutyCycle();
+    sample.heaterOn = heater->isAutotuning() || heater->getSetpoint() > 0.0f;
+    sample.waterDrawn = pumpPower > 0.0f || (valve != nullptr && valve->getState());
+    if (!heaterRiseGuard.update(sample))
+        return;
+    ESP_LOGE(LOG_TAG,
+             "Heater runaway: output %.0f%% for %lu s, reading %.2f C, lowest %.2f C, from %.2f C, needs +%.0f C. "
+             "Thermocouple off the boiler?",
+             sample.outputPercent, static_cast<unsigned long>(heater_rise_guard::kWindowMs / 1000), sample.temperatureC,
+             heaterRiseGuard.windowLowestC(), heaterRiseGuard.windowStartC(), heater_rise_guard::kMinRiseC);
+    thermalRunawayShutdown();
+}
+
+// A boiler, pump, valve or autotune command checks errorState on the comms task, then applies itself. If a trip on another
+// task (this one, or the thermocouple's) latches the error in between, the command lands after the stop, and
+// thermalRunawayShutdown() returns at once from then on. Here, on every loop pass (about every 250 ms), whatever is found on
+// while the error is latched is stopped again; no new command gets past the error check once it is set. This covers every
+// caller of the shutdown without moving a stock line.
+void GaggiMateController::holdRunawayLatch() {
+    heater_rise_guard::Outputs outputs{};
+    outputs.heaterOn = (heater != nullptr && (heater->getSetpoint() > 0.0f || heater->isAutotuning())) ||
+                       (heater2 != nullptr && (heater2->getSetpoint() > 0.0f || heater2->isAutotuning()));
+    const float pumpPower = pump != nullptr && pump->getPumpPowerPtr() != nullptr ? *pump->getPumpPowerPtr() : 0.0f;
+    outputs.waterOn = pumpPower > 0.0f || (valve != nullptr && valve->getState()) || (refill != nullptr && refill->getState()) ||
+                      (aux != nullptr && aux->getState());
+    // The zero-cross fault (T-71) latches the same way and is refused the same way, so it is held the same way.
+    const bool latched = errorState == ERROR_CODE_RUNAWAY || errorState == ERROR_CODE_ZERO_CROSS;
+    if (!heater_rise_guard::outputsBackOnWhileLatched(latched, outputs))
+        return;
+    ESP_LOGE(LOG_TAG, "Output back on while a latched error stands: stopping heater, pump and valve again");
+    stopOutputs();
+}
+#endif
+
 #ifdef GM_PLATFORM_STM32
-// T-71 (STM32-PORT.md section 15). At the end of the file for the same reason as slotEnterUpdate(). Latched like the thermal
+// T-71 (STM32-PORT.md section 16). At the end of the file for the same reason as slotEnterUpdate(). Latched like the thermal
 // fault, and for the same reason: on this board the controller runs from the same mains as the zero-cross detector, so edges
 // that stop while the controller runs mean a failed detector, or a mains break shorter than the power supply's hold-up; either
 // way the pump can no longer be timed. A fault already latched stays the one reported.

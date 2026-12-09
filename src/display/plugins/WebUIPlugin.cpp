@@ -87,13 +87,19 @@ void WebUIPlugin::loop() {
     }
 #endif
     if (updating) {
+#ifndef GM_OTA_START_GATE // startUpdate() has raised it already
         // Pass which component is being flashed: a controller update streams the
         // firmware over the controller link (BLE wants low latency), a display update
         // is over Wi-Fi (wants BLE to stay out of the radio's way). "" = both.
         pluginManager->trigger("ota:update:start", "component", updateComponent);
+#endif
         ota->update(OTA_CONTROLLER_UPDATES_ENABLED && updateComponent != "display", updateComponent != "controller",
                     controller->getClientController()->getOtaSender());
+#ifdef GM_OTA_START_GATE
+        releaseUpdate();
+#else
         pluginManager->trigger("ota:update:end");
+#endif
         updating = false;
     }
     if (!serverRunning) {
@@ -358,6 +364,11 @@ void WebUIPlugin::handleOTAStart(JsonDocument &request) {
         return;
     }
 #endif
+#ifdef GM_OTA_START_GATE
+    if (!startUpdate(request["cp"] | "", request["rid"] | "")) {
+        return;
+    }
+#endif
     updating = true;
     if (request["cp"].is<String>()) {
         updateComponent = request["cp"].as<String>();
@@ -365,6 +376,64 @@ void WebUIPlugin::handleOTAStart(JsonDocument &request) {
         updateComponent = "";
     }
 }
+
+#ifdef GM_OTA_START_GATE
+// Runs on the task that handles every WebSocket request, so no mode change from one is half way through. The update is
+// reserved before the machine is looked at: from then on it reads "updating" and no process or autotune can start
+// (Controller::isReady()), so the look below sees every one that started before. Refused, it leaves the machine as it was.
+bool WebUIPlugin::startUpdate(const String &component, const String &rid) {
+    const bool otherUpdate = !takeUpdate(component);
+    // The same parts loop() passes to ota->update(): a stale page, the app or a script can ask when nothing is offered.
+    const bool offered =
+        ota_start_gate::offered(OTA_CONTROLLER_UPDATES_ENABLED && component != "display", ota->isUpdateAvailable(true),
+                                component != "controller", ota->isUpdateAvailable(false));
+    const ota_start_gate::Refusal refusal =
+        ota_start_gate::refusal(otherUpdate, controller->isActive(), controller->isAutotuning(), offered);
+    if (refusal != ota_start_gate::Refusal::None) {
+        if (!otherUpdate) {
+            releaseUpdate();
+        }
+        refuseUpdate(component, rid, ota_start_gate::reason(refusal));
+        return false;
+    }
+    // Standby before the download: the heater's target drops, and the module restarts into Standby anyway.
+    controller->onOTAUpdate();
+    return true;
+}
+
+// False if another update holds the module. Otherwise the update is this request's, raised as ota:update:start.
+bool WebUIPlugin::takeUpdate(const String &component) {
+    if (updating || controller->isUpdating()) {
+        return false;
+    }
+#ifdef GM_OTA_INSTALL_TAG
+    // The fork's other writers: an install by tag, and the controller update at start (UpdateClaim).
+    if (tagRequested || !UpdateClaim::take()) {
+        return false;
+    }
+#endif
+    pluginManager->trigger("ota:update:start", "component", component);
+    return true;
+}
+
+void WebUIPlugin::releaseUpdate() {
+    pluginManager->trigger("ota:update:end");
+#ifdef GM_OTA_INSTALL_TAG
+    UpdateClaim::release();
+#endif
+}
+
+// To every client: req:ota-start has no answer of its own. The request's id, if it had one, tells its sender it is meant.
+void WebUIPlugin::refuseUpdate(const String &component, const String &rid, const char *reason) {
+    ESP_LOGW("WebUIPlugin", "Not starting the update: %s", reason);
+    JsonDocument doc(&psramAllocator);
+    doc["tp"] = "evt:ota-refused";
+    doc["cp"] = component;
+    doc["rid"] = rid;
+    doc["reason"] = reason;
+    wsHandler.broadcastJson(doc);
+}
+#endif
 
 #ifdef GM_OTA_INSTALL_TAG
 // A refusal carries its request's id, so that no other client takes it for the end of its own install.
