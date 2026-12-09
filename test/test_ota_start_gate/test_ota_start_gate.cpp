@@ -1,4 +1,5 @@
-// Fork (pvyleta/gaggimate), T-55: when the web UI's Update may start (src/display/core/OtaStartGate.h).
+// Pins when the web UI's Update may start (src/display/core/OtaStartGate.h, T-55): never over another update, a running
+// process or an autotune, and only with an offer.
 
 #include <string.h>
 #include <unity.h>

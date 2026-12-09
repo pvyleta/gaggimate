@@ -1,8 +1,8 @@
-// SQ-02 stage 2 (T-31): the requests the fork adds to the UART update protocol (lib/NanoPbComm/src/uart/UartOtaSlots.h): the
-// INFO answer's bytes, what the application does with each request, and the module's choice at start (STM32-PORT.md 13.9).
-// The INFO layout is part of the frozen path (13.11), so the byte offsets are pinned here. T-35 added the failed trials the
-// module's rejection note names, checked against the bootloader's own decide() (gm_slots_logic.h). T-37 added the follow-up's
-// step after an install, checked against decide() the same way.
+// Pins the requests the fork adds to the UART update protocol (lib/NanoPbComm/src/uart/UartOtaSlots.h): the INFO answer's
+// bytes, what the application does with each request, the module's choice at start, the follow-up after an install and the
+// module's answer to a refusal (docs/fork/STM32-PORT.md 13.9 and 13.18). The INFO layout is part of the frozen path (13.11), so
+// the byte offsets are pinned here. The failed-trial count in the rejection note, the follow-up's step and the fallback
+// transfer are checked against the bootloader's own decide() and lastConfirmed() (gm_slots_logic.h).
 #include <unity.h>
 
 #include <string.h>
@@ -393,7 +393,7 @@ void test_plan_reverts_exactly_when_the_bootloader_would_refuse() {
     TEST_ASSERT_TRUE(reverts > 0);
 }
 
-// ---- The follow-up after an install (T-37) ---------------------------------------------------------------------------------
+// ---- The follow-up after an install ----------------------------------------------------------------------------------------
 namespace {
 InfoAnswer bootloaderWaits(const SlotInfo &a, const SlotInfo &b) {
     InfoAnswer info;
@@ -484,8 +484,8 @@ void test_follow_up_aborts_whenever_the_bootloader_would_start_a_slot() {
     TEST_ASSERT_TRUE(extraResets > 0); // the trial at its limit is in the table
 }
 
-// 13.17: a module that starts while the bootloader waits with no valid slot sends the slot A build at once. The follow-up's
-// rule is not the start check's: there the waiting bootloader is what the transfer needs, and nothing is aborted.
+// A module that starts while the bootloader waits with no valid slot sends the slot A build at once (13.10, 13.17). The
+// follow-up's rule is not the start check's: there the waiting bootloader is what the transfer needs, and nothing is aborted.
 void test_start_check_still_sends_to_a_bootloader_with_no_valid_slot() {
     bundle();
     InfoAnswer a = bootloaderWaits(invalidSlot(), invalidSlot());
@@ -532,7 +532,7 @@ void test_a_refused_switch_back_is_followed_up() {
     TEST_ASSERT_EQUAL_UINT8(0, next.slot);
 }
 
-// ---- The module's answer to a refusal (T-76) -------------------------------------------------------------------------------
+// ---- The module's answer to a refusal --------------------------------------------------------------------------------------
 namespace {
 void answerOf(uint8_t cmd, uint8_t status, uint32_t value, uint8_t out[RESPONSE_LEN]) { putResponse(out, cmd, status, value); }
 } // namespace
@@ -587,7 +587,7 @@ void test_busy_retries_grow_and_end() {
 
 // The tries cover the controller's link-loss stop: GaggiMateController::loop() trips once the whole seconds since the last
 // ping exceed PING_TIMEOUT_SECONDS (20), so 21 s after it, and runs every 250 ms; on the HSI fallback its clock is up to 8 %
-// slow (STM32-PORT.md 13.1). The worst case for the module is a first refusal at once: later tries must come after that,
+// slow (13.1). The worst case for the module is a first refusal at once: later tries must come after that,
 // with a margin.
 void test_busy_retries_cover_the_link_loss_stop() {
     const uint32_t stopMs = (21000 + 250) * 108 / 100;
@@ -711,7 +711,7 @@ void test_activate_fallback_sends_exactly_when_the_bootloader_would_take_it() {
     TEST_ASSERT_TRUE(waits > 0);
 }
 
-// ---- The rejection note's count (T-35) -------------------------------------------------------------------------------------
+// ---- The rejection note's count --------------------------------------------------------------------------------------------
 static_assert(REJECTED_CRASHED == gm_slots::REJECT_CRASHED && REJECTED_NEVER_CONFIRMED == gm_slots::REJECT_NEVER_CONFIRMED,
               "the module names the bootloader's reject reasons");
 
@@ -761,7 +761,8 @@ SlotInfo infoOfB() { return gm_slots::slotInfo(g_headers[1], gm_slots::slotState
 } // namespace
 
 void test_failed_trials_of_a_crash_loop() {
-    // T-32's bench: a build that crashes at every boot. Its first start follows the bootloader's own reset after the install.
+    // A build that crashes at every boot (GM_STM32_TEST_FAULT_EVERY_BOOT). Its first start follows the bootloader's own reset
+    // after the install.
     installed();
     TEST_ASSERT_EQUAL_UINT8(1, boot(false));
     TEST_ASSERT_EQUAL_UINT8(1, boot(true));
@@ -770,7 +771,7 @@ void test_failed_trials_of_a_crash_loop() {
     const SlotInfo b = infoOfB();
     TEST_ASSERT_TRUE(b.rejected);
     TEST_ASSERT_EQUAL_UINT8(REJECTED_CRASHED, b.rejectReason);
-    TEST_ASSERT_EQUAL_UINT8(2, b.failures); // what the note said before T-35
+    TEST_ASSERT_EQUAL_UINT8(2, b.failures); // the boot words miss the rejecting crash, which failedTrials() adds
     TEST_ASSERT_EQUAL_UINT8(gm_slots::MAX_FAILURES, failedTrials(b));
 }
 

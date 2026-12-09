@@ -8,8 +8,8 @@
 #include <array>
 #include <esp_timer.h>
 #ifdef GM_PLATFORM_STM32
-// STM32 port, T-72: the I2C bus recovery here, and the stale-pressure guard in PressureSensor and DimmedPump. Included in this
-// header, not in the .cpp files, so that no line of theirs moves before an ESP_LOGx call, which embeds __LINE__: the ESP32
+// The I2C bus recovery here and the stale-pressure guard in PressureSensor and DimmedPump (T-72). Included in this header,
+// not in the .cpp files, so that no line of theirs moves before an ESP_LOGx call, which embeds __LINE__: the ESP32
 // controller binary stays byte-identical.
 #include <gm_pressure_guard.h>
 #endif
@@ -85,7 +85,7 @@ class ADSAdc {
     const char *LOG_TAG = "ADSAdc";
     [[noreturn]] static void loopTask(void *arg); // the definition is [[noreturn]]; GCC 12 wants the first declaration to say so
 #ifdef GM_PLATFORM_STM32
-    // STM32 port, T-72: what loop() did to the bus in one step, from the counters it keeps.
+    // What loop() did to the bus in one step, from the counters it keeps (checkBus()).
     struct StepMarks {
         uint32_t errors;
         uint32_t samples;

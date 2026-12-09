@@ -3,14 +3,13 @@
 
 #include <stdint.h>
 
-// T-69: a latching brew or steam switch that is already on when the controller link comes up is not a new press.
+// A latching brew or steam switch that is already on when the controller link comes up is not a new press (L-194).
 //
 // The controller reports each switch's first read after its own start as a change (its DigitalInput starts in an unknown
-// state). That report arrives 1 to 2 s after the link comes up, because the controller sets up its switches only after its
-// pump's 1 s start-up count (L-157). So after any controller restart (a fault, the task watchdog, a brown-out, an update
-// through the module) a rocker left on arrived as a press, and the module woke from Standby into Brew, or into Steam at about
-// 150 C, with nobody at the machine. Gaggiuino ignored a brew switch that was on at its start until it had been off once.
-// This does the same on the module, which knows when the link comes up. Pure, no Arduino: test/test_switch_resync.
+// state), 1 to 2 s after the link comes up: it sets up its switches only after the pump's 1 s start-up count (L-157). If
+// the module acted on it, a rocker left on through any controller restart (a fault, a watchdog reset, an update through
+// the module) woke the module from Standby into Brew, or into Steam at about 150 C, with nobody at the machine.
+// Pure, no Arduino: test/test_switch_resync.
 //
 // - After the link comes up, each switch's first report within WINDOW_MS is the state the controller found at its start.
 //   On is FOUND_ON: the caller takes the state and acts on nothing. Off is an ordinary edge, and a release starts nothing.
@@ -24,7 +23,7 @@
 class SwitchResync {
   public:
     static constexpr uint8_t COUNT = 3; // brew, steam, and the water switch of a dual-boiler controller
-    // Two and a half times the slowest arrival above, and short enough that the owner rarely flips a switch inside it.
+    // Two and a half times the slowest expected arrival (2 s), and short enough that the owner rarely flips a switch inside it.
     static constexpr uint32_t WINDOW_MS = 5000;
 
     enum class Verdict : uint8_t {

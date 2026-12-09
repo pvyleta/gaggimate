@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <cstring>
 
-// SQ-03: the module's copy of the controller's log (ControllerLog). Pure, so test/test_remote_log runs it on the host.
+// The module's copy of the controller's log (ControllerLog). Pure, so test/test_remote_log runs it on the host.
 //
 // Every byte ever appended has an offset, counted from 0 at the module's boot; the ring keeps the newest `capacity` bytes. A
 // reader remembers the offset after the last byte it got (X-Log-Next) and asks again from there; if it fell behind, read()

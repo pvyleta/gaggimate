@@ -1,5 +1,5 @@
-// T-69: a latching brew or steam switch that is already on when the controller link comes up is not a new press
-// (src/display/core/SwitchResync.h), and how ButtonHandler passes that on with GM_SWITCH_RESYNC set.
+// Pins SwitchResync (src/display/core/SwitchResync.h, T-69): a latching brew or steam switch that is already on when the
+// controller link comes up is not a new press. Also how ButtonHandler passes that on with GM_SWITCH_RESYNC set.
 // Host-side, no ESP32/Arduino runtime: pio test -e native -f test_switch_resync.
 
 #define GM_SWITCH_RESYNC 1
@@ -125,7 +125,7 @@ void test_a_link_back_without_a_controller_restart_counts_the_owners_flip_after_
 }
 
 void test_a_flip_inside_the_window_is_taken_for_the_initial_state() {
-    SwitchResync r; // the documented cost: the owner flips off and on again
+    SwitchResync r; // the documented cost: the user flips off and on again
     r.linkUp(UP);
     expectVerdict(Verdict::FOUND_ON, r.classify(BREW, ON, LATCHING, UP + 300));
     expectVerdict(Verdict::EDGE, r.classify(BREW, OFF, LATCHING, UP + 2000));
@@ -152,7 +152,7 @@ void test_each_link_up_starts_again() {
     SwitchResync r;
     r.linkUp(UP);
     expectVerdict(Verdict::EDGE, r.classify(BREW, OFF, LATCHING, REPORT));
-    expectVerdict(Verdict::EDGE, r.classify(BREW, ON, LATCHING, LATE + 1000)); // the owner's shot
+    expectVerdict(Verdict::EDGE, r.classify(BREW, ON, LATCHING, LATE + 1000)); // the user's shot
     const uint32_t up2 = LATE + 20000;                                         // the controller restarts mid-shot
     r.linkUp(up2);
     expectVerdict(Verdict::FOUND_ON, r.classify(BREW, ON, LATCHING, up2 + 1200));
@@ -228,7 +228,7 @@ void test_handler_a_switch_on_through_a_restart_is_not_pressed_twice() {
     Rig rig(latching());
     rig.linkUp();
     rig.advance(6000);
-    rig.raw(STEAM, ON); // the owner's flip: Steam
+    rig.raw(STEAM, ON); // the user's flip: Steam
     rig.expect({{STEAM, Event::PRESS}});
     rig.advance(60000);
     rig.linkUp(); // the controller restarted; the module went to Standby
@@ -274,11 +274,11 @@ void test_handler_a_combo_held_through_a_restart_stays_the_combo() {
     rig.expect({});      // both still belong to the combo, which counts as pressed: nothing acts
     rig.raw(STEAM, OFF); // the first release ends the combo, so a combo set to steam clears its warning
     rig.expect({{ButtonHandler::COMBO_BUTTON, Event::RELEASE}});
-    rig.raw(BREW, OFF); // and the other release is swallowed, as before
+    rig.raw(BREW, OFF); // and the other release is swallowed, as in any combo
     rig.expect({});
     rig.raw(BREW, ON);
     rig.raw(STEAM, ON);
-    rig.expect({{ButtonHandler::COMBO_BUTTON, Event::PRESS}}); // combos work as before
+    rig.expect({{ButtonHandler::COMBO_BUTTON, Event::PRESS}}); // a new combo works as usual
 }
 
 void test_handler_a_combo_ends_when_one_switch_was_turned_off_during_the_restart() {
@@ -291,7 +291,7 @@ void test_handler_a_combo_ends_when_one_switch_was_turned_off_during_the_restart
     rig.advance(60000);
     rig.linkUp();
     rig.advance(1200);
-    rig.raw(BREW, OFF); // the first release of a combo ends it, as before
+    rig.raw(BREW, OFF); // the first release of a combo ends it, as in any combo
     rig.expect({{ButtonHandler::COMBO_BUTTON, Event::RELEASE}});
     rig.raw(STEAM, ON); // still the combo's: nothing acts
     rig.expect({});

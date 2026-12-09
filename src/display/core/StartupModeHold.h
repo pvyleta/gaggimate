@@ -5,15 +5,16 @@
 
 #include "constants.h"
 
-// T-35 (STM32-PORT.md 13.9): the module's start-up update check (ControllerSlots, GM_CONTROLLER_SLOTS) updates the controller
-// only while the machine is in Standby (D1). Before T-35 the module switched to its startup mode about half a second before
-// the check asked INFO, so with startupMode Brew the update waited for the standby timeout. Now a mode that the module chooses
-// on its own (the startup mode, the auto-wakeup's Brew) waits until the check has decided. Meanwhile the machine stays in
-// Standby, the mode Controller::setup() starts in, with heater setpoint 0. Pure, no Arduino: test/test_startup_mode_hold.
+// A mode that the module chooses on its own (the startup mode, the auto-wakeup's Brew) waits until the module's start-up
+// controller update check (ControllerSlots, GM_CONTROLLER_SLOTS) has decided. The check updates the controller only while the
+// machine is in Standby (docs/fork/STM32-PORT.md 13.9, 13.18), and the startup mode would otherwise apply about half a second
+// before the check asks INFO, so with startupMode Brew the update would wait for the standby timeout. Meanwhile the machine
+// stays in Standby, the mode Controller::setup() starts in, with heater setpoint 0.
+// Pure, no Arduino: test/test_startup_mode_hold.
 //
 // - Only a mode other than Standby is held, and only while the check runs.
 // - The check deciding releases it. So does LIMIT_MS after the first hold while the check has not started an install, so
-//   that a stuck check never keeps the machine cold; past the limit the check waits for Standby, as it did without the hold.
+//   that a stuck check never keeps the machine cold; past the limit the check waits for Standby.
 // - Once the install has started (ACTIVATE or BEGIN sent), the time limit no longer releases the mode: the controller resets
 //   and is written meanwhile, and switching it to Brew then would apply that mode to whichever build answers first. The
 //   install always ends: the transfer gives up after its retries, and the follow-up stops asking 5 minutes after it, so a
@@ -21,8 +22,8 @@
 // - Any other change of mode drops the held mode: the owner pressing Brew, Steam or Standby, a plugin, the standby timeout.
 //   The one exception is the Standby that the module's disconnect path sets when the install's own reset drops the link: the
 //   caller reports that link loss with linkLost() first, and the Standby after it keeps the hold.
-// - The caller drops it too on a link loss outside the install, a controller error and an autotune start. Without the hold
-//   each of these left the machine in Standby after the startup mode, so that is where it stays.
+// - The caller drops it too on a link loss outside the install, a controller error and an autotune start. Each of these
+//   would leave the machine in Standby after the startup mode had been applied, so that is where it stays.
 // - cancels() counts the drops and the owner's Standby, so that the caller can tell whether one came between poll() handing
 //   out the mode and the switch to it.
 class StartupModeHold {

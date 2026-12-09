@@ -94,7 +94,7 @@ void GaggiMateServer::pumpTask(void *arg) {
         self->_endpoint.loop();
 #ifdef GM_REMOTE_LOG
         if (self->_pumpPassCb)
-            self->_pumpPassCb(); // SQ-03: after the protocol's own sends, so a log frame never goes ahead of them
+            self->_pumpPassCb(); // after the protocol's own sends, so a log frame never goes ahead of them
 #endif
         // Woken early by UART RX; the timeout paces keepalives and the retransmit check.
         ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(15));

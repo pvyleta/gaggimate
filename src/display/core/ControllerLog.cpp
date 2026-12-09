@@ -23,7 +23,7 @@ static_assert(ESP_RST_UNKNOWN == gm::MODULE_RESET_UNKNOWN && ESP_RST_POWERON == 
 
 namespace {
 
-// T-57: why the module last restarted, once at start. A core dump stays in flash for `gm.py coredump`.
+// Why the module last restarted, once at start. A core dump stays in flash for `gm.py coredump`.
 void noteModuleReset(ControllerLog &log) {
     gm::ModuleCoreDump dump;
     size_t address = 0;
