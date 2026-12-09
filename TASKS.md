@@ -1423,10 +1423,10 @@ T-39 builds, not through the local ff-only merge.
       purpose. It writes sequence 1 and erases the other slot, so that the image just flashed is the one that starts. An
       upload cut short is repaired by running it again, since it depends on no image on the board. A trial upload
       (`GM_SLOT_TRIAL=1`) is for watching a confirm or a rejection on the bench; a rejected one leaves the bootloader
-      waiting for the module. With nothing to start, the bootloader names slot A free. After a trial in slot B the module
-      sends its slot A build into the erased A. After a trial in slot A it sends its slot A build there too, unless that
-      is the rejected build itself: a rejected build is never sent again on its own, so the ST-Link upload without
-      `GM_SLOT_TRIAL` is then the way back. `verify_image` passes unchecked only if OpenOCD cannot allocate the image's
+      waiting for the module. The module then sends its build for whichever slot that bootloader names free (which slot
+      depends on the trial's slot and on whether the reset that rejected it is the one the bootloader still runs in), or
+      nothing if that slot holds the very build that was rejected, since a rejected build is never sent again on its own.
+      The ST-Link upload without `GM_SLOT_TRIAL` recovers in every case. `verify_image` passes unchecked only if OpenOCD cannot allocate the image's
       160 KB on the PC, and the bootloader checks the image CRC at every boot anyway. Keeping a fallback is the job of
       the update through the module.
   - **The module.**
