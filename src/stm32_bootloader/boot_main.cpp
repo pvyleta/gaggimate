@@ -2,9 +2,9 @@
 // hands the reset cause to the application, checks both slots, runs decide() and writes its flag words, then starts a slot.
 // Where decide() says to wait for the module, the update mode takes over (boot_update.cpp, 13.6).
 //
-// Frozen path: the bootloader is written only over the ST-Link, so never change a value it reads or writes (13.11).
-// No Arduino, no HAL, no interrupts: CMSIS registers only. On the way to a slot the chip stays on its 16 MHz internal clock
-// (HSI), as the application expects to find it; only the update mode, which always ends in a reset, starts the crystal.
+// Frozen path: a board's bootloader changes only over the ST-Link, so never change what it reads: slots, backup registers, J1
+// (13.11). No Arduino, no HAL, no interrupts: CMSIS registers only. On the way to a slot the chip stays on its 16 MHz internal
+// clock (HSI), as the application expects to find it; only the update mode, which always ends in a reset, starts the crystal.
 #include "boot_hw.h"
 #include <gm_slots_logic.h>
 #include <stdint.h>
