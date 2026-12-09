@@ -1394,19 +1394,22 @@ T-39 builds, not through the local ff-only merge.
   `src/display/core/ControllerLog.cpp`; the module's sdkconfig for the core dump (`CONFIG_ESP_COREDUMP_*`) and the
   brownout detector.
 - **Do:**
-  1. Make the cause visible over Wi-Fi first: behind `GM_REMOTE_LOG`, the module writes its own reset reason
-     (`esp_reset_reason()`) and, after a panic, the core dump's summary to the controller log at start, like the BlackPill's
-     `[boot]` line. Check that a panic leaves a core dump that `gm.py coredump` can fetch. `remote_log.py` notices a restart
-     only when the log's start moves, so a new boot that has already logged past the reader's old offset loses its first
-     lines, this one among them: give the log a boot identity, or read it from the start again after a restart.
-     PR 8 (`cd20542`) added the reset-reason and core-dump line; it came after `v1.10.0-gaggifree1`, so the machine does
-     not have it yet. The line sits in the module's 32 KB log in RAM, which holds about 7 minutes and is lost at a power
-     cycle (L-212): after an incident, read it within minutes and before switching off, or have `remote_log.py` running.
+  1. Make the cause visible over Wi-Fi first. **Partly done:** behind `GM_REMOTE_LOG`, the module writes its own reset
+     reason (`esp_reset_reason()`) and, after a panic, the core dump's summary to the controller log at start, like the
+     BlackPill's `[boot]` line (`ModuleResetReport.h`, `ControllerLog.cpp`;
+     [PR 8](https://github.com/pvyleta/gaggimate/pull/8), squash commit `cd20542` on `master`, built and host-tested
+     only). It is not in `v1.10.0-gaggifree1`, so the machine
+     does not have it yet. Still to do: put it on the machine in a build; check that a panic leaves a core dump that
+     `gm.py coredump` can fetch; and close the reader's gap: `remote_log.py` notices a restart only when the log's start
+     moves, so a new boot that has already logged past the reader's old offset loses its first lines, this one among them.
+     Give the log a boot identity, or read it from the start again after a restart. The line sits in the module's 32 KB
+     log in RAM, which holds about 7 minutes and is lost at a power cycle (L-212): after an incident, read it within
+     minutes and before switching off, or have `remote_log.py` running.
   2. Reproduce: a controller update with a trial, off mains with the ST-Link powering the BlackPill (L-179), or in the
      simulator (SQ-07). Then on mains if needed, with `remote_log.py` running before the power-on.
   3. Fix the cause, or record why it cannot recur.
-- **Done when:** the reset reason of a module restart reaches the PC over Wi-Fi, and the restarts are explained and either
-  fixed or shown not to recur at a later power-on on mains.
+- **Done when:** the reset reason of a module restart on the machine has been read on the PC over Wi-Fi, and the restarts
+  are explained and either fixed or shown not to recur at a later power-on on mains.
 
 ### T-58 Triage the serious findings of the first whole-fork review (done)
 
