@@ -235,7 +235,8 @@ T-14 and T-21 deferred by the owner on 2026-12-07). Take the next open issue (`g
      that feed the MAX31855 (now `gpioPortA.max31855`) and ADS1015 models; plausible numbers, not calibrated. A stand-in
      for the module on J1 (`sim-stm32/tests/module.py`) keeps the link up, pings and sends gains and commands.
      `bash scripts/sim.sh stm32 run --for 180 --heat 93` shows the boiler heating to 93 C and holding it;
-     `plant.robot` checks the 100 Hz zero-cross count, the heat-up and hold, and the outputs going off when the pings stop.
+     `plant.robot` checks the 100 Hz zero-cross count, the heat-up at full power, and the outputs going off when the pings
+     stop; the whole heat-up and hold is `boiler_hold.robot`, a slow test since #223 (`sim-stm32/README.md`).
    - Stage 4d done 2026-12-09 (L-T86-1), which closes stage 4: `safety.robot` switches the outputs on through the
      stand-in, then makes the thermocouple read open circuit, welds the heater relay shut (`gpioPortA.plant
      HeaterStuckOn`), faults on a null pointer and stalls the loop task (test-fault image), and checks when each output

@@ -5,10 +5,13 @@
 # Measured on 2026-12-09 on a CI runner (4 vCPUs, four files at once; run 48380994933). Refresh them when a file's tests
 # change much: each `Running suite ... tests/<file>.robot` line of the job log and the `Suite ... finished` line after it
 # give the file's time.
-plant         401
-fault_traps   388
-safety        206
-followup      173
+fault_traps   200
+no_trap       190
+followup_info 100
+plant         110
+runaway       130
+safety         80
+followup       75
 pressure      158
 zero_cross    150
 heater_rise   126
@@ -19,3 +22,6 @@ flash          49
 reset_flags    16
 dma            11
 models         11
+# Only the slow tests (boiler_hold, about 300 s): pull requests skip them, so they weigh what an empty file costs, and
+# the nightly run, which nobody waits for, carries them unbalanced.
+boiler_hold     5
