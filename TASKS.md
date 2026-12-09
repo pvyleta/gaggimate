@@ -1569,8 +1569,10 @@ T-39 builds, not through the local ff-only merge.
 - **Why:** found in T-58's review (PR 28). `boot_main.cpp` reads the slot states, programs `decide()`'s flag words (a
   rejection, a boot word), and then hands `runUpdate()` the states it read before those writes. In that boot the
   bootloader's `INFO` and its free slot ignore the rejection, so a module that asks then plans from stale states: it may
-  send the rejected build again, or find it up to date. The next boot reads the rejection, and nothing confirmed is
-  erased, so the effect is a wasted transfer or a wait, not a lost fallback.
+  send the rejected build again, or find it up to date. A build sent again is installed with a fresh header, which
+  clears the rejection, so the build that was just rejected gets a new trial: that undoes the rule that a rejected
+  build is never sent again on its own. Nothing confirmed is erased (this boot runs the receiver only when no slot can
+  start), so the fallback is not at stake.
 - **Do:** read the slot states again after the flag writes (or apply the writes to the states in memory) before
   `runUpdate()`, with a host test that a slot rejected in this boot is reported rejected. A bootloader change: it reaches
   the board only with an ST-Link flash (T-54 or later), and the J1 format stays as it is (`test_frozen_link`).
