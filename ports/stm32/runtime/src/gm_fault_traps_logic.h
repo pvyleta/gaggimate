@@ -10,6 +10,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
+// FreeRTOS.h includes its config inside an extern "C" block, and the config reaches this header (STM32FreeRTOSConfig.h,
+// gm_fault_traps.h). Without this, untouchedBytes() would get C linkage in the firmware and C++ linkage in the host tests.
+extern "C++" {
 namespace gm_fault_traps {
 
 // ---- MPU region attribute and size register (MPU_RASR) -------------------------------------------------------------------
@@ -133,3 +136,4 @@ constexpr uint32_t usableBytes(uintptr_t stackLow, uint32_t stackBytes) {
 }
 
 } // namespace gm_fault_traps
+} // extern "C++"
