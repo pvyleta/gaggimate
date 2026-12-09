@@ -22,7 +22,8 @@ As of 2026-12-07.
    [docs/fork/tasks/README.md](docs/fork/tasks/README.md) shows the format).
 6. Standing rules (PLAN section 3): no hardware or cable changes; no web UI updates except as
    PLAN section 3 rule 4 allows; do not
-   weaken the thermal-runaway shutoff or the 20 s link-loss stop; no mains work without the
+   weaken the boiler temperature cut-offs (over 170 C, sensor errors, heater not warming the
+   boiler) or the 20 s link-loss stop; no mains work without the
    owner and the PLAN section 3 setup; keep firmware changes behind build flags or in
    `ports/stm32`; never push to `upstream`; push your branch and open the pull request without asking, but
    never push `master`; tags, releases and flashing only when the owner asks.

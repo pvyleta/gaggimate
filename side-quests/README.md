@@ -36,7 +36,7 @@ How they differ from the other lists:
 
 1. The standing rules in [PLAN.md](../PLAN.md) section 3 apply to side quests too. Keep firmware
    changes behind a build flag or in `ports/stm32`, make no web UI changes, and never weaken
-   the thermal-runaway shutoff or the link-loss stop.
+   the boiler temperature cut-offs (AGENTS.md hard rule 1) or the link-loss stop.
 2. Facts in a quest file carry the [LEDGER.md](../LEDGER.md) status labels: VERIFIED,
    DERIVED, UNVERIFIED, BENCH. Once a fact is settled, copy it into the ledger (a `docs/fork/ledger/` entry numbered within the card) and point to it.
 3. To start a quest, the owner says **"Do SQ-NN stage N"**. The agent does that stage only,
