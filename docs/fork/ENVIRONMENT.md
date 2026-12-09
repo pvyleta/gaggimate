@@ -319,7 +319,7 @@ up and is the check the ruleset requires. Jobs a change does not need report as 
 | `stock` | `scripts/ci/compare_images.sh <base> controller`: fails if the stock controller differs, unless the label is set. |
 | `module` | Node from `.nvmrc`, then `build_webui.sh`, `build_controller_images.sh` and `display-headless-n16r8`. |
 | `native` | Every host test suite, with the OTA load test against `test/ota_common/chaos_server.py`. |
-| `sim` | Since 2026-12-09 (T-85): apt `libsdl2-dev`, `pip install websocket-client==1.8.0`, Node from `.nvmrc`, `build_webui.sh`, `display-sim`, then `scripts/sim_tests/run_suite.py` (the simulator headless, the black-box tests against it). |
+| `sim` | Since 2026-12-09 (T-85): apt `libsdl2-dev` (from universe, which the job enables because the `ubuntu-26.04` runner image does not, #215), `pip install websocket-client==1.8.0`, Node from `.nvmrc`, `build_webui.sh`, `display-sim`, then `scripts/sim_tests/run_suite.py` (the simulator headless, the black-box tests against it). |
 | `web` | `npm ci`, `npm run lint:check`, `node --test`, `npm run build`. |
 | `cppcheck` | `pio check` over the fork's controller-side files (`scripts/ci/cppcheck_fork.sh`): fails on a medium or high finding (`--fail-on-defect`), not on a low one. Blocking since 2026-12-09 (T-42). |
 | `sonar` | A compile database, a build, then `SonarSource/sonarqube-scan-action` (v8.5.1, pinned by SHA). Skipped without the `SONAR_TOKEN` secret and for pull requests into other branches (the free plan analyses only `master`). |
