@@ -119,7 +119,7 @@ and `ports/stm32/boot`, so it may run beside T-46 to T-49. T-50 also waits for T
      a `__LINE__` constant.
    - Other cards: flash and RAM of every STM32 env before and after, and the host tests that cover the code that moved.
    - The stock `controller` is unchanged, or the PR has the `stock-binary-changed` label and a one-line reason.
-4. **Fix or answer every CodeRabbit comment.** If a suggestion would weaken a safety path, decline it in the thread with
+4. **Fix or answer every review comment** (the Claude review's since D-21, CodeRabbit's before). If a suggestion would weaken a safety path, decline it in the thread with
    a reason.
 5. **Docs that name something you renamed or moved** are updated in the same PR. An ID in code must exist in the docs (decision 9).
 6. **Work found outside the card** becomes a `proposed` card at the end of TASKS.md, as the TASKS protocol says.
@@ -192,3 +192,9 @@ below. A card blocked on the owner says so under the card and in its PR.
     `ports`; `lib src/controller src/stm32_bootloader`; `src/display web sim test platformio.ini`; `scripts .github
     sim-stm32 sonar-project.properties .claude .gitignore .gitattributes`; each with `.coderabbit.yaml` and `AGENTS.md`.
   - Rule 7 of section 4 names `8edc163` on the machine. SQ-05 has since put `v1.10.0-gaggifree1` on both boards (L-180).
+- 2026-12-08: T-58 done (L-187): the 22 critical and major findings of T-39's baseline checked against the code. 16 real
+  and fixed in PRs 23, 25, 26, 27 and 29, 5 wrong or without effect, 1 fixed in part (its rest went away with T-60, PR 21). The
+  critical one was real: an update while the newest controller image ran on trial could erase the last confirmed slot.
+  Bootloader v3 (prepared) waits for T-54's flash; until then the module's guard covers the case, once the next module
+  release is installed (the module on the machine, `v1.10.0-gaggifree1`, predates it). VERIFIED by code reading, builds
+  and host tests; nothing was run on the board.
