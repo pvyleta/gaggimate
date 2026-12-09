@@ -70,7 +70,7 @@ As of 2026-12-07.
 | T-25 | Controller log and console over Wi-Fi (SQ-03 stage 1) | agent | none | done; run on the machine 2026-12-07 (SQ-03 stage 2, L-167) |
 | T-26 | Autofill autotune heater wattage from machine profiles | agent | none | done |
 | T-27 | Keep PID autotune alive under the STM32 task watchdog | agent, owner at the machine for verification | T-05 | done; verified on mains 2026-12-07 (L-167) |
-| T-28 | A machine-profile reload must not undo autotuned PID gains | agent | T-26 | proposed |
+| T-28 | A machine-profile reload must not undo autotuned PID gains | agent | T-26 | done; not on the module yet |
 | T-30 | Bootloader and slot builds (SQ-02 stage 1) | agent, owner at the machine for flashing | SQ-02 stage 0 | done (2026-12-07; bench passed off mains, L-168) |
 | T-31 | Receiver and module side of the update (SQ-02 stage 2) | agent | T-30 | done (2026-12-08; built and host-tested, not flashed, L-169) |
 | T-32 | Bench the update through the module (SQ-02 stage 3) | agent, owner at the machine | T-31 | done (2026-12-08; benched off mains, both boards at `8edc163`, L-171) |
@@ -640,6 +640,8 @@ request: it is an improvement beyond the drop-in swap. Its stages that change fi
   LEDGER L-162.
 - **Bench (2026-12-07):** on the module at `86e934a`, the 1360 W reached the autotune. The revision bump makes the UI ask
   for a reload that would undo autotuned gains: proposed as T-28. LEDGER L-167.
+- **Changed by T-28 (2026-12-09):** the two Gaggia Classic profiles are back at revision 1 without `heaterWattage`
+  (1360 W is the default anyway). The field stays supported for other profiles. LEDGER L-191.
 
 ### T-27 Keep PID autotune alive under the STM32 task watchdog
 
@@ -674,7 +676,7 @@ request: it is an improvement beyond the drop-in swap. Its stages that change fi
   The following heat-up to 93 C overshot by 3.0 C and was still 1.75 C over 3 minutes later; whether these gains beat
   the profile's is not settled. LEDGER L-167.
 
-### T-28 A machine-profile reload must not undo autotuned PID gains (proposed)
+### T-28 A machine-profile reload must not undo autotuned PID gains
 
 - **Found 2026-12-07 (L-167):** T-26 moved both Gaggia Classic profiles to revision 2, so a module that saved the
   revision 1 reference now shows "Profile has been updated - please reload". The reload (`selectProfile()` →
@@ -687,6 +689,12 @@ request: it is an improvement beyond the drop-in swap. Its stages that change fi
   Either way, add a web test.
 - **Done when:** a saved revision 1 Gaggia Classic reference with tuned gains either shows no reload prompt, or a reload
   keeps the tuned gains; web tests, lint and `npm run build` pass; `scripts/build_webui.sh` and the module are rebuilt.
+- **Result (2026-12-09):** done, merged as `579e292` (pull request 31). The owner chose to remove the false prompt and to
+  protect against a stale settings page. Both Gaggia Classic profiles are upstream's files again (revision 1, no
+  `heaterWattage`), so a saved revision 1 reference shows no prompt; the first option above would not have done it alone,
+  because the revision is part of the hash. A settings save sends `pid` only when the user set it, and an open page takes
+  an autotune result. 41 web tests pass; checked in the simulator and against a mock settings API. **Not on the module
+  yet:** until it runs a build with this, do not reload the profile. LEDGER L-191.
 
 ### T-30 Bootloader and slot builds (SQ-02 stage 1)
 
