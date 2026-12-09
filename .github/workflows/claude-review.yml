@@ -6,6 +6,10 @@
 # `claude-review` and that approval are what the ruleset requires; the rules Claude follows are in
 # .github/claude-review/rules.md.
 #
+# The script and the rules run from the pull request's base commit, so a pull request is judged by the review already
+# merged, and one that changes the review gets no approval (the owner merges it). This file itself still comes from the
+# pull request, as with any pull_request workflow: that gap is recorded in LEDGER D-21.
+#
 # Every push reviews again (the ruleset dismisses an approval on a push). After answering a finding in its thread
 # without a push, re-run the latest run of this workflow for the pull request (`gh run rerun <run id>`).
 name: Claude review
@@ -30,7 +34,9 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       PR: ${{ github.event.pull_request.number }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
       REVIEW_DIR: ${{ github.workspace }}/.review
+      TOOLS: ${{ runner.temp }}/review-tools
     steps:
       # Fails rather than skips: a required check that is skipped counts as passed. A pull request this job cannot
       # review keeps a failed check, and the owner decides about it.
@@ -57,9 +63,22 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 1
           persist-credentials: false
+      - name: Take the review's script and rules from the base commit
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          mkdir -p "$TOOLS"
+          git fetch --quiet --no-tags --depth=1 origin "$BASE_SHA"
+          from=$BASE_SHA
+          if ! git cat-file -e "$BASE_SHA:scripts/ci/claude_review.py" 2>/dev/null; then
+            # Only for the pull request that brings the review: it changes the review, so it cannot approve itself.
+            echo "::warning::The base commit has no review script yet; this pull request's copy runs."
+            from=HEAD
+          fi
+          git archive "$from" scripts/ci/claude_review.py .github/claude-review | tar -x -C "$TOOLS"
       - name: Gather the change and the earlier threads
         id: prepare
-        run: python3 scripts/ci/claude_review.py prepare --pr "$PR" --dir "$REVIEW_DIR"
+        run: python3 "$TOOLS/scripts/ci/claude_review.py" prepare --pr "$PR" --head "$HEAD_SHA" --dir "$REVIEW_DIR"
       - name: Review
         id: claude
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1
@@ -79,4 +98,4 @@ jobs:
       - name: Post the review
         env:
           RESULT: ${{ steps.claude.outputs.structured_output }}
-        run: python3 scripts/ci/claude_review.py publish --pr "$PR" --dir "$REVIEW_DIR"
+        run: python3 "$TOOLS/scripts/ci/claude_review.py" publish --pr "$PR" --dir "$REVIEW_DIR"

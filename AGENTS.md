@@ -240,8 +240,10 @@ the main checkout and a new session worktree to `origin/master`, and warns about
    The Claude review runs on every push to a pull request that is not a draft, and approves once no finding is
    **blocking**; minor findings and nits only open threads. If you answer a blocking finding instead of fixing it (it is
    wrong, or the owner decided otherwise), reply in its thread, then re-run the review on the same commit with the
-   command at the end of its text (`gh run rerun <run id> -R pvyleta/gaggimate`); it reads your reply. Each run costs
-   the owner's Claude usage, so re-run only for that or for a run that failed. If a suggestion would weaken a safety
+   command at the end of its text (`gh run rerun <run id> -R pvyleta/gaggimate`, the latest run only); it reads your
+   reply. Each run costs the owner's Claude usage, so re-run only for that or for a run that failed. The review never
+   approves a pull request that changes the review itself (`claude-review.yml`, `.github/claude-review/`,
+   `scripts/ci/claude_review.py`): ask the owner to merge that one. If a suggestion would weaken a safety
    path, decline it in the thread with the reason. Never write `@claude` in a comment: from the owner's account it
    starts the Claude Action.
 6. After the merge, bring the local `master` up: `git -C <main checkout> fetch origin`, then, if the main checkout is

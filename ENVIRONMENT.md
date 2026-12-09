@@ -303,7 +303,14 @@ Gotchas:
 - Each review run uses the owner's Claude usage (the subscription's limits, not API credits: the monthly API credits do
   not cover the Claude Code GitHub Action). A push cancels the run still going for the same pull request.
 - The review's text ends with the `gh run rerun` command that reviews the same commit again, for after a blocking
-  finding was answered in its thread instead of fixed.
+  finding was answered in its thread instead of fixed. A rerun of an older run, after a newer push, fails on purpose.
+- The script and `rules.md` run from the pull request's base commit, so a change to them takes effect once merged. A
+  pull request that changes the review's own files gets a comment, not an approval, and the owner merges it. Only the
+  owner's replies in review threads reach Claude.
+- A CodeRabbit "changes requested" left on an open pull request keeps it blocked, as CodeRabbit can no longer review
+  again. On 2026-12-09 the agent dismissed those on PRs 28, 41 and 42 at the owner's request
+  (`gh api -X PUT repos/pvyleta/gaggimate/pulls/<n>/reviews/<id>/dismissals -f message=... -f event=DISMISS`); any
+  other that turns up is the owner's call.
 - `scripts/local_review.sh` runs the same rules through the local `claude` CLI and strips `ANTHROPIC_API_KEY`, so it
   never bills an API key.
 - CodeRabbit could not review a whole fork at once (about 194 files). The Claude review has no such limit, but a very

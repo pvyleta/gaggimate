@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """The Claude review of a pull request into master, which the merge gate requires (LEDGER D-21).
 
-    claude_review.py prepare --pr N --dir DIR   CI: write DIR/task.md and the files it names; outputs model and schema
-    claude_review.py publish --pr N --dir DIR   CI: post one review from $RESULT, Claude's structured output
-    claude_review.py local [base-ref]           PC: review this branch's commits with the local claude CLI
+    claude_review.py prepare --pr N --head SHA --dir DIR   CI: write DIR/task.md and the files it names
+    claude_review.py publish --pr N --dir DIR              CI: post one review from $RESULT, Claude's structured output
+    claude_review.py local [base-ref]                      PC: review this branch's commits with the local claude CLI
 
 Claude only reads and returns findings. This script decides the verdict: it approves when no finding is blocking and
-no earlier blocking finding is still open, and requests changes otherwise. Claude's rules are in
-.github/claude-review/rules.md; the shape of its answer is .github/claude-review/schema.json.
+no earlier blocking finding is still open, and requests changes otherwise. It never approves a pull request that
+changes the review itself (SELF_PATHS): the owner merges those. Claude's rules are in .github/claude-review/rules.md;
+the shape of its answer is .github/claude-review/schema.json. In CI this file and those two come from the base branch,
+so a pull request is judged by the review already merged.
 
 Exit status of local: 0 the review ran, 2 wrong use, 3 skipped, anything else the claude CLI's own failure.
 """
@@ -44,6 +46,13 @@ MODEL_DEFAULT = "sonnet"
 ALLOWED_TOOLS = "Read,Grep,Glob"
 DENIED_TOOLS = "Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch,Task"
 MAX_TURNS = "80"
+
+# The review's own files. A pull request that changes one of them could change its own verdict, so it gets no approval.
+SELF_PATHS = [".github/workflows/claude-review.yml", ".github/claude-review/**", "scripts/ci/claude_review.py"]
+# Whose words reach Claude from the review threads. The repository is public: anyone else's reply could argue a
+# blocking finding away or carry instructions, so it is left out.
+TRUSTED_ASSOCIATIONS = {"OWNER"}
+EARLIER_REVIEWERS = {"coderabbitai"}
 
 SEVERITY_ORDER = {"blocking": 0, "minor": 1, "nit": 2}
 BODY_LIMIT = 60000  # GitHub refuses a review body over 65536 characters
@@ -225,7 +234,7 @@ query($owner: String!, $name: String!, $number: Int!, $endCursor: String) {
         pageInfo { hasNextPage endCursor }
         nodes {
           isResolved isOutdated path line originalLine
-          comments(first: 50) { nodes { databaseId author { login } body } }
+          comments(first: 50) { nodes { databaseId author { login } authorAssociation body } }
         }
       }
     }
@@ -252,7 +261,12 @@ def fetch_threads(repo: str, pr: int) -> list[dict]:
                     "path": t["path"],
                     "line": t["line"] or t["originalLine"],
                     "comments": [
-                        {"id": c["databaseId"], "author": (c["author"] or {}).get("login", "ghost"), "body": c["body"]}
+                        {
+                            "id": c["databaseId"],
+                            "author": (c["author"] or {}).get("login", "ghost"),
+                            "association": c.get("authorAssociation", "NONE"),
+                            "body": c["body"],
+                        }
                         for c in t["comments"]["nodes"]
                     ],
                 }
@@ -302,6 +316,16 @@ def own_findings(threads: list[dict]) -> dict[int, str]:
     return out
 
 
+def is_trusted(comment: dict) -> bool:
+    """Whether a thread comment may reach Claude: the owner's, this review's, or the earlier reviewer's."""
+    login = comment["author"].removesuffix("[bot]")
+    return (
+        is_reviewer(comment["author"])
+        or login in EARLIER_REVIEWERS
+        or comment.get("association", "NONE") in TRUSTED_ASSOCIATIONS
+    )
+
+
 def render_threads(threads: list[dict]) -> str:
     if not threads:
         return "There are no earlier review threads on this pull request.\n"
@@ -313,6 +337,10 @@ def render_threads(threads: list[dict]) -> str:
         parts.append(f"## Thread on `{t['path']}` line {t['line']} ({state})\n")
         for c in t["comments"]:
             m = FINDING_MARK_RE.search(c["body"])
+            if not is_trusted(c):
+                note = "who is not the owner: left out, and it settles nothing"
+                parts.append(f"- comment {c['id']} by {c['author']}, {note}.\n")
+                continue
             who = f"your finding, {m.group(1)}" if m and is_reviewer(c["author"]) else c["author"]
             text = clean_comment(c["body"]).replace("\n", "\n> ")
             parts.append(f"- comment {c['id']} ({who}):\n\n> {text}\n")
@@ -326,8 +354,8 @@ def render_threads(threads: list[dict]) -> str:
 def task_text(*, what: str, review_dir: Path, strict: list[str], round_info: str, has_since: bool, has_threads: bool):
     d = review_dir.as_posix()
     steps = [
-        "Read `.github/claude-review/rules.md`: what to report, the severities, the STRICT rules and the settled "
-        "points. Then `AGENTS.md`, the repository's rules.",
+        f"Read `{d}/rules.md`: what to report, the severities, the STRICT rules and the settled points. Then "
+        "`AGENTS.md`, the repository's rules.",
         f"Read `{d}/pr.md` (what the change is for) and `{d}/diff.patch` (the whole change; generated files left "
         "out).",
     ]
@@ -369,15 +397,32 @@ def compact_schema() -> str:
     return schema
 
 
+def changes_review(names: list[str]) -> bool:
+    return any(matches(n, [glob_to_regex(g) for g in SELF_PATHS]) for n in names)
+
+
+def write_rules(review_dir: Path) -> Rules:
+    """Copy the rules next to the task, so Claude reads the copy this script parsed, not the change's own."""
+    text = RULES.read_text(encoding="utf-8")
+    (review_dir / "rules.md").write_text(text, encoding="utf-8")
+    return parse_rules(text)
+
+
 def cmd_prepare(args) -> int:
     repo = os.environ["GITHUB_REPOSITORY"]
     review_dir = Path(args.dir).resolve()
     review_dir.mkdir(parents=True, exist_ok=True)
-    rules = parse_rules(RULES.read_text(encoding="utf-8"))
+    rules = write_rules(review_dir)
 
     pr = gh_api(f"repos/{repo}/pulls/{args.pr}")
     head = pr["head"]["sha"]
+    # The checkout holds the event's head. A rerun of an older run must not review the files of one commit and post
+    # the verdict on a newer one.
+    if head != args.head:
+        print(f"::error::The pull request is now at {head[:7]}, not {args.head[:7]}: re-run its latest run instead.")
+        return 1
     files = gh_api(f"repos/{repo}/pulls/{args.pr}/files?per_page=100", paginate=True)
+    every_name = [f["filename"] for f in files] + [f["previous_filename"] for f in files if f.get("previous_filename")]
     kept = [f for f in files if not rules.is_excluded(f["filename"])]
     names = [f["filename"] for f in kept] + [f["previous_filename"] for f in kept if f.get("previous_filename")]
     strict = rules.strict_areas(names)
@@ -419,7 +464,13 @@ def cmd_prepare(args) -> int:
         encoding="utf-8",
     )
     model = MODEL_STRICT if strict else MODEL_DEFAULT
-    meta = {"head": head, "model": model, "strict": strict, "own": own_findings(threads)}
+    meta = {
+        "head": head,
+        "model": model,
+        "strict": strict,
+        "own": own_findings(threads),
+        "may_approve": not changes_review(every_name),
+    }
     (review_dir / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
     (review_dir / "commentable.json").write_text(json.dumps(commentable), encoding="utf-8")
     write_output(model=model, schema=compact_schema())
@@ -473,17 +524,25 @@ def build_review(
     repo: str,
     pr: int,
     footer: str,
+    may_approve: bool = True,
 ) -> dict:
     findings = sorted(result["findings"], key=lambda f: SEVERITY_ORDER[f["severity"]])
     inline = [f for f in findings if f["line"] in set(commentable.get(f["path"], ()))]
     outside = [f for f in findings if f not in inline]
     still_open = result["still_open"]
     blocking = [f for f in findings if f["severity"] == "blocking"]
-    approve = not blocking and not still_open
+    clean = not blocking and not still_open
+    event = "REQUEST_CHANGES" if not clean else "APPROVE" if may_approve else "COMMENT"
+    title = {"APPROVE": "approved", "REQUEST_CHANGES": "changes requested", "COMMENT": "no blocking finding"}[event]
 
-    parts = [f"## Claude review: {'approved' if approve else 'changes requested'}", result["summary"].strip()]
-    if not approve:
+    parts = [f"## Claude review: {title}", result["summary"].strip()]
+    if not clean:
         parts.append(f"**Blocking:** {len(blocking)} new, {len(still_open)} still open from earlier rounds.")
+    if not may_approve:
+        parts.append(
+            "**This pull request changes the review itself** (`claude-review.yml`, `.github/claude-review/` or "
+            "`scripts/ci/claude_review.py`), so the review does not approve it: the owner merges it."
+        )
     if still_open:
         rows = []
         for s in still_open:
@@ -505,7 +564,7 @@ def build_review(
         body = body[: BODY_LIMIT - 200] + "\n\n[cut: too long]\n\n" + REVIEW_MARK.format(head=head)
     return {
         "commit_id": head,
-        "event": "APPROVE" if approve else "REQUEST_CHANGES",
+        "event": event,
         "body": body,
         "comments": [
             {"path": f["path"], "line": f["line"], "side": "RIGHT", "body": format_finding(f)} for f in inline
@@ -538,7 +597,14 @@ def cmd_publish(args) -> int:
         f"a finding in its thread: `gh run rerun {run_id} -R {repo}`.</sub>"
     )
     own = {int(k): v for k, v in meta["own"].items()}
-    common = {"head": meta["head"], "own": own, "repo": repo, "pr": args.pr, "footer": footer}
+    common = {
+        "head": meta["head"],
+        "own": own,
+        "repo": repo,
+        "pr": args.pr,
+        "footer": footer,
+        "may_approve": meta["may_approve"],
+    }
     review = build_review(result, commentable=commentable, **common)
     try:
         gh_api(f"repos/{repo}/pulls/{args.pr}/reviews", method="POST", data=review)
@@ -617,15 +683,15 @@ def cmd_local(args) -> int:
         print("local_review: skipped: the claude CLI is not installed", file=sys.stderr)
         return 3
 
-    rules = parse_rules(RULES.read_text(encoding="utf-8"))
     chunks = split_git_diff(git("diff", "--no-color", "--no-ext-diff", "-M", base, "HEAD"))
-    kept = [(p, c) for p, c in chunks if not rules.is_excluded(p)]
-    renamed_from = re.findall(r"(?m)^rename from (.+)$", "".join(c for _, c in kept))
-    strict = rules.strict_areas([p for p, _ in kept] + renamed_from)
     log = git("log", "--format=- %h %s%n%n%b", f"{base}..HEAD")
 
     with tempfile.TemporaryDirectory(prefix="claude-review-") as tmp:
         review_dir = Path(tmp)
+        rules = write_rules(review_dir)
+        kept = [(p, c) for p, c in chunks if not rules.is_excluded(p)]
+        renamed_from = re.findall(r"(?m)^rename from (.+)$", "".join(c for _, c in kept))
+        strict = rules.strict_areas([p for p, _ in kept] + renamed_from)
         (review_dir / "diff.patch").write_text("".join(c for _, c in kept), encoding="utf-8")
         branch = git("rev-parse", "--abbrev-ref", "HEAD").strip()
         (review_dir / "pr.md").write_text(
@@ -664,6 +730,8 @@ def main(argv: list[str] | None = None) -> int:
         p = sub.add_parser(name)
         p.add_argument("--pr", type=int, required=True)
         p.add_argument("--dir", required=True)
+        if name == "prepare":
+            p.add_argument("--head", required=True, help="the head commit of the event, which is checked out")
     p = sub.add_parser("local")
     p.add_argument("base", nargs="?", default="origin/master")
     args = ap.parse_args(argv)
