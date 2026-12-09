@@ -183,7 +183,7 @@ T-14 and T-21 deferred by the owner on 2026-12-07). Take the next card (`python 
    (2026-12-08, L-177, dry runs only):** `scripts/release_fork.sh` publishes a release with the controller inside the
    module image (its nightly mode went with D-19); SQ-05 stage 2 followed the same day (L-179). **T-35** (L-173, STM32-PORT.md 13.18, built and host-tested) makes the module update the controller before
    it applies the startup mode, and the rejection note count every crash. The release on the machine has it, and the update
-   before Brew was seen by log on mains (L-180); the outputs over SWD and the crash-loop note are still unchecked. **T-37 (built,
+   before Brew was seen by log on mains (L-180); done 2026-12-09, the owner skipped the SWD and crash-loop checks. **T-37 (built,
    host-tested and sim-tested 2026-12-09, L-197; the bench check of a refused `ACTIVATE` is still due)** stops the follow-up from keeping a waiting bootloader
    in update mode: it sends `ABORT` once when the bootloader answers and holds a slot it can start, and otherwise pauses `INFO`
    for 40 s. What the owner's batch test should check is in the card. **T-76 (done 2026-12-09, L-210, host-tested and
