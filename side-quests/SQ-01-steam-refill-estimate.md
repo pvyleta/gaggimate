@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | in progress |
+| Status | parked |
 | Opened | 2026-12-07 |
 | Owner at the machine | stages 0 and 3 |
 | Touches | stage 0 and 1: tools only. Stages 2 and 3: display firmware (`display-headless-n16r8`), behind a build flag |
@@ -350,3 +350,7 @@ thermocouple is mounted (Q3). UNVERIFIED on this machine.
   the recorder's `p` note, a pump check section in `check_recording.mjs`, and the measured
   pump share in `fit_budget.mjs` (steam-mode flows only); the refill after steam is now sized
   from `steamFillTime`. Simulator and test cover it: eleven cases pass.
+- 2026-12-09: parked by the owner. The owner started the stage 0 recording at 18:39 and it ran for two hours with no steam
+  and no jug run (the machine stayed in Brew and Standby, and the recorder lost its link eight times), so stage 0 is
+  still not done. The recording is not kept in the repo. The handover for picking this up again is
+  `docs/fork/side-quests/SQ-01/HANDOVER.md` on `master`.
