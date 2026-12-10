@@ -240,8 +240,8 @@ Was R-03 in part.
 - **Cause.** Gaggiuino opened the valve at idle to release pressure left after steaming or a shot; GaggiMate never does
   (T-81). The module's boiler fill runs the pump for 1 s with the valve shut at each module start and after Steam, also on
   a hot boiler, where Gaggiuino skipped a boiler above 85 C.
-- **Can it happen here.** Yes after a heat-up or a shot: with the valve shut the reading went to 12 bar, the top of the
-  sensor's range, and fell as the boiler cooled (BENCH 2026-12-10, [lab notebook](../lab-notebook/2026-12-10.md)).
+- **Can it happen here.** Yes: with the valve shut the reading reached 11.6 bar in a heat-up, and 12 bar, the top of the
+  sensor's range, after a shot, then fell as the boiler cooled (BENCH 2026-12-10, [lab notebook](../lab-notebook/2026-12-10.md)).
   Whether pressure stays after steaming has not been measured. The fill is on (BENCH 2026-12-09).
 - **Harm.** Low.
 - **What stops it today.** The 3-way valve vents the group head to the drip tray whenever it is not powered, which is
