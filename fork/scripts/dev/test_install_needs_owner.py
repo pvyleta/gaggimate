@@ -67,6 +67,9 @@ class Gate(unittest.TestCase):
     def test_wrong_use(self):
         self.assertEqual(2, gate.main(["x", "base"]))
 
+    def test_an_option_is_no_tag(self):
+        self.assertEqual(2, gate.main(["x", "base", "--output=x"]))
+
 
 if __name__ == "__main__":
     unittest.main()

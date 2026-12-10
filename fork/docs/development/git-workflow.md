@@ -76,9 +76,18 @@ update the test's bytes; tell the owner, and follow the choice in the test's hea
 
 - Other sessions may be working in the main checkout. Stage only your own hunks, and never use a bare `git stash`.
 - The clone is shallow, and a full-history fetch is about 955 MB. Do not unshallow it.
-- If the local `master` has commits that `origin/master` lacks (`sync_master.sh` warns), put them on a branch, push it
-  and open its pull request. Then move the local `master` back to `origin/master`: if the main checkout is on `master`
-  and clean, `git -C <main checkout> checkout --no-overwrite-ignore -B master origin/master`; if it is on another
-  branch, leave that branch checked out (another session may be using it) and move `master` alone with
-  `git -C <main checkout> branch -f master origin/master`, once the commits are safe on their new branch. Never use
-  `git reset --hard` for it: that replaces ignored files.
+- If the local `master` has commits that `origin/master` lacks (`sync_master.sh` warns), put them on a branch
+  (`git -C <main checkout> branch <name> master`), push it and open its pull request. Then move the local `master` back,
+  but only once the remote branch holds the same commit. This clone fetches only `master`, so fetch the branch by name
+  and compare first; with the main checkout on `master` and clean:
+
+  ```bash
+  git -C <main checkout> fetch origin +refs/heads/<name>:refs/remotes/origin/<name> &&
+      test "$(git -C <main checkout> rev-parse master)" = "$(git -C <main checkout> rev-parse origin/<name>)" &&
+      git -C <main checkout> checkout --no-overwrite-ignore -B master origin/master
+  ```
+
+  If the main checkout is on another branch, leave that branch checked out (another session may be using it) and
+  end the same chain with `git -C <main checkout> branch -f master origin/master` instead. Never use
+  `git reset --hard` for it: that replaces ignored files. A commit that left `master` by mistake is still listed by
+  `git -C <main checkout> reflog master`.

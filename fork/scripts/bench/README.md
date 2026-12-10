@@ -44,7 +44,9 @@ Rules (AGENTS.md, Working with the owner):
 - Reading is fine at any time. Commands that change the machine run only when the owner asked for them in this
   session. Those that run the pump or the heater (`mode brew|steam|water`, `brew`, `flush`, `autotune`) also need the
   owner to have set the machine up: water in the tank, a portafilter and cup for a brew, the drip tray in place.
-- `update` is the exception: agents run it without asking (AGENTS.md hard rule 5). It refuses while a process runs,
+- `update` is the exception: agents run it without asking (AGENTS.md hard rule 5), once
+  `python fork/scripts/dev/install_needs_owner.py <running tag> <new tag>` exits 0; exit 1 or 2 means the build changes
+  what switches the heater, pump or valve, or that it cannot tell, and the install waits for the owner's yes. It refuses while a process runs,
   installs in Standby, holds it there past the new controller image's 60 s trial window, checks both versions again and
   puts the machine back in Standby or Brew (steam, water and grind come back as Brew), but only while the Standby it
   set is still the one in force (T-68). It hears every status the module sends. It undoes the module's startup mode
@@ -56,6 +58,9 @@ Rules (AGENTS.md, Working with the owner):
   the module can apply its startup mode (Brew) on its own. **Limit:** a Standby chosen while the machine already shows
   Standby changes nothing the module reports, so `update` cannot see it and still restores Brew. Closing that needs the
   module to report who changed the mode, or `update` never switching Brew on (card T-68).
+- `brew start`'s limit (`--max-seconds`, 120 s unless told otherwise) is gm.py's, on the PC. The module keeps a brew
+  running when gm.py's connection drops, so with `--no-follow`, or if the PC sleeps or gm.py ends first, the
+  profile's own end is the limit.
 - gm.py does what the web UI does, plus installing a release by its tag. The firmware's safety stops (thermal runaway,
   the 20 s link-loss stop, the brew safety timeout) stay in charge. Flashing over a cable stays with PlatformIO
   (AGENTS.md, Commands).

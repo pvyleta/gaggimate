@@ -12,6 +12,7 @@ needed; 1 it is (the files that decide it are printed); 2 the diff cannot be mad
 fetched, which also means: ask the owner.
 """
 
+import re
 import subprocess
 import sys
 
@@ -53,9 +54,17 @@ def gated_files(running, new):
     return [line for line in diff.stdout.splitlines() if line]
 
 
+# A tag name as the fork's releases and test builds use them. Anything else, an option above all, is refused before git
+# sees it.
+TAG = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,99}")
+
+
 def main(argv):
     if len(argv) != 3:
         print(__doc__.strip().split("\n\n")[1], file=sys.stderr)
+        return 2
+    if not all(TAG.fullmatch(arg) for arg in argv[1:]):
+        print("install_needs_owner: give two tag names, such as v1.10.0-g1a2b3c4: ask the owner", file=sys.stderr)
         return 2
     running, new = argv[1], argv[2]
     # The clone is shallow, so the tags may be missing; a failed fetch is fine when they are already here.
