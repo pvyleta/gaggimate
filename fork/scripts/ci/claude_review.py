@@ -48,11 +48,14 @@ _FINDING = {
             "type": "string",
             "enum": ["correctness", "safety", "security", "docs", "tests", "maintainability"],
         },
-        "title": {"type": "string", "description": "One sentence that states the defect."},
+        "title": {"type": "string", "description": "The defect in one short sentence, at most 15 words."},
         "body": {
             "type": "string",
-            "description": "Markdown: the concrete failure (input or state, then the wrong result) and the fix you "
-            "suggest.",
+            "description": "One to three sentences: the input or state, then the wrong result. No fix, no background.",
+        },
+        "fix": {
+            "type": "string",
+            "description": "Markdown: the suggested fix, one or two sentences or a short code block. It is shown folded.",
         },
     },
 }
@@ -72,8 +75,8 @@ ANSWER_SCHEMA = {
     "properties": {
         "summary": {
             "type": "string",
-            "description": "Two to six sentences for the author: what the change does, how you checked it, and what "
-            "blocks it if anything does.",
+            "description": "One or two short sentences: what the change does and what blocks it, if anything. Not "
+            "what you checked, and no repeat of a finding.",
         },
         "findings": {
             "type": "array",
@@ -97,9 +100,8 @@ REVIEW_MARK_RE = re.compile(r"<!-- claude-review head=([0-9a-f]{40}) -->")
 FINDING_MARK = "<!-- claude-review-finding severity={severity} -->"
 FINDING_MARK_RE = re.compile(r"<!-- claude-review-finding severity=(\w+) -->")
 
-# A change to a STRICT path gets the larger model; everything else the cheaper one. Aliases follow the latest models.
-MODEL_STRICT = "opus"
-MODEL_DEFAULT = "sonnet"
+# Every review, on GitHub and on the PC, runs on this model (D-21, ADR 33). The alias follows the latest one.
+MODEL = "opus"
 # Tools Claude may use: reading only. Everything else is denied, whatever the permission mode.
 ALLOWED_TOOLS = "Read,Grep,Glob"
 DENIED_TOOLS = "Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch,Task"
@@ -113,6 +115,7 @@ TRUSTED_ASSOCIATIONS = {"OWNER"}
 EARLIER_REVIEWERS = {"coderabbitai"}
 
 SEVERITY_ORDER = {"blocking": 0, "minor": 1, "nit": 2}
+SEVERITY_LABEL = {"blocking": "🔴 Blocking", "minor": "🟡 Minor", "nit": "🔵 Nit"}
 BODY_LIMIT = 60000  # GitHub refuses a review body over 65536 characters
 COMMENT_LIMIT = 6000
 
@@ -521,18 +524,17 @@ def cmd_prepare(args) -> int:
         ),
         encoding="utf-8",
     )
-    model = MODEL_STRICT if strict else MODEL_DEFAULT
     meta = {
         "head": head,
-        "model": model,
+        "model": MODEL,
         "strict": strict,
         "own": own_findings(threads),
         "may_approve": not changes_review(every_name),
     }
     (review_dir / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
     (review_dir / "commentable.json").write_text(json.dumps(commentable), encoding="utf-8")
-    write_output(model=model, schema=compact_schema())
-    print(f"prepared: {len(kept)} files, STRICT: {', '.join(strict) or 'none'}, model {model}, last review {last}")
+    write_output(model=MODEL, schema=compact_schema())
+    print(f"prepared: {len(kept)} files, STRICT: {', '.join(strict) or 'none'}, model {MODEL}, last review {last}")
     return 0
 
 
@@ -565,10 +567,22 @@ def _cut(text: str, limit: int) -> str:
     return text if len(text) <= limit else text[:limit] + "\n\n[cut]"
 
 
+def folded(summary: str, text: str) -> str:
+    return f"<details>\n<summary>{summary}</summary>\n\n{text}\n\n</details>"
+
+
+def finding_text(f: dict) -> str:
+    """Title, failure, and the fix folded away."""
+    parts = [f"**{f.get('title', '').strip()}**", _cut(f.get("body", "").strip(), COMMENT_LIMIT)]
+    fix = f.get("fix", "").strip()
+    if fix:
+        parts.append(folded("Suggested fix", _cut(fix, COMMENT_LIMIT)))
+    return "\n\n".join(parts)
+
+
 def format_finding(f: dict) -> str:
     return (
-        f"**{f['severity'].capitalize()}** · {f.get('category', 'correctness')}\n\n"
-        f"**{f.get('title', '').strip()}**\n\n{_cut(f.get('body', '').strip(), COMMENT_LIMIT)}\n\n"
+        f"_{SEVERITY_LABEL[f['severity']]}_ | _{f.get('category', 'correctness')}_\n\n{finding_text(f)}\n\n"
         + FINDING_MARK.format(severity=f["severity"])
     )
 
@@ -585,17 +599,21 @@ def build_review(
     may_approve: bool = True,
 ) -> dict:
     findings = sorted(result["findings"], key=lambda f: SEVERITY_ORDER[f["severity"]])
-    inline = [f for f in findings if f["line"] in set(commentable.get(f["path"], ()))]
-    outside = [f for f in findings if f not in inline]
+    # A nit opens no thread: it would have to be resolved before the merge.
+    nits = [f for f in findings if f["severity"] == "nit"]
+    actionable = [f for f in findings if f["severity"] != "nit"]
+    inline = [f for f in actionable if f["line"] in set(commentable.get(f["path"], ()))]
+    outside = [f for f in actionable if f not in inline]
     still_open = result["still_open"]
     blocking = [f for f in findings if f["severity"] == "blocking"]
     clean = not blocking and not still_open
     event = "REQUEST_CHANGES" if not clean else "APPROVE" if may_approve else "COMMENT"
     title = {"APPROVE": "approved", "REQUEST_CHANGES": "changes requested", "COMMENT": "no blocking finding"}[event]
 
-    parts = [f"## Claude review: {title}", result["summary"].strip()]
+    count = f"**Actionable comments: {len(actionable)}**"
     if not clean:
-        parts.append(f"**Blocking:** {len(blocking)} new, {len(still_open)} still open from earlier rounds.")
+        count += f" · blocking: {len(blocking)} new, {len(still_open)} still open from earlier rounds"
+    parts = [f"## Claude review: {title}", count, result["summary"].strip()]
     if not may_approve:
         parts.append(
             "**This pull request changes the review itself** (`claude-review.yml`, `.github/claude-review/` or "
@@ -609,12 +627,11 @@ def build_review(
             rows.append(f"- [comment {s['comment_id']}]({link}){known}: {s.get('reason', '').strip()}")
         parts.append("### Still open from earlier rounds\n\n" + "\n".join(rows))
     if outside:
-        rows = [
-            f"- **{f['severity']}** `{f['path']}:{f['line']}`: **{f.get('title', '').strip()}**\n\n"
-            + "  " + _cut(f.get("body", "").strip(), COMMENT_LIMIT).replace("\n", "\n  ")
-            for f in outside
-        ]
+        rows = [f"_{SEVERITY_LABEL[f['severity']]}_ `{f['path']}:{f['line']}`\n\n{finding_text(f)}" for f in outside]
         parts.append("### Findings outside the changed lines\n\n" + "\n\n".join(rows))
+    if nits:
+        rows = [f"`{f['path']}:{f['line']}`\n\n{finding_text(f)}" for f in nits]
+        parts.append(folded(f"🔵 Nitpicks ({len(nits)})", "\n\n".join(rows)))
     parts.append(footer)
     parts.append(REVIEW_MARK.format(head=head))
     body = "\n\n".join(parts)
@@ -650,9 +667,8 @@ def cmd_publish(args) -> int:
     server = os.environ.get("GITHUB_SERVER_URL", "https://github.com")
     run_url = f"{server}/{repo}/actions/runs/{run_id}"
     footer = (
-        f"<sub>Model `{meta['model']}` · reviewed {meta['head'][:7]} · [run]({run_url}) · "
-        "rules: `.github/claude-review/rules.md`. A push reviews again. To review again without one, after answering "
-        f"a finding in its thread: `gh run rerun {run_id} -R {repo}`.</sub>"
+        f"<sub>`{meta['model']}` · {meta['head'][:7]} · [run]({run_url}) · review again without a push: "
+        f"`gh run rerun {run_id} -R {repo}`</sub>"
     )
     own = {int(k): v for k, v in meta["own"].items()}
     common = {
@@ -722,6 +738,8 @@ def print_report(result: dict) -> None:
     for f in findings:
         print(f"## {f['severity']}: {f['path']}:{f['line']}: {f.get('title', '').strip()}\n")
         print(f"{f.get('body', '').strip()}\n")
+        if f.get("fix", "").strip():
+            print(f"Fix: {f['fix'].strip()}\n")
     if not findings:
         print("No findings.")
 
@@ -763,10 +781,9 @@ def cmd_local(args) -> int:
             has_since=False,
             has_threads=False,
         )
-        model = MODEL_STRICT if strict else MODEL_DEFAULT
-        print(f"local_review: {len(kept)} files, STRICT: {', '.join(strict) or 'none'}, model {model}", file=sys.stderr)
+        print(f"local_review: {len(kept)} files, STRICT: {', '.join(strict) or 'none'}, model {MODEL}", file=sys.stderr)
         # The task goes in on stdin, not as an argument.
-        cmd = [claude, "-p", "--model", model, "--output-format", "json", "--json-schema", compact_schema()]
+        cmd = [claude, "-p", "--model", MODEL, "--output-format", "json", "--json-schema", compact_schema()]
         cmd += ["--permission-mode", "dontAsk", "--allowedTools", ALLOWED_TOOLS, "--disallowedTools", DENIED_TOOLS]
         cmd += ["--add-dir", str(review_dir), "--max-turns", MAX_TURNS]
         r = subprocess.run(

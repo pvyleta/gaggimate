@@ -44,7 +44,7 @@ Docs go this way too.
    their thread with a one-line reason and resolve it without pushing; do not reopen what is resolved. Read the review's
    text too: points outside the changed lines have no thread, and the review may approve while they stand.
    - The Claude review runs on every push to a pull request that is not a draft, and approves once no finding is
-     blocking; minor findings and nits only open threads.
+     blocking; minor findings only open threads, and nits are folded into the review's text.
    - If you answer a blocking finding instead of fixing it (it is wrong, or the owner decided otherwise), reply in its
      thread, then re-run the review on the same commit with the command at the end of its text
      (`gh run rerun <run id> -R pvyleta/gaggimate`, the latest run only); it reads your reply. Each run costs the
