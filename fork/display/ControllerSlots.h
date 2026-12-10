@@ -52,7 +52,7 @@ class ControllerSlots : public Plugin {
 
     enum class Phase : uint8_t {
         Off,        // no check runs: built without the images, or the task did not start
-        Checking,   // from start() until the check decides, or until it sends ACTIVATE or BEGIN
+        Checking,   // from setup() until the check decides, or until it sends ACTIVATE or BEGIN
         Installing, // from then until the controller's application answers again: the link drops on the controller's resets
         Done,
     };

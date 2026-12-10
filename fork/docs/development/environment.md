@@ -333,7 +333,7 @@ change does not need report as skipped.
 The job `changes` decides what is needed (`fork/scripts/ci/changes.sh`), against the pull request's base or the push's
 previous commit: **code** when anything but Markdown changed, **web** when something under `web/` changed, and
 **stm32sim** when something the BlackPill simulator's two images or the simulator are made from changed, Markdown aside
-(`platformio.ini`, `fork/platformio.ini`, `src/controller/`, `lib/`, `fork/stm32/`, `scripts/auto_firmware_version.py`,
+(`platformio.ini`, `fork/platformio.ini`, `src/controller/`, `lib/`, `fork/lib/`, `fork/stm32/`, `scripts/auto_firmware_version.py`,
 `fork/scripts/build/stm32_*.py` and `gm_slot_header.py`, `fork/sim-stm32/`, `fork/scripts/sim.sh`). A change to the
 fork's CI (`.github/workflows/fork-*`, `.github/actions/fork-*`, `fork/scripts/ci/`), or a base that cannot be found,
 runs everything.
