@@ -136,7 +136,7 @@ partition and restarts about 1.5 s later. A transfer that is silent for 30 s is 
 as it was (`lib/NanoPbComm/src/uart/README.md`).
 
 That path does not work on the BlackPill as upstream built it: upstream's controller image is an ESP32 image, and the
-STM32 build's `Update` stand-in (`fork/stm32/lib/compat/src/Update.h`) refuses every update. The fork updates the
+STM32 build's receiver (`lib/NanoPbComm/src/uart/UartOtaReceiverStm32.cpp`) refuses it. The fork updates the
 BlackPill through its own bootloader, over the same channel ([firmware-update.md](firmware-update.md)).
 
 ## 3. Board selection on the controller

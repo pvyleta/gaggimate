@@ -4,8 +4,8 @@
 //
 // The PlatformIO build defines NDEBUG, so the core's Error_Handler() and _Error_Handler() are macros that loop forever in
 // place, with the outputs at their last level (stm32_def.h). The variant calls Error_Handler() when the clocks fail to
-// start, which is before setup() has driven any output. stm32_def.h only defines its loops if these are not defined yet,
-// so defining them here sends every call to the fail-safe stop instead.
+// start, which is before setup() has driven any output. stm32_def.h only defines its loops if these are not defined yet:
+// that guard and this file are the core's way to replace them, so defining them here sends every call to the fail-safe stop.
 
 #ifndef NDEBUG
 // Without NDEBUG the core declares _Error_Handler() as a weak function, which these macros would break. Fail the build

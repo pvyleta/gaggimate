@@ -5,6 +5,7 @@
 // Here one hardware timer is armed for the earliest deadline; its interrupt wakes a high priority task that runs
 // every due callback, so callbacks keep running in task context like on the ESP32.
 #include "esp_compat.h"
+#include "gm_esp_timer_logic.h"
 #include <HardwareTimer.h>
 
 // TIM3 is a 16-bit general-purpose timer that the STM32duino core leaves free unless Servo, tone() or analogWrite()
@@ -13,34 +14,21 @@
 #define GM_ESP_TIMER_INSTANCE TIM3
 #endif
 
-struct esp_timer {
-    esp_timer_cb_t callback;
-    void *arg;
-    const char *name;
-    volatile bool armed;
-    volatile int64_t deadline;
-};
-
 namespace {
 constexpr size_t MAX_TIMERS = 4;
-esp_timer timers[MAX_TIMERS];
-size_t timerCount = 0;
+gm_esp_timer::Table<MAX_TIMERS> timers; // read and written only in a critical section
 HardwareTimer *hw = nullptr;
 TaskHandle_t serviceTask = nullptr;
 
 // 64-bit microseconds from the 32-bit micros(). Must be called more often than every 71 minutes, which the ADC does.
-volatile uint32_t clockHigh = 0;
-volatile uint32_t clockLast = 0;
+uint32_t clockHigh = 0;
+uint32_t clockLast = 0;
 
 // Program the hardware timer for the earliest armed deadline, or stop it. Call with interrupts masked.
 void rearm() {
-    int64_t earliest = INT64_MAX;
-    for (size_t i = 0; i < timerCount; ++i) {
-        if (timers[i].armed && timers[i].deadline < earliest)
-            earliest = timers[i].deadline;
-    }
+    const int64_t earliest = timers.earliest();
     hw->pause();
-    if (earliest == INT64_MAX)
+    if (earliest == gm_esp_timer::NEVER)
         return;
     int64_t wait = earliest - esp_timer_get_time();
     if (wait < 1)
@@ -65,17 +53,14 @@ void onHardwareTimer() {
 void serviceLoop(void *) {
     for (;;) {
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
-        for (size_t i = 0; i < timerCount; ++i) {
-            esp_timer &timer = timers[i];
-            bool due = false;
+        for (size_t i = 0; i < timers.end(); ++i) {
+            void (*callback)(void *) = nullptr;
+            void *arg = nullptr;
             vPortEnterCritical();
-            if (timer.armed && timer.deadline <= esp_timer_get_time()) {
-                timer.armed = false;
-                due = true;
-            }
+            const bool due = gm_esp_timer::takeDue(timers.at(i), esp_timer_get_time, callback, arg);
             vPortExitCritical();
             if (due)
-                timer.callback(timer.arg);
+                callback(arg);
         }
         vPortEnterCritical();
         rearm();
@@ -101,20 +86,38 @@ int64_t esp_timer_get_time() {
     return static_cast<int64_t>(value);
 }
 
-esp_err_t esp_timer_create(const esp_timer_create_args_t *args, esp_timer_handle_t *out) {
-    if (args == nullptr || args->callback == nullptr || out == nullptr || timerCount >= MAX_TIMERS)
-        return ESP_FAIL;
+namespace {
+// The hardware timer and the task, once. A failed task creation leaves serviceTask null, so the next call tries again.
+bool startService() {
     if (hw == nullptr) {
         hw = new HardwareTimer(GM_ESP_TIMER_INSTANCE);
         hw->attachInterrupt(onHardwareTimer);
-        // Above every control task, the display link and the ADC task included, and below only the task watchdog's supervisor
-        // (fork/stm32/lib/runtime/src/gm_task_watchdog.cpp): callbacks hold the ADC schedule.
-        if (xTaskCreate(serviceLoop, "esp_timer", 1024, nullptr, configMAX_PRIORITIES - 2, &serviceTask) != pdPASS)
-            return ESP_FAIL;
     }
-    esp_timer &timer = timers[timerCount++];
-    timer = {args->callback, args->arg, args->name, false, 0};
-    *out = &timer;
+    // Above every control task, the display link and the ADC task included, and below only the task watchdog's supervisor
+    // (fork/stm32/lib/runtime/src/gm_task_watchdog.cpp): callbacks hold the ADC schedule.
+    if (serviceTask == nullptr &&
+        xTaskCreate(serviceLoop, "esp_timer", 1024, nullptr, configMAX_PRIORITIES - 2, &serviceTask) != pdPASS)
+        serviceTask = nullptr;
+    return serviceTask != nullptr;
+}
+} // namespace
+
+esp_err_t esp_timer_create(const esp_timer_create_args_t *args, esp_timer_handle_t *out) {
+    // Callbacks run on the task only; ESP_TIMER_ISR is refused, not run as something else.
+    if (args == nullptr || args->callback == nullptr || out == nullptr || args->dispatch_method != ESP_TIMER_TASK)
+        return ESP_FAIL;
+    // Two tasks creating at once must not both start the service. A critical section cannot hold a task creation.
+    vTaskSuspendAll();
+    esp_timer *timer = nullptr;
+    if (startService()) {
+        vPortEnterCritical();
+        timer = timers.claim(args->callback, args->arg);
+        vPortExitCritical();
+    }
+    xTaskResumeAll();
+    if (timer == nullptr)
+        return ESP_FAIL;
+    *out = timer;
     return ESP_OK;
 }
 
@@ -122,24 +125,41 @@ esp_err_t esp_timer_start_once(esp_timer_handle_t timer, uint64_t delayUs) {
     if (timer == nullptr || hw == nullptr)
         return ESP_FAIL;
     vPortEnterCritical();
-    timer->deadline = esp_timer_get_time() + static_cast<int64_t>(delayUs);
-    timer->armed = true;
-    rearm();
+    const bool used = timer->used;
+    if (used) {
+        timer->deadline = esp_timer_get_time() + static_cast<int64_t>(delayUs);
+        timer->armed = true;
+        rearm();
+    }
     vPortExitCritical();
-    return ESP_OK;
+    return used ? ESP_OK : ESP_FAIL;
 }
 
 esp_err_t esp_timer_stop(esp_timer_handle_t timer) {
     if (timer == nullptr || hw == nullptr)
         return ESP_FAIL;
     vPortEnterCritical();
-    timer->armed = false;
-    rearm();
+    const bool used = timer->used;
+    if (used) {
+        timer->armed = false;
+        rearm();
+    }
     vPortExitCritical();
-    return ESP_OK;
+    return used ? ESP_OK : ESP_FAIL;
 }
 
-esp_err_t esp_timer_delete(esp_timer_handle_t timer) { return esp_timer_stop(timer); } // slot is not reused
+esp_err_t esp_timer_delete(esp_timer_handle_t timer) {
+    if (timer == nullptr || hw == nullptr)
+        return ESP_FAIL;
+    vPortEnterCritical();
+    const bool used = timer->used;
+    if (used) {
+        gm_esp_timer::release(*timer);
+        rearm();
+    }
+    vPortExitCritical();
+    return used ? ESP_OK : ESP_FAIL;
+}
 
 #ifdef GM_STM32_DIAG
 // For gm_diag_adc_woke(): read by the one task that arms the timer, right after it was woken, so the 64-bit read cannot tear.
