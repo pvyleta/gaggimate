@@ -1,9 +1,9 @@
-# The BlackPill sim's whole Robot suite, the tests tagged slow included (sim-stm32/README.md), on master. Pull requests run
+# The BlackPill sim's whole Robot suite, the tests tagged slow included (fork/sim-stm32/README.md), on master. Pull requests run
 # the suite without the slow tests (Fork CI, job stm32-sim); this catches what those leave out within a day, and is the
-# run to check before a release (docs/fork/RELEASES.md).
+# run to check before a release (fork/docs/RELEASES.md).
 #
 # Nightly, but only when master changed something the sim is made from since the last full run that passed
-# (scripts/ci/changes.sh). Run it by hand: gh workflow run fork-sim-nightly.yml -R pvyleta/gaggimate
+# (fork/scripts/ci/changes.sh). Run it by hand: gh workflow run fork-sim-nightly.yml -R pvyleta/gaggimate
 name: Fork sim nightly
 
 on:
@@ -44,7 +44,7 @@ jobs:
             --limit 1 --json headSha -q '.[0].headSha // ""')
           echo "last full run that passed: ${last:-none}"
           if [[ -n "$last" ]] && git fetch --quiet --no-tags --depth=1 origin "$last"; then
-            run=$(GITHUB_OUTPUT= bash scripts/ci/changes.sh "$last" | sed -n 's/^stm32sim=//p')
+            run=$(GITHUB_OUTPUT= bash fork/scripts/ci/changes.sh "$last" | sed -n 's/^stm32sim=//p')
           else
             run=true
           fi

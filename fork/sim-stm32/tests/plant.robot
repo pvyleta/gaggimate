@@ -1,0 +1,107 @@
+*** Comments ***
+Stage 4c of fork/docs/side-quests/SQ-07-simulate-the-machine.md: the machine around the board. The plant (models/GaggiPlant.cs)
+pulses the zero-cross into PA0, watches the four outputs, heats a boiler that feeds the MAX31855 model and pressurises a
+pump circuit that feeds the ADS1015 model; the module stand-in (module.py) keeps J1 up, pings and sends commands, as the
+module would. The plant and the stand-in log each event with the virtual time (" t=<seconds>"), and the tests take values
+and times from those lines. Plausible numbers, not calibrated ones: "sim-tested" is not "verified on the machine".
+
+
+*** Settings ***
+Resource            ${CURDIR}/common.resource
+
+
+*** Variables ***
+${SETPOINT}         93
+
+
+*** Test Cases ***
+The Controller Counts 100 Zero-Crosses A Second
+    [Documentation]    On 50 Hz mains the plant pulls PA0 low at each of the 100 zero-crosses a second. The pump's start-up
+    ...    count (PSM cps() in DimmedPump::setup) sees them through EXTI0 for one second and reports 100 Hz, then divides
+    ...    by two, as on the machine (LEDGER L-180).
+    Set Up The BlackPill
+    ${line}=    Wait For Log Entry    Detected ZC frequency:    timeout=10
+    ${hz}=    Evaluate    int(re.search(r'Detected ZC frequency: (\\d+)Hz', $line).group(1))    modules=re
+    Should Be True    99 <= ${hz} <= 101    the controller counted ${hz} zero-crosses a second
+    Wait For Log Entry    Detected 2 signals per wave, dividing down to    timeout=1
+    # The plant's own count over its first five seconds.
+    ${summary}=    Wait For Log Entry    plant: boiler    timeout=5
+    Should Contain    ${summary}    zero-cross 100 Hz
+
+The Heater Heats A Cold Boiler At Full Power
+    [Documentation]    The stand-in brings J1 up and sends the display's default gains and a 93 C setpoint. Far below the
+    ...    setpoint the controller runs the heater at full power, the boiler rises at about 1.4 C/s (LEDGER L-167: 1.48
+    ...    C/s on the machine), and the controller's own reports over J1 follow the plant's boiler. The whole heat-up and
+    ...    the hold at the setpoint take over two minutes of virtual time, so boiler_hold.robot checks them, in the slow
+    ...    tests (README.md).
+    Set Up The Plant
+    Execute Command    module_start ${SETPOINT}
+    # The link comes up about a second before the controller takes commands, so the setpoint that turns the heater on is
+    # the one the stand-in sends again 5 s after the link came up, as the module does (module.py).
+    Wait For Log Entry    j1 module: link up    timeout=10
+    Wait For Log Entry    j1 module: sent gains    timeout=1
+    Wait For Log Entry    Initialization done    timeout=2
+    Wait For Log Entry    plant: heater on    timeout=6
+    # The first summary after the heater came on also covers the seconds before; the next two are at full power.
+    Next Plant Summary
+    ${t1}    ${b1}    ${h1}=    Next Plant Summary
+    ${t2}    ${b2}    ${h2}=    Next Plant Summary
+    Should Be True    ${h1} >= 95 and ${h2} >= 95    the heater ran ${h1} % and ${h2} % far below the setpoint
+    ${rate}=    Evaluate    (${b2} - ${b1}) / (${t2} - ${t1})
+    Should Be True    1.0 < ${rate} < 2.0    the boiler rose ${rate} C/s at full power
+
+    # On a ramp the controller's reading trails the boiler: its filter moves a fifth of the way to each 250 ms sample
+    # (ThermocoupleFilter.h), which lags 4 samples (1 s), the sample is up to 250 ms old, and the stand-in logs the last
+    # report, sent every 250 ms. So the report shows the plant of 1.0 to 1.5 s before (1.01 s on 2026-12-09).
+    ${report}=    Wait For Log Entry    j1 module: controller reports    timeout=6
+    ${t}=    Time Of    ${report}
+    ${reported}=    Evaluate    float(re.search(r'controller reports ([0-9.]+) C', $report).group(1))    modules=re
+    ${plant}=    Evaluate    ${b2} + ${rate} * (${t} - ${t2})
+    ${lag}=    Evaluate    (${plant} - ${reported}) / ${rate}
+    Should Be True    0.75 < ${lag} < 1.75
+    ...    the controller reports ${reported} C at ${t} s, the plant's boiler of ${lag} s before (now about ${plant} C)
+
+The Outputs Go Off When The Pings Stop
+    [Documentation]    With the heater at full power, the valve open and the pump at half power, the stand-in stops
+    ...    pinging but keeps the link up, as a module whose application hangs. The controller keeps its outputs for 20 s
+    ...    after the last ping, then turns them off (the link-loss stop) and they stay off.
+    Set Up The Plant
+    Execute Command    module_start ${SETPOINT}
+    Wait For Log Entry    j1 module: link up    timeout=10
+    Wait For Log Entry    plant: heater on    timeout=6    pauseEmulation=true
+    Execute Command    module_valve 1
+    Execute Command    module_pump 50
+    Wait For Log Entry    plant: valve open    timeout=1
+    Wait For Log Entry    plant: pump on    timeout=1    pauseEmulation=true
+    Execute Command    module_pings 0
+    ${quiet}=    Wait For Log Entry    j1 module: pings and commands stop    timeout=1
+    ${from}=    Time Of    ${quiet}
+
+    # The last ping or command went out at most 2 s before; the controller trips 21 to 21.25 s after it. The heater runs
+    # at full power until then, so its first "off" is the stop; the times below check that it stayed on long enough.
+    ${heater}=    Wait For Log Entry    plant: heater off    timeout=25
+    ${valve}=    Wait For Log Entry    plant: valve closed    timeout=1
+    ${stop}=    Wait For Log Entry    Ping timeout detected. Turning off heater and pump for safety.    timeout=1
+    # The controller mutes the link for 2 s at the stop; once it is back it tells the module, about 2.2 s after the
+    # stop, before the plant calls the pump off.
+    Wait For Log Entry    j1 module: controller error 5 (ping timeout)    timeout=4
+    ${pump}=    Wait For Log Entry    plant: pump off    timeout=2
+    ${t_heater}=    Time Of    ${heater}
+    ${t_valve}=    Time Of    ${valve}
+    ${t_stop}=    Time Of    ${stop}
+    ${t_pump}=    Time Of    ${pump}
+    ${waited}=    Evaluate    ${t_heater} - ${from}
+    Should Be True    19 < ${waited} < 23.5    the heater went off ${waited} s after the pings stopped
+    Should Be True    0 <= ${t_stop} - ${t_heater} < 0.1    the heater went off at ${t_heater} s, the stop logged at ${t_stop} s
+    Should Be True    0 <= ${t_stop} - ${t_valve} < 0.1    the valve closed at ${t_valve} s, the stop logged at ${t_stop} s
+    # The pump counts as off once its gate has stayed low for 2.5 s (GaggiPlant.cs).
+    Should Be True    2.4 <= ${t_pump} - ${t_stop} < 2.7    the pump went off at ${t_pump} s
+
+    # Nothing comes on again.
+    Should Not Be In Log    plant: heater on    timeout=10    pauseEmulation=true
+    # The first summary after the stop still covers the seconds before it; the next one is all after.
+    Wait For Log Entry    plant: boiler    timeout=5
+    ${summary}=    Wait For Log Entry    plant: boiler    timeout=6
+    Should Contain    ${summary}    heater 0 %
+    Should Contain    ${summary}    pump 0 %
+    Should Contain    ${summary}    valve 0 % open

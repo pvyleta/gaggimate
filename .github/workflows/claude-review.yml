@@ -1,7 +1,7 @@
 # The review that the merge gate requires of every pull request into master (LEDGER D-21). It replaced CodeRabbit.
 #
 # Claude Code reads the change on the owner's subscription (secret CLAUDE_CODE_OAUTH_TOKEN) with read-only tools and
-# returns its findings in the shape of ANSWER_SCHEMA in scripts/ci/claude_review.py, which then posts them as
+# returns its findings in the shape of ANSWER_SCHEMA in fork/scripts/ci/claude_review.py, which then posts them as
 # one review, as github-actions[bot]: it approves when no finding blocks, and requests changes otherwise. The check
 # `claude-review` and that approval are what the ruleset requires; the rules Claude follows are in
 # .github/claude-review/rules.md.
@@ -30,7 +30,7 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: read
-      pull-requests: write # posts the review; the repository lets Actions approve for this job (docs/fork/ENVIRONMENT.md 4.3)
+      pull-requests: write # posts the review; the repository lets Actions approve for this job (fork/docs/ENVIRONMENT.md 4.3)
     env:
       GH_TOKEN: ${{ github.token }}
       PR: ${{ github.event.pull_request.number }}
@@ -70,15 +70,16 @@ jobs:
           mkdir -p "$tools"
           git fetch --quiet --no-tags --depth=1 origin "$BASE_SHA"
           from=$BASE_SHA
-          if ! git cat-file -e "$BASE_SHA:scripts/ci/claude_review.py" 2>/dev/null; then
-            # Only for the pull request that brings the review: it changes the review, so it cannot approve itself.
-            echo "::warning::The base commit has no review script yet; this pull request's copy runs."
+          if ! git cat-file -e "$BASE_SHA:fork/scripts/ci/claude_review.py" 2>/dev/null; then
+            # Only for a pull request whose base has no review script at this path: the one that brought the review, and
+            # the one that moved it under fork/ (#210). Either changes the review, so it cannot approve itself.
+            echo "::warning::The base commit has no review script at fork/scripts/ci/; this pull request's copy runs."
             from=HEAD
           fi
-          git archive "$from" scripts/ci/claude_review.py .github/claude-review | tar -x -C "$tools"
+          git archive "$from" fork/scripts/ci/claude_review.py .github/claude-review | tar -x -C "$tools"
       - name: Gather the change and the earlier threads
         id: prepare
-        run: python3 "$RUNNER_TEMP/review-tools/scripts/ci/claude_review.py" prepare --pr "$PR" --head "$HEAD_SHA" --dir "$REVIEW_DIR"
+        run: python3 "$RUNNER_TEMP/review-tools/fork/scripts/ci/claude_review.py" prepare --pr "$PR" --head "$HEAD_SHA" --dir "$REVIEW_DIR"
       - name: Review
         id: claude
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1
@@ -98,4 +99,4 @@ jobs:
       - name: Post the review
         env:
           RESULT: ${{ steps.claude.outputs.structured_output }}
-        run: python3 "$RUNNER_TEMP/review-tools/scripts/ci/claude_review.py" publish --pr "$PR" --dir "$REVIEW_DIR"
+        run: python3 "$RUNNER_TEMP/review-tools/fork/scripts/ci/claude_review.py" publish --pr "$PR" --dir "$REVIEW_DIR"

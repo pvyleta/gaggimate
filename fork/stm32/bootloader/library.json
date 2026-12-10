@@ -1,0 +1,8 @@
+{
+  "name": "stm32_bootloader",
+  "version": "0.0.1",
+  "description": "The BlackPill bootloader: a program of its own, built by env:stm32-bootloader only. Linked as objects, not as an archive, so that the vector table and the start-up code are kept",
+  "build": {
+    "libArchive": false
+  }
+}

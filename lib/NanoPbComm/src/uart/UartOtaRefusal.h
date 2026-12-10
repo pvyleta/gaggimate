@@ -4,10 +4,10 @@
 #include "UartOta.h"
 
 // STM32 build only (UartOtaReceiver.cpp, GM_PLATFORM_STM32): a controller that cannot take firmware. The F411 has one flash
-// bank, and the env without slots has no bootloader, so the Update stand-in (ports/stm32/compat/src/Update.h) refuses
+// bank, and the env without slots has no bootloader, so the Update stand-in (fork/stm32/lib/compat/src/Update.h) refuses
 // every update. These are the answers the full UartOtaReceiver gives in that case, request by request, minus its worker task,
 // queue and state: the display's UartOtaSender sees the same status and value and ends the update cleanly ("Controller refused
-// the update") instead of waiting for an answer that never comes. Pure, so it is tested on the PC (test/test_uart_ota_refusal).
+// the update") instead of waiting for an answer that never comes. Pure: test/fork/test_uart_ota_refusal tests it on the PC.
 namespace gm_uart_ota {
 
 // Update.getError() of the stand-in; the value field of a BEGIN_FAILED answer.

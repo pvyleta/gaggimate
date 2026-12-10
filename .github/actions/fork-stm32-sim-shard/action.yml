@@ -1,16 +1,16 @@
 name: BlackPill sim shard
 description: >-
-  Builds the BlackPill images and runs one shard of the Robot files in sim-stm32/tests/ in Renode, one file per CPU.
+  Builds the BlackPill images and runs one shard of the Robot files in fork/sim-stm32/tests/ in Renode, one file per CPU.
   Shared by Fork CI's stm32-sim job (pull requests and master, without the slow tests) and the nightly full run.
 inputs:
   shard:
     description: Which shard to run, from 1.
     required: true
   shards:
-    description: How many shards the caller's matrix has. scripts/ci/shard_robot.py refuses a shard past it.
+    description: How many shards the caller's matrix has. fork/scripts/ci/shard_robot.py refuses a shard past it.
     required: true
   slow:
-    description: '"true" also runs the tests tagged slow (sim-stm32/README.md).'
+    description: '"true" also runs the tests tagged slow (fork/sim-stm32/README.md).'
     default: "false"
   artifact-prefix:
     description: The results of a failed or cancelled shard are uploaded as <prefix>-<shard>.
@@ -26,8 +26,8 @@ runs:
       id: renode
       shell: bash
       run: |
-        renode=$(sed -n 's/^RENODE_SHA256=//p' scripts/sim.sh)
-        svd=$(sed -n 's/^SVD_SHA256=//p' sim-stm32/run.sh)
+        renode=$(sed -n 's/^RENODE_SHA256=//p' fork/scripts/sim.sh)
+        svd=$(sed -n 's/^SVD_SHA256=//p' fork/sim-stm32/run.sh)
         [[ -n "$renode" && -n "$svd" ]]
         echo "key=fork-renode-${renode:0:16}-${svd:0:16}" >> "$GITHUB_OUTPUT"
     - uses: actions/cache@v6
@@ -38,7 +38,7 @@ runs:
         key: ${{ steps.renode.outputs.key }}
     - name: Install Renode and the Python packages of its test runner
       shell: bash
-      run: bash scripts/sim.sh stm32 setup
+      run: bash fork/scripts/sim.sh stm32 setup
     - name: Build the two images and the test-fault image, then run this shard's Robot files, one per CPU
       shell: bash
       env:
@@ -51,7 +51,7 @@ runs:
       run: |
         slow=()
         [[ "$SLOW" == true ]] && slow=(--slow)
-        bash scripts/sim.sh stm32 test --jobs "$(nproc)" --shard "$SHARD/$SHARDS" "${slow[@]}"
+        bash fork/scripts/sim.sh stm32 test --jobs "$(nproc)" --shard "$SHARD/$SHARDS" "${slow[@]}"
     - name: Collect the build logs and the Robot results
       if: failure() || cancelled()
       shell: bash

@@ -7,10 +7,10 @@
 
 // A mode that the module chooses on its own (the startup mode, the auto-wakeup's Brew) waits until the module's start-up
 // controller update check (ControllerSlots, GM_CONTROLLER_SLOTS) has decided. The check updates the controller only while the
-// machine is in Standby (docs/fork/STM32-PORT.md 13.9, 13.18), and the startup mode would otherwise apply about half a second
+// machine is in Standby (fork/docs/STM32-PORT.md 13.9, 13.18), and the startup mode would otherwise apply about half a second
 // before the check asks INFO, so with startupMode Brew the update would wait for the standby timeout. Meanwhile the machine
 // stays in Standby, the mode Controller::setup() starts in, with heater setpoint 0.
-// Pure, no Arduino: test/test_startup_mode_hold.
+// Pure, no Arduino: test/fork/test_startup_mode_hold.
 //
 // - Only a mode other than Standby is held, and only while the check runs.
 // - The check deciding releases it. So does LIMIT_MS after the first hold while the check has not started an install, so

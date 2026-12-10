@@ -3,7 +3,7 @@
 #ifdef GM_PLATFORM_STM32
 #include <gm_task_watchdog.h> // STM32 port: this task marks itself alive for the task watchdog
 #ifdef GM_STM32_DIAG
-#include <gm_diag.h> // counters for the bring-up diagnostics (docs/fork/STM32-PORT.md 10)
+#include <gm_diag.h> // counters for the bring-up diagnostics (fork/docs/STM32-PORT.md 10)
 #endif
 #endif
 

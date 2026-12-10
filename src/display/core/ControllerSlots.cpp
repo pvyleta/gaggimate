@@ -80,8 +80,8 @@ ControllerSlots &ControllerSlots::instance() {
 
 void ControllerSlots::start(Controller &controller) {
     if (GM_CONTROLLER_IMAGE_COUNT < SLOT_COUNT) {
-        ESP_LOGW(LOG_TAG, "Built without the controller images (scripts/build_controller_images.sh): the controller is not "
-                          "updated from this module");
+        ESP_LOGW(LOG_TAG, "Built without the controller images (fork/scripts/build/build_controller_images.sh): the controller "
+                          "is not updated from this module");
         return;
     }
     _controller = &controller;
@@ -251,7 +251,7 @@ bool ControllerSlots::info(InfoAnswer &out) {
     return transact(&request, 1, RESPONSE_TIMEOUT_MS, INFO_ATTEMPTS, answer) && decodeInfo(answer.data, answer.length, out);
 }
 
-// The application acts only with the machine idle (docs/fork/STM32-PORT.md 13.9). With a protocol mismatch the module does
+// The application acts only with the machine idle (fork/docs/STM32-PORT.md 13.9). With a protocol mismatch the module does
 // not drive the controller at all (Controller::updateControl()), so the controller is idle whatever the module's mode.
 bool ControllerSlots::machineIdle() const {
     if (_controller->isUpdating())

@@ -3,7 +3,7 @@
 
 // The module's copy of the controller's log, received over J1 (UartTransport::CHANNEL_LOG, wire format in UartLog.h) and
 // served by WebUIPlugin at /api/controller/log; serial commands go back through /api/controller/console. Built with
-// -DGM_REMOTE_LOG (env:display-headless-n16r8). Design: docs/fork/side-quests/SQ-03-controller-log-over-wifi.md section 3.3.
+// -DGM_REMOTE_LOG (env:display-headless-n16r8). Design: fork/docs/side-quests/SQ-03-controller-log-over-wifi.md section 3.3.
 #ifdef GM_REMOTE_LOG
 
 #include "LogTextRing.h"
