@@ -29,8 +29,11 @@ fork's machine profile is `gaggia-classic`, upstream's revision 1) and from the 
     (`Controller::handleBrewButton`, upstream's behaviour); a shot needs the rocker off and on again. The headless module
     shows nothing, so a warm machine in Standby looks on and ready, and the wake looks like a failure: the owner's report of
     2026-12-10 ("flipped brew, nothing happened, the power lamp went dark") is this (DERIVED from the code and the lamp
-    below; BENCH: no fault in the controller's log, boiler at 66 C when both boards next started). The "crash" of
-    2026-12-09 (L-212) fits it too, UNVERIFIED.
+    below; nothing recorded shows the module was in Standby at that moment). BENCH, read afterwards: no fault in the
+    controller's log, and both boards next started together from a power-on (`reset=por,bor,pin`) with the boiler at
+    66 C. A wake resets neither board, so that power-on came after the flip, probably the owner switching the "dead"
+    machine off and on; it neither supports nor contradicts the wake. The "crash" of 2026-12-09 (L-212) fits it too,
+    UNVERIFIED.
 - **Lamps.** Two: power and brew. The power lamp goes dark while the heater heats (the owner, 2026-12-10), so it is lit
   steadily in Standby and at temperature, and dark for minutes after a wake from a cooler boiler.
 
