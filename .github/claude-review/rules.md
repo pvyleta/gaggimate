@@ -1,9 +1,9 @@
 # How to review a pull request on this fork
 
 The required review of every pull request into `master` follows these rules: the job `claude-review`
-(`.github/workflows/claude-review.yml`) on GitHub and `scripts/local_review.sh` on the owner's PC. They replace
-CodeRabbit's `.coderabbit.yaml` (LEDGER D-21). The review's approval is the one approving review the merge gate needs,
-so a change to this file, to the workflow or to `scripts/ci/claude_review.py` changes what may merge without a human.
+(`.github/workflows/claude-review.yml`) on GitHub and `fork/scripts/dev/local_review.sh` on the owner's PC. They replace
+CodeRabbit's `.coderabbit.yaml` (D-21). The review's approval is the one approving review the merge gate needs,
+so a change to this file, to the workflow or to `fork/scripts/ci/claude_review.py` changes what may merge without a human.
 On GitHub this file and the script are taken from the pull request's base commit, and a pull request that changes
 either of them, or the workflow, is never approved by the review: the owner merges it.
 
@@ -26,10 +26,10 @@ result, or which reader is misled by which sentence. A finding without that is n
 - **Safety.** The STRICT rules below, and AGENTS.md hard rule 1: never a weaker thermal-runaway shutoff, 20 s link-loss
   stop, STM32 fail-safe or task watchdog.
 - **The stock build.** Hard rule 3: the fork's changes sit behind build flags (`GM_*`, `GAGGIUINO_V3_STM32`) or in
-  `ports/stm32/`, so the stock environments (`controller`, `display`, `display-headless-8m`) build as upstream's do. A
+  `fork/stm32/lib/`, so the stock environments (`controller`, `display`, `display-headless-8m`) build as upstream's do. A
   change to the stock `controller` image needs the label `stock-binary-changed` and a reason.
-- **Docs that disagree.** The fork's docs (`docs/fork/`: HANDOVER.md, STM32-PORT.md, ENVIRONMENT.md, the ledger entries
-  in `ledger/`, the cards in `tasks/`, the side quests) are how the next agent starts cold, so a doc that contradicts
+- **Docs that disagree.** The fork's docs (`fork/docs/`: the README, the ADRs, the architecture, hardware and safety
+  docs, the runbooks, the lab notebook) and the issues are how the next agent starts cold, so a doc that contradicts
   the code, another doc or itself is a real defect: a claimed register setting the code does not make, a status that
   the record's own text contradicts, a procedure that a later decision replaced. Check claims about the code against
   the code.
@@ -39,7 +39,7 @@ result, or which reader is misled by which sentence. A finding without that is n
   too), a new fact without a status (VERIFIED, DERIVED, UNVERIFIED, BENCH), relative dates such as "today", and a
   record that lacks the fields its file's format asks for.
 - **Comments** (hard rule 9): a comment the change adds that holds only history (what was done when) and no reason. The
-  fork's IDs in comments (`L-`, `T-`, `R-`, `D-`, `Q-`, `SQ-` and a number) are wanted (LEDGER D-18): never flag an ID
+  fork's IDs in comments (`L-`, `T-`, `R-`, `D-`, `Q-`, `SQ-` and a number) are wanted (D-18): never flag an ID
   for being an ID or ask for one to be removed; flag only one the docs do not define.
 - **Privacy and security** (hard rule 4): a password, an email address, a LAN address or another private detail in the
   diff; a secret reachable by someone other than the owner; wider workflow permissions than the job needs.
@@ -92,7 +92,7 @@ pull request description gives (image comparison, host tests, a bench result) wh
 
 ### Fail-safe
 
-Paths: `src/controller/stm32_failsafe.cpp`, `ports/stm32/**/gm_failsafe.h`, `ports/stm32/**/gm_boot_outputs.h`,
+Paths: `fork/stm32/lib/**/gm_failsafe.*`, `fork/stm32/lib/**/gm_boot_outputs.h`,
 `lib/GaggiMateController/src/GaggiuinoV3Outputs.h`
 
 The fail-safe drives the heater, pump and valve outputs off in every fault path. Blocking:
@@ -106,7 +106,7 @@ Ask for the evidence that behaviour did not change: image comparison, host tests
 
 ### Task watchdog
 
-Paths: `src/controller/stm32_task_watchdog.cpp`, `ports/stm32/**/gm_task_watchdog*`, `test/test_task_watchdog/**`
+Paths: `fork/stm32/lib/**/gm_task_watchdog*`, `test/fork/test_task_watchdog/**`
 
 The task watchdog reloads the hardware watchdog only while the loop, heater, thermocouple, ADC and pump tasks have all
 marked themselves alive. Blocking: a longer timeout or margin; a task that is no longer watched; a reload that no
@@ -133,7 +133,7 @@ valve is in use; a trial image confirmed earlier or on weaker conditions.
 
 ### Bootloader
 
-Paths: `src/stm32_bootloader/**`, `scripts/stm32_bootloader_build.py`
+Paths: `fork/stm32/bootloader/**`, `fork/scripts/build/stm32_bootloader_build.py`
 
 This bootloader is flashed with a debug probe and is not replaced by normal updates, so a mistake in it stays on the
 machine. Blocking: a path that can leave no bootable slot or boot an unverified image; outputs not held off while it
@@ -141,8 +141,8 @@ runs; a change to the frozen link format the module relies on; an unchecked leng
 
 ### Controller slots
 
-Paths: `ports/stm32/**/gm_slots*`, `ports/stm32/**/gm_boot_*`, `ports/stm32/**/gm_md5.h`,
-`src/controller/stm32_slots.cpp`, `scripts/gm_slot_header.py`, `scripts/stm32_slot_image.py`,
+Paths: `fork/stm32/lib/**/gm_slots*`, `fork/stm32/lib/**/gm_boot_*`, `fork/stm32/lib/**/gm_md5.h`,
+`src/controller/stm32_image_info.cpp`, `fork/scripts/build/gm_slot_header.py`, `fork/scripts/build/stm32_slot_image.py`,
 `src/display/core/ControllerSlots.{cpp,h}`, `src/display/core/StartupModeHold.h`
 
 This is the two-slot update of the controller. Blocking: the running or last confirmed slot can be erased or marked
@@ -153,27 +153,27 @@ the machine is idle.
 ### Frozen link format
 
 Paths: `lib/NanoPbComm/src/uart/{UartOtaSlots.h,UartOta.h,UartFraming.h,UartOtaReceiverStm32.cpp,UartOtaRefusal.h}`,
-`test/test_frozen_link/**`
+`test/fork/test_frozen_link/**`
 
 The bootloader already on the board speaks this wire format and cannot be updated with the module. Blocking: any change
 to frame layout, opcodes, field sizes or byte order; expected bytes in `test_frozen_link` changed to make the test pass.
 
 ### The merge gate
 
-Paths: `.github/workflows/**`, `.github/actions/**`, `.github/claude-review/**`, `scripts/ci/**`,
+Paths: `.github/workflows/**`, `.github/actions/**`, `.github/claude-review/**`, `fork/scripts/ci/**`,
 `sonar-project.properties`
 
 These decide what may merge into `master` without a human. Blocking: a required job that can now be skipped or ignore
 a failure; a check name that changed; wider token permissions; a way for someone other than the repository's owner to
-start a workflow that holds a secret; a review rule in this file that was weakened without a decision in
-`docs/fork/ledger/`.
+start a workflow that holds a secret; a review rule in this file that was weakened without a decision recorded as an ADR in
+`fork/docs/adr/`.
 
 ## Settled points
 
 The owner and the agents settled these with the reviewer before you. Do not raise them again; they still bind where
 they apply.
 
-- `scripts/sync_master.sh` runs as a Claude Code desktop SessionStart hook in the main checkout, while the hook's input
+- `fork/scripts/dev/sync_master.sh` runs as a Claude Code desktop SessionStart hook in the main checkout, while the hook's input
   JSON names the session worktree in `cwd`. The shell's current directory alone would skip the worktree; a manual run
   needs the current directory as a fallback.
 - AGENTS.md, after a merge: do not ask to switch the main checkout from another branch to `master` (another session
@@ -183,26 +183,26 @@ they apply.
   so instructions fetch the branch by name or ask the remote before relying on its commit.
 - On the owner's PC, Git Credential Manager handles `git push`, not the GitHub CLI's token: do not infer push scopes
   from `gh`'s token scopes.
-- `sim-stm32/models/GaggiF411Flash.cs` (Renode): the flash model catches CPU writes only while the flash interface is
+- `fork/sim-stm32/models/GaggiF411Flash.cs` (Renode): the flash model catches CPU writes only while the flash interface is
   unlocked, so a locked write can change simulated flash without PGSERR; routing every flash read through the bus made
   boot about four times slower, and the firmware writes flash only while unlocked. The model also shows a programmed
   value at once during BSY as an approximation of the read stall it does not simulate, so it cannot establish read
   timing. Do not ask for deferred visibility without accounting for that.
-- `sim-stm32/models/GaggiPlant.cs`: at 50 Hz mains, PSM can leave the pump gate low for 1.98 s during a continuing 1 %
+- `fork/sim-stm32/models/GaggiPlant.cs`: at 50 Hz mains, PSM can leave the pump gate low for 1.98 s during a continuing 1 %
   pump command. Idle detection allows that gap with a margin and keeps a finite timeout for a real stop.
-- `scripts/ci/check_doc_refs.py`: a fence-like line inside an indented code block can be taken for a fence opener, and
+- `fork/scripts/ci/check_doc_refs.py`: a fence-like line inside an indented code block can be taken for a fence opener, and
   a following column-zero fence for its close; that can let an undefined ID pass, not only hide a definition.
-- `scripts/bench/gm.py update --latest` exists for the one bootstrap onto firmware that cannot install by tag. The
+- `fork/scripts/bench/gm.py update --latest` exists for the one bootstrap onto firmware that cannot install by tag. The
   module's ordinary Update keeps upstream's behaviour by the owner's choice (T-60); T-55 proposes the firmware gate.
   The bench tool's idle and Standby recheck is not an atomic reservation and is not to be treated as a firmware guard.
-- `scripts/bench/gm.py flush stop`: the owner accepts the race between the client-side type check and
+- `fork/scripts/bench/gm.py flush stop`: the owner accepts the race between the client-side type check and
   `req:process:deactivate` rather than add a firmware request for a bench tool. `req:flush:stop` does not stop timed
   flushes.
-- `docs/fork/tasks/T-54.md`, the trial-slot switch-back: the newest controller slot must still be on trial when a
+- `fork/docs/tasks/T-54.md`, the trial-slot switch-back: the newest controller slot must still be on trial when a
   module carrying a different controller build first asks for INFO. Flashing the module over USB takes more than 60 s,
   and module traffic can confirm the trial after 60 s, so flashing the module alone does not reliably stage this case;
   unobserved means "not benched".
-- ST-Link trial recovery (`docs/fork/tasks/T-58.md`): the erased slot is not always the bootloader's free slot. That
+- ST-Link trial recovery (`fork/docs/tasks/T-58.md`): the erased slot is not always the bootloader's free slot. That
   depends on which slot was on trial and whether the bootloader is still in the boot that rejected it; in bootloader
   versions where `boot_main.cpp` passes the pre-write slot states to `runUpdate()`, INFO and the free-slot calculation
   do not show a rejection written in that boot. Judge recovery by the states reported for that boot.
@@ -213,7 +213,7 @@ they apply.
 - `lib/GaggiMateController/src/peripherals/Heater.cpp`: autotune can run at any setpoint, zero included. A missing
   setpoint alone does not prove the heater is off while autotuning; T-65 reports the autotune output while
   `autotuning` is set.
-- `docs/fork/HANDOVER.md` may write `gm.py` for `scripts/bench/gm.py`; the file map and AGENTS.md give the full path.
+- `fork/docs/README.md` may write `gm.py` for `fork/scripts/bench/gm.py`; the file map and AGENTS.md give the full path.
 
 ## Not reviewed
 

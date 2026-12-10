@@ -5,7 +5,7 @@
 #include <cstdint>
 
 // The controller's log and serial console over UartTransport::CHANNEL_LOG (SQ-03; built with -DGM_REMOTE_LOG on both ends).
-// Pure, so test/test_remote_log runs it on the host. The first payload byte is the message type; integers are little-endian.
+// Pure, so test/fork/test_remote_log runs it on the host. The first payload byte is the message type; integers are little-endian.
 //
 //   SUBSCRIBE [0x01]                                  display -> controller: send me your log until the link drops
 //   TEXT      [0x02][seq u16][lost u32][text...]       controller -> display: whole lines ending in CR LF, at most MAX_TEXT

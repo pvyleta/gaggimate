@@ -12,7 +12,7 @@ runs:
         path: |
           ~/.platformio
           ~/.cache/pip
-        key: fork-pio-${{ runner.os }}-${{ inputs.cache-name }}-${{ hashFiles('platformio.ini') }}
+        key: fork-pio-${{ runner.os }}-${{ inputs.cache-name }}-${{ hashFiles('platformio.ini', 'fork/platformio.ini') }}
         restore-keys: fork-pio-${{ runner.os }}-${{ inputs.cache-name }}-
     - uses: actions/setup-python@v7
       with:

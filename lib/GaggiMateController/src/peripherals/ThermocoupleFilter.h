@@ -1,5 +1,5 @@
 // The MAX31855 temperature filter as the STM32 build runs it: pure, so a host test can check it
-// (test/test_thermocouple_filter). Used only under GM_PLATFORM_STM32; the ESP32 builds keep upstream's inline filter.
+// (test/fork/test_thermocouple_filter). Used only under GM_PLATFORM_STM32; the ESP32 builds keep upstream's inline filter.
 #ifndef THERMOCOUPLEFILTER_H
 #define THERMOCOUPLEFILTER_H
 

@@ -12,7 +12,7 @@ src/version.h
 src/display/ui/default/lvgl/project.info
 # Generated web UI bundle embedded into firmware flash (scripts/embed_webui.py)
 src/display/webassets/
-# SQ-02: the BlackPill's slot builds embedded in the module (scripts/build_controller_images.sh, embed_controller_images.py)
+# SQ-02: the BlackPill's slot builds embedded in the module (fork/scripts/build/build_controller_images.sh, embed_controller_images.py)
 src/display/controllerimages/
 # Generated CA bundle (scripts/gen_ca_bundle.py from lib/OTA/certs/ca_roots.pem)
 lib/OTA/src/ca_bundle.c

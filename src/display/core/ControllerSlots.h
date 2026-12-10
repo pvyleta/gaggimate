@@ -1,10 +1,10 @@
 #ifndef CONTROLLER_SLOTS_H
 #define CONTROLLER_SLOTS_H
 
-// Once after each module boot, brings the BlackPill to the controller build this module carries (docs/fork/STM32-PORT.md 13.9
+// Once after each module boot, brings the BlackPill to the controller build this module carries (firmware-update.md 13.9
 // and 13.18). Built with -DGM_CONTROLLER_SLOTS (env:display-headless-n16r8) and the two slot builds that
-// scripts/build_controller_images.sh puts in src/display/controllerimages/ (embedded by scripts/embed_controller_images_pre.py).
-// No button and no web UI change: it runs on its own, in its own task.
+// fork/scripts/build/build_controller_images.sh puts in src/display/controllerimages/ (embedded by
+// fork/scripts/build/embed_controller_images_pre.py). No button and no web UI change: it runs on its own, in its own task.
 //
 // 1. Wait for J1, ask INFO (UartOtaSlots.h). No answer: the controller has no update support; log it and stop.
 // 2. planUpdate(): up to date, a rejected copy (never sent again), a confirmed copy in the free slot (ACTIVATE), or a transfer.
@@ -82,8 +82,8 @@ class ControllerSlots {
     static constexpr unsigned long RESTART_POLL_MS = 1000; // until the application answers after its restart
     static constexpr unsigned long FOLLOW_UP_MS = 5 * 60 * 1000;
     // No INFO for this long once a bootloader that waits would not leave on ABORT. Longer than its 30 s give-up after the last
-    // request (GIVE_UP_MS in src/stm32_bootloader/boot_update.cpp), with room for its clock: on the HSI fallback it runs up to
-    // 8 % slow (docs/fork/STM32-PORT.md 13.1).
+    // request (GIVE_UP_MS in fork/stm32/bootloader/boot_update.cpp), with room for its clock: on the HSI fallback it runs up to
+    // 8 % slow (firmware-update.md 13.1).
     static constexpr unsigned long BOOTLOADER_PAUSE_MS = 40000;
 
     Controller *_controller = nullptr;

@@ -4,9 +4,9 @@
 // heater at full power, and neither the over-temperature cut-off (MAX_SAFE_TEMP) nor the read-error count ever sees the
 // boiler heat up. This check stops the heater in that case.
 //
-// Pure, so that the native tests include it (test/test_heater_rise_guard). The controller feeds it a sample from its loop
+// Pure, so that the native tests include it (test/fork/test_heater_rise_guard). The controller feeds it a sample from its loop
 // task every 250 ms or so and, on a trip, ends in the same shutdown as an over-temperature. Where the numbers come from and
-// how they compare with the boiler's measured behaviour: T-77 and docs/fork/STM32-PORT.md 15.
+// how they compare with the boiler's measured behaviour: T-77 and faults-and-watchdog.md 15.
 //
 // What it cannot see: a sensor that still picks up part of the heat (resting loosely against the boiler, or a short close
 // to it) or a constant offset: both still rise while the heater runs.

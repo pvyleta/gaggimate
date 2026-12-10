@@ -1,7 +1,7 @@
 #pragma once
 // Gaggiuino PCB v3 (env:controller-stm32-blackpill): the four outputs that switch loads, each named once here.
 // GAGGIUINO_V3_STM32 in ControllerConfig.h takes its pins from them, and the STM32 fail-safe
-// (ports/stm32/runtime/src/gm_failsafe.cpp) drives GAGGIUINO_V3_OUTPUTS to their off level in every fault path. The fail-safe
+// (fork/stm32/lib/runtime/src/gm_failsafe.cpp) drives GAGGIUINO_V3_OUTPUTS to their off level in every fault path. The fail-safe
 // cannot use the config object for that: it is built at run time in RAM, and a fault can come before it exists or after
 // RAM is damaged. These are compile-time constants in flash.
 //
@@ -14,7 +14,7 @@
 #include <stdint.h>
 
 struct GaggiuinoV3Output {
-    uint8_t pin;     // STM32duino pin name, which is the V3 net name (docs/fork/LEDGER.md section 2)
+    uint8_t pin;     // STM32duino pin name, which is the V3 net name (gaggiuino-v3-board.md section 2)
     uint8_t onLevel; // the level that switches the load on; off is the other one
 };
 

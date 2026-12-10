@@ -55,7 +55,7 @@ jobs:
         id: filter
         env:
           BASE: ${{ steps.base.outputs.sha }}
-        run: bash scripts/ci/changes.sh "$BASE"
+        run: bash fork/scripts/ci/changes.sh "$BASE"
       - name: Is SonarQube Cloud set up?
         id: sonar
         env:
@@ -84,7 +84,7 @@ jobs:
       - name: Check the changed lines and the fork's own files
         env:
           BASE: ${{ needs.changes.outputs.base }}
-        run: bash scripts/ci/check_format.sh "$BASE"
+        run: bash fork/scripts/ci/check_format.sh "$BASE"
 
   doc-refs:
     runs-on: ubuntu-latest
@@ -96,15 +96,13 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
-      - run: python -m pip install --require-hashes -r scripts/ci/doc-refs-requirements.txt
-      - run: python -m unittest discover -s scripts/ci -p "test_check_doc_refs.py"
-      - run: python scripts/ci/check_doc_refs.py
-      - run: python -m unittest discover -s scripts/docs -p "test_*.py"
-      - run: python scripts/docs/index.py check
+      - run: python -m pip install --require-hashes -r fork/scripts/ci/doc-refs-requirements.txt
+      - run: python -m unittest discover -s fork/scripts/ci -p "test_check_doc_refs.py"
+      - run: python fork/scripts/ci/check_doc_refs.py
       # The script that turns the required Claude review into an approval (claude-review.yml) has no other test.
-      - run: python -m unittest discover -s scripts/ci -p "test_claude_review.py"
+      - run: python -m unittest discover -s fork/scripts/ci -p "test_claude_review.py"
       # The split of the BlackPill sim's Robot files between its CI shards: no file may fall out of every shard (T-98).
-      - run: python -m unittest discover -s scripts/ci -p "test_shard_robot.py"
+      - run: python -m unittest discover -s fork/scripts/ci -p "test_shard_robot.py"
 
   stm32:
     needs: changes
@@ -120,7 +118,7 @@ jobs:
           cache-name: stm32
       - name: Build the controller, its slot builds and the bootloader
         run: >-
-          bash scripts/ci/build_report.sh controller-stm32-blackpill controller-stm32-blackpill-a
+          bash fork/scripts/ci/build_report.sh controller-stm32-blackpill controller-stm32-blackpill-a
           controller-stm32-blackpill-b stm32-bootloader
 
   stock:
@@ -142,7 +140,7 @@ jobs:
           ALLOWED: ${{ contains(github.event.pull_request.labels.*.name, 'stock-binary-changed') }}
         run: |
           status=0
-          bash scripts/ci/compare_images.sh "$BASE" controller || status=$?
+          bash fork/scripts/ci/compare_images.sh "$BASE" controller || status=$?
           if [[ $status == 1 && "$ALLOWED" == true ]]; then
             echo "::notice::The stock controller differs from the base, as the stock-binary-changed label says."
           elif [[ $status == 1 ]]; then
@@ -172,9 +170,9 @@ jobs:
       - name: Build the web UI
         run: bash scripts/build_webui.sh
       - name: Build the controller images the module carries
-        run: bash scripts/build_controller_images.sh
+        run: bash fork/scripts/build/build_controller_images.sh
       - name: Build the module
-        run: bash scripts/ci/build_report.sh display-headless-n16r8
+        run: bash fork/scripts/ci/build_report.sh display-headless-n16r8
 
   native:
     needs: changes
@@ -199,7 +197,7 @@ jobs:
           curl --silent --show-error --output /dev/null --retry 50 --retry-delay 1 --retry-all-errors "$OTA_CHAOS_URL/control/ping"
           python3 -m platformio test -e native
 
-  # The display firmware in upstream's desktop simulator, and the black-box tests in scripts/sim_tests/ against it
+  # The display firmware in upstream's desktop simulator, and the black-box tests in fork/scripts/sim_tests/ against it
   # (T-85). Upstream's CI does not build the simulator either, so a change could break it unseen.
   sim:
     needs: changes
@@ -230,16 +228,16 @@ jobs:
       - name: Build the simulator
         run: python3 -m platformio run -e display-sim
       - name: Run the tests against it
-        run: python3 scripts/sim_tests/run_suite.py -v
+        run: python3 fork/scripts/sim_tests/run_suite.py -v
 
   # The BlackPill sim (SQ-07, T-87): the real bootloader and slot A image in Renode 1.17.1, and the Robot tests in
-  # sim-stm32/tests/ against them (boot, updates over J1, reset flags, DMA, clocks, fault traps, the safety stops).
-  # Only when something the two images or the sim are made from changed (scripts/ci/changes.sh). The tests time
+  # fork/sim-stm32/tests/ against them (boot, updates over J1, reset flags, DMA, clocks, fault traps, the safety stops).
+  # Only when something the two images or the sim are made from changed (fork/scripts/ci/changes.sh). The tests time
   # virtual time, so a slow runner makes them slower, not wrong.
   #
   # Two shards, each on a runner of its own that builds the images itself: the files take 33 minutes of runner time in
   # all, and the longest one alone 7, so one runner needed 10 minutes for the tests and two need 7 (T-98).
-  # scripts/ci/shard_robot.py gives each shard its files, and a file it has not heard of still goes to one of them.
+  # fork/scripts/ci/shard_robot.py gives each shard its files, and a file it has not heard of still goes to one of them.
   # To change the number of shards, change the matrix and SHARDS together: the script refuses a shard past SHARDS.
   stm32-sim:
     needs: changes
@@ -258,7 +256,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      # The tests tagged slow run in fork-sim-nightly.yml instead (sim-stm32/README.md).
+      # The tests tagged slow run in fork-sim-nightly.yml instead (fork/sim-stm32/README.md).
       - uses: ./.github/actions/fork-stm32-sim-shard
         with:
           shard: ${{ matrix.shard }}
@@ -304,7 +302,7 @@ jobs:
         run: |
           git remote add upstream "$UPSTREAM_URL"
           git fetch --quiet --no-tags --filter=blob:none upstream master
-      - run: bash scripts/ci/cppcheck_fork.sh
+      - run: bash fork/scripts/ci/cppcheck_fork.sh
 
   # Skipped while the repository has no SONAR_TOKEN secret. Not limited to code changes: its quality gate is a required
   # check, so a documentation-only pull request needs it to report too. SonarQube Cloud's free plan analyses only master

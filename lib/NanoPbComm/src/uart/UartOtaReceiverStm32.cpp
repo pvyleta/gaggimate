@@ -1,10 +1,10 @@
 // The UartOtaReceiver of the STM32 builds (GM_PLATFORM_STM32), see UartOtaReceiver.h; every other build compiles this
-// file to nothing. scripts/stm32_sources.py leaves the full receiver, UartOtaReceiver.cpp, out of the STM32 build. Its
+// file to nothing. fork/scripts/build/stm32_sources.py leaves the full receiver, UartOtaReceiver.cpp, out of the STM32 build. Its
 // source stays untouched, so the ESP32 binaries are byte-identical (a log call's line number is part of its machine
 // code).
 //
 // controller-stm32-blackpill, with no bootloader, refuses every update (UartOtaRefusal.h). The slot builds (GM_STM32_SLOTS,
-// docs/fork/STM32-PORT.md 13.6) answer INFO from the two slot headers and hand BEGIN and ACTIVATE to the bootloader: if the
+// firmware-update.md 13.6) answer INFO from the two slot headers and hand BEGIN and ACTIVATE to the bootloader: if the
 // machine is idle, every output goes off and the controller resets into the bootloader without an answer, and the bootloader
 // answers the module's retransmit. The application never erases or writes flash for an update.
 #ifdef GM_PLATFORM_STM32

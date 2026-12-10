@@ -15,7 +15,7 @@
                     {
                         "type": "command",
                         "shell": "bash",
-                        "command": "bash \"${CLAUDE_PROJECT_DIR}/scripts/sync_master.sh\"",
+                        "command": "bash \"${CLAUDE_PROJECT_DIR}/fork/scripts/dev/sync_master.sh\"",
                         "timeout": 60
                     }
                 ]

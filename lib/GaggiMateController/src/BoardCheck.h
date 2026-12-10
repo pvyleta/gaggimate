@@ -5,7 +5,7 @@
 #include <cstdint>
 
 // Decisions for verifying that the hardware matches a board config. This file has no Arduino or ESP
-// includes so it can be unit-tested on the host (test/test_board_check). Bus access lives in
+// includes so it can be unit-tested on the host (test/fork/test_board_check). Bus access lives in
 // GaggiuinoV3Check.cpp.
 //
 // A board cannot be identified by software alone unless it carries an ID. These checks instead confirm that

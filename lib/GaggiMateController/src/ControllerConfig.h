@@ -305,11 +305,11 @@ const ControllerConfig GM_MAX_REV10 = {.name = "GaggiMate Max Rev 1.x",
 
 #ifdef GAGGIUINO_V3
 // Gaggiuino GaggiaBoard V3 with its own STM32F411 BlackPill in the socket (env:controller-stm32-blackpill,
-// docs/fork/STM32-PORT.md). Not a GaggiMate PCB: it only exists when the controller is built with -DGAGGIUINO_V3, and
+// stm32-port.md). Not a GaggiMate PCB: it only exists when the controller is built with -DGAGGIUINO_V3, and
 // detectBoard() then uses it directly with no autodetect. The guard matters: a namespace-scope const holding a std::string
 // is constructed at boot even if unused, so an unguarded copy would change every stock binary.
 // Pins are STM32duino pin names, which are the V3 net names. They come from the Eagle schematic and agree with the legacy
-// Gaggiuino pindef.h (docs/fork/LEDGER.md sections 2 and 8, L-040).
+// Gaggiuino pindef.h (gaggiuino-v3-board.md sections 2 and 8, L-040).
 #ifndef GM_PLATFORM_STM32
 #error "GAGGIUINO_V3 is the STM32 BlackPill build: use env:controller-stm32-blackpill"
 #endif

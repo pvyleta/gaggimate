@@ -1,0 +1,36 @@
+# The fork's documentation
+
+GaggiMate on a Gaggiuino PCB v3 as a drop-in software swap: the board, its STM32F411 BlackPill, the ESP32-S3 N16R8
+headless module on J1 and the cables stay as they are; only the firmware changes ([ADR 11](adr/0011-goal-a-drop-in-software-swap.md)).
+
+## Where things stand
+
+As of 2026-12-10:
+
+- Both boards run GaggiMate on the owner's Gaggia Classic, on mains, in daily use. They run the test build
+  `v1.10.0-g9840c09` (since 2026-12-09). That build has the pump gate's zero-cross watchdog (T-71) and the stuck-I2C
+  recovery (T-72), but not T-95, so the shelved heater-rise trip is still armed on the machine; installing a newer build
+  is [#218](https://github.com/pvyleta/gaggimate/issues/218).
+- The BlackPill updates through the module over J1, and the module updates over Wi-Fi from the fork's releases
+  ([firmware-update.md](architecture/firmware-update.md), [releasing.md](runbooks/releasing.md)).
+- The work is tracked in [GitHub Issues](https://github.com/pvyleta/gaggimate/issues) and on the
+  [project board](https://github.com/users/pvyleta/projects/1); every open issue has a priority, P3 being the backlog.
+  The repository and its docs are being restructured ([#205](https://github.com/pvyleta/gaggimate/issues/205)).
+
+## What is where
+
+| Folder or file | What it holds |
+|---|---|
+| [architecture/](architecture/overview.md) | How the fork works: the [overview](architecture/overview.md), [the STM32 port](architecture/stm32-port.md), [updating the BlackPill](architecture/firmware-update.md), [faults and watchdogs](architecture/faults-and-watchdog.md), [the remote log](architecture/remote-log.md), and [GaggiMate as the fork found it](architecture/gaggimate.md) |
+| [hardware/](hardware/gaggiuino-v3-board.md) | [The Gaggiuino board and its pin map](hardware/gaggiuino-v3-board.md), [the module](hardware/module.md), [the machine after the Gaggiuino install](hardware/modded-classic.md), [operating the Gaggia Classic](hardware/gaggia-classic.md), [sources](hardware/sources.md) |
+| [safety/](safety/hazard-log.md) | [The hazard log](safety/hazard-log.md) and [the rules for work on the machine](safety/mains-test-rules.md) |
+| [runbooks/](runbooks/releasing.md) | Step by step: [releasing](runbooks/releasing.md), [merging upstream](runbooks/upstream-merge.md), [at the machine](runbooks/at-the-machine.md), [rollback](runbooks/rollback.md) |
+| [development/](development/environment.md) | [The PC, WSL2, CI and reviewers](development/environment.md), [testing](development/testing.md), [gotchas](development/troubleshooting.md) |
+| [adr/](adr/README.md) | Architecture decision records: what was decided, when and why |
+| [lab-notebook/](lab-notebook/README.md) | The fork's own record of findings, measurements and dead ends, by date |
+| [glossary.md](glossary.md) | Terms |
+| [ISSUES.md](ISSUES.md), [id-map.md](id-map.md) | Where the old IDs went: cards, side quests and questions to issues; ledger entries to these docs |
+
+The docs were split out of the former ledger, HANDOVER, PLAN and STM32-PORT on 2026-12-10, mechanically
+([#207](https://github.com/pvyleta/gaggimate/issues/207)); their wording is cleaned up in
+[#209](https://github.com/pvyleta/gaggimate/issues/209).

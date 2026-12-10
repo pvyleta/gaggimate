@@ -832,7 +832,7 @@ void GaggiMateController::handleSerialCommand(char c) {
 }
 
 #ifdef GM_STM32_SLOTS
-// Asked before the controller resets into the bootloader for an update (docs/fork/STM32-PORT.md 13.6). At the end of the
+// Asked before the controller resets into the bootloader for an update (firmware-update.md 13.6). At the end of the
 // file, so that no line above it moves and the stock controller, whose log calls carry their line numbers, stays
 // byte-identical. Idle is what the module's Standby sends: pump power 0, valve closed, heater setpoint 0, no autotune. Runs on
 // the comms task, where the module's control messages are applied, so no command slips in before stopOutputs().
@@ -959,7 +959,7 @@ void GaggiMateController::checkPressureReading() {
     _comms.sendError(static_cast<int>(to));
 }
 
-// Zero-cross watchdog trip (T-71, docs/fork/STM32-PORT.md 16). At the end of the file like slotEnterUpdate(). Latched like
+// Zero-cross watchdog trip (T-71, faults-and-watchdog.md 16). At the end of the file like slotEnterUpdate(). Latched like
 // the thermal fault, and for the same reason: on this board the controller runs from the same mains as the zero-cross
 // detector, so edges that stop while the controller runs mean a failed detector, or a mains break shorter than the power
 // supply's hold-up; either way the pump can no longer be timed. A fault already latched stays the one reported.

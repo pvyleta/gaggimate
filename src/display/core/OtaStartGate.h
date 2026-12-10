@@ -6,7 +6,7 @@
 // heating) or while the controller tunes its PID (the result would arrive at a module that no longer waits for it). One
 // update at a time, too. When it may start, the caller puts the machine in Standby first (Controller::onOTAUpdate()), so
 // a request that would install nothing is refused as well: it would only leave the machine cooling in Standby.
-// Pure, no Arduino: test/test_ota_start_gate.
+// Pure, no Arduino: test/fork/test_ota_start_gate.
 namespace ota_start_gate {
 
 enum class Refusal : unsigned char { None, Updating, ProcessActive, Autotuning, NothingOffered };

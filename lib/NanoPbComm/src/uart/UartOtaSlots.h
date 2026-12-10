@@ -5,8 +5,8 @@
 
 // The two requests the fork adds to the UART update protocol in UartOta.h, for a controller with a bootloader and two flash
 // slots (the BlackPill's slot builds, GM_STM32_SLOTS), and the module's choices at start and in the follow-up
-// (GM_CONTROLLER_SLOTS); docs/fork/STM32-PORT.md 13.6 and 13.9 (SQ-02). Shared by three programs that are updated separately:
-// the bootloader (src/stm32_bootloader/), the slot builds' receiver (UartOtaReceiverStm32.cpp) and the module
+// (GM_CONTROLLER_SLOTS); firmware-update.md 13.6 and 13.9 (SQ-02). Shared by three programs that are updated separately:
+// the bootloader (fork/stm32/bootloader/), the slot builds' receiver (UartOtaReceiverStm32.cpp) and the module
 // (src/display/core/). So everything here is part of the frozen path (13.11): the command codes, the request and answer layouts
 // and the reason values never change. A new field is appended under a new INFO_LAYOUT. Pure, no Arduino: test_uart_ota_slots.
 //
@@ -267,7 +267,7 @@ inline Plan planUpdate(const InfoAnswer &info, const uint8_t md5ForSlot[SLOT_COU
 }
 
 // ---- The module's follow-up after an install (13.9 step 6, T-37) ---------------------------------------------------------
-// The bootloader restarts its 30 s give-up at every request on the OTA channel, INFO included (src/stm32_bootloader/
+// The bootloader restarts its 30 s give-up at every request on the OTA channel, INFO included (fork/stm32/bootloader/
 // boot_update.cpp), and it is updated only over the ST-Link (13.11), so the module has to stop holding it there itself. A
 // follow-up that kept asking INFO would keep a bootloader that waits after a failure (a refused ACTIVATE, no answer to BEGIN)
 // in its update mode for the follow-up's 5 minutes, with the machine stopped.
@@ -412,7 +412,7 @@ inline ActivateStep activateStep(const InfoAnswer &info, uint8_t slot, const Spe
     return ActivateStep::Send;
 }
 
-// SlotInfo::rejectReason, the values of gm_slots::RejectReason (ports/stm32/boot/src/gm_slots_logic.h).
+// SlotInfo::rejectReason, the values of gm_slots::RejectReason (fork/stm32/lib/boot/src/gm_slots_logic.h).
 constexpr uint8_t REJECTED_CRASHED = 1;
 constexpr uint8_t REJECTED_NEVER_CONFIRMED = 2;
 
