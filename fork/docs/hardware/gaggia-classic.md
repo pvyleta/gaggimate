@@ -2,8 +2,8 @@
 
 For agents who ask the owner to do something at the machine. The owner uses it daily and expects exact physical steps, not
 "if your machine needs it". Written 2026-12-09 from the Gaggia Classic manuals and Whole Latte Love's Classic Pro support
-page (UNVERIFIED for this unit: the generation of the owner's Classic, 2015 or 2019 or Evo Pro, is not recorded; the fork's
-machine profile is `gaggia-classic`, upstream's revision 1) and from the bench that day (BENCH, `gm.py` over Wi-Fi).
+page (the owner's machine is a Gaggia Classic, not a Classic Pro: the owner, 2026-12-10; its year is not recorded; the
+fork's machine profile is `gaggia-classic`, upstream's revision 1) and from the bench that day (BENCH, `gm.py` over Wi-Fi).
 
 ## Operating it
 
@@ -25,6 +25,14 @@ machine profile is `gaggia-classic`, upstream's revision 1) and from the bench t
 - **Standby.** The module puts the machine in Standby after 15 minutes idle (`standbyTimeout` 900 s), so a test that
   waits for the owner should say so first. The same timeout is what ends Steam mode when the steam rocker is left on,
   about 25 minutes after steam is ready; at 0 nothing ends it, so keep it above 0 (D-T82-1).
+  - **In Standby the first flip of the brew rocker starts no shot.** It only wakes the machine into Brew and heats
+    (`Controller::handleBrewButton`, upstream's behaviour); a shot needs the rocker off and on again. The headless module
+    shows nothing, so a warm machine in Standby looks on and ready, and the wake looks like a failure: the owner's report of
+    2026-12-10 ("flipped brew, nothing happened, the power lamp went dark") is this (DERIVED from the code and the lamp
+    below; BENCH: no fault in the controller's log, boiler at 66 C when both boards next started). The "crash" of
+    2026-12-09 (L-212) fits it too, UNVERIFIED.
+- **Lamps.** Two: power and brew. The power lamp goes dark while the heater heats (the owner, 2026-12-10), so it is lit
+  steadily in Standby and at temperature, and dark for minutes after a wake from a cooler boiler.
 
 ## Hot water and steam are not needed by a firmware test
 
@@ -33,7 +41,7 @@ status shows both. Ask for the knob only when the test needs water to move, and 
 
 ## Open
 
-- Which Classic is it (year, solenoid, boiler)? Record it here the first time it is read off the machine or the manual.
+- Which year of Classic is it (solenoid, boiler)? Record it here the first time it is read off the machine or the manual.
 - The boiler's thermal fuse is Q-16.
 
 Sources: the Gaggia Classic user manual (manualsdir.com and manualslib.com copies), Whole Latte Love's
