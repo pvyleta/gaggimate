@@ -15,7 +15,7 @@ Boots The Real Images And Stops On Link Loss
     ...    module on J1 the controller logs its link-loss stop once 20 s pass without a ping. This test reads only the log
     ...    line; that the heater, valve and pump really go off is plant.robot's check.
     Should Not Be Empty    ${SETUP}    Start this with fork/scripts/sim.sh stm32 test, which sets SETUP
-    Execute Command    include @${SETUP}
+    Load The Machine    ${SETUP}
     Create Log Tester    10
     Start Emulation
 

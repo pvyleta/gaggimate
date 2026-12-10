@@ -191,10 +191,13 @@ for one only for what the PC cannot reach (SQ-07).
   include gets a test.
 - **Controller side: the BlackPill sim.** `bash fork/scripts/sim.sh stm32 test` builds the real bootloader and slot A image
   and runs the Robot tests in `fork/sim-stm32/tests/` against them in Renode (fork/sim-stm32/README.md): boot, updates over J1,
-  reset flags, DMA, clocks, fault traps and the safety stops. Name a `.robot` file to run only that one; `--jobs N`
-  runs N files at once. CI's `stm32-sim` job runs all of them whenever a controller-side path changes, in two shards
-  on two runners (`fork/scripts/ci/shard_robot.py`), in 9 to 11 minutes, and `ci-gate` fails with it. On the owner's PC `--jobs 8` runs all of them in about 9 minutes. Run the suite
-  you touch on the PC before you push.
+  reset flags, DMA, clocks, fault traps and the safety stops. Name a `.robot` file to run only that one, whole;
+  `--jobs N` runs N files at once. Without named files it leaves out the tests tagged `slow` (the boiler's whole
+  heat-up and hold, `boiler_hold.robot`), and so does CI's `stm32-sim` job, which runs the rest whenever a
+  controller-side path changes, in two shards on two runners (`fork/scripts/ci/shard_robot.py`), and `ci-gate` fails with
+  it. `--slow` adds them; `fork-sim-nightly.yml` runs them on master every night that the sim's sources changed, and
+  before a release (fork/docs/RELEASES.md). On the owner's PC `--jobs 8` runs the default set in about 6.5 minutes. Run
+  the suite you touch on the PC before you push, with `--slow` when you change heater or temperature control.
 - **A sim run is enough** for a change to the display firmware's logic or the web UI that the sim builds and that
   touches nothing in the next item. Report it as "sim-tested" and do not ask for a machine test.
 - **The machine is still needed** for: anything running on the BlackPill; the J1 link and its timing (the sim's mock

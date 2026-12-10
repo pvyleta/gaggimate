@@ -17,7 +17,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(HERE, "setup_ccache.ps1")
 HOOK = os.path.join(HERE, "pio_ccache.py")
-REPO = os.path.dirname(os.path.dirname(HERE))
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))  # fork/scripts/dev
 POWERSHELL = shutil.which("powershell") if sys.platform == "win32" else None
 
 

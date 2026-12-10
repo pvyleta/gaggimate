@@ -1394,8 +1394,8 @@ and names the stack when `mmfar` lies in a guard (`gm_fault_traps_guard()`).
 
 **Tests.** Host: `test_fault_traps_logic` (12 cases: the region encodings checked bit by bit against MPU_RASR, the guard
 placement for every 8-byte stack alignment, which guard an address hit, the margin scan) and 3 more in `test_postmortem_logic`
-(`guard=`, no frame after a stacking error). Sim: `fork/sim-stm32/tests/fault_traps.robot` boots a normal image for a minute with no
-handler hit, then one test-fault image (built by `fork/scripts/sim.sh stm32 test` into `.pio/build-faulttest`) with faults 3 to 8,
+(`guard=`, no frame after a stacking error). Sim: `fork/sim-stm32/tests/no_trap.robot` boots a normal image for a minute with no
+handler hit, and `fault_traps.robot` one test-fault image (built by `fork/scripts/sim.sh stm32 test` into `.pio/build-faulttest`) with faults 3 to 8,
 each of which stops through its own vector and leaves the expected record (LEDGER L-186). Faults on purpose: test faults 3 to 8
 (section 11). Not yet on the machine: the bench steps are in T-61 (#153).
 

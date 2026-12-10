@@ -3,8 +3,8 @@ The fault traps (STM32-PORT.md section 14): a null-pointer read, an integer divi
 and a call into RAM must each fault through its own vector and end in the fail-safe stop, and the next boot must find a
 post-mortem record that names the fault. fork/scripts/sim.sh stm32 test builds a test-fault image of slot A (-DGM_STM32_TEST_FAULT,
 fault 10 s after boot) in a build folder of its own and passes its machine set-up in as SETUP_FAULTTEST. One image covers every
-kind: each test writes the kind into gm_test_fault_kind before the fault time. A normal image (SETUP) must run without any
-trap.
+kind: each test writes the kind into gm_test_fault_kind before the fault time. That a normal image (SETUP) runs without any
+trap is no_trap.robot, a file of its own so that it runs beside these.
 
 The values come from the hook at gm_postmortem_boot (fork/sim-stm32/run.sh), which logs the record's words as the last stop left
 them, before the new boot counts or clears it. Renode models the Cortex-M MPU, CCR.DIV_0_TRP and the stacking faults, but
@@ -28,19 +28,6 @@ ${NAME_MSP}                 0x0070736D
 
 
 *** Test Cases ***
-A Normal Build Runs Without A Trap
-    [Documentation]    The traps are on from early in setup() and the task guard moves at every switch. A minute of the
-    ...    normal image (boot check, link-loss stop, every task running) must not stop the controller.
-    Set Up The BlackPill
-    ${record}=    Wait For Log Entry    ${RECORD}    timeout=1
-    Should Contain    ${record}    REASON=0x00000000
-    # keep=true: these two waits leave the lines before their match in the log tester, so that a fault or a reset before
-    # them still fails the check below.
-    Wait For Log Entry    Initialization done    timeout=15    keep=true
-    Wait For Log Entry    Ping timeout detected. Turning off heater and pump for safety.    timeout=25    keep=true
-    Should Not Be In Log    == (HardFault|MemManage|BusFault|UsageFault)_Handler|== gm_failsafe_stop|== bootloader Reset_Handler
-    ...    timeout=35    treatAsRegex=true
-
 A Null-Pointer Read Faults Through MemManage
     ${record}=    Fault On Purpose    3    MemManage_Handler    pc_in=gm_test_fault_poll
     Field Should Be    ${record}    REASON    ${STOP_MEMMANAGE}
@@ -96,7 +83,7 @@ Fault On Purpose
     [Arguments]    ${kind}    ${handler}    ${pc_in}=${EMPTY}
     Should Not Be Empty    ${SETUP_FAULTTEST}
     ...    Start this with fork/scripts/sim.sh stm32 test, which builds the test-fault image and sets SETUP_FAULTTEST
-    Execute Command    include @${SETUP_FAULTTEST}
+    Load The Machine    ${SETUP_FAULTTEST}
     ${at}=    Execute Command    sysbus GetSymbolAddress "gm_test_fault_kind"
     IF    $pc_in
         ${all}=    Execute Command    sysbus GetAllSymbolAddresses "${pc_in}"

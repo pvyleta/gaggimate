@@ -183,6 +183,10 @@ bootloader assets: the module never downloads them, and its first install is ove
 ### A release (owner, in Git Bash, in the main checkout)
 
 1. Get to a clean commit on `master` with everything committed, merged through its pull request.
+   Run the BlackPill sim's whole suite on it, the slow tests included, which pull requests leave out
+   (`fork/sim-stm32/README.md`): `gh workflow run fork-sim-nightly.yml -R pvyleta/gaggimate`, then `gh run watch -R
+   pvyleta/gaggimate` until it passes (about 15 minutes). Started by hand it always runs, where the nightly skips a
+   commit that changed nothing the sim is made from.
 2. Tag it (annotated): `git tag -a v1.10.0-gaggifree1 -m "v1.10.0-gaggifree1"` (section 2 for the name). The tag is the
    owner's decision. `git describe --tags --dirty --match "v*"` must now print exactly that tag.
 3. Build and check without publishing: `fork/scripts/release/release_fork.sh --dry-run --build v1.10.0-gaggifree1`. It builds the web UI,

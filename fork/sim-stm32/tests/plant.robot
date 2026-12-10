@@ -28,11 +28,12 @@ The Controller Counts 100 Zero-Crosses A Second
     ${summary}=    Wait For Log Entry    plant: boiler    timeout=5
     Should Contain    ${summary}    zero-cross 100 Hz
 
-The Boiler Heats To The Setpoint And Holds It
-    [Documentation]    The stand-in brings J1 up and sends the display's default gains and a 93 C setpoint. The controller
-    ...    heats at full power, eases off as the boiler nears the setpoint, overshoots a little, as the machine does
-    ...    (LEDGER L-167: 3 C with the tuned gains), and then cycles the heater to hold it. The controller's own reports
-    ...    over J1 follow the plant's boiler.
+The Heater Heats A Cold Boiler At Full Power
+    [Documentation]    The stand-in brings J1 up and sends the display's default gains and a 93 C setpoint. Far below the
+    ...    setpoint the controller runs the heater at full power, the boiler rises at about 1.4 C/s (LEDGER L-167: 1.48
+    ...    C/s on the machine), and the controller's own reports over J1 follow the plant's boiler. The whole heat-up and
+    ...    the hold at the setpoint take over two minutes of virtual time, so boiler_hold.robot checks them, in the slow
+    ...    tests (README.md).
     Set Up The Plant
     Execute Command    module_start ${SETPOINT}
     # The link comes up about a second before the controller takes commands, so the setpoint that turns the heater on is
@@ -40,35 +41,25 @@ The Boiler Heats To The Setpoint And Holds It
     Wait For Log Entry    j1 module: link up    timeout=10
     Wait For Log Entry    j1 module: sent gains    timeout=1
     Wait For Log Entry    Initialization done    timeout=2
-    ${on}=    Wait For Log Entry    plant: heater on    timeout=6
-    ${from}=    Time Of    ${on}
+    Wait For Log Entry    plant: heater on    timeout=6
+    # The first summary after the heater came on also covers the seconds before; the next two are at full power.
+    Next Plant Summary
+    ${t1}    ${b1}    ${h1}=    Next Plant Summary
+    ${t2}    ${b2}    ${h2}=    Next Plant Summary
+    Should Be True    ${h1} >= 95 and ${h2} >= 95    the heater ran ${h1} % and ${h2} % far below the setpoint
+    ${rate}=    Evaluate    (${b2} - ${b1}) / (${t2} - ${t1})
+    Should Be True    1.0 < ${rate} < 2.0    the boiler rose ${rate} C/s at full power
 
-    # Full power: about 1.4 C/s, so 68 C of rise takes about a minute, the last degrees slower as the controller eases off.
-    ${reached}=    Set Variable    ${None}
-    FOR    ${i}    IN RANGE    24
-        ${t}    ${boiler}    ${heater}=    Next Plant Summary
-        IF    ${boiler} >= ${SETPOINT} - 0.5
-            ${reached}=    Set Variable    ${t}
-            BREAK
-        END
-    END
-    Should Not Be Equal    ${reached}    ${None}    the boiler did not reach ${SETPOINT} C within two minutes
-    ${took}=    Evaluate    ${reached} - ${from}
-    Should Be True    40 < ${took} < 100    the boiler took ${took} s to reach the setpoint
-
-    # Held for the next minute: never more than 3 C over or 1 C under, the heater cycling at part power.
-    ${peak}=    Set Variable    ${boiler}
-    FOR    ${i}    IN RANGE    12
-        ${t}    ${boiler}    ${heater}=    Next Plant Summary
-        Should Be True    ${SETPOINT} - 1 <= ${boiler} <= ${SETPOINT} + 3    boiler ${boiler} C at ${t} s
-        ${peak}=    Evaluate    max(${peak}, ${boiler})
-    END
-    Should Be True    0 < ${heater} < 30    the heater ran ${heater} % over the last 5 s
-    Log    peak ${peak} C; at ${t} s the boiler is at ${boiler} C with the heater at ${heater} %
-
+    # On a ramp the controller's reading trails the boiler: its filter moves a fifth of the way to each 250 ms sample
+    # (ThermocoupleFilter.h), which lags 4 samples (1 s), the sample is up to 250 ms old, and the stand-in logs the last
+    # report, sent every 250 ms. So the report shows the plant of 1.0 to 1.5 s before (1.01 s on 2026-12-09).
     ${report}=    Wait For Log Entry    j1 module: controller reports    timeout=6
+    ${t}=    Time Of    ${report}
     ${reported}=    Evaluate    float(re.search(r'controller reports ([0-9.]+) C', $report).group(1))    modules=re
-    Should Be True    abs(${reported} - ${boiler}) < 1.0    the controller reports ${reported} C, the plant has ${boiler} C
+    ${plant}=    Evaluate    ${b2} + ${rate} * (${t} - ${t2})
+    ${lag}=    Evaluate    (${plant} - ${reported}) / ${rate}
+    Should Be True    0.75 < ${lag} < 1.75
+    ...    the controller reports ${reported} C at ${t} s, the plant's boiler of ${lag} s before (now about ${plant} C)
 
 The Outputs Go Off When The Pings Stop
     [Documentation]    With the heater at full power, the valve open and the pump at half power, the stand-in stops

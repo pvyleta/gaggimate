@@ -171,7 +171,7 @@ function Invoke-Setup {
         return 0
     }
 
-    $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+    $repoRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))  # fork/scripts/dev
     if (-not $BaseDir) { $BaseDir = Get-MainCheckout $repoRoot }
     $base = ConvertTo-Slashes ([IO.Path]::GetFullPath($BaseDir))
     if (-not $CcacheDir) { throw 'there is no cache folder to use: pass -CcacheDir' }

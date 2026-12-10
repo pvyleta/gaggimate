@@ -15,7 +15,7 @@ A stand-in for the module (`tests/module.py`) keeps J1 up, pings and sends the c
 simulated boiler to its setpoint and holds it. The plant's numbers are plausible, not calibrated (below).
 
 Since stage 4d the tests break the machine on purpose and watch the controller's safety paths: a thermocouple that reads
-open circuit, a heater relay welded shut, a fault and a stalled task, each with the outputs on (`tests/safety.robot`).
+open circuit, a heater relay welded shut, a fault and a stalled task, each with the outputs on (`tests/runaway.robot`, `tests/safety.robot`).
 Which suite covers which safety path, and what stays with the machine: [Safety paths](#safety-paths).
 
 Background and limits: [SQ-07](https://github.com/pvyleta/gaggimate/issues/92) (stage
@@ -30,8 +30,9 @@ From Git Bash in any checkout under `C:\` (WSL2 with Ubuntu, set up once with `b
 bash fork/scripts/sim.sh stm32 run --for 30   # build both images on Windows, boot them in Renode in WSL2 for 30 s virtual time
 bash fork/scripts/sim.sh stm32 run            # the same, until Ctrl+C or: bash fork/scripts/sim.sh stm32 stop
 bash fork/scripts/sim.sh stm32 run --for 180 --heat 93   # with the module stand-in on J1: the boiler heats to 93 C and holds
-bash fork/scripts/sim.sh stm32 test           # every Robot suite in tests/ (renode-test); non-zero exit if one fails
-bash fork/scripts/sim.sh stm32 test fork/sim-stm32/tests/flash.robot   # one suite
+bash fork/scripts/sim.sh stm32 test --jobs 8  # every Robot suite in tests/ (renode-test), 8 at once; non-zero exit if one fails
+bash fork/scripts/sim.sh stm32 test --slow --jobs 8   # the same with the slow tests (below), as the nightly CI run does
+bash fork/scripts/sim.sh stm32 test fork/sim-stm32/tests/flash.robot   # one suite, whole (slow tests too)
 ```
 
 - The first `run` or `test` installs Renode 1.17.1 (the Linux portable build, checksum-pinned, in `~/.local/opt` inside
@@ -56,7 +57,7 @@ bash fork/scripts/sim.sh stm32 test fork/sim-stm32/tests/flash.robot   # one sui
 ## The tests
 
 `tests/*.robot`, run by `stm32 test` (2026-12-09: 11 suites, 38 tests, all passing, before T-71 added `zero_cross.robot` with 5 tests). T-61 added `fault_traps.robot`, 7
-tests, which boots a test-fault slot A image that `stm32 test` builds into `.pio/build-faulttest` and reads the
+tests (the normal image's is `no_trap.robot` since #223), which boots a test-fault slot A image that `stm32 test` builds into `.pio/build-faulttest` and reads the
 post-mortem record from the hook at `gm_postmortem_boot`; stage 4c added `plant.robot`; T-37 added `followup.robot`, 3
 tests; T-76 added `refusals.robot`, 2 tests; stage 4d added `safety.robot`. Timeouts are virtual time, so the results
 do not depend on the PC's load. The tests take values and times from the lines the hooks, the plant and the stand-in
@@ -67,6 +68,34 @@ J1 use `tests/j1.py`, a small stand-in for the module's update sender (BEGIN, DA
 `UartFraming.h` frames them), checked against the bytes `test/fork/test_frozen_link` records; the plant tests use
 `tests/module.py`, the stand-in for the module's protocol side (below).
 
+### Slow tests, and what makes the sim slow
+
+A test that needs minutes of virtual time and guards something no other test covers is tagged `slow` (`Test Tags    slow`
+in its file). `stm32 test` and pull-request CI leave those out; `stm32 test --slow`, the nightly workflow
+`fork-sim-nightly.yml` (only when master changed something the sim is made from since the last full run that passed) and
+the checks before a release (fork/docs/RELEASES.md section 4) run them, and so does naming the file. On 2026-12-10
+the only one is `boiler_hold.robot`.
+
+Measured on 2026-12-09 (#223): Renode runs the controller's instructions at 90 to 100 million a second on the owner's
+PC, but every access to a modelled peripheral register leaves the translated code for the C# models and costs
+microseconds. The application in normal running makes about 276,000 of them per virtual second (the pressure ADC's timer
+re-arms, its I2C transfers, task switches), which alone takes about a second of wall time per virtual second; the
+bootloader's update mode polls SysTick, the DMA counter and the watchdog about 1.1 million times per virtual second, so
+it runs slower than real time even at 25 MHz. The idle task spins through 92 % of the instructions, but an image whose
+idle task sleeps (WFI) was no faster once the ADC ran. So the tests (on 2026-12-10, `--jobs 8` on the owner's PC, the
+same images back to back: 383 s for the default run against 509 s for master's tests before these changes):
+
+- let the emulation run ahead of real time (`Load The Machine` in `common.resource`): by default Renode holds virtual
+  time back to real time whenever the PC could go faster, as in the bootloader and the controller's first seconds;
+- keep each file to a few minutes, so that `--jobs` and CI's shards balance; a test that needs a long watch gets a file
+  of its own (`no_trap.robot`, `followup_info.robot`, `runaway.robot`), and `stm32 test` starts the longest files first
+  (`tests/weights.txt`, which CI's shards also use);
+- boot from reset in every test. Renode's saved states (`Provides` and `Requires`) could skip the boot, but not cheaply
+  here (tried on 2026-12-09, #223): the Python hooks that write the controller log cannot be saved, so they come off
+  before a save and go back after a load, and a load also loses the monitor's `reset` macro, so the first reset after
+  it never reaches the bootloader. Only tests that need nothing before the boot but the image could share a state (the
+  five deliberate faults of `fault_traps.robot`), about a minute of the suite's summed time, so the tests do not use it.
+
 | Suite | What it checks, on the real images |
 |---|---|
 | `boot.robot` | Boot to "Initialization done", then the 20 s link-loss stop. |
@@ -75,10 +104,11 @@ J1 use `tests/j1.py`, a small stand-in for the module's update sender (BEGIN, DA
 | `dma.robot` (G3) | The J1 helper against the frozen bytes. The update mode receives 12,285 bytes and then a frame across the end of its 4 KB DMA ring, and answers it. |
 | `models.robot` | The models' edge cases through register accesses from the monitor, not through the firmware: the keys unlock the flash and writing LOCK relocks it, a reset mid-program leaves the word as it was, a store during BSY keeps the first store's error, an erase set to fail erases nothing when a reset cuts it short, the monitor helpers refuse ranges outside flash, a locked watchdog write changes nothing, the PLL locks only with its input oscillator on. |
 | `clocks.robot` (G4) | 16 MHz out of reset, 96 MHz in the application, 25 MHz in the update mode, which gives up after 30.0 s of virtual time and resets with SFTRSTF. |
-| `plant.robot` (4c) | The controller counts 100 zero-crosses a second on PA0 and divides down to 50 Hz. With the stand-in sending the display's default gains and a 93 C setpoint, the boiler heats at full power, reaches the setpoint in about a minute, overshoots by under 3 C and stays within 1 C under and 3 C over for the next minute, the heater cycling at part power; the controller's own reports over J1 follow the plant. With the heater on, the valve open and the pump at half power, the stand-in stops pinging: the outputs stay on for 20 s, then go off together with the link-loss stop and stay off, and the controller reports error 5 once the link is back. |
+| `plant.robot` (4c) | The controller counts 100 zero-crosses a second on PA0 and divides down to 50 Hz. With the stand-in sending the display's default gains and a 93 C setpoint, the heater runs at full power far below the setpoint, the boiler rises 1.0 to 2.0 C/s, and the controller's own reports over J1 follow the plant 0.75 to 1.75 s behind (its filter's lag). With the heater on, the valve open and the pump at half power, the stand-in stops pinging: the outputs stay on for 20 s, then go off together with the link-loss stop and stay off, and the controller reports error 5 once the link is back. |
+| `boiler_hold.robot` (4c, slow) | With the same stand-in, a cold boiler heats at full power, reaches the setpoint in about a minute, overshoots by under 3 C and stays within 1 C under and 3 C over for the next minute, the heater cycling at part power; the controller's reports follow the plant. About 140 s of virtual time. |
 | `refusals.robot` (T-76) | What the module's answers to a refused update rest on, with `j1.py` in the module's place and `module.py` heating: a controller that heats with no pings refuses `BEGIN` as busy at the module's first three tries and takes the fourth, 35 s after the first refusal, once its link-loss stop has turned everything off; after a `REASON_NO_ACTIVATION_LEFT` refusal (slot A's 8 activation pairs filled) the bootloader still waits and takes a `BEGIN` at once. |
-| `followup.robot` (T-37) | The module's follow-up after a refused ACTIVATE, with `j1.py` in the module's place: INFO every second keeps the update mode past 30 s, and the ABORT the follow-up now sends ends it at once and slot A starts; one INFO and then silence ends it 30 s after that INFO; with no valid slot an ABORT only resets into the same wait. |
-| `safety.robot` (4d) | Each test switches the heater, the valve and the pump on through the stand-in, breaks something and checks from the plant's lines when the outputs go off. The thermocouple reads open circuit: the heater goes off 2.25 s after the first failed read (the 10th failure in a row), the thermal-runaway stop 0.25 s later turns off the valve and the pump, and the module hears error 4. The heater relay welds shut with the boiler at 160 C: the runaway stop comes at the first reading over 170 C (170.02 C), and the boiler goes on heating. Both stops hold with the cause gone and the module sending its whole state again. A null-pointer read in the test-fault image: every output off at the same instant in the log as the MemManage handler, the watchdog's reset 2.0 s later, nothing on through the next boot. The loop task stalls: the outputs stay on until the task watchdog stops the controller at 12.2 s of uptime, the watchdog resets the chip 1.9 s later, and the next boot sends the module `reset=iwdg,pin` and `stop=task-stall ... task=loop` over J1. |
+| `followup.robot` (T-37) | The module's follow-up after a refused ACTIVATE, with `j1.py` in the module's place: INFO every second keeps the update mode past 30 s, and the ABORT the follow-up now sends ends it at once and slot A starts (`followup_info.robot`); one INFO and then silence ends it 30 s after that INFO; with no valid slot an ABORT only resets into the same wait. |
+| `safety.robot`, `runaway.robot` (4d) | Each test switches the heater, the valve and the pump on through the stand-in, breaks something and checks from the plant's lines when the outputs go off. In `runaway.robot`: the thermocouple reads open circuit: the heater goes off 2.25 s after the first failed read (the 10th failure in a row), the thermal-runaway stop 0.25 s later turns off the valve and the pump, and the module hears error 4. The heater relay welds shut with the boiler at 160 C: the runaway stop comes at the first reading over 170 C (170.02 C), and the boiler goes on heating. Both stops hold with the cause gone and the module sending its whole state again. In `safety.robot`: a null-pointer read in the test-fault image: every output off at the same instant in the log as the MemManage handler, the watchdog's reset 2.0 s later, nothing on through the next boot. The loop task stalls: the outputs stay on until the task watchdog stops the controller at 12.2 s of uptime, the watchdog resets the chip 1.9 s later, and the next boot sends the module `reset=iwdg,pin` and `stop=task-stall ... task=loop` over J1. |
 | `pressure.robot` (T-72) | With the valve open and a 9 bar pressure target (`module_pressure 9`), the ADS1015 model hangs (`Answering false`): the controller recovers the bus within 0.5 s (here 29 ms: three 10 ms conversion timeouts), its pump's last pulse comes under 0.2 s after the hang, and 1.0 to 1.4 s after it the controller turns the outputs off and the stand-in receives error 66. When the chip answers again the samples come back at once and error 0 follows 1.0 to 1.3 s later. In Standby the same hang is recovered and the controller reports 0.00 bar, with no error. |
 | `zero_cross.robot` (T-71) | The pump's zero-cross watchdog, with the plant's zero-cross and the module stand-in asking for the pump. At full and at half power on 50 Hz mains it never trips. When the plant's mains goes off with the pump at full power, PA1 goes low 16 to 27 ms later (26 or 27 ms after the last edge), the controller logs the fault and reports error 64, and mains and pump commands that come back do not raise the gate again. An off command and the link-loss stop each drive the gate low through `gm_pump_gate_off()` while it is still high. With no mains at boot, asking for the pump does nothing and raises no fault, and mains that comes later runs the pump. |
 
@@ -88,7 +118,7 @@ The safety paths of AGENTS.md hard rule 1, and where the sim tests them (2026-12
 
 | Safety path | Tested in the sim | Not reached in the sim |
 |---|---|---|
-| Thermal-runaway stop (`Max31855Thermocouple`, `GaggiMateController::thermalRunawayShutdown`) | `safety.robot`: 10 of 20 failed reads (open circuit), a reading over 170 C (welded relay); the stop holds | Shorts to GND or VCC (the same branch as open circuit); the autotune's own aborts; real sensor noise |
+| Thermal-runaway stop (`Max31855Thermocouple`, `GaggiMateController::thermalRunawayShutdown`) | `runaway.robot`: 10 of 20 failed reads (open circuit), a reading over 170 C (welded relay); the stop holds | Shorts to GND or VCC (the same branch as open circuit); the autotune's own aborts; real sensor noise |
 | 20 s link-loss stop | `boot.robot` (no module), `plant.robot` (outputs on, pings stop) | The module's side of a link drop (T-75, shelved) |
 | Fail-safe stop (`gm_failsafe_stop` and the fault vectors) | `safety.robot`: outputs off at once at a fault, nothing on through the reset; `fault_traps.robot`: each trap (null pointer, division by zero, stack overflows, code in RAM) and its record | The bus-error fault (Renode reads 0 from unmapped memory); the entries with no test-fault kind: a failed assert, malloc, the stack-overflow hook, `Error_Handler`, `_exit`, NMI, an unused vector |
 | Zero-cross watchdog of the pump gate (T-71, `gm_zero_cross.h`) | `zero_cross.robot`: mains cut at full power, the gate low 26 ms later and error 64; no trip at full and half power; no fault without mains at boot | A failed detector with mains still on (needs a hardware change) |

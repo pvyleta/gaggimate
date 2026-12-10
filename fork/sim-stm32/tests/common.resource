@@ -26,6 +26,10 @@ ${H_BOOTS_0}                0x4088
 ${H_BOOTS_1}                0x408C
 ${MODE_ENTER_UPDATE}        0x54445055
 ${FLASH_ERRORS}             0x1F2
+# J1 request (j1.py): ACTIVATE slot B with an MD5 of zeros. Slot B holds nothing, so the bootloader refuses it (BAD_STATE,
+# REASON_NOT_VALID) and waits for the next request, as after T-37's refused ACTIVATE (REASON_NO_ACTIVATION_LEFT) or a BEGIN
+# with no answer.
+${ACTIVATE_B}               06 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 # What run.sh's hook at gm_postmortem_boot logs: the record of the last stop, before the new boot counts or clears it.
 ${RECORD}                   == gm_postmortem_boot (the record of the last stop)
 # GM_FAULT_* in gm_failsafe.h: why the controller stopped, the record's REASON.
@@ -40,9 +44,18 @@ Set Up The BlackPill
     ...    `setup`, another machine set-up that run.sh wrote: SETUP_FAULTTEST has the test-fault image in slot A.
     [Arguments]    ${setup}=${SETUP}
     Should Not Be Empty    ${setup}    Start this with fork/scripts/sim.sh stm32 test, which sets SETUP and SETUP_FAULTTEST
-    Execute Command    include @${setup}
+    Load The Machine    ${setup}
     Execute Command    include @${CURDIR}/j1.py
     Create Log Tester    10
+
+Load The Machine
+    [Documentation]    Includes a machine set-up that run.sh wrote and lets the emulation run ahead of real time. By default
+    ...    Renode slows the emulation down to real time whenever the PC could go faster, as it can in the bootloader and in
+    ...    the controller's first seconds. The tests count virtual time only (their timeouts, module.py, the plant), so
+    ...    nothing here waits on the wall clock.
+    [Arguments]    ${setup}
+    Execute Command    include @${setup}
+    Execute Command    emulation SetGlobalAdvanceImmediately true
 
 Set Up The Plant
     [Documentation]    The BlackPill and its plant, with the module stand-in (module.py) loaded but not started.

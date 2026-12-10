@@ -3,7 +3,7 @@
 // so its filter seeding and watchdog mark are in) with a scripted MAX31855 chip (native_stubs/MAX31855.h). The cut-off calls
 // the error callback, which on the controller is GaggiMateController::thermalRunawayShutdown(): heater, pump and valve off,
 // and the error to the module (T-83).
-// fork/sim-stm32/tests/safety.robot runs the same stop on the real binary in Renode; this suite pins its limits.
+// fork/sim-stm32/tests/runaway.robot runs the same stop on the real binary in Renode; this suite pins its limits.
 // pio test -e native -f fork/test_thermocouple_cutoff
 
 // Turns on test_heater_autotune's native_stubs/Arduino.h (Arduino and log stubs), which is on every native suite's path.
