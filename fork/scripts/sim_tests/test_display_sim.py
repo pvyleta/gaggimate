@@ -421,6 +421,39 @@ class InstallByTagTests(SimTestCase):
 
 
 @fork_only
+class UpdateButtonsTests(SimTestCase):
+    """#165: the web UI greys its Update buttons while the module would refuse the update (OtaStartGate.h). Its rule,
+    web/src/utils/updateBlock.js (tested in web/test/update-block.test.js), reads two fields of the merged evt:status:
+    process.a, a process runs, and sys.s, "updating" or "autotuning". The simulator runs without Node, so this test checks
+    that those fields say what the rule needs, and the buttons come back, through a brew."""
+
+    def blocking_fields(self):
+        """(process.a, sys.s) as the module sent them, merged as the web UI merges them."""
+        sent = self.m.raw_status
+        return (sent.get("process") or {}).get("a"), (sent.get("sys") or {}).get("s")
+
+    def assert_not_blocked(self, what):
+        active, state = self.blocking_fields()
+        self.assertFalse(active, what)
+        self.assertEqual(state, "ready", what)
+
+    def test_the_update_buttons_are_grey_during_a_brew_and_back_after_it(self):
+        # The simulator updates its stand-in controller at start: the status reads "updating" until that is done.
+        self.wait(["state==ready"], 30, "the update at start ends")
+        self.assert_not_blocked("an idle machine leaves the buttons on")
+        self.select_profile(self.default_profile()["id"])
+        self.heat_for_brew()
+        self.assert_not_blocked("brew mode without a shot leaves the buttons on")
+        self.m.send({"tp": "req:process:activate", "ignoreWarnings": True})
+        self.wait(["process.active==true"], 10, "the brew starts")
+        self.assertEqual(self.blocking_fields()[0], 1, "a running shot greys the buttons")
+        self.m.send({"tp": "req:process:deactivate"})
+        self.wait(["process.active==false"], 10, "the brew stops")
+        self.m.pump(1)
+        self.assert_not_blocked("the buttons come back after the shot")
+
+
+@fork_only
 class SwitchResyncTests(SimTestCase):
     """GM_SWITCH_RESYNC (T-69, T-96): a latching rocker that is on when the controller link comes up is its state, not a
     press. The mock controller's hooks (sim/main.cpp) set a rocker and restart the controller; with `settle` its first read
