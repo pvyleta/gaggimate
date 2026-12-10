@@ -162,6 +162,12 @@ class GaggiMateClient {
     // `settleMs` the controller's inputs read every rocker off at first and a rocker that is on reads on `settleMs` later:
     // what the machine's controller reported on 2026-12-09 (T-96).
     void simulateControllerRestart(uint32_t downMs, uint32_t settleMs = 0);
+    // Sim only (T-89): the controller reports error `code` at the next loop() while the link is up, as its Error message
+    // would; 0 (ERROR_CODE_NONE) is the report that clears one.
+    void simulateControllerError(int code) {
+        _errorCode = code;
+        _errorPending = true; // delivered in loop(), outside the web server's request handling
+    }
     void onAutotuneResult(AutotuneResultCallback cb) { _autotuneResultCb = std::move(cb); }
     void onVolumetricMeasurement(VolumetricCallback cb) { _volumetricCb = std::move(cb); }
     void onScaleMeasurement(ScaleCallback cb) { _scaleCb = std::move(cb); }
@@ -197,6 +203,8 @@ class GaggiMateClient {
     uint32_t _settleAt = 0;
     bool _down = false;
     uint32_t _downUntil = 0;
+    bool _errorPending = false;
+    int _errorCode = 0;
 
     bool _initialized = false;
     bool _connected = false;

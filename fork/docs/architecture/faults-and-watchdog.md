@@ -51,7 +51,7 @@ autotune commands. Each time the link comes up, the controller sends its error a
 |---|---|---|---|---|
 | 4 | `ERROR_CODE_RUNAWAY` | The boiler cut-offs, an autotune abort, the heater-rise check when it is on | A restart only | Ends the process, goes to Standby, shows "Temperature error, restart..." |
 | 5 | `ERROR_CODE_TIMEOUT` | The link-loss stop (not sent: the link is down) | The next ping | Ignores it |
-| 64 | `ERROR_CODE_ZERO_CROSS` | The zero-cross watchdog (fork only) | A restart only | Ends the process, goes to Standby, shows "Unknown error" ([T-89](https://github.com/pvyleta/gaggimate/issues/180) proposes a name) |
+| 64 | `ERROR_CODE_ZERO_CROSS` | The zero-cross watchdog (fork only) | A restart only | Ends the process, goes to Standby, shows "Pump zero-cross lost, restart..." |
 | 66 | `ERROR_CODE_PRESSURE_SENSOR` | The stale-pressure guard (fork only) | Itself, after 1 s of samples | Ends the process, goes to Standby, shows "Pressure sensor error" |
 
 64 and 66 are outside upstream's `gaggimate.ErrorCode`, far above its codes, so that a code upstream adds later cannot take
