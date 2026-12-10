@@ -85,7 +85,7 @@ The controller's safety stops run on the BlackPill and do not depend on the modu
 
 - The boiler temperature cut-offs, which the code calls "thermal runaway" (`thermalRunawayShutdown()`): a reading above
   170 C (`MAX_SAFE_TEMP`) or a thermocouple that fails half of its last 20 reads (`Max31855Thermocouple`) stops the heater
-  and the pump; a reading of 0 C or below holds the heater off (`isErrorState()`). None of them sees a sensor that still
+  and the pump; until the thermocouple's first valid read, the heater stays off (`isErrorState()`). None of them sees a sensor that still
   reads part of the heat.
 - The link-loss stop: no ping from the module for more than 20 s (`PING_TIMEOUT_SECONDS`) turns the heater and pump off.
 - The pump gate's zero-cross watchdog (T-71, `gm_zero_cross`): the triac gate goes low when the mains zero-cross edges stop.

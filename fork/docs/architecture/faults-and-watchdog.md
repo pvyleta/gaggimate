@@ -88,13 +88,12 @@ back, in one critical section, so it never overwrites or clears a thermal fault.
 ### 1.2 What none of them sees
 
 - **A reading that rises with the heater, only too little or offset** (R-26 in the
-  [hazard log](../safety/hazard-log.md#r-26)): a thermocouple resting loosely on the boiler, a short close to it, an
+  [hazard log](../safety/hazard-log.md#h-02-the-boiler-overheats-while-its-reading-looks-normal)): a thermocouple resting loosely on the boiler, a short close to it, an
   amplifier with a large offset. With the heater-rise check off, also a thermocouple off the boiler that reads a valid
-  room temperature ([R-T95-1](../safety/hazard-log.md#r-t95-1)).
+  room temperature ([R-T95-1](../safety/hazard-log.md#h-02-the-boiler-overheats-while-its-reading-looks-normal)).
 - **An output stuck on in hardware**: a shorted optotriac or triac, a welded relay. No firmware can switch that off.
-- The stops that remain for those: the boiler's thermal fuse, rated 180 C by the owner's reading (whether it is in the
-  heater circuit is Q-16, [#201](https://github.com/pvyleta/gaggimate/issues/201)), and the module's standby timeout,
-  15 minutes by default, which can be switched off and depends on the module and the link.
+- The stops that remain for those: the resettable cutout in series with the heater (180 to 185 C) and the boiler's thermal fuse (180 C), whichever opens first ([hazard log](../safety/hazard-log.md#the-layers)), and the module's standby timeout, 15 minutes by default,
+  which can be switched off and depends on the module and the link.
 
 ## 2. The fail-safe stop
 
@@ -186,7 +185,7 @@ fault inside an interrupt stacked near the top of the main stack is still intact
 ### 2.5 Limits
 
 - The stop cannot hold the outputs off through the reset. They float from the reset until the bootloader's first
-  instructions drive them off ([R-07](../safety/hazard-log.md#r-07)). A fault that repeats becomes a restart loop with the
+  instructions drive them off ([R-07](../safety/hazard-log.md#h-04-loads-switch-on-at-power-up-or-reset-before-the-firmware-runs)). A fault that repeats becomes a restart loop with the
   outputs off most of the time; the record's `count` shows it (section 5.4).
 - If the supervisor itself stops (a scheduler that no longer switches, interrupts left masked), nothing reloads IWatchdog
   and the chip resets, but the outputs stay at their last level until then.
@@ -565,7 +564,7 @@ would fail at its first pump run.
 
 ### 6.6 What it does not cover
 
-- Edges at the wrong time, or noise edges: PSM's 4 ms debounce is the only filter ([R-04](../safety/hazard-log.md#r-04)).
+- Edges at the wrong time, or noise edges: PSM's 4 ms debounce is the only filter (R-04, closed as not a hazard in the [hazard log](../safety/hazard-log.md#former-risk-entries)).
 - A gate path stuck on in hardware (a shorted optotriac or triac): no firmware can switch that off.
 - The detector failing while mains stays on cannot be staged in the sim: its plant takes the pump's power away with the
   zero-cross. The firmware sees the same thing either way, no more edges with the gate high.
@@ -576,8 +575,8 @@ would fail at its first pump run.
 
 The boiler cut-offs (section 1.1) stop the heater on a filtered reading above 170 C and on failing reads, but nothing
 checks that the boiler warms while the heater runs. A thermocouple that has come off the boiler, or whose wires have shorted
-together away from the tip, reads a valid room temperature: the PID holds 100 %, and nothing stops the heater before the
-boiler's thermal fuse (Q-16) or the module's standby timeout (15 minutes by default, and it can be off). Upstream and
+together away from the tip, reads a valid room temperature: the PID holds 100 %, and nothing stops the heater before
+the resettable cutout and the thermal fuse (both about 180 C) or the module's standby timeout (15 minutes by default, and it can be off). Upstream and
 Gaggiuino have the same gap. The heater-rise check (T-77, [#169](https://github.com/pvyleta/gaggimate/issues/169)) was
 built to close it, in the way 3D-printer firmware does (Marlin's heating watch), and is switched off (section 7.2).
 
@@ -589,7 +588,7 @@ and its slot builds and builds only the latch hold (section 7.3). A build with t
 compile (`#error` in `GaggiMateController.cpp`). Without the trip, the loop task logs once at start-up
 `Heater rise check is off in this build (T-95): a boiler reading that does not rise stops nothing`, so that nobody reads a
 quiet log as a boiler that was watched, and `fork/sim-stm32/tests/heater_rise.robot` pins that on the real image. What
-this gives up: [R-T95-1](../safety/hazard-log.md#r-t95-1). To turn it on: add `-DGM_HEATER_RISE_TRIP` to the env, take
+this gives up: [R-T95-1](../safety/hazard-log.md#h-02-the-boiler-overheats-while-its-reading-looks-normal). To turn it on: add `-DGM_HEATER_RISE_TRIP` to the env, take
 the `Skip` out of `heater_rise.robot` and delete its off-state test (the comment in `fork/platformio.ini` says the same).
 Which build the machine runs, and whether that build still has the trip armed, is in the docs' [README](../README.md). Sections 7.4 to 7.8
 describe the check as built.
@@ -667,8 +666,8 @@ the host test.
 ### 7.7 What it cannot see
 
 A reading that rises with the heater, only too little or offset: a thermocouple resting loosely on the boiler, a short close
-to it, an amplifier with a large offset ([R-26](../safety/hazard-log.md#r-26)). The boiler's thermal fuse is the last stop
-for those (Q-16).
+to it, an amplifier with a large offset ([R-26](../safety/hazard-log.md#h-02-the-boiler-overheats-while-its-reading-looks-normal)). The resettable cutout and the thermal fuse
+(both about 180 C, [hazard log](../safety/hazard-log.md#the-layers)) are the last stops for those.
 
 ### 7.8 Off mains
 
@@ -769,7 +768,7 @@ FreeRTOS defaults, derived from `_Min_Stack_Size` (DERIVED); the others are the 
 
 Run the machine through a boot, a long idle, a brew, a steam, an autotune if the owner wants one, and a link loss before
 trusting any `stk` or `gap` figure: they are maxima over the paths that ran. Size a stack to its used amount (`s - f`) plus
-half again, and never less than that plus 512 B ([R-16](../safety/hazard-log.md#r-16)). `adc late` and `maxlate` have no
+half again, and never less than that plus 512 B ([R-16](../safety/hazard-log.md#h-13-the-controllers-firmware-faults-or-hangs)). `adc late` and `maxlate` have no
 known normal under load yet: write down the values during a brew in the
 [lab notebook](../lab-notebook/README.md).
 

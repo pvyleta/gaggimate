@@ -177,7 +177,7 @@ holding a `std::string` is constructed at boot even when unused.
 | `-DGM_STM32_DIAG` | The bring-up diagnostics ([faults-and-watchdog.md](faults-and-watchdog.md)). Remove it to build without them |
 | `-DGM_REMOTE_LOG` | The log and console over J1 ([remote-log.md](remote-log.md)); `display-headless-n16r8` sets it too |
 | `-DGM_HEATER_RISE_GUARD` | The latch hold (section 4.5). `-DGM_HEATER_RISE_TRIP`, which no env sets, would turn on the heater-rise check |
-| `-DGM_STM32_SLOTS`, `-DGM_STM32_SLOT=0` or `1`, `-DUSER_VECT_TAB_ADDRESS`, `board_build.flash_offset` | Slot envs only. The core's `SystemInit()` sets `VTOR` to the slot's vector table only with `USER_VECT_TAB_ADDRESS` |
+| `-DGM_STM32_SLOTS`, `-DGM_STM32_SLOT=0` or `1`, `-DUSER_VECT_TAB_ADDRESS`, `board_build.flash_offset` | Slot envs only. The compiled core's `SystemInit()` writes `VTOR = FLASH_BASE | VECT_TAB_OFFSET` (the offset from `board_build.flash_offset`) whether or not `USER_VECT_TAB_ADDRESS` is set; the flag only matters to the CMSIS template |
 | `-DGM_STM32_TEST_FAULT=<n>` | Never in the env. A test build that faults on purpose, passed for one build through `PLATFORMIO_BUILD_FLAGS` ([faults-and-watchdog.md](faults-and-watchdog.md)) |
 
 ## 3. Start-up, clocks and memory

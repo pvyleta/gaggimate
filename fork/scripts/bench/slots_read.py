@@ -1,4 +1,4 @@
-"""Read the BlackPill's slot state over SWD without halting the core (SQ-02, firmware-update.md 4 and 5.2).
+"""Read the BlackPill's slot state over SWD without halting the core (SQ-02, firmware-update.md 3, 4.1 and 5.2).
 
 Prints the bootloader's info words, both slot headers (fixed part and flag words) and BKP17R to BKP19R, decoded. Needs the
 ST-Link and OpenOCD from PlatformIO; no other OpenOCD session or upload may run at the same time.

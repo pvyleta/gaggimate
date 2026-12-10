@@ -173,7 +173,7 @@ appears in the log; `S` returns the status dump.
   is answered. The build figures behind these, from 2026-12-07, are in the lab notebook (L-161).
 - **Control timing.** The log path never waits on a control task's behalf: a line goes in with a bounded copy, and a frame
   goes out only when it fits. A protocol frame waits at most one log frame on the wire, about 5 ms at 460800 baud
-  (DERIVED). The hazard log records this as [R-23](../safety/hazard-log.md#r-23).
+  (DERIVED). The hazard log records this as [R-23](../safety/hazard-log.md#former-risk-entries).
 
 ## 5. Tests
 
