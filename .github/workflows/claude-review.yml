@@ -7,8 +7,8 @@
 # .github/claude-review/rules.md.
 #
 # The script and the rules run from the pull request's base commit, so a pull request is judged by the review already
-# merged, and one that changes the review gets no approval (the owner merges it). This file itself still comes from the
-# pull request, as with any pull_request workflow: that gap is recorded in D-21.
+# merged, also when it changes the review (ADR 37). This file itself still comes from the pull request, as with any
+# pull_request workflow: that gap is recorded in D-21.
 #
 # Every push reviews again (the ruleset dismisses an approval on a push). After answering a finding in its thread
 # without a push, re-run the latest run of this workflow for the pull request (`gh run rerun <run id>`).
@@ -72,7 +72,7 @@ jobs:
           from=$BASE_SHA
           if ! git cat-file -e "$BASE_SHA:fork/scripts/ci/claude_review.py" 2>/dev/null; then
             # Only for a pull request whose base has no review script at this path: the one that brought the review, and
-            # the one that moved it under fork/ (#210). Either changes the review, so it cannot approve itself.
+            # the one that moved it under fork/ (#210).
             echo "::warning::The base commit has no review script at fork/scripts/ci/; this pull request's copy runs."
             from=HEAD
           fi

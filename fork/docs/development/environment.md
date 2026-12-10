@@ -422,8 +422,10 @@ How the Claude review behaves:
   finding was answered in its thread instead of fixed. A rerun of an older run, after a newer push, fails on purpose.
 - The script and `rules.md` run from the pull request's base commit, so a change to them takes effect once merged. A
   pull request that changes the review's own files (`claude-review.yml`, `.github/claude-review/`, `claude_review.py`)
-  gets a comment, not an approval, and the owner merges it. The workflow file itself still comes from the pull request,
-  a gap ADR 21 accepts.
+  is approved like any other
+  ([ADR 37](../adr/0037-the-claude-review-approves-changes-to-itself.md)). The workflow file itself still comes from the pull request,
+  a gap ADR 21 accepts: it can
+  point the review at the pull request's own script and rules (ADR 37).
 - Only the owner's replies in review threads reach Claude, besides the review's own earlier findings.
 - A CodeRabbit "changes requested" still standing on an open pull request blocks it, and CodeRabbit no longer reviews
   again. Dismissing one is the owner's call:

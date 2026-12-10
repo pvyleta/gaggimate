@@ -21,7 +21,7 @@ def finding(severity="minor", path="src/a.cpp", line=3, title="t", body="b"):
     return {"path": path, "line": line, "severity": severity, "category": "correctness", "title": title, "body": body}
 
 
-def review(result, commentable=None, own=None, may_approve=True):
+def review(result, commentable=None, own=None):
     return cr.build_review(
         cr.check_result(result),
         commentable=commentable if commentable is not None else {"src/a.cpp": [3, 4]},
@@ -30,7 +30,6 @@ def review(result, commentable=None, own=None, may_approve=True):
         repo="o/r",
         pr=7,
         footer="footer",
-        may_approve=may_approve,
     )
 
 
@@ -262,19 +261,6 @@ class VerdictTest(unittest.TestCase):
     def test_no_commentable_lines_puts_everything_in_the_body(self):
         r = review({"summary": "s", "findings": [finding()], "still_open": []}, commentable={})
         self.assertEqual(r["comments"], [])
-
-    def test_a_change_to_the_review_is_never_approved(self):
-        r = review({"summary": "s", "findings": [finding("minor")], "still_open": []}, may_approve=False)
-        self.assertEqual(r["event"], "COMMENT")
-        self.assertIn("the owner merges it", r["body"])
-        r = review({"summary": "s", "findings": [finding("blocking")], "still_open": []}, may_approve=False)
-        self.assertEqual(r["event"], "REQUEST_CHANGES")
-
-    def test_self_paths(self):
-        self.assertTrue(cr.changes_review(["a.md", ".github/workflows/claude-review.yml"]))
-        self.assertTrue(cr.changes_review([".github/claude-review/rules.md"]))
-        self.assertTrue(cr.changes_review(["fork/scripts/ci/claude_review.py"]))
-        self.assertFalse(cr.changes_review(["fork/scripts/ci/test_claude_review.py", ".github/workflows/fork-ci.yml"]))
 
     def test_body_is_capped(self):
         big = [finding("minor", line=99, body="x" * 5000) for _ in range(25)]
