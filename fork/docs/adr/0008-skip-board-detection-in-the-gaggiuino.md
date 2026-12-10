@@ -24,5 +24,4 @@ ESP32 adapter, and the STM32 build uses the same code.
 
 No divider is needed, and the stock `controller` binary is unchanged (L-128). The hardware check proves that the
 peripherals answer, not which board it is. A board that fails it restarts, three tries at a time, for ever.
-[ADR 30](0030-remove-the-boot-time-hardware-check.md) removes the check and keeps the fixed config; the removal is #238, and
-until it merges the check is still in the code.
+[ADR 30](0030-remove-the-boot-time-hardware-check.md) removed the check on 2026-12-10 and kept the fixed config.

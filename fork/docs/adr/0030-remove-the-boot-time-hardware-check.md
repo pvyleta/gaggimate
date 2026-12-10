@@ -22,5 +22,7 @@ configuration and logs it. Done with #231 on 2026-12-10, which closed #238. ADR 
 
 ## Consequences
 
-About 390 fewer lines in upstream's folders, and a board with a dead amplifier or ADC will start and
-report the fault at run time instead of restarting. No safety stop changes.
+About 390 fewer lines in upstream's folders. A board with a dead amplifier starts and latches the sensor-error cut-off
+instead of restarting. A board with a dead ADC still restarts for ever with its outputs off, now through the task
+watchdog: `ADSAdc::setup()` returns before it creates its task, so the supervisor stops the controller about 2 s after
+start-up (faults-and-watchdog.md 3.2). No safety stop changes.

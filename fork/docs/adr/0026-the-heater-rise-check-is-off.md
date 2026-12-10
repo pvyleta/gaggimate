@@ -16,7 +16,7 @@ behind a switch in the code (an `ifdef` or a feature flag), and shelve it. No fu
 ## Decision
 
 **The heater-rise check of T-77 is switched off in every build and shelved.** `GM_HEATER_RISE_TRIP` turns the check on,
-and no environment sets it (T-95). What stays on is the latch hold of `GM_HEATER_RISE_GUARD` (`holdRunawayLatch()`): it
+and no environment sets it (T-95). What stays on is the latch hold of `GM_HEATER_RISE_GUARD` (`GmControllerHooks::holdLatch()`): it
 stops an output that a racing command switched back on after the over-temperature shutdown or the zero-cross fault
 (T-71). It is not part of the rise check, and the owner did not ask for it to go.
 

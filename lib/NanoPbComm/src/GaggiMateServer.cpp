@@ -44,7 +44,7 @@ void GaggiMateServer::init(const String &deviceName, const String &hardware, con
                 _updateStartCb();
         });
         _uartOta->begin();
-        gmUartBegin(*_uartPort, _uartBaud, _uartRxPin, _uartTxPin, gm_uart::RX_BUFFER_SIZE, gm_uart::TX_BUFFER_SIZE);
+        gmUartBegin(_uartPort, _uartBaud, _uartRxPin, _uartTxPin, gm_uart::RX_BUFFER_SIZE, gm_uart::TX_BUFFER_SIZE);
         _uart->begin();
         ESP_LOGI("GaggiMateServer", "Display link on UART rx=%u tx=%u @ %u baud", _uartRxPin, _uartTxPin,
                  static_cast<unsigned>(_uartBaud));
@@ -58,7 +58,7 @@ void GaggiMateServer::init(const String &deviceName, const String &hardware, con
     if (_uart) {
         TaskHandle_t task = _taskHandle;
         // Wakes the pump task on UART RX. The STM32 build has no such callback: its pump task polls every 15 ms.
-        gmUartOnReceive(*_uartPort, [task]() { xTaskNotifyGive(task); });
+        gmUartOnReceive(_uartPort, [task]() { xTaskNotifyGive(task); });
     }
 }
 

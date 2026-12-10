@@ -49,7 +49,7 @@ are described in [firmware-update.md](firmware-update.md).
 | Persistent settings | RAM only (section 6.7). The controller stores one blob, and only for dual-boiler machines, so the V3 never writes it |
 | Add-on port, gear pump, LED controller, ToF | Probing compiled out (`GaggiMateController.cpp`, under `GM_PLATFORM_STM32`); SensorLib is not built. The drivers are never started |
 | HX711 scale | Compiles. Its read loop (a critical section of about 100 µs, 24 clocks) is unreviewed on this core. The owner has no scale, and boot detection disables it (L-140). Keep its pins: PB0, PB8, PB9 |
-| Status LEDs | `analogWrite()` in `PwmLight.h` in place of LEDC; the V3 config has no LED pins |
+| Status LEDs | `analogWrite()` behind the LEDC calls (`esp_compat.cpp`); the V3 config has no LED pins |
 | Logging | USB CDC on the BlackPill's USB-C (section 5), and over J1 to the module ([remote-log.md](remote-log.md)) |
 
 ## 2. How it is built

@@ -215,7 +215,7 @@ the loop runs. It takes no lock and enters no critical section, so it cannot hol
 
 | Task | Label | Code | Timeout, ms | Longest normal gap, ms (DERIVED) |
 |---|---|---|---|---|
-| Loop | `loop` | `controllerTask` in `src/controller/main.cpp`: `GaggiMateController::loop()`, with the link-loss stop | 2000 | 250: one pass, most of it `delay(250)` |
+| Loop | `loop` | `controllerTask` in `fork/stm32/app/main.cpp`: `GaggiMateController::loop()`, with the link-loss stop | 2000 | 250: one pass, most of it `delay(250)` |
 | Heater | `heater` | `Heater::loopTask`: PID every 10 ms | 2000 | 1000: an autotune marks once per control cycle of up to 999 ms |
 | Thermocouple | `tc` | `Max31855Thermocouple::monitorTask`: the boiler reading and its cut-offs | 1000 | 250 |
 | ADC | `adc` | `ADSAdc::loopTask`: the pressure readings | 2000 | 1000: on a stuck I2C bus a pass makes up to five transfers, each allowed 100 ms to start and 100 ms to end |
