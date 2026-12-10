@@ -15,7 +15,7 @@ machine are [mains-test-rules.md](mains-test-rules.md); AGENTS.md hard rule 1 na
 - **Harm:** *High* fire, a burn, an electric shock, or a pressure part failing; *Medium* a one-shot fuse opens or a part is
   damaged, and the machine needs a repair; *Low* water on the counter, a spoiled shot, or a stop that needs a restart.
 - **Today** means `master` on 2026-12-10. The machine runs the release `v1.10.0-gaggifree3` (since 2026-12-10), built
-  from that `master`.
+  from `7d92fcf`.
 - **Established:** VERIFIED (read in code, a datasheet or a schematic), DERIVED (worked out from those), UNVERIFIED (a
   guide or general knowledge, not checked for this machine), BENCH (seen on the machine). *Host-tested* and *sim-tested*
   name the fork's host tests (`test/fork/`) and the BlackPill sim (`fork/sim-stm32/tests/`); neither is the machine.
