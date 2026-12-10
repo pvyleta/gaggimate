@@ -95,11 +95,6 @@ void programWord(uint32_t address, uint32_t value) {
     // An error leaves the word erased or torn. Either way decide() reads it correctly at the next reset (section 9).
 }
 
-void applyWrites(const Decision &d) {
-    for (uint8_t i = 0; i < d.writeCount; ++i)
-        programWord(SLOT_BASE[d.writes[i].slot] + 4u * d.writes[i].word, d.writes[i].value);
-}
-
 void setWatchdog(uint32_t prescaler, uint32_t reload) {
     IWDG->KR = 0x5555u;
     IWDG->PR = prescaler;
@@ -165,8 +160,10 @@ extern "C" __attribute__((noreturn)) void bootloader_main() {
         states[slot] = slotState(headerOf(slot), slotValid(slot));
     boot::watchdogReload();
 
-    const Decision d = decide(states, mode, resetFlags);
-    applyWrites(d);
+    const uint32_t *const headers[SLOT_COUNT] = {headerOf(SLOT_A), headerOf(SLOT_B)};
+    const Decision d = decideAndWrite(states, headers, mode, resetFlags, [](const FlagWrite &write) {
+        programWord(SLOT_BASE[write.slot] + 4u * write.word, write.value);
+    });
     if (d.action == Action::Start)
         startSlot(d.slot);
 
