@@ -4,8 +4,8 @@ The required review of every pull request into `master` follows these rules: the
 (`.github/workflows/claude-review.yml`) on GitHub and `fork/scripts/dev/local_review.sh` on the owner's PC. They replace
 CodeRabbit's `.coderabbit.yaml` (D-21). The review's approval is the one approving review the merge gate needs,
 so a change to this file, to the workflow or to `fork/scripts/ci/claude_review.py` changes what may merge without a human.
-On GitHub this file and the script are taken from the pull request's base commit, and a pull request that changes
-either of them, or the workflow, is never approved by the review: the owner merges it.
+On GitHub this file and the script are taken from the pull request's base commit, so a change to them is judged by the
+review already merged, and the review may approve it (ADR 37).
 
 ## The repository
 

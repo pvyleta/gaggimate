@@ -148,7 +148,7 @@ Every change goes through a pull request, docs included; the full procedure is i
    uses `--merge`). Never merge past the gate.
 5. Fix or answer every review comment and failed check, then resolve the thread. From the second round on, push only
    fixes for correctness, safety, a broken check or a real gap in the issue, all in one push; answer the rest in the
-   thread. A pull request that changes the review itself is merged by the owner. Never write `@claude` in a comment.
+   thread. Never write `@claude` in a comment.
 6. After the merge, fast-forward the main checkout's `master` (git-workflow.md, "After the merge").
 
 ## Documentation conventions

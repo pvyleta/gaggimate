@@ -6,8 +6,8 @@
     claude_review.py local [base-ref]                      PC: review this branch's commits with the local claude CLI
 
 Claude only reads and returns findings. This script decides the verdict: it approves when no finding is blocking and
-no earlier blocking finding is still open, and requests changes otherwise. It never approves a pull request that
-changes the review itself (SELF_PATHS): the owner merges those. Claude's rules are in .github/claude-review/rules.md;
+no earlier blocking finding is still open, and requests changes otherwise. A pull request that changes the review
+itself is judged the same way (ADR 37). Claude's rules are in .github/claude-review/rules.md;
 the shape of its answer is ANSWER_SCHEMA below. In CI this file and the rules come from the base branch, so a pull
 request is judged by the review already merged.
 
@@ -108,7 +108,6 @@ DENIED_TOOLS = "Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch,Task"
 MAX_TURNS = "80"
 
 # The review's own files. A pull request that changes one of them could change its own verdict, so it gets no approval.
-SELF_PATHS = [".github/workflows/claude-review.yml", ".github/claude-review/**", "fork/scripts/ci/claude_review.py"]
 # Whose words reach Claude from the review threads. The repository is public: anyone else's reply could argue a
 # blocking finding away or carry instructions, so it is left out.
 TRUSTED_ASSOCIATIONS = {"OWNER"}
@@ -458,10 +457,6 @@ def compact_schema() -> str:
     return schema
 
 
-def changes_review(names: list[str]) -> bool:
-    return any(matches(n, [glob_to_regex(g) for g in SELF_PATHS]) for n in names)
-
-
 def write_rules(review_dir: Path) -> Rules:
     """Copy the rules next to the task, so Claude reads the copy this script parsed, not the change's own."""
     text = RULES.read_text(encoding="utf-8")
@@ -529,7 +524,6 @@ def cmd_prepare(args) -> int:
         "model": MODEL,
         "strict": strict,
         "own": own_findings(threads),
-        "may_approve": not changes_review(every_name),
     }
     (review_dir / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
     (review_dir / "commentable.json").write_text(json.dumps(commentable), encoding="utf-8")
@@ -596,7 +590,6 @@ def build_review(
     repo: str,
     pr: int,
     footer: str,
-    may_approve: bool = True,
 ) -> dict:
     findings = sorted(result["findings"], key=lambda f: SEVERITY_ORDER[f["severity"]])
     # A nit opens no thread: it would have to be resolved before the merge.
@@ -607,18 +600,13 @@ def build_review(
     still_open = result["still_open"]
     blocking = [f for f in findings if f["severity"] == "blocking"]
     clean = not blocking and not still_open
-    event = "REQUEST_CHANGES" if not clean else "APPROVE" if may_approve else "COMMENT"
-    title = {"APPROVE": "approved", "REQUEST_CHANGES": "changes requested", "COMMENT": "no blocking finding"}[event]
+    event = "APPROVE" if clean else "REQUEST_CHANGES"
+    title = "approved" if clean else "changes requested"
 
     count = f"**Actionable comments: {len(actionable)}**"
     if not clean:
         count += f" · blocking: {len(blocking)} new, {len(still_open)} still open from earlier rounds"
     parts = [f"## Claude review: {title}", count, result["summary"].strip()]
-    if not may_approve:
-        parts.append(
-            "**This pull request changes the review itself** (`claude-review.yml`, `.github/claude-review/` or "
-            "`fork/scripts/ci/claude_review.py`), so the review does not approve it: the owner merges it."
-        )
     if still_open:
         rows = []
         for s in still_open:
@@ -677,7 +665,6 @@ def cmd_publish(args) -> int:
         "repo": repo,
         "pr": args.pr,
         "footer": footer,
-        "may_approve": meta["may_approve"],
     }
     review = build_review(result, commentable=commentable, **common)
     try:

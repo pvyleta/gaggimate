@@ -49,8 +49,6 @@ Docs go this way too.
      thread, then re-run the review on the same commit with the command at the end of its text
      (`gh run rerun <run id> -R pvyleta/gaggimate`, the latest run only); it reads your reply. Each run costs the
      owner's Claude usage, so re-run only for that or for a run that failed.
-   - The review never approves a pull request that changes the review itself (`claude-review.yml`,
-     `.github/claude-review/`, `fork/scripts/ci/claude_review.py`): ask the owner to merge that one.
    - If a suggestion would weaken a safety path, decline it in the thread with the reason.
    - Never write `@claude` in a comment: from the owner's account it starts the Claude Action.
 7. **After the merge**, bring the local `master` up: `git -C <main checkout> fetch origin`, then, if the main checkout is

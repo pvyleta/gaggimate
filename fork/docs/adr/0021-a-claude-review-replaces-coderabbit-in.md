@@ -1,6 +1,6 @@
 # 21. A Claude review replaces CodeRabbit in the merge gate
 
-- **Status:** Accepted
+- **Status:** Accepted; amended by [ADR 37](0037-the-claude-review-approves-changes-to-itself.md)
 - **Date:** 2026-12-09
 - **Decided by:** Owner
 - **Was:** D-21 in the ledger
