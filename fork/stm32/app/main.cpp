@@ -4,9 +4,11 @@
 #include <ControllerConfig.h>
 #include <GaggiMateController.h>
 #include <GmControllerHooks.h>
+#include <gm_failsafe.h>
 #include <gm_fault_traps.h>
 #include <gm_postmortem.h>
 #include <gm_task_watchdog.h>
+#include <gm_tasks.h>
 #ifdef GM_STM32_SLOTS
 #include <gm_slots.h>
 #endif
@@ -17,8 +19,8 @@
 
 GaggiMateController controller(BUILD_GIT_VERSION);
 
-// STM32duino does not run loop() as a task, so start FreeRTOS here and run the controller in a task with the 8 KB stack
-// the ESP32 Arduino loop task has. Everything that uses the kernel (critical sections, tasks, timers) must run after the
+// STM32duino does not run loop() as a task, so start FreeRTOS here and run the controller in a task (gm_tasks::LOOP).
+// Everything that uses the kernel (critical sections, tasks, timers) must run after the
 // scheduler starts: before that, vPortEnterCritical() would leave interrupts masked for good.
 static void controllerTask(void *) {
     // The task watchdog (gm_task_watchdog.h) gives setup() 15 s; the loop's first mark ends start-up, after which the heater,
@@ -41,9 +43,10 @@ void setup() {
     gm_postmortem_boot();    // takes and clears the reset flags and the last stop's record before anything can stop again
     gm_fault_traps_enable(); // null pointers, division by zero, code in RAM and stack overflows fault from here on
     Serial.begin(115200);    // USB CDC on the BlackPill's USB-C port
-    xTaskCreate(controllerTask, "loop", 8192, nullptr, 1, nullptr);
-    gm_task_watchdog_start(); // starts IWatchdog; from here on only the supervisor task reloads it
-    gm_postmortem_start();    // low-priority task that reports the reset cause and the last stop when a terminal opens
+    if (!gm_tasks::create(gm_tasks::LOOP, controllerTask))
+        gm_failsafe_stop(GM_FAULT_MALLOC); // no controller to run
+    gm_task_watchdog_start();              // starts IWatchdog; from here on only the supervisor task reloads it
+    gm_postmortem_start(); // low-priority task that reports the reset cause and the last stop when a terminal opens
 #ifdef GM_STM32_DIAG
     gm_diag_start(); // low-priority task that logs stack, heap, ADC and watchdog numbers; not watched, never waits for USB
 #endif

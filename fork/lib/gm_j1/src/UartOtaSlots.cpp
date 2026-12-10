@@ -67,9 +67,9 @@ bool decodeInfo(const uint8_t *in, size_t length, InfoAnswer &info) {
 
 size_t encodeActivate(uint8_t slot, const uint8_t md5[MD5_LEN], uint8_t out[ACTIVATE_LEN]) {
     out[0] = CMD_ACTIVATE;
-    out[1] = slot;
+    out[ACTIVATE_SLOT_AT] = slot;
     for (size_t i = 0; i < MD5_LEN; ++i)
-        out[2 + i] = md5[i];
+        out[ACTIVATE_MD5_AT + i] = md5[i];
     return ACTIVATE_LEN;
 }
 
@@ -85,7 +85,7 @@ AppAction appAction(const uint8_t *request, size_t length, uint8_t out[RESPONSE_
         putResponse(out, CMD_BEGIN, STATUS_MALFORMED, 0);
         return AppAction::Answer;
     case CMD_ACTIVATE:
-        if (length >= ACTIVATE_LEN && request[1] < SLOT_COUNT)
+        if (length >= ACTIVATE_LEN && request[ACTIVATE_SLOT_AT] < SLOT_COUNT)
             return AppAction::EnterBootloader;
         putResponse(out, CMD_ACTIVATE, STATUS_MALFORMED, 0);
         return AppAction::Answer;

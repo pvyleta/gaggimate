@@ -5,10 +5,12 @@
 #if defined(GM_PLATFORM_STM32) && defined(GM_STM32_SLOTS)
 
 #include <Arduino.h>
+#include <gm_backup.h>
 #include <gm_slots.h>
 #include <gm_slots_logic.h>
 #include <gm_slots_ota.h>
 #include <stdint.h>
+#include <string.h>
 
 namespace gs = gm_slots;
 
@@ -20,8 +22,6 @@ static_assert(GM_STM32_SLOT == gs::SLOT_A || GM_STM32_SLOT == gs::SLOT_B, "GM_ST
 namespace {
 
 constexpr unsigned long CONFIRM_AFTER_MS = 60000; // section 6: the image must have run this long in good health
-constexpr uint32_t UNLOCK_KEY1 = 0x45670123u;
-constexpr uint32_t UNLOCK_KEY2 = 0xCDEF89ABu;
 constexpr uint32_t FLASH_ERRORS =
     FLASH_SR_OPERR | FLASH_SR_WRPERR | FLASH_SR_PGAERR | FLASH_SR_PGPERR | FLASH_SR_PGSERR | FLASH_SR_RDERR;
 
@@ -58,8 +58,8 @@ uint32_t programWord(volatile uint32_t *word, uint32_t value) {
     }
     FLASH->SR = FLASH_SR_EOP | FLASH_ERRORS;
     if ((FLASH->CR & FLASH_CR_LOCK) != 0u) {
-        FLASH->KEYR = UNLOCK_KEY1;
-        FLASH->KEYR = UNLOCK_KEY2;
+        FLASH->KEYR = FLASH_KEY1;
+        FLASH->KEYR = FLASH_KEY2;
     }
     FLASH->CR = (FLASH->CR & ~(FLASH_CR_PSIZE | FLASH_CR_SER | FLASH_CR_MER)) | FLASH_CR_PSIZE_1 | FLASH_CR_PG;
     *word = value;
@@ -138,11 +138,9 @@ uint32_t flashCrc(uint32_t address, uint32_t size) {
         CRC->DR = image[i];
     const uint32_t rest = size % 4u;
     if (rest != 0u) {
-        const uint8_t *bytes = reinterpret_cast<const uint8_t *>(image + whole);
-        uint32_t word = gs::ERASED;
-        for (uint32_t i = 0; i < rest; ++i)
-            word = (word & ~(0xFFu << (8u * i))) | (static_cast<uint32_t>(bytes[i]) << (8u * i));
-        CRC->DR = word;
+        uint8_t last[4] = {0xFF, 0xFF, 0xFF, 0xFF}; // padded as erased flash
+        memcpy(last, image + whole, rest);
+        CRC->DR = gm_uart_ota::getU32(last);
     }
     return CRC->DR;
 }
@@ -175,10 +173,7 @@ size_t gm_slots_info(uint8_t *out, size_t cap) {
 
 void gm_slots_enter_bootloader() {
     __disable_irq(); // nothing may switch an output on again between here and the bootloader's first instructions
-    RCC->APB1ENR |= RCC_APB1ENR_PWREN;
-    (void)RCC->APB1ENR;
-    PWR->CR |= PWR_CR_DBP;
-    (void)PWR->CR;
+    gm_backup_unlock();
     RTC->BKP17R = gs::MODE_ENTER_UPDATE; // 5.2: read by the bootloader's decide(), which then waits for the module
     __DSB();
     NVIC_SystemReset();

@@ -10,8 +10,11 @@
 #ifdef GM_PLATFORM_STM32
 
 #include <Arduino.h>
+#include <gm_backup.h>
+#include <gm_failsafe.h>
 #include <gm_postmortem.h>
 #include <gm_remote_log.h>
+#include <gm_tasks.h>
 #include <gm_usb_log.h>
 #include <stddef.h>
 
@@ -32,14 +35,6 @@ namespace {
 
 volatile uint32_t *backup() { return &RTC->BKP0R; }
 
-void unlockBackup() {
-    RCC->APB1ENR |= RCC_APB1ENR_PWREN;
-    (void)RCC->APB1ENR; // the clock takes effect two cycles after the write
-    PWR->CR |= PWR_CR_DBP;
-    (void)PWR->CR;
-}
-void lockBackup() { PWR->CR &= ~PWR_CR_DBP; }
-
 // Taken at boot, read by the reporting task only.
 uint32_t resetFlags = 0;
 uint32_t snapshot[pm::WORDS];
@@ -47,24 +42,42 @@ bool haveRecord = false;
 
 // ---- Reporting -------------------------------------------------------------------------------------------------------------
 constexpr uint32_t kPollMs = 100;
-constexpr uint32_t kReporterStackBytes = 1024; // no printf; the diagnostics' stk record shows what it uses
-char lineBuffer[pm::MAX_TEXT + 3];             // text, CR LF and the NUL of Line; used by the reporting task only
+char lineBuffer[pm::MAX_TEXT + 3]; // text, CR LF and the NUL of Line; used by the reporting task only
 
 void markSeen() {
     taskENTER_CRITICAL(); // a few register writes; a stop cannot come in between and be overwritten
-    unlockBackup();
+    gm_backup_unlock();
     pm::markSeen(backup());
-    lockBackup();
+    gm_backup_lock();
     taskEXIT_CRITICAL();
 }
 
-// Priority 0, not checked by the task watchdog. Polls the port every 100 ms; each time a terminal opens it, sends the report a
+// Sends the lines `pacer` says are due while `open()` says there is a reader. `send` returns false if a line found no room:
+// that line is tried again at the next poll. The first time the stop line is sent, the record is marked seen.
+template <class Open, class Send> void sendReport(pm::Pacer &pacer, const uint32_t *record, bool &seen, Open open, Send send) {
+    const uint8_t lines = pm::lineCount(record);
+    while (pacer.poll(open(), lines)) {
+        pm::Line line(lineBuffer, pm::MAX_TEXT + 1);
+        pm::formatLine(line, pacer.next(), millis(), resetFlags, record);
+        size_t length = line.size();
+        lineBuffer[length++] = '\r';
+        lineBuffer[length++] = '\n';
+        if (!send(lineBuffer, length))
+            break;
+        if (record != nullptr && pacer.next() == 1 && !seen) {
+            markSeen();
+            seen = true;
+        }
+        pacer.written();
+    }
+}
+
+// Not checked by the task watchdog. Polls the port every 100 ms; each time a terminal opens it, sends the report a
 // line at a time, each only if the whole line fits the transmit queue (gm_usb_try_write); a line that does not fit is tried
 // again at the next poll. With GM_REMOTE_LOG it also puts the whole report into the module's ring each time the module
 // subscribes (the ring takes every line at once). The first time the stop line is queued to either, the record is marked seen.
 void reporterTask(void *) {
     const uint32_t *record = haveRecord ? snapshot : nullptr;
-    const uint8_t lines = pm::lineCount(record);
     pm::Pacer pacer;
 #ifdef GM_REMOTE_LOG
     pm::Pacer remotePacer; // the same report to the module, each time it subscribes
@@ -73,48 +86,33 @@ void reporterTask(void *) {
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(kPollMs));
 #ifdef GM_REMOTE_LOG
-        while (remotePacer.poll(gm_remote_log_subscribed(), lines)) {
-            pm::Line line(lineBuffer, pm::MAX_TEXT + 1);
-            pm::formatLine(line, remotePacer.next(), millis(), resetFlags, record);
-            size_t length = line.size();
-            lineBuffer[length++] = '\r';
-            lineBuffer[length++] = '\n';
-            gm_remote_log_append(lineBuffer, length); // the ring never refuses a line
-            if (record != nullptr && remotePacer.next() == 1 && !seen) {
-                markSeen();
-                seen = true;
-            }
-            remotePacer.written();
-        }
+        sendReport(
+            remotePacer, record, seen, [] { return gm_remote_log_subscribed(); },
+            [](const char *text, size_t length) {
+                gm_remote_log_append(text, length); // the ring never refuses a line
+                return true;
+            });
 #endif
-        while (pacer.poll(Serial.dtr(), lines)) {
-            pm::Line line(lineBuffer, pm::MAX_TEXT + 1);
-            pm::formatLine(line, pacer.next(), millis(), resetFlags, record);
-            size_t length = line.size();
-            lineBuffer[length++] = '\r';
-            lineBuffer[length++] = '\n';
-            if (gm_usb_try_write(reinterpret_cast<const uint8_t *>(lineBuffer), length) != gm_usb_log::Verdict::Fits)
-                break; // no room: again at the next poll; the port closed: poll() starts over when a terminal opens it
-            if (record != nullptr && pacer.next() == 1 && !seen) {
-                markSeen();
-                seen = true;
-            }
-            pacer.written();
-        }
+        sendReport(
+            pacer, record, seen, [] { return static_cast<bool>(Serial.dtr()); },
+            // No room: again at the next poll. The port closed: poll() starts over when a terminal opens it.
+            [](const char *text, size_t length) {
+                return gm_usb_try_write(reinterpret_cast<const uint8_t *>(text), length) == gm_usb_log::Verdict::Fits;
+            });
     }
 }
 
 } // namespace
 
 void gm_postmortem_record(const pm::Stop &stop) {
-    unlockBackup(); // left unlocked: nothing runs after the stop but its spin
+    gm_backup_unlock(); // left unlocked: nothing runs after the stop but its spin
     pm::record(backup(), stop);
 }
 
 void gm_postmortem_boot() {
     resetFlags = RCC->CSR & pm::RESET_FLAGS;
     RCC->CSR |= RCC_CSR_RMVF; // cleared, so the next boot sees only its own cause
-    unlockBackup();
+    gm_backup_unlock();
 #ifdef GM_STM32_SLOTS
     // The bootloader read RCC_CSR and cleared it, and left what it read in BKP18R with the complement in BKP19R
     // (firmware-update.md 5.2). Taken once and zeroed. Without a matching pair (no bootloader), RCC_CSR as read above.
@@ -130,10 +128,13 @@ void gm_postmortem_boot() {
         for (uint8_t i = 0; i < pm::WORDS; ++i)
             snapshot[i] = backup()[i];
     }
-    lockBackup();
+    gm_backup_lock();
 }
 
-void gm_postmortem_start() { xTaskCreate(reporterTask, "postmortem", kReporterStackBytes, nullptr, tskIDLE_PRIORITY, nullptr); }
+void gm_postmortem_start() {
+    if (!gm_tasks::create(gm_tasks::POSTMORTEM, reporterTask))
+        gm_failsafe_stop(GM_FAULT_MALLOC); // out of memory, as vApplicationMallocFailedHook treats it
+}
 
 // ---- Faults on purpose, for bench tests --------------------------------------------------------------------------------------
 #ifdef GM_STM32_TEST_FAULT

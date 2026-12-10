@@ -16,6 +16,7 @@
 #include <gm_failsafe.h>
 #include <gm_fault_traps.h>
 #include <gm_postmortem.h>
+#include <gm_task_watchdog.h>
 
 namespace pm = gm_postmortem;
 
@@ -25,9 +26,12 @@ namespace {
 // GPIOAEN. That lets a port index from the core's pin table become a register address without the core's GPIOPort_list,
 // which lives in RAM.
 constexpr uint32_t kGpioStride = GPIOB_BASE - GPIOA_BASE;
-static_assert(kGpioStride == 0x400u && GPIOC_BASE == GPIOA_BASE + 2u * kGpioStride && GPIOH_BASE == GPIOA_BASE + 7u * kGpioStride,
+constexpr uint32_t kGpioPorts = 8; // port indices of GPIOA to GPIOH
+static_assert(kGpioStride == 0x400u && GPIOC_BASE == GPIOA_BASE + 2u * kGpioStride &&
+                  GPIOH_BASE == GPIOA_BASE + (kGpioPorts - 1u) * kGpioStride,
               "GPIO port addresses are not GPIOA + index * 0x400 on this chip");
-static_assert(RCC_AHB1ENR_GPIOCEN == (RCC_AHB1ENR_GPIOAEN << 2) && RCC_AHB1ENR_GPIOHEN == (RCC_AHB1ENR_GPIOAEN << 7),
+static_assert(RCC_AHB1ENR_GPIOCEN == (RCC_AHB1ENR_GPIOAEN << 2) &&
+                  RCC_AHB1ENR_GPIOHEN == (RCC_AHB1ENR_GPIOAEN << (kGpioPorts - 1u)),
               "GPIO clock enables are not consecutive bits on this chip");
 
 void driveOutputsOff() {
@@ -35,7 +39,7 @@ void driveOutputsOff() {
         // The same lookup digitalWrite() uses, so this is the pin the controller drives. digitalPin[] is const, in flash.
         const PinName name = digitalPinToPinName(out.pin);
         const uint32_t port = STM_PORT(name);
-        if (name == NC || port > 7u)
+        if (name == NC || port >= kGpioPorts)
             continue;
         const uint32_t bit = STM_PIN(name);
         GPIO_TypeDef *const gpio = reinterpret_cast<GPIO_TypeDef *>(GPIOA_BASE + port * kGpioStride);
@@ -85,7 +89,6 @@ inline uint32_t returnAddress(void *address) { return reinterpret_cast<uintptr_t
 // record keeps it across.
 extern "C" {
 volatile uint32_t gm_fault_reason = 0;
-extern volatile uint8_t gm_stalled_task; // gm_task_watchdog.cpp
 }
 
 // noinline: one copy, which every C entry below calls.
@@ -148,10 +151,14 @@ namespace {
 // aliases of its Default_Handler loop. A naked function may only hold basic asm, so the vector picks the stacked frame
 // (bit 2 of EXC_RETURN in LR: 0 main stack, 1 process stack), switches MSP to the fault stack and branches to a small C
 // function with the frame and EXC_RETURN as its arguments; no memory is read before the outputs are off.
+// A macro, not a constant: the vectors' assembly below takes the size as text, to load the stack's top.
+#define GM_FAULT_STACK_BYTES 512
+#define GM_TEXT_OF(value) #value
+#define GM_TEXT(value) GM_TEXT_OF(value)
+#define GM_LOAD_FAULT_STACK_TOP "ldr r2, =gm_fault_stack + " GM_TEXT(GM_FAULT_STACK_BYTES) "\n\t"
 extern "C" {
-__attribute__((aligned(8), used)) uint32_t gm_fault_stack[128];
+__attribute__((aligned(8), used)) uint32_t gm_fault_stack[GM_FAULT_STACK_BYTES / sizeof(uint32_t)];
 }
-static_assert(sizeof(gm_fault_stack) == 512, "the fault vectors below load gm_fault_stack + 512");
 
 #define GM_FAULT_VECTOR(handler, reason)                                                                                         \
     extern "C" [[noreturn]] void handler##_stop(uintptr_t frame, uint32_t excReturn) {                                           \
@@ -162,9 +169,7 @@ static_assert(sizeof(gm_fault_stack) == 512, "the fault vectors below load gm_fa
                        "ite eq\n\t"                                                                                              \
                        "mrseq r0, msp\n\t"                                                                                       \
                        "mrsne r0, psp\n\t"                                                                                       \
-                       "mov r1, lr\n\t"                                                                                          \
-                       "ldr r2, =gm_fault_stack + 512\n\t"                                                                       \
-                       "msr msp, r2\n\t"                                                                                         \
+                       "mov r1, lr\n\t" GM_LOAD_FAULT_STACK_TOP "msr msp, r2\n\t"                                                \
                        "b " #handler "_stop\n\t"                                                                                 \
                        ".ltorg");                                                                                                \
     }

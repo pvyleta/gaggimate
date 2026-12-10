@@ -109,8 +109,8 @@ template <class Flash> class Receiver {
             return respond(out, ota::CMD_BEGIN, ota::STATUS_MALFORMED, 0);
         if (_done)
             return respond(out, ota::CMD_BEGIN, ota::STATUS_BAD_STATE, 0);
-        const uint32_t size = ota::getU32(request + 1);
-        const uint8_t *md5 = request + 5;
+        const uint32_t size = ota::getU32(request + ota::BEGIN_SIZE_AT);
+        const uint8_t *md5 = request + ota::BEGIN_MD5_AT;
         if (_active && size == _size && ota::sameMd5(md5, _md5))
             return respond(out, ota::CMD_BEGIN, ota::STATUS_OK, _written); // a duplicate: carry on (7.5 step 2)
         if (gs::lastConfirmed(_states, _free)) {
@@ -145,7 +145,7 @@ template <class Flash> class Receiver {
             return respond(out, ota::CMD_DATA, ota::STATUS_BAD_STATE, 0);
         if (length <= ota::DATA_HEADER_LEN || length > ota::DATA_HEADER_LEN + ota::CHUNK_SIZE)
             return respond(out, ota::CMD_DATA, ota::STATUS_MALFORMED, _written);
-        const uint32_t offset = ota::getU32(request + 1);
+        const uint32_t offset = ota::getU32(request + ota::DATA_OFFSET_AT);
         const uint8_t *bytes = request + ota::DATA_HEADER_LEN;
         const uint32_t count = static_cast<uint32_t>(length - ota::DATA_HEADER_LEN);
         if (offset + count == _written && count == _lastChunk)
@@ -250,11 +250,11 @@ template <class Flash> class Receiver {
     // Switches back to a slot that is valid, confirmed, not rejected and holds the MD5 asked for, with no transfer (SQ-02 D8): it
     // writes the slot's next activation pair, which makes that slot the newest at the next boot.
     size_t activate(const uint8_t *request, size_t length, uint8_t *out) {
-        if (length < ota::ACTIVATE_LEN || request[1] >= gs::SLOT_COUNT)
+        if (length < ota::ACTIVATE_LEN || request[ota::ACTIVATE_SLOT_AT] >= gs::SLOT_COUNT)
             return respond(out, ota::CMD_ACTIVATE, ota::STATUS_MALFORMED, 0);
         if (_done || _active)
             return respond(out, ota::CMD_ACTIVATE, ota::STATUS_BAD_STATE, ota::wire(ota::ActivateReason::TransferRunning));
-        const uint8_t slot = request[1];
+        const uint8_t slot = request[ota::ACTIVATE_SLOT_AT];
         const gs::SlotState &state = _states[slot];
         if (!state.valid)
             return respond(out, ota::CMD_ACTIVATE, ota::STATUS_BAD_STATE, ota::wire(ota::ActivateReason::NotValid));
@@ -264,7 +264,7 @@ template <class Flash> class Receiver {
             return respond(out, ota::CMD_ACTIVATE, ota::STATUS_BAD_STATE, ota::wire(ota::ActivateReason::NotConfirmed));
         const uint32_t *words = header(slot);
         const ota::SlotInfo reported = gs::slotInfo(words, state);
-        if (!ota::sameMd5(reported.md5, request + 2))
+        if (!ota::sameMd5(reported.md5, request + ota::ACTIVATE_MD5_AT))
             return respond(out, ota::CMD_ACTIVATE, ota::STATUS_BAD_STATE, ota::wire(ota::ActivateReason::OtherMd5));
         uint8_t pair = 0;
         while (pair < gs::ACTIVATION_PAIRS &&

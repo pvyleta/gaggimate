@@ -15,6 +15,10 @@
 // One slot per task in task_watchdog::Task, written only by that task. Defined in gm_task_watchdog.cpp.
 extern std::atomic<uint32_t> gm_task_marks[task_watchdog::TASK_COUNT];
 
+// For a debugger, after a GM_FAULT_TASK_STALL stop: the task_watchdog::Task that was stale, or TASK_COUNT if the supervisor
+// could not be created. Zeroed again by the reset. Defined in gm_task_watchdog.cpp.
+extern "C" volatile uint8_t gm_stalled_task;
+
 #ifdef GM_STM32_DIAG
 // The longest gap, in ticks, between two marks of each task since the diagnostics task last took it (it reads and resets the
 // slot). This is the quantity the supervisor compares with the task's timeout. Written only by the marking task. Defined in

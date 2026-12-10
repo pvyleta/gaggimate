@@ -11,9 +11,11 @@
 #include <Arduino.h>
 #include <gm_diag.h>
 #include <gm_diag_logic.h>
+#include <gm_failsafe.h>
 #include <gm_fault_traps.h>
 #include <gm_remote_log.h>
 #include <gm_task_watchdog.h>
+#include <gm_tasks.h>
 #include <gm_usb_log.h>
 #include <malloc.h>
 #include <timers.h>
@@ -24,7 +26,6 @@
 #endif
 
 static_assert(configTICK_RATE_HZ == 1000, "gaps are logged in milliseconds, which are ticks here");
-static_assert(task_watchdog::TASK_COUNT == 7, "add a label to kWatchedLabels for every checked task");
 
 // heap_useNewlib_ST.c: the bytes the heap may use (from the end of .bss to 1 KB below the top of RAM), set by its first _sbrk().
 extern "C" uint32_t TotalHeapSize;
@@ -36,14 +37,11 @@ namespace {
 
 using gm_diag_logic::Line;
 
-constexpr const char *kWatchedLabels[task_watchdog::TASK_COUNT] = {"loop", "heater", "tc", "adc", "pump", "brew", "steam"};
-
 // Longest line text, without the CR LF: a whole line must fit the empty USB CDC transmit queue, which is 4 packets of 64 bytes
 // (CDC_TRANSMIT_QUEUE_BUFFER_PACKET_NUMBER in platformio.ini) with 255 bytes usable.
 constexpr size_t kMaxText = 108;
 constexpr int kWriteAttempts = 4;
 constexpr TickType_t kRetryTicks = 3;
-constexpr uint32_t kDiagStackBytes = 2048; // no printf here, so little is used; the log shows how much
 
 // FreeRTOS creates these two itself, with the sizes of FreeRTOSConfig_Default.h: configMINIMAL_STACK_SIZE is
 // _Min_Stack_Size / 8 words, and the timer task has twice that.
@@ -232,7 +230,7 @@ void reportAll() {
         const uint32_t window = gm_diag_gap_max[task].exchange(0, std::memory_order_relaxed);
         if (window > report.gapBoot[task])
             report.gapBoot[task] = window;
-        addField(line, "gap", kWatchedLabels[task], window, report.gapBoot[task]);
+        addField(line, "gap", task_watchdog::LABELS[task], window, report.gapBoot[task]);
     }
     write(line);
 
@@ -281,6 +279,9 @@ void gm_diag_adc_woke(esp_timer_handle_t timer) {
         gm_diag_adc.maxLateUs.store(lateUs, std::memory_order_relaxed);
 }
 
-void gm_diag_start() { xTaskCreate(diagTask, "diag", kDiagStackBytes, nullptr, tskIDLE_PRIORITY, nullptr); }
+void gm_diag_start() {
+    if (!gm_tasks::create(gm_tasks::DIAG, diagTask))
+        gm_failsafe_stop(GM_FAULT_MALLOC); // out of memory, as vApplicationMallocFailedHook treats it
+}
 
 #endif // GM_PLATFORM_STM32 && GM_STM32_DIAG

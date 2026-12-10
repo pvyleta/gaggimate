@@ -14,14 +14,13 @@
 #include <IWatchdog.h>
 #include <gm_failsafe.h>
 #include <gm_task_watchdog.h>
+#include <gm_tasks.h>
 
 static_assert(configTICK_RATE_HZ == 1000, "gm_task_watchdog_logic.h counts in milliseconds");
 static_assert(std::atomic<uint32_t>::is_always_lock_free, "a mark must be a plain store");
 
 std::atomic<uint32_t> gm_task_marks[task_watchdog::TASK_COUNT] = {}; // all NEVER
 
-// For a debugger, after a GM_FAULT_TASK_STALL stop: the task_watchdog::Task that was stale, or TASK_COUNT if the supervisor
-// could not be created. Zeroed again by the reset.
 extern "C" {
 volatile uint8_t gm_stalled_task = 0;
 }
@@ -54,9 +53,8 @@ void supervisorTask(void *) {
 void gm_task_watchdog_start() {
     // Started here, before the scheduler, so a scheduler that never runs the supervisor still ends in a reset.
     IWatchdog.begin(kHardwareTimeoutUs);
-    // The highest priority: above the esp_timer service (configMAX_PRIORITIES - 2) and the kernel's timer task. 768 bytes:
-    // the task calls nothing deeper than the checker and IWatchdog.reload().
-    if (xTaskCreate(supervisorTask, "taskwdt", 768, nullptr, configMAX_PRIORITIES - 1, nullptr) != pdPASS) {
+    // The highest priority, above the esp_timer service and the kernel's timer task (gm_tasks.h).
+    if (!gm_tasks::create(gm_tasks::SUPERVISOR, supervisorTask)) {
         gm_stalled_task = task_watchdog::TASK_COUNT;
         gm_failsafe_stop(GM_FAULT_TASK_STALL); // no supervisor means no reloads: stop now rather than run unwatched
     }

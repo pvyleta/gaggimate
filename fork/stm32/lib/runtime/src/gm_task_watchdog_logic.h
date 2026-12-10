@@ -35,6 +35,10 @@ enum Task : uint8_t {
     TASK_COUNT
 };
 
+// Short names, in Task order: the post-mortem's task= field and the diagnostics' gap record.
+inline constexpr const char *LABELS[] = {"loop", "heater", "tc", "adc", "pump", "brew", "steam"};
+static_assert(sizeof(LABELS) / sizeof(LABELS[0]) == TASK_COUNT, "a label for every checked task");
+
 // The longest gap allowed between two marks of a task, and between the end of start-up and its first mark. Each is at least
 // twice the longest gap the task has in normal running (test/fork/test_task_watchdog checks that), so a busy pass or a burst of
 // log output does not stop the machine, and short enough that a heater or pump left switched on by a dead task is switched off

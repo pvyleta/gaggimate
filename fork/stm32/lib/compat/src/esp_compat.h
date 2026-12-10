@@ -63,7 +63,7 @@ void gm_log_burst_send();
 #define configMINIMAL_STACK_SIZE 768
 
 #ifdef GM_STM32_DIAG
-void gm_diag_register_task(TaskHandle_t handle, uint32_t stackBytes); // gm_diag.h, fork/stm32/lib/runtime/src/gm_diag.cpp
+#include <gm_diag.h> // gm_diag_register_task()
 #endif
 static inline BaseType_t gm_xTaskCreate(TaskFunction_t fn, const char *name, uint32_t stackBytes, void *arg, UBaseType_t priority,
                                         TaskHandle_t *handle) {
