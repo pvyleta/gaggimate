@@ -12,7 +12,7 @@
 
 using namespace gm_slots;
 
-void boot::watchdogReload() { IWDG->KR = 0xAAAAu; }
+void boot::watchdogReload() { IWDG->KR = IWDG_KEY_RELOAD; }
 
 // The image CRC with the CRC unit: the words as they sit in flash, the last one padded with 0xFF (crc32Image()).
 uint32_t boot::flashCrc(uint32_t address, uint32_t size) {
@@ -43,12 +43,6 @@ const uint32_t g_bootloader_info[4] = {BL_INFO_MAGIC, BL_VERSION, ~BL_INFO_MAGIC
 
 namespace {
 
-constexpr uint32_t UNLOCK_KEY1 = 0x45670123u;
-constexpr uint32_t UNLOCK_KEY2 = 0xCDEF89ABu;
-constexpr uint32_t FLASH_ERRORS =
-    FLASH_SR_OPERR | FLASH_SR_WRPERR | FLASH_SR_PGAERR | FLASH_SR_PGPERR | FLASH_SR_PGSERR | FLASH_SR_RDERR;
-constexpr uint32_t PA2 = 2u; // J1's TX to the module (USART2_TX)
-
 const uint32_t *headerOf(uint8_t slot) { return reinterpret_cast<const uint32_t *>(SLOT_BASE[slot]); }
 
 bool slotValid(uint8_t slot) {
@@ -62,14 +56,14 @@ bool slotValid(uint8_t slot) {
     return boot::flashCrc(vectorTableAddress(slot), size) == header[H_IMAGE_CRC];
 }
 
-// J1's TX line driven to the UART's idle level (high), where it would float from reset until the application opens USART2
-// about 5 s later. With the line floating, the module saw its link go down and up every 1 to 2 s while the bootloader waited,
-// most likely from its own keepalives coupled in through the next wire (derived from the code, 7.4). The application's
-// Serial2.begin() takes the pin over as USART2_TX; the update mode does the same (boot_update.cpp).
+// J1's TX line (PA2, USART2_TX) driven to the UART's idle level (high), where it would float from reset until the application
+// opens USART2 about 5 s later. With the line floating, the module saw its link go down and up every 1 to 2 s while the
+// bootloader waited, most likely from its own keepalives coupled in through the next wire (derived from the code, 7.4). The
+// application's Serial2.begin() takes the pin over as USART2_TX; the update mode does the same (boot_update.cpp).
 void uartLineIdle() {
-    GPIOA->BSRR = 1u << PA2;
-    GPIOA->OTYPER &= ~(1u << PA2);
-    GPIOA->MODER = (GPIOA->MODER & ~(3u << (2u * PA2))) | (1u << (2u * PA2));
+    GPIOA->BSRR = GPIO_BSRR_BS2;
+    GPIOA->OTYPER &= ~GPIO_OTYPER_OT2;
+    GPIOA->MODER = (GPIOA->MODER & ~GPIO_MODER_MODER2) | GPIO_MODER_MODER2_0; // general-purpose output
 }
 
 // One flag word, 32 bits at a time (PSIZE x32, 2.7 to 3.6 V). A word that is already set is left alone: whatever it holds,
@@ -78,13 +72,7 @@ void programWord(uint32_t address, uint32_t value) {
     volatile uint32_t *word = reinterpret_cast<volatile uint32_t *>(address);
     if (*word != ERASED)
         return;
-    while ((FLASH->SR & FLASH_SR_BSY) != 0u) {
-    }
-    FLASH->SR = FLASH_SR_EOP | FLASH_ERRORS; // write 1 to clear what an earlier write left
-    if ((FLASH->CR & FLASH_CR_LOCK) != 0u) {
-        FLASH->KEYR = UNLOCK_KEY1;
-        FLASH->KEYR = UNLOCK_KEY2;
-    }
+    boot::unlockFlash();
     FLASH->CR = (FLASH->CR & ~(FLASH_CR_PSIZE | FLASH_CR_SER | FLASH_CR_MER)) | FLASH_CR_PSIZE_1 | FLASH_CR_PG;
     *word = value;
     __DSB();
@@ -95,15 +83,6 @@ void programWord(uint32_t address, uint32_t value) {
     // An error leaves the word erased or torn. Either way decide() reads it correctly at the next reset (section 9).
 }
 
-void setWatchdog(uint32_t prescaler, uint32_t reload) {
-    IWDG->KR = 0x5555u;
-    IWDG->PR = prescaler;
-    IWDG->RLR = reload;
-    for (uint32_t i = 0; (IWDG->SR & (IWDG_SR_PVU | IWDG_SR_RVU)) != 0u && i < 200000u; ++i) {
-    }
-    IWDG->KR = 0xAAAAu;
-}
-
 // 5.5, "Starting a slot". The application's start-up code expects a chip as a reset leaves it, apart from the outputs, which
 // stay driven off, and the watchdog, which STM32duino's IWatchdog.begin() takes over (section 2).
 __attribute__((noreturn)) void startSlot(uint8_t slot) {
@@ -111,7 +90,7 @@ __attribute__((noreturn)) void startSlot(uint8_t slot) {
     PWR->CR &= ~PWR_CR_DBP;
     RCC->APB1ENR &= ~RCC_APB1ENR_PWREN;
 
-    setWatchdog(6u, 0xFFFu); // the longest: 22 s with the fastest LSI, 62 s with the slowest
+    boot::setWatchdog(6u, 0xFFFu); // the longest: 22 s with the fastest LSI, 62 s with the slowest
 
     RCC->AHB1RSTR |= RCC_AHB1RSTR_CRCRST;
     RCC->AHB1RSTR &= ~RCC_AHB1RSTR_CRCRST;

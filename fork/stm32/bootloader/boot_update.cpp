@@ -31,12 +31,9 @@ constexpr uint32_t GIVE_UP_MS = 30000u; // 7.7: counted from the last update req
 constexpr uint32_t LEAVE_DELAY_MS = 100u;
 constexpr uint32_t RX_RING_BYTES = 4096u; // 89 ms of a full wire at 460800 baud
 static_assert((RX_RING_BYTES & (RX_RING_BYTES - 1u)) == 0u, "the ring index wraps with a mask");
-constexpr uint32_t UNLOCK_KEY1 = 0x45670123u;
-constexpr uint32_t UNLOCK_KEY2 = 0xCDEF89ABu;
-constexpr uint32_t FLASH_ERRORS =
-    FLASH_SR_OPERR | FLASH_SR_WRPERR | FLASH_SR_PGAERR | FLASH_SR_PGPERR | FLASH_SR_PGSERR | FLASH_SR_RDERR;
 constexpr uint32_t DMA_STREAM5_FLAGS =
     DMA_HIFCR_CTCIF5 | DMA_HIFCR_CHTIF5 | DMA_HIFCR_CTEIF5 | DMA_HIFCR_CDMEIF5 | DMA_HIFCR_CFEIF5;
+constexpr uint32_t USART2_AF = 7u;          // alternate function 7 of PA2 and PA3 (DS10314, table 9)
 constexpr uint32_t USART2_DMA_CHANNEL = 4u; // DMA1 stream 5, channel 4: USART2_RX (RM0383, DMA1 request mapping)
 
 volatile uint8_t g_rxRing[RX_RING_BYTES];
@@ -76,7 +73,7 @@ uint32_t clockFromCrystal() {
 // SysTick free-running at the core clock, polled. Every loop here calls milliseconds() well within the 0.67 s the 24-bit
 // counter takes to wrap at 25 MHz.
 void startMilliseconds() {
-    SysTick->LOAD = 0xFFFFFFu;
+    SysTick->LOAD = SysTick_LOAD_RELOAD_Msk; // the whole 24-bit counter
     SysTick->VAL = 0u;
     SysTick->CTRL = SysTick_CTRL_CLKSOURCE_Msk | SysTick_CTRL_ENABLE_Msk;
     g_lastTick = SysTick->VAL;
@@ -84,7 +81,7 @@ void startMilliseconds() {
 
 uint32_t milliseconds() {
     const uint32_t tick = SysTick->VAL;
-    g_ticks += (g_lastTick - tick) & 0xFFFFFFu; // it counts down
+    g_ticks += (g_lastTick - tick) & SysTick_LOAD_RELOAD_Msk; // it counts down
     g_lastTick = tick;
     const uint32_t perMs = g_clockHz / 1000u;
     g_ms += g_ticks / perMs;
@@ -113,10 +110,11 @@ void startUart() {
     RCC->AHB1ENR |= RCC_AHB1ENR_DMA1EN;
     (void)RCC->AHB1ENR;
     // PA2 TX and PA3 RX as alternate function 7 (USART2). RX gets a pull-up, so an unplugged J1 reads as an idle line.
-    GPIOA->AFR[0] = (GPIOA->AFR[0] & ~((0xFu << 8) | (0xFu << 12))) | (7u << 8) | (7u << 12);
-    GPIOA->OSPEEDR = (GPIOA->OSPEEDR & ~((3u << 4) | (3u << 6))) | (1u << 4); // TX at medium speed
-    GPIOA->PUPDR = (GPIOA->PUPDR & ~((3u << 4) | (3u << 6))) | (1u << 6);
-    GPIOA->MODER = (GPIOA->MODER & ~((3u << 4) | (3u << 6))) | (2u << 4) | (2u << 6);
+    GPIOA->AFR[0] = (GPIOA->AFR[0] & ~(GPIO_AFRL_AFSEL2 | GPIO_AFRL_AFSEL3)) | (USART2_AF << GPIO_AFRL_AFSEL2_Pos) |
+                    (USART2_AF << GPIO_AFRL_AFSEL3_Pos);
+    GPIOA->OSPEEDR = (GPIOA->OSPEEDR & ~(GPIO_OSPEEDR_OSPEED2 | GPIO_OSPEEDR_OSPEED3)) | GPIO_OSPEEDR_OSPEED2_0; // TX medium
+    GPIOA->PUPDR = (GPIOA->PUPDR & ~(GPIO_PUPDR_PUPD2 | GPIO_PUPDR_PUPD3)) | GPIO_PUPDR_PUPD3_0;                 // RX pull-up
+    GPIOA->MODER = (GPIOA->MODER & ~(GPIO_MODER_MODER2 | GPIO_MODER_MODER3)) | GPIO_MODER_MODER2_1 | GPIO_MODER_MODER3_1;
 
     USART2->CR1 = 0u;
     USART2->CR2 = 0u;                             // 1 stop bit
@@ -162,29 +160,19 @@ gl::Link g_link;
 
 void poll(gm_boot_receiver::Receiver<DeviceFlash> *receiver);
 
-void unlockFlash() {
-    while ((FLASH->SR & FLASH_SR_BSY) != 0u) {
-    }
-    FLASH->SR = FLASH_SR_EOP | FLASH_ERRORS; // write 1 to clear what an earlier operation left
-    if ((FLASH->CR & FLASH_CR_LOCK) != 0u) {
-        FLASH->KEYR = UNLOCK_KEY1;
-        FLASH->KEYR = UNLOCK_KEY2;
-    }
-}
-
 struct DeviceFlash {
     const uint8_t *map(uint32_t address) const { return reinterpret_cast<const uint8_t *>(address); }
 
     // One sector, 32-bit parallelism. A 128 KB sector takes 1 s, 2 s at most (section 2); meanwhile the link stays up.
     bool eraseSector(uint8_t sector) {
-        unlockFlash();
+        boot::unlockFlash();
         FLASH->CR = (FLASH->CR & ~(FLASH_CR_PSIZE | FLASH_CR_SNB | FLASH_CR_MER | FLASH_CR_PG)) | FLASH_CR_PSIZE_1 |
                     FLASH_CR_SER | (static_cast<uint32_t>(sector) << FLASH_CR_SNB_Pos);
         FLASH->CR |= FLASH_CR_STRT;
         __DSB();
         while ((FLASH->SR & FLASH_SR_BSY) != 0u)
             poll(nullptr);
-        const uint32_t errors = FLASH->SR & FLASH_ERRORS;
+        const uint32_t errors = FLASH->SR & boot::FLASH_ERRORS;
         FLASH->CR &= ~(FLASH_CR_SER | FLASH_CR_SNB);
         FLASH->CR |= FLASH_CR_LOCK;
         if (errors != 0u)
@@ -197,7 +185,7 @@ struct DeviceFlash {
 
     // Word by word, 16 to 100 us each (section 2), then read back. An erased value is left as the erase made it.
     bool programWords(uint32_t address, const uint32_t *words, uint32_t count) {
-        unlockFlash();
+        boot::unlockFlash();
         FLASH->CR = (FLASH->CR & ~(FLASH_CR_PSIZE | FLASH_CR_SNB | FLASH_CR_SER | FLASH_CR_MER)) | FLASH_CR_PSIZE_1 | FLASH_CR_PG;
         uint32_t errors = 0u;
         for (uint32_t i = 0; i < count && errors == 0u; ++i) {
@@ -207,7 +195,7 @@ struct DeviceFlash {
             __DSB();
             while ((FLASH->SR & FLASH_SR_BSY) != 0u) {
             }
-            errors = FLASH->SR & FLASH_ERRORS;
+            errors = FLASH->SR & boot::FLASH_ERRORS;
         }
         FLASH->CR &= ~FLASH_CR_PG;
         FLASH->CR |= FLASH_CR_LOCK;

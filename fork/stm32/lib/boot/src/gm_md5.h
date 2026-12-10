@@ -14,21 +14,21 @@ class Context {
   public:
     void update(const uint8_t *data, size_t length) {
         for (size_t i = 0; i < length; ++i) {
-            block_[used_++] = data[i];
-            if (used_ == 64) {
-                transform(block_);
-                used_ = 0;
+            _block[_used++] = data[i];
+            if (_used == 64) {
+                transform(_block);
+                _used = 0;
             }
         }
-        bytes_ += length;
+        _bytes += length;
     }
 
     void finish(uint8_t digest[DIGEST_LEN]) {
-        const uint64_t bits = bytes_ * 8u;
+        const uint64_t bits = _bytes * 8u;
         const uint8_t one = 0x80;
         update(&one, 1);
         const uint8_t zero = 0;
-        while (used_ != 56)
+        while (_used != 56)
             update(&zero, 1);
         uint8_t length[8];
         for (int i = 0; i < 8; ++i)
@@ -36,14 +36,14 @@ class Context {
         update(length, 8);
         for (int i = 0; i < 4; ++i)
             for (int j = 0; j < 4; ++j)
-                digest[4 * i + j] = static_cast<uint8_t>(state_[i] >> (8 * j));
+                digest[4 * i + j] = static_cast<uint8_t>(_state[i] >> (8 * j));
     }
 
   private:
-    uint32_t state_[4] = {0x67452301u, 0xEFCDAB89u, 0x98BADCFEu, 0x10325476u};
-    uint64_t bytes_ = 0;
-    uint8_t block_[64] = {};
-    size_t used_ = 0;
+    uint32_t _state[4] = {0x67452301u, 0xEFCDAB89u, 0x98BADCFEu, 0x10325476u};
+    uint64_t _bytes = 0;
+    uint8_t _block[64] = {};
+    size_t _used = 0;
 
     static uint32_t rotl(uint32_t x, uint32_t n) { return (x << n) | (x >> (32u - n)); }
 
@@ -64,7 +64,7 @@ class Context {
         for (int i = 0; i < 16; ++i)
             m[i] = static_cast<uint32_t>(block[4 * i]) | static_cast<uint32_t>(block[4 * i + 1]) << 8 |
                    static_cast<uint32_t>(block[4 * i + 2]) << 16 | static_cast<uint32_t>(block[4 * i + 3]) << 24;
-        uint32_t a = state_[0], b = state_[1], c = state_[2], d = state_[3];
+        uint32_t a = _state[0], b = _state[1], c = _state[2], d = _state[3];
         for (uint32_t i = 0; i < 64; ++i) {
             const uint32_t round = i / 16;
             uint32_t f;
@@ -88,10 +88,10 @@ class Context {
             b = b + rotl(a + f + K[i] + m[g], S[round][i % 4]);
             a = next;
         }
-        state_[0] += a;
-        state_[1] += b;
-        state_[2] += c;
-        state_[3] += d;
+        _state[0] += a;
+        _state[1] += b;
+        _state[2] += c;
+        _state[3] += d;
     }
 };
 

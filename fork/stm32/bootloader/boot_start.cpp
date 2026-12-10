@@ -2,6 +2,7 @@
 // copy to SRAM, so they may call nothing outside the .boot section and read nothing from SRAM. Every helper is always-inline,
 // and every value comes from a constexpr in gm_boot_outputs.h, so the compiler puts it in an immediate or the .boot literal
 // pool. After a change, check the disassembly (5.1): no load from 0x2000xxxx before the copy loop.
+#include "boot_hw.h"
 #include <gm_boot_outputs.h>
 #include <stdint.h>
 #include <stm32f4xx.h>
@@ -49,14 +50,9 @@ extern "C" __attribute__((section(".boot"), used)) void Reset_Handler() {
     outputsOff<GPIOC_BASE, out::mask(out::PORT_C), out::offHighMask(out::PORT_C)>();
 
     // 2. The watchdog, whether or not the reset left it running: prescaler 256, reload 1000, about 8 s (5.4 s with the
-    // fastest LSI, 15 s with the slowest). The same order as the HAL: start, unlock, set, wait for the update, reload.
-    IWDG->KR = 0xCCCCu;
-    IWDG->KR = 0x5555u;
-    IWDG->PR = 6u;
-    IWDG->RLR = 1000u;
-    for (uint32_t i = 0; (IWDG->SR & (IWDG_SR_PVU | IWDG_SR_RVU)) != 0u && i < 200000u; ++i) {
-    }
-    IWDG->KR = 0xAAAAu;
+    // fastest LSI, 15 s with the slowest). Started first, then set.
+    IWDG->KR = boot::IWDG_KEY_START;
+    boot::setWatchdog(6u, 1000u);
 
     // 3. Code, constants and data to SRAM, .bss to zero. Volatile stores, so the compiler cannot turn the loops into calls.
     // The linker script (bootloader.ld) places each pair of symbols in one region, but C++ sees separate objects.
