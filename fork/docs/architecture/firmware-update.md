@@ -38,7 +38,7 @@ bootloader.
 | The bootloader | `fork/stm32/bootloader/`: `boot_start.cpp` (the first instructions), `boot_main.cpp` (reset cause, slot checks, the start of a slot), `boot_update.cpp` (the update mode), `vectors.c`, `bootloader.ld` |
 | Pure logic shared by the bootloader, the slot builds and the host tests | `fork/stm32/lib/boot/src/` (library `stm32_boot`): `gm_slots_logic.h/.cpp` (layout, header, CRC, `decide()`), `gm_boot_receiver_logic.h` (the receive state machine), `gm_boot_link_logic.h/.cpp` (the bootloader's end of J1), `gm_slots_ota.h`, `gm_md5.h`, `gm_boot_outputs.h` |
 | The protocol, shared with the module | `fork/lib/gm_j1/src/UartOtaSlots.h/.cpp` (`INFO`, `ACTIVATE`, the reasons, the module's plan and follow-up), on top of upstream's `UartOta.h` |
-| The slot builds (application side) | `fork/stm32/lib/runtime/src/gm_slots.h/.cpp`, `src/controller/stm32_image_info.cpp`, `lib/NanoPbComm/src/uart/UartOtaReceiverStm32.cpp`, `GaggiMateController::slotConfirmReady()` and `slotEnterUpdate()` |
+| The slot builds (application side) | `fork/stm32/lib/runtime/src/gm_slots.h/.cpp`, `fork/stm32/app/stm32_image_info.cpp`, `fork/lib/gm_j1/src/UartOtaReceiverStm32.cpp`, `GmControllerHooks::slotConfirmReady()` and `enterUpdate()` |
 | The module | `fork/display/ControllerSlots.h/.cpp` (a display plugin), `fork/display/StartupModeHold.h`, `fork/lib/gm_update/src/UpdateClaim.h`; upstream's `UartOtaSender` sends |
 | Builds | `fork/platformio.ini` (`stm32-bootloader`, `controller-stm32-blackpill-a` and `-b`, `display-headless-n16r8`), `fork/scripts/build/` |
 
@@ -52,7 +52,7 @@ bootloader.
 | There are 20 backup registers (80 B). A system reset or a power reset does not clear them, and they are powered from VDD or VBAT. Whether VBAT has a battery on the owner's BlackPill is not known, so nothing that must survive switching the machine off is kept there. | VERIFIED: DS10314 section 3.17; UNVERIFIED: VBAT |
 | The F411's vector table has 102 entries (16 + interrupts 0 to 85, the last `SPI5_IRQn`). `VTOR` must be aligned to the number of entries rounded up to a power of two: 128 entries, 512 B. A 512 B header in front of the vector table keeps it aligned. | VERIFIED: PM0214 Rev 10 section 4.4.4, `startup_stm32f411xe.s`, `stm32f411xe.h`; DERIVED: 512 B |
 | The chip's ROM bootloader cannot be reached over J1 (F1, L-164). On the STM32F411 it listens on USART1 (PA10/PA9), on USART2 only on PD6/PD5, and on USB DFU; it is bootloader version V13.0. The 48-pin F411CE has no PD5 or PD6, and J1 is USART2 on PA3/PA2, so even a jump from the application into system memory lands in a bootloader the module cannot talk to; nor can the module drive BOOT0 or NRST. USB DFU (BOOT0 held at reset) and SWD over the ST-Link stay the recovery paths, and the update through the module needs a bootloader of the fork's own. | VERIFIED: AN2606 Rev 71, section 38, Tables 84 and 85 |
-| STM32duino's `IWatchdog.begin()` enables the LSI, writes the start key, then sets the prescaler and the reload value, so it takes over a watchdog that the bootloader already started. The controller calls it within milliseconds of `setup()`, through `gm_task_watchdog_start()` in `src/controller/main.cpp`. | VERIFIED: `IWatchdog.cpp`, `main.cpp`, `gm_task_watchdog.cpp` |
+| STM32duino's `IWatchdog.begin()` enables the LSI, writes the start key, then sets the prescaler and the reload value, so it takes over a watchdog that the bootloader already started. The controller calls it within milliseconds of `setup()`, through `gm_task_watchdog_start()` in `fork/stm32/app/main.cpp`. | VERIFIED: `IWatchdog.cpp`, `main.cpp`, `gm_task_watchdog.cpp` |
 | The STM32 core links an image to run at an offset with two board settings. `build.flash_offset` sets both `VECT_TAB_OFFSET` and the linker's `LD_FLASH_OFFSET`. `upload.maximum_size` sets `LD_MAX_SIZE`, and the flash length is `LD_MAX_SIZE` minus the offset. The compiled core's `SystemInit()` (`system_stm32f4xx.c`) writes `VTOR = FLASH_BASE | VECT_TAB_OFFSET` whether or not `USER_VECT_TAB_ADDRESS` is defined, so a slot image's vector table is in force from reset; the slot envs define the flag anyway (section 11.2), which only the CMSIS template would need. | VERIFIED: `framework-arduinoststm32/tools/platformio/platformio-build.py`, the variant's `ldscript.ld`, `system_stm32f4xx.c` |
 | The module has two app partitions of 6.25 MB each (`default_16MB.csv`). Its image, with the web UI and both controller builds inside, is about 3.4 MB (3,426,541 B on 2026-12-09), so it fits with room to spare. | VERIFIED: partition file, build sizes |
 
@@ -128,7 +128,7 @@ A slot's **sequence number** is that of its last matching activation pair, or el
 ### 4.3 The image info block
 
 The image info block is how the bootloader knows what it received. Every slot build carries an 80 B constant,
-`gm_image_info`, aligned to 16 B and defined in `src/controller/stm32_image_info.cpp` because it carries the build's version
+`gm_image_info`, aligned to 16 B and defined in `fork/stm32/app/stm32_image_info.cpp` because it carries the build's version
 stamp: two magic words (`"GMII"` and its complement), the block's version (1), the slot it was linked for, the highest
 header layout it writes (1), and the version string, 64 B. The bootloader and `gm_slot_header.py` find it by scanning the
 image at 16 B steps for the two magic words (`findImageInfo()`). At `END` the bootloader refuses an image that has no
@@ -236,7 +236,7 @@ The application confirms its own slot once, in the slot builds only (`GM_STM32_S
 `fork/stm32/lib/runtime/src/gm_slots.cpp` runs on the loop task after each pass and confirms when all of these hold:
 
 - at least 60 s have passed since boot;
-- `GaggiMateController::slotConfirmReady()` is true: J1 is connected, there is no error, a message from the module (a ping
+- `GmControllerHooks::slotConfirmReady()` is true: J1 is connected, there is no error, a message from the module (a ping
   or a control message, `lastModulePingTime`) came within the last 5 s, the pump power is 0 and the valve is closed. A
   reconnect alone does not count, since `lastModulePingTime` is not reset when the link comes up. The module pings only
   when the protocol versions match (F2), and with a mismatch it sends no control messages either, so a trial image cannot
@@ -271,8 +271,8 @@ at a time, the answer `[cmd | 0x80][status][value u32]`. The fork adds two comma
 | `ACTIVATE` (new) | `[0x06][slot][md5]` | as `BEGIN` | if that slot is valid, confirmed and not rejected, holds that MD5 and has an activation pair left: writes the next pair (one more than the highest sequence number), answers `OK` with that number, and resets |
 
 For the application, **idle** means pump power 0, the valve closed, no heater setpoint above 0 and no autotune running
-(`GaggiMateController::slotEnterUpdate()`). The module's Standby sends a heater setpoint of 0
-(`Controller::getTargetTemp()` returns 0 in Standby; VERIFIED in the code). When idle, `slotEnterUpdate()` calls
+(`GmControllerHooks::enterUpdate()`). The module's Standby sends a heater setpoint of 0
+(`Controller::getTargetTemp()` returns 0 in Standby; VERIFIED in the code). When idle, `enterUpdate()` calls
 `stopOutputs()`, and `gm_slots_enter_bootloader()` masks interrupts, so that nothing switches an output on again, writes
 BKP17R and resets. A malformed `BEGIN` or `ACTIVATE` gets `MALFORMED`; an unknown command gets no answer.
 `controller-stm32-blackpill`, which has no bootloader, keeps the receiver that refuses every update (`UartOtaRefusal.h`,
@@ -465,7 +465,7 @@ the standby timeout. So `Controller::onSystemInfo()` and
 `AutoWakeupPlugin::checkAutoWakeup()` (upstream's files) switch through `Controller::setAutomaticMode()`. It raises
 `controller:mode:automatic`, which the plugin takes over while its check runs (`ControllerSlots::holdMode()`). While the check runs, a mode other than Standby is held (`StartupModeHold.h`), and the
 machine stays in the Standby that `Controller::setup()` starts in: `updateControl()` sends heater setpoint 0, pump power 0
-and the valves closed, which is what `slotEnterUpdate()` takes as idle. Standby itself is never held: a startup mode of
+and the valves closed, which is what `enterUpdate()` takes as idle. Standby itself is never held: a startup mode of
 Standby is applied at once.
 
 `ControllerSlots::loop()`, called with the other plugins' from the Arduino loop, switches to the held mode when:

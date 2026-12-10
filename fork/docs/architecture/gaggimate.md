@@ -166,8 +166,8 @@ heater, pump and valve stay inert.
 The fork adds `GAGGIUINO_V3_STM32` to the same header, behind `#ifdef GAGGIUINO_V3`, with STM32duino pin names
 ([gaggiuino-v3-board.md](../hardware/gaggiuino-v3-board.md) has the pin map). The header stops the build with `#error`
 if `GAGGIUINO_V3` is set without `GM_PLATFORM_STM32`. The V3 board has no GaggiMate ID divider, so the V3 build skips
-autodetection: `detectBoard()` takes the fixed config once a hardware check passes (`verifyGaggiuinoV3Hardware()` in
-`GaggiuinoV3Check.cpp`), and restarts like the stock path when the check fails three times
+autodetection: `detectBoard()` takes the fixed config and logs it, with no check of the hardware
+([ADR 30](../adr/0030-remove-the-boot-time-hardware-check.md))
 ([ADR 8](../adr/0008-skip-board-detection-in-the-gaggiuino.md)).
 
 The guard keeps the stock `controller` image identical (AGENTS.md, hard rule 3). An unused namespace-scope

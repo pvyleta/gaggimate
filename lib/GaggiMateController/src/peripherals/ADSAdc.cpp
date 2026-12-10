@@ -1,10 +1,8 @@
 #include "ADSAdc.h"
 #include "Wire.h"
-#ifdef GM_PLATFORM_STM32
-#include <gm_task_watchdog.h> // STM32 port: this task marks itself alive for the task watchdog
-#ifdef GM_STM32_DIAG
+#include <GmTaskMarks.h>
+#if defined(GM_PLATFORM_STM32) && defined(GM_STM32_DIAG)
 #include <gm_diag.h> // counters for the bring-up diagnostics (faults-and-watchdog.md 8)
-#endif
 #endif
 
 ADSAdc::ADSAdc(uint8_t sda_pin, uint8_t scl_pin, AdcRates rates, SemaphoreHandle_t sharedBusMutex)
@@ -162,8 +160,8 @@ void ADSAdc::registerCallback(ads_callback_t callback) { _callback = callback; }
         sensor->loop();
 #ifdef GM_PLATFORM_STM32
         sensor->checkBus(before);
-        gm_task_alive(task_watchdog::TASK_ADC);
 #endif
+        GM_TASK_ALIVE(TASK_ADC);
     }
 }
 

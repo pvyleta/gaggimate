@@ -103,7 +103,7 @@ pull request description gives (image comparison, host tests, a bench result) wh
 ### Fail-safe
 
 Paths: `fork/stm32/lib/**/gm_failsafe.*`, `fork/stm32/lib/**/gm_boot_outputs.h`,
-`lib/GaggiMateController/src/GaggiuinoV3Outputs.h`
+`fork/stm32/lib/board/src/GaggiuinoV3Outputs.h`
 
 The fail-safe drives the heater, pump and valve outputs off in every fault path. Blocking:
 
@@ -116,7 +116,7 @@ Ask for the evidence that behaviour did not change: image comparison, host tests
 
 ### Task watchdog
 
-Paths: `fork/stm32/lib/**/gm_task_watchdog*`, `test/fork/test_task_watchdog/**`
+Paths: `fork/stm32/lib/**/gm_task_watchdog*`, `fork/lib/gm_hooks/src/GmTaskMarks.h`, `test/fork/test_task_watchdog/**`
 
 The task watchdog reloads the hardware watchdog only while the loop, heater, thermocouple, ADC and pump tasks have all
 marked themselves alive. Blocking: a longer timeout or margin; a task that is no longer watched; a reload that no
@@ -134,7 +134,9 @@ inside a control task.
 
 ### Link-loss stop and update gate
 
-Paths: `lib/GaggiMateController/src/GaggiMateController.{cpp,h}`, `src/controller/main.cpp`
+Paths: `lib/GaggiMateController/src/GaggiMateController.{cpp,h}`, `src/controller/main.cpp`, `fork/stm32/app/main.cpp`,
+`fork/stm32/app/gm_controller_hooks.cpp`, `fork/lib/gm_hooks/src/GmControllerHooks.h`,
+`fork/stm32/lib/runtime/src/LatchHold.h`
 
 This holds the stop on a lost link (no ping for 20 s), the thermal-runaway shutdown, the slot confirm and the idle gate
 before a firmware update. Blocking: a longer or removable ping timeout; a message that counts as a ping without proving
@@ -152,7 +154,7 @@ runs; a change to the frozen link format the module relies on; an unchecked leng
 ### Controller slots
 
 Paths: `fork/stm32/lib/**/gm_slots*`, `fork/stm32/lib/**/gm_boot_*`, `fork/stm32/lib/**/gm_md5.h`,
-`src/controller/stm32_image_info.cpp`, `fork/scripts/build/gm_slot_header.py`, `fork/scripts/build/stm32_slot_image.py`,
+`fork/stm32/app/stm32_image_info.cpp`, `fork/scripts/build/gm_slot_header.py`, `fork/scripts/build/stm32_slot_image.py`,
 `fork/display/ControllerSlots.{cpp,h}`, `fork/display/StartupModeHold.h`, `lib/NanoPbComm/src/uart/UartOtaSender.{cpp,h}`
 
 This is the two-slot update of the controller. Blocking: the running or last confirmed slot can be erased or marked
@@ -162,8 +164,8 @@ the machine is idle.
 
 ### Frozen link format
 
-Paths: `lib/NanoPbComm/src/uart/{UartOta.h,UartFraming.h,UartOtaReceiverStm32.cpp}`,
-`fork/lib/gm_j1/src/{UartOtaSlots.h,UartOtaSlots.cpp,UartOtaRefusal.h}`,
+Paths: `lib/NanoPbComm/src/uart/{UartOta.h,UartFraming.h}`,
+`fork/lib/gm_j1/src/{UartOtaSlots.h,UartOtaSlots.cpp,UartOtaRefusal.h,UartOtaReceiverStm32.cpp}`,
 `test/fork/test_frozen_link/**`
 
 The bootloader already on the board speaks this wire format and cannot be updated with the module. Blocking: any change

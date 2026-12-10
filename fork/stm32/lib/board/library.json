@@ -1,0 +1,5 @@
+{
+    "name": "stm32_board",
+    "version": "0.0.1",
+    "description": "The Gaggiuino PCB v3 with its STM32F411 BlackPill: the fixed board config and the four outputs"
+}

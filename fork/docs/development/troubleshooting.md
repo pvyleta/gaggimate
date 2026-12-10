@@ -116,7 +116,7 @@ redirected AppData folder and power settings that slow builds are in [environmen
 - **Symptom:** every ESP32 env fails on FreeRTOS headers.
 - **Cause:** the compat library in `fork/stm32/lib/compat/` carries its own `freertos/*.h`. In the root `lib/`, which
   every env searches, they would shadow ESP-IDF's.
-- **Fix:** keep the port's three libraries in `fork/stm32/lib/`, which only the STM32 envs add (`lib_extra_dirs`;
+- **Fix:** keep the port's four libraries in `fork/stm32/lib/`, which only the STM32 envs add (`lib_extra_dirs`;
   [stm32-port.md](../architecture/stm32-port.md) section 2.1).
 
 ### 3.3 A test-fault build left behind
@@ -306,9 +306,7 @@ SIGPIPE (cause DERIVED). Start it again; nothing in the firmware under test is a
 ### 6.2 No log on the BlackPill's USB-C port
 
 - **Symptom:** the controller's USB port (COM4 on the owner's PC) shows nothing.
-- **Cause:** the controller logs on it only while a host holds DTR. Each boot waits about 5 s, then runs the boot-time
-  hardware check (until [#238](https://github.com/pvyleta/gaggimate/issues/238) removes it,
-  [ADR 30](../adr/0030-remove-the-boot-time-hardware-check.md)); the `[boot]`
+- **Cause:** the controller logs on it only while a host holds DTR. Each boot waits about 5 s; the `[boot]`
   report, with the reset cause and the last stop, comes when the port opens.
 - **Fix:** read it with `fork/scripts/bench/stm32_log.py`, which holds DTR and reopens the port after every reset. With
   both boards built with `GM_REMOTE_LOG`, `fork/scripts/bench/remote_log.py` reads the same log over Wi-Fi with no cable

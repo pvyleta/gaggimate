@@ -1,4 +1,5 @@
 #include "GaggiMateServer.h"
+#include <GmUartPort.h>
 #include <cstdio>
 #include <cstring>
 #include <esp_log.h>
@@ -43,17 +44,7 @@ void GaggiMateServer::init(const String &deviceName, const String &hardware, con
                 _updateStartCb();
         });
         _uartOta->begin();
-#ifdef GM_PLATFORM_STM32
-        // STM32duino sizes the buffers at build time (SERIAL_RX_BUFFER_SIZE) and takes the pins before begin().
-        // STM32 core 3: HardwareSerial is ArduinoCore-API's abstract base, the pin setters are on the concrete Uart.
-        static_cast<Uart *>(_uartPort)->setRx(_uartRxPin);
-        static_cast<Uart *>(_uartPort)->setTx(_uartTxPin);
-        _uartPort->begin(_uartBaud, SERIAL_8N1);
-#else
-        _uartPort->setRxBufferSize(gm_uart::RX_BUFFER_SIZE);
-        _uartPort->setTxBufferSize(gm_uart::TX_BUFFER_SIZE);
-        _uartPort->begin(_uartBaud, SERIAL_8N1, _uartRxPin, _uartTxPin);
-#endif
+        gmUartBegin(_uartPort, _uartBaud, _uartRxPin, _uartTxPin, gm_uart::RX_BUFFER_SIZE, gm_uart::TX_BUFFER_SIZE);
         _uart->begin();
         ESP_LOGI("GaggiMateServer", "Display link on UART rx=%u tx=%u @ %u baud", _uartRxPin, _uartTxPin,
                  static_cast<unsigned>(_uartBaud));
@@ -64,12 +55,11 @@ void GaggiMateServer::init(const String &deviceName, const String &hardware, con
         ESP_LOGE("GaggiMateServer", "Failed to create pump task; comms will not run");
         return;
     }
-#ifndef GM_PLATFORM_STM32 // STM32duino has no RX callback: pumpTask polls every 15 ms instead
     if (_uart) {
         TaskHandle_t task = _taskHandle;
-        _uartPort->onReceive([task]() { xTaskNotifyGive(task); });
+        // Wakes the pump task on UART RX. The STM32 build has no such callback: its pump task polls every 15 ms.
+        GM_UART_ON_RECEIVE(_uartPort, [task]() { xTaskNotifyGive(task); });
     }
-#endif
 }
 
 // The wire keeps listening while BLE carries the session; once it is up, the radio link goes away and stops advertising.

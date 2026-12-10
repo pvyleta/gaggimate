@@ -1,0 +1,5 @@
+{
+    "name": "gm_hooks",
+    "version": "1.0.0",
+    "description": "Where the fork's code hooks into upstream's controller and link code. Every hook does nothing, or what upstream did, outside the STM32 build."
+}

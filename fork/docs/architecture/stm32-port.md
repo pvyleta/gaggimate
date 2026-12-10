@@ -49,14 +49,14 @@ are described in [firmware-update.md](firmware-update.md).
 | Persistent settings | RAM only (section 6.7). The controller stores one blob, and only for dual-boiler machines, so the V3 never writes it |
 | Add-on port, gear pump, LED controller, ToF | Probing compiled out (`GaggiMateController.cpp`, under `GM_PLATFORM_STM32`); SensorLib is not built. The drivers are never started |
 | HX711 scale | Compiles. Its read loop (a critical section of about 100 µs, 24 clocks) is unreviewed on this core. The owner has no scale, and boot detection disables it (L-140). Keep its pins: PB0, PB8, PB9 |
-| Status LEDs | `analogWrite()` in `PwmLight.h` in place of LEDC; the V3 config has no LED pins |
+| Status LEDs | `analogWrite()` behind the LEDC calls (`esp_compat.cpp`); the V3 config has no LED pins |
 | Logging | USB CDC on the BlackPill's USB-C (section 5), and over J1 to the module ([remote-log.md](remote-log.md)) |
 
 ## 2. How it is built
 
-### 2.1 Three libraries outside `lib/`
+### 2.1 Four libraries outside `lib/`
 
-The port's own code is three PlatformIO libraries in `fork/stm32/lib/`, which only the STM32 envs add
+The port's own code is four PlatformIO libraries in `fork/stm32/lib/`, which only the STM32 envs add
 (`lib_extra_dirs = fork/stm32/lib`):
 
 - `compat` (`stm32_compat`): the shims that let upstream's ESP-IDF and Arduino-ESP32 code build on the STM32duino core
@@ -64,27 +64,28 @@ The port's own code is three PlatformIO libraries in `fork/stm32/lib/`, which on
 - `runtime` (`stm32_runtime`): the controller's own code on the STM32 (section 2.3).
 - `boot` (`stm32_boot`): the pure slot, link and update logic that the bootloader, the slot builds and the host tests
   share ([firmware-update.md](firmware-update.md)).
+- `board` (`stm32_board`): the V3 board's fixed config and the list of its four outputs (section 2.5).
 
 They live outside `lib/` on purpose. PlatformIO's library finder offers every library in `lib/` to every env, and the
 shim's `freertos/*.h` would then shadow ESP-IDF's headers in every ESP32 env and break them. The controller env puts
-`fork/stm32/lib/compat/src`, `fork/stm32/lib/runtime/src` and the STM32duino FreeRTOS library's `src` on every library's
+`fork/stm32/lib/compat/src`, `fork/stm32/lib/runtime/src`, `fork/stm32/lib/board/src` and the STM32duino FreeRTOS library's `src` on every library's
 include path (`-I`), because upstream's libraries include the shims and the runtime's hooks, and a PlatformIO library
 otherwise sees only its own dependencies' headers.
 
 Files named `*_logic.h` (with their `*_logic.cpp`) are pure: no FreeRTOS and no Arduino. The host tests in
 `test/fork/test_*` compile them on the PC (`python -m platformio test -e native`).
 
-Outside the three libraries the port has `src/controller/main.cpp` (start-up, section 3.1),
-`src/controller/stm32_image_info.cpp` (a slot image's info block with the version stamp, slot builds only), the build
-script `fork/scripts/build/stm32_sources.py` (section 2.4), and the board's files and hooks in upstream's libraries
-(section 2.5).
+Outside the four libraries the port has the controller's main and the code behind its hooks in `fork/stm32/app/`, built
+in place of `src/controller/`: `main.cpp` (start-up, section 3.1), `gm_controller_hooks.cpp` (section 2.5) and
+`stm32_image_info.cpp` (a slot image's info block with the version stamp, slot builds only). It also has the build script
+`fork/scripts/build/stm32_sources.py` (section 2.4) and the hooks in upstream's libraries (section 2.5).
 
 ### 2.2 The compat shim (`fork/stm32/lib/compat/src/`)
 
 | File | Purpose |
 |---|---|
-| `esp_compat.h` | Force-included. `ESP_LOGE`, `ESP_LOGW`, `ESP_LOGI` call `gm_log()`; `ESP_LOGD` and `ESP_LOGV` compile to nothing, as in the ESP32 builds (`CORE_DEBUG_LEVEL=3`). `xTaskCreate` and `xTaskCreatePinnedToCore` take ESP-IDF's stack sizes in bytes and convert them to words (`configMINIMAL_STACK_SIZE` is redefined as 768 bytes), and enter each task in the diagnostics' list. `xTaskDelayUntil` for FreeRTOS before 10.4. `portMUX_TYPE` and `portENTER_CRITICAL(&mux)` map to the kernel's critical section (BASEPRI); the mux is only type-checked. An `int`-mode `attachInterrupt()`. `Wire1`, which the core does not declare, as a `GmTwoWire` with `begin(sda, scl, clockHz)`. `ESP.restart()` as `NVIC_SystemReset()`. `heap_caps_*` from the FreeRTOS heap figures; the "largest free block" is all the free heap, so the status dump's fragmentation reads 0 %. The `gm_log_burst_*` calls (section 5) |
-| `esp_compat.cpp` | The `ESP` and `Wire1` objects; a `yield()` that sleeps one tick (section 3.1); a `_write()` that discards stdout (section 5) |
+| `esp_compat.h` | Force-included. `ESP_LOGE`, `ESP_LOGW`, `ESP_LOGI` call `gm_log()`; `ESP_LOGD` and `ESP_LOGV` compile to nothing, as in the ESP32 builds (`CORE_DEBUG_LEVEL=3`). `xTaskCreate` and `xTaskCreatePinnedToCore` take ESP-IDF's stack sizes in bytes and convert them to words (`configMINIMAL_STACK_SIZE` is redefined as 768 bytes), and enter each task in the diagnostics' list. `xTaskDelayUntil` for FreeRTOS before 10.4. `portMUX_TYPE` and `portENTER_CRITICAL(&mux)` map to the kernel's critical section (BASEPRI); the mux is only type-checked. An `int`-mode `attachInterrupt()`. `Wire1`, which the core does not declare, as a `GmTwoWire` with `begin(sda, scl, clockHz)`. `Serial1`, the sources' default port for the display link, as `Serial2`. The LEDC calls over `analogWrite()`. `ESP.restart()` as `NVIC_SystemReset()`. `heap_caps_*` from the FreeRTOS heap figures; the "largest free block" is all the free heap, so the status dump's fragmentation reads 0 %. The `gm_log_burst_*` calls (section 5) |
+| `esp_compat.cpp` | The `ESP` and `Wire1` objects and the LEDC calls; a `yield()` that sleeps one tick (section 3.1); a `_write()` that discards stdout (section 5) |
 | `esp_log.h`, `freertos/FreeRTOS.h`, `freertos/queue.h`, `freertos/semphr.h`, `freertos/task.h` | Include `esp_compat.h`, so that upstream's include lines resolve |
 | `esp_timer.h`, `esp_timer.cpp`, `gm_esp_timer_logic.h` | `esp_timer_get_time()` as a 64-bit clock, and one-shot timers on a hardware timer plus a service task, task dispatch only (section 6.1); the slots' bookkeeping is host-tested (`test_esp_timer_logic`) |
 | `gm_mutex.h` | `gm::Mutex`, a FreeRTOS mutex that `std::lock_guard` takes (section 8) |
@@ -108,6 +109,9 @@ script `fork/scripts/build/stm32_sources.py` (section 2.4), and the board's file
 | `gm_zero_cross.h`, `.cpp`, `gm_zero_cross_logic.h` | The pump gate's zero-cross watchdog (section 4.5) |
 | `gm_i2c_recovery_logic.h`, `.cpp`, `gm_pressure_guard.h`, `.cpp`, `gm_pressure_guard_logic.h` | Freeing a stuck I2C bus and the stale-pressure guard (sections 4.5 and 6.2) |
 | `gm_slots.h`, `gm_slots.cpp` | The slot builds' side of an update: `INFO`, the trial's confirmation, the hand-over to the bootloader ([firmware-update.md](firmware-update.md)) |
+| `LatchHold.h` | The latch hold's decision (section 4.5); host test `test_heater_rise_guard` |
+| `HeaterRiseGuard.h` | The heater-rise check, built but off (section 4.5); same host test |
+| `ThermocoupleFilter.h` | The STM32 build's thermocouple filter step (section 6.5) |
 
 ### 2.4 Source selection: `stm32_sources.py`
 
@@ -116,7 +120,7 @@ A `pre:` script of the controller env (`fork/scripts/build/stm32_sources.py`) do
 1. It leaves out the translation units that have no use on the STM32 or do not compile there: NanoPbComm's BLE
    transports (`src/ble/*`), the display-side client (`GaggiMateClient.cpp`), the UART OTA sender, and the full UART OTA
    receiver (`UartOtaReceiver.cpp`), whose place `UartOtaReceiverStm32.cpp` takes (section 6.6).
-2. It force-includes `esp_compat.h` into the project's own C++ sources: `src/controller/`, every library under a `lib/`
+2. It force-includes `esp_compat.h` into the project's own C++ sources: `fork/stm32/app/`, every library under a `lib/`
    folder (upstream's and the port's) and the PSM library (section 6.4). Not into the Arduino core or other third-party
    libraries, and not into the `boot` library, which is pure and builds the same in the bootloader.
 3. It renames the STM32duino FreeRTOS library's `HardFault_Handler`, `BusFault_Handler` and `UsageFault_Handler`, so
@@ -128,32 +132,31 @@ The env also leaves out NimBLE-Arduino and SensorLib (`lib_ignore`).
 
 ### 2.5 The board's files and the hooks in upstream's code
 
-Files the fork added to upstream's libraries, all for the STM32 build:
+The fork's files for the STM32 controller:
 
 | File | Purpose |
 |---|---|
-| `lib/GaggiMateController/src/ControllerConfig.h` | `GAGGIUINO_V3_STM32`, under `GAGGIUINO_V3`: the V3 pin map as STM32duino pin names, which are the V3 net names ([gaggiuino-v3-board.md](../hardware/gaggiuino-v3-board.md)). `-DGAGGIUINO_V3` without `-DGM_PLATFORM_STM32` stops with an `#error` |
-| `GaggiuinoV3Outputs.h` | Heater (PA15), SSR2 (PA8), pump (PA1) and valve (PC13) with their on levels, as compile-time constants in flash: the one list that the config, `setup()` and the fail-safe use |
-| `GaggiuinoV3Check.h`, `.cpp`, `BoardCheck.h` | The boot-time hardware check (section 3.2); host test `test_board_check` |
-| `peripherals/ThermocoupleFilter.h` | The STM32 build's thermocouple filter step (section 6.5) |
-| `peripherals/HeaterRiseGuard.h` | The heater-rise check, built but off (section 4.5) |
-| `lib/NanoPbComm/src/uart/UartOtaReceiverStm32.cpp` | The controller's side of updates over J1 (section 6.6) |
+| `fork/stm32/lib/board/src/GaggiuinoV3Board.h` | `GAGGIUINO_V3_STM32`: the V3 pin map as STM32duino pin names, which are the V3 net names ([gaggiuino-v3-board.md](../hardware/gaggiuino-v3-board.md)). Upstream's `ControllerConfig.h` includes it under `GAGGIUINO_V3`; without `-DGM_PLATFORM_STM32` it stops with an `#error` |
+| `fork/stm32/lib/board/src/GaggiuinoV3Outputs.h` | Heater (PA15), SSR2 (PA8), pump (PA1) and valve (PC13) with their on levels, as compile-time constants in flash: the one list that the config, `setup()` and the fail-safe use |
+| `fork/stm32/app/main.cpp` | The STM32 start-up (section 3.1). It stands in for upstream's `src/controller/main.cpp`, so an addition there has to be carried over |
+| `fork/lib/gm_hooks/src/GmControllerHooks.h`, `fork/stm32/app/gm_controller_hooks.cpp` | What the fork adds around `GaggiMateController`, which names `GmControllerHooks` its friend: `setupDone()` (section 4.3); `loopPass()`, with the remote console, the latch hold, `checkPressureReading()` and `zeroCrossShutdown()` (section 4.5) and the slot confirmation; `enterUpdate()` |
+| `fork/lib/gm_hooks/src/GmTaskMarks.h` | The task watchdog marks of upstream's task loops, nothing outside the STM32 build |
+| `fork/lib/gm_hooks/src/GmUartPort.h` | The two steps of the J1 port's set-up that the two cores do differently |
+| `fork/lib/gm_j1/src/UartOtaReceiverStm32.cpp` | The controller's side of updates over J1 (section 6.6) |
 
-The J1 formats both boards share are in the fork's library `fork/lib/gm_j1/src/`: `UartOtaRefusal.h` and
-`UartOtaSlots.h/.cpp` (section 6.6), and `UartLog.h` ([remote-log.md](remote-log.md)).
+The J1 formats both boards share are in `fork/lib/gm_j1/src/` too: `UartOtaRefusal.h` and `UartOtaSlots.h/.cpp`
+(section 6.6), and `UartLog.h` ([remote-log.md](remote-log.md)).
 
-Guarded edits in upstream's files, behind `GM_PLATFORM_STM32`, `GM_NO_BLE`, `GAGGIUINO_V3` or a feature flag:
+Edits in upstream's files:
 
 | File | Change |
 |---|---|
-| `GaggiMateController.cpp`, `.h` | Fixed board config with the hardware check in `detectBoard()`; add-on probing compiled out; `Serial2` for the J1 UART; the `S` dump sent in pieces (section 5); `watchSwitchTasks()` (section 4.3); `checkPressureReading()` and `zeroCrossShutdown()` (section 4.5); the slot confirmation and the update hand-over (`GM_STM32_SLOTS`); the remote log and console (`GM_REMOTE_LOG`); the heater-rise latch (`GM_HEATER_RISE_GUARD`) |
-| `GaggiMateServer.cpp`, `.h` | The stand-in BLE transport (`GM_NO_BLE`); STM32duino serial setup (`Uart::setRx()` and `setTx()` before `begin()`, buffer sizes fixed at build time); no `onReceive` callback, so the server's pump task polls every 15 ms; a hook for the remote log |
+| `GaggiMateController.cpp`, `.h` | The fixed board config in `detectBoard()`; add-on probing compiled out; the calls to `GmControllerHooks` after the J1 UART's set-up, on each message from the module and around the `S` dump; `friend class GmControllerHooks` |
+| `GaggiMateServer.cpp`, `.h` | The stand-in BLE transport (`GM_NO_BLE`); the serial set-up and the receive callback through `GmUartPort.h` (the STM32 has no callback, so the server's pump task polls every 15 ms); a hook for the remote log |
 | `Heater.cpp`, `Max31855Thermocouple.cpp`, `ADSAdc.cpp`, `DimmedPump.cpp`, `DigitalInput.h`, `.cpp` | Each task marks itself alive for the task watchdog (section 4.3) |
 | `Max31855Thermocouple.h`, `.cpp` | The filter starts from the first valid sample (section 6.5) |
 | `ADSAdc.h`, `.cpp`, `PressureSensor.h`, `.cpp`, `DimmedPump.h`, `.cpp` | The I2C recovery and the stale-pressure guard (sections 4.5 and 6.2); `DimmedPump` holds a `zero_cross::WatchedPsm` (section 6.4); `ADSAdc` counts for the diagnostics (`GM_STM32_DIAG`) and has the ADS1015 option (`GM_ADC_ADS1015`, [ADR 7](../adr/0007-patch-adsadc-for-the-ads1015-behind.md)) |
-| `PwmLight.h` | `analogWrite()` in place of LEDC |
 | `ADSAdc.h`, `HardwareScale.h`, `Max31855Thermocouple.h`, `NtcThermistor.h` | `[[noreturn]]` on the first declaration of a task function that is defined `[[noreturn]]`. Unguarded: GCC 12 needs it, and it is valid on the ESP toolchain too |
-| `src/controller/main.cpp` | The STM32 start-up (section 3.1) |
 
 **The stock binary stays identical.** The stock `controller` image must stay byte-identical to the pull request's base
 (AGENTS.md, hard rule 3; CI compares the images, and `fork/scripts/ci/compare_images.sh` does it locally). A guarded
@@ -189,7 +192,7 @@ holding a `std::string` is constructed at boot even when unused.
 ### 3.1 Start-up
 
 STM32duino does not run `loop()` as a task, and on Cortex-M a kernel critical section entered before the scheduler runs
-leaves interrupts masked for good. So `setup()` in `src/controller/main.cpp` does only this, in order:
+leaves interrupts masked for good. So `setup()` in `fork/stm32/app/main.cpp` does only this, in order:
 
 1. Drives heater, SSR2, pump and valve to their off level and makes them outputs (section 4.1).
 2. `gm_postmortem_boot()`: takes and clears the reset flags and the last stop's record before anything can stop again.
@@ -200,9 +203,10 @@ leaves interrupts masked for good. So `setup()` in `src/controller/main.cpp` doe
 7. `gm_postmortem_start()` and, with `GM_STM32_DIAG`, `gm_diag_start()`: two tasks at idle priority.
 8. `vTaskStartScheduler()`.
 
-The loop task runs `controller.setup()`, then `controller.watchSwitchTasks()`, then for ever: `controller.loop()`, the
-heater-rise latch (`checkHeaterRise()`, with `GM_HEATER_RISE_GUARD`), `checkPressureReading()`, its own task watchdog
-mark, `zeroCrossShutdown()` if the zero-cross watchdog has a fault, `gm_slots_poll()` in slot builds, and
+The loop task runs `controller.setup()`, then `GmControllerHooks::setupDone()`, then for ever: `controller.loop()` and
+`GmControllerHooks::loopPass()`. A pass handles the remote console's commands, then the latch hold (`holdLatch()` and
+`checkHeaterRise()`, with `GM_HEATER_RISE_GUARD`), `checkPressureReading()`, the loop task's watchdog mark,
+`zeroCrossShutdown()` if the zero-cross watchdog has a fault, `gm_slots_poll()` in slot builds, and
 `gm_log_burst_send()`. Arduino's `loop()` is never reached.
 
 STM32duino's `delay()` loops on an empty weak `yield()`, so inside a task it would burn the CPU for the whole wait. The
@@ -210,14 +214,12 @@ controller waits 250 ms per loop pass in `delay()`. `esp_compat.cpp` therefore o
 when it is called from a task with the scheduler running, which makes `delay()` a sleeping wait, as on Arduino-ESP32.
 From an interrupt or before the scheduler runs it stays a no-op.
 
-### 3.2 Board selection and the hardware check
+### 3.2 Board selection
 
-The V3 has no GaggiMate ID divider, so `detectBoard()` takes `GAGGIUINO_V3_STM32` directly and checks the hardware
-instead of reading an ID ([ADR 8](../adr/0008-skip-board-detection-in-the-gaggiuino.md)). `verifyGaggiuinoV3Hardware()`
-looks for a MAX31855 on the software-SPI pins with a well-formed and steady cold-junction reading, and for the ADS1x15
-this build was compiled for on I2C1, told apart from the other chip by how long a conversion takes at the slowest data
-rate. It only reads, and no output pin is configured yet. It tries three times, 500 ms apart; if every try fails, it
-logs, waits 5 s and restarts the chip. On the owner's board it identified an ADS1015 (BENCH, L-155).
+The V3 has no GaggiMate ID divider, so `detectBoard()` takes `GAGGIUINO_V3_STM32` directly and logs it
+([ADR 8](../adr/0008-skip-board-detection-in-the-gaggiuino.md)). Nothing checks the hardware first
+([ADR 30](../adr/0030-remove-the-boot-time-hardware-check.md)): a dead sensor or ADC is caught by the run-time stops
+(section 4).
 
 ### 3.3 Clocks
 
@@ -327,7 +329,7 @@ MAX31855's own fault bits on this board, and the stop on mains.
   reports 0 bar, and a pump with a pressure or flow target is held off without updating the pressure controller; power
   commands run on. Stale for over 1 s while the pump regulates on pressure: every output stops and error 66
   (`ERROR_CODE_PRESSURE_SENSOR`, fork-only) goes to the module, which ends the process. One second of samples without a
-  gap clears it. `gm_pressure_guard_logic.h`, `gm_pressure_guard.cpp`, `GaggiMateController::checkPressureReading()`;
+  gap clears it. `gm_pressure_guard_logic.h`, `gm_pressure_guard.cpp`, `GmControllerHooks::checkPressureReading()`;
   host test `test_pressure_guard`, BlackPill sim `pressure.robot`. The I2C recovery that goes with it is in section 6.2.
 - **The pump gate's zero-cross watchdog** (T-71, every STM32 build). PSM switches the triac's gate low only at the next
   zero-cross edge, which may never come. So each edge restarts a watchdog, and the FreeRTOS tick hook drives PA1 low
@@ -338,7 +340,7 @@ MAX31855's own fault bits on this board, and the stop on mains.
   [ADR 26](../adr/0026-the-heater-rise-check-is-off.md)). With `GM_HEATER_RISE_TRIP` it would stop a heater that runs at
   90 % or more, with no water drawn, while the boiler's reading below 95 C does not rise 3 C within 30 s. No env sets
   that flag. `GM_HEATER_RISE_GUARD`, which the env sets, builds only the latch hold: while a temperature shutdown or the
-  zero-cross fault is latched, `holdRunawayLatch()` stops again any output that a racing command switched back on. Do
+  zero-cross fault is latched, `holdLatch()` stops again any output that a racing command switched back on. Do
   not turn the check on or remove its flag without the owner. Detail in
   [faults-and-watchdog.md](faults-and-watchdog.md).
 
@@ -587,5 +589,5 @@ writing `.pio/build/controller-stm32-blackpill/firmware.bin` at `0x08000000`. Bo
 | ToF, LED controller | None fitted | Add-ons on the 4-pin peripheral port | Port disabled in the V3 config, probing compiled out (L-140) |
 | Switches | PC14, PC15, dry contacts | `INPUT_PULLUP` inputs (L-123) | Pin names only |
 | Pressure transducer | 0 to 12 bar (1.2 MPa), 0.5 to 4.5 V ([#196](https://github.com/pvyleta/gaggimate/issues/196)) | 0 to 16 bar by default | A setting, 12 bar on the owner's machine (L-124) |
-| Board detect | None | Divider on GPIO11 / GPIO40 | Skipped, with a hardware check instead ([ADR 8](../adr/0008-skip-board-detection-in-the-gaggiuino.md), section 3.2) |
+| Board detect | None | Divider on GPIO11 / GPIO40 | Skipped: a fixed config ([ADR 8](../adr/0008-skip-board-detection-in-the-gaggiuino.md), section 3.2) |
 | Updates | Gaggiuino, flashed over USB | Web flasher, and OTA from upstream's releases in the web UI | The module updates over Wi-Fi from the fork's releases, or a test build by its tag ([ADR 17](../adr/0017-the-module-updates-over-wi-fi.md), [releasing.md](../runbooks/releasing.md)); it brings the BlackPill to the slot builds it carries, over J1 ([firmware-update.md](firmware-update.md)). The ST-Link, USB DFU and the module's own USB stay for recovery |

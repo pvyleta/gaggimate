@@ -22,7 +22,7 @@ namespace task_watchdog {
 // steam switches that every config has); a config without one of these tasks would never mark that slot and would stop
 // after start-up. New tasks go before TASK_COUNT, so that a record's task number keeps its meaning.
 enum Task : uint8_t {
-    TASK_LOOP = 0,     // controllerTask in src/controller/main.cpp: GaggiMateController::loop(), with the 20 s link-loss stop
+    TASK_LOOP = 0,     // controllerTask in fork/stm32/app/main.cpp: GaggiMateController::loop(), with the 20 s link-loss stop
     TASK_HEATER,       // Heater::loopTask: heater PID and the heater pin
     TASK_THERMOCOUPLE, // Max31855Thermocouple::monitorTask: boiler temperature and the thermal-runaway check
     TASK_ADC,          // ADSAdc::loopTask: the pressure readings
@@ -56,8 +56,8 @@ inline constexpr uint32_t TIMEOUT_MS[TASK_COUNT] = {
 inline constexpr uint32_t LONGEST_PASS_MS[TASK_COUNT] = {250, 1000, 250, 1000, 17, 100, 100};
 
 // From the supervisor's first check to the loop task's first mark: the whole of controller.setup() and one loop pass. That
-// is the 5 s boot delay, the hardware check (under 1 s; when it fails, about 8 s more and then a restart), up to 1.2 s
-// waiting for an HX711 that is not fitted, 1 s of zero-cross counting and a 250 ms pass: about 8 s on a good board.
+// is the 5 s boot delay, up to 1.2 s waiting for an HX711 that is not fitted, 1 s of zero-cross counting and a 250 ms pass:
+// about 8 s on a good board.
 inline constexpr uint32_t STARTUP_BUDGET_MS = 15000;
 
 // How often the supervisor checks and reloads the hardware watchdog.

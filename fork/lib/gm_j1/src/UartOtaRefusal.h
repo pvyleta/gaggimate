@@ -3,18 +3,18 @@
 
 #include <uart/UartOta.h>
 
-// STM32 build only (UartOtaReceiver.cpp, GM_PLATFORM_STM32): a controller that cannot take firmware. The F411 has one flash
-// bank, and the env without slots has no bootloader, so the Update stand-in (fork/stm32/lib/compat/src/Update.h) refuses
-// every update. These are the answers the full UartOtaReceiver gives in that case, request by request, minus its worker task,
-// queue and state: the display's UartOtaSender sees the same status and value and ends the update cleanly ("Controller refused
-// the update") instead of waiting for an answer that never comes. Pure: test/fork/test_uart_ota_refusal tests it on the PC.
+// STM32 build only (UartOtaReceiverStm32.cpp): a controller that cannot take firmware. The F411 has one flash bank, and the
+// env without slots has no bootloader, so it refuses every update. These are the answers the full UartOtaReceiver gives in that
+// case, request by request, minus its worker task, queue and state: the display's UartOtaSender sees the same status and value
+// and ends the update cleanly ("Controller refused the update") instead of waiting for an answer that never comes. Pure:
+// test/fork/test_uart_ota_refusal tests it on the PC.
 namespace gm_uart_ota {
 
-// Update.getError() of the stand-in; the value field of a BEGIN_FAILED answer.
+// The value field of a BEGIN_FAILED answer, where the full receiver puts Update.getError().
 constexpr uint32_t REFUSED_UPDATE_ERROR = 1;
 
 // Write the answer to `request` into `out` (RESPONSE_LEN bytes) and return its length, or 0 if the receiver stayed silent:
-//   BEGIN, long enough   -> BEGIN_FAILED, value REFUSED_UPDATE_ERROR (Update.begin() failed, whatever the size)
+//   BEGIN, long enough   -> BEGIN_FAILED, value REFUSED_UPDATE_ERROR (as when Update.begin() fails, whatever the size)
 //   BEGIN, too short     -> MALFORMED, value 0
 //   DATA, END            -> BAD_STATE, value 0 (no update is running, nothing has been written)
 //   ABORT                -> OK, value 0

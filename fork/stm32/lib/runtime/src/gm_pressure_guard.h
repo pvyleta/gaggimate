@@ -24,7 +24,7 @@ void gm_pressure_sample();
 // No pressure sample for more than pressure_guard::STALE_MS (any task).
 bool gm_pressure_stale();
 
-// GaggiMateController::checkPressureReading() asks this on every pass of the loop task: pressure_guard::decide() on the
+// GmControllerHooks::checkPressureReading() asks this on every pass of the loop task: pressure_guard::decide() on the
 // samples so far. regulating: the pump has a pressure or flow target; raised: the controller's error is the pressure sensor
 // error. The caller acts on the answer and logs it.
 pressure_guard::Action gm_pressure_decide(bool regulating, bool raised);

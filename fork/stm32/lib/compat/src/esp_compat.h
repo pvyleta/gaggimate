@@ -34,7 +34,8 @@ void gm_log(char level, const char *tag, const char *fmt, ...) __attribute__((fo
 // calling task's gm_log lines go to a 2 KB backlog (gm_usb_log.cpp); the task then calls gm_log_burst_send() once per pass,
 // which queues as many whole lines as the USB transmit queue has room for and never waits. Until the backlog is empty, the
 // task's other lines queue behind it, so the order holds. One task at a time; another task's begin is ignored and its lines go
-// out directly. Used by the `S` status dump (GaggiMateController::handleSerialCommand), sent by the loop task (main.cpp).
+// out directly. Used by the `S` status dump (GaggiMateController::handleSerialCommand), sent by the loop task
+// (GmControllerHooks::loopPass()).
 void gm_log_burst_begin();
 void gm_log_burst_end();
 void gm_log_burst_send();
@@ -157,6 +158,18 @@ class GmTwoWire : public TwoWire {
 };
 extern GmTwoWire Wire1;
 #endif
+
+// ---- UART ---------------------------------------------------------------------------------------------------------
+// The sources' default port for the display link is Serial1 (GaggiMateServer::enableUart()). On this board J1 is USART2
+// (PA2/PA3), and Serial is the USB port.
+#define Serial1 Serial2
+
+// ---- LEDC ---------------------------------------------------------------------------------------------------------
+// Arduino-ESP32's PWM channels, as PwmLight uses them. analogWrite() runs the pin's timer channel instead, 8 bit by default,
+// at the core's frequency; the frequency and resolution asked for are not used.
+void ledcSetup(uint8_t channel, uint32_t frequency, uint8_t resolution);
+void ledcAttachPin(uint8_t pin, uint8_t channel);
+void ledcWrite(uint8_t channel, uint32_t duty);
 
 // ---- ESP / heap ---------------------------------------------------------------------------------------------------
 class GmEsp {

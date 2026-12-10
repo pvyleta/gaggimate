@@ -31,11 +31,7 @@ void DigitalInput::loopTask(void *arg) {
     auto *input = static_cast<DigitalInput *>(arg);
     while (true) {
         input->loop();
-#ifdef GM_PLATFORM_STM32
-        const uint8_t watched = input->_watchdogTask.load();
-        if (watched != task_watchdog::TASK_COUNT)
-            gm_task_alive(static_cast<task_watchdog::Task>(watched));
-#endif
+        input->markWatched();
         vTaskDelay(INPUT_CHECK_INTERVAL_MS / portTICK_PERIOD_MS);
     }
 }

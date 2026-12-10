@@ -10,14 +10,9 @@ class PwmLight {
   public:
     PwmLight(uint8_t pin, uint8_t channel) : pin(pin), channel(channel) {}
     void setup() {
-#ifdef GM_PLATFORM_STM32
-        pinMode(pin, OUTPUT); // analogWrite() runs the pin's timer channel, 8 bit by default
-        analogWrite(pin, 0);
-#else
         ledcSetup(channel, 5000, 8);
         ledcWrite(channel, 0);
         ledcAttachPin(pin, channel);
-#endif
     }
     void set(LedEffect effect, uint8_t brightness, uint8_t minimum, uint16_t cycleTimeMs) {
         minimum = std::min(minimum, brightness);
@@ -52,11 +47,7 @@ class PwmLight {
             duty = phase < 600 && (phase / 100) % 2 == 0 ? brightness : 0;
         }
         if (duty != lastDuty) {
-#ifdef GM_PLATFORM_STM32
-            analogWrite(pin, duty);
-#else
             ledcWrite(channel, duty);
-#endif
             lastDuty = duty;
         }
     }

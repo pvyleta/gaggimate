@@ -1,6 +1,6 @@
 #pragma once
 // STM32 port: the single stop that every fault path ends in. Implemented in gm_failsafe.cpp, which owns
-// the list of outputs (GAGGIUINO_V3_OUTPUTS in lib/GaggiMateController/src/GaggiuinoV3Outputs.h). Declared here, in plain C,
+// the list of outputs (GAGGIUINO_V3_OUTPUTS in fork/stm32/lib/board/src/GaggiuinoV3Outputs.h). Declared here, in plain C,
 // because the core's Error_Handler (hal_conf_extra.h) and FreeRTOS's configASSERT (STM32FreeRTOSConfig.h) are compiled in C
 // translation units that cannot see the controller's headers.
 //

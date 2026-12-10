@@ -9,16 +9,15 @@ them.
 
 | Folder | What it holds |
 |---|---|
-| [`stm32/lib/`](stm32/lib/) | The STM32 port as three PlatformIO libraries: `compat` (stand-ins for the ESP-IDF and Arduino-ESP32 APIs), `runtime` (fail-safe, task watchdog, fault traps, post-mortem, diagnostics, logs, slots) and `boot` (the slot and update logic the controller shares with the bootloader and the host tests) |
+| [`stm32/app/`](stm32/app/) | The STM32 controller's main and the code behind its hooks, built in place of `src/controller/` |
+| [`stm32/lib/`](stm32/lib/) | The STM32 port as four PlatformIO libraries: `board` (the V3 board's config and outputs), `compat` (stand-ins for the ESP-IDF and Arduino-ESP32 APIs), `runtime` (fail-safe, task watchdog, fault traps, post-mortem, diagnostics, logs, slots) and `boot` (the slot and update logic the controller shares with the bootloader and the host tests) |
 | [`stm32/bootloader/`](stm32/bootloader/) | The BlackPill's bootloader: trial boot, revert, and updates over J1. A program of its own, built as a library so that it can live here |
 | [`display/`](display/) | The module's display plugins: the controller's log over Wi-Fi and the controller update at start |
-| [`lib/`](lib/) | Libraries for both boards: `gm_j1` (the fork's J1 formats) and `gm_update` (which releases may be installed) |
+| [`lib/`](lib/) | Libraries for both boards: `gm_hooks` (the hooks in upstream's controller code), `gm_j1` (the fork's J1 formats) and `gm_update` (which releases may be installed) |
 | [`platformio.ini`](platformio.ini) | The fork's envs, read by the project's `platformio.ini` through `extra_configs` |
 | [`sim-stm32/`](sim-stm32/README.md) | The BlackPill in Renode, with the machine around it, and its Robot tests |
 | [`scripts/`](scripts/) | `bench/` (the live machine over Wi-Fi), `build/` (PlatformIO hooks and images), `ci/`, `dev/` (checkout set-up, reviews), `release/`, and `sim.sh` with `sim_tests/` (both simulators) |
 | [`docs/`](docs/) | The fork's documentation; start at [its README](docs/README.md) |
 
-The fork's native test suites are in `test/fork/`, because PlatformIO reads tests from one folder, and the slot builds'
-image info block is `src/controller/stm32_image_info.cpp`, because it is part of the controller program, which PlatformIO
-builds from `src/` only. `AGENTS.md`, `CLAUDE.md` and `.github/` stay in the root, where the tools look for them. Work is
+The fork's native test suites are in `test/fork/`, because PlatformIO reads tests from one folder. `AGENTS.md`, `CLAUDE.md` and `.github/` stay in the root, where the tools look for them. Work is
 tracked in [GitHub Issues](https://github.com/pvyleta/gaggimate/issues).

@@ -1,4 +1,4 @@
-// Unit tests: the heater runaway check (lib/GaggiMateController/src/peripherals/HeaterRiseGuard.h; T-77, and
+// Unit tests: the heater runaway check (fork/stm32/lib/runtime/src/HeaterRiseGuard.h; T-77, and
 // faults-and-watchdog.md 7). While the heater runs hard with no water drawn and the reading below boiling, the reading must
 // rise 3 C within 30 s, or the heater stops. The first half drives the decision with hand-made samples. The second half runs
 // it against a model of the machine's boiler in normal use (heat-up, shots, hot water, steam, autotune, setpoint steps), where
@@ -10,8 +10,9 @@
 #include <cmath>
 #include <cstdint>
 
-#include "../../../lib/GaggiMateController/src/peripherals/HeaterRiseGuard.h"
-#include "../../../lib/GaggiMateController/src/peripherals/ThermocoupleFilter.h"
+#include <HeaterRiseGuard.h>
+#include <LatchHold.h>
+#include <ThermocoupleFilter.h>
 
 using heater_rise_guard::Guard;
 using heater_rise_guard::kCeilingC;
@@ -200,8 +201,8 @@ void test_a_long_gap_with_a_rise_does_not_trip() {
 // ---- The latch after a trip ----
 
 void test_an_output_back_on_while_latched_is_stopped_again() {
-    using heater_rise_guard::Outputs;
-    using heater_rise_guard::outputsBackOnWhileLatched;
+    using latch_hold::Outputs;
+    using latch_hold::outputsBackOnWhileLatched;
     TEST_ASSERT_TRUE(outputsBackOnWhileLatched(true, Outputs{true, false})); // a setpoint or an autotune came back
     TEST_ASSERT_TRUE(outputsBackOnWhileLatched(true, Outputs{false, true})); // the pump or a valve came back
     TEST_ASSERT_TRUE(outputsBackOnWhileLatched(true, Outputs{true, true}));
@@ -220,7 +221,7 @@ void test_a_setpoint_that_lands_after_the_trip_is_undone_at_the_next_loop_pass()
             latched = true;
         }
         void loopPass() {
-            if (heater_rise_guard::outputsBackOnWhileLatched(latched, heater_rise_guard::Outputs{setpoint > 0.0f, false}))
+            if (latch_hold::outputsBackOnWhileLatched(latched, latch_hold::Outputs{setpoint > 0.0f, false}))
                 setpoint = 0.0f; // stopOutputs()
         }
     } c;

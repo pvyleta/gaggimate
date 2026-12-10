@@ -1,12 +1,9 @@
 #include "GaggiMateController.h"
-#include "GaggiuinoV3Check.h"
 #include "MachineHardwareSettings.h"
 #include "utilities.h"
 #include <Arduino.h>
 #include <ExtensionIOXL9555.hpp>
-#if defined(GM_PLATFORM_STM32) && defined(GM_REMOTE_LOG)
-#include <gm_remote_log.h>
-#endif
+#include <GmControllerHooks.h>
 #include <Preferences.h>
 #include <peripherals/DimmedPump.h>
 #include <peripherals/SimplePump.h>
@@ -183,14 +180,8 @@ void GaggiMateController::setup() {
     }
 
     // A display plugged onto the board talks over the ext header: ext4 = our RX, ext5 = our TX.
-#ifdef GM_PLATFORM_STM32
-    _comms.enableUart(_config.ext4Pin, _config.ext5Pin, Serial2); // USART2 is PA3/PA2 on the BlackPill; Serial is the USB port
-#ifdef GM_REMOTE_LOG
-    gm_remote_log_attach(_comms); // log and serial commands share the J1 wire, for the module's Wi-Fi
-#endif
-#else
     _comms.enableUart(_config.ext4Pin, _config.ext5Pin);
-#endif
+    GmControllerHooks::uartEnabled(_comms);
     // Flash writes stall the control loops, so a UART update starts from all outputs off.
     _comms.onUpdateStart([this]() { stopOutputs(); });
     // Steam switch held at power-on opens the BLE pairing window; read it here since steamBtn->setup() runs later.
@@ -470,12 +461,6 @@ void GaggiMateController::loop() {
             handleSerialCommand(c);
         }
     }
-#if defined(GM_PLATFORM_STM32) && defined(GM_REMOTE_LOG)
-    // Commands sent from the module's Wi-Fi console arrive over J1 and are handled as if typed on USB.
-    char remote;
-    while (gm_remote_console_read(remote))
-        handleSerialCommand(remote);
-#endif
 }
 
 // Reed switch closed (state true) means water present, so report a full-tank distance.
@@ -488,23 +473,9 @@ void GaggiMateController::registerBoardConfig(ControllerConfig config) { configs
 
 void GaggiMateController::detectBoard() {
 #ifdef GAGGIUINO_V3
-    // Fixed hardware: the Gaggiuino PCB v3 has no GaggiMate ID divider, so the ID pins are not used. Instead of reading an
-    // ID, confirm that the peripherals this config expects answer on their pins (GaggiuinoV3Check.cpp). No output pin is
-    // configured yet, so a failed check leaves heater, pump and valve inert,
-    // the same as the stock detection failure below.
+    // Fixed hardware: the Gaggiuino PCB v3 has no GaggiMate ID divider, so the ID pins are not used (ADR 8, ADR 30).
     _config = GAGGIUINO_V3_CONFIG;
-    constexpr int MAX_CHECK_RETRIES = 3;
-    for (int attempt = 0; attempt < MAX_CHECK_RETRIES; attempt++) {
-        if (verifyGaggiuinoV3Hardware(_config)) {
-            ESP_LOGI(LOG_TAG, "Using Board: %s (hardware verified)", _config.name.c_str());
-            return;
-        }
-        ESP_LOGW(LOG_TAG, "Hardware check failed on attempt %d/%d, retrying...", attempt + 1, MAX_CHECK_RETRIES);
-        delay(500);
-    }
-    ESP_LOGE(LOG_TAG, "The hardware does not match %s. Restarting...", _config.name.c_str());
-    delay(5000);
-    ESP.restart();
+    ESP_LOGI(LOG_TAG, "Using Board: %s (fixed configuration)", _config.name.c_str());
 #else
     constexpr int MAX_DETECT_RETRIES = 3;
     pinMode(DETECT_EN_PIN, OUTPUT);
@@ -579,22 +550,10 @@ void GaggiMateController::handlePing() {
     }
     lastPingTime = millis();
     ESP_LOGV(LOG_TAG, "Ping received, system is alive");
-#ifdef GM_STM32_SLOTS
-    lastModulePingTime.store(lastPingTime, std::memory_order_relaxed);
-#endif
+    GmControllerHooks::modulePing(lastPingTime);
 }
 
 void GaggiMateController::clearRetainedOutputDemands() { steamRequestedSetpoint = 0.0f; }
-
-#ifdef GM_STM32_SLOTS
-bool GaggiMateController::slotConfirmReady(unsigned long now) const {
-    constexpr unsigned long PING_FRESH_MS = 5000; // the module pings every 2 s while the protocol versions match
-    const unsigned long ping = lastModulePingTime.load(std::memory_order_relaxed); // a reconnect sets lastPingTime too
-    const float pumpPower = pump != nullptr && pump->getPumpPowerPtr() != nullptr ? *pump->getPumpPowerPtr() : 0.0f;
-    return _comms.isConnected() && errorState == ERROR_CODE_NONE && ping != 0 && ping <= now && now - ping <= PING_FRESH_MS &&
-           pumpPower <= 0.0f && (valve == nullptr || !valve->getState());
-}
-#endif
 
 void GaggiMateController::stopOutputs() {
     clearRetainedOutputDemands();
@@ -772,11 +731,7 @@ void GaggiMateController::storeMachineHardware(const gm::MachineHardwareSettings
 
 void GaggiMateController::handleSerialCommand(char c) {
     if (c == 'S') {
-#ifdef GM_PLATFORM_STM32
-        // The log never waits for the USB host, so a dump this long would mostly be dropped; it goes out over the next loop
-        // passes instead, as the transmit queue drains (gm_log_burst_* in esp_compat.h, sent from main.cpp).
-        gm_log_burst_begin();
-#endif
+        GmControllerHooks::statusDumpBegin();
         ESP_LOGI("Controller", "");
         ESP_LOGI("Controller", "╔════════════════╗");
         ESP_LOGI("Controller", "║ Status Summary ║");
@@ -823,159 +778,8 @@ void GaggiMateController::handleSerialCommand(char c) {
         ESP_LOGI("Controller", "║  ├─ Heap: %d / %d (%.2f%%)", (total - free), total, (100.0f * (total - free)) / total);
         ESP_LOGI("Controller", "║  └─ Fragmentation: %.2f%%", fragmentation);
         ESP_LOGI("Controller", "");
-#ifdef GM_PLATFORM_STM32
-        gm_log_burst_end();
-#endif
+        GmControllerHooks::statusDumpEnd();
     } else {
         ESP_LOGI("Controller", "Unrecognized Input! Available commands: S (Status)");
     }
 }
-
-#ifdef GM_STM32_SLOTS
-// Asked before the controller resets into the bootloader for an update (firmware-update.md 7.1). At the end of the
-// file, so that no line above it moves and the stock controller, whose log calls carry their line numbers, stays
-// byte-identical. Idle is what the module's Standby sends: pump power 0, valve closed, heater setpoint 0, no autotune. Runs on
-// the comms task, where the module's control messages are applied, so no command slips in before stopOutputs().
-bool GaggiMateController::slotEnterUpdate() {
-    const float pumpPower = pump != nullptr && pump->getPumpPowerPtr() != nullptr ? *pump->getPumpPowerPtr() : 0.0f;
-    const bool idle = pumpPower <= 0.0f && (valve == nullptr || !valve->getState()) && heater != nullptr &&
-                      heater->getSetpoint() <= 0.0f && !heater->isAutotuning() &&
-                      (heater2 == nullptr || (heater2->getSetpoint() <= 0.0f && !heater2->isAutotuning()));
-    if (!idle)
-        return false;
-    stopOutputs();
-    return true;
-}
-#endif
-
-// GM_HEATER_RISE_TRIP does nothing without GM_HEATER_RISE_GUARD (main.cpp never calls checkHeaterRise()), so refuse that build.
-#if defined(GM_HEATER_RISE_TRIP) && !defined(GM_HEATER_RISE_GUARD)
-#error "GM_HEATER_RISE_TRIP needs GM_HEATER_RISE_GUARD (T-95)"
-#endif
-
-#ifdef GM_HEATER_RISE_GUARD
-// Heater runaway check (T-77). At the end of the file for the same reason as slotEnterUpdate() above; upstream would include
-// the header at the top and keep the guard as a member.
-#include <peripherals/HeaterRiseGuard.h>
-
-// Two switches. GM_HEATER_RISE_GUARD builds this block: the latch hold below, which also covers the over-temperature
-// shutdown and the zero-cross fault, and so stays on. GM_HEATER_RISE_TRIP adds the heater-rise check itself, which the
-// owner shelved on 2026-12-09 (D-T95-1): no build sets it.
-
-#ifdef GM_HEATER_RISE_TRIP
-namespace {
-heater_rise_guard::Guard heaterRiseGuard; // one controller; used on the loop task only
-} // namespace
-#endif
-
-// With GM_HEATER_RISE_TRIP, watches the brew boiler only: the thresholds are worked out for a single small boiler (T-77).
-// Reads what the heater, pump and valve were last told, as sendSensorData() does from the same task. The over-temperature
-// and read-error cut-offs stay where they are; this adds a third way into the same shutdown. Without it, only the latch hold
-// runs, and the log says once that the check is off, so that nobody reads a quiet log as a boiler that was watched.
-void GaggiMateController::checkHeaterRise(unsigned long now) {
-    holdRunawayLatch();
-#ifdef GM_HEATER_RISE_TRIP
-    if (heater == nullptr || brewTemperature == nullptr)
-        return;
-    const float pumpPower = pump != nullptr && pump->getPumpPowerPtr() != nullptr ? *pump->getPumpPowerPtr() : 0.0f;
-    heater_rise_guard::Sample sample{};
-    sample.nowMs = static_cast<uint32_t>(now);
-    sample.temperatureC = brewTemperature->read();
-    sample.outputPercent = heater->getDutyCycle();
-    sample.heaterOn = heater->isAutotuning() || heater->getSetpoint() > 0.0f;
-    sample.waterDrawn = pumpPower > 0.0f || (valve != nullptr && valve->getState());
-    if (!heaterRiseGuard.update(sample))
-        return;
-    ESP_LOGE(LOG_TAG,
-             "Heater runaway: output %.0f%% for %lu s, reading %.2f C, lowest %.2f C, from %.2f C, needs +%.0f C. "
-             "Thermocouple off the boiler?",
-             sample.outputPercent, static_cast<unsigned long>(heater_rise_guard::kWindowMs / 1000), sample.temperatureC,
-             heaterRiseGuard.windowLowestC(), heaterRiseGuard.windowStartC(), heater_rise_guard::kMinRiseC);
-    thermalRunawayShutdown();
-#else
-    (void)now;
-    static bool noted = false; // the loop task only
-    if (!noted) {
-        noted = true;
-        ESP_LOGW(LOG_TAG, "Heater rise check is off in this build (T-95): a boiler reading that does not rise stops nothing");
-    }
-#endif
-}
-
-// A boiler, pump, valve or autotune command checks errorState on the comms task, then applies itself. If a trip on another
-// task (this one, or the thermocouple's) latches the error in between, the command lands after the stop, and
-// thermalRunawayShutdown() returns at once from then on. Here, on every loop pass (about every 250 ms), whatever is found on
-// while the error is latched is stopped again; no new command gets past the error check once it is set. This covers every
-// caller of the shutdown without moving a stock line.
-void GaggiMateController::holdRunawayLatch() {
-    heater_rise_guard::Outputs outputs{};
-    outputs.heaterOn = (heater != nullptr && (heater->getSetpoint() > 0.0f || heater->isAutotuning())) ||
-                       (heater2 != nullptr && (heater2->getSetpoint() > 0.0f || heater2->isAutotuning()));
-    const float pumpPower = pump != nullptr && pump->getPumpPowerPtr() != nullptr ? *pump->getPumpPowerPtr() : 0.0f;
-    outputs.waterOn = pumpPower > 0.0f || (valve != nullptr && valve->getState()) || (refill != nullptr && refill->getState()) ||
-                      (aux != nullptr && aux->getState());
-    // The zero-cross fault (T-71) latches the same way and is refused the same way, so it is held the same way.
-    const bool latched = errorState == ERROR_CODE_RUNAWAY || errorState == ERROR_CODE_ZERO_CROSS;
-    if (!heater_rise_guard::outputsBackOnWhileLatched(latched, outputs))
-        return;
-    ESP_LOGE(LOG_TAG, "Output back on while a latched error stands: stopping heater, pump and valve again");
-    stopOutputs();
-}
-#endif
-
-#ifdef GM_PLATFORM_STM32
-// The pressure sensor error (T-72, gm_pressure_guard_logic.h). At the end of the file, like slotEnterUpdate().
-// The error is the controller's own errorState, as for a thermal runaway: the module ends the shot and shows it, the
-// controller ignores commands while it stands and sends it again when the link comes back. Unlike a thermal runaway it clears
-// by itself, since a pressure reading that is back is as good as before. errorState is changed only from NONE to the pressure
-// error and back, each in one critical section, so that a thermal runaway set at the same time by the thermocouple task is
-// never overwritten or cleared from here.
-void GaggiMateController::checkPressureReading() {
-    if (!_config.capabilites.pressure || !_config.capabilites.dimming)
-        return;
-    static portMUX_TYPE errorMux = portMUX_INITIALIZER_UNLOCKED;
-    const bool regulating = static_cast<DimmedPump *>(pump.get())->regulatesOnPressure();
-    const pressure_guard::Action action = gm_pressure_decide(regulating, errorState == ERROR_CODE_PRESSURE_SENSOR);
-    if (action == pressure_guard::Action::NONE)
-        return;
-    const bool raise = action == pressure_guard::Action::RAISE;
-    const size_t from = raise ? ERROR_CODE_NONE : ERROR_CODE_PRESSURE_SENSOR;
-    const size_t to = raise ? ERROR_CODE_PRESSURE_SENSOR : ERROR_CODE_NONE;
-    portENTER_CRITICAL(&errorMux);
-    const bool changed = errorState == from;
-    if (changed)
-        errorState = to;
-    portEXIT_CRITICAL(&errorMux);
-    if (!changed)
-        return; // another fault stands, and it keeps the outputs off
-    if (raise) {
-        stopOutputs(); // after errorState, so that a command arriving from now on is ignored
-        ESP_LOGE(LOG_TAG, "No pressure reading for %lu ms while the pump regulates on it: outputs off, error %d",
-                 static_cast<unsigned long>(gm_pressure_age_ms()), ERROR_CODE_PRESSURE_SENSOR);
-    } else {
-        ESP_LOGI(LOG_TAG, "Pressure readings back for %lu ms: error %d cleared",
-                 static_cast<unsigned long>(pressure_guard::CLEAR_MS), ERROR_CODE_PRESSURE_SENSOR);
-    }
-    _comms.sendError(static_cast<int>(to));
-}
-
-// Zero-cross watchdog trip (T-71, faults-and-watchdog.md 6). At the end of the file like slotEnterUpdate(). Latched like
-// the thermal fault, and for the same reason: on this board the controller runs from the same mains as the zero-cross
-// detector, so edges that stop while the controller runs mean a failed detector, or a mains break shorter than the power
-// supply's hold-up; either way the pump can no longer be timed. A fault already latched stays the one reported.
-void GaggiMateController::zeroCrossShutdown() {
-    stopOutputs();
-    if (errorState == ERROR_CODE_RUNAWAY || errorState == ERROR_CODE_ZERO_CROSS)
-        return;
-    ESP_LOGE(LOG_TAG, "Zero-cross lost with the pump on: heater, pump and valve off until a restart");
-    errorState = ERROR_CODE_ZERO_CROSS;
-    _comms.sendError(ERROR_CODE_ZERO_CROSS);
-}
-
-// T-83: the rockers' tasks are watched too; a dead one could no longer stop a shot or leave Steam mode. Here rather than in
-// setup(), where a line would move the line numbers that the stock build's log calls carry.
-void GaggiMateController::watchSwitchTasks() {
-    brewBtn->watchAs(task_watchdog::TASK_BREW_SWITCH);
-    steamBtn->watchAs(task_watchdog::TASK_STEAM_SWITCH);
-}
-#endif

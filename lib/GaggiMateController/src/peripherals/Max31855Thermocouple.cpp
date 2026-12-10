@@ -1,10 +1,8 @@
 #include "Max31855Thermocouple.h"
 #include <Arduino.h>
+#include <GmTaskMarks.h>
 #include <SPI.h>
 #include <freertos/FreeRTOS.h>
-#ifdef GM_PLATFORM_STM32
-#include <gm_task_watchdog.h> // STM32 port: this task marks itself alive for the task watchdog
-#endif
 
 Max31855Thermocouple::Max31855Thermocouple(const int csPin, const int misoPin, const int sckPin,
                                            const temperature_callback_t &callback,
@@ -76,9 +74,7 @@ void Max31855Thermocouple::loop() {
     auto *thermocouple = static_cast<Max31855Thermocouple *>(arg);
     while (true) {
         thermocouple->loop();
-#ifdef GM_PLATFORM_STM32
-        gm_task_alive(task_watchdog::TASK_THERMOCOUPLE);
-#endif
+        GM_TASK_ALIVE(TASK_THERMOCOUPLE);
         xTaskDelayUntil(&lastWake, pdMS_TO_TICKS(MAX31855_UPDATE_INTERVAL));
     }
 }
