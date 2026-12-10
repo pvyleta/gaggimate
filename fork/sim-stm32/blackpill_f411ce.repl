@@ -161,7 +161,8 @@ gpioPortH: GPIOPort.STM32_GPIOPort @ sysbus <0x40021c00, +0x400>
 // Timers. APB1 is HCLK / 2 = 48 MHz, so its timers (TIM2 to TIM5) run at 2 x 48 = 96 MHz in the application; APB2 is HCLK, so
 // TIM1 and TIM9 to TIM11 run at 96 MHz too. They do not follow the RCC (only SysTick, the DWT and the CPU do): the application
 // sets 96 MHz before it starts TIM3, which carries esp_timer (fork/stm32/lib/compat), and the bootloader uses no timer.
-timer1: Timers.STM32_Timer @ sysbus 0x40010000
+// models/GaggiF411Timer.cs: a software update event (EGR.UG) loads a preloaded ARR at once, as on the chip (#225).
+timer1: Timers.GaggiF411Timer @ sysbus 0x40010000
     BreakInterrupt -> nvic@24
     UpdateInterrupt -> nvic@25
     [TriggerInterrupt, CommutationInterrupt] -> nvic@[26, 26]
@@ -169,37 +170,37 @@ timer1: Timers.STM32_Timer @ sysbus 0x40010000
     frequency: 96000000
     initialLimit: 0xFFFF
 
-timer2: Timers.STM32_Timer @ sysbus 0x40000000
+timer2: Timers.GaggiF411Timer @ sysbus 0x40000000
     -> nvic@28
     frequency: 96000000
     initialLimit: 0xFFFFFFFF
 
-timer3: Timers.STM32_Timer @ sysbus 0x40000400
+timer3: Timers.GaggiF411Timer @ sysbus 0x40000400
     -> nvic@29
     frequency: 96000000
     initialLimit: 0xFFFF
 
-timer4: Timers.STM32_Timer @ sysbus 0x40000800
+timer4: Timers.GaggiF411Timer @ sysbus 0x40000800
     -> nvic@30
     frequency: 96000000
     initialLimit: 0xFFFF
 
-timer5: Timers.STM32_Timer @ sysbus 0x40000C00
+timer5: Timers.GaggiF411Timer @ sysbus 0x40000C00
     -> nvic@50
     frequency: 96000000
     initialLimit: 0xFFFFFFFF
 
-timer9: Timers.STM32_Timer @ sysbus 0x40014000
+timer9: Timers.GaggiF411Timer @ sysbus 0x40014000
     -> nvic@24
     frequency: 96000000
     initialLimit: 0xFFFF
 
-timer10: Timers.STM32_Timer @ sysbus 0x40014400
+timer10: Timers.GaggiF411Timer @ sysbus 0x40014400
     -> nvic@25
     frequency: 96000000
     initialLimit: 0xFFFF
 
-timer11: Timers.STM32_Timer @ sysbus 0x40014800
+timer11: Timers.GaggiF411Timer @ sysbus 0x40014800
     -> nvic@26
     frequency: 96000000
     initialLimit: 0xFFFF
