@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Sets up the PlatformIO compiler cache (ccache) on a Windows PC: ENVIRONMENT.md section 2.7, card T-59.
+    Sets up the PlatformIO compiler cache (ccache) on a Windows PC: environment.md section 2.7, card T-59.
 
 .DESCRIPTION
     Does four things, each only when it is not already so (running it twice changes nothing the second time):
@@ -24,7 +24,7 @@
     Do steps 1 and 2 only: leave the user environment variables alone (for a test with a throw-away -CcacheDir).
 
 .PARAMETER CcacheDir
-    The cache folder. Default: %USERPROFILE%\.ccache, outside AppData on purpose (ENVIRONMENT.md section 2.8).
+    The cache folder. Default: %USERPROFILE%\.ccache, outside AppData on purpose (environment.md section 2.8).
 
 .PARAMETER BaseDir
     The folder for base_dir. Default: the folder of this repository's main checkout (the one that holds the .git
@@ -114,7 +114,7 @@ function Get-ConfText([string]$Existing, [string]$CacheDir, [string]$Hook, [stri
     $hookLine = "$HookCommentPrefix $Hook"
     if ([string]::IsNullOrEmpty($Existing)) {
         return (@(
-                "# Set up by fork/scripts/dev/setup_ccache.ps1 (ENVIRONMENT.md 2.7); run it again to change this file.",
+                "# Set up by fork/scripts/dev/setup_ccache.ps1 (environment.md 2.7); run it again to change this file.",
                 "# Read by ccache through the user environment variable CCACHE_DIR=$CacheDir.",
                 '# Kept outside AppData: the Claude desktop app is a packaged app, and Windows redirects its child',
                 "# processes' writes under AppData\Local to a private copy, so a cache there would not be the same for",
@@ -167,7 +167,7 @@ function Invoke-Setup {
     }
     if (-not (Get-Command ccache -ErrorAction SilentlyContinue)) {
         Write-Step 'skip' 'ccache is not on PATH, so nothing was changed.'
-        Write-Host '        Install it with WinLibs (ENVIRONMENT.md section 2.3), open a new shell and run this again.'
+        Write-Host '        Install it with WinLibs (environment.md section 2.3), open a new shell and run this again.'
         return 0
     }
 

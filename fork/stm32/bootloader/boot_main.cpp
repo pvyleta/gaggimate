@@ -1,4 +1,4 @@
-// The bootloader's main (fork/docs/STM32-PORT.md 13.4 and 13.8): runs from SRAM after the start-up code (boot_start.cpp). It
+// The bootloader's main (firmware-update.md 13.4 and 13.8): runs from SRAM after the start-up code (boot_start.cpp). It
 // hands the reset cause to the application, checks both slots, runs decide() and writes its flag words, then starts a slot.
 // Where decide() says to wait for the module, the update mode takes over (boot_update.cpp, 13.6).
 //

@@ -35,7 +35,7 @@ if [[ -n "$base" ]]; then
         echo "check_format: unknown base ref: $base" >&2
         exit 2
     }
-    # An upstream merge (fork/docs/UPSTREAM.md) brings upstream's own lines, which are never reformatted. When HEAD holds newer upstream
+    # An upstream merge (fork/docs/runbooks/upstream-merge.md) brings upstream's own lines, which are never reformatted. When HEAD holds newer upstream
     # commits than the base does, the fork's lines are those that differ from that upstream state, so that is the base.
     upstream=${UPSTREAM_REF:-upstream/master}
     if git rev-parse --verify --quiet "${upstream}^{commit}" >/dev/null; then

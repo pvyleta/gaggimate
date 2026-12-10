@@ -1,4 +1,4 @@
-// The bootloader's update mode (fork/docs/STM32-PORT.md 13.6 and 13.7), run when the application asked for an update (BKP17R
+// The bootloader's update mode (firmware-update.md 13.6 and 13.7), run when the application asked for an update (BKP17R
 // "enter update") or when no slot can start. It speaks the module's UART update protocol on J1 (USART2, PA2/PA3), writes the
 // image into the free slot (gm_boot_receiver_logic.h) and never switches an output on: they stay driven off from the start-up
 // code's first instructions (boot_start.cpp). It ends in a reset, never in a jump: 100 ms after an install, an activation, an

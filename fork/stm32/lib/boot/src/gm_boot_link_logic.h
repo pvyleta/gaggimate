@@ -1,5 +1,5 @@
 #pragma once
-// The bootloader's end of the J1 link (fork/docs/STM32-PORT.md 13.6): just enough of UartTransport
+// The bootloader's end of the J1 link (firmware-update.md 13.6): just enough of UartTransport
 // (lib/NanoPbComm/src/uart/UartTransport.cpp) for the module's sender. Same frames (COBS, CRC-16, a channel byte; UartFraming.h)
 // and same keepalive handshake: the module counts the link as up only with keepalives in both directions, and checks that
 // before BEGIN (SQ-02 F3). Frames on channels other than the OTA channel are dropped: the bootloader has no protocol session.

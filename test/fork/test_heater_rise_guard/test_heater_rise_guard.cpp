@@ -1,5 +1,5 @@
 // Unit tests: the heater runaway check (lib/GaggiMateController/src/peripherals/HeaterRiseGuard.h; T-77, and
-// fork/docs/STM32-PORT.md 15). While the heater runs hard with no water drawn and the reading below boiling, the reading must
+// faults-and-watchdog.md 15). While the heater runs hard with no water drawn and the reading below boiling, the reading must
 // rise 3 C within 30 s, or the heater stops. The first half drives the decision with hand-made samples. The second half runs
 // it against a model of the machine's boiler in normal use (heat-up, shots, hot water, steam, autotune, setpoint steps), where
 // it must never trip, and in the failures it is for, where it must. Host-side, no FreeRTOS or Arduino runtime:

@@ -1,6 +1,6 @@
 // Pins the requests the fork adds to the UART update protocol (lib/NanoPbComm/src/uart/UartOtaSlots.h): the INFO answer's
 // bytes, what the application does with each request, the module's choice at start, the follow-up after an install and the
-// module's answer to a refusal (fork/docs/STM32-PORT.md 13.9 and 13.18). The INFO layout is part of the frozen path (13.11), so
+// module's answer to a refusal (firmware-update.md 13.9 and 13.18). The INFO layout is part of the frozen path (13.11), so
 // the byte offsets are pinned here. The failed-trial count in the rejection note, the follow-up's step and the fallback
 // transfer are checked against the bootloader's own decide() and lastConfirmed() (gm_slots_logic.h).
 #include <unity.h>

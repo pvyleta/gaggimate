@@ -35,7 +35,7 @@ $G profile save my-profile.json        # also select, delete, favorite, unfavori
 $G autotune --wattage <heater W>       # PID autotune; heats the boiler for minutes
 $G http GET api/machine-profiles       # any other HTTP call; `ws '{"tp": "req:..."}' --reply` for the WebSocket
 $G update                              # both boards' versions; changes nothing
-$G update v1.10.0-g1a2b3c4             # install that release or test build over Wi-Fi (fork/docs/RELEASES.md section 1)
+$G update v1.10.0-g1a2b3c4             # install that release or test build over Wi-Fi (fork/docs/runbooks/releasing.md section 1)
 $G update --latest                     # the module's own Update: the latest release, if newer
 ```
 
@@ -103,4 +103,4 @@ OCD="$USERPROFILE/.platformio/packages/tool-openocd"
   -f target/stm32f4x.cfg -c "set RESET_FIRST 0" -f "$(cygpath -m fork/scripts/bench/outputs_poll.tcl)"
 ```
 
-Logs are working files: keep them outside the repo, and copy only the findings into the ledger (`fork/docs/ledger/`).
+Logs are working files: keep them outside the repo, and copy only the findings into the issue and, if they last, `fork/docs/lab-notebook/`.

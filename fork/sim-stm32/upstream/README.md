@@ -22,4 +22,4 @@ pull requests is the owner's call**, as is anything else made public in the fork
 - Licence: the patched files are Renode's, under the MIT licence. Offering the patches means licensing these changes under
   MIT, which the owner decides along with posting them.
 - Before posting, check the manual references in the issue texts against the current reference manuals: this session read
-  RM0383's sector layout through the fork's own code and benches (LEDGER L-165, T-32), not the PDF.
+  RM0383's sector layout through the fork's own code and benches (L-165, T-32), not the PDF.

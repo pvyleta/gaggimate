@@ -12,7 +12,7 @@ Resource            ${CURDIR}/common.resource
 
 *** Test Cases ***
 The J1 Helper Frames As The Module Does
-    [Documentation]    j1.py against the bytes test/fork/test_frozen_link records for the module and the board (STM32-PORT.md
+    [Documentation]    j1.py against the bytes test/fork/test_frozen_link records for the module and the board (firmware-update.md
     ...    13.11), so the other tests speak the bootloader's real protocol.
     Execute Command    include @${CURDIR}/j1.py
     ${frame}=    Execute Command    j1_frame_hex "05"

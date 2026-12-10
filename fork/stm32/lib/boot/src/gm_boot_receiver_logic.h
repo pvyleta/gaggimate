@@ -1,5 +1,5 @@
 #pragma once
-// The bootloader's receiver (fork/docs/STM32-PORT.md 13.6): it answers the module's requests on the OTA channel (UartOta.h,
+// The bootloader's receiver (firmware-update.md 13.6): it answers the module's requests on the OTA channel (UartOta.h,
 // UartOtaSlots.h) and writes the image into the free slot. Pure: the flash is a template parameter, backed by the bootloader's
 // registers in fork/stm32/bootloader/boot_update.cpp and by a byte array in test/fork/test_boot_receiver.
 // Invariants: BEGIN erases nothing, and a duplicate BEGIN (same size and MD5) resumes the transfer. BEGIN is refused while the

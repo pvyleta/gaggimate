@@ -1,5 +1,5 @@
 // SQ-07: the Gaggiuino V3 parts the controller's boot check looks for, on top of blackpill_f411ce.repl.
-// The two models are C# files that the start script compiles first (models/). Pins: LEDGER section 2, ControllerConfig.h.
+// The two models are C# files that the start script compiles first (models/). Pins: gaggiuino-v3-board.md section 2, ControllerConfig.h.
 
 // MAX31855 on software SPI: CS PA6, SCK PA5, MISO PB4. These pin connections come on top of the EXTI and timer links
 // that blackpill_f411ce.repl gives PA5 and PA6 (a later entry for a pin adds destinations, SQ-07 4c); the firmware

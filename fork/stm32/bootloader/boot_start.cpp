@@ -1,4 +1,4 @@
-// The bootloader's first instructions after a reset (fork/docs/STM32-PORT.md 13.4 and 13.7). They run from flash, before the
+// The bootloader's first instructions after a reset (firmware-update.md 13.4 and 13.7). They run from flash, before the
 // copy to SRAM, so they may call nothing outside the .boot section and read nothing from SRAM. Every helper is always-inline,
 // and every value comes from a constexpr in gm_boot_outputs.h, so the compiler puts it in an immediate or the .boot literal
 // pool. After a change, check the disassembly (13.15): no load from 0x2000xxxx before the copy loop.

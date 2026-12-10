@@ -1,4 +1,4 @@
-// Host tests for the bootloader's slot logic (fork/docs/STM32-PORT.md 13.3 and 13.4): the slot header, the image info block,
+// Host tests for the bootloader's slot logic (firmware-update.md 13.3 and 13.4): the slot header, the image info block,
 // the CRC, decide() and the bootloader's output pin list. The expected numbers for the fixed image come from
 // `python fork/scripts/build/gm_slot_header.py --selftest`, so the Python writer of slot.bin and the C++ reader in the bootloader
 // cannot drift apart unnoticed.

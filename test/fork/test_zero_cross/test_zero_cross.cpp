@@ -1,5 +1,5 @@
 // Unit tests: the zero-cross watchdog of the pump's gate (fork/stm32/lib/runtime/src/gm_zero_cross_logic.h; the gap it closes
-// is in fork/docs/STM32-PORT.md section 16, T-71).
+// is in faults-and-watchdog.md section 16, T-71).
 // Host-side, no FreeRTOS or Arduino runtime: pio test -e native -f fork/test_zero_cross.
 //
 // The tests drive the watchdog the way the runtime library's gm_zero_cross.cpp does, together with a model of PSM's interrupt

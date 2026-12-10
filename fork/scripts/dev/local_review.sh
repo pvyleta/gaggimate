@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # A Claude review of this branch's commits on this PC, before they are pushed (AGENTS.md, Git workflow). It follows the
-# same rules as the required review on GitHub (.github/claude-review/rules.md, LEDGER D-21) and prints its findings.
+# same rules as the required review on GitHub (.github/claude-review/rules.md, D-21) and prints its findings.
 #
 #   bash fork/scripts/dev/local_review.sh [base-ref]     default: origin/master
 #   CLAUDE   the claude CLI (default: claude on PATH, else ~/.local/bin/claude)

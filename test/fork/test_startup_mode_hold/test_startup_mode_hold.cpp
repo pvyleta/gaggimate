@@ -1,6 +1,6 @@
 // Pins StartupModeHold: the module holds the modes it chooses on its own (the startup mode, the auto-wakeup's Brew) until its
 // start-up update check has decided, so that the check finds the machine in Standby (src/display/core/StartupModeHold.h,
-// fork/docs/STM32-PORT.md 13.9 and 13.18).
+// firmware-update.md 13.9 and 13.18).
 #include <unity.h>
 
 #include "../../../src/display/core/StartupModeHold.h"

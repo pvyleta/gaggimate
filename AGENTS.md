@@ -5,7 +5,7 @@ Instructions for AI coding agents (Claude Code, Codex, Copilot, Cursor and other
 
 ## What this repo is
 
-A public fork of [jniebuhr/gaggimate](https://github.com/jniebuhr/gaggimate). It has one goal (LEDGER D-11): run
+A public fork of [jniebuhr/gaggimate](https://github.com/jniebuhr/gaggimate). It has one goal (D-11): run
 GaggiMate on the owner's existing Gaggiuino hardware as a **drop-in software swap, with no cable or hardware changes**.
 
 | Board | Firmware | PlatformIO env |
@@ -18,19 +18,20 @@ machine and side quests.
 
 ## Read first
 
-The fork's own docs are in `fork/docs/` (LEDGER D-16). `AGENTS.md` and `CLAUDE.md` stay in the root.
+The fork's own docs are in `fork/docs/` (D-16). `AGENTS.md` and `CLAUDE.md` stay in the root.
 
-1. **[HANDOVER.md](fork/docs/HANDOVER.md)**: where things stand, what to do next, and the gotchas. Start every session here.
+1. **[fork/docs/README.md](fork/docs/README.md)**: where things stand and what is where. Start every session here.
 2. What the request names: an issue, "Do #NN" (`gh issue view NN -R pvyleta/gaggimate --comments`). An old ID
    ("Do T-NN", "SQ-NN") is in the issue's title and in [ISSUES.md](fork/docs/ISSUES.md). A side quest is a parent issue
    with sub-issues: do the sub-issue or stage named, and only that.
 3. Look up the rest when you need it. These files are long, so search them rather than reading them whole:
-   - [LEDGER.md](fork/docs/LEDGER.md): how to read the ledger, the sources and the pin map. Its facts (L-), risks (R-)
-     and decisions (D-) are files in `fork/docs/ledger/`; `python fork/scripts/docs/index.py ledger` lists them.
-   - [PLAN.md](fork/docs/PLAN.md): phases, gates, and the safety rules in section 3.
-   - [STM32-PORT.md](fork/docs/STM32-PORT.md): the controller port, what is stubbed, and the run-time risks.
-   - [ENVIRONMENT.md](fork/docs/ENVIRONMENT.md): how the PC, WSL2, CI and the reviewers are set up, and why.
-   - [RELEASES.md](fork/docs/RELEASES.md), [UPSTREAM.md](fork/docs/UPSTREAM.md), [fork/scripts/bench/README.md](fork/scripts/bench/README.md).
+   - [architecture/](fork/docs/architecture/overview.md): the STM32 port, the update path, faults and watchdogs.
+   - [mains-test-rules.md](fork/docs/safety/mains-test-rules.md): the safety rules for work on the machine.
+   - [adr/](fork/docs/adr/README.md): the decisions; [id-map.md](fork/docs/id-map.md) says where an old L-, R- or D- ID
+     is now.
+   - [development/troubleshooting.md](fork/docs/development/troubleshooting.md): the gotchas.
+   - [environment.md](fork/docs/development/environment.md): how the PC, WSL2, CI and the reviewers are set up, and why.
+   - [releasing.md](fork/docs/runbooks/releasing.md), [upstream-merge.md](fork/docs/runbooks/upstream-merge.md), [fork/scripts/bench/README.md](fork/scripts/bench/README.md).
 
 The code map in CONTRIBUTING.md describes upstream's layout and is still accurate. The fork's own code is here:
 
@@ -60,28 +61,28 @@ The code map in CONTRIBUTING.md describes upstream's layout and is still accurat
    zero-cross watchdog (T-71), the STM32 fail-safe or the task watchdog. The BlackPill's heater-rise check (T-77: a heater
    at 90 % or more whose boiler reading does not rise) is built but off, shelved by the owner on 2026-12-09 (D-T95-1): do
    not turn it on or remove its flag without the owner. The code calls the two temperature cut-offs "thermal runaway";
-   none of them sees a sensor that still reads part of the heat. Never run or suggest a live-mains test without the setup in PLAN section 3.
+   none of them sees a sensor that still reads part of the heat. Never run or suggest a live-mains test without the setup in mains-test-rules.md section 3.
    Flashing over a cable and bring-up happen with the machine unplugged at the wall; updating the module over Wi-Fi is
-   the exception (PLAN section 3 rule 4).
-2. **No hardware or cable changes.** If a step would need one, record it as a blocker in the ledger and do not do it.
+   the exception (mains-test-rules.md section 3 rule 4).
+2. **No hardware or cable changes.** If a step would need one, record it as a blocker in the issue and do not do it.
 3. **Keep the firmware diff isolated.** Put changes behind build flags (`GM_*`, `GAGGIUINO_V3_STM32`) or in
    `fork/stm32/lib/`, so that the stock envs (`controller`, `display`, `display-headless-8m`) build as they did and upstream
    merges stay cheap. **The stock `controller` binary stays identical to the pull request's base** (CI compares them).
    If it has to change, label the pull request `stock-binary-changed` and say why in its description.
 4. **The fork is public.** Never commit or repeat the owner's email, Wi-Fi or AP passwords, LAN addresses or other
    private details. The module's `/api/settings` and its first-boot serial log contain passwords in plain text. Keep
-   bench logs outside the repo and copy only the findings into the ledger.
+   bench logs outside the repo and copy only the findings into the issue or the lab notebook.
 5. **Git remotes, test builds and updates.** Never push to `upstream`. Agents push their branches to `origin` and open
-   pull requests without asking (LEDGER D-15). **Nobody pushes `master`**: it changes only through merged pull requests.
-   Without asking, whenever a test needs it or the owner says so (LEDGER D-19), agents may:
+   pull requests without asking (D-15). **Nobody pushes `master`**: it changes only through merged pull requests.
+   Without asking, whenever a test needs it or the owner says so (D-19), agents may:
    - publish a committed change as a **test build**, the pre-release `v<upstream>-g<sha>`
      (`fork/scripts/release/release_fork.sh --test --build`, which pushes that tag), and
    - **install** a test build or a release of the fork on the module over Wi-Fi
      (`python fork/scripts/bench/gm.py update <tag>`), which also replaces the BlackPill's controller. Say that you did, and
      what both boards run now.
 
-   **An install waits for the owner's yes when the build changes what switches the heater, pump or valve** (LEDGER
-   D-T80-1): the controller, the J1 link or the module's process code. Whether it does is read from the diff, not
+   **An install waits for the owner's yes when the build changes what switches the heater, pump or valve**
+   (D-T80-1): the controller, the J1 link or the module's process code. Whether it does is read from the diff, not
    judged: compare the tag to install with the tag the machine runs (`gm.py update` alone shows it). Any file listed, or
    a running build whose commit cannot be fetched, means ask first:
 
@@ -93,7 +94,7 @@ The code map in CONTRIBUTING.md describes upstream's layout and is still accurat
        src/display/core/StartupModeHold.h src/display/core/SwitchResync.h src/display/plugins/BoilerFillPlugin.cpp
    ```
 
-   A build that changes a safety path (hard rule 1) also needs the set-up of PLAN section 3 before it is installed.
+   A build that changes a safety path (hard rule 1) also needs the set-up of mains-test-rules.md section 3 before it is installed.
    Releases (`-gaggifree<N>`), any other tag, moving or deleting tags and releases, and flashing over USB or the ST-Link
    happen only when the owner asks.
 6. **Stay in scope.** Do one issue per session. Record other work you find as a new issue (Documentation
@@ -105,14 +106,14 @@ The code map in CONTRIBUTING.md describes upstream's layout and is still accurat
    files, format only the lines you changed. Leave files you are not otherwise changing as they are, and leave
    `src/display/ui/` and `src/display/drivers/` out (generated and vendor code). How: see Commands.
 9. **Comments stand on their own.** A comment you add or change explains why in its own words. It may also name the
-   fork's IDs (`L-`, `R-`, `D-` and a number for the ledger in `fork/docs/ledger/`; `T-`, `Q-` and `SQ-` for the issues
-   that took over the old cards, listed in fork/docs/ISSUES.md) as pointers to the detail, and the helpful ones stay (LEDGER D-18): do not remove an ID because a tool asks, and tell the
+   fork's IDs (`L-`, `R-`, `D-` and a number for the former ledger's entries, found through `fork/docs/id-map.md`; `T-`, `Q-` and `SQ-` for the issues
+   that took over the old cards, listed in fork/docs/ISSUES.md) as pointers to the detail, and the helpful ones stay (D-18): do not remove an ID because a tool asks, and tell the
    owner if one does. An ID must exist in the docs (the `doc-refs` job checks it). A comment that is only history,
    what was done when, belongs in the commit message instead.
 
 ## Commands
 
-The owner works on Windows. [ENVIRONMENT.md](fork/docs/ENVIRONMENT.md) says how each tool below was installed and why.
+The owner works on Windows. [environment.md](fork/docs/development/environment.md) says how each tool below was installed and why.
 PlatformIO is not on PATH, and Python needs UTF-8 mode:
 
 ```bash
@@ -126,7 +127,7 @@ python fork/scripts/bench/gm.py update v1.10.0-g1a2b3c4       # install it on th
 ```
 
 - After any firmware change, build all three envs. The stock `controller` must stay identical to the base (hard rule
-  3). Its size changes with the length of the version stamp, and HANDOVER section 2 has the latest figures.
+  3). Its size changes with the length of the version stamp, and handover-2026-12-09.md section 2 has the latest figures.
 - `fork/scripts/ci/compare_images.sh <base-ref> [env...]` (Git Bash, committed changes only) shows whether the images differ
   from another commit's: it builds both at one path with a pinned version and build time. It takes several minutes.
 - Run `scripts/build_webui.sh` (Git Bash) before building a display env. Without it the module serves an empty web UI.
@@ -155,7 +156,7 @@ python fork/scripts/bench/gm.py update v1.10.0-g1a2b3c4       # install it on th
   a log reader before you flash.
 - The first STM32 build downloads a toolchain and takes about 15 minutes. Run it in the background.
 - Flashing, with the machine unplugged: since SQ-02 (2026-12-08) a new controller reaches the BlackPill through the module
-  (fork/docs/RELEASES.md section 1); the ST-Link (`-t upload`, `upload_protocol = stlink`) is for recovery and the bootloader. The
+  (fork/docs/runbooks/releasing.md section 1); the ST-Link (`-t upload`, `upload_protocol = stlink`) is for recovery and the bootloader. The
   module goes over its own USB port. The owner keeps J1 connected (four loose wires at the module), which is fine while the
   machine is unplugged at the wall; unplug the module's USB-C before mains goes back on. Always pass `--upload-port` (COM3
   on the owner's PC), or PlatformIO may pick the BlackPill's port.
@@ -196,7 +197,7 @@ for one only for what the PC cannot reach (SQ-07).
   heat-up and hold, `boiler_hold.robot`), and so does CI's `stm32-sim` job, which runs the rest whenever a
   controller-side path changes, in two shards on two runners (`fork/scripts/ci/shard_robot.py`), and `ci-gate` fails with
   it. `--slow` adds them; `fork-sim-nightly.yml` runs them on master every night that the sim's sources changed, and
-  before a release (fork/docs/RELEASES.md). On the owner's PC `--jobs 8` runs the default set in about 6.5 minutes. Run
+  before a release (fork/docs/runbooks/releasing.md). On the owner's PC `--jobs 8` runs the default set in about 6.5 minutes. Run
   the suite you touch on the PC before you push, with `--slow` when you change heater or temperature control.
 - **A sim run is enough** for a change to the display firmware's logic or the web UI that the sim builds and that
   touches nothing in the next item. Report it as "sim-tested" and do not ask for a machine test.
@@ -204,7 +205,7 @@ for one only for what the PC cannot reach (SQ-07).
   sits above the transport); fork features the sim does not build (`GM_REMOTE_LOG`, the controller update through the
   module); pins and drivers (`src/display/drivers/`); Wi-Fi, mDNS, MQTT, HomeKit, BLE scales and OTA; real temperatures
   and pressures (the mock is not calibrated). Safety paths (the boiler temperature cut-offs, link-loss stop, fail-safe,
-  watchdogs) and anything on mains always need the bench setup in PLAN section 3, whatever the sim shows.
+  watchdogs) and anything on mains always need the bench setup in mains-test-rules.md section 3, whatever the sim shows.
 - **Put the build on the machine yourself** when it needs a check there (hard rule 5), and ask the owner only for what
   needs hands or eyes at the machine.
 
@@ -212,8 +213,8 @@ for one only for what the PC cannot reach (SQ-07).
 
 - The owner works hands-on, with the machine next to the PC, but is not a hardware specialist. Use plain language and
   explain any unfamiliar term in one line.
-- **Work facts out before asking.** Before you ask the owner to inspect hardware or settings, check the ledger, the
-  pinned Gaggiuino sources and docs (HANDOVER section 7), the owner's loader issue (LEDGER L-135) and the live machine.
+- **Work facts out before asking.** Before you ask the owner to inspect hardware or settings, check the docs
+  (`fork/docs/hardware/`, the lab notebook), the pinned Gaggiuino sources and docs (testing.md section 7), the owner's loader issue (L-135) and the live machine.
   Ask only for what remains.
 - **Talk to the live machine with `fork/scripts/bench/gm.py`**, not with hand-written curl or WebSocket code. It reaches
   `http://gaggimate.local` (the module) over Wi-Fi and covers the status, waiting on a condition, modes, brews and
@@ -241,15 +242,15 @@ for one only for what the PC cannot reach (SQ-07).
   and carry on.
 - The owner wants solid solutions, not a hacky proof of concept. For design questions, give a few alternatives with
   trade-offs and a recommendation, and prefer existing standard solutions.
-- Before a session ends, leave the docs so that the next agent can start cold: the issue's closing comment, the ledger entries,
-  HANDOVER.md, and ENVIRONMENT.md if the setup changed (all in `fork/docs/`).
+- Before a session ends, leave the docs so that the next agent can start cold: the issue's closing comment, the docs of the
+  topic, fork/docs/README.md, and environment.md if the setup changed (all in `fork/docs/`).
 
 ## Git workflow
 
-`master` on the fork is the working branch (LEDGER D-13), and **it changes only through pull requests** (D-15, in
+`master` on the fork is the working branch (D-13), and **it changes only through pull requests** (D-15, in
 force since 2026-12-08). A ruleset on it requires a pull request, the checks `ci-gate`, `claude-review`,
 `SonarCloud Code Analysis` and `CodeQL`, one approving review and every conversation resolved, and refuses force pushes
-and deletion. In practice the approval is the Claude review's, posted by `github-actions[bot]` (LEDGER D-21; it replaced
+and deletion. In practice the approval is the Claude review's, posted by `github-actions[bot]` (D-21; it replaced
 CodeRabbit on 2026-12-09): agents open pull requests from the owner's account, and nobody can approve their own. The local `master` only ever fast-forwards to `origin/master`. Older notes that name
 `stm32-blackpill-spike` mean `master`.
 
@@ -322,13 +323,13 @@ The exception is a branch the owner said to keep separate, such as `sq-01-steam-
 **Also:**
 
 - Other sessions may be working in the main checkout. Stage only your own hunks. Never use a bare `git stash`.
-- Take upstream changes by [UPSTREAM.md](fork/docs/UPSTREAM.md): `git fetch upstream` and `git merge upstream/master` on a branch.
+- Take upstream changes by [upstream-merge.md](fork/docs/runbooks/upstream-merge.md): `git fetch upstream` and `git merge upstream/master` on a branch.
   Its pull request must land as a **merge commit** (`--auto --merge`, never `--squash`): a squash would drop upstream's
-  history from `master`. Merge commits are allowed for this (LEDGER D-20); every other pull request keeps `--squash`.
+  history from `master`. Merge commits are allowed for this (D-20); every other pull request keeps `--squash`.
   Never use GitHub's "Sync fork" button. Never rebase `master`.
 - After an upstream merge, run `python -m platformio test -e native -f fork/test_frozen_link` before anything is flashed. A
   failure means the merged module may no longer talk to the bootloader already on the BlackPill. Do not just update the
-  test's bytes: tell the owner, and follow the choice in the test's header (fork/docs/STM32-PORT.md 13.11).
+  test's bytes: tell the owner, and follow the choice in the test's header (fork/docs/architecture/firmware-update.md 13.11).
 - The clone is shallow, and a full-history fetch is about 955 MB. Do not unshallow it.
 
 ## Documentation conventions
@@ -350,13 +351,14 @@ The exception is a branch the owner said to keep separate, such as `sq-01-steam-
   `--label "priority: P1"`. Work on a P3 issue only when the owner names it or raises its priority. An issue you open
   gets a priority by these rules, and your report says which, so the owner can change it. When an issue's worth changes
   (done in part, overtaken, now blocking other work), change its label and say why in a comment.
-- Ledger IDs are stable and never reused: L- facts, R- risks and D- decisions, each a file in `fork/docs/ledger/`
-  (D-T74-1). The ledger is being split into decision records and reference docs; until then add no new ledger file, and
-  put a new fact or decision in the issue's closing comment.
-- Every fact in the ledger carries a status: VERIFIED, DERIVED, UNVERIFIED or BENCH. Search-engine
-  snippets are UNVERIFIED leads.
+- The former ledger's IDs (L- facts, R- risks, D- decisions) are never reused; `fork/docs/id-map.md` says where each one
+  is now. There is no ledger any more (ADR 29): a finding goes in the issue's closing comment and, if it lasts, in the
+  doc of its topic or a dated page of `fork/docs/lab-notebook/`; a decision becomes a new ADR in `fork/docs/adr/`, with
+  the next free number.
+- A fact carries a status where it is recorded: VERIFIED, DERIVED, UNVERIFIED or BENCH. Search-engine snippets are
+  UNVERIFIED leads.
 - Write absolute dates (2026-12-07), never "today" or "yesterday".
-- **Keep [ENVIRONMENT.md](fork/docs/ENVIRONMENT.md) current.** When you install, remove or upgrade anything the work depends on,
+- **Keep [environment.md](fork/docs/development/environment.md) current.** When you install, remove or upgrade anything the work depends on,
   update it in the same pull request. That covers tools and their versions; Python packages and global npm tools; an
   environment variable, PATH entry or script in `~/bin`; a driver or Windows setting; WSL packages; a CI job, action or
   runner step; a GitHub setting, secret, label, app or ruleset; a reviewer; and Claude Code hooks or settings. Say what,

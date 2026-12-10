@@ -94,7 +94,7 @@ class RulesTest(unittest.TestCase):
             self.assertIn(area, self.rules.strict_areas([path]), path)
 
     def test_ordinary_files_are_not_strict(self):
-        self.assertEqual(self.rules.strict_areas(["web/src/pages/Home.jsx", "HANDOVER.md"]), [])
+        self.assertEqual(self.rules.strict_areas(["web/src/pages/Home.jsx", "fork/docs/README.md"]), [])
 
     def test_generated_files_are_excluded(self):
         self.assertTrue(self.rules.is_excluded("web/dist/index.html"))

@@ -80,7 +80,7 @@ void loop() { controller.loop(); }
 #endif
 
 #if defined(GM_PLATFORM_STM32) && defined(GM_STM32_SLOTS)
-// Asked by the OTA channel's receiver before it resets into the bootloader (fork/docs/STM32-PORT.md 13.6). Last in the file,
+// Asked by the OTA channel's receiver before it resets into the bootloader (firmware-update.md 13.6). Last in the file,
 // so that it does not shift the stock build's lines above it.
 bool gm_slots_prepare_update() { return controller.slotEnterUpdate(); }
 #endif

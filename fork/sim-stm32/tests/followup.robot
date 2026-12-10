@@ -1,5 +1,5 @@
 *** Comments ***
-T-37 (STM32-PORT.md 13.18): the module's follow-up after an install must not keep a waiting bootloader in its update mode.
+T-37 (firmware-update.md 13.18): the module's follow-up after an install must not keep a waiting bootloader in its update mode.
 The bootloader restarts its 30 s give-up at every request on the OTA channel, INFO included (boot_update.cpp), so a module
 that asks INFO every second kept it waiting for the follow-up's 5 minutes. The module now sends ABORT when the bootloader
 answers INFO and holds a slot it can start, and otherwise asks nothing for 40 s at a time (followUpStep() in

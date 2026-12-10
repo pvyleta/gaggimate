@@ -23,7 +23,7 @@ extern std::atomic<uint32_t> gm_diag_gap_max[task_watchdog::TASK_COUNT];
 #endif
 
 #ifdef GM_STM32_TEST_FAULT
-// Test-fault builds only (STM32-PORT.md section 11): the task that last marked each slot, so that gm_test_fault_poll() can
+// Test-fault builds only (faults-and-watchdog.md 11): the task that last marked each slot, so that gm_test_fault_poll() can
 // stop a task other than the loop and the supervisor sees that task's mark go stale (T-83). Defined in
 // gm_postmortem.cpp.
 extern std::atomic<TaskHandle_t> gm_test_fault_marking_task[task_watchdog::TASK_COUNT];

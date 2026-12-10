@@ -4,7 +4,7 @@
 PlatformIO takes a checksum of its configuration and of the NAMES of the .c/.cc/.cpp/.h/.hpp/.s/.S files under src/,
 include/ and lib/ when a run starts, and deletes .pio/build, for every env, if it differs from the last run's. In a new
 checkout the first build creates such files after that (src/version.h, src/display/webassets/*, lib/OTA/src/ca_bundle.c,
-src/display/controllerimages/*), so the second run finds a new list and compiles everything again (LEDGER L-189). With
+src/display/controllerimages/*), so the second run finds a new list and compiles everything again (L-189). With
 the files in place from the start, the first run's checksum is the last one.
 
 The files come from the build's own pre: scripts (scripts/auto_firmware_version.py, embed_webui_pre.py, ca_bundle_pre.py

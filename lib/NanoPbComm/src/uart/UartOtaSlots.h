@@ -5,7 +5,7 @@
 
 // The two requests the fork adds to the UART update protocol in UartOta.h, for a controller with a bootloader and two flash
 // slots (the BlackPill's slot builds, GM_STM32_SLOTS), and the module's choices at start and in the follow-up
-// (GM_CONTROLLER_SLOTS); fork/docs/STM32-PORT.md 13.6 and 13.9 (SQ-02). Shared by three programs that are updated separately:
+// (GM_CONTROLLER_SLOTS); firmware-update.md 13.6 and 13.9 (SQ-02). Shared by three programs that are updated separately:
 // the bootloader (fork/stm32/bootloader/), the slot builds' receiver (UartOtaReceiverStm32.cpp) and the module
 // (src/display/core/). So everything here is part of the frozen path (13.11): the command codes, the request and answer layouts
 // and the reason values never change. A new field is appended under a new INFO_LAYOUT. Pure, no Arduino: test_uart_ota_slots.

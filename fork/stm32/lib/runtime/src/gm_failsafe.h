@@ -5,7 +5,7 @@
 // translation units that cannot see the controller's headers.
 //
 // gm_failsafe_stop() masks every interrupt, drives each output to its off level through the GPIO registers, then records why
-// it stopped in the RTC backup registers for the next boot to report (gm_postmortem.h, fork/docs/STM32-PORT.md section 11),
+// it stopped in the RTC backup registers for the next boot to report (gm_postmortem.h, faults-and-watchdog.md section 11),
 // and spins without feeding the watchdog. It does not return. The watchdog, if started, resets the chip.
 
 #ifndef __ASSEMBLER__

@@ -19,9 +19,9 @@ there, not here. This file only adds notes specific to Claude Code.
 - The main checkout's `.claude/settings.local.json` is excluded from git. It turns off connectors and skills that this
   project does not need. If a tool you expect is missing, it is probably turned off there. A worktree session cannot
   edit that file, so give the owner the change to make instead.
-- Keep token use low. Search the long docs in `fork/docs/` (STM32-PORT.md, HANDOVER.md, PLAN.md) and the `fork/docs/ledger/`
-  folder instead of reading them whole; `python fork/scripts/docs/index.py ledger` prints a one-line list, and
-  `gh issue list -R pvyleta/gaggimate` the open issues. Use
+- Keep token use low. Search the long docs in `fork/docs/` (the architecture docs, the lab notebook) instead of
+  reading them whole; `fork/docs/README.md` says what is where, and `gh issue list -R pvyleta/gaggimate` lists the
+  open issues. Use
   subagents for wide searches or for problems that are hard. Use the most expensive model only for problems that are
   exceptionally hard, and use it sparingly.
 - Run long builds, such as the first STM32 build or a full native test run, in the background.

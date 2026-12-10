@@ -1,4 +1,4 @@
-# The review that the merge gate requires of every pull request into master (LEDGER D-21). It replaced CodeRabbit.
+# The review that the merge gate requires of every pull request into master (D-21). It replaced CodeRabbit.
 #
 # Claude Code reads the change on the owner's subscription (secret CLAUDE_CODE_OAUTH_TOKEN) with read-only tools and
 # returns its findings in the shape of ANSWER_SCHEMA in fork/scripts/ci/claude_review.py, which then posts them as
@@ -8,7 +8,7 @@
 #
 # The script and the rules run from the pull request's base commit, so a pull request is judged by the review already
 # merged, and one that changes the review gets no approval (the owner merges it). This file itself still comes from the
-# pull request, as with any pull_request workflow: that gap is recorded in LEDGER D-21.
+# pull request, as with any pull_request workflow: that gap is recorded in D-21.
 #
 # Every push reviews again (the ruleset dismisses an approval on a push). After answering a finding in its thread
 # without a push, re-run the latest run of this workflow for the pull request (`gh run rerun <run id>`).
@@ -30,7 +30,7 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: read
-      pull-requests: write # posts the review; the repository lets Actions approve for this job (fork/docs/ENVIRONMENT.md 4.3)
+      pull-requests: write # posts the review; the repository lets Actions approve for this job (fork/docs/development/environment.md 4.3)
     env:
       GH_TOKEN: ${{ github.token }}
       PR: ${{ github.event.pull_request.number }}

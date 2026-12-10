@@ -1,5 +1,5 @@
 *** Comments ***
-T-77: the controller stops a heater that runs hard while the boiler's reading does not rise (HeaterRiseGuard.h, STM32-PORT.md
+T-77: the controller stops a heater that runs hard while the boiler's reading does not rise (HeaterRiseGuard.h, faults-and-watchdog.md
 section 15). The plant without mains is the cleanest way to show it on the real firmware: the heater pin goes on, nothing
 heats, and the MAX31855 keeps reading the room, as a thermocouple off the boiler would. plant.robot's heat-up test is the
 other half: with mains the boiler warms and the check stays quiet. Plausible numbers, not calibrated ones: "sim-tested" is

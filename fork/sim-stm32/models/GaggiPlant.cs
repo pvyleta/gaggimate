@@ -1,10 +1,10 @@
 // SQ-07 stage 4c: the espresso machine around the simulated BlackPill, the "plant", for Renode. Renode compiles this file
-// at load time (`include @GaggiPlant.cs`); gaggiuino_v3_plant.repl wires it to the pins (LEDGER section 2,
+// at load time (`include @GaggiPlant.cs`); gaggiuino_v3_plant.repl wires it to the pins (gaggiuino-v3-board.md section 2,
 // ControllerConfig.h GAGGIUINO_V3_STM32, GaggiuinoV3Outputs.h).
 //
 // What it does, in virtual time:
 //   - Mains zero-cross into PA0: one low pulse per half-cycle (100 per second on 50 Hz mains), falling at the zero-cross,
-//     as the board's optocoupler OK1 gives it (LEDGER L-172). MainsHz = 0 is a machine without mains.
+//     as the board's optocoupler OK1 gives it (L-172). MainsHz = 0 is a machine without mains.
 //   - Observers on the four outputs the controller drives: heater SSR1 (PA15), pump gate (PA1), valve (PC13) and the alt
 //     relay SSR2 (PA8). Each change is logged with the virtual time; the pump, which PSM switches every one or two
 //     half-cycles, is logged as on and off with its duty (below).
@@ -35,7 +35,7 @@ namespace Antmicro.Renode.Peripherals.Sensors
         // Room and tank water.
         private const double AmbientC = 25.0;
         private const double TankWaterC = 23.0; // what the controller's thermal feedforward assumes for incoming water
-        // Boiler. The owner's heater is 1360 W (LEDGER L-167); the autotune there measured a rise of about 1.48 C/s at full
+        // Boiler. The owner's heater is 1360 W (L-167); the autotune there measured a rise of about 1.48 C/s at full
         // power, which gives the heat capacity 1360 / 1.48 = about 920 J/K. Losses: the boiler held 102.75 C at about 7 %
         // output (L-167), about 95 W over 78 K, so about 0.8 K/W; the boiler then cools with a time constant of about 12 min.
         private const double HeaterWatts = 1360.0;
@@ -43,7 +43,7 @@ namespace Antmicro.Renode.Peripherals.Sensors
         private const double LossKelvinPerWatt = 0.8;
         private const double WaterJoulesPerGramKelvin = 4.18;
         // Pump: a vibration pump's flow falls with pressure. The owner's pump model is 10.205 ml/s at 1 bar and 5.521 ml/s at
-        // 9 bar (pumpModelCoeffs, LEDGER L-172); a straight line through them, scaled by the share of half-cycles PSM lets
+        // 9 bar (pumpModelCoeffs, L-172); a straight line through them, scaled by the share of half-cycles PSM lets
         // through.
         private const double PumpFlowAt1Bar = 10.205;
         private const double PumpFlowAt9Bar = 5.521;

@@ -2,7 +2,7 @@
 // STM32 port: the pure parts of the fault traps (gm_fault_traps.h, gm_fault_traps.cpp), free of the device
 // headers so that test/fork/test_fault_traps_logic can run them on the host: the MPU region encodings, where the stack guards
 // lie, which guard a faulting address hit, and the stack margin the diagnostics report once a guard sits in a stack. Why each
-// trap exists and what it costs: fork/docs/STM32-PORT.md section 14.
+// trap exists and what it costs: faults-and-watchdog.md section 14.
 //
 // Register layouts are ARMv7-M's (ARM DDI 0403, B3.5 "Protected Memory System Architecture"): an MPU region is a power of two
 // from 32 B to 4 GB, aligned to its own size, and where two regions overlap the higher region number decides. Everything here

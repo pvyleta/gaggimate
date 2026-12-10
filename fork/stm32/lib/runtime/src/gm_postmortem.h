@@ -1,7 +1,7 @@
 #pragma once
 // Why the controller last stopped, kept across the reset, and why the chip last reset. Implemented in
 // gm_postmortem.cpp; the pure rules and the report format are in gm_postmortem_logic.h, what the report lines
-// mean in fork/docs/STM32-PORT.md section 11.
+// mean in faults-and-watchdog.md section 11.
 // - The fail-safe stop (gm_failsafe.cpp), after it has driven the outputs off, calls gm_postmortem_record(): a few register
 //   writes into the RTC backup registers, with no heap, no kernel and interrupts masked.
 // - setup() calls gm_postmortem_boot() first: it reads and clears the RCC reset flags, takes a copy of the record and counts
