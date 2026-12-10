@@ -14,9 +14,8 @@ machine are [mains-test-rules.md](mains-test-rules.md); AGENTS.md hard rule 1 na
 
 - **Harm:** *High* fire, a burn, an electric shock, or a pressure part failing; *Medium* a one-shot fuse opens or a part is
   damaged, and the machine needs a repair; *Low* water on the counter, a spoiled shot, or a stop that needs a restart.
-- **Today** means `master` on 2026-12-10. The machine runs `v1.10.0-g9840c09` (since 2026-12-09), which differs in two
-  ways that matter here: its heater-rise check is still armed (H-02), and it does not watch the rocker tasks (H-13).
-  Installing a newer build is [#218](https://github.com/pvyleta/gaggimate/issues/218).
+- **Today** means `master` on 2026-12-10. The machine runs the release `v1.10.0-gaggifree3` (since 2026-12-10), built
+  from that `master`.
 - **Established:** VERIFIED (read in code, a datasheet or a schematic), DERIVED (worked out from those), UNVERIFIED (a
   guide or general knowledge, not checked for this machine), BENCH (seen on the machine). *Host-tested* and *sim-tested*
   name the fork's host tests (`test/fork/`) and the BlackPill sim (`fork/sim-stm32/tests/`); neither is the machine.
@@ -109,10 +108,8 @@ Was R-26 and R-T95-1.
   faults-and-watchdog.md section 7). Insulation near the boiler takes the heat. High only if both the cutout and the fuse
   failed.
 - **What stops it today.**
-  - On `master`, nothing in the firmware. The heater-rise check (T-77: a heater at 90 % or more whose reading does not rise
+  - Nothing in the firmware. The heater-rise check (T-77: a heater at 90 % or more whose reading does not rise
     3 C in 30 s) is built and switched off (ADR 26). The 170 C and sensor-error cut-offs cannot see it.
-  - On the machine's build `v1.10.0-g9840c09` the heater-rise check is still armed, with limits never tuned on the
-    machine.
   - The module's standby timeout ends heating 15 minutes after the last use (900 s on this machine; 0 turns it off).
   - The resettable cutout (180 to 185 C) and the thermal fuse (180 C), whichever opens first.
   - A reading that freezes at a fault, drops to 0 C or below, or fails half its reads trips the sensor-error count
@@ -291,7 +288,7 @@ Was R-16.
 - **What stops it today.** The fail-safe drives every output off on every fault, a failed assertion, a stack overflow, a
   failed allocation and every unused interrupt (T-04, T-15); null-pointer reads, division by zero and stack overflows into
   guard regions fault at once (T-61); the task watchdog resets the chip when the loop, heater, thermocouple, ADC or pump
-  task, or (on `master`, not yet on the machine) a rocker task, misses its mark (T-05, T-83); the hardware watchdog resets
+  task, or a rocker task, misses its mark (T-05, T-83); the hardware watchdog resets
   a hung processor; the next boot reports what stopped it (T-15).
 - **Established.** Host-tested and sim-tested (`safety.robot`, `fault_traps.robot`, `reset_flags.robot`). BENCH: the
   outputs read off over SWD at a stop (T-13); daily use on mains since 2026-12-07 (L-167).

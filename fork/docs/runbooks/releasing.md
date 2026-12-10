@@ -26,7 +26,7 @@ module updates both boards (section 2.4). An install goes over Wi-Fi, with `gm.p
 
 Everything published is public, and nothing deletes old test builds, which accumulate as pre-releases
 ([ADR 17](../adr/0017-the-module-updates-over-wi-fi.md), [ADR 19](../adr/0019-no-nightly-agents-publish-and-install.md)).
-`gh release list -R pvyleta/gaggimate` lists them; on 2026-12-10 the latest release was `v1.10.0-gaggifree2`.
+`gh release list -R pvyleta/gaggimate` lists them; on 2026-12-10 the latest release was `v1.10.0-gaggifree3`.
 
 ## 2. How the module finds updates
 
