@@ -8,7 +8,6 @@
     "Wire": "*"
   },
   "build": {
-    "flags": ["-I src"],
     "libArchive": false
   }
 }

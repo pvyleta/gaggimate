@@ -7,8 +7,8 @@
 
 #include <string.h>
 
-#include "../../../fork/lib/gm_j1/src/UartOtaRefusal.h"
-#include "../../../fork/lib/gm_j1/src/UartOtaSlots.cpp"
+#include <UartOtaRefusal.h>
+#include <UartOtaSlots.cpp>
 #include <gm_slots_logic.cpp> // the code under test, built into this test program
 #include <gm_slots_ota.h>
 

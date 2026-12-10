@@ -1,39 +1,74 @@
-"""Source selection and shim injection for the STM32 controller port (env:controller-stm32-blackpill).
+"""Source selection and shim injection for the STM32 controller port (env:controller-stm32-blackpill and its slot builds).
 
-1. Drop the ESP-only translation units. The controller env pulls in NanoPbComm as one library; its BLE transports
-   (NimBLE), display-side client and UART OTA sender have no use on the STM32, and several do not compile there. The
-   full UART OTA receiver goes too (task, queue, buffers, 9 KB of RAM for a link that refuses every update); a small
-   one that only refuses (UartOtaReceiverStm32.cpp) takes its place.
-2. Force-include fork/stm32/lib/compat/src/esp_compat.h into the project's own C++ sources only (fork/stm32/app, lib/*, the
-   shim itself and the runtime library), not into the Arduino core or third-party libraries, which neither need it nor can
-   see the headers it pulls in. The boot library is left out: it is pure and builds the same in the bootloader, which has
-   no Arduino.
+Every rule names the library it applies to, so that it holds wherever PlatformIO puts the library's files.
+
+1. Drop the ESP-only translation units of NanoPbComm. The env pulls the library in whole; its BLE transports (NimBLE),
+   display-side client and UART OTA sender have no use on the STM32, and several do not compile there. The full UART OTA
+   receiver goes too (task, queue, buffers, 9 KB of RAM for a link that refuses every update); a small one that only
+   refuses (gm_j1's UartOtaReceiverStm32.cpp) takes its place.
+2. Force-include fork/stm32/lib/compat/src/esp_compat.h into the C++ sources of this repository (fork/stm32/app, lib/*,
+   fork/lib/*, the port's libraries) and of PSM, and give those sources the FreeRTOS headers it pulls in. The Arduino core
+   and the other third-party libraries neither need it nor can see those headers. stm32_boot is left out: it is pure and
+   builds the same in the bootloader, which has no Arduino.
 3. Rename the fault handlers of the STM32duino FreeRTOS library out of the way, so fork/stm32/lib/runtime/src/gm_failsafe.cpp
    supplies them.
 4. After the link, fail the build if any interrupt vector still points at the startup file's Default_Handler loop.
 5. After the link, fail the build unless Reset_Handler's first call is __wrap_SystemInit(), which drives the outputs off.
 """
 
+import fnmatch
 import os
 import subprocess
 
 Import("env")  # noqa: F821
 
+# Library names as PlatformIO knows them (library.json's "name", else the folder's name).
+DROPPED = {
+    "NanoPbComm": (
+        "ble/*",
+        "GaggiMateClient.cpp",
+        "uart/UartOtaSender.cpp",
+        "uart/UartOtaReceiver.cpp",  # replaced by UartOtaReceiverStm32.cpp, which only refuses (T-07)
+    ),
+}
+NOT_PREPARED = {"stm32_boot"}
+# PSM is a git dependency that calls attachInterrupt() with an int mode, which the ArduinoCore-API based STM32 core 3
+# rejects (see esp_compat.h).
+PREPARED_THIRD_PARTY = {"PSM"}
+FREERTOS = "STM32duino FreeRTOS"
+FREERTOS_RENAMED_SOURCE = "STM32FreeRTOS.c"
 
-def skip_node(node):
-    return None
+
+def _inside(path, folder):
+    folder = os.path.normcase(os.path.abspath(folder))
+    return os.path.normcase(path).startswith(folder + os.sep)
 
 
-for pattern in (
-    "*/NanoPbComm/src/ble/*",
-    "*/NanoPbComm/src/GaggiMateClient.cpp",
-    "*/NanoPbComm/src/uart/UartOtaSender.cpp",
-    "*/NanoPbComm/src/uart/UartOtaReceiver.cpp",  # replaced by UartOtaReceiverStm32.cpp, which only refuses (T-07)
-):
-    env.AddBuildMiddleware(skip_node, pattern)  # noqa: F821
+def _library(build_env):
+    """The library builder that compiles with build_env, or None for the project's own sources and the framework."""
+    # The framework's sources are compiled before the library builders exist. Asking for them then would create them
+    # early, as copies of an environment that lacks the framework's include paths, so wait until PlatformIO has.
+    if DefaultEnvironment().get("__PIO_LIB_BUILDERS") is None:  # noqa: F821
+        return None
+    return next((lb for lb in env.GetLibBuilders() if lb.env is build_env), None)  # noqa: F821
 
 
-def rename_freertos_fault_handlers(lib_env, node):
+def _freertos_include_dirs():
+    for lb in env.GetLibBuilders():  # noqa: F821
+        if lb.name == FREERTOS:
+            return lb.get_include_dirs()
+    raise RuntimeError("stm32_sources: the %s library is not in the build" % FREERTOS)
+
+
+PROJECT_DIR = env.subst("$PROJECT_DIR")  # noqa: F821
+OUTSIDE = [env.subst("$PROJECT_WORKSPACE_DIR"), env.subst("$PROJECT_LIBDEPS_DIR")]  # noqa: F821
+
+
+def _in_repository(path):
+    return _inside(path, PROJECT_DIR) and not any(_inside(path, folder) for folder in OUTSIDE)
+
+
+def _rename_freertos_fault_handlers(build_env, node):
     # STM32FreeRTOS.c defines these three as strong symbols that blink LED_BUILTIN with the outputs left as they were.
     # The library is linked as objects, not an archive, so a second definition would not link. Renamed, its copies are
     # unreferenced and dropped by --gc-sections; the file's other functions (idle and tick hooks) are kept.
@@ -42,26 +77,34 @@ def rename_freertos_fault_handlers(lib_env, node):
     # in the object with objcopy, which needs a step between compile and link.
     renames = ["-D%s=stm32freertos_unused_%s" % (name, name)
                for name in ("HardFault_Handler", "BusFault_Handler", "UsageFault_Handler")]
-    return lib_env.Object(node, CCFLAGS=lib_env["CCFLAGS"] + renames)
+    return build_env.Object(node, CCFLAGS=build_env["CCFLAGS"] + renames)
 
 
-env.AddBuildMiddleware(rename_freertos_fault_handlers, "*/STM32duino FreeRTOS/src/STM32FreeRTOS.c")  # noqa: F821
+def _prepare(build_env, node):
+    # Called with the environment of whichever builder owns the node, so a library keeps its own include paths. esp_compat.h
+    # includes the FreeRTOS headers, which the library dependency finder cannot see behind a forced include.
+    return build_env.Object(node, CXXFLAGS=build_env["CXXFLAGS"] + ["-include", "esp_compat.h"],
+                            CPPPATH=build_env["CPPPATH"] + _freertos_include_dirs())
 
 
-def force_include(lib_env, node):
-    # The boot library sits under a lib/ folder too, which the first pattern below matches; it stays as it is.
-    if "fork/stm32/lib/boot/" in node.srcnode().get_abspath().replace("\\", "/"):
+def select_sources(build_env, node):
+    path = node.srcnode().get_abspath()
+    lb = _library(build_env)
+    name = lb.name if lb else None
+    if lb is not None and name in DROPPED:
+        relative = os.path.relpath(path, lb.src_dir).replace("\\", "/")
+        if any(fnmatch.fnmatch(relative, pattern) for pattern in DROPPED[name]):
+            return None
+    if name == FREERTOS and os.path.basename(path) == FREERTOS_RENAMED_SOURCE:
+        return _rename_freertos_fault_handlers(build_env, node)
+    if name in NOT_PREPARED:
         return node
-    # Called with the environment of whichever builder owns the node, so a library keeps its own include paths.
-    return lib_env.Object(node, CXXFLAGS=lib_env["CXXFLAGS"] + ["-include", "esp_compat.h"])
+    if name in PREPARED_THIRD_PARTY or _in_repository(path):
+        return _prepare(build_env, node)
+    return node
 
 
-# The leading * matters: the node paths are relative on one machine and absolute on another. "*lib/*" takes upstream's
-# libraries in lib/ and the port's in fork/stm32/lib/; the patterns must not overlap, or a source is wrapped twice. PSM is a
-# git dependency that calls attachInterrupt() with an int mode, which the ArduinoCore-API based STM32 core 3 rejects (see
-# esp_compat.h).
-for pattern in ("*lib/*", "*stm32/app/*", "*/PSM/src/*"):
-    env.AddBuildMiddleware(force_include, pattern)  # noqa: F821
+env.AddBuildMiddleware(select_sources)  # noqa: F821
 
 
 def check_unused_vectors(source, target, env):

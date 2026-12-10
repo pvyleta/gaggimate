@@ -10,7 +10,7 @@
 #include <string.h>
 #include <vector>
 
-#include "../../../fork/lib/gm_j1/src/UartOtaSlots.cpp"
+#include <UartOtaSlots.cpp>
 #include <gm_boot_receiver_logic.h>
 #include <gm_slots_logic.cpp> // the code under test, built into this test program
 

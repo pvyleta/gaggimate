@@ -3,6 +3,9 @@
 Prints the bootloader's info words, both slot headers (fixed part and flag words) and BKP17R to BKP19R, decoded. Needs the
 ST-Link and OpenOCD from PlatformIO; no other OpenOCD session or upload may run at the same time.
 
+The layout comes from fork/scripts/build/gm_slot_header.py, which fork/scripts/build/test_slot_layout.py holds to the
+bootloader's header in CI.
+
 Usage: python fork/scripts/bench/slots_read.py
 """
 import os
@@ -10,20 +13,25 @@ import re
 import subprocess
 import sys
 
-OCD = os.path.join(os.environ["USERPROFILE"], ".platformio", "packages", "tool-openocd")
-SLOT_BASE = (0x08004000, 0x08040000)
-BL_INFO = 0x08003FF0
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "build"))
+import gm_slot_header as gm  # noqa: E402
+
+OCD = os.path.join(os.path.expanduser("~"), ".platformio", "packages", "tool-openocd")
+SLOT_BASE = gm.SLOT_BASE
+BL_INFO = gm.BL_INFO_ADDRESS
 BKP17R = 0x40002894  # RTC base + 0x94; BKP18R and BKP19R follow
-MAGIC, CONFIRM, ERASED = 0x31534D47, 0x464E4F43, 0xFFFFFFFF
-BOOT = {1: "clean", 2: "failure", 3: "bootloader watchdog"}
-REJECT = {1: "crashed", 2: "never confirmed"}
-MODE = {0: "empty", 0x54445055: "UPDT (enter update)", 0x4E524C42: "BLRN (in bootloader)"}
+MAGIC, CONFIRM, ERASED = gm.MAGIC, gm.CONFIRM_VALUE, gm.ERASED
+BOOT = {gm.BOOT_CLEAN: "clean", gm.BOOT_FAILURE: "failure", gm.BOOT_BOOTLOADER_WATCHDOG: "bootloader watchdog"}
+REJECT = {gm.REJECT_CRASHED: "crashed", gm.REJECT_NEVER_CONFIRMED: "never confirmed"}
+MODE = {gm.MODE_NONE: "empty", gm.MODE_ENTER_UPDATE: "UPDT (enter update)", gm.MODE_IN_BOOTLOADER: "BLRN (in bootloader)"}
+# The header words read: the fixed part and the flag words, up to the last activation pair.
+HEADER_READ_WORDS = gm.H_ACTIVATIONS + 2 * gm.ACTIVATION_PAIRS
 RCC_FLAGS = ((31, "lpwr"), (30, "wwdg"), (29, "iwdg"), (28, "software"), (27, "por"), (26, "pin"), (25, "bor"))
 
 
 def read_words():
     cmds = ["init"]
-    for base, count in ((SLOT_BASE[0], 64), (SLOT_BASE[1], 64), (BL_INFO, 4), (BKP17R, 3)):
+    for base, count in ((SLOT_BASE[0], HEADER_READ_WORDS), (SLOT_BASE[1], HEADER_READ_WORDS), (BL_INFO, 4), (BKP17R, 3)):
         cmds.append(f"echo \"MEM 0x{base:08x} [read_memory 0x{base:08x} 32 {count}]\"")
     cmds.append("shutdown")
     args = [os.path.join(OCD, "bin", "openocd.exe"), "-s", os.path.join(OCD, "openocd", "scripts"), "-f",
@@ -48,18 +56,22 @@ def text(words, base, first, count):
 
 def slot(words, n):
     base = SLOT_BASE[n]
-    w = [words[base + 4 * i] for i in range(64)]
+    w = [words[base + 4 * i] for i in range(HEADER_READ_WORDS)]
     name = "AB"[n]
-    if w[0] == ERASED and w[1] == ERASED:
+    if w[gm.H_MAGIC] == ERASED and w[gm.H_LAYOUT] == ERASED:
         return f"slot {name}: erased header"
-    magic = "GMS1" if w[0] == MAGIC else f"magic 0x{w[0]:08x} (not valid)"
-    md5 = "".join(x.to_bytes(4, "little").hex() for x in w[5:9])[:8]
-    lines = [f"slot {name}: {magic}, layout {w[1]}, seq {w[2]}, size {w[3]}, md5 {md5}..., linked for slot {w[9]}, "
-             f"version {text(words, base, 10, 16)!r}"]
-    conf = "confirmed" if w[32] == CONFIRM else ("not confirmed" if w[32] == ERASED else f"confirmed (torn 0x{w[32]:08x})")
-    rej = "not rejected" if w[33] == ERASED else f"REJECTED ({REJECT.get(w[33], hex(w[33]))})"
-    boots = [BOOT.get(x, hex(x)) for x in w[34:44] if x != ERASED]
-    acts = [(w[48 + 2 * i], w[49 + 2 * i]) for i in range(8) if w[48 + 2 * i] != ERASED or w[49 + 2 * i] != ERASED]
+    magic = "GMS1" if w[gm.H_MAGIC] == MAGIC else f"magic 0x{w[gm.H_MAGIC]:08x} (not valid)"
+    md5 = "".join(x.to_bytes(4, "little").hex() for x in w[gm.H_MD5 : gm.H_MD5 + gm.MD5_WORDS])[:8]
+    version = text(words, base, gm.H_VERSION, gm.VERSION_BYTES // 4)
+    lines = [f"slot {name}: {magic}, layout {w[gm.H_LAYOUT]}, seq {w[gm.H_SEQ]}, size {w[gm.H_SIZE]}, md5 {md5}..., "
+             f"linked for slot {w[gm.H_SLOT]}, version {version!r}"]
+    c = w[gm.H_CONFIRMED]
+    conf = "confirmed" if c == CONFIRM else ("not confirmed" if c == ERASED else f"confirmed (torn 0x{c:08x})")
+    r = w[gm.H_REJECTED]
+    rej = "not rejected" if r == ERASED else f"REJECTED ({REJECT.get(r, hex(r))})"
+    boots = [BOOT.get(x, hex(x)) for x in w[gm.H_BOOTS : gm.H_BOOTS + gm.MAX_BOOTS] if x != ERASED]
+    pairs = [(w[gm.H_ACTIVATIONS + 2 * i], w[gm.H_ACTIVATIONS + 2 * i + 1]) for i in range(gm.ACTIVATION_PAIRS)]
+    acts = [(a, b) for a, b in pairs if a != ERASED or b != ERASED]
     lines.append(f"  {conf}, {rej}, boot words {len(boots)}: {', '.join(boots) or '-'}")
     if acts:
         lines.append("  activation pairs: " + ", ".join(
@@ -70,7 +82,7 @@ def slot(words, n):
 def main():
     words = read_words()
     bl = [words[BL_INFO + 4 * i] for i in range(4)]
-    blv = bl[1] if bl[0] == 0x4C424D47 and bl[2] == (~0x4C424D47 & ERASED) else 0
+    blv = bl[1] if bl[0] == gm.BL_INFO_MAGIC and bl[2] == (~gm.BL_INFO_MAGIC & ERASED) else 0
     print(f"bootloader: v{blv}" + ("" if blv else " (no info words: no bootloader of ours)"))
     print(slot(words, 0))
     print(slot(words, 1))
