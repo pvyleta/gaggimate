@@ -301,7 +301,7 @@ hazards above; the rest are project risks, most of them closed.
 | R-02 | The board's ADC might be an ADS1115 where the build expects an ADS1015 | Closed: the boot check found an ADS1015 (L-155). Not a hazard |
 | R-03 | I2C too slow or marginal for 500 samples a second | Closed at idle (L-155); the safety part is H-09 |
 | R-04 | Pump dimming on the wrong zero-cross timing | Closed: 99 and 100 edges a second at a power-on on mains (L-180), and the pump has run daily since. A wrong phase spoils pump control, it switches nothing it should not. Not a hazard |
-| R-05 | No board configuration matches and the controller reboots forever | Not a hazard: the outputs stay off. The check that causes it goes (ADR 30, #238) |
+| R-05 | No board configuration matches and the controller reboots forever | Not a hazard: the outputs stay off. The check that causes it is still in the code; ADR 30 decided to remove it, in #238 |
 | R-07 | Outputs float at power-up | H-04 |
 | R-08 | Mains on the board; a firmware fault could leave the heater on | H-12 and H-01 |
 | R-09 | GaggiMate's licence | Not a hazard: CC BY-NC-SA 4.0, personal use (AGENTS.md, Documentation conventions) |
