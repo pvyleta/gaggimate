@@ -103,6 +103,8 @@ jobs:
       - run: python -m unittest discover -s fork/scripts/ci -p "test_claude_review.py"
       # The split of the BlackPill sim's Robot files between its CI shards: no file may fall out of every shard (T-98).
       - run: python -m unittest discover -s fork/scripts/ci -p "test_shard_robot.py"
+      # The check that decides whether an install needs the owner's yes (AGENTS.md hard rule 5).
+      - run: python -m unittest discover -s fork/scripts/dev -p "test_install_needs_owner.py"
 
   stm32:
     needs: changes

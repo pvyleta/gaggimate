@@ -40,7 +40,7 @@ git -C "$top" rev-parse --verify --quiet origin/master >/dev/null || exit 0
 ahead=$(git -C "$main" rev-list --count origin/master..master 2>/dev/null || echo 0)
 if ((ahead > 0)); then
     say "WARNING: the local master has $ahead commit(s) that origin/master lacks. They have to go through a pull"
-    say "request first: AGENTS.md, Git workflow, 'A commit on the local master'."
+    say "request first: fork/docs/development/git-workflow.md, 'Shared checkouts'."
 elif [[ "$(git -C "$main" symbolic-ref --quiet --short HEAD 2>/dev/null)" != master ]]; then
     # Another branch is checked out there, so move master alone. git refuses if a worktree has master checked out.
     git -C "$main" fetch --quiet . refs/remotes/origin/master:refs/heads/master 2>/dev/null ||

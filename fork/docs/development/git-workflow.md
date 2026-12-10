@@ -1,0 +1,82 @@
+# Git workflow
+
+The full procedure behind AGENTS.md's Git workflow. `master` on the fork is the working branch ([ADR 13](../adr/0013-the-work-lives-on-the-fork.md)),
+and it changes only through pull requests ([ADR 15](../adr/0015-changes-land-through-pull-requests.md)).
+
+## The merge gate
+
+A ruleset on `master` requires a pull request, the checks `ci-gate`, `claude-review`, `SonarCloud Code Analysis` and
+`CodeQL`, one approving review and every conversation resolved, and it refuses force pushes and deletion. The approval
+is the Claude review's, posted by `github-actions[bot]` ([ADR 21](../adr/0021-a-claude-review-replaces-coderabbit-in.md)):
+agents open pull requests from the owner's account, and nobody can approve their own. The local `master` only ever
+fast-forwards to `origin/master`.
+
+## At the start of a session
+
+`bash fork/scripts/dev/sync_master.sh` fast-forwards the main checkout and a new session worktree to `origin/master`,
+warns about commits that exist only on the local `master`, and in a new session worktree runs
+`fork/scripts/dev/prepare_checkout.py`. Claude Code runs it through a SessionStart hook.
+
+## A change, step by step
+
+Docs go this way too.
+
+1. **Branch** from `origin/master`: `<issue>-short-name` (such as `142-pump-gate`), or `fix/...` and `docs/...` for work
+   without an issue.
+2. **Commit** with a conventional message: `feat(stm32): ...`, `fix(controller): ...`, `docs: ...`. Format C/C++ first
+   (AGENTS.md hard rule 8).
+3. **Review a larger change on the PC before you push it**: `bash fork/scripts/dev/local_review.sh`, once per pull
+   request, in the background (up to 15 minutes). Larger means 200 or more changed lines outside `*.md`, or any change
+   under a STRICT path of `.github/claude-review/rules.md`. Fix the correctness and safety findings, commit, do not run
+   it again, and push. It is not a gate: if it skips or fails, say so in your report and push anyway. It runs the local
+   `claude` CLI on the owner's subscription with the review's own rules, never on an API key.
+4. **Push and open the pull request**: `git push -u origin <branch>`, then
+   `gh pr create -R pvyleta/gaggimate --base master --title "..." --body-file <file>`. The body follows
+   `.github/pull_request_template.md` and names its issue with `Closes #NN`, or `Part of #NN` when the issue stays open.
+   The title becomes the squash commit's message. One issue is one pull request.
+5. **Turn auto-merge on**: `gh pr merge <number> -R pvyleta/gaggimate --auto --squash`. GitHub merges once everything is
+   green. Never merge past the gate (`gh pr merge --admin`, or the owner's bypass): that is the owner's. A pull request
+   that cannot read the repository's secrets (from Dependabot or another fork) gets no SonarQube Cloud result and stays
+   blocked on purpose; the owner decides about it.
+6. **Answer the reviews.** Fix or answer every review comment and every failed check, then resolve the thread. So that
+   review rounds end: from the second round on, push a fix only for correctness, safety, a broken check or a real gap in
+   what the issue asks for, and put a round's fixes into one push. Answer other points (wording, style, nitpicks) in
+   their thread with a one-line reason and resolve it without pushing; do not reopen what is resolved. Read the review's
+   text too: points outside the changed lines have no thread, and the review may approve while they stand.
+   - The Claude review runs on every push to a pull request that is not a draft, and approves once no finding is
+     blocking; minor findings and nits only open threads.
+   - If you answer a blocking finding instead of fixing it (it is wrong, or the owner decided otherwise), reply in its
+     thread, then re-run the review on the same commit with the command at the end of its text
+     (`gh run rerun <run id> -R pvyleta/gaggimate`, the latest run only); it reads your reply. Each run costs the
+     owner's Claude usage, so re-run only for that or for a run that failed.
+   - The review never approves a pull request that changes the review itself (`claude-review.yml`,
+     `.github/claude-review/`, `fork/scripts/ci/claude_review.py`): ask the owner to merge that one.
+   - If a suggestion would weaken a safety path, decline it in the thread with the reason.
+   - Never write `@claude` in a comment: from the owner's account it starts the Claude Action.
+7. **After the merge**, bring the local `master` up: `git -C <main checkout> fetch origin`, then, if the main checkout is
+   on `master` and clean, `git -C <main checkout> merge --ff-only --no-overwrite-ignore origin/master`. If it is on
+   another branch, leave it there (another session may be using it): `git -C <main checkout> fetch origin master:master`
+   moves `master` alone. If git refuses because an ignored file is in the way, tell the owner. GitHub deletes the merged
+   branch, and a squash merge makes a new commit, so cut the next branch from `origin/master`.
+
+A branch the owner said to keep separate, such as `sq-01-steam-refill`, is pushed without a pull request.
+
+## Upstream merges
+
+Take upstream's changes by [upstream-merge.md](../runbooks/upstream-merge.md): `git fetch upstream` and
+`git merge upstream/master` on a branch. Its pull request lands as a merge commit (`--auto --merge`, never `--squash`),
+because a squash would drop upstream's history from `master`
+([ADR 20](../adr/0020-merge-commits-allowed-for-upstream-merges.md)). Never use GitHub's "Sync fork" button, and never
+rebase `master`. After the merge, run `python -m platformio test -e native -f fork/test_frozen_link` before anything is
+flashed: a failure means the merged module may no longer talk to the bootloader already on the BlackPill. Do not just
+update the test's bytes; tell the owner, and follow the choice in the test's header
+([firmware-update.md](../architecture/firmware-update.md) 13.11).
+
+## Shared checkouts
+
+- Other sessions may be working in the main checkout. Stage only your own hunks, and never use a bare `git stash`.
+- The clone is shallow, and a full-history fetch is about 955 MB. Do not unshallow it.
+- If the local `master` has commits that `origin/master` lacks (`sync_master.sh` warns), put them on a branch, push it
+  and open its pull request, then move the local `master` back to `origin/master` with the main checkout clean
+  (`git -C <main checkout> checkout --no-overwrite-ignore -B master origin/master`). Never use `git reset --hard` for
+  it: that replaces ignored files.
