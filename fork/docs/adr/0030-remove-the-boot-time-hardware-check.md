@@ -17,8 +17,8 @@ stop (T-72). The check turns either into a restart loop instead.
 
 ## Decision
 
-Remove the check: `GaggiuinoV3Check`, `BoardCheck.h` and their host test. The V3 build will take its fixed
-configuration and log it. Done with #231 on 2026-12-10, which closed #238. ADR 8 stands for the fixed configuration.
+Remove the check: `GaggiuinoV3Check`, `BoardCheck.h` and their host test. The V3 build takes its fixed
+configuration and logs it. Done with #231 on 2026-12-10, which closed #238. ADR 8 stands for the fixed configuration.
 
 ## Consequences
 
