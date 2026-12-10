@@ -1,6 +1,6 @@
 """PlatformIO extra script: run the C and C++ compilers through ccache. For a developer's PC, not used by CI.
 
-fork/scripts/dev/setup_ccache.ps1 installs it on a PC and sets what it needs (ENVIRONMENT.md section 2.7, T-59).
+fork/scripts/dev/setup_ccache.ps1 installs it on a PC and sets what it needs (environment.md section 2.7, T-59).
 It is loaded for every PlatformIO project through the user environment variable
     PLATFORMIO_EXTRA_SCRIPTS=pre:<path of this file, with forward slashes>
 The cache is in the user environment variable CCACHE_DIR, outside AppData on purpose: the Claude desktop app is a

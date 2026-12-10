@@ -1,6 +1,6 @@
 """Keep reading the STM32 controller's USB log (VID 0483, PID 5740) into a file, and pass commands to it.
 
-Never stops draining the port, so the controller never drops log lines on our account (STM32-PORT.md section 10), and
+Never stops draining the port, so the controller never drops log lines on our account (faults-and-watchdog.md section 10), and
 reopens it after every reset or reflash. Each line gets the PC's wall-clock time. The controller only logs while a host
 holds DTR, which this reader does.
 

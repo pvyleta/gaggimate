@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The Claude review of a pull request into master, which the merge gate requires (LEDGER D-21).
+"""The Claude review of a pull request into master, which the merge gate requires (D-21).
 
     claude_review.py prepare --pr N --head SHA --dir DIR   CI: write DIR/task.md and the files it names
     claude_review.py publish --pr N --dir DIR              CI: post one review from $RESULT, Claude's structured output

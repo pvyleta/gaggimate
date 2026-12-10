@@ -18,7 +18,7 @@ ${SETPOINT}         93
 The Controller Counts 100 Zero-Crosses A Second
     [Documentation]    On 50 Hz mains the plant pulls PA0 low at each of the 100 zero-crosses a second. The pump's start-up
     ...    count (PSM cps() in DimmedPump::setup) sees them through EXTI0 for one second and reports 100 Hz, then divides
-    ...    by two, as on the machine (LEDGER L-180).
+    ...    by two, as on the machine (L-180).
     Set Up The BlackPill
     ${line}=    Wait For Log Entry    Detected ZC frequency:    timeout=10
     ${hz}=    Evaluate    int(re.search(r'Detected ZC frequency: (\\d+)Hz', $line).group(1))    modules=re
@@ -30,7 +30,7 @@ The Controller Counts 100 Zero-Crosses A Second
 
 The Heater Heats A Cold Boiler At Full Power
     [Documentation]    The stand-in brings J1 up and sends the display's default gains and a 93 C setpoint. Far below the
-    ...    setpoint the controller runs the heater at full power, the boiler rises at about 1.4 C/s (LEDGER L-167: 1.48
+    ...    setpoint the controller runs the heater at full power, the boiler rises at about 1.4 C/s (L-167: 1.48
     ...    C/s on the machine), and the controller's own reports over J1 follow the plant's boiler. The whole heat-up and
     ...    the hold at the setpoint take over two minutes of virtual time, so boiler_hold.robot checks them, in the slow
     ...    tests (README.md).

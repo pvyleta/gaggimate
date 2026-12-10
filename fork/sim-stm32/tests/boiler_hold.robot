@@ -17,7 +17,7 @@ ${SETPOINT}         93
 The Boiler Heats To The Setpoint And Holds It
     [Documentation]    The stand-in brings J1 up and sends the display's default gains and a 93 C setpoint. The controller
     ...    heats at full power, eases off as the boiler nears the setpoint, overshoots a little, as the machine does
-    ...    (LEDGER L-167: 3 C with the tuned gains), and then cycles the heater to hold it. The controller's own reports
+    ...    (L-167: 3 C with the tuned gains), and then cycles the heater to hold it. The controller's own reports
     ...    over J1 follow the plant's boiler.
     Set Up The Plant
     Execute Command    module_start ${SETPOINT}

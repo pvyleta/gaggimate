@@ -1,5 +1,5 @@
 *** Comments ***
-The fault traps (STM32-PORT.md section 14): a null-pointer read, an integer division by zero, a stack overflow into a guard
+The fault traps (faults-and-watchdog.md section 14): a null-pointer read, an integer division by zero, a stack overflow into a guard
 and a call into RAM must each fault through its own vector and end in the fail-safe stop, and the next boot must find a
 post-mortem record that names the fault. fork/scripts/sim.sh stm32 test builds a test-fault image of slot A (-DGM_STM32_TEST_FAULT,
 fault 10 s after boot) in a build folder of its own and passes its machine set-up in as SETUP_FAULTTEST. One image covers every

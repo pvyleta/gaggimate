@@ -1,4 +1,4 @@
-/* The linker script of env:stm32-bootloader (fork/docs/STM32-PORT.md section 13).
+/* The linker script of env:stm32-bootloader (firmware-update.md section 13).
  *
  * Sector 0 (16 KB) holds the vector table, the start-up code (.boot) and a load image of everything else, which the start-up
  * code copies to SRAM before it calls bootloader_main(). The bootloader then runs from SRAM, so that it keeps running

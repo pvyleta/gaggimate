@@ -5,7 +5,7 @@
 // task watchdog, when a control task stops marking itself alive.
 //
 // The stop touches no heap, no kernel and no Arduino API, since any of them may be what failed: it masks interrupts and writes
-// the GPIO registers first, from tables in flash, and only then records why it stopped (fork/docs/STM32-PORT.md section 11),
+// the GPIO registers first, from tables in flash, and only then records why it stopped (faults-and-watchdog.md section 11),
 // with the MPU off so that a stack guard cannot fault it. It does not feed the watchdog: once IWatchdog runs the chip resets
 // within its timeout and boots with the outputs off again; before that (a fault in static constructors, a clock that does not
 // start) it stays stopped.

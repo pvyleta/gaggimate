@@ -1,5 +1,5 @@
 #pragma once
-// The pure parts of the update path through the module (fork/docs/STM32-PORT.md section 13). Shared by the bootloader
+// The pure parts of the update path through the module (firmware-update.md section 13). Shared by the bootloader
 // (fork/stm32/bootloader/), the slot builds of the controller (runtime library, gm_slots.cpp), gm_slot_header.py (which
 // mirrors the layout in Python) and test/fork/test_slots_logic. Free of device headers, Arduino and FreeRTOS.
 //

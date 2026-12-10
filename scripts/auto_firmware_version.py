@@ -20,7 +20,7 @@ def get_firmware_specifier_build_flag():
                          stdout=subprocess.PIPE, text=True)
     build_version = ret.stdout.strip()
     if not build_version and env.GetProjectOption("custom_version_fallback", "") == "commit":
-        # Fork (pvyleta/gaggimate), set only in its two envs: builds are not tagged (LEDGER D-14), so
+        # Fork (pvyleta/gaggimate), set only in its two envs: builds are not tagged (D-14), so
         # stamp the commit as v0.0.0-g<sha>[-dirty]. Keep the vX.Y.Z shape: at every boot the module
         # parses its own and the controller's version (GitHubOTA), and from_string() in
         # lib/OTA/src/semver_extensions.cpp needs two dots; a bare SHA throws std::out_of_range and the

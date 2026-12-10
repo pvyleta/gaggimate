@@ -1,5 +1,5 @@
 *** Comments ***
-T-76 (STM32-PORT.md 13.9 and 13.18): what the module does after the controller refuses an update now rests on two things
+T-76 (firmware-update.md 13.9 and 13.18): what the module does after the controller refuses an update now rests on two things
 the real firmware does, checked here with j1.py in the module's place. The module's own code (busyRetryDelayMs() and
 activateStep() in lib/NanoPbComm/src/uart/UartOtaSlots.h, ControllerSlots.cpp) is covered by the host tests
 (test_uart_ota_slots, test_boot_receiver).

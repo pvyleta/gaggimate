@@ -3,7 +3,7 @@
 //
 // The controller stores one blob ("machine-hw"/"config") and only for dual boiler machines, so a Gaggiuino v3 build never
 // writes it. A persistent version would have to write flash only while the heater, pump and valve are off: a sector erase
-// takes 0.25 to 2 s (fork/docs/STM32-PORT.md 13.1), and code that runs from flash is expected to stall meanwhile.
+// takes 0.25 to 2 s (firmware-update.md 13.1), and code that runs from flash is expected to stall meanwhile.
 #include <cstddef>
 #include <cstdint>
 #include <cstring>

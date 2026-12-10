@@ -73,7 +73,7 @@ J1 use `tests/j1.py`, a small stand-in for the module's update sender (BEGIN, DA
 A test that needs minutes of virtual time and guards something no other test covers is tagged `slow` (`Test Tags    slow`
 in its file). `stm32 test` and pull-request CI leave those out; `stm32 test --slow`, the nightly workflow
 `fork-sim-nightly.yml` (only when master changed something the sim is made from since the last full run that passed) and
-the checks before a release (fork/docs/RELEASES.md section 4) run them, and so does naming the file. On 2026-12-10
+the checks before a release (fork/docs/runbooks/releasing.md section 4) run them, and so does naming the file. On 2026-12-10
 the only one is `boiler_hold.robot`.
 
 Measured on 2026-12-09 (#223): Renode runs the controller's instructions at 90 to 100 million a second on the owner's
@@ -231,7 +231,7 @@ wired up there. The stage 4b models have not been run on Windows.
 - Limits that stay (stage 3, G8 and G9): flash reads do not stall during an erase, and timing is one instruction per clock,
   with no wait states or bus contention. USB is placeholders only (G7).
 - Since stage 4c: the plant is plausible, not calibrated. The boiler is a single heat store with no lag between element,
-  water and thermocouple (the machine has about 9 s of dead time, LEDGER L-167), so the simulated overshoot is the
+  water and thermocouple (the machine has about 9 s of dead time, L-167), so the simulated overshoot is the
   controller's, not the machine's. No water tank, steam, puck that changes during a shot, or scale. The pump's duty is the
   share of time PSM holds its gate high; the triac's own timing is not modelled.
 - `module.py` stands in for the module's protocol side only: no Wi-Fi, web UI, profiles or brew process, and fixed gains.

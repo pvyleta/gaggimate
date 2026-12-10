@@ -1,5 +1,5 @@
 *** Comments ***
-The INFO half of followup.robot (T-37, STM32-PORT.md 13.18): a follow-up that asks INFO every second keeps a waiting
+The INFO half of followup.robot (T-37, firmware-update.md 13.18): a follow-up that asks INFO every second keeps a waiting
 bootloader in its update mode, and its ABORT ends the wait. A file of its own because it spends 40 s of virtual time in
 the update mode, where the bootloader polls its registers and the sim runs slowest, and the files run in parallel.
 

@@ -1,5 +1,5 @@
 // SQ-07 stage 4c: the machine around the board (models/GaggiPlant.cs), on top of gaggiuino_v3_sensors.repl. Pins:
-// LEDGER section 2, ControllerConfig.h GAGGIUINO_V3_STM32 and GaggiuinoV3Outputs.h; all four outputs are active high.
+// gaggiuino-v3-board.md section 2, ControllerConfig.h GAGGIUINO_V3_STM32 and GaggiuinoV3Outputs.h; all four outputs are active high.
 // Registered on port A, which carries the zero-cross and three of the outputs, so the monitor reaches it as gpioPortA.plant.
 plant: Sensors.GaggiPlant @ gpioPortA
     thermocouple: max31855

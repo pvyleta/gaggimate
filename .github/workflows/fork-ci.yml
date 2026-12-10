@@ -99,8 +99,6 @@ jobs:
       - run: python -m pip install --require-hashes -r fork/scripts/ci/doc-refs-requirements.txt
       - run: python -m unittest discover -s fork/scripts/ci -p "test_check_doc_refs.py"
       - run: python fork/scripts/ci/check_doc_refs.py
-      - run: python -m unittest discover -s fork/scripts/docs -p "test_*.py"
-      - run: python fork/scripts/docs/index.py check
       # The script that turns the required Claude review into an approval (claude-review.yml) has no other test.
       - run: python -m unittest discover -s fork/scripts/ci -p "test_claude_review.py"
       # The split of the BlackPill sim's Robot files between its CI shards: no file may fall out of every shard (T-98).

@@ -2,7 +2,7 @@
 
 The required review of every pull request into `master` follows these rules: the job `claude-review`
 (`.github/workflows/claude-review.yml`) on GitHub and `fork/scripts/dev/local_review.sh` on the owner's PC. They replace
-CodeRabbit's `.coderabbit.yaml` (LEDGER D-21). The review's approval is the one approving review the merge gate needs,
+CodeRabbit's `.coderabbit.yaml` (D-21). The review's approval is the one approving review the merge gate needs,
 so a change to this file, to the workflow or to `fork/scripts/ci/claude_review.py` changes what may merge without a human.
 On GitHub this file and the script are taken from the pull request's base commit, and a pull request that changes
 either of them, or the workflow, is never approved by the review: the owner merges it.
@@ -28,8 +28,8 @@ result, or which reader is misled by which sentence. A finding without that is n
 - **The stock build.** Hard rule 3: the fork's changes sit behind build flags (`GM_*`, `GAGGIUINO_V3_STM32`) or in
   `fork/stm32/lib/`, so the stock environments (`controller`, `display`, `display-headless-8m`) build as upstream's do. A
   change to the stock `controller` image needs the label `stock-binary-changed` and a reason.
-- **Docs that disagree.** The fork's docs (`fork/docs/`: HANDOVER.md, STM32-PORT.md, ENVIRONMENT.md, the ledger entries
-  in `ledger/`, the cards in `tasks/`, the side quests) are how the next agent starts cold, so a doc that contradicts
+- **Docs that disagree.** The fork's docs (`fork/docs/`: the README, the ADRs, the architecture, hardware and safety
+  docs, the runbooks, the lab notebook) and the issues are how the next agent starts cold, so a doc that contradicts
   the code, another doc or itself is a real defect: a claimed register setting the code does not make, a status that
   the record's own text contradicts, a procedure that a later decision replaced. Check claims about the code against
   the code.
@@ -39,7 +39,7 @@ result, or which reader is misled by which sentence. A finding without that is n
   too), a new fact without a status (VERIFIED, DERIVED, UNVERIFIED, BENCH), relative dates such as "today", and a
   record that lacks the fields its file's format asks for.
 - **Comments** (hard rule 9): a comment the change adds that holds only history (what was done when) and no reason. The
-  fork's IDs in comments (`L-`, `T-`, `R-`, `D-`, `Q-`, `SQ-` and a number) are wanted (LEDGER D-18): never flag an ID
+  fork's IDs in comments (`L-`, `T-`, `R-`, `D-`, `Q-`, `SQ-` and a number) are wanted (D-18): never flag an ID
   for being an ID or ask for one to be removed; flag only one the docs do not define.
 - **Privacy and security** (hard rule 4): a password, an email address, a LAN address or another private detail in the
   diff; a secret reachable by someone other than the owner; wider workflow permissions than the job needs.
@@ -165,8 +165,8 @@ Paths: `.github/workflows/**`, `.github/actions/**`, `.github/claude-review/**`,
 
 These decide what may merge into `master` without a human. Blocking: a required job that can now be skipped or ignore
 a failure; a check name that changed; wider token permissions; a way for someone other than the repository's owner to
-start a workflow that holds a secret; a review rule in this file that was weakened without a decision in
-`fork/docs/ledger/`.
+start a workflow that holds a secret; a review rule in this file that was weakened without a decision recorded as an ADR in
+`fork/docs/adr/`.
 
 ## Settled points
 
@@ -213,7 +213,7 @@ they apply.
 - `lib/GaggiMateController/src/peripherals/Heater.cpp`: autotune can run at any setpoint, zero included. A missing
   setpoint alone does not prove the heater is off while autotuning; T-65 reports the autotune output while
   `autotuning` is set.
-- `fork/docs/HANDOVER.md` may write `gm.py` for `fork/scripts/bench/gm.py`; the file map and AGENTS.md give the full path.
+- `fork/docs/README.md` may write `gm.py` for `fork/scripts/bench/gm.py`; the file map and AGENTS.md give the full path.
 
 ## Not reviewed
 

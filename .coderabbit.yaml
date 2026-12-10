@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
 #
-# CodeRabbit is switched off on the fork (LEDGER D-21): its free trial ran out on 2026-12-09, and the Claude review
+# CodeRabbit is switched off on the fork (D-21): its free trial ran out on 2026-12-09, and the Claude review
 # (.github/workflows/claude-review.yml) took over the required check and the approving review. Its review rules moved to
 # .github/claude-review/rules.md. This file keeps the app quiet until the owner uninstalls it; then it can go.
 language: en-US

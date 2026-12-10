@@ -3,7 +3,7 @@ Stage 4b of fork/docs/side-quests/SQ-07-simulate-the-machine.md;
 gap G2 of fork/docs/side-quests/SQ-07/stage-3-feasibility.md section 5.
 Reset flags (models/GaggiF411Rcc.cs, models/GaggiF411Iwdg.cs). The bootloader copies RCC_CSR's reset
 flags to BKP18R (and their complement to BKP19R) for the application, clears them with RMVF, and counts a watchdog reset of
-an image on trial as a failed trial (decide(), STM32-PORT.md 13.8). Renode's stock RCC always read power-on, pin and
+an image on trial as a failed trial (decide(), firmware-update.md 13.8). Renode's stock RCC always read power-on, pin and
 brown-out, and ignored RMVF, so a watchdog reset never showed as one. The software reset (SFTRSTF) is in clocks.robot.
 
 

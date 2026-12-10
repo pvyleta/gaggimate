@@ -1,4 +1,4 @@
-// Guard for the frozen path (fork/docs/STM32-PORT.md 13.11). The BlackPill's bootloader is written only over the ST-Link, so
+// Guard for the frozen path (firmware-update.md 13.11). The BlackPill's bootloader is written only over the ST-Link, so
 // after an upstream merge the rebuilt module must still speak to the one already on the board. This suite compiles
 // upstream's real UartTransport.cpp and compares what it puts on J1 with recorded bytes.
 // Host-side: pio test -e native -f fork/test_frozen_link.

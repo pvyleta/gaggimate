@@ -2,7 +2,7 @@
 // STM32 port: bring-up diagnostics. Built only with -DGM_STM32_DIAG (set in env:controller-stm32-blackpill); without it nothing
 // in this header exists. Every 10 s a task of its own (gm_diag.cpp) logs, over USB CDC, each task's stack
 // margin, the heap, the main stack, the ADC scheduling numbers and the longest gap between the task watchdog's marks. What each
-// field means and which values are a problem: fork/docs/STM32-PORT.md section 10.
+// field means and which values are a problem: faults-and-watchdog.md section 10.
 //
 // For C++ translation units of env:controller-stm32-blackpill; callers guard it with GM_STM32_DIAG.
 #ifdef GM_STM32_DIAG

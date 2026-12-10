@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Says whether the stock controller differs from upstream's only by log line numbers (fork/docs/UPSTREAM.md section 4).
+"""Says whether the stock controller differs from upstream's only by log line numbers (fork/docs/runbooks/upstream-merge.md section 4).
 
 The lines the fork adds to upstream's files move the __LINE__ that log calls carry, so compare_images.sh reports a
 difference even when the fork leaks nothing into the stock build. This checks that nothing else differs:

@@ -1,5 +1,5 @@
 // STM32 port: why the controller last stopped, kept across the reset, and why the chip last reset, reported over USB CDC and to
-// the module's log. What the report lines mean: fork/docs/STM32-PORT.md section 11. Rules and format: gm_postmortem_logic.h.
+// the module's log. What the report lines mean: faults-and-watchdog.md section 11. Rules and format: gm_postmortem_logic.h.
 //
 // The record lives in the RTC backup registers BKP0R to BKP16R. They are in the backup domain, which a system reset (the
 // independent watchdog, a software reset, the NRST pin, a brown-out) does not touch; only a backup-domain reset clears them
@@ -141,7 +141,7 @@ void gm_postmortem_start() { xTaskCreate(reporterTask, "postmortem", kReporterSt
 #ifndef GM_STM32_TEST_FAULT_DELAY_MS
 #define GM_STM32_TEST_FAULT_DELAY_MS 20000
 #endif
-static_assert(GM_STM32_TEST_FAULT >= 1 && GM_STM32_TEST_FAULT <= 9, "GM_STM32_TEST_FAULT is 1 to 9 (STM32-PORT.md section 11)");
+static_assert(GM_STM32_TEST_FAULT >= 1 && GM_STM32_TEST_FAULT <= 9, "GM_STM32_TEST_FAULT is 1 to 9 (faults-and-watchdog.md 11)");
 
 // Which fault: GM_STM32_TEST_FAULT, unless something rewrote this before the fault time. The BlackPill sim's tests do, so that
 // one test build covers every kind (fork/sim-stm32/tests/fault_traps.robot).

@@ -1,6 +1,6 @@
 #pragma once
 // MD5 (RFC 1321) for the bootloader, which checks a received image against the MD5 the module sent in BEGIN before it writes
-// the slot header (fork/docs/STM32-PORT.md 13.6). A plain implementation of the RFC's algorithm: no tables beyond the 64 sine
+// the slot header (firmware-update.md 13.6). A plain implementation of the RFC's algorithm: no tables beyond the 64 sine
 // constants, no heap, no library calls, so it runs from the bootloader's SRAM copy. MD5 is a checksum here, not security: the
 // module already computes it. Pure: test/fork/test_boot_receiver checks it against the RFC's test vectors.
 #include <stddef.h>

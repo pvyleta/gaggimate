@@ -80,7 +80,7 @@ void AutoWakeupPlugin::checkAutoWakeup() {
                      schedule.time.c_str(), currentDayOfWeek);
 
 #ifdef GM_CONTROLLER_SLOTS
-            // Wait for the module's start-up controller update check, which needs Standby (fork/docs/STM32-PORT.md 13.18)
+            // Wait for the module's start-up controller update check, which needs Standby (firmware-update.md 13.18)
             if (!ControllerSlots::instance().holdMode(MODE_BREW))
                 controller->setMode(MODE_BREW);
 #else

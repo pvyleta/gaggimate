@@ -251,7 +251,7 @@ bool ControllerSlots::info(InfoAnswer &out) {
     return transact(&request, 1, RESPONSE_TIMEOUT_MS, INFO_ATTEMPTS, answer) && decodeInfo(answer.data, answer.length, out);
 }
 
-// The application acts only with the machine idle (fork/docs/STM32-PORT.md 13.9). With a protocol mismatch the module does
+// The application acts only with the machine idle (firmware-update.md 13.9). With a protocol mismatch the module does
 // not drive the controller at all (Controller::updateControl()), so the controller is idle whatever the module's mode.
 bool ControllerSlots::machineIdle() const {
     if (_controller->isUpdating())

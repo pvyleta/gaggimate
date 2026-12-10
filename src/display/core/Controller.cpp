@@ -477,7 +477,7 @@ void Controller::onSystemInfo(const char *hardware, const char *version, uint32_
             activateStandby();
         pluginManager->trigger("controller:ready");
 #ifdef GM_CONTROLLER_SLOTS
-        // Standby until the module's start-up controller update check has decided; it needs Standby (STM32-PORT.md 13.18)
+        // Standby until the module's start-up controller update check has decided; it needs Standby (firmware-update.md 13.18)
         if (!ControllerSlots::instance().holdMode(settings.getStartupMode()))
             setMode(settings.getStartupMode());
 #else

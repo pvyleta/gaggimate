@@ -10,7 +10,7 @@ set -euo pipefail
 # are published as, and then runs `gh release create` against origin. With --dry-run it prints the commands instead and
 # publishes nothing. For a release it never creates, moves or pushes a tag. For a test build (--test) it pushes the new
 # tag itself; it never moves one.
-# Scheme, reasons and the steps: RELEASES.md. Not for upstream: the target is read from `git remote get-url origin`,
+# Scheme, reasons and the steps: releasing.md. Not for upstream: the target is read from `git remote get-url origin`,
 # and a target of jniebuhr/gaggimate is refused. scripts/release.sh is upstream's one-off script and is not used here.
 
 usage() {
@@ -19,7 +19,7 @@ Usage: fork/scripts/release/release_fork.sh [options] <tag>    a release, marked
        fork/scripts/release/release_fork.sh [options] --test   a test build of HEAD, published as a pre-release
 
   <tag>                 v<X>.<Y>.<Z>-gaggifree<N>: upstream's release X.Y.Z, the fork's build N,
-                        for example v1.10.0-gaggifree1 (RELEASES.md section 2)
+                        for example v1.10.0-gaggifree1 (releasing.md section 2)
   --test                Publish HEAD as the pre-release v<X>.<Y>.<Z>-g<sha7>: upstream's release X.Y.Z (the highest v* tag
                         merged into HEAD) and the commit. The script pushes that tag to origin itself and asks nothing. A
                         module installs it only when told to by name: fork/scripts/bench/gm.py update <tag>.
@@ -61,7 +61,7 @@ UPSTREAM_REPO="jniebuhr/gaggimate"
 # The tags of test builds, as scripts/auto_firmware_version.py excludes them from every other build's version.
 TEST_TAG_GLOB="v*-g[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]"
 IMAGES_DIR="src/display/controllerimages"
-BOOT_SECTOR_BYTES=16384 # sector 0, the bootloader's (STM32-PORT.md 13.3)
+BOOT_SECTOR_BYTES=16384 # sector 0, the bootloader's (firmware-update.md 13.3)
 
 TAG=""
 TEST=0
@@ -172,7 +172,7 @@ else
     # No dot after "gaggifree": the module's version parser splits on dots and would read -gaggifree.1 and -gaggifree.2 as
     # equal.
     [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-gaggifree[1-9][0-9]*$ ]] ||
-        die "'$TAG' does not match the fork's scheme v<X>.<Y>.<Z>-gaggifree<N>, for example v1.10.0-gaggifree1 (RELEASES.md section 2)"
+        die "'$TAG' does not match the fork's scheme v<X>.<Y>.<Z>-gaggifree<N>, for example v1.10.0-gaggifree1 (releasing.md section 2)"
     ok "release $TAG follows the scheme"
 fi
 
@@ -230,7 +230,7 @@ if [[ $BUILD -eq 1 ]]; then
     if [[ $FAILURES -ne 0 ]]; then
         die "not building: the checks above failed, so the image would carry the wrong version"
     fi
-    # A test-fault build (STM32-PORT.md section 11) or any other extra flag must never ride along into a published image.
+    # A test-fault build (faults-and-watchdog.md section 11) or any other extra flag must never ride along into a published image.
     [[ -z "${PLATFORMIO_BUILD_FLAGS:-}" ]] || die "PLATFORMIO_BUILD_FLAGS is set ($PLATFORMIO_BUILD_FLAGS); unset it first"
     [[ -z "${GM_BUILD_VERSION:-}" ]] || die "GM_BUILD_VERSION is set ($GM_BUILD_VERSION); unset it first"
     if [[ $TEST -eq 1 ]]; then export GM_BUILD_VERSION="$TAG"; fi
@@ -328,7 +328,7 @@ else
     fi
 
     # Since SQ-02 the module carries the controller: a module built without the slot builds only warns, and then never
-    # updates the BlackPill (T-32, STM32-PORT.md 13.17).
+    # updates the BlackPill (T-32, firmware-update.md 13.17).
     echo "==> Controller slot builds inside the module image"
     if [[ ! -f "$IMAGES_HEADER" ]] || ! grep -q '^#define GM_CONTROLLER_IMAGE_COUNT 2$' "$IMAGES_HEADER"; then
         bad "the module was built without the controller's slot builds ($IMAGES_HEADER has none): it would never update the BlackPill. Run fork/scripts/build/build_controller_images.sh, then build the module again (or pass --build)"
@@ -512,7 +512,7 @@ else
         echo "| \`$BOOT_ASSET\` | The BlackPill's bootloader, for the ST-Link only: write it at 0x08000000. Recovery; never sent over the air. |"
         echo "| \`$SLOT_A_ASSET\` | The BlackPill's controller in slot A (header and image), for the ST-Link only: write it at 0x08004000 and erase sector 6 (0x08040000), as \`pio run -e controller-stm32-blackpill-a -t upload\` does. Recovery; never sent over the air. |"
         echo
-        echo "Experimental. The controller switches a mains heater: read STM32-PORT.md, PLAN.md and RELEASES.md in the repository before flashing."
+        echo "Experimental. The controller switches a mains heater: read fork/docs/safety/mains-test-rules.md, fork/docs/runbooks/rollback.md and fork/docs/runbooks/releasing.md in the repository before flashing."
         echo "Licence: CC BY-NC-SA 4.0, as GaggiMate."
         echo
         echo "SHA-256:"

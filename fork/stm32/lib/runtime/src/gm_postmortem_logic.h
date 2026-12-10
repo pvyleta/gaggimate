@@ -2,7 +2,7 @@
 // The pure parts of the fault post-mortem (gm_postmortem.h, gm_postmortem.cpp and gm_failsafe.cpp), free
 // of FreeRTOS, Arduino and the device headers so that test/fork/test_postmortem_logic can run them on the host: the layout of the
 // record, its checksum, what the stop and each boot do to it, the address check the stop makes before it reads memory it cannot
-// trust, the reset-flag and reason names, the report lines, and when to send them (fork/docs/STM32-PORT.md section 11).
+// trust, the reset-flag and reason names, the report lines, and when to send them (faults-and-watchdog.md section 11).
 //
 // The record is WORDS 32-bit words kept in the RTC backup registers (BKP0R up), which a system reset (watchdog, software,
 // NRST pin, brown-out) leaves alone and only a backup-domain reset clears. Every function here works on a `volatile uint32_t *`

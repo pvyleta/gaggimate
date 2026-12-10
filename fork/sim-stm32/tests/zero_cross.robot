@@ -1,5 +1,5 @@
 *** Comments ***
-T-71: the zero-cross watchdog of the pump's gate (STM32-PORT.md section 16). The plant (models/GaggiPlant.cs) pulses the
+T-71: the zero-cross watchdog of the pump's gate (faults-and-watchdog.md section 16). The plant (models/GaggiPlant.cs) pulses the
 mains zero-cross into PA0, 100 times a second at 50 Hz, and `gpioPortA.plant MainsHz 0` stops it, as a failed detector
 would; the module stand-in (module.py) keeps J1 up and asks for the pump. The gate is PA1, read from GPIOA's output data
 register; the plant logs the pump as on at the gate's first rise and as off only 2.5 s after its last fall, so the times
@@ -102,7 +102,7 @@ The Link-Loss Stop Drives The Gate Low At Once
     Should Not Be In Log    ${TRIP_LINE}    timeout=1
 
 No Mains At Boot Keeps The Pump Off Until Mains Comes
-    [Documentation]    As on the bench, and once at a power-on on the machine (LEDGER L-172): no edges since boot. Asking
+    [Documentation]    As on the bench, and once at a power-on on the machine (L-172): no edges since boot. Asking
     ...    for the pump changes nothing and raises no fault, as before T-71. The sim gives one stray edge as PSM sets up
     ...    PA0 and attaches its interrupt (with no mains PA0 stays low here, since Renode applies no pull-up; the mechanism
     ...    was not traced), and a lone edge must not count as mains. Mains that comes later arms the watchdog, and the pump
