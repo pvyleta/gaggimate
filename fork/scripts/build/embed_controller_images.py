@@ -123,7 +123,20 @@ def render(images):
     return "\n".join(lines), "\n".join(blob)
 
 
+# The repository this script belongs to: the generated files go nowhere else.
+ROOT = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
+
+
+def inside_repository(path):
+    """path, resolved, if it lies inside the repository; raises ValueError otherwise."""
+    resolved = os.path.realpath(path)
+    if os.path.commonpath([ROOT, resolved]) != ROOT:
+        raise ValueError("%s is outside the repository (%s)" % (path, ROOT))
+    return resolved
+
+
 def write_if_changed(path, text):
+    path = inside_repository(path)
     if os.path.isfile(path):
         with open(path, "r", encoding="utf-8", newline="") as f:
             if f.read() == text:

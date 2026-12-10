@@ -53,12 +53,13 @@ def parse_header(path=HEADER):
     with open(path, encoding="utf-8") as f:
         text = _strip_comments(f.read())
     known = {}
-    for match in re.finditer(r"\benum\s+(?:class\s+)?\w+\s*(?::\s*\w+\s*)?\{(.*?)\}", text, flags=re.S):
+    for match in re.finditer(r"\benum\b[^{;]*\{([^}]*)\}", text):
         for item in match.group(1).split(","):
             if "=" in item:
                 name, value = item.split("=", 1)
                 known[name.strip()] = _evaluate(value, known)
-    pattern = r"\binline\s+constexpr\s+\w+\s+(\w+)\s*(\[[^\]]*\])?\s*=\s*([^;]+);"
+    # The header is clang-formatted, so single spaces stand where they do; that keeps the pattern free of backtracking.
+    pattern = r"\binline constexpr \w+ (\w+)(\[[^\]]*\])? = ([^;]+);"
     for match in re.finditer(pattern, text):
         name, is_array, value = match.groups()
         if is_array:
@@ -70,7 +71,7 @@ def parse_header(path=HEADER):
 
 def image_info_format(text):
     """struct ImageInfo as a struct module format, field by field."""
-    body = re.search(r"\bstruct\s+ImageInfo\s*\{(.*?)\};", text, flags=re.S).group(1)
+    body = re.search(r"\bstruct ImageInfo \{([^}]*)\};", text).group(1)
     known, _ = parse_header()
     codes = []
     for field in body.split(";"):
