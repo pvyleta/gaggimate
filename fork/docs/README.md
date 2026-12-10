@@ -25,7 +25,7 @@ As of 2026-12-10:
 | [hardware/](hardware/gaggiuino-v3-board.md) | [The Gaggiuino board and its pin map](hardware/gaggiuino-v3-board.md), [the module](hardware/module.md), [the machine after the Gaggiuino install](hardware/modded-classic.md), [operating the Gaggia Classic](hardware/gaggia-classic.md), [sources](hardware/sources.md) |
 | [safety/](safety/hazard-log.md) | [The hazard log](safety/hazard-log.md) and [the rules for work on the machine](safety/mains-test-rules.md) |
 | [runbooks/](runbooks/releasing.md) | Step by step: [releasing](runbooks/releasing.md), [merging upstream](runbooks/upstream-merge.md), [at the machine](runbooks/at-the-machine.md), [rollback](runbooks/rollback.md) |
-| [development/](development/environment.md) | [The PC, WSL2, CI and reviewers](development/environment.md), [testing](development/testing.md), [gotchas](development/troubleshooting.md) |
+| [development/](development/environment.md) | [The PC, WSL2, CI and reviewers](development/environment.md), [testing](development/testing.md), [troubleshooting](development/troubleshooting.md) |
 | [adr/](adr/README.md) | Architecture decision records: what was decided, when and why |
 | [lab-notebook/](lab-notebook/README.md) | The fork's own record of findings, measurements and dead ends, by date |
 | [glossary.md](glossary.md) | Terms |

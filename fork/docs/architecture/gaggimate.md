@@ -265,6 +265,33 @@ releases, `GM_OTA_DISPLAY_FIRMWARE` names the module's own image (`display-headl
 install by tag and a check that the machine is idle. The module brings the BlackPill's controller along itself
 (`GM_CONTROLLER_SLOTS`). See [firmware-update.md](firmware-update.md) and [releasing.md](../runbooks/releasing.md).
 
+### 5.1 The fork's gate on Update (`GM_OTA_START_GATE`)
+
+The user-facing behaviour is in [releasing.md](../runbooks/releasing.md) section 2.2 (L-195). md section 2.2. How `GM_OTA_START_GATE`
+works in the module (`display-headless-n16r8` and `display-sim` set it). `WebUIPlugin::handleOTAStart()` calls
+`startUpdate()` for a `req:ota-start` without a `tag`, on the AsyncTCP task that handles every WebSocket request.
+`startUpdate()` first reserves the update (`takeUpdate()`): it is refused if one is pending or running (`updating`,
+`Controller::isUpdating()`; with `GM_OTA_INSTALL_TAG` also an install by tag and `UpdateClaim`, which the controller update
+at start holds), and otherwise raises `ota:update:start`. From then on `Controller::isReady()` is false, so
+`startProcessLocked()` and `autotune()` start nothing, and `isActive()` (under the process lock) sees every process that
+started before. `ota_start_gate::refusal()` (`src/display/core/OtaStartGate.h`) then refuses, in this order, for another
+update, a running process (`isActive()`: shot, flush, steam, hot water, grind), `isAutotuning()`, or no update offered
+(`ota_start_gate::offered()` over the parts `update()` would install, against `GitHubOTA::isUpdateAvailable(true)` and
+`(false)`, the flags `update()` itself goes by). The offer comes last so that the process refusal shows even when nothing
+is offered. Refused, the reservation is given back (`ota:update:end`, `UpdateClaim::release()`) and `evt:ota-refused` with
+`cp`, `rid` (the request's, if any) and `reason` goes to every client. Otherwise `Controller::onOTAUpdate()`, upstream's
+and never called before the fork, runs `activateStandby()`; Brew, Steam or Water with nothing running goes to Standby
+too, so the heater's target drops. The main loop downloads as before and gives the reservation back if the update ends
+without a restart; the machine then stays in Standby.
+
+Every way an update starts in the module: the web UI's and the Android app's Update and `gm.py update --latest` send
+`req:ota-start` without a tag (gated as above); `gm.py update <tag>` sends one with a tag, which has its own gate
+(Standby, idle, `UpdateClaim`; `gm_ota::installAllowed()` in `lib/OTA/src/OtaTag.h`); the controller update at start
+(`ControllerSlots::machineIdle()` and the claim); the periodic check (`WebUIPlugin::loop()`) only checks, skips while a
+process runs and starts nothing. No other code in the display firmware writes its image (`esp_ota_begin`,
+`Update.begin`, `ArduinoOTA`, `ElegantOTA`: only `GitHubOTA`). Left as on upstream: the machine's buttons still work
+during the download, so a wake from Standby is possible then.
+
 ## 6. Drivers and libraries the port relies on
 
 All files named in this section are in `lib/GaggiMateController/src/` unless a path is given.

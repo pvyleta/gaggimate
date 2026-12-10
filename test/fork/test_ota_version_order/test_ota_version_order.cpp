@@ -4,7 +4,7 @@
 // lib/OTA/src/common.cpp). Both sides are parsed with from_string() after the leading 'v' is cut (GitHubOTA.cpp), and
 // compared with semver_compare() from the module's own semver.c. This suite runs those two files unchanged, so it shows
 // what the module will do with the stamps that scripts/auto_firmware_version.py writes and that
-// fork/scripts/release/release_fork.sh publishes (releasing.md section 2):
+// fork/scripts/release/release_fork.sh publishes (releasing.md section 3):
 //
 //   v1.10.0-gaggifree1                 a release (the tag itself)
 //   v1.10.0-gaggifree1-12-g86e934a     a build 12 commits after that tag, as a build of master carries it

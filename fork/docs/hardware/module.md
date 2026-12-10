@@ -169,8 +169,7 @@ port is not used.
   [releasing.md](../runbooks/releasing.md)). Who may install what: AGENTS.md, hard rule 5.
 - **The BlackPill comes along.** At each start the module brings the BlackPill to the controller build it carries, over J1
   ([firmware-update.md](../architecture/firmware-update.md) section 8).
-- **Over USB**, the fallback, with the machine unplugged at the wall: [releasing.md](../runbooks/releasing.md), "Updating
-  the module".
+- **Over USB**, the fallback, with the machine unplugged at the wall: [releasing.md](../runbooks/releasing.md) section 7.5.
 - **No rollback.** The module keeps a new image at once, so an image that does not boot or does not join Wi-Fi needs USB
   ([#148](https://github.com/pvyleta/gaggimate/issues/148)).
 - **Back to Gaggiuino:** [rollback.md](../runbooks/rollback.md).

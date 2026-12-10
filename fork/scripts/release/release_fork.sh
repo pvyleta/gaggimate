@@ -19,7 +19,7 @@ Usage: fork/scripts/release/release_fork.sh [options] <tag>    a release, marked
        fork/scripts/release/release_fork.sh [options] --test   a test build of HEAD, published as a pre-release
 
   <tag>                 v<X>.<Y>.<Z>-gaggifree<N>: upstream's release X.Y.Z, the fork's build N,
-                        for example v1.10.0-gaggifree1 (releasing.md section 2)
+                        for example v1.10.0-gaggifree1 (releasing.md section 3.1)
   --test                Publish HEAD as the pre-release v<X>.<Y>.<Z>-g<sha7>: upstream's release X.Y.Z (the highest v* tag
                         merged into HEAD) and the commit. The script pushes that tag to origin itself and asks nothing. A
                         module installs it only when told to by name: fork/scripts/bench/gm.py update <tag>.
@@ -172,7 +172,7 @@ else
     # No dot after "gaggifree": the module's version parser splits on dots and would read -gaggifree.1 and -gaggifree.2 as
     # equal.
     [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-gaggifree[1-9][0-9]*$ ]] ||
-        die "'$TAG' does not match the fork's scheme v<X>.<Y>.<Z>-gaggifree<N>, for example v1.10.0-gaggifree1 (releasing.md section 2)"
+        die "'$TAG' does not match the fork's scheme v<X>.<Y>.<Z>-gaggifree<N>, for example v1.10.0-gaggifree1 (releasing.md section 3.1)"
     ok "release $TAG follows the scheme"
 fi
 

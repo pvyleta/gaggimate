@@ -73,7 +73,7 @@ J1 use `tests/j1.py`, a small stand-in for the module's update sender (BEGIN, DA
 A test that needs minutes of virtual time and guards something no other test covers is tagged `slow` (`Test Tags    slow`
 in its file). `stm32 test` and pull-request CI leave those out; `stm32 test --slow`, the nightly workflow
 `fork-sim-nightly.yml` (only when master changed something the sim is made from since the last full run that passed) and
-the checks before a release (fork/docs/runbooks/releasing.md section 4) run them, and so does naming the file. On 2026-12-10
+the checks before a release (fork/docs/runbooks/releasing.md section 6) run them, and so does naming the file. On 2026-12-10
 the only one is `boiler_hold.robot`.
 
 Measured on 2026-12-09 (#223): Renode runs the controller's instructions at 90 to 100 million a second on the owner's
