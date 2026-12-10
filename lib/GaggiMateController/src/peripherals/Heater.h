@@ -30,7 +30,15 @@ class Heater {
 
     void setSetpoint(float setpoint);
     float getSetpoint() { return setpoint; };
-    float getDutyCycle() const { return output / TUNER_OUTPUT_SPAN * 100.0f; }
+    float getDutyCycle() const {
+#ifdef GM_PLATFORM_STM32
+        // stop(), a zero setpoint and a sensor error switch the pin off but leave the last output, which would be
+        // reported for a heater that is off. Autotune drives the pin with no setpoint.
+        if (sensor->isErrorState() || (!autotuning && setpoint <= 0.0f))
+            return 0.0f;
+#endif
+        return output / TUNER_OUTPUT_SPAN * 100.0f;
+    }
     void setTunings(float Kp, float Ki, float Kd);
     void autotune(int testTimeSec, int windowSize, int heaterWattage);
     bool isAutotuning() const { return autotuning; }

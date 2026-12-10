@@ -1,4 +1,4 @@
-// Unit test: the real Heater autotune loop with a host clock and GPIO.
+// Unit test: the real Heater, its autotune loop and its reported duty, with a host clock and GPIO.
 // pio test -e native -f fork/test_heater_autotune
 
 // Turns on the contents of native_stubs/Arduino.h, which is empty for the other suites that share the include path.
@@ -47,8 +47,9 @@ namespace {
 class FlatSensor : public TemperatureSensor {
   public:
     float read() override { return 20.0f; }
-    bool isErrorState() override { return false; }
+    bool isErrorState() override { return failed; }
     void setup() override {}
+    bool failed = false;
 };
 
 void resetFakes() {
@@ -84,6 +85,39 @@ void test_autotune_reaches_full_power_without_starving_watchdog() {
     TEST_ASSERT_FALSE(heater.isAutotuning());
 }
 
+// Runs the heater at a setpoint far above the sensor's 20 C until the PID reports an output.
+void heatUntilReported(Heater &heater) {
+    heater.setTunings(58.0f, 1.0f, 249.0f);
+    heater.setSetpoint(93.0f);
+    for (int i = 0; i < 5; ++i) {
+        fakeAdvanceMillis(1000);
+        heater.loop();
+    }
+    TEST_ASSERT_GREATER_THAN_FLOAT(0.0f, heater.getDutyCycle());
+}
+
+void test_duty_is_zero_once_the_heater_is_off() {
+    resetFakes();
+    FlatSensor sensor;
+    Heater heater(&sensor, 15, []() {}, [](float, float, float, float) {});
+
+    heatUntilReported(heater);
+    heater.stop();
+    TEST_ASSERT_EQUAL_FLOAT_MESSAGE(0.0f, heater.getDutyCycle(), "after stop(), before the heater task's next pass");
+    heater.loop();
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, heater.getDutyCycle());
+
+    heatUntilReported(heater);
+    heater.setSetpoint(0.0f);
+    heater.loop();
+    TEST_ASSERT_EQUAL_FLOAT_MESSAGE(0.0f, heater.getDutyCycle(), "with no setpoint");
+
+    heatUntilReported(heater);
+    sensor.failed = true;
+    heater.loop();
+    TEST_ASSERT_EQUAL_FLOAT_MESSAGE(0.0f, heater.getDutyCycle(), "with a failed sensor");
+}
+
 } // namespace
 
 void setUp() {}
@@ -92,5 +126,6 @@ void tearDown() {}
 int main(int, char **) {
     UNITY_BEGIN();
     RUN_TEST(test_autotune_reaches_full_power_without_starving_watchdog);
+    RUN_TEST(test_duty_is_zero_once_the_heater_is_off);
     return UNITY_END();
 }
