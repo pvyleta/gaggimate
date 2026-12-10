@@ -126,8 +126,11 @@ in place of `src/controller/`: `main.cpp` (start-up, section 3.1), `gm_controlle
 
 ### 2.4 Source selection: `stm32_sources.py`
 
-A `pre:` script of the controller env (`fork/scripts/build/stm32_sources.py`) does five things. Each rule names the
-library it applies to (by its `library.json` name), not a path, so it holds wherever PlatformIO puts the library:
+A `pre:` script of the controller env (`fork/scripts/build/stm32_sources.py`) does five things. The rules for one
+library (the dropped files, the renamed handlers, PSM, `boot`) name it by its `library.json` name, not a path, so they
+hold wherever PlatformIO puts it. The repository's own sources are picked by place: inside the project, outside `.pio`.
+A library of this repository that PlatformIO copies into `.pio/libdeps` (upstream's `NayrodPID`, a `file://` dependency
+of `GaggiMateController`) is a copy, and is not prepared:
 
 1. It leaves out the translation units that have no use on the STM32 or do not compile there: NanoPbComm's BLE
    transports (`src/ble/*`), the display-side client (`GaggiMateClient.cpp`), the UART OTA sender, and the full UART OTA

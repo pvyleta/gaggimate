@@ -1,6 +1,8 @@
 """Source selection and shim injection for the STM32 controller port (env:controller-stm32-blackpill and its slot builds).
 
-Every rule names the library it applies to, so that it holds wherever PlatformIO puts the library's files.
+The rules for one library name it (library.json's "name"), so that they hold wherever PlatformIO puts its files. The
+repository's own sources are picked by place: inside the project, outside .pio (a library that PlatformIO copies into
+.pio/libdeps, such as NayrodPID through a file:// dependency, is not prepared).
 
 1. Drop the ESP-only translation units of NanoPbComm. The env pulls the library in whole; its BLE transports (NimBLE),
    display-side client and UART OTA sender have no use on the STM32, and several do not compile there. The full UART OTA
