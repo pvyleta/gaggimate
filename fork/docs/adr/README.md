@@ -7,7 +7,7 @@ One file per decision, numbered. A rejected or superseded decision stays, with i
 | [1](0001-target-board-the-socketed-blackpill-gaggiuino.md) | Target board: the socketed-BlackPill Gaggiuino PCB v3 | Accepted | 2026-12-05 | D-01 |
 | [6](0006-fork-jniebuhr-gaggimate-on-github.md) | Fork jniebuhr/gaggimate on GitHub | Accepted | 2026-12-05 | D-06 |
 | [7](0007-patch-adsadc-for-the-ads1015-behind.md) | Patch ADSAdc for the ADS1015 behind a build flag | Accepted | 2026-12-05 | D-07 |
-| [8](0008-skip-board-detection-in-the-gaggiuino.md) | Skip board detection in the Gaggiuino V3 build | Accepted | 2026-12-05 | D-08 |
+| [8](0008-skip-board-detection-in-the-gaggiuino.md) | Skip board detection in the Gaggiuino V3 build | Accepted; amended by ADR 30 | 2026-12-05 | D-08 |
 | [10](0010-display-the-owner-generic-esp32-s3.md) | Display: the owner's generic ESP32-S3 N16R8 module | Accepted | 2026-12-05 | D-10 |
 | [11](0011-goal-a-drop-in-software-swap.md) | Goal: a drop-in software swap on unchanged hardware | Accepted | 2026-12-06 | D-11 |
 | [12](0012-weight-targets-without-a-scale-upstream.md) | Weight targets without a scale: upstream's virtual scale | Accepted | 2026-12-06 | D-12 |
@@ -28,3 +28,4 @@ One file per decision, numbered. A rejected or superseded decision stays, with i
 | [27](0027-work-is-tracked-in-github-issues.md) | Work is tracked in GitHub Issues | Accepted | 2026-12-09 | |
 | [28](0028-the-fork-own-files-live-under-fork.md) | The fork's own files live under fork/ | Accepted | 2026-12-09 | |
 | [29](0029-docs-with-standard-names.md) | Docs with standard names; the ledger split up | Accepted | 2026-12-10 | |
+| [30](0030-remove-the-boot-time-hardware-check.md) | The boot-time hardware check goes | Accepted | 2026-12-10 | |

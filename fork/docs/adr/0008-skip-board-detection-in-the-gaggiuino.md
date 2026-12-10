@@ -1,6 +1,6 @@
 # 8. Skip board detection in the Gaggiuino V3 build
 
-- **Status:** Accepted
+- **Status:** Accepted; amended by ADR 30 (the hardware check goes)
 - **Date:** 2026-12-05
 - **Decided by:** Owner (chose), Assistant (did)
 - **Was:** D-08 in the ledger (state: Implemented, builds)

@@ -25,14 +25,16 @@ machine are [mains-test-rules.md](mains-test-rules.md); AGENTS.md hard rule 1 na
 
 A stock Gaggia Classic switches its heater with two thermostats on the boiler, one for brewing and one for steam, and has
 a thermal fuse on the boiler behind them. Every Gaggiuino install removes both thermostats; the heater then runs through a
-solid-state relay (SSR) that the controller switches, and the thermal fuse stays (Gaggiuino's `wiring-basics.md`,
-UNVERIFIED for this machine). So on this machine the firmware does the thermostats' job, one thermocouple feeds both the
-temperature control and its cut-off, and the thermal fuse is the one stop that does not depend on that reading, as it was
-behind the thermostats before the install.
+solid-state relay (SSR) that the controller switches, and the thermal fuse stays (Gaggiuino's `wiring-basics.md`). This
+machine was installed that way, with a resettable cutout added in the steam thermostat's place (the owner, 2026-12-10).
+So the firmware does the thermostats' job, and one thermocouple feeds both the temperature control and its cut-off. The
+stops that do not depend on that reading are the resettable cutout, if its rating sits below the fuse's (not recorded),
+and the thermal fuse, as the fuse was behind the thermostats before the install.
 
 | Layer | What it stops | Independent of the firmware | Here |
 |---|---|---|---|
 | The machine's power switch | Everything: the board, the module, heater, pump and valve take their mains after it | Yes | DERIVED from Gaggiuino's stock wiring guide (the board's mains comes from the brew switch's feed); UNVERIFIED for this machine |
+| Resettable cutout in the steam thermostat's place | The heater, at its rating, if it is wired in series with the heater; reset by hand | Yes | Fitted, the owner's statement (2026-12-10); rating and wiring not recorded |
 | Boiler thermal fuse | The heater (on the 2009 120 V schematic it sits in the neutral, so the whole machine) at 180 C; one-shot | Yes | Fitted and rated 180 C, the owner's reading (L-T94-1); not seen by an agent |
 | Pump thermal fuse | A pump that overheats | Yes | Kept by Gaggiuino's installs (UNVERIFIED here) |
 | Over-pressure valve (OPV) | Pump pressure above about 11 bar, back to the tank | Yes | BENCH 2026-12-09: 10.4 to 11.4 bar against a shut steam knob ([gaggia-classic.md](../hardware/gaggia-classic.md)) |
@@ -47,9 +49,9 @@ behind the thermostats before the install.
 
 | ID | Hazard | Harm | Can it happen here | What stops it today |
 |---|---|---|---|---|
-| H-01 | Boiler overheats, reading true | Medium | Yes | 170 C cut-off, task watchdog, fail-safe; the thermal fuse |
-| H-02 | Boiler overheats, reading wrong but plausible | Medium | Yes | Only the thermal fuse and the standby timeout (rise check off, ADR 26) |
-| H-03 | Heater stuck on in hardware | Medium | Yes | Only the thermal fuse and the power switch |
+| H-01 | Boiler overheats, reading true | Medium | Yes | 170 C cut-off, task watchdog, fail-safe; the cutout and the thermal fuse |
+| H-02 | Boiler overheats, reading wrong but plausible | Medium | Yes | Only the cutout, the thermal fuse and the standby timeout (rise check off, ADR 26) |
+| H-03 | Heater stuck on in hardware | Medium | Yes | Only the cutout, the thermal fuse and the power switch |
 | H-04 | Loads switch on at power-up or reset | None | No: the board's pull-downs | Hardware, then the bootloader |
 | H-05 | Pump left on when the zero-cross stops | Low | Yes | Zero-cross watchdog (T-71) |
 | H-06 | Pump or valve stuck on in hardware | Low | Yes, rare | Only the power switch and the pump's fuse |
@@ -81,7 +83,7 @@ behind the thermostats before the install.
   - The task watchdog: a heater task silent for 2 s drives every output off and resets the chip (T-05).
   - The fail-safe on every fault, and the hardware watchdog for a hung processor (T-04, T-15, T-61).
   - Autotune stops above 125 C (`MAX_AUTOTUNE_TEMP`, upstream).
-  - The thermal fuse at 180 C.
+  - The resettable cutout (rating not recorded) and the thermal fuse at 180 C.
 - **Established.** VERIFIED in code. Host-tested: the cut-off's thresholds and window (`test_thermocouple_cutoff`,
   L-T83-1). Sim-tested: a boiler past 170 C and an open thermocouple each trip the stop, and it holds when the module
   resumes (`runaway.robot`); a stalled task and a fault turn every output off (`safety.robot`). BENCH: the outputs read
@@ -97,12 +99,12 @@ Was R-26 and R-T95-1.
   - its two leads short together between the tip and J4, and it reads the temperature where they touch, room temperature
     if near the board (the amplifier then reports its own cold-junction temperature);
   - an amplifier with a large offset.
-- **Can it happen here.** Yes. Gaggiuino's guide screws an M4 thermocouple "barely finger-tight" into the hole of the
-  removed brew thermostat (UNVERIFIED for this machine), on a machine that a vibratory pump shakes at every shot, and its
-  leads pass close to the hot boiler. A thermocouple that falls out entirely needs many turns; one that loosens a little
+- **Can it happen here.** Yes. The thermocouple sits in the hole of the removed brew thermostat (the owner, 2026-12-10),
+  where Gaggiuino's guide screws it in "barely finger-tight", on a machine that a vibratory pump shakes at every shot, and
+  its leads pass close to the hot boiler. A thermocouple that falls out entirely needs many turns; one that loosens a little
   and reads low does not.
-- **Harm.** Medium: the PID holds the heater at full power, and the boiler heats until the thermal fuse opens, roughly one
-  to two minutes from brew temperature (DERIVED: about 80 C at the 0.8 to 1.5 C/s measured at full power,
+- **Harm.** Medium: the PID holds the heater at full power, and the boiler heats until the cutout or the thermal fuse
+  opens, roughly one to two minutes from brew temperature to the fuse (DERIVED: about 80 C at the 0.8 to 1.5 C/s measured at full power,
   faults-and-watchdog.md section 15). Insulation near the boiler takes the heat. High if the fuse were missing or bridged.
 - **What stops it today.**
   - On `master`, nothing in the firmware. The heater-rise check (T-77: a heater at 90 % or more whose reading does not rise
@@ -110,7 +112,7 @@ Was R-26 and R-T95-1.
   - On the machine's build `v1.10.0-g9840c09` the heater-rise check is still armed, with limits never tuned on the
     machine.
   - The module's standby timeout ends heating 15 minutes after the last use (900 s on this machine; 0 turns it off).
-  - The thermal fuse at 180 C.
+  - The resettable cutout, if its rating is below 180 C, and the thermal fuse at 180 C.
   - A reading that freezes at a fault, drops to 0 C or below, or fails half its reads trips the sensor-error count
     (H-01): that covers an open or unplugged thermocouple, not a short or a loose one.
 - **Established.** DERIVED (faults-and-watchdog.md section 15). The shelved check: host-tested (32 cases,
@@ -126,14 +128,14 @@ Was R-26 and R-T95-1.
   (UNVERIFIED general knowledge); Gaggiuino's parts list names an SSR-40DA, and which SSR this machine has is not
   recorded.
 - **Can it happen here.** Yes.
-- **Harm.** Medium: the thermal fuse opens.
+- **Harm.** Medium: the cutout opens (reset by hand), or the thermal fuse opens.
 - **What stops it today.** Nothing the firmware drives can: the 170 C cut-off logs it, stops the pump and valve and shows
-  "Temperature error", and the boiler goes on heating. The thermal fuse and the power switch stop it. A stock Classic with
+  "Temperature error", and the boiler goes on heating. The cutout, the thermal fuse and the power switch stop it. A stock Classic with
   a welded thermostat is the same.
 - **Established.** Sim-tested: `runaway.robot` welds the SSR shut and checks that the stop comes at a reading just over
   170 C, that the controller's own heater output stays off and that the boiler goes on climbing.
-- **Open.** An earlier warning, before 170 C (a boiler that keeps heating with the heater output off), would buy the
-  owner about a minute to switch off before the fuse opens. Proposed as a P3 issue in #211's plan.
+- **Open.** An earlier warning, before 170 C (a boiler that keeps heating with the heater output off), would buy about a
+  minute to switch off before the fuse opens. The owner chose not to file it (2026-12-10, #211).
 
 ### H-04: Loads switch on at power-up or reset, before the firmware runs
 
@@ -191,8 +193,7 @@ Was R-25.
   `boot.robot` (no module at all).
 - **Open.** The 20 s comparison (`lastPingTime < now` in `GaggiMateController::loop()`) skips the timeout when the link
   drops in the 20 s before `millis()` wraps, after 49.7 days of uptime; the module's standby timeout has the same kind of
-  comparison. Unlikely here, where the machine is switched off at night (not recorded). Proposed as a P3 issue in #211's
-  plan, upstream-worthy.
+  comparison, and a thermal trip can fall between the read and the write that clear a link timeout. Unlikely here; #239.
 
 ### H-08: The machine starts by itself
 
@@ -300,7 +301,7 @@ hazards above; the rest are project risks, most of them closed.
 | R-02 | The board's ADC might be an ADS1115 where the build expects an ADS1015 | Closed: the boot check found an ADS1015 (L-155). Not a hazard |
 | R-03 | I2C too slow or marginal for 500 samples a second | Closed at idle (L-155); the safety part is H-09 |
 | R-04 | Pump dimming on the wrong zero-cross timing | Closed: 99 and 100 edges a second at a power-on on mains (L-180), and the pump has run daily since. A wrong phase spoils pump control, it switches nothing it should not. Not a hazard |
-| R-05 | No board configuration matches and the controller reboots forever | Not a hazard: the outputs stay off. The check that causes it is in #211's cleanup plan |
+| R-05 | No board configuration matches and the controller reboots forever | Not a hazard: the outputs stay off. The check that causes it goes (ADR 30, #238) |
 | R-07 | Outputs float at power-up | H-04 |
 | R-08 | Mains on the board; a firmware fault could leave the heater on | H-12 and H-01 |
 | R-09 | GaggiMate's licence | Not a hazard: CC BY-NC-SA 4.0, personal use (AGENTS.md, Documentation conventions) |
