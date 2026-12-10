@@ -1,7 +1,7 @@
 #pragma once
 // STM32 port: the pure part of the controller's remote log (gm_remote_log.cpp), free of FreeRTOS and
 // Arduino so that test/fork/test_remote_log runs it on the host. Every finished log line goes into this ring as well as to USB;
-// the server's pump task takes whole lines out and sends them to the module over J1 (lib/NanoPbComm/src/uart/UartLog.h).
+// the server's pump task takes whole lines out and sends them to the module over J1 (fork/lib/gm_j1/src/UartLog.h).
 #include <stddef.h>
 #include <stdint.h>
 

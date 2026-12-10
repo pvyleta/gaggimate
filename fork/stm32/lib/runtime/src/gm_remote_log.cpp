@@ -1,5 +1,5 @@
 // STM32 port: the controller's log and serial console over J1, for the module to serve on Wi-Fi (SQ-03). What it does and why:
-// remote-log.md 2.1. Wire format: lib/NanoPbComm/src/uart/UartLog.h. The ring:
+// remote-log.md 2.1. Wire format: fork/lib/gm_j1/src/UartLog.h. The ring:
 // gm_remote_log_logic.h.
 //
 // Two rules keep it out of the control loops' way:
@@ -12,10 +12,10 @@
 
 #include <Arduino.h>
 #include <GaggiMateServer.h>
+#include <UartLog.h>
 #include <gm_remote_log.h>
 #include <gm_remote_log_logic.h>
 #include <uart/UartFraming.h>
-#include <uart/UartLog.h>
 
 namespace {
 

@@ -3,7 +3,7 @@ T-37 (firmware-update.md 8.4): the module's follow-up after an install must not 
 The bootloader restarts its 30 s give-up at every request on the OTA channel, INFO included (boot_update.cpp), so a module
 that asks INFO every second kept it waiting for the follow-up's 5 minutes. The module now sends ABORT when the bootloader
 answers INFO and holds a slot it can start, and otherwise asks nothing for 40 s at a time (followUpStep() in
-lib/NanoPbComm/src/uart/UartOtaSlots.h). j1.py stands in for the module: these tests check what the real bootloader does with
+fork/lib/gm_j1/src/UartOtaSlots.h). j1.py stands in for the module: these tests check what the real bootloader does with
 those requests, not the module's code, which the host tests cover (test_uart_ota_slots, test_boot_receiver). The INFO test
 is followup_info.robot, a file of its own so that its 40 s in the update mode run beside these.
 

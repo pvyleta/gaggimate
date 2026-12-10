@@ -119,11 +119,11 @@ template <class Flash> class Receiver {
             // know this refusal sends no ABORT, so the bootloader leaves at once and the trial starts again.
             active_ = false;
             after_ = After::Reset;
-            return respond(out, ota::CMD_BEGIN, ota::STATUS_BEGIN_FAILED, ota::REASON_LAST_CONFIRMED);
+            return respond(out, ota::CMD_BEGIN, ota::STATUS_BEGIN_FAILED, ota::wire(ota::BeginReason::LastConfirmed));
         }
         if (size == 0 || size > gs::imageRoom(free_)) {
             active_ = false;
-            return respond(out, ota::CMD_BEGIN, ota::STATUS_BEGIN_FAILED, ota::REASON_SIZE);
+            return respond(out, ota::CMD_BEGIN, ota::STATUS_BEGIN_FAILED, ota::wire(ota::BeginReason::Size));
         }
         active_ = true;
         size_ = size;
@@ -153,10 +153,10 @@ template <class Flash> class Receiver {
         if (offset != written_ || count > size_ - offset)
             return respond(out, ota::CMD_DATA, ota::STATUS_BAD_OFFSET, written_);
         if (offset % 4 != 0 || (count % 4 != 0 && offset + count != size_))
-            return refuse(out, ota::CMD_DATA, ota::STATUS_WRITE_FAILED, ota::REASON_ALIGNMENT);
+            return refuse(out, ota::CMD_DATA, ota::STATUS_WRITE_FAILED, ota::wire(ota::WriteReason::Alignment));
         if (offset == 0) { // 7.5 step 4: a program for the free slot, checked before anything is erased
             if (count < 8 || !gs::vectorTableFits(free_, size_, ota::getU32(bytes), ota::getU32(bytes + 4)))
-                return refuse(out, ota::CMD_DATA, ota::STATUS_WRITE_FAILED, ota::REASON_NOT_FOR_SLOT);
+                return refuse(out, ota::CMD_DATA, ota::STATUS_WRITE_FAILED, ota::wire(ota::WriteReason::NotForSlot));
         }
 
         uint32_t words[ota::CHUNK_SIZE / 4];
@@ -172,17 +172,18 @@ template <class Flash> class Receiver {
         const uint8_t first = gs::sectorOf(address);
         const uint8_t last = gs::sectorOf(address + count - 1);
         if (first < gs::SLOT_FIRST_SECTOR[free_] || last > gs::slotLastSector(free_))
-            return refuse(out, ota::CMD_DATA, ota::STATUS_WRITE_FAILED, ota::REASON_ERASE); // never outside the free slot
+            return refuse(out, ota::CMD_DATA, ota::STATUS_WRITE_FAILED,
+                          ota::wire(ota::WriteReason::Erase)); // never outside the free slot
         for (uint8_t sector = first; sector <= last; ++sector) {
             if ((erased_ & (1u << sector)) != 0)
                 continue;
             states_[free_].valid = false; // from the first erase on, the slot is invalid
             if (!flash_.eraseSector(sector))
-                return refuse(out, ota::CMD_DATA, ota::STATUS_WRITE_FAILED, ota::REASON_ERASE);
+                return refuse(out, ota::CMD_DATA, ota::STATUS_WRITE_FAILED, ota::wire(ota::WriteReason::Erase));
             erased_ = static_cast<uint8_t>(erased_ | (1u << sector));
         }
         if (!flash_.programWords(address, words, wordCount))
-            return refuse(out, ota::CMD_DATA, ota::STATUS_WRITE_FAILED, ota::REASON_PROGRAM);
+            return refuse(out, ota::CMD_DATA, ota::STATUS_WRITE_FAILED, ota::wire(ota::WriteReason::Program));
         written_ += count;
         lastChunk_ = count;
         return respond(out, ota::CMD_DATA, ota::STATUS_OK, written_);
@@ -207,18 +208,18 @@ template <class Flash> class Receiver {
         uint8_t digest[gm_md5::DIGEST_LEN];
         md5.finish(digest);
         if (!ota::sameMd5(digest, md5_))
-            return respond(out, ota::CMD_END, ota::STATUS_VERIFY_FAILED, ota::REASON_MD5);
+            return respond(out, ota::CMD_END, ota::STATUS_VERIFY_FAILED, ota::wire(ota::VerifyReason::Md5));
 
         const long infoOffset = gs::findImageInfo(image, size_);
         if (infoOffset < 0)
-            return respond(out, ota::CMD_END, ota::STATUS_VERIFY_FAILED, ota::REASON_NO_IMAGE_INFO);
+            return respond(out, ota::CMD_END, ota::STATUS_VERIFY_FAILED, ota::wire(ota::VerifyReason::NoImageInfo));
         const auto *imageInfo = reinterpret_cast<const gs::ImageInfo *>(image + infoOffset);
         if (imageInfo->slot != free_)
-            return respond(out, ota::CMD_END, ota::STATUS_VERIFY_FAILED, ota::REASON_WRONG_SLOT);
+            return respond(out, ota::CMD_END, ota::STATUS_VERIFY_FAILED, ota::wire(ota::VerifyReason::WrongSlot));
         if (imageInfo->infoVersion < gs::IMAGE_INFO_VERSION || imageInfo->layout > gs::LAYOUT)
-            return respond(out, ota::CMD_END, ota::STATUS_VERIFY_FAILED, ota::REASON_NEWER_LAYOUT);
+            return respond(out, ota::CMD_END, ota::STATUS_VERIFY_FAILED, ota::wire(ota::VerifyReason::NewerLayout));
         if (!gs::vectorTableFits(free_, size_, ota::getU32(image), ota::getU32(image + 4)))
-            return respond(out, ota::CMD_END, ota::STATUS_VERIFY_FAILED, ota::REASON_VECTOR_TABLE);
+            return respond(out, ota::CMD_END, ota::STATUS_VERIFY_FAILED, ota::wire(ota::VerifyReason::VectorTable));
         flash_.service();
 
         gs::HeaderFields fields{};
@@ -240,7 +241,7 @@ template <class Flash> class Receiver {
         if (!flash_.programWords(base + 4 * gs::H_LAYOUT, fresh + gs::H_LAYOUT, gs::H_HEADER_CRC - gs::H_LAYOUT + 1) ||
             !flash_.programWords(base + 4 * gs::H_MAGIC, fresh + gs::H_MAGIC, 1) ||
             gs::checkHeader(header(free_), free_) != gs::HeaderCheck::Ok)
-            return respond(out, ota::CMD_END, ota::STATUS_VERIFY_FAILED, ota::REASON_HEADER_WRITE);
+            return respond(out, ota::CMD_END, ota::STATUS_VERIFY_FAILED, ota::wire(ota::VerifyReason::HeaderWrite));
         states_[free_] = gs::slotState(header(free_), true);
         done_ = true;
         return respond(out, ota::CMD_END, ota::STATUS_OK, written_);
@@ -252,25 +253,25 @@ template <class Flash> class Receiver {
         if (length < ota::ACTIVATE_LEN || request[1] >= gs::SLOT_COUNT)
             return respond(out, ota::CMD_ACTIVATE, ota::STATUS_MALFORMED, 0);
         if (done_ || active_)
-            return respond(out, ota::CMD_ACTIVATE, ota::STATUS_BAD_STATE, ota::REASON_TRANSFER_RUNNING);
+            return respond(out, ota::CMD_ACTIVATE, ota::STATUS_BAD_STATE, ota::wire(ota::ActivateReason::TransferRunning));
         const uint8_t slot = request[1];
         const gs::SlotState &state = states_[slot];
         if (!state.valid)
-            return respond(out, ota::CMD_ACTIVATE, ota::STATUS_BAD_STATE, ota::REASON_NOT_VALID);
+            return respond(out, ota::CMD_ACTIVATE, ota::STATUS_BAD_STATE, ota::wire(ota::ActivateReason::NotValid));
         if (state.rejected)
-            return respond(out, ota::CMD_ACTIVATE, ota::STATUS_BAD_STATE, ota::REASON_REJECTED);
+            return respond(out, ota::CMD_ACTIVATE, ota::STATUS_BAD_STATE, ota::wire(ota::ActivateReason::Rejected));
         if (!state.confirmed)
-            return respond(out, ota::CMD_ACTIVATE, ota::STATUS_BAD_STATE, ota::REASON_NOT_CONFIRMED);
+            return respond(out, ota::CMD_ACTIVATE, ota::STATUS_BAD_STATE, ota::wire(ota::ActivateReason::NotConfirmed));
         const uint32_t *words = header(slot);
         const ota::SlotInfo reported = gs::slotInfo(words, state);
         if (!ota::sameMd5(reported.md5, request + 2))
-            return respond(out, ota::CMD_ACTIVATE, ota::STATUS_BAD_STATE, ota::REASON_OTHER_MD5);
+            return respond(out, ota::CMD_ACTIVATE, ota::STATUS_BAD_STATE, ota::wire(ota::ActivateReason::OtherMd5));
         uint8_t pair = 0;
         while (pair < gs::ACTIVATION_PAIRS &&
                (gs::isSet(words[gs::H_ACTIVATIONS + 2 * pair]) || gs::isSet(words[gs::H_ACTIVATIONS + 2 * pair + 1])))
             ++pair;
         if (pair == gs::ACTIVATION_PAIRS)
-            return respond(out, ota::CMD_ACTIVATE, ota::STATUS_BAD_STATE, ota::REASON_NO_ACTIVATION_LEFT);
+            return respond(out, ota::CMD_ACTIVATE, ota::STATUS_BAD_STATE, ota::wire(ota::ActivateReason::NoActivationLeft));
         uint32_t seq = 0;
         for (uint8_t s = 0; s < gs::SLOT_COUNT; ++s)
             if (states_[s].valid && states_[s].seq > seq)
@@ -279,7 +280,7 @@ template <class Flash> class Receiver {
         const uint32_t value[2] = {seq, ~seq};
         after_ = After::Reset; // written or torn, the next boot decides; a torn pair is ignored (section 9)
         if (!flash_.programWords(gs::SLOT_BASE[slot] + 4 * (gs::H_ACTIVATIONS + 2 * pair), value, 2))
-            return respond(out, ota::CMD_ACTIVATE, ota::STATUS_WRITE_FAILED, ota::REASON_ACTIVATION_WRITE);
+            return respond(out, ota::CMD_ACTIVATE, ota::STATUS_WRITE_FAILED, ota::wire(ota::ActivateReason::ActivationWrite));
         states_[slot].seq = gs::effectiveSeq(words);
         done_ = true;
         return respond(out, ota::CMD_ACTIVATE, ota::STATUS_OK, seq);

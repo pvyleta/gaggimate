@@ -1,4 +1,4 @@
-// Pins the requests the fork adds to the UART update protocol (lib/NanoPbComm/src/uart/UartOtaSlots.h): the INFO answer's
+// Pins the requests the fork adds to the UART update protocol (fork/lib/gm_j1/src/UartOtaSlots.h): the INFO answer's
 // bytes, what the application does with each request, the module's choice at start, the follow-up after an install and the
 // module's answer to a refusal (firmware-update.md 8). The INFO layout is part of the frozen path (section 10), so
 // the byte offsets are pinned here. The failed-trial count in the rejection note, the follow-up's step and the fallback
@@ -7,8 +7,8 @@
 
 #include <string.h>
 
-#include "../../../lib/NanoPbComm/src/uart/UartOtaRefusal.h"
-#include "../../../lib/NanoPbComm/src/uart/UartOtaSlots.h"
+#include "../../../fork/lib/gm_j1/src/UartOtaRefusal.h"
+#include "../../../fork/lib/gm_j1/src/UartOtaSlots.cpp"
 #include <gm_slots_logic.cpp> // the code under test, built into this test program
 #include <gm_slots_ota.h>
 
@@ -521,7 +521,7 @@ void test_a_refused_switch_back_is_followed_up() {
     TEST_ASSERT_EQUAL_UINT8(0, plan.slot);
     // A's activations are used up: B resets into the bootloader, which refuses and waits. The follow-up aborts that wait.
     uint8_t out[RESPONSE_LEN];
-    putResponse(out, CMD_ACTIVATE, STATUS_BAD_STATE, REASON_NO_ACTIVATION_LEFT);
+    putResponse(out, CMD_ACTIVATE, STATUS_BAD_STATE, wire(ActivateReason::NoActivationLeft));
     TEST_ASSERT_EQUAL(Refusal::NoActivationLeft, refusalOf(out, a.who));
     TEST_ASSERT_EQUAL(FollowUpStep::Abort, followUpStep(bootloaderWaits(a.slots[0], a.slots[1]), false));
     // B runs again: the follow-up asks until it has confirmed itself, and the next start then sends into A.
@@ -544,17 +544,17 @@ void test_refusal_busy_only_from_the_application() {
     TEST_ASSERT_EQUAL(Refusal::Busy, refusalOf(out, WHO_APPLICATION));
     busyAnswer(CMD_ACTIVATE, out);
     TEST_ASSERT_EQUAL(Refusal::Busy, refusalOf(out, WHO_APPLICATION));
-    // The bootloader's REASON_TRANSFER_RUNNING to ACTIVATE has the same value: it comes only from a bootloader that already
-    // waited, and the module knows that from the INFO before.
-    static_assert(static_cast<uint32_t>(REASON_TRANSFER_RUNNING) == static_cast<uint32_t>(REASON_BUSY), "the two share a value");
-    answerOf(CMD_ACTIVATE, STATUS_BAD_STATE, REASON_TRANSFER_RUNNING, out);
+    // The bootloader's ActivateReason::TransferRunning to ACTIVATE has the same value: it comes only from a bootloader that
+    // already waited, and the module knows that from the INFO before.
+    static_assert(wire(ActivateReason::TransferRunning) == wire(BusyReason::Busy), "the two share a value");
+    answerOf(CMD_ACTIVATE, STATUS_BAD_STATE, wire(ActivateReason::TransferRunning), out);
     TEST_ASSERT_EQUAL(Refusal::Other, refusalOf(out, WHO_BOOTLOADER));
     // The bootloader's BAD_STATE to BEGIN (after an install or an activation) carries 0.
     answerOf(CMD_BEGIN, STATUS_BAD_STATE, 0, out);
     TEST_ASSERT_EQUAL(Refusal::Other, refusalOf(out, WHO_APPLICATION));
     TEST_ASSERT_EQUAL(Refusal::Other, refusalOf(out, WHO_BOOTLOADER));
     // Other statuses with the same value are not busy.
-    answerOf(CMD_BEGIN, STATUS_BEGIN_FAILED, REASON_SIZE, out);
+    answerOf(CMD_BEGIN, STATUS_BEGIN_FAILED, wire(BeginReason::Size), out);
     TEST_ASSERT_EQUAL(Refusal::Other, refusalOf(out, WHO_APPLICATION));
     answerOf(CMD_DATA, STATUS_BAD_STATE, 1, out);
     TEST_ASSERT_EQUAL(Refusal::Other, refusalOf(out, WHO_APPLICATION));
@@ -562,17 +562,18 @@ void test_refusal_busy_only_from_the_application() {
 
 void test_refusal_no_activation_left_only_to_activate() {
     uint8_t out[RESPONSE_LEN];
-    answerOf(CMD_ACTIVATE, STATUS_BAD_STATE, REASON_NO_ACTIVATION_LEFT, out);
+    answerOf(CMD_ACTIVATE, STATUS_BAD_STATE, wire(ActivateReason::NoActivationLeft), out);
     TEST_ASSERT_EQUAL(Refusal::NoActivationLeft, refusalOf(out, WHO_BOOTLOADER));
     TEST_ASSERT_EQUAL(Refusal::NoActivationLeft, refusalOf(out, WHO_APPLICATION)); // the application reset into the bootloader
-    const uint32_t others[] = {REASON_NOT_VALID, REASON_NOT_CONFIRMED, REASON_REJECTED, REASON_OTHER_MD5};
+    const uint32_t others[] = {wire(ActivateReason::NotValid), wire(ActivateReason::NotConfirmed), wire(ActivateReason::Rejected),
+                               wire(ActivateReason::OtherMd5)};
     for (uint32_t reason : others) {
         answerOf(CMD_ACTIVATE, STATUS_BAD_STATE, reason, out);
         TEST_ASSERT_EQUAL(Refusal::Other, refusalOf(out, WHO_BOOTLOADER));
     }
-    answerOf(CMD_ACTIVATE, STATUS_WRITE_FAILED, REASON_ACTIVATION_WRITE, out);
+    answerOf(CMD_ACTIVATE, STATUS_WRITE_FAILED, wire(ActivateReason::ActivationWrite), out);
     TEST_ASSERT_EQUAL(Refusal::Other, refusalOf(out, WHO_BOOTLOADER));
-    answerOf(CMD_BEGIN, STATUS_BAD_STATE, REASON_NO_ACTIVATION_LEFT, out);
+    answerOf(CMD_BEGIN, STATUS_BAD_STATE, wire(ActivateReason::NoActivationLeft), out);
     TEST_ASSERT_EQUAL(Refusal::Other, refusalOf(out, WHO_BOOTLOADER));
 }
 

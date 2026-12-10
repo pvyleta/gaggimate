@@ -113,7 +113,7 @@ void test_the_same_build_is_not_offered_again() {
 
 void test_test_builds_order_by_hash_text_so_they_are_installed_by_tag() {
     // The same upstream number and a hash: the comparison says nothing about age, between two test builds or against a
-    // release. So the module does not rely on it for them (lib/OTA/src/OtaTag.h).
+    // release. So the module does not rely on it for them (fork/lib/gm_update/src/OtaTag.h).
     OFFERED("v1.10.0-gfedcba9", "v1.10.0-g1a2b3c4");
     OFFERED("v1.10.0-gaggifree1", "v1.10.0-g1a2b3c4");
     NOT_OFFERED("v1.10.0-gaggifree1", "v1.10.0-gfedcba9");

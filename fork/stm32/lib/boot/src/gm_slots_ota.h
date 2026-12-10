@@ -7,7 +7,7 @@
 // build that compiles this header has lib/NanoPbComm/src on its include path: the controller's through the NanoPbComm library,
 // the bootloader's and the host tests' through platformio.ini.
 #include "gm_slots_logic.h"
-#include <uart/UartOtaSlots.h>
+#include <UartOtaSlots.h>
 
 namespace gm_slots {
 

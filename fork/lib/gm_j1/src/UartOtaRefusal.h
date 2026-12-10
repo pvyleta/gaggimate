@@ -1,7 +1,7 @@
 #ifndef NANOPBCOMM_UART_OTA_REFUSAL_H
 #define NANOPBCOMM_UART_OTA_REFUSAL_H
 
-#include "UartOta.h"
+#include <uart/UartOta.h>
 
 // STM32 build only (UartOtaReceiver.cpp, GM_PLATFORM_STM32): a controller that cannot take firmware. The F411 has one flash
 // bank, and the env without slots has no bootloader, so the Update stand-in (fork/stm32/lib/compat/src/Update.h) refuses

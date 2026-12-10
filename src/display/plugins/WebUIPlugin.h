@@ -9,8 +9,8 @@
 #include "GitHubOTA.h"
 #ifdef GM_OTA_INSTALL_TAG
 #include "OtaTag.h"
+#include <UpdateClaim.h>
 #include <atomic>
-#include <display/core/UpdateClaim.h>
 #endif
 #ifdef GM_OTA_START_GATE
 #include <display/core/OtaStartGate.h>
@@ -104,10 +104,6 @@ class WebUIPlugin : public Plugin {
 
     // Core dump download
     void handleCoreDumpDownload(AsyncWebServerRequest *request);
-#ifdef GM_REMOTE_LOG
-    void handleControllerLog(AsyncWebServerRequest *request);
-    void handleControllerConsole(AsyncWebServerRequest *request);
-#endif
 
     // Profile images on the SD card (pre-converted 300x300 RGB565 from the web UI)
     void handleProfileImage(AsyncWebServerRequest *request);

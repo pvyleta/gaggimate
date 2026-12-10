@@ -37,6 +37,8 @@ struct AwsFrameInfo {
     uint64_t len = 0;
 };
 
+#define RESPONSE_TRY_AGAIN 0xFFFFFFFF // a filler with nothing to give yet; the simulator's response is filled at once
+
 class AsyncWebServerResponse {
   public:
     virtual ~AsyncWebServerResponse() = default;

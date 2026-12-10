@@ -2,6 +2,7 @@
 #include "Arduino.h"
 #include "ESPmDNS.h"
 #include "WiFi.h"
+#include "sim_tasks.h"
 
 #include <chrono>
 #include <cstdlib>
@@ -37,7 +38,7 @@ unsigned long micros(void) {
     return (unsigned long)std::chrono::duration_cast<std::chrono::microseconds>(now - g_start).count();
 }
 
-void delay(uint32_t ms) { std::this_thread::sleep_for(std::chrono::milliseconds(ms)); }
+void delay(uint32_t ms) { gm_sim_sleep(ms); }
 void delayMicroseconds(uint32_t us) { std::this_thread::sleep_for(std::chrono::microseconds(us)); }
 void yield(void) { std::this_thread::yield(); }
 

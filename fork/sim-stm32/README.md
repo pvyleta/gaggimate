@@ -171,7 +171,7 @@ The module stand-in, `tests/module.py` (IronPython, `include @fork/sim-stm32/tes
 on Renode's clock: the keepalive handshake, frame ids and ACKs with one frame in flight, a ping every 2 s, the gains and
 outputs' state at link up and again as the module re-sends them. It is built from `lib/NanoPbComm` (`UartFraming.h`,
 `UartTransport.cpp`, `Endpoint.cpp`, `proto/gaggimate.proto`), the display's `Controller.cpp` and, for the controller's
-log, `uart/UartLog.h` and the display's `ControllerLog.cpp`. Stage 5, shelved (T-75 (#167)), would put the module's own
+log, `UartLog.h` and the display's `ControllerLog.cpp`. Stage 5, shelved (T-75 (#167)), would put the module's own
 code in its place.
 
 ```
