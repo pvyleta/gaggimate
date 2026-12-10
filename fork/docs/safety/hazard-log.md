@@ -58,7 +58,7 @@ first cannot be told: the cutout is a second stop, not one that opens early and 
 | H-07 | Outputs left on when the module goes away | Low | Yes | 20 s link-loss stop |
 | H-08 | The machine starts by itself | Low | Yes | Switch resync (T-69, T-96); nothing against a network user |
 | H-09 | Pump driven on a wrong pressure reading | Low | Yes | The OPV; the stale-pressure stop (T-72) |
-| H-10 | Pressure or hot water where nobody expects it at idle | Low | Not known | The valve's rest state (UNVERIFIED); T-81 |
+| H-10 | Pressure or hot water where nobody expects it at idle | Low | Yes | The valve's rest state (UNVERIFIED); accepted (ADR 33) |
 | H-11 | A bad firmware image on a board | Low | Yes | Release-only installs, image checks, slots with trial; outputs off throughout |
 | H-12 | Electric shock while working on the machine | High | Yes | The mains rules |
 | H-13 | Controller firmware faults or hangs | Low | Yes | Fail-safe, task watchdog, hardware watchdog |
@@ -240,14 +240,21 @@ Was R-03 in part.
 - **Cause.** Gaggiuino opened the valve at idle to release pressure left after steaming or a shot; GaggiMate never does
   (T-81). The module's boiler fill runs the pump for 1 s with the valve shut at each module start and after Steam, also on
   a hot boiler, where Gaggiuino skipped a boiler above 85 C.
-- **Can it happen here.** Not known: whether pressure stays after steaming has not been measured. The fill is on (BENCH
-  2026-12-09).
-- **Harm.** Low.
+- **Can it happen here.** Yes: with the valve shut the reading reached 11.6 bar in a heat-up, and 12 bar, the top of the
+  sensor's range, after a shot, then fell as the boiler cooled (BENCH 2026-12-10, [lab notebook](../lab-notebook/2026-12-10.md)).
+  Whether pressure stays after steaming has not been measured. The fill is on (BENCH 2026-12-09).
+- **Harm.** Low: the pressure stays on the boiler side, behind the shut brew valve and steam knob, and falls as the boiler
+  cools (that a stock Classic holds it the same way is UNVERIFIED). The peak is not known: the reading is clamped at the
+  12 bar sensor rating (VERIFIED, `PressureSensor.cpp`), so 12 means 12 or more. What bounds it has not been identified:
+  the OPV holds about 11 bar against the pump (BENCH 2026-12-09), and whether it also relieves the water's expansion in a
+  shut boiler is UNVERIFIED.
 - **What stops it today.** The 3-way valve vents the group head to the drip tray whenever it is not powered, which is
   every moment outside a shot (the usual Gaggia design; UNVERIFIED for this machine). The boiler side holds its pressure
-  until the steam knob is opened, as on a stock Classic.
-- **Established.** VERIFIED in code (T-81's reading of both firmwares).
-- **Open.** T-81 (#172): measure first.
+  until it cools or the steam knob is opened.
+- **Established.** VERIFIED in code (T-81's reading of both firmwares); the pressure after a heat-up and after a shot,
+  BENCH 2026-12-10.
+- **Open.** The behaviour is accepted by the owner ([ADR 33](../adr/0033-pressure-at-idle-is-left-as-it-is.md)). Not
+  known: the true peak, what bounds it, and the pressure after steaming.
 
 ### H-11: A bad firmware image on a board
 

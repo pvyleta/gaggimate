@@ -1,4 +1,4 @@
-# 33. The Claude review runs on Opus and is terse
+# 34. The Claude review runs on Opus and is terse
 
 - **Status:** Accepted
 - **Date:** 2026-12-10

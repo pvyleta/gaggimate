@@ -100,7 +100,7 @@ REVIEW_MARK_RE = re.compile(r"<!-- claude-review head=([0-9a-f]{40}) -->")
 FINDING_MARK = "<!-- claude-review-finding severity={severity} -->"
 FINDING_MARK_RE = re.compile(r"<!-- claude-review-finding severity=(\w+) -->")
 
-# Every review, on GitHub and on the PC, runs on this model (D-21, ADR 33). The alias follows the latest one.
+# Every review, on GitHub and on the PC, runs on this model (D-21, ADR 34). The alias follows the latest one.
 MODEL = "opus"
 # Tools Claude may use: reading only. Everything else is denied, whatever the permission mode.
 ALLOWED_TOOLS = "Read,Grep,Glob"

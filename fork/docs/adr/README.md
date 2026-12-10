@@ -74,4 +74,5 @@ what they decided, and `git show ba6627a^:LEDGER.md` has their rows. Numbers fro
 | [30](0030-remove-the-boot-time-hardware-check.md) | The boot-time hardware check goes (to be done in #238) | Accepted | 2026-12-10 | |
 | [31](0031-no-usb-cable-between-the-boards-for-the-log.md) | No USB cable between the boards for the controller's log | Rejected | 2026-12-07 | |
 | [32](0032-no-per-edge-timer-for-the-pump-gate.md) | No per-edge hardware timer for the pump's gate | Rejected | 2026-12-09 | |
-| [33](0033-the-claude-review-runs-on-opus-and-is-terse.md) | The Claude review runs on Opus and is terse | Accepted | 2026-12-10 | |
+| [33](0033-pressure-at-idle-is-left-as-it-is.md) | Pressure at idle is left as it is | Accepted | 2026-12-10 | |
+| [34](0034-the-claude-review-runs-on-opus-and-is-terse.md) | The Claude review runs on Opus and is terse | Accepted | 2026-12-10 | |

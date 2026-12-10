@@ -75,7 +75,7 @@ Short, in the style of CodeRabbit: the author is an agent that reads the code it
 - **nit**: worth a line but not a round. Only in the first review of a pull request, and at most three.
 
 The review approves when no blocking finding remains. Minor findings still open threads, which the author answers or
-fixes before the merge. Nits are folded into the review's text and open no thread (ADR 33).
+fixes before the merge. Nits are folded into the review's text and open no thread (ADR 34).
 
 ## Later rounds
 
