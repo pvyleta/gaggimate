@@ -31,9 +31,9 @@ What was thought or tried, what turned out, and where it is recorded.
 - First reading of the T-20 restart finding: the controller's start-up order (UART link up ~1 s before the outputs) kept the heater setpoint at 0 -> the module switches itself to Standby on every link drop, and its re-sends cover the gap (L-157, notebook)
 - Reaching the F411's ROM bootloader over J1 to update the BlackPill through the module -> its USART2 is only on PD5/PD6, which the 48-pin F411CE lacks, and the module cannot drive BOOT0 or NRST; a bootloader of the fork's own instead (L-164, elsewhere: firmware-update.md)
 - A USB cable from the BlackPill to the module's native USB port for the controller's log -> the ESP32-S3 would need to be a USB host (no ready serial class), the cable would join both boards' 5 V lines, and it still could not flash the BlackPill; the log goes over J1 instead (L-161, elsewhere: remote-log.md)
-- Publishing fork builds as a rolling `nightly` pre-release (`release_fork.sh --nightly`) for the module's nightly channel -> two untagged builds order by the text of their hashes, not by age; the nightly mode was removed (T-60) and test builds are installed by their tag (L-174, L-177, L-184; ADR 19)
+- Publishing fork builds as the rolling `nightly` pre-release for the module's nightly channel (`release_fork.sh --nightly`) -> two untagged builds order by the text of their hashes, not by age, and a module switched back to `latest` took only the next release; the nightly mode was removed (T-60) and test builds are installed by their tag (L-174, L-177, L-184; ADR 19; releasing.md 2.3, 9.2)
 - Leaving `heaterWattage` out of the machine profile's hash to avoid the reload prompt -> not enough, the revision is hashed too; the Gaggia Classic profiles went back to upstream's revision 1 (T-28, L-191, notebook)
-- CodeRabbit as the approving reviewer in the merge gate -> its check is green whether or not it objects, it cannot approve a change to its own settings, and reviews took many rounds; replaced by the Claude review (L-183, elsewhere: environment.md; ADR 21)
+- CodeRabbit as the approving reviewer in the merge gate -> its check is green whether or not it objects, it cannot approve a change to its own settings, and reviews took many rounds; replaced by the Claude review (L-183, development/environment.md section 4.3; ADR 21)
 
 ### From firmware-update.md
 
@@ -95,3 +95,43 @@ What was thought or tried, what turned out, and where it is recorded.
 - The loader README's warning that headless modules have flash-encryption keys burned in and refuse an unencrypted image would stop GaggiMate on the owner's module -> Secure Boot and flash encryption are off on it (`SPI_BOOT_CRYPT_CNT` 0, key blocks empty; esptool, L-157) (module.md section 1; lab notebook 2026-12-06, L-157)
 - Reading the module's SPI-wired SD breakout through `SD_MMC` in 1-bit mode -> the card does not start (`sdmmc_init_ocr: send_op_cond (1) returned 0x107`, L-157); profiles and shot history stay in LittleFS on flash, and the SPI-mode fallback is shelved (#113) (module.md section 3.2; hazard log R-19)
 - A full-flash backup of the module's Gaggiuino image before the first GaggiMate write (T-11) -> skipped by the owner, and the flash was erased; going back means reinstalling the third-party loader (module.md section 1; rollback.md)
+
+### From releasing.md and rollback.md
+
+- No tags and no releases, builds named only by their commit (D-14, 2026-12-07; the local tag `v1.10.0-gaggifree1` deleted unpushed) -> replaced the next day by releases as the module's Wi-Fi update, with the tag scheme chosen before (ADR 14, ADR 17; releasing.md 3.1)
+- Release tags with a dot before the build number (`-gaggifree.1`) -> the module's parser splits on dots, so `-gaggifree.1` and `-gaggifree.2` compare equal and no update would be offered; `N` is glued to the word (releasing.md 9.1)
+- The fork's own patch numbers (`v1.10.1`) as release names -> they clash with upstream's patch releases and stop saying which upstream a build is on; `-gaggifree<N>` instead (releasing.md 9.1)
+- A bare commit hash as the version of untagged builds -> `from_string()` needs two dots and throws `std::out_of_range`, which would restart the module at every boot; `v0.0.0-g<sha>` instead (L-166, notebook; releasing.md 3.2)
+- Upstream's `build.yml` and `build-nightly.yml` as the fork's release pipeline -> they sign with a key the fork does not have, build upstream's images and push to upstream's update server; disabled on the fork, a local script instead (releasing.md 8.3, 9.3)
+- Upstream's `scripts/release.sh` for the fork's releases -> it refuses `v<digits>` tags; not used (releasing.md 9.3)
+- Expecting a failing `build.yml` run on the fork's first pushed tag (T-03's note) and "Actions are off" (HANDOVER) -> both out of date by 2026-12-08: Actions are on, upstream's publishing workflows are disabled, and a pushed tag starts two read-only runs (L-177, notebook 2026-12-08; releasing.md 8.3)
+- The release asset `controller-stm32-blackpill-firmware.bin`, the controller without the bootloader at `0x08000000` -> dropped once the BlackPill ran the bootloader and slots (T-32): written over the ST-Link it would remove them; releases carry the bootloader and slot A instead (releasing.md 8.1)
+- Rolling back from a kept Gaggiuino STM32 file and a full-flash backup of the module (PLAN section 6, phase 3) -> neither was kept (T-11, R-21); a rollback installs current Gaggiuino releases and the loader again (rollback.md 1)
+
+### From upstream-merge.md and at-the-machine.md
+
+- Flashing the BlackPill over its ROM's DFU mode (hold BOOT0, tap NRST; a DFU driver; the BlackPill perhaps out of its socket), as planned for T-11 and T-12 -> the owner's ST-Link over SWD is used, wired to the BlackPill in its socket, and no DFU driver is needed (at-the-machine.md sections 3 and 4; notebook: the first-session hand-off, 2026-12-06; L-155; #197)
+- Keeping the exact Gaggiuino STM32 release file, and a read of the BlackPill over DFU, as the BlackPill's rollback (T-10 step 5, T-11 step 4) -> neither was kept; going back installs a current Gaggiuino release (rollback.md; notebook: the first-session hand-off, 2026-12-06). Overlaps the existing dead end for the module's full-flash backup (T-11)
+- No tags and no releases, both boards flashed over the ST-Link and USB, builds named by commit `v0.0.0-g<sha>` (Q-15, D-14) -> replaced on 2026-12-08 by releases on the fork that the module installs over Wi-Fi ([ADR 17](../adr/0017-the-module-updates-over-wi-fi.md)) (notebook: the first-session hand-off, "Parked decisions"; ADR 14, ADR 17; releasing.md)
+
+### From environment.md
+
+- Prefixing `CC` and `CXX` with ccache to cache PlatformIO's compiles on Windows -> SCons moves a long command into an `@file` and keeps only the first word, so ccache gets `@file` as the compiler; the hook wraps SCons' `SPAWN` instead (environment.md 2.7)
+- Calling ccache by its full path in front of each compile command -> long commands go past cmd.exe's length limit; the hook runs `ccache <command>` from PATH (environment.md 2.7)
+- Pointing `PLATFORMIO_EXTRA_SCRIPTS` at the hook inside a checkout -> the variable applies to every PlatformIO run on the PC, so a checkout on a branch without the file, or a moved one, would break them all; the hook is copied into the cache folder (environment.md 2.7)
+- Separating several `PLATFORMIO_EXTRA_SCRIPTS` entries with a comma -> PlatformIO splits that variable at new lines only, so a comma glues two names into one; one entry per line (environment.md 2.7)
+- A ccache `base_dir` wider than the main checkout's folder, such as the user profile -> ccache would rewrite paths beyond the project's own files (`~\.platformio`); the narrowest folder that holds every worktree (environment.md 2.7)
+- More PlatformIO build jobs to speed up builds -> PlatformIO already runs one job per core; more do not help (notebook "Build speed: options looked at and not done", 2026-12-08)
+- clang-format 21 or later, or VS Code's bundled 23.x -> `.c` files miss the `Language: Cpp` section of `.clang-format` and are reflowed to 80 columns; 20.1.8, which leaves 369 of upstream's 376 C/C++ files unchanged, is pinned (environment.md 2.4)
+- Upstream's `scripts/format.sh` for the fork's formatting -> it reformats files it means to exclude and skips `fork/` and `test/`; `git clang-format` on the changed lines instead (environment.md 2.4; AGENTS.md, Commands)
+- Exporting `MSYS_NO_PATHCONV=1` for a whole Git Bash shell -> scripts that pass `/c/...` paths to Python, such as `scripts/build_webui.sh`, fail with `C:\c\...`; set it for one command only (environment.md 2.8)
+- One CI job for the whole BlackPill sim suite -> 11 to 14 minutes on 2026-12-09, up to 19 on busy runners; two shards on two runners since T-98 (environment.md 4.2; notebook "The BlackPill sim's CI job: run times")
+- A local CodeRabbit CLI review before pushing larger changes (#20, 2026-12-08) -> CodeRabbit's trial ran out and the Claude review replaced it; the local review now runs the Claude review's rules through the `claude` CLI (environment.md 4.3; notebook "CodeRabbit as the required reviewer"; ADR 21)
+
+### From testing.md and troubleshooting.md
+
+- A stand-in `intelhex` module on `PYTHONPATH` so that PlatformIO's esptool 4.9.0 would start -> replaced by installing esptool's packages (`intelhex`, `cryptography`, `ecdsa`, `PyYAML`, `bitstring`, `reedsolo`) into the Python PlatformIO runs from (troubleshooting.md section 5.4; environment.md, L-160; lab notebook 2026-12-06, L-157)
+- Checking every CPU write to flash in the BlackPill sim's flash model, by marking all of flash for bus access at all times -> the boot ran about four times slower (30 s of virtual time in 202 s instead of 51 s); flash is marked only while the flash interface is unlocked, and a write while it is locked lands unchecked (troubleshooting.md section 4.7; fork/sim-stm32/README.md, Known gaps; lab notebook 2026-12-08, L-181)
+- Reading firmware state (BKP18R) in a Robot test after a pause of the log tester -> the test passed alone and failed in a full run, because the pause lands late or not at all; tests take values and times from the hook lines (troubleshooting.md section 4.8; lab notebook 2026-12-08, L-181)
+- Replacing an entry of Renode's stock STM32F4 platform, taken with `using`, from the fork's own platform file -> Renode allows one declaration per name across the whole hierarchy; `fork/sim-stm32/blackpill_f411ce.repl` is the whole F411 description instead (troubleshooting.md section 4.7; lab notebook 2026-12-08, L-181)
+- Coupling the display simulator to the BlackPill sim (SQ-07 stage 5), which would tie a run to the wall clock and need a quiet PC -> shelved (T-75, #167) (fork/sim-stm32/README.md)

@@ -1,63 +1,293 @@
 # Testing
 
-Which test a change needs is in AGENTS.md (Testing). This page says how to run the simulators, and how to re-check
-the evidence the docs rest on.
+How to test each part of the fork on the PC: the host tests, the display simulator, the BlackPill simulator and the
+image comparison; what only the machine can show; and how to re-check the outside evidence the docs rest on. It is for
+anyone who changes the firmware, the web UI, the scripts or the docs. Which test a change needs is summed up in
+AGENTS.md (Testing); this page is the how-to behind that table, and the pitfalls are in
+[troubleshooting.md](troubleshooting.md).
 
-## The simulators
+## 1. The tests at a glance
 
-- **Module side: the simulator.** `fork/scripts/sim.sh` runs upstream's `display-sim` (sim/README.md) in WSL2. It builds the
-  real display firmware from your checkout, with a mock controller in place of the BlackPill, and serves the web UI,
-  the `/api/` endpoints and `/ws` on `http://127.0.0.1:8080/`. Use 127.0.0.1, not `localhost`, which is slow from
-  Windows (L-188). From Git Bash:
-  - `bash fork/scripts/sim.sh run --headless` (start it in the background), then `bash fork/scripts/sim.sh wait`, then exercise
-    the feature over HTTP and the WebSocket as on the live machine, or in the in-app browser. `bash fork/scripts/sim.sh stop`
-    when done.
-  - `bash fork/scripts/sim.sh shot <file.png>` saves the simulated touchscreen; `status`, `reset` (deletes `sim_data/`) and
-    `build` also exist. Always pass `--headless` to `run`, or a window opens on the owner's screen.
-  - One simulator at a time, on port 8080, so sessions take turns: `run` and `shot` build, then queue for up to 30
-    minutes. **Talk to port 8080 only after `wait` has succeeded**; until then it may be another checkout's simulator.
-    If `wait` fails, test nothing and read `run`'s output. A failed `wait` leaves `run` queued, and it would take the
-    simulator later: `wait` again, or `stop` to cancel it. `run` refuses while this checkout's own simulator runs, and
-    `wait` then succeeds on that older build: `stop` first. `status` shows who holds it and who is queued. `stop` leaves
-    other checkouts' simulators alone: never use `stop --force` on another session's. A checkout with an older `sim.sh`
-    neither queues nor spares others on `stop`.
-  - If the sim does not build with your change, fix it inside `sim/` or behind `GAGGIMATE_SIM`, never in the stock envs.
-  - `bash fork/scripts/sim.sh test` (in the background, about 3 minutes) runs the black-box tests in `fork/scripts/sim_tests/` on
-    a simulator of its own with an empty state: the regression check for the display firmware, which CI also runs (job
-    `sim`). `bash fork/scripts/sim.sh test --upstream` runs the same tests against upstream's firmware: a test that fails on
-    the fork but passes there is a regression the fork brought in. A display feature that the sim can reach gets a test
-    there, marked `@fork_only` (T-85). `gm.py --host 127.0.0.1:8080` drives the simulator like the machine.
+| Part | Test | Where the tests are | CI job |
+|---|---|---|---|
+| Logic in headers the host can compile: the controller, the J1 link, the module, the bootloader | Host tests (Unity) | `test/fork/`, and upstream's in `test/` | `native` |
+| The display firmware and its web API | The display simulator and its black-box tests | `fork/scripts/sim_tests/` | `sim` |
+| The web app | `npm run lint:check`, `node --test`, `npm run build` | `web/` | `web` |
+| The BlackPill: the bootloader, slot A, the safety stops | The BlackPill simulator and its Robot tests | `fork/sim-stm32/tests/` | `stm32-sim`, and the nightly run |
+| Firmware that must not change | The image comparison | `fork/scripts/ci/compare_images.sh` | `stock` |
+| The fork's scripts | Python `unittest` | a `test_*.py` next to each script | `doc-refs`, for four of them |
+| The real hardware | The machine | (section 6) | none |
 
-- **Controller side: the BlackPill sim.** `bash fork/scripts/sim.sh stm32 test` runs the Robot tests in
-  `fork/sim-stm32/tests/` against the real bootloader and slot A image in Renode: name a `.robot` file to run only
-  that one, `--jobs N` to run N files at once, `--slow` to add the tests tagged `slow`. How it works, the CI shards and
-  the nightly run: [fork/sim-stm32/README.md](../../sim-stm32/README.md).
+Say in a report which of these ran. "Host-tested" and "sim-tested" are not "verified on the machine" (AGENTS.md, hard
+rule 7). The CI jobs are described in [environment.md](environment.md).
 
-## 7. How to re-check the evidence
+## 2. Host tests
 
-Pinned commits (full SHAs):
+### 2.1 Running them
 
-| Repo | SHA |
-|---|---|
-| `jniebuhr/gaggimate` (`master`) | `459b16fcb5ec35d0652d3036f5bf4049be7865c2` |
-| `banoz/CoffeeHat` (`HEAD`) | `47d08f2ea9fd151b9f994b2859b9594ec646e6f3` |
-| `Zer0-bit/gaggiuino` (`release/stm32-blackpill`) | `bddc57a63552b921a9f54024e41bc04965fa8dd8` |
-| `Zer0-bit/gaggiuino` (`main`) | `6d5594ede5fe674a9756a2af6e803ab3d873c1b1` |
-
-Fetch the V3 schematic and README at the pinned commit:
+From Git Bash, with `export PYTHONUTF8=1`:
 
 ```bash
-SHA=47d08f2ea9fd151b9f994b2859b9594ec646e6f3
+python -m platformio test -e native -i test_ota_loadtest     # every suite but the OTA load test
+python -m platformio test -e native -f fork/test_zero_cross  # one of the fork's suites
+python -m platformio test -e native -f test_button_handler   # one of upstream's
+```
+
+On Windows the native env needs `gcc` and `g++` on PATH, from WinLibs, and `test_ota_loadtest` does not build there,
+because it needs POSIX sockets ([troubleshooting.md](troubleshooting.md) section 2.4). CI runs every suite on Linux.
+
+### 2.2 How they are built
+
+`env:native` in `platformio.ini` builds each suite for the PC with Unity and no Arduino or ESP-IDF runtime: a test
+includes the sources it covers directly, and the env's `-I` list is the union of what the suites need. The suites'
+`native_stubs/` folders come before the real headers, so that a suite's stand-in (such as its own `gm_task_watchdog.h`)
+wins. Upstream's suites are in `test/`, the fork's in `test/fork/`.
+
+Logic that the fork adds to a header the host can compile gets a suite there. The suites that cover the safety paths are
+listed in [faults-and-watchdog.md](../architecture/faults-and-watchdog.md) section 9.1, those of the update path in
+[firmware-update.md](../architecture/firmware-update.md) section 11.6.
+
+`test/fork/test_frozen_link` holds the exact bytes that the bootloader on the BlackPill understands over J1. Run it after
+every upstream merge, before anything is flashed: a failure means that the merged module may no longer talk to that
+bootloader. Do not just update the test's bytes; the choice is in the test's header and in
+[firmware-update.md](../architecture/firmware-update.md) section 10.
+
+### 2.3 The OTA load test
+
+`test_ota_loadtest` runs upstream's resumable download against a local server that misbehaves on purpose. It needs POSIX
+sockets and the variable `OTA_CHAOS_URL`, and skips its socket tests when the variable is not set. CI starts the server
+and runs every suite:
+
+```bash
+python3 test/ota_common/chaos_server.py --port 8765 --seed 1 &
+OTA_CHAOS_URL=http://127.0.0.1:8765 OTA_LOAD_ITERATIONS=60 python3 -m platformio test -e native
+```
+
+`scripts/ota_testbench.sh` is upstream's way to run it.
+
+### 2.4 Scripts and the web app
+
+The fork's Python scripts that have host tests keep them next to the script, as `test_*.py`; the header of each says how
+to run it, usually `python -m unittest discover -s <folder> -p "test_*.py"`. For `fork/scripts/bench/gm.py`:
+`python -m unittest discover -s fork/scripts/bench -p "test_*.py"`, with no machine needed. CI's `doc-refs` job runs the
+tests of `check_doc_refs.py`, `claude_review.py`, `shard_robot.py` and `install_needs_owner.py`; the others run on the PC.
+
+The web app's checks run in `web/`: `npm ci`, then `npm run lint:check`, `node --test` and `npm run build`.
+
+## 3. The display simulator
+
+`fork/scripts/sim.sh` runs upstream's desktop simulator, `display-sim` ([sim/README.md](../../../sim/README.md)), in
+WSL2. It builds the real display firmware from your checkout, with upstream's mock controller
+(`sim/comms/MockController.cpp`) in place of the BlackPill, and serves the web UI, the `/api/` endpoints and `/ws` on
+`http://127.0.0.1:8080/`. Set it up once with `bash fork/scripts/sim.sh setup` ([environment.md](environment.md)).
+
+The simulator compiles out MQTT and Home Assistant, HomeKit, mDNS, the Wi-Fi watchdogs, BLE scales and firmware OTA, and
+stubs the OTA and BLE-scale endpoints. The mock's temperatures and pressures are plausible, not calibrated, and it runs on
+the PC's clock.
+
+### 3.1 Running it
+
+From Git Bash:
+
+```bash
+bash fork/scripts/sim.sh run --headless   # in the background: build, wait for its turn, run until stopped
+bash fork/scripts/sim.sh wait             # returns once this checkout's simulator listens
+python fork/scripts/bench/gm.py --host 127.0.0.1:8080 status   # drive it like the machine
+bash fork/scripts/sim.sh stop
+```
+
+- Exercise the feature over HTTP and the WebSocket as on the live machine, with `gm.py --host 127.0.0.1:8080`, or in a
+  browser.
+- Use `127.0.0.1`, not `localhost`: Windows tries IPv6 (`::1`) first, and WSL2's NAT forwards only IPv4, so every request
+  to `localhost` waits for the IPv6 attempt to fail (L-188).
+- Always pass `--headless`, or a window opens on the owner's screen. `run` also takes `--ap` (start without Wi-Fi
+  credentials, in the setup wizard), `--sd` (simulate an SD card) and `--ota-offer` (the update check finds an update;
+  nothing is downloaded).
+- `shot FILE [MS]` builds, renders MS milliseconds (4000 by default) without a window and saves the simulated
+  touchscreen. `build` builds only, and first rebuilds the web UI bundle when anything under `web/` is newer than it.
+  `webui` rebuilds the bundle now. `reset` deletes this checkout's `sim_data/`.
+- The simulator's state (settings, profiles, shot history) is in the checkout's `sim_data/`, which git ignores. The
+  firmware is compiled from a copy of the checkout inside WSL that every build overwrites: edit the checkout, never the
+  copy.
+
+`bash fork/scripts/sim.sh run --headless --ota-offer` sets `GAGGIMATE_SIM_OTA_OFFER=1`:
+the simulator's stand-in for `GitHubOTA` then finds an update for both boards and reports the phases of `update()`. It
+downloads nothing, so a real download and the module's restart are not covered. `InstallByTagTests` in
+`fork/scripts/sim_tests/test_display_sim.py` covers install by tag (`@fork_only`).
+
+### 3.2 One simulator at a time
+
+Every display simulator listens on port 8080, so checkouts take turns. `run`, `shot` and `test` build, then queue for up
+to 30 minutes (`run --wait SECONDS` changes that; 0 does not wait).
+
+- **Talk to port 8080 only after `wait` has succeeded.** Until then the port may be another checkout's simulator.
+- If `wait` fails, test nothing and read `run`'s output. A failed `wait` leaves `run` queued, and it would take the
+  simulator later: `wait` again, or `stop` to cancel it.
+- `run` refuses while this checkout's own simulator runs or has a run queued, and `wait` would then succeed on that older
+  build: `stop` first.
+- `status` shows which checkout's simulator runs and which runs are queued.
+- `stop` stops this checkout's simulator and cancels its queued runs, and leaves other checkouts' simulators alone.
+  `stop --force` stops another checkout's too: never use it on another session's.
+- A checkout with an older `sim.sh` neither queues nor spares other checkouts' simulators on `stop`.
+
+### 3.3 The black-box tests
+
+`bash fork/scripts/sim.sh test` (in the background, about 3 minutes) builds, waits for its turn, starts the simulator on
+an empty state in a temporary folder (not the checkout's `sim_data/`), and runs the tests in `fork/scripts/sim_tests/`
+against it; it exits non-zero if one fails, and then keeps the folder with the simulator's `sim.log`. After `--` it passes
+`-k PATTERN`, `-v` and `-f` on to the test runner (`run_suite.py`). CI's `sim` job runs the same tests.
+
+The tests talk to the simulator as the web UI and `gm.py` talk to the module, over HTTP and `/ws`. Since the mock runs on
+the PC's clock, they check what happens and ranges, never exact readings. There are two kinds:
+
+- **Upstream's behaviour**, the default: it must hold on upstream's firmware and on the fork's alike.
+- **The fork's features**, marked `@fork_only`: skipped when the target is upstream.
+
+`bash fork/scripts/sim.sh test --upstream [REF]` runs the same tests against upstream's firmware at REF (by default the
+merge base with `upstream/master`), built with this checkout's web UI bundle. A test that fails on the fork but passes
+there is a regression the fork brought in. A display feature that the simulator can reach gets a test here, marked
+`@fork_only`.
+
+### 3.4 When the simulator does not build
+
+If the simulator does not build with your change, fix it inside `sim/` or behind `GAGGIMATE_SIM`, never in the stock
+envs (AGENTS.md, hard rule 3).
+
+## 4. The BlackPill simulator
+
+The real bootloader (`env:stm32-bootloader`) and the real slot A image (`env:controller-stm32-blackpill-a`) boot unchanged
+on a simulated STM32F411 in Renode 1.17.1. Models stand in for the flash, the reset flags, the watchdog, the DMA, the
+clocks and the timers, for the two sensors, and for the machine around the board: a plant with the mains zero-cross, the
+boiler and the pump circuit. A stand-in for the module's protocol side keeps J1 up and sends commands. How it works, its
+models, the monitor commands and its known gaps: [fork/sim-stm32/README.md](../../sim-stm32/README.md).
+
+### 4.1 Running the tests
+
+From Git Bash (WSL2 with Ubuntu, as for the display simulator):
+
+```bash
+bash fork/scripts/sim.sh stm32 test --jobs 8         # every file, 8 at once, without the slow tests (about 7 minutes)
+bash fork/scripts/sim.sh stm32 test --slow --jobs 8  # with the slow tests
+bash fork/scripts/sim.sh stm32 test fork/sim-stm32/tests/flash.robot   # one file, whole, slow tests included
+```
+
+- `stm32 test` builds both images and a test-fault image of slot A (into `.pio/build-faulttest`, for the fault tests),
+  then runs the Robot files in `fork/sim-stm32/tests/` with `renode-test`, longest first by `tests/weights.txt`. It exits
+  non-zero if a test fails. `--no-build` skips the build; `--jobs` defaults to one file at a time.
+- Tests tagged `slow` need minutes of virtual time and guard something no other test covers; at present that is
+  `boiler_hold.robot`. Add `--slow` when you change heater or temperature control. The nightly CI run and the checks
+  before a release run them too.
+- While it runs it prints a heartbeat every `GM_STM32_HEARTBEAT` seconds (60 by default): the files running, their CPU
+  time and the newest output. With `GM_STM32_TEST_LIMIT=SECONDS` it stops the tests after that long, names the files
+  still running and exits 124.
+- Results go to a folder under `~/.cache/gm-sim/<checkout>/stm32-tests/` inside WSL (`latest` links to the newest); the
+  script prints it as Windows sees it.
+- The first run installs Renode and the venv for its tests (`stm32 setup` does only that).
+
+To watch the controller rather than test it, `stm32 run` boots both images and prints the controller log:
+`stm32 run --for 30` for 30 s of virtual time, `--heat 93` with the module stand-in heating the boiler to 93 C,
+`--j1 PORT` with J1 on a TCP socket, `--monitor PORT` with Renode's monitor on a telnet port. One BlackPill simulator runs
+at a time; it does not conflict with the display simulator.
+
+The tests count their timeouts in virtual time, so their results do not depend on the PC's load; only their speed does.
+
+### 4.2 Where the images are built
+
+For a checkout on the Windows disk, `sim.sh` builds the images with Windows PlatformIO through Git Bash, so they carry the
+checkout's real version. On plain Linux, such as a CI runner, or for a checkout on WSL's own disk, it builds them with that
+machine's PlatformIO: the venv `~/.venvs/pio` that `sim.sh setup` made, else `python3 -m platformio`. Such a build is
+stamped `v0.0.0-g<sha>` from that machine's git. The `stm32` commands run on plain Linux; the display simulator's still
+need WSL and Windows.
+
+### 4.3 In CI
+
+The `stm32-sim` job runs the tests without the slow ones whenever something the bootloader, slot A or the simulator are
+made from has changed (`fork/scripts/ci/changes.sh`, output `stm32sim`), and `ci-gate` fails with it. It runs in two
+shards on two runners, which split the files by `tests/weights.txt` (`fork/scripts/ci/shard_robot.py`), and uploads the
+build logs and Robot results when it fails. `fork-sim-nightly.yml` runs the whole suite with the slow tests on `master`
+every night when something the simulator is made from changed since the last run that passed, and on demand with
+`gh workflow run fork-sim-nightly.yml -R pvyleta/gaggimate`. A slower runner makes the suites slower, not wrong. The jobs,
+their limits and their timings are in [environment.md](environment.md); why CI runs them is
+[ADR 25](../adr/0025-ci-runs-the-blackpill-sim-robot.md).
+
+### 4.4 What it covers
+
+Which safety path each file tests, and what stays with the machine, is in the README's "Safety paths" table, and per file
+in [faults-and-watchdog.md](../architecture/faults-and-watchdog.md) section 9.2. The simulator does not reach the module's
+own code (the stand-in replaces it), USB, real sensors, or the timing of the real J1 link. The plant's numbers are
+plausible, not calibrated.
+
+Pitfalls when writing a test, such as reading firmware state after a pause of the log tester, are in
+[troubleshooting.md](troubleshooting.md) section 4.
+
+## 5. Comparing images
+
+`bash fork/scripts/ci/compare_images.sh <base-ref> [env...]` (Git Bash) shows whether a change alters the firmware images.
+It builds the base and then the head (`HEAD`, or `GM_COMPARE_HEAD`) one after the other in the same temporary worktree,
+with the same version stamp (`v0.0.0-gcompare`) and build time (the base commit's, as `SOURCE_DATE_EPOCH`), because a
+build's paths, stamp and time end up in its image. It builds committed code only and warns about uncommitted changes.
+
+- Without envs it compares the stock `controller`, `controller-stm32-blackpill`, its two slot builds and
+  `stm32-bootloader`.
+- Exit status 0: every image is identical; 1: at least one differs; 2: no comparison could be made.
+- "Identical" allows one difference (`fork/scripts/ci/image_diff.py`): an ESP32 application image carries the SHA-256 of
+  its ELF file, whose debug information changes when source lines move, so images that differ only there, and in the
+  checksum and digest that follow from it, count as identical, and the report says so.
+- The work folder is `$TMPDIR/gm-compare` (or `GM_COMPARE_DIR`); the images and build logs stay in its `out/`. It takes
+  several minutes.
+
+The stock `controller` must stay identical to the pull request's base (AGENTS.md, hard rule 3). CI's `stock` job runs
+`compare_images.sh <base> controller` and fails on a difference unless the pull request carries the label
+`stock-binary-changed`. Use it on the PC as well for a change that should not alter the STM32 images, such as a cleanup.
+
+## 6. What only the machine can show
+
+A simulator run is enough for a change to the display firmware's logic or the web UI that the simulator builds; report
+it as "sim-tested". The machine is still needed for:
+
+- anything running on the BlackPill, beyond what its simulator shows;
+- the J1 link and its timing: the display simulator's mock sits above the transport, and the BlackPill simulator's
+  stand-in is not the module's code;
+- the fork's features the display simulator does not build: the remote log (`GM_REMOTE_LOG`) and the controller update
+  through the module;
+- pins and drivers (`src/display/drivers/`);
+- Wi-Fi, mDNS, MQTT, HomeKit, BLE scales and OTA;
+- real temperatures and pressures: neither the mock nor the plant is calibrated.
+
+The safety paths (the boiler temperature cut-offs, the 20 s link-loss stop, the pump gate's zero-cross watchdog, the
+fail-safe and the task watchdog) and anything on mains always need the set-up in
+[mains-test-rules.md](../safety/mains-test-rules.md), whatever the simulators show.
+
+Put a build on the machine yourself when it needs a check there: publish it as a test build and install it with
+`python fork/scripts/bench/gm.py update <tag>`, after `fork/scripts/dev/install_needs_owner.py` has said whether the
+install needs the owner's yes (AGENTS.md, hard rule 5). Read the machine with `gm.py`, and the controller's log over Wi-Fi
+with `fork/scripts/bench/remote_log.py` ([fork/scripts/bench/README.md](../../scripts/bench/README.md)). Ask the owner
+only for what needs hands or eyes at the machine.
+
+## 7. Re-checking the evidence
+
+The hardware docs rest on outside sources read at pinned commits. The repositories, their short names (`gm`, `ch`,
+`gg-legacy`, `gg-main`, `gg-docs`) and their full commits are in [sources.md](../hardware/sources.md) section 1; a doc that
+cites `gg-legacy:src/pindef.h` means that file at that commit. The repositories' default branches differ: `master` for
+GaggiMate, `main` for Gaggiuino (whose STM32 source is on `release/stm32-blackpill`), `HEAD` for CoffeeHat.
+
+Run the commands below in a scratch folder outside the repository. They were checked on 2026-12-10: every URL answered,
+and the script listed the nets on U1.
+
+### 7.1 The V3 schematic and its README
+
+```bash
+SHA=47d08f2ea9fd151b9f994b2859b9594ec646e6f3   # ch
 B=https://raw.githubusercontent.com/banoz/CoffeeHat/$SHA/Hardware/GaggiaBoard_V3
 curl -sL -o GaggiaBoard_V3.sch $B/EAGLE/GaggiaBoard_V3.sch
 curl -sL -o README_v3.md       $B/README.md
 ```
 
-The `.sch` is Eagle XML. List which nets touch the BlackPill (U1):
+The `.sch` file is Eagle XML. This lists the nets that touch the BlackPill (part U1), with every pin on each:
 
 ```python
 import sys, xml.etree.ElementTree as ET
-sys.stdout.reconfigure(encoding="utf-8")   # needed on Windows (cp1252 console)
+sys.stdout.reconfigure(encoding="utf-8")   # the Windows console is cp1252 otherwise
 root = ET.parse("GaggiaBoard_V3.sch").getroot()
 nets = {}
 for sheet in root.findall("drawing/schematic/sheets/sheet"):
@@ -70,47 +300,22 @@ for name, pins in sorted(nets.items()):
         print(name, sorted(pins))
 ```
 
-Gaggiuino legacy firmware facts (ADC class, zero-cross edge, pins):
+### 7.2 The legacy Gaggiuino firmware
+
+The pins, the pressure ADC's class and the zero-cross edge of the firmware the board was designed to run:
 
 ```bash
-SHA=bddc57a63552b921a9f54024e41bc04965fa8dd8
+SHA=bddc57a63552b921a9f54024e41bc04965fa8dd8   # gg-legacy
 B=https://raw.githubusercontent.com/Zer0-bit/gaggiuino/$SHA
 curl -sL $B/src/pindef.h
 curl -sL $B/src/peripherals/pressure_sensor.cpp | head -20
 curl -sL $B/src/peripherals/pump.h | grep -n ZC_MODE
 ```
 
-GaggiMate facts are in this checkout: see the files and functions that gaggimate.md names.
-The BlackPill clock facts (L-139) are in the STM32 core under
+### 7.3 GaggiMate and the STM32 core
+
+GaggiMate's facts are read in this checkout, not at the pin, since the fork has merged upstream past it: see the files and
+functions that [gaggimate.md](../architecture/gaggimate.md) names. The BlackPill's clock facts (L-139,
+[stm32-port.md](../architecture/stm32-port.md) section 3.3) come from the STM32 core that `ststm32@20.1.0` installs, the
+version pinned in `fork/platformio.ini`, under
 `%USERPROFILE%\.platformio\packages\framework-arduinoststm32\variants\STM32F4xx\F411C(C-E)(U-Y)\`.
-
-## Facts to fold in (from the architecture docs' cleanup, #209)
-
-Moved here on 2026-12-10 as they were recorded; this doc's own cleanup folds them into its text.
-
-### L-T87-1
-
-- **Section:** 6. The STM32 port (controller on the BlackPill)
-- **Status:** VERIFIED (three CI runs and two runs on the owner's PC)
-
-**The BlackPill sim's Robot tests run in CI, on GitHub's `ubuntu-latest`, in 11 to 14 minutes (T-87, 2026-12-09).**
-`fork/scripts/sim.sh stm32 setup|build|test` now runs on plain Linux: the images are built there with that machine's
-PlatformIO (`~/.venvs/pio` where `sim.sh setup` made it, else `python3 -m platformio`), which stamps `v0.0.0-g<sha>` from
-the runner's git. A checkout on the Windows disk still builds on Windows through Git Bash.
-
-**CI** (job `stm32-sim`, `--jobs 4`): Renode 1.17.1 set up in 11 s from the download, 12 s from the cache; the two
-images and the test-fault slot A image built in 55 to 70 s from the `stm32` job's cached toolchain. The first run, before
-`safety.robot` came in: 10 files, 34 tests, all passing, job 9 min 50 s. On the merge with `master` (11 files, 38 tests):
-a deliberately broken `boot.robot` (it waited for a log line the controller does not print) failed `stm32-sim` and
-`ci-gate`, and the build logs and Robot results were uploaded (job 13 min 52 s); with it reverted, all 38 passed (job
-11 min, tests 9 min 12 s). Seconds per file in that green run, four at once: `models` 13, `dma` 15, `reset_flags` 19,
-`flash` 57, `boot` 87, `clocks` 106, `refusals` 141, `followup` 217, `safety` 262, `plant` 443, `fault_traps` 469; in the
-failing run the same files took up to 30 % longer, as runners differ in speed. The suites wait in virtual time, so a
-slower runner makes them slower, not wrong. `fault_traps` and `plant` alone set the floor near 8 minutes.
-
-**Owner's PC** (WSL2, 16 threads): `boot` and `fault_traps` with the Windows build passed, so the WSL path still works;
-the full suite with `--jobs 8` passed in 436 s (10 files) and ran in 513 s after the merge (11 files, the broken `boot`
-failing as in CI), against about 20 minutes one file at a time.
-
-**Source:** `.github/workflows/fork-ci.yml` (job `stm32-sim`), `fork/scripts/sim.sh`, `fork/scripts/ci/changes.sh`;
-https://github.com/pvyleta/gaggimate/pull/59 (Fork CI runs 48317915942, 48322073801, 48325471139)

@@ -1,27 +1,39 @@
 # Rules for work on the machine
 
-## 3. Rules that apply to every phase
+These rules hold for every session at the machine: bring-up, flashing, and any test while the machine is on mains.
+AGENTS.md hard rule 1 sends every test on mains here, [at-the-machine.md](../runbooks/at-the-machine.md) applies the
+rules step by step, and the [hazard log](hazard-log.md) says what each stop guards against.
 
-1. **Mains is lethal.** All bring-up (phases 4 and 5) happens with the machine unplugged
-   from mains, so no load can switch. Probing the board while mains is applied needs an
-   isolation transformer, an RCD, an insulated work area and a second person aware. Never
-   touch the board while it is powered from mains.
-2. **Do not weaken safety code.** Leave the controller's boiler temperature cut-offs and its
-   20 s link-loss stop untouched (R-08). GaggiMate calls its cut-offs "thermal runaway", but
-   they stop the heater only on a reading above 170 C or a failing sensor; on the BlackPill
-   the fork adds a stop for a heater at full output whose boiler does not warm (T-77), which the owner shelved and switched off on 2026-12-09 (D-T95-1).
-3. **No hardware or cable changes** ([ADR 11](../adr/0011-goal-a-drop-in-software-swap.md)). Unplugging and replugging a connector for a
-   test, or lifting the BlackPill out of its socket to flash it, is fine.
-4. **Updates of the module over Wi-Fi only from the fork's own releases, with no process
-   running.** The rehearsal is done: SQ-05 stage 2 installed a release off mains (L-179).
-   The module may update from a release with Update in the web UI or the app (owner,
-   2026-12-08, D-17), and an agent may install a release or a test build with
-   `fork/scripts/bench/gm.py update` while the machine is on mains (owner, 2026-12-08, D-19;
-   AGENTS.md hard rule 5, which keeps for the owner's yes any build that changes the
-   controller, the J1 link or the module's process code, read from the diff, D-T80-1). Either brings
-   the controller along (SQ-02). USB (COM3) and the ST-Link stay the fallback. R-17 is
-   fixed in firmware (T-02).
-5. **Keep the firmware diff small and isolated** (build flags, the shim under `fork/stm32/lib`,
-   per-env pin flags) so rebasing on `upstream/master` stays cheap.
-6. **One thing at a time.** Each phase has a gate. Do not start the next phase until the
-   gate passes.
+1. **Mains is lethal.** Flashing over a cable (the ST-Link or the module's USB) and bring-up happen with the machine
+   unplugged at the wall, so no load can switch. Probing the board while mains is applied needs an isolation
+   transformer, an RCD, an insulated work area and a second person aware. Never touch the board while it is powered from
+   mains.
+2. **Do not weaken safety code.** Leave the controller's stops untouched: the boiler temperature cut-offs (the latched
+   stop of heater and pump on a filtered reading above 170 C or on 10 failed reads of the last 20, where a reading of
+   0 C or below counts as failed, and the heater held off until the sensor's first valid read), the 20 s link-loss stop,
+   the pump gate's zero-cross watchdog, the STM32 fail-safe and the task watchdog
+   ([faults-and-watchdog.md](../architecture/faults-and-watchdog.md); hazard log H-01 and H-12, formerly R-08). GaggiMate
+   calls its cut-offs "thermal runaway", but they stop the heater only on a high reading or a failing sensor. The
+   fork's stop for a heater at full output whose boiler does not warm (T-77) is built but off since 2026-12-09
+   ([ADR 26](../adr/0026-the-heater-rise-check-is-off.md)); turning it on or removing its flag is the owner's call.
+3. **No hardware or cable changes** ([ADR 11](../adr/0011-goal-a-drop-in-software-swap.md)). Unplugging and replugging
+   a connector for a test, or lifting the BlackPill out of its socket to flash it, is fine.
+4. **Updates of the module over Wi-Fi only from the fork's own releases and test builds, with no process running.**
+   This is the one exception to rule 1: such an update may run with the machine on mains, and it brings the controller
+   along (SQ-02). The owner updates from a release with Update in the web UI or the app
+   ([ADR 17](../adr/0017-the-module-updates-over-wi-fi.md)). An agent may install a release or a test build with
+   `fork/scripts/bench/gm.py update` ([ADR 19](../adr/0019-no-nightly-agents-publish-and-install.md)), after
+   `fork/scripts/dev/install_needs_owner.py`: a build that changes the controller, the J1 link or the module's process
+   code waits for the owner's yes (AGENTS.md hard rule 5, [ADR 23](../adr/0023-what-an-agent-may-install-without.md)).
+   The first such update was done off mains (SQ-05 stage 2, L-179). USB (COM3) and the ST-Link stay the fallback, under
+   rule 1. Updates from upstream's releases, which would break the drop-in (formerly R-17), are closed by T-02.
+5. **Cables at the machine.**
+   - J1 stays connected. Its four wires stay on the module's pins, also while the module is flashed over USB with the
+     machine unplugged; that has been done on the machine with no harm (BENCH, L-167, L-171).
+   - Before mains goes back on, unplug the module's USB-C and the ST-Link. Whether the module's USB 5 V reaches its 5Vin
+     pin, and through J1 the board's 5 V rail, is not recorded (UNVERIFIED,
+     [module.md](../hardware/module.md) section 4), and the ST-Link's 3.3 V would meet the board's own 3.3 V rail.
+   - The BlackPill's USB-C may stay on the PC on mains, for its log. The board's supply, PSU1, is an isolated module
+     rated for 3 kVAC from input to output (DERIVED, [gaggiuino-v3-board.md](../hardware/gaggiuino-v3-board.md) section
+     4.2). A laptop on battery adds margin.
+6. **One change at a time.** A session at the machine checks one change; the next waits until that one passes.

@@ -95,7 +95,7 @@ git clang-format                                          # after `git add`: for
 - The web app, in `web/`: `npm ci`, `npm run build`, `npm run lint:check`, `npm run format`, `node --test`.
 - The machine has `core.autocrlf=true`: check diffs for line-ending noise.
 - Flashing over a cable is the owner's, with the machine unplugged: a new controller normally reaches the BlackPill
-  through the module ([releasing.md](fork/docs/runbooks/releasing.md) section 1), and the ST-Link is for recovery and the
+  through the module ([releasing.md](fork/docs/runbooks/releasing.md) section 2.4), and the ST-Link is for recovery and the
   bootloader. Always pass `--upload-port` (COM3 on the owner's PC) when flashing the module over USB.
 
 ## Testing
@@ -123,7 +123,7 @@ machine only for what the PC cannot reach. [testing.md](fork/docs/development/te
 - The owner works hands-on, with the machine next to the PC, but is not a hardware specialist. Use plain language and
   explain an unfamiliar term in one line.
 - Work facts out before asking: check `fork/docs/hardware/`, the lab notebook, the pinned Gaggiuino sources
-  ([testing.md](fork/docs/development/testing.md)) and the live machine. Ask only for what remains.
+  ([sources.md](fork/docs/hardware/sources.md)) and the live machine. Ask only for what remains.
 - Talk to the live machine with `python fork/scripts/bench/gm.py` (`-h` lists its commands), not hand-written curl or
   WebSocket code. Reading is fine at any time; a command that changes the machine runs only when the owner asked for it
   in this session, and one that runs the pump or the heater also needs the owner to have set the machine up.

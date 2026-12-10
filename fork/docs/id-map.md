@@ -97,13 +97,13 @@ Older records (the ADRs that came from the ledger, the lab notebook) keep the na
 | L-157 | [lab-notebook/2026-12-06.md](lab-notebook/2026-12-06.md#l-157) |
 | L-158 | [lab-notebook/2026-12-06.md](lab-notebook/2026-12-06.md#l-158) |
 | L-159 | [lab-notebook/2026-12-07.md](lab-notebook/2026-12-07.md#l-159) |
-| L-160 | [development/environment.md](development/environment.md#l-160) |
+| L-160 | [development/environment.md](development/environment.md#22-python-and-platformio) |
 | L-161 | [architecture/remote-log.md](architecture/remote-log.md#2-how-a-log-line-travels) |
 | L-162 | [lab-notebook/2026-12-07.md](lab-notebook/2026-12-07.md#l-162) |
 | L-163 | [lab-notebook/2026-12-07.md](lab-notebook/2026-12-07.md#l-163) |
 | L-164 | [architecture/firmware-update.md](architecture/firmware-update.md#2-chip-facts-the-design-rests-on) |
 | L-165 | [architecture/firmware-update.md](architecture/firmware-update.md#2-chip-facts-the-design-rests-on) |
-| L-166 | [runbooks/releasing.md](runbooks/releasing.md#l-166) |
+| L-166 | [runbooks/releasing.md](runbooks/releasing.md#32-what-a-build-is-stamped-with) |
 | L-167 | [lab-notebook/2026-12-07.md](lab-notebook/2026-12-07.md#l-167) |
 | L-168 | [lab-notebook/2026-12-07.md](lab-notebook/2026-12-07.md#l-168) |
 | L-169 | [lab-notebook/2026-12-08.md](lab-notebook/2026-12-08.md#l-169) |
@@ -111,8 +111,8 @@ Older records (the ADRs that came from the ledger, the lab notebook) keep the na
 | L-171 | [lab-notebook/2026-12-08.md](lab-notebook/2026-12-08.md#l-171) |
 | L-172 | [lab-notebook/2026-12-08.md](lab-notebook/2026-12-08.md#l-172) |
 | L-173 | [architecture/firmware-update.md](architecture/firmware-update.md#83-the-startup-mode-waits-for-the-check) |
-| L-174 | [runbooks/releasing.md](runbooks/releasing.md#l-174) |
-| L-175 | [development/environment.md](development/environment.md#l-175) |
+| L-174 | [runbooks/releasing.md](runbooks/releasing.md#22-the-latest-release) |
+| L-175 | [development/environment.md](development/environment.md#42-the-forks-ci) |
 | L-176 | [lab-notebook/2026-12-08.md](lab-notebook/2026-12-08.md#l-176) |
 | L-177 | [lab-notebook/2026-12-08.md](lab-notebook/2026-12-08.md#l-177) |
 | L-178 | [lab-notebook/2026-12-08.md](lab-notebook/2026-12-08.md#l-178) |
@@ -120,19 +120,19 @@ Older records (the ADRs that came from the ledger, the lab notebook) keep the na
 | L-180 | [lab-notebook/2026-12-08.md](lab-notebook/2026-12-08.md#l-180) |
 | L-181 | [lab-notebook/2026-12-08.md](lab-notebook/2026-12-08.md#l-181) |
 | L-182 | [lab-notebook/2026-12-08.md](lab-notebook/2026-12-08.md#l-182) |
-| L-183 | [development/environment.md](development/environment.md#l-183) |
-| L-184 | [runbooks/releasing.md](runbooks/releasing.md#l-184) |
+| L-183 | [development/environment.md](development/environment.md#44-the-merge-gate) |
+| L-184 | [runbooks/releasing.md](runbooks/releasing.md#23-a-build-by-its-tag) |
 | L-185 | [lab-notebook/2026-12-08.md](lab-notebook/2026-12-08.md#l-185) |
 | L-186 | [lab-notebook/2026-12-08.md](lab-notebook/2026-12-08.md#l-186) |
 | L-187 | [architecture/firmware-update.md](architecture/firmware-update.md#81-the-check) |
 | L-188 | [lab-notebook/2026-12-09.md](lab-notebook/2026-12-09.md#l-188) |
-| L-189 | [development/troubleshooting.md](development/troubleshooting.md#l-189) |
+| L-189 | [lab-notebook/2026-12-09.md](lab-notebook/2026-12-09.md#l-189) |
 | L-190 | [lab-notebook/2026-12-09.md](lab-notebook/2026-12-09.md#l-190) |
-| L-191 | [lab-notebook/2026-12-09.md](lab-notebook/2026-12-09.md#l-191) |
+| L-191 | [runbooks/upstream-merge.md](runbooks/upstream-merge.md#4-review-for-the-stm32-port) |
 | L-192 | [lab-notebook/2026-12-08.md](lab-notebook/2026-12-08.md#l-192) |
 | L-193 | [lab-notebook/2026-12-08.md](lab-notebook/2026-12-08.md#l-193) |
 | L-194 | [lab-notebook/2026-12-09.md](lab-notebook/2026-12-09.md#l-194) |
-| L-195 | [runbooks/releasing.md](runbooks/releasing.md#l-195) |
+| L-195 | [runbooks/releasing.md](runbooks/releasing.md#22-the-latest-release) |
 | L-196 | [lab-notebook/2026-12-09.md](lab-notebook/2026-12-09.md#l-196) |
 | L-197 | [architecture/firmware-update.md](architecture/firmware-update.md#84-the-follow-up-and-a-waiting-bootloader) |
 | L-198 | [lab-notebook/2026-12-09.md](lab-notebook/2026-12-09.md#l-198) |
@@ -145,7 +145,7 @@ Older records (the ADRs that came from the ledger, the lab notebook) keep the na
 | L-T83-2 | [architecture/faults-and-watchdog.md](architecture/faults-and-watchdog.md#31-marks-and-the-supervisor) |
 | L-T85-1 | [lab-notebook/2026-12-09.md](lab-notebook/2026-12-09.md#l-t85-1) |
 | L-T86-1 | [lab-notebook/2026-12-09.md](lab-notebook/2026-12-09.md#l-t86-1) |
-| L-T87-1 | [development/testing.md](development/testing.md#l-t87-1) |
+| L-T87-1 | [lab-notebook/2026-12-09.md](lab-notebook/2026-12-09.md#l-t87-1) |
 | L-T92-1 | [lab-notebook/2026-12-09.md](lab-notebook/2026-12-09.md#l-t92-1) |
 | L-T94-1 | [lab-notebook/2026-12-09.md](lab-notebook/2026-12-09.md#l-t94-1) |
 | L-T96-1 | [lab-notebook/2026-12-09.md](lab-notebook/2026-12-09.md#l-t96-1) |
@@ -226,7 +226,7 @@ Older records (the ADRs that came from the ledger, the lab notebook) keep the na
 
 ## Sections of the former documents
 
-The architecture docs were renumbered on 2026-12-10 (#209). A record that cites a section of the former documents finds it here.
+The architecture and hardware docs, `releasing.md`, `upstream-merge.md` and `troubleshooting.md` were renumbered on 2026-12-10 (#209); the other runbooks and development docs kept their numbers. A record that cites a section of the former documents finds it here.
 
 | Former section | Now |
 |---|---|
@@ -279,3 +279,16 @@ The architecture docs were renumbered on 2026-12-10 (#209). A record that cites 
 | LEDGER.md 8 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#8-the-controllers-pin-map) section 8 |
 | LEDGER.md 4 | [hardware/module.md](hardware/module.md#1-what-it-is) section 1 |
 | LEDGER.md 1 | [hardware/sources.md](hardware/sources.md#1-pinned-repositories) section 1 |
+| releasing.md 1 (before #209) | [runbooks/releasing.md](runbooks/releasing.md#2-how-the-module-finds-updates) section 2; the controller's update 2.4, updating the module 7 |
+| releasing.md 2 (before #209) | [runbooks/releasing.md](runbooks/releasing.md#3-tags-and-version-stamps) section 3; how the module orders the stamps 9.2 |
+| releasing.md 3 (before #209) | [runbooks/releasing.md](runbooks/releasing.md#25-limits-of-the-update-path) section 2.5 |
+| releasing.md 4 (before #209) | [runbooks/releasing.md](runbooks/releasing.md#8-what-the-release-script-publishes-and-checks) section 8; a test build 5, a release 6 |
+| upstream-merge.md 1 (before #209) | [runbooks/upstream-merge.md](runbooks/upstream-merge.md#2-see-what-is-new) section 2 |
+| upstream-merge.md 2 (before #209) | [runbooks/upstream-merge.md](runbooks/upstream-merge.md#3-merge-on-a-branch) section 3 |
+| upstream-merge.md 3 (before #209) | [runbooks/upstream-merge.md](runbooks/upstream-merge.md#4-review-for-the-stm32-port) section 4 |
+| upstream-merge.md 4 (before #209) | [runbooks/upstream-merge.md](runbooks/upstream-merge.md#5-test-and-build) section 5 |
+| upstream-merge.md 5 (before #209) | [runbooks/upstream-merge.md](runbooks/upstream-merge.md#6-the-pull-request-a-merge-commit) section 6 |
+| upstream-merge.md 6 (before #209) | [runbooks/upstream-merge.md](runbooks/upstream-merge.md#7-onto-the-machine) section 7 |
+| upstream-merge.md 7 (before #209) | [runbooks/upstream-merge.md](runbooks/upstream-merge.md#8-merges-so-far) section 8 |
+| troubleshooting.md 8 (before #209) | [development/troubleshooting.md](development/troubleshooting.md#1-windows-and-git) sections 1 to 6, by area |
+| at-the-machine.md, the first session's checklist (T-10 to T-12) | the [lab notebook](lab-notebook/README.md), 2026-12-06 |
