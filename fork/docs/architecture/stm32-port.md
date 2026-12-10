@@ -99,6 +99,8 @@ in place of `src/controller/`: `main.cpp` (start-up, section 3.1), `gm_controlle
 
 | Files | Purpose |
 |---|---|
+| `gm_tasks.h` | The one table of the stack sizes and priorities of the tasks the fork creates, and how they are created |
+| `gm_backup.h` | Write access to the backup domain (the RTC backup registers) |
 | `gm_failsafe.h`, `gm_failsafe.cpp` | The fail-safe stop and every handler that ends in it (section 4.2) |
 | `gm_task_watchdog.h`, `.cpp`, `gm_task_watchdog_logic.h`, `.cpp` | The task watchdog (section 4.3); host test `test_task_watchdog` |
 | `gm_usb_log.h`, `.cpp`, `gm_usb_log_logic.h`, `gm_log_backlog_logic.h` | `gm_log()`, the one non-blocking way to the USB port, and the backlog for long dumps (section 5); host tests `test_usb_log_logic`, `test_log_backlog` |
@@ -248,7 +250,8 @@ independent watchdog runs from the LSI clock, 17 to 47 kHz ([firmware-update.md]
   KB; `esp_timer` 1 KB; the task watchdog's supervisor 768 B; `postmortem` 1 KB and `diag` 2 KB at idle priority;
   FreeRTOS's idle and timer tasks; and the HX711 task, 4.5 KB, only if a scale answers. Each task gives 48 to 72 B of
   its stack to FreeRTOS's check bytes, alignment and the MPU guard. Cortex-M frames are smaller than the ESP32's, so
-  these stacks are very likely larger than needed (DERIVED). The diagnostics report each task's least free stack
+  these stacks are very likely larger than needed (DERIVED). The fork's own tasks have their sizes and priorities in
+  `gm_tasks.h`; upstream's are sized where they are created. The diagnostics report each task's least free stack
   (`stk`); sizing waits for readings through brew, steam and link-loss paths (R-16).
 
 ## 4. Safety paths on the BlackPill

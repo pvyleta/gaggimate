@@ -13,6 +13,7 @@
 
 #include "gm_diag_logic.h"          // Line
 #include "gm_failsafe.h"            // GM_FAULT_*
+#include "gm_slots_logic.h"         // the reset flags the bootloader also reads
 #include "gm_task_watchdog_logic.h" // task_watchdog::TASK_COUNT
 
 namespace gm_postmortem {
@@ -112,10 +113,10 @@ inline constexpr uint32_t RESET_BOR = 1u << 25;
 inline constexpr uint32_t RESET_PIN = 1u << 26;
 inline constexpr uint32_t RESET_POR = 1u << 27;
 inline constexpr uint32_t RESET_SOFTWARE = 1u << 28;
-inline constexpr uint32_t RESET_IWDG = 1u << 29;
+inline constexpr uint32_t RESET_IWDG = gm_slots::RESET_IWDG;
 inline constexpr uint32_t RESET_WWDG = 1u << 30;
 inline constexpr uint32_t RESET_LOW_POWER = 1u << 31;
-inline constexpr uint32_t RESET_FLAGS = 0xFE000000u;
+inline constexpr uint32_t RESET_FLAGS = gm_slots::RESET_FLAGS;
 
 const char *reasonName(uint32_t reason);
 
@@ -125,8 +126,7 @@ inline bool isException(uint32_t reason) {
            reason == GM_FAULT_NMI || reason == GM_FAULT_UNUSED_VECTOR;
 }
 
-// The task watchdog's tasks, in task_watchdog::Task order (the same labels as the diagnostics' gap record).
-static_assert(task_watchdog::TASK_COUNT == 7, "add a label for every checked task");
+// The task watchdog's label of `task`, or "supervisor" for TASK_COUNT and beyond.
 const char *stalledTaskName(uint32_t task);
 
 // ---- The report ------------------------------------------------------------------------------------------------------------

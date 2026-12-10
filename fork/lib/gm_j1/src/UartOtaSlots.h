@@ -25,6 +25,16 @@ enum SlotCommand : uint8_t {
 constexpr size_t ACTIVATE_LEN = 1 + 1 + MD5_LEN;
 constexpr uint32_t INFO_LAYOUT = 1;
 
+// Where the receivers find a request's fields, after its command byte (layouts above and in uart/UartOta.h).
+constexpr size_t BEGIN_SIZE_AT = 1;    // u32
+constexpr size_t BEGIN_MD5_AT = 5;     // MD5_LEN bytes
+constexpr size_t DATA_OFFSET_AT = 1;   // u32; the chunk follows at DATA_HEADER_LEN
+constexpr size_t ACTIVATE_SLOT_AT = 1; // u8
+constexpr size_t ACTIVATE_MD5_AT = 2;  // MD5_LEN bytes
+static_assert(BEGIN_MD5_AT + MD5_LEN == BEGIN_LEN && DATA_OFFSET_AT + 4 == DATA_HEADER_LEN &&
+                  ACTIVATE_MD5_AT + MD5_LEN == ACTIVATE_LEN,
+              "the offsets and the lengths describe the same requests");
+
 constexpr uint8_t WHO_APPLICATION = 0;
 constexpr uint8_t WHO_BOOTLOADER = 1;
 constexpr uint8_t SLOT_NONE = 0xFF;

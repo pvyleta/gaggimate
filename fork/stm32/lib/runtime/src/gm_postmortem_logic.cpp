@@ -119,8 +119,8 @@ const char *reasonName(uint32_t reason) {
 }
 
 const char *stalledTaskName(uint32_t task) {
-    static constexpr const char *labels[] = {"loop", "heater", "tc", "adc", "pump", "brew", "steam"};
-    return task < task_watchdog::TASK_COUNT ? labels[task] : "supervisor"; // TASK_COUNT: the supervisor was not created
+    // TASK_COUNT: the supervisor was not created
+    return task < task_watchdog::TASK_COUNT ? task_watchdog::LABELS[task] : "supervisor";
 }
 
 Line &hex(Line &line, uint32_t value) {

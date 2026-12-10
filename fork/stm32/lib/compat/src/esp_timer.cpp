@@ -7,6 +7,7 @@
 #include "esp_compat.h"
 #include "gm_esp_timer_logic.h"
 #include <HardwareTimer.h>
+#include <gm_tasks.h>
 
 // TIM3 is a 16-bit general-purpose timer that the STM32duino core leaves free unless Servo, tone() or analogWrite()
 // are used on its pins; the controller uses none of them. The core's own microsecond clock is a different timer.
@@ -16,6 +17,8 @@
 
 namespace {
 constexpr size_t MAX_TIMERS = 4;
+// The longest the hardware timer is armed for, 40 s; a later deadline takes more than one arming.
+constexpr int64_t MAX_ARM_US = 40000000;
 // The slots are read and written only in a critical section. end() only grows, and the service loop reads it without one.
 gm_esp_timer::Table<MAX_TIMERS> timers;
 HardwareTimer *hw = nullptr;
@@ -36,7 +39,7 @@ void rearm() {
         wait = 1;
     hw->setCount(0);
     // The core computes overflow * (timer clock / 1 MHz) in 32 bits; at TIM3's 100 MHz that overflows past about 42 s.
-    hw->setOverflow(static_cast<uint32_t>(wait > 40000000LL ? 40000000LL : wait), MICROSEC_FORMAT);
+    hw->setOverflow(static_cast<uint32_t>(wait > MAX_ARM_US ? MAX_ARM_US : wait), MICROSEC_FORMAT);
     // setOverflow() forces an update event while the timer is stopped, which leaves the update flag set, and resume() only
     // enables the interrupt. Without this the interrupt fires at once and the service task spins until the deadline.
     LL_TIM_ClearFlag_UPDATE(GM_ESP_TIMER_INSTANCE);
@@ -94,10 +97,7 @@ bool startService() {
         hw = new HardwareTimer(GM_ESP_TIMER_INSTANCE);
         hw->attachInterrupt(onHardwareTimer);
     }
-    // Above every control task, the display link and the ADC task included, and below only the task watchdog's supervisor
-    // (fork/stm32/lib/runtime/src/gm_task_watchdog.cpp): callbacks hold the ADC schedule.
-    if (serviceTask == nullptr &&
-        xTaskCreate(serviceLoop, "esp_timer", 1024, nullptr, configMAX_PRIORITIES - 2, &serviceTask) != pdPASS)
+    if (serviceTask == nullptr && !gm_tasks::create(gm_tasks::ESP_TIMER, serviceLoop, nullptr, &serviceTask))
         serviceTask = nullptr;
     return serviceTask != nullptr;
 }

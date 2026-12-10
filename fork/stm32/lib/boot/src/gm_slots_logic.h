@@ -199,7 +199,7 @@ inline constexpr uint32_t MODE_NONE = 0;
 inline constexpr uint32_t MODE_ENTER_UPDATE = 0x54445055u;  // "UPDT"
 inline constexpr uint32_t MODE_IN_BOOTLOADER = 0x4E524C42u; // "BLRN"
 inline constexpr uint32_t RESET_IWDG = 1u << 29;            // RCC_CSR_IWDGRSTF (checked against the device header)
-inline constexpr uint32_t RESET_FLAGS = 0xFE000000u;        // RCC_CSR bits 25 to 31, as gm_postmortem_logic.h
+inline constexpr uint32_t RESET_FLAGS = 0xFE000000u;        // RCC_CSR bits 25 to 31
 
 BootCause resetCause(uint32_t resetFlags, uint32_t mode);
 
