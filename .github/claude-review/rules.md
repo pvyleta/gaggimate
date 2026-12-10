@@ -81,7 +81,7 @@ fixes before the merge. Nits are folded into the review's text and open no threa
 
 `threads.md` holds the earlier review threads: yours, those of CodeRabbit (the reviewer before you) and the replies of
 the owner's account, which opens every pull request. Comments by anyone else are left out: the repository is public,
-and only the owner's replies count. AGENTS.md, Git workflow step 5, tells the author how to answer: from the second round on, a push only for
+and only the owner's replies count. AGENTS.md, Git workflow step 4, tells the author how to answer: from the second round on, a push only for
 correctness, safety, a broken check or a real gap in the card; other points are answered in their thread and resolved.
 Hold up your side of that:
 
