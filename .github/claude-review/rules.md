@@ -5,7 +5,7 @@ The required review of every pull request into `master` follows these rules: the
 CodeRabbit's `.coderabbit.yaml` (D-21). The review's approval is the one approving review the merge gate needs,
 so a change to this file, to the workflow or to `fork/scripts/ci/claude_review.py` changes what may merge without a human.
 On GitHub this file and the script are taken from the pull request's base commit, so a change to them is judged by the
-review already merged, and the review may approve it (ADR 37).
+review already merged, unless the workflow is edited to take them from elsewhere. The review may approve it (ADR 37).
 
 ## The repository
 
@@ -178,7 +178,8 @@ Paths: `.github/workflows/**`, `.github/actions/**`, `.github/claude-review/**`,
 
 These decide what may merge into `master` without a human. Blocking: a required job that can now be skipped or ignore
 a failure; a check name that changed; wider token permissions; a way for someone other than the repository's owner to
-start a workflow that holds a secret; a review rule in this file that was weakened without a decision recorded as an ADR in
+start a workflow that holds a secret; `claude-review.yml` taking the review's script or rules from anywhere but the
+base commit; a review rule in this file that was weakened without a decision recorded as an ADR in
 `fork/docs/adr/`.
 
 ## Settled points

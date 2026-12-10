@@ -12,13 +12,15 @@ files, so the owner merged those. The owner does not read them, so the manual me
 ## Decision
 
 The review approves a pull request that changes the review itself under the same rule as any other: no blocking finding.
-The script and the rules still run from the base commit, and the STRICT rules for the merge gate still apply: among
-them, a review rule weakened without an ADR is blocking.
+A change to the script or the rules is still judged by the ones on the base commit, and the STRICT rules for the merge
+gate still apply: among them, a review rule weakened without an ADR is blocking.
 
 ## Consequences
 
-An agent can change the merge gate without a human. A weakening is judged by the rules in force before it, but only by
-the model's reading of them, and an agent can write the ADR that those rules ask for. The workflow file still runs from the pull
-request, as ADR 21 records.
+An agent can change the merge gate without a human. This protection is weaker than it looks: the workflow file runs from
+the pull request ([ADR 21](0021-a-claude-review-replaces-coderabbit-in.md)), and it picks where the script and the rules
+come from. A pull request that edits `claude-review.yml` can therefore be reviewed by its own weakened script and rules,
+and approved by them. Against that stands only a STRICT rule and the model's reading of the diff, and both guard against
+mistakes more than against intent.
 
 The pull request that makes this change is still judged by the old script, so the owner merges that one.
