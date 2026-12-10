@@ -44,7 +44,7 @@ first cannot be told: the cutout is a second stop, not one that opens early and 
 | Controller: link-loss stop | Every output off after 20 s without a message from the module | No | Upstream's code (L-107); H-07 |
 | Controller: fail-safe, task watchdog, hardware watchdog | Every output off on a fault, a stalled control task or a hung processor | No | The fork's (faults-and-watchdog.md); H-13 |
 | Controller: zero-cross watchdog | The pump's gate when the mains timing stops | No | The fork's (T-71); H-05 |
-| Module: standby timeout, process limits | Heating with nobody using the machine (15 minutes by default); a hot-water run (120 s), the steam pump (10 minutes), a shot (5 minutes) | No | Upstream's code; ADR 24 |
+| Module: standby timeout, process limits | Heating with nobody using the machine (15 minutes by default); a hot-water run (120 s), the steam pump (10 minutes), each phase of a shot (5 minutes; a profile with several phases can run longer, `BREW_SAFETY_DURATION_MS`) | No | Upstream's code; ADR 24 |
 
 ## Summary
 
@@ -147,13 +147,17 @@ Was R-07.
 - **Cause.** After a reset the processor's pins float until code sets them; PA15, the heater's, starts as JTDI with an
   internal pull-up.
 - **Can it happen here.** No. PA15, PA8 and PC13 have 3.3 kohm pull-downs on the board (L-032). Against PA15's internal
-  pull-up (30 to 50 kohm, STM32F411 datasheet) the pin sits at 0.3 V or less, below what the heater stage's NPN needs to
+  pull-up (30 to 50 kohm, STM32F411 datasheet) the pin sits at 0.33 V or less, below what the heater stage's NPN needs to
   conduct. PA1, the pump's, has no pull-down, but a floating input sources no current, and the optotriac's LED needs up
-  to 15 mA to fire (MOC3021M datasheet). DERIVED.
+  to 15 mA to fire (MOC3021M datasheet). DERIVED. For PC13 (the valve) this assumes no LED on the BlackPill's PC13: a
+  WeAct board's LED there runs from 3V3 through a resistor and pulls the floating pin up against the pull-down.
 - **What stops it today.** The hardware above. On top, the bootloader drives all four outputs low as push-pull within its
   first 34 instructions after every reset, and `setup()` does so again (T-30, `src/controller/main.cpp`).
 - **Established.** VERIFIED, schematic (L-032); BENCH, outputs read low over SWD from 2 ms after a reset (L-168).
-- **Open.** None.
+- **Open.** Whether the owner's BlackPill has an LED on PC13, and if so, the level the floating pin reaches against
+  the valve stage's threshold ([the board](../hardware/gaggiuino-v3-board.md) sections 3.1 and 4.3). It matters only
+  without the bootloader (`controller-stm32-blackpill` flashed alone), where the pins float until `setup()`; with it
+  they float for microseconds.
 
 ### H-05: The pump stays on when the zero-cross stops
 
