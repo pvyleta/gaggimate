@@ -116,7 +116,7 @@ redirected AppData folder and power settings that slow builds are in [environmen
 - **Symptom:** every ESP32 env fails on FreeRTOS headers.
 - **Cause:** the compat library in `fork/stm32/lib/compat/` carries its own `freertos/*.h`. In the root `lib/`, which
   every env searches, they would shadow ESP-IDF's.
-- **Fix:** keep the port's three libraries in `fork/stm32/lib/`, which only the STM32 envs add (`lib_extra_dirs`;
+- **Fix:** keep the port's four libraries in `fork/stm32/lib/`, which only the STM32 envs add (`lib_extra_dirs`;
   [stm32-port.md](../architecture/stm32-port.md) section 2.1).
 
 ### 3.3 A test-fault build left behind

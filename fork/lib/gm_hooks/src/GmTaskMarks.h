@@ -1,4 +1,4 @@
-// The task watchdog's marks (gm_task_watchdog.h, faults-and-watchdog.md 5), as upstream's task loops make them. Only the
+// The task watchdog's marks (gm_task_watchdog.h, faults-and-watchdog.md 3), as upstream's task loops make them. Only the
 // STM32 build has the watchdog; in every other build a mark is nothing.
 #ifndef GM_TASK_MARKS_H
 #define GM_TASK_MARKS_H
