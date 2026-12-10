@@ -16,7 +16,8 @@
 
 namespace {
 constexpr size_t MAX_TIMERS = 4;
-gm_esp_timer::Table<MAX_TIMERS> timers; // read and written only in a critical section
+// The slots are read and written only in a critical section. end() only grows, and the service loop reads it without one.
+gm_esp_timer::Table<MAX_TIMERS> timers;
 HardwareTimer *hw = nullptr;
 TaskHandle_t serviceTask = nullptr;
 

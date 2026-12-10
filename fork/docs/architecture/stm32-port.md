@@ -45,7 +45,7 @@ are described in [firmware-update.md](firmware-update.md).
 | Feature | State on the STM32 |
 |---|---|
 | BLE link | None: the F411 has no radio (`GM_NO_BLE`). A stand-in transport is never up (`NoBleServerTransport.h`), so the display must be wired to J1 (USART2, PA2/PA3) |
-| Controller update | The running application never writes its own flash for an update; the `Update` stand-in refuses. The env without slots refuses every request; the slot builds hand the update to the bootloader (section 6.6) |
+| Controller update | The running application never writes its own flash for an update and has no `Update` class. The env without slots refuses every request; the slot builds hand the update to the bootloader (section 6.6) |
 | Persistent settings | RAM only (section 6.7). The controller stores one blob, and only for dual-boiler machines, so the V3 never writes it |
 | Add-on port, gear pump, LED controller, ToF | Probing compiled out (`GaggiMateController.cpp`, under `GM_PLATFORM_STM32`); SensorLib is not built. The drivers are never started |
 | HX711 scale | Compiles. Its read loop (a critical section of about 100 µs, 24 clocks) is unreviewed on this core. The owner has no scale, and boot detection disables it (L-140). Keep its pins: PB0, PB8, PB9 |
@@ -467,9 +467,9 @@ goes to Standby, heater target 0. A hot restart has not been seen on the machine
 
 ### 6.6 Controller updates over J1
 
-The F411 has one flash bank, and the running application never erases or writes its own flash for an update: the
-`Update` stand-in refuses. The F411's ROM bootloader cannot be reached over J1 (L-164), so updates over J1 go through
-the fork's own bootloader; the ST-Link (SWD) and USB DFU (BOOT0 held at reset) stay the recovery paths.
+The F411 has one flash bank, and the running application never erases or writes its own flash for an update: it has no
+`Update` class. The F411's ROM bootloader cannot be reached over J1 (L-164), so updates over J1 go through the fork's
+own bootloader; the ST-Link (SWD) and USB DFU (BOOT0 held at reset) stay the recovery paths.
 
 - **`controller-stm32-blackpill`** (no slots). `UartOtaReceiverStm32.cpp` registers a handler on the OTA channel that
   answers from the link's own thread, with no task, queue or buffer. Its answers are those of the full receiver with a
