@@ -236,4 +236,17 @@ extern "C" void vApplicationMallocFailedHook(void) { gm_failsafe_stop(GM_FAULT_M
 // _exit() loops with the outputs as they were.
 extern "C" [[noreturn]] void _exit(int) { gm_failsafe_stop(GM_FAULT_EXIT); }
 
+// The startup file's Reset_Handler calls SystemInit() first, before it copies .data, zeroes .bss, runs the constructors and
+// starts the clocks, and the build links that call here (-Wl,--wrap=SystemInit, fork/platformio.ini). Driving the outputs
+// off at this point keeps the pins from floating until setup() in an image flashed without the bootloader, which drives them
+// off itself. On a BlackPill with an LED from 3V3 to PC13 a floating valve pin can be pulled high enough to open the valve
+// (hazard log H-04). The core's SystemInit() runs first because it turns on the FPU, which this code must not need before.
+// driveOutputsOff() reads only registers and tables in flash, so it works before .data and .bss exist. Without the --wrap
+// flag the linker would quietly drop this function; fork/scripts/build/stm32_sources.py fails the build then.
+extern "C" void __real_SystemInit(void);
+extern "C" void __wrap_SystemInit(void) {
+    __real_SystemInit();
+    driveOutputsOff();
+}
+
 #endif // GM_PLATFORM_STM32

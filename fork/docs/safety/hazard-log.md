@@ -38,7 +38,7 @@ first cannot be told: the cutout is a second stop, not one that opens early and 
 | Boiler thermal fuse | The heater (on the 2009 120 V schematic it sits in the neutral, so the whole machine) at 180 C; one-shot | Yes | Fitted and rated 180 C, the owner's reading (L-T94-1); not seen by an agent |
 | Pump thermal fuse | A pump that overheats | Yes | Kept by Gaggiuino's installs (UNVERIFIED here) |
 | Over-pressure valve (OPV) | Pump pressure above about 11 bar, back to the tank | Yes | BENCH 2026-12-09: 10.4 to 11.4 bar against a shut steam knob ([gaggia-classic.md](../hardware/gaggia-classic.md)) |
-| Pull-downs on the board | Heater, SSR2 and valve outputs while the processor's pins float | Yes | VERIFIED, schematic (L-032) |
+| Pull-downs on the board | Heater, SSR2 and valve outputs while the processor's pins float; the valve's only on a BlackPill without an LED on PC13 | Yes | VERIFIED, schematic (L-032) |
 | Controller: boiler cut-offs | Heater, pump and valve off, latched, on a filtered reading above 170 C, a read of 0 C or below, or 10 of 20 reads failing | No | Upstream's code (L-101); H-01 |
 | Controller: link-loss stop | Every output off after 20 s without a message from the module | No | Upstream's code (L-107); H-07 |
 | Controller: fail-safe, task watchdog, hardware watchdog | Every output off on a fault, a stalled control task or a hung processor | No | The fork's (faults-and-watchdog.md); H-13 |
@@ -52,7 +52,7 @@ first cannot be told: the cutout is a second stop, not one that opens early and 
 | H-01 | Boiler overheats, reading true | Medium | Yes | 170 C cut-off, task watchdog, fail-safe; the cutout and the thermal fuse |
 | H-02 | Boiler overheats, reading wrong but plausible | Medium | Yes | Only the cutout, the thermal fuse and the standby timeout (rise check off, ADR 26) |
 | H-03 | Heater stuck on in hardware | Medium | Yes | Only the cutout, the thermal fuse and the power switch |
-| H-04 | Loads switch on at power-up or reset | None | No: the board's pull-downs | Hardware, then the bootloader |
+| H-04 | Loads switch on at power-up or reset | Low | The valve, for microseconds to milliseconds, on a BlackPill with an LED on PC13 (assumed); the rest no | Hardware, then the bootloader and each image's first instructions |
 | H-05 | Pump left on when the zero-cross stops | Low | Yes | Zero-cross watchdog (T-71) |
 | H-06 | Pump or valve stuck on in hardware | Low | Yes, rare | Only the power switch and the pump's fuse |
 | H-07 | Outputs left on when the module goes away | Low | Yes | 20 s link-loss stop |
@@ -142,19 +142,32 @@ Was R-26 and R-T95-1.
 Was R-07.
 
 - **Cause.** After a reset the processor's pins float until code sets them; PA15, the heater's, starts as JTDI with an
-  internal pull-up.
-- **Can it happen here.** No. PA15, PA8 and PC13 have 3.3 kohm pull-downs on the board (L-032). Against PA15's internal
-  pull-up (30 to 50 kohm, STM32F411 datasheet) the pin sits at 0.33 V or less, below what the heater stage's NPN needs to
-  conduct. PA1, the pump's, has no pull-down, but a floating input sources no current, and the optotriac's LED needs up
-  to 15 mA to fire (MOC3021M datasheet). DERIVED. For PC13 (the valve) this assumes no LED on the BlackPill's PC13: a
-  WeAct board's LED there runs from 3V3 through a resistor and pulls the floating pin up against the pull-down.
-- **What stops it today.** The hardware above. On top, the bootloader drives all four outputs low as push-pull within its
-  first 34 instructions after every reset, and `setup()` does so again (T-30, `src/controller/main.cpp`).
-- **Established.** VERIFIED, schematic (L-032); BENCH, outputs read low over SWD from 2 ms after a reset (L-168).
-- **Open.** Whether the owner's BlackPill has an LED on PC13, and if so, the level the floating pin reaches against
-  the valve stage's threshold ([the board](../hardware/gaggiuino-v3-board.md) sections 3.1 and 4.3). It matters only
-  without the bootloader (`controller-stm32-blackpill` flashed alone), where the pins float until `setup()`; with it
-  they float for microseconds.
+  internal pull-up. On a BlackPill with an LED from 3V3 to PC13, as many have, that LED pulls the valve's floating pin up.
+- **Can it happen here.** For the valve, yes, briefly, on a BlackPill with a red, yellow or green LED on PC13. Any
+  BlackPill may have one, so the docs assume it ([ADR 36](../adr/0036-blackpills-are-assumed-the-less-favourable-variant.md)); the owner's board was not checked. Such an LED lifts the
+  floating pin to about 1.3 V, above the 1 V or less at which the valve's Darlington stage conducts; a blue LED as on
+  WeAct's boards to 0.6 to 0.7 V, below it by a few tenths of a volt. For the others, no: PA15 and PA8 have 3.3 kohm
+  pull-downs on the board (L-032), and against PA15's internal pull-up (30 to 50 kohm, STM32F411 datasheet) the pin sits
+  at 0.33 V or less, below what the heater stage's NPN needs to conduct. PA1, the pump's, has no pull-down, but a
+  floating input sources no current, and the optotriac's LED needs up to 15 mA to fire (MOC3021M datasheet). DERIVED;
+  the numbers are in [the board](../hardware/gaggiuino-v3-board.md) section 4.3.
+- **Harm.** Low: the valve opens with the pump off, for at most the time PC13 floats plus one mains half-cycle (about
+  13 ms) after a reset or at power-up, so at worst a short spurt from the group head. Longer only while the chip is held
+  in reset or runs the ROM bootloader, which happens only when flashing over a cable, with the machine unplugged at the
+  wall.
+- **What stops it today.** The board's pull-downs, for every output but the valve on a board with such an LED. On top,
+  the bootloader drives all four outputs low as push-pull within its first 34 instructions after every reset (T-30);
+  every controller image does it again in `SystemInit()`, the first call of its `Reset_Handler`, about 200 instructions
+  after a reset (`__wrap_SystemInit()` in `fork/stm32/lib/runtime/src/gm_failsafe.cpp`, #255), so an image without the
+  bootloader leaves them floating for microseconds too, not until `setup()`; and `setup()` does it a third time
+  (`src/controller/main.cpp`). The rule that cable flashing happens unplugged (AGENTS.md hard rule 1) covers the time in
+  reset and in the ROM bootloader.
+- **Established.** VERIFIED, schematics: the V3's pull-downs and valve stage (L-032, L-012), WeAct's LED on PC13 (blue,
+  1 or 1.5 kohm; V2.0 and V3.1). VERIFIED, disassembly: `Reset_Handler` calls `__wrap_SystemInit()`, which reads only
+  registers and flash; every STM32 controller build fails unless that is its first call
+  (`fork/scripts/build/stm32_sources.py`). BENCH, outputs read low over SWD from 2 ms after a reset (L-168). The pin's level with an LED is
+  DERIVED, not measured.
+- **Open.** Whether one mains half-cycle moves the valve (UNVERIFIED). The pin's level on a board with an LED, measured.
 
 ### H-05: The pump stays on when the zero-cross stops
 
@@ -262,7 +275,8 @@ Was R-17 in part.
 
 - **Cause.** A wrong or corrupt image, an update started during a shot, or power lost during an update.
 - **Can it happen here.** Yes: the module updates over Wi-Fi and brings the controller along.
-- **Harm.** Low, while the outputs stay off: a board that does not start leaves them at the board's pull-downs (H-04).
+- **Harm.** Low, while the outputs stay off: a board that does not start has them driven off by the bootloader, or
+  without it leaves them to the board's pull-downs, which do not hold the valve on a BlackPill with an LED on PC13 (H-04).
 - **What stops it today.** The module installs only the fork's releases and test builds (T-02); the controller image is
   checked before the bootloader takes it, runs on trial, and falls back to the other slot if it is not confirmed (SQ-02);
   an update is refused while a process runs and starts by switching every output off (firmware-update.md 7.6).

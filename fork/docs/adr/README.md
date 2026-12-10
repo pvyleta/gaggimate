@@ -77,3 +77,4 @@ what they decided, and `git show ba6627a^:LEDGER.md` has their rows. Numbers fro
 | [33](0033-pressure-at-idle-is-left-as-it-is.md) | Pressure at idle is left as it is | Accepted | 2026-12-10 | |
 | [34](0034-the-claude-review-runs-on-opus-and-is-terse.md) | The Claude review runs on Opus and is terse | Accepted | 2026-12-10 | |
 | [35](0035-generic-display-hooks-need-no-build-flag.md) | Generic hooks in upstream's display files need no build flag | Accepted | 2026-12-10 | |
+| [36](0036-blackpills-are-assumed-the-less-favourable-variant.md) | BlackPills are assumed to be the less favourable variant | Accepted | 2026-12-10 | |

@@ -50,6 +50,10 @@ in this checkout, not at the pin ([gaggimate.md](../architecture/gaggimate.md)).
   that builds the controller for the same BlackPill and pin map, read at its `master` on 2026-12-06, not pinned. Good for
   hardware findings worth comparing; not a drop-in for this fork ([gaggimate.md](../architecture/gaggimate.md) section 8,
   L-156).
+- **WeAct Studio's BlackPill schematics**, [WeActStudio/WeActStudio.MiniSTM32F4x1](https://github.com/WeActStudio/WeActStudio.MiniSTM32F4x1)
+  `Hardware/`, read 2026-12-10, not pinned: `MiniF4x1Cx_V31 SchDoc.pdf` and, under `legacy version/`, V1.3 and V2.0. Good
+  for what sits on a BlackPill's pins: the LED on PC13, the KEY button on PA0, the crystal
+  ([gaggiuino-v3-board.md](gaggiuino-v3-board.md) section 3.1). Other makers' BlackPills may differ.
 - **The Gaggia Classic's user manual** (the manualsdir.com and manualslib.com copies) and **Whole Latte Love's**
   [Gaggia Classic Pro support page](https://www.wholelattelove.com/pages/support-product/gaggia-classic-pro). Good for
   operating the machine ([gaggia-classic.md](gaggia-classic.md)). The owner's machine is a Classic, not a Classic Pro.
@@ -60,7 +64,7 @@ Cited where a derivation rests on a part's limits:
 
 | Document | Cited for | Where |
 |---|---|---|
-| STM32F411 datasheet | The internal pull-up's range (30 to 50 kohm), against the board's pull-downs at power-up | [hazard log](../safety/hazard-log.md), H-04 |
+| STM32F411 datasheet (DocID026289 Rev 7, the copy in WeAct's repository below) | The internal pull-up's range (30 to 50 kohm), against the board's pull-downs at power-up; the reset's delay at power-up (tRSTTEMPO, 0.5 to 3 ms); PC13 to PC15 sinking at most 3 mA and never sourcing current, and PC13's RTC functions surviving a reset (notes 2 and 3 to the pin table) | [hazard log](../safety/hazard-log.md), H-04; [gaggiuino-v3-board.md](gaggiuino-v3-board.md) sections 3.1 and 4.3 |
 | ST reference manual RM0383 (STM32F411) | Whether a flash erase stalls only reads, and whether a system reset stops a running watchdog. Not fetched (larger than the fetch tool's 10 MB limit); the design depends on neither | [firmware-update.md](../architecture/firmware-update.md) sections 2 and 12 |
 | ARMv7-M Architecture Reference Manual (DDI 0403C) | The MPU, and the fault status registers in the post-mortem record | [faults-and-watchdog.md](../architecture/faults-and-watchdog.md) sections 4 and 5 |
 | MOC3021M datasheet | The optotriac's LED current to fire (up to 15 mA) | [hazard log](../safety/hazard-log.md), H-04 |
