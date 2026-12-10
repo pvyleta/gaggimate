@@ -1,189 +1,319 @@
 # Hazard log
 
-What can go wrong on the machine and what stops it. For now the former ledger's risks (R-), one per heading, as they stood; #211 turns this into a structured hazard log.
-
-### R-02
-
-- **Severity:** High
-- **Status:** Closed: the boot check identified an ADS1015 and the ADC ran at 500 SPS with no errors at idle (L-155).
-
-ADC mismatch: the board is expected to carry an ADS1015 (L-041), stock GaggiMate expects an ADS1115 (L-120).
-
-**Mitigation:** Firmware patch (D-07, L-127); the STM32 env builds for the ADS1015. If U4 reads ADS1115, drop `-DGM_ADC_ADS1015` from that env.
-
-### R-03
-
-- **Severity:** Medium
-- **Status:** Idle on the bench (T-12): 500 SPS, 0 errors over minutes; 1 or 2 stalls of 10 ms or more during start-up only (L-155). Recheck under pump and heater load (T-14). Since T-72 (L-199, not yet on the machine) a stuck bus is recovered and a stale reading stops a pressure or flow target instead of being regulated on.
-
-I2C timing: 10 k pull-ups and a TXS0102 on the path (L-017) against GaggiMate's 400 kHz and 500 SPS schedule.
-
-**Mitigation:** Watch for ADC errors in the log. Lower `adcRates` in the config or the I2C clock if the bus is marginal (both software).
-
-### R-04
-
-- **Severity:** Medium
-- **Status:** BENCH. 2026-12-08: the start-up count read 0 Hz once, mains at that boot unknown (L-172); at a power-on on mains it read 99 and 100 Hz (L-180, T-36 done).
-
-Pump dimming on the wrong zero-cross timing could chop the pump badly or fire the triac at the wrong phase.
-
-**Mitigation:** The last PSM constructor argument is 6 in Gaggiuino and 4 in GaggiMate: start there and tune. Optional: capture PA0 on a logic analyser (MAINS rules, mains-test-rules.md section 3).
-
-### R-05
-
-- **Severity:** Medium
-- **Status:** Done in firmware, not run
-
-Board detect: no config match means an endless reboot (L-112).
-
-**Mitigation:** Done in firmware (D-08, L-128): fixed config plus a hardware check (L-129). A wrong or miswired board ends in a logged restart loop. On the STM32, `main.cpp` drives the four outputs low before anything else.
-
-### R-07
-
-- **Severity:** Medium
-- **Status:** Firmware part done; with the bootloader (T-30), outputs driven low within microseconds of reset, VERIFIED over SWD from 2 ms on, BENCH before that
-
-Boot-time pin states: after reset the STM32 pins float until the firmware sets them (PA15 is JTDI with a pull-up). PA15, PA8 and PC13 have pull-downs on the board, PA1 (pump) has none (L-032), and the driver stages were not analysed. The same window exists under Gaggiuino.
-
-**Mitigation:** `setup()` drives heater, SSR2, pump and valve low first (stm32-port.md). A fault or a clock that fails to start before `setup()` now also drives them off (T-04, L-143). Since T-30 (2026-12-07, L-168) the bootloader drives the four outputs low as push-pull outputs within its first 34 instructions after every reset, so the window shrinks from the C runtime and core start-up to a few microseconds; read over SWD on the board, outputs low from 2 ms after a reset. This holds only while the bootloader is flashed. Bring-up is done with mains unplugged, so nothing can switch a load.
-
-### R-08
-
-- **Severity:** High
-- **Status:** Standing
-
-Mains safety: the board carries mains. A firmware fault could leave the heater on.
-
-**Mitigation:** Keep the controller's boiler temperature cut-offs (over 170 C and sensor errors, L-101; the BlackPill's heater-not-rising stop, L-198, is built but off since 2026-12-09, D-T95-1) and its link-loss logic unmodified. All bring-up with mains unplugged. First mains runs attended. Probing the board with mains on needs an isolation transformer and RCD. Keep the machine's independent thermal cutout.
-
-### R-09
-
-- **Severity:** Low
-- **Status:** Info
-
-Licence: GaggiMate firmware is CC BY-NC-SA 4.0. Distributing a derivative must stay non-commercial and share-alike. The fork is public.
-
-**Mitigation:** Personal use is fine.
-
-### R-10
-
-- **Severity:** Low
-- **Status:** BENCH
-
-The Eagle V3 file is marked WIP and the real board may differ (L-004).
-
-**Mitigation:** The pin map agrees with the legacy Gaggiuino firmware (L-040), and the board runs Gaggiuino today. The current closed Gaggiuino firmware's pins were not seen. Bring-up checks each input and output.
-
-### R-16
-
-- **Severity:** High
-- **Status:** Open. Fault paths, task watchdog, diagnostics and post-mortem done, not run. T-27 fixed autotune watchdog starvation (L-163) and was verified on mains 2026-12-07: full tune, heater mark gap 1 s, no reset; heater stack 1,780 B free after the tune (L-167); no pump or steam run yet
-
-STM32 port run-time behaviour is unproven: ADC scheduling on a 16-bit timer, task stack sizes copied from the ESP32, a 1 KB interrupt stack, several tasks writing USB CDC (made safe by T-17: one writer at a time, never waiting), the UART receive path (the OTA receiver and its task are gone since T-07, L-150), and a watchdog that only proved the loop task runs (stm32-port.md sections 6 and 7).
-
-**Mitigation:** Fault paths done in firmware (T-04, 2026-12-06): every fault, `Error_Handler`, failed `configASSERT`, stack overflow (now checked), failed allocation and `abort()` drives the four outputs off and stops (L-143); since T-15 (2026-12-06, L-151, L-152) the 32 unused interrupt vectors end in the stop too, and every stop is recorded in the RTC backup registers after the outputs are off and reported with the reset cause when a terminal opens the port, so a stop during T-12 no longer shows only as a restart; a test build (`-DGM_STM32_TEST_FAULT`) faults on purpose. Task watchdog done in firmware (T-05, 2026-12-06, L-147): loop, heater, thermocouple, ADC and pump tasks must each mark within 1 to 2 s or the supervisor drives the outputs off and lets `IWatchdog` reset the chip; only the supervisor reloads it. The log never waits for the USB host (T-17, 2026-12-06, L-149): a line that does not fit the transmit queue is dropped and counted. Since T-61 (2026-12-08, L-186) a null-pointer read, an integer division by zero, a call into RAM and a stack overflow into a 32 B MPU guard (main stack, running task) fault at once and end in the stop, and MemManage, BusFault and UsageFault have their own vectors; built, host- and sim-tested, not run. Bring-up diagnostics done in firmware (T-06, 2026-12-06, L-148): a low-priority task logs every task's least free stack, the heap, the main stack margin, ADC conversions, late wake-ups and stalls, and the longest gap between each watched task's marks, every 10 s, without waiting for USB (faults-and-watchdog.md section 10); T-12 reads them on the bench and sizes the stacks and the task timeouts from them.
-
-### R-17
-
-- **Severity:** Medium
-- **Status:** Fixed in firmware (built, not run); the release script exists (dry-run checked), waiting for the owner to publish (Q-15). 2026-12-08: releases come back (D-17); T-34 readied the release script for them (L-177); SQ-05 stage 2 installs the first one off mains
-
-A firmware update started from the web UI breaks the drop-in: the display would flash the stock headless image (wrong UART and SD pins for this module, link lost), and a controller update cannot install on the STM32 (L-138).
-
-**Mitigation:** Owner's choice (2026-12-06): updates over USB only, no release for now (Q-15), Actions off on the fork (T-16). Fixed in firmware by T-02 (L-145): the n16r8 build follows the fork's releases, downloads `display-headless-n16r8-firmware.bin` and never offers, reports or attempts a controller update. The fork has no release yet, so nothing is offered; `fork/scripts/release/release_fork.sh` (T-03, L-146) can publish one once the owner tags it. Until a release exists and the owner has tried an update with the controller link unplugged, keep flashing both boards over USB.
-
-### R-18
-
-- **Severity:** Low
-- **Status:** Closed (T-12): STM32F411CE read over SWD, Gaggiuino ran it from a 25 MHz-only PLL setting, and GaggiMate's USB enumerates (L-155).
-
-The env assumes the WeAct board: STM32F411CEU6 and a 25 MHz crystal (L-139). The owner's BlackPill is an STM32F411 from the official Gaggiuino distribution (L-003), so a match is likely; the crystal was not read.
-
-**Mitigation:** If USB does not enumerate or the link baud is off at bring-up, read the crystal. An 8 MHz crystal needs `-DARDUINO_BLACKPILL_F411CE_8M` (untested).
-
-### R-19
-
-- **Severity:** Low
-- **Status:** **Failed at T-13** with a card in: `sdmmc_init_ocr: send_op_cond (1) returned 0x107` (L-157). Owner reports past cabling trouble with this reader. Open: cabling, or SPI mode (T-21). History is on flash meanwhile.
-
-The SD breakout is wired for SPI mode and read through SD_MMC in 1-bit mode (L-135). That may not work.
-
-**Mitigation:** If it fails, GaggiMate keeps shot history on internal flash. Reading the card in SPI mode would be a software change.
-
-### R-20
-
-- **Severity:** Low
-- **Status:** Closed (T-13): link up on UART with TX 17, RX 18 at 460800 baud (L-157).
-
-The UART roles on the module (GPIO17 = TX) are derived, not read (L-134).
-
-**Mitigation:** If the link does not come up on UART, swap `GM_HEADLESS_UART_TX_PIN` and `_RX_PIN` in the env.
-
-### R-21
-
-- **Severity:** Medium
-- **Status:** **Accepted by the owner (2026-12-06):** no backups (T-11 skipped). A rollback means flashing a current Gaggiuino release to the BlackPill and reinstalling the headless module with the loader, as first done (L-135), and re-entering Wi-Fi.
-
-Rollback depends on the Gaggiuino files and on the module's loader. The loader README warns about flash encryption on official modules (L-134); the owner's module is not official.
-
-**Mitigation:** Before the first GaggiMate flash: back up the module's full flash with esptool, keep the exact Gaggiuino STM32 and ESP32 files in use now (Q-13).
-
-### R-22
-
-- **Severity:** Low
-- **Status:** Closed in firmware (T-17, built, not run); confirm on the bench that a paused terminal leaves the controller running
-
-Before T-17, a USB terminal that stayed open but stopped reading stalled the control tasks' log calls (`gm_log` spun on a full 127-byte transmit queue, L-149) and the task watchdog then stopped the controller and reset the chip. It would have looked like a fault during T-12 and T-13.
-
-**Mitigation:** Still worth doing to lose no lines: capture the bench log with a reader that always drains (for example `python -m platformio device monitor` or a script writing to a file), do not pause the output, and close the terminal when not in use; the clean fix was T-17 (2026-12-06, L-149): `gm_log` now drops a line that does not fit the queue and counts it (`ldrop`), as the diagnostics do. What remains is lost log lines, not a stalled task; a burst from the loop task, the `S` dump, is held and sent over later passes since T-18 (L-153).
-
-### R-23
-
-- **Severity:** Low
-- **Status:** Closed for the controller side (2026-12-07, L-167): about 10 minutes on mains with autotune and a heat-up, no dropped frames, missing frames or lost lines. The module's own frame counter (COM3 log) was not read.
-
-SQ-03 (T-25) puts the controller's log on J1 next to the control protocol. A log frame could delay a protocol frame, and a send that waited for room would stall the controller's pump task.
-
-**Mitigation:** Log frames only after the protocol's own sends in each pump pass, at most 240 B of text per 50 ms (a tenth of the link at 460800), and only when USART2's transmit buffer has room for the whole frame (`availableForWrite()`), so the pump task never waits on one; a protocol frame waits at most one log frame (about 5 ms at 460800, 21 ms at 115200). Lines enter the ring under BASEPRI with a bounded copy and never wait. All behind `-DGM_REMOTE_LOG` in two envs (L-161).
-
-### R-24
-
-- **Severity:** Medium
-- **Status:** Fixed in firmware (T-69, 2026-12-09), not on the machine
-
-A latching brew or steam rocker left on counted as a new press when the controller link came up, so a controller restart (task watchdog, a fault, a brown-out, an update through the module) woke the machine from Standby into Brew or Steam with nobody there, and at power-on with startup mode Brew it may start a shot (L-194). Upstream has the same code; the fork adds causes of a controller restart.
-
-**Mitigation:** T-69, widened by T-96 (L-T96-1): on the module, behind `-DGM_SWITCH_RESYNC` (`display-headless-n16r8`), every report of a rocker on within 5 s of a link-up is its state, not a press, and it acts once it has been off and on again after the window. One bench power-up (2026-12-09) still started a shot before T-96, because the controller reported the rocker off first and on 1.3 s later. Bench steps in T-69 (#161).
-
-### R-25
-
-- **Severity:** High
-- **Status:** Fixed in firmware, built, host-tested and sim-tested (2026-12-09); not on the machine
-
-The pump's gate stays on when the zero-cross edges stop while mains reaches the triac (a failed detector part, an open joint on PA0): PSM writes the gate only at an edge, so Standby, the end of a shot, the link-loss stop and the thermal shutdown did not switch the pump off (L-196). Upstream has the same gap.
-
-**Mitigation:** T-71: a zero-cross watchdog cuts the gate within 27 ms of the last edge and latches error 64; off commands cut the gate at once. A gate path stuck on in hardware is outside what firmware can do.
-
-### R-26
-
-- **Severity:** High
-- **Status:** Open (Q-16)
-
-Every boiler temperature cut-off reads one thermocouple. A reading that still rises with the heater, but too little or offset, passes the cut-offs (over 170 C, sensor errors, and the heater-not-rising stop of L-198 while it is on) while the boiler overheats: a thermocouple resting loosely on the boiler, its wires shorted together close to it, an amplifier with a large offset, or one hanging in the warm air next to the boiler that climbs 0.1 C/s or more.
-
-**Mitigation:** The boiler's thermal fuse is the stop that does not depend on the reading (Q-16); it is rated 180 C on this machine. The module's standby timeout (15 minutes by default) ends heating with nobody there. L-198's heater-not-rising stop would catch a reading that does not respond at all (stuck, cooling, the heater without mains), but it has been off since 2026-12-09 (D-T95-1, R-T95-1).
-
-### R-T95-1
-
-- **Severity:** High
-- **Status:** Open (accepted by the owner, 2026-12-09, D-T95-1)
-
-With the heater-rise check off, a thermocouple that comes off the boiler, or whose wires short together away from the tip,
-reads a valid room temperature, and the PID holds the heater at 100 % with nothing to stop it: the over-temperature cut-off
-(a reading above 170 C) and the sensor-error count never see the boiler heat up (R-26, T-77). A machine on mains in that
-state heats until the boiler's thermal fuse opens or the module's standby timeout ends the heating (15 minutes by default,
-and it can be off).
-
-**Mitigation:** the thermal fuse, rated 180 C on this machine (Q-16; the owner's reading, not seen by an agent). It sits
-above the 170 C software cut-off, so it is the last stop, and a fuse that opens has to be replaced. Stay near the machine
-while it heats. The check can be turned on again (D-T95-1).
+What on the owner's machine can hurt someone, damage the machine or the kitchen, and what stops it. One entry per hazard,
+each with the same five parts: the cause, whether it can happen on this machine at all, what detects and stops it today,
+what of that is established and how, and what is open. It is a plain list, not an FMEA: no scores, only a rough harm
+level. Project risks that cannot hurt anyone (a licence, a build that does not boot on the bench) are not hazards; the
+former ledger's risk entries of that kind are listed at the end with where each went.
+
+Written 2026-12-10 for #211, from the fork's code on `master`, the docs in this folder, the pinned Gaggiuino sources and
+Gaggiuino's install guides ([hardware/modded-classic.md](../hardware/modded-classic.md)). The rules for working on the
+machine are [mains-test-rules.md](mains-test-rules.md); AGENTS.md hard rule 1 names the stops that must not be weakened.
+
+**How to read it.**
+
+- **Harm:** *High* fire, a burn, an electric shock, or a pressure part failing; *Medium* a one-shot fuse opens or a part is
+  damaged, and the machine needs a repair; *Low* water on the counter, a spoiled shot, or a stop that needs a restart.
+- **Today** means `master` on 2026-12-10. The machine runs `v1.10.0-g9840c09` (since 2026-12-09), which differs in two
+  ways that matter here: its heater-rise check is still armed (H-02), and it does not watch the rocker tasks (H-13).
+  Installing a newer build is [#218](https://github.com/pvyleta/gaggimate/issues/218).
+- **Established:** VERIFIED (read in code, a datasheet or a schematic), DERIVED (worked out from those), UNVERIFIED (a
+  guide or general knowledge, not checked for this machine), BENCH (seen on the machine). *Host-tested* and *sim-tested*
+  name the fork's host tests (`test/fork/`) and the BlackPill sim (`fork/sim-stm32/tests/`); neither is the machine.
+
+## The layers
+
+A stock Gaggia Classic switches its heater with two thermostats on the boiler, one for brewing and one for steam, and has
+a thermal fuse on the boiler behind them. Every Gaggiuino install removes both thermostats; the heater then runs through a
+solid-state relay (SSR) that the controller switches, and the thermal fuse stays (Gaggiuino's `wiring-basics.md`,
+UNVERIFIED for this machine). So on this machine the firmware does the thermostats' job, one thermocouple feeds both the
+temperature control and its cut-off, and the thermal fuse is the one stop that does not depend on that reading, as it was
+behind the thermostats before the install.
+
+| Layer | What it stops | Independent of the firmware | Here |
+|---|---|---|---|
+| The machine's power switch | Everything: the board, the module, heater, pump and valve take their mains after it | Yes | DERIVED from Gaggiuino's stock wiring guide (the board's mains comes from the brew switch's feed); UNVERIFIED for this machine |
+| Boiler thermal fuse | The heater (on the 2009 120 V schematic it sits in the neutral, so the whole machine) at 180 C; one-shot | Yes | Fitted and rated 180 C, the owner's reading (L-T94-1); not seen by an agent |
+| Pump thermal fuse | A pump that overheats | Yes | Kept by Gaggiuino's installs (UNVERIFIED here) |
+| Over-pressure valve (OPV) | Pump pressure above about 11 bar, back to the tank | Yes | BENCH 2026-12-09: 10.4 to 11.4 bar against a shut steam knob ([gaggia-classic.md](../hardware/gaggia-classic.md)) |
+| Pull-downs on the board | Heater, SSR2 and valve outputs while the processor's pins float | Yes | VERIFIED, schematic (L-032) |
+| Controller: boiler cut-offs | Heater, pump and valve off, latched, on a filtered reading above 170 C, a read of 0 C or below, or 10 of 20 reads failing | No | Upstream's code (L-101); H-01 |
+| Controller: link-loss stop | Every output off after 20 s without a message from the module | No | Upstream's code (L-107); H-07 |
+| Controller: fail-safe, task watchdog, hardware watchdog | Every output off on a fault, a stalled control task or a hung processor | No | The fork's (faults-and-watchdog.md); H-13 |
+| Controller: zero-cross watchdog | The pump's gate when the mains timing stops | No | The fork's (T-71); H-05 |
+| Module: standby timeout, process limits | Heating with nobody using the machine (15 minutes by default); a hot-water run (120 s), the steam pump (10 minutes), a shot (5 minutes) | No | Upstream's code; ADR 24 |
+
+## Summary
+
+| ID | Hazard | Harm | Can it happen here | What stops it today |
+|---|---|---|---|---|
+| H-01 | Boiler overheats, reading true | Medium | Yes | 170 C cut-off, task watchdog, fail-safe; the thermal fuse |
+| H-02 | Boiler overheats, reading wrong but plausible | Medium | Yes | Only the thermal fuse and the standby timeout (rise check off, ADR 26) |
+| H-03 | Heater stuck on in hardware | Medium | Yes | Only the thermal fuse and the power switch |
+| H-04 | Loads switch on at power-up or reset | None | No: the board's pull-downs | Hardware, then the bootloader |
+| H-05 | Pump left on when the zero-cross stops | Low | Yes | Zero-cross watchdog (T-71) |
+| H-06 | Pump or valve stuck on in hardware | Low | Yes, rare | Only the power switch and the pump's fuse |
+| H-07 | Outputs left on when the module goes away | Low | Yes | 20 s link-loss stop |
+| H-08 | The machine starts by itself | Low | Yes | Switch resync (T-69, T-96); nothing against a network user |
+| H-09 | Pump driven on a wrong pressure reading | Low | Yes | The OPV; the stale-pressure stop (T-72) |
+| H-10 | Pressure or hot water where nobody expects it at idle | Low | Not known | The valve's rest state (UNVERIFIED); T-81 |
+| H-11 | A bad firmware image on a board | Low | Yes | Release-only installs, image checks, slots with trial; outputs off throughout |
+| H-12 | Electric shock while working on the machine | High | Yes | The mains rules |
+| H-13 | Controller firmware faults or hangs | Low | Yes | Fail-safe, task watchdog, hardware watchdog |
+
+## Hazards
+
+### H-01: The boiler overheats while its reading is true
+
+- **Cause.** The heater is driven past the setpoint by the controller itself: a fault in the PID or the setpoint path, a
+  command that lands just after a stop (the race in faults-and-watchdog.md section 15, *The latch*), the heater task
+  stalled with its pin high, or a hung processor. Also an autotune that runs too long.
+- **Can it happen here.** Yes; it is software.
+- **Harm.** Medium. The boiler is sealed while the steam knob is shut, so its pressure follows its temperature: about
+  4.4 bar above the air at 155 C (steam), 6.9 bar at 170 C and 9 bar at 180 C, the thermal fuse (DERIVED from steam
+  tables). Above about 11 bar the OPV would open, if the boiler's pressure reaches it (UNVERIFIED).
+- **What stops it today.**
+  - The over-temperature cut-off: a filtered reading above 170 C (`MAX_SAFE_TEMP`) on the thermocouple task, every
+    250 ms, switches heater, pump and valve off, latches until a restart and sends error 4; the module goes to Standby
+    and shows "Temperature error, restart..." (upstream, `Max31855Thermocouple.cpp`, `thermalRunawayShutdown()`).
+  - The latch hold: every loop pass (about 250 ms) stops again any output that a racing command switched back on while a
+    stop is latched (`holdRunawayLatch()`, the fork's, `GM_HEATER_RISE_GUARD`).
+  - The task watchdog: a heater task silent for 2 s drives every output off and resets the chip (T-05).
+  - The fail-safe on every fault, and the hardware watchdog for a hung processor (T-04, T-15, T-61).
+  - Autotune stops above 125 C (`MAX_AUTOTUNE_TEMP`, upstream).
+  - The thermal fuse at 180 C.
+- **Established.** VERIFIED in code. Host-tested: the cut-off's thresholds and window (`test_thermocouple_cutoff`,
+  L-T83-1). Sim-tested: a boiler past 170 C and an open thermocouple each trip the stop, and it holds when the module
+  resumes (`runaway.robot`); a stalled task and a fault turn every output off (`safety.robot`). BENCH: the outputs read
+  off over SWD at a stop (T-13). The 170 C stop has never tripped on the machine, which is as it should be.
+- **Open.** Nothing that changes the risk. T-83 (#174) asks for machine evidence of the cut-off.
+
+### H-02: The boiler overheats while its reading looks normal
+
+Was R-26 and R-T95-1.
+
+- **Cause.** The reading rises too little, or not at all, while the reading stays valid:
+  - the thermocouple backs out of its thread, or its thermal paste dries, and reads below the boiler;
+  - its two leads short together between the tip and J4, and it reads the temperature where they touch, room temperature
+    if near the board (the amplifier then reports its own cold-junction temperature);
+  - an amplifier with a large offset.
+- **Can it happen here.** Yes. Gaggiuino's guide screws an M4 thermocouple "barely finger-tight" into the hole of the
+  removed brew thermostat (UNVERIFIED for this machine), on a machine that a vibratory pump shakes at every shot, and its
+  leads pass close to the hot boiler. A thermocouple that falls out entirely needs many turns; one that loosens a little
+  and reads low does not.
+- **Harm.** Medium: the PID holds the heater at full power, and the boiler heats until the thermal fuse opens, roughly one
+  to two minutes from brew temperature (DERIVED: about 80 C at the 0.8 to 1.5 C/s measured at full power,
+  faults-and-watchdog.md section 15). Insulation near the boiler takes the heat. High if the fuse were missing or bridged.
+- **What stops it today.**
+  - On `master`, nothing in the firmware. The heater-rise check (T-77: a heater at 90 % or more whose reading does not rise
+    3 C in 30 s) is built and switched off (ADR 26). The 170 C and sensor-error cut-offs cannot see it.
+  - On the machine's build `v1.10.0-g9840c09` the heater-rise check is still armed, with limits never tuned on the
+    machine.
+  - The module's standby timeout ends heating 15 minutes after the last use (900 s on this machine; 0 turns it off).
+  - The thermal fuse at 180 C.
+  - A reading that freezes at a fault, drops to 0 C or below, or fails half its reads trips the sensor-error count
+    (H-01): that covers an open or unplugged thermocouple, not a short or a loose one.
+- **Established.** DERIVED (faults-and-watchdog.md section 15). The shelved check: host-tested (32 cases,
+  `test_heater_rise_guard`), sim-tested (`heater_rise.robot`, its trip test skipped while the check is off).
+- **Open.** Accepted by the owner (ADR 26). To revive: T-77 (#169) and the tuning in T-93 (#184), which needs a cold
+  heat-up recorded on the machine. A narrower check that needs no tuning would catch only the short near the board: a
+  thermocouple reading within a degree or two of the amplifier's cold junction after the heater has run at full power for
+  a minute. Not proposed; noted for whoever revives the check.
+
+### H-03: The heater is stuck on in hardware
+
+- **Cause.** The heater's SSR fails short, or a wiring fault bypasses it. Shorting is the usual way an SSR fails
+  (UNVERIFIED general knowledge); Gaggiuino's parts list names an SSR-40DA, and which SSR this machine has is not
+  recorded.
+- **Can it happen here.** Yes.
+- **Harm.** Medium: the thermal fuse opens.
+- **What stops it today.** Nothing the firmware drives can: the 170 C cut-off logs it, stops the pump and valve and shows
+  "Temperature error", and the boiler goes on heating. The thermal fuse and the power switch stop it. A stock Classic with
+  a welded thermostat is the same.
+- **Established.** Sim-tested: `runaway.robot` welds the SSR shut and checks that the stop comes at a reading just over
+  170 C, that the controller's own heater output stays off and that the boiler goes on climbing.
+- **Open.** An earlier warning, before 170 C (a boiler that keeps heating with the heater output off), would buy the
+  owner about a minute to switch off before the fuse opens. Proposed as a P3 issue in #211's plan.
+
+### H-04: Loads switch on at power-up or reset, before the firmware runs
+
+Was R-07.
+
+- **Cause.** After a reset the processor's pins float until code sets them; PA15, the heater's, starts as JTDI with an
+  internal pull-up.
+- **Can it happen here.** No. PA15, PA8 and PC13 have 3.3 kohm pull-downs on the board (L-032). Against PA15's internal
+  pull-up (30 to 50 kohm, STM32F411 datasheet) the pin sits at 0.3 V or less, below what the heater stage's NPN needs to
+  conduct. PA1, the pump's, has no pull-down, but a floating input sources no current, and the optotriac's LED needs up
+  to 15 mA to fire (MOC3021M datasheet). DERIVED.
+- **What stops it today.** The hardware above. On top, the bootloader drives all four outputs low as push-pull within its
+  first 34 instructions after every reset, and `setup()` does so again (T-30, `src/controller/main.cpp`).
+- **Established.** VERIFIED, schematic (L-032); BENCH, outputs read low over SWD from 2 ms after a reset (L-168).
+- **Open.** None.
+
+### H-05: The pump stays on when the zero-cross stops
+
+Was R-25.
+
+- **Cause.** The zero-cross detector fails (OK1 or one of its resistors) or PA0's joint opens while mains still reaches
+  the triac. GaggiMate's pulse-skip library writes the pump's gate only at a zero-cross edge, so every stop, the link-loss
+  stop and the over-temperature stop included, would leave a gate that was high at the last edge high (L-196).
+- **Can it happen here.** Yes; upstream has the same gap.
+- **Harm.** Low: the pump runs at full power, water goes to the cup, the drip tray or the steam wand, at most to the OPV's
+  pressure, until the tank is empty and the pump's fuse opens or someone switches off.
+- **What stops it today.** The zero-cross watchdog (T-71): with no edge for 25 ms the gate is cut within 27 ms and error
+  64 latches until a restart; an off command cuts the gate at once. On the machine's build too.
+- **Established.** Host-tested (`test_zero_cross`, 20 cases), sim-tested (`zero_cross.robot`, 5 tests). Not on the machine
+  (T-71, #163). The module shows "Unknown error" for it (T-89, #180).
+- **Open.** The bench steps of #163.
+
+### H-06: The pump or the valve is stuck on in hardware
+
+- **Cause.** The triac TR1 or the optotriac OK2 fails short (the pump runs at full power), or the valve's SSR K1 fails
+  short (the brew valve stays open).
+- **Can it happen here.** Yes, rarely.
+- **Harm.** Low. A stuck pump moves water until someone switches off or its fuse opens; with the brew valve shut, the OPV
+  sends it back to the tank. A stuck valve keeps the boiler open to the group, so steaming pushes water and steam out of
+  the group head.
+- **What stops it today.** Nothing in the firmware can; the power switch and the pump's fuse.
+- **Established.** DERIVED from the schematic (L-011, L-012).
+- **Open.** None proposed.
+
+### H-07: Outputs stay on when the module goes away
+
+- **Cause.** The module crashes, restarts (an update, its network watchdog) or loses J1 while a shot, a flush or steam
+  runs. A phone or browser that disconnects is not this: the module goes on running the process to its end.
+- **Can it happen here.** Yes; the module restarted three times after one start on mains (L-180, T-57 #149).
+- **Harm.** Low: up to 20 s more of pump; the heater holds its setpoint, which is no worse than before.
+- **What stops it today.** The controller stops every output after 20 s without a message (error 5, cleared by the next
+  ping). When the link comes back the module ends the process and goes to Standby (L-158). The module's own limits cap
+  each process.
+- **Established.** VERIFIED in code (L-107, L-136). Sim-tested: `plant.robot` (the pings stop with outputs on) and
+  `boot.robot` (no module at all).
+- **Open.** The 20 s comparison (`lastPingTime < now` in `GaggiMateController::loop()`) skips the timeout when the link
+  drops in the 20 s before `millis()` wraps, after 49.7 days of uptime; the module's standby timeout has the same kind of
+  comparison. Unlikely here, where the machine is switched off at night (not recorded). Proposed as a P3 issue in #211's
+  plan, upstream-worthy.
+
+### H-08: The machine starts by itself
+
+Was R-24.
+
+- **Cause.**
+  - A latching brew or steam rocker left on reads as a new press when the controller's link comes up after a restart (a
+    watchdog reset, a fault, a brown-out, an update), and at power-on with startup mode Brew (L-194).
+  - Anyone on the home network can start a shot, a flush, hot water or steam: the web UI and its WebSocket have no login
+    (upstream's design). HomeKit needs pairing first, and MQTT only publishes.
+- **Can it happen here.** Yes. The owner's rockers latch. One bench power-up started a shot by itself before T-96
+  (L-T96-1).
+- **Harm.** Low: hot water from the group head into the drip tray, or Steam mode heating with nobody there, which a stock
+  Classic with its steam switch on does too. A hand under the group at that moment could be scalded.
+- **What stops it today.** The module's switch resync (T-69, widened by T-96; `GM_SWITCH_RESYNC`): a rocker found on within
+  5 s of a link-up is its state, not a press, until it has been off. Each process ends by itself (profile end, 120 s of
+  hot water, 10 minutes of steam pump) and the standby timeout ends heating. Nothing limits a user on the network.
+- **Established.** Host-tested (`test_switch_resync`). BENCH: with T-96, two power-ups with the brew rocker on started no
+  shot, off mains (L-T96-1); not yet on mains.
+- **Open.** The network is the owner's to secure; no firmware change proposed.
+
+### H-09: The pump is driven on a wrong pressure reading
+
+Was R-03 in part.
+
+- **Cause.** The transducer is unplugged or fails, the I2C bus sticks, or the ADC stops converting, while a shot regulates
+  on pressure or flow: the pressure controller then drives the pump harder to reach a target it cannot see (T-72).
+- **Can it happen here.** Yes.
+- **Harm.** Low. The OPV holds the pressure at about 11 bar, and a stock Classic runs its pump at full power on every shot,
+  so this spoils a shot and hurts nobody. A stuck OPV would leave the pump's own maximum, as on a stock machine.
+- **What stops it today.** T-72: a stuck bus is clocked free; a reading older than 100 ms holds a pressure or flow target
+  off, and one older than 1 s ends the shot with error 66, which clears itself once readings return. On the machine's
+  build too. An unplugged transducer that still converts reads 0 bar and is not caught; the OPV bounds it.
+- **Established.** Host-tested (`test_pressure_guard`, `test_i2c_recovery`), sim-tested (`pressure.robot`). Not on the
+  machine (T-72, #164). R-03's bench part: 500 samples a second with no errors at idle (L-155).
+- **Open.** None for safety: this is a feature for good shots, not a safety stop, so hard rule 1 does not cover it.
+
+### H-10: Pressure or hot water where nobody expects it at idle
+
+- **Cause.** Gaggiuino opened the valve at idle to release pressure left after steaming or a shot; GaggiMate never does
+  (T-81). The module's boiler fill runs the pump for 1 s with the valve shut at each module start and after Steam, also on
+  a hot boiler, where Gaggiuino skipped a boiler above 85 C.
+- **Can it happen here.** Not known: whether pressure stays after steaming has not been measured. The fill is on (BENCH
+  2026-12-09).
+- **Harm.** Low.
+- **What stops it today.** The 3-way valve vents the group head to the drip tray whenever it is not powered, which is
+  every moment outside a shot (the usual Gaggia design; UNVERIFIED for this machine). The boiler side holds its pressure
+  until the steam knob is opened, as on a stock Classic.
+- **Established.** VERIFIED in code (T-81's reading of both firmwares).
+- **Open.** T-81 (#172): measure first.
+
+### H-11: A bad firmware image on a board
+
+Was R-17 in part.
+
+- **Cause.** A wrong or corrupt image, an update started during a shot, or power lost during an update.
+- **Can it happen here.** Yes: the module updates over Wi-Fi and brings the controller along.
+- **Harm.** Low, while the outputs stay off: a board that does not start leaves them at the board's pull-downs (H-04).
+- **What stops it today.** The module installs only the fork's releases and test builds (T-02); the controller image is
+  checked before the bootloader takes it, runs on trial, and falls back to the other slot if it is not confirmed (SQ-02);
+  an update is refused while a process runs and starts by switching every output off (firmware-update.md 13.7).
+- **Established.** BENCH: an update through the module, off mains (T-32) and on mains (L-180). Host- and sim-tested
+  (firmware-update.md 13.13).
+- **Open.** The bench of bootloader v3 and the trap flashes (#219).
+
+### H-12: Electric shock while working on the machine
+
+Was R-08.
+
+- **Cause.** The board carries mains next to its low-voltage side. Probing or touching it while the machine is plugged in.
+- **Can it happen here.** Yes, during bench work.
+- **Harm.** High.
+- **What stops it today.** The mains rules ([mains-test-rules.md](mains-test-rules.md)): bring-up and cable flashing with
+  the machine unplugged at the wall, probing on mains only with an isolation transformer and an RCD, updates over Wi-Fi.
+  On the board, optocouplers and an SSR separate the mains side from the processor (L-031).
+- **Established.** The rules; the separation from the schematic (L-031). Whether the kitchen circuit has an RCD is not
+  recorded.
+- **Open.** None.
+
+### H-13: The controller's firmware faults or hangs
+
+Was R-16.
+
+- **Cause.** A stack overflow, a memory error, a stalled task or a hung processor. The STM32 port's run-time is new: stack
+  sizes, the 16-bit ADC timer and the J1 receive path were never exercised by upstream.
+- **Can it happen here.** Yes.
+- **Harm.** Low while the stops below work; a stall that left the heater on is H-01.
+- **What stops it today.** The fail-safe drives every output off on every fault, a failed assertion, a stack overflow, a
+  failed allocation and every unused interrupt (T-04, T-15); null-pointer reads, division by zero and stack overflows into
+  guard regions fault at once (T-61); the task watchdog resets the chip when the loop, heater, thermocouple, ADC or pump
+  task, or (on `master`, not yet on the machine) a rocker task, misses its mark (T-05, T-83); the hardware watchdog resets
+  a hung processor; the next boot reports what stopped it (T-15).
+- **Established.** Host-tested and sim-tested (`safety.robot`, `fault_traps.robot`, `reset_flags.robot`). BENCH: the
+  outputs read off over SWD at a stop (T-13); daily use on mains since 2026-12-07 (L-167).
+- **Open.** The traps and the rocker-task watchdog on the machine (#219, #218); test faults that stall the heater and pump
+  tasks (T-84, #175).
+
+## Former risk entries
+
+The former ledger's risk entries, as they stood on 2026-12-09, and where each went. The ones that can hurt someone are the
+hazards above; the rest are project risks, most of them closed.
+
+| ID | The risk | Where it went |
+|---|---|---|
+| R-02 | The board's ADC might be an ADS1115 where the build expects an ADS1015 | Closed: the boot check found an ADS1015 (L-155). Not a hazard |
+| R-03 | I2C too slow or marginal for 500 samples a second | Closed at idle (L-155); the safety part is H-09 |
+| R-04 | Pump dimming on the wrong zero-cross timing | Closed: 99 and 100 edges a second at a power-on on mains (L-180), and the pump has run daily since. A wrong phase spoils pump control, it switches nothing it should not. Not a hazard |
+| R-05 | No board configuration matches and the controller reboots forever | Not a hazard: the outputs stay off. The check that causes it is in #211's cleanup plan |
+| R-07 | Outputs float at power-up | H-04 |
+| R-08 | Mains on the board; a firmware fault could leave the heater on | H-12 and H-01 |
+| R-09 | GaggiMate's licence | Not a hazard: CC BY-NC-SA 4.0, personal use (AGENTS.md, Documentation conventions) |
+| R-10 | The Eagle file of the V3 board is marked work in progress | Closed: bring-up checked each input and output (T-12, T-13) |
+| R-16 | The STM32 port's run-time is unproven | H-13 |
+| R-17 | An update from the web UI could break the drop-in | Closed by T-02 and the fork's releases; the update path is H-11 |
+| R-18 | The BlackPill's crystal might not be 25 MHz | Closed: STM32F411CE, USB enumerates (L-155) |
+| R-19 | The SD breakout might not work in SD_MMC mode | Open, not a hazard: it failed (L-157); history stays on flash |
+| R-20 | The module's UART roles were derived, not read | Closed: the link is up (L-157) |
+| R-21 | Rollback depends on Gaggiuino's files and the loader | Accepted, not a hazard ([rollback.md](../runbooks/rollback.md)) |
+| R-22 | A paused USB terminal could stall the control tasks | Closed by T-17: the log drops a line instead of waiting |
+| R-23 | Log frames on J1 could delay protocol frames | Closed for the controller (L-167) |
+| R-24 | A latching rocker left on starts the machine after a controller restart | H-08 |
+| R-25 | The pump's gate stays on when the zero-cross stops | H-05 |
+| R-26 | A reading that rises too little passes every cut-off | H-02 |
+| R-T95-1 | With the heater-rise check off, a thermocouple off the boiler or shorted reads room temperature | H-02 |

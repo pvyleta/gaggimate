@@ -149,26 +149,26 @@ Older records (the ADRs that came from the ledger, the lab notebook) keep the na
 | L-T92-1 | [lab-notebook/2026-12-09.md](lab-notebook/2026-12-09.md#l-t92-1) |
 | L-T94-1 | [lab-notebook/2026-12-09.md](lab-notebook/2026-12-09.md#l-t94-1) |
 | L-T96-1 | [lab-notebook/2026-12-09.md](lab-notebook/2026-12-09.md#l-t96-1) |
-| R-02 | [safety/hazard-log.md](safety/hazard-log.md#r-02) |
-| R-03 | [safety/hazard-log.md](safety/hazard-log.md#r-03) |
-| R-04 | [safety/hazard-log.md](safety/hazard-log.md#r-04) |
-| R-05 | [safety/hazard-log.md](safety/hazard-log.md#r-05) |
-| R-07 | [safety/hazard-log.md](safety/hazard-log.md#r-07) |
-| R-08 | [safety/hazard-log.md](safety/hazard-log.md#r-08) |
-| R-09 | [safety/hazard-log.md](safety/hazard-log.md#r-09) |
-| R-10 | [safety/hazard-log.md](safety/hazard-log.md#r-10) |
-| R-16 | [safety/hazard-log.md](safety/hazard-log.md#r-16) |
-| R-17 | [safety/hazard-log.md](safety/hazard-log.md#r-17) |
-| R-18 | [safety/hazard-log.md](safety/hazard-log.md#r-18) |
-| R-19 | [safety/hazard-log.md](safety/hazard-log.md#r-19) |
-| R-20 | [safety/hazard-log.md](safety/hazard-log.md#r-20) |
-| R-21 | [safety/hazard-log.md](safety/hazard-log.md#r-21) |
-| R-22 | [safety/hazard-log.md](safety/hazard-log.md#r-22) |
-| R-23 | [safety/hazard-log.md](safety/hazard-log.md#r-23) |
-| R-24 | [safety/hazard-log.md](safety/hazard-log.md#r-24) |
-| R-25 | [safety/hazard-log.md](safety/hazard-log.md#r-25) |
-| R-26 | [safety/hazard-log.md](safety/hazard-log.md#r-26) |
-| R-T95-1 | [safety/hazard-log.md](safety/hazard-log.md#r-t95-1) |
+| R-02 | [safety/hazard-log.md](safety/hazard-log.md#former-risk-entries) |
+| R-03 | [safety/hazard-log.md](safety/hazard-log.md#former-risk-entries) |
+| R-04 | [safety/hazard-log.md](safety/hazard-log.md#former-risk-entries) |
+| R-05 | [safety/hazard-log.md](safety/hazard-log.md#former-risk-entries) |
+| R-07 | [safety/hazard-log.md](safety/hazard-log.md#former-risk-entries) |
+| R-08 | [safety/hazard-log.md](safety/hazard-log.md#former-risk-entries) |
+| R-09 | [safety/hazard-log.md](safety/hazard-log.md#former-risk-entries) |
+| R-10 | [safety/hazard-log.md](safety/hazard-log.md#former-risk-entries) |
+| R-16 | [safety/hazard-log.md](safety/hazard-log.md#former-risk-entries) |
+| R-17 | [safety/hazard-log.md](safety/hazard-log.md#former-risk-entries) |
+| R-18 | [safety/hazard-log.md](safety/hazard-log.md#former-risk-entries) |
+| R-19 | [safety/hazard-log.md](safety/hazard-log.md#former-risk-entries) |
+| R-20 | [safety/hazard-log.md](safety/hazard-log.md#former-risk-entries) |
+| R-21 | [safety/hazard-log.md](safety/hazard-log.md#former-risk-entries) |
+| R-22 | [safety/hazard-log.md](safety/hazard-log.md#former-risk-entries) |
+| R-23 | [safety/hazard-log.md](safety/hazard-log.md#former-risk-entries) |
+| R-24 | [safety/hazard-log.md](safety/hazard-log.md#former-risk-entries) |
+| R-25 | [safety/hazard-log.md](safety/hazard-log.md#former-risk-entries) |
+| R-26 | [safety/hazard-log.md](safety/hazard-log.md#former-risk-entries) |
+| R-T95-1 | [safety/hazard-log.md](safety/hazard-log.md#former-risk-entries) |
 
 ## The former documents
 
