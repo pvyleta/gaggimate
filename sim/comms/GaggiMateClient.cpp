@@ -134,6 +134,11 @@ void GaggiMateClient::loop() {
         _switchReportAt = millis() + SWITCH_REPORT_DELAY_MS;
     }
     loopSwitches();
+    if (_errorPending && _connected) {
+        _errorPending = false;
+        if (_errorCb)
+            _errorCb(_errorCode);
+    }
     if (_autotunePending && (int32_t)(millis() - _autotuneDueMs) >= 0) {
         _autotunePending = false;
         if (_autotuneResultCb)

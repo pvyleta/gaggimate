@@ -817,6 +817,10 @@ String Controller::getSystemStateMessage() const {
         // Only the fork's STM32 controller, the one this module serves, sends this error; it clears by itself (L-199).
         if (error == ERROR_CODE_PRESSURE_SENSOR)
             return "Pressure sensor error";
+        // Also the fork's STM32 controller only: the pump's zero-cross stopped with the pump on, and it holds every output
+        // off until it restarts (L-196).
+        if (error == ERROR_CODE_ZERO_CROSS)
+            return "Pump zero-cross lost, restart...";
 #endif
         return error == ERROR_CODE_RUNAWAY ? "Temperature error, restart..." : "Unknown error";
     case SYSTEM_WAITING_CONTROLLER:

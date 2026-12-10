@@ -540,5 +540,38 @@ class ControllerLogTests(SimTestCase):
         self.assertIn("controller update: the controller verified the image", text)
 
 
+@fork_only
+class ControllerErrorMessageTests(SimTestCase):
+    """GM_CONTROLLER_SLOTS (T-89): the fork's own controller errors have a message of their own in the status that the
+    web UI and the app show, not "Unknown error". The mock controller's hook (sim/main.cpp) reports an error; code 0 is
+    the controller's report that clears it."""
+
+    def tearDown(self):
+        try:
+            self.report_error(0)
+            self.wait(["state==ready"], 10, "the controller's report of no error clears it")
+        finally:
+            super().tearDown()
+
+    def report_error(self, code):
+        status, _headers, body = self.m.http("POST", f"/sim/controller/error?code={code}")
+        self.assertEqual(status, 200, body)
+
+    def message_for(self, code):
+        self.report_error(code)
+        status = self.wait(["state==error"], 10, f"error {code} shows as the system state")
+        self.assertEqual(status["mode"], "standby", status)
+        return status["state_message"]
+
+    def test_a_lost_zero_cross_is_named(self):
+        self.assertEqual(self.message_for(64), "Pump zero-cross lost, restart...")  # ERROR_CODE_ZERO_CROSS
+
+    def test_a_pressure_sensor_error_is_named(self):
+        self.assertEqual(self.message_for(66), "Pressure sensor error")  # ERROR_CODE_PRESSURE_SENSOR
+
+    def test_a_code_the_module_does_not_know_stays_unknown(self):
+        self.assertEqual(self.message_for(65), "Unknown error")
+
+
 if __name__ == "__main__":
     unittest.main()
