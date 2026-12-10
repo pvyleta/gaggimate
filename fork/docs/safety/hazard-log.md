@@ -151,9 +151,10 @@ Was R-07.
   at 0.33 V or less, below what the heater stage's NPN needs to conduct. PA1, the pump's, has no pull-down, but a
   floating input sources no current, and the optotriac's LED needs up to 15 mA to fire (MOC3021M datasheet). DERIVED;
   the numbers are in [the board](../hardware/gaggiuino-v3-board.md) section 4.3.
-- **Harm.** Low: the valve opens with the pump off, for at most one mains half-cycle (10 ms) after a reset or at
-  power-up, so at worst a short spurt from the group head. Longer only while the chip is held in reset or runs the ROM
-  bootloader, which happens only when flashing over a cable, with the machine unplugged at the wall.
+- **Harm.** Low: the valve opens with the pump off, for at most the time PC13 floats plus one mains half-cycle (about
+  13 ms) after a reset or at power-up, so at worst a short spurt from the group head. Longer only while the chip is held
+  in reset or runs the ROM bootloader, which happens only when flashing over a cable, with the machine unplugged at the
+  wall.
 - **What stops it today.** The board's pull-downs, for every output but the valve on a board with such an LED. On top,
   the bootloader drives all four outputs low as push-pull within its first 34 instructions after every reset (T-30);
   every controller image does it again in `SystemInit()`, the first call of its `Reset_Handler`, about 200 instructions
@@ -163,7 +164,8 @@ Was R-07.
   reset and in the ROM bootloader.
 - **Established.** VERIFIED, schematics: the V3's pull-downs and valve stage (L-032, L-012), WeAct's LED on PC13 (blue,
   1 or 1.5 kohm; V2.0 and V3.1). VERIFIED, disassembly: `Reset_Handler` calls `__wrap_SystemInit()`, which reads only
-  registers and flash. BENCH, outputs read low over SWD from 2 ms after a reset (L-168). The pin's level with an LED is
+  registers and flash; every STM32 controller build fails unless that is its first call
+  (`fork/scripts/build/stm32_sources.py`). BENCH, outputs read low over SWD from 2 ms after a reset (L-168). The pin's level with an LED is
   DERIVED, not measured.
 - **Open.** Whether one mains half-cycle moves the valve (UNVERIFIED). The pin's level on a board with an LED, measured.
 

@@ -343,7 +343,7 @@ MAX31855's own fault bits on this board, and the stop on mains.
 ### 4.6 What the stops cannot do
 
 - **Hold the outputs off through a reset.** After the watchdog resets the chip, the outputs are off again only once the
-  bootloader (within microseconds) or, without it, `setup()` drives them (section 4.1). If the fault repeats, the
+  bootloader or, without it, the image's own `__wrap_SystemInit()` drives them, both within microseconds (section 4.1). If the fault repeats, the
   controller restarts in a loop with the outputs off most of the time; the post-mortem report then shows `count` above 1
   ([faults-and-watchdog.md](faults-and-watchdog.md)).
 - **See a stalled supervisor at once.** If the supervisor itself stops, the outputs stay as they were until `IWatchdog`

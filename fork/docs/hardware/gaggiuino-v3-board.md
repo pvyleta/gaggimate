@@ -120,7 +120,7 @@ Whether the owner's board has an LED on PC13 was not checked (UNVERIFIED), and n
 
 | Part | On WeAct's boards (schematics V2.0 and V3.1; VERIFIED) | Assumed | What it means on the V3 |
 |---|---|---|---|
-| LED on PC13 | A blue LED and its resistor from 3V3 to PC13: 1 kohm on V2.0, 1.5 kohm on V3.1 | Present, of any colour, with 1 kohm or more | While PC13 floats, it can open the valve (section 4.3). Once the firmware drives the pin, the LED is lit while the valve is shut and dark while it is open, which is harmless: it sinks at most about 1.7 mA into PC13. Below about 560 ohm a red LED would draw more than the 3 mA that PC13 may sink (STM32F411 datasheet, note 2 to the pin table); such a board is not supported until its LED or resistor comes off |
+| LED on PC13 | A blue LED and its resistor from 3V3 to PC13: 1 kohm on V2.0, 1.5 kohm on V3.1 | Present, of any colour, drawing 3 mA or less from PC13 (with a red LED, about 560 ohm or more) | While PC13 floats, it can open the valve (section 4.3). Once the firmware drives the pin, the LED is lit while the valve is shut and dark while it is open, which is harmless: PC13 may sink up to 3 mA (STM32F411 datasheet, note 2 to the pin table), and WeAct's LED draws well under 1 mA. A board whose LED draws more is not supported until its LED or resistor comes off |
 | KEY button on PA0 | To GND, through 330 ohm on V3.1 | Present | PA0 is the zero-cross input (section 5). Pressing the button holds it low, so no zero-cross edges arrive: a running pump stops with error 64 (the zero-cross watchdog, H-05 in the hazard log). Not to be pressed while the machine runs |
 | NRST and BOOT0 buttons | Present | Present | Holding NRST, or starting the STM32's ROM bootloader with BOOT0, leaves every output floating for as long as it lasts: only with the machine unplugged at the wall (section 4.3) |
 | Crystal | 25 MHz | 25 MHz | STM32duino's `blackpill_f411ce` variant, and so the build's clocks, assume it. Other crystals are not supported |
@@ -203,7 +203,8 @@ push-pull outputs within its first 34 instructions after every reset
 Every controller image does it again in the first call of its own `Reset_Handler`, `SystemInit()`, which the build wraps
 (`__wrap_SystemInit()` in `fork/stm32/lib/runtime/src/gm_failsafe.cpp`, `-Wl,--wrap=SystemInit`): about 200 instructions
 after a reset, before `.data`, `.bss`, the constructors or the clocks, so an image flashed without the bootloader no longer
-leaves them floating until `setup()` (VERIFIED, disassembly). `setup()` in `src/controller/main.cpp` does it a third time.
+leaves them floating until `setup()` (VERIFIED, disassembly; the build fails if `Reset_Handler`'s first call is anything
+else, `fork/scripts/build/stm32_sources.py`). `setup()` in `src/controller/main.cpp` does it a third time.
 Read over SWD, the outputs were low from 2 ms after a reset (BENCH, L-168). The fail-safe drives the same list off on
 every fault ([faults-and-watchdog.md section 2](../architecture/faults-and-watchdog.md#2-the-fail-safe-stop)).
 
@@ -215,8 +216,8 @@ So on a BlackPill with an LED on PC13, the valve may be on while PC13 floats:
 | At power-up, while the chip holds itself in reset after the supply comes up | 0.5 to 3 ms (tRSTTEMPO, STM32F411 datasheet, VERIFIED) |
 | While NRST is held, a debugger holds the core in or just after reset (every flash over the ST-Link), or the ROM bootloader runs (BOOT0, DFU) | As long as it lasts |
 
-In the first two, K1 once lit conducts to the end of the mains half-cycle, so the valve gets at most about 10 ms of mains
-(8.3 ms at 60 Hz) with the pump off; whether a solenoid valve moves in that time is UNVERIFIED. The third happens only
+In the first two, K1 conducts while its LED is lit and then to the end of that mains half-cycle, so the valve gets at most
+the time PC13 floats plus one half-cycle, about 13 ms (11 ms at 60 Hz), with the pump off; whether a solenoid valve moves in that time is UNVERIFIED. The third happens only
 when flashing over a cable, which is done with the machine unplugged at the wall (AGENTS.md hard rule 1). That rule is
 the one thing a board with an LED on PC13 needs that a board without one does not.
 

@@ -11,6 +11,7 @@
 3. Rename the fault handlers of the STM32duino FreeRTOS library out of the way, so fork/stm32/lib/runtime/src/gm_failsafe.cpp
    supplies them.
 4. After the link, fail the build if any interrupt vector still points at the startup file's Default_Handler loop.
+5. After the link, fail the build unless Reset_Handler's first call is __wrap_SystemInit(), which drives the outputs off.
 """
 
 import os
@@ -83,4 +84,24 @@ def check_unused_vectors(source, target, env):
 
 
 env.AddPostAction("$BUILD_DIR/${PROGNAME}.elf", check_unused_vectors)  # noqa: F821
+
+
+def check_outputs_off_at_reset(source, target, env):
+    # -Wl,--wrap=SystemInit (fork/platformio.ini) sends Reset_Handler's first call to __wrap_SystemInit() in gm_failsafe.cpp,
+    # which drives the outputs off before .data, .bss and the constructors (hazard log H-04). If the flag went missing, or a
+    # new startup file called something else first, the link would still succeed, the linker would drop the unused wrapper,
+    # and the pins would float until setup() again. So read the first call in the linked image.
+    objdump = os.path.join(env.PioPlatform().get_package_dir("toolchain-gccarmnoneeabi"), "bin", "arm-none-eabi-objdump")
+    listing = subprocess.check_output([objdump, "-d", "--disassemble=Reset_Handler", target[0].get_abspath()],
+                                      universal_newlines=True)
+    calls = [line for line in listing.splitlines() if "\tbl\t" in line]
+    if calls and calls[0].rstrip().endswith("<__wrap_SystemInit>"):
+        return 0
+    print("stm32_sources: Reset_Handler's first call is not __wrap_SystemInit (%s). Keep -Wl,--wrap=SystemInit in "
+          "fork/platformio.ini: it drives the outputs off at reset." % (calls[0].strip() if calls else "no call found"))
+    os.remove(target[0].get_abspath())
+    return 1
+
+
+env.AddPostAction("$BUILD_DIR/${PROGNAME}.elf", check_outputs_off_at_reset)  # noqa: F821
 

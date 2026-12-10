@@ -241,7 +241,8 @@ extern "C" [[noreturn]] void _exit(int) { gm_failsafe_stop(GM_FAULT_EXIT); }
 // off at this point keeps the pins from floating until setup() in an image flashed without the bootloader, which drives them
 // off itself. On a BlackPill with an LED from 3V3 to PC13 a floating valve pin can be pulled high enough to open the valve
 // (hazard log H-04). The core's SystemInit() runs first because it turns on the FPU, which this code must not need before.
-// driveOutputsOff() reads only registers and tables in flash, so it works before .data and .bss exist.
+// driveOutputsOff() reads only registers and tables in flash, so it works before .data and .bss exist. Without the --wrap
+// flag the linker would quietly drop this function; fork/scripts/build/stm32_sources.py fails the build then.
 extern "C" void __real_SystemInit(void);
 extern "C" void __wrap_SystemInit(void) {
     __real_SystemInit();

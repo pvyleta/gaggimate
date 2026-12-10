@@ -227,7 +227,8 @@ On the way to a slot the chip stays on the 16 MHz HSI, as the application expect
 no UART or DMA: only the update mode starts the crystal, USART2 and DMA, and it always ends in a reset (section 7.7). So the
 application gets the chip as a reset leaves it, apart from the four outputs, which stay driven off, the watchdog, which
 `IWatchdog.begin()` takes over (section 2), and PA2, which stays driven high until `Serial2.begin()` takes it over. The
-application's `setup()` drives the four outputs off again as its first step.
+application drives the four outputs off again in `__wrap_SystemInit()`, the first call of its `Reset_Handler`, and once
+more as the first step of `setup()`.
 
 ## 6. Confirming a trial
 

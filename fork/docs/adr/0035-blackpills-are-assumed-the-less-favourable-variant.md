@@ -30,4 +30,4 @@ The owner's board no longer needs a look for #255. A board with an LED on PC13 n
 does not: flashing over a cable, and anything else that holds the chip in reset or in the ROM bootloader, with the
 machine unplugged at the wall, which the rules require anyway (H-04 in the [hazard log](../safety/hazard-log.md)). The
 supported variants are listed in [gaggiuino-v3-board.md](../hardware/gaggiuino-v3-board.md) section 3.1: an STM32F411CE
-with a 25 MHz crystal, and an LED on PC13 with 1 kohm or more.
+with a 25 MHz crystal, and an LED on PC13 that draws 3 mA or less from it.
