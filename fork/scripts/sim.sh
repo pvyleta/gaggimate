@@ -765,7 +765,9 @@ do_stm32_test() {
         say "$(date +%T) build done"
     fi
     out="$WORKSPACE/stm32-tests/$(date +%Y%m%d-%H%M%S)"
-    mkdir -p "$out"
+    # logs/ made here, not by the tests: Renode's own test setup creates it at the start of every test, and with --jobs
+    # above 1 two workers starting at once race on it, so one fails its first test with FileExistsError before a step.
+    mkdir -p "$out/logs"
     ln -sfn "$out" "$WORKSPACE/stm32-tests/latest"
     # The tests include the same machine set-up (images, models, log hooks) that stm32 run uses.
     env RENODE="$RENODE_DIR/renode" OUT="$out" bash "$ROOT/fork/sim-stm32/run.sh" --setup-only >/dev/null
