@@ -45,7 +45,9 @@ def git(*args):
 
 def gated_files(running, new):
     """The files between two commits that decide it, or None if git cannot tell."""
-    diff = git("diff", "--name-only", running, new, "--", *PATHS)
+    # :(top) anchors each path at the checkout's root: from a subfolder, a plain path would match nothing there and
+    # the gate would wave a controller change through.
+    diff = git("diff", "--name-only", running, new, "--", *(":(top)" + path for path in PATHS))
     if diff.returncode != 0:
         return None
     return [line for line in diff.stdout.splitlines() if line]

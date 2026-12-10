@@ -77,6 +77,8 @@ update the test's bytes; tell the owner, and follow the choice in the test's hea
 - Other sessions may be working in the main checkout. Stage only your own hunks, and never use a bare `git stash`.
 - The clone is shallow, and a full-history fetch is about 955 MB. Do not unshallow it.
 - If the local `master` has commits that `origin/master` lacks (`sync_master.sh` warns), put them on a branch, push it
-  and open its pull request, then move the local `master` back to `origin/master` with the main checkout clean
-  (`git -C <main checkout> checkout --no-overwrite-ignore -B master origin/master`). Never use `git reset --hard` for
-  it: that replaces ignored files.
+  and open its pull request. Then move the local `master` back to `origin/master`: if the main checkout is on `master`
+  and clean, `git -C <main checkout> checkout --no-overwrite-ignore -B master origin/master`; if it is on another
+  branch, leave that branch checked out (another session may be using it) and move `master` alone with
+  `git -C <main checkout> branch -f master origin/master`, once the commits are safe on their new branch. Never use
+  `git reset --hard` for it: that replaces ignored files.

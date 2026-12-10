@@ -12,7 +12,10 @@ BlackPill (env `controller-stm32-blackpill`), and the display firmware on a gene
 J1 UART (env `display-headless-n16r8`). The owner uses the machine daily, on mains.
 
 Everything the fork adds lives under [`fork/`](fork/README.md), apart from hooks in upstream's files (behind `GM_*` and
-`GAGGIUINO_V3` flags), fixes of upstream bugs, and the native tests in `test/fork/`. The code map in CONTRIBUTING.md
+`GAGGIUINO_V3` flags), fixes of upstream bugs, the native tests in `test/fork/`, and whole files that upstream's code
+includes and compiles, such as `lib/GaggiMateController/src/GaggiuinoV3Check.cpp` and
+`lib/NanoPbComm/src/uart/UartOtaSlots.h` ([ADR 28](fork/docs/adr/0028-the-fork-own-files-live-under-fork.md); their
+final place is part of #211). The code map in CONTRIBUTING.md
 describes upstream's part and is accurate.
 
 ## Start of a session
@@ -57,8 +60,8 @@ describes upstream's part and is accurate.
    new ideas grow inside the existing docs.
 7. **Say what you actually checked.** "Built", "host-tested" or "sim-tested" is not "verified on the machine". Never
    claim hardware behaviour you have not seen in a log or a reading from the board.
-8. **Format C/C++ with clang-format 20.1.8 before every commit, never by hand.** Format a file the fork added (under
-   `fork/` or `test/fork/`, or `src/controller/stm32_*`) whole, and only the lines you changed in upstream's files.
+8. **Format C/C++ with clang-format 20.1.8 before every commit, never by hand.** Format a file the fork added whole,
+   wherever it is (`fork/scripts/ci/fork_files.sh` lists them), and only the lines you changed in upstream's files.
    Leave alone files you are not otherwise changing, and `src/display/ui/` and `src/display/drivers/` (generated and
    vendor code).
 9. **Comments stand on their own.** A comment explains why in its own words. It may name the fork's IDs as pointers

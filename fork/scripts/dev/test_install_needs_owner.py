@@ -56,6 +56,11 @@ class Gate(unittest.TestCase):
         self.commit({"src/display/core/Controller.cpp": "2"}, "new")
         self.assertEqual(["src/display/core/Controller.cpp"], gate.gated_files("base", "new"))
 
+    def test_it_reads_the_whole_checkout_from_a_subfolder(self):
+        self.commit({"lib/GaggiMateController/src/Heater.cpp": "2"}, "new")
+        os.chdir("web")
+        self.assertEqual(1, gate.main(["x", "base", "new"]))
+
     def test_an_unknown_tag_means_ask(self):
         self.assertEqual(2, gate.main(["x", "base", "no-such-tag"]))
 

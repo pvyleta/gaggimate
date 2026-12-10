@@ -28,6 +28,11 @@ the evidence the docs rest on.
     the fork but passes there is a regression the fork brought in. A display feature that the sim can reach gets a test
     there, marked `@fork_only` (T-85). `gm.py --host 127.0.0.1:8080` drives the simulator like the machine.
 
+- **Controller side: the BlackPill sim.** `bash fork/scripts/sim.sh stm32 test` runs the Robot tests in
+  `fork/sim-stm32/tests/` against the real bootloader and slot A image in Renode: name a `.robot` file to run only
+  that one, `--jobs N` to run N files at once, `--slow` to add the tests tagged `slow`. How it works, the CI shards and
+  the nightly run: [fork/sim-stm32/README.md](../../sim-stm32/README.md).
+
 ## 7. How to re-check the evidence
 
 Pinned commits (full SHAs):
