@@ -243,15 +243,18 @@ Was R-03 in part.
 - **Can it happen here.** Yes: with the valve shut the reading reached 11.6 bar in a heat-up, and 12 bar, the top of the
   sensor's range, after a shot, then fell as the boiler cooled (BENCH 2026-12-10, [lab notebook](../lab-notebook/2026-12-10.md)).
   Whether pressure stays after steaming has not been measured. The fill is on (BENCH 2026-12-09).
-- **Harm.** Low: the pressure stays on the boiler side, behind the shut brew valve and steam knob, as on a stock Classic,
-  and falls as the boiler cools.
+- **Harm.** Low: the pressure stays on the boiler side, behind the shut brew valve and steam knob, and falls as the boiler
+  cools (that a stock Classic holds it the same way is UNVERIFIED). The peak is not known: the reading is clamped at the
+  12 bar sensor rating (VERIFIED, `PressureSensor.cpp`), so 12 means 12 or more. What bounds it has not been identified:
+  the OPV holds about 11 bar against the pump (BENCH 2026-12-09), and whether it also relieves the water's expansion in a
+  shut boiler is UNVERIFIED.
 - **What stops it today.** The 3-way valve vents the group head to the drip tray whenever it is not powered, which is
   every moment outside a shot (the usual Gaggia design; UNVERIFIED for this machine). The boiler side holds its pressure
-  until the steam knob is opened, as on a stock Classic.
+  until it cools or the steam knob is opened.
 - **Established.** VERIFIED in code (T-81's reading of both firmwares); the pressure after a heat-up and after a shot,
   BENCH 2026-12-10.
-- **Open.** None: accepted by the owner ([ADR 33](../adr/0033-pressure-at-idle-is-left-as-it-is.md)). The pressure after
-  steaming was not measured.
+- **Open.** The behaviour is accepted by the owner ([ADR 33](../adr/0033-pressure-at-idle-is-left-as-it-is.md)). Not
+  known: the true peak, what bounds it, and the pressure after steaming.
 
 ### H-11: A bad firmware image on a board
 

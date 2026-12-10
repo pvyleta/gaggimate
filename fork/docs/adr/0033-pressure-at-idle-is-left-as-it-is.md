@@ -18,5 +18,7 @@ temperature drops".
 
 ## Consequences
 
-The pressure stays in the boiler until it cools or the steam knob is opened, as on a stock Classic. The risk is H-10 in the
+The pressure stays in the boiler until it cools or the steam knob is opened (that a stock Classic does the same is
+UNVERIFIED). A reading of 12 bar is the sensor's ceiling, so the true peak is not known. The risk, and what is not known
+about it, is H-10 in the
 [hazard log](../safety/hazard-log.md#h-10-pressure-or-hot-water-where-nobody-expects-it-at-idle).
