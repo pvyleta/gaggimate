@@ -37,9 +37,9 @@ bootloader.
 |---|---|
 | The bootloader | `fork/stm32/bootloader/`: `boot_start.cpp` (the first instructions), `boot_main.cpp` (reset cause, slot checks, the start of a slot), `boot_update.cpp` (the update mode), `vectors.c`, `bootloader.ld` |
 | Pure logic shared by the bootloader, the slot builds and the host tests | `fork/stm32/lib/boot/src/` (library `stm32_boot`): `gm_slots_logic.h/.cpp` (layout, header, CRC, `decide()`), `gm_boot_receiver_logic.h` (the receive state machine), `gm_boot_link_logic.h/.cpp` (the bootloader's end of J1), `gm_slots_ota.h`, `gm_md5.h`, `gm_boot_outputs.h` |
-| The protocol, shared with the module | `lib/NanoPbComm/src/uart/UartOtaSlots.h` (`INFO`, `ACTIVATE`, the reasons, the module's plan and follow-up), next to upstream's `UartOta.h` |
+| The protocol, shared with the module | `fork/lib/gm_j1/src/UartOtaSlots.h/.cpp` (`INFO`, `ACTIVATE`, the reasons, the module's plan and follow-up), on top of upstream's `UartOta.h` |
 | The slot builds (application side) | `fork/stm32/lib/runtime/src/gm_slots.h/.cpp`, `src/controller/stm32_image_info.cpp`, `lib/NanoPbComm/src/uart/UartOtaReceiverStm32.cpp`, `GaggiMateController::slotConfirmReady()` and `slotEnterUpdate()` |
-| The module | `src/display/core/ControllerSlots.h/.cpp`, `src/display/core/StartupModeHold.h`, `src/display/core/UpdateClaim.h` |
+| The module | `fork/display/ControllerSlots.h/.cpp` (a display plugin), `fork/display/StartupModeHold.h`, `fork/lib/gm_update/src/UpdateClaim.h`; upstream's `UartOtaSender` sends |
 | Builds | `fork/platformio.ini` (`stm32-bootloader`, `controller-stm32-blackpill-a` and `-b`, `display-headless-n16r8`), `fork/scripts/build/` |
 
 ## 2. Chip facts the design rests on
@@ -262,7 +262,7 @@ at a time, the answer `[cmd | 0x80][status][value u32]`. The fork adds two comma
 | Request | Bytes | The application (slot builds) | The bootloader |
 |---|---|---|---|
 | `INFO` (new) | `[0x05]` | answers from the two headers | answers from the two headers |
-| `BEGIN` | `[0x01][size][md5]` | machine idle: outputs off, mode word "enter update", reset, **no answer**. Not idle: `BAD_STATE`, `REASON_BUSY` (1) | starts or resumes the transfer into the free slot (section 7.5) |
+| `BEGIN` | `[0x01][size][md5]` | machine idle: outputs off, mode word "enter update", reset, **no answer**. Not idle: `BAD_STATE`, `BusyReason::Busy` (1) | starts or resumes the transfer into the free slot (section 7.5) |
 | `DATA`, `END` | as upstream | `BAD_STATE`: no transfer runs in the application | as upstream, see section 7.5 |
 | `ABORT` | `[0x04]` | `OK` | drops the transfer, answers `OK` and resets; the slot stays as the transfer left it |
 | `ACTIVATE` (new) | `[0x06][slot][md5]` | as `BEGIN` | if that slot is valid, confirmed and not rejected, holds that MD5 and has an activation pair left: writes the next pair (one more than the highest sequence number), answers `OK` with that number, and resets |
@@ -285,11 +285,11 @@ The **free slot** is where an update goes. The application's free slot is simply
 bootloader's is the slot that `decide()` would not start after a clean reset, or A when it would start none
 (`freeSlotFor()`). The two agree except when the running image is about to be rejected.
 
-From bootloader v3 the bootloader refuses `BEGIN` with `BEGIN_FAILED`, `REASON_LAST_CONFIRMED` (2), while the free slot
+From bootloader v3 the bootloader refuses `BEGIN` with `BEGIN_FAILED`, `BeginReason::LastConfirmed` (2), while the free slot
 holds the only confirmed image (`lastConfirmed()`), and then resets, so that the trial starts again. That is the case while
 the newest image runs on trial: a transfer would erase the fallback before the new image had proved itself. Bootloader v2,
 on the owner's board, does not refuse it; the module avoids sending in that case (section 8.1, step 4). A `BEGIN` whose
-size is 0 or larger than the free slot gets `BEGIN_FAILED`, `REASON_SIZE` (1).
+size is 0 or larger than the free slot gets `BEGIN_FAILED`, `BeginReason::Size` (1).
 
 ### 7.3 The INFO answer
 
@@ -328,7 +328,7 @@ DMA are polled.
 
 ### 7.5 Timing of a transfer
 
-The module uses the timings of upstream's `UartOtaSender`: 1.5 s for each answer, 10 s for `END`, and 8 retries. The
+The module sends with upstream's `UartOtaSender`: 1.5 s for each answer, 10 s for `END`, and 8 retries. The
 timing was settled in SQ-02 section 8.4, item 3.
 
 1. The application does not answer `BEGIN` or `ACTIVATE`. It resets into the bootloader, which is listening within
@@ -346,8 +346,8 @@ timing was settled in SQ-02 section 8.4, item 3.
    chunk's. A repeat of the last chunk that arrives after its answer was lost is acknowledged again, as upstream does.
 4. The first `DATA` (offset 0, the vector table) is checked before anything is erased: the initial stack pointer must be
    inside SRAM and the reset handler inside the free slot. A build for the other slot is refused there with
-   `WRITE_FAILED`, `REASON_NOT_FOR_SLOT`. A chunk that is not a whole number of words and not the last one is refused with
-   `REASON_ALIGNMENT`, and nothing is ever written outside the free slot.
+   `WRITE_FAILED`, `WriteReason::NotForSlot`. A chunk that is not a whole number of words and not the last one is refused with
+   `WriteReason::Alignment`, and nothing is ever written outside the free slot.
 5. The bootloader runs from SRAM, so during an erase it still receives and sends keepalives (DERIVED, section 2), and the
    module's 1 s link timeout does not run out: the wait for the flash polls the link. Only the start-up code, the fault
    handler and the vector table stay in flash; the bootloader enables no interrupt. If keepalives did stop, step 3 would
@@ -387,15 +387,14 @@ With no slot that can start, the bootloader waits for good, outputs off.
 
 ## 8. What the module does at start
 
-`ControllerSlots` (`src/display/core/ControllerSlots.cpp`, built with `GM_CONTROLLER_SLOTS` in `display-headless-n16r8`)
-runs once after each module start, in a task of its own, so the web UI stays up. `src/display/main.cpp` starts it after
-`Controller::setup()`. A module built without the controller images (section 11.3) logs that it does not update the
+`ControllerSlots` (`fork/display/ControllerSlots.cpp`, built with `GM_CONTROLLER_SLOTS` in `display-headless-n16r8`) is a
+display plugin that `Controller::setup()` registers. Its check runs once after each module start, in a task of its own, so
+the web UI stays up. A module built without the controller images (section 11.3) logs that it does not update the
 controller, and does nothing else.
 
 The task waits until J1 is up and then takes the OTA channel over; upstream's sender is not used in this build
-(`GM_OTA_NO_CONTROLLER_UPDATE`). It does not call `UartOtaSender::run()`: that sender's OTA callback is private and keeps
-6 B of each answer, too little for `INFO`, and changing it would move line numbers in a file the stock display builds
-compile. `ControllerSlots::transact()` does the same stop-and-wait with the same numbers (section 7.5); `INFO` gets 3 tries.
+(`GM_OTA_NO_CONTROLLER_UPDATE`). It sends through a `UartOtaSender` of its own: `request()` for `INFO` (3 tries),
+`ACTIVATE` and `ABORT`, and `transfer()`, the requests of `run()`, for the image (section 7.5).
 Each install step runs between `ota:update:start` and `ota:update:end`, as upstream's update does, so the module shows
 "updating" and starts no process meanwhile. While the module installs an image of its own (an install by tag), the check
 waits, and plans again after it (`UpdateClaim`).
@@ -451,7 +450,7 @@ through the plan again, so it waits for Standby wherever the module can see the 
 runs. Before each try the module waits for J1 to be up, since the link-loss stop mutes the
 link for 2 s. The check's phase goes back to "checking", so a held startup mode waits only up to its 60 s limit.
 
-Only the application answers `REASON_BUSY`. The bootloader's `REASON_TRANSFER_RUNNING` to `ACTIVATE` has the same value, so
+Only the application answers `BusyReason::Busy`. The bootloader's `ActivateReason::TransferRunning` to `ACTIVATE` has the same value, so
 `gm_uart_ota::refusalOf()` counts a refusal as busy only when the `INFO` before it came from the application. A bootloader
 reached through the application's reset has no transfer to refuse for.
 
@@ -459,14 +458,14 @@ reached through the application's reset has no transfer to refuse for.
 
 Upstream's `Controller::onSystemInfo()` applies the startup mode the first time the application answers, about half a
 second before `ControllerSlots` asks `INFO`; with a startup mode of Brew the update would then wait for Standby, which means
-the standby timeout. So in the module with `GM_CONTROLLER_SLOTS`, `Controller::onSystemInfo()` and
-`AutoWakeupPlugin::checkAutoWakeup()` (upstream's files, each behind one guarded `#ifdef`) ask
-`ControllerSlots::holdMode()` first. While the check runs, a mode other than Standby is held (`StartupModeHold.h`), and the
+the standby timeout. So `Controller::onSystemInfo()` and
+`AutoWakeupPlugin::checkAutoWakeup()` (upstream's files) switch through `Controller::setAutomaticMode()`. It raises
+`controller:mode:automatic`, which the plugin takes over while its check runs (`ControllerSlots::holdMode()`). While the check runs, a mode other than Standby is held (`StartupModeHold.h`), and the
 machine stays in the Standby that `Controller::setup()` starts in: `updateControl()` sends heater setpoint 0, pump power 0
 and the valves closed, which is what `slotEnterUpdate()` takes as idle. Standby itself is never held: a startup mode of
 Standby is applied at once.
 
-`ControllerSlots::loop()`, called from the Arduino loop (`src/display/main.cpp`), switches to the held mode when:
+`ControllerSlots::loop()`, called with the other plugins' from the Arduino loop, switches to the held mode when:
 
 - the check decides or ends: up to date, rejected (D7), no answer to `INFO`, any other end of the check, or the first
   `INFO` answer from an application after `ACTIVATE` or a transfer. That is the new build after its restart, or the old
@@ -523,7 +522,7 @@ it sees the trial confirm itself, which lets the next start send.
 ### 8.5 A slot with no activation left
 
 Each switch back to a build still in the other slot writes one of that slot's 8 activation pairs, which come back only when
-the slot is written again. When the bootloader refuses `ACTIVATE` with `REASON_NO_ACTIVATION_LEFT`, it keeps waiting (the
+the slot is written again. When the bootloader refuses `ACTIVATE` with `ActivateReason::NoActivationLeft`, it keeps waiting (the
 receiver does not leave on that refusal), and the module sends the build into the same slot at once: the transfer erases and
 rewrites the slot's header, which frees all 8 pairs, and the new copy starts on trial, as any install. Not when the other
 slot runs a trial: then the spent slot holds the only confirmed build, which bootloader v3 refuses to erase and v2 would
@@ -569,7 +568,7 @@ it, which the bootloader writes as the rejected word and not as a boot word; for
 | Rejected image | it stays in its slot with its MD5 and reason | the module skips it while it carries that MD5. A module release with a different controller build, or the ST-Link, moves on |
 | Module back to an older release | the other slot may hold its build, confirmed | `ACTIVATE`, with no transfer. Otherwise a normal transfer. After 8 such switches the slot has no activation left: the module sends the build into it instead, which renews them (section 8.5) |
 | Update while a trial runs | the free slot holds the only confirmed build | the module switches back to it with `ACTIVATE` and then sends into the trial's slot, so a confirmed build always stays. Two slots cannot keep three images, and the unproven one goes. Bootloader v3 also refuses such a `BEGIN` |
-| The application is busy | `BEGIN` or `ACTIVATE` refused with `REASON_BUSY` | the module tries again for about two minutes (section 8.2), then at its next start |
+| The application is busy | `BEGIN` or `ACTIVATE` refused with `BusyReason::Busy` | the module tries again for about two minutes (section 8.2), then at its next start |
 | A bug hangs the bootloader | its watchdog resets it, not counted against a slot | if it repeats, only the ST-Link brings the board back. The bootloader is the one part the link cannot fix |
 | No valid slot | the bootloader waits for good, outputs off | the module's start check sends the slot A build |
 
@@ -620,8 +619,8 @@ The stock envs (`controller`, `display`, `display-headless-8m`) see none of this
 - No framework: the platform's bare builder and CMSIS registers only; C++ without exceptions or RTTI (the bare builder's
   flags), with no heap and no static constructors (the linker script refuses one). The sources are a library of their
   own (`fork/stm32/bootloader/library.json`) next to the `stm32_boot` library, so the env builds nothing from `src/`.
-  `-I lib/NanoPbComm/src` gives it the pure J1 headers (`uart/UartFraming.h`, `uart/UartOtaSlots.h`); the NanoPbComm
-  library itself is not built there.
+  `-I lib/NanoPbComm/src` gives it the pure J1 headers (`uart/UartFraming.h`, `uart/UartOta.h`), and the library `gm_j1`
+  (`fork/lib/gm_j1`) the fork's requests; the NanoPbComm library itself is not built there.
 - `fork/scripts/build/stm32_bootloader_build.py` adds the CMSIS and device include folders of two packages the controller
   env already installs (build `controller-stm32-blackpill` once first), the C++-only flags (`-fno-threadsafe-statics`,
   `-fno-use-cxa-atexit`) and `-nostartfiles`. `-fno-tree-loop-distribute-patterns` keeps GCC from turning the start-up
@@ -727,7 +726,7 @@ the module's place where a test needs it:
 - `followup.robot` and `followup_info.robot`: `INFO` every second keeps a waiting bootloader in update mode, `ABORT` ends it
   at once, a single `INFO` lets it leave 30 s later, and with no slot to start an `ABORT` only resets into the same wait;
 - `refusals.robot`: the real controller refuses `BEGIN` as busy while it heats with no pings and takes a try after its
-  link-loss stop; the real bootloader still waits after a `REASON_NO_ACTIVATION_LEFT` refusal and takes a `BEGIN` at once.
+  link-loss stop; the real bootloader still waits after a `ActivateReason::NoActivationLeft` refusal and takes a `BEGIN` at once.
   The sim has only the slot A image, so the transfer into a spent slot is checked only by the host tests.
 
 The module's own code is not in the BlackPill sim; the host tests cover it.

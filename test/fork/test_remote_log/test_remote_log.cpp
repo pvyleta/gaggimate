@@ -1,6 +1,6 @@
 // Unit tests: the controller log over J1 (SQ-03; remote-log.md 5). The controller's line ring
 // (fork/stm32/lib/runtime/src/gm_remote_log_logic.h), the channel's wire format and the module's frame tracker
-// (lib/NanoPbComm/src/uart/UartLog.h), and the module's text ring (src/display/core/LogTextRing.h).
+// (fork/lib/gm_j1/src/UartLog.h), and the module's text ring (fork/display/LogTextRing.h).
 // Host-side, no FreeRTOS or Arduino runtime: pio test -e native -f fork/test_remote_log.
 
 #include <unity.h>
@@ -9,8 +9,8 @@
 #include <string.h>
 #include <string>
 
-#include "../../../lib/NanoPbComm/src/uart/UartLog.h"
-#include "../../../src/display/core/LogTextRing.h"
+#include "../../../fork/display/LogTextRing.h"
+#include "../../../fork/lib/gm_j1/src/UartLog.h"
 #include <gm_remote_log_logic.h>
 
 using gm_remote_log::LineRing;
@@ -280,6 +280,46 @@ static void test_text_ring_without_storage_counts_only() {
     TEST_ASSERT_EQUAL_STRING("", readFrom(ring, 0, 64, start).c_str());
 }
 
+static void test_text_ring_finds_the_next_line_start() {
+    char storage[8];
+    LogTextRing ring;
+    ring.attach(storage, sizeof(storage));
+    ring.append("ab\ncd\n", 6);
+    TEST_ASSERT_EQUAL_UINT64(0, ring.lineStart(0));
+    TEST_ASSERT_EQUAL_UINT64(3, ring.lineStart(1)); // mid-line
+    TEST_ASSERT_EQUAL_UINT64(3, ring.lineStart(3)); // right after a newline
+    ring.append("efg", 3);                          // end 9, keeps "b\ncd\nefg"
+    TEST_ASSERT_EQUAL_UINT64(3, ring.lineStart(1)); // the oldest kept byte: what precedes it is gone
+    TEST_ASSERT_EQUAL_UINT64(7, ring.lineStart(7)); // no newline from here on: as asked
+}
+
+static void test_text_ring_copy_marks_what_was_overwritten_since() {
+    char storage[8];
+    LogTextRing ring;
+    ring.attach(storage, sizeof(storage));
+    ring.append("abcdefgh", 8);
+    char out[9] = {};
+    ring.copy(0, out, 8);
+    TEST_ASSERT_EQUAL_STRING("abcdefgh", out);
+    ring.append("ijk", 3); // "abc" is gone while a reply for offsets 0..8 is still being sent
+    ring.copy(0, out, 8);
+    TEST_ASSERT_EQUAL_STRING("~~~defgh", out);
+    char gone[3] = {};
+    ring.copy(0, gone, 2); // the whole piece is gone
+    TEST_ASSERT_EQUAL_STRING("~~", gone);
+}
+
+static void test_log_offset_takes_digits_only() {
+    uint64_t offset = 7;
+    TEST_ASSERT_TRUE(parseLogOffset("0", offset));
+    TEST_ASSERT_EQUAL_UINT64(0, offset);
+    TEST_ASSERT_TRUE(parseLogOffset("18446744073709551615", offset));
+    TEST_ASSERT_EQUAL_UINT64(UINT64_MAX, offset);
+    for (const char *bad : {"", "x", "12x", "-1", " 1", "+1", "18446744073709551616"})
+        TEST_ASSERT_FALSE_MESSAGE(parseLogOffset(bad, offset), bad);
+    TEST_ASSERT_FALSE(parseLogOffset(nullptr, offset));
+}
+
 int main(int, char **) {
     UNITY_BEGIN();
     RUN_TEST(test_ring_gives_lines_back_in_order);
@@ -304,5 +344,8 @@ int main(int, char **) {
     RUN_TEST(test_text_ring_append_longer_than_storage_keeps_the_newest);
     RUN_TEST(test_text_ring_tail);
     RUN_TEST(test_text_ring_without_storage_counts_only);
+    RUN_TEST(test_text_ring_finds_the_next_line_start);
+    RUN_TEST(test_text_ring_copy_marks_what_was_overwritten_since);
+    RUN_TEST(test_log_offset_takes_digits_only);
     return UNITY_END();
 }

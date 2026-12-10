@@ -102,6 +102,11 @@ bool GaggiMateClient::connectToServer() {
 }
 
 void GaggiMateClient::loop() {
+#ifdef GM_REMOTE_LOG
+    _j1.loop(); // on the device, the client's pump task does this
+    if (_pumpPassCb)
+        _pumpPassCb();
+#endif
     if (_restartPending) {
         _restartPending = false;
         _down = true;

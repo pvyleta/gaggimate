@@ -1,10 +1,10 @@
 // The module writes why it last restarted into the controller log, so the reason can be read over Wi-Fi
-// (src/display/core/ModuleResetReport.h). This suite pins the reason names and the report line's format.
+// (fork/display/ModuleResetReport.h). This suite pins the reason names and the report line's format.
 #include <unity.h>
 
 #include <cstring>
 
-#include "../../../src/display/core/ModuleResetReport.h"
+#include "../../../fork/display/ModuleResetReport.h"
 
 void setUp() {}
 void tearDown() {}

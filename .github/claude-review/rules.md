@@ -153,7 +153,7 @@ runs; a change to the frozen link format the module relies on; an unchecked leng
 
 Paths: `fork/stm32/lib/**/gm_slots*`, `fork/stm32/lib/**/gm_boot_*`, `fork/stm32/lib/**/gm_md5.h`,
 `src/controller/stm32_image_info.cpp`, `fork/scripts/build/gm_slot_header.py`, `fork/scripts/build/stm32_slot_image.py`,
-`src/display/core/ControllerSlots.{cpp,h}`, `src/display/core/StartupModeHold.h`
+`fork/display/ControllerSlots.{cpp,h}`, `fork/display/StartupModeHold.h`, `lib/NanoPbComm/src/uart/UartOtaSender.{cpp,h}`
 
 This is the two-slot update of the controller. Blocking: the running or last confirmed slot can be erased or marked
 bad; an image can be activated without its size, CRC and header checks; the revert after a failed trial no longer
@@ -162,7 +162,8 @@ the machine is idle.
 
 ### Frozen link format
 
-Paths: `lib/NanoPbComm/src/uart/{UartOtaSlots.h,UartOta.h,UartFraming.h,UartOtaReceiverStm32.cpp,UartOtaRefusal.h}`,
+Paths: `lib/NanoPbComm/src/uart/{UartOta.h,UartFraming.h,UartOtaReceiverStm32.cpp}`,
+`fork/lib/gm_j1/src/{UartOtaSlots.h,UartOtaSlots.cpp,UartOtaRefusal.h}`,
 `test/fork/test_frozen_link/**`
 
 The bootloader already on the board speaks this wire format and cannot be updated with the module. Blocking: any change

@@ -27,12 +27,15 @@ PATHS = (
     "fork/platformio.ini",
     "src/display/core/process",
     "src/display/core/Controller.*",
-    "src/display/core/ControllerSlots.*",
+    "fork/display/ControllerSlots.*",
+    "fork/display/StartupModeHold.h",
+    "fork/lib/gm_j1",
     "src/display/core/ButtonHandler.*",
-    "src/display/core/StartupModeHold.h",
     "src/display/core/SwitchResync.h",
     "src/display/plugins/BoilerFillPlugin.cpp",
-    # The same code at its places before the move under fork/ (#210), for a build from before it.
+    # The same code at its places before the moves under fork/ (#210, #232), for a build from before them.
+    "src/display/core/ControllerSlots.*",
+    "src/display/core/StartupModeHold.h",
     "ports/stm32",
     "src/stm32_bootloader",
     "scripts/stm32_sources.py",

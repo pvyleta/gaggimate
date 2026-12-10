@@ -7,7 +7,7 @@ fork/scripts/build/embed_controller_images_pre.py runs write_artifacts() here, w
 
 * controller_images_blob.S  .incbin's both images into .rodata.embedded, as web_ui_blob.S does for the web UI, so the
                             module sends them straight from its flash
-* controller_images.h       their sizes, MD5s and version, for src/display/core/ControllerSlots.cpp
+* controller_images.h       their sizes, MD5s and version, for fork/display/ControllerSlots.cpp
 
 With neither image there it writes a stub: the module is built without them and never updates the controller. It refuses
 (ValueError, exit 1 from the command line) a pair that is not slot A and slot B builds that fit their slots, whose versions

@@ -1,0 +1,5 @@
+{
+    "name": "gm_j1",
+    "version": "1.0.0",
+    "description": "The fork's additions to the J1 (UART) link: the controller log and the two-slot controller update."
+}

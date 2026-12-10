@@ -21,8 +21,9 @@ serial command handler, as if typed on the USB port. The USB log is unchanged an
   module carries and installs.
 - `env:display-headless-n16r8`.
 
-The stock envs (`controller`, `display`, `display-headless-8m`) and the module simulator (`env:display-sim`) are built
-without it, so the module simulator serves no controller log. The BlackPill simulator reads the controller's log by a
+The stock envs (`controller`, `display`, `display-headless-8m`) are built without it. The display simulator
+(`env:display-sim`) sets it and runs the module's side against a stand-in controller on a simulated J1
+(`sim/comms/SimJ1.h`); the J1 timing and the real controller's side still need the machine. The BlackPill simulator reads the controller's log by a
 hook on `gm_remote_log_append()`, which every line passes through ([fork/sim-stm32/README.md](../../sim-stm32/README.md)).
 
 The two ends stay compatible when only one has the flag. The controller sends log text only after the module has asked
@@ -84,7 +85,7 @@ only command is `S`, the status dump. On USB the dump is held in a 2 KB backlog 
 
 ### 2.2 The wire format
 
-Channel 2's payload starts with a message type (`lib/NanoPbComm/src/uart/UartLog.h`); integers are little-endian.
+Channel 2's payload starts with a message type (`fork/lib/gm_j1/src/UartLog.h`); integers are little-endian.
 
 | Message | Direction | Payload after the type byte |
 |---|---|---|
@@ -99,8 +100,8 @@ baud.
 
 ### 2.3 On the module
 
-`src/display/core/ControllerLog.cpp` holds the module's side. `Controller::setupBluetooth()` attaches it after
-`enableUart()` when the driver has a UART link. It keeps the text in a `LogTextRing` (`LogTextRing.h`) of 32 KB in PSRAM,
+`fork/display/ControllerLog.cpp` holds the module's side, a display plugin that `Controller::setup()` registers. It
+attaches to the wired link at `controller:link:setup`, which `Controller::setupBluetooth()` raises after `enableUart()`. It keeps the text in a `LogTextRing` (`LogTextRing.h`) of 32 KB in PSRAM,
 or 8 KB of internal RAM if no PSRAM is free. Every byte gets an offset counted from 0 at the module's boot, and the ring
 keeps the newest bytes. The ring is in RAM, so a module restart empties it and the offsets start again.
 
@@ -121,7 +122,8 @@ The module adds lines of its own to the stream, in the controller's format with 
 
 ## 3. What the module serves
 
-Both endpoints are registered in `WebUIPlugin` only with `GM_REMOTE_LOG`; they are not part of the web UI.
+The plugin adds both endpoints to `WebUIPlugin`'s server (`webui:server:setup`), so they exist only with `GM_REMOTE_LOG`;
+they are not part of the web UI.
 
 ### 3.1 `GET /api/controller/log[?since=N]`
 
@@ -136,12 +138,14 @@ Returns the controller's log as plain text, at most 16 KB per request. The heade
 Without `since`, it returns the newest bytes, up to 16 KB, starting at a whole line. With `since`, it returns the text
 from that offset on. If the bytes at `since` were already overwritten, or `since` lies past the end (a reader from before
 a module restart), it starts at the oldest byte kept; a reader sees the jump because `X-Log-Start` differs from its
-`since`. Each request borrows a 16 KB buffer, from PSRAM if it can, and answers 503 `no memory` if none is free.
+`since`. The reply is read from the ring piece by piece as it is sent; a byte overwritten meanwhile comes as `~`. It
+answers 400 when `since` is not a number, and 503 when the module had no memory for the log or the ring stays busy.
 
 ### 3.2 `POST /api/controller/console`
 
-Takes the form field `cmd` and sends its characters, at most 32, to the controller's serial command handler. It answers
-202 `sent`, 400 when `cmd` is missing or empty, and 503 `controller link down` while J1 is down. The controller's answer
+Takes the form field `cmd` and sends its characters, at most 32, to the controller's serial command handler; the link's
+pump task sends them, and tries again if the transport does not take them. It answers 202 `sent`, 400 when `cmd` is
+missing or empty, and 503 `controller link down or busy` while J1 is down or earlier characters still wait. The controller's answer
 appears in the log; `S` returns the status dump.
 
 ### 3.3 Tools

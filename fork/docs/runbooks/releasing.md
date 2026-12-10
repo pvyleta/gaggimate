@@ -59,7 +59,7 @@ The module's own update uses upstream's `latest` channel (`lib/OTA/src/GitHubOTA
    sees a test build.
 2. It offers that release when its version is above the version stamped in the running image (section 9.2). A module
    that runs a test build is always offered the latest release, as the way back (`gm_ota::offered()` in
-   `lib/OTA/src/OtaTag.h`).
+   `fork/lib/gm_update/src/OtaTag.h`).
 3. Update downloads `.../download/<tag>/<GM_OTA_DISPLAY_FIRMWARE>` over HTTPS into the other app partition and restarts.
 
 The check runs when the web server starts, every 30 minutes after that (`UPDATE_CHECK_INTERVAL`), and at once when a

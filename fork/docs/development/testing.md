@@ -246,10 +246,9 @@ A simulator run is enough for a change to the display firmware's logic or the we
 it as "sim-tested". The machine is still needed for:
 
 - anything running on the BlackPill, beyond what its simulator shows;
-- the J1 link and its timing: the display simulator's mock sits above the transport, and the BlackPill simulator's
-  stand-in is not the module's code;
-- the fork's features the display simulator does not build: the remote log (`GM_REMOTE_LOG`) and the controller update
-  through the module;
+- the J1 link and its timing: the display simulator runs the real transport only against its own stand-in controller
+  (`sim/comms/SimJ1.h`), for the remote log and the controller update, and the BlackPill simulator's stand-in is not the
+  module's code;
 - pins and drivers (`src/display/drivers/`);
 - Wi-Fi, mDNS, MQTT, HomeKit, BLE scales and OTA;
 - real temperatures and pressures: neither the mock nor the plant is calibrated.

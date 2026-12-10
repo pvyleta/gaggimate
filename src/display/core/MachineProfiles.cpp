@@ -14,7 +14,12 @@
 
 namespace {
 bool isObject(JsonVariantConst v) { return v.is<JsonObjectConst>(); }
-bool validHeaterWattage(JsonVariantConst value) { return value.is<int>() && value.as<int>() >= 300 && value.as<int>() <= 1500; }
+// The heater powers a machine profile may name, for the autotune.
+constexpr int MIN_HEATER_WATTS = 300;
+constexpr int MAX_HEATER_WATTS = 1500;
+bool validHeaterWattage(JsonVariantConst value) {
+    return value.is<int>() && value.as<int>() >= MIN_HEATER_WATTS && value.as<int>() <= MAX_HEATER_WATTS;
+}
 bool fail(String &error, const String &text) {
     error = text;
     return false;

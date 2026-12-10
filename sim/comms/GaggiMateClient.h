@@ -8,6 +8,9 @@
 #include "MachineHardwareSettings.h"
 #include "MockController.h"
 #include <Arduino.h>
+#ifdef GM_REMOTE_LOG // as the module's env: the fork's plugins talk over J1 (SimJ1)
+#include "SimJ1.h"
+#endif
 #include <cstdint>
 #include <functional>
 #include <vector>
@@ -90,6 +93,10 @@ class GaggiMateClient {
     LinkType getLinkType() const { return _connected ? LinkType::Ble : LinkType::None; }
     int getRssi() const { return _connected ? -50 : 0; }
     OtaSender *getOtaSender() { return nullptr; }
+#ifdef GM_REMOTE_LOG
+    UartTransport *uartTransport() { return &_j1.module(); }
+    void onPumpPass(std::function<void()> cb) { _pumpPassCb = std::move(cb); }
+#endif
 
     // build*: compose a command without sending.
     gm::Payload buildPing();
@@ -174,6 +181,10 @@ class GaggiMateClient {
     bool saveSwitches() const;
 
     MockController _mock;
+#ifdef GM_REMOTE_LOG
+    SimJ1 _j1;
+    std::function<void()> _pumpPassCb;
+#endif
     bool _switch[SWITCH_COUNT] = {};
     bool _switchChanged[SWITCH_COUNT] = {};
     bool _switchReportDue = false;

@@ -1,10 +1,10 @@
-// Pins the rules for installing a release by its tag (lib/OTA/src/OtaTag.h): which tags may reach the download URL, which
-// builds are offered a release, when an install may start, and the single-writer claim on the update (UpdateClaim.h).
+// Pins the rules for installing a release by its tag (fork/lib/gm_update/src/OtaTag.h): which tags may reach the download URL,
+// which builds are offered a release, when an install may start, and the single-writer claim on the update (UpdateClaim.h).
 
 #include <unity.h>
 
 #include "OtaTag.h"
-#include "display/core/UpdateClaim.h"
+#include "UpdateClaim.h"
 
 using namespace gm_ota;
 
