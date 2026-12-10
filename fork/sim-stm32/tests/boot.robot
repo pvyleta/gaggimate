@@ -37,7 +37,8 @@ The Boot That Rejects A Slot Reports It Rejected
     ...    waits for the module. Its INFO must show the rejection it has just written (T-70): slot A valid and rejected
     ...    (flags 0x05), reason "never confirmed" (2), and A as the free slot.
     Set Up The BlackPill
+    Execute Command    flash_controller Fill ${H_CONFIRMED} 4 0xFFFFFFFF
     Execute Command    flash_controller Fill ${H_BOOTS_0} 40 0
     Create Terminal Tester    sysbus.usart2    binaryMode=true    defaultPauseEmulation=true
     Wait For The Update Mode
-    Send On J1 And Expect    j1_info_slot_a 0 3 5 2    timeout=1
+    Send On J1 And Expect    j1_info_slot_a 0 3 5 2 10 0    timeout=1
