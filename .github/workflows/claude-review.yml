@@ -71,8 +71,9 @@ jobs:
           git fetch --quiet --no-tags --depth=1 origin "$BASE_SHA"
           from=$BASE_SHA
           if ! git cat-file -e "$BASE_SHA:fork/scripts/ci/claude_review.py" 2>/dev/null; then
-            # Only for the pull request that brings the review: it changes the review, so it cannot approve itself.
-            echo "::warning::The base commit has no review script yet; this pull request's copy runs."
+            # Only for a pull request whose base has no review script at this path: the one that brought the review, and
+            # the one that moved it under fork/ (#210). Either changes the review, so it cannot approve itself.
+            echo "::warning::The base commit has no review script at fork/scripts/ci/; this pull request's copy runs."
             from=HEAD
           fi
           git archive "$from" fork/scripts/ci/claude_review.py .github/claude-review | tar -x -C "$tools"

@@ -133,8 +133,8 @@ Since 2026-12-09 (T-59) the hook and a set-up script are in the repository, so t
 `fork/scripts/dev/pio_ccache.py` and `fork/scripts/dev/setup_ccache.ps1`:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev\setup_ccache.ps1 -DryRun   # what it would change
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev\setup_ccache.ps1           # do it
+powershell -NoProfile -ExecutionPolicy Bypass -File fork\scripts\dev\setup_ccache.ps1 -DryRun   # what it would change
+powershell -NoProfile -ExecutionPolicy Bypass -File fork\scripts\dev\setup_ccache.ps1           # do it
 ```
 
 It does nothing, and says so, when `ccache` is not on PATH, and a second run changes nothing. It leaves other lines of
@@ -417,7 +417,7 @@ enforces which pull request uses which: agents use `--squash` for everything els
    `python -m pip install --user platformio==6.2.0 websocket-client clang-format==20.1.8 intelhex cryptography "ecdsa>=0.16.0" "PyYAML>=5.1" "bitstring>=3.1.6,!=4.2.0" "reedsolo>=1.5.3,<1.8"`,
    then copy the two clang-format programs into `~/bin` (2.4).
 3. `winget install BrechtSanders.WinLibs.POSIX.UCRT`, then open a new shell (2.3).
-4. Optional: the compiler cache, with `scripts\dev\setup_ccache.ps1` (2.7).
+4. Optional: the compiler cache, with `fork\scripts\dev\setup_ccache.ps1` (2.7).
 5. The ST-Link's WinUSB driver with Zadig (2.6).
 6. From Git Bash with `PYTHONUTF8=1`, one after another in this order (one background job is fine, parallel runs are
    not: the module needs the first two, and one PlatformIO run per tree at a time): `bash scripts/build_webui.sh`,

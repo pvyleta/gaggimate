@@ -31,8 +31,8 @@
     folder, whichever worktree this script is run from).
 
 .EXAMPLE
-    powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev\setup_ccache.ps1 -DryRun
-    powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev\setup_ccache.ps1
+    powershell -NoProfile -ExecutionPolicy Bypass -File fork\scripts\dev\setup_ccache.ps1 -DryRun
+    powershell -NoProfile -ExecutionPolicy Bypass -File fork\scripts\dev\setup_ccache.ps1
 #>
 [CmdletBinding()]
 param(
