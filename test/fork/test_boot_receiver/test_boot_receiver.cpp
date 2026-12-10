@@ -986,6 +986,54 @@ void test_fallback_never_sends_into_the_only_confirmed_build() {
     TEST_ASSERT_TRUE(flash.eraseOrder.empty());
 }
 
+// ---- The boot that rejects a slot (T-70) -----------------------------------------------------------------------------------
+// Slot A is on its first trial with two failures and the watchdog has just reset it a third time; B is empty. This boot
+// rejects A and waits for the module, so its INFO has to show what it just wrote.
+void spendTrial(const std::vector<uint8_t> &a, SlotState states[SLOT_COUNT]) {
+    eraseAll();
+    placeSlot(SLOT_A, a, 4, false);
+    uint32_t *words = reinterpret_cast<uint32_t *>(at(SLOT_BASE[SLOT_A]));
+    words[H_BOOTS] = BOOT_CLEAN;
+    words[H_BOOTS + 1] = BOOT_FAILURE;
+    words[H_BOOTS + 2] = BOOT_FAILURE;
+    states[SLOT_A] = slotState(words, true);
+    states[SLOT_B] = slotState(headerAt(SLOT_B), false);
+}
+
+void test_the_boot_that_rejects_a_slot_reports_it_rejected() {
+    const std::vector<uint8_t> a = makeImage(SLOT_A, 9000, "a", SLOT_A);
+    SlotState states[SLOT_COUNT];
+    spendTrial(a, states);
+    FakeFlash flash;
+    const uint32_t *const headers[SLOT_COUNT] = {headerAt(SLOT_A), headerAt(SLOT_B)};
+    const Decision d = decideAndWrite(states, headers, MODE_NONE, 1u << 29, [&flash](const FlagWrite &write) {
+        flash.programWords(SLOT_BASE[write.slot] + 4 * write.word, &write.value, 1);
+    });
+    TEST_ASSERT_EQUAL(Action::Wait, d.action);
+
+    br::Receiver<FakeFlash> rx(flash, states, BL_VERSION);
+    const ota::InfoAnswer info = infoFrom(rx);
+    TEST_ASSERT_TRUE(info.slots[SLOT_A].rejected);
+    TEST_ASSERT_EQUAL_UINT8(ota::REJECTED_CRASHED, info.slots[SLOT_A].rejectReason);
+    TEST_ASSERT_EQUAL_UINT8(SLOT_A, info.free); // nothing can start, so an update goes to A
+    // The module with the build that was just rejected does not send it again.
+    uint8_t bundle[SLOT_COUNT][16];
+    md5Of(a, bundle[SLOT_A]);
+    md5Of(makeImage(SLOT_B, 9000, "a", SLOT_B), bundle[SLOT_B]);
+    TEST_ASSERT_EQUAL(ota::PlanKind::Rejected, ota::planUpdate(info, bundle).kind);
+}
+
+void test_a_rejection_that_was_not_written_is_not_reported() {
+    SlotState states[SLOT_COUNT];
+    spendTrial(makeImage(SLOT_A, 9000, "a", SLOT_A), states);
+    const uint32_t *const headers[SLOT_COUNT] = {headerAt(SLOT_A), headerAt(SLOT_B)};
+    int writes = 0;
+    decideAndWrite(states, headers, MODE_NONE, 1u << 29, [&writes](const FlagWrite &) { ++writes; }); // flash takes none
+    TEST_ASSERT_EQUAL_INT(1, writes);
+    TEST_ASSERT_TRUE(states[SLOT_A].valid);
+    TEST_ASSERT_FALSE(states[SLOT_A].rejected);
+}
+
 // ---- The module's follow-up after a refused switch back, against this receiver (T-79) -------------------------------------
 void test_follow_up_after_a_refused_switch_back_starts_the_trial() {
     // B runs another build on trial; A, spent, holds the only confirmed build; the module carries a third build. The module
@@ -1043,6 +1091,8 @@ int main(int, char **) {
     RUN_TEST(test_data_without_a_transfer_and_unknown_commands);
     RUN_TEST(test_info_from_the_bootloader);
     RUN_TEST(test_info_reports_the_free_slot_invalid_from_its_first_erase);
+    RUN_TEST(test_the_boot_that_rejects_a_slot_reports_it_rejected);
+    RUN_TEST(test_a_rejection_that_was_not_written_is_not_reported);
     RUN_TEST(test_activate_switches_back_to_a_confirmed_copy);
     RUN_TEST(test_activate_refusals);
     RUN_TEST(test_activate_skips_a_torn_pair);

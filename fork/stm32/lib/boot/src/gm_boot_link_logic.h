@@ -36,31 +36,31 @@ class Link {
     // frame's data until the next call.
     bool receive(uint8_t byte, uint32_t now);
 
-    const uint8_t *payload() const { return decoded_ + CHANNEL_LEN; }
-    size_t payloadLength() const { return payloadLength_; }
+    const uint8_t *payload() const { return _decoded + CHANNEL_LEN; }
+    size_t payloadLength() const { return _payloadLength; }
 
     // Whether to send a keepalive now. If so, `flags` is its one byte (KEEPALIVE_HEARS_PEER while frames arrive).
     bool keepaliveDue(uint32_t now, uint8_t &flags);
 
-    bool connected() const { return connected_; }
-    bool hearing() const { return hearing_; }
-    uint32_t dropped() const { return dropped_; }
+    bool connected() const { return _connected; }
+    bool hearing() const { return _hearing; }
+    uint32_t dropped() const { return _dropped; }
 
   private:
-    uint8_t raw_[ENCODED_CAP] = {};
-    size_t rawLength_ = 0;
-    bool overflow_ = false;
-    uint8_t decoded_[DECODE_CAP] = {};
-    size_t payloadLength_ = 0;
-    bool hearing_ = false;
-    bool peerHears_ = false;
-    bool connected_ = false;
-    bool keepaliveDue_ = false;
-    bool sentAny_ = false;
-    uint32_t lastRx_ = 0;
-    uint32_t lastKeepalive_ = 0;
-    uint32_t started_ = 0;
-    uint32_t dropped_ = 0;
+    uint8_t _raw[ENCODED_CAP] = {};
+    size_t _rawLength = 0;
+    bool _overflow = false;
+    uint8_t _decoded[DECODE_CAP] = {};
+    size_t _payloadLength = 0;
+    bool _hearing = false;
+    bool _peerHears = false;
+    bool _connected = false;
+    bool _keepaliveDue = false;
+    bool _sentAny = false;
+    uint32_t _lastRx = 0;
+    uint32_t _lastKeepalive = 0;
+    uint32_t _started = 0;
+    uint32_t _dropped = 0;
 };
 
 // A keepalive frame, delimiter included: COBS(flags, CRC-16). Returns its length, or 0 if `cap` is too small.

@@ -6,66 +6,66 @@
 namespace gm_boot_link {
 
 void Link::begin(uint32_t now) {
-    rawLength_ = 0;
-    overflow_ = false;
-    payloadLength_ = 0;
-    hearing_ = peerHears_ = connected_ = keepaliveDue_ = sentAny_ = false;
-    lastRx_ = lastKeepalive_ = now;
-    started_ = now;
-    dropped_ = 0;
+    _rawLength = 0;
+    _overflow = false;
+    _payloadLength = 0;
+    _hearing = _peerHears = _connected = _keepaliveDue = _sentAny = false;
+    _lastRx = _lastKeepalive = now;
+    _started = now;
+    _dropped = 0;
 }
 
 bool Link::receive(uint8_t byte, uint32_t now) {
     if (byte != 0x00) {
-        if (rawLength_ < sizeof(raw_))
-            raw_[rawLength_++] = byte;
+        if (_rawLength < sizeof(_raw))
+            _raw[_rawLength++] = byte;
         else
-            overflow_ = true; // too big for any frame: dropped at its delimiter, as UartTransport does
+            _overflow = true; // too big for any frame: dropped at its delimiter, as UartTransport does
         return false;
     }
-    const size_t length = rawLength_;
-    const bool overflow = overflow_;
-    rawLength_ = 0;
-    overflow_ = false;
+    const size_t length = _rawLength;
+    const bool overflow = _overflow;
+    _rawLength = 0;
+    _overflow = false;
     if (overflow || length == 0)
         return false;
-    const size_t decoded = gm_uart::cobsDecode(raw_, length, decoded_, sizeof(decoded_));
+    const size_t decoded = gm_uart::cobsDecode(_raw, length, _decoded, sizeof(_decoded));
     if (decoded < CRC_LEN) {
-        ++dropped_;
+        ++_dropped;
         return false;
     }
     const size_t body = decoded - CRC_LEN;
-    const uint16_t received = static_cast<uint16_t>(decoded_[body] | decoded_[body + 1] << 8);
-    if (received != gm_uart::crc16(decoded_, body)) {
-        ++dropped_;
+    const uint16_t received = static_cast<uint16_t>(_decoded[body] | _decoded[body + 1] << 8);
+    if (received != gm_uart::crc16(_decoded, body)) {
+        ++_dropped;
         return false;
     }
-    lastRx_ = now;
-    if (!hearing_) {
-        hearing_ = true;
-        keepaliveDue_ = true; // answer a newly heard peer at once
+    _lastRx = now;
+    if (!_hearing) {
+        _hearing = true;
+        _keepaliveDue = true; // answer a newly heard peer at once
     }
     const bool keepalive = body <= CHANNEL_LEN;
-    peerHears_ = !keepalive || body == 0 || (decoded_[0] & KEEPALIVE_HEARS_PEER) != 0;
-    connected_ = peerHears_;
-    if (keepalive || decoded_[0] != CHANNEL_OTA)
+    _peerHears = !keepalive || body == 0 || (_decoded[0] & KEEPALIVE_HEARS_PEER) != 0;
+    _connected = _peerHears;
+    if (keepalive || _decoded[0] != CHANNEL_OTA)
         return false;
-    payloadLength_ = body - CHANNEL_LEN;
+    _payloadLength = body - CHANNEL_LEN;
     return true;
 }
 
 bool Link::keepaliveDue(uint32_t now, uint8_t &flags) {
-    if (hearing_ && now - lastRx_ > LINK_TIMEOUT_MS)
-        hearing_ = peerHears_ = connected_ = false;
-    if (!sentAny_ && !keepaliveDue_ && now - started_ < FIRST_LISTEN_MS)
+    if (_hearing && now - _lastRx > LINK_TIMEOUT_MS)
+        _hearing = _peerHears = _connected = false;
+    if (!_sentAny && !_keepaliveDue && now - _started < FIRST_LISTEN_MS)
         return false;
-    const uint32_t interval = connected_ ? KEEPALIVE_INTERVAL_MS : KEEPALIVE_SEARCH_INTERVAL_MS;
-    if (sentAny_ && !keepaliveDue_ && now - lastKeepalive_ < interval)
+    const uint32_t interval = _connected ? KEEPALIVE_INTERVAL_MS : KEEPALIVE_SEARCH_INTERVAL_MS;
+    if (_sentAny && !_keepaliveDue && now - _lastKeepalive < interval)
         return false;
-    keepaliveDue_ = false;
-    sentAny_ = true;
-    lastKeepalive_ = now;
-    flags = hearing_ ? KEEPALIVE_HEARS_PEER : 0;
+    _keepaliveDue = false;
+    _sentAny = true;
+    _lastKeepalive = now;
+    flags = _hearing ? KEEPALIVE_HEARS_PEER : 0;
     return true;
 }
 

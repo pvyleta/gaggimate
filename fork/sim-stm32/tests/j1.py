@@ -163,6 +163,16 @@ def mc_j1_info(free):
     print(_hex(_cobs([CHANNEL_OTA] + head)[:-1]))
 
 
+# The start of the INFO answer on to slot A: after the head, the bootloader's version, then slot A's flags (bit 0 valid,
+# 1 confirmed, 2 rejected), reject reason, boot words used and failures. The last of these must be 0: only then is the
+# frame's last code byte one that [:-1] may drop.
+def mc_j1_info_slot_a(free, version, flags, reason, boots, failures):
+    _send(_frame([CMD_INFO]))
+    head = [CMD_INFO | RESPONSE_FLAG, 0] + _u32(INFO_LAYOUT) + [WHO_BOOTLOADER, SLOT_NONE, int(free), 0]
+    print(_hex(_cobs([CHANNEL_OTA] + head + _u32(int(version))
+                     + [int(flags), int(reason), int(boots), int(failures)])[:-1]))
+
+
 # ACTIVATE (UartOtaSlots.h encodeActivate()): the slot, then the MD5 the slot's header must hold, here that of slot.bin's image.
 # Prints nothing: the tests name the answer they expect with j1_answer.
 def mc_j1_activate(path, slot):

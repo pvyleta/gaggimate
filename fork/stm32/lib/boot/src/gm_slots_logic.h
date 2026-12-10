@@ -227,6 +227,22 @@ uint8_t candidates(const SlotState slots[SLOT_COUNT], uint8_t out[SLOT_COUNT]);
 // `resetFlags` is RCC_CSR as it found it. Pure: the bootloader applies the result.
 Decision decide(const SlotState slots[SLOT_COUNT], uint32_t mode, uint32_t resetFlags);
 
+// The bootloader's choice at a reset, carried out: decide(), then its flag words through `program(const FlagWrite &)` in
+// order, then each slot's flags read again from `headers`. The update mode of the same boot reports and plans from `slots`:
+// as read before the writes, a slot just rejected would still count, and the module could send the rejected build again
+// into it, which clears the rejection. Reading back shows a failed write as flash holds it. The flag words are no part of
+// what makes a slot valid, so validity is not checked again.
+template <class Program>
+Decision decideAndWrite(SlotState slots[SLOT_COUNT], const uint32_t *const headers[SLOT_COUNT], uint32_t mode,
+                        uint32_t resetFlags, Program program) {
+    const Decision d = decide(slots, mode, resetFlags);
+    for (uint8_t i = 0; i < d.writeCount; ++i)
+        program(d.writes[i]);
+    for (uint8_t slot = 0; slot < SLOT_COUNT; ++slot)
+        slots[slot] = slotState(headers[slot], slots[slot].valid);
+    return d;
+}
+
 // The slot an update goes to (7.2): the one decide() would not start after a clean reset, or A when it would start none. The
 // application's free slot is simply the other one; the two agree except when the running image is about to be rejected.
 uint8_t freeSlotFor(const SlotState slots[SLOT_COUNT]);
