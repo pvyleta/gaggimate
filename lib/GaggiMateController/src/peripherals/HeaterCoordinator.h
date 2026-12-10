@@ -3,6 +3,12 @@
 #include "Heater.h"
 #include <cstdint>
 #include <mutex>
+#ifdef GM_PLATFORM_STM32
+#include <gm_mutex.h> // arm-none-eabi's libstdc++ has no std::mutex
+using HeaterCoordinatorMutex = gm::Mutex;
+#else
+using HeaterCoordinatorMutex = std::mutex;
+#endif
 
 // Arbitrates brew and steam heater outputs; with coordination only one is on at a time, brew first unless steam is autotuning.
 class HeaterCoordinator {
@@ -23,7 +29,7 @@ class HeaterCoordinator {
     bool wanted[2] = {false, false};
     bool heaterCoordinationEnabled = false;
     uint32_t handoverMs = 50;
-    std::mutex mutex;
+    HeaterCoordinatorMutex mutex;
 };
 
 #endif // HEATERCOORDINATOR_H

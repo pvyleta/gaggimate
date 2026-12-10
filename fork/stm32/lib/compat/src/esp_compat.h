@@ -55,6 +55,9 @@ void gm_log_burst_send();
 // ---- FreeRTOS: where ESP-IDF and a plain Cortex-M port differ -------------------------------------------------------
 // ESP-IDF counts task stacks in bytes; Cortex-M FreeRTOS counts words. The sources pass `configMINIMAL_STACK_SIZE * n`
 // and a few literal sizes, so keep the ESP byte figures and convert at the call.
+// Redefined because upstream's sources size their stacks in multiples of it, and the port's own value is a word count
+// that would give them a fraction of the bytes. Only the C++ sources see this value; the kernel's C sources, which size the
+// idle and timer tasks from it, keep the library's.
 #undef configMINIMAL_STACK_SIZE
 #define configMINIMAL_STACK_SIZE 768
 
@@ -77,10 +80,16 @@ static inline BaseType_t gm_xTaskCreate(TaskFunction_t fn, const char *name, uin
 #endif
     return result;
 }
+// A macro, which nothing else can replace here: the kernel's xTaskCreate is an extern "C" function with the same name, a C++
+// overload would be picked only by the argument types, and a linker --wrap would also catch the kernel's own timer task,
+// whose depth is already in words. It stands after gm_xTaskCreate, which calls the kernel's.
 #define xTaskCreate(fn, name, stackBytes, arg, priority, handle) gm_xTaskCreate(fn, name, stackBytes, arg, priority, handle)
-// One core: the "pinned to core" argument means nothing.
-#define xTaskCreatePinnedToCore(fn, name, stackBytes, arg, priority, handle, core)                                               \
-    gm_xTaskCreate(fn, name, stackBytes, arg, priority, handle)
+// ESP-IDF's, not the kernel's. One core: the "pinned to core" argument means nothing.
+static inline BaseType_t xTaskCreatePinnedToCore(TaskFunction_t fn, const char *name, uint32_t stackBytes, void *arg,
+                                                 UBaseType_t priority, TaskHandle_t *handle, BaseType_t core) {
+    (void)core;
+    return gm_xTaskCreate(fn, name, stackBytes, arg, priority, handle);
+}
 
 #if (tskKERNEL_VERSION_MAJOR * 1000 + tskKERNEL_VERSION_MINOR) < 10004
 // xTaskDelayUntil arrived in FreeRTOS 10.4.
@@ -98,35 +107,24 @@ static inline BaseType_t xTaskDelayUntil(TickType_t *previousWakeTime, TickType_
 // critical section (BASEPRI). That also masks the zero-cross interrupt (EXTI priority 6, below the syscall ceiling), so a
 // zero-cross edge waits for the end of a critical section. The HX711 read holds one for about 100 us, which only delays a
 // whole-half-cycle skip decision by that much.
+// The mux is only type-checked: a spinlock keeps the other core out, and there is none, so every critical section is the
+// same one. The default argument serves the kernel's own taskENTER_CRITICAL(), which expands to portENTER_CRITICAL().
 struct portMUX_TYPE {
     uint8_t unused;
 };
 #define portMUX_INITIALIZER_UNLOCKED {0}
+static inline void gm_enter_critical(portMUX_TYPE *mux = nullptr) {
+    (void)mux;
+    vPortEnterCritical();
+}
+static inline void gm_exit_critical(portMUX_TYPE *mux = nullptr) {
+    (void)mux;
+    vPortExitCritical();
+}
 #undef portENTER_CRITICAL
 #undef portEXIT_CRITICAL
-#define portENTER_CRITICAL(mux) vPortEnterCritical()
-#define portEXIT_CRITICAL(mux) vPortExitCritical()
-
-// ---- std::mutex ---------------------------------------------------------------------------------------------------
-// arm-none-eabi libstdc++ has no gthreads, so <mutex> declares no std::mutex. The controller uses one (HeaterCoordinator).
-// A FreeRTOS mutex behind the standard name keeps that source unchanged. It must not be constructed before the scheduler runs.
-#if !defined(_GLIBCXX_HAS_GTHREADS)
-namespace std {
-class mutex {
-  public:
-    mutex() : _handle(xSemaphoreCreateMutex()) {}
-    ~mutex() { vSemaphoreDelete(_handle); }
-    mutex(const mutex &) = delete;
-    mutex &operator=(const mutex &) = delete;
-    void lock() { xSemaphoreTake(_handle, portMAX_DELAY); }
-    bool try_lock() { return xSemaphoreTake(_handle, 0) == pdTRUE; }
-    void unlock() { xSemaphoreGive(_handle); }
-
-  private:
-    SemaphoreHandle_t _handle;
-};
-} // namespace std
-#endif
+#define portENTER_CRITICAL(...) gm_enter_critical(__VA_ARGS__)
+#define portEXIT_CRITICAL(...) gm_exit_critical(__VA_ARGS__)
 
 // ---- Interrupts ---------------------------------------------------------------------------------------------------
 // STM32 core 3 follows ArduinoCore-API: attachInterrupt() takes the PinStatus enum, while the PSM library (zero-cross pump
@@ -136,8 +134,9 @@ static inline void attachInterrupt(pin_size_t pin, voidFuncPtr callback, int mod
 }
 
 // ---- I2C ----------------------------------------------------------------------------------------------------------
-// The sources call `Wire1.begin(sda, scl, clockHz)` (Arduino-ESP32) and hand `&Wire1` to the ADS1X15 driver. STM32duino's
-// TwoWire takes its pins from setSDA/setSCL. The BlackPill's SDA/SCL are I2C1 (PB7/PB6), so this is the one bus.
+// The core declares only Wire, so Wire1 is the port's own object. The sources call `Wire1.begin(sda, scl, clockHz)`
+// (Arduino-ESP32) and hand `&Wire1` to the ADS1X15 driver. STM32duino's TwoWire takes its pins from setSDA/setSCL. The
+// BlackPill's SDA/SCL are I2C1 (PB7/PB6), so this is the one bus.
 #if __has_include(<Wire.h>) // only in translation units whose library can see the Wire library (the NayrodPID code cannot)
 #include <Wire.h>
 class GmTwoWire : public TwoWire {
@@ -156,8 +155,7 @@ class GmTwoWire : public TwoWire {
         return true;
     }
 };
-extern GmTwoWire gm_Wire1;
-#define Wire1 gm_Wire1
+extern GmTwoWire Wire1;
 #endif
 
 // ---- ESP / heap ---------------------------------------------------------------------------------------------------
@@ -170,7 +168,10 @@ extern GmEsp ESP;
 #define MALLOC_CAP_DEFAULT 0u
 #define MALLOC_CAP_INTERNAL 0u
 static inline size_t heap_caps_get_free_size(uint32_t) { return xPortGetFreeHeapSize(); }
-static inline size_t heap_caps_get_largest_free_block(uint32_t) { return xPortGetFreeHeapSize(); } // not tracked
+// NOT the largest block: this returns all the free heap, so the status dump's "Fragmentation" always reads 0 % here. The heap
+// is newlib's, which cannot say what its largest block is, and probing it with malloc would end in the fail-safe stop
+// (the malloc-failed hook, STM32FreeRTOSConfig.h).
+static inline size_t heap_caps_get_largest_free_block(uint32_t) { return xPortGetFreeHeapSize(); }
 static inline size_t heap_caps_get_total_size(uint32_t) { return configTOTAL_HEAP_SIZE; }
 
 #endif // __cplusplus
