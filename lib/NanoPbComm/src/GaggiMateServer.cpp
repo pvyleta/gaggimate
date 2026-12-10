@@ -58,7 +58,7 @@ void GaggiMateServer::init(const String &deviceName, const String &hardware, con
     if (_uart) {
         TaskHandle_t task = _taskHandle;
         // Wakes the pump task on UART RX. The STM32 build has no such callback: its pump task polls every 15 ms.
-        gmUartOnReceive(_uartPort, [task]() { xTaskNotifyGive(task); });
+        GM_UART_ON_RECEIVE(_uartPort, [task]() { xTaskNotifyGive(task); });
     }
 }
 
