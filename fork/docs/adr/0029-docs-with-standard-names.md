@@ -8,7 +8,8 @@
 
 The fork's knowledge sat in a ledger of numbered facts, risks, decisions and questions, a long HANDOVER.md rewritten by
 every session, PLAN.md and STM32-PORT.md, which mixed design, measurements and history. Code comments pointed into them
-by ID.
+by ID. This replaces the ledger part of [ADR 22](0022-one-file-per-ledger-entry-and.md), which had put each ledger entry
+in a file of its own.
 
 ## Decision
 

@@ -1,27 +1,70 @@
 # Architecture decision records
 
-One file per decision, numbered. A rejected or superseded decision stays, with its status, so the reasons are not lost. Numbers 1 to 26 were the former ledger's D- entries, numbers kept; each says which.
+An architecture decision record (ADR) keeps one decision with the reasons for it. Every ADR has the same parts:
+
+```
+# N. Title
+
+- **Status:** Accepted | Superseded by [ADR M](...) | Accepted; amended by [ADR M](...) | Rejected
+- **Date:** YYYY-MM-DD
+- **Decided by:** Owner | Owner and assistant | ...
+- **Was:** D-NN in the ledger (only ADRs 1 to 26)
+
+## Context
+Why a decision was needed: the forces, and the alternatives that were on the table.
+
+## Decision
+What was decided, in the present tense and in full sentences.
+
+## Consequences
+What follows, good and bad, and what it constrains.
+```
+
+An ADR records what was decided at its date, and is not rewritten when things change. A decision that a newer one replaces
+whole is **Superseded**, and one that a newer one changes in part is **Accepted; amended**; each says so in its status, and
+the newer ADR names the older one in its Context. A design that was considered and turned down, with lasting reasons, is a
+**Rejected** ADR whose Decision starts "Not done", so the reasons are not lost. What is true now is in the reference docs.
+
+## Numbers
+
+Numbers 1 to 26 were the former ledger's D- entries, and their numbers were kept (the Was column). Numbers 2 to 5 and 9 are
+missing because those entries were removed from the ledger on 2026-12-06, in commit `ba6627a`, when
+[ADR 11](0011-goal-a-drop-in-software-swap.md) narrowed the goal to a drop-in software swap. They belonged to the first
+plan, which put an ESP32-S3 adapter (the RedPill) in the BlackPill's socket and added a square touch display, and which
+rejected an STM32 port: D-02 (a simple touch display), D-03 (the adapter), D-04 (no STM32 port, for now), D-05 (a square
+480x480 panel) and D-09 (order the RedPill). They were never ADRs, and the numbers are not reused. ADR 11's Context names
+what they decided, and `git show ba6627a^:LEDGER.md` has their rows. Numbers from 27 on were written as ADRs.
+
+## Adding an ADR
+
+1. Take the next free number, and a file name `NNNN-short-title.md` in this folder.
+2. Write it in the format above, in plain, short sentences, with absolute dates.
+3. If it replaces or changes an earlier ADR, set that ADR's status and name the earlier one in the new Context.
+4. Add a row to the table below, with a link.
+5. Open a pull request, as for any change ([git-workflow.md](../development/git-workflow.md)).
+
+## Index
 
 | ADR | Decision | Status | Date | Was |
 |---|---|---|---|---|
 | [1](0001-target-board-the-socketed-blackpill-gaggiuino.md) | Target board: the socketed-BlackPill Gaggiuino PCB v3 | Accepted | 2026-12-05 | D-01 |
-| [6](0006-fork-jniebuhr-gaggimate-on-github.md) | Fork jniebuhr/gaggimate on GitHub | Accepted | 2026-12-05 | D-06 |
+| [6](0006-fork-jniebuhr-gaggimate-on-github.md) | Fork jniebuhr/gaggimate on GitHub | Accepted; amended by ADR 28 | 2026-12-05 | D-06 |
 | [7](0007-patch-adsadc-for-the-ads1015-behind.md) | Patch ADSAdc for the ADS1015 behind a build flag | Accepted | 2026-12-05 | D-07 |
 | [8](0008-skip-board-detection-in-the-gaggiuino.md) | Skip board detection in the Gaggiuino V3 build | Accepted; amended by ADR 30 | 2026-12-05 | D-08 |
 | [10](0010-display-the-owner-generic-esp32-s3.md) | Display: the owner's generic ESP32-S3 N16R8 module | Accepted | 2026-12-05 | D-10 |
 | [11](0011-goal-a-drop-in-software-swap.md) | Goal: a drop-in software swap on unchanged hardware | Accepted | 2026-12-06 | D-11 |
 | [12](0012-weight-targets-without-a-scale-upstream.md) | Weight targets without a scale: upstream's virtual scale | Accepted | 2026-12-06 | D-12 |
-| [13](0013-the-work-lives-on-the-fork.md) | The work lives on the fork's master | Accepted | 2026-12-07 | D-13 |
+| [13](0013-the-work-lives-on-the-fork.md) | The work lives on the fork's master | Accepted; amended by ADR 15 | 2026-12-07 | D-13 |
 | [14](0014-no-tags-and-no-releases-builds.md) | No tags and no releases; builds named by their commit | Superseded by ADR 17 | 2026-12-07 | D-14 |
-| [15](0015-changes-land-through-pull-requests.md) | Changes land through pull requests | Accepted | 2026-12-08 | D-15 |
+| [15](0015-changes-land-through-pull-requests.md) | Changes land through pull requests | Accepted; amended by ADR 20 and ADR 21 | 2026-12-08 | D-15 |
 | [16](0016-the-fork-code-at-upstream-bar.md) | The fork's code at upstream's bar, not sent upstream | Accepted; amended by ADR 18 | 2026-12-08 | D-16 |
-| [17](0017-the-module-updates-over-wi-fi.md) | The module updates over Wi-Fi from the fork's releases | Accepted | 2026-12-08 | D-17 |
+| [17](0017-the-module-updates-over-wi-fi.md) | The module updates over Wi-Fi from the fork's releases | Accepted; amended by ADR 19 | 2026-12-08 | D-17 |
 | [18](0018-helpful-ids-stay-in-code-comments.md) | Helpful IDs stay in code comments | Accepted | 2026-12-08 | D-18 |
-| [19](0019-no-nightly-agents-publish-and-install.md) | No nightly; agents publish and install test builds | Accepted | 2026-12-08 | D-19 |
+| [19](0019-no-nightly-agents-publish-and-install.md) | No nightly; agents publish and install test builds | Accepted; amended by ADR 23 | 2026-12-08 | D-19 |
 | [20](0020-merge-commits-allowed-for-upstream-merges.md) | Merge commits allowed for upstream merges | Accepted | 2026-12-08 | D-20 |
 | [21](0021-a-claude-review-replaces-coderabbit-in.md) | A Claude review replaces CodeRabbit in the merge gate | Accepted | 2026-12-09 | D-21 |
 | [22](0022-one-file-per-ledger-entry-and.md) | One file per ledger entry and card | Superseded by ADR 27 and ADR 29 | 2026-12-09 | D-T74-1 |
-| [23](0023-what-an-agent-may-install-without.md) | What an agent may install without asking | Accepted | 2026-12-09 | D-T80-1 |
+| [23](0023-what-an-agent-may-install-without.md) | What an agent may install without asking | Accepted; amended by the install script (#208) | 2026-12-09 | D-T80-1 |
 | [24](0024-the-standby-timeout-caps-a-steam.md) | The standby timeout caps a steam rocker left on | Accepted | 2026-12-09 | D-T82-1 |
 | [25](0025-ci-runs-the-blackpill-sim-robot.md) | CI runs the BlackPill sim's Robot tests | Accepted | 2026-12-09 | D-T87-1 |
 | [26](0026-the-heater-rise-check-is-off.md) | The heater-rise check is off and shelved | Accepted | 2026-12-09 | D-T95-1 |
@@ -29,4 +72,6 @@ One file per decision, numbered. A rejected or superseded decision stays, with i
 | [28](0028-the-fork-own-files-live-under-fork.md) | The fork's own files live under fork/ | Accepted | 2026-12-09 | |
 | [29](0029-docs-with-standard-names.md) | Docs with standard names; the ledger split up | Accepted | 2026-12-10 | |
 | [30](0030-remove-the-boot-time-hardware-check.md) | The boot-time hardware check goes (to be done in #238) | Accepted | 2026-12-10 | |
-| [31](0031-pressure-at-idle-is-left-as-it-is.md) | Pressure at idle is left as it is | Accepted | 2026-12-10 | |
+| [31](0031-no-usb-cable-between-the-boards-for-the-log.md) | No USB cable between the boards for the controller's log | Rejected | 2026-12-07 | |
+| [32](0032-no-per-edge-timer-for-the-pump-gate.md) | No per-edge hardware timer for the pump's gate | Rejected | 2026-12-09 | |
+| [33](0033-pressure-at-idle-is-left-as-it-is.md) | Pressure at idle is left as it is | Accepted | 2026-12-10 | |

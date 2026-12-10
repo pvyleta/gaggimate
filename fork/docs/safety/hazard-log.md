@@ -58,7 +58,7 @@ first cannot be told: the cutout is a second stop, not one that opens early and 
 | H-07 | Outputs left on when the module goes away | Low | Yes | 20 s link-loss stop |
 | H-08 | The machine starts by itself | Low | Yes | Switch resync (T-69, T-96); nothing against a network user |
 | H-09 | Pump driven on a wrong pressure reading | Low | Yes | The OPV; the stale-pressure stop (T-72) |
-| H-10 | Pressure or hot water where nobody expects it at idle | Low | Yes | The valve's rest state (UNVERIFIED); accepted (ADR 31) |
+| H-10 | Pressure or hot water where nobody expects it at idle | Low | Yes | The valve's rest state (UNVERIFIED); accepted (ADR 33) |
 | H-11 | A bad firmware image on a board | Low | Yes | Release-only installs, image checks, slots with trial; outputs off throughout |
 | H-12 | Electric shock while working on the machine | High | Yes | The mains rules |
 | H-13 | Controller firmware faults or hangs | Low | Yes | Fail-safe, task watchdog, hardware watchdog |
@@ -250,7 +250,7 @@ Was R-03 in part.
   until the steam knob is opened, as on a stock Classic.
 - **Established.** VERIFIED in code (T-81's reading of both firmwares); the pressure after a heat-up and after a shot,
   BENCH 2026-12-10.
-- **Open.** None: accepted by the owner ([ADR 31](../adr/0031-pressure-at-idle-is-left-as-it-is.md)). The pressure after
+- **Open.** None: accepted by the owner ([ADR 33](../adr/0033-pressure-at-idle-is-left-as-it-is.md)). The pressure after
   steaming was not measured.
 
 ### H-11: A bad firmware image on a board
