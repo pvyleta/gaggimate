@@ -186,8 +186,9 @@ bash fork/scripts/sim.sh stm32 test fork/sim-stm32/tests/flash.robot   # one fil
 
 To watch the controller rather than test it, `stm32 run` boots both images and prints the controller log:
 `stm32 run --for 30` for 30 s of virtual time, `--heat 93` with the module stand-in heating the boiler to 93 C,
-`--j1 PORT` with J1 on a TCP socket, `--monitor PORT` with Renode's monitor on a telnet port. One BlackPill simulator runs
-at a time; it does not conflict with the display simulator.
+`--monitor PORT` with Renode's monitor on a telnet port. One `stm32 run` runs at a time; it does not conflict with the
+display simulator. `stm32 status` lists every Renode that runs, test runs included. Both commands first load the set-up in
+Renode once and stop with its message if it does not load (a C# model that does not compile, say).
 
 The tests count their timeouts in virtual time, so their results do not depend on the PC's load; only their speed does.
 

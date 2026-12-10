@@ -42,17 +42,21 @@ bash fork/scripts/sim.sh stm32 test fork/sim-stm32/tests/flash.robot   # one sui
 - Each run writes a folder under `~/.cache/gm-sim/<checkout>/stm32-runs/` (`latest` links to the newest one; the script
   prints the path as Windows sees it): `controller-log.txt` (every `gm_log` line and the hook marks, stamped with virtual
   time), `renode.log`, `renode-console.txt`, and the generated `setup.resc` and `run.resc`.
+- Before Renode starts the machine, `run.sh` loads `setup.resc` once in a Renode of its own (`check.resc`, output in
+  `check.txt`) and stops with Renode's message if it does not load, such as a C# model that does not compile. Without
+  that check such an error left Renode waiting, without a word, until the time limit (T-64).
 - The controller log also gets the plant's lines (each output change, and every 5 s the boiler, the heater's share, the
   pressure, the pump's duty, the valve and the zero-cross rate) and, with `--heat`, the stand-in's (link up and down, what
   it sent, the controller's errors, and every 5 s what the controller reports over J1).
 - `--heat SETPOINT` (whole degrees C) starts the module stand-in on J1 with that boiler setpoint. Without it nothing pings
-  the controller, which stops its outputs after 20 s (the link-loss stop). `--j1 PORT` instead puts J1 (USART2) on a TCP
-  server socket; `j1_probe.py PORT SECONDS` counts the frames that arrive. The two cannot be combined.
+  the controller, which stops its outputs after 20 s (the link-loss stop).
 - `--monitor PORT` opens Renode's monitor on a telnet port (prompt `(blackpill)`). The models' names there:
   `gpioPortA.plant`, `gpioPortA.max31855` and `i2c1.ads1015` (below).
 - `run.sh` downloads Renode's STM32F40x register descriptions (SVD) once, checks them against a pinned SHA-256 and keeps
   them in `~/.cache/gm-sim/`; the stock platform file fetched them at every load, with no time limit.
-- One BlackPill sim runs at a time (`stm32 status`); it does not conflict with `display-sim`.
+- One `stm32 run` runs at a time; it does not conflict with `display-sim`. `stm32 status` lists every Renode, a run's
+  or a test run's, with its folder; `stm32 run` and `stm32 test` name the others they find, which slow them down but do
+  not change their results. `stm32 stop` stops only the run.
 
 ## The tests
 
@@ -186,10 +190,6 @@ module_log 1        subscribe to the controller's log over J1, as the module doe
 module_status       print what it knows
 ```
 
-Start the stand-in only on a run without `--j1`: a program on the J1 socket would feed the same USART2, and the
-controller cannot tell the two senders apart. `run.sh` refuses `--j1` with `--heat`; `module_start` from the monitor does
-not check.
-
 ## Files
 
 | File | What it is |
@@ -199,27 +199,11 @@ not check.
 | `gaggiuino_v3_plant.repl` | The plant wired to the zero-cross input, the four outputs and the two sensor models. |
 | `models/` | The C# models (above) and the MIT licence of the Renode code they build on. |
 | `gaggimate_blackpill.resc` | Machine set-up: the platform, the SVD, flash erased to 0xFF, both images loaded once, the reset macro, switches released. |
-| `run.sh` | Writes `setup.resc` (the models, the set-up above, the images and the log hooks) and runs Renode headless. `fork/scripts/sim.sh stm32 run` calls it in WSL2. |
+| `run.sh` | Writes `setup.resc` (the models, the set-up above, the images and the log hooks), checks that it loads, and runs Renode headless. `fork/scripts/sim.sh stm32 run` and `stm32 test` call it in WSL2 or on Linux. |
 | `tests/*.robot`, `tests/common.resource` | The Robot Framework suites and what they share, for `renode-test`, run by `fork/scripts/sim.sh stm32 test`. |
 | `tests/j1.py` | J1 from the test's side, as Renode monitor commands (IronPython): frames, BEGIN/DATA/END from `slot.bin`, the expected answers. |
 | `tests/module.py` | The module stand-in on J1 (above), also what `run.sh --heat` starts. |
-| `j1_probe.py` | Connects to the J1 socket and counts the frames that arrive. |
 | `upstream/` | The flash sector-table and DMA circular-mode fixes as patches for Renode, with issue texts. Not sent: the owner decides. |
-
-## Fallback: Renode on Windows
-
-The stage 3 trial ran Renode 1.17.1's Windows portable zip, unpacked under `%LOCALAPPDATA%\renode-sq06\renode`. If WSL2
-is not available, build the two images in Git Bash and call `run.sh` directly; it finds that Renode and writes run
-folders under `%LOCALAPPDATA%\renode-sq06\runs`:
-
-```bash
-export PYTHONUTF8=1
-python -m platformio run -e stm32-bootloader -e controller-stm32-blackpill-a
-fork/sim-stm32/run.sh --for 30          # RENODE=/path/to/renode.exe to use another copy
-```
-
-On Windows `run.sh` prints the controller log when Renode exits rather than as it grows, and the Robot tests are not
-wired up there. The stage 4b models have not been run on Windows.
 
 ## Known gaps
 
