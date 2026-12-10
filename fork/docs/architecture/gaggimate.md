@@ -295,7 +295,8 @@ GaggiMate's documented pressure transducer is 0 to 1.6 MPa, with a 5 V supply an
 (docs.gaggimate.eu/docs/sourcing-pcb; L-124; not re-checked on 2026-12-10). The code matches it: `PressureSensor`
 defaults to a 16 bar range between 0.5 V and 4.5 V, and the display's pressure scaling setting (`ps`, default 16.0)
 reaches it through `onPressureScale` and `PressureSensor::setScale()`. A transducer with another range is therefore a
-setting, not a hardware change. Which transducer the owner's machine has is UNVERIFIED (Q-11).
+setting, not a hardware change. The owner's machine has the 0 to 1.2 MPa (12 bar) transducer of Gaggiuino's parts list, and the setting is 12 bar
+([#196](https://github.com/pvyleta/gaggimate/issues/196), [the board](../hardware/gaggiuino-v3-board.md)).
 
 ### 6.4 Pump dimming
 

@@ -29,28 +29,28 @@ Older records (the ADRs that came from the ledger, the lab notebook) keep the na
 | D-T82-1 | [adr/0024-the-standby-timeout-caps-a-steam.md](adr/0024-the-standby-timeout-caps-a-steam.md) |
 | D-T87-1 | [adr/0025-ci-runs-the-blackpill-sim-robot.md](adr/0025-ci-runs-the-blackpill-sim-robot.md) |
 | D-T95-1 | [adr/0026-the-heater-rise-check-is-off.md](adr/0026-the-heater-rise-check-is-off.md) |
-| L-001 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#l-001) |
-| L-002 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#l-002) |
-| L-003 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#l-003) |
-| L-004 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#l-004) |
-| L-010 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#l-010) |
-| L-011 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#l-011) |
-| L-012 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#l-012) |
-| L-013 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#l-013) |
-| L-014 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#l-014) |
+| L-001 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#11-identity-and-revision) |
+| L-002 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#11-identity-and-revision) |
+| L-003 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#11-identity-and-revision) |
+| L-004 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#11-identity-and-revision) |
+| L-010 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#12-parts) |
+| L-011 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#62-the-pump-optotriac-and-triac) |
+| L-012 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#63-the-brew-valve-k1) |
+| L-013 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#61-j9-the-heater-ssr-and-ssr2) |
+| L-014 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#61-j9-the-heater-ssr-and-ssr2) |
 | L-015 | [lab-notebook/undated.md](lab-notebook/undated.md#l-015) |
-| L-016 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#l-016) |
-| L-017 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#l-017) |
-| L-018 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#l-018) |
-| L-019 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#l-019) |
-| L-030 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#l-030) |
-| L-031 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#l-031) |
-| L-032 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#l-032) |
-| L-040 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#l-040) |
-| L-041 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#l-041) |
-| L-042 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#l-042) |
-| L-043 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#l-043) |
-| L-044 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#l-044) |
+| L-016 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#72-the-pressure-adc) |
+| L-017 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#72-the-pressure-adc) |
+| L-018 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#71-the-thermocouple-amplifier) |
+| L-019 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#33-spare-pins) |
+| L-030 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#41-supply-rails) |
+| L-031 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#42-isolation-from-mains) |
+| L-032 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#43-the-outputs-at-power-up-and-reset) |
+| L-040 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#101-what-the-board-was-designed-to-run) |
+| L-041 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#101-what-the-board-was-designed-to-run) |
+| L-042 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#101-what-the-board-was-designed-to-run) |
+| L-043 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#102-gen-3-and-the-source) |
+| L-044 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#102-gen-3-and-the-source) |
 | L-100 | [architecture/gaggimate.md](architecture/gaggimate.md#11-controller-and-display) |
 | L-101 | [architecture/gaggimate.md](architecture/gaggimate.md#12-the-controllers-safety-stops) |
 | L-102 | [architecture/gaggimate.md](architecture/gaggimate.md#21-transports-and-link-selection) |
@@ -71,7 +71,7 @@ Older records (the ADRs that came from the ledger, the lab notebook) keep the na
 | L-128 | [lab-notebook/2026-12-06.md](lab-notebook/2026-12-06.md#l-128) |
 | L-129 | [lab-notebook/2026-12-06.md](lab-notebook/2026-12-06.md#l-129) |
 | L-132 | [architecture/gaggimate.md](architecture/gaggimate.md#8-prior-art) |
-| L-134 | [hardware/module.md](hardware/module.md#l-134) |
+| L-134 | [hardware/module.md](hardware/module.md#2-gaggiuinos-headless-module-and-why-both-ends-change-together) |
 | L-135 | [lab-notebook/2026-12-05.md](lab-notebook/2026-12-05.md#l-135) |
 | L-136 | [architecture/gaggimate.md](architecture/gaggimate.md#4-headless-mode) |
 | L-137 | [architecture/stm32-port.md](architecture/stm32-port.md#11-purpose-and-status) |
@@ -91,7 +91,7 @@ Older records (the ADRs that came from the ledger, the lab notebook) keep the na
 | L-151 | [lab-notebook/2026-12-06.md](lab-notebook/2026-12-06.md#l-151) |
 | L-152 | [architecture/faults-and-watchdog.md](architecture/faults-and-watchdog.md#23-unused-vectors) |
 | L-153 | [lab-notebook/2026-12-06.md](lab-notebook/2026-12-06.md#l-153) |
-| L-154 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#l-154) |
+| L-154 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#101-what-the-board-was-designed-to-run) |
 | L-155 | [lab-notebook/2026-12-06.md](lab-notebook/2026-12-06.md#l-155) |
 | L-156 | [lab-notebook/2026-12-06.md](lab-notebook/2026-12-06.md#l-156) |
 | L-157 | [lab-notebook/2026-12-06.md](lab-notebook/2026-12-06.md#l-157) |
@@ -270,3 +270,12 @@ The architecture docs were renumbered on 2026-12-10 (#209). A record that cites 
 | LEDGER.md 5.4 | [architecture/gaggimate.md](architecture/gaggimate.md#8-prior-art) section 8 |
 | STM32-PORT.md 12 | [architecture/remote-log.md](architecture/remote-log.md#2-how-a-log-line-travels) section 2 |
 | PLAN.md 2 | [architecture/overview.md](architecture/overview.md#2-the-two-boards) section 2 |
+| LEDGER.md 2.1 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#11-identity-and-revision) section 1.1 |
+| LEDGER.md 2.2 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#12-parts) section 1.2 |
+| LEDGER.md 2.3 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#2-connectors) section 2 |
+| LEDGER.md 2.4 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#32-header-map) section 3.2 |
+| LEDGER.md 2.5 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#4-power-and-isolation) section 4 |
+| LEDGER.md 3 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#10-the-legacy-gaggiuino-firmware) section 10 |
+| LEDGER.md 8 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#8-the-controllers-pin-map) section 8 |
+| LEDGER.md 4 | [hardware/module.md](hardware/module.md#1-what-it-is) section 1 |
+| LEDGER.md 1 | [hardware/sources.md](hardware/sources.md#1-pinned-repositories) section 1 |

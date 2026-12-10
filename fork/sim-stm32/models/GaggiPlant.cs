@@ -1,5 +1,5 @@
 // SQ-07 stage 4c: the espresso machine around the simulated BlackPill, the "plant", for Renode. Renode compiles this file
-// at load time (`include @GaggiPlant.cs`); gaggiuino_v3_plant.repl wires it to the pins (gaggiuino-v3-board.md section 2,
+// at load time (`include @GaggiPlant.cs`); gaggiuino_v3_plant.repl wires it to the pins (gaggiuino-v3-board.md section 8,
 // ControllerConfig.h GAGGIUINO_V3_STM32, GaggiuinoV3Outputs.h).
 //
 // What it does, in virtual time:

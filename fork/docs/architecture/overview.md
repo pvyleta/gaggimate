@@ -102,7 +102,8 @@ The controller logs to the BlackPill's USB-C port (USB CDC) and, in builds with 
 
 The module runs upstream's display firmware (`src/display/`) with the headless driver
 (`src/display/drivers/HeadlessDriver.h`): no screen, the web UI and its API on Wi-Fi at `gaggimate.local`, profiles, and
-shot history on the SD card. Its env, `env:display-headless-n16r8`, sets the module's pins (UART on GPIO17 and GPIO18, the
+shot history, in LittleFS on the module's flash: the SD card breakout is wired but does not start
+([module.md](../hardware/module.md)). Its env, `env:display-headless-n16r8`, sets the module's pins (UART on GPIO17 and GPIO18, the
 SD card in 1-bit SD_MMC mode on GPIO10 to GPIO13) and adds the fork's features behind build flags:
 
 | Flag | What it adds |

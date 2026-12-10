@@ -44,7 +44,8 @@ first cannot be told: the cutout is a second stop, not one that opens early and 
 | Controller: link-loss stop | Every output off after 20 s without a message from the module | No | Upstream's code (L-107); H-07 |
 | Controller: fail-safe, task watchdog, hardware watchdog | Every output off on a fault, a stalled control task or a hung processor | No | The fork's (faults-and-watchdog.md); H-13 |
 | Controller: zero-cross watchdog | The pump's gate when the mains timing stops | No | The fork's (T-71); H-05 |
-| Module: standby timeout, process limits | Heating with nobody using the machine (15 minutes by default); a hot-water run (120 s), the steam pump (10 minutes), a shot (5 minutes) | No | Upstream's code; ADR 24 |
+| Module: standby timeout, process limits | Heating with nobody using the machine (15 minutes by default); a hot-water run (120 s), the steam pump (10 minutes), each phase of a shot (5 minutes; a profile with several phases can run longer,
+`BREW_SAFETY_DURATION_MS`) | No | Upstream's code; ADR 24 |
 
 ## Summary
 

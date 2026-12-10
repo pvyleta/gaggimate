@@ -256,8 +256,9 @@ After a reset the STM32's pins float until firmware sets them, and PA15 (heater)
 bootloader flashed, it drives the four outputs low as push-pull outputs within its first instructions after every reset
 ([firmware-update.md](firmware-update.md), R-07). In the application, `setup()` drives them off before anything else.
 With `controller-stm32-blackpill` flashed alone, the pins float through the C run-time and the core's start-up until
-`setup()`. Whether a floating pin switches a load depends on the PCB's driver stages, which nobody has checked: PA15,
-PA8 and PC13 have pull-downs on the board, PA1 (pump) has none (R-07).
+`setup()`. No floating pin switches a load: PA15, PA8 and PC13 have 3.3 kohm pull-downs on the board, and PA1 (pump), which
+has none, sources no current while it floats, far less than the optotriac's LED needs (DERIVED; H-04 in the
+[hazard log](../safety/hazard-log.md#h-04-loads-switch-on-at-power-up-or-reset-before-the-firmware-runs)).
 
 ### 4.2 The fail-safe stop
 
@@ -441,7 +442,8 @@ ST-Link (DERIVED, code), and it would change the stock envs, so a lasting change
 ### 6.4 The pump and the zero-cross
 
 The pump is dimmed by the PSM library (a git dependency): it counts zero-cross edges on PA0 (EXTI0, falling edge) and
-drives the optotriac and triac on PA1, skipping whole half-cycles. PSM calls `attachInterrupt()` with an `int` mode, as
+drives the optotriac and triac on PA1, skipping whole mains cycles: at 50 Hz it acts on every second edge (`dividing down to
+49Hz` in its start-up log, L-180). PSM calls `attachInterrupt()` with an `int` mode, as
 Arduino-ESP32 and STM32 core 2 code does, which core 3 (ArduinoCore-API, `PinStatus`) rejects; the shim adds an `int`
 overload, and `stm32_sources.py` force-includes the shim into PSM's sources. PSM ran on this chip under Gaggiuino, but
 not on this core, with this RTOS or with these interrupt priorities. The EXTI's priority, 6, is below the kernel's
@@ -497,8 +499,6 @@ What follows is still unmeasured on the machine under load (R-16 in [the hazard 
   for brew, steam and link-loss paths (R-16).
 - **The main stack** is 1 KB and serves every interrupt. Its margin at idle was 672 to 800 B (BENCH, L-155); an overflow
   faults at its MPU guard (section 3.4).
-- **The PCB's driver stages** for PA15, PA1 and PC13 are unchecked, so whether a floating pin at reset switches anything
-  is open (section 4.1, R-07).
 - **Zero-cross edges** can be delayed by kernel critical sections (section 6.4); whether that disturbs the pump on mains
   is not measured (R-04).
 - **The task timeouts** come from code reading (section 4.3).
@@ -574,6 +574,6 @@ writing `.pio/build/controller-stm32-blackpill/firmware.bin` at `0x08000000`. Bo
 | Scale | None fitted on J8 (L-003) | Dual HX711, or a Bluetooth scale on the display | The hardware scale disables itself at boot (L-140). A Bluetooth scale pairs with the module's own radio. Weight targets without a scale use upstream's virtual scale, enabled in the module's build ([ADR 12](../adr/0012-weight-targets-without-a-scale-upstream.md)) |
 | ToF, LED controller | None fitted | Add-ons on the 4-pin peripheral port | Port disabled in the V3 config, probing compiled out (L-140) |
 | Switches | PC14, PC15, dry contacts | `INPUT_PULLUP` inputs (L-123) | Pin names only |
-| Pressure transducer | Range not checked ([#196](https://github.com/pvyleta/gaggimate/issues/196)) | 0 to 16 bar by default | A setting (L-124) |
+| Pressure transducer | 0 to 12 bar (1.2 MPa), 0.5 to 4.5 V ([#196](https://github.com/pvyleta/gaggimate/issues/196)) | 0 to 16 bar by default | A setting, 12 bar on the owner's machine (L-124) |
 | Board detect | None | Divider on GPIO11 / GPIO40 | Skipped, with a hardware check instead ([ADR 8](../adr/0008-skip-board-detection-in-the-gaggiuino.md), section 3.2) |
 | Updates | Gaggiuino, flashed over USB | Web flasher, and OTA from upstream's releases in the web UI | The module updates over Wi-Fi from the fork's releases, or a test build by its tag ([ADR 17](../adr/0017-the-module-updates-over-wi-fi.md), [releasing.md](../runbooks/releasing.md)); it brings the BlackPill to the slot builds it carries, over J1 ([firmware-update.md](firmware-update.md)). The ST-Link, USB DFU and the module's own USB stay for recovery |

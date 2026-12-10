@@ -83,3 +83,15 @@ What was thought or tried, what turned out, and where it is recorded.
 ### From remote-log.md
 
 - A USB cable from the BlackPill's USB-C to the module's native USB port, to carry the controller's log and commands -> rejected before anything was built: the ESP32-S3 would have to be a USB host (Arduino-ESP32 has no ready serial class for it), the cable would join the two boards' 5 V lines, and it still could not flash the BlackPill (the ROM USB bootloader needs BOOT0 held at reset); a third J1 channel was built instead (SQ-03 #88 section 2.1; L-161 in lab-notebook/2026-12-07.md; remote-log.md section 2; remote-log.md section 1 keeps the reason in one sentence)
+
+### From gaggiuino-v3-board.md
+
+- The V3's ADC might be an ADS1115 rather than the ADS1015 its design names (R-02) -> the boot check timed a conversion at the slowest data rate at 7,849 to 7,856 us on the owner's board: an ADS1015 (L-155; hazard-log.md, former risk entries; gaggiuino-v3-board.md 7.2)
+- Reading the marking on U4 to settle which ADC it is (Q-01) -> dropped: the owner chose not to open the board, and the conversion time settled it (#190; gaggiuino-v3-board.md 7.2)
+- The boot-time hardware check in place of board detection in the V3 build (ADR 8, L-129) -> it adds no safety: a dead amplifier trips the sensor-error cut-off and a dead ADC the stale-pressure stop, while the check only turns either into a restart loop; to be removed (ADR 30, #238; gaggiuino-v3-board.md 9)
+
+### From the module, sources and Gaggia Classic docs
+
+- The loader README's warning that headless modules have flash-encryption keys burned in and refuse an unencrypted image would stop GaggiMate on the owner's module -> Secure Boot and flash encryption are off on it (`SPI_BOOT_CRYPT_CNT` 0, key blocks empty; esptool, L-157) (module.md section 1; lab notebook 2026-12-06, L-157)
+- Reading the module's SPI-wired SD breakout through `SD_MMC` in 1-bit mode -> the card does not start (`sdmmc_init_ocr: send_op_cond (1) returned 0x107`, L-157); profiles and shot history stay in LittleFS on flash, and the SPI-mode fallback is shelved (#113) (module.md section 3.2; hazard log R-19)
+- A full-flash backup of the module's Gaggiuino image before the first GaggiMate write (T-11) -> skipped by the owner, and the flash was erased; going back means reinstalling the third-party loader (module.md section 1; rollback.md)
