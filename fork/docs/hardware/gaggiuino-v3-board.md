@@ -77,6 +77,7 @@ Each under its former ledger ID, as recorded.
 
 ### L-001
 
+- **Section:** 2.1 Identity and revision
 - **Status:** VERIFIED (schematic), UNVERIFIED (PCBWay)
 
 The V3 schematic has a `BLACKPILL` part (U1) in a socket, not an onboard STM32. The PCBWay listing also asks for two 1x20 2.54 mm female headers for U1.
@@ -85,6 +86,7 @@ The V3 schematic has a `BLACKPILL` part (U1) in a socket, not an onboard STM32. 
 
 ### L-002
 
+- **Section:** 2.1 Identity and revision
 - **Status:** UNVERIFIED (listings), VERIFIED (V4 README)
 
 Community listings say PCB v3.1 and v4 have the STM32 soldered on and are not drop-in with v3. The V4 README mentions USB-C (J15) and SWD (J27).
@@ -93,6 +95,7 @@ Community listings say PCB v3.1 and v4 have the STM32 soldered on and are not dr
 
 ### L-003
 
+- **Section:** 2.1 Identity and revision
 - **Status:** VERIFIED (user statement)
 
 The owner confirmed (2026-12-05) their board is the official socketed-BlackPill v3. Its BlackPill is an STM32F411 BlackPill from the official Gaggiuino distribution of the PCB v3 era, which the owner calls "Gen 2" (2026-12-06). The owner has no hardware scale, no ToF distance sensor and no LED controller (2026-12-06).
@@ -101,6 +104,7 @@ The owner confirmed (2026-12-05) their board is the official socketed-BlackPill 
 
 ### L-004
 
+- **Section:** 2.1 Identity and revision
 - **Status:** VERIFIED
 
 The V3 README is marked "WIP". The real board may differ from the Eagle file in small ways.
@@ -109,6 +113,7 @@ The V3 README is marked "WIP". The real board may differ from the Eagle file in 
 
 ### L-010
 
+- **Section:** 2.2 Parts on the board
 - **Status:** VERIFIED
 
 U1 BlackPill (STM32F411), U2 MAX31855K thermocouple amplifier, U4 ADC drawn as `ADC_ADS1015`, U5 TXS0102 level shifter, IC1 LD117AS33 (3.3 V regulator), PSU1 IRM-10-5 (AC-DC 5 V module).
@@ -117,6 +122,7 @@ U1 BlackPill (STM32F411), U2 MAX31855K thermocouple amplifier, U4 ADC drawn as `
 
 ### L-011
 
+- **Section:** 2.2 Parts on the board
 - **Status:** VERIFIED
 
 Pump drive: OK2 MOC3021M optotriac into TR1 Z0107MN triac, snubber R13 (220 R) + C5 (10 nF). Optotriac LED is fed from PA1 through R1 (470 R).
@@ -125,6 +131,7 @@ Pump drive: OK2 MOC3021M optotriac into TR1 Z0107MN triac, snubber R13 (220 R) +
 
 ### L-012
 
+- **Section:** 2.2 Parts on the board
 - **Status:** VERIFIED
 
 Valve drive: PC13 to R4 (10 k) to a T1/T2 NPN pair to the input LED of K1 (AQH-type AC SSR). K1 switches `AC_P` to J13 pin 1.
@@ -133,6 +140,7 @@ Valve drive: PC13 to R4 (10 k) to a T1/T2 NPN pair to the input LED of K1 (AQH-t
 
 ### L-013
 
+- **Section:** 2.2 Parts on the board
 - **Status:** VERIFIED
 
 SSR outputs (J9): PA15 and PA8 each go through a 10 k base resistor (R34, R33) into a dual NPN (Q12), which pulls the gates of a dual P-FET (Q11) low. Q11 switches 5 V to J9 pins 2 and 3 (pin 1 is GND). The gates have 120 k pull-ups to 5 V (R31, R32).
@@ -141,6 +149,7 @@ SSR outputs (J9): PA15 and PA8 each go through a 10 k base resistor (R34, R33) i
 
 ### L-014
 
+- **Section:** 2.2 Parts on the board
 - **Status:** VERIFIED (README), UNVERIFIED (pin order)
 
 The README maps PA15 to SSR1 and PA8 to SSR2. Which of J9 pins 2 and 3 is which was not resolved from the netlist.
@@ -149,6 +158,7 @@ The README maps PA15 to SSR1 and PA8 to SSR2. Which of J9 pins 2 and 3 is which 
 
 ### L-016
 
+- **Section:** 2.2 Parts on the board
 - **Status:** VERIFIED
 
 ADC: ADDR tied to GND (address 0x48). AIN1 to AIN3 tied to GND. AIN0 is the pressure input from J6 pin 3, with no divider. VDD is 5 V.
@@ -157,6 +167,7 @@ ADC: ADDR tied to GND (address 0x48). AIN1 to AIN3 tied to GND. AIN0 is the pres
 
 ### L-017
 
+- **Section:** 2.2 Parts on the board
 - **Status:** VERIFIED
 
 I2C1 (PB6 SCL, PB7 SDA) has 10 k pull-ups to 3.3 V (R23, R24), a Qwiic connector (J2) on the 3.3 V side, and a TXS0102 translating to the 5 V side where the ADC sits.
@@ -165,6 +176,7 @@ I2C1 (PB6 SCL, PB7 SDA) has 10 k pull-ups to 3.3 V (R23, R24), a Qwiic connector
 
 ### L-018
 
+- **Section:** 2.2 Parts on the board
 - **Status:** VERIFIED
 
 MAX31855: VCC 3.3 V, CS = PA6, SCK = PA5, MISO = PB4. Thermocouple connector J4: pin 1 = T-, pin 2 = T+ (each through a ferrite bead).
@@ -173,6 +185,7 @@ MAX31855: VCC 3.3 V, CS = PA6, SCK = PA5, MISO = PB4. Thermocouple connector J4:
 
 ### L-019
 
+- **Section:** 2.2 Parts on the board
 - **Status:** VERIFIED
 
 Nets that only reach BlackPill pins (spare): PB1, PB5, PB12, PB13, PB14, PA4 (SPI1_NSS), PA7 (SPI1_MOSI), PB10 and PB3 (I2C2). PA11 and PA12 have no net in V3.
@@ -181,6 +194,7 @@ Nets that only reach BlackPill pins (spare): PB1, PB5, PB12, PB13, PB14, PA4 (SP
 
 ### L-030
 
+- **Section:** 2.5 Power and isolation
 - **Status:** VERIFIED
 
 5 V comes from PSU1 (IRM-10-5). IC1 (LD117AS33, 800 mA class) makes the 3.3 V rail. The BlackPill's own 3V3 header pins are wired to that same rail.
@@ -189,6 +203,7 @@ Nets that only reach BlackPill pins (spare): PB1, PB5, PB12, PB13, PB14, PA4 (SP
 
 ### L-031
 
+- **Section:** 2.5 Power and isolation
 - **Status:** VERIFIED (optocouplers), UNVERIFIED (PSU isolation: check the datasheet)
 
 The mains-referenced circuits (zero-cross, pump triac, valve SSR) reach the MCU side through optocouplers (OK1, OK2) or an SSR (K1). The IRM-10-5 is believed to be an isolated module.
@@ -197,6 +212,7 @@ The mains-referenced circuits (zero-cross, pump triac, valve SSR) reach the MCU 
 
 ### L-032
 
+- **Section:** 2.5 Power and isolation
 - **Status:** VERIFIED
 
 Heater, steam and valve outputs default to off when their MCU pin floats: PA15, PA8 and PC13 have 3.3 kohm pull-downs (R6, R7, R9) and the P-FET gates are pulled up. PA1 (pump) has no pull-down.
@@ -205,6 +221,7 @@ Heater, steam and valve outputs default to off when their MCU pin floats: PA15, 
 
 ### L-040
 
+- **Section:** 3. Legacy Gaggiuino firmware (what the board was designed to run)
 - **Status:** VERIFIED
 
 Pins: ZC PA0, dimmer PA1, heater relay PA15, brew PC14, steam PC15, valve PC13, thermocouple SPI PA5/PB4/PA6, HX711 PB0/PB8/PB9, Nextion on USART2, ESP on USART1. These agree with the schematic and with the GaggiMate config for this board (section 8).
@@ -213,6 +230,7 @@ Pins: ZC PA0, dimmer PA1, heater relay PA15, brew PC14, steam PC15, valve PC13, 
 
 ### L-041
 
+- **Section:** 3. Legacy Gaggiuino firmware (what the board was designed to run)
 - **Status:** VERIFIED
 
 The `SINGLE_BOARD` build instantiates `ADS1015 ADS(0x48)`. Other builds use `ADS1115`. So the V3 board is expected to carry an ADS1015.
@@ -221,6 +239,7 @@ The `SINGLE_BOARD` build instantiates `ADS1015 ADS(0x48)`. Other builds use `ADS
 
 ### L-042
 
+- **Section:** 3. Legacy Gaggiuino firmware (what the board was designed to run)
 - **Status:** VERIFIED
 
 Zero-cross edge is `FALLING`. Pump uses `PSM pump(zcPin, dimmerPin, 100, FALLING, 1, 6)`.
@@ -229,6 +248,7 @@ Zero-cross edge is `FALLING`. Pump uses `PSM pump(zcPin, dimmerPin, 100, FALLING
 
 ### L-043
 
+- **Section:** 3. Legacy Gaggiuino firmware (what the board was designed to run)
 - **Status:** VERIFIED
 
 The `main` branch of the Gaggiuino repo holds only `README.md`, `LICENSE`, CI config and a logo. It points to Releases for binaries and to the legacy branch for source.
@@ -237,6 +257,7 @@ The `main` branch of the Gaggiuino repo holds only `README.md`, `LICENSE`, CI co
 
 ### L-044
 
+- **Section:** 3. Legacy Gaggiuino firmware (what the board was designed to run)
 - **Status:** UNVERIFIED
 
 A Hackaday article says the newest Gaggiuino has no public source. Consistent with L-043 but not independently checked.
@@ -245,6 +266,7 @@ A Hackaday article says the newest Gaggiuino has no public source. Consistent wi
 
 ### L-154
 
+- **Section:** 3. Legacy Gaggiuino firmware (what the board was designed to run)
 - **Status:** VERIFIED (legacy source, docs BOM), UNVERIFIED (Gen 3)
 
 Read on 2026-12-06 for T-10. The pressure conversion is hard-coded for a **0 to 1.2 MPa (12 bar)** transducer with a 0.5 to 4.5 V output (`SINGLE_BOARD`: `(ADS.getValue() - 166) / 111.11`); there is no setting for it. The official BOM lists "Pressure sensor 0-1.2Mpa". `pindef.h` never assigns PA8 (J9 SSR2); its only mention is that USB CDC "takes PA8". The second-relay pins exist only under `PCBV2` (PB12, PB13). So legacy Gaggiuino switched nothing on SSR2. The owner runs the closed-source Gen 3 (L-134, L-135), so neither fact is checked for the firmware actually installed.

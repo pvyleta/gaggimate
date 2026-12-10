@@ -24,6 +24,7 @@ Each under its former ledger ID, as recorded.
 
 ### L-100
 
+- **Section:** 5.1 Architecture and headless mode
 - **Status:** VERIFIED
 
 Two separate firmwares: controller (`src/controller`, `lib/GaggiMateController`) on the PCB and display (`src/display`) on the screen unit. Both target ESP32-S3 upstream.
@@ -32,6 +33,7 @@ Two separate firmwares: controller (`src/controller`, `lib/GaggiMateController`)
 
 ### L-101
 
+- **Section:** 5.1 Architecture and headless mode
 - **Status:** VERIFIED
 
 The controller drives heater, pump, valve and sensors, and holds the safety logic. The display holds UI, Wi-Fi, profiles, web UI, MQTT, HomeKit and shot history. **What upstream calls the thermal runaway shutoff** (wording corrected 2026-12-09, T-77): heater, pump and valve off, latched, when the filtered boiler reading is above 170 C or the sensor fails (a read at or below 0 C, or 10 of the last 20 reads failing). It does not check that the boiler warms while the heater runs; on the BlackPill T-77 added that (L-198), and it has been off since 2026-12-09 (D-T95-1).
@@ -40,6 +42,7 @@ The controller drives heater, pump, valve and sensors, and holds the safety logi
 
 ### L-102
 
+- **Section:** 5.1 Architecture and headless mode
 - **Status:** VERIFIED
 
 Controller-to-display transport is BLE or a wired UART. The UART link is preferred when both are up. Frames are COBS-framed with CRC-16. The controller can be updated over the UART.
@@ -48,6 +51,7 @@ Controller-to-display transport is BLE or a wired UART. The UART link is preferr
 
 ### L-103
 
+- **Section:** 5.1 Architecture and headless mode
 - **Status:** VERIFIED
 
 The controller enables the UART with `enableUart(ext4Pin, ext5Pin)`. By the UART README, ext4 is RX and ext5 is TX.
@@ -56,6 +60,7 @@ The controller enables the UART with `enableUart(ext4Pin, ext5Pin)`. By the UART
 
 ### L-104
 
+- **Section:** 5.1 Architecture and headless mode
 - **Status:** VERIFIED
 
 `display-headless` uses the LilyGo-T-RGB board definition (16 MB flash, octal PSRAM, `default_16MB.csv`), which also fits a generic ESP32-S3 N16R8. Only `display-headless-8m` targets a `seeed_xiao_esp32s3` (8 MB).
@@ -64,6 +69,7 @@ The controller enables the UART with `enableUart(ext4Pin, ext5Pin)`. By the UART
 
 ### L-106
 
+- **Section:** 5.1 Architecture and headless mode
 - **Status:** VERIFIED
 
 The docs say the web flasher only supports the suggested parts, and other setups need a PlatformIO build flashed over USB.
@@ -72,6 +78,7 @@ The docs say the web flasher only supports the suggested parts, and other setups
 
 ### L-107
 
+- **Section:** 5.1 Architecture and headless mode
 - **Status:** VERIFIED (code, PR metadata via `gh`), DERIVED (web UI as the interface), UNVERIFIED (release status)
 
 "Headless" means a screenless **display** board, not a controller-only mode. `display-headless` is built with `-DGAGGIMATE_HEADLESS`, which leaves out the panel drivers and the UI. `HeadlessDriver` gives it an SD slot (GPIO 39 to 42) and the UART to the controller (TX 43, RX 44). The web UI is then the interface: the API doc says the web UI hides display settings on headless firmware, and the AP login is printed on serial. Headless builds use their own OTA files (`display-headless-firmware.bin`, `-filesystem.bin`). The controller has no standalone mode: its heater settings come from the display ("Heaters stay off until the display delivers these"), and after `PING_TIMEOUT_SECONDS` = 20 s without pings it stops the outputs. A headless setup is therefore still two boards. Added upstream by PR #1038 "Allow UART comms and SD card for headless", merged 2026-11-12, before the pinned `gm` commit. Not checked: whether it is in a tagged release.
@@ -80,6 +87,7 @@ The docs say the web flasher only supports the suggested parts, and other setups
 
 ### L-110
 
+- **Section:** 5.2 Board selection
 - **Status:** VERIFIED
 
 Each hardware variant is a `ControllerConfig` struct of GPIO numbers and capability flags.
@@ -88,6 +96,7 @@ Each hardware variant is a `ControllerConfig` struct of GPIO numbers and capabil
 
 ### L-112
 
+- **Section:** 5.2 Board selection
 - **Status:** VERIFIED
 
 Stock detection: GPIO40 is driven high, GPIO11 is read with `analogReadMilliVolts`, and `boardId = round(mV / 100 - 0.5)`. Three tries, then `ESP.restart()` forever. A board with no matching config reboot-loops.
@@ -96,6 +105,7 @@ Stock detection: GPIO40 is driven high, GPIO11 is read with `analogReadMilliVolt
 
 ### L-120
 
+- **Section:** 5.3 Drivers and libraries
 - **Status:** VERIFIED
 
 The pressure ADC driver hardcodes `ADS1115(0x48, &Wire1)`, gain index 0 (+/-6.144 V), data rate code 7 (860 SPS), single-shot mode, a 400 kHz I2C clock, a total rate budget of 570 SPS, and 16-bit scaling (`ADC_STEP = 6.144 / 32767`).
@@ -104,6 +114,7 @@ The pressure ADC driver hardcodes `ADS1115(0x48, &Wire1)`, gain index 0 (+/-6.14
 
 ### L-121
 
+- **Section:** 5.3 Drivers and libraries
 - **Status:** VERIFIED
 
 The library list uses `robtillaart/ADS1X15` (which has both ADS1015 and ADS1115 classes), `robtillaart/MAX31855`, a GaggiMate fork of the PSM library, `NayrodPID`, nanopb and NimBLE.
@@ -112,6 +123,7 @@ The library list uses `robtillaart/ADS1X15` (which has both ADS1015 and ADS1115 
 
 ### L-122
 
+- **Section:** 5.3 Drivers and libraries
 - **Status:** VERIFIED
 
 Dimmed pump: `_psm(sense_pin, ssr_pin, 100, FALLING, 1, 4)`. Same edge as Gaggiuino (L-042). The last argument differs (4 versus 6).
@@ -120,6 +132,7 @@ Dimmed pump: `_psm(sense_pin, ssr_pin, 100, FALLING, 1, 4)`. Same edge as Gaggiu
 
 ### L-123
 
+- **Section:** 5.3 Drivers and libraries
 - **Status:** VERIFIED
 
 Thermocouple (MAX31855 over SPI), brew and steam inputs, and the dual-HX711 scale (CLK plus two data lines) exist in GaggiMate with the same shape as on V3. The brew and steam inputs use `INPUT_PULLUP`, which suits the V3's dry contacts with no external pull-ups.
@@ -128,6 +141,7 @@ Thermocouple (MAX31855 over SPI), brew and steam inputs, and the dual-HX711 scal
 
 ### L-124
 
+- **Section:** 5.3 Drivers and libraries
 - **Status:** VERIFIED (GaggiMate), UNVERIFIED (owner's transducer)
 
 GaggiMate's documented pressure transducer is 0 to 1.6 MPa, 5 V supply, 0.5 to 4.5 V output. The transducer on the owner's machine was not checked. The scale is configurable (`PressureSensor::setScale`), so a different range is a setting, not a hardware change.
@@ -136,6 +150,7 @@ GaggiMate's documented pressure transducer is 0 to 1.6 MPa, 5 V supply, 0.5 to 4
 
 ### L-125
 
+- **Section:** 5.2 Board selection
 - **Status:** VERIFIED
 
 An unused namespace-scope `const ControllerConfig` still ends up in the binary: it holds a `std::string`, so it has a constructor that runs at boot. Unguarded, a V3 config grew the stock `controller` env from 735,153 B to 735,589 B of flash (+436 B) and from 61,812 B to 62,132 B of RAM (+320 B). Guarded by `#ifdef GAGGIUINO_V3`, stock returns to exactly 735,153 B and 61,812 B.
@@ -144,6 +159,7 @@ An unused namespace-scope `const ControllerConfig` still ends up in the binary: 
 
 ### L-126
 
+- **Section:** 5.3 Drivers and libraries
 - **Status:** VERIFIED
 
 In normal (non dual-boiler) mode `altPin` is a `SimpleRelay` driven by relay-control index 1 from the display. The display sends it only for an active grind process when the "alt relay function" setting is grind (the default). It is switched off in `stopOutputs()` and on ping timeout. So SSR2 on J9 stays off during brew and steam; do not wire a load to it that must not switch with the grinder.
@@ -152,6 +168,7 @@ In normal (non dual-boiler) mode `altPin` is a `SimpleRelay` driven by relay-con
 
 ### L-132
 
+- **Section:** 5.4 Prior art
 - **Status:** VERIFIED (issue text and dates via `gh`), UNVERIFIED (docs pages, searched through a summarising fetch tool)
 
 Nobody was found who ran GaggiMate on a Gaggiuino board. Closest is upstream issue #119 "Gaggia - GCP Gaggiuino V3 (or lower)" (opened 2025-02-26, closed 2026-01-20). The maintainer replied that "The wiring and connecting components are similar, you can drop in the GaggiMate PCB and Screen", and that he was not sure he should write a conversion guide. The reporter ordered a GaggiMate Pro PCB and a screen and reused the sensors and switch wiring. That swaps the controller board; it does not run GaggiMate on the Gaggiuino board. No Gaggiuino mention on the docs pages read. Not searched: Discord, Reddit, home-barista.
@@ -160,6 +177,7 @@ Nobody was found who ran GaggiMate on a Gaggiuino board. Closest is upstream iss
 
 ### L-136
 
+- **Section:** 5.1 Architecture and headless mode
 - **Status:** VERIFIED (source reading, builds)
 
 How GaggiMate "headless" works. It is the display firmware compiled with `-DGAGGIMATE_HEADLESS`: the build filter drops `src/display/ui/` and all panel drivers except `HeadlessDriver.cpp`, and drops LVGL, GFX and SensorLib. `Controller::setup()` skips `DefaultUI` and `ui->init()`; everything else is unchanged: LittleFS or SD, profiles, the plugin set (Web UI, MQTT, HomeKit or mDNS, BLE scales, shot history), Wi-Fi. Wi-Fi joins the saved network, else starts an access point at `4.4.4.1` and prints the SSID and password on serial. The web UI is the only interface besides the machine's own switches, which the controller forwards as button states 0 to 3. The status frame sends `hl: true`, so the web UI hides display settings. OTA pulls `display-headless-*.bin`. Link to the controller: UART if the driver reports it (`enableUart(rx, tx)` then `comms.init`), BLE as fallback, UART preferred; COBS plus CRC-16 framing, 250 ms keepalives, protocol version 16, a mismatch blocks control and leaves OTA only. The display pings every 2 s; the controller stops heater, pump and valve if it hears nothing for 20 s, and a latched thermal fault is not cleared by a timeout. Components needed: a controller board with controller firmware, a display-side ESP32-S3 running `display-headless*`, the 4-wire J1 cable (5 V, TX, RX, GND), a built web UI bundle, and a phone or PC on Wi-Fi; an SD card is optional. **Gotcha:** the web UI is embedded from `src/display/webassets/`; without `scripts/build_webui.sh` the pre-build hook writes an empty stub (`web_ui.bin` is 1 byte after a fresh clone; T-01 built the real bundle on 2026-12-06 and it is now 786,236 B in this tree, git-ignored), so a headless firmware built from a fresh clone serves an empty UI until `build_webui.sh` has run. Not run on hardware.
@@ -168,6 +186,7 @@ How GaggiMate "headless" works. It is the display firmware compiled with `-DGAGG
 
 ### L-138
 
+- **Section:** 5.1 Architecture and headless mode
 - **Status:** VERIFIED (code reading), DERIVED (the effect on this hardware)
 
 Firmware updates from the web UI. The display checks GitHub releases of `jniebuhr/gaggimate` (`RELEASE_URL`) and offers display and controller updates; an update runs only when the user starts it in the web UI. A headless display update downloads `display-headless-firmware.bin`, the stock build with the UART on GPIO43/44 and SD on 39 to 42, not this module's pins. A controller update downloads `board-firmware.bin`, an ESP32 image, and streams it to the controller over the link, where the STM32 build's `Update.h` stand-in refuses it. So on this hardware a display update from the web UI would cut the link until the module is reflashed over USB, and a controller update cannot succeed (R-17). This describes the stock envs; `display-headless-n16r8` has been changed since (T-02, L-145).

@@ -127,7 +127,8 @@ python fork/scripts/bench/gm.py update v1.10.0-g1a2b3c4       # install it on th
 ```
 
 - After any firmware change, build all three envs. The stock `controller` must stay identical to the base (hard rule
-  3). Its size changes with the length of the version stamp, and handover-2026-12-09.md section 2 has the latest figures.
+  3). Its size changes with the length of the version stamp, and the figures as of 2026-12-09 are in
+  fork/docs/lab-notebook/handover-2026-12-09.md section 2.
 - `fork/scripts/ci/compare_images.sh <base-ref> [env...]` (Git Bash, committed changes only) shows whether the images differ
   from another commit's: it builds both at one path with a pinned version and build time. It takes several minutes.
 - Run `scripts/build_webui.sh` (Git Bash) before building a display env. Without it the module serves an empty web UI.
