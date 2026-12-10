@@ -40,7 +40,7 @@ Docs go this way too.
    blocked on purpose; the owner decides about it.
 6. **Answer the reviews.** Fix or answer every review comment and every failed check, then resolve the thread. So that
    review rounds end: from the second round on, push a fix only for correctness, safety, a broken check or a real gap in
-   what the issue asks for, and put a round's fixes into one push. Answer other points (wording, style, nitpicks) in
+   what the issue asks for, and put a round's fixes into one push. Answer other points (wording, style) in
    their thread with a one-line reason and resolve it without pushing; do not reopen what is resolved. Read the review's
    text too: points outside the changed lines have no thread, and the review may approve while they stand.
    - The Claude review runs on every push to a pull request that is not a draft, and approves once no finding is

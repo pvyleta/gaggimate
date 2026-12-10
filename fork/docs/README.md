@@ -16,7 +16,8 @@ As of 2026-12-10:
   ([firmware-update.md](architecture/firmware-update.md), [releasing.md](runbooks/releasing.md)).
 - The work is tracked in [GitHub Issues](https://github.com/pvyleta/gaggimate/issues) and on the
   [project board](https://github.com/users/pvyleta/projects/1); every open issue has a priority, P3 being the backlog.
-  The repository and its docs are being restructured ([#205](https://github.com/pvyleta/gaggimate/issues/205)).
+  The repository and its docs were restructured in December 2026
+  ([#205](https://github.com/pvyleta/gaggimate/issues/205)).
 
 ## What is where
 
@@ -32,6 +33,8 @@ As of 2026-12-10:
 | [glossary.md](glossary.md) | Terms |
 | [ISSUES.md](ISSUES.md), [id-map.md](id-map.md) | Where the old IDs went: cards, side quests and questions to issues; ledger entries to these docs |
 
-The docs were split out of the former ledger, HANDOVER, PLAN and STM32-PORT on 2026-12-10, mechanically
-([#207](https://github.com/pvyleta/gaggimate/issues/207)); their wording is cleaned up in
-[#209](https://github.com/pvyleta/gaggimate/issues/209).
+The docs were split out of the former ledger, HANDOVER, PLAN and STM32-PORT on 2026-12-10
+([#207](https://github.com/pvyleta/gaggimate/issues/207)) and rewritten as references that say how things are now
+([#209](https://github.com/pvyleta/gaggimate/issues/209)). How it was found out, and what turned out wrong, is in the
+[lab notebook](lab-notebook/README.md) and its [dead ends](lab-notebook/dead-ends.md); why it is so, in the
+[ADRs](adr/README.md).
