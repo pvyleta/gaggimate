@@ -25,20 +25,15 @@ Docs go this way too.
    without an issue.
 2. **Commit** with a conventional message: `feat(stm32): ...`, `fix(controller): ...`, `docs: ...`. Format C/C++ first
    (AGENTS.md hard rule 8).
-3. **Review a larger change on the PC before you push it**: `bash fork/scripts/dev/local_review.sh`, once per pull
-   request, in the background (up to 15 minutes). Larger means 200 or more changed lines outside `*.md`, or any change
-   under a STRICT path of `.github/claude-review/rules.md`. Fix the correctness and safety findings, commit, do not run
-   it again, and push. It is not a gate: if it skips or fails, say so in your report and push anyway. It runs the local
-   `claude` CLI on the owner's subscription with the review's own rules, never on an API key.
-4. **Push and open the pull request**: `git push -u origin <branch>`, then
+3. **Push and open the pull request**: `git push -u origin <branch>`, then
    `gh pr create -R pvyleta/gaggimate --base master --title "..." --body-file <file>`. The body follows
    `.github/pull_request_template.md` and names its issue with `Closes #NN`, or `Part of #NN` when the issue stays open.
    The title becomes the squash commit's message. One issue is one pull request.
-5. **Turn auto-merge on**: `gh pr merge <number> -R pvyleta/gaggimate --auto --squash`. GitHub merges once everything is
+4. **Turn auto-merge on**: `gh pr merge <number> -R pvyleta/gaggimate --auto --squash`. GitHub merges once everything is
    green. Never merge past the gate (`gh pr merge --admin`, or the owner's bypass): that is the owner's. A pull request
    that cannot read the repository's secrets (from Dependabot or another fork) gets no SonarQube Cloud result and stays
    blocked on purpose; the owner decides about it.
-6. **Answer the reviews.** Fix or answer every review comment and every failed check, then resolve the thread. So that
+5. **Answer the reviews.** Fix or answer every review comment and every failed check, then resolve the thread. So that
    review rounds end: from the second round on, push a fix only for correctness, safety, a broken check or a real gap in
    what the issue asks for, and put a round's fixes into one push. Answer other points (wording, style) in
    their thread with a one-line reason and resolve it without pushing; do not reopen what is resolved. Read the review's
@@ -51,7 +46,7 @@ Docs go this way too.
      owner's Claude usage, so re-run only for that or for a run that failed.
    - If a suggestion would weaken a safety path, decline it in the thread with the reason.
    - Never write `@claude` in a comment: from the owner's account it starts the Claude Action.
-7. **After the merge**, bring the local `master` up: `git -C <main checkout> fetch origin`, then, if the main checkout is
+6. **After the merge**, bring the local `master` up: `git -C <main checkout> fetch origin`, then, if the main checkout is
    on `master` and clean, `git -C <main checkout> merge --ff-only --no-overwrite-ignore origin/master`. If it is on
    another branch, leave it there (another session may be using it): `git -C <main checkout> fetch origin master:master`
    moves `master` alone. If git refuses because an ignored file is in the way, tell the owner. GitHub deletes the merged

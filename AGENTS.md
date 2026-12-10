@@ -99,15 +99,18 @@ git clang-format                                          # after `git add`: for
 
 ## Testing
 
-A change is done when the tests below pass and your report says which ran. Test on the PC first; ask for a test on the
-machine only for what the PC cannot reach. [testing.md](fork/docs/development/testing.md) has the simulators' how-to.
+A change is done when its tests pass and your report says which ran, on the PC or in CI. On the PC, run what covers your
+change. On the pull request, CI builds the BlackPill, the module and the stock `controller` and runs every suite except
+the slow sim tests, so do not repeat all of that first
+([ADR 38](fork/docs/adr/0038-the-pc-runs-only-what-covers-the-change.md)). Ask for a test on the machine only for what
+neither reaches. [testing.md](fork/docs/development/testing.md) has the simulators' how-to.
 
-| Change | Test it with |
+| Change | On the PC, before the push |
 |---|---|
-| Logic in a header the host tests can include | a test in `test/fork/`, then every host suite |
-| The display firmware or the web UI | the display simulator: `bash fork/scripts/sim.sh test` (about 3 minutes, background); a feature the sim can reach gets a test in `fork/scripts/sim_tests/`, marked `@fork_only` |
-| Anything on the BlackPill | `bash fork/scripts/sim.sh stm32 test --jobs 8` (about 7 minutes); add `--slow` when you change heater or temperature control |
-| Firmware, any | the three builds above, and `compare_images.sh` when the images should not change |
+| Logic in a header the host tests can include | a test in `test/fork/`; run that suite |
+| The display firmware or the web UI | a feature the display simulator can reach gets a test in `fork/scripts/sim_tests/`, marked `@fork_only`; run it with `bash fork/scripts/sim.sh test -- -k <name>` (background) |
+| Anything on the BlackPill | the Robot files that cover it: `bash fork/scripts/sim.sh stm32 test <file>...`; for heater or temperature control also `boiler_hold.robot`, which is slow and not run on pull requests |
+| Firmware, any | build the envs you changed; `compare_images.sh` when an image should not change (CI compares only the stock `controller`). When you touch upstream's display code, build `display` and `display-headless-8m` too: no pull request check fails if they break |
 
 - A sim run is enough for display logic or the web UI that the sim builds; report it as "sim-tested".
 - The machine is still needed for: anything running on the BlackPill; the J1 link and its timing (the sim's controller
@@ -141,15 +144,13 @@ Every change goes through a pull request, docs included; the full procedure is i
 
 1. Branch from `origin/master` as `<issue>-short-name`.
 2. Commit with a conventional message (`feat(stm32): ...`, `fix(controller): ...`, `docs: ...`).
-3. For 200 or more changed lines outside `*.md`, or a change under a STRICT path of `.github/claude-review/rules.md`,
-   run `bash fork/scripts/dev/local_review.sh` once before you push, and fix its correctness and safety findings.
-4. Push, open the pull request with `gh pr create -R pvyleta/gaggimate --base master` and a body from the template that
+3. Push, open the pull request with `gh pr create -R pvyleta/gaggimate --base master` and a body from the template that
    says `Closes #NN`, and turn on auto-merge (`gh pr merge <n> -R pvyleta/gaggimate --auto --squash`; an upstream merge
    uses `--merge`). Never merge past the gate.
-5. Fix or answer every review comment and failed check, then resolve the thread. From the second round on, push only
+4. Fix or answer every review comment and failed check, then resolve the thread. From the second round on, push only
    fixes for correctness, safety, a broken check or a real gap in the issue, all in one push; answer the rest in the
    thread. Never write `@claude` in a comment.
-6. After the merge, fast-forward the main checkout's `master` (git-workflow.md, "After the merge").
+5. After the merge, fast-forward the main checkout's `master` (git-workflow.md, "After the merge").
 
 ## Documentation conventions
 

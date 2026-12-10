@@ -62,7 +62,7 @@ what they decided, and `git show ba6627a^:LEDGER.md` has their rows. Numbers fro
 | [18](0018-helpful-ids-stay-in-code-comments.md) | Helpful IDs stay in code comments | Accepted | 2026-12-08 | D-18 |
 | [19](0019-no-nightly-agents-publish-and-install.md) | No nightly; agents publish and install test builds | Accepted; amended by ADR 23 | 2026-12-08 | D-19 |
 | [20](0020-merge-commits-allowed-for-upstream-merges.md) | Merge commits allowed for upstream merges | Accepted | 2026-12-08 | D-20 |
-| [21](0021-a-claude-review-replaces-coderabbit-in.md) | A Claude review replaces CodeRabbit in the merge gate | Accepted; amended by ADR 37 | 2026-12-09 | D-21 |
+| [21](0021-a-claude-review-replaces-coderabbit-in.md) | A Claude review replaces CodeRabbit in the merge gate | Accepted; amended by ADR 37 and ADR 38 | 2026-12-09 | D-21 |
 | [22](0022-one-file-per-ledger-entry-and.md) | One file per ledger entry and card | Superseded by ADR 27 and ADR 29 | 2026-12-09 | D-T74-1 |
 | [23](0023-what-an-agent-may-install-without.md) | What an agent may install without asking | Accepted; amended by the install script (#208) | 2026-12-09 | D-T80-1 |
 | [24](0024-the-standby-timeout-caps-a-steam.md) | The standby timeout caps a steam rocker left on | Accepted | 2026-12-09 | D-T82-1 |
@@ -79,3 +79,4 @@ what they decided, and `git show ba6627a^:LEDGER.md` has their rows. Numbers fro
 | [35](0035-generic-display-hooks-need-no-build-flag.md) | Generic hooks in upstream's display files need no build flag | Accepted | 2026-12-10 | |
 | [36](0036-blackpills-are-assumed-the-less-favourable-variant.md) | BlackPills are assumed to be the less favourable variant | Accepted | 2026-12-10 | |
 | [37](0037-the-claude-review-approves-changes-to-itself.md) | The Claude review approves changes to itself | Accepted | 2026-12-11 | |
+| [38](0038-the-pc-runs-only-what-covers-the-change.md) | The PC runs only what covers the change; no local review | Accepted | 2026-12-11 | |
