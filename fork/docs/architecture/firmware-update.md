@@ -152,7 +152,9 @@ block, is linked for the other slot, or writes a header layout newer than the bo
    SRAM through a long call.
 
 The pins float only from reset to these first instructions, microseconds (R-07 in the
-[hazard log](../safety/hazard-log.md#h-04-loads-switch-on-at-power-up-or-reset-before-the-firmware-runs)). Nothing before the copy reads SRAM: every value is an immediate or in the
+[hazard log](../safety/hazard-log.md#h-04-loads-switch-on-at-power-up-or-reset-before-the-firmware-runs)); the application
+drives them off again in its own first instructions, so an image without the bootloader floats them no longer
+([stm32-port.md section 4.1](stm32-port.md#41-outputs-off-from-reset)). Nothing before the copy reads SRAM: every value is an immediate or in the
 `.boot` literal pool. After a change to `boot_start.cpp`, check this in the disassembly
 (`arm-none-eabi-objdump -d -j .boot`): no load from `0x2000xxxx` before the copy loop.
 

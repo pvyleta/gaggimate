@@ -76,3 +76,4 @@ what they decided, and `git show ba6627a^:LEDGER.md` has their rows. Numbers fro
 | [32](0032-no-per-edge-timer-for-the-pump-gate.md) | No per-edge hardware timer for the pump's gate | Rejected | 2026-12-09 | |
 | [33](0033-pressure-at-idle-is-left-as-it-is.md) | Pressure at idle is left as it is | Accepted | 2026-12-10 | |
 | [34](0034-the-claude-review-runs-on-opus-and-is-terse.md) | The Claude review runs on Opus and is terse | Accepted | 2026-12-10 | |
+| [35](0035-blackpills-are-assumed-the-less-favourable-variant.md) | BlackPills are assumed to be the less favourable variant | Accepted | 2026-12-10 | |

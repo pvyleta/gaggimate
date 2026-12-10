@@ -256,12 +256,18 @@ weakened (AGENTS.md, hard rule 1). The hazards are in [the hazard log](../safety
 
 After a reset the STM32's pins float until firmware sets them, and PA15 (heater) is JTDI with a pull-up. With the
 bootloader flashed, it drives the four outputs low as push-pull outputs within its first instructions after every reset
-([firmware-update.md](firmware-update.md), R-07). In the application, `setup()` drives them off before anything else.
-With `controller-stm32-blackpill` flashed alone, the pins float through the C run-time and the core's start-up until
-`setup()`. No floating pin switches a load, as far as the board shows (one open point: a BlackPill LED on PC13, see
-[the board](../hardware/gaggiuino-v3-board.md) section 4.3): PA15, PA8 and PC13 have 3.3 kohm pull-downs on the board, and PA1 (pump), which
-has none, sources no current while it floats, far less than the optotriac's LED needs (DERIVED; H-04 in the
-[hazard log](../safety/hazard-log.md#h-04-loads-switch-on-at-power-up-or-reset-before-the-firmware-runs)).
+([firmware-update.md](firmware-update.md), R-07). Every controller image does it again in the first call of its own
+`Reset_Handler`: the build links that call, `SystemInit()`, to `__wrap_SystemInit()` (`-Wl,--wrap=SystemInit`), which
+runs the core's `SystemInit()` and then the fail-safe's `driveOutputsOff()` (`fork/stm32/lib/runtime/src/gm_failsafe.cpp`),
+before `.data`, `.bss`, the constructors and the clocks. So `controller-stm32-blackpill` flashed alone leaves the pins
+floating for microseconds too, not until `setup()`. `setup()` drives them off a third time.
+
+The board's pull-downs hold heater, SSR2 and pump off while the pins float, and the valve only on a BlackPill without an
+LED on PC13. With a red, yellow or green LED there, the floating valve pin can reach the valve stage's threshold, and
+any BlackPill may have one, so the firmware is built for that case ([ADR 35](../adr/0035-blackpills-are-assumed-the-less-favourable-variant.md); the numbers in
+[the board](../hardware/gaggiuino-v3-board.md) section 4.3; H-04 in the
+[hazard log](../safety/hazard-log.md#h-04-loads-switch-on-at-power-up-or-reset-before-the-firmware-runs)). What is left is
+the time the chip spends in reset or in the ROM bootloader, which only cable flashing, done unplugged, makes long.
 
 ### 4.2 The fail-safe stop
 

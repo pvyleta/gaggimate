@@ -113,7 +113,18 @@ which the bootloader never takes
 STM32duino's variant names PC13 as `LED_BUILTIN` and PA0 as `USER_BTN` (`variant_BLACKPILL_F411CE.h` in the installed
 core). On the V3 those pins are the valve and the zero-cross input. The core's fault handlers and a failed
 `configASSERT` blink `LED_BUILTIN`, so the controller env sets `-DLED_BUILTIN=PB1`, a spare net (`fork/platformio.ini`).
-Whether the owner's BlackPill has an LED and a button on those pins, as WeAct's boards do, was not checked (UNVERIFIED).
+
+BlackPills differ from maker to maker. The firmware is meant to run on any of them that has an STM32F411CE and a 25 MHz
+crystal, and where a part on the BlackPill matters, the docs and the firmware assume the less favourable one ([ADR 35](../adr/0035-blackpills-are-assumed-the-less-favourable-variant.md)).
+Whether the owner's board has an LED on PC13 was not checked (UNVERIFIED), and nothing depends on it.
+
+| Part | On WeAct's boards (schematics V2.0 and V3.1; VERIFIED) | Assumed | What it means on the V3 |
+|---|---|---|---|
+| LED on PC13 | A blue LED and its resistor from 3V3 to PC13: 1 kohm on V2.0, 1.5 kohm on V3.1 | Present, of any colour, with 1 kohm or more | While PC13 floats, it can open the valve (section 4.3). Once the firmware drives the pin, the LED is lit while the valve is shut and dark while it is open, which is harmless: it sinks at most about 1.7 mA into PC13. Below about 560 ohm a red LED would draw more than the 3 mA that PC13 may sink (STM32F411 datasheet, note 2 to the pin table); such a board is not supported until its LED or resistor comes off |
+| KEY button on PA0 | To GND, through 330 ohm on V3.1 | Present | PA0 is the zero-cross input (section 5). Pressing the button holds it low, so no zero-cross edges arrive: a running pump stops with error 64 (the zero-cross watchdog, H-05 in the hazard log). Not to be pressed while the machine runs |
+| NRST and BOOT0 buttons | Present | Present | Holding NRST, or starting the STM32's ROM bootloader with BOOT0, leaves every output floating for as long as it lasts: only with the machine unplugged at the wall (section 4.3) |
+| Crystal | 25 MHz | 25 MHz | STM32duino's `blackpill_f411ce` variant, and so the build's clocks, assume it. Other crystals are not supported |
+| Chip | STM32F401CC, F401CE or F411CE | F411CE | The build targets the F411CE (512 KB flash, 128 KB RAM). An F401 board is not supported |
 
 ### 3.2 Header map
 
@@ -164,7 +175,8 @@ the setup in [mains-test-rules.md](../safety/mains-test-rules.md) (hazard log H-
 ### 4.3 The outputs at power-up and reset
 
 After a reset the processor's pins float until code sets them, and PA15, the heater's pin, comes out of reset as JTDI
-with an internal pull-up. The board holds the loads off through that time:
+with an internal pull-up. The board holds the heater, SSR2 and pump off through that time, and the valve only on a
+BlackPill without an LED on PC13:
 
 - PA15 (heater), PA8 (SSR2) and PC13 (valve) have 3.3 kohm pull-downs (R6, R7, R9), and the P-FET gates on the J9
   outputs are pulled up to 5 V, which keeps them off (L-032; nets `PA15`, `PA8`, `PC13`).
@@ -172,14 +184,41 @@ with an internal pull-up. The board holds the loads off through that time:
   below what the heater stage's NPN needs to conduct (DERIVED, hazard log H-04).
 - PA1 (pump) has no pull-down (L-032; net `PA1`). A floating input sources no current, and the MOC3021M's LED needs up to
   15 mA to fire the optotriac (MOC3021M datasheet), so the pump stays off as well (DERIVED, hazard log H-04).
-- The reasoning for PC13 assumes no LED on the BlackPill's PC13: a WeAct board's LED there runs from 3V3 through a resistor and, while the pin floats, pulls it up against the pull-down; whether the owner's board has one is open (UNVERIFIED, section 3.1). With the bootloader the pins float for microseconds only.
+- PC13 (valve), on a BlackPill with an LED from 3V3 to PC13, which the docs assume (section 3.1): the LED and its resistor
+  R pull the floating pin up against R9, to (3.3 V - Vf) x 3.3 kohm / (3.3 kohm + R), where Vf is the LED's forward
+  voltage at the fraction of a milliamp that flows. The valve stage (section 6.3) is a Darlington pair of MMBT2222A
+  behind R4. It starts to conduct at two base-emitter drops, about 1 V at room temperature and less when warm, and with
+  the pair's gain the milliamp or so that lights K1's LED takes only microamps at its input, which R4 does not stop
+  (DERIVED). A blue LED (Vf 2.4 V or more)
+  with 1 to 1.5 kohm, as on WeAct's boards, holds the pin at 0.6 to 0.7 V, below that by a few tenths of a volt. A red,
+  yellow or green LED (Vf about 1.6 V) with 1 kohm lifts it to about 1.3 V, above it: **the valve can open while PC13
+  floats** (DERIVED, not measured).
 
-The firmware drives the four outputs off on top of that. The bootloader drives them low as push-pull outputs within its
-first 34 instructions after every reset
-([firmware-update.md section 5.1](../architecture/firmware-update.md#51-the-first-instructions-outputs-off-and-the-watchdog)),
-and `setup()` in `src/controller/main.cpp` does so again from `GAGGIUINO_V3_OUTPUTS` before anything else. Read over SWD,
-the outputs were low from 2 ms after a reset (BENCH, L-168). The fail-safe drives the same list off on every fault
-([faults-and-watchdog.md section 2](../architecture/faults-and-watchdog.md#2-the-fail-safe-stop)).
+Nothing in the firmware gives PC13 to the RTC, which could otherwise drive it even through a reset (STM32F411 datasheet,
+note 3 to the pin table; a search of the sources).
+
+The firmware drives the four outputs off on top of that, as early as code can run. The bootloader drives them low as
+push-pull outputs within its first 34 instructions after every reset
+([firmware-update.md section 5.1](../architecture/firmware-update.md#51-the-first-instructions-outputs-off-and-the-watchdog)).
+Every controller image does it again in the first call of its own `Reset_Handler`, `SystemInit()`, which the build wraps
+(`__wrap_SystemInit()` in `fork/stm32/lib/runtime/src/gm_failsafe.cpp`, `-Wl,--wrap=SystemInit`): about 200 instructions
+after a reset, before `.data`, `.bss`, the constructors or the clocks, so an image flashed without the bootloader no longer
+leaves them floating until `setup()` (VERIFIED, disassembly). `setup()` in `src/controller/main.cpp` does it a third time.
+Read over SWD, the outputs were low from 2 ms after a reset (BENCH, L-168). The fail-safe drives the same list off on
+every fault ([faults-and-watchdog.md section 2](../architecture/faults-and-watchdog.md#2-the-fail-safe-stop)).
+
+So on a BlackPill with an LED on PC13, the valve may be on while PC13 floats:
+
+| When | For how long |
+|---|---|
+| After any reset, until the first instructions | Microseconds |
+| At power-up, while the chip holds itself in reset after the supply comes up | 0.5 to 3 ms (tRSTTEMPO, STM32F411 datasheet, VERIFIED) |
+| While NRST is held, a debugger holds the core in or just after reset (every flash over the ST-Link), or the ROM bootloader runs (BOOT0, DFU) | As long as it lasts |
+
+In the first two, K1 once lit conducts to the end of the mains half-cycle, so the valve gets at most about 10 ms of mains
+(8.3 ms at 60 Hz) with the pump off; whether a solenoid valve moves in that time is UNVERIFIED. The third happens only
+when flashing over a cable, which is done with the machine unplugged at the wall (AGENTS.md hard rule 1). That rule is
+the one thing a board with an LED on PC13 needs that a board without one does not.
 
 ## 5. The zero-cross detector
 
@@ -240,7 +279,8 @@ the pump whatever the firmware does (hazard log H-06).
 
 ### 6.3 The brew valve: K1
 
-PC13 drives, through R4 (10 kohm), an NPN pair (T1, T2) that lights the input LED of K1, an AQH-type AC SSR. K1 switches
+PC13 drives, through R4 (10 kohm), a Darlington pair of MMBT2222A (T1's emitter on T2's base) that lights the input LED
+of K1, an AQH-type AC SSR, from 5 V through R8 (220 ohm). R9 (3.3 kohm) pulls PC13 down (schematic, VERIFIED). K1 switches
 `AC_P` to J13 pin 1, the 3-way valve (nets `PC13`, `N$14`, `N$12`, `N$11`, `N$13`, `3WAY`; L-012). In Gaggia's design
 the valve, unpowered, closes the boiler off and vents the group head to the drip tray (UNVERIFIED for this machine,
 [modded-classic.md](modded-classic.md)). A K1 that fails short keeps the valve open (hazard log H-06).
