@@ -1,9 +1,24 @@
 #ifndef LOG_TEXT_RING_H
 #define LOG_TEXT_RING_H
 
+#include <cerrno>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
+
+// A reader's position, as /api/controller/log takes it in `since`: decimal digits only. False for anything else.
+inline bool parseLogOffset(const char *text, uint64_t &out) {
+    if (text == nullptr || text[0] < '0' || text[0] > '9')
+        return false;
+    errno = 0;
+    char *end = nullptr;
+    const unsigned long long value = strtoull(text, &end, 10);
+    if (errno == ERANGE || *end != '\0')
+        return false;
+    out = value;
+    return true;
+}
 
 // The module's copy of the controller's log (ControllerLog). Pure, so test/fork/test_remote_log runs it on the host.
 //
@@ -57,6 +72,30 @@ class LogTextRing {
         return length;
     }
 
+    // The first offset at or after `from` where a line begins: `from` itself at offset 0 or right after a '\n' that is
+    // still kept. `from` too if no line begins before the end.
+    uint64_t lineStart(uint64_t from) const {
+        if (from == 0 || (from > begin() && byteAt(from - 1) == '\n'))
+            return from;
+        for (uint64_t at = from; at < _end; ++at) {
+            if (byteAt(at) == '\n')
+                return at + 1;
+        }
+        return from;
+    }
+
+    // Exactly `length` bytes from offset `from` on, which the ring held when the reader asked (from + length <= end()). A
+    // byte overwritten since is returned as '~', so that a reply sent in pieces keeps the offsets it announced.
+    void copy(uint64_t from, char *out, size_t length) const {
+        size_t gone = 0;
+        if (from < begin())
+            gone = begin() - from < length ? static_cast<size_t>(begin() - from) : length;
+        memset(out, '~', gone);
+        uint64_t start = 0;
+        if (gone < length)
+            read(from + gone, out + gone, length - gone, start);
+    }
+
     // Where to start for the newest `cap` bytes.
     uint64_t tail(size_t cap) const {
         const uint64_t kept = _end - begin();
@@ -64,6 +103,9 @@ class LogTextRing {
     }
 
   private:
+    // Only for an offset that is kept: begin() <= at < end().
+    char byteAt(uint64_t at) const { return _cap != 0 ? _buf[at % _cap] : '\0'; }
+
     char *_buf = nullptr;
     size_t _cap = 0;
     uint64_t _end = 0;

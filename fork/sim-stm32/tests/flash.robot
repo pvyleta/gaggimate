@@ -58,7 +58,7 @@ The Bootloader Installs An Image Over J1 Into A Slot Full Of Junk
 A Write Over Unerased Flash Reads Back Wrong
     [Documentation]    On the chip a write can only clear bits and sets no error flag (no ECC on the F4), so a word written
     ...    over a programmed one reads back wrong. The test leaves programmed words where the second chunk goes; the
-    ...    bootloader's read-back catches them and it refuses the chunk (WRITE_FAILED, REASON_PROGRAM).
+    ...    bootloader's read-back catches them and it refuses the chunk (WRITE_FAILED, WriteReason::Program).
     Set Up The BlackPill
     Leave No Valid Slot
     Create Terminal Tester    sysbus.usart2    binaryMode=true
@@ -74,7 +74,7 @@ A Write Over Unerased Flash Reads Back Wrong
 Injected Faults Reach The Bootloader
     [Documentation]    The fault injection stage 5 will use: an erase that leaves a word unerased or sets an error flag, a
     ...    program that reads back wrong or sets an error flag. Each makes the bootloader refuse the chunk with the matching
-    ...    reason (REASON_ERASE 2, REASON_PROGRAM 3); with no fault left, the same chunk goes through.
+    ...    reason (WriteReason::Erase 2, WriteReason::Program 3); with no fault left, the same chunk goes through.
     Set Up The BlackPill
     Leave No Valid Slot
     Create Terminal Tester    sysbus.usart2    binaryMode=true

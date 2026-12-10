@@ -10,6 +10,7 @@
 #include <string.h>
 #include <vector>
 
+#include "../../../fork/lib/gm_j1/src/UartOtaSlots.cpp"
 #include <gm_boot_receiver_logic.h>
 #include <gm_slots_logic.cpp> // the code under test, built into this test program
 
@@ -316,7 +317,7 @@ void test_begin_refuses_to_erase_the_last_confirmed_slot() {
     md5Of(image, md5);
     const Answer begin = ask(rx, beginRequest(9000, md5));
     TEST_ASSERT_EQUAL_UINT8(ota::STATUS_BEGIN_FAILED, begin.status);
-    TEST_ASSERT_EQUAL_UINT32(ota::REASON_LAST_CONFIRMED, begin.value);
+    TEST_ASSERT_EQUAL_UINT32(ota::wire(ota::BeginReason::LastConfirmed), begin.value);
     TEST_ASSERT_FALSE(rx.transferActive());
     TEST_ASSERT_EQUAL(br::After::Reset, rx.after()); // an older module sends no ABORT: leave, and the trial starts again
     TEST_ASSERT_EQUAL_UINT8(ota::STATUS_BAD_STATE, ask(rx, dataRequest(image, 0)).status);
@@ -478,7 +479,7 @@ void test_a_build_for_the_other_slot_is_refused_before_any_erase() {
     ask(rx, beginRequest(20000, md5));
     const Answer a = ask(rx, dataRequest(image, 0));
     TEST_ASSERT_EQUAL_UINT8(ota::STATUS_WRITE_FAILED, a.status);
-    TEST_ASSERT_EQUAL_UINT32(ota::REASON_NOT_FOR_SLOT, a.value);
+    TEST_ASSERT_EQUAL_UINT32(ota::wire(ota::WriteReason::NotForSlot), a.value);
     TEST_ASSERT_TRUE(f.flash.eraseOrder.empty());
     TEST_ASSERT_FALSE(rx.transferActive());
     TEST_ASSERT_EQUAL_UINT8(ota::STATUS_BAD_STATE, ask(rx, dataRequest(image, 1024)).status);
@@ -493,7 +494,7 @@ void test_begin_refuses_an_image_that_does_not_fit() {
     uint8_t md5[16] = {};
     Answer a = ask(rx, beginRequest(imageRoom(SLOT_B) + 1, md5));
     TEST_ASSERT_EQUAL_UINT8(ota::STATUS_BEGIN_FAILED, a.status);
-    TEST_ASSERT_EQUAL_UINT32(ota::REASON_SIZE, a.value);
+    TEST_ASSERT_EQUAL_UINT32(ota::wire(ota::BeginReason::Size), a.value);
     TEST_ASSERT_EQUAL_UINT8(ota::STATUS_BEGIN_FAILED, ask(rx, beginRequest(0, md5)).status);
     TEST_ASSERT_EQUAL_UINT8(ota::STATUS_OK, ask(rx, beginRequest(imageRoom(SLOT_B), md5)).status);
     a = ask(rx, std::vector<uint8_t>{ota::CMD_BEGIN, 1, 2});
@@ -509,10 +510,10 @@ void test_end_checks_md5_image_info_slot_and_layout() {
         uint32_t reason;
     };
     const Case cases[] = {
-        {SLOT_B, LAYOUT, 0x400, true, ota::REASON_MD5},
-        {SLOT_B, LAYOUT, -1, false, ota::REASON_NO_IMAGE_INFO},
-        {SLOT_A, LAYOUT, 0x400, false, ota::REASON_WRONG_SLOT},
-        {SLOT_B, LAYOUT + 1, 0x400, false, ota::REASON_NEWER_LAYOUT},
+        {SLOT_B, LAYOUT, 0x400, true, ota::wire(ota::VerifyReason::Md5)},
+        {SLOT_B, LAYOUT, -1, false, ota::wire(ota::VerifyReason::NoImageInfo)},
+        {SLOT_A, LAYOUT, 0x400, false, ota::wire(ota::VerifyReason::WrongSlot)},
+        {SLOT_B, LAYOUT + 1, 0x400, false, ota::wire(ota::VerifyReason::NewerLayout)},
     };
     for (const Case &c : cases) {
         Fixture f;
@@ -559,7 +560,7 @@ void test_erase_and_write_failures_end_the_transfer() {
         ask(rx, beginRequest(3000, md5));
         const Answer a = ask(rx, dataRequest(image, 0));
         TEST_ASSERT_EQUAL_UINT8(ota::STATUS_WRITE_FAILED, a.status);
-        TEST_ASSERT_EQUAL_UINT32(ota::REASON_ERASE, a.value);
+        TEST_ASSERT_EQUAL_UINT32(ota::wire(ota::WriteReason::Erase), a.value);
         TEST_ASSERT_FALSE(rx.transferActive());
     }
     {
@@ -572,7 +573,7 @@ void test_erase_and_write_failures_end_the_transfer() {
         ask(rx, beginRequest(3000, md5));
         const Answer a = ask(rx, dataRequest(image, 0));
         TEST_ASSERT_EQUAL_UINT8(ota::STATUS_WRITE_FAILED, a.status);
-        TEST_ASSERT_EQUAL_UINT32(ota::REASON_PROGRAM, a.value);
+        TEST_ASSERT_EQUAL_UINT32(ota::wire(ota::WriteReason::Program), a.value);
     }
 }
 
@@ -587,7 +588,7 @@ void test_a_chunk_that_is_not_whole_words_is_refused_unless_last() {
     odd.resize(odd.size() - 1); // 1023 bytes, not the last chunk
     const Answer a = ask(rx, odd);
     TEST_ASSERT_EQUAL_UINT8(ota::STATUS_WRITE_FAILED, a.status);
-    TEST_ASSERT_EQUAL_UINT32(ota::REASON_ALIGNMENT, a.value);
+    TEST_ASSERT_EQUAL_UINT32(ota::wire(ota::WriteReason::Alignment), a.value);
 }
 
 void test_data_without_a_transfer_and_unknown_commands() {
@@ -707,33 +708,33 @@ void test_activate_refusals() {
         br::Receiver<FakeFlash> rx(flash, states, BL_VERSION);
         Answer r = ask(rx, activateRequest(SLOT_B, md5B));
         TEST_ASSERT_EQUAL_UINT8(ota::STATUS_BAD_STATE, r.status);
-        TEST_ASSERT_EQUAL_UINT32(ota::REASON_NOT_CONFIRMED, r.value);
+        TEST_ASSERT_EQUAL_UINT32(ota::wire(ota::ActivateReason::NotConfirmed), r.value);
         r = ask(rx, activateRequest(SLOT_A, md5B));
-        TEST_ASSERT_EQUAL_UINT32(ota::REASON_OTHER_MD5, r.value);
+        TEST_ASSERT_EQUAL_UINT32(ota::wire(ota::ActivateReason::OtherMd5), r.value);
         r = ask(rx, std::vector<uint8_t>{ota::CMD_ACTIVATE, 0});
         TEST_ASSERT_EQUAL_UINT8(ota::STATUS_MALFORMED, r.status);
         r = ask(rx, activateRequest(2, md5A));
         TEST_ASSERT_EQUAL_UINT8(ota::STATUS_MALFORMED, r.status);
         TEST_ASSERT_EQUAL(br::After::Stay, rx.after());
         // B runs on trial and A holds the only confirmed image, so no transfer into A starts.
-        TEST_ASSERT_EQUAL_UINT32(ota::REASON_LAST_CONFIRMED, ask(rx, beginRequest(100, md5A)).value);
+        TEST_ASSERT_EQUAL_UINT32(ota::wire(ota::BeginReason::LastConfirmed), ask(rx, beginRequest(100, md5A)).value);
     }
     {
         SlotState bothConfirmed[SLOT_COUNT] = {states[SLOT_A], states[SLOT_B]};
         bothConfirmed[SLOT_B].confirmed = true;
         br::Receiver<FakeFlash> rx(flash, bothConfirmed, BL_VERSION);
         TEST_ASSERT_EQUAL_UINT8(ota::STATUS_OK, ask(rx, beginRequest(100, md5A)).status); // a transfer is under way
-        TEST_ASSERT_EQUAL_UINT32(ota::REASON_TRANSFER_RUNNING, ask(rx, activateRequest(SLOT_A, md5A)).value);
+        TEST_ASSERT_EQUAL_UINT32(ota::wire(ota::ActivateReason::TransferRunning), ask(rx, activateRequest(SLOT_A, md5A)).value);
     }
     {
         SlotState rejected[SLOT_COUNT] = {states[SLOT_A], states[SLOT_B]};
         rejected[SLOT_B].confirmed = true;
         rejected[SLOT_B].rejected = true;
         br::Receiver<FakeFlash> rx(flash, rejected, BL_VERSION);
-        TEST_ASSERT_EQUAL_UINT32(ota::REASON_REJECTED, ask(rx, activateRequest(SLOT_B, md5B)).value);
+        TEST_ASSERT_EQUAL_UINT32(ota::wire(ota::ActivateReason::Rejected), ask(rx, activateRequest(SLOT_B, md5B)).value);
         SlotState invalid[SLOT_COUNT] = {states[SLOT_A], SlotState{}};
         br::Receiver<FakeFlash> rx2(flash, invalid, BL_VERSION);
-        TEST_ASSERT_EQUAL_UINT32(ota::REASON_NOT_VALID, ask(rx2, activateRequest(SLOT_B, md5B)).value);
+        TEST_ASSERT_EQUAL_UINT32(ota::wire(ota::ActivateReason::NotValid), ask(rx2, activateRequest(SLOT_B, md5B)).value);
     }
     {
         uint32_t *words = reinterpret_cast<uint32_t *>(at(SLOT_BASE[SLOT_A]));
@@ -743,7 +744,7 @@ void test_activate_refusals() {
         }
         SlotState full[SLOT_COUNT] = {slotState(words, true), states[SLOT_B]};
         br::Receiver<FakeFlash> rx(flash, full, BL_VERSION);
-        TEST_ASSERT_EQUAL_UINT32(ota::REASON_NO_ACTIVATION_LEFT, ask(rx, activateRequest(SLOT_A, md5A)).value);
+        TEST_ASSERT_EQUAL_UINT32(ota::wire(ota::ActivateReason::NoActivationLeft), ask(rx, activateRequest(SLOT_A, md5A)).value);
     }
 }
 
@@ -820,7 +821,7 @@ void test_follow_up_abort_ends_the_wait_after_a_refused_activate() {
     TEST_ASSERT_EQUAL_UINT8(SLOT_A, rx.freeSlot());
     uint8_t md5[16];
     md5Of(a, md5);
-    TEST_ASSERT_EQUAL_UINT32(ota::REASON_NO_ACTIVATION_LEFT, ask(rx, activateRequest(SLOT_A, md5)).value);
+    TEST_ASSERT_EQUAL_UINT32(ota::wire(ota::ActivateReason::NoActivationLeft), ask(rx, activateRequest(SLOT_A, md5)).value);
     TEST_ASSERT_EQUAL(br::After::Stay, rx.after()); // each request, INFO included, restarts the 30 s give-up
     TEST_ASSERT_EQUAL(ota::FollowUpStep::Abort, followUpStepFor(rx, false));
     TEST_ASSERT_EQUAL(br::After::Stay, rx.after()); // INFO alone never ends the wait
@@ -936,7 +937,7 @@ void test_fallback_transfer_renews_a_spent_slot() {
     ota::SpentSlot spent;
     TEST_ASSERT_EQUAL(ota::ActivateStep::Activate, ota::activateStep(before, plan.slot, spent));
     std::vector<uint8_t> request = activateRequest(SLOT_A, bundle[SLOT_A]);
-    TEST_ASSERT_EQUAL_UINT32(ota::REASON_NO_ACTIVATION_LEFT, ask(rx, request).value);
+    TEST_ASSERT_EQUAL_UINT32(ota::wire(ota::ActivateReason::NoActivationLeft), ask(rx, request).value);
     TEST_ASSERT_EQUAL(ota::Refusal::NoActivationLeft, ota::refusalOf(g_out, ota::WHO_BOOTLOADER));
     TEST_ASSERT_EQUAL(br::After::Stay, rx.after()); // it still waits, so the BEGIN needs no reset
     spent = ota::spentSlot(before, plan.slot);
@@ -978,11 +979,11 @@ void test_fallback_never_sends_into_the_only_confirmed_build() {
     md5Of(a, md5A);
     const ota::InfoAnswer before = infoFrom(rx);
     TEST_ASSERT_EQUAL_UINT8(SLOT_A, before.free);
-    TEST_ASSERT_EQUAL_UINT32(ota::REASON_NO_ACTIVATION_LEFT, ask(rx, activateRequest(SLOT_A, md5A)).value);
+    TEST_ASSERT_EQUAL_UINT32(ota::wire(ota::ActivateReason::NoActivationLeft), ask(rx, activateRequest(SLOT_A, md5A)).value);
     TEST_ASSERT_EQUAL(ota::ActivateStep::Wait, ota::activateStep(before, SLOT_A, ota::spentSlot(before, SLOT_A)));
     const Answer begin = ask(rx, beginRequest(static_cast<uint32_t>(a.size()), md5A));
     TEST_ASSERT_EQUAL_UINT8(ota::STATUS_BEGIN_FAILED, begin.status);
-    TEST_ASSERT_EQUAL_UINT32(ota::REASON_LAST_CONFIRMED, begin.value);
+    TEST_ASSERT_EQUAL_UINT32(ota::wire(ota::BeginReason::LastConfirmed), begin.value);
     TEST_ASSERT_TRUE(flash.eraseOrder.empty());
 }
 
@@ -1055,7 +1056,7 @@ void test_follow_up_after_a_refused_switch_back_starts_the_trial() {
     TEST_ASSERT_EQUAL_UINT8(SLOT_B, ota::followUpSlot(plan));
     uint8_t md5A[16];
     md5Of(a, md5A);
-    TEST_ASSERT_EQUAL_UINT32(ota::REASON_NO_ACTIVATION_LEFT, ask(rx, activateRequest(SLOT_A, md5A)).value);
+    TEST_ASSERT_EQUAL_UINT32(ota::wire(ota::ActivateReason::NoActivationLeft), ask(rx, activateRequest(SLOT_A, md5A)).value);
     TEST_ASSERT_EQUAL(br::After::Stay, rx.after()); // left alone, it waits 30 s with the machine stopped
     TEST_ASSERT_EQUAL(ota::FollowUpStep::Abort, followUpStepFor(rx, false));
     TEST_ASSERT_EQUAL_UINT8(ota::STATUS_OK, ask(rx, ABORT_REQUEST).status);

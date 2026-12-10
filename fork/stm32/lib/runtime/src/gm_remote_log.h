@@ -1,6 +1,6 @@
 #pragma once
 // STM32 port: the controller's log and serial console over J1, for the module to serve on Wi-Fi. Built with -DGM_REMOTE_LOG;
-// defined in gm_remote_log.cpp. Wire format: lib/NanoPbComm/src/uart/UartLog.h. Design:
+// defined in gm_remote_log.cpp. Wire format: fork/lib/gm_j1/src/UartLog.h. Design:
 // remote-log.md 2.1.
 //
 // For C++ translation units of env:controller-stm32-blackpill.

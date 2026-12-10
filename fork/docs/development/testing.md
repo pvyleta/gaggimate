@@ -186,8 +186,9 @@ bash fork/scripts/sim.sh stm32 test fork/sim-stm32/tests/flash.robot   # one fil
 
 To watch the controller rather than test it, `stm32 run` boots both images and prints the controller log:
 `stm32 run --for 30` for 30 s of virtual time, `--heat 93` with the module stand-in heating the boiler to 93 C,
-`--j1 PORT` with J1 on a TCP socket, `--monitor PORT` with Renode's monitor on a telnet port. One BlackPill simulator runs
-at a time; it does not conflict with the display simulator.
+`--monitor PORT` with Renode's monitor on a telnet port. One `stm32 run` runs at a time; it does not conflict with the
+display simulator. `stm32 status` lists every Renode that runs, test runs included. Both commands first load the set-up in
+Renode once and stop with its message if it does not load (a C# model that does not compile, say).
 
 The tests count their timeouts in virtual time, so their results do not depend on the PC's load; only their speed does.
 
@@ -246,10 +247,9 @@ A simulator run is enough for a change to the display firmware's logic or the we
 it as "sim-tested". The machine is still needed for:
 
 - anything running on the BlackPill, beyond what its simulator shows;
-- the J1 link and its timing: the display simulator's mock sits above the transport, and the BlackPill simulator's
-  stand-in is not the module's code;
-- the fork's features the display simulator does not build: the remote log (`GM_REMOTE_LOG`) and the controller update
-  through the module;
+- the J1 link and its timing: the display simulator runs the real transport only against its own stand-in controller
+  (`sim/comms/SimJ1.h`), for the remote log and the controller update, and the BlackPill simulator's stand-in is not the
+  module's code;
 - pins and drivers (`src/display/drivers/`);
 - Wi-Fi, mDNS, MQTT, HomeKit, BLE scales and OTA;
 - real temperatures and pressures: neither the mock nor the plant is calibrated.

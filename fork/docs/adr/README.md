@@ -69,11 +69,12 @@ what they decided, and `git show ba6627a^:LEDGER.md` has their rows. Numbers fro
 | [25](0025-ci-runs-the-blackpill-sim-robot.md) | CI runs the BlackPill sim's Robot tests | Accepted | 2026-12-09 | D-T87-1 |
 | [26](0026-the-heater-rise-check-is-off.md) | The heater-rise check is off and shelved | Accepted | 2026-12-09 | D-T95-1 |
 | [27](0027-work-is-tracked-in-github-issues.md) | Work is tracked in GitHub Issues | Accepted | 2026-12-09 | |
-| [28](0028-the-fork-own-files-live-under-fork.md) | The fork's own files live under fork/ | Accepted | 2026-12-09 | |
+| [28](0028-the-fork-own-files-live-under-fork.md) | The fork's own files live under fork/ | Accepted; amended by ADR 35 | 2026-12-09 | |
 | [29](0029-docs-with-standard-names.md) | Docs with standard names; the ledger split up | Accepted | 2026-12-10 | |
 | [30](0030-remove-the-boot-time-hardware-check.md) | The boot-time hardware check goes (to be done in #238) | Accepted | 2026-12-10 | |
 | [31](0031-no-usb-cable-between-the-boards-for-the-log.md) | No USB cable between the boards for the controller's log | Rejected | 2026-12-07 | |
 | [32](0032-no-per-edge-timer-for-the-pump-gate.md) | No per-edge hardware timer for the pump's gate | Rejected | 2026-12-09 | |
 | [33](0033-pressure-at-idle-is-left-as-it-is.md) | Pressure at idle is left as it is | Accepted | 2026-12-10 | |
 | [34](0034-the-claude-review-runs-on-opus-and-is-terse.md) | The Claude review runs on Opus and is terse | Accepted | 2026-12-10 | |
-| [35](0035-blackpills-are-assumed-the-less-favourable-variant.md) | BlackPills are assumed to be the less favourable variant | Accepted | 2026-12-10 | |
+| [35](0035-generic-display-hooks-need-no-build-flag.md) | Generic hooks in upstream's display files need no build flag | Accepted | 2026-12-10 | |
+| [36](0036-blackpills-are-assumed-the-less-favourable-variant.md) | BlackPills are assumed to be the less favourable variant | Accepted | 2026-12-10 | |

@@ -53,7 +53,7 @@ GAINS = (58.397, 1.027, 249.055, 0.0)
 
 HEARS_PEER = 0x01
 CHANNEL_PROTOCOL = 0
-# The controller's log (lib/NanoPbComm/src/uart/UartLog.h): SUBSCRIBE [0x01] to the controller, TEXT [0x02][seq u16]
+# The controller's log (fork/lib/gm_j1/src/UartLog.h): SUBSCRIBE [0x01] to the controller, TEXT [0x02][seq u16]
 # [lost u32][whole lines] back.
 CHANNEL_LOG = 2
 LOG_SUBSCRIBE = 0x01

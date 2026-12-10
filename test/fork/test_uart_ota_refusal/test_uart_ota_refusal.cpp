@@ -1,5 +1,5 @@
 // Unit tests: what the STM32 build without a bootloader answers to a firmware update request from the display over the UART
-// link (lib/NanoPbComm/src/uart/UartOtaRefusal.h). The expected bytes are what the full UartOtaReceiver sent when its Update
+// link (fork/lib/gm_j1/src/UartOtaRefusal.h). The expected bytes are what the full UartOtaReceiver sent when its Update
 // stand-in failed every begin(), so the display side (UartOtaSender) sees the same status and value and ends the update cleanly.
 // Host-side, no FreeRTOS or Arduino runtime: pio test -e native -f fork/test_uart_ota_refusal.
 
@@ -8,7 +8,7 @@
 #include <initializer_list>
 #include <string.h>
 
-#include "../../../lib/NanoPbComm/src/uart/UartOtaRefusal.h"
+#include "../../../fork/lib/gm_j1/src/UartOtaRefusal.h"
 
 using namespace gm_uart_ota;
 

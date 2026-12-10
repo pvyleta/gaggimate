@@ -47,6 +47,7 @@ class Controller {
     void loopControl();
 
     void setMode(int newMode);
+    void setAutomaticMode(int newMode); // a mode not asked for by a person; a plugin may hold it back
     void setTargetTemp(float temperature);
     void setPressureScale();
     void setScaleFactors();
@@ -193,10 +194,6 @@ class Controller {
     SystemInfo getSystemInfo() const { return systemInfo; }
 
     GaggiMateClient *getClientController() { return &comms; }
-#ifdef GM_CONTROLLER_SLOTS
-    // ControllerSlots (the controller update at start) raises ota:update:start and ota:update:end through it, as upstream's.
-    PluginManager *getPluginManager() { return pluginManager; }
-#endif
 
   private:
     // Initialization methods

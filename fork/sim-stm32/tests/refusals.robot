@@ -1,7 +1,7 @@
 *** Comments ***
 T-76 (firmware-update.md 8.2 and 8.5): what the module does after the controller refuses an update now rests on two things
 the real firmware does, checked here with j1.py in the module's place. The module's own code (busyRetryDelayMs() and
-activateStep() in lib/NanoPbComm/src/uart/UartOtaSlots.h, ControllerSlots.cpp) is covered by the host tests
+activateStep() in fork/lib/gm_j1/src/UartOtaSlots.h, ControllerSlots.cpp) is covered by the host tests
 (test_uart_ota_slots, test_boot_receiver).
 1. A controller that refuses BEGIN as busy, because the module before kept it heating and the new one sends nothing (a
    protocol mismatch), is idle after its link-loss stop, and the module's tries 5, 15 and 35 s after the first refusal
@@ -25,7 +25,7 @@ ${H_ACTIVATIONS}    0x40C0
 A Busy Refusal Is Taken After The Link-Loss Stop
     [Documentation]    The stand-in brings the heater on, then stops pinging and sending commands, as a module with
     ...    another protocol version does. BEGIN at the module's pace (busyRetryDelayMs(): the first try, then 5, 15 and
-    ...    35 s after it): the first three are refused as busy (BAD_STATE, REASON_BUSY) while the heater runs. The
+    ...    35 s after it): the first three are refused as busy (BAD_STATE, BusyReason::Busy) while the heater runs. The
     ...    link-loss stop turns everything off, and the next BEGIN sends the application into the bootloader, which answers
     ...    the module's retransmit.
     Set Up The BlackPill
@@ -64,7 +64,7 @@ A Busy Refusal Is Taken After The Link-Loss Stop
 A Spent Slot's Refusal Leaves The Bootloader Waiting For The Transfer
     [Documentation]    Slot A holds the image, confirmed (as slot.bin is written), with all 8 activation pairs used, as after
     ...    the module went back to this build eight times. In the update mode, ACTIVATE of slot A is refused with
-    ...    REASON_NO_ACTIVATION_LEFT (6). The bootloader still waits (it answers INFO as the bootloader, free slot B) and
+    ...    ActivateReason::NoActivationLeft (6). The bootloader still waits (it answers INFO as the bootloader, free slot B) and
     ...    takes a BEGIN at once, without a reset in between.
     Set Up The BlackPill
     FOR    ${pair}    IN RANGE    8

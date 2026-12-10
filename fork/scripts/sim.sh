@@ -43,9 +43,9 @@
 #   fork/scripts/sim.sh stm32 setup           one-time: Renode 1.17.1 (Linux portable, checksum-pinned) in ~/.local/opt and a
 #                                        Python venv for its Robot tests (safe to run again; run and test do it too)
 #   fork/scripts/sim.sh stm32 build           build env:stm32-bootloader and env:controller-stm32-blackpill-a
-#   fork/scripts/sim.sh stm32 run [--for SECONDS] [--j1 PORT | --heat SETPOINT] [--monitor PORT] [--no-build]
+#   fork/scripts/sim.sh stm32 run [--for SECONDS] [--heat SETPOINT] [--monitor PORT] [--no-build]
 #                                        build, then boot both images and print the controller log; runs until stopped,
-#                                        or for SECONDS of virtual time. --j1: J1 on a TCP socket. --heat: a stand-in
+#                                        or for SECONDS of virtual time. --heat: a stand-in
 #                                        for the module on J1 that makes the controller heat the simulated boiler to
 #                                        SETPOINT C. --monitor: Renode's monitor on a telnet port. Run folders:
 #                                        ~/.cache/gm-sim/<checkout>/stm32-runs/
@@ -61,8 +61,8 @@
 #                                        every GM_STM32_HEARTBEAT seconds (default 60): the Robot files running, their CPU
 #                                        time and the newest output. With GM_STM32_TEST_LIMIT=SECONDS it stops the tests
 #                                        after that long, names the files still running and exits 124 (T-97)
-#   fork/scripts/sim.sh stm32 status          show whether a BlackPill sim runs, and from which checkout
-#   fork/scripts/sim.sh stm32 stop            stop it, whichever checkout started it
+#   fork/scripts/sim.sh stm32 status          list every Renode that runs, a stm32 run's or a stm32 test's, with its folder
+#   fork/scripts/sim.sh stm32 stop            stop the stm32 run, whichever checkout started it (a test run is left alone)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)" # physical, as /proc reports a process's directory
@@ -90,9 +90,15 @@ if ! in_wsl && [[ "$(uname -s)" != Linux ]]; then
     *) die "run this from Git Bash, PowerShell (bash fork/scripts/sim.sh), an Ubuntu terminal or on Linux" ;;
     esac
     command -v wsl.exe >/dev/null || die "WSL is not installed (PowerShell as administrator: wsl --install)"
-    win_root="$(cd "$ROOT" && pwd -W)"  # C:/Users/...
-    drive="$(printf %s "${win_root:0:1}" | tr '[:upper:]' '[:lower:]')"
-    wsl_script="/mnt/$drive${win_root:2}/fork/scripts/sim.sh"
+    # A Windows path (C:/... or Git Bash's /c/...) as WSL sees it: /mnt/c/...
+    to_wsl() {
+        local p
+        p="$(cygpath -am "$1")"
+        printf '/mnt/%s%s' "$(printf %s "${p:0:1}" | tr '[:upper:]' '[:lower:]')" "${p:2}"
+    }
+    wsl_script="$(to_wsl "$ROOT")/fork/scripts/sim.sh"
+    # shot's FILE, which WSL could not find as Git Bash or Windows writes it (T-63).
+    if [[ "${1:-}" == shot && -n "${2:-}" ]]; then set -- shot "$(to_wsl "$2")" "${@:3}"; fi
     distro=()
     [[ -n "${GM_SIM_DISTRO:-}" ]] && distro=(-d "$GM_SIM_DISTRO")
     # WSL hands on only the variables that WSLENV names, so a build time the caller pinned would not reach do_build.
@@ -144,6 +150,8 @@ STM32_ENVS=(stm32-bootloader controller-stm32-blackpill-a)
 # normal image the other tests boot. Fault 3 ten seconds after boot; each test writes the kind it wants into the image's RAM.
 STM32_FAULTTEST_DIR="$ROOT/.pio/build-faulttest"
 STM32_FAULTTEST_FLAGS="-DGM_STM32_TEST_FAULT=3 -DGM_STM32_TEST_FAULT_DELAY_MS=10000"
+# Every Renode, and the one a stm32 run starts. renode-test starts its own with other arguments.
+RENODE_PATTERN="^$RENODE_DIR/renode( |$)"
 STM32_PATTERN="^$RENODE_DIR/renode --disable-gui .*/gm-sim/[^ ]*/stm32-runs/"
 
 running_pids() { pgrep -f "$SIM_PATTERN" || true; }
@@ -292,10 +300,13 @@ ensure_test_packages() {
     "$VENV/bin/pip" install -q "${TEST_PACKAGES[@]}"
 }
 
-# Looks at the copy where there is one: it keeps the checkout's modification times and is faster to search.
+# Looks at the copy where there is one: it keeps the checkout's modification times and is faster to search. The
+# placeholder that fork/scripts/dev/prepare_checkout.py writes in a new checkout (scripts/embed_webui.py --stub) holds no
+# assets, so it counts as stale too, or the simulator would serve no page (#226).
 webui_stale() {
-    local bin="$SRC/src/display/webassets/web_ui.bin"
-    [[ -f "$bin" ]] || return 0
+    local bin="$SRC/src/display/webassets/web_ui.bin" manifest="$SRC/src/display/webassets/web_ui_manifest.h"
+    [[ -f "$bin" && -f "$manifest" ]] || return 0
+    ! grep -q 'WEB_ASSETS_COUNT = 0u;' "$manifest" || return 0
     [[ -n "$(find "$SRC/web" -path "$SRC/web/node_modules" -prune -o -path "$SRC/web/dist" -prune -o \
         -type f -newer "$bin" -print -quit)" ]]
 }
@@ -443,6 +454,7 @@ do_shot() {
     local out="${1:-}" ms="${2:-4000}"
     [[ -n "$out" ]] || die "usage: fork/scripts/sim.sh shot FILE.png [MS]"
     [[ "$ms" =~ ^[0-9]+$ ]] || die "MS must be a number of milliseconds"
+    [[ -d "$(dirname "$out")" ]] || die "no folder $(dirname "$out") to save $out in"
     require_no_own_sim
     do_build
     take_sim "$WAIT_DEFAULT"
@@ -454,12 +466,11 @@ do_shot() {
     trap '' TERM     # a stop that saw this shot a moment ago must not cut off the saving
     exec 9>/dev/null # the next one's turn; stop now leaves this shot to save its picture
     rm -f "$log"
-    case "$out" in
-    *.bmp) mv "$bmp" "$out" ;;
-    *) python3 -c 'import sys; from PIL import Image; Image.open(sys.argv[1]).save(sys.argv[2])' "$bmp" "$out" &&
-        rm -f "$bmp" ;;
-    esac
-    say "screenshot saved: $out"
+    # PIL writes the format the name asks for, .bmp included.
+    python3 -c 'import sys; from PIL import Image; Image.open(sys.argv[1]).save(sys.argv[2])' "$bmp" "$out" ||
+        die "could not save $out; the picture is still in $bmp"
+    rm -f "$bmp"
+    say "screenshot saved: $(shown_path "$(realpath "$out")")"
 }
 
 # Git for this checkout. Linux git cannot read a worktree made by Windows git, so a checkout on the Windows disk asks
@@ -614,10 +625,17 @@ do_reset() {
 # --- BlackPill sim (Renode) -------------------------------------------------------------------------------------------
 stm32_pids() { pgrep -f "$STM32_PATTERN" || true; }
 
+# One line for each Renode: a stm32 run's names its run folder; renode-test's runs from its Python, whose folder is the
+# test run's results folder. $1: the pattern to list (default: every Renode).
 describe_stm32() {
-    local pid
-    for pid in $(stm32_pids); do
-        echo "pid $pid, run folder $(tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null | grep -o '/[^ ]*/stm32-runs/[^ /]*' || echo '?')"
+    local pid folder
+    for pid in $(pgrep -f "${1:-$RENODE_PATTERN}" || true); do
+        if folder="$(tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null | grep -o '/[^ ]*/stm32-runs/[^ /]*')"; then
+            echo "pid $pid, stm32 run, run folder $folder"
+        else
+            folder="$(checkout_of "$(ps -o ppid= -p "$pid" | tr -d ' ')")"
+            echo "pid $pid, stm32 test, results folder $folder"
+        fi
     done
 }
 
@@ -706,7 +724,7 @@ do_stm32_run() {
     while [[ $# -gt 0 ]]; do
         case "$1" in
         --no-build) build="" && shift ;;
-        --for | --j1 | --heat | --monitor)
+        --for | --heat | --monitor)
             [[ $# -ge 2 ]] || die "$1 needs a value"
             args+=("$1" "$2") && shift 2
             ;;
@@ -714,7 +732,8 @@ do_stm32_run() {
         esac
     done
     [[ -z "$(stm32_pids)" ]] ||
-        die "a BlackPill sim is already running ($(describe_stm32 | head -1)); stop it first: fork/scripts/sim.sh stm32 stop"
+        die "a BlackPill sim is already running ($(describe_stm32 "$STM32_PATTERN" | head -1)); stop it first: fork/scripts/sim.sh stm32 stop"
+    note_other_renodes
     [[ -x "$RENODE_DIR/renode" && -x "$RENODE_VENV/bin/robot" ]] || do_stm32_setup
     [[ -n "$build" ]] && do_stm32_build
     out="$WORKSPACE/stm32-runs/$(date +%Y%m%d-%H%M%S)"
@@ -758,6 +777,7 @@ do_stm32_test() {
         die "--shard picks the files itself: name no Robot file with it"
     fi
     [[ -x "$RENODE_DIR/renode" && -x "$RENODE_VENV/bin/robot" ]] || do_stm32_setup
+    note_other_renodes
     if [[ -n "$build" ]]; then
         say "$(date +%T) building the BlackPill images"
         do_stm32_build
@@ -765,7 +785,9 @@ do_stm32_test() {
         say "$(date +%T) build done"
     fi
     out="$WORKSPACE/stm32-tests/$(date +%Y%m%d-%H%M%S)"
-    mkdir -p "$out"
+    # logs/ up front: Renode's test set-up creates it at every test, and two Robot files that start at once under --jobs
+    # race to create it, which fails one of them with FileExistsError before it runs a step (#245).
+    mkdir -p "$out/logs"
     ln -sfn "$out" "$WORKSPACE/stm32-tests/latest"
     # The tests include the same machine set-up (images, models, log hooks) that stm32 run uses.
     env RENODE="$RENODE_DIR/renode" OUT="$out" bash "$ROOT/fork/sim-stm32/run.sh" --setup-only >/dev/null
@@ -821,12 +843,19 @@ stm32_test_progress() {
     say "$(date +%T) $2 s: running (CPU time, file): ${running:-none}; newest output ${newest#* } ${age} s ago"
 }
 
+# Other Renodes do not change a result, which counts virtual time, but they slow this one down.
+note_other_renodes() {
+    local line
+    while read -r line; do say "note: another Renode runs, which slows this one: $line"; done < <(describe_stm32)
+}
+
 do_stm32_status() {
-    if [[ -n "$(stm32_pids)" ]]; then
-        say "BlackPill sim running: $(describe_stm32)"
-    else
-        say "BlackPill sim not running"
-    fi
+    local line found=""
+    while read -r line; do
+        say "Renode running: $line"
+        found=1
+    done < <(describe_stm32)
+    [[ -n "$found" ]] || say "BlackPill sim not running"
 }
 
 do_stm32_stop() {

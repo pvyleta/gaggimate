@@ -16,7 +16,7 @@ args=(check -e controller-stm32-blackpill -f '-<*>')
 count=0
 while IFS= read -r file; do
     case "$file" in
-    "" | test/* | sim/* | src/display/*) continue ;; # host tests and display code are not part of the controller
+    "" | test/* | sim/* | src/display/* | fork/display/* | fork/lib/gm_update/*) continue ;; # host tests and display code
     esac
     args+=(-f "+<$file>")
     count=$((count + 1))

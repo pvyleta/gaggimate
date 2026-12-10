@@ -1,0 +1,5 @@
+{
+    "name": "gm_update",
+    "version": "1.0.0",
+    "description": "The fork's update rules: which release tags may be installed, and the one-writer claim."
+}

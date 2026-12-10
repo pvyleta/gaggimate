@@ -42,17 +42,21 @@ bash fork/scripts/sim.sh stm32 test fork/sim-stm32/tests/flash.robot   # one sui
 - Each run writes a folder under `~/.cache/gm-sim/<checkout>/stm32-runs/` (`latest` links to the newest one; the script
   prints the path as Windows sees it): `controller-log.txt` (every `gm_log` line and the hook marks, stamped with virtual
   time), `renode.log`, `renode-console.txt`, and the generated `setup.resc` and `run.resc`.
+- Before Renode starts the machine, `run.sh` loads `setup.resc` once in a Renode of its own (`check.resc`, output in
+  `check.txt`) and stops with Renode's message if it does not load, such as a C# model that does not compile. Without
+  that check such an error left Renode waiting, without a word, until the time limit (T-64).
 - The controller log also gets the plant's lines (each output change, and every 5 s the boiler, the heater's share, the
   pressure, the pump's duty, the valve and the zero-cross rate) and, with `--heat`, the stand-in's (link up and down, what
   it sent, the controller's errors, and every 5 s what the controller reports over J1).
 - `--heat SETPOINT` (whole degrees C) starts the module stand-in on J1 with that boiler setpoint. Without it nothing pings
-  the controller, which stops its outputs after 20 s (the link-loss stop). `--j1 PORT` instead puts J1 (USART2) on a TCP
-  server socket; `j1_probe.py PORT SECONDS` counts the frames that arrive. The two cannot be combined.
+  the controller, which stops its outputs after 20 s (the link-loss stop).
 - `--monitor PORT` opens Renode's monitor on a telnet port (prompt `(blackpill)`). The models' names there:
   `gpioPortA.plant`, `gpioPortA.max31855` and `i2c1.ads1015` (below).
 - `run.sh` downloads Renode's STM32F40x register descriptions (SVD) once, checks them against a pinned SHA-256 and keeps
   them in `~/.cache/gm-sim/`; the stock platform file fetched them at every load, with no time limit.
-- One BlackPill sim runs at a time (`stm32 status`); it does not conflict with `display-sim`.
+- One `stm32 run` runs at a time; it does not conflict with `display-sim`. `stm32 status` lists every Renode, a run's
+  or a test run's, with its folder; `stm32 run` and `stm32 test` name the others they find, which slow them down but do
+  not change their results. `stm32 stop` stops only the run.
 
 ## The tests
 
@@ -106,7 +110,7 @@ same images back to back: 383 s for the default run against 509 s for master's t
 | `clocks.robot` (G4) | 16 MHz out of reset, 96 MHz in the application, 25 MHz in the update mode, which gives up after 30.0 s of virtual time and resets with SFTRSTF. |
 | `plant.robot` (4c) | The controller counts 100 zero-crosses a second on PA0 and divides down to 50 Hz. With the stand-in sending the display's default gains and a 93 C setpoint, the heater runs at full power far below the setpoint, the boiler rises 1.0 to 2.0 C/s, and the controller's own reports over J1 follow the plant 0.75 to 1.75 s behind (its filter's lag). With the heater on, the valve open and the pump at half power, the stand-in stops pinging: the outputs stay on for 20 s, then go off together with the link-loss stop and stay off, and the controller reports error 5 once the link is back. |
 | `boiler_hold.robot` (4c, slow) | With the same stand-in, a cold boiler heats at full power, reaches the setpoint in about a minute, overshoots by under 3 C and stays within 1 C under and 3 C over for the next minute, the heater cycling at part power; the controller's reports follow the plant. About 140 s of virtual time. |
-| `refusals.robot` (T-76) | What the module's answers to a refused update rest on, with `j1.py` in the module's place and `module.py` heating: a controller that heats with no pings refuses `BEGIN` as busy at the module's first three tries and takes the fourth, 35 s after the first refusal, once its link-loss stop has turned everything off; after a `REASON_NO_ACTIVATION_LEFT` refusal (slot A's 8 activation pairs filled) the bootloader still waits and takes a `BEGIN` at once. |
+| `refusals.robot` (T-76) | What the module's answers to a refused update rest on, with `j1.py` in the module's place and `module.py` heating: a controller that heats with no pings refuses `BEGIN` as busy at the module's first three tries and takes the fourth, 35 s after the first refusal, once its link-loss stop has turned everything off; after an `ActivateReason::NoActivationLeft` refusal (slot A's 8 activation pairs filled) the bootloader still waits and takes a `BEGIN` at once. |
 | `followup.robot` (T-37) | The module's follow-up after a refused ACTIVATE, with `j1.py` in the module's place: INFO every second keeps the update mode past 30 s, and the ABORT the follow-up now sends ends it at once and slot A starts (`followup_info.robot`); one INFO and then silence ends it 30 s after that INFO; with no valid slot an ABORT only resets into the same wait. |
 | `safety.robot`, `runaway.robot` (4d) | Each test switches the heater, the valve and the pump on through the stand-in, breaks something and checks from the plant's lines when the outputs go off. In `runaway.robot`: the thermocouple reads open circuit: the heater goes off 2.25 s after the first failed read (the 10th failure in a row), the thermal-runaway stop 0.25 s later turns off the valve and the pump, and the module hears error 4. The heater relay welds shut with the boiler at 160 C: the runaway stop comes at the first reading over 170 C (170.02 C), and the boiler goes on heating. Both stops hold with the cause gone and the module sending its whole state again. In `safety.robot`: a null-pointer read in the test-fault image: every output off at the same instant in the log as the MemManage handler, the watchdog's reset 2.0 s later, nothing on through the next boot. The loop task stalls: the outputs stay on until the task watchdog stops the controller at 12.2 s of uptime, the watchdog resets the chip 1.9 s later, and the next boot sends the module `reset=iwdg,pin` and `stop=task-stall ... task=loop` over J1. |
 | `pressure.robot` (T-72) | With the valve open and a 9 bar pressure target (`module_pressure 9`), the ADS1015 model hangs (`Answering false`): the controller recovers the bus within 0.5 s (here 29 ms: three 10 ms conversion timeouts), its pump's last pulse comes under 0.2 s after the hang, and 1.0 to 1.4 s after it the controller turns the outputs off and the stand-in receives error 66. When the chip answers again the samples come back at once and error 0 follows 1.0 to 1.3 s later. In Standby the same hang is recovered and the controller reports 0.00 bar, with no error. |
@@ -171,7 +175,7 @@ The module stand-in, `tests/module.py` (IronPython, `include @fork/sim-stm32/tes
 on Renode's clock: the keepalive handshake, frame ids and ACKs with one frame in flight, a ping every 2 s, the gains and
 outputs' state at link up and again as the module re-sends them. It is built from `lib/NanoPbComm` (`UartFraming.h`,
 `UartTransport.cpp`, `Endpoint.cpp`, `proto/gaggimate.proto`), the display's `Controller.cpp` and, for the controller's
-log, `uart/UartLog.h` and the display's `ControllerLog.cpp`. Stage 5, shelved (T-75 (#167)), would put the module's own
+log, `UartLog.h` and the display's `ControllerLog.cpp`. Stage 5, shelved (T-75 (#167)), would put the module's own
 code in its place.
 
 ```
@@ -186,10 +190,6 @@ module_log 1        subscribe to the controller's log over J1, as the module doe
 module_status       print what it knows
 ```
 
-Start the stand-in only on a run without `--j1`: a program on the J1 socket would feed the same USART2, and the
-controller cannot tell the two senders apart. `run.sh` refuses `--j1` with `--heat`; `module_start` from the monitor does
-not check.
-
 ## Files
 
 | File | What it is |
@@ -199,27 +199,11 @@ not check.
 | `gaggiuino_v3_plant.repl` | The plant wired to the zero-cross input, the four outputs and the two sensor models. |
 | `models/` | The C# models (above) and the MIT licence of the Renode code they build on. |
 | `gaggimate_blackpill.resc` | Machine set-up: the platform, the SVD, flash erased to 0xFF, both images loaded once, the reset macro, switches released. |
-| `run.sh` | Writes `setup.resc` (the models, the set-up above, the images and the log hooks) and runs Renode headless. `fork/scripts/sim.sh stm32 run` calls it in WSL2. |
+| `run.sh` | Writes `setup.resc` (the models, the set-up above, the images and the log hooks), checks that it loads, and runs Renode headless. `fork/scripts/sim.sh stm32 run` and `stm32 test` call it in WSL2 or on Linux. |
 | `tests/*.robot`, `tests/common.resource` | The Robot Framework suites and what they share, for `renode-test`, run by `fork/scripts/sim.sh stm32 test`. |
 | `tests/j1.py` | J1 from the test's side, as Renode monitor commands (IronPython): frames, BEGIN/DATA/END from `slot.bin`, the expected answers. |
 | `tests/module.py` | The module stand-in on J1 (above), also what `run.sh --heat` starts. |
-| `j1_probe.py` | Connects to the J1 socket and counts the frames that arrive. |
 | `upstream/` | The flash sector-table and DMA circular-mode fixes as patches for Renode, with issue texts. Not sent: the owner decides. |
-
-## Fallback: Renode on Windows
-
-The stage 3 trial ran Renode 1.17.1's Windows portable zip, unpacked under `%LOCALAPPDATA%\renode-sq06\renode`. If WSL2
-is not available, build the two images in Git Bash and call `run.sh` directly; it finds that Renode and writes run
-folders under `%LOCALAPPDATA%\renode-sq06\runs`:
-
-```bash
-export PYTHONUTF8=1
-python -m platformio run -e stm32-bootloader -e controller-stm32-blackpill-a
-fork/sim-stm32/run.sh --for 30          # RENODE=/path/to/renode.exe to use another copy
-```
-
-On Windows `run.sh` prints the controller log when Renode exits rather than as it grows, and the Robot tests are not
-wired up there. The stage 4b models have not been run on Windows.
 
 ## Known gaps
 

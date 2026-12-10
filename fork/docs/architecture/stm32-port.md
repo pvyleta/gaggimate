@@ -137,8 +137,10 @@ Files the fork added to upstream's libraries, all for the STM32 build:
 | `GaggiuinoV3Check.h`, `.cpp`, `BoardCheck.h` | The boot-time hardware check (section 3.2); host test `test_board_check` |
 | `peripherals/ThermocoupleFilter.h` | The STM32 build's thermocouple filter step (section 6.5) |
 | `peripherals/HeaterRiseGuard.h` | The heater-rise check, built but off (section 4.5) |
-| `lib/NanoPbComm/src/uart/UartOtaReceiverStm32.cpp`, `UartOtaRefusal.h`, `UartOtaSlots.h` | The controller's side of updates over J1 (section 6.6) |
-| `lib/NanoPbComm/src/uart/UartLog.h` | The log channel over J1 ([remote-log.md](remote-log.md)) |
+| `lib/NanoPbComm/src/uart/UartOtaReceiverStm32.cpp` | The controller's side of updates over J1 (section 6.6) |
+
+The J1 formats both boards share are in the fork's library `fork/lib/gm_j1/src/`: `UartOtaRefusal.h` and
+`UartOtaSlots.h/.cpp` (section 6.6), and `UartLog.h` ([remote-log.md](remote-log.md)).
 
 Guarded edits in upstream's files, behind `GM_PLATFORM_STM32`, `GM_NO_BLE`, `GAGGIUINO_V3` or a feature flag:
 
@@ -264,7 +266,7 @@ floating for microseconds too, not until `setup()`. `setup()` drives them off a 
 
 The board's pull-downs hold heater, SSR2 and pump off while the pins float, and the valve only on a BlackPill without an
 LED on PC13. With a red, yellow or green LED there, the floating valve pin can reach the valve stage's threshold, and
-any BlackPill may have one, so the firmware is built for that case ([ADR 35](../adr/0035-blackpills-are-assumed-the-less-favourable-variant.md); the numbers in
+any BlackPill may have one, so the firmware is built for that case ([ADR 36](../adr/0036-blackpills-are-assumed-the-less-favourable-variant.md); the numbers in
 [the board](../hardware/gaggiuino-v3-board.md) section 4.3; H-04 in the
 [hazard log](../safety/hazard-log.md#h-04-loads-switch-on-at-power-up-or-reset-before-the-firmware-runs)). What is left is
 the time the chip spends in reset or in the ROM bootloader, which only cable flashing, done unplugged, makes long.

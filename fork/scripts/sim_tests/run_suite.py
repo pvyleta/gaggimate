@@ -14,6 +14,7 @@ No argument names a file or a command: the program and the folders come from the
 """
 
 import argparse
+import json
 import os
 import shutil
 import signal
@@ -59,7 +60,11 @@ def tail(path, lines=60):
         return "".join(f.readlines()[-lines:])
 
 
-def start_simulator(program, folder, log_path, start_timeout):
+def start_simulator(program, folder, log_path, start_timeout, settings=None):
+    if settings:  # stored settings the firmware finds at its start (sim/platform/Preferences.h)
+        os.makedirs(os.path.join(folder, "sim_data", "nvs"), exist_ok=True)
+        with open(os.path.join(folder, "sim_data", "nvs", "controller.json"), "w", encoding="utf-8") as f:
+            json.dump(settings, f)
     env = dict(os.environ, SDL_VIDEODRIVER="offscreen")
     with open(log_path, "wb") as log:
         process = subprocess.Popen([program], cwd=folder, env=env, stdin=subprocess.DEVNULL, stdout=log,
@@ -76,7 +81,7 @@ def start_simulator(program, folder, log_path, start_timeout):
     return process
 
 
-def run_tests(target, patterns, verbose, failfast):
+def run_tests(target, patterns, verbose, failfast, files="test_*.py"):
     # The test module reads these when it is imported, which discover() does.
     os.environ["GM_SIM_HOST"] = f"127.0.0.1:{PORT}"
     os.environ["GM_SIM_TARGET"] = target
@@ -84,7 +89,7 @@ def run_tests(target, patterns, verbose, failfast):
     if patterns:
         # As unittest's own -k: a pattern without a wildcard matches any part of a test's name.
         loader.testNamePatterns = [p if "*" in p else f"*{p}*" for p in patterns]
-    suite = loader.discover(HERE, pattern="test_*.py", top_level_dir=HERE)
+    suite = loader.discover(HERE, pattern=files, top_level_dir=HERE)
     result = unittest.TextTestRunner(verbosity=1 + verbose, failfast=failfast).run(suite)
     return result.wasSuccessful()
 
@@ -123,6 +128,22 @@ def main():
             passed = False
     finally:
         stop(process)
+    # The fork's: what only a start of the simulator shows, with its settings stored beforehand.
+    if passed and args.target == "fork":
+        boot_folder = tempfile.mkdtemp(prefix="gm-sim-boot-")
+        boot_log = os.path.join(boot_folder, "sim.log")
+        try:
+            process = start_simulator(program, boot_folder, boot_log, args.start_timeout, {"sm": "1"})  # startup mode Brew
+        except RuntimeError as e:
+            sys.exit(f"run_suite.py: {e}; its output: {boot_log}")
+        try:
+            passed = run_tests(args.target, args.patterns, args.verbose, args.failfast, "boot_*.py")
+        finally:
+            stop(process)
+        if passed:
+            shutil.rmtree(boot_folder, ignore_errors=True)
+        else:
+            folder, log_path = boot_folder, boot_log
     if passed:
         shutil.rmtree(folder, ignore_errors=True)
         print(f"run_suite.py: passed ({args.target})")

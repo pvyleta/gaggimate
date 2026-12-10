@@ -115,7 +115,7 @@ core). On the V3 those pins are the valve and the zero-cross input. The core's f
 `configASSERT` blink `LED_BUILTIN`, so the controller env sets `-DLED_BUILTIN=PB1`, a spare net (`fork/platformio.ini`).
 
 BlackPills differ from maker to maker. The firmware is meant to run on any of them that has an STM32F411CE and a 25 MHz
-crystal, and where a part on the BlackPill matters, the docs and the firmware assume the less favourable one ([ADR 35](../adr/0035-blackpills-are-assumed-the-less-favourable-variant.md)).
+crystal, and where a part on the BlackPill matters, the docs and the firmware assume the less favourable one ([ADR 36](../adr/0036-blackpills-are-assumed-the-less-favourable-variant.md)).
 Whether the owner's board has an LED on PC13 was not checked (UNVERIFIED), and nothing depends on it.
 
 | Part | On WeAct's boards (schematics V2.0 and V3.1; VERIFIED) | Assumed | What it means on the V3 |

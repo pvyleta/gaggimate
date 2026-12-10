@@ -12,10 +12,10 @@
 #include "UartOtaReceiver.h"
 #include <esp_log.h>
 #ifdef GM_STM32_SLOTS
-#include "UartOtaSlots.h"
+#include <UartOtaSlots.h>
 #include <gm_slots.h>
 #else
-#include "UartOtaRefusal.h"
+#include <UartOtaRefusal.h>
 #endif
 
 using namespace gm_uart_ota;

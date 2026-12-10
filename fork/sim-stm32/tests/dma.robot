@@ -39,7 +39,7 @@ The Update Mode Receives Through The Ring Three Times Over
         Execute Command    emulation RunFor "0.025"
     END
     Execute Command    j1_fill 285 0
-    # BEGIN with size 0: the bootloader refuses it (BEGIN_FAILED, REASON_SIZE) and changes nothing.
+    # BEGIN with size 0: the bootloader refuses it (BEGIN_FAILED, BeginReason::Size) and changes nothing.
     ${request}=    Set Variable    01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
     Send On J1 And Expect Answer    j1_request "${request}"    1    2    1    timeout=1
 

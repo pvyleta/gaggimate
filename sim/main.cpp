@@ -11,6 +11,7 @@
 #include <display/core/Controller.h>
 #include <display/plugins/ShotHistoryPlugin.h>
 #include <display/ui/default/DefaultUI.h>
+#include <sim_tasks.h>
 
 // The generated UI event handlers reference this global (see main.h on device).
 Controller controller;
@@ -30,6 +31,7 @@ int main(int argc, char **argv) {
         }
     }
 
+    gm_sim_run_task("CtrlSlots"); // the fork's controller update at start runs against SimJ1's controller
     controller.setup(); // builds the UI, installs the SDL driver, marks screen ready
 
     // Test hooks for runs without a window (T-69): set a rocker, or restart the mock controller.

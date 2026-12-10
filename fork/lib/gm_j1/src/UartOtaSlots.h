@@ -1,7 +1,7 @@
 #ifndef NANOPBCOMM_UART_OTA_SLOTS_H
 #define NANOPBCOMM_UART_OTA_SLOTS_H
 
-#include "UartOta.h"
+#include <uart/UartOta.h>
 
 // The two requests the fork adds to the UART update protocol in UartOta.h, for a controller with a bootloader and two flash
 // slots (the BlackPill's slot builds, GM_STM32_SLOTS), and the module's choices at start and in the follow-up
@@ -31,34 +31,40 @@ constexpr uint8_t SLOT_NONE = 0xFF;
 constexpr uint8_t SLOT_COUNT = 2;
 constexpr size_t VERSION_LEN = 64; // the slot header's version field, NUL-padded
 
-// The value of an answer that is not OK, by status. The bootloader and the application answer with these; the module logs them.
-enum Reason : uint32_t {
-    // BAD_STATE from the application to BEGIN or ACTIVATE
-    REASON_BUSY = 1, // pump, valve or heater on, or autotune running: the machine is not idle
-    // BEGIN_FAILED from the bootloader
-    REASON_SIZE = 1,           // size 0, or more than the free slot holds
-    REASON_LAST_CONFIRMED = 2, // the free slot holds the only confirmed image (bootloader v3 on)
-    // WRITE_FAILED from the bootloader to DATA
-    REASON_NOT_FOR_SLOT = 1, // the first chunk's vector table is not a program for the free slot
-    REASON_ERASE = 2,
-    REASON_PROGRAM = 3,
-    REASON_ALIGNMENT = 4, // a chunk that is not a whole number of words and not the last one
-    // VERIFY_FAILED from the bootloader to END
-    REASON_MD5 = 1,
-    REASON_NO_IMAGE_INFO = 2,
-    REASON_WRONG_SLOT = 3,
-    REASON_NEWER_LAYOUT = 4,
-    REASON_VECTOR_TABLE = 5,
-    REASON_HEADER_WRITE = 6,
-    // BAD_STATE from the bootloader to ACTIVATE
-    REASON_TRANSFER_RUNNING = 1,
-    REASON_NOT_VALID = 2,
-    REASON_NOT_CONFIRMED = 3,
-    REASON_REJECTED = 4,
-    REASON_OTHER_MD5 = 5,
-    REASON_NO_ACTIVATION_LEFT = 6,
-    REASON_ACTIVATION_WRITE = 7,
+// The value of an answer that is not OK, one enum per status that carries one. The bootloader and the application answer
+// with these; the module logs them. wire() is the number on the link.
+enum class BusyReason : uint32_t { // BAD_STATE from the application to BEGIN or ACTIVATE
+    Busy = 1,                      // pump, valve or heater on, or autotune running: the machine is not idle
 };
+enum class BeginReason : uint32_t { // BEGIN_FAILED from the bootloader
+    Size = 1,                       // size 0, or more than the free slot holds
+    LastConfirmed = 2,              // the free slot holds the only confirmed image (bootloader v3 on)
+};
+enum class WriteReason : uint32_t { // WRITE_FAILED from the bootloader to DATA
+    NotForSlot = 1,                 // the first chunk's vector table is not a program for the free slot
+    Erase = 2,
+    Program = 3,
+    Alignment = 4, // a chunk that is not a whole number of words and not the last one
+};
+enum class VerifyReason : uint32_t { // VERIFY_FAILED from the bootloader to END
+    Md5 = 1,
+    NoImageInfo = 2,
+    WrongSlot = 3,
+    NewerLayout = 4,
+    VectorTable = 5,
+    HeaderWrite = 6,
+};
+enum class ActivateReason : uint32_t { // BAD_STATE from the bootloader to ACTIVATE; ActivationWrite comes as WRITE_FAILED
+    TransferRunning = 1,
+    NotValid = 2,
+    NotConfirmed = 3,
+    Rejected = 4,
+    OtherMd5 = 5,
+    NoActivationLeft = 6,
+    ActivationWrite = 7,
+};
+
+template <typename Reason> constexpr uint32_t wire(Reason reason) { return static_cast<uint32_t>(reason); }
 
 struct SlotInfo {
     bool valid = false; // header and image check out (the bootloader would start it)
@@ -99,77 +105,12 @@ inline void putResponse(uint8_t *out, uint8_t cmd, uint8_t status, uint32_t valu
 }
 
 // Writes the whole INFO answer; returns INFO_RESPONSE_LEN, or 0 if `cap` is too small.
-inline size_t encodeInfo(const InfoAnswer &info, uint8_t *out, size_t cap) {
-    if (out == nullptr || cap < INFO_RESPONSE_LEN)
-        return 0;
-    putResponse(out, CMD_INFO, STATUS_OK, INFO_LAYOUT);
-    uint8_t *p = out + RESPONSE_LEN;
-    p[0] = info.who;
-    p[1] = info.running;
-    p[2] = info.free;
-    p[3] = 0;
-    putU32(p + 4, info.bootloaderVersion);
-    p += 8;
-    for (uint8_t slot = 0; slot < SLOT_COUNT; ++slot) {
-        const SlotInfo &s = info.slots[slot];
-        p[0] = static_cast<uint8_t>((s.valid ? SLOT_FLAG_VALID : 0) | (s.confirmed ? SLOT_FLAG_CONFIRMED : 0) |
-                                    (s.rejected ? SLOT_FLAG_REJECTED : 0));
-        p[1] = s.rejectReason;
-        p[2] = s.bootsUsed;
-        p[3] = s.failures;
-        putU32(p + 4, s.seq);
-        putU32(p + 8, s.size);
-        for (size_t i = 0; i < MD5_LEN; ++i)
-            p[12 + i] = s.md5[i];
-        bool ended = false; // NUL-padded: nothing after the first NUL
-        for (size_t i = 0; i < VERSION_LEN; ++i) {
-            ended = ended || s.version[i] == '\0';
-            p[12 + MD5_LEN + i] = ended ? 0 : static_cast<uint8_t>(s.version[i]);
-        }
-        p += SLOT_INFO_LEN;
-    }
-    return INFO_RESPONSE_LEN;
-}
+size_t encodeInfo(const InfoAnswer &info, uint8_t *out, size_t cap);
 
 // Reads an INFO answer. False unless it is a whole answer of layout 1 or later (later layouts only append).
-inline bool decodeInfo(const uint8_t *in, size_t length, InfoAnswer &info) {
-    if (in == nullptr || length < INFO_RESPONSE_LEN || in[0] != (CMD_INFO | RESPONSE_FLAG) || in[1] != STATUS_OK ||
-        getU32(in + 2) < INFO_LAYOUT)
-        return false;
-    const uint8_t *p = in + RESPONSE_LEN;
-    info.who = p[0];
-    info.running = p[1];
-    info.free = p[2];
-    info.bootloaderVersion = getU32(p + 4);
-    p += 8;
-    for (uint8_t slot = 0; slot < SLOT_COUNT; ++slot) {
-        SlotInfo &s = info.slots[slot];
-        s.valid = (p[0] & SLOT_FLAG_VALID) != 0;
-        s.confirmed = (p[0] & SLOT_FLAG_CONFIRMED) != 0;
-        s.rejected = (p[0] & SLOT_FLAG_REJECTED) != 0;
-        s.rejectReason = p[1];
-        s.bootsUsed = p[2];
-        s.failures = p[3];
-        s.seq = getU32(p + 4);
-        s.size = getU32(p + 8);
-        for (size_t i = 0; i < MD5_LEN; ++i)
-            s.md5[i] = p[12 + i];
-        for (size_t i = 0; i < VERSION_LEN; ++i)
-            s.version[i] = static_cast<char>(p[12 + MD5_LEN + i]);
-        s.version[VERSION_LEN] = '\0';
-        p += SLOT_INFO_LEN;
-    }
-    return info.free < SLOT_COUNT && (info.running < SLOT_COUNT || info.running == SLOT_NONE) &&
-           (info.who == WHO_APPLICATION || info.who == WHO_BOOTLOADER);
-}
+bool decodeInfo(const uint8_t *in, size_t length, InfoAnswer &info);
 
-inline size_t encodeActivate(uint8_t slot, const uint8_t md5[MD5_LEN], uint8_t out[ACTIVATE_LEN]) {
-    out[0] = CMD_ACTIVATE;
-    out[1] = slot;
-    for (size_t i = 0; i < MD5_LEN; ++i)
-        out[2 + i] = md5[i];
-    return ACTIVATE_LEN;
-}
+size_t encodeActivate(uint8_t slot, const uint8_t md5[MD5_LEN], uint8_t out[ACTIVATE_LEN]);
 
 inline bool sameMd5(const uint8_t a[MD5_LEN], const uint8_t b[MD5_LEN]) {
     for (size_t i = 0; i < MD5_LEN; ++i)
@@ -186,38 +127,14 @@ enum class AppAction : uint8_t {
     Answer,          // send the answer written to `out`
     Info,            // answer INFO from the two slot headers
     EnterBootloader, // BEGIN or ACTIVATE: if the machine is idle, outputs off and reset into the bootloader with no answer;
-                     // if not, answer BAD_STATE with REASON_BUSY (busyAnswer())
+                     // if not, answer BAD_STATE with BusyReason::Busy (busyAnswer())
 };
 
-inline AppAction appAction(const uint8_t *request, size_t length, uint8_t out[RESPONSE_LEN]) {
-    if (request == nullptr || length == 0 || length > DATA_HEADER_LEN + CHUNK_SIZE)
-        return AppAction::Ignore;
-    switch (request[0]) {
-    case CMD_INFO:
-        return AppAction::Info;
-    case CMD_BEGIN:
-        if (length >= BEGIN_LEN)
-            return AppAction::EnterBootloader;
-        putResponse(out, CMD_BEGIN, STATUS_MALFORMED, 0);
-        return AppAction::Answer;
-    case CMD_ACTIVATE:
-        if (length >= ACTIVATE_LEN && request[1] < SLOT_COUNT)
-            return AppAction::EnterBootloader;
-        putResponse(out, CMD_ACTIVATE, STATUS_MALFORMED, 0);
-        return AppAction::Answer;
-    case CMD_DATA:
-    case CMD_END:
-        putResponse(out, request[0], STATUS_BAD_STATE, 0); // no transfer runs in the application
-        return AppAction::Answer;
-    case CMD_ABORT:
-        putResponse(out, CMD_ABORT, STATUS_OK, 0);
-        return AppAction::Answer;
-    default:
-        return AppAction::Ignore;
-    }
-}
+AppAction appAction(const uint8_t *request, size_t length, uint8_t out[RESPONSE_LEN]);
 
-inline void busyAnswer(uint8_t cmd, uint8_t out[RESPONSE_LEN]) { putResponse(out, cmd, STATUS_BAD_STATE, REASON_BUSY); }
+inline void busyAnswer(uint8_t cmd, uint8_t out[RESPONSE_LEN]) {
+    putResponse(out, cmd, STATUS_BAD_STATE, wire(BusyReason::Busy));
+}
 
 // ---- The module's choice at start (8.1) -----------------------------------------------------------------------------------
 enum class PlanKind : uint8_t {
@@ -239,32 +156,7 @@ struct Plan {
 };
 
 // `md5ForSlot[s]` is the MD5 of the module's build linked for slot s.
-inline Plan planUpdate(const InfoAnswer &info, const uint8_t md5ForSlot[SLOT_COUNT][MD5_LEN]) {
-    Plan plan;
-    const uint8_t freeSlot = info.free < SLOT_COUNT ? info.free : 0;
-    const uint8_t current = static_cast<uint8_t>(1 - freeSlot); // the running slot, or the one the bootloader starts
-    const SlotInfo &now = info.slots[current];
-    if (now.valid && !now.rejected && sameMd5(now.md5, md5ForSlot[current]) &&
-        (info.who == WHO_BOOTLOADER || info.running == current)) {
-        plan.kind = PlanKind::UpToDate;
-        plan.slot = current;
-        return plan;
-    }
-    plan.slot = freeSlot;
-    const SlotInfo &target = info.slots[freeSlot];
-    if (target.valid && sameMd5(target.md5, md5ForSlot[freeSlot])) {
-        if (target.rejected) {
-            plan.kind = PlanKind::Rejected;
-            return plan;
-        }
-        if (target.confirmed) {
-            plan.kind = PlanKind::Activate;
-            return plan;
-        }
-    }
-    plan.kind = confirmedBuild(target) && !confirmedBuild(now) ? PlanKind::Revert : PlanKind::Send;
-    return plan;
-}
+Plan planUpdate(const InfoAnswer &info, const uint8_t md5ForSlot[SLOT_COUNT][MD5_LEN]);
 
 // ---- The module's follow-up after an install (8.1 step 6, T-37) ----------------------------------------------------------
 // The bootloader restarts its 30 s give-up at every request on the OTA channel, INFO included
@@ -288,21 +180,13 @@ inline bool startable(const SlotInfo &slot) { return slot.valid && !slot.rejecte
 // what lets the module send at once, also when it has no valid slot (8.1). An ABORT never undoes an install or an
 // activation (the bootloader leaves after those anyway) and erases nothing; it only ends the wait that the 30 s give-up would
 // end later. At most one per follow-up: a bootloader that answered it has reset, so one that still waits has nothing to start.
-inline FollowUpStep followUpStep(const InfoAnswer &info, bool abortSent) {
-    if (info.who != WHO_BOOTLOADER)
-        return FollowUpStep::Ask;
-    if (!abortSent && (startable(info.slots[0]) || startable(info.slots[1])))
-        return FollowUpStep::Abort;
-    return FollowUpStep::Pause;
-}
+FollowUpStep followUpStep(const InfoAnswer &info, bool abortSent);
 
 // The slot the follow-up watches once the module's step for `plan` has ended, also after a failure: the slot that step wrote
 // or activated. A switch back (PlanKind::Revert) that did not end with the confirmed build running leaves the trial's slot,
 // the other one, in charge (T-79). A refused ACTIVATE leaves the bootloader waiting, with the machine stopped, until its 30 s
 // give-up, and the module's next start would ask the same again; the follow-up's ABORT starts the trial at once instead.
-inline uint8_t followUpSlot(const Plan &plan) {
-    return plan.kind == PlanKind::Revert ? static_cast<uint8_t>(1 - plan.slot) : plan.slot;
-}
+uint8_t followUpSlot(const Plan &plan);
 
 // ---- The module's answer to a refused request (T-76) ----------------------------------------------------------------------
 // Two refusals need a reaction of their own. A busy application may be idle seconds later, so the module asks again. A slot
@@ -310,25 +194,15 @@ inline uint8_t followUpSlot(const Plan &plan) {
 // bootloader and back each time, so the module sends the build into that slot once instead (activateStep()).
 enum class Refusal : uint8_t {
     Other,            // logged; the follow-up shows what runs
-    Busy,             // the application is not idle (REASON_BUSY): ask again after busyRetryDelayMs()
+    Busy,             // the application is not idle (BusyReason::Busy): ask again after busyRetryDelayMs()
     NoActivationLeft, // ACTIVATE: the slot's activation pairs are used up (activateStep())
 };
 
-// `answer` is the answer to BEGIN or ACTIVATE, at least RESPONSE_LEN bytes; `who` answered the INFO just before. REASON_BUSY
-// comes only from the application. The bootloader's REASON_TRANSFER_RUNNING to ACTIVATE has the same value, and it answers
-// so only when it was already waiting with a transfer of its own: never when the request reached it through the
+// `answer` is the answer to BEGIN or ACTIVATE, at least RESPONSE_LEN bytes; `who` answered the INFO just before. BusyReason::Busy
+// comes only from the application. The bootloader's ActivateReason::TransferRunning to ACTIVATE has the same value, and it
+// answers so only when it was already waiting with a transfer of its own: never when the request reached it through the
 // application's reset, which starts a bootloader with no transfer.
-inline Refusal refusalOf(const uint8_t *answer, uint8_t who) {
-    const uint8_t cmd = static_cast<uint8_t>(answer[0] & ~RESPONSE_FLAG);
-    const uint32_t value = getU32(answer + 2);
-    if (answer[1] != STATUS_BAD_STATE || (cmd != CMD_BEGIN && cmd != CMD_ACTIVATE))
-        return Refusal::Other;
-    if (value == REASON_BUSY && who == WHO_APPLICATION)
-        return Refusal::Busy;
-    if (value == REASON_NO_ACTIVATION_LEFT && cmd == CMD_ACTIVATE)
-        return Refusal::NoActivationLeft;
-    return Refusal::Other;
-}
+Refusal refusalOf(const uint8_t *answer, uint8_t who);
 
 // After a busy refusal. The module waits for Standby before it asks, but with a protocol mismatch it cannot see the machine
 // and sends it nothing, so the controller keeps the old module's last setpoint until its link-loss stop, about 21 s after
@@ -341,17 +215,10 @@ constexpr uint32_t BUSY_FIRST_RETRY_MS = 5000;
 constexpr uint32_t BUSY_RETRY_CAP_MS = 30000;
 
 // The wait after the `refusals`-th busy refusal in a row (from 1) before the next try; 0: no more tries at this start.
-inline uint32_t busyRetryDelayMs(uint8_t refusals) {
-    if (refusals == 0 || refusals > BUSY_RETRIES)
-        return 0;
-    uint32_t delay = BUSY_FIRST_RETRY_MS;
-    for (uint8_t i = 1; i < refusals && delay < BUSY_RETRY_CAP_MS; ++i)
-        delay *= 2;
-    return delay < BUSY_RETRY_CAP_MS ? delay : BUSY_RETRY_CAP_MS;
-}
+uint32_t busyRetryDelayMs(uint8_t refusals);
 
 // A slot whose activations are used up: the free slot of a PlanKind::Activate whose ACTIVATE the bootloader refused with
-// REASON_NO_ACTIVATION_LEFT. The bootloader writes one pair per activation and erases them only when the slot is written
+// ActivateReason::NoActivationLeft. The bootloader writes one pair per activation and erases them only when the slot is written
 // again (gm_boot_receiver_logic.h), so they never come back on their own. The module keeps this in its preferences, so that
 // a later start does not ask again for what is refused. It holds for as long as INFO reports the same slot valid with the
 // same sequence number and MD5: an install gives a slot a new, higher sequence number, and no activation can change it.
@@ -363,32 +230,15 @@ struct SpentSlot {
     bool sendFailed = false; // the transfer that was to renew the pairs failed
 };
 
-inline SpentSlot spentSlot(const InfoAnswer &info, uint8_t slot) {
-    SpentSlot spent;
-    if (slot >= SLOT_COUNT)
-        return spent;
-    spent.known = true;
-    spent.slot = slot;
-    spent.seq = info.slots[slot].seq;
-    for (size_t i = 0; i < MD5_LEN; ++i)
-        spent.md5[i] = info.slots[slot].md5[i];
-    return spent;
-}
+SpentSlot spentSlot(const InfoAnswer &info, uint8_t slot);
 
 // True while `info` shows the slot exactly as it was when its ACTIVATE was refused.
-inline bool stillSpent(const SpentSlot &spent, const InfoAnswer &info) {
-    if (!spent.known || spent.slot >= SLOT_COUNT)
-        return false;
-    const SlotInfo &now = info.slots[spent.slot];
-    return now.valid && now.seq == spent.seq && sameMd5(now.md5, spent.md5);
-}
+bool stillSpent(const SpentSlot &spent, const InfoAnswer &info);
 
 // Whether the module keeps the record: while the slot is unchanged and the module still carries that build for it
 // (`md5ForSlot` as for planUpdate()). A module with another build forgets it, so that coming back to this build later tries
 // the transfer once more.
-inline bool keepSpent(const SpentSlot &spent, const InfoAnswer &info, const uint8_t md5ForSlot[SLOT_COUNT][MD5_LEN]) {
-    return stillSpent(spent, info) && sameMd5(spent.md5, md5ForSlot[spent.slot]);
-}
+bool keepSpent(const SpentSlot &spent, const InfoAnswer &info, const uint8_t md5ForSlot[SLOT_COUNT][MD5_LEN]);
 
 enum class ActivateStep : uint8_t {
     Activate, // nothing known against it: ACTIVATE, as planned
@@ -402,15 +252,7 @@ enum class ActivateStep : uint8_t {
 };
 
 // For PlanKind::Activate, whose `slot` is the free slot and holds the module's build, confirmed.
-inline ActivateStep activateStep(const InfoAnswer &info, uint8_t slot, const SpentSlot &spent) {
-    if (slot >= SLOT_COUNT || spent.slot != slot || !stillSpent(spent, info))
-        return ActivateStep::Activate;
-    if (spent.sendFailed)
-        return ActivateStep::Stop;
-    if (!confirmedBuild(info.slots[1 - slot]))
-        return ActivateStep::Wait;
-    return ActivateStep::Send;
-}
+ActivateStep activateStep(const InfoAnswer &info, uint8_t slot, const SpentSlot &spent);
 
 // SlotInfo::rejectReason, the values of gm_slots::RejectReason (fork/stm32/lib/boot/src/gm_slots_logic.h).
 constexpr uint8_t REJECTED_CRASHED = 1;
@@ -419,16 +261,7 @@ constexpr uint8_t REJECTED_NEVER_CONFIRMED = 2;
 // The failed trials of a rejected slot, for the module's note. The bootloader writes the crash that rejects an image as the
 // rejected word, not as a boot word (gm_slots::decide()), so `failures` misses that last crash. An image that never confirmed
 // itself failed every boot it had.
-inline uint8_t failedTrials(const SlotInfo &slot) {
-    switch (slot.rejectReason) {
-    case REJECTED_CRASHED:
-        return static_cast<uint8_t>(slot.failures + 1);
-    case REJECTED_NEVER_CONFIRMED:
-        return slot.bootsUsed;
-    default:
-        return slot.failures;
-    }
-}
+uint8_t failedTrials(const SlotInfo &slot);
 
 } // namespace gm_uart_ota
 

@@ -144,7 +144,7 @@ Was R-07.
 - **Cause.** After a reset the processor's pins float until code sets them; PA15, the heater's, starts as JTDI with an
   internal pull-up. On a BlackPill with an LED from 3V3 to PC13, as many have, that LED pulls the valve's floating pin up.
 - **Can it happen here.** For the valve, yes, briefly, on a BlackPill with a red, yellow or green LED on PC13. Any
-  BlackPill may have one, so the docs assume it ([ADR 35](../adr/0035-blackpills-are-assumed-the-less-favourable-variant.md)); the owner's board was not checked. Such an LED lifts the
+  BlackPill may have one, so the docs assume it ([ADR 36](../adr/0036-blackpills-are-assumed-the-less-favourable-variant.md)); the owner's board was not checked. Such an LED lifts the
   floating pin to about 1.3 V, above the 1 V or less at which the valve's Darlington stage conducts; a blue LED as on
   WeAct's boards to 0.6 to 0.7 V, below it by a few tenths of a volt. For the others, no: PA15 and PA8 have 3.3 kohm
   pull-downs on the board (L-032), and against PA15's internal pull-up (30 to 50 kohm, STM32F411 datasheet) the pin sits

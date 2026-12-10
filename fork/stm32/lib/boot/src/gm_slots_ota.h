@@ -3,11 +3,11 @@
 // (gm_boot_receiver_logic.h) and the application's answer (fork/stm32/lib/runtime/src/gm_slots.cpp), so both ends describe the
 // slots the same way. Pure: test/fork/test_boot_receiver.
 //
-// The wire format lives with the rest of the UART update protocol in lib/NanoPbComm, because the module reads it too. Every
-// build that compiles this header has lib/NanoPbComm/src on its include path: the controller's through the NanoPbComm library,
-// the bootloader's and the host tests' through platformio.ini.
+// The wire format is in the library gm_j1 (fork/lib/gm_j1), because the module reads it too; it builds on upstream's UartOta.h
+// in lib/NanoPbComm. The controller's envs find both libraries by their includes; the bootloader's and the host tests' have
+// their folders on the include path (platformio.ini).
 #include "gm_slots_logic.h"
-#include <uart/UartOtaSlots.h>
+#include <UartOtaSlots.h>
 
 namespace gm_slots {
 

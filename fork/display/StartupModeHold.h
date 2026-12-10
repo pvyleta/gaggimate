@@ -3,7 +3,7 @@
 
 #include <stdint.h>
 
-#include "constants.h"
+#include <display/core/constants.h>
 
 // A mode that the module chooses on its own (the startup mode, the auto-wakeup's Brew) waits until the module's start-up
 // controller update check (ControllerSlots, GM_CONTROLLER_SLOTS) has decided. The check updates the controller only while the

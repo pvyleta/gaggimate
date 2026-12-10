@@ -1,4 +1,4 @@
-# 35. BlackPills are assumed to be the less favourable variant
+# 36. BlackPills are assumed to be the less favourable variant
 
 - **Status:** Accepted
 - **Date:** 2026-12-10

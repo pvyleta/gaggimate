@@ -55,8 +55,9 @@ class SimTestCase(unittest.TestCase):
 
     def setUp(self):
         self.m = gm.Machine(HOST, timeout=10)
-        status = self.m.status()
-        self.assertEqual(status.get("state"), "ready", f"the simulator is not ready: {status}")
+        # The fork's simulator updates its stand-in controller at start, and reads "updating" for a few seconds of it.
+        met, status = self.m.wait_for([condition("state==ready")], 20)
+        self.assertTrue(met, f"the simulator is not ready: {status}")
 
     def tearDown(self):
         try:
@@ -487,6 +488,56 @@ class SwitchResyncTests(SimTestCase):
         self.assertNotIn("switch", self.m.status().get("warnings") or [])
         self.rocker(self.STEAM, True)
         self.wait(["mode==steam"], 10, "the rocker turned on again, after the window, is a press")
+
+
+@fork_only
+class ControllerLogTests(SimTestCase):
+    """GM_REMOTE_LOG and GM_CONTROLLER_SLOTS: the fork's two display plugins (fork/display/), against the stand-in for the
+    BlackPill on the simulated J1 (sim/comms/SimJ1.h)."""
+
+    def log(self, since=None):
+        path = "/api/controller/log" + ("" if since is None else f"?since={since}")
+        status, headers, body = self.m.http("GET", path)
+        self.assertEqual(status, 200, body[:200])
+        return headers, body.decode("utf-8", errors="replace")
+
+    def wait_for_line(self, line, timeout=30):
+        deadline = time.monotonic() + timeout
+        while True:
+            _headers, text = self.log(0)
+            if line in text:
+                return text
+            self.assertLess(time.monotonic(), deadline, f"no {line!r} in the controller log:\n{text}")
+            self.m.pump(0.5)
+
+    def test_the_log_is_served_and_read_on_from_a_position(self):
+        self.wait_for_line("[sim] controller starts, slot A")
+        headers, text = self.log()
+        self.assertEqual(headers.get("X-Log-Link"), "up")
+        start, following = int(headers["X-Log-Start"]), int(headers["X-Log-Next"])
+        self.assertEqual(following - start, len(text.encode()))
+        self.assertTrue(text.startswith("["), text[:80])  # from a whole line on
+        headers, _text = self.log(following)
+        self.assertEqual(int(headers["X-Log-Start"]), following)
+
+    def test_a_position_that_is_not_a_number_is_refused(self):
+        for since in ("x", "-1", "12x"):
+            with self.subTest(since=since):
+                status, _headers, body = self.m.http("GET", f"/api/controller/log?since={since}")
+                self.assertEqual(status, 400, body[:200])
+
+    def test_a_console_command_reaches_the_controller(self):
+        self.wait_for_line("[module] link up")
+        status, _headers, body = self.m.http("POST", "/api/controller/console", form={"cmd": "S"})
+        self.assertEqual(status, 202, body)
+        self.wait_for_line("[sim] console: S")
+        status, _headers, body = self.m.http("POST", "/api/controller/console", form={"x": "1"})
+        self.assertEqual(status, 400, body)
+
+    def test_the_update_at_start_sends_the_build_and_sees_it_confirmed(self):
+        text = self.wait_for_line("controller update: slot B runs sim-new, confirmed")
+        self.assertIn("controller update: sending the slot B build", text)
+        self.assertIn("controller update: the controller verified the image", text)
 
 
 if __name__ == "__main__":

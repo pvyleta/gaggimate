@@ -10,10 +10,10 @@
 #include <display/config.h>
 #include <display/core/constants.h>
 #ifdef GM_REMOTE_LOG
-#include <display/core/ControllerLog.h>
+#include <ControllerLog.h> // fork/display
 #endif
 #ifdef GM_CONTROLLER_SLOTS
-#include <display/core/ControllerSlots.h>
+#include <ControllerSlots.h>
 #endif
 #include <display/core/process/BrewProcess.h>
 #include <display/core/process/GrindProcess.h>
@@ -110,6 +110,9 @@ void Controller::setup() {
         pluginManager->registerPlugin(new MQTTPlugin());
     }
 #endif
+#ifdef GM_REMOTE_LOG // the fork's: before WebUIPlugin, whose server it adds routes to
+    pluginManager->registerPlugin(&ControllerLog::instance());
+#endif
     pluginManager->registerPlugin(new WebUIPlugin());
     if (settings.isMahlkonigActive()) {
         pluginManager->registerPlugin(new MahlkonigPlugin());
@@ -130,6 +133,9 @@ void Controller::setup() {
     pluginManager->registerPlugin(new AutoWakeupPlugin());
     pluginManager->registerPlugin(new CleaningSchedulePlugin());
     pluginManager->registerPlugin(new SetupWizardPlugin());
+#ifdef GM_CONTROLLER_SLOTS // the fork's: the controller update at start
+    pluginManager->registerPlugin(&ControllerSlots::instance());
+#endif
     pluginManager->setup(this);
 
     pluginManager->on("profiles:profile:save", [this](Event const &event) {
@@ -285,10 +291,9 @@ void Controller::setupBluetooth() {
     if (driver->supportsUART()) {
         const UartConf uart = driver->getUARTConf();
         comms.enableUart(uart.rxPin, uart.txPin);
-#ifdef GM_REMOTE_LOG
-        ControllerLog::instance().attach(comms); // the controller's log over J1, served at /api/controller/log
-#endif
     }
+    // The wired link's transport exists now, and no task reads it yet: a plugin hooks onto it here (the fork's controller log).
+    pluginManager->trigger("controller:link:setup");
     comms.init("GPBLC");
     comms.onSendFailed([this]() { requestStateResend(); });
     comms.onConnectionChanged([this](bool connected) {
@@ -476,13 +481,7 @@ void Controller::onSystemInfo(const char *hardware, const char *version, uint32_
         if (!mismatch && settings.getStartupMode() == MODE_STANDBY)
             activateStandby();
         pluginManager->trigger("controller:ready");
-#ifdef GM_CONTROLLER_SLOTS
-        // Standby until the module's start-up update check has decided; it needs Standby (firmware-update.md 8.3)
-        if (!ControllerSlots::instance().holdMode(settings.getStartupMode()))
-            setMode(settings.getStartupMode());
-#else
-        setMode(settings.getStartupMode());
-#endif
+        setAutomaticMode(settings.getStartupMode());
     }
     pluginManager->trigger("controller:bluetooth:connect");
 }
@@ -1426,6 +1425,13 @@ bool Controller::isBrewActive() const {
 }
 
 int Controller::getMode() const { return mode; }
+
+// A mode the module chooses on its own (the startup mode, the auto-wakeup's Brew). A plugin may take it over, to apply it
+// later: it stops the event's propagation.
+void Controller::setAutomaticMode(int newMode) {
+    if (!pluginManager->trigger("controller:mode:automatic", "value", newMode).stopPropagation)
+        setMode(newMode);
+}
 
 void Controller::setMode(int newMode) {
     if (systemInfo.capabilities.dualBoiler && (newMode == MODE_STEAM || newMode == MODE_WATER))
