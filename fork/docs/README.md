@@ -21,7 +21,7 @@ As of 2026-12-10:
 
 | Folder or file | What it holds |
 |---|---|
-| [architecture/](architecture/overview.md) | How the fork works: the [overview](architecture/overview.md), [the STM32 port](architecture/stm32-port.md), [updating the BlackPill](architecture/firmware-update.md), [faults and watchdogs](architecture/faults-and-watchdog.md), [the remote log](architecture/remote-log.md), and [GaggiMate as the fork found it](architecture/gaggimate.md) |
+| [architecture/](architecture/overview.md) | How the fork works: the [overview](architecture/overview.md), [the STM32 port](architecture/stm32-port.md), [updating the BlackPill](architecture/firmware-update.md), [faults and watchdogs](architecture/faults-and-watchdog.md), [the remote log](architecture/remote-log.md), and [upstream GaggiMate, as far as the fork depends on it](architecture/gaggimate.md) |
 | [hardware/](hardware/gaggiuino-v3-board.md) | [The Gaggiuino board and its pin map](hardware/gaggiuino-v3-board.md), [the module](hardware/module.md), [the machine after the Gaggiuino install](hardware/modded-classic.md), [operating the Gaggia Classic](hardware/gaggia-classic.md), [sources](hardware/sources.md) |
 | [safety/](safety/hazard-log.md) | [The hazard log](safety/hazard-log.md) and [the rules for work on the machine](safety/mains-test-rules.md) |
 | [runbooks/](runbooks/releasing.md) | Step by step: [releasing](runbooks/releasing.md), [merging upstream](runbooks/upstream-merge.md), [at the machine](runbooks/at-the-machine.md), [rollback](runbooks/rollback.md) |

@@ -433,3 +433,34 @@ enforces which pull request uses which: agents use `--squash` for everything els
    `python -m platformio test -e native -i test_ota_loadtest`.
 7. WSL2: `wsl --install`, then `bash fork/scripts/sim.sh setup` and `bash fork/scripts/sim.sh stm32 setup` (3).
 8. Power mode "Best performance" while building (2.8).
+
+## Facts to fold in (from the architecture docs' cleanup, #209)
+
+Moved here on 2026-12-10 as they were recorded; this doc's own cleanup folds them into its text.
+
+### L-160
+
+- **Section:** 6. The STM32 port (controller on the BlackPill)
+- **Status:** VERIFIED (pip, the three tools run)
+
+**esptool's Python packages installed for module work (2026-12-07, owner's yes).** PlatformIO Core 6.2.0 runs from the Microsoft Store Python 3.13 (user site-packages); there is no `~/.platformio/penv`, and `tool-esptoolpy` 4.9.0 ships without the packages its `pyproject.toml` lists. Installed there with `python -m pip install --user`: `intelhex` 2.3.0, `cryptography` 51.0.1 (with `cffi` 2.1.1, `pycparser` 3.12), `ecdsa` 0.19.2, `PyYAML` 6.0.4, `bitstring` 5.0.0 (with `tibs` 2.0.2), `reedsolo` 1.7.0, each within that file's bounds (`pyserial` was already there). Checked: `esptool.py version` prints 4.9.0 without the stand-in module L-157 used; `espsecure.py --help` loads; `espefuse.py --chip esp32s3 --virt summary` and `check_error` run to the end on a virtual chip (exit 0); `pip check` finds no broken requirements. Not yet used on the module.
+
+**Source:** `tool-esptoolpy/pyproject.toml`; `python -m pip list --user`
+
+### L-175
+
+- **Section:** 6. The STM32 port (controller on the BlackPill)
+- **Status:** VERIFIED (CI and local runs)
+
+**The fork's CI, and how images are compared (T-38, 2026-12-08).** `.github/workflows/fork-ci.yml` (only the fork has it) runs on pull requests and on pushes to `master`; `ci-gate` fails when any job failed or was cancelled, and a job a change does not need reports as skipped. Actions are on; upstream's `build.yml`, `build-nightly.yml` and `pr-flash.yml` are disabled in the repo's settings; CodeQL default setup covers c-cpp, python, javascript-typescript and actions. `fork/scripts/ci/compare_images.sh <base> [env...]` builds the base and the head in one folder with `GM_BUILD_VERSION=v0.0.0-gcompare` and `SOURCE_DATE_EPOCH` set to the base commit's time. ESP32 images that differ only in the ELF file's SHA-256, and the checksum and digest after it, count as identical. With a comment-only change that moved line numbers in shared headers, 9 of 9 images were identical: the stock `controller` firmware apart from that hash, every STM32 image byte for byte. **Found:** in a fresh clone `fork/scripts/build/build_controller_images.sh` lost slot A's image, because the first `pio run` creates `src/version.h` and so the second wiped `.pio/build`; it now builds both slots in one run. **At the start** (report only): clang-format would rewrite 12 of the 82 C/C++ files the fork added; 170 lines in 84 files name a private ID; cppcheck over the 54 controller-side files finds 4 high, 5 medium and 21 low; CodeQL's 6 open alerts are all in upstream's files. **CI results** (Linux): 24 of 24 native suites, 316 cases, 0 failed, `test_ota_loadtest` included; web 33 tests, 0 failed; `controller-stm32-blackpill` 158,188 B / 28,852 B, `-a` and `-b` 160,748 B / 29,052 B, `stm32-bootloader` 8,100 B of 16,368 B; the stock `controller` identical to `b13bf6c`'s.
+
+**Source:** `.github/workflows/fork-ci.yml`; `fork/scripts/ci/`; https://github.com/pvyleta/gaggimate/pull/1
+
+### L-183
+
+- **Section:** 6. The STM32 port (controller on the BlackPill)
+- **Status:** VERIFIED (GitHub and SonarQube Cloud APIs, the pull requests)
+
+**The fork's merge gate (T-39, 2026-12-08; since 2026-12-09 the check `claude-review` replaces `CodeRabbit`, D-21).** Ruleset `master merge gate` (id 29035421) on `master`: a pull request is required (squash only), with one approving review (stale approvals dismissed on push), every conversation resolved and the checks `ci-gate` (app 15368), `CodeRabbit` (347564), `SonarCloud Code Analysis` (12526) and `CodeQL` (57789) (since 2026-12-09 `claude-review` (app 15368) in place of `CodeRabbit`, D-21); no deletion or force push. Repository admins may bypass it on a pull request only (the API reports `current_user_can_bypass: pull_requests_only`), so nobody can push `master`, also not with the owner's token. The repository allows squash merges only, allows auto-merge and deletes merged branches. SonarQube Cloud: organization `pvyleta`, project `pvyleta_gaggimate`, analysis in CI, free plan (only `master` and pull requests into it), coverage left out. **Gate tests:** the docs-only PR 4 merged by itself 9 s after CodeRabbit approved it; PR 5 (a compile error) stayed blocked with auto-merge on although CodeRabbit approved it; PR 6 (one open review thread, all four checks green) stayed blocked with auto-merge on, and a plain merge was refused. A CodeRabbit approval counts (SQ-06 Q2). **Limits:** the `CodeRabbit` check is green whether or not CodeRabbit objects, so the approval and the threads are what hold a pull request; CodeRabbit does not approve a pull request that changes `reviews.auto_approvals`, and its change request blocks even with no approval required, so PR 3, which introduced the settings, was merged with the owner's admin bypass; PR 3 took 8 review rounds of about 10 minutes; CodeRabbit may approve while points outside the changed lines stand (PR 4); a pull request that cannot read `SONAR_TOKEN` stays blocked; a pull request can change `fork-ci.yml` and `.coderabbit.yaml` that judge it, which only the review instructions watch. The CodeRabbit limits held until D-21; since then the Claude review runs its script and rules from the base commit and never approves a change to them, while a pull request can still change `fork-ci.yml` and `claude-review.yml`.
+
+**Source:** https://github.com/pvyleta/gaggimate/pull/3; `.coderabbit.yaml`; AGENTS.md (Git workflow); SQ-06 section 7

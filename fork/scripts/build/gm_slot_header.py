@@ -1,4 +1,4 @@
-"""SQ-02 (firmware-update.md section 13): the slot header (layout 1) and the image info block in Python.
+"""SQ-02 (firmware-update.md): the slot header (layout 1) and the image info block in Python.
 
 Mirrors fork/stm32/lib/boot/src/gm_slots_logic.h, which is the reference. test/fork/test_slots_logic checks the C++ side
 against the values `--selftest` prints, so a change on one side without the other fails a test.

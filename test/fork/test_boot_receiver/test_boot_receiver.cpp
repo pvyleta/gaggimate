@@ -1,6 +1,6 @@
 // The bootloader's receive state machine (fork/stm32/lib/boot/src/gm_boot_receiver_logic.h) against a fake of the F411's
 // flash, with the sector layout and its rule that programming can only clear bits. Pins the behaviour that
-// firmware-update.md 13.6 and 13.13 describe: duplicate BEGIN, resume, erase points, repeated chunk, the refusal at
+// firmware-update.md 7.5 and 11.6 describe: duplicate BEGIN, resume, erase points, repeated chunk, the refusal at
 // offset 0, the checks at END, INFO from the bootloader and ACTIVATE. Also MD5 against RFC 1321's test vectors, and the
 // module's follow-up step (ControllerSlots::followUp()) against what this receiver answers.
 // Host-side: pio test -e native -f fork/test_boot_receiver.
@@ -341,7 +341,7 @@ void test_install_into_slot_b() {
     uint8_t md5[16];
     md5Of(image, md5);
     transfer(rx, image);
-    // 13.6 step 3: sector 6 (with the header) at the first chunk, sector 7 at the chunk that reaches 0x08060000.
+    // 7.5 step 3: sector 6 (with the header) at the first chunk, sector 7 at the chunk that reaches 0x08060000.
     TEST_ASSERT_EQUAL(2, static_cast<int>(f.flash.eraseOrder.size()));
     TEST_ASSERT_EQUAL_UINT8(6, f.flash.eraseOrder[0]);
     TEST_ASSERT_EQUAL_UINT8(7, f.flash.eraseOrder[1]);
@@ -876,7 +876,7 @@ void test_follow_up_abort_never_undoes_an_install() {
 }
 
 void test_follow_up_never_aborts_a_bootloader_with_no_valid_slot() {
-    // With no valid slot the bootloader waits for good (13.17): the module's check at start sends it the slot A build
+    // With no valid slot the bootloader waits for good (8.1): the module's check at start sends it the slot A build
     // (planUpdate(), tested in test_uart_ota_slots). After a failed install the follow-up leaves it alone: an ABORT would only
     // reset it into the same wait.
     eraseAll();

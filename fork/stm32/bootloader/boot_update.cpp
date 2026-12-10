@@ -1,13 +1,13 @@
-// The bootloader's update mode (firmware-update.md 13.6 and 13.7), run when the application asked for an update (BKP17R
+// The bootloader's update mode (firmware-update.md 7.4 and 7.7), run when the application asked for an update (BKP17R
 // "enter update") or when no slot can start. It speaks the module's UART update protocol on J1 (USART2, PA2/PA3), writes the
 // image into the free slot (gm_boot_receiver_logic.h) and never switches an output on: they stay driven off from the start-up
 // code's first instructions (boot_start.cpp). It ends in a reset, never in a jump: 100 ms after an install, an activation, an
 // ABORT or a failed check, so the answer leaves first; or after 30 s without an update request, if a slot could start
-// (keepalives do not count, so a module that is there but does not update does not keep the machine stopped, 13.16). With no
+// (keepalives do not count, so a module that is there but does not update does not keep the machine stopped, 7.7). With no
 // slot that can start it waits for good. The next boot's decide() then starts the newest valid slot.
 //
 // Everything here runs from SRAM (bootloader.ld), so the link stays up while an erase stalls the flash: the wait for the
-// flash polls the UART and sends keepalives (13.6 step 5). Received bytes arrive by DMA in a ring, so none are lost while the
+// flash polls the UART and sends keepalives (7.5 step 5). Received bytes arrive by DMA in a ring, so none are lost while the
 // CPU waits. No interrupts: SysTick, the UART and the DMA are polled.
 #include "boot_hw.h"
 #include <gm_boot_link_logic.h>
@@ -26,8 +26,8 @@ namespace ota = gm_uart_ota;
 constexpr uint32_t HSI_HZ = 16000000u;
 constexpr uint32_t HSE_HZ = 25000000u; // the BlackPill's crystal (L-139)
 constexpr uint32_t BAUD = 460800u;
-static_assert(BAUD == gm_uart::DEFAULT_BAUD, "the link's baud rate is part of the frozen path (13.11)");
-constexpr uint32_t GIVE_UP_MS = 30000u; // 13.7, counted from the last update request (13.16)
+static_assert(BAUD == gm_uart::DEFAULT_BAUD, "the link's baud rate is part of the frozen path (firmware-update.md 10)");
+constexpr uint32_t GIVE_UP_MS = 30000u; // 7.7: counted from the last update request
 constexpr uint32_t LEAVE_DELAY_MS = 100u;
 constexpr uint32_t RX_RING_BYTES = 4096u; // 89 ms of a full wire at 460800 baud
 static_assert((RX_RING_BYTES & (RX_RING_BYTES - 1u)) == 0u, "the ring index wraps with a mask");
@@ -53,10 +53,10 @@ uint8_t g_frame[gm_uart::cobsMaxEncodedLen(sizeof(g_stage)) + 1];
 
 // ---- Clock and time ------------------------------------------------------------------------------------------------------
 
-// 13.1: the HSI can be 8 % slow or 4.5 % fast next to a boiler, too loose for 460800 baud, so the update mode runs from the
-// 25 MHz crystal: 25 MHz / 460800 = 54.25, so BRR 54 gives 462,963 baud, 0.47 % fast. 25 MHz needs no flash wait state
-// (DS10314: up to 30 MHz at 2.7 to 3.6 V), and the AHB and APB prescalers stay at 1, as the reset left them. If the crystal
-// does not start, the HSI goes on: BRR 35 gives 457,143 baud, 0.8 % slow, fine at room temperature.
+// Section 2: the HSI can be 8 % slow or 4.5 % fast next to a boiler, too loose for 460800 baud, so the update mode runs
+// from the 25 MHz crystal: 25 MHz / 460800 = 54.25, so BRR 54 gives 462,963 baud, 0.47 % fast. 25 MHz needs no flash
+// wait state (DS10314: up to 30 MHz at 2.7 to 3.6 V), and the AHB and APB prescalers stay at 1, as the reset left them.
+// If the crystal does not start, the HSI goes on: BRR 35 gives 457,143 baud, 0.8 % slow, fine at room temperature.
 uint32_t clockFromCrystal() {
     RCC->CR |= RCC_CR_HSEON;
     for (uint32_t i = 0; i < 500000u; ++i) {
@@ -175,7 +175,7 @@ void unlockFlash() {
 struct DeviceFlash {
     const uint8_t *map(uint32_t address) const { return reinterpret_cast<const uint8_t *>(address); }
 
-    // One sector, 32-bit parallelism. A 128 KB sector takes 1 s, 2 s at most (13.1); meanwhile the link is kept up.
+    // One sector, 32-bit parallelism. A 128 KB sector takes 1 s, 2 s at most (section 2); meanwhile the link stays up.
     bool eraseSector(uint8_t sector) {
         unlockFlash();
         FLASH->CR = (FLASH->CR & ~(FLASH_CR_PSIZE | FLASH_CR_SNB | FLASH_CR_MER | FLASH_CR_PG)) | FLASH_CR_PSIZE_1 |
@@ -195,7 +195,7 @@ struct DeviceFlash {
         return true;
     }
 
-    // Word by word, 16 to 100 us each (13.1), then read back. An erased value is left as the erase made it.
+    // Word by word, 16 to 100 us each (section 2), then read back. An erased value is left as the erase made it.
     bool programWords(uint32_t address, const uint32_t *words, uint32_t count) {
         unlockFlash();
         FLASH->CR = (FLASH->CR & ~(FLASH_CR_PSIZE | FLASH_CR_SNB | FLASH_CR_SER | FLASH_CR_MER)) | FLASH_CR_PSIZE_1 | FLASH_CR_PG;
@@ -236,7 +236,7 @@ void sendKeepalive(uint8_t flags) {
 }
 
 // Drains what the DMA received and answers the requests in it. Without a `receiver` (an erase or a check under way) a request
-// is dropped: the sender retransmits after 1.5 s and gets the answer to its first copy meanwhile (13.6 step 3). Each request is
+// is dropped: the sender retransmits after 1.5 s and gets the answer to its first copy meanwhile (7.5 step 3). Each request is
 // copied out of the link's buffer first, because the receiver keeps the link alive (poll(nullptr)) while it works.
 void poll(gm_boot_receiver::Receiver<DeviceFlash> *receiver) {
     boot::watchdogReload();

@@ -8,7 +8,7 @@
 // still reaches the triac (a failed optocoupler or resistor in the detector, an open joint on PA0), the pump runs at full
 // power, and nothing that "switches the pump off" changes the pin: each only sets the level PSM would apply at the next edge.
 // Gaggiuino's PSM ended every gate pulse 5 or 6 ms after its edge with a hardware timer; GaggiMate's PSM has no such timer
-// (L-196; faults-and-watchdog.md section 16).
+// (L-196; faults-and-watchdog.md 6).
 //
 // This is a missing-pulse detector. Every edge PSM accepts restarts it, and the 1 ms system tick checks it:
 // - The zero-cross is lost once an edge has been seen and none came for more than EDGE_TIMEOUT_MS. It stays lost until the next

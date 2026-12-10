@@ -1,5 +1,5 @@
 #pragma once
-// The bootloader's receiver (firmware-update.md 13.6): it answers the module's requests on the OTA channel (UartOta.h,
+// The bootloader's receiver (firmware-update.md 7): it answers the module's requests on the OTA channel (UartOta.h,
 // UartOtaSlots.h) and writes the image into the free slot. Pure: the flash is a template parameter, backed by the bootloader's
 // registers in fork/stm32/bootloader/boot_update.cpp and by a byte array in test/fork/test_boot_receiver.
 // Invariants: BEGIN erases nothing, and a duplicate BEGIN (same size and MD5) resumes the transfer. BEGIN is refused while the
@@ -25,7 +25,7 @@ enum class After : uint8_t { Stay, Reset };
 //   uint32_t imageCrc(uint32_t address, uint32_t size)      gm_slots::crc32Image() of that flash
 //   void service()                                          keepalives and the watchdog during long work
 // Requests that arrive while the flash is busy never reach handle(): the bootloader drops them, and the sender's retransmit is
-// answered (13.6 step 3).
+// answered (7.5 step 3).
 template <class Flash> class Receiver {
   public:
     Receiver(Flash &flash, const gs::SlotState states[gs::SLOT_COUNT], uint32_t bootloaderVersion)
@@ -112,7 +112,7 @@ template <class Flash> class Receiver {
         const uint32_t size = ota::getU32(request + 1);
         const uint8_t *md5 = request + 5;
         if (active_ && size == size_ && ota::sameMd5(md5, md5_))
-            return respond(out, ota::CMD_BEGIN, ota::STATUS_OK, written_); // a duplicate: carry on (13.6 step 2)
+            return respond(out, ota::CMD_BEGIN, ota::STATUS_OK, written_); // a duplicate: carry on (7.5 step 2)
         if (gs::lastConfirmed(states_, free_)) {
             // The newest image runs on trial and the free slot holds the only confirmed one. The module switches back to that
             // one with ACTIVATE first; then the trial's slot is free and nothing confirmed is lost. A sender that does not
@@ -154,7 +154,7 @@ template <class Flash> class Receiver {
             return respond(out, ota::CMD_DATA, ota::STATUS_BAD_OFFSET, written_);
         if (offset % 4 != 0 || (count % 4 != 0 && offset + count != size_))
             return refuse(out, ota::CMD_DATA, ota::STATUS_WRITE_FAILED, ota::REASON_ALIGNMENT);
-        if (offset == 0) { // 13.6 step 4: a program for the free slot, checked before anything is erased
+        if (offset == 0) { // 7.5 step 4: a program for the free slot, checked before anything is erased
             if (count < 8 || !gs::vectorTableFits(free_, size_, ota::getU32(bytes), ota::getU32(bytes + 4)))
                 return refuse(out, ota::CMD_DATA, ota::STATUS_WRITE_FAILED, ota::REASON_NOT_FOR_SLOT);
         }
@@ -235,7 +235,7 @@ template <class Flash> class Receiver {
         fields.version = version;
         uint32_t fresh[gs::HEADER_WORDS];
         gs::buildHeader(fresh, fields);
-        // 13.3: the fixed part, then the magic last, so a power cut before the magic leaves the slot invalid.
+        // 4.1: the fixed part, then the magic last, so a power cut before the magic leaves the slot invalid.
         const uint32_t base = gs::SLOT_BASE[free_];
         if (!flash_.programWords(base + 4 * gs::H_LAYOUT, fresh + gs::H_LAYOUT, gs::H_HEADER_CRC - gs::H_LAYOUT + 1) ||
             !flash_.programWords(base + 4 * gs::H_MAGIC, fresh + gs::H_MAGIC, 1) ||
@@ -277,7 +277,7 @@ template <class Flash> class Receiver {
                 seq = states_[s].seq;
         ++seq;
         const uint32_t value[2] = {seq, ~seq};
-        after_ = After::Reset; // written or torn, the next boot decides; a torn pair is ignored (13.10)
+        after_ = After::Reset; // written or torn, the next boot decides; a torn pair is ignored (section 9)
         if (!flash_.programWords(gs::SLOT_BASE[slot] + 4 * (gs::H_ACTIVATIONS + 2 * pair), value, 2))
             return respond(out, ota::CMD_ACTIVATE, ota::STATUS_WRITE_FAILED, ota::REASON_ACTIVATION_WRITE);
         states_[slot].seq = gs::effectiveSeq(words);

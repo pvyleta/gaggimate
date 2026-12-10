@@ -1,7 +1,7 @@
 // STM32 port: bring-up diagnostics, built only with -DGM_STM32_DIAG. A task of its own, "diag", at tskIDLE_PRIORITY (below every
 // control task, and not in the task watchdog's list) logs stack margins, heap, ADC timing and task-mark gaps every
 // GM_DIAG_PERIOD_MS as "[ms][I][diag] <record> key=value ...". What each field means and which values are a problem:
-// faults-and-watchdog.md section 10.
+// faults-and-watchdog.md 8.
 //
 // It must never block or slow a control task. USBSerial::write() spins while the transmit queue is full and no host reads, so
 // it reads and writes nothing while no reader exists, writes a line only if the queue has room for all of it (gm_usb_try_write(),

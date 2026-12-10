@@ -1,6 +1,6 @@
 *** Comments ***
-Stage 4b of fork/docs/side-quests/SQ-07-simulate-the-machine.md;
-gap G3 of fork/docs/side-quests/SQ-07/stage-3-feasibility.md section 5.
+Stage 4b of SQ-07 (#92);
+gap G3 of SQ-07's stage 3 feasibility report (#92) section 5.
 DMA circular mode (models/GaggiF411Dma.cs). The bootloader's update mode receives J1 by DMA1 stream 5
 into a 4 KB ring (boot_update.cpp); Renode's stock DMA stopped at the end of the buffer, so after 4,096 bytes nothing more
 arrived and an update could not finish.
@@ -13,7 +13,7 @@ Resource            ${CURDIR}/common.resource
 *** Test Cases ***
 The J1 Helper Frames As The Module Does
     [Documentation]    j1.py against the bytes test/fork/test_frozen_link records for the module and the board (firmware-update.md
-    ...    13.11), so the other tests speak the bootloader's real protocol.
+    ...    10), so the other tests speak the bootloader's real protocol.
     Execute Command    include @${CURDIR}/j1.py
     ${frame}=    Execute Command    j1_frame_hex "05"
     Should Be Equal    ${frame.strip()}    05 01 05 9B 7E 00

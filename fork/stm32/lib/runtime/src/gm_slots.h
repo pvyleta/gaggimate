@@ -1,5 +1,5 @@
 #pragma once
-// The controller's side of the bootloader (firmware-update.md 13.5 and 13.6), in the slot builds only (GM_STM32_SLOTS,
+// The controller's side of the bootloader (firmware-update.md 6 and 7), in the slot builds only (GM_STM32_SLOTS,
 // env:controller-stm32-blackpill-a and -b). Implemented in gm_slots.cpp.
 #ifdef GM_STM32_SLOTS
 #include <stddef.h>
@@ -9,7 +9,7 @@ namespace gm_slots {
 struct ImageInfo; // gm_slots_logic.h
 }
 
-// The image info block (firmware-update.md 13.3), 16 B aligned, found by the bootloader and gm_slot_header.py by its
+// The image info block (firmware-update.md 4.3), 16 B aligned, found by the bootloader and gm_slot_header.py by its
 // magic. It carries the build's version stamp, which only the application's sources can see, so the application defines it
 // (src/controller/stm32_image_info.cpp). gm_slots_poll() reads it, which keeps --gc-sections from dropping it.
 extern "C" const gm_slots::ImageInfo gm_image_info;

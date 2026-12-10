@@ -1,5 +1,5 @@
-// Part of the machine sim, stage 4b of fork/docs/side-quests/SQ-07-simulate-the-machine.md; gaps G2 and G4 of
-// fork/docs/side-quests/SQ-07/stage-3-feasibility.md section 5.
+// Part of the machine sim, stage 4b of SQ-07 (#92); gaps G2 and G4 of
+// SQ-07's stage 3 feasibility report (#92) section 5.
 // The STM32F411's reset and clock control (RCC) for Renode 1.17.1, in place of the stock
 // STM32F4_RCC. Renode compiles this file at load time (`include @GaggiF411Rcc.cs`). Registers as RM0383 section 6.3; the
 // stock model (renode-infrastructure 137582ff, MIT licence, Copyright (c) 2010-2026 Antmicro) was the starting point.

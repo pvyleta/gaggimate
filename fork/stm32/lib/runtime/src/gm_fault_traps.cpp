@@ -1,6 +1,6 @@
 // STM32 port: traps that turn silent memory and arithmetic errors into faults (gm_fault_traps.h). Each fault then ends in the
 // fail-safe stop (gm_failsafe.cpp): outputs off, a post-mortem record, and the watchdog's reset. What each trap catches, the
-// region map and why no fault in a fault handler can lock the chip up with the outputs on: faults-and-watchdog.md section 14.
+// region map and why no fault in a fault handler can lock the chip up with the outputs on: faults-and-watchdog.md 4.
 #ifdef GM_PLATFORM_STM32
 
 #include <Arduino.h>

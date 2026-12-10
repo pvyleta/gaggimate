@@ -1,5 +1,5 @@
-// Part of the machine sim, stage 4b of fork/docs/side-quests/SQ-07-simulate-the-machine.md; gap G2 of
-// fork/docs/side-quests/SQ-07/stage-3-feasibility.md section 5.
+// Part of the machine sim, stage 4b of SQ-07 (#92); gap G2 of
+// SQ-07's stage 3 feasibility report (#92) section 5.
 // The STM32F411's independent watchdog (IWDG) for Renode 1.17.1, in place of the stock
 // STM32_IndependentWatchdog. Renode compiles this file at load time (`include @GaggiF411Iwdg.cs`). Based on Renode's
 // STM32_IndependentWatchdog.cs (renode-infrastructure 137582ff, MIT licence, Copyright (c) 2010-2026 Antmicro).

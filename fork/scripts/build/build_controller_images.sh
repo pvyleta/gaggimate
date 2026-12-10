@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Builds the BlackPill's two slot builds and puts them where the module's build embeds them: the module carries the
-# controller builds of its own commit and updates the controller at start (SQ-02 D10, T-31, firmware-update.md 13.12).
+# controller builds of its own commit and updates the controller at start (SQ-02 D10, T-31, firmware-update.md 11.3).
 #
 #   fork/scripts/build/build_controller_images.sh                       then
 #   python -m platformio run -e display-headless-n16r8
@@ -17,7 +17,7 @@ PYTHON="${PYTHON:-python}"
 command -v "$PYTHON" >/dev/null 2>&1 || PYTHON=python3
 OUT="src/display/controllerimages"
 
-# A test-fault build (faults-and-watchdog.md section 11) or any other extra flag must never ride along into the module.
+# A test-fault build (faults-and-watchdog.md section 9.3) or any other extra flag must never ride along into the module.
 if [[ -n "${PLATFORMIO_BUILD_FLAGS:-}" ]]; then
     echo "build_controller_images: PLATFORMIO_BUILD_FLAGS is set ($PLATFORMIO_BUILD_FLAGS); unset it first" >&2
     exit 1

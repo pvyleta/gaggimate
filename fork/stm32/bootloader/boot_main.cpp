@@ -1,10 +1,10 @@
-// The bootloader's main (firmware-update.md 13.4 and 13.8): runs from SRAM after the start-up code (boot_start.cpp). It
+// The bootloader's main (firmware-update.md 5 and 5.2): runs from SRAM after the start-up code (boot_start.cpp). It
 // hands the reset cause to the application, checks both slots, runs decide() and writes its flag words, then starts a slot.
-// Where decide() says to wait for the module, the update mode takes over (boot_update.cpp, 13.6).
+// Where decide() says to wait for the module, the update mode takes over (boot_update.cpp, section 7).
 //
-// Frozen path: a board's bootloader changes only over the ST-Link, so never change what it reads: slots, backup registers, J1
-// (13.11). No Arduino, no HAL, no interrupts: CMSIS registers only. On the way to a slot the chip stays on its 16 MHz internal
-// clock (HSI), as the application expects to find it; only the update mode, which always ends in a reset, starts the crystal.
+// Frozen path (section 10): a board's bootloader changes only over the ST-Link, so never change what it reads: slots, backup
+// registers, J1. No Arduino, no HAL, no interrupts: CMSIS registers only. On the way to a slot the chip stays on its 16 MHz
+// internal clock (HSI), as the application expects; only the update mode, which always ends in a reset, starts the crystal.
 #include "boot_hw.h"
 #include <gm_slots_logic.h>
 #include <stdint.h>
@@ -64,7 +64,7 @@ bool slotValid(uint8_t slot) {
 
 // J1's TX line driven to the UART's idle level (high), where it would float from reset until the application opens USART2
 // about 5 s later. With the line floating, the module saw its link go down and up every 1 to 2 s while the bootloader waited,
-// most likely from its own keepalives coupled in through the next wire (derived from the code, 13.16). The application's
+// most likely from its own keepalives coupled in through the next wire (derived from the code, 7.4). The application's
 // Serial2.begin() takes the pin over as USART2_TX; the update mode does the same (boot_update.cpp).
 void uartLineIdle() {
     GPIOA->BSRR = 1u << PA2;
@@ -73,7 +73,7 @@ void uartLineIdle() {
 }
 
 // One flag word, 32 bits at a time (PSIZE x32, 2.7 to 3.6 V). A word that is already set is left alone: whatever it holds,
-// it counts as set (13.3). The chip waits on the flash for 16 to 100 us; this code runs from SRAM and does not mind.
+// it counts as set (4.1). The chip waits on the flash for 16 to 100 us; this code runs from SRAM and does not mind.
 void programWord(uint32_t address, uint32_t value) {
     volatile uint32_t *word = reinterpret_cast<volatile uint32_t *>(address);
     if (*word != ERASED)
@@ -92,7 +92,7 @@ void programWord(uint32_t address, uint32_t value) {
     }
     FLASH->CR &= ~FLASH_CR_PG;
     FLASH->CR |= FLASH_CR_LOCK;
-    // An error leaves the word erased or torn. Either way decide() reads it correctly at the next reset (13.10).
+    // An error leaves the word erased or torn. Either way decide() reads it correctly at the next reset (section 9).
 }
 
 void applyWrites(const Decision &d) {
@@ -109,8 +109,8 @@ void setWatchdog(uint32_t prescaler, uint32_t reload) {
     IWDG->KR = 0xAAAAu;
 }
 
-// 13.4, "to start a slot". The application's start-up code expects a chip as a reset leaves it, apart from the outputs, which
-// stay driven off, and the watchdog, which STM32duino's IWatchdog.begin() takes over (13.1).
+// 5.5, "Starting a slot". The application's start-up code expects a chip as a reset leaves it, apart from the outputs, which
+// stay driven off, and the watchdog, which STM32duino's IWatchdog.begin() takes over (section 2).
 __attribute__((noreturn)) void startSlot(uint8_t slot) {
     RTC->BKP17R = MODE_NONE; // the mode word back to empty: a watchdog reset from here on is the application's
     PWR->CR &= ~PWR_CR_DBP;
@@ -143,7 +143,7 @@ __attribute__((noreturn)) void startSlot(uint8_t slot) {
 } // namespace
 
 extern "C" __attribute__((noreturn)) void bootloader_main() {
-    // 13.8: the reset cause to BKP18R and its complement to BKP19R for the application's post-mortem, then the flags cleared,
+    // 5.2: the reset cause to BKP18R and its complement to BKP19R for the application's post-mortem, then the flags cleared,
     // so the next reset shows only its own cause. The mode word says "in bootloader" until a slot starts.
     const uint32_t resetFlags = RCC->CSR & RESET_FLAGS;
     RCC->APB1ENR |= RCC_APB1ENR_PWREN;
@@ -171,6 +171,6 @@ extern "C" __attribute__((noreturn)) void bootloader_main() {
         startSlot(d.slot);
 
     // The application asked for an update (BEGIN or ACTIVATE), or no slot can start: wait for the module with the outputs off
-    // (13.6, 13.7). This ends in a reset, never in a jump: the next boot runs decide() on what the update left in flash.
+    // (7, 7.7). This ends in a reset, never in a jump: the next boot runs decide() on what the update left in flash.
     boot::runUpdate(states);
 }

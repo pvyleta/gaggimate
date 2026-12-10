@@ -1,5 +1,5 @@
 // STM32 port: the controller's log and serial console over J1, for the module to serve on Wi-Fi (SQ-03). What it does and why:
-// fork/docs/side-quests/SQ-03-controller-log-over-wifi.md section 3. Wire format: lib/NanoPbComm/src/uart/UartLog.h. The ring:
+// remote-log.md 2.1. Wire format: lib/NanoPbComm/src/uart/UartLog.h. The ring:
 // gm_remote_log_logic.h.
 //
 // Two rules keep it out of the control loops' way:

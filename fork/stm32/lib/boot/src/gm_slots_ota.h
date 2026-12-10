@@ -1,5 +1,5 @@
 #pragma once
-// A slot header as the INFO answer reports it (firmware-update.md 13.6). Shared by the bootloader's receiver
+// A slot header as the INFO answer reports it (firmware-update.md 7.3). Shared by the bootloader's receiver
 // (gm_boot_receiver_logic.h) and the application's answer (fork/stm32/lib/runtime/src/gm_slots.cpp), so both ends describe the
 // slots the same way. Pure: test/fork/test_boot_receiver.
 //

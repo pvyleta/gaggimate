@@ -1,7 +1,7 @@
 #pragma once
 // STM32 port: stand-in for Arduino-ESP32's Update (OTA) class. It refuses every update, because the running application
 // never writes its own flash for an update. The controller is updated through the bootloader over J1 (firmware-update.md
-// 13.6, releasing.md section 1).
+// 7, releasing.md section 1).
 #include <cstddef>
 #include <cstdint>
 

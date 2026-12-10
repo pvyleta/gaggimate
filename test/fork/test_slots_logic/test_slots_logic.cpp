@@ -1,4 +1,4 @@
-// Host tests for the bootloader's slot logic (firmware-update.md 13.3 and 13.4): the slot header, the image info block,
+// Host tests for the bootloader's slot logic (firmware-update.md 4 and 5): the slot header, the image info block,
 // the CRC, decide() and the bootloader's output pin list. The expected numbers for the fixed image come from
 // `python fork/scripts/build/gm_slot_header.py --selftest`, so the Python writer of slot.bin and the C++ reader in the bootloader
 // cannot drift apart unnoticed.
@@ -233,7 +233,7 @@ void test_image_info_is_found_only_aligned_and_whole() {
     TEST_ASSERT_EQUAL(-1, findImageInfo(image, sizeof(image)));
 }
 
-// ---- decide(): the table in 13.4 and the cases around it ------------------------------------------------------------------
+// ---- decide(): the table in 5.4 and the cases around it -------------------------------------------------------------------
 void test_decide_normal_start_is_the_newest_confirmed() {
     const SlotState s[2] = {confirmed(4), confirmed(3)};
     const Decision d = decide(s, MODE_NONE, POR);

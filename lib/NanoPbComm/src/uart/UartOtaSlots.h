@@ -5,9 +5,9 @@
 
 // The two requests the fork adds to the UART update protocol in UartOta.h, for a controller with a bootloader and two flash
 // slots (the BlackPill's slot builds, GM_STM32_SLOTS), and the module's choices at start and in the follow-up
-// (GM_CONTROLLER_SLOTS); firmware-update.md 13.6 and 13.9 (SQ-02). Shared by three programs that are updated separately:
+// (GM_CONTROLLER_SLOTS); firmware-update.md 7 and 8 (SQ-02). Shared by three programs that are updated separately:
 // the bootloader (fork/stm32/bootloader/), the slot builds' receiver (UartOtaReceiverStm32.cpp) and the module
-// (src/display/core/). So everything here is part of the frozen path (13.11): the command codes, the request and answer layouts
+// (src/display/core/). So all of it is part of the frozen path (section 10): the command codes, the request and answer layouts
 // and the reason values never change. A new field is appended under a new INFO_LAYOUT. Pure, no Arduino: test_uart_ota_slots.
 //
 //   INFO      [0x05]                    -> [0x85][OK][INFO_LAYOUT u32] then the InfoAnswer fields below (INFO_RESPONSE_LEN)
@@ -219,7 +219,7 @@ inline AppAction appAction(const uint8_t *request, size_t length, uint8_t out[RE
 
 inline void busyAnswer(uint8_t cmd, uint8_t out[RESPONSE_LEN]) { putResponse(out, cmd, STATUS_BAD_STATE, REASON_BUSY); }
 
-// ---- The module's choice at start (13.9) ----------------------------------------------------------------------------------
+// ---- The module's choice at start (8.1) -----------------------------------------------------------------------------------
 enum class PlanKind : uint8_t {
     UpToDate, // the slot that runs (or that the bootloader will start) holds the module's build for it
     Rejected, // the free slot holds the module's build, rejected: never sent again on its own (D7)
@@ -266,11 +266,11 @@ inline Plan planUpdate(const InfoAnswer &info, const uint8_t md5ForSlot[SLOT_COU
     return plan;
 }
 
-// ---- The module's follow-up after an install (13.9 step 6, T-37) ---------------------------------------------------------
-// The bootloader restarts its 30 s give-up at every request on the OTA channel, INFO included (fork/stm32/bootloader/
-// boot_update.cpp), and it is updated only over the ST-Link (13.11), so the module has to stop holding it there itself. A
-// follow-up that kept asking INFO would keep a bootloader that waits after a failure (a refused ACTIVATE, no answer to BEGIN)
-// in its update mode for the follow-up's 5 minutes, with the machine stopped.
+// ---- The module's follow-up after an install (8.1 step 6, T-37) ----------------------------------------------------------
+// The bootloader restarts its 30 s give-up at every request on the OTA channel, INFO included
+// (fork/stm32/bootloader/boot_update.cpp), and it is updated only over the ST-Link (section 10), so the module has to
+// stop holding it there itself. A follow-up that kept asking INFO would keep a bootloader that waits after a failure (a
+// refused ACTIVATE, no answer to BEGIN) in its update mode for the follow-up's 5 minutes, with the machine stopped.
 enum class FollowUpStep : uint8_t {
     Ask,   // an application answered: ask again at the follow-up's pace
     Abort, // the bootloader waits although it holds a slot it can start: ABORT makes it leave and start that slot at once
@@ -285,7 +285,7 @@ inline bool startable(const SlotInfo &slot) { return slot.valid && !slot.rejecte
 
 // What the follow-up does with one INFO answer. Only for the follow-up, which runs after the module's own install step has
 // ended, so no transfer of the module's runs that an ABORT would cut. Not for the check at start: there a waiting bootloader is
-// what lets the module send at once, also when it has no valid slot (13.17). An ABORT never undoes an install or an
+// what lets the module send at once, also when it has no valid slot (8.1). An ABORT never undoes an install or an
 // activation (the bootloader leaves after those anyway) and erases nothing; it only ends the wait that the 30 s give-up would
 // end later. At most one per follow-up: a bootloader that answered it has reset, so one that still waits has nothing to start.
 inline FollowUpStep followUpStep(const InfoAnswer &info, bool abortSent) {
@@ -334,7 +334,7 @@ inline Refusal refusalOf(const uint8_t *answer, uint8_t who) {
 // and sends it nothing, so the controller keeps the old module's last setpoint until its link-loss stop, about 21 s after
 // the last ping or after the new module's link came up (PING_TIMEOUT_SECONDS in GaggiMateController.h). From then on it is
 // idle. The module asks again 5, 10, 20, 30, 30 and 30 s after each refusal, about two minutes in all, which covers the stop
-// even on the HSI fallback's slow clock (13.1), and then gives up until its next start. Each try plans again
+// even on the HSI fallback's slow clock (section 2), and then gives up until its next start. Each try plans again
 // and waits for Standby first wherever the module can see the machine, so no try reaches a process that runs.
 constexpr uint8_t BUSY_RETRIES = 6;
 constexpr uint32_t BUSY_FIRST_RETRY_MS = 5000;
