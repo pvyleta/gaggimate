@@ -103,10 +103,10 @@ class GaggiMateController {
     std::vector<ControllerConfig> configs;
 
     String _version;
-    unsigned long lastPingTime = 0;
+    std::atomic<unsigned long> lastPingTime{0}; // set on the comms task, read on the loop task
     unsigned long lastLedHealthCheck = 0;
     unsigned long lastTankLevelSend = 0;
-    size_t errorState = ERROR_CODE_NONE;
+    std::atomic<size_t> errorState{ERROR_CODE_NONE}; // changed on the comms, loop and thermocouple tasks
 
     const char *LOG_TAG = "GaggiMateController";
 
