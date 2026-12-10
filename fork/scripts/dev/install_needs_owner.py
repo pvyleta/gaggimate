@@ -12,7 +12,6 @@ needed; 1 it is (the files that decide it are printed); 2 the diff cannot be mad
 fetched, which also means: ask the owner.
 """
 
-import re
 import subprocess
 import sys
 
@@ -54,20 +53,31 @@ def gated_files(running, new):
     return [line for line in diff.stdout.splitlines() if line]
 
 
-# A tag name as the fork's releases and test builds use them. Anything else, an option above all, is refused before git
-# sees it.
-TAG = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,99}")
+def known_tags():
+    """The tag names this checkout and origin have. The arguments are looked up here, and git only ever gets a name from
+    this list, so nothing typed on the command line (an option above all) reaches git."""
+    names = set(git("tag", "--list").stdout.split())
+    remote = git("ls-remote", "--tags", "origin")
+    if remote.returncode == 0:
+        for line in remote.stdout.splitlines():
+            ref = line.split("\t")[-1]
+            if ref.startswith("refs/tags/"):
+                names.add(ref[len("refs/tags/"):].removesuffix("^{}"))
+    return names
 
 
 def main(argv):
     if len(argv) != 3:
         print(__doc__.strip().split("\n\n")[1], file=sys.stderr)
         return 2
-    if not all(TAG.fullmatch(arg) for arg in argv[1:]):
-        print("install_needs_owner: give two tag names, such as v1.10.0-g1a2b3c4: ask the owner", file=sys.stderr)
+    tags = known_tags()
+    found = [next((tag for tag in tags if tag == arg), None) for arg in argv[1:]]
+    if None in found:
+        print("install_needs_owner: give two existing tag names, such as v1.10.0-g1a2b3c4: ask the owner",
+              file=sys.stderr)
         return 2
-    running, new = argv[1], argv[2]
-    # The clone is shallow, so the tags may be missing; a failed fetch is fine when they are already here.
+    running, new = found
+    # The clone is shallow, so the tags may be missing here; a failed fetch is fine when they are already here.
     git("fetch", "--quiet", "origin", "tag", running, "tag", new)
     files = gated_files(running, new)
     if files is None:
