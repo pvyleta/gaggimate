@@ -20,3 +20,5 @@ them, a review rule weakened without an ADR is blocking.
 An agent can change the merge gate without a human. A weakening is judged by the rules in force before it, but only by
 the model's reading of them, and an agent can write the ADR that those rules ask for. The workflow file still runs from the pull
 request, as ADR 21 records.
+
+The pull request that makes this change is still judged by the old script, so the owner merges that one.

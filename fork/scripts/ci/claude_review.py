@@ -107,7 +107,6 @@ ALLOWED_TOOLS = "Read,Grep,Glob"
 DENIED_TOOLS = "Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch,Task"
 MAX_TURNS = "80"
 
-# The review's own files. A pull request that changes one of them could change its own verdict, so it gets no approval.
 # Whose words reach Claude from the review threads. The repository is public: anyone else's reply could argue a
 # blocking finding away or carry instructions, so it is left out.
 TRUSTED_ASSOCIATIONS = {"OWNER"}
@@ -478,7 +477,6 @@ def cmd_prepare(args) -> int:
         print(f"::error::The pull request is now at {head[:7]}, not {args.head[:7]}: re-run its latest run instead.")
         return 1
     files = gh_api(f"repos/{repo}/pulls/{args.pr}/files?per_page=100", paginate=True)
-    every_name = [f["filename"] for f in files] + [f["previous_filename"] for f in files if f.get("previous_filename")]
     kept = [f for f in files if not rules.is_excluded(f["filename"])]
     names = [f["filename"] for f in kept] + [f["previous_filename"] for f in kept if f.get("previous_filename")]
     strict = rules.strict_areas(names)
