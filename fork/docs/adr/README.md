@@ -29,3 +29,4 @@ One file per decision, numbered. A rejected or superseded decision stays, with i
 | [28](0028-the-fork-own-files-live-under-fork.md) | The fork's own files live under fork/ | Accepted | 2026-12-09 | |
 | [29](0029-docs-with-standard-names.md) | Docs with standard names; the ledger split up | Accepted | 2026-12-10 | |
 | [30](0030-remove-the-boot-time-hardware-check.md) | The boot-time hardware check goes (to be done in #238) | Accepted | 2026-12-10 | |
+| [31](0031-pressure-at-idle-is-left-as-it-is.md) | Pressure at idle is left as it is | Accepted | 2026-12-10 | |
