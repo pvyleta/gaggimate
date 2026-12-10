@@ -133,7 +133,7 @@ request 49 (card T-77 there, open on 2026-12-09) adds such a check, with its own
 
 ## The models
 
-C# files that Renode compiles at load time (`run.sh` includes every `models/*.cs`). The four `GaggiF411*` models start from
+C# files that Renode compiles at load time (`run.sh` includes every `models/*.cs`). The five `GaggiF411*` models start from
 Renode's own (MIT licence, `models/LICENSE-renode-MIT.txt`); each file's header says what it changes and what it leaves out.
 
 | Model | Replaces | What it adds |
@@ -141,6 +141,7 @@ Renode's own (MIT licence, `models/LICENSE-renode-MIT.txt`); each file's header 
 | `GaggiF411Flash.cs` (`flash_controller`) | `STM32F4_FlashController` | The F411's sector table; BSY for the datasheet's typical erase and program times in virtual time; CPU writes checked for PG, PSIZE, row and write protection, and AND-only (a write over unerased flash reads back wrong, no flag); the chip's error flags; fault injection; a reset during an erase leaves the sector torn. |
 | `GaggiF411Rcc.cs` (`rcc`) | `STM32F4_RCC` | Reset flags as the chip keeps them (power-on, pin, software, watchdog; RMVF clears them); SYSCLK from CR/PLLCFGR/CFGR, with SysTick, the DWT and the CPU's instruction rate following HCLK. |
 | `GaggiF411Iwdg.cs` (`iwdg`) | `STM32_IndependentWatchdog` | Resets through the RCC, which sets IWDGRSTF first. |
+| `GaggiF411Timer.cs` (`timer1` to `timer5`, `timer9` to `timer11`) | `STM32_Timer` | A software update event (EGR.UG) loads a preloaded ARR at once, as the chip does, so each esp_timer one-shot on TIM3 runs for its own length, not the previous shot's (#225). |
 | `GaggiF411Dma.cs` (`dma1`, `dma2`) | `STM32DMA` | Circular mode; EN cleared at the end of a normal transfer; a stream starts from its programmed addresses. |
 | `GaggiMax31855.cs` (`gpioPortA.max31855`), `GaggiAds1015.cs` (`i2c1.ads1015`) | (none) | The boot check's two sensors; temperatures, the thermocouple fault and voltages are properties, settable from the monitor (the plant sets the temperature and AIN0). The ADS1015 can hang (`Answering`, T-72); Renode's I2C controller model cannot fail a transfer or hold SDA low, and taking the device out of its child collection left it answering (2026-12-09). |
 | `GaggiPlant.cs` (`gpioPortA.plant`) | (none) | The machine around the board, in virtual time: a 1 ms low pulse on PA0 at each mains zero-cross (100 a second at 50 Hz); the heater (PA15), pump gate (PA1), valve (PC13) and alt relay (PA8) logged as they change, the pump as on and off with its duty; a first-order boiler (1360 W heater, about 920 J/K, 0.8 K/W to the room, cooled by the water drawn through the valve) that sets the MAX31855's temperature; a pump circuit (a vibration pump's flow falling with pressure, a puck, a 12 bar over-pressure valve) that sets the transducer's voltage on AIN0. Constants and their sources are in one block at the top of the file. |

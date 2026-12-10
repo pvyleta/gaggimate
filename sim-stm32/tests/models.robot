@@ -18,12 +18,31 @@ ${IWDG_RLR}                 0x40003008
 ${RCC_CR}                   0x40023800
 ${RCC_PLLCFGR}              0x40023804
 ${RCC_CFGR}                 0x40023808
+${TIM3_CR1}                 0x40000400
+${TIM3_SR}                  0x40000410
+${TIM3_EGR}                 0x40000414
+${TIM3_PSC}                 0x40000428
+${TIM3_ARR}                 0x4000042C
 
 
 *** Keywords ***
 Unlock The Flash
     Execute Command    sysbus WriteDoubleWord ${FLASH_KEYR} 0x45670123
     Execute Command    sysbus WriteDoubleWord ${FLASH_KEYR} 0xCDEF89AB
+
+Fire One Shot Of TIM3
+    [Documentation]    Arms a one-shot of `arr` ticks of 1 us with ARR, UG and CEN, then checks that it has not fired after
+    ...    `before` seconds and has after `after` more.
+    [Arguments]    ${arr}    ${before}    ${after}
+    Execute Command    sysbus WriteDoubleWord ${TIM3_ARR} ${arr}
+    Execute Command    sysbus WriteDoubleWord ${TIM3_EGR} 1
+    Execute Command    sysbus WriteDoubleWord ${TIM3_SR} 0
+    Execute Command    sysbus WriteDoubleWord ${TIM3_CR1} 0x89
+    Execute Command    emulation RunFor "${before}"
+    Bits Should Be    ${TIM3_SR}    1    0
+    Execute Command    emulation RunFor "${after}"
+    Bits Should Be    ${TIM3_SR}    1    1
+    Bits Should Be    ${TIM3_CR1}    1    0
 
 Bits Should Be
     [Arguments]    ${address}    ${mask}    ${expected}
@@ -126,3 +145,15 @@ The PLL Locks Only With Its Input Running
     Execute Command    sysbus WriteDoubleWord ${RCC_CFGR} 0x2
     Bits Should Be    ${RCC_CFGR}    0xC    0x8
     Clocks Should Be    96000000
+
+An Update Event Loads A Preloaded ARR At Once
+    [Documentation]    As esp_timer runs TIM3: 1 MHz ticks, ARR preload and one-pulse mode, each shot armed with a new ARR
+    ...    and UG. On the chip UG loads the new ARR, so each shot lasts its own length; Renode's stock timer kept the
+    ...    old one until the next overflow (#225). The first shot (10 ms) follows the reset value 0xFFFF, the second
+    ...    (2 ms) the first shot's 9999. The CPU is held so that only the monitor touches TIM3.
+    Set Up The BlackPill
+    Execute Command    cpu IsHalted true
+    Execute Command    sysbus WriteDoubleWord ${TIM3_PSC} 95
+    Execute Command    sysbus WriteDoubleWord ${TIM3_CR1} 0x88
+    Fire One Shot Of TIM3    9999    0.009    0.002
+    Fire One Shot Of TIM3    1999    0.0015    0.001
