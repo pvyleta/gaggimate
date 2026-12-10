@@ -100,7 +100,8 @@ git clang-format                                          # after `git add`: for
 ## Testing
 
 A change is done when its tests pass and your report says which ran, on the PC or in CI. On the PC, run what covers your
-change; CI runs every build and suite on the pull request (except the slow sim tests), so do not repeat them all first
+change. On the pull request, CI builds the BlackPill, the module and the stock `controller` and runs every suite except
+the slow sim tests, so do not repeat all of that first
 ([ADR 38](fork/docs/adr/0038-the-pc-runs-only-what-covers-the-change.md)). Ask for a test on the machine only for what
 neither reaches. [testing.md](fork/docs/development/testing.md) has the simulators' how-to.
 
@@ -109,7 +110,7 @@ neither reaches. [testing.md](fork/docs/development/testing.md) has the simulato
 | Logic in a header the host tests can include | a test in `test/fork/`; run that suite |
 | The display firmware or the web UI | a feature the display simulator can reach gets a test in `fork/scripts/sim_tests/`, marked `@fork_only`; run it with `bash fork/scripts/sim.sh test -- -k <name>` (background) |
 | Anything on the BlackPill | the Robot files that cover it: `bash fork/scripts/sim.sh stm32 test <file>...`; for heater or temperature control also `boiler_hold.robot`, which is slow and not run on pull requests |
-| Firmware, any | build the envs you changed; `compare_images.sh` when an image should not change (CI compares only the stock `controller`) |
+| Firmware, any | build the envs you changed; `compare_images.sh` when an image should not change (CI compares only the stock `controller`). When you touch upstream's display code, build `display` and `display-headless-8m` too: no pull request check fails if they break |
 
 - A sim run is enough for display logic or the web UI that the sim builds; report it as "sim-tested".
 - The machine is still needed for: anything running on the BlackPill; the J1 link and its timing (the sim's controller

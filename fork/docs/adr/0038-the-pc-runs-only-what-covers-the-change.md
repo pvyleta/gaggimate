@@ -17,8 +17,9 @@ simulator's tests and the BlackPill sim's in about 9 minutes (runs of 2026-12-10
 **No local review as a step before the push.** `fork/scripts/dev/local_review.sh` stays for when the owner asks.
 
 **On the PC, run only what covers the change:** the host suite, sim test or Robot file for it, and the builds of the envs
-it touches. CI does the full run. The slow BlackPill sim tests still run on the PC for a change to heater or temperature
-control, because pull-request CI leaves them out.
+it touches. CI does the full run of what it covers. Two things stay on the PC because it does not: the slow BlackPill sim
+tests, for a change to heater or temperature control, and the `display` and `display-headless-8m` builds, for a change to
+upstream's display code, since no pull request check fails if those break.
 
 ## Consequences
 
