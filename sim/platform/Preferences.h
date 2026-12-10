@@ -65,15 +65,41 @@ class Preferences {
         return it == kv().end() ? def : strtod(it->second.c_str(), nullptr);
     }
 
+    size_t putUChar(const char *key, uint8_t value) { return setRaw(key, std::to_string(value)); }
+    uint8_t getUChar(const char *key, uint8_t def = 0) {
+        auto it = kv().find(key);
+        return it == kv().end() ? def : static_cast<uint8_t>(strtoul(it->second.c_str(), nullptr, 10));
+    }
+
+    // Binary values are kept as "hex:..." text, which holds their NUL bytes; any other text reads back as a string.
+    size_t putBytes(const char *key, const void *value, size_t length) {
+        static const char *const digits = "0123456789abcdef";
+        std::string text = "hex:";
+        for (size_t i = 0; i < length; i++) {
+            const uint8_t byte = static_cast<const uint8_t *>(value)[i];
+            text += digits[byte >> 4];
+            text += digits[byte & 15];
+        }
+        return setRaw(key, text) > 0 ? length : 0;
+    }
+
     PreferenceType getType(const char *key) { return kv().count(key) ? PT_STR : PT_INVALID; }
     size_t getBytesLength(const char *key) {
         auto it = kv().find(key);
-        return it == kv().end() ? 0 : it->second.size() + 1;
+        if (it == kv().end())
+            return 0;
+        return isHex(it->second) ? (it->second.size() - 4) / 2 : it->second.size() + 1;
     }
     size_t getBytes(const char *key, void *buf, size_t maxLen) {
         auto it = kv().find(key);
-        if (it == kv().end() || maxLen < it->second.size() + 1)
+        if (it == kv().end() || maxLen < getBytesLength(key))
             return 0;
+        if (isHex(it->second)) {
+            for (size_t i = 0; i < getBytesLength(key); i++)
+                static_cast<uint8_t *>(buf)[i] =
+                    static_cast<uint8_t>(strtoul(it->second.substr(4 + 2 * i, 2).c_str(), nullptr, 16));
+            return getBytesLength(key);
+        }
         memcpy(buf, it->second.c_str(), it->second.size() + 1);
         return it->second.size() + 1;
     }
@@ -97,6 +123,7 @@ class Preferences {
     }
 
   private:
+    static bool isHex(const std::string &text) { return text.compare(0, 4, "hex:") == 0; }
     size_t setRaw(const char *key, const std::string &value) {
         if (_ro)
             return 0;

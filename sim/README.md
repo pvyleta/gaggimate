@@ -63,6 +63,8 @@ IDE (CLion/VSCode) it shows up under the `display-sim` environment as the
   the mock reports both rockers 1.2 s later, as the controller does at its start. With `&settle=1300` that first
   report has every rocker off, and a rocker that is on is reported on 1.3 s later (T-96). The rockers are kept in
   `sim_data/switches`, so a rocker left on is still on at the next start.
+- **Controller log and update** (fork): a stand-in for the BlackPill on a simulated J1 (`sim/comms/SimJ1.h`) takes the
+  module's controller update at start and sends its log; both show at `/api/controller/log`.
 - **AP mode**: `--ap` clears the Wi-Fi credentials, so the display falls back to
   its access point like a fresh device (setup wizard Wi-Fi step). The next run
   without it seeds the sim network again.

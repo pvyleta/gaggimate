@@ -286,7 +286,7 @@ without a restart; the machine then stays in Standby.
 
 Every way an update starts in the module: the web UI's and the Android app's Update and `gm.py update --latest` send
 `req:ota-start` without a tag (gated as above); `gm.py update <tag>` sends one with a tag, which has its own gate
-(Standby, idle, `UpdateClaim`; `gm_ota::installAllowed()` in `lib/OTA/src/OtaTag.h`); the controller update at start
+(Standby, idle, `UpdateClaim`; `gm_ota::installAllowed()` in `fork/lib/gm_update/src/OtaTag.h`); the controller update at start
 (`ControllerSlots::machineIdle()` and the claim); the periodic check (`WebUIPlugin::loop()`) only checks, skips while a
 process runs and starts nothing. No other code in the display firmware writes its image (`esp_ota_begin`,
 `Update.begin`, `ArduinoOTA`, `ElegantOTA`: only `GitHubOTA`). Left as on upstream: the machine's buttons still work

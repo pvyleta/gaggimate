@@ -13,8 +13,7 @@ J1 UART (env `display-headless-n16r8`). The owner uses the machine daily, on mai
 
 Everything the fork adds lives under [`fork/`](fork/README.md), apart from hooks in upstream's files (behind `GM_*` and
 `GAGGIUINO_V3` flags), fixes of upstream bugs, the native tests in `test/fork/`, and whole files that upstream's code
-includes and compiles, such as `lib/GaggiMateController/src/GaggiuinoV3Check.cpp` and
-`lib/NanoPbComm/src/uart/UartOtaSlots.h` ([ADR 28](fork/docs/adr/0028-the-fork-own-files-live-under-fork.md); their
+includes and compiles, such as `lib/GaggiMateController/src/GaggiuinoV3Check.cpp` ([ADR 28](fork/docs/adr/0028-the-fork-own-files-live-under-fork.md); their
 final place is part of #211). The code map in CONTRIBUTING.md
 describes upstream's part and is accurate.
 
@@ -111,8 +110,8 @@ machine only for what the PC cannot reach. [testing.md](fork/docs/development/te
 | Firmware, any | the three builds above, and `compare_images.sh` when the images should not change |
 
 - A sim run is enough for display logic or the web UI that the sim builds; report it as "sim-tested".
-- The machine is still needed for: anything running on the BlackPill; the J1 link and its timing; fork features the sim
-  does not build (`GM_REMOTE_LOG`, the controller update through the module); pins and drivers; Wi-Fi, mDNS, MQTT,
+- The machine is still needed for: anything running on the BlackPill; the J1 link and its timing (the sim's controller
+  on J1, for the log and the controller update, is a stand-in); pins and drivers; Wi-Fi, mDNS, MQTT,
   HomeKit, BLE scales and OTA; real temperatures and pressures. Safety paths and anything on mains always need the
   mains rules' set-up.
 - Put the build on the machine yourself when it needs a check there (hard rule 5), and ask the owner only for what
