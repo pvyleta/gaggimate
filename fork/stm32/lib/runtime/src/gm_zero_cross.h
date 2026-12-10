@@ -5,7 +5,7 @@
 //   latched.
 // - The FreeRTOS tick hook, every millisecond, cuts the gate (drives PA1 low through its GPIO register) when the zero-cross is
 //   lost, and raises the fault.
-// - The loop task (src/controller/main.cpp) takes the fault and calls GaggiMateController::zeroCrossShutdown(), which stops the
+// - The loop task (GmControllerHooks::loopPass()) takes the fault and calls zeroCrossShutdown(), which stops the
 //   other outputs and reports ERROR_CODE_ZERO_CROSS to the module, latched until a restart.
 // DimmedPump holds its PSM as a WatchedPsm, so the watchdog knows whether the pump is asked to run, and an off command
 // (DimmedPump::setPower with level 0) drives the gate low at once instead of at the next edge.

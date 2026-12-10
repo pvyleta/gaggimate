@@ -1,7 +1,8 @@
-// The UartOtaReceiver of the STM32 builds (GM_PLATFORM_STM32), see UartOtaReceiver.h; every other build compiles this
-// file to nothing. fork/scripts/build/stm32_sources.py leaves the full receiver, UartOtaReceiver.cpp, out of the STM32 build. Its
-// source stays untouched, so the ESP32 binaries are byte-identical (a log call's line number is part of its machine
-// code).
+// The UartOtaReceiver of the STM32 builds (GM_PLATFORM_STM32); every other build compiles this file to nothing.
+// fork/scripts/build/stm32_sources.py leaves the full receiver, UartOtaReceiver.cpp, out of the STM32 build: it writes the
+// next OTA partition through Update, which one flash bank cannot do, and its task, queue and buffers cost about 9 KB of RAM
+// (stm32-port.md 6.6). Upstream's header serves both. This one answers from the transport's thread and uses only the
+// transport; isUpdating() stays false and the start callback never fires.
 //
 // controller-stm32-blackpill, with no bootloader, refuses every update (UartOtaRefusal.h). The slot builds (GM_STM32_SLOTS,
 // firmware-update.md 7.1) answer INFO from the two slot headers and hand BEGIN and ACTIVATE to the bootloader: if the
@@ -9,8 +10,8 @@
 // answers the module's retransmit. The application never erases or writes flash for an update.
 #ifdef GM_PLATFORM_STM32
 
-#include "UartOtaReceiver.h"
 #include <esp_log.h>
+#include <uart/UartOtaReceiver.h>
 #ifdef GM_STM32_SLOTS
 #include <UartOtaSlots.h>
 #include <gm_slots.h>

@@ -18,10 +18,9 @@ stop (T-72). The check turns either into a restart loop instead.
 ## Decision
 
 Remove the check: `GaggiuinoV3Check`, `BoardCheck.h` and their host test. The V3 build will take its fixed
-configuration and log it. To be done in #238; until that merges, the check is still in the code and a dead amplifier or
-ADC still ends in the restart loop. ADR 8 stands for the fixed configuration.
+configuration and log it. Done with #231 on 2026-12-10, which closed #238. ADR 8 stands for the fixed configuration.
 
 ## Consequences
 
-Once #238 merges: about 390 fewer lines in upstream's folders, and a board with a dead amplifier or ADC will start and
+About 390 fewer lines in upstream's folders, and a board with a dead amplifier or ADC will start and
 report the fault at run time instead of restarting. No safety stop changes.

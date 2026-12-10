@@ -63,7 +63,7 @@ constexpr TaskPlan GOOD_BOOT[TASK_COUNT] = {
     {6000, 250, NEVER_STOPS}, // TASK_THERMOCOUPLE
     {7000, 2, NEVER_STOPS},   // TASK_ADC
     {8000, 17, NEVER_STOPS},  // TASK_PUMP
-    {8550, 100, NEVER_STOPS}, // TASK_BREW_SWITCH: marks once setup() has returned (watchSwitchTasks())
+    {8550, 100, NEVER_STOPS}, // TASK_BREW_SWITCH: marks once setup() has returned (setupDone())
     {8550, 100, NEVER_STOPS}, // TASK_STEAM_SWITCH
 };
 

@@ -1,7 +1,7 @@
 // STM32 port: what a slot build of the controller adds for the bootloader (firmware-update.md 4.3 and 6): the confirm
 // of a trial image, and the INFO answer and the reset into the bootloader for the OTA channel's receiver (7.1). The image info
 // block that tells the bootloader what the image is carries the build's version stamp, so the application defines it
-// (src/controller/stm32_image_info.cpp). Not in controller-stm32-blackpill, which runs without a bootloader.
+// (fork/stm32/app/stm32_image_info.cpp). Not in controller-stm32-blackpill, which runs without a bootloader.
 #if defined(GM_PLATFORM_STM32) && defined(GM_STM32_SLOTS)
 
 #include <Arduino.h>

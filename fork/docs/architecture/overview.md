@@ -66,7 +66,7 @@ its headless display in [gaggimate.md](gaggimate.md) (L-100 to L-107, L-136); th
 
 ### 3.1 The BlackPill: the controller
 
-The BlackPill runs upstream's controller code (`lib/GaggiMateController`, started from `src/controller/main.cpp`) on
+The BlackPill runs upstream's controller code (`lib/GaggiMateController`, started from `fork/stm32/app/main.cpp`) on
 FreeRTOS, through the STM32 port in `fork/stm32/lib/`: `compat` makes the ESP-IDF and Arduino-ESP32 calls the controller
 uses work on the STM32, `runtime` adds the fork's start-up, fault and logging code, and `boot` holds the logic the
 bootloader shares with the controller. The board config is `GAGGIUINO_V3_STM32`, chosen at build time (`-DGAGGIUINO_V3`)

@@ -35,11 +35,6 @@ class GaggiMateController {
     void loop(void);
 
     void registerBoardConfig(ControllerConfig config);
-#ifdef GM_STM32_SLOTS
-    // True while a trial image may confirm itself (firmware-update.md 6): linked, a message from the module in the
-    // last 5 s, no error, pump and valve off. gm_slots_poll() and the task watchdog check the 60 s and the marks.
-    bool slotConfirmReady(unsigned long now) const;
-#endif
 
   private:
     void clearRetainedOutputDemands();
@@ -114,51 +109,8 @@ class GaggiMateController {
     size_t errorState = ERROR_CODE_NONE;
 
     const char *LOG_TAG = "GaggiMateController";
-#ifdef GM_STM32_SLOTS
-    // Last in the class, so that no declaration above moves: the stock controller's ELF records their line numbers.
 
-  public:
-    // Asked on the comms task before the controller resets into the bootloader for an update (firmware-update.md 7.1).
-    // True if the machine is idle (pump power 0, valve closed, no heater setpoint, no autotune); every output is then
-    // switched off.
-    bool slotEnterUpdate();
-
-  private:
-    // When the module last sent a message: a ping or a control message (handlePing()). Unlike lastPingTime it is not reset
-    // when the link comes up, so a reconnect alone never lets slotConfirmReady() confirm a trial image.
-    std::atomic<unsigned long> lastModulePingTime{0}; // written on the comms task, read on the loop task
-#endif
-#ifdef GM_HEATER_RISE_GUARD
-    // Last in the class, as above, so that the stock controller's declarations keep their line numbers.
-
-  public:
-    // T-77: with GM_HEATER_RISE_TRIP, stops the heater, as an over-temperature does, when it runs hard and the boiler's
-    // reading does not rise (peripherals/HeaterRiseGuard.h); no build sets that flag (T-95). Call it on the loop task after
-    // each loop(); upstream would call it inside loop(). While the temperature error is latched it also stops any output
-    // that a racing command switched back on, with or without the flag.
-    void checkHeaterRise(unsigned long now);
-
-  private:
-    void holdRunawayLatch();
-#endif
-#ifdef GM_PLATFORM_STM32
-    // After the block above and for the same reason, last in the class.
-
-  public:
-    // Called on the loop task after each loop() pass (T-72, gm_pressure_guard_logic.h). Raises the pressure sensor error when
-    // the pressure reading has been stale for a second while the pump regulates on it, and clears it once samples have come
-    // again for a second.
-    void checkPressureReading();
-
-    // Called when the zero-cross watchdog (gm_zero_cross.h; T-71, faults-and-watchdog.md 6) found the edges gone with the
-    // pump on, and already holds the pump's gate off. Stops every output and latches ERROR_CODE_ZERO_CROSS, reported to the
-    // module, until a restart. On the loop task.
-    void zeroCrossShutdown();
-
-    // T-83: the brew and steam switches' tasks mark the task watchdog's slots from here on. Once, on the loop task, right
-    // after setup() and before the loop's first mark, so each gets its full timeout from the end of start-up.
-    void watchSwitchTasks();
-#endif
+    friend class GmControllerHooks; // the fork's side (fork/lib/gm_hooks/src/GmControllerHooks.h)
 };
 
 #endif // GAGGIMATECONTROLLER_H

@@ -204,7 +204,7 @@ Every controller image does it again in the first call of its own `Reset_Handler
 (`__wrap_SystemInit()` in `fork/stm32/lib/runtime/src/gm_failsafe.cpp`, `-Wl,--wrap=SystemInit`): about 200 instructions
 after a reset, before `.data`, `.bss`, the constructors or the clocks, so an image flashed without the bootloader no longer
 leaves them floating until `setup()` (VERIFIED, disassembly; the build fails if `Reset_Handler`'s first call is anything
-else, `fork/scripts/build/stm32_sources.py`). `setup()` in `src/controller/main.cpp` does it a third time.
+else, `fork/scripts/build/stm32_sources.py`). `setup()` in `fork/stm32/app/main.cpp` does it a third time.
 Read over SWD, the outputs were low from 2 ms after a reset (BENCH, L-168). The fail-safe drives the same list off on
 every fault ([faults-and-watchdog.md section 2](../architecture/faults-and-watchdog.md#2-the-fail-safe-stop)).
 
@@ -367,16 +367,16 @@ The pin map of `GAGGIUINO_V3_STM32`, checked row by row against `ControllerConfi
 
 ### 8.2 Where the pins are defined
 
-- **`lib/GaggiMateController/src/GaggiuinoV3Outputs.h`** names the four outputs once, with the level that switches each
+- **`fork/stm32/lib/board/src/GaggiuinoV3Outputs.h`** names the four outputs once, with the level that switches each
   on, as compile-time constants in flash: `GAGGIUINO_V3_HEATER` `{PA15, 1}`, `GAGGIUINO_V3_ALT` `{PA8, 1}`,
   `GAGGIUINO_V3_PUMP` `{PA1, 1}` and `GAGGIUINO_V3_VALVE` `{PC13, 1}`, and the list `GAGGIUINO_V3_OUTPUTS`. The config,
-  `setup()` in `src/controller/main.cpp` and the fail-safe (`fork/stm32/lib/runtime/src/gm_failsafe.cpp`) all take
+  `setup()` in `fork/stm32/app/main.cpp` and the fail-safe (`fork/stm32/lib/runtime/src/gm_failsafe.cpp`) all take
   their pins from it; the fail-safe cannot use the config object, which is built at run time in RAM. A `static_assert`
   keeps the heater's and the pump's on level at 1, because `Heater::writeOutput` and PSM switch on with HIGH whatever
   the table says.
 - **`fork/stm32/lib/boot/src/gm_boot_outputs.h`** is the bootloader's copy of the same four outputs as GPIO port and pin
   numbers, since the bootloader has no Arduino pin names. The host test `test/fork/test_slots_logic` keeps the two equal.
-- **`lib/GaggiMateController/src/ControllerConfig.h`** defines `GAGGIUINO_V3_STM32`, named "Gaggiuino PCB v3 (STM32F411
+- **`fork/stm32/lib/board/src/GaggiuinoV3Board.h`**, included by upstream's `ControllerConfig.h`, defines `GAGGIUINO_V3_STM32`, named "Gaggiuino PCB v3 (STM32F411
   BlackPill)", inside `#ifdef GAGGIUINO_V3`; built with `GAGGIUINO_V3` but without `GM_PLATFORM_STM32`, the header stops
   with `#error`. Besides the pins of section 8.1, it sets the capabilities `dimming` and `pressure` (no dual boiler, no
   SSR pump, no LED, no ToF), `adcRates = {500, 0, 0, 0}` (AIN0 only), `pressureControlRate = PressureControlRate::Hz60`,
@@ -393,33 +393,15 @@ The pin map of `GAGGIUINO_V3_STM32`, checked row by row against `ControllerConfi
 J5 (PB15), J27 (USART1 on PA9 and PA10), J2 beyond the I2C1 bus it shares with the ADC, I2C2 (PB10, PB3), SPI1's MOSI
 (PA7) and NSS (PA4), and the other spare nets of section 3.3.
 
-## 9. The boot-time hardware check
+## 9. Board selection at boot
 
 The V3 has no GaggiMate ID divider, so the V3 build skips upstream's board detection: `detectBoard()` takes
-`GAGGIUINO_V3_STM32` directly ([ADR 8](../adr/0008-skip-board-detection-in-the-gaggiuino.md)) and checks the hardware
-instead of reading an ID. `verifyGaggiuinoV3Hardware()` (`lib/GaggiMateController/src/GaggiuinoV3Check.cpp`, with its
-decisions in `BoardCheck.h` and the host test `test/fork/test_board_check`) runs two checks, logs each result, and
-passes only if both pass:
-
-- **The thermocouple amplifier.** Three frames from the MAX31855 on the software-SPI pins, 120 ms apart. Each frame must
-  be well formed: not all zeros or all ones, the reserved bits D17 and D3 zero, and the fault bit D16 set exactly when one
-  of D2 to D0 is. The cold junction must lie between -40 and 125 C and vary by no more than 1 C across the frames. An
-  open or shorted thermocouple still passes: this checks the chip, not the sensor.
-- **The ADC.** It starts `Wire1` on the pressure pins at the driver's 400 kHz, looks for a chip at 0x48, and times one
-  single-shot conversion at data-rate code 0: 4 to 30 ms is an ADS1015 (128 SPS, about 7.8 ms), 90 to 250 ms an ADS1115
-  (8 SPS, about 125 ms), and it gives up after 300 ms. It passes only if the chip is the one the build drives (the
-  `AdsChip` type of `ADSAdc.h`), then ends the bus for `ADSAdc` to start again.
-
-The check only reads; the four outputs are already off by then (section 4.3). It does not look at the zero-cross, the
-switches or the outputs. `detectBoard()` tries three times, 500 ms apart. If every try fails, it logs that the hardware
-does not match, waits 5 s and restarts the chip, and the next start does the same, so a failing board restarts for ever
-with its outputs off. On the owner's board the check passes (BENCH, L-155).
-
-**Decided to go.** [ADR 30](../adr/0030-remove-the-boot-time-hardware-check.md) (2026-12-10) removes the check, in
-[#238](https://github.com/pvyleta/gaggimate/issues/238): it adds no safety. A dead amplifier makes every read fail, so
-the sensor-error cut-off latches within about 3 s and the heater never comes on; a dead ADC is caught by the
-stale-pressure stop (T-72). The check turns either into a restart loop instead. Until #238 merges, the code is as
-described above. The fixed configuration of ADR 8 stays.
+`GAGGIUINO_V3_STM32` directly and logs it ([ADR 8](../adr/0008-skip-board-detection-in-the-gaggiuino.md)). Nothing checks
+the hardware first. A check of the MAX31855 and the ADC did until 2026-12-10
+([ADR 30](../adr/0030-remove-the-boot-time-hardware-check.md)): it added no safety, since a dead amplifier makes every read
+fail, so the sensor-error cut-off latches within about 3 s and the heater never comes on, and a dead ADC is caught by the
+stale-pressure stop (T-72) or the task watchdog. It identified an ADS1015 on the owner's board (BENCH, L-155), which is
+what `-DGM_ADC_ADS1015` builds for.
 
 ## 10. The legacy Gaggiuino firmware
 

@@ -20,7 +20,7 @@ Boots The Real Images And Stops On Link Loss
     Start Emulation
 
     Wait For Log Entry    == slot A Reset_Handler    timeout=1
-    Wait For Log Entry    (hardware verified)
+    Wait For Log Entry    (fixed configuration)
     ${ready}=    Wait For Log Entry    Initialization done
 
     # The check counts whole seconds since the last ping ((now - lastPingTime) / 1000 > 20), so it must stay quiet for

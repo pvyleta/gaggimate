@@ -16,7 +16,8 @@ the STM32 port's libraries and bootloader, the BlackPill simulator, the fork's s
 (read through one `extra_configs` line). Its native test suites are in `test/fork/`, because PlatformIO reads tests from
 one folder. What stays among upstream's files: hooks behind `GM_*` and `GAGGIUINO_V3` flags, fixes of upstream bugs
 (they may be offered upstream), files that upstream code includes and compiles (their final place is part of the code
-cleanup, #211), `src/controller/stm32_image_info.cpp` (PlatformIO builds programs from `src/` only), and `AGENTS.md`,
+cleanup, #211), `src/controller/stm32_image_info.cpp` (PlatformIO builds programs from `src/` only; #231 found that a source filter can
+reach under `fork/` and moved it to `fork/stm32/app/`), and `AGENTS.md`,
 `CLAUDE.md` and `.github/`, where the tools look for them. The name `fork/` may change later.
 
 ## Consequences

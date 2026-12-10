@@ -99,18 +99,6 @@ class Guard {
     float lowestC = 0.0f;
 };
 
-// What the controller last told its outputs, for the latch check below.
-struct Outputs {
-    bool heaterOn; // a setpoint above 0 or an autotune, on either boiler
-    bool waterOn;  // pump power above 0, or the brew, refill or hot-water valve open
-};
-
-// The temperature shutdown latches an error, and from then on the control handlers refuse every command. But a handler runs
-// on another task at the same priority: one that passed its error check just before a trip can still write its command after
-// the stop, and turn the heater, pump or valve back on. The shutdown itself returns at once while the error is latched, so a
-// later trip would not undo that. The controller therefore checks this on every loop pass and stops the outputs again.
-inline bool outputsBackOnWhileLatched(bool latched, const Outputs &o) { return latched && (o.heaterOn || o.waterOn); }
-
 } // namespace heater_rise_guard
 
 #endif // HEATERRISEGUARD_H

@@ -79,7 +79,7 @@ first cannot be told: the cutout is a second stop, not one that opens early and 
     250 ms, switches heater, pump and valve off, latches until a restart and sends error 4; the module goes to Standby
     and shows "Temperature error, restart..." (upstream, `Max31855Thermocouple.cpp`, `thermalRunawayShutdown()`).
   - The latch hold: every loop pass (about 250 ms) stops again any output that a racing command switched back on while a
-    stop is latched (`holdRunawayLatch()`, the fork's, `GM_HEATER_RISE_GUARD`).
+    stop is latched (`GmControllerHooks::holdLatch()`, the fork's, `GM_HEATER_RISE_GUARD`).
   - The task watchdog: a heater task silent for 2 s drives every output off and resets the chip (T-05).
   - The fail-safe on every fault, and the hardware watchdog for a hung processor (T-04, T-15, T-61).
   - Autotune stops above 125 C (`MAX_AUTOTUNE_TEMP`, upstream).
@@ -160,7 +160,7 @@ Was R-07.
   every controller image does it again in `SystemInit()`, the first call of its `Reset_Handler`, about 200 instructions
   after a reset (`__wrap_SystemInit()` in `fork/stm32/lib/runtime/src/gm_failsafe.cpp`, #255), so an image without the
   bootloader leaves them floating for microseconds too, not until `setup()`; and `setup()` does it a third time
-  (`src/controller/main.cpp`). The rule that cable flashing happens unplugged (AGENTS.md hard rule 1) covers the time in
+  (`fork/stm32/app/main.cpp`). The rule that cable flashing happens unplugged (AGENTS.md hard rule 1) covers the time in
   reset and in the ROM bootloader.
 - **Established.** VERIFIED, schematics: the V3's pull-downs and valve stage (L-032, L-012), WeAct's LED on PC13 (blue,
   1 or 1.5 kohm; V2.0 and V3.1). VERIFIED, disassembly: `Reset_Handler` calls `__wrap_SystemInit()`, which reads only
@@ -326,7 +326,7 @@ hazards above; the rest are project risks, most of them closed.
 | R-02 | The board's ADC might be an ADS1115 where the build expects an ADS1015 | Closed: the boot check found an ADS1015 (L-155). Not a hazard |
 | R-03 | I2C too slow or marginal for 500 samples a second | Closed at idle (L-155); the safety part is H-09 |
 | R-04 | Pump dimming on the wrong zero-cross timing | Closed: 99 and 100 edges a second at a power-on on mains (L-180), and the pump has run daily since. A wrong phase spoils pump control, it switches nothing it should not. Not a hazard |
-| R-05 | No board configuration matches and the controller reboots forever | Not a hazard: the outputs stay off. The check that causes it is still in the code; ADR 30 decided to remove it, in #238 |
+| R-05 | No board configuration matches and the controller reboots forever | Not a hazard: the outputs stay off. The V3 build's own check that could cause it is removed (ADR 30, #238) |
 | R-07 | Outputs float at power-up | H-04 |
 | R-08 | Mains on the board; a firmware fault could leave the heater on | H-12 and H-01 |
 | R-09 | GaggiMate's licence | Not a hazard: CC BY-NC-SA 4.0, personal use (AGENTS.md, Documentation conventions) |

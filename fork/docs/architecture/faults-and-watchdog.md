@@ -13,26 +13,25 @@ confirmed), BENCH (seen on the owner's board or machine). Host-tested and sim-te
 ## 1. The stops at a glance
 
 The four outputs that switch a load are named once, as compile-time constants in flash, in
-`lib/GaggiMateController/src/GaggiuinoV3Outputs.h`: the heater (SSR1, PA15), SSR2 (PA8), the pump's gate (PA1) and the
+`fork/stm32/lib/board/src/GaggiuinoV3Outputs.h`: the heater (SSR1, PA15), SSR2 (PA8), the pump's gate (PA1) and the
 valve SSR (PC13). Each switches its load on with a high level. The controller's config and every stop below use that list.
 
 | Stop | What it watches | What it does | Limit | Code | More |
 |---|---|---|---|---|---|
-| Outputs off at start | Nothing: it runs first | The bootloader's first instructions, then the image's `__wrap_SystemInit()` (the first call of its `Reset_Handler`), then `setup()`, drive the four outputs to their off level before anything else runs | The pins float from the reset to the first of these, microseconds (R-07; H-04) | `fork/stm32/bootloader/boot_start.cpp`; `__wrap_SystemInit()` in `fork/stm32/lib/runtime/src/gm_failsafe.cpp`; `setup()` in `src/controller/main.cpp` | [firmware-update.md](firmware-update.md) |
+| Outputs off at start | Nothing: it runs first | The bootloader's first instructions, then the image's `__wrap_SystemInit()` (the first call of its `Reset_Handler`), then `setup()`, drive the four outputs to their off level before anything else runs | The pins float from the reset to the first of these, microseconds (R-07; H-04) | `fork/stm32/bootloader/boot_start.cpp`; `__wrap_SystemInit()` in `fork/stm32/lib/runtime/src/gm_failsafe.cpp`; `setup()` in `fork/stm32/app/main.cpp` | [firmware-update.md](firmware-update.md) |
 | Boiler over-temperature cut-off | The filtered boiler reading | `thermalRunawayShutdown()`: heater, pump, valve and SSR2 off, error 4 to the module, latched until a restart | Above 170 C (`MAX_SAFE_TEMP`), checked every 250 ms | `Max31855Thermocouple::loop()`, `TemperatureSensor.h` | 1.1 |
 | Boiler sensor-error cut-off | Every thermocouple read | The same shutdown | 10 failed reads among the last 20; a read fails when the chip reports a fault or reads 0 C or below | `Max31855Thermocouple.cpp`, `.h` | 1.1 |
 | Autotune abort | The reading during an autotune | Ends the autotune, then the same shutdown | Sensor in error, or above 125 C (`MAX_AUTOTUNE_TEMP`) | `Heater::loopAutotune()` | 1.1 |
 | 20 s link-loss stop | Pings from the module | `stopOutputs()` on every loop pass, error 5, the link dropped once; cleared by the next ping | No ping for 21 s (`PING_TIMEOUT_SECONDS` is 20, compared in whole seconds) | `GaggiMateController::loop()`, `handlePingTimeout()` | 1.1 |
-| Pressure sensor error | Samples from the pressure ADC | After 100 ms without one, a pump with a pressure or flow target is held off; after 1 s of that, `stopOutputs()` and error 66, which clears after 1 s of samples | 100 ms, 1 s, 1 s | `gm_pressure_guard_logic.h`, `DimmedPump::holdForStalePressure()`, `GaggiMateController::checkPressureReading()` | 1.1, [stm32-port.md](stm32-port.md) |
-| Zero-cross watchdog of the pump's gate | Mains zero-cross edges and the gate pin | Cuts the gate from the 1 ms tick and latches a fault; then `zeroCrossShutdown()`: `stopOutputs()`, error 64 until a restart | The gate is low 26 to 27 ms after the last edge | `gm_zero_cross*`, `main.cpp` | 6 |
-| Latch hold | The outputs while error 4 or 64 stands | `stopOutputs()` again | Every loop pass, about 250 ms | `GaggiMateController::holdRunawayLatch()` | 7.3 |
-| Heater-rise check: **off** | Heater output and the boiler reading | Would end in `thermalRunawayShutdown()` | Heater at 90 % or more, no water drawn, reading between 0 and 95 C, not 3 C up within 30 s | `HeaterRiseGuard.h`, `checkHeaterRise()`; needs `GM_HEATER_RISE_TRIP`, which no env sets ([ADR 26](../adr/0026-the-heater-rise-check-is-off.md)) | 7 |
+| Pressure sensor error | Samples from the pressure ADC | After 100 ms without one, a pump with a pressure or flow target is held off; after 1 s of that, `stopOutputs()` and error 66, which clears after 1 s of samples | 100 ms, 1 s, 1 s | `gm_pressure_guard_logic.h`, `DimmedPump::holdForStalePressure()`, `GmControllerHooks::checkPressureReading()` | 1.1, [stm32-port.md](stm32-port.md) |
+| Zero-cross watchdog of the pump's gate | Mains zero-cross edges and the gate pin | Cuts the gate from the 1 ms tick and latches a fault; then `zeroCrossShutdown()`: `stopOutputs()`, error 64 until a restart | The gate is low 26 to 27 ms after the last edge | `gm_zero_cross*`, `GmControllerHooks::zeroCrossShutdown()` | 6 |
+| Latch hold | The outputs while error 4 or 64 stands | `stopOutputs()` again | Every loop pass, about 250 ms | `GmControllerHooks::holdLatch()` | 7.3 |
+| Heater-rise check: **off** | Heater output and the boiler reading | Would end in `thermalRunawayShutdown()` | Heater at 90 % or more, no water drawn, reading between 0 and 95 C, not 3 C up within 30 s | `HeaterRiseGuard.h`, `GmControllerHooks::checkHeaterRise()`; needs `GM_HEATER_RISE_TRIP`, which no env sets ([ADR 26](../adr/0026-the-heater-rise-check-is-off.md)) | 7 |
 | Task watchdog | Marks of seven control tasks | The fail-safe stop (`task-stall`), then the hardware watchdog's reset | 1 or 2 s per task; 15 s for start-up | `gm_task_watchdog*` | 3 |
 | Hardware watchdog (IWDG) | Reloads from the task watchdog's supervisor | Resets the chip | 2 s nominal, 1.4 to 3.8 s | `gm_task_watchdog.cpp` | 3.3 |
 | Fail-safe stop | Faults, NMI, unused vectors, `Error_Handler`, a failed `configASSERT`, stack overflow, a failed allocation, `abort()`, a task stall | Interrupts masked, the four outputs off through the GPIO registers, a record written, then a spin without watchdog reloads | At once; the reset follows within the IWDG timeout | `gm_failsafe.cpp` | 2 |
 | Fault traps | Null pointers, integer division by zero, code in RAM, stack overflows | Make them fault, which ends in the fail-safe stop | At the faulting instruction | `gm_fault_traps*` | 4 |
-| Board check at start | The V3's ADC and thermocouple | Three tries, then a software reset 5 s later; the outputs stay off | | `GaggiMateController::detectBoard()`, `GaggiuinoV3Check.cpp` | [stm32-port.md](stm32-port.md) |
-| Entry into an update | Whether the machine is idle | Refuses unless idle, then `stopOutputs()` before the reset into the bootloader, which never switches an output on | | `GaggiMateController::slotEnterUpdate()` | [firmware-update.md](firmware-update.md) |
+| Entry into an update | Whether the machine is idle | Refuses unless idle, then `stopOutputs()` before the reset into the bootloader, which never switches an output on | | `GmControllerHooks::enterUpdate()` | [firmware-update.md](firmware-update.md) |
 
 ### 1.1 The control code's own stops
 
@@ -239,7 +238,7 @@ L-163).
 
 A dead switch task switches nothing on, but its rocker could no longer stop a shot or leave Steam mode, so both switch
 tasks are watched, one slot each, so that a dead one is caught while the other runs on. `DigitalInput::watchAs()` names the
-slot (an atomic store, since the task already runs), and `GaggiMateController::watchSwitchTasks()` sets it for both rockers
+slot (an atomic store, since the task already runs), and `GmControllerHooks::setupDone()` sets it for both rockers
 on the loop task, after `setup()` and before the loop's first mark; an input with no slot marks nothing. Watching them can
 only add a reason to stop: a switch task starved for 2 s by higher-priority tasks stops the machine, as the thermocouple
 task at the same priority already would.
@@ -251,15 +250,14 @@ A task is stalled when it has marked and its last mark is older than its timeout
 never marked is stalled when start-up is over (the loop task has marked) and its timeout has passed since, or, while
 start-up is not over, when 15 s (`STARTUP_BUDGET_MS`) have passed since checking began. Start-up ends at the loop task's
 first mark, after `controller.setup()` has created every other watched task. On a good board `setup()` and one pass take
-about 8 s: the 5 s boot delay, the hardware check (under 1 s), up to 1.2 s waiting for an HX711 that is not fitted, 1 s of
+about 8 s: the 5 s boot delay, up to 1.2 s waiting for an HX711 that is not fitted, 1 s of
 zero-cross counting and a 250 ms pass (DERIVED). A task that never starts is caught within 15 s plus its timeout of boot at
 the latest.
 
-Three consequences, all deliberate (DERIVED). An ADC that does not answer at boot makes `ADSAdc::setup()` return before it
+Two consequences, both deliberate (DERIVED). An ADC that does not answer at boot makes `ADSAdc::setup()` return before it
 creates its task, so about 2 s after start-up the supervisor stops the controller, on every boot, where stock firmware would
-run on without pressure readings. A failing hardware check (three tries, then a 5 s wait and a software reset, about 13 s
-after boot) can be ended by the 15 s start-up budget instead, with the same reset. And the list fits the V3 config only
-(`GAGGIUINO_V3_STM32`): a config without one of these tasks would stop the same way.
+run on without pressure readings. And the list fits the V3 config only (`GAGGIUINO_V3_STM32`): a config without one of
+these tasks would stop the same way.
 
 A mark stores `tick | 1`, so that a mark at tick 0 after the counter's wrap (every 49.7 days) does not read as "never", and
 the comparisons are signed, so the wrap does not matter. If the supervisor cannot be created, `gm_task_watchdog_start()`
@@ -420,7 +418,7 @@ After a clean boot: `[...][I][boot] reset=por,bor,pin csr=0x0e000000` and `[...]
 
 | Field | Meaning |
 |---|---|
-| `reset` | The reset flags of this boot: `iwdg` (the independent watchdog: after a stop, or a supervisor that stopped), `wwdg`, `software` (`NVIC_SystemReset()`, which `ESP.restart()` calls, for example after a failed hardware check, and which also hands over to the bootloader for an update), `lowpower`, `por` (power-on), `bor` (brown-out; a power-on sets it too), `pin` (NRST; every other reset sets it too, because the chip pulls NRST low itself). `csr`: the raw bits. |
+| `reset` | The reset flags of this boot: `iwdg` (the independent watchdog: after a stop, or a supervisor that stopped), `wwdg`, `software` (`NVIC_SystemReset()`, which `ESP.restart()` calls, and which also hands over to the bootloader for an update), `lowpower`, `por` (power-on), `bor` (brown-out; a power-on sets it too), `pin` (NRST; every other reset sets it too, because the chip pulls NRST low itself). `csr`: the raw bits. |
 | `stop`, `code` | The reason and its number (`GM_FAULT_*` in `gm_failsafe.h`): `assert` 1, `malloc` 2, `stack-overflow` 3, `hardfault` 4, `busfault` 5, `usagefault` 6, `memmanage` 7, `nmi` 8, `error-handler` 9, `exit` 10, `task-stall` 11, `unused-vector` 12. |
 | `count` | Stops recorded since a host last saw a record. Above 1: a restart loop; only the last stop's details are kept. |
 | `boots` | Boots that found this record, this one included. Above 1: boots went by with no reader. |
@@ -444,8 +442,7 @@ restart the report is the first thing after the port reopens:
 - `reset=iwdg,pin` and a `stop=` line: the fail-safe stopped; the reset is its own. Look up `pc` or `at` with `addr2line`.
 - `reset=iwdg,pin` and `stop=none`: the watchdog reset the chip without a stop. The supervisor stopped running, or the chip
   locked up inside a fault handler before it could write the record.
-- `reset=software,pin`: the firmware restarted itself (for example the hardware check's restart, or the hand-over to the
-  bootloader for an update).
+- `reset=software,pin`: the firmware restarted itself (for example the hand-over to the bootloader for an update).
 - `reset=por,bor,pin` and `stop=none`: power-on. `count` above 1 at any time: a restart loop.
 
 ### 5.6 Limits
@@ -520,12 +517,12 @@ The rules are a pure header with host tests, `fork/stm32/lib/runtime/src/gm_zero
 - **Off commands.** `DimmedPump` holds its PSM as a `zero_cross::WatchedPsm`, whose `set()` hides PSM's and records whether
   the level is above 0 (the watchdog's demand). `DimmedPump::setPower()` then calls `cutGateIfOff()`: with level 0 the gate
   goes low at once, not at the next edge. That covers the module's Standby and the end of a process (power 0),
-  `stopOutputs()` (the link-loss stop, the start of an update, `slotEnterUpdate()`, the pressure sensor error, the latch
+  `stopOutputs()` (the link-loss stop, the start of an update, `GmControllerHooks::enterUpdate()`, the pressure sensor error, the latch
   hold, `zeroCrossShutdown()`) and `thermalRunawayShutdown()`. The zeros of the pressure and flow control (`updatePower()`)
   and of the stale-pressure hold still take effect at the next edge, so regulation is unchanged.
-- **Report.** The loop task (`src/controller/main.cpp`) takes the fault after each pass, logs what the watchdog saw (for
+- **Report.** The loop task (`GmControllerHooks::loopPass()`) takes the fault after each pass, logs what the watchdog saw (for
   example `[ZeroCross] No zero-cross edge for 26 ms with the gate high and the pump on: gate held off until restart`, or
-  `Gate high before any zero-cross edge: ...`), and calls `GaggiMateController::zeroCrossShutdown()`. It runs there and not
+  `Gate high before any zero-cross edge: ...`), and calls `GmControllerHooks::zeroCrossShutdown()`. It runs there and not
   in the tick interrupt because it logs and sends over J1.
 
 ### 6.4 After a fault
@@ -605,12 +602,12 @@ on the loop task), the command lands after the stop and turns the heater, pump o
 `thermalRunawayShutdown()` returns at once while the error is latched, and every later command is refused, so nothing would
 undo it (DERIVED from the code; upstream has the same window for its own trips).
 
-So `GaggiMateController::checkHeaterRise()`, called from the loop task after each `loop()`, first calls
-`holdRunawayLatch()`: on every loop pass while `errorState` is `ERROR_CODE_RUNAWAY` or `ERROR_CODE_ZERO_CROSS`, a setpoint
-above 0 or an autotune on either boiler, pump power above 0, or an open brew, refill or hot-water valve is stopped again with
-`stopOutputs()`, with the log line `Output back on while a latched error stands: stopping heater, pump and valve again`. No
-command gets past the error check once the error is set, so this closes the window within one loop pass, about 250 ms. The
-pure part is `outputsBackOnWhileLatched()` in `HeaterRiseGuard.h`.
+So `GmControllerHooks::loopPass()`, on the loop task after each `loop()`, calls `holdLatch()`: on every loop pass while
+`errorState` is `ERROR_CODE_RUNAWAY` or `ERROR_CODE_ZERO_CROSS`, a setpoint above 0 or an autotune on either boiler, pump
+power above 0, or an open brew, refill or hot-water valve is stopped again with `stopOutputs()`, with the log line
+`Output back on while a latched error stands: stopping heater, pump and valve again`. No command gets past the error check
+once the error is set, so this closes the window within one loop pass, about 250 ms. The pure part is
+`latch_hold::outputsBackOnWhileLatched()` in `LatchHold.h`.
 
 The alternatives were weaker or touched upstream's code. Letting each later trip stop the outputs again would close the
 window only at the next trip (30 s for the heater-rise check) and needs lines inside the stock `thermalRunawayShutdown()`.
@@ -618,9 +615,9 @@ Re-checking `errorState` in every handler, or a critical section around each, ne
 
 ### 7.4 The check as built
 
-The decision is `heater_rise_guard::Guard` in `lib/GaggiMateController/src/peripherals/HeaterRiseGuard.h`, pure, with the
-host test `test/fork/test_heater_rise_guard`. With `GM_HEATER_RISE_TRIP`, `checkHeaterRise()` (at the end of
-`GaggiMateController.cpp`, so that no stock line moves) feeds it after the latch hold, about every 250 ms: the brew
+The decision is `heater_rise_guard::Guard` in `fork/stm32/lib/runtime/src/HeaterRiseGuard.h`, pure, with the
+host test `test/fork/test_heater_rise_guard`. With `GM_HEATER_RISE_TRIP`, `GmControllerHooks::checkHeaterRise()`
+(`fork/stm32/app/gm_controller_hooks.cpp`) feeds it after the latch hold, about every 250 ms: the brew
 boiler's filtered reading (`brewTemperature->read()`), `Heater::getDutyCycle()`, whether the heater is on (a setpoint above
 0 or an autotune: the output keeps its last value in Standby) and whether water is drawn (pump power above 0 or the brew
 valve open). It watches the brew boiler only: the numbers are worked out for a single small boiler. On a trip it logs

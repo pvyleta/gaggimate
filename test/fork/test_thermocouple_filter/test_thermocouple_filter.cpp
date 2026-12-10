@@ -1,4 +1,4 @@
-// Unit tests: the STM32 build's thermocouple filter (lib/GaggiMateController/src/peripherals/ThermocoupleFilter.h). The first
+// Unit tests: the STM32 build's thermocouple filter (fork/stm32/lib/runtime/src/ThermocoupleFilter.h). The first
 // valid sample seeds the filter, so a reset with a hot boiler reads the boiler's temperature at once instead of climbing from 0.
 // Host-side, no FreeRTOS or Arduino runtime: pio test -e native -f fork/test_thermocouple_filter.
 
@@ -7,7 +7,7 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "../../../lib/GaggiMateController/src/peripherals/ThermocoupleFilter.h"
+#include <ThermocoupleFilter.h>
 
 using thermocouple_filter::step;
 

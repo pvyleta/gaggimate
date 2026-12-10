@@ -2,9 +2,7 @@
 
 #include <ExtensionIOXL9555.hpp>
 #include <GaggiMateController.h>
-#ifdef GM_PLATFORM_STM32
-#include <gm_task_watchdog.h> // STM32 port: this task marks itself alive for the task watchdog
-#endif
+#include <GmTaskMarks.h>
 
 DimmedPump::DimmedPump(uint8_t ssr_pin, uint8_t sense_pin, PressureSensor *pressure_sensor, PressureControlRate controlRate)
     : _ssr_pin(ssr_pin), _sense_pin(sense_pin), _psm(_sense_pin, _ssr_pin, 100, FALLING, 1, 4), _pressureSensor(pressure_sensor),
@@ -44,7 +42,7 @@ void DimmedPump::loop() {
 // both need the reading, and a frozen one below the target would drive the pump harder for the rest of the shot.
 // So the pump stays off and moves no water, and the pressure controller is not updated: it neither integrates nor estimates
 // on the stale value, and takes up where it stopped once samples come again. A POWER command needs no reading and runs on.
-// If the reading stays stale, GaggiMateController::checkPressureReading() ends the shot with an error after FAULT_MS.
+// If the reading stays stale, GmControllerHooks::checkPressureReading() ends the shot with an error after FAULT_MS.
 bool DimmedPump::holdForStalePressure() {
     if (_mode == ControlMode::POWER || !gm_pressure_stale())
         return false;
@@ -93,9 +91,7 @@ void DimmedPump::loopTask(void *arg) {
     uint8_t intervalIndex = 0;
     while (true) {
         pump->loop();
-#ifdef GM_PLATFORM_STM32
-        gm_task_alive(task_watchdog::TASK_PUMP);
-#endif
+        GM_TASK_ALIVE(TASK_PUMP);
         xTaskDelayUntil(&lastWake, pdMS_TO_TICKS(pressureControlIntervalMs(pump->_controlRate, intervalIndex)));
         intervalIndex = (intervalIndex + 1) % 3;
     }

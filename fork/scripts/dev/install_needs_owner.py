@@ -30,6 +30,7 @@ PATHS = (
     "fork/display/ControllerSlots.*",
     "fork/display/StartupModeHold.h",
     "fork/lib/gm_j1",
+    "fork/lib/gm_hooks",
     "src/display/core/ButtonHandler.*",
     "src/display/core/SwitchResync.h",
     "src/display/plugins/BoilerFillPlugin.cpp",
