@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Embed the BlackPill's two slot builds in the module's firmware (SQ-02 D10, T-31, firmware-update.md 13.12).
+"""Embed the BlackPill's two slot builds in the module's firmware (SQ-02 D10, T-31, firmware-update.md 11.3).
 
 fork/scripts/build/build_controller_images.sh builds controller-stm32-blackpill-a and -b and copies their firmware.bin to
 src/display/controllerimages/controller-a.bin and controller-b.bin (git-ignored). Before each display-headless-n16r8 build,

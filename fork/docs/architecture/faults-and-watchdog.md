@@ -1,423 +1,483 @@
 # Faults, watchdogs and protective stops on the BlackPill
 
-## 10. Bring-up diagnostics (T-06)
+This is the reference for every way the STM32 controller on the BlackPill switches the heater, pump and valve off by
+itself, and for how it records and reports such a stop. It covers the control code's own cut-offs, the fail-safe stop, the
+task watchdog, the fault traps, the post-mortem record, the zero-cross watchdog of the pump's gate, the heater-rise check
+(built, but switched off), the bring-up diagnostics and the test builds that fault on purpose. It is for whoever changes the
+controller or reads its log after a stop; [AGENTS.md](../../../AGENTS.md) hard rule 1 names the paths that must never be
+weakened, and [mains-test-rules.md](../safety/mains-test-rules.md) says how they are tested on mains.
 
-Built only with `-DGM_STM32_DIAG`, which `env:controller-stm32-blackpill` sets for now (the stock `controller` and the display
-envs never see it); delete the flag from the env to build without. One task, `diag`, writes a record to USB CDC every 10 s
-(`GM_DIAG_PERIOD_MS`) while a terminal has the port open, and nothing while none does. Not run on hardware: every number below
-is what the code is built to log, and every threshold is DERIVED from the source or UNVERIFIED until T-12 reads a real log.
-Capture the log with a reader that never stops draining the port, so that no line is lost to a full queue (L-149; since T-17 a
-reader that stops costs lines, not control).
+Status words: VERIFIED (read in the source, a datasheet or the ARM manual), DERIVED (reasoned from them), UNVERIFIED (not
+confirmed), BENCH (seen on the owner's board or machine). Host-tested and sim-tested mean the PC only, not the machine.
 
-**It must not slow the controller** (`fork/stm32/lib/runtime/src/gm_diag.cpp`):
+## 1. The stops at a glance
 
-- The task runs at priority 0, below every control task (all priority 1 or higher) and is not in the task watchdog's list. It
-  runs only when no control task is ready and is preempted at once by any that becomes ready.
-- It never waits for USB. A line is written only if the transmit queue (255 bytes since T-17, 127 before) has room for all of it
-  (lines are at most 110 bytes), and the room check and the write run in one critical section (a few microseconds per line,
-  DERIVED, 7 or 8 lines per record; `gm_usb_try_write()`, shared with `gm_log` since T-17), so no other task can take the room in
-  between and `USBSerial::write()` never reaches its spin loop. With no room it sleeps 3 ticks and retries, at most 4 times, then
-  drops the line and counts it (`drop`).
-- It takes no lock a control task needs. The task watchdog marks, the ADC counters and the gap maxima are plain relaxed atomics,
-  one writer each. A stack's margin is read with `uxTaskGetStackHighWaterMark()` on a handle noted when the task was created
-  (`gm_xTaskCreate` in `esp_compat.h`, so no task-creating code was edited); it takes no lock and counts the untouched bytes of
-  that stack, preemptible; for all stacks together that is about 1.5 ms of CPU per record (DERIVED: about 30 KB at 5 cycles a byte
-  at 100 MHz). `uxTaskGetSystemState()` is not used: it measures every stack with the scheduler suspended. The heap reading takes
-  newlib's malloc lock, which is `vTaskSuspendAll()` here, for one walk of the free list (tens of microseconds, DERIVED from the
-  disassembly of `_mallinfo_r`) and one `sbrk(0)`.
-- Cost to the watched tasks: `gm_task_alive()` gains one load, a subtraction and a compare. The ADC task gains two clock reads per
-  wake-up (about 1 us each, so about 0.1% of the CPU at 1000 wake-ups a second) and the counter updates, so the lateness it
-  measures includes about 1 us of its own.
+The four outputs that switch a load are named once, as compile-time constants in flash, in
+`lib/GaggiMateController/src/GaggiuinoV3Outputs.h`: the heater (SSR1, PA15), SSR2 (PA8), the pump's gate (PA1) and the
+valve SSR (PC13). Each switches its load on with a high level. The controller's config and every stop below use that list.
 
-**Format.** Every line is `[ms][I][diag] <record> key=value ...`, one record type per line; `grep "\[diag\]"` keeps them. Example
-of the shape (invented numbers, not a measurement):
+| Stop | What it watches | What it does | Limit | Code | More |
+|---|---|---|---|---|---|
+| Outputs off at start | Nothing: it runs first | The bootloader's first instructions, then `setup()`, drive the four outputs to their off level before anything else runs | The pins float from the reset to the bootloader's first instructions (R-07) | `fork/stm32/bootloader/boot_start.cpp`; `setup()` in `src/controller/main.cpp` | [firmware-update.md](firmware-update.md) |
+| Boiler over-temperature cut-off | The filtered boiler reading | `thermalRunawayShutdown()`: heater, pump, valve and SSR2 off, error 4 to the module, latched until a restart | Above 170 C (`MAX_SAFE_TEMP`), checked every 250 ms | `Max31855Thermocouple::loop()`, `TemperatureSensor.h` | 1.1 |
+| Boiler sensor-error cut-off | Every thermocouple read | The same shutdown | 10 failed reads among the last 20; a read fails when the chip reports a fault or reads 0 C or below | `Max31855Thermocouple.cpp`, `.h` | 1.1 |
+| Autotune abort | The reading during an autotune | Ends the autotune, then the same shutdown | Sensor in error, or above 125 C (`MAX_AUTOTUNE_TEMP`) | `Heater::loopAutotune()` | 1.1 |
+| 20 s link-loss stop | Pings from the module | `stopOutputs()` on every loop pass, error 5, the link dropped once; cleared by the next ping | No ping for 21 s (`PING_TIMEOUT_SECONDS` is 20, compared in whole seconds) | `GaggiMateController::loop()`, `handlePingTimeout()` | 1.1 |
+| Pressure sensor error | Samples from the pressure ADC | After 100 ms without one, a pump with a pressure or flow target is held off; after 1 s of that, `stopOutputs()` and error 66, which clears after 1 s of samples | 100 ms, 1 s, 1 s | `gm_pressure_guard_logic.h`, `DimmedPump::holdForStalePressure()`, `GaggiMateController::checkPressureReading()` | 1.1, [stm32-port.md](stm32-port.md) |
+| Zero-cross watchdog of the pump's gate | Mains zero-cross edges and the gate pin | Cuts the gate from the 1 ms tick and latches a fault; then `zeroCrossShutdown()`: `stopOutputs()`, error 64 until a restart | The gate is low 26 to 27 ms after the last edge | `gm_zero_cross*`, `main.cpp` | 6 |
+| Latch hold | The outputs while error 4 or 64 stands | `stopOutputs()` again | Every loop pass, about 250 ms | `GaggiMateController::holdRunawayLatch()` | 7.3 |
+| Heater-rise check: **off** | Heater output and the boiler reading | Would end in `thermalRunawayShutdown()` | Heater at 90 % or more, no water drawn, reading between 0 and 95 C, not 3 C up within 30 s | `HeaterRiseGuard.h`, `checkHeaterRise()`; needs `GM_HEATER_RISE_TRIP`, which no env sets ([ADR 26](../adr/0026-the-heater-rise-check-is-off.md)) | 7 |
+| Task watchdog | Marks of seven control tasks | The fail-safe stop (`task-stall`), then the hardware watchdog's reset | 1 or 2 s per task; 15 s for start-up | `gm_task_watchdog*` | 3 |
+| Hardware watchdog (IWDG) | Reloads from the task watchdog's supervisor | Resets the chip | 2 s nominal, 1.4 to 3.8 s | `gm_task_watchdog.cpp` | 3.3 |
+| Fail-safe stop | Faults, NMI, unused vectors, `Error_Handler`, a failed `configASSERT`, stack overflow, a failed allocation, `abort()`, a task stall | Interrupts masked, the four outputs off through the GPIO registers, a record written, then a spin without watchdog reloads | At once; the reset follows within the IWDG timeout | `gm_failsafe.cpp` | 2 |
+| Fault traps | Null pointers, integer division by zero, code in RAM, stack overflows | Make them fault, which ends in the fail-safe stop | At the faulting instruction | `gm_fault_traps*` | 4 |
+| Board check at start | The V3's ADC and thermocouple | Three tries, then a software reset 5 s later; the outputs stay off | | `GaggiMateController::detectBoard()`, `GaggiuinoV3Check.cpp` | [stm32-port.md](stm32-port.md) |
+| Entry into an update | Whether the machine is idle | Refuses unless idle, then `stopOutputs()` before the reset into the bootloader, which never switches an output on | | `GaggiMateController::slotEnterUpdate()` | [firmware-update.md](firmware-update.md) |
 
-```
-[10312][I][diag] sys n=1 up=10 msp=808 tasks=14 drop=0 ldrop=0
-[10330][I][diag] heap free=63240 total=108444 min=63240 untouched=60904
-[10345][I][diag] adc conv=499 wake=998 late=3 maxlate=1380 stall=0 err=0
-[10361][I][diag] gap loop=258/258 heater=12/14 tc=253/254 adc=4/6 pump=18/19 brew=101/101 steam=101/101
-[10377][I][diag] stk loop=5972/8192 taskwdt=520/768 diag=1380/2048
-[10396][I][diag] stk Max31855Th=2216/3072 ADSAdc=2064/3072 Heater=2380/3072
-...
-```
+### 1.1 The control code's own stops
 
-**Fields and what is a problem.** "Bad" values are starting points from the code (DERIVED); change them after the first real log.
+These end in one of three functions of `GaggiMateController` (`lib/GaggiMateController/src/GaggiMateController.cpp`):
 
-| Record, field | Meaning | Normal | Problem |
-|---|---|---|---|
-| `sys n` | Record number, from 1 | Rises by 1 | A jump: a record was lost (no host, or `drop`) |
-| `sys up` | Seconds since boot | Rises by about 10 | It goes back: the chip reset (watchdog stop, a fault, power) |
-| `sys msp` | Bytes of the 1 KB main (interrupt) stack never used since the `diag` task started, a few ms after the scheduler, counted above its 32 B guard (section 14). 992 is a stack nobody has touched | Several hundred | Under 256. 0: the stack reached its guard; one more push faults and stops the controller |
-| `sys tasks` | Tasks in the kernel | 15 (V3 config): `loop`, `taskwdt`, `diag`, `postmortem`, `esp_timer`, thermocouple, ADC, heater, pump, two buttons, link pump, dispatch, idle, timer (DERIVED; T-15 added `postmortem`; T-07 removed the UART OTA task) | Fewer `stk` entries than `tasks`: a task was created without the shim |
-| `sys drop` | Diagnostic lines dropped since boot because the USB queue had no room | 0 | Growing: the host drains slowly or not at all. The numbers are fine, lines are missing; see L-149 |
-| `sys ldrop` | Log lines (`gm_log`, any task) dropped since boot because the USB queue had no room (T-17). Lines skipped because no terminal was open are not counted | 0 | Growing: the host drains slowly or not at all, or a task logs in bursts. The `S` dump is paced since T-18 and counts here only past the 2 KB backlog (several `S` in a row). Control is unaffected, log lines are missing |
-| `sys lost` | Present only if tasks were created beyond the 16 the list holds | Absent | Present: raise `kMaxTasks` |
-| `heap free` | Free heap now: free blocks inside newlib's arena plus the part never taken from RAM (`xPortGetFreeHeapSize()`) | Measured at idle on the owner's board (T-12, L-155): 41.2 to 41.4 KB. The earlier estimate of 58 to 66 KB (DERIVED) was wrong | Falling by more than a few hundred bytes between records while the machine idles: a leak |
-| `heap total` | Bytes the heap may use: from the end of `.bss` to 1 KB below the top of RAM | About 108,400 (106,500 before T-07) | |
-| `heap min` | Smallest `free` seen in any record so far | Close to `free` | |
-| `heap untouched` | Bytes at the top of the heap that newlib has never taken from RAM. It only shrinks. The true low-water mark of `free` lies between `untouched` and `min` | Tens of KB | Under 8 KB: look; under 4 KB: problem. A failed allocation stops the controller (T-04), so running out shows as a reset |
-| `adc conv` | ADC samples delivered per second over the interval (the first record averages since boot) | 500 (`adcRates = {500, 0, 0, 0}`) | Under 490, or over 505 |
-| `adc wake` | Timer wake-ups of the ADC task per second: one at each deadline to request a sample, one 1.4 ms later to read it | About 1000 | Well above 1000: reads often not ready at 1.4 ms and retried after 100 us (wrong data rate or a slow chip) |
-| `adc late` | Wake-ups in the interval more than 1000 us after the deadline of the timer that caused them (`GM_DIAG_LATE_WAKE_US`) | UNVERIFIED. The ADC task has the priority of the other control tasks, so a wake-up can wait for the next 1 ms tick; record the idle value in T-12 | More than about 5% of `wake`: find what holds the CPU (compare `gap`) |
-| `adc maxlate` | Longest such lateness in the interval, microseconds | Under 2000 (the period is 2000, with 600 of slack after the 1.4 ms conversion) | 5000 or more: look. 10000 or more is a stall |
-| `adc stall` | Since boot, samples 10 ms or more behind schedule, resynchronised (`missed` in the ADC task's own log) | 0 | Anything above 0: a hole of 10 ms or more in the pressure data |
-| `adc err` | Since boot, I2C and ADC read errors (`errors` in that log) | 0 | Growing: bus or chip trouble. `stall` and `err` are added by the ADC task at its own 10 s report, so they lag up to 10 s and can step by two intervals at once |
-| `gap <task>=w/b` | For each task the watchdog checks (`loop`, `heater`, `tc`, `adc`, `pump`, and since T-83 `brew` and `steam`): the longest time in ms between two of its marks, in the interval (`w`) and since boot (`b`). This is what the supervisor compares with the timeout (2000, 2000, 1000, 2000, 1000, 2000, 2000). Resolution one tick. A record that does not fit one line goes on in a second `gap` line | About 255, 12, 252, 4, 18, 101, 101 (DERIVED from the pass lengths in `gm_task_watchdog_logic.h`) | `b` above half the timeout (1000, 1000, 500, 1000, 500, 1000, 1000): the margin T-05 wanted is gone. Heater: autotune marks once per control cycle of up to 999 ms, which is normal then |
-| `stk <task>=f/s` | Least stack ever free (`f`) and the stack's size (`s`), bytes. FreeRTOS fills a stack with a byte pattern; the diagnostics count what is still untouched from just above the task's guard (section 14), so `f` is what the task can still use, and as good as the code paths that have run. The 48 to 72 B below that (FreeRTOS's check bytes, alignment, the guard) are in `s` but never in `f` | | `f` under 256: problem; under 512: caution. An overflow stops the controller at the guard (T-61), or at the next task switch if a frame jumps over it (check method 2, T-04) |
+- `stopOutputs()`: the heater stopped (setpoint 0, autotune ended, relay off at once), pump power 0, the valve closed and
+  SSR2 off (on a dual-boiler config the second heater, refill and aux instead), and retained demands cleared.
+- `thermalRunawayShutdown()`: the same outputs off, then `errorState = ERROR_CODE_RUNAWAY` and the error sent. It returns at
+  once while that error stands, so the error latches until the controller restarts.
+- `zeroCrossShutdown()`: section 6.4.
 
-Task labels in `stk` are the name up to `::`, at most 10 characters: `loop` (8192), `taskwdt` (768), `diag` (2048), `postmortem` (1024), `Max31855Th`,
-`ADSAdc`, `Heater`, `DimmedPump`, `DigitalInp` (two entries) (3072 each), `esp_timer` (1024), `GaggiMateS` (4096), `GmDispatch` (6144),
-`idle` (512) and `timer` (1024). The sizes of `idle` and `timer` are the FreeRTOS defaults read from
-`FreeRTOSConfig_Default.h` (DERIVED); the others are the sizes the code asks for.
+While `errorState` is not `ERROR_CODE_NONE`, or an update over J1 runs, the comms handlers refuse boiler, pump, valve and
+autotune commands. Each time the link comes up, the controller sends its error again.
 
-**Reading it (T-12).** Run the machine through a boot, a long idle, a brew, a steam, an autotune if the owner wants one, and a link
-loss before trusting any `stk` or `gap` figure: they are maxima over the paths that ran. Size a stack to its used amount (`s - f`)
-plus half again, and never less than that plus 512 B. `adc late` and `maxlate` have no known normal yet: write down the idle values
-and the values during a brew in the ledger.
+| Error | Name (`lib/NanoPbComm/src/GaggiMateComm.h`) | Raised by | Cleared by | The module |
+|---|---|---|---|---|
+| 4 | `ERROR_CODE_RUNAWAY` | The boiler cut-offs, an autotune abort, the heater-rise check when it is on | A restart only | Ends the process, goes to Standby, shows "Temperature error, restart..." |
+| 5 | `ERROR_CODE_TIMEOUT` | The link-loss stop (not sent: the link is down) | The next ping | Ignores it |
+| 64 | `ERROR_CODE_ZERO_CROSS` | The zero-cross watchdog (fork only) | A restart only | Ends the process, goes to Standby, shows "Unknown error" ([T-89](https://github.com/pvyleta/gaggimate/issues/180) proposes a name) |
+| 66 | `ERROR_CODE_PRESSURE_SENSOR` | The stale-pressure guard (fork only) | Itself, after 1 s of samples | Ends the process, goes to Standby, shows "Pressure sensor error" |
 
-**Limits.** The diagnostics see only what the timers allow: `msp` starts a few milliseconds after the scheduler, `gap` has one-tick
-resolution, a stack margin counts bytes that still hold the fill pattern (a deep frame that never wrote its whole span can hide).
-`conv`, `wake` and `late` come from the ADC task's own view of its timer, not from a scope. With the host closed nothing is logged,
-but the counters and maxima keep accumulating, so the first record after a terminal opens covers the whole gap.
+64 and 66 are outside upstream's `gaggimate.ErrorCode`, far above its codes, so that a code upstream adds later cannot take
+their value.
 
-## 11. Fault post-mortem and reset cause (T-15)
+**Boiler cut-offs** (upstream's code, unchanged; VERIFIED). The thermocouple task reads the MAX31855 every 250 ms
+(`MAX31855_UPDATE_INTERVAL`). At the start of each pass `Max31855Thermocouple::loop()` calls the shutdown when the filtered
+reading is above 170 C (`MAX_SAFE_TEMP`) or when 10 of the last 20 reads failed (`MAX31855_ERROR_WINDOW` 20,
+`MAX31855_MAX_ERROR_RATE` 0.5). A read fails when the chip reports a fault or reads 0 C or below. So the stop comes up to
+250 ms after the reading that caused it, and every later pass calls it again (host test, L-T83-1). The heater also holds its
+output off while the sensor is in error (`isErrorState()`: the error count at its limit, or a filtered reading of 0 C or
+below, which means no valid read yet). The code calls these cut-offs "thermal runaway"; none of them sees a sensor that
+still reads part of the heat (section 1.2).
 
-In every STM32 build (no flag). Not run on hardware. Code: `fork/stm32/lib/runtime/src/gm_postmortem.cpp`, the stop in
-`fork/stm32/lib/runtime/src/gm_failsafe.cpp`, the pure rules and the line format in `fork/stm32/lib/runtime/src/gm_postmortem_logic.h`
-(host test `test/fork/test_postmortem_logic`).
+**Autotune.** `Heater::loopAutotune()` checks the sensor on every control cycle. A sensor in error, or a reading above
+125 C (`MAX_AUTOTUNE_TEMP`), ends the autotune with the heater off and calls the same shutdown.
 
-**What is kept, and where.** Every stop (section 7, finding 3: faults, NMI, unused vectors, `Error_Handler`, a failed
-`configASSERT`, stack overflow, failed allocation, `abort()`, and the task watchdog's stall) first masks interrupts and drives the
-four outputs off, as before. Only then does it write a record of 17 words into the RTC backup registers `BKP0R` to `BKP16R`: the
-reason, the exception number (IPSR), for an exception the PC and LR it stacked and its EXC_RETURN, otherwise the address the stop
-was called from, the fault status registers (CFSR, HFSR, MMFAR, BFAR), the stalled task, the overflowing task's name or, since
-T-61, the name of the stack whose guard a fault hit, the uptime,
-a stop count, a boot count, a seen flag, a magic word and a checksum. It needs no heap and no kernel and runs with interrupts still
-masked: register reads, register writes, and reads of a stacked frame or a task name only after checking that they lie in RAM. The
-backup registers are untouched by a system reset (the watchdog's, a software reset, NRST, a brown-out); only a backup-domain reset
-clears them, which a power-off does if VBAT goes with VDD (how the BlackPill wires VBAT is UNVERIFIED; it does not matter for the
-watchdog reset that follows a stop). A record counts only with the right magic and checksum, so registers that come up as zeros
-or garbage report nothing. Nothing else in the build uses the backup registers. A `.noinit` RAM section would also survive the
-watchdog reset, but the variant's linker script has none, and the heap starts right after `.bss`.
+**Link-loss stop.** The module pings every 2 s. `GaggiMateController::loop()` calls `handlePingTimeout()` when
+`(now - lastPingTime) / 1000 > PING_TIMEOUT_SECONDS`. The division is in whole seconds, so it acts once 21 s have passed
+since the last ping, at the next loop pass (VERIFIED; BENCH: 21 s after a boot with no module, L-155). From then on every
+loop pass calls `stopOutputs()`. The first one also sets `ERROR_CODE_TIMEOUT` and drops the link, unless another error
+stands, which it keeps (a communication timeout must not turn a latched fault into a recoverable one). A real ping clears
+the timeout; a reconnect alone restarts the 20 s window but leaves the error.
 
-**At each boot.** `setup()` drives the outputs off (unchanged), then `gm_postmortem_boot()` reads the RCC reset flags and clears
-them (`RMVF`), and checks the record: not valid, or seen by a host in an earlier boot: cleared, nothing to report; otherwise this
-boot is counted in it (`boots`) and a copy is kept for the report.
+**Pressure sensor error** (T-72; the I2C bus recovery that comes with it is in [stm32-port.md](stm32-port.md)). A
+pressure reading with no new sample for 100 ms (`STALE_MS`) is stale: the controller reports 0 bar instead of the frozen
+value, and `DimmedPump` holds a pump that has a pressure or flow target off, since neither can be regulated without a
+reading (a plain power command runs on). If the reading stays stale for 1 s (`FAULT_MS`) while the pump has such a target,
+`checkPressureReading()` on the loop task sets error 66 and calls `stopOutputs()`. After 1 s of samples without a gap
+(`CLEAR_MS`) it clears the error by itself and sends `ERROR_CODE_NONE`. It changes `errorState` only from none to 66 and
+back, in one critical section, so it never overwrites or clears a thermal fault. Rules in
+`fork/stm32/lib/runtime/src/gm_pressure_guard_logic.h`.
 
-**When it is reported.** A task `postmortem` (priority 0, 1 KB, not checked by the task watchdog) looks every 100 ms whether a
-terminal has the USB port open (DTR). Each time one opens it, the task sends the report, a line at a time, each only if the whole
-line fits the transmit queue (`gm_usb_try_write()`, T-17), else again 100 ms later; nothing waits for the host. The first time the
-stop line goes out, the record is marked seen and the next boot clears it. Until then every boot reports it again, so a stop in a
-boot with no terminal open is not lost; a new stop replaces the details and counts on in `count` while no host has seen the last
-one. The report is three lines for an exception, two otherwise:
+### 1.2 What none of them sees
 
-```
-[6012][I][boot] reset=iwdg,pin csr=0x24000000
-[6012][E][boot] stop=hardfault code=4 count=1 boots=1 upms=20007 ipsr=3
-[6012][E][boot] pc=0x0800b5fa lr=0x0800b5eb exc=0xffffffed cfsr=0x00008200 hfsr=0x40000000 mmfar=0x60000000 bfar=0x60000000
-```
+- **A reading that rises with the heater, only too little or offset** (R-26 in the
+  [hazard log](../safety/hazard-log.md#h-02-the-boiler-overheats-while-its-reading-looks-normal)): a thermocouple resting loosely on the boiler, a short close to it, an
+  amplifier with a large offset. With the heater-rise check off, also a thermocouple off the boiler that reads a valid
+  room temperature ([R-T95-1](../safety/hazard-log.md#h-02-the-boiler-overheats-while-its-reading-looks-normal)).
+- **An output stuck on in hardware**: a shorted optotriac or triac, a welded relay. No firmware can switch that off.
+- The stops that remain for those: the resettable cutout in series with the heater (180 to 185 C) and the boiler's thermal fuse (180 C), whichever opens first ([hazard log](../safety/hazard-log.md#the-layers)), and the module's standby timeout, 15 minutes by default,
+  which can be switched off and depends on the module and the link.
 
-or, after a clean boot, `[...][I][boot] reset=por,bor,pin csr=0x0e000000` and `[...][I][boot] stop=none`. (Values illustrative.)
+## 2. The fail-safe stop
 
-| Field | Meaning |
-|---|---|
-| `reset` | The RCC reset flags of this boot: `iwdg` (the independent watchdog: after a stop, or a supervisor that stopped), `wwdg`, `software` (`NVIC_SystemReset()`, which `ESP.restart()` calls, e.g. after a failed hardware check), `lowpower`, `por` (power-on), `bor` (brown-out; a power-on sets it too), `pin` (NRST; every other reset sets it too, because the chip pulls NRST low itself). `csr`: the raw bits. |
-| `stop`, `code` | The reason and its number (`GM_FAULT_*` in `gm_failsafe.h`): `assert` 1, `malloc` 2, `stack-overflow` 3, `hardfault` 4, `busfault` 5, `usagefault` 6, `memmanage` 7, `nmi` 8, `error-handler` 9, `exit` 10, `task-stall` 11, `unused-vector` 12. |
-| `count` | Stops recorded since a host last saw a record. Above 1: a restart loop; only the last stop's details are kept. |
-| `boots` | Boots that found this record, this one included. Above 1: boots went by with no terminal open. |
-| `upms` | Milliseconds from boot to the stop. |
-| `ipsr` | The exception active at the stop: 0 in a task (a task stall, an assert or `abort()` in a task), 2 NMI, 3 HardFault, 12 DebugMon, 14 PendSV (the stack-overflow hook runs in the context switch), 15 SysTick, 16 + n interrupt n (for `unused-vector`, which one: the `IRQn_Type` list in `stm32f411xe.h`). |
-| `task` | `task-stall` only: the task whose mark was stale (`loop`, `heater`, `tc`, `adc`, `pump`; `supervisor` if the supervisor task could not be created). |
-| `name` | `stack-overflow` only: the first 8 characters of the task's name. |
-| `guard` | An exception that hit a stack guard (T-61, section 14): the first 8 characters of the running task's name, or `msp` for the main stack. Absent otherwise. |
-| `at` | Not an exception: the return address of the call into the stop, just after the assert, `Error_Handler`, hook or watchdog check. `arm-none-eabi-addr2line -f -C -e .pio/build/controller-stm32-blackpill/firmware.elf <address>` gives the function and line; use the ELF of the build that ran. |
-| `pc`, `lr` | Exceptions: the PC and LR the exception stacked. For a precise fault `pc` is the faulting instruction; for an imprecise bus fault (CFSR bit 10) it is later. 0 if the stack pointer did not point into RAM, or if the exception could not push its frame (CFSR bit 4 MSTKERR or bit 12 STKERR: a stack at its guard), so a stack overflow into a guard has no `pc`; `guard` and `mmfar` say where. |
-| `exc` | EXC_RETURN: `0xfffffffd` or `0xffffffed` the fault came from a task (process stack; `e` with an FPU frame), `0xfffffff9` or `0xffffffe9` from an interrupt or from before the scheduler (main stack), `0xfffffff1` or `0xffffffe1` from inside another exception. |
-| `cfsr`, `hfsr`, `mmfar`, `bfar` | The fault status registers at the stop (ARMv7-M: CFSR bit 9 PRECISERR and bit 15 BFARVALID for a bus fault, bit 16 UNDEFINSTR, bit 25 DIVBYZERO, bit 0 IACCVIOL (a fetch the MPU refused), bit 1 DACCVIOL and bit 7 MMARVALID (a load or store it refused, at `mmfar`) and bit 4 MSTKERR (the exception's frame could not be pushed) for a memory-management fault; HFSR bit 30 FORCED: a fault escalated to HardFault). Since T-61 MemManage, BusFault and UsageFault each have their own vector, so FORCED means a fault that could not be taken through it: with interrupts disabled, or inside a fault handler. Before T-61 every fault arrived as a forced HardFault. `mmfar` and `bfar` mean something only with their VALID bit set. For a call into the stop they are whatever the last fault left (normally 0). |
+### 2.1 What enters it
 
-**How T-12 reads it.** Keep a terminal on the port and log it to a file (`python -m platformio device monitor` reopens the port
-after the chip resets). After any restart the report is the first thing after the port reopens:
+In every STM32 build, with no flag, these all end in `gm_failsafe_stop()` or one of its twins in
+`fork/stm32/lib/runtime/src/gm_failsafe.cpp`:
 
-- `reset=iwdg,pin` and a `stop=` line: the fail-safe stopped; the reset is its own. Look up `pc` or `at` with `addr2line`.
-- `reset=iwdg,pin` and `stop=none`: the watchdog reset the chip without a stop: the supervisor stopped running (or the chip locked
-  up inside a fault handler before it could write the record).
-- `reset=software,pin`: the firmware restarted itself (for example the hardware check's restart).
-- `reset=por,bor,pin` and `stop=none`: power-on. `count` above 1 at any time: a restart loop.
+- the fault exceptions HardFault, MemManage, BusFault and UsageFault, and NMI;
+- every interrupt vector that nothing in the build handles (section 2.3);
+- the core's `Error_Handler()` and `_Error_Handler()`, for example for a clock that does not start, redirected in
+  `fork/stm32/lib/compat/src/hal_conf_extra.h`;
+- a failed `configASSERT`, and the FreeRTOS stack-overflow hook (check method 2) and malloc-failed hook, set in
+  `fork/stm32/lib/compat/src/STM32FreeRTOSConfig.h`;
+- `_exit()`, where newlib's `abort()` ends, and with it `assert()`, `std::terminate` and a pure virtual call;
+- the task watchdog's supervisor, when a task's mark is stale (section 3).
 
-**Faults on purpose (T-12).** Off by default: the trigger and its call are compiled only with `-DGM_STM32_TEST_FAULT`, so a normal
-build cannot reach them (`gm_test_fault_poll` is absent from its symbol table). Build and flash a test build, then the normal one
-again:
+Left to the core and the libraries, every one of these paths ended with the outputs at their last level (VERIFIED in the
+installed sources, L-142). That is why each is taken over, and how:
 
-```powershell
-$env:PYTHONUTF8 = "1"
-$env:PLATFORMIO_BUILD_FLAGS = "-DGM_STM32_TEST_FAULT=1"   # 1 to 9, below
-python -m platformio run -e controller-stm32-blackpill -t upload
-Remove-Item Env:PLATFORMIO_BUILD_FLAGS                    # afterwards: build and flash the normal firmware
-python -m platformio run -e controller-stm32-blackpill -t upload
-```
+- **Fault handlers.** STM32duino FreeRTOS 10.3.3 defines `HardFault_Handler`, `BusFault_Handler` and `UsageFault_Handler`
+  as strong symbols that blink `LED_BUILTIN`, and the library is linked as objects, not as an archive, so a second
+  definition would not link. `fork/scripts/build/stm32_sources.py` renames the library's copies when it compiles
+  `STM32FreeRTOS.c`, so the vector table gets the fork's. `LED_BUILTIN` is also set to PB1, a spare pin, because the
+  variant's default, PC13, is the valve SSR on this board.
+- **`MemManage_Handler` and `NMI_Handler`** are, in the startup file, weak aliases of its `Default_Handler` loop, like the
+  unused vectors (section 2.3); the fork's strong handlers replace them.
+- **`Error_Handler()`.** The PlatformIO STM32 builder defines `NDEBUG`, so the core's `Error_Handler()` and
+  `_Error_Handler()` are `while (1)` macros in `stm32_def.h`, defined only if not defined yet. The core reads the optional
+  `hal_conf_extra.h` before that, so defining them there sends every call to the stop. The variant's
+  `SystemClock_Config()` calls `Error_Handler()` when the clocks fail to start, before `setup()`. Without `NDEBUG` the core
+  would declare `_Error_Handler()` as a weak function instead, so `hal_conf_extra.h` stops the build with `#error` then.
+- **FreeRTOS.** `FreeRTOSConfig_Default.h` makes `configASSERT` mask interrupts and spin, and sets
+  `configCHECK_FOR_STACK_OVERFLOW` and `configUSE_MALLOC_FAILED_HOOK` to 0, all three without `#ifndef`. The library reads
+  `STM32FreeRTOSConfig.h` instead of that file when one is on the include path, so the fork's file includes the default and
+  redefines the three, rather than adding to it.
+- **Allocation.** The heap is newlib's (`heap_useNewlib_ST.c`); with the hook enabled, its `_sbrk` calls
+  `vApplicationMallocFailedHook()` when `malloc` or `new` finds no memory. A failed allocation therefore stops the
+  controller even where the caller would have coped with a null pointer. The trade is deliberate: in this build a null from
+  `new`, from a FreeRTOS create call (the controller asserts on its queue) or from the `Wire` buffers already ended in a
+  stop or a spin, so no working path is known to be lost (DERIVED).
+- **`_exit()`.** The core's own is a weak loop that leaves the outputs as they were; the fork's strong one ends in the stop.
 
-The test build logs `[W][test] test-fault build: ...` at the loop's first pass. 20 s after boot (`GM_STM32_TEST_FAULT_DELAY_MS`),
-in a boot that found no record, the loop task faults:
+### 2.2 What it does
 
-- `=1`, a bus error: a read from 0x60000000, where the F411 has no memory (no FMC). Since T-61 it arrives through BusFault:
-  `stop=busfault ipsr=5`, `pc` = the `ldr` in `gm_test_fault_poll()`, `cfsr=0x00008200`, `hfsr=0x00000000`, `bfar=0x60000000`,
-  `exc=0xffffffed` (or `0xfffffffd`). Before T-61 it was `stop=hardfault ipsr=3 hfsr=0x40000000`, as T-12 saw (L-155). If
-  the read does not fault, the next instruction is undefined and the record shows `stop=usagefault cfsr=0x00010000`.
-- `=2`, task stall through the supervisor: the loop task blocks for good. Expected about 2 s later: `stop=task-stall task=loop
-  ipsr=0`, `at` in the supervisor task, then `reset=iwdg,pin` 1.4 to 3.8 s after the stop.
-- `=9`, a stall of another task (T-83): the loop task suspends the brew switch's task, which stops marking itself alive while every
-  other task runs on. Expected about 2 s later: `stop=task-stall task=brew ipsr=0`, then the reset as for `=2`. T-83's bench
-  stall test uses it, and `fork/sim-stm32/tests/safety.robot` runs it in the BlackPill sim.
-- `=3` to `=8`, the fault traps of section 14 (T-61). Expected records:
+1. It masks every interrupt, so nothing runs after it; the zero-cross interrupt would otherwise switch the pump back on.
+2. It drives the four outputs to their off level through the GPIO registers, from the table in flash. It finds each pin
+   without touching RAM: through the core's `const` pin table `digitalPin[]`, in flash (the same `digitalPinToPinName()`
+   lookup `digitalWrite()` uses), not through the controller's config object, which is built at run time in RAM, nor
+   through the core's port table `GPIOPort_list`, which is in RAM too; the port's address is GPIOA plus 0x400 per port. It
+   first enables the port's clock (a fault before `setup()` can find it off), then writes the output level, then push-pull,
+   then output mode, so the pin never drives its on level. The mode write also takes a pin back from a timer or from JTAG
+   (PA15 is JTDI after reset), where the data register has no effect.
+3. It turns the MPU off (`gm_fault_traps_stop()`), so that no stack guard can fault the reads that follow.
+4. It records why it stopped in the RTC backup registers (section 5), and keeps the reason in `gm_fault_reason` for a
+   debugger.
+5. It spins, driving the outputs off again on every turn, and never reloads the watchdog. Once IWatchdog runs, the chip
+   resets within its timeout and boots with the outputs off again.
 
-  | Build | What it does | Expected record |
-  |---|---|---|
-  | `=3` | reads through a null pointer | `stop=memmanage ipsr=4`, `cfsr` with `0x00000082` (DACCVIOL, MMARVALID), `mmfar=0x00000000`, `pc` in `gm_test_fault_poll()` |
-  | `=4` | divides a 32-bit integer by zero | `stop=usagefault ipsr=6`, `cfsr=0x02000000` (DIVBYZERO), `pc` = the `sdiv` in `gm_test_fault_poll()` |
-  | `=5` | recurses in the loop task until its stack reaches the guard | `stop=memmanage ipsr=4 guard=loop`, `cfsr` with `0x00000082`, `mmfar` in the guard, `pc` in `gm_test_fault_descend()`; with MSTKERR (`0x10`, the exception's own frame landed in the guard) `pc=0` |
-  | `=6` | calls into RAM | `stop=memmanage ipsr=4`, `cfsr=0x00000001` (IACCVIOL), `pc` = the RAM address (`ramCode`), `lr` in `gm_test_fault_poll()` |
-  | `=7` | moves the loop task onto the main stack and recurses there | `stop=memmanage ipsr=4 guard=msp`, `cfsr` with `0x00000082`, `mmfar` in 0x2001FC00 to 0x2001FC1F, `exc=0xffffffe9` or `0xfffffff9`; `pc` as for `=5` |
-  | `=8` | divides a 64-bit integer by zero | `stop=usagefault ipsr=6`, `cfsr=0x02000000`, `pc` in `__aeabi_ldiv0`, `lr` in `gm_test_fault_poll()` |
+It uses no heap, no kernel and no Arduino API, since any of them may be what failed. It reads memory it cannot trust (a
+stacked frame, a task name) only after the outputs are off, and only if the address lies in RAM.
 
-In both, the outputs must go off at the moment of the stop (check as in T-12). The boot after the fault reports it and does not
-fault again; once a terminal has shown the report, press NRST to run the test again (that boot clears the record).
+### 2.3 Unused vectors
 
-**Unused vectors (decision: pointed at the stop).** The 32 vectors that still pointed at `Default_Handler` in the T-15 build
-(DebugMon, WWDG, PVD, TAMP_STAMP, RTC_WKUP, RTC_Alarm, FLASH, RCC, ADC, FPU, SDIO, SPI1 to SPI5, DMA1 and DMA2 streams 0 to 7) are
-strong aliases of one handler in `gm_failsafe.cpp` that stops with `unused-vector`. Before, an interrupt enabled without a handler
-spun at interrupt level with the outputs at their last level until the watchdog reset the chip, and left no trace; now the outputs
-go off at once and the record names the vector. Checked in the build: no object or archive defined any of the 32 (nm over every
-`.o` and `.a` of the build); afterwards the vector table (`.isr_vector`, 102 entries) has no entry at `Default_Handler`, whose
-section the linker now discards, 32 entries at `gm_unused_vector`, and every other entry at the handler the core or a library
-defines (EXTI, TIM1 to TIM5 and TIM9 to TIM11, I2C1 to I2C3, USART1, 2 and 6, OTG_FS; SVC, PendSV, SysTick; the five fault
-handlers). The aliases cost no code. A library added later that defines one of these names either breaks the link (a strong
-definition) or loses its vector to the stop (a weak one, which then stops the controller and says so in the record); repeat the
-check (L-152) when adding a library that uses interrupts.
+The 32 vectors that pointed at the startup file's `Default_Handler` (DebugMon, WWDG, PVD, TAMP_STAMP, RTC_WKUP, RTC_Alarm,
+FLASH, RCC, ADC, FPU, SDIO, SPI1 to SPI5, and DMA1 and DMA2 streams 0 to 7) are strong aliases of one handler,
+`gm_unused_vector`, which stops with `unused-vector`; the record's IPSR names the vector. Without it, an interrupt enabled
+with no handler would spin at interrupt level with the outputs at their last level until the watchdog reset the chip
+(1.4 to 3.8 s), and leave no trace. Nothing in this build is known to enable one.
 
-**Exception entry.** The fault vectors now switch to a 512-byte stack of their own (`gm_fault_stack`) before they call the stop,
-instead of restarting the main stack at its top as T-04 did, so a frame that a fault inside an interrupt stacked near the top of
-the main stack is still intact when the stop reads its PC and LR. No memory is read before the outputs are off.
+Checked in the build (VERIFIED, L-152): no object or archive defined any of the 32 (`nm` over every `.o` and `.a` of the
+build). The vector table (`.isr_vector`, 102 entries) has no entry at `Default_Handler`, whose section the linker discards,
+32 entries at `gm_unused_vector`, and every other entry at the handler the core or a library defines (EXTI, TIM1 to TIM5 and
+TIM9 to TIM11, I2C1 to I2C3, USART1, 2 and 6, OTG_FS; SVC, PendSV, SysTick; the five fault handlers). The aliases cost no
+code. A library added later that defines one of these names either breaks the link (a strong definition) or loses its
+vector to the stop (a weak one, which then stops the controller and says so in the record). Repeat the check when adding a
+library that uses interrupts: list the names at `Default_Handler`'s address in `firmware.elf` with `arm-none-eabi-nm`
+(none expected), and `nm` the build's objects for the 32 names (only the fail-safe's object, `gm_failsafe.cpp.o`,
+expected).
 
-**Limits.** Not run. If writing the record faulted (it should not), the outputs would already be off and the chip would lock up
-until the watchdog reset it, with no record. A stop before `setup()` has started the watchdog (a fault in a static constructor, a
-clock that does not start) is recorded, but nothing resets the chip, so it is reported only after a manual reset. A power-off
-may lose the record. The report goes only to a terminal that opens the port; a host that has the port open but does not read gets
-nothing new, and the record is marked seen once its line is queued, not once it is read.
+### 2.4 The fault stack
 
-## 14. Fault traps (T-61, 2026-12-08)
+The exception vectors switch the main stack pointer to a 512-byte stack of their own, `gm_fault_stack` (in `.bss`, under no
+guard), before they call the stop. Each vector is a naked function: it picks the stacked frame by bit 2 of EXC_RETURN (main
+or process stack), switches the stack and branches to a C function with the frame and EXC_RETURN as arguments, so it reads
+no memory before the outputs are off. A handler entered with a damaged or exhausted stack has room, and a frame that a
+fault inside an interrupt stacked near the top of the main stack is still intact when the stop reads its PC and LR.
 
-**Why.** Every fault the Cortex-M raises already ends in the fail-safe stop (section 7, finding 3; section 11). Some bugs raise
-nothing on this chip, and the firmware ran on with bad data and the outputs as they were:
+### 2.5 Limits
 
-- A read through a null pointer. With BOOT0 low the F411 mirrors flash at address 0, so the read returned the bootloader's
-  bytes, and a call through one ran them.
-- An integer division by zero returned 0 (`CCR.DIV_0_TRP` is clear after reset). On the ESP32, the platform the controller code
-  is written for, it raises an exception.
+- The stop cannot hold the outputs off through the reset. They float from the reset until the bootloader's first
+  instructions drive them off ([R-07](../safety/hazard-log.md#h-04-loads-switch-on-at-power-up-or-reset-before-the-firmware-runs)). A fault that repeats becomes a restart loop with the
+  outputs off most of the time; the record's `count` shows it (section 5.4).
+- If the supervisor itself stops (a scheduler that no longer switches, interrupts left masked), nothing reloads IWatchdog
+  and the chip resets, but the outputs stay at their last level until then.
+- A stop before `setup()` has started the application's watchdog (a fault in a static constructor, a clock that does not
+  start) is recorded and spins. In the slot builds the machine runs, the bootloader starts every slot with the watchdog at
+  its longest, 22 s with the fastest LSI clock and 62 s with the slowest, so the chip resets within that (DERIVED from
+  `startSlot()` in `fork/stm32/bootloader/boot_main.cpp`). The plain `controller-stm32-blackpill` build, which has no
+  bootloader, waits for a manual reset.
+- If writing the record faulted (it should not), the outputs would already be off, and the chip would lock up until the
+  watchdog reset it, with no record.
+
+## 3. The task watchdog
+
+### 3.1 Marks and the supervisor
+
+Each watched task calls `gm_task_alive()` as it runs, normally once per pass and inside long control loops: one read of the
+tick counter and one 32-bit store, with no lock (`fork/stm32/lib/runtime/src/gm_task_watchdog.h`). A supervisor task,
+`taskwdt` (`gm_task_watchdog.cpp`, 768 B of stack), runs at the highest priority (`configMAX_PRIORITIES - 1`, above the
+`esp_timer` service and the kernel's timer task), so a task that hogs the processor cannot starve it. Every 100 ms
+(`CHECK_PERIOD_MS`) it copies the marks and asks `task_watchdog::Checker` (`gm_task_watchdog_logic.h`). If every mark is
+fresh, it reloads IWatchdog. If one is stale, it stores the task in `gm_stalled_task` and calls
+`gm_failsafe_stop(GM_FAULT_TASK_STALL)`. Only the supervisor reloads IWatchdog, so a dead control task is caught even while
+the loop runs. It takes no lock and enters no critical section, so it cannot hold up a control task. Times are ticks of the
+1 ms FreeRTOS tick, which runs from the crystal.
+
+| Task | Label | Code | Timeout, ms | Longest normal gap, ms (DERIVED) |
+|---|---|---|---|---|
+| Loop | `loop` | `controllerTask` in `src/controller/main.cpp`: `GaggiMateController::loop()`, with the link-loss stop | 2000 | 250: one pass, most of it `delay(250)` |
+| Heater | `heater` | `Heater::loopTask`: PID every 10 ms | 2000 | 1000: an autotune marks once per control cycle of up to 999 ms |
+| Thermocouple | `tc` | `Max31855Thermocouple::monitorTask`: the boiler reading and its cut-offs | 1000 | 250 |
+| ADC | `adc` | `ADSAdc::loopTask`: the pressure readings | 2000 | 1000: on a stuck I2C bus a pass makes up to five transfers, each allowed 100 ms to start and 100 ms to end |
+| Pump | `pump` | `DimmedPump::loopTask`: pressure control, the PSM level | 1000 | 17 |
+| Brew switch | `brew` | `DigitalInput::loopTask` | 2000 | 100 |
+| Steam switch | `steam` | `DigitalInput::loopTask` | 2000 | 100 |
+
+The longest normal gaps are `LONGEST_PASS_MS` in `gm_task_watchdog_logic.h`, read from the code and used only by the tests.
+Each timeout is at least twice the longest normal gap (the host test `test/fork/test_task_watchdog` checks that), so a busy
+pass or a burst of log output does not stop the machine, and a heater or pump left on by a dead task is switched off within
+about 2 s. The timeouts rest on these pass lengths, not on measurements; an upstream change to the timing of `Heater`,
+`DimmedPump`, `ADSAdc` or `Max31855Thermocouple` has to be checked against them. On the owner's board at idle the gaps were
+249, 10, 249, 3 and 17 ms for the first five (BENCH, L-155), and an autotune on the machine ran with heater mark gaps of
+999 and 1000 ms and no reset (BENCH, T-27, L-167).
+
+An autotune runs the whole tune inside one call of `Heater::loop()`, and its baseline holds the heater off for about 6 s
+(six samples by default, one per control cycle of about 1 s). A mark only after `loop()` returned would trip the 2 s
+timeout, so `Heater::loopAutotune()` marks the heater task at the start of every control cycle (DERIVED from source,
+L-163).
+
+A dead switch task switches nothing on, but its rocker could no longer stop a shot or leave Steam mode, so both switch
+tasks are watched, one slot each, so that a dead one is caught while the other runs on. `DigitalInput::watchAs()` names the
+slot (an atomic store, since the task already runs), and `GaggiMateController::watchSwitchTasks()` sets it for both rockers
+on the loop task, after `setup()` and before the loop's first mark; an input with no slot marks nothing. Watching them can
+only add a reason to stop: a switch task starved for 2 s by higher-priority tasks stops the machine, as the thermocouple
+task at the same priority already would.
+New tasks go into the list before `TASK_COUNT`, so that a record's task number keeps its meaning.
+
+### 3.2 Start-up
+
+A task is stalled when it has marked and its last mark is older than its timeout, from its first mark on. A task that has
+never marked is stalled when start-up is over (the loop task has marked) and its timeout has passed since, or, while
+start-up is not over, when 15 s (`STARTUP_BUDGET_MS`) have passed since checking began. Start-up ends at the loop task's
+first mark, after `controller.setup()` has created every other watched task. On a good board `setup()` and one pass take
+about 8 s: the 5 s boot delay, the hardware check (under 1 s), up to 1.2 s waiting for an HX711 that is not fitted, 1 s of
+zero-cross counting and a 250 ms pass (DERIVED). A task that never starts is caught within 15 s plus its timeout of boot at
+the latest.
+
+Three consequences, all deliberate (DERIVED). An ADC that does not answer at boot makes `ADSAdc::setup()` return before it
+creates its task, so about 2 s after start-up the supervisor stops the controller, on every boot, where stock firmware would
+run on without pressure readings. A failing hardware check (three tries, then a 5 s wait and a software reset, about 13 s
+after boot) can be ended by the 15 s start-up budget instead, with the same reset. And the list fits the V3 config only
+(`GAGGIUINO_V3_STM32`): a config without one of these tasks would stop the same way.
+
+A mark stores `tick | 1`, so that a mark at tick 0 after the counter's wrap (every 49.7 days) does not read as "never", and
+the comparisons are signed, so the wrap does not matter. If the supervisor cannot be created, `gm_task_watchdog_start()`
+stops at once (`task-stall`, task `supervisor`) rather than run unwatched.
+
+### 3.3 The hardware watchdog
+
+`gm_task_watchdog_start()`, called from `setup()` before the scheduler starts, starts IWatchdog with 2 s
+(`kHardwareTimeoutUs`), which is 1.4 to 3.8 s over the LSI clock's 17 to 47 kHz. Starting it before the scheduler means a
+scheduler that never runs the supervisor still ends in a reset. It only has to catch a supervisor that stops and to end a
+stop; the tasks themselves are timed on the tick. A stop's reset comes 1.4 to 3.8 s after the supervisor's last reload.
+
+## 4. Fault traps
+
+### 4.1 Why
+
+Every fault the Cortex-M raises ends in the fail-safe stop. Without the traps, some bugs raise nothing on this chip, and the
+firmware runs on with bad data and the outputs as they were:
+
+- A read through a null pointer. With BOOT0 low the F411 mirrors flash at address 0, so the read returns the bootloader's
+  bytes, and a call through one runs them.
+- An integer division by zero returns 0 (`CCR.DIV_0_TRP` is clear after reset). On the ESP32, the platform the controller
+  code is written for, it raises an exception.
 - A stack overflow. FreeRTOS's check (method 2) looks only at a task switch, after the overflow has overwritten whatever lies
-  below the stack (another task's control block, heap data); an overflow of the main stack ran into the top of the heap and
-  nothing looked at all.
-- A corrupted function pointer into RAM ran whatever lay there.
+  below the stack (another task's control block, heap data); an overflow of the main stack runs into the top of the heap,
+  and nothing looks at all.
+- A corrupted function pointer into RAM runs whatever lies there.
 
-**What.** `fork/stm32/lib/runtime/src/gm_fault_traps.cpp`, `fork/stm32/lib/runtime/src/gm_fault_traps.h` and the pure parts in
-`gm_fault_traps_logic.h` (host test `test/fork/test_fault_traps_logic`). In every STM32 build, no flag; `setup()` calls
+### 4.2 The traps
+
+Code: `fork/stm32/lib/runtime/src/gm_fault_traps.cpp` and `gm_fault_traps.h`, with the pure parts in
+`gm_fault_traps_logic.h` (host test `test/fork/test_fault_traps_logic`). In every STM32 build, with no flag. `setup()` calls
 `gm_fault_traps_enable()` right after `gm_postmortem_boot()`, before anything else can fault. Not in the bootloader.
 
 | Trap | How | A hit ends as |
 |---|---|---|
-| Integer division by zero | `SCB->CCR` `DIV_0_TRP`. The run-time library's 64-bit division has no instruction to trap: for a zero divisor it tail-calls `__aeabi_ldiv0` (in libgcc a weak `bx lr`, so the result was a quiet 0 or all ones); the fork's `__aeabi_ldiv0` and `__aeabi_idiv0` divide by zero in hardware, which traps the same way, with the stacked LR in the code that divided. `UNALIGN_TRP` stays off: nanopb and packed structures make unaligned accesses on purpose, which the Cortex-M4 does in hardware | `stop=usagefault`, `cfsr=0x02000000` |
+| Integer division by zero | `SCB->CCR` `DIV_0_TRP`. The run-time library's 64-bit division has no instruction to trap: for a zero divisor it tail-calls `__aeabi_ldiv0` (in libgcc a weak `bx lr`, so the result would be a quiet 0 or all ones). The fork's `__aeabi_ldiv0` and `__aeabi_idiv0` divide by zero in hardware, which traps the same way, with the stacked LR in the code that divided. `UNALIGN_TRP` stays off: nanopb and packed structures make unaligned accesses on purpose, which the Cortex-M4 does in hardware | `stop=usagefault`, `cfsr=0x02000000` |
 | Null guard | MPU region 1: 0x00000000 to 0x07FFFFFF (the boot alias of flash and the reserved space up to flash), no access, execute-never | `stop=memmanage`, `cfsr` with DACCVIOL and MMARVALID (`mmfar` = the address), or IACCVIOL for a call |
 | SRAM execute-never | MPU region 0: 0x20000000 to 0x3FFFFFFF (SRAM and its bit-band alias) with the default map's attributes (normal memory, write-back, read and write) plus execute-never | `stop=memmanage`, `cfsr` IACCVIOL, `pc` = the RAM address |
 | Main stack guard | MPU region 2: the lowest 32 B of the main stack (0x2001FC00 to 0x2001FC1F), no access | `stop=memmanage guard=msp` |
 | Task stack guard | MPU region 3: 32 B near the low end of the running task's stack, no access, moved at every task switch (`traceTASK_SWITCHED_IN()` in `STM32FreeRTOSConfig.h` calls `gm_stack_guard_switch_in()` with the incoming task's `pxStack`): the first 32 B boundary at least 16 B above `pxStack`, so the 16 bytes FreeRTOS's check reads stay readable below it and still catch a frame that jumps over the guard | `stop=memmanage guard=<task>` |
-| Own vectors | `SCB->SHCSR` `MEMFAULTENA`, `BUSFAULTENA`, `USGFAULTENA`, each at priority 0 (the reset value, written explicitly). The handlers existed already (section 11) | the record names the fault; HFSR FORCED only for one taken with interrupts disabled |
+| Own vectors | `SCB->SHCSR` `MEMFAULTENA`, `BUSFAULTENA`, `USGFAULTENA`, each at priority 0 (the reset value, written explicitly), so the kernel's critical sections never mask them | The record names the fault; HFSR FORCED only for a fault taken with interrupts disabled |
 
-The MPU runs with `PRIVDEFENA` (the default map behind the regions; all code runs privileged, and the FreeRTOS port in use has
-no MPU support of its own) and with `HFNMIENA` clear. Regions 4 to 7 are off. The stop (`gm_failsafe_stop()`, the exception
-vectors, the stack-overflow hook) turns the MPU off right after the outputs are off, before it reads a stacked frame or a name,
-and names the stack when `mmfar` lies in a guard (`gm_fault_traps_guard()`).
+The MPU runs with `PRIVDEFENA` (the default map behind the regions; all code runs privileged, and the FreeRTOS port in use
+has no MPU support of its own) and with `HFNMIENA` clear. Regions 4 to 7 are off. `gm_fault_traps_enable()` writes `VTOR`
+itself before it turns the MPU on (section 4.3). The stop (`gm_failsafe_stop()`, the exception vectors, the stack-overflow
+hook) turns the MPU off right after the outputs are off, before it reads a stacked frame or a name, and names the stack when
+`mmfar` lies in a guard (`gm_fault_traps_guard()`).
 
-**Facts the design rests on.**
+### 4.3 Facts the design rests on
 
-- `VTOR` is never 0. The core's `SystemInit()` (`system/STM32F4xx/system_stm32f4xx.c` in `framework-arduinoststm32` 4.30100.0,
-  the file the core compiles) writes `VTOR = FLASH_BASE | VECT_TAB_OFFSET` whether or not `USER_VECT_TAB_ADDRESS` is set; the
-  disassembly of `controller-stm32-blackpill` stores 0x08000000 there. (13.1 describes the CMSIS template, which guards the write;
-  the slot builds set the flag anyway.) `gm_fault_traps_enable()` writes `VTOR = g_pfnVectors` itself before it turns the MPU on,
-  so the null guard depends on nothing else. VERIFIED (source, disassembly).
+- `VTOR` is never 0. The core's `SystemInit()` (`system/STM32F4xx/system_stm32f4xx.c` in `framework-arduinoststm32`
+  4.30100.0, the file the core compiles) writes `VTOR = FLASH_BASE | VECT_TAB_OFFSET` whether or not
+  `USER_VECT_TAB_ADDRESS` is set; the disassembly of `controller-stm32-blackpill` stores 0x08000000 there. (The CMSIS
+  template described in [firmware-update.md](firmware-update.md), chip facts, guards the write; the slot builds set the flag
+  anyway.) `gm_fault_traps_enable()` writes `VTOR = g_pfnVectors` itself before it turns the MPU on, so the null guard
+  depends on nothing else. VERIFIED (source, disassembly).
 - Vector fetches never go through the MPU: ARMv7-M ARM (DDI 0403C, B3.5, the MPU pseudocode on page B3-37) "if
   isvectortablelookup OR isPPBaccess then // bypass MPU for these accesses". The one ordinary read of the vector table is
-  FreeRTOS's `prvPortStartFirstTask()`, which loads the first stack pointer through `VTOR`; with `VTOR` at 0x08000000 that read
-  is outside the guard. VERIFIED (ARM text, FreeRTOS source).
-- With `HFNMIENA` clear "the MPU will be disabled when in these handlers" (HardFault, NMI, FAULTMASK; MPU_CTRL, B3-40), and Table
-  B1-10 (B1-45 and B1-46) gives "lock-up cannot occur" for a MemManage on data and for MSTKERR on NMI entry with `HFNMIENA == 0`. VERIFIED
-  (ARM text).
-- A fault while the exception entry pushes its frame is a derived exception: the entry gives up part way (B1-21, "PushStack() can
-  abandon memory accesses"), and the derived fault is taken, or escalated to HardFault if it cannot pre-empt (B1-34). VERIFIED
-  (ARM text).
-- No code runs from RAM: `arm-none-eabi-nm` lists no function between 0x20000000 and 0x2001FFFF, and HAL's `__RAM_FUNC` flash
-  functions are not linked. The hand-over to the bootloader for an update is `NVIC_SystemReset()`
+  FreeRTOS's `prvPortStartFirstTask()`, which loads the first stack pointer through `VTOR`; with `VTOR` at 0x08000000 that
+  read is outside the guard. VERIFIED (ARM text, FreeRTOS source).
+- With `HFNMIENA` clear "the MPU will be disabled when in these handlers" (HardFault, NMI, FAULTMASK; MPU_CTRL, B3-40), and
+  Table B1-10 (B1-45 and B1-46) gives "lock-up cannot occur" for a MemManage on data and for MSTKERR on NMI entry with
+  `HFNMIENA == 0`. VERIFIED (ARM text).
+- A fault while the exception entry pushes its frame is a derived exception: the entry gives up part way (B1-21,
+  "PushStack() can abandon memory accesses"), and the derived fault is taken, or escalated to HardFault if it cannot
+  pre-empt (B1-34). VERIFIED (ARM text).
+- No code runs from RAM: `arm-none-eabi-nm` lists no function between 0x20000000 and 0x2001FFFF, and HAL's `__RAM_FUNC`
+  flash functions are not linked. The hand-over to the bootloader for an update is `NVIC_SystemReset()`
   (`gm_slots_enter_bootloader()`), and a reset turns the MPU off. VERIFIED (nm, source).
-- The heap stays below the main stack guard. `heap_useNewlib_ST.c` limits `_sbrk` to `_estack - configISR_STACK_SIZE_WORDS * 4`
-  once the scheduler runs, and the library sets that to `_estack - _Min_Stack_Size`, the guard's base. Before the scheduler the
-  limit is the stack pointer itself ("risky!" in its source); the allocations made then are the first tasks' stacks, and one that
-  reached the guard would fault at its first use instead of overwriting the stack. VERIFIED (source); DERIVED (the margin).
+- The heap stays below the main stack guard. `heap_useNewlib_ST.c` limits `_sbrk` to
+  `_estack - configISR_STACK_SIZE_WORDS * 4` once the scheduler runs, and the library sets that to
+  `_estack - _Min_Stack_Size`, the guard's base. Before the scheduler the limit is the stack pointer itself ("risky!" in its
+  source); the allocations made then are the first tasks' stacks, and one that reached the guard would fault at its first
+  use instead of overwriting the stack. VERIFIED (source); DERIVED (the margin).
 
-**Lockup.** The chip locks up only on a fault at priority -1 or -2 (B1.5.15), and it must never sit there with the outputs on.
+### 4.4 No lockup with the outputs on
 
-- HardFault and NMI run with the MPU off (`HFNMIENA` clear), so no guard can fault them. Their vectors read no memory before they
-  switch the main stack to `gm_fault_stack`, as before.
-- MemManage, BusFault and UsageFault run at priority 0 with the MPU on. A fault inside them escalates to HardFault, not lockup.
-  Their vectors push nothing before they switch to `gm_fault_stack` (in `.bss`, under no guard), so a fault taken with the main
-  stack at its guard still runs; the stop then drives the outputs off from flash tables and GPIO registers, and turns the MPU off
-  before it reads anything else.
-- With interrupts disabled (the stop itself, a few core routines), a fault escalates to HardFault, which runs with the MPU off.
-- What remains is the case section 11 already had: a fault while the record is written, after the outputs are off; the
-  watchdog resets the chip.
+The chip locks up only on a fault at priority -1 or -2 (B1.5.15), and it must never sit there with the outputs on.
 
-**What it costs.**
+- HardFault and NMI run with the MPU off (`HFNMIENA` clear), so no guard can fault them. Their vectors read no memory
+  before they switch the main stack to `gm_fault_stack` (section 2.4).
+- MemManage, BusFault and UsageFault run at priority 0 with the MPU on. A fault inside them escalates to HardFault, not
+  lockup. Their vectors push nothing before they switch to `gm_fault_stack` (in `.bss`, under no guard), so a fault taken
+  with the main stack at its guard still runs; the stop then drives the outputs off from flash tables and GPIO registers,
+  and turns the MPU off before it reads anything else.
+- With interrupts disabled (the stop itself, a few core routines), a fault escalates to HardFault, which runs with the MPU
+  off.
+- What remains is a fault while the record is written, after the outputs are off; the watchdog resets the chip
+  (section 2.5).
 
-- Each task gives 48 to 72 B of its stack to the guard (16 check bytes, alignment, 32 B); the smallest idle margin T-12 read was
-  432 of 512 B (`idle`, L-155). The main stack gives 32 B (992 B usable; T-12 read 672 to 800 B free).
-- Each task switch: one call, three register writes and a `DSB`, about 15 cycles.
-- Flash +856 B, RAM +16 B (`controller-stm32-blackpill` 159,060 B / 28,868 B against 158,204 B / 28,852 B).
-- The diagnostics no longer use `uxTaskGetStackHighWaterMark()`, which reads a stack from `pxStack` up and would read the running
-  task's guard: `stk` counts from just above each guard (`vTaskGetInfo()` for `pxStack`), and `msp` from above the main guard
-  (section 10).
-- A stack overflow into a guard may record no `pc`: when the exception's own frame would land in the guard (MSTKERR), the stop
-  leaves `pc` and `lr` at 0, and `guard` and `mmfar` say where it happened. In the sim the frame landed below the guard both
-  times, and `pc` named the overflowing function.
-- A 64-bit division by zero now stops the controller instead of giving a quiet result, like a 32-bit one.
-- Test fault 1 now records `busfault` instead of a forced `hardfault` (section 11).
+### 4.5 What it costs
 
-**Tests.** Host: `test_fault_traps_logic` (12 cases: the region encodings checked bit by bit against MPU_RASR, the guard
-placement for every 8-byte stack alignment, which guard an address hit, the margin scan) and 3 more in `test_postmortem_logic`
-(`guard=`, no frame after a stacking error). Sim: `fork/sim-stm32/tests/no_trap.robot` boots a normal image for a minute with no
-handler hit, and `fault_traps.robot` one test-fault image (built by `fork/scripts/sim.sh stm32 test` into `.pio/build-faulttest`) with faults 3 to 8,
-each of which stops through its own vector and leaves the expected record (L-186). Faults on purpose: test faults 3 to 8
-(section 11). Not yet on the machine: the bench steps are in T-61 (#153).
+- Each task gives 48 to 72 B of its stack to the guard (16 check bytes, alignment, 32 B); the smallest idle margin read on
+  the owner's board was 432 of 512 B (`idle`; BENCH, L-155). The main stack gives 32 B and keeps 992 B usable; the board read
+  672 to 800 B free at idle (BENCH, L-155).
+- Each task switch costs one call, three register writes and a `DSB`, about 15 cycles.
+- The diagnostics must not read the running task's guard, so they count each stack's margin from just above its guard
+  (section 8.1), and the main stack's from above the main guard.
+- A stack overflow into a guard may record no `pc`: when the exception's own frame would land in the guard (MSTKERR), the
+  stop leaves `pc` and `lr` at 0, and `guard` and `mmfar` say where it happened.
+- A 64-bit division by zero stops the controller, like a 32-bit one, instead of giving a quiet result.
 
-## 15. Heater runaway check (T-77, 2026-12-09)
+## 5. The post-mortem record and the reset cause
 
-**Why.** The controller stops the heater when the filtered boiler reading goes above 170 C (`MAX_SAFE_TEMP`), when a read
-gives 0 C or below, and when half of the last 20 reads fail (`Max31855Thermocouple.cpp`). The code calls that "thermal
-runaway", but nothing checked that the boiler warms while the heater runs. A thermocouple that has come off the boiler, or
-whose wires have shorted together away from the tip, reads a valid room temperature: the PID holds 100 %, and nothing stops
-the heater before the boiler's thermal fuse (if it is still in the circuit, Q-16) or the module's standby timeout
-(15 minutes by default, and it can be off). Upstream and Gaggiuino have the same gap.
+In every STM32 build, with no flag. Code: `fork/stm32/lib/runtime/src/gm_postmortem.cpp`, the stop in `gm_failsafe.cpp`,
+and the pure rules and the line format in `gm_postmortem_logic.h` and `gm_postmortem_logic.cpp` (host test
+`test/fork/test_postmortem_logic`).
 
-**Shelved (T-95, D-T95-1, 2026-12-09).** The owner switched the check off for now. `GM_HEATER_RISE_TRIP` gates the check and no
-env sets it; `GM_HEATER_RISE_GUARD` stays and builds only the latch hold below, which also covers the over-temperature
-shutdown and the zero-cross fault. The log says once at start-up that the check is off, and `fork/sim-stm32/tests/heater_rise.robot`
-pins that on the real image; its trip test is skipped. What this gives up: R-T95-1. To revive: T-77 (#169). The rest of
-this section describes the check as built.
+### 5.1 The record
 
-**What.** Behind `-DGM_HEATER_RISE_GUARD`, set in `controller-stm32-blackpill` and so in its slot builds. The decision is
-`heater_rise_guard::Guard` in `lib/GaggiMateController/src/peripherals/HeaterRiseGuard.h`, pure, with the host test
-`test/fork/test_heater_rise_guard`. `GaggiMateController::checkHeaterRise()`, at the end of `GaggiMateController.cpp` so that no
-stock line moves, feeds it from the loop task after each `loop()`, about every 250 ms: the filtered reading,
-`Heater::getDutyCycle()`, whether the heater is on (a setpoint above 0 or an autotune: the output keeps its last value in
-Standby), and whether water is drawn (pump power above 0 or the brew valve open). On a trip it logs `Heater runaway: ...` and
-calls `thermalRunawayShutdown()`, the over-temperature's own stop: heater, pump and valve off, latched until the controller
-restarts, `ERROR_CODE_RUNAWAY` to the module, which shows "Temperature error, restart..." and goes to Standby. The existing
-cut-offs, their thresholds and the tasks they run on are unchanged. Upstream could take it without the flag, with the call
-inside `loop()` and the guard as a member.
+Every stop of section 2 first masks interrupts and drives the four outputs off. Only then does it write a record of 17
+words into the RTC backup registers `BKP0R` to `BKP16R`: the reason, the exception number (IPSR), for an exception the PC and
+LR it stacked and its EXC_RETURN, otherwise the address the stop was called from, the fault status registers (CFSR, HFSR,
+MMFAR, BFAR), the stalled task, the overflowing task's name or the name of the stack whose guard a fault hit, the uptime, a
+stop count, a boot count, a seen flag, a magic word and a checksum (FNV-1a). Writing it needs no heap and no kernel and runs
+with interrupts still masked: register reads, register writes, and reads of a stacked frame or a task name only after
+checking that they lie in RAM.
 
-**The latch.** The boiler, pump, relay and autotune handlers run on the comms task, at the same priority as the loop and
-sensor tasks, with time slicing. One that has passed its `errorState` check can be switched out before it applies its
-command; if a trip latches the error in that gap (this check on the loop task, or the over-temperature on the thermocouple
-task), the command lands after the stop and turns the heater (or pump, or valve) back on. `thermalRunawayShutdown()` returns at
-once while the error is latched, and every later command is refused, so nothing undid it (found by the Claude review of the
-T-77 pull request; upstream has the same window for its own trips). So `checkHeaterRise()` first calls `holdRunawayLatch()`:
-on every loop pass while `errorState` is `ERROR_CODE_RUNAWAY`, a setpoint above 0 or an autotune on either boiler, pump power,
-or an open brew, refill or hot-water valve is stopped again with `stopOutputs()`, with one log line. No command gets past the
-check once the error is set, so this closes the window within one loop pass, about 250 ms. The alternative of letting each
-later trip stop the outputs again would close it only at the next trip (30 s for this check) and needs lines inside the
-stock `thermalRunawayShutdown()`; re-checking `errorState` in every handler, or a critical section around each, needs lines
-in upstream's handlers too.
+The backup registers are untouched by a system reset (the watchdog's, a software reset, NRST, a brown-out); only a
+backup-domain reset clears them, which a power-off does if VBAT goes with VDD (how the BlackPill wires VBAT is UNVERIFIED;
+it does not matter for the watchdog reset that follows a stop). A record counts only with the right magic and checksum, so
+registers that come up as zeros or garbage report nothing. Nothing else in the application uses `BKP0R` to `BKP16R`; in the
+slot builds the bootloader owns `BKP17R` to `BKP19R` ([firmware-update.md](firmware-update.md), backup registers), and a
+`static_assert` keeps the record below them. A `.noinit` RAM section would also survive the watchdog reset, but the
+variant's linker script has none, and the heap starts right after `.bss`.
 
-**The rule.** While all of these hold, the reading has to rise 3 C above its lowest value in the window within 30 s. Each time
-it does, a new window starts from the current reading; a sample where one of them does not hold closes the window.
+### 5.2 At each boot
 
-- The heater is on and its output is 90 % or more.
-- The pump has no power and the brew valve is closed.
-- The reading is above 0 C and below 95 C.
+`setup()` drives the outputs off, then `gm_postmortem_boot()` reads the RCC reset flags and clears them (`RMVF`). In the slot
+builds the bootloader has already read and cleared them at this reset and left them in `BKP18R` with their complement in
+`BKP19R`; the application takes them from there when the pair matches, and from `RCC_CSR` otherwise. It then checks the
+record: one that is not valid, or that a host saw in an earlier boot, is cleared, and nothing is reported. Otherwise this
+boot is counted in it (`boots`) and a copy is kept for the report.
 
-**Why these numbers.** From the boiler's response on this machine (L-167) and a model of it in the host test.
+### 5.3 The report
 
-| Number | Why |
+A task `postmortem` (priority 0, 1 KB of stack, not checked by the task watchdog) looks every 100 ms whether a terminal has
+the USB port open (DTR). Each time one opens it, the task sends the report, a line at a time, each only if the whole line fits
+the transmit queue (`gm_usb_try_write()`), else again 100 ms later; nothing waits for the host. With `GM_REMOTE_LOG`, which
+`controller-stm32-blackpill` sets, it also puts the whole report into the log ring the module reads over J1, each time the
+module subscribes; the ring never refuses a line ([remote-log.md](remote-log.md); `gm.py log` reads it over Wi-Fi).
+
+The first time the stop line is queued to either, the record is marked seen, and the next boot clears it. Until then every
+boot reports it again, so a stop in a boot with no reader is not lost. A new stop replaces the details and counts on in
+`count` while no host has seen the last one. The report is three lines for an exception, two otherwise. An example (values
+illustrative):
+
+```
+[6012][I][boot] reset=iwdg,pin csr=0x24000000
+[6012][E][boot] stop=busfault code=5 count=1 boots=1 upms=20007 ipsr=5
+[6012][E][boot] pc=0x0800b5fa lr=0x0800b5eb exc=0xffffffed cfsr=0x00008200 hfsr=0x00000000 mmfar=0x60000000 bfar=0x60000000
+```
+
+After a clean boot: `[...][I][boot] reset=por,bor,pin csr=0x0e000000` and `[...][I][boot] stop=none`.
+
+### 5.4 The fields
+
+| Field | Meaning |
 |---|---|
-| 90 % | A sensor off the boiler reads tens of degrees below the setpoint, so the PID saturates (with Kp 30 per C, 100 % at 33 C below). Holding brew temperature takes about 7 %. In the model the threshold moves the trip by 3 to 4 s against 50 %, and 90 % keeps the PID's own approach to the setpoint out of the check. |
-| 3 C in 30 s | At full power the reading rose 1.48 C/s after 9 s of dead time and a 4.6 s lag (the T-27 autotune), so 3 C comes about 15 s after the heater goes to full, from cold or right after a shot. A model slowed to the PID heat-up of L-167 (0.8 C/s, 12 s of dead time) needs about 20 s. A longer window lets a boiler that the sensor cannot see heat for longer: in the measured model a sensor that comes off at brew temperature trips after about 36 s with the boiler near 146 C, about what Steam mode holds here (153 C); 40 s gives about 159 C, and 60 s about 185 C, where boiler thermal fuses often sit (184 C is a common rating; UNVERIFIED for this machine). 3 C rather than 2 C, so that the 0.25 C steps and noise cannot fake a rise, and a sensor hanging in the warm air next to the boiler has to climb at least 0.1 C/s to hold the heater on. |
-| No water drawn | A flush at about 6 ml/s takes more heat than the 1,360 W heater gives, so the reading falls at full output for as long as it runs; shots and hot water (Water mode runs the pump) are the same. |
-| Below 95 C | Above boiling the boiler loses heat as steam through the manual steam valve, which the controller cannot see; while steaming the reading falls, or settles at full output. The thermocouple sits on the boiler body, which the heater warms first, so it reads above the water; here about 8 C above it at brew temperature (the owner's offset). 95 C keeps the check 5 C below boiling. Brew temperature here is 101 C raw, so the check is off once the boiler is up to temperature, and a sensor that comes off soon reads below 95 C. |
-| From the lowest reading | After a shot the reading can go on falling for the dead time while the cold water reaches the sensor. |
+| `reset` | The reset flags of this boot: `iwdg` (the independent watchdog: after a stop, or a supervisor that stopped), `wwdg`, `software` (`NVIC_SystemReset()`, which `ESP.restart()` calls, for example after a failed hardware check, and which also hands over to the bootloader for an update), `lowpower`, `por` (power-on), `bor` (brown-out; a power-on sets it too), `pin` (NRST; every other reset sets it too, because the chip pulls NRST low itself). `csr`: the raw bits. |
+| `stop`, `code` | The reason and its number (`GM_FAULT_*` in `gm_failsafe.h`): `assert` 1, `malloc` 2, `stack-overflow` 3, `hardfault` 4, `busfault` 5, `usagefault` 6, `memmanage` 7, `nmi` 8, `error-handler` 9, `exit` 10, `task-stall` 11, `unused-vector` 12. |
+| `count` | Stops recorded since a host last saw a record. Above 1: a restart loop; only the last stop's details are kept. |
+| `boots` | Boots that found this record, this one included. Above 1: boots went by with no reader. |
+| `upms` | Milliseconds from boot to the stop. |
+| `ipsr` | The exception active at the stop: 0 in a task (a task stall, an assert or `abort()` in a task), 2 NMI, 3 HardFault, 4 MemManage, 5 BusFault, 6 UsageFault, 12 DebugMon, 14 PendSV (the stack-overflow hook runs in the context switch), 15 SysTick, 16 + n for interrupt n (for `unused-vector`, which one: the `IRQn_Type` list in `stm32f411xe.h`). |
+| `task` | `task-stall` only: the task whose mark was stale (`loop`, `heater`, `tc`, `adc`, `pump`, `brew`, `steam`; `supervisor` if the supervisor task could not be created). |
+| `name` | `stack-overflow` only: the first 8 characters of the task's name. |
+| `guard` | An exception that hit a stack guard (section 4.2): the first 8 characters of the running task's name, or `msp` for the main stack. Absent otherwise. |
+| `at` | Not an exception: the return address of the call into the stop, just after the assert, `Error_Handler`, hook or watchdog check. `arm-none-eabi-addr2line -f -C -e .pio/build/<env>/firmware.elf <address>` gives the function and line; use the ELF of the build that ran. |
+| `pc`, `lr` | Exceptions: the PC and LR the exception stacked. For a precise fault `pc` is the faulting instruction; for an imprecise bus fault (CFSR bit 10) it is later. 0 if the stack pointer did not point into RAM, or if the exception could not push its frame (CFSR bit 4 MSTKERR or bit 12 STKERR: a stack at its guard), so a stack overflow into a guard may have no `pc`; `guard` and `mmfar` say where. |
+| `exc` | EXC_RETURN: `0xfffffffd` or `0xffffffed` the fault came from a task (process stack; `e` with an FPU frame), `0xfffffff9` or `0xffffffe9` from an interrupt or from before the scheduler (main stack), `0xfffffff1` or `0xffffffe1` from inside another exception. |
+| `cfsr`, `hfsr`, `mmfar`, `bfar` | The fault status registers at the stop (ARMv7-M). For a bus fault: CFSR bit 9 PRECISERR and bit 15 BFARVALID. For a usage fault: bit 16 UNDEFINSTR, bit 25 DIVBYZERO. For a memory-management fault: bit 0 IACCVIOL (a fetch the MPU refused), bit 1 DACCVIOL and bit 7 MMARVALID (a load or store it refused, at `mmfar`), bit 4 MSTKERR (the exception's frame could not be pushed). HFSR bit 30 FORCED: a fault escalated to HardFault. MemManage, BusFault and UsageFault each have their own vector, so FORCED means a fault that could not be taken through it: with interrupts disabled, or inside a fault handler. `mmfar` and `bfar` mean something only with their VALID bit set. For a call into the stop they are whatever the last fault left (normally 0). |
 
-**Alternatives weighed.**
+### 5.5 Reading it
 
-1. Marlin's two checks as they are. Its heating watch (after a setpoint increase, a rise of a few degrees within a period) is
-   the check here, but armed by the output, not by a setpoint change: started only by a setpoint change it misses a sensor
-   that comes off a boiler already at temperature. Marlin's second check (more than a few degrees below the target for longer
-   than a period, once the target was reached) trips on every long shot, flush and steaming session.
-2. An energy balance: compare the rise with the heat put in and require part of it. It would also catch a sensor that still
-   sees part of the heat, but it needs the heater's wattage and the boiler's heat capacity for each machine, and the heat lost
-   to water and steam, which the controller does not measure. A wrong value stops the machine in normal use.
-3. A limit on the time at full output: simple, but steaming or shots back to back run at full output for minutes, so it would
-   have to be long, and the stop would come minutes late.
-4. Holding the check off when there is no mains (the zero-cross count), so that it stays quiet on the bench: the count is taken
-   once at boot (`DimmedPump::setup()`), a boot without mains followed by mains has been seen (L-172), and a dead zero-cross
-   circuit would switch the check off for good.
-5. On the module: it sees the same readings, but its stop would depend on the link and on the module running.
+Keep a reader on the USB port and log it to a file: `fork/scripts/bench/stm32_log.py`, which never stops draining the port
+and reopens it after every reset, or `python -m platformio device monitor`, which also reopens it. With `GM_REMOTE_LOG` on
+both boards the report also reaches the module's copy of the log (`gm.py log`, `fork/scripts/bench/remote_log.py`). After any
+restart the report is the first thing after the port reopens:
 
-**What it cannot see** (R-26). A reading that rises with the heater, only too little or offset: a thermocouple resting
-loosely on the boiler, a short close to it, an amplifier with a large offset. The boiler's thermal fuse is the last stop for
-those (Q-16).
+- `reset=iwdg,pin` and a `stop=` line: the fail-safe stopped; the reset is its own. Look up `pc` or `at` with `addr2line`.
+- `reset=iwdg,pin` and `stop=none`: the watchdog reset the chip without a stop. The supervisor stopped running, or the chip
+  locked up inside a fault handler before it could write the record.
+- `reset=software,pin`: the firmware restarted itself (for example the hardware check's restart, or the hand-over to the
+  bootloader for an update).
+- `reset=por,bor,pin` and `stop=none`: power-on. `count` above 1 at any time: a restart loop.
 
-**Off mains.** With the machine unplugged and the BlackPill on USB or ST-Link power, the heater output warms nothing, so Brew
-trips the check about 30 s after the heater goes to full. That is the check working, not a fault of the build. For benches
-off mains keep the machine in Standby. A trial image that trips it before its 60 s confirm stays unconfirmed for that boot
-(`slotConfirmReady()` needs no error); a power-off is not counted as a failed trial, so it confirms at the next boot on mains
-(section 13.10).
+### 5.6 Limits
 
-**Tests.** Host: 32 cases in `test/fork/test_heater_rise_guard`. Two check the latch (`outputsBackOnWhileLatched()`, and the race
-replayed step by step). Fifteen drive the decision directly (the trip at exactly 30 s,
-3 C in time, 2.9 C not, the rise from the lowest reading, a falling reading, each condition that holds it off, a sensor in
-error and NaN, the counter wrapping, a fresh start after a trip). Fifteen run it against the two boiler models with the
-owner's PID gains, the 0.25 C steps and the controller's filter: the first heat-up from 20 C and from 5 C, a 60 s flush, a
-2-minute shot, shots back to back, hot water, three minutes of steaming, steam from cold, an autotune from cold and from hot,
-setpoint steps up and down, Standby and back; none trips, and no window runs past 16 s (measured model) or 21 s (slow model).
-A sensor stuck at 30 C trips 30 s after the start, one that comes off at brew temperature 36 s after, and Brew without mains
-30 s after. Ten deliberate mutations of the decision were each caught.
+- A stop before `setup()` has started the watchdog is recorded; when the chip resets depends on the build (section 2.5).
+- A power-off may lose the record (VBAT wiring UNVERIFIED, section 5.1).
+- The report goes only to a terminal that opens the port, or to the module when it subscribes. A host that has the port open
+  but does not read gets nothing new, and the record is marked seen once its line is queued, not once it is read.
 
-Sim: `fork/sim-stm32/tests/heater_rise.robot` runs the real slot A image in Renode with the plant (SQ-07 stage 4c) set to no
-mains and the module stand-in sending a 93 C setpoint. The heater pin came on at 10.33 s virtual, the `Heater runaway` line
-came at 40.39 s with the reading at 25.00 C, the pin went off 0.1 ms later, the stand-in heard error 4, and the heater did not
-come on again. With mains, `plant.robot` passes with this build: the boiler heats at full power to 92.5 C in 64.7 s and holds
-there with no trip; its link-loss test opens the valve, which holds the check off. Not on the machine: the bench steps are in
-T-77 (#169).
+## 6. The zero-cross watchdog of the pump's gate
 
-## 16. The pump's gate when the zero-cross stops (T-71, 2026-12-09)
+### 6.1 The gap it closes
 
-**The gap** (found by a code review on 2026-12-09; upstream has it too).
+Upstream has the same gap (VERIFIED from source, L-196).
 
-- GaggiMate's PSM (`gaggimate/PSM.Library` at `ae3718c`, a git dependency of `lib/GaggiMateController/library.json` with no
-  pinned commit) writes the pump's gate, PA1, only in the zero-cross interrupt: at a deciding edge `calculateSkip()` calls
-  `updateControl()`, which writes the pin; `set()` only stores the level. With the divider of 2 (about 100 edges a second at
-  50 Hz, L-180) it decides at every second edge, and the gate keeps its level for the whole 20 ms mains cycle.
+- GaggiMate's PSM library (`gaggimate/PSM.Library`, read at `ae3718c`; a git dependency of
+  `lib/GaggiMateController/library.json` with no pinned commit) writes the pump's gate, PA1, only in the zero-cross
+  interrupt: at a deciding edge `calculateSkip()` calls `updateControl()`, which writes the pin; `set()` only stores the
+  level. With the divider of 2 (about 100 edges a second at 50 Hz, L-180) it decides at every second edge, and the gate keeps
+  its level for the whole 20 ms mains cycle.
 - PA1 lights the LED of OK2, a MOC3021M random-phase optotriac, through R1 (470 R), and OK2 fires TR1, a Z0107MN triac
-  (L-011). While the LED is lit the optotriac fires the triac again whenever its current falls, so a gate left high runs the
-  pump at full power on every cycle.
+  (L-011, [the board](../hardware/gaggiuino-v3-board.md)). While the LED is lit the optotriac fires the triac again whenever
+  its current falls, so a gate left high runs the pump at full power on every cycle.
 - If the edges stop while the gate is high and mains still reaches the triac (OK1 or one of its resistors failed, an open
-  joint on PA0), every stop leaves the pin high: `DimmedPump::setPower(0)` from Standby or the end of a shot,
-  `stopOutputs()` (the 20 s link-loss stop, the start of an update) and `thermalRunawayShutdown()` each only store level 0 for
-  an edge that never comes. Only the fail-safe stop and a reset write the pin directly (`gm_failsafe.cpp`), and no task
-  stalls, so the task watchdog does not fire.
+  joint on PA0), no ordinary stop would lower the pin: `DimmedPump::setPower(0)` from Standby or the end of a shot,
+  `stopOutputs()` (the link-loss stop, the start of an update) and `thermalRunawayShutdown()` each only store level 0 for an
+  edge that never comes. Only the fail-safe stop and a reset write the pin directly, and no task stalls, so the task
+  watchdog does not fire.
 - Gaggiuino's PSM (`banoz/PSM.Library`, branch `feature/timer` at `8a920d6`, which `gg-legacy`'s `platformio.ini` uses)
   restarted a hardware timer (TIM9, interrupt priority 0) at every edge and forced the gate low when it ran out: 6 ms at
   50 Hz, 5 ms at 60 Hz (`getCPS()` in `gg-legacy:src/peripherals/pump.cpp` calls `initTimer(cps > 110 ? 5000 : 6000)` after
-  setting the divider). Every edge of a cycle that fires raised the gate again. With no edges the gate was low within 6 ms;
-  the swap to GaggiMate lost that (L-196).
+  setting the divider). Every edge of a cycle that fires raised the gate again. With no edges the gate was low within 6 ms.
+  The swap to GaggiMate lost that.
 
-**Options weighed.**
+### 6.2 Options weighed
 
 | Option | Gate high with no edges, at most | Normal pump drive | Notes |
 |---|---|---|---|
@@ -426,10 +486,12 @@ T-77 (#169).
 | (c) Both | 6 ms | As (a) | (a)'s change, for about 20 ms less, about one stroke of the pump. |
 
 **Chosen: (b).** It leaves the drive the owner uses every day exactly as it is, needs no fork of PSM, and bounds an
-uncontrolled gate to 27 ms, at most two strokes of the vibratory pump, where there was no bound before. It shortens no pulse,
-so the triac's latching current does not come into it.
+uncontrolled gate to 27 ms, at most two strokes of the vibratory pump, where there was no bound before. It shortens no
+pulse, so the triac's latching current does not come into it.
 
-**How it works.** The rules are a pure header with host tests, `fork/stm32/lib/runtime/src/gm_zero_cross_logic.h`;
+### 6.3 How it works
+
+The rules are a pure header with host tests, `fork/stm32/lib/runtime/src/gm_zero_cross_logic.h`;
 `fork/stm32/lib/runtime/src/gm_zero_cross.cpp` runs them, and `gm_zero_cross.h` is the interface. STM32 builds only
 (`GM_PLATFORM_STM32`).
 
@@ -438,75 +500,383 @@ so the triac's latching current does not come into it.
   decision that follows leaves the gate off.
 - **Tick.** `vApplicationTickHook()` (the STM32duino FreeRTOS defaults set `configUSE_TICK_HOOK` to 1, and the library's own
   hook is weak and empty) runs the check every millisecond, also while the scheduler is suspended. It reads PA1's output
-  register and drives the pin low with one write to the port's reset register.
-- **Lost.** An edge has been seen since boot and none came for more than 25 ms. That is two edges in a row missing at 50 Hz;
-  at 60 Hz two or three, since the third is due at exactly 25 ms. One missing edge never trips it. With the tick's 1 ms steps
-  the gate is cut 26 to 27 ms after the last edge. Lost stays set until the next edge, so the clock's wrap after 49.7 days
-  cannot make an old edge look recent.
+  data register and drives the pin low with one write to the port's reset register.
+- **Lost.** An edge has been seen since boot and none came for more than 25 ms (`EDGE_TIMEOUT_MS`). That is two edges in a
+  row missing at 50 Hz; at 60 Hz two or three, since the third is due at exactly 25 ms. One missing edge never trips it.
+  With the tick's 1 ms steps the gate is cut 26 to 27 ms after the last edge. Lost stays set until the next edge, so the
+  clock's wrap after 49.7 days cannot make an old edge look recent.
 - **Cut.** A tick that finds the gate high while lost, before any edge was seen, or after a fault, drives it low.
 - **Fault.** Raised once, and latched until a restart, when the gate was high while lost or before any edge, or when the
   pump is asked to run (a PSM level above 0) while lost after mains had been seen, that is two edges no more than 25 ms
-  apart. The second case catches a detector that died while the machine was idle, at the next shot, and a shot at part power
-  whose gate happened to be low when the edges stopped.
+  apart. The second case catches a detector that died while the machine was idle, at the next shot, and a shot at part
+  power whose gate happened to be low when the edges stopped.
 - **Before mains is seen** (no mains at boot, as on the bench, L-172): asking for the pump changes nothing and raises no
-  fault, as before, because PSM cannot raise the gate without an edge. A single stray edge is not mains: the BlackPill sim
-  gives one as PSM sets up PA0 and attaches its interrupt, and a first version of this rule took it for mains and reported a
-  fault at the first pump request on the no-mains bench. Mains that comes on later arms the watchdog at its second edge.
-- **Off commands.** DimmedPump holds its PSM as a `zero_cross::WatchedPsm`, whose `set()` hides PSM's and records whether the
-  level is above 0 (the watchdog's demand). `DimmedPump::setPower()` then calls `cutGateIfOff()`: with level 0 the gate goes
-  low at once, not at the next edge. That covers the module's Standby and the end of a process (power 0), `stopOutputs()`
-  (the link-loss stop, an update's start, `slotEnterUpdate()`) and `thermalRunawayShutdown()`. The zeros of the pressure and
-  flow control (`updatePower()`) still take effect at the next edge, so regulation is unchanged.
-- **Report.** The loop task (`main.cpp`) takes the fault after each pass, logs what the watchdog saw
-  (`[ZeroCross] No zero-cross edge for 26 ms with the gate high and the pump on: gate held off until restart`), and calls
-  `GaggiMateController::zeroCrossShutdown()`.
+  fault, because PSM cannot raise the gate without an edge. A single stray edge is not mains: the BlackPill sim gives one as
+  PSM sets up PA0 and attaches its interrupt, and noise could on the bench. Mains that comes on later arms the watchdog at
+  its second edge.
+- **Off commands.** `DimmedPump` holds its PSM as a `zero_cross::WatchedPsm`, whose `set()` hides PSM's and records whether
+  the level is above 0 (the watchdog's demand). `DimmedPump::setPower()` then calls `cutGateIfOff()`: with level 0 the gate
+  goes low at once, not at the next edge. That covers the module's Standby and the end of a process (power 0),
+  `stopOutputs()` (the link-loss stop, the start of an update, `slotEnterUpdate()`, the pressure sensor error, the latch
+  hold, `zeroCrossShutdown()`) and `thermalRunawayShutdown()`. The zeros of the pressure and flow control (`updatePower()`)
+  and of the stale-pressure hold still take effect at the next edge, so regulation is unchanged.
+- **Report.** The loop task (`src/controller/main.cpp`) takes the fault after each pass, logs what the watchdog saw (for
+  example `[ZeroCross] No zero-cross edge for 26 ms with the gate high and the pump on: gate held off until restart`, or
+  `Gate high before any zero-cross edge: ...`), and calls `GaggiMateController::zeroCrossShutdown()`. It runs there and not
+  in the tick interrupt because it logs and sends over J1.
 
-**After a fault.** Latched until the controller restarts, like the thermal fault:
+### 6.4 After a fault
+
+The fault is latched until the controller restarts, like the thermal fault:
 
 - The gate stays off: each edge zeroes PSM's level before PSM decides, and a tick that still finds the gate high cuts it.
-- `zeroCrossShutdown()` runs `stopOutputs()` (heater, pump, valve and SSR2 off), sets `errorState` to `ERROR_CODE_ZERO_CROSS`
-  and sends it. The code is 64, fork-only and outside `gaggimate.ErrorCode`, far above upstream's codes so that a code upstream
-  adds later cannot take its value (`lib/NanoPbComm/src/GaggiMateComm.h`). While it is set the controller ignores boiler,
-  pump, valve and autotune commands and sends the code again whenever the link comes up. A thermal fault already latched stays
-  the one reported; a thermal fault that comes later replaces it, as it replaces any error today.
-- The module ends the process, goes to Standby and shows "Unknown error"; its message names only the thermal code (T-89
-  proposes a name). `gm.py status` shows `error=64`. A restart of the machine clears it.
+- `zeroCrossShutdown()` runs `stopOutputs()` (heater, pump, valve and SSR2 off), sets `errorState` to
+  `ERROR_CODE_ZERO_CROSS` (64) and sends it, and logs
+  `Zero-cross lost with the pump on: heater, pump and valve off until a restart`. While it is set the controller ignores
+  boiler, pump, valve and autotune commands and sends the code again whenever the link comes up. A thermal fault already
+  latched stays the one reported (only `stopOutputs()` runs); a thermal fault that comes later replaces it, as it replaces
+  any error.
+- The module ends the process, goes to Standby and shows "Unknown error" (section 1.1). `gm.py status` shows `error=64`. A
+  restart of the machine clears it.
 - **Why latched.** On this board the controller and the zero-cross detector run from the same mains (the IRM-10-5 feeds the
   board), so edges that stop while the controller runs mean either a failed detector or a mains break shorter than the power
-  supply's hold-up. The first needs a person; the second spoils the shot anyway, and a restart clears it. Without the latch, a
-  detector that fails now and then would make the pump stutter with no message.
+  supply's hold-up. The first needs a person; the second spoils the shot anyway, and a restart clears it. Without the latch,
+  a detector that fails now and then would make the pump stutter with no message.
 - **Why the heater too.** The module goes to Standby on any error, which turns the heater off anyway; the thermal fault does
   the same.
-- A slot build on trial is not confirmed while an error is set (`slotConfirmReady()`), so a zero-cross fault in a new build's
-  first minute leaves it unconfirmed, as a thermal fault would.
+- A slot build on trial is not confirmed while an error is set (`slotConfirmReady()`), so a zero-cross fault in a new
+  build's first minute leaves it unconfirmed, as a thermal fault would.
 
-**Contexts.** The edge hook runs in the zero-cross interrupt (EXTI0, priority 6). The tick hook runs in SysTick, which
-FreeRTOS's `xPortSysTickHandler()` enters with BASEPRI at the syscall ceiling (5); the hook raises it again itself. So no edge
-can interleave with a tick check. Tasks write the demand with one store and take the fault inside `taskENTER_CRITICAL()`.
-`cutGateIfOff()` runs after PSM's level is 0, so an edge that comes in between also leaves the gate low.
+### 6.5 Contexts and cost
 
-**If PSM changes.** PSM is not pinned. If it stopped calling `onPSMInterrupt()`, the watchdog would see no edge, and the first
-gate PSM raised would be cut at the next tick and reported: no pump and error 64, not a pump left on. The sim test would fail
-at its first pump run.
+The edge hook runs in the zero-cross interrupt (EXTI0, priority 6). The tick hook runs in SysTick, which FreeRTOS's
+`xPortSysTickHandler()` enters with BASEPRI at the syscall ceiling (5); the hook raises it again itself, in case that
+changes. So no edge can interleave with a tick check. Tasks write the demand with one store and take the fault inside
+`taskENTER_CRITICAL()`. `cutGateIfOff()` runs after PSM's level is 0, so an edge that comes in between also leaves the gate
+low.
 
-**What it does not cover.**
+The tick hook costs a few dozen cycles every millisecond; at its last measurement it was 252 B of code, and its frame added
+32 B to the main stack's use during a tick.
 
-- Edges at the wrong time or noise edges (PSM's 4 ms debounce is the only filter; R-04).
+**If PSM changes.** PSM is not pinned. If it stopped calling `onPSMInterrupt()`, the watchdog would see no edge, and the
+first gate PSM raised would be cut at the next tick and reported: no pump and error 64, not a pump left on. The sim test
+would fail at its first pump run.
+
+### 6.6 What it does not cover
+
+- Edges at the wrong time, or noise edges: PSM's 4 ms debounce is the only filter (R-04, closed as not a hazard in the [hazard log](../safety/hazard-log.md#former-risk-entries)).
 - A gate path stuck on in hardware (a shorted optotriac or triac): no firmware can switch that off.
 - The detector failing while mains stays on cannot be staged in the sim: its plant takes the pump's power away with the
   zero-cross. The firmware sees the same thing either way, no more edges with the gate high.
 
-**Cost.** `controller-stm32-blackpill` 159,964 B flash and 28,888 B RAM, about 0.9 KB and 20 B more than T-61's figures
-(section 14, with a version stamp one character shorter). The tick hook is 252 B of code and a few dozen cycles every
-millisecond; its frame adds 32 B to the main stack's use during a tick.
+## 7. The heater-rise check and the latch hold
 
-**Tests.** Host: `test/fork/test_zero_cross` (20 cases) runs the rules with a model of PSM's interrupt (debounce, divider, level
-accumulator): ten minutes of full power at 50 Hz and every power at 50 and 60 Hz never trip; one missing edge never trips;
-edges that stop with the gate high are cut at 26 ms; an off command with no edge after it is cut; part power, an idle
-detector, boot without mains, a stray edge, mains after boot, edges that resume after a fault, and the clock's wrap; 12
-deliberate mutations of the rules are all caught. Sim: `fork/sim-stm32/tests/zero_cross.robot` (5 tests) uses the plant's
-zero-cross and the module stand-in: full and half power for 10 s each with no trip; the plant's mains turned off with the
-pump at full power, PA1 low 26 ms later, the fault logged and error 64 at the stand-in, and the gate staying low when mains
-and pump commands come back; an off command and the link-loss stop each calling `gm_pump_gate_off()` with the gate still
-high and leaving it low; no mains at boot with the pump asked for, no fault, then the pump running once mains comes. Not on
-the machine: the bench steps are in T-71 (#163).
+### 7.1 Why
+
+The boiler cut-offs (section 1.1) stop the heater on a filtered reading above 170 C and on failing reads, but nothing
+checks that the boiler warms while the heater runs. A thermocouple that has come off the boiler, or whose wires have shorted
+together away from the tip, reads a valid room temperature: the PID holds 100 %, and nothing stops the heater before
+the resettable cutout and the thermal fuse (both about 180 C) or the module's standby timeout (15 minutes by default, and it can be off). Upstream and
+Gaggiuino have the same gap. The heater-rise check (T-77, [#169](https://github.com/pvyleta/gaggimate/issues/169)) was
+built to close it, in the way 3D-printer firmware does (Marlin's heating watch), and is switched off (section 7.2).
+
+### 7.2 Switched off
+
+The owner switched the check off and shelved it ([ADR 26](../adr/0026-the-heater-rise-check-is-off.md)).
+`GM_HEATER_RISE_TRIP` builds the check, and no env sets it. `GM_HEATER_RISE_GUARD` stays set in `controller-stm32-blackpill`
+and its slot builds and builds only the latch hold (section 7.3). A build with the trip but without the guard does not
+compile (`#error` in `GaggiMateController.cpp`). Without the trip, the loop task logs once at start-up
+`Heater rise check is off in this build (T-95): a boiler reading that does not rise stops nothing`, so that nobody reads a
+quiet log as a boiler that was watched, and `fork/sim-stm32/tests/heater_rise.robot` pins that on the real image. What
+this gives up: [R-T95-1](../safety/hazard-log.md#h-02-the-boiler-overheats-while-its-reading-looks-normal). To turn it on: add `-DGM_HEATER_RISE_TRIP` to the env, take
+the `Skip` out of `heater_rise.robot` and delete its off-state test (the comment in `fork/platformio.ini` says the same).
+Which build the machine runs, and whether that build still has the trip armed, is in the docs' [README](../README.md). Sections 7.4 to 7.8
+describe the check as built.
+
+### 7.3 The latch hold
+
+The boiler, pump, relay and autotune handlers run on the comms task, at the same priority as the loop and sensor tasks, with
+time slicing. One that has passed its `errorState` check can be switched out before it applies its command. If a trip
+latches the error in that gap (the over-temperature on the thermocouple task, the zero-cross fault, or the heater-rise check
+on the loop task), the command lands after the stop and turns the heater, pump or valve back on.
+`thermalRunawayShutdown()` returns at once while the error is latched, and every later command is refused, so nothing would
+undo it (DERIVED from the code; upstream has the same window for its own trips).
+
+So `GaggiMateController::checkHeaterRise()`, called from the loop task after each `loop()`, first calls
+`holdRunawayLatch()`: on every loop pass while `errorState` is `ERROR_CODE_RUNAWAY` or `ERROR_CODE_ZERO_CROSS`, a setpoint
+above 0 or an autotune on either boiler, pump power above 0, or an open brew, refill or hot-water valve is stopped again with
+`stopOutputs()`, with the log line `Output back on while a latched error stands: stopping heater, pump and valve again`. No
+command gets past the error check once the error is set, so this closes the window within one loop pass, about 250 ms. The
+pure part is `outputsBackOnWhileLatched()` in `HeaterRiseGuard.h`.
+
+The alternatives were weaker or touched upstream's code. Letting each later trip stop the outputs again would close the
+window only at the next trip (30 s for the heater-rise check) and needs lines inside the stock `thermalRunawayShutdown()`.
+Re-checking `errorState` in every handler, or a critical section around each, needs lines in upstream's handlers too.
+
+### 7.4 The check as built
+
+The decision is `heater_rise_guard::Guard` in `lib/GaggiMateController/src/peripherals/HeaterRiseGuard.h`, pure, with the
+host test `test/fork/test_heater_rise_guard`. With `GM_HEATER_RISE_TRIP`, `checkHeaterRise()` (at the end of
+`GaggiMateController.cpp`, so that no stock line moves) feeds it after the latch hold, about every 250 ms: the brew
+boiler's filtered reading (`brewTemperature->read()`), `Heater::getDutyCycle()`, whether the heater is on (a setpoint above
+0 or an autotune: the output keeps its last value in Standby) and whether water is drawn (pump power above 0 or the brew
+valve open). It watches the brew boiler only: the numbers are worked out for a single small boiler. On a trip it logs
+`Heater runaway: output ...% for 30 s, reading ..., lowest ..., from ..., needs +3 C. Thermocouple off the boiler?` and calls
+`thermalRunawayShutdown()`, the over-temperature's own stop: heater, pump and valve off, latched until the controller
+restarts, `ERROR_CODE_RUNAWAY` to the module, which shows "Temperature error, restart..." and goes to Standby. The existing
+cut-offs, their thresholds and the tasks they run on are unchanged. Upstream could take it without the flag, with the call
+inside `loop()` and the guard as a member.
+
+### 7.5 The rule and its numbers
+
+While all of these hold, the reading has to rise 3 C above its lowest value in the window within 30 s. Each time it does, a
+new window starts from the current reading; a sample where one of them does not hold closes the window.
+
+- The heater is on and its output is 90 % or more (`kHighOutputPercent`).
+- The pump has no power and the brew valve is closed.
+- The reading is above 0 C and below 95 C (`kCeilingC`).
+
+The numbers (`kMinRiseC` 3 C, `kWindowMs` 30 s) come from the boiler's response on this machine (L-167) and a model of it in
+the host test.
+
+| Number | Why |
+|---|---|
+| 90 % | A sensor off the boiler reads tens of degrees below the setpoint, so the PID saturates (with Kp 30 per C, 100 % at 33 C below). Holding brew temperature takes about 7 %. In the model the threshold moves the trip by 3 to 4 s against 50 %, and 90 % keeps the PID's own approach to the setpoint out of the check. |
+| 3 C in 30 s | At full power the reading rose 1.48 C/s after 9 s of dead time and a 4.6 s lag (the T-27 autotune), so 3 C comes about 15 s after the heater goes to full, from cold or right after a shot. A model slowed to the PID heat-up of L-167 (0.8 C/s, 12 s of dead time) needs about 20 s. A longer window lets a boiler that the sensor cannot see heat for longer: in the measured model a sensor that comes off at brew temperature trips after about 36 s with the boiler near 146 C, about what Steam mode holds here (153 C); 40 s gives about 159 C, and 60 s about 185 C, where boiler thermal fuses often sit (184 C is a common rating; the owner reads 180 C on this machine's fuse, Q-16). 3 C rather than 2 C, so that the 0.25 C steps and noise cannot fake a rise, and a sensor hanging in the warm air next to the boiler has to climb at least 0.1 C/s to hold the heater on. |
+| No water drawn | A flush at about 6 ml/s takes more heat than the 1,360 W heater gives, so the reading falls at full output for as long as it runs; shots and hot water (Water mode runs the pump) are the same. |
+| Below 95 C | Above boiling the boiler loses heat as steam through the manual steam valve, which the controller cannot see; while steaming the reading falls, or settles at full output. The thermocouple sits on the boiler body, which the heater warms first, so it reads above the water; here about 8 C above it at brew temperature (the owner's offset). 95 C keeps the check 5 C below boiling. Brew temperature here is 101 C raw, so the check is off once the boiler is up to temperature, and a sensor that comes off soon reads below 95 C. |
+| From the lowest reading | After a shot the reading can go on falling for the dead time while the cold water reaches the sensor. |
+
+### 7.6 Alternatives weighed
+
+1. Marlin's two checks as they are. Its heating watch (after a setpoint increase, a rise of a few degrees within a period)
+   is the check here, but armed by the output, not by a setpoint change: started only by a setpoint change it misses a
+   sensor that comes off a boiler already at temperature. Marlin's second check (more than a few degrees below the target
+   for longer than a period, once the target was reached) trips on every long shot, flush and steaming session.
+2. An energy balance: compare the rise with the heat put in and require part of it. It would also catch a sensor that still
+   sees part of the heat, but it needs the heater's wattage and the boiler's heat capacity for each machine, and the heat
+   lost to water and steam, which the controller does not measure. A wrong value stops the machine in normal use.
+3. A limit on the time at full output: simple, but steaming or shots back to back run at full output for minutes, so it
+   would have to be long, and the stop would come minutes late.
+4. Holding the check off when there is no mains (the zero-cross count), so that it stays quiet on the bench: the count is
+   taken once at boot (`DimmedPump::setup()`), a boot without mains followed by mains has been seen (L-172), and a dead
+   zero-cross circuit would switch the check off for good.
+5. On the module: it sees the same readings, but its stop would depend on the link and on the module running.
+
+### 7.7 What it cannot see
+
+A reading that rises with the heater, only too little or offset: a thermocouple resting loosely on the boiler, a short close
+to it, an amplifier with a large offset ([R-26](../safety/hazard-log.md#h-02-the-boiler-overheats-while-its-reading-looks-normal)). The resettable cutout and the thermal fuse
+(both about 180 C, [hazard log](../safety/hazard-log.md#the-layers)) are the last stops for those.
+
+### 7.8 Off mains
+
+With the check on, the machine unplugged and the BlackPill on USB or ST-Link power, the heater output warms nothing, so Brew
+trips the check about 30 s after the heater goes to full. That is the check working, not a fault of the build; for benches
+off mains keep the machine in Standby. A trial image that trips it before its 60 s confirm stays unconfirmed for that boot
+(`slotConfirmReady()` needs no error); a power-off is not counted as a failed trial, so it confirms at the next boot on
+mains ([firmware-update.md](firmware-update.md), failure cases).
+
+## 8. Bring-up diagnostics
+
+Built only with `-DGM_STM32_DIAG`, which `env:controller-stm32-blackpill` sets, and with it the slot builds; the stock
+`controller` and the display envs never see it. Delete the flag from the env to build without it. One task, `diag`, writes
+a record every 10 s (`GM_DIAG_PERIOD_MS`) while a reader exists: a terminal with the USB port open, or, with `GM_REMOTE_LOG`,
+the module subscribed to the controller's log, whose ring gets every line too. With no reader it writes nothing. Thresholds
+below are DERIVED from the source unless marked BENCH; idle values were read on the owner's board on 2026-12-06 (T-12,
+L-155). Capture the USB log with a reader that never stops draining the port, such as `fork/scripts/bench/stm32_log.py`, so
+that no line is lost to a full queue (L-149); a reader that stops costs lines, not control.
+
+### 8.1 It must not slow the controller
+
+Code: `fork/stm32/lib/runtime/src/gm_diag.cpp`, with the pure parts in `gm_diag_logic.h` (host test
+`test/fork/test_diag_logic`).
+
+- The task runs at priority 0, below every control task (all priority 1 or higher), and is not in the task watchdog's list.
+  It runs only when no control task is ready and is preempted at once by any that becomes ready.
+- It never waits for USB. A line is written only if the transmit queue (4 packets of 64 B, 255 bytes usable) has room for
+  all of it (lines are at most 110 bytes), and the room check and the write run in one critical section
+  (`gm_usb_try_write()`, shared with `gm_log`; a few microseconds per line, DERIVED, 7 or 8 lines per record), so no other
+  task can take the room in between and `USBSerial::write()` never reaches its spin loop. With no room it sleeps 3 ticks and
+  retries, at most 4 times, then drops the line and counts it (`drop`).
+- It takes no lock a control task needs. The task watchdog marks, the ADC counters and the gap maxima are plain relaxed
+  atomics, one writer each. A stack's margin is read on a handle noted when the task was created (`gm_xTaskCreate` in
+  `fork/stm32/lib/compat/src/esp_compat.h` calls `gm_diag_register_task()`, so no task-creating code was edited): it takes
+  the stack's base from `vTaskGetInfo()` and counts the fill bytes still untouched from just above the task's guard. That
+  takes no lock and is preemptible; for all stacks together it is about 1.5 ms of CPU per record (DERIVED: about 30 KB at
+  5 cycles a byte at 100 MHz). `uxTaskGetStackHighWaterMark()` is not used: it reads a stack from `pxStack` up and would read
+  the running task's guard. `uxTaskGetSystemState()` is not used either: it measures every stack with the scheduler
+  suspended.
+- The heap reading takes newlib's malloc lock, which is `vTaskSuspendAll()` here, for one walk of the free list (tens of
+  microseconds, DERIVED from the disassembly of `_mallinfo_r`) and one `sbrk(0)`.
+- The main stack is painted with a pattern once, as the task's first act, with interrupts masked for about 2 us, and only
+  in thread mode on the process stack, when none of it is live. That is within milliseconds of the scheduler starting,
+  before a USB host can start enumerating (it waits 100 ms), so the margin covers enumeration, the deepest interrupt use.
+- Cost to the watched tasks: `gm_task_alive()` gains one load, a subtraction and a compare. The ADC task gains one clock
+  read and a look at its timer's deadline per wake-up (`gm_diag_adc_woke()`, about 1 us, so about 0.1 % of the CPU at 1000
+  wake-ups a second) and the counter updates, so the lateness it measures includes about 1 us of its own.
+
+### 8.2 Format
+
+Every line is `[ms][I][diag] <record> key=value ...`, one record type per line; `grep "\[diag\]"` keeps them. Example of
+the shape (invented numbers, not a measurement):
+
+```
+[10312][I][diag] sys n=1 up=10 msp=808 tasks=15 drop=0 ldrop=0
+[10330][I][diag] heap free=41240 total=105584 min=41240 untouched=41200
+[10345][I][diag] adc conv=500 wake=1000 late=0 maxlate=125 stall=0 err=0
+[10361][I][diag] gap loop=258/258 heater=12/14 tc=253/254 adc=4/6 pump=18/19 brew=101/101 steam=101/101
+[10377][I][diag] stk loop=5972/8192 taskwdt=520/768 diag=1380/2048
+[10396][I][diag] stk Max31855Th=2216/3072 ADSAdc=2064/3072 Heater=2380/3072
+...
+```
+
+### 8.3 Fields
+
+"Problem" values are starting points from the code (DERIVED); change them as real logs come in.
+
+| Record, field | Meaning | Normal | Problem |
+|---|---|---|---|
+| `sys n` | Record number, from 1 | Rises by 1 | A jump: a record was lost (no reader, or `drop`) |
+| `sys up` | Seconds since boot | Rises by about 10 | It goes back: the chip reset (watchdog stop, a fault, power) |
+| `sys msp` | Bytes of the 1 KB main (interrupt) stack never used since the `diag` task started, a few ms after the scheduler, counted above its 32 B guard (section 4.2). 992 is a stack nobody has touched | Several hundred; 672 to 800 at idle (BENCH, L-155) | Under 256. 0: the stack reached its guard; one more push faults and stops the controller |
+| `sys tasks` | Tasks in the kernel | 15 (V3 config): `loop`, `taskwdt`, `diag`, `postmortem`, `esp_timer`, thermocouple, ADC, heater, pump, two switches, the link's pump task, dispatch, idle, timer (DERIVED; BENCH, L-155) | Fewer `stk` entries than `tasks`: a task was created without the shim |
+| `sys drop` | Diagnostic lines dropped since boot because the USB queue had no room | 0 | Growing: the host drains slowly or not at all. The numbers are fine, lines are missing (L-149) |
+| `sys ldrop` | Log lines (`gm_log`, any task) dropped since boot because the USB queue had no room. Lines skipped because no terminal was open are not counted | 0 | Growing: the host drains slowly or not at all, or a task logs in bursts. The `S` dump is paced and counts here only past its 2 KB backlog (several `S` in a row). Control is unaffected, log lines are missing |
+| `sys lost` | Present only if tasks were created beyond the 16 the list holds (`kMaxTasks`) | Absent | Present: raise `kMaxTasks` |
+| `heap free` | Free heap now: free blocks inside newlib's arena plus the part never taken from RAM (`xPortGetFreeHeapSize()`) | 41.2 to 41.4 KB at idle in the build of 2026-12-06 (BENCH, L-155) | Falling by more than a few hundred bytes between records while the machine idles: a leak |
+| `heap total` | Bytes the heap may use: from the end of `.bss` to 1 KB below the top of RAM (`TotalHeapSize`). It shrinks as `.bss` grows | 105,584 in the build of 2026-12-06 (BENCH, L-155) | |
+| `heap min` | Smallest `free` seen in any record so far | Close to `free` | |
+| `heap untouched` | Bytes at the top of the heap that newlib has never taken from RAM. It only shrinks. The true low-water mark of `free` lies between `untouched` and `min` | Tens of KB; 41.2 KB at idle (BENCH, L-155) | Under 8 KB: look; under 4 KB: problem. A failed allocation stops the controller (section 2.1), so running out shows as a reset |
+| `adc conv` | ADC samples delivered per second over the interval (the first record averages since boot) | 500 (`adcRates = {500, 0, 0, 0}` in the V3 config; BENCH, L-155) | Under 490, or over 505 |
+| `adc wake` | Timer wake-ups of the ADC task per second: one at each deadline to request a sample, one 1.4 ms later to read it | About 1000 (BENCH, L-155) | Well above 1000: reads often not ready at 1.4 ms and retried after 100 us (wrong data rate or a slow chip) |
+| `adc late` | Wake-ups in the interval more than 1000 us after the deadline of the timer that caused them (`GM_DIAG_LATE_WAKE_US`). The ADC task has the priority of the other control tasks, so a wake-up can wait for the next 1 ms tick | 0 at idle (BENCH, L-155); not yet read during a brew | More than about 5 % of `wake`: find what holds the CPU (compare `gap`) |
+| `adc maxlate` | Longest such lateness in the interval, microseconds | Under 2000 (the period is 2000, with 600 of slack after the 1.4 ms conversion); 33 to 125 at idle (BENCH, L-155) | 5000 or more: look. 10000 or more is a stall |
+| `adc stall` | Since boot, samples 10 ms or more behind schedule, resynchronised (`missed` in the ADC task's own log) | 0 after start-up; the board showed 1 or 2 in every boot, all before the 15 s record, none after (BENCH, L-155) | Rising after start-up: a hole of 10 ms or more in the pressure data |
+| `adc err` | Since boot, I2C and ADC read errors (`errors` in that log) | 0 | Growing: bus or chip trouble. `stall` and `err` are added by the ADC task at its own 10 s report, so they lag up to 10 s and can step by two intervals at once |
+| `gap <task>=w/b` | For each task the watchdog checks (`loop`, `heater`, `tc`, `adc`, `pump`, `brew`, `steam`): the longest time in ms between two of its marks, in the interval (`w`) and since boot (`b`). This is what the supervisor compares with the timeout (2000, 2000, 1000, 2000, 1000, 2000, 2000). Resolution one tick. A record that outgrows a line's 108 characters of text (`kMaxText`) goes on in a second `gap` line | About 255, 12, 252, 4, 18, 101, 101 (DERIVED from the pass lengths in section 3.1); 249, 10, 249, 3, 17 for the first five at idle (BENCH, L-155) | `b` above half the timeout (1000, 1000, 500, 1000, 500, 1000, 1000): the margin is gone. Heater: an autotune marks once per control cycle of up to 999 ms, which is normal then |
+| `stk <task>=f/s` | Least stack ever free (`f`) and the stack's size (`s`), bytes. FreeRTOS fills a stack with a byte pattern; the diagnostics count what is still untouched from just above the task's guard (section 4.2), so `f` is what the task can still use, and as good as the code paths that have run. The 48 to 72 B below that (FreeRTOS's check bytes, alignment, the guard) are in `s` but never in `f` | Idle values for every task: L-155 | `f` under 256: problem; under 512: caution. An overflow stops the controller at the guard, or at the next task switch if a frame jumps over it (check method 2) |
+
+### 8.4 Stack labels
+
+Task labels in `stk` are the name up to `::`, at most 10 characters: `loop` (8192), `taskwdt` (768), `diag` (2048),
+`postmortem` (1024), `Max31855Th`, `ADSAdc`, `Heater`, `DimmedPump`, `DigitalInp` (two entries) (3072 each), `esp_timer`
+(1024), `GaggiMateS` (4096), `GmDispatch` (6144), `idle` (512) and `timer` (1024). The sizes of `idle` and `timer` are the
+FreeRTOS defaults, derived from `_Min_Stack_Size` (DERIVED); the others are the sizes the code asks for.
+
+### 8.5 Reading them
+
+Run the machine through a boot, a long idle, a brew, a steam, an autotune if the owner wants one, and a link loss before
+trusting any `stk` or `gap` figure: they are maxima over the paths that ran. Size a stack to its used amount (`s - f`) plus
+half again, and never less than that plus 512 B ([R-16](../safety/hazard-log.md#h-13-the-controllers-firmware-faults-or-hangs)). `adc late` and `maxlate` have no
+known normal under load yet: write down the values during a brew in the
+[lab notebook](../lab-notebook/README.md).
+
+### 8.6 Limits
+
+The diagnostics see only what the timers allow: `msp` starts a few milliseconds after the scheduler, `gap` has one-tick
+resolution, and a stack margin counts bytes that still hold the fill pattern (a deep frame that never wrote its whole span
+can hide). `conv`, `wake` and `late` come from the ADC task's own view of its timer, not from a scope. With no reader nothing
+is logged, but the counters and maxima keep accumulating, so the first record after a reader appears covers the whole gap.
+
+## 9. Testing
+
+### 9.1 Host tests
+
+`python -m platformio test -e native` runs them (`test/fork/`).
+
+| Test | What it covers |
+|---|---|
+| `test_task_watchdog` | The supervisor's rules, start-up included, and that each timeout is at least twice the task's longest pass. Each switch task dead while the other runs is caught within its timeout, and the switch timeouts are no longer than the loop's |
+| `test_heater_autotune` | The production `Heater.cpp`, `Autotune.cpp` and `SimplePID.cpp` with a fake clock and a flat sensor: full power after the baseline, heater mark gaps no greater than 1 s, the timeout callback |
+| `test_postmortem_logic` | The record, its checksum, what a stop and a boot do to it, the address checks, the names (the `brew` and `steam` labels among them) and the report lines, `guard=` and a stop with no frame after a stacking error among them |
+| `test_fault_traps_logic` | 12 cases: the region encodings checked bit by bit against MPU_RASR, the guard placement for every 8-byte stack alignment, which guard an address hit, the margin scan |
+| `test_diag_logic` | The line builder, the main stack scan, the per-second rate |
+| `test_thermocouple_cutoff` | Upstream's unchanged `Max31855Thermocouple::loop()` against a scripted chip: the over-temperature and read-error cut-off trips at its limits and holds (L-T83-1) |
+| `test_pressure_guard`, `test_i2c_recovery` | The stale-pressure rules and the I2C bus recovery |
+| `test_zero_cross` | 20 cases: the rules with a model of PSM's interrupt (debounce, divider, level accumulator). Ten minutes of full power at 50 Hz and every power at 50 and 60 Hz never trip; one missing edge never trips; edges that stop with the gate high are cut at 26 ms; an off command with no edge after it is cut; part power, an idle detector, a boot without mains, a stray edge, mains after boot, edges that resume after a fault, and the clock's wrap |
+| `test_heater_rise_guard` | 32 cases. Two check the latch (`outputsBackOnWhileLatched()`, and the race replayed step by step). Fifteen drive the decision directly (the trip at exactly 30 s, 3 C in time, 2.9 C not, the rise from the lowest reading, a falling reading, each condition that holds it off, a sensor in error and NaN, the counter wrapping, a fresh start after a trip). Fifteen run it against the two boiler models with the owner's PID gains, the 0.25 C steps and the controller's filter: the first heat-up from 20 C and from 5 C, a 60 s flush, a 2-minute shot, shots back to back, hot water, three minutes of steaming, steam from cold, an autotune from cold and from hot, setpoint steps up and down, Standby and back; none trips, and no window runs past 16 s (measured model) or 21 s (slow model). A sensor stuck at 30 C trips 30 s after the start, one that comes off at brew temperature 36 s after, and Brew without mains 30 s after |
+
+### 9.2 The BlackPill sim
+
+`bash fork/scripts/sim.sh stm32 test` runs the real bootloader and slot A image in Renode against the Robot tests in
+`fork/sim-stm32/tests/` ([testing.md](../development/testing.md)). For the fault tests it also builds a test-fault image of
+slot A into `.pio/build-faulttest` (`-DGM_STM32_TEST_FAULT=3 -DGM_STM32_TEST_FAULT_DELAY_MS=10000`), and each test writes
+the kind it wants into `gm_test_fault_kind` before the fault time, so that one image covers every kind.
+
+| File | What it shows |
+|---|---|
+| `no_trap.robot` | A normal image boots for a minute of virtual time with no trap handler hit |
+| `fault_traps.robot` | Test faults 3 to 8 each stop through their own vector and leave the expected record. Renode answers a read of unmapped memory with 0, so fault 1 is left to the bench; it does not model `HFNMIENA`, which makes no difference since the stop turns the MPU off first |
+| `safety.robot` | A fault turns every output off at once; a stalled loop task (fault 2) trips the task watchdog and the next boot reports it, to the module too; a stalled brew switch task (fault 9) trips it as well |
+| `runaway.robot` | A thermocouple reading open circuit and a boiler past 170 C each trip the runaway stop, and the stop holds |
+| `boot.robot`, `plant.robot` | The link-loss stop, with no module at all, and with the outputs on when the pings stop |
+| `reset_flags.robot` | Reset flags through the bootloader; a watchdog reset counts as a failed trial |
+| `zero_cross.robot` | 5 tests on the plant's zero-cross and the module stand-in: full and half power for 10 s each with no trip; mains turned off with the pump at full power, PA1 low 26 ms later, the fault logged and error 64 at the stand-in, and the gate staying low when mains and pump commands come back; an off command and the link-loss stop each calling `gm_pump_gate_off()` with the gate still high and leaving it low; no mains at boot with the pump asked for, no fault, then the pump running once mains comes |
+| `heater_rise.robot` | The check is off in the shipped image; its trip test (the plant without mains, a 93 C setpoint) is skipped until a build sets `GM_HEATER_RISE_TRIP` |
+| `pressure.robot` | A pressure target stops when the ADC stops answering, and resumes when it answers; a stale reading without a pressure target raises no error |
+
+### 9.3 Faults on purpose
+
+A test-fault build faults on purpose, so that the stop, the record and the reset can be watched. It is off by default: the
+trigger and its call are compiled only with `-DGM_STM32_TEST_FAULT=<kind>`, so a normal build cannot reach them
+(`gm_test_fault_poll` is absent from its symbol table). `fork/scripts/build/build_controller_images.sh` and
+`fork/scripts/release/release_fork.sh` refuse to run while `PLATFORMIO_BUILD_FLAGS` is set, so a test-fault build never
+rides into the module or a release. Flashing over the ST-Link happens only when the owner asks, with the machine unplugged
+at the wall (AGENTS.md hard rule 5). Build and flash a test build of slot A, then the normal one again:
+
+```powershell
+$env:PYTHONUTF8 = "1"
+$env:PLATFORMIO_BUILD_FLAGS = "-DGM_STM32_TEST_FAULT=1"   # the kind, 1 to 9, below
+python -m platformio run -e controller-stm32-blackpill-a -t upload
+Remove-Item Env:PLATFORMIO_BUILD_FLAGS                    # afterwards: build and flash the normal firmware
+python -m platformio run -e controller-stm32-blackpill-a -t upload
+```
+
+The ST-Link upload of slot A also erases slot B, so it drops the fallback; `-e controller-stm32-blackpill` would overwrite
+the bootloader ([troubleshooting.md](../development/troubleshooting.md)). With J1 connected, the module's start-up check
+sends its own build when the running slot holds a different one, so a test build lasts until the module next starts
+(DERIVED from [firmware-update.md](firmware-update.md)).
+
+The test build logs `[W][test] test-fault build: fault <kind> in <ms> ms unless this boot found a record` at the loop's first
+pass. 20 s after boot (`GM_STM32_TEST_FAULT_DELAY_MS`), in a boot that found no record, the loop task faults. The boot after
+the fault reports it and does not fault again; once a reader has shown the report, press NRST to run the test again (that
+boot clears the record). So a slot build on trial crashes once and then confirms itself. Add
+`-DGM_STM32_TEST_FAULT_EVERY_BOOT` (test builds only, `gm_postmortem.cpp`) to fault at every boot, record or not, so that a
+slot on trial fails three times and is rejected ([firmware-update.md](firmware-update.md) section 5.3). If a fault does not
+happen, the code after it runs an undefined instruction: `stop=usagefault cfsr=0x00010000` (UNDEFINSTR) with `pc` in
+`gm_test_fault_poll()`.
+
+Kind 9 needs the handle of a task other than the loop. In a test-fault build only, `gm_task_alive()` also stores the
+calling task's handle in `gm_test_fault_marking_task[]`, one slot per watched task, and kind 9 suspends the task that last
+marked the brew switch's slot. The supervisor then sees that mark go stale; the record holds task 5 (`TASK_BREW_SWITCH`),
+which the next boot reports as `task=brew`.
+
+| Kind | What it does | Expected record |
+|---|---|---|
+| 1 | Reads from 0x60000000, where the F411 has no memory (no FMC): a precise bus error | `stop=busfault ipsr=5`, `pc` = the `ldr` in `gm_test_fault_poll()`, `cfsr=0x00008200`, `hfsr=0x00000000`, `bfar=0x60000000`, `exc=0xffffffed` (or `0xfffffffd`) |
+| 2 | The loop task blocks for good and stops marking itself alive | About 2 s later `stop=task-stall task=loop ipsr=0`, `at` in the supervisor task, then `reset=iwdg,pin` 1.4 to 3.8 s after the stop |
+| 3 | Reads through a null pointer | `stop=memmanage ipsr=4`, `cfsr` with `0x00000082` (DACCVIOL, MMARVALID), `mmfar=0x00000000`, `pc` in `gm_test_fault_poll()` |
+| 4 | Divides a 32-bit integer by zero | `stop=usagefault ipsr=6`, `cfsr=0x02000000` (DIVBYZERO), `pc` = the `sdiv` in `gm_test_fault_poll()` |
+| 5 | Recurses in the loop task until its stack reaches the guard | `stop=memmanage ipsr=4 guard=loop`, `cfsr` with `0x00000082`, `mmfar` in the guard, `pc` in `gm_test_fault_descend()`; with MSTKERR (`0x10`, the exception's own frame landed in the guard) `pc=0` |
+| 6 | Calls into RAM | `stop=memmanage ipsr=4`, `cfsr=0x00000001` (IACCVIOL), `pc` = the RAM address (`ramCode`), `lr` in `gm_test_fault_poll()` |
+| 7 | Moves the loop task onto the main stack and recurses there, with the kernel's interrupts masked | `stop=memmanage ipsr=4 guard=msp`, `cfsr` with `0x00000082`, `mmfar` in 0x2001FC00 to 0x2001FC1F, `exc=0xffffffe9` or `0xfffffff9`; `pc` as for 5 |
+| 8 | Divides a 64-bit integer by zero | `stop=usagefault ipsr=6`, `cfsr=0x02000000`, `pc` in `__aeabi_ldiv0`, `lr` in `gm_test_fault_poll()` |
+| 9 | Suspends the brew switch's task, which stops marking itself alive while every other task runs on (T-83's bench stall test uses it) | About 2 s later `stop=task-stall task=brew ipsr=0`, then the reset as for 2. If the switch task never marked, the undefined instruction above |
+
+In every kind the outputs must go off at the moment of the stop. The sim checks that (`safety.robot`); on the board it has
+not been seen yet (section 9.4).
+
+### 9.4 Not yet verified on the machine
+
+- **Seen on the owner's board** (BENCH, mains unplugged, 2026-12-06, T-12, L-155): the diagnostics at idle, and the
+  post-mortem with test faults 1 and 2, in a build from before the fault traps. Outputs going off at the stop could not be
+  seen then: with no module the controller already held them off.
+- **On the machine** (BENCH, 2026-12-07): an autotune with heater mark gaps of 999 and 1000 ms and no reset (T-27, L-167).
+- **Built, host-tested and sim-tested only**: the fault traps (bench steps in T-61,
+  [#153](https://github.com/pvyleta/gaggimate/issues/153)), the zero-cross watchdog's trip (T-71,
+  [#163](https://github.com/pvyleta/gaggimate/issues/163)), the heater-rise check and the latch hold (T-77,
+  [#169](https://github.com/pvyleta/gaggimate/issues/169)), the pressure sensor error (T-72,
+  [#164](https://github.com/pvyleta/gaggimate/issues/164)), the switch tasks in the task watchdog (T-83,
+  [#174](https://github.com/pvyleta/gaggimate/issues/174)). Safety paths are tested on the machine only with the set-up of
+  [mains-test-rules.md](../safety/mains-test-rules.md).

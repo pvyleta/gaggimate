@@ -1,6 +1,6 @@
 *** Comments ***
-Stage 4b of fork/docs/side-quests/SQ-07-simulate-the-machine.md;
-gap G1 of fork/docs/side-quests/SQ-07/stage-3-feasibility.md section 5.
+Stage 4b of SQ-07 (#92);
+gap G1 of SQ-07's stage 3 feasibility report (#92) section 5.
 The F411's flash interface (models/GaggiF411Flash.cs) under the real bootloader's update mode. The
 test sends requests on J1 with j1.py, as the module would, and checks the bootloader's answers and what is left in flash.
 With Renode's stock flash controller the first test fails (sectors 4 and 5 only partly erased) and so does the second (a

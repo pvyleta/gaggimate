@@ -4,7 +4,7 @@
 // what the F411 has (RM0383 section 2.3, memory map) and dropping what it lacks: CAN, Ethernet, the FSMC, TIM6-8 and
 // TIM12-14, UART4/5, USART3, the RNG, GPIO ports F, G and I to K. Peripherals the F411 has but the firmware does not use
 // (USART6, SPI4/5, ADC1, SDIO, the USB OTG core beyond the stock tags) stay out, as in the stock file.
-// See fork/docs/side-quests/SQ-07/stage-3-feasibility.md for what each model does and does not do.
+// See SQ-07's stage 3 feasibility report (#92) for what each model does and does not do.
 
 // STM32F411CE: 512 KB flash, 128 KB SRAM (DS10314).
 sram: Memory.MappedMemory @ sysbus 0x20000000

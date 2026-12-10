@@ -1,5 +1,5 @@
 *** Comments ***
-Stage 4c of fork/docs/side-quests/SQ-07-simulate-the-machine.md: the machine around the board. The plant (models/GaggiPlant.cs)
+Stage 4c of SQ-07 (#92): the machine around the board. The plant (models/GaggiPlant.cs)
 pulses the zero-cross into PA0, watches the four outputs, heats a boiler that feeds the MAX31855 model and pressurises a
 pump circuit that feeds the ADS1015 model; the module stand-in (module.py) keeps J1 up, pings and sends commands, as the
 module would. The plant and the stand-in log each event with the virtual time (" t=<seconds>"), and the tests take values

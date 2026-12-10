@@ -1,5 +1,5 @@
 *** Comments ***
-The other half of fault_traps.robot (faults-and-watchdog.md section 14): the traps must not fire in a normal image. A file of its own
+The other half of fault_traps.robot (faults-and-watchdog.md section 4): the traps must not fire in a normal image. A file of its own
 because it watches a minute of virtual time, as long as the rest of fault_traps.robot together, and the files run in
 parallel.
 

@@ -1,5 +1,5 @@
 // STM32 port: why the controller last stopped, kept across the reset, and why the chip last reset, reported over USB CDC and to
-// the module's log. What the report lines mean: faults-and-watchdog.md section 11. Rules and format: gm_postmortem_logic.h.
+// the module's log. What the report lines mean: faults-and-watchdog.md 5. Rules and format: gm_postmortem_logic.h.
 //
 // The record lives in the RTC backup registers BKP0R to BKP16R. They are in the backup domain, which a system reset (the
 // independent watchdog, a software reset, the NRST pin, a brown-out) does not touch; only a backup-domain reset clears them
@@ -24,7 +24,7 @@ static_assert(pm::RESET_BOR == RCC_CSR_BORRSTF && pm::RESET_PIN == RCC_CSR_PINRS
 static_assert(offsetof(RTC_TypeDef, BKP19R) - offsetof(RTC_TypeDef, BKP0R) == 19u * 4u, "backup registers not consecutive");
 static_assert(pm::WORDS <= 20, "the record needs more than the F411's 20 backup registers");
 #ifdef GM_STM32_SLOTS
-// BKP17R to BKP19R belong to the bootloader (section 13.8).
+// BKP17R to BKP19R belong to the bootloader (firmware-update.md 5.2).
 static_assert(pm::WORDS <= 17, "the record runs into BKP17R, the bootloader's mode word");
 #endif
 
@@ -116,8 +116,8 @@ void gm_postmortem_boot() {
     RCC->CSR |= RCC_CSR_RMVF; // cleared, so the next boot sees only its own cause
     unlockBackup();
 #ifdef GM_STM32_SLOTS
-    // The bootloader read RCC_CSR and cleared it, and left what it read in BKP18R with the complement in BKP19R (13.8). Taken
-    // once and zeroed. Without a matching pair (the bootloader is not there), RCC_CSR as read above.
+    // The bootloader read RCC_CSR and cleared it, and left what it read in BKP18R with the complement in BKP19R
+    // (firmware-update.md 5.2). Taken once and zeroed. Without a matching pair (no bootloader), RCC_CSR as read above.
     const uint32_t handed = RTC->BKP18R;
     if (RTC->BKP19R == ~handed) {
         resetFlags = handed & pm::RESET_FLAGS;
@@ -141,7 +141,7 @@ void gm_postmortem_start() { xTaskCreate(reporterTask, "postmortem", kReporterSt
 #ifndef GM_STM32_TEST_FAULT_DELAY_MS
 #define GM_STM32_TEST_FAULT_DELAY_MS 20000
 #endif
-static_assert(GM_STM32_TEST_FAULT >= 1 && GM_STM32_TEST_FAULT <= 9, "GM_STM32_TEST_FAULT is 1 to 9 (faults-and-watchdog.md 11)");
+static_assert(GM_STM32_TEST_FAULT >= 1 && GM_STM32_TEST_FAULT <= 9, "GM_STM32_TEST_FAULT: 1 to 9 (faults-and-watchdog.md 9.3)");
 
 // Which fault: GM_STM32_TEST_FAULT, unless something rewrote this before the fault time. The BlackPill sim's tests do, so that
 // one test build covers every kind (fork/sim-stm32/tests/fault_traps.robot).
@@ -190,15 +190,15 @@ void gm_test_fault_poll() {
 #endif
     }
 #ifdef GM_STM32_TEST_FAULT_EVERY_BOOT
-    // Fault at every boot, record or not, so that a slot on trial fails three times and is rejected (section 13.4).
+    // Fault at every boot, record or not, so a slot on trial fails 3 times and is rejected (firmware-update.md 5.3).
     if (millis() < GM_STM32_TEST_FAULT_DELAY_MS)
         return;
 #else
     if (haveRecord || millis() < GM_STM32_TEST_FAULT_DELAY_MS)
         return;
 #endif
-    // What each must leave in the record: section 11. Values go through volatiles, so that the compiler emits
-    // the access or the division itself, not a trap of its own for a null address or a zero divisor it can see.
+    // What each must leave in the record: faults-and-watchdog.md 9.3. Values go through volatiles, so that the compiler
+    // emits the access or the division itself, not a trap of its own for a null address or a zero divisor it can see.
     switch (gm_test_fault_kind) {
     case 1: {
         // A read from 0x60000000, the external-memory region, where the F411 has nothing (no FMC): a precise bus error.

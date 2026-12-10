@@ -7,14 +7,14 @@
 - The first STM32 build downloads the `ststm32` platform and a GCC 12 toolchain (about 15
   minutes here). The platform default GCC 7.2 is too old for C++17.
 - The STM32 shim must stay outside `lib/`: there its `freertos/*.h` shadow ESP-IDF's in every
-  ESP32 env (stm32-port.md section 4).
+  ESP32 env (stm32-port.md section 2.1).
 - A display firmware built without `scripts/build_webui.sh` serves an empty web UI (L-136). The bundle in `src/display/webassets/` is git-ignored: a fresh clone needs `scripts/build_webui.sh` (Git Bash, Node 26 works) before the final build.
   **Run it again whenever anything under `web/src` changed** (T-26 did): the bundle is never rebuilt by `pio run`, so a
   stale one is embedded silently. On 2026-12-07 the main checkout's bundle dated from 2026-12-06 and lacked T-26 (L-167).
 - With the T-77 check on (`gaggifree2`, L-198; no build since T-95 has it), Brew with the machine unplugged at the wall (BlackPill on ST-Link or USB
   power) ends in `Heater runaway` and "Temperature error, restart..." about 30 s after the heater goes to full: the heater
   warms nothing, which is what the check looks for. Keep benches off mains in Standby. A trial image that trips it before
-  its 60 s confirm stays unconfirmed for that boot and confirms at the next one on mains (faults-and-watchdog.md section 15).
+  its 60 s confirm stays unconfirmed for that boot and confirms at the next one on mains (faults-and-watchdog.md section 7.8).
 - Since T-31 (2026-12-08) `display-headless-n16r8` embeds the BlackPill's two slot builds from `src/display/controllerimages/`
   (git-ignored). Run `fork/scripts/build/build_controller_images.sh` (Git Bash) before the module's build, in the same tree: without the
   images the build warns and the module never updates the controller; images from another build stop the module's build.
@@ -55,7 +55,7 @@ Bench (the owner's Windows PC, 2026-12-06):
   layout at `0x08000000` and removes the bootloader: that is the way back, not the daily path. The bootloader itself is
   flashed only with `-e stm32-bootloader -t upload`. `fork/scripts/bench/slots_read.py` reads both slot headers over SWD.
 - **Since T-35 the module's start-up update goes before the startup mode** (the owner's is Brew): the machine stays in
-  Standby until the check has decided, for at most 60 s, then enters Brew (firmware-update.md 13.18). The update waits for Standby
+  Standby until the check has decided, for at most 60 s, then enters Brew (firmware-update.md section 8.3). The update waits for Standby
   only if a mode is selected during the check, or if the check takes over 60 s. Then run
   `python fork/scripts/bench/gm.py mode standby` (what the web UI's Standby button sends).
 - **The owner keeps J1 connected** when the module is flashed (four loose wires at the module). That is fine with the
@@ -123,3 +123,16 @@ Bench (the owner's Windows PC, 2026-12-06):
   `module_pings 0` then `1` re-sends its whole state, the way to check that.
 - `docs.gaggimate.eu/docs/sourcing` is a 404; the pages are `sourcing-pcb`, `pinout`,
   `flashing`.
+
+## Facts to fold in (from the architecture docs' cleanup, #209)
+
+Moved here on 2026-12-10 as they were recorded; this doc's own cleanup folds them into its text.
+
+### L-189
+
+- **Section:** 6. The STM32 port (controller on the BlackPill)
+- **Status:** VERIFIED (the sim builds), DERIVED (the firmware envs)
+
+**A new checkout's second build started over because the build itself adds source files (2026-12-09).** PlatformIO keeps a checksum of the project's configuration and of the names of the `.c/.cc/.cpp/.h/.hpp/.s/.S` files under `src/`, `include/` and `lib/` (`compute_project_checksum` in `platformio/project/helpers.py`), takes it before the build starts, and deletes the env's build folder when it differs from the last build's `project.checksum` (`clean_build_dir` in `platformio/run/helpers.py`). In a new checkout, `display-sim`'s `pre:` scripts create `src/version.h` (`auto_firmware_version.py`) and `src/display/webassets/machine_profile_schema.h` (`generate_machine_profile_schema.py`, through `sim_webui_dep.py`) after that, so the second build compiled all 291 files again (about 170 s, WSL2 on the owner's PC). `fork/scripts/sim.sh build` now creates both files first. In a new worktree with the fix: first build 291 files in 63 s (web UI bundle not rebuilt in that run), second 4 files in 22 s (the files that include `version.h`, whose build time changes), and `run --headless` answered `/api/status` on 127.0.0.1:8080. The firmware envs share both `pre:` scripts (`embed_webui_pre.py` runs the schema script), so a new worktree's second Windows build very likely starts over too (T-66).
+
+**Source:** PlatformIO source in `~/.venvs/pio` (WSL); `fork/scripts/sim.sh`

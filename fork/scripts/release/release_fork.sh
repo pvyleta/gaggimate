@@ -61,7 +61,7 @@ UPSTREAM_REPO="jniebuhr/gaggimate"
 # The tags of test builds, as scripts/auto_firmware_version.py excludes them from every other build's version.
 TEST_TAG_GLOB="v*-g[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]"
 IMAGES_DIR="src/display/controllerimages"
-BOOT_SECTOR_BYTES=16384 # sector 0, the bootloader's (firmware-update.md 13.3)
+BOOT_SECTOR_BYTES=16384 # sector 0, the bootloader's (firmware-update.md 3)
 
 TAG=""
 TEST=0
@@ -230,7 +230,7 @@ if [[ $BUILD -eq 1 ]]; then
     if [[ $FAILURES -ne 0 ]]; then
         die "not building: the checks above failed, so the image would carry the wrong version"
     fi
-    # A test-fault build (faults-and-watchdog.md section 11) or any other extra flag must never ride along into a published image.
+    # A test-fault build (faults-and-watchdog.md section 9.3) or any other extra flag must never ride along into a published image.
     [[ -z "${PLATFORMIO_BUILD_FLAGS:-}" ]] || die "PLATFORMIO_BUILD_FLAGS is set ($PLATFORMIO_BUILD_FLAGS); unset it first"
     [[ -z "${GM_BUILD_VERSION:-}" ]] || die "GM_BUILD_VERSION is set ($GM_BUILD_VERSION); unset it first"
     if [[ $TEST -eq 1 ]]; then export GM_BUILD_VERSION="$TAG"; fi
@@ -328,7 +328,7 @@ else
     fi
 
     # Since SQ-02 the module carries the controller: a module built without the slot builds only warns, and then never
-    # updates the BlackPill (T-32, firmware-update.md 13.17).
+    # updates the BlackPill (T-32, firmware-update.md 11.4).
     echo "==> Controller slot builds inside the module image"
     if [[ ! -f "$IMAGES_HEADER" ]] || ! grep -q '^#define GM_CONTROLLER_IMAGE_COUNT 2$' "$IMAGES_HEADER"; then
         bad "the module was built without the controller's slot builds ($IMAGES_HEADER has none): it would never update the BlackPill. Run fork/scripts/build/build_controller_images.sh, then build the module again (or pass --build)"

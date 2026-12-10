@@ -12,7 +12,7 @@
 // keeps pumping keepalives and protocol frames while a sector erases.
 #ifdef GM_PLATFORM_STM32
 // The STM32 build cannot take firmware itself (one flash bank), so this receiver answers from the transport's thread, with no
-// task, queue, buffers or state (the full one needs a 6 KB stack, a 2 KB queue and two 1 KB buffers: stm32-port.md 2):
+// task, queue, buffers or state (the full one needs a 6 KB stack, a 2 KB queue, two 1 KB buffers: stm32-port.md 6.6):
 // controller-stm32-blackpill refuses every update (UartOtaRefusal.h); the slot builds answer INFO and hand BEGIN and ACTIVATE
 // to the bootloader (UartOtaSlots.h). Both live in UartOtaReceiverStm32.cpp, which the fork's stm32_sources.py builds instead.
 class UartOtaReceiver {

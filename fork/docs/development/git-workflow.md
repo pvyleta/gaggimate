@@ -70,7 +70,7 @@ because a squash would drop upstream's history from `master`
 rebase `master`. After the merge, run `python -m platformio test -e native -f fork/test_frozen_link` before anything is
 flashed: a failure means the merged module may no longer talk to the bootloader already on the BlackPill. Do not just
 update the test's bytes; tell the owner, and follow the choice in the test's header
-([firmware-update.md](../architecture/firmware-update.md) 13.11).
+([firmware-update.md](../architecture/firmware-update.md#10-the-frozen-path) section 10).
 
 ## Shared checkouts
 

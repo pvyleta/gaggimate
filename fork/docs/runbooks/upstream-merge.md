@@ -59,9 +59,9 @@ Read the merged diff (`git diff HEAD^1`) for each of these:
 | A new ESP32-only call in controller code | The STM32 build fails, or links a stand-in that does nothing. Check what `fork/stm32/lib/compat` does for it |
 | A new source file under `lib/GaggiMateController` or `lib/NanoPbComm` | The STM32 env compiles it. If it is ESP32-only, skip it in `fork/scripts/build/stm32_sources.py` |
 | A new or reprioritised task | On the controller: stack size, a task watchdog mark, a `[diag]` entry. On the module: what the fork runs inside it (`ControllerLog`, `ControllerSlots`) |
-| Timing in `Heater`, `DimmedPump`, `ADSAdc`, `Max31855Thermocouple` | The task watchdog's timeouts (fork/docs/architecture/stm32-port.md section 5) must still hold |
+| Timing in `Heater`, `DimmedPump`, `ADSAdc`, `Max31855Thermocouple` | The task watchdog's timeouts (fork/docs/architecture/stm32-port.md section 4.3) must still hold |
 | Thermal-runaway shutoff, 20 s link-loss stop | Keep them. A merge never weakens them |
-| The link protocol, J1 framing or OTA messages | The frozen path (fork/docs/architecture/firmware-update.md 13.11): the bootloader on the board cannot be updated over J1 |
+| The link protocol, J1 framing or OTA messages | The frozen path (fork/docs/architecture/firmware-update.md section 10): the bootloader on the board cannot be updated over J1 |
 | A new `.github/workflows` file | It arrives enabled. Disable any that publishes releases or builds (fork/docs/runbooks/releasing.md section 4): `gh workflow list -R pvyleta/gaggimate --all` |
 
 ## 4. Test and build
@@ -78,7 +78,7 @@ python -m platformio run -e display-headless-n16r8
 ```
 
 **If `test_frozen_link` fails, stop: flash nothing and tell the owner.** The merged module may no longer talk to the
-bootloader on the board. The choices are in the test's header and fork/docs/architecture/firmware-update.md 13.11. Do not just update the bytes.
+bootloader on the board. The choices are in the test's header and fork/docs/architecture/firmware-update.md section 10. Do not just update the bytes.
 
 For a change to the display firmware or the web UI, also run the simulator (AGENTS.md, Testing). After every upstream
 merge, run its tests on the merge and on upstream's side alone; a test that fails only on the merge is a regression:
@@ -154,3 +154,13 @@ Keep this current: what conflicted, how it was resolved, and what needed review.
 | Date | Upstream head | Conflicts | Notes |
 |---|---|---|---|
 | 2026-12-08 | `27fe64d` (after `v1.10.0`) | none | Two one-line fixes in `GaggiMateClient` (module side): the UART head start on every boot (#1094), and the UART pump task now above AsyncTCP, priority 11 (#1098). The fork's `ControllerLog::pumpStep()` and log channel run in that task, so they now run above AsyncTCP too; they take one mutex (with priority inheritance) and queue short frames |
+
+## Facts to fold in (from the architecture docs' cleanup, #209)
+
+Moved here on 2026-12-10 as they were recorded; this doc's own cleanup folds them into its text.
+
+From L-191 (T-28, 2026-12-09). `web/test/autotune-gains.test.js` pins the fingerprints of both Gaggia Classic machine
+profiles (`0e634b902d8ae98b` for `gaggia-classic`, the same hash as `machineProfileHash()` in `MachineProfiles.cpp`). The
+module saves this fingerprint when a profile is applied; when it changes, the web UI asks for a reload, and a reload plus
+Save writes the profile's `pid` over autotuned gains. So if an upstream merge changes either profile, this test fails on
+purpose: tell the owner before the value is updated.

@@ -1,4 +1,4 @@
-// Guard for the frozen path (firmware-update.md 13.11). The BlackPill's bootloader is written only over the ST-Link, so
+// Guard for the frozen path (firmware-update.md 10). The BlackPill's bootloader is written only over the ST-Link, so
 // after an upstream merge the rebuilt module must still speak to the one already on the board. This suite compiles
 // upstream's real UartTransport.cpp and compares what it puts on J1 with recorded bytes.
 // Host-side: pio test -e native -f fork/test_frozen_link.
@@ -279,7 +279,7 @@ void test_largest_messages_are_unchanged_and_still_cross() {
     assertBytes(info, module.answers[0], "INFO answer");
 }
 
-// 13.11 also freezes the controller's version in its system info: field 2, up to 24 bytes.
+// firmware-update.md 10 also freezes the controller's version in its system info: field 2, up to 24 bytes.
 void test_system_info_version_field_is_unchanged() {
     const std::string proto = readFile("lib/NanoPbComm/proto/gaggimate.proto");
     const size_t start = proto.find("message SystemInfo {");

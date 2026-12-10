@@ -1,19 +1,19 @@
 #pragma once
-// The pure parts of the update path through the module (firmware-update.md section 13). Shared by the bootloader
+// The pure parts of the update path through the module (firmware-update.md). Shared by the bootloader
 // (fork/stm32/bootloader/), the slot builds of the controller (runtime library, gm_slots.cpp), gm_slot_header.py (which
 // mirrors the layout in Python) and test/fork/test_slots_logic. Free of device headers, Arduino and FreeRTOS.
 //
-// What is here: the flash layout (13.2), the slot header and the image info block (13.3), the STM32 CRC unit's CRC-32 in
-// software, the header checks, and decide(), the bootloader's choice at each reset (13.4); the functions with a body of more
-// than one line are in gm_slots_logic.cpp. Every layout value below is part of the frozen path (13.11): the bootloader is
-// written only over the ST-Link, so a change here would leave bootloaders in the field reading a layout they do not know. A
-// new layout needs a new LAYOUT value, never an edit of this one.
+// What is here: the flash layout (section 3), the slot header and the image info block (section 4), the STM32 CRC
+// unit's CRC-32 in software, the header checks, and decide(), the bootloader's choice at each reset (5.3); the
+// functions with a body of more than one line are in gm_slots_logic.cpp. Every layout value below is part of the frozen
+// path (section 10): the bootloader is written only over the ST-Link, so a change here would leave bootloaders in the
+// field reading a layout they do not know. A new layout needs a new LAYOUT value, never an edit of this one.
 #include <stddef.h>
 #include <stdint.h>
 
 namespace gm_slots {
 
-// ---- Flash layout (13.2) -------------------------------------------------------------------------------------------------
+// ---- Flash layout (section 3) --------------------------------------------------------------------------------------------
 inline constexpr uint32_t BOOTLOADER_BASE = 0x08000000u;
 inline constexpr uint32_t BOOTLOADER_SIZE = 0x4000u; // sector 0
 inline constexpr uint8_t SLOT_COUNT = 2;
@@ -23,15 +23,15 @@ inline constexpr uint8_t NO_SLOT = 0xFF;
 inline constexpr uint32_t SLOT_BASE[SLOT_COUNT] = {0x08004000u, 0x08040000u}; // sectors 1 to 5, sectors 6 and 7
 inline constexpr uint32_t SLOT_SIZE[SLOT_COUNT] = {0x3C000u, 0x40000u};
 inline constexpr uint8_t SLOT_FIRST_SECTOR[SLOT_COUNT] = {1, 6};
-inline constexpr uint32_t HEADER_BYTES = 512; // keeps the vector table 512 B aligned, as VTOR needs for 102 entries (13.1)
+inline constexpr uint32_t HEADER_BYTES = 512; // keeps the vector table 512 B aligned for VTOR (102 entries; section 2)
 inline constexpr uint32_t HEADER_WORDS = HEADER_BYTES / 4;
 
 inline constexpr uint32_t imageRoom(uint8_t slot) { return SLOT_SIZE[slot] - HEADER_BYTES; }
 inline constexpr uint32_t vectorTableAddress(uint8_t slot) { return SLOT_BASE[slot] + HEADER_BYTES; }
 inline constexpr uint8_t otherSlot(uint8_t slot) { return slot == SLOT_A ? SLOT_B : SLOT_A; }
 
-// The F411's eight flash sectors (13.1, 13.2): four of 16 KB, one of 64 KB, three of 128 KB. SECTOR_BASE[8] is the end of flash.
-// The bootloader's receiver erases a sector when the first chunk for it arrives (13.6).
+// The F411's eight flash sectors (sections 2 and 3): four of 16 KB, one of 64 KB, three of 128 KB. SECTOR_BASE[8] is
+// the end of flash. The bootloader's receiver erases a sector when the first chunk for it arrives (7.5).
 inline constexpr uint8_t SECTOR_COUNT = 8;
 inline constexpr uint32_t SECTOR_BASE[SECTOR_COUNT + 1] = {0x08000000u, 0x08004000u, 0x08008000u, 0x0800C000u, 0x08010000u,
                                                            0x08020000u, 0x08040000u, 0x08060000u, 0x08080000u};
@@ -68,8 +68,8 @@ inline constexpr bool vectorTableFits(uint8_t slot, uint32_t size, uint32_t stac
 // they talk to (BL_INFO_* words, in this order).
 inline constexpr uint32_t BL_INFO_ADDRESS = BOOTLOADER_BASE + BOOTLOADER_SIZE - 16;
 inline constexpr uint32_t BL_INFO_MAGIC = 0x4C424D47u; // "GMBL"
-// 1: no receiver; 2: receives updates over J1 (13.6); 3: also refuses an update that would erase the only confirmed image
-// (lastConfirmed(), T-58).
+// 1: no receiver; 2: receives updates over J1 (section 7); 3: also refuses an update that would erase the only
+// confirmed image (lastConfirmed(), T-58).
 inline constexpr uint32_t BL_VERSION = 3;
 
 // The bootloader's version from its info words, or 0 if sector 0 holds no bootloader of ours.
@@ -77,7 +77,7 @@ inline constexpr uint32_t bootloaderVersion(const uint32_t *info) {
     return info[0] == BL_INFO_MAGIC && info[2] == ~BL_INFO_MAGIC ? info[1] : 0;
 }
 
-// ---- Slot header, layout 1 (13.3) ----------------------------------------------------------------------------------------
+// ---- Slot header, layout 1 (4.1) -----------------------------------------------------------------------------------------
 // Word indices into the 128-word header. The fixed part (MAGIC to HEADER_CRC) is written once, at install; the flag words
 // after it are each written at most once and never erased until the slot is installed again.
 enum HeaderWord : uint8_t {
@@ -124,7 +124,7 @@ static_assert(H_ACTIVATIONS + 2 * ACTIVATION_PAIRS <= HEADER_WORDS, "the activat
 
 inline constexpr bool isSet(uint32_t word) { return word != ERASED; }
 
-// ---- Image info block (13.3) ---------------------------------------------------------------------------------------------
+// ---- Image info block (4.3) ----------------------------------------------------------------------------------------------
 // A constant in every slot build, 16 B aligned, found by scanning the image. It says what the image is, so the bootloader
 // and fork/scripts/build/gm_slot_header.py do not have to trust anything else.
 inline constexpr uint32_t IMAGE_INFO_MAGIC = 0x49494D47u; // "GMII"
@@ -191,7 +191,7 @@ struct SlotState {
 
 SlotState slotState(const uint32_t *header, bool valid);
 
-// ---- Mode word and reset flags (13.8) ------------------------------------------------------------------------------------
+// ---- Mode word and reset flags (5.2) -------------------------------------------------------------------------------------
 // BKP17R: the application writes MODE_ENTER_UPDATE before it resets into the bootloader; the bootloader writes
 // MODE_IN_BOOTLOADER while it runs and clears it just before it starts a slot. BKP18R and BKP19R carry RCC_CSR's reset flags
 // and their complement from the bootloader to the application's post-mortem.
@@ -203,7 +203,7 @@ inline constexpr uint32_t RESET_FLAGS = 0xFE000000u;        // RCC_CSR bits 25 t
 
 BootCause resetCause(uint32_t resetFlags, uint32_t mode);
 
-// ---- The boot decision (13.4) --------------------------------------------------------------------------------------------
+// ---- The boot decision (5.3) ---------------------------------------------------------------------------------------------
 enum class Action : uint8_t { Start, Wait };
 
 struct FlagWrite {
@@ -227,7 +227,7 @@ uint8_t candidates(const SlotState slots[SLOT_COUNT], uint8_t out[SLOT_COUNT]);
 // `resetFlags` is RCC_CSR as it found it. Pure: the bootloader applies the result.
 Decision decide(const SlotState slots[SLOT_COUNT], uint32_t mode, uint32_t resetFlags);
 
-// The slot an update goes to (13.6): the one decide() would not start after a clean reset, or A when it would start none. The
+// The slot an update goes to (7.2): the one decide() would not start after a clean reset, or A when it would start none. The
 // application's free slot is simply the other one; the two agree except when the running image is about to be rejected.
 uint8_t freeSlotFor(const SlotState slots[SLOT_COUNT]);
 

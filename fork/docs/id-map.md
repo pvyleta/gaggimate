@@ -51,101 +51,101 @@ Older records (the ADRs that came from the ledger, the lab notebook) keep the na
 | L-042 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#l-042) |
 | L-043 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#l-043) |
 | L-044 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#l-044) |
-| L-100 | [architecture/gaggimate.md](architecture/gaggimate.md#l-100) |
-| L-101 | [architecture/gaggimate.md](architecture/gaggimate.md#l-101) |
-| L-102 | [architecture/gaggimate.md](architecture/gaggimate.md#l-102) |
-| L-103 | [architecture/gaggimate.md](architecture/gaggimate.md#l-103) |
-| L-104 | [architecture/gaggimate.md](architecture/gaggimate.md#l-104) |
-| L-106 | [architecture/gaggimate.md](architecture/gaggimate.md#l-106) |
-| L-107 | [architecture/gaggimate.md](architecture/gaggimate.md#l-107) |
-| L-110 | [architecture/gaggimate.md](architecture/gaggimate.md#l-110) |
-| L-112 | [architecture/gaggimate.md](architecture/gaggimate.md#l-112) |
-| L-120 | [architecture/gaggimate.md](architecture/gaggimate.md#l-120) |
-| L-121 | [architecture/gaggimate.md](architecture/gaggimate.md#l-121) |
-| L-122 | [architecture/gaggimate.md](architecture/gaggimate.md#l-122) |
-| L-123 | [architecture/gaggimate.md](architecture/gaggimate.md#l-123) |
-| L-124 | [architecture/gaggimate.md](architecture/gaggimate.md#l-124) |
-| L-125 | [architecture/gaggimate.md](architecture/gaggimate.md#l-125) |
-| L-126 | [architecture/gaggimate.md](architecture/gaggimate.md#l-126) |
+| L-100 | [architecture/gaggimate.md](architecture/gaggimate.md#11-controller-and-display) |
+| L-101 | [architecture/gaggimate.md](architecture/gaggimate.md#12-the-controllers-safety-stops) |
+| L-102 | [architecture/gaggimate.md](architecture/gaggimate.md#21-transports-and-link-selection) |
+| L-103 | [architecture/gaggimate.md](architecture/gaggimate.md#22-the-uart) |
+| L-104 | [architecture/gaggimate.md](architecture/gaggimate.md#44-boards-and-flashing) |
+| L-106 | [architecture/gaggimate.md](architecture/gaggimate.md#44-boards-and-flashing) |
+| L-107 | [architecture/gaggimate.md](architecture/gaggimate.md#41-what-the-headless-build-changes) |
+| L-110 | [architecture/gaggimate.md](architecture/gaggimate.md#31-one-config-per-board) |
+| L-112 | [architecture/gaggimate.md](architecture/gaggimate.md#32-autodetection) |
+| L-120 | [architecture/gaggimate.md](architecture/gaggimate.md#62-the-pressure-adc) |
+| L-121 | [architecture/gaggimate.md](architecture/gaggimate.md#61-libraries) |
+| L-122 | [architecture/gaggimate.md](architecture/gaggimate.md#64-pump-dimming) |
+| L-123 | [architecture/gaggimate.md](architecture/gaggimate.md#65-thermocouple-switches-and-scale) |
+| L-124 | [architecture/gaggimate.md](architecture/gaggimate.md#63-the-pressure-transducers-range) |
+| L-125 | [architecture/gaggimate.md](architecture/gaggimate.md#33-the-gaggiuino-v3-config) |
+| L-126 | [architecture/gaggimate.md](architecture/gaggimate.md#66-the-alt-relay) |
 | L-127 | [lab-notebook/undated.md](lab-notebook/undated.md#l-127) |
 | L-128 | [lab-notebook/2026-12-06.md](lab-notebook/2026-12-06.md#l-128) |
 | L-129 | [lab-notebook/2026-12-06.md](lab-notebook/2026-12-06.md#l-129) |
-| L-132 | [architecture/gaggimate.md](architecture/gaggimate.md#l-132) |
+| L-132 | [architecture/gaggimate.md](architecture/gaggimate.md#8-prior-art) |
 | L-134 | [hardware/module.md](hardware/module.md#l-134) |
 | L-135 | [lab-notebook/2026-12-05.md](lab-notebook/2026-12-05.md#l-135) |
-| L-136 | [architecture/gaggimate.md](architecture/gaggimate.md#l-136) |
-| L-137 | [architecture/stm32-port.md](architecture/stm32-port.md#l-137) |
-| L-138 | [architecture/gaggimate.md](architecture/gaggimate.md#l-138) |
-| L-139 | [architecture/stm32-port.md](architecture/stm32-port.md#l-139) |
+| L-136 | [architecture/gaggimate.md](architecture/gaggimate.md#4-headless-mode) |
+| L-137 | [architecture/stm32-port.md](architecture/stm32-port.md#11-purpose-and-status) |
+| L-138 | [architecture/gaggimate.md](architecture/gaggimate.md#5-updates-from-the-web-ui) |
+| L-139 | [architecture/stm32-port.md](architecture/stm32-port.md#33-clocks) |
 | L-140 | [lab-notebook/undated.md](lab-notebook/undated.md#l-140) |
-| L-141 | [architecture/stm32-port.md](architecture/stm32-port.md#l-141) |
-| L-142 | [architecture/stm32-port.md](architecture/stm32-port.md#l-142) |
+| L-141 | [architecture/gaggimate.md](architecture/gaggimate.md#7-weight-targets-and-the-virtual-scale) |
+| L-142 | [architecture/faults-and-watchdog.md](architecture/faults-and-watchdog.md#21-what-enters-it) |
 | L-143 | [lab-notebook/2026-12-06.md](lab-notebook/2026-12-06.md#l-143) |
 | L-144 | [lab-notebook/2026-12-06.md](lab-notebook/2026-12-06.md#l-144) |
 | L-145 | [lab-notebook/2026-12-06.md](lab-notebook/2026-12-06.md#l-145) |
-| L-146 | [architecture/stm32-port.md](architecture/stm32-port.md#l-146) |
+| L-146 | [lab-notebook/2026-12-08.md](lab-notebook/2026-12-08.md#l-146) |
 | L-147 | [lab-notebook/2026-12-06.md](lab-notebook/2026-12-06.md#l-147) |
 | L-148 | [lab-notebook/2026-12-06.md](lab-notebook/2026-12-06.md#l-148) |
 | L-149 | [lab-notebook/2026-12-06.md](lab-notebook/2026-12-06.md#l-149) |
 | L-150 | [lab-notebook/2026-12-06.md](lab-notebook/2026-12-06.md#l-150) |
 | L-151 | [lab-notebook/2026-12-06.md](lab-notebook/2026-12-06.md#l-151) |
-| L-152 | [architecture/stm32-port.md](architecture/stm32-port.md#l-152) |
+| L-152 | [architecture/faults-and-watchdog.md](architecture/faults-and-watchdog.md#23-unused-vectors) |
 | L-153 | [lab-notebook/2026-12-06.md](lab-notebook/2026-12-06.md#l-153) |
 | L-154 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md#l-154) |
-| L-155 | [architecture/stm32-port.md](architecture/stm32-port.md#l-155) |
-| L-156 | [architecture/stm32-port.md](architecture/stm32-port.md#l-156) |
-| L-157 | [architecture/stm32-port.md](architecture/stm32-port.md#l-157) |
-| L-158 | [architecture/stm32-port.md](architecture/stm32-port.md#l-158) |
-| L-159 | [architecture/stm32-port.md](architecture/stm32-port.md#l-159) |
-| L-160 | [architecture/stm32-port.md](architecture/stm32-port.md#l-160) |
-| L-161 | [architecture/stm32-port.md](architecture/stm32-port.md#l-161) |
+| L-155 | [lab-notebook/2026-12-06.md](lab-notebook/2026-12-06.md#l-155) |
+| L-156 | [lab-notebook/2026-12-06.md](lab-notebook/2026-12-06.md#l-156) |
+| L-157 | [lab-notebook/2026-12-06.md](lab-notebook/2026-12-06.md#l-157) |
+| L-158 | [lab-notebook/2026-12-06.md](lab-notebook/2026-12-06.md#l-158) |
+| L-159 | [lab-notebook/2026-12-07.md](lab-notebook/2026-12-07.md#l-159) |
+| L-160 | [development/environment.md](development/environment.md#l-160) |
+| L-161 | [architecture/remote-log.md](architecture/remote-log.md#2-how-a-log-line-travels) |
 | L-162 | [lab-notebook/2026-12-07.md](lab-notebook/2026-12-07.md#l-162) |
-| L-163 | [architecture/stm32-port.md](architecture/stm32-port.md#l-163) |
-| L-164 | [architecture/stm32-port.md](architecture/stm32-port.md#l-164) |
-| L-165 | [architecture/stm32-port.md](architecture/stm32-port.md#l-165) |
-| L-166 | [architecture/stm32-port.md](architecture/stm32-port.md#l-166) |
-| L-167 | [architecture/stm32-port.md](architecture/stm32-port.md#l-167) |
-| L-168 | [architecture/stm32-port.md](architecture/stm32-port.md#l-168) |
-| L-169 | [architecture/stm32-port.md](architecture/stm32-port.md#l-169) |
-| L-170 | [architecture/stm32-port.md](architecture/stm32-port.md#l-170) |
+| L-163 | [lab-notebook/2026-12-07.md](lab-notebook/2026-12-07.md#l-163) |
+| L-164 | [architecture/firmware-update.md](architecture/firmware-update.md#2-chip-facts-the-design-rests-on) |
+| L-165 | [architecture/firmware-update.md](architecture/firmware-update.md#2-chip-facts-the-design-rests-on) |
+| L-166 | [runbooks/releasing.md](runbooks/releasing.md#l-166) |
+| L-167 | [lab-notebook/2026-12-07.md](lab-notebook/2026-12-07.md#l-167) |
+| L-168 | [lab-notebook/2026-12-07.md](lab-notebook/2026-12-07.md#l-168) |
+| L-169 | [lab-notebook/2026-12-08.md](lab-notebook/2026-12-08.md#l-169) |
+| L-170 | [architecture/firmware-update.md](architecture/firmware-update.md#10-the-frozen-path) |
 | L-171 | [lab-notebook/2026-12-08.md](lab-notebook/2026-12-08.md#l-171) |
 | L-172 | [lab-notebook/2026-12-08.md](lab-notebook/2026-12-08.md#l-172) |
-| L-173 | [architecture/stm32-port.md](architecture/stm32-port.md#l-173) |
-| L-174 | [architecture/stm32-port.md](architecture/stm32-port.md#l-174) |
-| L-175 | [architecture/stm32-port.md](architecture/stm32-port.md#l-175) |
+| L-173 | [architecture/firmware-update.md](architecture/firmware-update.md#83-the-startup-mode-waits-for-the-check) |
+| L-174 | [runbooks/releasing.md](runbooks/releasing.md#l-174) |
+| L-175 | [development/environment.md](development/environment.md#l-175) |
 | L-176 | [lab-notebook/2026-12-08.md](lab-notebook/2026-12-08.md#l-176) |
-| L-177 | [architecture/stm32-port.md](architecture/stm32-port.md#l-177) |
+| L-177 | [lab-notebook/2026-12-08.md](lab-notebook/2026-12-08.md#l-177) |
 | L-178 | [lab-notebook/2026-12-08.md](lab-notebook/2026-12-08.md#l-178) |
 | L-179 | [lab-notebook/2026-12-08.md](lab-notebook/2026-12-08.md#l-179) |
 | L-180 | [lab-notebook/2026-12-08.md](lab-notebook/2026-12-08.md#l-180) |
 | L-181 | [lab-notebook/2026-12-08.md](lab-notebook/2026-12-08.md#l-181) |
 | L-182 | [lab-notebook/2026-12-08.md](lab-notebook/2026-12-08.md#l-182) |
-| L-183 | [architecture/stm32-port.md](architecture/stm32-port.md#l-183) |
-| L-184 | [architecture/stm32-port.md](architecture/stm32-port.md#l-184) |
-| L-185 | [architecture/stm32-port.md](architecture/stm32-port.md#l-185) |
+| L-183 | [development/environment.md](development/environment.md#l-183) |
+| L-184 | [runbooks/releasing.md](runbooks/releasing.md#l-184) |
+| L-185 | [lab-notebook/2026-12-08.md](lab-notebook/2026-12-08.md#l-185) |
 | L-186 | [lab-notebook/2026-12-08.md](lab-notebook/2026-12-08.md#l-186) |
-| L-187 | [architecture/stm32-port.md](architecture/stm32-port.md#l-187) |
+| L-187 | [architecture/firmware-update.md](architecture/firmware-update.md#81-the-check) |
 | L-188 | [lab-notebook/2026-12-09.md](lab-notebook/2026-12-09.md#l-188) |
-| L-189 | [architecture/stm32-port.md](architecture/stm32-port.md#l-189) |
+| L-189 | [development/troubleshooting.md](development/troubleshooting.md#l-189) |
 | L-190 | [lab-notebook/2026-12-09.md](lab-notebook/2026-12-09.md#l-190) |
-| L-191 | [architecture/stm32-port.md](architecture/stm32-port.md#l-191) |
+| L-191 | [lab-notebook/2026-12-09.md](lab-notebook/2026-12-09.md#l-191) |
 | L-192 | [lab-notebook/2026-12-08.md](lab-notebook/2026-12-08.md#l-192) |
 | L-193 | [lab-notebook/2026-12-08.md](lab-notebook/2026-12-08.md#l-193) |
 | L-194 | [lab-notebook/2026-12-09.md](lab-notebook/2026-12-09.md#l-194) |
-| L-195 | [architecture/stm32-port.md](architecture/stm32-port.md#l-195) |
+| L-195 | [runbooks/releasing.md](runbooks/releasing.md#l-195) |
 | L-196 | [lab-notebook/2026-12-09.md](lab-notebook/2026-12-09.md#l-196) |
-| L-197 | [architecture/stm32-port.md](architecture/stm32-port.md#l-197) |
+| L-197 | [architecture/firmware-update.md](architecture/firmware-update.md#84-the-follow-up-and-a-waiting-bootloader) |
 | L-198 | [lab-notebook/2026-12-09.md](lab-notebook/2026-12-09.md#l-198) |
 | L-199 | [lab-notebook/2026-12-09.md](lab-notebook/2026-12-09.md#l-199) |
-| L-210 | [architecture/stm32-port.md](architecture/stm32-port.md#l-210) |
+| L-210 | [architecture/firmware-update.md](architecture/firmware-update.md#82-a-busy-controller) |
 | L-211 | [lab-notebook/2026-12-09.md](lab-notebook/2026-12-09.md#l-211) |
 | L-212 | [lab-notebook/2026-12-09.md](lab-notebook/2026-12-09.md#l-212) |
-| L-T79-1 | [architecture/stm32-port.md](architecture/stm32-port.md#l-t79-1) |
-| L-T83-1 | [architecture/stm32-port.md](architecture/stm32-port.md#l-t83-1) |
-| L-T83-2 | [architecture/stm32-port.md](architecture/stm32-port.md#l-t83-2) |
+| L-T79-1 | [architecture/firmware-update.md](architecture/firmware-update.md#81-the-check) |
+| L-T83-1 | [architecture/stm32-port.md](architecture/stm32-port.md#44-the-boiler-temperature-cut-offs) |
+| L-T83-2 | [architecture/faults-and-watchdog.md](architecture/faults-and-watchdog.md#31-marks-and-the-supervisor) |
 | L-T85-1 | [lab-notebook/2026-12-09.md](lab-notebook/2026-12-09.md#l-t85-1) |
 | L-T86-1 | [lab-notebook/2026-12-09.md](lab-notebook/2026-12-09.md#l-t86-1) |
-| L-T87-1 | [architecture/stm32-port.md](architecture/stm32-port.md#l-t87-1) |
+| L-T87-1 | [development/testing.md](development/testing.md#l-t87-1) |
 | L-T92-1 | [lab-notebook/2026-12-09.md](lab-notebook/2026-12-09.md#l-t92-1) |
 | L-T94-1 | [lab-notebook/2026-12-09.md](lab-notebook/2026-12-09.md#l-t94-1) |
 | L-T96-1 | [lab-notebook/2026-12-09.md](lab-notebook/2026-12-09.md#l-t96-1) |
@@ -223,3 +223,50 @@ Older records (the ADRs that came from the ledger, the lab notebook) keep the na
 | AT-THE-MACHINE.md | [runbooks/at-the-machine.md](runbooks/at-the-machine.md) |
 | GAGGIA-CLASSIC.md | [hardware/gaggia-classic.md](hardware/gaggia-classic.md) |
 | ENVIRONMENT.md | [development/environment.md](development/environment.md) |
+
+## Sections of the former documents
+
+The architecture docs were renumbered on 2026-12-10 (#209). A record that cites a section of the former documents finds it here.
+
+| Former section | Now |
+|---|---|
+| STM32-PORT.md 1 | the [lab notebook](lab-notebook/README.md) |
+| STM32-PORT.md 2 | the [lab notebook](lab-notebook/README.md) |
+| STM32-PORT.md 3 | [architecture/stm32-port.md](architecture/stm32-port.md#2-how-it-is-built) section 2 |
+| STM32-PORT.md 4 | [architecture/stm32-port.md](architecture/stm32-port.md#8-pitfalls-of-the-stm32-core-and-toolchain) section 8 |
+| STM32-PORT.md 5 | [architecture/stm32-port.md](architecture/stm32-port.md#13-what-is-left-out-or-stubbed) section 1.3 |
+| STM32-PORT.md 6 | [architecture/stm32-port.md](architecture/stm32-port.md#7-open-run-time-risks) section 7 |
+| STM32-PORT.md 7 | the [lab notebook](lab-notebook/README.md) |
+| STM32-PORT.md 8 | [architecture/stm32-port.md](architecture/stm32-port.md#9-building-and-flashing) section 9 |
+| STM32-PORT.md 9 | the [lab notebook](lab-notebook/README.md) |
+| STM32-PORT.md 10 | [architecture/faults-and-watchdog.md](architecture/faults-and-watchdog.md#8-bring-up-diagnostics) section 8 |
+| STM32-PORT.md 11 | [architecture/faults-and-watchdog.md](architecture/faults-and-watchdog.md#5-the-post-mortem-record-and-the-reset-cause) section 5 |
+| STM32-PORT.md 14 | [architecture/faults-and-watchdog.md](architecture/faults-and-watchdog.md#4-fault-traps) section 4 |
+| STM32-PORT.md 15 | [architecture/faults-and-watchdog.md](architecture/faults-and-watchdog.md#7-the-heater-rise-check-and-the-latch-hold) section 7 |
+| STM32-PORT.md 16 | [architecture/faults-and-watchdog.md](architecture/faults-and-watchdog.md#6-the-zero-cross-watchdog-of-the-pumps-gate) section 6 |
+| STM32-PORT.md 13 | [architecture/firmware-update.md](architecture/firmware-update.md) |
+| STM32-PORT.md 13.1 | [architecture/firmware-update.md](architecture/firmware-update.md#2-chip-facts-the-design-rests-on) section 2 |
+| STM32-PORT.md 13.2 | [architecture/firmware-update.md](architecture/firmware-update.md#3-flash-layout) section 3 |
+| STM32-PORT.md 13.3 | [architecture/firmware-update.md](architecture/firmware-update.md#4-slot-header-and-image-info-block) section 4 |
+| STM32-PORT.md 13.4 | [architecture/firmware-update.md](architecture/firmware-update.md#5-the-bootloader-at-reset) section 5 |
+| STM32-PORT.md 13.5 | [architecture/firmware-update.md](architecture/firmware-update.md#6-confirming-a-trial) section 6 |
+| STM32-PORT.md 13.6 | [architecture/firmware-update.md](architecture/firmware-update.md#7-the-update-over-j1) section 7 |
+| STM32-PORT.md 13.7 | [architecture/firmware-update.md](architecture/firmware-update.md#76-outputs-and-watchdog-during-an-update) section 7.6 |
+| STM32-PORT.md 13.8 | [architecture/firmware-update.md](architecture/firmware-update.md#52-reset-flags-and-backup-registers) section 5.2 |
+| STM32-PORT.md 13.9 | [architecture/firmware-update.md](architecture/firmware-update.md#8-what-the-module-does-at-start) section 8 |
+| STM32-PORT.md 13.10 | [architecture/firmware-update.md](architecture/firmware-update.md#9-failure-cases) section 9 |
+| STM32-PORT.md 13.11 | [architecture/firmware-update.md](architecture/firmware-update.md#10-the-frozen-path) section 10 |
+| STM32-PORT.md 13.12 | [architecture/firmware-update.md](architecture/firmware-update.md#11-builds-files-and-tests) section 11 |
+| STM32-PORT.md 13.13 | [architecture/firmware-update.md](architecture/firmware-update.md#116-host-tests) section 11.6 |
+| STM32-PORT.md 13.14 | [architecture/firmware-update.md](architecture/firmware-update.md#12-open-questions) section 12 |
+| STM32-PORT.md 13.15 | [architecture/firmware-update.md](architecture/firmware-update.md#111-the-bootloader-envstm32-bootloader) section 11.1 |
+| STM32-PORT.md 13.16 | [architecture/firmware-update.md](architecture/firmware-update.md#7-the-update-over-j1) section 7 |
+| STM32-PORT.md 13.17 | the [lab notebook](lab-notebook/README.md) |
+| STM32-PORT.md 13.18 | [architecture/firmware-update.md](architecture/firmware-update.md#83-the-startup-mode-waits-for-the-check) section 8.3 |
+| LEDGER.md 5 | [architecture/gaggimate.md](architecture/gaggimate.md) |
+| LEDGER.md 5.1 | [architecture/gaggimate.md](architecture/gaggimate.md#1-two-firmwares) section 1 |
+| LEDGER.md 5.2 | [architecture/gaggimate.md](architecture/gaggimate.md#3-board-selection-on-the-controller) section 3 |
+| LEDGER.md 5.3 | [architecture/gaggimate.md](architecture/gaggimate.md#6-drivers-and-libraries-the-port-relies-on) section 6 |
+| LEDGER.md 5.4 | [architecture/gaggimate.md](architecture/gaggimate.md#8-prior-art) section 8 |
+| STM32-PORT.md 12 | [architecture/remote-log.md](architecture/remote-log.md#2-how-a-log-line-travels) section 2 |
+| PLAN.md 2 | [architecture/overview.md](architecture/overview.md#2-the-two-boards) section 2 |

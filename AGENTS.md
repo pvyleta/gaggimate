@@ -30,9 +30,11 @@ describes upstream's part and is accurate.
 
 ## Hard rules
 
-1. **Safety.** The board switches mains and a boiler heater. Never weaken the boiler temperature cut-offs (a reading
-   above 170 C; a sensor that reads 0 C or below or fails half its reads), the 20 s link-loss stop, the pump gate's
-   zero-cross watchdog, the STM32 fail-safe or the task watchdog. The heater-rise check is built but off, shelved by the
+1. **Safety.** The board switches mains and a boiler heater. Never weaken the boiler temperature cut-offs (the latched
+   stop of heater and pump on a filtered reading above 170 C or on 10 failed reads of the last 20, where a reading of 0 C
+   or below counts as failed; and the heater held off until the sensor's first valid read), the 20 s link-loss stop, the
+   pump gate's zero-cross watchdog, the STM32 fail-safe or the task watchdog. The stops and their limits are in
+   [faults-and-watchdog.md](fork/docs/architecture/faults-and-watchdog.md). The heater-rise check is built but off, shelved by the
    owner ([ADR 26](fork/docs/adr/0026-the-heater-rise-check-is-off.md)): do not turn it on or remove its flag without
    the owner. Never run or suggest a test on mains without the set-up in
    [mains-test-rules.md](fork/docs/safety/mains-test-rules.md). Flashing over a cable and bring-up happen with the

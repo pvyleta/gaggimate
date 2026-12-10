@@ -93,7 +93,7 @@ void gm_log(char level, const char *tag, const char *fmt, ...) {
     // only if the transmit queue has room for all of it, else it is dropped and counted (gm_usb_try_write). With no terminal
     // open nothing is formatted at all. (`if (!Serial)` would do the same as dtr() but USBSerial::operator bool() sleeps 10 ms on
     // every call.) The line and its CR LF go out in one write, so lines from two tasks cannot interleave either.
-    // With GM_REMOTE_LOG every line is also put into the ring the module is sent from (remote-log.md 12), host or
+    // With GM_REMOTE_LOG every line is also put into the ring the module is sent from (remote-log.md 2.1), host or
     // not, so it is always formatted.
 #ifdef USBCON
     const bool usbHost = Serial.dtr();

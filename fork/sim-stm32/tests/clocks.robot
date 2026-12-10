@@ -1,6 +1,6 @@
 *** Comments ***
-Stage 4b of fork/docs/side-quests/SQ-07-simulate-the-machine.md;
-gap G4 of fork/docs/side-quests/SQ-07/stage-3-feasibility.md section 5.
+Stage 4b of SQ-07 (#92);
+gap G4 of SQ-07's stage 3 feasibility report (#92) section 5.
 Clocks that follow the RCC (models/GaggiF411Rcc.cs). SysTick, the DWT cycle counter and the CPU's
 instruction rate follow HCLK: 16 MHz (HSI) out of reset, 25 MHz (the crystal) in the bootloader's update mode, 96 MHz (PLL)
 in the application. Stage 3 had SysTick fixed at 96 MHz, so the update mode's 30 s took 7.8 s.

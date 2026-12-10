@@ -1,5 +1,7 @@
 # Lab notebook: undated
 
+What was measured, seen or decided on undated, on the machine, the bench or the PC, as it was recorded at the time. The reference docs in `fork/docs/` say how things are now.
+
 ### L-015
 
 - **Section:** 2.2 Parts on the board

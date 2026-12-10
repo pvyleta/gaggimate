@@ -1,5 +1,5 @@
-// Part of the machine sim, stage 4b of fork/docs/side-quests/SQ-07-simulate-the-machine.md; gap G3 of
-// fork/docs/side-quests/SQ-07/stage-3-feasibility.md section 5.
+// Part of the machine sim, stage 4b of SQ-07 (#92); gap G3 of
+// SQ-07's stage 3 feasibility report (#92) section 5.
 // The STM32F411's DMA controller for Renode 1.17.1, in place of the stock STM32DMA. Renode compiles
 // this file at load time (`include @GaggiF411Dma.cs`). It is Renode's STM32DMA.cs (renode-infrastructure 137582ff, MIT
 // licence, Copyright (c) 2010-2025 Antmicro) with three changes, the patch offered upstream in fork/sim-stm32/upstream/:

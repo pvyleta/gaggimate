@@ -1,5 +1,5 @@
 #pragma once
-// The four outputs the bootloader drives off with its first instructions (firmware-update.md 13.7), as GPIO port and pin,
+// The four outputs the bootloader drives off with its first instructions (firmware-update.md 5.1), as GPIO port and pin,
 // because the bootloader has no Arduino pin names. The same list as GAGGIUINO_V3_OUTPUTS in GaggiuinoV3Outputs.h; the host test
 // test/fork/test_slots_logic keeps the two equal. Pure, no device headers.
 #include <stdint.h>

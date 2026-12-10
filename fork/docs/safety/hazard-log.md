@@ -69,7 +69,7 @@ first cannot be told: the cutout is a second stop, not one that opens early and 
 ### H-01: The boiler overheats while its reading is true
 
 - **Cause.** The heater is driven past the setpoint by the controller itself: a fault in the PID or the setpoint path, a
-  command that lands just after a stop (the race in faults-and-watchdog.md section 15, *The latch*), the heater task
+  command that lands just after a stop (the race in faults-and-watchdog.md section 7.3, *The latch hold*), the heater task
   stalled with its pin high, or a hung processor. Also an autotune that runs too long.
 - **Can it happen here.** Yes; it is software.
 - **Harm.** Medium. The boiler is sealed while the steam knob is shut, so its pressure follows its temperature: about
@@ -106,7 +106,7 @@ Was R-26 and R-T95-1.
   and reads low does not.
 - **Harm.** Medium: the PID holds the heater at full power, and the boiler heats until the cutout or the thermal fuse
   opens, roughly one to two minutes from brew temperature to the fuse (DERIVED: about 80 C at the 0.8 to 1.5 C/s measured at full power,
-  faults-and-watchdog.md section 15). Insulation near the boiler takes the heat. High only if both the cutout and the fuse
+  faults-and-watchdog.md section 7). Insulation near the boiler takes the heat. High only if both the cutout and the fuse
   failed.
 - **What stops it today.**
   - On `master`, nothing in the firmware. The heater-rise check (T-77: a heater at 90 % or more whose reading does not rise
@@ -117,7 +117,7 @@ Was R-26 and R-T95-1.
   - The resettable cutout (180 to 185 C) and the thermal fuse (180 C), whichever opens first.
   - A reading that freezes at a fault, drops to 0 C or below, or fails half its reads trips the sensor-error count
     (H-01): that covers an open or unplugged thermocouple, not a short or a loose one.
-- **Established.** DERIVED (faults-and-watchdog.md section 15). The shelved check: host-tested (32 cases,
+- **Established.** DERIVED (faults-and-watchdog.md section 7). The shelved check: host-tested (32 cases,
   `test_heater_rise_guard`), sim-tested (`heater_rise.robot`, its trip test skipped while the check is off).
 - **Open.** Accepted by the owner (ADR 26). To revive: T-77 (#169) and the tuning in T-93 (#184), which needs a cold
   heat-up recorded on the machine. A narrower check that needs no tuning would catch only the short near the board: a
@@ -257,9 +257,9 @@ Was R-17 in part.
 - **Harm.** Low, while the outputs stay off: a board that does not start leaves them at the board's pull-downs (H-04).
 - **What stops it today.** The module installs only the fork's releases and test builds (T-02); the controller image is
   checked before the bootloader takes it, runs on trial, and falls back to the other slot if it is not confirmed (SQ-02);
-  an update is refused while a process runs and starts by switching every output off (firmware-update.md 13.7).
+  an update is refused while a process runs and starts by switching every output off (firmware-update.md 7.6).
 - **Established.** BENCH: an update through the module, off mains (T-32) and on mains (L-180). Host- and sim-tested
-  (firmware-update.md 13.13).
+  (firmware-update.md 11.6).
 - **Open.** The bench of bootloader v3 and the trap flashes (#219).
 
 ### H-12: Electric shock while working on the machine

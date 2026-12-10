@@ -1,4 +1,4 @@
-// STM32 port: the image info block of a slot build (firmware-update.md 13.3), which tells the bootloader and
+// STM32 port: the image info block of a slot build (firmware-update.md 4.3), which tells the bootloader and
 // gm_slot_header.py what the image is. It is defined here, with the application, and not in the runtime library
 // (gm_slots.cpp), because it carries the version stamp of src/version.h, which a library cannot see.
 #if defined(GM_PLATFORM_STM32) && defined(GM_STM32_SLOTS)

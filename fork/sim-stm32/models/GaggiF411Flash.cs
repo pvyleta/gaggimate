@@ -1,5 +1,5 @@
-// Part of the machine sim, stage 4b of fork/docs/side-quests/SQ-07-simulate-the-machine.md; gap G1 of
-// fork/docs/side-quests/SQ-07/stage-3-feasibility.md section 5.
+// Part of the machine sim, stage 4b of SQ-07 (#92); gap G1 of
+// SQ-07's stage 3 feasibility report (#92) section 5.
 // The STM32F411's flash interface for Renode 1.17.1, in place of the stock STM32F4_FlashController.
 // Renode compiles this file at load time (`include @GaggiF411Flash.cs`). Based on Renode's STM32F4_FlashController.cs
 // (renode-infrastructure 137582ff, MIT licence, Copyright (c) 2010-2026 Antmicro); the changes are what an update test hits:
@@ -7,7 +7,7 @@
 // - The F411's sector table (RM0383 3.3): 16, 16, 16, 16, 64, 128, 128, 128 KB. The stock table is the F42x/F43x one with
 //   sector 4 at 16 KB and sector 5 at 64 KB, which left 0x14000-0x1FFFF and 0x30000-0x3FFFF unerased.
 // - Erase and program take time in virtual time: BSY stays set for the datasheet's typical time (DS10314 Rev 8 Table 45,
-//   as firmware-update.md 13.1 records it), then EOP (with EOPIE) and the memory change. At x32: a word 16 us, a 16 KB sector 250 ms, 64 KB 550 ms,
+//   as firmware-update.md 2 records it), then EOP (with EOPIE) and the memory change. At x32: a word 16 us, a 16 KB sector 250 ms, 64 KB 550 ms,
 //   128 KB 1 s, mass erase 4 s (VERIFIED). At x8 and x16 the times are longer; the values below other than 128 KB at x16
 //   (1.3 s, VERIFIED) are UNVERIFIED. The firmware uses x32 only.
 // - CPU writes to flash go through this model while the interface is unlocked (InterceptCpuWrites, called from the platform

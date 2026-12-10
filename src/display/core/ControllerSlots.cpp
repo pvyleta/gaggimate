@@ -251,7 +251,7 @@ bool ControllerSlots::info(InfoAnswer &out) {
     return transact(&request, 1, RESPONSE_TIMEOUT_MS, INFO_ATTEMPTS, answer) && decodeInfo(answer.data, answer.length, out);
 }
 
-// The application acts only with the machine idle (firmware-update.md 13.9). With a protocol mismatch the module does
+// The application acts only with the machine idle (firmware-update.md 8.1). With a protocol mismatch the module does
 // not drive the controller at all (Controller::updateControl()), so the controller is idle whatever the module's mode.
 bool ControllerSlots::machineIdle() const {
     if (_controller->isUpdating())
@@ -460,7 +460,7 @@ ControllerSlots::Outcome ControllerSlots::activate(uint8_t slot, const uint8_t m
     return Outcome::Done;
 }
 
-// PlanKind::Activate (13.9 step 3): switch to the confirmed copy in the free slot with no transfer. Once that slot's
+// PlanKind::Activate (8.1 step 3): switch to the confirmed copy in the free slot with no transfer. Once that slot's
 // activation pairs are used up, send the build into it instead, once: the transfer writes the slot again, which renews them.
 // `step` is activateStep() for what an earlier start found.
 ControllerSlots::Outcome ControllerSlots::activateOrSend(uint8_t slot, const InfoAnswer &state, ActivateStep step) {
@@ -553,7 +553,7 @@ ControllerSlots::Outcome ControllerSlots::send(uint8_t slot, uint8_t who) {
     begin[0] = CMD_BEGIN;
     putU32(begin + 1, image.size);
     memcpy(begin + 5, image.md5, MD5_LEN);
-    // The application resets into the bootloader without an answer; the bootloader answers the retransmit (13.6, timing item 1).
+    // The application resets into the bootloader without an answer; the bootloader answers the retransmit (7.5 step 1).
     if (!transact(begin, sizeof(begin), RESPONSE_TIMEOUT_MS, ATTEMPTS, answer)) {
         note("no answer to BEGIN");
         return Outcome::Failed;
@@ -613,7 +613,7 @@ ControllerSlots::Outcome ControllerSlots::send(uint8_t slot, uint8_t who) {
     return Outcome::Done;
 }
 
-// 13.9 step 5: a trial confirms itself after 60 s with the module (13.5), or is rejected after 3 crashes or 10 boots (13.4).
+// 8.1 step 6: a trial confirms itself after 60 s with the module (6), or is rejected after 3 crashes or 10 boots (5.3).
 void ControllerSlots::followUp(uint8_t slot) {
     const unsigned long started = millis();
     bool abortSent = false;

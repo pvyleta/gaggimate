@@ -1,6 +1,6 @@
 // Pins the requests the fork adds to the UART update protocol (lib/NanoPbComm/src/uart/UartOtaSlots.h): the INFO answer's
 // bytes, what the application does with each request, the module's choice at start, the follow-up after an install and the
-// module's answer to a refusal (firmware-update.md 13.9 and 13.18). The INFO layout is part of the frozen path (13.11), so
+// module's answer to a refusal (firmware-update.md 8). The INFO layout is part of the frozen path (section 10), so
 // the byte offsets are pinned here. The failed-trial count in the rejection note, the follow-up's step and the fallback
 // transfer are checked against the bootloader's own decide() and lastConfirmed() (gm_slots_logic.h).
 #include <unity.h>
@@ -227,7 +227,7 @@ void test_busy_answer_bytes() {
     TEST_ASSERT_EQUAL_HEX8(0x86, out[0]);
 }
 
-// ---- The module's plan (13.9) ---------------------------------------------------------------------------------------------
+// ---- The module's plan (8.1) ----------------------------------------------------------------------------------------------
 namespace {
 uint8_t g_bundle[SLOT_COUNT][MD5_LEN];
 
@@ -485,7 +485,7 @@ void test_follow_up_aborts_whenever_the_bootloader_would_start_a_slot() {
     TEST_ASSERT_TRUE(extraResets > 0); // the trial at its limit is in the table
 }
 
-// A module that starts while the bootloader waits with no valid slot sends the slot A build at once (13.10, 13.17). The
+// A module that starts while the bootloader waits with no valid slot sends the slot A build at once (8.1 and 9). The
 // follow-up's rule is not the start check's: there the waiting bootloader is what the transfer needs, and nothing is aborted.
 void test_start_check_still_sends_to_a_bootloader_with_no_valid_slot() {
     bundle();
@@ -588,7 +588,7 @@ void test_busy_retries_grow_and_end() {
 
 // The tries cover the controller's link-loss stop: GaggiMateController::loop() trips once the whole seconds since the last
 // ping exceed PING_TIMEOUT_SECONDS (20), so 21 s after it, and runs every 250 ms; on the HSI fallback its clock is up to 8 %
-// slow (13.1). The worst case for the module is a first refusal at once: later tries must come after that,
+// slow (section 2). The worst case for the module is a first refusal at once: later tries must come after that,
 // with a margin.
 void test_busy_retries_cover_the_link_loss_stop() {
     const uint32_t stopMs = (21000 + 250) * 108 / 100;

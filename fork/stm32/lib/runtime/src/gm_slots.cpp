@@ -1,5 +1,5 @@
-// STM32 port: what a slot build of the controller adds for the bootloader (firmware-update.md 13.3 and 13.5): the confirm
-// of a trial image, and the INFO answer and the reset into the bootloader for the OTA channel's receiver (13.6). The image info
+// STM32 port: what a slot build of the controller adds for the bootloader (firmware-update.md 4.3 and 6): the confirm
+// of a trial image, and the INFO answer and the reset into the bootloader for the OTA channel's receiver (7.1). The image info
 // block that tells the bootloader what the image is carries the build's version stamp, so the application defines it
 // (src/controller/stm32_image_info.cpp). Not in controller-stm32-blackpill, which runs without a bootloader.
 #if defined(GM_PLATFORM_STM32) && defined(GM_STM32_SLOTS)
@@ -19,7 +19,7 @@ static_assert(GM_STM32_SLOT == gs::SLOT_A || GM_STM32_SLOT == gs::SLOT_B, "GM_ST
 
 namespace {
 
-constexpr unsigned long CONFIRM_AFTER_MS = 60000; // 13.5: the image must have run this long in good health
+constexpr unsigned long CONFIRM_AFTER_MS = 60000; // section 6: the image must have run this long in good health
 constexpr uint32_t UNLOCK_KEY1 = 0x45670123u;
 constexpr uint32_t UNLOCK_KEY2 = 0xCDEF89ABu;
 constexpr uint32_t FLASH_ERRORS =
@@ -50,7 +50,7 @@ const char *checkName(gs::HeaderCheck check) {
 }
 
 // One word, as the bootloader writes its flag words: unlock, 32-bit parallelism, write, wait, lock. The CPU waits on the flash
-// for 16 to 100 us (13.1), inside a critical section so nothing else touches the flash interface meanwhile. The data cache may
+// for 16 to 100 us (section 2), inside a critical section so nothing else touches the flash meanwhile. The data cache may
 // hold the word as it was, erased, so it is reset afterwards. Returns FLASH_SR's error bits, 0 on success.
 uint32_t programWord(volatile uint32_t *word, uint32_t value) {
     taskENTER_CRITICAL();
@@ -179,7 +179,7 @@ void gm_slots_enter_bootloader() {
     (void)RCC->APB1ENR;
     PWR->CR |= PWR_CR_DBP;
     (void)PWR->CR;
-    RTC->BKP17R = gs::MODE_ENTER_UPDATE; // 13.8: read by the bootloader's decide(), which then waits for the module
+    RTC->BKP17R = gs::MODE_ENTER_UPDATE; // 5.2: read by the bootloader's decide(), which then waits for the module
     __DSB();
     NVIC_SystemReset();
 }
