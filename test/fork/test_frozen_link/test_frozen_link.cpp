@@ -42,9 +42,9 @@ unsigned long millis() { return fakeNow; }
 #define GM_REMOTE_LOG // as the module and the slot builds compile the transport
 
 #include <UartOtaSlots.cpp>
-#include <uart/UartTransport.cpp>
 #include <gm_boot_link_logic.cpp> // the code under test, built into this test program
 #include <gm_boot_link_logic.h>
+#include <uart/UartTransport.cpp>
 
 using namespace gm_uart_ota;
 
