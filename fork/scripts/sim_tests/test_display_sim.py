@@ -55,8 +55,9 @@ class SimTestCase(unittest.TestCase):
 
     def setUp(self):
         self.m = gm.Machine(HOST, timeout=10)
-        status = self.m.status()
-        self.assertEqual(status.get("state"), "ready", f"the simulator is not ready: {status}")
+        # The fork's simulator updates its stand-in controller at start, and reads "updating" for a few seconds of it.
+        met, status = self.m.wait_for([condition("state==ready")], 20)
+        self.assertTrue(met, f"the simulator is not ready: {status}")
 
     def tearDown(self):
         try:

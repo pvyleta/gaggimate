@@ -89,13 +89,13 @@ void ControllerSlots::setup(Controller *controller, PluginManager *plugins) {
     }
     _controller = controller;
     _plugins = plugins;
-    // What ends a held mode besides the check (StartupModeHold.h). Registered before the task starts, so that nothing is held
-    // without them.
     // A mode the module chooses on its own: taken over while the check runs (Controller, AutoWakeupPlugin).
     plugins->on("controller:mode:automatic", [this](Event &event) {
         if (holdMode(event.getInt("value")))
             event.stopPropagation = true;
     });
+    // What ends a held mode besides the check (StartupModeHold.h). Registered before the task starts, so that nothing is held
+    // without them.
     plugins->on("controller:mode:change", [this](Event const &event) {
         const int mode = event.getInt("value");
         bool dropped;
