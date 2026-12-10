@@ -30,6 +30,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gm_slot_header as slots  # noqa: E402
 
 NAMES = ("controller-a.bin", "controller-b.bin")
+# The module's folder for the images and the files generated from them.
+IMAGES_DIR = os.path.normpath(
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "src", "display", "controllerimages"))
 HEADER = "controller_images.h"
 BLOB = "controller_images_blob.S"
 
@@ -123,20 +126,7 @@ def render(images):
     return "\n".join(lines), "\n".join(blob)
 
 
-# The repository this script belongs to: the generated files go nowhere else.
-ROOT = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
-
-
-def inside_repository(path):
-    """path, resolved, if it lies inside the repository; raises ValueError otherwise."""
-    resolved = os.path.realpath(path)
-    if os.path.commonpath([ROOT, resolved]) != ROOT:
-        raise ValueError("%s is outside the repository (%s)" % (path, ROOT))
-    return resolved
-
-
 def write_if_changed(path, text):
-    path = inside_repository(path)
     if os.path.isfile(path):
         with open(path, "r", encoding="utf-8", newline="") as f:
             if f.read() == text:
@@ -173,13 +163,17 @@ def main():
     args = parser.parse_args()
     try:
         images = read_pair(args.dir)
+        # The command line writes only into the module's own folder, never into a folder it was given.
+        writes = args.write or (args.version is not None and not args.check)
+        if writes and not (os.path.isdir(args.dir) and os.path.samefile(args.dir, IMAGES_DIR)):
+            raise ValueError("--write and --version write only into %s, not %s" % (IMAGES_DIR, args.dir))
         if args.check or args.write:
             if images is None:
                 raise ValueError("no controller images in %s" % args.dir)
             if args.write:
-                write_artifacts(args.dir, images, images[0]["version"])
+                write_artifacts(IMAGES_DIR, images, images[0]["version"])
         elif args.version is not None:
-            write_artifacts(args.dir, images, args.version)
+            write_artifacts(IMAGES_DIR, images, args.version)
         else:
             parser.error("--check, --write or --version")
     except ValueError as error:
