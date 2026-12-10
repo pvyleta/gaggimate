@@ -8,7 +8,9 @@
 
 Task cards (`T-NN`), side quests (`SQ-NN`), the ledger's open questions (`Q-NN`) and shelved ideas lived as Markdown
 files in the repository, with a global HANDOVER.md that every session rewrote. Parallel pull requests conflicted on
-them, and the state of the work was spread over several files.
+them, and the state of the work was spread over several files. [ADR 22](0022-one-file-per-ledger-entry-and.md) had made
+each card and question a file of its own to stop that. This replaces its cards and questions;
+[ADR 29](0029-docs-with-standard-names.md) replaces its facts, risks and decisions.
 
 ## Decision
 
