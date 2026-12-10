@@ -207,7 +207,8 @@ bootloader assets: the module never downloads them, and its first install is ove
 
 For a change that has to be tried on the machine. An agent publishes one without asking (AGENTS.md hard rule 5). Installing
 it waits for the owner's yes when it changes the controller, the J1 link or the module's process code against the build
-the machine runs: hard rule 5 has the `git diff` that decides (D-T80-1).
+the machine runs: `python fork/scripts/dev/install_needs_owner.py <running tag> <new tag>` decides (hard rule 5,
+D-T80-1).
 
 The build is named after the `v*` tags merged into HEAD. A shallow or tag-less checkout may have none (`sync_master.sh`
 fetches no tags), and the script then stops: fetch the newest release tag (`git fetch origin tag v1.10.0-gaggifree<N>`),

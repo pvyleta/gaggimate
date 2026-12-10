@@ -1,6 +1,6 @@
 # 23. What an agent may install without asking
 
-- **Status:** Accepted
+- **Status:** Accepted; since 2026-12-10 the list of paths is `fork/scripts/dev/install_needs_owner.py` (#208)
 - **Date:** 2026-12-09
 - **Decided by:** Owner (T-80, option 3)
 - **Was:** D-T80-1 in the ledger (state: Decided)

@@ -1,4 +1,37 @@
-# How to re-check the evidence
+# Testing
+
+Which test a change needs is in AGENTS.md (Testing). This page says how to run the simulators, and how to re-check
+the evidence the docs rest on.
+
+## The simulators
+
+- **Module side: the simulator.** `fork/scripts/sim.sh` runs upstream's `display-sim` (sim/README.md) in WSL2. It builds the
+  real display firmware from your checkout, with a mock controller in place of the BlackPill, and serves the web UI,
+  the `/api/` endpoints and `/ws` on `http://127.0.0.1:8080/`. Use 127.0.0.1, not `localhost`, which is slow from
+  Windows (L-188). From Git Bash:
+  - `bash fork/scripts/sim.sh run --headless` (start it in the background), then `bash fork/scripts/sim.sh wait`, then exercise
+    the feature over HTTP and the WebSocket as on the live machine, or in the in-app browser. `bash fork/scripts/sim.sh stop`
+    when done.
+  - `bash fork/scripts/sim.sh shot <file.png>` saves the simulated touchscreen; `status`, `reset` (deletes `sim_data/`) and
+    `build` also exist. Always pass `--headless` to `run`, or a window opens on the owner's screen.
+  - One simulator at a time, on port 8080, so sessions take turns: `run` and `shot` build, then queue for up to 30
+    minutes. **Talk to port 8080 only after `wait` has succeeded**; until then it may be another checkout's simulator.
+    If `wait` fails, test nothing and read `run`'s output. A failed `wait` leaves `run` queued, and it would take the
+    simulator later: `wait` again, or `stop` to cancel it. `run` refuses while this checkout's own simulator runs, and
+    `wait` then succeeds on that older build: `stop` first. `status` shows who holds it and who is queued. `stop` leaves
+    other checkouts' simulators alone: never use `stop --force` on another session's. A checkout with an older `sim.sh`
+    neither queues nor spares others on `stop`.
+  - If the sim does not build with your change, fix it inside `sim/` or behind `GAGGIMATE_SIM`, never in the stock envs.
+  - `bash fork/scripts/sim.sh test` (in the background, about 3 minutes) runs the black-box tests in `fork/scripts/sim_tests/` on
+    a simulator of its own with an empty state: the regression check for the display firmware, which CI also runs (job
+    `sim`). `bash fork/scripts/sim.sh test --upstream` runs the same tests against upstream's firmware: a test that fails on
+    the fork but passes there is a regression the fork brought in. A display feature that the sim can reach gets a test
+    there, marked `@fork_only` (T-85). `gm.py --host 127.0.0.1:8080` drives the simulator like the machine.
+
+- **Controller side: the BlackPill sim.** `bash fork/scripts/sim.sh stm32 test` runs the Robot tests in
+  `fork/sim-stm32/tests/` against the real bootloader and slot A image in Renode: name a `.robot` file to run only
+  that one, `--jobs N` to run N files at once, `--slow` to add the tests tagged `slow`. How it works, the CI shards and
+  the nightly run: [fork/sim-stm32/README.md](../../sim-stm32/README.md).
 
 ## 7. How to re-check the evidence
 
