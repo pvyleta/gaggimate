@@ -210,9 +210,24 @@ class VerdictTest(unittest.TestCase):
         self.assertIn(cr.REVIEW_MARK.format(head=HEAD), r["body"])
 
     def test_minor_findings_still_approve_with_threads(self):
-        r = review({"summary": "s", "findings": [finding("minor"), finding("nit", line=4)], "still_open": []})
+        r = review({"summary": "s", "findings": [finding("minor"), finding("minor", line=4)], "still_open": []})
         self.assertEqual(r["event"], "APPROVE")
         self.assertEqual(len(r["comments"]), 2)
+        self.assertIn("Actionable comments: 2", r["body"])
+
+    def test_nits_are_folded_and_open_no_thread(self):
+        r = review({"summary": "s", "findings": [finding("nit", title="small thing")], "still_open": []})
+        self.assertEqual(r["event"], "APPROVE")
+        self.assertEqual(r["comments"], [])
+        self.assertIn("Nitpicks (1)", r["body"])
+        self.assertIn("small thing", r["body"])
+        self.assertIn("Actionable comments: 0", r["body"])
+
+    def test_the_fix_is_folded_and_not_read_back(self):
+        text = cr.format_finding(dict(finding(), fix="do this"))
+        self.assertIn("<summary>Suggested fix</summary>", text)
+        self.assertNotIn("do this", cr.clean_comment(text))
+        self.assertNotIn("<details>", cr.format_finding(finding()))
 
     def test_blocking_finding_requests_changes(self):
         r = review({"summary": "s", "findings": [finding("minor"), finding("blocking", line=4)], "still_open": []})

@@ -3,8 +3,8 @@
 This fork of [jniebuhr/gaggimate](https://github.com/jniebuhr/gaggimate) runs GaggiMate on a Gaggiuino PCB v3, with no
 change to its hardware or cables: the controller on the board's STM32F411 BlackPill, and the display firmware on a generic
 ESP32-S3 N16R8 headless module wired to J1. Everything the fork adds lives in this folder, apart from the few hooks that
-have to sit in upstream's files (behind a `GM_*` or `GAGGIUINO_V3` build flag, except the display firmware's generic
-plugin hooks, which change nothing without a plugin) and fixes of upstream bugs, which stay where upstream would take
+have to sit in upstream's files (behind a `GM_*` or `GAGGIUINO_V3` build flag, except what
+[ADR 35](docs/adr/0035-generic-display-hooks-need-no-build-flag.md) allows in the display code) and fixes of upstream bugs, which stay where upstream would take
 them.
 
 | Folder | What it holds |

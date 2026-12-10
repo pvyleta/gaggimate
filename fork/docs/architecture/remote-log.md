@@ -21,8 +21,9 @@ serial command handler, as if typed on the USB port. The USB log is unchanged an
   module carries and installs.
 - `env:display-headless-n16r8`.
 
-The stock envs (`controller`, `display`, `display-headless-8m`) and the module simulator (`env:display-sim`) are built
-without it, so the module simulator serves no controller log. The BlackPill simulator reads the controller's log by a
+The stock envs (`controller`, `display`, `display-headless-8m`) are built without it. The display simulator
+(`env:display-sim`) sets it and runs the module's side against a stand-in controller on a simulated J1
+(`sim/comms/SimJ1.h`); the J1 timing and the real controller's side still need the machine. The BlackPill simulator reads the controller's log by a
 hook on `gm_remote_log_append()`, which every line passes through ([fork/sim-stm32/README.md](../../sim-stm32/README.md)).
 
 The two ends stay compatible when only one has the flag. The controller sends log text only after the module has asked

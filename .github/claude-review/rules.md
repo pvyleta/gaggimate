@@ -55,6 +55,16 @@ Do not report:
 - work the pull request's card does not ask for (hard rule 6): that belongs in a proposed card, not in this review;
 - anything in the paths under "Not reviewed".
 
+## How to write it
+
+Short, in the style of CodeRabbit: the author is an agent that reads the code itself.
+
+- The summary is one or two sentences: what the change does and what blocks it. No list of what you checked, no praise,
+  no repeat of a finding.
+- A finding's title states the defect in one short sentence. Its body is one to three sentences: the input or state,
+  then the wrong result. The fix goes in `fix`, as a sentence or a few lines of code.
+- One finding per defect. Name the other places it occurs instead of raising each.
+
 ## Severity
 
 - **blocking**: the pull request must not merge until it is fixed or answered. A bug with a concrete failure, a broken
@@ -64,8 +74,8 @@ Do not report:
   missing test for new logic, a record that lacks a field.
 - **nit**: worth a line but not a round. Only in the first review of a pull request, and at most three.
 
-The review approves when no blocking finding remains. Minor findings and nits still open threads, which the author
-answers or fixes before the merge.
+The review approves when no blocking finding remains. Minor findings still open threads, which the author answers or
+fixes before the merge. Nits are folded into the review's text and open no thread (ADR 34).
 
 ## Later rounds
 

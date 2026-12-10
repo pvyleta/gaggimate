@@ -45,7 +45,7 @@ are described in [firmware-update.md](firmware-update.md).
 | Feature | State on the STM32 |
 |---|---|
 | BLE link | None: the F411 has no radio (`GM_NO_BLE`). A stand-in transport is never up (`NoBleServerTransport.h`), so the display must be wired to J1 (USART2, PA2/PA3) |
-| Controller update | The running application never writes its own flash for an update; the `Update` stand-in refuses. The env without slots refuses every request; the slot builds hand the update to the bootloader (section 6.6) |
+| Controller update | The running application never writes its own flash for an update and has no `Update` class. The env without slots refuses every request; the slot builds hand the update to the bootloader (section 6.6) |
 | Persistent settings | RAM only (section 6.7). The controller stores one blob, and only for dual-boiler machines, so the V3 never writes it |
 | Add-on port, gear pump, LED controller, ToF | Probing compiled out (`GaggiMateController.cpp`, under `GM_PLATFORM_STM32`); SensorLib is not built. The drivers are never started |
 | HX711 scale | Compiles. Its read loop (a critical section of about 100 µs, 24 clocks) is unreviewed on this core. The owner has no scale, and boot detection disables it (L-140). Keep its pins: PB0, PB8, PB9 |
@@ -83,12 +83,12 @@ script `fork/scripts/build/stm32_sources.py` (section 2.4), and the board's file
 
 | File | Purpose |
 |---|---|
-| `esp_compat.h` | Force-included. `ESP_LOGE`, `ESP_LOGW`, `ESP_LOGI` call `gm_log()`; `ESP_LOGD` and `ESP_LOGV` compile to nothing, as in the ESP32 builds (`CORE_DEBUG_LEVEL=3`). `xTaskCreate` and `xTaskCreatePinnedToCore` take ESP-IDF's stack sizes in bytes and convert them to words (`configMINIMAL_STACK_SIZE` is redefined as 768 bytes), and enter each task in the diagnostics' list. `xTaskDelayUntil` for FreeRTOS before 10.4. `portMUX_TYPE` and `portENTER_CRITICAL(&mux)` map to the kernel's critical section (BASEPRI). `std::mutex` on a FreeRTOS mutex. An `int`-mode `attachInterrupt()`. `Wire1` as a `GmTwoWire` with `begin(sda, scl, clockHz)`. `ESP.restart()` as `NVIC_SystemReset()`. `heap_caps_*` from the FreeRTOS heap figures. The `gm_log_burst_*` calls (section 5) |
-| `esp_compat.cpp` | The `ESP` and `gm_Wire1` objects; a `yield()` that sleeps one tick (section 3.1); a `_write()` that discards stdout (section 5) |
+| `esp_compat.h` | Force-included. `ESP_LOGE`, `ESP_LOGW`, `ESP_LOGI` call `gm_log()`; `ESP_LOGD` and `ESP_LOGV` compile to nothing, as in the ESP32 builds (`CORE_DEBUG_LEVEL=3`). `xTaskCreate` and `xTaskCreatePinnedToCore` take ESP-IDF's stack sizes in bytes and convert them to words (`configMINIMAL_STACK_SIZE` is redefined as 768 bytes), and enter each task in the diagnostics' list. `xTaskDelayUntil` for FreeRTOS before 10.4. `portMUX_TYPE` and `portENTER_CRITICAL(&mux)` map to the kernel's critical section (BASEPRI); the mux is only type-checked. An `int`-mode `attachInterrupt()`. `Wire1`, which the core does not declare, as a `GmTwoWire` with `begin(sda, scl, clockHz)`. `ESP.restart()` as `NVIC_SystemReset()`. `heap_caps_*` from the FreeRTOS heap figures; the "largest free block" is all the free heap, so the status dump's fragmentation reads 0 %. The `gm_log_burst_*` calls (section 5) |
+| `esp_compat.cpp` | The `ESP` and `Wire1` objects; a `yield()` that sleeps one tick (section 3.1); a `_write()` that discards stdout (section 5) |
 | `esp_log.h`, `freertos/FreeRTOS.h`, `freertos/queue.h`, `freertos/semphr.h`, `freertos/task.h` | Include `esp_compat.h`, so that upstream's include lines resolve |
-| `esp_timer.h`, `esp_timer.cpp` | `esp_timer_get_time()` as a 64-bit clock, and one-shot timers on a hardware timer plus a service task (section 6.1) |
-| `Preferences.h` | RAM-only stand-in for NVS (section 6.7) |
-| `Update.h` | OTA stand-in that refuses every update |
+| `esp_timer.h`, `esp_timer.cpp`, `gm_esp_timer_logic.h` | `esp_timer_get_time()` as a 64-bit clock, and one-shot timers on a hardware timer plus a service task, task dispatch only (section 6.1); the slots' bookkeeping is host-tested (`test_esp_timer_logic`) |
+| `gm_mutex.h` | `gm::Mutex`, a FreeRTOS mutex that `std::lock_guard` takes (section 8) |
+| `Preferences.h` | RAM-only stand-in for NVS; a write logs that it is gone at the next reset (section 6.7) |
 | `NoBleServerTransport.h` | Stands in for `BleServerTransport`: the same calls, a link that is never up, so `LinkSelector` always carries the UART session |
 | `ExtensionIOXL9555.hpp` | The XL9555 address constants only, which `GaggiMateController.cpp` names for the gear pump probe; SensorLib is not built |
 | `hal_conf_extra.h` | Read by the core's HAL configuration: turns `Error_Handler()` and `_Error_Handler()` into calls to the fail-safe stop (section 4.2). Stops the build with `#error` if `NDEBUG` is not defined |
@@ -111,7 +111,7 @@ script `fork/scripts/build/stm32_sources.py` (section 2.4), and the board's file
 
 ### 2.4 Source selection: `stm32_sources.py`
 
-A `pre:` script of the controller env (`fork/scripts/build/stm32_sources.py`) does three things:
+A `pre:` script of the controller env (`fork/scripts/build/stm32_sources.py`) does four things:
 
 1. It leaves out the translation units that have no use on the STM32 or do not compile there: NanoPbComm's BLE
    transports (`src/ble/*`), the display-side client (`GaggiMateClient.cpp`), the UART OTA sender, and the full UART OTA
@@ -121,6 +121,8 @@ A `pre:` script of the controller env (`fork/scripts/build/stm32_sources.py`) do
    libraries, and not into the `boot` library, which is pure and builds the same in the bootloader.
 3. It renames the STM32duino FreeRTOS library's `HardFault_Handler`, `BusFault_Handler` and `UsageFault_Handler`, so
    that the fail-safe's handlers are the ones linked (section 4.2).
+4. After the link it fails the build if a vector still points at the startup file's `Default_Handler` loop, which
+   means the fail-safe's list of unused vectors misses one.
 
 The env also leaves out NimBLE-Arduino and SensorLib (`lib_ignore`).
 
@@ -135,8 +137,10 @@ Files the fork added to upstream's libraries, all for the STM32 build:
 | `GaggiuinoV3Check.h`, `.cpp`, `BoardCheck.h` | The boot-time hardware check (section 3.2); host test `test_board_check` |
 | `peripherals/ThermocoupleFilter.h` | The STM32 build's thermocouple filter step (section 6.5) |
 | `peripherals/HeaterRiseGuard.h` | The heater-rise check, built but off (section 4.5) |
-| `lib/NanoPbComm/src/uart/UartOtaReceiverStm32.cpp`, `fork/lib/gm_j1/src/UartOtaRefusal.h`, `UartOtaSlots.h` | The controller's side of updates over J1 (section 6.6) |
-| `fork/lib/gm_j1/src/UartLog.h` | The log channel over J1 ([remote-log.md](remote-log.md)) |
+| `lib/NanoPbComm/src/uart/UartOtaReceiverStm32.cpp` | The controller's side of updates over J1 (section 6.6) |
+
+The J1 formats both boards share are in the fork's library `fork/lib/gm_j1/src/`: `UartOtaRefusal.h` and
+`UartOtaSlots.h/.cpp` (section 6.6), and `UartLog.h` ([remote-log.md](remote-log.md)).
 
 Guarded edits in upstream's files, behind `GM_PLATFORM_STM32`, `GM_NO_BLE`, `GAGGIUINO_V3` or a feature flag:
 
@@ -404,7 +408,7 @@ The ADC task then does blocking I2C. How much of the single core that costs is s
 ### 6.2 I2C
 
 The controller calls `Wire1.begin(sda, scl, clockHz)` (Arduino-ESP32) and hands `&Wire1` to the ADS1X15 driver.
-STM32duino's `TwoWire` takes its pins from `setSDA()` and `setSCL()`, so `Wire1` is the shim's `gm_Wire1`, a `GmTwoWire`
+STM32duino's `TwoWire` takes its pins from `setSDA()` and `setSCL()`, so `Wire1` is the shim's own object, a `GmTwoWire`
 whose `begin(uint8_t sda, uint8_t scl, uint32_t clockHz)` sets the pins, begins and sets the clock. The BlackPill's I2C1
 on PB7 (SDA) and PB6 (SCL) is the one bus. The pins are `uint8_t` on purpose: with `int` pins the overload would be
 ambiguous under ISO C++ with `TwoWire::begin(uint8_t, bool, bool)`.
@@ -465,9 +469,9 @@ goes to Standby, heater target 0. A hot restart has not been seen on the machine
 
 ### 6.6 Controller updates over J1
 
-The F411 has one flash bank, and the running application never erases or writes its own flash for an update: the
-`Update` stand-in refuses. The F411's ROM bootloader cannot be reached over J1 (L-164), so updates over J1 go through
-the fork's own bootloader; the ST-Link (SWD) and USB DFU (BOOT0 held at reset) stay the recovery paths.
+The F411 has one flash bank, and the running application never erases or writes its own flash for an update: it has no
+`Update` class. The F411's ROM bootloader cannot be reached over J1 (L-164), so updates over J1 go through the fork's
+own bootloader; the ST-Link (SWD) and USB DFU (BOOT0 held at reset) stay the recovery paths.
 
 - **`controller-stm32-blackpill`** (no slots). `UartOtaReceiverStm32.cpp` registers a handler on the OTA channel that
   answers from the link's own thread, with no task, queue or buffer. Its answers are those of the full receiver with a
@@ -515,8 +519,9 @@ Each of these cost the port time, and each explains part of the shim.
 2. **Core 3.x is ArduinoCore-API.** `attachInterrupt()` takes a `PinStatus` enum (section 6.4). `HardwareSerial` is the
    abstract base and the pin setters are on `Uart`. `Serial2` exists only with `-DENABLE_HWSERIAL2`. Pin names such as
    `PA15` are macros from the variant header, so `ControllerConfig.h` compiles only after `Arduino.h`.
-3. **No `std::mutex`.** arm-none-eabi's libstdc++ has no gthreads. The one use, in `HeaterCoordinator`, gets the shim's
-   FreeRTOS mutex, which must not be constructed before the scheduler runs.
+3. **No `std::mutex`.** arm-none-eabi's libstdc++ has no gthreads, and adding one to namespace `std` is undefined
+   behaviour. The one use, in `HeaterCoordinator`, names its mutex through an alias: `std::mutex` on the ESP32,
+   `gm::Mutex` (`gm_mutex.h`, a FreeRTOS mutex) here. It must not be constructed before the scheduler runs.
 4. **`delay()` spins** under FreeRTOS unless `yield()` sleeps (section 3.1).
 5. **Kernel critical sections before the scheduler** leave interrupts masked on Cortex-M, so setup runs inside a task
    (section 3.1). FreeRTOS calls from static constructors (the `Endpoint` queue and mutex) only leave interrupts masked

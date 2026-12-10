@@ -1,6 +1,6 @@
 # 28. The fork's own files live under fork/
 
-- **Status:** Accepted
+- **Status:** Accepted; amended by [ADR 35](0035-generic-display-hooks-need-no-build-flag.md)
 - **Date:** 2026-12-09
 - **Decided by:** Owner
 

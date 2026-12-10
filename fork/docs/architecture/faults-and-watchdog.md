@@ -164,6 +164,9 @@ FLASH, RCC, ADC, FPU, SDIO, SPI1 to SPI5, and DMA1 and DMA2 streams 0 to 7) are 
 with no handler would spin at interrupt level with the outputs at their last level until the watchdog reset the chip
 (1.4 to 3.8 s), and leave no trace. Nothing in this build is known to enable one.
 
+The list is written by hand and held to the linked image by `fork/scripts/build/stm32_sources.py`: a controller build
+fails if `Default_Handler` is still linked, which names the vectors the list misses.
+
 Checked in the build (VERIFIED, L-152): no object or archive defined any of the 32 (`nm` over every `.o` and `.a` of the
 build). The vector table (`.isr_vector`, 102 entries) has no entry at `Default_Handler`, whose section the linker discards,
 32 entries at `gm_unused_vector`, and every other entry at the handler the core or a library defines (EXTI, TIM1 to TIM5 and

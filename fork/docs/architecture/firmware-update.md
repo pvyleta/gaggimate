@@ -81,7 +81,7 @@ The bootloader's info words sit at `0x08003FF0` (`BL_INFO_ADDRESS`): the magic `
 complement of the magic, and 0. The application and, through `INFO`, the module read the version there; 0 means sector 0
 holds no bootloader of ours. Version 1 had no receiver, version 2 receives updates over J1, and version 3 also refuses an
 update that would erase the only confirmed image (section 7.2). As of 2026-12-10 the owner's board runs bootloader v2;
-v3 reaches it only with an ST-Link flash, planned in T-54 ([#146](https://github.com/pvyleta/gaggimate/issues/146)).
+v3 reaches it only with an ST-Link flash, planned in [#219](https://github.com/pvyleta/gaggimate/issues/219).
 
 ## 4. Slot header and image info block
 
@@ -172,7 +172,8 @@ mode word then says the bootloader was running, so the reset does not count agai
 
 `bootloader_main()` (`boot_main.cpp`) does this first. Then it drives PA2, J1's TX, to the UART's idle level (section
 7.4), turns on the CRC unit and checks both slots (section 4.2). It runs `decide()`, writes the flag words that `decide()`
-returns, 32 bits at a time, skipping a word that is already set, and then starts a slot or enters the update mode.
+returns, 32 bits at a time, skipping a word that is already set, reads both slots' flags again (`decideAndWrite()`), and then
+starts a slot or enters the update mode. So the update mode of the boot that rejects a slot reports it rejected.
 
 ### 5.3 The boot decision
 
@@ -628,7 +629,7 @@ The stock envs (`controller`, `display`, `display-headless-8m`) see none of this
   in SRAM, loaded from flash. It fails the link if the code grows into the info words at `0x08003FF0`, if there is a static
   constructor, if the info words are missing, or if less than 4 KB of SRAM is left for the stack.
   `board_upload.maximum_size = 16384` and `board_upload.offset_address = 0x08000000`, so an upload writes sector 0 only.
-- The bootloader uses about 8 KB of sector 0 (v3: 8,228 B). PlatformIO's own size line says 0 B, because the sections have
+- The bootloader uses about 8 KB of sector 0 (v3: 7,948 B and the 16 B of info words). PlatformIO's own size line says 0 B, because the sections have
   their own names; read the linker's `Memory region` lines instead (`--print-memory-usage`).
 
 ### 11.2 The slot builds: `env:controller-stm32-blackpill-a` and `-b`
@@ -695,6 +696,7 @@ In `pio test -e native`:
 - `test_boot_link`: the bootloader's end of J1, frames and keepalives.
 - `test_boot_receiver`: the bootloader's receive state machine on a byte array: duplicate `BEGIN`, resume, erase points,
   repeated chunk, the refusal at offset 0, the checks at `END`, `ACTIVATE`, MD5 against the RFC's test vectors; and the
+  `INFO` in the boot that rejected a slot; and the
   module's steps against the real receiver: after a refused `ACTIVATE` the `ABORT` ends the wait with nothing erased and
   the old slot starts; after a cut transfer the old slot starts; an `ABORT` after an install leaves the new slot in place;
   a bootloader with no valid slot gets none; the transfer into a spent slot frees all 8 pairs; with the other slot on trial
@@ -751,6 +753,7 @@ trial fails three times and is rejected ([faults-and-watchdog.md](faults-and-wat
 - **A follow-up note that did not appear.** On that bench, after the module was held in reset for 5 s mid-transfer, the
   trial confirmed (log and header) but the module did not log `slot B runs ..., confirmed`. The same situation logged it
   correctly in another case. Not reproduced.
-- **Bootloader v3** is built but not on the board; it arrives with an ST-Link flash (T-54).
+- **Bootloader v3** is built but not on the board; it arrives with an ST-Link flash
+  ([#219](https://github.com/pvyleta/gaggimate/issues/219)).
 - **From RM0383**, not read: whether a system reset stops a running watchdog (section 2). And whether the owner's BlackPill
   has a battery on VBAT is not known.

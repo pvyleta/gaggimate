@@ -27,7 +27,7 @@ ${H_BOOTS_1}                0x408C
 ${MODE_ENTER_UPDATE}        0x54445055
 ${FLASH_ERRORS}             0x1F2
 # J1 request (j1.py): ACTIVATE slot B with an MD5 of zeros. Slot B holds nothing, so the bootloader refuses it (BAD_STATE,
-# REASON_NOT_VALID) and waits for the next request, as after T-37's refused ACTIVATE (REASON_NO_ACTIVATION_LEFT) or a BEGIN
+# ActivateReason::NotValid) and waits for the next request, as after T-37's refused ACTIVATE (NoActivationLeft) or a BEGIN
 # with no answer.
 ${ACTIVATE_B}               06 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 # What run.sh's hook at gm_postmortem_boot logs: the record of the last stop, before the new boot counts or clears it.

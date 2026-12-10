@@ -3,7 +3,7 @@
 #include "esp_compat.h"
 
 GmEsp ESP;
-GmTwoWire gm_Wire1;
+GmTwoWire Wire1;
 
 // Replaces the core's empty weak yield(). The core's delay() loops on it until the time is up, so each pass sleeps one tick
 // instead of spinning. From an interrupt, or before the scheduler runs, it stays a no-op like the original.

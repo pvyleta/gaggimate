@@ -12,7 +12,7 @@ BlackPill (env `controller-stm32-blackpill`), and the display firmware on a gene
 J1 UART (env `display-headless-n16r8`). The owner uses the machine daily, on mains.
 
 Everything the fork adds lives under [`fork/`](fork/README.md), apart from hooks in upstream's files (behind `GM_*` and
-`GAGGIUINO_V3` flags, except the display firmware's generic plugin hooks, which change nothing without a plugin), fixes of upstream bugs, the native tests in `test/fork/`, and whole files that upstream's code
+`GAGGIUINO_V3` flags, except what [ADR 35](fork/docs/adr/0035-generic-display-hooks-need-no-build-flag.md) allows in the display code), fixes of upstream bugs, the native tests in `test/fork/`, and whole files that upstream's code
 includes and compiles, such as `lib/GaggiMateController/src/GaggiuinoV3Check.cpp` ([ADR 28](fork/docs/adr/0028-the-fork-own-files-live-under-fork.md); their
 final place is part of #211). The code map in CONTRIBUTING.md
 describes upstream's part and is accurate.
@@ -39,7 +39,7 @@ describes upstream's part and is accurate.
    [mains-test-rules.md](fork/docs/safety/mains-test-rules.md). Flashing over a cable and bring-up happen with the
    machine unplugged at the wall; updating the module over Wi-Fi is the exception.
 2. **No hardware or cable changes.** If a step would need one, record it as a blocker in the issue and do not do it.
-3. **Keep the firmware diff isolated.** Put changes behind build flags or under `fork/`, so that the stock envs
+3. **Keep the firmware diff isolated.** Put changes behind build flags or under `fork/` (ADR 35 names the exceptions), so that the stock envs
    (`controller`, `display`, `display-headless-8m`) build as they did and upstream merges stay cheap. The stock
    `controller` binary stays identical to the pull request's base (CI compares them); if it has to change, label the
    pull request `stock-binary-changed` and say why.
