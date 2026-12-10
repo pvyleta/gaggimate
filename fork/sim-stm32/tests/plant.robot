@@ -105,3 +105,6 @@ The Outputs Go Off When The Pings Stop
     Should Contain    ${summary}    heater 0 %
     Should Contain    ${summary}    pump 0 %
     Should Contain    ${summary}    valve 0 % open
+    # The module is told the same: the last PID output is not reported for a heater that is off.
+    ${report}=    Wait For Log Entry    j1 module: controller reports    timeout=6
+    Should Contain    ${report}    (heater 0 %)
