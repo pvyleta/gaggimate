@@ -18,7 +18,7 @@ machine (section 3).
 | Part | What it is and how it is switched or read | Established |
 |---|---|---|
 | Boiler and heater | The Classic's single boiler with its heating element. Switched through an external SSR on J9 SSR1: PA15 drives an NPN (Q12) that pulls the gate of a P-FET (Q11), which puts 5 V on the SSR's input (L-013). At full power the reading rose 1.48 C/s, after 9 s of dead time (T-27's autotune) | Board VERIFIED (schematic); heating rate BENCH |
-| Thermostats | Both removed in every Gaggiuino install. The brew thermostat's two wires are joined by a jumper and its threaded hole takes the thermocouple; the steam thermostat's two wires go to the SSR's AC side. Some kits put a resettable cutout in the steam thermostat's place; without one the place stays empty (`wiring-basics.md`, `3pln-stock-wiring-integration.md`). This machine has one; its rating and how it is wired are not recorded | The owner's statement (2026-12-10) |
+| Thermostats | Both removed in every Gaggiuino install. The brew thermostat's two wires are joined by a jumper and its threaded hole takes the thermocouple; the steam thermostat's two wires go to the SSR's AC side. Some kits put a resettable cutout in the steam thermostat's place; without one the place stays empty (`wiring-basics.md`, `3pln-stock-wiring-integration.md`). This machine has one, in series with the heater, rated 180 to 185 C | The owner's statement (2026-12-10) |
 | Boiler thermal fuse | On top of the boiler, kept by Gaggiuino: "crucial for safety". On the 2009 120 V Classic schematic the neutral passes through it, so it would cut the whole machine (`machine-specific-guide.md`). Fitted here and rated 180 C, the owner's reading of the part (L-T94-1) | Owner's reading; not seen by an agent |
 | Pump thermal fuse | The Classic also has one at the pump; Gaggiuino's installs keep it (`wiring-basics.md`) | UNVERIFIED here |
 | Thermocouple | K-type, ungrounded, M4 thread, screwed "barely finger-tight" with thermal paste into the brew thermostat's hole (parts list, `3pln-stock-wiring-integration.md`). On J4 to a MAX31855K read by software SPI on PA5, PB4 and PA6 (L-018). The low-voltage side floats so that the thermocouple can be read; it must not be joined to earth (`machine-specific-guide.md`) | Board VERIFIED; its place the owner's statement (2026-12-10); the probe type UNVERIFIED here |
@@ -36,8 +36,8 @@ machine (section 3).
 
 A stock Classic has two thermostats that switch the heater and a thermal fuse behind them. After the install the SSR
 and the firmware do the thermostats' job: one thermocouple feeds both the temperature control and the over-temperature
-cut-off. The stops that do not depend on any reading are the resettable cutout, if its rating is below the fuse's, and
-the thermal fuse. Everything that can keep a load
+cut-off. The stops that do not depend on any reading are the resettable cutout (in series with the heater, 180 to
+185 C) and the thermal fuse (180 C); at about the same temperature, either may open first. Everything that can keep a load
 switched on in hardware (a shorted SSR, triac or valve SSR) is beyond the firmware, as a welded thermostat was on the stock
 machine. The [hazard log](../safety/hazard-log.md) takes it from there.
 
@@ -48,7 +48,6 @@ It did not check that the boiler warms while the heater runs.
 
 ## 3. Not recorded
 
-- The resettable cutout's rating, and whether it is wired in series with the heater.
 - Whether the harness is the guide's stock-wiring integration or a custom one (which decides whether the power switch
   feeds the board).
 - Which SSR switches the heater.

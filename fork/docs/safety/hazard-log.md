@@ -28,13 +28,14 @@ a thermal fuse on the boiler behind them. Every Gaggiuino install removes both t
 solid-state relay (SSR) that the controller switches, and the thermal fuse stays (Gaggiuino's `wiring-basics.md`). This
 machine was installed that way, with a resettable cutout added in the steam thermostat's place (the owner, 2026-12-10).
 So the firmware does the thermostats' job, and one thermocouple feeds both the temperature control and its cut-off. The
-stops that do not depend on that reading are the resettable cutout, if its rating sits below the fuse's (not recorded),
-and the thermal fuse, as the fuse was behind the thermostats before the install.
+stops that do not depend on that reading are the resettable cutout, in series with the heater and rated 180 to 185 C,
+and the thermal fuse, rated 180 C (both the owner's statements). They sit at about the same temperature, so which opens
+first cannot be told: the cutout is a second stop, not one that opens early and spares the fuse.
 
 | Layer | What it stops | Independent of the firmware | Here |
 |---|---|---|---|
 | The machine's power switch | Everything: the board, the module, heater, pump and valve take their mains after it | Yes | DERIVED from Gaggiuino's stock wiring guide (the board's mains comes from the brew switch's feed); UNVERIFIED for this machine |
-| Resettable cutout in the steam thermostat's place | The heater, at its rating, if it is wired in series with the heater; reset by hand | Yes | Fitted, the owner's statement (2026-12-10); rating and wiring not recorded |
+| Resettable cutout in the steam thermostat's place | The heater, at 180 to 185 C; reset by hand | Yes | Fitted, in series with the heater, rated 180 to 185 C: the owner's statement (2026-12-10); not seen by an agent |
 | Boiler thermal fuse | The heater (on the 2009 120 V schematic it sits in the neutral, so the whole machine) at 180 C; one-shot | Yes | Fitted and rated 180 C, the owner's reading (L-T94-1); not seen by an agent |
 | Pump thermal fuse | A pump that overheats | Yes | Kept by Gaggiuino's installs (UNVERIFIED here) |
 | Over-pressure valve (OPV) | Pump pressure above about 11 bar, back to the tank | Yes | BENCH 2026-12-09: 10.4 to 11.4 bar against a shut steam knob ([gaggia-classic.md](../hardware/gaggia-classic.md)) |
@@ -83,7 +84,7 @@ and the thermal fuse, as the fuse was behind the thermostats before the install.
   - The task watchdog: a heater task silent for 2 s drives every output off and resets the chip (T-05).
   - The fail-safe on every fault, and the hardware watchdog for a hung processor (T-04, T-15, T-61).
   - Autotune stops above 125 C (`MAX_AUTOTUNE_TEMP`, upstream).
-  - The resettable cutout (rating not recorded) and the thermal fuse at 180 C.
+  - The resettable cutout (180 to 185 C) and the thermal fuse (180 C).
 - **Established.** VERIFIED in code. Host-tested: the cut-off's thresholds and window (`test_thermocouple_cutoff`,
   L-T83-1). Sim-tested: a boiler past 170 C and an open thermocouple each trip the stop, and it holds when the module
   resumes (`runaway.robot`); a stalled task and a fault turn every output off (`safety.robot`). BENCH: the outputs read
@@ -105,14 +106,15 @@ Was R-26 and R-T95-1.
   and reads low does not.
 - **Harm.** Medium: the PID holds the heater at full power, and the boiler heats until the cutout or the thermal fuse
   opens, roughly one to two minutes from brew temperature to the fuse (DERIVED: about 80 C at the 0.8 to 1.5 C/s measured at full power,
-  faults-and-watchdog.md section 15). Insulation near the boiler takes the heat. High if the fuse were missing or bridged.
+  faults-and-watchdog.md section 15). Insulation near the boiler takes the heat. High only if both the cutout and the fuse
+  failed.
 - **What stops it today.**
   - On `master`, nothing in the firmware. The heater-rise check (T-77: a heater at 90 % or more whose reading does not rise
     3 C in 30 s) is built and switched off (ADR 26). The 170 C and sensor-error cut-offs cannot see it.
   - On the machine's build `v1.10.0-g9840c09` the heater-rise check is still armed, with limits never tuned on the
     machine.
   - The module's standby timeout ends heating 15 minutes after the last use (900 s on this machine; 0 turns it off).
-  - The resettable cutout, if its rating is below 180 C, and the thermal fuse at 180 C.
+  - The resettable cutout (180 to 185 C) and the thermal fuse (180 C), whichever opens first.
   - A reading that freezes at a fault, drops to 0 C or below, or fails half its reads trips the sensor-error count
     (H-01): that covers an open or unplugged thermocouple, not a short or a loose one.
 - **Established.** DERIVED (faults-and-watchdog.md section 15). The shelved check: host-tested (32 cases,
@@ -128,7 +130,8 @@ Was R-26 and R-T95-1.
   (UNVERIFIED general knowledge); Gaggiuino's parts list names an SSR-40DA, and which SSR this machine has is not
   recorded.
 - **Can it happen here.** Yes.
-- **Harm.** Medium: the cutout opens (reset by hand), or the thermal fuse opens.
+- **Harm.** Medium: the cutout or the thermal fuse opens, whichever comes first at about 180 C. A cutout that opens
+  first is reset by hand; a fuse that opens has to be replaced.
 - **What stops it today.** Nothing the firmware drives can: the 170 C cut-off logs it, stops the pump and valve and shows
   "Temperature error", and the boiler goes on heating. The cutout, the thermal fuse and the power switch stop it. A stock Classic with
   a welded thermostat is the same.
