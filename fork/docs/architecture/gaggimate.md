@@ -267,7 +267,7 @@ install by tag and a check that the machine is idle. The module brings the Black
 
 ### 5.1 The fork's gate on Update (`GM_OTA_START_GATE`)
 
-The user-facing behaviour is in [releasing.md](../runbooks/releasing.md) section 2.2 (L-195). md section 2.2. How `GM_OTA_START_GATE`
+The user-facing behaviour is in [releasing.md](../runbooks/releasing.md) section 2.2 (L-195). This section says how `GM_OTA_START_GATE`
 works in the module (`display-headless-n16r8` and `display-sim` set it). `WebUIPlugin::handleOTAStart()` calls
 `startUpdate()` for a `req:ota-start` without a `tag`, on the AsyncTCP task that handles every WebSocket request.
 `startUpdate()` first reserves the update (`takeUpdate()`): it is refused if one is pending or running (`updating`,
