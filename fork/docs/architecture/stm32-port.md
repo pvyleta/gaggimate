@@ -256,7 +256,8 @@ After a reset the STM32's pins float until firmware sets them, and PA15 (heater)
 bootloader flashed, it drives the four outputs low as push-pull outputs within its first instructions after every reset
 ([firmware-update.md](firmware-update.md), R-07). In the application, `setup()` drives them off before anything else.
 With `controller-stm32-blackpill` flashed alone, the pins float through the C run-time and the core's start-up until
-`setup()`. No floating pin switches a load: PA15, PA8 and PC13 have 3.3 kohm pull-downs on the board, and PA1 (pump), which
+`setup()`. No floating pin switches a load, as far as the board shows (one open point: a BlackPill LED on PC13, see
+[the board](../hardware/gaggiuino-v3-board.md) section 4.3): PA15, PA8 and PC13 have 3.3 kohm pull-downs on the board, and PA1 (pump), which
 has none, sources no current while it floats, far less than the optotriac's LED needs (DERIVED; H-04 in the
 [hazard log](../safety/hazard-log.md#h-04-loads-switch-on-at-power-up-or-reset-before-the-firmware-runs)).
 

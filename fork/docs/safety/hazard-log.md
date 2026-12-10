@@ -44,8 +44,7 @@ first cannot be told: the cutout is a second stop, not one that opens early and 
 | Controller: link-loss stop | Every output off after 20 s without a message from the module | No | Upstream's code (L-107); H-07 |
 | Controller: fail-safe, task watchdog, hardware watchdog | Every output off on a fault, a stalled control task or a hung processor | No | The fork's (faults-and-watchdog.md); H-13 |
 | Controller: zero-cross watchdog | The pump's gate when the mains timing stops | No | The fork's (T-71); H-05 |
-| Module: standby timeout, process limits | Heating with nobody using the machine (15 minutes by default); a hot-water run (120 s), the steam pump (10 minutes), each phase of a shot (5 minutes; a profile with several phases can run longer,
-`BREW_SAFETY_DURATION_MS`) | No | Upstream's code; ADR 24 |
+| Module: standby timeout, process limits | Heating with nobody using the machine (15 minutes by default); a hot-water run (120 s), the steam pump (10 minutes), each phase of a shot (5 minutes; a profile with several phases can run longer, `BREW_SAFETY_DURATION_MS`) | No | Upstream's code; ADR 24 |
 
 ## Summary
 
@@ -148,7 +147,7 @@ Was R-07.
 - **Cause.** After a reset the processor's pins float until code sets them; PA15, the heater's, starts as JTDI with an
   internal pull-up.
 - **Can it happen here.** No. PA15, PA8 and PC13 have 3.3 kohm pull-downs on the board (L-032). Against PA15's internal
-  pull-up (30 to 50 kohm, STM32F411 datasheet) the pin sits at 0.3 V or less, below what the heater stage's NPN needs to
+  pull-up (30 to 50 kohm, STM32F411 datasheet) the pin sits at 0.33 V or less, below what the heater stage's NPN needs to
   conduct. PA1, the pump's, has no pull-down, but a floating input sources no current, and the optotriac's LED needs up
   to 15 mA to fire (MOC3021M datasheet). DERIVED.
 - **What stops it today.** The hardware above. On top, the bootloader drives all four outputs low as push-pull within its

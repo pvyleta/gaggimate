@@ -124,7 +124,7 @@ supply, PSU1 (an IRM-10-5), so the module is on whenever the board is and starts
 (DERIVED). Where the board's mains comes from: [modded-classic.md](modded-classic.md).
 
 The module is flashed over USB only with the machine unplugged at the wall, and its USB-C comes out before mains goes back
-on (AGENTS.md, Commands; [mains-test-rules.md](../safety/mains-test-rules.md)). J1 may stay connected while the machine is
+on ([releasing.md](../runbooks/releasing.md)). J1 may stay connected while the machine is
 unplugged: the owner keeps it connected, and the module has been flashed that way on the machine with no harm (BENCH,
 L-167, L-171). Many development boards join their USB 5 V to their 5 V pin; whether this one does, and so feeds the
 Gaggiuino board's 5 V rail from the PC through J1, is not recorded (UNVERIFIED).

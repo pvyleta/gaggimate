@@ -83,7 +83,7 @@ On the BlackPill, J1 is USART2, `Serial2` in the controller (`-DENABLE_HWSERIAL2
 claims it (`GaggiMateController::setup()`).
 
 For flashing, the owner keeps J1 connected with the machine unplugged at the wall; the module's USB-C cable comes off
-before mains goes back on (AGENTS.md, Commands).
+before mains goes back on ([releasing.md](../runbooks/releasing.md)).
 
 ### 2.3 Connectors the fork does not use
 
@@ -168,10 +168,11 @@ with an internal pull-up. The board holds the loads off through that time:
 
 - PA15 (heater), PA8 (SSR2) and PC13 (valve) have 3.3 kohm pull-downs (R6, R7, R9), and the P-FET gates on the J9
   outputs are pulled up to 5 V, which keeps them off (L-032; nets `PA15`, `PA8`, `PC13`).
-- Against PA15's internal pull-up (30 to 50 kohm, STM32F411 datasheet) the pull-down holds the pin at 0.3 V or less,
+- Against PA15's internal pull-up (30 to 50 kohm, STM32F411 datasheet) the pull-down holds the pin at 0.33 V or less,
   below what the heater stage's NPN needs to conduct (DERIVED, hazard log H-04).
 - PA1 (pump) has no pull-down (L-032; net `PA1`). A floating input sources no current, and the MOC3021M's LED needs up to
   15 mA to fire the optotriac (MOC3021M datasheet), so the pump stays off as well (DERIVED, hazard log H-04).
+- The reasoning for PC13 assumes no LED on the BlackPill's PC13: a WeAct board's LED there runs from 3V3 through a resistor and, while the pin floats, pulls it up against the pull-down; whether the owner's board has one is open (UNVERIFIED, section 3.1). With the bootloader the pins float for microseconds only.
 
 The firmware drives the four outputs off on top of that. The bootloader drives them low as push-pull outputs within its
 first 34 instructions after every reset
