@@ -1,4 +1,4 @@
-// The two steps of the display link's set-up that Arduino-ESP32 and STM32duino do differently. They live here, not
+// The two steps of the display link's set-up that Arduino-ESP32 and STM32duino do differently. They are here, not as
 // stand-ins in the STM32 shim, because GaggiMateServer calls them as members of the port, which a shim cannot add to.
 #ifndef GM_UART_PORT_H
 #define GM_UART_PORT_H
