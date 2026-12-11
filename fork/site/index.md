@@ -1,11 +1,12 @@
 ---
-title: Install GaggiMate on Gaggiuino hardware
+title: Install MateUino, GaggiMate firmware for Gaggiuino hardware
 ---
 
-# Install GaggiMate on Gaggiuino hardware
+# Install MateUino: GaggiMate firmware for Gaggiuino hardware
 
-This guide puts [GaggiMate](https://github.com/jniebuhr/gaggimate) on a machine that runs Gaggiuino on the **Gaggiuino
-PCB v3**, using the fork [pvyleta/gaggimate](https://github.com/pvyleta/gaggimate). It is a pure software swap: no wire,
+**MateUino** is [GaggiMate](https://github.com/jniebuhr/gaggimate) firmware for Gaggiuino hardware, from the fork
+[pvyleta/gaggimate](https://github.com/pvyleta/gaggimate). This guide puts it on a machine that runs Gaggiuino on the
+**Gaggiuino PCB v3**. It is a pure software swap: no wire,
 cable, sensor or board changes. You flash the BlackPill once over an ST-Link, flash an ESP32-S3 module once over USB, and
 from then on both boards update together over Wi-Fi.
 
@@ -27,7 +28,7 @@ What does not work, or is untested:
 
 | | |
 |---|---|
-| The GaggiMate phone app from the store | Basic functions work, but it does not show the fork's additions (such as the kitchen-scale calibration). For Android, the fork's own app, `gaggimate-gaggifree.apk` on the [releases page](https://github.com/pvyleta/gaggimate/releases), has them and installs beside the store app |
+| The GaggiMate phone app from the store | Basic functions work, but it does not show the fork's additions (such as the kitchen-scale calibration). An Android app of the fork's own, which shows them and installs beside the store app, will come with a future release (as an APK on the [releases page](https://github.com/pvyleta/gaggimate/releases); not yet tried on a phone) |
 | SD card | Not used: profiles and shots are kept in the module's own flash |
 | A load-cell scale on J8 | Not supported |
 | Bluetooth scales | Untested |

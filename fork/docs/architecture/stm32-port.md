@@ -324,32 +324,33 @@ consequences are in [faults-and-watchdog.md, "The task watchdog"](faults-and-wat
 The cut-offs are upstream's `Max31855Thermocouple::loop()`, which the thermocouple task runs every 250 ms. Its error
 callback on the controller is `thermalRunawayShutdown()`, which stops heater, pump, valve and SSR2 and latches error 4
 (`ERROR_CODE_RUNAWAY`). The code calls both cut-offs "thermal runaway"; neither sees a sensor that still reads only part
-of the heat. A host test compiles the unchanged `.cpp` with `GM_PLATFORM_STM32` against a scripted MAX31855
-(`test/fork/test_thermocouple_cutoff`; VERIFIED, host test, T-83, L-T83-1) and pins this behaviour:
+of the heat. Their limits are defined in
+[faults-and-watchdog.md section 1](faults-and-watchdog.md#1-the-stops-at-a-glance). A host test compiles the
+unchanged `.cpp` with `GM_PLATFORM_STM32` against a scripted MAX31855 (`test/fork/test_thermocouple_cutoff`; VERIFIED,
+host test, T-83, L-T83-1) and pins this behaviour:
 
-- **Read errors.** A read that fails, or a valid read of 0 C or below, counts as failed. The callback runs on the pass
-  after the 10th failed read among the last 20 (`MAX31855_ERROR_WINDOW`, `MAX31855_MAX_ERRORS`), not after 9. A failure
-  leaves the window 20 reads later.
-- **Over-temperature.** A filtered temperature above 170 C (`MAX_SAFE_TEMP` in `TemperatureSensor.h`) trips on the next
-  pass; a steady 170 C does not. One raw sample of 200 C after 160 C is filtered to 168 C and does not trip; a second
-  one does.
+- **Read errors.** The callback runs on the pass after the failed read that reaches `MAX31855_MAX_ERRORS` within the
+  window of `MAX31855_ERROR_WINDOW` reads, not one failed read earlier. A failure leaves the window that many reads
+  later.
+- **Over-temperature.** A filtered temperature above `MAX_SAFE_TEMP` trips on the next pass; a steady reading at the
+  limit does not. One raw sample of 200 C after 160 C is filtered to 168 C and does not trip; a second one does.
 - **Latching.** The trip holds: every later pass calls the callback again and reads nothing, so only a restart clears
   it. The tripping pass reads nothing either, so the stop comes up to 250 ms after the reading that caused it. After a
   trip on read errors `read()` is 0; after a trip on temperature it keeps the high value, because the error state checks
   only the count and a reading of 0 C or below. The heater's stop therefore rests on the callback and its latch alone.
 
 Deliberate mutations of the limits, of the window's eviction and of the 0 C test each fail the suite. The BlackPill
-sim's `runaway.robot` tests the same stop end to end (an open thermocouple, a boiler past 170 C). Not proven: the
+sim's `runaway.robot` tests the same stop end to end (an open thermocouple, a boiler past the limit). Not proven: the
 MAX31855's own fault bits on this board, and the stop on mains.
 
 ### 4.5 The other protective stops
 
-- **Link loss.** Upstream's `GaggiMateController::loop()` calls `handlePingTimeout()` once
-  `(now - lastPingTime) / 1000 > 20` in whole seconds (`PING_TIMEOUT_SECONDS`), so 21 to 21.25 s after the last ping
-  from the module, on the loop task's 250 ms passes (DERIVED, code). It runs `stopOutputs()`: the heater stops (setpoint
-  0), pump power 0, valve closed, SSR2 off; and error 5 (`ERROR_CODE_TIMEOUT`), unless a thermal fault is already
-  latched. On the bench, with the module held in reset, the heater pin went low 19.9 s after the hold began (BENCH,
-  2026-12-06, L-157).
+- **Link loss.** Upstream's `GaggiMateController::loop()` calls `handlePingTimeout()` once more than
+  `PING_TIMEOUT_SECONDS` whole seconds have passed since the last ping from the module, at the loop task's next pass
+  (limit and timing: [faults-and-watchdog.md section 1](faults-and-watchdog.md#1-the-stops-at-a-glance)). It runs
+  `stopOutputs()`: the heater stops (setpoint 0), pump power 0, valve closed, SSR2 off; and error 5
+  (`ERROR_CODE_TIMEOUT`), unless a thermal fault is already latched. On the bench, with the module held in reset, the
+  heater pin went low 19.9 s after the hold began (BENCH, 2026-12-06, L-157).
 - **Stale pressure** (T-72, every STM32 build). A pressure reading with no sample for 100 ms is stale: the controller
   reports 0 bar, and a pump with a pressure or flow target is held off without updating the pressure controller; power
   commands run on. Stale for over 1 s while the pump regulates on pressure: every output stops and error 66
@@ -358,9 +359,10 @@ MAX31855's own fault bits on this board, and the stop on mains.
   host test `test_pressure_guard`, BlackPill sim `pressure.robot`. The I2C recovery that goes with it is in section 6.2.
 - **The pump gate's zero-cross watchdog** (T-71, every STM32 build). PSM switches the triac's gate low only at the next
   zero-cross edge, which may never come. So each edge restarts a watchdog, and the FreeRTOS tick hook drives PA1 low
-  through its GPIO register once an edge has been seen and none came for 25 ms. The fault latches until a restart and
-  reaches the module as error 64 (`ERROR_CODE_ZERO_CROSS`) through `zeroCrossShutdown()` on the loop task. `DimmedPump`
-  also cuts the gate at once on `setPower(0)`. Detail in [faults-and-watchdog.md](faults-and-watchdog.md).
+  through its GPIO register once an edge has been seen and none came for `EDGE_TIMEOUT_MS` (the limit:
+  [faults-and-watchdog.md section 1](faults-and-watchdog.md#1-the-stops-at-a-glance)). The fault latches until a
+  restart and reaches the module as error 64 (`ERROR_CODE_ZERO_CROSS`) through `zeroCrossShutdown()` on the loop task.
+  `DimmedPump` also cuts the gate at once on `setPower(0)`. Detail in [faults-and-watchdog.md](faults-and-watchdog.md).
 - **The heater-rise check is built but off** (T-77; shelved by the owner on 2026-12-09,
   [ADR 26](../adr/0026-the-heater-rise-check-is-off.md)). With `GM_HEATER_RISE_TRIP` it would stop a heater that runs at
   90 % or more, with no water drawn, while the boiler's reading below 95 C does not rise 3 C within 30 s. No env sets

@@ -17,5 +17,5 @@ GitHub.
 
 The ST-Link flasher: `stlink/blackpill-flash.js` does the STM32F411's checks, erase, write and read-back over the ST-Link
 transport of webstlink (`stlink/webstlink/`, MIT), and `stlink/flasher.js` is the page's side. `node --test
-"fork/site/stlink/test/*.test.js"` runs it against a simulated ST-Link and chip (CI's `doc-refs` job runs it too); only a real
-BlackPill shows that it works on hardware.
+"fork/site/stlink/test/*.test.js"` runs it against a simulated ST-Link and chip (CI's `doc-refs` job runs it too); only a
+real BlackPill shows that it works on hardware.

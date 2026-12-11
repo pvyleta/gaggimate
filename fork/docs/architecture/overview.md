@@ -81,13 +81,14 @@ starts it; it also installs the updates that arrive over J1 ([firmware-update.md
 overwrites both.
 
 The controller's safety stops run on the BlackPill and do not depend on the module
-([faults-and-watchdog.md](faults-and-watchdog.md), [hazard log](../safety/hazard-log.md)):
+([faults-and-watchdog.md](faults-and-watchdog.md), [hazard log](../safety/hazard-log.md)). Their limits are defined in
+[faults-and-watchdog.md section 1](faults-and-watchdog.md#1-the-stops-at-a-glance).
 
 - The boiler temperature cut-offs, which the code calls "thermal runaway" (`thermalRunawayShutdown()`): a reading above
-  170 C (`MAX_SAFE_TEMP`) or a thermocouple that fails half of its last 20 reads (`Max31855Thermocouple`) stops the heater
-  and the pump; until the thermocouple's first valid read, the heater stays off (`isErrorState()`). None of them sees a sensor that still
-  reads part of the heat.
-- The link-loss stop: no ping from the module for more than 20 s (`PING_TIMEOUT_SECONDS`) turns the heater and pump off.
+  `MAX_SAFE_TEMP` or a thermocouple that fails too many of its recent reads (`Max31855Thermocouple`) stops the heater
+  and the pump; until the thermocouple's first valid read, the heater stays off (`isErrorState()`). None of them sees a
+  sensor that still reads part of the heat.
+- The link-loss stop: no ping from the module for longer than `PING_TIMEOUT_SECONDS` turns the heater and pump off.
 - The pump gate's zero-cross watchdog (T-71, `gm_zero_cross`): the triac gate goes low when the mains zero-cross edges stop.
 - The task watchdog (`gm_task_watchdog`) and the fail-safe stop (`gm_failsafe_stop()`): a control task that stops running
   drives every output off and the chip resets. The fault traps and the CPU's fault handlers end in the same stop.

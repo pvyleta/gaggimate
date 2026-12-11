@@ -35,11 +35,12 @@ The controller acts on what the display sends, and stops on its own in the cases
 off, sets the pump's power to 0, closes the valve and switches the alt relay off (`stopOutputs()`, or the same steps in
 `thermalRunawayShutdown()`).
 
-- **Over-temperature and failed reads.** `Max31855Thermocouple::loop()` runs every 250 ms and calls
-  `GaggiMateController::thermalRunawayShutdown()` when the filtered boiler reading is above 170 C (`MAX_SAFE_TEMP` in
-  `peripherals/TemperatureSensor.h`), or when 10 of the last 20 reads failed (`MAX31855_ERROR_WINDOW` = 20,
-  `MAX31855_MAX_ERROR_RATE` = 0.5). A read fails when the chip reports an error or gives 0 C or below. The heater calls
-  the same function when its sensor fails during a PID autotune, or when an autotune passes 125 C (`MAX_AUTOTUNE_TEMP`).
+- **Over-temperature and failed reads.** `Max31855Thermocouple::loop()` runs every `MAX31855_UPDATE_INTERVAL` and
+  calls `GaggiMateController::thermalRunawayShutdown()` when the filtered boiler reading is above `MAX_SAFE_TEMP`, or
+  when too many of the last `MAX31855_ERROR_WINDOW` reads failed (`MAX31855_MAX_ERRORS`). A read fails when the chip
+  reports an error or gives 0 C or below. The heater calls the same function when its sensor fails during a PID
+  autotune, or when an autotune passes `MAX_AUTOTUNE_TEMP`. The values and the files that hold them are in
+  [faults-and-watchdog.md section 1](faults-and-watchdog.md#1-the-stops-at-a-glance).
   The shutdown latches `ERROR_CODE_RUNAWAY` and reports it to the display; from then on the controller ignores every
   control command until it restarts. Apart from the latch, `Heater::loop()` keeps the heater off while the sensor is in
   its error state: before the first valid read, and once the error count reaches its limit.
@@ -47,8 +48,8 @@ off, sets the pump's power to 0, closes the valve and switches the alt relay off
   the heater runs, so a thermocouple that still reads but no longer sees all of the heat is not caught. The fork built
   a heater-rise check for the BlackPill (T-77, L-198); it is switched off and shelved
   ([ADR 26](../adr/0026-the-heater-rise-check-is-off.md)).
-- **Link loss.** After 20 s without a ping or a control message from the display, the controller stops every output
-  (section 2.4).
+- **Link loss.** After `PING_TIMEOUT_SECONDS` without a ping or a control message from the display, the controller
+  stops every output (section 2.4).
 - **Controller update.** When an update over the UART starts, `onUpdateStart` calls `stopOutputs()`, and control
   commands are ignored while it runs (`isUartUpdating()`).
 
