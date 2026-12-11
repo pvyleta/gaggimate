@@ -60,3 +60,5 @@ A record is one `###` entry on the page of the day it was made.
 - [dead-ends](dead-ends.md): what was thought or tried and turned out wrong or was given up, by topic.
 - [handover-2026-12-09](handover-2026-12-09.md): an archived snapshot of the former HANDOVER.md, kept as written.
 - [plan-2026-12](plan-2026-12.md): an archived snapshot of the former PLAN.md, kept as written.
+- [st-link-sitting-2026-12-11](st-link-sitting-2026-12-11.md): the bench sheet of the ST-Link sitting of
+  [#219](https://github.com/pvyleta/gaggimate/issues/219), archived as it was run.
