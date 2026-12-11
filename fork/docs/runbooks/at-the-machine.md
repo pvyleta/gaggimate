@@ -86,7 +86,8 @@ come to this:
 
 A new controller normally reaches the BlackPill through the module. The ST-Link is for the bootloader, for recovery, and
 for checks that only SWD reaches ([#219](https://github.com/pvyleta/gaggimate/issues/219) collects the next such
-sitting). It is used only when the owner asks (AGENTS.md hard rule 5).
+sitting, and [st-link-sitting.md](st-link-sitting.md) is its bench sheet). It is used only when the owner asks (AGENTS.md
+hard rule 5).
 
 ### 4.1 Connect
 
