@@ -8,6 +8,7 @@ import {
   CALIBRATION_PRESSURES,
   holdPhaseName,
   parseGrams,
+  runRatio,
 } from '../../../utils/manualPumpCalibration.js';
 import { PrimaryButton, SecondaryButton } from '../Buttons.jsx';
 import LogPanel from '../LogPanel.jsx';
@@ -130,6 +131,8 @@ function RunStep({ c }) {
   const canNext = isSetup ? !c.running : !c.running && measured && gramsValid;
   const holdTime = measured?.holdTime.toFixed(1);
   const holdPressure = measured?.holdPressure.toFixed(2);
+  const estimated = measured?.pumped.toFixed(0);
+  const ratio = measured ? runRatio(parseGrams(gramsText), measured.pumped) : Number.NaN;
 
   return (
     <>
@@ -154,18 +157,25 @@ function RunStep({ c }) {
       {measured && !c.running && (
         <div className='bg-base-200 space-y-2 rounded-md p-3 text-sm'>
           <div className='font-mono text-xs'>{t`Hold: ${holdTime} s at ${holdPressure} bar`}</div>
-          <label className='flex items-center gap-3'>
-            <span>
-              <Trans>Weight in the jug (g)</Trans>
-            </span>
-            <input
-              type='text'
-              inputMode='decimal'
-              className='input input-bordered input-sm w-28'
-              value={gramsText}
-              onInput={e => c.setGrams(c.step, e.target.value)}
-            />
-          </label>
+          <div className='flex flex-wrap items-center gap-x-6 gap-y-2'>
+            <div>
+              <Trans>Machine estimate</Trans>{' '}
+              <span className='font-mono font-semibold'>{estimated} ml</span>
+            </div>
+            <label className='flex items-center gap-3'>
+              <span>
+                <Trans>Weight in the jug (g)</Trans>
+              </span>
+              <input
+                type='text'
+                inputMode='decimal'
+                className='input input-bordered input-sm w-28'
+                value={gramsText}
+                onInput={e => c.setGrams(c.step, e.target.value)}
+              />
+            </label>
+          </div>
+          {Number.isFinite(ratio) && <RatioLine ratio={ratio} />}
         </div>
       )}
       {isSetup && c.setupDone && !c.running && (
@@ -194,6 +204,36 @@ function RunStep({ c }) {
         )}
       </div>
     </>
+  );
+}
+
+// One run of the pair: what the scale read, what the machine estimated, and their ratio.
+function RunRow({ c, step }) {
+  const { t } = useLingui();
+  const run = c.run[step];
+  const grams = parseGrams(c.grams[step]);
+  if (!run || Number.isNaN(grams)) return null;
+  const seconds = HOLD_SECONDS[step];
+  const value = `${grams.toFixed(0)} g / ${run.pumped.toFixed(0)} ml = ${runRatio(grams, run.pumped).toFixed(2)}`;
+  return <Row label={t`${seconds} s run: scale / estimate`} value={value} />;
+}
+
+// How far the machine's estimate is from the scale for one run, in words: 1 g of water is 1 ml.
+function RatioLine({ ratio }) {
+  const { t } = useLingui();
+  const value = ratio.toFixed(2);
+  const percent = Math.round(Math.abs(1 / ratio - 1) * 100);
+  let verdict = t`The estimate matches the scale.`;
+  if (percent >= 1) {
+    verdict =
+      ratio < 1
+        ? t`The machine estimated ${percent} % more than the scale.`
+        : t`The machine estimated ${percent} % less than the scale.`;
+  }
+  return (
+    <div className='text-xs'>
+      <span className='font-mono'>{t`Scale ÷ estimate: ${value}`}</span> · {verdict}
+    </div>
   );
 }
 
@@ -235,6 +275,9 @@ function PressureResult({ c }) {
       {r && (
         <div className='bg-base-200 rounded-md p-3'>
           <div className='space-y-1 font-mono text-xs'>
+            {[STEP.SHORT, STEP.LONG].map(step => (
+              <RunRow key={step} c={c} step={step} />
+            ))}
             <Row
               label={t`weighed (${LONG_S} s − ${SHORT_S} s run)`}
               value={`${r.grams.toFixed(1)} g`}

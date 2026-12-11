@@ -132,6 +132,10 @@ msgstr "{scaleName} 已断开"
 msgid "{seconds} s run"
 msgstr "{seconds} 秒测试"
 
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "{seconds} s run: scale / estimate"
+msgstr "{seconds} 秒运行：秤 / 估算"
+
 #: src/pages/Settings/PatchNotes.jsx
 msgid "{total, plural, one {# commit} other {# commits}}"
 msgstr "{total, plural, other {# 个提交}}"
@@ -2884,6 +2888,10 @@ msgstr "需要配置咖啡机"
 msgid "Machine error"
 msgstr "咖啡机错误"
 
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "Machine estimate"
+msgstr "机器估算"
+
 #: src/app/notifications.js
 msgid "Machine events"
 msgstr "咖啡机事件"
@@ -4732,6 +4740,10 @@ msgstr "保存中..."
 msgid "Scale"
 msgstr "秤"
 
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "Scale ÷ estimate: {value}"
+msgstr "秤 ÷ 估算：{value}"
+
 #: src/utils/warnings.js
 msgid "Scale battery low"
 msgstr "秤电量低"
@@ -5983,6 +5995,10 @@ msgstr "控制器报告了错误。"
 msgid "The current coefficients \"{raw}\" are a polynomial model. This tool only adjusts the two-value form: flow at 1 bar, flow at 9 bar."
 msgstr "当前系数 \"{raw}\" 是多项式模型。本工具只能调整两值形式：1 bar 流量、9 bar 流量。"
 
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "The estimate matches the scale."
+msgstr "估算与秤一致。"
+
 #: src/components/PumpFlowCalibration/manual/useManualCalibration.js
 msgid "The factor at {pressure} bar is {factor}, outside the plausible range of 0.5 to 2. Check the weights, and that the steam valve was not moved between the runs."
 msgstr "{pressure} bar 的系数为 {factor}，超出合理范围 0.5 到 2。请检查重量，并确认两次测试之间没有动过蒸汽阀。"
@@ -6018,6 +6034,14 @@ msgstr "保持期间平均压力为 {holdPressure} bar，而不是 {pressure} ba
 #: src/components/PumpFlowCalibration/manual/useManualCalibration.js
 msgid "The hold lasted {holdTime} s of {holdSeconds} s. Was the run stopped early?"
 msgstr "保持时间为 {holdTime} 秒（应为 {holdSeconds} 秒）。测试是否被提前停止？"
+
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "The machine estimated {percent} % less than the scale."
+msgstr "机器估算比秤少 {percent} %。"
+
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "The machine estimated {percent} % more than the scale."
+msgstr "机器估算比秤多 {percent} %。"
 
 #: src/app/appSettings.js
 msgid "The machine has been in steam mode for 5 minutes."

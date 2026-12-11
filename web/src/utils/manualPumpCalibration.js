@@ -142,6 +142,14 @@ export function parseGrams(text) {
     : Number.NaN;
 }
 
+// One run's weighed water over the pump model's estimate for it (1 g of water is 1 ml), or NaN without both. Shown per
+// run so the owner sees how far the estimate is off; the saved factor still comes from the difference of two runs.
+export function runRatio(grams, pumped) {
+  return Number.isFinite(grams) && grams > 0 && Number.isFinite(pumped) && pumped > 0
+    ? grams / pumped
+    : Number.NaN;
+}
+
 // The factor for one pressure from its short and long run, each { grams, pumped, holdTime }.
 export function computeFactor(pressure, short, long) {
   const grams = long.grams - short.grams;
