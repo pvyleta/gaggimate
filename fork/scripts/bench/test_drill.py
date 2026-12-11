@@ -28,7 +28,8 @@ class FakeClassic:
         self.active = False
         self.portafilter = None  # None or "blind"
         self.knob = False
-        self.draw_until = 0.0
+        self.steam_valve = False
+        self.coast_until = 0.0  # the boiler still rises this long after the knob opens, as on the machine
         self.error = 0
         self.ticks = 0
         self.shot_started = None
@@ -71,7 +72,9 @@ class FakeClassic:
         elif action == "knob_close":
             self.knob = False
         elif action == "steam_open":
-            self.draw_until = self.t + 5
+            self.steam_valve = True
+        elif action == "steam_close":
+            self.steam_valve = False
         elif action == "web_brew":
             self.mode = "brew"
         return None
@@ -96,7 +99,9 @@ class FakeClassic:
         else:
             self.heater = 20.0 if self.mode != "standby" else 0.0
             self.temp -= 0.05 * dt
-        if self.draw_until > self.t:
+        if self.steam_valve and self.t < self.coast_until:
+            self.temp += 1.0 * dt
+        elif self.steam_valve:
             self.temp -= 4.0 * dt
         if self.active:
             self.pump = 100.0
@@ -198,8 +203,8 @@ class WholeDrillTests(unittest.TestCase):
                      "pressure builds against the blind basket", "the brew rocker off stops the shot",
                      "the readings see the water leave (pressure falls or flow rises)",
                      "the steam rocker selects Steam", "reaches steam temperature",
-                     "the boiler reading sees the steam draw", "the steam rocker off goes back to Brew",
-                     "back near brew temperature", "controller log clean", "shot graphs"):
+                     "the boiler reading sees the steam draw", "the heater brings the boiler back up",
+                     "the steam rocker off goes back to Brew", "controller log clean", "shot graphs"):
             self.assertIn(name, passed, out)
         self.assertEqual(m.mode, "brew")
         self.assertFalse(m.active)
@@ -251,18 +256,31 @@ class WholeDrillTests(unittest.TestCase):
         self.assertIn(("wake", "skipped by the owner"), verdicts(d, drill.INFO), out)
         self.assertIn(("heat", "not in Brew, cannot heat for a shot"), verdicts(d, drill.FAIL), out)
 
-    def test_enter_confirms_a_step_the_readings_cannot_see(self):
+    def test_the_draw_counts_from_the_peak_and_says_when_to_close(self):
+        m = FakeClassic(mode="steam", temp=150)
+        m.coast_until = 4.0  # still rising for 4 s after the knob opens
+        d, out = run(m, [s for s in drill.STEPS if s.name == "draw"])
+        self.assertIn(("draw", "the boiler reading sees the steam draw"), verdicts(d, drill.PASS), out)
+        self.assertIn(("draw", "the heater brings the boiler back up"), verdicts(d, drill.PASS), out)
+        self.assertIn("Close the STEAM knob now.", out)
+        self.assertFalse(m.steam_valve)
+        self.assertLess(m.t, 30, out)  # the knob was closed about 0.5 s after the 2 C drop, not after a fixed time
+
+    def test_a_draw_the_reading_does_not_see_times_out_and_still_says_close(self):
         m = FakeClassic(mode="steam", temp=150)
         original = m.hands
-
-        def no_draw(action):
-            return None if action == "steam_open" else original(action)
-
-        m.hands = no_draw
-        m.keys = [(3.0, "enter")]
+        m.hands = lambda action: None if action == "steam_open" else original(action)
         d, out = run(m, [s for s in drill.STEPS if s.name == "draw"])
         self.assertIn(("draw", "the boiler reading sees the steam draw"), verdicts(d, drill.WARN), out)
-        self.assertIn("you confirmed it", out)
+        self.assertIn("Close the STEAM knob now.", out)
+        self.assertNotIn("Enter", out)
+
+    def test_nothing_pumps_water_after_steam(self):
+        m = FakeClassic()
+        d, out = run(m)
+        after = out[out.index("== steam:"):]
+        self.assertNotIn("Flip the BREW rocker ON", after, out)
+        self.assertEqual(m.mode, "brew")
 
     def test_a_fault_line_logged_during_the_drill_is_found(self):
         m = FakeClassic(mode="brew", temp=93)

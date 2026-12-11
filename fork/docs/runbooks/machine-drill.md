@@ -22,11 +22,12 @@ python fork\scripts\bench\drill.py
 ```
 
 Then do what each yellow `>>>` line says. The live line at the bottom shows the readings; green PASS, yellow WARN and
-red FAIL lines come as each check ends, and any warning or error line in the controller's log shows at once.
+red FAIL lines come as each check ends, and any warning or error line in the controller's log shows at once. Nothing
+needs Enter: each step ends when the readings show it, or on its time-out, and where a knob has to close again the drill
+says when.
 
 | Key | |
 |---|---|
-| Enter | Done: for a step the readings may not see (opening the steam knob) |
 | s | Skip this step |
 | q | Stop the steps and go to the final checks |
 
@@ -38,12 +39,18 @@ red FAIL lines come as each check ends, and any warning or error line in the con
 |---|---|---|
 | wake | From Standby: brew rocker ON, then OFF | Brew mode, and no shot started |
 | heat | Nothing; put the blind basket in the portafilter | Reaches brew temperature, the heater drove it |
-| blind | Portafilter with the blind basket in; brew rocker ON, then OFF when told | The shot starts, about 8.5 bar, under 12.5 bar, the shot and pump stop with the rocker, the pressure is released |
+| blind | Portafilter with the blind basket in; brew rocker ON, then OFF when told | The shot starts, about 8.5 bar, under 12.5 bar, the shot and pump stop with the rocker |
 | bleed | Wand over the drip tray; brew rocker ON; when told, open the steam knob a quarter turn, then close it; rocker OFF | The pressure falls or the flow rises with the knob open, and comes back when it closes |
 | steam | Steam rocker ON, knob shut | Steam mode and target, reaches steam temperature, no big overshoot, stays under 165 C |
-| draw | Wand over the drip tray: knob open about 5 s, then shut | The boiler reading drops, the heater recovers |
+| draw | Wand over the drip tray: knob open, shut when told | The boiler reading drops 2 C from its highest point, the heater brings it back up |
 | steam-off | Steam rocker OFF | Brew mode and the brew target again |
-| cool | Portafilter out; brew rocker ON, OFF when told | Flushes until the boiler is back near brew temperature; free flow under 5 bar |
+
+The drill ends with steam. Nothing pumps water after it: through a boiler at steam temperature the water flashes to
+steam at the group. The boiler cools to brew temperature by itself in Brew; no shot until it has.
+
+After a blind shot the pressure reading can stay near 11.5 bar: the sensor reads the line into the boiler, which the
+three-way valve does not vent, and the sealed boiler keeps heating (BENCH 2026-12-11; where the sensor is mounted is
+DERIVED from that, [modded-classic.md](../hardware/modded-classic.md)). The drill records it as INFO, not a check.
 
 Through every step: no error code, no reading near the 170 C cut-off, no change of the controller link, no pressure
 stuck at one value while the pump runs, and no 0 bar in the middle of a shot.
@@ -79,8 +86,9 @@ code, a fault in the log, a rocker the machine did not follow, or a temperature 
 A step is a function that takes the drill, added to `STEPS` in `drill.py`:
 
 - `d.act(action, text)` tells the owner what to do (`action` is a short name, used by the tests' model of the machine);
-- `d.wait(what, until, timeout, confirm=False, unless=None)` reads until `until(status)` holds, and returns `"met"`,
-  `"confirmed"` (Enter), `"ended"` or `"timeout"`; `d.pause(seconds)` keeps reading;
+- `d.wait(what, until, timeout, unless=None)` reads until `until(status)` holds, and returns `"met"`, `"ended"` or
+  `"timeout"`; `d.pause(seconds)` keeps reading. A step never asks for Enter: it waits on the readings, and tells the
+  owner when to undo what they did (close the knob, flip the rocker back);
 - `d.check(WARN or FAIL, name, ok, detail)` records a verdict; `d.window(since)` gives the statuses read since then.
 
 Then give `FakeClassic` in `test_drill.py` what the step needs and run
