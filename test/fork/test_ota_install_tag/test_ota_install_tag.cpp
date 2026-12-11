@@ -14,8 +14,8 @@ void tearDown() {}
 void test_the_two_shapes_the_release_script_makes_are_installable() {
     TEST_ASSERT_TRUE(isInstallableTag("v1.10.0-g1a2b3c4"));
     TEST_ASSERT_TRUE(isInstallableTag("v1.10.0-gabcdef0"));
-    TEST_ASSERT_TRUE(isInstallableTag("v1.10.0-gaggifree1"));
-    TEST_ASSERT_TRUE(isInstallableTag("v12.0.3-gaggifree10"));
+    TEST_ASSERT_TRUE(isInstallableTag("v1.10.0-mateuino1"));
+    TEST_ASSERT_TRUE(isInstallableTag("v12.0.3-mateuino10"));
 }
 
 void test_nothing_else_reaches_the_download_url() {
@@ -29,16 +29,18 @@ void test_nothing_else_reaches_the_download_url() {
         "v1.10.0-g1a2b3c",   // six digits
         "v1.10.0-g1a2b3c4d", // eight
         "v1.10.0-g1A2B3C4",  // upper case
-        "v1.10.0-gaggifree", // no build number
-        "v1.10.0-gaggifree0",
-        "v1.10.0-gaggifree1-3-g1a2b3c4", // an untagged build after a release: no release has that name
+        "v1.10.0-mateuino",  // no build number
+        "v1.10.0-mateuino0",
+        "v1.10.0-gaggifree4",           // the retired name of the first four releases (ADR 40)
+        "v1.10.0-MateUino1",            // the tag is lower case
+        "v1.10.0-mateuino1-3-g1a2b3c4", // an untagged build after a release: no release has that name
         "v1.10.0-g1a2b3c4-dirty",
         "v1.10.0-g1a2b3c4/",
         "v1.10.0-g1a2b3c4?x=1",
         "v1.10.0-g1a2b3c4 ",
         "v1.10.0-../../../other/repo",
         "../v1.10.0-g1a2b3c4",
-        "v1.10.0-gaggifree1111111111111111111", // longer than any real tag
+        "v1.10.0-mateuino1111111111111111111", // longer than any real tag
     };
     for (const char *tag : refused)
         TEST_ASSERT_FALSE_MESSAGE(isInstallableTag(tag), tag);
@@ -47,8 +49,8 @@ void test_nothing_else_reaches_the_download_url() {
 
 void test_a_test_build_is_always_offered_the_latest_release() {
     // Whatever upstream's comparison says: it orders a commit hash by its text.
-    TEST_ASSERT_TRUE(offered("g1a2b3c4", "gaggifree1", false));
-    TEST_ASSERT_TRUE(offered("gfedcba9", "gaggifree1", true));
+    TEST_ASSERT_TRUE(offered("g1a2b3c4", "mateuino1", false));
+    TEST_ASSERT_TRUE(offered("gfedcba9", "mateuino1", true));
 }
 
 void test_a_test_build_is_offered_nothing_without_a_release() {
@@ -58,10 +60,10 @@ void test_a_test_build_is_offered_nothing_without_a_release() {
 }
 
 void test_other_builds_keep_upstreams_comparison() {
-    TEST_ASSERT_TRUE(offered("gaggifree1", "gaggifree2", true));
-    TEST_ASSERT_FALSE(offered("gaggifree2", "gaggifree1", false));
-    TEST_ASSERT_TRUE(offered("gaggifree1-3-g1a2b3c4", "gaggifree2", true));
-    TEST_ASSERT_FALSE(offered(nullptr, "gaggifree1", false));
+    TEST_ASSERT_TRUE(offered("mateuino1", "mateuino2", true));
+    TEST_ASSERT_FALSE(offered("mateuino2", "mateuino1", false));
+    TEST_ASSERT_TRUE(offered("mateuino1-3-g1a2b3c4", "mateuino2", true));
+    TEST_ASSERT_FALSE(offered(nullptr, "mateuino1", false));
 }
 
 void test_an_install_needs_an_idle_machine_in_standby() {

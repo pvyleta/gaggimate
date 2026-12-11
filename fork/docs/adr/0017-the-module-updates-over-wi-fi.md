@@ -1,6 +1,6 @@
 # 17. The module updates over Wi-Fi from the fork's releases
 
-- **Status:** Accepted; amended by [ADR 19](0019-no-nightly-agents-publish-and-install.md) and [ADR 39](0039-a-new-module-image-is-kept-only-once-healthy.md)
+- **Status:** Accepted; amended by [ADR 19](0019-no-nightly-agents-publish-and-install.md), [ADR 39](0039-a-new-module-image-is-kept-only-once-healthy.md) and [ADR 40](0040-releases-are-named-mateuino.md)
 - **Date:** 2026-12-08
 - **Decided by:** Owner
 - **Was:** D-17 in the ledger
@@ -26,7 +26,7 @@ The assistant recommended A. The owner chose D.
 ## Decision
 
 **The module updates over Wi-Fi the way upstream's does: from releases on the fork (SQ-05 option D).** Releases come
-back with the tag scheme `v<upstream X.Y.Z>-gaggifree<N>` ([releasing.md](../runbooks/releasing.md#31-the-tag-scheme)),
+back with the tag scheme `v<upstream X.Y.Z>-mateuino<N>` ([releasing.md](../runbooks/releasing.md#31-the-tag-scheme)),
 published with `fork/scripts/release/release_fork.sh` and installed with Update in the web UI or the Android app. Since
 SQ-02 a module release also carries the controller. Builds that need testing go out publicly as the rolling `nightly`
 pre-release, which only a module set to the nightly channel sees (L-174). With the simulator, fewer of them need the

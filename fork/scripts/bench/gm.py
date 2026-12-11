@@ -49,7 +49,7 @@ MODE_NAMES = {v: k for k, v in MODES.items()}
 EXIT_OK, EXIT_FAIL, EXIT_UNREACHABLE = 0, 1, 2
 
 # The fork's release tags (releasing.md section 3.1), as the module accepts them: a test build, or a release.
-RELEASE_TAG = re.compile(r"v\d+\.\d+\.\d+-(g[0-9a-f]{7}|gaggifree[1-9]\d*)")
+RELEASE_TAG = re.compile(r"v\d+\.\d+\.\d+-(g[0-9a-f]{7}|mateuino[1-9]\d*)")
 # The module's update phases (lib/OTA/src/GitHubOTA.h).
 OTA_PHASE_FINISHED, OTA_PHASE_FAILED = 4, 5
 # The controller's version crosses J1 in 24 bytes, so the module reports at most this much of it.

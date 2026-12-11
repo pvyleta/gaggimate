@@ -15,7 +15,7 @@ the wall and the ST-Link on the BlackPill. It puts bootloader v3 on the board an
    ([#148](https://github.com/pvyleta/gaggimate/issues/148); section 10).
 
 It ends with the BlackPill back on the release the module carries, with bootloader v3 (section 9, run again at the end
-of section 10). That release is expected to be `v1.10.0-gaggifree4`, written `<tag>` below.
+of section 10). That release is the newest one (`gh release list -R pvyleta/gaggimate`), written `<tag>` below.
 
 **The owner's part:** the cables (section 3), one yes to Brew mode (section 5), a yes to the module's test builds if
 `install_needs_owner.py` asks for one (section 10), and putting the machine back on mains (section 11). Nothing on the
@@ -25,7 +25,7 @@ board is touched. The agent runs every command from the PC.
 [#219](https://github.com/pvyleta/gaggimate/issues/219) and in the
 [lab notebook](../lab-notebook/2026-12-11.md). The text below is the sheet as it was run.
 
-Written on 2026-12-11 against `origin/master` at `151917db`, the commit `v1.10.0-gaggifree4` was being cut from; section
+Written on 2026-12-11 against `origin/master` at `151917db`, the commit the fourth release (since retired) was being cut from; section
 10 was added the same day against `a8451c0e` (#278). Every expected line below was DERIVED from that code when written;
 the run's results are on #219.
 
@@ -49,7 +49,7 @@ Nothing here touches the machine. Run everything from the repository's root in G
 1. **What the boards run.** `python fork/scripts/bench/gm.py update`: the module and the controller are both on `<tag>`.
 2. **The tag has what the sitting tests.** `git fetch origin --tags && git merge-base --is-ancestor 151917db <tag> &&
    echo ok`. `151917db` (#274) brought the test-fault envs, and it comes after `2cda41ae` (#257), the T-70 fix. The
-   version number alone does not tell: `v1.10.0-gaggifree3`'s bootloader already reports version 3, without the T-70
+   version number alone does not tell: the third release's bootloader already reports version 3, without the T-70
    fix. If the check fails, stop: this sheet does not fit that release.
 3. **The bench folder and its helpers.** The agent's Bash tool starts a new shell for every call, so each command below
    begins with `. /tmp/219/env.sh`.
@@ -89,7 +89,7 @@ Nothing here touches the machine. Run everything from the repository's root in G
      "$W/controller-stm32-blackpill-slot-a.bin"   # the module's slot A build: slots_read.py and the module print these 8
    ```
 
-   The conversion and the `cmp` were tried on `v1.10.0-gaggifree3`'s asset on 2026-12-11: only those four bytes differ.
+   The conversion and the `cmp` were tried on the third release's asset on 2026-12-11: only those four bytes differ.
 
 5. **The test images**, built at the tag. In the session's worktree, with nothing uncommitted: `git switch --detach
    <tag>`, then `python fork/scripts/dev/prepare_checkout.py`, with `GM_BUILD_VERSION` unset. Each kind is one build,

@@ -157,7 +157,7 @@ class FakeClassic:
         return self._status()
 
     def versions(self):
-        return {"module": "v1.10.0-gaggifree4", "controller": "v1.10.0-gaggifree4"}
+        return {"module": "v1.10.0-mateuino4", "controller": "v1.10.0-mateuino4"}
 
     def log(self, since=None):
         start = since or 0

@@ -1,6 +1,6 @@
 # 19. No nightly; agents publish and install test builds
 
-- **Status:** Accepted; amended by [ADR 23](0023-what-an-agent-may-install-without.md)
+- **Status:** Accepted; amended by [ADR 23](0023-what-an-agent-may-install-without.md) and [ADR 40](0040-releases-are-named-mateuino.md)
 - **Date:** 2026-12-08
 - **Decided by:** Owner (T-60)
 - **Was:** D-19 in the ledger
@@ -16,7 +16,7 @@ the `nightly` pre-release; releases stay.
 
 ## Decision
 
-**No nightly. Agents publish test builds and install them themselves.** Releases (`v<upstream X.Y.Z>-gaggifree<N>`, on
+**No nightly. Agents publish test builds and install them themselves.** Releases (`v<upstream X.Y.Z>-mateuino<N>`, on
 the owner's request) stay. A test build is the pre-release `v<upstream X.Y.Z>-g<sha7>`: upstream's number and the
 commit. Agents publish one and install it on the module over Wi-Fi without asking, whenever a test needs it or the owner
 says so; the owner presses nothing. The module installs a test build by its tag. Upstream's own nightly code stays as it

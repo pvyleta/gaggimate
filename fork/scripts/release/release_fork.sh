@@ -20,8 +20,8 @@ usage() {
 Usage: fork/scripts/release/release_fork.sh [options] <tag>    a release, marked latest (what the module's own Update offers)
        fork/scripts/release/release_fork.sh [options] --test   a test build of HEAD, published as a pre-release
 
-  <tag>                 v<X>.<Y>.<Z>-gaggifree<N>: upstream's release X.Y.Z, the fork's build N,
-                        for example v1.10.0-gaggifree1 (releasing.md section 3.1)
+  <tag>                 v<X>.<Y>.<Z>-mateuino<N>: upstream's release X.Y.Z, the fork's build N,
+                        for example v1.10.0-mateuino1 (releasing.md section 3.1)
   --test                Publish HEAD as the pre-release v<X>.<Y>.<Z>-g<sha7>: upstream's release X.Y.Z (the highest v* tag
                         merged into HEAD) and the commit. The script pushes that tag to origin itself and asks nothing. A
                         module installs it only when told to by name: fork/scripts/bench/gm.py update <tag>.
@@ -179,10 +179,10 @@ if [[ $TEST -eq 1 ]]; then
     TAG="$BASE-g$(git rev-parse HEAD | cut -c1-7)"
     ok "test build $TAG: upstream $BASE and the commit, to be published as a pre-release"
 else
-    # No dot after "gaggifree": the module's version parser splits on dots and would read -gaggifree.1 and -gaggifree.2 as
+    # No dot after "mateuino": the module's version parser splits on dots and would read -mateuino.1 and -mateuino.2 as
     # equal.
-    [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-gaggifree[1-9][0-9]*$ ]] ||
-        die "'$TAG' does not match the fork's scheme v<X>.<Y>.<Z>-gaggifree<N>, for example v1.10.0-gaggifree1 (releasing.md section 3.1)"
+    [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-mateuino[1-9][0-9]*$ ]] ||
+        die "'$TAG' does not match the fork's scheme v<X>.<Y>.<Z>-mateuino<N>, for example v1.10.0-mateuino1 (releasing.md section 3.1)"
     ok "release $TAG follows the scheme"
 fi
 
@@ -530,7 +530,7 @@ else
         if [[ $TEST -eq 1 ]]; then
             echo "Test build $TAG of the fork, built from commit \`${HEAD_SHA:0:10}\`. Not a release: a module installs it only when told to by name."
         else
-            echo "Fork release $TAG, built from commit \`${HEAD_SHA:0:10}\`."
+            echo "MateUino $TAG: GaggiMate firmware for Gaggiuino hardware, built from commit \`${HEAD_SHA:0:10}\`."
         fi
         echo
         echo "| File | Use |"
@@ -541,7 +541,7 @@ else
         if [[ $NO_APP_BUNDLE -eq 0 ]]; then
             echo "| \`app-web.zip\`, \`app-web.json\` | The phone app's web UI and the manifest the fork's APK reads to update it (no new APK needed). |"
         fi
-        echo "| \`gaggimate-gaggifree.apk\` | The fork's phone app, signed with the fork's key, attached by the fork-apk workflow a few minutes after a release is published (none on a test build). Installs beside the store app. |"
+        echo "| \`mateuino.apk\` | The fork's phone app, signed with the fork's key, attached by the fork-apk workflow a few minutes after a release is published (none on a test build). Installs beside the store app. |"
         echo
         echo "Experimental. The controller switches a mains heater: read fork/docs/safety/mains-test-rules.md, fork/docs/runbooks/rollback.md and fork/docs/runbooks/releasing.md in the repository before flashing."
         echo "Licence: CC BY-NC-SA 4.0, as GaggiMate."
