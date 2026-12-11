@@ -104,14 +104,25 @@ jobs:
             exit 1
           fi
 
+      - name: Build the app's web UI and sync the Android project
+        working-directory: web
+        env:
+          APP_RELEASE_REPO: ${{ github.repository }}
+          # The bundle inside the APK carries the tag as its version, as the one release_fork.sh published.
+          BUNDLE_VERSION: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          npm run build:app
+          # Makes android/capacitor-cordova-android-plugins, which Gradle needs and the repository does not hold.
+          npx cap sync android
+
       - name: Build the APK
         working-directory: web/android
         env:
           GAGGIMATE_UPLOAD_STORE_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.GAGGIFREE_KEYSTORE_PASSWORD || '' }}
           GAGGIMATE_UPLOAD_KEY_ALIAS: ${{ github.event_name != 'pull_request' && secrets.GAGGIFREE_KEY_ALIAS || '' }}
           GAGGIMATE_UPLOAD_KEY_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.GAGGIFREE_KEY_PASSWORD || '' }}
-          # The web bundle inside the APK carries the tag as its version, as the one release_fork.sh published.
-          BUNDLE_VERSION: ${{ github.event.release.tag_name || inputs.tag }}
+          # The web UI is built in the step before.
+          CAP_SKIP_WEB_BUILD: '1'
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           ./gradlew --no-daemon --stacktrace assembleFork \
