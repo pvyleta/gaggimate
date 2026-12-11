@@ -4,6 +4,8 @@ set -euo pipefail
 # Publish the fork's firmware on THIS FORK (the `origin` remote), as a release or as a test build (a pre-release):
 #   display-headless-n16r8-firmware.bin        the module's image. Its update downloads this exact name. It carries the
 #                                              BlackPill's two slot builds, so it updates both boards.
+#   display-headless-n16r8-factory.bin         the module's first install over USB, written at 0x0: its bootloader,
+#                                              partition table, OTA data and the image above (merge_module_image.py)
 #   controller-stm32-blackpill-bootloader.bin  the BlackPill's bootloader, for the ST-Link at 0x08000000 (recovery only)
 #   controller-stm32-blackpill-slot-a.bin      slot A, header and image, for the ST-Link at 0x08004000 (recovery only)
 #   app-web.zip, app-web.json                  the phone app's web UI and the manifest its live update reads. The APK
@@ -39,7 +41,8 @@ Options:
   --skip-web            With --build: do not rebuild the web UI; use src/display/webassets/ as it is.
   --no-app-bundle       Do not build and attach the phone app's web bundle (app-web.zip, app-web.json). It needs Node and
                         takes a minute; without it a release does not update the app's UI.
-  --build-dir DIR       Where PlatformIO put its output (default .pio/build). Not with --build, which builds there.
+  --build-dir DIR       Where PlatformIO put its output (default .pio/build), inside this checkout. Not with --build,
+                        which builds there.
   --notes-file FILE     Release notes (default: a generated text with commit, files and SHA-256).
   --draft               Create a draft, visible only to the owner until published in the GitHub UI. The module sees no draft.
   --yes                 Publish a release without asking to type the tag (for an agent the owner told to publish it).
@@ -59,6 +62,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 DISPLAY_ENV="display-headless-n16r8"
 BOOT_ENV="stm32-bootloader"
 DISPLAY_ASSET="display-headless-n16r8-firmware.bin"
+FACTORY_ASSET="display-headless-n16r8-factory.bin"
 BOOT_ASSET="controller-stm32-blackpill-bootloader.bin"
 SLOT_A_ASSET="controller-stm32-blackpill-slot-a.bin"
 UPSTREAM_REPO="jniebuhr/gaggimate"
@@ -133,6 +137,16 @@ if [[ -n "$NOTES_FILE" ]]; then
 fi
 
 cd "$ROOT"
+
+# merge_module_image.py reads and writes only inside the checkout, so a build folder elsewhere is refused here, before
+# any check runs, rather than at the merge.
+# The default .pio/build is inside it, and need not exist yet for --build.
+if [[ "$BUILD_DIR" != ".pio/build" ]]; then
+    case "$(cd "$BUILD_DIR" 2>/dev/null && pwd -P)/" in
+    "$(pwd -P)"/*) ;;
+    *) die "--build-dir $BUILD_DIR is not a folder inside this checkout ($ROOT)" ;;
+    esac
+fi
 
 PYTHON="${PYTHON:-python}"
 command -v "$PYTHON" >/dev/null 2>&1 || PYTHON=python3
@@ -276,6 +290,15 @@ IMAGE_A="$IMAGES_DIR/controller-a.bin"
 IMAGE_B="$IMAGES_DIR/controller-b.bin"
 IMAGES_HEADER="$IMAGES_DIR/controller_images.h"
 IMAGES_OK=0
+
+# The first-install image adds the env's ESP32 bootloader and partition table to the app (merge_module_image.py).
+for part in bootloader.bin partitions.bin; do
+    if [[ -f "$BUILD_DIR/$DISPLAY_ENV/$part" ]]; then
+        ok "$BUILD_DIR/$DISPLAY_ENV/$part, $(fsize "$BUILD_DIR/$DISPLAY_ENV/$part") bytes"
+    else
+        bad "$BUILD_DIR/$DISPLAY_ENV/$part not found: the first-install image needs it; build the module or pass --build"
+    fi
+done
 
 if [[ ! -f "$DISPLAY_BIN" ]]; then
     bad "$DISPLAY_BIN not found; build it (python -m platformio run -e $DISPLAY_ENV) or pass --build"
@@ -505,9 +528,13 @@ echo "==> Staging in $STAGE"
 rm -rf "$STAGE"
 mkdir -p "$STAGE"
 cp "$DISPLAY_BIN" "$STAGE/$DISPLAY_ASSET"
+if ! "$PYTHON" fork/scripts/build/merge_module_image.py "$BUILD_DIR/$DISPLAY_ENV" --app "$STAGE/$DISPLAY_ASSET" \
+    -o "$STAGE/$FACTORY_ASSET" | sed 's/^/  /'; then
+    die "could not merge the module's first-install image; nothing was published"
+fi
 cp "$BOOT_BIN" "$STAGE/$BOOT_ASSET"
 "$PYTHON" fork/scripts/build/gm_slot_header.py "$IMAGE_A" --slot 0 -o "$STAGE/$SLOT_A_ASSET" | sed 's/^/  /'
-ASSETS=("$DISPLAY_ASSET" "$BOOT_ASSET" "$SLOT_A_ASSET")
+ASSETS=("$DISPLAY_ASSET" "$FACTORY_ASSET" "$BOOT_ASSET" "$SLOT_A_ASSET")
 if [[ $NO_APP_BUNDLE -eq 0 ]]; then
     # The phone app's web UI, built for this fork's releases (APP_RELEASE_REPO) and named as the tag, so that the app's
     # update (web/src/app/updates.js) finds it under releases/latest and the APK built from the tag carries the same version.
@@ -536,6 +563,7 @@ else
         echo "| File | Use |"
         echo "|---|---|"
         echo "| \`$DISPLAY_ASSET\` | The ESP32-S3 N16R8 headless module. Its own update (web UI or app) downloads this file from this fork. It carries the BlackPill's controller ($STAMP) and installs it over J1 at the module's next start. |"
+        echo "| \`$FACTORY_ASSET\` | The module's first install over USB (from Gaggiuino or a blank module): write it at 0x0, with the install guide's browser flasher or esptool. It holds the ESP32 bootloader, the partition table and the image above. |"
         echo "| \`$BOOT_ASSET\` | The BlackPill's bootloader, for the ST-Link only: write it at 0x08000000. Recovery; never sent over the air. |"
         echo "| \`$SLOT_A_ASSET\` | The BlackPill's controller in slot A (header and image), for the ST-Link only: write it at 0x08004000 and erase sector 6 (0x08040000), as \`pio run -e controller-stm32-blackpill-a -t upload\` does. Recovery; never sent over the air. |"
         if [[ $NO_APP_BUNDLE -eq 0 ]]; then
