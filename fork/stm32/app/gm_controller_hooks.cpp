@@ -17,6 +17,7 @@
 #endif
 #ifdef GM_STM32_SLOTS
 #include <gm_slots.h>
+#include <gm_slots_confirm_logic.h>
 #endif
 #ifdef GM_STM32_TEST_FAULT
 #include "../test_fault/gm_test_fault.h" // the faulttest envs only
@@ -37,7 +38,7 @@ namespace {
 #ifdef GM_STM32_SLOTS
 // When the module last sent a message: a ping or a control message (handlePing()). Unlike lastPingTime it is not reset when
 // the link comes up, so a reconnect alone never lets slotConfirmReady() confirm a trial image.
-std::atomic<unsigned long> lastModulePingTime{0}; // written on the comms task, read on the loop task
+std::atomic<unsigned long> lastModulePingTime{0}; // written on GmDispatch (handlePing()), read on the loop task
 #endif
 #ifdef GM_HEATER_RISE_TRIP
 heater_rise_guard::Guard heaterRiseGuard; // one controller; used on the loop task only
@@ -80,10 +81,10 @@ void GmControllerHooks::loopPass(GaggiMateController &c) {
     while (gm_remote_console_read(remote))
         c.handleSerialCommand(remote);
 #endif
+    holdLatch(c); // holds the outputs off while an error that refuses commands stands; in every STM32 build
 #ifdef GM_HEATER_RISE_GUARD
-    // Holds the outputs off while a stop is latched, and, with GM_HEATER_RISE_TRIP (shelved, off), stops a heater that runs
-    // hard while the boiler's reading does not rise (T-77, T-95).
-    holdLatch(c);
+    // With GM_HEATER_RISE_TRIP (shelved, off), stops a heater that runs hard while the boiler's reading does not rise (T-77);
+    // without it, says once that the check is off (T-95).
     checkHeaterRise(c, millis());
 #endif
     checkPressureReading(c); // pressure sensor error when the reading has been stale for 1 s (T-72)
@@ -101,23 +102,32 @@ void GmControllerHooks::loopPass(GaggiMateController &c) {
 #endif
 }
 
-// A boiler, pump, valve or autotune command checks errorState on the comms task, then applies itself. If a trip on another
-// task (the loop's, or the thermocouple's) latches the error in between, the command lands after the stop, and
-// thermalRunawayShutdown() returns at once from then on. Here, on every loop pass (about every 250 ms), whatever is found on
-// while the error is latched is stopped again; no new command gets past the error check once it is set. This covers every
-// caller of the shutdown.
+// A boiler, pump, valve or autotune command checks errorState on the link's dispatch task (GmDispatch), then applies itself.
+// If a stop on another task (the thermocouple's, or the loop's: the zero-cross fault, the pressure sensor error) sets the
+// error in between, the command lands after the stop. Here, on every loop pass (about every 250 ms), whatever is found on
+// while such an error stands is stopped again; no new command gets past the error check once it is set. Which errors, and
+// why not the link timeout, is in LatchHold.h. The pressure sensor error is the one that clears by itself, but only on this
+// task (checkPressureReading()), so it cannot clear between the read below and the stop: a command it no longer refuses is
+// never stopped here.
 void GmControllerHooks::holdLatch(GaggiMateController &c) {
-    latch_hold::Outputs outputs{};
-    outputs.heaterOn = (c.heater != nullptr && (c.heater->getSetpoint() > 0.0f || c.heater->isAutotuning())) ||
-                       (c.heater2 != nullptr && (c.heater2->getSetpoint() > 0.0f || c.heater2->isAutotuning()));
-    const float pumpPower = c.pump != nullptr && c.pump->getPumpPowerPtr() != nullptr ? *c.pump->getPumpPowerPtr() : 0.0f;
-    outputs.waterOn = pumpPower > 0.0f || (c.valve != nullptr && c.valve->getState()) ||
-                      (c.refill != nullptr && c.refill->getState()) || (c.aux != nullptr && c.aux->getState());
-    // The zero-cross fault (T-71) latches the same way and is refused the same way, so it is held the same way.
-    const bool latched = c.errorState == ERROR_CODE_RUNAWAY || c.errorState == ERROR_CODE_ZERO_CROSS;
-    if (!latch_hold::outputsBackOnWhileLatched(latched, outputs))
+    latch_hold::Commanded commanded{};
+    if (c.heater != nullptr) {
+        commanded.heaterSetpoint = c.heater->getSetpoint();
+        commanded.heaterAutotuning = c.heater->isAutotuning();
+    }
+    if (c.heater2 != nullptr) {
+        commanded.heater2Setpoint = c.heater2->getSetpoint();
+        commanded.heater2Autotuning = c.heater2->isAutotuning();
+    }
+    commanded.pumpPower = c.pump != nullptr && c.pump->getPumpPowerPtr() != nullptr ? *c.pump->getPumpPowerPtr() : 0.0f;
+    commanded.valveOpen = c.valve != nullptr && c.valve->getState();
+    commanded.refillOpen = c.refill != nullptr && c.refill->getState();
+    commanded.auxOpen = c.aux != nullptr && c.aux->getState();
+    const size_t error = c.errorState.load();
+    if (!latch_hold::outputsBackOnWhileLatched(latch_hold::isHeld(error), latch_hold::outputsOf(commanded)))
         return;
-    ESP_LOGE(c.LOG_TAG, "Output back on while a latched error stands: stopping heater, pump and valve again");
+    ESP_LOGE(c.LOG_TAG, "Output back on while error %u refuses commands: stopping heater, pump and valve again",
+             static_cast<unsigned>(error));
     c.stopOutputs();
 }
 
@@ -160,24 +170,19 @@ void GmControllerHooks::checkHeaterRise(GaggiMateController &c, unsigned long no
 // The error is the controller's own errorState, as for a thermal runaway: the module ends the shot and shows it, the
 // controller ignores commands while it stands and sends it again when the link comes back. Unlike a thermal runaway it clears
 // by itself, since a pressure reading that is back is as good as before. errorState is changed only from NONE to the pressure
-// error and back, each in one critical section, so that a thermal runaway set at the same time by the thermocouple task is
+// error and back, each in one compare-and-set, so that a thermal runaway set at the same time by the thermocouple task is
 // never overwritten or cleared from here.
 void GmControllerHooks::checkPressureReading(GaggiMateController &c) {
     if (!c._config.capabilites.pressure || !c._config.capabilites.dimming)
         return;
-    static portMUX_TYPE errorMux = portMUX_INITIALIZER_UNLOCKED;
     const bool regulating = static_cast<DimmedPump *>(c.pump.get())->regulatesOnPressure();
     const pressure_guard::Action action = gm_pressure_decide(regulating, c.errorState == ERROR_CODE_PRESSURE_SENSOR);
     if (action == pressure_guard::Action::NONE)
         return;
     const bool raise = action == pressure_guard::Action::RAISE;
-    const size_t from = raise ? ERROR_CODE_NONE : ERROR_CODE_PRESSURE_SENSOR;
+    size_t from = raise ? ERROR_CODE_NONE : ERROR_CODE_PRESSURE_SENSOR;
     const size_t to = raise ? ERROR_CODE_PRESSURE_SENSOR : ERROR_CODE_NONE;
-    portENTER_CRITICAL(&errorMux);
-    const bool changed = c.errorState == from;
-    if (changed)
-        c.errorState = to;
-    portEXIT_CRITICAL(&errorMux);
+    const bool changed = c.errorState.compare_exchange_strong(from, to);
     if (!changed)
         return; // another fault stands, and it keeps the outputs off
     if (raise) {
@@ -195,25 +200,25 @@ void GmControllerHooks::checkPressureReading(GaggiMateController &c) {
 // already holds the pump's gate off. Stops every output and latches ERROR_CODE_ZERO_CROSS, reported to the module, until a
 // restart. Latched like the thermal fault, and for the same reason: on this board the controller runs from the same mains as
 // the zero-cross detector, so edges that stop while the controller runs mean a failed detector, or a mains break shorter than
-// the power supply's hold-up; either way the pump can no longer be timed. A fault already latched stays the one reported.
+// the power supply's hold-up; either way the pump can no longer be timed. A fault already latched stays the one reported: the
+// error is set in one compare-and-set (latch_hold::latchUnlessLatched()), so a thermal runaway that the thermocouple task
+// latches at the same moment is never overwritten. The outputs go off first, whatever the error.
 void GmControllerHooks::zeroCrossShutdown(GaggiMateController &c) {
     c.stopOutputs();
-    if (c.errorState == ERROR_CODE_RUNAWAY || c.errorState == ERROR_CODE_ZERO_CROSS)
+    if (!latch_hold::latchUnlessLatched(c.errorState, ERROR_CODE_ZERO_CROSS))
         return;
     ESP_LOGE(c.LOG_TAG, "Zero-cross lost with the pump on: heater, pump and valve off until a restart");
-    c.errorState = ERROR_CODE_ZERO_CROSS;
     c._comms.sendError(ERROR_CODE_ZERO_CROSS);
 }
 
 #ifdef GM_STM32_SLOTS
 // True while a trial image may confirm itself (firmware-update.md 6): linked, a message from the module in the last 5 s, no
-// error, pump and valve off. gm_slots_poll() and the task watchdog check the 60 s and the marks.
+// error, pump and valve off (gm_slots::confirmReady()). gm_slots_poll() and the task watchdog check the 60 s and the marks.
 bool GmControllerHooks::slotConfirmReady(const GaggiMateController &c, unsigned long now) {
-    constexpr unsigned long PING_FRESH_MS = 5000; // the module pings every 2 s while the protocol versions match
     const unsigned long ping = lastModulePingTime.load(std::memory_order_relaxed); // a reconnect sets lastPingTime too
     const float pumpPower = c.pump != nullptr && c.pump->getPumpPowerPtr() != nullptr ? *c.pump->getPumpPowerPtr() : 0.0f;
-    return c._comms.isConnected() && c.errorState == ERROR_CODE_NONE && ping != 0 && ping <= now && now - ping <= PING_FRESH_MS &&
-           pumpPower <= 0.0f && (c.valve == nullptr || !c.valve->getState());
+    return gm_slots::confirmReady(c._comms.isConnected(), c.errorState.load(), ping, now, pumpPower,
+                                  c.valve != nullptr && c.valve->getState());
 }
 #endif
 
