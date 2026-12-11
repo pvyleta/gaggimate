@@ -280,10 +280,13 @@ Was R-17 in part.
   without it leaves them to the board's pull-downs, which do not hold the valve on a BlackPill with an LED on PC13 (H-04).
 - **What stops it today.** The module installs only the fork's releases and test builds (T-02); the controller image is
   checked before the bootloader takes it, runs on trial, and falls back to the other slot if it is not confirmed (SQ-02);
-  an update is refused while a process runs and starts by switching every output off (firmware-update.md 7.6).
+  an update is refused while a process runs and starts by switching every output off (firmware-update.md 7.6). A new
+  module image runs on trial too, and goes back to the previous one if it restarts or is not on its network with its web
+  server up within its first minutes ([ADR 39](../adr/0039-a-new-module-image-is-kept-only-once-healthy.md); built and
+  host-tested).
 - **Established.** BENCH: an update through the module, off mains (T-32) and on mains (L-180). Host- and sim-tested
   (firmware-update.md 11.6).
-- **Open.** The bench of bootloader v3 and the trap flashes (#219).
+- **Open.** The bench of bootloader v3 and the trap flashes (#219); the bench of the module's rollback (#148).
 
 ### H-12: Electric shock while working on the machine
 

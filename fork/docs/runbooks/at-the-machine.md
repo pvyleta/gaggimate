@@ -31,8 +31,9 @@ A cable or a person is needed only for:
 
 - the log when J1 or the module is down, and the module's own log (section 6);
 - the BlackPill's bootloader and slot headers, and its outputs read over SWD (section 4);
-- a module that does not boot or does not join Wi-Fi after an update: it keeps a new image with no rollback
-  ([#148](https://github.com/pvyleta/gaggimate/issues/148)), so it needs USB (section 5);
+- a module that does not boot or does not join Wi-Fi after an update and has not gone back to its previous image by
+  itself (builds with the rollback of [ADR 39](../adr/0039-a-new-module-image-is-kept-only-once-healthy.md) do within 3
+  minutes, older ones keep a new image at once): it needs USB (section 5);
 - what needs eyes or hands: the lamps, the knob, water in the cup.
 
 Ask the owner only for those. Every hands-on step says up front what to connect where and what to unplug; if nothing

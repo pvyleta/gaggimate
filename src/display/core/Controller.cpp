@@ -15,6 +15,9 @@
 #ifdef GM_CONTROLLER_SLOTS
 #include <ControllerSlots.h>
 #endif
+#ifdef GM_MODULE_ROLLBACK
+#include <ModuleRollback.h>
+#endif
 #include <display/core/process/BrewProcess.h>
 #include <display/core/process/GrindProcess.h>
 #include <display/core/process/PumpProcess.h>
@@ -135,6 +138,9 @@ void Controller::setup() {
     pluginManager->registerPlugin(new SetupWizardPlugin());
 #ifdef GM_CONTROLLER_SLOTS // the fork's: the controller update at start
     pluginManager->registerPlugin(&ControllerSlots::instance());
+#endif
+#ifdef GM_MODULE_ROLLBACK // the fork's: a new module image is kept only once it runs healthy
+    pluginManager->registerPlugin(&ModuleRollback::instance());
 #endif
     pluginManager->setup(this);
 
