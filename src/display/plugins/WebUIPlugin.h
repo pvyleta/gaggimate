@@ -15,6 +15,9 @@
 #ifdef GM_OTA_START_GATE
 #include <display/core/OtaStartGate.h>
 #endif
+#ifdef GM_OTA_CHECK_RETRY
+#include <UpdateCheckSchedule.h>
+#endif
 #include <ArduinoJson.h>
 #include <ESPAsyncWebServer.h>
 #include <display/core/Plugin.h>
@@ -119,6 +122,10 @@ class WebUIPlugin : public Plugin {
     MachineProfileStore *machineProfiles = nullptr;
 
     long lastUpdateCheck = 0;
+#ifdef GM_OTA_CHECK_RETRY
+    // Replaces lastUpdateCheck: the first check soon after the network is up, and a failed one retried sooner (#294).
+    gm_update_check::Schedule updateCheck;
+#endif
     long lastDns = 0;
     bool updating = false;
     bool apMode = false;

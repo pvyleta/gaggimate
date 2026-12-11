@@ -62,8 +62,11 @@ The module's own update uses upstream's `latest` channel (`lib/OTA/src/GitHubOTA
    `fork/lib/gm_update/src/OtaTag.h`).
 3. Update downloads `.../download/<tag>/<GM_OTA_DISPLAY_FIRMWARE>` over HTTPS into the other app partition and restarts.
 
-The check runs when the web server starts, every 30 minutes after that (`UPDATE_CHECK_INTERVAL`), and at once when a
-client sets the update channel (`req:ota-settings` with a `channel`). It is skipped while a process runs. Upstream's
+The module's check runs 5 s after the web server starts, every 30 minutes after that, and at once when a client sets
+the update channel (`req:ota-settings` with a `channel`). A check that finds no release is tried again after 30 s, then
+after twice as long each time, up to the 30 minutes (`GM_OTA_CHECK_RETRY`, `fork/lib/gm_update/src/UpdateCheckSchedule.h`,
+#294). Upstream's first check waits the full 30 minutes from the start, and so does a failed one. The check is skipped
+while a process runs. Upstream's
 `nightly` channel is still in the web UI's update settings; it looks for a release tagged `nightly` and its `version.txt`.
 The fork publishes none, so a module on that channel is offered nothing (DERIVED, from the code and the fork's releases).
 

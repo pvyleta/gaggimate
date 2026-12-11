@@ -32,10 +32,11 @@ class GitHubOTA {
         : _version(display_version), _phase_callback(phase_callback) {}
 
     void init() {}
-    void checkForUpdates() {}
+    // Like the real class, the latest version is known only once a check has run; the check finds this build's version.
+    void checkForUpdates() { _checked = true; }
     // `fork/scripts/sim.sh run --ota-offer`: the last check found an update for both boards, so that Update can be tried.
     bool isUpdateAvailable(bool = false) const { return getenv("GAGGIMATE_SIM_OTA_OFFER") != nullptr; }
-    String getCurrentVersion() const { return _version; }
+    String getCurrentVersion() const { return _checked ? _version : String(""); }
     // Nothing is downloaded or restarted either; the phases show that the update ran and when it ended.
     void update(bool controller = true, bool display = true, OtaSender * = nullptr) {
         printf("sim: would update (controller %d, display %d)\n", controller ? 1 : 0, display ? 1 : 0);
@@ -61,5 +62,6 @@ class GitHubOTA {
 
   private:
     String _version;
+    bool _checked = false;
     phase_callback_t _phase_callback;
 };
