@@ -182,6 +182,7 @@ class Drill:
         self.step = "start"
         self.status = {}
         self.shots_before = set()
+        self.shot_given_up = False
         self._last_log_poll = 0.0
         self._last_draw = 0.0
         self._drawn = False
@@ -439,16 +440,20 @@ def stop_shot(d, ask="Flip the BREW rocker OFF now."):
     d.record(INFO, "pressure after the shot", f"{pressure(d.status):.1f} bar {d.now() - stopped:.0f} s after the stop")
 
 
-def stop_running_shot(d):
+def stop_running_shot(d, quit_if_left=True):
     """After Esc or q in the middle of a shot: say how to end it, and wait until it has ended, so that the next step
-    does not take this shot for its own. Esc or q here gives up waiting and records that it ran on."""
-    if not active(d.status):
+    does not take this shot for its own. Esc or q here gives up waiting: that is a FAIL, and with `quit_if_left` it
+    stops the steps (raises Quit), because every step after would start inside the running shot."""
+    if not active(d.status) or d.shot_given_up:
         return
     d.act("brew_off", "A shot is still running: flip the BREW rocker OFF (or stop it in the web UI).")
     try:
         d.wait("the shot to stop", shot_ended)
     except (EndStep, Quit):
-        d.record(FAIL, "a shot was still running when the drill went on")
+        d.shot_given_up = True  # asked once and given up: not asked again on the way out
+        d.record(FAIL, "a shot was still running when the drill gave up waiting for it")
+        if quit_if_left:
+            raise Quit() from None
 
 
 def shot_ended(s):
@@ -790,10 +795,10 @@ def run_drill(d, steps, keep_shots=False):
                 step.run(d)
             except EndStep as e:
                 d.record(e.verdict, "ended with Esc" + (f" while waiting for {e.what}" if e.what else ""))
-                stop_running_shot(d)
+                stop_running_shot(d)  # raises Quit if the owner gives up on a shot that runs on
     except Quit:
-        d.record(INFO, "stopped by the owner")
-        stop_running_shot(d)
+        d.record(INFO, "steps stopped")
+        stop_running_shot(d, quit_if_left=False)
     made = []
     if d.shots_before is not None:
         newest_before = max(d.shots_before, default=-1)

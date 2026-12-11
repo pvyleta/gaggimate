@@ -255,7 +255,7 @@ class WholeDrillTests(unittest.TestCase):
         m = FakeClassic()
         m.keys = [(1.0, "q")]
         d, out = run(m)
-        self.assertIn(("wake", "stopped by the owner"), verdicts(d, drill.INFO), out)
+        self.assertIn(("wake", "steps stopped"), verdicts(d, drill.INFO), out)
         self.assertIn(("final", "controller log clean"), verdicts(d, drill.PASS), out)
 
     def test_a_step_waits_without_a_time_limit_until_esc(self):
@@ -315,6 +315,29 @@ class WholeDrillTests(unittest.TestCase):
         self.assertIn("waiting for the shot to start", bleed)
         self.assertGreater(calls.count("brew_on"), 1)  # the bleed asked for its own shot
         self.assertLess(out.index("waiting for the shot to stop"), out.index("== bleed"), out)
+
+    def test_giving_up_on_a_running_shot_stops_the_steps(self):
+        m = FakeClassic(mode="brew", temp=93)
+        m.portafilter = "blind"
+        m.frozen_pressure = 3.0
+        original = m.hands
+
+        def hands(a):
+            if a == "brew_on":
+                m.keys.append((m.t + 0.5, "esc"))
+            if a == "brew_off":  # the rocker does nothing; the owner gives up with q
+                m.keys.append((m.t + 0.5, "q"))
+                return None
+            return original(a)
+
+        m.hands = hands
+        d, out = run(m, [s for s in drill.STEPS if s.name in ("blind", "bleed")])
+        self.assertIn(("blind", "a shot was still running when the drill gave up waiting for it"),
+                      verdicts(d, drill.FAIL), out)
+        self.assertNotIn("== bleed", out)
+        self.assertEqual(out.count("A shot is still running"), 1, out)
+        self.assertNotIn(("bleed", "the brew rocker starts a shot"), verdicts(d, drill.PASS), out)
+        self.assertIn(("final", "no error on the machine now"), verdicts(d, drill.PASS), out)
 
     def test_esc_in_a_shot_says_how_to_stop_it(self):
         m = FakeClassic(mode="brew", temp=93)
