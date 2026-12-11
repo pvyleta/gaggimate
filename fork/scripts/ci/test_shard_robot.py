@@ -2,6 +2,7 @@
 
 import contextlib
 import io
+import itertools
 import os
 import sys
 import unittest
@@ -22,7 +23,7 @@ class SplitTests(unittest.TestCase):
         names = ["a", "b", "c", "d", "e", "f", "g"]
         for count in (1, 2, 3, 7):
             parts = shards.split(names, {"a": 90, "b": 5, "c": 40}, count)
-            self.assertEqual(sorted(sum(parts, [])), names)
+            self.assertEqual(sorted(itertools.chain.from_iterable(parts)), names)
 
     def test_the_longest_file_starts_first_in_its_shard(self):
         parts = shards.split(["a", "b", "c"], {"a": 10, "b": 300, "c": 20}, 1)
@@ -35,7 +36,7 @@ class SplitTests(unittest.TestCase):
 
     def test_a_file_without_a_weight_gets_the_default_and_is_still_run(self):
         parts = shards.split(["known", "new"], {"known": 10}, 2)
-        self.assertEqual(sorted(sum(parts, [])), ["known", "new"])
+        self.assertEqual(sorted(itertools.chain.from_iterable(parts)), ["known", "new"])
         self.assertEqual(parts[0], ["new"])  # the default is longer than 10 s, so it takes the first shard
 
     def test_the_result_does_not_depend_on_the_order_of_the_names(self):
