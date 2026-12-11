@@ -11,8 +11,9 @@ the shot history: at the end it deletes the shots it made, unless --keep-shots.
     python fork/scripts/bench/drill.py --steps blind,steam,steam-off
     python fork/scripts/bench/drill.py --check          no drill: the error code, the controller log and the last shots
 
-Keys while it runs: s = skip the step, q = stop and go to the final checks. Nothing needs Enter: every step ends on
-what the readings show, or on its time-out. Each run writes a report, the readings and the controller log to ~/gaggimate-drills/ (outside the repo).
+Keys while it runs: Esc = end this step (what it was waiting for is recorded as not seen), q = stop and go to the
+final checks. A step waits as long as it takes for the readings to show what it asked for; only Esc ends it early.
+Each run writes a report, the readings and the controller log to ~/gaggimate-drills/ (outside the repo).
 Exit status: 0 no FAIL, 1 a FAIL, 2 machine not reachable.
 
 Adding a step: write a function that takes the Drill, using act() for what the owner does, wait() and pause() for the
@@ -35,6 +36,11 @@ PASS, WARN, FAIL, INFO = "PASS", "WARN", "FAIL", "INFO"
 
 # Limits. BENCH values are from the owner's Classic (fork/docs/hardware/gaggia-classic.md).
 BLIND_PRESSURE_BAR = 7.0  # a blind shot reached about 8.5 bar within 25 s (BENCH 2026-12-09)
+# Slower than these is a WARN, not the end of the step: the drill waits for the reading however long it takes.
+BLIND_BUILD_S = 40
+BREW_HEAT_S = 900
+STEAM_HEAT_S = 420  # 93 to 154 C took about 2 min (BENCH 2026-12-09)
+STEAM_RECOVER_S = 120
 OPV_LIMIT_BAR = 12.5  # Water mode with the knob shut read 10.4 to 11.4 bar (BENCH 2026-12-09)
 STEAM_DRAW_DROP_C = 2.0  # below the highest reading since the knob was opened: the boiler still rises then
 NEAR_CUTOFF_C = 165.0  # the controller's latched stop is at 170 C filtered (AGENTS.md hard rule 1)
@@ -50,8 +56,12 @@ class Quit(Exception):
     """The owner pressed q: stop the steps and run the final checks."""
 
 
-class Skip(Exception):
-    """The owner pressed s: skip the rest of this step."""
+class EndStep(Exception):
+    """The owner pressed Esc: end this step. `what` is what it was waiting for, recorded with `verdict` as not seen."""
+
+    def __init__(self, what=None, verdict=INFO):
+        super().__init__(what)
+        self.what, self.verdict = what, verdict
 
 
 def num(status, key):
@@ -138,12 +148,16 @@ class Keys:
             if key in ("\x00", "\xe0"):  # an arrow or function key: two characters, neither one ours
                 msvcrt.getwch()
                 return None
+            if key == "\x1b":
+                return "esc"
             return "enter" if key in ("\r", "\n") else key.lower()
         import select
 
         if not select.select([sys.stdin], [], [], 0)[0]:
             return None
         line = sys.stdin.readline().strip().lower()
+        if line in ("\x1b", "esc", "e"):
+            return "esc"
         return line[:1] if line else "enter"
 
 
@@ -168,6 +182,7 @@ class Drill:
         self.step = "start"
         self.status = {}
         self.shots_before = set()
+        self.shot_given_up = False
         self._last_log_poll = 0.0
         self._last_draw = 0.0
         self._drawn = False
@@ -175,6 +190,7 @@ class Drill:
         self._frozen = None  # (value, since) of a pressure that does not move while the pump runs
         self._peak_this_process = 0.0
         self._link = None
+        self._waiting = (None, INFO)  # what the current wait is for, and the verdict if the owner ends it with Esc
 
     # --- output ------------------------------------------------------------------------------------------------------
 
@@ -311,23 +327,33 @@ class Drill:
         key = self.keys.poll()
         if key == "q":
             raise Quit()
-        if key == "s":
-            raise Skip()
+        if key == "esc":
+            raise EndStep(*self._waiting)
 
-    def wait(self, what, until, timeout, unless=None):
-        """Read until `until(status)` holds. Returns "met", "ended" (`unless` held first) or "timeout". Every status
-        read goes through the monitors."""
-        deadline = self.now() + timeout
-        self.note(f"waiting for {what} ...")
+    def wait(self, what, until, timeout=None, unless=None, on_esc=WARN):
+        """Read until `until(status)` holds. Returns "met", "ended" (`unless` held first) or, only with a `timeout`,
+        "timeout". Without one it waits as long as it takes: Esc ends the step, recording `what` as not seen with the
+        verdict `on_esc`. A timeout is only for a check whose time is the point (the pump stops within 3 s). Every
+        status read goes through the monitors."""
+        deadline = self.now() + timeout if timeout is not None else None
+        self._waiting = (what, on_esc)
+        self.note(f"waiting for {what} ..." + ("" if timeout is not None else " (Esc ends this step)"))
+        try:
+            return self._wait(until, deadline, unless)
+        finally:
+            self._waiting = (None, INFO)
+
+    def _wait(self, until, deadline, unless):
         while True:
             if self.status and until(self.status):
                 return "met"
             if self.status and unless and unless(self.status):
                 return "ended"
             self._keys()
-            if self.now() >= deadline:
+            if deadline is not None and self.now() >= deadline:
                 return "timeout"
-            status = self.source.next_status(min(REDRAW_S, max(deadline - self.now(), 0.01)))
+            left = REDRAW_S if deadline is None else min(REDRAW_S, max(deadline - self.now(), 0.01))
+            status = self.source.next_status(left)
             if status is not None:
                 self._take(status)
             self._poll_log()
@@ -391,9 +417,8 @@ def log_level(line):
 
 def start_shot(d):
     d.act("brew_on", "Flip the BREW rocker ON.")
-    result = d.wait("the shot to start", active, 60)
-    return d.check(FAIL, "the brew rocker starts a shot", result == "met",
-                   "" if result == "met" else f"no shot after 60 s, mode {d.status.get('mode')}")
+    d.wait("the shot to start", active, on_esc=FAIL)
+    return d.check(FAIL, "the brew rocker starts a shot", True)
 
 
 def stop_shot(d, ask="Flip the BREW rocker OFF now."):
@@ -404,10 +429,8 @@ def stop_shot(d, ask="Flip the BREW rocker OFF now."):
         return
     d.act("brew_off", ask)
     asked = d.now()
-    result = d.wait("the shot to stop", lambda s: not active(s), 30)
-    if not d.check(FAIL, "the brew rocker off stops the shot", result == "met",
-                   f"{d.now() - asked:.1f} s after the prompt" if result == "met" else "still running after 30 s"):
-        return
+    d.wait("the shot to stop", lambda s: not active(s), on_esc=FAIL)
+    d.check(FAIL, "the brew rocker off stops the shot", True, f"{d.now() - asked:.1f} s after the prompt")
     stopped = d.now()
     result = d.wait("the pump to stop", lambda s: (num(s, "pump_power") or 0) == 0, 3)
     d.check(FAIL, "the pump stops with the shot", result == "met", f"pump {num(d.status, 'pump_power')}")
@@ -415,6 +438,22 @@ def stop_shot(d, ask="Flip the BREW rocker OFF now."):
     # shot it can stay high while the sealed boiler heats (11.5 bar 10 s after a stop, BENCH 2026-12-11).
     d.pause(5)
     d.record(INFO, "pressure after the shot", f"{pressure(d.status):.1f} bar {d.now() - stopped:.0f} s after the stop")
+
+
+def stop_running_shot(d, quit_if_left=True):
+    """After Esc or q in the middle of a shot: say how to end it, and wait until it has ended, so that the next step
+    does not take this shot for its own. Esc or q here gives up waiting: that is a FAIL, and with `quit_if_left` it
+    stops the steps (raises Quit), because every step after would start inside the running shot."""
+    if not active(d.status) or d.shot_given_up:
+        return
+    d.act("brew_off", "A shot is still running: flip the BREW rocker OFF (or stop it in the web UI).")
+    try:
+        d.wait("the shot to stop", shot_ended)
+    except (EndStep, Quit):
+        d.shot_given_up = True  # asked once and given up: not asked again on the way out
+        d.record(FAIL, "a shot was still running when the drill gave up waiting for it")
+        if quit_if_left:
+            raise Quit() from None
 
 
 def shot_ended(s):
@@ -436,11 +475,12 @@ def build_pressure(d):
                      f"not checked: {held:.1f} bar held from the last shot did not fall")
             return None
     started = d.now()
-    result = d.wait(f"pressure of {BLIND_PRESSURE_BAR:g} bar", lambda s: pressure(s) >= BLIND_PRESSURE_BAR, 40,
+    result = d.wait(f"pressure of {BLIND_PRESSURE_BAR:g} bar", lambda s: pressure(s) >= BLIND_PRESSURE_BAR,
                     unless=shot_ended)
     peak = max([pressure(s) for s in d.window(started)] + [pressure(d.status)])
-    d.check(WARN, "pressure builds against the blind basket", result == "met",
-            f"{peak:.1f} bar after {d.now() - started:.0f} s (BENCH: about 8.5 bar within 25 s)")
+    took = d.now() - started
+    d.check(WARN, "pressure builds against the blind basket", result == "met" and took <= BLIND_BUILD_S,
+            f"{peak:.1f} bar after {took:.0f} s (BENCH: about 8.5 bar within 25 s)")
     return d.now() if result == "met" else None
 
 
@@ -455,20 +495,18 @@ def step_wake(d):
         return
     if mode == "steam":
         d.act("steam_off", "Flip the STEAM rocker OFF.")
-        result = d.wait("Brew mode", lambda s: s.get("mode") == "brew", 30)
-        d.check(FAIL, "the steam rocker off goes back to Brew", result == "met", f"mode {d.status.get('mode')}")
+        d.wait("Brew mode", lambda s: s.get("mode") == "brew", on_esc=FAIL)
+        d.check(FAIL, "the steam rocker off goes back to Brew", True)
         return
     if mode != "standby":
         d.act("web_brew", f"The machine is in {mode}: choose Brew in the web UI.")
-        result = d.wait("Brew mode", lambda s: s.get("mode") == "brew", 60)
-        d.check(FAIL, "back in Brew", result == "met", f"mode {d.status.get('mode')}")
+        d.wait("Brew mode", lambda s: s.get("mode") == "brew", on_esc=FAIL)
+        d.check(FAIL, "back in Brew", True)
         return
     woke = d.now()
     d.act("brew_on_off", "Flip the BREW rocker ON, then OFF again. From Standby the first flip only wakes the machine.")
-    result = d.wait("Brew mode", lambda s: s.get("mode") == "brew", 60)
-    if not d.check(FAIL, "the brew rocker wakes the machine from Standby", result == "met",
-                   f"mode {d.status.get('mode')}"):
-        return
+    d.wait("Brew mode", lambda s: s.get("mode") == "brew", on_esc=FAIL)
+    d.check(FAIL, "the brew rocker wakes the machine from Standby", True)
     d.pause(3)
     shot = any(active(s) for s in d.window(woke))
     d.check(WARN, "the wake starts no shot", not shot, "a shot ran: the rocker may have been left on" if shot else "")
@@ -485,8 +523,8 @@ def step_heat(d):
         return
     d.note(f"Heating from {start:.0f} to {target:.0f} C, about 2 minutes from cold. Nothing to do; meanwhile put the "
            "BLIND basket in the portafilter.")
-    result = d.wait("brew temperature", lambda s: temp(s) >= target - 1.5, 900)
-    d.check(FAIL, "reaches brew temperature", result == "met",
+    d.wait("brew temperature", lambda s: temp(s) >= target - 1.5, on_esc=FAIL)
+    d.check(WARN, "reaches brew temperature", d.now() - began <= BREW_HEAT_S,
             f"{start:.1f} to {temp(d.status):.1f} C in {d.now() - began:.0f} s, target {target:.0f} C")
     if start < target - 5:
         heat = max((num(s, "heater_power") or 0 for s in d.window(began)), default=0)
@@ -522,7 +560,7 @@ def step_bleed(d):
                   "Hot water comes out of the wand.", "knob_close", "Close the STEAM knob now."):
         opened = d.now()
         result = d.wait("the water to leave through the wand",
-                        lambda s: pressure(s) <= plateau - 1.0 or (num(s, "flow") or 0) >= flow + 0.5, 30,
+                        lambda s: pressure(s) <= plateau - 1.0 or (num(s, "flow") or 0) >= flow + 0.5,
                         unless=shot_ended)
         if result != "ended":
             d.check(WARN, "the readings see the water leave (pressure falls or flow rises)", result == "met",
@@ -537,7 +575,7 @@ def step_bleed(d):
         d.record(WARN, "the shot ended while the knob was open")
         stop_shot(d)
         return
-    result = d.wait("the pressure to come back", lambda s: pressure(s) >= plateau - 0.7, 20, unless=shot_ended)
+    result = d.wait("the pressure to come back", lambda s: pressure(s) >= plateau - 0.7, unless=shot_ended)
     if result != "ended":
         d.check(WARN, "the pressure comes back when the knob closes", result == "met",
                 f"{pressure(d.status):.1f} bar, {plateau:.1f} before")
@@ -546,20 +584,18 @@ def step_bleed(d):
 
 def step_steam(d):
     d.act("steam_on", "Flip the STEAM rocker ON. Keep the steam knob shut.")
-    result = d.wait("Steam mode", lambda s: s.get("mode") == "steam", 30)
-    if not d.check(FAIL, "the steam rocker selects Steam", result == "met", f"mode {d.status.get('mode')}"):
-        return
+    d.wait("Steam mode", lambda s: s.get("mode") == "steam", on_esc=FAIL)
+    d.check(FAIL, "the steam rocker selects Steam", True)
     d.pause(1)
     target = num(d.status, "target_temp") or 0
     d.check(WARN, "a steam target is set", target >= 120, f"target {target:.0f} C")
     start, began = temp(d.status), d.now()
-    result = d.wait(f"steam temperature ({target:.0f} C)", lambda s: temp(s) >= target - 5, 420)
-    d.check(FAIL, "reaches steam temperature", result == "met",
+    d.wait(f"steam temperature ({target:.0f} C)", lambda s: temp(s) >= target - 5, on_esc=FAIL)
+    d.check(WARN, "reaches steam temperature", d.now() - began <= STEAM_HEAT_S,
             f"{start:.0f} to {temp(d.status):.0f} C in {d.now() - began:.0f} s (BENCH: 93 to 154 C in about 2 min)")
-    if result == "met":
-        d.pause(10, "watching it hold for 10 s")
-        peak = max((temp(s) for s in d.window(began)), default=0.0)
-        d.check(WARN, "no big overshoot", peak <= target + 8, f"peak {peak:.1f} C, target {target:.0f} C")
+    d.pause(10, "watching it hold for 10 s")
+    peak = max((temp(s) for s in d.window(began)), default=0.0)
+    d.check(WARN, "no big overshoot", peak <= target + 8, f"peak {peak:.1f} C, target {target:.0f} C")
 
 
 def step_draw(d):
@@ -577,16 +613,15 @@ def step_draw(d):
     with d.opened("steam_open", "Wand over the drip tray: open the STEAM knob and keep it open; I will say when to "
                   "close it.", "steam_close", "Close the STEAM knob now."):
         opened = d.now()
-        result = d.wait(f"the boiler reading to drop {STEAM_DRAW_DROP_C:g} C", dropped, 60)
-    d.check(WARN, "the boiler reading sees the steam draw", result == "met",
-            f"{peak[0]:.1f} to {temp(d.status):.1f} C after {d.now() - opened:.0f} s" if result == "met" else
-            f"no {STEAM_DRAW_DROP_C:g} C drop in 60 s (from {peak[0]:.1f} C)")
+        d.wait(f"the boiler reading to drop {STEAM_DRAW_DROP_C:g} C", dropped)
+    d.check(WARN, "the boiler reading sees the steam draw", True,
+            f"{peak[0]:.1f} to {temp(d.status):.1f} C after {d.now() - opened:.0f} s")
     closed = d.now()
     d.pause(3)
     low = min([temp(s) for s in d.window(opened)] + [temp(d.status)])
     back = min(target - 2, low + 3)
-    result = d.wait("the heater to recover", lambda s: temp(s) >= back, 120)
-    d.check(WARN, "the heater brings the boiler back up", result == "met",
+    d.wait("the heater to recover", lambda s: temp(s) >= back)
+    d.check(WARN, "the heater brings the boiler back up", d.now() - closed <= STEAM_RECOVER_S,
             f"{low:.1f} to {temp(d.status):.1f} C in {d.now() - closed:.0f} s")
 
 
@@ -595,8 +630,8 @@ def step_steam_off(d):
         d.note("Not in Steam: skipped.")
         return
     d.act("steam_off", "Flip the STEAM rocker OFF.")
-    result = d.wait("Brew mode", lambda s: s.get("mode") == "brew", 30)
-    if d.check(FAIL, "the steam rocker off goes back to Brew", result == "met", f"mode {d.status.get('mode')}"):
+    d.wait("Brew mode", lambda s: s.get("mode") == "brew", on_esc=FAIL)
+    if d.check(FAIL, "the steam rocker off goes back to Brew", True):
         d.pause(1)
         target = num(d.status, "target_temp") or 0
         d.check(WARN, "the target is back at brew temperature", target < 110, f"target {target:.0f} C")
@@ -729,7 +764,7 @@ def final_checks(d, shot_ids):
 # ---------------------------------------------------------------------------------------------------------------------
 
 def run_drill(d, steps, keep_shots=False):
-    d.print(d._paint("GaggiMate machine drill", "1") + "  (s = skip step, q = stop)")
+    d.print(d._paint("GaggiMate machine drill", "1") + "  (Esc = end this step, q = stop)")
     d.status = d.source.first_status()
     d._take(d.status)
     try:
@@ -758,10 +793,12 @@ def run_drill(d, steps, keep_shots=False):
             d.print(d._paint(f"== {step.name}: {step.summary}", "1;36"))
             try:
                 step.run(d)
-            except Skip:
-                d.record(INFO, "skipped by the owner")
+            except EndStep as e:
+                d.record(e.verdict, "ended with Esc" + (f" while waiting for {e.what}" if e.what else ""))
+                stop_running_shot(d)  # raises Quit if the owner gives up on a shot that runs on
     except Quit:
-        d.record(INFO, "stopped by the owner")
+        d.record(INFO, "steps stopped")
+        stop_running_shot(d, quit_if_left=False)
     made = []
     if d.shots_before is not None:
         newest_before = max(d.shots_before, default=-1)

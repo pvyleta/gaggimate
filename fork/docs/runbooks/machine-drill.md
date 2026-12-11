@@ -23,12 +23,13 @@ python fork\scripts\bench\drill.py
 
 Then do what each yellow `>>>` line says. The live line at the bottom shows the readings; green PASS, yellow WARN and
 red FAIL lines come as each check ends, and any warning or error line in the controller's log shows at once. Nothing
-needs Enter: each step ends when the readings show it, or on its time-out, and where a knob has to close again the drill
-says when.
+needs Enter, and nothing times out: each step waits as long as it takes for the readings to show what it asked for, and
+where a knob has to close again the drill says when. If what it waits for does not come, press Esc. A slow heat-up or
+pressure build is a WARN with the time it took, not the end of the step.
 
 | Key | |
 |---|---|
-| s | Skip this step |
+| Esc | End this step: what it was waiting for is recorded as not seen (FAIL where a rocker did nothing, WARN otherwise); an open knob gets its close prompt and a running shot its stop prompt |
 | q | Stop the steps and go to the final checks |
 
 ## 3. The steps
@@ -86,9 +87,11 @@ code, a fault in the log, a rocker the machine did not follow, or a temperature 
 A step is a function that takes the drill, added to `STEPS` in `drill.py`:
 
 - `d.act(action, text)` tells the owner what to do (`action` is a short name, used by the tests' model of the machine);
-- `d.wait(what, until, timeout, unless=None)` reads until `until(status)` holds, and returns `"met"`, `"ended"` or
-  `"timeout"`; `d.pause(seconds)` keeps reading. A step never asks for Enter: it waits on the readings, and tells the
-  owner when to undo what they did (close the knob, flip the rocker back);
+- `d.wait(what, until, unless=None, on_esc=WARN)` reads until `until(status)` holds, as long as it takes, and returns
+  `"met"` or `"ended"` (`unless` came first); Esc ends the step with `what` recorded as not seen. Give it a `timeout`
+  only where the time is the check (the pump stops within 3 s). `d.pause(seconds)` keeps reading;
+- `with d.opened(action, text, close_action, close_text):` for something the owner opens and the drill closes again:
+  the close prompt comes however the block ends. A step never asks for Enter;
 - `d.check(WARN or FAIL, name, ok, detail)` records a verdict; `d.window(since)` gives the statuses read since then.
 
 Then give `FakeClassic` in `test_drill.py` what the step needs and run

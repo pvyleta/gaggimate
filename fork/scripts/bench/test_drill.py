@@ -151,6 +151,8 @@ class FakeClassic:
         return self._status()
 
     def next_status(self, timeout):
+        if self.t > 4 * 3600:  # a wait that never ends would hang the test run
+            raise AssertionError("the drill waited four model hours")
         self._tick(max(timeout, 0.01))
         return self._status()
 
@@ -231,8 +233,9 @@ class WholeDrillTests(unittest.TestCase):
     def test_a_dead_brew_rocker_fails_and_the_drill_goes_on(self):
         m = FakeClassic(mode="brew", temp=93)
         m.dead_brew_rocker = True
+        self.press_after(m, "brew_on", "esc")  # the owner sees nothing happen and ends the step
         d, out = run(m, [s for s in drill.STEPS if s.name in ("blind", "steam")])
-        self.assertIn(("blind", "the brew rocker starts a shot"), verdicts(d, drill.FAIL), out)
+        self.assertIn(("blind", "ended with Esc while waiting for the shot to start"), verdicts(d, drill.FAIL), out)
         self.assertIn(("steam", "the steam rocker selects Steam"), verdicts(d, drill.PASS), out)
 
     def test_an_error_during_a_shot_is_a_fail(self):
@@ -252,17 +255,98 @@ class WholeDrillTests(unittest.TestCase):
         m = FakeClassic()
         m.keys = [(1.0, "q")]
         d, out = run(m)
-        self.assertIn(("wake", "stopped by the owner"), verdicts(d, drill.INFO), out)
+        self.assertIn(("wake", "steps stopped"), verdicts(d, drill.INFO), out)
         self.assertIn(("final", "controller log clean"), verdicts(d, drill.PASS), out)
 
-    def test_s_skips_one_step(self):
+    def test_a_step_waits_without_a_time_limit_until_esc(self):
         m = FakeClassic()
-        m.keys = [(1.0, "s")]
+        m.keys = [(600.0, "esc")]  # ten minutes of nothing happening
         d = drill.Drill(m, FakeKeys(m), out=io.StringIO(), color=False, hands=lambda action: None)  # nobody acts
         drill.run_drill(d, [s for s in drill.STEPS if s.name in ("wake", "heat")])
         out = d.out.getvalue()
-        self.assertIn(("wake", "skipped by the owner"), verdicts(d, drill.INFO), out)
+        self.assertIn(("wake", "ended with Esc while waiting for Brew mode"), verdicts(d, drill.FAIL), out)
+        self.assertGreaterEqual(m.t, 600.0)
         self.assertIn(("heat", "not in Brew, cannot heat for a shot"), verdicts(d, drill.FAIL), out)
+
+    def test_a_slow_heat_up_is_a_warning_and_the_drill_waits_for_it(self):
+        m = FakeClassic(mode="brew", temp=30)
+        original = m._tick
+
+        def slow(dt):
+            original(dt)
+            m.temp -= 1.45 * dt if m.heater > 50 else 0  # 0.05 C/s instead of 1.5 while it heats
+
+        m._tick = slow
+        d, out = run(m, [s for s in drill.STEPS if s.name == "heat"])
+        self.assertIn(("heat", "reaches brew temperature"), verdicts(d, drill.WARN), out)
+        self.assertGreater(m.t, drill.BREW_HEAT_S)
+
+    def test_esc_in_a_shot_waits_for_it_to_stop_before_the_next_step(self):
+        m = FakeClassic(mode="brew", temp=93)
+        m.portafilter = "blind"
+        m.frozen_pressure = 3.0  # never reaches 7 bar in the first shot
+        original = m.hands
+        calls = []
+
+        def hands(a):
+            calls.append(a)
+            if a == "brew_on" and calls.count("brew_on") == 1:
+                m.keys.append((m.t + 0.5, "esc"))
+            if a == "brew_off" and calls.count("brew_off") == 1:
+                m.keys.append((m.t + 3.0, "noop"))  # the owner takes a few seconds to flip it
+                m.off_at = m.t + 3.0
+                return None
+            return original(a)
+
+        m.hands = hands
+        m.off_at = None
+        tick = m._tick
+
+        def ticking(dt):
+            tick(dt)
+            if m.off_at is not None and m.t >= m.off_at:
+                m.off_at = None
+                m.frozen_pressure = None
+                original("brew_off")
+
+        m._tick = ticking
+        d, out = run(m, [s for s in drill.STEPS if s.name in ("blind", "bleed")])
+        bleed = out[out.index("== bleed"):]
+        self.assertIn("waiting for the shot to start", bleed)
+        self.assertGreater(calls.count("brew_on"), 1)  # the bleed asked for its own shot
+        self.assertLess(out.index("waiting for the shot to stop"), out.index("== bleed"), out)
+
+    def test_giving_up_on_a_running_shot_stops_the_steps(self):
+        m = FakeClassic(mode="brew", temp=93)
+        m.portafilter = "blind"
+        m.frozen_pressure = 3.0
+        original = m.hands
+
+        def hands(a):
+            if a == "brew_on":
+                m.keys.append((m.t + 0.5, "esc"))
+            if a == "brew_off":  # the rocker does nothing; the owner gives up with q
+                m.keys.append((m.t + 0.5, "q"))
+                return None
+            return original(a)
+
+        m.hands = hands
+        d, out = run(m, [s for s in drill.STEPS if s.name in ("blind", "bleed")])
+        self.assertIn(("blind", "a shot was still running when the drill gave up waiting for it"),
+                      verdicts(d, drill.FAIL), out)
+        self.assertNotIn("== bleed", out)
+        self.assertEqual(out.count("A shot is still running"), 1, out)
+        self.assertNotIn(("bleed", "the brew rocker starts a shot"), verdicts(d, drill.PASS), out)
+        self.assertIn(("final", "no error on the machine now"), verdicts(d, drill.PASS), out)
+
+    def test_esc_in_a_shot_says_how_to_stop_it(self):
+        m = FakeClassic(mode="brew", temp=93)
+        m.portafilter = "blind"
+        m.frozen_pressure = 3.0  # never reaches 7 bar
+        self.press_after(m, "brew_on", "esc")
+        d, out = run(m, [s for s in drill.STEPS if s.name == "blind"])
+        self.assertIn("A shot is still running", out)
+        self.assertFalse(m.active)
 
     def test_the_draw_counts_from_the_peak_and_says_when_to_close(self):
         m = FakeClassic(mode="steam", temp=150)
@@ -274,12 +358,15 @@ class WholeDrillTests(unittest.TestCase):
         self.assertFalse(m.steam_valve)
         self.assertLess(m.t, 30, out)  # the knob was closed about 0.5 s after the 2 C drop, not after a fixed time
 
-    def test_a_draw_the_reading_does_not_see_times_out_and_still_says_close(self):
+    def test_a_draw_the_reading_does_not_see_waits_for_esc_and_still_says_close(self):
         m = FakeClassic(mode="steam", temp=150)
         original = m.hands
         m.hands = lambda action: None if action == "steam_open" else original(action)
+        m.keys = [(120.0, "esc")]
         d, out = run(m, [s for s in drill.STEPS if s.name == "draw"])
-        self.assertIn(("draw", "the boiler reading sees the steam draw"), verdicts(d, drill.WARN), out)
+        self.assertIn(("draw", "ended with Esc while waiting for the boiler reading to drop 2 C"),
+                      verdicts(d, drill.WARN), out)
+        self.assertGreaterEqual(m.t, 120.0)
         self.assertIn("Close the STEAM knob now.", out)
         self.assertNotIn("Enter", out)
 
@@ -301,13 +388,14 @@ class WholeDrillTests(unittest.TestCase):
 
         m.hands = hands
 
-    def test_skip_during_the_draw_still_says_close(self):
+    def test_esc_during_the_draw_still_says_close(self):
         m = FakeClassic(mode="steam", temp=150)
         m.coast_until = 30.0
-        self.press_after(m, "steam_open", "s")
+        self.press_after(m, "steam_open", "esc")
         d, out = run(m, [s for s in drill.STEPS if s.name in ("draw", "steam-off")])
-        self.assertIn(("draw", "skipped by the owner"), verdicts(d, drill.INFO), out)
-        self.assertLess(out.index("Close the STEAM knob now."), out.index("skipped by the owner"), out)
+        self.assertIn(("draw", "ended with Esc while waiting for the boiler reading to drop 2 C"),
+                      verdicts(d, drill.WARN), out)
+        self.assertLess(out.index("Close the STEAM knob now."), out.index("ended with Esc"), out)
         self.assertFalse(m.steam_valve)
 
     def test_quit_with_the_knob_open_in_a_shot_still_says_close(self):
