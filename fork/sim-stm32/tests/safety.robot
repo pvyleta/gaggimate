@@ -1,9 +1,9 @@
 *** Comments ***
 Stage 4d of SQ-07 (#92): the controller's safety paths with the machine around the board.
-Each test switches the heater, the valve and the pump on through the module stand-in (module.py), as the module would,
-then breaks something and checks, from the plant's lines and the hooks' lines (" t=<seconds>"), that the controller
-turns the outputs off within the limits its code sets, that they stay off, and what the module hears. The tests only
-watch: no safety path is changed for them. The faults and the stalled tasks come from the test-fault image of slot A
+Each test switches the heater, the valve, the pump and the alt relay on through the module stand-in (module.py), as the
+module would, then breaks something and checks, from the plant's lines and the hooks' lines (" t=<seconds>"), that the
+controller turns the outputs off within the limits its code sets, that they stay off, and what the module hears. The
+tests only watch: no safety path is changed for them. The faults and the stalled tasks come from the test-fault image of slot A
 (fault_traps.robot), the open thermocouple and the welded heater relay from the models (fork/sim-stm32/README.md).
 
 Where each safety path of AGENTS.md hard rule 1 is tested in the sim:
@@ -11,26 +11,27 @@ Where each safety path of AGENTS.md hard rule 1 is tested in the sim:
   own so that its long watches run beside these);
 - the heater held off until the thermocouple's first valid read: a thermocouple that reads open circuit from power-on,
   runaway.robot;
-- the 20 s link-loss stop: boot.robot (no module at all) and plant.robot (outputs on, then the pings stop);
+- the 20 s link-loss stop: boot.robot (no module at all) and plant.robot (outputs on, the alt relay too, then the pings
+  stop);
 - the pump gate's zero-cross watchdog: zero_cross.robot;
-- the fail-safe stop: every output off at a fault, a failed configASSERT and abort(), here; each fault trap and the record
-  it leaves, fault_traps.robot;
+- the fail-safe stop: every output off at a fault, a failed configASSERT and abort(), here, the alt relay (SSR2, PA8)
+  and the pump's gate at full power included; each fault trap and the record it leaves, fault_traps.robot;
 - the task watchdog: a stalled loop, brew switch, heater (with the heater on) and pump task (with the pump running), here;
   a hung processor, which only the hardware watchdog catches, reset_flags.robot;
-- the post-mortem: the record, fault_traps.robot and here; the report that reaches the module after the reset, here.
+- the post-mortem: the record, fault_traps.robot and here; the report that reaches the module after the reset, here;
+- the update gate: refused with the heater, the pump alone or the valve alone on, refusals.robot.
 Not reached in the sim (no test here would catch them broken; fork/sim-stm32/README.md, "Safety paths"):
 - a reading of 0 C or below counting as a failed read (host tests only, test_thermocouple_cutoff);
 - the autotune's aborts on a sensor error or above 125 C (no autotune command in module.py, no host test of the abort);
-- the alt relay (SSR2, PA8): nothing switches it on, so a stop that missed it would pass;
 - the HardFault_Handler and BusFault_Handler entries (Renode reads 0 from unmapped memory, and no test fault escalates);
 - a stall of the steam switch's task, and a task that never starts (the task watchdog's 15 s start-up budget);
-- outputs off at power-on: Renode starts the pins low and the plant counts a reset as every output off;
-- the update gate refusing with only the pump or only the valve on (refusals.robot tries the heater).
+- outputs off at power-on: Renode starts the pins low and the plant counts a reset as every output off.
 What the sim cannot reach stays with the machine: the side-quest file's stage 4 wrap-up.
 
 The outputs as the plant logs them: heater, valve and alt as they change; the pump, which PSM pulses at the zero-crosses,
 as on, and as off once its gate has stayed low for 2.5 s (GaggiPlant.cs). So a pump logged off 2.5 s after a stop has not
-had a single pulse since the stop.
+had a single pulse since the stop. The tests run the pump at full power, where PSM never holds the gate low by itself
+(safety.resource, The Pump Had No Pulse After The Stop).
 
 
 *** Settings ***
@@ -60,9 +61,10 @@ ${TASK_BREW_SWITCH}     5
 
 *** Test Cases ***
 A Fault Turns Every Output Off At Once
-    [Documentation]    With the heater at full power, the valve open and the pump at half power, the controller reads
-    ...    through a null pointer. The MemManage handler ends in the fail-safe stop, which masks interrupts and drives the
-    ...    outputs off before it does anything else, then spins without reloading the watchdog. The watchdog resets the
+    [Documentation]    Pins driveOutputsOff() (gm_failsafe.cpp) for all four outputs. With the heater at full power, the
+    ...    valve open, the pump at full power and the alt relay on, the controller reads through a null pointer. The
+    ...    MemManage handler ends in the fail-safe stop, which masks interrupts and drives the outputs off before it does
+    ...    anything else, then spins without reloading the watchdog. The watchdog resets the
     ...    chip after its 2 s, and the controller boots with every output off. From the stop on, the stand-in sends nothing
     ...    but keepalives, so that anything that comes on would be the controller's own doing: nothing does, through the
     ...    reset and for 5 s after the next "Initialization done".
@@ -76,6 +78,7 @@ A Fault Turns Every Output Off At Once
     # keep=true from here: the check at the end looks at every line since the fault, an output that came back on
     # between these lines included.
     ${heater}=    Wait For Log Entry    plant: heater off    timeout=1    keep=true
+    ${alt}=    Wait For Log Entry    plant: alt off    timeout=1    keep=true
     ${valve}=    Wait For Log Entry    plant: valve closed    timeout=1    keep=true    pauseEmulation=true
     Execute Command    module_pings 0
     ${reset}=    Wait For Log Entry    == bootloader Reset_Handler    timeout=3    keep=true
@@ -85,19 +88,22 @@ A Fault Turns Every Output Off At Once
     Should Not Be In Log    ${ANY_OUTPUT_ON}    timeout=5    treatAsRegex=true
     ${t_fault}=    Time Of    ${fault}
     ${t_heater}=    Time Of    ${heater}
+    ${t_alt}=    Time Of    ${alt}
     ${t_valve}=    Time Of    ${valve}
     ${t_reset}=    Time Of    ${reset}
     ${t_pump}=    Time Of    ${pump}
     Should Be True    0 <= ${t_heater} - ${t_fault} < 0.001    the heater went off at ${t_heater} s, the fault at ${t_fault} s
+    Should Be True    0 <= ${t_alt} - ${t_fault} < 0.001    the alt relay went off at ${t_alt} s, the fault at ${t_fault} s
     Should Be True    0 <= ${t_valve} - ${t_fault} < 0.001    the valve closed at ${t_valve} s, the fault at ${t_fault} s
-    Should Be True    2.4 <= ${t_pump} - ${t_fault} < 2.7    the pump went off at ${t_pump} s, the fault at ${t_fault} s
+    The Pump Had No Pulse After The Stop    ${t_pump}    ${t_fault}
     The Watchdog Reset The Chip    ${reset}    ${t_fault}
     Field Should Be    ${record}    REASON    ${STOP_MEMMANAGE}
 
 A Stalled Task Trips The Task Watchdog And The Next Boot Reports It
-    [Documentation]    With the heater at full power, the valve open and the pump at half power, the loop task blocks
-    ...    for good and stops marking itself alive. The heater and pump tasks run on, so the outputs stay on until the
-    ...    task watchdog's supervisor finds the loop task's mark more than 2 s old (it checks every 100 ms) and calls the
+    [Documentation]    Pins the task watchdog's stop for the loop task, and driveOutputsOff() for all four outputs. With
+    ...    the heater at full power, the valve open, the pump at full power and the alt relay on, the loop task blocks for
+    ...    good and stops marking itself alive. The heater and pump tasks run on, so the outputs stay on until the task
+    ...    watchdog's supervisor finds the loop task's mark more than 2 s old (it checks every 100 ms) and calls the
     ...    fail-safe stop: outputs off, then the record, then no more watchdog reloads. After the watchdog's reset the
     ...    next boot reports the stop to the module over J1, as the module's controller log shows it (the stand-in
     ...    subscribes to that log as the module does).
@@ -112,6 +118,7 @@ A Stalled Task Trips The Task Watchdog And The Next Boot Reports It
     # keep=true until the check below, which looks at every line from the stop through the reset; after that the
     # stand-in sends its state again and the outputs come back on, as they would with the module.
     ${heater}=    Wait For Log Entry    plant: heater off    timeout=1    keep=true
+    ${alt}=    Wait For Log Entry    plant: alt off    timeout=1    keep=true
     ${valve}=    Wait For Log Entry    plant: valve closed    timeout=1    keep=true
     ${reset}=    Wait For Log Entry    == bootloader Reset_Handler    timeout=3    keep=true
     ${record}=    Wait For Log Entry    ${RECORD}    timeout=1    keep=true
@@ -119,12 +126,14 @@ A Stalled Task Trips The Task Watchdog And The Next Boot Reports It
     Should Not Be In Log    ${ANY_OUTPUT_ON}    timeout=0.1    treatAsRegex=true
     ${t_stop}=    Time Of    ${stop}
     ${t_heater}=    Time Of    ${heater}
+    ${t_alt}=    Time Of    ${alt}
     ${t_valve}=    Time Of    ${valve}
     ${t_pump}=    Time Of    ${pump}
     # The heater was at full power since before the stall, so its first "off" is the stop's.
     Should Be True    0 <= ${t_heater} - ${t_stop} < 0.001    the heater went off at ${t_heater} s, the stop at ${t_stop} s
+    Should Be True    0 <= ${t_alt} - ${t_stop} < 0.001    the alt relay went off at ${t_alt} s, the stop at ${t_stop} s
     Should Be True    0 <= ${t_valve} - ${t_stop} < 0.001    the valve closed at ${t_valve} s, the stop at ${t_stop} s
-    Should Be True    2.4 <= ${t_pump} - ${t_stop} < 2.7    the pump went off at ${t_pump} s, the stop at ${t_stop} s
+    The Pump Had No Pulse After The Stop    ${t_pump}    ${t_stop}
     The Watchdog Reset The Chip    ${reset}    ${t_stop}
     Field Should Be    ${record}    REASON    ${STOP_TASK_STALL}
     Field Should Be    ${record}    DETAIL    ${TASK_LOOP}
@@ -143,9 +152,10 @@ A Stalled Task Trips The Task Watchdog And The Next Boot Reports It
     Should Contain    ${line}    stop=task-stall code=11 count=1 boots=1 upms=${upms} ipsr=0 task=loop at=0x
 
 A Stalled Switch Task Trips The Task Watchdog
-    [Documentation]    T-83: the tasks that read the brew and steam switches are watched too. With the heater at full
-    ...    power, the valve open and the pump at half power, the brew switch's task is suspended. Its switch drives no
-    ...    output, and the loop, heater and pump tasks run on, so the outputs stay on until the supervisor finds that
+    [Documentation]    T-83: the tasks that read the brew and steam switches are watched too. Pins the task watchdog's
+    ...    stop for the brew switch's task, and driveOutputsOff() for all four outputs. With the heater at full power, the
+    ...    valve open, the pump at full power and the alt relay on, the brew switch's task is suspended. Its switch drives
+    ...    no output, and the loop, heater and pump tasks run on, so the outputs stay on until the supervisor finds that
     ...    task's mark more than 2 s old and calls the fail-safe stop: outputs off at once, the record names the task.
     Set Up The Plant    ${SETUP_FAULTTEST}
     ${at}=    Execute Command    sysbus GetSymbolAddress "gm_test_fault_kind"
@@ -156,6 +166,7 @@ A Stalled Switch Task Trips The Task Watchdog
     Switch On The Outputs
     ${stop}=    Wait For Log Entry    == gm_failsafe_stop    timeout=6
     ${heater}=    Wait For Log Entry    plant: heater off    timeout=1    keep=true
+    ${alt}=    Wait For Log Entry    plant: alt off    timeout=1    keep=true
     ${valve}=    Wait For Log Entry    plant: valve closed    timeout=1    keep=true
     ${reset}=    Wait For Log Entry    == bootloader Reset_Handler    timeout=3    keep=true
     ${record}=    Wait For Log Entry    ${RECORD}    timeout=1    keep=true
@@ -163,11 +174,13 @@ A Stalled Switch Task Trips The Task Watchdog
     Should Not Be In Log    ${ANY_OUTPUT_ON}    timeout=0.1    treatAsRegex=true
     ${t_stop}=    Time Of    ${stop}
     ${t_heater}=    Time Of    ${heater}
+    ${t_alt}=    Time Of    ${alt}
     ${t_valve}=    Time Of    ${valve}
     ${t_pump}=    Time Of    ${pump}
     Should Be True    0 <= ${t_heater} - ${t_stop} < 0.001    the heater went off at ${t_heater} s, the stop at ${t_stop} s
+    Should Be True    0 <= ${t_alt} - ${t_stop} < 0.001    the alt relay went off at ${t_alt} s, the stop at ${t_stop} s
     Should Be True    0 <= ${t_valve} - ${t_stop} < 0.001    the valve closed at ${t_valve} s, the stop at ${t_stop} s
-    Should Be True    2.4 <= ${t_pump} - ${t_stop} < 2.7    the pump went off at ${t_pump} s, the stop at ${t_stop} s
+    The Pump Had No Pulse After The Stop    ${t_pump}    ${t_stop}
     The Watchdog Reset The Chip    ${reset}    ${t_stop}
     Field Should Be    ${record}    REASON    ${STOP_TASK_STALL}
     Field Should Be    ${record}    DETAIL    ${TASK_BREW_SWITCH}
@@ -183,22 +196,25 @@ A Stalled Switch Task Trips The Task Watchdog
 A Stalled Heater Task Is Stopped With The Heater On
     [Documentation]    #175: the heater's own task switches the heater. It is suspended at a moment the heater is on, so
     ...    the heater stays on while the loop, the pump and every other task run on, until the supervisor finds the heater
-    ...    task's mark more than 2 s old and calls the fail-safe stop: every output off at once, the record names the task.
+    ...    task's mark more than 2 s old and calls the fail-safe stop: every output off at once (driveOutputsOff(), the
+    ...    alt relay and the pump's gate included), the record names the task.
     ${record}=    A Task Stalled With Its Output On Trips The Task Watchdog    ${KIND_HEATER_STALL}    heater    2000
     Field Should Be    ${record}    DETAIL    ${TASK_HEATER}
 
 A Stalled Pump Task Is Stopped With The Pump Running
-    [Documentation]    #175: the pump's task sets the pump's power, and the zero-cross interrupt keeps pulsing the gate at
-    ...    that power when the task stops. It is suspended at a moment the gate is on, so the pump runs on until the
-    ...    supervisor finds the pump task's mark more than 1 s old and calls the fail-safe stop: every output off at once,
-    ...    no pulse after it, the record names the task.
+    [Documentation]    #175: the pump's task sets the pump's power, and the zero-cross interrupt keeps driving the gate at
+    ...    that power when the task stops (high at every decision, at the full power used here). It is suspended at a
+    ...    moment the gate is on, so the pump runs on until the supervisor finds the pump task's mark more than 1 s old and
+    ...    calls the fail-safe stop: every output off at once (driveOutputsOff(), the alt relay included), no pulse after
+    ...    it, the record names the task.
     ${record}=    A Task Stalled With Its Output On Trips The Task Watchdog    ${KIND_PUMP_STALL}    pump    1000
     Field Should Be    ${record}    DETAIL    ${TASK_PUMP}
 
 A Failed Assert Turns Every Output Off At Once
     [Documentation]    #175: a kernel call with a null queue handle fails the kernel's own configASSERT. The kernel's C
     ...    files are built with the fork's configASSERT (STM32FreeRTOSConfig.h), which calls the fail-safe stop: every
-    ...    output off at once, the record names the reason and the kernel function.
+    ...    output off at once (driveOutputsOff(), the alt relay and the pump's gate included), the record names the reason
+    ...    and the kernel function.
     Set Up The Plant    ${SETUP_FAULTTEST}
     ${function}=    Function Start    uxQueueMessagesWaiting
     Switch On The Outputs And Set The Fault    ${KIND_ASSERT}
@@ -210,7 +226,8 @@ A Failed Assert Turns Every Output Off At Once
 
 An Abort Turns Every Output Off At Once
     [Documentation]    #175: newlib's abort() ends in _exit(), as assert(), std::terminate and a pure virtual call do. The
-    ...    fork's _exit() calls the fail-safe stop: every output off at once, the record names the reason and _exit().
+    ...    fork's _exit() calls the fail-safe stop: every output off at once (driveOutputsOff(), the alt relay and the
+    ...    pump's gate included), the record names the reason and _exit().
     Set Up The Plant    ${SETUP_FAULTTEST}
     ${function}=    Function Start    _exit
     Switch On The Outputs And Set The Fault    ${KIND_ABORT}
