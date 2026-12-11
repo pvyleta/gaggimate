@@ -74,9 +74,10 @@ from J1 and starts with the board.
 
 ![The J1 cable on an ESP32-S3 N16R8 module, with the SD card reader the Gaggiuino headless build used](assets/j1-wiring.png)
 
-*Wiring of the fork author's module, from the Gaggiuino headless build it ran before
-([build log](https://github.com/a4vgx7b2M/gaggiuino-esp32-loader/issues/22)). The SD card reader on the right is
-optional and unused by GaggiMate; this is exactly the wiring GaggiMate runs on, unchanged.*
+*The fork author's module as wired for Gaggiuino's headless firmware
+([build log](https://github.com/a4vgx7b2M/gaggiuino-esp32-loader/issues/22)), and GaggiMate runs on it unchanged. Only
+the J1 connector (bottom left: 5 V, GPIO18, GPIO17, GND) matters. The micro SD reader is left over from Gaggiuino:
+GaggiMate does not use it, so you can leave it out.*
 
 <details markdown="1">
 <summary>The BlackPill's pins, for reference</summary>
