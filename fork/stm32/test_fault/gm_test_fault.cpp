@@ -161,6 +161,7 @@ void gm_test_fault_poll() {
     case 3: {
         // A read through a null pointer: the null guard.
         static volatile uintptr_t nullAddress = 0;
+        // cppcheck-suppress nullPointer ; the fault this kind is for
         const uint32_t value = *reinterpret_cast<volatile uint32_t *>(nullAddress);
         __asm volatile("" : : "r"(value));
         break;
@@ -168,6 +169,7 @@ void gm_test_fault_poll() {
     case 4: {
         // A 32-bit integer division by zero: SDIV.
         static volatile int32_t divisor = 0;
+        // cppcheck-suppress zerodiv ; the fault this kind is for
         const int32_t quotient = 1000 / divisor;
         __asm volatile("" : : "r"(quotient));
         break;
@@ -196,6 +198,7 @@ void gm_test_fault_poll() {
         // A 64-bit integer division by zero: the run-time library hands it to __aeabi_ldiv0 (gm_fault_traps.cpp), which
         // divides by zero in hardware.
         static volatile uint64_t divisor = 0;
+        // cppcheck-suppress zerodiv ; the fault this kind is for
         const uint64_t quotient = 1000u / divisor;
         __asm volatile("" : : "r"(static_cast<uint32_t>(quotient)));
         break;

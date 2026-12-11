@@ -104,12 +104,12 @@ struct Report {
     uint32_t gapBoot[task_watchdog::TASK_COUNT] = {};
 } report;
 
-char lineBuffer[kMaxText + 3]; // text, CR LF and the NUL of Line; used by the diagnostics task only
+char lineBuffer[kMaxText + 3];    // text, CR LF and the NUL of Line; used by the diagnostics task only
 gm_diag_logic::MarkAges markAges; // used by the diagnostics task only
 
 // Copy the marks, then read the clock, as the supervisor does (gm_task_watchdog.cpp).
 void sampleMarks() {
-    uint32_t marks[task_watchdog::TASK_COUNT];
+    uint32_t marks[task_watchdog::TASK_COUNT] = {};
     for (uint8_t task = 0; task < task_watchdog::TASK_COUNT; ++task)
         marks[task] = gm_task_marks[task].load(std::memory_order_relaxed);
     markAges.sample(xTaskGetTickCount(), marks);
