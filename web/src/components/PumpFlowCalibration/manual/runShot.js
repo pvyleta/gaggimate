@@ -10,9 +10,16 @@ import {
   SHOT_SAVED_POLL_RETRIES,
 } from '../constants.js';
 import { CALIBRATION_PROFILE_ID } from '../profile.js';
+import { COOLING_PROFILE_ID } from '../../../utils/boilerCooling.js';
 import { t } from '@lingui/core/macro';
 
-const CALIBRATION_IDS = new Set([CALIBRATION_PROFILE_ID, SETUP_PROFILE_ID, RUN_PROFILE_ID]);
+// The profiles these runs create and delete: never one to put back.
+const CALIBRATION_IDS = new Set([
+  CALIBRATION_PROFILE_ID,
+  SETUP_PROFILE_ID,
+  RUN_PROFILE_ID,
+  COOLING_PROFILE_ID,
+]);
 // A stop sent before the module reported the process active may never show one; end the wait after this.
 const STOP_GRACE_MS = 3000;
 const MODE_STANDBY = 0;

@@ -5,6 +5,7 @@ import { OverviewChart } from '../../../components/OverviewChart.jsx';
 import { Spinner } from '../../../components/Spinner.jsx';
 import Section from '../../../components/Card.jsx';
 import PumpFlowCalibration from '../../../components/PumpFlowCalibration/index.jsx';
+import BoilerCooling from '../../../components/BoilerCooling.jsx';
 import { SettingsFormField } from '../../../components/SettingsFormField.jsx';
 import { MACHINE_PROFILES, parseProfileSelection } from '../../../utils/machineProfiles.js';
 import {
@@ -242,6 +243,10 @@ export function CalibrationTab({ formData, setField }) {
           currentCoeffs={formData.pumpModelCoeffs}
           onApplied={coeffs => setField('pumpModelCoeffs', coeffs)}
         />
+      </Section>
+
+      <Section title={t`Cool the boiler`} className='h-full'>
+        <BoilerCooling />
       </Section>
     </div>
   );

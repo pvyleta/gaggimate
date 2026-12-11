@@ -779,6 +779,26 @@ class KitchenScaleCalibrationTests(SimTestCase):
         pumped = sum(b["pump_flow"] * (b["time_ms"] - a["time_ms"]) / 1000 for a, b in zip(samples, samples[1:]))
         self.assertGreater(pumped, 0)
 
+    def test_the_boiler_cooling_run_holds_2_bar_with_the_heater_target_low_and_is_not_saved(self):
+        """#304: the web UI's Cool the boiler card (web/src/utils/boilerCooling.js) runs this profile and stops it when
+        the boiler reads the target. Brew mode must take the profile's 20 C as the heater's target, so the heater stays
+        off while hot water leaves, and the run must not be saved as a shot."""
+        profile = {"id": "boiler-cooling", "label": "[Utility] Cool the boiler", "type": "pro", "temperature": 20,
+                   "utility": True, "phases": [self.pressure_phase("Cool", "brew", 120, 2, "ease-out")]}
+        try:
+            before = self.run_profile(profile)
+            self.wait(["target_temp==20"], 10, "the heater's target is the profile's 20 C")
+            self.wait(["pressure>1.5"], 15, "the pump builds about 2 bar")
+            self.m.send({"tp": "req:process:deactivate"})
+            self.wait(["process.active==false"], 10, "the cooling run stops when asked")
+            deadline = time.monotonic() + 5
+            while time.monotonic() < deadline:
+                self.m.receive(0.5)
+            self.assertFalse([e for e in self.m.events if e.get("tp") == "evt:history-shot-saved"])
+            self.assertEqual(set(self.newest_shot_ids()), before)
+        finally:
+            self.remove_profile(profile["id"])
+
 
 if __name__ == "__main__":
     unittest.main()
