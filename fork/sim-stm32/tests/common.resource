@@ -6,7 +6,8 @@ Documentation       What the BlackPill sim tests share (SQ-07 (#92)). fork/scrip
 
 *** Variables ***
 ${SETUP}                    ${EMPTY}
-# The same machine with the test-fault slot A image (-DGM_STM32_TEST_FAULT), which fork/scripts/sim.sh stm32 test builds.
+# The same machine with the test-fault slot A image (env:controller-stm32-blackpill-faulttest-a), which fork/scripts/sim.sh
+# stm32 test builds.
 ${SETUP_FAULTTEST}          ${EMPTY}
 # RM0383 memory map.
 ${FLASH}                    0x08000000

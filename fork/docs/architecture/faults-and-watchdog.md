@@ -204,7 +204,8 @@ fault inside an interrupt stacked near the top of the main stack is still intact
 ### 3.1 Marks and the supervisor
 
 Each watched task calls `gm_task_alive()` as it runs, normally once per pass and inside long control loops: one read of the
-tick counter and one 32-bit store, with no lock (`fork/stm32/lib/runtime/src/gm_task_watchdog.h`). A supervisor task,
+tick counter and one 32-bit store, with no lock, and nothing else in any build (`fork/stm32/lib/runtime/src/gm_task_watchdog.h`;
+the diagnostics and the test-fault builds only read the marks). A supervisor task,
 `taskwdt` (`gm_task_watchdog.cpp`, 768 B of stack), runs at the highest priority (`configMAX_PRIORITIES - 1`, above the
 `esp_timer` service and the kernel's timer task), so a task that hogs the processor cannot starve it. Every 100 ms
 (`CHECK_PERIOD_MS`) it copies the marks and asks `task_watchdog::Checker` (`gm_task_watchdog_logic.h`). If every mark is
@@ -699,8 +700,9 @@ Code: `fork/stm32/lib/runtime/src/gm_diag.cpp`, with the pure parts in `gm_diag_
   (`gm_usb_try_write()`, shared with `gm_log`; a few microseconds per line, DERIVED, 7 or 8 lines per record), so no other
   task can take the room in between and `USBSerial::write()` never reaches its spin loop. With no room it sleeps 3 ticks and
   retries, at most 4 times, then drops the line and counts it (`drop`).
-- It takes no lock a control task needs. The task watchdog marks, the ADC counters and the gap maxima are plain relaxed
-  atomics, one writer each. A stack's margin is read on a handle noted when the task was created (`gm_xTaskCreate` in
+- It takes no lock a control task needs. The ADC counters are plain relaxed atomics, one writer each. The task watchdog's
+  marks it only reads, as the supervisor does: every 10 ms (`GM_DIAG_SAMPLE_MS`) it copies them and keeps the oldest age of
+  each (`MarkAges` in `gm_diag_logic.h`), which is the `gap` record. A stack's margin is read on a handle noted when the task was created (`gm_xTaskCreate` in
   `fork/stm32/lib/compat/src/esp_compat.h` calls `gm_diag_register_task()`, so no task-creating code was edited): it takes
   the stack's base from `vTaskGetInfo()` and counts the fill bytes still untouched from just above the task's guard. That
   takes no lock and is preemptible; for all stacks together it is about 1.5 ms of CPU per record (DERIVED: about 30 KB at
@@ -712,7 +714,8 @@ Code: `fork/stm32/lib/runtime/src/gm_diag.cpp`, with the pure parts in `gm_diag_
 - The main stack is painted with a pattern once, as the task's first act, with interrupts masked for about 2 us, and only
   in thread mode on the process stack, when none of it is live. That is within milliseconds of the scheduler starting,
   before a USB host can start enumerating (it waits 100 ms), so the margin covers enumeration, the deepest interrupt use.
-- Cost to the watched tasks: `gm_task_alive()` gains one load, a subtraction and a compare. The ADC task gains one clock
+- Cost to the watched tasks: none to `gm_task_alive()`. The samples wake the diagnostics task 100 times a second, at the
+  lowest priority, for seven loads and compares and a task switch each, a few microseconds (DERIVED). The ADC task gains one clock
   read and a look at its timer's deadline per wake-up (`gm_diag_adc_woke()`, about 1 us, so about 0.1 % of the CPU at 1000
   wake-ups a second) and the counter updates, so the lateness it measures includes about 1 us of its own.
 
@@ -754,7 +757,7 @@ the shape (invented numbers, not a measurement):
 | `adc maxlate` | Longest such lateness in the interval, microseconds | Under 2000 (the period is 2000, with 600 of slack after the 1.4 ms conversion); 33 to 125 at idle (BENCH, L-155) | 5000 or more: look. 10000 or more is a stall |
 | `adc stall` | Since boot, samples 10 ms or more behind schedule, resynchronised (`missed` in the ADC task's own log) | 0 after start-up; the board showed 1 or 2 in every boot, all before the 15 s record, none after (BENCH, L-155) | Rising after start-up: a hole of 10 ms or more in the pressure data |
 | `adc err` | Since boot, I2C and ADC read errors (`errors` in that log) | 0 | Growing: bus or chip trouble. `stall` and `err` are added by the ADC task at its own 10 s report, so they lag up to 10 s and can step by two intervals at once |
-| `gap <task>=w/b` | For each task the watchdog checks (`loop`, `heater`, `tc`, `adc`, `pump`, `brew`, `steam`): the longest time in ms between two of its marks, in the interval (`w`) and since boot (`b`). This is what the supervisor compares with the timeout (2000, 2000, 1000, 2000, 1000, 2000, 2000). Resolution one tick. A record that outgrows a line's 108 characters of text (`kMaxText`) goes on in a second `gap` line | About 255, 12, 252, 4, 18, 101, 101 (DERIVED from the pass lengths in section 3.1); 249, 10, 249, 3, 17 for the first five at idle (BENCH, L-155) | `b` above half the timeout (1000, 1000, 500, 1000, 500, 1000, 1000): the margin is gone. Heater: an autotune marks once per control cycle of up to 999 ms, which is normal then |
+| `gap <task>=w/b` | For each task the watchdog checks (`loop`, `heater`, `tc`, `adc`, `pump`, `brew`, `steam`): the oldest its mark was seen, in ms, in the interval (`w`) and since boot (`b`). That is the age the supervisor compares with the timeout (2000, 2000, 1000, 2000, 1000, 2000, 2000), and the longest time between two marks to within the 10 ms between samples, so a gap shorter than 10 ms reads short. A record that outgrows a line's 108 characters of text (`kMaxText`) goes on in a second `gap` line | About 255, 12, 252, 4, 18, 101, 101 (DERIVED from the pass lengths in section 3.1); 249, 10, 249, 3, 17 for the first five at idle (BENCH, L-155) | `b` above half the timeout (1000, 1000, 500, 1000, 500, 1000, 1000): the margin is gone. Heater: an autotune marks once per control cycle of up to 999 ms, which is normal then |
 | `stk <task>=f/s` | Least stack ever free (`f`) and the stack's size (`s`), bytes. FreeRTOS fills a stack with a byte pattern; the diagnostics count what is still untouched from just above the task's guard (section 4.2), so `f` is what the task can still use, and as good as the code paths that have run. The 48 to 72 B below that (FreeRTOS's check bytes, alignment, the guard) are in `s` but never in `f` | Idle values for every task: L-155 | `f` under 256: problem; under 512: caution. An overflow stops the controller at the guard, or at the next task switch if a frame jumps over it (check method 2) |
 
 ### 8.4 Stack labels
@@ -774,8 +777,8 @@ known normal under load yet: write down the values during a brew in the
 
 ### 8.6 Limits
 
-The diagnostics see only what the timers allow: `msp` starts a few milliseconds after the scheduler, `gap` has one-tick
-resolution, and a stack margin counts bytes that still hold the fill pattern (a deep frame that never wrote its whole span
+The diagnostics see only what the timers allow: `msp` starts a few milliseconds after the scheduler, `gap` comes from
+samples 10 ms apart, so it can read up to 10 ms short of the longest gap (more while busier tasks hold the diagnostics off), and a stack margin counts bytes that still hold the fill pattern (a deep frame that never wrote its whole span
 can hide). `conv`, `wake` and `late` come from the ADC task's own view of its timer, not from a scope. With no reader nothing
 is logged, but the counters and maxima keep accumulating, so the first record after a reader appears covers the whole gap.
 
@@ -800,9 +803,10 @@ is logged, but the counters and maxima keep accumulating, so the first record af
 ### 9.2 The BlackPill sim
 
 `bash fork/scripts/sim.sh stm32 test` runs the real bootloader and slot A image in Renode against the Robot tests in
-`fork/sim-stm32/tests/` ([testing.md](../development/testing.md)). For the fault tests it also builds a test-fault image of
-slot A into `.pio/build-faulttest` (`-DGM_STM32_TEST_FAULT=3 -DGM_STM32_TEST_FAULT_DELAY_MS=10000`), and each test writes
-the kind it wants into `gm_test_fault_kind` before the fault time, so that one image covers every kind.
+`fork/sim-stm32/tests/` ([testing.md](../development/testing.md)). For the fault tests it also builds the test-fault image of
+slot A, `env:controller-stm32-blackpill-faulttest-a`, into `.pio/build-faulttest` (`-DGM_STM32_TEST_FAULT_KIND=3
+-DGM_STM32_TEST_FAULT_DELAY_MS=10000`), and each test writes the kind it wants into `gm_test_fault_kind` before the fault
+time, so that one image covers every kind.
 
 | File | What it shows |
 |---|---|
@@ -818,18 +822,20 @@ the kind it wants into `gm_test_fault_kind` before the fault time, so that one i
 
 ### 9.3 Faults on purpose
 
-A test-fault build faults on purpose, so that the stop, the record and the reset can be watched. It is off by default: the
-trigger and its call are compiled only with `-DGM_STM32_TEST_FAULT=<kind>`, so a normal build cannot reach them
-(`gm_test_fault_poll` is absent from its symbol table). `fork/scripts/build/build_controller_images.sh` and
+A test-fault build faults on purpose, so that the stop, the record and the reset can be watched. The trigger is
+`fork/stm32/test_fault/gm_test_fault.cpp`, which only `env:controller-stm32-blackpill-faulttest` and its slot A variant
+`-faulttest-a` build; they also set `GM_STM32_TEST_FAULT`, which compiles its call into the loop. No daily image has either:
+CI's `stm32` job builds every STM32 env and fails if `gm_test_fault_poll` is in a daily image or missing from a faulttest one
+(`fork/scripts/ci/build_report.sh`), and a daily env given `-DGM_STM32_TEST_FAULT` does not link. `fork/scripts/build/build_controller_images.sh` and
 `fork/scripts/release/release_fork.sh` refuse to run while `PLATFORMIO_BUILD_FLAGS` is set, so a test-fault build never
 rides into the module or a release. Flashing over the ST-Link happens only when the owner asks, with the machine unplugged
 at the wall (AGENTS.md hard rule 5). Build and flash a test build of slot A, then the normal one again:
 
 ```powershell
 $env:PYTHONUTF8 = "1"
-$env:PLATFORMIO_BUILD_FLAGS = "-DGM_STM32_TEST_FAULT=1"   # the kind, 1 to 9, below
-python -m platformio run -e controller-stm32-blackpill-a -t upload
-Remove-Item Env:PLATFORMIO_BUILD_FLAGS                    # afterwards: build and flash the normal firmware
+$env:PLATFORMIO_BUILD_FLAGS = "-DGM_STM32_TEST_FAULT_KIND=1"   # the kind, 1 to 9, below; 3 without it
+python -m platformio run -e controller-stm32-blackpill-faulttest-a -t upload
+Remove-Item Env:PLATFORMIO_BUILD_FLAGS                         # afterwards: flash the normal firmware
 python -m platformio run -e controller-stm32-blackpill-a -t upload
 ```
 
@@ -842,15 +848,17 @@ The test build logs `[W][test] test-fault build: fault <kind> in <ms> ms unless 
 pass. 20 s after boot (`GM_STM32_TEST_FAULT_DELAY_MS`), in a boot that found no record, the loop task faults. The boot after
 the fault reports it and does not fault again; once a reader has shown the report, press NRST to run the test again (that
 boot clears the record). So a slot build on trial crashes once and then confirms itself. Add
-`-DGM_STM32_TEST_FAULT_EVERY_BOOT` (test builds only, `gm_postmortem.cpp`) to fault at every boot, record or not, so that a
+`-DGM_STM32_TEST_FAULT_EVERY_BOOT` (test builds only, `gm_test_fault.h`) to fault at every boot, record or not, so that a
 slot on trial fails three times and is rejected ([firmware-update.md](firmware-update.md) section 5.3). If a fault does not
 happen, the code after it runs an undefined instruction: `stop=usagefault cfsr=0x00010000` (UNDEFINSTR) with `pc` in
 `gm_test_fault_poll()`.
 
-Kind 9 needs the handle of a task other than the loop. In a test-fault build only, `gm_task_alive()` also stores the
-calling task's handle in `gm_test_fault_marking_task[]`, one slot per watched task, and kind 9 suspends the task that last
-marked the brew switch's slot. The supervisor then sees that mark go stale; the record holds task 5 (`TASK_BREW_SWITCH`),
-which the next boot reports as `task=brew`.
+Kind 9 needs the handle of a task other than the loop. The mark says nothing of who made it, so the test-fault code finds
+the task by the name its creator gave it, `DigitalInput::loop`. The brew and the steam switch share that name, so it tries
+them in the order they were created: it suspends one, and if the brew switch's slot still moves after twice its longest
+normal pass (200 ms), it resumes that one and tries the next. The brew switch is created first, so the first try is the
+right one. The supervisor then sees that mark go stale; the record holds task 5 (`TASK_BREW_SWITCH`), which the next boot
+reports as `task=brew`.
 
 | Kind | What it does | Expected record |
 |---|---|---|
@@ -862,7 +870,7 @@ which the next boot reports as `task=brew`.
 | 6 | Calls into RAM | `stop=memmanage ipsr=4`, `cfsr=0x00000001` (IACCVIOL), `pc` = the RAM address (`ramCode`), `lr` in `gm_test_fault_poll()` |
 | 7 | Moves the loop task onto the main stack and recurses there, with the kernel's interrupts masked | `stop=memmanage ipsr=4 guard=msp`, `cfsr` with `0x00000082`, `mmfar` in 0x2001FC00 to 0x2001FC1F, `exc=0xffffffe9` or `0xfffffff9`; `pc` as for 5 |
 | 8 | Divides a 64-bit integer by zero | `stop=usagefault ipsr=6`, `cfsr=0x02000000`, `pc` in `__aeabi_ldiv0`, `lr` in `gm_test_fault_poll()` |
-| 9 | Suspends the brew switch's task, which stops marking itself alive while every other task runs on (T-83's bench stall test uses it) | About 2 s later `stop=task-stall task=brew ipsr=0`, then the reset as for 2. If the switch task never marked, the undefined instruction above |
+| 9 | Suspends the brew switch's task, which stops marking itself alive while every other task runs on (T-83's bench stall test uses it) | About 2 s later `stop=task-stall task=brew ipsr=0`, then the reset as for 2. If no task of that name stops the slot's mark, the undefined instruction above |
 
 In every kind the outputs must go off at the moment of the stop. The sim checks that (`safety.robot`); on the board it has
 not been seen yet (section 9.4).

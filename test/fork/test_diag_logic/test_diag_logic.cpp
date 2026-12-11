@@ -129,6 +129,51 @@ void test_per_second_rounds_to_the_nearest() {
     TEST_ASSERT_EQUAL_UINT32(4294967u, perSecond(4294967295u, 1000000)); // no overflow of the intermediate product
 }
 
+void test_mark_age() {
+    using task_watchdog::mark;
+    TEST_ASSERT_EQUAL_UINT32(0, markAge(5000, task_watchdog::NEVER)); // never marked
+    TEST_ASSERT_EQUAL_UINT32(249, markAge(5000, mark(4750)));         // marks are `tick | 1`, so up to one tick short
+    TEST_ASSERT_EQUAL_UINT32(0, markAge(5000, mark(5000)));           // 5001: newer than the clock read after it
+    TEST_ASSERT_EQUAL_UINT32(0, markAge(5000, mark(5100)));
+    TEST_ASSERT_EQUAL_UINT32(21, markAge(20, mark(0xFFFFFFFEu))); // across the tick counter's wrap
+}
+
+// A task that marks every `period` ticks, sampled every `step` ticks for `ticks`, from tick 1000 on.
+static void sampleRun(MarkAges &ages, uint8_t task, uint32_t period, uint32_t step, uint32_t ticks) {
+    uint32_t marks[task_watchdog::TASK_COUNT] = {};
+    for (uint32_t now = 1000; now < 1000 + ticks; ++now) {
+        if (now % period == 0)
+            marks[task] = task_watchdog::mark(now);
+        if (now % step == 0)
+            ages.sample(now, marks);
+    }
+}
+
+void test_mark_ages_come_within_a_sample_period_of_the_gap() {
+    MarkAges ages;
+    sampleRun(ages, task_watchdog::TASK_LOOP, 250, 10, 10000); // samples land just before each mark
+    TEST_ASSERT_EQUAL_UINT32(239, ages.take(task_watchdog::TASK_LOOP));
+    sampleRun(ages, task_watchdog::TASK_LOOP, 255, 10, 10000); // and anywhere in the last sample period
+    const uint32_t loop = ages.take(task_watchdog::TASK_LOOP);
+    TEST_ASSERT_TRUE(loop > 255 - 10 && loop < 255);
+    sampleRun(ages, task_watchdog::TASK_PUMP, 17, 10, 10000); // a gap shorter than a sample period
+    const uint32_t pump = ages.take(task_watchdog::TASK_PUMP);
+    TEST_ASSERT_TRUE(pump > 10 && pump < 17);
+    TEST_ASSERT_EQUAL_UINT32(0, ages.take(task_watchdog::TASK_HEATER)); // never marked
+}
+
+void test_mark_ages_take_starts_over() {
+    MarkAges ages;
+    uint32_t marks[task_watchdog::TASK_COUNT] = {};
+    marks[task_watchdog::TASK_ADC] = task_watchdog::mark(100);
+    ages.sample(900, marks);
+    ages.sample(400, marks); // a younger age does not replace the oldest
+    TEST_ASSERT_EQUAL_UINT32(799, ages.take(task_watchdog::TASK_ADC));
+    TEST_ASSERT_EQUAL_UINT32(0, ages.take(task_watchdog::TASK_ADC));
+    ages.sample(300, marks);
+    TEST_ASSERT_EQUAL_UINT32(199, ages.take(task_watchdog::TASK_ADC));
+}
+
 int main(int, char **) {
     UNITY_BEGIN();
     RUN_TEST(test_line_builds_key_value_text);
@@ -141,5 +186,8 @@ int main(int, char **) {
     RUN_TEST(test_untouched_stack_is_counted_from_the_low_end);
     RUN_TEST(test_untouched_stack_ignores_a_gap_above_the_first_hit);
     RUN_TEST(test_per_second_rounds_to_the_nearest);
+    RUN_TEST(test_mark_age);
+    RUN_TEST(test_mark_ages_come_within_a_sample_period_of_the_gap);
+    RUN_TEST(test_mark_ages_take_starts_over);
     return UNITY_END();
 }

@@ -118,10 +118,12 @@ jobs:
       - uses: ./.github/actions/fork-setup-pio
         with:
           cache-name: stm32
-      - name: Build the controller, its slot builds and the bootloader
+      # build_report.sh also fails if a daily image holds the faults on purpose, or a faulttest image lacks them.
+      - name: Build the controller, its slot builds, the bootloader and the test-fault builds
         run: >-
           bash fork/scripts/ci/build_report.sh controller-stm32-blackpill controller-stm32-blackpill-a
-          controller-stm32-blackpill-b stm32-bootloader
+          controller-stm32-blackpill-b stm32-bootloader controller-stm32-blackpill-faulttest
+          controller-stm32-blackpill-faulttest-a
 
   stock:
     needs: changes

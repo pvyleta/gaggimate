@@ -21,6 +21,7 @@
 #               Default: the checkout's .pio/build
 #   APP_BUILD_DIR  build folder of the slot A image only, for a test-fault build kept apart from the normal one.
 #               Default: BUILD_DIR
+#   APP_ENV     the env of the slot A image in it. Default: controller-stm32-blackpill-a
 #   NM          an nm that reads ARM ELF files. Default: nm
 #   WALL_LIMIT  with --for: stop Renode after this many wall-clock seconds (default 30 x the virtual time + 120)
 set -euo pipefail
@@ -54,7 +55,7 @@ OUT="${OUT:-$HOME/.cache/gm-sim/stm32-runs/$(date +%Y%m%d-%H%M%S)}"
 CACHE="$HOME/.cache/gm-sim"
 BUILD_DIR="${BUILD_DIR:-$ROOT/.pio/build}"
 BOOT_DIR="$BUILD_DIR/stm32-bootloader"
-APP_DIR="${APP_BUILD_DIR:-$BUILD_DIR}/controller-stm32-blackpill-a"
+APP_DIR="${APP_BUILD_DIR:-$BUILD_DIR}/${APP_ENV:-controller-stm32-blackpill-a}"
 # The generated monitor scripts name files as @path, which Renode ends at whitespace, and the log hooks put a path in a
 # Python string literal. Neither can carry a space or a quote, so such a folder is refused here rather than written into a
 # set-up that does not load.

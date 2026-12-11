@@ -17,12 +17,27 @@ used() {
     sed -n "s/^$1: .*(used \([0-9]*\) bytes from .*/\1/p" "$2" | tail -n 1
 }
 
+# A daily image must never hold the faults on purpose; a faulttest image must (fork/stm32/test_fault/gm_test_fault.h).
+NM="${NM:-$HOME/.platformio/packages/toolchain-gccarmnoneeabi/bin/arm-none-eabi-nm}"
+check_test_fault() {
+    local env=$1 symbols found=0
+    [[ $env == controller-stm32-* || $env == stm32-* ]] || return 0
+    symbols=$("$NM" ".pio/build/$env/firmware.elf") # read whole, so that neither a pipe nor a missing file can hide it
+    [[ $symbols == *gm_test_fault_poll* ]] && found=1
+    if [[ $env == *-faulttest* ]]; then
+        ((found)) || { echo "error: $env has no gm_test_fault_poll" >&2 && exit 1; }
+    else
+        ((!found)) || { echo "error: $env, a daily image, has gm_test_fault_poll" >&2 && exit 1; }
+    fi
+}
+
 log=$(mktemp)
 table=$'| env | flash used (B) | RAM used (B) | firmware.bin (B) |\n|---|---|---|---|'
 regions=""
 for env in "$@"; do
     "$PYTHON" -m platformio run -e "$env" 2>&1 | tee "$log"
-    # Read the size now: the next env's build may wipe .pio/build.
+    # Read the size and the symbols now: the next env's build may wipe .pio/build.
+    check_test_fault "$env"
     bytes=$(wc -c <".pio/build/$env/firmware.bin" | tr -d ' ')
     flash=$(used Flash "$log")
     ram=$(used RAM "$log")

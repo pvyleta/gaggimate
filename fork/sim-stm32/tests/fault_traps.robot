@@ -1,8 +1,8 @@
 *** Comments ***
 The fault traps (faults-and-watchdog.md section 4): a null-pointer read, an integer division by zero, a stack overflow into a guard
 and a call into RAM must each fault through its own vector and end in the fail-safe stop, and the next boot must find a
-post-mortem record that names the fault. fork/scripts/sim.sh stm32 test builds a test-fault image of slot A (-DGM_STM32_TEST_FAULT,
-fault 10 s after boot) in a build folder of its own and passes its machine set-up in as SETUP_FAULTTEST. One image covers every
+post-mortem record that names the fault. fork/scripts/sim.sh stm32 test builds the test-fault image of slot A
+(env:controller-stm32-blackpill-faulttest-a, fault 10 s after boot) in a build folder of its own and passes its machine set-up in as SETUP_FAULTTEST. One image covers every
 kind: each test writes the kind into gm_test_fault_kind before the fault time. That a normal image (SETUP) runs without any
 trap is no_trap.robot, a file of its own so that it runs beside these.
 

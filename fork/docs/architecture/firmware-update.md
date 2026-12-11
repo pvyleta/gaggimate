@@ -738,9 +738,9 @@ The module's own code is not in the BlackPill sim; the host tests cover it.
 
 In `fork/scripts/bench/`: `outputs_poll.tcl` reads the four outputs over SWD while the board runs, `slots_read.py` reads
 the slot headers and the backup registers over SWD without halting the core, and `reset_during_erase.tcl` resets the chip
-over SWD in the middle of an erase, a stand-in for a power cut there (the reset cause is then "software"). A test build
-with `-DGM_STM32_TEST_FAULT=<n>` faults 20 s after boot, but only in a boot that found no post-mortem record, so a trial
-crashes once and then confirms itself; add `-DGM_STM32_TEST_FAULT_EVERY_BOOT` to fault at every boot, so that a slot on
+over SWD in the middle of an erase, a stand-in for a power cut there (the reset cause is then "software"). A test-fault
+build (`env:controller-stm32-blackpill-faulttest-a`) faults 20 s after boot, but only in a boot that found no post-mortem
+record, so a trial crashes once and then confirms itself; add `-DGM_STM32_TEST_FAULT_EVERY_BOOT` to fault at every boot, so that a slot on
 trial fails three times and is rejected ([faults-and-watchdog.md](faults-and-watchdog.md)).
 
 ## 12. Open questions

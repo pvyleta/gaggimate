@@ -19,7 +19,7 @@
 #include <gm_slots.h>
 #endif
 #ifdef GM_STM32_TEST_FAULT
-#include <gm_postmortem.h>
+#include "../test_fault/gm_test_fault.h" // the faulttest envs only
 #endif
 
 // GM_HEATER_RISE_TRIP does nothing without GM_HEATER_RISE_GUARD (loopPass() never calls checkHeaterRise()), so refuse that
@@ -92,7 +92,7 @@ void GmControllerHooks::loopPass(GaggiMateController &c) {
 #endif
     gm_log_burst_send(); // sends the next lines of a held burst (the `S` dump), as many as the USB queue takes; never waits
 #ifdef GM_STM32_TEST_FAULT
-    gm_test_fault_poll(); // a fault on purpose for bench tests (gm_postmortem.h); not in a normal build
+    gm_test_fault_poll(); // a fault on purpose for the bench and the sim (gm_test_fault.h); not in a daily image
 #endif
 }
 

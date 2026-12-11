@@ -1,0 +1,204 @@
+// STM32 port: faults on purpose (gm_test_fault.h), built only by the faulttest envs. What each kind must leave in the
+// post-mortem record: faults-and-watchdog.md 9.3.
+#include "gm_test_fault.h"
+
+#include <Arduino.h>
+#include <atomic>
+#include <esp_compat.h> // gm_log(); the build script force-includes it only into fork/stm32/app/ and the libraries
+#include <gm_postmortem.h>
+#include <gm_task_watchdog.h>
+#include <string.h>
+
+#ifndef GM_STM32_TEST_FAULT_KIND
+#define GM_STM32_TEST_FAULT_KIND 3
+#endif
+#ifndef GM_STM32_TEST_FAULT_DELAY_MS
+#define GM_STM32_TEST_FAULT_DELAY_MS 20000
+#endif
+static_assert(GM_STM32_TEST_FAULT_KIND >= 1 && GM_STM32_TEST_FAULT_KIND <= 9,
+              "GM_STM32_TEST_FAULT_KIND: 1 to 9 (faults-and-watchdog.md 9.3)");
+
+// Which fault: GM_STM32_TEST_FAULT_KIND, unless something rewrote this before the fault time. The BlackPill sim's tests do,
+// so that one test build covers every kind (fork/sim-stm32/tests/fault_traps.robot).
+extern "C" {
+__attribute__((used)) volatile uint32_t gm_test_fault_kind = GM_STM32_TEST_FAULT_KIND;
+}
+
+// Each call fills a 64-byte buffer from the top down, then calls again, so the stack is written downwards in order, as a real
+// overflow writes it, until a write reaches the guard. The buffer is still used after the call, so the recursion cannot
+// become a loop; the check on `caller` never ends it, and keeps the compiler from calling it endless.
+extern "C" __attribute__((noinline, used)) void gm_test_fault_descend(volatile uint8_t *caller) {
+    volatile uint8_t frame[64];
+    if (caller == reinterpret_cast<volatile uint8_t *>(1))
+        return;
+    for (int i = static_cast<int>(sizeof(frame)) - 1; i >= 0; --i)
+        frame[i] = caller != nullptr ? caller[i] : 0;
+    gm_test_fault_descend(frame);
+    frame[0] = frame[1];
+}
+
+// Thread mode leaves its task stack for the main stack (CONTROL.SPSEL = 0) and descends there, as an interrupt that nests too
+// deep would. Naked, because compiled code would still address its locals on the task stack.
+extern "C" __attribute__((naked, noinline)) void gm_test_fault_descend_main_stack() {
+    __asm volatile("mrs r0, control\n\t"
+                   "bic r0, r0, #2\n\t"
+                   "msr control, r0\n\t"
+                   "isb\n\t"
+                   "movs r0, #0\n\t"
+                   "bl gm_test_fault_descend\n\t"
+                   "b .");
+}
+
+namespace {
+
+// A Thumb `bx lr` and a `nop` in RAM, where nothing may execute.
+uint16_t ramCode[2] = {0x4770u, 0xbf00u};
+
+// Stops the task that marks a watchdog slot, so that the supervisor sees that mark go stale while every other task runs on.
+// The mark is a plain store that says nothing of who made it (gm_task_watchdog.h), so the task is found by the name its
+// creator gave it, as FreeRTOS keeps it (cut to configMAX_TASK_NAME_LEN - 1 characters). A name can belong to more than one
+// task: the brew and the steam switch both run DigitalInput::loopTask. So the tasks of that name are tried in the order they
+// were created, one at a time: each is suspended, and if the slot's mark still moves after twice the slot's longest normal
+// pass, it was the wrong one and is resumed. Used by the loop task only, once per pass.
+class WatchedTaskStopper {
+  public:
+    enum class State { TRYING, STOPPED, NOT_FOUND };
+
+    State poll(task_watchdog::Task slot, const char *name) {
+        if (_state != State::TRYING)
+            return _state;
+        if (_suspended != nullptr) {
+            const uint32_t waited = xTaskGetTickCount() - _suspendedAt;
+            if (waited <= 2u * task_watchdog::LONGEST_PASS_MS[slot])
+                return _state;
+            if (gm_task_marks[slot].load(std::memory_order_relaxed) == _markAtSuspend) {
+                _state = State::STOPPED; // the slot's mark stopped with this task: the supervisor's stop follows
+                return _state;
+            }
+            vTaskResume(_suspended); // the slot marks on without it: the wrong task
+            _suspended = nullptr;
+        }
+        const TaskHandle_t next = nextCandidate(name);
+        if (next == nullptr) {
+            _state = State::NOT_FOUND;
+            return _state;
+        }
+        vTaskSuspend(next);
+        // Read after the suspension, so a mark the candidate made just before it does not count as one made after.
+        _markAtSuspend = gm_task_marks[slot].load(std::memory_order_relaxed);
+        _suspendedAt = xTaskGetTickCount();
+        _suspended = next;
+        return _state;
+    }
+
+  private:
+    // The task named `name` created next after the last one tried, by FreeRTOS's creation number; null if there is none.
+    TaskHandle_t nextCandidate(const char *name) {
+        static TaskStatus_t tasks[24]; // the controller runs about 15; uxTaskGetSystemState() returns 0 if they do not fit
+        const UBaseType_t count = uxTaskGetSystemState(tasks, sizeof(tasks) / sizeof(tasks[0]), nullptr);
+        TaskHandle_t found = nullptr;
+        UBaseType_t foundNumber = 0;
+        for (UBaseType_t i = 0; i < count; ++i) {
+            const TaskStatus_t &task = tasks[i];
+            if (strncmp(task.pcTaskName, name, configMAX_TASK_NAME_LEN - 1) != 0 || task.xTaskNumber <= _lastTried)
+                continue;
+            if (found == nullptr || task.xTaskNumber < foundNumber) {
+                found = task.xHandle;
+                foundNumber = task.xTaskNumber;
+            }
+        }
+        if (found != nullptr)
+            _lastTried = foundNumber;
+        return found;
+    }
+
+    State _state = State::TRYING;
+    TaskHandle_t _suspended = nullptr;
+    UBaseType_t _lastTried = 0; // creation numbers start at 1
+    uint32_t _markAtSuspend = 0;
+    TickType_t _suspendedAt = 0;
+};
+
+WatchedTaskStopper brewSwitchStopper;
+
+} // namespace
+
+void gm_test_fault_poll() {
+    static bool announced = false;
+    if (!announced) {
+        announced = true;
+#ifdef GM_STM32_TEST_FAULT_EVERY_BOOT
+        gm_log('W', "test", "test-fault build: fault %d in %u ms at every boot", GM_STM32_TEST_FAULT_KIND,
+               static_cast<unsigned>(GM_STM32_TEST_FAULT_DELAY_MS));
+#else
+        gm_log('W', "test", "test-fault build: fault %d in %u ms unless this boot found a record", GM_STM32_TEST_FAULT_KIND,
+               static_cast<unsigned>(GM_STM32_TEST_FAULT_DELAY_MS));
+#endif
+    }
+#ifdef GM_STM32_TEST_FAULT_EVERY_BOOT
+    // Fault at every boot, record or not, so a slot on trial fails 3 times and is rejected (firmware-update.md 5.3).
+    if (millis() < GM_STM32_TEST_FAULT_DELAY_MS)
+        return;
+#else
+    if (gm_postmortem_found_record() || millis() < GM_STM32_TEST_FAULT_DELAY_MS)
+        return;
+#endif
+    // Values go through volatiles, so that the compiler emits the access or the division itself, not a trap of its own for a
+    // null address or a zero divisor it can see.
+    switch (gm_test_fault_kind) {
+    case 1: {
+        // A read from 0x60000000, the external-memory region, where the F411 has nothing (no FMC): a precise bus error.
+        const uint32_t value = *reinterpret_cast<volatile uint32_t *>(0x60000000u);
+        __asm volatile("" : : "r"(value));
+        break;
+    }
+    case 2:
+        // The loop task blocks for good and stops marking itself alive. Expected within about 2 s: stop=task-stall task=loop.
+        for (;;)
+            vTaskDelay(portMAX_DELAY);
+    case 3: {
+        // A read through a null pointer: the null guard.
+        static volatile uintptr_t nullAddress = 0;
+        const uint32_t value = *reinterpret_cast<volatile uint32_t *>(nullAddress);
+        __asm volatile("" : : "r"(value));
+        break;
+    }
+    case 4: {
+        // A 32-bit integer division by zero: SDIV.
+        static volatile int32_t divisor = 0;
+        const int32_t quotient = 1000 / divisor;
+        __asm volatile("" : : "r"(quotient));
+        break;
+    }
+    case 5:
+        // The loop task's stack overflows into its guard.
+        gm_test_fault_descend(nullptr);
+        break;
+    case 6:
+        // A call into RAM: execute-never refuses the first instruction fetch.
+        reinterpret_cast<void (*)()>(reinterpret_cast<uintptr_t>(ramCode) | 1u)();
+        break;
+    case 7:
+        // The main stack overflows into its guard. The kernel's interrupts stay masked, so that no task switch sees the loop
+        // task on the main stack; the faults' priority is above that mask.
+        taskENTER_CRITICAL();
+        gm_test_fault_descend_main_stack();
+        break;
+    case 9:
+        // The brew switch's task is suspended, so it stops marking itself alive while the loop and the control tasks run on
+        // (T-83). Expected within about 2 s: stop=task-stall task=brew.
+        if (brewSwitchStopper.poll(task_watchdog::TASK_BREW_SWITCH, "DigitalInput::loop") != WatchedTaskStopper::State::NOT_FOUND)
+            return;
+        break; // no task of that name stops the slot's mark: the trap below says so
+    default: {
+        // A 64-bit integer division by zero: the run-time library hands it to __aeabi_ldiv0 (gm_fault_traps.cpp), which
+        // divides by zero in hardware.
+        static volatile uint64_t divisor = 0;
+        const uint64_t quotient = 1000u / divisor;
+        __asm volatile("" : : "r"(static_cast<uint32_t>(quotient)));
+        break;
+    }
+    }
+    // Only if the fault did not happen: an undefined instruction, a UsageFault (cfsr=0x00010000) with pc here.
+    __builtin_trap();
+}

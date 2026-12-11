@@ -171,7 +171,7 @@ bash fork/scripts/sim.sh stm32 test --slow --jobs 8  # with the slow tests
 bash fork/scripts/sim.sh stm32 test fork/sim-stm32/tests/flash.robot   # one file, whole, slow tests included
 ```
 
-- `stm32 test` builds both images and a test-fault image of slot A (into `.pio/build-faulttest`, for the fault tests),
+- `stm32 test` builds both images and the test-fault image of slot A (`env:controller-stm32-blackpill-faulttest-a`, into `.pio/build-faulttest`, for the fault tests),
   then runs the Robot files in `fork/sim-stm32/tests/` with `renode-test`, longest first by `tests/weights.txt`. It exits
   non-zero if a test fails. `--no-build` skips the build; `--jobs` defaults to one file at a time.
 - Tests tagged `slow` need minutes of virtual time and guard something no other test covers; at present that is

@@ -343,7 +343,7 @@ runs everything.
 | `changes` | always | Finds the base commit and decides which jobs are needed (above). |
 | `format` | always | Python 3.11, `pip install clang-format==20.1.8`, fetches upstream's `master` to find the fork's own files, then `fork/scripts/ci/check_format.sh`: fails on a changed line that clang-format would rewrite and on a file the fork added that is not formatted. |
 | `doc-refs` | always | Python 3.11, `markdown-it-py` from `fork/scripts/ci/doc-refs-requirements.txt` (hash-pinned), then `fork/scripts/ci/check_doc_refs.py`: fails on an ID in a source file that the docs do not define ([ADR 18](../adr/0018-helpful-ids-stay-in-code-comments.md)) and on a relative link in the fork's Markdown (`fork/`, `AGENTS.md`, `CLAUDE.md`) that points at no tracked file. Also the host tests of `check_doc_refs.py`, `claude_review.py`, `shard_robot.py` and `fork/scripts/dev/install_needs_owner.py` (the install gate of AGENTS.md hard rule 5). |
-| `stm32` | code | `fork/scripts/ci/build_report.sh` builds `controller-stm32-blackpill`, its slot builds `-a` and `-b`, and `stm32-bootloader`, and reports their flash, RAM and image sizes in the job summary. |
+| `stm32` | code | `fork/scripts/ci/build_report.sh` builds `controller-stm32-blackpill`, its slot builds `-a` and `-b`, `stm32-bootloader`, and the test-fault builds `controller-stm32-blackpill-faulttest` and `-faulttest-a`, and reports their flash, RAM and image sizes in the job summary. It fails if `nm` finds `gm_test_fault_poll` in a daily image or not in a test-fault one (the two test-fault builds and the check added 2026-12-11, #235). |
 | `stock` | code, pull requests only | `fork/scripts/ci/compare_images.sh <base> controller`: fails if the stock controller differs from the base's, unless the pull request has the label `stock-binary-changed`. |
 | `module` | code | Node from `.nvmrc`, then `scripts/build_webui.sh`, `fork/scripts/build/build_controller_images.sh` and `display-headless-n16r8`. |
 | `native` | code | Every host test suite (`python3 -m platformio test -e native`), with the OTA load test against `test/ota_common/chaos_server.py` (port 8765, 60 iterations). |
@@ -366,7 +366,8 @@ builds committed changes only.
 `.github/actions/fork-stm32-sim-shard`: the `stm32` job's PlatformIO cache; the Renode download and the STM32F40x
 register descriptions cached under a key made of their pinned checksums; `bash fork/scripts/sim.sh stm32 setup`; then
 `bash fork/scripts/sim.sh stm32 test --jobs $(nproc) --shard <n>/2`, which builds the two images and the test-fault
-slot A image with the runner's PlatformIO and runs this shard's files of `fork/sim-stm32/tests/`, one per CPU at once.
+slot A image (`controller-stm32-blackpill-faulttest-a`) with the runner's PlatformIO and runs this shard's files of
+`fork/sim-stm32/tests/`, one per CPU at once.
 `fork/scripts/ci/shard_robot.py` gives every file to exactly one shard, split by the seconds in
 `fork/sim-stm32/tests/weights.txt`, longest first; a file the weights do not list still runs, with a default weight.
 The weights (measured on CI runners on 2026-12-10) give each shard about 1,260 s of Robot files, and the two shards'
