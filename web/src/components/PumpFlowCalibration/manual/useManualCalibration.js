@@ -91,7 +91,7 @@ export function useManualCalibration({ currentCoeffs, onApplied }) {
   const [saved, setSaved] = useState(false);
 
   const runRef = useRef(null);
-  // Bumped by begin and reset: a run started before then still ends on the machine, but its outcome and log lines are
+  // Bumped by begin and reset: a run started before then still ends on the machine, but its outcome and progress lines are
   // no longer this wizard's.
   const wizardRef = useRef(0);
   const mountedRef = useRef(true);
@@ -163,7 +163,12 @@ export function useManualCalibration({ currentCoeffs, onApplied }) {
     }
     const wizard = wizardRef.current;
     const current = () => mountedRef.current && wizardRef.current === wizard;
-    const log = (msg, tone) => current() && pushLog(msg, tone);
+    // Warnings still show from a stale run: a failed profile restore is the only sign that the machine was left on a
+    // calibration profile.
+    const log = (msg, tone) => {
+      if (current() || (mountedRef.current && (tone === 'warn' || tone === 'err')))
+        pushLog(msg, tone);
+    };
     const handle = startCalibrationShot(apiService, { profile, record, log });
     runRef.current = handle;
     try {
