@@ -371,6 +371,10 @@ msgstr "Quadros de animação não são compatíveis com este ambiente."
 msgid "Annotations"
 msgstr "Anotações"
 
+#: src/pages/Settings/tabs/SystemTab.jsx
+msgid "Another update is under way."
+msgstr "Há outra atualização em andamento."
+
 #: src/app/AppSettings.jsx
 #: src/components/Navigation.jsx
 msgid "App Settings"
@@ -3180,6 +3184,10 @@ msgstr "Não há mais tipos disponíveis"
 msgid "No new commits since the installed version"
 msgstr ""
 
+#: src/pages/Settings/tabs/SystemTab.jsx
+msgid "No newer version to install."
+msgstr "Não há versão mais recente para instalar."
+
 #: src/pages/ShotHistory/ShotNotesCard.jsx
 msgid "No notes added"
 msgstr "Nenhuma nota adicionada"
@@ -3258,6 +3266,10 @@ msgstr "Sem alvos"
 #: src/pages/ShotHistory/HistoryCard.jsx
 msgid "No timestamp available"
 msgstr "Data e hora indisponíveis"
+
+#: src/pages/Settings/tabs/SystemTab.jsx
+msgid "No update information yet. Check the module's internet connection, then press Save Channel & Refresh."
+msgstr "Ainda não há informações de atualização. Verifique a conexão do módulo com a internet e pressione \"Salvar canal e atualizar\"."
 
 #: src/pages/Settings/tabs/CalibrationTab.jsx
 msgid "No valid gains were produced. Your existing PID settings have been preserved. Try increasing Test Duration or confirm the boiler was cold at start."
@@ -6163,6 +6175,14 @@ msgstr "Atualizar Headless"
 #: src/app/AppSettings.jsx
 msgid "Updates"
 msgstr "Atualizações"
+
+#: src/pages/Settings/tabs/SystemTab.jsx
+msgid "Updates wait until the PID autotune ends."
+msgstr "As atualizações aguardam o fim do autoajuste do PID."
+
+#: src/pages/Settings/tabs/SystemTab.jsx
+msgid "Updates wait until the shot, steam, hot water or grind ends."
+msgstr "As atualizações aguardam o fim da extração, do vapor, da água quente ou da moagem."
 
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "Updating controller firmware"

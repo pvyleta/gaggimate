@@ -9,7 +9,7 @@ import { faCaretRight } from '@fortawesome/free-solid-svg-icons/faCaretRight';
 import { Spinner } from '../../../components/Spinner.jsx';
 import Section from '../../../components/Card.jsx';
 import { PatchNotes } from '../PatchNotes.jsx';
-import { updateBlockedBy } from '../../../utils/updateBlock.js';
+import { updateBlockedBy, updateGreyReason } from '../../../utils/updateBlock.js';
 
 const imageUrlToBase64 = async blob => {
   return new Promise((onSuccess, onError) => {
@@ -247,11 +247,13 @@ export function SystemTab() {
   const headless = !!machine.value.capabilities.headless;
   // The module would refuse an update now: the buttons stay grey until the status says otherwise.
   const blockedBy = updateBlockedBy(machine.value.status);
-  const blockedText = {
+  const greyText = {
+    current: t`No newer version to install.`,
+    unchecked: t`No update information yet. Check the module's internet connection, then press Save Channel & Refresh.`,
     process: t`Updates wait until the shot, steam, hot water or grind ends.`,
     autotune: t`Updates wait until the PID autotune ends.`,
     updating: t`Another update is under way.`,
-  }[blockedBy];
+  }[updateGreyReason(machine.value.status, formData)];
 
   const downloadSupportData = useCallback(async () => {
     try {
@@ -459,6 +461,11 @@ export function SystemTab() {
               latestVersion={formData.latestVersion}
             />
           </div>
+          {greyText && (
+            <div role='status' className='alert alert-info md:col-span-2'>
+              <span>{greyText}</span>
+            </div>
+          )}
           <button
             type='button'
             className='btn btn-secondary btn-sm'
@@ -488,10 +495,6 @@ export function SystemTab() {
             >
               <Trans>Update both</Trans>
             </button>
-            {blockedText &&
-              (formData.controllerUpdateAvailable || formData.displayUpdateAvailable) && (
-                <span className='text-base-content/70 text-sm'>{blockedText}</span>
-              )}
           </div>
         </div>
 

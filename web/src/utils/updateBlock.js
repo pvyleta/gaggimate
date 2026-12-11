@@ -9,3 +9,14 @@ export function updateBlockedBy(status) {
   if (state === 'autotuning') return 'autotune';
   return null;
 }
+
+// Why the Update buttons are grey, for the banner above them, or null. `ota` is res:ota-settings. With nothing offered
+// the end of a shot would not bring the buttons back, so that comes before what blocks; an update under way comes before
+// both. latestVersion stays empty until an update check has succeeded.
+export function updateGreyReason(status, ota) {
+  const blocked = updateBlockedBy(status);
+  if (blocked === 'updating' || ota.controllerUpdateAvailable || ota.displayUpdateAvailable) {
+    return blocked;
+  }
+  return ota.latestVersion ? 'current' : 'unchecked';
+}
