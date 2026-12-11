@@ -35,7 +35,9 @@ export class SimulatedF411 {
     voltage = 3.3,
     corruptAt = null, // a flash address whose programmed byte comes out wrong
     eraseBusyReads = 3,
+    resetWriteStatus = 0x80, // what the ST-Link answers to the write that resets the chip
   } = {}) {
+    this.resetWriteStatus = resetWriteStatus;
     this.devId = devId;
     this.flashKb = flashKb;
     this.optcr = optcr >>> 0;
@@ -328,7 +330,7 @@ export class MockStlinkDevice {
         return;
       case 0x35:
         c.write32(le32(2), le32(6));
-        this.respond([0x80, 0]);
+        this.respond([le32(2) === AIRCR ? c.resetWriteStatus : 0x80, 0]);
         return;
       case 0x36:
         this.respond([0x80, 0, 0, 0, ...word(c.read32(le32(2)))]);

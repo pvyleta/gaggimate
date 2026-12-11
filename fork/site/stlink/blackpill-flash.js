@@ -203,6 +203,17 @@ class Target {
     Target.checkStatus(rx.getUint8(0), `writing ${hex(address)}`);
   }
 
+  // The reset starts while the debug port is still finishing this write, so the ST-Link may report a fault or wait
+  // for it; OpenOCD and pystlink ignore that status too. What follows the reset checks that it happened.
+  async requestReset() {
+    const cmd = new DataView(new ArrayBuffer(10));
+    cmd.setUint8(0, STLINK_DEBUG_COMMAND);
+    cmd.setUint8(1, STLINK_DEBUG_APIV2_WRITEDEBUGREG);
+    cmd.setUint32(2, AIRCR, true);
+    cmd.setUint32(6, AIRCR_SYSRESETREQ, true);
+    await this.connector.xfer(cmd, { rx_len: 2 });
+  }
+
   async lastTransferOk(what) {
     const rx = await this.connector.xfer([STLINK_DEBUG_COMMAND, STLINK_DEBUG_APIV2_GETLASTRWSTATUS], { rx_len: 2 });
     Target.checkStatus(rx.getUint8(0), what);
@@ -250,7 +261,7 @@ class Target {
   async resetHalt() {
     await this.write32(DHCSR, DHCSR_KEY | DHCSR_C_DEBUGEN | DHCSR_C_HALT);
     await this.write32(DEMCR, DEMCR_VC_CORERESET);
-    await this.write32(AIRCR, AIRCR_SYSRESETREQ);
+    await this.requestReset();
     await sleep(20);
     await this.waitHalted(1000, 'after the reset');
   }
@@ -259,7 +270,7 @@ class Target {
   async resetRun() {
     await this.write32(DEMCR, 0);
     await this.write32(DHCSR, DHCSR_KEY | DHCSR_C_DEBUGEN);
-    await this.write32(AIRCR, AIRCR_SYSRESETREQ);
+    await this.requestReset();
     await sleep(20);
     await this.write32(DHCSR, DHCSR_KEY);
     await this.connector.xfer([STLINK_DEBUG_COMMAND, STLINK_DEBUG_EXIT]);

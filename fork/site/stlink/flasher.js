@@ -117,6 +117,7 @@ async function start() {
   ui.steps.textContent = '';
   ui.log.textContent = '';
   let erased = false;
+  let verified = false;
   let stlink = null;
   let device = null;
   try {
@@ -131,6 +132,7 @@ async function start() {
       },
       step: name => {
         if (name.startsWith('Erasing')) erased = true;
+        if (name.startsWith('Starting')) verified = true;
         setStep(name);
       },
     });
@@ -153,7 +155,10 @@ async function start() {
         false,
         `<strong>Stopped: ${escapeHtml(error?.message ?? String(error))}</strong>` +
           (hint ? `<br>${escapeHtml(hint)}` : '') +
-          (erased
+          (verified
+            ? '<br>Both files were written and every byte read back and matched: only the final reset failed. Unplug ' +
+              'the ST-Link from the PC and plug it back in to start the new firmware, or simply go on with step 2.'
+            : erased
             ? '<br>The chip was already erased, so the BlackPill will not start until a flash completes. That is ' +
               'safe with the machine unplugged: fix the cause and run this again, or use the OpenOCD line in the guide.'
             : '<br>Nothing on the BlackPill was changed.'),

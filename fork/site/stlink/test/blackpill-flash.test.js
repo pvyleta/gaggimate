@@ -90,6 +90,14 @@ test('writes both images, erases the rest, verifies, and starts the firmware', a
   assert.ok(lines.some(l => l.startsWith('Slot A verified')));
 });
 
+test('a fault status on the reset write is not taken for a failure', async () => {
+  // A real ST-Link may report an SWD fault for the write that resets the chip, as the reset cuts the transfer short.
+  const { chip, error } = await run({ resetWriteStatus: 0x14 });
+  assert.equal(error, null);
+  assert.equal(chip.resets, 2);
+  assert.equal(chip.runningFirmware, true);
+});
+
 test('a byte that comes out wrong fails the read-back and names its address', async () => {
   const bad = SLOT_A_ADDRESS + 0x1234;
   const { error } = await run({ corruptAt: bad });
