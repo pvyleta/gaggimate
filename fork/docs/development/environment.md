@@ -408,7 +408,7 @@ with `python -m unittest discover -s <folder> -p "test_*.py"`.
 |---|---|---|---|
 | Claude review | The workflow `claude-review.yml`, on every pull request ([ADR 21](../adr/0021-a-claude-review-replaces-coderabbit-in.md)). `fork/scripts/ci/claude_review.py` gathers the change and the earlier review threads; Claude Code (`anthropics/claude-code-action` v1, pinned by SHA) reads them on the owner's subscription token, the same as the Claude GitHub Action's, with read-only tools (`Read`, `Grep`, `Glob`, at most 80 turns); the script posts its findings as one review from `github-actions[bot]`. The review approves when no finding is blocking and none from an earlier round is still open, and requests changes otherwise. It reports the check `claude-review` and gives the one approving review the merge gate needs; the repository lets Actions approve pull requests for this (4.1). Model: `opus` for every pull request. Findings are short, the suggested fix folded; nits are folded into the review's text and open no thread ([ADR 34](../adr/0034-the-claude-review-runs-on-opus-and-is-terse.md), 2026-12-10). | `.github/claude-review/rules.md` (what to report, the STRICT paths, the settled points); the answer's shape is in the script | `CLAUDE_CODE_OAUTH_TOKEN` |
 | Local Claude review | `bash fork/scripts/dev/local_review.sh [base-ref]` on the PC, optional and only when the owner asks for it ([ADR 38](../adr/0038-the-pc-runs-only-what-covers-the-change.md), 2026-12-11): the same rules through the local `claude` CLI (`claude` on PATH, else `~/.local/bin/claude`). It removes `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` from the CLI's environment, so it never bills an API key. Committed changes only. | the same rules | none |
-| SonarQube Cloud | Organization `pvyleta`, project `pvyleta_gaggimate`, public, free plan; the analysis runs in CI (job `sonar`). It reports the check `SonarCloud Code Analysis`. No coverage is measured, so coverage is left out of the quality gate. | `sonar-project.properties` | `SONAR_TOKEN` |
+| SonarQube Cloud | Organization `pvyleta`, project `pvyleta_gaggimate`, public, free plan; the analysis runs in CI (job `sonar`). It reports the check `SonarCloud Code Analysis`. No coverage is measured, so coverage is left out of the quality gate. Findings that do not fit the fork's code are excluded in the properties file, each with its reason (below). | `sonar-project.properties` | `SONAR_TOKEN` |
 | CodeQL | Default setup (Settings > Code security), not a workflow file: actions, c-cpp, csharp, javascript-typescript and python. Only the aggregate check `CodeQL` is required, not the `Analyze (...)` jobs. | none | none |
 | Claude GitHub Action | `claude.yml`, with the Claude GitHub App on the repository. It runs only when the owner writes `@claude` in a comment or review, never by itself. | `.github/workflows/claude.yml` | `CLAUDE_CODE_OAUTH_TOKEN` |
 | CodeRabbit | Off since 2026-12-09 ([ADR 21](../adr/0021-a-claude-review-replaces-coderabbit-in.md)). `.coderabbit.yaml` turns off its reviews, its status check and its status comment; the file can go once the owner has uninstalled the app (whether that has happened is not recorded). `.claude/settings.json` still denies `coderabbit` and `cr` with `--use-credits` (5); the CodeRabbit CLI is still installed on the owner's PC, unused. | `.coderabbit.yaml` (off) | none |
@@ -439,6 +439,19 @@ How the Claude review behaves:
 - A CodeRabbit "changes requested" still standing on an open pull request blocks it, and CodeRabbit no longer reviews
   again. Dismissing one is the owner's call:
   `gh api -X PUT repos/pvyleta/gaggimate/pulls/<n>/reviews/<id>/dismissals -f message=... -f event=DISMISS`.
+
+How SonarQube Cloud's findings are handled:
+
+- A finding in the fork's files is fixed, or excluded in `sonar-project.properties` with an entry of
+  `sonar.issue.ignore.multicriteria` (one rule and one path pattern each, as narrow as the reason) under a comment that
+  says why the rule does not fit that code. Upstream's findings and whole files are not excluded there.
+- The exclusions live in the file, not in SonarQube Cloud's UI ("accept", "false positive"), so that each is reviewed in
+  a pull request, versioned with the code and kept if the project is imported again. They take effect in the next
+  analysis of `master`.
+- Since 2026-12-12 (#319) the file excludes: `cpp:S8417` (an atomic order other than `seq_cst`) in `fork/stm32/`;
+  `pythonsecurity:S8707` and `S8703` (a path or an address from a command-line argument) in the bench, build and CI
+  scripts; `python:S5332` (HTTP and WS) in the bench tools; `shell:S4790` (MD5 for a cache folder's name) in
+  `fork/scripts/sim.sh`; and `cpp:S5813` and `cpp:S5816` (`strlen`, `strncpy`) in the STM32 `Preferences.h`.
 
 ### 4.4 The merge gate
 
