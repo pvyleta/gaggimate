@@ -7,8 +7,10 @@
 # .github/claude-review/rules.md.
 #
 # The script and the rules run from the pull request's base commit, so a pull request is judged by the review already
-# merged, also when it changes the review (ADR 37). This file itself still comes from the pull request, as with any
-# pull_request workflow: that gap is recorded in D-21.
+# merged, also when it changes the review (ADR 37). AGENTS.md and CLAUDE.md come from the base commit too, and the
+# change's own Claude Code files leave the checkout before Claude starts, so that a pull request cannot rewrite the
+# rules it is judged by or configure the review (ADR 40). This file itself still comes from the pull request, as with
+# any pull_request workflow: that gap is recorded in D-21.
 #
 # Every push reviews again (the ruleset dismisses an approval on a push). After answering a finding in its thread
 # without a push, re-run the latest run of this workflow for the pull request (`gh run rerun <run id>`).
@@ -69,12 +71,41 @@ jobs:
           tools=$RUNNER_TEMP/review-tools
           mkdir -p "$tools"
           git fetch --quiet --no-tags --depth=1 origin "$BASE_SHA"
-          # A base without the script fails the review: the pull request's own copy would approve itself.
-          if ! git cat-file -e "$BASE_SHA:fork/scripts/ci/claude_review.py" 2>/dev/null; then
-            echo "::error::The base commit has no review script at fork/scripts/ci/claude_review.py: nothing to review with."
+          # A base without the script fails the review: the pull request's own copy would approve itself. The same
+          # holds for the rules: the script copies AGENTS.md and CLAUDE.md next to the task as the rules Claude reads.
+          for path in fork/scripts/ci/claude_review.py AGENTS.md CLAUDE.md; do
+            if ! git cat-file -e "$BASE_SHA:$path" 2>/dev/null; then
+              echo "::error::The base commit has no $path: nothing to review with."
+              exit 1
+            fi
+          done
+          git archive "$BASE_SHA" fork/scripts/ci/claude_review.py .github/claude-review AGENTS.md CLAUDE.md |
+            tar -x -C "$tools"
+      # Claude Code takes instructions from CLAUDE.md files, settings and hooks from .claude/, and servers from
+      # .mcp.json, in the folder it runs in. The change's own must not reach the review, which runs with the
+      # workflow's token and the owner's Claude token: they leave the checkout here, and the review reads them in the
+      # diff and in $REVIEW_DIR/removed/ (named in task.md). The review folder is the script's alone, so whatever the
+      # change put at its path goes first. A file left behind, such as a .claude that is a link, fails the review.
+      - name: Keep the change's Claude Code files out of the review
+        run: |
+          set -o pipefail
+          rm -rf "$REVIEW_DIR"
+          removed=$REVIEW_DIR/removed
+          mkdir -p "$removed"
+          git ls-files -z -- ':(glob)**/CLAUDE.md' ':(glob)**/CLAUDE.local.md' ':(glob)**/.claude/**' \
+            ':(glob)**/.mcp.json' |
+            while IFS= read -r -d '' path; do
+              git show "HEAD:$path" >"$removed/${path//\//__}.txt"
+              rm -f -- "$path"
+            done
+          find . -path ./.git -prune -o -type d -name .claude -prune -exec rm -rf -- {} +
+          left=$(find . -path ./.git -prune -o \( -name CLAUDE.md -o -name CLAUDE.local.md -o -name .mcp.json \
+            -o -name .claude \) -print)
+          if [[ -n "$left" ]]; then
+            echo "::error::Claude Code files are still in the checkout: ${left//$'\n'/ }"
             exit 1
           fi
-          git archive "$BASE_SHA" fork/scripts/ci/claude_review.py .github/claude-review | tar -x -C "$tools"
+          ls -A "$removed"
       - name: Gather the change and the earlier threads
         id: prepare
         run: python3 "$RUNNER_TEMP/review-tools/fork/scripts/ci/claude_review.py" prepare --pr "$PR" --head "$HEAD_SHA" --dir "$REVIEW_DIR"
