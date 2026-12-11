@@ -5,9 +5,9 @@ export const COOLING_PROFILE_ID = 'boiler-cooling';
 export const COOLING_PRESSURE_BAR = 2;
 // Ends a run if the page is closed while it runs: about a litre at the steam wand's flow.
 export const COOLING_MAX_S = 120;
-export const DEFAULT_COOLING_TARGET_C = 48;
-export const MIN_COOLING_TARGET_C = 20;
-export const MAX_COOLING_TARGET_C = 90;
+// The boiler is cool enough below 50 °C (a PID autotune needs that); 2 °C lower leaves room for the reading to creep up
+// after the flush.
+export const COOLING_TARGET_C = 48;
 // Far below any boiler that needs cooling, so the heater stays off.
 const COOLING_BREW_TEMPERATURE = 20;
 // Readings in a row at or below the target before the run stops, so one low reading does not end it.
@@ -35,21 +35,6 @@ export function coolingProfile() {
       },
     ],
   };
-}
-
-// The target as typed, or NaN when it is not a whole or decimal number in range.
-export function parseCoolingTarget(text) {
-  const value = Number(
-    String(text ?? '')
-      .trim()
-      .replace(',', '.'),
-  );
-  return String(text ?? '').trim() !== '' &&
-    Number.isFinite(value) &&
-    value >= MIN_COOLING_TARGET_C &&
-    value <= MAX_COOLING_TARGET_C
-    ? value
-    : Number.NaN;
 }
 
 // Feeds one reading to the count of readings in a row at or below the target; returns the new count. A missing reading,
