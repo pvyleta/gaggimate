@@ -64,6 +64,12 @@ class MergeTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             mm.merge(BOOTLOADER, small, BOOT_APP0, APP)  # app larger than its slot
 
+    def test_paths_outside_the_checkout_are_refused(self):
+        with self.assertRaises(ValueError):
+            mm.in_checkout(os.path.join(mm.ROOT, "..", "elsewhere.bin"))
+        self.assertEqual(mm.in_checkout(os.path.join(mm.ROOT, "docs", "boot_app0.bin")), os.path.realpath(mm.BOOT_APP0))
+        self.assertEqual(mm.main([os.path.join(mm.ROOT, ".."), "-o", os.path.join(mm.ROOT, "x.bin")]), 1)
+
     def test_boot_app0_in_repo_fits(self):
         with open(mm.BOOT_APP0, "rb") as f:
             self.assertLessEqual(len(f.read()), 0x2000)
