@@ -26,7 +26,7 @@ module updates both boards (section 2.4). An install goes over Wi-Fi, with `gm.p
 
 Everything published is public, and nothing deletes old test builds, which accumulate as pre-releases
 ([ADR 17](../adr/0017-the-module-updates-over-wi-fi.md), [ADR 19](../adr/0019-no-nightly-agents-publish-and-install.md)).
-`gh release list -R pvyleta/gaggimate` lists them; on 2026-12-10 the latest release was `v1.10.0-gaggifree3`.
+`gh release list -R pvyleta/gaggimate` lists them; on 2026-12-11 the latest release was `v1.10.0-gaggifree4`.
 
 ## 2. How the module finds updates
 
@@ -117,8 +117,10 @@ tag, on 2026-12-09 (L-T92-1, [lab notebook](../lab-notebook/2026-12-09.md)).
 - **A refusal is not shown in the web app.** It ignores `evt:ota-refused`, so Update during a process seems to do
   nothing, and `gm.py update --latest` prints the gate's refusal as "refused to install None"
   ([#165](https://github.com/pvyleta/gaggimate/issues/165)).
-- **Not seen on the machine:** an offered update started from Brew in the web UI, going to Standby and installing
-  ([#218](https://github.com/pvyleta/gaggimate/issues/218)). The gate's refusals were seen (L-T92-1).
+- **The Standby before the download is not visible.** An offered update started from Brew in the web UI installed on
+  2026-12-11, but clients kept showing Brew until the restart
+  ([#275](https://github.com/pvyleta/gaggimate/issues/275), [lab notebook](../lab-notebook/2026-12-11.md)). The gate's
+  refusals were seen (L-T92-1).
 - Only the fork's releases are read, so versions need to be ordered within the fork only. The hazard of a bad image is
   H-11 in the [hazard log](../safety/hazard-log.md#h-11-a-bad-firmware-image-on-a-board).
 
