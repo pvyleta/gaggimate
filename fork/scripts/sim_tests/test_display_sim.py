@@ -465,6 +465,24 @@ class UpdateButtonsTests(SimTestCase):
 
 
 @fork_only
+class FirstUpdateCheckTests(SimTestCase):
+    """#294: the first release check runs a few seconds after the network is up (UpdateCheckSchedule.h), not 30 minutes
+    later, so the web UI's Update knows the release with nothing pressed. The sim's check finds this build's version."""
+
+    def test_the_release_is_known_soon_after_the_start_without_a_refresh(self):
+        deadline = time.monotonic() + 30
+        settings = {}
+        while time.monotonic() < deadline:
+            self.m.events.clear()
+            self.m.send({"tp": "req:ota-settings"})  # no "update": reports only, asks for no check
+            settings = self.next_event("res:ota-settings", 10)
+            if settings.get("latestVersion"):
+                return
+            time.sleep(1)
+        self.fail(f"no release known 30 s into the test: {settings}")
+
+
+@fork_only
 class UpdateStandbyTests(SimTestCase):
     """#275: Update puts the machine in Standby (WebUIPlugin::startUpdate()), and the download then blocks the module's
     main loop, which sends the mode, until the module restarts. A client sees the Standby before the download's first
