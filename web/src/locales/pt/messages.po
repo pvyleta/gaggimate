@@ -1605,6 +1605,7 @@ msgstr "Desconectar"
 #: src/pages/Settings/index.jsx
 #: src/pages/Settings/tabs/BluetoothTab.jsx
 #: src/pages/Settings/tabs/CalibrationTab.jsx
+#: src/pages/Settings/tabs/SystemTab.jsx
 msgid "Dismiss"
 msgstr "Dispensar"
 
@@ -6125,6 +6126,26 @@ msgstr "O teste foi interrompido antes de terminar."
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "The update could not be completed and the device kept its current firmware. Check the network connection and start the update again."
 msgstr "Não foi possível concluir a atualização, e o dispositivo manteve o firmware atual. Verifique a conexão de rede e inicie a atualização novamente."
+
+#: src/pages/Settings/tabs/SystemTab.jsx
+msgid "The update did not start: {refusalReason}"
+msgstr "A atualização não começou: {refusalReason}"
+
+#: src/pages/Settings/tabs/SystemTab.jsx
+msgid "The update did not start: a shot, steam, hot water or grind is running. Start it again when that has ended."
+msgstr "A atualização não começou: há uma extração, vapor, água quente ou moagem em andamento. Inicie-a de novo quando terminar."
+
+#: src/pages/Settings/tabs/SystemTab.jsx
+msgid "The update did not start: another update is under way."
+msgstr "A atualização não começou: há outra atualização em andamento."
+
+#: src/pages/Settings/tabs/SystemTab.jsx
+msgid "The update did not start: the module has no update to install. Press Save Channel & Refresh to check again."
+msgstr "A atualização não começou: o módulo não tem nenhuma atualização para instalar. Toque em “Salvar canal e atualizar” para verificar de novo."
+
+#: src/pages/Settings/tabs/SystemTab.jsx
+msgid "The update did not start: the PID autotune is running. Start it again when it has ended."
+msgstr "A atualização não começou: o autoajuste do PID está em andamento. Inicie-a de novo quando terminar."
 
 #: src/app/AppSettings.jsx
 #: src/pages/Settings/tabs/GeneralTab.jsx

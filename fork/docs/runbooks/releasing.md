@@ -76,9 +76,10 @@ The fork publishes none, so a module on that channel is offered nothing (DERIVED
 Update in the web UI and in the Android app, and `gm.py update --latest`, all send `req:ota-start` without a tag. With
 `GM_OTA_START_GATE` the module refuses it while a shot, flush, steam, hot water or grind runs, while the PID autotune
 runs, while another update is under way, or when its last check offered nothing. A refusal is the event `evt:ota-refused`
-with the reason, and leaves the machine as it was. Otherwise the module first puts the machine in Standby, so the heater's
-target drops, and then downloads. The decision is `src/display/core/OtaStartGate.h`, tested by
-`test/fork/test_ota_start_gate`.
+with the request's `rid` and the reason, and leaves the machine as it was; the web UI's System page sends a `rid` and
+shows the refusal of its own request with its reason (`updateRefusal()` in `web/src/utils/updateBlock.js`, #315).
+Otherwise the module first puts the machine in Standby, so the heater's target drops, and then downloads. The decision
+is `src/display/core/OtaStartGate.h`, tested by `test/fork/test_ota_start_gate`.
 
 ### 2.3 A build by its tag
 
@@ -127,9 +128,6 @@ tag, on 2026-12-09 (L-T92-1, [lab notebook](../lab-notebook/2026-12-09.md)).
   `/api/controller/log` (`gm.py log`) says `module image: ... kept` or why it went back. Releases made before it keep a
   new image at once. The controller has its own trial and revert (section 2.4).
 - **The machine's buttons still work during a download**, as on upstream, so a wake from Standby is possible then.
-- **A refusal is not shown in the web app.** It ignores `evt:ota-refused`, so Update during a process seems to do
-  nothing, and `gm.py update --latest` prints the gate's refusal as "refused to install None"
-  ([#165](https://github.com/pvyleta/gaggimate/issues/165)).
 - **The Standby before the download is not visible.** An offered update started from Brew in the web UI installed on
   2026-12-11, but clients kept showing Brew until the restart
   ([#275](https://github.com/pvyleta/gaggimate/issues/275), [lab notebook](../lab-notebook/2026-12-11.md)). The gate's
