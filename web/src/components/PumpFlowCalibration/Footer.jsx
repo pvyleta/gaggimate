@@ -2,22 +2,23 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faSpinner } from '@fortawesome/free-solid-svg-icons/faSpinner';
 import { PrimaryButton, SecondaryButton } from './Buttons.jsx';
 import { PHASE } from './constants.js';
+import { startBlockText } from './manual/runShot.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 
-export default function Footer({ phase, saving, saved, connected, onClose, onStart, onApply }) {
+export default function Footer({ phase, saving, saved, blocked, onClose, onStart, onApply }) {
   const { t } = useLingui();
+  const startTitle = startBlockText(blocked) ?? undefined;
   return (
-    <div className='mt-5 flex justify-end gap-3'>
+    <div className='mt-5 flex flex-wrap items-center justify-end gap-3'>
+      {blocked && (phase === PHASE.IDLE || phase === PHASE.ERROR) && (
+        <span className='text-warning text-sm'>{startTitle}</span>
+      )}
       {phase === PHASE.IDLE && (
         <>
           <SecondaryButton onClick={onClose}>
             <Trans>Cancel</Trans>
           </SecondaryButton>
-          <PrimaryButton
-            onClick={onStart}
-            disabled={!connected}
-            title={connected ? undefined : t`Not connected to the machine`}
-          >
+          <PrimaryButton onClick={onStart} disabled={!!blocked} title={startTitle}>
             <Trans>Start calibration</Trans>
           </PrimaryButton>
         </>
@@ -49,7 +50,7 @@ export default function Footer({ phase, saving, saved, connected, onClose, onSta
           <SecondaryButton onClick={onClose}>
             <Trans>Back</Trans>
           </SecondaryButton>
-          <PrimaryButton onClick={onStart}>
+          <PrimaryButton onClick={onStart} disabled={!!blocked} title={startTitle}>
             <Trans>Retry</Trans>
           </PrimaryButton>
         </>

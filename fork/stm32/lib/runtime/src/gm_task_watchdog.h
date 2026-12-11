@@ -26,6 +26,6 @@ inline void gm_task_alive(task_watchdog::Task task) {
     gm_task_marks[task].store(task_watchdog::mark(xTaskGetTickCount()), std::memory_order_relaxed);
 }
 
-// Create the supervisor task. Call once from setup(), before vTaskStartScheduler(); the supervisor starts the hardware
-// watchdog when the scheduler runs it.
+// Start the hardware watchdog (IWatchdog), then create the supervisor task, which reloads it. Call once from setup(),
+// before vTaskStartScheduler(), so a scheduler that never runs the supervisor still ends in a reset.
 void gm_task_watchdog_start();

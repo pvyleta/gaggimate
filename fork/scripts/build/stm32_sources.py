@@ -6,8 +6,8 @@ repository's own sources are picked by place: inside the project, outside .pio (
 
 1. Drop the ESP-only translation units of NanoPbComm. The env pulls the library in whole; its BLE transports (NimBLE),
    display-side client and UART OTA sender have no use on the STM32, and several do not compile there. The full UART OTA
-   receiver goes too (task, queue, buffers, 9 KB of RAM for a link that refuses every update); a small one that only
-   refuses (gm_j1's UartOtaReceiverStm32.cpp) takes its place.
+   receiver goes too (task, queue and buffers, 9 KB of RAM); gm_j1's UartOtaReceiverStm32.cpp takes its place. It refuses
+   every update in env:controller-stm32-blackpill and hands BEGIN and ACTIVATE to the bootloader in the slot builds.
 2. Force-include fork/stm32/lib/compat/src/esp_compat.h into the C++ sources of this repository (fork/stm32/app, lib/*,
    fork/lib/*, the port's libraries) and of PSM, and give those sources the FreeRTOS headers it pulls in. The Arduino core
    and the other third-party libraries neither need it nor can see those headers. stm32_boot is left out: it is pure and
@@ -30,7 +30,7 @@ DROPPED = {
         "ble/*",
         "GaggiMateClient.cpp",
         "uart/UartOtaSender.cpp",
-        "uart/UartOtaReceiver.cpp",  # replaced by UartOtaReceiverStm32.cpp, which only refuses (T-07)
+        "uart/UartOtaReceiver.cpp",  # replaced by UartOtaReceiverStm32.cpp: it refuses, or hands BEGIN to the bootloader (T-07)
     ),
 }
 NOT_PREPARED = {"stm32_boot"}

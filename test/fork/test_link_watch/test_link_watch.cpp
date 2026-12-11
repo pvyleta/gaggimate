@@ -8,17 +8,20 @@
 #include <limits>
 #include <stddef.h>
 
+#include <GaggiMateComm.h>
 #include <GmLinkWatch.h>
 
 namespace {
 
-constexpr double LIMIT_S = 20.0; // PING_TIMEOUT_SECONDS
+// PING_TIMEOUT_SECONDS: GaggiMateController.h cannot be included on the host, so the STM32 build pins the constant to this
+// value with a static_assert in fork/stm32/app/gm_controller_hooks.cpp.
+constexpr double LIMIT_S = 20.0;
 constexpr unsigned long MAX = std::numeric_limits<unsigned long>::max();
 
-// The error codes of GaggiMateComm.h.
-constexpr size_t NONE = 0;
-constexpr size_t RUNAWAY = 1;
-constexpr size_t TIMEOUT = 5;
+// The controller's error codes, as GaggiMateController keeps them in its atomic error state.
+constexpr size_t NONE = ERROR_CODE_NONE;
+constexpr size_t RUNAWAY = ERROR_CODE_RUNAWAY;
+constexpr size_t TIMEOUT = ERROR_CODE_TIMEOUT;
 
 std::atomic<unsigned long> lastPing{0};
 

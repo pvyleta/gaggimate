@@ -45,8 +45,8 @@ Rules (AGENTS.md, Working with the owner):
   session. Those that run the pump or the heater (`mode brew|steam|water`, `brew`, `flush`, `autotune`) also need the
   owner to have set the machine up: water in the tank, a portafilter and cup for a brew, the drip tray in place.
 - `update` is the exception: agents run it without asking (AGENTS.md hard rule 5), once
-  `python fork/scripts/dev/install_needs_owner.py <running tag> <new tag>` exits 0; exit 1 or 2 means the build changes
-  what switches the heater, pump or valve, or that it cannot tell, and the install waits for the owner's yes. It refuses while a process runs,
+  `python fork/scripts/dev/install_needs_owner.py <module> <controller> <new tag>` exits 0, with the `module` and
+  `controller` values that `update` with no tag prints; exit 1 or 2 means the build changes what switches the heater, pump or valve, or that it cannot tell, and the install waits for the owner's yes. It refuses while a process runs,
   installs in Standby, holds it there past the new controller image's 60 s trial window, checks both versions again and
   puts the machine back in Standby or Brew (steam, water and grind come back as Brew), but only while the Standby it
   set is still the one in force (T-68). It hears every status the module sends. It undoes the module's startup mode

@@ -312,6 +312,20 @@ void test_startup_budget_covers_setup() {
     TEST_ASSERT_GREATER_OR_EQUAL_UINT32(8000 + 8000 / 2, STARTUP_BUDGET_MS);
 }
 
+// The checks above hold only lower bounds and three upper ones, so a longer timeout or start-up budget would pass them. These
+// are safety limits (faults-and-watchdog.md): pinning the values makes any change to them edit this test on purpose.
+void test_the_timeouts_and_the_startup_budget_are_pinned() {
+    TEST_ASSERT_EQUAL_UINT8(7, TASK_COUNT); // a new task gets its pinned timeout here
+    TEST_ASSERT_EQUAL_UINT32(2000, TIMEOUT_MS[TASK_LOOP]);
+    TEST_ASSERT_EQUAL_UINT32(2000, TIMEOUT_MS[TASK_HEATER]);
+    TEST_ASSERT_EQUAL_UINT32(1000, TIMEOUT_MS[TASK_THERMOCOUPLE]);
+    TEST_ASSERT_EQUAL_UINT32(2000, TIMEOUT_MS[TASK_ADC]);
+    TEST_ASSERT_EQUAL_UINT32(1000, TIMEOUT_MS[TASK_PUMP]);
+    TEST_ASSERT_EQUAL_UINT32(2000, TIMEOUT_MS[TASK_BREW_SWITCH]);
+    TEST_ASSERT_EQUAL_UINT32(2000, TIMEOUT_MS[TASK_STEAM_SWITCH]);
+    TEST_ASSERT_EQUAL_UINT32(15000, STARTUP_BUDGET_MS);
+}
+
 int main(int, char **) {
     UNITY_BEGIN();
     RUN_TEST(test_mark_never_reads_as_never);
@@ -336,5 +350,6 @@ int main(int, char **) {
     RUN_TEST(test_switch_tasks_are_checked_within_the_loops_timeout);
     RUN_TEST(test_a_dead_switch_task_is_caught_while_the_other_runs);
     RUN_TEST(test_startup_budget_covers_setup);
+    RUN_TEST(test_the_timeouts_and_the_startup_budget_are_pinned);
     return UNITY_END();
 }

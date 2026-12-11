@@ -470,6 +470,78 @@ void test_repeated_chunk_is_acknowledged_without_a_second_write() {
     TEST_ASSERT_EQUAL_UINT32(2048, ahead.value);
 }
 
+// A DATA request with `count` bytes of `image` from `offset`, whatever the chunk size or the announced size.
+std::vector<uint8_t> rawDataRequest(const std::vector<uint8_t> &image, uint32_t offset, uint32_t count) {
+    std::vector<uint8_t> r(ota::DATA_HEADER_LEN + count);
+    r[0] = ota::CMD_DATA;
+    ota::putU32(r.data() + 1, offset);
+    memcpy(r.data() + ota::DATA_HEADER_LEN, image.data() + offset, count);
+    return r;
+}
+
+void test_data_longer_than_a_chunk_is_malformed_and_writes_nothing() {
+    // The link takes datagrams of up to 1040 bytes (gm_boot_link_logic.h), more than a chunk; the receiver's word buffer
+    // holds one chunk, so the length check is what keeps a longer payload out of it.
+    Fixture f;
+    br::Receiver<FakeFlash> rx(f.flash, f.states, BL_VERSION);
+    const std::vector<uint8_t> image = makeImage(SLOT_B, 5000, "v", SLOT_B);
+    uint8_t md5[16];
+    md5Of(image, md5);
+    TEST_ASSERT_EQUAL_UINT8(ota::STATUS_OK, ask(rx, beginRequest(5000, md5)).status);
+    const Answer a = ask(rx, rawDataRequest(image, 0, ota::CHUNK_SIZE + 1));
+    TEST_ASSERT_EQUAL_UINT8(ota::STATUS_MALFORMED, a.status);
+    TEST_ASSERT_EQUAL_UINT32(0, a.value);
+    TEST_ASSERT_TRUE(f.flash.eraseOrder.empty());
+    TEST_ASSERT_EQUAL_UINT32(0, f.flash.programmedWords);
+    // Malformed is not a failed write: the transfer goes on, and a full chunk is taken.
+    TEST_ASSERT_TRUE(rx.transferActive());
+    const Answer full = ask(rx, rawDataRequest(image, 0, ota::CHUNK_SIZE));
+    TEST_ASSERT_EQUAL_UINT8(ota::STATUS_OK, full.status);
+    TEST_ASSERT_EQUAL_UINT32(ota::CHUNK_SIZE, full.value);
+}
+
+void test_empty_data_is_malformed_and_writes_nothing() {
+    // Without the length check, an empty chunk at offset 0 would pass as a repeat of the (empty) last chunk.
+    Fixture f;
+    br::Receiver<FakeFlash> rx(f.flash, f.states, BL_VERSION);
+    const std::vector<uint8_t> image = makeImage(SLOT_B, 5000, "v", SLOT_B);
+    uint8_t md5[16];
+    md5Of(image, md5);
+    TEST_ASSERT_EQUAL_UINT8(ota::STATUS_OK, ask(rx, beginRequest(5000, md5)).status);
+    const Answer a = ask(rx, rawDataRequest(image, 0, 0));
+    TEST_ASSERT_EQUAL_UINT8(ota::STATUS_MALFORMED, a.status);
+    TEST_ASSERT_EQUAL_UINT32(0, a.value);
+    TEST_ASSERT_TRUE(f.flash.eraseOrder.empty());
+    TEST_ASSERT_EQUAL_UINT32(0, f.flash.programmedWords);
+    TEST_ASSERT_TRUE(rx.transferActive());
+}
+
+void test_a_chunk_past_the_announced_size_is_refused_and_writes_nothing() {
+    // BEGIN announces 3000 bytes; after two full chunks, 952 remain. A full 1024-byte chunk at 2048 would write past the
+    // image, so it is answered BAD_OFFSET with how far the transfer got, and the right-sized last chunk is then taken.
+    Fixture f;
+    br::Receiver<FakeFlash> rx(f.flash, f.states, BL_VERSION);
+    const std::vector<uint8_t> longer = makeImage(SLOT_B, 4096, "v", SLOT_B);
+    uint8_t md5[16];
+    md5Of(longer, md5); // not checked before END
+    TEST_ASSERT_EQUAL_UINT8(ota::STATUS_OK, ask(rx, beginRequest(3000, md5)).status);
+    TEST_ASSERT_EQUAL_UINT8(ota::STATUS_OK, ask(rx, rawDataRequest(longer, 0, 1024)).status);
+    TEST_ASSERT_EQUAL_UINT8(ota::STATUS_OK, ask(rx, rawDataRequest(longer, 1024, 1024)).status);
+    const size_t erases = f.flash.eraseOrder.size();
+    const uint32_t words = f.flash.programmedWords;
+
+    const Answer over = ask(rx, rawDataRequest(longer, 2048, 1024));
+    TEST_ASSERT_EQUAL_UINT8(ota::STATUS_BAD_OFFSET, over.status);
+    TEST_ASSERT_EQUAL_UINT32(2048, over.value);
+    TEST_ASSERT_EQUAL_UINT32(erases, f.flash.eraseOrder.size());
+    TEST_ASSERT_EQUAL_UINT32(words, f.flash.programmedWords);
+    TEST_ASSERT_EQUAL_UINT32(2048, rx.written());
+
+    const Answer last = ask(rx, rawDataRequest(longer, 2048, 952));
+    TEST_ASSERT_EQUAL_UINT8(ota::STATUS_OK, last.status);
+    TEST_ASSERT_EQUAL_UINT32(3000, last.value);
+}
+
 void test_a_build_for_the_other_slot_is_refused_before_any_erase() {
     Fixture f;
     br::Receiver<FakeFlash> rx(f.flash, f.states, BL_VERSION);
@@ -1083,6 +1155,9 @@ int main(int, char **) {
     RUN_TEST(test_duplicate_begin_resumes);
     RUN_TEST(test_another_begin_starts_again_and_erases_again);
     RUN_TEST(test_repeated_chunk_is_acknowledged_without_a_second_write);
+    RUN_TEST(test_data_longer_than_a_chunk_is_malformed_and_writes_nothing);
+    RUN_TEST(test_empty_data_is_malformed_and_writes_nothing);
+    RUN_TEST(test_a_chunk_past_the_announced_size_is_refused_and_writes_nothing);
     RUN_TEST(test_a_build_for_the_other_slot_is_refused_before_any_erase);
     RUN_TEST(test_begin_refuses_an_image_that_does_not_fit);
     RUN_TEST(test_end_checks_md5_image_info_slot_and_layout);

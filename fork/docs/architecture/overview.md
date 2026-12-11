@@ -112,9 +112,11 @@ SD card in 1-bit SD_MMC mode on GPIO10 to GPIO13) and adds the fork's features b
 | `GM_OTA_RELEASE_URL`, `GM_OTA_DISPLAY_FIRMWARE`, `GM_OTA_NO_CONTROLLER_UPDATE` | The web UI's update follows the fork's releases and downloads this module's image; upstream's controller download is off |
 | `GM_OTA_INSTALL_TAG` | Installs a release named by its tag, pre-releases included, while idle in Standby (`gm.py update`) |
 | `GM_OTA_START_GATE` | Refuses an update while a process or an autotune runs, and puts the machine in Standby first |
+| `GM_OTA_CHECK_RETRY` | The first release check runs a few seconds after Wi-Fi connects, and one that found no release is retried after 30 s, backing off to 30 minutes |
 | `GM_CONTROLLER_SLOTS` | Carries the two controller slot builds and brings the BlackPill to them over J1 at each start ([firmware-update.md](firmware-update.md)) |
 | `GM_REMOTE_LOG` | Receives the controller's log over J1 and serves it on Wi-Fi ([remote-log.md](remote-log.md)) |
 | `GM_SWITCH_RESYNC` | A latching brew or steam switch that is already on when the link comes up acts only after it has been off and on again |
+| `GM_MODULE_ROLLBACK` | A new module image runs on trial and is kept only once it is on its network with its web server up; otherwise the previous image comes back ([ADR 39](../adr/0039-a-new-module-image-is-kept-only-once-healthy.md)) |
 
 The module's own log goes to its USB-C port.
 

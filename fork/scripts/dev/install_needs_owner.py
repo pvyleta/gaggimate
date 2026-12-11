@@ -3,13 +3,15 @@
 
 An agent may install a test build or a release of the fork on its own only when the build leaves alone what switches the
 heater, the pump or the valve: the controller, the J1 link and the module's process code. Whether it does is read from
-the diff between the build the machine runs and the one to install, not judged.
+the diffs between the builds the machine runs and the one to install, not judged.
 
-    python fork/scripts/dev/install_needs_owner.py <running tag> <new tag>
+    python fork/scripts/dev/install_needs_owner.py <module> <controller> <new tag>
 
-`python fork/scripts/bench/gm.py update` with no tag shows the tag the machine runs. Exit status: 0 the owner's yes is not
-needed; 1 it is (the files that decide it are printed); 2 the diff cannot be made, for example because a tag cannot be
-fetched, which also means: ask the owner.
+<module> and <controller> are the two values that `python fork/scripts/bench/gm.py update` with no tag prints as "module"
+and "controller". They differ when the BlackPill kept or went back to another build than the module's (a rejected trial,
+a controller flashed over the ST-Link); then a controller version that is no tag means: ask the owner. Exit status: 0 the
+owner's yes is not needed; 1 it is (the files that decide it are printed); 2 the diff cannot be made, for example because
+a tag cannot be fetched or the controller runs an untagged build, which also means: ask the owner.
 """
 
 import subprocess
@@ -22,7 +24,11 @@ PATHS = (
     "lib/NayrodPID",
     "src/controller",
     "fork/stm32",
-    "fork/scripts/build/stm32_sources.py",
+    # The build scripts decide which bytes the module embeds and sends to the BlackPill, and how they are stamped.
+    "fork/scripts/build",
+    "scripts/auto_firmware_version.py",
+    # Linked into the controller too (GearpumpAddon.h includes MCP4725.h from here).
+    "lib/overrides",
     "platformio.ini",
     "fork/platformio.ini",
     "src/display/core/process",
@@ -40,6 +46,11 @@ PATHS = (
     "ports/stm32",
     "src/stm32_bootloader",
     "scripts/stm32_sources.py",
+    "scripts/build_controller_images.sh",
+    "scripts/embed_controller_images*",
+    "scripts/gm_slot_header.py",
+    "scripts/stm32_slot_image.py",
+    "scripts/stm32_bootloader_build.py",
 )
 
 
@@ -70,28 +81,47 @@ def known_tags():
     return names
 
 
+def usage():
+    """The command line and what its arguments are, from the docstring above."""
+    return "\n\n".join(__doc__.strip().split("\n\n")[2:4])
+
+
 def main(argv):
-    if len(argv) != 3:
-        print(__doc__.strip().split("\n\n")[1], file=sys.stderr)
+    if len(argv) == 3:
+        # One running version for two boards, which can run different builds: one tag can wave a controller change
+        # through, so refuse it rather than guess which board it names.
+        print("install_needs_owner: give both running versions, the module's and the controller's, then the new tag:",
+              file=sys.stderr)
+        print(usage(), file=sys.stderr)
+        return 2
+    if len(argv) != 4:
+        print(usage(), file=sys.stderr)
         return 2
     tags = known_tags()
-    found = [next((tag for tag in tags if tag == arg), None) for arg in argv[1:]]
-    if None in found:
-        print("install_needs_owner: give two existing tag names, such as v1.10.0-g1a2b3c4: ask the owner",
-              file=sys.stderr)
+    module, controller, new = (next((tag for tag in tags if tag == arg), None) for arg in argv[1:])
+    if module is None or new is None:
+        print("install_needs_owner: give existing tag names, such as v1.10.0-g1a2b3c4: ask the owner", file=sys.stderr)
         return 2
-    running, new = found
+    if controller is None:
+        # An untagged controller build (over USB or the ST-Link) has no tree to compare with.
+        print(f"install_needs_owner: the controller runs {argv[2]!r}, which is no tag: ask the owner", file=sys.stderr)
+        return 2
+    running = [module] if controller == module else [module, controller]
     # The clone is shallow, so the tags may be missing here; a failed fetch is fine when they are already here.
-    git("fetch", "--quiet", "origin", "tag", running, "tag", new)
-    files = gated_files(running, new)
-    if files is None:
-        print(f"install_needs_owner: cannot compare {running} with {new}: ask the owner", file=sys.stderr)
-        return 2
+    git("fetch", "--quiet", "origin", *(word for tag in (*running, new) for word in ("tag", tag)))
+    files = []
+    for tag in running:
+        found = gated_files(tag, new)
+        if found is None:
+            print(f"install_needs_owner: cannot compare {tag} with {new}: ask the owner", file=sys.stderr)
+            return 2
+        files += [name for name in found if name not in files]
     if files:
         print(f"Ask the owner first: {new} changes what switches the heater, pump or valve:")
         print("\n".join("  " + name for name in files))
         return 1
-    print(f"No owner's yes needed: {new} leaves the controller, the J1 link and the process code as {running} has them.")
+    held = f"{module} has them" if len(running) == 1 else f"{module} and {controller} have them"
+    print(f"No owner's yes needed: {new} leaves the controller, the J1 link and the process code as {held}.")
     return 0
 
 

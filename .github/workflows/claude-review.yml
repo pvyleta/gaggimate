@@ -69,14 +69,12 @@ jobs:
           tools=$RUNNER_TEMP/review-tools
           mkdir -p "$tools"
           git fetch --quiet --no-tags --depth=1 origin "$BASE_SHA"
-          from=$BASE_SHA
+          # A base without the script fails the review: the pull request's own copy would approve itself.
           if ! git cat-file -e "$BASE_SHA:fork/scripts/ci/claude_review.py" 2>/dev/null; then
-            # Only for a pull request whose base has no review script at this path: the one that brought the review, and
-            # the one that moved it under fork/ (#210).
-            echo "::warning::The base commit has no review script at fork/scripts/ci/; this pull request's copy runs."
-            from=HEAD
+            echo "::error::The base commit has no review script at fork/scripts/ci/claude_review.py: nothing to review with."
+            exit 1
           fi
-          git archive "$from" fork/scripts/ci/claude_review.py .github/claude-review | tar -x -C "$tools"
+          git archive "$BASE_SHA" fork/scripts/ci/claude_review.py .github/claude-review | tar -x -C "$tools"
       - name: Gather the change and the earlier threads
         id: prepare
         run: python3 "$RUNNER_TEMP/review-tools/fork/scripts/ci/claude_review.py" prepare --pr "$PR" --head "$HEAD_SHA" --dir "$REVIEW_DIR"

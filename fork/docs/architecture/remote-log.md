@@ -78,10 +78,11 @@ module subscribes, as it goes to USB each time a terminal opens the port; the re
 stop line goes to either.
 
 **The console.** `CONSOLE` characters from the module go into a 32-character queue (a full queue drops the rest, as keys
-typed faster than they are read would be). The loop task reads that queue after `Serial` in `GaggiMateController::loop()`
-and hands each character to `handleSerialCommand()`, so a command from Wi-Fi is handled exactly like one typed on USB. The
-only command is `S`, the status dump. On USB the dump is held in a 2 KB backlog and sent over the next loop passes
-(`gm_log_burst_*`); the ring takes the whole dump, up to about 1.4 KB, at once.
+typed faster than they are read would be). The loop task reads that queue in `GmControllerHooks::loopPass()`, after
+`GaggiMateController::loop()` returns, and hands each character to `handleSerialCommand()`, so a command from Wi-Fi is
+handled exactly like one typed on USB. The only command is `S`, the status dump. On USB the dump is held in a 2 KB
+backlog and sent over the next loop passes (`gm_log_burst_*`); the ring takes the whole dump, up to about 1.4 KB, at
+once.
 
 ### 2.2 The wire format
 
@@ -173,8 +174,9 @@ appears in the log; `S` returns the status dump.
 - **No authentication.** Anyone on the Wi-Fi network can read the log and send `S`, as anyone there can already run the
   machine from the web UI.
 - **Memory.** On the BlackPill the feature costs about 1.1 KB of flash and 4.4 KB of static RAM, nearly all of the RAM
-  the 4 KB ring. On the module it costs about 4 KB of flash and 32 KB of PSRAM, plus 16 KB for each log request while it
-  is answered. The build figures behind these, from 2026-12-07, are in the lab notebook (L-161).
+  the 4 KB ring. On the module it costs about 4 KB of flash and 32 KB of PSRAM; a log request is copied out of the ring
+  piece by piece and allocates no reply buffer of its own. The build figures behind these, from 2026-12-07, are in the
+  lab notebook (L-161).
 - **Control timing.** The log path never waits on a control task's behalf: a line goes in with a bounded copy, and a frame
   goes out only when it fits. A protocol frame waits at most one log frame on the wire, about 5 ms at 460800 baud
   (DERIVED). The hazard log records this as [R-23](../safety/hazard-log.md#former-risk-entries).

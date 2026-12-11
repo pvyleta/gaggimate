@@ -16,7 +16,7 @@ Resource            ${CURDIR}/common.resource
 A Pressure Target Stops When The ADC Stops Answering And Resumes When It Answers
     [Documentation]    The stand-in opens the valve and asks for 9 bar, as a profile's pressure phase. The ADC then stops
     ...    answering: the controller recovers the bus, holds the pump off within a few control passes, and after a second
-    ...    raises error 66, which turns the outputs off and reaches the module. When the ADC answers again the samples come
+    ...    raises error 66, which closes the valve and reaches the module. When the ADC answers again the samples come
     ...    back, and a second later the error clears with error 0.
     Set Up The BlackPill
     Execute Command    include @${CURDIR}/module.py
@@ -44,8 +44,13 @@ A Pressure Target Stops When The ADC Stops Answering And Resumes When It Answers
     Should Be True    ${after} < 0.5    the first recovery came ${after} s after the ADC stopped
 
     # The error after a second without a sample, while the pump has its pressure target; the outputs go off with it.
-    ${error}=    Wait For Log Entry    while the pump regulates on it: outputs off, error 66    timeout=3
+    # stopOutputs() runs just before the error's line (checkPressureReading()), and the valve has stayed open since the
+    # stand-in opened it (the stale reading holds only the pump off), so its first "closed" is the stop's.
+    ${valve}=    Wait For Log Entry    plant: valve closed    timeout=3
+    ${error}=    Wait For Log Entry    while the pump regulates on it: outputs off, error 66    timeout=1
     ${t_error}=    Time Of    ${error}
+    ${t_valve}=    Time Of    ${valve}
+    Should Be True    0 <= ${t_error} - ${t_valve} < 0.01    the valve closed at ${t_valve} s, the error logged at ${t_error} s
     ${waited}=    Evaluate    ${t_error} - ${t_gone}
     Should Be True    1.0 < ${waited} < 1.4    the error came ${waited} s after the ADC stopped
     Wait For Log Entry    j1 module: controller error 66 (pressure sensor)    timeout=3

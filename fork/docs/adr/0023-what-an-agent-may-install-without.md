@@ -1,6 +1,7 @@
 # 23. What an agent may install without asking
 
 - **Status:** Accepted; amended by #208 (since 2026-12-10 the list of paths is `fork/scripts/dev/install_needs_owner.py`)
+  and by #240 (since 2026-12-11 the script takes the versions both boards run)
 - **Date:** 2026-12-09
 - **Decided by:** Owner (T-80, option 3)
 - **Was:** D-T80-1 in the ledger
@@ -35,6 +36,9 @@ of [mains-test-rules.md](../safety/mains-test-rules.md).
 
 AGENTS.md hard rule 5 has the command. Not done: `gm.py update` does not check this itself (option 4), which would be
 its own card. Since 2026-12-10 the paths are kept in `fork/scripts/dev/install_needs_owner.py`, which an agent runs
-before an install (#208), so the list above is the one decided on 2026-12-09 and the script's is the current one. A
+before an install (#208), so the list above is the one decided on 2026-12-09 and the script's is the current one.
+Since 2026-12-11 (#240) the script takes the module's and the controller's running versions, which differ after a
+rejected trial or an ST-Link flash: the files of both diffs count, and a controller build that is no tag means asking
+the owner. A
 change to the controller, the link or the process code always costs the owner a yes, including one that was not meant as
 a safety change.
