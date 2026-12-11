@@ -9,8 +9,8 @@
 #include <esp_timer.h>
 #ifdef GM_PLATFORM_STM32
 // The I2C bus recovery here and the stale-pressure guard in PressureSensor and DimmedPump (T-72). Included in this header,
-// not in the .cpp files, so that no line of theirs moves before an ESP_LOGx call, which embeds __LINE__: the ESP32
-// controller binary stays byte-identical.
+// not in the .cpp files, so that no line of theirs moves before an ESP_LOGx call, which embeds __LINE__: the stock
+// controller image stays identical to the pull request's base (CI checks).
 #include <gm_pressure_guard.h>
 #endif
 

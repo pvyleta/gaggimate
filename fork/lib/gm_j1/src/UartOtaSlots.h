@@ -7,7 +7,7 @@
 // slots (the BlackPill's slot builds, GM_STM32_SLOTS), and the module's choices at start and in the follow-up
 // (GM_CONTROLLER_SLOTS); firmware-update.md 7 and 8 (SQ-02). Shared by three programs that are updated separately:
 // the bootloader (fork/stm32/bootloader/), the slot builds' receiver (UartOtaReceiverStm32.cpp) and the module
-// (src/display/core/). So all of it is part of the frozen path (section 10): the command codes, the request and answer layouts
+// (fork/display/). So all of it is part of the frozen path (section 10): the command codes, the request and answer layouts
 // and the reason values never change. A new field is appended under a new INFO_LAYOUT. Pure, no Arduino: test_uart_ota_slots.
 //
 //   INFO      [0x05]                    -> [0x85][OK][INFO_LAYOUT u32] then the InfoAnswer fields below (INFO_RESPONSE_LEN)

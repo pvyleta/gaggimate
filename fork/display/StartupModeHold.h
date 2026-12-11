@@ -17,8 +17,8 @@
 //   that a stuck check never keeps the machine cold; past the limit the check waits for Standby.
 // - Once the install has started (ACTIVATE or BEGIN sent), the time limit no longer releases the mode: the controller resets
 //   and is written meanwhile, and switching it to Brew then would apply that mode to whichever build answers first. The
-//   install always ends: the transfer gives up after its retries, and the follow-up stops asking 5 minutes after it, so a
-//   controller that never comes back keeps the machine in Standby for at most that long.
+//   install always ends: a switch back waits up to 5 minutes for an application, the transfer gives up after its retries and
+//   the follow-up stops 5 minutes after it, so a controller that never comes back holds Standby ~10 minutes plus the transfer.
 // - Any other change of mode drops the held mode: the owner pressing Brew, Steam or Standby, a plugin, the standby timeout.
 //   The one exception is the Standby that the module's disconnect path sets when the install's own reset drops the link: the
 //   caller reports that link loss with linkLost() first, and the Standby after it keeps the hold.
