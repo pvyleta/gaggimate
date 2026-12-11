@@ -9,12 +9,15 @@ import {
   coolingProfile,
   countCooledReadings,
 } from '../utils/boilerCooling.js';
-import { startCalibrationShot } from './PumpFlowCalibration/manual/runShot.js';
+import { startBlock } from '../utils/machineProcess.js';
+import { startBlockText, startCalibrationShot } from './PumpFlowCalibration/manual/runShot.js';
 import LogPanel from './PumpFlowCalibration/LogPanel.jsx';
 
 const live = computed(() => ({
   connected: machine.value.connected,
   temperature: machine.value.status.currentTemperature,
+  // A run does not start while the socket is down or another process runs.
+  blocked: startBlock(machine.value),
 }));
 
 // Flushes cold water through the boiler and out of the steam wand until the boiler reads the target (#304), so that a
@@ -45,7 +48,7 @@ export default function BoilerCooling() {
     setLogs(prev => [...prev, { key, msg, tone }]);
   };
 
-  const { connected, temperature } = live.value;
+  const { connected, temperature, blocked } = live.value;
   const alreadyCool = temperature > 0 && temperature <= target;
 
   const start = async () => {
@@ -105,13 +108,15 @@ export default function BoilerCooling() {
           <button
             type='button'
             className='btn btn-primary'
-            disabled={!connected || alreadyCool}
+            disabled={!!blocked || alreadyCool}
+            title={startBlockText(blocked) ?? undefined}
             onClick={start}
           >
             <Trans>Start cooling</Trans>
           </button>
         )}
       </div>
+      {!running && blocked && <p className='text-warning text-sm'>{startBlockText(blocked)}</p>}
       {logs.length > 0 && <LogPanel logs={logs} />}
     </div>
   );

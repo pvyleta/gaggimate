@@ -216,6 +216,10 @@ msgstr "Un dato valore alfa agisce più rapidamente nel tempo a 80 SPS perché v
 msgid "A pressure that was not measured keeps its coefficient."
 msgstr "Una pressione non misurata mantiene il suo coefficiente."
 
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "A process started on the machine at the same moment, so this run did not start. That process was left running."
+msgstr "Un processo è partito sulla macchina nello stesso momento, quindi questa prova non è partita. Quel processo continua."
+
 #: src/pages/Settings/tabs/GeneralTab.jsx
 msgid "Access Point Password"
 msgstr "Password dell'access point"
@@ -403,6 +407,10 @@ msgstr "I frame di animazione non sono supportati in questo ambiente."
 #: src/pages/ShotAnalyzer/components/shotChart/controls/compareControls.jsx
 msgid "Annotations"
 msgstr "Annotazioni"
+
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "Another process is running on the machine. Start again when it has ended."
+msgstr "Sulla macchina è in corso un altro processo. Riavvia quando è terminato."
 
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "Another update is under way."
@@ -3398,8 +3406,8 @@ msgstr "Nessuna"
 msgid "Not connected"
 msgstr "Non connesso"
 
-#: src/components/PumpFlowCalibration/Footer.jsx
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+#: src/components/PumpFlowCalibration/manual/runShot.js
 msgid "Not connected to the machine"
 msgstr "Non connesso alla macchina"
 

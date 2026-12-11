@@ -1,5 +1,6 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'preact/hooks';
 import { ApiServiceContext, machine, updateSettingsCache } from '../../services/ApiService.js';
+import { START_BLOCK, processInFrame, startBlock } from '../../utils/machineProcess.js';
 import { analyze, parseCoeffs } from '../../utils/pumpFlowCalibration.js';
 import { activeWarnings, parseWarningStates } from '../../utils/warnings.js';
 import { fetchAndParseShot, fetchShotIndex, postCoefficients } from './api.js';
@@ -13,6 +14,7 @@ import {
   SHOT_SAVED_POLL_RETRIES,
 } from './constants.js';
 import { CALIBRATION_PROFILE, CALIBRATION_PROFILE_ID } from './profile.js';
+import { otherProcessText, startBlockText } from './manual/runShot.js';
 import { t } from '@lingui/core/macro';
 
 /**
@@ -102,10 +104,13 @@ export function usePumpFlowCalibration({ currentCoeffs, onApplied }) {
     [apiService],
   );
 
+  // `run.other` is set when the module reports a process that is not this run's: the start was then ignored, and
+  // that process must be neither stopped nor put in Standby.
   const waitForShotEnd = useCallback(
-    () =>
+    run =>
       new Promise((resolve, reject) => {
-        let sawActive = false;
+        let own = false;
+        let ended = false;
         // The refs let detachStatusListener cancel cleanly: it clears the
         // safety timer and rejects this promise so an awaiting start()
         // unblocks instead of hanging until the 5-min timeout.
@@ -119,6 +124,8 @@ export function usePumpFlowCalibration({ currentCoeffs, onApplied }) {
         }, SHOT_END_TIMEOUT_MS);
         // Error-level warnings (e.g. still heating) park the start behind a confirmation only Home shows.
         listen('evt:brew:confirm', m => {
+          // Not this run's start: the module ignored it while the other process ran.
+          if (run.other) return;
           const labels = activeWarnings(parseWarningStates(m.warn)).map(w => w.label);
           const warnings = labels.join(', ') || t`unknown`;
           pushLog(t`Starting despite warnings: ${warnings}`, 'warn');
@@ -131,10 +138,24 @@ export function usePumpFlowCalibration({ currentCoeffs, onApplied }) {
         });
         listen('evt:status', m => {
           // State-only frames carry no process key; only telemetry frames say whether it's active.
-          if (!Object.prototype.hasOwnProperty.call(m, 'process')) return;
-          const active = m.process?.a === 1;
-          if (active) sawActive = true;
-          if (sawActive && !active) {
+          const seen = processInFrame(m, CALIBRATION_PROFILE);
+          if (seen === null) return;
+          if (seen === 'own') {
+            own = true;
+            return;
+          }
+          if (seen === 'other') run.other = true;
+          if (!own) {
+            if (!run.other || waitRejectRef.current === null) return;
+            // The start was ignored because that process was already running.
+            waitRejectRef.current = null;
+            detachStatusListener();
+            reject(new Error(otherProcessText()));
+            return;
+          }
+          // Only one process runs at a time: another one, or none, means this run's has ended.
+          if (!ended) {
+            ended = true;
             // Listeners stay attached: the shot-saved event only arrives after this point.
             if (safetyIdRef.current !== null) {
               clearTimeout(safetyIdRef.current);
@@ -175,6 +196,14 @@ export function usePumpFlowCalibration({ currentCoeffs, onApplied }) {
       setPhase(PHASE.ERROR);
       return;
     }
+    // Refused before anything on the machine changes, so there is nothing to put back.
+    const block = startBlock(machine.value);
+    if (block) {
+      setLogs([{ key: 0, msg: startBlockText(block), tone: 'err' }]);
+      setResults(null);
+      setPhase(PHASE.ERROR);
+      return;
+    }
     inFlightRef.current = true;
     setLogs([]);
     setResults(null);
@@ -189,6 +218,14 @@ export function usePumpFlowCalibration({ currentCoeffs, onApplied }) {
       restoreProfileRef.current = previousProfileId;
     }
     let brewModeSet = false;
+    const run = { other: false };
+    // Before each step that would end or take over a running process. Synchronous up to the send that follows.
+    const checkStillFree = () => {
+      if (startBlock(machine.value) === START_BLOCK.BUSY) {
+        run.other = true;
+        throw new Error(otherProcessText());
+      }
+    };
 
     try {
       // Validate the existing coefficients first so a malformed value can't
@@ -201,6 +238,8 @@ export function usePumpFlowCalibration({ currentCoeffs, onApplied }) {
       pushLog(t`Selecting calibration profile...`);
       await apiService.request({ tp: 'req:profiles:select', id: CALIBRATION_PROFILE_ID });
 
+      // The module ends a running process when the mode changes.
+      checkStillFree();
       pushLog(t`Switching to BREW mode...`);
       apiService.send({ tp: 'req:change-mode', mode: MODE_BREW });
       brewModeSet = true;
@@ -213,7 +252,8 @@ export function usePumpFlowCalibration({ currentCoeffs, onApplied }) {
       pushLog(t`Starting shot — adjust the steam valve to reach 1 bar, then 9 bar.`, 'ok');
       // Subscribe to evt:status BEFORE activating so a fast a:0→1→0 transition
       // (or a status arriving in the same tick) can't slip past the listener.
-      const shotEnd = waitForShotEnd();
+      checkStillFree();
+      const shotEnd = waitForShotEnd(run);
       savedShotIdRef.current = null;
       listen('evt:history-shot-saved', m => {
         if (typeof m.id !== 'number' || preIds.has(m.id)) return;
@@ -249,7 +289,10 @@ export function usePumpFlowCalibration({ currentCoeffs, onApplied }) {
     } finally {
       // End in Standby whatever the mode was before: brew mode would heat the boiler to the restored profile's
       // temperature while nobody is brewing.
-      if (brewModeSet) {
+      // Standby would end another process: one reported at any time during the run, or the one reported now.
+      const otherRunning =
+        run.other || processInFrame(machine.value.status, CALIBRATION_PROFILE) === 'other';
+      if (brewModeSet && !otherRunning) {
         pushLog(t`Switching to Standby...`);
         apiService.send({ tp: 'req:change-mode', mode: MODE_STANDBY });
       }
