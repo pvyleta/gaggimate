@@ -10,25 +10,29 @@ the wall and the ST-Link on the BlackPill. It puts bootloader v3 on the board an
 4. only if the owner wants them, one flash per fault trap (T-61,
    [#153](https://github.com/pvyleta/gaggimate/issues/153); section 7);
 5. the bootloader's `INFO` in the boot that rejects a slot (T-70,
-   [#162](https://github.com/pvyleta/gaggimate/issues/162); section 8).
+   [#162](https://github.com/pvyleta/gaggimate/issues/162); section 8);
+6. the module's rollback of a new image of its own that does not run healthy
+   ([#148](https://github.com/pvyleta/gaggimate/issues/148); section 10).
 
-It ends with the BlackPill back on the release the module carries, with bootloader v3 (section 9). That release is
-expected to be `v1.10.0-gaggifree4`, written `<tag>` below.
+It ends with the BlackPill back on the release the module carries, with bootloader v3 (section 9, run again at the end
+of section 10). That release is expected to be `v1.10.0-gaggifree4`, written `<tag>` below.
 
-**The owner's part:** the cables (section 3), one yes to Brew mode (section 5), and putting the machine back on mains
-(section 10). Nothing on the board is touched. The agent runs every command from the PC.
+**The owner's part:** the cables (section 3), one yes to Brew mode (section 5), a yes to the module's test builds if
+`install_needs_owner.py` asks for one (section 10), and putting the machine back on mains (section 11). Nothing on the
+board is touched. The agent runs every command from the PC.
 
-Written on 2026-12-11 against `origin/master` at `151917db`, the commit `v1.10.0-gaggifree4` was being cut from. Every
-expected line below is DERIVED from that code. None of it has been seen on the board yet.
+Written on 2026-12-11 against `origin/master` at `151917db`, the commit `v1.10.0-gaggifree4` was being cut from; section
+10 was added the same day against `a8451c0e` (#278). Every expected line below is DERIVED from that code. None of it has
+been seen on the board yet.
 
 ## 1. Rules
 
 - [mains-test-rules.md](../safety/mains-test-rules.md) and [at-the-machine.md](at-the-machine.md) apply throughout. The
-  machine stays unplugged at the wall from section 3 to section 10, so no load can switch, whatever an output does.
+  machine stays unplugged at the wall from section 3 to section 11, so no load can switch, whatever an output does.
 - The sitting runs only when the owner asks for it (AGENTS.md hard rule 5). The test images fault on purpose, and none
   may stay on the board: section 9 checks that before mains goes back on.
 - One step at a time (mains rules, rule 6). A step starts once the one before has shown what this sheet expects. On
-  anything else, stop and go to section 11.
+  anything else, stop and go to section 12.
 - Bench files stay outside the repo, in `/tmp/219` (Git Bash's name for `%TEMP%\219`). Copy only findings into the
   issue, never a password from the module's log or settings.
 - The ST-Link serves one program at a time: `slots_read.py`, `outputs_poll.tcl` and the flashes below never run
@@ -104,9 +108,24 @@ Nothing here touches the machine. Run everything from the repository's root in G
    compares, tells them apart. The kind 9 build was tried on 2026-12-11 at `151917db`: it builds, and its image holds
    the test-fault code.
 
+6. **The module's test builds for section 10** ([#148](https://github.com/pvyleta/gaggimate/issues/148)). They need
+   `a8451c0e` (#278), which `<tag>` does not have. Make them after step 5's builds, in the same worktree with nothing
+   uncommitted, each with `fork/scripts/release/release_fork.sh --test --build` (about 10 minutes, in the background),
+   which publishes it as a pre-release (ADR 19), pushes its tag and prints it:
+
+   - **H:** `git switch --detach origin/master`, as it is.
+   - **H2:** `git switch -c bench-148-h2 <H's commit> && git commit --allow-empty -m "bench: #148, a second healthy
+     build"`. The same code with another version, so that the module has something new to install.
+   - **F:** `git switch -c bench-148-f <H's commit>`, add `-DGM_MODULE_TRIAL_NEVER_HEALTHY` to
+     `env:display-headless-n16r8`'s `build_flags` in `fork/platformio.ini`, and commit. It never passes the check.
+
+   The two branches stay unmerged; their tags keep the commits. Each build also carries the BlackPill's slot builds of
+   its own commit: the release's controller code (only `fork/stm32/test_fault/` changed since `151917db`) with its own
+   version stamp.
+
 ## 3. Set-up (owner)
 
-1. Switch the machine off and unplug it at the wall. It stays unplugged until section 10.
+1. Switch the machine off and unplug it at the wall. It stays unplugged until section 11.
 2. Plug the ST-Link's USB into the PC. The ST-Link is already wired to the BlackPill's SWD pins (PA13, PA14, ground and
    3.3 V), with the BlackPill in its socket, and it powers the BlackPill.
 3. Plug the module's USB-C, the port with the CH343 chip, into the PC (COM3). It powers the module, which joins Wi-Fi.
@@ -309,14 +328,78 @@ build on trial, alone on the board, and rejects it after ten boots that never co
    after any recovery flash ([releasing.md](releasing.md) section 7.6).
 4. `$G update`: the module and the controller are both on `<tag>`.
 
-## 10. Back on mains
+## 10. The module's rollback (#148)
+
+This is the module's own update, not the BlackPill's: a new module image runs on trial and is kept only once it runs
+healthy, otherwise the image before it comes back ([ADR 39](../adr/0039-a-new-module-image-is-kept-only-once-healthy.md),
+[gaggimate.md](../architecture/gaggimate.md) section 5.2). It installs the test builds of section 2 step 6 over Wi-Fi,
+`<H>`, `<H2>` and `<F>` below, and ends with both boards on `<tag>`. Every install also brings the BlackPill to the
+build's own slot build, through bootloader v3. Before each install the agent runs
+`python fork/scripts/dev/install_needs_owner.py <running tag> <new tag>`: exit 1 or 2 waits for the owner's yes.
+
+1. **A healthy build is kept, and the bootloader started it on trial.** `$G update <H>`. Expected, besides the
+   controller update's lines for H's slot build:
+
+   ```
+   [...][I][module] module image: <H> runs on trial: kept once healthy after 60 s, back to slot app<n> if not healthy by 180 s
+   [...][I][module] module image: <H> kept: healthy after <60 or 61> s
+   ```
+
+   If H says `was not started on trial (state new): this module's bootloader does not roll images back` instead, the
+   bootloader has no rollback after all (#148 point 3): skip steps 2 and 3 and go to step 4.
+   Then restart the module. Expected: `module image: <H> runs, kept (not on trial)`, and `controller update: up to date`.
+2. **A restart during the trial brings the image before back.** In the background, `$G update <H2> --wait 150`. At the
+   same time, restart the module as soon as H2 says it runs on trial, well inside its first 60 s:
+
+   ```bash
+   . /tmp/219/env.sh; until grep -q "module image: <H2> runs on trial" "$W/controller.log"; do sleep 1; done
+   python fork/scripts/bench/esp_hold_reset.py COM3 2
+   ```
+
+   Expected: H starts again, and its first lines are
+
+   ```
+   [...][I][module] module image: slot app<m> holds <H2>, rolled back: restarted during its trial (crash, watchdog, power cut or restart)
+   [...][I][module] module image: <H> runs, kept (not on trial)
+   ```
+
+   The controller update's lines end with `up to date`; before that they may show H2's transfer, cut by the restart,
+   being ended. `gm.py update <H2>` stops with `not running <H2> on both boards in time`, as it should. `$G update`
+   shows the module on `<H>`.
+3. **A build that never passes goes back by itself.** `$G update <F>`, then wait 4 minutes. `gm.py` may report F as
+   installed: it is healthy apart from the bench flag, and goes back only at its deadline. Expected:
+
+   ```
+   [...][I][module] module image: <F> runs on trial: kept once healthy after 60 s, back to slot app<n> if not healthy by 180 s
+   [...][I][module] module image: not kept yet after 60 s: a bench build that never passes
+   [...][I][module] module image: a bench build that never passes after 180 s: rolling back to slot app<n>
+   ```
+
+   The last line may be missing, since the module restarts 100 ms after it. If the controller update over J1 still runs
+   at 180 s, the rollback waits for it to end, at most until 300 s. Then H starts:
+
+   ```
+   [...][I][module] module image: slot app<m> holds <F>, rolled back: its check failed (a bench build that never passes)
+   [...][I][module] module image: <H> runs, kept (not on trial)
+   [...][I][module] controller update: slot <X> already holds this build, confirmed: switching to it with no transfer (D8)
+   ```
+
+   `$G update` shows the module on `<H>`. Optional, while F is on trial: `$G update <tag>` fails with `the install
+   failed; the module keeps the build it had`, because ESP-IDF refuses an update while the running image is on trial.
+   If it installs instead, the module ends on `<tag>`, which step 4 wants anyway: note it and go on with step 4.
+4. **Both boards back on the release.** `$G update <tag>`. `<tag>` has no rollback, so it is kept at once, and it
+   brings the BlackPill to its own build. Then run section 9 again: it leaves slot A as the release ships it and slot B
+   erased, which shows that no test build is left on the BlackPill. The module's other slot keeps H, which nothing
+   boots.
+
+## 11. Back on mains
 
 1. Owner: unplug the ST-Link's USB and the module's USB-C from the PC (mains rules, rule 5). J1 stays connected.
 2. Owner: plug the machine in at the wall and switch it on.
 3. Agent: `$G log --tail 60` shows `reset=por,bor,pin`, `stop=none`, the slot A line with `bootloader v3`, and the
    module's `up to date`. `$G update` shows both boards on `<tag>`. Say what both boards run now.
 
-## 11. If something goes wrong
+## 12. If something goes wrong
 
 - **A flash fails or does not verify.** Run it again. The ST-Link reaches the chip whatever runs on it, because the
   bootloader never takes PA13 or PA14.
@@ -327,15 +410,19 @@ build on trial, alone on the board, and rejects it after ten boots that never co
   platformio run -e controller-stm32-blackpill -t upload`) writes the controller without a bootloader at `0x08000000`
   ([firmware-update.md](../architecture/firmware-update.md) section 11.5). Until a bootloader and slot A are flashed
   again, the module can no longer update the BlackPill (`no answer to INFO`).
-- **Mains stays off until section 9 has passed.** Its `up to date` and `slots_read.py` are what show that no test image
-  is left.
+- **The module stays on a test build, or drops off Wi-Fi, in section 10.** `$G update <tag>`; if the module cannot be
+  reached, flash `<tag>` over COM3 ([releasing.md](releasing.md) section 7.5), then run section 9 again.
+- **Mains stays off until section 9 has passed**, the second time if section 10 ran. Its `up to date` and
+  `slots_read.py` are what show that no test image is left.
 
-## 12. What to record
+## 13. What to record
 
 - #219's closing comment: what each step showed (the lines above, `slots_read.py`'s output, the outputs watch), and what
   was skipped or dropped. What was seen there is BENCH, off mains.
-- On #174: whether part 2 step 1 passed. On #153: what each trap left, if section 7 ran.
+- On #174: whether part 2 step 1 passed. On #153: what each trap left, if section 7 ran. On #148: the module's lines
+  of section 10, step by step; with all three passing, #148 can close.
 - What lasts goes in a dated page of the [lab notebook](../lab-notebook/README.md). A pull request after the sitting
   then updates the docs: bootloader v3 on the board in [firmware-update.md](../architecture/firmware-update.md) sections
-  3 and 12, the board results in [faults-and-watchdog.md](../architecture/faults-and-watchdog.md) section 9.4, and the
-  state of things in [the docs' README](../README.md).
+  3 and 12, the board results in [faults-and-watchdog.md](../architecture/faults-and-watchdog.md) section 9.4, the
+  rollback in [module.md](../hardware/module.md) section 5.3 (BENCH), and the state of things in
+  [the docs' README](../README.md).
