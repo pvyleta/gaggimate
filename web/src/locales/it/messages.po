@@ -136,6 +136,10 @@ msgstr "{scaleName} disconnessa"
 msgid "{seconds} s run"
 msgstr "Prova da {seconds} s"
 
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "{seconds} s run: scale / estimate"
+msgstr "Ciclo da {seconds} s: bilancia / stima"
+
 #: src/pages/Settings/PatchNotes.jsx
 msgid "{total, plural, one {# commit} other {# commits}}"
 msgstr "{total, plural, one {# commit} other {# commit}}"
@@ -2888,6 +2892,10 @@ msgstr "Configurazione della macchina necessaria"
 msgid "Machine error"
 msgstr "Errore della macchina"
 
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "Machine estimate"
+msgstr "Stima della macchina"
+
 #: src/app/notifications.js
 msgid "Machine events"
 msgstr "Eventi della macchina"
@@ -4736,6 +4744,10 @@ msgstr "Salvataggio..."
 msgid "Scale"
 msgstr "Bilancia"
 
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "Scale ÷ estimate: {value}"
+msgstr "Bilancia ÷ stima: {value}"
+
 #: src/utils/warnings.js
 msgid "Scale battery low"
 msgstr "Batteria della bilancia scarica"
@@ -5987,6 +5999,10 @@ msgstr "Il controller ha segnalato un errore."
 msgid "The current coefficients \"{raw}\" are a polynomial model. This tool only adjusts the two-value form: flow at 1 bar, flow at 9 bar."
 msgstr "I coefficienti attuali \"{raw}\" sono un modello polinomiale. Questo strumento regola solo la forma a due valori: flusso a 1 bar, flusso a 9 bar."
 
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "The estimate matches the scale."
+msgstr "La stima corrisponde alla bilancia."
+
 #: src/components/PumpFlowCalibration/manual/useManualCalibration.js
 msgid "The factor at {pressure} bar is {factor}, outside the plausible range of 0.5 to 2. Check the weights, and that the steam valve was not moved between the runs."
 msgstr "Il fattore a {pressure} bar è {factor}, fuori dall'intervallo plausibile da 0,5 a 2. Controlla i pesi e che la valvola del vapore non sia stata mossa tra le prove."
@@ -6022,6 +6038,14 @@ msgstr "Durante il mantenimento la media è stata {holdPressure} bar invece di {
 #: src/components/PumpFlowCalibration/manual/useManualCalibration.js
 msgid "The hold lasted {holdTime} s of {holdSeconds} s. Was the run stopped early?"
 msgstr "Il mantenimento è durato {holdTime} s su {holdSeconds} s. La prova è stata interrotta prima?"
+
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "The machine estimated {percent} % less than the scale."
+msgstr "La macchina ha stimato il {percent} % in meno della bilancia."
+
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "The machine estimated {percent} % more than the scale."
+msgstr "La macchina ha stimato il {percent} % in più della bilancia."
 
 #: src/app/appSettings.js
 msgid "The machine has been in steam mode for 5 minutes."

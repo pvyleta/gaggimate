@@ -9,6 +9,7 @@ import {
   newCoefficients,
   parseCoefficients,
   parseGrams,
+  runRatio,
   runProfile,
   setupProfile,
 } from '../src/utils/manualPumpCalibration.js';
@@ -179,4 +180,11 @@ test('a shot log read by the history parser gives the hold by its phase name, wi
   assert.ok(Math.abs(run.holdPressure - 9) < 1e-9, run.holdPressure);
   // 19 build intervals at 6 ml/s, 1 + 40 hold intervals at 4 ml/s, a quarter second each.
   assert.ok(Math.abs(run.pumped - (19 * 6 + 41 * 4) * 0.25) < 1e-6, run.pumped);
+});
+
+test("a run's ratio is the weighed water over the estimate, and NaN without both", () => {
+  assert.equal(runRatio(168, 179).toFixed(3), '0.939');
+  assert.ok(Number.isNaN(runRatio(Number.NaN, 179)));
+  assert.ok(Number.isNaN(runRatio(0, 179)));
+  assert.ok(Number.isNaN(runRatio(168, 0)));
 });
