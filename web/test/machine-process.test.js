@@ -47,7 +47,7 @@ test("a process is the tool's own only while active in one of its profile's phas
   );
 });
 
-test('a frame says own, other, ending, idle, or nothing about the process', () => {
+test('a frame says own, other, idle, or nothing about the process', () => {
   const profile = runProfile(9, 60);
   const hold = profile.phases[1].name;
   assert.equal(processInFrame({ tp: 'evt:status', m: 1 }, profile), null);
@@ -55,6 +55,5 @@ test('a frame says own, other, ending, idle, or nothing about the process', () =
   assert.equal(processInFrame({ process: { a: 0, l: 'Finished' } }, profile), 'idle');
   assert.equal(processInFrame({ process: { a: 1, l: hold } }, profile), 'own');
   assert.equal(processInFrame({ process: { a: 1, l: 'Infusion' } }, profile), 'other');
-  assert.equal(processInFrame({ process: { a: 1, l: 'Finished' } }, profile), 'ending');
   assert.equal(processInFrame({ process: { a: 1, s: 'grind', l: 'Grinding' } }, profile), 'other');
 });

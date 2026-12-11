@@ -36,6 +36,10 @@ export function startBlockText(block) {
 export const otherProcessText = () =>
   t`A process started on the machine at the same moment, so this run did not start. That process was left running.`;
 
+// For a run that ended with another process reported: the run sent neither its stop nor Standby.
+export const leftToOtherText = () =>
+  t`Another process was running on the machine, so this run left it running and did not put the machine in Standby.`;
+
 /**
  * Runs one calibration profile on the machine as the Bluetooth-scale tool does: save and select the profile, brew
  * mode, start, wait for the end. Then, unlike that tool, Standby; then put the previous profile back and delete the
@@ -45,8 +49,11 @@ export const otherProcessText = () =>
  * down, and it checks again before it changes the mode and before it starts the process. A process the module reports
  * that is not this run's (by its phase name) ends the run's wait, and is then neither stopped nor put in Standby.
  *
- * Returns { stop, done }. stop() ends the run early. done resolves to { stopped, shot }: shot is the parsed shot log
- * when `record` is set and the run was not stopped, else null. It rejects with an Error whose message is for the user.
+ * Returns { stop, done }. stop() ends the run early. done resolves to { stopped, shot, leftToOther }. leftToOther is
+ * set when another process was reported during the run or at its end: Standby was then not sent, and the machine is
+ * still running that process. shot is the parsed shot log when `record` is set, the run was not stopped and no other
+ * process followed this run's (that one may have pumped water into the jug), else null. It rejects with an Error whose
+ * message is for the user.
  */
 export function startCalibrationShot(apiService, { profile, record, log }) {
   const listeners = [];
@@ -60,6 +67,7 @@ export function startCalibrationShot(apiService, { profile, record, log }) {
   let endWait = null; // { resolve, reject } while waiting for the end of the process
   let savedId = null;
   let savedWake = null;
+  let leftToOther = false;
 
   const listen = (type, handler) => listeners.push([type, apiService.on(type, handler)]);
   const detach = () => {
@@ -110,8 +118,7 @@ export function startCalibrationShot(apiService, { profile, record, log }) {
       listen('evt:status', m => {
         // State-only frames carry no process key; only telemetry frames say whether it's active.
         const seen = processInFrame(m, profile);
-        // A finished process still reported active is on its way out: the frame without it decides, as before.
-        if (seen === null || seen === 'ending') return;
+        if (seen === null) return;
         if (seen === 'own') {
           own = true;
           if (stopRequested) sendStop();
@@ -215,7 +222,7 @@ export function startCalibrationShot(apiService, { profile, record, log }) {
       activated = true;
       apiService.send({ tp: 'req:process:activate' });
       await end;
-      if (stopRequested || !record) return { stopped: stopRequested, shot: null };
+      if (stopRequested || !record || other) return { stopped: stopRequested, shot: null };
 
       log(t`Shot finished. Waiting for it to be saved to history...`, 'ok');
       const shotId = await waitForSavedShot(preIds);
@@ -225,16 +232,17 @@ export function startCalibrationShot(apiService, { profile, record, log }) {
     } finally {
       detach();
       // Either would end another process: one reported at any time during the run, or the one reported now.
-      const otherRunning = other || processInFrame(machine.value.status, profile) === 'other';
+      leftToOther = other || processInFrame(machine.value.status, profile) === 'other';
       // A failed wait (timeout, lost connection) may leave the pump running.
-      if (activated && !ended && !otherRunning) apiService.send({ tp: 'req:process:deactivate' });
+      if (activated && !ended && !leftToOther) apiService.send({ tp: 'req:process:deactivate' });
       // Standby after every run, whatever the mode was before: brew mode would heat the boiler to the restored
       // profile's temperature while the owner weighs the water.
-      if (brewModeSet && !otherRunning)
+      if (brewModeSet && !leftToOther)
         apiService.send({ tp: 'req:change-mode', mode: MODE_STANDBY });
       await restore(previousProfileId);
     }
   };
 
-  return { stop, done: run() };
+  // Read after run()'s finally has decided on Standby.
+  return { stop, done: run().then(result => ({ ...result, leftToOther })) };
 }

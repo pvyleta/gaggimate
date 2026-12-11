@@ -10,7 +10,11 @@ import {
   countCooledReadings,
 } from '../utils/boilerCooling.js';
 import { startBlock } from '../utils/machineProcess.js';
-import { startBlockText, startCalibrationShot } from './PumpFlowCalibration/manual/runShot.js';
+import {
+  leftToOtherText,
+  startBlockText,
+  startCalibrationShot,
+} from './PumpFlowCalibration/manual/runShot.js';
 import LogPanel from './PumpFlowCalibration/LogPanel.jsx';
 
 const live = computed(() => ({
@@ -72,8 +76,12 @@ export default function BoilerCooling() {
       }
     });
     try {
-      const { stopped } = await run.done;
-      if (reached) pushLog(t`Cooled to ${target} °C. The machine is in Standby.`, 'ok');
+      const { stopped, leftToOther } = await run.done;
+      if (leftToOther) {
+        // Not in Standby, and the run may have ended early for that process.
+        if (reached) pushLog(t`Cooled to ${target} °C.`, 'ok');
+        pushLog(leftToOtherText(), 'warn');
+      } else if (reached) pushLog(t`Cooled to ${target} °C. The machine is in Standby.`, 'ok');
       else if (stopped) pushLog(t`Stopped. The machine is in Standby.`, 'warn');
       else
         pushLog(t`Not cool yet after ${minutes} minutes; refill the tank and start again.`, 'warn');

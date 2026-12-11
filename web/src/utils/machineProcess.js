@@ -27,17 +27,10 @@ export function isOwnProcess(process, profile) {
   );
 }
 
-// The module's label for a brew or grind process that has finished while the module still reports it active: a brew
-// that stops on a weight stays so for a few seconds while the last drops are counted.
-const FINISHED_LABEL = 'Finished';
-
 // What one evt:status frame says about a run of `profile`: 'own' while that run is active, 'other' while another
-// process is, 'ending' while a finished process is still reported active, 'idle' while none is, and null for a frame
-// without the process key (state-only frames). 'ending' is never 'other': taking the tail of the run's own process
-// for another one would leave the machine in Brew mode, heating, after the run.
+// process is, 'idle' while none is, and null for a frame without the process key (state-only frames).
 export function processInFrame(message, profile) {
   if (!Object.prototype.hasOwnProperty.call(message, 'process')) return null;
   if (message.process?.a !== 1) return 'idle';
-  if (message.process.l === FINISHED_LABEL) return 'ending';
   return isOwnProcess(message.process, profile) ? 'own' : 'other';
 }

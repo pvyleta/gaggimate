@@ -14,7 +14,7 @@ import {
   withRunEntry,
 } from '../../../utils/manualPumpCalibration.js';
 import { postCoefficients } from '../api.js';
-import { startCalibrationShot } from './runShot.js';
+import { leftToOtherText, startCalibrationShot } from './runShot.js';
 import { t } from '@lingui/core/macro';
 
 export const STEP = Object.freeze({
@@ -175,11 +175,19 @@ export function useManualCalibration({ currentCoeffs, onApplied }) {
     const handle = startCalibrationShot(apiService, { profile, record, log });
     runRef.current = handle;
     try {
-      const { stopped, shot } = await handle.done;
+      const { stopped, shot, leftToOther } = await handle.done;
+      if (leftToOther) log(leftToOtherText(), 'warn');
       if (!current()) return;
       if (!record) {
+        // The valve position is what the set-up leaves behind, and another process does not move it.
         setSetupDone(prev => ({ ...prev, [p]: true }));
         pushLog(t`Set-up run ended.`, 'ok');
+      } else if (leftToOther) {
+        // That process may have pumped water into the jug: the weight would not be this run's.
+        pushLog(
+          t`Run not recorded: water from the other process may be in the jug. Repeat the run when that process has ended.`,
+          'warn',
+        );
       } else if (stopped) {
         pushLog(t`Run stopped; repeat it to get a weight.`, 'warn');
       } else {

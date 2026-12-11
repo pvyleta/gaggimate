@@ -416,6 +416,10 @@ msgstr "Anotações"
 msgid "Another process is running on the machine. Start again when it has ended."
 msgstr "Outro processo está em execução na máquina. Inicie novamente quando terminar."
 
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "Another process was running on the machine, so this run left it running and did not put the machine in Standby."
+msgstr "Outro processo estava em execução na máquina, por isso esta corrida o deixou rodando e não colocou a máquina em Standby."
+
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "Another update is under way."
 msgstr "Há outra atualização em andamento."
@@ -1166,6 +1170,10 @@ msgstr "Converter para Pro"
 #: src/pages/Settings/tabs/CalibrationTab.jsx
 msgid "Cool the boiler"
 msgstr "Arrefecer a caldeira"
+
+#: src/components/BoilerCooling.jsx
+msgid "Cooled to {target} °C."
+msgstr "Arrefecida a {target} °C."
 
 #: src/components/BoilerCooling.jsx
 msgid "Cooled to {target} °C. The machine is in Standby."
@@ -4589,6 +4597,10 @@ msgstr "As regras são separadas por <0>;</0>. Os filtros visuais e a DSL são c
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Run again"
 msgstr "Executar novamente"
+
+#: src/components/PumpFlowCalibration/manual/useManualCalibration.js
+msgid "Run not recorded: water from the other process may be in the jug. Repeat the run when that process has ended."
+msgstr "Corrida não registrada: pode haver água do outro processo na jarra. Repita a corrida quando esse processo terminar."
 
 #: src/components/PumpFlowCalibration/manual/useManualCalibration.js
 msgid "Run recorded: the pump model estimates {pumped} ml."

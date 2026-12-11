@@ -14,7 +14,7 @@ import {
   SHOT_SAVED_POLL_RETRIES,
 } from './constants.js';
 import { CALIBRATION_PROFILE, CALIBRATION_PROFILE_ID } from './profile.js';
-import { otherProcessText, startBlockText } from './manual/runShot.js';
+import { leftToOtherText, otherProcessText, startBlockText } from './manual/runShot.js';
 import { t } from '@lingui/core/macro';
 
 /**
@@ -139,8 +139,7 @@ export function usePumpFlowCalibration({ currentCoeffs, onApplied }) {
         listen('evt:status', m => {
           // State-only frames carry no process key; only telemetry frames say whether it's active.
           const seen = processInFrame(m, CALIBRATION_PROFILE);
-          // A finished process still reported active is on its way out: the frame without it decides, as before.
-          if (seen === null || seen === 'ending') return;
+          if (seen === null) return;
           if (seen === 'own') {
             own = true;
             return;
@@ -296,6 +295,10 @@ export function usePumpFlowCalibration({ currentCoeffs, onApplied }) {
       if (brewModeSet && !otherRunning) {
         pushLog(t`Switching to Standby...`);
         apiService.send({ tp: 'req:change-mode', mode: MODE_STANDBY });
+      } else if (brewModeSet) {
+        // The analysis stands: it uses only the Measure phase of this run's own process, and the module runs one
+        // process at a time.
+        pushLog(leftToOtherText(), 'warn');
       }
       // Best-effort cleanup: put the user back on their previous profile and
       // remove the calibration profile from the machine. Failures here are

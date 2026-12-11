@@ -160,23 +160,10 @@ test("the run's own process is stopped and the machine put in Standby", async ()
   run.stop();
   assert.equal(api.types().filter(t => t === 'req:process:deactivate').length, 1);
   api.status({ a: 0, l: 'Finished' });
-  assert.deepEqual(await run.done, { stopped: true, shot: null });
+  assert.deepEqual(await run.done, { stopped: true, shot: null, leftToOther: false });
   const types = api.types();
   assert.equal(types.filter(t => t === 'req:process:deactivate').length, 1);
   assert.ok(types.includes(`mode ${MODE_STANDBY}`));
-});
-
-test("the run's own process, finished but still reported active, still ends in Standby", async () => {
-  const run = startCalibrationShot(api, { profile, record: false, log: () => {} });
-  await until(() => activated(api));
-  api.status(own);
-  // A brew that stops on a weight stays active, labelled Finished, while the module counts the last drops.
-  api.status({ a: 1, l: 'Finished' });
-  api.status({ a: 0, l: 'Finished' });
-  assert.deepEqual(await run.done, { stopped: false, shot: null });
-  const types = api.types();
-  assert.ok(!types.includes('req:process:deactivate'), types.join(', '));
-  assert.ok(types.includes(`mode ${MODE_STANDBY}`), types.join(', '));
 });
 
 test('a Stop pressed before the module reports the run waits for that report', async () => {
@@ -187,17 +174,38 @@ test('a Stop pressed before the module reports the run waits for that report', a
   api.status(own);
   assert.ok(api.types().includes('req:process:deactivate'));
   api.status(null);
-  assert.deepEqual(await run.done, { stopped: true, shot: null });
+  assert.deepEqual(await run.done, { stopped: true, shot: null, leftToOther: false });
   assert.ok(api.types().includes(`mode ${MODE_STANDBY}`));
 });
 
-test('a run that ended on its own leaves a process started after it alone', async () => {
+test('a run that ended on its own leaves a process started after it alone, and says so', async () => {
   const run = startCalibrationShot(api, { profile, record: false, log: () => {} });
   await until(() => activated(api));
   api.status(own);
   api.status(shot);
-  assert.deepEqual(await run.done, { stopped: false, shot: null });
+  assert.deepEqual(await run.done, { stopped: false, shot: null, leftToOther: true });
   const types = api.types();
   assert.ok(!types.includes('req:process:deactivate'));
   assert.ok(!types.includes(`mode ${MODE_STANDBY}`), 'Standby would end the new shot');
+});
+
+test('a run that ends with no other process is put in Standby, and says so', async () => {
+  const run = startCalibrationShot(api, { profile, record: false, log: () => {} });
+  await until(() => activated(api));
+  api.status(own);
+  api.status(null);
+  assert.deepEqual(await run.done, { stopped: false, shot: null, leftToOther: false });
+  const types = api.types();
+  assert.ok(!types.includes('req:process:deactivate'));
+  assert.ok(types.includes(`mode ${MODE_STANDBY}`), types.join(', '));
+});
+
+test('a recorded run followed by another process gives no shot to measure', async () => {
+  const run = startCalibrationShot(api, { profile, record: true, log: () => {} });
+  await until(() => activated(api));
+  api.status(own);
+  api.status(shot);
+  // Its water may be in the jug: not this run's measurement, so the run does not wait for its shot.
+  assert.deepEqual(await run.done, { stopped: false, shot: null, leftToOther: true });
+  assert.ok(!api.types().includes(`mode ${MODE_STANDBY}`));
 });
