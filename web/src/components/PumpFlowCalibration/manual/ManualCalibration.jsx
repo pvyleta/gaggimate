@@ -35,7 +35,7 @@ export default function ManualCalibration({ currentCoeffs, onApplied }) {
       )}
       {STEPS_PER_PRESSURE.includes(c.step) && <RunStep c={c} />}
       {c.step === STEP.RESULT && <PressureResult c={c} />}
-      {c.step === STEP.SUMMARY && <Summary c={c} currentCoeffs={currentCoeffs} />}
+      {c.step === STEP.SUMMARY && <Summary c={c} />}
 
       {c.error && (
         <div role='alert' className='alert alert-error text-sm'>
@@ -307,7 +307,7 @@ function PressureResult({ c }) {
   );
 }
 
-function Summary({ c, currentCoeffs }) {
+function Summary({ c }) {
   const { t } = useLingui();
   return (
     <>
@@ -318,7 +318,7 @@ function Summary({ c, currentCoeffs }) {
             <Trans>Coefficients</Trans>
           </div>
           <div className='mt-1 flex items-baseline gap-3'>
-            <span className='text-base-content/60 font-mono text-sm'>{currentCoeffs || '—'}</span>
+            <span className='text-base-content/60 font-mono text-sm'>{c.fromCoeffs || '—'}</span>
             <span className='text-base-content/60'>→</span>
             <span className='text-primary font-mono text-2xl'>{c.newCoeffs}</span>
           </div>
