@@ -34,8 +34,10 @@ ${ACTIVATE_B}               06 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 0
 # What run.sh's hook at gm_postmortem_boot logs: the record of the last stop, before the new boot counts or clears it.
 ${RECORD}                   == gm_postmortem_boot (the record of the last stop)
 # GM_FAULT_* in gm_failsafe.h: why the controller stopped, the record's REASON.
+${STOP_ASSERT}              1
 ${STOP_USAGE}               6
 ${STOP_MEMMANAGE}           7
+${STOP_EXIT}                10
 ${STOP_TASK_STALL}          11
 
 
@@ -154,6 +156,24 @@ Field Should Be
     [Arguments]    ${line}    ${name}    ${expected}
     ${value}=    Field Of    ${line}    ${name}
     Should Be Equal As Integers    ${value}    ${expected}    ${name} in: ${line}
+
+Function Start
+    [Documentation]    Where a function of the loaded images starts in flash. Look it up before the emulation starts: after
+    ...    the chip's reset Renode finds no symbols. Of the addresses filed under the name, the one in flash: Renode files a
+    ...    function's static variables under the function's name too.
+    [Arguments]    ${name}
+    ${all}=    Execute Command    sysbus GetAllSymbolAddresses "${name}"
+    ${start}=    Evaluate
+    ...    min(a for a in (int(h, 16) for h in re.findall(r'0x[0-9A-Fa-f]+', $all)) if 0x08000000 <= a < 0x08080000) & ~1
+    ...    modules=re
+    RETURN    ${start}
+
+PC Should Be In
+    [Documentation]    The record's PC lies in the function that starts at `start` (Function Start), within its first 512
+    ...    bytes.
+    [Arguments]    ${record}    ${start}    ${name}
+    ${pc}=    Field Of    ${record}    PC
+    Should Be True    ${start} <= ${pc} < ${start} + 512    the record's PC ${pc} is not in ${name} (${start}): ${record}
 
 Bits Should Be Set
     [Arguments]    ${line}    ${name}    ${bits}

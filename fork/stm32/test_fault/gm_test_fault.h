@@ -5,7 +5,7 @@
 // (No #error without the flag: the static analysis reads this header in a daily env's configuration.)
 //
 // Build flags, all optional, passed for one build through PLATFORMIO_BUILD_FLAGS:
-// - GM_STM32_TEST_FAULT_KIND: which fault, 1 to 9 (default 3); what each must leave in the record: faults-and-watchdog.md
+// - GM_STM32_TEST_FAULT_KIND: which fault, 1 to 13 (default 3); what each must leave in the record: faults-and-watchdog.md
 //   9.3. The sim's tests rewrite gm_test_fault_kind in RAM instead, so that one image covers every kind.
 // - GM_STM32_TEST_FAULT_DELAY_MS: how long after boot (default 20 s).
 // - GM_STM32_TEST_FAULT_EVERY_BOOT: fault at every boot; otherwise only in a boot that found no post-mortem record.
