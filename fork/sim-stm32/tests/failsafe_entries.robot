@@ -97,7 +97,9 @@ A Stalled Thermocouple Task Trips The Task Watchdog
     Field Should Be    ${record}    DETAIL    ${TASK_THERMOCOUPLE}
 
 A Stalled ADC Task Trips The Task Watchdog
-    [Documentation]    The ADC's task is suspended, so the pressure reading freezes while the pump runs on with it, until
-    ...    the supervisor finds the ADC task's mark more than 2 s old: every output off at once, the record names the task.
+    [Documentation]    The ADC's task is suspended, so the pressure samples stop. The pump runs at a set power here
+    ...    (POWER mode), which reads no pressure, so it runs on until the supervisor finds the ADC task's mark more than
+    ...    2 s old: every output off at once, the record names the task. With a pressure target the stale guard would
+    ...    hold the pump off first (pressure.robot).
     ${record}=    A Task Stalled With Its Output On Trips The Task Watchdog    ${KIND_ADC_STALL}    adc    2000
     Field Should Be    ${record}    DETAIL    ${TASK_ADC}

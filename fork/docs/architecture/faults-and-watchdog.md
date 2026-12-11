@@ -818,6 +818,7 @@ time, so that one image covers every kind.
 | `no_trap.robot` | A normal image boots for a minute of virtual time with no trap handler hit |
 | `fault_traps.robot` | Test faults 3 to 8 each stop through their own vector and leave the expected record. Renode answers a read of unmapped memory with 0, so fault 1 is left to the bench; it does not model `HFNMIENA`, which makes no difference since the stop turns the MPU off first |
 | `safety.robot` | A fault turns every output off at once, and so do a failed `configASSERT` in the kernel (fault 12) and `abort()` (fault 13); a stalled loop task (fault 2) trips the task watchdog and the next boot reports it, to the module too; a stalled brew switch task (fault 9) trips it as well, and so do a stalled heater task with the heater on (fault 10) and a stalled pump task with the pump running (fault 11), each within its timeout plus one check of the stall |
+| `failsafe_entries.robot` | The fail-safe's other entries turn every output off at once and leave their record: the malloc-failed hook (fault 14), an unused interrupt vector (15), the core's `Error_Handler()` (16), NMI (17) and the stack-overflow hook (18); stalled thermocouple (19) and ADC (20) tasks trip the task watchdog |
 | `runaway.robot` | A thermocouple reading open circuit and a boiler past 170 C each trip the runaway stop, and the stop holds |
 | `boot.robot`, `plant.robot` | The link-loss stop, with no module at all, and with the outputs on when the pings stop |
 | `reset_flags.robot` | Reset flags through the bootloader; a watchdog reset counts as a failed trial |
@@ -899,9 +900,9 @@ record's.
 | 17 | Sets `SCB->ICSR.NMIPENDSET` | `stop=nmi code=8 ipsr=2` |
 | 18 | Overwrites the first 16 bytes of the heater task's stack while that task waits | At its next switch away `stop=stack-overflow code=3 ipsr=14` (PendSV) naming `Heater::loop`. A real overflow of the running task cannot reach this hook: its 32 B MPU guard covers those bytes and faults first (kinds 5 and 7), so only a stray write from another task does. If no task of that name exists, the undefined instruction above |
 | 19 | Suspends the thermocouple's task; the heater's task heats on with the last reading | Within 1.1 s of the suspension `stop=task-stall task=tc ipsr=0`, then the reset as for 2; otherwise as for 10 |
-| 20 | Suspends the ADC's task; the pressure reading freezes while the pump runs on | Within 2.1 s of the suspension `stop=task-stall task=adc ipsr=0`, then the reset as for 2; otherwise as for 10 |
+| 20 | Suspends the ADC's task, so the pressure samples stop. In POWER mode, as in the sim's test, the pump runs on; with a pressure target the stale guard holds it off after 100 ms and raises the pressure-sensor error after 1 s | Within 2.1 s of the suspension `stop=task-stall task=adc ipsr=0`, then the reset as for 2; otherwise as for 10 |
 
-In every kind the outputs must go off at the moment of the stop. The sim checks that (`safety.robot`); on the board it has
+In every kind the outputs must go off at the moment of the stop. The sim checks that (`safety.robot`, `failsafe_entries.robot`); on the board it has
 not been seen yet (section 9.4).
 
 ### 9.4 Not yet verified on the machine

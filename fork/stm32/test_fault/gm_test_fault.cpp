@@ -52,7 +52,8 @@ extern "C" __attribute__((naked, noinline)) void gm_test_fault_descend_main_stac
 }
 
 // The core's Error_Handler(), which hal_conf_extra.h sends to the fail-safe stop. A function of its own, so that the record's
-// `pc`, the return address of that call, lies in a function the sim's tests can find (fork/sim-stm32/tests/safety.robot).
+// `pc`, the return address of that call, lies in a function the sim's tests can find
+// (fork/sim-stm32/tests/failsafe_entries.robot).
 extern "C" __attribute__((noinline, used)) void gm_test_fault_error_handler() { Error_Handler(); }
 
 namespace {
@@ -355,8 +356,9 @@ void gm_test_fault_poll() {
             return;
         break;
     case 20:
-        // The ADC's task is suspended, so the pressure reading freezes while the pump's task runs on with it. Expected within
-        // the ADC's 2 s timeout plus one check: stop=task-stall task=adc.
+        // The ADC's task is suspended, so the pressure samples stop. In POWER mode the pump runs on; with a pressure target
+        // the stale guard holds it off (gm_pressure_guard.h). Expected within the ADC's 2 s timeout plus one check:
+        // stop=task-stall task=adc.
         if (adcStopper.poll(task_watchdog::TASK_ADC, "ADSAdc::loop") != WatchedTaskStopper::State::NOT_FOUND)
             return;
         break;
