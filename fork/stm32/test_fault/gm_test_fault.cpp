@@ -316,10 +316,11 @@ void gm_test_fault_poll() {
         // newlib's abort() ends in _exit(), as assert(), std::terminate and a pure virtual call do: stop=exit, `pc` in _exit().
         abort();
     case 14: {
-        // More heap than there is: the malloc-failed hook (stop=malloc, code 2). Through a volatile, so the compiler keeps the
-        // call; freed only if the hook did not stop.
+        // More heap than there is: the malloc-failed hook (stop=malloc, code 2). The block goes through a volatile, because
+        // GCC drops a malloc() whose block is only freed, and with it the call; freed only if the hook did not stop.
         static volatile size_t size = kTooMuchHeap;
-        void *block = malloc(size);
+        static void *volatile block = nullptr;
+        block = malloc(size);
         free(block);
         break;
     }
