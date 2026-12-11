@@ -363,6 +363,10 @@ msgstr "此环境不支持动画帧。"
 msgid "Annotations"
 msgstr "注释"
 
+#: src/pages/Settings/tabs/SystemTab.jsx
+msgid "Another update is under way."
+msgstr "另一个更新正在进行中。"
+
 #: src/app/AppSettings.jsx
 #: src/components/Navigation.jsx
 msgid "App Settings"
@@ -3172,6 +3176,10 @@ msgstr "没有更多可用类型"
 msgid "No new commits since the installed version"
 msgstr "自已安装版本以来没有新的提交"
 
+#: src/pages/Settings/tabs/SystemTab.jsx
+msgid "No newer version to install."
+msgstr "没有可安装的新版本。"
+
 #: src/pages/ShotHistory/ShotNotesCard.jsx
 msgid "No notes added"
 msgstr "未添加备注"
@@ -3250,6 +3258,10 @@ msgstr "无目标"
 #: src/pages/ShotHistory/HistoryCard.jsx
 msgid "No timestamp available"
 msgstr "无时间戳"
+
+#: src/pages/Settings/tabs/SystemTab.jsx
+msgid "No update information yet. Check the module's internet connection, then press Save Channel & Refresh."
+msgstr "尚无更新信息。请检查模块的网络连接，然后按“保存渠道并刷新”。"
 
 #: src/pages/Settings/tabs/CalibrationTab.jsx
 msgid "No valid gains were produced. Your existing PID settings have been preserved. Try increasing Test Duration or confirm the boiler was cold at start."
@@ -6155,6 +6167,14 @@ msgstr "更新 Headless"
 #: src/app/AppSettings.jsx
 msgid "Updates"
 msgstr "更新"
+
+#: src/pages/Settings/tabs/SystemTab.jsx
+msgid "Updates wait until the PID autotune ends."
+msgstr "PID 自动整定结束后才能更新。"
+
+#: src/pages/Settings/tabs/SystemTab.jsx
+msgid "Updates wait until the shot, steam, hot water or grind ends."
+msgstr "萃取、蒸汽、热水或研磨结束后才能更新。"
 
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "Updating controller firmware"

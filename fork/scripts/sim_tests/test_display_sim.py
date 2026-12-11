@@ -452,6 +452,15 @@ class UpdateButtonsTests(SimTestCase):
         self.m.pump(1)
         self.assert_not_blocked("the buttons come back after the shot")
 
+    def test_the_ota_settings_say_what_the_banner_reads(self):
+        # updateGreyReason() takes these from res:ota-settings: both offers, and the version the last check found.
+        self.m.events.clear()
+        self.m.send({"tp": "req:ota-settings"})
+        settings = self.next_event("res:ota-settings", 10)
+        self.assertIsInstance(settings.get("controllerUpdateAvailable"), bool, settings)
+        self.assertIsInstance(settings.get("displayUpdateAvailable"), bool, settings)
+        self.assertIsInstance(settings.get("latestVersion"), str, settings)
+
 
 @fork_only
 class SwitchResyncTests(SimTestCase):

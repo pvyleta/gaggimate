@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { updateBlockedBy } from '../src/utils/updateBlock.js';
+import { updateBlockedBy, updateGreyReason } from '../src/utils/updateBlock.js';
 
 const ready = { state: 'ready' };
 
@@ -23,4 +23,37 @@ test('the autotune and another update block it, in the module order', () => {
   assert.equal(updateBlockedBy({ process: null, system: { state: 'autotuning' } }), 'autotune');
   assert.equal(updateBlockedBy({ process: null, system: { state: 'updating' } }), 'updating');
   assert.equal(updateBlockedBy({ process: { a: 1 }, system: { state: 'updating' } }), 'updating');
+});
+
+const offer = { latestVersion: '1.2.0', displayUpdateAvailable: true };
+const none = { latestVersion: '1.2.0' };
+const idle = { process: null, system: ready };
+const brewing = { process: { a: 1 }, system: ready };
+
+test('an offered update on an idle machine needs no banner', () => {
+  assert.equal(updateGreyReason(idle, offer), null);
+  assert.equal(
+    updateGreyReason(idle, { latestVersion: '1.2.0', controllerUpdateAvailable: true }),
+    null,
+  );
+});
+
+test('the banner says what blocks an offered update', () => {
+  assert.equal(updateGreyReason(brewing, offer), 'process');
+});
+
+test('with nothing offered the banner says so, during a shot too', () => {
+  assert.equal(updateGreyReason(idle, none), 'current');
+  assert.equal(updateGreyReason(brewing, none), 'current');
+});
+
+test('before a successful update check the banner does not claim the module is current', () => {
+  assert.equal(updateGreyReason(idle, { latestVersion: '' }), 'unchecked');
+});
+
+test('an update under way comes before the offer', () => {
+  assert.equal(
+    updateGreyReason({ process: null, system: { state: 'updating' } }, none),
+    'updating',
+  );
 });
