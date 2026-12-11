@@ -1,4 +1,10 @@
-# The ST-Link sitting of #219
+# The ST-Link sitting of #219, 2026-12-11 (archived)
+
+The bench sheet of the sitting of 2026-12-11 as it was run, kept as written; it sat among the runbooks until it had
+run. Its steps are pinned to the commits and the release of that day. The generic steps for the ST-Link are in
+[at-the-machine.md](../runbooks/at-the-machine.md) section 4 and [releasing.md](../runbooks/releasing.md) section 7.6,
+the test-fault builds in [faults-and-watchdog.md](../architecture/faults-and-watchdog.md) section 9.3, and what the
+boards run now in [the docs' README](../README.md#where-things-stand).
 
 The bench sheet for [#219](https://github.com/pvyleta/gaggimate/issues/219): one sitting with the machine unplugged at
 the wall and the ST-Link on the BlackPill. It puts bootloader v3 on the board and then checks, in this order:
@@ -31,8 +37,9 @@ the run's results are on #219.
 
 ## 1. Rules
 
-- [mains-test-rules.md](../safety/mains-test-rules.md) and [at-the-machine.md](at-the-machine.md) apply throughout. The
-  machine stays unplugged at the wall from section 3 to section 11, so no load can switch, whatever an output does.
+- [mains-test-rules.md](../safety/mains-test-rules.md) and [at-the-machine.md](../runbooks/at-the-machine.md) apply
+  throughout. The machine stays unplugged at the wall from section 3 to section 11, so no load can switch, whatever an
+  output does.
 - The sitting runs only when the owner asks for it (AGENTS.md hard rule 5). The test images fault on purpose, and none
   may stay on the board: section 9 checks that before mains goes back on.
 - One step at a time (mains rules, rule 6). A step starts once the one before has shown what this sheet expects. On
@@ -138,7 +145,7 @@ Nothing here touches the machine. Run everything from the repository's root in G
    If the module is on a charger instead, the owner unplugs its USB-C for 2 s.
 4. J1 stays connected. The BlackPill's USB-C stays unplugged: the log comes over Wi-Fi, and with that cable plugged in
    next to the ST-Link, the ST-Link's 3.3 V wire would have to come off
-   ([at-the-machine.md](at-the-machine.md) section 3).
+   ([at-the-machine.md](../runbooks/at-the-machine.md) section 3).
 
 The agent then keeps the log for the whole sitting, in the background:
 
@@ -330,7 +337,7 @@ build on trial, alone on the board, and rejects it after ten boots that never co
    the build the module carries.
 3. `python fork/scripts/bench/slots_read.py`: `bootloader: v3`; slot A `<tag>`, seq 1, confirmed, not rejected, no boot
    words; `slot B: erased header`. No test image can start: slot B stays invalid until the next release fills it, as
-   after any recovery flash ([releasing.md](releasing.md) section 7.6).
+   after any recovery flash ([releasing.md](../runbooks/releasing.md) section 7.6).
 4. `$G update`: the module and the controller are both on `<tag>`.
 
 ## 10. The module's rollback (#148)
@@ -418,7 +425,7 @@ build's own slot build, through bootloader v3. Before each install the agent run
   ([firmware-update.md](../architecture/firmware-update.md) section 11.5). Until a bootloader and slot A are flashed
   again, the module can no longer update the BlackPill (`no answer to INFO`).
 - **The module stays on a test build, or drops off Wi-Fi, in section 10.** `$G update <tag>`; if the module cannot be
-  reached, flash `<tag>` over COM3 ([releasing.md](releasing.md) section 7.5), then run section 9 again.
+  reached, flash `<tag>` over COM3 ([releasing.md](../runbooks/releasing.md) section 7.5), then run section 9 again.
 - **Mains stays off until section 9 has passed**, the second time if section 10 ran. Its `up to date` and
   `slots_read.py` are what show that no test image is left.
 

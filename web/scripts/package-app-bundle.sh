@@ -13,7 +13,22 @@ export BUNDLE_VERSION="${BUNDLE_VERSION:-$(git describe --tags --dirty --match "
 npm run build:app
 
 rm -f "$OUT_DIR/app-web.zip"
-(cd dist-app && zip -qr -X "$OUT_DIR/app-web.zip" .)
+if command -v zip >/dev/null 2>&1; then
+  (cd dist-app && zip -qr -X "$OUT_DIR/app-web.zip" .)
+else
+  # Git Bash on Windows has no zip; Python's zipfile writes the same layout (paths relative to dist-app).
+  PY="$(command -v python3 || command -v python)"
+  "$PY" -I -c '
+import os, sys, zipfile
+src, out = sys.argv[1:]
+with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+    for root, dirs, files in os.walk(src):
+        dirs.sort()
+        for f in sorted(files):
+            p = os.path.join(root, f)
+            z.write(p, os.path.relpath(p, src).replace(os.sep, "/"))
+' dist-app "$OUT_DIR/app-web.zip"
+fi
 
 node -e '
 const [out, version, url, minAppVersion] = process.argv.slice(1);

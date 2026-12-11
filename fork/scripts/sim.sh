@@ -648,7 +648,7 @@ do_stm32_setup() {
         mkdir -p "$(dirname "$dl")" "$(dirname "$RENODE_DIR")"
         if [[ ! -f "$dl" ]] || ! echo "$RENODE_SHA256  $dl" | sha256sum -c --status; then
             say "downloading Renode $RENODE_VERSION (73 MB)"
-            curl -fsSL -o "$dl.part" "$RENODE_URL"
+            curl -fsSL --proto '=https' --proto-redir '=https' -o "$dl.part" "$RENODE_URL"
             mv "$dl.part" "$dl"
             echo "$RENODE_SHA256  $dl" | sha256sum -c --status || die "wrong checksum for $dl; delete it and try again"
         fi
