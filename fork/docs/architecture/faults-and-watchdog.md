@@ -817,7 +817,7 @@ time, so that one image covers every kind.
 |---|---|
 | `no_trap.robot` | A normal image boots for a minute of virtual time with no trap handler hit |
 | `fault_traps.robot` | Test faults 3 to 8 each stop through their own vector and leave the expected record. Renode answers a read of unmapped memory with 0, so fault 1 is left to the bench; it does not model `HFNMIENA`, which makes no difference since the stop turns the MPU off first |
-| `safety.robot` | A fault turns every output off at once; a stalled loop task (fault 2) trips the task watchdog and the next boot reports it, to the module too; a stalled brew switch task (fault 9) trips it as well |
+| `safety.robot` | A fault turns every output off at once, and so do a failed `configASSERT` in the kernel (fault 12) and `abort()` (fault 13); a stalled loop task (fault 2) trips the task watchdog and the next boot reports it, to the module too; a stalled brew switch task (fault 9) trips it as well, and so do a stalled heater task with the heater on (fault 10) and a stalled pump task with the pump running (fault 11), each within its timeout plus one check of the stall |
 | `runaway.robot` | A thermocouple reading open circuit and a boiler past 170 C each trip the runaway stop, and the stop holds |
 | `boot.robot`, `plant.robot` | The link-loss stop, with no module at all, and with the outputs on when the pings stop |
 | `reset_flags.robot` | Reset flags through the bootloader; a watchdog reset counts as a failed trial |
@@ -838,7 +838,7 @@ at the wall (AGENTS.md hard rule 5). Build and flash a test build of slot A, the
 
 ```powershell
 $env:PYTHONUTF8 = "1"
-$env:PLATFORMIO_BUILD_FLAGS = "-DGM_STM32_TEST_FAULT_KIND=1"   # the kind, 1 to 9, below; 3 without it
+$env:PLATFORMIO_BUILD_FLAGS = "-DGM_STM32_TEST_FAULT_KIND=1"   # the kind, 1 to 13, below; 3 without it
 python -m platformio run -e controller-stm32-blackpill-faulttest-a -t upload
 Remove-Item Env:PLATFORMIO_BUILD_FLAGS                         # afterwards: flash the normal firmware
 python -m platformio run -e controller-stm32-blackpill-a -t upload
@@ -858,13 +858,25 @@ slot on trial fails three times and is rejected ([firmware-update.md](firmware-u
 happen, the code after it runs an undefined instruction: `stop=usagefault cfsr=0x00010000` (UNDEFINSTR) with `pc` in
 `gm_test_fault_poll()`.
 
-Kind 9 needs the handle of a task other than the loop. The mark says nothing of who made it, so the test-fault code asks
-the kernel for the task by the name its creator gave it, `DigitalInput::loop` (`xTaskGetHandle()`, which only the faulttest
-envs build). The brew and the steam switch share that name, so it suspends the first one found and, if the brew switch's
-slot still moves after twice its longest normal pass (200 ms), keeps that one suspended while it tries the next, then
-resumes the wrong one. The supervisor then sees the brew switch's mark go stale; the record holds task 5
-(`TASK_BREW_SWITCH`), which the next boot reports as `task=brew`. `uxTaskGetSystemState()`, which would list every task,
-cannot be used: it measures every stack, the running task's too, and reading that one's guard faults.
+Kinds 9 to 11 need the handle of a task other than the loop. The mark says nothing of who made it, so the test-fault code
+asks the kernel for the task by the name its creator gave it, `DigitalInput::loop`, `Heater::loop` or `DimmedPump::loop`
+(`xTaskGetHandle()`, which only the faulttest envs build). The brew and the steam switch share their name, so it suspends
+the first one found and, if the brew switch's slot still moves after twice its longest normal pass (200 ms), keeps that one
+suspended while it tries the next, then resumes the wrong one. The supervisor then sees the slot's mark go stale; the
+record holds the task's number (`task_watchdog::Task`: 5 for the brew switch, 1 the heater, 4 the pump), which the next
+boot reports by its label (`task=brew`, `heater`, `pump`). `uxTaskGetSystemState()`, which would list every task, cannot
+be used: it measures every stack, the running task's too, and reading that one's guard faults.
+
+A task is suspended only while it waits between passes (`eTaskGetState()` gives `eBlocked`), not part-way through a pass
+that time slicing interrupted, where it could hold a lock the loop task needs next. Kinds 10 and 11 keep their task
+suspended only if its output is on, or comes on within 250 ms, read from the pin's output data register after the
+suspension; otherwise the task is resumed and tried again at the next loop pass. The heater's task alone switches the
+heater, so the heater stays on until the stop. The pump's task only sets the power, and the zero-cross interrupt keeps
+firing the gate at it, so the pump runs on. The gate is on only in the half-cycles the interrupt fires it, which is why it
+is watched rather than read once: a read once per loop pass can keep landing in the same phase of that pattern, and with
+one the sim's pump test saw no suspension in 4 s. Each suspension logs
+`[W][test] suspended task <name> at <uptime> ms to stall slot <label>`; the sim's tests compare that uptime with the
+record's.
 
 | Kind | What it does | Expected record |
 |---|---|---|
@@ -877,6 +889,10 @@ cannot be used: it measures every stack, the running task's too, and reading tha
 | 7 | Moves the loop task onto the main stack and recurses there, with the kernel's interrupts masked | `stop=memmanage ipsr=4 guard=msp`, `cfsr` with `0x00000082`, `mmfar` in 0x2001FC00 to 0x2001FC1F, `exc=0xffffffe9` or `0xfffffff9`; `pc` as for 5 |
 | 8 | Divides a 64-bit integer by zero | `stop=usagefault ipsr=6`, `cfsr=0x02000000`, `pc` in `__aeabi_ldiv0`, `lr` in `gm_test_fault_poll()` |
 | 9 | Suspends the brew switch's task, which stops marking itself alive while every other task runs on (T-83's bench stall test uses it) | About 2 s later `stop=task-stall task=brew ipsr=0`, then the reset as for 2. If no task of that name stops the slot's mark, the undefined instruction above |
+| 10 | Suspends the heater's task at a moment the heater is on, which stays on while every other task runs on | Within 2.1 s of the suspension (its 2 s timeout and one 100 ms check) `stop=task-stall task=heater ipsr=0`, the heater off at the stop, then the reset as for 2. If no task of that name stops the slot's mark, the undefined instruction above |
+| 11 | Suspends the pump's task at a moment the pump's gate is on; the zero-cross interrupt keeps running the pump at its last power | Within 1.1 s of the suspension `stop=task-stall task=pump ipsr=0`, then the reset as for 2; otherwise as for 10 |
+| 12 | Calls `uxQueueMessagesWaiting()` with a null queue handle, which fails the kernel's own `configASSERT` | `stop=assert code=1 ipsr=0`, `pc` in `uxQueueMessagesWaiting()`: the kernel is built with the fork's `configASSERT` |
+| 13 | Calls `abort()`, which newlib ends in `_exit()` | `stop=exit code=10 ipsr=0`, `pc` just after the call in `_exit()` |
 
 In every kind the outputs must go off at the moment of the stop. The sim checks that (`safety.robot`); on the board it has
 not been seen yet (section 9.4).
@@ -892,5 +908,7 @@ not been seen yet (section 9.4).
   [#163](https://github.com/pvyleta/gaggimate/issues/163)), the heater-rise check and the latch hold (T-77,
   [#169](https://github.com/pvyleta/gaggimate/issues/169)), the pressure sensor error (T-72,
   [#164](https://github.com/pvyleta/gaggimate/issues/164)), the switch tasks in the task watchdog (T-83,
-  [#174](https://github.com/pvyleta/gaggimate/issues/174)). Safety paths are tested on the machine only with the set-up of
+  [#174](https://github.com/pvyleta/gaggimate/issues/174)), the stop of a stalled heater or pump task with its output on,
+  and the stop at a failed `configASSERT` and at `abort()` (test faults 10 to 13,
+  [#175](https://github.com/pvyleta/gaggimate/issues/175)). Safety paths are tested on the machine only with the set-up of
   [mains-test-rules.md](../safety/mains-test-rules.md).

@@ -86,7 +86,8 @@ first cannot be told: the cutout is a second stop, not one that opens early and 
   - The resettable cutout (180 to 185 C) and the thermal fuse (180 C).
 - **Established.** VERIFIED in code. Host-tested: the cut-off's thresholds and window (`test_thermocouple_cutoff`,
   L-T83-1). Sim-tested: a boiler past 170 C and an open thermocouple each trip the stop, and it holds when the module
-  resumes (`runaway.robot`); a stalled task and a fault turn every output off (`safety.robot`). BENCH: the outputs read
+  resumes (`runaway.robot`); a stalled task, the heater's with the heater on among them, and a fault turn every output
+  off (`safety.robot`). BENCH: the outputs read
   off over SWD at a stop (T-13). The 170 C stop has never tripped on the machine, which is as it should be.
 - **Open.** Nothing that changes the risk. T-83 (#174) asks for machine evidence of the cut-off.
 

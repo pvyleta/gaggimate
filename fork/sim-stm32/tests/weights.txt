@@ -5,13 +5,15 @@
 # Measured on 2026-12-10 on CI runners (4 vCPUs, four files at once; run 48429702919, the two shards of pull request 228,
 # after #223 split the long files). Refresh them when a file's tests change much: each `Running suite ... tests/<file>.robot`
 # line of the job log and the `Suite ... finished` line after it give the file's time.
+# safety: estimated on 2026-12-11, not measured in CI. #175 added four tests that took about as long on the PC as its
+# three before, so its 191 s doubled, until a CI run measures it.
+safety        380
 fault_traps   294
 runaway       280
 pressure      264
 no_trap       240
 zero_cross    213
 plant         204
-safety        191
 refusals      187
 heater_rise   140
 clocks        120

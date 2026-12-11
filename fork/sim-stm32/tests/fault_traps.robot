@@ -77,19 +77,14 @@ A Call Into RAM Faults Through MemManage
 Fault On Purpose
     [Documentation]    Boots the test-fault image, sets the kind of fault once the controller is up (the loop task makes it
     ...    10 s after boot), waits for its handler and for the record the next boot finds. With `pc_in`, the record's
-    ...    stacked PC must lie in that function. Symbols are looked up before the emulation starts (after the chip's reset
-    ...    Renode found none of them), and of a function's addresses the one in flash: Renode files a function's static
-    ...    variables under the function's name too.
+    ...    stacked PC must lie in that function. Symbols are looked up before the emulation starts (Function Start).
     [Arguments]    ${kind}    ${handler}    ${pc_in}=${EMPTY}
     Should Not Be Empty    ${SETUP_FAULTTEST}
     ...    Start this with fork/scripts/sim.sh stm32 test, which builds the test-fault image and sets SETUP_FAULTTEST
     Load The Machine    ${SETUP_FAULTTEST}
     ${at}=    Execute Command    sysbus GetSymbolAddress "gm_test_fault_kind"
     IF    $pc_in
-        ${all}=    Execute Command    sysbus GetAllSymbolAddresses "${pc_in}"
-        ${start}=    Evaluate
-        ...    min(a for a in (int(h, 16) for h in re.findall(r'0x[0-9A-Fa-f]+', $all)) if 0x08000000 <= a < 0x08080000) & ~1
-        ...    modules=re
+        ${start}=    Function Start    ${pc_in}
     END
     Create Log Tester    15
     Wait For Log Entry    Initialization done    pauseEmulation=true
@@ -100,7 +95,6 @@ Fault On Purpose
     Wait For Log Entry    == bootloader Reset_Handler    timeout=5
     ${record}=    Wait For Log Entry    ${RECORD}    timeout=1
     IF    $pc_in
-        ${pc}=    Field Of    ${record}    PC
-        Should Be True    ${start} <= ${pc} < ${start} + 512    the stacked PC ${pc} is not in ${pc_in} (${start}): ${record}
+        PC Should Be In    ${record}    ${start}    ${pc_in}
     END
     RETURN    ${record}

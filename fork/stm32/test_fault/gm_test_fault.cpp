@@ -3,10 +3,12 @@
 #include "gm_test_fault.h"
 
 #include <Arduino.h>
+#include <GaggiuinoV3Outputs.h>
 #include <atomic>
 #include <esp_compat.h> // gm_log(); the build script force-includes it only into fork/stm32/app/ and the libraries
 #include <gm_postmortem.h>
 #include <gm_task_watchdog.h>
+#include <stdlib.h>
 #include <string.h>
 
 #ifndef GM_STM32_TEST_FAULT_KIND
@@ -15,8 +17,8 @@
 #ifndef GM_STM32_TEST_FAULT_DELAY_MS
 #define GM_STM32_TEST_FAULT_DELAY_MS 20000
 #endif
-static_assert(GM_STM32_TEST_FAULT_KIND >= 1 && GM_STM32_TEST_FAULT_KIND <= 9,
-              "GM_STM32_TEST_FAULT_KIND: 1 to 9 (faults-and-watchdog.md 9.3)");
+static_assert(GM_STM32_TEST_FAULT_KIND >= 1 && GM_STM32_TEST_FAULT_KIND <= 13,
+              "GM_STM32_TEST_FAULT_KIND: 1 to 13 (faults-and-watchdog.md 9.3)");
 
 // Which fault: GM_STM32_TEST_FAULT_KIND, unless something rewrote this before the fault time. The BlackPill sim's tests do,
 // so that one test build covers every kind (fork/sim-stm32/tests/fault_traps.robot).
@@ -54,6 +56,26 @@ namespace {
 // A Thumb `bx lr` and a `nop` in RAM, where nothing may execute.
 uint16_t ramCode[2] = {0x4770u, 0xbf00u};
 
+// The level the firmware last wrote to an output's pin (its output data register), on or off.
+bool outputOn(const GaggiuinoV3Output &out) {
+    const bool high = (*portOutputRegister(digitalPinToPort(out.pin)) & digitalPinToBitMask(out.pin)) != 0;
+    return high == (out.onLevel != 0);
+}
+
+// How long WatchedTaskStopper looks for a moment to suspend a task, and then for its output to be on. The zero-cross
+// interrupt drives the pump's gate on only in the half-cycles it fires, and a check once per loop pass can keep landing in
+// the same phase of that pattern, so the output is watched rather than read once. 250 ms is 25 zero-crosses at 50 Hz, so
+// any power from 4 % fires the gate in it; it makes the loop's pass at most two such waits longer.
+constexpr TickType_t kWatchTicks = pdMS_TO_TICKS(250);
+
+// Whether an output is on, or comes on within kWatchTicks. Called with its task suspended, so only an interrupt changes it.
+bool outputComesOn(const GaggiuinoV3Output &out) {
+    for (const TickType_t start = xTaskGetTickCount(); !outputOn(out); vTaskDelay(1))
+        if (xTaskGetTickCount() - start >= kWatchTicks)
+            return false;
+    return true;
+}
+
 // Stops the task that marks a watchdog slot, so that the supervisor sees that mark go stale while every other task runs on.
 // The mark is a plain store that says nothing of who made it (gm_task_watchdog.h), so the task is found by the name its
 // creator gave it, with xTaskGetHandle(). uxTaskGetSystemState() would list every task, but it also measures every stack,
@@ -64,11 +86,17 @@ uint16_t ramCode[2] = {0x4770u, 0xbf00u};
 // wrong one. It stays suspended while the next is tried, because xTaskGetHandle() searches the suspended tasks last and so
 // finds one not tried yet; the wrong ones are resumed once the right one is found, or once none is left. Used by the loop
 // task only, once per pass.
+//
+// A task is suspended only while it waits between passes (eBlocked), not part-way through one that time slicing interrupted,
+// where it could hold a lock the loop task needs next. With `output`, it stays suspended only if that output is on, or comes
+// on within kWatchTicks: read after the suspension, as the task could switch it off up to then. Otherwise it is resumed and
+// tried again at the next loop pass. So a task that drives the output itself (the heater's) leaves it on while it is
+// stopped, and one whose output an interrupt drives (the pump's) is seen to leave it running.
 class WatchedTaskStopper {
   public:
     enum class State { TRYING, STOPPED, NOT_FOUND };
 
-    State poll(task_watchdog::Task slot, const char *name) {
+    State poll(task_watchdog::Task slot, const char *name, const GaggiuinoV3Output *output = nullptr) {
         if (_state != State::TRYING)
             return _state;
         if (_suspended != nullptr) {
@@ -87,16 +115,38 @@ class WatchedTaskStopper {
         const TaskHandle_t next = xTaskGetHandle(shortName);
         if (next == nullptr || tried(next) || _wrongCount == kMaxWrong)
             return finish(State::NOT_FOUND);
-        vTaskSuspend(next);
+        const uint32_t suspendedMs = suspend(next, output);
+        if (suspendedMs == 0)
+            return _state; // no moment found in this pass: the next pass tries again
         // Read after the suspension, so a mark the candidate made just before it does not count as one made after.
         _markAtSuspend = gm_task_marks[slot].load(std::memory_order_relaxed);
         _suspendedAt = xTaskGetTickCount();
         _suspended = next;
+        // The uptime of the suspension, which the sim's tests compare with the stop's in the post-mortem record
+        // (fork/sim-stm32/tests/safety.robot).
+        gm_log('W', "test", "suspended task %s at %lu ms to stall slot %s", shortName, static_cast<unsigned long>(suspendedMs),
+               task_watchdog::LABELS[slot]);
         return _state;
     }
 
   private:
     static constexpr uint8_t kMaxWrong = 4;
+
+    // Suspends `task` as the class comment says, trying for up to kWatchTicks. Returns the uptime (millis(), the clock of
+    // the post-mortem record's uptime) at which it was suspended, or 0 with the task running.
+    static uint32_t suspend(TaskHandle_t task, const GaggiuinoV3Output *output) {
+        for (const TickType_t start = xTaskGetTickCount(); xTaskGetTickCount() - start < kWatchTicks; vTaskDelay(1)) {
+            if (eTaskGetState(task) != eBlocked)
+                continue; // part-way through a pass
+            vTaskSuspend(task);
+            const uint32_t at = millis();
+            if (output == nullptr || outputComesOn(*output))
+                return at;
+            vTaskResume(task);
+            return 0;
+        }
+        return 0;
+    }
 
     bool tried(TaskHandle_t task) const {
         for (uint8_t i = 0; i < _wrongCount; ++i)
@@ -122,6 +172,8 @@ class WatchedTaskStopper {
 };
 
 WatchedTaskStopper brewSwitchStopper;
+WatchedTaskStopper heaterStopper;
+WatchedTaskStopper pumpStopper;
 
 } // namespace
 
@@ -194,6 +246,33 @@ void gm_test_fault_poll() {
         if (brewSwitchStopper.poll(task_watchdog::TASK_BREW_SWITCH, "DigitalInput::loop") != WatchedTaskStopper::State::NOT_FOUND)
             return;
         break; // no task of that name stops the slot's mark: the trap below says so
+    case 10:
+        // The heater's task is suspended at a moment the heater is on. That task alone switches the heater, so it stays on
+        // while every other task runs on. Expected within the heater's 2 s timeout plus one check (100 ms) of the suspension:
+        // stop=task-stall task=heater, with the heater off at the stop.
+        if (heaterStopper.poll(task_watchdog::TASK_HEATER, "Heater::loop", &GAGGIUINO_V3_HEATER) !=
+            WatchedTaskStopper::State::NOT_FOUND)
+            return;
+        break;
+    case 11:
+        // The pump's task is suspended at a moment the pump's gate is on. The zero-cross interrupt drives the gate at the level
+        // the task last set, so the pump runs on. Expected within the pump's 1 s timeout plus one check: stop=task-stall
+        // task=pump.
+        if (pumpStopper.poll(task_watchdog::TASK_PUMP, "DimmedPump::loop", &GAGGIUINO_V3_PUMP) !=
+            WatchedTaskStopper::State::NOT_FOUND)
+            return;
+        break;
+    case 12: {
+        // A kernel call with a null queue handle fails the kernel's own configASSERT. The kernel's C files are built with the
+        // fork's configASSERT (STM32FreeRTOSConfig.h): stop=assert, `pc` in uxQueueMessagesWaiting().
+        static QueueHandle_t volatile noQueue = nullptr;
+        const UBaseType_t waiting = uxQueueMessagesWaiting(noQueue);
+        __asm volatile("" : : "r"(waiting));
+        break;
+    }
+    case 13:
+        // newlib's abort() ends in _exit(), as assert(), std::terminate and a pure virtual call do: stop=exit, `pc` in _exit().
+        abort();
     default: {
         // A 64-bit integer division by zero: the run-time library hands it to __aeabi_ldiv0 (gm_fault_traps.cpp), which
         // divides by zero in hardware.
