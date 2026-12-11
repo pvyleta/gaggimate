@@ -342,6 +342,9 @@ class WholeDrillTests(unittest.TestCase):
         d, out = run(m, [s for s in drill.STEPS if s.name == "bleed"])
         self.assertIn(("bleed", "pressure builds against the blind basket"), verdicts(d, drill.INFO), out)
         self.assertNotIn(("bleed", "pressure builds against the blind basket"), verdicts(d, drill.PASS), out)
+        self.assertEqual(verdicts(d, drill.WARN), [], out)  # no check runs on a plateau the pump did not build
+        self.assertNotIn("Open the STEAM knob", out)
+        self.assertFalse(m.active)
 
     def test_a_fault_line_logged_during_the_drill_is_found(self):
         m = FakeClassic(mode="brew", temp=93)

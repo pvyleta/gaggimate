@@ -430,9 +430,11 @@ def build_pressure(d):
         result = d.wait("the leftover pressure to fall as the group fills", lambda s: pressure(s) < BLIND_PRESSURE_BAR,
                         5, unless=shot_ended)
         if result != "met":
+            # None either way: a plateau taken from the held pressure is not the pump's, and checks built on it
+            # would fail a working machine.
             d.record(INFO, "pressure builds against the blind basket",
                      f"not checked: {held:.1f} bar held from the last shot did not fall")
-            return d.now() if result == "timeout" else None
+            return None
     started = d.now()
     result = d.wait(f"pressure of {BLIND_PRESSURE_BAR:g} bar", lambda s: pressure(s) >= BLIND_PRESSURE_BAR, 40,
                     unless=shot_ended)
