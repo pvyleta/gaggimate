@@ -170,8 +170,15 @@ port is not used.
 - **The BlackPill comes along.** At each start the module brings the BlackPill to the controller build it carries, over J1
   ([firmware-update.md](../architecture/firmware-update.md) section 8).
 - **Over USB**, the fallback, with the machine unplugged at the wall: [releasing.md](../runbooks/releasing.md) section 7.5.
-- **No rollback.** The module keeps a new image at once, so an image that does not boot or does not join Wi-Fi needs USB
-  ([#148](https://github.com/pvyleta/gaggimate/issues/148)).
+- **Rollback.** A new image runs on trial and is kept only once it is on its network with its web server up, after a
+  minute; otherwise, or if the module restarts before then, the previous image comes back by itself
+  ([ADR 39](../adr/0039-a-new-module-image-is-kept-only-once-healthy.md),
+  [gaggimate.md](../architecture/gaggimate.md) section 5.2). Built and host-tested, not yet seen on the machine
+  ([#148](https://github.com/pvyleta/gaggimate/issues/148)). The module runs the bootloader of the framework package,
+  which was built with rollback on (VERIFIED by disassembly, 2026-12-11; that the module holds it is DERIVED from the
+  USB flash with PlatformIO). Releases made before it keep a new image at once; the first image with it is checked
+  already when one of them installs it. USB is still needed when both images are bad, or when one fails only after its
+  first minute.
 - **Back to Gaggiuino:** [rollback.md](../runbooks/rollback.md).
 
 ## 6. On the network
@@ -192,7 +199,8 @@ not try the home network again until the next start or until its Wi-Fi settings 
 - The module restarted three times by itself after the first start on mains of `v1.10.0-gaggifree1`, cause unknown
   (L-180, [#149](https://github.com/pvyleta/gaggimate/issues/149)). At each start it now notes its reset reason, and a
   core dump if there is one, in the log it serves at `/api/controller/log` (`ControllerLog.cpp`, `ModuleResetReport.h`).
-- A module image that does not come up healthy is not rolled back ([#148](https://github.com/pvyleta/gaggimate/issues/148)).
+- The rollback of a module image that does not come up healthy has not been seen on the machine
+  ([#148](https://github.com/pvyleta/gaggimate/issues/148)).
 - After falling back to its access point the module never tries the home Wi-Fi again
   ([#217](https://github.com/pvyleta/gaggimate/issues/217)).
 - The SD card is shelved ([#113](https://github.com/pvyleta/gaggimate/issues/113)).

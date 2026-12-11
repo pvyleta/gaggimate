@@ -58,7 +58,7 @@ what they decided, and `git show ba6627a^:LEDGER.md` has their rows. Numbers fro
 | [14](0014-no-tags-and-no-releases-builds.md) | No tags and no releases; builds named by their commit | Superseded by ADR 17 | 2026-12-07 | D-14 |
 | [15](0015-changes-land-through-pull-requests.md) | Changes land through pull requests | Accepted; amended by ADR 20 and ADR 21 | 2026-12-08 | D-15 |
 | [16](0016-the-fork-code-at-upstream-bar.md) | The fork's code at upstream's bar, not sent upstream | Accepted; amended by ADR 18 | 2026-12-08 | D-16 |
-| [17](0017-the-module-updates-over-wi-fi.md) | The module updates over Wi-Fi from the fork's releases | Accepted; amended by ADR 19 | 2026-12-08 | D-17 |
+| [17](0017-the-module-updates-over-wi-fi.md) | The module updates over Wi-Fi from the fork's releases | Accepted; amended by ADR 19 and ADR 39 | 2026-12-08 | D-17 |
 | [18](0018-helpful-ids-stay-in-code-comments.md) | Helpful IDs stay in code comments | Accepted | 2026-12-08 | D-18 |
 | [19](0019-no-nightly-agents-publish-and-install.md) | No nightly; agents publish and install test builds | Accepted; amended by ADR 23 | 2026-12-08 | D-19 |
 | [20](0020-merge-commits-allowed-for-upstream-merges.md) | Merge commits allowed for upstream merges | Accepted | 2026-12-08 | D-20 |
@@ -80,3 +80,4 @@ what they decided, and `git show ba6627a^:LEDGER.md` has their rows. Numbers fro
 | [36](0036-blackpills-are-assumed-the-less-favourable-variant.md) | BlackPills are assumed to be the less favourable variant | Accepted | 2026-12-10 | |
 | [37](0037-the-claude-review-approves-changes-to-itself.md) | The Claude review approves changes to itself | Accepted | 2026-12-11 | |
 | [38](0038-the-pc-runs-only-what-covers-the-change.md) | The PC runs only what covers the change; no local review | Accepted | 2026-12-11 | |
+| [39](0039-a-new-module-image-is-kept-only-once-healthy.md) | A new module image is kept only once it runs healthy | Accepted | 2026-12-11 | |

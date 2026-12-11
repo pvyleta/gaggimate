@@ -263,7 +263,8 @@ changes the path with build flags that leave the stock envs as they are: `GM_OTA
 releases, `GM_OTA_DISPLAY_FIRMWARE` names the module's own image (`display-headless-n16r8-firmware.bin`),
 `GM_OTA_NO_CONTROLLER_UPDATE` turns off the controller download, and `GM_OTA_INSTALL_TAG` and `GM_OTA_START_GATE` add
 install by tag and a check that the machine is idle. The module brings the BlackPill's controller along itself
-(`GM_CONTROLLER_SLOTS`). See [firmware-update.md](firmware-update.md) and [releasing.md](../runbooks/releasing.md).
+(`GM_CONTROLLER_SLOTS`), and keeps a new image of its own only once it runs healthy (`GM_MODULE_ROLLBACK`, section 5.2).
+See [firmware-update.md](firmware-update.md) and [releasing.md](../runbooks/releasing.md).
 
 ### 5.1 The fork's gate on Update (`GM_OTA_START_GATE`)
 
@@ -291,6 +292,41 @@ Every way an update starts in the module: the web UI's and the Android app's Upd
 process runs and starts nothing. No other code in the display firmware writes its image (`esp_ota_begin`,
 `Update.begin`, `ArduinoOTA`, `ElegantOTA`: only `GitHubOTA`). Left as on upstream: the machine's buttons still work
 during the download, so a wake from Standby is possible then.
+
+### 5.2 The fork's rollback of a module image (`GM_MODULE_ROLLBACK`)
+
+Why, and the choices behind it: [ADR 39](../adr/0039-a-new-module-image-is-kept-only-once-healthy.md). The flash has two
+app slots, `app0` and `app1` (`default_16MB.csv`), and `otadata` records which one boots and its state. An update writes
+the slot that does not run and marks it "new" (`esp_ota_set_boot_partition()` in `GitHubOTA`); at the next start the
+bootloader turns "new" into "pending verify" and boots it. If the module restarts while the image is still pending, the
+bootloader marks it "aborted" and boots the other slot. On upstream, Arduino's start-up marks the image valid at once
+(`initArduino()`); in the module's env `ModuleRollback.cpp` overrides the weak `verifyRollbackLater()` to stop that.
+
+`ModuleRollback` is a display plugin, registered last in `Controller::setup()`. At its setup it reads the running image's
+state (`ModuleTrial.h`, `classifyStart()`):
+
+- **Pending verify, with an image in the other slot to go back to:** it writes the trial's record into the preferences
+  (namespace `gm_trial`: the version stamp, the first 8 bytes of the image's ELF SHA-256 as hex, the outcome "on trial")
+  and starts its task.
+- **Pending verify with nothing to go back to** (`esp_ota_check_rollback_is_possible()` false): kept at once.
+- **New:** the bootloader did not start it on trial, so it has no rollback; logged, and left so.
+- **Valid** (kept before) or **undefined** (written over USB): nothing to do.
+
+The task (`ModTrial`, 4 KB, priority 1, core 1) looks once a second and decides with `trial::decide()`. Healthy is: the
+station connected when home Wi-Fi credentials are saved (`WiFi.status()`), else the module's access point up; the web
+server started (`webui:server:register`, raised right before `server.begin()`); and the Arduino loop run within the last
+5 s (the plugin's `loop()` stamps the time). Healthy at 60 s or later: `esp_ota_mark_app_valid_cancel_rollback()`, outcome
+"kept". Not healthy by 180 s: outcome "rolled back" with the first fault, then
+`esp_ota_mark_app_invalid_rollback_and_reboot()`, which marks the image invalid and restarts into the other slot. If an
+update runs at the deadline (between `ota:update:start` and `ota:update:end`, which the controller update over J1 raises
+too), the rollback waits for it to end, for at most 120 s more. If the rollback call fails, the image is kept rather than
+left pending, since a pending image refuses every update (`esp_ota_begin()`). A bench build with
+`-DGM_MODULE_TRIAL_NEVER_HEALTHY` never passes, to test the rollback.
+
+At every start the plugin also looks at the other slot: if it holds an image that was rolled back ("invalid" or
+"aborted"), it logs the slot and, if the record's ELF SHA-256 matches that image, its version and why: "its check failed"
+with the fault, or "restarted during its trial" when the record still says "on trial". Everything goes to the serial log
+and, prefixed `module image:`, into the log at `/api/controller/log` once that is attached at `controller:link:setup`.
 
 ## 6. Drivers and libraries the port relies on
 

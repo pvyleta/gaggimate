@@ -110,9 +110,15 @@ tag, on 2026-12-09 (L-T92-1, [lab notebook](../lab-notebook/2026-12-09.md)).
 ### 2.5 Limits of the update path
 
 - **It needs the internet:** the home Wi-Fi, not the module's own access point.
-- **No rollback of the module.** It keeps a new image at once, so an image that does not start or does not join Wi-Fi
-  needs USB (section 7.5; [#148](https://github.com/pvyleta/gaggimate/issues/148)). The controller has its trial and
-  revert (section 2.4).
+- **The module's own rollback covers only the first minute.** A new module image runs on trial: it is kept once it is
+  on the home Wi-Fi with its web server up after 60 s, and the previous image comes back if it is not by 180 s or if the
+  module restarts before it is kept, a power-off included
+  ([ADR 39](../adr/0039-a-new-module-image-is-kept-only-once-healthy.md); not yet seen on the machine,
+  [#148](https://github.com/pvyleta/gaggimate/issues/148)). An image that fails later, or both images bad, still needs
+  USB (section 7.5). Meanwhile another update is refused (`esp_ota_begin` fails with `ESP_ERR_OTA_ROLLBACK_INVALID_STATE`)
+  and shows as failed: wait a minute after an update before the next one. The module's log at
+  `/api/controller/log` (`gm.py log`) says `module image: ... kept` or why it went back. Releases made before it keep a
+  new image at once. The controller has its own trial and revert (section 2.4).
 - **The machine's buttons still work during a download**, as on upstream, so a wake from Standby is possible then.
 - **A refusal is not shown in the web app.** It ignores `evt:ota-refused`, so Update during a process seems to do
   nothing, and `gm.py update --latest` prints the gate's refusal as "refused to install None"

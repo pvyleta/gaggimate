@@ -1,6 +1,6 @@
 # 17. The module updates over Wi-Fi from the fork's releases
 
-- **Status:** Accepted; amended by [ADR 19](0019-no-nightly-agents-publish-and-install.md)
+- **Status:** Accepted; amended by [ADR 19](0019-no-nightly-agents-publish-and-install.md) and [ADR 39](0039-a-new-module-image-is-kept-only-once-healthy.md)
 - **Date:** 2026-12-08
 - **Decided by:** Owner
 - **Was:** D-17 in the ledger
@@ -41,5 +41,6 @@ and standby are proposed as T-55, and the rollback as T-56, both written so that
 
 The web UI update becomes the routine path. [mains-test-rules.md](../safety/mains-test-rules.md) rule 4 (then PLAN
 section 3 rule 4) allows it once a release has been rehearsed off mains (SQ-05 stage 2).
-[ADR 19](0019-no-nightly-agents-publish-and-install.md) replaced the part about the `nightly` pre-release the same day. The
+[ADR 19](0019-no-nightly-agents-publish-and-install.md) replaced the part about the `nightly` pre-release the same day, and
+[ADR 39](0039-a-new-module-image-is-kept-only-once-healthy.md) the part about keeping a new image at once (2026-12-11). The
 path itself is in [releasing.md](../runbooks/releasing.md) and [firmware-update.md](../architecture/firmware-update.md).
