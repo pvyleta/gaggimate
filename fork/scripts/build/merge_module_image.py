@@ -57,7 +57,7 @@ def find(entries, ptype, subtype):
 
 
 def merge(bootloader, partitions, boot_app0, app):
-    """Return the merged image. Raises ValueError when a part does not fit or is not what it should be."""
+    """Return (image, layout): the merged image and (offset, size, name) for each part. Raises ValueError when a part does not fit or is not what it should be."""
     if not bootloader or bootloader[0] != APP_MAGIC:
         raise ValueError("bootloader.bin is not an ESP32 image (first byte is not 0xe9)")
     if not app or app[0] != APP_MAGIC:

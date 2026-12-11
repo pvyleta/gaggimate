@@ -22,7 +22,22 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # A release run has the release's tag as its ref, and the github-pages environment deploys only from the default
+  # branch. So a published release (not a pre-release: test builds are never offered) starts this workflow again on the
+  # default branch, which then fetches that release as the latest. A workflow_dispatch started with GITHUB_TOKEN runs.
+  redispatch:
+    if: github.event_name == 'release' && !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run fork-pages.yml -R "$GITHUB_REPOSITORY" --ref "${{ github.event.repository.default_branch }}"
+
   build:
+    if: github.event_name != 'release'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
