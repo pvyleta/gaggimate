@@ -173,7 +173,7 @@ A Stalled Heater Task Is Stopped With The Heater On
     [Documentation]    #175: the heater's own task switches the heater. It is suspended at a moment the heater is on, so
     ...    the heater stays on while the loop, the pump and every other task run on, until the supervisor finds the heater
     ...    task's mark more than 2 s old and calls the fail-safe stop: every output off at once, the record names the task.
-    ${record}=    A Task Stalled With Its Output On Trips The Task Watchdog    ${KIND_HEATER_STALL}    heater    2.0
+    ${record}=    A Task Stalled With Its Output On Trips The Task Watchdog    ${KIND_HEATER_STALL}    heater    2000
     Field Should Be    ${record}    DETAIL    ${TASK_HEATER}
 
 A Stalled Pump Task Is Stopped With The Pump Running
@@ -181,7 +181,7 @@ A Stalled Pump Task Is Stopped With The Pump Running
     ...    that power when the task stops. It is suspended at a moment the gate is on, so the pump runs on until the
     ...    supervisor finds the pump task's mark more than 1 s old and calls the fail-safe stop: every output off at once,
     ...    no pulse after it, the record names the task.
-    ${record}=    A Task Stalled With Its Output On Trips The Task Watchdog    ${KIND_PUMP_STALL}    pump    1.0
+    ${record}=    A Task Stalled With Its Output On Trips The Task Watchdog    ${KIND_PUMP_STALL}    pump    1000
     Field Should Be    ${record}    DETAIL    ${TASK_PUMP}
 
 A Failed Assert Turns Every Output Off At Once
@@ -248,27 +248,29 @@ Every Output Went Off At The Stop
 
 A Task Stalled With Its Output On Trips The Task Watchdog
     [Documentation]    The test-fault image suspends the task that marks the slot `label` (gm_task_watchdog_logic.h's
-    ...    LABELS) at a moment its output is on, and logs the suspension. Every output stays on until the supervisor's
-    ...    stop, which comes within the task's timeout (in seconds) plus one check period (100 ms) of the suspension, and
-    ...    not before the timeout less the task's last pass. Returns the record.
-    [Arguments]    ${kind}    ${label}    ${timeout}
+    ...    LABELS) while its output is on, and logs the uptime of the suspension once it has seen the output on. Every
+    ...    output stays on until the supervisor's stop, which the record puts within the task's timeout (in ms) plus one
+    ...    check period (100 ms) of the suspension, and not before the timeout less the task's last pass. Returns the
+    ...    record.
+    [Arguments]    ${kind}    ${label}    ${timeout_ms}
     Set Up The Plant    ${SETUP_FAULTTEST}
     Switch On The Outputs And Set The Fault    ${kind}
     # Without keep: every line from here on comes after the suspension, so the first "off" of an output is the stop's
     # only if the output stayed on until then.
     ${suspended}=    Wait For Log Entry    to stall slot ${label}    timeout=4
-    ${limit}=    Evaluate    ${timeout} + 0.5
+    ${limit}=    Evaluate    ${timeout_ms} / 1000 + 0.5
     ${stop}=    Wait For Log Entry    == gm_failsafe_stop    timeout=${limit}    keep=true
     ${record}=    Every Output Went Off At The Stop    ${stop}
-    ${t_suspended}=    Time Of    ${suspended}
-    ${t_stop}=    Time Of    ${stop}
-    ${after}=    Evaluate    ${t_stop} - ${t_suspended}
-    # The task marked at most one of its passes (10 ms for the heater, 17 ms for the pump) before it was suspended, and
-    # the supervisor stops at its first check that finds the mark older than the timeout.
-    Should Be True    ${timeout} - 0.05 < ${after} <= ${timeout} + 0.1
-    ...    the stop came ${after} s after the ${label} task was suspended
     Field Should Be    ${record}    REASON    ${STOP_TASK_STALL}
     Field Should Be    ${record}    IPSR    0
+    ${at}=    Evaluate    int(re.search(r' at ([0-9]+) ms ', $suspended).group(1))    modules=re
+    ${upms}=    Field Of    ${record}    UPMS
+    ${after}=    Evaluate    ${upms} - ${at}
+    # The task marked at most one of its passes (10 ms for the heater, 17 ms for the pump) before it was suspended, and
+    # the supervisor stops at its first check that finds the mark older than the timeout. Up to 2 ms more: a tick can pass
+    # between the check and the stop's read of the uptime, and between the suspension and its read.
+    Should Be True    ${timeout_ms} - 50 < ${after} <= ${timeout_ms} + 102
+    ...    the stop came ${after} ms after the ${label} task was suspended
     RETURN    ${record}
 
 The Watchdog Reset The Chip

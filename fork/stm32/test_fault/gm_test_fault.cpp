@@ -62,6 +62,20 @@ bool outputOn(const GaggiuinoV3Output &out) {
     return high == (out.onLevel != 0);
 }
 
+// How long WatchedTaskStopper looks for a moment to suspend a task, and then for its output to be on. The zero-cross
+// interrupt drives the pump's gate on only in the half-cycles it fires, and a check once per loop pass can keep landing in
+// the same phase of that pattern, so the output is watched rather than read once. 250 ms is 25 zero-crosses at 50 Hz, so
+// any power from 4 % fires the gate in it; it makes the loop's pass at most two such waits longer.
+constexpr TickType_t kWatchTicks = pdMS_TO_TICKS(250);
+
+// Whether an output is on, or comes on within kWatchTicks. Called with its task suspended, so only an interrupt changes it.
+bool outputComesOn(const GaggiuinoV3Output &out) {
+    for (const TickType_t start = xTaskGetTickCount(); !outputOn(out); vTaskDelay(1))
+        if (xTaskGetTickCount() - start >= kWatchTicks)
+            return false;
+    return true;
+}
+
 // Stops the task that marks a watchdog slot, so that the supervisor sees that mark go stale while every other task runs on.
 // The mark is a plain store that says nothing of who made it (gm_task_watchdog.h), so the task is found by the name its
 // creator gave it, with xTaskGetHandle(). uxTaskGetSystemState() would list every task, but it also measures every stack,
@@ -74,9 +88,10 @@ bool outputOn(const GaggiuinoV3Output &out) {
 // task only, once per pass.
 //
 // A task is suspended only while it waits between passes (eBlocked), not part-way through one that time slicing interrupted,
-// where it could hold a lock the loop task needs next. With `output`, only at a moment that output is on: it is read after
-// the suspension, as the task could switch it off up to then, and the task is resumed and tried again at the next pass if
-// it is off. So a task that drives the output itself (the heater's) leaves it on while it is stopped.
+// where it could hold a lock the loop task needs next. With `output`, it stays suspended only if that output is on, or comes
+// on within kWatchTicks: read after the suspension, as the task could switch it off up to then. Otherwise it is resumed and
+// tried again at the next loop pass. So a task that drives the output itself (the heater's) leaves it on while it is
+// stopped, and one whose output an interrupt drives (the pump's) is seen to leave it running.
 class WatchedTaskStopper {
   public:
     enum class State { TRYING, STOPPED, NOT_FOUND };
@@ -100,24 +115,38 @@ class WatchedTaskStopper {
         const TaskHandle_t next = xTaskGetHandle(shortName);
         if (next == nullptr || tried(next) || _wrongCount == kMaxWrong)
             return finish(State::NOT_FOUND);
-        if (eTaskGetState(next) != eBlocked)
-            return _state; // in the middle of a pass: the next pass tries again
-        vTaskSuspend(next);
-        if (output != nullptr && !outputOn(*output)) {
-            vTaskResume(next);
-            return _state;
-        }
+        const uint32_t suspendedMs = suspend(next, output);
+        if (suspendedMs == 0)
+            return _state; // no moment found in this pass: the next pass tries again
         // Read after the suspension, so a mark the candidate made just before it does not count as one made after.
         _markAtSuspend = gm_task_marks[slot].load(std::memory_order_relaxed);
         _suspendedAt = xTaskGetTickCount();
         _suspended = next;
-        // The sim's tests time the stop from this line (fork/sim-stm32/tests/safety.robot).
-        gm_log('W', "test", "suspended task %s to stall slot %s", shortName, task_watchdog::LABELS[slot]);
+        // The uptime of the suspension, which the sim's tests compare with the stop's in the post-mortem record
+        // (fork/sim-stm32/tests/safety.robot).
+        gm_log('W', "test", "suspended task %s at %lu ms to stall slot %s", shortName, static_cast<unsigned long>(suspendedMs),
+               task_watchdog::LABELS[slot]);
         return _state;
     }
 
   private:
     static constexpr uint8_t kMaxWrong = 4;
+
+    // Suspends `task` as the class comment says, trying for up to kWatchTicks. Returns the uptime (millis(), the clock of
+    // the post-mortem record's uptime) at which it was suspended, or 0 with the task running.
+    static uint32_t suspend(TaskHandle_t task, const GaggiuinoV3Output *output) {
+        for (const TickType_t start = xTaskGetTickCount(); xTaskGetTickCount() - start < kWatchTicks; vTaskDelay(1)) {
+            if (eTaskGetState(task) != eBlocked)
+                continue; // part-way through a pass
+            vTaskSuspend(task);
+            const uint32_t at = millis();
+            if (output == nullptr || outputComesOn(*output))
+                return at;
+            vTaskResume(task);
+            return 0;
+        }
+        return 0;
+    }
 
     bool tried(TaskHandle_t task) const {
         for (uint8_t i = 0; i < _wrongCount; ++i)

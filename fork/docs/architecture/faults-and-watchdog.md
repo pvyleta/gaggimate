@@ -868,12 +868,15 @@ boot reports by its label (`task=brew`, `heater`, `pump`). `uxTaskGetSystemState
 be used: it measures every stack, the running task's too, and reading that one's guard faults.
 
 A task is suspended only while it waits between passes (`eTaskGetState()` gives `eBlocked`), not part-way through a pass
-that time slicing interrupted, where it could hold a lock the loop task needs next. Kinds 10 and 11 suspend their task only
-at a moment its output is on, read from the pin's output data register after the suspension; if it is off, the task is
-resumed and tried again at the next loop pass. The heater's task alone switches the heater, so the heater stays on until
-the stop. The pump's task only sets the power, and the zero-cross interrupt keeps pulsing the gate at it, so the pump runs
-on. Each suspension logs `[W][test] suspended task <name> to stall slot <label>`, which the sim's tests time the stop
-from.
+that time slicing interrupted, where it could hold a lock the loop task needs next. Kinds 10 and 11 keep their task
+suspended only if its output is on, or comes on within 250 ms, read from the pin's output data register after the
+suspension; otherwise the task is resumed and tried again at the next loop pass. The heater's task alone switches the
+heater, so the heater stays on until the stop. The pump's task only sets the power, and the zero-cross interrupt keeps
+firing the gate at it, so the pump runs on. The gate is on only in the half-cycles the interrupt fires it, which is why it
+is watched rather than read once: a read once per loop pass can keep landing in the same phase of that pattern, and with
+one the sim's pump test saw no suspension in 4 s. Each suspension logs
+`[W][test] suspended task <name> at <uptime> ms to stall slot <label>`; the sim's tests compare that uptime with the
+record's.
 
 | Kind | What it does | Expected record |
 |---|---|---|
