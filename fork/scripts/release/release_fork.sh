@@ -134,10 +134,13 @@ cd "$ROOT"
 
 # merge_module_image.py reads and writes only inside the checkout, so a build folder elsewhere is refused here, before
 # any check runs, rather than at the merge.
-case "$(cd "$BUILD_DIR" 2>/dev/null && pwd -P)/" in
-"$(pwd -P)"/*) ;;
-*) die "--build-dir $BUILD_DIR is not a folder inside this checkout ($ROOT)" ;;
-esac
+# The default .pio/build is inside it, and need not exist yet for --build.
+if [[ "$BUILD_DIR" != ".pio/build" ]]; then
+    case "$(cd "$BUILD_DIR" 2>/dev/null && pwd -P)/" in
+    "$(pwd -P)"/*) ;;
+    *) die "--build-dir $BUILD_DIR is not a folder inside this checkout ($ROOT)" ;;
+    esac
+fi
 
 PYTHON="${PYTHON:-python}"
 command -v "$PYTHON" >/dev/null 2>&1 || PYTHON=python3
