@@ -1,7 +1,8 @@
 // STM32 port: bring-up diagnostics, built only with -DGM_STM32_DIAG. A task of its own, "diag", at tskIDLE_PRIORITY (below every
 // control task, and not in the task watchdog's list) logs stack margins, heap, ADC timing and task-mark gaps every
 // GM_DIAG_PERIOD_MS as "[ms][I][diag] <record> key=value ...". What each field means and which values are a problem:
-// faults-and-watchdog.md 8.
+// faults-and-watchdog.md 8. Between reports it samples the task watchdog's marks every GM_DIAG_SAMPLE_MS, which keeps the marks
+// themselves plain stores (gm_task_watchdog.h).
 //
 // It must never block or slow a control task. USBSerial::write() spins while the transmit queue is full and no host reads, so
 // it reads and writes nothing while no reader exists, writes a line only if the queue has room for all of it (gm_usb_try_write(),
@@ -24,13 +25,17 @@
 #ifndef GM_DIAG_PERIOD_MS
 #define GM_DIAG_PERIOD_MS 10000
 #endif
+// The gap report comes within this of the longest gap between two marks. A sample is seven loads and compares, so even at this
+// rate the task takes about 0.1 % of the CPU, and only when nothing else wants to run.
+#ifndef GM_DIAG_SAMPLE_MS
+#define GM_DIAG_SAMPLE_MS 10
+#endif
 
 static_assert(configTICK_RATE_HZ == 1000, "gaps are logged in milliseconds, which are ticks here");
 
 // heap_useNewlib_ST.c: the bytes the heap may use (from the end of .bss to 1 KB below the top of RAM), set by its first _sbrk().
 extern "C" uint32_t TotalHeapSize;
 
-std::atomic<uint32_t> gm_diag_gap_max[task_watchdog::TASK_COUNT] = {};
 GmDiagAdc gm_diag_adc;
 
 namespace {
@@ -99,7 +104,16 @@ struct Report {
     uint32_t gapBoot[task_watchdog::TASK_COUNT] = {};
 } report;
 
-char lineBuffer[kMaxText + 3]; // text, CR LF and the NUL of Line; used by the diagnostics task only
+char lineBuffer[kMaxText + 3];    // text, CR LF and the NUL of Line; used by the diagnostics task only
+gm_diag_logic::MarkAges markAges; // used by the diagnostics task only
+
+// Copy the marks, then read the clock, as the supervisor does (gm_task_watchdog.cpp).
+void sampleMarks() {
+    uint32_t marks[task_watchdog::TASK_COUNT] = {};
+    for (uint8_t task = 0; task < task_watchdog::TASK_COUNT; ++task)
+        marks[task] = gm_task_marks[task].load(std::memory_order_relaxed);
+    markAges.sample(xTaskGetTickCount(), marks);
+}
 
 // Start a line: "[ms][I][diag] record".
 void begin(Line &line, const char *record) {
@@ -222,12 +236,12 @@ void reportAll() {
     report.lastLateWakes = lateWakes;
     write(line);
 
-    // gap: for each task the task watchdog checks, the longest time between two of its marks in the interval and since boot
-    // (milliseconds). The supervisor stops the controller when a mark is older than the task's timeout. Seven tasks can
-    // outgrow one line, so it wraps as the stack report does.
+    // gap: for each task the task watchdog checks, the oldest its mark was seen in the interval and since boot (milliseconds),
+    // which is the longest time between two of its marks to within GM_DIAG_SAMPLE_MS. The supervisor stops the controller when
+    // a mark is older than the task's timeout. Seven tasks can outgrow one line, so it wraps as the stack report does.
     begin(line, "gap");
     for (uint8_t task = 0; task < task_watchdog::TASK_COUNT; ++task) {
-        const uint32_t window = gm_diag_gap_max[task].exchange(0, std::memory_order_relaxed);
+        const uint32_t window = markAges.take(task);
         if (window > report.gapBoot[task])
             report.gapBoot[task] = window;
         addField(line, "gap", task_watchdog::LABELS[task], window, report.gapBoot[task]);
@@ -240,8 +254,15 @@ void reportAll() {
 
 void diagTask(void *) {
     mainStackPainted = paintMainStack();
+    TickType_t lastSample = xTaskGetTickCount();
+    TickType_t lastReport = lastSample;
     for (;;) {
-        vTaskDelay(pdMS_TO_TICKS(GM_DIAG_PERIOD_MS));
+        // Every GM_DIAG_SAMPLE_MS of the tick, or as soon after as the busier tasks let this one run.
+        xTaskDelayUntil(&lastSample, pdMS_TO_TICKS(GM_DIAG_SAMPLE_MS));
+        sampleMarks();
+        if (xTaskGetTickCount() - lastReport < pdMS_TO_TICKS(GM_DIAG_PERIOD_MS))
+            continue;
+        lastReport = xTaskGetTickCount();
 #ifdef GM_REMOTE_LOG
         const bool reader = Serial.dtr() || gm_remote_log_subscribed(); // a terminal with the port open, or the module
 #else

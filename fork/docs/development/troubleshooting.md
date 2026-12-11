@@ -122,10 +122,11 @@ redirected AppData folder and power settings that slow builds are in [environmen
 ### 3.3 A test-fault build left behind
 
 - **Symptom:** every build compiles everything again; `build_controller_images.sh` or `release_fork.sh` refuses to run.
-- **Cause:** `PLATFORMIO_BUILD_FLAGS` is still set from a test-fault build (`-DGM_STM32_TEST_FAULT=<kind>`). A change of
+- **Cause:** `PLATFORMIO_BUILD_FLAGS` is still set from a test-fault build (`-DGM_STM32_TEST_FAULT_KIND=<kind>`). A change of
   that variable changes every file's flags, and both scripts refuse while it is set, so that a build that faults on
   purpose never rides into the module or a release.
-- **Fix:** unset it after the test-fault build. Check that the image you leave on the board has no fault trigger:
+- **Fix:** unset it after the test-fault build, and flash a daily env again (not a `-faulttest` one). Check that the image
+  you leave on the board has no fault trigger:
   `~/.platformio/packages/toolchain-gccarmnoneeabi/bin/arm-none-eabi-nm .pio/build/<env>/firmware.elf | grep
   gm_test_fault_poll` must print nothing ([faults-and-watchdog.md](../architecture/faults-and-watchdog.md) section 9.3).
 

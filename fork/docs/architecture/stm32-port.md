@@ -34,6 +34,7 @@ The envs are in `fork/platformio.ini`, which the project's `platformio.ini` read
 |---|---|
 | `controller-stm32-blackpill` | The controller, linked at the start of flash, with no bootloader. It refuses every update over J1. Used as a build check, and to take a board back to having no bootloader: flashing it overwrites sector 0 |
 | `controller-stm32-blackpill-a`, `-b` | The same firmware with `GM_STM32_SLOTS`, linked for slot A (image at `0x08004200`, at most 245,248 B) or slot B (`0x08040200`, at most 261,632 B) behind the bootloader. The module carries both and installs them over J1; the board runs one of them |
+| `controller-stm32-blackpill-faulttest`, `-faulttest-a` | The first two with faults on purpose added (`fork/stm32/test_fault/`, `GM_STM32_TEST_FAULT`), for the bench and the BlackPill sim ([faults-and-watchdog.md](faults-and-watchdog.md) section 9.3). Never in daily use; the module's images and the releases leave them out |
 | `stm32-bootloader` | The fork's bootloader in flash sector 0 (16 KB): no framework, CMSIS registers only |
 
 The slot envs extend `controller-stm32-blackpill` and add only the slot flags, the link address and a post-build script
@@ -88,7 +89,8 @@ Files named `*_logic.h` (with their `*_logic.cpp`) are pure: no FreeRTOS and no 
 
 Outside the four libraries the port has the controller's main and the code behind its hooks in `fork/stm32/app/`, built
 in place of `src/controller/`: `main.cpp` (start-up, section 3.1), `gm_controller_hooks.cpp` (section 2.5) and
-`stm32_image_info.cpp` (a slot image's info block with the version stamp, slot builds only). It also has the build script
+`stm32_image_info.cpp` (a slot image's info block with the version stamp, slot builds only). The faulttest envs add
+`fork/stm32/test_fault/gm_test_fault.cpp`. It also has the build script
 `fork/scripts/build/stm32_sources.py` (section 2.4) and the hooks in upstream's libraries (section 2.5).
 
 ### 2.2 The compat shim (`fork/stm32/lib/compat/src/`)
@@ -104,7 +106,7 @@ in place of `src/controller/`: `main.cpp` (start-up, section 3.1), `gm_controlle
 | `NoBleServerTransport.h` | Stands in for `BleServerTransport`: the same calls, a link that is never up, so `LinkSelector` always carries the UART session |
 | `ExtensionIOXL9555.hpp` | The XL9555 address constants only, which `GaggiMateController.cpp` names for the gear pump probe; SensorLib is not built |
 | `hal_conf_extra.h` | Read by the core's HAL configuration: turns `Error_Handler()` and `_Error_Handler()` into calls to the fail-safe stop (section 4.2). Stops the build with `#error` if `NDEBUG` is not defined |
-| `STM32FreeRTOSConfig.h` | Read by STM32duino FreeRTOS in place of its default config: the defaults, plus `configASSERT` into the fail-safe stop, stack-overflow check 2, the malloc-failed hook, and `traceTASK_SWITCHED_IN()` moving the MPU stack guard to the task that runs next |
+| `STM32FreeRTOSConfig.h` | Read by STM32duino FreeRTOS in place of its default config: the defaults, plus `configASSERT` into the fail-safe stop, stack-overflow check 2, the malloc-failed hook, and `traceTASK_SWITCHED_IN()` moving the MPU stack guard to the task that runs next; in the faulttest envs, `xTaskGetHandle()` |
 
 ### 2.3 The runtime library (`fork/stm32/lib/runtime/src/`)
 
@@ -117,7 +119,7 @@ in place of `src/controller/`: `main.cpp` (start-up, section 3.1), `gm_controlle
 | `gm_usb_log.h`, `.cpp`, `gm_usb_log_logic.h`, `gm_log_backlog_logic.h` | `gm_log()`, the one non-blocking way to the USB port, and the backlog for long dumps (section 5); host tests `test_usb_log_logic`, `test_log_backlog` |
 | `gm_remote_log.h`, `.cpp`, `gm_remote_log_logic.h` | The log and console over J1, with `GM_REMOTE_LOG` ([remote-log.md](remote-log.md)) |
 | `gm_diag.h`, `.cpp`, `gm_diag_logic.h` | The bring-up diagnostics, with `GM_STM32_DIAG` ([faults-and-watchdog.md](faults-and-watchdog.md)) |
-| `gm_postmortem.h`, `.cpp`, `gm_postmortem_logic.h`, `.cpp` | Why the last stop happened, kept in the RTC backup registers, and the reset cause, reported at the next boot; the test faults ([faults-and-watchdog.md](faults-and-watchdog.md)) |
+| `gm_postmortem.h`, `.cpp`, `gm_postmortem_logic.h`, `.cpp` | Why the last stop happened, kept in the RTC backup registers, and the reset cause, reported at the next boot ([faults-and-watchdog.md](faults-and-watchdog.md)) |
 | `gm_fault_traps.h`, `.cpp`, `gm_fault_traps_logic.h`, `.cpp` | MPU regions, the divide-by-zero trap and the stack guards ([faults-and-watchdog.md](faults-and-watchdog.md)) |
 | `gm_zero_cross.h`, `.cpp`, `gm_zero_cross_logic.h` | The pump gate's zero-cross watchdog (section 4.5) |
 | `gm_i2c_recovery_logic.h`, `.cpp`, `gm_pressure_guard.h`, `.cpp`, `gm_pressure_guard_logic.h` | Freeing a stuck I2C bus and the stale-pressure guard (sections 4.5 and 6.2) |
@@ -206,7 +208,7 @@ holding a `std::string` is constructed at boot even when unused.
 | `-DGM_REMOTE_LOG` | The log and console over J1 ([remote-log.md](remote-log.md)); `display-headless-n16r8` sets it too |
 | `-DGM_HEATER_RISE_GUARD` | The latch hold (section 4.5). `-DGM_HEATER_RISE_TRIP`, which no env sets, would turn on the heater-rise check |
 | `-DGM_STM32_SLOTS`, `-DGM_STM32_SLOT=0` or `1`, `-DUSER_VECT_TAB_ADDRESS`, `board_build.flash_offset` | Slot envs only. The compiled core's `SystemInit()` writes `VTOR = FLASH_BASE | VECT_TAB_OFFSET` (the offset from `board_build.flash_offset`) whether or not `USER_VECT_TAB_ADDRESS` is set; the flag only matters to the CMSIS template |
-| `-DGM_STM32_TEST_FAULT=<n>` | Never in the env. A test build that faults on purpose, passed for one build through `PLATFORMIO_BUILD_FLAGS` ([faults-and-watchdog.md](faults-and-watchdog.md)) |
+| `-DGM_STM32_TEST_FAULT` | The faulttest envs only: faults on purpose. `GM_STM32_TEST_FAULT_KIND`, `_DELAY_MS` and `_EVERY_BOOT` tune them for one build through `PLATFORMIO_BUILD_FLAGS` ([faults-and-watchdog.md](faults-and-watchdog.md) section 9.3) |
 
 ## 3. Start-up, clocks and memory
 

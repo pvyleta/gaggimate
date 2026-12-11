@@ -1,9 +1,11 @@
 #pragma once
 // STM32 port: the pure parts of the bring-up diagnostics (gm_diag.h, gm_diag.cpp), free of FreeRTOS and
 // Arduino so that test/fork/test_diag_logic can run them on the host: a bounded text builder for the log lines, the scan that
-// measures how much of the main stack was never used, and the per-second rate.
+// measures how much of the main stack was never used, the per-second rate, and the ages of the task watchdog's marks.
 #include <stddef.h>
 #include <stdint.h>
+
+#include "gm_task_watchdog_logic.h"
 
 namespace gm_diag_logic {
 
@@ -23,6 +25,37 @@ inline uint32_t untouchedBytes(const volatile uint32_t *low, uint32_t words, uin
 constexpr uint32_t perSecond(uint32_t delta, uint32_t elapsedMs) {
     return elapsedMs == 0 ? 0u : static_cast<uint32_t>((static_cast<uint64_t>(delta) * 1000u + elapsedMs / 2u) / elapsedMs);
 }
+
+// How old a task watchdog mark is at `now`, in ticks: what the supervisor compares with the task's timeout. 0 for a slot never
+// marked, and for a mark newer than `now`, made between the read of the slot and the read of the clock.
+constexpr uint32_t markAge(uint32_t now, uint32_t mark) {
+    return mark == task_watchdog::NEVER || static_cast<int32_t>(now - mark) < 0 ? 0u : now - mark;
+}
+
+// The oldest each mark was seen over a run of samples. The marks stay plain stores (gm_task_watchdog.h), so the gap between two
+// marks is measured from outside: a mark's age just before the next mark is that gap, and a sample every few ticks sees it to
+// within one sample period. Used by one task only.
+class MarkAges {
+  public:
+    // marks: a copy of the slots, taken before `now` was read.
+    void sample(uint32_t now, const uint32_t (&marks)[task_watchdog::TASK_COUNT]) {
+        for (uint8_t task = 0; task < task_watchdog::TASK_COUNT; ++task) {
+            const uint32_t age = markAge(now, marks[task]);
+            if (age > _oldest[task])
+                _oldest[task] = age;
+        }
+    }
+
+    // The oldest age of `task`'s mark seen since the last take(), and start over.
+    uint32_t take(uint8_t task) {
+        const uint32_t oldest = _oldest[task];
+        _oldest[task] = 0;
+        return oldest;
+    }
+
+  private:
+    uint32_t _oldest[task_watchdog::TASK_COUNT] = {};
+};
 
 // The label a task gets in the log: the part of its name before "::" (the controller names its tasks Class::loop), at most
 // MAX_LABEL characters, anything that is not a printable non-space ASCII character replaced by '_' so that a line stays one

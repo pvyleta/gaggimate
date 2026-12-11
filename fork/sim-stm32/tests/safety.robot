@@ -26,7 +26,7 @@ Resource            ${CURDIR}/safety.resource
 
 
 *** Variables ***
-# gm_test_fault_kind in the test-fault image (gm_postmortem.cpp): 2 the loop task stops marking itself alive, 3 a
+# gm_test_fault_kind in the test-fault image (fork/stm32/test_fault/gm_test_fault.cpp): 2 the loop task stops marking itself alive, 3 a
 # null-pointer read. The image faults 10 s after boot.
 ${KIND_TASK_STALL}      2
 ${KIND_NULL_READ}       3

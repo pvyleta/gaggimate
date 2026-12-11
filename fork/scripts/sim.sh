@@ -51,8 +51,9 @@
 #                                        ~/.cache/gm-sim/<checkout>/stm32-runs/
 #   fork/scripts/sim.sh stm32 test [--no-build] [--jobs N] [--slow] [--shard N/M | ROBOT FILE...]
 #                                        build, then run the Robot tests in fork/sim-stm32/tests/ with renode-test; exits
-#                                        non-zero if one fails. Also builds a test-fault slot A image into
-#                                        .pio/build-faulttest for fault_traps.robot. Without files: every file, longest
+#                                        non-zero if one fails. Also builds the test-fault slot A image
+#                                        (env:controller-stm32-blackpill-faulttest-a) into .pio/build-faulttest for
+#                                        fault_traps.robot and safety.robot. Without files: every file, longest
 #                                        first by tests/weights.txt, leaving out the tests tagged slow unless --slow
 #                                        (pull-request CI leaves them out; the nightly CI run and the checks before a
 #                                        release run them, fork/sim-stm32/README.md). --shard N/M: the same for CI's shard N
@@ -146,10 +147,12 @@ RENODE_SHA256=ac94177678f0ad8f76f0a95bb1b8ad666b448d9a71545b1a06c80b3a847f8d9c
 RENODE_DIR="$HOME/.local/opt/renode_$RENODE_VERSION-portable"
 RENODE_VENV="$HOME/.venvs/renode"
 STM32_ENVS=(stm32-bootloader controller-stm32-blackpill-a)
-# The test-fault slot A image for fork/sim-stm32/tests/fault_traps.robot: a build folder of its own, so that it never replaces the
-# normal image the other tests boot. Fault 3 ten seconds after boot; each test writes the kind it wants into the image's RAM.
+# The test-fault slot A image for fork/sim-stm32/tests/fault_traps.robot and safety.robot. A build folder of its own: the extra
+# flag changes PlatformIO's project checksum, which would otherwise wipe .pio/build and the normal images in it. Fault 3 ten
+# seconds after boot; each test writes the kind it wants into the image's RAM.
+STM32_FAULTTEST_ENV=controller-stm32-blackpill-faulttest-a
 STM32_FAULTTEST_DIR="$ROOT/.pio/build-faulttest"
-STM32_FAULTTEST_FLAGS="-DGM_STM32_TEST_FAULT=3 -DGM_STM32_TEST_FAULT_DELAY_MS=10000"
+STM32_FAULTTEST_FLAGS="-DGM_STM32_TEST_FAULT_KIND=3 -DGM_STM32_TEST_FAULT_DELAY_MS=10000"
 # Every Renode, and the one a stm32 run starts. renode-test starts its own with other arguments.
 RENODE_PATTERN="^$RENODE_DIR/renode( |$)"
 STM32_PATTERN="^$RENODE_DIR/renode --disable-gui .*/gm-sim/[^ ]*/stm32-runs/"
@@ -710,11 +713,11 @@ do_stm32_build_faulttest() {
     say "building the test-fault slot A image ($STM32_FAULTTEST_FLAGS) into $(shown_path "$STM32_FAULTTEST_DIR")"
     if windows_build; then
         "$GIT_BASH" -lc "cd '$(wslpath -m "$ROOT")' && PYTHONUTF8=1 PLATFORMIO_BUILD_DIR='$(wslpath -m "$STM32_FAULTTEST_DIR")' \
-            PLATFORMIO_BUILD_FLAGS='$STM32_FAULTTEST_FLAGS' python -m platformio run -e ${STM32_ENVS[1]}" >"$log" 2>&1 ||
+            PLATFORMIO_BUILD_FLAGS='$STM32_FAULTTEST_FLAGS' python -m platformio run -e $STM32_FAULTTEST_ENV" >"$log" 2>&1 ||
             stm32_build_failed "the test-fault build" "$log"
     else
         PLATFORMIO_BUILD_DIR="$STM32_FAULTTEST_DIR" PLATFORMIO_BUILD_FLAGS="$STM32_FAULTTEST_FLAGS" \
-            native_pio run -e "${STM32_ENVS[1]}" >"$log" 2>&1 || stm32_build_failed "the test-fault build" "$log"
+            native_pio run -e "$STM32_FAULTTEST_ENV" >"$log" 2>&1 || stm32_build_failed "the test-fault build" "$log"
     fi
     grep -E '^slot\.bin: |  SUCCESS  ' "$log" | sed 's/^/  /'
 }
@@ -793,9 +796,9 @@ do_stm32_test() {
     env RENODE="$RENODE_DIR/renode" OUT="$out" bash "$ROOT/fork/sim-stm32/run.sh" --setup-only >/dev/null
     # And the same with the test-fault image in slot A, if there is one (fault_traps.robot fails without it).
     local faulttest=()
-    if [[ -f "$STM32_FAULTTEST_DIR/${STM32_ENVS[1]}/slot.bin" ]]; then
+    if [[ -f "$STM32_FAULTTEST_DIR/$STM32_FAULTTEST_ENV/slot.bin" ]]; then
         mkdir -p "$out/faulttest"
-        env RENODE="$RENODE_DIR/renode" OUT="$out/faulttest" APP_BUILD_DIR="$STM32_FAULTTEST_DIR" \
+        env RENODE="$RENODE_DIR/renode" OUT="$out/faulttest" APP_BUILD_DIR="$STM32_FAULTTEST_DIR" APP_ENV="$STM32_FAULTTEST_ENV" \
             bash "$ROOT/fork/sim-stm32/run.sh" --setup-only >/dev/null
         faulttest=(--variable "SETUP_FAULTTEST:$out/faulttest/setup.resc")
     fi

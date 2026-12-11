@@ -61,7 +61,7 @@ bash fork/scripts/sim.sh stm32 test fork/sim-stm32/tests/flash.robot   # one sui
 ## The tests
 
 `tests/*.robot`, run by `stm32 test` (2026-12-09: 11 suites, 38 tests, all passing, before T-71 added `zero_cross.robot` with 5 tests). T-61 added `fault_traps.robot`, 7
-tests (the normal image's is `no_trap.robot` since #223), which boots a test-fault slot A image that `stm32 test` builds into `.pio/build-faulttest` and reads the
+tests (the normal image's is `no_trap.robot` since #223), which boots the test-fault slot A image (`env:controller-stm32-blackpill-faulttest-a`) that `stm32 test` builds into `.pio/build-faulttest` and reads the
 post-mortem record from the hook at `gm_postmortem_boot`; stage 4c added `plant.robot`; T-37 added `followup.robot`, 3
 tests; T-76 added `refusals.robot`, 2 tests; stage 4d added `safety.robot`. Timeouts are virtual time, so the results
 do not depend on the PC's load. The tests take values and times from the lines the hooks, the plant and the stand-in

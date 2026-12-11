@@ -1,8 +1,8 @@
 #pragma once
 // STM32 port: the STM32duino FreeRTOS library reads this file, when it is on the include path, instead of its
-// FreeRTOSConfig_Default.h. It takes the defaults and changes only how failures end. The default file defines the three
-// settings below without #ifndef guards, which is why this is a replacement that includes it and redefines them, rather than
-// a STM32FreeRTOSConfig_extra.h.
+// FreeRTOSConfig_Default.h. It takes the defaults and changes only how failures end, and adds what the faulttest envs need.
+// The default file defines the three failure settings below without #ifndef guards, which is why this is a replacement that
+// includes it and redefines them, rather than a STM32FreeRTOSConfig_extra.h.
 #include "FreeRTOSConfig_Default.h"
 #include "gm_failsafe.h"
 #include "gm_fault_traps.h"
@@ -31,3 +31,10 @@
 // letting malloc, new or a FreeRTOS create call return null, which the controller code does not check.
 #undef configUSE_MALLOC_FAILED_HOOK
 #define configUSE_MALLOC_FAILED_HOOK 1
+
+// The faulttest envs only: they find a watched task to stop by its name (fork/stm32/test_fault/gm_test_fault.cpp). Without
+// the flag the kernel is built as before.
+#ifdef GM_STM32_TEST_FAULT
+#undef INCLUDE_xTaskGetHandle
+#define INCLUDE_xTaskGetHandle 1
+#endif
