@@ -391,7 +391,7 @@ the run to check before a release ([releasing.md](../runbooks/releasing.md)).
 them.
 
 **Not in CI:** the Python tests of `fork/scripts/dev/` other than `install_needs_owner.py` (`prepare_checkout.py`,
-`setup_ccache.ps1`), of `fork/scripts/ci/check_upstream_stock.py` and of `fork/scripts/bench/gm.py`. Run them on the PC
+`setup_ccache.ps1`), of `fork/scripts/ci/check_upstream_stock.py` and of `fork/scripts/bench/gm.py` and `drill.py`. Run them on the PC
 with `python -m unittest discover -s <folder> -p "test_*.py"`.
 
 **The checks on the PC:** `bash fork/scripts/ci/changes.sh origin/master`, `python fork/scripts/ci/check_doc_refs.py`,

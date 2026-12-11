@@ -76,6 +76,15 @@ Rules (AGENTS.md, Working with the owner):
 - Host tests: `python -m unittest discover -s fork/scripts/bench -p "test_*.py"` (no machine needed). Checked against
   the machine on 2026-12-08: every reading command, and a shot decoded the same as the web UI's parser.
 
+## drill.py: the machine drill, done by hand
+
+A guided check the owner runs at the machine with no coffee: the drill says which rocker to flip or knob to open, reads
+the machine live over Wi-Fi, checks what it did and says when to stop; `--check` alone reads the error code, the
+controller log and the last shots after days of use. It sends no mode, brew or flush command; it only deletes the
+blind shots it made, unless `--keep-shots`. The owner's side, the steps and how to
+add one: [machine-drill.md](../../docs/runbooks/machine-drill.md). Host tests:
+`python -m unittest discover -s fork/scripts/bench -p "test_drill.py"`, against a small model of the machine.
+
 ## The other tools
 
 Small tools from the first bench sessions (T-12, T-13, T-20, 2026-12-06), for an agent on the owner's Windows PC with
