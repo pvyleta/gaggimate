@@ -37,7 +37,8 @@ Options:
   --build               Build first: the web UI, the controller's slot builds (fork/scripts/build/build_controller_images.sh), then
                         the bootloader and the module. Default: use what is in .pio/build.
   --skip-web            With --build: do not rebuild the web UI; use src/display/webassets/ as it is.
-  --build-dir DIR       Where PlatformIO put its output (default .pio/build). Not with --build, which builds there.
+  --build-dir DIR       Where PlatformIO put its output (default .pio/build), inside this checkout. Not with --build,
+                        which builds there.
   --notes-file FILE     Release notes (default: a generated text with commit, files and SHA-256).
   --draft               Create a draft, visible only to the owner until published in the GitHub UI. The module sees no draft.
   --yes                 Publish a release without asking to type the tag (for an agent the owner told to publish it).
@@ -130,6 +131,13 @@ if [[ -n "$NOTES_FILE" ]]; then
 fi
 
 cd "$ROOT"
+
+# merge_module_image.py reads and writes only inside the checkout, so a build folder elsewhere is refused here, before
+# any check runs, rather than at the merge.
+case "$(cd "$BUILD_DIR" 2>/dev/null && pwd -P)/" in
+"$(pwd -P)"/*) ;;
+*) die "--build-dir $BUILD_DIR is not a folder inside this checkout ($ROOT)" ;;
+esac
 
 PYTHON="${PYTHON:-python}"
 command -v "$PYTHON" >/dev/null 2>&1 || PYTHON=python3
