@@ -1,6 +1,7 @@
 # The fork's install guide for Gaggiuino hardware on GitHub Pages (fork/site/, fork/site/README.md).
 # It publishes the guide together with the latest release's first-install image of the module and an ESP Web Tools
-# manifest, so the guide's browser flasher loads the image from the site itself (release downloads carry no CORS headers).
+# manifest, and the release's two BlackPill files for the browser ST-Link flasher, so both flashers load their images
+# from the site itself (release downloads carry no CORS headers).
 # The repository's Pages source must be "GitHub Actions" (Settings > Pages).
 name: Fork Pages
 
@@ -29,7 +30,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Fetch the latest release's first-install image
+      - name: Fetch the latest release's flasher images
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -46,6 +47,16 @@ jobs:
             # Releases before the first-install image have none; the guide's button then reports that it found no
             # firmware, and the page is published anyway.
             echo "::warning::release $tag has no $asset: the browser flasher has no image until a release carries one"
+          fi
+          # The BlackPill's two files, for the browser ST-Link flasher (blackpill.md), which reads blackpill.json.
+          bl=controller-stm32-blackpill-bootloader.bin
+          sa=controller-stm32-blackpill-slot-a.bin
+          if gh release download "$tag" -R "$GITHUB_REPOSITORY" -p "$bl" -p "$sa" -D fork/site/firmware \
+            && [[ -f "fork/site/firmware/$bl" && -f "fork/site/firmware/$sa" ]]; then
+            printf '{"version":"%s","bootloader":"%s","slotA":"%s"}\n' "$tag" "$bl" "$sa" >fork/site/firmware/blackpill.json
+            echo "ST-Link flasher: $tag" >>"$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::release $tag lacks the BlackPill files: the ST-Link flasher asks for files from the PC"
           fi
       - uses: actions/configure-pages@v6
       - uses: actions/jekyll-build-pages@v1

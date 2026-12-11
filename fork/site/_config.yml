@@ -4,3 +4,6 @@ description: Install GaggiMate on a Gaggiuino PCB v3 without changing a wire
 theme: jekyll-theme-primer
 exclude:
   - README.md
+  - stlink/package.json
+  - stlink/test
+  - stlink/webstlink/README.md

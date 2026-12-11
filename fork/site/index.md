@@ -100,6 +100,9 @@ These are the same pins Gaggiuino uses.
 
 ## Step 1: flash the BlackPill over the ST-Link
 
+*New, untested on a real board yet:* the [browser flasher for the BlackPill](blackpill.md) does the same as the
+OpenOCD line below from Chrome or Edge, with the same wiring and driver. If it stops with an error, use OpenOCD.
+
 1. **Unplug the machine at the wall** and open it so you can reach the BlackPill. It stays in its socket.
 2. Wire the ST-Link to the BlackPill's 4-pin SWD header at the end opposite its USB-C: **3V3 to 3.3V, DIO to SWDIO,
    CLK to SWCLK, GND to GND**. Plug the ST-Link into the PC. It powers the board on its own.
