@@ -91,6 +91,9 @@ export function useManualCalibration({ currentCoeffs, onApplied }) {
   const [saved, setSaved] = useState(false);
 
   const runRef = useRef(null);
+  // Bumped by begin and reset: a run started before then still ends on the machine, but its outcome and progress lines are
+  // no longer this wizard's.
+  const wizardRef = useRef(0);
   const mountedRef = useRef(true);
 
   // Leaving the page stops a run; runShot still puts the previous profile back.
@@ -117,6 +120,7 @@ export function useManualCalibration({ currentCoeffs, onApplied }) {
         setError(errorText(err));
         return;
       }
+      wizardRef.current++;
       setPressures(chosen);
       setIndex(0);
       setSetupDone({});
@@ -132,6 +136,7 @@ export function useManualCalibration({ currentCoeffs, onApplied }) {
   );
 
   const reset = useCallback(() => {
+    wizardRef.current++;
     runRef.current?.stop();
     setPressures([]);
     setIndex(0);
@@ -156,11 +161,19 @@ export function useManualCalibration({ currentCoeffs, onApplied }) {
     } else {
       pushLog(t`${p} bar: starting the set-up run...`);
     }
-    const handle = startCalibrationShot(apiService, { profile, record, log: pushLog });
+    const wizard = wizardRef.current;
+    const current = () => mountedRef.current && wizardRef.current === wizard;
+    // Warnings still show from a stale run: a failed profile restore is the only sign that the machine was left on a
+    // calibration profile.
+    const log = (msg, tone) => {
+      if (current() || (mountedRef.current && (tone === 'warn' || tone === 'err')))
+        pushLog(msg, tone);
+    };
+    const handle = startCalibrationShot(apiService, { profile, record, log });
     runRef.current = handle;
     try {
       const { stopped, shot } = await handle.done;
-      if (!mountedRef.current) return;
+      if (!current()) return;
       if (!record) {
         setSetupDone(prev => ({ ...prev, [p]: true }));
         pushLog(t`Set-up run ended.`, 'ok');
@@ -173,7 +186,7 @@ export function useManualCalibration({ currentCoeffs, onApplied }) {
         pushLog(t`Run recorded: the pump model estimates ${pumped} ml.`, 'ok');
       }
     } catch (err) {
-      if (!mountedRef.current) return;
+      if (!current()) return;
       const message = errorText(err);
       setError(message);
       pushLog(t`Error: ${message}`, 'err');
