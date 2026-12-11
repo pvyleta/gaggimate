@@ -35,10 +35,15 @@ ${ACTIVATE_B}               06 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 0
 ${RECORD}                   == gm_postmortem_boot (the record of the last stop)
 # GM_FAULT_* in gm_failsafe.h: why the controller stopped, the record's REASON.
 ${STOP_ASSERT}              1
+${STOP_MALLOC}              2
+${STOP_STACK_OVERFLOW}      3
 ${STOP_USAGE}               6
 ${STOP_MEMMANAGE}           7
+${STOP_NMI}                 8
+${STOP_ERROR_HANDLER}       9
 ${STOP_EXIT}                10
 ${STOP_TASK_STALL}          11
+${STOP_UNUSED_VECTOR}       12
 
 
 *** Keywords ***

@@ -838,7 +838,7 @@ at the wall (AGENTS.md hard rule 5). Build and flash a test build of slot A, the
 
 ```powershell
 $env:PYTHONUTF8 = "1"
-$env:PLATFORMIO_BUILD_FLAGS = "-DGM_STM32_TEST_FAULT_KIND=1"   # the kind, 1 to 13, below; 3 without it
+$env:PLATFORMIO_BUILD_FLAGS = "-DGM_STM32_TEST_FAULT_KIND=1"   # the kind, 1 to 20, below; 3 without it
 python -m platformio run -e controller-stm32-blackpill-faulttest-a -t upload
 Remove-Item Env:PLATFORMIO_BUILD_FLAGS                         # afterwards: flash the normal firmware
 python -m platformio run -e controller-stm32-blackpill-a -t upload
@@ -858,13 +858,13 @@ slot on trial fails three times and is rejected ([firmware-update.md](firmware-u
 happen, the code after it runs an undefined instruction: `stop=usagefault cfsr=0x00010000` (UNDEFINSTR) with `pc` in
 `gm_test_fault_poll()`.
 
-Kinds 9 to 11 need the handle of a task other than the loop. The mark says nothing of who made it, so the test-fault code
-asks the kernel for the task by the name its creator gave it, `DigitalInput::loop`, `Heater::loop` or `DimmedPump::loop`
+Kinds 9 to 11, 19 and 20 need the handle of a task other than the loop. The mark says nothing of who made it, so the test-fault code
+asks the kernel for the task by the name its creator gave it, `DigitalInput::loop`, `Heater::loop`, `DimmedPump::loop`, `Max31855Thermocouple::monitor` or `ADSAdc::loop`
 (`xTaskGetHandle()`, which only the faulttest envs build). The brew and the steam switch share their name, so it suspends
 the first one found and, if the brew switch's slot still moves after twice its longest normal pass (200 ms), keeps that one
 suspended while it tries the next, then resumes the wrong one. The supervisor then sees the slot's mark go stale; the
-record holds the task's number (`task_watchdog::Task`: 5 for the brew switch, 1 the heater, 4 the pump), which the next
-boot reports by its label (`task=brew`, `heater`, `pump`). `uxTaskGetSystemState()`, which would list every task, cannot
+record holds the task's number (`task_watchdog::Task`: 5 for the brew switch, 1 the heater, 4 the pump, 2 the thermocouple, 3 the ADC), which the next
+boot reports by its label (`task=brew`, `heater`, `pump`, `tc`, `adc`). `uxTaskGetSystemState()`, which would list every task, cannot
 be used: it measures every stack, the running task's too, and reading that one's guard faults.
 
 A task is suspended only while it waits between passes (`eTaskGetState()` gives `eBlocked`), not part-way through a pass
@@ -893,6 +893,13 @@ record's.
 | 11 | Suspends the pump's task at a moment the pump's gate is on; the zero-cross interrupt keeps running the pump at its last power | Within 1.1 s of the suspension `stop=task-stall task=pump ipsr=0`, then the reset as for 2; otherwise as for 10 |
 | 12 | Calls `uxQueueMessagesWaiting()` with a null queue handle, which fails the kernel's own `configASSERT` | `stop=assert code=1 ipsr=0`, `pc` in `uxQueueMessagesWaiting()`: the kernel is built with the fork's `configASSERT` |
 | 13 | Calls `abort()`, which newlib ends in `_exit()` | `stop=exit code=10 ipsr=0`, `pc` just after the call in `_exit()` |
+| 14 | `malloc()` of 192 KB, more than the whole RAM, so newlib's `_sbrk_r` calls the malloc-failed hook | `stop=malloc code=2 ipsr=0` |
+| 15 | Enables the FPU's interrupt, which nothing handles, and makes it pending through the NVIC | `stop=unused-vector code=12 ipsr=97` (16 + `FPU_IRQn`) |
+| 16 | Calls the core's `Error_Handler()`, which `hal_conf_extra.h` sends to the stop | `stop=error-handler code=9 ipsr=0`, `pc` in `gm_test_fault_error_handler()` |
+| 17 | Sets `SCB->ICSR.NMIPENDSET` | `stop=nmi code=8 ipsr=2` |
+| 18 | Overwrites the first 16 bytes of the heater task's stack while that task waits | At its next switch away `stop=stack-overflow code=3 ipsr=14` (PendSV) naming `Heater::loop`. A real overflow of the running task cannot reach this hook: its 32 B MPU guard covers those bytes and faults first (kinds 5 and 7), so only a stray write from another task does. If no task of that name exists, the undefined instruction above |
+| 19 | Suspends the thermocouple's task; the heater's task heats on with the last reading | Within 1.1 s of the suspension `stop=task-stall task=tc ipsr=0`, then the reset as for 2; otherwise as for 10 |
+| 20 | Suspends the ADC's task; the pressure reading freezes while the pump runs on | Within 2.1 s of the suspension `stop=task-stall task=adc ipsr=0`, then the reset as for 2; otherwise as for 10 |
 
 In every kind the outputs must go off at the moment of the stop. The sim checks that (`safety.robot`); on the board it has
 not been seen yet (section 9.4).

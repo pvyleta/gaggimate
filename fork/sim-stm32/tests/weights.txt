@@ -6,8 +6,10 @@
 # after #223 split the long files). Refresh them when a file's tests change much: each `Running suite ... tests/<file>.robot`
 # line of the job log and the `Suite ... finished` line after it give the file's time.
 # safety: estimated on 2026-12-11, not measured in CI. #175 added four tests that took about as long on the PC as its
-# three before, so its 191 s doubled, until a CI run measures it.
+# three before, so its 191 s doubled, until a CI run measures it. failsafe_entries: estimated on 2026-12-11 (#280), seven
+# tests like safety.robot's at about 27 s each, until a CI run measures it.
 safety        380
+failsafe_entries 200
 fault_traps   294
 runaway       280
 pressure      264
