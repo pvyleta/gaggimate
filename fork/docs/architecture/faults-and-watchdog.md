@@ -903,12 +903,13 @@ not been seen yet (section 9.4).
   post-mortem with test faults 1 and 2, in a build from before the fault traps. Outputs going off at the stop could not be
   seen then: with no module the controller already held them off.
 - **On the machine** (BENCH, 2026-12-07): an autotune with heater mark gaps of 999 and 1000 ms and no reset (T-27, L-167).
-- **Built, host-tested and sim-tested only**: the fault traps (bench steps in T-61,
-  [#153](https://github.com/pvyleta/gaggimate/issues/153)), the zero-cross watchdog's trip (T-71,
+- **On the machine** (BENCH, mains unplugged, 2026-12-11,
+  [#219](https://github.com/pvyleta/gaggimate/issues/219)): test faults 1, 3 to 8, 12 and 13 each left the stop of
+  section 9.3 and the watchdog's reset; 9 and 10 stopped a stalled brew-switch and heater task as `task-stall`, with the
+  heater output on and then low while still driven.
+- **Built, host-tested and sim-tested only**: the zero-cross watchdog's trip (T-71,
   [#163](https://github.com/pvyleta/gaggimate/issues/163)), the heater-rise check and the latch hold (T-77,
   [#169](https://github.com/pvyleta/gaggimate/issues/169)), the pressure sensor error (T-72,
-  [#164](https://github.com/pvyleta/gaggimate/issues/164)), the switch tasks in the task watchdog (T-83,
-  [#174](https://github.com/pvyleta/gaggimate/issues/174)), the stop of a stalled heater or pump task with its output on,
-  and the stop at a failed `configASSERT` and at `abort()` (test faults 10 to 13,
-  [#175](https://github.com/pvyleta/gaggimate/issues/175)). Safety paths are tested on the machine only with the set-up of
+  [#164](https://github.com/pvyleta/gaggimate/issues/164)), and the stop of a stalled pump task with its gate on (test
+  fault 11, [#175](https://github.com/pvyleta/gaggimate/issues/175)), which needs zero-crosses. Safety paths are tested on the machine only with the set-up of
   [mains-test-rules.md](../safety/mains-test-rules.md).

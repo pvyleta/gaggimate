@@ -173,8 +173,9 @@ port is not used.
 - **Rollback.** A new image runs on trial and is kept only once it is on its network with its web server up, after a
   minute; otherwise, or if the module restarts before then, the previous image comes back by itself
   ([ADR 39](../adr/0039-a-new-module-image-is-kept-only-once-healthy.md),
-  [gaggimate.md](../architecture/gaggimate.md) section 5.2). Built and host-tested, not yet seen on the machine
-  ([#148](https://github.com/pvyleta/gaggimate/issues/148)). The module runs the bootloader of the framework package,
+  [gaggimate.md](../architecture/gaggimate.md) section 5.2). Seen on the machine with test builds (BENCH, mains
+  unplugged, 2026-12-11, [#148](https://github.com/pvyleta/gaggimate/issues/148)): a healthy build kept, and a build
+  restarted during its trial or never healthy rolled back. The module runs the bootloader of the framework package,
   which was built with rollback on (VERIFIED by disassembly, 2026-12-11; that the module holds it is DERIVED from the
   USB flash with PlatformIO). Releases made before it keep a new image at once; the first image with it is checked
   already when one of them installs it. USB is still needed when both images are bad, or when one fails only after its

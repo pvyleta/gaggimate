@@ -80,8 +80,9 @@ Each build is linked for one slot, and the two builds of one commit differ only 
 The bootloader's info words sit at `0x08003FF0` (`BL_INFO_ADDRESS`): the magic `"GMBL"`, the bootloader's version, the
 complement of the magic, and 0. The application and, through `INFO`, the module read the version there; 0 means sector 0
 holds no bootloader of ours. Version 1 had no receiver, version 2 receives updates over J1, and version 3 also refuses an
-update that would erase the only confirmed image (section 7.2). As of 2026-12-10 the owner's board runs bootloader v2;
-v3 reaches it only with an ST-Link flash, planned in [#219](https://github.com/pvyleta/gaggimate/issues/219).
+update that would erase the only confirmed image (section 7.2). The owner's board runs bootloader v3 since
+2026-12-11 ([#219](https://github.com/pvyleta/gaggimate/issues/219)); a bootloader reaches a board only with an ST-Link
+flash.
 
 ## 4. Slot header and image info block
 
@@ -758,7 +759,9 @@ trial fails three times and is rejected ([faults-and-watchdog.md](faults-and-wat
 - **A follow-up note that did not appear.** On that bench, after the module was held in reset for 5 s mid-transfer, the
   trial confirmed (log and header) but the module did not log `slot B runs ..., confirmed`. The same situation logged it
   correctly in another case. Not reproduced.
-- **Bootloader v3** is built but not on the board; it arrives with an ST-Link flash
-  ([#219](https://github.com/pvyleta/gaggimate/issues/219)).
+- **Seen on the board with bootloader v3** (BENCH, mains unplugged, 2026-12-11,
+  [#219](https://github.com/pvyleta/gaggimate/issues/219)): it starts the slots v2 wrote, takes an update from the
+  module, and answers `INFO` with the rejection written in that boot. Its refusal of a `BEGIN` that would erase the only
+  confirmed slot is still host-tested only, since the module never sends one.
 - **From RM0383**, not read: whether a system reset stops a running watchdog (section 2). And whether the owner's BlackPill
   has a battery on VBAT is not known.
