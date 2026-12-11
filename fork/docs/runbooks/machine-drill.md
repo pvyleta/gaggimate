@@ -53,8 +53,9 @@ After a blind shot the pressure reading can stay near 11.5 bar: the sensor reads
 three-way valve does not vent, and the sealed boiler keeps heating (BENCH 2026-12-11; where the sensor is mounted is
 DERIVED from that, [modded-classic.md](../hardware/modded-classic.md)). The drill records it as INFO, not a check.
 
-Through every step: no error code, no reading near the 170 C cut-off, no change of the controller link, no pressure
-stuck at one value while the pump runs, and no 0 bar in the middle of a shot.
+Through every step: no error code, no reading near the 170 C cut-off (a copy of the limit in
+[faults-and-watchdog.md section 1](../architecture/faults-and-watchdog.md#1-the-stops-at-a-glance)), no change of the
+controller link, no pressure stuck at one value while the pump runs, and no 0 bar in the middle of a shot.
 
 **Final checks**, also run alone after days of normal use with `python fork\scripts\bench\drill.py --check`: the
 machine's error code; the controller's log for a fail-safe stop report, a task-watchdog stop (#174), a zero-cross trip
