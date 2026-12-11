@@ -207,8 +207,8 @@ sums (`planUpdate()`), and `INFO` carries each slot's full version, in 64 bytes,
 For a change that has to be tried on the machine. An agent publishes one without asking (AGENTS.md hard rule 5);
 installing it is section 7.
 
-1. Commit the change. The commit need not be on `master`, since the tag push takes it to the fork, but the tracked files
-   must be clean.
+1. Commit the change. The commit need not be on `master`, since the tag push takes it to the fork, but the tree must be
+   clean, with no untracked files that are not ignored.
 2. Run, from the repository's root:
 
    ```bash
@@ -291,11 +291,14 @@ pump or the valve: the controller, the J1 link and the module's process code (AG
 
 1. `python fork/scripts/bench/gm.py update` shows what both boards run (`module`, `controller`), whether the module
    installs by tag, the latest release its last check found and whether it offers it. It changes nothing.
-2. `python fork/scripts/dev/install_needs_owner.py <running tag> <new tag>` compares the two tags over the paths listed in
-   the script: the controller's libraries and sources, `fork/stm32`, `lib/NanoPbComm`, both `platformio.ini` files, and
-   the module's process and controller code. Exit 0: the owner's yes is not needed. Exit 1: it is, and the script lists
-   the files that decide it. Exit 2: it cannot tell, for example because a tag cannot be fetched or the running build is
-   not a tag (an untagged USB build); ask the owner.
+2. `python fork/scripts/dev/install_needs_owner.py <module> <controller> <new tag>`, with the `module` and `controller`
+   values of step 1 copied as they are, compares each running tag with the new one over the paths listed in the script:
+   the controller's libraries and sources, `fork/stm32`, `lib/NanoPbComm`, the build scripts, both `platformio.ini`
+   files, and the module's process and controller code. The two values differ when the BlackPill kept or went back to
+   another build (a rejected trial, a controller flashed over the ST-Link); the files of both diffs count. Exit 0: the
+   owner's yes is not needed. Exit 1: it is, and the script lists the files that decide it. Exit 2: it cannot tell, for
+   example because a tag cannot be fetched or a running build is not a tag (an untagged USB or ST-Link build); ask the
+   owner.
 3. A build that changes a safety path (AGENTS.md hard rule 1) also needs the set-up of
    [mains-test-rules.md](../safety/mains-test-rules.md) before it is installed.
 
@@ -396,9 +399,9 @@ publishes anything; `--build` runs only when the checks before it passed.
 - **What and where.** A release's tag matches the scheme (section 3.1); a test build's is made by the script. The target
   is `origin` (`git remote get-url origin`), never upstream: the script stops if it is `jniebuhr/gaggimate` or the same
   URL as `upstream`.
-- **The commit.** The tracked files are clean. For a release, the tag exists, points at HEAD, and `git describe --tags
-  --dirty --match "v*"` (test builds' tags left out) prints exactly the tag. A test build is stamped through
-  `GM_BUILD_VERSION`.
+- **The commit.** The tree is clean, untracked files included (ignored ones are not counted). For a release, the tag
+  exists, points at HEAD, and `git describe --tags --dirty --match "v*"` (test builds' tags left out) prints exactly the
+  tag. A test build is stamped through `GM_BUILD_VERSION`.
 - **The module image.** It starts with the ESP image byte `0xe9`. `src/display/webassets/web_ui.bin` is the real bundle,
   not the 1-byte stub a bare build links in, is older than the image, and the link map shows that the image embeds all of
   its bytes. The image holds `github.com/<owner>/gaggimate/releases/` and the asset name, holds no

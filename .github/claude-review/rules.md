@@ -123,14 +123,26 @@ marked themselves alive. Blocking: a longer timeout or margin; a task that is no
 longer depends on every mark; blocking work, locks or logging in the mark path or the supervisor; a test of the margins
 that was removed or loosened.
 
+### Zero-cross watchdog
+
+Paths: `fork/stm32/lib/**/gm_zero_cross*`, `test/fork/test_zero_cross/**`, `fork/sim-stm32/tests/zero_cross.robot`
+
+The zero-cross watchdog cuts the pump's gate (PA1) and latches a fault when no mains edge came for more than 25 ms
+(`EDGE_TIMEOUT_MS`), because no other stop lowers a gate that PSM left high
+(`fork/docs/architecture/faults-and-watchdog.md` section 6). Blocking: a longer timeout, or a check that no longer runs
+every millisecond in the tick hook; a gate left high while the edges are lost, before the first edge or after a fault;
+a fault that is no longer latched until a restart, or an edge that no longer zeroes PSM's level while it is latched; an
+off command (power 0) that no longer cuts the gate at once; blocking work, locks or logging in the edge or tick hook; a
+test of the timeout or the latch that was removed or loosened.
+
 ### Heater and sensor tasks
 
-Paths: `lib/GaggiMateController/src/peripherals/{Heater,HeaterCoordinator,Max31855Thermocouple,NtcThermistor,ADSAdc,DimmedPump}.{cpp,h}`
+Paths: `lib/GaggiMateController/src/peripherals/{Heater,HeaterCoordinator,Max31855Thermocouple,NtcThermistor,ADSAdc,DimmedPump,TemperatureSensor}.{cpp,h}`
 
-Heater.cpp holds the thermal-runaway shutoff, and these task loops carry the task watchdog's marks. Blocking: a higher
-temperature limit or a later or weaker runaway shutoff; a sensor error that no longer stops the heater; a watchdog mark
-that moved, was removed or now runs on a path that does not prove the task is making progress; a new unbounded wait
-inside a control task.
+Heater.cpp holds the thermal-runaway shutoff, TemperatureSensor.h its 170 C limit (`MAX_SAFE_TEMP`), and these task
+loops carry the task watchdog's marks. Blocking: a higher temperature limit or a later or weaker runaway shutoff; a
+sensor error that no longer stops the heater; a watchdog mark that moved, was removed or now runs on a path that does
+not prove the task is making progress; a new unbounded wait inside a control task.
 
 ### Link-loss stop and update gate
 
@@ -142,6 +154,17 @@ This holds the stop on a lost link (no ping for 20 s), the thermal-runaway shutd
 before a firmware update. Blocking: a longer or removable ping timeout; a message that counts as a ping without proving
 the display is alive; an output left on after either shutdown; an update that can start while the heater, pump or
 valve is in use; a trial image confirmed earlier or on weaker conditions.
+
+### Controller build flags
+
+Paths: `fork/platformio.ini`
+
+The fork's envs set the flags that put safety code into the controller and keep test code out of it. Blocking:
+`-DGM_HEATER_RISE_GUARD` removed (it carries the latch hold) or `-DGM_HEATER_RISE_TRIP` set, without the owner's
+decision recorded as an ADR (ADR 26); `-Wl,--wrap=SystemInit` dropped from a controller env (the outputs off within
+microseconds of a reset); `LED_BUILTIN` back on PC13, the valve's SSR; `-DGM_STM32_TEST_FAULT` or
+`fork/stm32/test_fault/` in an env other than the faulttest ones; a slot env's flash offset or size that no longer
+matches the slot layout (`gm_slots_logic.h`, `gm_slot_header.py`).
 
 ### Bootloader
 
@@ -204,8 +227,6 @@ they apply.
   timing. Do not ask for deferred visibility without accounting for that.
 - `fork/sim-stm32/models/GaggiPlant.cs`: at 50 Hz mains, PSM can leave the pump gate low for 1.98 s during a continuing 1 %
   pump command. Idle detection allows that gap with a margin and keeps a finite timeout for a real stop.
-- `fork/scripts/ci/check_doc_refs.py`: a fence-like line inside an indented code block can be taken for a fence opener, and
-  a following column-zero fence for its close; that can let an undefined ID pass, not only hide a definition.
 - `fork/scripts/bench/gm.py update --latest` exists for the one bootstrap onto firmware that cannot install by tag. The
   module's ordinary Update keeps upstream's behaviour by the owner's choice (T-60); T-55 proposes the firmware gate.
   The bench tool's idle and Standby recheck is not an atomic reservation and is not to be treated as a firmware guard.

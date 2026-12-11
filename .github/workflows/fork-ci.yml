@@ -93,9 +93,11 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      # 3.12 or later: unittest exits 5 when it ran no tests, so a test file below that was renamed, moved or emptied
+      # fails the job instead of passing with "Ran 0 tests".
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.11"
+          python-version: "3.12"
       - run: python -m pip install --require-hashes -r fork/scripts/ci/doc-refs-requirements.txt
       - run: python -m unittest discover -s fork/scripts/ci -p "test_check_doc_refs.py"
       - run: python fork/scripts/ci/check_doc_refs.py

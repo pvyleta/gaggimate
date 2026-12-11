@@ -53,8 +53,14 @@ if [[ -n "$base" ]]; then
         '*.c' '*.cpp' '*.h' '*.hpp' ':(exclude)src/display/ui' ':(exclude)src/display/drivers')
     diff=""
     if [[ ${#changed[@]} -gt 0 ]]; then
-        # git clang-format exits 1 when it has something to change, so its output decides.
-        diff=$(git clang-format --binary "$clang_format" --diff "$base" HEAD -- "${changed[@]}") || true
+        # git clang-format exits 1 when it has something to change, and so does a Python error in it, with no diff;
+        # anything above 1 is its own failure. A failure must not pass as "formatted".
+        rc=0
+        diff=$(git clang-format --binary "$clang_format" --diff "$base" HEAD -- "${changed[@]}") || rc=$?
+        if ((rc > 1)) || { ((rc == 1)) && ! grep -q '^diff --git' <<<"$diff"; }; then
+            echo "check_format: git clang-format failed (exit $rc)" >&2
+            exit 2
+        fi
     fi
     if grep -q '^diff --git' <<<"$diff"; then
         findings=1
