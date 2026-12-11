@@ -313,14 +313,13 @@ build on trial, alone on the board, and rejects it after ten boots that never co
 
    ```
    [...][I][module] controller update: bootloader waits, bootloader v3, slot B invalid (-), free slot A; carrying <tag>
-   [...][I][module] controller update: slot A holds this build, rejected, not confirmed in 10 boots: not sent again (D7)
+   [...][I][module] controller update: slot A holds this build, rejected (reason 2, 10 failed trials): not sent again (D7)
    ```
 
    That is the pass: `INFO` reports the rejection this boot wrote, and it agrees with flash (`REJECTED (never
-   confirmed)`, 10 boot words). An older module build words the same note `rejected (reason 2, 10 failed trials)`, which
-   means the same: ten boots, none failed. Without the fix, the module would see slot A as not rejected and log `sending
-   the slot A build, ...`, which reinstalls the rejected build on a new trial. If that line comes, T-70 failed on the
-   board: let the transfer finish, record it, and go on with section 9.
+   confirmed)`, 10 boot words). Without the fix, the module would see slot A as not rejected and log `sending the slot A
+   build, ...`, which reinstalls the rejected build on a new trial. If that line comes, T-70 failed on the board: let
+   the transfer finish, record it, and go on with section 9.
 5. The controller does not run again until section 9.
 
 ## 9. Back to the release
