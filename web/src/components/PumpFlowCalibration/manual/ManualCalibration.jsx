@@ -13,6 +13,9 @@ import { PrimaryButton, SecondaryButton } from '../Buttons.jsx';
 import LogPanel from '../LogPanel.jsx';
 import { HOLD_SECONDS, STEP, useManualCalibration } from './useManualCalibration.js';
 
+const SHORT_S = HOLD_SECONDS[STEP.SHORT];
+const LONG_S = HOLD_SECONDS[STEP.LONG];
+
 const connected = computed(() => machine.value.connected);
 const live = computed(() => {
   const s = machine.value.status;
@@ -52,17 +55,17 @@ function Intro({ currentCoeffs, connected, onBegin }) {
       <p className='text-base-content/70 text-sm'>
         <Trans>
           For a kitchen scale. For each pressure, a set-up run lets you turn the steam valve until
-          the pressure holds; then the pump holds it for 10 s and for 30 s, and you weigh the water
-          from each run. The hold is timed from when the pressure is reached, and the difference
-          between the two runs gives the flow.
+          the pressure holds; then the pump holds it for {SHORT_S} s and for {LONG_S} s, and you
+          weigh the water from each run. The hold is timed from when the pressure is reached, and
+          the difference between the two runs gives the flow.
         </Trans>
       </p>
       <div role='alert' className='alert alert-warning text-sm'>
         <span>
           <Trans>
-            Fill the water tank. About 10 g of water a second comes out at 1 bar, so use a jug that
-            holds at least 500 ml. The heater stays off during the runs; a cool boiler gives the
-            most accurate result.
+            Fill the water tank before each pressure. Up to 10 g of water a second comes out at 1
+            bar, so use a jug that holds at least 1 litre. The heater stays off during the runs, and
+            the machine goes to Standby after each run.
           </Trans>
         </span>
       </div>
@@ -97,10 +100,11 @@ function Intro({ currentCoeffs, connected, onBegin }) {
 
 function StepHeader({ c }) {
   const { t } = useLingui();
+  const runTitle = seconds => t`${seconds} s run`;
   const titles = {
     [STEP.SETUP]: t`Set the steam valve`,
-    [STEP.SHORT]: t`10 s run`,
-    [STEP.LONG]: t`30 s run`,
+    [STEP.SHORT]: runTitle(SHORT_S),
+    [STEP.LONG]: runTitle(LONG_S),
   };
   const number = STEPS_PER_PRESSURE.indexOf(c.step) + 1;
   const total = STEPS_PER_PRESSURE.length;
@@ -231,7 +235,10 @@ function PressureResult({ c }) {
       {r && (
         <div className='bg-base-200 rounded-md p-3'>
           <div className='space-y-1 font-mono text-xs'>
-            <Row label={t`weighed (30 s − 10 s run)`} value={`${r.grams.toFixed(1)} g`} />
+            <Row
+              label={t`weighed (${LONG_S} s − ${SHORT_S} s run)`}
+              value={`${r.grams.toFixed(1)} g`}
+            />
             <Row label={t`pumped, estimated`} value={`${r.pumped.toFixed(1)} ml`} />
             <Row label={t`actual flow`} value={`${r.actualFlow.toFixed(3)} ml/s`} />
             <Row label={t`estimated flow`} value={`${r.estimatedFlow.toFixed(3)} ml/s`} />
@@ -244,10 +251,10 @@ function PressureResult({ c }) {
           <Trans>Cancel</Trans>
         </SecondaryButton>
         <SecondaryButton onClick={() => c.goTo(STEP.SHORT)}>
-          <Trans>Repeat 10 s run</Trans>
+          <Trans>Repeat {SHORT_S} s run</Trans>
         </SecondaryButton>
         <SecondaryButton onClick={() => c.goTo(STEP.LONG)}>
-          <Trans>Repeat 30 s run</Trans>
+          <Trans>Repeat {LONG_S} s run</Trans>
         </SecondaryButton>
         <PrimaryButton onClick={c.next}>
           {nextPressure === undefined ? t`Show coefficients` : t`Next: ${nextPressure} bar`}
