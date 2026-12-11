@@ -40,6 +40,9 @@ NEAR_CUTOFF_C = 165.0  # the controller's latched stop is at 170 C filtered (AGE
 BREW_BAND_C = 3.0  # "back near brew temperature"
 FROZEN_PRESSURE_S = 3.0  # the same pressure, to the last digit, while the pump runs
 LOG_POLL_S = 2.0
+# Where each run's report, readings and controller log go: outside the repo (AGENTS.md hard rule 4). Fixed, not an
+# option, so that no path from the command line reaches a file write.
+REPORT_DIR = os.path.join(os.path.expanduser("~"), "gaggimate-drills")
 REDRAW_S = 0.25
 
 
@@ -821,8 +824,6 @@ def main(argv=None):
     parser.add_argument("--check", action="store_true", help="no drill: check the error, the log and the last shots")
     parser.add_argument("--shots", type=int, default=20, help="with --check: how many recent shots (default 20)")
     parser.add_argument("--keep-shots", action="store_true", help="keep the drill's blind shots in the history")
-    parser.add_argument("--report-dir", default=os.path.join(os.path.expanduser("~"), "gaggimate-drills"),
-                        help="where the report, readings and log go (default ~/gaggimate-drills)")
     parser.add_argument("--no-color", action="store_true")
     args = parser.parse_args(argv)
 
@@ -844,8 +845,8 @@ def main(argv=None):
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
-    os.makedirs(args.report_dir, exist_ok=True)
-    stem = os.path.join(args.report_dir, datetime.datetime.now().strftime("%Y-%m-%d-%H%M%S") +
+    os.makedirs(REPORT_DIR, exist_ok=True)
+    stem = os.path.join(REPORT_DIR, datetime.datetime.now().strftime("%Y-%m-%d-%H%M%S") +
                         ("-check" if args.check else "-drill"))
     machine = gm.Machine(args.host)
     readings = None if args.check else open(stem + "-readings.jsonl", "w", encoding="utf-8")
