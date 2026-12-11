@@ -1172,7 +1172,6 @@ msgid "Cooled to {target} °C. The machine is in Standby."
 msgstr "Refroidie à {target} °C. La machine est en Standby."
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Could not delete calibration profile: {message}"
 msgstr "Impossible de supprimer le profil d'étalonnage : {message}"
 
@@ -1209,6 +1208,10 @@ msgstr "Impossible de charger les notes de version"
 msgid "Could not load the saved profile."
 msgstr "Impossible de charger le profil enregistré."
 
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "Could not put the machine in Standby: {reason}"
+msgstr "Impossible de mettre la machine en veille : {reason}"
+
 #: src/pages/ProfileEdit/ProfileImageUpload.jsx
 msgid "Could not read this image."
 msgstr "Impossible de lire cette image."
@@ -1218,9 +1221,12 @@ msgid "Could not remove image"
 msgstr "Impossible de supprimer l'image"
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Could not restore previous profile: {message}"
 msgstr "Impossible de restaurer le profil précédent : {message}"
+
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "Could not stop the run: {reason}"
+msgstr "Impossible d'arrêter l'essai : {reason}"
 
 #: src/pages/Settings/tabs/BluetoothTab.jsx
 msgid "Couldn't connect to {errorAddress}"
@@ -1661,7 +1667,6 @@ msgid "Downloading export..."
 msgstr "Téléchargement de l'export..."
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Downloading shot #{shotId}"
 msgstr "Téléchargement du shot #{shotId}"
 
@@ -3233,7 +3238,6 @@ msgid "New coefficients"
 msgstr "Nouveaux coefficients"
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "New shot did not appear in history — was it cancelled?"
 msgstr "Le nouveau shot n'est pas apparu dans l'historique — a-t-il été annulé ?"
 
@@ -3313,7 +3317,6 @@ msgid "No other machines found."
 msgstr "Aucune autre machine trouvée."
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "No other profile found to switch back to."
 msgstr "Aucun autre profil trouvé vers lequel revenir."
 
@@ -5095,7 +5098,6 @@ msgid "Shot finished"
 msgstr "Shot terminé"
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Shot finished. Waiting for it to be saved to history..."
 msgstr "Shot terminé. En attente de son enregistrement dans l'historique..."
 
@@ -5127,7 +5129,6 @@ msgid "Shot start"
 msgstr "Début du shot"
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Shot start was cancelled on the machine."
 msgstr "Le démarrage du shot a été annulé sur la machine."
 
@@ -5454,7 +5455,6 @@ msgid "Start/End"
 msgstr "Début/Fin"
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Starting despite warnings: {warnings}"
 msgstr "Démarrage malgré les avertissements : {warnings}"
 
@@ -6204,7 +6204,6 @@ msgid "timed out"
 msgstr "délai dépassé"
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Timeout waiting for shot to finish (5min)."
 msgstr "Délai dépassé en attendant la fin du shot (5 min)."
 
@@ -6325,7 +6324,6 @@ msgid "Unfavorite"
 msgstr "Retirer des favoris"
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "unknown"
 msgstr "inconnu"
 
