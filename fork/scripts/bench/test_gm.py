@@ -97,6 +97,33 @@ class ConditionTests(unittest.TestCase):
         with self.assertRaises(gm.GmError):
             gm.parse_condition("temp about 92")
 
+    def test_parse_splits_field_operator_and_value(self):
+        for text, parsed in (
+            ("temp>=92", ("temp", ">=", "92")),
+            ("\ttemp <\t93 \n", ("temp", "<", "93")),
+            ("mode=BREW", ("mode", "==", "BREW")),
+            ("a.b.c!=x", ("a.b.c", "!=", "x")),
+            ("a===b", ("a", "==", "=b")),
+            ("a<>b", ("a", "<", ">b")),
+            ("name==two words", ("name", "==", "two words")),
+            ("a=", ("a", "==", "")),
+            ("a=\nb", ("a", "==", "b")),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(gm.parse_condition(text), parsed)
+
+    def test_parse_rejects(self):
+        for text in ("", "=5", "1a=5", "a b=1", "temp", "a=b\nc"):
+            with self.subTest(text=text), self.assertRaises(gm.GmError):
+                gm.parse_condition(text)
+
+    def test_parse_long_space_runs(self):
+        # The value pattern this parser replaced took quadratic time on these.
+        spaces = " " * 20000
+        self.assertEqual(gm.parse_condition("a=b" + spaces + "c"), ("a", "==", "b" + spaces + "c"))
+        with self.assertRaises(gm.GmError):
+            gm.parse_condition("a=b" + spaces + "c\nd")
+
 
 def index_bytes(entries):
     header = struct.pack("<IHHII", gm.INDEX_MAGIC, 1, gm.INDEX_ENTRY_SIZE, len(entries), 99) + bytes(gm.INDEX_HEADER_SIZE - 16)

@@ -26,9 +26,10 @@ module updates both boards (section 2.4). An install goes over Wi-Fi, with `gm.p
 
 Everything published is public, and nothing deletes old test builds, which accumulate as pre-releases
 ([ADR 17](../adr/0017-the-module-updates-over-wi-fi.md), [ADR 19](../adr/0019-no-nightly-agents-publish-and-install.md)).
-`gh release list -R pvyleta/gaggimate` lists them. The first four releases are named `-gaggifree<N>`; that name is retired, and they stay published until the
-first `-mateuino<N>` release runs on the machine, then they are removed ([ADR 40](../adr/0040-releases-are-named-mateuino.md)).
-On 2026-12-11 the latest release is still `v1.10.0-gaggifree4`.
+`gh release list -R pvyleta/gaggimate` lists them; which one the machine runs is in
+[the docs' README](../README.md#where-things-stand). The first four releases are named `-gaggifree<N>`; that name is
+retired, and they stay published until the first `-mateuino<N>` release runs on the machine, then they are removed
+([ADR 40](../adr/0040-releases-are-named-mateuino.md)).
 
 ## 2. How the module finds updates
 

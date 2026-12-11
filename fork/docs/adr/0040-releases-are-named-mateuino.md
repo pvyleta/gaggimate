@@ -20,7 +20,8 @@ release tags to carry it: the project is "GaggiMate firmware for Gaggiuino hardw
 - The first four releases (`-gaggifree1` to `-gaggifree4`) and the test builds before this change are removed from GitHub,
   once the first `-mateuino1` release exists and runs on the machine. Documents that only recorded what happened (the lab
   notebooks) keep the old names, since they are what was written then; every other document says "the first release",
-  "the fourth release" and so on.
+  "the fourth release" and so on, except where it names the build the machine runs or the latest published release,
+  until the old ones are removed.
 
 ## Consequences
 
@@ -35,5 +36,5 @@ release tags to carry it: the project is "GaggiMate firmware for Gaggiuino hardw
   now: go back from a test build with Update in the web UI or `gm.py update --latest`.
 - Removing the retired releases removes the way back to that exact build by tag; the way back is then the newest
   `-mateuino<N>` release, or Gaggiuino ([rollback.md](../runbooks/rollback.md)). The BlackPill's slot-A and bootloader assets
-  for the ST-Link recovery come from the newest release too ([st-link-sitting.md](../runbooks/st-link-sitting.md)).
+  for the ST-Link recovery come from the newest release too ([releasing.md](../runbooks/releasing.md) section 7.6).
 - Local clones that still have the retired tags keep them until `git fetch --prune --prune-tags origin`.
