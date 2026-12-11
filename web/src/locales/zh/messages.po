@@ -5619,6 +5619,10 @@ msgstr "切换到工具标签页"
 msgid "Switching to BREW mode..."
 msgstr "正在切换到冲煮模式..."
 
+#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
+msgid "Switching to Standby..."
+msgstr "正在切换到待机..."
+
 #: src/pages/ProfileList/index.jsx
 msgctxt "profile badge"
 msgid "System"
