@@ -8,6 +8,8 @@ set -euo pipefail
 #                                              partition table, OTA data and the image above (merge_module_image.py)
 #   controller-stm32-blackpill-bootloader.bin  the BlackPill's bootloader, for the ST-Link at 0x08000000 (recovery only)
 #   controller-stm32-blackpill-slot-a.bin      slot A, header and image, for the ST-Link at 0x08004000 (recovery only)
+#   app-web.zip, app-web.json                  the phone app's web UI and the manifest its live update reads. The APK
+#                                              itself is attached later by the fork-apk workflow (releasing.md section 10).
 # It builds nothing unless asked (--build), checks that the files really are the clean commit's and carry the version they
 # are published as, and then runs `gh release create` against origin. With --dry-run it prints the commands instead and
 # publishes nothing. For a release it never creates, moves or pushes a tag. For a test build (--test) it pushes the new
@@ -37,6 +39,8 @@ Options:
   --build               Build first: the web UI, the controller's slot builds (fork/scripts/build/build_controller_images.sh), then
                         the bootloader and the module. Default: use what is in .pio/build.
   --skip-web            With --build: do not rebuild the web UI; use src/display/webassets/ as it is.
+  --no-app-bundle       Do not build and attach the phone app's web bundle (app-web.zip, app-web.json). It needs Node and
+                        takes a minute; without it a release does not update the app's UI.
   --build-dir DIR       Where PlatformIO put its output (default .pio/build), inside this checkout. Not with --build,
                         which builds there.
   --notes-file FILE     Release notes (default: a generated text with commit, files and SHA-256).
@@ -74,6 +78,7 @@ DRY_RUN=0
 IGNORE_TAG_STATE=0
 BUILD=0
 SKIP_WEB=0
+NO_APP_BUNDLE=0
 DRAFT=0
 BUILD_DIR=".pio/build"
 NOTES_FILE=""
@@ -86,6 +91,7 @@ while [[ $# -gt 0 ]]; do
     --ignore-tag-state) IGNORE_TAG_STATE=1; shift ;;
     --build) BUILD=1; shift ;;
     --skip-web) SKIP_WEB=1; shift ;;
+    --no-app-bundle) NO_APP_BUNDLE=1; shift ;;
     --draft) DRAFT=1; shift ;;
     --build-dir)
         [[ $# -ge 2 ]] || die "--build-dir needs a value"
@@ -429,11 +435,13 @@ fi
 
 # --- 6. upstream's workflows must not publish under the fork's release names -------------------------------------------
 # upstream's build.yml runs on every pushed v* tag and build-nightly.yml on every push to master; both publish upstream's
-# images as releases (build-nightly.yml moves the nightly tag). On the fork they have to stay disabled (T-38).
+# images as releases (build-nightly.yml moves the nightly tag). On the fork they have to stay disabled (T-38). The fork's
+# own workflows (fork-*.yml) are not upstream's: fork-apk.yml attaches the APK to a release the owner published.
 echo "==> Upstream's publishing workflows on the fork"
 PUBLISHERS=()
 for wf in .github/workflows/*.yml .github/workflows/*.yaml; do
     [[ -f "$wf" ]] || continue
+    [[ "$(basename "$wf")" != fork-* ]] || continue
     if grep -q -E 'uses: *[^ ]*(release-action|nightly-release|action-gh-release)|gh release (create|upload|edit|delete)' "$wf"; then
         PUBLISHERS+=("$(basename "$wf")")
     fi
@@ -527,6 +535,17 @@ fi
 cp "$BOOT_BIN" "$STAGE/$BOOT_ASSET"
 "$PYTHON" fork/scripts/build/gm_slot_header.py "$IMAGE_A" --slot 0 -o "$STAGE/$SLOT_A_ASSET" | sed 's/^/  /'
 ASSETS=("$DISPLAY_ASSET" "$FACTORY_ASSET" "$BOOT_ASSET" "$SLOT_A_ASSET")
+if [[ $NO_APP_BUNDLE -eq 0 ]]; then
+    # The phone app's web UI, built for this fork's releases (APP_RELEASE_REPO) and named as the tag, so that the app's
+    # update (web/src/app/updates.js) finds it under releases/latest and the APK built from the tag carries the same version.
+    echo "==> The phone app's web bundle"
+    command -v node >/dev/null 2>&1 || die "node not found: it builds the app's web bundle (or pass --no-app-bundle)"
+    [[ -d web/node_modules ]] || (cd web && npm ci --ignore-scripts) | sed 's/^/  /'
+    APP_RELEASE_REPO="$REPO" GITHUB_REPOSITORY="$REPO" BUNDLE_VERSION="$TAG" \
+        bash web/scripts/package-app-bundle.sh "$STAGE" "$TAG" | sed 's/^/  /'
+    [[ -f "$STAGE/app-web.zip" && -f "$STAGE/app-web.json" ]] || die "the app's web bundle was not made"
+    ASSETS+=(app-web.zip app-web.json)
+fi
 SUMS="$(cd "$STAGE" && sha256sum "${ASSETS[@]}")"
 echo "$SUMS" | sed 's/^/  /'
 
@@ -547,6 +566,10 @@ else
         echo "| \`$FACTORY_ASSET\` | The module's first install over USB (from Gaggiuino or a blank module): write it at 0x0, with the install guide's browser flasher or esptool. It holds the ESP32 bootloader, the partition table and the image above. |"
         echo "| \`$BOOT_ASSET\` | The BlackPill's bootloader, for the ST-Link only: write it at 0x08000000. Recovery; never sent over the air. |"
         echo "| \`$SLOT_A_ASSET\` | The BlackPill's controller in slot A (header and image), for the ST-Link only: write it at 0x08004000 and erase sector 6 (0x08040000), as \`pio run -e controller-stm32-blackpill-a -t upload\` does. Recovery; never sent over the air. |"
+        if [[ $NO_APP_BUNDLE -eq 0 ]]; then
+            echo "| \`app-web.zip\`, \`app-web.json\` | The phone app's web UI and the manifest the fork's APK reads to update it (no new APK needed). |"
+        fi
+        echo "| \`gaggimate-gaggifree.apk\` | The fork's phone app, signed with the fork's key, attached by the fork-apk workflow a few minutes after a release is published (none on a test build). Installs beside the store app. |"
         echo
         echo "Experimental. The controller switches a mains heater: read fork/docs/safety/mains-test-rules.md, fork/docs/runbooks/rollback.md and fork/docs/runbooks/releasing.md in the repository before flashing."
         echo "Licence: CC BY-NC-SA 4.0, as GaggiMate."
