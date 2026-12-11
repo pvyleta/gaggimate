@@ -3,8 +3,9 @@
 A standard check of the machine that the owner runs by hand, in about 10 minutes, with no coffee:
 `fork/scripts/bench/drill.py` ([#286](https://github.com/pvyleta/gaggimate/issues/286)). The owner works the rockers and
 the steam knob; the drill reads the machine over Wi-Fi as it goes, says what to do next, notices when it is done, checks
-what the machine did and says when to stop. It sends the machine no command, so the rockers are what is tested. Run it
-after a new release, after a fix to the controller, or whenever the machine seems off.
+what the machine did and says when to stop. It sends no mode, brew or flush command, so the rockers are what is
+tested; the one thing it changes is the shot history, where it deletes the blind shots it made (section 3). Run it after
+a new release, after a fix to the controller, or whenever the machine seems off.
 
 ## 1. Before
 
@@ -50,10 +51,14 @@ stuck at one value while the pump runs, and no 0 bar in the middle of a shot.
 **Final checks**, also run alone after days of normal use with `python fork\scripts\bench\drill.py --check`: the
 machine's error code; the controller's log for a fail-safe stop report, a task-watchdog stop (#174), a zero-cross trip
 (#163), error 66 or a gap in the pressure samples or ADC errors (#164), and watchdog resets; and each shot's pressure
-graph for a drop to 0 bar. The module keeps only about the last few hours of the controller's log, so `--check` sees
-those hours; the stop reports and the shot files last.
+graph for a drop to 0 bar. The module keeps only the newest 32 KB of the controller's log
+([remote-log.md](../architecture/remote-log.md)), and the controller's 10 s reports fill that in well under a day, so a
+line from earlier in days of use is gone: `--check` reads the whole ring and says which span it covered (the controller's
+own ms stamps). Run it soon after anything odd. The error code, a stop report (it repeats at every boot until read) and
+the shot files last.
 
-The drill deletes its own blind shots from the shot history at the end (`--keep-shots` keeps them).
+The drill deletes its own blind shots from the shot history at the end (`--keep-shots` keeps them). If it could not
+read the shot list at the start, it cannot tell its shots from yours and deletes none.
 
 ## 4. After
 

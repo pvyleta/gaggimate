@@ -3,7 +3,8 @@
 
 The owner works the rockers and the steam knob; the drill says what to do next, waits until the readings show it was
 done, checks what the machine did, and tells the owner when to stop. No coffee is needed: the shots run against the
-blind basket. It only reads the machine (it sends no mode, brew or flush command), so the rockers are what is tested.
+blind basket. It sends no mode, brew or flush command, so the rockers are what is tested. The one thing it changes is
+the shot history: at the end it deletes the shots it made, unless --keep-shots.
 
     python fork/scripts/bench/drill.py                  the standard drill, about 10 minutes from a warm machine
     python fork/scripts/bench/drill.py --list           the steps and what each checks
@@ -349,6 +350,30 @@ class Drill:
         return "met"
 
 
+def read_whole_log(source, max_requests=8):
+    """(text, next) of the whole ring the module keeps, oldest first, or None without a remote log. Without `since`
+    the module answers only the newest 16 KB; from since=0 it starts at the oldest byte kept, 16 KB per request."""
+    got = source.log(0)
+    if got is None:
+        return None
+    parts, (text, after) = [], got
+    for _ in range(max_requests):
+        if not text.strip():
+            break
+        parts.append(text)
+        got = source.log(after)
+        if got is None or got[1] == after:
+            break
+        text, after = got
+    return "".join(parts), after
+
+
+def log_span(lines):
+    """The controller's own stamps (ms since its boot) of the first and last line, for the report."""
+    stamps = [m.group(1) for line in (lines[:1] + lines[-1:]) if (m := re.match(r"\[(\d+)\]", line))]
+    return f", controller stamps {stamps[0]} to {stamps[-1]} ms" if len(stamps) == 2 else ""
+
+
 def log_level(line):
     match = re.match(r"\[\d+\]\[([EWIDV])\]", line)
     return match.group(1) if match else None
@@ -665,7 +690,7 @@ def final_checks(d, shot_ids):
         if status.get("warnings"):
             d.record(INFO, "warnings shown", ", ".join(status["warnings"]))
     try:
-        got = d.source.log(None)
+        got = read_whole_log(d.source)
     except gm.GmError as e:
         got, error = None, e
     else:
@@ -681,8 +706,8 @@ def final_checks(d, shot_ids):
         for verdict, name, detail in findings:
             d.record(verdict, name, detail)
         if not any(v in (FAIL, WARN) for v, _n, _d in findings):
-            d.record(PASS, "controller log clean", f"{len(lines)} lines: no stop, zero-cross, error 66, task stall, "
-                                                   "watchdog reset or ADC error")
+            d.record(PASS, "controller log clean", f"{len(lines)} lines{log_span(lines)}: no stop, zero-cross, "
+                                                   "error 66, task stall, watchdog reset or ADC error")
     bad = 0
     for shot_id in shot_ids:
         try:
@@ -712,10 +737,11 @@ def run_drill(d, steps, keep_shots=False):
     d.record(INFO, "profile", f"{d.status.get('profile')} (the shots run it)")
     try:
         d.shots_before = {e["id"] for e in d.source.shots(10)}
-    except gm.GmError:
-        d.shots_before = set()
+    except gm.GmError as e:
+        d.shots_before = None  # unknown: the drill cannot tell its own shots from the owner's, and deletes none
+        d.record(WARN, "shot index not read at the start", f"{e}; the drill's shots will be kept")
     try:
-        got = d.source.log(None)
+        got = read_whole_log(d.source)
         if got is None:
             d.has_log = False
         else:
@@ -735,10 +761,12 @@ def run_drill(d, steps, keep_shots=False):
     except Quit:
         d.record(INFO, "stopped by the owner")
     made = []
-    try:
-        made = sorted(e["id"] for e in d.source.shots(10) if e["id"] not in d.shots_before)
-    except gm.GmError:
-        pass
+    if d.shots_before is not None:
+        newest_before = max(d.shots_before, default=-1)
+        try:
+            made = sorted(e["id"] for e in d.source.shots(10) if e["id"] > newest_before)
+        except gm.GmError as e:
+            d.record(WARN, "shot index not read at the end", f"{e}; the drill's shots are kept")
     final_checks(d, made)
     if made and not keep_shots:
         for shot_id in made:

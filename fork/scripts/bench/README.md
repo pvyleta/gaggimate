@@ -80,7 +80,8 @@ Rules (AGENTS.md, Working with the owner):
 
 A guided check the owner runs at the machine with no coffee: the drill says which rocker to flip or knob to open, reads
 the machine live over Wi-Fi, checks what it did and says when to stop; `--check` alone reads the error code, the
-controller log and the last shots after days of use. It only reads the machine. The owner's side, the steps and how to
+controller log and the last shots after days of use. It sends no mode, brew or flush command; it only deletes the
+blind shots it made, unless `--keep-shots`. The owner's side, the steps and how to
 add one: [machine-drill.md](../../docs/runbooks/machine-drill.md). Host tests:
 `python -m unittest discover -s fork/scripts/bench -p "test_drill.py"`, against a small model of the machine.
 

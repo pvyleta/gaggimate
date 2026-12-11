@@ -42,6 +42,8 @@ class FakeClassic:
         self.frozen_pressure = None
         self.error_at = None
         self.keys = []
+        self.shots_fail = 0  # the next this many shots() calls fail
+        self.log_page = None  # lines per log answer, as the module's 16 KB limit would page a full ring
 
     # The drill's hands.
     def hands(self, action):
@@ -144,9 +146,16 @@ class FakeClassic:
 
     def log(self, since=None):
         start = since or 0
-        return "\n".join(self.log_text[start:]) + "\n", len(self.log_text)
+        end = len(self.log_text) if self.log_page is None else min(start + self.log_page, len(self.log_text))
+        if since is None and self.log_page is not None:  # the module's answer without since: the newest page only
+            start = max(0, len(self.log_text) - self.log_page)
+            end = len(self.log_text)
+        return "".join(line + "\n" for line in self.log_text[start:end]), end
 
     def shots(self, limit):
+        if self.shots_fail:
+            self.shots_fail -= 1
+            raise gm.GmError("shot index answered 503")
         return [{"id": i} for i in sorted(self.shot_ids, reverse=True)[:limit] if i not in self.deleted]
 
     def shot(self, shot_id):
@@ -261,6 +270,24 @@ class WholeDrillTests(unittest.TestCase):
                           "held off until restart")
         d, out = run(m, [s for s in drill.STEPS if s.name == "blind"])
         self.assertIn(("final", "zero-cross trip (#163)"), verdicts(d, drill.FAIL), out)
+
+
+    def test_no_shot_list_at_the_start_deletes_nothing(self):
+        m = FakeClassic(mode="brew", temp=93)
+        m.shots_fail = 1
+        d, out = run(m, [s for s in drill.STEPS if s.name == "blind"])
+        self.assertEqual(m.deleted, [], out)
+        self.assertIn(("start", "shot index not read at the start"), verdicts(d, drill.WARN), out)
+
+    def test_the_final_checks_read_the_whole_ring(self):
+        m = FakeClassic(mode="brew", temp=93)
+        m.log_page = 2
+        m.log_text.insert(0, "[10][E][boot] stop=task-stall code=11 count=1 boots=1 upms=2000 ipsr=0 task=brew")
+        m.log_text += [f"[{2000 + i}][I][ADSAdc] SPS ch0=500.0 ch1=0.0 ch2=0.0 ch3=0.0 errors=0 missed=0"
+                       for i in range(9)]
+        d = drill.Drill(m, FakeKeys(m), out=io.StringIO(), color=False)
+        drill.run_check(d, 5)
+        self.assertIn(("final", "task watchdog stop (#174)"), verdicts(d, drill.FAIL), d.out.getvalue())
 
 
 class LogScanTests(unittest.TestCase):
