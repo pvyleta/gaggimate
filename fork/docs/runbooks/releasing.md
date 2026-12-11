@@ -377,12 +377,13 @@ and `--yes`. It never creates, moves or pushes a release's tag; for a test build
 | Asset | From | Use |
 |---|---|---|
 | `display-headless-n16r8-firmware.bin` | `.pio/build/display-headless-n16r8/firmware.bin` | The module. Its update downloads exactly this name (`GM_OTA_DISPLAY_FIRMWARE`). The web UI and the controller's two slot builds are inside it. |
+| `display-headless-n16r8-factory.bin` | `fork/scripts/build/merge_module_image.py` over the env's `bootloader.bin` and `partitions.bin`, `docs/boot_app0.bin` and the image above | The module's first install over USB, from Gaggiuino or a blank module, written at `0x0`. The install guide's browser flasher writes it ([fork/site/](../../site/README.md)); `.github/workflows/fork-pages.yml` copies the latest release's file onto the site. Never downloaded by the module. |
 | `controller-stm32-blackpill-bootloader.bin` | `.pio/build/stm32-bootloader/firmware.bin` | The BlackPill's bootloader, for the ST-Link at `0x08000000`. Recovery only. |
 | `controller-stm32-blackpill-slot-a.bin` | `fork/scripts/build/gm_slot_header.py` over the slot A build the module image holds (`src/display/controllerimages/controller-a.bin`) | Slot A, header (sequence 1, confirmed) and image, for the ST-Link at `0x08004000`; erase sector 6 (`0x08040000`) as well, as `pio run -e controller-stm32-blackpill-a -t upload` does. Recovery only. |
 
 There is no controller image without the bootloader: the BlackPill runs the bootloader and its slots, and such an image,
-written at `0x08000000`, would remove them. There are no `filesystem.bin`, partition or ESP32 bootloader assets either:
-the module never downloads them, and its first install is over USB.
+written at `0x08000000`, would remove them. There is no `filesystem.bin` either: the firmware formats LittleFS
+when it cannot mount it. The factory image ends with the app, so it leaves LittleFS and the second app slot as they were.
 
 The release's text is `RELEASE_NOTES.md`, generated in the staging folder unless `--notes-file` gives one: the commit,
 what each file is for, a warning that the controller switches a mains heater with pointers to the mains rules, this

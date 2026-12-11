@@ -1,3 +1,12 @@
+> [!IMPORTANT]
+> **Gaggiuino owners, start here.** This fork runs GaggiMate on the Gaggiuino PCB v3 (its STM32F411 BlackPill, plus a
+> generic ESP32-S3 module on J1 in place of the screen) as a pure software swap: no wiring changes, one flash of each
+> board, then Wi-Fi updates of both. Its guide is the first installation guide for GaggiMate on Gaggiuino hardware:
+> **[Install guide: GaggiMate on Gaggiuino hardware](https://pvyleta.github.io/gaggimate/)** ·
+> [The fork's own files and docs](fork/README.md) · [Releases](https://github.com/pvyleta/gaggimate/releases)
+>
+> Everything below is the official GaggiMate README, from [jniebuhr/gaggimate](https://github.com/jniebuhr/gaggimate).
+
 <p align="center">
 <img src="docs/assets/logo.png" alt="Logo" width="250px" />
 <br />
