@@ -274,7 +274,7 @@ class WholeDrillTests(unittest.TestCase):
 
         def slow(dt):
             original(dt)
-            m.temp -= 1.45 * dt if m.heater == 100.0 else 0  # 0.05 C/s instead of 1.5
+            m.temp -= 1.45 * dt if m.heater > 50 else 0  # 0.05 C/s instead of 1.5 while it heats
 
         m._tick = slow
         d, out = run(m, [s for s in drill.STEPS if s.name == "heat"])
