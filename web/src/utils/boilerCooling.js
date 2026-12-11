@@ -5,7 +5,7 @@ export const COOLING_PROFILE_ID = 'boiler-cooling';
 export const COOLING_PRESSURE_BAR = 2;
 // Ends a run if the page is closed while it runs: about a litre at the steam wand's flow.
 export const COOLING_MAX_S = 120;
-export const DEFAULT_COOLING_TARGET_C = 50;
+export const DEFAULT_COOLING_TARGET_C = 48;
 export const MIN_COOLING_TARGET_C = 20;
 export const MAX_COOLING_TARGET_C = 90;
 // Far below any boiler that needs cooling, so the heater stays off.
