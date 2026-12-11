@@ -20,6 +20,7 @@ readings and check() for a verdict, and add it to STEPS. fork/docs/runbooks/mach
 """
 
 import argparse
+import contextlib
 import datetime
 import json
 import os
@@ -198,6 +199,16 @@ class Drill:
         self.print(self._paint(">>> " + text, "1;33") + ("\a" if self.tty else ""))
         if self.hands:
             self.hands(action)
+
+    @contextlib.contextmanager
+    def opened(self, action, text, close_action, close_text):
+        """Ask the owner to open something for the length of a `with` block. The close prompt comes when the block is
+        left, also on s, q or an error, so a knob is never left open without being told to close it."""
+        self.act(action, text)
+        try:
+            yield
+        finally:
+            self.act(close_action, close_text)
 
     def check(self, verdict_if_not, name, ok, detail=""):
         verdict = PASS if ok else verdict_if_not
@@ -406,21 +417,29 @@ def stop_shot(d, ask="Flip the BREW rocker OFF now."):
     d.record(INFO, "pressure after the shot", f"{pressure(d.status):.1f} bar {d.now() - stopped:.0f} s after the stop")
 
 
-def build_pressure(d):
-    """Wait for the blind-basket pressure; returns the clock when it was reached, or None."""
-    started, before = d.now(), pressure(d.status)
-    result = d.wait(f"pressure of {BLIND_PRESSURE_BAR:g} bar", lambda s: pressure(s) >= BLIND_PRESSURE_BAR, 40,
-                    unless=lambda s: not active(s))
-    peak = max([pressure(s) for s in d.window(started)] + [pressure(d.status)])
-    detail = f"{peak:.1f} bar after {d.now() - started:.0f} s (BENCH: about 8.5 bar within 25 s)"
-    if before >= BLIND_PRESSURE_BAR:
-        detail = f"already {before:.1f} bar at the start: the boiler held it from the last shot"
-    d.check(WARN, "pressure builds against the blind basket", result == "met", detail)
-    return d.now() if result == "met" else None
-
-
 def shot_ended(s):
     return not active(s)
+
+
+def build_pressure(d):
+    """Wait for the blind-basket pressure; returns the clock when it was reached, or None."""
+    if pressure(d.status) >= BLIND_PRESSURE_BAR:
+        # The boiler held the last shot's pressure. Opening the valve to the empty group lets it fall first; only a rise
+        # after that is the pump's.
+        held = pressure(d.status)
+        result = d.wait("the leftover pressure to fall as the group fills", lambda s: pressure(s) < BLIND_PRESSURE_BAR,
+                        5, unless=shot_ended)
+        if result != "met":
+            d.record(INFO, "pressure builds against the blind basket",
+                     f"not checked: {held:.1f} bar held from the last shot did not fall")
+            return d.now() if result == "timeout" else None
+    started = d.now()
+    result = d.wait(f"pressure of {BLIND_PRESSURE_BAR:g} bar", lambda s: pressure(s) >= BLIND_PRESSURE_BAR, 40,
+                    unless=shot_ended)
+    peak = max([pressure(s) for s in d.window(started)] + [pressure(d.status)])
+    d.check(WARN, "pressure builds against the blind basket", result == "met",
+            f"{peak:.1f} bar after {d.now() - started:.0f} s (BENCH: about 8.5 bar within 25 s)")
+    return d.now() if result == "met" else None
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -497,25 +516,25 @@ def step_bleed(d):
     held = d.window(d.now() - 3) or [d.status]
     plateau = sum(pressure(s) for s in held) / len(held)
     flow = sum(num(s, "flow") or 0 for s in held) / len(held)
-    d.act("knob_open", "Open the STEAM knob a quarter turn and keep it open; I will say when to close it. Hot water "
-                       "comes out of the wand.")
-    opened = d.now()
-    result = d.wait("the water to leave through the wand",
-                    lambda s: pressure(s) <= plateau - 1.0 or (num(s, "flow") or 0) >= flow + 0.5, 30,
-                    unless=shot_ended)
+    with d.opened("knob_open", "Open the STEAM knob a quarter turn and keep it open; I will say when to close it. "
+                  "Hot water comes out of the wand.", "knob_close", "Close the STEAM knob now."):
+        opened = d.now()
+        result = d.wait("the water to leave through the wand",
+                        lambda s: pressure(s) <= plateau - 1.0 or (num(s, "flow") or 0) >= flow + 0.5, 30,
+                        unless=shot_ended)
+        if result != "ended":
+            d.check(WARN, "the readings see the water leave (pressure falls or flow rises)", result == "met",
+                    f"before: {plateau:.1f} bar, {flow:.2f} ml/s")
+            d.pause(5, "keeping it open for 5 s", unless=shot_ended)
+            bleed = d.window(opened) or [d.status]
+            d.record(INFO, "with the knob open",
+                     f"{min(pressure(s) for s in bleed):.1f} to {max(pressure(s) for s in bleed):.1f} bar, flow up "
+                     f"to {max(num(s, 'flow') or 0 for s in bleed):.2f} ml/s, pump up to "
+                     f"{max(num(s, 'pump_power') or 0 for s in bleed):.0f} %")
     if result == "ended":
-        d.record(WARN, "the shot ended before the knob was open")
+        d.record(WARN, "the shot ended while the knob was open")
         stop_shot(d)
         return
-    d.check(WARN, "the readings see the water leave (pressure falls or flow rises)", result == "met",
-            f"before: {plateau:.1f} bar, {flow:.2f} ml/s")
-    d.pause(5, "keeping it open for 5 s", unless=shot_ended)
-    bleed = d.window(opened) or [d.status]
-    d.record(INFO, "with the knob open",
-             f"{min(pressure(s) for s in bleed):.1f} to {max(pressure(s) for s in bleed):.1f} bar, flow up to "
-             f"{max(num(s, 'flow') or 0 for s in bleed):.2f} ml/s, pump up to "
-             f"{max(num(s, 'pump_power') or 0 for s in bleed):.0f} %")
-    d.act("knob_close", "Close the STEAM knob now.")
     result = d.wait("the pressure to come back", lambda s: pressure(s) >= plateau - 0.7, 20, unless=shot_ended)
     if result != "ended":
         d.check(WARN, "the pressure comes back when the knob closes", result == "met",
@@ -546,7 +565,6 @@ def step_draw(d):
         d.note("Not in Steam: skipped.")
         return
     target = num(d.status, "target_temp") or 0
-    d.act("steam_open", "Wand over the drip tray: open the STEAM knob and keep it open; I will say when to close it.")
     peak = [temp(d.status)]
 
     def dropped(s):
@@ -554,9 +572,10 @@ def step_draw(d):
         peak[0] = max(peak[0], temp(s))
         return temp(s) <= peak[0] - STEAM_DRAW_DROP_C
 
-    opened = d.now()
-    result = d.wait(f"the boiler reading to drop {STEAM_DRAW_DROP_C:g} C", dropped, 60)
-    d.act("steam_close", "Close the STEAM knob now.")
+    with d.opened("steam_open", "Wand over the drip tray: open the STEAM knob and keep it open; I will say when to "
+                  "close it.", "steam_close", "Close the STEAM knob now."):
+        opened = d.now()
+        result = d.wait(f"the boiler reading to drop {STEAM_DRAW_DROP_C:g} C", dropped, 60)
     d.check(WARN, "the boiler reading sees the steam draw", result == "met",
             f"{peak[0]:.1f} to {temp(d.status):.1f} C after {d.now() - opened:.0f} s" if result == "met" else
             f"no {STEAM_DRAW_DROP_C:g} C drop in 60 s (from {peak[0]:.1f} C)")

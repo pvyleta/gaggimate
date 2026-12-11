@@ -29,6 +29,9 @@ class FakeClassic:
         self.portafilter = None  # None or "blind"
         self.knob = False
         self.steam_valve = False
+        self.residual = None  # pressure the boiler holds when a shot starts, from the last one
+        self.fill_pressure = 5.0  # what it falls to while the valve fills the empty group
+        self.fill_until = 0.0
         self.coast_until = 0.0  # the boiler still rises this long after the knob opens, as on the machine
         self.error = 0
         self.ticks = 0
@@ -56,6 +59,9 @@ class FakeClassic:
             elif not self.active:
                 self.active = True
                 self.shot_started = self.t
+                if self.residual is not None:
+                    self.pressure = self.residual
+                    self.fill_until = self.t + 1.0
                 self.current = []
         elif action == "brew_off" and self.active:
             self._end_shot()
@@ -108,6 +114,8 @@ class FakeClassic:
             if self.knob:
                 self.pressure += (4.0 - self.pressure) * min(1.0, 2 * dt)
                 self.flow = 2.5
+            elif self.portafilter == "blind" and self.t < self.fill_until:
+                self.pressure = self.fill_pressure
             elif self.portafilter == "blind":
                 self.pressure = min(self.pressure + 0.6 * dt, 9.0)
                 self.flow = 0.2
@@ -281,6 +289,59 @@ class WholeDrillTests(unittest.TestCase):
         after = out[out.index("== steam:"):]
         self.assertNotIn("Flip the BREW rocker ON", after, out)
         self.assertEqual(m.mode, "brew")
+
+    def press_after(self, m, action, key):
+        """Press `key` half a second after the drill asks for `action`."""
+        original = m.hands
+
+        def hands(a):
+            if a == action:
+                m.keys.append((m.t + 0.5, key))
+            return original(a)
+
+        m.hands = hands
+
+    def test_skip_during_the_draw_still_says_close(self):
+        m = FakeClassic(mode="steam", temp=150)
+        m.coast_until = 30.0
+        self.press_after(m, "steam_open", "s")
+        d, out = run(m, [s for s in drill.STEPS if s.name in ("draw", "steam-off")])
+        self.assertIn(("draw", "skipped by the owner"), verdicts(d, drill.INFO), out)
+        self.assertLess(out.index("Close the STEAM knob now."), out.index("skipped by the owner"), out)
+        self.assertFalse(m.steam_valve)
+
+    def test_quit_with_the_knob_open_in_a_shot_still_says_close(self):
+        m = FakeClassic(mode="brew", temp=93)
+        m.portafilter = "blind"
+        self.press_after(m, "knob_open", "q")
+        d, out = run(m, [s for s in drill.STEPS if s.name == "bleed"])
+        self.assertIn("Close the STEAM knob now.", out)
+        self.assertFalse(m.knob)
+
+    def test_pressure_left_from_the_last_shot_must_fall_and_build_again(self):
+        m = FakeClassic(mode="brew", temp=93)
+        m.portafilter = "blind"
+        m.residual = 11.5
+        d, out = run(m, [s for s in drill.STEPS if s.name == "bleed"])
+        self.assertIn(("bleed", "pressure builds against the blind basket"), verdicts(d, drill.PASS), out)
+        self.assertNotIn("after 0 s", out)
+
+    def test_pressure_that_never_falls_is_not_a_pass(self):
+        m = FakeClassic(mode="brew", temp=93)
+        m.portafilter = "blind"
+        m.residual = m.fill_pressure = 11.5
+        m.fill_until = 1e9
+        original = m.hands
+
+        def hands(a):
+            result = original(a)
+            m.fill_until = 1e9
+            return result
+
+        m.hands = hands
+        d, out = run(m, [s for s in drill.STEPS if s.name == "bleed"])
+        self.assertIn(("bleed", "pressure builds against the blind basket"), verdicts(d, drill.INFO), out)
+        self.assertNotIn(("bleed", "pressure builds against the blind basket"), verdicts(d, drill.PASS), out)
 
     def test_a_fault_line_logged_during_the_drill_is_found(self):
         m = FakeClassic(mode="brew", temp=93)
