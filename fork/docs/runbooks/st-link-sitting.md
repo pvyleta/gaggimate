@@ -371,12 +371,13 @@ build's own slot build, through bootloader v3. Before each install the agent run
 
    ```
    [...][I][module] module image: <F> runs on trial: kept once healthy after 60 s, back to slot app<n> if not healthy by 180 s
-   [...][I][module] module image: not kept yet after 60 s: a bench build that never passes
-   [...][I][module] module image: a bench build that never passes after 180 s: rolling back to slot app<n>
+   [...][I][module] module image: not kept yet after <60 or 61> s: a bench build that never passes[; an update runs]
+   [...][I][module] module image: a bench build that never passes after <180 or 181> s: rolling back to slot app<n>
    ```
 
-   The last line may be missing, since the module restarts 100 ms after it. If the controller update over J1 still runs
-   at 180 s, the rollback waits for it to end, at most until 300 s. Then H starts:
+   The first of these ends with `; an update runs` while F's controller update over J1 still runs. The last line may be
+   missing, since the module restarts 100 ms after it. If that update still runs at 180 s, the rollback waits for it to
+   end, at most until 300 s, and the line gives that time instead. Then H starts:
 
    ```
    [...][I][module] module image: slot app<m> holds <F>, rolled back: its check failed (a bench build that never passes)
