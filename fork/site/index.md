@@ -27,7 +27,7 @@ What does not work, or is untested:
 
 | | |
 |---|---|
-| The GaggiMate phone app | Basic functions work; the fork's additions (such as the kitchen-scale calibration) are only in the web UI |
+| The GaggiMate phone app from the store | Basic functions work, but it does not show the fork's additions (such as the kitchen-scale calibration). For Android, the fork's own app, `gaggimate-gaggifree.apk` on the [releases page](https://github.com/pvyleta/gaggimate/releases), has them and installs beside the store app |
 | SD card | Not used: profiles and shots are kept in the module's own flash |
 | A load-cell scale on J8 | Not supported |
 | Bluetooth scales | Untested |
