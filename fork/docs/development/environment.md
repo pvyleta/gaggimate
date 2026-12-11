@@ -298,6 +298,7 @@ token, and the upstream workflows that ask for `pull-requests: write` are disabl
 | OTA test bench | `ota-testbench.yml` | active | Upstream's OTA download tests and load test. |
 | Build, Build Nightly | `build.yml`, `build-nightly.yml` | disabled manually | Upstream's: they publish releases and need upstream's signing and update-server secrets. |
 | Deploy PR Preview | `pr-flash.yml` | disabled manually | Upstream's: it deploys previews with `contents: write` and `pull-requests: write`. |
+| Fork APK | `fork-apk.yml` | active (2026-12-11) | The fork's phone app (#325, releasing.md section 10): builds the `fork` Android build type when a release is published and attaches the APK; `contents: write` only in its publish job. JDK 21 (Temurin), the runner's Android SDK, Node from `.nvmrc`. |
 
 Upstream's workflows are disabled in the settings, not in the files. Keep them off: a new upstream workflow arrives
 enabled with an upstream merge, so check after one. `fork/scripts/release/release_fork.sh` refuses to run while any
@@ -309,6 +310,7 @@ workflow that publishes releases is active on the fork.
 |---|---|---|---|
 | `CLAUDE_CODE_OAUTH_TOKEN` | 2026-12-08 | the Claude review and the Claude GitHub Action | `claude setup-token` (4.5) |
 | `SONAR_TOKEN` | 2026-12-08 | the `sonar` job | SonarQube Cloud (4.5) |
+| `GAGGIFREE_KEYSTORE_BASE64`, `GAGGIFREE_KEYSTORE_PASSWORD`, `GAGGIFREE_KEY_ALIAS`, `GAGGIFREE_KEY_PASSWORD` | not set yet (2026-12-11) | `fork-apk.yml`: the APK's signing key | `keytool`, releasing.md section 10.2 |
 
 **Labels and the project board.** Work is tracked in GitHub Issues with labels and one
 [project board](https://github.com/users/pvyleta/projects/1)
