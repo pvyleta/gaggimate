@@ -563,4 +563,5 @@ Open the release on the phone, download `gaggimate-gaggifree.apk`, and allow the
 asks. It is a second app next to the store one. Then add the machine in the app by its address, as in the store app. iOS
 is not supported: installing outside the App Store needs a paid Apple developer account.
 
-Status: BUILT and checked by CI only (UNVERIFIED on a phone) until the owner has installed the first one.
+Status: the unsigned build passed in CI on 2026-12-11 (application id and name checked with `aapt2`). The signed APK, its
+release attachment and the app on a phone are UNVERIFIED until the owner has set the secrets and installed the first one.
