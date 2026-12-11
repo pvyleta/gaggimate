@@ -54,8 +54,12 @@ machine's error code; the controller's log for a fail-safe stop report, a task-w
 graph for a drop to 0 bar. The module keeps only the newest 32 KB of the controller's log
 ([remote-log.md](../architecture/remote-log.md)), and the controller's 10 s reports fill that in well under a day, so a
 line from earlier in days of use is gone: `--check` reads the whole ring and says which span it covered (the controller's
-own ms stamps). Run it soon after anything odd. The error code, a stop report (it repeats at every boot until read) and
-the shot files last.
+own ms stamps). Run it soon after anything odd. A fail-safe stop report does not last either: the controller marks it
+seen once the module has taken it into the ring at that boot, and clears it at the next boot
+([faults-and-watchdog.md](../architecture/faults-and-watchdog.md) section 5.3), so after that it lives only in the ring.
+A PASS of `--check` covers only the span it names; what lasts is a latched error code and the shot files. For days of
+use, keep `fork/scripts/bench/remote_log.py` writing the log to a file on the PC; it misses what comes while the PC
+sleeps.
 
 The drill deletes its own blind shots from the shot history at the end (`--keep-shots` keeps them). If it could not
 read the shot list at the start, it cannot tell its shots from yours and deletes none.
