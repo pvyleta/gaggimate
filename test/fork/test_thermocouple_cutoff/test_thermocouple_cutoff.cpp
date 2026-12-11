@@ -77,6 +77,28 @@ void test_the_limits_are_ten_errors_in_twenty_reads_and_170_C() {
     TEST_ASSERT_EQUAL_FLOAT(170.0f, static_cast<float>(MAX_SAFE_TEMP));
 }
 
+void test_a_fresh_sensor_reads_as_an_error_until_its_first_valid_read() {
+    // Hard rule 1's hold: Heater::loop() keeps the heater off while isErrorState() is true, and a fresh sensor is in that
+    // state because its temperature starts at 0 (isErrorState() treats 0 C or below as an error), not because of the count.
+    Max31855Thermocouple sensor = makeSensor();
+    TEST_ASSERT_TRUE(sensor.isErrorState());
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, sensor.read());
+
+    // Failed reads leave the temperature at 0; three are well under the ten that trip the cut-off.
+    failedReads(sensor, 3);
+    TEST_ASSERT_EQUAL_INT(0, trips);
+    TEST_ASSERT_TRUE(sensor.isErrorState());
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, sensor.read());
+    TEST_ASSERT_EQUAL_INT(0, static_cast<int>(reported.size()));
+
+    // The first valid sample seeds the filter (ThermocoupleFilter.h), so the reading is the sample itself, and three errors
+    // in the window are below the limit.
+    goodReads(sensor, 1);
+    TEST_ASSERT_EQUAL_INT(0, trips);
+    TEST_ASSERT_FALSE(sensor.isErrorState());
+    TEST_ASSERT_EQUAL_FLOAT(BOILER, sensor.read());
+}
+
 void test_nine_failed_reads_in_twenty_do_not_trip() {
     Max31855Thermocouple sensor = makeSensor();
     goodReads(sensor, 1);
@@ -193,6 +215,7 @@ void test_after_an_over_temperature_trip_read_keeps_the_high_value() {
 int main(int, char **) {
     UNITY_BEGIN();
     RUN_TEST(test_the_limits_are_ten_errors_in_twenty_reads_and_170_C);
+    RUN_TEST(test_a_fresh_sensor_reads_as_an_error_until_its_first_valid_read);
     RUN_TEST(test_nine_failed_reads_in_twenty_do_not_trip);
     RUN_TEST(test_the_tenth_failed_read_trips_on_the_next_pass);
     RUN_TEST(test_a_valid_read_of_zero_or_below_counts_as_failed);

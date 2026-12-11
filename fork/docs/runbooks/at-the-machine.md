@@ -103,8 +103,8 @@ python -m platformio run -e stm32-bootloader -t upload
 python -m platformio run -e controller-stm32-blackpill-a -t upload
 ```
 
-- The first command writes the bootloader to sector 0 only. Until the second one runs, the bootloader finds no valid slot
-  and waits with the outputs off.
+- The first command writes the bootloader to sector 0 only. It then starts whatever valid slot the board already holds;
+  on a board with none it waits with the outputs off until the second command.
 - The second writes slot A (sequence 1) and erases the first sector of slot B, so it also drops the fallback build.
 - `python -m platformio run -e controller-stm32-blackpill -t upload` writes the controller without the bootloader at
   `0x08000000`, which removes the bootloader. It is the way back, not the daily path.

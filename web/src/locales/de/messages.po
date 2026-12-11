@@ -212,6 +212,10 @@ msgstr "Ein gegebenes Alpha wirkt bei 80 SPS zeitlich schneller, weil es öfter 
 msgid "A pressure that was not measured keeps its coefficient."
 msgstr "Ein nicht gemessener Druck behält seinen Koeffizienten."
 
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "A process started on the machine at the same moment, so this run did not start. That process was left running."
+msgstr "Auf der Maschine ist im selben Moment ein anderer Vorgang gestartet, daher ist dieser Lauf nicht gestartet. Dieser Vorgang läuft weiter."
+
 #: src/pages/Settings/tabs/GeneralTab.jsx
 msgid "Access Point Password"
 msgstr "Access-Point-Passwort"
@@ -399,6 +403,14 @@ msgstr "Animationsframes werden in dieser Umgebung nicht unterstützt."
 #: src/pages/ShotAnalyzer/components/shotChart/controls/compareControls.jsx
 msgid "Annotations"
 msgstr "Anmerkungen"
+
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "Another process is running on the machine. Start again when it has ended."
+msgstr "Auf der Maschine läuft ein anderer Vorgang. Starte erneut, wenn er beendet ist."
+
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "Another process was running on the machine, so this run left it running and did not put the machine in Standby."
+msgstr "Auf der Maschine lief ein anderer Vorgang, daher hat dieser Lauf ihn weiterlaufen lassen und die Maschine nicht in den Standby versetzt."
 
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "Another update is under way."
@@ -1150,6 +1162,10 @@ msgstr "In Pro umwandeln"
 #: src/pages/Settings/tabs/CalibrationTab.jsx
 msgid "Cool the boiler"
 msgstr "Boiler abkühlen"
+
+#: src/components/BoilerCooling.jsx
+msgid "Cooled to {target} °C."
+msgstr "Auf {target} °C abgekühlt."
 
 #: src/components/BoilerCooling.jsx
 msgid "Cooled to {target} °C. The machine is in Standby."
@@ -3394,8 +3410,8 @@ msgstr "Keine"
 msgid "Not connected"
 msgstr "Nicht verbunden"
 
-#: src/components/PumpFlowCalibration/Footer.jsx
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+#: src/components/PumpFlowCalibration/manual/runShot.js
 msgid "Not connected to the machine"
 msgstr "Nicht mit der Maschine verbunden"
 
@@ -4573,6 +4589,10 @@ msgstr "Regeln werden mit <0>;</0> getrennt. Visuelle Filter und DSL werden mit 
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Run again"
 msgstr "Erneut ausführen"
+
+#: src/components/PumpFlowCalibration/manual/useManualCalibration.js
+msgid "Run not recorded: water from the other process may be in the jug. Repeat the run when that process has ended."
+msgstr "Lauf nicht aufgezeichnet: Im Krug kann Wasser aus dem anderen Vorgang sein. Wiederhole den Lauf, wenn dieser Vorgang beendet ist."
 
 #: src/components/PumpFlowCalibration/manual/useManualCalibration.js
 msgid "Run recorded: the pump model estimates {pumped} ml."

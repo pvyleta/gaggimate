@@ -200,8 +200,6 @@ not try the home network again until the next start or until its Wi-Fi settings 
 - The module restarted three times by itself after the first start on mains of `v1.10.0-gaggifree1`, cause unknown
   (L-180, [#149](https://github.com/pvyleta/gaggimate/issues/149)). At each start it now notes its reset reason, and a
   core dump if there is one, in the log it serves at `/api/controller/log` (`ControllerLog.cpp`, `ModuleResetReport.h`).
-- The rollback of a module image that does not come up healthy has not been seen on the machine
-  ([#148](https://github.com/pvyleta/gaggimate/issues/148)).
 - After falling back to its access point the module never tries the home Wi-Fi again
   ([#217](https://github.com/pvyleta/gaggimate/issues/217)).
 - The SD card is shelved ([#113](https://github.com/pvyleta/gaggimate/issues/113)).

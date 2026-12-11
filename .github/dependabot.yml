@@ -28,9 +28,11 @@ updates:
       minor-and-patch:
         update-types: [minor, patch]
 
-  # Scans .github/workflows; add the .github/actions/* dirs here if a composite action starts using other actions.
+  # The workflows (from /) and the composite actions, which use other actions too.
   - package-ecosystem: github-actions
-    directory: /
+    directories:
+      - /
+      - /.github/actions/*
     schedule:
       interval: monthly
     commit-message:

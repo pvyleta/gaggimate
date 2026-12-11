@@ -7,7 +7,7 @@
 #include <freertos/task.h>
 #ifdef GM_PLATFORM_STM32
 // STM32 port: the first valid sample seeds the filter. Included here, not in the .cpp, so that no line of the .cpp moves before
-// its ESP_LOGE calls, which embed __LINE__: the ESP32 controller binary stays byte-identical.
+// its ESP_LOGE calls, which embed __LINE__: the stock controller image stays identical to the pull request's base (CI checks).
 #include <ThermocoupleFilter.h>
 #endif
 

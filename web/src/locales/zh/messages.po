@@ -212,6 +212,10 @@ msgstr "在 80 SPS 下，相同的 alpha 值在时间上响应更快，因为它
 msgid "A pressure that was not measured keeps its coefficient."
 msgstr "未测量的压力保留其原系数。"
 
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "A process started on the machine at the same moment, so this run did not start. That process was left running."
+msgstr "机器上在同一时刻启动了另一个过程，因此本次测试未启动。该过程仍在继续。"
+
 #: src/pages/Settings/tabs/GeneralTab.jsx
 msgid "Access Point Password"
 msgstr "热点密码"
@@ -399,6 +403,14 @@ msgstr "此环境不支持动画帧。"
 #: src/pages/ShotAnalyzer/components/shotChart/controls/compareControls.jsx
 msgid "Annotations"
 msgstr "注释"
+
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "Another process is running on the machine. Start again when it has ended."
+msgstr "机器上正在运行另一个过程。请在它结束后再开始。"
+
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "Another process was running on the machine, so this run left it running and did not put the machine in Standby."
+msgstr "机器上正在运行另一个过程，因此本次测试让它继续运行，没有将机器切换到待机状态。"
 
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "Another update is under way."
@@ -1150,6 +1162,10 @@ msgstr "转换为 Pro"
 #: src/pages/Settings/tabs/CalibrationTab.jsx
 msgid "Cool the boiler"
 msgstr "冷却锅炉"
+
+#: src/components/BoilerCooling.jsx
+msgid "Cooled to {target} °C."
+msgstr "已冷却到 {target} °C。"
 
 #: src/components/BoilerCooling.jsx
 msgid "Cooled to {target} °C. The machine is in Standby."
@@ -3394,8 +3410,8 @@ msgstr "无"
 msgid "Not connected"
 msgstr "未连接"
 
-#: src/components/PumpFlowCalibration/Footer.jsx
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+#: src/components/PumpFlowCalibration/manual/runShot.js
 msgid "Not connected to the machine"
 msgstr "未连接到咖啡机"
 
@@ -4573,6 +4589,10 @@ msgstr "规则之间用 <0>;</0> 分隔。可视化筛选与 DSL 以 AND 组合�
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Run again"
 msgstr "再次运行"
+
+#: src/components/PumpFlowCalibration/manual/useManualCalibration.js
+msgid "Run not recorded: water from the other process may be in the jug. Repeat the run when that process has ended."
+msgstr "未记录：量杯中可能有另一个过程的水。请在该过程结束后重做本次测试。"
 
 #: src/components/PumpFlowCalibration/manual/useManualCalibration.js
 msgid "Run recorded: the pump model estimates {pumped} ml."

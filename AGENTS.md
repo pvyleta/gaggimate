@@ -52,11 +52,11 @@ describes upstream's part and is accurate.
    (`fork/scripts/release/release_fork.sh --test --build`) and install a test build or a release on the module over
    Wi-Fi (`python fork/scripts/bench/gm.py update <tag>`, which also replaces the BlackPill's controller); say that you
    did, and what both boards run now. Before an install, run
-   `python fork/scripts/dev/install_needs_owner.py <running tag> <new tag>` (`gm.py update` alone shows the running
-   tag): exit 1 or 2 means the build changes what switches the heater, pump or valve, or that it cannot tell, and the
-   install waits for the owner's yes ([ADR 23](fork/docs/adr/0023-what-an-agent-may-install-without.md)). A build that
-   changes a safety path also needs the set-up of the mains rules first. Releases (`-gaggifree<N>`), other tags, moving
-   or deleting tags and releases, and flashing over USB or the ST-Link happen only when the owner asks.
+   `python fork/scripts/dev/install_needs_owner.py <module> <controller> <new tag>` (the two versions `gm.py update`
+   alone prints): exit 1 or 2 means the build changes what switches the heater, pump or valve, or that it cannot tell,
+   and the install waits for the owner's yes ([ADR 23](fork/docs/adr/0023-what-an-agent-may-install-without.md)). A
+   build that changes a safety path also needs the set-up of the mains rules first. Releases (`-gaggifree<N>`), other
+   tags, moving or deleting tags and releases, and flashing over USB or the ST-Link happen only when the owner asks.
 6. **Stay in scope.** Do one issue per session. Record other work you find as a new issue; do not do it, and do not let
    new ideas grow inside the existing docs.
 7. **Say what you actually checked.** "Built", "host-tested" or "sim-tested" is not "verified on the machine". Never

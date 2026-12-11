@@ -290,9 +290,10 @@ runs the core's `SystemInit()` and then the fail-safe's `driveOutputsOff()` (`fo
 before `.data`, `.bss`, the constructors and the clocks. So `controller-stm32-blackpill` flashed alone leaves the pins
 floating for microseconds too, not until `setup()`. `setup()` drives them off a third time.
 
-The board's pull-downs hold heater, SSR2 and pump off while the pins float, and the valve only on a BlackPill without an
-LED on PC13. With a red, yellow or green LED there, the floating valve pin can reach the valve stage's threshold, and
-any BlackPill may have one, so the firmware is built for that case ([ADR 36](../adr/0036-blackpills-are-assumed-the-less-favourable-variant.md); the numbers in
+The board's pull-downs hold the heater, SSR2 and the valve off while the pins float, the valve only on a BlackPill
+without an LED on PC13; the pump's PA1 has none, but a floating input cannot light the optotriac. With a red, yellow or
+green LED there, the floating valve pin can reach the valve stage's threshold, and any BlackPill may have one, so the
+firmware is built for that case ([ADR 36](../adr/0036-blackpills-are-assumed-the-less-favourable-variant.md); the numbers in
 [the board](../hardware/gaggiuino-v3-board.md) section 4.3; H-04 in the
 [hazard log](../safety/hazard-log.md#h-04-loads-switch-on-at-power-up-or-reset-before-the-firmware-runs)). What is left is
 the time the chip spends in reset or in the ROM bootloader, which only cable flashing, done unplugged, makes long.
@@ -338,7 +339,7 @@ of the heat. A host test compiles the unchanged `.cpp` with `GM_PLATFORM_STM32` 
   only the count and a reading of 0 C or below. The heater's stop therefore rests on the callback and its latch alone.
 
 Deliberate mutations of the limits, of the window's eviction and of the 0 C test each fail the suite. The BlackPill
-sim's `safety.robot` tests the same stop end to end (an open thermocouple, a boiler past 170 C). Not proven: the
+sim's `runaway.robot` tests the same stop end to end (an open thermocouple, a boiler past 170 C). Not proven: the
 MAX31855's own fault bits on this board, and the stop on mains.
 
 ### 4.5 The other protective stops

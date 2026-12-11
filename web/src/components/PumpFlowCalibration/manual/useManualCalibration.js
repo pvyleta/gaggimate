@@ -6,14 +6,15 @@ import {
   SHORT_HOLD_S,
   computeFactor,
   measureRun,
-  newCoefficients,
   parseCoefficients,
   parseGrams,
   runProfile,
   setupProfile,
+  summaryCoefficients,
+  withRunEntry,
 } from '../../../utils/manualPumpCalibration.js';
 import { postCoefficients } from '../api.js';
-import { startCalibrationShot } from './runShot.js';
+import { leftToOtherText, startCalibrationShot } from './runShot.js';
 import { t } from '@lingui/core/macro';
 
 export const STEP = Object.freeze({
@@ -88,7 +89,7 @@ export function useManualCalibration({ currentCoeffs, onApplied }) {
   const [error, setError] = useState(null);
   const [logs, setLogs] = useState([]);
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState(null); // { from, to } once saved
 
   const runRef = useRef(null);
   // Bumped by begin and reset: a run started before then still ends on the machine, but its outcome and progress lines are
@@ -129,7 +130,7 @@ export function useManualCalibration({ currentCoeffs, onApplied }) {
       setResults({});
       setError(null);
       setLogs([]);
-      setSaved(false);
+      setSaved(null);
       setStep(STEP.SETUP);
     },
     [currentCoeffs],
@@ -142,7 +143,7 @@ export function useManualCalibration({ currentCoeffs, onApplied }) {
     setIndex(0);
     setError(null);
     setLogs([]);
-    setSaved(false);
+    setSaved(null);
     setStep(STEP.INTRO);
   }, []);
 
@@ -155,7 +156,9 @@ export function useManualCalibration({ currentCoeffs, onApplied }) {
     setError(null);
     setRunning(true);
     if (record) {
-      setRuns(prev => ({ ...prev, [p]: { ...prev[p], [kind]: null } }));
+      // The weight typed for an earlier run of this kind belongs to that run, not to the one starting.
+      setRuns(prev => withRunEntry(prev, p, kind, null));
+      setGramsState(prev => withRunEntry(prev, p, kind, ''));
       const holdSeconds = HOLD_SECONDS[kind];
       pushLog(t`${p} bar: starting the ${holdSeconds} s run...`);
     } else {
@@ -172,16 +175,24 @@ export function useManualCalibration({ currentCoeffs, onApplied }) {
     const handle = startCalibrationShot(apiService, { profile, record, log });
     runRef.current = handle;
     try {
-      const { stopped, shot } = await handle.done;
+      const { stopped, shot, leftToOther } = await handle.done;
+      if (leftToOther) log(leftToOtherText(), 'warn');
       if (!current()) return;
       if (!record) {
+        // The valve position is what the set-up leaves behind, and another process does not move it.
         setSetupDone(prev => ({ ...prev, [p]: true }));
         pushLog(t`Set-up run ended.`, 'ok');
+      } else if (leftToOther) {
+        // That process may have pumped water into the jug: the weight would not be this run's.
+        pushLog(
+          t`Run not recorded: water from the other process may be in the jug. Repeat the run when that process has ended.`,
+          'warn',
+        );
       } else if (stopped) {
         pushLog(t`Run stopped; repeat it to get a weight.`, 'warn');
       } else {
         const measured = measureRun(shot.samples, p, HOLD_SECONDS[kind]);
-        setRuns(prev => ({ ...prev, [p]: { ...prev[p], [kind]: measured } }));
+        setRuns(prev => withRunEntry(prev, p, kind, measured));
         const pumped = measured.pumped.toFixed(1);
         pushLog(t`Run recorded: the pump model estimates ${pumped} ml.`, 'ok');
       }
@@ -200,7 +211,7 @@ export function useManualCalibration({ currentCoeffs, onApplied }) {
 
   const setGrams = useCallback(
     (kind, text) => {
-      setGramsState(prev => ({ ...prev, [pressure]: { ...prev[pressure], [kind]: text } }));
+      setGramsState(prev => withRunEntry(prev, pressure, kind, text));
     },
     [pressure],
   );
@@ -244,20 +255,15 @@ export function useManualCalibration({ currentCoeffs, onApplied }) {
       .filter(([, r]) => r)
       .map(([p, r]) => [p, r.factor]),
   );
-  let newCoeffs = null;
-  try {
-    if (Object.keys(factors).length) newCoeffs = newCoefficients(currentCoeffs, factors);
-  } catch {
-    newCoeffs = null;
-  }
+  const { from: fromCoeffs, to: newCoeffs } = summaryCoefficients(currentCoeffs, factors, saved);
 
   const apply = useCallback(async () => {
-    if (!newCoeffs) return;
+    if (!newCoeffs || saved) return;
     setSaving(true);
     try {
       updateSettingsCache(await postCoefficients(newCoeffs));
       pushLog(t`Coefficients saved to machine: ${newCoeffs}`, 'ok');
-      setSaved(true);
+      setSaved({ from: currentCoeffs, to: newCoeffs });
       onApplied?.(newCoeffs);
     } catch (err) {
       const message = err.message;
@@ -265,7 +271,7 @@ export function useManualCalibration({ currentCoeffs, onApplied }) {
     } finally {
       setSaving(false);
     }
-  }, [newCoeffs, onApplied, pushLog]);
+  }, [currentCoeffs, newCoeffs, onApplied, pushLog, saved]);
 
   return {
     step,
@@ -278,11 +284,12 @@ export function useManualCalibration({ currentCoeffs, onApplied }) {
     grams: grams[pressure] || {},
     result: results[pressure],
     results,
+    fromCoeffs,
     newCoeffs,
     error,
     logs,
     saving,
-    saved,
+    saved: !!saved,
     begin,
     reset,
     start: run,

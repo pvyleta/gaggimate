@@ -212,6 +212,10 @@ msgstr "同じ alpha 値でも 80 SPS ではより頻繁に適用されるため
 msgid "A pressure that was not measured keeps its coefficient."
 msgstr "測定しなかった圧力の係数はそのままです。"
 
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "A process started on the machine at the same moment, so this run did not start. That process was left running."
+msgstr "同じ瞬間にマシンで別のプロセスが開始されたため、この計測は開始されませんでした。そのプロセスはそのまま動作しています。"
+
 #: src/pages/Settings/tabs/GeneralTab.jsx
 msgid "Access Point Password"
 msgstr "アクセスポイントのパスワード"
@@ -399,6 +403,14 @@ msgstr "この環境ではアニメーションフレームはサポートされ
 #: src/pages/ShotAnalyzer/components/shotChart/controls/compareControls.jsx
 msgid "Annotations"
 msgstr "注釈"
+
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "Another process is running on the machine. Start again when it has ended."
+msgstr "マシンで別のプロセスが実行中です。終了してから再度開始してください。"
+
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "Another process was running on the machine, so this run left it running and did not put the machine in Standby."
+msgstr "マシンで別のプロセスが実行中だったため、この計測はそのプロセスを止めず、マシンをスタンバイにしませんでした。"
 
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "Another update is under way."
@@ -1150,6 +1162,10 @@ msgstr "Pro に変換"
 #: src/pages/Settings/tabs/CalibrationTab.jsx
 msgid "Cool the boiler"
 msgstr "ボイラーを冷却"
+
+#: src/components/BoilerCooling.jsx
+msgid "Cooled to {target} °C."
+msgstr "{target} °C まで冷却しました。"
 
 #: src/components/BoilerCooling.jsx
 msgid "Cooled to {target} °C. The machine is in Standby."
@@ -3394,8 +3410,8 @@ msgstr "なし"
 msgid "Not connected"
 msgstr "未接続"
 
-#: src/components/PumpFlowCalibration/Footer.jsx
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+#: src/components/PumpFlowCalibration/manual/runShot.js
 msgid "Not connected to the machine"
 msgstr "マシンに接続されていません"
 
@@ -4573,6 +4589,10 @@ msgstr "ルールは <0>;</0> で区切ります。ビジュアルフィルタ�
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Run again"
 msgstr "もう一度実行"
+
+#: src/components/PumpFlowCalibration/manual/useManualCalibration.js
+msgid "Run not recorded: water from the other process may be in the jug. Repeat the run when that process has ended."
+msgstr "記録しませんでした: ジャグに別のプロセスの水が入っている可能性があります。そのプロセスが終了してから計測をやり直してください。"
 
 #: src/components/PumpFlowCalibration/manual/useManualCalibration.js
 msgid "Run recorded: the pump model estimates {pumped} ml."

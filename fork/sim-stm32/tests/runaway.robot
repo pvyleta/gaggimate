@@ -44,6 +44,35 @@ A Thermocouple Reading Open Circuit Trips The Runaway Stop
     Execute Command    gpioPortA.max31855 Fault 0
     The Runaway Stop Holds
 
+A Thermocouple Fault From Boot Never Lets The Heater On
+    [Documentation]    The thermocouple reads open circuit from power-on, so the controller never has a valid reading.
+    ...    Max31855Thermocouple starts at 0 C, which counts as an error state, and Heater::loop() keeps the heater off
+    ...    while it lasts (AGENTS.md hard rule 1: the heater held off until the sensor's first valid read). The stand-in
+    ...    asks for 93 C as soon as the controller takes commands; the heater never comes on, and the 10th failed read
+    ...    trips the thermal-runaway stop, which the module is told (error 4).
+    Set Up The Plant
+    Execute Command    gpioPortA.max31855 Fault 1
+    Execute Command    module_start ${SETPOINT}
+    # keep=true throughout, so that the check at the end sees every line since the start.
+    Wait For Log Entry    Initialization done    timeout=15    keep=true    pauseEmulation=true
+    # The gains the stand-in sent at link up came before the controller registered its handlers and were dropped, and
+    # a heater without gains stays off whatever the sensor says. So send the ping, the gains and the setpoint again
+    # here, where the controller takes them: from this line on only the sensor's error state keeps the heater off.
+    Execute Command    module_pings 1
+    ${sent}=    Wait For Log Entry    j1 module: pings and commands resume    timeout=1    keep=true
+    ${failure}=    Wait For Log Entry    Thermocouple failure! Error Count: 10,    timeout=5    keep=true
+    ${trip}=    Wait For Log Entry    Thermal runaway detected!    timeout=1    keep=true
+    Wait For Log Entry    j1 module: controller error 4 (thermal runaway)    timeout=3    keep=true
+    Should Contain    ${failure}    Temperature: 0.00
+    # The monitor task starts before the pump's one-second zero-cross count in setup(), and trips 2.5 s after its first
+    # read, so about 1.4 s after "Initialization done": the gains and the setpoint reached the controller well before
+    # the stop latched, and what kept the heater off in between was the error state, not the stop.
+    ${t_sent}=    Time Of    ${sent}
+    ${t_trip}=    Time Of    ${trip}
+    Should Be True    ${t_trip} - ${t_sent} > 0.5
+    ...    the stop came at ${t_trip} s, only just after the gains and the setpoint were sent at ${t_sent} s
+    Should Not Be In Log    plant: heater on    timeout=5
+
 A Boiler Past 170 C Trips The Runaway Stop
     [Documentation]    The heater's solid-state relay welds shut: the boiler heats at full power whatever the controller
     ...    drives (the plant's HeaterStuckOn). To save time it starts at 160 C, so the controller keeps its own heater

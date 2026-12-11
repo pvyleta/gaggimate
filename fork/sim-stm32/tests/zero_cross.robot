@@ -19,6 +19,7 @@ Resource            ${CURDIR}/common.resource
 ${GPIOA_ODR}                0x40020014
 ${TRIP_LINE}                No zero-cross edge for
 ${GATE_OFF}                 == gm_pump_gate_off
+${SETPOINT}                 93
 
 
 *** Test Cases ***
@@ -41,11 +42,24 @@ The Pump Runs On 50 Hz Mains Without A Trip
 
 The Gate Goes Low Within 27 ms When The Zero-Cross Stops
     [Documentation]    The gap of finding 3: the pump runs and the edges stop. The tick must drive PA1 low 26 or 27 ms after
-    ...    the last edge, which came at most 10 ms before the plant's mains went off; the controller logs the fault, stops,
-    ...    and reports error 64. Edges that come back, and the stand-in still asking for the pump, must not raise the gate.
-    Start With The Module
+    ...    the last edge, which came at most 10 ms before the plant's mains went off; the controller logs the fault,
+    ...    turns the heater and the valve off with it, and reports error 64. Edges that come back, and the stand-in still
+    ...    asking for the pump, must not raise the gate.
+    # Start With The Module, paused where the controller takes commands, as safety.resource's Switch On The Outputs is.
+    Set Up The BlackPill
+    Execute Command    include @${CURDIR}/module.py
+    Execute Command    module_start 0
+    Wait For Log Entry    j1 module: link up    timeout=10
+    Wait For Log Entry    Initialization done    timeout=2    pauseEmulation=true
+    # The heater (full power on a cold boiler, so it stays on) and the valve on too, so that the stop has them to turn
+    # off. The heater comes on when the stand-in sends the gains again, within a second.
+    Execute Command    module_setpoint ${SETPOINT}
+    Execute Command    module_valve 1
     Execute Command    module_pump 100
-    Wait For Log Entry    plant: pump on    timeout=1    pauseEmulation=true
+    # keep=true: the valve and the pump come on in the same few milliseconds, in either order.
+    Wait For Log Entry    plant: valve open    timeout=1    keep=true
+    Wait For Log Entry    plant: pump on    timeout=1    keep=true
+    Wait For Log Entry    plant: heater on    timeout=2    pauseEmulation=true
     Execute Command    emulation RunFor "0.1"
     Gate Should Be    1
     Execute Command    gpioPortA.plant MainsHz 0
@@ -59,7 +73,16 @@ The Gate Goes Low Within 27 ms When The Zero-Cross Stops
     Should Be True    16 <= ${after} <= 28    the gate went low ${after} ms after the mains went off
     Log To Console    the gate went low ${after} ms after the plant's mains went off
     Wait For Log Entry    ${TRIP_LINE} 26 ms with the gate high and the pump on    timeout=1
-    Wait For Log Entry    Zero-cross lost with the pump on    timeout=1
+    # The loop pass that logs the trip calls zeroCrossShutdown(): stopOutputs(), then its line. The heater and the valve
+    # stayed on until then, so their first "off" after the trip line is the stop's.
+    ${heater}=    Wait For Log Entry    plant: heater off    timeout=1    keep=true
+    ${valve}=    Wait For Log Entry    plant: valve closed    timeout=1    keep=true
+    ${lost}=    Wait For Log Entry    Zero-cross lost with the pump on    timeout=1
+    ${t_heater}=    Time Of    ${heater}
+    ${t_valve}=    Time Of    ${valve}
+    ${t_lost}=    Time Of    ${lost}
+    Should Be True    0 <= ${t_lost} - ${t_heater} < 0.01    the heater went off at ${t_heater} s, the stop logged at ${t_lost} s
+    Should Be True    0 <= ${t_lost} - ${t_valve} < 0.01    the valve closed at ${t_valve} s, the stop logged at ${t_lost} s
     Wait For Log Entry    j1 module: controller error 64 (zero-cross lost)    timeout=3
     Execute Command    gpioPortA.plant MainsHz 50
     Execute Command    module_pump 100

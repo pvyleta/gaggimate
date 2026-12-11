@@ -12,6 +12,8 @@ import {
   runRatio,
   runProfile,
   setupProfile,
+  summaryCoefficients,
+  withRunEntry,
 } from '../src/utils/manualPumpCalibration.js';
 
 // A run's shot log: a build of buildS seconds, then a hold of holdS seconds, one sample every 250 ms at a steady flow.
@@ -187,4 +189,27 @@ test("a run's ratio is the weighed water over the estimate, and NaN without both
   assert.ok(Number.isNaN(runRatio(Number.NaN, 179)));
   assert.ok(Number.isNaN(runRatio(0, 179)));
   assert.ok(Number.isNaN(runRatio(168, 0)));
+});
+
+test('repeating a run forgets only that run of that pressure', () => {
+  const grams = { 1: { short: '160', long: '330' }, 9: { short: '120' } };
+  assert.deepEqual(withRunEntry(grams, 1, 'long', ''), {
+    1: { short: '160', long: '' },
+    9: { short: '120' },
+  });
+  assert.deepEqual(withRunEntry({}, 9, 'short', null), { 9: { short: null } });
+  assert.deepEqual(grams[1], { short: '160', long: '330' }, 'the previous state is not changed');
+});
+
+test('once saved, the summary shows what was saved, not the factors applied twice', () => {
+  const factors = { 1: 1.2, 9: 0.9 };
+  const before = summaryCoefficients('10.205,5.521', factors, null);
+  assert.deepEqual(before, { from: '10.205,5.521', to: '12.246,4.969' });
+  // After the save the settings form holds the new value.
+  assert.deepEqual(summaryCoefficients('12.246,4.969', factors, before), before);
+  assert.deepEqual(summaryCoefficients('10.205,5.521', {}, null), {
+    from: '10.205,5.521',
+    to: null,
+  });
+  assert.deepEqual(summaryCoefficients('1,2,3,4', factors, null), { from: '1,2,3,4', to: null });
 });

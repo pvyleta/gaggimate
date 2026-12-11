@@ -193,9 +193,10 @@ Merging changes nothing on the machine. Before anything built from the merge is 
 passed on the merged commit (CI's `native` job runs it on every pull request).
 
 1. **Install.** An agent may publish the merge as a test build and install it over Wi-Fi under AGENTS.md hard rule 5
-   ([releasing.md](releasing.md)). First run `python fork/scripts/dev/install_needs_owner.py <running tag> <new tag>`
-   (`python fork/scripts/bench/gm.py update` alone shows the running tag). A merge that touches the controller, the J1 link
-   or the module's process code makes it exit 1, and the install then waits for the owner's yes
+   ([releasing.md](releasing.md)). First run
+   `python fork/scripts/dev/install_needs_owner.py <module> <controller> <new tag>` (`python fork/scripts/bench/gm.py
+   update` alone prints the `module` and `controller` versions). A merge that touches the controller, the J1 link or
+   the module's process code makes it exit 1, and the install then waits for the owner's yes
    ([ADR 23](../adr/0023-what-an-agent-may-install-without.md)). A release, and flashing over a cable, happen only when the
    owner asks. The module brings the BlackPill's controller along at its next start.
 2. **Check it** over Wi-Fi, with the controller log running

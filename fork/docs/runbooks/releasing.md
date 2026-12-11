@@ -43,7 +43,9 @@ envs are unchanged.
 | `GM_OTA_NO_CONTROLLER_UPDATE` | set: upstream's controller update, an ESP32 image sent over the link, is never offered, reported or attempted | not set |
 | `GM_OTA_INSTALL_TAG` | set: installs a build named by its tag (section 2.3) | not set |
 | `GM_OTA_START_GATE` | set: Update waits for an idle machine and goes to Standby first (section 2.2) | not set |
+| `GM_OTA_CHECK_RETRY` | set: the first release check runs 5 s after Wi-Fi connects, and a failed one is retried sooner (section 2.2) | not set |
 | `GM_CONTROLLER_SLOTS` | set: the module carries the controller and updates it (section 2.4) | not set |
+| `GM_MODULE_ROLLBACK` | set: a new module image runs on trial and is kept only once healthy (section 2.5) | not set |
 
 The module downloads an asset of its own name because a stock headless image has other pins and would cut the J1 link
 (R-17, [gaggimate.md](../architecture/gaggimate.md) section 5). `GM_OTA_DISPLAY_FILESYSTEM` can be overridden too, but
@@ -117,8 +119,9 @@ tag, on 2026-12-09 (L-T92-1, [lab notebook](../lab-notebook/2026-12-09.md)).
 - **The module's own rollback covers only the first minute.** A new module image runs on trial: it is kept once it is
   on the home Wi-Fi with its web server up after 60 s, and the previous image comes back if it is not by 180 s or if the
   module restarts before it is kept, a power-off included
-  ([ADR 39](../adr/0039-a-new-module-image-is-kept-only-once-healthy.md); not yet seen on the machine,
-  [#148](https://github.com/pvyleta/gaggimate/issues/148)). An image that fails later, or both images bad, still needs
+  ([ADR 39](../adr/0039-a-new-module-image-is-kept-only-once-healthy.md); BENCH off mains on 2026-12-11 with test
+  builds, [#148](https://github.com/pvyleta/gaggimate/issues/148): a healthy build kept, and a build restarted during
+  its trial or never healthy rolled back). An image that fails later, or both images bad, still needs
   USB (section 7.5). Meanwhile another update is refused (`esp_ota_begin` fails with `ESP_ERR_OTA_ROLLBACK_INVALID_STATE`)
   and shows as failed: wait a minute after an update before the next one. The module's log at
   `/api/controller/log` (`gm.py log`) says `module image: ... kept` or why it went back. Releases made before it keep a
@@ -207,8 +210,8 @@ sums (`planUpdate()`), and `INFO` carries each slot's full version, in 64 bytes,
 For a change that has to be tried on the machine. An agent publishes one without asking (AGENTS.md hard rule 5);
 installing it is section 7.
 
-1. Commit the change. The commit need not be on `master`, since the tag push takes it to the fork, but the tracked files
-   must be clean.
+1. Commit the change. The commit need not be on `master`, since the tag push takes it to the fork, but the tree must be
+   clean, with no untracked files that are not ignored.
 2. Run, from the repository's root:
 
    ```bash
@@ -291,11 +294,14 @@ pump or the valve: the controller, the J1 link and the module's process code (AG
 
 1. `python fork/scripts/bench/gm.py update` shows what both boards run (`module`, `controller`), whether the module
    installs by tag, the latest release its last check found and whether it offers it. It changes nothing.
-2. `python fork/scripts/dev/install_needs_owner.py <running tag> <new tag>` compares the two tags over the paths listed in
-   the script: the controller's libraries and sources, `fork/stm32`, `lib/NanoPbComm`, both `platformio.ini` files, and
-   the module's process and controller code. Exit 0: the owner's yes is not needed. Exit 1: it is, and the script lists
-   the files that decide it. Exit 2: it cannot tell, for example because a tag cannot be fetched or the running build is
-   not a tag (an untagged USB build); ask the owner.
+2. `python fork/scripts/dev/install_needs_owner.py <module> <controller> <new tag>`, with the `module` and `controller`
+   values of step 1 copied as they are, compares each running tag with the new one over the paths listed in the script:
+   the controller's libraries and sources, `fork/stm32`, `lib/NanoPbComm`, the build scripts, both `platformio.ini`
+   files, and the module's process and controller code. The two values differ when the BlackPill kept or went back to
+   another build (a rejected trial, a controller flashed over the ST-Link); the files of both diffs count. Exit 0: the
+   owner's yes is not needed. Exit 1: it is, and the script lists the files that decide it. Exit 2: it cannot tell, for
+   example because a tag cannot be fetched or a running build is not a tag (an untagged USB or ST-Link build); ask the
+   owner.
 3. A build that changes a safety path (AGENTS.md hard rule 1) also needs the set-up of
    [mains-test-rules.md](../safety/mains-test-rules.md) before it is installed.
 
@@ -397,9 +403,9 @@ publishes anything; `--build` runs only when the checks before it passed.
 - **What and where.** A release's tag matches the scheme (section 3.1); a test build's is made by the script. The target
   is `origin` (`git remote get-url origin`), never upstream: the script stops if it is `jniebuhr/gaggimate` or the same
   URL as `upstream`.
-- **The commit.** The tracked files are clean. For a release, the tag exists, points at HEAD, and `git describe --tags
-  --dirty --match "v*"` (test builds' tags left out) prints exactly the tag. A test build is stamped through
-  `GM_BUILD_VERSION`.
+- **The commit.** The tree is clean, untracked files included (ignored ones are not counted). For a release, the tag
+  exists, points at HEAD, and `git describe --tags --dirty --match "v*"` (test builds' tags left out) prints exactly the
+  tag. A test build is stamped through `GM_BUILD_VERSION`.
 - **The module image.** It starts with the ESP image byte `0xe9`. `src/display/webassets/web_ui.bin` is the real bundle,
   not the 1-byte stub a bare build links in, is older than the image, and the link map shows that the image embeds all of
   its bytes. The image holds `github.com/<owner>/gaggimate/releases/` and the asset name, holds no
@@ -495,4 +501,4 @@ under Git Bash even with `core.autocrlf=true`.
   nothing, so a real download and the restart are not covered there.
 - On the machine (BENCH): the first release installed over Wi-Fi, off mains, on 2026-12-08 (L-179); the update through
   the module on mains (L-180); a test build installed by tag, the way back by tag and the gate's refusals on 2026-12-09
-  (L-T92-1). The open case is in section 2.5.
+  (L-T92-1); the module's rollback, off mains on 2026-12-11 (section 2.5).

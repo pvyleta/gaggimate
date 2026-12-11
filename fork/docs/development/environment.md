@@ -322,7 +322,9 @@ workflow that publishes releases is active on the fork.
 | `safety`, `needs: owner`, `needs: machine`, `on hold`, `shelved` | ADR 27 (2026-12-09) | Touches a safety path; waits for the owner's decision; waits for the owner's hands at the machine; parked; set aside by the owner. |
 | `side-quest` | not recorded | A larger piece of work whose cards are sub-issues. |
 
-**Dependabot** (`.github/dependabot.yml`): npm in `web/` weekly, with grouped updates, and the Actions monthly.
+**Dependabot** (`.github/dependabot.yml`): npm in `web/` weekly, with grouped updates, and the Actions monthly: those of
+the workflows and, since 2026-12-11 (#240), those of the composite actions in `.github/actions/*`, which use
+`actions/cache`, `actions/setup-python` and `actions/upload-artifact` too.
 
 ### 4.2 The fork's CI
 
@@ -341,8 +343,8 @@ runs everything.
 | Job | Runs when | What it installs and runs |
 |---|---|---|
 | `changes` | always | Finds the base commit and decides which jobs are needed (above). |
-| `format` | always | Python 3.11, `pip install clang-format==20.1.8`, fetches upstream's `master` to find the fork's own files, then `fork/scripts/ci/check_format.sh`: fails on a changed line that clang-format would rewrite and on a file the fork added that is not formatted. |
-| `doc-refs` | always | Python 3.11, `markdown-it-py` from `fork/scripts/ci/doc-refs-requirements.txt` (hash-pinned), then `fork/scripts/ci/check_doc_refs.py`: fails on an ID in a source file that the docs do not define ([ADR 18](../adr/0018-helpful-ids-stay-in-code-comments.md)) and on a relative link in the fork's Markdown (`fork/`, `AGENTS.md`, `CLAUDE.md`) that points at no tracked file. Also the host tests of `check_doc_refs.py`, `claude_review.py`, `shard_robot.py`, `fork/scripts/dev/install_needs_owner.py` (the install gate of AGENTS.md hard rule 5) `fork/scripts/build/test_slot_layout.py` (the Python copies of the slot header layout against `gm_slots_logic.h`; since 2026-12-11) and `fork/scripts/build/test_merge_module_image.py` (the module's first-install image; since 2026-12-11). |
+| `format` | always | Python 3.11, `pip install clang-format==20.1.8`, fetches upstream's `master` to find the fork's own files, then `fork/scripts/ci/check_format.sh`: fails on a changed line that clang-format would rewrite and on a file the fork added that is not formatted. A failure of `git clang-format` itself (an exit above 1, or 1 with no diff) fails it too (since 2026-12-11, #240; before, it passed as "formatted"). |
+| `doc-refs` | always | Python 3.12 (since 2026-12-11, #240, for unittest's exit 5 when it ran no tests: a test file below that was renamed, moved or emptied fails the job; 3.11 passed it with "Ran 0 tests"), `markdown-it-py` from `fork/scripts/ci/doc-refs-requirements.txt` (hash-pinned), then `fork/scripts/ci/check_doc_refs.py`: fails on an ID in a source file that the docs do not define ([ADR 18](../adr/0018-helpful-ids-stay-in-code-comments.md)) and on a relative link in the fork's Markdown (`fork/`, `AGENTS.md`, `CLAUDE.md`) that points at no tracked file. Also the host tests of `check_doc_refs.py`, `claude_review.py`, `shard_robot.py`, `fork/scripts/dev/install_needs_owner.py` (the install gate of AGENTS.md hard rule 5) `fork/scripts/build/test_slot_layout.py` (the Python copies of the slot header layout against `gm_slots_logic.h`; since 2026-12-11) and `fork/scripts/build/test_merge_module_image.py` (the module's first-install image; since 2026-12-11). |
 | `stm32` | code | `fork/scripts/ci/build_report.sh` builds `controller-stm32-blackpill`, its slot builds `-a` and `-b`, `stm32-bootloader`, and the test-fault builds `controller-stm32-blackpill-faulttest` and `-faulttest-a`, and reports their flash, RAM and image sizes in the job summary. It fails if `nm` finds `gm_test_fault_poll` in a daily image or not in a test-fault one (the two test-fault builds and the check added 2026-12-11, #235). |
 | `stock` | code, pull requests only | `fork/scripts/ci/compare_images.sh <base> controller`: fails if the stock controller differs from the base's, unless the pull request has the label `stock-binary-changed`. |
 | `module` | code | Node from `.nvmrc`, then `scripts/build_webui.sh`, `fork/scripts/build/build_controller_images.sh` and `display-headless-n16r8`. |
@@ -382,7 +384,8 @@ wrong.
 `master`, in the same two shards (job `stm32-sim-full`, limit 40 minutes, results `stm32-sim-full-results-1` and `-2`
 when it fails). A scheduled run first asks `gh run list` for the last run that passed (permission `actions: read`) and
 runs the tests only when `fork/scripts/ci/changes.sh` against that commit says `stm32sim=true`; a run by hand always
-runs them. It is not a required check: GitHub mails a failed scheduled run to whoever last changed the schedule. It is
+runs them. That step runs in bash with pipefail and fails unless `changes.sh` answers `true` or `false`, so a failed
+`changes.sh` fails the run instead of passing it with no test job (since 2026-12-11, #240). It is not a required check: GitHub mails a failed scheduled run to whoever last changed the schedule. It is
 the run to check before a release ([releasing.md](../runbooks/releasing.md)).
 
 **The install guide on GitHub Pages.** `.github/workflows/fork-pages.yml` (since 2026-12-11) builds `fork/site/` with
@@ -430,6 +433,11 @@ How the Claude review behaves:
 - The review's text ends with the `gh run rerun` command that reviews the same commit again, for after a blocking
   finding was answered in its thread instead of fixed. A rerun of an older run, after a newer push, fails on purpose.
 - The script and `rules.md` run from the pull request's base commit, so a change to them takes effect once merged. A
+  base commit without the script fails the review; until 2026-12-11 (#240) the pull request's own copy ran then, a
+  fallback for the pull requests that brought the script and moved it under `fork/`. Since 2026-12-11 (#240) the STRICT
+  paths also cover `TemperatureSensor.h` (the 170 C limit), the zero-cross watchdog and `fork/platformio.ini`, and the
+  settled point about `check_doc_refs.py`'s earlier hand-written parser is gone (markdown-it-py parses that case as
+  GitHub does). A
   pull request that changes the review's own files (`claude-review.yml`, `.github/claude-review/`, `claude_review.py`)
   is approved like any other
   ([ADR 37](../adr/0037-the-claude-review-approves-changes-to-itself.md)). The workflow file itself still comes from the pull request,

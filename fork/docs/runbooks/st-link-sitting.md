@@ -26,8 +26,8 @@ board is touched. The agent runs every command from the PC.
 [lab notebook](../lab-notebook/2026-12-11.md). The text below is the sheet as it was run.
 
 Written on 2026-12-11 against `origin/master` at `151917db`, the commit `v1.10.0-gaggifree4` was being cut from; section
-10 was added the same day against `a8451c0e` (#278). Every expected line below is DERIVED from that code. None of it has
-been seen on the board yet.
+10 was added the same day against `a8451c0e` (#278). Every expected line below was DERIVED from that code when written;
+the run's results are on #219.
 
 ## 1. Rules
 
@@ -339,7 +339,8 @@ healthy, otherwise the image before it comes back ([ADR 39](../adr/0039-a-new-mo
 [gaggimate.md](../architecture/gaggimate.md) section 5.2). It installs the test builds of section 2 step 6 over Wi-Fi,
 `<H>`, `<H2>` and `<F>` below, and ends with both boards on `<tag>`. Every install also brings the BlackPill to the
 build's own slot build, through bootloader v3. Before each install the agent runs
-`python fork/scripts/dev/install_needs_owner.py <running tag> <new tag>`: exit 1 or 2 waits for the owner's yes.
+`python fork/scripts/dev/install_needs_owner.py <module> <controller> <new tag>`, with the two versions that
+`$G update` alone prints: exit 1 or 2 waits for the owner's yes.
 
 1. **A healthy build is kept, and the bootloader started it on trial.** `$G update <H>`. Expected, besides the
    controller update's lines for H's slot build:

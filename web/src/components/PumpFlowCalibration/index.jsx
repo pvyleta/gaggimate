@@ -2,6 +2,7 @@ import { computed } from '@preact/signals';
 import { useState } from 'preact/hooks';
 import { Trans } from '@lingui/react/macro';
 import { machine } from '../../services/ApiService.js';
+import { startBlock } from '../../utils/machineProcess.js';
 import { PHASE } from './constants.js';
 import IdleSection from './IdleSection.jsx';
 import LogPanel from './LogPanel.jsx';
@@ -10,7 +11,8 @@ import ResultsPanel from './ResultsPanel.jsx';
 import { usePumpFlowCalibration } from './usePumpFlowCalibration.js';
 import ManualCalibration from './manual/ManualCalibration.jsx';
 
-const connected = computed(() => machine.value.connected);
+// A run does not start while the socket is down or another process runs.
+const blocked = computed(() => startBlock(machine.value));
 
 // Two ways to weigh the water: a Bluetooth scale the module reads during the shot, or a kitchen scale read by hand
 // after each run (#299). Both stay mounted, so switching does not interrupt a run.
@@ -61,7 +63,7 @@ function BluetoothCalibration({ currentCoeffs, onApplied }) {
         phase={phase}
         saving={saving}
         saved={saved}
-        connected={connected.value}
+        blocked={blocked.value}
         onStart={start}
         onApply={apply}
         onClose={() => reset()}
