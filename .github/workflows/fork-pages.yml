@@ -1,0 +1,86 @@
+# The fork's install guide for Gaggiuino hardware on GitHub Pages (fork/site/, fork/site/README.md).
+# It publishes the guide together with the latest release's first-install image of the module and an ESP Web Tools
+# manifest, so the guide's browser flasher loads the image from the site itself (release downloads carry no CORS headers).
+# The repository's Pages source must be "GitHub Actions" (Settings > Pages).
+name: Fork Pages
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "fork/site/**"
+      - ".github/workflows/fork-pages.yml"
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-pages
+  cancel-in-progress: false
+
+jobs:
+  # A release run has the release's tag as its ref, and the github-pages environment deploys only from the default
+  # branch. So a published release (not a pre-release: test builds are never offered) starts this workflow again on the
+  # default branch, which then fetches that release as the latest. A workflow_dispatch started with GITHUB_TOKEN runs.
+  redispatch:
+    if: github.event_name == 'release' && !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run fork-pages.yml -R "$GITHUB_REPOSITORY" --ref "${{ github.event.repository.default_branch }}"
+
+  build:
+    if: github.event_name != 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Fetch the latest release's first-install image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          asset=display-headless-n16r8-factory.bin
+          # releases/latest: the newest release that is no draft and no pre-release, the one the module's update offers.
+          tag="$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq .tag_name)"
+          mkdir -p fork/site/firmware
+          if gh release download "$tag" -R "$GITHUB_REPOSITORY" -p "$asset" -D fork/site/firmware; then
+            printf '{"name":"GaggiMate for Gaggiuino hardware (ESP32-S3 N16R8 module)","version":"%s","new_install_prompt_erase":true,"builds":[{"chipFamily":"ESP32-S3","parts":[{"path":"%s","offset":0}]}]}\n' \
+              "$tag" "$asset" >fork/site/firmware/manifest.json
+            echo "Flasher: $tag, $(stat -c %s "fork/site/firmware/$asset") bytes" >>"$GITHUB_STEP_SUMMARY"
+          else
+            # Releases before the first-install image have none; the guide's button then reports that it found no
+            # firmware, and the page is published anyway.
+            echo "::warning::release $tag has no $asset: the browser flasher has no image until a release carries one"
+          fi
+      - uses: actions/configure-pages@v6
+      - uses: actions/jekyll-build-pages@v1
+        with:
+          source: fork/site
+          destination: _site
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
