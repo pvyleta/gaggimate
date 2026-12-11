@@ -250,21 +250,19 @@ when no other slot can start, because only then does that boot wait for the modu
 difference only for its own build, which it must then not send again (D7). So the test puts the module's own slot A
 build on trial, alone on the board, and rejects it after ten boots that never confirm.
 
-1. Flash the release's slot A on trial, made in section 2:
+1. Flash the release's slot A on trial, made in section 2, and in the same command reset the BlackPill ten times, 15 s
+   apart. The first trial boot starts with the flash and confirms itself 60 s later while the module is on J1, so the
+   resets must follow the flash at once: a separate command started more than about 45 s after the flash lets slot A
+   confirm, and nothing gets rejected. This takes about three minutes: run it in the background.
 
    ```bash
-   . /tmp/219/env.sh; slot_a "$W/slot-a-trial.bin"
-   ```
-
-   Expected: `slot A: image <tag>, seq 1, on trial, 1 boots on trial (0 failed), bootloader v3`.
-2. Reset the BlackPill ten times, 15 s apart, so that no boot reaches the 60 s confirm. This takes about three minutes:
-   run it in the background.
-
-   ```bash
-   . /tmp/219/env.sh
+   . /tmp/219/env.sh; slot_a "$W/slot-a-trial.bin" &&
    for i in $(seq 1 10); do sleep 15; ocd "init; reset run; shutdown" >/dev/null 2>&1 && echo "reset $i" || echo "reset $i failed"; done
    ```
 
+2. Expected first: `slot A: image <tag>, seq 1, on trial, 1 boots on trial (0 failed), bootloader v3`. If
+   `slot A confirmed after` appears at any point, the trial got away: once the loop has ended (or is stopped), run step 1
+   again, which writes the header afresh.
    Boots 2 to 10 log `2 boots on trial` up to `10 boots on trial`, each `(0 failed)`; a line the log misses does not
    matter, since step 3 reads the count from flash. An SWD reset is not a watchdog reset, so each boot word is clean,
    as on the bench of 2026-12-08 ([lab notebook](../lab-notebook/2026-12-08.md)). At the tenth reset the bootloader
