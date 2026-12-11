@@ -8,7 +8,7 @@
 ## Context
 
 The fork had no release, and the open question Q-15 asked which tag its first one should carry. A tag scheme had been
-drafted, `v<upstream X.Y.Z>-mateuino<N>` (now [releasing.md](../runbooks/releasing.md#31-the-tag-scheme)). The module's
+drafted, `v<upstream X.Y.Z>-gaggifree<N>` (now [releasing.md](../runbooks/releasing.md#31-the-tag-scheme)). The module's
 web UI update follows the fork's release URL (L-145), but both boards were being flashed over the ST-Link and USB
 anyway.
 

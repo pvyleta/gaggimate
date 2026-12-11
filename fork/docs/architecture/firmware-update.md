@@ -101,7 +101,7 @@ word counts as set when it is not `0xFFFFFFFF` (erased), whatever it holds, so a
 | `0x010` | image CRC-32, as the F411's CRC unit computes it: polynomial `0x04C11DB7`, start `0xFFFFFFFF`, 32-bit words, no reflection, no final XOR; the last word padded with `0xFF` | bootloader, install |
 | `0x014` | image MD5, 16 B, as sent in `BEGIN` and checked against the received image | bootloader, install |
 | `0x024` | the slot the image was linked for: 0 = A, 1 = B | bootloader, install, from the image info block |
-| `0x028` | version string, 64 B, padded with NUL (stamps such as `v1.10.0-mateuino1-1-ge2871df-dirty` are 35 characters) | bootloader, install, from the image info block |
+| `0x028` | version string, 64 B, padded with NUL (stamps such as `v1.10.0-mateuino1-1-ge2871df-dirty` are 34 characters) | bootloader, install, from the image info block |
 | `0x068` | CRC-32 of `0x004` to `0x067` | bootloader, install |
 | `0x080` | confirmed (`"CONF"`) | application, once (section 6) |
 | `0x084` | rejected, holding the reason: 1 = crashed, 2 = never confirmed | bootloader |

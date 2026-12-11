@@ -26,8 +26,9 @@ module updates both boards (section 2.4). An install goes over Wi-Fi, with `gm.p
 
 Everything published is public, and nothing deletes old test builds, which accumulate as pre-releases
 ([ADR 17](../adr/0017-the-module-updates-over-wi-fi.md), [ADR 19](../adr/0019-no-nightly-agents-publish-and-install.md)).
-`gh release list -R pvyleta/gaggimate` lists them. The first four releases were named `-gaggifree<N>`; their tags and releases were removed on 2026-12-11 and the
-name is retired ([ADR 40](../adr/0040-releases-are-named-mateuino.md)).
+`gh release list -R pvyleta/gaggimate` lists them. The first four releases are named `-gaggifree<N>`; that name is retired, and they stay published until the
+first `-mateuino<N>` release runs on the machine, then they are removed ([ADR 40](../adr/0040-releases-are-named-mateuino.md)).
+On 2026-12-11 the latest release is still `v1.10.0-gaggifree4`.
 
 ## 2. How the module finds updates
 
@@ -186,8 +187,8 @@ again after every update. `release_fork.sh` refuses such an image (section 8.2).
 
 **Length.** The controller's version crosses J1 in `SystemInfo.version`, 24 bytes (`max_size:24` in
 `lib/NanoPbComm/proto/gaggimate.options`, copied with `strlcpy`), so the module sees at most 23 characters of it. A test
-build's stamp is 16 characters and a release's 18 or so, so both cross whole. A build after a tag is longer and is cut:
-`v1.10.0-mateuino1-7-g86e934a` arrives as `v1.10.0-mateuino1-7-g8`. Every 23-character cut of the scheme still parses
+build's stamp is 16 characters and a release's 17 or so, so both cross whole. A build after a tag is longer and is cut:
+`v1.10.0-mateuino1-7-g86e934a` arrives as `v1.10.0-mateuino1-7-g86`. Every 23-character cut of the scheme still parses
 (`test/fork/test_ota_version_order`), so the module does not restart over it. The web UI's System page shows the cut, and
 `gm.py` compares only the first 23 characters of the controller's version. The update at start decides by the slots' MD5
 sums (`planUpdate()`), and `INFO` carries each slot's full version, in 64 bytes, for the module's log.
@@ -336,7 +337,8 @@ as in section 7.2. It refuses when the module offers nothing within `--check-tim
 ### 7.4 Going back
 
 - To the latest release: `gm.py update v1.10.0-mateuino<N>`, or Update in the web UI, which a module running a test
-  build is always offered.
+  build is always offered. Until the first `-mateuino` release exists (the latest is `v1.10.0-gaggifree4`), use Update or
+  `gm.py update --latest`: install by tag refuses the retired `-gaggifree` name.
 - To an older release or test build: `gm.py update <tag>`. The module's own Update never offers an older version.
 - The controller follows the module (section 2.4). When the BlackPill's other slot still holds the build the module now
   carries, the module switches back to it with no transfer.
@@ -461,7 +463,7 @@ push (`gh workflow disable <file> --repo pvyleta/gaggimate`).
 - **Not the fork's own patch numbers** (`v1.10.1`, ...): upstream ships patch releases too (`v1.7.3`, `v1.8.1`), so the
   names would clash, and after a merge of upstream's own 1.10.1 the number would no longer say which upstream the build
   is on. Upstream never uses the `-mateuino` suffix. The name is the owner's choice (ADR 40); the first four releases were
-  called `-gaggifree<N>` and are gone.
+  called `-gaggifree<N>` and are to be removed (ADR 40).
 - **`N` is glued to the word:** the parser (`lib/OTA/src/semver_extensions.cpp`) splits on dots, so `-mateuino.1` and
   `-mateuino.2` would both read as `-mateuino` and compare equal, and no update would ever be offered.
 - **Test builds carry no build number and are installed by tag** (owner, 2026-12-08, ADR 19): a commit hash says nothing

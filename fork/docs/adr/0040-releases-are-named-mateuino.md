@@ -31,6 +31,8 @@ release tags to carry it: the project is "GaggiMate firmware for Gaggiuino hardw
 - The release word starts with `m`, after the `g` of every test build's hash, so a release now orders above every test build
   of its base (before, `gaggifree` against a hash was an accident of the hash). The word must stay lower case: `M` sorts
   before `g`, and such a release would read older than a test build.
+- Until the first `-mateuino1` release exists, the latest release is still `v1.10.0-gaggifree4`, which install by tag refuses
+  now: go back from a test build with Update in the web UI or `gm.py update --latest`.
 - Removing the retired releases removes the way back to that exact build by tag; the way back is then the newest
   `-mateuino<N>` release, or Gaggiuino ([rollback.md](../runbooks/rollback.md)). The BlackPill's slot-A and bootloader assets
   for the ST-Link recovery come from the newest release too ([st-link-sitting.md](../runbooks/st-link-sitting.md)).

@@ -14,7 +14,7 @@ machine are [mains-test-rules.md](mains-test-rules.md); AGENTS.md hard rule 1 na
 
 - **Harm:** *High* fire, a burn, an electric shock, or a pressure part failing; *Medium* a one-shot fuse opens or a part is
   damaged, and the machine needs a repair; *Low* water on the counter, a spoiled shot, or a stop that needs a restart.
-- **Today** means `master` on 2026-12-11. The machine runs the fork's fourth release (tag since retired, ADR 40; since 2026-12-11), built
+- **Today** means `master` on 2026-12-11. The machine runs the release `v1.10.0-gaggifree4` (since 2026-12-11; the name is retired from the next release on, ADR 40), built
   from `151917d`; the docs' [README](../README.md) keeps the running build current.
 - **Established:** VERIFIED (read in code, a datasheet or a schematic), DERIVED (worked out from those), UNVERIFIED (a
   guide or general knowledge, not checked for this machine), BENCH (seen on the machine). *Host-tested* and *sim-tested*
@@ -183,7 +183,7 @@ Was R-25.
 - **What stops it today.** The zero-cross watchdog (T-71): with no edge for 25 ms the gate is cut within 27 ms and error
   64 latches until a restart; an off command cuts the gate at once. On the machine's build too.
 - **Established.** Host-tested (`test_zero_cross`, 20 cases), sim-tested (`zero_cross.robot`, 5 tests), the trip
-  included. On the machine, on mains (BENCH, 2026-12-11, the fourth release): no false trip in a flush, in shots at
+  included. On the machine, on mains (BENCH, 2026-12-11, `v1.10.0-gaggifree4`): no false trip in a flush, in shots at
   full and part power, or through a steam heat-up and draw (T-71, #163). The trip itself has run in the sim only. The
   module names it "Pump zero-cross lost, restart..." (T-89, #180).
 - **Open.** Nothing. The owner skipped the trip staged by a mains cut and the brew with no mains at boot (#163).

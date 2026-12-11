@@ -16,7 +16,7 @@ the `nightly` pre-release; releases stay.
 
 ## Decision
 
-**No nightly. Agents publish test builds and install them themselves.** Releases (`v<upstream X.Y.Z>-mateuino<N>`, on
+**No nightly. Agents publish test builds and install them themselves.** Releases (`v<upstream X.Y.Z>-gaggifree<N>`, on
 the owner's request) stay. A test build is the pre-release `v<upstream X.Y.Z>-g<sha7>`: upstream's number and the
 commit. Agents publish one and install it on the module over Wi-Fi without asking, whenever a test needs it or the owner
 says so; the owner presses nothing. The module installs a test build by its tag. Upstream's own nightly code stays as it
