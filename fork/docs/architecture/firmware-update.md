@@ -474,8 +474,12 @@ Standby is applied at once.
 `ControllerSlots::loop()`, called with the other plugins' from the Arduino loop, switches to the held mode when:
 
 - the check decides or ends: up to date, rejected (D7), no answer to `INFO`, any other end of the check, or the first
-  `INFO` answer from an application after `ACTIVATE` or a transfer. That is the new build after its restart, or the old
-  one after a refusal or a revert. The hold does not wait for the 60 s confirm;
+  `INFO` answer from an application in the follow-up (section 8.4) after `ACTIVATE` or a transfer. That is the new build
+  after its restart, or the old one after a refused `ACTIVATE` or a failed switch back. After a switch back that worked
+  (section 8.1, step 4), the application's answers that `revert()` waits for do not end the hold (it does not call
+  `decided()`): the check plans again, and the hold lasts through the transfer that follows until the follow-up's first
+  answer from an application, or until the check ends otherwise. The machine stays in Standby meanwhile, as during any
+  install (DERIVED from `ControllerSlots.cpp`). The hold does not wait for the 60 s confirm;
 - or 60 s have passed since the first hold (`StartupModeHold::LIMIT_MS`) and the check has not sent `ACTIVATE` or
   `BEGIN` yet, so that a stuck check never keeps the machine cold. The check then waits for Standby. Once the install
   has started, the limit no longer releases the mode: from `ACTIVATE` or `BEGIN` until an application answers, the mode
