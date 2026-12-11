@@ -28,6 +28,11 @@
 #error "GM_HEATER_RISE_TRIP needs GM_HEATER_RISE_GUARD (T-95)"
 #endif
 
+// The link-loss stop is a safety stop that must never be weakened (AGENTS.md hard rule 1). Its timeout lives in upstream's
+// header, which the host tests cannot include, so this build pins it: a change has to edit this line too, on purpose, and
+// update the sim's windows in boot.robot and plant.robot, which time the stop 21 s after the last ping.
+static_assert(PING_TIMEOUT_SECONDS == 20.0, "the link-loss stop is 20 s (faults-and-watchdog.md); change it deliberately");
+
 namespace {
 #ifdef GM_STM32_SLOTS
 // When the module last sent a message: a ping or a control message (handlePing()). Unlike lastPingTime it is not reset when

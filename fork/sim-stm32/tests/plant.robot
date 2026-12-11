@@ -67,18 +67,27 @@ The Outputs Go Off When The Pings Stop
     ...    after the last ping, then turns them off (the link-loss stop) and they stay off.
     Set Up The Plant
     Execute Command    module_start ${SETPOINT}
-    Wait For Log Entry    j1 module: link up    timeout=10
+    ${up}=    Wait For Log Entry    j1 module: link up    timeout=10
     Wait For Log Entry    plant: heater on    timeout=6    pauseEmulation=true
     Execute Command    module_valve 1
     Execute Command    module_pump 50
     Wait For Log Entry    plant: valve open    timeout=1
-    Wait For Log Entry    plant: pump on    timeout=1    pauseEmulation=true
+    Wait For Log Entry    plant: pump on    timeout=1
+    # The pings stop right after one, so that the stop is timed from the last message the controller took as a sign
+    # of life (handlePing(): a ping or a setpoint, pump or valve command). Ping 6 is logged about 10 s after the link
+    # came up, after the commands above and after the 8 s in which the stand-in re-sends the gains, so no frame is
+    # waiting for an ACK and the ping leaves in the step that logs it (module.py). The emulation pauses at its line,
+    # and the pings stop before the stand-in's next step.
+    ${ping}=    Wait For Log Entry    j1 module: ping 6 t=    timeout=12    pauseEmulation=true
     Execute Command    module_pings 0
-    ${quiet}=    Wait For Log Entry    j1 module: pings and commands stop    timeout=1
-    ${from}=    Time Of    ${quiet}
+    Wait For Log Entry    j1 module: pings and commands stop, after ping 6 t=    timeout=1
+    ${t_up}=    Time Of    ${up}
+    ${from}=    Time Of    ${ping}
+    Should Be True    ${from} - ${t_up} > 8.0    ping 6 at ${from} s, within 8 s of the link up at ${t_up} s
 
-    # The last ping or command went out at most 2 s before; the controller trips 21 to 21.25 s after it. The heater runs
-    # at full power until then, so its first "off" is the stop; the times below check that it stayed on long enough.
+    # The controller trips at its first loop pass once (now - lastPingTime) / 1000 > 20 in whole seconds: 21.0 s after
+    # the ping plus up to one pass (about 250 ms) and the ping's few ms on the way. The heater runs at full power until
+    # then, so its first "off" is the stop.
     ${heater}=    Wait For Log Entry    plant: heater off    timeout=25
     ${valve}=    Wait For Log Entry    plant: valve closed    timeout=1
     ${stop}=    Wait For Log Entry    Ping timeout detected. Turning off heater and pump for safety.    timeout=1
@@ -90,8 +99,10 @@ The Outputs Go Off When The Pings Stop
     ${t_valve}=    Time Of    ${valve}
     ${t_stop}=    Time Of    ${stop}
     ${t_pump}=    Time Of    ${pump}
-    ${waited}=    Evaluate    ${t_heater} - ${from}
-    Should Be True    19 < ${waited} < 23.5    the heater went off ${waited} s after the pings stopped
+    # 20.99, not 21.0: millis() counts whole milliseconds. The upper bound leaves 0.15 s on top of one pass, and a
+    # timeout of 21 s (a stop 22 s after the ping) would fail it.
+    ${waited}=    Evaluate    ${t_stop} - ${from}
+    Should Be True    20.99 <= ${waited} < 21.4    the link-loss stop came ${waited} s after the last ping
     Should Be True    0 <= ${t_stop} - ${t_heater} < 0.1    the heater went off at ${t_heater} s, the stop logged at ${t_stop} s
     Should Be True    0 <= ${t_stop} - ${t_valve} < 0.1    the valve closed at ${t_valve} s, the stop logged at ${t_stop} s
     # The pump counts as off once its gate has stayed low for 2.5 s (GaggiPlant.cs).

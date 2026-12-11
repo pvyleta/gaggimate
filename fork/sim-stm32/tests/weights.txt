@@ -7,11 +7,12 @@
 # line of the job log and the `Suite ... finished` line after it give the file's time.
 # safety: estimated on 2026-12-11, not measured in CI. #175 added four tests that took about as long on the PC as its
 # three before, so its 191 s doubled, until a CI run measures it. failsafe_entries: estimated on 2026-12-11 (#280), seven
-# tests like safety.robot's at about 27 s each, until a CI run measures it.
+# tests like safety.robot's at about 27 s each, until a CI run measures it. runaway: estimated on 2026-12-11, its two
+# tests and a third that watches about 10 s of virtual time after the boot, until a CI run measures it.
 safety        380
+runaway       360
 failsafe_entries 200
 fault_traps   294
-runaway       280
 pressure      264
 no_trap       240
 zero_cross    213

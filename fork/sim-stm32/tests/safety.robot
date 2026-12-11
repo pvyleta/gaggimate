@@ -9,12 +9,23 @@ watch: no safety path is changed for them. The faults and the stalled tasks come
 Where each safety path of AGENTS.md hard rule 1 is tested in the sim:
 - the thermal-runaway stop: a thermocouple that reads open circuit, and a boiler past 170 C, runaway.robot (a file of its
   own so that its long watches run beside these);
+- the heater held off until the thermocouple's first valid read: a thermocouple that reads open circuit from power-on,
+  runaway.robot;
 - the 20 s link-loss stop: boot.robot (no module at all) and plant.robot (outputs on, then the pings stop);
+- the pump gate's zero-cross watchdog: zero_cross.robot;
 - the fail-safe stop: every output off at a fault, a failed configASSERT and abort(), here; each fault trap and the record
   it leaves, fault_traps.robot;
 - the task watchdog: a stalled loop, brew switch, heater (with the heater on) and pump task (with the pump running), here;
   a hung processor, which only the hardware watchdog catches, reset_flags.robot;
 - the post-mortem: the record, fault_traps.robot and here; the report that reaches the module after the reset, here.
+Not reached in the sim (no test here would catch them broken; fork/sim-stm32/README.md, "Safety paths"):
+- a reading of 0 C or below counting as a failed read (host tests only, test_thermocouple_cutoff);
+- the autotune's aborts on a sensor error or above 125 C (no autotune command in module.py, no host test of the abort);
+- the alt relay (SSR2, PA8): nothing switches it on, so a stop that missed it would pass;
+- the HardFault_Handler and BusFault_Handler entries (Renode reads 0 from unmapped memory, and no test fault escalates);
+- a stall of the steam switch's task, and a task that never starts (the task watchdog's 15 s start-up budget);
+- outputs off at power-on: Renode starts the pins low and the plant counts a reset as every output off;
+- the update gate refusing with only the pump or only the valve on (refusals.robot tries the heater).
 What the sim cannot reach stays with the machine: the side-quest file's stage 4 wrap-up.
 
 The outputs as the plant logs them: heater, valve and alt as they change; the pump, which PSM pulses at the zero-crosses,

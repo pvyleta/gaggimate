@@ -23,14 +23,16 @@ Boots The Real Images And Stops On Link Loss
     Wait For Log Entry    (fixed configuration)
     ${ready}=    Wait For Log Entry    Initialization done
 
-    # The check counts whole seconds since the last ping ((now - lastPingTime) / 1000 > 20), so it must stay quiet for
-    # the first 20 s and trip within the next few. Stage 3 saw it 21.0 s after "Initialization done". The two times come
-    # from the log lines themselves, so they do not depend on when the test looked.
+    # With no module, nothing sets lastPingTime after setup() does, a few lines before "Initialization done". The check
+    # counts whole seconds since then ((now - lastPingTime) / 1000 > PING_TIMEOUT_SECONDS, 20), so it trips at the first
+    # loop pass once 21 s have passed: 21.0 s after that line, plus up to one pass (about 250 ms). The upper bound
+    # leaves 0.15 s on top of that pass, and a timeout of 21 s (a stop 22 s after the line) would fail it. The two times
+    # come from the log lines themselves, so they do not depend on when the test looked.
     ${stop}=    Wait For Log Entry    Ping timeout detected. Turning off heater and pump for safety.    timeout=25
     ${from}=    Time Of    ${ready}
     ${to}=    Time Of    ${stop}
     ${quiet}=    Evaluate    ${to} - ${from}
-    Should Be True    20.0 < ${quiet} < 23.0    the link-loss stop came ${quiet} s after "Initialization done"
+    Should Be True    20.9 < ${quiet} < 21.4    the link-loss stop came ${quiet} s after "Initialization done"
 
 The Boot That Rejects A Slot Reports It Rejected
     [Documentation]    Slot A is on trial with all ten boot words used, so this boot rejects it, finds no other slot and
