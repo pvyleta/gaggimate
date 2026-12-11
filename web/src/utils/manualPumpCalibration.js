@@ -184,3 +184,21 @@ export function newCoefficients(raw, factors) {
   const scale = (c, f) => (f === undefined ? String(c) : (c * f).toFixed(3));
   return `${scale(c1, factors[1])},${scale(c9, factors[9])}`;
 }
+
+// The summary's coefficients, before and after. Once saved, the pair that was saved: the settings form then holds the
+// new value, and the factors applied to it again would show coefficients that were never saved.
+export function summaryCoefficients(current, factors, saved) {
+  if (saved) return saved;
+  let next = null;
+  try {
+    if (Object.keys(factors).length) next = newCoefficients(current, factors);
+  } catch {
+    next = null;
+  }
+  return { from: current, to: next };
+}
+
+// One run's entry in a { [pressure]: { short, long } } map, the others as they were.
+export function withRunEntry(map, pressure, kind, value) {
+  return { ...map, [pressure]: { ...map[pressure], [kind]: value } };
+}

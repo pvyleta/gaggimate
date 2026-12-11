@@ -12,12 +12,16 @@ import {
 } from '../../../utils/manualPumpCalibration.js';
 import { PrimaryButton, SecondaryButton } from '../Buttons.jsx';
 import LogPanel from '../LogPanel.jsx';
+import { startBlock } from '../../../utils/machineProcess.js';
+import { startBlockText } from './runShot.js';
 import { HOLD_SECONDS, STEP, useManualCalibration } from './useManualCalibration.js';
 
 const SHORT_S = HOLD_SECONDS[STEP.SHORT];
 const LONG_S = HOLD_SECONDS[STEP.LONG];
 
 const connected = computed(() => machine.value.connected);
+// A run does not start while the socket is down or another process runs.
+const blocked = computed(() => startBlock(machine.value));
 const live = computed(() => {
   const s = machine.value.status;
   return { pressure: s.currentPressure, pumpPower: s.currentPumpPower, process: s.process };
@@ -35,7 +39,7 @@ export default function ManualCalibration({ currentCoeffs, onApplied }) {
       )}
       {STEPS_PER_PRESSURE.includes(c.step) && <RunStep c={c} />}
       {c.step === STEP.RESULT && <PressureResult c={c} />}
-      {c.step === STEP.SUMMARY && <Summary c={c} currentCoeffs={currentCoeffs} />}
+      {c.step === STEP.SUMMARY && <Summary c={c} />}
 
       {c.error && (
         <div role='alert' className='alert alert-error text-sm'>
@@ -178,6 +182,9 @@ function RunStep({ c }) {
           {Number.isFinite(ratio) && <RatioLine ratio={ratio} />}
         </div>
       )}
+      {!c.running && blocked.value && (
+        <p className='text-warning text-sm'>{startBlockText(blocked.value)}</p>
+      )}
       {isSetup && c.setupDone && !c.running && (
         <p className='text-success text-sm'>
           <Trans>Set-up done. Leave the valve where it is.</Trans>
@@ -194,7 +201,11 @@ function RunStep({ c }) {
           </button>
         ) : (
           <>
-            <SecondaryButton onClick={c.start} disabled={!connected.value}>
+            <SecondaryButton
+              onClick={c.start}
+              disabled={!!blocked.value}
+              title={startBlockText(blocked.value) ?? undefined}
+            >
               {(isSetup ? c.setupDone : measured) ? t`Repeat run` : t`Start run`}
             </SecondaryButton>
             <PrimaryButton onClick={c.next} disabled={!canNext}>
@@ -307,7 +318,7 @@ function PressureResult({ c }) {
   );
 }
 
-function Summary({ c, currentCoeffs }) {
+function Summary({ c }) {
   const { t } = useLingui();
   return (
     <>
@@ -318,7 +329,7 @@ function Summary({ c, currentCoeffs }) {
             <Trans>Coefficients</Trans>
           </div>
           <div className='mt-1 flex items-baseline gap-3'>
-            <span className='text-base-content/60 font-mono text-sm'>{currentCoeffs || '—'}</span>
+            <span className='text-base-content/60 font-mono text-sm'>{c.fromCoeffs || '—'}</span>
             <span className='text-base-content/60'>→</span>
             <span className='text-primary font-mono text-2xl'>{c.newCoeffs}</span>
           </div>
