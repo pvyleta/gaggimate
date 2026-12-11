@@ -1,12 +1,14 @@
 // Pins the requests the fork adds to the UART update protocol (fork/lib/gm_j1/src/UartOtaSlots.h): the INFO answer's
 // bytes, what the application does with each request, the module's choice at start, the follow-up after an install and the
 // module's answer to a refusal (firmware-update.md 8). The INFO layout is part of the frozen path (section 10), so
-// the byte offsets are pinned here. The failed-trial count in the rejection note, the follow-up's step and the fallback
+// the byte offsets are pinned here. The counts in the rejection note (RejectionNote.h), the follow-up's step and the fallback
 // transfer are checked against the bootloader's own decide() and lastConfirmed() (gm_slots_logic.h).
 #include <unity.h>
 
 #include <string.h>
+#include <string>
 
+#include <RejectionNote.h>
 #include <UartOtaRefusal.h>
 #include <UartOtaSlots.cpp>
 #include <gm_slots_logic.cpp> // the code under test, built into this test program
@@ -735,6 +737,53 @@ void test_failed_trials_by_reason() {
 
 namespace {
 
+std::string rejectionOf(const SlotInfo &s) {
+    char text[gm::REJECTION_TEXT_LEN];
+    gm::rejectionText(s, text, sizeof(text));
+    return text;
+}
+
+} // namespace
+
+void test_rejection_text_gives_boots_and_failures_apart() {
+    SlotInfo s = slot(true, false, true, 5, 0xB0);
+    s.rejectReason = REJECTED_CRASHED;
+    s.bootsUsed = 5;
+    s.failures = 2;
+    TEST_ASSERT_EQUAL_STRING("rejected for crashing: 5 boots, 3 ended in a watchdog reset", rejectionOf(s).c_str());
+    // Never confirmed: no failure implied, only the watchdog resets the boot words recorded.
+    s.rejectReason = REJECTED_NEVER_CONFIRMED;
+    s.bootsUsed = 10;
+    s.failures = 0;
+    TEST_ASSERT_EQUAL_STRING("rejected, not confirmed in 10 boots", rejectionOf(s).c_str());
+    s.failures = 1;
+    TEST_ASSERT_EQUAL_STRING("rejected, not confirmed in 10 boots (1 watchdog reset before the last)", rejectionOf(s).c_str());
+    s.failures = 2;
+    TEST_ASSERT_EQUAL_STRING("rejected, not confirmed in 10 boots (2 watchdog resets before the last)", rejectionOf(s).c_str());
+    s.rejectReason = 0xFF;
+    TEST_ASSERT_EQUAL_STRING("rejected (reason 255): 10 boots, 2 ended in a watchdog reset", rejectionOf(s).c_str());
+}
+
+void test_rejection_text_fits_its_buffer() {
+    SlotInfo s = slot(true, false, true, 5, 0xB0);
+    s.bootsUsed = 255;
+    s.failures = 255;
+    const uint8_t reasons[] = {REJECTED_CRASHED, REJECTED_NEVER_CONFIRMED, 0xFF};
+    for (uint8_t reason : reasons) {
+        s.rejectReason = reason;
+        char text[gm::REJECTION_TEXT_LEN];
+        gm::rejectionText(s, text, sizeof(text));
+        // Not cut: the longest text, with three-digit counts and reason, leaves room.
+        TEST_ASSERT_TRUE(strlen(text) + 1 < sizeof(text));
+    }
+    char small[8];
+    s.rejectReason = REJECTED_NEVER_CONFIRMED;
+    gm::rejectionText(s, small, sizeof(small));
+    TEST_ASSERT_EQUAL_STRING("rejecte", small); // cut and still terminated
+}
+
+namespace {
+
 uint32_t g_headers[gm_slots::SLOT_COUNT][gm_slots::HEADER_WORDS];
 
 // Slot A confirmed, slot B just installed and on trial: the flag words as the bootloader writes them, the rest erased.
@@ -775,6 +824,7 @@ void test_failed_trials_of_a_crash_loop() {
     TEST_ASSERT_EQUAL_UINT8(REJECTED_CRASHED, b.rejectReason);
     TEST_ASSERT_EQUAL_UINT8(2, b.failures); // the boot words miss the rejecting crash, which failedTrials() adds
     TEST_ASSERT_EQUAL_UINT8(gm_slots::MAX_FAILURES, failedTrials(b));
+    TEST_ASSERT_EQUAL_STRING("rejected for crashing: 3 boots, 3 ended in a watchdog reset", rejectionOf(b).c_str());
 }
 
 void test_failed_trials_of_a_build_that_never_confirms() {
@@ -786,6 +836,19 @@ void test_failed_trials_of_a_build_that_never_confirms() {
     TEST_ASSERT_EQUAL_UINT8(REJECTED_NEVER_CONFIRMED, b.rejectReason);
     TEST_ASSERT_EQUAL_UINT8(1, b.failures);
     TEST_ASSERT_EQUAL_UINT8(gm_slots::MAX_BOOTS, failedTrials(b));
+    TEST_ASSERT_EQUAL_STRING("rejected, not confirmed in 10 boots (1 watchdog reset before the last)", rejectionOf(b).c_str());
+}
+
+// Ten clean starts that never confirm (switched off within 60 s, or no module): the note implies no failure.
+void test_rejection_text_of_clean_boots_that_never_confirm() {
+    installed();
+    for (uint8_t i = 0; i < gm_slots::MAX_BOOTS; ++i)
+        TEST_ASSERT_EQUAL_UINT8(1, boot(false));
+    TEST_ASSERT_EQUAL_UINT8(0, boot(false));
+    const SlotInfo b = infoOfB();
+    TEST_ASSERT_EQUAL_UINT8(REJECTED_NEVER_CONFIRMED, b.rejectReason);
+    TEST_ASSERT_EQUAL_UINT8(0, b.failures);
+    TEST_ASSERT_EQUAL_STRING("rejected, not confirmed in 10 boots", rejectionOf(b).c_str());
 }
 
 int main(int, char **) {
@@ -826,5 +889,8 @@ int main(int, char **) {
     RUN_TEST(test_failed_trials_by_reason);
     RUN_TEST(test_failed_trials_of_a_crash_loop);
     RUN_TEST(test_failed_trials_of_a_build_that_never_confirms);
+    RUN_TEST(test_rejection_text_gives_boots_and_failures_apart);
+    RUN_TEST(test_rejection_text_fits_its_buffer);
+    RUN_TEST(test_rejection_text_of_clean_boots_that_never_confirm);
     return UNITY_END();
 }
