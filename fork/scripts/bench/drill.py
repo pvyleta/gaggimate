@@ -13,6 +13,8 @@ the shot history: at the end it deletes the shots it made, unless --keep-shots.
 
 Keys while it runs: Esc = end this step (what it was waiting for is recorded as not seen), q = stop and go to the
 final checks. A step waits as long as it takes for the readings to show what it asked for; only Esc ends it early.
+Each run writes a report, the readings and the controller log to ~/gaggimate-drills/ (outside the repo).
+Exit status: 0 no FAIL, 1 a FAIL, 2 machine not reachable.
 
 Adding a step: write a function that takes the Drill, using act() for what the owner does, wait() and pause() for the
 readings and check() for a verdict, and add it to STEPS. fork/docs/runbooks/machine-drill.md has the owner's side.
@@ -438,9 +440,15 @@ def stop_shot(d, ask="Flip the BREW rocker OFF now."):
 
 
 def stop_running_shot(d):
-    """After Esc or q in the middle of a shot: the drill no longer follows it, so say how to end it."""
-    if active(d.status):
-        d.act("brew_off", "A shot is still running: flip the BREW rocker OFF (or stop it in the web UI).")
+    """After Esc or q in the middle of a shot: say how to end it, and wait until it has ended, so that the next step
+    does not take this shot for its own. Esc or q here gives up waiting and records that it ran on."""
+    if not active(d.status):
+        return
+    d.act("brew_off", "A shot is still running: flip the BREW rocker OFF (or stop it in the web UI).")
+    try:
+        d.wait("the shot to stop", shot_ended)
+    except (EndStep, Quit):
+        d.record(FAIL, "a shot was still running when the drill went on")
 
 
 def shot_ended(s):

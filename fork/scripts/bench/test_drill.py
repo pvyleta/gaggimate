@@ -281,6 +281,41 @@ class WholeDrillTests(unittest.TestCase):
         self.assertIn(("heat", "reaches brew temperature"), verdicts(d, drill.WARN), out)
         self.assertGreater(m.t, drill.BREW_HEAT_S)
 
+    def test_esc_in_a_shot_waits_for_it_to_stop_before_the_next_step(self):
+        m = FakeClassic(mode="brew", temp=93)
+        m.portafilter = "blind"
+        m.frozen_pressure = 3.0  # never reaches 7 bar in the first shot
+        original = m.hands
+        calls = []
+
+        def hands(a):
+            calls.append(a)
+            if a == "brew_on" and calls.count("brew_on") == 1:
+                m.keys.append((m.t + 0.5, "esc"))
+            if a == "brew_off" and calls.count("brew_off") == 1:
+                m.keys.append((m.t + 3.0, "noop"))  # the owner takes a few seconds to flip it
+                m.off_at = m.t + 3.0
+                return None
+            return original(a)
+
+        m.hands = hands
+        m.off_at = None
+        tick = m._tick
+
+        def ticking(dt):
+            tick(dt)
+            if m.off_at is not None and m.t >= m.off_at:
+                m.off_at = None
+                m.frozen_pressure = None
+                original("brew_off")
+
+        m._tick = ticking
+        d, out = run(m, [s for s in drill.STEPS if s.name in ("blind", "bleed")])
+        bleed = out[out.index("== bleed"):]
+        self.assertIn("waiting for the shot to start", bleed)
+        self.assertGreater(calls.count("brew_on"), 1)  # the bleed asked for its own shot
+        self.assertLess(out.index("waiting for the shot to stop"), out.index("== bleed"), out)
+
     def test_esc_in_a_shot_says_how_to_stop_it(self):
         m = FakeClassic(mode="brew", temp=93)
         m.portafilter = "blind"
