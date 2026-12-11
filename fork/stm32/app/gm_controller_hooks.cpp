@@ -212,8 +212,8 @@ bool GmControllerHooks::slotConfirmReady(const GaggiMateController &c, unsigned 
 }
 #endif
 
-// Idle is what the module's Standby sends: pump power 0, valve closed, heater setpoint 0, no autotune. Runs on the comms
-// task, where the module's control messages are applied, so no command slips in before stopOutputs().
+// Idle is what the module's Standby sends: pump power 0, valve closed, heater setpoint 0, no autotune. Runs on the transport's
+// task, not GmDispatch, which applies commands; the reset into the bootloader follows at once, so a late one cannot outlive it.
 bool GmControllerHooks::enterUpdate(GaggiMateController &c) {
     const float pumpPower = c.pump != nullptr && c.pump->getPumpPowerPtr() != nullptr ? *c.pump->getPumpPowerPtr() : 0.0f;
     const bool idle = pumpPower <= 0.0f && (c.valve == nullptr || !c.valve->getState()) && c.heater != nullptr &&

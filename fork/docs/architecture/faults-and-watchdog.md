@@ -542,8 +542,8 @@ The fault is latched until the controller restarts, like the thermal fault:
   boiler, pump, valve and autotune commands and sends the code again whenever the link comes up. A thermal fault already
   latched stays the one reported (only `stopOutputs()` runs); a thermal fault that comes later replaces it, as it replaces
   any error.
-- The module ends the process, goes to Standby and shows "Unknown error" (section 1.1). `gm.py status` shows `error=64`. A
-  restart of the machine clears it.
+- The module ends the process, goes to Standby and shows "Pump zero-cross lost, restart..." (section 1.1).
+  `gm.py status` shows `error=64`. A restart of the machine clears it.
 - **Why latched.** On this board the controller and the zero-cross detector run from the same mains (the IRM-10-5 feeds the
   board), so edges that stop while the controller runs mean either a failed detector or a mains break shorter than the power
   supply's hold-up. The first needs a person; the second spoils the shot anyway, and a restart clears it. Without the latch,
@@ -591,7 +591,7 @@ built to close it, in the way 3D-printer firmware does (Marlin's heating watch),
 The owner switched the check off and shelved it ([ADR 26](../adr/0026-the-heater-rise-check-is-off.md)).
 `GM_HEATER_RISE_TRIP` builds the check, and no env sets it. `GM_HEATER_RISE_GUARD` stays set in `controller-stm32-blackpill`
 and its slot builds and builds only the latch hold (section 7.3). A build with the trip but without the guard does not
-compile (`#error` in `GaggiMateController.cpp`). Without the trip, the loop task logs once at start-up
+compile (`#error` in `fork/stm32/app/gm_controller_hooks.cpp`). Without the trip, the loop task logs once at start-up
 `Heater rise check is off in this build (T-95): a boiler reading that does not rise stops nothing`, so that nobody reads a
 quiet log as a boiler that was watched, and `fork/sim-stm32/tests/heater_rise.robot` pins that on the real image. What
 this gives up: [R-T95-1](../safety/hazard-log.md#h-02-the-boiler-overheats-while-its-reading-looks-normal). To turn it on: add `-DGM_HEATER_RISE_TRIP` to the env, take
@@ -601,12 +601,12 @@ describe the check as built.
 
 ### 7.3 The latch hold
 
-The boiler, pump, relay and autotune handlers run on the comms task, at the same priority as the loop and sensor tasks, with
-time slicing. One that has passed its `errorState` check can be switched out before it applies its command. If a trip
-latches the error in that gap (the over-temperature on the thermocouple task, the zero-cross fault, or the heater-rise check
-on the loop task), the command lands after the stop and turns the heater, pump or valve back on.
-`thermalRunawayShutdown()` returns at once while the error is latched, and every later command is refused, so nothing would
-undo it (DERIVED from the code; upstream has the same window for its own trips).
+The boiler, pump, relay and autotune handlers run on the link's dispatch task (`GmDispatch`), at the same priority as
+the loop and sensor tasks, with time slicing. One that has passed its `errorState` check can be switched out before it
+applies its command. If a trip latches the error in that gap (the over-temperature on the thermocouple task, the
+zero-cross fault, or the heater-rise check on the loop task), the command lands after the stop and turns the heater,
+pump or valve back on. `thermalRunawayShutdown()` returns at once while the error is latched, and every later command is
+refused, so nothing would undo it (DERIVED from the code; upstream has the same window for its own trips).
 
 So `GmControllerHooks::loopPass()`, on the loop task after each `loop()`, calls `holdLatch()`: on every loop pass while
 `errorState` is `ERROR_CODE_RUNAWAY` or `ERROR_CODE_ZERO_CROSS`, a setpoint above 0 or an autotune on either boiler, pump
@@ -902,8 +902,8 @@ record's.
 | 19 | Suspends the thermocouple's task; the heater's task heats on with the last reading | Within 1.1 s of the suspension `stop=task-stall task=tc ipsr=0`, then the reset as for 2; otherwise as for 10 |
 | 20 | Suspends the ADC's task, so the pressure samples stop. In POWER mode, as in the sim's test, the pump runs on; with a pressure target the stale guard holds it off after 100 ms and raises the pressure-sensor error after 1 s | Within 2.1 s of the suspension `stop=task-stall task=adc ipsr=0`, then the reset as for 2; otherwise as for 10 |
 
-In every kind the outputs must go off at the moment of the stop. The sim checks that (`safety.robot`, `failsafe_entries.robot`); on the board it has
-not been seen yet (section 9.4).
+In every kind the outputs must go off at the moment of the stop. The sim checks that (`safety.robot`, `failsafe_entries.robot`); on the board it was
+seen for kinds 9 and 10, the heater output driven low at the stop (section 9.4).
 
 ### 9.4 Not yet verified on the machine
 

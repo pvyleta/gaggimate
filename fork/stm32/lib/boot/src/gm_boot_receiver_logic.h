@@ -6,8 +6,8 @@
 // free slot holds the only confirmed image (gm_slots::lastConfirmed()), so the board never has nothing confirmed to fall back
 // on. A sector is erased when the first chunk that reaches it arrives, the header sector first, so the slot is invalid from the
 // first erase on. END verifies the image read back from flash, writes the header's fixed part and the magic last, and the image
-// starts on trial. After an install, an activation, an ABORT, a failed END or a refused BEGIN, after() == Reset and the next
-// boot's decide() starts the newest valid slot.
+// starts on trial. After an install, an activation, an ABORT, a failed END or a BEGIN refused by lastConfirmed(), after() ==
+// Reset and the next boot's decide() starts the newest valid slot. A BEGIN refused for its size leaves after() == Stay.
 #include "gm_md5.h"
 #include "gm_slots_ota.h"
 

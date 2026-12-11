@@ -43,7 +43,9 @@ envs are unchanged.
 | `GM_OTA_NO_CONTROLLER_UPDATE` | set: upstream's controller update, an ESP32 image sent over the link, is never offered, reported or attempted | not set |
 | `GM_OTA_INSTALL_TAG` | set: installs a build named by its tag (section 2.3) | not set |
 | `GM_OTA_START_GATE` | set: Update waits for an idle machine and goes to Standby first (section 2.2) | not set |
+| `GM_OTA_CHECK_RETRY` | set: the first release check runs 5 s after Wi-Fi connects, and a failed one is retried sooner (section 2.2) | not set |
 | `GM_CONTROLLER_SLOTS` | set: the module carries the controller and updates it (section 2.4) | not set |
+| `GM_MODULE_ROLLBACK` | set: a new module image runs on trial and is kept only once healthy (section 2.5) | not set |
 
 The module downloads an asset of its own name because a stock headless image has other pins and would cut the J1 link
 (R-17, [gaggimate.md](../architecture/gaggimate.md) section 5). `GM_OTA_DISPLAY_FILESYSTEM` can be overridden too, but
@@ -117,8 +119,9 @@ tag, on 2026-12-09 (L-T92-1, [lab notebook](../lab-notebook/2026-12-09.md)).
 - **The module's own rollback covers only the first minute.** A new module image runs on trial: it is kept once it is
   on the home Wi-Fi with its web server up after 60 s, and the previous image comes back if it is not by 180 s or if the
   module restarts before it is kept, a power-off included
-  ([ADR 39](../adr/0039-a-new-module-image-is-kept-only-once-healthy.md); not yet seen on the machine,
-  [#148](https://github.com/pvyleta/gaggimate/issues/148)). An image that fails later, or both images bad, still needs
+  ([ADR 39](../adr/0039-a-new-module-image-is-kept-only-once-healthy.md); BENCH off mains on 2026-12-11 with test
+  builds, [#148](https://github.com/pvyleta/gaggimate/issues/148): a healthy build kept, and a build restarted during
+  its trial or never healthy rolled back). An image that fails later, or both images bad, still needs
   USB (section 7.5). Meanwhile another update is refused (`esp_ota_begin` fails with `ESP_ERR_OTA_ROLLBACK_INVALID_STATE`)
   and shows as failed: wait a minute after an update before the next one. The module's log at
   `/api/controller/log` (`gm.py log`) says `module image: ... kept` or why it went back. Releases made before it keep a
@@ -497,4 +500,4 @@ under Git Bash even with `core.autocrlf=true`.
   nothing, so a real download and the restart are not covered there.
 - On the machine (BENCH): the first release installed over Wi-Fi, off mains, on 2026-12-08 (L-179); the update through
   the module on mains (L-180); a test build installed by tag, the way back by tag and the gate's refusals on 2026-12-09
-  (L-T92-1). The open case is in section 2.5.
+  (L-T92-1); the module's rollback, off mains on 2026-12-11 (section 2.5).
