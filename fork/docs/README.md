@@ -9,8 +9,9 @@ As of 2026-12-11:
 
 - Both boards run GaggiMate on the owner's Gaggia Classic, on mains, in daily use. They run the release
   `v1.10.0-gaggifree4` (since 2026-12-11), installed with Update in the web UI from Brew. A day of use with both rockers
-  is still open ([#218](https://github.com/pvyleta/gaggimate/issues/218)), and the web UI does not show the Standby the
-  module enters before the download ([#275](https://github.com/pvyleta/gaggimate/issues/275)).
+  is still open ([#218](https://github.com/pvyleta/gaggimate/issues/218)).
+- The BlackPill has bootloader v3, flashed over the ST-Link on 2026-12-11
+  ([#219](https://github.com/pvyleta/gaggimate/issues/219)).
 - The BlackPill updates through the module over J1, and the module updates over Wi-Fi from the fork's releases
   ([firmware-update.md](architecture/firmware-update.md), [releasing.md](runbooks/releasing.md)).
 - The work is tracked in [GitHub Issues](https://github.com/pvyleta/gaggimate/issues) and on the

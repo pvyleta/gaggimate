@@ -285,11 +285,11 @@ Was R-17 in part.
   checked before the bootloader takes it, runs on trial, and falls back to the other slot if it is not confirmed (SQ-02);
   an update is refused while a process runs and starts by switching every output off (firmware-update.md 7.6). A new
   module image runs on trial too, and goes back to the previous one if it restarts or is not on its network with its web
-  server up within its first minutes ([ADR 39](../adr/0039-a-new-module-image-is-kept-only-once-healthy.md); built and
-  host-tested).
+  server up within its first minutes ([ADR 39](../adr/0039-a-new-module-image-is-kept-only-once-healthy.md)).
 - **Established.** BENCH: an update through the module, off mains (T-32) and on mains (L-180). Host- and sim-tested
   (firmware-update.md 11.6).
-- **Open.** The bench of bootloader v3 and the trap flashes (#219); the bench of the module's rollback (#148).
+  BENCH, off mains, 2026-12-11: bootloader v3 on the board (#219) and the module's rollback (#148).
+- **Open.** None.
 
 ### H-12: Electric shock while working on the machine
 
@@ -319,9 +319,10 @@ Was R-16.
   task, or a rocker task, misses its mark (T-05, T-83); the hardware watchdog resets
   a hung processor; the next boot reports what stopped it (T-15).
 - **Established.** Host-tested and sim-tested (`safety.robot`, `fault_traps.robot`, `reset_flags.robot`). BENCH: the
-  outputs read off over SWD at a stop (T-13); daily use on mains since 2026-12-07 (L-167).
-- **Open.** The traps and the rocker-task watchdog on the machine (#219, #218); test faults that stall the heater and pump
-  tasks (T-84, #175).
+  outputs read off over SWD at a stop (T-13); daily use on mains since 2026-12-07 (L-167); the traps and a stalled
+  rocker or heater task on the board, off mains, 2026-12-11 (#219).
+- **Open.** A day of use with the rocker tasks watched (#218); a stalled pump task with its gate on, which needs mains
+  (#175).
 
 ## Former risk entries
 

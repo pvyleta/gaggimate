@@ -21,6 +21,10 @@ of section 10). That release is expected to be `v1.10.0-gaggifree4`, written `<t
 `install_needs_owner.py` asks for one (section 10), and putting the machine back on mains (section 11). Nothing on the
 board is touched. The agent runs every command from the PC.
 
+**Run on 2026-12-11**, all of it passing; what each step showed is on
+[#219](https://github.com/pvyleta/gaggimate/issues/219) and in the
+[lab notebook](../lab-notebook/2026-12-11.md). The text below is the sheet as it was run.
+
 Written on 2026-12-11 against `origin/master` at `151917db`, the commit `v1.10.0-gaggifree4` was being cut from; section
 10 was added the same day against `a8451c0e` (#278). Every expected line below is DERIVED from that code. None of it has
 been seen on the board yet.
