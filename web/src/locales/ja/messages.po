@@ -128,6 +128,10 @@ msgstr "{recentShotCount, plural, other {# ショット}}"
 msgid "{scaleName} disconnected"
 msgstr "{scaleName} の接続が切れました"
 
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "{seconds} s run"
+msgstr "{seconds} 秒計測"
+
 #: src/pages/Settings/PatchNotes.jsx
 msgid "{total, plural, one {# commit} other {# commits}}"
 msgstr "{total, plural, other {# 件のコミット}}"
@@ -175,14 +179,6 @@ msgstr "1 bar のみ"
 #: src/pages/ShotAnalyzer/components/shotDetails/ShotMainInfoCard.jsx
 msgid "1 year ago"
 msgstr "1 年前"
-
-#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "10 s run"
-msgstr "10 秒計測"
-
-#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "30 s run"
-msgstr "30 秒計測"
 
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 msgid "9 bar only"
@@ -2079,8 +2075,8 @@ msgid "Fill the water tank and close the steam knob."
 msgstr "水タンクに水を入れ、スチームノブを閉じてください。"
 
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "Fill the water tank. About 10 g of water a second comes out at 1 bar, so use a jug that holds at least 500 ml. The heater stays off during the runs; a cool boiler gives the most accurate result."
-msgstr "給水タンクを満たしてください。1 bar では毎秒約 10 g の水が出るため、500 ml 以上入るジャグを使ってください。計測中ヒーターはオフのままです。ボイラーが冷えているほど正確な結果になります。"
+msgid "Fill the water tank before each pressure. Up to 10 g of water a second comes out at 1 bar, so use a jug that holds at least 1 litre. The heater stays off during the runs, and the machine goes to Standby after each run."
+msgstr "各圧力の前に給水タンクを満たしてください。1 bar では毎秒最大 10 g の水が出るため、1 リットル以上入るジャグを使ってください。計測中ヒーターはオフのままで、各計測の後にマシンはスタンバイになります。"
 
 #: src/pages/ShotAnalyzer/components/library/LibrarySection.jsx
 msgid "Filter library source"
@@ -2190,8 +2186,8 @@ msgid "For 120 V machines, heater coordination should generally remain enabled. 
 msgstr "120 V のマシンでは、通常ヒーター協調を有効のままにしてください。抽出ヒーターとスチームヒーターを同時に動作させると回路が過負荷になり、ヒューズが切れたりブレーカーが落ちたりして、火災の危険があります。マシンと電源回路が両方のヒーターを同時に動作させる定格を満たしている場合にのみ無効にしてください。"
 
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "For a kitchen scale. For each pressure, a set-up run lets you turn the steam valve until the pressure holds; then the pump holds it for 10 s and for 30 s, and you weigh the water from each run. The hold is timed from when the pressure is reached, and the difference between the two runs gives the flow."
-msgstr "キッチンスケール用です。各圧力で、まず調整運転で圧力が安定するまでスチームバルブを回します。次にポンプがその圧力を 10 秒と 30 秒保持し、それぞれの水の重さを量ります。保持時間は圧力に達した時点から数え、2 回の差から流量を求めます。"
+msgid "For a kitchen scale. For each pressure, a set-up run lets you turn the steam valve until the pressure holds; then the pump holds it for {SHORT_S} s and for {LONG_S} s, and you weigh the water from each run. The hold is timed from when the pressure is reached, and the difference between the two runs gives the flow."
+msgstr "キッチンスケール用です。各圧力で、まず調整運転で圧力が安定するまでスチームバルブを回します。次にポンプがその圧力を {SHORT_S} 秒と {LONG_S} 秒保持し、それぞれの水の重さを量ります。保持時間は圧力に達した時点から数え、2 回の差から流量を求めます。"
 
 #: src/pages/SetupWizard/index.jsx
 msgid "For further information on how to use and configure GaggiMate please consult our documentation and guides!"
@@ -4425,12 +4421,12 @@ msgid "Rendering PNG export..."
 msgstr "PNG エクスポートをレンダリング中..."
 
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "Repeat 10 s run"
-msgstr "10 秒計測をやり直す"
+msgid "Repeat {LONG_S} s run"
+msgstr "{LONG_S} 秒計測をやり直す"
 
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "Repeat 30 s run"
-msgstr "30 秒計測をやり直す"
+msgid "Repeat {SHORT_S} s run"
+msgstr "{SHORT_S} 秒計測をやり直す"
 
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 msgid "Repeat run"
@@ -5881,17 +5877,17 @@ msgstr "GaggiMate をインストールしていただきありがとうござ�
 msgid "Thank you for installing GaggiMate! Your machine is ready for its first shot."
 msgstr "GaggiMate をインストールしていただきありがとうございます！マシンは最初のショットの準備ができました。"
 
+#: src/components/PumpFlowCalibration/manual/useManualCalibration.js
+msgid "The {LONG_HOLD_S} s run did not pump more water than the {SHORT_HOLD_S} s run. Repeat both runs."
+msgstr "{LONG_HOLD_S} 秒計測の送水量が {SHORT_HOLD_S} 秒計測より多くありません。両方をやり直してください。"
+
+#: src/components/PumpFlowCalibration/manual/useManualCalibration.js
+msgid "The {LONG_HOLD_S} s run must weigh more than the {SHORT_HOLD_S} s run. Check the weights you entered."
+msgstr "{LONG_HOLD_S} 秒計測は {SHORT_HOLD_S} 秒計測より重くなるはずです。入力した重さを確認してください。"
+
 #: src/utils/machineProfiles.js
 msgid "The {profileName} profile is not supported by your current board or firmware."
 msgstr "{profileName} プロファイルは、現在のボードまたはファームウェアではサポートされていません。"
-
-#: src/components/PumpFlowCalibration/manual/useManualCalibration.js
-msgid "The 30 s run did not pump more water than the 10 s run. Repeat both runs."
-msgstr "30 秒計測の送水量が 10 秒計測より多くありません。両方をやり直してください。"
-
-#: src/components/PumpFlowCalibration/manual/useManualCalibration.js
-msgid "The 30 s run must weigh more than the 10 s run. Check the weights you entered."
-msgstr "30 秒計測は 10 秒計測より重くなるはずです。入力した重さを確認してください。"
 
 #: src/app/MachineSetup.jsx
 msgid "The app forgets {host}. Nothing changes on the machine, and you can add it again any time."
@@ -6742,8 +6738,8 @@ msgid "weeks"
 msgstr "週"
 
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "weighed (30 s − 10 s run)"
-msgstr "計量値（30 秒 − 10 秒）"
+msgid "weighed ({LONG_S} s − {SHORT_S} s run)"
+msgstr "計量値（{LONG_S} 秒 − {SHORT_S} 秒）"
 
 #: src/pages/DashboardSettings/index.jsx
 #: src/pages/Home/cards/ProfileCard.jsx

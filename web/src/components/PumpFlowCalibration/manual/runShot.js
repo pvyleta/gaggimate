@@ -15,11 +15,12 @@ import { t } from '@lingui/core/macro';
 const CALIBRATION_IDS = new Set([CALIBRATION_PROFILE_ID, SETUP_PROFILE_ID, RUN_PROFILE_ID]);
 // A stop sent before the module reported the process active may never show one; end the wait after this.
 const STOP_GRACE_MS = 3000;
+const MODE_STANDBY = 0;
 
 /**
  * Runs one calibration profile on the machine as the Bluetooth-scale tool does: save and select the profile, brew
- * mode, start, wait for the end, then put the previous profile back and delete the calibration profile, so that the
- * machine is never left on it.
+ * mode, start, wait for the end. Then, unlike that tool, Standby; then put the previous profile back and delete the
+ * calibration profile, so that the machine is never left on it.
  *
  * Returns { stop, done }. stop() ends the run early. done resolves to { stopped, shot }: shot is the parsed shot log
  * when `record` is set and the run was not stopped, else null. It rejects with an Error whose message is for the user.
@@ -29,6 +30,7 @@ export function startCalibrationShot(apiService, { profile, record, log }) {
   let stopRequested = false;
   let activated = false;
   let ended = false; // the module reported the process active and then no longer
+  let brewModeSet = false;
   let endWait = null; // { resolve, reject } while waiting for the end of the process
   let savedId = null;
   let savedWake = null;
@@ -136,6 +138,7 @@ export function startCalibrationShot(apiService, { profile, record, log }) {
       await apiService.request({ tp: 'req:profiles:save', profile });
       await apiService.request({ tp: 'req:profiles:select', id: profile.id });
       apiService.send({ tp: 'req:change-mode', mode: MODE_BREW });
+      brewModeSet = true;
       await new Promise(r => setTimeout(r, POST_MODE_SETTLE_MS));
 
       const preIds = record ? new Set((await fetchShotIndex()).map(e => e.id)) : null;
@@ -164,6 +167,9 @@ export function startCalibrationShot(apiService, { profile, record, log }) {
       detach();
       // A failed wait (timeout, lost connection) may leave the pump running.
       if (activated && !ended) apiService.send({ tp: 'req:process:deactivate' });
+      // Standby after every run, whatever the mode was before: brew mode would heat the boiler to the restored
+      // profile's temperature while the owner weighs the water.
+      if (brewModeSet) apiService.send({ tp: 'req:change-mode', mode: MODE_STANDBY });
       await restore(previousProfileId);
     }
   };

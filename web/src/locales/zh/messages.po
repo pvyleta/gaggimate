@@ -128,6 +128,10 @@ msgstr "{recentShotCount, plural, other {# 次萃取}}"
 msgid "{scaleName} disconnected"
 msgstr "{scaleName} 已断开"
 
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "{seconds} s run"
+msgstr "{seconds} 秒测试"
+
 #: src/pages/Settings/PatchNotes.jsx
 msgid "{total, plural, one {# commit} other {# commits}}"
 msgstr "{total, plural, other {# 个提交}}"
@@ -175,14 +179,6 @@ msgstr "仅 1 bar"
 #: src/pages/ShotAnalyzer/components/shotDetails/ShotMainInfoCard.jsx
 msgid "1 year ago"
 msgstr "1 年前"
-
-#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "10 s run"
-msgstr "10 秒测试"
-
-#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "30 s run"
-msgstr "30 秒测试"
 
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 msgid "9 bar only"
@@ -2079,8 +2075,8 @@ msgid "Fill the water tank and close the steam knob."
 msgstr "请加满水箱并关闭蒸汽旋钮。"
 
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "Fill the water tank. About 10 g of water a second comes out at 1 bar, so use a jug that holds at least 500 ml. The heater stays off during the runs; a cool boiler gives the most accurate result."
-msgstr "加满水箱。1 bar 时每秒约出水 10 g，所以请使用至少 500 ml 的量杯。测试期间加热器保持关闭；锅炉越凉，结果越准确。"
+msgid "Fill the water tank before each pressure. Up to 10 g of water a second comes out at 1 bar, so use a jug that holds at least 1 litre. The heater stays off during the runs, and the machine goes to Standby after each run."
+msgstr "每个压力开始前加满水箱。1 bar 时每秒最多出水 10 g，所以请使用至少 1 升的量杯。测试期间加热器保持关闭，每次测试后咖啡机会进入待机。"
 
 #: src/pages/ShotAnalyzer/components/library/LibrarySection.jsx
 msgid "Filter library source"
@@ -2190,8 +2186,8 @@ msgid "For 120 V machines, heater coordination should generally remain enabled. 
 msgstr "对于 120 V 咖啡机，通常应保持启用加热协调。同时运行冲煮和蒸汽加热器可能会使电路过载、烧断保险丝或使断路器跳闸，并引发火灾隐患。仅当咖啡机和供电电路的额定值足以同时为两个加热器供电时，才可禁用此功能。"
 
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "For a kitchen scale. For each pressure, a set-up run lets you turn the steam valve until the pressure holds; then the pump holds it for 10 s and for 30 s, and you weigh the water from each run. The hold is timed from when the pressure is reached, and the difference between the two runs gives the flow."
-msgstr "适用于厨房秤。对每个压力，先进行一次调节运行，转动蒸汽阀直到压力稳定；然后水泵分别保持该压力 10 秒和 30 秒，你称量每次出的水。保持时间从达到压力时开始计算，两次的差值得出流量。"
+msgid "For a kitchen scale. For each pressure, a set-up run lets you turn the steam valve until the pressure holds; then the pump holds it for {SHORT_S} s and for {LONG_S} s, and you weigh the water from each run. The hold is timed from when the pressure is reached, and the difference between the two runs gives the flow."
+msgstr "适用于厨房秤。对每个压力，先进行一次调节运行，转动蒸汽阀直到压力稳定；然后水泵分别保持该压力 {SHORT_S} 秒和 {LONG_S} 秒，你称量每次出的水。保持时间从达到压力时开始计算，两次的差值得出流量。"
 
 #: src/pages/SetupWizard/index.jsx
 msgid "For further information on how to use and configure GaggiMate please consult our documentation and guides!"
@@ -4425,12 +4421,12 @@ msgid "Rendering PNG export..."
 msgstr "正在渲染 PNG 导出..."
 
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "Repeat 10 s run"
-msgstr "重做 10 秒测试"
+msgid "Repeat {LONG_S} s run"
+msgstr "重做 {LONG_S} 秒测试"
 
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "Repeat 30 s run"
-msgstr "重做 30 秒测试"
+msgid "Repeat {SHORT_S} s run"
+msgstr "重做 {SHORT_S} 秒测试"
 
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 msgid "Repeat run"
@@ -5881,17 +5877,17 @@ msgstr "感谢你安装 GaggiMate！"
 msgid "Thank you for installing GaggiMate! Your machine is ready for its first shot."
 msgstr "感谢你安装 GaggiMate！你的咖啡机已准备好进行首次萃取。"
 
+#: src/components/PumpFlowCalibration/manual/useManualCalibration.js
+msgid "The {LONG_HOLD_S} s run did not pump more water than the {SHORT_HOLD_S} s run. Repeat both runs."
+msgstr "{LONG_HOLD_S} 秒测试泵出的水没有比 {SHORT_HOLD_S} 秒测试多。请重做两次测试。"
+
+#: src/components/PumpFlowCalibration/manual/useManualCalibration.js
+msgid "The {LONG_HOLD_S} s run must weigh more than the {SHORT_HOLD_S} s run. Check the weights you entered."
+msgstr "{LONG_HOLD_S} 秒测试的重量必须大于 {SHORT_HOLD_S} 秒测试。请检查输入的重量。"
+
 #: src/utils/machineProfiles.js
 msgid "The {profileName} profile is not supported by your current board or firmware."
 msgstr "你当前的主板或固件不支持 {profileName} 配置。"
-
-#: src/components/PumpFlowCalibration/manual/useManualCalibration.js
-msgid "The 30 s run did not pump more water than the 10 s run. Repeat both runs."
-msgstr "30 秒测试泵出的水没有比 10 秒测试多。请重做两次测试。"
-
-#: src/components/PumpFlowCalibration/manual/useManualCalibration.js
-msgid "The 30 s run must weigh more than the 10 s run. Check the weights you entered."
-msgstr "30 秒测试的重量必须大于 10 秒测试。请检查输入的重量。"
 
 #: src/app/MachineSetup.jsx
 msgid "The app forgets {host}. Nothing changes on the machine, and you can add it again any time."
@@ -6742,8 +6738,8 @@ msgid "weeks"
 msgstr "周"
 
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "weighed (30 s − 10 s run)"
-msgstr "称重（30 秒 − 10 秒）"
+msgid "weighed ({LONG_S} s − {SHORT_S} s run)"
+msgstr "称重（{LONG_S} 秒 − {SHORT_S} 秒）"
 
 #: src/pages/DashboardSettings/index.jsx
 #: src/pages/Home/cards/ProfileCard.jsx

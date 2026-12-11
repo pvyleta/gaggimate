@@ -48,9 +48,9 @@ function errorText(err) {
     case 'no-flow':
       return t`The shot log shows no pump flow.`;
     case 'grams-not-more':
-      return t`The 30 s run must weigh more than the 10 s run. Check the weights you entered.`;
+      return t`The ${LONG_HOLD_S} s run must weigh more than the ${SHORT_HOLD_S} s run. Check the weights you entered.`;
     case 'pumped-not-more':
-      return t`The 30 s run did not pump more water than the 10 s run. Repeat both runs.`;
+      return t`The ${LONG_HOLD_S} s run did not pump more water than the ${SHORT_HOLD_S} s run. Repeat both runs.`;
     case 'factor-range': {
       const factor = p.factor.toFixed(3);
       return t`The factor at ${pressure} bar is ${factor}, outside the plausible range of 0.5 to 2. Check the weights, and that the steam valve was not moved between the runs.`;
@@ -71,7 +71,7 @@ function errorText(err) {
 /**
  * useManualCalibration
  * The kitchen-scale calibration (#299) as a wizard: for each pressure chosen, a set-up run (the owner turns the steam
- * valve until the pressure holds), a 10 s and a 30 s run, each weighed by hand, then the factor. The summary shows the
+ * valve until the pressure holds), a short and a long run, each weighed by hand, then the factor. The summary shows the
  * old and new coefficients and saves them.
  */
 export function useManualCalibration({ currentCoeffs, onApplied }) {
