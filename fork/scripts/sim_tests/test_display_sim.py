@@ -23,6 +23,8 @@ import gzip
 import json
 import os
 import re
+import socket
+import struct
 import sys
 import time
 import unittest
@@ -635,6 +637,45 @@ class ControllerErrorMessageTests(SimTestCase):
 
     def test_a_code_the_module_does_not_know_stays_unknown(self):
         self.assertEqual(self.message_for(65), "Unknown error")
+
+
+def masked_text_frame(payload):
+    """A WebSocket text frame as a client sends it: RFC 6455 has a client mask its frames."""
+    assert len(payload) < 126, "a longer payload needs the extended length"
+    key = os.urandom(4)
+    return bytes([0x81, 0x80 | len(payload)]) + key + bytes(b ^ key[i % 4] for i, b in enumerate(payload))
+
+
+@fork_only
+class ClientResetTests(SimTestCase):
+    """#295: a client that resets its connection while the simulator writes to it ends that connection, not the simulator.
+    The simulator's web server (sim/web/ESPAsyncWebServer.cpp) ignores SIGPIPE. Upstream's does not: after a reset, its
+    first write to the socket fails and the second raises SIGPIPE, which ends the program with exit status -13."""
+
+    UPGRADE = (b"GET /ws HTTP/1.1\r\nHost: sim\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+               b"Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n")
+
+    def test_a_client_that_resets_while_the_simulator_writes_to_it_leaves_it_running(self):
+        host, port = HOST.rsplit(":", 1)
+        sock = socket.socket()
+        # A small receive window, which the replies below fill: the simulator then waits in its send loop for the reset.
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4096)
+        sock.settimeout(5)
+        sock.connect((host, int(port)))
+        try:
+            sock.sendall(self.UPGRADE)
+            reply = b""
+            while b"\r\n\r\n" not in reply:
+                reply += sock.recv(1)
+            self.assertIn(b" 101 ", reply.split(b"\r\n")[0])
+            request = json.dumps({"tp": "req:profiles:list", "rid": "client-reset"}).encode()
+            sock.sendall(masked_text_frame(request) * 200)
+            time.sleep(1)
+        finally:
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+            sock.close()  # a reset, with replies still to send
+        time.sleep(1)
+        self.assertEqual(self.m.http("GET", "/api/status")[0], 200)
 
 
 if __name__ == "__main__":
