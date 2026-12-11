@@ -110,6 +110,8 @@ jobs:
       # The slot header layout: the bootloader's C++ header is the one source, and the Python writer of slot.bin and the
       # bench reader must match it.
       - run: python -m unittest discover -s fork/scripts/build -p "test_slot_layout.py"
+      # The module's first-install image for the install guide's browser flasher (release_fork.sh, fork/site/).
+      - run: python -m unittest discover -s fork/scripts/build -p "test_merge_module_image.py"
 
   stm32:
     needs: changes
@@ -182,6 +184,14 @@ jobs:
         run: bash fork/scripts/build/build_controller_images.sh
       - name: Build the module
         run: bash fork/scripts/ci/build_report.sh display-headless-n16r8
+      # The first-install image a release carries, from this build's real bootloader and partition table (release_fork.sh).
+      - name: Merge the module's first-install image
+        run: python fork/scripts/build/merge_module_image.py .pio/build/display-headless-n16r8 -o display-headless-n16r8-factory.bin
+      - uses: actions/upload-artifact@v7
+        with:
+          name: display-headless-n16r8-factory
+          path: display-headless-n16r8-factory.bin
+          retention-days: 7
 
   native:
     needs: changes
