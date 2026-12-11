@@ -2082,6 +2082,10 @@ msgstr "字段"
 msgid "File export failed."
 msgstr "文件导出失败。"
 
+#: src/components/BoilerCooling.jsx
+msgid "Fill the tank, open the steam valve and put a jug of at least 1 litre under the steam wand; the first spurts are hot. Cold water then flows through the boiler, heater off, until it reads {target} °C."
+msgstr "加满水箱，打开蒸汽阀，在蒸汽棒下放一个至少 1 升的容器；最开始喷出的水很烫。随后冷水在加热器关闭的情况下流过锅炉，直到读数为 {target} °C。"
+
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Fill the water tank and close the steam knob."
 msgstr "请加满水箱并关闭蒸汽旋钮。"
@@ -3554,10 +3558,6 @@ msgstr "打开状态操作菜单"
 #: src/pages/Settings/PluginCard.jsx
 msgid "Open the Home app on your iOS device, select Add Accessory, and enter the setup code shown above."
 msgstr "在 iOS 设备上打开“家庭”App，选择“添加配件”，然后输入上方显示的设置代码。"
-
-#: src/components/BoilerCooling.jsx
-msgid "Open the steam valve and put a 1 litre jug under the steam wand. Cold water then flows through the boiler, heater off, until it reads {target} °C."
-msgstr "打开蒸汽阀，在蒸汽棒下放一个 1 升的容器。随后冷水在加热器关闭的情况下流过锅炉，直到读数为 {target} °C。"
 
 #: src/pages/ShotAnalyzer/components/EmptyState.jsx
 msgid "Opens imported external shots and profiles temporarily without saving them to the browser library."

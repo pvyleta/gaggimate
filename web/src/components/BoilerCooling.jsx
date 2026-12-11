@@ -88,8 +88,9 @@ export default function BoilerCooling() {
     <div className='space-y-3 p-4'>
       <p className='text-base-content/70 text-sm'>
         <Trans>
-          Open the steam valve and put a 1 litre jug under the steam wand. Cold water then flows
-          through the boiler, heater off, until it reads {target} °C.
+          Fill the tank, open the steam valve and put a jug of at least 1 litre under the steam
+          wand; the first spurts are hot. Cold water then flows through the boiler, heater off,
+          until it reads {target} °C.
         </Trans>
       </p>
       <div className='flex items-center justify-between gap-3'>

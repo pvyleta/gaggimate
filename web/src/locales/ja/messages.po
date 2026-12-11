@@ -2082,6 +2082,10 @@ msgstr "フィールド"
 msgid "File export failed."
 msgstr "ファイルのエクスポートに失敗しました。"
 
+#: src/components/BoilerCooling.jsx
+msgid "Fill the tank, open the steam valve and put a jug of at least 1 litre under the steam wand; the first spurts are hot. Cold water then flows through the boiler, heater off, until it reads {target} °C."
+msgstr "タンクを満たし、スチームバルブを開け、スチームワンドの下に1リットル以上入る容器を置いてください。最初の噴出は熱いので注意してください。ヒーターを切った状態で冷水がボイラーを流れ、{target} °C になるまで続きます。"
+
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Fill the water tank and close the steam knob."
 msgstr "水タンクに水を入れ、スチームノブを閉じてください。"
@@ -3554,10 +3558,6 @@ msgstr "ステータスの操作メニューを開く"
 #: src/pages/Settings/PluginCard.jsx
 msgid "Open the Home app on your iOS device, select Add Accessory, and enter the setup code shown above."
 msgstr "iOS デバイスでホームアプリを開き、「アクセサリを追加」を選択して、上記のセットアップコードを入力してください。"
-
-#: src/components/BoilerCooling.jsx
-msgid "Open the steam valve and put a 1 litre jug under the steam wand. Cold water then flows through the boiler, heater off, until it reads {target} °C."
-msgstr "スチームバルブを開け、スチームワンドの下に1リットルの容器を置いてください。ヒーターを切った状態で冷水がボイラーを流れ、{target} °C になるまで続きます。"
 
 #: src/pages/ShotAnalyzer/components/EmptyState.jsx
 msgid "Opens imported external shots and profiles temporarily without saving them to the browser library."

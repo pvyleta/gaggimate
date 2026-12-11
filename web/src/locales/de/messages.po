@@ -2082,6 +2082,10 @@ msgstr "Felder"
 msgid "File export failed."
 msgstr "Dateiexport fehlgeschlagen."
 
+#: src/components/BoilerCooling.jsx
+msgid "Fill the tank, open the steam valve and put a jug of at least 1 litre under the steam wand; the first spurts are hot. Cold water then flows through the boiler, heater off, until it reads {target} °C."
+msgstr "Fülle den Tank, öffne das Dampfventil und stelle einen Krug mit mindestens 1 Liter unter die Dampflanze; die ersten Stöße sind heiß. Dann fließt kaltes Wasser bei ausgeschalteter Heizung durch den Boiler, bis er {target} °C anzeigt."
+
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Fill the water tank and close the steam knob."
 msgstr "Fülle den Wassertank und schließe den Dampfdrehknopf."
@@ -3554,10 +3558,6 @@ msgstr "Status-Aktionsmenü öffnen"
 #: src/pages/Settings/PluginCard.jsx
 msgid "Open the Home app on your iOS device, select Add Accessory, and enter the setup code shown above."
 msgstr "Öffne die Home-App auf deinem iOS-Gerät, wähle Gerät hinzufügen und gib den oben angezeigten Setup-Code ein."
-
-#: src/components/BoilerCooling.jsx
-msgid "Open the steam valve and put a 1 litre jug under the steam wand. Cold water then flows through the boiler, heater off, until it reads {target} °C."
-msgstr "Öffne das Dampfventil und stelle einen 1-Liter-Krug unter die Dampflanze. Dann fließt kaltes Wasser bei ausgeschalteter Heizung durch den Boiler, bis er {target} °C anzeigt."
 
 #: src/pages/ShotAnalyzer/components/EmptyState.jsx
 msgid "Opens imported external shots and profiles temporarily without saving them to the browser library."

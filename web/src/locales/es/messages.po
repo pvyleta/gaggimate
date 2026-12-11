@@ -2082,6 +2082,10 @@ msgstr "Campos"
 msgid "File export failed."
 msgstr "Error al exportar el archivo."
 
+#: src/components/BoilerCooling.jsx
+msgid "Fill the tank, open the steam valve and put a jug of at least 1 litre under the steam wand; the first spurts are hot. Cold water then flows through the boiler, heater off, until it reads {target} °C."
+msgstr "Llena el depósito, abre la válvula de vapor y pon una jarra de al menos 1 litro bajo la lanza de vapor; los primeros chorros salen calientes. Entonces pasa agua fría por la caldera, con la resistencia apagada, hasta que marque {target} °C."
+
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Fill the water tank and close the steam knob."
 msgstr "Llena el depósito de agua y cierra la llave de vapor."
@@ -3554,10 +3558,6 @@ msgstr "Abrir menú de acciones de estado"
 #: src/pages/Settings/PluginCard.jsx
 msgid "Open the Home app on your iOS device, select Add Accessory, and enter the setup code shown above."
 msgstr "Abre la app Casa en tu dispositivo iOS, selecciona Añadir accesorio e introduce el código de configuración que se muestra arriba."
-
-#: src/components/BoilerCooling.jsx
-msgid "Open the steam valve and put a 1 litre jug under the steam wand. Cold water then flows through the boiler, heater off, until it reads {target} °C."
-msgstr "Abre la válvula de vapor y pon una jarra de 1 litro bajo la lanza de vapor. Entonces pasa agua fría por la caldera, con la resistencia apagada, hasta que marque {target} °C."
 
 #: src/pages/ShotAnalyzer/components/EmptyState.jsx
 msgid "Opens imported external shots and profiles temporarily without saving them to the browser library."
