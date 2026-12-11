@@ -668,10 +668,6 @@ msgstr "Bluetooth scale"
 msgid "Bluetooth, {rssi}dB (Roundtrip: {lat} ms, Resends: {rtx})"
 msgstr "Bluetooth, {rssi}dB (Roundtrip: {lat} ms, Resends: {rtx})"
 
-#: src/components/BoilerCooling.jsx
-msgid "Boiler"
-msgstr "Boiler"
-
 #: src/app/notifications.js
 msgid "Boiler at {temperature} °C"
 msgstr "Boiler at {temperature} °C"
@@ -1154,6 +1150,10 @@ msgstr "Convert to Pro"
 #: src/pages/Settings/tabs/CalibrationTab.jsx
 msgid "Cool the boiler"
 msgstr "Cool the boiler"
+
+#: src/components/BoilerCooling.jsx
+msgid "Cooled to {target} °C. The machine is in Standby."
+msgstr "Cooled to {target} °C. The machine is in Standby."
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
@@ -2082,6 +2082,10 @@ msgstr "Fields"
 msgid "File export failed."
 msgstr "File export failed."
 
+#: src/components/BoilerCooling.jsx
+msgid "Fill the tank, open the steam valve and put a jug of at least 1 litre under the steam wand; the first spurts are hot. Cold water then flows through the boiler, heater off, until it reads {target} °C."
+msgstr "Fill the tank, open the steam valve and put a jug of at least 1 litre under the steam wand; the first spurts are hot. Cold water then flows through the boiler, heater off, until it reads {target} °C."
+
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Fill the water tank and close the steam knob."
 msgstr "Fill the water tank and close the steam knob."
@@ -2089,10 +2093,6 @@ msgstr "Fill the water tank and close the steam knob."
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 msgid "Fill the water tank before each pressure. Up to 10 g of water a second comes out at 1 bar, so use a jug that holds at least 1 litre. The heater stays off during the runs, and the machine goes to Standby after each run."
 msgstr "Fill the water tank before each pressure. Up to 10 g of water a second comes out at 1 bar, so use a jug that holds at least 1 litre. The heater stays off during the runs, and the machine goes to Standby after each run."
-
-#: src/components/BoilerCooling.jsx
-msgid "Fill the water tank, put a jug of at least 1 litre under the steam wand and open the steam valve. The first spurts are steam and very hot water. The sensor lags the water a little, so the boiler can warm up a few degrees after the stop. A run stops after at most {minutes} minutes."
-msgstr "Fill the water tank, put a jug of at least 1 litre under the steam wand and open the steam valve. The first spurts are steam and very hot water. The sensor lags the water a little, so the boiler can warm up a few degrees after the stop. A run stops after at most {minutes} minutes."
 
 #: src/pages/ShotAnalyzer/components/library/LibrarySection.jsx
 msgid "Filter library source"
@@ -2196,10 +2196,6 @@ msgstr "Flush recommended"
 #: src/pages/Home/FlushButton.jsx
 msgid "Flush water"
 msgstr "Flush water"
-
-#: src/components/BoilerCooling.jsx
-msgid "Flushing at {bar} bar until the boiler reads {target} °C..."
-msgstr "Flushing at {bar} bar until the boiler reads {target} °C..."
 
 #: src/pages/Settings/tabs/HeaterCoordinationSection.jsx
 msgid "For 120 V machines, heater coordination should generally remain enabled. Running the brew and steam heaters simultaneously can overload the circuit, blow a fuse or trip a breaker, and create a fire hazard. Only disable it if the machine and supply circuit are rated to power both heaters together."
@@ -3407,6 +3403,10 @@ msgstr "Not connected to the machine"
 msgid "Not connected to Wi-Fi"
 msgstr "Not connected to Wi-Fi"
 
+#: src/components/BoilerCooling.jsx
+msgid "Not cool yet after {minutes} minutes; refill the tank and start again."
+msgstr "Not cool yet after {minutes} minutes; refill the tank and start again."
+
 #: src/pages/SetupWizard/MachineStep.jsx
 msgid "Not detected"
 msgstr "Not detected"
@@ -3863,7 +3863,6 @@ msgstr "Presets..."
 msgid "Press <0><1/></0> to build a statistic."
 msgstr "Press <0><1/></0> to build a statistic."
 
-#: src/components/BoilerCooling.jsx
 #: src/components/ExtendedProfileChart.jsx
 #: src/pages/Home/cards/ProfileCard.jsx
 #: src/pages/Home/cards/RecentShotsCard.jsx
@@ -4269,10 +4268,6 @@ msgstr "Pumped-water target"
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 msgid "pumped, estimated"
 msgstr "pumped, estimated"
-
-#: src/components/BoilerCooling.jsx
-msgid "Pushes cold water from the tank through the boiler and out of the steam wand at {bar} bar, heater off, until the boiler reads the target temperature; then the machine goes to Standby. Useful before a PID autotune, which needs the boiler below 50 °C."
-msgstr "Pushes cold water from the tank through the boiler and out of the steam wand at {bar} bar, heater off, until the boiler reads the target temperature; then the machine goes to Standby. Useful before a PID autotune, which needs the boiler below 50 °C."
 
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 msgid "Put a cup under the steam wand and open the steam valve. Start the run, then turn the valve until the gauge holds {pressure} bar steadily, opened as far as it goes while the pressure still holds. Press Stop when it is steady. Do not touch the valve after this."
@@ -5551,10 +5546,6 @@ msgctxt "shot stop"
 msgid "Stop"
 msgstr "Stop"
 
-#: src/components/BoilerCooling.jsx
-msgid "Stop at (°C)"
-msgstr "Stop at (°C)"
-
 #: src/pages/ShotAnalyzer/components/analysisTable/AnalysisTableChrome.jsx
 msgid "Stop reason"
 msgstr "Stop reason"
@@ -5567,10 +5558,6 @@ msgstr "Stop replay and restore chart"
 msgid "Stop when"
 msgstr "Stop when"
 
-#: src/components/BoilerCooling.jsx
-msgid "Stopped after {minutes} minutes; press Start to go on."
-msgstr "Stopped after {minutes} minutes; press Start to go on."
-
 #: src/pages/ShotAnalyzer/services/analyzer/exitReasons.js
 msgid "Stopped: Manually"
 msgstr "Stopped: Manually"
@@ -5580,8 +5567,8 @@ msgid "Stopped: Safety timeout"
 msgstr "Stopped: Safety timeout"
 
 #: src/components/BoilerCooling.jsx
-msgid "Stopped."
-msgstr "Stopped."
+msgid "Stopped. The machine is in Standby."
+msgstr "Stopped. The machine is in Standby."
 
 #: src/pages/ShotAnalyzer/components/shotChart/labelVisuals.js
 msgid "Stops"
@@ -5955,17 +5942,9 @@ msgstr "The applied profile is unavailable. Your saved machine settings are unch
 msgid "The BLDC pump addon was detected in your system. You can change the pump control characteristics using the values below."
 msgstr "The BLDC pump addon was detected in your system. You can change the pump control characteristics using the values below."
 
-#: src/components/BoilerCooling.jsx
-msgid "The boiler is already at or below the target."
-msgstr "The boiler is already at or below the target."
-
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "The boiler is already hot, so the heater works."
 msgstr "The boiler is already hot, so the heater works."
-
-#: src/components/BoilerCooling.jsx
-msgid "The boiler is at {target} °C or below."
-msgstr "The boiler is at {target} °C or below."
 
 #: src/app/appSettings.js
 msgid "The boiler reached brew temperature."
@@ -6054,10 +6033,6 @@ msgstr "The machine is busy, try again in a moment."
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "The machine is busy. Stop the running process and try again."
 msgstr "The machine is busy. Stop the running process and try again."
-
-#: src/components/BoilerCooling.jsx
-msgid "The machine is in Standby."
-msgstr "The machine is in Standby."
 
 #: src/pages/SetupWizard/index.jsx
 msgid "The machine restarts and connects to your network. Connect this device to {ssid} as well, then open <0>http://{host}</0> or scan the QR code on the machine's display."

@@ -668,10 +668,6 @@ msgstr "Bluetooth スケール"
 msgid "Bluetooth, {rssi}dB (Roundtrip: {lat} ms, Resends: {rtx})"
 msgstr "Bluetooth、{rssi}dB（往復: {lat} ms、再送: {rtx}）"
 
-#: src/components/BoilerCooling.jsx
-msgid "Boiler"
-msgstr "ボイラー"
-
 #: src/app/notifications.js
 msgid "Boiler at {temperature} °C"
 msgstr "ボイラー {temperature} °C"
@@ -1154,6 +1150,10 @@ msgstr "Pro に変換"
 #: src/pages/Settings/tabs/CalibrationTab.jsx
 msgid "Cool the boiler"
 msgstr "ボイラーを冷却"
+
+#: src/components/BoilerCooling.jsx
+msgid "Cooled to {target} °C. The machine is in Standby."
+msgstr "{target} °C まで冷却しました。マシンはスタンバイ中です。"
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
@@ -2082,6 +2082,10 @@ msgstr "フィールド"
 msgid "File export failed."
 msgstr "ファイルのエクスポートに失敗しました。"
 
+#: src/components/BoilerCooling.jsx
+msgid "Fill the tank, open the steam valve and put a jug of at least 1 litre under the steam wand; the first spurts are hot. Cold water then flows through the boiler, heater off, until it reads {target} °C."
+msgstr "タンクを満たし、スチームバルブを開け、スチームワンドの下に1リットル以上入る容器を置いてください。最初の噴出は熱いので注意してください。ヒーターを切った状態で冷水がボイラーを流れ、{target} °C になるまで続きます。"
+
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Fill the water tank and close the steam knob."
 msgstr "水タンクに水を入れ、スチームノブを閉じてください。"
@@ -2089,10 +2093,6 @@ msgstr "水タンクに水を入れ、スチームノブを閉じてください
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 msgid "Fill the water tank before each pressure. Up to 10 g of water a second comes out at 1 bar, so use a jug that holds at least 1 litre. The heater stays off during the runs, and the machine goes to Standby after each run."
 msgstr "各圧力の前に給水タンクを満たしてください。1 bar では毎秒最大 10 g の水が出るため、1 リットル以上入るジャグを使ってください。計測中ヒーターはオフのままで、各計測の後にマシンはスタンバイになります。"
-
-#: src/components/BoilerCooling.jsx
-msgid "Fill the water tank, put a jug of at least 1 litre under the steam wand and open the steam valve. The first spurts are steam and very hot water. The sensor lags the water a little, so the boiler can warm up a few degrees after the stop. A run stops after at most {minutes} minutes."
-msgstr "給水タンクを満たし、スチームワンドの下に1リットル以上入る容器を置いて、スチームバルブを開けてください。最初は蒸気と非常に熱いお湯が噴き出します。センサーは水温より少し遅れるため、停止後にボイラーが数度上がることがあります。1回の実行は最長{minutes}分で停止します。"
 
 #: src/pages/ShotAnalyzer/components/library/LibrarySection.jsx
 msgid "Filter library source"
@@ -2196,10 +2196,6 @@ msgstr "フラッシュを推奨"
 #: src/pages/Home/FlushButton.jsx
 msgid "Flush water"
 msgstr "フラッシュ水量"
-
-#: src/components/BoilerCooling.jsx
-msgid "Flushing at {bar} bar until the boiler reads {target} °C..."
-msgstr "ボイラーが {target} °C になるまで {bar} bar で通水しています..."
 
 #: src/pages/Settings/tabs/HeaterCoordinationSection.jsx
 msgid "For 120 V machines, heater coordination should generally remain enabled. Running the brew and steam heaters simultaneously can overload the circuit, blow a fuse or trip a breaker, and create a fire hazard. Only disable it if the machine and supply circuit are rated to power both heaters together."
@@ -3407,6 +3403,10 @@ msgstr "マシンに接続されていません"
 msgid "Not connected to Wi-Fi"
 msgstr "Wi-Fi に接続されていません"
 
+#: src/components/BoilerCooling.jsx
+msgid "Not cool yet after {minutes} minutes; refill the tank and start again."
+msgstr "{minutes} 分たってもまだ冷えていません。タンクに水を足して再開してください。"
+
 #: src/pages/SetupWizard/MachineStep.jsx
 msgid "Not detected"
 msgstr "未検出"
@@ -3863,7 +3863,6 @@ msgstr "プリセット..."
 msgid "Press <0><1/></0> to build a statistic."
 msgstr "<0><1/></0> を押して統計を作成します。"
 
-#: src/components/BoilerCooling.jsx
 #: src/components/ExtendedProfileChart.jsx
 #: src/pages/Home/cards/ProfileCard.jsx
 #: src/pages/Home/cards/RecentShotsCard.jsx
@@ -4269,10 +4268,6 @@ msgstr "送水量の目標"
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 msgid "pumped, estimated"
 msgstr "送水量（推定）"
-
-#: src/components/BoilerCooling.jsx
-msgid "Pushes cold water from the tank through the boiler and out of the steam wand at {bar} bar, heater off, until the boiler reads the target temperature; then the machine goes to Standby. Useful before a PID autotune, which needs the boiler below 50 °C."
-msgstr "ヒーターを切った状態で、タンクの冷水を {bar} bar でボイラーに通し、スチームワンドから出します。ボイラーが目標温度になったらマシンはスタンバイになります。ボイラーを 50 °C 未満にする必要がある PID オートチューンの前に便利です。"
 
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 msgid "Put a cup under the steam wand and open the steam valve. Start the run, then turn the valve until the gauge holds {pressure} bar steadily, opened as far as it goes while the pressure still holds. Press Stop when it is steady. Do not touch the valve after this."
@@ -5551,10 +5546,6 @@ msgctxt "shot stop"
 msgid "Stop"
 msgstr "停止"
 
-#: src/components/BoilerCooling.jsx
-msgid "Stop at (°C)"
-msgstr "停止温度 (°C)"
-
 #: src/pages/ShotAnalyzer/components/analysisTable/AnalysisTableChrome.jsx
 msgid "Stop reason"
 msgstr "停止理由"
@@ -5567,10 +5558,6 @@ msgstr "リプレイを停止してチャートを復元"
 msgid "Stop when"
 msgstr "停止条件"
 
-#: src/components/BoilerCooling.jsx
-msgid "Stopped after {minutes} minutes; press Start to go on."
-msgstr "{minutes} 分で停止しました。続けるには開始を押してください。"
-
 #: src/pages/ShotAnalyzer/services/analyzer/exitReasons.js
 msgid "Stopped: Manually"
 msgstr "停止: 手動"
@@ -5580,8 +5567,8 @@ msgid "Stopped: Safety timeout"
 msgstr "停止: 安全タイムアウト"
 
 #: src/components/BoilerCooling.jsx
-msgid "Stopped."
-msgstr "停止しました。"
+msgid "Stopped. The machine is in Standby."
+msgstr "停止しました。マシンはスタンバイ中です。"
 
 #: src/pages/ShotAnalyzer/components/shotChart/labelVisuals.js
 msgid "Stops"
@@ -5955,17 +5942,9 @@ msgstr "適用されたプロファイルは利用できません。保存済み
 msgid "The BLDC pump addon was detected in your system. You can change the pump control characteristics using the values below."
 msgstr "システムで BLDC ポンプアドオンが検出されました。以下の値でポンプ制御の特性を変更できます。"
 
-#: src/components/BoilerCooling.jsx
-msgid "The boiler is already at or below the target."
-msgstr "ボイラーはすでに目標温度以下です。"
-
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "The boiler is already hot, so the heater works."
 msgstr "ボイラーがすでに熱いため、ヒーターは動作しています。"
-
-#: src/components/BoilerCooling.jsx
-msgid "The boiler is at {target} °C or below."
-msgstr "ボイラーは {target} °C 以下です。"
 
 #: src/app/appSettings.js
 msgid "The boiler reached brew temperature."
@@ -6054,10 +6033,6 @@ msgstr "マシンがビジー状態です。しばらくしてからもう一度
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "The machine is busy. Stop the running process and try again."
 msgstr "マシンがビジー状態です。実行中のプロセスを停止して、もう一度お試しください。"
-
-#: src/components/BoilerCooling.jsx
-msgid "The machine is in Standby."
-msgstr "マシンはスタンバイ中です。"
 
 #: src/pages/SetupWizard/index.jsx
 msgid "The machine restarts and connects to your network. Connect this device to {ssid} as well, then open <0>http://{host}</0> or scan the QR code on the machine's display."

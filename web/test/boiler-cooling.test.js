@@ -4,10 +4,9 @@ import {
   COOLED_READINGS,
   COOLING_MAX_S,
   COOLING_PRESSURE_BAR,
-  DEFAULT_COOLING_TARGET_C,
+  COOLING_TARGET_C,
   coolingProfile,
   countCooledReadings,
-  parseCoolingTarget,
 } from '../src/utils/boilerCooling.js';
 
 test('the cooling profile holds a low pressure, heater off, and is not saved to the history', () => {
@@ -23,14 +22,8 @@ test('the cooling profile holds a low pressure, heater off, and is not saved to 
   assert.ok(!phase.targets, 'only the web UI or the time limit ends the run');
 });
 
-test('the target accepts numbers in range, with a comma or a point', () => {
-  assert.equal(parseCoolingTarget(String(DEFAULT_COOLING_TARGET_C)), DEFAULT_COOLING_TARGET_C);
-  assert.equal(parseCoolingTarget(' 42,5 '), 42.5);
-  assert.equal(parseCoolingTarget('20'), 20);
-  assert.equal(parseCoolingTarget('90'), 90);
-  for (const bad of ['', ' ', 'abc', '19', '91', null, undefined]) {
-    assert.ok(Number.isNaN(parseCoolingTarget(bad)), `${bad} is refused`);
-  }
+test('the run stops below the 50 C a PID autotune needs', () => {
+  assert.ok(COOLING_TARGET_C < 50);
 });
 
 test('the run ends only on readings in a row at or below the target', () => {

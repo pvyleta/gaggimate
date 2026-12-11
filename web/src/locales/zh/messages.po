@@ -668,10 +668,6 @@ msgstr "蓝牙秤"
 msgid "Bluetooth, {rssi}dB (Roundtrip: {lat} ms, Resends: {rtx})"
 msgstr "蓝牙，{rssi}dB（往返：{lat} ms，重发：{rtx}）"
 
-#: src/components/BoilerCooling.jsx
-msgid "Boiler"
-msgstr "锅炉"
-
 #: src/app/notifications.js
 msgid "Boiler at {temperature} °C"
 msgstr "锅炉温度 {temperature} °C"
@@ -1154,6 +1150,10 @@ msgstr "转换为 Pro"
 #: src/pages/Settings/tabs/CalibrationTab.jsx
 msgid "Cool the boiler"
 msgstr "冷却锅炉"
+
+#: src/components/BoilerCooling.jsx
+msgid "Cooled to {target} °C. The machine is in Standby."
+msgstr "已冷却到 {target} °C。机器处于待机状态。"
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
@@ -2082,6 +2082,10 @@ msgstr "字段"
 msgid "File export failed."
 msgstr "文件导出失败。"
 
+#: src/components/BoilerCooling.jsx
+msgid "Fill the tank, open the steam valve and put a jug of at least 1 litre under the steam wand; the first spurts are hot. Cold water then flows through the boiler, heater off, until it reads {target} °C."
+msgstr "加满水箱，打开蒸汽阀，在蒸汽棒下放一个至少 1 升的容器；最开始喷出的水很烫。随后冷水在加热器关闭的情况下流过锅炉，直到读数为 {target} °C。"
+
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Fill the water tank and close the steam knob."
 msgstr "请加满水箱并关闭蒸汽旋钮。"
@@ -2089,10 +2093,6 @@ msgstr "请加满水箱并关闭蒸汽旋钮。"
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 msgid "Fill the water tank before each pressure. Up to 10 g of water a second comes out at 1 bar, so use a jug that holds at least 1 litre. The heater stays off during the runs, and the machine goes to Standby after each run."
 msgstr "每个压力开始前加满水箱。1 bar 时每秒最多出水 10 g，所以请使用至少 1 升的量杯。测试期间加热器保持关闭，每次测试后咖啡机会进入待机。"
-
-#: src/components/BoilerCooling.jsx
-msgid "Fill the water tank, put a jug of at least 1 litre under the steam wand and open the steam valve. The first spurts are steam and very hot water. The sensor lags the water a little, so the boiler can warm up a few degrees after the stop. A run stops after at most {minutes} minutes."
-msgstr "加满水箱，在蒸汽棒下放一个至少 1 升的容器，然后打开蒸汽阀。最开始喷出的是蒸汽和非常烫的水。传感器比水温稍有滞后，所以停止后锅炉温度可能会回升几度。每次运行最多 {minutes} 分钟后停止。"
 
 #: src/pages/ShotAnalyzer/components/library/LibrarySection.jsx
 msgid "Filter library source"
@@ -2196,10 +2196,6 @@ msgstr "建议冲洗"
 #: src/pages/Home/FlushButton.jsx
 msgid "Flush water"
 msgstr "冲洗水"
-
-#: src/components/BoilerCooling.jsx
-msgid "Flushing at {bar} bar until the boiler reads {target} °C..."
-msgstr "以 {bar} bar 冲水，直到锅炉读数为 {target} °C..."
 
 #: src/pages/Settings/tabs/HeaterCoordinationSection.jsx
 msgid "For 120 V machines, heater coordination should generally remain enabled. Running the brew and steam heaters simultaneously can overload the circuit, blow a fuse or trip a breaker, and create a fire hazard. Only disable it if the machine and supply circuit are rated to power both heaters together."
@@ -3407,6 +3403,10 @@ msgstr "未连接到咖啡机"
 msgid "Not connected to Wi-Fi"
 msgstr "未连接 Wi-Fi"
 
+#: src/components/BoilerCooling.jsx
+msgid "Not cool yet after {minutes} minutes; refill the tank and start again."
+msgstr "{minutes} 分钟后仍未冷却；请加满水箱后重新开始。"
+
 #: src/pages/SetupWizard/MachineStep.jsx
 msgid "Not detected"
 msgstr "未检测到"
@@ -3863,7 +3863,6 @@ msgstr "预设..."
 msgid "Press <0><1/></0> to build a statistic."
 msgstr "按 <0><1/></0> 生成统计。"
 
-#: src/components/BoilerCooling.jsx
 #: src/components/ExtendedProfileChart.jsx
 #: src/pages/Home/cards/ProfileCard.jsx
 #: src/pages/Home/cards/RecentShotsCard.jsx
@@ -4269,10 +4268,6 @@ msgstr "泵水量目标"
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 msgid "pumped, estimated"
 msgstr "泵出量（估算）"
-
-#: src/components/BoilerCooling.jsx
-msgid "Pushes cold water from the tank through the boiler and out of the steam wand at {bar} bar, heater off, until the boiler reads the target temperature; then the machine goes to Standby. Useful before a PID autotune, which needs the boiler below 50 °C."
-msgstr "在加热器关闭的情况下，以 {bar} bar 将水箱中的冷水推过锅炉并从蒸汽棒排出，直到锅炉达到目标温度；然后机器进入待机。适合在需要锅炉低于 50 °C 的 PID 自动整定之前使用。"
 
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 msgid "Put a cup under the steam wand and open the steam valve. Start the run, then turn the valve until the gauge holds {pressure} bar steadily, opened as far as it goes while the pressure still holds. Press Stop when it is steady. Do not touch the valve after this."
@@ -5551,10 +5546,6 @@ msgctxt "shot stop"
 msgid "Stop"
 msgstr "停止"
 
-#: src/components/BoilerCooling.jsx
-msgid "Stop at (°C)"
-msgstr "停止温度 (°C)"
-
 #: src/pages/ShotAnalyzer/components/analysisTable/AnalysisTableChrome.jsx
 msgid "Stop reason"
 msgstr "停止原因"
@@ -5567,10 +5558,6 @@ msgstr "停止回放并恢复图表"
 msgid "Stop when"
 msgstr "停止条件"
 
-#: src/components/BoilerCooling.jsx
-msgid "Stopped after {minutes} minutes; press Start to go on."
-msgstr "{minutes} 分钟后已停止；按开始继续。"
-
 #: src/pages/ShotAnalyzer/services/analyzer/exitReasons.js
 msgid "Stopped: Manually"
 msgstr "已停止：手动"
@@ -5580,8 +5567,8 @@ msgid "Stopped: Safety timeout"
 msgstr "已停止：安全超时"
 
 #: src/components/BoilerCooling.jsx
-msgid "Stopped."
-msgstr "已停止。"
+msgid "Stopped. The machine is in Standby."
+msgstr "已停止。机器处于待机状态。"
 
 #: src/pages/ShotAnalyzer/components/shotChart/labelVisuals.js
 msgid "Stops"
@@ -5955,17 +5942,9 @@ msgstr "已应用的配置不可用。你已保存的咖啡机设置保持不变
 msgid "The BLDC pump addon was detected in your system. You can change the pump control characteristics using the values below."
 msgstr "系统中检测到 BLDC 泵附加组件。你可以使用以下数值更改泵的控制特性。"
 
-#: src/components/BoilerCooling.jsx
-msgid "The boiler is already at or below the target."
-msgstr "锅炉已达到或低于目标温度。"
-
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "The boiler is already hot, so the heater works."
 msgstr "锅炉已经是热的，说明加热器工作正常。"
-
-#: src/components/BoilerCooling.jsx
-msgid "The boiler is at {target} °C or below."
-msgstr "锅炉温度已在 {target} °C 或以下。"
 
 #: src/app/appSettings.js
 msgid "The boiler reached brew temperature."
@@ -6054,10 +6033,6 @@ msgstr "咖啡机正忙，请稍后重试。"
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "The machine is busy. Stop the running process and try again."
 msgstr "咖啡机正忙。请停止正在运行的过程后重试。"
-
-#: src/components/BoilerCooling.jsx
-msgid "The machine is in Standby."
-msgstr "机器处于待机状态。"
 
 #: src/pages/SetupWizard/index.jsx
 msgid "The machine restarts and connects to your network. Connect this device to {ssid} as well, then open <0>http://{host}</0> or scan the QR code on the machine's display."
