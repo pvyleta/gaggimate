@@ -696,5 +696,89 @@ class ClientResetTests(SimTestCase):
         self.assertEqual(self.m.http("GET", "/api/status")[0], 200)
 
 
+@fork_only
+class KitchenScaleCalibrationTests(SimTestCase):
+    """#299: the web UI's kitchen-scale pump calibration (web/src/utils/manualPumpCalibration.js, its math tested in
+    web/test/manual-pump-calibration.test.js) relies on the module for three things: a utility profile is not saved as
+    a shot, a phase ends on a pressure target so the hold is timed from there, and the shot log names the hold phase.
+    The profiles below mirror setupProfile() and runProfile() there."""
+
+    @staticmethod
+    def pressure_phase(name, phase, duration, pressure, transition, targets=None):
+        return {"name": name, "phase": phase, "valve": 0, "duration": duration, "temperature": 0,
+                "transition": {"type": transition, "duration": 5 if transition == "ease-out" else 0, "adaptive": True},
+                "pump": {"target": "pressure", "pressure": pressure, "flow": 0}, "targets": targets or []}
+
+    def run_profile(self, profile):
+        """Save and select the profile, start it in brew mode, and return the ids of the shots saved before it. The
+        caller removes the profile with remove_profile()."""
+        reply = self.m.request("req:profiles:save", {"profile": profile}, timeout=10)
+        self.assertFalse(reply.get("error"), reply)
+        self.select_profile(profile["id"])
+        gm.set_mode(self.m, "brew")
+        before = set(self.newest_shot_ids())
+        self.m.events.clear()
+        self.m.send({"tp": "req:process:activate", "ignoreWarnings": True})
+        self.wait(["process.active==true"], 10, "the run starts")
+        return before
+
+    def remove_profile(self, profile_id):
+        status = self.m.status()
+        if gm._process_active(status):
+            self.m.send({"tp": "req:process:deactivate"})
+            self.wait(["process.active==false"], 10, "the run stops")
+        self.select_profile(self.default_profile()["id"])
+        self.m.request("req:profiles:delete", {"id": profile_id}, timeout=10)
+
+    def test_the_set_up_run_is_not_saved_as_a_shot(self):
+        profile = {"id": "pump-flow-calibration-setup", "label": "[Calibration] Set 1 bar", "type": "pro",
+                   "temperature": 30, "utility": True,
+                   "phases": [self.pressure_phase("Set 1 bar", "preinfusion", 60, 1, "ease-out")]}
+        try:
+            before = self.run_profile(profile)
+            self.wait(["pressure>0.7"], 15, "the pump builds the pressure")
+            self.m.send({"tp": "req:process:deactivate"})
+            self.wait(["process.active==false"], 10, "the set-up run stops when asked")
+            deadline = time.monotonic() + 5
+            while time.monotonic() < deadline:
+                self.m.receive(0.5)
+            self.assertFalse([e for e in self.m.events if e.get("tp") == "evt:history-shot-saved"])
+            self.assertEqual(set(self.newest_shot_ids()), before)
+        finally:
+            self.remove_profile(profile["id"])
+
+    def test_a_run_holds_the_pressure_for_its_time_after_reaching_it(self):
+        profile = {"id": "pump-flow-calibration-run", "label": "[Calibration] 9 bar, 10 s", "type": "pro",
+                   "temperature": 30,
+                   "phases": [
+                       self.pressure_phase("Build 9 bar", "preinfusion", 20, 9, "ease-out",
+                                           [{"type": "pressure", "operator": "gte", "value": 8.55}]),
+                       self.pressure_phase("Hold 9 bar", "brew", 10, 9, "instant"),
+                   ]}
+        try:
+            before = self.run_profile(profile)
+            self.wait(["process.active==false"], 60, "the run ends by itself")
+            saved = self.next_event("evt:history-shot-saved", 30)
+        finally:
+            self.remove_profile(profile["id"])
+        shot_id = int(saved["id"])
+        self.assertNotIn(shot_id, before)
+
+        header, samples = gm.fetch_shot(self.m, shot_id)
+        names = [p["name"] for p in header["phases"]]
+        self.assertIn("Hold 9 bar", names, header["phases"])
+        hold_transition = header["phases"][names.index("Hold 9 bar")]
+        self.assertEqual(hold_transition["exit_reason"], "pressure target", header["phases"])
+        # Samples recorded while a weight settles after the pump stopped carry the hold's name; the web UI skips them.
+        hold = [s for s in samples if s.get("phase") == "Hold 9 bar" and not (s.get("system_info", 0) & 0x10)]
+        self.assertGreater(len(hold), 2)
+        hold_s = (hold[-1]["time_ms"] - hold[0]["time_ms"]) / 1000
+        self.assertTrue(9 <= hold_s <= 12, f"hold {hold_s} s")
+        mean = sum(s["pressure"] for s in hold) / len(hold)
+        self.assertLess(abs(mean - 9), 0.9, f"mean hold pressure {mean}")
+        pumped = sum(b["pump_flow"] * (b["time_ms"] - a["time_ms"]) / 1000 for a, b in zip(samples, samples[1:]))
+        self.assertGreater(pumped, 0)
+
+
 if __name__ == "__main__":
     unittest.main()

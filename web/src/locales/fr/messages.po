@@ -104,9 +104,21 @@ msgstr "{machineCount} enregistrée(s)"
 msgid "{metricsColumns, plural, one {# column} other {# columns}}"
 msgstr "{metricsColumns, plural, one {# colonne} other {# colonnes}}"
 
+#: src/components/PumpFlowCalibration/manual/useManualCalibration.js
+msgid "{p} bar: starting the {holdSeconds} s run..."
+msgstr "{p} bar : démarrage de l'essai de {holdSeconds} s..."
+
+#: src/components/PumpFlowCalibration/manual/useManualCalibration.js
+msgid "{p} bar: starting the set-up run..."
+msgstr "{p} bar : démarrage de l'essai de réglage..."
+
 #: src/app/AppSettings.jsx
 msgid "{pending} installs the next time you leave the app"
 msgstr "{pending} sera installé à la prochaine fermeture de l'app"
+
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "{pressure} bar · Result"
+msgstr "{pressure} bar · Résultat"
 
 #: src/pages/DashboardSettings/index.jsx
 msgid "{recentShotCount, plural, one {# shot} other {# shots}}"
@@ -152,9 +164,29 @@ msgstr "<0>Extraction :</0> les recettes avec GbS activé signalent chaque moutu
 msgid "<0>Pairing:</0> GaggiMate shows up to the grinder as a Xenia machine. Under Settings → Connectivity → Machine To Machine, turn on Enable Xenia, then type the address above into Configuration. Automatic discovery does not see GaggiMate."
 msgstr "<0>Appairage :</0> GaggiMate apparaît sur le moulin comme une machine Xenia. Dans Settings → Connectivity → Machine To Machine, activez Enable Xenia, puis saisissez l'adresse ci-dessus dans Configuration. La découverte automatique ne détecte pas GaggiMate."
 
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "1 bar and 9 bar"
+msgstr "1 bar et 9 bar"
+
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "1 bar only"
+msgstr "1 bar seulement"
+
 #: src/pages/ShotAnalyzer/components/shotDetails/ShotMainInfoCard.jsx
 msgid "1 year ago"
 msgstr "il y a 1 an"
+
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "10 s run"
+msgstr "Essai de 10 s"
+
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "30 s run"
+msgstr "Essai de 30 s"
+
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "9 bar only"
+msgstr "9 bar seulement"
 
 #: src/app/appSettings.js
 msgid "A brew started on the machine."
@@ -175,6 +207,10 @@ msgstr "Quelques profils sont préinstallés pour que vous puissiez commencer to
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "A given alpha behaves faster in time at 80 SPS because it is applied more often. Tune the two alpha values independently for your installed sample rate. Changing sample rate resets both values to 0.80 at 10 SPS or 0.40 at 80 SPS as sensible starting points."
 msgstr "Un alpha donné réagit plus vite dans le temps à 80 SPS car il est appliqué plus souvent. Réglez les deux valeurs d'alpha indépendamment pour la fréquence d'échantillonnage installée. Changer la fréquence d'échantillonnage remet les deux valeurs à 0,80 à 10 SPS ou 0,40 à 80 SPS comme points de départ raisonnables."
+
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "A pressure that was not measured keeps its coefficient."
+msgstr "Une pression non mesurée garde son coefficient."
 
 #: src/pages/Settings/tabs/GeneralTab.jsx
 msgid "Access Point Password"
@@ -201,6 +237,7 @@ msgstr "Avertissements actifs"
 msgid "Activity Heatmap"
 msgstr "Carte d'activité"
 
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 #: src/components/PumpFlowCalibration/ResultsPanel.jsx
 msgid "actual flow"
 msgstr "débit réel"
@@ -623,6 +660,10 @@ msgstr "Bloque le remplissage de la chaudière vapeur lorsque l'Alba signale un 
 msgid "Bluetooth Devices"
 msgstr "Appareils Bluetooth"
 
+#: src/components/PumpFlowCalibration/index.jsx
+msgid "Bluetooth scale"
+msgstr "Balance Bluetooth"
+
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "Bluetooth, {rssi}dB (Roundtrip: {lat} ms, Resends: {rtx})"
 msgstr "Bluetooth, {rssi} dB (aller-retour : {lat} ms, renvois : {rtx})"
@@ -726,6 +767,10 @@ msgstr "Construire"
 msgid "Build and show Shot Charts"
 msgstr "Construire et afficher les graphiques de shot"
 
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "Building pressure..."
+msgstr "Montée en pression..."
+
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Building pressure…"
 msgstr "Montée en pression…"
@@ -774,6 +819,7 @@ msgstr "Impossible de joindre {name}"
 #: src/app/ConnectionGate.jsx
 #: src/app/MachineSetup.jsx
 #: src/components/PumpFlowCalibration/Footer.jsx
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 #: src/components/VisualizerUploadModal.jsx
 #: src/pages/SetupWizard/MachineStep.jsx
 #: src/pages/ShotAnalyzer/components/shotChart/controls/chartReplayControls.jsx
@@ -902,10 +948,12 @@ msgstr "fermée, code {code}"
 msgid "Cmd/Ctrl = Add"
 msgstr "Cmd/Ctrl = Ajouter"
 
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 #: src/components/PumpFlowCalibration/ResultsPanel.jsx
 msgid "Coefficients"
 msgstr "Coefficients"
 
+#: src/components/PumpFlowCalibration/manual/useManualCalibration.js
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Coefficients saved to machine: {newCoeffs}"
 msgstr "Coefficients enregistrés sur la machine : {newCoeffs}"
@@ -1099,6 +1147,7 @@ msgstr "Gain de convergence"
 msgid "Convert to Pro"
 msgstr "Convertir en Pro"
 
+#: src/components/PumpFlowCalibration/manual/runShot.js
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Could not delete calibration profile: {message}"
 msgstr "Impossible de supprimer le profil d'étalonnage : {message}"
@@ -1144,6 +1193,7 @@ msgstr "Impossible de lire cette image."
 msgid "Could not remove image"
 msgstr "Impossible de supprimer l'image"
 
+#: src/components/PumpFlowCalibration/manual/runShot.js
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Could not restore previous profile: {message}"
 msgstr "Impossible de restaurer le profil précédent : {message}"
@@ -1168,11 +1218,13 @@ msgstr "Conçu avec <0>{randomIcon}</0> en Italie par <1>Caffinnova S.r.l.</1>"
 msgid "Create Profile"
 msgstr "Créer un profil"
 
+#: src/components/PumpFlowCalibration/manual/useManualCalibration.js
 #: src/utils/pumpFlowCalibration.js
 msgid "Current coefficients are not numeric: \"{raw}\""
 msgstr "Les coefficients actuels ne sont pas numériques : « {raw} »"
 
 #: src/components/PumpFlowCalibration/IdleSection.jsx
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 msgid "Current coefficients:"
 msgstr "Coefficients actuels :"
 
@@ -1503,6 +1555,7 @@ msgid "Disabled"
 msgstr "Désactivé"
 
 #: src/components/PumpFlowCalibration/Footer.jsx
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 #: src/pages/Settings/index.jsx
 msgid "Discard"
 msgstr "Ignorer"
@@ -1546,6 +1599,7 @@ msgid "Do you really want to export all {count} filtered shots? (Shots are downl
 msgstr "Voulez-vous vraiment exporter les {count} shots filtrés ? (Les shots sont téléchargés individuellement, l'un après l'autre.)"
 
 #: src/components/PumpFlowCalibration/Footer.jsx
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 #: src/pages/SetupWizard/index.jsx
 msgid "Done"
 msgstr "Terminé"
@@ -1582,6 +1636,7 @@ msgstr "Télécharger les données d'assistance"
 msgid "Downloading export..."
 msgstr "Téléchargement de l'export..."
 
+#: src/components/PumpFlowCalibration/manual/runShot.js
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Downloading shot #{shotId}"
 msgstr "Téléchargement du shot #{shotId}"
@@ -1705,6 +1760,10 @@ msgstr "Modifier le profil"
 msgid "Empty date expression."
 msgstr "Expression de date vide."
 
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "Empty the jug, put it on the scale and tare it to 0 g, then put it under the steam wand. The run builds {pressure} bar and holds it for {holdSeconds} s. Do not touch the valve."
+msgstr "Videz le pichet, posez-le sur la balance et faites la tare à 0 g, puis placez-le sous la buse vapeur. L'essai monte à {pressure} bar et maintient la pression {holdSeconds} s. Ne touchez pas au robinet."
+
 #: src/pages/Statistics/utils/statisticsSearchDsl.js
 msgid "Empty value."
 msgstr "Valeur vide."
@@ -1817,6 +1876,7 @@ msgstr "Couleur d'erreur"
 msgid "Error loading devices. Please try again."
 msgstr "Erreur lors du chargement des appareils. Veuillez réessayer."
 
+#: src/components/PumpFlowCalibration/manual/useManualCalibration.js
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Error: {message}"
 msgstr "Erreur : {message}"
@@ -1825,6 +1885,7 @@ msgstr "Erreur : {message}"
 msgid "Errors"
 msgstr "Erreurs"
 
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 #: src/components/PumpFlowCalibration/ResultsPanel.jsx
 msgid "estimated flow"
 msgstr "débit estimé"
@@ -1984,6 +2045,7 @@ msgctxt "weekday initial: Friday"
 msgid "F"
 msgstr "V"
 
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 #: src/components/PumpFlowCalibration/ResultsPanel.jsx
 msgid "factor"
 msgstr "facteur"
@@ -2015,6 +2077,10 @@ msgstr "Échec de l'export du fichier."
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Fill the water tank and close the steam knob."
 msgstr "Remplissez le réservoir d'eau et fermez le bouton vapeur."
+
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "Fill the water tank. About 10 g of water a second comes out at 1 bar, so use a jug that holds at least 500 ml. The heater stays off during the runs; a cool boiler gives the most accurate result."
+msgstr "Remplissez le réservoir. Environ 10 g d'eau par seconde sortent à 1 bar : utilisez un pichet d'au moins 500 ml. La résistance reste éteinte pendant les essais ; une chaudière froide donne le résultat le plus précis."
 
 #: src/pages/ShotAnalyzer/components/library/LibrarySection.jsx
 msgid "Filter library source"
@@ -2122,6 +2188,10 @@ msgstr "Rincer"
 #: src/pages/Settings/tabs/HeaterCoordinationSection.jsx
 msgid "For 120 V machines, heater coordination should generally remain enabled. Running the brew and steam heaters simultaneously can overload the circuit, blow a fuse or trip a breaker, and create a fire hazard. Only disable it if the machine and supply circuit are rated to power both heaters together."
 msgstr "Sur les machines 120 V, la coordination des chauffes doit généralement rester activée. Faire fonctionner simultanément les résistances d'extraction et de vapeur peut surcharger le circuit, faire griller un fusible ou déclencher un disjoncteur, et créer un risque d'incendie. Ne la désactivez que si la machine et le circuit d'alimentation sont dimensionnés pour alimenter les deux résistances en même temps."
+
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "For a kitchen scale. For each pressure, a set-up run lets you turn the steam valve until the pressure holds; then the pump holds it for 10 s and for 30 s, and you weigh the water from each run. The hold is timed from when the pressure is reached, and the difference between the two runs gives the flow."
+msgstr "Pour une balance de cuisine. Pour chaque pression, un essai de réglage vous permet de tourner le robinet vapeur jusqu'à ce que la pression tienne ; ensuite la pompe la maintient 10 s puis 30 s, et vous pesez l'eau de chaque essai. Le maintien est compté à partir du moment où la pression est atteinte, et la différence entre les deux essais donne le débit."
 
 #: src/pages/SetupWizard/index.jsx
 msgid "For further information on how to use and configure GaggiMate please consult our documentation and guides!"
@@ -2404,6 +2474,14 @@ msgstr "Maintien"
 msgid "Hold runs the flush for as long as the button is held. The valve stays open for one more second after the pump stops."
 msgstr "Maintien effectue le rinçage tant que le bouton est maintenu. La vanne reste ouverte une seconde de plus après l'arrêt de la pompe."
 
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "Hold: {holdTime} s at {holdPressure} bar"
+msgstr "Maintien : {holdTime} s à {holdPressure} bar"
+
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "Holding: {held} of {holdSeconds} s"
+msgstr "Maintien : {held} sur {holdSeconds} s"
+
 #: src/pages/Settings/PluginCard.jsx
 msgid "Home Assistant Discovery Topic"
 msgstr "Topic de découverte Home Assistant"
@@ -2591,6 +2669,10 @@ msgstr "Gardez cette fenêtre au premier plan pendant l'enregistrement de la rel
 #: src/app/MachineSetup.jsx
 msgid "Kitchen"
 msgstr "Cuisine"
+
+#: src/components/PumpFlowCalibration/index.jsx
+msgid "Kitchen scale"
+msgstr "Balance de cuisine"
 
 #: src/components/LanguageSelect.jsx
 msgid "Language"
@@ -3114,6 +3196,11 @@ msgstr "Jamais"
 msgid "NEW"
 msgstr "NEW"
 
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "New coefficients"
+msgstr "Nouveaux coefficients"
+
+#: src/components/PumpFlowCalibration/manual/runShot.js
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "New shot did not appear in history — was it cancelled?"
 msgstr "Le nouveau shot n'est pas apparu dans l'historique — a-t-il été annulé ?"
@@ -3122,6 +3209,7 @@ msgstr "Le nouveau shot n'est pas apparu dans l'historique — a-t-il été annu
 msgid "Newest First"
 msgstr "Plus récents d'abord"
 
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 #: src/pages/ProfileEdit/ExtendedProfileForm.jsx
 #: src/pages/SetupWizard/index.jsx
 #: src/pages/ShotHistory/index.jsx
@@ -3131,6 +3219,10 @@ msgstr "Suivant"
 #: src/pages/ShotAnalyzer/components/analyzerActionBar/ActionBarButtons.jsx
 msgid "Next shot"
 msgstr "Shot suivant"
+
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "Next: {nextPressure} bar"
+msgstr "Suivant : {nextPressure} bar"
 
 #: src/app/AppSettings.jsx
 #: src/pages/Settings/tabs/SystemTab.jsx
@@ -3188,6 +3280,7 @@ msgstr "Aucune note ajoutée"
 msgid "No other machines found."
 msgstr "Aucune autre machine trouvée."
 
+#: src/components/PumpFlowCalibration/manual/runShot.js
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "No other profile found to switch back to."
 msgstr "Aucun autre profil trouvé vers lequel revenir."
@@ -3204,6 +3297,10 @@ msgstr "Aucune phase pour l'instant. Ajoutez une phase pour configurer l'extract
 #: src/pages/Statistics/components/StatisticsMultiSelectDropdown.jsx
 msgid "No pinned items found."
 msgstr "Aucun élément épinglé trouvé."
+
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "No pressure gave a result, so there is nothing to save."
+msgstr "Aucune pression n'a donné de résultat : il n'y a rien à enregistrer."
 
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "No pressure sensor was detected."
@@ -3282,6 +3379,7 @@ msgid "Not connected"
 msgstr "Non connecté"
 
 #: src/components/PumpFlowCalibration/Footer.jsx
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 msgid "Not connected to the machine"
 msgstr "Non connecté à la machine"
 
@@ -3655,6 +3753,10 @@ msgstr "Assurez-vous que la balance affiche un poids et saisissez un poids d'ét
 msgid "Please enter both username and password"
 msgstr "Veuillez saisir le nom d'utilisateur et le mot de passe"
 
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "Please wait..."
+msgstr "Veuillez patienter..."
+
 #: src/pages/Settings/tabs/BluetoothTab.jsx
 msgid "Please wake up GaggiMate from Standby to use Bluetooth scales."
 msgstr "Veuillez sortir GaggiMate de la veille pour utiliser les balances Bluetooth."
@@ -3828,6 +3930,10 @@ msgstr "Pression cible"
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Pressure test"
 msgstr "Test de pression"
+
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "Pressures to calibrate"
+msgstr "Pressions à étalonner"
 
 #: src/pages/ProfileEdit/ExtendedProfileForm.jsx
 #: src/pages/ShotHistory/index.jsx
@@ -4011,6 +4117,10 @@ msgstr "Résistance de la galette"
 msgid "Puck Resistance (s·√bar/mL)"
 msgstr "Résistance de la galette (s·√bar/mL)"
 
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "Pump {power} %"
+msgstr "Pompe {power} %"
+
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "Pump Assist Cutoff"
 msgstr "Seuil d'arrêt de l'assistance pompe"
@@ -4134,6 +4244,14 @@ msgstr "Arrêt à l'eau pompée"
 #: src/pages/ShotAnalyzer/services/analyzer/exitReasons.js
 msgid "Pumped-water target"
 msgstr "Cible d'eau pompée"
+
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "pumped, estimated"
+msgstr "pompé, estimé"
+
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "Put a cup under the steam wand and open the steam valve. Start the run, then turn the valve until the gauge holds {pressure} bar steadily, opened as far as it goes while the pressure still holds. Press Stop when it is steady. Do not touch the valve after this."
+msgstr "Placez une tasse sous la buse vapeur et ouvrez le robinet vapeur. Lancez l'essai, puis tournez le robinet jusqu'à ce que le manomètre tienne {pressure} bar de façon stable, ouvert autant que possible tant que la pression tient. Appuyez sur Arrêter quand c'est stable. Ne touchez plus au robinet ensuite."
 
 #: src/pages/Statistics/utils/statisticsSearchDsl.js
 msgid "Query clause {clauseNumber}: {valueError}"
@@ -4306,6 +4424,18 @@ msgstr "Renommer {name}"
 msgid "Rendering PNG export..."
 msgstr "Rendu de l'export PNG..."
 
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "Repeat 10 s run"
+msgstr "Refaire l'essai de 10 s"
+
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "Repeat 30 s run"
+msgstr "Refaire l'essai de 30 s"
+
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "Repeat run"
+msgstr "Refaire l'essai"
+
 #: src/pages/ProfileEdit/ProfileImageUpload.jsx
 msgid "Replace image"
 msgstr "Remplacer l'image"
@@ -4424,9 +4554,17 @@ msgstr "Les règles sont séparées par <0>;</0>. Les filtres visuels et le DSL 
 msgid "Run again"
 msgstr "Relancer"
 
+#: src/components/PumpFlowCalibration/manual/useManualCalibration.js
+msgid "Run recorded: the pump model estimates {pumped} ml."
+msgstr "Essai enregistré : le modèle de pompe estime {pumped} ml."
+
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "Run Setup Wizard"
 msgstr "Lancer l'assistant de configuration"
+
+#: src/components/PumpFlowCalibration/manual/useManualCalibration.js
+msgid "Run stopped; repeat it to get a weight."
+msgstr "Essai arrêté ; refaites-le pour obtenir un poids."
 
 #: src/components/PumpFlowCalibration/Footer.jsx
 msgid "Running shot..."
@@ -4500,6 +4638,7 @@ msgstr "Enregistrer le canal et actualiser"
 msgid "Save current selection as your new 'Standard'?"
 msgstr "Enregistrer la sélection actuelle comme nouveau « Standard » ?"
 
+#: src/components/PumpFlowCalibration/manual/useManualCalibration.js
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Save failed: {message}"
 msgstr "Échec de l'enregistrement : {message}"
@@ -4535,6 +4674,7 @@ msgid "Save to Browser. Imported shots and profiles will now be saved to the bro
 msgstr "Enregistrer dans le navigateur. Les shots et profils importés seront désormais enregistrés dans la bibliothèque du navigateur."
 
 #: src/components/PumpFlowCalibration/Footer.jsx
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 msgid "Save to machine"
 msgstr "Enregistrer sur la machine"
 
@@ -4567,6 +4707,7 @@ msgid "Saving profile..."
 msgstr "Enregistrement du profil..."
 
 #: src/components/PumpFlowCalibration/Footer.jsx
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 msgid "Saving..."
 msgstr "Enregistrement..."
 
@@ -4766,6 +4907,10 @@ msgstr "Erreur serveur - l'API ne prend peut-être pas en charge ce format de do
 msgid "Set rating to {value} of 5"
 msgstr "Attribuer la note {value} sur 5"
 
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "Set the steam valve"
+msgstr "Régler le robinet vapeur"
+
 #: src/pages/Home/cards/WaterLevelCard.jsx
 msgid "Set the tank distances in Settings → Machine to see the level."
 msgstr "Définissez les distances du réservoir dans Réglages → Machine pour afficher le niveau."
@@ -4777,6 +4922,14 @@ msgstr "Mettez 0 pour désactiver la commande anticipative (feedforward)."
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "Set to current measurement: {distance}mm"
 msgstr "Régler sur la mesure actuelle : {distance} mm"
+
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "Set-up done. Leave the valve where it is."
+msgstr "Réglage terminé. Laissez le robinet tel quel."
+
+#: src/components/PumpFlowCalibration/manual/useManualCalibration.js
+msgid "Set-up run ended."
+msgstr "Essai de réglage terminé."
 
 #: src/pages/DashboardSettings/index.jsx
 msgid "Sets the height of the profile chart preview shown in the Profile Selector panel."
@@ -4897,6 +5050,7 @@ msgstr "Le fichier de shot est resté vide après {seconds} s"
 msgid "Shot finished"
 msgstr "Shot terminé"
 
+#: src/components/PumpFlowCalibration/manual/runShot.js
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Shot finished. Waiting for it to be saved to history..."
 msgstr "Shot terminé. En attente de son enregistrement dans l'historique..."
@@ -4928,6 +5082,7 @@ msgstr "Notes du shot"
 msgid "Shot start"
 msgstr "Début du shot"
 
+#: src/components/PumpFlowCalibration/manual/runShot.js
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Shot start was cancelled on the machine."
 msgstr "Le démarrage du shot a été annulé sur la machine."
@@ -4975,6 +5130,10 @@ msgstr "Afficher"
 #: src/pages/Statistics/components/StatisticsMultiSelectDropdown.jsx
 msgid "Show all {labelLower}"
 msgstr "Afficher tous les {labelLower}"
+
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "Show coefficients"
+msgstr "Afficher les coefficients"
 
 #: src/pages/ShotAnalyzer/components/shotChart/controls/compareControls.jsx
 msgid "Show compare annotations"
@@ -5204,6 +5363,7 @@ msgid "Start brewing"
 msgstr "Commencer l'extraction"
 
 #: src/components/PumpFlowCalibration/Footer.jsx
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 msgid "Start calibration"
 msgstr "Lancer l'étalonnage"
 
@@ -5231,6 +5391,10 @@ msgstr "Lancer le test de pression"
 msgid "Start Ramp from"
 msgstr "Démarrer la rampe à partir de"
 
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "Start run"
+msgstr "Lancer l'essai"
+
 #: src/pages/ShotAnalyzer/utils/columns.js
 msgid "Start Volumetric"
 msgstr "Lancer en volumétrique"
@@ -5241,6 +5405,7 @@ msgctxt "column type"
 msgid "Start/End"
 msgstr "Début/Fin"
 
+#: src/components/PumpFlowCalibration/manual/runShot.js
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Starting despite warnings: {warnings}"
 msgstr "Démarrage malgré les avertissements : {warnings}"
@@ -5326,6 +5491,10 @@ msgstr "Interrupteur vapeur resté activé"
 msgid "Steam Temp"
 msgstr "Temp. vapeur"
 
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "Step {number} of {total}"
+msgstr "Étape {number} sur {total}"
+
 #: src/pages/DashboardSettings/index.jsx
 msgid "Stick first panel to top"
 msgstr "Fixer le premier panneau en haut"
@@ -5338,6 +5507,7 @@ msgstr "Fixer le dernier panneau en bas"
 msgid "Still in steam mode"
 msgstr "Toujours en mode vapeur"
 
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Stop"
 msgstr "Arrêter"
@@ -5715,6 +5885,14 @@ msgstr "Merci d'avoir installé GaggiMate ! Votre machine est prête pour son pr
 msgid "The {profileName} profile is not supported by your current board or firmware."
 msgstr "Le profil {profileName} n'est pas pris en charge par votre carte ou votre firmware actuels."
 
+#: src/components/PumpFlowCalibration/manual/useManualCalibration.js
+msgid "The 30 s run did not pump more water than the 10 s run. Repeat both runs."
+msgstr "L'essai de 30 s n'a pas pompé plus d'eau que celui de 10 s. Refaites les deux essais."
+
+#: src/components/PumpFlowCalibration/manual/useManualCalibration.js
+msgid "The 30 s run must weigh more than the 10 s run. Check the weights you entered."
+msgstr "L'essai de 30 s doit peser plus que celui de 10 s. Vérifiez les poids saisis."
+
 #: src/app/MachineSetup.jsx
 msgid "The app forgets {host}. Nothing changes on the machine, and you can add it again any time."
 msgstr "L'app oublie {host}. Rien ne change sur la machine, et vous pouvez la rajouter à tout moment."
@@ -5755,6 +5933,14 @@ msgstr "Le contrôleur n'est pas encore connecté."
 msgid "The controller reported an error."
 msgstr "Le contrôleur a signalé une erreur."
 
+#: src/components/PumpFlowCalibration/manual/useManualCalibration.js
+msgid "The current coefficients \"{raw}\" are a polynomial model. This tool only adjusts the two-value form: flow at 1 bar, flow at 9 bar."
+msgstr "Les coefficients actuels \"{raw}\" sont un modèle polynomial. Cet outil n'ajuste que la forme à deux valeurs : débit à 1 bar, débit à 9 bar."
+
+#: src/components/PumpFlowCalibration/manual/useManualCalibration.js
+msgid "The factor at {pressure} bar is {factor}, outside the plausible range of 0.5 to 2. Check the weights, and that the steam valve was not moved between the runs."
+msgstr "Le facteur à {pressure} bar est {factor}, hors de la plage plausible de 0,5 à 2. Vérifiez les poids, et que le robinet vapeur n'a pas bougé entre les essais."
+
 #: src/pages/Settings/index.jsx
 msgid "The file contains no known settings."
 msgstr "Le fichier ne contient aucun réglage connu."
@@ -5778,6 +5964,14 @@ msgstr "Le moulin joint GaggiMate à cette adresse : les deux doivent donc être
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "The heater runs at full power for up to 10 seconds. The test passes as soon as the boiler temperature has risen by a few degrees, which can take up to 30 more seconds on a larger boiler."
 msgstr "La résistance chauffe à pleine puissance pendant 10 secondes au maximum. Le test est réussi dès que la température de la chaudière a augmenté de quelques degrés, ce qui peut prendre jusqu'à 30 secondes de plus avec une grande chaudière."
+
+#: src/components/PumpFlowCalibration/manual/useManualCalibration.js
+msgid "The hold averaged {holdPressure} bar instead of {pressure} bar. Repeat the set-up and turn the steam valve until the gauge holds {pressure} bar."
+msgstr "Pendant le maintien, la moyenne était de {holdPressure} bar au lieu de {pressure} bar. Refaites le réglage et tournez le robinet vapeur jusqu'à ce que le manomètre tienne {pressure} bar."
+
+#: src/components/PumpFlowCalibration/manual/useManualCalibration.js
+msgid "The hold lasted {holdTime} s of {holdSeconds} s. Was the run stopped early?"
+msgstr "Le maintien a duré {holdTime} s sur {holdSeconds} s. L'essai a-t-il été arrêté trop tôt ?"
 
 #: src/app/appSettings.js
 msgid "The machine has been in steam mode for 5 minutes."
@@ -5830,6 +6024,14 @@ msgstr "La balance est introuvable. Vérifiez qu'elle est allumée et à proximi
 #: src/pages/ProfileList/index.jsx
 msgid "The selected profile can't be deleted"
 msgstr "Le profil sélectionné ne peut pas être supprimé"
+
+#: src/components/PumpFlowCalibration/manual/useManualCalibration.js
+msgid "The shot log has no hold at {pressure} bar. Did the run end before the pressure was reached?"
+msgstr "Le journal du shot ne contient pas de maintien à {pressure} bar. L'essai s'est-il terminé avant d'atteindre la pression ?"
+
+#: src/components/PumpFlowCalibration/manual/useManualCalibration.js
+msgid "The shot log shows no pump flow."
+msgstr "Le journal du shot n'indique aucun débit de pompe."
 
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "The temperature did not rise. Check the heater wiring, the SSR and the thermal fuses."
@@ -5932,6 +6134,7 @@ msgctxt "connection failure"
 msgid "timed out"
 msgstr "délai dépassé"
 
+#: src/components/PumpFlowCalibration/manual/runShot.js
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Timeout waiting for shot to finish (5min)."
 msgstr "Délai dépassé en attendant la fin du shot (5 min)."
@@ -6032,6 +6235,10 @@ msgstr "Éteindre à la cible"
 msgid "Turn on at start, off at target"
 msgstr "Allumer au démarrage, éteindre à la cible"
 
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "Turn the valve until the pressure holds"
+msgstr "Tournez le robinet jusqu'à ce que la pression tienne"
+
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "UART (Roundtrip: {lat} ms, Resends: {rtx})"
 msgstr "UART (aller-retour : {lat} ms, renvois : {rtx})"
@@ -6048,6 +6255,7 @@ msgstr "Valeur entre guillemets non fermée."
 msgid "Unfavorite"
 msgstr "Retirer des favoris"
 
+#: src/components/PumpFlowCalibration/manual/runShot.js
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "unknown"
 msgstr "inconnu"
@@ -6533,6 +6741,10 @@ msgstr "Semaine : {startText} - {endText}"
 msgid "weeks"
 msgstr "semaines"
 
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "weighed (30 s − 10 s run)"
+msgstr "pesé (essai de 30 s − 10 s)"
+
 #: src/pages/DashboardSettings/index.jsx
 #: src/pages/Home/cards/ProfileCard.jsx
 #: src/pages/Home/cards/RecentShotsCard.jsx
@@ -6574,6 +6786,10 @@ msgstr "Débit pondéral (g/s)"
 #: src/pages/ProfileEdit/ExtendedPhase.jsx
 msgid "Weight in phase"
 msgstr "Poids dans la phase"
+
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "Weight in the jug (g)"
+msgstr "Poids dans le pichet (g)"
 
 #: src/pages/ProfileEdit/ExtendedPhaseTarget.jsx
 msgid "Weight reached"
