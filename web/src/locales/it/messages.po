@@ -668,6 +668,10 @@ msgstr "Bilancia Bluetooth"
 msgid "Bluetooth, {rssi}dB (Roundtrip: {lat} ms, Resends: {rtx})"
 msgstr "Bluetooth, {rssi}dB (Andata e ritorno: {lat} ms, Ritrasmissioni: {rtx})"
 
+#: src/components/BoilerCooling.jsx
+msgid "Boiler"
+msgstr "Caldaia"
+
 #: src/app/notifications.js
 msgid "Boiler at {temperature} °C"
 msgstr "Caldaia a {temperature} °C"
@@ -1146,6 +1150,10 @@ msgstr "Guadagno di convergenza"
 #: src/pages/ProfileEdit/index.jsx
 msgid "Convert to Pro"
 msgstr "Converti in Pro"
+
+#: src/pages/Settings/tabs/CalibrationTab.jsx
+msgid "Cool the boiler"
+msgstr "Raffredda la caldaia"
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
@@ -2082,6 +2090,10 @@ msgstr "Riempi il serbatoio dell'acqua e chiudi la manopola del vapore."
 msgid "Fill the water tank before each pressure. Up to 10 g of water a second comes out at 1 bar, so use a jug that holds at least 1 litre. The heater stays off during the runs, and the machine goes to Standby after each run."
 msgstr "Riempi il serbatoio prima di ogni pressione. A 1 bar escono fino a 10 g d'acqua al secondo, quindi usa una caraffa da almeno 1 litro. La resistenza resta spenta durante le prove e la macchina va in standby dopo ogni prova."
 
+#: src/components/BoilerCooling.jsx
+msgid "Fill the water tank, put a jug of at least 1 litre under the steam wand and open the steam valve. The first spurts are steam and very hot water. The sensor lags the water a little, so the boiler can warm up a few degrees after the stop. A run stops after at most {minutes} minutes."
+msgstr "Riempi il serbatoio, metti una brocca da almeno 1 litro sotto la lancia vapore e apri la valvola del vapore. I primi getti sono vapore e acqua molto calda. Il sensore è un po' in ritardo rispetto all'acqua, quindi la caldaia può scaldarsi di qualche grado dopo l'arresto. Un ciclo si ferma dopo al massimo {minutes} minuti."
+
 #: src/pages/ShotAnalyzer/components/library/LibrarySection.jsx
 msgid "Filter library source"
 msgstr "Filtra sorgente libreria"
@@ -2184,6 +2196,10 @@ msgstr "Flush consigliato"
 #: src/pages/Home/FlushButton.jsx
 msgid "Flush water"
 msgstr "Acqua di flush"
+
+#: src/components/BoilerCooling.jsx
+msgid "Flushing at {bar} bar until the boiler reads {target} °C..."
+msgstr "Flussaggio a {bar} bar finché la caldaia segna {target} °C..."
 
 #: src/pages/Settings/tabs/HeaterCoordinationSection.jsx
 msgid "For 120 V machines, heater coordination should generally remain enabled. Running the brew and steam heaters simultaneously can overload the circuit, blow a fuse or trip a breaker, and create a fire hazard. Only disable it if the machine and supply circuit are rated to power both heaters together."
@@ -3843,6 +3859,7 @@ msgstr "Preset..."
 msgid "Press <0><1/></0> to build a statistic."
 msgstr "Premi <0><1/></0> per generare una statistica."
 
+#: src/components/BoilerCooling.jsx
 #: src/components/ExtendedProfileChart.jsx
 #: src/pages/Home/cards/ProfileCard.jsx
 #: src/pages/Home/cards/RecentShotsCard.jsx
@@ -4248,6 +4265,10 @@ msgstr "Obiettivo acqua pompata"
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 msgid "pumped, estimated"
 msgstr "pompata, stimata"
+
+#: src/components/BoilerCooling.jsx
+msgid "Pushes cold water from the tank through the boiler and out of the steam wand at {bar} bar, heater off, until the boiler reads the target temperature; then the machine goes to Standby. Useful before a PID autotune, which needs the boiler below 50 °C."
+msgstr "Spinge acqua fredda dal serbatoio attraverso la caldaia e fuori dalla lancia vapore a {bar} bar, resistenza spenta, finché la caldaia segna la temperatura obiettivo; poi la macchina va in Standby. Utile prima di un autotune PID, che richiede la caldaia sotto i 50 °C."
 
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 msgid "Put a cup under the steam wand and open the steam valve. Start the run, then turn the valve until the gauge holds {pressure} bar steadily, opened as far as it goes while the pressure still holds. Press Stop when it is steady. Do not touch the valve after this."
@@ -5367,6 +5388,10 @@ msgstr "Inizia a estrarre"
 msgid "Start calibration"
 msgstr "Avvia calibrazione"
 
+#: src/components/BoilerCooling.jsx
+msgid "Start cooling"
+msgstr "Avvia raffreddamento"
+
 #: src/pages/Statistics/components/toolbar/subcomponents.jsx
 msgid "Start date"
 msgstr "Data di inizio"
@@ -5507,6 +5532,7 @@ msgstr "Fissa l'ultimo pannello in basso"
 msgid "Still in steam mode"
 msgstr "Ancora in modalità vapore"
 
+#: src/components/BoilerCooling.jsx
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Stop"
@@ -5516,6 +5542,10 @@ msgstr "Arresta"
 msgctxt "shot stop"
 msgid "Stop"
 msgstr "Arresto"
+
+#: src/components/BoilerCooling.jsx
+msgid "Stop at (°C)"
+msgstr "Ferma a (°C)"
 
 #: src/pages/ShotAnalyzer/components/analysisTable/AnalysisTableChrome.jsx
 msgid "Stop reason"
@@ -5529,6 +5559,10 @@ msgstr "Interrompi il replay e ripristina il grafico"
 msgid "Stop when"
 msgstr "Arresta quando"
 
+#: src/components/BoilerCooling.jsx
+msgid "Stopped after {minutes} minutes; press Start to go on."
+msgstr "Fermato dopo {minutes} minuti; premi Avvia per continuare."
+
 #: src/pages/ShotAnalyzer/services/analyzer/exitReasons.js
 msgid "Stopped: Manually"
 msgstr "Arrestato: manualmente"
@@ -5536,6 +5570,10 @@ msgstr "Arrestato: manualmente"
 #: src/pages/ShotAnalyzer/services/analyzer/exitReasons.js
 msgid "Stopped: Safety timeout"
 msgstr "Arrestato: timeout di sicurezza"
+
+#: src/components/BoilerCooling.jsx
+msgid "Stopped."
+msgstr "Fermato."
 
 #: src/pages/ShotAnalyzer/components/shotChart/labelVisuals.js
 msgid "Stops"
@@ -5905,9 +5943,17 @@ msgstr "Il profilo applicato non è disponibile. Le impostazioni della macchina 
 msgid "The BLDC pump addon was detected in your system. You can change the pump control characteristics using the values below."
 msgstr "Nel sistema è stato rilevato l'add-on pompa BLDC. Puoi modificare le caratteristiche di controllo della pompa con i valori qui sotto."
 
+#: src/components/BoilerCooling.jsx
+msgid "The boiler is already at or below the target."
+msgstr "La caldaia è già all'obiettivo o sotto."
+
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "The boiler is already hot, so the heater works."
 msgstr "La caldaia è già calda, quindi la resistenza funziona."
+
+#: src/components/BoilerCooling.jsx
+msgid "The boiler is at {target} °C or below."
+msgstr "La caldaia è a {target} °C o meno."
 
 #: src/app/appSettings.js
 msgid "The boiler reached brew temperature."
@@ -5984,6 +6030,10 @@ msgstr "La macchina è occupata, riprova tra un momento."
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "The machine is busy. Stop the running process and try again."
 msgstr "La macchina è occupata. Arresta il processo in corso e riprova."
+
+#: src/components/BoilerCooling.jsx
+msgid "The machine is in Standby."
+msgstr "La macchina è in Standby."
 
 #: src/pages/SetupWizard/index.jsx
 msgid "The machine restarts and connects to your network. Connect this device to {ssid} as well, then open <0>http://{host}</0> or scan the QR code on the machine's display."
