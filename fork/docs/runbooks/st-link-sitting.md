@@ -26,8 +26,8 @@ board is touched. The agent runs every command from the PC.
 [lab notebook](../lab-notebook/2026-12-11.md). The text below is the sheet as it was run.
 
 Written on 2026-12-11 against `origin/master` at `151917db`, the commit `v1.10.0-gaggifree4` was being cut from; section
-10 was added the same day against `a8451c0e` (#278). Every expected line below is DERIVED from that code. None of it has
-been seen on the board yet.
+10 was added the same day against `a8451c0e` (#278). Every expected line below was DERIVED from that code when written;
+the run's results are on #219.
 
 ## 1. Rules
 

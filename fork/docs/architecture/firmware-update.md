@@ -294,8 +294,8 @@ bootloader's is the slot that `decide()` would not start after a clean reset, or
 From bootloader v3 the bootloader refuses `BEGIN` with `BEGIN_FAILED`, `BeginReason::LastConfirmed` (2), while the free slot
 holds the only confirmed image (`lastConfirmed()`), and then resets, so that the trial starts again. That is the case while
 the newest image runs on trial: a transfer would erase the fallback before the new image had proved itself. Bootloader v2,
-on the owner's board, does not refuse it; the module avoids sending in that case (section 8.1, step 4). A `BEGIN` whose
-size is 0 or larger than the free slot gets `BEGIN_FAILED`, `BeginReason::Size` (1).
+which the owner's board ran until 2026-12-11, does not refuse it; the module avoids sending in that case anyway (section
+8.1, step 4). A `BEGIN` whose size is 0 or larger than the free slot gets `BEGIN_FAILED`, `BeginReason::Size` (1).
 
 ### 7.3 The INFO answer
 
@@ -476,11 +476,13 @@ Standby is applied at once.
 - the check decides or ends: up to date, rejected (D7), no answer to `INFO`, any other end of the check, or the first
   `INFO` answer from an application after `ACTIVATE` or a transfer. That is the new build after its restart, or the old
   one after a refusal or a revert. The hold does not wait for the 60 s confirm;
-- or 60 s have passed since the first hold (`StartupModeHold::LIMIT_MS`) and the check has not sent `ACTIVATE` or `BEGIN`
-  yet, so that a stuck check never keeps the machine cold. The check then waits for Standby. Once the install has started,
-  the limit no longer releases the mode: from `ACTIVATE` or `BEGIN` until an application answers, the mode stays held, so it
-  is never applied to whichever build answers first. The install ends on its own: the transfer gives up after its retries
-  and the follow-up after 5 minutes, which bounds how long a controller that never comes back keeps the machine in Standby.
+- or 60 s have passed since the first hold (`StartupModeHold::LIMIT_MS`) and the check has not sent `ACTIVATE` or
+  `BEGIN` yet, so that a stuck check never keeps the machine cold. The check then waits for Standby. Once the install
+  has started, the limit no longer releases the mode: from `ACTIVATE` or `BEGIN` until an application answers, the mode
+  stays held, so it is never applied to whichever build answers first. The install ends on its own: a switch back
+  (section 8.1) waits up to 5 minutes for an application, the transfer gives up after its retries, and the follow-up
+  stops 5 minutes after it. So a controller that never comes back keeps the machine in Standby for about 10 minutes plus
+  the transfer (DERIVED from `ControllerSlots.cpp`).
 
 The held mode is dropped, and the machine stays in Standby, when something else decides first:
 
