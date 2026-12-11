@@ -73,7 +73,12 @@ still reads part of the heat (section 1.2).
 since the last ping, at the next loop pass (VERIFIED; BENCH: 21 s after a boot with no module, L-155). From then on every
 loop pass calls `stopOutputs()`. The first one also sets `ERROR_CODE_TIMEOUT` and drops the link, unless another error
 stands, which it keeps (a communication timeout must not turn a latched fault into a recoverable one). A real ping clears
-the timeout; a reconnect alone restarts the 20 s window but leaves the error.
+the timeout; a reconnect alone restarts the 20 s window but leaves the error. The check and both changes of the error are in
+`fork/lib/gm_hooks/src/GmLinkWatch.h` (#239): the time since the last ping is an unsigned difference, right across
+`millis()`'s wrap after 49.7 days, and the last ping is read before the clock, since a ping that the comms task records
+after the clock's reading would make that difference wrap to a huge age. The error changes from NONE to the timeout and
+back each in one compare-and-set, so that a fault the thermocouple task latches at the same moment is never overwritten or
+cleared (host-tested: `test/fork/test_link_watch`).
 
 **Pressure sensor error** (T-72; the I2C bus recovery that comes with it is in [stm32-port.md](stm32-port.md)). A
 pressure reading with no new sample for 100 ms (`STALE_MS`) is stale: the controller reports 0 bar instead of the frozen

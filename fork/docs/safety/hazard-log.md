@@ -207,10 +207,11 @@ Was R-25.
   ping). When the link comes back the module ends the process and goes to Standby (L-158). The module's own limits cap
   each process.
 - **Established.** VERIFIED in code (L-107, L-136). Sim-tested: `plant.robot` (the pings stop with outputs on) and
-  `boot.robot` (no module at all).
-- **Open.** The 20 s comparison (`lastPingTime < now` in `GaggiMateController::loop()`) skips the timeout when the link
-  drops in the 20 s before `millis()` wraps, after 49.7 days of uptime; the module's standby timeout has the same kind of
-  comparison, and a thermal trip can fall between the read and the write that clear a link timeout. Unlikely here; #239.
+  `boot.robot` (no module at all). Since #239 the stop also comes when the link drops just before `millis()` wraps, after
+  49.7 days of uptime, and neither a ping nor the stop itself can overwrite a thermal fault latched at the same moment
+  (host-tested, `test/fork/test_link_watch`; faults-and-watchdog.md 1.1).
+- **Accepted.** The module's standby timeout (`now > lastAction + timeout` in `Controller::loopLogic()`) is left as it is:
+  across the wrap it can only put the machine in Standby early, never late, since leaving Standby sets `lastAction` again.
 
 ### H-08: The machine starts by itself
 
