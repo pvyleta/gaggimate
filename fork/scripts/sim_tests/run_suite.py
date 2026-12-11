@@ -8,7 +8,8 @@ in WSL, after the build and once it holds the simulator's port; CI runs this str
 
 The simulator runs in a new temporary folder (under $TMPDIR), so it starts on an empty sim_data/: the Default profile
 and no shots. That folder holds the simulator's output in sim.log. It is deleted when every test passes, and kept, with
-the last lines of the log printed, when one fails.
+the last lines of the log printed, when one fails. For the fork, the tests begin once the controller update at start has
+confirmed (wait_for_update_at_start).
 
 No argument names a file or a command: the program and the folders come from the build and from tempfile.
 """
@@ -29,6 +30,9 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))  # fork/scripts/sim_tests
 PORT = 8080  # fixed in the simulator (sim/web/ESPAsyncWebServer.cpp maps port 80 to 8080)
+# The last line of the fork's controller update at start in the simulator: its stand-in controller runs sim-old in slot A,
+# and the module carries sim-new (sim/comms/SimJ1.cpp). test_display_sim.ControllerLogTests checks the steps before it.
+UPDATE_AT_START_DONE = "controller update: slot B runs sim-new, confirmed"
 
 
 def simulator_program():
@@ -82,6 +86,29 @@ def start_simulator(program, folder, log_path, start_timeout, settings=None):
     return process
 
 
+def wait_for_update_at_start(process, timeout):
+    """The fork's simulator updates its stand-in controller at start (fork/display/ControllerSlots.cpp). Until that update
+    sends, the status reads "ready"; a test that leaves Standby meanwhile makes the update wait for the next Standby, which a
+    later test's tearDown selects, and the update then runs during the test after it: it refuses profile requests and
+    restarts the controller (#295). So the tests begin once the controller log shows the update confirmed."""
+    deadline = time.monotonic() + timeout
+    text = ""
+    while True:
+        try:
+            url = f"http://127.0.0.1:{PORT}/api/controller/log?since=0"
+            with urllib.request.urlopen(url, timeout=2) as response:
+                text = response.read().decode("utf-8", errors="replace")
+        except (urllib.error.URLError, OSError):
+            pass
+        if UPDATE_AT_START_DONE in text:
+            return
+        if process.poll() is not None:
+            raise RuntimeError(f"the simulator ended with exit status {process.returncode} during the update at start")
+        if time.monotonic() > deadline:
+            raise RuntimeError(f"no {UPDATE_AT_START_DONE!r} in the controller log within {timeout:.0f} s:\n{text}")
+        time.sleep(0.5)
+
+
 def run_tests(target, patterns, verbose, failfast, files="test_*.py"):
     # The test module reads these when it is imported, which discover() does.
     os.environ["GM_SIM_HOST"] = f"127.0.0.1:{PORT}"
@@ -104,6 +131,8 @@ def main():
     parser.add_argument("-v", dest="verbose", action="count", default=0, help="name each test as it runs")
     parser.add_argument("-f", dest="failfast", action="store_true", help="stop at the first failure")
     parser.add_argument("--start-timeout", type=float, default=60, help="seconds for the simulator to answer")
+    parser.add_argument("--update-timeout", type=float, default=120,
+                        help="seconds for the fork's controller update at start to confirm, before the first test")
     args = parser.parse_args()
 
     program = simulator_program()
@@ -119,6 +148,12 @@ def main():
         process = start_simulator(program, folder, log_path, args.start_timeout)
     except RuntimeError as e:
         sys.exit(f"run_suite.py: {e}; its output: {log_path}")
+    if args.target == "fork":
+        try:
+            wait_for_update_at_start(process, args.update_timeout)
+        except RuntimeError as e:
+            stop(process)
+            sys.exit(f"run_suite.py: {e}\nthe simulator's output: {log_path}")
 
     passed = False
     try:

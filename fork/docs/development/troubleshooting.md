@@ -230,9 +230,27 @@ more than its name says:
 
 ### 4.9 The display simulator exits with code 13
 
-The display simulator sometimes exits with code 13. It did so with no install request at all,
-when a client closed its WebSocket right after connecting, so it is the simulator's web server, probably an unhandled
-SIGPIPE (cause DERIVED). Start it again; nothing in the firmware under test is at fault (L-184).
+- **Symptom:** the display simulator ends with exit status 13 (-13 in `run_suite.py`: killed by signal 13), often when a
+  client has just closed its WebSocket; every sim test after it fails with `Connection refused`.
+- **Cause:** SIGPIPE. Its web server writes with `send()` and no `MSG_NOSIGNAL`: after a client's reset the first write
+  fails, the second raises SIGPIPE, and SIGPIPE ends a program by default (VERIFIED in the simulator 2026-12-11: a
+  client that resets while replies wait to be sent ends it with exit status -13, #295). Nothing in the firmware under test
+  is at fault (L-184).
+- **Fix:** `AsyncWebServer::begin()` in `sim/web/ESPAsyncWebServer.cpp` ignores SIGPIPE, so the write fails and only that
+  connection ends; `ClientResetTests` in the sim tests checks it. Upstream's simulator still has it, so a run with
+  `--upstream` can still end this way.
+
+### 4.10 A sim test early in the suite fails with "no Default profile" or "stayed in standby mode"
+
+- **Symptom:** a test of `BrewTests` gets `no Default profile` (its `req:profiles:list` was answered
+  `Update in progress`), or `the machine stayed in standby mode`, and the simulator log shows
+  `controller update: waiting for Standby before the update` near its start.
+- **Cause:** the fork's simulator updates its stand-in controller at start. Until that update sends, the status reads
+  "ready", so a test may leave Standby first; the update then waits for the next Standby and runs during a later test,
+  refusing profile requests and restarting the controller (#295).
+- **Fix:** `run_suite.py`, which `fork/scripts/sim.sh test` and CI run, starts the tests once the controller log shows
+  `controller update: slot B runs sim-new, confirmed`. Against a simulator you started yourself, wait for that line in
+  `/api/controller/log` before you run `unittest`.
 
 ## 5. The module
 
