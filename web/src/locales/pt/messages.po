@@ -5631,6 +5631,10 @@ msgstr "Mudar para a aba de utilitários"
 msgid "Switching to BREW mode..."
 msgstr "Mudando para o modo EXTRAÇÃO..."
 
+#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
+msgid "Switching to Standby..."
+msgstr "Mudando para espera..."
+
 #: src/pages/ProfileList/index.jsx
 msgctxt "profile badge"
 msgid "System"

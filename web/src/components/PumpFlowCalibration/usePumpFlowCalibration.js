@@ -5,6 +5,7 @@ import { activeWarnings, parseWarningStates } from '../../utils/warnings.js';
 import { fetchAndParseShot, fetchShotIndex, postCoefficients } from './api.js';
 import {
   MODE_BREW,
+  MODE_STANDBY,
   PHASE,
   POST_MODE_SETTLE_MS,
   SHOT_END_TIMEOUT_MS,
@@ -187,6 +188,7 @@ export function usePumpFlowCalibration({ currentCoeffs, onApplied }) {
     if (previousProfileId && previousProfileId !== CALIBRATION_PROFILE_ID) {
       restoreProfileRef.current = previousProfileId;
     }
+    let brewModeSet = false;
 
     try {
       // Validate the existing coefficients first so a malformed value can't
@@ -201,6 +203,7 @@ export function usePumpFlowCalibration({ currentCoeffs, onApplied }) {
 
       pushLog(t`Switching to BREW mode...`);
       apiService.send({ tp: 'req:change-mode', mode: MODE_BREW });
+      brewModeSet = true;
       await new Promise(r => setTimeout(r, POST_MODE_SETTLE_MS));
 
       pushLog(t`Snapshotting shot history...`);
@@ -244,6 +247,12 @@ export function usePumpFlowCalibration({ currentCoeffs, onApplied }) {
       pushLog(t`Error: ${message}`, 'err');
       setPhase(PHASE.ERROR);
     } finally {
+      // End in Standby whatever the mode was before: brew mode would heat the boiler to the restored profile's
+      // temperature while nobody is brewing.
+      if (brewModeSet) {
+        pushLog(t`Switching to Standby...`);
+        apiService.send({ tp: 'req:change-mode', mode: MODE_STANDBY });
+      }
       // Best-effort cleanup: put the user back on their previous profile and
       // remove the calibration profile from the machine. Failures here are
       // surfaced as warnings — they don't undo a successful calibration.

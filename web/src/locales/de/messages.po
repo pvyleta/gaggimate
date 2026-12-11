@@ -5623,6 +5623,10 @@ msgstr "Zum Tab Hilfsmittel wechseln"
 msgid "Switching to BREW mode..."
 msgstr "Wechsle in den BEZUGS-Modus..."
 
+#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
+msgid "Switching to Standby..."
+msgstr "Wechsle in den Standby..."
+
 #: src/pages/ProfileList/index.jsx
 msgctxt "profile badge"
 msgid "System"

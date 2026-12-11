@@ -5627,6 +5627,10 @@ msgstr "Passa alla scheda utilità"
 msgid "Switching to BREW mode..."
 msgstr "Passaggio alla modalità EROGAZIONE..."
 
+#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
+msgid "Switching to Standby..."
+msgstr "Passaggio allo standby..."
+
 #: src/pages/ProfileList/index.jsx
 msgctxt "profile badge"
 msgid "System"
