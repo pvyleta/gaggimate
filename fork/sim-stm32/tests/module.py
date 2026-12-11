@@ -8,8 +8,8 @@
 #
 # Like the module, it sends a keepalive every 250 ms (every 50 ms until it hears the controller), ACKs each controller
 # frame that asks for one and pings every 2 s once the link is up. At link up it sends a ping, the heater gains and the
-# outputs' state (boiler setpoint, valve, pump); the controller keeps its heater off until it has gains. It sends the
-# gains again every second for 8 s and the whole state once more after 5 s, as the module does (Controller.cpp,
+# outputs' state (boiler setpoint, valve, pump, alt relay); the controller keeps its heater off until it has gains. It
+# sends the gains again every second for 8 s and the whole state once more after 5 s, as the module does (Controller.cpp,
 # CONFIG_RESEND_WINDOW_MS and STATE_SETTLE_RESEND_MS): the controller's link comes up about a second before it takes
 # commands (its pump counts the zero-crosses for a second in between), and it drops what arrives before. Every step runs
 # on Renode's clock (ScheduleAction), so the results and a test's timeouts do not depend on how fast the PC is.
@@ -19,6 +19,8 @@
 #   module_pump 50      pump power in % (POWER mode); 0 = off
 #   module_pressure 9   pump pressure target in bar (PRESSURE mode, no flow limit), as a profile's pressure phase
 #   module_valve 1      open (1) or close (0) the brew valve
+#   module_alt 1        switch the alt relay (SSR2, PA8) on (1) or off (0): RelayControl index 1, as the display's
+#                       Controller.cpp sends it (a grinder on the Grind process, for one)
 #   module_pings 0      stop (0) or resume (1) the pings and every command; keepalives and ACKs go on, as from a module
 #                       whose link works but whose application has stopped. Resuming sends the whole state again.
 #   module_log 1        subscribe (1) to the controller's log over J1, as the module's ControllerLog does: at once, at
@@ -63,6 +65,9 @@ SUBSCRIBE_S = 10.0  # SUBSCRIBE_INTERVAL_MS
 # Payload fields (gaggimate.proto).
 P_PING, P_BOILER, P_PUMP, P_RELAY, P_HEATER = 1, 2, 3, 4, 13
 P_SYSTEM_INFO, P_SENSOR, P_ERROR = 20, 21, 26
+# RelayControl.index (gaggimate.proto): 0 the brew valve, 1 the alt relay, which GaggiMateController::onRelayControl
+# switches on a single-boiler config such as the Gaggiuino V3's (SSR2, PA8).
+RELAY_VALVE, RELAY_ALT = 0, 1
 ERRORS = {0: "none", 1: "send", 2: "receive", 3: "protocol", 4: "thermal runaway", 5: "ping timeout",
           6: "autotune timeout", 64: "zero-cross lost", 66: "pressure sensor"}  # 64 and 66: the fork's ERROR_CODE_ZERO_CROSS (T-71)
           # and ERROR_CODE_PRESSURE_SENSOR (T-72), GaggiMateComm.h
@@ -143,6 +148,11 @@ def _f_bytes(field, data):
     return _varint((field << 3) | 2) + _varint(len(data)) + list(data)
 
 
+def _relay(index, on):
+    # RelayControl: index (field 1; proto3 leaves out a 0), open (field 2).
+    return (_f_varint(1, index) if index else []) + _f_varint(2, 1 if on else 0)
+
+
 def _f_float(field, value):
     return _varint((field << 3) | 5) + [int(b) for b in System.BitConverter.GetBytes(System.Single(value))]
 
@@ -209,6 +219,7 @@ class _Module(object):
         self.pump = 0.0
         self.pump_message = _f_float(3, 0.0)  # the PumpControl message the state sends: power 0
         self.valve = False
+        self.alt = False
         self.pinging = True
         self.rx = []  # bytes from the controller, handled at the next step
         self.frame = []  # the frame being received
@@ -223,7 +234,7 @@ class _Module(object):
         self.link_up_at = 0.0
         self.last_config = 0.0
         self.settle_due = False
-        self.queue = []  # [key, payload bytes], one per kind, as Endpoint's coalescing queue
+        self.queue = []  # [key, payload bytes], one per kind and index, as Endpoint's coalescing queue
         self.next_id = 1
         self.in_flight = None  # [id, wire bytes, sent at, retries]
         self.last_rx_id = 0
@@ -399,8 +410,9 @@ class _Module(object):
         self._send_outputs(now)
         self.settle_due = True
         kp, ki, kd, kf = GAINS
-        self._log(now, "sent gains %.3f, %.3f, %.3f, %.3f, setpoint %.1f C, valve %s, pump %.0f %%" %
-                  (kp, ki, kd, kf, self.setpoint, "open" if self.valve else "closed", self.pump))
+        self._log(now, "sent gains %.3f, %.3f, %.3f, %.3f, setpoint %.1f C, valve %s, pump %.0f %%, alt %s" %
+                  (kp, ki, kd, kf, self.setpoint, "open" if self.valve else "closed", self.pump,
+                   "on" if self.alt else "off"))
 
     def _ping(self, now):
         self.last_ping = now
@@ -413,18 +425,23 @@ class _Module(object):
         kp, ki, kd, kf = GAINS
         self._enqueue(P_HEATER, _f_float(1, kp) + _f_float(2, ki) + _f_float(3, kd) + _f_float(4, kf))
 
+    # The display's full state (Controller.cpp): the boiler, the pump, the valve and the alt relay.
     def _send_outputs(self, now):
         self._enqueue(P_BOILER, _f_float(3, self.setpoint))
-        self._enqueue(P_RELAY, _f_varint(2, 1 if self.valve else 0))
+        self._enqueue(P_RELAY, _relay(RELAY_VALVE, self.valve), RELAY_VALVE)
         self._enqueue(P_PUMP, self.pump_message)
+        self._enqueue(P_RELAY, _relay(RELAY_ALT, self.alt), RELAY_ALT)
 
-    def _enqueue(self, kind, message):
+    # Endpoint coalesces by kind and device index (Protocol.h coalescingKey()): the valve and the alt relay are both
+    # RelayControl, and one must not replace the other.
+    def _enqueue(self, kind, message, index=0):
+        key = (kind, index)
         payload = _f_bytes(kind, message)
         for entry in self.queue:
-            if entry[0] == kind:
+            if entry[0] == key:
                 entry[1] = payload
                 return
-        self.queue.append([kind, payload])
+        self.queue.append([key, payload])
 
     # Endpoint's send pump: one frame in flight until it is ACKed, resent after a timeout, given up after five resends.
     def _pump(self, now):
@@ -456,9 +473,9 @@ class _Module(object):
         for b in data:
             self.uart.WriteChar(System.Byte(b))
 
-    def command(self, kind, message, text):
+    def command(self, kind, message, text, index=0):
         if self.connected and self.pinging:
-            self._enqueue(kind, message)
+            self._enqueue(kind, message, index)
         self._log(self._now(), text)
 
     def _now(self):
@@ -511,7 +528,13 @@ def mc_module_pressure(bar):
 def mc_module_valve(state):
     m = _the_module()
     m.valve = int(state) != 0
-    m.command(P_RELAY, _f_varint(2, 1 if m.valve else 0), "valve %s" % ("open" if m.valve else "closed"))
+    m.command(P_RELAY, _relay(RELAY_VALVE, m.valve), "valve %s" % ("open" if m.valve else "closed"), RELAY_VALVE)
+
+
+def mc_module_alt(state):
+    m = _the_module()
+    m.alt = int(state) != 0
+    m.command(P_RELAY, _relay(RELAY_ALT, m.alt), "alt relay %s" % ("on" if m.alt else "off"), RELAY_ALT)
 
 
 def mc_module_pings(state):
@@ -539,8 +562,8 @@ def mc_module_log(state):
 
 def mc_module_status():
     m = _the_module()
-    print("link %s, hearing %s, pings %d (%s), setpoint %.1f C, pump %.0f %%, valve %s, in flight %s, log %s, "
+    print("link %s, hearing %s, pings %d (%s), setpoint %.1f C, pump %.0f %%, valve %s, alt %s, in flight %s, log %s, "
           "last report %s" % (
               "up" if m.connected else "down", m.hearing, m.pings, "on" if m.pinging else "stopped", m.setpoint, m.pump,
-              "open" if m.valve else "closed", m.in_flight[0] if m.in_flight else "none", "on" if m.log else "off",
-              m.sensor))
+              "open" if m.valve else "closed", "on" if m.alt else "off", m.in_flight[0] if m.in_flight else "none",
+              "on" if m.log else "off", m.sensor))
