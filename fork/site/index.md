@@ -28,7 +28,7 @@ What does not work, or is untested:
 
 | | |
 |---|---|
-| The GaggiMate phone app from the store | Basic functions work, but it does not show the fork's additions (such as the kitchen-scale calibration). For Android, the **MateUino** app (the APK on the [releases page](https://github.com/pvyleta/gaggimate/releases)) has them and installs beside the store app |
+| The GaggiMate phone app from the store | Basic functions work, but it does not show the fork's additions (such as the kitchen-scale calibration). An Android app of the fork's own, which shows them and installs beside the store app, is coming with the coming releases (as an APK on the [releases page](https://github.com/pvyleta/gaggimate/releases); not yet tried on a phone) |
 | SD card | Not used: profiles and shots are kept in the module's own flash |
 | A load-cell scale on J8 | Not supported |
 | Bluetooth scales | Untested |
