@@ -73,12 +73,17 @@ jobs:
           if [[ -z "$TAG" ]]; then
             name=0.0.0.0 code=1
           elif [[ "$TAG" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)-gaggifree([0-9]+)$ ]]; then
+            if (( BASH_REMATCH[3] > 99 || BASH_REMATCH[4] > 99 )); then
+              echo "::error::versionCode has two digits each for the patch number and the build number; $TAG needs wider fields"
+              exit 1
+            fi
             name="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}.${BASH_REMATCH[4]}"
             code=$(( BASH_REMATCH[1] * 1000000 + BASH_REMATCH[2] * 10000 + BASH_REMATCH[3] * 100 + BASH_REMATCH[4] ))
           elif [[ "$TAG" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)-g[0-9a-f]{7}$ ]]; then
-            # A test build: the upstream version with build number 0.
+            # A test build: the upstream version with build number 0, and the code of build 99 so that it installs
+            # over any release of the same upstream version (Android refuses a lower code).
             name="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}.0"
-            code=$(( BASH_REMATCH[1] * 1000000 + BASH_REMATCH[2] * 10000 + BASH_REMATCH[3] * 100 ))
+            code=$(( BASH_REMATCH[1] * 1000000 + BASH_REMATCH[2] * 10000 + BASH_REMATCH[3] * 100 + 99 ))
           else
             echo "::error::$TAG is neither v<X>.<Y>.<Z>-gaggifree<N> nor a test build's v<X>.<Y>.<Z>-g<sha7>"
             exit 1

@@ -385,7 +385,6 @@ and `--yes`. It never creates, moves or pushes a release's tag; for a test build
 | `display-headless-n16r8-firmware.bin` | `.pio/build/display-headless-n16r8/firmware.bin` | The module. Its update downloads exactly this name (`GM_OTA_DISPLAY_FIRMWARE`). The web UI and the controller's two slot builds are inside it. |
 | `controller-stm32-blackpill-bootloader.bin` | `.pio/build/stm32-bootloader/firmware.bin` | The BlackPill's bootloader, for the ST-Link at `0x08000000`. Recovery only. |
 | `controller-stm32-blackpill-slot-a.bin` | `fork/scripts/build/gm_slot_header.py` over the slot A build the module image holds (`src/display/controllerimages/controller-a.bin`) | Slot A, header (sequence 1, confirmed) and image, for the ST-Link at `0x08004000`; erase sector 6 (`0x08040000`) as well, as `pio run -e controller-stm32-blackpill-a -t upload` does. Recovery only. |
-
 | `app-web.zip`, `app-web.json` | `web/scripts/package-app-bundle.sh`, built at staging with `APP_RELEASE_REPO` set to the fork and the tag as the bundle's version | The phone app's web UI and the manifest its live update reads (section 10). Skipped by `--no-app-bundle`. |
 | `gaggimate-gaggifree.apk` | the `fork-apk.yml` workflow, a few minutes after a release is published | The fork's phone app (section 10). Not made by the script, and not for test builds, which are pre-releases. |
 
@@ -522,7 +521,7 @@ its UI from **this fork's** releases (#325, #322).
 | Name | GaggiMate | GaggiMate Gaggifree (`web/android/app/src/fork/res/values/strings.xml`) |
 | Signed with | upstream's key | the fork's own key (section 10.2); Android refuses to update an app signed with another key |
 | Live UI update reads | `jniebuhr/gaggimate` releases | `pvyleta/gaggimate` releases (`APP_RELEASE_REPO`, read in `web/vite.config.js`, used in `web/src/app/updates.js`). It has no nightly channel there: that channel finds nothing and the app keeps its UI. |
-| Version | upstream's | `v<X.Y.Z>-gaggifree<N>` gives versionName `X.Y.Z.N` and versionCode `X*1000000 + Y*10000 + Z*100 + N` |
+| Version | upstream's | `v<X.Y.Z>-gaggifree<N>` gives versionName `X.Y.Z.N` and versionCode `X*1000000 + Y*10000 + Z*100 + N` (N and Z stay below 100; the workflow fails otherwise). A test build's APK (by hand only) is `X.Y.Z.0` with the code of build 99, so it installs over any release of that upstream version. |
 
 The name and logo: the licence (CC BY-NC-SA 4.0) lets anyone share and change the app with credit, non-commercially and
 under the same licence, but it does not grant the GaggiMate name or logo. That holds whether or not the app is on
