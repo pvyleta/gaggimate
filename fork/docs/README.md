@@ -5,13 +5,12 @@ headless module on J1 and the cables stay as they are; only the firmware changes
 
 ## Where things stand
 
-As of 2026-12-10:
+As of 2026-12-11:
 
 - Both boards run GaggiMate on the owner's Gaggia Classic, on mains, in daily use. They run the release
-  `v1.10.0-gaggifree3` (since 2026-12-10). That release has the pump gate's zero-cross watchdog (T-71), the stuck-I2C
-  recovery (T-72), the watched rocker tasks (T-83) and leaves the shelved heater-rise trip off (T-95). It was installed
-  with `gm.py update --latest` from Standby; an Update from Brew in the web UI and a day of use are still open
-  ([#218](https://github.com/pvyleta/gaggimate/issues/218)).
+  `v1.10.0-gaggifree4` (since 2026-12-11), installed with Update in the web UI from Brew. A day of use with both rockers
+  is still open ([#218](https://github.com/pvyleta/gaggimate/issues/218)), and the web UI does not show the Standby the
+  module enters before the download ([#275](https://github.com/pvyleta/gaggimate/issues/275)).
 - The BlackPill updates through the module over J1, and the module updates over Wi-Fi from the fork's releases
   ([firmware-update.md](architecture/firmware-update.md), [releasing.md](runbooks/releasing.md)).
 - The work is tracked in [GitHub Issues](https://github.com/pvyleta/gaggimate/issues) and on the

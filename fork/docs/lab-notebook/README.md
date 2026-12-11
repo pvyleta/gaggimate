@@ -54,6 +54,7 @@ A record is one `###` entry on the page of the day it was made.
   machine, the Claude review in place of CodeRabbit, and the day the machine looked dead.
 - [2026-12-10](2026-12-10.md): the release `v1.10.0-gaggifree3` installed on the machine, a brew flip that only woke
   Standby, and the BlackPill sim's CI run times.
+- [2026-12-11](2026-12-11.md): the release `v1.10.0-gaggifree4`, installed from Brew with Update in the web UI.
 - [undated](undated.md): three records with no date, about the zero-cross circuit, ADS1015 support and the hardware
   scale, ToF sensor and LED.
 - [dead-ends](dead-ends.md): what was thought or tried and turned out wrong or was given up, by topic.
