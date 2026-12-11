@@ -521,7 +521,7 @@ its UI from **this fork's** releases (#325, #322).
 | Name | GaggiMate | GaggiMate Gaggifree (`web/android/app/src/fork/res/values/strings.xml`) |
 | Signed with | upstream's key | the fork's own key (section 10.2); Android refuses to update an app signed with another key |
 | Live UI update reads | `jniebuhr/gaggimate` releases | `pvyleta/gaggimate` releases (`APP_RELEASE_REPO`, read in `web/vite.config.js`, used in `web/src/app/updates.js`). It has no nightly channel there: that channel finds nothing and the app keeps its UI. |
-| Version | upstream's | `v<X.Y.Z>-gaggifree<N>` gives versionName `X.Y.Z.N` and versionCode `X*1000000 + Y*10000 + Z*100 + N` (N and Z stay below 100; the workflow fails otherwise). A test build's APK (by hand only) is `X.Y.Z.0` with the code of build 99, so it installs over any release of that upstream version. |
+| Version | upstream's | `v<X.Y.Z>-gaggifree<N>` gives versionName `X.Y.Z.N` and versionCode `X*1000000 + Y*10000 + Z*100 + N` (N and Z stay below 100; the workflow fails otherwise). A test build's APK (by hand only) is `X.Y.Z.0` with the code of build 99, so it installs over any release of that upstream version, but then the next release of that version is refused as a downgrade until the app is uninstalled (its saved machines go with it). Install a test-build APK only when you must. |
 
 The name and logo: the licence (CC BY-NC-SA 4.0) lets anyone share and change the app with credit, non-commercially and
 under the same licence, but it does not grant the GaggiMate name or logo. That holds whether or not the app is on

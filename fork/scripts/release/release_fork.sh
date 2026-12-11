@@ -513,7 +513,7 @@ if [[ $NO_APP_BUNDLE -eq 0 ]]; then
     # update (web/src/app/updates.js) finds it under releases/latest and the APK built from the tag carries the same version.
     echo "==> The phone app's web bundle"
     command -v node >/dev/null 2>&1 || die "node not found: it builds the app's web bundle (or pass --no-app-bundle)"
-    [[ -d web/node_modules ]] || (cd web && npm ci) | sed 's/^/  /'
+    [[ -d web/node_modules ]] || (cd web && npm ci --ignore-scripts) | sed 's/^/  /'
     APP_RELEASE_REPO="$REPO" GITHUB_REPOSITORY="$REPO" BUNDLE_VERSION="$TAG" \
         bash web/scripts/package-app-bundle.sh "$STAGE" "$TAG" | sed 's/^/  /'
     [[ -f "$STAGE/app-web.zip" && -f "$STAGE/app-web.json" ]] || die "the app's web bundle was not made"
