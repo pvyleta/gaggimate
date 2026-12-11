@@ -52,9 +52,9 @@ export function parseCoolingTarget(text) {
     : Number.NaN;
 }
 
-// Feeds one reading to the count of readings in a row at or below the target; returns the new count. A missing reading
-// leaves the count as it is.
+// Feeds one reading to the count of readings in a row at or below the target; returns the new count. A missing reading,
+// or one of 0 °C or below (the module's value before a reading, and a failed read), leaves the count as it is.
 export function countCooledReadings(count, temperature, target) {
-  if (!Number.isFinite(temperature)) return count;
+  if (!Number.isFinite(temperature) || temperature <= 0) return count;
   return temperature <= target ? count + 1 : 0;
 }

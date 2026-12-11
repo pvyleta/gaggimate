@@ -38,5 +38,7 @@ test('the run ends only on readings in a row at or below the target', () => {
   assert.equal(feed([60, 50, 45]), 1);
   assert.equal(feed([60, 44, 46, 44]), 1, 'a high reading resets the count');
   assert.equal(feed([44, Number.NaN, 44]), 2, 'a missing reading leaves the count');
+  assert.equal(feed([60, 0, -1]), 0, 'a failed reading of 0 C or below does not count as cooled');
+  assert.equal(feed([44, 0, 44]), 2, 'and leaves the count as it is');
   assert.ok(feed([50, 45, 44.5]) >= COOLED_READINGS);
 });
