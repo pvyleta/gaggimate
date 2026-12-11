@@ -291,11 +291,14 @@ pump or the valve: the controller, the J1 link and the module's process code (AG
 
 1. `python fork/scripts/bench/gm.py update` shows what both boards run (`module`, `controller`), whether the module
    installs by tag, the latest release its last check found and whether it offers it. It changes nothing.
-2. `python fork/scripts/dev/install_needs_owner.py <running tag> <new tag>` compares the two tags over the paths listed in
-   the script: the controller's libraries and sources, `fork/stm32`, `lib/NanoPbComm`, both `platformio.ini` files, and
-   the module's process and controller code. Exit 0: the owner's yes is not needed. Exit 1: it is, and the script lists
-   the files that decide it. Exit 2: it cannot tell, for example because a tag cannot be fetched or the running build is
-   not a tag (an untagged USB build); ask the owner.
+2. `python fork/scripts/dev/install_needs_owner.py <module> <controller> <new tag>`, with the `module` and `controller`
+   values of step 1 copied as they are, compares each running tag with the new one over the paths listed in the script:
+   the controller's libraries and sources, `fork/stm32`, `lib/NanoPbComm`, the build scripts, both `platformio.ini`
+   files, and the module's process and controller code. The two values differ when the BlackPill kept or went back to
+   another build (a rejected trial, a controller flashed over the ST-Link); the files of both diffs count. Exit 0: the
+   owner's yes is not needed. Exit 1: it is, and the script lists the files that decide it. Exit 2: it cannot tell, for
+   example because a tag cannot be fetched or a running build is not a tag (an untagged USB or ST-Link build); ask the
+   owner.
 3. A build that changes a safety path (AGENTS.md hard rule 1) also needs the set-up of
    [mains-test-rules.md](../safety/mains-test-rules.md) before it is installed.
 
