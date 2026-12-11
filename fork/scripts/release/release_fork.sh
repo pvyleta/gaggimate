@@ -121,6 +121,10 @@ fi
 [[ $IGNORE_TAG_STATE -eq 0 || $DRY_RUN -eq 1 ]] || die "--ignore-tag-state is only allowed together with --dry-run"
 [[ $SKIP_WEB -eq 0 || $BUILD -eq 1 ]] || die "--skip-web only makes sense with --build"
 [[ -z "$NOTES_FILE" || -f "$NOTES_FILE" ]] || die "notes file not found: $NOTES_FILE"
+# A path relative to the caller's folder would name another file, or none, after the cd below.
+if [[ -n "$NOTES_FILE" ]]; then
+    NOTES_FILE="$(cd "$(dirname "$NOTES_FILE")" && pwd)/$(basename "$NOTES_FILE")"
+fi
 
 cd "$ROOT"
 
@@ -177,14 +181,16 @@ else
 fi
 
 ORIGIN_URL="$(git remote get-url origin)" || die "no 'origin' remote"
+# An https URL can carry a token as its user info: never print that part (AGENTS.md hard rule 4).
+ORIGIN_SHOWN="$(sed -E 's#^(https?://)[^@/]*@#\1#' <<<"$ORIGIN_URL")"
 REPO="$(sed -E 's#^(git@github\.com:|ssh://git@github\.com/|https://([^@/]+@)?github\.com/)##; s#\.git$##; s#/$##' <<<"$ORIGIN_URL")"
-[[ "$REPO" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]] || die "could not read OWNER/REPO from origin ($ORIGIN_URL)"
+[[ "$REPO" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]] || die "could not read OWNER/REPO from origin ($ORIGIN_SHOWN)"
 REPO_LC="$(tr '[:upper:]' '[:lower:]' <<<"$REPO")"
 [[ "$REPO_LC" != "$UPSTREAM_REPO" ]] || die "origin is $UPSTREAM_REPO (upstream); this script publishes on the fork only"
 if UPSTREAM_URL="$(git remote get-url upstream 2>/dev/null)"; then
     [[ "$ORIGIN_URL" != "$UPSTREAM_URL" ]] || die "origin and upstream are the same URL; refusing"
 fi
-ok "target repository $REPO (from origin: $ORIGIN_URL)"
+ok "target repository $REPO (from origin: $ORIGIN_SHOWN)"
 
 HEAD_SHA="$(git rev-parse HEAD)"
 BRANCH="$(git branch --show-current || true)"
@@ -192,10 +198,12 @@ ok "HEAD ${HEAD_SHA:0:10} on ${BRANCH:-detached HEAD}"
 
 # --- 2. the commit and the version stamp it builds with ------------------------------------------------------------------
 echo "==> Commit and version stamp (the image must be the clean commit, stamped as it is published)"
-if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
-    tagbad "working tree has uncommitted changes to tracked files"
+# Untracked files count too: a source file not yet added would be built in but is not in the tag's tree. Every file the
+# build generates is git-ignored, and ignored files are not listed. The option overrides status.showUntrackedFiles.
+if [[ -n "$(git status --porcelain --untracked-files=normal)" ]]; then
+    tagbad "working tree has uncommitted changes or untracked files (git status)"
 else
-    ok "working tree clean (tracked files)"
+    ok "working tree clean (no changes, no untracked files)"
 fi
 
 # What scripts/auto_firmware_version.py stamps: git describe, or v0.0.0-g<sha> in the fork's envs when no v* tag is reachable.

@@ -207,8 +207,8 @@ sums (`planUpdate()`), and `INFO` carries each slot's full version, in 64 bytes,
 For a change that has to be tried on the machine. An agent publishes one without asking (AGENTS.md hard rule 5);
 installing it is section 7.
 
-1. Commit the change. The commit need not be on `master`, since the tag push takes it to the fork, but the tracked files
-   must be clean.
+1. Commit the change. The commit need not be on `master`, since the tag push takes it to the fork, but the tree must be
+   clean, with no untracked files that are not ignored.
 2. Run, from the repository's root:
 
    ```bash
@@ -399,9 +399,9 @@ publishes anything; `--build` runs only when the checks before it passed.
 - **What and where.** A release's tag matches the scheme (section 3.1); a test build's is made by the script. The target
   is `origin` (`git remote get-url origin`), never upstream: the script stops if it is `jniebuhr/gaggimate` or the same
   URL as `upstream`.
-- **The commit.** The tracked files are clean. For a release, the tag exists, points at HEAD, and `git describe --tags
-  --dirty --match "v*"` (test builds' tags left out) prints exactly the tag. A test build is stamped through
-  `GM_BUILD_VERSION`.
+- **The commit.** The tree is clean, untracked files included (ignored ones are not counted). For a release, the tag
+  exists, points at HEAD, and `git describe --tags --dirty --match "v*"` (test builds' tags left out) prints exactly the
+  tag. A test build is stamped through `GM_BUILD_VERSION`.
 - **The module image.** It starts with the ESP image byte `0xe9`. `src/display/webassets/web_ui.bin` is the real bundle,
   not the 1-byte stub a bare build links in, is older than the image, and the link map shows that the image embeds all of
   its bytes. The image holds `github.com/<owner>/gaggimate/releases/` and the asset name, holds no
