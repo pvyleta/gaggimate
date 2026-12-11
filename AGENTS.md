@@ -119,6 +119,9 @@ neither reaches. [testing.md](fork/docs/development/testing.md) has the simulato
   mains rules' set-up.
 - Put the build on the machine yourself when it needs a check there (hard rule 5), and ask the owner only for what
   needs hands or eyes.
+- Post the result of every test on the machine to its issue as a comment as soon as it ends, pass or fail, before
+  any pull request or closing comment: which build ran on each board, what was done, what was seen (log lines,
+  readings) and what it means. Keep private details out (hard rule 4).
 
 ## Working with the owner
 
