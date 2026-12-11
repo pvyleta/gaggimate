@@ -101,6 +101,9 @@ APP_HARDFAULT="$(addr "$APP_DIR/firmware.elf" 'HardFault_Handler')"
 APP_MEMMANAGE="$(addr "$APP_DIR/firmware.elf" 'MemManage_Handler')"
 APP_BUSFAULT="$(addr "$APP_DIR/firmware.elf" 'BusFault_Handler')"
 APP_USAGEFAULT="$(addr "$APP_DIR/firmware.elf" 'UsageFault_Handler')"
+APP_NMI="$(addr "$APP_DIR/firmware.elf" 'NMI_Handler')"
+APP_UNUSED_VECTOR="$(addr "$APP_DIR/firmware.elf" 'gm_unused_vector')"
+APP_STACK_HOOK="$(addr "$APP_DIR/firmware.elf" 'vApplicationStackOverflowHook')"
 APP_PM_BOOT="$(addr "$APP_DIR/firmware.elf" 'gm_postmortem_boot()')"
 APP_GATE_OFF="$(addr "$APP_DIR/firmware.elf" 'gm_pump_gate_off()')"
 BL_RESET="$(addr "$BOOT_DIR/firmware.elf" 'Reset_Handler')"
@@ -150,6 +153,10 @@ mark() { # address, text, then NAME=0xADDRESS for each 32-bit word to log as it 
     mark "$APP_MEMMANAGE" 'MemManage_Handler'
     mark "$APP_BUSFAULT" 'BusFault_Handler'
     mark "$APP_USAGEFAULT" 'UsageFault_Handler'
+    # The fail-safe's other entries that do not pass through gm_failsafe_stop (gm_failsafe.cpp).
+    mark "$APP_NMI" 'NMI_Handler'
+    mark "$APP_UNUSED_VECTOR" 'gm_unused_vector (an interrupt nothing handles)'
+    mark "$APP_STACK_HOOK" 'vApplicationStackOverflowHook'
     # The post-mortem record as the last stop left it, before this boot counts or clears it. BKPnR holds word n of the layout
     # in gm_postmortem_logic.h: 1 the reason, 2 the detail (a stalled task's number), 3 IPSR, 4 PC, 5 LR, 6 CFSR, 7 HFSR,
     # 8 MMFAR, 10 and 11 a name, 12 the uptime at the stop in ms.

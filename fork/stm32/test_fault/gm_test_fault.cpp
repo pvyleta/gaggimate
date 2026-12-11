@@ -17,8 +17,8 @@
 #ifndef GM_STM32_TEST_FAULT_DELAY_MS
 #define GM_STM32_TEST_FAULT_DELAY_MS 20000
 #endif
-static_assert(GM_STM32_TEST_FAULT_KIND >= 1 && GM_STM32_TEST_FAULT_KIND <= 13,
-              "GM_STM32_TEST_FAULT_KIND: 1 to 13 (faults-and-watchdog.md 9.3)");
+static_assert(GM_STM32_TEST_FAULT_KIND >= 1 && GM_STM32_TEST_FAULT_KIND <= 20,
+              "GM_STM32_TEST_FAULT_KIND: 1 to 20 (faults-and-watchdog.md 9.3)");
 
 // Which fault: GM_STM32_TEST_FAULT_KIND, unless something rewrote this before the fault time. The BlackPill sim's tests do,
 // so that one test build covers every kind (fork/sim-stm32/tests/fault_traps.robot).
@@ -51,7 +51,47 @@ extern "C" __attribute__((naked, noinline)) void gm_test_fault_descend_main_stac
                    "b .");
 }
 
+// The core's Error_Handler(), which hal_conf_extra.h sends to the fail-safe stop. A function of its own, so that the record's
+// `pc`, the return address of that call, lies in a function the sim's tests can find
+// (fork/sim-stm32/tests/failsafe_entries.robot).
+extern "C" __attribute__((noinline, used)) void gm_test_fault_error_handler() { Error_Handler(); }
+
 namespace {
+
+// More than the F411's whole RAM (128 KB), so newlib's _sbrk_r cannot grow the heap by it and calls the malloc-failed hook
+// (heap_useNewlib_ST.c), and below newlib's own limit on a request, above which malloc() returns null without asking.
+constexpr size_t kTooMuchHeap = 192u * 1024u;
+
+// An interrupt that nothing in this build handles, so its vector is gm_failsafe.cpp's gm_unused_vector. The record's IPSR is
+// 16 + its number (81 on the F411).
+constexpr IRQn_Type kUnusedIrq = FPU_IRQn;
+
+// The first 16 bytes of a task's stack, which FreeRTOS's stack-overflow check method 2 compares with their fill value at every
+// switch away from that task (STM32FreeRTOSConfig.h).
+constexpr size_t kStackCheckBytes = 16;
+
+// Overwrites the checked bytes of a task that is not running. A real overflow of the running task cannot reach them: the MPU
+// guard of the running task's stack, 32 bytes at its bottom (gm_fault_traps.h), faults at the first write into it, and the
+// exception's own frame into it is a MemManage fault too (kinds 5 and 7). The guard covers only the running task, though, so a
+// stray write from another task, as this one, is what the hook still catches: at the target's next switch away.
+// Returns false if no task has that name.
+bool corruptStackCheck(const char *name) {
+    char shortName[configMAX_TASK_NAME_LEN];
+    strncpy(shortName, name, sizeof(shortName) - 1);
+    shortName[sizeof(shortName) - 1] = '\0';
+    const TaskHandle_t task = xTaskGetHandle(shortName);
+    if (task == nullptr)
+        return false;
+    // eGetFreeStackSpace pdFALSE: no stack is measured. The state passed is not eInvalid, so the kernel does not look it up.
+    TaskStatus_t status;
+    vTaskGetInfo(task, &status, pdFALSE, eBlocked);
+    gm_log('W', "test", "overwriting the stack check of task %s at 0x%08lx", shortName,
+           static_cast<unsigned long>(reinterpret_cast<uintptr_t>(status.pxStackBase)));
+    taskENTER_CRITICAL();
+    memset(status.pxStackBase, 0, kStackCheckBytes);
+    taskEXIT_CRITICAL();
+    return true;
+}
 
 // A Thumb `bx lr` and a `nop` in RAM, where nothing may execute.
 uint16_t ramCode[2] = {0x4770u, 0xbf00u};
@@ -174,6 +214,8 @@ class WatchedTaskStopper {
 WatchedTaskStopper brewSwitchStopper;
 WatchedTaskStopper heaterStopper;
 WatchedTaskStopper pumpStopper;
+WatchedTaskStopper thermocoupleStopper;
+WatchedTaskStopper adcStopper;
 
 } // namespace
 
@@ -273,6 +315,54 @@ void gm_test_fault_poll() {
     case 13:
         // newlib's abort() ends in _exit(), as assert(), std::terminate and a pure virtual call do: stop=exit, `pc` in _exit().
         abort();
+    case 14: {
+        // More heap than there is: the malloc-failed hook (stop=malloc, code 2). The block goes through a volatile, because
+        // GCC drops a malloc() whose block is only freed, and with it the call; freed only if the hook did not stop.
+        static volatile size_t size = kTooMuchHeap;
+        static void *volatile block = nullptr;
+        block = malloc(size);
+        free(block);
+        break;
+    }
+    case 15:
+        // An enabled interrupt that nothing handles, made pending by software: stop=unused-vector, IPSR = 16 + its number.
+        NVIC_EnableIRQ(kUnusedIrq);
+        NVIC_SetPendingIRQ(kUnusedIrq);
+        __DSB();
+        __ISB();
+        break;
+    case 16:
+        // The core's Error_Handler(): stop=error-handler code=9, `pc` in gm_test_fault_error_handler().
+        gm_test_fault_error_handler();
+        break;
+    case 17:
+        // The non-maskable interrupt, made pending by software: stop=nmi code=8, IPSR 2.
+        SCB->ICSR = SCB_ICSR_NMIPENDSET_Msk;
+        __DSB();
+        __ISB();
+        break;
+    case 18:
+        // The heater's task finds its stack check overwritten at its next switch away, within its 10 ms pass:
+        // stop=stack-overflow code=3, the record names the task. The loop task waits here for it.
+        if (!corruptStackCheck("Heater::loop"))
+            break; // no task of that name: the trap below says so
+        vTaskDelay(pdMS_TO_TICKS(100));
+        break;
+    case 19:
+        // The thermocouple's task is suspended. The heater's task runs on with the last reading, so the heater heats on with
+        // nothing watching the boiler. Expected within the thermocouple's 1 s timeout plus one check of the suspension:
+        // stop=task-stall task=tc.
+        if (thermocoupleStopper.poll(task_watchdog::TASK_THERMOCOUPLE, "Max31855Thermocouple::monitor") !=
+            WatchedTaskStopper::State::NOT_FOUND)
+            return;
+        break;
+    case 20:
+        // The ADC's task is suspended, so the pressure samples stop. In POWER mode the pump runs on; with a pressure target
+        // the stale guard holds it off (gm_pressure_guard.h). Expected within the ADC's 2 s timeout plus one check:
+        // stop=task-stall task=adc.
+        if (adcStopper.poll(task_watchdog::TASK_ADC, "ADSAdc::loop") != WatchedTaskStopper::State::NOT_FOUND)
+            return;
+        break;
     default: {
         // A 64-bit integer division by zero: the run-time library hands it to __aeabi_ldiv0 (gm_fault_traps.cpp), which
         // divides by zero in hardware.
