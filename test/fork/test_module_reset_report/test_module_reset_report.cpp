@@ -4,7 +4,7 @@
 
 #include <cstring>
 
-#include "../../../fork/display/ModuleResetReport.h"
+#include <ModuleResetReport.h>
 
 void setUp() {}
 void tearDown() {}

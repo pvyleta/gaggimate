@@ -9,8 +9,8 @@
 #include <string.h>
 #include <string>
 
-#include "../../../fork/display/LogTextRing.h"
-#include "../../../fork/lib/gm_j1/src/UartLog.h"
+#include <LogTextRing.h>
+#include <UartLog.h>
 #include <gm_remote_log_logic.h>
 
 using gm_remote_log::LineRing;

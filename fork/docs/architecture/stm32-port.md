@@ -67,10 +67,21 @@ The port's own code is four PlatformIO libraries in `fork/stm32/lib/`, which onl
 - `board` (`stm32_board`): the V3 board's fixed config and the list of its four outputs (section 2.5).
 
 They live outside `lib/` on purpose. PlatformIO's library finder offers every library in `lib/` to every env, and the
-shim's `freertos/*.h` would then shadow ESP-IDF's headers in every ESP32 env and break them. The controller env puts
-`fork/stm32/lib/compat/src`, `fork/stm32/lib/runtime/src`, `fork/stm32/lib/board/src` and the STM32duino FreeRTOS library's `src` on every library's
-include path (`-I`), because upstream's libraries include the shims and the runtime's hooks, and a PlatformIO library
-otherwise sees only its own dependencies' headers.
+shim's `freertos/*.h` would then shadow ESP-IDF's headers in every ESP32 env and break them.
+
+Each library's headers reach the code that includes them by one route:
+
+- `compat` and `runtime`: `-I` in the env's `build_flags`, which puts them on every builder's path, the Arduino core's
+  included. The core reads `hal_conf_extra.h` from `compat`, which includes the runtime's `gm_failsafe.h`, and the
+  FreeRTOS library reads `STM32FreeRTOSConfig.h` from `compat`; neither is a library that PlatformIO's library finder
+  gives our headers to.
+- `board`, `boot`, `gm_hooks` and `gm_j1`: `lib_deps`. The library finder (`chain+`) gives a library the headers of the
+  libraries its sources include.
+- The STM32duino FreeRTOS library's headers, which the force-included `esp_compat.h` pulls in where the library finder
+  cannot see it: `stm32_sources.py` adds them to the sources it prepares (section 2.4), from the library's own builder,
+  so no `.pio/libdeps` path is written anywhere.
+
+The slot envs share `[stm32_slot]` in `fork/platformio.ini` and differ only in the slot.
 
 Files named `*_logic.h` (with their `*_logic.cpp`) are pure: no FreeRTOS and no Arduino. The host tests in
 `test/fork/test_*` compile them on the PC (`python -m platformio test -e native`).
@@ -117,18 +128,25 @@ in place of `src/controller/`: `main.cpp` (start-up, section 3.1), `gm_controlle
 
 ### 2.4 Source selection: `stm32_sources.py`
 
-A `pre:` script of the controller env (`fork/scripts/build/stm32_sources.py`) does four things:
+A `pre:` script of the controller env (`fork/scripts/build/stm32_sources.py`) does five things. The rules for one
+library (the dropped files, the renamed handlers, PSM, `boot`) name it by its `library.json` name, not a path, so they
+hold wherever PlatformIO puts it. The repository's own sources are picked by place: inside the project, outside `.pio`.
+A library of this repository that PlatformIO copies into `.pio/libdeps` (upstream's `NayrodPID`, a `file://` dependency
+of `GaggiMateController`) is a copy, and is not prepared:
 
 1. It leaves out the translation units that have no use on the STM32 or do not compile there: NanoPbComm's BLE
    transports (`src/ble/*`), the display-side client (`GaggiMateClient.cpp`), the UART OTA sender, and the full UART OTA
    receiver (`UartOtaReceiver.cpp`), whose place `UartOtaReceiverStm32.cpp` takes (section 6.6).
-2. It force-includes `esp_compat.h` into the project's own C++ sources: `fork/stm32/app/`, every library under a `lib/`
-   folder (upstream's and the port's) and the PSM library (section 6.4). Not into the Arduino core or other third-party
+2. It force-includes `esp_compat.h` into the C++ sources of this repository (`fork/stm32/app/`, upstream's libraries
+   in `lib/`, the fork's in `fork/lib/` and the port's) and of the PSM library (section 6.4), and adds the FreeRTOS
+   headers that `esp_compat.h` includes to those sources' path. Not into the Arduino core or other third-party
    libraries, and not into the `boot` library, which is pure and builds the same in the bootloader.
 3. It renames the STM32duino FreeRTOS library's `HardFault_Handler`, `BusFault_Handler` and `UsageFault_Handler`, so
    that the fail-safe's handlers are the ones linked (section 4.2).
 4. After the link it fails the build if a vector still points at the startup file's `Default_Handler` loop, which
    means the fail-safe's list of unused vectors misses one.
+5. After the link it fails the build unless `Reset_Handler`'s first call is `__wrap_SystemInit()`, which drives the
+   outputs off.
 
 The env also leaves out NimBLE-Arduino and SensorLib (`lib_ignore`).
 
@@ -176,7 +194,8 @@ holding a `std::string` is constructed at boot even when unused.
 | `board = blackpill_f411ce` | STM32duino's WeAct BlackPill variant (section 3.3) |
 | `-DGAGGIUINO_V3`, `-DGM_PLATFORM_STM32`, `-DGM_NO_BLE` | The board config, every STM32-only change, the stand-in BLE transport |
 | `-DGM_ADC_ADS1015` | The 12-bit ADS1015 the V3 was designed around. If the marking on U4 reads ADS1115, drop it: the wrong chip setting breaks the conversion timing |
-| `-DPIO_FRAMEWORK_ARDUINO_ENABLE_CDC`, `-DUSBCON`, `-DHAL_PCD_MODULE_ENABLED`, `-DUSBD_VID=0x0483`, `-DUSBD_PID=0x5740` | USB CDC on the BlackPill's USB-C, for the log |
+| `-DPIO_FRAMEWORK_ARDUINO_ENABLE_CDC`, `-DUSBCON`, `-DHAL_PCD_MODULE_ENABLED` | USB CDC on the BlackPill's USB-C, for the log |
+| `-DUSBD_VID=0x0483`, `-DUSBD_PID=0x5740` | ST's own IDs for a virtual COM port, the core's default, written out. The fork owns no USB IDs; ST's drivers take the pair as a plain serial port, and `stm32_log.py` finds the port by it |
 | `-DCDC_TRANSMIT_QUEUE_BUFFER_PACKET_NUMBER=4` | 255 usable bytes instead of 127, so the longest log line fits (section 5) |
 | `-DUSB_MANUFACTURER_STRING`, `-DUSB_PRODUCT_STRING` | "GaggiMate" and "GaggiMate STM32 controller". The core reads these two and ignores `USB_MANUFACTURER` and `USB_PRODUCT`; without them the host sees "STMicroelectronics" and "BLACKPILL_F411CE CDC in FS Mode" |
 | `-DHWSERIAL_NONE`, `-DENABLE_HWSERIAL2` | Core 3 instantiates only the serial ports a build asks for; USART2 is the J1 link |

@@ -18,7 +18,7 @@
 #define PA8 (0 * 16 + 8)
 #define PA15 (0 * 16 + 15)
 #define PC13 (2 * 16 + 13)
-#include "../../../fork/stm32/lib/board/src/GaggiuinoV3Outputs.h"
+#include <GaggiuinoV3Outputs.h>
 
 using namespace gm_slots;
 

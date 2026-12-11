@@ -8,7 +8,7 @@
 #include <initializer_list>
 #include <string.h>
 
-#include "../../../fork/lib/gm_j1/src/UartOtaRefusal.h"
+#include <UartOtaRefusal.h>
 
 using namespace gm_uart_ota;
 
