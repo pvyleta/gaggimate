@@ -43,6 +43,14 @@ android {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
+        // The fork's build (fork/docs/runbooks/releasing.md section 10): the release build under its own application id,
+        // so that it installs beside the store app, and its own name (src/fork/res). The GaggiMate name and logo are
+        // not covered by the licence. `assembleFork` makes it; the web UI's update reads this fork's releases.
+        fork {
+            initWith release
+            applicationIdSuffix ".gaggifree"
+            matchingFallbacks = ['release']
+        }
     }
 }
 
@@ -72,6 +80,9 @@ apply from: 'capacitor.build.gradle'
 def buildWebUi = tasks.register('buildWebUi', Exec) {
     workingDir rootProject.projectDir
     commandLine 'bash', '../scripts/build-app-web.sh', 'android'
+    // The repository whose releases the app's live update reads (web/src/app/updates.js); upstream's when unset.
+    def releaseRepo = project.findProperty('appReleaseRepo')
+    if (releaseRepo) environment 'APP_RELEASE_REPO', releaseRepo
 }
 preBuild.dependsOn buildWebUi
 

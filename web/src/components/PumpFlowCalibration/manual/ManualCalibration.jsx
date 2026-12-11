@@ -167,9 +167,7 @@ function RunStep({ c }) {
               <span className='font-mono font-semibold'>{estimated} ml</span>
             </div>
             <label className='flex items-center gap-3'>
-              <span>
-                <Trans>Weight in the jug (g)</Trans>
-              </span>
+              <Trans>Weight in the jug (g)</Trans>
               <input
                 type='text'
                 inputMode='decimal'

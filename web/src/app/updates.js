@@ -2,9 +2,12 @@ import { signal } from '@preact/signals';
 import { appSettings } from './appSettings.js';
 
 // Web bundles are published next to the firmware: stable on the latest release, nightly on the nightly pre-release.
+// A fork's build reads its own repository's releases (APP_RELEASE_REPO at build time); it has no nightly pre-release,
+// so that channel finds nothing there and the app stays on its running bundle.
+const RELEASES_URL = `https://github.com/${import.meta.env.APP_RELEASE_REPO}/releases`;
 const MANIFEST_URLS = {
-  stable: 'https://github.com/jniebuhr/gaggimate/releases/latest/download/app-web.json',
-  nightly: 'https://github.com/jniebuhr/gaggimate/releases/download/nightly/app-web.json',
+  stable: `${RELEASES_URL}/latest/download/app-web.json`,
+  nightly: `${RELEASES_URL}/download/nightly/app-web.json`,
 };
 const FAILED_KEY = 'gaggimate.failedBundle';
 
