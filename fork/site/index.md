@@ -151,8 +151,8 @@ the cable), release BOOT, and try again. No browser? Download `display-headless-
 1. After the install, choose **Logs & Console** in the flasher, and press the module's RST button. The log shows a block
    *WiFi Access Point started* with the **SSID `GaggiMate`** and its **password**. Note the password.
 2. Unplug the module's USB-C. Close the machine, then plug it in at the wall and switch it on.
-3. At this first start the module installs its controller build on the BlackPill over J1, which takes up to a minute,
-   in Standby.
+3. At each start the module checks the BlackPill's controller against the one it carries. After step 1 they match, so
+   nothing is installed, but the machine stays in Standby until the check is done (up to a minute).
 4. Connect your phone or PC to the Wi-Fi `GaggiMate` with that password and open **http://4.4.4.1/**. The setup wizard
    opens:
    - **Machine:** pick your machine (for a Classic: *Gaggia Classic (1991–2014)*).

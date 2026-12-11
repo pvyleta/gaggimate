@@ -8,8 +8,8 @@ browser flasher, and the release's two BlackPill files with a `blackpill.json` f
 generated, not in git). The flasher needs the image on the site itself, because release
 downloads on GitHub carry no CORS headers.
 
-The site runs again on a push to `master` that changes this folder or the workflow, on every published release, and by
-hand (`gh workflow run fork-pages.yml -R pvyleta/gaggimate`). The repository's Pages source must be "GitHub Actions"
+The site runs again on a push to `master` that changes this folder or the workflow, after every published release (not
+a pre-release; the release run starts it again on `master`), and by hand (`gh workflow run fork-pages.yml -R pvyleta/gaggimate`). The repository's Pages source must be "GitHub Actions"
 (Settings > Pages); the old `gh-pages` branch, upstream's web flasher, is then not served.
 
 Preview locally: `bundle exec jekyll serve --source fork/site` with the `github-pages` gem, or read the Markdown on

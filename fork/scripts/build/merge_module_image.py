@@ -23,7 +23,7 @@ import struct
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
+ROOT = os.path.realpath(os.path.join(HERE, "..", "..", ".."))
 BOOT_APP0 = os.path.join(ROOT, "docs", "boot_app0.bin")
 
 BOOTLOADER_OFFSET = 0x0  # the ESP32-S3's ROM loads the second stage from here (the ESP32 uses 0x1000)
@@ -57,7 +57,7 @@ def find(entries, ptype, subtype):
 
 
 def merge(bootloader, partitions, boot_app0, app):
-    """Return the merged image. Raises ValueError when a part does not fit or is not what it should be."""
+    """Return (image, layout): the merged image and (offset, size, name) for each part. Raises ValueError when a part does not fit or is not what it should be."""
     if not bootloader or bootloader[0] != APP_MAGIC:
         raise ValueError("bootloader.bin is not an ESP32 image (first byte is not 0xe9)")
     if not app or app[0] != APP_MAGIC:
@@ -89,8 +89,18 @@ def merge(bootloader, partitions, boot_app0, app):
     return bytes(out), [(offset, len(data), name) for offset, data, name in parts]
 
 
+def in_checkout(path):
+    """Return the path resolved, if it lies inside this checkout. The script only ever reads build output and writes
+    release staging files there, so a path outside it is a mistake, never a use."""
+    resolved = os.path.realpath(path)
+    if os.path.commonpath([resolved, ROOT]) != ROOT:
+        raise ValueError("%s is outside the checkout %s" % (path, ROOT))
+    return resolved
+
+
 def read(path):
-    with open(path, "rb") as f:
+    # in_checkout() is the path check; Sonar's taint analysis does not see commonpath() as one (pythonsecurity:S8707).
+    with open(in_checkout(path), "rb") as f:  # NOSONAR
         return f.read()
 
 
@@ -109,11 +119,12 @@ def main(argv=None):
             read(args.boot_app0),
             read(args.app or os.path.join(args.build_dir, "firmware.bin")),
         )
+        output = in_checkout(args.output)  # the path check, as in read()
+        with open(output, "wb") as f:  # NOSONAR
+            f.write(image)
     except (OSError, ValueError) as e:
         print("merge_module_image.py: %s" % e, file=sys.stderr)
         return 1
-    with open(args.output, "wb") as f:
-        f.write(image)
     for offset, size, name in layout:
         print("0x%06x  %8d B  %s" % (offset, size, name))
     print("%s: %d bytes" % (args.output, len(image)))
