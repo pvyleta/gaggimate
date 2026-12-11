@@ -454,6 +454,28 @@ class UpdateButtonsTests(SimTestCase):
 
 
 @fork_only
+class UpdateStandbyTests(SimTestCase):
+    """#275: Update puts the machine in Standby (WebUIPlugin::startUpdate()), and the download then blocks the module's
+    main loop, which sends the mode, until the module restarts. A client sees the Standby before the download's first
+    progress. The simulator's GitHubOTA stub downloads nothing and reports the phases at once (sim/web/GitHubOTA.h);
+    run_suite.py starts the simulator with an update on offer."""
+
+    def test_a_client_sees_standby_before_the_download_starts(self):
+        self.brew_mode()
+        self.m.events.clear()
+        self.m.send({"tp": "req:ota-start", "cp": "display", "rid": uuid.uuid4().hex[:12]})
+        deadline = time.monotonic() + 15
+        while (remaining := deadline - time.monotonic()) > 0:
+            message = self.m.receive(remaining) or {}
+            self.assertNotEqual(message.get("tp"), "evt:ota-refused", message)
+            if message.get("tp") == "evt:ota-progress":
+                self.assertEqual(self.m.raw_status.get("m"), gm.MODES["standby"],
+                                 "the download's first progress came before the Standby")
+                return
+        self.fail("no evt:ota-progress within 15 s")
+
+
+@fork_only
 class SwitchResyncTests(SimTestCase):
     """GM_SWITCH_RESYNC (T-69, T-96): a latching rocker that is on when the controller link comes up is its state, not a
     press. The mock controller's hooks (sim/main.cpp) set a rocker and restart the controller; with `settle` its first read

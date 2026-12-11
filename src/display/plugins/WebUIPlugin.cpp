@@ -89,6 +89,9 @@ void WebUIPlugin::loop() {
         // firmware over the controller link (BLE wants low latency), a display update
         // is over Wi-Fi (wants BLE to stay out of the radio's way). "" = both.
         pluginManager->trigger("ota:update:start", "component", updateComponent);
+#else
+        // startUpdate() set Standby; the download blocks this loop, which sends the mode, until the module restarts.
+        wsHandler.publishStateNow();
 #endif
         ota->update(OTA_CONTROLLER_UPDATES_ENABLED && updateComponent != "display", updateComponent != "controller",
                     controller->getClientController()->getOtaSender());

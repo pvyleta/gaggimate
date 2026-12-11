@@ -65,7 +65,8 @@ def start_simulator(program, folder, log_path, start_timeout, settings=None):
         os.makedirs(os.path.join(folder, "sim_data", "nvs"), exist_ok=True)
         with open(os.path.join(folder, "sim_data", "nvs", "controller.json"), "w", encoding="utf-8") as f:
             json.dump(settings, f)
-    env = dict(os.environ, SDL_VIDEODRIVER="offscreen")
+    # GAGGIMATE_SIM_OTA_OFFER: the update check finds an update, so that a test can press Update (sim/web/GitHubOTA.h).
+    env = dict(os.environ, SDL_VIDEODRIVER="offscreen", GAGGIMATE_SIM_OTA_OFFER="1")
     with open(log_path, "wb") as log:
         process = subprocess.Popen([program], cwd=folder, env=env, stdin=subprocess.DEVNULL, stdout=log,
                                    stderr=subprocess.STDOUT)
