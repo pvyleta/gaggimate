@@ -2,7 +2,7 @@
 // host tests can import it; errors carry a code that the UI turns into text.
 //
 // For each pressure the owner runs the pump twice at the same steam-valve setting: the pressure is built, then held
-// for 10 s and for 30 s, timed from when it reaches the target, and the water from each run is weighed. The build-up,
+// for 30 s and for 60 s, timed from when it reaches the target, and the water from each run is weighed. The build-up,
 // the water left in the boiler and the drips are the same in both runs, so they cancel in the differences:
 //   factor = (grams of the long run - grams of the short run) / (pumped volume of the long run - of the short run)
 // where the pumped volume is the pump model's estimate, the logged pump flow integrated over the whole run. The new
@@ -12,8 +12,10 @@
 export const SETUP_PROFILE_ID = 'pump-flow-calibration-setup';
 export const RUN_PROFILE_ID = 'pump-flow-calibration-run';
 export const CALIBRATION_PRESSURES = [1, 9];
-export const SHORT_HOLD_S = 10;
-export const LONG_HOLD_S = 30;
+// Long holds, so that the scatter at the start and end of a run (about +-10 g on the owner's machine) weighs little
+// against the 30 s of difference.
+export const SHORT_HOLD_S = 30;
+export const LONG_HOLD_S = 60;
 // The set-up run ends by hand; this stops it if the page is closed while it runs (about 600 ml at 1 bar).
 export const SETUP_MAX_S = 60;
 // A run whose pressure does not reach the target holds anyway after this, and the pressure check refuses it.

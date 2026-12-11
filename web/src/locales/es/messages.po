@@ -128,6 +128,10 @@ msgstr "{recentShotCount, plural, one {# extracción} other {# extracciones}}"
 msgid "{scaleName} disconnected"
 msgstr "{scaleName} desconectada"
 
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "{seconds} s run"
+msgstr "Prueba de {seconds} s"
+
 #: src/pages/Settings/PatchNotes.jsx
 msgid "{total, plural, one {# commit} other {# commits}}"
 msgstr "{total, plural, one {# commit} other {# commits}}"
@@ -175,14 +179,6 @@ msgstr "Solo 1 bar"
 #: src/pages/ShotAnalyzer/components/shotDetails/ShotMainInfoCard.jsx
 msgid "1 year ago"
 msgstr "hace 1 año"
-
-#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "10 s run"
-msgstr "Prueba de 10 s"
-
-#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "30 s run"
-msgstr "Prueba de 30 s"
 
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 msgid "9 bar only"
@@ -2079,8 +2075,8 @@ msgid "Fill the water tank and close the steam knob."
 msgstr "Llena el depósito de agua y cierra la llave de vapor."
 
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "Fill the water tank. About 10 g of water a second comes out at 1 bar, so use a jug that holds at least 500 ml. The heater stays off during the runs; a cool boiler gives the most accurate result."
-msgstr "Llena el depósito. A 1 bar salen unos 10 g de agua por segundo, así que usa una jarra de al menos 500 ml. La resistencia permanece apagada durante las pruebas; una caldera fría da el resultado más preciso."
+msgid "Fill the water tank before each pressure. Up to 10 g of water a second comes out at 1 bar, so use a jug that holds at least 1 litre. The heater stays off during the runs, and the machine goes to Standby after each run."
+msgstr "Llena el depósito antes de cada presión. A 1 bar salen hasta 10 g de agua por segundo, así que usa una jarra de al menos 1 litro. La resistencia permanece apagada durante las pruebas y la máquina pasa a reposo después de cada prueba."
 
 #: src/pages/ShotAnalyzer/components/library/LibrarySection.jsx
 msgid "Filter library source"
@@ -2190,8 +2186,8 @@ msgid "For 120 V machines, heater coordination should generally remain enabled. 
 msgstr "En máquinas de 120 V, la coordinación de resistencias debería permanecer activada por lo general. Hacer funcionar a la vez las resistencias de extracción y de vapor puede sobrecargar el circuito, fundir un fusible o hacer saltar un interruptor automático, y crear riesgo de incendio. Desactívala solo si la máquina y el circuito de alimentación están preparados para alimentar ambas resistencias a la vez."
 
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "For a kitchen scale. For each pressure, a set-up run lets you turn the steam valve until the pressure holds; then the pump holds it for 10 s and for 30 s, and you weigh the water from each run. The hold is timed from when the pressure is reached, and the difference between the two runs gives the flow."
-msgstr "Para una báscula de cocina. Para cada presión, una prueba de ajuste te permite girar la llave de vapor hasta que la presión se mantenga; luego la bomba la mantiene 10 s y 30 s, y pesas el agua de cada prueba. El tiempo se cuenta desde que se alcanza la presión, y la diferencia entre las dos pruebas da el flujo."
+msgid "For a kitchen scale. For each pressure, a set-up run lets you turn the steam valve until the pressure holds; then the pump holds it for {SHORT_S} s and for {LONG_S} s, and you weigh the water from each run. The hold is timed from when the pressure is reached, and the difference between the two runs gives the flow."
+msgstr "Para una báscula de cocina. Para cada presión, una prueba de ajuste te permite girar la llave de vapor hasta que la presión se mantenga; luego la bomba la mantiene {SHORT_S} s y {LONG_S} s, y pesas el agua de cada prueba. El tiempo se cuenta desde que se alcanza la presión, y la diferencia entre las dos pruebas da el flujo."
 
 #: src/pages/SetupWizard/index.jsx
 msgid "For further information on how to use and configure GaggiMate please consult our documentation and guides!"
@@ -4425,12 +4421,12 @@ msgid "Rendering PNG export..."
 msgstr "Generando exportación PNG..."
 
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "Repeat 10 s run"
-msgstr "Repetir la prueba de 10 s"
+msgid "Repeat {LONG_S} s run"
+msgstr "Repetir la prueba de {LONG_S} s"
 
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "Repeat 30 s run"
-msgstr "Repetir la prueba de 30 s"
+msgid "Repeat {SHORT_S} s run"
+msgstr "Repetir la prueba de {SHORT_S} s"
 
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 msgid "Repeat run"
@@ -5885,17 +5881,17 @@ msgstr "¡Gracias por instalar GaggiMate!"
 msgid "Thank you for installing GaggiMate! Your machine is ready for its first shot."
 msgstr "¡Gracias por instalar GaggiMate! Tu máquina está lista para su primera extracción."
 
+#: src/components/PumpFlowCalibration/manual/useManualCalibration.js
+msgid "The {LONG_HOLD_S} s run did not pump more water than the {SHORT_HOLD_S} s run. Repeat both runs."
+msgstr "La prueba de {LONG_HOLD_S} s no bombeó más agua que la de {SHORT_HOLD_S} s. Repite ambas pruebas."
+
+#: src/components/PumpFlowCalibration/manual/useManualCalibration.js
+msgid "The {LONG_HOLD_S} s run must weigh more than the {SHORT_HOLD_S} s run. Check the weights you entered."
+msgstr "La prueba de {LONG_HOLD_S} s debe pesar más que la de {SHORT_HOLD_S} s. Revisa los pesos introducidos."
+
 #: src/utils/machineProfiles.js
 msgid "The {profileName} profile is not supported by your current board or firmware."
 msgstr "El perfil {profileName} no es compatible con tu placa o firmware actual."
-
-#: src/components/PumpFlowCalibration/manual/useManualCalibration.js
-msgid "The 30 s run did not pump more water than the 10 s run. Repeat both runs."
-msgstr "La prueba de 30 s no bombeó más agua que la de 10 s. Repite ambas pruebas."
-
-#: src/components/PumpFlowCalibration/manual/useManualCalibration.js
-msgid "The 30 s run must weigh more than the 10 s run. Check the weights you entered."
-msgstr "La prueba de 30 s debe pesar más que la de 10 s. Revisa los pesos introducidos."
 
 #: src/app/MachineSetup.jsx
 msgid "The app forgets {host}. Nothing changes on the machine, and you can add it again any time."
@@ -6746,8 +6742,8 @@ msgid "weeks"
 msgstr "semanas"
 
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "weighed (30 s − 10 s run)"
-msgstr "pesado (prueba de 30 s − 10 s)"
+msgid "weighed ({LONG_S} s − {SHORT_S} s run)"
+msgstr "pesado (prueba de {LONG_S} s − {SHORT_S} s)"
 
 #: src/pages/DashboardSettings/index.jsx
 #: src/pages/Home/cards/ProfileCard.jsx
