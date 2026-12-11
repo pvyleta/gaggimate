@@ -16,22 +16,31 @@ The four outputs that switch a load are named once, as compile-time constants in
 `fork/stm32/lib/board/src/GaggiuinoV3Outputs.h`: the heater (SSR1, PA15), SSR2 (PA8), the pump's gate (PA1) and the
 valve SSR (PC13). Each switches its load on with a high level. The controller's config and every stop below use that list.
 
+This table defines the stops' limits, the ones AGENTS.md hard rule 1 protects among them. A row with a limit names the
+constant that holds it and the file of that constant (VERIFIED against the code on 2026-12-12). Every other doc that
+gives one of these numbers copies it from here and links here; a change of a limit starts in the code, then this table.
+
 | Stop | What it watches | What it does | Limit | Code | More |
 |---|---|---|---|---|---|
 | Outputs off at start | Nothing: it runs first | The bootloader's first instructions, then the image's `__wrap_SystemInit()` (the first call of its `Reset_Handler`), then `setup()`, drive the four outputs to their off level before anything else runs | The pins float from the reset to the first of these, microseconds (R-07; H-04) | `fork/stm32/bootloader/boot_start.cpp`; `__wrap_SystemInit()` in `fork/stm32/lib/runtime/src/gm_failsafe.cpp`; `setup()` in `fork/stm32/app/main.cpp` | [firmware-update.md](firmware-update.md) |
-| Boiler over-temperature cut-off | The filtered boiler reading | `thermalRunawayShutdown()`: heater, pump, valve and SSR2 off, error 4 to the module, latched until a restart | Above 170 C (`MAX_SAFE_TEMP`), checked every 250 ms | `Max31855Thermocouple::loop()`, `TemperatureSensor.h` | 1.1 |
-| Boiler sensor-error cut-off | Every thermocouple read | The same shutdown | 10 failed reads among the last 20; a read fails when the chip reports a fault or reads 0 C or below | `Max31855Thermocouple.cpp`, `.h` | 1.1 |
-| Autotune abort | The reading during an autotune | Ends the autotune, then the same shutdown | Sensor in error, or above 125 C (`MAX_AUTOTUNE_TEMP`) | `Heater::loopAutotune()` | 1.1 |
-| 20 s link-loss stop | Pings from the module | `stopOutputs()` on every loop pass, error 5, the link dropped once; cleared by the next ping | No ping for 21 s (`PING_TIMEOUT_SECONDS` is 20, compared in whole seconds) | `GaggiMateController::loop()`, `handlePingTimeout()` | 1.1 |
+| Boiler over-temperature cut-off | The filtered boiler reading | `thermalRunawayShutdown()`: heater, pump, valve and SSR2 off, error 4 to the module, latched until a restart | Above 170 C (`MAX_SAFE_TEMP`), checked every 250 ms (`MAX31855_UPDATE_INTERVAL`) | `Max31855Thermocouple::loop()`; `MAX_SAFE_TEMP` in `lib/GaggiMateController/src/peripherals/TemperatureSensor.h`, the interval in `Max31855Thermocouple.h` next to it | 1.1 |
+| Boiler sensor-error cut-off | Every thermocouple read | The same shutdown | 10 failed reads among the last 20 (`MAX31855_MAX_ERRORS`: `MAX31855_ERROR_WINDOW` 20 times `MAX31855_MAX_ERROR_RATE` 0.5); a read fails when the chip reports a fault or reads 0 C or below | `Max31855Thermocouple::loop()` in `lib/GaggiMateController/src/peripherals/Max31855Thermocouple.cpp`; the constants in `Max31855Thermocouple.h` | 1.1 |
+| Heater held off until the first valid read | The filtered boiler reading and the failed-read count | `Heater::loop()` keeps the heater's output off while the sensor is in error; not latched | A filtered reading of 0 C or below, which it is from the start until the first valid read, or the failed-read count at its limit (`isErrorState()`) | `Max31855Thermocouple::isErrorState()` in `Max31855Thermocouple.cpp`; `Heater::loop()` in `lib/GaggiMateController/src/peripherals/Heater.cpp` | 1.1 |
+| Autotune abort | The reading during an autotune | Ends the autotune, then the same shutdown | Sensor in error, or above 125 C (`MAX_AUTOTUNE_TEMP`) | `Heater::loopAutotune()`; `MAX_AUTOTUNE_TEMP` in `lib/GaggiMateController/src/peripherals/Heater.h` | 1.1 |
+| 20 s link-loss stop | Pings from the module | `stopOutputs()` on every loop pass, error 5, the link dropped once; cleared by the next ping | No ping for 21 s (`PING_TIMEOUT_SECONDS` is 20, compared in whole seconds) | `GaggiMateController::loop()`, `handlePingTimeout()`; `PING_TIMEOUT_SECONDS` in `lib/GaggiMateController/src/GaggiMateController.h`, the comparison in `fork/lib/gm_hooks/src/GmLinkWatch.h` | 1.1 |
 | Pressure sensor error | Samples from the pressure ADC | After 100 ms without one, a pump with a pressure or flow target is held off; after 1 s of that, `stopOutputs()` and error 66, which clears after 1 s of samples | 100 ms, 1 s, 1 s | `gm_pressure_guard_logic.h`, `DimmedPump::holdForStalePressure()`, `GmControllerHooks::checkPressureReading()` | 1.1, [stm32-port.md](stm32-port.md) |
 | Zero-cross watchdog of the pump's gate | Mains zero-cross edges and the gate pin | Cuts the gate from the 1 ms tick and latches a fault; then `zeroCrossShutdown()`: `stopOutputs()`, error 64 until a restart | The gate is low 26 to 27 ms after the last edge | `gm_zero_cross*`, `GmControllerHooks::zeroCrossShutdown()` | 6 |
 | Latch hold | The outputs while error 4, 64 or 66 stands | `stopOutputs()` again | Every loop pass, about 250 ms; in every STM32 build | `GmControllerHooks::holdLatch()`, `LatchHold.h` | 7.3 |
 | Heater-rise check: **off** | Heater output and the boiler reading | Would end in `thermalRunawayShutdown()` | Heater at 90 % or more, no water drawn, reading between 0 and 95 C, not 3 C up within 30 s | `HeaterRiseGuard.h`, `GmControllerHooks::checkHeaterRise()`; needs `GM_HEATER_RISE_TRIP`, which no env sets ([ADR 26](../adr/0026-the-heater-rise-check-is-off.md)) | 7 |
-| Task watchdog | Marks of seven control tasks | The fail-safe stop (`task-stall`), then the hardware watchdog's reset | 1 or 2 s per task; 15 s for start-up | `gm_task_watchdog*` | 3 |
-| Hardware watchdog (IWDG) | Reloads from the task watchdog's supervisor | Resets the chip | 2 s nominal, 1.4 to 3.8 s | `gm_task_watchdog.cpp` | 3.3 |
+| Task watchdog | Marks of seven control tasks | The fail-safe stop (`task-stall`), then the hardware watchdog's reset | 1 or 2 s per task (`TIMEOUT_MS`); 15 s for start-up (`STARTUP_BUDGET_MS`) | `gm_task_watchdog*`; the budgets in `fork/stm32/lib/runtime/src/gm_task_watchdog_logic.h` | 3 |
+| Hardware watchdog (IWDG) | Reloads from the task watchdog's supervisor | Resets the chip | 2 s nominal (`kHardwareTimeoutUs`), 1.4 to 3.8 s | `fork/stm32/lib/runtime/src/gm_task_watchdog.cpp` | 3.3 |
 | Fail-safe stop | Faults, NMI, unused vectors, `Error_Handler`, a failed `configASSERT`, stack overflow, a failed allocation, `abort()`, a task stall | Interrupts masked, the four outputs off through the GPIO registers, a record written, then a spin without watchdog reloads | At once; the reset follows within the IWDG timeout | `gm_failsafe.cpp` | 2 |
 | Fault traps | Null pointers, integer division by zero, code in RAM, stack overflows | Make them fault, which ends in the fail-safe stop | At the faulting instruction | `gm_fault_traps*` | 4 |
 | Entry into an update | Whether the machine is idle | Refuses unless idle, then `stopOutputs()` before the reset into the bootloader, which never switches an output on | | `GmControllerHooks::enterUpdate()` | [firmware-update.md](firmware-update.md) |
+
+The zero-cross row's 26 to 27 ms rest on `EDGE_TIMEOUT_MS`, 25 ms, in
+`fork/stm32/lib/runtime/src/gm_zero_cross_logic.h`: the 1 ms tick cuts the gate once more than 25 ms have passed without
+an edge (section 6.3).
 
 ### 1.1 The control code's own stops
 

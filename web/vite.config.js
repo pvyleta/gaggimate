@@ -34,6 +34,10 @@ export default defineConfig(({ mode }) => ({
 
   define: {
     'import.meta.env.BUNDLE_VERSION': JSON.stringify(mode === 'app' ? bundleVersion() : ''),
+    // The GitHub repository whose releases the app's live update reads; a fork's build sets APP_RELEASE_REPO.
+    'import.meta.env.APP_RELEASE_REPO': JSON.stringify(
+      process.env.APP_RELEASE_REPO || 'jniebuhr/gaggimate',
+    ),
   },
 
   build: {

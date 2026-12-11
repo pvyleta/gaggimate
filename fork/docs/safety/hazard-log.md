@@ -14,8 +14,11 @@ machine are [mains-test-rules.md](mains-test-rules.md); AGENTS.md hard rule 1 na
 
 - **Harm:** *High* fire, a burn, an electric shock, or a pressure part failing; *Medium* a one-shot fuse opens or a part is
   damaged, and the machine needs a repair; *Low* water on the counter, a spoiled shot, or a stop that needs a restart.
-- **Today** means `master` on 2026-12-11. The machine runs the release `v1.10.0-gaggifree4` (since 2026-12-11), built
-  from `151917d`; the docs' [README](../README.md) keeps the running build current.
+- **Today** means `master` on 2026-12-11. Which build the machine runs is kept in the docs'
+  [README](../README.md#where-things-stand) only.
+- **Limits:** the controller's limits quoted here (170 C, the failed reads, the 20 s link-loss stop, the zero-cross
+  watchdog's 25 ms, the task watchdog's budgets) are copies. They are defined in
+  [faults-and-watchdog.md section 1](../architecture/faults-and-watchdog.md#1-the-stops-at-a-glance).
 - **Established:** VERIFIED (read in code, a datasheet or a schematic), DERIVED (worked out from those), UNVERIFIED (a
   guide or general knowledge, not checked for this machine), BENCH (seen on the machine). *Host-tested* and *sim-tested*
   name the fork's host tests (`test/fork/`) and the BlackPill sim (`fork/sim-stm32/tests/`); neither is the machine.
@@ -39,8 +42,8 @@ first cannot be told: the cutout is a second stop, not one that opens early and 
 | Pump thermal fuse | A pump that overheats | Yes | Kept by Gaggiuino's installs (UNVERIFIED here) |
 | Over-pressure valve (OPV) | Pump pressure above about 11 bar, back to the tank | Yes | BENCH 2026-12-09: 10.4 to 11.4 bar against a shut steam knob ([gaggia-classic.md](../hardware/gaggia-classic.md)) |
 | Pull-downs on the board | Heater, SSR2 and valve outputs while the processor's pins float; the valve's only on a BlackPill without an LED on PC13 | Yes | VERIFIED, schematic (L-032) |
-| Controller: boiler cut-offs | Heater, pump and valve off, latched, on a filtered reading above 170 C, or 10 of the last 20 reads failing (a read of 0 C or below counts as failed) | No | Upstream's code (L-101); H-01 |
-| Controller: link-loss stop | Every output off after 20 s without a message from the module | No | Upstream's code (L-107); H-07 |
+| Controller: boiler cut-offs | Heater, pump and valve off, latched, on a filtered reading above 170 C, or 10 of the last 20 reads failing (a read of 0 C or below counts as failed) | No | Upstream's code (L-101); H-01; limits: [faults-and-watchdog.md section 1](../architecture/faults-and-watchdog.md#1-the-stops-at-a-glance) |
+| Controller: link-loss stop | Every output off after 20 s without a message from the module | No | Upstream's code (L-107); H-07; limit: [faults-and-watchdog.md section 1](../architecture/faults-and-watchdog.md#1-the-stops-at-a-glance) |
 | Controller: fail-safe, task watchdog, hardware watchdog | Every output off on a fault, a stalled control task or a hung processor | No | The fork's (faults-and-watchdog.md); H-13 |
 | Controller: zero-cross watchdog | The pump's gate when the mains timing stops | No | The fork's (T-71); H-05 |
 | Module: standby timeout, process limits | Heating with nobody using the machine (15 minutes by default); a hot-water run (120 s), the steam pump (10 minutes), each phase of a shot (5 minutes; a profile with several phases can run longer, `BREW_SAFETY_DURATION_MS`) | No | Upstream's code; ADR 24 |

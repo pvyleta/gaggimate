@@ -11,11 +11,13 @@ rules step by step, and the [hazard log](hazard-log.md) says what each stop guar
 2. **Do not weaken safety code.** Leave the controller's stops untouched: the boiler temperature cut-offs (the latched
    stop of heater and pump on a filtered reading above 170 C or on 10 failed reads of the last 20, where a reading of
    0 C or below counts as failed, and the heater held off until the sensor's first valid read), the 20 s link-loss stop,
-   the pump gate's zero-cross watchdog, the STM32 fail-safe and the task watchdog
-   ([faults-and-watchdog.md](../architecture/faults-and-watchdog.md); hazard log H-01 and H-12, formerly R-08). GaggiMate
-   calls its cut-offs "thermal runaway", but they stop the heater only on a high reading or a failing sensor. The
-   fork's stop for a heater at full output whose boiler does not warm (T-77) is built but off since 2026-12-09
-   ([ADR 26](../adr/0026-the-heater-rise-check-is-off.md)); turning it on or removing its flag is the owner's call.
+   the pump gate's zero-cross watchdog, the STM32 fail-safe and the task watchdog (the numbers here are copies; the
+   limits are defined in
+   [faults-and-watchdog.md section 1](../architecture/faults-and-watchdog.md#1-the-stops-at-a-glance);
+   hazard log H-01 and H-12, formerly R-08). GaggiMate calls its cut-offs "thermal runaway", but they stop the heater
+   only on a high reading or a failing sensor. The fork's stop for a heater at full output whose boiler does not warm
+   (T-77) is built but off since 2026-12-09 ([ADR 26](../adr/0026-the-heater-rise-check-is-off.md)); turning it on or
+   removing its flag is the owner's call.
 3. **No hardware or cable changes** ([ADR 11](../adr/0011-goal-a-drop-in-software-swap.md)). Unplugging and replugging
    a connector for a test, or lifting the BlackPill out of its socket to flash it, is fine.
 4. **Updates of the module over Wi-Fi only from the fork's own releases and test builds, with no process running.**

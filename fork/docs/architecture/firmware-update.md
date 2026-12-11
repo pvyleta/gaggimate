@@ -80,9 +80,8 @@ Each build is linked for one slot, and the two builds of one commit differ only 
 The bootloader's info words sit at `0x08003FF0` (`BL_INFO_ADDRESS`): the magic `"GMBL"`, the bootloader's version, the
 complement of the magic, and 0. The application and, through `INFO`, the module read the version there; 0 means sector 0
 holds no bootloader of ours. Version 1 had no receiver, version 2 receives updates over J1, and version 3 also refuses an
-update that would erase the only confirmed image (section 7.2). The owner's board runs bootloader v3 since
-2026-12-11 ([#219](https://github.com/pvyleta/gaggimate/issues/219)); a bootloader reaches a board only with an ST-Link
-flash.
+update that would erase the only confirmed image (section 7.2). Which version the owner's board runs is in
+[the docs' README](../README.md#where-things-stand); a bootloader reaches a board only with an ST-Link flash.
 
 ## 4. Slot header and image info block
 
