@@ -56,6 +56,10 @@ void WebUIPlugin::setup(Controller *_controller, PluginManager *_pluginManager) 
         OTA_DISPLAY_FIRMWARE, OTA_DISPLAY_FILESYSTEM, "board-firmware.bin");
     pluginManager->on("controller:wifi:connect", [this](Event const &event) {
         apMode = event.getInt("AP");
+#ifdef GM_OTA_CHECK_RETRY
+        // Here, not in start(): start() returns early once the server runs, and a reconnect must restart the retries.
+        updateCheck.networkUp(millis(), !ota->getCurrentVersion().isEmpty());
+#endif
         start();
     });
     // Intentionally do NOT stop the server on a WiFi disconnect: the listen
@@ -310,9 +314,7 @@ void WebUIPlugin::start() {
         dnsServer->start(53, "*", WIFI_AP_IP);
         ESP_LOGI("WebUIPlugin", "Started catchall DNS for captive portal");
     }
-#ifdef GM_OTA_CHECK_RETRY
-    updateCheck.networkUp(millis(), !ota->getCurrentVersion().isEmpty());
-#else
+#ifndef GM_OTA_CHECK_RETRY // the Wi-Fi connect handler starts updateCheck
     lastUpdateCheck = millis();
 #endif
     serverRunning = true;

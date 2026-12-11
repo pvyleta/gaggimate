@@ -6,7 +6,7 @@
 // Fork (pvyleta/gaggimate), used with GM_OTA_CHECK_RETRY: when the module asks GitHub for the latest release (#294).
 // Upstream's WebUIPlugin checks every 30 minutes, timed from the moment the web server starts, so after a restart the web
 // UI's Update stays grey for half an hour, and a check that found nothing waits another 30 minutes. Here the first check
-// runs a few seconds after the network comes up, and a check that found no version is retried after 30 s, then twice as
+// runs a few seconds after Wi-Fi connects, and a check that found no version is retried after 30 s, then twice as
 // long each time up to the regular interval. Times are millis() values: a uint32_t that rolls over after 49 days, so
 // every comparison subtracts. Pure, no Arduino: test/fork/test_update_check_schedule.
 namespace gm_update_check {
@@ -19,8 +19,8 @@ constexpr uint32_t REGULAR_INTERVAL_MS = 30UL * 60 * 1000;
 
 class Schedule {
   public:
-    // The web server started, at boot or after Wi-Fi came back. Without a version yet, check soon and start the
-    // retries over; with one, keep the regular interval.
+    // Wi-Fi connected, at boot or after a drop. Without a version yet, check soon and start the retries over; with one,
+    // keep the regular interval. The version is the last one found, so retries run only until a check first finds one.
     void networkUp(uint32_t now, bool versionKnown) {
         if (versionKnown) {
             return;
