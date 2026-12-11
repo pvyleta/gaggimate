@@ -566,7 +566,6 @@ void GaggiMateController::stopOutputs() {
         if (baristaLight)
             baristaLight->stop();
     } else {
-        this->alt->set(false);
     }
 }
 
@@ -603,7 +602,6 @@ void GaggiMateController::thermalRunawayShutdown() {
         if (baristaLight)
             baristaLight->stop();
     } else {
-        this->alt->set(false);
     }
     errorState = ERROR_CODE_RUNAWAY;
     _comms.sendError(ERROR_CODE_RUNAWAY);

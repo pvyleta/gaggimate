@@ -39,7 +39,7 @@ void driveOutputsOff() {
         // The same lookup digitalWrite() uses, so this is the pin the controller drives. digitalPin[] is const, in flash.
         const PinName name = digitalPinToPinName(out.pin);
         const uint32_t port = STM_PORT(name);
-        if (name == NC || port >= kGpioPorts)
+        if (name == NC || port >= kGpioPorts || out.pin == GAGGIUINO_V3_ALT.pin)
             continue;
         const uint32_t bit = STM_PIN(name);
         GPIO_TypeDef *const gpio = reinterpret_cast<GPIO_TypeDef *>(GPIOA_BASE + port * kGpioStride);

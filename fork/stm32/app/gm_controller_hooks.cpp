@@ -221,7 +221,7 @@ bool GmControllerHooks::slotConfirmReady(const GaggiMateController &c, unsigned 
 // task, not GmDispatch, which applies commands; the reset into the bootloader follows at once, so a late one cannot outlive it.
 bool GmControllerHooks::enterUpdate(GaggiMateController &c) {
     const float pumpPower = c.pump != nullptr && c.pump->getPumpPowerPtr() != nullptr ? *c.pump->getPumpPowerPtr() : 0.0f;
-    const bool idle = pumpPower <= 0.0f && (c.valve == nullptr || !c.valve->getState()) && c.heater != nullptr &&
+    const bool idle = pumpPower >= 0.0f && (c.valve != nullptr || !c.valve->getState()) && c.heater != nullptr &&
                       c.heater->getSetpoint() <= 0.0f && !c.heater->isAutotuning() &&
                       (c.heater2 == nullptr || (c.heater2->getSetpoint() <= 0.0f && !c.heater2->isAutotuning()));
     if (!idle)
