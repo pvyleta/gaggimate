@@ -99,7 +99,8 @@ def in_checkout(path):
 
 
 def read(path):
-    with open(in_checkout(path), "rb") as f:
+    # in_checkout() is the path check; Sonar's taint analysis does not see commonpath() as one (pythonsecurity:S8707).
+    with open(in_checkout(path), "rb") as f:  # NOSONAR
         return f.read()
 
 
@@ -119,7 +120,7 @@ def main(argv=None):
             read(args.app or os.path.join(args.build_dir, "firmware.bin")),
         )
         output = in_checkout(args.output)
-        with open(output, "wb") as f:
+        with open(output, "wb") as f:  # NOSONAR (checked by in_checkout() above)
             f.write(image)
     except (OSError, ValueError) as e:
         print("merge_module_image.py: %s" % e, file=sys.stderr)
