@@ -79,7 +79,7 @@ first cannot be told: the cutout is a second stop, not one that opens early and 
     250 ms, switches heater, pump and valve off, latches until a restart and sends error 4; the module goes to Standby
     and shows "Temperature error, restart..." (upstream, `Max31855Thermocouple.cpp`, `thermalRunawayShutdown()`).
   - The latch hold: every loop pass (about 250 ms) stops again any output that a racing command switched back on while a
-    stop is latched (`GmControllerHooks::holdLatch()`, the fork's, `GM_HEATER_RISE_GUARD`).
+    stop is latched (`GmControllerHooks::holdLatch()`, the fork's, in every STM32 build).
   - The task watchdog: a heater task silent for 2 s drives every output off and resets the chip (T-05).
   - The fail-safe on every fault, and the hardware watchdog for a hung processor (T-04, T-15, T-61).
   - Autotune stops above 125 C (`MAX_AUTOTUNE_TEMP`, upstream).

@@ -239,9 +239,10 @@ The application confirms its own slot once, in the slot builds only (`GM_STM32_S
 `fork/stm32/lib/runtime/src/gm_slots.cpp` runs on the loop task after each pass and confirms when all of these hold:
 
 - at least 60 s have passed since boot;
-- `GmControllerHooks::slotConfirmReady()` is true: J1 is connected, there is no error, a message from the module (a ping
-  or a control message, `lastModulePingTime`) came within the last 5 s, the pump power is 0 and the valve is closed. A
-  reconnect alone does not count, since `lastModulePingTime` is not reset when the link comes up. The module pings only
+- `GmControllerHooks::slotConfirmReady()` is true (`gm_slots::confirmReady()` in `gm_slots_confirm_logic.h`, host test
+  `test_slots_confirm`): J1 is connected, there is no error, a message from the module (a ping or a control message,
+  `lastModulePingTime`) came within the last 5 s, the pump power is 0 and the valve is closed. A reconnect alone does
+  not count, since `lastModulePingTime` is not reset when the link comes up. The module pings only
   when the protocol versions match (F2), and with a mismatch it sends no control messages either, so a trial image cannot
   confirm itself while the module and the controller disagree on the protocol (DERIVED from the code);
 - the slot's own header passes its checks (`checkHeader()`) and is not yet confirmed.
@@ -717,6 +718,8 @@ In `pio test -e native`:
   `followUpSlot()`, and `failedTrials()` through the
   bootloader's own `decide()` (3 after a crash loop, 10 after unconfirmed boots).
 - `test_startup_mode_hold`: `StartupModeHold`.
+- `test_slots_confirm`: when a trial image may confirm itself (section 6): each condition alone, a message 5000 ms old
+  counting and 5001 ms not, no message since boot, and one newer than the clock's reading.
 - `test_frozen_link`: the guard of section 10.
 
 ### 11.7 BlackPill sim tests

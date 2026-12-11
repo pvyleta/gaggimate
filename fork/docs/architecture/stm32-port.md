@@ -123,9 +123,9 @@ in place of `src/controller/`: `main.cpp` (start-up, section 3.1), `gm_controlle
 | `gm_fault_traps.h`, `.cpp`, `gm_fault_traps_logic.h`, `.cpp` | MPU regions, the divide-by-zero trap and the stack guards ([faults-and-watchdog.md](faults-and-watchdog.md)) |
 | `gm_zero_cross.h`, `.cpp`, `gm_zero_cross_logic.h` | The pump gate's zero-cross watchdog (section 4.5) |
 | `gm_i2c_recovery_logic.h`, `.cpp`, `gm_pressure_guard.h`, `.cpp`, `gm_pressure_guard_logic.h` | Freeing a stuck I2C bus and the stale-pressure guard (sections 4.5 and 6.2) |
-| `gm_slots.h`, `gm_slots.cpp` | The slot builds' side of an update: `INFO`, the trial's confirmation, the hand-over to the bootloader ([firmware-update.md](firmware-update.md)) |
-| `LatchHold.h` | The latch hold's decision (section 4.5); host test `test_heater_rise_guard` |
-| `HeaterRiseGuard.h` | The heater-rise check, built but off (section 4.5); same host test |
+| `gm_slots.h`, `gm_slots.cpp`, `gm_slots_confirm_logic.h` | The slot builds' side of an update: `INFO`, the trial's confirmation, the hand-over to the bootloader ([firmware-update.md](firmware-update.md)); host test `test_slots_confirm` for when a trial may confirm itself |
+| `LatchHold.h` | The latch hold's errors, outputs and decision, and the zero-cross fault's compare-and-set (section 4.5); host test `test_latch_hold` |
+| `HeaterRiseGuard.h` | The heater-rise check, built but off (section 4.5); host test `test_heater_rise_guard` |
 | `ThermocoupleFilter.h` | The STM32 build's thermocouple filter step (section 6.5) |
 
 ### 2.4 Source selection: `stm32_sources.py`
@@ -206,7 +206,7 @@ holding a `std::string` is constructed at boot even when unused.
 | `-Wl,-u,_printf_float` | newlib-nano otherwise prints nothing for `%f`, which would blank every float in the log. Costs about 10 KB of flash |
 | `-DGM_STM32_DIAG` | The bring-up diagnostics ([faults-and-watchdog.md](faults-and-watchdog.md)). Remove it to build without them |
 | `-DGM_REMOTE_LOG` | The log and console over J1 ([remote-log.md](remote-log.md)); `display-headless-n16r8` sets it too |
-| `-DGM_HEATER_RISE_GUARD` | The latch hold (section 4.5). `-DGM_HEATER_RISE_TRIP`, which no env sets, would turn on the heater-rise check |
+| `-DGM_HEATER_RISE_GUARD` | The heater-rise check's off-state notice (section 4.5); the latch hold is built without it. `-DGM_HEATER_RISE_TRIP`, which no env sets, would turn on the check |
 | `-DGM_STM32_SLOTS`, `-DGM_STM32_SLOT=0` or `1`, `-DUSER_VECT_TAB_ADDRESS`, `board_build.flash_offset` | Slot envs only. The compiled core's `SystemInit()` writes `VTOR = FLASH_BASE | VECT_TAB_OFFSET` (the offset from `board_build.flash_offset`) whether or not `USER_VECT_TAB_ADDRESS` is set; the flag only matters to the CMSIS template |
 | `-DGM_STM32_TEST_FAULT` | The faulttest envs only: faults on purpose. `GM_STM32_TEST_FAULT_KIND`, `_DELAY_MS` and `_EVERY_BOOT` tune them for one build through `PLATFORMIO_BUILD_FLAGS` ([faults-and-watchdog.md](faults-and-watchdog.md) section 9.3) |
 
@@ -227,8 +227,8 @@ leaves interrupts masked for good. So `setup()` in `fork/stm32/app/main.cpp` doe
 8. `vTaskStartScheduler()`.
 
 The loop task runs `controller.setup()`, then `GmControllerHooks::setupDone()`, then for ever: `controller.loop()` and
-`GmControllerHooks::loopPass()`. A pass handles the remote console's commands, then the latch hold (`holdLatch()` and
-`checkHeaterRise()`, with `GM_HEATER_RISE_GUARD`), `checkPressureReading()`, the loop task's watchdog mark,
+`GmControllerHooks::loopPass()`. A pass handles the remote console's commands, then the latch hold (`holdLatch()`),
+`checkHeaterRise()` (with `GM_HEATER_RISE_GUARD`), `checkPressureReading()`, the loop task's watchdog mark,
 `zeroCrossShutdown()` if the zero-cross watchdog has a fault, `gm_slots_poll()` in slot builds, and
 `gm_log_burst_send()`. Arduino's `loop()` is never reached.
 
@@ -364,9 +364,10 @@ MAX31855's own fault bits on this board, and the stop on mains.
 - **The heater-rise check is built but off** (T-77; shelved by the owner on 2026-12-09,
   [ADR 26](../adr/0026-the-heater-rise-check-is-off.md)). With `GM_HEATER_RISE_TRIP` it would stop a heater that runs at
   90 % or more, with no water drawn, while the boiler's reading below 95 C does not rise 3 C within 30 s. No env sets
-  that flag. `GM_HEATER_RISE_GUARD`, which the env sets, builds only the latch hold: while a temperature shutdown or the
-  zero-cross fault is latched, `holdLatch()` stops again any output that a racing command switched back on. Do
-  not turn the check on or remove its flag without the owner. Detail in
+  that flag. `GM_HEATER_RISE_GUARD`, which the env sets, builds only the check's off-state notice. The latch hold is in
+  every STM32 build: while a temperature shutdown, the zero-cross fault or the pressure sensor error stands,
+  `holdLatch()` stops again any output that a racing command switched back on. Do not turn the check on or remove its
+  flag without the owner. Detail in
   [faults-and-watchdog.md](faults-and-watchdog.md).
 
 ### 4.6 What the stops cannot do
