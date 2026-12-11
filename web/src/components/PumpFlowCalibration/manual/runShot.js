@@ -110,7 +110,8 @@ export function startCalibrationShot(apiService, { profile, record, log }) {
       listen('evt:status', m => {
         // State-only frames carry no process key; only telemetry frames say whether it's active.
         const seen = processInFrame(m, profile);
-        if (seen === null) return;
+        // A finished process still reported active is on its way out: the frame without it decides, as before.
+        if (seen === null || seen === 'ending') return;
         if (seen === 'own') {
           own = true;
           if (stopRequested) sendStop();

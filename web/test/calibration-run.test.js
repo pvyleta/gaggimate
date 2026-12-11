@@ -166,6 +166,19 @@ test("the run's own process is stopped and the machine put in Standby", async ()
   assert.ok(types.includes(`mode ${MODE_STANDBY}`));
 });
 
+test("the run's own process, finished but still reported active, still ends in Standby", async () => {
+  const run = startCalibrationShot(api, { profile, record: false, log: () => {} });
+  await until(() => activated(api));
+  api.status(own);
+  // A brew that stops on a weight stays active, labelled Finished, while the module counts the last drops.
+  api.status({ a: 1, l: 'Finished' });
+  api.status({ a: 0, l: 'Finished' });
+  assert.deepEqual(await run.done, { stopped: false, shot: null });
+  const types = api.types();
+  assert.ok(!types.includes('req:process:deactivate'), types.join(', '));
+  assert.ok(types.includes(`mode ${MODE_STANDBY}`), types.join(', '));
+});
+
 test('a Stop pressed before the module reports the run waits for that report', async () => {
   const run = startCalibrationShot(api, { profile, record: false, log: () => {} });
   await until(() => activated(api));
