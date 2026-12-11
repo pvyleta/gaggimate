@@ -90,8 +90,8 @@ def merge(bootloader, partitions, boot_app0, app):
 
 
 def in_checkout(path):
-    """Return the path resolved, if it lies inside this checkout. The script only ever reads build output and writes
-    release staging files there, so a path outside it is a mistake, never a use."""
+    """Return the path resolved, if it lies inside this checkout. The script reads build output and writes release
+    staging files there; release_fork.sh refuses a --build-dir outside the checkout for the same reason."""
     resolved = os.path.realpath(path)
     if os.path.commonpath([resolved, ROOT]) != ROOT:
         raise ValueError("%s is outside the checkout %s" % (path, ROOT))

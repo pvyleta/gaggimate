@@ -375,7 +375,7 @@ images for the ST-Link (section 8.1).
 ## 8. What the release script publishes and checks
 
 `fork/scripts/release/release_fork.sh --help` lists the options: `--test`, `--dry-run`, `--ignore-tag-state` (dry run
-only), `--build`, `--skip-web` (with `--build`), `--build-dir DIR` (not with `--build`), `--notes-file FILE`, `--draft`
+only), `--build`, `--skip-web` (with `--build`), `--build-dir DIR` (inside the checkout, not with `--build`), `--notes-file FILE`, `--draft`
 and `--yes`. It never creates, moves or pushes a release's tag; for a test build it pushes the new tag and moves none.
 
 ### 8.1 The assets
