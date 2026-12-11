@@ -162,8 +162,9 @@ Paths: `fork/platformio.ini`
 
 The fork's envs set the flags that put safety code into the controller and keep test code out of it. Blocking:
 `-DGM_HEATER_RISE_GUARD` removed (it now builds only the shelved heater-rise check's off-state notice; the latch hold
-is built without it) or `-DGM_HEATER_RISE_TRIP` set, without the owner's decision recorded as an ADR (ADR 26); `-Wl,--wrap=SystemInit` dropped from a controller env (the outputs off within
-microseconds of a reset); `LED_BUILTIN` back on PC13, the valve's SSR; `-DGM_STM32_TEST_FAULT` or
+is built without it) or `-DGM_HEATER_RISE_TRIP` set, without the owner's decision recorded as an ADR (ADR 26);
+`-Wl,--wrap=SystemInit` dropped from a controller env (the outputs off within microseconds of a reset); `LED_BUILTIN`
+back on PC13, the valve's SSR; `-DGM_STM32_TEST_FAULT` or
 `fork/stm32/test_fault/` in an env other than the faulttest ones; a slot env's flash offset or size that no longer
 matches the slot layout (`gm_slots_logic.h`, `gm_slot_header.py`).
 
