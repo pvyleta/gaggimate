@@ -3,8 +3,8 @@
 
 #include <unity.h>
 
-// By path: the shim's folder is not on the native env's include path, because its freertos/ headers would shadow the stubs.
-#include "../../../fork/stm32/lib/compat/src/gm_esp_timer_logic.h"
+// The shim's folder is last on the native env's include path, so that a suite's own freertos/ stubs come first.
+#include <gm_esp_timer_logic.h>
 
 using gm_esp_timer::NEVER;
 using gm_esp_timer::release;

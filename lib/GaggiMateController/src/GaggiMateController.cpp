@@ -4,6 +4,7 @@
 #include <Arduino.h>
 #include <ExtensionIOXL9555.hpp>
 #include <GmControllerHooks.h>
+#include <GmLinkWatch.h>
 #include <Preferences.h>
 #include <peripherals/DimmedPump.h>
 #include <peripherals/SimplePump.h>
@@ -435,7 +436,7 @@ void GaggiMateController::loop() {
         hardwareScale->setBrewingActive(scaleActivity);
     }
 
-    if (lastPingTime < now && (now - lastPingTime) / 1000 > PING_TIMEOUT_SECONDS) {
+    if (link_watch::timedOut(lastPingTime, millis, PING_TIMEOUT_SECONDS)) {
         handlePingTimeout();
     }
     if (_config.capabilites.dualBoiler)
@@ -452,7 +453,7 @@ void GaggiMateController::loop() {
         sendTankLevel();
     }
     if (errorState != ERROR_CODE_NONE && errorState != ERROR_CODE_TIMEOUT) {
-        ESP_LOGW("GaggiMateController", "Error state: %d", errorState);
+        ESP_LOGW("GaggiMateController", "Error state: %d", errorState.load());
     }
     delay(_config.capabilites.dualBoiler ? 50 : 250);
     if (Serial.available()) {
@@ -545,9 +546,7 @@ void GaggiMateController::detectAddon() {
 }
 
 void GaggiMateController::handlePing() {
-    if (errorState == ERROR_CODE_TIMEOUT) {
-        errorState = ERROR_CODE_NONE;
-    }
+    link_watch::clearTimeout(errorState, ERROR_CODE_TIMEOUT, ERROR_CODE_NONE);
     lastPingTime = millis();
     ESP_LOGV(LOG_TAG, "Ping received, system is alive");
     GmControllerHooks::modulePing(lastPingTime);
@@ -574,22 +573,18 @@ void GaggiMateController::stopOutputs() {
 void GaggiMateController::handlePingTimeout() {
     // Turn off the heater and pump as a safety measure
     stopOutputs();
-    // A communication timeout must not turn a latched thermal fault into a recoverable error.
-    if (errorState != ERROR_CODE_NONE && errorState != ERROR_CODE_TIMEOUT)
+    // A communication timeout must not turn a latched thermal fault into a recoverable error, and loop() re-enters every
+    // 250 ms while timed out: only the healthy->timeout transition goes on.
+    if (!link_watch::raiseTimeout(errorState, ERROR_CODE_NONE, ERROR_CODE_TIMEOUT))
         return;
     // On the healthy->timeout transition, drop the BLE link. An in-band error
     // notify can be silently swallowed on a wedged GATT (the failure mode this
     // is here to recover from), but LL_TERMINATE_IND propagates reliably at
     // the link layer. The display's existing disconnect path then rebuilds
-    // the link and re-sends control state. loop() re-enters every 250 ms while
-    // timed out -- guard so we don't repeatedly bounce the connection or spam
-    // the log.
-    if (errorState != ERROR_CODE_TIMEOUT) {
-        ESP_LOGE(LOG_TAG, "Ping timeout detected. Turning off heater and pump for safety.");
-        if (!_comms.isUpdating())
-            _comms.disconnect();
-    }
-    errorState = ERROR_CODE_TIMEOUT;
+    // the link and re-sends control state.
+    ESP_LOGE(LOG_TAG, "Ping timeout detected. Turning off heater and pump for safety.");
+    if (!_comms.isUpdating())
+        _comms.disconnect();
 }
 
 void GaggiMateController::thermalRunawayShutdown() {
@@ -738,7 +733,7 @@ void GaggiMateController::handleSerialCommand(char c) {
         ESP_LOGI("Controller", "╠════════════════╝");
         ESP_LOGI("Controller", "║");
         ESP_LOGI("Controller", "╠═ Error codes");
-        ESP_LOGI("Controller", "║  ├─ Controller Error: %d", errorState);
+        ESP_LOGI("Controller", "║  ├─ Controller Error: %d", errorState.load());
         ESP_LOGI("Controller", "║  └─ Thermocouple Error: %d", brewTemperature->isErrorState());
         ESP_LOGI("Controller", "║");
         ESP_LOGI("Controller", "╠═ Readings");

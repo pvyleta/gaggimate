@@ -105,6 +105,9 @@ jobs:
       - run: python -m unittest discover -s fork/scripts/ci -p "test_shard_robot.py"
       # The check that decides whether an install needs the owner's yes (AGENTS.md hard rule 5).
       - run: python -m unittest discover -s fork/scripts/dev -p "test_install_needs_owner.py"
+      # The slot header layout: the bootloader's C++ header is the one source, and the Python writer of slot.bin and the
+      # bench reader must match it.
+      - run: python -m unittest discover -s fork/scripts/build -p "test_slot_layout.py"
 
   stm32:
     needs: changes

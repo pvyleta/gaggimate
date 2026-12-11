@@ -109,8 +109,10 @@ word counts as set when it is not `0xFFFFFFFF` (erased), whatever it holds, so a
 | `0x100` to `0x1FF` | reserved, left erased | |
 
 The layout is defined in code by `fork/stm32/lib/boot/src/gm_slots_logic.h`, which wins over this table.
-`fork/scripts/build/gm_slot_header.py` mirrors it in Python, and `test/fork/test_slots_logic` checks the two against each
-other.
+`fork/scripts/build/gm_slot_header.py` and `fork/scripts/bench/slots_read.py` (through it) copy it in Python.
+`fork/scripts/build/test_slot_layout.py`, run in CI, reads the C++ header and fails when a copy differs, and
+`test/fork/test_slots_logic` checks the C++ code against the CRCs and the header that `gm_slot_header.py --selftest`
+computes for a fixed image.
 
 ### 4.2 When a slot is valid
 
@@ -622,8 +624,8 @@ The stock envs (`controller`, `display`, `display-headless-8m`) see none of this
 - No framework: the platform's bare builder and CMSIS registers only; C++ without exceptions or RTTI (the bare builder's
   flags), with no heap and no static constructors (the linker script refuses one). The sources are a library of their
   own (`fork/stm32/bootloader/library.json`) next to the `stm32_boot` library, so the env builds nothing from `src/`.
-  `-I lib/NanoPbComm/src` gives it the pure J1 headers (`uart/UartFraming.h`, `uart/UartOta.h`), and the library `gm_j1`
-  (`fork/lib/gm_j1`) the fork's requests; the NanoPbComm library itself is not built there.
+  `-I lib/NanoPbComm/src` gives it the pure J1 headers (`uart/UartFraming.h`, `uart/UartOta.h`), and `lib_deps`'
+  `gm_j1` (`fork/lib/gm_j1`) the fork's requests; the NanoPbComm library itself is not built there.
 - `fork/scripts/build/stm32_bootloader_build.py` adds the CMSIS and device include folders of two packages the controller
   env already installs (build `controller-stm32-blackpill` once first), the C++-only flags (`-fno-threadsafe-statics`,
   `-fno-use-cxa-atexit`) and `-nostartfiles`. `-fno-tree-loop-distribute-patterns` keeps GCC from turning the start-up

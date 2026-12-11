@@ -3,7 +3,7 @@
 // firmware-update.md 8.1 and 8.3).
 #include <unity.h>
 
-#include "../../../fork/display/StartupModeHold.h"
+#include <StartupModeHold.h>
 
 void setUp() {}
 void tearDown() {}

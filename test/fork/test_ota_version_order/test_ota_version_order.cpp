@@ -35,7 +35,7 @@ class String {
     std::string _text;
 };
 
-#include "../../../lib/OTA/src/semver_extensions.cpp"
+#include <semver_extensions.cpp>
 
 void setUp() {}
 void tearDown() {}

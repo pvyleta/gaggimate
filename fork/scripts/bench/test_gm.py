@@ -369,7 +369,9 @@ class FakeModule(gm.Machine):
                 refusal = {"tp": "evt:ota-refused", "tag": message.get("tag"), "rid": message["rid"], "reason": "not idle"}
                 return [*self.status_messages(), refusal]
             if self.install == "refused":
-                return [{"tp": "evt:ota-refused", "tag": message.get("tag"), "rid": message["rid"], "reason": "not idle"}]
+                # Like the module: a refusal names the tag it was asked for, or else the component.
+                named = {"tag": message["tag"]} if message.get("tag") else {"cp": message.get("cp")}
+                return [{"tp": "evt:ota-refused", **named, "rid": message["rid"], "reason": "not idle"}]
             self.pending = message.get("tag") or "v" + self.latest
             if self.install == "newer_than_offered":
                 self.pending = "v1.10.0-gaggifree3"
@@ -460,6 +462,14 @@ class UpdateTests(unittest.TestCase):
         with self.assertRaises(gm.GmError):
             self.run_update(module, NEW)
         self.assertEqual(module.mode, 1)
+
+    def test_a_refusal_names_the_tag_or_else_the_component(self):
+        for argv, named in ((NEW, NEW), ("--latest", "the display update")):
+            with self.subTest(argv=argv):
+                module = FakeModule(install="refused", install_by_tag=argv == NEW, offered=True)
+                with self.assertRaises(gm.GmError) as caught:
+                    self.run_update(module, argv)
+                self.assertIn(f"refused to install {named}: not idle", str(caught.exception))
 
     def test_leaves_a_machine_that_someone_else_has_taken_over(self):
         module = FakeModule(mode=1, install="taken_over")

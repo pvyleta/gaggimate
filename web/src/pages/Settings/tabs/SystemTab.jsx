@@ -9,6 +9,7 @@ import { faCaretRight } from '@fortawesome/free-solid-svg-icons/faCaretRight';
 import { Spinner } from '../../../components/Spinner.jsx';
 import Section from '../../../components/Card.jsx';
 import { PatchNotes } from '../PatchNotes.jsx';
+import { updateBlockedBy } from '../../../utils/updateBlock.js';
 
 const imageUrlToBase64 = async blob => {
   return new Promise((onSuccess, onError) => {
@@ -244,6 +245,13 @@ export function SystemTab() {
   const lat = machine.value.status.lat;
   const rtx = machine.value.status.rtx;
   const headless = !!machine.value.capabilities.headless;
+  // The module would refuse an update now: the buttons stay grey until the status says otherwise.
+  const blockedBy = updateBlockedBy(machine.value.status);
+  const blockedText = {
+    process: t`Updates wait until the shot, steam, hot water or grind ends.`,
+    autotune: t`Updates wait until the PID autotune ends.`,
+    updating: t`Another update is under way.`,
+  }[blockedBy];
 
   const downloadSupportData = useCallback(async () => {
     try {
@@ -454,7 +462,7 @@ export function SystemTab() {
           <button
             type='button'
             className='btn btn-secondary btn-sm'
-            disabled={!formData.controllerUpdateAvailable || submitting}
+            disabled={!formData.controllerUpdateAvailable || submitting || !!blockedBy}
             onClick={() => onUpdate('controller')}
           >
             <Trans>Update Controller</Trans>
@@ -462,7 +470,7 @@ export function SystemTab() {
           <button
             type='button'
             className='btn btn-secondary btn-sm'
-            disabled={!formData.displayUpdateAvailable || submitting}
+            disabled={!formData.displayUpdateAvailable || submitting || !!blockedBy}
             onClick={() => onUpdate('display')}
           >
             {headless ? <Trans>Update Headless</Trans> : <Trans>Update Display</Trans>}
@@ -473,12 +481,17 @@ export function SystemTab() {
               className='btn btn-secondary btn-sm flex-auto'
               disabled={
                 (!formData.controllerUpdateAvailable && !formData.displayUpdateAvailable) ||
-                submitting
+                submitting ||
+                !!blockedBy
               }
               onClick={() => onUpdate('both')}
             >
               <Trans>Update both</Trans>
             </button>
+            {blockedText &&
+              (formData.controllerUpdateAvailable || formData.displayUpdateAvailable) && (
+                <span className='text-base-content/70 text-sm'>{blockedText}</span>
+              )}
           </div>
         </div>
 

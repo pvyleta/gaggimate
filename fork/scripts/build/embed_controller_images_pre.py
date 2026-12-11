@@ -18,9 +18,18 @@ import embed_controller_images as embed  # noqa: E402
 
 directory = os.path.join(project, "src", "display", "controllerimages")
 
-with open(os.path.join(project, "src", "version.h"), "r") as f:
-    match = re.search(r'#define BUILD_GIT_VERSION "([^"]*)"', f.read())
-version = match.group(1) if match else ""
+version_h = os.path.join(project, "src", "version.h")
+try:
+    with open(version_h, "r", encoding="utf-8") as f:
+        match = re.search(r'#define BUILD_GIT_VERSION "([^"]*)"', f.read())
+except OSError as error:
+    sys.stderr.write("embed_controller_images: cannot read the module's version stamp (%s); list this script after "
+                     "scripts/auto_firmware_version.py in extra_scripts\n" % error)
+    env.Exit(1)  # noqa: F821
+if not match:
+    sys.stderr.write("embed_controller_images: %s has no BUILD_GIT_VERSION\n" % version_h)
+    env.Exit(1)  # noqa: F821
+version = match.group(1)
 
 try:
     images = embed.read_pair(directory)

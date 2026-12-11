@@ -1257,7 +1257,9 @@ def _follow_install(m, rid, start_timeout, deadline):
             raise
         # A refusal carries its request's id: another client's, even for the same tag, does not end this install.
         if message and message.get("tp") == "evt:ota-refused" and message.get("rid") == rid:
-            raise GmError(f"the module refused to install {message.get('tag')}: {message.get('reason')}")
+            # A refusal of an install by tag names the tag; one of the offered update (--latest) names the component.
+            what = message.get("tag") or f"the {message.get('cp') or 'offered'} update"
+            raise GmError(f"the module refused to install {what}: {message.get('reason')}")
         if message and message.get("tp") == "evt:ota-progress":
             phase = message.get("phase")
             if phase == OTA_PHASE_FAILED:

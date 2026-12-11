@@ -15,7 +15,7 @@ AGENTS.md (Testing); this page is the how-to behind that table, and the pitfalls
 | The web app | `npm run lint:check`, `node --test`, `npm run build` | `web/` | `web` |
 | The BlackPill: the bootloader, slot A, the safety stops | The BlackPill simulator and its Robot tests | `fork/sim-stm32/tests/` | `stm32-sim`, and the nightly run |
 | Firmware that must not change | The image comparison | `fork/scripts/ci/compare_images.sh` | `stock` |
-| The fork's scripts | Python `unittest` | a `test_*.py` next to each script | `doc-refs`, for four of them |
+| The fork's scripts | Python `unittest` | a `test_*.py` next to each script | `doc-refs`, for five of them |
 | The real hardware | The machine | (section 6) | none |
 
 Say in a report which of these ran. "Host-tested" and "sim-tested" are not "verified on the machine" (AGENTS.md, hard
@@ -70,7 +70,9 @@ OTA_CHAOS_URL=http://127.0.0.1:8765 OTA_LOAD_ITERATIONS=60 python3 -m platformio
 The fork's Python scripts that have host tests keep them next to the script, as `test_*.py`; the header of each says how
 to run it, usually `python -m unittest discover -s <folder> -p "test_*.py"`. For `fork/scripts/bench/gm.py`:
 `python -m unittest discover -s fork/scripts/bench -p "test_*.py"`, with no machine needed. CI's `doc-refs` job runs the
-tests of `check_doc_refs.py`, `claude_review.py`, `shard_robot.py` and `install_needs_owner.py`; the others run on the PC.
+tests of `check_doc_refs.py`, `claude_review.py`, `shard_robot.py` and `install_needs_owner.py`, and
+`fork/scripts/build/test_slot_layout.py`, which holds the Python copies of the slot header layout to the bootloader's
+`gm_slots_logic.h`; the others run on the PC.
 
 The web app's checks run in `web/`: `npm ci`, then `npm run lint:check`, `node --test` and `npm run build`.
 
