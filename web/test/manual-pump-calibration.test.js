@@ -1,0 +1,182 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { parseBinaryShot } from '../src/pages/ShotHistory/parseBinaryShot.js';
+import {
+  BUILD_MAX_S,
+  computeFactor,
+  holdPhaseName,
+  measureRun,
+  newCoefficients,
+  parseCoefficients,
+  parseGrams,
+  runProfile,
+  setupProfile,
+} from '../src/utils/manualPumpCalibration.js';
+
+// A run's shot log: a build of buildS seconds, then a hold of holdS seconds, one sample every 250 ms at a steady flow.
+function samples({ pressure, buildS = 5, holdS, flow = 8, holdPressure = pressure, step = 250 }) {
+  const out = [];
+  const end = (buildS + holdS) * 1000;
+  for (let t = 0; t <= end; t += step) {
+    const holding = t >= buildS * 1000;
+    out.push({
+      t,
+      phaseName: holding ? holdPhaseName(pressure) : `Build ${pressure} bar`,
+      cp: holding ? holdPressure : (pressure * t) / (buildS * 1000),
+      fl: flow,
+    });
+  }
+  return out;
+}
+
+const codeOf = code => err => err.code === code;
+
+// A v8 .slog as the module writes it (shot_log_format.h): 512-byte header with the phase transitions, 30-byte samples
+// with every field. Each sample is [t ms, pressure bar, pump flow ml/s, phase, extended recording].
+function slog(samples, phaseNames) {
+  const size = 30;
+  const buffer = new ArrayBuffer(512 + samples.length * size);
+  const view = new DataView(buffer);
+  view.setUint32(0, 0x544f4853, true);
+  view.setUint8(4, 8);
+  view.setUint8(5, size);
+  view.setUint16(6, 512, true);
+  view.setUint16(8, 250, true);
+  view.setUint32(12, 0x3fff, true);
+  view.setUint32(16, samples.length, true);
+  let transitions = 0;
+  samples.forEach(([t, cp, fl, phase, extended], i) => {
+    if (i === 0 || phase !== samples[i - 1][3]) {
+      const base = 110 + transitions * 29;
+      view.setUint16(base, i, true);
+      view.setUint8(base + 2, phase);
+      new TextEncoder().encodeInto(phaseNames[phase], new Uint8Array(buffer, base + 4, 24));
+      transitions++;
+    }
+    const base = 512 + i * size;
+    view.setUint32(base, t, true);
+    view.setUint16(base + 4 + 6, Math.round(cp * 10), true);
+    view.setInt16(base + 4 + 8, Math.round(fl * 100), true);
+    view.setUint16(base + 4 + 22, extended ? 0x10 : 0, true);
+  });
+  view.setUint8(110 + 12 * 29, transitions);
+  return buffer;
+}
+
+test('the run profile builds the pressure and then holds it for the time asked', () => {
+  const profile = runProfile(9, 30);
+  const [build, hold] = profile.phases;
+  assert.deepEqual(build.targets, [{ type: 'pressure', operator: 'gte', value: 8.55 }]);
+  assert.equal(build.pump.pressure, 9);
+  assert.equal(build.duration, BUILD_MAX_S);
+  assert.equal(hold.name, holdPhaseName(9));
+  assert.equal(hold.duration, 30);
+  assert.equal(hold.pump.pressure, 9);
+  assert.ok(
+    !profile.utility,
+    'the run must be saved to the history, the analysis reads it from there',
+  );
+});
+
+test('the set-up profile is a utility profile, so it is not saved as a shot', () => {
+  const profile = setupProfile(1);
+  assert.equal(profile.utility, true);
+  assert.equal(profile.phases.length, 1);
+  assert.equal(profile.phases[0].pump.pressure, 1);
+});
+
+test('a run reports the whole volume pumped, the hold time and its pressure', () => {
+  const run = measureRun(samples({ pressure: 1, holdS: 10, flow: 8 }), 1, 10);
+  // 15 s at 8 ml/s.
+  assert.ok(Math.abs(run.pumped - 120) < 0.01, run.pumped);
+  assert.equal(run.holdTime, 10);
+  assert.equal(run.holdPressure, 1);
+});
+
+test('a run without the hold phase, cut short or off the pressure is refused', () => {
+  assert.throws(() => measureRun(samples({ pressure: 1, holdS: 10 }), 9, 10), codeOf('no-hold'));
+  assert.throws(() => measureRun(samples({ pressure: 1, holdS: 5 }), 1, 10), codeOf('hold-short'));
+  assert.throws(
+    () => measureRun(samples({ pressure: 9, holdS: 10, holdPressure: 7.5 }), 9, 10),
+    codeOf('pressure-off'),
+  );
+  // The margin is 0.3 bar at 1 bar and 10 % at 9 bar.
+  assert.doesNotThrow(() =>
+    measureRun(samples({ pressure: 1, holdS: 10, holdPressure: 1.25 }), 1, 10),
+  );
+  assert.doesNotThrow(() =>
+    measureRun(samples({ pressure: 9, holdS: 10, holdPressure: 8.2 }), 9, 10),
+  );
+  assert.throws(
+    () => measureRun(samples({ pressure: 1, holdS: 10, flow: 0 }), 1, 10),
+    codeOf('no-flow'),
+  );
+});
+
+test('the factor is the weighed difference over the pumped difference, so the build-up cancels', () => {
+  // The model estimates 8 ml/s, the pump gives 9 g/s, and each run loses the same 7 g before and after.
+  const short = { ...measureRun(samples({ pressure: 1, holdS: 10 }), 1, 10), grams: 15 * 9 - 7 };
+  const long = { ...measureRun(samples({ pressure: 1, holdS: 30 }), 1, 30), grams: 35 * 9 - 7 };
+  const result = computeFactor(1, short, long);
+  assert.ok(Math.abs(result.factor - 9 / 8) < 1e-9, result.factor);
+  assert.ok(Math.abs(result.actualFlow - 9) < 1e-9);
+  assert.ok(Math.abs(result.estimatedFlow - 8) < 1e-9);
+  assert.equal(result.time, 20);
+});
+
+test('weights that do not grow, or a factor outside 0.5 to 2, are refused', () => {
+  const short = { pumped: 100, holdTime: 10, grams: 100 };
+  assert.throws(
+    () => computeFactor(1, short, { pumped: 300, holdTime: 30, grams: 90 }),
+    codeOf('grams-not-more'),
+  );
+  assert.throws(
+    () => computeFactor(1, short, { pumped: 100, holdTime: 30, grams: 300 }),
+    codeOf('pumped-not-more'),
+  );
+  assert.throws(
+    () => computeFactor(1, short, { pumped: 300, holdTime: 30, grams: 150 }),
+    codeOf('factor-range'),
+  );
+  assert.throws(
+    () => computeFactor(1, short, { pumped: 300, holdTime: 30, grams: 550 }),
+    codeOf('factor-range'),
+  );
+});
+
+test('grams take a decimal point or comma, and nothing else', () => {
+  assert.equal(parseGrams('123.4'), 123.4);
+  assert.equal(parseGrams(' 123,4 '), 123.4);
+  assert.equal(parseGrams('0'), 0);
+  for (const bad of ['', '  ', 'abc', '-3', '1,2,3', undefined]) {
+    assert.ok(Number.isNaN(parseGrams(bad)), String(bad));
+  }
+});
+
+test('only the pressures measured get a new coefficient', () => {
+  assert.equal(newCoefficients('10.205,5.521', { 1: 1.2, 9: 0.9 }), '12.246,4.969');
+  assert.equal(newCoefficients('10.205,5.521', { 9: 0.9 }), '10.205,4.969');
+  assert.equal(newCoefficients(' 10.205 , 5.521 ', { 1: 1 }), '10.205,5.521');
+});
+
+test('coefficients that are not two numbers are refused', () => {
+  assert.deepEqual(parseCoefficients('10.205,5.521'), [10.205, 5.521]);
+  assert.throws(() => parseCoefficients('1,2,3,4'), codeOf('coeffs-poly'));
+  for (const bad of ['', '10.2', '10.2,', 'a,b', undefined]) {
+    assert.throws(() => parseCoefficients(bad), codeOf('coeffs-invalid'), String(bad));
+  }
+});
+
+test('a shot log read by the history parser gives the hold by its phase name, without the settling samples', () => {
+  const rows = [];
+  // 5 s build at 6 ml/s, 10 s hold at 9 bar and 4 ml/s, then 3 s of settling after the pump stopped.
+  for (let t = 0; t < 5000; t += 250) rows.push([t, (9 * t) / 5000, 6, 0, false]);
+  for (let t = 5000; t <= 15000; t += 250) rows.push([t, 9, 4, 1, false]);
+  for (let t = 15250; t <= 18000; t += 250) rows.push([t, 0.2, 0, 1, true]);
+  const shot = parseBinaryShot(slog(rows, ['Build 9 bar', holdPhaseName(9)]), 'test');
+  const run = measureRun(shot.samples, 9, 10);
+  assert.equal(run.holdTime, 10);
+  assert.ok(Math.abs(run.holdPressure - 9) < 1e-9, run.holdPressure);
+  // 19 build intervals at 6 ml/s, 1 + 40 hold intervals at 4 ml/s, a quarter second each.
+  assert.ok(Math.abs(run.pumped - (19 * 6 + 41 * 4) * 0.25) < 1e-6, run.pumped);
+});
