@@ -622,8 +622,9 @@ hold a power command for a stale reading, and the module's own Standby command i
 
 So `GmControllerHooks::loopPass()`, on the loop task after each `loop()`, first calls `holdLatch()`, in every STM32
 build: on every loop pass while `errorState` is `ERROR_CODE_RUNAWAY` (4), `ERROR_CODE_ZERO_CROSS` (64) or
-`ERROR_CODE_PRESSURE_SENSOR` (66), a setpoint above 0 or an autotune on either boiler, pump power above 0, or an open
-brew, refill or hot-water valve is stopped again with `stopOutputs()`, with the log line `Output back on while error
+`ERROR_CODE_PRESSURE_SENSOR` (66), a setpoint above 0 or an autotune on either boiler, pump power above 0, a pressure
+or flow target of the pump (which `DimmedPump` holds at power 0 while the reading is stale, and would run on once
+samples come again), or an open brew, refill or hot-water valve is stopped again with `stopOutputs()`, with the log line `Output back on while error
 <code> refuses commands: stopping heater, pump and valve again`. No command gets past the error check once the error is
 set, so this closes the window within one loop pass, about 250 ms. Stopping again while 66 stands does not keep it from
 clearing: it clears on pressure samples alone (`gm_pressure_guard_logic.h`), and only on the loop task, so it cannot
@@ -821,7 +822,7 @@ is logged, but the counters and maxima keep accumulating, so the first record af
 | `test_thermocouple_cutoff` | Upstream's unchanged `Max31855Thermocouple::loop()` against a scripted chip: the over-temperature and read-error cut-off trips at its limits and holds (L-T83-1) |
 | `test_pressure_guard`, `test_i2c_recovery` | The stale-pressure rules and the I2C bus recovery |
 | `test_zero_cross` | 20 cases: the rules with a model of PSM's interrupt (debounce, divider, level accumulator). Ten minutes of full power at 50 Hz and every power at 50 and 60 Hz never trip; one missing edge never trips; edges that stop with the gate high are cut at 26 ms; an off command with no edge after it is cut; part power, an idle detector, a boot without mains, a stray edge, mains after boot, edges that resume after a fault, and the clock's wrap |
-| `test_latch_hold` | 18 cases: errors 4, 64 and 66 are held and 0 and 5 are not; each output alone counts (either boiler's setpoint and autotune, pump, valve, refill, aux); the decision; the race replayed step by step for each held error; the zero-cross fault replaces 0, 5 and 66, never a latched fault, also when another task changes the error between the load and the compare-and-set |
+| `test_latch_hold` | 19 cases: errors 4, 64 and 66 are held and 0 and 5 are not; each output alone counts (either boiler's setpoint and autotune, pump power, a pump target at power 0, valve, refill, aux); the decision; the race replayed step by step for each held error; the zero-cross fault replaces 0, 5 and 66, never a latched fault, also when another task changes the error between the load and the compare-and-set |
 | `test_heater_rise_guard` | 30 cases. Fifteen drive the decision directly (the trip at exactly 30 s, 3 C in time, 2.9 C not, the rise from the lowest reading, a falling reading, each condition that holds it off, a sensor in error and NaN, the counter wrapping, a fresh start after a trip). Fifteen run it against the two boiler models with the owner's PID gains, the 0.25 C steps and the controller's filter: the first heat-up from 20 C and from 5 C, a 60 s flush, a 2-minute shot, shots back to back, hot water, three minutes of steaming, steam from cold, an autotune from cold and from hot, setpoint steps up and down, Standby and back; none trips, and no window runs past 16 s (measured model) or 21 s (slow model). A sensor stuck at 30 C trips 30 s after the start, one that comes off at brew temperature 36 s after, and Brew without mains 30 s after |
 
 ### 9.2 The BlackPill sim
@@ -935,8 +936,10 @@ seen for kinds 9 and 10, the heater output driven low at the stop (section 9.4).
   section 9.3 and the watchdog's reset; 9 and 10 stopped a stalled brew-switch and heater task as `task-stall`, with the
   heater output on and then low while still driven.
 - **Built, host-tested and sim-tested only**: the zero-cross watchdog's trip (T-71,
-  [#163](https://github.com/pvyleta/gaggimate/issues/163)), the heater-rise check and the latch hold (T-77,
+  [#163](https://github.com/pvyleta/gaggimate/issues/163)), the heater-rise check (T-77,
   [#169](https://github.com/pvyleta/gaggimate/issues/169)), the pressure sensor error (T-72,
   [#164](https://github.com/pvyleta/gaggimate/issues/164)), and the stop of a stalled pump task with its gate on (test
   fault 11, [#175](https://github.com/pvyleta/gaggimate/issues/175)), which needs zero-crosses. Safety paths are tested on the machine only with the set-up of
   [mains-test-rules.md](../safety/mains-test-rules.md).
+- **Built and host-tested only**: the latch hold ([#312](https://github.com/pvyleta/gaggimate/issues/312),
+  `test_latch_hold`). No sim test reaches the race it closes (`fork/sim-stm32/README.md`, "Not reached in the sim").

@@ -120,6 +120,10 @@ void GmControllerHooks::holdLatch(GaggiMateController &c) {
         commanded.heater2Autotuning = c.heater2->isAutotuning();
     }
     commanded.pumpPower = c.pump != nullptr && c.pump->getPumpPowerPtr() != nullptr ? *c.pump->getPumpPowerPtr() : 0.0f;
+    // A pressure or flow target counts as the pump on, though its power may read 0: with the pressure reading stale, as under
+    // the pressure sensor error, DimmedPump holds the power at 0 and would run on the target once samples come again.
+    if (c.pump != nullptr && c._config.capabilites.pressure && c._config.capabilites.dimming)
+        commanded.pumpHasTarget = static_cast<DimmedPump *>(c.pump.get())->regulatesOnPressure();
     commanded.valveOpen = c.valve != nullptr && c.valve->getState();
     commanded.refillOpen = c.refill != nullptr && c.refill->getState();
     commanded.auxOpen = c.aux != nullptr && c.aux->getState();

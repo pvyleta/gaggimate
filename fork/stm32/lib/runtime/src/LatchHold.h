@@ -13,7 +13,7 @@ namespace latch_hold {
 // What the controller last told its outputs.
 struct Outputs {
     bool heaterOn; // a setpoint above 0 or an autotune, on either boiler
-    bool waterOn;  // pump power above 0, or the brew, refill or hot-water valve open
+    bool waterOn;  // pump power above 0 or a pressure or flow target, or the brew, refill or hot-water valve open
 };
 
 // The same, as the controller's objects report it. An output the board does not have is left at 0 or false.
@@ -23,15 +23,16 @@ struct Commanded {
     float heater2Setpoint; // the steam boiler of a dual-boiler config
     bool heater2Autotuning;
     float pumpPower;
-    bool valveOpen;  // the brew valve
-    bool refillOpen; // dual boiler: the steam boiler's refill valve
-    bool auxOpen;    // dual boiler: the hot-water valve
+    bool pumpHasTarget; // a pressure or flow target: the pump runs on it as soon as it has a pressure reading
+    bool valveOpen;     // the brew valve
+    bool refillOpen;    // dual boiler: the steam boiler's refill valve
+    bool auxOpen;       // dual boiler: the hot-water valve
 };
 
 inline Outputs outputsOf(const Commanded &c) {
     Outputs o{};
     o.heaterOn = c.heaterSetpoint > 0.0f || c.heaterAutotuning || c.heater2Setpoint > 0.0f || c.heater2Autotuning;
-    o.waterOn = c.pumpPower > 0.0f || c.valveOpen || c.refillOpen || c.auxOpen;
+    o.waterOn = c.pumpPower > 0.0f || c.pumpHasTarget || c.valveOpen || c.refillOpen || c.auxOpen;
     return o;
 }
 

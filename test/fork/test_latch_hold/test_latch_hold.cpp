@@ -29,7 +29,7 @@ constexpr size_t ZERO_CROSS = ERROR_CODE_ZERO_CROSS;
 constexpr size_t PRESSURE = ERROR_CODE_PRESSURE_SENSOR;
 
 // Every output off, as stopOutputs() leaves them.
-Commanded allOff() { return Commanded{0.0f, false, 0.0f, false, 0.0f, false, false, false}; }
+Commanded allOff() { return Commanded{}; }
 
 // An error state that another task changes once, between the caller's load and its first compare-and-set. Behaves as
 // std::atomic's compare_exchange_strong(): on a mismatch it leaves the value it found in `expected`.
@@ -119,6 +119,9 @@ void test_each_water_output_alone_counts() {
     c.pumpPower = 0.5f;
     TEST_ASSERT_TRUE(outputsOf(c).waterOn);
     c = allOff();
+    c.pumpHasTarget = true;
+    TEST_ASSERT_TRUE(outputsOf(c).waterOn);
+    c = allOff();
     c.valveOpen = true;
     TEST_ASSERT_TRUE(outputsOf(c).waterOn);
     c = allOff();
@@ -155,6 +158,17 @@ void test_a_pump_command_under_the_pressure_sensor_error_is_stopped_and_one_unde
     c.pumpPower = 100.0f;
     TEST_ASSERT_TRUE(outputsBackOnWhileLatched(isHeld(PRESSURE), outputsOf(c)));
     TEST_ASSERT_FALSE(outputsBackOnWhileLatched(isHeld(TIMEOUT), outputsOf(c)));
+    TEST_ASSERT_FALSE(outputsBackOnWhileLatched(isHeld(NONE), outputsOf(c)));
+}
+
+// Under the pressure sensor error the reading is stale, so DimmedPump holds a pressure or flow target at power 0. The target
+// is still armed, and the pump would run on it when samples come again: the hold has to see it at power 0.
+void test_a_pressure_target_under_the_pressure_sensor_error_is_stopped_though_the_power_reads_0() {
+    Commanded c = allOff();
+    c.pumpHasTarget = true;
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, c.pumpPower);
+    TEST_ASSERT_TRUE(outputsBackOnWhileLatched(isHeld(PRESSURE), outputsOf(c)));
+    TEST_ASSERT_TRUE(outputsBackOnWhileLatched(isHeld(RUNAWAY), outputsOf(c)));
     TEST_ASSERT_FALSE(outputsBackOnWhileLatched(isHeld(NONE), outputsOf(c)));
 }
 
@@ -237,6 +251,7 @@ int main(int, char **) {
     RUN_TEST(test_a_setpoint_or_power_of_0_is_off);
     RUN_TEST(test_an_output_back_on_while_latched_is_stopped_again);
     RUN_TEST(test_a_pump_command_under_the_pressure_sensor_error_is_stopped_and_one_under_a_timeout_is_not);
+    RUN_TEST(test_a_pressure_target_under_the_pressure_sensor_error_is_stopped_though_the_power_reads_0);
     RUN_TEST(test_a_setpoint_that_lands_after_the_trip_is_undone_at_the_next_loop_pass);
     RUN_TEST(test_the_zero_cross_fault_replaces_none_the_timeout_and_the_pressure_sensor_error);
     RUN_TEST(test_a_latched_fault_stays_the_one_reported);
