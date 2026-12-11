@@ -31,6 +31,9 @@ jobs:
           persist-credentials: false
       - name: Compare master with the last full run that passed
         id: decide
+        # bash with pipefail: a failure of changes.sh must fail the run, not pass it with no test job, which would make
+        # its commit the next night's "last full run that passed".
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
@@ -47,6 +50,10 @@ jobs:
             run=$(GITHUB_OUTPUT= bash fork/scripts/ci/changes.sh "$last" | sed -n 's/^stm32sim=//p')
           else
             run=true
+          fi
+          if [[ "$run" != true && "$run" != false ]]; then
+            echo "::error::changes.sh gave no stm32sim=true|false (got '$run')."
+            exit 1
           fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
 
