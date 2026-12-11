@@ -119,8 +119,8 @@ def main(argv=None):
             read(args.boot_app0),
             read(args.app or os.path.join(args.build_dir, "firmware.bin")),
         )
-        output = in_checkout(args.output)
-        with open(output, "wb") as f:  # NOSONAR (checked by in_checkout() above)
+        output = in_checkout(args.output)  # the path check, as in read()
+        with open(output, "wb") as f:  # NOSONAR
             f.write(image)
     except (OSError, ValueError) as e:
         print("merge_module_image.py: %s" % e, file=sys.stderr)
