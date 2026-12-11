@@ -56,10 +56,14 @@ uint16_t ramCode[2] = {0x4770u, 0xbf00u};
 
 // Stops the task that marks a watchdog slot, so that the supervisor sees that mark go stale while every other task runs on.
 // The mark is a plain store that says nothing of who made it (gm_task_watchdog.h), so the task is found by the name its
-// creator gave it, as FreeRTOS keeps it (cut to configMAX_TASK_NAME_LEN - 1 characters). A name can belong to more than one
-// task: the brew and the steam switch both run DigitalInput::loopTask. So the tasks of that name are tried in the order they
-// were created, one at a time: each is suspended, and if the slot's mark still moves after twice the slot's longest normal
-// pass, it was the wrong one and is resumed. Used by the loop task only, once per pass.
+// creator gave it, with xTaskGetHandle(). uxTaskGetSystemState() would list every task, but it also measures every stack,
+// the running task's included, and reading that one's guard faults (gm_fault_traps.h).
+//
+// A name can belong to more than one task: the brew and the steam switch both run DigitalInput::loopTask. So the first
+// task of that name is suspended, and if the slot's mark still moves after twice the slot's longest normal pass, it was the
+// wrong one. It stays suspended while the next is tried, because xTaskGetHandle() searches the suspended tasks last and so
+// finds one not tried yet; the wrong ones are resumed once the right one is found, or once none is left. Used by the loop
+// task only, once per pass.
 class WatchedTaskStopper {
   public:
     enum class State { TRYING, STOPPED, NOT_FOUND };
@@ -71,18 +75,18 @@ class WatchedTaskStopper {
             const uint32_t waited = xTaskGetTickCount() - _suspendedAt;
             if (waited <= 2u * task_watchdog::LONGEST_PASS_MS[slot])
                 return _state;
-            if (gm_task_marks[slot].load(std::memory_order_relaxed) == _markAtSuspend) {
-                _state = State::STOPPED; // the slot's mark stopped with this task: the supervisor's stop follows
-                return _state;
-            }
-            vTaskResume(_suspended); // the slot marks on without it: the wrong task
+            if (gm_task_marks[slot].load(std::memory_order_relaxed) == _markAtSuspend)
+                return finish(State::STOPPED);  // the slot's mark stopped with this task: the supervisor's stop follows
+            _wrong[_wrongCount++] = _suspended; // the slot marks on without it
             _suspended = nullptr;
         }
-        const TaskHandle_t next = nextCandidate(name);
-        if (next == nullptr) {
-            _state = State::NOT_FOUND;
-            return _state;
-        }
+        // xTaskGetHandle() asserts on a name longer than the kernel keeps.
+        char shortName[configMAX_TASK_NAME_LEN];
+        strncpy(shortName, name, sizeof(shortName) - 1);
+        shortName[sizeof(shortName) - 1] = '\0';
+        const TaskHandle_t next = xTaskGetHandle(shortName);
+        if (next == nullptr || tried(next) || _wrongCount == kMaxWrong)
+            return finish(State::NOT_FOUND);
         vTaskSuspend(next);
         // Read after the suspension, so a mark the candidate made just before it does not count as one made after.
         _markAtSuspend = gm_task_marks[slot].load(std::memory_order_relaxed);
@@ -92,29 +96,27 @@ class WatchedTaskStopper {
     }
 
   private:
-    // The task named `name` created next after the last one tried, by FreeRTOS's creation number; null if there is none.
-    TaskHandle_t nextCandidate(const char *name) {
-        static TaskStatus_t tasks[24]; // the controller runs about 15; uxTaskGetSystemState() returns 0 if they do not fit
-        const UBaseType_t count = uxTaskGetSystemState(tasks, sizeof(tasks) / sizeof(tasks[0]), nullptr);
-        TaskHandle_t found = nullptr;
-        UBaseType_t foundNumber = 0;
-        for (UBaseType_t i = 0; i < count; ++i) {
-            const TaskStatus_t &task = tasks[i];
-            if (strncmp(task.pcTaskName, name, configMAX_TASK_NAME_LEN - 1) != 0 || task.xTaskNumber <= _lastTried)
-                continue;
-            if (found == nullptr || task.xTaskNumber < foundNumber) {
-                found = task.xHandle;
-                foundNumber = task.xTaskNumber;
-            }
-        }
-        if (found != nullptr)
-            _lastTried = foundNumber;
-        return found;
+    static constexpr uint8_t kMaxWrong = 4;
+
+    bool tried(TaskHandle_t task) const {
+        for (uint8_t i = 0; i < _wrongCount; ++i)
+            if (_wrong[i] == task)
+                return true;
+        return false;
+    }
+
+    State finish(State state) {
+        for (uint8_t i = 0; i < _wrongCount; ++i)
+            vTaskResume(_wrong[i]);
+        _wrongCount = 0;
+        _state = state;
+        return _state;
     }
 
     State _state = State::TRYING;
     TaskHandle_t _suspended = nullptr;
-    UBaseType_t _lastTried = 0; // creation numbers start at 1
+    TaskHandle_t _wrong[kMaxWrong] = {};
+    uint8_t _wrongCount = 0;
     uint32_t _markAtSuspend = 0;
     TickType_t _suspendedAt = 0;
 };

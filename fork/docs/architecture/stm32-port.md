@@ -95,7 +95,7 @@ in place of `src/controller/`: `main.cpp` (start-up, section 3.1), `gm_controlle
 | `NoBleServerTransport.h` | Stands in for `BleServerTransport`: the same calls, a link that is never up, so `LinkSelector` always carries the UART session |
 | `ExtensionIOXL9555.hpp` | The XL9555 address constants only, which `GaggiMateController.cpp` names for the gear pump probe; SensorLib is not built |
 | `hal_conf_extra.h` | Read by the core's HAL configuration: turns `Error_Handler()` and `_Error_Handler()` into calls to the fail-safe stop (section 4.2). Stops the build with `#error` if `NDEBUG` is not defined |
-| `STM32FreeRTOSConfig.h` | Read by STM32duino FreeRTOS in place of its default config: the defaults, plus `configASSERT` into the fail-safe stop, stack-overflow check 2, the malloc-failed hook, and `traceTASK_SWITCHED_IN()` moving the MPU stack guard to the task that runs next |
+| `STM32FreeRTOSConfig.h` | Read by STM32duino FreeRTOS in place of its default config: the defaults, plus `configASSERT` into the fail-safe stop, stack-overflow check 2, the malloc-failed hook, and `traceTASK_SWITCHED_IN()` moving the MPU stack guard to the task that runs next; in the faulttest envs, `xTaskGetHandle()` |
 
 ### 2.3 The runtime library (`fork/stm32/lib/runtime/src/`)
 

@@ -853,12 +853,13 @@ slot on trial fails three times and is rejected ([firmware-update.md](firmware-u
 happen, the code after it runs an undefined instruction: `stop=usagefault cfsr=0x00010000` (UNDEFINSTR) with `pc` in
 `gm_test_fault_poll()`.
 
-Kind 9 needs the handle of a task other than the loop. The mark says nothing of who made it, so the test-fault code finds
-the task by the name its creator gave it, `DigitalInput::loop`. The brew and the steam switch share that name, so it tries
-them in the order they were created: it suspends one, and if the brew switch's slot still moves after twice its longest
-normal pass (200 ms), it resumes that one and tries the next. The brew switch is created first, so the first try is the
-right one. The supervisor then sees that mark go stale; the record holds task 5 (`TASK_BREW_SWITCH`), which the next boot
-reports as `task=brew`.
+Kind 9 needs the handle of a task other than the loop. The mark says nothing of who made it, so the test-fault code asks
+the kernel for the task by the name its creator gave it, `DigitalInput::loop` (`xTaskGetHandle()`, which only the faulttest
+envs build). The brew and the steam switch share that name, so it suspends the first one found and, if the brew switch's
+slot still moves after twice its longest normal pass (200 ms), keeps that one suspended while it tries the next, then
+resumes the wrong one. The supervisor then sees the brew switch's mark go stale; the record holds task 5
+(`TASK_BREW_SWITCH`), which the next boot reports as `task=brew`. `uxTaskGetSystemState()`, which would list every task,
+cannot be used: it measures every stack, the running task's too, and reading that one's guard faults.
 
 | Kind | What it does | Expected record |
 |---|---|---|
