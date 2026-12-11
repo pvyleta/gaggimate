@@ -40,22 +40,39 @@ export const otherProcessText = () =>
 export const leftToOtherText = () =>
   t`Another process was running on the machine, so this run left it running and did not put the machine in Standby.`;
 
+// The profile to put back after a run: the selected one, unless it is one of these tools' own (a run that could not
+// put the previous one back left it selected); then `earlier`, the one an earlier run would have put back, if any.
+export function profileToRestore(selected, earlier = null) {
+  if (selected && !CALIBRATION_IDS.has(selected)) return selected;
+  return earlier && !CALIBRATION_IDS.has(earlier) ? earlier : null;
+}
+
 /**
- * Runs one calibration profile on the machine as the Bluetooth-scale tool does: save and select the profile, brew
- * mode, start, wait for the end. Then, unlike that tool, Standby; then put the previous profile back and delete the
- * calibration profile, so that the machine is never left on it.
+ * Runs one calibration profile on the machine, for the Bluetooth-scale and kitchen-scale calibrations and Cool the
+ * boiler: save and select the profile, brew mode, start, wait for the end; then Standby, put the previous profile back
+ * and delete the calibration profile, so that the machine is never left on it.
  *
  * It never takes over another process: it does not start while the module reports one active or while the socket is
  * down, and it checks again before it changes the mode and before it starts the process. A process the module reports
  * that is not this run's (by its phase name) ends the run's wait, and is then neither stopped nor put in Standby.
  *
- * Returns { stop, done }. stop() ends the run early. done resolves to { stopped, shot, leftToOther }. leftToOther is
- * set when another process was reported during the run or at its end: Standby was then not sent, and the machine is
- * still running that process. shot is the parsed shot log when `record` is set, the run was not stopped and no other
- * process followed this run's (that one may have pumped water into the jug), else null. It rejects with an Error whose
- * message is for the user.
+ * Options: `profile` to run; `record` to fetch the shot log; `log(message, tone)` for the user; `onStep(step)`, called
+ * as the run reaches 'save', 'select', 'brew', 'snapshot' (recorded runs), 'start', 'download' (recorded runs), then
+ * in its clean-up 'standby' or 'left-to-other' (brew mode was set: Standby is sent, or held back for another
+ * process), 'restore' and 'delete'; `keepShotAfterOther`, for a scale that weighs during the shot, so that water
+ * another process pumps later does not change the weight; `fallbackProfileId`, see profileToRestore().
+ *
+ * Returns { stop, done }. stop() ends the run early. done resolves, after the clean-up, to { stopped, shot,
+ * leftToOther }. leftToOther is set when another process was reported during the run or at its end: Standby was then
+ * not sent, and the machine is still running that process. shot is the parsed shot log when `record` is set and the
+ * run was not stopped, and, unless `keepShotAfterOther` is set, no other process followed this run's (that one may
+ * have pumped water into the jug); else null. It rejects with an Error whose message is for the user: the run's own
+ * error, else the first error of a clean-up step, whose other steps still run.
  */
-export function startCalibrationShot(apiService, { profile, record, log }) {
+export function startCalibrationShot(
+  apiService,
+  { profile, record, log, onStep = () => {}, keepShotAfterOther = false, fallbackProfileId = null },
+) {
   const listeners = [];
   let stopRequested = false;
   let activated = false;
@@ -86,8 +103,15 @@ export function startCalibrationShot(apiService, { profile, record, log }) {
     if (stopRequested) return;
     stopRequested = true;
     if (!activated) return;
-    if (own && !ended) sendStop();
     const wait = endWait;
+    if (own && !ended) {
+      // With the socket down the send throws; the clean-up sends the stop again.
+      try {
+        sendStop();
+      } catch {
+        stopSent = false;
+      }
+    }
     setTimeout(() => wait?.resolve(), STOP_GRACE_MS);
   };
 
@@ -158,15 +182,16 @@ export function startCalibrationShot(apiService, { profile, record, log }) {
   };
 
   const restore = async previousProfileId => {
+    onStep('restore');
     try {
-      let profileToRestore = previousProfileId;
-      if (!profileToRestore) {
+      let target = previousProfileId;
+      if (!target) {
         // Never leave the machine on the profile we are about to delete.
         const list = await apiService.request({ tp: 'req:profiles:list', minimal: true });
-        profileToRestore = list.profiles?.find(p => !CALIBRATION_IDS.has(p.id))?.id;
+        target = list.profiles?.find(p => !CALIBRATION_IDS.has(p.id))?.id;
       }
-      if (profileToRestore) {
-        await apiService.request({ tp: 'req:profiles:select', id: profileToRestore });
+      if (target) {
+        await apiService.request({ tp: 'req:profiles:select', id: target });
       } else {
         log(t`No other profile found to switch back to.`, 'warn');
       }
@@ -174,6 +199,7 @@ export function startCalibrationShot(apiService, { profile, record, log }) {
       const message = e.message;
       log(t`Could not restore previous profile: ${message}`, 'warn');
     }
+    onStep('delete');
     try {
       await apiService.request({ tp: 'req:profiles:delete', id: profile.id });
     } catch (e) {
@@ -191,58 +217,107 @@ export function startCalibrationShot(apiService, { profile, record, log }) {
     }
   };
 
+  // The steps up to the end of the process and, when recorded, its shot log. Refused at its start, it changes nothing.
+  const runShot = async () => {
+    onStep('save');
+    await apiService.request({ tp: 'req:profiles:save', profile });
+    onStep('select');
+    await apiService.request({ tp: 'req:profiles:select', id: profile.id });
+    // The module ends a running process when the mode changes.
+    checkStillFree();
+    onStep('brew');
+    apiService.send({ tp: 'req:change-mode', mode: MODE_BREW });
+    brewModeSet = true;
+    await new Promise(r => setTimeout(r, POST_MODE_SETTLE_MS));
+
+    let preIds = null;
+    if (record) {
+      onStep('snapshot');
+      preIds = new Set((await fetchShotIndex()).map(e => e.id));
+    }
+    if (stopRequested) return { stopped: true, shot: null };
+    onStep('start');
+    checkStillFree();
+
+    // Subscribe before activating so a fast a:0→1→0 transition can't slip past the listener.
+    const end = waitForEnd();
+    if (record) {
+      listen('evt:history-shot-saved', m => {
+        if (typeof m.id !== 'number' || preIds.has(m.id)) return;
+        savedId = m.id;
+        savedWake?.();
+      });
+    }
+    activated = true;
+    apiService.send({ tp: 'req:process:activate' });
+    await end;
+    if (stopRequested || !record || (other && !keepShotAfterOther)) {
+      return { stopped: stopRequested, shot: null };
+    }
+
+    log(t`Shot finished. Waiting for it to be saved to history...`, 'ok');
+    const shotId = await waitForSavedShot(preIds);
+    onStep('download');
+    log(t`Downloading shot #${shotId}`);
+    const shot = await fetchAndParseShot(shotId, msg => log(msg, 'warn'));
+    return { stopped: false, shot };
+  };
+
+  // ApiService.send() throws while the socket is down. Such a throw must not skip the steps after it, nor replace the
+  // run's own error: each send is guarded, and the first error is returned.
+  const cleanUp = async previousProfileId => {
+    let firstError = null;
+    const guardedSend = (message, failed) => {
+      try {
+        apiService.send(message);
+      } catch (e) {
+        const reason = e.message;
+        log(failed(reason), 'warn');
+        firstError ??= e;
+      }
+    };
+    detach();
+    // Either would end another process: one reported at any time during the run, or the one reported now.
+    leftToOther = other || processInFrame(machine.value.status, profile) === 'other';
+    // A failed wait (timeout, lost connection) may leave the pump running.
+    if (activated && !ended && !leftToOther) {
+      guardedSend({ tp: 'req:process:deactivate' }, reason => t`Could not stop the run: ${reason}`);
+    }
+    // Standby after every run, whatever the mode was before: brew mode would heat the boiler to the restored
+    // profile's temperature while the owner weighs the water.
+    if (brewModeSet && !leftToOther) {
+      onStep('standby');
+      guardedSend(
+        { tp: 'req:change-mode', mode: MODE_STANDBY },
+        reason => t`Could not put the machine in Standby: ${reason}`,
+      );
+    } else if (brewModeSet) {
+      onStep('left-to-other');
+    }
+    await restore(previousProfileId);
+    return firstError;
+  };
+
   const run = async () => {
     // Refused before anything on the machine changes; nothing to put back.
     const block = startBlock(machine.value);
     if (block) throw new Error(startBlockText(block));
-    const selected = machine.value.status.selectedProfileId;
-    const previousProfileId = selected && !CALIBRATION_IDS.has(selected) ? selected : null;
+    const previousProfileId = profileToRestore(
+      machine.value.status.selectedProfileId,
+      fallbackProfileId,
+    );
+    let result;
     try {
-      await apiService.request({ tp: 'req:profiles:save', profile });
-      await apiService.request({ tp: 'req:profiles:select', id: profile.id });
-      // The module ends a running process when the mode changes.
-      checkStillFree();
-      apiService.send({ tp: 'req:change-mode', mode: MODE_BREW });
-      brewModeSet = true;
-      await new Promise(r => setTimeout(r, POST_MODE_SETTLE_MS));
-
-      const preIds = record ? new Set((await fetchShotIndex()).map(e => e.id)) : null;
-      if (stopRequested) return { stopped: true, shot: null };
-      checkStillFree();
-
-      // Subscribe before activating so a fast a:0→1→0 transition can't slip past the listener.
-      const end = waitForEnd();
-      if (record) {
-        listen('evt:history-shot-saved', m => {
-          if (typeof m.id !== 'number' || preIds.has(m.id)) return;
-          savedId = m.id;
-          savedWake?.();
-        });
-      }
-      activated = true;
-      apiService.send({ tp: 'req:process:activate' });
-      await end;
-      if (stopRequested || !record || other) return { stopped: stopRequested, shot: null };
-
-      log(t`Shot finished. Waiting for it to be saved to history...`, 'ok');
-      const shotId = await waitForSavedShot(preIds);
-      log(t`Downloading shot #${shotId}`);
-      const shot = await fetchAndParseShot(shotId, msg => log(msg, 'warn'));
-      return { stopped: false, shot };
-    } finally {
-      detach();
-      // Either would end another process: one reported at any time during the run, or the one reported now.
-      leftToOther = other || processInFrame(machine.value.status, profile) === 'other';
-      // A failed wait (timeout, lost connection) may leave the pump running.
-      if (activated && !ended && !leftToOther) apiService.send({ tp: 'req:process:deactivate' });
-      // Standby after every run, whatever the mode was before: brew mode would heat the boiler to the restored
-      // profile's temperature while the owner weighs the water.
-      if (brewModeSet && !leftToOther)
-        apiService.send({ tp: 'req:change-mode', mode: MODE_STANDBY });
-      await restore(previousProfileId);
+      result = await runShot();
+    } catch (e) {
+      await cleanUp(previousProfileId);
+      throw e;
     }
+    const cleanUpError = await cleanUp(previousProfileId);
+    if (cleanUpError) throw cleanUpError;
+    return result;
   };
 
-  // Read after run()'s finally has decided on Standby.
+  // Read after run()'s clean-up has decided on Standby.
   return { stop, done: run().then(result => ({ ...result, leftToOther })) };
 }

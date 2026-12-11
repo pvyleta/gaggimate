@@ -1172,7 +1172,6 @@ msgid "Cooled to {target} °C. The machine is in Standby."
 msgstr "{target} °C まで冷却しました。マシンはスタンバイ中です。"
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Could not delete calibration profile: {message}"
 msgstr "キャリブレーションプロファイルを削除できませんでした: {message}"
 
@@ -1209,6 +1208,10 @@ msgstr "リリースノートを読み込めませんでした"
 msgid "Could not load the saved profile."
 msgstr "保存済みのプロファイルを読み込めませんでした。"
 
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "Could not put the machine in Standby: {reason}"
+msgstr "マシンをスタンバイにできませんでした: {reason}"
+
 #: src/pages/ProfileEdit/ProfileImageUpload.jsx
 msgid "Could not read this image."
 msgstr "この画像を読み込めませんでした。"
@@ -1218,9 +1221,12 @@ msgid "Could not remove image"
 msgstr "画像を削除できませんでした"
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Could not restore previous profile: {message}"
 msgstr "以前のプロファイルを復元できませんでした: {message}"
+
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "Could not stop the run: {reason}"
+msgstr "計測を停止できませんでした: {reason}"
 
 #: src/pages/Settings/tabs/BluetoothTab.jsx
 msgid "Couldn't connect to {errorAddress}"
@@ -1591,6 +1597,7 @@ msgstr "切断"
 #: src/pages/Settings/index.jsx
 #: src/pages/Settings/tabs/BluetoothTab.jsx
 #: src/pages/Settings/tabs/CalibrationTab.jsx
+#: src/pages/Settings/tabs/SystemTab.jsx
 msgid "Dismiss"
 msgstr "閉じる"
 
@@ -1661,7 +1668,6 @@ msgid "Downloading export..."
 msgstr "エクスポートをダウンロード中..."
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Downloading shot #{shotId}"
 msgstr "ショット #{shotId} をダウンロード中"
 
@@ -3233,7 +3239,6 @@ msgid "New coefficients"
 msgstr "新しい係数"
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "New shot did not appear in history — was it cancelled?"
 msgstr "新しいショットが履歴に表示されませんでした。キャンセルされましたか？"
 
@@ -3313,7 +3318,6 @@ msgid "No other machines found."
 msgstr "他のマシンが見つかりません。"
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "No other profile found to switch back to."
 msgstr "切り替えて戻れる他のプロファイルが見つかりません。"
 
@@ -5095,7 +5099,6 @@ msgid "Shot finished"
 msgstr "ショット終了"
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Shot finished. Waiting for it to be saved to history..."
 msgstr "ショットが終了しました。履歴への保存を待っています..."
 
@@ -5127,7 +5130,6 @@ msgid "Shot start"
 msgstr "ショット開始"
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Shot start was cancelled on the machine."
 msgstr "マシンでショットの開始がキャンセルされました。"
 
@@ -5454,7 +5456,6 @@ msgid "Start/End"
 msgstr "開始/終了"
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Starting despite warnings: {warnings}"
 msgstr "警告を無視して開始: {warnings}"
 
@@ -6118,6 +6119,26 @@ msgstr "テストは完了前に停止されました。"
 msgid "The update could not be completed and the device kept its current firmware. Check the network connection and start the update again."
 msgstr "アップデートを完了できず、デバイスは現在のファームウェアのままです。ネットワーク接続を確認して、もう一度アップデートを開始してください。"
 
+#: src/pages/Settings/tabs/SystemTab.jsx
+msgid "The update did not start: {refusalReason}"
+msgstr "アップデートは開始されませんでした: {refusalReason}"
+
+#: src/pages/Settings/tabs/SystemTab.jsx
+msgid "The update did not start: a shot, steam, hot water or grind is running. Start it again when that has ended."
+msgstr "アップデートは開始されませんでした: 抽出、スチーム、お湯、グラインドのいずれかが実行中です。終わってからもう一度開始してください。"
+
+#: src/pages/Settings/tabs/SystemTab.jsx
+msgid "The update did not start: another update is under way."
+msgstr "アップデートは開始されませんでした: 別のアップデートを実行中です。"
+
+#: src/pages/Settings/tabs/SystemTab.jsx
+msgid "The update did not start: the module has no update to install. Press Save Channel & Refresh to check again."
+msgstr "アップデートは開始されませんでした: モジュールにインストールできるアップデートがありません。「チャンネルを保存して更新」を押してもう一度確認してください。"
+
+#: src/pages/Settings/tabs/SystemTab.jsx
+msgid "The update did not start: the PID autotune is running. Start it again when it has ended."
+msgstr "アップデートは開始されませんでした: PIDオートチューンを実行中です。終わってからもう一度開始してください。"
+
 #: src/app/AppSettings.jsx
 #: src/pages/Settings/tabs/GeneralTab.jsx
 msgid "Theme"
@@ -6204,7 +6225,6 @@ msgid "timed out"
 msgstr "タイムアウト"
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Timeout waiting for shot to finish (5min)."
 msgstr "ショットの終了待ちがタイムアウトしました（5 分）。"
 
@@ -6325,7 +6345,6 @@ msgid "Unfavorite"
 msgstr "お気に入り解除"
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "unknown"
 msgstr "不明"
 
