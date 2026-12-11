@@ -347,11 +347,12 @@ class RepoRulesTest(unittest.TestCase):
         # No bare `AGENTS.md` is offered as the rules: that would be the checkout's, which the change may edit.
         self.assertNotIn("`AGENTS.md`, the repository's rules", task)
 
-    def test_task_names_the_removed_files_only_when_they_were_removed(self):
-        d = self.review.as_posix()
-        self.assertIn(f"`{d}/removed/`", self.task(settings_removed=True))
-        self.assertIn("`.claude/` folder", self.task(settings_removed=True))
-        self.assertNotIn("removed", self.task())
+    def test_task_says_whose_claude_code_files_the_checkout_holds_only_on_github(self):
+        # The action swaps the root's files only on GitHub; a local review reads the working tree as it is.
+        on_github = self.task(on_github=True)
+        self.assertIn("the review action put the base branch's copies there", on_github)
+        self.assertIn("under `.claude-pr/`", on_github)
+        self.assertNotIn(".claude-pr", self.task())
 
     def test_prepare_writes_a_task_that_points_at_the_copy(self):
         pr = {
@@ -381,7 +382,7 @@ class RepoRulesTest(unittest.TestCase):
         task = (self.review / "task.md").read_text(encoding="utf-8")
         d = self.review.resolve().as_posix()
         self.assertIn(f"`{d}/AGENTS.md`, the repository's rules", task)
-        self.assertIn(f"`{d}/removed/`", task)
+        self.assertIn("under `.claude-pr/`", task)
         self.assertEqual((self.review / "AGENTS.md").read_text(encoding="utf-8"), "# base rules\n")
 
 

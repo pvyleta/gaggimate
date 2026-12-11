@@ -439,9 +439,10 @@ How the Claude review behaves:
   point the review at the pull request's own script and rules (ADR 37).
 - Since 2026-12-12 (#313) `AGENTS.md` and `CLAUDE.md` come from the base commit too: the script copies them next to
   `task.md`, which names that copy as the repository's rules, so a pull request that changes them is judged by the
-  ones already merged. Before Claude starts, the workflow removes every `CLAUDE.md`, `CLAUDE.local.md`, `.mcp.json` and
-  `.claude/` folder of the change from the checkout (Claude reads them in the diff and in `.review/removed/`), so that
-  the change cannot give the review instructions, settings or hooks
+  ones already merged. The review runs with `--setting-sources user`, so Claude Code loads no settings, hooks or
+  `CLAUDE.md` from the checkout. The pinned action also swaps the root's Claude Code files (`CLAUDE.md`, `AGENTS.md`,
+  `.claude/`, `.mcp.json` and a few more) for the base branch's before Claude starts and keeps the change's copies
+  under `.claude-pr/`; the flag is there because the base's settings have a hook that runs a script from the checkout
   ([ADR 40](../adr/0040-the-review-reads-its-rules-from-the-base.md)).
 - Only the owner's replies in review threads reach Claude, besides the review's own earlier findings.
 - A CodeRabbit "changes requested" still standing on an open pull request blocks it, and CodeRabbit no longer reviews
