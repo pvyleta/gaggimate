@@ -339,6 +339,7 @@ class FakeModule(gm.Machine):
         self.display = self.controller = OLD
         self.offered, self.latest = offered, "1.10.0-mateuino2"
         self.channel = "latest"
+        self.stamps = {"nightly": "v1.10.0-12-g7654321"}
         self.pending = None
         self.asked_since_restart = None
         self.sock = FakeSocket(on_send=self.answer)
@@ -399,7 +400,8 @@ class FakeModule(gm.Machine):
                 # Like the module: a refusal names the tag it was asked for, or else the component.
                 named = {"tag": message["tag"]} if message.get("tag") else {"cp": message.get("cp")}
                 return [{"tp": "evt:ota-refused", **named, "rid": message["rid"], "reason": "not idle"}]
-            self.pending = message.get("tag") or "v" + self.latest
+            # A build reports its version, which for a tag such as "nightly" is not the tag.
+            self.pending = self.stamps.get(message.get("tag"), message.get("tag")) or "v" + self.latest
             if self.install == "newer_than_offered":
                 self.pending = "v1.10.0-mateuino3"
             if self.install == "other_refused":
@@ -477,8 +479,21 @@ class UpdateTests(unittest.TestCase):
             self.run_update(module, NEW)
         self.assertEqual(module.sent("req:ota-start"), [])
 
-    def test_refuses_a_tag_that_is_not_the_forks(self):
-        for tag in ("v1.10.0", "latest", "v1.10.0-mateuino1-3-g1a2b3c4", "v1.10.0-g1a2b3c4/x"):
+    def test_any_release_name_is_installed(self):
+        for tag in ("v1.10.0", "v1.11.0-alpha1", "v1.11.0-rc.1"):
+            with self.subTest(tag=tag):
+                module = FakeModule()
+                status, report = self.run_update(module, tag)
+                self.assertEqual((status, report["module"], report["controller"]), (gm.EXIT_OK, tag, tag))
+
+    def test_a_tag_that_is_no_version_waits_for_whatever_the_build_reports(self):
+        module = FakeModule()
+        status, report = self.run_update(module, "nightly")
+        self.assertEqual(module.sent("req:ota-start"), [{"tp": "req:ota-start", "cp": "display", "tag": "nightly"}])
+        self.assertEqual((status, report["installed"]), (gm.EXIT_OK, "v1.10.0-12-g7654321"))
+
+    def test_refuses_a_tag_that_would_leave_the_download_url(self):
+        for tag in ("v1.10.0-g1a2b3c4/x", "..", "v1.10.0?x=1", "v1.10.0 ", "_v1.10.0", "v" + "1" * 32):
             module = FakeModule()
             with self.assertRaises(gm.GmError):
                 self.run_update(module, tag)

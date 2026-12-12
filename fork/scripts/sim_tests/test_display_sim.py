@@ -390,12 +390,12 @@ class InstallByTagTests(SimTestCase):
         settings = self.next_event("res:ota-settings", 10)
         self.assertIs(settings.get("installTag"), True, settings)
 
-    def test_a_tag_that_is_not_a_fork_release_is_refused(self):
-        for tag in ("latest", "v1.10.0", "v1.10.0-g1a2b3c4/../x", "v1.10.0-mateuino0"):
+    def test_a_tag_that_would_leave_the_download_url_is_refused(self):
+        for tag in ("v1.10.0-g1a2b3c4/../x", "..", "v1.10.0-g1a2b3c4?x=1", "v1.10.0 "):
             with self.subTest(tag=tag):
                 event = self.refusal(self.start(tag))
                 self.assertEqual(event["tag"], tag)
-                self.assertIn("release tags", event["reason"])
+                self.assertIn("download URL", event["reason"])
 
     def test_outside_standby_the_install_is_refused(self):
         self.brew_mode()

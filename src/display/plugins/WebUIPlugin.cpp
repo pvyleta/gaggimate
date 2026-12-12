@@ -355,7 +355,7 @@ void WebUIPlugin::handleOTAStart(JsonDocument &request) {
         const String tag = request["tag"].as<String>();
         const String rid = request["rid"] | "";
         if (!gm_ota::isInstallableTag(tag.c_str())) {
-            refuseTag(tag, rid, "not one of the fork's release tags");
+            refuseTag(tag, rid, "not a tag the download URL can take");
         } else if (updating || tagRequested || controller->isUpdating() || !UpdateClaim::take()) {
             refuseTag(tag, rid, "another update is under way");
         } else {

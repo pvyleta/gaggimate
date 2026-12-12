@@ -3,14 +3,16 @@
 
 #include <string.h>
 
-// Fork (pvyleta/gaggimate), used with GM_OTA_INSTALL_TAG. The fork publishes two kinds of release (releasing.md 3.1):
-//   v<X>.<Y>.<Z>-g<7 hex digits>   a test build of one commit, published as a pre-release
-//   v<X>.<Y>.<Z>-mateuino<N>      a release
-// A commit hash says nothing about age, so a test build cannot be ordered against another version: the module installs it
-// only when it is asked for by name. Pure, no Arduino: test/fork/test_ota_install_tag.
+// Fork (pvyleta/gaggimate), used with GM_OTA_INSTALL_TAG. The fork publishes test builds, v<X>.<Y>.<Z>-g<7 hex digits>,
+// as pre-releases, and releases under the names of releasing.md 3.1. A commit hash says nothing about age, so a test build
+// cannot be ordered against another version: the module installs it only when it is asked for by name. Pure, no Arduino:
+// test/fork/test_ota_install_tag.
 namespace gm_ota {
 
+constexpr size_t MAX_TAG_LENGTH = 32;
+
 inline bool isDigit(char c) { return c >= '0' && c <= '9'; }
+inline bool isLetterOrDigit(char c) { return isDigit(c) || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
 
 // The part of a version after its first '-', for a test build: "g1a2b3c4".
 inline bool isTestSuffix(const char *suffix) {
@@ -23,43 +25,28 @@ inline bool isTestSuffix(const char *suffix) {
     return true;
 }
 
-// The same for a release: "mateuino7".
-inline bool isReleaseSuffix(const char *suffix) {
-    static const char PREFIX[] = "mateuino";
-    const size_t prefixLength = strlen(PREFIX);
-    if (suffix == nullptr || strncmp(suffix, PREFIX, prefixLength) != 0)
-        return false;
-    const char *number = suffix + prefixLength;
-    if (*number < '1' || *number > '9')
-        return false;
-    while (isDigit(*number))
-        number++;
-    return *number == '\0';
-}
-
-// A whole tag. It becomes part of the download URL, so nothing but the two shapes above may pass: a slash or a further dot
-// could point the download at another repository.
+// Whether a tag may be installed by name. Like upstream, the module puts no rule on how a release is named ("v1.10.0",
+// "nightly", "v1.10.0-mateuino1" and any later word all pass); the only rule is that the tag is pasted into the download
+// URL as one path segment of the fork's own repository. So only letters, digits, '.', '_' and '-' pass, starting with a
+// letter or a digit: no slash, '?', '#', '%' or space can leave the segment, and "." or ".." cannot be one.
 inline bool isInstallableTag(const char *tag) {
-    if (tag == nullptr || tag[0] != 'v' || strlen(tag) > 32)
+    if (tag == nullptr || !isLetterOrDigit(tag[0]))
         return false;
-    const char *p = tag + 1;
-    for (int part = 0; part < 3; part++) {
-        if (!isDigit(*p))
+    size_t length = 0;
+    for (const char *p = tag; *p != '\0'; p++, length++) {
+        if (length >= MAX_TAG_LENGTH || !(isLetterOrDigit(*p) || *p == '.' || *p == '_' || *p == '-'))
             return false;
-        while (isDigit(*p))
-            p++;
-        if (*p != (part < 2 ? '.' : '-'))
-            return false;
-        p++;
     }
-    return isTestSuffix(p) || isReleaseSuffix(p);
+    return true;
 }
 
-// Whether the web UI's Update offers the latest release. A running test build is always offered it, as the way back.
-// Otherwise `newer`, upstream's version comparison, decides. latestSuffix is null when no check has found a release.
+// Whether the web UI's Update offers the latest release. A running test build is always offered it, as the way back,
+// unless the release found is itself shaped like a test build. Otherwise `newer`, upstream's version comparison, decides.
+// latestSuffix is the found version's part after its first '-', null for a plain "v1.11.0"; this is asked only after a
+// check found a version.
 inline bool offered(const char *runningSuffix, const char *latestSuffix, bool newer) {
     if (isTestSuffix(runningSuffix))
-        return isReleaseSuffix(latestSuffix);
+        return !isTestSuffix(latestSuffix);
     return newer;
 }
 
