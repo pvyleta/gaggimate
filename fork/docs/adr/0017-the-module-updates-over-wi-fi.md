@@ -1,6 +1,6 @@
 # 17. The module updates over Wi-Fi from the fork's releases
 
-- **Status:** Accepted; amended by [ADR 19](0019-no-nightly-agents-publish-and-install.md) and [ADR 39](0039-a-new-module-image-is-kept-only-once-healthy.md)
+- **Status:** Accepted; amended by [ADR 19](0019-no-nightly-agents-publish-and-install.md), [ADR 39](0039-a-new-module-image-is-kept-only-once-healthy.md) and [ADR 40](0040-releases-are-named-mateuino.md)
 - **Date:** 2026-12-08
 - **Decided by:** Owner
 - **Was:** D-17 in the ledger

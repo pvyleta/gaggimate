@@ -5,7 +5,7 @@
 
 // Fork (pvyleta/gaggimate), used with GM_OTA_INSTALL_TAG. The fork publishes two kinds of release (releasing.md 3.1):
 //   v<X>.<Y>.<Z>-g<7 hex digits>   a test build of one commit, published as a pre-release
-//   v<X>.<Y>.<Z>-gaggifree<N>      a release
+//   v<X>.<Y>.<Z>-mateuino<N>      a release
 // A commit hash says nothing about age, so a test build cannot be ordered against another version: the module installs it
 // only when it is asked for by name. Pure, no Arduino: test/fork/test_ota_install_tag.
 namespace gm_ota {
@@ -23,9 +23,9 @@ inline bool isTestSuffix(const char *suffix) {
     return true;
 }
 
-// The same for a release: "gaggifree7".
+// The same for a release: "mateuino7".
 inline bool isReleaseSuffix(const char *suffix) {
-    static const char PREFIX[] = "gaggifree";
+    static const char PREFIX[] = "mateuino";
     const size_t prefixLength = strlen(PREFIX);
     if (suffix == nullptr || strncmp(suffix, PREFIX, prefixLength) != 0)
         return false;

@@ -46,7 +46,7 @@ or flashes the fork; how the PC is set up is in [environment.md](environment.md)
   under the fork's release names. A new workflow from upstream arrives enabled with the merge that brings it.
 - **Fix:** never enable those three. After an upstream merge, check each new workflow, and disable one that publishes:
   `gh workflow disable <file> --repo pvyleta/gaggimate`, the command `release_fork.sh` prints. A pushed `v*` tag, a test
-  build's included, starts only upstream's read-only `check.yml` and `ota-testbench.yml` (L-177). Releasing is in
+  build's included, starts only upstream's read-only `check.yml` (L-177; `ota-testbench.yml` is disabled too since 2026-12-12). Releasing is in
   [releasing.md](../runbooks/releasing.md).
 
 ### 1.6 Other Windows pitfalls
@@ -313,7 +313,7 @@ more than its name says:
 - **Symptom:** with the machine unplugged at the wall and the BlackPill on ST-Link or USB power, Brew ends in
   `Heater runaway` in the controller's log and "Temperature error, restart..." on the module, about 30 s after the
   heater goes to full.
-- **Cause:** only builds with the heater-rise trip (`GM_HEATER_RISE_TRIP`) do this: `v1.10.0-gaggifree2` and the other
+- **Cause:** only builds with the heater-rise trip (`GM_HEATER_RISE_TRIP`) do this: the second release and the other
   builds from T-77 up to T-95 (L-198). Builds since T-95 leave the trip off, as the owner decided
   ([ADR 26](../adr/0026-the-heater-rise-check-is-off.md)); which build the machine runs is in the
   [docs' README](../README.md). Off mains the heater warms nothing, which is what the check looks for: the check works,

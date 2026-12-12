@@ -317,7 +317,7 @@ def machine_with(socket):
     return m
 
 
-OLD, NEW = "v1.10.0-gaggifree1", "v1.10.0-g1a2b3c4"
+OLD, NEW = "v1.10.0-mateuino1", "v1.10.0-g1a2b3c4"
 
 
 class FakeModule(gm.Machine):
@@ -337,7 +337,7 @@ class FakeModule(gm.Machine):
         self.restarts_seen = 0
         self.mode, self.install, self.install_by_tag, self.process = mode, install, install_by_tag, process
         self.display = self.controller = OLD
-        self.offered, self.latest = offered, "1.10.0-gaggifree2"
+        self.offered, self.latest = offered, "1.10.0-mateuino2"
         self.channel = "latest"
         self.pending = None
         self.asked_since_restart = None
@@ -401,7 +401,7 @@ class FakeModule(gm.Machine):
                 return [{"tp": "evt:ota-refused", **named, "rid": message["rid"], "reason": "not idle"}]
             self.pending = message.get("tag") or "v" + self.latest
             if self.install == "newer_than_offered":
-                self.pending = "v1.10.0-gaggifree3"
+                self.pending = "v1.10.0-mateuino3"
             if self.install == "other_refused":
                 # A second client asked for the same tag while this install runs.
                 return [{"tp": "evt:ota-refused", "tag": message.get("tag"), "rid": "someone-else", "reason": "busy"},
@@ -478,7 +478,7 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual(module.sent("req:ota-start"), [])
 
     def test_refuses_a_tag_that_is_not_the_forks(self):
-        for tag in ("v1.10.0", "latest", "v1.10.0-gaggifree1-3-g1a2b3c4", "v1.10.0-g1a2b3c4/x"):
+        for tag in ("v1.10.0", "latest", "v1.10.0-mateuino1-3-g1a2b3c4", "v1.10.0-g1a2b3c4/x"):
             module = FakeModule()
             with self.assertRaises(gm.GmError):
                 self.run_update(module, tag)
@@ -531,7 +531,7 @@ class UpdateTests(unittest.TestCase):
     def test_latest_reports_what_was_installed_not_what_was_first_offered(self):
         module = FakeModule(install_by_tag=False, offered=True, install="newer_than_offered")
         _status, report = self.run_update(module, "--latest")
-        self.assertEqual((report["installed"], report["controller"]), ("v1.10.0-gaggifree3", "v1.10.0-gaggifree3"))
+        self.assertEqual((report["installed"], report["controller"]), ("v1.10.0-mateuino3", "v1.10.0-mateuino3"))
 
     def test_reports_a_controller_that_did_not_take_the_build(self):
         module = FakeModule(install="controller_reverted")
@@ -613,7 +613,7 @@ class UpdateTests(unittest.TestCase):
         module = FakeModule(install_by_tag=False, offered=True)
         _status, report = self.run_update(module, "--latest")
         self.assertEqual(module.sent("req:ota-start"), [{"tp": "req:ota-start", "cp": "display"}])
-        self.assertEqual(report["installed"], "v1.10.0-gaggifree2")
+        self.assertEqual(report["installed"], "v1.10.0-mateuino2")
 
     def test_latest_with_nothing_offered(self):
         module = FakeModule(mode=1)
