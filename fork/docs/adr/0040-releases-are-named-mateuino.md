@@ -18,10 +18,9 @@ release tags to carry it: the project is "GaggiMate firmware for Gaggiuino hardw
 - The phone app is "MateUino", application id `eu.gaggimate.mobile.mateuino`, file `mateuino.apk`, signed with a key of
   its own (secrets `MATEUINO_KEYSTORE_BASE64`, `MATEUINO_KEYSTORE_PASSWORD`, `MATEUINO_KEY_ALIAS`, `MATEUINO_KEY_PASSWORD`).
 - The first four releases (`-gaggifree1` to `-gaggifree4`) were removed from GitHub on 2026-12-12, once `-mateuino1` ran on
-  the machine. The test builds stay. Documents that only recorded what happened (the lab
-  notebooks) keep the old names, since they are what was written then; every other document says "the first release",
-  "the fourth release" and so on, except where it names the build the machine runs or the latest published release,
-  until the old ones are removed.
+  the machine. The test builds (`v<X.Y.Z>-g<sha>` pre-releases) were not part of that removal and stay published.
+  Documents that only recorded what happened (the lab notebooks) keep the old names, since they are what was written then; every other document says "the first release",
+  "the fourth release" and so on, except where it names the build the machine runs or the latest published release.
 
 ## Consequences
 

@@ -63,7 +63,9 @@ The module's own update uses upstream's `latest` channel (`lib/OTA/src/GitHubOTA
    sees a test build.
 2. It offers that release when its version is above the version stamped in the running image (section 9.2). A module
    that runs a test build is always offered the latest release, as the way back (`gm_ota::offered()` in
-   `fork/lib/gm_update/src/OtaTag.h`).
+   `fork/lib/gm_update/src/OtaTag.h`). The exception is a test build from before ADR 40 (made when releases were named
+   `-gaggifree`): it is not offered a `-mateuino` release and refuses it by tag, so install a newer test build by tag
+   first, then the release.
 3. Update downloads `.../download/<tag>/<GM_OTA_DISPLAY_FIRMWARE>` over HTTPS into the other app partition and restarts.
 
 The module's check runs 5 s after Wi-Fi connects, every 30 minutes after that, and at once when a client sets the
@@ -335,7 +337,7 @@ as in section 7.2. It refuses when the module offers nothing within `--check-tim
 ### 7.4 Going back
 
 - To the latest release: `gm.py update v1.10.0-mateuino<N>`, or Update in the web UI, which a module running a test
-  build is always offered.
+  build is always offered (not a test build from before ADR 40: section 2.2).
 - To an older release or test build: `gm.py update <tag>`. The module's own Update never offers an older version.
 - The controller follows the module (section 2.4). When the BlackPill's other slot still holds the build the module now
   carries, the module switches back to it with no transfer.
@@ -484,7 +486,8 @@ running one, comparing what `from_string()` and `semver_compare()` (`semver_exte
 - **Test builds do not order among themselves.** `compare_prerelease()` in `semver.c` reads the hash as text, so a test
   build is above or below another test build by the accident of its hash. Hence install by tag. A release does order
   against them: its word starts with `m`, after the `g` of every hash, so a release is above every test build of its
-  base. The module still offers the latest release to a module that runs a test build (section 2.2). The first
+  base. The module still offers the latest release to a module that runs a test build (section 2.2), except a pre-ADR 40
+  one, which does not know the `mateuino` word. The first
   `-mateuino1` is above the retired `-gaggifree<N>` names too, so a module still on one of them is offered it.
 - An untagged build, `v0.0.0-g<sha>`, reads below every release. Two untagged builds order by the text of their hashes,
   not by age: a digit ranks below a letter, and digit runs compare as numbers.
