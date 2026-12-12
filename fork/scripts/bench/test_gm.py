@@ -412,6 +412,11 @@ class FakeModule(gm.Machine):
                     {"tp": "evt:ota-progress", "phase": 4, "progress": 0}]
         return []
 
+    def pump(self, seconds):
+        if self.pending:
+            raise gm.GmError("lost the WebSocket")  # the module restarts once the install is done
+        super().pump(seconds)
+
     def reset(self):
         # The restart: the new build comes up, brings the controller along, then applies the startup mode.
         self.raw_status, self.events = {}, []
@@ -491,6 +496,14 @@ class UpdateTests(unittest.TestCase):
         status, report = self.run_update(module, "nightly")
         self.assertEqual(module.sent("req:ota-start"), [{"tp": "req:ota-start", "cp": "display", "tag": "nightly"}])
         self.assertEqual((status, report["installed"]), (gm.EXIT_OK, "v1.10.0-12-g7654321"))
+
+    def test_a_tag_that_is_no_version_can_be_installed_over_itself(self):
+        module = FakeModule()
+        module.display = module.controller = module.stamps["nightly"]
+        status, report = self.run_update(module, "nightly")
+        self.assertEqual((status, report["installed"], report["controller"]), (gm.EXIT_OK, module.stamps["nightly"],
+                                                                            module.stamps["nightly"][:gm.CONTROLLER_VERSION_CHARS]))
+        self.assertEqual(module.mode, 0)
 
     def test_refuses_a_tag_that_would_leave_the_download_url(self):
         for tag in ("v1.10.0-g1a2b3c4/x", "..", "v1.10.0?x=1", "v1.10.0 ", "_v1.10.0", "v" + "1" * 32):

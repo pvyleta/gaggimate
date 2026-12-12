@@ -81,6 +81,6 @@ what they decided, and `git show ba6627a^:LEDGER.md` has their rows. Numbers fro
 | [37](0037-the-claude-review-approves-changes-to-itself.md) | The Claude review approves changes to itself | Accepted; amended by ADR 41 | 2026-12-11 | |
 | [38](0038-the-pc-runs-only-what-covers-the-change.md) | The PC runs only what covers the change; no local review | Accepted | 2026-12-11 | |
 | [39](0039-a-new-module-image-is-kept-only-once-healthy.md) | A new module image is kept only once it runs healthy | Accepted | 2026-12-11 | |
-| [40](0040-releases-are-named-mateuino.md) | Releases and the phone app are named MateUino | Accepted | 2026-12-11 | |
+| [40](0040-releases-are-named-mateuino.md) | Releases and the phone app are named MateUino | Accepted; amended by ADR 42 | 2026-12-11 | |
 | [41](0041-the-review-reads-its-rules-from-the-base.md) | The review reads its rules from the base | Accepted | 2026-12-12 | |
 | [42](0042-the-module-installs-any-url-safe-tag.md) | The module installs any release tag that is safe in the download URL | Accepted | 2026-12-12 | |
