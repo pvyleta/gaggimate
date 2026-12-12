@@ -825,5 +825,22 @@ class KitchenScaleCalibrationTests(SimTestCase):
             self.remove_profile(profile["id"])
 
 
+@fork_only
+class ScaledTempOffsetTests(SimTestCase):
+    """GM_SCALED_TEMP_OFFSET: the Temperature Offset fades with temperature (fork/display/ScaledTempOffset.h). The heater's
+    setpoint and the shown temperature must be inverses, or the shown temperature settles off the target."""
+
+    def test_with_an_offset_the_shown_temperature_settles_on_the_target(self):
+        before = self.get_json("/api/settings")["temperatureOffset"]
+        status, _h, body = self.m.http("POST", "/api/settings", form={"temperatureOffset": 10})
+        self.assertEqual(status, 200, body[:200])
+        try:
+            target = self.heat_for_brew()
+            self.wait([f"temp>={target - 0.5}", f"temp<={target + 0.5}"], HEAT_TIMEOUT_S,
+                      "the shown temperature settles on the brew target")
+        finally:
+            self.m.http("POST", "/api/settings", form={"temperatureOffset": before})
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -118,6 +118,7 @@ SD card in 1-bit SD_MMC mode on GPIO10 to GPIO13) and adds the fork's features b
 | `GM_CONTROLLER_SLOTS` | Carries the two controller slot builds and brings the BlackPill to them over J1 at each start ([firmware-update.md](firmware-update.md)) |
 | `GM_REMOTE_LOG` | Receives the controller's log over J1 and serves it on Wi-Fi ([remote-log.md](remote-log.md)) |
 | `GM_SWITCH_RESYNC` | A latching brew or steam switch that is already on when the link comes up acts only after it has been off and on again |
+| `GM_SCALED_TEMP_OFFSET` | The Temperature Offset fades from 0 at 25 °C to its full value at 95 °C, and stays full above it (steam); upstream applies it whole at every temperature |
 | `GM_MODULE_ROLLBACK` | A new module image runs on trial and is kept only once it is on its network with its web server up; otherwise the previous image comes back ([ADR 39](../adr/0039-a-new-module-image-is-kept-only-once-healthy.md)) |
 
 The module's own log goes to its USB-C port.

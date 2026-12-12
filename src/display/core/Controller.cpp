@@ -18,6 +18,9 @@
 #ifdef GM_MODULE_ROLLBACK
 #include <ModuleRollback.h>
 #endif
+#ifdef GM_SCALED_TEMP_OFFSET
+#include <ScaledTempOffset.h>
+#endif
 #include <display/core/process/BrewProcess.h>
 #include <display/core/process/GrindProcess.h>
 #include <display/core/process/PumpProcess.h>
@@ -1120,7 +1123,11 @@ void Controller::updateControl() {
 
     float targetTemp = getTargetTemp();
     if (targetTemp > .0f) {
+#ifdef GM_SCALED_TEMP_OFFSET
+        targetTemp = ScaledTempOffset::toBoiler(targetTemp, static_cast<float>(settings.getTemperatureOffset()));
+#else
         targetTemp = targetTemp + static_cast<float>(settings.getTemperatureOffset());
+#endif
     }
 
     bool altRelayActive = false;
@@ -1473,7 +1480,11 @@ void Controller::setMode(int newMode) {
 }
 
 void Controller::onTempRead(float temperature) {
+#ifdef GM_SCALED_TEMP_OFFSET
+    float temp = ScaledTempOffset::toShown(temperature, static_cast<float>(settings.getTemperatureOffset()));
+#else
     float temp = temperature - static_cast<float>(settings.getTemperatureOffset());
+#endif
     Event event = pluginManager->trigger("boiler:currentTemperature:change", "value", temp);
     currentTemp = event.getFloat("value");
 }
