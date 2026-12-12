@@ -148,21 +148,23 @@ not prove the task is making progress; a new unbounded wait inside a control tas
 
 Paths: `lib/GaggiMateController/src/GaggiMateController.{cpp,h}`, `src/controller/main.cpp`, `fork/stm32/app/main.cpp`,
 `fork/stm32/app/gm_controller_hooks.cpp`, `fork/lib/gm_hooks/src/GmControllerHooks.h`,
-`fork/stm32/lib/runtime/src/LatchHold.h`
+`fork/stm32/lib/runtime/src/LatchHold.h`, `fork/stm32/lib/runtime/src/gm_slots_confirm_logic.h`
 
 This holds the stop on a lost link (no ping for 20 s), the thermal-runaway shutdown, the slot confirm and the idle gate
 before a firmware update. Blocking: a longer or removable ping timeout; a message that counts as a ping without proving
-the display is alive; an output left on after either shutdown; an update that can start while the heater, pump or
-valve is in use; a trial image confirmed earlier or on weaker conditions.
+the display is alive; an output left on after either shutdown; the latch hold no longer covering error 4, 64 or 66 or
+one of the outputs it checks, or built only under a flag; an update that can start while the heater, pump or valve is in
+use; a trial image confirmed earlier or on weaker conditions.
 
 ### Controller build flags
 
 Paths: `fork/platformio.ini`
 
 The fork's envs set the flags that put safety code into the controller and keep test code out of it. Blocking:
-`-DGM_HEATER_RISE_GUARD` removed (it carries the latch hold) or `-DGM_HEATER_RISE_TRIP` set, without the owner's
-decision recorded as an ADR (ADR 26); `-Wl,--wrap=SystemInit` dropped from a controller env (the outputs off within
-microseconds of a reset); `LED_BUILTIN` back on PC13, the valve's SSR; `-DGM_STM32_TEST_FAULT` or
+`-DGM_HEATER_RISE_GUARD` removed (it now builds only the shelved heater-rise check's off-state notice; the latch hold
+is built without it) or `-DGM_HEATER_RISE_TRIP` set, without the owner's decision recorded as an ADR (ADR 26);
+`-Wl,--wrap=SystemInit` dropped from a controller env (the outputs off within microseconds of a reset); `LED_BUILTIN`
+back on PC13, the valve's SSR; `-DGM_STM32_TEST_FAULT` or
 `fork/stm32/test_fault/` in an env other than the faulttest ones; a slot env's flash offset or size that no longer
 matches the slot layout (`gm_slots_logic.h`, `gm_slot_header.py`).
 

@@ -82,7 +82,7 @@ first cannot be told: the cutout is a second stop, not one that opens early and 
     250 ms, switches heater, pump and valve off, latches until a restart and sends error 4; the module goes to Standby
     and shows "Temperature error, restart..." (upstream, `Max31855Thermocouple.cpp`, `thermalRunawayShutdown()`).
   - The latch hold: every loop pass (about 250 ms) stops again any output that a racing command switched back on while a
-    stop is latched (`GmControllerHooks::holdLatch()`, the fork's, `GM_HEATER_RISE_GUARD`).
+    stop is latched (`GmControllerHooks::holdLatch()`, the fork's, in every STM32 build).
   - The task watchdog: a heater task silent for 2 s drives every output off and resets the chip (T-05).
   - The fail-safe on every fault, and the hardware watchdog for a hung processor (T-04, T-15, T-61).
   - Autotune stops above 125 C (`MAX_AUTOTUNE_TEMP`, upstream).
@@ -118,7 +118,7 @@ Was R-26 and R-T95-1.
   - The resettable cutout (180 to 185 C) and the thermal fuse (180 C), whichever opens first.
   - A reading that freezes at a fault, drops to 0 C or below, or fails half its reads trips the sensor-error count
     (H-01): that covers an open or unplugged thermocouple, not a short or a loose one.
-- **Established.** DERIVED (faults-and-watchdog.md section 7). The shelved check: host-tested (32 cases,
+- **Established.** DERIVED (faults-and-watchdog.md section 7). The shelved check: host-tested (30 cases,
   `test_heater_rise_guard`), sim-tested (`heater_rise.robot`, its trip test skipped while the check is off).
 - **Open.** Accepted by the owner (ADR 26). To revive: T-77 (#169) and the tuning in T-93 (#184), which needs a cold
   heat-up recorded on the machine. A narrower check that needs no tuning would catch only the short near the board: a
