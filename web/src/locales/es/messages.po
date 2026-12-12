@@ -2112,10 +2112,6 @@ msgstr "Llena el depósito, abre la válvula de vapor y pon una jarra de al meno
 msgid "Fill the water tank and close the steam knob."
 msgstr "Llena el depósito de agua y cierra la llave de vapor."
 
-#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "Fill the water tank before each pressure. Up to 10 g of water a second comes out at 1 bar, so use a jug that holds at least 1 litre. The heater stays off during the runs, and the machine goes to Standby after each run."
-msgstr "Llena el depósito antes de cada presión. A 1 bar salen hasta 10 g de agua por segundo, así que usa una jarra de al menos 1 litro. La resistencia permanece apagada durante las pruebas y la máquina pasa a reposo después de cada prueba."
-
 #: src/pages/ShotAnalyzer/components/library/LibrarySection.jsx
 msgid "Filter library source"
 msgstr "Filtrar origen de la biblioteca"
@@ -2224,8 +2220,8 @@ msgid "For 120 V machines, heater coordination should generally remain enabled. 
 msgstr "En máquinas de 120 V, la coordinación de resistencias debería permanecer activada por lo general. Hacer funcionar a la vez las resistencias de extracción y de vapor puede sobrecargar el circuito, fundir un fusible o hacer saltar un interruptor automático, y crear riesgo de incendio. Desactívala solo si la máquina y el circuito de alimentación están preparados para alimentar ambas resistencias a la vez."
 
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "For a kitchen scale. For each pressure, a set-up run lets you turn the steam valve until the pressure holds; then the pump holds it for {SHORT_S} s and for {LONG_S} s, and you weigh the water from each run. The hold is timed from when the pressure is reached, and the difference between the two runs gives the flow."
-msgstr "Para una báscula de cocina. Para cada presión, una prueba de ajuste te permite girar la llave de vapor hasta que la presión se mantenga; luego la bomba la mantiene {SHORT_S} s y {LONG_S} s, y pesas el agua de cada prueba. El tiempo se cuenta desde que se alcanza la presión, y la diferencia entre las dos pruebas da el flujo."
+msgid "For each pressure, set the steam valve once, then weigh the water from a {SHORT_S} s run and a {LONG_S} s run."
+msgstr "Para cada presión, ajusta una vez la válvula de vapor y luego pesa el agua de una tanda de {SHORT_S} s y otra de {LONG_S} s."
 
 #: src/pages/SetupWizard/index.jsx
 msgid "For further information on how to use and configure GaggiMate please consult our documentation and guides!"
@@ -6940,6 +6936,10 @@ msgstr "Rendimiento:"
 #: src/pages/SetupWizard/index.jsx
 msgid "You can run this wizard again any time from Settings → System."
 msgstr "Puedes volver a ejecutar este asistente en cualquier momento desde Ajustes → Sistema."
+
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "You need about 1 litre of water in the tank. Up to about 200 ml comes out in one run."
+msgstr "Necesitas aproximadamente 1 litro de agua en el depósito. En una tanda salen hasta unos 200 ml."
 
 #: src/utils/machineProfiles.js
 msgid "Your {currentBoard} board is not compatible with the {profileName} dual boiler machine. You will need a GaggiMate Max board."

@@ -59,18 +59,14 @@ function Intro({ currentCoeffs, connected, onBegin }) {
     <>
       <p className='text-base-content/70 text-sm'>
         <Trans>
-          For a kitchen scale. For each pressure, a set-up run lets you turn the steam valve until
-          the pressure holds; then the pump holds it for {SHORT_S} s and for {LONG_S} s, and you
-          weigh the water from each run. The hold is timed from when the pressure is reached, and
-          the difference between the two runs gives the flow.
+          For each pressure, set the steam valve once, then weigh the water from a {SHORT_S} s run
+          and a {LONG_S} s run.
         </Trans>
       </p>
       <div role='alert' className='alert alert-warning text-sm'>
         <span>
           <Trans>
-            Fill the water tank before each pressure. Up to 10 g of water a second comes out at 1
-            bar, so use a jug that holds at least 1 litre. The heater stays off during the runs, and
-            the machine goes to Standby after each run.
+            You need about 1 litre of water in the tank. Up to about 200 ml comes out in one run.
           </Trans>
         </span>
       </div>

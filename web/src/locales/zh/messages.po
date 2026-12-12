@@ -2112,10 +2112,6 @@ msgstr "加满水箱，打开蒸汽阀，在蒸汽棒下放一个至少 1 升的
 msgid "Fill the water tank and close the steam knob."
 msgstr "请加满水箱并关闭蒸汽旋钮。"
 
-#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "Fill the water tank before each pressure. Up to 10 g of water a second comes out at 1 bar, so use a jug that holds at least 1 litre. The heater stays off during the runs, and the machine goes to Standby after each run."
-msgstr "每个压力开始前加满水箱。1 bar 时每秒最多出水 10 g，所以请使用至少 1 升的量杯。测试期间加热器保持关闭，每次测试后咖啡机会进入待机。"
-
 #: src/pages/ShotAnalyzer/components/library/LibrarySection.jsx
 msgid "Filter library source"
 msgstr "筛选库来源"
@@ -2224,8 +2220,8 @@ msgid "For 120 V machines, heater coordination should generally remain enabled. 
 msgstr "对于 120 V 咖啡机，通常应保持启用加热协调。同时运行冲煮和蒸汽加热器可能会使电路过载、烧断保险丝或使断路器跳闸，并引发火灾隐患。仅当咖啡机和供电电路的额定值足以同时为两个加热器供电时，才可禁用此功能。"
 
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "For a kitchen scale. For each pressure, a set-up run lets you turn the steam valve until the pressure holds; then the pump holds it for {SHORT_S} s and for {LONG_S} s, and you weigh the water from each run. The hold is timed from when the pressure is reached, and the difference between the two runs gives the flow."
-msgstr "适用于厨房秤。对每个压力，先进行一次调节运行，转动蒸汽阀直到压力稳定；然后水泵分别保持该压力 {SHORT_S} 秒和 {LONG_S} 秒，你称量每次出的水。保持时间从达到压力时开始计算，两次的差值得出流量。"
+msgid "For each pressure, set the steam valve once, then weigh the water from a {SHORT_S} s run and a {LONG_S} s run."
+msgstr "每个压力先调一次蒸汽阀，然后称量 {SHORT_S} 秒和 {LONG_S} 秒两次运行的出水。"
 
 #: src/pages/SetupWizard/index.jsx
 msgid "For further information on how to use and configure GaggiMate please consult our documentation and guides!"
@@ -6940,6 +6936,10 @@ msgstr "出液量："
 #: src/pages/SetupWizard/index.jsx
 msgid "You can run this wizard again any time from Settings → System."
 msgstr "你可以随时在“设置 → 系统”中再次运行此向导。"
+
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "You need about 1 litre of water in the tank. Up to about 200 ml comes out in one run."
+msgstr "水箱中需要约 1 升水。每次运行最多出水约 200 毫升。"
 
 #: src/utils/machineProfiles.js
 msgid "Your {currentBoard} board is not compatible with the {profileName} dual boiler machine. You will need a GaggiMate Max board."

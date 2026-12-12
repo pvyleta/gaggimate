@@ -2112,10 +2112,6 @@ msgstr "タンクを満たし、スチームバルブを開け、スチームワ
 msgid "Fill the water tank and close the steam knob."
 msgstr "水タンクに水を入れ、スチームノブを閉じてください。"
 
-#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "Fill the water tank before each pressure. Up to 10 g of water a second comes out at 1 bar, so use a jug that holds at least 1 litre. The heater stays off during the runs, and the machine goes to Standby after each run."
-msgstr "各圧力の前に給水タンクを満たしてください。1 bar では毎秒最大 10 g の水が出るため、1 リットル以上入るジャグを使ってください。計測中ヒーターはオフのままで、各計測の後にマシンはスタンバイになります。"
-
 #: src/pages/ShotAnalyzer/components/library/LibrarySection.jsx
 msgid "Filter library source"
 msgstr "ライブラリのソースで絞り込む"
@@ -2224,8 +2220,8 @@ msgid "For 120 V machines, heater coordination should generally remain enabled. 
 msgstr "120 V のマシンでは、通常ヒーター協調を有効のままにしてください。抽出ヒーターとスチームヒーターを同時に動作させると回路が過負荷になり、ヒューズが切れたりブレーカーが落ちたりして、火災の危険があります。マシンと電源回路が両方のヒーターを同時に動作させる定格を満たしている場合にのみ無効にしてください。"
 
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "For a kitchen scale. For each pressure, a set-up run lets you turn the steam valve until the pressure holds; then the pump holds it for {SHORT_S} s and for {LONG_S} s, and you weigh the water from each run. The hold is timed from when the pressure is reached, and the difference between the two runs gives the flow."
-msgstr "キッチンスケール用です。各圧力で、まず調整運転で圧力が安定するまでスチームバルブを回します。次にポンプがその圧力を {SHORT_S} 秒と {LONG_S} 秒保持し、それぞれの水の重さを量ります。保持時間は圧力に達した時点から数え、2 回の差から流量を求めます。"
+msgid "For each pressure, set the steam valve once, then weigh the water from a {SHORT_S} s run and a {LONG_S} s run."
+msgstr "各圧力でスチームバルブを一度調整し、{SHORT_S} 秒と {LONG_S} 秒の実行で出た水の重さを量ります。"
 
 #: src/pages/SetupWizard/index.jsx
 msgid "For further information on how to use and configure GaggiMate please consult our documentation and guides!"
@@ -6940,6 +6936,10 @@ msgstr "抽出量:"
 #: src/pages/SetupWizard/index.jsx
 msgid "You can run this wizard again any time from Settings → System."
 msgstr "このウィザードは 設定 → システム からいつでも再実行できます。"
+
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "You need about 1 litre of water in the tank. Up to about 200 ml comes out in one run."
+msgstr "タンクに約1リットルの水が必要です。1回の実行で最大約 200 ml 出ます。"
 
 #: src/utils/machineProfiles.js
 msgid "Your {currentBoard} board is not compatible with the {profileName} dual boiler machine. You will need a GaggiMate Max board."
