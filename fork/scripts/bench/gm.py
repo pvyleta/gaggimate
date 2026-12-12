@@ -1392,7 +1392,7 @@ def cmd_update(m, args):
         left = f"Left as it is: {hold.lost}." if hold.lost else "Left in Standby."
         raise GmError(f"{installed} no longer runs on both boards: {versions(settled)}. {left}")
     _restore_mode(m, previous, hold)
-    changed = installed != before.get("displayVersion")
+    changed = versions(settled) != versions(before)  # the controller alone can change too
     note = {} if changed else {"note": "same version as before: a reinstall and a rollback of a failed install look alike"}
     emit({"installed": installed, "changed": changed, **versions(settled), "mode": decode_status(m.raw_status).get("mode"),
           "mode_before": previous, **note})
