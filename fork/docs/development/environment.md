@@ -311,7 +311,7 @@ workflow that publishes releases is active on the fork.
 |---|---|---|---|
 | `CLAUDE_CODE_OAUTH_TOKEN` | 2026-12-08 | the Claude review and the Claude GitHub Action | `claude setup-token` (4.5) |
 | `SONAR_TOKEN` | 2026-12-08 | the `sonar` job | SonarQube Cloud (4.5) |
-| `MATEUINO_KEYSTORE_BASE64`, `MATEUINO_KEYSTORE_PASSWORD`, `MATEUINO_KEY_ALIAS`, `MATEUINO_KEY_PASSWORD` | not set yet (2026-12-11) | `fork-apk.yml`: the APK's signing key | `keytool`, releasing.md section 10.2 |
+| `MATEUINO_KEYSTORE_BASE64`, `MATEUINO_KEYSTORE_PASSWORD`, `MATEUINO_KEY_ALIAS`, `MATEUINO_KEY_PASSWORD` | 2026-12-12 | `fork-apk.yml`: the APK's signing key | `keytool` on the owner's PC, key and passwords in a folder outside the repo (back it up), releasing.md section 10.2 |
 
 **Labels and the project board.** Work is tracked in GitHub Issues with labels and one
 [project board](https://github.com/users/pvyleta/projects/1)
