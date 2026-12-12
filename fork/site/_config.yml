@@ -4,3 +4,6 @@ description: Install MateUino, GaggiMate firmware for Gaggiuino hardware, on a G
 theme: jekyll-theme-primer
 exclude:
   - README.md
+  - stlink/package.json
+  - stlink/test
+  - stlink/webstlink/README.md

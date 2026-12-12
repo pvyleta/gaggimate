@@ -30,7 +30,7 @@ gives one of these numbers copies it from here and links here; a change of a lim
 | 20 s link-loss stop | Pings from the module | `stopOutputs()` on every loop pass, error 5, the link dropped once; cleared by the next ping | No ping for 21 s (`PING_TIMEOUT_SECONDS` is 20, compared in whole seconds) | `GaggiMateController::loop()`, `handlePingTimeout()`; `PING_TIMEOUT_SECONDS` in `lib/GaggiMateController/src/GaggiMateController.h`, the comparison in `fork/lib/gm_hooks/src/GmLinkWatch.h` | 1.1 |
 | Pressure sensor error | Samples from the pressure ADC | After 100 ms without one, a pump with a pressure or flow target is held off; after 1 s of that, `stopOutputs()` and error 66, which clears after 1 s of samples | 100 ms, 1 s, 1 s | `gm_pressure_guard_logic.h`, `DimmedPump::holdForStalePressure()`, `GmControllerHooks::checkPressureReading()` | 1.1, [stm32-port.md](stm32-port.md) |
 | Zero-cross watchdog of the pump's gate | Mains zero-cross edges and the gate pin | Cuts the gate from the 1 ms tick and latches a fault; then `zeroCrossShutdown()`: `stopOutputs()`, error 64 until a restart | The gate is low 26 to 27 ms after the last edge | `gm_zero_cross*`, `GmControllerHooks::zeroCrossShutdown()` | 6 |
-| Latch hold | The outputs while error 4 or 64 stands | `stopOutputs()` again | Every loop pass, about 250 ms | `GmControllerHooks::holdLatch()` | 7.3 |
+| Latch hold | The outputs while error 4, 64 or 66 stands | `stopOutputs()` again | Every loop pass, about 250 ms; in every STM32 build | `GmControllerHooks::holdLatch()`, `LatchHold.h` | 7.3 |
 | Heater-rise check: **off** | Heater output and the boiler reading | Would end in `thermalRunawayShutdown()` | Heater at 90 % or more, no water drawn, reading between 0 and 95 C, not 3 C up within 30 s | `HeaterRiseGuard.h`, `GmControllerHooks::checkHeaterRise()`; needs `GM_HEATER_RISE_TRIP`, which no env sets ([ADR 26](../adr/0026-the-heater-rise-check-is-off.md)) | 7 |
 | Task watchdog | Marks of seven control tasks | The fail-safe stop (`task-stall`), then the hardware watchdog's reset | 1 or 2 s per task (`TIMEOUT_MS`); 15 s for start-up (`STARTUP_BUDGET_MS`) | `gm_task_watchdog*`; the budgets in `fork/stm32/lib/runtime/src/gm_task_watchdog_logic.h` | 3 |
 | Hardware watchdog (IWDG) | Reloads from the task watchdog's supervisor | Resets the chip | 2 s nominal (`kHardwareTimeoutUs`), 1.4 to 3.8 s | `fork/stm32/lib/runtime/src/gm_task_watchdog.cpp` | 3.3 |
@@ -84,10 +84,10 @@ loop pass calls `stopOutputs()`. The first one also sets `ERROR_CODE_TIMEOUT` an
 stands, which it keeps (a communication timeout must not turn a latched fault into a recoverable one). A real ping clears
 the timeout; a reconnect alone restarts the 20 s window but leaves the error. The check and both changes of the error are in
 `fork/lib/gm_hooks/src/GmLinkWatch.h` (#239): the time since the last ping is an unsigned difference, right across
-`millis()`'s wrap after 49.7 days, and the last ping is read before the clock, since a ping that the comms task records
-after the clock's reading would make that difference wrap to a huge age. The error changes from NONE to the timeout and
-back each in one compare-and-set, so that a fault the thermocouple task latches at the same moment is never overwritten or
-cleared (host-tested: `test/fork/test_link_watch`).
+`millis()`'s wrap after 49.7 days, and the last ping is read before the clock, since a ping that the link's dispatch
+task (`GmDispatch`) records after the clock's reading would make that difference wrap to a huge age. The error changes
+from NONE to the timeout and back each in one compare-and-set, so that a fault the thermocouple task latches at the same
+moment is never overwritten or cleared (host-tested: `test/fork/test_link_watch`).
 
 **Pressure sensor error** (T-72; the I2C bus recovery that comes with it is in [stm32-port.md](stm32-port.md)). A
 pressure reading with no new sample for 100 ms (`STALE_MS`) is stale: the controller reports 0 bar instead of the frozen
@@ -95,7 +95,7 @@ value, and `DimmedPump` holds a pump that has a pressure or flow target off, sin
 reading (a plain power command runs on). If the reading stays stale for 1 s (`FAULT_MS`) while the pump has such a target,
 `checkPressureReading()` on the loop task sets error 66 and calls `stopOutputs()`. After 1 s of samples without a gap
 (`CLEAR_MS`) it clears the error by itself and sends `ERROR_CODE_NONE`. It changes `errorState` only from none to 66 and
-back, in one critical section, so it never overwrites or clears a thermal fault. Rules in
+back, each in one compare-and-set, so it never overwrites or clears a thermal fault. Rules in
 `fork/stm32/lib/runtime/src/gm_pressure_guard_logic.h`.
 
 ### 1.2 What none of them sees
@@ -546,7 +546,7 @@ The fault is latched until the controller restarts, like the thermal fault:
 
 - The gate stays off: each edge zeroes PSM's level before PSM decides, and a tick that still finds the gate high cuts it.
 - `zeroCrossShutdown()` runs `stopOutputs()` (heater, pump, valve and SSR2 off), sets `errorState` to
-  `ERROR_CODE_ZERO_CROSS` (64) and sends it, and logs
+  `ERROR_CODE_ZERO_CROSS` (64) in one compare-and-set (`latch_hold::latchUnlessLatched()`) and sends it, and logs
   `Zero-cross lost with the pump on: heater, pump and valve off until a restart`. While it is set the controller ignores
   boiler, pump, valve and autotune commands and sends the code again whenever the link comes up. A thermal fault already
   latched stays the one reported (only `stopOutputs()` runs); a thermal fault that comes later replaces it, as it replaces
@@ -599,8 +599,9 @@ built to close it, in the way 3D-printer firmware does (Marlin's heating watch),
 
 The owner switched the check off and shelved it ([ADR 26](../adr/0026-the-heater-rise-check-is-off.md)).
 `GM_HEATER_RISE_TRIP` builds the check, and no env sets it. `GM_HEATER_RISE_GUARD` stays set in `controller-stm32-blackpill`
-and its slot builds and builds only the latch hold (section 7.3). A build with the trip but without the guard does not
-compile (`#error` in `fork/stm32/app/gm_controller_hooks.cpp`). Without the trip, the loop task logs once at start-up
+and its slot builds and builds only the off-state notice below; the latch hold (section 7.3) is in every STM32 build
+without it. A build with the trip but without the guard does not compile (`#error` in
+`fork/stm32/app/gm_controller_hooks.cpp`). Without the trip, the loop task logs once at start-up
 `Heater rise check is off in this build (T-95): a boiler reading that does not rise stops nothing`, so that nobody reads a
 quiet log as a boiler that was watched, and `fork/sim-stm32/tests/heater_rise.robot` pins that on the real image. What
 this gives up: [R-T95-1](../safety/hazard-log.md#h-02-the-boiler-overheats-while-its-reading-looks-normal). To turn it on: add `-DGM_HEATER_RISE_TRIP` to the env, take
@@ -612,17 +613,26 @@ describe the check as built.
 
 The boiler, pump, relay and autotune handlers run on the link's dispatch task (`GmDispatch`), at the same priority as
 the loop and sensor tasks, with time slicing. One that has passed its `errorState` check can be switched out before it
-applies its command. If a trip latches the error in that gap (the over-temperature on the thermocouple task, the
-zero-cross fault, or the heater-rise check on the loop task), the command lands after the stop and turns the heater,
-pump or valve back on. `thermalRunawayShutdown()` returns at once while the error is latched, and every later command is
-refused, so nothing would undo it (DERIVED from the code; upstream has the same window for its own trips).
+applies its command. If a stop sets the error in that gap (the over-temperature on the thermocouple task; the zero-cross
+fault, the pressure sensor error or the heater-rise check on the loop task), the command lands after the stop and turns
+the heater, pump or valve back on. `thermalRunawayShutdown()` returns at once while the error is latched, and every
+later command is refused, so nothing would undo it (DERIVED from the code; upstream has the same window for its own
+trips). The pressure sensor error has the same window: a pump power command lands after its stop, `DimmedPump` does not
+hold a power command for a stale reading, and the module's own Standby command is refused while the error stands.
 
-So `GmControllerHooks::loopPass()`, on the loop task after each `loop()`, calls `holdLatch()`: on every loop pass while
-`errorState` is `ERROR_CODE_RUNAWAY` or `ERROR_CODE_ZERO_CROSS`, a setpoint above 0 or an autotune on either boiler, pump
-power above 0, or an open brew, refill or hot-water valve is stopped again with `stopOutputs()`, with the log line
-`Output back on while a latched error stands: stopping heater, pump and valve again`. No command gets past the error check
-once the error is set, so this closes the window within one loop pass, about 250 ms. The pure part is
-`latch_hold::outputsBackOnWhileLatched()` in `LatchHold.h`.
+So `GmControllerHooks::loopPass()`, on the loop task after each `loop()`, first calls `holdLatch()`, in every STM32
+build: on every loop pass while `errorState` is `ERROR_CODE_RUNAWAY` (4), `ERROR_CODE_ZERO_CROSS` (64) or
+`ERROR_CODE_PRESSURE_SENSOR` (66), a setpoint above 0 or an autotune on either boiler, pump power above 0, a pressure
+or flow target of the pump (which `DimmedPump` holds at power 0 while the reading is stale, and would run on once
+samples come again), or an open brew, refill or hot-water valve is stopped again with `stopOutputs()`, with the log line `Output back on while error
+<code> refuses commands: stopping heater, pump and valve again`. No command gets past the error check once the error is
+set, so this closes the window within one loop pass, about 250 ms. Stopping again while 66 stands does not keep it from
+clearing: it clears on pressure samples alone (`gm_pressure_guard_logic.h`), and only on the loop task, so it cannot
+clear between the hold's read and its stop. `ERROR_CODE_TIMEOUT` (5) is not held: while the link stays lost, `loop()`
+calls `handlePingTimeout()`, which stops the outputs on every pass itself, and the module's next message clears the
+error before its command is applied. The pure parts are in `LatchHold.h`: which errors (`isHeld()`), which outputs count
+(`outputsOf()`) and the decision (`outputsBackOnWhileLatched()`), host-tested in `test/fork/test_latch_hold`; no sim
+test stages the race (`fork/sim-stm32/README.md`).
 
 The alternatives were weaker or touched upstream's code. Letting each later trip stop the outputs again would close the
 window only at the next trip (30 s for the heater-rise check) and needs lines inside the stock `thermalRunawayShutdown()`.
@@ -812,7 +822,8 @@ is logged, but the counters and maxima keep accumulating, so the first record af
 | `test_thermocouple_cutoff` | Upstream's unchanged `Max31855Thermocouple::loop()` against a scripted chip: the over-temperature and read-error cut-off trips at its limits and holds (L-T83-1) |
 | `test_pressure_guard`, `test_i2c_recovery` | The stale-pressure rules and the I2C bus recovery |
 | `test_zero_cross` | 20 cases: the rules with a model of PSM's interrupt (debounce, divider, level accumulator). Ten minutes of full power at 50 Hz and every power at 50 and 60 Hz never trip; one missing edge never trips; edges that stop with the gate high are cut at 26 ms; an off command with no edge after it is cut; part power, an idle detector, a boot without mains, a stray edge, mains after boot, edges that resume after a fault, and the clock's wrap |
-| `test_heater_rise_guard` | 32 cases. Two check the latch (`outputsBackOnWhileLatched()`, and the race replayed step by step). Fifteen drive the decision directly (the trip at exactly 30 s, 3 C in time, 2.9 C not, the rise from the lowest reading, a falling reading, each condition that holds it off, a sensor in error and NaN, the counter wrapping, a fresh start after a trip). Fifteen run it against the two boiler models with the owner's PID gains, the 0.25 C steps and the controller's filter: the first heat-up from 20 C and from 5 C, a 60 s flush, a 2-minute shot, shots back to back, hot water, three minutes of steaming, steam from cold, an autotune from cold and from hot, setpoint steps up and down, Standby and back; none trips, and no window runs past 16 s (measured model) or 21 s (slow model). A sensor stuck at 30 C trips 30 s after the start, one that comes off at brew temperature 36 s after, and Brew without mains 30 s after |
+| `test_latch_hold` | 19 cases: errors 4, 64 and 66 are held and 0 and 5 are not; each output alone counts (either boiler's setpoint and autotune, pump power, a pump target at power 0, valve, refill, aux); the decision; the race replayed step by step for each held error; the zero-cross fault replaces 0, 5 and 66, never a latched fault, also when another task changes the error between the load and the compare-and-set |
+| `test_heater_rise_guard` | 30 cases. Fifteen drive the decision directly (the trip at exactly 30 s, 3 C in time, 2.9 C not, the rise from the lowest reading, a falling reading, each condition that holds it off, a sensor in error and NaN, the counter wrapping, a fresh start after a trip). Fifteen run it against the two boiler models with the owner's PID gains, the 0.25 C steps and the controller's filter: the first heat-up from 20 C and from 5 C, a 60 s flush, a 2-minute shot, shots back to back, hot water, three minutes of steaming, steam from cold, an autotune from cold and from hot, setpoint steps up and down, Standby and back; none trips, and no window runs past 16 s (measured model) or 21 s (slow model). A sensor stuck at 30 C trips 30 s after the start, one that comes off at brew temperature 36 s after, and Brew without mains 30 s after |
 
 ### 9.2 The BlackPill sim
 
@@ -925,8 +936,10 @@ seen for kinds 9 and 10, the heater output driven low at the stop (section 9.4).
   section 9.3 and the watchdog's reset; 9 and 10 stopped a stalled brew-switch and heater task as `task-stall`, with the
   heater output on and then low while still driven.
 - **Built, host-tested and sim-tested only**: the zero-cross watchdog's trip (T-71,
-  [#163](https://github.com/pvyleta/gaggimate/issues/163)), the heater-rise check and the latch hold (T-77,
+  [#163](https://github.com/pvyleta/gaggimate/issues/163)), the heater-rise check (T-77,
   [#169](https://github.com/pvyleta/gaggimate/issues/169)), the pressure sensor error (T-72,
   [#164](https://github.com/pvyleta/gaggimate/issues/164)), and the stop of a stalled pump task with its gate on (test
   fault 11, [#175](https://github.com/pvyleta/gaggimate/issues/175)), which needs zero-crosses. Safety paths are tested on the machine only with the set-up of
   [mains-test-rules.md](../safety/mains-test-rules.md).
+- **Built and host-tested only**: the latch hold ([#312](https://github.com/pvyleta/gaggimate/issues/312),
+  `test_latch_hold`). No sim test reaches the race it closes (`fork/sim-stm32/README.md`, "Not reached in the sim").

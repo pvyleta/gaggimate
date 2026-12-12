@@ -669,7 +669,9 @@ LOG_RULES = [
     (FAIL, "task watchdog stop (#174)", r"task-stall"),
     (FAIL, "zero-cross trip (#163)", r"\[ZeroCross\]|Zero-cross lost"),
     (FAIL, "stale pressure stop, error 66 (#164)", r"No pressure reading for \d+ ms"),
-    (FAIL, "output came back on under a latched error", r"Output back on while a latched error"),
+    # The line names the error since #312; a log from an older build says "a latched error".
+    (FAIL, "output came back on under an error that refuses commands",
+     r"Output back on while (a latched error|error \d+ refuses commands)"),
     (WARN, "watchdog reset", r"reset=\S*iwdg"),
     (WARN, "ADC bus recovered (#164)", r"ADC I2C: .*bus recovered|ADC answers again"),
     (WARN, "pressure samples came back after a gap (#164)", r"Pressure samples again"),

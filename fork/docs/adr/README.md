@@ -67,7 +67,7 @@ what they decided, and `git show ba6627a^:LEDGER.md` has their rows. Numbers fro
 | [23](0023-what-an-agent-may-install-without.md) | What an agent may install without asking | Accepted; amended by the install script (#208) | 2026-12-09 | D-T80-1 |
 | [24](0024-the-standby-timeout-caps-a-steam.md) | The standby timeout caps a steam rocker left on | Accepted | 2026-12-09 | D-T82-1 |
 | [25](0025-ci-runs-the-blackpill-sim-robot.md) | CI runs the BlackPill sim's Robot tests | Accepted | 2026-12-09 | D-T87-1 |
-| [26](0026-the-heater-rise-check-is-off.md) | The heater-rise check is off and shelved | Accepted | 2026-12-09 | D-T95-1 |
+| [26](0026-the-heater-rise-check-is-off.md) | The heater-rise check is off and shelved | Accepted; amended by #312 (the latch hold) | 2026-12-09 | D-T95-1 |
 | [27](0027-work-is-tracked-in-github-issues.md) | Work is tracked in GitHub Issues | Accepted | 2026-12-09 | |
 | [28](0028-the-fork-own-files-live-under-fork.md) | The fork's own files live under fork/ | Accepted; amended by ADR 35 | 2026-12-09 | |
 | [29](0029-docs-with-standard-names.md) | Docs with standard names; the ledger split up | Accepted | 2026-12-10 | |
@@ -81,3 +81,4 @@ what they decided, and `git show ba6627a^:LEDGER.md` has their rows. Numbers fro
 | [37](0037-the-claude-review-approves-changes-to-itself.md) | The Claude review approves changes to itself | Accepted | 2026-12-11 | |
 | [38](0038-the-pc-runs-only-what-covers-the-change.md) | The PC runs only what covers the change; no local review | Accepted | 2026-12-11 | |
 | [39](0039-a-new-module-image-is-kept-only-once-healthy.md) | A new module image is kept only once it runs healthy | Accepted | 2026-12-11 | |
+| [40](0040-releases-are-named-mateuino.md) | Releases and the phone app are named MateUino | Accepted | 2026-12-11 | |

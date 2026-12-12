@@ -1,9 +1,9 @@
 # The fork's phone app (#325): upstream's web/ app wrapped with Capacitor, built as the `fork` Android build type
-# (application id eu.gaggimate.mobile.gaggifree, name "GaggiMate Gaggifree") and signed with the fork's own key.
+# (application id eu.gaggimate.mobile.mateuino, name "MateUino") and signed with the fork's own key.
 # Runbook: fork/docs/runbooks/releasing.md section 10.
 #
 #   - A release published by release_fork.sh (not a test build, which is a pre-release) builds the APK from the release's
-#     tag and attaches it to that release as gaggimate-gaggifree.apk.
+#     tag and attaches it to that release as mateuino.apk.
 #   - By hand (Actions > Fork APK > Run workflow) it does the same for any existing tag, test builds included.
 #   - A pull request that touches the app only checks that it still builds; it is not signed and publishes nothing.
 name: Fork APK
@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'The release or test build to build the APK from and attach it to, for example v1.10.0-gaggifree5'
+        description: 'The release or test build to build the APK from and attach it to, for example v1.10.0-mateuino5'
         required: true
         type: string
   pull_request:
@@ -68,13 +68,13 @@ jobs:
       - name: Work out the app's version
         id: version
         run: |
-          # versionName is the upstream version plus the fork's build number (1.10.0.5 for v1.10.0-gaggifree5): the app's
+          # versionName is the upstream version plus the fork's build number (1.10.0.5 for v1.10.0-mateuino5): the app's
           # update compares it as numbers (web/src/app/updates.js), so it has no letters. versionCode must rise with
           # each release; a test build's APK gets the top code of its upstream version, so after installing one the
           # next release of that version needs the app uninstalled first (releasing.md section 10.1).
           if [[ -z "$TAG" ]]; then
             name=0.0.0.0 code=1
-          elif [[ "$TAG" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)-gaggifree([0-9]+)$ ]]; then
+          elif [[ "$TAG" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)-mateuino([0-9]+)$ ]]; then
             if (( BASH_REMATCH[3] > 99 || BASH_REMATCH[4] > 99 )); then
               echo "::error::versionCode has two digits each for the patch number and the build number; $TAG needs wider fields"
               exit 1
@@ -87,7 +87,7 @@ jobs:
             name="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}.0"
             code=$(( BASH_REMATCH[1] * 1000000 + BASH_REMATCH[2] * 10000 + BASH_REMATCH[3] * 100 + 99 ))
           else
-            echo "::error::$TAG is neither v<X>.<Y>.<Z>-gaggifree<N> nor a test build's v<X>.<Y>.<Z>-g<sha7>"
+            echo "::error::$TAG is neither v<X>.<Y>.<Z>-mateuino<N> nor a test build's v<X>.<Y>.<Z>-g<sha7>"
             exit 1
           fi
           echo "name=$name" >> "$GITHUB_OUTPUT"
@@ -97,17 +97,17 @@ jobs:
       - name: Fetch the signing key
         id: key
         env:
-          KEYSTORE_BASE64: ${{ github.event_name != 'pull_request' && secrets.GAGGIFREE_KEYSTORE_BASE64 || '' }}
+          KEYSTORE_BASE64: ${{ github.event_name != 'pull_request' && secrets.MATEUINO_KEYSTORE_BASE64 || '' }}
         run: |
           if [[ -n "$KEYSTORE_BASE64" ]]; then
-            base64 -d <<<"$KEYSTORE_BASE64" > "$RUNNER_TEMP/gaggifree.jks"
-            echo "GAGGIMATE_UPLOAD_STORE_FILE=$RUNNER_TEMP/gaggifree.jks" >> "$GITHUB_ENV"
+            base64 -d <<<"$KEYSTORE_BASE64" > "$RUNNER_TEMP/mateuino.jks"
+            echo "GAGGIMATE_UPLOAD_STORE_FILE=$RUNNER_TEMP/mateuino.jks" >> "$GITHUB_ENV"
             echo "signed=true" >> "$GITHUB_OUTPUT"
           elif [[ "${{ github.event_name }}" == pull_request ]]; then
             echo "A pull request is built unsigned."
             echo "signed=false" >> "$GITHUB_OUTPUT"
           else
-            echo "::error::The signing key is not set up: add the repository secrets GAGGIFREE_KEYSTORE_BASE64, GAGGIFREE_KEYSTORE_PASSWORD, GAGGIFREE_KEY_ALIAS and GAGGIFREE_KEY_PASSWORD (releasing.md section 10.2), then run this workflow again for $TAG."
+            echo "::error::The signing key is not set up: add the repository secrets MATEUINO_KEYSTORE_BASE64, MATEUINO_KEYSTORE_PASSWORD, MATEUINO_KEY_ALIAS and MATEUINO_KEY_PASSWORD (releasing.md section 10.2), then run this workflow again for $TAG."
             exit 1
           fi
 
@@ -125,9 +125,9 @@ jobs:
       - name: Build the APK
         working-directory: web/android
         env:
-          GAGGIMATE_UPLOAD_STORE_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.GAGGIFREE_KEYSTORE_PASSWORD || '' }}
-          GAGGIMATE_UPLOAD_KEY_ALIAS: ${{ github.event_name != 'pull_request' && secrets.GAGGIFREE_KEY_ALIAS || '' }}
-          GAGGIMATE_UPLOAD_KEY_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.GAGGIFREE_KEY_PASSWORD || '' }}
+          GAGGIMATE_UPLOAD_STORE_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.MATEUINO_KEYSTORE_PASSWORD || '' }}
+          GAGGIMATE_UPLOAD_KEY_ALIAS: ${{ github.event_name != 'pull_request' && secrets.MATEUINO_KEY_ALIAS || '' }}
+          GAGGIMATE_UPLOAD_KEY_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.MATEUINO_KEY_PASSWORD || '' }}
           # The web UI is built in the step before.
           CAP_SKIP_WEB_BUILD: '1'
         run: |
@@ -143,26 +143,26 @@ jobs:
           apk=$(find web/android/app/build/outputs/apk/fork -name '*.apk' | head -n 1)
           [[ -n "$apk" ]] || { echo "::error::no APK was built"; exit 1; }
           mkdir -p out
-          cp "$apk" out/gaggimate-gaggifree.apk
+          cp "$apk" out/mateuino.apk
           bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
-          badging=$("$bt/aapt2" dump badging out/gaggimate-gaggifree.apk)
+          badging=$("$bt/aapt2" dump badging out/mateuino.apk)
           echo "$badging" | grep -E "^package:|application-label:"
-          echo "$badging" | grep -q "package: name='eu.gaggimate.mobile.gaggifree'" || { echo "::error::wrong application id"; exit 1; }
-          echo "$badging" | grep -q "application-label:'GaggiMate Gaggifree'" || { echo "::error::wrong app name"; exit 1; }
+          echo "$badging" | grep -q "package: name='eu.gaggimate.mobile.mateuino'" || { echo "::error::wrong application id"; exit 1; }
+          echo "$badging" | grep -q "application-label:'MateUino'" || { echo "::error::wrong app name"; exit 1; }
           if [[ "${{ steps.key.outputs.signed }}" == true ]]; then
-            "$bt/apksigner" verify --print-certs out/gaggimate-gaggifree.apk | grep -E "^Signer #1 certificate (DN|SHA-256)"
+            "$bt/apksigner" verify --print-certs out/mateuino.apk | grep -E "^Signer #1 certificate (DN|SHA-256)"
           fi
           {
-            echo "APK $(stat -c %s out/gaggimate-gaggifree.apk) bytes, signed: ${{ steps.key.outputs.signed }}"
+            echo "APK $(stat -c %s out/mateuino.apk) bytes, signed: ${{ steps.key.outputs.signed }}"
             echo '```'
-            (cd out && sha256sum gaggimate-gaggifree.apk)
+            (cd out && sha256sum mateuino.apk)
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v7
         with:
-          name: gaggimate-gaggifree-apk
-          path: out/gaggimate-gaggifree.apk
+          name: mateuino-apk
+          path: out/mateuino.apk
           if-no-files-found: error
           retention-days: 14
 
@@ -180,6 +180,6 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
-          name: gaggimate-gaggifree-apk
+          name: mateuino-apk
       - name: Attach the APK to the release
-        run: gh release upload "$TAG" gaggimate-gaggifree.apk --clobber --repo "$GITHUB_REPOSITORY"
+        run: gh release upload "$TAG" mateuino.apk --clobber --repo "$GITHUB_REPOSITORY"
