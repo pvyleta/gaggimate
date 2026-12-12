@@ -28,8 +28,6 @@ jobs:
     env:
       PR: ${{ github.event.pull_request.number }}
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-      REVIEW_DIR: ${{ runner.temp }}/kimi-review
-      KIMI_CODE_HOME: ${{ runner.temp }}/kimi-code-home
       KIMI_CODE_NO_AUTO_UPDATE: "1"
       KIMI_DISABLE_TELEMETRY: "1"
       KIMI_LOOP_MAX_STEPS_PER_TURN: "80"
@@ -84,6 +82,7 @@ jobs:
       - name: Gather the change and earlier threads
         env:
           GH_TOKEN: ${{ github.token }}
+          REVIEW_DIR: ${{ runner.temp }}/kimi-review
         run: |
           rm -rf "$REVIEW_DIR"
           python3 "$RUNNER_TEMP/kimi-review-tools/fork/scripts/ci/kimi_review.py" \
@@ -91,6 +90,8 @@ jobs:
       - name: Review with Kimi
         env:
           KIMI_MODEL_API_KEY: ${{ secrets.KIMI_API_KEY }}
+          REVIEW_DIR: ${{ runner.temp }}/kimi-review
+          KIMI_CODE_HOME: ${{ runner.temp }}/kimi-code-home
         run: |
           if [[ -z "$KIMI_MODEL_API_KEY" ]]; then
             echo "::error::Set KIMI_API_KEY to an API key from the Kimi Code Console (membership, not Open Platform)."
@@ -102,6 +103,7 @@ jobs:
       - name: Post the Kimi review
         env:
           GH_TOKEN: ${{ github.token }}
+          REVIEW_DIR: ${{ runner.temp }}/kimi-review
         run: >-
           python3 "$RUNNER_TEMP/kimi-review-tools/fork/scripts/ci/kimi_review.py"
           publish --pr "$PR" --dir "$REVIEW_DIR"

@@ -102,6 +102,7 @@ class WorkflowTest(unittest.TestCase):
         self.assertEqual(workflow.count("GH_TOKEN:"), 2)
         self.assertEqual(workflow.count("KIMI_MODEL_API_KEY:"), 1)
         self.assertIn("REVIEW_DIR: ${{ runner.temp }}/kimi-review", workflow)
+        self.assertNotIn("${{ runner.temp }}", workflow.split("steps:", 1)[0])
         self.assertNotIn("KIMI_CODE_TRUST_WORKSPACE", workflow)
         self.assertIn("npm ci --ignore-scripts", workflow)
         self.assertIn('rm -rf "$REVIEW_DIR"', workflow)
