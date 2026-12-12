@@ -45,7 +45,8 @@ Docs go this way too.
      (`gh run rerun <run id> -R pvyleta/gaggimate`, the latest run only); it reads your reply. Each run costs the
      owner's Claude usage, so re-run only for that or for a run that failed.
    - If a suggestion would weaken a safety path, decline it in the thread with the reason.
-   - Never write `@claude` in a comment: from the owner's account it starts the Claude Action.
+   - Never write `@claude` in a comment: from the owner's account it would start the Claude Action, which is disabled
+     but may be enabled again.
 6. **After the merge**, bring the local `master` up: `git -C <main checkout> fetch origin`, then, if the main checkout is
    on `master` and clean, `git -C <main checkout> merge --ff-only --no-overwrite-ignore origin/master`. If it is on
    another branch, leave it there (another session may be using it): `git -C <main checkout> fetch origin master:master`

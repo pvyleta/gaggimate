@@ -429,7 +429,7 @@ It cannot be combined with a real run.
 ### 8.3 GitHub Actions on the fork
 
 Actions are on for the fork. Upstream's publishing workflows are disabled through the API, with their files unchanged.
-`gh workflow list --all -R pvyleta/gaggimate` shows the states (read on 2026-12-10):
+`gh workflow list --all -R pvyleta/gaggimate` shows the states (read on 2026-12-12):
 
 | Workflow | Runs on | State | What a pushed `v*` tag does |
 |---|---|---|---|
@@ -437,14 +437,15 @@ Actions are on for the fork. Upstream's publishing workflows are disabled throug
 | `build-nightly.yml` (upstream) | every push to `master` | `disabled_manually` | Nothing. Enabled, it would move `nightly` to `master` and replace the nightly release with upstream's images. |
 | `pr-flash.yml` (upstream, "Deploy PR Preview") | pull requests | `disabled_manually` | Nothing. |
 | `check.yml` (upstream) | every push, tags included, and pull requests | active | Static analysis of the stock envs; publishes nothing. |
-| `ota-testbench.yml` (upstream) | every push, tags included, and pull requests | active | The OTA test bench, `contents: read`; publishes nothing. |
+| `ota-testbench.yml` (upstream) | every push, tags included, and pull requests | `disabled_manually` | Nothing. Fork CI's `native` job runs the same tests. |
 | `fork-ci.yml` | pull requests and pushes to `master` | active | Nothing. |
 | `fork-sim-nightly.yml` | a nightly schedule, and by hand | active | Nothing. |
-| `claude-review.yml`, `claude.yml` | pull requests; comments and reviews | active | Nothing. |
+| `claude-review.yml` | pull requests | active | Nothing. |
+| `claude.yml` | comments and reviews | `disabled_manually` | Nothing. |
 | CodeQL default setup | the default branch, pull requests and a weekly schedule | active | Nothing. |
 
-So a pushed tag, a test build's included, starts two read-only runs. Do not enable upstream's three again without
-guarding them in their files. A new workflow file is active from the push that brings it, so after an upstream merge that
+So a pushed tag, a test build's included, starts one read-only run, `check.yml`. Do not enable upstream's three again
+without guarding them in their files. A new workflow file is active from the push that brings it, so after an upstream merge that
 adds one that publishes releases, the release script fails until it is disabled: the owner disables it right after that
 push (`gh workflow disable <file> --repo pvyleta/gaggimate`).
 
