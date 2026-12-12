@@ -157,6 +157,9 @@ Every change goes through a pull request, docs included; the full procedure is i
 
 ## Documentation conventions
 
+- Write lean for anything a human reads (UI text, docs, guides, issues, messages): keep only what the reader needs to
+  act. Drop how it works, the obvious, and context only an LLM would lack; the readers are capable humans. Architecture,
+  safety and ADR docs keep the how and why the next reader needs.
 - The issue's closing comment is the handover: what changed, what was checked (hard rule 7), and what is left. A new
   issue says why, what to do and when it is done (`.github/ISSUE_TEMPLATE/task.yml`), and gets one priority label:
   `P1` (safety, daily use, or blocking other work), `P2` (worth doing once P1 is clear) or `P3` (backlog). Say which in
