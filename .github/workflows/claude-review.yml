@@ -7,7 +7,9 @@
 # .github/claude-review/rules.md.
 #
 # The script and the rules run from the pull request's base commit, so a pull request is judged by the review already
-# merged, also when it changes the review (ADR 37). This file itself still comes from the pull request, as with any
+# merged, also when it changes the review (ADR 37). AGENTS.md and CLAUDE.md come from the base commit too, and Claude
+# Code loads no settings, hooks or CLAUDE.md from the checkout, so that a pull request cannot rewrite the rules it is
+# judged by or configure the review (ADR 41). This file itself still comes from the pull request, as with any
 # pull_request workflow: that gap is recorded in D-21.
 #
 # Every push reviews again (the ruleset dismisses an approval on a push). After answering a finding in its thread
@@ -69,15 +71,22 @@ jobs:
           tools=$RUNNER_TEMP/review-tools
           mkdir -p "$tools"
           git fetch --quiet --no-tags --depth=1 origin "$BASE_SHA"
-          # A base without the script fails the review: the pull request's own copy would approve itself.
-          if ! git cat-file -e "$BASE_SHA:fork/scripts/ci/claude_review.py" 2>/dev/null; then
-            echo "::error::The base commit has no review script at fork/scripts/ci/claude_review.py: nothing to review with."
-            exit 1
-          fi
-          git archive "$BASE_SHA" fork/scripts/ci/claude_review.py .github/claude-review | tar -x -C "$tools"
+          # A base without the script fails the review: the pull request's own copy would approve itself. The same
+          # holds for the rules: the script copies AGENTS.md and CLAUDE.md next to the task as the rules Claude reads.
+          for path in fork/scripts/ci/claude_review.py AGENTS.md CLAUDE.md; do
+            if ! git cat-file -e "$BASE_SHA:$path" 2>/dev/null; then
+              echo "::error::The base commit has no $path: nothing to review with."
+              exit 1
+            fi
+          done
+          git archive "$BASE_SHA" fork/scripts/ci/claude_review.py .github/claude-review AGENTS.md CLAUDE.md |
+            tar -x -C "$tools"
+      # The review folder is the script's alone, so whatever the change put at its path goes first.
       - name: Gather the change and the earlier threads
         id: prepare
-        run: python3 "$RUNNER_TEMP/review-tools/fork/scripts/ci/claude_review.py" prepare --pr "$PR" --head "$HEAD_SHA" --dir "$REVIEW_DIR"
+        run: |
+          rm -rf "$REVIEW_DIR"
+          python3 "$RUNNER_TEMP/review-tools/fork/scripts/ci/claude_review.py" prepare --pr "$PR" --head "$HEAD_SHA" --dir "$REVIEW_DIR"
       - name: Review
         id: claude
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1
@@ -87,7 +96,13 @@ jobs:
           # writes to GitHub.
           github_token: ${{ github.token }}
           prompt: Read .review/task.md and do what it says.
+          # --setting-sources user: Claude Code loads only the user settings that the action writes on the runner, and
+          # no settings, hooks or CLAUDE.md from the checkout. Before Claude starts, the action already puts the base
+          # branch's copies of the root's Claude Code files (CLAUDE.md, AGENTS.md, .claude/, .mcp.json) in place of
+          # the change's and keeps the change's in .claude-pr/. That alone is not enough: the base's settings have a
+          # SessionStart hook that runs a script from the checkout, which is the change's (ADR 41).
           claude_args: >-
+            --setting-sources user
             --model ${{ steps.prepare.outputs.model }}
             --max-turns 80
             --permission-mode dontAsk

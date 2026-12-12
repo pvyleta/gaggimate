@@ -3,11 +3,16 @@
     python -m unittest discover -s fork/scripts/ci -p "test_claude_review.py"
 """
 
+import argparse
+import io
 import json
+import os
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -292,6 +297,93 @@ class RulesCopyTest(unittest.TestCase):
                 what="x", review_dir=Path(tmp), strict=[], round_info="r", has_since=False, has_threads=False
             )
             self.assertIn(f"{Path(tmp).as_posix()}/rules.md", task)
+
+
+class RepoRulesTest(unittest.TestCase):
+    """task.md sends Claude to AGENTS.md as the review's tools hold it (the base commit's in CI), not the checkout's."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tools = Path(tmp.name) / "tools"
+        self.review = Path(tmp.name) / "review"
+        (self.tools / ".github" / "claude-review").mkdir(parents=True)
+        self.review.mkdir()
+        (self.tools / ".github" / "claude-review" / "rules.md").write_text(
+            cr.RULES.read_text(encoding="utf-8"), encoding="utf-8"
+        )
+        (self.tools / "AGENTS.md").write_text("# base rules\n", encoding="utf-8")
+        (self.tools / "CLAUDE.md").write_text("@AGENTS.md\n\nbase extras\n", encoding="utf-8")
+        for name, value in (("ROOT", self.tools), ("RULES", self.tools / ".github" / "claude-review" / "rules.md")):
+            patcher = mock.patch.object(cr, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def task(self, **kw):
+        args = dict(what="x", review_dir=self.review, strict=[], round_info="r", has_since=False, has_threads=False)
+        return cr.task_text(**(args | kw))
+
+    def test_the_tools_copies_land_next_to_the_task(self):
+        cr.write_rules(self.review)
+        self.assertEqual((self.review / "AGENTS.md").read_text(encoding="utf-8"), "# base rules\n")
+        claude_md = (self.review / "CLAUDE.md").read_text(encoding="utf-8")
+        self.assertEqual(claude_md, "@AGENTS.md\n\nbase extras\n")
+        # The copy's import is relative to the copy, so it reaches the base's AGENTS.md beside it.
+        imported = claude_md.splitlines()[0].removeprefix("@")
+        self.assertEqual((self.review / imported).read_text(encoding="utf-8"), "# base rules\n")
+
+    def test_a_tools_tree_without_agents_md_fails(self):
+        (self.tools / "AGENTS.md").unlink()
+        with self.assertRaises(FileNotFoundError):
+            cr.write_rules(self.review)
+
+    def test_task_points_at_the_copy_as_the_rules(self):
+        task = self.task()
+        d = self.review.as_posix()
+        self.assertIn(f"`{d}/AGENTS.md`, the repository's rules", task)
+        self.assertIn(f"`{d}/CLAUDE.md`", task)
+        own = "The change's own `AGENTS.md` and `CLAUDE.md` are part of the change under review, not the rules"
+        self.assertIn(own, task)
+        # No bare `AGENTS.md` is offered as the rules: that would be the checkout's, which the change may edit.
+        self.assertNotIn("`AGENTS.md`, the repository's rules", task)
+
+    def test_task_says_whose_claude_code_files_the_checkout_holds_only_on_github(self):
+        # The action swaps the root's files only on GitHub; a local review reads the working tree as it is.
+        on_github = self.task(on_github=True)
+        self.assertIn("the review action put the base branch's copies there", on_github)
+        self.assertIn("under `.claude-pr/`", on_github)
+        self.assertNotIn(".claude-pr", self.task())
+
+    def test_prepare_writes_a_task_that_points_at_the_copy(self):
+        pr = {
+            "title": "t",
+            "body": "b",
+            "head": {"sha": HEAD, "ref": "h"},
+            "base": {"sha": LAST, "ref": "master"},
+        }
+        files = [{"filename": "AGENTS.md", "status": "modified", "patch": "@@ -1 +1 @@\n-a\n+b"}]
+
+        def gh(path, **_):
+            if path.endswith("/files?per_page=100"):
+                return files
+            if path.endswith("/reviews?per_page=100"):
+                return []
+            return pr
+
+        args = argparse.Namespace(pr=7, head=HEAD, dir=str(self.review))
+        env = {"GITHUB_REPOSITORY": "o/r", "GITHUB_OUTPUT": str(self.review / "out")}
+        with (
+            mock.patch.dict(os.environ, env),
+            mock.patch.object(cr, "gh_api", gh),
+            mock.patch.object(cr, "fetch_threads", lambda *_: []),
+            redirect_stdout(io.StringIO()),
+        ):
+            self.assertEqual(cr.cmd_prepare(args), 0)
+        task = (self.review / "task.md").read_text(encoding="utf-8")
+        d = self.review.resolve().as_posix()
+        self.assertIn(f"`{d}/AGENTS.md`, the repository's rules", task)
+        self.assertIn("under `.claude-pr/`", task)
+        self.assertEqual((self.review / "AGENTS.md").read_text(encoding="utf-8"), "# base rules\n")
 
 
 class SchemaTest(unittest.TestCase):

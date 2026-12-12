@@ -1,0 +1,42 @@
+/* Light by default; dark when the system asks for it, unless the toggle chose (data-theme on <html>). */
+:root {
+  --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --border: #d0d7de; --code-bg: #f6f8fa;
+  --link: #0969da; --ok-bg: #dafbe1; --ok: #1a7f37; --fail-bg: #ffebe9; --fail: #cf222e;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --border: #3d444d; --code-bg: #161b22;
+    --link: #4493f8; --ok-bg: #12261e; --ok: #3fb950; --fail-bg: #2d1214; --fail: #f85149;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --border: #3d444d; --code-bg: #161b22;
+  --link: #4493f8; --ok-bg: #12261e; --ok: #3fb950; --fail-bg: #2d1214; --fail: #f85149;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg); line-height: 1.55;
+  font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+}
+main, .site-header, .site-footer { max-width: 860px; margin: 0 auto; padding: 0 1.2rem; }
+.site-header { display: flex; justify-content: space-between; align-items: center; padding-top: 1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--border); }
+.site-title { font-weight: 600; color: var(--fg); text-decoration: none; }
+.site-footer { margin-top: 3rem; padding-top: 1rem; padding-bottom: 2rem; border-top: 1px solid var(--border); color: var(--muted); font-size: 0.9em; }
+#theme-toggle { background: var(--code-bg); color: var(--fg); border: 1px solid var(--border); border-radius: 6px; padding: 0.3em 0.8em; cursor: pointer; }
+a { color: var(--link); }
+h1, h2, h3 { line-height: 1.25; }
+h2 { border-bottom: 1px solid var(--border); padding-bottom: 0.3em; margin-top: 2em; }
+code, pre { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.9em; background: var(--code-bg); }
+code { padding: 0.15em 0.35em; border-radius: 4px; }
+pre { padding: 0.8em 1em; overflow-x: auto; border-radius: 6px; border: 1px solid var(--border); }
+pre code { padding: 0; }
+table { border-collapse: collapse; width: 100%; margin: 1em 0; display: block; overflow-x: auto; }
+th, td { border: 1px solid var(--border); padding: 0.4em 0.7em; text-align: left; vertical-align: top; }
+th { background: var(--code-bg); }
+blockquote { margin: 1em 0; padding: 0.5em 1em; border-left: 4px solid var(--link); background: var(--code-bg); }
+blockquote p { margin: 0.3em 0; }
+img { max-width: 100%; height: auto; background: #fff; border-radius: 6px; }
+button { font: inherit; }
+/* A forced theme also sets the browser's own controls (buttons, progress bars, scrollbars). */
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }

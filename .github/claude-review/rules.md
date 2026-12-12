@@ -4,16 +4,17 @@ The required review of every pull request into `master` follows these rules: the
 (`.github/workflows/claude-review.yml`) on GitHub and `fork/scripts/dev/local_review.sh` on the owner's PC. They replace
 CodeRabbit's `.coderabbit.yaml` (D-21). The review's approval is the one approving review the merge gate needs,
 so a change to this file, to the workflow or to `fork/scripts/ci/claude_review.py` changes what may merge without a human.
-On GitHub this file and the script are taken from the pull request's base commit, so a change to them is judged by the
-review already merged, unless the workflow is edited to take them from elsewhere. The review may approve it (ADR 37).
+On GitHub this file, the script, `AGENTS.md` and `CLAUDE.md` are taken from the pull request's base commit, so a change
+to them is judged by the review already merged, unless the workflow is edited to take them from elsewhere. The review
+may approve it (ADR 37, ADR 41).
 
 ## The repository
 
 A public fork of GaggiMate, the firmware of an espresso machine, ported to the owner's Gaggiuino board: an STM32
 BlackPill runs the controller and an ESP32-S3 module runs the display firmware. The boards switch mains and a boiler
-heater, and the owner uses the machine daily. `AGENTS.md` in the root holds the rules; its hard rules decide most
-reviews. AI agents write the pull requests and open them from the owner's account, and nobody else reviews them, so
-this review is the only second pair of eyes.
+heater, and the owner uses the machine daily. `AGENTS.md` holds the rules, in the copy `task.md` names; its hard rules
+decide most reviews. AI agents write the pull requests and open them from the owner's account, and nobody else reviews
+them, so this review is the only second pair of eyes.
 
 ## What to report
 
