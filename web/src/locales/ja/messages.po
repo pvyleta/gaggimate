@@ -1790,10 +1790,6 @@ msgstr "プロファイルを編集"
 msgid "Empty date expression."
 msgstr "日付の式が空です。"
 
-#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "Empty the jug, put it on the scale and tare it to 0 g, then put it under the steam wand. The run builds {pressure} bar and holds it for {holdSeconds} s. Do not touch the valve."
-msgstr "ジャグを空にしてスケールに載せ、0 g に風袋引きしてからスチームワンドの下に置いてください。{pressure} bar まで圧力を上げ、{holdSeconds} 秒保持します。バルブには触れないでください。"
-
 #: src/pages/Statistics/utils/statisticsSearchDsl.js
 msgid "Empty value."
 msgstr "値が空です。"
@@ -1914,6 +1910,18 @@ msgstr "エラー: {message}"
 #: src/app/appSettings.js
 msgid "Errors"
 msgstr "エラー"
+
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "estimate {percent} % high"
+msgstr "推定が {percent} % 多い"
+
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "estimate {percent} % low"
+msgstr "推定が {percent} % 少ない"
+
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "estimate matches"
+msgstr "推定は一致"
 
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 #: src/components/PumpFlowCalibration/ResultsPanel.jsx
@@ -2112,10 +2120,6 @@ msgstr "タンクを満たし、スチームバルブを開け、スチームワ
 msgid "Fill the water tank and close the steam knob."
 msgstr "水タンクに水を入れ、スチームノブを閉じてください。"
 
-#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "Fill the water tank before each pressure. Up to 10 g of water a second comes out at 1 bar, so use a jug that holds at least 1 litre. The heater stays off during the runs, and the machine goes to Standby after each run."
-msgstr "各圧力の前に給水タンクを満たしてください。1 bar では毎秒最大 10 g の水が出るため、1 リットル以上入るジャグを使ってください。計測中ヒーターはオフのままで、各計測の後にマシンはスタンバイになります。"
-
 #: src/pages/ShotAnalyzer/components/library/LibrarySection.jsx
 msgid "Filter library source"
 msgstr "ライブラリのソースで絞り込む"
@@ -2224,8 +2228,8 @@ msgid "For 120 V machines, heater coordination should generally remain enabled. 
 msgstr "120 V のマシンでは、通常ヒーター協調を有効のままにしてください。抽出ヒーターとスチームヒーターを同時に動作させると回路が過負荷になり、ヒューズが切れたりブレーカーが落ちたりして、火災の危険があります。マシンと電源回路が両方のヒーターを同時に動作させる定格を満たしている場合にのみ無効にしてください。"
 
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "For a kitchen scale. For each pressure, a set-up run lets you turn the steam valve until the pressure holds; then the pump holds it for {SHORT_S} s and for {LONG_S} s, and you weigh the water from each run. The hold is timed from when the pressure is reached, and the difference between the two runs gives the flow."
-msgstr "キッチンスケール用です。各圧力で、まず調整運転で圧力が安定するまでスチームバルブを回します。次にポンプがその圧力を {SHORT_S} 秒と {LONG_S} 秒保持し、それぞれの水の重さを量ります。保持時間は圧力に達した時点から数え、2 回の差から流量を求めます。"
+msgid "For each pressure, set the steam valve once, then weigh the water from a {SHORT_S} s run and a {LONG_S} s run."
+msgstr "各圧力でスチームバルブを一度調整し、{SHORT_S} 秒と {LONG_S} 秒の実行で出た水の重さを量ります。"
 
 #: src/pages/SetupWizard/index.jsx
 msgid "For further information on how to use and configure GaggiMate please consult our documentation and guides!"
@@ -4289,10 +4293,6 @@ msgstr "送水量の目標"
 msgid "pumped, estimated"
 msgstr "送水量（推定）"
 
-#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "Put a cup under the steam wand and open the steam valve. Start the run, then turn the valve until the gauge holds {pressure} bar steadily, opened as far as it goes while the pressure still holds. Press Stop when it is steady. Do not touch the valve after this."
-msgstr "スチームワンドの下にカップを置き、スチームバルブを開けてください。運転を開始し、圧力計が {pressure} bar で安定するまでバルブを回します。圧力が保てる範囲でできるだけ開いた状態にしてください。安定したら「停止」を押してください。その後はバルブに触れないでください。"
-
 #: src/pages/Statistics/utils/statisticsSearchDsl.js
 msgid "Query clause {clauseNumber}: {valueError}"
 msgstr "クエリ条件 {clauseNumber}: {valueError}"
@@ -4599,8 +4599,8 @@ msgid "Run not recorded: water from the other process may be in the jug. Repeat 
 msgstr "記録しませんでした: ジャグに別のプロセスの水が入っている可能性があります。そのプロセスが終了してから計測をやり直してください。"
 
 #: src/components/PumpFlowCalibration/manual/useManualCalibration.js
-msgid "Run recorded: the pump model estimates {pumped} ml."
-msgstr "記録しました: ポンプモデルの推定は {pumped} ml です。"
+msgid "Run recorded."
+msgstr "実行を記録しました。"
 
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "Run Setup Wizard"
@@ -4760,8 +4760,8 @@ msgid "Scale"
 msgstr "スケール"
 
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "Scale ÷ estimate: {value}"
-msgstr "はかり ÷ 推定: {value}"
+msgid "Scale ÷ estimate: {value} ({verdict})"
+msgstr "はかり ÷ 推定: {value} ({verdict})"
 
 #: src/utils/warnings.js
 msgid "Scale battery low"
@@ -4972,8 +4972,8 @@ msgid "Set to current measurement: {distance}mm"
 msgstr "現在の測定値に設定: {distance}mm"
 
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "Set-up done. Leave the valve where it is."
-msgstr "調整が完了しました。バルブはそのままにしてください。"
+msgid "Set-up done."
+msgstr "セットアップ完了。"
 
 #: src/components/PumpFlowCalibration/manual/useManualCalibration.js
 msgid "Set-up run ended."
@@ -5445,6 +5445,10 @@ msgstr "ランプの開始値"
 msgid "Start run"
 msgstr "開始"
 
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "Start the run and turn the steam valve until the gauge holds {pressure} bar, then press Stop. Leave the valve there from now on."
+msgstr "実行を開始し、圧力計が {pressure} bar を保つまでスチームバルブを回してから停止を押してください。以後バルブには触れないでください。"
+
 #: src/pages/ShotAnalyzer/utils/columns.js
 msgid "Start Volumetric"
 msgstr "容量制御を開始"
@@ -5732,6 +5736,10 @@ msgstr "プロファイルをタップすると選択できます。"
 msgid "Tare"
 msgstr "風袋引き"
 
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "Tare the jug and put it under the steam wand. The run holds {pressure} bar for {holdSeconds} s."
+msgstr "容器の風袋を引き、スチームワンドの下に置いてください。{pressure} bar を {holdSeconds} 秒保持します。"
+
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "Tare the scale, then place a known weight and calibrate each load cell."
 msgstr "スケールの風袋引きを行ってから既知の重さの分銅を載せ、各ロードセルをキャリブレーションします。"
@@ -5995,10 +6003,6 @@ msgstr "コントローラーがエラーを報告しました。"
 msgid "The current coefficients \"{raw}\" are a polynomial model. This tool only adjusts the two-value form: flow at 1 bar, flow at 9 bar."
 msgstr "現在の係数 \"{raw}\" は多項式モデルです。このツールが調整できるのは 2 値の形式（1 bar の流量、9 bar の流量）だけです。"
 
-#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "The estimate matches the scale."
-msgstr "推定ははかりと一致しています。"
-
 #: src/components/PumpFlowCalibration/manual/useManualCalibration.js
 msgid "The factor at {pressure} bar is {factor}, outside the plausible range of 0.5 to 2. Check the weights, and that the steam valve was not moved between the runs."
 msgstr "{pressure} bar の係数は {factor} で、妥当な範囲（0.5〜2）外です。重さと、計測の間にスチームバルブを動かしていないかを確認してください。"
@@ -6034,14 +6038,6 @@ msgstr "保持中の平均は {pressure} bar ではなく {holdPressure} bar で
 #: src/components/PumpFlowCalibration/manual/useManualCalibration.js
 msgid "The hold lasted {holdTime} s of {holdSeconds} s. Was the run stopped early?"
 msgstr "保持時間は {holdSeconds} 秒中 {holdTime} 秒でした。途中で停止しましたか？"
-
-#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "The machine estimated {percent} % less than the scale."
-msgstr "マシンの推定ははかりより {percent} % 少なめでした。"
-
-#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "The machine estimated {percent} % more than the scale."
-msgstr "マシンの推定ははかりより {percent} % 多めでした。"
 
 #: src/app/appSettings.js
 msgid "The machine has been in steam mode for 5 minutes."
@@ -6940,6 +6936,10 @@ msgstr "抽出量:"
 #: src/pages/SetupWizard/index.jsx
 msgid "You can run this wizard again any time from Settings → System."
 msgstr "このウィザードは 設定 → システム からいつでも再実行できます。"
+
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "You need about 1 litre of water in the tank. Up to about 200 ml comes out in one run."
+msgstr "タンクに約1リットルの水が必要です。1回の実行で最大約 200 ml 出ます。"
 
 #: src/utils/machineProfiles.js
 msgid "Your {currentBoard} board is not compatible with the {profileName} dual boiler machine. You will need a GaggiMate Max board."

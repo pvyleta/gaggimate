@@ -193,8 +193,7 @@ export function useManualCalibration({ currentCoeffs, onApplied }) {
       } else {
         const measured = measureRun(shot.samples, p, HOLD_SECONDS[kind]);
         setRuns(prev => withRunEntry(prev, p, kind, measured));
-        const pumped = measured.pumped.toFixed(1);
-        pushLog(t`Run recorded: the pump model estimates ${pumped} ml.`, 'ok');
+        pushLog(t`Run recorded.`, 'ok');
       }
     } catch (err) {
       if (!current()) return;
