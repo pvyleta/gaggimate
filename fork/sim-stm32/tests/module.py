@@ -19,6 +19,9 @@
 #   module_pump 50      pump power in % (POWER mode); 0 = off
 #   module_pressure 9   pump pressure target in bar (PRESSURE mode, no flow limit), as a profile's pressure phase
 #   module_valve 1      open (1) or close (0) the brew valve
+#   module_step 9 4.6 1.48
+#                       the boiler's step response from an autotune (delay s, lag s, rise C/s), sent with the heater gains
+#                       from now on, as the module does after an autotune (HeaterSettings fields 10 to 12); 0 0 0 drops it
 #   module_alt 1        switch the alt relay (SSR2, PA8) on (1) or off (0): RelayControl index 1, as the display's
 #                       Controller.cpp sends it (a grinder on the Grind process, for one)
 #   module_pings 0      stop (0) or resume (1) the pings and every command; keepalives and ACKs go on, as from a module
@@ -69,8 +72,9 @@ P_SYSTEM_INFO, P_SENSOR, P_ERROR = 20, 21, 26
 # switches on a single-boiler config such as the Gaggiuino V3's (SSR2, PA8).
 RELAY_VALVE, RELAY_ALT = 0, 1
 ERRORS = {0: "none", 1: "send", 2: "receive", 3: "protocol", 4: "thermal runaway", 5: "ping timeout",
-          6: "autotune timeout", 64: "zero-cross lost", 66: "pressure sensor"}  # 64 and 66: the fork's ERROR_CODE_ZERO_CROSS (T-71)
-          # and ERROR_CODE_PRESSURE_SENSOR (T-72), GaggiMateComm.h
+          6: "autotune timeout", 64: "zero-cross lost", 65: "boiler not heating", 66: "pressure sensor"}
+          # 64, 65 and 66: the fork's ERROR_CODE_ZERO_CROSS (T-71), ERROR_CODE_HEATER_RISE (#352) and
+          # ERROR_CODE_PRESSURE_SENSOR (T-72), GaggiMateComm.h
 
 
 # --- Framing (UartFraming.h) -----------------------------------------------------------------------------------------
@@ -215,6 +219,7 @@ class _Module(object):
             self.trace = machine["sysbus.gpioPortA.plant"].TraceFile
         except Exception:
             self.trace = None
+        self.step = (0.0, 0.0, 0.0)  # module_step
         self.setpoint = float(setpoint)
         self.pump = 0.0
         self.pump_message = _f_float(3, 0.0)  # the PumpControl message the state sends: power 0
@@ -422,8 +427,15 @@ class _Module(object):
 
     def _send_gains(self, now):
         self.last_config = now
+        self._enqueue(P_HEATER, self._heater_settings())
+
+    def _heater_settings(self):
         kp, ki, kd, kf = GAINS
-        self._enqueue(P_HEATER, _f_float(1, kp) + _f_float(2, ki) + _f_float(3, kd) + _f_float(4, kf))
+        message = _f_float(1, kp) + _f_float(2, ki) + _f_float(3, kd) + _f_float(4, kf)
+        delay, lag, rate = self.step
+        if delay or lag or rate:  # proto3 leaves zeros out, as nanopb does
+            message += _f_float(10, delay) + _f_float(11, lag) + _f_float(12, rate)
+        return message
 
     # The display's full state (Controller.cpp): the boiler, the pump, the valve and the alt relay.
     def _send_outputs(self, now):
@@ -529,6 +541,12 @@ def mc_module_valve(state):
     m = _the_module()
     m.valve = int(state) != 0
     m.command(P_RELAY, _relay(RELAY_VALVE, m.valve), "valve %s" % ("open" if m.valve else "closed"), RELAY_VALVE)
+
+
+def mc_module_step(delay, lag, rate):
+    m = _the_module()
+    m.step = (float(delay), float(lag), float(rate))
+    m.command(P_HEATER, m._heater_settings(), "boiler step response %.2f s, %.2f s, %.3f C/s" % m.step)
 
 
 def mc_module_alt(state):

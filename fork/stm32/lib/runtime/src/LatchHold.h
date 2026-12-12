@@ -1,7 +1,8 @@
-// The latch hold: while an error stands that makes the controller refuse commands (an over-temperature, the zero-cross fault
-// or the pressure sensor error), no output may be on. Pure, so that the native tests include it (test/fork/test_latch_hold);
-// the STM32 build asks on every loop pass (GmControllerHooks::holdLatch()), and latches the zero-cross fault with
-// latchUnlessLatched() (GmControllerHooks::zeroCrossShutdown()).
+// The latch hold: while an error stands that makes the controller refuse commands (an over-temperature, the zero-cross fault,
+// the heater-rise trip or the pressure sensor error), no output may be on. Pure, so that the native tests include it
+// (test/fork/test_latch_hold); the STM32 build asks on every loop pass (GmControllerHooks::holdLatch()), and latches the
+// zero-cross fault and the heater-rise trip with latchUnlessLatched() (GmControllerHooks::zeroCrossShutdown(),
+// heaterRiseShutdown()).
 #ifndef LATCHHOLD_H
 #define LATCHHOLD_H
 
@@ -36,9 +37,11 @@ inline Outputs outputsOf(const Commanded &c) {
     return o;
 }
 
-// The errors that stand until the controller restarts: the over-temperature shutdown and the zero-cross fault.
+// The errors that stand until the controller restarts: the over-temperature shutdown, the zero-cross fault and the
+// heater-rise trip.
 inline bool latchesUntilRestart(size_t error) {
-    return error == static_cast<size_t>(ERROR_CODE_RUNAWAY) || error == static_cast<size_t>(ERROR_CODE_ZERO_CROSS);
+    return error == static_cast<size_t>(ERROR_CODE_RUNAWAY) || error == static_cast<size_t>(ERROR_CODE_ZERO_CROSS) ||
+           error == static_cast<size_t>(ERROR_CODE_HEATER_RISE);
 }
 
 // The errors the hold acts on: those that latch, and the pressure sensor error, which clears by itself. While any of them

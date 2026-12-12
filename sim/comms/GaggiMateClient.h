@@ -63,7 +63,8 @@ class GaggiMateClient {
         std::function<void(float temperature, float temperature2, float pressure, float puckFlow, float pumpFlow,
                            float puckResistance, float pumpPower, float heaterPower, float waterPumped)>;
     using ButtonCallback = std::function<void(uint8_t index, bool pressed)>;
-    using AutotuneResultCallback = std::function<void(float kp, float ki, float kd, float kf)>;
+    using AutotuneResultCallback =
+        std::function<void(float kp, float ki, float kd, float kf, float delayS, float lagS, float rate)>;
     using VolumetricCallback = std::function<void(float volume)>;
     using ScaleCallback =
         std::function<void(float weight, float cell1Weight, float cell2Weight, bool cell1Valid, bool cell2Valid)>;
@@ -104,7 +105,8 @@ class GaggiMateClient {
     gm::Payload buildPumpControl(uint8_t index, PumpControlMode mode, float power, float pressure, float flow);
     gm::Payload buildRelayControl(uint8_t index, bool open);
     gm::Payload buildHeaterSettings(float kp, float ki, float kd, float kf, bool heaterCoordinationEnabled, uint32_t handoverMs,
-                                    float steamKp, float steamKi, float steamKd);
+                                    float steamKp, float steamKi, float steamKd, float boilerDelayS = 0.0f,
+                                    float boilerLagS = 0.0f, float boilerRate = 0.0f);
     gm::Payload buildPumpSettings(float a, float b, float c, float d, float commutationGain, float convergenceGain,
                                   float integralGain, float maxPower);
     gm::Payload buildAutotune(uint32_t testTime, uint32_t samples, uint32_t heaterWattage);
@@ -121,7 +123,17 @@ class GaggiMateClient {
     void sendPumpControl(uint8_t index, PumpControlMode mode, float power, float pressure, float flow);
     void sendRelayControl(uint8_t index, bool open);
     void sendHeaterSettings(float kp, float ki, float kd, float kf, bool heaterCoordinationEnabled, uint32_t handoverMs,
-                            float steamKp, float steamKi, float steamKd);
+                            float steamKp, float steamKi, float steamKd, float boilerDelayS = 0.0f, float boilerLagS = 0.0f,
+                            float boilerRate = 0.0f);
+    // The boiler step response of the last heater settings, "delay,lag,rate", for the sim's test hook.
+    String lastBoilerStepResponse() const { return _lastBoilerStep; }
+    // An autotune result as a controller sends it, with or without the step response (an older controller sends none);
+    // delivered in loop(), outside the web server's request handling.
+    void simulateAutotuneResult(bool withStepResponse) {
+        _autotuneWithStep = withStepResponse;
+        _autotunePending = true;
+        _autotuneDueMs = millis();
+    }
     // The mock accepts any hardware configuration at once, like a controller that needs no restart.
     void sendMachineHardware(const gm::MachineHardwareSettings &settings) {
         if (_machineHardwareCb)
@@ -210,6 +222,8 @@ class GaggiMateClient {
     bool _connected = false;
     bool _pendingConnect = false;
     bool _autotunePending = false;
+    bool _autotuneWithStep = true;
+    String _lastBoilerStep;
     uint32_t _autotuneDueMs = 0;
 
     ConnectionCallback _connCb;

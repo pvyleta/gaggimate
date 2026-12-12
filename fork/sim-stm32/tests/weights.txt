@@ -20,7 +20,7 @@ no_trap       240
 zero_cross    213
 plant         204
 refusals      250
-heater_rise   140
+heater_rise   180
 clocks        120
 followup_info 100
 followup       97

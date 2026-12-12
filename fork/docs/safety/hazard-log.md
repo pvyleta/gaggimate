@@ -53,7 +53,7 @@ first cannot be told: the cutout is a second stop, not one that opens early and 
 | ID | Hazard | Harm | Can it happen here | What stops it today |
 |---|---|---|---|---|
 | H-01 | Boiler overheats, reading true | Medium | Yes | 170 C cut-off, task watchdog, fail-safe; the cutout and the thermal fuse |
-| H-02 | Boiler overheats, reading wrong but plausible | Medium | Yes | Only the cutout, the thermal fuse and the standby timeout (rise check off, ADR 26) |
+| H-02 | Boiler overheats, reading wrong but plausible | Medium | Yes | Heater-rise check (ADR 43; not yet tried on the machine), the standby timeout, the cutout and the thermal fuse |
 | H-03 | Heater stuck on in hardware | Medium | Yes | Only the cutout, the thermal fuse and the power switch |
 | H-04 | Loads switch on at power-up or reset | Low | The valve, for microseconds to milliseconds, on a BlackPill with an LED on PC13 (assumed); the rest no | Hardware, then the bootloader and each image's first instructions |
 | H-05 | Pump left on when the zero-cross stops | Low | Yes | Zero-cross watchdog (T-71) |
@@ -112,18 +112,20 @@ Was R-26 and R-T95-1.
   faults-and-watchdog.md section 7). Insulation near the boiler takes the heat. High only if both the cutout and the fuse
   failed.
 - **What stops it today.**
-  - Nothing in the firmware. The heater-rise check (T-77: a heater at 90 % or more whose reading does not rise
-    3 C in 30 s) is built and switched off (ADR 26). The 170 C and sensor-error cut-offs cannot see it.
+  - The heater-rise check (T-77, #352: a heater at 80 % or more, pump off, reading below 95 C, whose reading does not
+    rise 3 C within a window of 10 to 45 s set from the autotune's step response, 45 s without one), on since 2026-12-12
+    (ADR 43; off from 2026-12-09, ADR 26). It stops every output with error 65, latched until a restart. In the model of
+    this boiler a sensor that comes off at brew temperature trips with the boiler near 132 C (this machine's 20.9 s window)
+    or 164 C (45 s). The 170 C and sensor-error cut-offs cannot see this hazard.
   - The module's standby timeout ends heating 15 minutes after the last use (900 s on this machine; 0 turns it off).
   - The resettable cutout (180 to 185 C) and the thermal fuse (180 C), whichever opens first.
   - A reading that freezes at a fault, drops to 0 C or below, or fails half its reads trips the sensor-error count
     (H-01): that covers an open or unplugged thermocouple, not a short or a loose one.
-- **Established.** DERIVED (faults-and-watchdog.md section 7). The shelved check: host-tested (30 cases,
-  `test_heater_rise_guard`), sim-tested (`heater_rise.robot`, its trip test skipped while the check is off).
-- **Open.** Accepted by the owner (ADR 26). To revive: T-77 (#169) and the tuning in T-93 (#184), which needs a cold
-  heat-up recorded on the machine. A narrower check that needs no tuning would catch only the short near the board: a
-  thermocouple reading within a degree or two of the amplifier's cold junction after the heater has run at full power for
-  a minute. Not proposed; noted for whoever revives the check.
+- **Established.** DERIVED (faults-and-watchdog.md section 7). The check: host-tested (30 cases,
+  `test_heater_rise_guard`), sim-tested (`heater_rise.robot`). Not yet seen on the machine.
+- **Open.** Not yet tried on the machine (T-93, #184): a cold heat-up and a steam session with the check on, after an
+  autotune, show whether it trips falsely. In the model's slow version this machine's window is within 0.5 s of a false
+  trip (faults-and-watchdog.md section 7.5).
 
 ### H-03: The heater is stuck on in hardware
 
@@ -353,4 +355,4 @@ hazards above; the rest are project risks, most of them closed.
 | R-24 | A latching rocker left on starts the machine after a controller restart | H-08 |
 | R-25 | The pump's gate stays on when the zero-cross stops | H-05 |
 | R-26 | A reading that rises too little passes every cut-off | H-02 |
-| R-T95-1 | With the heater-rise check off, a thermocouple off the boiler or shorted reads room temperature | H-02 |
+| R-T95-1 | With the heater-rise check off, a thermocouple off the boiler or shorted reads room temperature | Closed by ADR 43 (the check is on); H-02 |

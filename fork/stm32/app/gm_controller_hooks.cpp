@@ -42,6 +42,8 @@ std::atomic<unsigned long> lastModulePingTime{0}; // written on GmDispatch (hand
 #endif
 #ifdef GM_HEATER_RISE_TRIP
 heater_rise_guard::Guard heaterRiseGuard; // one controller; used on the loop task only
+// The window for the boiler the module last described (boilerStepResponse()); written on GmDispatch, read on the loop task.
+std::atomic<uint32_t> heaterRiseWindowMs{heater_rise_guard::kDefaultWindowMs};
 #endif
 } // namespace
 
@@ -58,6 +60,23 @@ void GmControllerHooks::modulePing(unsigned long now) {
     lastModulePingTime.store(now, std::memory_order_relaxed);
 #else
     (void)now;
+#endif
+}
+
+// The module sends the brew boiler's step response from its last autotune with the heater gains, on every connect and after
+// each autotune; the heater-rise check's window follows from it (heater_rise_guard::windowMsFor(), 45 s without one).
+void GmControllerHooks::boilerStepResponse(GaggiMateController &c, float delayS, float lagS, float rate) {
+#ifdef GM_HEATER_RISE_TRIP
+    const uint32_t ms = heater_rise_guard::windowMsFor(delayS, lagS, rate);
+    if (heaterRiseWindowMs.exchange(ms) == ms)
+        return;
+    ESP_LOGI(c.LOG_TAG, "Heater rise window %.1f s (boiler delay %.2f s, lag %.2f s, rise %.3f C/s)",
+             static_cast<double>(ms) / 1000.0, static_cast<double>(delayS), static_cast<double>(lagS), static_cast<double>(rate));
+#else
+    (void)c;
+    (void)delayS;
+    (void)lagS;
+    (void)rate;
 #endif
 }
 
@@ -83,8 +102,8 @@ void GmControllerHooks::loopPass(GaggiMateController &c) {
 #endif
     holdLatch(c); // holds the outputs off while an error that refuses commands stands; in every STM32 build
 #ifdef GM_HEATER_RISE_GUARD
-    // With GM_HEATER_RISE_TRIP (shelved, off), stops a heater that runs hard while the boiler's reading does not rise (T-77);
-    // without it, says once that the check is off (T-95).
+    // With GM_HEATER_RISE_TRIP, stops a heater that runs hard while the boiler's reading does not rise (T-77, #352); without
+    // it, says once that the check is off.
     checkHeaterRise(c, millis());
 #endif
     checkPressureReading(c); // pressure sensor error when the reading has been stale for 1 s (T-72)
@@ -135,30 +154,31 @@ void GmControllerHooks::holdLatch(GaggiMateController &c) {
     c.stopOutputs();
 }
 
-// With GM_HEATER_RISE_TRIP, stops the heater, as an over-temperature does, when it runs hard and the boiler's reading does
-// not rise (T-77); no build sets that flag (T-95). It watches the brew boiler only: the thresholds are worked out for a
-// single small boiler. It reads what the heater, pump and valve were last told, as sendSensorData() does from the same task.
-// The over-temperature and read-error cut-offs stay where they are; this adds a third way into the same shutdown. Without
-// the flag the log says once that the check is off, so that nobody reads a quiet log as a boiler that was watched.
+// With GM_HEATER_RISE_TRIP, stops every output and latches ERROR_CODE_HEATER_RISE when the heater runs hard and the boiler's
+// reading does not rise within the window (T-77, #352). It watches the brew boiler only. It reads what the heater and pump
+// were last told, as sendSensorData() does from the same task. The over-temperature and read-error cut-offs stay where they
+// are; this is a third stop beside them, with its own error so that the module can name it. Without the flag the log says
+// once that the check is off, so that nobody reads a quiet log as a boiler that was watched.
 void GmControllerHooks::checkHeaterRise(GaggiMateController &c, unsigned long now) {
 #ifdef GM_HEATER_RISE_TRIP
     if (c.heater == nullptr || c.brewTemperature == nullptr)
         return;
     const float pumpPower = c.pump != nullptr && c.pump->getPumpPowerPtr() != nullptr ? *c.pump->getPumpPowerPtr() : 0.0f;
+    heaterRiseGuard.setWindowMs(heaterRiseWindowMs.load());
     heater_rise_guard::Sample sample{};
     sample.nowMs = static_cast<uint32_t>(now);
     sample.temperatureC = c.brewTemperature->read();
     sample.outputPercent = c.heater->getDutyCycle();
     sample.heaterOn = c.heater->isAutotuning() || c.heater->getSetpoint() > 0.0f;
-    sample.waterDrawn = pumpPower > 0.0f || (c.valve != nullptr && c.valve->getState());
+    sample.waterDrawn = pumpPower > 0.0f;
     if (!heaterRiseGuard.update(sample))
         return;
     ESP_LOGE(c.LOG_TAG,
-             "Heater runaway: output %.0f%% for %lu s, reading %.2f C, lowest %.2f C, from %.2f C, needs +%.0f C. "
+             "Heater runaway: output %.0f%% for %.1f s, reading %.2f C, lowest %.2f C, from %.2f C, needs +%.0f C. "
              "Thermocouple off the boiler?",
-             sample.outputPercent, static_cast<unsigned long>(heater_rise_guard::kWindowMs / 1000), sample.temperatureC,
+             sample.outputPercent, static_cast<double>(heaterRiseGuard.windowMs()) / 1000.0, sample.temperatureC,
              heaterRiseGuard.windowLowestC(), heaterRiseGuard.windowStartC(), heater_rise_guard::kMinRiseC);
-    c.thermalRunawayShutdown();
+    heaterRiseShutdown(c);
 #else
     (void)now;
     static bool noted = false; // the loop task only
@@ -213,6 +233,17 @@ void GmControllerHooks::zeroCrossShutdown(GaggiMateController &c) {
         return;
     ESP_LOGE(c.LOG_TAG, "Zero-cross lost with the pump on: heater, pump and valve off until a restart");
     c._comms.sendError(ERROR_CODE_ZERO_CROSS);
+}
+
+// The heater-rise trip: every output off, and ERROR_CODE_HEATER_RISE latched until a restart. It uses latchUnlessLatched(),
+// as the zero-cross fault does, so that an over-temperature or zero-cross fault latched at the same moment stays the one
+// reported. The outputs go off first, whatever the error.
+void GmControllerHooks::heaterRiseShutdown(GaggiMateController &c) {
+    c.stopOutputs();
+    if (!latch_hold::latchUnlessLatched(c.errorState, ERROR_CODE_HEATER_RISE))
+        return;
+    ESP_LOGE(c.LOG_TAG, "Boiler not heating: heater, pump and valve off until a restart");
+    c._comms.sendError(ERROR_CODE_HEATER_RISE);
 }
 
 #ifdef GM_STM32_SLOTS

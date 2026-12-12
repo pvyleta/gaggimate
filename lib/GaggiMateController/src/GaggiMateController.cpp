@@ -69,12 +69,16 @@ void GaggiMateController::setup() {
     }
     heater = std::make_unique<Heater>(
         this->brewTemperature.get(), _config.heaterPin, [this]() { thermalRunawayShutdown(); },
-        [this](float Kp, float Ki, float Kd, float Kf) { _comms.sendAutotuneResult(Kp, Ki, Kd, Kf); },
+        [this](float Kp, float Ki, float Kd, float Kf, float delayS, float lagS, float rate) {
+            _comms.sendAutotuneResult(Kp, Ki, Kd, Kf, delayS, lagS, rate);
+        },
         [this]() { _comms.sendError(ERROR_CODE_AUTOTUNE_TIMEOUT); });
     if (_config.capabilites.dualBoiler) {
         heater2 = std::make_unique<Heater>(
             this->steamTemperature.get(), _config.altPin, [this]() { thermalRunawayShutdown(); },
-            [this](float Kp, float Ki, float Kd, float Kf) { _comms.sendAutotuneResult(Kp, Ki, Kd, Kf); },
+            [this](float Kp, float Ki, float Kd, float Kf, float delayS, float lagS, float rate) {
+                _comms.sendAutotuneResult(Kp, Ki, Kd, Kf, delayS, lagS, rate);
+            },
             [this]() { _comms.sendError(ERROR_CODE_AUTOTUNE_TIMEOUT); });
         heaterCoordinator = std::make_unique<HeaterCoordinator>(heater.get(), heater2.get());
         refill = std::make_unique<SimpleRelay>(_config.refillPin, _config.valveOn);
@@ -344,6 +348,7 @@ void GaggiMateController::setup() {
         }
         heater->setFeedforwardScale(settings.kf);
         heater->setTunings(settings.kp, settings.ki, settings.kd);
+        GmControllerHooks::boilerStepResponse(*this, settings.boiler_delay_s, settings.boiler_lag_s, settings.boiler_rate);
         if (heater2 != nullptr) {
             heater2->setTunings(settings.steam_kp, settings.steam_ki, settings.steam_kd);
         }

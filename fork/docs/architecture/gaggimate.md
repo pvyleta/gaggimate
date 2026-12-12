@@ -46,8 +46,8 @@ off, sets the pump's power to 0, closes the valve and switches the alt relay off
   its error state: before the first valid read, and once the error count reaches its limit.
 - **What the code calls "thermal runaway" is only these limits.** No upstream check sees whether the boiler warms while
   the heater runs, so a thermocouple that still reads but no longer sees all of the heat is not caught. The fork built
-  a heater-rise check for the BlackPill (T-77, L-198); it is switched off and shelved
-  ([ADR 26](../adr/0026-the-heater-rise-check-is-off.md)).
+  a heater-rise check for the BlackPill (T-77, L-198); it is on
+  ([ADR 43](../adr/0043-the-heater-rise-check-is-on.md)).
 - **Link loss.** After `PING_TIMEOUT_SECONDS` without a ping or a control message from the display, the controller
   stops every output (section 2.4).
 - **Controller update.** When an update over the UART starts, `onUpdateStart` calls `stopOutputs()`, and control

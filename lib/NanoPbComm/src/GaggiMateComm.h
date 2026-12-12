@@ -78,6 +78,10 @@ constexpr int ERROR_CODE_AUTOTUNE_TIMEOUT = 6;
 // output until a restart. Far above upstream's codes, so that one upstream adds later cannot take its value. The module
 // handles it as any other error: it ends the process, goes to Standby and, with GM_CONTROLLER_SLOTS, names it.
 constexpr int ERROR_CODE_ZERO_CROSS = 64;
+// Fork only (T-77, #352), not in gaggimate.ErrorCode: the STM32 controller ran its heater hard and the boiler's reading did
+// not rise (HeaterRiseGuard.h): the thermocouple has most likely come off the boiler or shorted. It stopped every output
+// until a restart. Far above upstream's codes, as 64 and 66.
+constexpr int ERROR_CODE_HEATER_RISE = 65;
 // Fork only (T-72), not in gaggimate.ErrorCode: the STM32 controller had no pressure reading for a second while the pump
 // regulated on it, and stopped every output. It clears the error itself, with NONE, once readings are back. Far above
 // upstream's codes, so that one upstream adds later cannot take its value; travels in Error.code like the others.

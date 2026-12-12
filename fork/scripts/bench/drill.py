@@ -669,6 +669,7 @@ LOG_RULES = [
     (FAIL, "task watchdog stop (#174)", r"task-stall"),
     (FAIL, "zero-cross trip (#163)", r"\[ZeroCross\]|Zero-cross lost"),
     (FAIL, "stale pressure stop, error 66 (#164)", r"No pressure reading for \d+ ms"),
+    (FAIL, "heater-rise trip (#352)", r"Heater runaway: output"),
     # The line names the error since #312; a log from an older build says "a latched error".
     (FAIL, "output came back on under an error that refuses commands",
      r"Output back on while (a latched error|error \d+ refuses commands)"),
@@ -676,7 +677,7 @@ LOG_RULES = [
     (WARN, "ADC bus recovered (#164)", r"ADC I2C: .*bus recovered|ADC answers again"),
     (WARN, "pressure samples came back after a gap (#164)", r"Pressure samples again"),
 ]
-# Warning lines that are expected and not findings.
+# Warning lines that are expected and not findings. Builds from before #352 log that the heater-rise check is off.
 LOG_EXPECTED = [r"Heater rise check is off"]
 ADC_ERRORS = re.compile(r"\bSPS\b.*\berrors=(\d+)")
 
