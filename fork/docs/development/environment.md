@@ -285,20 +285,21 @@ Commits use a repository-local `user.name` and `user.email`, the email being the
 Only the owner can push a workflow that uses the token's right to approve: a pull request from a fork gets a read-only
 token, and the upstream workflows that ask for `pull-requests: write` are disabled.
 
-**Workflows** (state read 2026-12-10):
+**Workflows** (state read 2026-12-12):
 
 | Workflow | File | State | What |
 |---|---|---|---|
 | Fork CI | `fork-ci.yml` | active | The fork's checks (4.2). |
 | Fork sim nightly | `fork-sim-nightly.yml` | active | The whole BlackPill simulator suite on `master` (4.2). |
 | Claude review | `claude-review.yml` | active | The required review (4.3). |
-| Claude | `claude.yml` | active | The Claude GitHub Action, on the owner's `@claude` only (4.3). |
+| Claude | `claude.yml` | disabled manually | The Claude GitHub Action, on the owner's `@claude` only (4.3). Disabled 2026-12-12: in over 1,200 runs it never completed one, and every comment and review started a skipped run. |
 | CodeQL | none (default setup) | active | 4.3 |
 | `check.yml` | `check.yml` | active | Upstream's: `platformio check` on the stock `display` (not blocking) and `controller` envs. |
-| OTA test bench | `ota-testbench.yml` | active | Upstream's OTA download tests and load test. |
+| OTA test bench | `ota-testbench.yml` | disabled manually | Upstream's OTA download tests and load test. Disabled 2026-12-12: Fork CI's `native` job runs the same suites, the load test included. |
 | Build, Build Nightly | `build.yml`, `build-nightly.yml` | disabled manually | Upstream's: they publish releases and need upstream's signing and update-server secrets. |
 | Deploy PR Preview | `pr-flash.yml` | disabled manually | Upstream's: it deploys previews with `contents: write` and `pull-requests: write`. |
 | Fork APK | `fork-apk.yml` | active (2026-12-11) | The fork's phone app (#325, releasing.md section 10): builds the `fork` Android build type when a release is published and attaches the APK; `contents: write` only in its publish job. JDK 21 (Temurin), the runner's Android SDK, Node from `.nvmrc`. |
+| Fork Pages | `fork-pages.yml` | active (2026-12-11) | The install guide in `fork/site/`, published to GitHub Pages on a push to `master` that changes it, on a published release and by hand (see the install guide below). |
 
 Upstream's workflows are disabled in the settings, not in the files. Keep them off: a new upstream workflow arrives
 enabled with an upstream merge, so check after one. `fork/scripts/release/release_fork.sh` refuses to run while any
@@ -422,7 +423,7 @@ with `python -m unittest discover -s <folder> -p "test_*.py"`.
 | Local Claude review | `bash fork/scripts/dev/local_review.sh [base-ref]` on the PC, optional and only when the owner asks for it ([ADR 38](../adr/0038-the-pc-runs-only-what-covers-the-change.md), 2026-12-11): the same rules through the local `claude` CLI (`claude` on PATH, else `~/.local/bin/claude`). It removes `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` from the CLI's environment, so it never bills an API key. Committed changes only. | the same rules | none |
 | SonarQube Cloud | Organization `pvyleta`, project `pvyleta_gaggimate`, public, free plan; the analysis runs in CI (job `sonar`). It reports the check `SonarCloud Code Analysis`. No coverage is measured, so coverage is left out of the quality gate. Findings that do not fit the fork's code are excluded in the properties file, each with its reason (below). | `sonar-project.properties` | `SONAR_TOKEN` |
 | CodeQL | Default setup (Settings > Code security), not a workflow file: actions, c-cpp, csharp, javascript-typescript and python. Only the aggregate check `CodeQL` is required, not the `Analyze (...)` jobs. | none | none |
-| Claude GitHub Action | `claude.yml`, with the Claude GitHub App on the repository. It runs only when the owner writes `@claude` in a comment or review, never by itself, and not on a pull request from another repository: it reads the pull request first and ends without running the action ([ADR 41](../adr/0041-the-review-reads-its-rules-from-the-base.md), 2026-12-12). | `.github/workflows/claude.yml` | `CLAUDE_CODE_OAUTH_TOKEN` |
+| Claude GitHub Action | `claude.yml`, with the Claude GitHub App on the repository. Disabled in the settings since 2026-12-12 (unused); enabled, it runs only when the owner writes `@claude` in a comment or review, never by itself, and not on a pull request from another repository: it reads the pull request first and ends without running the action ([ADR 41](../adr/0041-the-review-reads-its-rules-from-the-base.md), 2026-12-12). | `.github/workflows/claude.yml` | `CLAUDE_CODE_OAUTH_TOKEN` |
 | CodeRabbit | Off since 2026-12-09 ([ADR 21](../adr/0021-a-claude-review-replaces-coderabbit-in.md)). `.coderabbit.yaml` turns off its reviews, its status check and its status comment; the file can go once the owner has uninstalled the app (whether that has happened is not recorded). `.claude/settings.json` still denies `coderabbit` and `cr` with `--use-credits` (5); the CodeRabbit CLI is still installed on the owner's PC, unused. | `.coderabbit.yaml` (off) | none |
 
 How the Claude review behaves:

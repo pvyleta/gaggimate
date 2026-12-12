@@ -46,7 +46,7 @@ or flashes the fork; how the PC is set up is in [environment.md](environment.md)
   under the fork's release names. A new workflow from upstream arrives enabled with the merge that brings it.
 - **Fix:** never enable those three. After an upstream merge, check each new workflow, and disable one that publishes:
   `gh workflow disable <file> --repo pvyleta/gaggimate`, the command `release_fork.sh` prints. A pushed `v*` tag, a test
-  build's included, starts only upstream's read-only `check.yml` and `ota-testbench.yml` (L-177). Releasing is in
+  build's included, starts only upstream's read-only `check.yml` (L-177; `ota-testbench.yml` is disabled too since 2026-12-12). Releasing is in
   [releasing.md](../runbooks/releasing.md).
 
 ### 1.6 Other Windows pitfalls
