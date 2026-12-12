@@ -39,6 +39,9 @@ int main(int argc, char **argv) {
     //   POST /sim/controller/restart?down=2000 the link drops and comes back after `down` ms (default 2000)
     //   ...&settle=1300                        its first read has every rocker off, and the ones that are on read on 1.3 s later
     //   POST /sim/controller/error?code=64     the controller reports error 64; code=0 is its report that clears it
+    //   POST /sim/controller/autotune?step=1   the controller reports an autotune result, with (1) or without (0) its step
+    //                                          response
+    //   GET  /sim/controller/heater            the boiler step response the module last sent with the heater settings
     gm_web_sim_route("/sim/switch", [](AsyncWebServerRequest *req) {
         const int index = req->arg("index").toInt();
         if (req->method() != HTTP_POST || (index != 0 && index != 1) || !req->hasArg("on")) {
@@ -70,6 +73,17 @@ int main(int argc, char **argv) {
         }
         controller.getClientController()->simulateControllerError(static_cast<int>(code));
         req->send(200, "text/plain", "ok\n");
+    });
+    gm_web_sim_route("/sim/controller/autotune", [](AsyncWebServerRequest *req) {
+        if (req->method() != HTTP_POST || !req->hasArg("step")) {
+            req->send(400, "text/plain", "POST /sim/controller/autotune?step=0|1\n");
+            return;
+        }
+        controller.getClientController()->simulateAutotuneResult(req->arg("step").toInt() != 0);
+        req->send(200, "text/plain", "ok\n");
+    });
+    gm_web_sim_route("/sim/controller/heater", [](AsyncWebServerRequest *req) {
+        req->send(200, "text/plain", controller.getClientController()->lastBoilerStepResponse() + "\n");
     });
 
     // The sim has a real network (the WebUI is reachable), so present as Wi-Fi

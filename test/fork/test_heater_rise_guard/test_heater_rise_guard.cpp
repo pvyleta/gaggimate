@@ -1,9 +1,10 @@
 // Unit tests: the heater runaway check (fork/stm32/lib/runtime/src/HeaterRiseGuard.h; T-77, and
 // faults-and-watchdog.md 7). While the heater runs hard with no water drawn and the reading below boiling, the reading must
-// rise 3 C within 30 s, or the heater stops. The first half drives the decision with hand-made samples. The second half runs
-// it against a model of the machine's boiler in normal use (heat-up, shots, hot water, steam, autotune, setpoint steps), where
-// it must never trip, and in the failures it is for, where it must. Host-side, no FreeRTOS or Arduino runtime:
-// pio test -e native -f fork/test_heater_rise_guard.
+// rise 3 C within the window, or the heater stops. The window comes from the boiler's step response that the PID autotune
+// measured (windowMsFor()), 45 s without one. The first part drives the decision with hand-made samples, the second the
+// window. The last runs it against a model of the machine's boiler in normal use (heat-up, shots, hot water, steam, autotune,
+// setpoint steps), where it must never trip, and in the failures it is for, where it must. Host-side, no FreeRTOS or Arduino
+// runtime: pio test -e native -f fork/test_heater_rise_guard.
 
 #include <unity.h>
 
@@ -15,10 +16,13 @@
 
 using heater_rise_guard::Guard;
 using heater_rise_guard::kCeilingC;
+using heater_rise_guard::kDefaultWindowMs;
 using heater_rise_guard::kHighOutputPercent;
+using heater_rise_guard::kMaxWindowMs;
 using heater_rise_guard::kMinRiseC;
-using heater_rise_guard::kWindowMs;
+using heater_rise_guard::kMinWindowMs;
 using heater_rise_guard::Sample;
+using heater_rise_guard::windowMsFor;
 
 namespace {
 
@@ -52,10 +56,10 @@ void tearDown() {}
 
 // ---- The decision ----
 
-void test_a_reading_stuck_at_30_c_under_full_output_trips_at_30_s() {
+void test_a_reading_stuck_at_30_c_under_full_output_trips_when_the_window_ends() {
     Guard guard;
     const uint32_t trip = feedFlat(guard, hard(0, 30.0f), 0, 60000);
-    TEST_ASSERT_EQUAL_UINT32(kWindowMs, trip); // not one poll earlier
+    TEST_ASSERT_EQUAL_UINT32(kDefaultWindowMs, trip); // not one poll earlier
     TEST_ASSERT_EQUAL_FLOAT(30.0f, guard.windowStartC());
     TEST_ASSERT_EQUAL_FLOAT(30.0f, guard.windowLowestC());
 }
@@ -76,9 +80,9 @@ void test_a_rise_just_short_of_3_c_trips() {
     for (uint32_t t = 0; t <= 60000 && trip == UINT32_MAX; t += kPollMs) {
         if (guard.update(hard(t, temperature)))
             trip = t;
-        temperature += 2.9f / (kWindowMs / kPollMs);
+        temperature += 2.9f / (kDefaultWindowMs / kPollMs);
     }
-    TEST_ASSERT_EQUAL_UINT32(kWindowMs, trip);
+    TEST_ASSERT_EQUAL_UINT32(kDefaultWindowMs, trip);
 }
 
 void test_the_rise_counts_from_the_lowest_reading() {
@@ -105,9 +109,9 @@ void test_a_falling_reading_trips() {
             trip = t;
         temperature -= 0.1f;
     }
-    TEST_ASSERT_EQUAL_UINT32(kWindowMs, trip);
+    TEST_ASSERT_EQUAL_UINT32(kDefaultWindowMs, trip);
     TEST_ASSERT_EQUAL_FLOAT(94.0f, guard.windowStartC());
-    TEST_ASSERT_FLOAT_WITHIN(0.01f, 82.0f, guard.windowLowestC()); // 94 C less 0.1 C a poll for 30 s
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 76.0f, guard.windowLowestC()); // 94 C less 0.1 C a poll for 45 s
 }
 
 void test_a_heater_that_is_off_never_trips_though_its_output_is_stale() {
@@ -123,7 +127,7 @@ void test_an_autotune_counts_as_heating() {
     Guard guard;
     Sample s = hard(0, 30.0f);
     s.heaterOn = true;
-    TEST_ASSERT_EQUAL_UINT32(kWindowMs, feedFlat(guard, s, 0, 60000));
+    TEST_ASSERT_EQUAL_UINT32(kDefaultWindowMs, feedFlat(guard, s, 0, 60000));
 }
 
 void test_water_drawn_holds_it_off() {
@@ -135,14 +139,14 @@ void test_water_drawn_holds_it_off() {
 
 void test_any_sample_that_does_not_hold_starts_the_window_again() {
     Guard guard;
-    TEST_ASSERT_EQUAL_UINT32(UINT32_MAX, feedFlat(guard, hard(0, 60.0f), 0, kWindowMs - kPollMs));
-    Sample pump = hard(kWindowMs, 60.0f);
+    TEST_ASSERT_EQUAL_UINT32(UINT32_MAX, feedFlat(guard, hard(0, 60.0f), 0, kDefaultWindowMs - kPollMs));
+    Sample pump = hard(kDefaultWindowMs, 60.0f);
     pump.waterDrawn = true;
     TEST_ASSERT_FALSE(guard.update(pump));
-    TEST_ASSERT_EQUAL_UINT32(0, guard.windowAgeMs(kWindowMs));
+    TEST_ASSERT_EQUAL_UINT32(0, guard.windowAgeMs(kDefaultWindowMs));
     // A new window from the next sample on: it trips a full window later, not at once.
-    const uint32_t restart = kWindowMs + kPollMs;
-    TEST_ASSERT_EQUAL_UINT32(restart + kWindowMs, feedFlat(guard, hard(restart, 60.0f), restart, restart + 60000));
+    const uint32_t restart = kDefaultWindowMs + kPollMs;
+    TEST_ASSERT_EQUAL_UINT32(restart + kDefaultWindowMs, feedFlat(guard, hard(restart, 60.0f), restart, restart + 60000));
 }
 
 void test_at_and_above_the_ceiling_it_is_off() {
@@ -150,16 +154,16 @@ void test_at_and_above_the_ceiling_it_is_off() {
     Guard guard;
     TEST_ASSERT_EQUAL_UINT32(UINT32_MAX, feedFlat(guard, hard(0, kCeilingC), 0, 600000));
     TEST_ASSERT_EQUAL_UINT32(UINT32_MAX, feedFlat(guard, hard(0, 120.0f), 0, 600000));
-    TEST_ASSERT_EQUAL_UINT32(kWindowMs, feedFlat(guard, hard(0, kCeilingC - 0.25f), 0, 60000));
+    TEST_ASSERT_EQUAL_UINT32(kDefaultWindowMs, feedFlat(guard, hard(0, kCeilingC - 0.25f), 0, 60000));
 }
 
-void test_below_90_percent_output_it_is_off() {
+void test_below_80_percent_output_it_is_off() {
     Guard guard;
     Sample s = hard(0, 40.0f);
     s.outputPercent = kHighOutputPercent - 0.1f;
     TEST_ASSERT_EQUAL_UINT32(UINT32_MAX, feedFlat(guard, s, 0, 600000));
     s.outputPercent = kHighOutputPercent;
-    TEST_ASSERT_EQUAL_UINT32(kWindowMs, feedFlat(guard, s, 0, 60000));
+    TEST_ASSERT_EQUAL_UINT32(kDefaultWindowMs, feedFlat(guard, s, 0, 60000));
 }
 
 void test_a_sensor_in_error_is_left_to_the_read_error_cut_off() {
@@ -177,16 +181,16 @@ void test_the_millisecond_counter_may_wrap() {
     Guard guard;
     const uint32_t start = UINT32_MAX - 10000u; // wraps 10 s into the window
     TEST_ASSERT_FALSE(guard.update(hard(start, 30.0f)));
-    TEST_ASSERT_FALSE(guard.update(hard(start + kWindowMs - 1u, 30.0f)));
-    TEST_ASSERT_TRUE(guard.update(hard(start + kWindowMs, 30.0f)));
+    TEST_ASSERT_FALSE(guard.update(hard(start + kDefaultWindowMs - 1u, 30.0f)));
+    TEST_ASSERT_TRUE(guard.update(hard(start + kDefaultWindowMs, 30.0f)));
 }
 
 void test_after_a_trip_it_starts_from_scratch() {
     Guard guard;
-    TEST_ASSERT_EQUAL_UINT32(kWindowMs, feedFlat(guard, hard(0, 30.0f), 0, 60000));
-    TEST_ASSERT_EQUAL_UINT32(0, guard.windowAgeMs(kWindowMs));
-    const uint32_t next = kWindowMs + kPollMs;
-    TEST_ASSERT_EQUAL_UINT32(next + kWindowMs, feedFlat(guard, hard(next, 30.0f), next, next + 60000));
+    TEST_ASSERT_EQUAL_UINT32(kDefaultWindowMs, feedFlat(guard, hard(0, 30.0f), 0, 60000));
+    TEST_ASSERT_EQUAL_UINT32(0, guard.windowAgeMs(kDefaultWindowMs));
+    const uint32_t next = kDefaultWindowMs + kPollMs;
+    TEST_ASSERT_EQUAL_UINT32(next + kDefaultWindowMs, feedFlat(guard, hard(next, 30.0f), next, next + 60000));
 }
 
 void test_a_long_gap_with_a_rise_does_not_trip() {
@@ -195,6 +199,61 @@ void test_a_long_gap_with_a_rise_does_not_trip() {
     TEST_ASSERT_FALSE(guard.update(hard(0, 30.0f)));
     TEST_ASSERT_FALSE(guard.update(hard(45000, 80.0f)));
     TEST_ASSERT_EQUAL_UINT32(0, guard.windowAgeMs(45000));
+}
+
+// ---- The window ----
+
+void test_without_a_step_response_the_window_is_45_s() {
+    TEST_ASSERT_EQUAL_UINT32(45000, kDefaultWindowMs);
+    TEST_ASSERT_EQUAL_UINT32(kDefaultWindowMs, Guard().windowMs());
+    // An autotune that never ran sends zeros; a broken one, anything.
+    TEST_ASSERT_EQUAL_UINT32(kDefaultWindowMs, windowMsFor(0.0f, 0.0f, 0.0f));
+    TEST_ASSERT_EQUAL_UINT32(kDefaultWindowMs, windowMsFor(9.0f, 4.6f, 0.0f));
+    TEST_ASSERT_EQUAL_UINT32(kDefaultWindowMs, windowMsFor(0.0f, 4.6f, 1.48f));
+    TEST_ASSERT_EQUAL_UINT32(kDefaultWindowMs, windowMsFor(9.0f, 0.0f, 1.48f));
+    TEST_ASSERT_EQUAL_UINT32(kDefaultWindowMs, windowMsFor(-9.0f, 4.6f, 1.48f));
+    TEST_ASSERT_EQUAL_UINT32(kDefaultWindowMs, windowMsFor(std::nanf(""), 4.6f, 1.48f));
+    TEST_ASSERT_EQUAL_UINT32(kDefaultWindowMs, windowMsFor(9.0f, std::nanf(""), 1.48f));
+    TEST_ASSERT_EQUAL_UINT32(kDefaultWindowMs, windowMsFor(9.0f, 4.6f, INFINITY));
+}
+
+void test_the_machines_autotune_gives_about_21_s() {
+    // L-167: 9 s of dead time, a 4.6 s lag, 1.48 C/s. The rise term, 9 + 3 x 3 / 1.48 = 15.1 s, is below the floor
+    // 1.3 x 9 + 2 x 4.6 = 20.9 s, which sets the window.
+    TEST_ASSERT_UINT32_WITHIN(1, 20900, windowMsFor(9.0f, 4.6f, 1.48f));
+}
+
+void test_a_slow_boiler_gets_the_rise_term() {
+    // 0.4 C/s after 12 s: 12 + 3 x 3 / 0.4 = 34.5 s, above the floor of 1.3 x 12 + 2 x 4 = 23.6 s.
+    TEST_ASSERT_UINT32_WITHIN(1, 34500, windowMsFor(12.0f, 4.0f, 0.4f));
+}
+
+void test_the_window_is_clamped_to_10_to_45_s() {
+    TEST_ASSERT_EQUAL_UINT32(10000, kMinWindowMs);
+    TEST_ASSERT_EQUAL_UINT32(45000, kMaxWindowMs);
+    // A small fast boiler: 3 s, 2 s, 3 C/s gives 6 s and a floor of 7.9 s.
+    TEST_ASSERT_EQUAL_UINT32(kMinWindowMs, windowMsFor(3.0f, 2.0f, 3.0f));
+    // A very slow one, or an autotune that measured the rate far too low, cannot loosen it past 45 s.
+    TEST_ASSERT_EQUAL_UINT32(kMaxWindowMs, windowMsFor(20.0f, 5.0f, 0.2f));
+    TEST_ASSERT_EQUAL_UINT32(kMaxWindowMs, windowMsFor(1e30f, 1e30f, 1e-30f));
+    Guard guard;
+    guard.setWindowMs(1000);
+    TEST_ASSERT_EQUAL_UINT32(kMinWindowMs, guard.windowMs());
+    guard.setWindowMs(600000);
+    TEST_ASSERT_EQUAL_UINT32(kMaxWindowMs, guard.windowMs());
+}
+
+void test_a_set_window_is_the_one_that_trips() {
+    Guard guard;
+    guard.setWindowMs(20900);
+    // The first sample at or past 20.9 s, on the 250 ms grid.
+    TEST_ASSERT_EQUAL_UINT32(21000, feedFlat(guard, hard(0, 30.0f), 0, 60000));
+}
+
+void test_a_valve_open_without_the_pump_does_not_hold_it_off() {
+    // No water flows through the boiler without the pump; the controller passes only the pump as water drawn.
+    Guard guard;
+    TEST_ASSERT_EQUAL_UINT32(kDefaultWindowMs, feedFlat(guard, hard(0, 60.0f), 0, 60000));
 }
 
 // ---- The machine's boiler in use ----
@@ -245,19 +304,23 @@ struct Outcome {
     bool tripped = false;
     float tripAtS = 0.0f;
     float boilerAtTripC = 0.0f;
-    float longestWindowS = 0.0f; // the longest a window ran without the rise: the margin is 30 s minus this
+    float longestWindowS = 0.0f; // the longest a window ran without the rise: the margin is the window minus this
     float hottestC = 0.0f;       // the boiler, which the reading follows after the dead time and the lag
     float lastReadingC = 0.0f;   // the filtered reading at the end of the run
     float reachedAtS = -1.0f;    // when the filtered reading first reached `watchC`
 };
 
+// The window the controller sets for a boiler whose autotune measured `model`.
+uint32_t windowOf(const Model &model) { return windowMsFor(model.deadTimeS, model.lagS, model.riseAtFullPower); }
+
 Outcome run(const Model &model, Script script, float startC, float seconds, Detached detached = nullptr, bool mains = true,
-            float watchC = 1000.0f) {
+            float watchC = 1000.0f, uint32_t windowMs = kDefaultWindowMs) {
     const float heatCapacity = kHeaterW / model.riseAtFullPower; // J/C
     const float lossPerS = model.riseAtFullPower * 0.07f / (101.0f - kAmbientC);
     const float steamLossPerS = model.riseAtFullPower / 20.0f;
     const int deadSteps = static_cast<int>(model.deadTimeS / kDt);
     Guard guard;
+    guard.setWindowMs(windowMs);
     Outcome out;
     float boiler = startC;
     float pipe[kMostDeadSteps];
@@ -321,7 +384,7 @@ Outcome run(const Model &model, Script script, float startC, float seconds, Deta
         s.temperatureC = filtered;
         s.outputPercent = output / 10.0f;
         s.heaterOn = heaterOn;
-        s.waterDrawn = step.pumpMlPerS > 0.0f || step.valveOpen;
+        s.waterDrawn = step.pumpMlPerS > 0.0f;
         const float age = static_cast<float>(guard.windowAgeMs(s.nowMs)) / 1000.0f;
         if (age > out.longestWindowS)
             out.longestWindowS = age;
@@ -460,17 +523,21 @@ float offTheBoilerAt300s(float t) {
 
 float roomTemperature(float) { return 22.0f; }
 
-// In normal use no window may run past these, which keeps every scenario well inside the 30 s the guard allows.
+// In normal use no window may run past these. The measured model's own window is 20.9 s and the slow model's 24.8 s.
 constexpr float kMostWindowMeasuredS = 16.0f;
 constexpr float kMostWindowSlowS = 21.0f;
 
+// Each model with the window its own autotune gives. The slow model also with the measured model's window: the machine's
+// autotune measured 1.48 C/s, but its PID heat-up needed the time of 0.8 C/s, so the slow model run with the autotune's
+// window is the hardest case for a false trip on this machine.
 void assertNeverTrips(Script script, float startC, float seconds) {
-    const Outcome measured = run(kMeasured, script, startC, seconds);
+    const Outcome measured = run(kMeasured, script, startC, seconds, nullptr, true, 1000.0f, windowOf(kMeasured));
     TEST_ASSERT_FALSE(measured.tripped);
     TEST_ASSERT_TRUE(measured.longestWindowS <= kMostWindowMeasuredS);
-    const Outcome slow = run(kSlow, script, startC, seconds);
+    const Outcome slow = run(kSlow, script, startC, seconds, nullptr, true, 1000.0f, windowOf(kSlow));
     TEST_ASSERT_FALSE(slow.tripped);
     TEST_ASSERT_TRUE(slow.longestWindowS <= kMostWindowSlowS);
+    TEST_ASSERT_FALSE(run(kSlow, script, startC, seconds, nullptr, true, 1000.0f, windowOf(kMeasured)).tripped);
 }
 
 } // namespace
@@ -520,33 +587,43 @@ void test_setpoint_steps_up_and_down_do_not_trip() { assertNeverTrips(setpointSt
 void test_standby_and_back_with_a_stale_output_does_not_trip() { assertNeverTrips(standbyToBrew, 20.0f, 700.0f); }
 
 void test_a_sensor_stuck_at_30_c_trips_within_the_window() {
-    const Outcome o = run(kMeasured, brew, 20.0f, 120.0f, stuckAt30);
-    TEST_ASSERT_TRUE(o.tripped);
     // The output saturates at the first PID step, so the window is the whole delay.
-    TEST_ASSERT_FLOAT_WITHIN(1.0f, kWindowMs / 1000.0f, o.tripAtS);
-    TEST_ASSERT_TRUE(o.boilerAtTripC < 70.0f);
+    const Outcome tuned = run(kMeasured, brew, 20.0f, 120.0f, stuckAt30, true, 1000.0f, windowOf(kMeasured));
+    TEST_ASSERT_TRUE(tuned.tripped);
+    TEST_ASSERT_FLOAT_WITHIN(1.0f, windowOf(kMeasured) / 1000.0f, tuned.tripAtS);
+    TEST_ASSERT_TRUE(tuned.boilerAtTripC < 55.0f);
+    const Outcome untuned = run(kMeasured, brew, 20.0f, 120.0f, stuckAt30);
+    TEST_ASSERT_TRUE(untuned.tripped);
+    TEST_ASSERT_FLOAT_WITHIN(1.0f, kDefaultWindowMs / 1000.0f, untuned.tripAtS);
+    TEST_ASSERT_TRUE(untuned.boilerAtTripC < 90.0f);
 }
 
 void test_a_sensor_that_comes_off_the_hot_boiler_trips() {
     // The measured model heats fastest, so it gives the most heat before the trip.
-    const Outcome o = run(kMeasured, brew, 20.0f, 600.0f, offTheBoilerAt300s);
-    TEST_ASSERT_TRUE(o.tripped);
-    TEST_ASSERT_TRUE(o.tripAtS > 300.0f);
-    TEST_ASSERT_TRUE(o.tripAtS < 300.0f + 45.0f); // the output saturates within about 15 s, then the window
-    // By then the boiler has gone about as far past brew temperature as Steam mode takes it on purpose (153 C).
-    TEST_ASSERT_TRUE(o.boilerAtTripC < 160.0f);
+    const Outcome tuned = run(kMeasured, brew, 20.0f, 600.0f, offTheBoilerAt300s, true, 1000.0f, windowOf(kMeasured));
+    TEST_ASSERT_TRUE(tuned.tripped);
+    TEST_ASSERT_TRUE(tuned.tripAtS > 300.0f);
+    TEST_ASSERT_TRUE(tuned.tripAtS < 300.0f + 30.0f); // the output saturates within about 5 s, then the window
+    // About 30 C past brew temperature, well short of what Steam mode takes it to on purpose (153 C).
+    TEST_ASSERT_TRUE(tuned.boilerAtTripC < 140.0f);
+    // Without an autotune the 45 s window lets it go about as far as Steam mode and a little past, still about 15 C short
+    // of the thermal fuse (180 C).
+    const Outcome untuned = run(kMeasured, brew, 20.0f, 600.0f, offTheBoilerAt300s);
+    TEST_ASSERT_TRUE(untuned.tripped);
+    TEST_ASSERT_TRUE(untuned.tripAtS < 300.0f + 55.0f);
+    TEST_ASSERT_TRUE(untuned.boilerAtTripC < 167.0f);
 }
 
 void test_off_mains_brew_trips() {
     // The BlackPill on USB power with the machine unplugged: the heater output does nothing, so the guard trips in Brew.
     const Outcome o = run(kMeasured, brew, 22.0f, 120.0f, roomTemperature, false);
     TEST_ASSERT_TRUE(o.tripped);
-    TEST_ASSERT_FLOAT_WITHIN(1.0f, kWindowMs / 1000.0f, o.tripAtS);
+    TEST_ASSERT_FLOAT_WITHIN(1.0f, kDefaultWindowMs / 1000.0f, o.tripAtS);
 }
 
 int main(int, char **) {
     UNITY_BEGIN();
-    RUN_TEST(test_a_reading_stuck_at_30_c_under_full_output_trips_at_30_s);
+    RUN_TEST(test_a_reading_stuck_at_30_c_under_full_output_trips_when_the_window_ends);
     RUN_TEST(test_a_rise_of_3_c_in_each_window_never_trips);
     RUN_TEST(test_a_rise_just_short_of_3_c_trips);
     RUN_TEST(test_the_rise_counts_from_the_lowest_reading);
@@ -556,11 +633,17 @@ int main(int, char **) {
     RUN_TEST(test_water_drawn_holds_it_off);
     RUN_TEST(test_any_sample_that_does_not_hold_starts_the_window_again);
     RUN_TEST(test_at_and_above_the_ceiling_it_is_off);
-    RUN_TEST(test_below_90_percent_output_it_is_off);
+    RUN_TEST(test_below_80_percent_output_it_is_off);
     RUN_TEST(test_a_sensor_in_error_is_left_to_the_read_error_cut_off);
     RUN_TEST(test_the_millisecond_counter_may_wrap);
     RUN_TEST(test_after_a_trip_it_starts_from_scratch);
     RUN_TEST(test_a_long_gap_with_a_rise_does_not_trip);
+    RUN_TEST(test_without_a_step_response_the_window_is_45_s);
+    RUN_TEST(test_the_machines_autotune_gives_about_21_s);
+    RUN_TEST(test_a_slow_boiler_gets_the_rise_term);
+    RUN_TEST(test_the_window_is_clamped_to_10_to_45_s);
+    RUN_TEST(test_a_set_window_is_the_one_that_trips);
+    RUN_TEST(test_a_valve_open_without_the_pump_does_not_hold_it_off);
     RUN_TEST(test_the_measured_model_matches_the_autotune);
     RUN_TEST(test_the_slow_model_matches_the_heat_up);
     RUN_TEST(test_the_first_heat_up_from_cold_does_not_trip);

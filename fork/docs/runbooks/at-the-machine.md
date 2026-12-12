@@ -60,7 +60,7 @@ come to this:
 - **Safety paths need the full set-up.** A test on mains of a safety path (the boiler temperature cut-offs, the 20 s
   link-loss stop, the pump gate's zero-cross watchdog, the STM32 fail-safe, the task watchdog), and the install of a
   build that changes one, need the set-up of the mains rules first. Never run or suggest one without it. The heater-rise
-  check is built but off ([ADR 26](../adr/0026-the-heater-rise-check-is-off.md)): do not turn it on.
+  check is on ([ADR 43](../adr/0043-the-heater-rise-check-is-on.md)): do not turn it off.
 - **No hardware or cable changes.** Unplugging and replugging a connector for a test, or lifting the BlackPill out of its
   socket, is fine. Neither is needed to flash: the ST-Link is wired to the BlackPill in its socket.
 

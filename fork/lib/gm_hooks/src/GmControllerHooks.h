@@ -16,6 +16,8 @@ class GmControllerHooks {
     static void uartEnabled(GaggiMateServer &comms);
     // On every message from the module (handlePing()), with its time.
     static void modulePing(unsigned long now);
+    // On the module's heater settings, with the brew boiler's step response from the last autotune (0 when unknown).
+    static void boilerStepResponse(GaggiMateController &controller, float delayS, float lagS, float rate);
     // Around the `S` status dump.
     static void statusDumpBegin();
     static void statusDumpEnd();
@@ -36,9 +38,11 @@ class GmControllerHooks {
     static void checkHeaterRise(GaggiMateController &controller, unsigned long now);
     static void checkPressureReading(GaggiMateController &controller);
     static void zeroCrossShutdown(GaggiMateController &controller);
+    static void heaterRiseShutdown(GaggiMateController &controller);
 #else
     static void uartEnabled(GaggiMateServer &) {}
     static void modulePing(unsigned long) {}
+    static void boilerStepResponse(GaggiMateController &, float, float, float) {}
     static void statusDumpBegin() {}
     static void statusDumpEnd() {}
 #endif

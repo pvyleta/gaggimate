@@ -1,6 +1,6 @@
 # 26. The heater-rise check is off and shelved
 
-- **Status:** Accepted; amended by #312 (since 2026-12-12 the latch hold is built in every STM32 build, and
+- **Status:** Superseded by [ADR 43](0043-the-heater-rise-check-is-on.md) (the check is on since 2026-12-12); amended by #312 (since 2026-12-12 the latch hold is built in every STM32 build, and
   `GM_HEATER_RISE_GUARD` builds only the check's off-state notice)
 - **Date:** 2026-12-09
 - **Decided by:** Owner

@@ -678,8 +678,50 @@ class ControllerErrorMessageTests(SimTestCase):
     def test_a_pressure_sensor_error_is_named(self):
         self.assertEqual(self.message_for(66), "Pressure sensor error")  # ERROR_CODE_PRESSURE_SENSOR
 
+    def test_a_boiler_that_does_not_heat_is_named(self):
+        self.assertEqual(self.message_for(65), "Boiler not heating, check thermocouple")  # ERROR_CODE_HEATER_RISE
+
     def test_a_code_the_module_does_not_know_stays_unknown(self):
-        self.assertEqual(self.message_for(65), "Unknown error")
+        self.assertEqual(self.message_for(67), "Unknown error")
+
+
+@fork_only
+class AutotuneStepResponseTests(SimTestCase):
+    """#352: the module keeps the boiler's step response from the autotune result and sends it to the controller with the
+    heater settings, which sets the heater-rise check's window from it. The mock controller (sim/main.cpp) reports a result
+    and shows what the module last sent."""
+
+    def setUp(self):
+        super().setUp()
+        self.pid_before = self.get_json("/api/settings")["pid"]
+
+    def tearDown(self):
+        try:
+            self.m.http("POST", "/api/settings", form={"pid": self.pid_before})
+        finally:
+            super().tearDown()
+
+    def step_after_autotune(self, with_step):
+        status, _headers, body = self.m.http("POST", f"/sim/controller/autotune?step={1 if with_step else 0}")
+        self.assertEqual(status, 200, body)
+        expected = "9.000,4.600,1.4800" if with_step else "0.000,0.000,0.0000"
+        deadline = time.monotonic() + 10
+        while True:
+            status, _headers, body = self.m.http("GET", "/sim/controller/heater")
+            self.assertEqual(status, 200, body)
+            text = body.decode() if isinstance(body, bytes) else body
+            if text.strip() == expected:
+                return
+            self.assertLess(time.monotonic(), deadline, f"the module sent {text.strip()!r}, not {expected!r}")
+            self.m.pump(0.5)
+
+    def test_the_step_response_reaches_the_controller(self):
+        self.step_after_autotune(True)
+
+    def test_a_result_without_one_clears_the_old_one(self):
+        # The gains change with each autotune, so a step response from an earlier one no longer belongs to them.
+        self.step_after_autotune(True)
+        self.step_after_autotune(False)
 
 
 def masked_text_frame(payload):

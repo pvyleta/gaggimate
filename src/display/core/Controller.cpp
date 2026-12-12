@@ -402,8 +402,10 @@ void Controller::setupBluetooth() {
             ESP_LOGE(LOG_TAG, "Received error %d", error);
         }
     });
-    comms.onAutotuneResult([this](float Kp, float Ki, float Kd, float Kf) {
-        ESP_LOGI(LOG_TAG, "Received autotune values: Kp=%.3f, Ki=%.3f, Kd=%.3f, Kf=%.3f (combined)", Kp, Ki, Kd, Kf);
+    comms.onAutotuneResult([this](float Kp, float Ki, float Kd, float Kf, float delayS, float lagS, float rate) {
+        ESP_LOGI(LOG_TAG,
+                 "Received autotune values: Kp=%.3f, Ki=%.3f, Kd=%.3f, Kf=%.3f (combined); delay %.2f s, lag %.2f s, %.3f C/s",
+                 Kp, Ki, Kd, Kf, delayS, lagS, rate);
         // Guard: older controller firmware could emit zero/NaN gains (#672
         // class). Reject — keep existing PID, surface as "Autotune Failed".
         if (!std::isfinite(Kp) || !std::isfinite(Ki) || !std::isfinite(Kd) || !std::isfinite(Kf) || Kp <= 0.0f ||
@@ -417,6 +419,13 @@ void Controller::setupBluetooth() {
         // Store in simplified format with combined Kf
         snprintf(pid, sizeof(pid), "%.3f,%.3f,%.3f,%.3f", Kp, Ki, Kd, Kf);
         settings.setPid(String(pid));
+        // The boiler's step response the gains came from, which the controller can use for its own checks; a controller
+        // that does not send it leaves zeros, and the step response of an earlier autotune no longer matches the gains.
+        char step[48] = "";
+        if (std::isfinite(delayS) && std::isfinite(lagS) && std::isfinite(rate) && delayS > 0.0f && lagS > 0.0f && rate > 0.0f)
+            snprintf(step, sizeof(step), "%.3f,%.3f,%.4f", delayS, lagS, rate);
+        settings.setBoilerStepResponse(String(step));
+        setHeaterSettings(); // the controller already runs the new gains; this brings it the step response
         pluginManager->trigger("controller:autotune:result");
         autotuning = false;
     });
@@ -830,6 +839,9 @@ String Controller::getSystemStateMessage() const {
         // off until it restarts (L-196).
         if (error == ERROR_CODE_ZERO_CROSS)
             return "Pump zero-cross lost, restart...";
+        // The heater ran hard and the boiler's reading did not rise; it holds every output off until it restarts (#352).
+        if (error == ERROR_CODE_HEATER_RISE)
+            return "Boiler not heating, check thermocouple";
 #endif
         return error == ERROR_CODE_RUNAWAY ? "Temperature error, restart..." : "Unknown error";
     case SYSTEM_WAITING_CONTROLLER:
@@ -1013,8 +1025,11 @@ void Controller::setHeaterSettings() {
     parseFloatCsv(settings.getPid(), pid, 4, 0.0f);
     float steamPid[3];
     parseFloatCsv(settings.getSteamPid(), steamPid, 3, 0.0f);
+    float step[3];
+    parseFloatCsv(settings.getBoilerStepResponse(), step, 3, 0.0f);
     comms.sendHeaterSettings(pid[0], pid[1], pid[2], pid[3], settings.isHeaterCoordinationEnabled(),
-                             static_cast<uint32_t>(settings.getHeaterHandoverMs()), steamPid[0], steamPid[1], steamPid[2]);
+                             static_cast<uint32_t>(settings.getHeaterHandoverMs()), steamPid[0], steamPid[1], steamPid[2],
+                             step[0], step[1], step[2]);
 }
 
 int Controller::getTargetGrindDuration() const { return settings.getTargetGrindDuration(); }

@@ -26,6 +26,7 @@ constexpr size_t NONE = ERROR_CODE_NONE;
 constexpr size_t RUNAWAY = ERROR_CODE_RUNAWAY;
 constexpr size_t TIMEOUT = ERROR_CODE_TIMEOUT;
 constexpr size_t ZERO_CROSS = ERROR_CODE_ZERO_CROSS;
+constexpr size_t HEATER_RISE = ERROR_CODE_HEATER_RISE;
 constexpr size_t PRESSURE = ERROR_CODE_PRESSURE_SENSOR;
 
 // Every output off, as stopOutputs() leaves them.
@@ -65,6 +66,7 @@ void test_the_code_values_are_the_protocols() {
     // The module reads these numbers; the hold must act on the same ones.
     TEST_ASSERT_EQUAL_UINT32(4, RUNAWAY);
     TEST_ASSERT_EQUAL_UINT32(64, ZERO_CROSS);
+    TEST_ASSERT_EQUAL_UINT32(65, HEATER_RISE);
     TEST_ASSERT_EQUAL_UINT32(66, PRESSURE);
     TEST_ASSERT_EQUAL_UINT32(5, TIMEOUT);
 }
@@ -75,6 +77,8 @@ void test_the_zero_cross_fault_is_held() { TEST_ASSERT_TRUE(isHeld(ZERO_CROSS));
 
 void test_the_pressure_sensor_error_is_held() { TEST_ASSERT_TRUE(isHeld(PRESSURE)); }
 
+void test_the_heater_rise_trip_is_held() { TEST_ASSERT_TRUE(isHeld(HEATER_RISE)); }
+
 void test_no_error_is_not_held() { TEST_ASSERT_FALSE(isHeld(NONE)); }
 
 void test_the_link_timeout_is_not_held() {
@@ -82,9 +86,10 @@ void test_the_link_timeout_is_not_held() {
     TEST_ASSERT_FALSE(isHeld(TIMEOUT));
 }
 
-void test_only_the_temperature_and_zero_cross_faults_latch_until_a_restart() {
+void test_only_the_temperature_zero_cross_and_heater_rise_faults_latch_until_a_restart() {
     TEST_ASSERT_TRUE(latchesUntilRestart(RUNAWAY));
     TEST_ASSERT_TRUE(latchesUntilRestart(ZERO_CROSS));
+    TEST_ASSERT_TRUE(latchesUntilRestart(HEATER_RISE));
     TEST_ASSERT_FALSE(latchesUntilRestart(PRESSURE)); // clears by itself
     TEST_ASSERT_FALSE(latchesUntilRestart(TIMEOUT));
     TEST_ASSERT_FALSE(latchesUntilRestart(NONE));
@@ -187,7 +192,7 @@ void test_a_setpoint_that_lands_after_the_trip_is_undone_at_the_next_loop_pass()
                 outputs = allOff(); // stopOutputs()
         }
     };
-    for (size_t code : {RUNAWAY, ZERO_CROSS, PRESSURE}) {
+    for (size_t code : {RUNAWAY, ZERO_CROSS, HEATER_RISE, PRESSURE}) {
         Controller c;
         c.outputs.heaterSetpoint = 93.0f;
         const bool passedCheck = c.error == NONE; // the handler's errorState check
@@ -209,6 +214,22 @@ void test_the_zero_cross_fault_replaces_none_the_timeout_and_the_pressure_sensor
         TEST_ASSERT_TRUE(latchUnlessLatched(error, ZERO_CROSS));
         TEST_ASSERT_EQUAL_UINT32(ZERO_CROSS, error.load());
     }
+}
+
+void test_the_heater_rise_trip_latches_as_the_zero_cross_fault_does() {
+    for (size_t from : {NONE, TIMEOUT, PRESSURE}) {
+        std::atomic<size_t> error{from};
+        TEST_ASSERT_TRUE(latchUnlessLatched(error, HEATER_RISE));
+        TEST_ASSERT_EQUAL_UINT32(HEATER_RISE, error.load());
+    }
+    for (size_t latched : {RUNAWAY, ZERO_CROSS}) {
+        std::atomic<size_t> error{latched};
+        TEST_ASSERT_FALSE(latchUnlessLatched(error, HEATER_RISE));
+        TEST_ASSERT_EQUAL_UINT32(latched, error.load());
+    }
+    std::atomic<size_t> error{HEATER_RISE};
+    TEST_ASSERT_FALSE(latchUnlessLatched(error, ZERO_CROSS)); // and the other way round
+    TEST_ASSERT_EQUAL_UINT32(HEATER_RISE, error.load());
 }
 
 void test_a_latched_fault_stays_the_one_reported() {
@@ -244,7 +265,8 @@ int main(int, char **) {
     RUN_TEST(test_the_pressure_sensor_error_is_held);
     RUN_TEST(test_no_error_is_not_held);
     RUN_TEST(test_the_link_timeout_is_not_held);
-    RUN_TEST(test_only_the_temperature_and_zero_cross_faults_latch_until_a_restart);
+    RUN_TEST(test_the_heater_rise_trip_is_held);
+    RUN_TEST(test_only_the_temperature_zero_cross_and_heater_rise_faults_latch_until_a_restart);
     RUN_TEST(test_all_off_is_off);
     RUN_TEST(test_each_heater_demand_alone_counts);
     RUN_TEST(test_each_water_output_alone_counts);
@@ -254,6 +276,7 @@ int main(int, char **) {
     RUN_TEST(test_a_pressure_target_under_the_pressure_sensor_error_is_stopped_though_the_power_reads_0);
     RUN_TEST(test_a_setpoint_that_lands_after_the_trip_is_undone_at_the_next_loop_pass);
     RUN_TEST(test_the_zero_cross_fault_replaces_none_the_timeout_and_the_pressure_sensor_error);
+    RUN_TEST(test_the_heater_rise_trip_latches_as_the_zero_cross_fault_does);
     RUN_TEST(test_a_latched_fault_stays_the_one_reported);
     RUN_TEST(test_a_runaway_latched_between_the_load_and_the_store_is_not_overwritten);
     RUN_TEST(test_a_timeout_cleared_between_the_load_and_the_store_is_tried_again);

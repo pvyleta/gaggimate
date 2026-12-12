@@ -493,6 +493,11 @@ class LogScanTests(unittest.TestCase):
                      "valve again"):
             self.assertEqual(self.scan(line), {(drill.FAIL, "output came back on under an error that refuses commands")})
 
+    def test_a_heater_rise_trip_is_a_fail(self):
+        line = ("[1][E][GaggiMateController] Heater runaway: output 100% for 30 s, reading 21.50 C, lowest 21.25 C, from "
+                "21.50 C, needs +3 C. Thermocouple off the boiler?")
+        self.assertEqual(self.scan(line), {(drill.FAIL, "heater-rise trip (#352)")})
+
     def test_known_error_lines_are_not_counted_twice(self):
         found = self.scan("[1][E][ZeroCross] Gate high before any zero-cross edge: gate held off until restart")
         self.assertEqual(found, {(drill.FAIL, "zero-cross trip (#163)")})
