@@ -140,14 +140,13 @@ function RunStep({ c }) {
       <p className='text-base-content/70 text-sm'>
         {isSetup ? (
           <Trans>
-            Put a cup under the steam wand and open the steam valve. Start the run, then turn the
-            valve until the gauge holds {pressure} bar steadily, opened as far as it goes while the
-            pressure still holds. Press Stop when it is steady. Do not touch the valve after this.
+            Start the run and turn the steam valve until the gauge holds {pressure} bar, then press
+            Stop. Leave the valve there from now on.
           </Trans>
         ) : (
           <Trans>
-            Empty the jug, put it on the scale and tare it to 0 g, then put it under the steam wand.
-            The run builds {pressure} bar and holds it for {holdSeconds} s. Do not touch the valve.
+            Tare the jug and put it under the steam wand. The run holds {pressure} bar for{' '}
+            {holdSeconds} s.
           </Trans>
         )}
       </p>
@@ -181,7 +180,7 @@ function RunStep({ c }) {
       )}
       {isSetup && c.setupDone && !c.running && (
         <p className='text-success text-sm'>
-          <Trans>Set-up done. Leave the valve where it is.</Trans>
+          <Trans>Set-up done.</Trans>
         </p>
       )}
 
@@ -228,18 +227,10 @@ function RatioLine({ ratio }) {
   const { t } = useLingui();
   const value = ratio.toFixed(2);
   const percent = Math.round(Math.abs(1 / ratio - 1) * 100);
-  let verdict = t`The estimate matches the scale.`;
-  if (percent >= 1) {
-    verdict =
-      ratio < 1
-        ? t`The machine estimated ${percent} % more than the scale.`
-        : t`The machine estimated ${percent} % less than the scale.`;
-  }
-  return (
-    <div className='text-xs'>
-      <span className='font-mono'>{t`Scale ÷ estimate: ${value}`}</span> · {verdict}
-    </div>
-  );
+  let verdict = t`estimate matches`;
+  if (percent >= 1)
+    verdict = ratio < 1 ? t`estimate ${percent} % high` : t`estimate ${percent} % low`;
+  return <div className='font-mono text-xs'>{t`Scale ÷ estimate: ${value} (${verdict})`}</div>;
 }
 
 function LivePanel({ pressure, holdSeconds }) {
