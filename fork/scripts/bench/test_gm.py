@@ -639,6 +639,14 @@ class UpdateTests(unittest.TestCase):
         self.assertFalse(report["changed"])
         self.assertEqual(module.sent("req:ota-start"), [])
 
+    def test_a_controller_only_change_counts_as_changed(self):
+        module = FakeModule()
+        module.display = NEW  # the module already runs it; the controller runs the old build
+        _status, report = self.run_update(module, NEW)
+        self.assertEqual(len(module.sent("req:ota-start")), 1)
+        self.assertEqual((report["module"], report["controller"], report["changed"]), (NEW, NEW, True))
+        self.assertNotIn("note", report)
+
     def test_latest_installs_what_the_module_offers(self):
         module = FakeModule(install_by_tag=False, offered=True)
         _status, report = self.run_update(module, "--latest")
