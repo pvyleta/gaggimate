@@ -1,4 +1,4 @@
-# 40. The review reads its rules from the base
+# 41. The review reads its rules from the base
 
 - **Status:** Accepted
 - **Date:** 2026-12-12

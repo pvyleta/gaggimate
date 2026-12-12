@@ -9,7 +9,7 @@ Claude only reads and returns findings. This script decides the verdict: it appr
 no earlier blocking finding is still open, and requests changes otherwise. A pull request that changes the review
 itself is judged the same way (ADR 37). Claude's rules are in .github/claude-review/rules.md and the repository's in
 AGENTS.md; the shape of its answer is ANSWER_SCHEMA below. In CI this file, the rules, AGENTS.md and CLAUDE.md come from
-the base branch, so a pull request is judged by the review and the rules already merged (ADR 40).
+the base branch, so a pull request is judged by the review and the rules already merged (ADR 41).
 
 Exit status of local: 0 the review ran, 2 wrong use, 3 skipped, anything else the claude CLI's own failure.
 """

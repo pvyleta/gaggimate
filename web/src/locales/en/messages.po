@@ -1172,7 +1172,6 @@ msgid "Cooled to {target} °C. The machine is in Standby."
 msgstr "Cooled to {target} °C. The machine is in Standby."
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Could not delete calibration profile: {message}"
 msgstr "Could not delete calibration profile: {message}"
 
@@ -1209,6 +1208,10 @@ msgstr "Could not load release notes"
 msgid "Could not load the saved profile."
 msgstr "Could not load the saved profile."
 
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "Could not put the machine in Standby: {reason}"
+msgstr "Could not put the machine in Standby: {reason}"
+
 #: src/pages/ProfileEdit/ProfileImageUpload.jsx
 msgid "Could not read this image."
 msgstr "Could not read this image."
@@ -1218,9 +1221,12 @@ msgid "Could not remove image"
 msgstr "Could not remove image"
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Could not restore previous profile: {message}"
 msgstr "Could not restore previous profile: {message}"
+
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "Could not stop the run: {reason}"
+msgstr "Could not stop the run: {reason}"
 
 #: src/pages/Settings/tabs/BluetoothTab.jsx
 msgid "Couldn't connect to {errorAddress}"
@@ -1591,6 +1597,7 @@ msgstr "Disconnect"
 #: src/pages/Settings/index.jsx
 #: src/pages/Settings/tabs/BluetoothTab.jsx
 #: src/pages/Settings/tabs/CalibrationTab.jsx
+#: src/pages/Settings/tabs/SystemTab.jsx
 msgid "Dismiss"
 msgstr "Dismiss"
 
@@ -1661,7 +1668,6 @@ msgid "Downloading export..."
 msgstr "Downloading export..."
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Downloading shot #{shotId}"
 msgstr "Downloading shot #{shotId}"
 
@@ -3233,7 +3239,6 @@ msgid "New coefficients"
 msgstr "New coefficients"
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "New shot did not appear in history — was it cancelled?"
 msgstr "New shot did not appear in history — was it cancelled?"
 
@@ -3313,7 +3318,6 @@ msgid "No other machines found."
 msgstr "No other machines found."
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "No other profile found to switch back to."
 msgstr "No other profile found to switch back to."
 
@@ -5095,7 +5099,6 @@ msgid "Shot finished"
 msgstr "Shot finished"
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Shot finished. Waiting for it to be saved to history..."
 msgstr "Shot finished. Waiting for it to be saved to history..."
 
@@ -5127,7 +5130,6 @@ msgid "Shot start"
 msgstr "Shot start"
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Shot start was cancelled on the machine."
 msgstr "Shot start was cancelled on the machine."
 
@@ -5454,7 +5456,6 @@ msgid "Start/End"
 msgstr "Start/End"
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Starting despite warnings: {warnings}"
 msgstr "Starting despite warnings: {warnings}"
 
@@ -6118,6 +6119,26 @@ msgstr "The test was stopped before it finished."
 msgid "The update could not be completed and the device kept its current firmware. Check the network connection and start the update again."
 msgstr "The update could not be completed and the device kept its current firmware. Check the network connection and start the update again."
 
+#: src/pages/Settings/tabs/SystemTab.jsx
+msgid "The update did not start: {refusalReason}"
+msgstr "The update did not start: {refusalReason}"
+
+#: src/pages/Settings/tabs/SystemTab.jsx
+msgid "The update did not start: a shot, steam, hot water or grind is running. Start it again when that has ended."
+msgstr "The update did not start: a shot, steam, hot water or grind is running. Start it again when that has ended."
+
+#: src/pages/Settings/tabs/SystemTab.jsx
+msgid "The update did not start: another update is under way."
+msgstr "The update did not start: another update is under way."
+
+#: src/pages/Settings/tabs/SystemTab.jsx
+msgid "The update did not start: the module has no update to install. Press Save Channel & Refresh to check again."
+msgstr "The update did not start: the module has no update to install. Press Save Channel & Refresh to check again."
+
+#: src/pages/Settings/tabs/SystemTab.jsx
+msgid "The update did not start: the PID autotune is running. Start it again when it has ended."
+msgstr "The update did not start: the PID autotune is running. Start it again when it has ended."
+
 #: src/app/AppSettings.jsx
 #: src/pages/Settings/tabs/GeneralTab.jsx
 msgid "Theme"
@@ -6204,7 +6225,6 @@ msgid "timed out"
 msgstr "timed out"
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Timeout waiting for shot to finish (5min)."
 msgstr "Timeout waiting for shot to finish (5min)."
 
@@ -6325,7 +6345,6 @@ msgid "Unfavorite"
 msgstr "Unfavorite"
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "unknown"
 msgstr "unknown"
 

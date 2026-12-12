@@ -391,7 +391,7 @@ class InstallByTagTests(SimTestCase):
         self.assertIs(settings.get("installTag"), True, settings)
 
     def test_a_tag_that_is_not_a_fork_release_is_refused(self):
-        for tag in ("latest", "v1.10.0", "v1.10.0-g1a2b3c4/../x", "v1.10.0-gaggifree0"):
+        for tag in ("latest", "v1.10.0", "v1.10.0-g1a2b3c4/../x", "v1.10.0-mateuino0"):
             with self.subTest(tag=tag):
                 event = self.refusal(self.start(tag))
                 self.assertEqual(event["tag"], tag)
@@ -502,6 +502,31 @@ class UpdateStandbyTests(SimTestCase):
                                  "the download's first progress came before the Standby")
                 return
         self.fail("no evt:ota-progress within 15 s")
+
+
+@fork_only
+class UpdateRefusedTests(SimTestCase):
+    """#315: an Update pressed while a process runs is refused (WebUIPlugin::startUpdate(), OtaStartGate.h), and the
+    module answers with evt:ota-refused, carrying the request's id and a reason. The web UI's Settings page shows the
+    refusal of its own request by that id, with a text picked by the reason word for word (updateRefusal() in
+    web/src/utils/updateBlock.js, tested in web/test/update-block.test.js). The simulator runs without Node, so this
+    test checks the event the page reads, and that the process runs on."""
+
+    def test_an_update_during_a_brew_is_refused_with_the_reason_the_web_ui_shows(self):
+        self.select_profile(self.default_profile()["id"])
+        self.heat_for_brew()
+        self.m.send({"tp": "req:process:activate", "ignoreWarnings": True})
+        self.wait(["process.active==true"], 10, "the brew starts")
+        rid = uuid.uuid4().hex[:12]
+        self.m.events.clear()
+        self.m.send({"tp": "req:ota-start", "cp": "display", "rid": rid})
+        event = self.next_event("evt:ota-refused", 10, match=lambda e: e.get("rid") == rid)
+        self.assertEqual(event.get("reason"), "a shot, steam, hot water or grind is running", event)
+        self.assertEqual(event.get("cp"), "display", event)
+        status = self.m.status()
+        self.assertTrue(gm._process_active(status), f"the brew runs on: {status}")
+        self.assertEqual(status["mode"], "brew")
+        self.assertFalse([e for e in self.m.events if e.get("tp") == "evt:ota-progress"])
 
 
 @fork_only

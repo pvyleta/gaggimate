@@ -2,7 +2,7 @@
 # review, and never by itself. It signs in with a subscription token (secret CLAUDE_CODE_OAUTH_TOKEN, made with
 # "claude setup-token") and needs the Claude GitHub App on the repository.
 #
-# On a pull request from another repository it does nothing (ADR 40): the action works on the pull request's branch, so
+# On a pull request from another repository it does nothing (ADR 41): the action works on the pull request's branch, so
 # a stranger's CLAUDE.md, .claude/ settings and files could reach an agent that holds this workflow's write token and
 # the owner's Claude token, also when the owner is the one who asks.
 name: Claude

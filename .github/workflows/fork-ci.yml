@@ -112,6 +112,11 @@ jobs:
       - run: python -m unittest discover -s fork/scripts/build -p "test_slot_layout.py"
       # The module's first-install image for the install guide's browser flasher (release_fork.sh, fork/site/).
       - run: python -m unittest discover -s fork/scripts/build -p "test_merge_module_image.py"
+      # The install guide's browser ST-Link flasher for the BlackPill, against a simulated ST-Link and STM32F411.
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: node --test "fork/site/stlink/test/*.test.js"
 
   stm32:
     needs: changes

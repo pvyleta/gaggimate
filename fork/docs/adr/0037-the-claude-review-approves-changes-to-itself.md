@@ -1,6 +1,6 @@
 # 37. The Claude review approves changes to itself
 
-- **Status:** Accepted; amended by [ADR 40](0040-the-review-reads-its-rules-from-the-base.md)
+- **Status:** Accepted; amended by [ADR 41](0041-the-review-reads-its-rules-from-the-base.md)
 - **Date:** 2026-12-11
 - **Decided by:** Owner
 

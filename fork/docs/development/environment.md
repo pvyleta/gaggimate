@@ -310,7 +310,7 @@ workflow that publishes releases is active on the fork.
 |---|---|---|---|
 | `CLAUDE_CODE_OAUTH_TOKEN` | 2026-12-08 | the Claude review and the Claude GitHub Action | `claude setup-token` (4.5) |
 | `SONAR_TOKEN` | 2026-12-08 | the `sonar` job | SonarQube Cloud (4.5) |
-| `GAGGIFREE_KEYSTORE_BASE64`, `GAGGIFREE_KEYSTORE_PASSWORD`, `GAGGIFREE_KEY_ALIAS`, `GAGGIFREE_KEY_PASSWORD` | not set yet (2026-12-11) | `fork-apk.yml`: the APK's signing key | `keytool`, releasing.md section 10.2 |
+| `MATEUINO_KEYSTORE_BASE64`, `MATEUINO_KEYSTORE_PASSWORD`, `MATEUINO_KEY_ALIAS`, `MATEUINO_KEY_PASSWORD` | not set yet (2026-12-11) | `fork-apk.yml`: the APK's signing key | `keytool`, releasing.md section 10.2 |
 
 **Labels and the project board.** Work is tracked in GitHub Issues with labels and one
 [project board](https://github.com/users/pvyleta/projects/1)
@@ -346,7 +346,7 @@ runs everything.
 |---|---|---|
 | `changes` | always | Finds the base commit and decides which jobs are needed (above). |
 | `format` | always | Python 3.11, `pip install clang-format==20.1.8`, fetches upstream's `master` to find the fork's own files, then `fork/scripts/ci/check_format.sh`: fails on a changed line that clang-format would rewrite and on a file the fork added that is not formatted. A failure of `git clang-format` itself (an exit above 1, or 1 with no diff) fails it too (since 2026-12-11, #240; before, it passed as "formatted"). |
-| `doc-refs` | always | Python 3.12 (since 2026-12-11, #240, for unittest's exit 5 when it ran no tests: a test file below that was renamed, moved or emptied fails the job; 3.11 passed it with "Ran 0 tests"), `markdown-it-py` from `fork/scripts/ci/doc-refs-requirements.txt` (hash-pinned), then `fork/scripts/ci/check_doc_refs.py`: fails on an ID in a source file that the docs do not define ([ADR 18](../adr/0018-helpful-ids-stay-in-code-comments.md)) and on a relative link in the fork's Markdown (`fork/`, `AGENTS.md`, `CLAUDE.md`) that points at no tracked file. Also the host tests of `check_doc_refs.py`, `claude_review.py`, `shard_robot.py`, `fork/scripts/dev/install_needs_owner.py` (the install gate of AGENTS.md hard rule 5), `fork/scripts/build/test_slot_layout.py` (the Python copies of the slot header layout against `gm_slots_logic.h`; since 2026-12-11) and `fork/scripts/build/test_merge_module_image.py` (the module's first-install image; since 2026-12-11). |
+| `doc-refs` | always | Python 3.12 (since 2026-12-11, #240, for unittest's exit 5 when it ran no tests: a test file below that was renamed, moved or emptied fails the job; 3.11 passed it with "Ran 0 tests"), `markdown-it-py` from `fork/scripts/ci/doc-refs-requirements.txt` (hash-pinned), then `fork/scripts/ci/check_doc_refs.py`: fails on an ID in a source file that the docs do not define ([ADR 18](../adr/0018-helpful-ids-stay-in-code-comments.md)) and on a relative link in the fork's Markdown (`fork/`, `AGENTS.md`, `CLAUDE.md`) that points at no tracked file. Also the host tests of `check_doc_refs.py`, `claude_review.py`, `shard_robot.py`, `fork/scripts/dev/install_needs_owner.py` (the install gate of AGENTS.md hard rule 5), `fork/scripts/build/test_slot_layout.py` (the Python copies of the slot header layout against `gm_slots_logic.h`; since 2026-12-11) and `fork/scripts/build/test_merge_module_image.py` (the module's first-install image; since 2026-12-11). Since 2026-12-11 (#321) also Node from `.nvmrc` and `node --test "fork/site/stlink/test/*.test.js"`: the install guide's browser ST-Link flasher against a simulated ST-Link and STM32F411. |
 | `stm32` | code | `fork/scripts/ci/build_report.sh` builds `controller-stm32-blackpill`, its slot builds `-a` and `-b`, `stm32-bootloader`, and the test-fault builds `controller-stm32-blackpill-faulttest` and `-faulttest-a`, and reports their flash, RAM and image sizes in the job summary. It fails if `nm` finds `gm_test_fault_poll` in a daily image or not in a test-fault one (the two test-fault builds and the check added 2026-12-11, #235). |
 | `stock` | code, pull requests only | `fork/scripts/ci/compare_images.sh <base> controller`: fails if the stock controller differs from the base's, unless the pull request has the label `stock-binary-changed`. |
 | `module` | code | Node from `.nvmrc`, then `scripts/build_webui.sh`, `fork/scripts/build/build_controller_images.sh` and `display-headless-n16r8`, then merges the module's first-install image (`fork/scripts/build/merge_module_image.py`) and uploads it as the artifact `display-headless-n16r8-factory`, kept 7 days (since 2026-12-11). |
@@ -393,7 +393,8 @@ the run to check before a release ([releasing.md](../runbooks/releasing.md)).
 **The install guide on GitHub Pages.** `.github/workflows/fork-pages.yml` (since 2026-12-11) builds `fork/site/` with
 `actions/jekyll-build-pages` and deploys it with `actions/deploy-pages` to `https://pvyleta.github.io/gaggimate/`, adding
 the latest release's `display-headless-n16r8-factory.bin` and an ESP Web Tools manifest for the guide's browser flasher
-(`fork/site/README.md`). It runs on a push to `master` that changes `fork/site/` or the workflow, and by hand; a
+(`fork/site/README.md`), and (since 2026-12-11, #321) the release's two BlackPill files and a `blackpill.json` for the
+browser ST-Link flasher. It runs on a push to `master` that changes `fork/site/` or the workflow, and by hand; a
 published release (not a pre-release) starts it again on `master`, because the `github-pages` environment deploys only
 from the default branch. It needs the repository's Pages source set to "GitHub Actions" (Settings > Pages) and the
 `github-pages` environment GitHub creates with it. The `gh-pages` branch, upstream's web flasher and PR previews written
@@ -421,7 +422,7 @@ with `python -m unittest discover -s <folder> -p "test_*.py"`.
 | Local Claude review | `bash fork/scripts/dev/local_review.sh [base-ref]` on the PC, optional and only when the owner asks for it ([ADR 38](../adr/0038-the-pc-runs-only-what-covers-the-change.md), 2026-12-11): the same rules through the local `claude` CLI (`claude` on PATH, else `~/.local/bin/claude`). It removes `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` from the CLI's environment, so it never bills an API key. Committed changes only. | the same rules | none |
 | SonarQube Cloud | Organization `pvyleta`, project `pvyleta_gaggimate`, public, free plan; the analysis runs in CI (job `sonar`). It reports the check `SonarCloud Code Analysis`. No coverage is measured, so coverage is left out of the quality gate. Findings that do not fit the fork's code are excluded in the properties file, each with its reason (below). | `sonar-project.properties` | `SONAR_TOKEN` |
 | CodeQL | Default setup (Settings > Code security), not a workflow file: actions, c-cpp, csharp, javascript-typescript and python. Only the aggregate check `CodeQL` is required, not the `Analyze (...)` jobs. | none | none |
-| Claude GitHub Action | `claude.yml`, with the Claude GitHub App on the repository. It runs only when the owner writes `@claude` in a comment or review, never by itself, and not on a pull request from another repository: it reads the pull request first and ends without running the action ([ADR 40](../adr/0040-the-review-reads-its-rules-from-the-base.md), 2026-12-12). | `.github/workflows/claude.yml` | `CLAUDE_CODE_OAUTH_TOKEN` |
+| Claude GitHub Action | `claude.yml`, with the Claude GitHub App on the repository. It runs only when the owner writes `@claude` in a comment or review, never by itself, and not on a pull request from another repository: it reads the pull request first and ends without running the action ([ADR 41](../adr/0041-the-review-reads-its-rules-from-the-base.md), 2026-12-12). | `.github/workflows/claude.yml` | `CLAUDE_CODE_OAUTH_TOKEN` |
 | CodeRabbit | Off since 2026-12-09 ([ADR 21](../adr/0021-a-claude-review-replaces-coderabbit-in.md)). `.coderabbit.yaml` turns off its reviews, its status check and its status comment; the file can go once the owner has uninstalled the app (whether that has happened is not recorded). `.claude/settings.json` still denies `coderabbit` and `cr` with `--use-credits` (5); the CodeRabbit CLI is still installed on the owner's PC, unused. | `.coderabbit.yaml` (off) | none |
 
 How the Claude review behaves:
@@ -452,7 +453,7 @@ How the Claude review behaves:
   `CLAUDE.md` from the checkout. The pinned action also swaps the root's Claude Code files (`CLAUDE.md`, `AGENTS.md`,
   `.claude/`, `.mcp.json` and a few more) for the base branch's before Claude starts and keeps the change's copies
   under `.claude-pr/`; the flag is there because the base's settings have a hook that runs a script from the checkout
-  ([ADR 40](../adr/0040-the-review-reads-its-rules-from-the-base.md)).
+  ([ADR 41](../adr/0041-the-review-reads-its-rules-from-the-base.md)).
 - Only the owner's replies in review threads reach Claude, besides the review's own earlier findings.
 - A CodeRabbit "changes requested" still standing on an open pull request blocks it, and CodeRabbit no longer reviews
   again. Dismissing one is the owner's call:

@@ -6,7 +6,7 @@ CodeRabbit's `.coderabbit.yaml` (D-21). The review's approval is the one approvi
 so a change to this file, to the workflow or to `fork/scripts/ci/claude_review.py` changes what may merge without a human.
 On GitHub this file, the script, `AGENTS.md` and `CLAUDE.md` are taken from the pull request's base commit, so a change
 to them is judged by the review already merged, unless the workflow is edited to take them from elsewhere. The review
-may approve it (ADR 37, ADR 40).
+may approve it (ADR 37, ADR 41).
 
 ## The repository
 

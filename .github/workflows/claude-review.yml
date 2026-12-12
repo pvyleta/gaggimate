@@ -9,7 +9,7 @@
 # The script and the rules run from the pull request's base commit, so a pull request is judged by the review already
 # merged, also when it changes the review (ADR 37). AGENTS.md and CLAUDE.md come from the base commit too, and Claude
 # Code loads no settings, hooks or CLAUDE.md from the checkout, so that a pull request cannot rewrite the rules it is
-# judged by or configure the review (ADR 40). This file itself still comes from the pull request, as with any
+# judged by or configure the review (ADR 41). This file itself still comes from the pull request, as with any
 # pull_request workflow: that gap is recorded in D-21.
 #
 # Every push reviews again (the ruleset dismisses an approval on a push). After answering a finding in its thread
@@ -100,7 +100,7 @@ jobs:
           # no settings, hooks or CLAUDE.md from the checkout. Before Claude starts, the action already puts the base
           # branch's copies of the root's Claude Code files (CLAUDE.md, AGENTS.md, .claude/, .mcp.json) in place of
           # the change's and keeps the change's in .claude-pr/. That alone is not enough: the base's settings have a
-          # SessionStart hook that runs a script from the checkout, which is the change's (ADR 40).
+          # SessionStart hook that runs a script from the checkout, which is the change's (ADR 41).
           claude_args: >-
             --setting-sources user
             --model ${{ steps.prepare.outputs.model }}

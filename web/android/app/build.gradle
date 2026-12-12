@@ -48,7 +48,7 @@ android {
         // not covered by the licence. `assembleFork` makes it; the web UI's update reads this fork's releases.
         fork {
             initWith release
-            applicationIdSuffix ".gaggifree"
+            applicationIdSuffix ".mateuino"
             matchingFallbacks = ['release']
         }
     }
