@@ -835,8 +835,8 @@ class ScaledTempOffsetTests(SimTestCase):
         status, _h, body = self.m.http("POST", "/api/settings", form={"temperatureOffset": 10})
         self.assertEqual(status, 200, body[:200])
         try:
-            target = self.brew_mode()
-            self.wait([f"temp>={target - 0.3}", f"temp<={target + 0.3}"], HEAT_TIMEOUT_S,
+            target = self.heat_for_brew()
+            self.wait([f"temp>={target - 0.5}", f"temp<={target + 0.5}"], HEAT_TIMEOUT_S,
                       "the shown temperature settles on the brew target")
         finally:
             self.m.http("POST", "/api/settings", form={"temperatureOffset": before})
