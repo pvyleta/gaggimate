@@ -48,8 +48,12 @@ MODE_NAMES = {v: k for k, v in MODES.items()}
 
 EXIT_OK, EXIT_FAIL, EXIT_UNREACHABLE = 0, 1, 2
 
-# The fork's release tags (releasing.md section 3.1), as the module accepts them: a test build, or a release.
-RELEASE_TAG = re.compile(r"v\d+\.\d+\.\d+-(g[0-9a-f]{7}|mateuino[1-9]\d*)")
+# A tag the module installs by name: any name that stays one path segment of the download URL, as gm_ota::isInstallableTag()
+# in fork/lib/gm_update/src/OtaTag.h has it. Like upstream, no rule on the name itself (releasing.md section 3.1).
+RELEASE_TAG = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,31}")
+# A tag that reads as a version is what its build reports (release_fork.sh stamps the tag; a build at a tag describes as
+# it). Any other name, such as "nightly", says nothing about the version the build reports.
+VERSION_TAG = re.compile(r"v\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?")
 # The module's update phases (lib/OTA/src/GitHubOTA.h).
 OTA_PHASE_FINISHED, OTA_PHASE_FAILED = 4, 5
 # The controller's version crosses J1 in 24 bytes, so the module reports at most this much of it.
@@ -1321,11 +1325,11 @@ def cmd_update(m, args):
         return EXIT_OK
     if args.tag:
         if not RELEASE_TAG.fullmatch(args.tag):
-            raise GmError(f"{args.tag!r} is not one of the fork's release tags")
+            raise GmError(f"{args.tag!r} is not a tag the module installs: letters, digits, '.', '_' and '-', at most 32")
         if not before.get("installTag"):
             raise GmError(f"the module's firmware ({before.get('displayVersion')}) cannot install a release by tag: "
                           "publish a release and use --latest, or flash it over USB")
-        if runs(before, args.tag):
+        if VERSION_TAG.fullmatch(args.tag) and runs(before, args.tag):
             emit({"installed": args.tag, "changed": False, **versions(before)})
             return EXIT_OK
 
@@ -1338,8 +1342,9 @@ def cmd_update(m, args):
     request = {"tp": "req:ota-start", "cp": "display", "rid": uuid.uuid4().hex[:12]}
     try:
         if args.tag:
-            target = args.tag
-            request["tag"] = target
+            request["tag"] = args.tag
+            # A tag that is no version, such as "nightly": see what the build reports, as for --latest.
+            target = args.tag if VERSION_TAG.fullmatch(args.tag) else None
         else:
             # Sending a channel makes the module look now, not within 30 minutes. It is "latest", where releases are.
             m.send({"tp": "req:ota-settings", "update": True, "channel": "latest"})
@@ -1368,7 +1373,7 @@ def cmd_update(m, args):
         new = info.get("displayVersion")
         return new != before.get("displayVersion") and runs(info, new)
 
-    installed = _wait_for_build(m, arrived, target or "the new release", deadline, hold)["displayVersion"]
+    installed = _wait_for_build(m, arrived, target or args.tag or "the new release", deadline, hold)["displayVersion"]
     _stay_in_standby(m, args.settle, hold)
     # The controller can go back to its old build during the trial: report only what runs now.
     settled = ota_info(m)
@@ -1509,7 +1514,7 @@ def build_parser():
     p.set_defaults(run=cmd_http)
 
     p = sub.add_parser("update", help="show both boards' versions, or install a release on them (restarts the module)")
-    p.add_argument("tag", nargs="?", help="a release or test build of the fork, e.g. v1.10.0-g1a2b3c4")
+    p.add_argument("tag", nargs="?", help="a release or test build of the fork, e.g. v1.10.0-g1a2b3c4, or any other release tag")
     p.add_argument("--latest", action="store_true", help="instead of a tag: the module's own Update, if it offers one")
     p.add_argument("--wait", type=float, default=600, help="seconds for the whole update (default %(default)s)")
     p.add_argument("--start-timeout", type=float, default=30, help="seconds for the module to start")

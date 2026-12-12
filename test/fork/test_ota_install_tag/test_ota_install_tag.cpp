@@ -11,36 +11,50 @@ using namespace gm_ota;
 void setUp() {}
 void tearDown() {}
 
-void test_the_two_shapes_the_release_script_makes_are_installable() {
+void test_the_fork_tags_are_installable() {
     TEST_ASSERT_TRUE(isInstallableTag("v1.10.0-g1a2b3c4"));
     TEST_ASSERT_TRUE(isInstallableTag("v1.10.0-gabcdef0"));
     TEST_ASSERT_TRUE(isInstallableTag("v1.10.0-mateuino1"));
     TEST_ASSERT_TRUE(isInstallableTag("v12.0.3-mateuino10"));
 }
 
-void test_nothing_else_reaches_the_download_url() {
+void test_any_other_release_name_is_installable_too() {
+    const char *accepted[] = {
+        "v1.10.0",                      // upstream's stable name
+        "nightly",                      // upstream's moving nightly tag
+        "v1.10.0-12-g1a2b3c4",          // upstream's nightly version string
+        "v1.10.0-gaggifree4",           // a retired word (ADR 40)
+        "v1.11.0-espresso1",            // a word that may come next
+        "v1.11.0-alpha1",               // a word that sorts before the 'g' of test builds
+        "v1.10.0-MateUino1",            // upper case
+        "v1.11.0-rc.1",                 // semver's dotted pre-release
+        "v1.10.0-mateuino1-3-g1a2b3c4", // no release has that name: the download fails and the module keeps its build
+        "v1.10.0-g1a2b3c4-dirty",
+        "release_2",
+        "v1.10.0-mateuino1111111111111111", // 32 characters
+    };
+    for (const char *tag : accepted)
+        TEST_ASSERT_TRUE_MESSAGE(isInstallableTag(tag), tag);
+}
+
+void test_nothing_leaves_its_path_segment_in_the_download_url() {
     const char *refused[] = {
         "",
-        "latest",
-        "nightly",
-        "1.10.0-g1a2b3c4",   // no v
-        "v1.10.0",           // upstream's own name
-        "v1.10-g1a2b3c4",    // two numbers
-        "v1.10.0-g1a2b3c",   // six digits
-        "v1.10.0-g1a2b3c4d", // eight
-        "v1.10.0-g1A2B3C4",  // upper case
-        "v1.10.0-mateuino",  // no build number
-        "v1.10.0-mateuino0",
-        "v1.10.0-gaggifree4",           // the retired name of the first four releases (ADR 40)
-        "v1.10.0-MateUino1",            // the tag is lower case
-        "v1.10.0-mateuino1-3-g1a2b3c4", // an untagged build after a release: no release has that name
-        "v1.10.0-g1a2b3c4-dirty",
+        ".",
+        "..",
+        "-v1.10.0",
+        "_v1.10.0",
         "v1.10.0-g1a2b3c4/",
+        "v1.10.0-g1a2b3c4/x",
         "v1.10.0-g1a2b3c4?x=1",
+        "v1.10.0-g1a2b3c4#x",
+        "v1.10.0-g1a2b3c4%2F",
+        "v1.10.0-g1a2b3c4\\x",
         "v1.10.0-g1a2b3c4 ",
+        "v1.10.0-g1a2b3c4\n",
         "v1.10.0-../../../other/repo",
         "../v1.10.0-g1a2b3c4",
-        "v1.10.0-mateuino1111111111111111111", // longer than any real tag
+        "v1.10.0-mateuino11111111111111111", // 33 characters
     };
     for (const char *tag : refused)
         TEST_ASSERT_FALSE_MESSAGE(isInstallableTag(tag), tag);
@@ -48,21 +62,24 @@ void test_nothing_else_reaches_the_download_url() {
 }
 
 void test_a_test_build_is_always_offered_the_latest_release() {
-    // Whatever upstream's comparison says: it orders a commit hash by its text.
+    // Whatever upstream's comparison says: it orders a commit hash by its text, and a word before 'g' below every hash.
     TEST_ASSERT_TRUE(offered("g1a2b3c4", "mateuino1", false));
     TEST_ASSERT_TRUE(offered("gfedcba9", "mateuino1", true));
+    TEST_ASSERT_TRUE(offered("g1a2b3c4", "alpha1", false));
+    TEST_ASSERT_TRUE(offered("g1a2b3c4", "12-g7654321", false)); // upstream's nightly shape
+    TEST_ASSERT_TRUE(offered("g1a2b3c4", nullptr, false));       // a plain v1.11.0
 }
 
-void test_a_test_build_is_offered_nothing_without_a_release() {
-    TEST_ASSERT_FALSE(offered("g1a2b3c4", nullptr, false));
-    TEST_ASSERT_FALSE(offered("g1a2b3c4", nullptr, true));
+void test_a_test_build_is_not_offered_another_test_build() {
     TEST_ASSERT_FALSE(offered("g1a2b3c4", "g7654321", true));
+    TEST_ASSERT_FALSE(offered("g1a2b3c4", "g7654321", false));
 }
 
 void test_other_builds_keep_upstreams_comparison() {
     TEST_ASSERT_TRUE(offered("mateuino1", "mateuino2", true));
     TEST_ASSERT_FALSE(offered("mateuino2", "mateuino1", false));
     TEST_ASSERT_TRUE(offered("mateuino1-3-g1a2b3c4", "mateuino2", true));
+    TEST_ASSERT_FALSE(offered("mateuino3", "alpha1", false));
     TEST_ASSERT_FALSE(offered(nullptr, "mateuino1", false));
 }
 
@@ -84,10 +101,11 @@ void test_one_writer_at_a_time() {
 
 int main(int, char **) {
     UNITY_BEGIN();
-    RUN_TEST(test_the_two_shapes_the_release_script_makes_are_installable);
-    RUN_TEST(test_nothing_else_reaches_the_download_url);
+    RUN_TEST(test_the_fork_tags_are_installable);
+    RUN_TEST(test_any_other_release_name_is_installable_too);
+    RUN_TEST(test_nothing_leaves_its_path_segment_in_the_download_url);
     RUN_TEST(test_a_test_build_is_always_offered_the_latest_release);
-    RUN_TEST(test_a_test_build_is_offered_nothing_without_a_release);
+    RUN_TEST(test_a_test_build_is_not_offered_another_test_build);
     RUN_TEST(test_other_builds_keep_upstreams_comparison);
     RUN_TEST(test_an_install_needs_an_idle_machine_in_standby);
     RUN_TEST(test_one_writer_at_a_time);

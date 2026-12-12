@@ -83,3 +83,4 @@ what they decided, and `git show ba6627a^:LEDGER.md` has their rows. Numbers fro
 | [39](0039-a-new-module-image-is-kept-only-once-healthy.md) | A new module image is kept only once it runs healthy | Accepted | 2026-12-11 | |
 | [40](0040-releases-are-named-mateuino.md) | Releases and the phone app are named MateUino | Accepted | 2026-12-11 | |
 | [41](0041-the-review-reads-its-rules-from-the-base.md) | The review reads its rules from the base | Accepted | 2026-12-12 | |
+| [42](0042-the-module-installs-any-url-safe-tag.md) | The module installs any release tag that is safe in the download URL | Accepted | 2026-12-12 | |

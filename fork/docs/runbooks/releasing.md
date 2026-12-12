@@ -63,9 +63,10 @@ The module's own update uses upstream's `latest` channel (`lib/OTA/src/GitHubOTA
    sees a test build.
 2. It offers that release when its version is above the version stamped in the running image (section 9.2). A module
    that runs a test build is always offered the latest release, as the way back (`gm_ota::offered()` in
-   `fork/lib/gm_update/src/OtaTag.h`). The exception is a test build from before ADR 40 (made when releases were named
-   `-gaggifree`): it is not offered a `-mateuino` release and refuses it by tag, so install a newer test build by tag
-   first, then the release.
+   `fork/lib/gm_update/src/OtaTag.h`), whatever the release's word since ADR 42. The exception is a test build from
+   before ADR 40 (made when releases were named `-gaggifree`), or from before ADR 42 with a release of another word than
+   `mateuino`: it is not offered that release and refuses it by tag, so install a newer test build by tag first, then the
+   release.
 3. Update downloads `.../download/<tag>/<GM_OTA_DISPLAY_FIRMWARE>` over HTTPS into the other app partition and restarts.
 
 The module's check runs 5 s after Wi-Fi connects, every 30 minutes after that, and at once when a client sets the
@@ -90,9 +91,10 @@ is `src/display/core/OtaStartGate.h`, tested by `test/fork/test_ota_start_gate`.
 With `GM_OTA_INSTALL_TAG`, `req:ota-start` with a `"tag"` installs `.../download/<tag>/<GM_OTA_DISPLAY_FIRMWARE>` of that
 release, whatever its version: test builds, and older releases too. `gm.py update <tag>` sends it (section 7.2).
 
-- The tag must have one of the two shapes of section 3.1 (`gm_ota::isInstallableTag()`, at most 32 characters). It
-  becomes part of the download URL, so a slash or a further dot, which could point the download at another repository,
-  never passes.
+- The tag may have any name, like upstream's releases ([ADR 42](../adr/0042-the-module-installs-any-url-safe-tag.md)):
+  `gm_ota::isInstallableTag()` asks only that it stays one path segment of the download URL, at most 32 letters, digits,
+  `.`, `_` and `-`, starting with a letter or a digit. A slash, `?`, `#`, `%`, a space or a `..` segment never passes. A
+  tag no release has fails as a download.
 - The module takes it only in Standby with no process, autotune or other update running, and looks again on its main task
   right before it writes the image.
 - A refusal is `evt:ota-refused` with the tag, the request's `rid` and the reason. A failed download is phase 5 in
@@ -155,8 +157,17 @@ tag, on 2026-12-09 (L-T92-1, [lab notebook](../lab-notebook/2026-12-09.md)).
   HEAD. It is a pre-release, never "latest".
 
 `release_fork.sh` takes a release tag only if it matches `^v[0-9]+\.[0-9]+\.[0-9]+-mateuino[1-9][0-9]*$`.
-`gm.py`'s `RELEASE_TAG` and the module's `isInstallableTag()` accept exactly the two shapes above. Why the tags look like
-this is in section 9.1.
+Which part is whose:
+
+- **The fork's:** the two shapes above, enforced only by `release_fork.sh`; install by tag (`gm.py`'s `RELEASE_TAG`, the
+  module's `isInstallableTag()`) takes any URL-safe name (ADR 42); and a module on a test build is always offered the
+  latest release, whatever its word, as the way back (`gm_ota::offered()`).
+- **Upstream's:** every other Update offer, which is upstream's semver comparison (section 9.2). It compares the words
+  as text, so a new release word must sort after the word it replaces, in lower case, or modules on the old releases are
+  not offered it; and after the `g` of test builds, which a module on a test build from before ADR 42 needs. It also reads only up to the third dot, so a build number is glued to the
+  word (section 9.1).
+
+Why the tags look like this is in section 9.1.
 
 ### 3.2 What a build is stamped with
 
@@ -313,12 +324,14 @@ pump or the valve: the controller, the J1 link and the module's process code (AG
 `python fork/scripts/bench/gm.py update <tag>` installs a release or a test build over Wi-Fi; the machine may be on mains
 ([mains-test-rules.md](../safety/mains-test-rules.md) rule 4). Nothing needs connecting. It:
 
-- refuses a tag of another shape, and a module that cannot install by tag (section 2.3);
-- reports `"changed": false` and does nothing when both boards already run the tag;
+- refuses a tag the download URL cannot take, and a module that cannot install by tag (section 2.3);
+- reports `"changed": false` and does nothing when both boards already run the tag (only for a tag that reads as a
+  version, `v<X.Y.Z>` with or without a suffix);
 - refuses while a process runs or the machine is starting, updating or autotuning, and otherwise puts it in Standby;
 - sends `req:ota-start` with the tag and follows the download. A refusal by the module or a failed download ends it, and
   the mode is restored as below;
-- waits through the module's restart until both boards report the tag, then holds Standby for 75 s (`--settle`), past the
+- waits through the module's restart until both boards report the tag (for another name, such as `nightly`, until both
+  report the same new version), then holds Standby for 75 s (`--settle`), past the
   new controller's 60 s trial, and checks both versions again;
 - restores Brew if the machine was in Brew, Steam, Water or Grind before. If someone changed the mode meanwhile, it leaves
   the machine as it is and says why.
@@ -486,9 +499,9 @@ running one, comparing what `from_string()` and `semver_compare()` (`semver_exte
 - **Test builds do not order among themselves.** `compare_prerelease()` in `semver.c` reads the hash as text, so a test
   build is above or below another test build by the accident of its hash. Hence install by tag. A release does order
   against them: its word starts with `m`, after the `g` of every hash, so a release is above every test build of its
-  base. The module still offers the latest release to a module that runs a test build (section 2.2), except a pre-ADR 40
-  one, which does not know the `mateuino` word. The first
-  `-mateuino1` is above the retired `-gaggifree<N>` names too, so a module still on one of them is offered it.
+  base. The module still offers the latest release to a module that runs a test build (section 2.2), whatever its word
+  since ADR 42; a test build from before ADR 40 knows only the `gaggifree` word, and one from before ADR 42 only
+  `mateuino`. The first `-mateuino1` is above the retired `-gaggifree<N>` names too, so a module still on one of them is offered it.
 - An untagged build, `v0.0.0-g<sha>`, reads below every release. Two untagged builds order by the text of their hashes,
   not by age: a digit ranks below a letter, and digit runs compare as numbers.
 - A build after upstream's tag (`v1.10.0-87-g<sha>`, in a clone with upstream's tags and no fork tag) reads below every
