@@ -3,6 +3,7 @@
 #ifdef GM_CONTROLLER_SLOTS
 
 #include <Preferences.h>
+#include <RejectionNote.h>
 #include <UpdateClaim.h>
 #include <cstdarg>
 #include <cstdio>
@@ -364,8 +365,9 @@ bool ControllerSlots::nextPlan(const uint8_t bundled[SLOT_COUNT][MD5_LEN], InfoA
             return false;
         }
         if (plan.kind == PlanKind::Rejected) {
-            note("slot %c holds this build, rejected (reason %u, %u failed trials): not sent again (D7)", slotName(plan.slot),
-                 state.slots[plan.slot].rejectReason, failedTrials(state.slots[plan.slot]));
+            char why[gm::REJECTION_TEXT_LEN];
+            gm::rejectionText(state.slots[plan.slot], why, sizeof(why));
+            note("slot %c holds this build, %s: not sent again (D7)", slotName(plan.slot), why);
             return false;
         }
         // Nothing runs while the bootloader waits; the application needs the machine idle.
@@ -603,8 +605,9 @@ void ControllerSlots::followUp(uint8_t slot) {
         }
         const SlotInfo &target = state.slots[slot];
         if (target.valid && target.rejected) {
-            note("slot %c was rejected (reason %u, %u failed trials); slot %c runs", slotName(slot), target.rejectReason,
-                 failedTrials(target), slotName(state.running));
+            char why[gm::REJECTION_TEXT_LEN];
+            gm::rejectionText(target, why, sizeof(why));
+            note("slot %c was %s; slot %c runs", slotName(slot), why, slotName(state.running));
             return;
         }
         if (state.who == WHO_APPLICATION && state.running == slot && target.confirmed) {

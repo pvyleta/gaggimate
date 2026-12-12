@@ -1172,7 +1172,6 @@ msgid "Cooled to {target} °C. The machine is in Standby."
 msgstr "Auf {target} °C abgekühlt. Die Maschine ist im Standby."
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Could not delete calibration profile: {message}"
 msgstr "Kalibrierprofil konnte nicht gelöscht werden: {message}"
 
@@ -1209,6 +1208,10 @@ msgstr "Release Notes konnten nicht geladen werden"
 msgid "Could not load the saved profile."
 msgstr "Das gespeicherte Profil konnte nicht geladen werden."
 
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "Could not put the machine in Standby: {reason}"
+msgstr "Die Maschine konnte nicht in den Standby versetzt werden: {reason}"
+
 #: src/pages/ProfileEdit/ProfileImageUpload.jsx
 msgid "Could not read this image."
 msgstr "Dieses Bild konnte nicht gelesen werden."
@@ -1218,9 +1221,12 @@ msgid "Could not remove image"
 msgstr "Bild konnte nicht entfernt werden"
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Could not restore previous profile: {message}"
 msgstr "Vorheriges Profil konnte nicht wiederhergestellt werden: {message}"
+
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "Could not stop the run: {reason}"
+msgstr "Der Lauf konnte nicht gestoppt werden: {reason}"
 
 #: src/pages/Settings/tabs/BluetoothTab.jsx
 msgid "Couldn't connect to {errorAddress}"
@@ -1591,6 +1597,7 @@ msgstr "Trennen"
 #: src/pages/Settings/index.jsx
 #: src/pages/Settings/tabs/BluetoothTab.jsx
 #: src/pages/Settings/tabs/CalibrationTab.jsx
+#: src/pages/Settings/tabs/SystemTab.jsx
 msgid "Dismiss"
 msgstr "Ausblenden"
 
@@ -1661,7 +1668,6 @@ msgid "Downloading export..."
 msgstr "Export wird heruntergeladen..."
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Downloading shot #{shotId}"
 msgstr "Shot #{shotId} wird heruntergeladen"
 
@@ -3233,7 +3239,6 @@ msgid "New coefficients"
 msgstr "Neue Koeffizienten"
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "New shot did not appear in history — was it cancelled?"
 msgstr "Neuer Shot ist nicht im Verlauf erschienen – wurde er abgebrochen?"
 
@@ -3313,7 +3318,6 @@ msgid "No other machines found."
 msgstr "Keine anderen Maschinen gefunden."
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "No other profile found to switch back to."
 msgstr "Kein anderes Profil zum Zurückwechseln gefunden."
 
@@ -5095,7 +5099,6 @@ msgid "Shot finished"
 msgstr "Shot beendet"
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Shot finished. Waiting for it to be saved to history..."
 msgstr "Shot beendet. Warte darauf, dass er im Verlauf gespeichert wird..."
 
@@ -5127,7 +5130,6 @@ msgid "Shot start"
 msgstr "Shot-Start"
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Shot start was cancelled on the machine."
 msgstr "Der Shot-Start wurde an der Maschine abgebrochen."
 
@@ -5454,7 +5456,6 @@ msgid "Start/End"
 msgstr "Start/Ende"
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Starting despite warnings: {warnings}"
 msgstr "Start trotz Warnungen: {warnings}"
 
@@ -6118,6 +6119,26 @@ msgstr "Der Test wurde vor dem Abschluss gestoppt."
 msgid "The update could not be completed and the device kept its current firmware. Check the network connection and start the update again."
 msgstr "Das Update konnte nicht abgeschlossen werden; das Gerät behält seine aktuelle Firmware. Prüfe die Netzwerkverbindung und starte das Update erneut."
 
+#: src/pages/Settings/tabs/SystemTab.jsx
+msgid "The update did not start: {refusalReason}"
+msgstr "Das Update wurde nicht gestartet: {refusalReason}"
+
+#: src/pages/Settings/tabs/SystemTab.jsx
+msgid "The update did not start: a shot, steam, hot water or grind is running. Start it again when that has ended."
+msgstr "Das Update wurde nicht gestartet: Bezug, Dampf, Heißwasser oder Mahlen läuft. Starte es erneut, wenn das beendet ist."
+
+#: src/pages/Settings/tabs/SystemTab.jsx
+msgid "The update did not start: another update is under way."
+msgstr "Das Update wurde nicht gestartet: Ein anderes Update läuft gerade."
+
+#: src/pages/Settings/tabs/SystemTab.jsx
+msgid "The update did not start: the module has no update to install. Press Save Channel & Refresh to check again."
+msgstr "Das Update wurde nicht gestartet: Das Modul hat kein Update zu installieren. Drücke „Kanal speichern & aktualisieren“, um erneut zu prüfen."
+
+#: src/pages/Settings/tabs/SystemTab.jsx
+msgid "The update did not start: the PID autotune is running. Start it again when it has ended."
+msgstr "Das Update wurde nicht gestartet: Die PID-Autotune-Abstimmung läuft. Starte es erneut, wenn sie beendet ist."
+
 #: src/app/AppSettings.jsx
 #: src/pages/Settings/tabs/GeneralTab.jsx
 msgid "Theme"
@@ -6204,7 +6225,6 @@ msgid "timed out"
 msgstr "Zeitüberschreitung"
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Timeout waiting for shot to finish (5min)."
 msgstr "Zeitüberschreitung beim Warten auf das Ende des Shots (5 min)."
 
@@ -6325,7 +6345,6 @@ msgid "Unfavorite"
 msgstr "Aus Favoriten entfernen"
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "unknown"
 msgstr "unbekannt"
 

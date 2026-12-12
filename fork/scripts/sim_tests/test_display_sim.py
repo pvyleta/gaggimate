@@ -505,6 +505,31 @@ class UpdateStandbyTests(SimTestCase):
 
 
 @fork_only
+class UpdateRefusedTests(SimTestCase):
+    """#315: an Update pressed while a process runs is refused (WebUIPlugin::startUpdate(), OtaStartGate.h), and the
+    module answers with evt:ota-refused, carrying the request's id and a reason. The web UI's Settings page shows the
+    refusal of its own request by that id, with a text picked by the reason word for word (updateRefusal() in
+    web/src/utils/updateBlock.js, tested in web/test/update-block.test.js). The simulator runs without Node, so this
+    test checks the event the page reads, and that the process runs on."""
+
+    def test_an_update_during_a_brew_is_refused_with_the_reason_the_web_ui_shows(self):
+        self.select_profile(self.default_profile()["id"])
+        self.heat_for_brew()
+        self.m.send({"tp": "req:process:activate", "ignoreWarnings": True})
+        self.wait(["process.active==true"], 10, "the brew starts")
+        rid = uuid.uuid4().hex[:12]
+        self.m.events.clear()
+        self.m.send({"tp": "req:ota-start", "cp": "display", "rid": rid})
+        event = self.next_event("evt:ota-refused", 10, match=lambda e: e.get("rid") == rid)
+        self.assertEqual(event.get("reason"), "a shot, steam, hot water or grind is running", event)
+        self.assertEqual(event.get("cp"), "display", event)
+        status = self.m.status()
+        self.assertTrue(gm._process_active(status), f"the brew runs on: {status}")
+        self.assertEqual(status["mode"], "brew")
+        self.assertFalse([e for e in self.m.events if e.get("tp") == "evt:ota-progress"])
+
+
+@fork_only
 class SwitchResyncTests(SimTestCase):
     """GM_SWITCH_RESYNC (T-69, T-96): a latching rocker that is on when the controller link comes up is its state, not a
     press. The mock controller's hooks (sim/main.cpp) set a rocker and restart the controller; with `settle` its first read

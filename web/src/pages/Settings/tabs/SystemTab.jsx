@@ -9,7 +9,8 @@ import { faCaretRight } from '@fortawesome/free-solid-svg-icons/faCaretRight';
 import { Spinner } from '../../../components/Spinner.jsx';
 import Section from '../../../components/Card.jsx';
 import { PatchNotes } from '../PatchNotes.jsx';
-import { updateBlockedBy, updateGreyReason } from '../../../utils/updateBlock.js';
+import { updateBlockedBy, updateGreyReason, updateRefusal } from '../../../utils/updateBlock.js';
+import uuidv4 from '../../../utils/uuid.js';
 
 const imageUrlToBase64 = async blob => {
   return new Promise((onSuccess, onError) => {
@@ -254,6 +255,19 @@ export function SystemTab() {
     autotune: t`Updates wait until the PID autotune ends.`,
     updating: t`Another update is under way.`,
   }[updateGreyReason(machine.value.status, formData)];
+  // The id of the last req:ota-start this page sent, and the module's refusal of it.
+  const updateRidRef = useRef(null);
+  const [refusal, setRefusal] = useState(null);
+  const refusalReason = refusal?.reason;
+  const refusalText =
+    refusal &&
+    {
+      process: t`The update did not start: a shot, steam, hot water or grind is running. Start it again when that has ended.`,
+      autotune: t`The update did not start: the PID autotune is running. Start it again when it has ended.`,
+      updating: t`The update did not start: another update is under way.`,
+      nothing: t`The update did not start: the module has no update to install. Press Save Channel & Refresh to check again.`,
+      other: t`The update did not start: ${refusalReason}`,
+    }[refusal.key];
 
   const downloadSupportData = useCallback(async () => {
     try {
@@ -298,6 +312,18 @@ export function SystemTab() {
   }, [apiService]);
 
   useEffect(() => {
+    const listenerId = apiService.on('evt:ota-refused', msg => {
+      const refused = updateRefusal(msg, updateRidRef.current);
+      if (!refused) return;
+      updateRidRef.current = null;
+      setRefusal(refused);
+    });
+    return () => {
+      apiService.off('evt:ota-refused', listenerId);
+    };
+  }, [apiService]);
+
+  useEffect(() => {
     const listenerId = apiService.on('evt:history-rebuild-progress', msg => {
       setRebuildProgress({
         total: msg.total || 0,
@@ -336,7 +362,11 @@ export function SystemTab() {
 
   const onUpdate = useCallback(
     component => {
-      apiService.send({ tp: 'req:ota-start', cp: component });
+      // The module answers a refusal to every client; the id tells this page which one is its own.
+      const rid = uuidv4();
+      updateRidRef.current = rid;
+      setRefusal(null);
+      apiService.send({ tp: 'req:ota-start', cp: component, rid });
     },
     [apiService],
   );
@@ -464,6 +494,18 @@ export function SystemTab() {
           {greyText && (
             <div role='status' className='alert alert-info md:col-span-2'>
               <span>{greyText}</span>
+            </div>
+          )}
+          {refusalText && (
+            <div role='alert' className='alert alert-error flex justify-between md:col-span-2'>
+              <span>{refusalText}</span>
+              <button
+                type='button'
+                className='btn btn-ghost btn-sm'
+                onClick={() => setRefusal(null)}
+              >
+                <Trans>Dismiss</Trans>
+              </button>
             </div>
           )}
           <button
