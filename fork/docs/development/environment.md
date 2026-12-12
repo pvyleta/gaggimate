@@ -26,7 +26,7 @@ conventions). Mark anything proposed but not done as not done.
 | Flashing, serial logs, SWD reads | Windows: the ST-Link and the boards' USB ports | 2.6 |
 | Compiler cache (ccache) | Windows, through user environment variables | 2.7 |
 | Display simulator and BlackPill simulator | WSL2 Ubuntu; the images are built on Windows | 3 |
-| CI, reviewers, merge gate | GitHub Actions, the Claude review, SonarQube Cloud, CodeQL | 4 |
+| CI, reviewers, merge gate | GitHub Actions, the Claude and Kimi reviews, SonarQube Cloud, CodeQL | 4 |
 | Agent sessions | Claude Code desktop app | 5 |
 
 ## 2. The Windows PC
@@ -291,7 +291,8 @@ token, and the upstream workflows that ask for `pull-requests: write` are disabl
 |---|---|---|---|
 | Fork CI | `fork-ci.yml` | active | The fork's checks (4.2). |
 | Fork sim nightly | `fork-sim-nightly.yml` | active | The whole BlackPill simulator suite on `master` (4.2). |
-| Claude review | `claude-review.yml` | active | The required review (4.3). |
+| Claude review | `claude-review.yml` | active | The required review and approval (4.3). |
+| Kimi review | `kimi-review.yml` | added in #360; not on `master` yet (2026-12-13) | The independent second review; becomes required after its bootstrap merge and credential setup (4.3). |
 | Claude | `claude.yml` | disabled manually | The Claude GitHub Action, on the owner's `@claude` only (4.3). Disabled 2026-12-12: in over 1,200 runs it never completed one, and every comment and review started a skipped run. |
 | CodeQL | none (default setup) | active | 4.3 |
 | `check.yml` | `check.yml` | active | Upstream's: `platformio check` on the stock `display` (not blocking) and `controller` envs. |
@@ -310,6 +311,7 @@ workflow that publishes releases is active on the fork.
 | Secret | Set | Used by | Made with |
 |---|---|---|---|
 | `CLAUDE_CODE_OAUTH_TOKEN` | 2026-12-08 | the Claude review and the Claude GitHub Action | `claude setup-token` (4.5) |
+| `KIMI_API_KEY` | not set yet (2026-12-13) | the Kimi review | a membership API key from the Kimi Code Console (4.5); the desktop OAuth sign-in is not used |
 | `SONAR_TOKEN` | 2026-12-08 | the `sonar` job | SonarQube Cloud (4.5) |
 | `MATEUINO_KEYSTORE_BASE64`, `MATEUINO_KEYSTORE_PASSWORD`, `MATEUINO_KEY_ALIAS`, `MATEUINO_KEY_PASSWORD` | 2026-12-12 | `fork-apk.yml`: the APK's signing key | `keytool` on the owner's PC, key and passwords in a folder outside the repo (back it up), releasing.md section 10.2 |
 
@@ -348,7 +350,7 @@ runs everything.
 |---|---|---|
 | `changes` | always | Finds the base commit and decides which jobs are needed (above). |
 | `format` | always | Python 3.11, `pip install clang-format==20.1.8`, fetches upstream's `master` to find the fork's own files, then `fork/scripts/ci/check_format.sh`: fails on a changed line that clang-format would rewrite and on a file the fork added that is not formatted. A failure of `git clang-format` itself (an exit above 1, or 1 with no diff) fails it too (since 2026-12-11, #240; before, it passed as "formatted"). |
-| `doc-refs` | always | Python 3.12 (since 2026-12-11, #240, for unittest's exit 5 when it ran no tests: a test file below that was renamed, moved or emptied fails the job; 3.11 passed it with "Ran 0 tests"), `markdown-it-py` from `fork/scripts/ci/doc-refs-requirements.txt` (hash-pinned), then `fork/scripts/ci/check_doc_refs.py`: fails on an ID in a source file that the docs do not define ([ADR 18](../adr/0018-helpful-ids-stay-in-code-comments.md)) and on a relative link in the fork's Markdown (`fork/`, `AGENTS.md`, `CLAUDE.md`) that points at no tracked file. Also the host tests of `check_doc_refs.py`, `claude_review.py`, `shard_robot.py`, `fork/scripts/dev/install_needs_owner.py` (the install gate of AGENTS.md hard rule 5), `fork/scripts/build/test_slot_layout.py` (the Python copies of the slot header layout against `gm_slots_logic.h`; since 2026-12-11) and `fork/scripts/build/test_merge_module_image.py` (the module's first-install image; since 2026-12-11). Since 2026-12-11 (#321) also Node from `.nvmrc` and `node --test "fork/site/stlink/test/*.test.js"`: the install guide's browser ST-Link flasher against a simulated ST-Link and STM32F411. |
+| `doc-refs` | always | Python 3.12 (since 2026-12-11, #240, for unittest's exit 5 when it ran no tests: a test file below that was renamed, moved or emptied fails the job; 3.11 passed it with "Ran 0 tests"), `markdown-it-py` from `fork/scripts/ci/doc-refs-requirements.txt` (hash-pinned), then `fork/scripts/ci/check_doc_refs.py`: fails on an ID in a source file that the docs do not define ([ADR 18](../adr/0018-helpful-ids-stay-in-code-comments.md)) and on a relative link in the fork's Markdown (`fork/`, `AGENTS.md`, `CLAUDE.md`) that points at no tracked file. Also the host tests of `check_doc_refs.py`, `claude_review.py`, `kimi_review.py`, `shard_robot.py`, `fork/scripts/dev/install_needs_owner.py` (the install gate of AGENTS.md hard rule 5), `fork/scripts/build/test_slot_layout.py` (the Python copies of the slot header layout against `gm_slots_logic.h`; since 2026-12-11) and `fork/scripts/build/test_merge_module_image.py` (the module's first-install image; since 2026-12-11). Since 2026-12-11 (#321) also Node from `.nvmrc` and `node --test "fork/site/stlink/test/*.test.js"`: the install guide's browser ST-Link flasher against a simulated ST-Link and STM32F411. |
 | `stm32` | code | `fork/scripts/ci/build_report.sh` builds `controller-stm32-blackpill`, its slot builds `-a` and `-b`, `stm32-bootloader`, and the test-fault builds `controller-stm32-blackpill-faulttest` and `-faulttest-a`, and reports their flash, RAM and image sizes in the job summary. It fails if `nm` finds `gm_test_fault_poll` in a daily image or not in a test-fault one (the two test-fault builds and the check added 2026-12-11, #235). |
 | `stock` | code, pull requests only | `fork/scripts/ci/compare_images.sh <base> controller`: fails if the stock controller differs from the base's, unless the pull request has the label `stock-binary-changed`. |
 | `module` | code | Node from `.nvmrc`, then `scripts/build_webui.sh`, `fork/scripts/build/build_controller_images.sh` and `display-headless-n16r8`, then merges the module's first-install image (`fork/scripts/build/merge_module_image.py`) and uploads it as the artifact `display-headless-n16r8-factory`, kept 7 days (since 2026-12-11). |
@@ -421,6 +423,7 @@ with `python -m unittest discover -s <folder> -p "test_*.py"`.
 | Service | How it works | Config in the repository | Secret |
 |---|---|---|---|
 | Claude review | The workflow `claude-review.yml`, on every pull request ([ADR 21](../adr/0021-a-claude-review-replaces-coderabbit-in.md)). `fork/scripts/ci/claude_review.py` gathers the change and the earlier review threads; Claude Code (`anthropics/claude-code-action` v1, pinned by SHA) reads them on the owner's subscription token, the same as the Claude GitHub Action's, with read-only tools (`Read`, `Grep`, `Glob`, at most 80 turns); the script posts its findings as one review from `github-actions[bot]`. The review approves when no finding is blocking and none from an earlier round is still open, and requests changes otherwise. It reports the check `claude-review` and gives the one approving review the merge gate needs; the repository lets Actions approve pull requests for this (4.1). Model: `opus` for every pull request. Findings are short, the suggested fix folded; nits are folded into the review's text and open no thread ([ADR 34](../adr/0034-the-claude-review-runs-on-opus-and-is-terse.md), 2026-12-10). | `.github/claude-review/rules.md` (what to report, the STRICT paths, the settled points); the answer's shape is in the script | `CLAUDE_CODE_OAUTH_TOKEN` |
+| Kimi review | The workflow `kimi-review.yml`, added by #360 ([ADR 45](../adr/0045-kimi-is-an-independent-second-review-gate.md)). The official `@moonshot-ai/kimi-code` CLI 2.10.0 runs on Node from `.nvmrc`, model `k3.1-pro` through `https://api.kimi.ai/coding/v1` on the owner's membership quota, with a base-commit custom agent limited to `Read`, `Grep`, `Glob` and at most 80 agent steps. `kimi_review.py` validates its `stream-json` answer against the common schema and posts one review. Kimi emphasises cross-file behaviour, failure sequences, concurrency, embedded resource limits, compatibility, tests and CI trust boundaries. Its markers and earlier-round state are separate from Claude's. It reports `kimi-review`; missing credentials or malformed output fail closed. The bootstrap PR's own run fails because its base has no Kimi script; after that merge and the secret setup, the ruleset requires the check. Not yet active on `master` on 2026-12-13. | `.github/kimi-review/` (agent and focus), the common `.github/claude-review/rules.md`, `fork/scripts/ci/kimi_review.py` | `KIMI_API_KEY` (set 2026-12-12) |
 | Local Claude review | `bash fork/scripts/dev/local_review.sh [base-ref]` on the PC, optional and only when the owner asks for it ([ADR 38](../adr/0038-the-pc-runs-only-what-covers-the-change.md), 2026-12-11): the same rules through the local `claude` CLI (`claude` on PATH, else `~/.local/bin/claude`). It removes `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` from the CLI's environment, so it never bills an API key. Committed changes only. | the same rules | none |
 | SonarQube Cloud | Organization `pvyleta`, project `pvyleta_gaggimate`, public, free plan; the analysis runs in CI (job `sonar`). It reports the check `SonarCloud Code Analysis`. No coverage is measured, so coverage is left out of the quality gate. Findings that do not fit the fork's code are excluded in the properties file, each with its reason (below). | `sonar-project.properties` | `SONAR_TOKEN` |
 | CodeQL | Default setup (Settings > Code security), not a workflow file: actions, c-cpp, csharp, javascript-typescript and python. Only the aggregate check `CodeQL` is required, not the `Analyze (...)` jobs. | none | none |
@@ -461,6 +464,16 @@ How the Claude review behaves:
   again. Dismissing one is the owner's call:
   `gh api -X PUT repos/pvyleta/gaggimate/pulls/<n>/reviews/<id>/dismissals -f message=... -f event=DISMISS`.
 
+How the Kimi review behaves:
+
+- The same owner-only, same-repository and fail-closed rules apply. It runs on the owner's Kimi membership quota through
+  a Console API key, not the desktop OAuth token, and a push cancels its earlier run.
+- Its agent has no shell, editing, network, delegation or GitHub tool. Only the publishing script can write to GitHub.
+- It does not repeat a Claude thread without new evidence that the point was settled incorrectly. Neither reviewer
+  carries the other's blocking findings as `still_open`.
+- Its script, agent and rules come from the base commit. The bootstrap PR cannot review itself because that base has
+  no `kimi_review.py`; later pull requests fail if their base loses any of these files.
+
 How SonarQube Cloud's findings are handled:
 
 - A finding in the fork's files is fixed, or excluded in `sonar-project.properties` with an entry of
@@ -482,7 +495,8 @@ The ruleset "master merge gate" (id 29035421, Settings > Rules) protects the def
 - a pull request with one approving review, stale approvals dismissed on a push, every conversation resolved, squash
   merges or merge commits, no rebase merges;
 - the checks `ci-gate` and `claude-review` (both from GitHub Actions, app id 15368), `CodeQL` (57789) and
-  `SonarCloud Code Analysis` (12526). The branch need not be up to date with `master` (strict checks are off);
+  `SonarCloud Code Analysis` (12526). `kimi-review` (app id 15368) is added after #360's bootstrap merge and the
+  `KIMI_API_KEY` setup; it is not required on 2026-12-13. The branch need not be up to date with `master` (strict checks are off);
 - bypass: the repository's admin role, for pull requests only (the API reports
   `current_user_can_bypass: pull_requests_only`). That is the owner's, never an agent's. Nobody can push `master`, not
   even with the owner's token.
@@ -491,8 +505,8 @@ The approving review is the Claude review's ([ADR 21](../adr/0021-a-claude-revie
 open pull requests from the owner's account, and nobody can approve their own. An upstream merge lands as a merge
 commit, which is why the gate allows one ([ADR 20](../adr/0020-merge-commits-allowed-for-upstream-merges.md),
 [upstream-merge.md](../runbooks/upstream-merge.md)). Nothing enforces which pull request uses which: agents use
-`--squash` for everything else. A pull request can still change `fork-ci.yml` and `claude-review.yml`, the workflows
-that judge it.
+`--squash` for everything else. A pull request can still change `fork-ci.yml`, `claude-review.yml` and
+`kimi-review.yml`, the workflows that judge it.
 
 ### 4.5 Setting up a new fork
 
@@ -534,6 +548,11 @@ gh label create "status: in review" --color 0E8A16 -R <owner>/<repo> \
 - **The Claude token:** install the Claude GitHub App on the repository. Then, in the owner's own PowerShell, not the
   Claude app's, `& "$env:USERPROFILE\.local\bin\claude.exe" setup-token`, then
   `gh secret set CLAUDE_CODE_OAUTH_TOKEN -R <owner>/<repo>`.
+- **The Kimi key:** create an API key in the [Kimi Code Console](https://www.kimi.com/code/console), then run
+  `gh secret set KIMI_API_KEY -R <owner>/<repo>` and paste it at the prompt. This membership key is not a Kimi Open
+  Platform key: the keys, endpoints and billing are separate. Do not put the key in the workflow,
+  repository variables or a file. After #360's bootstrap merge, add `kimi-review` with integration id 15368 to the
+  ruleset's required status checks; before then the base has no reviewer and the bootstrap run fails by design.
 
 ## 5. Claude Code
 

@@ -1,12 +1,12 @@
 # How to review a pull request on this fork
 
-The required review of every pull request into `master` follows these rules: the job `claude-review`
+The required Claude review of every pull request into `master` follows these rules: the job `claude-review`
 (`.github/workflows/claude-review.yml`) on GitHub and `fork/scripts/dev/local_review.sh` on the owner's PC. They replace
-CodeRabbit's `.coderabbit.yaml` (D-21). The review's approval is the one approving review the merge gate needs,
-so a change to this file, to the workflow or to `fork/scripts/ci/claude_review.py` changes what may merge without a human.
-On GitHub this file, the script, `AGENTS.md` and `CLAUDE.md` are taken from the pull request's base commit, so a change
-to them is judged by the review already merged, unless the workflow is edited to take them from elsewhere. The review
-may approve it (ADR 37, ADR 41).
+CodeRabbit's `.coderabbit.yaml` (D-21). Claude's approval is the one approving review the merge gate needs. Kimi reads
+these same rules plus `.github/kimi-review/rules.md`, and reports the independent required `kimi-review` check (ADR 45).
+A change to the review files changes what may merge without a human. On GitHub this file, the scripts, `AGENTS.md` and
+`CLAUDE.md` are taken from the pull request's base commit, so a change to them is judged by the reviews already merged,
+unless a workflow is edited to take them from elsewhere. A review may approve such a change (ADR 37, ADR 41).
 
 ## The repository
 
@@ -14,7 +14,7 @@ A public fork of GaggiMate, the firmware of an espresso machine, ported to the o
 BlackPill runs the controller and an ESP32-S3 module runs the display firmware. The boards switch mains and a boiler
 heater, and the owner uses the machine daily. `AGENTS.md` holds the rules, in the copy `task.md` names; its hard rules
 decide most reviews. AI agents write the pull requests and open them from the owner's account, and nobody else reviews
-them, so this review is the only second pair of eyes.
+them, so the two independent AI reviews are the second pair of eyes.
 
 ## What to report
 
@@ -199,13 +199,14 @@ to frame layout, opcodes, field sizes or byte order; expected bytes in `test_fro
 
 ### The merge gate
 
-Paths: `.github/workflows/**`, `.github/actions/**`, `.github/claude-review/**`, `fork/scripts/ci/**`,
+Paths: `.github/workflows/**`, `.github/actions/**`, `.github/claude-review/**`, `.github/kimi-review/**`,
+`fork/scripts/ci/**`,
 `sonar-project.properties`
 
 These decide what may merge into `master` without a human. Blocking: a required job that can now be skipped or ignore
 a failure; a check name that changed; wider token permissions; a way for someone other than the repository's owner to
-start a workflow that holds a secret; `claude-review.yml` taking the review's script or rules from anywhere but the
-base commit; a review rule in this file that was weakened without a decision recorded as an ADR in
+start a workflow that holds a secret; `claude-review.yml` or `kimi-review.yml` taking a review's script, agent or rules
+from anywhere but the base commit; a review rule in this file that was weakened without a decision recorded as an ADR in
 `fork/docs/adr/`.
 
 ## Settled points

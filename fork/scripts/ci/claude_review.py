@@ -336,10 +336,10 @@ def fetch_threads(repo: str, pr: int) -> list[dict]:
     return threads
 
 
-def last_reviewed_head(reviews: list[dict]) -> str | None:
+def last_reviewed_head(reviews: list[dict], mark_re: re.Pattern[str] = REVIEW_MARK_RE) -> str | None:
     """The head commit of this reviewer's latest review, or None before the first."""
     for r in reversed(reviews):
-        m = REVIEW_MARK_RE.search(r.get("body") or "")
+        m = mark_re.search(r.get("body") or "")
         if m and is_reviewer((r.get("user") or {}).get("login")):
             return m.group(1)
     return None
@@ -367,12 +367,12 @@ def clean_comment(body: str, limit: int = 2500) -> str:
     return body if len(body) <= limit else body[:limit] + " [...]"
 
 
-def own_findings(threads: list[dict]) -> dict[int, str]:
+def own_findings(threads: list[dict], mark_re: re.Pattern[str] = FINDING_MARK_RE) -> dict[int, str]:
     """This reviewer's earlier findings: comment id -> severity."""
     out = {}
     for t in threads:
         for c in t["comments"]:
-            m = FINDING_MARK_RE.search(c["body"])
+            m = mark_re.search(c["body"])
             if m and is_reviewer(c["author"]):
                 out[c["id"]] = m.group(1)
     return out
@@ -388,7 +388,7 @@ def is_trusted(comment: dict) -> bool:
     )
 
 
-def render_threads(threads: list[dict]) -> str:
+def render_threads(threads: list[dict], mark_re: re.Pattern[str] = FINDING_MARK_RE) -> str:
     if not threads:
         return "There are no earlier review threads on this pull request.\n"
     parts = []
@@ -398,7 +398,7 @@ def render_threads(threads: list[dict]) -> str:
             state += ", outdated (the code moved since)"
         parts.append(f"## Thread on `{t['path']}` line {t['line']} ({state})\n")
         for c in t["comments"]:
-            m = FINDING_MARK_RE.search(c["body"])
+            m = mark_re.search(c["body"])
             if not is_trusted(c):
                 note = "who is not the owner: left out, and it settles nothing"
                 parts.append(f"- comment {c['id']} by {c['author']}, {note}.\n")
@@ -422,6 +422,7 @@ def task_text(
     has_since: bool,
     has_threads: bool,
     on_github: bool = False,
+    result_instruction: str = "Return your result as the structured output.",
 ):
     d = review_dir.as_posix()
     steps = [
@@ -449,8 +450,9 @@ def task_text(
     steps += [
         "Read whatever else you need in the checkout, which holds the change. Follow the change into the code it "
         "calls and the code that calls it, and check what docs claim against the code.",
-        "Return your result as the structured output. Do not try to post, edit or run anything: you have read-only "
-        "tools, and the workflow posts your findings as one review.",
+        result_instruction
+        + " Do not try to post, edit or run anything: you have read-only tools, and the workflow posts your findings "
+        "as one review.",
     ]
     numbered = "\n".join(f"{i}. {s}" for i, s in enumerate(steps, 1))
     areas = ", ".join(strict) if strict else "none"
@@ -480,14 +482,16 @@ def compact_schema() -> str:
     return schema
 
 
-def write_rules(review_dir: Path) -> Rules:
-    """Copy the rules next to the task, so Claude reads the copy this script parsed, not the change's own.
+def write_rules(review_dir: Path, *, rules_path: Path = RULES, focus_path: Path | None = None) -> Rules:
+    """Copy the rules next to the task, so the reviewer reads the copies this script parsed.
 
     AGENTS.md and CLAUDE.md go with them: in CI they come from the base commit, like this script, and the checkout's
     copies are part of the change. A missing one fails the review rather than let the change's copy stand in.
     """
-    text = RULES.read_text(encoding="utf-8")
+    text = rules_path.read_text(encoding="utf-8")
     (review_dir / "rules.md").write_text(text, encoding="utf-8")
+    if focus_path is not None:
+        (review_dir / "focus.md").write_text(focus_path.read_text(encoding="utf-8"), encoding="utf-8")
     for name in REPO_RULES:
         (review_dir / name).write_text((ROOT / name).read_text(encoding="utf-8"), encoding="utf-8")
     return parse_rules(text)
@@ -603,10 +607,10 @@ def finding_text(f: dict) -> str:
     return "\n\n".join(parts)
 
 
-def format_finding(f: dict) -> str:
+def format_finding(f: dict, *, finding_mark: str = FINDING_MARK) -> str:
     return (
         f"_{SEVERITY_LABEL[f['severity']]}_ | _{f.get('category', 'correctness')}_\n\n{finding_text(f)}\n\n"
-        + FINDING_MARK.format(severity=f["severity"])
+        + finding_mark.format(severity=f["severity"])
     )
 
 
@@ -619,6 +623,9 @@ def build_review(
     repo: str,
     pr: int,
     footer: str,
+    reviewer: str = "Claude",
+    review_mark: str = REVIEW_MARK,
+    finding_mark: str = FINDING_MARK,
 ) -> dict:
     findings = sorted(result["findings"], key=lambda f: SEVERITY_ORDER[f["severity"]])
     # A nit opens no thread: it would have to be resolved before the merge.
@@ -635,7 +642,7 @@ def build_review(
     count = f"**Actionable comments: {len(actionable)}**"
     if not clean:
         count += f" · blocking: {len(blocking)} new, {len(still_open)} still open from earlier rounds"
-    parts = [f"## Claude review: {title}", count, result["summary"].strip()]
+    parts = [f"## {reviewer} review: {title}", count, result["summary"].strip()]
     if still_open:
         rows = []
         for s in still_open:
@@ -650,16 +657,17 @@ def build_review(
         rows = [f"`{f['path']}:{f['line']}`\n\n{finding_text(f)}" for f in nits]
         parts.append(folded(f"🔵 Nitpicks ({len(nits)})", "\n\n".join(rows)))
     parts.append(footer)
-    parts.append(REVIEW_MARK.format(head=head))
+    parts.append(review_mark.format(head=head))
     body = "\n\n".join(parts)
     if len(body) > BODY_LIMIT:
-        body = body[: BODY_LIMIT - 200] + "\n\n[cut: too long]\n\n" + REVIEW_MARK.format(head=head)
+        body = body[: BODY_LIMIT - 200] + "\n\n[cut: too long]\n\n" + review_mark.format(head=head)
     return {
         "commit_id": head,
         "event": event,
         "body": body,
         "comments": [
-            {"path": f["path"], "line": f["line"], "side": "RIGHT", "body": format_finding(f)} for f in inline
+            {"path": f["path"], "line": f["line"], "side": "RIGHT", "body": format_finding(f, finding_mark=finding_mark)}
+            for f in inline
         ],
     }
 

@@ -56,13 +56,13 @@ what they decided, and `git show ba6627a^:LEDGER.md` has their rows. Numbers fro
 | [12](0012-weight-targets-without-a-scale-upstream.md) | Weight targets without a scale: upstream's virtual scale | Accepted | 2026-12-06 | D-12 |
 | [13](0013-the-work-lives-on-the-fork.md) | The work lives on the fork's master | Accepted; amended by ADR 15 | 2026-12-07 | D-13 |
 | [14](0014-no-tags-and-no-releases-builds.md) | No tags and no releases; builds named by their commit | Superseded by ADR 17 | 2026-12-07 | D-14 |
-| [15](0015-changes-land-through-pull-requests.md) | Changes land through pull requests | Accepted; amended by ADR 20 and ADR 21 | 2026-12-08 | D-15 |
+| [15](0015-changes-land-through-pull-requests.md) | Changes land through pull requests | Accepted; amended by ADR 20, ADR 21 and ADR 45 | 2026-12-08 | D-15 |
 | [16](0016-the-fork-code-at-upstream-bar.md) | The fork's code at upstream's bar, not sent upstream | Accepted; amended by ADR 18 | 2026-12-08 | D-16 |
 | [17](0017-the-module-updates-over-wi-fi.md) | The module updates over Wi-Fi from the fork's releases | Accepted; amended by ADR 19 and ADR 39 | 2026-12-08 | D-17 |
 | [18](0018-helpful-ids-stay-in-code-comments.md) | Helpful IDs stay in code comments | Accepted | 2026-12-08 | D-18 |
 | [19](0019-no-nightly-agents-publish-and-install.md) | No nightly; agents publish and install test builds | Accepted; amended by ADR 23 | 2026-12-08 | D-19 |
 | [20](0020-merge-commits-allowed-for-upstream-merges.md) | Merge commits allowed for upstream merges | Accepted | 2026-12-08 | D-20 |
-| [21](0021-a-claude-review-replaces-coderabbit-in.md) | A Claude review replaces CodeRabbit in the merge gate | Accepted; amended by ADR 37 and ADR 38 | 2026-12-09 | D-21 |
+| [21](0021-a-claude-review-replaces-coderabbit-in.md) | A Claude review replaces CodeRabbit in the merge gate | Accepted; amended by ADR 37, ADR 38 and ADR 45 | 2026-12-09 | D-21 |
 | [22](0022-one-file-per-ledger-entry-and.md) | One file per ledger entry and card | Superseded by ADR 27 and ADR 29 | 2026-12-09 | D-T74-1 |
 | [23](0023-what-an-agent-may-install-without.md) | What an agent may install without asking | Accepted; amended by the install script (#208) | 2026-12-09 | D-T80-1 |
 | [24](0024-the-standby-timeout-caps-a-steam.md) | The standby timeout caps a steam rocker left on | Accepted | 2026-12-09 | D-T82-1 |
@@ -86,3 +86,4 @@ what they decided, and `git show ba6627a^:LEDGER.md` has their rows. Numbers fro
 | [42](0042-the-module-installs-any-url-safe-tag.md) | The module installs any release tag that is safe in the download URL | Accepted | 2026-12-12 | |
 | [43](0043-the-heater-rise-check-is-on.md) | The heater-rise check is on, with a window from the autotune and its own error | Accepted; supersedes ADR 26; amended by ADR 44 | 2026-12-12 | |
 | [44](0044-machine-profiles-bring-a-heater-rise-window.md) | Machine profiles bring a heater-rise window until the autotune measures the boiler | Accepted; amends ADR 43 | 2026-12-13 | |
+| [45](0045-kimi-is-an-independent-second-review-gate.md) | Kimi is an independent second review gate | Accepted | 2026-12-13 | |
