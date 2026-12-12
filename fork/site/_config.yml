@@ -7,3 +7,8 @@ exclude:
   - stlink/package.json
   - stlink/test
   - stlink/webstlink/README.md
+defaults:
+  - scope:
+      path: ""
+    values:
+      layout: default

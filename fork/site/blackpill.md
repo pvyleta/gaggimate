@@ -8,9 +8,8 @@ This page does what step 1's OpenOCD line in the [install guide](./) does, from 
 STM32F411, writes the fork's bootloader at `0x08000000` and the controller (slot A) at `0x08004000`, reads every byte
 back and compares it, and starts the new firmware.
 
-> **New and not yet tested on a real BlackPill.** It is checked against a simulated ST-Link and chip only. If it stops
-> with an error, nothing is lost that OpenOCD cannot put right: use the [OpenOCD line](./#step-1-flash-the-blackpill-over-the-st-link)
-> instead. Please report what happened in the [issues](https://github.com/pvyleta/gaggimate/issues).
+Not yet tried on a real BlackPill. If it stops with an error, use the [OpenOCD line](./#step-1-flash-the-blackpill)
+instead.
 
 ## Before you start
 
@@ -60,17 +59,17 @@ OpenOCD) again fixes it.
 </div>
 
 <style>
-  #stf fieldset { border: 1px solid #d0d7de; padding: 0.5em 1em; margin-bottom: 1em; }
+  #stf fieldset { border: 1px solid var(--border); padding: 0.5em 1em; margin-bottom: 1em; }
   #stf .stf-files { margin: 0.3em 0 0 1.8em; font-size: 0.9em; }
   #stf button { font-size: 1.1em; padding: 0.4em 1.2em; }
   #stf progress { width: 100%; }
-  #stf li.stf-done::after { content: " \2713"; color: #1a7f37; }
+  #stf li.stf-done::after { content: " \2713"; color: var(--ok); }
   #stf li.stf-now { font-weight: bold; }
-  #stf li.stf-failed { font-weight: bold; color: #cf222e; }
+  #stf li.stf-failed { font-weight: bold; color: var(--fail); }
   #stf li.stf-failed::after { content: " \2717"; }
   #stf .stf-ok, #stf .stf-fail { padding: 0.6em 1em; margin: 1em 0; border-radius: 6px; }
-  #stf .stf-ok { background: #dafbe1; border: 1px solid #1a7f37; }
-  #stf .stf-fail { background: #ffebe9; border: 1px solid #cf222e; }
+  #stf .stf-ok { background: var(--ok-bg); border: 1px solid var(--ok); }
+  #stf .stf-fail { background: var(--fail-bg); border: 1px solid var(--fail); }
   #stf pre { max-height: 20em; overflow: auto; }
 </style>
 <script type="module" src="stlink/flasher.js"></script>
@@ -78,7 +77,7 @@ OpenOCD) again fixes it.
 ## After the flash
 
 Unplug the ST-Link from the PC, take its wires off the BlackPill, and go on with
-[step 2 of the guide](./#step-2-flash-the-esp32-s3-module-from-the-browser). Without the module the controller waits with
+[step 2 of the guide](./#step-2-flash-the-esp32-s3-module). Without the module the controller waits with
 all its outputs off; that is expected.
 
 ## Credits
