@@ -301,8 +301,8 @@ failed, a read of 0 C or below counting as failed (copies of the limits that
 [faults-and-watchdog.md section 1](../architecture/faults-and-watchdog.md#1-the-stops-at-a-glance) defines;
 [stm32-port.md section 4.4](../architecture/stm32-port.md#44-the-boiler-temperature-cut-offs), hazard log H-01). A
 thermocouple that works loose or whose leads short together can read low but plausible and pass every cut-off; the
-heater-rise check that would catch it is built but switched off
-([ADR 26](../adr/0026-the-heater-rise-check-is-off.md), hazard log H-02).
+heater-rise check catches the case where the reading does not rise at all
+([ADR 43](../adr/0043-the-heater-rise-check-is-on.md), hazard log H-02).
 
 ### 7.2 The pressure ADC
 

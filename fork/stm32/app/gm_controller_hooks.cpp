@@ -83,8 +83,8 @@ void GmControllerHooks::loopPass(GaggiMateController &c) {
 #endif
     holdLatch(c); // holds the outputs off while an error that refuses commands stands; in every STM32 build
 #ifdef GM_HEATER_RISE_GUARD
-    // With GM_HEATER_RISE_TRIP (shelved, off), stops a heater that runs hard while the boiler's reading does not rise (T-77);
-    // without it, says once that the check is off (T-95).
+    // With GM_HEATER_RISE_TRIP, stops a heater that runs hard while the boiler's reading does not rise (T-77); without it,
+    // says once that the check is off.
     checkHeaterRise(c, millis());
 #endif
     checkPressureReading(c); // pressure sensor error when the reading has been stale for 1 s (T-72)
@@ -136,9 +136,9 @@ void GmControllerHooks::holdLatch(GaggiMateController &c) {
 }
 
 // With GM_HEATER_RISE_TRIP, stops the heater, as an over-temperature does, when it runs hard and the boiler's reading does
-// not rise (T-77); no build sets that flag (T-95). It watches the brew boiler only: the thresholds are worked out for a
-// single small boiler. It reads what the heater, pump and valve were last told, as sendSensorData() does from the same task.
-// The over-temperature and read-error cut-offs stay where they are; this adds a third way into the same shutdown. Without
+// not rise (T-77); controller-stm32-blackpill sets that flag (ADR 43). It watches the brew boiler only: the thresholds are worked
+// out for a single small boiler. It reads what the heater, pump and valve were last told, as sendSensorData() does from the same
+// task. The over-temperature and read-error cut-offs stay where they are; this adds a third way into the same shutdown. Without
 // the flag the log says once that the check is off, so that nobody reads a quiet log as a boiler that was watched.
 void GmControllerHooks::checkHeaterRise(GaggiMateController &c, unsigned long now) {
 #ifdef GM_HEATER_RISE_TRIP

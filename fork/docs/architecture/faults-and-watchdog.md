@@ -31,7 +31,7 @@ gives one of these numbers copies it from here and links here; a change of a lim
 | Pressure sensor error | Samples from the pressure ADC | After 100 ms without one, a pump with a pressure or flow target is held off; after 1 s of that, `stopOutputs()` and error 66, which clears after 1 s of samples | 100 ms, 1 s, 1 s | `gm_pressure_guard_logic.h`, `DimmedPump::holdForStalePressure()`, `GmControllerHooks::checkPressureReading()` | 1.1, [stm32-port.md](stm32-port.md) |
 | Zero-cross watchdog of the pump's gate | Mains zero-cross edges and the gate pin | Cuts the gate from the 1 ms tick and latches a fault; then `zeroCrossShutdown()`: `stopOutputs()`, error 64 until a restart | The gate is low 26 to 27 ms after the last edge | `gm_zero_cross*`, `GmControllerHooks::zeroCrossShutdown()` | 6 |
 | Latch hold | The outputs while error 4, 64 or 66 stands | `stopOutputs()` again | Every loop pass, about 250 ms; in every STM32 build | `GmControllerHooks::holdLatch()`, `LatchHold.h` | 7.3 |
-| Heater-rise check: **off** | Heater output and the boiler reading | Would end in `thermalRunawayShutdown()` | Heater at 90 % or more, no water drawn, reading between 0 and 95 C, not 3 C up within 30 s | `HeaterRiseGuard.h`, `GmControllerHooks::checkHeaterRise()`; needs `GM_HEATER_RISE_TRIP`, which no env sets ([ADR 26](../adr/0026-the-heater-rise-check-is-off.md)) | 7 |
+| Heater-rise check | Heater output and the boiler reading | `thermalRunawayShutdown()`: error 4 until a restart | Heater at 90 % or more, no water drawn, reading between 0 and 95 C, not 3 C up within 30 s | `HeaterRiseGuard.h`, `GmControllerHooks::checkHeaterRise()`; `GM_HEATER_RISE_TRIP`, set in `controller-stm32-blackpill` ([ADR 43](../adr/0043-the-heater-rise-check-is-on.md)) | 7 |
 | Task watchdog | Marks of seven control tasks | The fail-safe stop (`task-stall`), then the hardware watchdog's reset | 1 or 2 s per task (`TIMEOUT_MS`); 15 s for start-up (`STARTUP_BUDGET_MS`) | `gm_task_watchdog*`; the budgets in `fork/stm32/lib/runtime/src/gm_task_watchdog_logic.h` | 3 |
 | Hardware watchdog (IWDG) | Reloads from the task watchdog's supervisor | Resets the chip | 2 s nominal (`kHardwareTimeoutUs`), 1.4 to 3.8 s | `fork/stm32/lib/runtime/src/gm_task_watchdog.cpp` | 3.3 |
 | Fail-safe stop | Faults, NMI, unused vectors, `Error_Handler`, a failed `configASSERT`, stack overflow, a failed allocation, `abort()`, a task stall | Interrupts masked, the four outputs off through the GPIO registers, a record written, then a spin without watchdog reloads | At once; the reset follows within the IWDG timeout | `gm_failsafe.cpp` | 2 |
@@ -57,7 +57,7 @@ autotune commands. Each time the link comes up, the controller sends its error a
 
 | Error | Name (`lib/NanoPbComm/src/GaggiMateComm.h`) | Raised by | Cleared by | The module |
 |---|---|---|---|---|
-| 4 | `ERROR_CODE_RUNAWAY` | The boiler cut-offs, an autotune abort, the heater-rise check when it is on | A restart only | Ends the process, goes to Standby, shows "Temperature error, restart..." |
+| 4 | `ERROR_CODE_RUNAWAY` | The boiler cut-offs, an autotune abort, the heater-rise check | A restart only | Ends the process, goes to Standby, shows "Temperature error, restart..." |
 | 5 | `ERROR_CODE_TIMEOUT` | The link-loss stop (not sent: the link is down) | The next ping | Ignores it |
 | 64 | `ERROR_CODE_ZERO_CROSS` | The zero-cross watchdog (fork only) | A restart only | Ends the process, goes to Standby, shows "Pump zero-cross lost, restart..." |
 | 66 | `ERROR_CODE_PRESSURE_SENSOR` | The stale-pressure guard (fork only) | Itself, after 1 s of samples | Ends the process, goes to Standby, shows "Pressure sensor error" |
@@ -102,8 +102,8 @@ back, each in one compare-and-set, so it never overwrites or clears a thermal fa
 
 - **A reading that rises with the heater, only too little or offset** (R-26 in the
   [hazard log](../safety/hazard-log.md#h-02-the-boiler-overheats-while-its-reading-looks-normal)): a thermocouple resting loosely on the boiler, a short close to it, an
-  amplifier with a large offset. With the heater-rise check off, also a thermocouple off the boiler that reads a valid
-  room temperature ([R-T95-1](../safety/hazard-log.md#h-02-the-boiler-overheats-while-its-reading-looks-normal)).
+  amplifier with a large offset. In a build with the heater-rise check off (T-95 up to ADR 43), also a thermocouple off
+  the boiler that reads a valid room temperature ([R-T95-1](../safety/hazard-log.md#h-02-the-boiler-overheats-while-its-reading-looks-normal)).
 - **An output stuck on in hardware**: a shorted optotriac or triac, a welded relay. No firmware can switch that off.
 - The stops that remain for those: the resettable cutout in series with the heater (180 to 185 C) and the boiler's thermal fuse (180 C), whichever opens first ([hazard log](../safety/hazard-log.md#the-layers)), and the module's standby timeout, 15 minutes by default,
   which can be switched off and depends on the module and the link.
@@ -593,21 +593,19 @@ checks that the boiler warms while the heater runs. A thermocouple that has come
 together away from the tip, reads a valid room temperature: the PID holds 100 %, and nothing stops the heater before
 the resettable cutout and the thermal fuse (both about 180 C) or the module's standby timeout (15 minutes by default, and it can be off). Upstream and
 Gaggiuino have the same gap. The heater-rise check (T-77, [#169](https://github.com/pvyleta/gaggimate/issues/169)) was
-built to close it, in the way 3D-printer firmware does (Marlin's heating watch), and is switched off (section 7.2).
+built to close it, in the way 3D-printer firmware does (Marlin's heating watch), and is on (section 7.2).
 
-### 7.2 Switched off
+### 7.2 On, after a time off
 
-The owner switched the check off and shelved it ([ADR 26](../adr/0026-the-heater-rise-check-is-off.md)).
-`GM_HEATER_RISE_TRIP` builds the check, and no env sets it. `GM_HEATER_RISE_GUARD` stays set in `controller-stm32-blackpill`
-and its slot builds and builds only the off-state notice below; the latch hold (section 7.3) is in every STM32 build
-without it. A build with the trip but without the guard does not compile (`#error` in
-`fork/stm32/app/gm_controller_hooks.cpp`). Without the trip, the loop task logs once at start-up
-`Heater rise check is off in this build (T-95): a boiler reading that does not rise stops nothing`, so that nobody reads a
-quiet log as a boiler that was watched, and `fork/sim-stm32/tests/heater_rise.robot` pins that on the real image. What
-this gives up: [R-T95-1](../safety/hazard-log.md#h-02-the-boiler-overheats-while-its-reading-looks-normal). To turn it on: add `-DGM_HEATER_RISE_TRIP` to the env, take
-the `Skip` out of `heater_rise.robot` and delete its off-state test (the comment in `fork/platformio.ini` says the same).
-Which build the machine runs, and whether that build still has the trip armed, is in the docs' [README](../README.md). Sections 7.4 to 7.8
-describe the check as built.
+The owner switched the check off on 2026-12-09 ([ADR 26](../adr/0026-the-heater-rise-check-is-off.md)) and on again on
+2026-12-12 ([ADR 43](../adr/0043-the-heater-rise-check-is-on.md)); its limits are still untuned on the machine (T-93,
+[#184](https://github.com/pvyleta/gaggimate/issues/184)). `controller-stm32-blackpill` and its slot builds set both
+`GM_HEATER_RISE_GUARD`, which calls the check from the loop task, and `GM_HEATER_RISE_TRIP`, which lets it stop the
+heater; the latch hold (section 7.3) is in every STM32 build without either. A build with the trip but without the guard
+does not compile (`#error` in `fork/stm32/app/gm_controller_hooks.cpp`). A build with the guard alone, as those from T-95
+up to ADR 43 were, logs once at start-up `Heater rise check is off in this build (T-95): a boiler reading that does not
+rise stops nothing`, so that nobody reads a quiet log as a boiler that was watched. `fork/sim-stm32/tests/heater_rise.robot`
+shows the trip on the real image. Which build the machine runs is in the docs' [README](../README.md).
 
 ### 7.3 The latch hold
 
@@ -843,7 +841,7 @@ time, so that one image covers every kind.
 | `boot.robot`, `plant.robot` | The link-loss stop, with no module at all, and with the outputs on when the pings stop |
 | `reset_flags.robot` | Reset flags through the bootloader; a watchdog reset counts as a failed trial |
 | `zero_cross.robot` | 5 tests on the plant's zero-cross and the module stand-in: full and half power for 10 s each with no trip; mains turned off with the pump at full power, PA1 low 26 ms later, the fault logged and error 64 at the stand-in, and the gate staying low when mains and pump commands come back; an off command and the link-loss stop each calling `gm_pump_gate_off()` with the gate still high and leaving it low; no mains at boot with the pump asked for, no fault, then the pump running once mains comes |
-| `heater_rise.robot` | The check is off in the shipped image; its trip test (the plant without mains, a 93 C setpoint) is skipped until a build sets `GM_HEATER_RISE_TRIP` |
+| `heater_rise.robot` | The plant without mains, a 93 C setpoint: the heater runs at 100 % with no rise, and 30 s later the check stops it, the stand-in hears error 4, and the heater stays off |
 | `pressure.robot` | A pressure target stops when the ADC stops answering, and resumes when it answers; a stale reading without a pressure target raises no error |
 
 ### 9.3 Faults on purpose

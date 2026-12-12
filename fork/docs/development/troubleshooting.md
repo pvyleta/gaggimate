@@ -313,9 +313,9 @@ more than its name says:
 - **Symptom:** with the machine unplugged at the wall and the BlackPill on ST-Link or USB power, Brew ends in
   `Heater runaway` in the controller's log and "Temperature error, restart..." on the module, about 30 s after the
   heater goes to full.
-- **Cause:** only builds with the heater-rise trip (`GM_HEATER_RISE_TRIP`) do this: the second release and the other
-  builds from T-77 up to T-95 (L-198). Builds since T-95 leave the trip off, as the owner decided
-  ([ADR 26](../adr/0026-the-heater-rise-check-is-off.md)); which build the machine runs is in the
+- **Cause:** builds with the heater-rise trip (`GM_HEATER_RISE_TRIP`) do this: those from T-77 up to T-95 (L-198) and
+  those since [ADR 43](../adr/0043-the-heater-rise-check-is-on.md); the builds between have it off
+  ([ADR 26](../adr/0026-the-heater-rise-check-is-off.md)). Which build the machine runs is in the
   [docs' README](../README.md). Off mains the heater warms nothing, which is what the check looks for: the check works,
   the build is not at fault.
 - **Fix:** keep benches off mains in Standby. A trial image that trips it before its 60 s confirm stays unconfirmed for
