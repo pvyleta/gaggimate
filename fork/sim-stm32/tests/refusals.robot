@@ -9,6 +9,10 @@ activateStep() in fork/lib/gm_j1/src/UartOtaSlots.h, ControllerSlots.cpp) is cov
 2. After refusing ACTIVATE because the slot has no activation pair left, the bootloader still waits and takes a BEGIN at
    once, which the module's fallback sends. The fallback writes the same slot again; this sim has only the slot A image,
    so slot A cannot be made the free slot, and that part is checked on the receiver in test_boot_receiver.
+The update gate itself (GmControllerHooks::enterUpdate(), fork/stm32/app/gm_controller_hooks.cpp) refuses while the
+heater has a setpoint, the pump has power or the valve is open. The first test refuses with the heater on; two more
+refuse with only the pump and with only the valve on, with the heater's setpoint at 0, so that each of those two terms
+is pinned on its own.
 
 
 *** Settings ***
@@ -85,3 +89,47 @@ A Spent Slot's Refusal Leaves The Bootloader Waiting For The Transfer
     Send On J1 And Expect    j1_info 1    timeout=1
     Execute Command    emulation RunFor "0.5"
     Send On J1 And Expect    j1_begin $slot    timeout=1
+
+The Update Is Refused With Only The Pump On
+    [Documentation]    Pins enterUpdate()'s pump term (pump power above 0 is not idle). The boiler setpoint is 0 and the
+    ...    valve closed, so the heater term and the valve term find the machine idle; the pump alone runs, at full power.
+    ...    BEGIN is refused as busy, the pump runs on, and the controller stays in the application.
+    Start With Every Output Off
+    Execute Command    module_pump 100
+    Wait For Log Entry    plant: pump on    timeout=1    keep=true    pauseEmulation=true
+    The Update Is Refused And The Output Stays On    plant: pump off
+
+The Update Is Refused With Only The Valve Open
+    [Documentation]    Pins enterUpdate()'s valve term (an open valve is not idle). The boiler setpoint is 0 and the pump
+    ...    off, so the heater term and the pump term find the machine idle; the valve alone is open. BEGIN is refused as
+    ...    busy, the valve stays open, and the controller stays in the application.
+    Start With Every Output Off
+    Execute Command    module_valve 1
+    Wait For Log Entry    plant: valve open    timeout=1    keep=true    pauseEmulation=true
+    The Update Is Refused And The Output Stays On    plant: valve closed
+
+
+*** Keywords ***
+Start With Every Output Off
+    [Documentation]    The stand-in brings J1 up with a boiler setpoint of 0, the valve closed, the pump off and the alt
+    ...    relay off, as the module's Standby sends them. Heater::setpoint starts at 0 too, and no autotune runs, so the
+    ...    heater term of the gate finds the heater idle throughout. Leaves the emulation paused where the controller takes
+    ...    commands. The first wait drops the boot's own pass through the bootloader, which the check at the end would
+    ...    take for a reset. Every wait after it keeps its line (keep=true), so that check sees every line since the
+    ...    application started.
+    Set Up The Plant
+    Wait For Log Entry    == slot A Reset_Handler    timeout=1
+    Execute Command    module_start 0
+    Wait For Log Entry    j1 module: link up    timeout=10    keep=true
+    Wait For Log Entry    Initialization done    timeout=2    keep=true    pauseEmulation=true
+
+The Update Is Refused And The Output Stays On
+    [Documentation]    BEGIN, as the module sends it, with one output on: the application answers BAD_STATE with
+    ...    BusyReason::Busy and logs why. For 4 s after that, nothing changes: no reset into the bootloader (the update
+    ...    mode starts with one), the output still on (the plant logs a pump off 2.5 s after its gate's last fall, a valve
+    ...    closed at once), and the heater never on since the start.
+    [Arguments]    ${off}
+    Create Terminal Tester    sysbus.usart2    binaryMode=true    defaultPauseEmulation=true
+    Send On J1 And Expect Answer    j1_begin $slot    1    1    1    timeout=1
+    Wait For Log Entry    Update request 0x01 refused: the machine is not idle    timeout=1    keep=true
+    Should Not Be In Log    (== bootloader Reset_Handler|${off}|plant: heater on)    timeout=4    treatAsRegex=true

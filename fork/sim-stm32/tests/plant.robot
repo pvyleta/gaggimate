@@ -62,19 +62,24 @@ The Heater Heats A Cold Boiler At Full Power
     ...    the controller reports ${reported} C at ${t} s, the plant's boiler of ${lag} s before (now about ${plant} C)
 
 The Outputs Go Off When The Pings Stop
-    [Documentation]    With the heater at full power, the valve open and the pump at half power, the stand-in stops
-    ...    pinging but keeps the link up, as a module whose application hangs. The controller keeps its outputs for 20 s
-    ...    after the last ping, then turns them off (the link-loss stop) and they stay off.
+    [Documentation]    Pins the 20 s link-loss stop (handlePingTimeout()) and stopOutputs()'s heater, pump, valve and
+    ...    alt relay (SSR2) writes. With the heater at full power, the valve open, the pump at full power and the alt relay
+    ...    on, the stand-in stops pinging but keeps the link up, as a module whose application hangs. The controller keeps
+    ...    its outputs for 20 s after the last ping, then turns them off (the link-loss stop) and they stay off.
     Set Up The Plant
     Execute Command    module_start ${SETPOINT}
     ${up}=    Wait For Log Entry    j1 module: link up    timeout=10
     Wait For Log Entry    plant: heater on    timeout=6    pauseEmulation=true
     Execute Command    module_valve 1
-    Execute Command    module_pump 50
-    Wait For Log Entry    plant: valve open    timeout=1
-    Wait For Log Entry    plant: pump on    timeout=1
+    # Full power: PSM then holds the pump's gate high at every decision, so the gate falls only at the stop.
+    Execute Command    module_pump 100
+    Execute Command    module_alt 1
+    # keep=true: the valve and the alt relay come on at once, the pump at PSM's next decision, in any order.
+    Wait For Log Entry    plant: valve open    timeout=1    keep=true
+    Wait For Log Entry    plant: alt on    timeout=1    keep=true
+    Wait For Log Entry    plant: pump on    timeout=1    keep=true
     # The pings stop right after one, so that the stop is timed from the last message the controller took as a sign
-    # of life (handlePing(): a ping or a setpoint, pump or valve command). Ping 6 is logged about 10 s after the link
+    # of life (handlePing(): a ping or a setpoint, pump or relay command). Ping 6 is logged about 10 s after the link
     # came up, after the commands above and after the 8 s in which the stand-in re-sends the gains, so no frame is
     # waiting for an ACK and the ping leaves in the step that logs it (module.py). The emulation pauses at its line,
     # and the pings stop before the stand-in's next step.
@@ -90,6 +95,8 @@ The Outputs Go Off When The Pings Stop
     # then, so its first "off" is the stop.
     ${heater}=    Wait For Log Entry    plant: heater off    timeout=25
     ${valve}=    Wait For Log Entry    plant: valve closed    timeout=1
+    # stopOutputs() switches the alt relay last, after the valve, and the stop's line follows.
+    ${alt}=    Wait For Log Entry    plant: alt off    timeout=1
     ${stop}=    Wait For Log Entry    Ping timeout detected. Turning off heater and pump for safety.    timeout=1
     # The controller mutes the link for 2 s at the stop; once it is back it tells the module, about 2.2 s after the
     # stop, before the plant calls the pump off.
@@ -97,6 +104,7 @@ The Outputs Go Off When The Pings Stop
     ${pump}=    Wait For Log Entry    plant: pump off    timeout=2
     ${t_heater}=    Time Of    ${heater}
     ${t_valve}=    Time Of    ${valve}
+    ${t_alt}=    Time Of    ${alt}
     ${t_stop}=    Time Of    ${stop}
     ${t_pump}=    Time Of    ${pump}
     # 20.99, not 21.0: millis() counts whole milliseconds. The upper bound leaves 0.15 s on top of one pass, and a
@@ -105,11 +113,21 @@ The Outputs Go Off When The Pings Stop
     Should Be True    20.99 <= ${waited} < 21.4    the link-loss stop came ${waited} s after the last ping
     Should Be True    0 <= ${t_stop} - ${t_heater} < 0.1    the heater went off at ${t_heater} s, the stop logged at ${t_stop} s
     Should Be True    0 <= ${t_stop} - ${t_valve} < 0.1    the valve closed at ${t_valve} s, the stop logged at ${t_stop} s
-    # The pump counts as off once its gate has stayed low for 2.5 s (GaggiPlant.cs).
-    Should Be True    2.4 <= ${t_pump} - ${t_stop} < 2.7    the pump went off at ${t_pump} s
+    Should Be True    0 <= ${t_stop} - ${t_alt} < 0.1
+    ...    the alt relay went off at ${t_alt} s, the stop logged at ${t_stop} s
+    # The pump counts as off once its gate has stayed low for 2.5 s (GaggiPlant.cs). At full power PSM writes the gate
+    # high at every decision (every 20 ms), so only the stop drives it low: stopOutputs() cuts it (setPower(0), then
+    # gm_pump_gate_off()) before the valve, so 0 to 0.1 s before the stop's line, which follows stopOutputs(). The plant
+    # logs the pump off at its first 10 ms step at least 2.5 s after the fall: 2.4 to 2.511 s after the line, plus at
+    # most one Renode quantum (100 us by default) in the step's stamp. 2.52 leaves 9 ms over that; a gate still high
+    # 20 ms after the line fails it. safety.resource, The Pump Had No Pulse After The Stop, has the same bound.
+    ${after}=    Evaluate    ${t_pump} - ${t_stop}
+    Log To Console    ${TEST NAME}: the pump went off ${after} s after the stop's line
+    Should Be True    2.4 <= ${after} < 2.52    the pump went off at ${t_pump} s, ${after} s after the stop's line
 
     # Nothing comes on again.
-    Should Not Be In Log    plant: heater on    timeout=10    pauseEmulation=true
+    Should Not Be In Log    plant: (heater on|pump on|valve open|alt on)    timeout=10    treatAsRegex=true
+    ...    pauseEmulation=true
     # The first summary after the stop still covers the seconds before it; the next one is all after.
     Wait For Log Entry    plant: boiler    timeout=5
     ${summary}=    Wait For Log Entry    plant: boiler    timeout=6

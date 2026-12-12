@@ -8,7 +8,9 @@
 # safety: estimated on 2026-12-11, not measured in CI. #175 added four tests that took about as long on the PC as its
 # three before, so its 191 s doubled, until a CI run measures it. failsafe_entries: estimated on 2026-12-11 (#280), seven
 # tests like safety.robot's at about 27 s each, until a CI run measures it. runaway: estimated on 2026-12-11, its two
-# tests and a third that watches about 10 s of virtual time after the boot, until a CI run measures it.
+# tests and a third that watches about 10 s of virtual time after the boot, until a CI run measures it. refusals:
+# estimated on 2026-12-12 (#316), two more tests of about 9 s of virtual time each (a boot, then a 4 s watch), about 30 s
+# each on a runner, until a CI run measures it.
 safety        380
 runaway       360
 failsafe_entries 200
@@ -17,7 +19,7 @@ pressure      264
 no_trap       240
 zero_cross    213
 plant         204
-refusals      187
+refusals      250
 heater_rise   140
 clocks        120
 followup_info 100
