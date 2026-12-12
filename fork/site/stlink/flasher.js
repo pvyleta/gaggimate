@@ -96,8 +96,8 @@ function explainUsbError(error) {
   const text = String(error?.message ?? error);
   if (/Access denied|SecurityError/i.test(text)) {
     return (
-      'The browser may not open the ST-Link. On Windows it needs the WinUSB driver (Zadig, as in the guide), and ' +
-      'OpenOCD or another program must not be using it. On Linux, your user needs access to the device (udev rule).'
+      'The browser may not open the ST-Link: it needs the USB driver (see above), and no other program may be ' +
+      'using it.'
     );
   }
   if (/claim interface|in use|busy/i.test(text)) {
@@ -147,7 +147,10 @@ async function start() {
     for (const li of ui.steps.querySelectorAll('li.stf-now')) li.className = 'stf-failed';
     if (error?.name === 'NotFoundError') {
       log('No ST-Link was chosen.');
-      showResult(false, 'No ST-Link was chosen. Plug it in and press the button again.');
+      showResult(
+        false,
+        'No ST-Link was chosen. Plug it in and try again. Not in the list? It needs the USB driver (see above).',
+      );
     } else {
       log(`ERROR: ${error?.message ?? error}`);
       const hint = error instanceof FlashError ? null : explainUsbError(error);
