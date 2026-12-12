@@ -100,7 +100,7 @@ word counts as set when it is not `0xFFFFFFFF` (erased), whatever it holds, so a
 | `0x010` | image CRC-32, as the F411's CRC unit computes it: polynomial `0x04C11DB7`, start `0xFFFFFFFF`, 32-bit words, no reflection, no final XOR; the last word padded with `0xFF` | bootloader, install |
 | `0x014` | image MD5, 16 B, as sent in `BEGIN` and checked against the received image | bootloader, install |
 | `0x024` | the slot the image was linked for: 0 = A, 1 = B | bootloader, install, from the image info block |
-| `0x028` | version string, 64 B, padded with NUL (stamps such as `v1.10.0-gaggifree1-1-ge2871df-dirty` are 35 characters) | bootloader, install, from the image info block |
+| `0x028` | version string, 64 B, padded with NUL (stamps such as `v1.10.0-mateuino1-1-ge2871df-dirty` are 34 characters) | bootloader, install, from the image info block |
 | `0x068` | CRC-32 of `0x004` to `0x067` | bootloader, install |
 | `0x080` | confirmed (`"CONF"`) | application, once (section 6) |
 | `0x084` | rejected, holding the reason: 1 = crashed, 2 = never confirmed | bootloader |
@@ -238,9 +238,10 @@ The application confirms its own slot once, in the slot builds only (`GM_STM32_S
 `fork/stm32/lib/runtime/src/gm_slots.cpp` runs on the loop task after each pass and confirms when all of these hold:
 
 - at least 60 s have passed since boot;
-- `GmControllerHooks::slotConfirmReady()` is true: J1 is connected, there is no error, a message from the module (a ping
-  or a control message, `lastModulePingTime`) came within the last 5 s, the pump power is 0 and the valve is closed. A
-  reconnect alone does not count, since `lastModulePingTime` is not reset when the link comes up. The module pings only
+- `GmControllerHooks::slotConfirmReady()` is true (`gm_slots::confirmReady()` in `gm_slots_confirm_logic.h`, host test
+  `test_slots_confirm`): J1 is connected, there is no error, a message from the module (a ping or a control message,
+  `lastModulePingTime`) came within the last 5 s, the pump power is 0 and the valve is closed. A reconnect alone does
+  not count, since `lastModulePingTime` is not reset when the link comes up. The module pings only
   when the protocol versions match (F2), and with a mismatch it sends no control messages either, so a trial image cannot
   confirm itself while the module and the controller disagree on the protocol (DERIVED from the code);
 - the slot's own header passes its checks (`checkHeader()`) and is not yet confirmed.
@@ -729,6 +730,8 @@ In `pio test -e native`:
   `followUpSlot()`, and `failedTrials()` and the rejection note's text (`RejectionNote.h`) through the bootloader's own
   `decide()` (3 failures after a crash loop; 10 boots, not confirmed, with and without a watchdog reset among them).
 - `test_startup_mode_hold`: `StartupModeHold`.
+- `test_slots_confirm`: when a trial image may confirm itself (section 6): each condition alone, a message 5000 ms old
+  counting and 5001 ms not, no message since boot, and one newer than the clock's reading.
 - `test_frozen_link`: the guard of section 10.
 
 ### 11.7 BlackPill sim tests

@@ -11,7 +11,6 @@
 #include <cstdint>
 
 #include <HeaterRiseGuard.h>
-#include <LatchHold.h>
 #include <ThermocoupleFilter.h>
 
 using heater_rise_guard::Guard;
@@ -196,44 +195,6 @@ void test_a_long_gap_with_a_rise_does_not_trip() {
     TEST_ASSERT_FALSE(guard.update(hard(0, 30.0f)));
     TEST_ASSERT_FALSE(guard.update(hard(45000, 80.0f)));
     TEST_ASSERT_EQUAL_UINT32(0, guard.windowAgeMs(45000));
-}
-
-// ---- The latch after a trip ----
-
-void test_an_output_back_on_while_latched_is_stopped_again() {
-    using latch_hold::Outputs;
-    using latch_hold::outputsBackOnWhileLatched;
-    TEST_ASSERT_TRUE(outputsBackOnWhileLatched(true, Outputs{true, false})); // a setpoint or an autotune came back
-    TEST_ASSERT_TRUE(outputsBackOnWhileLatched(true, Outputs{false, true})); // the pump or a valve came back
-    TEST_ASSERT_TRUE(outputsBackOnWhileLatched(true, Outputs{true, true}));
-    TEST_ASSERT_FALSE(outputsBackOnWhileLatched(true, Outputs{false, false})); // all off: nothing to do, no log line
-    TEST_ASSERT_FALSE(outputsBackOnWhileLatched(false, Outputs{true, true}));  // no error: normal use
-}
-
-void test_a_setpoint_that_lands_after_the_trip_is_undone_at_the_next_loop_pass() {
-    // The race the latch check closes: the boiler handler passes its error check, the trip runs on another task and sets
-    // the setpoint to 0, then the handler writes its setpoint back. The latch check undoes that at the next loop pass.
-    struct Controller {
-        bool latched = false;
-        float setpoint = 0.0f;
-        void trip() {
-            setpoint = 0.0f;
-            latched = true;
-        }
-        void loopPass() {
-            if (latch_hold::outputsBackOnWhileLatched(latched, latch_hold::Outputs{setpoint > 0.0f, false}))
-                setpoint = 0.0f; // stopOutputs()
-        }
-    } c;
-    c.setpoint = 93.0f;
-    const bool passedCheck = !c.latched; // the handler's errorState check
-    c.trip();                            // a tick: the loop task trips
-    if (passedCheck)
-        c.setpoint = 93.0f; // the handler resumes and applies its command
-    TEST_ASSERT_EQUAL_FLOAT(93.0f, c.setpoint);
-    c.loopPass();
-    TEST_ASSERT_EQUAL_FLOAT(0.0f, c.setpoint);
-    TEST_ASSERT_TRUE(c.latched);
 }
 
 // ---- The machine's boiler in use ----
@@ -600,8 +561,6 @@ int main(int, char **) {
     RUN_TEST(test_the_millisecond_counter_may_wrap);
     RUN_TEST(test_after_a_trip_it_starts_from_scratch);
     RUN_TEST(test_a_long_gap_with_a_rise_does_not_trip);
-    RUN_TEST(test_an_output_back_on_while_latched_is_stopped_again);
-    RUN_TEST(test_a_setpoint_that_lands_after_the_trip_is_undone_at_the_next_loop_pass);
     RUN_TEST(test_the_measured_model_matches_the_autotune);
     RUN_TEST(test_the_slow_model_matches_the_heat_up);
     RUN_TEST(test_the_first_heat_up_from_cold_does_not_trip);

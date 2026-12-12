@@ -81,7 +81,7 @@ whether the work is open, done or set aside.
 | T-54 | [#146](https://github.com/pvyleta/gaggimate/issues/146) | Strict gates, whole-fork review and the bench (SQ-06 stage 5) |
 | T-55 | [#147](https://github.com/pvyleta/gaggimate/issues/147) | Refuse an update while a process runs, and go to standby first (SQ-05 Q4, Q6) |
 | T-56 | [#148](https://github.com/pvyleta/gaggimate/issues/148) | Roll back a module image that does not come up healthy (SQ-05 Q5) |
-| T-57 | [#149](https://github.com/pvyleta/gaggimate/issues/149) | Why the module restarted three times after the first on-mains start of `v1.10.0-gaggifree1` |
+| T-57 | [#149](https://github.com/pvyleta/gaggimate/issues/149) | Why the module restarted three times after the first on-mains start of the first release |
 | T-58 | [#150](https://github.com/pvyleta/gaggimate/issues/150) | Triage the serious findings of the first whole-fork review |
 | T-59 | [#151](https://github.com/pvyleta/gaggimate/issues/151) | Keep the PC's ccache hook in the repo, with a set-up script |
 | T-60 | [#152](https://github.com/pvyleta/gaggimate/issues/152) | Test builds as pre-releases, installed by agents over Wi-Fi; no nightly (D-19) |
@@ -115,9 +115,9 @@ whether the work is open, done or set aside.
 | T-89 | [#180](https://github.com/pvyleta/gaggimate/issues/180) | Name the zero-cross fault on the module instead of "Unknown error" |
 | T-90 | [#181](https://github.com/pvyleta/gaggimate/issues/181) | Write down how the owner's Gaggia Classic is operated, for steps agents ask the owner to do |
 | T-91 | [#182](https://github.com/pvyleta/gaggimate/issues/182) | Remove `.coderabbit.yaml` once the owner has uninstalled the CodeRabbit app |
-| T-92 | [#183](https://github.com/pvyleta/gaggimate/issues/183) | Batch test of `v1.10.0-gaggifree2` on the machine |
+| T-92 | [#183](https://github.com/pvyleta/gaggimate/issues/183) | Batch test of the second release on the machine |
 | T-93 | [#184](https://github.com/pvyleta/gaggimate/issues/184) | Tune the heater-rise guard's limits on the Gaggia, and make them per-machine before any upstream offer |
-| T-94 | [#185](https://github.com/pvyleta/gaggimate/issues/185) | Finish the batch test of `v1.10.0-gaggifree2`: cold start, the fuse, the pins, the rest |
+| T-94 | [#185](https://github.com/pvyleta/gaggimate/issues/185) | Finish the batch test of the second release: cold start, the fuse, the pins, the rest |
 | T-95 | [#186](https://github.com/pvyleta/gaggimate/issues/186) | Switch the heater-rise check off and shelve it (T-77, T-93) |
 | T-96 | [#187](https://github.com/pvyleta/gaggimate/issues/187) | A rocker read off first and on a moment later at a controller start is no press (T-69 did not hold in one bench power-up) |
 | T-97 | [#188](https://github.com/pvyleta/gaggimate/issues/188) | Show where the BlackPill sim job gets stuck, and fail it sooner |

@@ -25,9 +25,9 @@ class GmControllerHooks {
     static void setupDone(GaggiMateController &controller);
     // After each loop() pass.
     static void loopPass(GaggiMateController &controller);
-    // Asked on the comms task before the controller resets into the bootloader for an update (firmware-update.md 7.1).
-    // True if the machine is idle (pump power 0, valve closed, no heater setpoint, no autotune); every output is then
-    // switched off.
+    // Asked on the transport's task (GaggiMateServer's) before the controller resets into the bootloader for an update
+    // (firmware-update.md 7.1). True if the machine is idle (pump power 0, valve closed, no heater setpoint, no autotune);
+    // every output is then switched off.
     static bool enterUpdate(GaggiMateController &controller);
 
   private:

@@ -157,7 +157,7 @@ class FakeClassic:
         return self._status()
 
     def versions(self):
-        return {"module": "v1.10.0-gaggifree4", "controller": "v1.10.0-gaggifree4"}
+        return {"module": "v1.10.0-mateuino4", "controller": "v1.10.0-mateuino4"}
 
     def log(self, since=None):
         start = since or 0
@@ -485,6 +485,13 @@ class LogScanTests(unittest.TestCase):
         self.assertIn((drill.WARN, "pressure samples came back after a gap (#164)"), found)
         self.assertIn((drill.WARN, "ADC read errors (#164)"), found)
         self.assertIn((drill.WARN, "other error lines in the log"), found)
+
+    def test_an_output_back_on_under_an_error_is_a_fail_in_either_wording(self):
+        for line in ("[1][E][GaggiMateController] Output back on while error 66 refuses commands: stopping heater, pump "
+                     "and valve again",
+                     "[1][E][GaggiMateController] Output back on while a latched error stands: stopping heater, pump and "
+                     "valve again"):
+            self.assertEqual(self.scan(line), {(drill.FAIL, "output came back on under an error that refuses commands")})
 
     def test_known_error_lines_are_not_counted_twice(self):
         found = self.scan("[1][E][ZeroCross] Gate high before any zero-cross edge: gate held off until restart")

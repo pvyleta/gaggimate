@@ -1,7 +1,7 @@
 // The link-loss stop's steps on state that other tasks change (GaggiMateController::loop(), handlePing() and
 // handlePingTimeout(); faults-and-watchdog.md 1.1), here so that the host tests can drive them (test/fork/test_link_watch).
-// The comms task sets the last ping time and clears the timeout, the loop task checks the time and raises the timeout, and
-// the thermocouple task latches its fault in the same error state at any moment.
+// The link's dispatch task (GmDispatch) sets the last ping time and clears the timeout, the loop task checks the time and
+// raises the timeout, and the thermocouple task latches its fault in the same error state at any moment.
 #ifndef GM_LINK_WATCH_H
 #define GM_LINK_WATCH_H
 
