@@ -26,7 +26,8 @@ because the tag is pasted into `.../releases/download/<tag>/<file>`.
 - `release_fork.sh` keeps its `-mateuino<N>` rule for the fork's own releases: it guards the ordering that the module's
   Update relies on (section 9 of releasing.md), which install by tag does not need.
 - `gm.py update <tag>` waits for the tag as the version when the tag reads as one (`v<X.Y.Z>` with or without a suffix);
-  for any other name, such as `nightly`, it waits for whatever new version the build reports.
+  for any other name, such as `nightly`, it waits for whatever version the build reports: a new one, or the same one
+  once the module has restarted. Then the report says `changed: false` and that a reinstall and a rollback look alike.
 
 ## Consequences
 

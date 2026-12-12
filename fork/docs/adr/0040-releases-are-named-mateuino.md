@@ -1,6 +1,6 @@
 # 40. Releases and the phone app are named MateUino
 
-- **Status:** Accepted
+- **Status:** Accepted; amended by [ADR 42](0042-the-module-installs-any-url-safe-tag.md)
 - **Date:** 2026-12-11
 - **Decided by:** Owner ("I like MateUino for the tags and the app name")
 

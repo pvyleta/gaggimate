@@ -1242,12 +1242,16 @@ def _undo_startup_mode(m, hold):
 
 
 def _listen(m, seconds):
-    """Wait while hearing the module out: a mode changed and changed back would not show afterwards."""
+    """Wait while hearing the module out: a mode changed and changed back would not show afterwards.
+
+    Returns whether the connection was lost, which is how a restart shows."""
     end = time.monotonic() + seconds
     try:
         m.pump(seconds)
     except GmError:
         time.sleep(max(0.0, end - time.monotonic()))  # it is restarting
+        return True
+    return False
 
 
 def _follow_install(m, rid, start_timeout, deadline):
@@ -1287,19 +1291,24 @@ def _follow_install(m, rid, start_timeout, deadline):
 
 
 def _wait_for_build(m, wanted, label, deadline, hold):
-    """Wait through the restart until `wanted` takes the versions. The module updates the controller only in Standby."""
+    """Wait through the restart until `wanted(info, restarted)` holds. `restarted`: the connection was lost since the
+    install, which is the only sign of a restart when the build keeps its version. The module updates the controller
+    only in Standby."""
     seen = None
+    restarted = False
     while time.monotonic() < deadline:
-        _listen(m, UPDATE_POLL_S)
+        restarted |= _listen(m, UPDATE_POLL_S)
         try:
             m.reset()
             info = ota_info(m)
             seen = versions(info)
             status = m.status()
             _undo_startup_mode(m, hold)
-            if status.get("state") == "ready" and wanted(info):
+            if status.get("state") == "ready" and wanted(info, restarted):
                 return info
-        except GmError:
+        except GmError as e:
+            # Only a connection that is lost or refused is a restart: an answer that is slow is not.
+            restarted |= e.status == EXIT_UNREACHABLE
             continue  # still restarting
     hint = (f"The module updates the controller only in Standby, and gm.py no longer holds it: {hold.lost}."
             if hold.lost else "The machine may have gone to its startup mode.")
@@ -1367,11 +1376,13 @@ def cmd_update(m, args):
         raise
     hold.expect_restart(startup_mode)
 
-    def arrived(info):
+    def arrived(info, restarted):
         if target:
             return runs(info, target)
         new = info.get("displayVersion")
-        return new != before.get("displayVersion") and runs(info, new)
+        # A tag that is no version, such as "nightly", can give the build that already runs: the restart shows it.
+        # A rollback to the old build looks the same: the report says so.
+        return (new != before.get("displayVersion") or (restarted and args.tag)) and runs(info, new)
 
     installed = _wait_for_build(m, arrived, target or args.tag or "the new release", deadline, hold)["displayVersion"]
     _stay_in_standby(m, args.settle, hold)
@@ -1381,8 +1392,10 @@ def cmd_update(m, args):
         left = f"Left as it is: {hold.lost}." if hold.lost else "Left in Standby."
         raise GmError(f"{installed} no longer runs on both boards: {versions(settled)}. {left}")
     _restore_mode(m, previous, hold)
-    emit({"installed": installed, "changed": True, **versions(settled), "mode": decode_status(m.raw_status).get("mode"),
-          "mode_before": previous})
+    changed = installed != before.get("displayVersion")
+    note = {} if changed else {"note": "same version as before: a reinstall and a rollback of a failed install look alike"}
+    emit({"installed": installed, "changed": changed, **versions(settled), "mode": decode_status(m.raw_status).get("mode"),
+          "mode_before": previous, **note})
     return EXIT_OK
 
 
