@@ -30,10 +30,11 @@ The Heater Stops When The Boiler Does Not Warm
     ${on}=    Wait For Log Entry    plant: heater on    timeout=10
     ${from}=    Time Of    ${on}
 
-    # The log tester drops lines before a match, so wait in the order they come: the check's line, the stop's, then the pin.
+    # The log tester drops lines before a match, so wait in the order they come: the check's line, the pin (the outputs
+    # stop before the stop's line is printed), then the stop's line.
     ${trip}=    Wait For Log Entry    Heater runaway: output 100% for 45.0 s    timeout=50
-    Wait For Log Entry    Boiler not heating: heater, pump and valve off until a restart    timeout=1
     ${off}=    Wait For Log Entry    plant: heater off    timeout=1
+    Wait For Log Entry    Boiler not heating: heater, pump and valve off until a restart    timeout=1
     Wait For Log Entry    j1 module: controller error 65 (boiler not heating)    timeout=4
     ${t_off}=    Time Of    ${off}
     ${t_trip}=    Time Of    ${trip}
