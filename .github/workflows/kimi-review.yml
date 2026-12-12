@@ -2,8 +2,10 @@
 # cross-file behaviour, failure sequences, resource limits and trust boundaries. Both checks are required.
 #
 # The official Kimi Code CLI runs non-interactively with a base-commit agent limited to Read, Grep and Glob. It gets no
-# shell, editor, network or GitHub tool. kimi_review.py validates its stream-json answer and posts the review with the
-# workflow token. Separate markers and still-open tracking keep Kimi's verdict independent of Claude's.
+# shell, editor, network or GitHub tool. kimi_review.py validates its stream-json answer and posts a COMMENT review;
+# blocking findings fail this check instead. Claude alone changes the shared bot's approval state. Separate markers and
+# still-open tracking keep Kimi's verdict independent of Claude's. The API key and GitHub token reach only the steps
+# that need them, and npm installs the CLI from the base commit's integrity lockfile with package scripts disabled.
 name: Kimi review
 
 on:
@@ -24,18 +26,15 @@ jobs:
       contents: read
       pull-requests: write
     env:
-      GH_TOKEN: ${{ github.token }}
       PR: ${{ github.event.pull_request.number }}
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-      REVIEW_DIR: ${{ github.workspace }}/.review-kimi
+      REVIEW_DIR: ${{ runner.temp }}/kimi-review
       KIMI_CODE_HOME: ${{ runner.temp }}/kimi-code-home
-      KIMI_CODE_TRUST_WORKSPACE: "1"
       KIMI_CODE_NO_AUTO_UPDATE: "1"
       KIMI_DISABLE_TELEMETRY: "1"
       KIMI_LOOP_MAX_STEPS_PER_TURN: "80"
       KIMI_MODEL_NAME: k3.1-pro
       KIMI_MODEL_BASE_URL: https://api.kimi.ai/coding/v1
-      KIMI_MODEL_API_KEY: ${{ secrets.KIMI_API_KEY }}
     steps:
       # A missing secret also fails the job: a required check must never become green by skipping its review.
       - name: Refuse what this review cannot cover
@@ -56,10 +55,7 @@ jobs:
             echo "::error::A draft is not reviewed. Mark it ready for review to start one."
             exit 1
           fi
-          if [[ -z "$KIMI_MODEL_API_KEY" ]]; then
-            echo "::error::Set KIMI_API_KEY to an API key from the Kimi Code Console (membership, not Open Platform)."
-            exit 1
-          fi
+          # An unset KIMI_API_KEY is refused by the review step, the only step that receives it.
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha }}
@@ -68,11 +64,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-      - name: Install the official Kimi Code CLI
-        run: |
-          npm install --global @moonshot-ai/kimi-code@2.10.0
-          kimi --version
-      - name: Take the reviewer, agent and rules from the base commit
+      - name: Take the reviewer, agent, rules and locked CLI package from the base commit
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
@@ -85,15 +77,31 @@ jobs:
           fi
           git archive "$BASE_SHA" fork/scripts/ci/claude_review.py fork/scripts/ci/kimi_review.py \
             .github/claude-review .github/kimi-review AGENTS.md CLAUDE.md | tar -x -C "$tools"
+      - name: Install the official Kimi Code CLI from the base commit's lockfile
+        run: |
+          npm ci --ignore-scripts --prefix "$RUNNER_TEMP/kimi-review-tools/.github/kimi-review/npm"
+          "$RUNNER_TEMP/kimi-review-tools/.github/kimi-review/npm/node_modules/.bin/kimi" --version
       - name: Gather the change and earlier threads
-        run: >-
-          python3 "$RUNNER_TEMP/kimi-review-tools/fork/scripts/ci/kimi_review.py"
-          prepare --pr "$PR" --head "$HEAD_SHA" --dir "$REVIEW_DIR"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          rm -rf "$REVIEW_DIR"
+          python3 "$RUNNER_TEMP/kimi-review-tools/fork/scripts/ci/kimi_review.py" \
+            prepare --pr "$PR" --head "$HEAD_SHA" --dir "$REVIEW_DIR"
       - name: Review with Kimi
-        run: >-
-          python3 "$RUNNER_TEMP/kimi-review-tools/fork/scripts/ci/kimi_review.py"
-          run --dir "$REVIEW_DIR" --agent "$RUNNER_TEMP/kimi-review-tools/.github/kimi-review/agent.md"
+        env:
+          KIMI_MODEL_API_KEY: ${{ secrets.KIMI_API_KEY }}
+        run: |
+          if [[ -z "$KIMI_MODEL_API_KEY" ]]; then
+            echo "::error::Set KIMI_API_KEY to an API key from the Kimi Code Console (membership, not Open Platform)."
+            exit 1
+          fi
+          export PATH="$RUNNER_TEMP/kimi-review-tools/.github/kimi-review/npm/node_modules/.bin:$PATH"
+          python3 "$RUNNER_TEMP/kimi-review-tools/fork/scripts/ci/kimi_review.py" \
+            run --dir "$REVIEW_DIR" --agent "$RUNNER_TEMP/kimi-review-tools/.github/kimi-review/agent.md"
       - name: Post the Kimi review
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: >-
           python3 "$RUNNER_TEMP/kimi-review-tools/fork/scripts/ci/kimi_review.py"
           publish --pr "$PR" --dir "$REVIEW_DIR"

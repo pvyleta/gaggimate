@@ -3,10 +3,17 @@
     python -m unittest discover -s fork/scripts/ci -p "test_kimi_review.py"
 """
 
+import argparse
+import io
 import json
+import os
 import sys
+import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -87,6 +94,75 @@ class SchemaTest(unittest.TestCase):
         self.assertIn("subagents: []", frontmatter)
         for denied in ("Bash", "Write", "Edit", "FetchURL", "WebSearch"):
             self.assertNotIn(f"- {denied}", frontmatter)
+
+
+class WorkflowTest(unittest.TestCase):
+    def test_secrets_are_step_scoped_and_the_checkout_is_not_the_cli_workspace(self):
+        workflow = (kr.ROOT / ".github" / "workflows" / "kimi-review.yml").read_text(encoding="utf-8")
+        self.assertEqual(workflow.count("GH_TOKEN:"), 2)
+        self.assertEqual(workflow.count("KIMI_MODEL_API_KEY:"), 1)
+        self.assertIn("REVIEW_DIR: ${{ runner.temp }}/kimi-review", workflow)
+        self.assertNotIn("KIMI_CODE_TRUST_WORKSPACE", workflow)
+        self.assertIn("npm ci --ignore-scripts", workflow)
+        self.assertIn('rm -rf "$REVIEW_DIR"', workflow)
+
+
+class RunTest(unittest.TestCase):
+    def test_runs_from_neutral_review_dir_and_adds_the_checkout(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            review_dir = Path(tmp)
+            (review_dir / "task.md").write_text("task", encoding="utf-8")
+            (review_dir / "meta.json").write_text(json.dumps({"checkout": "/checkout"}), encoding="utf-8")
+            stream = json.dumps({"role": "assistant", "content": json.dumps(result(findings=[]))})
+            completed = SimpleNamespace(returncode=0, stdout=stream, stderr="")
+            args = argparse.Namespace(dir=tmp, agent=str(review_dir / "agent.md"))
+            with (
+                mock.patch.dict(os.environ, {"KIMI": "/usr/bin/kimi"}),
+                mock.patch("subprocess.run", return_value=completed) as run,
+            ):
+                self.assertEqual(kr.cmd_run(args), 0)
+            cmd = run.call_args.args[0]
+            self.assertEqual(run.call_args.kwargs["cwd"], review_dir)
+            self.assertEqual(cmd[cmd.index("--add-dir") + 1], "/checkout")
+            self.assertNotIn(str(review_dir), cmd[cmd.index("--add-dir") + 1])
+
+
+class PublishTest(unittest.TestCase):
+    def publish(self, answer):
+        with tempfile.TemporaryDirectory() as tmp:
+            review_dir = Path(tmp)
+            (review_dir / "result.json").write_text(json.dumps(answer), encoding="utf-8")
+            (review_dir / "meta.json").write_text(
+                json.dumps({"head": HEAD, "model": "k3.1-pro", "own": {}}), encoding="utf-8"
+            )
+            (review_dir / "commentable.json").write_text('{"src/a.cpp":[3]}', encoding="utf-8")
+            posted = []
+
+            def gh(path, method="GET", data=None, **_):
+                if method == "GET":
+                    return {"state": "open", "head": {"sha": HEAD}}
+                posted.append(data)
+                return {}
+
+            args = argparse.Namespace(pr=7, dir=tmp)
+            with (
+                mock.patch.dict(os.environ, {"GITHUB_REPOSITORY": "o/r"}),
+                mock.patch.object(cr, "gh_api", gh),
+                redirect_stdout(io.StringIO()),
+            ):
+                code = kr.cmd_publish(args)
+            return code, posted
+
+    def test_clean_review_comments_without_approving(self):
+        code, posted = self.publish(result(findings=[]))
+        self.assertEqual(code, 0)
+        self.assertEqual(posted[0]["event"], "COMMENT")
+
+    def test_blocking_review_comments_and_fails_the_check(self):
+        code, posted = self.publish(result())
+        self.assertEqual(code, 1)
+        self.assertEqual(posted[0]["event"], "COMMENT")
+        self.assertNotEqual(posted[0]["event"], "APPROVE")
 
 
 class IndependentIdentityTest(unittest.TestCase):

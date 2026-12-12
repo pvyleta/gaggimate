@@ -157,7 +157,12 @@ def cmd_prepare(args) -> int:
         ),
     )
     (review_dir / "task.md").write_text(task, encoding="utf-8")
-    meta = {"head": head, "model": model(), "own": cr.own_findings(threads, FINDING_MARK_RE)}
+    meta = {
+        "head": head,
+        "model": model(),
+        "checkout": str(Path.cwd().resolve()),
+        "own": cr.own_findings(threads, FINDING_MARK_RE),
+    }
     (review_dir / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
     (review_dir / "commentable.json").write_text(json.dumps(commentable), encoding="utf-8")
     print(f"prepared: {len(kept)} files, STRICT: {', '.join(strict) or 'none'}, model {model()}, last review {last}")
@@ -171,18 +176,19 @@ def cmd_run(args) -> int:
         print("::error::The kimi CLI is not installed.")
         return 1
     task = (review_dir / "task.md").resolve()
+    meta = json.loads((review_dir / "meta.json").read_text(encoding="utf-8"))
     cmd = [
         kimi,
         "--agent-file",
         str(Path(args.agent).resolve()),
         "--add-dir",
-        str(review_dir),
+        meta["checkout"],
         "--output-format",
         "stream-json",
         "-p",
         f"Read {task.as_posix()} and do what it says.",
     ]
-    r = subprocess.run(cmd, cwd=Path.cwd(), capture_output=True, text=True, encoding="utf-8")
+    r = subprocess.run(cmd, cwd=review_dir, capture_output=True, text=True, encoding="utf-8")
     (review_dir / "stream.jsonl").write_text(r.stdout, encoding="utf-8")
     (review_dir / "stderr.log").write_text(r.stderr, encoding="utf-8")
     if r.returncode:
@@ -228,6 +234,9 @@ def cmd_publish(args) -> int:
         "finding_mark": FINDING_MARK,
     }
     review = cr.build_review(result, commentable=commentable, **common)
+    verdict = review["event"]
+    # Claude alone changes the shared bot's approval state. Kimi blocks only through its own required check.
+    review["event"] = "COMMENT"
     try:
         cr.gh_api(f"repos/{repo}/pulls/{args.pr}/reviews", method="POST", data=review)
     except RuntimeError as e:
@@ -235,16 +244,16 @@ def cmd_publish(args) -> int:
             raise
         print(f"::warning::posting with inline comments failed, retrying without them: {e}")
         review = cr.build_review(result, commentable={}, **common)
+        review["event"] = "COMMENT"
         cr.gh_api(f"repos/{repo}/pulls/{args.pr}/reviews", method="POST", data=review)
 
-    verdict = review["event"]
     line = f"Kimi review: {verdict}, {len(result['findings'])} findings, {len(result['still_open'])} still open.\n"
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
         with open(summary, "a", encoding="utf-8") as f:
             f.write(line)
     print(line, end="")
-    return 0
+    return 1 if verdict == "REQUEST_CHANGES" else 0
 
 
 def main(argv: list[str] | None = None) -> int:

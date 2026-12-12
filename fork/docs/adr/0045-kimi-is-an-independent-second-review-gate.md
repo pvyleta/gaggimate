@@ -20,8 +20,9 @@ read the common STRICT rules.
 
 The official `@moonshot-ai/kimi-code` CLI runs with a Kimi Code Console membership API key and a base-commit custom agent limited to
 `Read`, `Grep` and `Glob`. It has no shell, editing, network, delegation or GitHub tool. The workflow validates the
-CLI's `stream-json` answer against the common answer schema before posting it with the workflow token. Malformed or
-missing output fails the check rather than producing an approval.
+CLI's `stream-json` answer against the common answer schema before posting it with the workflow token. Kimi always
+posts a `COMMENT` review and fails `kimi-review` on a blocking finding: only Claude changes the shared bot's approval
+state. Malformed or missing output also fails the check.
 
 Kimi and Claude use separate review and finding markers, earlier-round state and check names. The merge gate requires
 both `claude-review` and `kimi-review`; neither model's reply can settle the other's finding. Review scripts, agents
@@ -37,5 +38,5 @@ both can produce false positives: the author answers the concrete finding, while
 cannot be resolved from code and evidence. Two reviews increase review latency and can create duplicate comments;
 Kimi's instructions tell it not to repeat an existing finding without new evidence that it was settled incorrectly.
 
-The CLI version is pinned in the workflow and upgraded deliberately. Adding the required check after the bootstrap
+The CLI and its transitive dependencies are integrity-locked under `.github/kimi-review/npm/` and upgraded deliberately. Adding the required check after the bootstrap
 merge means older pull requests need a branch update containing the Kimi workflow before they can pass the new gate.

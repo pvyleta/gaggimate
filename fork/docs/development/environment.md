@@ -311,7 +311,7 @@ workflow that publishes releases is active on the fork.
 | Secret | Set | Used by | Made with |
 |---|---|---|---|
 | `CLAUDE_CODE_OAUTH_TOKEN` | 2026-12-08 | the Claude review and the Claude GitHub Action | `claude setup-token` (4.5) |
-| `KIMI_API_KEY` | not set yet (2026-12-13) | the Kimi review | a membership API key from the Kimi Code Console (4.5); the desktop OAuth sign-in is not used |
+| `KIMI_API_KEY` | 2026-12-13 | the Kimi review's CLI step only | a membership API key from the Kimi Code Console on kimi.ai (4.5); the desktop OAuth sign-in is not used |
 | `SONAR_TOKEN` | 2026-12-08 | the `sonar` job | SonarQube Cloud (4.5) |
 | `MATEUINO_KEYSTORE_BASE64`, `MATEUINO_KEYSTORE_PASSWORD`, `MATEUINO_KEY_ALIAS`, `MATEUINO_KEY_PASSWORD` | 2026-12-12 | `fork-apk.yml`: the APK's signing key | `keytool` on the owner's PC, key and passwords in a folder outside the repo (back it up), releasing.md section 10.2 |
 
@@ -328,7 +328,8 @@ workflow that publishes releases is active on the fork.
 | `side-quest` | not recorded | A larger piece of work whose cards are sub-issues. |
 | `status: in progress`, `status: in review` | 2026-12-12 | Someone works on the issue; its pull request is open. At most one; the closed issue needs none. Labels because agents can't reach the project board from cloud sessions. |
 
-**Dependabot** (`.github/dependabot.yml`): npm in `web/` weekly, with grouped updates, and the Actions monthly: those of
+**Dependabot** (`.github/dependabot.yml`): npm in `web/` weekly with grouped updates, the Kimi review's npm lockfile
+monthly, and the Actions monthly: those of
 the workflows and, since 2026-12-11 (#240), those of the composite actions in `.github/actions/*`, which use
 `actions/cache`, `actions/setup-python` and `actions/upload-artifact` too.
 
@@ -423,7 +424,7 @@ with `python -m unittest discover -s <folder> -p "test_*.py"`.
 | Service | How it works | Config in the repository | Secret |
 |---|---|---|---|
 | Claude review | The workflow `claude-review.yml`, on every pull request ([ADR 21](../adr/0021-a-claude-review-replaces-coderabbit-in.md)). `fork/scripts/ci/claude_review.py` gathers the change and the earlier review threads; Claude Code (`anthropics/claude-code-action` v1, pinned by SHA) reads them on the owner's subscription token, the same as the Claude GitHub Action's, with read-only tools (`Read`, `Grep`, `Glob`, at most 80 turns); the script posts its findings as one review from `github-actions[bot]`. The review approves when no finding is blocking and none from an earlier round is still open, and requests changes otherwise. It reports the check `claude-review` and gives the one approving review the merge gate needs; the repository lets Actions approve pull requests for this (4.1). Model: `opus` for every pull request. Findings are short, the suggested fix folded; nits are folded into the review's text and open no thread ([ADR 34](../adr/0034-the-claude-review-runs-on-opus-and-is-terse.md), 2026-12-10). | `.github/claude-review/rules.md` (what to report, the STRICT paths, the settled points); the answer's shape is in the script | `CLAUDE_CODE_OAUTH_TOKEN` |
-| Kimi review | The workflow `kimi-review.yml`, added by #360 ([ADR 45](../adr/0045-kimi-is-an-independent-second-review-gate.md)). The official `@moonshot-ai/kimi-code` CLI 2.10.0 runs on Node from `.nvmrc`, model `k3.1-pro` through `https://api.kimi.ai/coding/v1` on the owner's membership quota, with a base-commit custom agent limited to `Read`, `Grep`, `Glob` and at most 80 agent steps. `kimi_review.py` validates its `stream-json` answer against the common schema and posts one review. Kimi emphasises cross-file behaviour, failure sequences, concurrency, embedded resource limits, compatibility, tests and CI trust boundaries. Its markers and earlier-round state are separate from Claude's. It reports `kimi-review`; missing credentials or malformed output fail closed. The bootstrap PR gets no Kimi run because the workflow is not on `master` yet; after that merge, the ruleset requires the check. Not yet active on `master` on 2026-12-13. | `.github/kimi-review/` (agent and focus), the common `.github/claude-review/rules.md`, `fork/scripts/ci/kimi_review.py` | `KIMI_API_KEY` (set 2026-12-12) |
+| Kimi review | The workflow `kimi-review.yml`, added by #360 ([ADR 45](../adr/0045-kimi-is-an-independent-second-review-gate.md)). The official `@moonshot-ai/kimi-code` CLI 2.10.0 and its transitive dependencies install from the base commit's npm lockfile with package scripts disabled. It runs on Node from `.nvmrc`, model `k3.1-pro` through `https://api.kimi.ai/coding/v1` on the owner's membership quota, with a base-commit custom agent limited to `Read`, `Grep`, `Glob` and at most 80 agent steps. `kimi_review.py` validates its `stream-json` answer against the common schema, posts a `COMMENT` review and fails `kimi-review` on a blocking finding, leaving Claude alone to change the shared bot's approval state. Kimi emphasises cross-file behaviour, failure sequences, concurrency, embedded resource limits, compatibility, tests and CI trust boundaries. Its markers and earlier-round state are separate from Claude's. It reports `kimi-review`; missing credentials or malformed output fail closed. The bootstrap PR gets no Kimi run because the workflow is not on `master` yet; after that merge the ruleset requires the check. Not yet active on `master` on 2026-12-13. | `.github/kimi-review/` (agent and focus), the common `.github/claude-review/rules.md`, `fork/scripts/ci/kimi_review.py` | `KIMI_API_KEY` (set 2026-12-12) |
 | Local Claude review | `bash fork/scripts/dev/local_review.sh [base-ref]` on the PC, optional and only when the owner asks for it ([ADR 38](../adr/0038-the-pc-runs-only-what-covers-the-change.md), 2026-12-11): the same rules through the local `claude` CLI (`claude` on PATH, else `~/.local/bin/claude`). It removes `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` from the CLI's environment, so it never bills an API key. Committed changes only. | the same rules | none |
 | SonarQube Cloud | Organization `pvyleta`, project `pvyleta_gaggimate`, public, free plan; the analysis runs in CI (job `sonar`). It reports the check `SonarCloud Code Analysis`. No coverage is measured, so coverage is left out of the quality gate. Findings that do not fit the fork's code are excluded in the properties file, each with its reason (below). | `sonar-project.properties` | `SONAR_TOKEN` |
 | CodeQL | Default setup (Settings > Code security), not a workflow file: actions, c-cpp, csharp, javascript-typescript and python. Only the aggregate check `CodeQL` is required, not the `Analyze (...)` jobs. | none | none |
@@ -469,6 +470,9 @@ How the Kimi review behaves:
 - The same owner-only, same-repository and fail-closed rules apply. It runs on the owner's Kimi membership quota through
   a Console API key, not the desktop OAuth token, and a push cancels its earlier run.
 - Its agent has no shell, editing, network, delegation or GitHub tool. Only the publishing script can write to GitHub.
+  The CLI runs from a neutral temporary directory and receives the checkout as an extra read directory; it does not
+  trust or load project settings from the pull request. The API key reaches only the CLI step, and `GH_TOKEN` only the
+  prepare and publish steps.
 - It does not repeat a Claude thread without new evidence that the point was settled incorrectly. Neither reviewer
   carries the other's blocking findings as `still_open`.
 - Its script, agent and rules come from the base commit. The bootstrap PR gets no Kimi run because the workflow is not
@@ -495,8 +499,7 @@ The ruleset "master merge gate" (id 29035421, Settings > Rules) protects the def
 - a pull request with one approving review, stale approvals dismissed on a push, every conversation resolved, squash
   merges or merge commits, no rebase merges;
 - the checks `ci-gate` and `claude-review` (both from GitHub Actions, app id 15368), `CodeQL` (57789) and
-  `SonarCloud Code Analysis` (12526). `kimi-review` (app id 15368) is added after #360's bootstrap merge and the
-  `KIMI_API_KEY` setup; it is not required on 2026-12-13. The branch need not be up to date with `master` (strict checks are off);
+  `SonarCloud Code Analysis` (12526). `kimi-review` (app id 15368) is added after #360's bootstrap merge; it is not required on 2026-12-13. The branch need not be up to date with `master` (strict checks are off);
 - bypass: the repository's admin role, for pull requests only (the API reports
   `current_user_can_bypass: pull_requests_only`). That is the owner's, never an agent's. Nobody can push `master`, not
   even with the owner's token.
