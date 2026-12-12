@@ -39,7 +39,7 @@ bootloader.
 | Pure logic shared by the bootloader, the slot builds and the host tests | `fork/stm32/lib/boot/src/` (library `stm32_boot`): `gm_slots_logic.h/.cpp` (layout, header, CRC, `decide()`), `gm_boot_receiver_logic.h` (the receive state machine), `gm_boot_link_logic.h/.cpp` (the bootloader's end of J1), `gm_slots_ota.h`, `gm_md5.h`, `gm_boot_outputs.h` |
 | The protocol, shared with the module | `fork/lib/gm_j1/src/UartOtaSlots.h/.cpp` (`INFO`, `ACTIVATE`, the reasons, the module's plan and follow-up), on top of upstream's `UartOta.h` |
 | The slot builds (application side) | `fork/stm32/lib/runtime/src/gm_slots.h/.cpp`, `fork/stm32/app/stm32_image_info.cpp`, `fork/lib/gm_j1/src/UartOtaReceiverStm32.cpp`, `GmControllerHooks::slotConfirmReady()` and `enterUpdate()` |
-| The module | `fork/display/ControllerSlots.h/.cpp` (a display plugin), `fork/display/StartupModeHold.h`, `fork/lib/gm_update/src/UpdateClaim.h`; upstream's `UartOtaSender` sends |
+| The module | `fork/display/ControllerSlots.h/.cpp` (a display plugin), `fork/display/StartupModeHold.h`, `fork/display/RejectionNote.h`, `fork/lib/gm_update/src/UpdateClaim.h`; upstream's `UartOtaSender` sends |
 | Builds | `fork/platformio.ini` (`stm32-bootloader`, `controller-stm32-blackpill-a` and `-b`, `display-headless-n16r8`), `fork/scripts/build/` |
 
 ## 2. Chip facts the design rests on
@@ -473,8 +473,12 @@ Standby is applied at once.
 `ControllerSlots::loop()`, called with the other plugins' from the Arduino loop, switches to the held mode when:
 
 - the check decides or ends: up to date, rejected (D7), no answer to `INFO`, any other end of the check, or the first
-  `INFO` answer from an application after `ACTIVATE` or a transfer. That is the new build after its restart, or the old
-  one after a refusal or a revert. The hold does not wait for the 60 s confirm;
+  `INFO` answer from an application in the follow-up (section 8.4) after `ACTIVATE` or a transfer. That is the new build
+  after its restart, or the old one after a refused `ACTIVATE` or a failed switch back. After a switch back that worked
+  (section 8.1, step 4), the application's answers that `revert()` waits for do not end the hold (it does not call
+  `decided()`): the check plans again, and the hold lasts through the transfer that follows until the follow-up's first
+  answer from an application, or until the check ends otherwise. The machine stays in Standby meanwhile, as during any
+  install (DERIVED from `ControllerSlots.cpp`). The hold does not wait for the 60 s confirm;
 - or 60 s have passed since the first hold (`StartupModeHold::LIMIT_MS`) and the check has not sent `ACTIVATE` or
   `BEGIN` yet, so that a stuck check never keeps the machine cold. The check then waits for Standby. Once the install
   has started, the limit no longer releases the mode: from `ACTIVATE` or `BEGIN` until an application answers, the mode
@@ -553,11 +557,20 @@ seconds instead, until the trial confirms itself or has used its boots.
 ### 8.6 What the module logs
 
 Each step goes to the serial log (tag `ControllerSlots`) and, with `GM_REMOTE_LOG`, into the controller log at
-`/api/controller/log` as `[module] controller update: ...`: what `INFO` showed, the plan, each refusal with its reason, the
-progress of a transfer, every hold, release and drop of the startup mode, and the follow-up's result (`slot B runs ...,
-confirmed`, or rejected with its reason). For a rejected image the note gives its failed trials with
-`gm_uart_ota::failedTrials()`: for an image rejected after crashing, the boot words' failures plus the crash that rejected
-it, which the bootloader writes as the rejected word and not as a boot word; for one that never confirmed, its boots.
+`/api/controller/log` as `[module] controller update: ...`: what `INFO` showed, the plan, each refusal with its reason,
+the progress of a transfer, every hold, release and drop of the startup mode, and the follow-up's result (`slot B runs
+..., confirmed`, or rejected with its reason). For a rejected image the note gives its boots and, apart from them, what
+failed (`gm::rejectionText()` in `fork/display/RejectionNote.h`):
+
+- rejected after crashing: `rejected for crashing: 3 boots, 3 ended in a watchdog reset`. The count is
+  `gm_uart_ota::failedTrials()`: the boot words' failures plus the crash that rejected it, which the bootloader writes
+  as the rejected word and not as a boot word;
+- never confirmed: `rejected, not confirmed in 10 boots`. That implies no failure: ten starts that each ended before the
+  60 s confirm (section 6), for example with the machine switched off and on, or with no module pinging, reject an image
+  as well. If boot words recorded watchdog resets, the note adds them: `(1 watchdog reset before the last)`. How the
+  last run ended is recorded nowhere: a watchdog reset there that was not the third failure leaves no boot word (DERIVED
+  from `decide()`);
+- any other value of the rejected word: `rejected (reason N): ...` with the boots and the boot words' failures.
 
 ## 9. Failure cases
 
@@ -713,8 +726,8 @@ In `pio test -e native`:
   against the bootloader's refusal of a `BEGIN` over every combination of valid, confirmed and rejected slots and their
   order, the follow-up's step against the bootloader's own `decide()` for every slot state, the busy refusal's
   classification and retry schedule, the spent-slot record and `activateStep()` against `gm_slots::lastConfirmed()`,
-  `followUpSlot()`, and `failedTrials()` through the
-  bootloader's own `decide()` (3 after a crash loop, 10 after unconfirmed boots).
+  `followUpSlot()`, and `failedTrials()` and the rejection note's text (`RejectionNote.h`) through the bootloader's own
+  `decide()` (3 failures after a crash loop; 10 boots, not confirmed, with and without a watchdog reset among them).
 - `test_startup_mode_hold`: `StartupModeHold`.
 - `test_frozen_link`: the guard of section 10.
 

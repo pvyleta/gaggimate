@@ -268,9 +268,9 @@ ActivateStep activateStep(const InfoAnswer &info, uint8_t slot, const SpentSlot 
 constexpr uint8_t REJECTED_CRASHED = 1;
 constexpr uint8_t REJECTED_NEVER_CONFIRMED = 2;
 
-// The failed trials of a rejected slot, for the module's note. The bootloader writes the crash that rejects an image as the
-// rejected word, not as a boot word (gm_slots::decide()), so `failures` misses that last crash. An image that never confirmed
-// itself failed every boot it had.
+// For REJECTED_CRASHED, the boot words' failures plus the crash that rejected it, which the bootloader writes as the rejected
+// word, not as a boot word (gm_slots::decide()). For REJECTED_NEVER_CONFIRMED, its boots, which need not have failed: the
+// module's note gives boots and failures apart (fork/display/RejectionNote.h). Otherwise the boot words' failures.
 uint8_t failedTrials(const SlotInfo &slot);
 
 } // namespace gm_uart_ota
