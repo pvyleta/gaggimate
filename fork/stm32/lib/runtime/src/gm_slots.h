@@ -22,7 +22,7 @@ extern "C" const gm_slots::ImageInfo gm_image_info;
 void gm_slots_poll(bool ready);
 
 // The application's side of the update over J1, called by the OTA channel's receiver
-// (fork/lib/gm_j1/src/UartOtaReceiverStm32.cpp) on the comms task.
+// (fork/lib/gm_j1/src/UartOtaReceiverStm32.cpp) on the transport's task, GaggiMateServer, not GmDispatch.
 
 // The INFO answer (UartOtaSlots.h) from both slot headers, each checked as the bootloader checks it. Returns its length.
 size_t gm_slots_info(uint8_t *out, size_t cap);

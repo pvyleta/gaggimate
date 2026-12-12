@@ -17,6 +17,7 @@ them.
 | [`platformio.ini`](platformio.ini) | The fork's envs, read by the project's `platformio.ini` through `extra_configs` |
 | [`sim-stm32/`](sim-stm32/README.md) | The BlackPill in Renode, with the machine around it, and its Robot tests |
 | [`scripts/`](scripts/) | `bench/` (the live machine over Wi-Fi), `build/` (PlatformIO hooks and images), `ci/`, `dev/` (checkout set-up, reviews), `release/`, and `sim.sh` with `sim_tests/` (both simulators) |
+| [`site/`](site/README.md) | The install guide for Gaggiuino owners, published on [GitHub Pages](https://pvyleta.github.io/gaggimate/) |
 | [`docs/`](docs/) | The fork's documentation; start at [its README](docs/README.md) |
 
 The fork's native test suites are in `test/fork/`, because PlatformIO reads tests from one folder. `AGENTS.md`, `CLAUDE.md` and `.github/` stay in the root, where the tools look for them. Work is
