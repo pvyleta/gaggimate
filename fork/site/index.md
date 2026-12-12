@@ -19,7 +19,7 @@ Do every flashing step with the machine **unplugged at the wall**.
 |---|---|---|
 | **Gaggiuino PCB v3** with an **STM32F411CE BlackPill** (25 MHz crystal) | Tested | An STM32F401 BlackPill is not supported |
 | Gaggiuino PCB v3.1 | Expected, untested | Needs the STM32F411's SWD pins (SWDIO, SWCLK, GND, 3.3 V) |
-| Gaggiuino PCB v4 | No | Same pins, but a different chip (STM32U585) soldered on the board: needs a port, [#336](https://github.com/pvyleta/gaggimate/issues/336) |
+| Gaggiuino PCB v4 | No | A different board: an STM32U585 soldered on instead of the BlackPill, SWD on J27. Needs a port, [#336](https://github.com/pvyleta/gaggimate/issues/336) |
 | **ESP32-S3 N16R8** board (16 MB flash, 8 MB PSRAM) | Tested on a generic 44-pin board with two USB-C ports | Less flash or PSRAM will not run the image |
 | Gaggiuino's official headless module (E177) | No | Its flash is encrypted |
 | Machine | Tested on a Gaggia Classic (1991 to 2014) | Others with a GaggiMate profile should work |
