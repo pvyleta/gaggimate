@@ -73,19 +73,21 @@ The same pins as Gaggiuino.
 1. Unplug the machine and open it. The BlackPill stays in its socket.
 2. Wire the ST-Link to the BlackPill's 4-pin SWD header: **3V3 to 3.3V, DIO to SWDIO, CLK to SWCLK, GND to GND**. Plug
    the ST-Link into the PC.
-3. Windows, once: in [Zadig](https://zadig.akeo.ie/), *Options > List All Devices*, pick **STM32 STLink**, choose
-   **WinUSB**, *Install Driver*.
-4. Flash with either:
-   - the [browser flasher](blackpill.md) (new, not yet tried on a real board), or
-   - OpenOCD ([xPack build](https://github.com/xpack-dev-tools/openocd-xpack/releases) on Windows, `openocd` package on
-     Linux, `brew install open-ocd` on macOS) with the two `controller-stm32-blackpill-*.bin` files from the
-     [latest release](https://github.com/pvyleta/gaggimate/releases/latest), in their folder:
+3. Once per PC, let programs reach the ST-Link (details on the [flasher's page](blackpill.md#the-usb-driver)):
+   - **Windows:** in [Zadig](https://zadig.akeo.ie/), *Options > List All Devices*, pick **STM32 STLink**, choose
+     **WinUSB**, *Install Driver*.
+   - **Linux:** install the `stlink-tools` or `openocd` package for its udev rule, then replug the ST-Link.
+   - **macOS:** nothing to do.
+4. Flash with the **[browser flasher](blackpill.md)** in Chrome or Edge. If it cannot be used, the fallback is
+   OpenOCD ([xPack build](https://github.com/xpack-dev-tools/openocd-xpack/releases) on Windows, `openocd` package on
+   Linux, `brew install open-ocd` on macOS) with the two `controller-stm32-blackpill-*.bin` files from the
+   [latest release](https://github.com/pvyleta/gaggimate/releases/latest), in their folder:
 
-     ```
-     openocd -f interface/stlink.cfg -f target/stm32f4x.cfg -c "init; reset halt; stm32f4x mass_erase 0; flash write_image controller-stm32-blackpill-bootloader.bin 0x08000000 bin; verify_image controller-stm32-blackpill-bootloader.bin 0x08000000 bin; flash write_image controller-stm32-blackpill-slot-a.bin 0x08004000 bin; verify_image controller-stm32-blackpill-slot-a.bin 0x08004000 bin; reset run; shutdown"
-     ```
+   ```
+   openocd -f interface/stlink.cfg -f target/stm32f4x.cfg -c "init; reset halt; stm32f4x mass_erase 0; flash write_image controller-stm32-blackpill-bootloader.bin 0x08000000 bin; verify_image controller-stm32-blackpill-bootloader.bin 0x08000000 bin; flash write_image controller-stm32-blackpill-slot-a.bin 0x08004000 bin; verify_image controller-stm32-blackpill-slot-a.bin 0x08004000 bin; reset run; shutdown"
+   ```
 
-     It should end with two `verified` lines.
+   It should end with two `verified` lines.
 5. Unplug the ST-Link. Later controller updates come through the module.
 
 STM32CubeProgrammer, or USB (DFU) on the BlackPill's own USB-C, should also work with the same files and addresses

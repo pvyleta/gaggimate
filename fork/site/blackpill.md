@@ -8,8 +8,8 @@ This page does what step 1's OpenOCD line in the [install guide](./) does, from 
 STM32F411, writes the fork's bootloader at `0x08000000` and the controller (slot A) at `0x08004000`, reads every byte
 back and compares it, and starts the new firmware.
 
-Not yet tried on a real BlackPill. If it stops with an error, use the [OpenOCD line](./#step-1-flash-the-blackpill)
-instead.
+It flashed the fork author's BlackPill on Windows on 2026-12-12. If it stops with an error, the
+[OpenOCD line](./#step-1-flash-the-blackpill) is the fallback.
 
 ## Before you start
 
@@ -17,11 +17,25 @@ instead.
 2. Wire the ST-Link to the BlackPill's 4-pin SWD header as in the guide: **3V3 to 3.3V, DIO to SWDIO, CLK to SWCLK, GND
    to GND**, and plug the ST-Link into the PC. An ST-Link V2 (a clone is fine) or V2-1 works; an ST-Link V3 is not
    supported yet.
-3. **Windows:** the browser needs the WinUSB driver on the ST-Link, the same as OpenOCD: open Zadig, *Options > List All
-   Devices*, pick **STM32 STLink**, choose **WinUSB**, *Install Driver* (or *Replace Driver*). Close OpenOCD and
-   STM32CubeProgrammer, which would hold the ST-Link.
-   **Linux:** your user needs access to the ST-Link's USB device, usually through the udev rules of the `stlink-tools`
-   or `openocd` package. **macOS** needs nothing.
+3. Set up [the USB driver](#the-usb-driver) once per PC, and close OpenOCD or STM32CubeProgrammer.
+
+## The USB driver
+
+Once per PC. A web page cannot install drivers, and the ST-Link does not bring one along.
+
+- **Windows:** in [Zadig](https://zadig.akeo.ie/), *Options > List All Devices*, pick **STM32 STLink**, choose
+  **WinUSB**, *Install Driver* (or *Replace Driver*). OpenOCD uses the same driver. Without it the ST-Link is missing
+  from the browser's list, or the connection fails with "Access denied".
+- **Linux:** install the `stlink-tools` or `openocd` package, which adds a udev rule, and replug the ST-Link. Or create
+  `/etc/udev/rules.d/49-stlink.rules` with
+
+  ```
+  SUBSYSTEMS=="usb", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="3748", TAG+="uaccess"
+  SUBSYSTEMS=="usb", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="374b", TAG+="uaccess"
+  ```
+
+  run `sudo udevadm control --reload-rules` and replug.
+- **macOS, ChromeOS:** nothing to do.
 
 The flasher refuses, before it erases anything, a chip that is not an STM32F411 with 512 KB, a read- or write-protected
 chip, a supply below 2.7 V, and files that are not the fork's bootloader and slot A. Once the erase has started, the
