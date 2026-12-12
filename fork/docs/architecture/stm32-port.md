@@ -366,7 +366,8 @@ MAX31855's own fault bits on this board, and the stop on mains.
 - **The heater-rise check** (T-77; off from 2026-12-09, [ADR 26](../adr/0026-the-heater-rise-check-is-off.md), on
   again since 2026-12-12, [ADR 43](../adr/0043-the-heater-rise-check-is-on.md)) stops a heater that runs at 80 % or more
   with the pump off while the boiler's reading below 95 C does not rise 3 C within the window (10 to 45 s, from the
-  autotune's step response, which the module sends with the heater gains; 45 s without one): every output off, error 65
+  autotune's step response, which the module sends with the heater gains; without one 35 s for the profiles of
+  [ADR 44](../adr/0044-machine-profiles-bring-a-heater-rise-window.md), otherwise 45 s): every output off, error 65
   until a restart (`heaterRiseShutdown()`). The env
   sets `GM_HEATER_RISE_GUARD` and `GM_HEATER_RISE_TRIP`; the guard alone logs that the check is off. The latch hold is in
   every STM32 build: while a temperature shutdown, the zero-cross fault, the heater-rise trip or the pressure sensor error stands,

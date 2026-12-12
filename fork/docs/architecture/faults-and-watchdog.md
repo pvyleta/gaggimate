@@ -709,7 +709,7 @@ to it, an amplifier with a large offset ([R-26](../safety/hazard-log.md#h-02-the
 ### 7.8 Off mains
 
 With the check on, the machine unplugged and the BlackPill on USB or ST-Link power, the heater output warms nothing, so Brew
-trips the check one window (45 s without an autotune) after the heater goes to full. That is the check working, not a fault of the build; for benches
+trips the check one window (without an autotune 35 s for the profiles of ADR 44, otherwise 45 s) after the heater goes to full. That is the check working, not a fault of the build; for benches
 off mains keep the machine in Standby. A trial image that trips it before its 60 s confirm stays unconfirmed for that boot
 (`slotConfirmReady()` needs no error); a power-off is not counted as a failed trial, so it confirms at the next boot on
 mains ([firmware-update.md](firmware-update.md), failure cases).

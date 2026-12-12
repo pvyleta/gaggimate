@@ -37,5 +37,6 @@ The owner's Gaggia Classic measured 9 s, 4.6 s and 1.48 C/s (T-27), a 20.9 s win
 - The profiles' JSON files and their fingerprints are unchanged, so no reload prompt writes the profile's gains over
   autotuned ones (T-28).
 - In the model of the owner's boiler (faults-and-watchdog.md 7.5), a sensor that comes off at brew temperature trips with
-  the boiler near 150 C at 35 s, against about 164 C at 45 s.
+  the boiler near 150 C at 35 s (DERIVED: interpolated between 132 C at 20.9 s and 164 C at 45 s; no host test runs
+  the model at 35 s), against about 164 C at 45 s.
 - The stock display and controller images do not change.
