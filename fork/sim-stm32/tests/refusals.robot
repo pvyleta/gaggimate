@@ -114,8 +114,11 @@ Start With Every Output Off
     [Documentation]    The stand-in brings J1 up with a boiler setpoint of 0, the valve closed, the pump off and the alt
     ...    relay off, as the module's Standby sends them. Heater::setpoint starts at 0 too, and no autotune runs, so the
     ...    heater term of the gate finds the heater idle throughout. Leaves the emulation paused where the controller takes
-    ...    commands. Every wait keeps its line (keep=true), so the check at the end sees every line since the start.
+    ...    commands. The first wait drops the boot's own pass through the bootloader, which the check at the end would
+    ...    take for a reset. Every wait after it keeps its line (keep=true), so that check sees every line since the
+    ...    application started.
     Set Up The Plant
+    Wait For Log Entry    == slot A Reset_Handler    timeout=1
     Execute Command    module_start 0
     Wait For Log Entry    j1 module: link up    timeout=10    keep=true
     Wait For Log Entry    Initialization done    timeout=2    keep=true    pauseEmulation=true
