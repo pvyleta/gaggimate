@@ -22,13 +22,14 @@ warns about commits that exist only on the local `master`, and in a new session 
 Docs go this way too.
 
 1. **Branch** from `origin/master`: `<issue>-short-name` (such as `142-pump-gate`), or `fix/...` and `docs/...` for work
-   without an issue.
+   without an issue. Put `status: in progress` on the issue.
 2. **Commit** with a conventional message: `feat(stm32): ...`, `fix(controller): ...`, `docs: ...`. Format C/C++ first
    (AGENTS.md hard rule 8).
 3. **Push and open the pull request**: `git push -u origin <branch>`, then
    `gh pr create -R pvyleta/gaggimate --base master --title "..." --body-file <file>`. The body follows
    `.github/pull_request_template.md` and names its issue with `Closes #NN`, or `Part of #NN` when the issue stays open.
-   The title becomes the squash commit's message. One issue is one pull request.
+   The title becomes the squash commit's message. One issue is one pull request. Swap the issue's label to
+   `status: in review`.
 4. **Turn auto-merge on**: `gh pr merge <number> -R pvyleta/gaggimate --auto --squash`. GitHub merges once everything is
    green. Never merge past the gate (`gh pr merge --admin`, or the owner's bypass): that is the owner's. A pull request
    that cannot read the repository's secrets (from Dependabot or another fork) gets no SonarQube Cloud result and stays

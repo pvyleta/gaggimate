@@ -145,11 +145,11 @@ neither reaches. [testing.md](fork/docs/development/testing.md) has the simulato
 Every change goes through a pull request, docs included; the full procedure is in
 [git-workflow.md](fork/docs/development/git-workflow.md).
 
-1. Branch from `origin/master` as `<issue>-short-name`.
+1. Branch from `origin/master` as `<issue>-short-name`, and label the issue `status: in progress`.
 2. Commit with a conventional message (`feat(stm32): ...`, `fix(controller): ...`, `docs: ...`).
 3. Push, open the pull request with `gh pr create -R pvyleta/gaggimate --base master` and a body from the template that
    says `Closes #NN`, and turn on auto-merge (`gh pr merge <n> -R pvyleta/gaggimate --auto --squash`; an upstream merge
-   uses `--merge`). Never merge past the gate.
+   uses `--merge`). Swap the issue's label to `status: in review`. Never merge past the gate.
 4. Fix or answer every review comment and failed check, then resolve the thread. From the second round on, push only
    fixes for correctness, safety, a broken check or a real gap in the issue, all in one push; answer the rest in the
    thread. Never write `@claude` in a comment.
