@@ -17,8 +17,8 @@ release tags to carry it: the project is "GaggiMate firmware for Gaggiuino hardw
   `gm.py`'s `RELEASE_TAG`, `release_fork.sh` and `fork-apk.yml` accept this word and no longer the old one.
 - The phone app is "MateUino", application id `eu.gaggimate.mobile.mateuino`, file `mateuino.apk`, signed with a key of
   its own (secrets `MATEUINO_KEYSTORE_BASE64`, `MATEUINO_KEYSTORE_PASSWORD`, `MATEUINO_KEY_ALIAS`, `MATEUINO_KEY_PASSWORD`).
-- The first four releases (`-gaggifree1` to `-gaggifree4`) and the test builds before this change are removed from GitHub,
-  once the first `-mateuino1` release exists and runs on the machine. Documents that only recorded what happened (the lab
+- The first four releases (`-gaggifree1` to `-gaggifree4`) were removed from GitHub on 2026-12-12, once `-mateuino1` ran on
+  the machine. The test builds stay. Documents that only recorded what happened (the lab
   notebooks) keep the old names, since they are what was written then; every other document says "the first release",
   "the fourth release" and so on, except where it names the build the machine runs or the latest published release,
   until the old ones are removed.
@@ -32,8 +32,11 @@ release tags to carry it: the project is "GaggiMate firmware for Gaggiuino hardw
 - The release word starts with `m`, after the `g` of every test build's hash, so a release now orders above every test build
   of its base (before, `gaggifree` against a hash was an accident of the hash). The word must stay lower case: `M` sorts
   before `g`, and such a release would read older than a test build.
-- Until the first `-mateuino1` release exists, the latest release is still `v1.10.0-gaggifree4`, which install by tag refuses
-  now: go back from a test build with Update in the web UI or `gm.py update --latest`.
+- A module that runs a test build from before this change knows only the old word: it neither installs `-mateuino1` by
+  name nor is offered it as the way back from a test build (that rule keys on the word, which the host test did not cover
+  for a test-build module). The machine ran such a build, so `-mateuino1` went on it in two Wi-Fi steps on 2026-12-12: a
+  test build of the same commit (`v1.10.0-gb763c17`, which knows the new word), then `-mateuino1` by tag. Accepting any
+  release word (#340) would avoid this next time.
 - Removing the retired releases removes the way back to that exact build by tag; the way back is then the newest
   `-mateuino<N>` release, or Gaggiuino ([rollback.md](../runbooks/rollback.md)). The BlackPill's slot-A and bootloader assets
   for the ST-Link recovery come from the newest release too ([releasing.md](../runbooks/releasing.md) section 7.6).

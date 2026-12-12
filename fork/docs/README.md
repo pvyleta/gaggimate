@@ -10,8 +10,9 @@ what has been checked on the machine and when. The other docs link here rather t
 showed is in the [lab notebook](lab-notebook/README.md) by date.
 
 - Both boards run GaggiMate on the owner's Gaggia Classic, on mains, in daily use. They run the release
-  `v1.10.0-gaggifree4` (since 2026-12-11; releases are named `-mateuino<N>` from the next one on and the old ones are
-  removed once it runs, ADR 40), installed with Update in the web UI from Brew. A day of use with both rockers
+  `v1.10.0-mateuino1` (since 2026-12-12, BENCH: both boards report it, slot A confirmed, Standby, no fault after
+  more than 5 minutes; installed over Wi-Fi in two steps through a test build, ADR 40). No shot, steam or phone-app run
+  on this build yet. A day of use with both rockers
   is still open ([#218](https://github.com/pvyleta/gaggimate/issues/218)).
 - The BlackPill has bootloader v3, flashed over the ST-Link on 2026-12-11
   ([#219](https://github.com/pvyleta/gaggimate/issues/219); the sitting's

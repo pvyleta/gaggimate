@@ -27,9 +27,8 @@ module updates both boards (section 2.4). An install goes over Wi-Fi, with `gm.p
 Everything published is public, and nothing deletes old test builds, which accumulate as pre-releases
 ([ADR 17](../adr/0017-the-module-updates-over-wi-fi.md), [ADR 19](../adr/0019-no-nightly-agents-publish-and-install.md)).
 `gh release list -R pvyleta/gaggimate` lists them; which one the machine runs is in
-[the docs' README](../README.md#where-things-stand). The first four releases are named `-gaggifree<N>`; that name is
-retired, and they stay published until the first `-mateuino<N>` release runs on the machine, then they are removed
-([ADR 40](../adr/0040-releases-are-named-mateuino.md)).
+[the docs' README](../README.md#where-things-stand). The first four releases were named `-gaggifree<N>`; that name is
+retired and they were removed on 2026-12-12 ([ADR 40](../adr/0040-releases-are-named-mateuino.md)).
 
 ## 2. How the module finds updates
 
@@ -147,7 +146,7 @@ tag, on 2026-12-09 (L-T92-1, [lab notebook](../lab-notebook/2026-12-09.md)).
   `27fe64d` ([upstream-merge.md](upstream-merge.md) section 7). `N` is the fork's build number on that base: one more for
   every release, and 1 again after a merge brings a new upstream release (`v1.11.0-mateuino1`). Nothing goes between
   `mateuino` and `N`, and the word is lower case ('M' sorts before 'g' and the release would read older than a test
-  build). The first four releases were `-gaggifree<N>` (ADR 40). A release is marked "latest" in GitHub, never "pre-release" or "draft", because `releases/latest`
+  build). A release is marked "latest" in GitHub, never "pre-release" or "draft", because `releases/latest`
   skips those, whatever the tag looks like. When to release, and its tag, is the owner's decision.
 - **A test build** is `v<X.Y.Z>-g<sha7>`: upstream's number and the first seven hex digits of the commit, with no build
   number (ADR 19). `release_fork.sh --test` makes the name, taking the highest `X.Y.Z` among the `v*` tags merged into
@@ -336,8 +335,7 @@ as in section 7.2. It refuses when the module offers nothing within `--check-tim
 ### 7.4 Going back
 
 - To the latest release: `gm.py update v1.10.0-mateuino<N>`, or Update in the web UI, which a module running a test
-  build is always offered. Until the first `-mateuino` release exists (the latest is `v1.10.0-gaggifree4`), use Update or
-  `gm.py update --latest`: install by tag refuses the retired `-gaggifree` name.
+  build is always offered.
 - To an older release or test build: `gm.py update <tag>`. The module's own Update never offers an older version.
 - The controller follows the module (section 2.4). When the BlackPill's other slot still holds the build the module now
   carries, the module switches back to it with no transfer.
@@ -465,7 +463,7 @@ push (`gh workflow disable <file> --repo pvyleta/gaggimate`).
 - **Not the fork's own patch numbers** (`v1.10.1`, ...): upstream ships patch releases too (`v1.7.3`, `v1.8.1`), so the
   names would clash, and after a merge of upstream's own 1.10.1 the number would no longer say which upstream the build
   is on. Upstream never uses the `-mateuino` suffix. The name is the owner's choice (ADR 40); the first four releases were
-  called `-gaggifree<N>` and are to be removed (ADR 40).
+  called `-gaggifree<N>` and were removed on 2026-12-12 (ADR 40).
 - **`N` is glued to the word:** the parser (`lib/OTA/src/semver_extensions.cpp`) splits on dots, so `-mateuino.1` and
   `-mateuino.2` would both read as `-mateuino` and compare equal, and no update would ever be offered.
 - **Test builds carry no build number and are installed by tag** (owner, 2026-12-08, ADR 19): a commit hash says nothing
