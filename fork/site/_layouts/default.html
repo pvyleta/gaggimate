@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% if page.title %}{{ page.title }}{% else %}{{ site.title }}{% endif %}</title>
+  <meta name="description" content="{{ site.description }}">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    // Apply a saved choice before the page paints; without one the CSS follows the system setting.
+    (function () {
+      try {
+        var t = localStorage.getItem("theme");
+        if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="{{ '/assets/site.css' | relative_url }}">
+</head>
+<body>
+  <header class="site-header">
+    <a class="site-title" href="{{ '/' | relative_url }}">{{ site.title }}</a>
+    <button id="theme-toggle" type="button" title="Theme: system, light or dark">Theme: system</button>
+  </header>
+  <main>
+{{ content }}
+  </main>
+  <footer class="site-footer">
+    <a href="https://github.com/pvyleta/gaggimate">pvyleta/gaggimate</a> ·
+    GaggiMate by <a href="https://github.com/jniebuhr/gaggimate">jniebuhr</a>, CC BY-NC-SA 4.0
+  </footer>
+  <script>
+    // Cycles system -> light -> dark; "system" removes the choice so prefers-color-scheme decides.
+    (function () {
+      var b = document.getElementById("theme-toggle");
+      var order = ["system", "light", "dark"];
+      function current() { return document.documentElement.getAttribute("data-theme") || "system"; }
+      function show() { b.textContent = "Theme: " + current(); }
+      b.addEventListener("click", function () {
+        var next = order[(order.indexOf(current()) + 1) % order.length];
+        if (next === "system") document.documentElement.removeAttribute("data-theme");
+        else document.documentElement.setAttribute("data-theme", next);
+        try { next === "system" ? localStorage.removeItem("theme") : localStorage.setItem("theme", next); } catch (e) {}
+        show();
+      });
+      show();
+    })();
+  </script>
+</body>
+</html>

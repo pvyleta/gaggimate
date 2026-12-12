@@ -2,7 +2,8 @@
 
 The source of the GitHub Pages site that tells Gaggiuino owners how to install the fork: `index.md` (the guide),
 `going-back.md` (back to Gaggiuino), `blackpill.md` (the browser ST-Link flasher for the BlackPill, code in `stlink/`)
-and `assets/`. `.github/workflows/fork-pages.yml` builds it with Jekyll and publishes
+and `assets/`. `_layouts/default.html` and `assets/site.css` replace the theme's look with a light and dark one that
+follows the system setting, with a toggle the browser remembers. `.github/workflows/fork-pages.yml` builds it with Jekyll and publishes
 it, together with the latest release's `display-headless-n16r8-factory.bin` and an ESP Web Tools manifest for the
 browser flasher, and the release's two BlackPill files with a `blackpill.json` for the ST-Link flasher (`firmware/`,
 generated, not in git). The flasher needs the image on the site itself, because release
