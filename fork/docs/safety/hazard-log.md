@@ -121,7 +121,7 @@ Was R-26 and R-T95-1.
   - The resettable cutout (180 to 185 C) and the thermal fuse (180 C), whichever opens first.
   - A reading that freezes at a fault, drops to 0 C or below, or fails half its reads trips the sensor-error count
     (H-01): that covers an open or unplugged thermocouple, not a short or a loose one.
-- **Established.** DERIVED (faults-and-watchdog.md section 7). The check: host-tested (30 cases,
+- **Established.** DERIVED (faults-and-watchdog.md section 7). The check: host-tested (36 cases,
   `test_heater_rise_guard`), sim-tested (`heater_rise.robot`). Not yet seen on the machine.
 - **Open.** Not yet tried on the machine (T-93, #184): a cold heat-up and a steam session with the check on, after an
   autotune, show whether it trips falsely. In the model's slow version this machine's window is within 0.5 s of a false

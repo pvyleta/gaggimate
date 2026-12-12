@@ -30,7 +30,7 @@ gives one of these numbers copies it from here and links here; a change of a lim
 | 20 s link-loss stop | Pings from the module | `stopOutputs()` on every loop pass, error 5, the link dropped once; cleared by the next ping | No ping for 21 s (`PING_TIMEOUT_SECONDS` is 20, compared in whole seconds) | `GaggiMateController::loop()`, `handlePingTimeout()`; `PING_TIMEOUT_SECONDS` in `lib/GaggiMateController/src/GaggiMateController.h`, the comparison in `fork/lib/gm_hooks/src/GmLinkWatch.h` | 1.1 |
 | Pressure sensor error | Samples from the pressure ADC | After 100 ms without one, a pump with a pressure or flow target is held off; after 1 s of that, `stopOutputs()` and error 66, which clears after 1 s of samples | 100 ms, 1 s, 1 s | `gm_pressure_guard_logic.h`, `DimmedPump::holdForStalePressure()`, `GmControllerHooks::checkPressureReading()` | 1.1, [stm32-port.md](stm32-port.md) |
 | Zero-cross watchdog of the pump's gate | Mains zero-cross edges and the gate pin | Cuts the gate from the 1 ms tick and latches a fault; then `zeroCrossShutdown()`: `stopOutputs()`, error 64 until a restart | The gate is low 26 to 27 ms after the last edge | `gm_zero_cross*`, `GmControllerHooks::zeroCrossShutdown()` | 6 |
-| Latch hold | The outputs while error 4, 64 or 66 stands | `stopOutputs()` again | Every loop pass, about 250 ms; in every STM32 build | `GmControllerHooks::holdLatch()`, `LatchHold.h` | 7.3 |
+| Latch hold | The outputs while error 4, 64, 65 or 66 stands | `stopOutputs()` again | Every loop pass, about 250 ms; in every STM32 build | `GmControllerHooks::holdLatch()`, `LatchHold.h` | 7.3 |
 | Heater-rise check | Heater output and the boiler reading | `stopOutputs()`, error 65 until a restart | Heater at 80 % or more, pump off, reading between 0 and 95 C, not 3 C up within the window: 10 to 45 s from the autotune's step response, 45 s without one | `HeaterRiseGuard.h`, `GmControllerHooks::checkHeaterRise()`, `heaterRiseShutdown()`; `GM_HEATER_RISE_TRIP`, set in `controller-stm32-blackpill` ([ADR 43](../adr/0043-the-heater-rise-check-is-on.md)) | 7 |
 | Task watchdog | Marks of seven control tasks | The fail-safe stop (`task-stall`), then the hardware watchdog's reset | 1 or 2 s per task (`TIMEOUT_MS`); 15 s for start-up (`STARTUP_BUDGET_MS`) | `gm_task_watchdog*`; the budgets in `fork/stm32/lib/runtime/src/gm_task_watchdog_logic.h` | 3 |
 | Hardware watchdog (IWDG) | Reloads from the task watchdog's supervisor | Resets the chip | 2 s nominal (`kHardwareTimeoutUs`), 1.4 to 3.8 s | `fork/stm32/lib/runtime/src/gm_task_watchdog.cpp` | 3.3 |
@@ -620,8 +620,8 @@ trips). The pressure sensor error has the same window: a pump power command land
 hold a power command for a stale reading, and the module's own Standby command is refused while the error stands.
 
 So `GmControllerHooks::loopPass()`, on the loop task after each `loop()`, first calls `holdLatch()`, in every STM32
-build: on every loop pass while `errorState` is `ERROR_CODE_RUNAWAY` (4), `ERROR_CODE_ZERO_CROSS` (64) or
-`ERROR_CODE_PRESSURE_SENSOR` (66), a setpoint above 0 or an autotune on either boiler, pump power above 0, a pressure
+build: on every loop pass while `errorState` is `ERROR_CODE_RUNAWAY` (4), `ERROR_CODE_ZERO_CROSS` (64),
+`ERROR_CODE_HEATER_RISE` (65) or `ERROR_CODE_PRESSURE_SENSOR` (66), a setpoint above 0 or an autotune on either boiler, pump power above 0, a pressure
 or flow target of the pump (which `DimmedPump` holds at power 0 while the reading is stale, and would run on once
 samples come again), or an open brew, refill or hot-water valve is stopped again with `stopOutputs()`, with the log line `Output back on while error
 <code> refuses commands: stopping heater, pump and valve again`. No command gets past the error check once the error is

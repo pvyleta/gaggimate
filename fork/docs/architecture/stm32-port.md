@@ -369,7 +369,7 @@ MAX31855's own fault bits on this board, and the stop on mains.
   autotune's step response, which the module sends with the heater gains; 45 s without one): every output off, error 65
   until a restart (`heaterRiseShutdown()`). The env
   sets `GM_HEATER_RISE_GUARD` and `GM_HEATER_RISE_TRIP`; the guard alone logs that the check is off. The latch hold is in
-  every STM32 build: while a temperature shutdown, the zero-cross fault or the pressure sensor error stands,
+  every STM32 build: while a temperature shutdown, the zero-cross fault, the heater-rise trip or the pressure sensor error stands,
   `holdLatch()` stops again any output that a racing command switched back on. Do not turn the check off or remove its
   flags without the owner. Detail in
   [faults-and-watchdog.md](faults-and-watchdog.md).
