@@ -84,4 +84,5 @@ what they decided, and `git show ba6627a^:LEDGER.md` has their rows. Numbers fro
 | [40](0040-releases-are-named-mateuino.md) | Releases and the phone app are named MateUino | Accepted; amended by ADR 42 | 2026-12-11 | |
 | [41](0041-the-review-reads-its-rules-from-the-base.md) | The review reads its rules from the base | Accepted | 2026-12-12 | |
 | [42](0042-the-module-installs-any-url-safe-tag.md) | The module installs any release tag that is safe in the download URL | Accepted | 2026-12-12 | |
-| [43](0043-the-heater-rise-check-is-on.md) | The heater-rise check is on, with a window from the autotune and its own error | Accepted; supersedes ADR 26 | 2026-12-12 | |
+| [43](0043-the-heater-rise-check-is-on.md) | The heater-rise check is on, with a window from the autotune and its own error | Accepted; supersedes ADR 26; amended by ADR 44 | 2026-12-12 | |
+| [44](0044-machine-profiles-bring-a-heater-rise-window.md) | Machine profiles bring a heater-rise window until the autotune measures the boiler | Accepted; amends ADR 43 | 2026-12-13 | |

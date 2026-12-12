@@ -1,6 +1,6 @@
 # 43. The heater-rise check is on, with a window from the autotune and its own error
 
-- **Status:** Accepted; supersedes ADR 26
+- **Status:** Accepted; supersedes ADR 26; amended by [ADR 44](0044-machine-profiles-bring-a-heater-rise-window.md)
 - **Date:** 2026-12-12
 - **Decided by:** Owner, in the discussion of #352 (2026-12-12)
 

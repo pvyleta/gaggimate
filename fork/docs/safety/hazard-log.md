@@ -113,10 +113,11 @@ Was R-26 and R-T95-1.
   failed.
 - **What stops it today.**
   - The heater-rise check (T-77, #352: a heater at 80 % or more, pump off, reading below 95 C, whose reading does not
-    rise 3 C within a window of 10 to 45 s set from the autotune's step response, 45 s without one), on since 2026-12-12
-    (ADR 43; off from 2026-12-09, ADR 26). It stops every output with error 65, latched until a restart. In the model of
-    this boiler a sensor that comes off at brew temperature trips with the boiler near 132 C (this machine's 20.9 s window)
-    or 164 C (45 s). The 170 C and sensor-error cut-offs cannot see this hazard.
+    rise 3 C within a window of 10 to 45 s set from the autotune's step response; without one 35 s for the profiles of
+    ADR 44, otherwise 45 s), on since 2026-12-12 (ADR 43; off from 2026-12-09, ADR 26). It stops every output with error
+    65, latched until a restart. In the model of this boiler a sensor that comes off at brew temperature trips with the
+    boiler near 132 C (this machine's 20.9 s window), 150 C (35 s, DERIVED by interpolation) or 164 C (45 s). The 170 C
+    and sensor-error cut-offs cannot see this hazard.
   - The module's standby timeout ends heating 15 minutes after the last use (900 s on this machine; 0 turns it off).
   - The resettable cutout (180 to 185 C) and the thermal fuse (180 C), whichever opens first.
   - A reading that freezes at a fault, drops to 0 C or below, or fails half its reads trips the sensor-error count

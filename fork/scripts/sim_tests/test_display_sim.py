@@ -701,10 +701,11 @@ class AutotuneStepResponseTests(SimTestCase):
         finally:
             super().tearDown()
 
-    def step_after_autotune(self, with_step):
+    def step_after_autotune(self, with_step, expected=None):
         status, _headers, body = self.m.http("POST", f"/sim/controller/autotune?step={1 if with_step else 0}")
         self.assertEqual(status, 200, body)
-        expected = "9.000,4.600,1.4800" if with_step else "0.000,0.000,0.0000"
+        if expected is None:
+            expected = "9.000,4.600,1.4800" if with_step else "0.000,0.000,0.0000"
         deadline = time.monotonic() + 10
         while True:
             status, _headers, body = self.m.http("GET", "/sim/controller/heater")
@@ -722,6 +723,47 @@ class AutotuneStepResponseTests(SimTestCase):
         # The gains change with each autotune, so a step response from an earlier one no longer belongs to them.
         self.step_after_autotune(True)
         self.step_after_autotune(False)
+
+
+@fork_only
+class ProfileStepResponseTests(SimTestCase):
+    """#358: before an autotune has measured the boiler, the selected machine profile's step response
+    (fork/display/ProfileBoilerStep.h) goes to the controller, which sets the heater-rise window from it (35 s for the
+    Gaggia Classic); a profile without one sends none, and the controller waits 45 s."""
+
+    def setUp(self):
+        super().setUp()
+        settings = self.get_json("/api/settings")
+        self.pid_before = settings["pid"]
+        self.selection_before = settings.get("machineProfileSelection", "")
+
+    def tearDown(self):
+        try:
+            self.m.http("POST", "/api/settings",
+                        form={"pid": self.pid_before, "machineProfileSelection": self.selection_before})
+        finally:
+            super().tearDown()
+
+    def select(self, profile_id):
+        path = os.path.join(os.path.dirname(__file__), "..", "..", "..", "web", "src", "data", "machineProfiles",
+                            f"{profile_id}.json")
+        with open(path, encoding="utf-8") as f:
+            profile = json.load(f)
+        status, _headers, body = self.m.http("POST", "/api/settings",
+                                             form={"machineProfileSelection": json.dumps(profile)})
+        self.assertEqual(status, 200, body)
+
+    def test_a_classic_without_an_autotune_gets_its_profile_step(self):
+        self.select("gaggia-classic")
+        AutotuneStepResponseTests.step_after_autotune(self, False, "14.000,8.500,1.0000")
+
+    def test_an_autotune_step_wins_over_the_profile(self):
+        self.select("gaggia-classic")
+        AutotuneStepResponseTests.step_after_autotune(self, True)
+
+    def test_a_silvia_sends_none(self):
+        self.select("rancilio-silvia")
+        AutotuneStepResponseTests.step_after_autotune(self, False)
 
 
 def masked_text_frame(payload):

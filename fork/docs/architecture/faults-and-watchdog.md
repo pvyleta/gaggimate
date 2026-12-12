@@ -31,7 +31,7 @@ gives one of these numbers copies it from here and links here; a change of a lim
 | Pressure sensor error | Samples from the pressure ADC | After 100 ms without one, a pump with a pressure or flow target is held off; after 1 s of that, `stopOutputs()` and error 66, which clears after 1 s of samples | 100 ms, 1 s, 1 s | `gm_pressure_guard_logic.h`, `DimmedPump::holdForStalePressure()`, `GmControllerHooks::checkPressureReading()` | 1.1, [stm32-port.md](stm32-port.md) |
 | Zero-cross watchdog of the pump's gate | Mains zero-cross edges and the gate pin | Cuts the gate from the 1 ms tick and latches a fault; then `zeroCrossShutdown()`: `stopOutputs()`, error 64 until a restart | The gate is low 26 to 27 ms after the last edge | `gm_zero_cross*`, `GmControllerHooks::zeroCrossShutdown()` | 6 |
 | Latch hold | The outputs while error 4, 64, 65 or 66 stands | `stopOutputs()` again | Every loop pass, about 250 ms; in every STM32 build | `GmControllerHooks::holdLatch()`, `LatchHold.h` | 7.3 |
-| Heater-rise check | Heater output and the boiler reading | `stopOutputs()`, error 65 until a restart | Heater at 80 % or more, pump off, reading between 0 and 95 C, not 3 C up within the window: 10 to 45 s from the autotune's step response, 45 s without one | `HeaterRiseGuard.h`, `GmControllerHooks::checkHeaterRise()`, `heaterRiseShutdown()`; `GM_HEATER_RISE_TRIP`, set in `controller-stm32-blackpill` ([ADR 43](../adr/0043-the-heater-rise-check-is-on.md)) | 7 |
+| Heater-rise check | Heater output and the boiler reading | `stopOutputs()`, error 65 until a restart | Heater at 80 % or more, pump off, reading between 0 and 95 C, not 3 C up within the window: 10 to 45 s from the autotune's step response, before one 35 s for the profiles of ADR 44 and 45 s otherwise | `HeaterRiseGuard.h`, `GmControllerHooks::checkHeaterRise()`, `heaterRiseShutdown()`; `GM_HEATER_RISE_TRIP`, set in `controller-stm32-blackpill` ([ADR 43](../adr/0043-the-heater-rise-check-is-on.md)) | 7 |
 | Task watchdog | Marks of seven control tasks | The fail-safe stop (`task-stall`), then the hardware watchdog's reset | 1 or 2 s per task (`TIMEOUT_MS`); 15 s for start-up (`STARTUP_BUDGET_MS`) | `gm_task_watchdog*`; the budgets in `fork/stm32/lib/runtime/src/gm_task_watchdog_logic.h` | 3 |
 | Hardware watchdog (IWDG) | Reloads from the task watchdog's supervisor | Resets the chip | 2 s nominal (`kHardwareTimeoutUs`), 1.4 to 3.8 s | `fork/stm32/lib/runtime/src/gm_task_watchdog.cpp` | 3.3 |
 | Fail-safe stop | Faults, NMI, unused vectors, `Error_Handler`, a failed `configASSERT`, stack overflow, a failed allocation, `abort()`, a task stall | Interrupts masked, the four outputs off through the GPIO registers, a record written, then a spin without watchdog reloads | At once; the reset follows within the IWDG timeout | `gm_failsafe.cpp` | 2 |
@@ -668,7 +668,9 @@ does, a new window starts from the current reading; a sample where one of them d
 - The reading is above 0 C and below 95 C (`kCeilingC`).
 
 The window, for a step response with dead time L, lag T and steepest rise k (C/s): L + 3 x 3 C / k, at least 1.3 x L + 2 x T,
-and clamped to 10 to 45 s (`windowMsFor()`). Without a step response it is 45 s. The owner chose the rule
+and clamped to 10 to 45 s (`windowMsFor()`). Without a step response it is 45 s. Before an autotune, the module sends
+the selected machine profile's step response, which gives 35 s for the small, fast boilers
+([ADR 44](../adr/0044-machine-profiles-bring-a-heater-rise-window.md), `fork/display/ProfileBoilerStep.h`). The owner chose the rule
 ([ADR 43](../adr/0043-the-heater-rise-check-is-on.md)); the numbers below come from this machine's boiler (L-167) and a
 model of it in the host test.
 
@@ -707,7 +709,7 @@ to it, an amplifier with a large offset ([R-26](../safety/hazard-log.md#h-02-the
 ### 7.8 Off mains
 
 With the check on, the machine unplugged and the BlackPill on USB or ST-Link power, the heater output warms nothing, so Brew
-trips the check one window (45 s without an autotune) after the heater goes to full. That is the check working, not a fault of the build; for benches
+trips the check one window (without an autotune 35 s for the profiles of ADR 44, otherwise 45 s) after the heater goes to full. That is the check working, not a fault of the build; for benches
 off mains keep the machine in Standby. A trial image that trips it before its 60 s confirm stays unconfirmed for that boot
 (`slotConfirmReady()` needs no error); a power-off is not counted as a failed trial, so it confirms at the next boot on
 mains ([firmware-update.md](firmware-update.md), failure cases).

@@ -21,6 +21,9 @@
 #ifdef GM_SCALED_TEMP_OFFSET
 #include <ScaledTempOffset.h>
 #endif
+#ifdef GM_PROFILE_BOILER_STEP
+#include <ProfileBoilerStep.h>
+#endif
 #include <display/core/process/BrewProcess.h>
 #include <display/core/process/GrindProcess.h>
 #include <display/core/process/PumpProcess.h>
@@ -1027,6 +1030,20 @@ void Controller::setHeaterSettings() {
     parseFloatCsv(settings.getSteamPid(), steamPid, 3, 0.0f);
     float step[3];
     parseFloatCsv(settings.getBoilerStepResponse(), step, 3, 0.0f);
+#ifdef GM_PROFILE_BOILER_STEP
+    // No autotune has measured this boiler: the selected machine profile's step response, if it has one, so that the
+    // heater-rise check need not wait its longest (fork/display/ProfileBoilerStep.h).
+    if (!(step[0] > 0.0f && step[1] > 0.0f && step[2] > 0.0f)) {
+        JsonDocument selection;
+        ProfileBoilerStep::Step fallback{};
+        if (!deserializeJson(selection, settings.getMachineProfileSelection()) &&
+            ProfileBoilerStep::forProfile(selection["id"] | "", fallback)) {
+            step[0] = fallback.delayS;
+            step[1] = fallback.lagS;
+            step[2] = fallback.rateCPerS;
+        }
+    }
+#endif
     comms.sendHeaterSettings(pid[0], pid[1], pid[2], pid[3], settings.isHeaterCoordinationEnabled(),
                              static_cast<uint32_t>(settings.getHeaterHandoverMs()), steamPid[0], steamPid[1], steamPid[2],
                              step[0], step[1], step[2]);
