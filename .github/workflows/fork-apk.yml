@@ -150,13 +150,14 @@ jobs:
           echo "$badging" | grep -q "package: name='eu.gaggimate.mobile.mateuino'" || { echo "::error::wrong application id"; exit 1; }
           echo "$badging" | grep -q "application-label:'MateUino'" || { echo "::error::wrong app name"; exit 1; }
           if [[ "${{ steps.key.outputs.signed }}" == true ]]; then
-            # The whole output is kept, so that a rejection shows its reason in the log.
+            # The whole output is kept, so that a rejection shows its reason in the log. Current apksigner names the
+            # scheme in each line ("V2 Signer: certificate DN: ..."), older ones "Signer #1 certificate DN: ...".
             if ! sig=$("$bt/apksigner" verify --print-certs out/mateuino.apk 2>&1); then
               echo "$sig"
               echo "::error::apksigner rejected the APK"
               exit 1
             fi
-            echo "$sig" | grep -E "^Signer #1 certificate (DN|SHA-256)" || {
+            echo "$sig" | grep -E "Signer.* certificate (DN|SHA-256)" || {
               echo "$sig"
               echo "::error::apksigner printed no signer certificate"
               exit 1
