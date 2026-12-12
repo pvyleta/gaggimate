@@ -1,0 +1,6 @@
+# The install guide for GaggiMate on Gaggiuino hardware, published to GitHub Pages by .github/workflows/fork-pages.yml.
+title: MateUino, GaggiMate firmware for Gaggiuino hardware
+description: Install MateUino, GaggiMate firmware for Gaggiuino hardware, on a Gaggiuino PCB v3 without changing a wire
+theme: jekyll-theme-primer
+exclude:
+  - README.md

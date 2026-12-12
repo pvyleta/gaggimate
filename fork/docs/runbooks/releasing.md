@@ -77,9 +77,10 @@ The fork publishes none, so a module on that channel is offered nothing (DERIVED
 Update in the web UI and in the Android app, and `gm.py update --latest`, all send `req:ota-start` without a tag. With
 `GM_OTA_START_GATE` the module refuses it while a shot, flush, steam, hot water or grind runs, while the PID autotune
 runs, while another update is under way, or when its last check offered nothing. A refusal is the event `evt:ota-refused`
-with the reason, and leaves the machine as it was. Otherwise the module first puts the machine in Standby, so the heater's
-target drops, and then downloads. The decision is `src/display/core/OtaStartGate.h`, tested by
-`test/fork/test_ota_start_gate`.
+with the request's `rid` and the reason, and leaves the machine as it was; the web UI's System page sends a `rid` and
+shows the refusal of its own request with its reason (`updateRefusal()` in `web/src/utils/updateBlock.js`, #315).
+Otherwise the module first puts the machine in Standby, so the heater's target drops, and then downloads. The decision
+is `src/display/core/OtaStartGate.h`, tested by `test/fork/test_ota_start_gate`.
 
 ### 2.3 A build by its tag
 
@@ -128,9 +129,6 @@ tag, on 2026-12-09 (L-T92-1, [lab notebook](../lab-notebook/2026-12-09.md)).
   `/api/controller/log` (`gm.py log`) says `module image: ... kept` or why it went back. Releases made before it keep a
   new image at once. The controller has its own trial and revert (section 2.4).
 - **The machine's buttons still work during a download**, as on upstream, so a wake from Standby is possible then.
-- **A refusal is not shown in the web app.** It ignores `evt:ota-refused`, so Update during a process seems to do
-  nothing, and `gm.py update --latest` prints the gate's refusal as "refused to install None"
-  ([#165](https://github.com/pvyleta/gaggimate/issues/165)).
 - **The Standby before the download is not visible.** An offered update started from Brew in the web UI installed on
   2026-12-11, but clients kept showing Brew until the restart
   ([#275](https://github.com/pvyleta/gaggimate/issues/275), [lab notebook](../lab-notebook/2026-12-11.md)). The gate's
@@ -376,7 +374,7 @@ images for the ST-Link (section 8.1).
 ## 8. What the release script publishes and checks
 
 `fork/scripts/release/release_fork.sh --help` lists the options: `--test`, `--dry-run`, `--ignore-tag-state` (dry run
-only), `--build`, `--skip-web` (with `--build`), `--no-app-bundle`, `--build-dir DIR` (not with `--build`), `--notes-file FILE`, `--draft`
+only), `--build`, `--skip-web` (with `--build`), `--no-app-bundle`, `--build-dir DIR` (inside the checkout, not with `--build`), `--notes-file FILE`, `--draft`
 and `--yes`. It never creates, moves or pushes a release's tag; for a test build it pushes the new tag and moves none.
 
 ### 8.1 The assets
@@ -384,14 +382,15 @@ and `--yes`. It never creates, moves or pushes a release's tag; for a test build
 | Asset | From | Use |
 |---|---|---|
 | `display-headless-n16r8-firmware.bin` | `.pio/build/display-headless-n16r8/firmware.bin` | The module. Its update downloads exactly this name (`GM_OTA_DISPLAY_FIRMWARE`). The web UI and the controller's two slot builds are inside it. |
+| `display-headless-n16r8-factory.bin` | `fork/scripts/build/merge_module_image.py` over the env's `bootloader.bin` and `partitions.bin`, `docs/boot_app0.bin` and the image above | The module's first install over USB, from Gaggiuino or a blank module, written at `0x0`. The install guide's browser flasher writes it ([fork/site/](../../site/README.md)); `.github/workflows/fork-pages.yml` copies the latest release's file onto the site. Never downloaded by the module. |
 | `controller-stm32-blackpill-bootloader.bin` | `.pio/build/stm32-bootloader/firmware.bin` | The BlackPill's bootloader, for the ST-Link at `0x08000000`. Recovery only. |
 | `controller-stm32-blackpill-slot-a.bin` | `fork/scripts/build/gm_slot_header.py` over the slot A build the module image holds (`src/display/controllerimages/controller-a.bin`) | Slot A, header (sequence 1, confirmed) and image, for the ST-Link at `0x08004000`; erase sector 6 (`0x08040000`) as well, as `pio run -e controller-stm32-blackpill-a -t upload` does. Recovery only. |
 | `app-web.zip`, `app-web.json` | `web/scripts/package-app-bundle.sh`, built at staging with `APP_RELEASE_REPO` set to the fork and the tag as the bundle's version | The phone app's web UI and the manifest its live update reads (section 10). Skipped by `--no-app-bundle`. |
 | `gaggimate-gaggifree.apk` | the `fork-apk.yml` workflow, a few minutes after a release is published | The fork's phone app (section 10). Not made by the script, and not for test builds, which are pre-releases. |
 
 There is no controller image without the bootloader: the BlackPill runs the bootloader and its slots, and such an image,
-written at `0x08000000`, would remove them. There are no `filesystem.bin`, partition or ESP32 bootloader assets either:
-the module never downloads them, and its first install is over USB.
+written at `0x08000000`, would remove them. There is no `filesystem.bin` either: the firmware formats LittleFS
+when it cannot mount it. The factory image ends with the app, so it leaves LittleFS and the second app slot as they were.
 
 The release's text is `RELEASE_NOTES.md`, generated in the staging folder unless `--notes-file` gives one: the commit,
 what each file is for, a warning that the controller switches a mains heater with pointers to the mains rules, this

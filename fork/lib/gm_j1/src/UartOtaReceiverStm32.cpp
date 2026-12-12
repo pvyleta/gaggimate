@@ -25,7 +25,7 @@ using namespace gm_uart_ota;
 
 void UartOtaReceiver::begin() {
     _transport.onChannelData(UartTransport::CHANNEL_OTA, [this](const uint8_t *data, size_t length) {
-        static uint8_t out[INFO_RESPONSE_LEN]; // the comms task is the only caller
+        static uint8_t out[INFO_RESPONSE_LEN]; // the transport's task (GaggiMateServer) is the only caller
         switch (appAction(data, length, out)) {
         case AppAction::Ignore:
             return;

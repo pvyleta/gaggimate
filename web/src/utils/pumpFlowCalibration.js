@@ -61,3 +61,15 @@ export function parseCoeffs(raw) {
   }
   return [c1, c9];
 }
+
+// The results panel's content. The coefficients the run started from are kept with the new ones: after a save the
+// settings hold the new pair, so reading the "before" side from them would show the new pair twice.
+export function calibrationResults(currentCoeffs, oneBar, nineBar) {
+  const [c1, c9] = parseCoeffs(currentCoeffs);
+  return {
+    oneBar,
+    nineBar,
+    fromCoeffs: currentCoeffs,
+    newCoeffs: `${(c1 * oneBar.factor).toFixed(3)},${(c9 * nineBar.factor).toFixed(3)}`,
+  };
+}
