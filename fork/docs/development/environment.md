@@ -423,7 +423,7 @@ with `python -m unittest discover -s <folder> -p "test_*.py"`.
 | Local Claude review | `bash fork/scripts/dev/local_review.sh [base-ref]` on the PC, optional and only when the owner asks for it ([ADR 38](../adr/0038-the-pc-runs-only-what-covers-the-change.md), 2026-12-11): the same rules through the local `claude` CLI (`claude` on PATH, else `~/.local/bin/claude`). It removes `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` from the CLI's environment, so it never bills an API key. Committed changes only. | the same rules | none |
 | SonarQube Cloud | Organization `pvyleta`, project `pvyleta_gaggimate`, public, free plan; the analysis runs in CI (job `sonar`). It reports the check `SonarCloud Code Analysis`. No coverage is measured, so coverage is left out of the quality gate. Findings that do not fit the fork's code are excluded in the properties file, each with its reason (below). | `sonar-project.properties` | `SONAR_TOKEN` |
 | CodeQL | Default setup (Settings > Code security), not a workflow file: actions, c-cpp, csharp, javascript-typescript and python. Only the aggregate check `CodeQL` is required, not the `Analyze (...)` jobs. | none | none |
-| Claude GitHub Action | `claude.yml`, with the Claude GitHub App on the repository. Disabled in the settings since 2026-12-12 (unused); enabled, it runs only when the owner writes `@claude` in a comment or review, never by itself. | `.github/workflows/claude.yml` | `CLAUDE_CODE_OAUTH_TOKEN` |
+| Claude GitHub Action | `claude.yml`, with the Claude GitHub App on the repository. Disabled in the settings since 2026-12-12 (unused); enabled, it runs only when the owner writes `@claude` in a comment or review, never by itself, and not on a pull request from another repository: it reads the pull request first and ends without running the action ([ADR 41](../adr/0041-the-review-reads-its-rules-from-the-base.md), 2026-12-12). | `.github/workflows/claude.yml` | `CLAUDE_CODE_OAUTH_TOKEN` |
 | CodeRabbit | Off since 2026-12-09 ([ADR 21](../adr/0021-a-claude-review-replaces-coderabbit-in.md)). `.coderabbit.yaml` turns off its reviews, its status check and its status comment; the file can go once the owner has uninstalled the app (whether that has happened is not recorded). `.claude/settings.json` still denies `coderabbit` and `cr` with `--use-credits` (5); the CodeRabbit CLI is still installed on the owner's PC, unused. | `.coderabbit.yaml` (off) | none |
 
 How the Claude review behaves:
@@ -448,6 +448,13 @@ How the Claude review behaves:
   ([ADR 37](../adr/0037-the-claude-review-approves-changes-to-itself.md)). The workflow file itself still comes from the pull request,
   a gap ADR 21 accepts: it can
   point the review at the pull request's own script and rules (ADR 37).
+- Since 2026-12-12 (#313) `AGENTS.md` and `CLAUDE.md` come from the base commit too: the script copies them next to
+  `task.md`, which names that copy as the repository's rules, so a pull request that changes them is judged by the
+  ones already merged. The review runs with `--setting-sources user`, so Claude Code loads no settings, hooks or
+  `CLAUDE.md` from the checkout. The pinned action also swaps the root's Claude Code files (`CLAUDE.md`, `AGENTS.md`,
+  `.claude/`, `.mcp.json` and a few more) for the base branch's before Claude starts and keeps the change's copies
+  under `.claude-pr/`; the flag is there because the base's settings have a hook that runs a script from the checkout
+  ([ADR 41](../adr/0041-the-review-reads-its-rules-from-the-base.md)).
 - Only the owner's replies in review threads reach Claude, besides the review's own earlier findings.
 - A CodeRabbit "changes requested" still standing on an open pull request blocks it, and CodeRabbit no longer reviews
   again. Dismissing one is the owner's call:

@@ -78,7 +78,8 @@ what they decided, and `git show ba6627a^:LEDGER.md` has their rows. Numbers fro
 | [34](0034-the-claude-review-runs-on-opus-and-is-terse.md) | The Claude review runs on Opus and is terse | Accepted | 2026-12-10 | |
 | [35](0035-generic-display-hooks-need-no-build-flag.md) | Generic hooks in upstream's display files need no build flag | Accepted | 2026-12-10 | |
 | [36](0036-blackpills-are-assumed-the-less-favourable-variant.md) | BlackPills are assumed to be the less favourable variant | Accepted | 2026-12-10 | |
-| [37](0037-the-claude-review-approves-changes-to-itself.md) | The Claude review approves changes to itself | Accepted | 2026-12-11 | |
+| [37](0037-the-claude-review-approves-changes-to-itself.md) | The Claude review approves changes to itself | Accepted; amended by ADR 41 | 2026-12-11 | |
 | [38](0038-the-pc-runs-only-what-covers-the-change.md) | The PC runs only what covers the change; no local review | Accepted | 2026-12-11 | |
 | [39](0039-a-new-module-image-is-kept-only-once-healthy.md) | A new module image is kept only once it runs healthy | Accepted | 2026-12-11 | |
 | [40](0040-releases-are-named-mateuino.md) | Releases and the phone app are named MateUino | Accepted | 2026-12-11 | |
+| [41](0041-the-review-reads-its-rules-from-the-base.md) | The review reads its rules from the base | Accepted | 2026-12-12 | |
