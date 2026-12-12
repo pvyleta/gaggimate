@@ -9,11 +9,11 @@
 //   G - AMBIENT_C = (B - AMBIENT_C) * k,  k = (REFERENCE_C - AMBIENT_C) / (REFERENCE_C - AMBIENT_C + offset)
 // so the offset is 0 at AMBIENT_C and whole at REFERENCE_C. Above REFERENCE_C (steam) it stays whole, as upstream applies
 // it, and below AMBIENT_C it is 0. toBoiler() is the exact inverse of toShown(), so the shown temperature settles on the
-// target. An offset of -(REFERENCE_C - AMBIENT_C) or less cannot scale and is applied whole.
-// Pure, no Arduino: test/fork/test_scaled_temp_offset.
+// target. Put another way, the setpoint is target + offset * (target - AMBIENT_C) / SPAN_C. An offset of -(REFERENCE_C -
+// AMBIENT_C) or less cannot scale and is applied whole. Pure, no Arduino: test/fork/test_scaled_temp_offset.
 namespace ScaledTempOffset {
 
-constexpr float AMBIENT_C = 24.0f;
+constexpr float AMBIENT_C = 25.0f;
 constexpr float REFERENCE_C = 95.0f;
 constexpr float SPAN_C = REFERENCE_C - AMBIENT_C;
 

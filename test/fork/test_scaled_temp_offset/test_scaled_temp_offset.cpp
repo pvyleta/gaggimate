@@ -14,7 +14,7 @@ namespace {
 constexpr float EPS = 0.001f;
 
 void test_no_offset_at_or_below_room_temperature() {
-    TEST_ASSERT_FLOAT_WITHIN(EPS, 24.0f, toShown(24.0f, 10.0f));
+    TEST_ASSERT_FLOAT_WITHIN(EPS, 25.0f, toShown(25.0f, 10.0f));
     TEST_ASSERT_FLOAT_WITHIN(EPS, 15.0f, toShown(15.0f, 10.0f));
     TEST_ASSERT_FLOAT_WITHIN(EPS, 20.0f, toBoiler(20.0f, 10.0f));
 }
@@ -27,10 +27,10 @@ void test_whole_offset_at_brew_temperature() {
 }
 
 void test_scales_in_between() {
-    // 93 C with offset 10: 24 + 69 * 81 / 71
-    TEST_ASSERT_FLOAT_WITHIN(EPS, 24.0f + 69.0f * 81.0f / 71.0f, toBoiler(93.0f, 10.0f));
+    // 93 C with offset 10: 93 + 10 * 68 / 70
+    TEST_ASSERT_FLOAT_WITHIN(EPS, 93.0f + 10.0f * 68.0f / 70.0f, toBoiler(93.0f, 10.0f));
     // halfway up the span, half the offset
-    TEST_ASSERT_FLOAT_WITHIN(EPS, 59.5f + 5.0f, toBoiler(59.5f, 10.0f));
+    TEST_ASSERT_FLOAT_WITHIN(EPS, 60.0f + 5.0f, toBoiler(60.0f, 10.0f));
 }
 
 void test_whole_offset_for_steam() {
@@ -62,7 +62,7 @@ void test_shown_rises_with_the_boiler() {
 void test_a_negative_offset_scales_too() {
     TEST_ASSERT_FLOAT_WITHIN(EPS, 85.0f, toBoiler(95.0f, -10.0f));
     TEST_ASSERT_FLOAT_WITHIN(EPS, 95.0f, toShown(85.0f, -10.0f));
-    TEST_ASSERT_FLOAT_WITHIN(EPS, 24.0f, toShown(24.0f, -10.0f));
+    TEST_ASSERT_FLOAT_WITHIN(EPS, 25.0f, toShown(25.0f, -10.0f));
 }
 
 void test_an_offset_too_negative_to_scale_applies_whole() {
