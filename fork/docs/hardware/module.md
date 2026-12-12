@@ -197,7 +197,7 @@ not try the home network again until the next start or until its Wi-Fi settings 
 
 ## 7. Open
 
-- The module restarted three times by itself after the first start on mains of `v1.10.0-gaggifree1`, cause unknown
+- The module restarted three times by itself after the first start on mains of the first release, cause unknown
   (L-180, [#149](https://github.com/pvyleta/gaggimate/issues/149)). At each start it now notes its reset reason, and a
   core dump if there is one, in the log it serves at `/api/controller/log` (`ControllerLog.cpp`, `ModuleResetReport.h`).
 - After falling back to its access point the module never tries the home Wi-Fi again

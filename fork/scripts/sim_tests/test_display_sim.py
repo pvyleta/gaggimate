@@ -391,7 +391,7 @@ class InstallByTagTests(SimTestCase):
         self.assertIs(settings.get("installTag"), True, settings)
 
     def test_a_tag_that_is_not_a_fork_release_is_refused(self):
-        for tag in ("latest", "v1.10.0", "v1.10.0-g1a2b3c4/../x", "v1.10.0-gaggifree0"):
+        for tag in ("latest", "v1.10.0", "v1.10.0-g1a2b3c4/../x", "v1.10.0-mateuino0"):
             with self.subTest(tag=tag):
                 event = self.refusal(self.start(tag))
                 self.assertEqual(event["tag"], tag)

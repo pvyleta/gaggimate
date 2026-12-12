@@ -12,7 +12,7 @@ are two kinds:
 
 | | Release | Test build |
 |---|---|---|
-| Tag | `v<X.Y.Z>-gaggifree<N>`, for example `v1.10.0-gaggifree2` | `v<X.Y.Z>-g<sha7>`, for example `v1.10.0-g1a2b3c4` |
+| Tag | `v<X.Y.Z>-mateuino<N>`, for example `v1.10.0-mateuino2` | `v<X.Y.Z>-g<sha7>`, for example `v1.10.0-g1a2b3c4` |
 | On GitHub | a release marked "latest" | a pre-release, never "latest" |
 | Who publishes it | the owner, or an agent the owner told to | an agent, without asking, when a test needs it |
 | How the module gets it | Update in the web UI or the app, or by its tag | only by its tag |
@@ -27,7 +27,9 @@ module updates both boards (section 2.4). An install goes over Wi-Fi, with `gm.p
 Everything published is public, and nothing deletes old test builds, which accumulate as pre-releases
 ([ADR 17](../adr/0017-the-module-updates-over-wi-fi.md), [ADR 19](../adr/0019-no-nightly-agents-publish-and-install.md)).
 `gh release list -R pvyleta/gaggimate` lists them; which one the machine runs is in
-[the docs' README](../README.md#where-things-stand).
+[the docs' README](../README.md#where-things-stand). The first four releases are named `-gaggifree<N>`; that name is
+retired, and they stay published until the first `-mateuino<N>` release runs on the machine, then they are removed
+([ADR 40](../adr/0040-releases-are-named-mateuino.md)).
 
 ## 2. How the module finds updates
 
@@ -94,7 +96,7 @@ release, whatever its version: test builds, and older releases too. `gm.py updat
   right before it writes the image.
 - A refusal is `evt:ota-refused` with the tag, the request's `rid` and the reason. A failed download is phase 5 in
   `evt:ota-progress`, and the module keeps the build it had.
-- `res:ota-settings` says `installTag: true`. Images up to `v1.10.0-gaggifree1` lack install by tag; such a module takes
+- `res:ota-settings` says `installTag: true`. Images up to the fork's first release lack install by tag; such a module takes
   only the latest release (section 7.3) or USB.
 
 There is no password: anyone on the Wi-Fi can send the request, and gets only what the fork has published, older releases
@@ -140,17 +142,18 @@ tag, on 2026-12-09 (L-T92-1, [lab notebook](../lab-notebook/2026-12-09.md)).
 
 ### 3.1 The tag scheme
 
-- **A release** is `v<X.Y.Z>-gaggifree<N>`, and the release has the same name. `X.Y.Z` is the newest upstream release in
+- **A release** is `v<X.Y.Z>-mateuino<N>`, and the release has the same name. `X.Y.Z` is the newest upstream release in
   the upstream commit that `master` last merged: `v1.10.0` (2026-11-18) on 2026-12-10, since the merge of upstream's
   `27fe64d` ([upstream-merge.md](upstream-merge.md) section 7). `N` is the fork's build number on that base: one more for
-  every release, and 1 again after a merge brings a new upstream release (`v1.11.0-gaggifree1`). Nothing goes between
-  `gaggifree` and `N`. A release is marked "latest" in GitHub, never "pre-release" or "draft", because `releases/latest`
+  every release, and 1 again after a merge brings a new upstream release (`v1.11.0-mateuino1`). Nothing goes between
+  `mateuino` and `N`, and the word is lower case ('M' sorts before 'g' and the release would read older than a test
+  build). The first four releases were `-gaggifree<N>` (ADR 40). A release is marked "latest" in GitHub, never "pre-release" or "draft", because `releases/latest`
   skips those, whatever the tag looks like. When to release, and its tag, is the owner's decision.
 - **A test build** is `v<X.Y.Z>-g<sha7>`: upstream's number and the first seven hex digits of the commit, with no build
   number (ADR 19). `release_fork.sh --test` makes the name, taking the highest `X.Y.Z` among the `v*` tags merged into
   HEAD. It is a pre-release, never "latest".
 
-`release_fork.sh` takes a release tag only if it matches `^v[0-9]+\.[0-9]+\.[0-9]+-gaggifree[1-9][0-9]*$`.
+`release_fork.sh` takes a release tag only if it matches `^v[0-9]+\.[0-9]+\.[0-9]+-mateuino[1-9][0-9]*$`.
 `gm.py`'s `RELEASE_TAG` and the module's `isInstallableTag()` accept exactly the two shapes above. Why the tags look like
 this is in section 9.1.
 
@@ -162,7 +165,7 @@ this is in section 9.1.
    is not made locally; `fork/scripts/ci/compare_images.sh` pins it too.
 2. Otherwise `git describe --tags --dirty --match "v*"`, leaving out the test builds' tags: a hash does not order by age,
    so no other build may take a test build's name. At a release tag that is the tag itself; three commits later
-   `v1.10.0-gaggifree2-3-g<sha>`; with uncommitted changes, `-dirty` at the end.
+   `v1.10.0-mateuino2-3-g<sha>`; with uncommitted changes, `-dirty` at the end.
 3. If that prints nothing and the env sets `custom_version_fallback = commit` (`display-headless-n16r8`,
    `controller-stm32-blackpill` and its slot envs), `v0.0.0-g<sha7>`, with `-dirty` when the tree is dirty: 15
    characters, or 21. The stock envs then stamp an empty version.
@@ -183,8 +186,8 @@ again after every update. `release_fork.sh` refuses such an image (section 8.2).
 
 **Length.** The controller's version crosses J1 in `SystemInfo.version`, 24 bytes (`max_size:24` in
 `lib/NanoPbComm/proto/gaggimate.options`, copied with `strlcpy`), so the module sees at most 23 characters of it. A test
-build's stamp is 16 characters and a release's 18 or so, so both cross whole. A build after a tag is longer and is cut:
-`v1.10.0-gaggifree1-7-g86e934a` arrives as `v1.10.0-gaggifree1-7-g8`. Every 23-character cut of the scheme still parses
+build's stamp is 16 characters and a release's 17 or so, so both cross whole. A build after a tag is longer and is cut:
+`v1.10.0-mateuino1-7-g86e934a` arrives as `v1.10.0-mateuino1-7-g86`. Every 23-character cut of the scheme still parses
 (`test/fork/test_ota_version_order`), so the module does not restart over it. The web UI's System page shows the cut, and
 `gm.py` compares only the first 23 characters of the controller's version. The update at start decides by the slots' MD5
 sums (`planUpdate()`), and `INFO` carries each slot's full version, in 64 bytes, for the module's log.
@@ -200,7 +203,7 @@ sums (`planUpdate()`), and `INFO` carries each slot's full version, in 64 bytes,
 - Run no other PlatformIO build in the same tree meanwhile. The first STM32 build in a tree downloads a toolchain and
   takes about 15 minutes.
 - Have a `v*` tag in the history. A test build is named after the tags merged into HEAD, and the script stops when there
-  is none. Fetch the newest release's tag, `git fetch origin tag v1.10.0-gaggifree<N>`, and if its commit is still not
+  is none. Fetch the newest release's tag, `git fetch origin tag v1.10.0-mateuino<N>`, and if its commit is still not
   part of the history, deepen it: `git fetch --deepen=200 origin master`. `git tag --merged HEAD --list 'v*'` shows what
   HEAD has.
 
@@ -252,26 +255,26 @@ Only when the owner asks (AGENTS.md hard rule 5). The owner runs it, or an agent
    base (section 3.1). Create it, annotated, on HEAD:
 
    ```bash
-   git tag -a v1.10.0-gaggifree3 -m "v1.10.0-gaggifree3"
+   git tag -a v1.10.0-mateuino3 -m "v1.10.0-mateuino3"
    ```
 
 4. **Build and check, publishing nothing:**
 
    ```bash
-   fork/scripts/release/release_fork.sh --dry-run --build v1.10.0-gaggifree3
+   fork/scripts/release/release_fork.sh --dry-run --build v1.10.0-mateuino3
    ```
 
    It builds the web UI, the controller's slot builds, the bootloader and the module from that commit, runs the checks of
    section 8.2, stages the assets in `out/fork-release/<tag>/` (git-ignored), and prints the tag push as `TODO` and the
    `gh release create` command a real run would execute. Every check must say `ok`; a `FAIL` stops it. From here until
    step 6, leave the tree and `.pio/build` as they are.
-5. **Push the tag**, which makes it and its commit public: `git push origin v1.10.0-gaggifree3`. On the fork this starts
+5. **Push the tag**, which makes it and its commit public: `git push origin v1.10.0-mateuino3`. On the fork this starts
    only checks that publish nothing (section 8.3). The script never pushes a release's tag; it passes `--verify-tag` to
    `gh`, so the release uses the tag already on the fork and cannot create one from another commit.
 6. **Publish:**
 
    ```bash
-   fork/scripts/release/release_fork.sh v1.10.0-gaggifree3
+   fork/scripts/release/release_fork.sh v1.10.0-mateuino3
    ```
 
    Without `--build` it checks and stages the images step 4 built, and warns that nothing shows the bootloader is this
@@ -332,8 +335,9 @@ as in section 7.2. It refuses when the module offers nothing within `--check-tim
 
 ### 7.4 Going back
 
-- To the latest release: `gm.py update v1.10.0-gaggifree<N>`, or Update in the web UI, which a module running a test
-  build is always offered.
+- To the latest release: `gm.py update v1.10.0-mateuino<N>`, or Update in the web UI, which a module running a test
+  build is always offered. Until the first `-mateuino` release exists (the latest is `v1.10.0-gaggifree4`), use Update or
+  `gm.py update --latest`: install by tag refuses the retired `-gaggifree` name.
 - To an older release or test build: `gm.py update <tag>`. The module's own Update never offers an older version.
 - The controller follows the module (section 2.4). When the BlackPill's other slot still holds the build the module now
   carries, the module switches back to it with no transfer.
@@ -346,7 +350,7 @@ Flashing over a cable happens only when the owner asks, with the machine unplugg
 
 1. Build from one commit: `bash scripts/build_webui.sh`, then `bash fork/scripts/build/build_controller_images.sh`, then
    `python -m platformio run -e display-headless-n16r8`. The module's build stops if the controller images carry another
-   version stamp. `fork/scripts/release/release_fork.sh --dry-run --build --ignore-tag-state v1.10.0-gaggifree<N>` does
+   version stamp. `fork/scripts/release/release_fork.sh --dry-run --build --ignore-tag-state v1.10.0-mateuino<N>` does
    the same build and checks the result; with `--ignore-tag-state` any tag of the release scheme will do, since the tag
    and stamp checks are then warnings.
 2. Unplug the machine at the wall. Connect the PC to the module's USB-C port with the serial chip
@@ -386,7 +390,7 @@ and `--yes`. It never creates, moves or pushes a release's tag; for a test build
 | `controller-stm32-blackpill-bootloader.bin` | `.pio/build/stm32-bootloader/firmware.bin` | The BlackPill's bootloader, for the ST-Link at `0x08000000`. Recovery only. |
 | `controller-stm32-blackpill-slot-a.bin` | `fork/scripts/build/gm_slot_header.py` over the slot A build the module image holds (`src/display/controllerimages/controller-a.bin`) | Slot A, header (sequence 1, confirmed) and image, for the ST-Link at `0x08004000`; erase sector 6 (`0x08040000`) as well, as `pio run -e controller-stm32-blackpill-a -t upload` does. Recovery only. |
 | `app-web.zip`, `app-web.json` | `web/scripts/package-app-bundle.sh`, built at staging with `APP_RELEASE_REPO` set to the fork and the tag as the bundle's version | The phone app's web UI and the manifest its live update reads (section 10). Skipped by `--no-app-bundle`. |
-| `gaggimate-gaggifree.apk` | the `fork-apk.yml` workflow, a few minutes after a release is published | The fork's phone app (section 10). Not made by the script, and not for test builds, which are pre-releases. |
+| `mateuino.apk` | the `fork-apk.yml` workflow, a few minutes after a release is published | The fork's phone app (section 10). Not made by the script, and not for test builds, which are pre-releases. |
 
 There is no controller image without the bootloader: the BlackPill runs the bootloader and its slots, and such an image,
 written at `0x08000000`, would remove them. There is no `filesystem.bin` either: the firmware formats LittleFS
@@ -458,9 +462,10 @@ push (`gh workflow disable <file> --repo pvyleta/gaggimate`).
 
 - **Not the fork's own patch numbers** (`v1.10.1`, ...): upstream ships patch releases too (`v1.7.3`, `v1.8.1`), so the
   names would clash, and after a merge of upstream's own 1.10.1 the number would no longer say which upstream the build
-  is on. Upstream never uses the `-gaggifree` suffix.
-- **`N` is glued to the word:** the parser (`lib/OTA/src/semver_extensions.cpp`) splits on dots, so `-gaggifree.1` and
-  `-gaggifree.2` would both read as `-gaggifree` and compare equal, and no update would ever be offered.
+  is on. Upstream never uses the `-mateuino` suffix. The name is the owner's choice (ADR 40); the first four releases were
+  called `-gaggifree<N>` and are to be removed (ADR 40).
+- **`N` is glued to the word:** the parser (`lib/OTA/src/semver_extensions.cpp`) splits on dots, so `-mateuino.1` and
+  `-mateuino.2` would both read as `-mateuino` and compare equal, and no update would ever be offered.
 - **Test builds carry no build number and are installed by tag** (owner, 2026-12-08, ADR 19): a commit hash says nothing
   about age, so a test build cannot be ordered against another version (section 9.2).
 
@@ -470,19 +475,21 @@ The module offers an update when `update_required()` (`lib/OTA/src/common.cpp`) 
 running one, comparing what `from_string()` and `semver_compare()` (`semver_extensions.cpp`, `semver.c`) make of them.
 `test/fork/test_ota_version_order` runs those files unchanged on the host and pins these results:
 
-- Releases order by `N`, as numbers: `gaggifree2` above `gaggifree1`, `gaggifree10` above `gaggifree9`. A new upstream
-  base is above everything on the old one: `v1.11.0-gaggifree1` above `v1.10.0-gaggifree9` and the builds after it.
-- A build after a tag, `v1.10.0-gaggifree1-<n>-g<sha>`, reads above that tag and below the next release. Two such builds
+- Releases order by `N`, as numbers: `mateuino2` above `mateuino1`, `mateuino10` above `mateuino9`. A new upstream
+  base is above everything on the old one: `v1.11.0-mateuino1` above `v1.10.0-mateuino9` and the builds after it.
+- A build after a tag, `v1.10.0-mateuino1-<n>-g<sha>`, reads above that tag and below the next release. Two such builds
   order by `n`, as numbers (`-12-` above `-3-`, `-10-` above `-9-`), whatever their hashes. A `-dirty` build reads above
   its commit and below the next one.
 - The same stamp is never offered again, so two images of the same commit cannot replace each other.
-- **Test builds do not order.** `compare_prerelease()` in `semver.c` reads the hash as text, so a test build is above or
-  below another test build, or a release, by the accident of its hash. Hence install by tag, and the latest release
-  offered to a module that runs a test build (section 2.2).
+- **Test builds do not order among themselves.** `compare_prerelease()` in `semver.c` reads the hash as text, so a test
+  build is above or below another test build by the accident of its hash. Hence install by tag. A release does order
+  against them: its word starts with `m`, after the `g` of every hash, so a release is above every test build of its
+  base. The module still offers the latest release to a module that runs a test build (section 2.2). The first
+  `-mateuino1` is above the retired `-gaggifree<N>` names too, so a module still on one of them is offered it.
 - An untagged build, `v0.0.0-g<sha>`, reads below every release. Two untagged builds order by the text of their hashes,
   not by age: a digit ranks below a letter, and digit runs compare as numbers.
 - A build after upstream's tag (`v1.10.0-87-g<sha>`, in a clone with upstream's tags and no fork tag) reads below every
-  fork release. Unlike standard semver, this library ranks a suffixed version above the plain one (`1.10.0-gaggifree1`
+  fork release. Unlike standard semver, this library ranks a suffixed version above the plain one (`1.10.0-mateuino1`
   above `1.10.0`): harmless, since every fork version carries a suffix and the module reads the fork's releases only.
 - Every 23-character cut of these stamps still parses (section 3.2).
 
@@ -517,11 +524,11 @@ its UI from **this fork's** releases (#325, #322).
 
 | | Store app | Fork APK |
 |---|---|---|
-| Application id | `eu.gaggimate.mobile` | `eu.gaggimate.mobile.gaggifree` (build type `fork`, `applicationIdSuffix`), so both install side by side |
-| Name | GaggiMate | GaggiMate Gaggifree (`web/android/app/src/fork/res/values/strings.xml`) |
+| Application id | `eu.gaggimate.mobile` | `eu.gaggimate.mobile.mateuino` (build type `fork`, `applicationIdSuffix`), so both install side by side |
+| Name | GaggiMate | MateUino (`web/android/app/src/fork/res/values/strings.xml`); the project is "GaggiMate firmware for Gaggiuino hardware" |
 | Signed with | upstream's key | the fork's own key (section 10.2); Android refuses to update an app signed with another key |
 | Live UI update reads | `jniebuhr/gaggimate` releases | `pvyleta/gaggimate` releases (`APP_RELEASE_REPO`, read in `web/vite.config.js`, used in `web/src/app/updates.js`). It has no nightly channel there: that channel finds nothing and the app keeps its UI. |
-| Version | upstream's | `v<X.Y.Z>-gaggifree<N>` gives versionName `X.Y.Z.N` and versionCode `X*1000000 + Y*10000 + Z*100 + N` (N and Z stay below 100; the workflow fails otherwise). A test build's APK (by hand only) is `X.Y.Z.0` with the code of build 99, so it installs over any release of that upstream version, but then the next release of that version is refused as a downgrade until the app is uninstalled (its saved machines go with it). Install a test-build APK only when you must. |
+| Version | upstream's | `v<X.Y.Z>-mateuino<N>` gives versionName `X.Y.Z.N` and versionCode `X*1000000 + Y*10000 + Z*100 + N` (N and Z stay below 100; the workflow fails otherwise). A test build's APK (by hand only) is `X.Y.Z.0` with the code of build 99, so it installs over any release of that upstream version, but then the next release of that version is refused as a downgrade until the app is uninstalled (its saved machines go with it). Install a test-build APK only when you must. |
 
 The name and logo: the licence (CC BY-NC-SA 4.0) lets anyone share and change the app with credit, non-commercially and
 under the same licence, but it does not grant the GaggiMate name or logo. That holds whether or not the app is on
@@ -534,12 +541,12 @@ The key is the owner's and stays out of the repository. Make it on the PC and ke
 later APK can update the installed app.
 
 ```bash
-keytool -genkeypair -v -keystore gaggifree.jks -alias gaggifree -keyalg RSA -keysize 4096 -validity 10000
-base64 -w0 gaggifree.jks > gaggifree.jks.b64     # Git Bash; keytool asks for the passwords and a name
-gh secret set GAGGIFREE_KEYSTORE_BASE64 -R pvyleta/gaggimate < gaggifree.jks.b64
-gh secret set GAGGIFREE_KEYSTORE_PASSWORD -R pvyleta/gaggimate     # asks for the value
-gh secret set GAGGIFREE_KEY_ALIAS -R pvyleta/gaggimate             # gaggifree
-gh secret set GAGGIFREE_KEY_PASSWORD -R pvyleta/gaggimate
+keytool -genkeypair -v -keystore mateuino.jks -alias mateuino -keyalg RSA -keysize 4096 -validity 10000
+base64 -w0 mateuino.jks > mateuino.jks.b64     # Git Bash; keytool asks for the passwords and a name
+gh secret set MATEUINO_KEYSTORE_BASE64 -R pvyleta/gaggimate < mateuino.jks.b64
+gh secret set MATEUINO_KEYSTORE_PASSWORD -R pvyleta/gaggimate     # asks for the value
+gh secret set MATEUINO_KEY_ALIAS -R pvyleta/gaggimate             # mateuino
+gh secret set MATEUINO_KEY_PASSWORD -R pvyleta/gaggimate
 ```
 
 Then record the secrets in [environment.md](../development/environment.md) with the date.
@@ -549,7 +556,7 @@ Then record the secrets in [environment.md](../development/environment.md) with 
 1. `release_fork.sh` builds the app's web bundle and attaches `app-web.zip` and `app-web.json` (section 8.1). A phone
    with the fork APK finds them under `releases/latest` and takes the new UI at its next check, with no new APK.
 2. When the release is published (not a test build), `fork-apk.yml` builds the `fork` build type from the release's tag,
-   checks the application id, name and signature, and attaches `gaggimate-gaggifree.apk` to the release. If the secrets of
+   checks the application id, name and signature, and attaches `mateuino.apk` to the release. If the secrets of
    section 10.2 are missing it fails and says so; set them and run the workflow again from Actions with the tag.
 3. A new APK is needed only when native code changes (`web/android`, plugins), and then `appMinNativeVersion` in
    `web/package.json` says which app version a UI bundle needs.
@@ -558,7 +565,7 @@ A pull request that touches the app builds an unsigned APK only to check that th
 
 ### 10.4 Installing
 
-Open the release on the phone, download `gaggimate-gaggifree.apk`, and allow the browser to install apps when Android
+Open the release on the phone, download `mateuino.apk`, and allow the browser to install apps when Android
 asks. It is a second app next to the store one. Then add the machine in the app by its address, as in the store app. iOS
 is not supported: installing outside the App Store needs a paid Apple developer account.
 
