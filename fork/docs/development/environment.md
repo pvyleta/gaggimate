@@ -324,6 +324,7 @@ workflow that publishes releases is active on the fork.
 | `area: controller`, `area: bootloader`, `area: module`, `area: ci`, `area: sim`, `area: tooling` | ADR 27 (2026-12-09) | Where an issue's work lies. |
 | `safety`, `needs: owner`, `needs: machine`, `on hold`, `shelved` | ADR 27 (2026-12-09) | Touches a safety path; waits for the owner's decision; waits for the owner's hands at the machine; parked; set aside by the owner. |
 | `side-quest` | not recorded | A larger piece of work whose cards are sub-issues. |
+| `status: in progress`, `status: in review` | 2026-12-12 | Someone works on the issue; its pull request is open. At most one; the closed issue needs none. Labels because agents can't reach the project board from cloud sessions. |
 
 **Dependabot** (`.github/dependabot.yml`): npm in `web/` weekly, with grouped updates, and the Actions monthly: those of
 the workflows and, since 2026-12-11 (#240), those of the composite actions in `.github/actions/*`, which use
@@ -517,6 +518,11 @@ gh label create "priority: P2" --color FBCA04 -R <owner>/<repo> \
     --description "Worth doing once P1 is clear: reliability, safety evidence, clear value"
 gh label create "priority: P3" --color C5DEF5 -R <owner>/<repo> \
     --description "Backlog: kept, not worked on until the owner raises it"
+# where an issue's work stands
+gh label create "status: in progress" --color FBCA04 -R <owner>/<repo> \
+    --description "An agent or the owner is working on it"
+gh label create "status: in review" --color 0E8A16 -R <owner>/<repo> \
+    --description "A pull request for it is open"
 ```
 
 - **The ruleset** was made with `gh api -X POST repos/pvyleta/gaggimate/rulesets --input <ruleset.json>`, after reading
