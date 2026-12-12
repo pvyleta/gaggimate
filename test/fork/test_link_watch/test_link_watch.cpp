@@ -50,7 +50,7 @@ void test_times_out_across_the_wrap() {
     TEST_ASSERT_TRUE(timedOutAt(MAX, 20999));
 }
 
-// A ping lands on the comms task right after the loop reads the clock, so it is newer than that reading. Read in that
+// A ping lands on GmDispatch right after the loop reads the clock, so it is newer than that reading. Read in that
 // order, the unsigned difference wraps to a huge age and stops the machine for nothing; the last ping must be read first.
 void test_a_ping_newer_than_the_clock_reading_is_no_timeout() {
     const unsigned long now = 100000;
@@ -58,7 +58,7 @@ void test_a_ping_newer_than_the_clock_reading_is_no_timeout() {
     const bool timedOut = link_watch::timedOut(
         lastPing,
         [now] {
-            lastPing = now + 1; // the next ping, on the comms task, just after this reading
+            lastPing = now + 1; // the next ping, on GmDispatch, just after this reading
             return now;
         },
         LIMIT_S);

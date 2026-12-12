@@ -26,7 +26,8 @@ module updates both boards (section 2.4). An install goes over Wi-Fi, with `gm.p
 
 Everything published is public, and nothing deletes old test builds, which accumulate as pre-releases
 ([ADR 17](../adr/0017-the-module-updates-over-wi-fi.md), [ADR 19](../adr/0019-no-nightly-agents-publish-and-install.md)).
-`gh release list -R pvyleta/gaggimate` lists them; on 2026-12-11 the latest release was `v1.10.0-gaggifree4`.
+`gh release list -R pvyleta/gaggimate` lists them; which one the machine runs is in
+[the docs' README](../README.md#where-things-stand).
 
 ## 2. How the module finds updates
 
@@ -76,9 +77,10 @@ The fork publishes none, so a module on that channel is offered nothing (DERIVED
 Update in the web UI and in the Android app, and `gm.py update --latest`, all send `req:ota-start` without a tag. With
 `GM_OTA_START_GATE` the module refuses it while a shot, flush, steam, hot water or grind runs, while the PID autotune
 runs, while another update is under way, or when its last check offered nothing. A refusal is the event `evt:ota-refused`
-with the reason, and leaves the machine as it was. Otherwise the module first puts the machine in Standby, so the heater's
-target drops, and then downloads. The decision is `src/display/core/OtaStartGate.h`, tested by
-`test/fork/test_ota_start_gate`.
+with the request's `rid` and the reason, and leaves the machine as it was; the web UI's System page sends a `rid` and
+shows the refusal of its own request with its reason (`updateRefusal()` in `web/src/utils/updateBlock.js`, #315).
+Otherwise the module first puts the machine in Standby, so the heater's target drops, and then downloads. The decision
+is `src/display/core/OtaStartGate.h`, tested by `test/fork/test_ota_start_gate`.
 
 ### 2.3 A build by its tag
 
@@ -127,9 +129,6 @@ tag, on 2026-12-09 (L-T92-1, [lab notebook](../lab-notebook/2026-12-09.md)).
   `/api/controller/log` (`gm.py log`) says `module image: ... kept` or why it went back. Releases made before it keep a
   new image at once. The controller has its own trial and revert (section 2.4).
 - **The machine's buttons still work during a download**, as on upstream, so a wake from Standby is possible then.
-- **A refusal is not shown in the web app.** It ignores `evt:ota-refused`, so Update during a process seems to do
-  nothing, and `gm.py update --latest` prints the gate's refusal as "refused to install None"
-  ([#165](https://github.com/pvyleta/gaggimate/issues/165)).
 - **The Standby before the download is not visible.** An offered update started from Brew in the web UI installed on
   2026-12-11, but clients kept showing Brew until the restart
   ([#275](https://github.com/pvyleta/gaggimate/issues/275), [lab notebook](../lab-notebook/2026-12-11.md)). The gate's
@@ -375,7 +374,7 @@ images for the ST-Link (section 8.1).
 ## 8. What the release script publishes and checks
 
 `fork/scripts/release/release_fork.sh --help` lists the options: `--test`, `--dry-run`, `--ignore-tag-state` (dry run
-only), `--build`, `--skip-web` (with `--build`), `--build-dir DIR` (not with `--build`), `--notes-file FILE`, `--draft`
+only), `--build`, `--skip-web` (with `--build`), `--no-app-bundle`, `--build-dir DIR` (inside the checkout, not with `--build`), `--notes-file FILE`, `--draft`
 and `--yes`. It never creates, moves or pushes a release's tag; for a test build it pushes the new tag and moves none.
 
 ### 8.1 The assets
@@ -383,12 +382,15 @@ and `--yes`. It never creates, moves or pushes a release's tag; for a test build
 | Asset | From | Use |
 |---|---|---|
 | `display-headless-n16r8-firmware.bin` | `.pio/build/display-headless-n16r8/firmware.bin` | The module. Its update downloads exactly this name (`GM_OTA_DISPLAY_FIRMWARE`). The web UI and the controller's two slot builds are inside it. |
+| `display-headless-n16r8-factory.bin` | `fork/scripts/build/merge_module_image.py` over the env's `bootloader.bin` and `partitions.bin`, `docs/boot_app0.bin` and the image above | The module's first install over USB, from Gaggiuino or a blank module, written at `0x0`. The install guide's browser flasher writes it ([fork/site/](../../site/README.md)); `.github/workflows/fork-pages.yml` copies the latest release's file onto the site. Never downloaded by the module. |
 | `controller-stm32-blackpill-bootloader.bin` | `.pio/build/stm32-bootloader/firmware.bin` | The BlackPill's bootloader, for the ST-Link at `0x08000000`. Recovery only. |
 | `controller-stm32-blackpill-slot-a.bin` | `fork/scripts/build/gm_slot_header.py` over the slot A build the module image holds (`src/display/controllerimages/controller-a.bin`) | Slot A, header (sequence 1, confirmed) and image, for the ST-Link at `0x08004000`; erase sector 6 (`0x08040000`) as well, as `pio run -e controller-stm32-blackpill-a -t upload` does. Recovery only. |
+| `app-web.zip`, `app-web.json` | `web/scripts/package-app-bundle.sh`, built at staging with `APP_RELEASE_REPO` set to the fork and the tag as the bundle's version | The phone app's web UI and the manifest its live update reads (section 10). Skipped by `--no-app-bundle`. |
+| `gaggimate-gaggifree.apk` | the `fork-apk.yml` workflow, a few minutes after a release is published | The fork's phone app (section 10). Not made by the script, and not for test builds, which are pre-releases. |
 
 There is no controller image without the bootloader: the BlackPill runs the bootloader and its slots, and such an image,
-written at `0x08000000`, would remove them. There are no `filesystem.bin`, partition or ESP32 bootloader assets either:
-the module never downloads them, and its first install is over USB.
+written at `0x08000000`, would remove them. There is no `filesystem.bin` either: the firmware formats LittleFS
+when it cannot mount it. The factory image ends with the app, so it leaves LittleFS and the second app slot as they were.
 
 The release's text is `RELEASE_NOTES.md`, generated in the staging folder unless `--notes-file` gives one: the commit,
 what each file is for, a warning that the controller switches a mains heater with pointers to the mains rules, this
@@ -428,7 +430,8 @@ It cannot be combined with a real run.
 
 ### 8.3 GitHub Actions on the fork
 
-Actions are on for the fork. Upstream's publishing workflows are disabled through the API, with their files unchanged.
+Actions are on for the fork. The fork's own workflows (`fork-*.yml`) are not checked by the release script; `fork-apk.yml`
+publishes the APK and nothing else. Upstream's publishing workflows are disabled through the API, with their files unchanged.
 `gh workflow list --all -R pvyleta/gaggimate` shows the states (read on 2026-12-12):
 
 | Workflow | Runs on | State | What a pushed `v*` tag does |
@@ -439,6 +442,8 @@ Actions are on for the fork. Upstream's publishing workflows are disabled throug
 | `check.yml` (upstream) | every push, tags included, and pull requests | active | Static analysis of the stock envs; publishes nothing. |
 | `ota-testbench.yml` (upstream) | every push, tags included, and pull requests | `disabled_manually` | Nothing. Fork CI's `native` job runs the same tests. |
 | `fork-ci.yml` | pull requests and pushes to `master` | active | Nothing. |
+| `fork-apk.yml` | a published release, by hand, and pull requests that touch the app | active | Nothing: it runs when the release is published, and attaches the APK to that release (section 10). |
+| `fork-pages.yml` | pushes to `master` that change the install guide, a published release, and by hand | active | Nothing: it runs when the release is published, and rebuilds the install guide so it points at the new release. |
 | `fork-sim-nightly.yml` | a nightly schedule, and by hand | active | Nothing. |
 | `claude-review.yml` | pull requests | active | Nothing. |
 | `claude.yml` | comments and reviews | `disabled_manually` | Nothing. |
@@ -502,3 +507,62 @@ under Git Bash even with `core.autocrlf=true`.
 - On the machine (BENCH): the first release installed over Wi-Fi, off mains, on 2026-12-08 (L-179); the update through
   the module on mains (L-180); a test build installed by tag, the way back by tag and the gate's refusals on 2026-12-09
   (L-T92-1); the module's rollback, off mains on 2026-12-11 (section 2.5).
+
+## 10. The phone app (APK)
+
+The GaggiMate phone app is upstream's web app (`web/`) wrapped with Capacitor, and its source is in this repository
+(`web/android`, `web/capacitor.config.json`, `web/src/app/`). The store app bundles its own copy of the web UI and
+updates it from **upstream's** releases, so it never shows the fork's pages. The fork builds its own APK, which updates
+its UI from **this fork's** releases (#325, #322).
+
+### 10.1 What differs from the store app
+
+| | Store app | Fork APK |
+|---|---|---|
+| Application id | `eu.gaggimate.mobile` | `eu.gaggimate.mobile.gaggifree` (build type `fork`, `applicationIdSuffix`), so both install side by side |
+| Name | GaggiMate | GaggiMate Gaggifree (`web/android/app/src/fork/res/values/strings.xml`) |
+| Signed with | upstream's key | the fork's own key (section 10.2); Android refuses to update an app signed with another key |
+| Live UI update reads | `jniebuhr/gaggimate` releases | `pvyleta/gaggimate` releases (`APP_RELEASE_REPO`, read in `web/vite.config.js`, used in `web/src/app/updates.js`). It has no nightly channel there: that channel finds nothing and the app keeps its UI. |
+| Version | upstream's | `v<X.Y.Z>-gaggifree<N>` gives versionName `X.Y.Z.N` and versionCode `X*1000000 + Y*10000 + Z*100 + N` (N and Z stay below 100; the workflow fails otherwise). A test build's APK (by hand only) is `X.Y.Z.0` with the code of build 99, so it installs over any release of that upstream version, but then the next release of that version is refused as a downgrade until the app is uninstalled (its saved machines go with it). Install a test-build APK only when you must. |
+
+The name and logo: the licence (CC BY-NC-SA 4.0) lets anyone share and change the app with credit, non-commercially and
+under the same licence, but it does not grant the GaggiMate name or logo. That holds whether or not the app is on
+Google Play, so the fork's app has a name of its own and says it is unofficial. The icon is upstream's for now (UNVERIFIED
+whether upstream allows reusing it; replace it before the app is shared widely).
+
+### 10.2 The signing key (once, by the owner)
+
+The key is the owner's and stays out of the repository. Make it on the PC and keep a copy somewhere safe: without it no
+later APK can update the installed app.
+
+```bash
+keytool -genkeypair -v -keystore gaggifree.jks -alias gaggifree -keyalg RSA -keysize 4096 -validity 10000
+base64 -w0 gaggifree.jks > gaggifree.jks.b64     # Git Bash; keytool asks for the passwords and a name
+gh secret set GAGGIFREE_KEYSTORE_BASE64 -R pvyleta/gaggimate < gaggifree.jks.b64
+gh secret set GAGGIFREE_KEYSTORE_PASSWORD -R pvyleta/gaggimate     # asks for the value
+gh secret set GAGGIFREE_KEY_ALIAS -R pvyleta/gaggimate             # gaggifree
+gh secret set GAGGIFREE_KEY_PASSWORD -R pvyleta/gaggimate
+```
+
+Then record the secrets in [environment.md](../development/environment.md) with the date.
+
+### 10.3 What a release does
+
+1. `release_fork.sh` builds the app's web bundle and attaches `app-web.zip` and `app-web.json` (section 8.1). A phone
+   with the fork APK finds them under `releases/latest` and takes the new UI at its next check, with no new APK.
+2. When the release is published (not a test build), `fork-apk.yml` builds the `fork` build type from the release's tag,
+   checks the application id, name and signature, and attaches `gaggimate-gaggifree.apk` to the release. If the secrets of
+   section 10.2 are missing it fails and says so; set them and run the workflow again from Actions with the tag.
+3. A new APK is needed only when native code changes (`web/android`, plugins), and then `appMinNativeVersion` in
+   `web/package.json` says which app version a UI bundle needs.
+
+A pull request that touches the app builds an unsigned APK only to check that the build still works.
+
+### 10.4 Installing
+
+Open the release on the phone, download `gaggimate-gaggifree.apk`, and allow the browser to install apps when Android
+asks. It is a second app next to the store one. Then add the machine in the app by its address, as in the store app. iOS
+is not supported: installing outside the App Store needs a paid Apple developer account.
+
+Status: the unsigned build passed in CI on 2026-12-11 (application id and name checked with `aapt2`). The signed APK, its
+release attachment and the app on a phone are UNVERIFIED until the owner has set the secrets and installed the first one.

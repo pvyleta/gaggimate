@@ -196,15 +196,18 @@ def lookup(status, path):
     return value
 
 
-CONDITION = re.compile(r"^\s*([A-Za-z_][\w.]*)\s*(<=|>=|==|!=|<|>|=)\s*(.*?)\s*$")
+# Field and operator only: the value is cut with strip(). A pattern that also matched the value between optional
+# spaces could split a run of spaces in many ways and backtrack in quadratic time.
+CONDITION = re.compile(r"\s*([A-Za-z_][\w.]*)\s*(<=|>=|==|!=|<|>|=)")
 
 
 def parse_condition(text):
     """Parse "temp>=92" into (path, op, value). Raises GmError on bad syntax."""
     match = CONDITION.match(text)
-    if not match:
+    value = text[match.end():].strip() if match else ""
+    if not match or "\n" in value:
         raise GmError(f"cannot read condition {text!r}: use FIELD OP VALUE, e.g. temp>=92 or state==ready")
-    path, op, value = match.groups()
+    path, op = match.groups()
     return path, "==" if op == "=" else op, value
 
 
