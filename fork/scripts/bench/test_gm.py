@@ -504,6 +504,8 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual((status, report["installed"], report["controller"]), (gm.EXIT_OK, module.stamps["nightly"],
                                                                             module.stamps["nightly"][:gm.CONTROLLER_VERSION_CHARS]))
         self.assertEqual(module.mode, 0)
+        self.assertFalse(report["changed"])
+        self.assertIn("rollback", report["note"])  # the version cannot tell a reinstall from a rollback
 
     def test_refuses_a_tag_that_would_leave_the_download_url(self):
         for tag in ("v1.10.0-g1a2b3c4/x", "..", "v1.10.0?x=1", "v1.10.0 ", "_v1.10.0", "v" + "1" * 32):
