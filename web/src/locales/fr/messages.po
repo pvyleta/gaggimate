@@ -172,21 +172,9 @@ msgstr "<0>Extraction :</0> les recettes avec GbS activé signalent chaque moutu
 msgid "<0>Pairing:</0> GaggiMate shows up to the grinder as a Xenia machine. Under Settings → Connectivity → Machine To Machine, turn on Enable Xenia, then type the address above into Configuration. Automatic discovery does not see GaggiMate."
 msgstr "<0>Appairage :</0> GaggiMate apparaît sur le moulin comme une machine Xenia. Dans Settings → Connectivity → Machine To Machine, activez Enable Xenia, puis saisissez l'adresse ci-dessus dans Configuration. La découverte automatique ne détecte pas GaggiMate."
 
-#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "1 bar and 9 bar"
-msgstr "1 bar et 9 bar"
-
-#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "1 bar only"
-msgstr "1 bar seulement"
-
 #: src/pages/ShotAnalyzer/components/shotDetails/ShotMainInfoCard.jsx
 msgid "1 year ago"
 msgstr "il y a 1 an"
-
-#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "9 bar only"
-msgstr "9 bar seulement"
 
 #: src/app/appSettings.js
 msgid "A brew started on the machine."
@@ -3967,10 +3955,6 @@ msgstr "Pression cible"
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Pressure test"
 msgstr "Test de pression"
-
-#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "Pressures to calibrate"
-msgstr "Pressions à étalonner"
 
 #: src/pages/ProfileEdit/ExtendedProfileForm.jsx
 #: src/pages/ShotHistory/index.jsx

@@ -1,6 +1,7 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'preact/hooks';
 import { ApiServiceContext, updateSettingsCache } from '../../../services/ApiService.js';
 import {
+  CALIBRATION_PRESSURES,
   CalibrationError,
   LONG_HOLD_S,
   SHORT_HOLD_S,
@@ -113,28 +114,25 @@ export function useManualCalibration({ currentCoeffs, onApplied }) {
     setLogs(prev => [...prev, { key: prev.length, msg, tone }]);
   }, []);
 
-  const begin = useCallback(
-    chosen => {
-      try {
-        parseCoefficients(currentCoeffs);
-      } catch (err) {
-        setError(errorText(err));
-        return;
-      }
-      wizardRef.current++;
-      setPressures(chosen);
-      setIndex(0);
-      setSetupDone({});
-      setRuns({});
-      setGramsState({});
-      setResults({});
-      setError(null);
-      setLogs([]);
-      setSaved(null);
-      setStep(STEP.SETUP);
-    },
-    [currentCoeffs],
-  );
+  const begin = useCallback(() => {
+    try {
+      parseCoefficients(currentCoeffs);
+    } catch (err) {
+      setError(errorText(err));
+      return;
+    }
+    wizardRef.current++;
+    setPressures(CALIBRATION_PRESSURES);
+    setIndex(0);
+    setSetupDone({});
+    setRuns({});
+    setGramsState({});
+    setResults({});
+    setError(null);
+    setLogs([]);
+    setSaved(null);
+    setStep(STEP.SETUP);
+  }, [currentCoeffs]);
 
   const reset = useCallback(() => {
     wizardRef.current++;
