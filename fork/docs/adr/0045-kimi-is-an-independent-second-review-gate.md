@@ -26,8 +26,8 @@ state. Malformed or missing output also fails the check.
 
 Kimi and Claude use separate review and finding markers, earlier-round state and check names. The merge gate requires
 both `claude-review` and `kimi-review`; neither model's reply can settle the other's finding. Review scripts, agents
-and rules come from the base commit. The bootstrap pull request gets no Kimi run because its workflow does not exist on
-`master` yet, and Kimi becomes required only after that pull request merges.
+and rules come from the base commit. The bootstrap pull request's own run stops because its base has no Kimi script,
+and Kimi becomes required only after that pull request merges.
 
 ## Consequences
 
