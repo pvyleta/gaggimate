@@ -1,7 +1,0 @@
-{
-  "name": "gaggimate-kimi-review-cli",
-  "private": true,
-  "dependencies": {
-    "@moonshot-ai/kimi-code": "2.10.0"
-  }
-}

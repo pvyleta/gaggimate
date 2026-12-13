@@ -28,14 +28,6 @@ updates:
       minor-and-patch:
         update-types: [minor, patch]
 
-  # The integrity-locked Kimi CLI used by the independent review.
-  - package-ecosystem: npm
-    directory: /.github/kimi-review/npm
-    schedule:
-      interval: monthly
-    commit-message:
-      prefix: chore(ci)
-
   # The workflows (from /) and the composite actions, which use other actions too.
   - package-ecosystem: github-actions
     directories:
