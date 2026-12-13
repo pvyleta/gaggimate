@@ -862,7 +862,7 @@ class KitchenScaleCalibrationTests(SimTestCase):
                    "phases": [
                        self.pressure_phase("Build 9 bar", "preinfusion", 20, 9, "ease-out",
                                            [{"type": "pressure", "operator": "gte", "value": 8.55}]),
-                       self.pressure_phase("Hold 9 bar", "brew", 10, 9, "instant"),
+                       self.pressure_phase("Measure 9 bar", "brew", 10, 9, "instant"),
                    ]}
         try:
             before = self.run_profile(profile)
@@ -875,11 +875,11 @@ class KitchenScaleCalibrationTests(SimTestCase):
 
         header, samples = gm.fetch_shot(self.m, shot_id)
         names = [p["name"] for p in header["phases"]]
-        self.assertIn("Hold 9 bar", names, header["phases"])
-        hold_transition = header["phases"][names.index("Hold 9 bar")]
+        self.assertIn("Measure 9 bar", names, header["phases"])
+        hold_transition = header["phases"][names.index("Measure 9 bar")]
         self.assertEqual(hold_transition["exit_reason"], "pressure target", header["phases"])
         # Samples recorded while a weight settles after the pump stopped carry the hold's name; the web UI skips them.
-        hold = [s for s in samples if s.get("phase") == "Hold 9 bar" and not (s.get("system_info", 0) & 0x10)]
+        hold = [s for s in samples if s.get("phase") == "Measure 9 bar" and not (s.get("system_info", 0) & 0x10)]
         self.assertGreater(len(hold), 2)
         hold_s = (hold[-1]["time_ms"] - hold[0]["time_ms"]) / 1000
         self.assertTrue(9 <= hold_s <= 12, f"hold {hold_s} s")
