@@ -172,21 +172,9 @@ msgstr "<0>冲煮：</0>开启 GbS 的配方会在此报告每次研磨；之后
 msgid "<0>Pairing:</0> GaggiMate shows up to the grinder as a Xenia machine. Under Settings → Connectivity → Machine To Machine, turn on Enable Xenia, then type the address above into Configuration. Automatic discovery does not see GaggiMate."
 msgstr "<0>配对：</0>GaggiMate 在磨豆机上显示为 Xenia 咖啡机。在 Settings → Connectivity → Machine To Machine 中开启 Enable Xenia，然后在 Configuration 中输入上方地址。自动发现无法找到 GaggiMate。"
 
-#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "1 bar and 9 bar"
-msgstr "1 bar 和 9 bar"
-
-#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "1 bar only"
-msgstr "仅 1 bar"
-
 #: src/pages/ShotAnalyzer/components/shotDetails/ShotMainInfoCard.jsx
 msgid "1 year ago"
 msgstr "1 年前"
-
-#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "9 bar only"
-msgstr "仅 9 bar"
 
 #: src/app/appSettings.js
 msgid "A brew started on the machine."
@@ -3967,10 +3955,6 @@ msgstr "压力目标"
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Pressure test"
 msgstr "压力测试"
-
-#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "Pressures to calibrate"
-msgstr "要校准的压力"
 
 #: src/pages/ProfileEdit/ExtendedProfileForm.jsx
 #: src/pages/ShotHistory/index.jsx

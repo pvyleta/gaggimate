@@ -1,15 +1,9 @@
 import { computed } from '@preact/signals';
-import { useState } from 'preact/hooks';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faSpinner } from '@fortawesome/free-solid-svg-icons/faSpinner';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { machine } from '../../../services/ApiService.js';
-import {
-  CALIBRATION_PRESSURES,
-  holdPhaseName,
-  parseGrams,
-  runRatio,
-} from '../../../utils/manualPumpCalibration.js';
+import { holdPhaseName, parseGrams, runRatio } from '../../../utils/manualPumpCalibration.js';
 import { PrimaryButton, SecondaryButton } from '../Buttons.jsx';
 import LogPanel from '../LogPanel.jsx';
 import { startBlock } from '../../../utils/machineProcess.js';
@@ -53,8 +47,6 @@ export default function ManualCalibration({ currentCoeffs, onApplied }) {
 
 function Intro({ currentCoeffs, connected, onBegin }) {
   const { t } = useLingui();
-  const [choice, setChoice] = useState('both');
-  const chosen = choice === 'both' ? CALIBRATION_PRESSURES : [Number(choice)];
   return (
     <>
       <p className='text-base-content/70 text-sm'>
@@ -78,19 +70,9 @@ function Intro({ currentCoeffs, connected, onBegin }) {
         </strong>{' '}
         <span className='font-mono'>{currentCoeffs || '—'}</span>
       </div>
-      <div className='flex flex-wrap items-center justify-end gap-3'>
-        <select
-          className='select select-bordered select-sm w-auto'
-          aria-label={t`Pressures to calibrate`}
-          value={choice}
-          onChange={e => setChoice(e.target.value)}
-        >
-          <option value='both'>{t`1 bar and 9 bar`}</option>
-          <option value='1'>{t`1 bar only`}</option>
-          <option value='9'>{t`9 bar only`}</option>
-        </select>
+      <div className='flex justify-end'>
         <PrimaryButton
-          onClick={() => onBegin(chosen)}
+          onClick={onBegin}
           disabled={!connected}
           title={connected ? undefined : t`Not connected to the machine`}
         >
