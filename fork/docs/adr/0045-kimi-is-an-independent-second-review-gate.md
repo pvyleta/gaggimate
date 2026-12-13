@@ -1,6 +1,6 @@
 # 45. Kimi is an independent second review gate
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR 46](0046-the-kimi-review-is-removed.md)
 - **Date:** 2026-12-13
 - **Decided by:** Owner
 
