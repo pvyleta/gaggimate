@@ -86,4 +86,5 @@ what they decided, and `git show ba6627a^:LEDGER.md` has their rows. Numbers fro
 | [42](0042-the-module-installs-any-url-safe-tag.md) | The module installs any release tag that is safe in the download URL | Accepted | 2026-12-12 | |
 | [43](0043-the-heater-rise-check-is-on.md) | The heater-rise check is on, with a window from the autotune and its own error | Accepted; supersedes ADR 26; amended by ADR 44 | 2026-12-12 | |
 | [44](0044-machine-profiles-bring-a-heater-rise-window.md) | Machine profiles bring a heater-rise window until the autotune measures the boiler | Accepted; amends ADR 43 | 2026-12-13 | |
-| [45](0045-kimi-is-an-independent-second-review-gate.md) | Kimi is an independent second review gate | Withdrawn 2026-12-13 | 2026-12-13 | |
+| [45](0045-kimi-is-an-independent-second-review-gate.md) | Kimi is an independent second review gate | Superseded by ADR 46 | 2026-12-13 | |
+| [46](0046-the-kimi-review-is-removed.md) | The Kimi review is removed | Accepted; supersedes ADR 45 | 2026-12-13 | |

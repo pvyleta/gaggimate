@@ -1,7 +1,6 @@
 # 45. Kimi is an independent second review gate
 
-- **Status:** Withdrawn 2026-12-13: the owner's Kimi subscription ended, so the Kimi review was removed (#360) before
-  it became a required check. ADR 21's single Claude review stands.
+- **Status:** Superseded by [ADR 46](0046-the-kimi-review-is-removed.md)
 - **Date:** 2026-12-13
 - **Decided by:** Owner
 
