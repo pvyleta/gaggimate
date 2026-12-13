@@ -66,7 +66,7 @@ function Intro({ currentCoeffs, connected, onBegin }) {
       <div role='alert' className='alert alert-warning text-sm'>
         <span>
           <Trans>
-            During the set-up run, adjust the valve so the pressure reaches 1 bar, then 9 bar. The
+            During each set-up run, adjust the valve until the pressure reaches the target. The
             machine keeps it steady during the <em>Measure</em> phases. There is a pause between
             runs to tare the scale.
           </Trans>

@@ -1738,8 +1738,8 @@ msgid "Duration: {duration}s"
 msgstr "時間: {duration}s"
 
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "During the set-up run, adjust the valve so the pressure reaches 1 bar, then 9 bar. The machine keeps it steady during the <0>Measure</0> phases. There is a pause between runs to tare the scale."
-msgstr "セットアップ実行中に、圧力が 1 bar、次に 9 bar になるようバルブを調整してください。<0>Measure</0> フェーズ中はマシンが圧力を一定に保ちます。実行の合間に、はかりの風袋を引くための休止があります。"
+msgid "During each set-up run, adjust the valve until the pressure reaches the target. The machine keeps it steady during the <0>Measure</0> phases. There is a pause between runs to tare the scale."
+msgstr "各セットアップ実行で、圧力が目標に達するまでバルブを調整してください。<0>Measure</0> フェーズ中はマシンが圧力を一定に保ちます。実行の合間に、はかりの風袋を引くための休止があります。"
 
 #: src/components/PumpFlowCalibration/IdleSection.jsx
 msgid "During the shot, adjust the valve so pressure reaches 1 bar, then 9 bar. Keep it stable during the <0>Measure</0> phases (10 s each)."

@@ -1742,8 +1742,8 @@ msgid "Duration: {duration}s"
 msgstr "Durata: {duration}s"
 
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "During the set-up run, adjust the valve so the pressure reaches 1 bar, then 9 bar. The machine keeps it steady during the <0>Measure</0> phases. There is a pause between runs to tare the scale."
-msgstr "Durante il ciclo di preparazione regola la valvola finché la pressione raggiunge 1 bar, poi 9 bar. La macchina la mantiene stabile durante le fasi <0>Measure</0>. Tra un ciclo e l'altro c'è una pausa per fare la tara della bilancia."
+msgid "During each set-up run, adjust the valve until the pressure reaches the target. The machine keeps it steady during the <0>Measure</0> phases. There is a pause between runs to tare the scale."
+msgstr "In ogni ciclo di preparazione regola la valvola finché la pressione raggiunge l'obiettivo. La macchina la mantiene stabile durante le fasi <0>Measure</0>. Tra un ciclo e l'altro c'è una pausa per fare la tara della bilancia."
 
 #: src/components/PumpFlowCalibration/IdleSection.jsx
 msgid "During the shot, adjust the valve so pressure reaches 1 bar, then 9 bar. Keep it stable during the <0>Measure</0> phases (10 s each)."
@@ -4593,7 +4593,7 @@ msgstr "Ripeti"
 
 #: src/components/BoilerCooling.jsx
 msgid "Run cold water through the steam wand to cool the boiler below 50 °C."
-msgstr "Fa scorrere acqua fredda dalla lancia vapore per raffreddare la caldaia sotto i 50 °C."
+msgstr "Fai scorrere acqua fredda dalla lancia vapore per raffreddare la caldaia sotto i 50 °C."
 
 #: src/components/PumpFlowCalibration/manual/useManualCalibration.js
 msgid "Run not recorded: water from the other process may be in the cup. Repeat the run when that process has ended."
