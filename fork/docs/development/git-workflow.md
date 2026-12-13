@@ -6,7 +6,8 @@ and it changes only through pull requests ([ADR 15](../adr/0015-changes-land-thr
 ## The merge gate
 
 A ruleset on `master` requires a pull request, the checks `ci-gate`, `claude-review`, `SonarCloud Code Analysis` and
-`CodeQL`, one approving review and every conversation resolved, and it refuses force pushes and deletion. The approval
+`CodeQL`, one approving review and every conversation resolved, and it refuses force pushes and deletion. After #360's
+bootstrap it also requires `kimi-review` as an independent second AI gate (ADR 45). The approval
 is the Claude review's, posted by `github-actions[bot]` ([ADR 21](../adr/0021-a-claude-review-replaces-coderabbit-in.md)):
 agents open pull requests from the owner's account, and nobody can approve their own. The local `master` only ever
 fast-forwards to `origin/master`.
@@ -45,6 +46,9 @@ Docs go this way too.
      thread, then re-run the review on the same commit with the command at the end of its text
      (`gh run rerun <run id> -R pvyleta/gaggimate`, the latest run only); it reads your reply. Each run costs the
      owner's Claude usage, so re-run only for that or for a run that failed.
+   - The Kimi review is independent once enabled: answer its threads in the same way, and re-run its latest run after
+     answering a blocking finding without a push. Do not use Claude's approval or a reply from one model to settle the
+     other model's finding.
    - If a suggestion would weaken a safety path, decline it in the thread with the reason.
    - Never write `@claude` in a comment: from the owner's account it would start the Claude Action, which is disabled
      but may be enabled again.
