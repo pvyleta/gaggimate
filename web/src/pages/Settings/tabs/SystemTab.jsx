@@ -249,7 +249,7 @@ export function SystemTab() {
   // The module would refuse an update now: the buttons stay grey until the status says otherwise.
   const blockedBy = updateBlockedBy(machine.value.status);
   const greyText = {
-    current: t`No newer version to install.`,
+    current: t`You're running the latest version.`,
     unchecked: t`No update information yet. Check the module's internet connection, then press Save Channel & Refresh.`,
     process: t`Updates wait until the shot, steam, hot water or grind ends.`,
     autotune: t`Updates wait until the PID autotune ends.`,

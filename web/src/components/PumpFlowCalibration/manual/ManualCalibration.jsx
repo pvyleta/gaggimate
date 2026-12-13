@@ -59,14 +59,16 @@ function Intro({ currentCoeffs, connected, onBegin }) {
     <>
       <p className='text-base-content/70 text-sm'>
         <Trans>
-          For each pressure, set the steam valve once, then weigh the water from a {SHORT_S} s run
-          and a {LONG_S} s run.
+          Place a scale with a cup under the steam wand. Close the steam valve just enough so the
+          machine can reach the target pressure during each <em>Build</em> phase.
         </Trans>
       </p>
       <div role='alert' className='alert alert-warning text-sm'>
         <span>
           <Trans>
-            You need about 1 litre of water in the tank. Up to about 200 ml comes out in one run.
+            During the set-up run, adjust the valve so the pressure reaches 1 bar, then 9 bar. The
+            machine keeps it steady during the <em>Measure</em> phases. There is a pause between
+            runs to tare the scale.
           </Trans>
         </span>
       </div>
@@ -145,8 +147,8 @@ function RunStep({ c }) {
           </Trans>
         ) : (
           <Trans>
-            Tare the jug and put it under the steam wand. The run holds {pressure} bar for{' '}
-            {holdSeconds} s.
+            Tare the cup and put it under the steam wand. The run builds {pressure} bar, then
+            measures for {holdSeconds} s.
           </Trans>
         )}
       </p>
@@ -155,14 +157,14 @@ function RunStep({ c }) {
 
       {measured && !c.running && (
         <div className='bg-base-200 space-y-2 rounded-md p-3 text-sm'>
-          <div className='font-mono text-xs'>{t`Hold: ${holdTime} s at ${holdPressure} bar`}</div>
+          <div className='font-mono text-xs'>{t`Measure: ${holdTime} s at ${holdPressure} bar`}</div>
           <div className='flex flex-wrap items-center gap-x-6 gap-y-2'>
             <div>
               <Trans>Machine estimate</Trans>{' '}
               <span className='font-mono font-semibold'>{estimated} ml</span>
             </div>
             <label className='flex items-center gap-3'>
-              <Trans>Weight in the jug (g)</Trans>
+              <Trans>Weight in the cup (g)</Trans>
               <input
                 type='text'
                 inputMode='decimal'
@@ -243,8 +245,8 @@ function LivePanel({ pressure, holdSeconds }) {
   let state = t`Please wait...`;
   if (process?.a === 1) {
     if (holdSeconds === undefined) state = t`Turn the valve until the pressure holds`;
-    else if (holding) state = t`Holding: ${held} of ${holdSeconds} s`;
-    else state = t`Building pressure...`;
+    else if (holding) state = t`Measure: ${held} of ${holdSeconds} s`;
+    else state = t`Build...`;
   }
   return (
     <div className='bg-neutral text-neutral-content flex items-center justify-between rounded-md p-3'>

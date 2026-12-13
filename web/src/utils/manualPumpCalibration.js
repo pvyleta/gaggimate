@@ -45,7 +45,7 @@ export class CalibrationError extends Error {
 
 export const setupPhaseName = pressure => `Set ${pressure} bar`;
 export const buildPhaseName = pressure => `Build ${pressure} bar`;
-export const holdPhaseName = pressure => `Hold ${pressure} bar`;
+export const holdPhaseName = pressure => `Measure ${pressure} bar`;
 
 // One phase that holds the pressure while the owner turns the steam valve, then ends by hand. A utility profile, so the
 // module does not save it to the shot history.

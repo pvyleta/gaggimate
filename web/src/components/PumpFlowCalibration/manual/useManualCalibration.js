@@ -36,15 +36,15 @@ function errorText(err) {
   const pressure = p.pressure;
   switch (err.code) {
     case 'no-hold':
-      return t`The shot log has no hold at ${pressure} bar. Did the run end before the pressure was reached?`;
+      return t`The shot log has no Measure phase at ${pressure} bar. Did the run end before the pressure was reached?`;
     case 'hold-short': {
       const holdTime = p.holdTime.toFixed(1);
       const holdSeconds = p.holdSeconds;
-      return t`The hold lasted ${holdTime} s of ${holdSeconds} s. Was the run stopped early?`;
+      return t`The Measure phase lasted ${holdTime} s of ${holdSeconds} s. Was the run stopped early?`;
     }
     case 'pressure-off': {
       const holdPressure = p.holdPressure.toFixed(2);
-      return t`The hold averaged ${holdPressure} bar instead of ${pressure} bar. Repeat the set-up and turn the steam valve until the gauge holds ${pressure} bar.`;
+      return t`The Measure phase averaged ${holdPressure} bar instead of ${pressure} bar. Repeat the set-up and turn the steam valve until the gauge holds ${pressure} bar.`;
     }
     case 'no-flow':
       return t`The shot log shows no pump flow.`;
@@ -185,7 +185,7 @@ export function useManualCalibration({ currentCoeffs, onApplied }) {
       } else if (leftToOther) {
         // That process may have pumped water into the jug: the weight would not be this run's.
         pushLog(
-          t`Run not recorded: water from the other process may be in the jug. Repeat the run when that process has ended.`,
+          t`Run not recorded: water from the other process may be in the cup. Repeat the run when that process has ended.`,
           'warn',
         );
       } else if (stopped) {
