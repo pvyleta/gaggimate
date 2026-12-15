@@ -105,6 +105,9 @@ jobs:
       - run: python -m unittest discover -s fork/scripts/ci -p "test_claude_review.py"
       # The split of the BlackPill sim's Robot files between its CI shards: no file may fall out of every shard (T-98).
       - run: python -m unittest discover -s fork/scripts/ci -p "test_shard_robot.py"
+      # The wide display's UI must declare the same screens, variables and actions as upstream's (ADR 47).
+      - run: python -m unittest discover -s fork/scripts/ci -p "test_check_wide_ui.py"
+      - run: python fork/scripts/ci/check_wide_ui.py
       # The check that decides whether an install needs the owner's yes (AGENTS.md hard rule 5).
       - run: python -m unittest discover -s fork/scripts/dev -p "test_install_needs_owner.py"
       # The slot header layout: the bootloader's C++ header is the one source, and the Python writer of slot.bin and the
@@ -252,6 +255,13 @@ jobs:
       - name: Build the simulator
         run: python3 -m platformio run -e display-sim
       - name: Run the tests against it
+        run: python3 fork/scripts/sim_tests/run_suite.py -v
+      # The same tests against the wide display's simulator (ADR 47): the firmware is the same, the UI is the wide layout.
+      - name: Build the wide display's simulator
+        run: python3 -m platformio run -e display-sim-wide
+      - name: Run the tests against it
+        env:
+          GM_SIM_ENV: display-sim-wide
         run: python3 fork/scripts/sim_tests/run_suite.py -v
 
   # The BlackPill sim (SQ-07, T-87): the real bootloader and slot A image in Renode 1.17.1, and the Robot tests in

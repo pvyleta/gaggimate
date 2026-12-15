@@ -64,7 +64,7 @@ describes upstream's part and is accurate.
 8. **Format C/C++ with clang-format 20.1.8 before every commit, never by hand.** Format a file the fork added whole,
    wherever it is (`fork/scripts/ci/fork_files.sh` lists them), and only the lines you changed in upstream's files.
    Leave alone files you are not otherwise changing, and `src/display/ui/` and `src/display/drivers/` (generated and
-   vendor code).
+   vendor code). The wide display's generated `fork/ui-wide/eez/` is formatted by `fork/scripts/dev/build_wide_ui.sh`.
 9. **Comments stand on their own.** A comment explains why in its own words. It may name the fork's IDs as pointers
    (`L-`, `R-` and `D-` resolve through [id-map.md](fork/docs/id-map.md), `T-`, `SQ-` and `Q-` through ISSUES.md), and
    the helpful ones stay ([ADR 18](fork/docs/adr/0018-helpful-ids-stay-in-code-comments.md)). An ID must exist in the

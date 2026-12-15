@@ -10,6 +10,8 @@
 #
 #   fork/scripts/sim.sh setup                 one-time: Ubuntu packages and PlatformIO (safe to run again)
 #   fork/scripts/sim.sh build                 build display-sim; rebuilds the web UI bundle first if web/ is newer
+#   fork/scripts/sim.sh --wide COMMAND ...    build, run, shot or test the wide display's simulator (display-sim-wide,
+#                                        536x240, ADR 47) in place of the round one
 #   fork/scripts/sim.sh run [--headless] [--ap] [--sd] [--ota-offer] [--wait SECONDS]
 #                                        build, wait for its turn, then run until stopped; web UI on
 #                                        http://127.0.0.1:8080/
@@ -67,7 +69,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)" # physical, as /proc reports a process's directory
-SIM_PATTERN='^/[^ ]*/gm-sim/[^ ]*/build/display-sim/program'
+SIM_PATTERN='^/[^ ]*/gm-sim/[^ ]*/build/display-sim[^/ ]*/program'
 PORT=8080
 # 127.0.0.1, not localhost: Windows resolves localhost to ::1 first, and WSL2's NAT mode forwards only IPv4, so every
 # request from Windows to localhost waits for the IPv6 attempt to fail (0.2 s with curl, 2 s with Python; L-188).
@@ -115,7 +117,8 @@ CHECKOUT_ID="$(basename "$ROOT")-$(printf %s "$ROOT" | md5sum | cut -c1-6)"
 WORKSPACE="$HOME/.cache/gm-sim/$CHECKOUT_ID"
 VENV="$HOME/.venvs/pio"
 PIO="$VENV/bin/pio"
-PROG="$WORKSPACE/build/display-sim/program"
+SIM_ENV="display-sim" # display-sim-wide with --wide
+PROG="$WORKSPACE/build/$SIM_ENV/program"
 GIT_BASH="/mnt/c/Program Files/Git/bin/bash.exe"
 GIT_EXE="/mnt/c/Program Files/Git/cmd/git.exe"
 PACKAGES=(build-essential libsdl2-dev python3-venv python3-pil rsync)
@@ -389,7 +392,7 @@ build_locked() {
     # in the firmware reads BUILD_TIMESTAMP. HEAD's commit time would be nicer, but git cannot read this worktree here.
     local epoch="${SOURCE_DATE_EPOCH:-0}"
     if [[ "$SRC" == "$ROOT" ]]; then
-        (cd "$ROOT" && SOURCE_DATE_EPOCH="$epoch" PLATFORMIO_WORKSPACE_DIR="$WORKSPACE" "$PIO" run -e display-sim)
+        (cd "$ROOT" && SOURCE_DATE_EPOCH="$epoch" PLATFORMIO_WORKSPACE_DIR="$WORKSPACE" "$PIO" run -e "$SIM_ENV")
         return
     fi
     # Compiler messages name the copy's files. Name the checkout's instead, so that a fix goes where it is kept.
@@ -397,7 +400,7 @@ build_locked() {
     from="$(printf '%s/' "$SRC" | sed 's/[][\.*^$|]/\\&/g')"
     to="$(printf '%s/' "$ROOT" | sed 's/[\&|]/\\&/g')"
     (cd "$SRC" && SOURCE_DATE_EPOCH="$epoch" PYTHONUNBUFFERED=1 PLATFORMIO_WORKSPACE_DIR="$WORKSPACE" \
-        "$PIO" run -e display-sim) 2>&1 | sed -u "s|$from|$to|g"
+        "$PIO" run -e "$SIM_ENV") 2>&1 | sed -u "s|$from|$to|g"
 }
 
 do_run() {
@@ -546,6 +549,7 @@ do_test() {
     [[ -x "$PIO" ]] || die "not set up yet: fork/scripts/sim.sh setup"
     ensure_test_packages
     if [[ -n "$upstream" ]]; then
+        [[ "$SIM_ENV" == display-sim ]] || die "--upstream has no wide display"
         mkdir -p "$WORKSPACE"
         exec 8>>"$WORKSPACE/build.lock" # the same lock as do_build: both copy this checkout and may build its web UI
         flock 8
@@ -561,7 +565,7 @@ do_test() {
     # finds it in the workspace and runs it in a new folder under TMPDIR: inside this checkout's workspace, so that
     # status and stop know it as this checkout's.
     mkdir -p "$TEST_TMP"
-    exec env PLATFORMIO_WORKSPACE_DIR="$workspace" TMPDIR="$TEST_TMP" \
+    exec env PLATFORMIO_WORKSPACE_DIR="$workspace" TMPDIR="$TEST_TMP" GM_SIM_ENV="$SIM_ENV" \
         "$VENV/bin/python" "$ROOT/fork/scripts/sim_tests/run_suite.py" --target "$target" "${extra[@]}"
 }
 
@@ -891,6 +895,11 @@ do_stm32() {
 
 usage() { awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "${BASH_SOURCE[0]}"; }
 
+if [[ "${1:-}" == --wide ]]; then
+    SIM_ENV="display-sim-wide"
+    PROG="$WORKSPACE/build/$SIM_ENV/program"
+    shift
+fi
 cmd="${1:-}"
 [[ $# -gt 0 ]] && shift
 case "$cmd" in
