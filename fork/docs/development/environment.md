@@ -426,7 +426,7 @@ with `python -m unittest discover -s <folder> -p "test_*.py"`.
 | SonarQube Cloud | Organization `pvyleta`, project `pvyleta_gaggimate`, public, free plan; the analysis runs in CI (job `sonar`). It reports the check `SonarCloud Code Analysis`. No coverage is measured, so coverage is left out of the quality gate. Findings that do not fit the fork's code are excluded in the properties file, each with its reason (below). | `sonar-project.properties` | `SONAR_TOKEN` |
 | CodeQL | Default setup (Settings > Code security), not a workflow file: actions, c-cpp, csharp, javascript-typescript and python. Only the aggregate check `CodeQL` is required, not the `Analyze (...)` jobs. | none | none |
 | Claude GitHub Action | `claude.yml`, with the Claude GitHub App on the repository. Disabled in the settings since 2026-12-12 (unused); enabled, it runs only when the owner writes `@claude` in a comment or review, never by itself, and not on a pull request from another repository: it reads the pull request first and ends without running the action ([ADR 41](../adr/0041-the-review-reads-its-rules-from-the-base.md), 2026-12-12). | `.github/workflows/claude.yml` | `CLAUDE_CODE_OAUTH_TOKEN` |
-| CodeRabbit | Off since 2026-12-09 ([ADR 21](../adr/0021-a-claude-review-replaces-coderabbit-in.md)). `.coderabbit.yaml` turns off its reviews, its status check and its status comment; the file can go once the owner has uninstalled the app (whether that has happened is not recorded). `.claude/settings.json` still denies `coderabbit` and `cr` with `--use-credits` (5); the CodeRabbit CLI is still installed on the owner's PC, unused. | `.coderabbit.yaml` (off) | none |
+| CodeRabbit | GitHub App on the free open-source plan; reviews every non-draft pull request as an advisor, outside the merge gate: no status check, never requests changes ([ADR 48](../adr/0048-coderabbit-reviews-again-as-an-advisor.md), 2026-12-15). Off 2026-12-09 to 2026-12-15 ([ADR 21](../adr/0021-a-claude-review-replaces-coderabbit-in.md)). `.claude/settings.json` still denies `coderabbit` and `cr` with `--use-credits` (5). | `.coderabbit.yaml` | none |
 
 How the Claude review behaves:
 
@@ -458,8 +458,8 @@ How the Claude review behaves:
   under `.claude-pr/`; the flag is there because the base's settings have a hook that runs a script from the checkout
   ([ADR 41](../adr/0041-the-review-reads-its-rules-from-the-base.md)).
 - Only the owner's replies in review threads reach Claude, besides the review's own earlier findings.
-- A CodeRabbit "changes requested" still standing on an open pull request blocks it, and CodeRabbit no longer reviews
-  again. Dismissing one is the owner's call:
+- A CodeRabbit "changes requested" left from before 2026-12-10 still blocks its pull request; since ADR 48 CodeRabbit
+  never requests changes. Dismissing one is the owner's call:
   `gh api -X PUT repos/pvyleta/gaggimate/pulls/<n>/reviews/<id>/dismissals -f message=... -f event=DISMISS`.
 
 How SonarQube Cloud's findings are handled:
