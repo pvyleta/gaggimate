@@ -16,5 +16,25 @@ The project must keep upstream's screens, variables and actions, with the same n
 may differ. CI checks this (`fork/scripts/ci/check_wide_ui.py`). When an upstream merge changes upstream's project, make
 the same change in this one. Widgets that `DefaultUI.cpp` names must exist here too, or the wide build fails.
 
+## Layout
+
+Screen coordinates, 536 × 240, origin top left. Keep new widgets to these places.
+
+| What | Where |
+|---|---|
+| Temperature bar, its reading and icon | left column, x 0–52 |
+| Pressure bar, its reading and icon | right column, x 484–536 |
+| Screen content | the middle, x 52–484, in a container that is not clickable (it must not cover the dials' icons) |
+| Screen title | top left of the middle, (62, 8) |
+| Action button (start, pause, done, select profile) | centre (430, 104), inside an 84 px ring |
+| Menu or standby icon | centre (268, 222) |
+| Profile picker | previous and next at the outer edges, the profile's card left (60–236), name top right |
+
+The bars are `lv_bar` objects with the round display's gauge names (`tempGauge`, `pressureGauge`), so `DefaultUI`, which
+animates only `lv_meter` objects, leaves them to the project's bindings.
+
 Try it in the simulator: `bash fork/scripts/sim.sh --wide run --headless`, or `--wide shot FILE`
-([testing.md](../docs/development/testing.md) section 3).
+([testing.md](../docs/development/testing.md) section 3). The simulator also takes taps and pictures over HTTP:
+`POST /sim/tap?x=430&y=104` (add `&tox=&toy=` for a swipe) and `POST /sim/screenshot?path=FILE.bmp`.
+
+`screenshots/` holds a picture of each screen from the simulator, for review.

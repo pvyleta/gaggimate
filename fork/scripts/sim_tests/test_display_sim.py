@@ -26,8 +26,10 @@ import re
 import socket
 import struct
 import sys
+import tempfile
 import time
 import unittest
+import urllib.request
 import uuid
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bench"))
@@ -924,6 +926,41 @@ class ScaledTempOffsetTests(SimTestCase):
                       "the shown temperature settles on the brew target")
         finally:
             self.m.http("POST", "/api/settings", form={"temperatureOffset": before})
+
+
+WIDE = os.environ.get("GM_SIM_ENV") == "display-sim-wide"
+
+
+@fork_only
+@unittest.skipUnless(WIDE, "the wide display's layout (GM_SIM_ENV=display-sim-wide)")
+class WideLayoutTests(SimTestCase):
+    """#372: the wide display's screens answer taps where fork/ui-wide/README.md places their buttons."""
+
+    def post(self, path):
+        req = urllib.request.Request(f"http://{HOST}{path}", method="POST", data=b"")
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            self.assertEqual(resp.status, 200)
+
+    def tap(self, x, y):
+        self.post(f"/sim/tap?x={x}&y={y}")
+        time.sleep(1.0)
+
+    def test_the_screen_is_536_by_240(self):
+        path = os.path.join(tempfile.mkdtemp(), "wide.bmp")
+        self.post(f"/sim/screenshot?path={path}")
+        with open(path, "rb") as bmp:
+            header = bmp.read(26)
+        self.assertEqual(struct.unpack("<ii", header[18:26]), (536, 240))
+
+    def test_menu_then_water_then_the_action_button(self):
+        self.tap(506, 200)  # past the welcome screen of a first start; on any other screen nothing is there
+        gm.set_mode(self.m, "brew")
+        time.sleep(1.0)
+        self.tap(268, 222)  # the menu icon, bottom centre; the screen's middle container must not cover it
+        self.tap(268, 112)  # water, third of the menu's four
+        self.wait(["mode==water"], 5, "water from the menu")
+        self.tap(430, 104)  # the action button, the same spot on every screen
+        self.wait(["process.active==true"], 5, "the water button")
 
 
 if __name__ == "__main__":

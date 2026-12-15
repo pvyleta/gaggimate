@@ -38,6 +38,10 @@ static lv_color_t *s_buf = nullptr;
 static int s_mouseX = 0;
 static int s_mouseY = 0;
 static bool s_mousePressed = false;
+// A touch from POST /sim/tap: pressed from s_tapStart for s_tapLength ms, moving from (x0, y0) to (x1, y1).
+static unsigned long s_tapStart = 0;
+static unsigned long s_tapLength = 0;
+static int s_tapX0 = 0, s_tapY0 = 0, s_tapX1 = 0, s_tapY1 = 0;
 static bool s_quit = false;
 
 static void disp_flush(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t *color_p) {
@@ -48,6 +52,13 @@ static void disp_flush(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t *co
 
 static void mouse_read(lv_indev_drv_t *drv, lv_indev_data_t *data) {
     (void)drv;
+    const unsigned long sinceTap = millis() - s_tapStart;
+    if (sinceTap < s_tapLength) {
+        data->point.x = s_tapX0 + (s_tapX1 - s_tapX0) * (long)sinceTap / (long)s_tapLength;
+        data->point.y = s_tapY0 + (s_tapY1 - s_tapY0) * (long)sinceTap / (long)s_tapLength;
+        data->state = LV_INDEV_STATE_PR;
+        return;
+    }
     data->point.x = s_mouseX;
     data->point.y = s_mouseY;
     data->state = s_mousePressed ? LV_INDEV_STATE_PR : LV_INDEV_STATE_REL;
@@ -166,6 +177,18 @@ void SdlDriver::pumpAndRender() {
 bool SdlDriver::installSDCard() { return SD_MMC.begin("/sdcard", true, false); }
 
 bool SdlDriver::shouldQuit() const { return s_quit; }
+
+void SdlDriver::tap(int x, int y, int toX, int toY) {
+    // 100 ms is long enough for LVGL to read the press, short of a long press; a swipe moves for 300 ms.
+    s_tapX0 = x;
+    s_tapY0 = y;
+    s_tapX1 = toX;
+    s_tapY1 = toY;
+    s_tapLength = (x == toX && y == toY) ? 100 : 300;
+    s_tapStart = millis();
+    s_mouseX = toX;
+    s_mouseY = toY;
+}
 
 void SdlDriver::screenshot(const char *path) {
     SDL_SetRenderDrawColor(s_renderer, BEZEL_R, BEZEL_G, BEZEL_B, 0xFF);

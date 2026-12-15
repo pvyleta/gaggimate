@@ -23,6 +23,8 @@ class SdlDriver : public Driver {
     void pumpAndRender(); // poll SDL events + present the LVGL framebuffer
     bool shouldQuit() const;
     void screenshot(const char *path); // writes a BMP of the current frame
+    // Fork: a touch for runs without a window (POST /sim/tap): pressed at (x, y), moved to (toX, toY), released.
+    void tap(int x, int y, int toX, int toY);
 
   private:
     static SdlDriver *instance;

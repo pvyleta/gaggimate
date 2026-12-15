@@ -82,6 +82,29 @@ int main(int argc, char **argv) {
         controller.getClientController()->simulateAutotuneResult(req->arg("step").toInt() != 0);
         req->send(200, "text/plain", "ok\n");
     });
+    // Fork: drive the screen without a window, to try a layout and take pictures of it (the wide display, #372).
+    //   POST /sim/tap?x=100&y=50               a touch at that point of the screen
+    //   POST /sim/tap?x=100&y=50&tox=300&toy=50  a swipe from there to (tox, toy)
+    //   POST /sim/screenshot?path=shot.bmp     save the screen as a BMP, relative to the simulator's folder
+    gm_web_sim_route("/sim/tap", [](AsyncWebServerRequest *req) {
+        if (req->method() != HTTP_POST || !req->hasArg("x") || !req->hasArg("y")) {
+            req->send(400, "text/plain", "POST /sim/tap?x=N&y=N[&tox=N&toy=N]\n");
+            return;
+        }
+        const int x = req->arg("x").toInt();
+        const int y = req->arg("y").toInt();
+        SdlDriver::getInstance()->tap(x, y, req->hasArg("tox") ? req->arg("tox").toInt() : x,
+                                      req->hasArg("toy") ? req->arg("toy").toInt() : y);
+        req->send(200, "text/plain", "ok\n");
+    });
+    gm_web_sim_route("/sim/screenshot", [](AsyncWebServerRequest *req) {
+        if (req->method() != HTTP_POST || !req->hasArg("path")) {
+            req->send(400, "text/plain", "POST /sim/screenshot?path=FILE.bmp\n");
+            return;
+        }
+        SdlDriver::getInstance()->screenshot(req->arg("path").c_str());
+        req->send(200, "text/plain", "ok\n");
+    });
     gm_web_sim_route("/sim/controller/heater", [](AsyncWebServerRequest *req) {
         req->send(200, "text/plain", controller.getClientController()->lastBoilerStepResponse() + "\n");
     });
