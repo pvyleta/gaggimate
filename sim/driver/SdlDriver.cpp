@@ -12,9 +12,17 @@ float g_simScaleTarget = -1.0f;
 float g_simScaleOffset = 0.0f;
 static constexpr float SIM_CUP_WEIGHT = 62.4f; // g, empty dosing cup
 
+#ifdef GM_WIDE_UI
+// Fork: the wide display's panel, a 536x240 rectangle (ADR 47).
+static constexpr int DISP_W = 536;
+static constexpr int DISP_H = 240;
+static constexpr bool ROUND_PANEL = false;
+#else
 // The LilyGo T-RGB panel the default UI targets is 480x480.
 static constexpr int DISP_W = 480;
 static constexpr int DISP_H = 480;
+static constexpr bool ROUND_PANEL = true;
+#endif
 
 static SDL_Window *s_window = nullptr;
 static SDL_Renderer *s_renderer = nullptr;
@@ -67,7 +75,7 @@ void SdlDriver::init() {
         for (int y = 0; y < DISP_H; y++) {
             for (int x = 0; x < DISP_W; x++) {
                 const double dx = x + 0.5 - cx, dy = y + 0.5 - cy;
-                px[y * DISP_W + x] = (dx * dx + dy * dy <= r * r) ? 0x00000000u : bezel;
+                px[y * DISP_W + x] = (!ROUND_PANEL || dx * dx + dy * dy <= r * r) ? 0x00000000u : bezel;
             }
         }
         SDL_UpdateTexture(s_mask, nullptr, px.data(), DISP_W * (int)sizeof(uint32_t));

@@ -2,9 +2,9 @@
 
     python3 fork/scripts/sim_tests/run_suite.py [--target upstream] [-k PATTERN] [-v] [-f]
 
-The simulator is the one PlatformIO built for display-sim: <workspace>/build/display-sim/program, where the workspace
-is $PLATFORMIO_WORKSPACE_DIR or else this checkout's .pio, as for `pio run -e display-sim`. fork/scripts/sim.sh test sets it
-in WSL, after the build and once it holds the simulator's port; CI runs this straight after its own build.
+The simulator is the one PlatformIO built for display-sim, or for the env in $GM_SIM_ENV (display-sim-wide: the wide
+display): <workspace>/build/<env>/program, where the workspace is $PLATFORMIO_WORKSPACE_DIR or else this checkout's
+.pio, as for `pio run -e display-sim`. fork/scripts/sim.sh test sets it in WSL, after the build and once it holds the simulator's port; CI runs this straight after its own build.
 
 The simulator runs in a new temporary folder (under $TMPDIR), so it starts on an empty sim_data/: the Default profile
 and no shots. That folder holds the simulator's output in sim.log. It is deleted when every test passes, and kept, with
@@ -37,7 +37,9 @@ UPDATE_AT_START_DONE = "controller update: slot B runs sim-new, confirmed"
 
 def simulator_program():
     workspace = os.environ.get("PLATFORMIO_WORKSPACE_DIR") or os.path.join(ROOT, ".pio")
-    return os.path.join(os.path.abspath(workspace), "build", "display-sim", "program")
+    # GM_SIM_ENV picks another simulator env, such as display-sim-wide (the wide display, ADR 47).
+    env = os.environ.get("GM_SIM_ENV") or "display-sim"
+    return os.path.join(os.path.abspath(workspace), "build", env, "program")
 
 
 def port_answers(timeout=1.0):
@@ -137,7 +139,7 @@ def main():
 
     program = simulator_program()
     if not (os.path.isfile(program) and os.access(program, os.X_OK)):
-        sys.exit(f"run_suite.py: no simulator at {program}; build it first (pio run -e display-sim)")
+        sys.exit(f"run_suite.py: no simulator at {program}; build it first (pio run -e {os.environ.get('GM_SIM_ENV') or 'display-sim'})")
     if port_answers():
         sys.exit(f"run_suite.py: something already answers on port {PORT}; stop that simulator first")
 

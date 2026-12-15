@@ -111,6 +111,10 @@ bash fork/scripts/sim.sh stop
 - The simulator's state (settings, profiles, shot history) is in the checkout's `sim_data/`, which git ignores. The
   firmware is compiled from a copy of the checkout inside WSL that every build overwrites: edit the checkout, never the
   copy.
+- `--wide` before the command (`sim.sh --wide shot FILE`) does the same with the wide display's simulator,
+  `display-sim-wide`: the same firmware with the 536 × 240 layout from `fork/ui-wide/`
+  ([ADR 47](../adr/0047-a-wide-touch-display-replaces-the-module.md)). `--wide test` runs the same tests against it, as
+  CI's `sim` job does.
 
 `bash fork/scripts/sim.sh run --headless --ota-offer` sets `GAGGIMATE_SIM_OTA_OFFER=1`:
 the simulator's stand-in for `GitHubOTA` then finds an update for both boards and reports the phases of `update()`. It
