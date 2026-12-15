@@ -38,7 +38,9 @@ describes upstream's part and is accurate.
    flags without the owner. Never run or suggest a test on mains without the set-up in
    [mains-test-rules.md](fork/docs/safety/mains-test-rules.md). Flashing over a cable and bring-up happen with the
    machine unplugged at the wall; updating the module over Wi-Fi is the exception.
-2. **No hardware or cable changes.** If a step would need one, record it as a blocker in the issue and do not do it.
+2. **No hardware or cable changes.** If a step would need one, record it as a blocker in the issue and do not do it. The
+   one exception is the wide display taking the module's place on J1, which the owner decided and does by hand
+   ([ADR 47](fork/docs/adr/0047-a-wide-touch-display-replaces-the-module.md)).
 3. **Keep the firmware diff isolated.** Put changes behind build flags or under `fork/` (ADR 35 names the exceptions), so that the stock envs
    (`controller`, `display`, `display-headless-8m`) build as they did and upstream merges stay cheap. The stock
    `controller` binary stays identical to the pull request's base (CI compares them); if it has to change, label the
