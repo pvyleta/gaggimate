@@ -1,6 +1,6 @@
 # 11. Goal: a drop-in software swap on unchanged hardware
 
-- **Status:** Accepted
+- **Status:** Accepted; amended by [ADR 47](0047-a-wide-touch-display-replaces-the-module.md)
 - **Date:** 2026-12-06
 - **Decided by:** Owner (decided), Assistant (did the cleanup)
 - **Was:** D-11 in the ledger
