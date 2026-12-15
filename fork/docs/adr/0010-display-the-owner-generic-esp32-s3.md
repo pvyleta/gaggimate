@@ -1,6 +1,6 @@
 # 10. Display: the owner's generic ESP32-S3 N16R8 module
 
-- **Status:** Accepted
+- **Status:** Accepted; amended by [ADR 47](0047-a-wide-touch-display-replaces-the-module.md)
 - **Date:** 2026-12-05
 - **Decided by:** Owner (asked), Assistant (did)
 - **Was:** D-10 in the ledger

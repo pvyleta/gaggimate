@@ -51,8 +51,8 @@ what they decided, and `git show ba6627a^:LEDGER.md` has their rows. Numbers fro
 | [6](0006-fork-jniebuhr-gaggimate-on-github.md) | Fork jniebuhr/gaggimate on GitHub | Accepted; amended by ADR 28 | 2026-12-05 | D-06 |
 | [7](0007-patch-adsadc-for-the-ads1015-behind.md) | Patch ADSAdc for the ADS1015 behind a build flag | Accepted | 2026-12-05 | D-07 |
 | [8](0008-skip-board-detection-in-the-gaggiuino.md) | Skip board detection in the Gaggiuino V3 build | Accepted; amended by ADR 30 | 2026-12-05 | D-08 |
-| [10](0010-display-the-owner-generic-esp32-s3.md) | Display: the owner's generic ESP32-S3 N16R8 module | Accepted | 2026-12-05 | D-10 |
-| [11](0011-goal-a-drop-in-software-swap.md) | Goal: a drop-in software swap on unchanged hardware | Accepted | 2026-12-06 | D-11 |
+| [10](0010-display-the-owner-generic-esp32-s3.md) | Display: the owner's generic ESP32-S3 N16R8 module | Accepted; amended by ADR 47 | 2026-12-05 | D-10 |
+| [11](0011-goal-a-drop-in-software-swap.md) | Goal: a drop-in software swap on unchanged hardware | Accepted; amended by ADR 47 | 2026-12-06 | D-11 |
 | [12](0012-weight-targets-without-a-scale-upstream.md) | Weight targets without a scale: upstream's virtual scale | Accepted | 2026-12-06 | D-12 |
 | [13](0013-the-work-lives-on-the-fork.md) | The work lives on the fork's master | Accepted; amended by ADR 15 | 2026-12-07 | D-13 |
 | [14](0014-no-tags-and-no-releases-builds.md) | No tags and no releases; builds named by their commit | Superseded by ADR 17 | 2026-12-07 | D-14 |
@@ -88,3 +88,4 @@ what they decided, and `git show ba6627a^:LEDGER.md` has their rows. Numbers fro
 | [44](0044-machine-profiles-bring-a-heater-rise-window.md) | Machine profiles bring a heater-rise window until the autotune measures the boiler | Accepted; amends ADR 43 | 2026-12-13 | |
 | [45](0045-kimi-is-an-independent-second-review-gate.md) | Kimi is an independent second review gate | Superseded by ADR 46 | 2026-12-13 | |
 | [46](0046-the-kimi-review-is-removed.md) | The Kimi review is removed | Accepted; supersedes ADR 45 | 2026-12-13 | |
+| [47](0047-a-wide-touch-display-replaces-the-module.md) | A wide touch display replaces the module, laid out in a second EEZ project | Accepted; amends ADRs 10 and 11 | 2026-12-15 | |
