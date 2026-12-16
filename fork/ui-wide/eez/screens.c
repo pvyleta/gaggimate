@@ -2180,8 +2180,8 @@ void create_screen_brew_screen() {
                 {
                     lv_obj_t *obj = lv_obj_create(parent_obj);
                     objects.obj14 = obj;
-                    lv_obj_set_pos(obj, 132, -8);
-                    lv_obj_set_size(obj, 144, 100);
+                    lv_obj_set_pos(obj, 162, 16);
+                    lv_obj_set_size(obj, 108, 150);
                     lv_obj_set_style_pad_left(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
                     lv_obj_set_style_pad_top(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
                     lv_obj_set_style_pad_right(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -2197,7 +2197,7 @@ void create_screen_brew_screen() {
                             // saveButton
                             lv_obj_t *obj = lv_imgbtn_create(parent_obj);
                             objects.save_button = obj;
-                            lv_obj_set_pos(obj, -46, -24);
+                            lv_obj_set_pos(obj, -22, 50);
                             lv_obj_set_size(obj, 30, 30);
                             lv_imgbtn_set_src(obj, LV_IMGBTN_STATE_RELEASED, NULL, &img_disk_30x30, NULL);
                             lv_obj_add_event_cb(obj, event_handler_cb_brew_screen_save_button, LV_EVENT_ALL, flowState);
@@ -2211,7 +2211,7 @@ void create_screen_brew_screen() {
                         {
                             lv_obj_t *obj = lv_obj_create(parent_obj);
                             objects.obj11 = obj;
-                            lv_obj_set_pos(obj, 30, 0);
+                            lv_obj_set_pos(obj, 0, -24);
                             lv_obj_set_size(obj, 84, 84);
                             lv_obj_set_style_pad_left(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
                             lv_obj_set_style_pad_top(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -2232,7 +2232,7 @@ void create_screen_brew_screen() {
                             // acceptButton
                             lv_obj_t *obj = lv_imgbtn_create(parent_obj);
                             objects.accept_button = obj;
-                            lv_obj_set_pos(obj, 30, 0);
+                            lv_obj_set_pos(obj, 0, -24);
                             lv_obj_set_size(obj, 40, 40);
                             lv_imgbtn_set_src(obj, LV_IMGBTN_STATE_RELEASED, NULL, &img_check_40x40, NULL);
                             lv_obj_add_event_cb(obj, event_handler_cb_brew_screen_accept_button, LV_EVENT_ALL, flowState);
@@ -2245,7 +2245,7 @@ void create_screen_brew_screen() {
                             // saveAsNewButton
                             lv_obj_t *obj = lv_imgbtn_create(parent_obj);
                             objects.save_as_new_button = obj;
-                            lv_obj_set_pos(obj, -46, 24);
+                            lv_obj_set_pos(obj, 22, 50);
                             lv_obj_set_size(obj, 30, 30);
                             lv_imgbtn_set_src(obj, LV_IMGBTN_STATE_RELEASED, NULL, &img_floppy_disks_30x30, NULL);
                             lv_obj_add_event_cb(obj, event_handler_cb_brew_screen_save_as_new_button, LV_EVENT_ALL, flowState);
