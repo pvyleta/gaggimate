@@ -10,6 +10,7 @@
     "images/ui_image_angle_left_40x40.c",
     "images/ui_image_angle_right_40x40.c",
     "images/ui_image_angle_up_40x40.c",
+    "images/ui_image_bar_stripes_16x168.c",
     "images/ui_image_battery_exclamation_20x20.c",
     "images/ui_image_bluetooth_alt_20x20.c",
     "images/ui_image_broom.c",

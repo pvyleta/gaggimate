@@ -36,6 +36,13 @@ find_eez() {
     exit 1
 }
 
+# Checked first, so that a missing clang-format does not leave eez/ regenerated but unformatted.
+CLANG_FORMAT="${CLANG_FORMAT:-clang-format}"
+if ! "$CLANG_FORMAT" --version | grep -q "version 20\.1\.8"; then
+    echo "build_wide_ui.sh: needs clang-format 20.1.8 (AGENTS.md)" >&2
+    exit 1
+fi
+
 EEZ="$(find_eez)"
 args=("--build-project" "$PROJECT")
 if [[ "$(uname -s)" == Linux ]]; then
@@ -59,10 +66,5 @@ fi
 mkdir -p "$OUT/fonts"
 cp "$UPSTREAM_FONTS"/*.c "$OUT/fonts/"
 
-CLANG_FORMAT="${CLANG_FORMAT:-clang-format}"
-if ! "$CLANG_FORMAT" --version | grep -q "version 20\.1\.8"; then
-    echo "build_wide_ui.sh: needs clang-format 20.1.8 (AGENTS.md)" >&2
-    exit 1
-fi
 find "$OUT" \( -name '*.c' -o -name '*.h' -o -name '*.cpp' \) -print0 | xargs -0 "$CLANG_FORMAT" -i
 echo "build_wide_ui.sh: generated $OUT"

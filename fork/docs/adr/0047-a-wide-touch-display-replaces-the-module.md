@@ -11,15 +11,16 @@
 the machine front, and prefers a wide bar to upstream's round 480 × 480 panel. Options checked on vendor pages
 (2026-12-12 and 2026-12-15): a 4.58" 320 × 960 RGB bar (Adafruit Qualia), Waveshare's 3.49" 640 × 172 bar, a 3.12"
 256 × 64 monochrome OLED without touch, and LilyGo's T-Display-S3 AMOLED 1.91". The owner chose the last, in its touch
-version (H681): an ESP32-S3 board with a 536 × 240 RM67162 AMOLED and capacitive touch.
+version (H681): an ESP32-S3 board with a 536 × 240 RM67162 AMOLED and capacitive touch (UNVERIFIED: vendor pages,
+2026-12-15).
 
 The board has its own ESP32-S3, so it can take the module's place on J1 rather than hang off it. The module's J1 wires
 are loose on its pins ([module.md](../hardware/module.md) section 3.1), so the swap moves four wires.
 
 Upstream's UI is an EEZ Studio project (`eez-ui/gaggimate.eez-project`) laid out for 480 × 480, whose generated code
 `DefaultUI.cpp` drives through the widgets' names. At 536 × 240 every screen needs a new layout: the bar is about 20 mm
-tall, as much as 180 px of the round screen, so what the round screen stacks in rows goes into columns. Two ways to build
-it were weighed:
+tall, as much as 180 px of the round screen (DERIVED from the vendors' sizes), so what the round screen stacks in rows
+goes into columns. Two ways to build it were weighed:
 
 - **A second EEZ Studio project**, laid out at 536 × 240, with the same widget names, variables and actions as
   upstream's. EEZ Studio is upstream's tool, the owner can move things in it visually, and since version 0.13

@@ -7,7 +7,8 @@ specific to Claude Code. Human contributors: see [CONTRIBUTING.md](CONTRIBUTING.
 
 A public fork of [jniebuhr/gaggimate](https://github.com/jniebuhr/gaggimate) that runs GaggiMate on the owner's
 Gaggiuino hardware as a drop-in software swap, with no cable or hardware changes
-([ADR 11](fork/docs/adr/0011-goal-a-drop-in-software-swap.md)). The controller runs on the Gaggiuino PCB v3's STM32F411
+([ADR 11](fork/docs/adr/0011-goal-a-drop-in-software-swap.md)); [ADR 47](fork/docs/adr/0047-a-wide-touch-display-replaces-the-module.md)
+plans one exception, a wide touch display on J1. The controller runs on the Gaggiuino PCB v3's STM32F411
 BlackPill (env `controller-stm32-blackpill`), and the display firmware on a generic ESP32-S3 N16R8 headless module on the
 J1 UART (env `display-headless-n16r8`). The owner uses the machine daily, on mains.
 

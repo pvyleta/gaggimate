@@ -100,6 +100,12 @@ if ! in_wsl && [[ "$(uname -s)" != Linux ]]; then
         printf '/mnt/%s%s' "$(printf %s "${p:0:1}" | tr '[:upper:]' '[:lower:]')" "${p:2}"
     }
     wsl_script="$(to_wsl "$ROOT")/fork/scripts/sim.sh"
+    # --wide goes on to WSL as it came, taken off here only so that shot below finds its FILE.
+    wide=()
+    if [[ "${1:-}" == --wide ]]; then
+        wide=(--wide)
+        shift
+    fi
     # shot's FILE, which WSL could not find as Git Bash or Windows writes it (T-63).
     if [[ "${1:-}" == shot && -n "${2:-}" ]]; then set -- shot "$(to_wsl "$2")" "${@:3}"; fi
     distro=()
@@ -109,7 +115,7 @@ if ! in_wsl && [[ "$(uname -s)" != Linux ]]; then
         export SOURCE_DATE_EPOCH WSLENV="${WSLENV:+$WSLENV:}SOURCE_DATE_EPOCH"
     fi
     # -e runs bash directly; without it wsl.exe hands the line to a login shell, which expands $ and quotes again.
-    exec env MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' wsl.exe "${distro[@]}" --cd "$(pwd -W)" -e bash "$wsl_script" "$@"
+    exec env MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' wsl.exe "${distro[@]}" --cd "$(pwd -W)" -e bash "$wsl_script" "${wide[@]}" "$@"
 fi
 
 # --- Linux side (WSL, or plain Linux) ---------------------------------------------------------------------------------

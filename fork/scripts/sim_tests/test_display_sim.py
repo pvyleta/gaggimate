@@ -926,5 +926,38 @@ class ScaledTempOffsetTests(SimTestCase):
             self.m.http("POST", "/api/settings", form={"temperatureOffset": before})
 
 
+WIDE = os.environ.get("GM_SIM_ENV") == "display-sim-wide"
+
+
+@fork_only
+@unittest.skipUnless(WIDE, "the wide display's layout (GM_SIM_ENV=display-sim-wide)")
+class WideLayoutTests(SimTestCase):
+    """#372: the wide display's screens answer taps where fork/ui-wide/README.md places their buttons."""
+
+    def post(self, path):
+        status, _headers, body = self.m.http("POST", path, form={})
+        self.assertEqual(status, 200, body[:200])
+        return body
+
+    def tap(self, x, y):
+        self.post(f"/sim/tap?x={x}&y={y}")
+        time.sleep(1.0)
+
+    def test_the_screen_is_536_by_240(self):
+        bmp = self.post("/sim/screenshot")
+        self.assertEqual(bmp[:2], b"BM")
+        self.assertEqual(struct.unpack("<ii", bmp[18:26]), (536, 240))
+
+    def test_menu_then_water_then_the_action_button(self):
+        self.tap(506, 200)  # past the welcome screen of a first start; on any other screen nothing is there
+        gm.set_mode(self.m, "brew")
+        time.sleep(1.0)
+        self.tap(268, 212)  # the menu icon, bottom centre; the screen's middle container must not cover it
+        self.tap(322, 95)  # water, third of the menu's four
+        self.wait(["mode==water"], 5, "water from the menu")
+        self.tap(430, 112)  # the action button, the same spot on every screen
+        self.wait(["process.active==true"], 5, "the water button")
+
+
 if __name__ == "__main__":
     unittest.main()
