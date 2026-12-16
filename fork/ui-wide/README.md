@@ -22,20 +22,21 @@ Screen coordinates, 536 × 240, origin top left. Keep new widgets to these place
 
 | What | Where |
 |---|---|
-| Temperature bar, its reading and icon | left column, x 0–52 |
+| Temperature bar, its reading and icon | left column, x 0–52; a thin line on the bar's outer side rises to the target |
 | Pressure bar, its reading and icon | right column, x 484–536 |
 | Status bar | top, centre line y 12: warnings left, Wi-Fi, Bluetooth and update icons then the clock right (in `dials`, so on every screen with the bars) |
 | Screen content | the middle, x 52–484, in a container that is neither clickable nor opaque (it must not cover the dials' icons) |
 | Screen title | (56, 28), under the status bar |
 | Action button (start, pause, done) | centre (430, 112), inside an 84 px ring |
 | Menu or standby icon | centre (268, 212) |
-| Profile picker | arrows inside the bars, the profile's card (104–264), name top right, select in a ring right of the card at (330, 150) |
+| Menu's info and power buttons | (80, 212) and (456, 212); the standby screen's finger sits where power is |
+| Profile picker | arrows inside the bars, the profile's card (104–264), name centred above select, select in a ring right of the card at (350, 128) |
 
 The bars are `lv_bar` objects with the round display's gauge names (`tempGauge`, `pressureGauge`), so `DefaultUI`, which
 animates only `lv_meter` objects, leaves them to the project's bindings.
 
 Try it in the simulator: `bash fork/scripts/sim.sh --wide run --headless`, or `--wide shot FILE`
 ([testing.md](../docs/development/testing.md) section 3). The simulator also takes taps and pictures over HTTP:
-`POST /sim/tap?x=430&y=104` (add `&tox=&toy=` for a swipe) and `POST /sim/screenshot` (answers with a BMP).
+`POST /sim/tap?x=430&y=112` (add `&tox=&toy=` for a swipe) and `POST /sim/screenshot` (answers with a BMP).
 
 `screenshots/` holds a picture of each screen from the simulator, for review.
