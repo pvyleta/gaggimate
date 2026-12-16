@@ -100,12 +100,13 @@ if ! in_wsl && [[ "$(uname -s)" != Linux ]]; then
         printf '/mnt/%s%s' "$(printf %s "${p:0:1}" | tr '[:upper:]' '[:lower:]')" "${p:2}"
     }
     wsl_script="$(to_wsl "$ROOT")/fork/scripts/sim.sh"
-    # shot's FILE, which WSL could not find as Git Bash or Windows writes it (T-63).
+    # --wide goes on to WSL as it came, taken off here only so that shot below finds its FILE.
     wide=()
     if [[ "${1:-}" == --wide ]]; then
         wide=(--wide)
         shift
     fi
+    # shot's FILE, which WSL could not find as Git Bash or Windows writes it (T-63).
     if [[ "${1:-}" == shot && -n "${2:-}" ]]; then set -- shot "$(to_wsl "$2")" "${@:3}"; fi
     distro=()
     [[ -n "${GM_SIM_DISTRO:-}" ]] && distro=(-d "$GM_SIM_DISTRO")

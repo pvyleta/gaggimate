@@ -35,6 +35,6 @@ animates only `lv_meter` objects, leaves them to the project's bindings.
 
 Try it in the simulator: `bash fork/scripts/sim.sh --wide run --headless`, or `--wide shot FILE`
 ([testing.md](../docs/development/testing.md) section 3). The simulator also takes taps and pictures over HTTP:
-`POST /sim/tap?x=430&y=104` (add `&tox=&toy=` for a swipe) and `POST /sim/screenshot?path=FILE.bmp`.
+`POST /sim/tap?x=430&y=104` (add `&tox=&toy=` for a swipe) and `POST /sim/screenshot` (answers with a BMP).
 
 `screenshots/` holds a picture of each screen from the simulator, for review.

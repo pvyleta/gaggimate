@@ -26,7 +26,6 @@ import re
 import socket
 import struct
 import sys
-import tempfile
 import time
 import unittest
 import urllib.request
@@ -940,17 +939,16 @@ class WideLayoutTests(SimTestCase):
         req = urllib.request.Request(f"http://{HOST}{path}", method="POST", data=b"")
         with urllib.request.urlopen(req, timeout=5) as resp:
             self.assertEqual(resp.status, 200)
+            return resp.read()
 
     def tap(self, x, y):
         self.post(f"/sim/tap?x={x}&y={y}")
         time.sleep(1.0)
 
     def test_the_screen_is_536_by_240(self):
-        path = os.path.join(tempfile.mkdtemp(), "wide.bmp")
-        self.post(f"/sim/screenshot?path={path}")
-        with open(path, "rb") as bmp:
-            header = bmp.read(26)
-        self.assertEqual(struct.unpack("<ii", header[18:26]), (536, 240))
+        bmp = self.post("/sim/screenshot")
+        self.assertEqual(bmp[:2], b"BM")
+        self.assertEqual(struct.unpack("<ii", bmp[18:26]), (536, 240))
 
     def test_menu_then_water_then_the_action_button(self):
         self.tap(506, 200)  # past the welcome screen of a first start; on any other screen nothing is there
