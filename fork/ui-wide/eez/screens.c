@@ -5399,8 +5399,8 @@ void create_screen_new_profile_screen() {
                 {
                     lv_obj_t *obj = lv_label_create(parent_obj);
                     objects.obj31 = obj;
-                    lv_obj_set_pos(obj, 152, -74);
-                    lv_obj_set_size(obj, 128, 40);
+                    lv_obj_set_pos(obj, 132, -74);
+                    lv_obj_set_size(obj, 150, 40);
                     lv_obj_add_event_cb(obj, event_handler_cb_new_profile_screen_obj31, LV_EVENT_ALL, flowState);
                     lv_obj_set_style_align(obj, LV_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
                     lv_obj_set_style_text_color(obj, lv_color_hex(theme_colors[eez_flow_get_selected_theme_index()][0]),
