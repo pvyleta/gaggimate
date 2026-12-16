@@ -7342,7 +7342,7 @@ void create_user_widget_dials(lv_obj_t *parent_obj, void *flowState, int startWi
         }
         {
             lv_obj_t *obj = lv_obj_create(parent_obj);
-            lv_obj_set_pos(obj, 300, 0);
+            lv_obj_set_pos(obj, 272, 0);
             lv_obj_set_size(obj, 128, 24);
             lv_obj_set_style_pad_left(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_obj_set_style_pad_top(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -7405,8 +7405,9 @@ void create_user_widget_dials(lv_obj_t *parent_obj, void *flowState, int startWi
         {
             lv_obj_t *obj = lv_label_create(parent_obj);
             ((lv_obj_t **)&objects)[startWidgetIndex + 19] = obj;
-            lv_obj_set_pos(obj, 428, 3);
-            lv_obj_set_size(obj, 54, 20);
+            lv_obj_set_pos(obj, 400, 3);
+            lv_obj_set_size(obj, 82, 20);
+            lv_label_set_long_mode(obj, LV_LABEL_LONG_CLIP);
             lv_obj_set_style_text_color(obj, lv_color_hex(theme_colors[eez_flow_get_selected_theme_index()][0]),
                                         LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_obj_set_style_text_font(obj, &lv_font_montserrat_16, LV_PART_MAIN | LV_STATE_DEFAULT);
