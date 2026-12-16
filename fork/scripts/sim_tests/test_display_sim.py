@@ -28,7 +28,6 @@ import struct
 import sys
 import time
 import unittest
-import urllib.request
 import uuid
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bench"))
@@ -936,10 +935,9 @@ class WideLayoutTests(SimTestCase):
     """#372: the wide display's screens answer taps where fork/ui-wide/README.md places their buttons."""
 
     def post(self, path):
-        req = urllib.request.Request(f"http://{HOST}{path}", method="POST", data=b"")
-        with urllib.request.urlopen(req, timeout=5) as resp:
-            self.assertEqual(resp.status, 200)
-            return resp.read()
+        status, _headers, body = self.m.http("POST", path, form={})
+        self.assertEqual(status, 200, body[:200])
+        return body
 
     def tap(self, x, y):
         self.post(f"/sim/tap?x={x}&y={y}")
