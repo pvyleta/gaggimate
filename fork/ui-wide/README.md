@@ -31,7 +31,7 @@ Screen coordinates, 536 × 240, origin top left. Keep new widgets to these place
 | Action button (start, pause, done, select, accept) | centre (430, 112), inside an 84 px ring |
 | Menu or standby icon | centre (268, 212) |
 | Menu's info and power buttons | (80, 204) and (456, 204); the standby screen's finger sits where power is |
-| Profile picker | the profile's card (104–264) between arrows at x 78 and 290, select at the action button's place, name above it |
+| Profile picker | the profile's card (104–254) between arrows at x 78 and 290, select at the action button's place; the card's centre is level with it and the name is its heading |
 
 The bars are `lv_bar` objects with the round display's gauge names (`tempGauge`, `pressureGauge`), so `DefaultUI`, which
 animates only `lv_meter` objects, leaves them to the project's bindings.
