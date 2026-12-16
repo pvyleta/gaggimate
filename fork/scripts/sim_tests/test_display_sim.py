@@ -952,10 +952,10 @@ class WideLayoutTests(SimTestCase):
         self.tap(506, 200)  # past the welcome screen of a first start; on any other screen nothing is there
         gm.set_mode(self.m, "brew")
         time.sleep(1.0)
-        self.tap(268, 222)  # the menu icon, bottom centre; the screen's middle container must not cover it
-        self.tap(268, 112)  # water, third of the menu's four
+        self.tap(268, 212)  # the menu icon, bottom centre; the screen's middle container must not cover it
+        self.tap(322, 95)  # water, third of the menu's four
         self.wait(["mode==water"], 5, "water from the menu")
-        self.tap(430, 104)  # the action button, the same spot on every screen
+        self.tap(430, 112)  # the action button, the same spot on every screen
         self.wait(["process.active==true"], 5, "the water button")
 
 

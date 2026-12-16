@@ -24,11 +24,12 @@ Screen coordinates, 536 × 240, origin top left. Keep new widgets to these place
 |---|---|
 | Temperature bar, its reading and icon | left column, x 0–52 |
 | Pressure bar, its reading and icon | right column, x 484–536 |
-| Screen content | the middle, x 52–484, in a container that is not clickable (it must not cover the dials' icons) |
-| Screen title | top left of the middle, (62, 8) |
-| Action button (start, pause, done, select profile) | centre (430, 104), inside an 84 px ring |
-| Menu or standby icon | centre (268, 222) |
-| Profile picker | previous and next at the outer edges, the profile's card left (60–236), name top right |
+| Status bar | top, centre line y 12: warnings left, Wi-Fi, Bluetooth and update icons then the clock right (in `dials`, so on every screen with the bars) |
+| Screen content | the middle, x 52–484, in a container that is neither clickable nor opaque (it must not cover the dials' icons) |
+| Screen title | (56, 28), under the status bar |
+| Action button (start, pause, done) | centre (430, 112), inside an 84 px ring |
+| Menu or standby icon | centre (268, 212) |
+| Profile picker | arrows inside the bars, the profile's card (104–264), name top right, select in a ring right of the card at (330, 150) |
 
 The bars are `lv_bar` objects with the round display's gauge names (`tempGauge`, `pressureGauge`), so `DefaultUI`, which
 animates only `lv_meter` objects, leaves them to the project's bindings.
