@@ -22,15 +22,16 @@ Screen coordinates, 536 × 240, origin top left. Keep new widgets to these place
 
 | What | Where |
 |---|---|
-| Temperature bar, its reading and icon | left column, x 0–52; a thin line on the bar's outer side rises to the target |
+| Temperature bar, its reading and icon | left column, x 0–52; a thin line on the bar's outer side rises to the target; the pressure bar's the same |
 | Pressure bar, its reading and icon | right column, x 484–536 |
 | Status bar | top, centre line y 12: warnings left, Wi-Fi, Bluetooth and update icons then the clock right (in `dials`, so on every screen with the bars) |
 | Screen content | the middle, x 52–484, in a container that is neither clickable nor opaque (it must not cover the dials' icons) |
 | Screen title | (56, 28), under the status bar |
-| Action button (start, pause, done) | centre (430, 112), inside an 84 px ring |
+| Setter rows (steam, water, grind, brew adjust) | minus x 92, icon x 144, value x 220, plus x 306 |
+| Action button (start, pause, done, select, accept) | centre (430, 112), inside an 84 px ring |
 | Menu or standby icon | centre (268, 212) |
-| Menu's info and power buttons | (80, 212) and (456, 212); the standby screen's finger sits where power is |
-| Profile picker | arrows inside the bars, the profile's card (104–264), name centred above select, select in a ring right of the card at (350, 128) |
+| Menu's info and power buttons | (80, 204) and (456, 204); the standby screen's finger sits where power is |
+| Profile picker | the profile's card (104–264) between arrows at x 78 and 290, select at the action button's place, name above it |
 
 The bars are `lv_bar` objects with the round display's gauge names (`tempGauge`, `pressureGauge`), so `DefaultUI`, which
 animates only `lv_meter` objects, leaves them to the project's bindings.
