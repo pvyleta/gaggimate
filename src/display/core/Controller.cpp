@@ -14,6 +14,7 @@
 #include <display/core/process/PumpProcess.h>
 #include <display/core/process/SteamProcess.h>
 #include <display/core/static_profiles.h>
+#include <display/core/temperature_offset.h>
 #include <display/core/zones.h>
 #include <display/plugins/AutoWakeupPlugin.h>
 #include <display/plugins/BoilerFillPlugin.h>
@@ -1090,7 +1091,7 @@ void Controller::updateControl() {
 
     float targetTemp = getTargetTemp();
     if (targetTemp > .0f) {
-        targetTemp = targetTemp + static_cast<float>(settings.getTemperatureOffset());
+        targetTemp = TemperatureOffset::boilerSetpoint(targetTemp, static_cast<float>(settings.getTemperatureOffset()));
     }
 
     bool altRelayActive = false;
@@ -1436,7 +1437,7 @@ void Controller::setMode(int newMode) {
 }
 
 void Controller::onTempRead(float temperature) {
-    float temp = temperature - static_cast<float>(settings.getTemperatureOffset());
+    float temp = TemperatureOffset::shownTemperature(temperature, static_cast<float>(settings.getTemperatureOffset()));
     Event event = pluginManager->trigger("boiler:currentTemperature:change", "value", temp);
     currentTemp = event.getFloat("value");
 }
