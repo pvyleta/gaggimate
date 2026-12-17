@@ -1119,6 +1119,18 @@ msgstr "Ganho de convergência"
 msgid "Convert to Pro"
 msgstr "Converter para Pro"
 
+#: src/pages/Settings/tabs/CalibrationTab.jsx
+msgid "Cool the boiler"
+msgstr "Resfriar a caldeira"
+
+#: src/components/BoilerCooling.jsx
+msgid "Cooled to {target} °C."
+msgstr "Resfriada a {target} °C."
+
+#: src/components/BoilerCooling.jsx
+msgid "Cooled to {target} °C. The machine is in Standby."
+msgstr "Resfriada a {target} °C. A máquina está em Standby."
+
 #: src/components/PumpFlowCalibration/calibrationShot.js
 msgid "Could not delete calibration profile: {message}"
 msgstr "Não foi possível excluir o perfil de calibração: {message}"
@@ -2039,6 +2051,10 @@ msgstr "Campos"
 #: src/pages/ShotAnalyzer/components/shotChart/single/useShotChartReplayExport.js
 msgid "File export failed."
 msgstr "Falha na exportação do arquivo."
+
+#: src/components/BoilerCooling.jsx
+msgid "Fill the tank, open the steam valve and put a jug of at least 1 litre under the steam wand; the first spurts are hot. Cold water then flows through the boiler, heater off, until it reads {target} °C."
+msgstr "Encha o reservatório, abra a válvula de vapor e coloque uma jarra de pelo menos 1 litro sob o bico vaporizador; os primeiros jatos saem quentes. Depois a água fria passa pela caldeira, com o aquecedor desligado, até marcar {target} °C."
 
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Fill the water tank and close the steam knob."
@@ -3309,6 +3325,10 @@ msgstr "Não conectado à máquina"
 msgid "Not connected to Wi-Fi"
 msgstr "Não conectado ao Wi-Fi"
 
+#: src/components/BoilerCooling.jsx
+msgid "Not cool yet after {minutes} minutes; refill the tank and start again."
+msgstr "Ainda não resfriou após {minutes} minutos; reabasteça o reservatório e comece de novo."
+
 #: src/pages/SetupWizard/MachineStep.jsx
 msgid "Not detected"
 msgstr "Não detectado"
@@ -4444,6 +4464,10 @@ msgstr "As regras são separadas por <0>;</0>. Os filtros visuais e a DSL são c
 msgid "Run again"
 msgstr "Executar novamente"
 
+#: src/components/BoilerCooling.jsx
+msgid "Run cold water through the steam wand to cool the boiler below 50 °C."
+msgstr "Passe água fria pelo bico vaporizador para resfriar a caldeira abaixo de 50 °C."
+
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "Run Setup Wizard"
 msgstr "Executar assistente de configuração"
@@ -5227,6 +5251,10 @@ msgstr "Iniciar extração"
 msgid "Start calibration"
 msgstr "Iniciar calibração"
 
+#: src/components/BoilerCooling.jsx
+msgid "Start cooling"
+msgstr "Iniciar resfriamento"
+
 #: src/pages/Statistics/components/toolbar/subcomponents.jsx
 msgid "Start date"
 msgstr "Data inicial"
@@ -5358,6 +5386,7 @@ msgstr "Fixar o último painel na base"
 msgid "Still in steam mode"
 msgstr "Ainda em modo vapor"
 
+#: src/components/BoilerCooling.jsx
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Stop"
 msgstr "Parar"
@@ -5386,6 +5415,10 @@ msgstr "Parada: manual"
 #: src/pages/ShotAnalyzer/services/analyzer/exitReasons.js
 msgid "Stopped: Safety timeout"
 msgstr "Parada: tempo limite de segurança"
+
+#: src/components/BoilerCooling.jsx
+msgid "Stopped. The machine is in Standby."
+msgstr "Parado. A máquina está em Standby."
 
 #: src/pages/ShotAnalyzer/components/shotChart/labelVisuals.js
 msgid "Stops"

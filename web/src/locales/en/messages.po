@@ -1111,6 +1111,18 @@ msgstr "Convergence Gain"
 msgid "Convert to Pro"
 msgstr "Convert to Pro"
 
+#: src/pages/Settings/tabs/CalibrationTab.jsx
+msgid "Cool the boiler"
+msgstr "Cool the boiler"
+
+#: src/components/BoilerCooling.jsx
+msgid "Cooled to {target} °C."
+msgstr "Cooled to {target} °C."
+
+#: src/components/BoilerCooling.jsx
+msgid "Cooled to {target} °C. The machine is in Standby."
+msgstr "Cooled to {target} °C. The machine is in Standby."
+
 #: src/components/PumpFlowCalibration/calibrationShot.js
 msgid "Could not delete calibration profile: {message}"
 msgstr "Could not delete calibration profile: {message}"
@@ -2031,6 +2043,10 @@ msgstr "Fields"
 #: src/pages/ShotAnalyzer/components/shotChart/single/useShotChartReplayExport.js
 msgid "File export failed."
 msgstr "File export failed."
+
+#: src/components/BoilerCooling.jsx
+msgid "Fill the tank, open the steam valve and put a jug of at least 1 litre under the steam wand; the first spurts are hot. Cold water then flows through the boiler, heater off, until it reads {target} °C."
+msgstr "Fill the tank, open the steam valve and put a jug of at least 1 litre under the steam wand; the first spurts are hot. Cold water then flows through the boiler, heater off, until it reads {target} °C."
 
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Fill the water tank and close the steam knob."
@@ -3301,6 +3317,10 @@ msgstr "Not connected to the machine"
 msgid "Not connected to Wi-Fi"
 msgstr "Not connected to Wi-Fi"
 
+#: src/components/BoilerCooling.jsx
+msgid "Not cool yet after {minutes} minutes; refill the tank and start again."
+msgstr "Not cool yet after {minutes} minutes; refill the tank and start again."
+
 #: src/pages/SetupWizard/MachineStep.jsx
 msgid "Not detected"
 msgstr "Not detected"
@@ -4436,6 +4456,10 @@ msgstr "Rules are separated with <0>;</0>. Visual filters and DSL are combined w
 msgid "Run again"
 msgstr "Run again"
 
+#: src/components/BoilerCooling.jsx
+msgid "Run cold water through the steam wand to cool the boiler below 50 °C."
+msgstr "Run cold water through the steam wand to cool the boiler below 50 °C."
+
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "Run Setup Wizard"
 msgstr "Run Setup Wizard"
@@ -5219,6 +5243,10 @@ msgstr "Start brewing"
 msgid "Start calibration"
 msgstr "Start calibration"
 
+#: src/components/BoilerCooling.jsx
+msgid "Start cooling"
+msgstr "Start cooling"
+
 #: src/pages/Statistics/components/toolbar/subcomponents.jsx
 msgid "Start date"
 msgstr "Start date"
@@ -5350,6 +5378,7 @@ msgstr "Stick last panel to bottom"
 msgid "Still in steam mode"
 msgstr "Still in steam mode"
 
+#: src/components/BoilerCooling.jsx
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Stop"
 msgstr "Stop"
@@ -5378,6 +5407,10 @@ msgstr "Stopped: Manually"
 #: src/pages/ShotAnalyzer/services/analyzer/exitReasons.js
 msgid "Stopped: Safety timeout"
 msgstr "Stopped: Safety timeout"
+
+#: src/components/BoilerCooling.jsx
+msgid "Stopped. The machine is in Standby."
+msgstr "Stopped. The machine is in Standby."
 
 #: src/pages/ShotAnalyzer/components/shotChart/labelVisuals.js
 msgid "Stops"

@@ -1111,6 +1111,18 @@ msgstr "收敛增益"
 msgid "Convert to Pro"
 msgstr "转换为 Pro"
 
+#: src/pages/Settings/tabs/CalibrationTab.jsx
+msgid "Cool the boiler"
+msgstr "冷却锅炉"
+
+#: src/components/BoilerCooling.jsx
+msgid "Cooled to {target} °C."
+msgstr "已冷却到 {target} °C。"
+
+#: src/components/BoilerCooling.jsx
+msgid "Cooled to {target} °C. The machine is in Standby."
+msgstr "已冷却到 {target} °C。机器处于待机状态。"
+
 #: src/components/PumpFlowCalibration/calibrationShot.js
 msgid "Could not delete calibration profile: {message}"
 msgstr "无法删除校准曲线：{message}"
@@ -2031,6 +2043,10 @@ msgstr "字段"
 #: src/pages/ShotAnalyzer/components/shotChart/single/useShotChartReplayExport.js
 msgid "File export failed."
 msgstr "文件导出失败。"
+
+#: src/components/BoilerCooling.jsx
+msgid "Fill the tank, open the steam valve and put a jug of at least 1 litre under the steam wand; the first spurts are hot. Cold water then flows through the boiler, heater off, until it reads {target} °C."
+msgstr "加满水箱，打开蒸汽阀，在蒸汽棒下放一个至少 1 升的容器；最开始喷出的水很烫。随后冷水在加热器关闭的情况下流过锅炉，直到读数为 {target} °C。"
 
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Fill the water tank and close the steam knob."
@@ -3301,6 +3317,10 @@ msgstr "未连接到咖啡机"
 msgid "Not connected to Wi-Fi"
 msgstr "未连接 Wi-Fi"
 
+#: src/components/BoilerCooling.jsx
+msgid "Not cool yet after {minutes} minutes; refill the tank and start again."
+msgstr "{minutes} 分钟后仍未冷却；请加满水箱后重新开始。"
+
 #: src/pages/SetupWizard/MachineStep.jsx
 msgid "Not detected"
 msgstr "未检测到"
@@ -4436,6 +4456,10 @@ msgstr "规则之间用 <0>;</0> 分隔。可视化筛选与 DSL 以 AND 组合�
 msgid "Run again"
 msgstr "再次运行"
 
+#: src/components/BoilerCooling.jsx
+msgid "Run cold water through the steam wand to cool the boiler below 50 °C."
+msgstr "让冷水流经蒸汽棒，将锅炉冷却到 50 °C 以下。"
+
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "Run Setup Wizard"
 msgstr "运行设置向导"
@@ -5219,6 +5243,10 @@ msgstr "开始冲煮"
 msgid "Start calibration"
 msgstr "开始校准"
 
+#: src/components/BoilerCooling.jsx
+msgid "Start cooling"
+msgstr "开始冷却"
+
 #: src/pages/Statistics/components/toolbar/subcomponents.jsx
 msgid "Start date"
 msgstr "开始日期"
@@ -5350,6 +5378,7 @@ msgstr "最后一个面板固定在底部"
 msgid "Still in steam mode"
 msgstr "仍处于蒸汽模式"
 
+#: src/components/BoilerCooling.jsx
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Stop"
 msgstr "停止"
@@ -5378,6 +5407,10 @@ msgstr "已停止：手动"
 #: src/pages/ShotAnalyzer/services/analyzer/exitReasons.js
 msgid "Stopped: Safety timeout"
 msgstr "已停止：安全超时"
+
+#: src/components/BoilerCooling.jsx
+msgid "Stopped. The machine is in Standby."
+msgstr "已停止。机器处于待机状态。"
 
 #: src/pages/ShotAnalyzer/components/shotChart/labelVisuals.js
 msgid "Stops"

@@ -309,10 +309,10 @@ test('with the calibration profile selected, the profile an earlier run would ha
   assert.deepEqual(api.sent.at(-2), { tp: 'req:profiles:select', id: 'espresso' });
 });
 
-test('the profile to put back is never the calibration profile', () => {
+test("the profile to put back is never one of the tools' own", () => {
   assert.equal(profileToRestore('daily', 'espresso'), 'daily');
   assert.equal(profileToRestore('pump-flow-calibration', 'espresso'), 'espresso');
-  assert.equal(profileToRestore('pump-flow-calibration', null), null);
+  assert.equal(profileToRestore('boiler-cooling', null), null);
   assert.equal(profileToRestore(undefined, 'pump-flow-calibration'), null);
 });
 

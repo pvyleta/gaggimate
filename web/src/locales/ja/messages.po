@@ -1111,6 +1111,18 @@ msgstr "収束ゲイン"
 msgid "Convert to Pro"
 msgstr "Pro に変換"
 
+#: src/pages/Settings/tabs/CalibrationTab.jsx
+msgid "Cool the boiler"
+msgstr "ボイラーを冷却"
+
+#: src/components/BoilerCooling.jsx
+msgid "Cooled to {target} °C."
+msgstr "{target} °C まで冷却しました。"
+
+#: src/components/BoilerCooling.jsx
+msgid "Cooled to {target} °C. The machine is in Standby."
+msgstr "{target} °C まで冷却しました。マシンはスタンバイ中です。"
+
 #: src/components/PumpFlowCalibration/calibrationShot.js
 msgid "Could not delete calibration profile: {message}"
 msgstr "キャリブレーションプロファイルを削除できませんでした: {message}"
@@ -2031,6 +2043,10 @@ msgstr "フィールド"
 #: src/pages/ShotAnalyzer/components/shotChart/single/useShotChartReplayExport.js
 msgid "File export failed."
 msgstr "ファイルのエクスポートに失敗しました。"
+
+#: src/components/BoilerCooling.jsx
+msgid "Fill the tank, open the steam valve and put a jug of at least 1 litre under the steam wand; the first spurts are hot. Cold water then flows through the boiler, heater off, until it reads {target} °C."
+msgstr "タンクを満たし、スチームバルブを開け、スチームワンドの下に1リットル以上入る容器を置いてください。最初の噴出は熱いので注意してください。ヒーターを切った状態で冷水がボイラーを流れ、{target} °C になるまで続きます。"
 
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Fill the water tank and close the steam knob."
@@ -3301,6 +3317,10 @@ msgstr "マシンに接続されていません"
 msgid "Not connected to Wi-Fi"
 msgstr "Wi-Fi に接続されていません"
 
+#: src/components/BoilerCooling.jsx
+msgid "Not cool yet after {minutes} minutes; refill the tank and start again."
+msgstr "{minutes} 分たってもまだ冷えていません。タンクに水を足して再開してください。"
+
 #: src/pages/SetupWizard/MachineStep.jsx
 msgid "Not detected"
 msgstr "未検出"
@@ -4436,6 +4456,10 @@ msgstr "ルールは <0>;</0> で区切ります。ビジュアルフィルタ�
 msgid "Run again"
 msgstr "もう一度実行"
 
+#: src/components/BoilerCooling.jsx
+msgid "Run cold water through the steam wand to cool the boiler below 50 °C."
+msgstr "スチームワンドから冷水を流し、ボイラーを 50 °C 未満まで冷やします。"
+
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "Run Setup Wizard"
 msgstr "セットアップウィザードを実行"
@@ -5219,6 +5243,10 @@ msgstr "抽出を開始"
 msgid "Start calibration"
 msgstr "キャリブレーションを開始"
 
+#: src/components/BoilerCooling.jsx
+msgid "Start cooling"
+msgstr "冷却を開始"
+
 #: src/pages/Statistics/components/toolbar/subcomponents.jsx
 msgid "Start date"
 msgstr "開始日"
@@ -5350,6 +5378,7 @@ msgstr "最後のパネルを下に固定"
 msgid "Still in steam mode"
 msgstr "まだスチームモードです"
 
+#: src/components/BoilerCooling.jsx
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Stop"
 msgstr "停止"
@@ -5378,6 +5407,10 @@ msgstr "停止: 手動"
 #: src/pages/ShotAnalyzer/services/analyzer/exitReasons.js
 msgid "Stopped: Safety timeout"
 msgstr "停止: 安全タイムアウト"
+
+#: src/components/BoilerCooling.jsx
+msgid "Stopped. The machine is in Standby."
+msgstr "停止しました。マシンはスタンバイ中です。"
 
 #: src/pages/ShotAnalyzer/components/shotChart/labelVisuals.js
 msgid "Stops"

@@ -1111,6 +1111,18 @@ msgstr "Gain de convergence"
 msgid "Convert to Pro"
 msgstr "Convertir en Pro"
 
+#: src/pages/Settings/tabs/CalibrationTab.jsx
+msgid "Cool the boiler"
+msgstr "Refroidir la chaudière"
+
+#: src/components/BoilerCooling.jsx
+msgid "Cooled to {target} °C."
+msgstr "Refroidie à {target} °C."
+
+#: src/components/BoilerCooling.jsx
+msgid "Cooled to {target} °C. The machine is in Standby."
+msgstr "Refroidie à {target} °C. La machine est en veille."
+
 #: src/components/PumpFlowCalibration/calibrationShot.js
 msgid "Could not delete calibration profile: {message}"
 msgstr "Impossible de supprimer le profil d'étalonnage : {message}"
@@ -2031,6 +2043,10 @@ msgstr "Champs"
 #: src/pages/ShotAnalyzer/components/shotChart/single/useShotChartReplayExport.js
 msgid "File export failed."
 msgstr "Échec de l'export du fichier."
+
+#: src/components/BoilerCooling.jsx
+msgid "Fill the tank, open the steam valve and put a jug of at least 1 litre under the steam wand; the first spurts are hot. Cold water then flows through the boiler, heater off, until it reads {target} °C."
+msgstr "Remplissez le réservoir, ouvrez la valve vapeur et placez un pichet d'au moins 1 litre sous la buse vapeur ; les premiers jets sont chauds. L'eau froide traverse alors la chaudière, chauffe coupée, jusqu'à ce qu'elle indique {target} °C."
 
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Fill the water tank and close the steam knob."
@@ -3301,6 +3317,10 @@ msgstr "Non connecté à la machine"
 msgid "Not connected to Wi-Fi"
 msgstr "Non connecté au Wi-Fi"
 
+#: src/components/BoilerCooling.jsx
+msgid "Not cool yet after {minutes} minutes; refill the tank and start again."
+msgstr "Pas encore froide après {minutes} minutes ; remplissez le réservoir et relancez."
+
 #: src/pages/SetupWizard/MachineStep.jsx
 msgid "Not detected"
 msgstr "Non détecté"
@@ -4436,6 +4456,10 @@ msgstr "Les règles sont séparées par <0>;</0>. Les filtres visuels et le DSL 
 msgid "Run again"
 msgstr "Relancer"
 
+#: src/components/BoilerCooling.jsx
+msgid "Run cold water through the steam wand to cool the boiler below 50 °C."
+msgstr "Faites passer de l'eau froide par la buse vapeur pour refroidir la chaudière sous 50 °C."
+
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "Run Setup Wizard"
 msgstr "Lancer l'assistant de configuration"
@@ -5219,6 +5243,10 @@ msgstr "Commencer l'extraction"
 msgid "Start calibration"
 msgstr "Lancer l'étalonnage"
 
+#: src/components/BoilerCooling.jsx
+msgid "Start cooling"
+msgstr "Démarrer le refroidissement"
+
 #: src/pages/Statistics/components/toolbar/subcomponents.jsx
 msgid "Start date"
 msgstr "Date de début"
@@ -5350,6 +5378,7 @@ msgstr "Fixer le dernier panneau en bas"
 msgid "Still in steam mode"
 msgstr "Toujours en mode vapeur"
 
+#: src/components/BoilerCooling.jsx
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Stop"
 msgstr "Arrêter"
@@ -5378,6 +5407,10 @@ msgstr "Arrêté : manuellement"
 #: src/pages/ShotAnalyzer/services/analyzer/exitReasons.js
 msgid "Stopped: Safety timeout"
 msgstr "Arrêté : délai de sécurité"
+
+#: src/components/BoilerCooling.jsx
+msgid "Stopped. The machine is in Standby."
+msgstr "Arrêté. La machine est en veille."
 
 #: src/pages/ShotAnalyzer/components/shotChart/labelVisuals.js
 msgid "Stops"

@@ -1,11 +1,16 @@
 import { useState, useEffect, useCallback, useContext } from 'preact/hooks';
+import { computed } from '@preact/signals';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { ApiServiceContext } from '../../../services/ApiService.js';
+import { ApiServiceContext, machine } from '../../../services/ApiService.js';
 import { OverviewChart } from '../../../components/OverviewChart.jsx';
 import { Spinner } from '../../../components/Spinner.jsx';
 import Section from '../../../components/Card.jsx';
 import PumpFlowCalibration from '../../../components/PumpFlowCalibration/index.jsx';
+import BoilerCooling from '../../../components/BoilerCooling.jsx';
 import { SettingsFormField } from '../../../components/SettingsFormField.jsx';
+import { coolingSupported } from '../../../utils/boilerCooling.js';
+
+const boilerCoolingSupported = computed(() => coolingSupported(machine.value.capabilities));
 
 export function CalibrationTab({ formData, setField }) {
   const { t } = useLingui();
@@ -222,6 +227,12 @@ export function CalibrationTab({ formData, setField }) {
           onApplied={coeffs => setField('pumpModelCoeffs', coeffs)}
         />
       </Section>
+
+      {boilerCoolingSupported.value && (
+        <Section title={t`Cool the boiler`} className='h-full'>
+          <BoilerCooling />
+        </Section>
+      )}
     </div>
   );
 }
