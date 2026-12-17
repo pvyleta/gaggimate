@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'preact/hooks';
 import { ApiServiceContext, machine, updateSettingsCache } from '../../services/ApiService.js';
-import { analyze, parseCoeffs } from '../../utils/pumpFlowCalibration.js';
+import { analyze, calibrationResults, parseCoeffs } from '../../utils/pumpFlowCalibration.js';
 import { postCoefficients } from './api.js';
 import {
   calibrationBlock,
@@ -52,7 +52,7 @@ function stepLog(step) {
  * Returns:
  * - phase: PHASE — current state (use the exported PHASE enum to compare)
  * - logs: Array<{ key, msg, tone }> — append-only progress log
- * - results: { oneBar, nineBar, newCoeffs } | null — populated when phase is DONE
+ * - results: { oneBar, nineBar, fromCoeffs, newCoeffs } | null — populated when phase is DONE
  * - saving: boolean — true while POST /api/settings is in flight
  * - saved: boolean — true after a successful save
  * - busy: boolean — convenience: phase === RUNNING || ANALYZING
@@ -133,7 +133,7 @@ export function usePumpFlowCalibration({ currentCoeffs, onApplied }) {
     try {
       // Validate the existing coefficients first so a malformed value can't
       // waste a full calibration shot (water + scale + portafilter).
-      const [c1, c9] = parseCoeffs(currentCoeffs);
+      parseCoeffs(currentCoeffs);
 
       restoreProfileRef.current = profileToRestore(
         machine.value.status.selectedProfileId,
@@ -158,8 +158,7 @@ export function usePumpFlowCalibration({ currentCoeffs, onApplied }) {
 
       const oneBar = analyze(shot.samples, 1);
       const nineBar = analyze(shot.samples, 9);
-      const newCoeffs = `${(c1 * oneBar.factor).toFixed(3)},${(c9 * nineBar.factor).toFixed(3)}`;
-      setResults({ oneBar, nineBar, newCoeffs });
+      setResults(calibrationResults(currentCoeffs, oneBar, nineBar));
 
       pushLog(t`Analysis complete.`, 'ok');
       setPhase(PHASE.DONE);
