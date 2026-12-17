@@ -77,7 +77,22 @@ IDE (CLion/VSCode) it shows up under the `display-sim` environment as the
 - **State** (settings, profiles, shot history) persists under `sim_data/`
   (git-ignored). Delete it to start fresh.
 
-## 3. How it works
+## 3. Tests
+
+`sim/tests/` holds black-box tests of the display firmware: they start the simulator you built on an empty
+`sim_data/`, drive it over HTTP and the WebSocket the way the WebUI does (modes, a whole brew saved to the history,
+profiles, settings, machine profiles), and stop it again. CI runs them on every push.
+
+```shell
+pip install -r sim/tests/requirements.txt   # once: pytest and websocket-client
+pio run -e display-sim                      # with the WebUI built (section 1)
+python -m pytest sim/tests                  # about two minutes, without a window
+```
+
+`-k <name>` picks tests as usual; `--sim-host 127.0.0.1:8080` runs them against a simulator that is already running
+(it must be in Standby, and the tests change its state).
+
+## 4. How it works
 
 Everything simulator-only lives here in `sim/`; the firmware in `src/` is built
 unchanged except for a few small `#ifndef GAGGIMATE_SIM` guards.
