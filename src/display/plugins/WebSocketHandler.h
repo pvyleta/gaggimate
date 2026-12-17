@@ -46,6 +46,8 @@ class WebSocketHandler {
     void onOtaSettings(RequestHandler handler) { otaSettingsHandler = std::move(handler); }
     void onOtaStart(RequestHandler handler) { otaStartHandler = std::move(handler); }
     void setUpdateAvailableProvider(std::function<bool()> provider) { updateAvailableProvider = std::move(provider); }
+    // Sends evt:status now instead of on loop()'s period; it is also the frame replayed to clients that connect later.
+    void publishStateNow() { publishState(millis()); }
 
   private:
     void handleWebSocketData(AsyncWebSocket *server, AsyncWebSocketClient *client, AwsEventType type, void *arg, uint8_t *data,

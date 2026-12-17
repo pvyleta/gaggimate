@@ -6,6 +6,7 @@
 #include <display/core/Controller.h>
 #include <display/core/MachineProfileStore.h>
 #include <display/core/MachineProfiles.h>
+#include <display/core/OtaStartGate.h>
 #include <display/core/ProfileImage.h>
 #include <display/core/ProfileManager.h>
 #include <display/models/profile.h>
@@ -79,6 +80,9 @@ void WebUIPlugin::setup(Controller *_controller, PluginManager *_pluginManager) 
 
 void WebUIPlugin::loop() {
     if (updating) {
+        // The download blocks this loop, and with it the status broadcasts, until the module restarts: send the Standby
+        // that handleOTAStart() set now.
+        wsHandler.publishStateNow();
         // Pass which component is being flashed: a controller update streams the
         // firmware over the controller link (BLE wants low latency), a display update
         // is over Wi-Fi (wants BLE to stay out of the radio's way). "" = both.
@@ -306,12 +310,29 @@ void WebUIPlugin::handleOTASettings(JsonDocument &request) {
 }
 
 void WebUIPlugin::handleOTAStart(JsonDocument &request) {
-    updating = true;
-    if (request["cp"].is<String>()) {
-        updateComponent = request["cp"].as<String>();
-    } else {
-        updateComponent = "";
+    const String component = request["cp"] | "";
+    // The parts loop() passes to ota->update(): a stale page or another client can ask when nothing is offered.
+    const bool offered =
+        (component != "display" && ota->isUpdateAvailable(true)) || (component != "controller" && ota->isUpdateAvailable(false));
+    const OtaRefusal refusal =
+        otaStartRefusal(updating || controller->isUpdating(), controller->isActive(), controller->isAutotuning(), offered);
+    if (refusal != OtaRefusal::None) {
+        ESP_LOGW("WebUIPlugin", "Refusing update request: %s", otaRefusalReason(refusal));
+        // req:ota-start has no response of its own; the request's rid tells the sender this one is meant for it.
+        JsonDocument doc(&psramAllocator);
+        doc["tp"] = "evt:ota-refused";
+        doc["cp"] = component;
+        doc["rid"] = request["rid"] | "";
+        doc["reason"] = otaRefusalReason(refusal);
+        wsHandler.broadcastJson(doc);
+        return;
     }
+    // The module restarts into Standby; go there before the download rather than hold the boiler at a brew or steam
+    // temperature through it. From here isReady() is false, so no process or autotune can start, and one that started
+    // since the check above is stopped by the Standby.
+    controller->onOTAUpdate();
+    updateComponent = component;
+    updating = true;
 }
 
 // Booleans are only touched when present, so a partial POST keeps the rest (GM-214).
