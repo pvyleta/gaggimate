@@ -7,13 +7,13 @@
 #include <memory>
 
 #include "GitHubOTA.h"
+#include "UpdateCheckSchedule.h"
 #include <ArduinoJson.h>
 #include <ESPAsyncWebServer.h>
 #include <display/core/Plugin.h>
 #include <display/plugins/WebSocketHandler.h>
 #include <display/util/PsramAllocator.h>
 
-constexpr size_t UPDATE_CHECK_INTERVAL = 30 * 60 * 1000;
 constexpr size_t DNS_PERIOD = 50;
 
 const String LOCAL_URL = "http://4.4.4.1/";
@@ -75,7 +75,7 @@ class WebUIPlugin : public Plugin {
     ProfileManager *profileManager = nullptr;
     MachineProfileStore *machineProfiles = nullptr;
 
-    long lastUpdateCheck = 0;
+    UpdateCheckSchedule updateCheck;
     long lastDns = 0;
     bool updating = false;
     bool apMode = false;

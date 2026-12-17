@@ -56,6 +56,8 @@ void WebUIPlugin::setup(Controller *_controller, PluginManager *_pluginManager) 
         OTA_DISPLAY_FIRMWARE, OTA_DISPLAY_FILESYSTEM, "board-firmware.bin");
     pluginManager->on("controller:wifi:connect", [this](Event const &event) {
         apMode = event.getInt("AP");
+        // Here rather than in start(), which returns early on a reconnect.
+        updateCheck.networkUp(millis(), !ota->getCurrentVersion().isEmpty());
         start();
     });
     // Intentionally do NOT stop the server on a WiFi disconnect: the listen
@@ -94,12 +96,17 @@ void WebUIPlugin::loop() {
     const unsigned long now = millis();
     // Skip the (blocking, TLS) update check while a process is active: a brew/steam/grind
     // must not have the control loop stalled for the duration of the handshake, nor compete
-    // with it for memory. isActive() is the reliable "a process is running" signal. Subtraction
-    // (not now > last + interval) keeps the interval check millis()-rollover-safe.
-    if (!controller->isActive() && (lastUpdateCheck == 0 || now - lastUpdateCheck > UPDATE_CHECK_INTERVAL)) {
+    // with it for memory. isActive() is the reliable "a process is running" signal.
+    if (!controller->isActive() && updateCheck.due(now)) {
         ota->checkForUpdates();
         pluginManager->trigger("ota:update:status", "value", ota->isUpdateAvailable() || ota->isUpdateAvailable(true));
-        lastUpdateCheck = now;
+        const bool versionKnown = !ota->getCurrentVersion().isEmpty();
+        // Timed from the end of the check, which blocks for the TLS round trips.
+        updateCheck.checked(millis(), versionKnown);
+        if (!versionKnown) {
+            ESP_LOGW("WebUIPlugin", "Update check found no release; retrying in %lu s",
+                     static_cast<unsigned long>(updateCheck.waitMs() / 1000));
+        }
         updateOTAStatus(ota->getCurrentVersion());
     }
     wsHandler.loop(now);
@@ -277,7 +284,6 @@ void WebUIPlugin::start() {
         dnsServer->start(53, "*", WIFI_AP_IP);
         ESP_LOGI("WebUIPlugin", "Started catchall DNS for captive portal");
     }
-    lastUpdateCheck = millis();
     serverRunning = true;
 }
 
@@ -299,7 +305,7 @@ void WebUIPlugin::handleOTASettings(JsonDocument &request) {
         if (!request["channel"].isNull()) {
             controller->getSettings().setOTAChannel(request["channel"].as<String>() == "latest" ? "latest" : "nightly");
             ota->setReleaseUrl(RELEASE_URL + (controller->getSettings().getOTAChannel() == "latest" ? "latest" : "tag/nightly"));
-            lastUpdateCheck = 0;
+            updateCheck.checkNow();
         }
     }
     updateOTAStatus("Checking...");
