@@ -104,9 +104,21 @@ msgstr "{machineCount} guardadas"
 msgid "{metricsColumns, plural, one {# column} other {# columns}}"
 msgstr "{metricsColumns, plural, one {# columna} other {# columnas}}"
 
+#: src/components/PumpFlowCalibration/useKitchenScaleCalibration.js
+msgid "{p} bar: starting the {holdSeconds} s run..."
+msgstr "{p} bar: iniciando la prueba de {holdSeconds} s..."
+
+#: src/components/PumpFlowCalibration/useKitchenScaleCalibration.js
+msgid "{p} bar: starting the set-up run..."
+msgstr "{p} bar: iniciando la prueba de ajuste..."
+
 #: src/app/AppSettings.jsx
 msgid "{pending} installs the next time you leave the app"
 msgstr "{pending} se instala la próxima vez que salgas de la app"
+
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
+msgid "{pressure} bar · Result"
+msgstr "{pressure} bar · Resultado"
 
 #: src/pages/DashboardSettings/index.jsx
 msgid "{recentShotCount, plural, one {# shot} other {# shots}}"
@@ -115,6 +127,14 @@ msgstr "{recentShotCount, plural, one {# extracción} other {# extracciones}}"
 #: src/pages/Settings/tabs/BluetoothTab.jsx
 msgid "{scaleName} disconnected"
 msgstr "{scaleName} desconectada"
+
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
+msgid "{seconds} s run"
+msgstr "Prueba de {seconds} s"
+
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
+msgid "{seconds} s run: scale / estimate"
+msgstr "Tanda de {seconds} s: báscula / estimación"
 
 #: src/pages/Settings/PatchNotes.jsx
 msgid "{total, plural, one {# commit} other {# commits}}"
@@ -176,6 +196,10 @@ msgstr "Vienen preinstalados algunos perfiles para que empieces enseguida, desde
 msgid "A given alpha behaves faster in time at 80 SPS because it is applied more often. Tune the two alpha values independently for your installed sample rate. Changing sample rate resets both values to 0.80 at 10 SPS or 0.40 at 80 SPS as sensible starting points."
 msgstr "Un mismo alpha actúa más rápido en el tiempo a 80 SPS porque se aplica con más frecuencia. Ajusta los dos valores de alpha por separado para la frecuencia de muestreo instalada. Al cambiar la frecuencia de muestreo, ambos valores se restablecen a 0.80 a 10 SPS o 0.40 a 80 SPS como puntos de partida razonables."
 
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
+msgid "A pressure that was not measured keeps its coefficient."
+msgstr "Una presión que no se midió conserva su coeficiente."
+
 #: src/components/PumpFlowCalibration/calibrationShot.js
 msgid "A process started on the machine at the same moment, so this run did not start. That process was left running."
 msgstr "Otro proceso se inició en la máquina en el mismo momento, así que esta prueba no se inició. Ese proceso sigue en marcha."
@@ -205,6 +229,7 @@ msgstr "Avisos activos"
 msgid "Activity Heatmap"
 msgstr "Mapa de calor de actividad"
 
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
 #: src/components/PumpFlowCalibration/ResultsPanel.jsx
 msgid "actual flow"
 msgstr "flujo real"
@@ -635,6 +660,10 @@ msgstr "Bloquea el rellenado de la caldera de vapor cuando Alba indica un nivel 
 msgid "Bluetooth Devices"
 msgstr "Dispositivos Bluetooth"
 
+#: src/components/PumpFlowCalibration/index.jsx
+msgid "Bluetooth scale"
+msgstr "Báscula Bluetooth"
+
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "Bluetooth, {rssi}dB (Roundtrip: {lat} ms, Resends: {rtx})"
 msgstr "Bluetooth, {rssi}dB (Ida y vuelta: {lat} ms, Reenvíos: {rtx})"
@@ -738,6 +767,10 @@ msgstr "Generar"
 msgid "Build and show Shot Charts"
 msgstr "Generar y mostrar gráficas de extracción"
 
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
+msgid "Build..."
+msgstr "Build..."
+
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Building pressure…"
 msgstr "Generando presión…"
@@ -786,6 +819,7 @@ msgstr "No se puede conectar con {name}"
 #: src/app/ConnectionGate.jsx
 #: src/app/MachineSetup.jsx
 #: src/components/PumpFlowCalibration/Footer.jsx
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
 #: src/components/VisualizerUploadModal.jsx
 #: src/pages/SetupWizard/MachineStep.jsx
 #: src/pages/ShotAnalyzer/components/shotChart/controls/chartReplayControls.jsx
@@ -914,10 +948,12 @@ msgstr "cerrada, código {code}"
 msgid "Cmd/Ctrl = Add"
 msgstr "Cmd/Ctrl = Añadir"
 
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
 #: src/components/PumpFlowCalibration/ResultsPanel.jsx
 msgid "Coefficients"
 msgstr "Coeficientes"
 
+#: src/components/PumpFlowCalibration/useKitchenScaleCalibration.js
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Coefficients saved to machine: {newCoeffs}"
 msgstr "Coeficientes guardados en la máquina: {newCoeffs}"
@@ -1188,11 +1224,13 @@ msgstr "Hecho con <0>{randomIcon}</0> en Italia por <1>Caffinnova S.r.l.</1>"
 msgid "Create Profile"
 msgstr "Crear perfil"
 
+#: src/components/PumpFlowCalibration/useKitchenScaleCalibration.js
 #: src/utils/pumpFlowCalibration.js
 msgid "Current coefficients are not numeric: \"{raw}\""
 msgstr "Los coeficientes actuales no son numéricos: \"{raw}\""
 
 #: src/components/PumpFlowCalibration/IdleSection.jsx
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
 msgid "Current coefficients:"
 msgstr "Coeficientes actuales:"
 
@@ -1523,6 +1561,7 @@ msgid "Disabled"
 msgstr "Desactivado"
 
 #: src/components/PumpFlowCalibration/Footer.jsx
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
 #: src/pages/Settings/index.jsx
 msgid "Discard"
 msgstr "Descartar"
@@ -1566,6 +1605,7 @@ msgid "Do you really want to export all {count} filtered shots? (Shots are downl
 msgstr "¿Seguro que quieres exportar las {count} extracciones filtradas? (Las extracciones se descargan una a una, una detrás de otra.)"
 
 #: src/components/PumpFlowCalibration/Footer.jsx
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
 #: src/pages/SetupWizard/index.jsx
 msgid "Done"
 msgstr "Hecho"
@@ -1671,6 +1711,10 @@ msgstr "Duración:"
 #: src/pages/ProfileList/index.jsx
 msgid "Duration: {duration}s"
 msgstr "Duración: {duration}s"
+
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
+msgid "During each set-up run, adjust the valve until the pressure reaches the target. The machine keeps it steady during the <0>Measure</0> phases. There is a pause between runs to tare the scale."
+msgstr "En cada tanda de ajuste, regula la válvula hasta que la presión alcance el objetivo. La máquina la mantiene estable durante las fases <0>Measure</0>. Entre tandas hay una pausa para tarar la báscula."
 
 #: src/components/PumpFlowCalibration/IdleSection.jsx
 msgid "During the shot, adjust the valve so pressure reaches 1 bar, then 9 bar. Keep it stable during the <0>Measure</0> phases (10 s each)."
@@ -1837,6 +1881,7 @@ msgstr "Color de error"
 msgid "Error loading devices. Please try again."
 msgstr "Error al cargar los dispositivos. Inténtalo de nuevo."
 
+#: src/components/PumpFlowCalibration/useKitchenScaleCalibration.js
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Error: {message}"
 msgstr "Error: {message}"
@@ -1845,6 +1890,19 @@ msgstr "Error: {message}"
 msgid "Errors"
 msgstr "Errores"
 
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
+msgid "estimate {percent} % high"
+msgstr "estimación {percent} % alta"
+
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
+msgid "estimate {percent} % low"
+msgstr "estimación {percent} % baja"
+
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
+msgid "estimate matches"
+msgstr "la estimación coincide"
+
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
 #: src/components/PumpFlowCalibration/ResultsPanel.jsx
 msgid "estimated flow"
 msgstr "flujo estimado"
@@ -2004,6 +2062,7 @@ msgctxt "weekday initial: Friday"
 msgid "F"
 msgstr "V"
 
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
 #: src/components/PumpFlowCalibration/ResultsPanel.jsx
 msgid "factor"
 msgstr "factor"
@@ -2612,6 +2671,10 @@ msgstr "Mantén esta ventana en primer plano mientras se graba la reproducción.
 msgid "Kitchen"
 msgstr "Cocina"
 
+#: src/components/PumpFlowCalibration/index.jsx
+msgid "Kitchen scale"
+msgstr "Báscula de cocina"
+
 #: src/components/LanguageSelect.jsx
 msgid "Language"
 msgstr "Idioma"
@@ -2810,6 +2873,10 @@ msgstr "Es necesario configurar la máquina"
 msgid "Machine error"
 msgstr "Error de la máquina"
 
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
+msgid "Machine estimate"
+msgstr "Estimación de la máquina"
+
 #: src/app/notifications.js
 msgid "Machine events"
 msgstr "Eventos de la máquina"
@@ -2942,6 +3009,14 @@ msgstr "Presión máxima (0 = ignorar)"
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "Maximum Pump Power (0 - 1)"
 msgstr "Potencia máxima de la bomba (0 - 1)"
+
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
+msgid "Measure: {held} of {holdSeconds} s"
+msgstr "Measure: {held} de {holdSeconds} s"
+
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
+msgid "Measure: {holdTime} s at {holdPressure} bar"
+msgstr "Measure: {holdTime} s a {holdPressure} bar"
 
 #: src/pages/ShotAnalyzer/services/ReplayVideoExportService.js
 msgid "MediaRecorder is not supported in this browser."
@@ -3134,6 +3209,10 @@ msgstr "Nunca"
 msgid "NEW"
 msgstr "NEW"
 
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
+msgid "New coefficients"
+msgstr "Nuevos coeficientes"
+
 #: src/components/PumpFlowCalibration/calibrationShot.js
 msgid "New shot did not appear in history — was it cancelled?"
 msgstr "La nueva extracción no apareció en el historial: ¿se canceló?"
@@ -3142,6 +3221,7 @@ msgstr "La nueva extracción no apareció en el historial: ¿se canceló?"
 msgid "Newest First"
 msgstr "Más recientes primero"
 
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
 #: src/pages/ProfileEdit/ExtendedProfileForm.jsx
 #: src/pages/SetupWizard/index.jsx
 #: src/pages/ShotHistory/index.jsx
@@ -3151,6 +3231,10 @@ msgstr "Siguiente"
 #: src/pages/ShotAnalyzer/components/analyzerActionBar/ActionBarButtons.jsx
 msgid "Next shot"
 msgstr "Extracción siguiente"
+
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
+msgid "Next: {nextPressure} bar"
+msgstr "Siguiente: {nextPressure} bar"
 
 #: src/app/AppSettings.jsx
 #: src/pages/Settings/tabs/SystemTab.jsx
@@ -3220,6 +3304,10 @@ msgstr "Aún no hay fases. Añade una fase para configurar la extracción."
 #: src/pages/Statistics/components/StatisticsMultiSelectDropdown.jsx
 msgid "No pinned items found."
 msgstr "No se encontraron elementos fijados."
+
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
+msgid "No pressure gave a result, so there is nothing to save."
+msgstr "Ninguna presión dio un resultado, así que no hay nada que guardar."
 
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "No pressure sensor was detected."
@@ -3294,6 +3382,7 @@ msgid "Not connected"
 msgstr "No conectado"
 
 #: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
 msgid "Not connected to the machine"
 msgstr "Sin conexión con la máquina"
 
@@ -3644,6 +3733,7 @@ msgid "pinned: use true or false."
 msgstr "pinned: usa true o false."
 
 #: src/components/PumpFlowCalibration/IdleSection.jsx
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
 msgid "Place a scale with a cup under the steam wand. Close the steam valve just enough so the machine can reach the target pressure during each <0>Build</0> phase."
 msgstr "Coloca una báscula con una taza bajo el vaporizador. Cierra la llave de vapor lo justo para que la máquina pueda alcanzar la presión objetivo durante cada fase <0>Build</0>."
 
@@ -3666,6 +3756,10 @@ msgstr "Asegúrate de que la báscula muestra un peso e introduce un peso de cal
 #: src/components/VisualizerUploadModal.jsx
 msgid "Please enter both username and password"
 msgstr "Introduce el usuario y la contraseña"
+
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
+msgid "Please wait..."
+msgstr "Espera..."
 
 #: src/pages/Settings/tabs/BluetoothTab.jsx
 msgid "Please wake up GaggiMate from Standby to use Bluetooth scales."
@@ -4023,6 +4117,10 @@ msgstr "Resistencia de la pastilla"
 msgid "Puck Resistance (s·√bar/mL)"
 msgstr "Resistencia de la pastilla (s·√bar/mL)"
 
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
+msgid "Pump {power} %"
+msgstr "Bomba {power} %"
+
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "Pump Assist Cutoff"
 msgstr "Corte de asistencia de la bomba"
@@ -4146,6 +4244,10 @@ msgstr "Parada por agua bombeada"
 #: src/pages/ShotAnalyzer/services/analyzer/exitReasons.js
 msgid "Pumped-water target"
 msgstr "Objetivo de agua bombeada"
+
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
+msgid "pumped, estimated"
+msgstr "bombeado, estimado"
 
 #: src/pages/Statistics/utils/statisticsSearchDsl.js
 msgid "Query clause {clauseNumber}: {valueError}"
@@ -4318,6 +4420,18 @@ msgstr "Renombrar {name}"
 msgid "Rendering PNG export..."
 msgstr "Generando exportación PNG..."
 
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
+msgid "Repeat {LONG_S} s run"
+msgstr "Repetir la prueba de {LONG_S} s"
+
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
+msgid "Repeat {SHORT_S} s run"
+msgstr "Repetir la prueba de {SHORT_S} s"
+
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
+msgid "Repeat run"
+msgstr "Repetir la prueba"
+
 #: src/pages/ProfileEdit/ProfileImageUpload.jsx
 msgid "Replace image"
 msgstr "Reemplazar imagen"
@@ -4436,9 +4550,21 @@ msgstr "Las reglas se separan con <0>;</0>. Los filtros visuales y el DSL se com
 msgid "Run again"
 msgstr "Repetir"
 
+#: src/components/PumpFlowCalibration/useKitchenScaleCalibration.js
+msgid "Run not recorded: water from the other process may be in the cup. Repeat the run when that process has ended."
+msgstr "Tanda no registrada: puede haber agua del otro proceso en la taza. Repite la tanda cuando ese proceso haya terminado."
+
+#: src/components/PumpFlowCalibration/useKitchenScaleCalibration.js
+msgid "Run recorded."
+msgstr "Tanda registrada."
+
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "Run Setup Wizard"
 msgstr "Ejecutar asistente de configuración"
+
+#: src/components/PumpFlowCalibration/useKitchenScaleCalibration.js
+msgid "Run stopped; repeat it to get a weight."
+msgstr "Prueba detenida; repítela para obtener un peso."
 
 #: src/components/PumpFlowCalibration/Footer.jsx
 msgid "Running shot..."
@@ -4512,6 +4638,7 @@ msgstr "Guardar canal y actualizar"
 msgid "Save current selection as your new 'Standard'?"
 msgstr "¿Guardar la selección actual como tu nuevo 'Estándar'?"
 
+#: src/components/PumpFlowCalibration/useKitchenScaleCalibration.js
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Save failed: {message}"
 msgstr "Error al guardar: {message}"
@@ -4547,6 +4674,7 @@ msgid "Save to Browser. Imported shots and profiles will now be saved to the bro
 msgstr "Guardar en el navegador. Las extracciones y perfiles importados se guardarán ahora en la biblioteca del navegador."
 
 #: src/components/PumpFlowCalibration/Footer.jsx
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
 msgid "Save to machine"
 msgstr "Guardar en la máquina"
 
@@ -4579,12 +4707,17 @@ msgid "Saving profile..."
 msgstr "Guardando perfil..."
 
 #: src/components/PumpFlowCalibration/Footer.jsx
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
 msgid "Saving..."
 msgstr "Guardando..."
 
 #: src/pages/Settings/tabs/BluetoothTab.jsx
 msgid "Scale"
 msgstr "Báscula"
+
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
+msgid "Scale ÷ estimate: {value} ({verdict})"
+msgstr "Báscula ÷ estimación: {value} ({verdict})"
 
 #: src/utils/warnings.js
 msgid "Scale battery low"
@@ -4778,6 +4911,10 @@ msgstr "Error del servidor: puede que la API no admita este formato de datos o t
 msgid "Set rating to {value} of 5"
 msgstr "Valorar con {value} de 5"
 
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
+msgid "Set the steam valve"
+msgstr "Ajusta la llave de vapor"
+
 #: src/pages/Home/cards/WaterLevelCard.jsx
 msgid "Set the tank distances in Settings → Machine to see the level."
 msgstr "Define las distancias del depósito en Ajustes → Máquina para ver el nivel."
@@ -4789,6 +4926,14 @@ msgstr "Pon 0 para desactivar el control feedforward."
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "Set to current measurement: {distance}mm"
 msgstr "Usar la medición actual: {distance}mm"
+
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
+msgid "Set-up done."
+msgstr "Ajuste terminado."
+
+#: src/components/PumpFlowCalibration/useKitchenScaleCalibration.js
+msgid "Set-up run ended."
+msgstr "Prueba de ajuste terminada."
 
 #: src/pages/DashboardSettings/index.jsx
 msgid "Sets the height of the profile chart preview shown in the Profile Selector panel."
@@ -4987,6 +5132,10 @@ msgstr "Mostrar"
 #: src/pages/Statistics/components/StatisticsMultiSelectDropdown.jsx
 msgid "Show all {labelLower}"
 msgstr "Mostrar todos: {labelLower}"
+
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
+msgid "Show coefficients"
+msgstr "Mostrar coeficientes"
 
 #: src/pages/ShotAnalyzer/components/shotChart/controls/compareControls.jsx
 msgid "Show compare annotations"
@@ -5216,6 +5365,7 @@ msgid "Start brewing"
 msgstr "Empezar a extraer"
 
 #: src/components/PumpFlowCalibration/Footer.jsx
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
 msgid "Start calibration"
 msgstr "Iniciar calibración"
 
@@ -5242,6 +5392,14 @@ msgstr "Iniciar prueba de presión"
 #: src/pages/ProfileEdit/ExtendedPhase.jsx
 msgid "Start Ramp from"
 msgstr "Iniciar rampa desde"
+
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
+msgid "Start run"
+msgstr "Iniciar la prueba"
+
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
+msgid "Start the run and turn the steam valve until the gauge holds {pressure} bar, then press Stop. Leave the valve there from now on."
+msgstr "Inicia la tanda y gira la válvula de vapor hasta que el manómetro mantenga {pressure} bar; luego pulsa Detener. A partir de ahora no toques la válvula."
 
 #: src/pages/ShotAnalyzer/utils/columns.js
 msgid "Start Volumetric"
@@ -5338,6 +5496,10 @@ msgstr "Interruptor de vapor activado"
 msgid "Steam Temp"
 msgstr "Temp. de vapor"
 
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
+msgid "Step {number} of {total}"
+msgstr "Paso {number} de {total}"
+
 #: src/pages/DashboardSettings/index.jsx
 msgid "Stick first panel to top"
 msgstr "Fijar el primer panel arriba"
@@ -5350,6 +5512,7 @@ msgstr "Fijar el último panel abajo"
 msgid "Still in steam mode"
 msgstr "Sigue en modo vapor"
 
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Stop"
 msgstr "Detener"
@@ -5519,6 +5682,10 @@ msgstr "Toca un perfil para seleccionarlo."
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "Tare"
 msgstr "Tarar"
+
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
+msgid "Tare the cup and put it under the steam wand. The run builds {pressure} bar, then measures for {holdSeconds} s."
+msgstr "Tara la taza y ponla bajo la lanza de vapor. La tanda sube a {pressure} bar y luego mide durante {holdSeconds} s."
 
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "Tare the scale, then place a known weight and calibrate each load cell."
@@ -5727,6 +5894,14 @@ msgstr "¡Gracias por instalar GaggiMate!"
 msgid "Thank you for installing GaggiMate! Your machine is ready for its first shot."
 msgstr "¡Gracias por instalar GaggiMate! Tu máquina está lista para su primera extracción."
 
+#: src/components/PumpFlowCalibration/useKitchenScaleCalibration.js
+msgid "The {LONG_HOLD_S} s run did not pump more water than the {SHORT_HOLD_S} s run. Repeat both runs."
+msgstr "La prueba de {LONG_HOLD_S} s no bombeó más agua que la de {SHORT_HOLD_S} s. Repite ambas pruebas."
+
+#: src/components/PumpFlowCalibration/useKitchenScaleCalibration.js
+msgid "The {LONG_HOLD_S} s run must weigh more than the {SHORT_HOLD_S} s run. Check the weights you entered."
+msgstr "La prueba de {LONG_HOLD_S} s debe pesar más que la de {SHORT_HOLD_S} s. Revisa los pesos introducidos."
+
 #: src/utils/machineProfiles.js
 msgid "The {profileName} profile is not supported by your current board or firmware."
 msgstr "El perfil {profileName} no es compatible con tu placa o firmware actual."
@@ -5770,6 +5945,14 @@ msgstr "El controlador aún no está conectado."
 #: src/app/notifications.js
 msgid "The controller reported an error."
 msgstr "El controlador ha informado de un error."
+
+#: src/components/PumpFlowCalibration/useKitchenScaleCalibration.js
+msgid "The current coefficients \"{raw}\" are a polynomial model. This tool only adjusts the two-value form: flow at 1 bar, flow at 9 bar."
+msgstr "Los coeficientes actuales \"{raw}\" son un modelo polinómico. Esta herramienta solo ajusta la forma de dos valores: flujo a 1 bar, flujo a 9 bar."
+
+#: src/components/PumpFlowCalibration/useKitchenScaleCalibration.js
+msgid "The factor at {pressure} bar is {factor}, outside the plausible range of 0.5 to 2. Check the weights, and that the steam valve was not moved between the runs."
+msgstr "El factor a {pressure} bar es {factor}, fuera del rango plausible de 0,5 a 2. Revisa los pesos y que la llave de vapor no se movió entre las pruebas."
 
 #: src/pages/Settings/index.jsx
 msgid "The file contains no known settings."
@@ -5815,6 +5998,14 @@ msgstr "La máquina no está lista."
 msgid "The machine restarts and connects to your network. Connect this device to {ssid} as well, then open <0>http://{host}</0> or scan the QR code on the machine's display."
 msgstr "La máquina se reinicia y se conecta a tu red. Conecta también este dispositivo a {ssid} y luego abre <0>http://{host}</0> o escanea el código QR de la pantalla de la máquina."
 
+#: src/components/PumpFlowCalibration/useKitchenScaleCalibration.js
+msgid "The Measure phase averaged {holdPressure} bar instead of {pressure} bar. Repeat the set-up and turn the steam valve until the gauge holds {pressure} bar."
+msgstr "La fase Measure promedió {holdPressure} bar en lugar de {pressure} bar. Repite el ajuste y gira la válvula de vapor hasta que el manómetro mantenga {pressure} bar."
+
+#: src/components/PumpFlowCalibration/useKitchenScaleCalibration.js
+msgid "The Measure phase lasted {holdTime} s of {holdSeconds} s. Was the run stopped early?"
+msgstr "La fase Measure duró {holdTime} s de {holdSeconds} s. ¿Se detuvo la tanda antes de tiempo?"
+
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "The physical reservoir sensor takes priority."
 msgstr "El sensor físico del depósito tiene prioridad."
@@ -5854,6 +6045,14 @@ msgstr "No se encontró la báscula. Asegúrate de que esté encendida y cerca, 
 #: src/pages/ProfileList/index.jsx
 msgid "The selected profile can't be deleted"
 msgstr "El perfil seleccionado no se puede eliminar"
+
+#: src/components/PumpFlowCalibration/useKitchenScaleCalibration.js
+msgid "The shot log has no Measure phase at {pressure} bar. Did the run end before the pressure was reached?"
+msgstr "El registro del shot no tiene fase Measure a {pressure} bar. ¿Terminó la tanda antes de alcanzar la presión?"
+
+#: src/components/PumpFlowCalibration/useKitchenScaleCalibration.js
+msgid "The shot log shows no pump flow."
+msgstr "El registro del shot no muestra flujo de la bomba."
 
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "The temperature did not rise. Check the heater wiring, the SSR and the thermal fuses."
@@ -6055,6 +6254,10 @@ msgstr "Apagar al alcanzar el objetivo"
 #: src/pages/Settings/PluginCard.jsx
 msgid "Turn on at start, off at target"
 msgstr "Encender al inicio, apagar al alcanzar el objetivo"
+
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
+msgid "Turn the valve until the pressure holds"
+msgstr "Gira la llave hasta que la presión se mantenga"
 
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "UART (Roundtrip: {lat} ms, Resends: {rtx})"
@@ -6549,6 +6752,10 @@ msgstr "Semana: {startText} - {endText}"
 msgid "weeks"
 msgstr "semanas"
 
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
+msgid "weighed ({LONG_S} s − {SHORT_S} s run)"
+msgstr "pesado (prueba de {LONG_S} s − {SHORT_S} s)"
+
 #: src/pages/DashboardSettings/index.jsx
 #: src/pages/Home/cards/ProfileCard.jsx
 #: src/pages/Home/cards/RecentShotsCard.jsx
@@ -6590,6 +6797,10 @@ msgstr "Flujo de peso (g/s)"
 #: src/pages/ProfileEdit/ExtendedPhase.jsx
 msgid "Weight in phase"
 msgstr "Peso en la fase"
+
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
+msgid "Weight in the cup (g)"
+msgstr "Peso en la taza (g)"
 
 #: src/pages/ProfileEdit/ExtendedPhaseTarget.jsx
 msgid "Weight reached"
