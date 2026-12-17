@@ -10,14 +10,14 @@
 
 Controller controller;
 
-// A brownout or a watchdog reset leaves no message of its own, and a panic's backtrace only reaches a console that was
-// attached at the time, so log at start why the last restart happened and, if a core dump is in flash, which task it
-// caught.
 static void logResetReason() {
     const esp_reset_reason_t reason = esp_reset_reason();
     ESP_LOGI("main", "Reset reason: %s (%d), chip reset cause cpu0 %d, cpu1 %d", resetReasonName(reason), reason,
              static_cast<int>(esp_rom_get_reset_reason(0)), static_cast<int>(esp_rom_get_reset_reason(1)));
 
+    // A dump stays in flash until the next crash overwrites it, so after any other reset it is from an older one.
+    if (reason != ESP_RST_PANIC && reason != ESP_RST_INT_WDT && reason != ESP_RST_TASK_WDT && reason != ESP_RST_WDT)
+        return;
     size_t address = 0;
     size_t size = 0;
     if (esp_core_dump_image_get(&address, &size) != ESP_OK || size == 0)
