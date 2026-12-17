@@ -1733,7 +1733,7 @@ void Controller::onButtonEvent(uint8_t index, ButtonHandler::Event event) {
             handleWaterButton(false);
         break;
     case Event::FOUND_ON:
-        ESP_LOGI(LOG_TAG, "Button %d was already on when the controller connected, waiting for it to be turned off", index);
+        ESP_LOGV(LOG_TAG, "Button %d found on at link-up, ignored until turned off", index);
         if (behavior == "steam" && !systemInfo.capabilities.dualBoiler)
             steamSwitchOn = true;
         break;

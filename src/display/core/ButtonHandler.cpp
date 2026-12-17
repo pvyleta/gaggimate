@@ -105,9 +105,9 @@ void ButtonHandler::onLinkUp(unsigned long now) {
         s.awaitingReport = true;
 }
 
-// Returns true if the report was handled here and must not go through the edge logic. Inside the window every report of
-// on counts as the state, not only the first: a controller's first read can come back off with the on following a moment
-// later, which cannot be told apart from a flip.
+// Returns true if the report was handled here and must not go through the edge logic. Every report of on inside the
+// window counts as the state, not only the first: nobody flips a rocker within seconds of a link-up, so the window
+// alone decides.
 bool ButtonHandler::takeLinkUpState(uint8_t index, bool pressed, unsigned long now) {
     {
         std::lock_guard<std::mutex> guard(mutex);
@@ -127,6 +127,7 @@ bool ButtonHandler::takeLinkUpState(uint8_t index, bool pressed, unsigned long n
         if (!inWindow)
             return false;
         s.foundOn = true;
+        s.pending = false;
         if (s.consumed) // still part of a combo held through the restart: its release ends the combo as usual
             return true;
         s.logical = true; // so that turning it off is an ordinary release

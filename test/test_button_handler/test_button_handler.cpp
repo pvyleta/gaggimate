@@ -276,8 +276,6 @@ void test_latching_pressed_before_restart_is_found_on_not_pressed_again() {
     rig.expect({{1, Event::RELEASE}});
 }
 
-// No report within the window means the controller kept running, and the report of a flip to off may have been lost
-// with the link: the next on is a press.
 void test_latching_link_up_without_report_frees_found_on_switch() {
     Rig rig(latching());
     rig.linkUp();
