@@ -254,6 +254,8 @@ def main():
     if 'displayVersion' in support_data['versions']:
         displayVersion = support_data['versions']['displayVersion']
     print(f"Version: {displayVersion}")
+    if 'resetReason' in support_data['versions']:
+        print(f"Last reset: {support_data['versions']['resetReason']}")
     print(f"Support file: {support_file}")
     print(f"Core dump: {coredump_file}")
     if custom_elf_file:

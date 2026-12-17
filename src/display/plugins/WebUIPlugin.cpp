@@ -8,6 +8,7 @@
 #include <display/core/MachineProfiles.h>
 #include <display/core/ProfileImage.h>
 #include <display/core/ProfileManager.h>
+#include <display/core/ResetReason.h>
 #include <display/models/profile.h>
 #include <display/plugins/BLEScalePlugin.h>
 #include <display/plugins/ShotHistoryPlugin.h>
@@ -940,6 +941,8 @@ void WebUIPlugin::updateOTAStatus(const String &version) {
     doc["controllerVersion"] = controller->getSystemInfo().version;
     doc["hardware"] = controller->getSystemInfo().hardware;
     doc["latestVersion"] = ota->getCurrentVersion();
+    // Not shown in the UI; it goes into the support data next to the core dump.
+    doc["resetReason"] = resetReasonName(esp_reset_reason());
     doc["channel"] = settings.getOTAChannel();
     doc["updating"] = updating;
     // LittleFS usage metrics
