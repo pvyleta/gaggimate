@@ -176,6 +176,10 @@ msgstr "A few profiles come pre-installed so you can start right away, from a cl
 msgid "A given alpha behaves faster in time at 80 SPS because it is applied more often. Tune the two alpha values independently for your installed sample rate. Changing sample rate resets both values to 0.80 at 10 SPS or 0.40 at 80 SPS as sensible starting points."
 msgstr "A given alpha behaves faster in time at 80 SPS because it is applied more often. Tune the two alpha values independently for your installed sample rate. Changing sample rate resets both values to 0.80 at 10 SPS or 0.40 at 80 SPS as sensible starting points."
 
+#: src/components/PumpFlowCalibration/calibrationShot.js
+msgid "A process started on the machine at the same moment, so this run did not start. That process was left running."
+msgstr "A process started on the machine at the same moment, so this run did not start. That process was left running."
+
 #: src/pages/Settings/tabs/GeneralTab.jsx
 msgid "Access Point Password"
 msgstr "Access Point Password"
@@ -362,6 +366,18 @@ msgstr "Animation frames are not supported in this environment."
 #: src/pages/ShotAnalyzer/components/shotChart/controls/compareControls.jsx
 msgid "Annotations"
 msgstr "Annotations"
+
+#: src/components/PumpFlowCalibration/calibrationShot.js
+msgid "Another calibration run is in progress."
+msgstr "Another calibration run is in progress."
+
+#: src/components/PumpFlowCalibration/calibrationShot.js
+msgid "Another process is running on the machine. Start again when it has ended."
+msgstr "Another process is running on the machine. Start again when it has ended."
+
+#: src/components/PumpFlowCalibration/calibrationShot.js
+msgid "Another process was running on the machine, so this run left it running and did not put the machine in Standby."
+msgstr "Another process was running on the machine, so this run left it running and did not put the machine in Standby."
 
 #: src/app/AppSettings.jsx
 #: src/components/Navigation.jsx
@@ -1095,7 +1111,7 @@ msgstr "Convergence Gain"
 msgid "Convert to Pro"
 msgstr "Convert to Pro"
 
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
+#: src/components/PumpFlowCalibration/calibrationShot.js
 msgid "Could not delete calibration profile: {message}"
 msgstr "Could not delete calibration profile: {message}"
 
@@ -1132,6 +1148,10 @@ msgstr "Could not load release notes"
 msgid "Could not load the saved profile."
 msgstr "Could not load the saved profile."
 
+#: src/components/PumpFlowCalibration/calibrationShot.js
+msgid "Could not put the machine in Standby: {reason}"
+msgstr "Could not put the machine in Standby: {reason}"
+
 #: src/pages/ProfileEdit/ProfileImageUpload.jsx
 msgid "Could not read this image."
 msgstr "Could not read this image."
@@ -1140,9 +1160,13 @@ msgstr "Could not read this image."
 msgid "Could not remove image"
 msgstr "Could not remove image"
 
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
+#: src/components/PumpFlowCalibration/calibrationShot.js
 msgid "Could not restore previous profile: {message}"
 msgstr "Could not restore previous profile: {message}"
+
+#: src/components/PumpFlowCalibration/calibrationShot.js
+msgid "Could not stop the run: {reason}"
+msgstr "Could not stop the run: {reason}"
 
 #: src/pages/Settings/tabs/BluetoothTab.jsx
 msgid "Couldn't connect to {errorAddress}"
@@ -1578,7 +1602,7 @@ msgstr "Download Support Data"
 msgid "Downloading export..."
 msgstr "Downloading export..."
 
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
+#: src/components/PumpFlowCalibration/calibrationShot.js
 msgid "Downloading shot #{shotId}"
 msgstr "Downloading shot #{shotId}"
 
@@ -3110,7 +3134,7 @@ msgstr "Never"
 msgid "NEW"
 msgstr "NEW"
 
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
+#: src/components/PumpFlowCalibration/calibrationShot.js
 msgid "New shot did not appear in history — was it cancelled?"
 msgstr "New shot did not appear in history — was it cancelled?"
 
@@ -3180,7 +3204,7 @@ msgstr "No notes added"
 msgid "No other machines found."
 msgstr "No other machines found."
 
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
+#: src/components/PumpFlowCalibration/calibrationShot.js
 msgid "No other profile found to switch back to."
 msgstr "No other profile found to switch back to."
 
@@ -3269,7 +3293,7 @@ msgstr "None"
 msgid "Not connected"
 msgstr "Not connected"
 
-#: src/components/PumpFlowCalibration/Footer.jsx
+#: src/components/PumpFlowCalibration/calibrationShot.js
 msgid "Not connected to the machine"
 msgstr "Not connected to the machine"
 
@@ -4885,7 +4909,7 @@ msgstr "Shot file remained empty after {seconds}s"
 msgid "Shot finished"
 msgstr "Shot finished"
 
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
+#: src/components/PumpFlowCalibration/calibrationShot.js
 msgid "Shot finished. Waiting for it to be saved to history..."
 msgstr "Shot finished. Waiting for it to be saved to history..."
 
@@ -4916,7 +4940,7 @@ msgstr "Shot Notes"
 msgid "Shot start"
 msgstr "Shot start"
 
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
+#: src/components/PumpFlowCalibration/calibrationShot.js
 msgid "Shot start was cancelled on the machine."
 msgstr "Shot start was cancelled on the machine."
 
@@ -5229,7 +5253,7 @@ msgctxt "column type"
 msgid "Start/End"
 msgstr "Start/End"
 
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
+#: src/components/PumpFlowCalibration/calibrationShot.js
 msgid "Starting despite warnings: {warnings}"
 msgstr "Starting despite warnings: {warnings}"
 
@@ -5440,6 +5464,10 @@ msgstr "Switch to utility tab"
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Switching to BREW mode..."
 msgstr "Switching to BREW mode..."
+
+#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
+msgid "Switching to Standby..."
+msgstr "Switching to Standby..."
 
 #: src/pages/ProfileList/index.jsx
 msgctxt "profile badge"
@@ -5779,6 +5807,10 @@ msgstr "The machine is busy, try again in a moment."
 msgid "The machine is busy. Stop the running process and try again."
 msgstr "The machine is busy. Stop the running process and try again."
 
+#: src/components/PumpFlowCalibration/calibrationShot.js
+msgid "The machine is not ready."
+msgstr "The machine is not ready."
+
 #: src/pages/SetupWizard/index.jsx
 msgid "The machine restarts and connects to your network. Connect this device to {ssid} as well, then open <0>http://{host}</0> or scan the QR code on the machine's display."
 msgstr "The machine restarts and connects to your network. Connect this device to {ssid} as well, then open <0>http://{host}</0> or scan the QR code on the machine's display."
@@ -5806,6 +5838,10 @@ msgstr "The pump never drops below this while it has a pressure or flow target a
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "The pump runs with the 3-way valve closed until pressure stops rising. Then the pump stops and the valve opens, which should release the pressure to about 0 bar."
 msgstr "The pump runs with the 3-way valve closed until pressure stops rising. Then the pump stops and the valve opens, which should release the pressure to about 0 bar."
+
+#: src/components/PumpFlowCalibration/calibrationShot.js
+msgid "The run did not start: {reasons}."
+msgstr "The run did not start: {reasons}."
 
 #: src/pages/Settings/tabs/BluetoothTab.jsx
 msgid "The scale was found, but the Bluetooth connection failed. Try again or restart the scale."
@@ -5920,7 +5956,7 @@ msgctxt "connection failure"
 msgid "timed out"
 msgstr "timed out"
 
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
+#: src/components/PumpFlowCalibration/calibrationShot.js
 msgid "Timeout waiting for shot to finish (5min)."
 msgstr "Timeout waiting for shot to finish (5min)."
 
@@ -6036,7 +6072,7 @@ msgstr "Unclosed quoted value."
 msgid "Unfavorite"
 msgstr "Unfavorite"
 
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
+#: src/components/PumpFlowCalibration/calibrationShot.js
 msgid "unknown"
 msgstr "unknown"
 

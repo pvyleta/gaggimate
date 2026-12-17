@@ -1,5 +1,5 @@
 import { computed } from '@preact/signals';
-import { machine } from '../../services/ApiService.js';
+import { calibrationBlock } from './calibrationShot.js';
 import { PHASE } from './constants.js';
 import IdleSection from './IdleSection.jsx';
 import LogPanel from './LogPanel.jsx';
@@ -7,7 +7,7 @@ import Footer from './Footer.jsx';
 import ResultsPanel from './ResultsPanel.jsx';
 import { usePumpFlowCalibration } from './usePumpFlowCalibration.js';
 
-const connected = computed(() => machine.value.connected);
+const blocked = computed(calibrationBlock);
 
 export default function PumpFlowCalibration({ currentCoeffs, onApplied }) {
   const { phase, logs, results, saving, saved, start, apply, reset } = usePumpFlowCalibration({
@@ -29,7 +29,7 @@ export default function PumpFlowCalibration({ currentCoeffs, onApplied }) {
         phase={phase}
         saving={saving}
         saved={saved}
-        connected={connected.value}
+        blocked={blocked.value}
         onStart={start}
         onApply={apply}
         onClose={() => reset()}

@@ -184,6 +184,10 @@ msgstr "Alguns perfis vêm pré-instalados para você começar agora mesmo, de u
 msgid "A given alpha behaves faster in time at 80 SPS because it is applied more often. Tune the two alpha values independently for your installed sample rate. Changing sample rate resets both values to 0.80 at 10 SPS or 0.40 at 80 SPS as sensible starting points."
 msgstr "Um mesmo alfa age mais rápido no tempo a 80 SPS porque é aplicado com mais frequência. Ajuste os dois valores de alfa de forma independente para a taxa de amostragem instalada. Alterar a taxa de amostragem redefine os dois valores para 0,80 a 10 SPS ou 0,40 a 80 SPS, como pontos de partida razoáveis."
 
+#: src/components/PumpFlowCalibration/calibrationShot.js
+msgid "A process started on the machine at the same moment, so this run did not start. That process was left running."
+msgstr "Um processo começou na máquina no mesmo momento, por isso esta execução não começou. Esse processo continua rodando."
+
 #: src/pages/Settings/tabs/GeneralTab.jsx
 msgid "Access Point Password"
 msgstr "Senha do ponto de acesso"
@@ -370,6 +374,18 @@ msgstr "Quadros de animação não são compatíveis com este ambiente."
 #: src/pages/ShotAnalyzer/components/shotChart/controls/compareControls.jsx
 msgid "Annotations"
 msgstr "Anotações"
+
+#: src/components/PumpFlowCalibration/calibrationShot.js
+msgid "Another calibration run is in progress."
+msgstr "Outra execução de calibração está em andamento."
+
+#: src/components/PumpFlowCalibration/calibrationShot.js
+msgid "Another process is running on the machine. Start again when it has ended."
+msgstr "Outro processo está em execução na máquina. Inicie novamente quando terminar."
+
+#: src/components/PumpFlowCalibration/calibrationShot.js
+msgid "Another process was running on the machine, so this run left it running and did not put the machine in Standby."
+msgstr "Outro processo estava ativo na máquina, por isso esta execução não o interrompeu e não colocou a máquina em Standby."
 
 #: src/app/AppSettings.jsx
 #: src/components/Navigation.jsx
@@ -1103,7 +1119,7 @@ msgstr "Ganho de convergência"
 msgid "Convert to Pro"
 msgstr "Converter para Pro"
 
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
+#: src/components/PumpFlowCalibration/calibrationShot.js
 msgid "Could not delete calibration profile: {message}"
 msgstr "Não foi possível excluir o perfil de calibração: {message}"
 
@@ -1140,6 +1156,10 @@ msgstr ""
 msgid "Could not load the saved profile."
 msgstr "Não foi possível carregar o perfil salvo."
 
+#: src/components/PumpFlowCalibration/calibrationShot.js
+msgid "Could not put the machine in Standby: {reason}"
+msgstr "Não foi possível colocar a máquina em Standby: {reason}"
+
 #: src/pages/ProfileEdit/ProfileImageUpload.jsx
 msgid "Could not read this image."
 msgstr "Não foi possível ler esta imagem."
@@ -1148,9 +1168,13 @@ msgstr "Não foi possível ler esta imagem."
 msgid "Could not remove image"
 msgstr "Não foi possível remover a imagem"
 
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
+#: src/components/PumpFlowCalibration/calibrationShot.js
 msgid "Could not restore previous profile: {message}"
 msgstr "Não foi possível restaurar o perfil anterior: {message}"
+
+#: src/components/PumpFlowCalibration/calibrationShot.js
+msgid "Could not stop the run: {reason}"
+msgstr "Não foi possível parar a execução: {reason}"
 
 #: src/pages/Settings/tabs/BluetoothTab.jsx
 msgid "Couldn't connect to {errorAddress}"
@@ -1586,7 +1610,7 @@ msgstr "Baixar dados de suporte"
 msgid "Downloading export..."
 msgstr "Baixando exportação..."
 
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
+#: src/components/PumpFlowCalibration/calibrationShot.js
 msgid "Downloading shot #{shotId}"
 msgstr "Baixando extração #{shotId}"
 
@@ -3118,7 +3142,7 @@ msgstr "Nunca"
 msgid "NEW"
 msgstr "NOVO"
 
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
+#: src/components/PumpFlowCalibration/calibrationShot.js
 msgid "New shot did not appear in history — was it cancelled?"
 msgstr "A nova extração não apareceu no histórico — ela foi cancelada?"
 
@@ -3188,7 +3212,7 @@ msgstr "Nenhuma nota adicionada"
 msgid "No other machines found."
 msgstr "Nenhuma outra máquina encontrada."
 
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
+#: src/components/PumpFlowCalibration/calibrationShot.js
 msgid "No other profile found to switch back to."
 msgstr "Nenhum outro perfil encontrado para o qual voltar."
 
@@ -3277,7 +3301,7 @@ msgstr "Nenhuma"
 msgid "Not connected"
 msgstr "Não conectado"
 
-#: src/components/PumpFlowCalibration/Footer.jsx
+#: src/components/PumpFlowCalibration/calibrationShot.js
 msgid "Not connected to the machine"
 msgstr "Não conectado à máquina"
 
@@ -4893,7 +4917,7 @@ msgstr "O arquivo da extração continuou vazio após {seconds}s"
 msgid "Shot finished"
 msgstr "Extração finalizada"
 
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
+#: src/components/PumpFlowCalibration/calibrationShot.js
 msgid "Shot finished. Waiting for it to be saved to history..."
 msgstr "Extração finalizada. Aguardando o salvamento no histórico..."
 
@@ -4924,7 +4948,7 @@ msgstr "Notas da extração"
 msgid "Shot start"
 msgstr "Início da extração"
 
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
+#: src/components/PumpFlowCalibration/calibrationShot.js
 msgid "Shot start was cancelled on the machine."
 msgstr "O início da extração foi cancelado na máquina."
 
@@ -5237,7 +5261,7 @@ msgctxt "column type"
 msgid "Start/End"
 msgstr "Início/Fim"
 
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
+#: src/components/PumpFlowCalibration/calibrationShot.js
 msgid "Starting despite warnings: {warnings}"
 msgstr "Iniciando apesar dos avisos: {warnings}"
 
@@ -5448,6 +5472,10 @@ msgstr "Mudar para a aba de utilitários"
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Switching to BREW mode..."
 msgstr "Mudando para o modo EXTRAÇÃO..."
+
+#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
+msgid "Switching to Standby..."
+msgstr "Mudando para Standby..."
 
 #: src/pages/ProfileList/index.jsx
 msgctxt "profile badge"
@@ -5787,6 +5815,10 @@ msgstr "A máquina está ocupada, tente novamente em instantes."
 msgid "The machine is busy. Stop the running process and try again."
 msgstr "A máquina está ocupada. Pare o processo em andamento e tente novamente."
 
+#: src/components/PumpFlowCalibration/calibrationShot.js
+msgid "The machine is not ready."
+msgstr "A máquina não está pronta."
+
 #: src/pages/SetupWizard/index.jsx
 msgid "The machine restarts and connects to your network. Connect this device to {ssid} as well, then open <0>http://{host}</0> or scan the QR code on the machine's display."
 msgstr "A máquina reinicia e se conecta à sua rede. Conecte também este dispositivo a {ssid} e abra <0>http://{host}</0> ou escaneie o código QR na tela da máquina."
@@ -5814,6 +5846,10 @@ msgstr "A bomba nunca fica abaixo deste valor enquanto tiver um alvo de pressão
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "The pump runs with the 3-way valve closed until pressure stops rising. Then the pump stops and the valve opens, which should release the pressure to about 0 bar."
 msgstr "A bomba funciona com a válvula de 3 vias fechada até a pressão parar de subir. Depois, a bomba para e a válvula abre, o que deve liberar a pressão para cerca de 0 bar."
+
+#: src/components/PumpFlowCalibration/calibrationShot.js
+msgid "The run did not start: {reasons}."
+msgstr "A execução não começou: {reasons}."
 
 #: src/pages/Settings/tabs/BluetoothTab.jsx
 msgid "The scale was found, but the Bluetooth connection failed. Try again or restart the scale."
@@ -5928,7 +5964,7 @@ msgctxt "connection failure"
 msgid "timed out"
 msgstr "tempo esgotado"
 
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
+#: src/components/PumpFlowCalibration/calibrationShot.js
 msgid "Timeout waiting for shot to finish (5min)."
 msgstr "Tempo esgotado aguardando o fim da extração (5 min)."
 
@@ -6044,7 +6080,7 @@ msgstr "Valor entre aspas não fechado."
 msgid "Unfavorite"
 msgstr "Remover dos favoritos"
 
-#: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
+#: src/components/PumpFlowCalibration/calibrationShot.js
 msgid "unknown"
 msgstr "desconhecido"
 

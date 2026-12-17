@@ -9,6 +9,7 @@ export const PHASE = Object.freeze({
   ERROR: 'error',
 });
 
+export const MODE_STANDBY = 0;
 export const MODE_BREW = 1;
 export const SHOT_END_TIMEOUT_MS = 5 * 60 * 1000;
 export const POST_MODE_SETTLE_MS = 1500;
