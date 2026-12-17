@@ -76,7 +76,7 @@ class GaggiMateClient {
     void init(const String &deviceName);
     void loop();
 
-    bool isReadyForConnection() const { return _initialized; }
+    bool isReadyForConnection() const { return _initialized && !_restarting; }
     bool connectToServer();
     bool isConnected() const { return _connected; }
     void disconnect() { _connected = false; }
@@ -138,11 +138,13 @@ class GaggiMateClient {
     void onSystemInfo(SystemInfoCallback cb) { _systemInfoCb = std::move(cb); }
     void onSensorData(SensorCallback cb) { _sensorCb = std::move(cb); }
     void onButtonState(ButtonCallback cb) { _buttonCb = std::move(cb); }
-    // Sim only: inject a physical button edge as if the controller board reported it.
-    void simulateButton(uint8_t index, bool pressed) {
-        if (_buttonCb)
-            _buttonCb(index, pressed);
-    }
+    // Sim only: the brew (0) or steam (1) input of the controller board changes. Reported at once while the link is
+    // up; a change made while it is down is reported once it is back.
+    void simulateButton(uint8_t index, bool pressed);
+    // Sim only: the controller restarts. The link drops at once and comes back after downMs.
+    void simulateRestart(uint32_t downMs);
+    // Sim only: the controller reports error `code`, as it would over the link; ERROR_CODE_NONE clears the error.
+    void simulateError(int code);
     void onAutotuneResult(AutotuneResultCallback cb) { _autotuneResultCb = std::move(cb); }
     void onVolumetricMeasurement(VolumetricCallback cb) { _volumetricCb = std::move(cb); }
     void onScaleMeasurement(ScaleCallback cb) { _scaleCb = std::move(cb); }
@@ -153,11 +155,21 @@ class GaggiMateClient {
     void onError(ErrorCallback cb) { _errorCb = std::move(cb); }
 
   private:
+    static constexpr uint8_t SIM_BUTTON_COUNT = 2;
+
+    void reportPending();
+
     MockController _mock;
 
     bool _initialized = false;
     bool _connected = false;
     bool _pendingConnect = false;
+    bool _restarting = false;
+    uint32_t _restartDoneMs = 0;
+    bool _buttonPressed[SIM_BUTTON_COUNT] = {};
+    bool _buttonPending[SIM_BUTTON_COUNT] = {};
+    bool _errorPending = false;
+    int _errorCode = ERROR_CODE_NONE;
     bool _autotunePending = false;
     uint32_t _autotuneDueMs = 0;
 

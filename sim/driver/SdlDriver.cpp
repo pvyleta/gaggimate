@@ -30,6 +30,11 @@ static lv_color_t *s_buf = nullptr;
 static int s_mouseX = 0;
 static int s_mouseY = 0;
 static bool s_mousePressed = false;
+// A touch from tap(): held for s_tapReads reads of the pointer while it moves from (x0, y0) to (x1, y1). Counted in
+// reads rather than milliseconds, so that a slow main loop cannot make LVGL miss it.
+static int s_tapReads = 0;
+static int s_tapReadsLeft = 0;
+static int s_tapX0 = 0, s_tapY0 = 0, s_tapX1 = 0, s_tapY1 = 0;
 static bool s_quit = false;
 
 static void disp_flush(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t *color_p) {
@@ -40,6 +45,14 @@ static void disp_flush(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t *co
 
 static void mouse_read(lv_indev_drv_t *drv, lv_indev_data_t *data) {
     (void)drv;
+    if (s_tapReadsLeft > 0) {
+        const int done = s_tapReads - s_tapReadsLeft--;
+        const int steps = s_tapReads - 1;
+        data->point.x = s_tapX0 + (s_tapX1 - s_tapX0) * done / steps;
+        data->point.y = s_tapY0 + (s_tapY1 - s_tapY0) * done / steps;
+        data->state = LV_INDEV_STATE_PR;
+        return;
+    }
     data->point.x = s_mouseX;
     data->point.y = s_mouseY;
     data->state = s_mousePressed ? LV_INDEV_STATE_PR : LV_INDEV_STATE_REL;
@@ -159,16 +172,50 @@ bool SdlDriver::installSDCard() { return SD_MMC.begin("/sdcard", true, false); }
 
 bool SdlDriver::shouldQuit() const { return s_quit; }
 
-void SdlDriver::screenshot(const char *path) {
+void SdlDriver::tap(int x, int y, int toX, int toY) {
+    // Two pressed reads make a click, well short of a long press; a swipe spreads its move over eight.
+    s_tapReads = (x == toX && y == toY) ? 2 : 8;
+    s_tapReadsLeft = s_tapReads;
+    s_tapX0 = x;
+    s_tapY0 = y;
+    s_tapX1 = toX;
+    s_tapY1 = toY;
+    s_mouseX = toX; // where the pointer rests once released
+    s_mouseY = toY;
+}
+
+static bool saveFrame(SDL_RWops *out) {
     SDL_SetRenderDrawColor(s_renderer, BEZEL_R, BEZEL_G, BEZEL_B, 0xFF);
     SDL_RenderClear(s_renderer);
     SDL_RenderCopy(s_renderer, s_texture, nullptr, nullptr);
     SDL_RenderCopy(s_renderer, s_mask, nullptr, nullptr); // round off the corners
     SDL_Surface *surface = SDL_CreateRGBSurfaceWithFormat(0, DISP_W, DISP_H, 16, SDL_PIXELFORMAT_RGB565);
+    bool saved = false;
     if (surface) {
-        SDL_RenderReadPixels(s_renderer, nullptr, SDL_PIXELFORMAT_RGB565, surface->pixels, surface->pitch);
-        SDL_SaveBMP(surface, path);
+        saved = SDL_RenderReadPixels(s_renderer, nullptr, SDL_PIXELFORMAT_RGB565, surface->pixels, surface->pitch) == 0 &&
+                SDL_SaveBMP_RW(surface, out, 0) == 0;
         SDL_FreeSurface(surface);
     }
     SDL_RenderPresent(s_renderer);
+    return saved;
+}
+
+bool SdlDriver::screenshot(const char *path) {
+    SDL_RWops *out = SDL_RWFromFile(path, "wb");
+    if (!out)
+        return false;
+    const bool saved = saveFrame(out);
+    return SDL_RWclose(out) == 0 && saved;
+}
+
+std::vector<uint8_t> SdlDriver::screenshotBmp() {
+    // SDL saves the 16-bit frame as 24- or 32-bit pixels; this leaves room for either and for the header.
+    std::vector<uint8_t> bmp(DISP_W * DISP_H * 4 + 1024);
+    SDL_RWops *out = SDL_RWFromMem(bmp.data(), (int)bmp.size());
+    if (!out)
+        return {};
+    const bool saved = saveFrame(out);
+    bmp.resize(saved ? (size_t)SDL_RWtell(out) : 0);
+    SDL_RWclose(out);
+    return bmp;
 }

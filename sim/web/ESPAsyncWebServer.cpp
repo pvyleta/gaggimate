@@ -6,6 +6,7 @@
 #include <arpa/inet.h>
 #include <cctype>
 #include <cerrno>
+#include <csignal>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -22,6 +23,12 @@ static std::vector<AsyncWebServer *> g_servers;
 void gm_web_pump() {
     for (auto *s : g_servers)
         s->pump();
+}
+
+static std::vector<AsyncCallbackWebHandler> g_simRoutes;
+
+void gm_web_sim_route(const char *uri, WebRequestMethod method, ArRequestHandlerFunction handler) {
+    g_simRoutes.push_back({(int)method, uri, std::move(handler)});
 }
 
 // ---- SHA1 + base64 (for the WebSocket handshake) --------------------------
@@ -300,6 +307,9 @@ AsyncStaticWebHandler &AsyncWebServer::serveStatic(const char *uri, FS &fs, cons
 void AsyncWebServer::begin() {
     if (_listenFd >= 0)
         return;
+    // A client that closes its connection while a reply or a WebSocket frame is still being written to it would raise
+    // SIGPIPE and end the simulator; ignored, the write fails with EPIPE and only that connection is dropped.
+    signal(SIGPIPE, SIG_IGN);
     uint16_t port = _port < 1024 ? 8080 : _port; // avoid needing root for :80
     _listenFd = socket(AF_INET, SOCK_STREAM, 0);
     int yes = 1;
@@ -315,7 +325,7 @@ void AsyncWebServer::begin() {
         _listenFd = -1;
         return;
     }
-    fprintf(stderr, "[sim-web] WebUI server on http://localhost:%u/\n", port);
+    fprintf(stderr, "[sim-web] WebUI server on http://127.0.0.1:%u/\n", port);
     g_servers.push_back(this);
 }
 
@@ -544,6 +554,15 @@ bool AsyncWebServer::handleHttp(Conn &c) {
 
 void AsyncWebServer::dispatch(Conn &c, AsyncWebServerRequest &req) {
     std::string path(req._url.c_str());
+    for (auto &r : g_simRoutes) {
+        if (r._uri == path) {
+            if (r._method & req._method)
+                r._handler(&req);
+            else
+                req.send(405, "text/plain", "Method Not Allowed");
+            return;
+        }
+    }
     for (auto &r : _routes) {
         const bool uriMatch = r._prefix ? path.rfind(r._uri, 0) == 0 : r._uri == path;
         if ((r._method == HTTP_ANY || (r._method & req._method)) && uriMatch && (!r._filter || r._filter(&req))) {

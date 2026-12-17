@@ -5,15 +5,63 @@
 #include "ESPAsyncWebServer.h"
 #include "SdlDriver.h"
 #include <Arduino.h>
+#include <SDL.h>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <display/core/Controller.h>
 #include <display/plugins/ShotHistoryPlugin.h>
 #include <display/ui/default/DefaultUI.h>
+#include <vector>
 
 // The generated UI event handlers reference this global (see main.h on device).
 Controller controller;
+
+// The endpoints that drive the simulator without a window, e.g. from automated tests (sim/README.md).
+static void addSimRoutes() {
+    gm_web_sim_route("/sim/tap", HTTP_POST, [](AsyncWebServerRequest *req) {
+        if (!req->hasArg("x") || !req->hasArg("y")) {
+            req->send(400, "text/plain", "POST /sim/tap?x=N&y=N[&tox=N&toy=N]\n");
+            return;
+        }
+        const int x = req->arg("x").toInt();
+        const int y = req->arg("y").toInt();
+        SdlDriver::getInstance()->tap(x, y, req->hasArg("tox") ? req->arg("tox").toInt() : x,
+                                      req->hasArg("toy") ? req->arg("toy").toInt() : y);
+        req->send(200, "text/plain", "ok\n");
+    });
+    gm_web_sim_route("/sim/screenshot", HTTP_POST, [](AsyncWebServerRequest *req) {
+        const std::vector<uint8_t> bmp = SdlDriver::getInstance()->screenshotBmp();
+        if (bmp.empty()) {
+            req->send(500, "text/plain", String("screenshot failed: ") + SDL_GetError() + "\n");
+            return;
+        }
+        req->send(req->beginResponse(200, "image/bmp", bmp.data(), bmp.size()));
+    });
+    gm_web_sim_route("/sim/button", HTTP_POST, [](AsyncWebServerRequest *req) {
+        const long index = req->arg("index").toInt();
+        if (!req->hasArg("index") || index < 0 || index > 1 || !req->hasArg("pressed")) {
+            req->send(400, "text/plain", "POST /sim/button?index=0|1&pressed=0|1\n");
+            return;
+        }
+        controller.getClientController()->simulateButton(index, req->arg("pressed").toInt() != 0);
+        req->send(200, "text/plain", "ok\n");
+    });
+    gm_web_sim_route("/sim/controller/restart", HTTP_POST, [](AsyncWebServerRequest *req) {
+        const long down = req->hasArg("down") ? req->arg("down").toInt() : 2000;
+        controller.getClientController()->simulateRestart(down > 0 ? down : 0);
+        req->send(200, "text/plain", "ok\n");
+    });
+    gm_web_sim_route("/sim/controller/error", HTTP_POST, [](AsyncWebServerRequest *req) {
+        const long code = req->arg("code").toInt();
+        if (!req->hasArg("code") || code < 0) {
+            req->send(400, "text/plain", "POST /sim/controller/error?code=N\n");
+            return;
+        }
+        controller.getClientController()->simulateError(code);
+        req->send(200, "text/plain", "ok\n");
+    });
+}
 
 int main(int argc, char **argv) {
     // Optional: `--screenshot <path> [delayMs]` renders for a bit, saves a BMP, exits.
@@ -31,6 +79,7 @@ int main(int argc, char **argv) {
     }
 
     controller.setup(); // builds the UI, installs the SDL driver, marks screen ready
+    addSimRoutes();
 
     // The sim has a real network (the WebUI is reachable), so present as Wi-Fi
     // connected: seeding credentials sends setupWifi() down the STA path, and the
@@ -50,7 +99,6 @@ int main(int argc, char **argv) {
     SdlDriver *drv = SdlDriver::getInstance();
     DefaultUI *ui = controller.getUI();
     const unsigned long start = millis();
-    bool shotTaken = false;
 
     while (!drv->shouldQuit()) {
         controller.loop();      // connection lifecycle, comms pump, plugins
@@ -105,9 +153,11 @@ int main(int argc, char **argv) {
 
         drv->pumpAndRender();
 
-        if (shotPath && !shotTaken && millis() - start >= shotDelayMs) {
-            drv->screenshot(shotPath);
-            shotTaken = true;
+        if (shotPath && millis() - start >= shotDelayMs) {
+            if (!drv->screenshot(shotPath)) {
+                fprintf(stderr, "screenshot to %s failed: %s\n", shotPath, SDL_GetError());
+                return 1;
+            }
             break;
         }
         delay(5);
