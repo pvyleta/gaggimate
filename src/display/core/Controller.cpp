@@ -102,6 +102,10 @@ void Controller::setup() {
     }
     profileManager = new ProfileManager(fs, "/p", settings, pluginManager);
     profileManager->setup();
+#ifdef GM_DRINKS // the fork's drinks (#381), next to the profiles they point at
+    drinkStore = new DrinkStore(fs, "/drinks.json", profileManager);
+    drinkStore->setup();
+#endif
 #ifndef GAGGIMATE_SIM // mDNS/HomeKit are device-only
     if (settings.isHomekit())
         pluginManager->registerPlugin(new HomekitPlugin(settings.getWifiSsid(), settings.getWifiPassword()));
@@ -1978,6 +1982,22 @@ void Controller::handleProfileButton(bool pressed, const String &id) {
         activate();
     }
 }
+
+#ifdef GM_DRINKS
+bool Controller::selectDrink(const std::string &id) {
+    drinks::Drink drink;
+    if (drinkStore == nullptr || !drinkStore->select(id, drink) || !profileManager->selectProfile(drink.profileId.c_str()))
+        return false;
+    // Only the profile in memory changes: the drink's weight never overwrites the profile's own.
+    Profile &profile = profileManager->getSelectedProfile();
+    const float adjust = drinks::weightAdjustment(drink, profile.isVolumetric() ? profile.getTotalVolume() : 0.0f);
+    if (adjust != 0.0f) {
+        profile.adjustVolumetricTarget(adjust);
+        handleProfileUpdate();
+    }
+    return true;
+}
+#endif
 
 void Controller::handleProfileUpdate() {
     pluginManager->trigger("boiler:targetTemperature:change", "value", profileManager->getSelectedProfile().temperature);

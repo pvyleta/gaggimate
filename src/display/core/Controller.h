@@ -15,6 +15,9 @@
 #include <memory>
 #include <mutex>
 #include <vector>
+#ifdef GM_DRINKS
+#include <DrinkStore.h> // fork/display
+#endif
 #ifndef GAGGIMATE_HEADLESS
 #include <display/ui/default/DefaultUI.h>
 #endif
@@ -99,6 +102,11 @@ class Controller {
     std::recursive_mutex &getProcessLock() const { return processMutex; }
     Settings &getSettings() { return settings; }
     ProfileManager *getProfileManager() { return profileManager; }
+#ifdef GM_DRINKS // the fork's drinks (#381)
+    DrinkStore *getDrinkStore() { return drinkStore; }
+    // Selects the drink: its profile, with the brew ending at the drink's weight. False when there is no such drink.
+    bool selectDrink(const std::string &id);
+#endif
 #ifndef GAGGIMATE_HEADLESS
     DefaultUI *getUI() const { return ui; }
     bool areGaugeSetpointsInside() const { return gaugeSetpointsInside; }
@@ -246,6 +254,9 @@ class Controller {
 
     // Private Attributes
     Driver *driver = nullptr;
+#ifdef GM_DRINKS
+    DrinkStore *drinkStore = nullptr;
+#endif
 #ifndef GAGGIMATE_HEADLESS
     DefaultUI *ui = nullptr;
     bool gaugeSetpointsInside = false;
