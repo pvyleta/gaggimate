@@ -367,6 +367,10 @@ msgstr "I frame di animazione non sono supportati in questo ambiente."
 msgid "Annotations"
 msgstr "Annotazioni"
 
+#: src/pages/Settings/tabs/SystemTab.jsx
+msgid "Another update is under way."
+msgstr "È già in corso un altro aggiornamento."
+
 #: src/app/AppSettings.jsx
 #: src/components/Navigation.jsx
 msgid "App Settings"
@@ -1514,6 +1518,7 @@ msgstr "Disconnetti"
 #: src/pages/Settings/index.jsx
 #: src/pages/Settings/tabs/BluetoothTab.jsx
 #: src/pages/Settings/tabs/CalibrationTab.jsx
+#: src/pages/Settings/tabs/SystemTab.jsx
 msgid "Dismiss"
 msgstr "Ignora"
 
@@ -3254,6 +3259,10 @@ msgstr "Nessun obiettivo"
 #: src/pages/ShotHistory/HistoryCard.jsx
 msgid "No timestamp available"
 msgstr "Nessun timestamp disponibile"
+
+#: src/pages/Settings/tabs/SystemTab.jsx
+msgid "No update information yet. Check the internet connection, then press Save Channel & Refresh."
+msgstr "Nessuna informazione sugli aggiornamenti per ora. Controlla la connessione a internet, poi premi «Salva canale e aggiorna»."
 
 #: src/pages/Settings/tabs/CalibrationTab.jsx
 msgid "No valid gains were produced. Your existing PID settings have been preserved. Try increasing Test Duration or confirm the boiler was cold at start."
@@ -5839,6 +5848,26 @@ msgstr "Il test è stato interrotto prima del termine."
 msgid "The update could not be completed and the device kept its current firmware. Check the network connection and start the update again."
 msgstr "Non è stato possibile completare l'aggiornamento e il dispositivo ha mantenuto il firmware attuale. Controlla la connessione di rete e avvia di nuovo l'aggiornamento."
 
+#: src/pages/Settings/tabs/SystemTab.jsx
+msgid "The update did not start: a shot, steam, hot water or grind is running."
+msgstr "L'aggiornamento non è partito: è in corso uno shot, vapore, acqua calda o una macinatura."
+
+#: src/pages/Settings/tabs/SystemTab.jsx
+msgid "The update did not start: another update is under way."
+msgstr "L'aggiornamento non è partito: è già in corso un altro aggiornamento."
+
+#: src/pages/Settings/tabs/SystemTab.jsx
+msgid "The update did not start: the PID autotune is running."
+msgstr "L'aggiornamento non è partito: è in corso l'autotune PID."
+
+#: src/pages/Settings/tabs/SystemTab.jsx
+msgid "The update did not start: there is no update to install. Press Save Channel & Refresh to check again."
+msgstr "L'aggiornamento non è partito: non c'è nessun aggiornamento da installare. Premi «Salva canale e aggiorna» per controllare di nuovo."
+
+#: src/pages/Settings/tabs/SystemTab.jsx
+msgid "The update did not start."
+msgstr "L'aggiornamento non è partito."
+
 #: src/app/AppSettings.jsx
 #: src/pages/Settings/tabs/GeneralTab.jsx
 msgid "Theme"
@@ -6159,6 +6188,14 @@ msgstr "Aggiorna Headless"
 #: src/app/AppSettings.jsx
 msgid "Updates"
 msgstr "Aggiornamenti"
+
+#: src/pages/Settings/tabs/SystemTab.jsx
+msgid "Updates wait until the PID autotune has ended."
+msgstr "Gli aggiornamenti attendono la fine dell'autotune PID."
+
+#: src/pages/Settings/tabs/SystemTab.jsx
+msgid "Updates wait until the shot, steam, hot water or grind has ended."
+msgstr "Gli aggiornamenti attendono la fine di shot, vapore, acqua calda o macinatura."
 
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "Updating controller firmware"
@@ -6620,6 +6657,10 @@ msgstr "Resa:"
 #: src/pages/SetupWizard/index.jsx
 msgid "You can run this wizard again any time from Settings → System."
 msgstr "Puoi eseguire di nuovo questa configurazione guidata in qualsiasi momento da Impostazioni → Sistema."
+
+#: src/pages/Settings/tabs/SystemTab.jsx
+msgid "You're running the latest version."
+msgstr "Stai usando la versione più recente."
 
 #: src/utils/machineProfiles.js
 msgid "Your {currentBoard} board is not compatible with the {profileName} dual boiler machine. You will need a GaggiMate Max board."

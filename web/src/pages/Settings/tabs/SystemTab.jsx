@@ -9,6 +9,8 @@ import { faCaretRight } from '@fortawesome/free-solid-svg-icons/faCaretRight';
 import { Spinner } from '../../../components/Spinner.jsx';
 import Section from '../../../components/Card.jsx';
 import { PatchNotes } from '../PatchNotes.jsx';
+import { updateBlockedBy, updateGreyReason, updateRefusal } from '../../../utils/updateBlock.js';
+import uuidv4 from '../../../utils/uuid.js';
 
 const imageUrlToBase64 = async blob => {
   return new Promise((onSuccess, onError) => {
@@ -244,6 +246,24 @@ export function SystemTab() {
   const lat = machine.value.status.lat;
   const rtx = machine.value.status.rtx;
   const headless = !!machine.value.capabilities.headless;
+  const updateBlocked = !!updateBlockedBy(machine.value.status);
+  const updateNote = {
+    current: t`You're running the latest version.`,
+    unchecked: t`No update information yet. Check the internet connection, then press Save Channel & Refresh.`,
+    process: t`Updates wait until the shot, steam, hot water or grind has ended.`,
+    autotune: t`Updates wait until the PID autotune has ended.`,
+    updating: t`Another update is under way.`,
+  }[updateGreyReason(machine.value.status, formData)];
+  // The rid of the last req:ota-start sent from this page, and the module's refusal of it.
+  const updateRidRef = useRef(null);
+  const [refusal, setRefusal] = useState(null);
+  const refusalText = {
+    process: t`The update did not start: a shot, steam, hot water or grind is running.`,
+    autotune: t`The update did not start: the PID autotune is running.`,
+    updating: t`The update did not start: another update is under way.`,
+    nothing: t`The update did not start: there is no update to install. Press Save Channel & Refresh to check again.`,
+    other: t`The update did not start.`,
+  }[refusal];
 
   const downloadSupportData = useCallback(async () => {
     try {
@@ -288,6 +308,18 @@ export function SystemTab() {
   }, [apiService]);
 
   useEffect(() => {
+    const listenerId = apiService.on('evt:ota-refused', msg => {
+      const reason = updateRefusal(msg, updateRidRef.current);
+      if (!reason) return;
+      updateRidRef.current = null;
+      setRefusal(reason);
+    });
+    return () => {
+      apiService.off('evt:ota-refused', listenerId);
+    };
+  }, [apiService]);
+
+  useEffect(() => {
     const listenerId = apiService.on('evt:history-rebuild-progress', msg => {
       setRebuildProgress({
         total: msg.total || 0,
@@ -326,7 +358,10 @@ export function SystemTab() {
 
   const onUpdate = useCallback(
     component => {
-      apiService.send({ tp: 'req:ota-start', cp: component });
+      const rid = uuidv4();
+      updateRidRef.current = rid;
+      setRefusal(null);
+      apiService.send({ tp: 'req:ota-start', cp: component, rid });
     },
     [apiService],
   );
@@ -451,10 +486,27 @@ export function SystemTab() {
               latestVersion={formData.latestVersion}
             />
           </div>
+          {updateNote && (
+            <div role='status' className='alert alert-info md:col-span-2'>
+              <span>{updateNote}</span>
+            </div>
+          )}
+          {refusalText && (
+            <div role='alert' className='alert alert-error flex justify-between md:col-span-2'>
+              <span>{refusalText}</span>
+              <button
+                type='button'
+                className='btn btn-ghost btn-sm'
+                onClick={() => setRefusal(null)}
+              >
+                <Trans>Dismiss</Trans>
+              </button>
+            </div>
+          )}
           <button
             type='button'
             className='btn btn-secondary btn-sm'
-            disabled={!formData.controllerUpdateAvailable || submitting}
+            disabled={!formData.controllerUpdateAvailable || submitting || updateBlocked}
             onClick={() => onUpdate('controller')}
           >
             <Trans>Update Controller</Trans>
@@ -462,7 +514,7 @@ export function SystemTab() {
           <button
             type='button'
             className='btn btn-secondary btn-sm'
-            disabled={!formData.displayUpdateAvailable || submitting}
+            disabled={!formData.displayUpdateAvailable || submitting || updateBlocked}
             onClick={() => onUpdate('display')}
           >
             {headless ? <Trans>Update Headless</Trans> : <Trans>Update Display</Trans>}
@@ -473,7 +525,8 @@ export function SystemTab() {
               className='btn btn-secondary btn-sm flex-auto'
               disabled={
                 (!formData.controllerUpdateAvailable && !formData.displayUpdateAvailable) ||
-                submitting
+                submitting ||
+                updateBlocked
               }
               onClick={() => onUpdate('both')}
             >
