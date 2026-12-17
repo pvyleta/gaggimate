@@ -294,6 +294,7 @@ void Controller::setupBluetooth() {
             waitingForController = false;
             applyConnectionPriority(true);
             requestStateResend();
+            buttons.onLinkUp(millis());
         } else if (initialized) {
             pluginManager->trigger("controller:bluetooth:disconnect");
             waitingForController = true;
@@ -1730,6 +1731,11 @@ void Controller::onButtonEvent(uint8_t index, ButtonHandler::Event event) {
             onFlushRelease();
         else if (behavior == "water" && systemInfo.capabilities.dualBoiler)
             handleWaterButton(false);
+        break;
+    case Event::FOUND_ON:
+        ESP_LOGI(LOG_TAG, "Button %d was already on when the controller connected, waiting for it to be turned off", index);
+        if (behavior == "steam" && !systemInfo.capabilities.dualBoiler)
+            steamSwitchOn = true;
         break;
     }
 }
