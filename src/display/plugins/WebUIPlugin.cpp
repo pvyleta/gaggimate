@@ -96,8 +96,9 @@ void WebUIPlugin::loop() {
     const unsigned long now = millis();
     // Skip the (blocking, TLS) update check while a process is active: a brew/steam/grind
     // must not have the control loop stalled for the duration of the handshake, nor compete
-    // with it for memory. isActive() is the reliable "a process is running" signal.
-    if (!controller->isActive() && updateCheck.due(now)) {
+    // with it for memory. isActive() is the reliable "a process is running" signal. In AP mode there
+    // is no route to GitHub, so the check could only fail.
+    if (!apMode && !controller->isActive() && updateCheck.due(now)) {
         ota->checkForUpdates();
         pluginManager->trigger("ota:update:status", "value", ota->isUpdateAvailable() || ota->isUpdateAvailable(true));
         const bool versionKnown = !ota->getCurrentVersion().isEmpty();

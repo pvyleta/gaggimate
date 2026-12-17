@@ -42,7 +42,7 @@ class UpdateCheckSchedule {
 
   private:
     uint32_t from = 0;
-    uint32_t wait = UPDATE_CHECK_FIRST_DELAY;
+    uint32_t wait = UPDATE_CHECK_INTERVAL;
     uint32_t retry = UPDATE_CHECK_FIRST_RETRY;
 };
 
