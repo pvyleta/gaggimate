@@ -23,6 +23,7 @@ void test_offset_applies_whole_from_full_from_c() {
     TEST_ASSERT_EQUAL_FLOAT(FULL_FROM_C + 10.0f, boilerSetpoint(FULL_FROM_C, 10.0f));
     TEST_ASSERT_EQUAL_FLOAT(103.0f, boilerSetpoint(93.0f, 10.0f));
     TEST_ASSERT_EQUAL_FLOAT(150.0f, boilerSetpoint(140.0f, 10.0f));
+    TEST_ASSERT_EQUAL_FLOAT(FULL_FROM_C, shownTemperature(FULL_FROM_C + 10.0f, 10.0f));
     TEST_ASSERT_EQUAL_FLOAT(93.0f, shownTemperature(103.0f, 10.0f));
     TEST_ASSERT_EQUAL_FLOAT(140.0f, shownTemperature(150.0f, 10.0f));
 }
@@ -65,6 +66,11 @@ void test_large_negative_offset_applies_whole() {
     TEST_ASSERT_EQUAL_FLOAT(50.0f - offset, shownTemperature(50.0f, offset));
 }
 
+void test_largest_negative_offset_that_still_scales() {
+    const float offset = 1.0f - SPAN_C;
+    TEST_ASSERT_EQUAL_FLOAT(AMBIENT_C + (50.0f - AMBIENT_C) / SPAN_C, boilerSetpoint(50.0f, offset));
+}
+
 int main(int, char **) {
     UNITY_BEGIN();
     RUN_TEST(test_zero_offset_is_identity);
@@ -74,5 +80,6 @@ int main(int, char **) {
     RUN_TEST(test_shown_is_inverse_of_setpoint);
     RUN_TEST(test_shown_temperature_is_continuous_and_rising);
     RUN_TEST(test_large_negative_offset_applies_whole);
+    RUN_TEST(test_largest_negative_offset_that_still_scales);
     return UNITY_END();
 }
