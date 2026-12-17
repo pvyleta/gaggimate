@@ -236,6 +236,8 @@ class Settings {
     bool setMachineProfileSelection(const String &v);
     String getPid() const { return pid.get(); }
     String getSteamPid() const { return steamPid.get(); }
+    // The brew boiler's step response from the last autotune, "delay,lag,rate" (s, s, °C/s); empty when unknown.
+    String getBoilerStepResponse() const { return boilerStepResponse.get(); }
     String getPumpModelCoeffs() const { return pumpModelCoeffs.get(); }
     String getPumpSlipCoeffs() const { return pumpSlipCoeffs.get(); }
     String getWifiSsid() const { return wifiSsid.get(); }
@@ -400,6 +402,7 @@ class Settings {
     void setDelayAdjust(bool delay_adjust);
     void setPid(const String &pid);
     void setSteamPid(const String &pid);
+    void setBoilerStepResponse(const String &step);
     void setHeaterCoordinationEnabled(bool enabled);
     void setHeaterHandoverMs(int handoverMs);
     void setPumpModelCoeffs(const String &pumpModelCoeffs);
@@ -542,6 +545,7 @@ class Settings {
     Property<int> standbyTimeout{registry, "sbt", DEFAULT_STANDBY_TIMEOUT_MS};
     Property<String> pid{registry, "pid", DEFAULT_PID};
     Property<String> steamPid{registry, "steamPid", ""};
+    Property<String> boilerStepResponse{registry, "boilerStep", ""};
     Property<String> wifiSsid{registry, "ws", ""};
     Property<String> wifiPassword{registry, "wp", ""};
     Property<String> wifiApPassword{registry, "wap", ""}; // empty until generated on first start

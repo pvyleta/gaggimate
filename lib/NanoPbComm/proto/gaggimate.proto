@@ -116,6 +116,10 @@ message HeaterSettings {
     float steam_kp = 7;
     float steam_ki = 8;
     float steam_kd = 9;
+    // The brew boiler's full-power step response from the last autotune (AutotuneResult); 0 when unknown.
+    float boiler_delay_s = 10; // dead time, s
+    float boiler_lag_s = 11;   // lag, s
+    float boiler_rate = 12;    // steepest rise, °C/s
 }
 
 message MachineHardwareSettings {
@@ -270,6 +274,10 @@ message AutotuneResult {
     float ki = 2;
     float kd = 3;
     float kf = 4;
+    // The step response the gains were derived from; the display stores it and sends it back in HeaterSettings.
+    float delay_s = 5; // dead time, s
+    float lag_s = 6;   // lag, s
+    float rate = 7;    // steepest rise at full power, °C/s
 }
 
 message VolumetricMeasurement {
@@ -299,6 +307,7 @@ enum ErrorCode {
     ERROR_CODE_RUNAWAY = 4;
     ERROR_CODE_TIMEOUT = 5;
     ERROR_CODE_AUTOTUNE_TIMEOUT = 6;
+    ERROR_CODE_HEATER_RISE = 7;
 }
 
 message Error {

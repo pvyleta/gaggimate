@@ -12,6 +12,7 @@
 #include <peripherals/HardwareScale.h>
 #include <peripherals/Heater.h>
 #include <peripherals/HeaterCoordinator.h>
+#include <peripherals/HeaterRiseCheck.h>
 #include <peripherals/LedController.h>
 #include <peripherals/Max31855Thermocouple.h>
 #include <peripherals/PressureSensor.h>
@@ -47,6 +48,7 @@ class GaggiMateController {
     void handlePingTimeout(void);
     void stopOutputs();
     void thermalRunawayShutdown(void);
+    void checkHeaterRise(unsigned long now);
     void startPidAutotune(void);
     void stopPidAutotune(void);
     void sendSensorData(void);
@@ -78,6 +80,8 @@ class GaggiMateController {
     std::atomic<bool> steamLevelKnown{false};
     std::atomic<bool> tankLevelOK{false};
     std::atomic<float> steamRequestedSetpoint{0.0f};
+    HeaterRiseCheck heaterRiseCheck;
+    std::atomic<uint32_t> heaterRiseWindowMs{HeaterRiseCheck::MAX_WINDOW_MS};
     unsigned long lastSensorSend = 0;
     std::unique_ptr<PressureSensor> pressureSensor;
     std::unique_ptr<LedController> ledController;

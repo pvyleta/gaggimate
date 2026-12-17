@@ -38,7 +38,7 @@ void GaggiMateClient::loop() {
     if (_autotunePending && (int32_t)(millis() - _autotuneDueMs) >= 0) {
         _autotunePending = false;
         if (_autotuneResultCb)
-            _autotuneResultCb(58.397f, 1.027f, 249.055f, 0.0f); // plausible Gaggia PID
+            _autotuneResultCb(58.397f, 1.027f, 249.055f, 0.0f, 9.0f, 4.6f, 1.48f); // plausible Gaggia PID and step response
     }
     if (_connected)
         _mock.update();
@@ -60,7 +60,8 @@ gm::Payload GaggiMateClient::buildRelayControl(uint8_t index, bool open) {
     p.relay = {index, open};
     return p;
 }
-gm::Payload GaggiMateClient::buildHeaterSettings(float, float, float, float, bool, uint32_t, float, float, float) {
+gm::Payload GaggiMateClient::buildHeaterSettings(float, float, float, float, bool, uint32_t, float, float, float, float, float,
+                                                 float) {
     return {gm::Payload::Heater};
 }
 gm::Payload GaggiMateClient::buildPumpSettings(float, float, float, float, float, float, float, float) {
@@ -104,7 +105,7 @@ void GaggiMateClient::sendPumpControl(uint8_t index, PumpControlMode mode, float
     send(buildPumpControl(index, mode, power, pressure, flow));
 }
 void GaggiMateClient::sendRelayControl(uint8_t index, bool open) { send(buildRelayControl(index, open)); }
-void GaggiMateClient::sendHeaterSettings(float, float, float, float, bool, uint32_t, float, float, float) {}
+void GaggiMateClient::sendHeaterSettings(float, float, float, float, bool, uint32_t, float, float, float, float, float, float) {}
 void GaggiMateClient::sendPumpSettings(float, float, float, float, float, float, float, float, float, float, float, float,
                                        float) {}
 void GaggiMateClient::sendAutotune(uint32_t, uint32_t, uint32_t) {

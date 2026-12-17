@@ -67,12 +67,16 @@ void GaggiMateController::setup() {
     }
     heater = std::make_unique<Heater>(
         this->brewTemperature.get(), _config.heaterPin, [this]() { thermalRunawayShutdown(); },
-        [this](float Kp, float Ki, float Kd, float Kf) { _comms.sendAutotuneResult(Kp, Ki, Kd, Kf); },
+        [this](float Kp, float Ki, float Kd, float Kf, float delayS, float lagS, float rate) {
+            _comms.sendAutotuneResult(Kp, Ki, Kd, Kf, delayS, lagS, rate);
+        },
         [this]() { _comms.sendError(ERROR_CODE_AUTOTUNE_TIMEOUT); });
     if (_config.capabilites.dualBoiler) {
         heater2 = std::make_unique<Heater>(
             this->steamTemperature.get(), _config.altPin, [this]() { thermalRunawayShutdown(); },
-            [this](float Kp, float Ki, float Kd, float Kf) { _comms.sendAutotuneResult(Kp, Ki, Kd, Kf); },
+            [this](float Kp, float Ki, float Kd, float Kf, float delayS, float lagS, float rate) {
+                _comms.sendAutotuneResult(Kp, Ki, Kd, Kf, delayS, lagS, rate);
+            },
             [this]() { _comms.sendError(ERROR_CODE_AUTOTUNE_TIMEOUT); });
         heaterCoordinator = std::make_unique<HeaterCoordinator>(heater.get(), heater2.get());
         refill = std::make_unique<SimpleRelay>(_config.refillPin, _config.valveOn);
@@ -344,6 +348,12 @@ void GaggiMateController::setup() {
         if (heater2 != nullptr) {
             heater2->setTunings(settings.steam_kp, settings.steam_ki, settings.steam_kd);
         }
+        const uint32_t riseWindowMs =
+            HeaterRiseCheck::windowMsFor(settings.boiler_delay_s, settings.boiler_lag_s, settings.boiler_rate);
+        if (heaterRiseWindowMs.exchange(riseWindowMs) != riseWindowMs) {
+            ESP_LOGI(LOG_TAG, "Heater rise window %.1f s (boiler delay %.2f s, lag %.2f s, rise %.3f°C/s)",
+                     riseWindowMs / 1000.0f, settings.boiler_delay_s, settings.boiler_lag_s, settings.boiler_rate);
+        }
     });
     _comms.onPumpSettings([this](gm::PumpSettings settings) {
         if (_config.capabilites.dimming) {
@@ -436,6 +446,7 @@ void GaggiMateController::loop() {
     if (lastPingTime < now && (now - lastPingTime) / 1000 > PING_TIMEOUT_SECONDS) {
         handlePingTimeout();
     }
+    checkHeaterRise(now);
     if (_config.capabilites.dualBoiler)
         updateDualBoilerOutputs(now);
     if (!_config.capabilites.dualBoiler || lastSensorSend == 0 || now - lastSensorSend >= 250) {
@@ -598,6 +609,30 @@ void GaggiMateController::thermalRunawayShutdown() {
     }
     errorState = ERROR_CODE_RUNAWAY;
     _comms.sendError(ERROR_CODE_RUNAWAY);
+}
+
+// Brew boiler only. A dual boiler's steam heater runs mostly above the check's ceiling, and with heater coordination it
+// yields to the brew heater, so a high output there does not mean the steam boiler gets power.
+void GaggiMateController::checkHeaterRise(unsigned long now) {
+    HeaterRiseCheck::Sample sample{};
+    sample.nowMs = now;
+    sample.temperature = brewTemperature->read();
+    sample.outputPercent = heater->getDutyCycle();
+    sample.heaterOn = heater->isAutotuning() || heater->getSetpoint() > 0.0f;
+    sample.pumpOn = *pump->getPumpPowerPtr() > 0.0f;
+    heaterRiseCheck.setWindowMs(heaterRiseWindowMs);
+    if (!heaterRiseCheck.update(sample))
+        return;
+    ESP_LOGE(LOG_TAG,
+             "Boiler not heating: heater at %.0f%% for %.1f s, temperature %.2f°C (lowest %.2f°C, needs +%.0f°C). Sensor off the "
+             "boiler? Turning off heater and pump!",
+             sample.outputPercent, heaterRiseCheck.getWindowMs() / 1000.0f, sample.temperature,
+             heaterRiseCheck.getLowestTemperature(), HeaterRiseCheck::MIN_RISE_C);
+    // Latches until a restart like a thermal runaway, with its own error so the display can point at the sensor.
+    if (errorState != ERROR_CODE_RUNAWAY)
+        errorState = ERROR_CODE_HEATER_RISE;
+    stopOutputs();
+    _comms.sendError(errorState);
 }
 
 void GaggiMateController::sendSensorData() {

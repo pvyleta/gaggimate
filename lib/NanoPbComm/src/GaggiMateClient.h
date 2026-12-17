@@ -27,7 +27,9 @@ class GaggiMateClient {
         std::function<void(float temperature, float temperature2, float pressure, float puckFlow, float pumpFlow,
                            float puckResistance, float pumpPower, float heaterPower, float waterPumped)>;
     using ButtonCallback = std::function<void(uint8_t index, bool pressed)>;
-    using AutotuneResultCallback = std::function<void(float kp, float ki, float kd, float kf)>;
+    // delayS, lagS and rate: the boiler step response the gains came from; 0 from a controller that does not send it.
+    using AutotuneResultCallback =
+        std::function<void(float kp, float ki, float kd, float kf, float delayS, float lagS, float rate)>;
     using VolumetricCallback = std::function<void(float volume)>;
     using ScaleCallback =
         std::function<void(float weight, float cell1Weight, float cell2Weight, bool cell1Valid, bool cell2Valid)>;
@@ -78,7 +80,8 @@ class GaggiMateClient {
     gm::Payload buildPumpControl(uint8_t index, PumpControlMode mode, float power, float pressure, float flow);
     gm::Payload buildRelayControl(uint8_t index, bool open);
     gm::Payload buildHeaterSettings(float kp, float ki, float kd, float kf, bool heaterCoordinationEnabled, uint32_t handoverMs,
-                                    float steamKp, float steamKi, float steamKd);
+                                    float steamKp, float steamKi, float steamKd, float boilerDelayS, float boilerLagS,
+                                    float boilerRate);
     gm::Payload buildPumpSettings(float a, float b, float c, float d, float commutationGain, float convergenceGain,
                                   float integralGain, float maxPower, float slipA, float slipB, float slipC, float slipD,
                                   float minPower = 0.0f);
@@ -107,7 +110,7 @@ class GaggiMateClient {
     void sendPumpControl(uint8_t index, PumpControlMode mode, float power, float pressure, float flow);
     void sendRelayControl(uint8_t index, bool open); // index 0 = brew valve, 1 = alt relay
     void sendHeaterSettings(float kp, float ki, float kd, float kf, bool heaterCoordinationEnabled, uint32_t handoverMs,
-                            float steamKp, float steamKi, float steamKd);
+                            float steamKp, float steamKi, float steamKd, float boilerDelayS, float boilerLagS, float boilerRate);
     void sendPumpSettings(float a, float b, float c, float d, float commutationGain, float convergenceGain, float integralGain,
                           float maxPower, float slipA, float slipB, float slipC, float slipD, float minPower = 0.0f);
     void sendAutotune(uint32_t testTime, uint32_t samples, uint32_t heaterWattage);

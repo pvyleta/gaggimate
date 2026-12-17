@@ -52,7 +52,7 @@ class GaggiMateServer {
     gm::Payload buildSensorData(float temperature, float pressure, float puckFlow, float pumpFlow, float puckResistance,
                                 float pumpPower = 0.0f, float heaterPower = 0.0f, float waterPumped = 0.0f);
     gm::Payload buildButtonState(uint8_t index, bool pressed);
-    gm::Payload buildAutotuneResult(float kp, float ki, float kd, float kf);
+    gm::Payload buildAutotuneResult(float kp, float ki, float kd, float kf, float delayS, float lagS, float rate);
     gm::Payload buildVolumetricMeasurement(float volume);
     gm::Payload buildScaleMeasurement(float weight, float cell1Weight = 0.0f, float cell2Weight = 0.0f, bool cell1Valid = false,
                                       bool cell2Valid = false);
@@ -63,7 +63,7 @@ class GaggiMateServer {
     void sendSensorData(float temperature, float pressure, float puckFlow, float pumpFlow, float puckResistance,
                         float pumpPower = 0.0f, float heaterPower = 0.0f);
     void sendButtonState(uint8_t index, bool pressed);
-    void sendAutotuneResult(float kp, float ki, float kd, float kf);
+    void sendAutotuneResult(float kp, float ki, float kd, float kf, float delayS, float lagS, float rate);
     void sendVolumetricMeasurement(float volume);
     void sendScaleMeasurement(float weight, float cell1Weight = 0.0f, float cell2Weight = 0.0f, bool cell1Valid = false,
                               bool cell2Valid = false);

@@ -369,14 +369,21 @@ void Controller::setupBluetooth() {
         }
         if (error != ERROR_CODE_TIMEOUT && error != this->error) {
             this->error = error;
+            // The controller's stop ends a running autotune without a result; the error state would stay hidden behind it.
+            if (autotuning) {
+                autotuning = false;
+                pluginManager->trigger("controller:autotune:failed");
+            }
             deactivate();
             setMode(MODE_STANDBY);
             pluginManager->trigger(F("controller:error"));
             ESP_LOGE(LOG_TAG, "Received error %d", error);
         }
     });
-    comms.onAutotuneResult([this](float Kp, float Ki, float Kd, float Kf) {
-        ESP_LOGI(LOG_TAG, "Received autotune values: Kp=%.3f, Ki=%.3f, Kd=%.3f, Kf=%.3f (combined)", Kp, Ki, Kd, Kf);
+    comms.onAutotuneResult([this](float Kp, float Ki, float Kd, float Kf, float delayS, float lagS, float rate) {
+        ESP_LOGI(LOG_TAG,
+                 "Received autotune values: Kp=%.3f, Ki=%.3f, Kd=%.3f, Kf=%.3f (combined), L=%.2fs tau2=%.2fs k'=%.3f°C/s", Kp,
+                 Ki, Kd, Kf, delayS, lagS, rate);
         // Guard: older controller firmware could emit zero/NaN gains (#672
         // class). Reject — keep existing PID, surface as "Autotune Failed".
         if (!std::isfinite(Kp) || !std::isfinite(Ki) || !std::isfinite(Kd) || !std::isfinite(Kf) || Kp <= 0.0f ||
@@ -390,6 +397,13 @@ void Controller::setupBluetooth() {
         // Store in simplified format with combined Kf
         snprintf(pid, sizeof(pid), "%.3f,%.3f,%.3f,%.3f", Kp, Ki, Kd, Kf);
         settings.setPid(String(pid));
+        // The controller sizes its heater-rise check from the step response. A result without one (an older controller)
+        // clears the stored one, which an earlier autotune measured, possibly before the sensor or heater changed.
+        char step[48] = "";
+        if (std::isfinite(delayS) && std::isfinite(lagS) && std::isfinite(rate) && delayS > 0.0f && lagS > 0.0f && rate > 0.0f)
+            snprintf(step, sizeof(step), "%.3f,%.3f,%.4f", delayS, lagS, rate);
+        settings.setBoilerStepResponse(String(step));
+        setHeaterSettings();
         pluginManager->trigger("controller:autotune:result");
         autotuning = false;
     });
@@ -795,7 +809,11 @@ String Controller::getSystemStateMessage() const {
         return systemInfo.protocolVersion > gm_proto::PROTOCOL_VERSION ? "Version mismatch, update display"
                                                                        : "Version mismatch, update controller";
     case SYSTEM_ERROR:
-        return error == ERROR_CODE_RUNAWAY ? "Temperature error, restart..." : "Unknown error";
+        if (error == ERROR_CODE_RUNAWAY)
+            return "Temperature error, restart...";
+        if (error == ERROR_CODE_HEATER_RISE)
+            return "Boiler not heating, check sensor";
+        return "Unknown error";
     case SYSTEM_WAITING_CONTROLLER:
         return "Waiting for controller...";
     case SYSTEM_STARTING:
@@ -980,8 +998,11 @@ void Controller::setHeaterSettings() {
     parseFloatCsv(settings.getPid(), pid, 4, 0.0f);
     float steamPid[3];
     parseFloatCsv(settings.getSteamPid(), steamPid, 3, 0.0f);
+    float boilerStep[3];
+    parseFloatCsv(settings.getBoilerStepResponse(), boilerStep, 3, 0.0f);
     comms.sendHeaterSettings(pid[0], pid[1], pid[2], pid[3], settings.isHeaterCoordinationEnabled(),
-                             static_cast<uint32_t>(settings.getHeaterHandoverMs()), steamPid[0], steamPid[1], steamPid[2]);
+                             static_cast<uint32_t>(settings.getHeaterHandoverMs()), steamPid[0], steamPid[1], steamPid[2],
+                             boilerStep[0], boilerStep[1], boilerStep[2]);
 }
 
 int Controller::getTargetGrindDuration() const { return settings.getTargetGrindDuration(); }

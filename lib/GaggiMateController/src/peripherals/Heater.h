@@ -16,8 +16,9 @@ using heater_error_callback_t = std::function<void()>;
 using heater_autotune_fail_callback_t = std::function<void()>;
 // Kff = combinedKff = output units per watt (disturbance feedforward), derived
 // in Heater::loopAutotune as 1000 / heaterWattage when wattage > 0; 0 when the
-// caller didn't supply a wattage.
-using pid_result_callback_t = std::function<void(float Kp, float Ki, float Kd, float Kff)>;
+// caller didn't supply a wattage. delayS, lagS and rate are the boiler's full-power
+// step response the gains were derived from (Autotune's L, tau2 and k' in °C/s).
+using pid_result_callback_t = std::function<void(float Kp, float Ki, float Kd, float Kff, float delayS, float lagS, float rate)>;
 
 class HeaterCoordinator;
 

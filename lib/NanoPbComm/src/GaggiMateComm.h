@@ -74,5 +74,7 @@ constexpr int ERROR_CODE_RUNAWAY = 4;
 constexpr int ERROR_CODE_TIMEOUT = 5;
 // Autotune saw no reaction within its test window (distinct from TIMEOUT): no PID persist, no watchdog-disconnect UX.
 constexpr int ERROR_CODE_AUTOTUNE_TIMEOUT = 6;
+// The heater ran hard and the boiler reading did not rise (HeaterRiseCheck): latched until a restart, like RUNAWAY.
+constexpr int ERROR_CODE_HEATER_RISE = 7;
 
 #endif // GAGGIMATE_COMM_H
