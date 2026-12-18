@@ -1,0 +1,82 @@
+#ifndef DRINKS_HOME_H
+#define DRINKS_HOME_H
+
+#include <cstdint>
+#include <lvgl.h>
+#include <string>
+#include <vector>
+
+#include <Drinks.h>
+#include <WarmUp.h>
+#include <display/ui/default/eez/screens.h>
+
+class Controller;
+class DefaultUI;
+
+// The wide display's home (#384): while the machine warms, the boiler temperature, big; once warm, the drinks, four to
+// a page. Drawn in code on LVGL's top layer over upstream's brew screen, below the status bar, because the EEZ project
+// must keep upstream's list of screens (ADR 47). Upstream's screens stay for everything else: the menu, steam, water,
+// grind, settings, and the shot for now.
+//
+// Coloured parts are drawn white and then multiplied by one gradient over the whole view, so the number, the line and
+// the buttons look cut out of a single colour that is a little lighter at the top.
+class DrinksHome {
+  public:
+    DrinksHome(Controller *controller, DefaultUI *ui);
+
+    void init();
+    // Every UI loop. Shows the home over the brew screen when the machine idles in brew mode, hides it otherwise.
+    void loop(ScreensEnum current, ScreensEnum target);
+
+    // For the tests over the simulator's HTTP routes.
+    bool visible() const { return _visible; }
+    bool numberShown() const { return _visible && _showingNumber; }
+
+  private:
+    enum class Sheet : uint8_t { None, Status };
+
+    Controller *_controller;
+    DefaultUI *_ui;
+    warm_up::Tracker _warm;
+
+    lv_obj_t *_root = nullptr;
+    lv_obj_t *_numberView = nullptr;
+    lv_obj_t *_number = nullptr;
+    lv_obj_t *_numberSub = nullptr;
+    lv_obj_t *_barTrack = nullptr;
+    lv_obj_t *_bar = nullptr;
+    lv_obj_t *_drinksView = nullptr;
+    lv_obj_t *_tint = nullptr; // the multiply layer
+    lv_obj_t *_dots = nullptr;
+    lv_obj_t *_sheet = nullptr;
+
+    bool _visible = false;
+    bool _showingNumber = true;
+    bool _touched = false;
+    uint32_t _lastTouchMs = 0;
+    uint32_t _lastUpdateMs = 0;
+    int _page = 0;
+    Sheet _sheetShown = Sheet::None;
+    std::vector<drinks::Drink> _drinks;
+    std::string _selectedId;
+    std::string _shownKey; // what the drinks view was built from, to rebuild only on a change
+    lv_color_t _tintTop{};
+    lv_color_t _tintBottom{};
+
+    bool shouldShow(ScreensEnum current, ScreensEnum target) const;
+    void update(uint32_t now);
+    void buildNumberView();
+    void buildSheet();
+    void rebuildDrinks();
+    void setTint(lv_color_t top, lv_color_t bottom);
+    void showSheet(Sheet sheet);
+    void touch();
+    void onDrinkTapped(size_t index);
+    void onGesture(lv_dir_t dir);
+
+    static void onRootEvent(lv_event_t *e);
+    static void onDrinkEvent(lv_event_t *e);
+    static void onSheetButton(lv_event_t *e);
+};
+
+#endif // DRINKS_HOME_H

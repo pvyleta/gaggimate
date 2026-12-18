@@ -13,4 +13,4 @@ merge_base=$(git merge-base HEAD "$upstream") || {
     exit 1
 }
 git diff --name-only --no-renames --diff-filter=A "$merge_base" HEAD -- \
-    '*.c' '*.cpp' '*.h' '*.hpp' ':(exclude)src/display/ui' ':(exclude)src/display/drivers' ':(exclude)fork/ui-wide/eez'
+    '*.c' '*.cpp' '*.h' '*.hpp' ':(exclude)src/display/ui' ':(exclude)src/display/drivers' ':(exclude)fork/ui-wide/eez' ':(exclude)fork/ui-wide/drinks/assets'

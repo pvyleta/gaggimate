@@ -1985,8 +1985,13 @@ void Controller::handleProfileButton(bool pressed, const String &id) {
 
 #ifdef GM_DRINKS
 bool Controller::selectDrink(const std::string &id) {
+    if (drinkStore == nullptr)
+        return false;
+    const auto list = drinkStore->list();
+    const auto it = std::find_if(list.begin(), list.end(), [&id](const drinks::Drink &d) { return d.id == id; });
+    // Remembered only once its profile is selected, so that the selection never names a drink that cannot brew.
     drinks::Drink drink;
-    if (drinkStore == nullptr || !drinkStore->select(id, drink) || !profileManager->selectProfile(drink.profileId.c_str()))
+    if (it == list.end() || !profileManager->selectProfile(it->profileId.c_str()) || !drinkStore->select(id, drink))
         return false;
     // Only the profile in memory changes: the drink's weight never overwrites the profile's own.
     Profile &profile = profileManager->getSelectedProfile();
