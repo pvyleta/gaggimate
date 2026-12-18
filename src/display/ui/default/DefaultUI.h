@@ -15,6 +15,7 @@ class Controller;
 #if defined(GM_WIDE_UI) && defined(GM_DRINKS)
 class DrinksHome; // fork/ui-wide/drinks: the wide display's drinks home (#384)
 class DrinksShot; // and its shot (#385)
+class DrinksHistory; // and Menu > Shot history (#385)
 #endif
 
 constexpr int RERENDER_INTERVAL_IDLE = 2500;
@@ -198,6 +199,7 @@ class DefaultUI {
 #if defined(GM_WIDE_UI) && defined(GM_DRINKS)
     DrinksHome *drinksHome = nullptr;
     DrinksShot *drinksShot = nullptr;
+    DrinksHistory *drinksHistory = nullptr;
 #endif
     ProfileManager *profileManager;
 

@@ -1011,6 +1011,7 @@ class DrinksScreenTest(SimTestCase):
     """What the drinks screens' tests share: taps, a pixel of the screen, and the home with a given list of drinks."""
 
     RING = (67 - 41, 104)  # the first drink button's ring, left edge
+    STOP = (469, 104)  # the shot's stop button's red square while it runs; the graph button's centre after it
 
     def post(self, path):
         status, _headers, body = self.m.http("POST", path, form={})
@@ -1047,6 +1048,16 @@ class DrinksScreenTest(SimTestCase):
             self.assertLess(time.monotonic(), deadline, "the drinks never showed")
             time.sleep(2)
 
+    def brew(self):
+        self.home([{"id": "t-a", "name": "A", "weight": 36}])
+        self.tap(67, 104)  # the selected default: a tap starts it
+        self.wait(["process.active==true"], 5, "the shot")
+        time.sleep(1.5)
+
+    def stop(self):
+        self.tap(*self.STOP)
+        self.wait(["process.active==false"], 5, "the stop button")
+        time.sleep(1.0)
 
 
 @fork_only
@@ -1080,20 +1091,8 @@ class DrinksHomeTests(DrinksScreenTest):
 class DrinksShotTests(DrinksScreenTest):
     """#385: the shot over black with a stop button, then the summary, its graph, and back home."""
 
-    STOP = (469, 104)  # the stop button's red square while the shot runs; the graph button's centre after it
     GRAPH_RING = (469 - 41, 104)  # the graph button's ring, left edge
     COFFEE = (20, 220)  # low on the left: coffee once the shot ends, black in the graph
-
-    def brew(self):
-        self.home([{"id": "t-a", "name": "A", "weight": 36}])
-        self.tap(67, 104)  # the selected default: a tap starts it
-        self.wait(["process.active==true"], 5, "the shot")
-        time.sleep(1.5)
-
-    def stop(self):
-        self.tap(*self.STOP)
-        self.wait(["process.active==false"], 5, "the stop button")
-        time.sleep(1.0)
 
     def test_a_shot_shows_stop_then_the_summary_then_home(self):
         self.brew()
@@ -1127,6 +1126,30 @@ class DrinksShotTests(DrinksScreenTest):
         self.wait(["process.active==true"], 5, "the next shot")
         self.stop()
 
+
+@fork_only
+@unittest.skipUnless(WIDE, "the wide display's shot history (GM_SIM_ENV=display-sim-wide)")
+class DrinksHistoryTests(DrinksScreenTest):
+    """#385: Menu > Shot history lists the shot just made, and a tap shows its graph."""
+
+    ROW = (30, 26 + 36 + 22)  # the first row's left end
+
+    def row_shown(self):
+        r, g, b = self.pixel(*self.ROW)
+        return abs(r - 0x16) <= 8 and abs(g - 0x1A) <= 8 and abs(b - 0x22) <= 8  # the row's dark blue, in 16-bit colour
+
+    def test_a_shot_is_listed_and_its_graph_opens(self):
+        self.brew()
+        time.sleep(8)  # the history keeps shots longer than 7.5 s
+        self.stop()
+        self.tap(20, 220)  # leave the summary
+        self.tap(268, 220, 268, 30)  # swipe up: the menu
+        self.tap(268, 205)  # Shot history
+        self.assertTrue(self.row_shown(), "no shot listed")
+        self.tap(*self.ROW)
+        self.assertFalse(self.row_shown(), "the graph did not open")
+        self.tap(40, 42)  # Back to the list
+        self.assertTrue(self.row_shown(), "Back did not return to the list")
 
 if __name__ == "__main__":
     unittest.main()
