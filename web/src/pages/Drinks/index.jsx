@@ -372,8 +372,10 @@ export function Drinks() {
 
   // Status messages replace machine.value many times a second: load once per connection, not once per message.
   const connected = useComputed(() => machine.value.connected);
+  // A reconnect after a Wi-Fi drop keeps edits not saved yet; the save then sends them.
+  const dirtyRef = useRef(false);
   useSignalEffect(() => {
-    if (connected.value) load();
+    if (connected.value && !dirtyRef.current) load();
   });
 
   const editing = drinks?.find(d => d.id === editingId);
@@ -388,6 +390,7 @@ export function Drinks() {
   }, [drinks, profileIds, profilesLoading]);
   const blockingName = drinks?.find(d => d.id === firstError?.id)?.name.trim() || t`a drink`;
   const dirty = drinks !== null && JSON.stringify(drinks) !== saved;
+  dirtyRef.current = dirty;
 
   const update = changed => setDrinks(list => list.map(d => (d.id === changed.id ? changed : d)));
   const add = () => {
