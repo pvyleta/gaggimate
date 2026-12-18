@@ -324,7 +324,9 @@ void DrinksShot::loop() {
         _doneAtMs = now;
         show(View::Done);
     }
-    if (_view != View::Hidden && (_controller->getMode() != MODE_BREW || _controller->isErrorState())) {
+    // A steam drink switches to steam as its shot ends; its summary stays.
+    const int mode = _controller->getMode();
+    if (_view != View::Hidden && ((mode != MODE_BREW && mode != MODE_STEAM) || _controller->isErrorState())) {
         show(View::Hidden);
         return;
     }
