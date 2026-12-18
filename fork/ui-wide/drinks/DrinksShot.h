@@ -8,6 +8,7 @@
 #include <ShotTrace.h>
 
 class Controller;
+class DefaultUI;
 class DrinksGraph;
 
 // The wide display's shot (#385): while a brew runs, the coffee rises in the cup over black, with the weight, the time
@@ -16,7 +17,7 @@ class DrinksGraph;
 // upstream's screens.
 class DrinksShot {
   public:
-    explicit DrinksShot(Controller *controller);
+    DrinksShot(Controller *controller, DefaultUI *ui);
 
     void init();
     // Every UI loop, after the drinks home's, so the shot covers it.
@@ -29,6 +30,7 @@ class DrinksShot {
     enum class View : uint8_t { Hidden, Running, Done, Graph };
 
     Controller *_controller;
+    DefaultUI *_ui;
     shot_trace::Trace _trace;
     View _view = View::Hidden;
     uint32_t _lastUpdateMs = 0;
@@ -38,6 +40,7 @@ class DrinksShot {
     float _dose = 0.0f;
     float _weight = 0.0f;
     uint32_t _elapsedMs = 0;
+    bool _clearPending = false; // left the summary; the controller drops the shot once it settles
     bool _trackedRun = false; // the brew now running is one this screen follows
 
     lv_obj_t *_root = nullptr;
@@ -57,6 +60,7 @@ class DrinksShot {
 
     void show(View view);
     void goHome();
+    void clearWhenSettled(uint32_t now);
     void startRun(const std::string &name, const std::string &profile, const lv_img_dsc_t *icon);
     void updateRunning();
     void updateDone(uint32_t now);
