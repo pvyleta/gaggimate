@@ -47,6 +47,7 @@ struct Run {
     float groupWarmAtS = -1.0f; // group within 1.5 C of its steady temperature, with the boiler at target
     float warmSeenAtS = -1.0f;  // when the warm-up said warm
     bool boosted = false;
+    float boost = 0.0f; // the boost's setpoint
 };
 
 // One morning from cold: standby (target 0), then Brew.
@@ -56,10 +57,12 @@ Run morning(Warmup &w, Plant &p, bool enabled = true, uint32_t limitS = 3600) {
     w.update(now, p.tb, 0.0f, 0.0f, false, enabled);
     for (uint32_t s = 1; s <= limitS; s++) {
         now = s * 1000;
-        const float u = p.duty(w.isBoosting() ? BOOST_C : TARGET);
+        const float u = p.duty(w.isBoosting() ? w.boostSetpoint() : TARGET);
         const float sp = w.update(now, p.tb, u, TARGET, true, enabled);
-        if (sp == BOOST_C)
+        if (w.isBoosting()) {
             r.boosted = true;
+            r.boost = w.boostSetpoint();
+        }
         p.step(p.duty(sp), 1.0f);
         if (r.maxBoiler < p.tb)
             r.maxBoiler = p.tb;
@@ -115,7 +118,7 @@ void test_cold_start_boosts_and_hands_back() {
     Plant p;
     const Run r = morning(w, p);
     TEST_ASSERT_TRUE(r.boosted);
-    TEST_ASSERT_TRUE(r.maxBoiler <= BOOST_C + 0.5f);
+    TEST_ASSERT_TRUE(r.maxBoiler <= MAX_BOOST_C + 0.5f);
     TEST_ASSERT_TRUE(w.isWarm());
     TEST_ASSERT_TRUE(r.warmSeenAtS > 0);
     TEST_ASSERT_TRUE(w.takeLearned());
@@ -142,7 +145,7 @@ void test_learning_shortens_the_warm_up_without_overheating_the_group() {
         TEST_ASSERT_TRUE(r.boosted);
         TEST_ASSERT_TRUE(w.takeLearned());
         saved = w.learned();
-        TEST_ASSERT_TRUE(r.maxBoiler <= BOOST_C + 0.5f);
+        TEST_ASSERT_TRUE(r.maxBoiler <= MAX_BOOST_C + 0.5f);
         TEST_ASSERT_TRUE(r.maxGroup < p.groupSteady() + 1.0f); // the group never ends up hotter than it settles
         TEST_ASSERT_TRUE(r.warmSeenAtS > 0);
     }
@@ -151,6 +154,33 @@ void test_learning_shortens_the_warm_up_without_overheating_the_group() {
     // "Warm" is said no more than 3 minutes before the group is within 1.5 C, and no more than 3 minutes after.
     TEST_ASSERT_TRUE(r.warmSeenAtS > r.groupWarmAtS - 180.0f);
     TEST_ASSERT_TRUE(r.warmSeenAtS < r.groupWarmAtS + 180.0f);
+}
+
+void test_the_boost_scales_with_how_far_the_start_is_below_the_target() {
+    // With the offset of this plant's group (it settles 16 C below the boiler), from a steady start at T0.
+    const float offset = TARGET - Plant{}.groupSteady();
+    float boosts[3] = {};
+    const float starts[3] = {22.0f, 60.0f, 80.0f};
+    for (int i = 0; i < 3; i++) {
+        Warmup w;
+        w.configure("", RATE, offset);
+        Plant p;
+        p.tb = p.tg = starts[i];
+        const Run r = morning(w, p);
+        TEST_ASSERT_TRUE(r.boosted);
+        boosts[i] = r.boost;
+    }
+    TEST_ASSERT_TRUE(boosts[0] <= MAX_BOOST_C);
+    TEST_ASSERT_TRUE(boosts[1] < boosts[0]);
+    TEST_ASSERT_TRUE(boosts[2] < boosts[1]);
+    TEST_ASSERT_TRUE(boosts[2] > TARGET);
+
+    // A boiler more than 5 C below the target whose group is already at its steady temperature: no boost.
+    Warmup w;
+    w.configure("", RATE, offset);
+    Plant p;
+    p.tb = p.tg = TARGET - offset + 1.0f;
+    TEST_ASSERT_FALSE(morning(w, p).boosted);
 }
 
 void test_warm_start_does_not_boost() {
@@ -168,7 +198,7 @@ void test_a_shot_during_the_boost_hands_back_at_once() {
     Warmup w;
     w.configure("", RATE);
     w.update(0, 22.0f, 0.0f, 0.0f, false, true);
-    TEST_ASSERT_EQUAL_FLOAT(BOOST_C, w.update(1000, 22.0f, 1.0f, TARGET, true, true));
+    TEST_ASSERT_EQUAL_FLOAT(MAX_BOOST_C, w.update(1000, 22.0f, 1.0f, TARGET, true, true));
     TEST_ASSERT_EQUAL_FLOAT(TARGET, w.update(2000, 40.0f, 1.0f, TARGET, false, true));
     TEST_ASSERT_EQUAL(static_cast<int>(Phase::Done), static_cast<int>(w.getPhase()));
     // and stays handed back after the shot
@@ -181,16 +211,16 @@ void test_new_target_or_bad_reading_or_switch_off_hands_back() {
     Warmup w;
     w.configure("", RATE);
     w.update(0, 22.0f, 0.0f, 0.0f, false, true);
-    TEST_ASSERT_EQUAL_FLOAT(BOOST_C, w.update(1000, 22.0f, 1.0f, TARGET, true, true));
+    TEST_ASSERT_EQUAL_FLOAT(MAX_BOOST_C, w.update(1000, 22.0f, 1.0f, TARGET, true, true));
     TEST_ASSERT_EQUAL_FLOAT(TARGET + 2.0f, w.update(2000, 30.0f, 1.0f, TARGET + 2.0f, true, true));
 
     w.configure("", RATE);
     w.update(3000, 22.0f, 0.0f, 0.0f, false, true);
-    TEST_ASSERT_EQUAL_FLOAT(BOOST_C, w.update(4000, 22.0f, 1.0f, TARGET, true, true));
+    TEST_ASSERT_EQUAL_FLOAT(MAX_BOOST_C, w.update(4000, 22.0f, 1.0f, TARGET, true, true));
     TEST_ASSERT_EQUAL_FLOAT(TARGET, w.update(5000, 0.0f, 1.0f, TARGET, true, true));
 
     w.update(6000, 22.0f, 0.0f, 0.0f, false, true);
-    TEST_ASSERT_EQUAL_FLOAT(BOOST_C, w.update(7000, 22.0f, 1.0f, TARGET, true, true));
+    TEST_ASSERT_EQUAL_FLOAT(MAX_BOOST_C, w.update(7000, 22.0f, 1.0f, TARGET, true, true));
     TEST_ASSERT_EQUAL_FLOAT(TARGET, w.update(8000, 30.0f, 1.0f, TARGET, true, false));
 }
 
@@ -212,7 +242,7 @@ void test_boost_ends_after_its_time_limit() {
     w.update(0, 22.0f, 0.0f, 0.0f, false, true);
     uint32_t s = 1;
     for (; s < MAX_BOOST_MS / 1000 + 5; s++) {
-        if (w.update(s * 1000, 22.0f, 0.0f, TARGET, true, true) != BOOST_C)
+        if (w.update(s * 1000, 22.0f, 0.0f, TARGET, true, true) != MAX_BOOST_C)
             break;
     }
     TEST_ASSERT_TRUE(s * 1000 >= MAX_BOOST_MS);
@@ -236,6 +266,7 @@ int main() {
     RUN_TEST(test_ring_round_trip_and_bad_values_dropped);
     RUN_TEST(test_cold_start_boosts_and_hands_back);
     RUN_TEST(test_learning_shortens_the_warm_up_without_overheating_the_group);
+    RUN_TEST(test_the_boost_scales_with_how_far_the_start_is_below_the_target);
     RUN_TEST(test_warm_start_does_not_boost);
     RUN_TEST(test_a_shot_during_the_boost_hands_back_at_once);
     RUN_TEST(test_new_target_or_bad_reading_or_switch_off_hands_back);

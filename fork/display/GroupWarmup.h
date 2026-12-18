@@ -8,9 +8,16 @@
 #include <string>
 
 // Boost warm-up of the group head (#380, ADR 49). The boiler reaches brew temperature in minutes; the brass group head
-// behind it takes 15 to 20. On a cold start the boiler is held at BOOST_C until the heater has delivered the heat this
-// machine needs, then handed back to the PID at the target. The boiler coasts down, and its extra heat flows into the
+// behind it takes 15 to 20. On a start below the target the boiler is held above it until the heater has delivered the
+// heat this machine needs, then handed back to the PID at the target. The boiler coasts down, and its extra heat flows into the
 // group.
+//
+// How far above: assuming the machine starts in a steady state, boiler and group both at T0, the boiler's heat above the
+// target, Cb * (boost - target), should cover what the rest of the machine still needs, (C - Cb) per kelvin up to the
+// group's own steady temperature, which lies the Temperature Offset below the target. With Cb = 1 / rate:
+//   boost = target + (C * rate - 1) * (target - offset - T0), at most MAX_BOOST_C
+// A cold start boosts up to the cap, a start a little below the target barely, and one whose group is already at its
+// steady temperature not at all.
 //
 // Heat is counted in full-power seconds (heater duty 0..1 times seconds), so the heater's wattage is not needed. The
 // boost ends once the heat delivered since the start reaches C * (target - T0), with T0 the boiler at the start and C
@@ -26,12 +33,13 @@
 // the lowest once the ring is full. Without a sample C defaults from the autotune's full-power rise (the boiler alone
 // needs 1 / rate), on the low side.
 //
-// The controller's own stops are untouched: BOOST_C is below the steam temperature the boiler reaches daily, the boost
+// The controller's own stops are untouched: MAX_BOOST_C is below the steam temperature the boiler reaches daily, the boost
 // ends after MAX_BOOST_MS whatever happens, and any shot, mode change, new target or bad reading hands the boiler back
 // to the target at once. Pure, no Arduino: test/fork/test_group_warmup.
 namespace group_warmup {
 
-constexpr float BOOST_C = 130.0f;           // boiler setpoint while boosting, raw boiler temperature
+constexpr float MAX_BOOST_C = 130.0f;       // highest boiler setpoint while boosting, raw boiler temperature
+constexpr float MIN_BOOST_RISE_C = 1.0f;    // a boost less than this above the target is not worth it
 constexpr float COLD_MARGIN_C = 5.0f;       // a start more than this below the target boosts
 constexpr float LANDED_MARGIN_C = 0.5f;     // the coast ends this close above the target
 constexpr float SETTLE_BAND_C = 2.0f;       // the boiler counts as at the target within this
@@ -110,7 +118,7 @@ struct Ring {
 
 enum class Phase : uint8_t {
     Idle,   // no start seen yet, or the feature is off
-    Boost,  // boiler held at BOOST_C
+    Boost,  // boiler held at boostSetpoint()
     Coast,  // handed back to the target, boiler still above it
     Settle, // at the target, waiting for the group
     Done,   // warm, or the warm-up was cut short
@@ -119,8 +127,10 @@ enum class Phase : uint8_t {
 class Warmup {
   public:
     // rate: the boiler's rise at full power in C/s from the autotune, 0 when unknown. learned: the saved samples.
-    void configure(const std::string &learned, float rate) {
+    // groupOffset: the Temperature Offset, how far below the boiler the group settles at brew temperature.
+    void configure(const std::string &learned, float rate, float groupOffset = 0.0f) {
         this->rate = rate > 0.0f ? rate : DEFAULT_RATE_C_PER_S;
+        this->groupOffset = groupOffset > 0.0f ? groupOffset : 0.0f;
         samples = Ring::decode(learned, minC(), maxC());
     }
 
@@ -156,7 +166,7 @@ class Warmup {
         case Phase::Boost:
             delivered += duty * dt;
             if (delivered < usedC * (startTarget - t0) && nowMs - phaseStartMs < MAX_BOOST_MS)
-                return BOOST_C;
+                return boostC;
             learnable = delivered >= usedC * (startTarget - t0); // a boost cut by its time limit teaches nothing
             phase = Phase::Coast;
             return target;
@@ -189,7 +199,15 @@ class Warmup {
     float lastSample() const { return lastC; }
     float lastSteadyDuty() const { return steadyDuty; }
 
+    // The setpoint of the boost under way, raw C.
+    float boostSetpoint() const { return boostC; }
+
   private:
+    float boostFor(float boiler, float target) const {
+        const float rise = (usedC * rate - 1.0f) * (target - groupOffset - boiler);
+        return std::fmin(MAX_BOOST_C, target + std::fmax(0.0f, rise));
+    }
+
     float minC() const { return MIN_C_FACTOR / rate; }
     float maxC() const { return MAX_C_FACTOR / rate; }
 
@@ -206,7 +224,7 @@ class Warmup {
         phaseStartMs = nowMs;
         if (!idle)
             phase = Phase::Done;
-        else if (boiler < target - COLD_MARGIN_C && target < BOOST_C - COLD_MARGIN_C)
+        else if (boiler < target - COLD_MARGIN_C && (boostC = boostFor(boiler, target)) >= target + MIN_BOOST_RISE_C)
             phase = Phase::Boost;
         else
             startSettle(nowMs); // already hot: only watch for the group
@@ -288,12 +306,13 @@ class Warmup {
 
     Ring samples;
     float rate = DEFAULT_RATE_C_PER_S;
+    float groupOffset = 0.0f;
     Phase phase = Phase::Idle;
     bool haveLast = false;
     uint32_t lastMs = 0;
     float lastTarget = 0.0f;
     bool pendingStart = false;
-    float t0 = 0.0f, startTarget = 0.0f, usedC = 0.0f;
+    float t0 = 0.0f, startTarget = 0.0f, usedC = 0.0f, boostC = 0.0f;
     float delivered = 0.0f, landedHeat = 0.0f, landedTime = 0.0f;
     bool learnable = false, warm = false, sawBand = false;
     uint32_t phaseStartMs = 0, bucketStartMs = 0;

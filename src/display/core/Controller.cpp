@@ -307,6 +307,7 @@ namespace {
 group_warmup::Warmup groupWarmup;
 float groupWarmupRate = 0.0f; // the boiler's full-power rise from setHeaterSettings(), C/s
 bool groupWarmupConfigured = false;
+float groupWarmupOffset = 0.0f; // the Temperature Offset it was configured with
 float groupWarmupBoiler = 0.0f; // the raw boiler reading, before the Temperature Offset
 group_warmup::Phase groupWarmupLogged = group_warmup::Phase::Idle;
 } // namespace
@@ -1162,9 +1163,11 @@ void Controller::lowerGrindTarget() {
 
 #ifdef GM_GROUP_WARMUP
 float Controller::applyGroupWarmup(float boilerTarget, bool active) {
-    if (!groupWarmupConfigured) {
-        groupWarmup.configure(settings.getGroupWarmupLearned().c_str(), groupWarmupRate);
+    const float offset = static_cast<float>(settings.getTemperatureOffset());
+    if (!groupWarmupConfigured || offset != groupWarmupOffset) {
+        groupWarmup.configure(settings.getGroupWarmupLearned().c_str(), groupWarmupRate, offset);
         groupWarmupConfigured = true;
+        groupWarmupOffset = offset;
     }
     const bool idle = mode == MODE_BREW && !active;
     const float setpoint = groupWarmup.update(millis(), groupWarmupBoiler, currentHeaterPower / 100.0f, boilerTarget, idle,

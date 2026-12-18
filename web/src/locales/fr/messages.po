@@ -2255,7 +2255,7 @@ msgid "From"
 msgstr "Du"
 
 #: src/pages/Settings/tabs/MachineTab.jsx
-msgid "From cold, heats the boiler to 130 °C to warm the group head faster. Learns your machine over the first mornings. Keep the portafilter in while it warms."
+msgid "From cold, heats the boiler above brew temperature (up to 130 °C) to warm the group head faster. Learns your machine over the first mornings. Keep the portafilter in while it warms."
 msgstr ""
 
 #: src/pages/DashboardSettings/index.jsx

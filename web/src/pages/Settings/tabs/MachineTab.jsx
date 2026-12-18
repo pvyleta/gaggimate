@@ -219,8 +219,9 @@ export function MachineTab({ formData, onChange, setField, profiles = [] }) {
               />
               <p className='text-base-content/85 mt-2 text-sm opacity-70'>
                 <Trans>
-                  From cold, heats the boiler to 130 °C to warm the group head faster. Learns your
-                  machine over the first mornings. Keep the portafilter in while it warms.
+                  From cold, heats the boiler above brew temperature (up to 130 °C) to warm the
+                  group head faster. Learns your machine over the first mornings. Keep the
+                  portafilter in while it warms.
                 </Trans>
               </p>
             </div>
