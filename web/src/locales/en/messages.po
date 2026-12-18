@@ -2045,8 +2045,8 @@ msgid "File export failed."
 msgstr "File export failed."
 
 #: src/components/BoilerCooling.jsx
-msgid "Fill the tank, open the steam valve and put a jug of at least 1 litre under the steam wand; the first spurts are hot. Cold water then flows through the boiler, heater off, until it reads {target} °C."
-msgstr "Fill the tank, open the steam valve and put a jug of at least 1 litre under the steam wand; the first spurts are hot. Cold water then flows through the boiler, heater off, until it reads {target} °C."
+msgid "Fill the tank, open the steam valve and put a jug of at least 1.5 litres under the steam wand; the first spurts are hot. Cold water then flows through the boiler, heater off, until it reads {target} °C. Keep this page open: it stops the run."
+msgstr "Fill the tank, open the steam valve and put a jug of at least 1.5 litres under the steam wand; the first spurts are hot. Cold water then flows through the boiler, heater off, until it reads {target} °C. Keep this page open: it stops the run."
 
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Fill the water tank and close the steam knob."
@@ -4457,8 +4457,8 @@ msgid "Run again"
 msgstr "Run again"
 
 #: src/components/BoilerCooling.jsx
-msgid "Run cold water through the steam wand to cool the boiler below 50 °C."
-msgstr "Run cold water through the steam wand to cool the boiler below 50 °C."
+msgid "Run cold water through the boiler and out of the steam wand to cool it below 50 °C. Only for machines whose steam wand draws its water from the boiler."
+msgstr "Run cold water through the boiler and out of the steam wand to cool it below 50 °C. Only for machines whose steam wand draws its water from the boiler."
 
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "Run Setup Wizard"

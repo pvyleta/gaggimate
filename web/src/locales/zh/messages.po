@@ -2045,8 +2045,8 @@ msgid "File export failed."
 msgstr "文件导出失败。"
 
 #: src/components/BoilerCooling.jsx
-msgid "Fill the tank, open the steam valve and put a jug of at least 1 litre under the steam wand; the first spurts are hot. Cold water then flows through the boiler, heater off, until it reads {target} °C."
-msgstr "加满水箱，打开蒸汽阀，在蒸汽棒下放一个至少 1 升的容器；最开始喷出的水很烫。随后冷水在加热器关闭的情况下流过锅炉，直到读数为 {target} °C。"
+msgid "Fill the tank, open the steam valve and put a jug of at least 1.5 litres under the steam wand; the first spurts are hot. Cold water then flows through the boiler, heater off, until it reads {target} °C. Keep this page open: it stops the run."
+msgstr "加满水箱，打开蒸汽阀，在蒸汽棒下放一个至少 1.5 升的容器；最开始喷出的水很烫。随后冷水在加热器关闭的情况下流过锅炉，直到读数为 {target} °C。请保持此页面打开：由它停止本次测试。"
 
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Fill the water tank and close the steam knob."
@@ -4457,8 +4457,8 @@ msgid "Run again"
 msgstr "再次运行"
 
 #: src/components/BoilerCooling.jsx
-msgid "Run cold water through the steam wand to cool the boiler below 50 °C."
-msgstr "让冷水流经蒸汽棒，将锅炉冷却到 50 °C 以下。"
+msgid "Run cold water through the boiler and out of the steam wand to cool it below 50 °C. Only for machines whose steam wand draws its water from the boiler."
+msgstr "让冷水流经锅炉并从蒸汽棒流出，将锅炉冷却到 50 °C 以下。仅适用于蒸汽棒从锅炉取水的机器。"
 
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "Run Setup Wizard"

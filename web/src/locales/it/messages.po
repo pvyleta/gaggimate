@@ -2049,8 +2049,8 @@ msgid "File export failed."
 msgstr "Esportazione del file non riuscita."
 
 #: src/components/BoilerCooling.jsx
-msgid "Fill the tank, open the steam valve and put a jug of at least 1 litre under the steam wand; the first spurts are hot. Cold water then flows through the boiler, heater off, until it reads {target} °C."
-msgstr "Riempi il serbatoio, apri la valvola del vapore e metti una brocca da almeno 1 litro sotto la lancia vapore; i primi getti sono caldi. L'acqua fredda scorre poi nella caldaia, a resistenza spenta, finché segna {target} °C."
+msgid "Fill the tank, open the steam valve and put a jug of at least 1.5 litres under the steam wand; the first spurts are hot. Cold water then flows through the boiler, heater off, until it reads {target} °C. Keep this page open: it stops the run."
+msgstr "Riempi il serbatoio, apri la valvola del vapore e metti una brocca da almeno 1,5 litri sotto la lancia vapore; i primi getti sono caldi. L'acqua fredda scorre poi nella caldaia, a resistenza spenta, finché segna {target} °C. Tieni aperta questa pagina: è lei a fermare la prova."
 
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Fill the water tank and close the steam knob."
@@ -4461,8 +4461,8 @@ msgid "Run again"
 msgstr "Ripeti"
 
 #: src/components/BoilerCooling.jsx
-msgid "Run cold water through the steam wand to cool the boiler below 50 °C."
-msgstr "Fai scorrere acqua fredda dalla lancia vapore per raffreddare la caldaia sotto i 50 °C."
+msgid "Run cold water through the boiler and out of the steam wand to cool it below 50 °C. Only for machines whose steam wand draws its water from the boiler."
+msgstr "Fai scorrere acqua fredda attraverso la caldaia e fuori dalla lancia vapore per raffreddarla sotto i 50 °C. Solo per macchine la cui lancia vapore prende l'acqua dalla caldaia."
 
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "Run Setup Wizard"

@@ -15,7 +15,7 @@ import {
   startBlockText,
   startCalibrationShot,
 } from '../utils/calibrationRun.js';
-import LogPanel from './PumpFlowCalibration/LogPanel.jsx';
+import LogPanel from './LogPanel.jsx';
 
 const live = computed(() => ({
   connected: machine.value.connected,
@@ -34,7 +34,6 @@ export default function BoilerCooling() {
   const [logs, setLogs] = useState([]);
   const runRef = useRef(null);
   const mounted = useRef(true);
-  const logKey = useRef(0);
 
   useEffect(
     () => () => {
@@ -46,9 +45,7 @@ export default function BoilerCooling() {
 
   const pushLog = (msg, tone) => {
     if (!mounted.current) return;
-    logKey.current += 1;
-    const key = logKey.current;
-    setLogs(prev => [...prev, { key, msg, tone }]);
+    setLogs(prev => [...prev, { key: prev.length, msg, tone }]);
   };
 
   const { connected, temperature, blocked } = live.value;
@@ -97,14 +94,17 @@ export default function BoilerCooling() {
   return (
     <div className='space-y-3 p-4'>
       <p className='text-base-content/70 text-sm'>
-        <Trans>Run cold water through the steam wand to cool the boiler below 50 °C.</Trans>
+        <Trans>
+          Run cold water through the boiler and out of the steam wand to cool it below 50 °C. Only
+          for machines whose steam wand draws its water from the boiler.
+        </Trans>
       </p>
       <div role='alert' className='alert alert-warning text-sm'>
         <span>
           <Trans>
-            Fill the tank, open the steam valve and put a jug of at least 1 litre under the steam
+            Fill the tank, open the steam valve and put a jug of at least 1.5 litres under the steam
             wand; the first spurts are hot. Cold water then flows through the boiler, heater off,
-            until it reads {target} °C.
+            until it reads {target} °C. Keep this page open: it stops the run.
           </Trans>
         </span>
       </div>

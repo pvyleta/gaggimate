@@ -334,6 +334,22 @@ test('with its own profile selected, a run puts back the profile an earlier run 
   assert.deepEqual(api.sent.at(-2), { tp: 'req:profiles:select', id: 'espresso' });
 });
 
+test("with another tool's profile selected, a run puts back the profile an earlier run put back", async () => {
+  globalThis.testMachine.status.selectedProfileId = 'espresso';
+  const first = start();
+  await until(() => activated(api));
+  runToEnd(1);
+  await first.run.done;
+
+  globalThis.testMachine.status.selectedProfileId = 'boiler-cooling';
+  api = new FakeApi();
+  const second = start();
+  await until(() => activated(api));
+  runToEnd(2);
+  await second.run.done;
+  assert.deepEqual(api.sent.at(-2), { tp: 'req:profiles:select', id: 'espresso' });
+});
+
 test("a send that throws in the clean-up skips no step and leaves the run's own error", async () => {
   const { run, steps, logs } = start();
   await until(() => activated(api));

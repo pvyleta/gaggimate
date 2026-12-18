@@ -7,7 +7,8 @@ export const COOLING_PROFILE_ID = 'boiler-cooling';
 export const coolingSupported = capabilities =>
   !!capabilities?.pressure && !capabilities.dualBoiler;
 export const COOLING_PRESSURE_BAR = 2;
-// Ends a run if the page is closed while it runs: about a litre at the steam wand's flow.
+// Ends a run if the page is closed while it runs. The open steam valve keeps the pressure below the target, so the
+// pump runs at full flow: about 1.2 litres in this time at the default pump coefficients.
 export const COOLING_MAX_S = 120;
 // The boiler is cool enough below 50 °C (a PID autotune needs that); 2 °C lower leaves room for the reading to creep up
 // after the flush.
@@ -17,8 +18,9 @@ const COOLING_BREW_TEMPERATURE = 20;
 // Readings in a row at or below the target before the run stops, so one low reading does not end it.
 export const COOLED_READINGS = 2;
 
-// One phase that holds a low pressure; the web UI stops it at the target temperature. A utility profile, so the module
-// does not save it to the shot history.
+// One phase that holds a low pressure; the web UI stops it at the target temperature. A utility profile, so the machine
+// does not save it to the shot history. The phase label tells the run's process from any other (isOwnProcess()), so it
+// is one no user profile is likely to have.
 export function coolingProfile() {
   return {
     id: COOLING_PROFILE_ID,
@@ -29,7 +31,7 @@ export function coolingProfile() {
     utility: true,
     phases: [
       {
-        name: 'Cool',
+        name: 'Cool the boiler',
         phase: 'brew',
         valve: 0,
         duration: COOLING_MAX_S,
@@ -42,7 +44,7 @@ export function coolingProfile() {
 }
 
 // Feeds one reading to the count of readings in a row at or below the target; returns the new count. A missing reading,
-// or one of 0 °C or below (the module's value before a reading, and a failed read), leaves the count as it is.
+// or one of 0 °C or below (the machine's value before a reading, and a failed read), leaves the count as it is.
 export function countCooledReadings(count, temperature, target) {
   if (!Number.isFinite(temperature) || temperature <= 0) return count;
   return temperature <= target ? count + 1 : 0;

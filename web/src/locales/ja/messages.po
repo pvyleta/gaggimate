@@ -2045,8 +2045,8 @@ msgid "File export failed."
 msgstr "ファイルのエクスポートに失敗しました。"
 
 #: src/components/BoilerCooling.jsx
-msgid "Fill the tank, open the steam valve and put a jug of at least 1 litre under the steam wand; the first spurts are hot. Cold water then flows through the boiler, heater off, until it reads {target} °C."
-msgstr "タンクを満たし、スチームバルブを開け、スチームワンドの下に1リットル以上入る容器を置いてください。最初の噴出は熱いので注意してください。ヒーターを切った状態で冷水がボイラーを流れ、{target} °C になるまで続きます。"
+msgid "Fill the tank, open the steam valve and put a jug of at least 1.5 litres under the steam wand; the first spurts are hot. Cold water then flows through the boiler, heater off, until it reads {target} °C. Keep this page open: it stops the run."
+msgstr "タンクを満たし、スチームバルブを開け、スチームワンドの下に1.5リットル以上入る容器を置いてください。最初の噴出は熱いので注意してください。ヒーターを切った状態で冷水がボイラーを流れ、{target} °C になるまで続きます。このページは開いたままにしてください。このページが計測を止めます。"
 
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Fill the water tank and close the steam knob."
@@ -4457,8 +4457,8 @@ msgid "Run again"
 msgstr "もう一度実行"
 
 #: src/components/BoilerCooling.jsx
-msgid "Run cold water through the steam wand to cool the boiler below 50 °C."
-msgstr "スチームワンドから冷水を流し、ボイラーを 50 °C 未満まで冷やします。"
+msgid "Run cold water through the boiler and out of the steam wand to cool it below 50 °C. Only for machines whose steam wand draws its water from the boiler."
+msgstr "ボイラーに冷水を通してスチームワンドから流し、50 °C 未満まで冷やします。スチームワンドの水をボイラーから取るマシン専用です。"
 
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "Run Setup Wizard"

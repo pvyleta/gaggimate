@@ -2053,8 +2053,8 @@ msgid "File export failed."
 msgstr "Falha na exportação do arquivo."
 
 #: src/components/BoilerCooling.jsx
-msgid "Fill the tank, open the steam valve and put a jug of at least 1 litre under the steam wand; the first spurts are hot. Cold water then flows through the boiler, heater off, until it reads {target} °C."
-msgstr "Encha o reservatório, abra a válvula de vapor e coloque uma jarra de pelo menos 1 litro sob o bico vaporizador; os primeiros jatos saem quentes. Depois a água fria passa pela caldeira, com o aquecedor desligado, até marcar {target} °C."
+msgid "Fill the tank, open the steam valve and put a jug of at least 1.5 litres under the steam wand; the first spurts are hot. Cold water then flows through the boiler, heater off, until it reads {target} °C. Keep this page open: it stops the run."
+msgstr "Encha o reservatório, abra a válvula de vapor e coloque uma jarra de pelo menos 1,5 litro sob o bico vaporizador; os primeiros jatos saem quentes. Depois a água fria passa pela caldeira, com o aquecedor desligado, até marcar {target} °C. Mantenha esta página aberta: é ela que para a execução."
 
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Fill the water tank and close the steam knob."
@@ -4465,8 +4465,8 @@ msgid "Run again"
 msgstr "Executar novamente"
 
 #: src/components/BoilerCooling.jsx
-msgid "Run cold water through the steam wand to cool the boiler below 50 °C."
-msgstr "Passe água fria pelo bico vaporizador para resfriar a caldeira abaixo de 50 °C."
+msgid "Run cold water through the boiler and out of the steam wand to cool it below 50 °C. Only for machines whose steam wand draws its water from the boiler."
+msgstr "Passe água fria pela caldeira e para fora pelo bico vaporizador para resfriá-la abaixo de 50 °C. Só para máquinas cujo bico vaporizador tira a água da caldeira."
 
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "Run Setup Wizard"

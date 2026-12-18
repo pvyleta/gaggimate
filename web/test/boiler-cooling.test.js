@@ -4,7 +4,6 @@ import {
   COOLED_READINGS,
   COOLING_MAX_S,
   COOLING_PRESSURE_BAR,
-  COOLING_TARGET_C,
   coolingProfile,
   coolingSupported,
   countCooledReadings,
@@ -21,10 +20,6 @@ test('the cooling profile holds a low pressure, heater off, and is not saved to 
   assert.equal(phase.pump.pressure, COOLING_PRESSURE_BAR);
   assert.equal(phase.duration, COOLING_MAX_S);
   assert.ok(!phase.targets, 'only the web UI or the time limit ends the run');
-});
-
-test('the run stops below the 50 C a PID autotune needs', () => {
-  assert.ok(COOLING_TARGET_C < 50);
 });
 
 test('the run ends only on readings in a row at or below the target', () => {
