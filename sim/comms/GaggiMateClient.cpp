@@ -36,7 +36,6 @@ void GaggiMateClient::loop() {
         if (_systemInfoCb)
             _systemInfoCb("GaggiMate Sim", "sim-3.0", gm_proto::PROTOCOL_VERSION, true, true, true, true, false, {});
         _mock.begin();
-        reportPending();
     }
     if (_autotunePending && (int32_t)(millis() - _autotuneDueMs) >= 0) {
         _autotunePending = false;
@@ -48,17 +47,15 @@ void GaggiMateClient::loop() {
 }
 
 void GaggiMateClient::simulateButton(uint8_t index, bool pressed) {
-    if (index >= SIM_BUTTON_COUNT)
-        return;
-    _buttonPressed[index] = pressed;
-    _buttonPending[index] = true;
-    reportPending();
+    if (linkUp() && _buttonCb)
+        _buttonCb(index, pressed);
 }
 
 void GaggiMateClient::simulateRestart(uint32_t downMs) {
     _restarting = true;
     _restartDoneMs = millis() + downMs;
     _pendingConnect = false;
+    _mock.restart();
     if (_connected) {
         _connected = false;
         if (_connCb)
@@ -67,24 +64,8 @@ void GaggiMateClient::simulateRestart(uint32_t downMs) {
 }
 
 void GaggiMateClient::simulateError(int code) {
-    _errorCode = code;
-    _errorPending = true;
-    reportPending();
-}
-
-void GaggiMateClient::reportPending() {
-    if (!_connected || _pendingConnect)
-        return;
-    for (uint8_t i = 0; i < SIM_BUTTON_COUNT; i++) {
-        if (_buttonPending[i] && _buttonCb) {
-            _buttonPending[i] = false;
-            _buttonCb(i, _buttonPressed[i]);
-        }
-    }
-    if (_errorPending && _errorCb) {
-        _errorPending = false;
-        _errorCb(_errorCode);
-    }
+    if (linkUp() && _errorCb)
+        _errorCb(code);
 }
 
 gm::Payload GaggiMateClient::buildPing() { return {gm::Payload::Ping}; }

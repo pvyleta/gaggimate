@@ -34,7 +34,10 @@ static bool s_mousePressed = false;
 // reads rather than milliseconds, so that a slow main loop cannot make LVGL miss it.
 static int s_tapReads = 0;
 static int s_tapReadsLeft = 0;
-static int s_tapX0 = 0, s_tapY0 = 0, s_tapX1 = 0, s_tapY1 = 0;
+static int s_tapX0 = 0;
+static int s_tapY0 = 0;
+static int s_tapX1 = 0;
+static int s_tapY1 = 0;
 static bool s_quit = false;
 
 static void disp_flush(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t *color_p) {

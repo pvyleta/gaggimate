@@ -44,9 +44,8 @@ IDE (CLion/VSCode) it shows up under the `display-sim` environment as the
   the combined third button, hold one for a long press).
 - **WebUI**: open <http://127.0.0.1:8080/> while it runs (port 80 is remapped to
   8080 so it needs no root). Live status streams over the WebSocket just like on
-  the device. The server listens on IPv4 only, so use `127.0.0.1` rather than
-  `localhost`: where `localhost` resolves to `::1` first (as on WSL2), every
-  request waits for the IPv6 attempt to fail.
+  the device. The server listens on IPv4 only, so not `localhost` where that
+  resolves to `::1`.
 - **Screenshot mode** (renders briefly, writes a BMP, exits — non-zero if the BMP
   could not be written; handy for validation/CI):
 
@@ -56,16 +55,18 @@ IDE (CLion/VSCode) it shows up under the `display-sim` environment as the
   ```
 
 - **Without a window**: `SDL_VIDEODRIVER=offscreen` runs it with no display at all
-  (or use `xvfb-run`), and these endpoints stand in for the mouse and keys, for
-  scripts and automated tests:
+  (or a virtual display such as `xvfb-run`), and these endpoints stand in for the
+  mouse and keys, for scripts and automated tests:
 
   | Request | Effect |
   |---|---|
   | `POST /sim/tap?x=240&y=240` | a touch at that point; with `&tox=..&toy=..` a swipe to there |
   | `POST /sim/screenshot` | the current screen as a BMP |
   | `POST /sim/button?index=0&pressed=1` | the brew (`0`) or steam (`1`) input, like keys `1` / `2` |
-  | `POST /sim/controller/restart?down=2000` | the controller restarts: the link drops for `down` ms |
+  | `POST /sim/controller/restart?down=2000` | the controller restarts: the link drops for `down` ms, and the boiler, pump and valve commands are forgotten |
   | `POST /sim/controller/error?code=4` | the controller reports that error code; `code=0` clears it |
+
+  As with a real controller, a button or error report made while the link is down is lost.
 
 - **SD card**: start with `GAGGIMATE_SIM_SD=1` to mount a simulated card backed by `sim_data/sdcard`
   (profile images, history on SD). Without it the sim behaves like a panel without a card.
