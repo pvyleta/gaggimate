@@ -138,13 +138,12 @@ class GaggiMateClient {
     void onSystemInfo(SystemInfoCallback cb) { _systemInfoCb = std::move(cb); }
     void onSensorData(SensorCallback cb) { _sensorCb = std::move(cb); }
     void onButtonState(ButtonCallback cb) { _buttonCb = std::move(cb); }
-    // Sim only: the brew (0) or steam (1) input of the controller board changes. Reported at once while the link is
-    // up; a change made while it is down is reported once it is back.
+    // Sim only: the controller board reports an event. Like a real report, it is lost while the link is down.
     void simulateButton(uint8_t index, bool pressed);
-    // Sim only: the controller restarts. The link drops at once and comes back after downMs.
+    void simulateError(int code); // ERROR_CODE_NONE clears the error
+    // Sim only: the controller restarts. The link drops at once and comes back after downMs, and the controller has
+    // forgotten the boiler, pump and valve commands it was given.
     void simulateRestart(uint32_t downMs);
-    // Sim only: the controller reports error `code`, as it would over the link; ERROR_CODE_NONE clears the error.
-    void simulateError(int code);
     void onAutotuneResult(AutotuneResultCallback cb) { _autotuneResultCb = std::move(cb); }
     void onVolumetricMeasurement(VolumetricCallback cb) { _volumetricCb = std::move(cb); }
     void onScaleMeasurement(ScaleCallback cb) { _scaleCb = std::move(cb); }
@@ -155,9 +154,7 @@ class GaggiMateClient {
     void onError(ErrorCallback cb) { _errorCb = std::move(cb); }
 
   private:
-    static constexpr uint8_t SIM_BUTTON_COUNT = 2;
-
-    void reportPending();
+    bool linkUp() const { return _connected && !_pendingConnect; }
 
     MockController _mock;
 
@@ -166,10 +163,6 @@ class GaggiMateClient {
     bool _pendingConnect = false;
     bool _restarting = false;
     uint32_t _restartDoneMs = 0;
-    bool _buttonPressed[SIM_BUTTON_COUNT] = {};
-    bool _buttonPending[SIM_BUTTON_COUNT] = {};
-    bool _errorPending = false;
-    int _errorCode = ERROR_CODE_NONE;
     bool _autotunePending = false;
     uint32_t _autotuneDueMs = 0;
 

@@ -17,12 +17,4 @@ if os.path.exists(BLOB_OBJ) and os.path.exists(WEB_UI_BIN) and os.path.getmtime(
     os.remove(BLOB_OBJ)
     print("sim_webui_dep: web_ui.bin changed, re-embedding the WebUI blob")
 
-# A device build without a web build leaves the empty placeholder bundle (embed_webui_pre.py), which the simulator
-# would embed and serve as no page at all.
-MANIFEST = os.path.join(PROJECT_DIR, "src", "display", "webassets", "web_ui_manifest.h")
-if os.path.exists(MANIFEST):
-    with open(MANIFEST, encoding="utf-8") as f:
-        if "WEB_ASSETS_COUNT = 0u;" in f.read():
-            print("sim_webui_dep: the embedded WebUI is the empty placeholder; run scripts/build_webui.sh to serve the real one")
-
 subprocess.check_call([sys.executable, env.subst("$PROJECT_DIR/scripts/generate_machine_profile_schema.py")])

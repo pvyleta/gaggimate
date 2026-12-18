@@ -9,6 +9,16 @@ void MockController::begin() {
     lastUpdateMs = millis();
 }
 
+void MockController::restart() {
+    active = false;
+    targetTemp = 0.0f;
+    pumpMode = PumpControlMode::Power;
+    pumpPower = 0.0f;
+    targetPressure = 0.0f;
+    targetFlow = 0.0f;
+    brewValveOpen = false;
+}
+
 void MockController::setBoiler(const BoilerCommand &c) {
     if (c.mode == BoilerControlMode::Temperature && c.index == 0)
         targetTemp = c.setpoint;
