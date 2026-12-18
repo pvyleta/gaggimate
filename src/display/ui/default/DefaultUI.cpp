@@ -601,6 +601,7 @@ void DefaultUI::setupPanel() {
     drinksHome->init();
     drinksShot = new DrinksShot(controller, this);
     drinksShot->init();
+    drinksHome->onOpenDrink([this](const drinks::Drink &drink) { drinksShot->open(drink); });
     drinksHistory = new DrinksHistory(controller);
     drinksHistory->init();
 #endif

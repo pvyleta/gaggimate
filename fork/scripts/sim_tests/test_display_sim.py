@@ -1050,7 +1050,8 @@ class DrinksScreenTest(SimTestCase):
 
     def brew(self, drink=None):
         self.home([drink or {"id": "t-a", "name": "A", "weight": 36}])
-        self.tap(67, 104)  # the selected default: a tap starts it
+        self.tap(67, 104)  # the selected default: a tap opens its brew screen
+        self.tap(469, 104)  # Start
         self.wait(["process.active==true"], 5, "the shot")
         time.sleep(1.5)
 
@@ -1065,13 +1066,22 @@ class DrinksScreenTest(SimTestCase):
 class DrinksHomeTests(DrinksScreenTest):
     """#384: the wide display's home: the big number while warming, then the drinks, the swipes and the sheet."""
 
-    def test_a_tap_selects_and_a_second_tap_starts(self):
+    def test_a_tap_selects_a_second_opens_the_brew_screen_and_start_brews(self):
         self.home([{"id": "t-a", "name": "A", "weight": 36}, {"id": "t-b", "name": "B", "weight": 110}])
         self.tap(201, 104)
         self.assertEqual(self.m.request("req:drinks:list", timeout=10)["selected"], "t-b")
-        self.assertFalse(gm._process_active(self.m.status()))
         self.tap(201, 104)
-        self.wait(["process.active==true"], 5, "the second tap")
+        self.assertFalse(gm._process_active(self.m.status()), "the second tap brewed")
+        r, g, b = self.pixel(469 - 30, 104)  # the start button's cream face
+        self.assertTrue(r > 200 and g > 200 and b > 180, f"no start button: {(r, g, b)}")
+        self.tap(268, 60)  # elsewhere: back to the drinks
+        self.assertTrue(self.drinks_shown(), "the brew screen did not close")
+        self.tap(201, 104)
+        self.tap(469, 104)  # Start
+        self.wait(["process.active==true"], 5, "the start button")
+        time.sleep(1.5)
+        self.tap(469, 104)  # Stop, where Start was
+        self.wait(["process.active==false"], 5, "the stop button")
 
     def test_swipe_down_opens_the_sheet(self):
         self.home([{"id": "t-a", "name": "A", "weight": 36}])
@@ -1123,6 +1133,7 @@ class DrinksShotTests(DrinksScreenTest):
         self.assertTrue(self.drinks_shown(), "the tap did not go home")
         time.sleep(5)  # the shot settles and is dropped
         self.tap(67, 104)
+        self.tap(469, 104)  # Start
         self.wait(["process.active==true"], 5, "the next shot")
         self.stop()
 

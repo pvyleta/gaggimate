@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <display/core/Controller.h>
+#include <display/core/ProfileManager.h>
 #include <display/core/constants.h>
 #include <display/core/process/BrewProcess.h>
 #include <display/ui/default/DefaultUI.h>
@@ -18,7 +19,8 @@ using namespace drinks_ui;
 
 constexpr uint32_t kUpdateMs = 250;
 constexpr uint32_t kDoneShownMs = 10000;
-constexpr uint32_t kLearnGraceMs = 500; // five of the logic task's passes
+constexpr uint32_t kReadyShownMs = 60000; // the brew screen untouched goes back to the drinks
+constexpr uint32_t kLearnGraceMs = 500;   // five of the logic task's passes
 constexpr int kNameY = 162 - kTop;
 constexpr int kSubY = 180 - kTop;
 constexpr int kNumberY = 92 - kTop;
@@ -90,6 +92,21 @@ void DrinksShot::init() {
     lv_obj_set_style_bg_opa(square, LV_OPA_COVER, 0);
     lv_obj_center(square);
 
+    // Before the shot: start, as the brew switch does.
+    _start = circle(_root, kButtonD, kColumnX[3], kButtonY);
+    lv_obj_set_style_bg_color(_start, kCream, 0);
+    lv_obj_set_style_bg_opa(_start, LV_OPA_COVER, 0);
+    lv_obj_add_flag(_start, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_clear_flag(_start, LV_OBJ_FLAG_EVENT_BUBBLE);
+    lv_obj_add_event_cb(_start, onStart, LV_EVENT_CLICKED, this);
+    lv_obj_t *play = label(_start, &lv_font_montserrat_34, lv_color_black());
+    lv_label_set_text(play, LV_SYMBOL_PLAY);
+    lv_obj_align(play, LV_ALIGN_CENTER, 3, 0);
+    _startLabel = label(_root, &drinks_font_text_14, kCream);
+    lv_label_set_text(_startLabel, "Start");
+    lv_obj_update_layout(_startLabel);
+    centreAt(_startLabel, kColumnX[3], kNameY);
+
     _graphButton = circle(_root, kButtonD, kColumnX[3], kButtonY);
     lv_obj_set_style_border_width(_graphButton, 2, 0);
     lv_obj_set_style_border_color(_graphButton, kCream, 0);
@@ -126,6 +143,14 @@ void DrinksShot::show(View view) {
     lv_obj_move_foreground(_root);
     const bool running = view == View::Running;
     const bool done = view == View::Done;
+    const bool ready = view == View::Ready;
+    if (ready) {
+        lv_obj_clear_flag(_start, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_clear_flag(_startLabel, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        lv_obj_add_flag(_start, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(_startLabel, LV_OBJ_FLAG_HIDDEN);
+    }
     if (running) {
         lv_obj_clear_flag(_stop, LV_OBJ_FLAG_HIDDEN);
     } else {
@@ -213,6 +238,48 @@ void DrinksShot::startRun(const std::string &name, const std::string &profile, c
     centreAt(_name, kColumnX[0], kNameY);
     centreAt(_profile, kColumnX[0], kSubY);
     show(View::Running);
+}
+
+void DrinksShot::open(const drinks::Drink &drink) {
+    // The drink is applied: the selected profile carries its weight.
+    float target = 0.0f;
+    std::string profile;
+    {
+        Profile &p = _controller->getProfileManager()->getSelectedProfile();
+        target = p.isVolumetric() ? p.getTotalVolume() : 0.0f;
+        profile = p.label.c_str();
+    }
+    lv_img_set_src(_icon, drinkIconImage(drinks::iconFor(drink, target)));
+    lv_obj_update_layout(_icon);
+    centreAt(_icon, kColumnX[0], kButtonY);
+    lv_label_set_text(_name, drink.name.c_str());
+    lv_label_set_text(_profile, profile.c_str());
+    lv_obj_update_layout(_name);
+    lv_obj_update_layout(_profile);
+    centreAt(_name, kColumnX[0], kNameY);
+    centreAt(_profile, kColumnX[0], kSubY);
+
+    char buf[32];
+    if (target > 0.0f) {
+        std::snprintf(buf, sizeof(buf), "%.0f", target);
+        lv_label_set_text(_number, buf);
+        lv_label_set_text(_unit, "g");
+    } else {
+        lv_label_set_text(_number, "");
+        lv_label_set_text(_unit, "");
+    }
+    std::snprintf(buf, sizeof(buf),
+                  "%.0f \xC2\xB0"
+                  "C",
+                  _controller->getTargetTemp());
+    lv_label_set_text(_sub, buf);
+    lv_obj_update_layout(_root);
+    centreAt(_number, kWidth / 2 - lv_obj_get_width(_unit) / 2 - 3, kNumberY);
+    lv_obj_align_to(_unit, _number, LV_ALIGN_OUT_RIGHT_BOTTOM, 6, -16);
+    centreAt(_sub, kWidth / 2, kSubY - 6);
+    setFill(0.0f);
+    _readyAtMs = lv_tick_get();
+    show(View::Ready);
 }
 
 void DrinksShot::updateRunning() {
@@ -330,6 +397,10 @@ void DrinksShot::loop() {
         show(View::Hidden);
         return;
     }
+    if (_view == View::Ready && (mode != MODE_BREW || now - _readyAtMs >= kReadyShownMs)) {
+        show(View::Hidden);
+        return;
+    }
     if (_view == View::Done) {
         if (now - _doneAtMs >= kDoneShownMs)
             goHome();
@@ -342,11 +413,18 @@ void DrinksShot::onRootClicked(lv_event_t *e) {
     auto *self = static_cast<DrinksShot *>(lv_event_get_user_data(e));
     if (self->_view == View::Done)
         self->goHome();
+    else if (self->_view == View::Ready)
+        self->show(View::Hidden); // back to the drinks
 }
 
 void DrinksShot::onStop(lv_event_t *e) {
     auto *self = static_cast<DrinksShot *>(lv_event_get_user_data(e));
     self->_controller->deactivate();
+}
+
+void DrinksShot::onStart(lv_event_t *e) {
+    auto *self = static_cast<DrinksShot *>(lv_event_get_user_data(e));
+    self->_controller->activate(); // the next loop() sees the brew and runs the shot from here
 }
 
 void DrinksShot::onGraph(lv_event_t *e) {
