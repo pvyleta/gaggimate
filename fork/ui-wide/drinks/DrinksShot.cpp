@@ -17,6 +17,7 @@ using namespace drinks_ui;
 
 constexpr uint32_t kUpdateMs = 250;
 constexpr uint32_t kDoneShownMs = 10000;
+constexpr uint32_t kLearnGraceMs = 500; // five of the logic task's passes
 constexpr int kNameY = 162 - kTop;
 constexpr int kSubY = 180 - kTop;
 constexpr int kNumberY = 92 - kTop;
@@ -209,6 +210,7 @@ void DrinksShot::show(View view) {
 void DrinksShot::goHome() {
     show(View::Hidden);
     _clearPending = true;
+    _completeSinceMs = 0;
     // As upstream does when a brew is cleared; a drink that steams afterwards has already left for the steam screen.
     if (eez_flow_get_current_screen() == SCREEN_ID_STATUS_SCREEN)
         _ui->changeScreen(SCREEN_ID_BREW_SCREEN);
@@ -217,13 +219,25 @@ void DrinksShot::goHome() {
 void DrinksShot::clearWhenSettled(uint32_t now) {
     if (!_clearPending)
         return;
-    {
-        std::lock_guard<std::recursive_mutex> guard(_controller->getProcessLock());
-        Process *last = _controller->getLastProcess();
-        if (last != nullptr && !last->isComplete() && now - _doneAtMs < kDoneShownMs)
+    if (now - _doneAtMs < kDoneShownMs) {
+        bool complete;
+        {
+            std::lock_guard<std::recursive_mutex> guard(_controller->getProcessLock());
+            Process *last = _controller->getLastProcess();
+            complete = last == nullptr || last->isComplete();
+        }
+        if (!complete) {
+            _completeSinceMs = 0;
+            return;
+        }
+        // isComplete() turns true on time alone; the logic task (every 100 ms) learns the brew delay from it after.
+        if (_completeSinceMs == 0)
+            _completeSinceMs = now == 0 ? 1 : now;
+        if (now - _completeSinceMs < kLearnGraceMs)
             return;
     }
     _clearPending = false;
+    _completeSinceMs = 0;
     _controller->clear();
 }
 
