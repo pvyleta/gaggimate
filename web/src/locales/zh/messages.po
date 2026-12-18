@@ -176,7 +176,7 @@ msgstr "已预装几条曲线，让你立即开始使用，从经典的 9 bar �
 msgid "A given alpha behaves faster in time at 80 SPS because it is applied more often. Tune the two alpha values independently for your installed sample rate. Changing sample rate resets both values to 0.80 at 10 SPS or 0.40 at 80 SPS as sensible starting points."
 msgstr "在 80 SPS 下，相同的 alpha 值在时间上响应更快，因为它被更频繁地应用。请根据实际安装的采样率分别调整两个 alpha 值。更改采样率会将两个值重置为合理的起始值：10 SPS 时为 0.80，80 SPS 时为 0.40。"
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "A process started on the machine at the same moment, so this run did not start. That process was left running."
 msgstr "机器上在同一时刻启动了另一个过程，因此本次测试未启动。该过程仍在继续。"
 
@@ -367,17 +367,17 @@ msgstr "此环境不支持动画帧。"
 msgid "Annotations"
 msgstr "注释"
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
-msgid "Another calibration run is in progress."
-msgstr "另一个校准测试正在进行。"
-
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "Another process is running on the machine. Start again when it has ended."
 msgstr "机器上正在运行另一个过程。请在它结束后再开始。"
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "Another process was running on the machine, so this run left it running and did not put the machine in Standby."
 msgstr "机器上正在运行另一个过程，因此本次测试让它继续运行，没有将机器切换到待机状态。"
+
+#: src/utils/calibrationRun.js
+msgid "Another run is in progress."
+msgstr "另一个测试正在进行。"
 
 #: src/app/AppSettings.jsx
 #: src/components/Navigation.jsx
@@ -1111,7 +1111,7 @@ msgstr "收敛增益"
 msgid "Convert to Pro"
 msgstr "转换为 Pro"
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "Could not delete calibration profile: {message}"
 msgstr "无法删除校准曲线：{message}"
 
@@ -1148,7 +1148,7 @@ msgstr "无法加载发行说明"
 msgid "Could not load the saved profile."
 msgstr "无法加载已保存的曲线。"
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "Could not put the machine in Standby: {reason}"
 msgstr "无法将机器切换到待机：{reason}"
 
@@ -1160,11 +1160,11 @@ msgstr "无法读取此图片。"
 msgid "Could not remove image"
 msgstr "无法移除图片"
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "Could not restore previous profile: {message}"
 msgstr "无法恢复之前的曲线：{message}"
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "Could not stop the run: {reason}"
 msgstr "无法停止本次测试：{reason}"
 
@@ -1602,7 +1602,7 @@ msgstr "下载支持数据"
 msgid "Downloading export..."
 msgstr "正在下载导出..."
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "Downloading shot #{shotId}"
 msgstr "正在下载萃取 #{shotId}"
 
@@ -3134,7 +3134,7 @@ msgstr "从不"
 msgid "NEW"
 msgstr "NEW"
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "New shot did not appear in history — was it cancelled?"
 msgstr "新的萃取未出现在历史记录中 — 是否已取消？"
 
@@ -3204,7 +3204,7 @@ msgstr "未添加备注"
 msgid "No other machines found."
 msgstr "未找到其他咖啡机。"
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "No other profile found to switch back to."
 msgstr "未找到可切换回去的其他曲线。"
 
@@ -3293,7 +3293,7 @@ msgstr "无"
 msgid "Not connected"
 msgstr "未连接"
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "Not connected to the machine"
 msgstr "未连接到咖啡机"
 
@@ -4909,7 +4909,7 @@ msgstr "萃取文件在 {seconds}s 后仍为空"
 msgid "Shot finished"
 msgstr "萃取完成"
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "Shot finished. Waiting for it to be saved to history..."
 msgstr "萃取完成。正在等待保存到历史记录..."
 
@@ -4940,7 +4940,7 @@ msgstr "萃取备注"
 msgid "Shot start"
 msgstr "萃取开始"
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "Shot start was cancelled on the machine."
 msgstr "咖啡机上的萃取启动已取消。"
 
@@ -5253,7 +5253,7 @@ msgctxt "column type"
 msgid "Start/End"
 msgstr "开始/结束"
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "Starting despite warnings: {warnings}"
 msgstr "忽略警告启动：{warnings}"
 
@@ -5807,7 +5807,7 @@ msgstr "咖啡机正忙，请稍后重试。"
 msgid "The machine is busy. Stop the running process and try again."
 msgstr "咖啡机正忙。请停止正在运行的过程后重试。"
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "The machine is not ready."
 msgstr "机器尚未就绪。"
 
@@ -5839,7 +5839,7 @@ msgstr "只要泵的压力或流量目标大于零，泵就不会低于此值，
 msgid "The pump runs with the 3-way valve closed until pressure stops rising. Then the pump stops and the valve opens, which should release the pressure to about 0 bar."
 msgstr "泵将在三通阀关闭的状态下运行，直到压力不再上升。随后泵停止、阀门打开，压力应释放至约 0 bar。"
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "The run did not start: {reasons}."
 msgstr "本次测试未启动：{reasons}。"
 
@@ -5956,7 +5956,7 @@ msgctxt "connection failure"
 msgid "timed out"
 msgstr "超时"
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "Timeout waiting for shot to finish (5min)."
 msgstr "等待萃取完成超时（5 分钟）。"
 
@@ -6072,7 +6072,7 @@ msgstr "引号内的值未闭合。"
 msgid "Unfavorite"
 msgstr "取消收藏"
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "unknown"
 msgstr "未知"
 

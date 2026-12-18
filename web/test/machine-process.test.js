@@ -24,8 +24,8 @@ test('a run starts only while connected and no process is reported active', () =
   assert.equal(startBlock(undefined), START_BLOCK.DISCONNECTED);
 });
 
-test("a run waits for another tool's run and for the machine to be ready", () => {
-  assert.equal(startBlock(state(true, null), true), START_BLOCK.TOOL_RUNNING);
+test('a run waits for another run and for the machine to be ready', () => {
+  assert.equal(startBlock(state(true, null), true), START_BLOCK.RUN_IN_PROGRESS);
   assert.equal(startBlock(state(false, null), true), START_BLOCK.DISCONNECTED);
   const system = systemState => ({
     connected: true,

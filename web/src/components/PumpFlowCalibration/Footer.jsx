@@ -1,7 +1,7 @@
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faSpinner } from '@fortawesome/free-solid-svg-icons/faSpinner';
 import { PrimaryButton, SecondaryButton } from './Buttons.jsx';
-import { startBlockText } from './calibrationShot.js';
+import { startBlockText } from '../../utils/calibrationRun.js';
 import { PHASE } from './constants.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 
