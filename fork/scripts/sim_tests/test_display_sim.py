@@ -1113,7 +1113,7 @@ class DrinksShotTests(DrinksScreenTest):
         self.brew()
         self.stop()
         self.tap(*self.STOP)  # Graph
-        self.assertEqual(self.pixel(*self.COFFEE), (0, 0, 0))
+        self.assertEqual(self.pixel(530, 58), (0, 0, 0))  # above the chart: black, where the summary has coffee
         self.tap(40, 42)  # Back
         self.assertTrue(self.drinks_shown(), "Back did not go home")
 
