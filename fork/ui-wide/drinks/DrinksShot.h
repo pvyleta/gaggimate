@@ -40,8 +40,9 @@ class DrinksShot {
     float _dose = 0.0f;
     float _weight = 0.0f;
     uint32_t _elapsedMs = 0;
-    bool _clearPending = false; // left the summary; the controller drops the shot once it settles
-    bool _trackedRun = false; // the brew now running is one this screen follows
+    uint32_t _completeSinceMs = 0; // when the left shot was first seen complete; 0: not yet
+    bool _clearPending = false;    // left the summary; the controller drops the shot once it settles
+    bool _trackedRun = false;      // the brew now running is one this screen follows
 
     lv_obj_t *_root = nullptr;
     lv_obj_t *_coffee = nullptr;
