@@ -5,7 +5,7 @@ import { machine } from '../../services/ApiService.js';
 import { calibrationBlock } from '../../utils/calibrationRun.js';
 import { PHASE } from './constants.js';
 import IdleSection from './IdleSection.jsx';
-import LogPanel from './LogPanel.jsx';
+import LogPanel from '../LogPanel.jsx';
 import Footer from './Footer.jsx';
 import ResultsPanel from './ResultsPanel.jsx';
 import { usePumpFlowCalibration } from './usePumpFlowCalibration.js';
