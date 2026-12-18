@@ -61,6 +61,14 @@ void test_a_hot_boiler_at_the_start_skips_the_hold() {
     TEST_ASSERT_TRUE(t.warm());
 }
 
+void test_no_reading_yet_does_not_decide_the_hold() {
+    Tracker t;
+    t.update(0, 0, 93); // the controller has not sent a reading yet
+    t.update(250, 85, 93);
+    t.update(30000, 92, 93);
+    TEST_ASSERT_TRUE(t.warm()); // the first real reading was hot, so no hold
+}
+
 void test_the_number_comes_back_a_minute_after_a_touch() {
     TEST_ASSERT_TRUE(showNumber(false, 1000, 0, false));
     TEST_ASSERT_FALSE(showNumber(false, 10 * 1000, 5 * 1000, true));
@@ -97,6 +105,7 @@ int main(int, char **) {
     RUN_TEST(test_dropping_out_of_the_band_restarts_the_hold);
     RUN_TEST(test_warm_stays_warm);
     RUN_TEST(test_a_hot_boiler_at_the_start_skips_the_hold);
+    RUN_TEST(test_no_reading_yet_does_not_decide_the_hold);
     RUN_TEST(test_the_number_comes_back_a_minute_after_a_touch);
     RUN_TEST(test_a_shorter_hold);
     RUN_TEST(test_colour_fraction);

@@ -368,11 +368,13 @@ void DrinksHome::onDrinkTapped(size_t index) {
     if (index >= _drinks.size())
         return;
     const drinks::Drink &d = _drinks[index];
-    if (d.id == _selectedId) {
-        _controller->activate(); // the second tap starts it
+    const bool start = d.id == _selectedId; // the second tap starts it
+    // Applied on every tap: the profile may have been changed elsewhere since, or the drink never applied after a start.
+    _controller->selectDrink(d.id);
+    if (start) {
+        _controller->activate();
         return;
     }
-    _controller->selectDrink(d.id);
     rebuildDrinks();
 }
 
