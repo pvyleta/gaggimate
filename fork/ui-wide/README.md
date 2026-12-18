@@ -55,6 +55,7 @@ LVGL's top layer. It shows when the machine idles in brew mode and hides on ever
 | Gestures | sideways: pages; up: upstream's menu; down: the status sheet |
 
 Coloured parts are drawn white and multiplied by one gradient layer (`LV_BLEND_MODE_MULTIPLY`). Fonts and icons are
-generated: `python fork/ui-wide/drinks/tools/gen_assets.py` writes `drinks/assets/`; never edit those by hand.
+generated: `python fork/ui-wide/drinks/tools/gen_assets.py` writes `drinks/assets/`; never edit those by hand. The icons'
+drawings are in `web/src/pages/Drinks/drinkIcons.json`, which the web UI's Drinks page draws too.
 When the machine counts as warm is in `fork/display/WarmUp.h`; the wide simulator holds 10 s, not 10 min
 (`GM_WARM_HOLD_MS`).

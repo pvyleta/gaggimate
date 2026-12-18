@@ -184,6 +184,10 @@ msgstr "咖啡机上已开始冲煮。"
 msgid "A cleaning warning is shown once either interval is reached; set an interval to 0 to turn it off. Running the cleaning profile to the end marks it complete."
 msgstr "达到任一间隔时将显示清洁提醒；将间隔设为 0 可关闭提醒。完整运行清洁曲线即标记为已完成。"
 
+#: src/pages/Drinks/index.jsx
+msgid "a drink"
+msgstr ""
+
 #: src/pages/SetupWizard/index.jsx
 msgid "A few brew profiles come pre-installed for use after configuring your machine:"
 msgstr "配置好咖啡机后，即可使用以下几条预装的冲煮曲线："
@@ -250,6 +254,10 @@ msgstr "将 {label} 加入收藏"
 msgid "Add {name}"
 msgstr "添加 {name}"
 
+#: src/pages/Drinks/index.jsx
+msgid "Add a drink to start."
+msgstr ""
+
 #: src/app/MachineSetup.jsx
 msgid "Add machine by address"
 msgstr "按地址添加咖啡机"
@@ -311,6 +319,10 @@ msgstr "高级硬件设置"
 #: src/pages/SetupWizard/index.jsx
 msgid "After the restart, reconnect to your Wi-Fi network and open Settings → Machine to configure your machine before use."
 msgstr "重启后，请重新连接到你的 Wi-Fi 网络，并在使用前打开“设置 → 咖啡机”配置你的咖啡机。"
+
+#: src/pages/Drinks/index.jsx
+msgid "After the shot"
+msgstr ""
 
 #: src/pages/SetupWizard/MachineStep.jsx
 msgid "Alba add-on"
@@ -433,6 +445,10 @@ msgstr "泵辅助在多少 bar 时停止。这样泵只会在蒸汽流出时运�
 msgid "Authentication failed - please check your username and password"
 msgstr "认证失败 - 请检查用户名和密码"
 
+#: src/pages/Drinks/index.jsx
+msgid "Auto"
+msgstr ""
+
 #: src/pages/Statistics/components/toolbar/constants.js
 msgctxt "date basis"
 msgid "Auto"
@@ -445,6 +461,10 @@ msgstr "自动（连接时使用蓝牙）"
 #: src/pages/Settings/tabs/GeneralTab.jsx
 msgid "Auto Adjust"
 msgstr "自动调整"
+
+#: src/pages/Drinks/index.jsx
+msgid "Auto picks by weight and steam."
+msgstr ""
 
 #: src/pages/Statistics/components/toolbar/helpers.js
 msgid "Auto Range"
@@ -605,6 +625,10 @@ msgstr "返回"
 #: src/pages/ShotAnalyzer/shotAnalyzer/ActiveAnalysisView.jsx
 msgid "Back to analyzer"
 msgstr "返回分析器"
+
+#: src/pages/Drinks/index.jsx
+msgid "Back to brew temperature after (min)"
+msgstr ""
 
 #: src/pages/Settings/tabs/CleaningSection.jsx
 msgid "Backflush"
@@ -1407,6 +1431,10 @@ msgstr "星期选择"
 msgid "Deep Dive Shot Analyzer"
 msgstr "Deep Dive 萃取分析器"
 
+#: src/pages/Drinks/index.jsx
+msgid "Default"
+msgstr ""
+
 #: src/pages/Home/cards/ProfileCard.jsx
 msgctxt "profile"
 msgid "Default"
@@ -1457,6 +1485,10 @@ msgstr "删除全部萃取记录"
 #: src/pages/ShotHistory/index.jsx
 msgid "Delete all shots?"
 msgstr "删除全部萃取记录?"
+
+#: src/pages/Drinks/index.jsx
+msgid "Delete drink"
+msgstr ""
 
 #: src/pages/ShotAnalyzer/components/library/LibraryPanel.jsx
 msgid "Delete failed: {message}"
@@ -1667,9 +1699,22 @@ msgstr "将文件拖放到状态栏，或使用萃取和曲线标签中的导入
 msgid "Drag disabled on search result"
 msgstr "搜索结果中无法拖动"
 
+#: src/pages/Drinks/index.jsx
+msgid "Drag to order. The first drink is the default: the machine heats for it, and the brew switch starts it."
+msgstr ""
+
 #: src/pages/ProfileList/index.jsx
 msgid "Drag to reorder"
 msgstr "拖动以排序"
+
+#: src/pages/Drinks/index.jsx
+msgid "Drink"
+msgstr ""
+
+#: src/components/Navigation.jsx
+#: src/pages/Drinks/index.jsx
+msgid "Drinks"
+msgstr ""
 
 #: src/pages/ShotAnalyzer/components/library/AnalyzerPanelSlot.jsx
 msgid "Drop shot or profile JSON here"
@@ -2134,6 +2179,10 @@ msgstr "完成颜色"
 msgid "Firmware {version} – not all features may be available."
 msgstr "固件 {version} – 部分功能可能不可用。"
 
+#: src/pages/Drinks/index.jsx
+msgid "Fix {blockingName} before saving."
+msgstr ""
+
 #: src/utils/panelDefinitions.js
 msgid "Flexible Space"
 msgstr "弹性空间"
@@ -2322,6 +2371,10 @@ msgstr "“生成”会根据已保存的曲线绘制图片。"
 #: src/pages/ProfileEdit/ProfileImageUpload.jsx
 msgid "GIF images are not supported. Please use PNG, JPEG, WebP or BMP."
 msgstr "不支持 GIF 图片。请使用 PNG、JPEG、WebP 或 BMP。"
+
+#: src/pages/Drinks/index.jsx
+msgid "Give the drink a name."
+msgstr ""
 
 #: src/pages/Statistics/components/statisticsView/StatisticsDetailSection.jsx
 msgid "Global metric averages"
@@ -2523,6 +2576,10 @@ msgstr "HX711 采样率"
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "I have read this and the machine is ready"
 msgstr "我已阅读以上内容，咖啡机已准备就绪"
+
+#: src/pages/Drinks/index.jsx
+msgid "Icon"
+msgstr ""
 
 #: src/pages/Statistics/components/toolbar/subcomponents.jsx
 msgid "ID: {shotId}"
@@ -3169,6 +3226,7 @@ msgstr "必须大于到加水线的距离。"
 msgid "Must match the physical RATE-jumper configuration on the HX711 board. This setting does not switch the RATE pin."
 msgstr "必须与 HX711 板上的 RATE 跳线物理配置一致。此设置不会切换 RATE 引脚。"
 
+#: src/pages/Drinks/index.jsx
 #: src/pages/ShotAnalyzer/components/library/LibrarySection.jsx
 msgid "Name"
 msgstr "名称"
@@ -3225,6 +3283,10 @@ msgstr "NEW"
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 msgid "New coefficients"
 msgstr "新系数"
+
+#: src/pages/Drinks/index.jsx
+msgid "New drink"
+msgstr ""
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
 msgid "New shot did not appear in history — was it cancelled?"
@@ -3453,6 +3515,10 @@ msgstr "无法加载萃取 #{shotId} 的备注。未覆盖任何数据。请检�
 msgid "Notes for shot #{shotId} could not be saved. Check the connection and reopen that shot before editing again."
 msgstr "无法保存萃取 #{shotId} 的备注。请检查连接，重新打开该萃取后再继续编辑。"
 
+#: src/pages/Drinks/index.jsx
+msgid "Nothing"
+msgstr ""
+
 #: src/app/AppSettings.jsx
 msgid "Notifications"
 msgstr "通知"
@@ -3491,6 +3557,10 @@ msgstr "开机时 (s)"
 #: src/pages/Settings/PluginCard.jsx
 msgid "On steam deactivate (s)"
 msgstr "关闭蒸汽时 (s)"
+
+#: src/pages/Drinks/index.jsx
+msgid "On the machine"
+msgstr ""
 
 #: src/app/MachineSetup.jsx
 msgid "On this network"
@@ -3720,6 +3790,14 @@ msgstr "阶段"
 #: src/pages/Settings/tabs/PhysicalButtonsSection.jsx
 msgid "Physical Buttons"
 msgstr "实体按钮"
+
+#: src/pages/Drinks/index.jsx
+msgid "Pick a profile"
+msgstr ""
+
+#: src/pages/Drinks/index.jsx
+msgid "Pick a profile."
+msgstr ""
 
 #: src/pages/Settings/tabs/CalibrationTab.jsx
 msgid "PID Autotune"
@@ -3995,6 +4073,7 @@ msgstr "正在处理萃取历史文件（{current}/{total}）"
 msgid "profile"
 msgstr "曲线"
 
+#: src/pages/Drinks/index.jsx
 #: src/pages/Home/cards/ProfileCard.jsx
 #: src/pages/ShotAnalyzer/components/library/LibrarySection.jsx
 #: src/pages/Statistics/components/ProfileGroupTable.jsx
@@ -4627,6 +4706,7 @@ msgid "Saturday"
 msgstr "星期六"
 
 #: src/app/MachineSetup.jsx
+#: src/pages/Drinks/index.jsx
 #: src/pages/ProfileEdit/ExtendedProfileForm.jsx
 #: src/pages/ProfileEdit/StandardProfileForm.jsx
 #: src/pages/ShotHistory/ShotNotesCard.jsx
@@ -4716,6 +4796,10 @@ msgstr "已保存"
 #: src/pages/Settings/tabs/BluetoothTab.jsx
 msgid "Saved scale"
 msgstr "已保存的秤"
+
+#: src/pages/Drinks/index.jsx
+msgid "Saved."
+msgstr ""
 
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Saving calibration profile..."
@@ -5335,6 +5419,10 @@ msgctxt "column preset"
 msgid "Standard"
 msgstr "标准"
 
+#: src/pages/Drinks/index.jsx
+msgid "Standby"
+msgstr ""
+
 #: src/app/machineStatus.js
 #: src/pages/Home/utils.js
 #: src/pages/Settings/tabs/GeneralTab.jsx
@@ -5474,6 +5562,10 @@ msgstr "统计搜索 DSL"
 #: src/pages/Statistics/components/MetricsTable.jsx
 msgid "Std Dev"
 msgstr "标准差"
+
+#: src/pages/Drinks/index.jsx
+msgid "Steam"
+msgstr ""
 
 #: src/app/machineStatus.js
 #: src/pages/Home/utils.js
@@ -5733,6 +5825,10 @@ msgstr "目标"
 #: src/pages/Statistics/components/PhaseStatistics.jsx
 msgid "Target (Delta)"
 msgstr "目标（偏差）"
+
+#: src/pages/Drinks/index.jsx
+msgid "Target (g)"
+msgstr ""
 
 #: src/pages/ShotAnalyzer/components/shotChart/tooltip/StaticTooltipContent.jsx
 msgid "Target {targetText}"
@@ -6507,6 +6603,14 @@ msgstr "上传中..."
 msgid "Upper bound on the identification test. Most espresso boilers resolve within 60–120 s. Extend if Autotune fails before peak slope is detected."
 msgstr "辨识测试的时长上限。大多数意式咖啡机锅炉在 60–120 秒内完成。如果自动整定在检测到峰值斜率前失败，请延长此值。"
 
+#: src/pages/Drinks/index.jsx
+msgid "Use {MIN_STEAM_TIMEOUT_MIN} to {MAX_STEAM_TIMEOUT_MIN} minutes."
+msgstr ""
+
+#: src/pages/Drinks/index.jsx
+msgid "Use {MIN_WEIGHT_G} to {MAX_WEIGHT_G} g, or leave it empty for the profile's own end."
+msgstr ""
+
 #: src/pages/Statistics/components/StatisticsSearchHelp.jsx
 msgid "Use <0>></0>, <1>>=</1>, <2><</2>, <3><=</3>, <4>=</4>"
 msgstr "使用 <0>></0>、<1>>=</1>、<2><</2>、<3><=</3>、<4>=</4>"
@@ -6522,6 +6626,10 @@ msgstr "自定义内置配置时请使用不同的 ID。"
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "Use Alba reservoir level to interlock steam refill"
 msgstr "使用 Alba 储水箱水位联锁蒸汽补水"
+
+#: src/pages/Drinks/index.jsx
+msgid "Use at most {MAX_NAME_LENGTH} characters."
+msgstr ""
 
 #: src/pages/Statistics/components/toolbar/helpers.js
 msgid "Use shot timestamp only"

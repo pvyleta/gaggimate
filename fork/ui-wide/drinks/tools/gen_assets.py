@@ -4,11 +4,12 @@
     python fork/ui-wide/drinks/tools/gen_assets.py
 
 Needs Node (npx), Python with Playwright and Pillow, clang-format 20.1.8, and network access to GitHub and npm. The icons are the mocks' line
-drawings (project files wide-display/drinks/src/gen_v2.py), drawn white and kept as 8-bit alpha so LVGL can recolour them.
+drawings (web/src/pages/Drinks/drinkIcons.json), drawn white and kept as 8-bit alpha so LVGL can recolour them.
 The fonts are Montserrat (SIL Open Font License 1.1, assets/OFL-Montserrat.txt).
 """
 
 import io
+import json
 import os
 import subprocess
 import sys
@@ -27,19 +28,10 @@ FONTS = [
 ]
 
 ICON_PX = 52
-ICONS = {
-    "espresso": '<path d="M14 20 h18 v6 a9 9 0 0 1 -18 0 Z"/><path d="M32 22 h2.5 a3.5 3.5 0 0 1 0 7 h-3"/>'
-                '<path d="M12 39 h22"/>',
-    "cup": '<path d="M12 15 h22 v12 a11 11 0 0 1 -22 0 Z"/><path d="M34 19 h2.5 a4.5 4.5 0 0 1 0 9 h-3.5"/>',
-    "lungo": '<path d="M15 9 h18 l-2 30 h-14 Z"/><path d="M16 20 h16"/>',
-    "latte": '<path d="M14 7 h20 l-2.5 34 h-15 Z"/><path d="M15 17 h18 M16 27 h16"/>',
-    "cappuccino": '<path d="M9 22 h28 a14 14 0 0 1 -28 0 Z"/><path d="M13 22 a10 7 0 0 1 20 0"/>',
-    "cortado": '<path d="M15 16 h18 l-2 22 h-14 Z"/><path d="M16 26 h16"/>',
-    "mug": '<rect x="11" y="12" width="22" height="26" rx="4"/><path d="M33 18 h3 a5 5 0 0 1 0 10 h-3"/>',
-    "takeaway": '<path d="M14 14 h20 l-2.5 27 h-15 Z"/><path d="M12 14 h24 M16 14 l1 -6 h14 l1 6"/>',
-    "americano": '<path d="M12 18 h22 v9 a11 11 0 0 1 -22 0 Z"/><path d="M23 4 c-3 4 -3 6 0 8 c3 -2 3 -4 0 -8 Z"/>',
-    "bean": '<ellipse cx="24" cy="24" rx="11" ry="16" transform="rotate(30 24 24)"/><path d="M19 12 c8 6 2 18 10 24"/>',
-}
+# The web UI's drinks page draws the same icons from the same file.
+ICONS_JSON = os.path.join(ROOT, "..", "..", "..", "web", "src", "pages", "Drinks", "drinkIcons.json")
+with open(ICONS_JSON, encoding="utf-8") as f:
+    ICONS = json.load(f)["icons"]
 PUFF = ('<svg xmlns="http://www.w3.org/2000/svg" width="18" height="14" viewBox="0 0 18 14"><path d="M4.5 12.5 '
         'a3.5 3.5 0 0 1 0-7 a4.5 4.5 0 0 1 8.5-1.5 a3.6 3.6 0 0 1 0.5 8.5 Z" fill="#fff"/></svg>')
 
