@@ -339,6 +339,10 @@ msgstr "すべてのショット"
 msgid "Alt Relay / SSR2 Function"
 msgstr "Alt リレー / SSR2 の機能"
 
+#: src/pages/Settings/tabs/SystemTab.jsx
+msgid "An update is under way."
+msgstr "アップデートが進行中です。"
+
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Analysis complete."
 msgstr "分析が完了しました。"
@@ -362,10 +366,6 @@ msgstr "この環境ではアニメーションフレームはサポートされ
 #: src/pages/ShotAnalyzer/components/shotChart/controls/compareControls.jsx
 msgid "Annotations"
 msgstr "注釈"
-
-#: src/pages/Settings/tabs/SystemTab.jsx
-msgid "Another update is under way."
-msgstr "別のアップデートが進行中です。"
 
 #: src/app/AppSettings.jsx
 #: src/components/Navigation.jsx
@@ -3256,10 +3256,6 @@ msgstr "目標なし"
 msgid "No timestamp available"
 msgstr "タイムスタンプがありません"
 
-#: src/pages/Settings/tabs/SystemTab.jsx
-msgid "No update information yet. Check the internet connection, then press Save Channel & Refresh."
-msgstr "アップデート情報はまだありません。インターネット接続を確認してから「チャンネルを保存して更新」を押してください。"
-
 #: src/pages/Settings/tabs/CalibrationTab.jsx
 msgid "No valid gains were produced. Your existing PID settings have been preserved. Try increasing Test Duration or confirm the boiler was cold at start."
 msgstr "有効なゲインが得られませんでした。既存の PID 設定は保持されています。テスト時間を長くするか、開始時にボイラーが冷えていたか確認してください。"
@@ -5849,8 +5845,8 @@ msgid "The update did not start: a shot, steam, hot water or grind is running."
 msgstr "アップデートは開始されませんでした：ショット、スチーム、給湯またはグラインドの実行中です。"
 
 #: src/pages/Settings/tabs/SystemTab.jsx
-msgid "The update did not start: another update is under way."
-msgstr "アップデートは開始されませんでした：別のアップデートが進行中です。"
+msgid "The update did not start: an update is under way."
+msgstr "アップデートは開始されませんでした：アップデートが進行中です。"
 
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "The update did not start: the PID autotune is running."

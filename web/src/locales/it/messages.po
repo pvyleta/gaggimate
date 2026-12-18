@@ -343,6 +343,10 @@ msgstr "Tutti le estrazioni"
 msgid "Alt Relay / SSR2 Function"
 msgstr "Funzione relè alternativo / SSR2"
 
+#: src/pages/Settings/tabs/SystemTab.jsx
+msgid "An update is under way."
+msgstr "È in corso un aggiornamento."
+
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Analysis complete."
 msgstr "Analisi completata."
@@ -366,10 +370,6 @@ msgstr "I frame di animazione non sono supportati in questo ambiente."
 #: src/pages/ShotAnalyzer/components/shotChart/controls/compareControls.jsx
 msgid "Annotations"
 msgstr "Annotazioni"
-
-#: src/pages/Settings/tabs/SystemTab.jsx
-msgid "Another update is under way."
-msgstr "È già in corso un altro aggiornamento."
 
 #: src/app/AppSettings.jsx
 #: src/components/Navigation.jsx
@@ -3260,10 +3260,6 @@ msgstr "Nessun obiettivo"
 msgid "No timestamp available"
 msgstr "Nessun timestamp disponibile"
 
-#: src/pages/Settings/tabs/SystemTab.jsx
-msgid "No update information yet. Check the internet connection, then press Save Channel & Refresh."
-msgstr "Nessuna informazione sugli aggiornamenti per ora. Controlla la connessione a internet, poi premi «Salva canale e aggiorna»."
-
 #: src/pages/Settings/tabs/CalibrationTab.jsx
 msgid "No valid gains were produced. Your existing PID settings have been preserved. Try increasing Test Duration or confirm the boiler was cold at start."
 msgstr "Non è stato prodotto alcun guadagno valido. Le impostazioni PID esistenti sono state mantenute. Prova ad aumentare la durata del test o verifica che la caldaia fosse fredda all'avvio."
@@ -5853,8 +5849,8 @@ msgid "The update did not start: a shot, steam, hot water or grind is running."
 msgstr "L'aggiornamento non è partito: è in corso uno shot, vapore, acqua calda o una macinatura."
 
 #: src/pages/Settings/tabs/SystemTab.jsx
-msgid "The update did not start: another update is under way."
-msgstr "L'aggiornamento non è partito: è già in corso un altro aggiornamento."
+msgid "The update did not start: an update is under way."
+msgstr "L'aggiornamento non è partito: è in corso un aggiornamento."
 
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "The update did not start: the PID autotune is running."

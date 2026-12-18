@@ -339,6 +339,10 @@ msgstr "全部萃取"
 msgid "Alt Relay / SSR2 Function"
 msgstr "备用继电器 / SSR2 功能"
 
+#: src/pages/Settings/tabs/SystemTab.jsx
+msgid "An update is under way."
+msgstr "更新正在进行中。"
+
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Analysis complete."
 msgstr "分析完成。"
@@ -362,10 +366,6 @@ msgstr "此环境不支持动画帧。"
 #: src/pages/ShotAnalyzer/components/shotChart/controls/compareControls.jsx
 msgid "Annotations"
 msgstr "注释"
-
-#: src/pages/Settings/tabs/SystemTab.jsx
-msgid "Another update is under way."
-msgstr "另一个更新正在进行中。"
 
 #: src/app/AppSettings.jsx
 #: src/components/Navigation.jsx
@@ -3256,10 +3256,6 @@ msgstr "无目标"
 msgid "No timestamp available"
 msgstr "无时间戳"
 
-#: src/pages/Settings/tabs/SystemTab.jsx
-msgid "No update information yet. Check the internet connection, then press Save Channel & Refresh."
-msgstr "暂无更新信息。请检查网络连接，然后点击“保存渠道并刷新”。"
-
 #: src/pages/Settings/tabs/CalibrationTab.jsx
 msgid "No valid gains were produced. Your existing PID settings have been preserved. Try increasing Test Duration or confirm the boiler was cold at start."
 msgstr "未生成有效的增益值。现有 PID 设置已保留。请尝试延长测试时长，或确认开始时锅炉处于冷态。"
@@ -5849,8 +5845,8 @@ msgid "The update did not start: a shot, steam, hot water or grind is running."
 msgstr "更新未开始：萃取、蒸汽、热水或研磨正在进行中。"
 
 #: src/pages/Settings/tabs/SystemTab.jsx
-msgid "The update did not start: another update is under way."
-msgstr "更新未开始：另一个更新正在进行中。"
+msgid "The update did not start: an update is under way."
+msgstr "更新未开始：更新正在进行中。"
 
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "The update did not start: the PID autotune is running."

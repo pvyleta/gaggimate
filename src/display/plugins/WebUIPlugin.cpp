@@ -80,7 +80,7 @@ void WebUIPlugin::setup(Controller *_controller, PluginManager *_pluginManager) 
 
 void WebUIPlugin::loop() {
     if (updating) {
-        // The download blocks this loop, and with it the status broadcasts, until the module restarts: send the Standby
+        // The download blocks this loop, and with it the status broadcasts, until the display restarts: send the Standby
         // that handleOTAStart() set now.
         wsHandler.publishStateNow();
         // Pass which component is being flashed: a controller update streams the
@@ -327,9 +327,9 @@ void WebUIPlugin::handleOTAStart(JsonDocument &request) {
         wsHandler.broadcastJson(doc);
         return;
     }
-    // The module restarts into Standby; go there before the download rather than hold the boiler at a brew or steam
-    // temperature through it. From here isReady() is false, so no process or autotune can start, and one that started
-    // since the check above is stopped by the Standby.
+    // The display restarts into Standby; go there before the download rather than hold the boiler at a brew or steam
+    // temperature through it. From here isReady() is false, so no process or autotune can start, and a process that
+    // started since the check above is stopped by the Standby.
     controller->onOTAUpdate();
     updateComponent = component;
     updating = true;

@@ -249,18 +249,17 @@ export function SystemTab() {
   const updateBlocked = !!updateBlockedBy(machine.value.status);
   const updateNote = {
     current: t`You're running the latest version.`,
-    unchecked: t`No update information yet. Check the internet connection, then press Save Channel & Refresh.`,
     process: t`Updates wait until the shot, steam, hot water or grind has ended.`,
     autotune: t`Updates wait until the PID autotune has ended.`,
-    updating: t`Another update is under way.`,
+    updating: t`An update is under way.`,
   }[updateGreyReason(machine.value.status, formData)];
-  // The rid of the last req:ota-start sent from this page, and the module's refusal of it.
+  // The rid of the last req:ota-start sent from this page, and the display's refusal of it.
   const updateRidRef = useRef(null);
   const [refusal, setRefusal] = useState(null);
   const refusalText = {
     process: t`The update did not start: a shot, steam, hot water or grind is running.`,
     autotune: t`The update did not start: the PID autotune is running.`,
-    updating: t`The update did not start: another update is under way.`,
+    updating: t`The update did not start: an update is under way.`,
     nothing: t`The update did not start: there is no update to install. Press Save Channel & Refresh to check again.`,
     other: t`The update did not start.`,
   }[refusal];

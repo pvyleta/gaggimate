@@ -18,7 +18,7 @@ test('a status not received yet blocks no update', () => {
   assert.equal(updateBlockedBy({ process: null, system: null }), null);
 });
 
-test('a process, the autotune and another update block it, in the module order', () => {
+test('a process, the autotune and another update block it, in the order the display checks them', () => {
   assert.equal(updateBlockedBy(brewing), 'process');
   assert.equal(updateBlockedBy({ process: null, system: { state: 'autotuning' } }), 'autotune');
   assert.equal(updateBlockedBy(updating), 'updating');
@@ -43,7 +43,7 @@ test('an offered update says what blocks it', () => {
 test('with nothing offered the reason is that, during a shot too', () => {
   assert.equal(updateGreyReason(idle, none), 'current');
   assert.equal(updateGreyReason(brewing, none), 'current');
-  assert.equal(updateGreyReason(idle, { latestVersion: '' }), 'unchecked');
+  assert.equal(updateGreyReason(idle, { latestVersion: '' }), null);
 });
 
 test('an update under way comes before the offer', () => {
@@ -52,7 +52,7 @@ test('an update under way comes before the offer', () => {
 
 const refused = (rid, reason) => ({ tp: 'evt:ota-refused', cp: 'display', rid, reason });
 
-test("the module's refusal of this page's request is taken with its reason", () => {
+test("the display's refusal of this page's request is taken with its reason", () => {
   for (const reason of ['updating', 'process', 'autotune', 'nothing']) {
     assert.equal(updateRefusal(refused('r1', reason), 'r1'), reason);
   }

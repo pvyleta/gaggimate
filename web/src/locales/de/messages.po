@@ -339,6 +339,10 @@ msgstr "Alle Shots"
 msgid "Alt Relay / SSR2 Function"
 msgstr "Funktion Alt-Relais / SSR2"
 
+#: src/pages/Settings/tabs/SystemTab.jsx
+msgid "An update is under way."
+msgstr "Ein Update läuft."
+
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Analysis complete."
 msgstr "Analyse abgeschlossen."
@@ -362,10 +366,6 @@ msgstr "Animationsframes werden in dieser Umgebung nicht unterstützt."
 #: src/pages/ShotAnalyzer/components/shotChart/controls/compareControls.jsx
 msgid "Annotations"
 msgstr "Anmerkungen"
-
-#: src/pages/Settings/tabs/SystemTab.jsx
-msgid "Another update is under way."
-msgstr "Ein anderes Update läuft bereits."
 
 #: src/app/AppSettings.jsx
 #: src/components/Navigation.jsx
@@ -3256,10 +3256,6 @@ msgstr "Keine Ziele"
 msgid "No timestamp available"
 msgstr "Kein Zeitstempel verfügbar"
 
-#: src/pages/Settings/tabs/SystemTab.jsx
-msgid "No update information yet. Check the internet connection, then press Save Channel & Refresh."
-msgstr "Noch keine Update-Informationen. Prüfe die Internetverbindung und drücke dann „Kanal speichern & aktualisieren“."
-
 #: src/pages/Settings/tabs/CalibrationTab.jsx
 msgid "No valid gains were produced. Your existing PID settings have been preserved. Try increasing Test Duration or confirm the boiler was cold at start."
 msgstr "Es wurden keine gültigen Verstärkungen ermittelt. Deine bestehenden PID-Einstellungen wurden beibehalten. Erhöhe die Testdauer oder stelle sicher, dass der Boiler zu Beginn kalt war."
@@ -5849,8 +5845,8 @@ msgid "The update did not start: a shot, steam, hot water or grind is running."
 msgstr "Das Update wurde nicht gestartet: Ein Shot, Dampf, Heißwasser oder Mahlen läuft."
 
 #: src/pages/Settings/tabs/SystemTab.jsx
-msgid "The update did not start: another update is under way."
-msgstr "Das Update wurde nicht gestartet: Ein anderes Update läuft bereits."
+msgid "The update did not start: an update is under way."
+msgstr "Das Update wurde nicht gestartet: Ein Update läuft."
 
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "The update did not start: the PID autotune is running."
