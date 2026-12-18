@@ -1,7 +1,23 @@
 name: Simulator tests
 on:
   push:
+    paths:
+      - "sim/**"
+      - "src/display/**"
+      - "lib/NanoPbComm/**"
+      - "web/**"
+      - "scripts/**"
+      - "platformio.ini"
+      - ".github/workflows/sim.yml"
   pull_request:
+    paths:
+      - "sim/**"
+      - "src/display/**"
+      - "lib/NanoPbComm/**"
+      - "web/**"
+      - "scripts/**"
+      - "platformio.ini"
+      - ".github/workflows/sim.yml"
 
 permissions:
   contents: read

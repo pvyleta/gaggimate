@@ -299,7 +299,20 @@ def test_the_screen_can_be_captured(sim):
     assert (width, abs(height)) == (480, 480)
 
 
-def test_the_brew_button_starts_brew_mode(sim):
+def test_a_tap_on_the_standby_screen_wakes_into_brew_mode(sim):
+    # A fresh simulator shows the first-run welcome screen in every mode until setup is done.
+    before = sim.get_json("/api/settings").get("setupDone")
+    try:
+        assert sim.http("POST", "/api/settings", form={"setupDone": "true"})[0] == 200
+        sim.pump(1)  # let the standby screen replace the welcome screen
+        assert sim.http("POST", "/sim/tap?x=240&y=240")[0] == 200
+        sim.wait_until(lambda s: s["m"] == MODES["brew"], 10, "the tap wakes the machine")
+    finally:
+        if not before:
+            sim.http("POST", "/api/settings", form={"setupDone": "false"})
+
+
+def test_the_brew_button_wakes_into_brew_mode(sim):
     try:
         assert sim.http("POST", "/sim/button?index=0&pressed=1")[0] == 200
         sim.wait_until(lambda s: s["m"] == MODES["brew"], 10, "the brew button selects brew mode")

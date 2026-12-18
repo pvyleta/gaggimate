@@ -82,7 +82,8 @@ IDE (CLion/VSCode) it shows up under the `display-sim` environment as the
 
 `sim/tests/` holds black-box tests of the display firmware: they start the simulator you built on an empty
 `sim_data/`, drive it over HTTP and the WebSocket the way the WebUI does (modes, a whole brew saved to the history,
-profiles, settings, machine profiles), and stop it again. CI runs them on every push.
+profiles, settings, machine profiles), and stop it again. CI runs them when the simulator, the display firmware,
+the web UI or the build scripts change.
 
 ```shell
 pip install -r sim/tests/requirements.txt   # once: pytest and websocket-client
