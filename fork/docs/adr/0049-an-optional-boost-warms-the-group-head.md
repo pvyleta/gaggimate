@@ -19,7 +19,8 @@ extra heat must leave the boiler again before the shot.
 
 1. **A setting, "Boost Warm-up"** (`gw_on`, off by default), in the module env and the simulator (`GM_GROUP_WARMUP`). The
    controller is unchanged: the module only sends a different setpoint.
-2. **When:** on a start from standby or boot in Brew, with the boiler more than 5 C below the target.
+2. **When:** on a start from standby or boot in Brew, with the boiler more than 5 C below the target and a target below
+   125 C (raw).
 3. **How:** the boiler's setpoint is 130 C (raw) until the heater has delivered `C * (target - T0)` full-power seconds,
    then the target; the boiler coasts down into the group. The boost ends at once on a shot or any process, a mode or
    target change, a bad reading, or after 15 minutes.
@@ -33,7 +34,7 @@ extra heat must leave the boiler again before the shot.
 
 ## Consequences
 
-- In the simulation (1.5 kg group, autotune rate 1.48 C/s), the group is warm in about 12 minutes instead of 18 from the
+- In the simulation (DERIVED, model, not measured; 1.5 kg group, autotune rate 1.48 C/s), the group is warm in about 12 minutes instead of 18 from the
   second morning on, with no overshoot of the group. A machine run without the portafilter after learning with it gets
   too much heat (group about 9 C above its steady temperature in the model): keep the portafilter in while it warms.
 - Safety: 130 C is below the steam temperature the boiler reaches daily (about 150 C), far below the 170 C cut-off and
