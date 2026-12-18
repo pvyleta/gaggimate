@@ -1,5 +1,6 @@
 #if defined(GM_WIDE_UI) && defined(GM_DRINKS)
 #include <drinks/DrinksHome.h> // fork/ui-wide
+#include <drinks/DrinksShot.h>
 #endif
 #include "DefaultUI.h"
 
@@ -415,6 +416,8 @@ void DefaultUI::loop() {
 #if defined(GM_WIDE_UI) && defined(GM_DRINKS)
     if (drinksHome != nullptr)
         drinksHome->loop(currentScreen, targetScreen);
+    if (drinksShot != nullptr)
+        drinksShot->loop();
 #endif
     // EEZ owns visibility. Pulse only the selected Automagic icon while not ready.
     // Restore every other icon so a state change cannot leave it dimmed.
@@ -593,6 +596,8 @@ void DefaultUI::setupPanel() {
 #if defined(GM_WIDE_UI) && defined(GM_DRINKS)
     drinksHome = new DrinksHome(controller, this);
     drinksHome->init();
+    drinksShot = new DrinksShot(controller, this);
+    drinksShot->init();
 #endif
     // First run boots straight into the welcome screen; it stays until the setup wizard finishes or is skipped
     welcomeActive = !controller->getSettings().isSetupDone();

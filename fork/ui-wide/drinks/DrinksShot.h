@@ -1,0 +1,82 @@
+#ifndef DRINKS_SHOT_H
+#define DRINKS_SHOT_H
+
+#include <cstdint>
+#include <lvgl.h>
+#include <string>
+
+#include <ShotTrace.h>
+
+class Controller;
+class DefaultUI;
+
+// The wide display's shot (#385): while a brew runs, the coffee rises in the cup over black, with the weight, the time
+// and a stop button; when it ends, a summary for 10 s with the shot's graph one tap away. Drawn on LVGL's top layer
+// above the drinks home and upstream's status screen, below the status bar. Utility brews (flush, descale) keep
+// upstream's screens.
+class DrinksShot {
+  public:
+    DrinksShot(Controller *controller, DefaultUI *ui);
+
+    void init();
+    // Every UI loop, after the drinks home's, so the shot covers it.
+    void loop();
+
+    // For the tests over the simulator's HTTP routes.
+    bool visible() const { return _view != View::Hidden; }
+
+  private:
+    enum class View : uint8_t { Hidden, Running, Done, Graph };
+
+    Controller *_controller;
+    DefaultUI *_ui;
+    shot_trace::Trace _trace;
+    View _view = View::Hidden;
+    uint32_t _lastUpdateMs = 0;
+    uint32_t _doneAtMs = 0;
+    float _targetWeight = 0.0f;
+    float _totalS = 0.0f;
+    float _dose = 0.0f;
+    float _weight = 0.0f;
+    uint32_t _elapsedMs = 0;
+    uint32_t _completeSinceMs = 0; // when the left shot was first seen complete; 0: not yet
+    bool _clearPending = false;    // left the summary; the controller drops the shot once it settles
+    bool _trackedRun = false;      // the brew now running is one this screen follows
+
+    lv_obj_t *_root = nullptr;
+    lv_obj_t *_coffee = nullptr;
+    lv_obj_t *_crema = nullptr;
+    lv_obj_t *_icon = nullptr;
+    lv_obj_t *_name = nullptr;
+    lv_obj_t *_profile = nullptr;
+    lv_obj_t *_number = nullptr;
+    lv_obj_t *_unit = nullptr;
+    lv_obj_t *_sub = nullptr;
+    lv_obj_t *_stop = nullptr;
+    lv_obj_t *_graphButton = nullptr;
+    lv_obj_t *_graphLabel = nullptr;
+    lv_obj_t *_homeIn = nullptr;
+    lv_obj_t *_graph = nullptr;
+    lv_obj_t *_graphTitle = nullptr;
+    lv_obj_t *_chart = nullptr;
+    lv_chart_series_t *_pressureSeries = nullptr;
+    lv_chart_series_t *_flowSeries = nullptr;
+    lv_chart_series_t *_weightSeries = nullptr;
+
+    void buildGraph();
+    void show(View view);
+    void goHome();
+    void clearWhenSettled(uint32_t now);
+    void startRun(const std::string &name, const std::string &profile, const lv_img_dsc_t *icon);
+    void updateRunning();
+    void updateDone(uint32_t now);
+    void fillGraph();
+    void setFill(float f);
+
+    static void onRootClicked(lv_event_t *e);
+    static void onStop(lv_event_t *e);
+    static void onGraph(lv_event_t *e);
+    static void onBack(lv_event_t *e);
+};
+
+#endif // DRINKS_SHOT_H

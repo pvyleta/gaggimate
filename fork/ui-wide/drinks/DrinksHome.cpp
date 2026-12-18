@@ -1,6 +1,7 @@
 #include "DrinksHome.h"
 
 #include "DrinksAssets.h"
+#include "DrinksWidgets.h"
 
 #include <cstdio>
 #include <display/core/Controller.h>
@@ -13,56 +14,18 @@
 
 namespace {
 
-// Below upstream's status bar, which stays visible: its temperature, warnings, Wi-Fi and clock.
-constexpr int kTop = 26;
-constexpr int kWidth = 536;
-constexpr int kHeight = 240 - kTop;
+using namespace drinks_ui;
+
 constexpr int kPerPage = 4;
-constexpr int kButtonD = 84;
-constexpr int kColumnX[kPerPage] = {67, 201, 335, 469};
 // Centre lines, in the home's own coordinates (the screen's minus kTop).
-constexpr int kButtonY = 104 - kTop;
 constexpr int kNameY = 162 - kTop;
 constexpr int kSubY = 180 - kTop;
 constexpr int kDotsY = 230 - kTop;
 constexpr uint32_t kUpdateMs = 250;
 
-const lv_color_t kCream = lv_color_hex(0xFFF4E6);
+const lv_color_t kCream = cream();
 const lv_color_t kCold = lv_color_hex(0x6E9BFF);
 const lv_color_t kHot = lv_color_hex(0xFFB054);
-
-lv_color_t mix(lv_color_t a, lv_color_t b, float f) {
-    const uint8_t mixB = static_cast<uint8_t>(f * 255.0f + 0.5f);
-    return lv_color_mix(b, a, mixB);
-}
-
-lv_obj_t *plain(lv_obj_t *parent) {
-    lv_obj_t *obj = lv_obj_create(parent);
-    lv_obj_remove_style_all(obj);
-    lv_obj_clear_flag(obj, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_add_flag(obj, LV_OBJ_FLAG_GESTURE_BUBBLE | LV_OBJ_FLAG_EVENT_BUBBLE);
-    return obj;
-}
-
-lv_obj_t *label(lv_obj_t *parent, const lv_font_t *font, lv_color_t color) {
-    lv_obj_t *l = lv_label_create(parent);
-    lv_obj_set_style_text_font(l, font, 0);
-    lv_obj_set_style_text_color(l, color, 0);
-    lv_obj_add_flag(l, LV_OBJ_FLAG_GESTURE_BUBBLE | LV_OBJ_FLAG_EVENT_BUBBLE);
-    return l;
-}
-
-void centreAt(lv_obj_t *obj, int x, int y) {
-    lv_obj_align(obj, LV_ALIGN_TOP_LEFT, x - lv_obj_get_width(obj) / 2, y - lv_obj_get_height(obj) / 2);
-}
-
-lv_obj_t *circle(lv_obj_t *parent, int d, int x, int y) {
-    lv_obj_t *c = plain(parent);
-    lv_obj_set_size(c, d, d);
-    lv_obj_set_style_radius(c, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_pos(c, x - d / 2, y - d / 2);
-    return c;
-}
 
 std::string weightText(const drinks::Drink &d, const Profile *profile) {
     char buf[64];

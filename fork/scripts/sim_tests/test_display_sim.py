@@ -1007,10 +1007,8 @@ class DrinksTests(SimTestCase):
             self.m.request("req:drinks:save", {"drinks": before}, timeout=10)
 
 
-@fork_only
-@unittest.skipUnless(WIDE, "the wide display's drinks home (GM_SIM_ENV=display-sim-wide)")
-class DrinksHomeTests(SimTestCase):
-    """#384: the wide display's home: the big number while warming, then the drinks, the swipes and the sheet."""
+class DrinksScreenTest(SimTestCase):
+    """What the drinks screens' tests share: taps, a pixel of the screen, and the home with a given list of drinks."""
 
     RING = (67 - 41, 104)  # the first drink button's ring, left edge
 
@@ -1049,6 +1047,13 @@ class DrinksHomeTests(SimTestCase):
             self.assertLess(time.monotonic(), deadline, "the drinks never showed")
             time.sleep(2)
 
+
+
+@fork_only
+@unittest.skipUnless(WIDE, "the wide display's drinks home (GM_SIM_ENV=display-sim-wide)")
+class DrinksHomeTests(DrinksScreenTest):
+    """#384: the wide display's home: the big number while warming, then the drinks, the swipes and the sheet."""
+
     def test_a_tap_selects_and_a_second_tap_starts(self):
         self.home([{"id": "t-a", "name": "A", "weight": 36}, {"id": "t-b", "name": "B", "weight": 110}])
         self.tap(201, 104)
@@ -1068,6 +1073,59 @@ class DrinksHomeTests(SimTestCase):
         self.tap(268, 220, 268, 30)
         self.tap(322, 95)  # water, third of the menu's four
         self.wait(["mode==water"], 5, "water from the menu")
+
+
+@fork_only
+@unittest.skipUnless(WIDE, "the wide display's drinks shot (GM_SIM_ENV=display-sim-wide)")
+class DrinksShotTests(DrinksScreenTest):
+    """#385: the shot over black with a stop button, then the summary, its graph, and back home."""
+
+    STOP = (469, 104)  # the stop button's red square while the shot runs; the graph button's centre after it
+    GRAPH_RING = (469 - 41, 104)  # the graph button's ring, left edge
+    COFFEE = (20, 220)  # low on the left: coffee once the shot ends, black in the graph
+
+    def brew(self):
+        self.home([{"id": "t-a", "name": "A", "weight": 36}])
+        self.tap(67, 104)  # the selected default: a tap starts it
+        self.wait(["process.active==true"], 5, "the shot")
+        time.sleep(1.5)
+
+    def stop(self):
+        self.tap(*self.STOP)
+        self.wait(["process.active==false"], 5, "the stop button")
+        time.sleep(1.0)
+
+    def test_a_shot_shows_stop_then_the_summary_then_home(self):
+        self.brew()
+        r, g, b = self.pixel(*self.STOP)
+        self.assertTrue(r > 150 and g < 90 and b < 90, f"no red stop square: {(r, g, b)}")
+        self.stop()
+        r, g, b = self.pixel(*self.GRAPH_RING)
+        self.assertTrue(r > 200 and g > 200 and b > 180, f"no graph button: {(r, g, b)}")
+        r, g, b = self.pixel(*self.COFFEE)
+        self.assertTrue(r > g > b and r > 25, f"the cup is not full of coffee: {(r, g, b)}")
+        deadline = time.monotonic() + 15  # home after 10 s
+        while not self.drinks_shown():
+            self.assertLess(time.monotonic(), deadline, "the summary never went home")
+            time.sleep(1)
+
+    def test_the_graph_is_one_tap_away_and_back_goes_home(self):
+        self.brew()
+        self.stop()
+        self.tap(*self.STOP)  # Graph
+        self.assertEqual(self.pixel(530, 58), (0, 0, 0))  # above the chart: black, where the summary has coffee
+        self.tap(40, 42)  # Back
+        self.assertTrue(self.drinks_shown(), "Back did not go home")
+
+    def test_a_tap_right_after_the_shot_goes_home_and_the_next_shot_starts(self):
+        self.brew()
+        self.stop()
+        self.tap(268, 60)  # the summary, within the 4 s the controller still weighs the shot
+        self.assertTrue(self.drinks_shown(), "the tap did not go home")
+        time.sleep(5)  # the shot settles and is dropped
+        self.tap(67, 104)
+        self.wait(["process.active==true"], 5, "the next shot")
+        self.stop()
 
 
 if __name__ == "__main__":

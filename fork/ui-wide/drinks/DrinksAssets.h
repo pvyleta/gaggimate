@@ -6,6 +6,7 @@
 
 // The drinks screens' fonts and icons, generated into assets/ by tools/gen_assets.py.
 LV_FONT_DECLARE(drinks_font_number_150);
+LV_FONT_DECLARE(drinks_font_number_96);
 LV_FONT_DECLARE(drinks_font_text_16);
 LV_FONT_DECLARE(drinks_font_text_14);
 LV_IMG_DECLARE(drinks_icon_espresso);
