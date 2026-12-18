@@ -58,3 +58,9 @@ Coloured parts are drawn white and multiplied by one gradient layer (`LV_BLEND_M
 generated: `python fork/ui-wide/drinks/tools/gen_assets.py` writes `drinks/assets/`; never edit those by hand.
 When the machine counts as warm is in `fork/display/WarmUp.h`; the wide simulator holds 10 s, not 10 min
 (`GM_WARM_HOLD_MS`).
+
+The shot (`drinks/DrinksShot`, #385) covers the home and upstream's status screen while a brew runs (not a flush or
+other utility brew): the drink in the first column, the weight in the centre, stop in the fourth column, and the coffee
+rising from the bottom (weight against the target, else time against the profile). Afterwards a summary shows for 10 s,
+with a Graph button in the fourth column; leaving it clears the shot as upstream's status screen does. What the graph
+draws is kept by `fork/display/ShotTrace.h`.
