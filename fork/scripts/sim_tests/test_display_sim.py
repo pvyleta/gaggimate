@@ -952,7 +952,9 @@ class WideLayoutTests(SimTestCase):
         self.tap(506, 200)  # past the welcome screen of a first start; on any other screen nothing is there
         gm.set_mode(self.m, "brew")
         time.sleep(1.0)
-        self.tap(268, 212)  # the menu icon, bottom centre; the screen's middle container must not cover it
+        # The drinks home (#384) covers the brew screen; a swipe up opens the menu from it.
+        self.post("/sim/tap?x=268&y=220&tox=268&toy=30")
+        time.sleep(1.0)
         self.tap(322, 95)  # water, third of the menu's four
         self.wait(["mode==water"], 5, "water from the menu")
         self.tap(430, 112)  # the action button, the same spot on every screen
@@ -1003,6 +1005,69 @@ class DrinksTests(SimTestCase):
             self.assertEqual([d["id"] for d in self.drinks()["drinks"]], ["t-esp", "t-cap"])  # refused saves change nothing
         finally:
             self.m.request("req:drinks:save", {"drinks": before}, timeout=10)
+
+
+@fork_only
+@unittest.skipUnless(WIDE, "the wide display's drinks home (GM_SIM_ENV=display-sim-wide)")
+class DrinksHomeTests(SimTestCase):
+    """#384: the wide display's home: the big number while warming, then the drinks, the swipes and the sheet."""
+
+    RING = (67 - 41, 104)  # the first drink button's ring, left edge
+
+    def post(self, path):
+        status, _headers, body = self.m.http("POST", path, form={})
+        self.assertEqual(status, 200, body[:200])
+        return body
+
+    def tap(self, x, y, tox=None, toy=None):
+        self.post(f"/sim/tap?x={x}&y={y}" + (f"&tox={tox}&toy={toy}" if tox is not None else ""))
+        time.sleep(1.0)
+
+    def pixel(self, x, y):
+        bmp = self.post("/sim/screenshot")
+        offset, width, height, bpp = struct.unpack("<I", bmp[10:14])[0], *struct.unpack("<ii", bmp[18:26]), bmp[28]
+        row = (bpp // 8 * width + 3) & ~3
+        y_in_file = height - 1 - y if height > 0 else y
+        i = offset + y_in_file * row + x * (bpp // 8)
+        b, g, r = bmp[i], bmp[i + 1], bmp[i + 2]
+        return r, g, b
+
+    def drinks_shown(self):
+        r, g, b = self.pixel(*self.RING)
+        return r > 200 and g > 200 and b > 180  # cream: the warm drinks
+
+    def home(self, drinks):
+        before = self.m.request("req:drinks:list", timeout=10)["drinks"]
+        self.addCleanup(lambda: self.m.request("req:drinks:save", {"drinks": before}, timeout=10))
+        profile = before[0]["profile"]
+        mine = [dict(d, profile=profile) for d in drinks]
+        self.assertNotIn("error", self.m.request("req:drinks:save", {"drinks": mine}, timeout=10))
+        self.tap(506, 200)  # past a first start's welcome screen
+        gm.set_mode(self.m, "brew")
+        deadline = time.monotonic() + 90  # the sim heats in about a minute and holds 10 s
+        while not self.drinks_shown():
+            self.assertLess(time.monotonic(), deadline, "the drinks never showed")
+            time.sleep(2)
+
+    def test_a_tap_selects_and_a_second_tap_starts(self):
+        self.home([{"id": "t-a", "name": "A", "weight": 36}, {"id": "t-b", "name": "B", "weight": 110}])
+        self.tap(201, 104)
+        self.assertEqual(self.m.request("req:drinks:list", timeout=10)["selected"], "t-b")
+        self.assertFalse(gm._process_active(self.m.status()))
+        self.tap(201, 104)
+        self.wait(["process.active==true"], 5, "the second tap")
+
+    def test_swipe_down_opens_the_sheet(self):
+        self.home([{"id": "t-a", "name": "A", "weight": 36}])
+        self.tap(268, 40, 268, 220)
+        self.tap(335, 116)  # Steam, third of the sheet's four
+        self.wait(["mode==steam"], 5, "steam from the sheet")
+
+    def test_swipe_up_opens_the_menu(self):
+        self.home([{"id": "t-a", "name": "A", "weight": 36}])
+        self.tap(268, 220, 268, 30)
+        self.tap(322, 95)  # water, third of the menu's four
+        self.wait(["mode==water"], 5, "water from the menu")
 
 
 if __name__ == "__main__":

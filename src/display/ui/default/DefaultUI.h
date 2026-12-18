@@ -12,6 +12,9 @@
 #include <mutex>
 
 class Controller;
+#if defined(GM_WIDE_UI) && defined(GM_DRINKS)
+class DrinksHome; // fork/ui-wide/drinks: the wide display's drinks home (#384)
+#endif
 
 constexpr int RERENDER_INTERVAL_IDLE = 2500;
 constexpr int RERENDER_INTERVAL_ACTIVE = 100;
@@ -191,6 +194,9 @@ class DefaultUI {
     Driver *panelDriver = nullptr;
     Controller *controller;
     PluginManager *pluginManager;
+#if defined(GM_WIDE_UI) && defined(GM_DRINKS)
+    DrinksHome *drinksHome = nullptr;
+#endif
     ProfileManager *profileManager;
 
     // Screen state
