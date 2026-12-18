@@ -14,7 +14,7 @@ import {
   leftToOtherText,
   startBlockText,
   startCalibrationShot,
-} from './PumpFlowCalibration/calibrationShot.js';
+} from '../utils/calibrationRun.js';
 import LogPanel from './PumpFlowCalibration/LogPanel.jsx';
 
 const live = computed(() => ({

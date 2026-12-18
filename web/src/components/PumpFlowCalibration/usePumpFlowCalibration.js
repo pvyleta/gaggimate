@@ -1,14 +1,8 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'preact/hooks';
-import { ApiServiceContext, machine, updateSettingsCache } from '../../services/ApiService.js';
+import { ApiServiceContext, updateSettingsCache } from '../../services/ApiService.js';
+import { leftToOtherText, startCalibrationShot } from '../../utils/calibrationRun.js';
 import { analyze, calibrationResults, parseCoeffs } from '../../utils/pumpFlowCalibration.js';
 import { postCoefficients } from './api.js';
-import {
-  calibrationBlock,
-  leftToOtherText,
-  profileToRestore,
-  startBlockText,
-  startCalibrationShot,
-} from './calibrationShot.js';
 import { PHASE } from './constants.js';
 import { CALIBRATION_PROFILE } from './profile.js';
 import { t } from '@lingui/core/macro';
@@ -71,11 +65,8 @@ export function usePumpFlowCalibration({ currentCoeffs, onApplied }) {
 
   // The run in progress ({ stop, done } of startCalibrationShot()), or null.
   const runRef = useRef(null);
-  // Survives Retry, where the selected profile is already the calibration profile.
-  const restoreProfileRef = useRef(null);
-  // Prevents start() from running concurrently with itself, including during
-  // the run's clean-up (profile restore and delete), which would interleave
-  // the two runs' profile requests.
+  // Prevents start() from running concurrently with itself: a second call
+  // would reset the log and phase of the run in progress.
   const inFlightRef = useRef(false);
 
   // Leaving the page mid-run stops the run; its clean-up still puts the previous profile back.
@@ -116,14 +107,6 @@ export function usePumpFlowCalibration({ currentCoeffs, onApplied }) {
       setPhase(PHASE.ERROR);
       return;
     }
-    // startCalibrationShot() refuses this too; checking here keeps the reason as the log's only line.
-    const block = calibrationBlock();
-    if (block) {
-      setLogs([{ key: 0, msg: startBlockText(block), tone: 'err' }]);
-      setResults(null);
-      setPhase(PHASE.ERROR);
-      return;
-    }
     inFlightRef.current = true;
     setLogs([]);
     setResults(null);
@@ -134,19 +117,10 @@ export function usePumpFlowCalibration({ currentCoeffs, onApplied }) {
       // Validate the existing coefficients first so a malformed value can't
       // waste a full calibration shot (water + scale + portafilter).
       parseCoeffs(currentCoeffs);
-
-      restoreProfileRef.current = profileToRestore(
-        machine.value.status.selectedProfileId,
-        restoreProfileRef.current,
-      );
       const run = startCalibrationShot(apiService, {
         profile: CALIBRATION_PROFILE,
-        record: true,
         log: pushLog,
         onStep,
-        // The scale's weight is in the shot itself, so a process after this run's does not change it.
-        keepShotAfterOther: true,
-        fallbackProfileId: restoreProfileRef.current,
       });
       runRef.current = run;
       const { stopped, shot } = await run.done;

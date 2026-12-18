@@ -9,30 +9,33 @@ import { CALIBRATION_PROFILE } from '../src/components/PumpFlowCalibration/profi
 const stubs = {
   '@lingui/core/macro':
     'export const t = (strings, ...values) => String.raw({ raw: strings }, ...values);',
-  '../../services/ApiService.js':
+  '../services/ApiService.js':
     'export const machine = { get value() { return globalThis.testMachine; } };',
   // Warnings arrive in the test already parsed, as { key, level, label }.
-  '../../utils/warnings.js': [
+  './warnings.js': [
     'export const WARNING_LEVEL = { IGNORE: 0, WARN: 1, ERROR: 2 };',
     'export const parseWarningStates = raw => raw ?? [];',
     'export const activeWarnings = states => states.filter(s => s.level > 0);',
   ].join('\n'),
-  './api.js': [
+  '../components/PumpFlowCalibration/api.js': [
     'export const fetchShotIndex = async () => globalThis.testShotIndex;',
     'export const fetchAndParseShot = async id => ({ id, samples: [] });',
   ].join('\n'),
-  './constants.js': [
+  '../components/PumpFlowCalibration/constants.js': [
     'export const MODE_STANDBY = 0;',
     'export const MODE_BREW = 1;',
     'export const POST_MODE_SETTLE_MS = 20;',
-    'export const SHOT_END_TIMEOUT_MS = 5000;',
+    'export const SHOT_END_TIMEOUT_MS = 300;',
     'export const SHOT_SAVED_POLL_DELAY_MS = 10;',
     'export const SHOT_SAVED_POLL_RETRIES = 3;',
   ].join('\n'),
 };
 registerHooks({
   resolve(specifier, context, next) {
-    if (Object.hasOwn(stubs, specifier) && context.parentURL?.includes('/PumpFlowCalibration/')) {
+    if (
+      Object.hasOwn(stubs, specifier) &&
+      context.parentURL?.endsWith('/utils/calibrationRun.js')
+    ) {
       return {
         url: `data:text/javascript,${encodeURIComponent(stubs[specifier])}`,
         shortCircuit: true,
@@ -42,9 +45,7 @@ registerHooks({
   },
 });
 
-const { profileToRestore, startCalibrationShot } = await import(
-  '../src/components/PumpFlowCalibration/calibrationShot.js'
-);
+const { startCalibrationShot } = await import('../src/utils/calibrationRun.js');
 
 const MODE_STANDBY = 0;
 const profile = CALIBRATION_PROFILE;
@@ -74,6 +75,9 @@ class FakeApi {
       status: { ...globalThis.testMachine.status, process },
     };
     this.emit({ tp: 'evt:status', ct: 60, process });
+  }
+  shotSaved(id) {
+    this.emit({ tp: 'evt:history-shot-saved', id });
   }
   // ApiService.send() throws while the socket is down; request() too, but these tests keep it up to see the steps.
   down = false;
@@ -112,32 +116,43 @@ beforeEach(() => {
   api = new FakeApi();
 });
 
-// The Bluetooth-scale tool's options: a recorded run whose weight is in the shot itself.
-function recordedRun(options = {}) {
+function start() {
   const steps = [];
   const logs = [];
   const run = startCalibrationShot(api, {
     profile,
-    record: true,
     log: (msg, tone) => logs.push([msg, tone]),
     onStep: step => steps.push(step),
-    keepShotAfterOther: true,
-    ...options,
   });
   return { run, steps, logs };
 }
 
+// The run's process is reported, ends, and its shot is saved.
+function runToEnd(id = 1) {
+  api.status(own);
+  api.status(null);
+  api.shotSaved(id);
+}
+
 test('a run does not start while the socket is down', async () => {
   globalThis.testMachine.connected = false;
-  const run = startCalibrationShot(api, { profile, record: false, log: () => {} });
+  const { run } = start();
   await assert.rejects(run.done, /Not connected to the machine/);
   assert.deepEqual(api.sent, []);
 });
 
-test('a run does not start while a process is reported active, and changes nothing', async () => {
+test('a run does not start while a process is reported active, and takes no step', async () => {
   globalThis.testMachine.status.process = shot;
-  const run = startCalibrationShot(api, { profile, record: false, log: () => {} });
+  const { run, steps } = start();
   await assert.rejects(run.done, /Another process is running on the machine/);
+  assert.deepEqual(steps, []);
+  assert.deepEqual(api.sent, []);
+});
+
+test('a run does not start while the machine is not ready, and changes nothing', async () => {
+  globalThis.testMachine.status.system = { state: 'autotuning' };
+  const { run } = start();
+  await assert.rejects(run.done, /The machine is not ready/);
   assert.deepEqual(api.sent, []);
 });
 
@@ -145,7 +160,7 @@ test('a process reported while the profile is saved stops the run before the mod
   api.onRequest = m => {
     if (m.tp === 'req:profiles:select' && m.id === profile.id) api.status(shot);
   };
-  const run = startCalibrationShot(api, { profile, record: false, log: () => {} });
+  const { run } = start();
   await assert.rejects(run.done, /A process started on the machine at the same moment/);
   assert.deepEqual(api.types(), [
     'req:profiles:save',
@@ -156,8 +171,24 @@ test('a process reported while the profile is saved stops the run before the mod
   assert.equal(api.sent[2].id, 'daily', 'the previous profile is put back');
 });
 
+test('a machine that stops being ready during the set-up gets no mode change', async () => {
+  api.onRequest = m => {
+    if (m.tp === 'req:profiles:select' && m.id === profile.id) {
+      globalThis.testMachine.status.system = { state: 'updating' };
+    }
+  };
+  const { run } = start();
+  await assert.rejects(run.done, /The machine is not ready/);
+  assert.deepEqual(api.types(), [
+    'req:profiles:save',
+    'req:profiles:select',
+    'req:profiles:select',
+    'req:profiles:delete',
+  ]);
+});
+
 test('a process reported while the mode settles is neither started over, stopped nor put in Standby', async () => {
-  const run = startCalibrationShot(api, { profile, record: false, log: () => {} });
+  const { run } = start();
   await until(() => api.types().includes('mode 1'));
   api.status(shot);
   await assert.rejects(run.done, /A process started on the machine at the same moment/);
@@ -167,8 +198,23 @@ test('a process reported while the mode settles is neither started over, stopped
   assert.ok(!types.includes(`mode ${MODE_STANDBY}`));
 });
 
+test('a Stop during the set-up changes no mode and puts the profile back', async () => {
+  api.onRequest = m => {
+    if (m.tp === 'req:profiles:select' && m.id === profile.id) run.stop();
+  };
+  const { run, steps } = start();
+  assert.deepEqual(await run.done, { stopped: true, shot: null, leftToOther: false });
+  assert.deepEqual(steps, ['save', 'select', 'restore', 'delete']);
+  assert.deepEqual(api.types(), [
+    'req:profiles:save',
+    'req:profiles:select',
+    'req:profiles:select',
+    'req:profiles:delete',
+  ]);
+});
+
 test('a process the start lost to is left running, even when Stop is pressed', async () => {
-  const run = startCalibrationShot(api, { profile, record: false, log: () => {} });
+  const { run } = start();
   await until(() => activated(api));
   run.stop();
   api.status(shot);
@@ -180,7 +226,7 @@ test('a process the start lost to is left running, even when Stop is pressed', a
 });
 
 test("the run's own process is stopped and the machine put in Standby", async () => {
-  const run = startCalibrationShot(api, { profile, record: false, log: () => {} });
+  const { run } = start();
   await until(() => activated(api));
   api.status(own);
   run.stop();
@@ -192,8 +238,8 @@ test("the run's own process is stopped and the machine put in Standby", async ()
   assert.ok(types.includes(`mode ${MODE_STANDBY}`));
 });
 
-test('a Stop pressed before the module reports the run waits for that report', async () => {
-  const run = startCalibrationShot(api, { profile, record: false, log: () => {} });
+test('a Stop pressed before the machine reports the run waits for that report', async () => {
+  const { run } = start();
   await until(() => activated(api));
   run.stop();
   assert.ok(!api.types().includes('req:process:deactivate'));
@@ -204,47 +250,15 @@ test('a Stop pressed before the module reports the run waits for that report', a
   assert.ok(api.types().includes(`mode ${MODE_STANDBY}`));
 });
 
-test('a run that ended on its own leaves a process started after it alone, and says so', async () => {
-  const run = startCalibrationShot(api, { profile, record: false, log: () => {} });
-  await until(() => activated(api));
-  api.status(own);
-  api.status(shot);
-  assert.deepEqual(await run.done, { stopped: false, shot: null, leftToOther: true });
-  const types = api.types();
-  assert.ok(!types.includes('req:process:deactivate'));
-  assert.ok(!types.includes(`mode ${MODE_STANDBY}`), 'Standby would end the new shot');
-});
-
-test('a run that ends with no other process is put in Standby, and says so', async () => {
-  const run = startCalibrationShot(api, { profile, record: false, log: () => {} });
-  await until(() => activated(api));
-  api.status(own);
-  api.status(null);
-  assert.deepEqual(await run.done, { stopped: false, shot: null, leftToOther: false });
-  const types = api.types();
-  assert.ok(!types.includes('req:process:deactivate'));
-  assert.ok(types.includes(`mode ${MODE_STANDBY}`), types.join(', '));
-});
-
-test('a recorded run followed by another process gives no shot to measure', async () => {
-  const run = startCalibrationShot(api, { profile, record: true, log: () => {} });
-  await until(() => activated(api));
-  api.status(own);
-  api.status(shot);
-  // Its water may be in the jug: not this run's measurement, so the run does not wait for its shot.
-  assert.deepEqual(await run.done, { stopped: false, shot: null, leftToOther: true });
-  assert.ok(!api.types().includes(`mode ${MODE_STANDBY}`));
-});
-
-test('a recorded run goes through every step in order and gives its shot', async () => {
+test('a run goes through every step in order and gives its shot', async () => {
   globalThis.testShotIndex = [{ id: 3, timestamp: 1 }];
-  const { run, steps } = recordedRun();
+  const { run, steps } = start();
   await until(() => activated(api));
   api.status(own);
   api.status(null);
-  api.emit({ tp: 'evt:history-shot-saved', id: 4 });
+  api.shotSaved(4);
   // A shot that was in the history before the run is not the run's.
-  api.emit({ tp: 'evt:history-shot-saved', id: 3 });
+  api.shotSaved(3);
   assert.deepEqual(await run.done, {
     stopped: false,
     shot: { id: 4, samples: [] },
@@ -273,12 +287,12 @@ test('a recorded run goes through every step in order and gives its shot', async
   assert.equal(api.sent[5].id, 'daily', 'the previous profile is put back');
 });
 
-test('a run weighed in its shot keeps the shot when another process follows, without Standby', async () => {
-  const { run, steps } = recordedRun();
+test('a run that ended keeps its shot when another process follows, and leaves that one running', async () => {
+  const { run, steps } = start();
   await until(() => activated(api));
   api.status(own);
   api.status(shot);
-  api.emit({ tp: 'evt:history-shot-saved', id: 9 });
+  api.shotSaved(9);
   assert.deepEqual(await run.done, {
     stopped: false,
     shot: { id: 9, samples: [] },
@@ -290,34 +304,38 @@ test('a run weighed in its shot keeps the shot when another process follows, wit
   assert.ok(!types.includes(`mode ${MODE_STANDBY}`), 'Standby would end the new shot');
 });
 
-test('a recorded run refused at its start takes no step', async () => {
-  globalThis.testMachine.status.process = shot;
-  const { run, steps } = recordedRun();
-  await assert.rejects(run.done, /Another process is running on the machine/);
-  assert.deepEqual(steps, []);
-  assert.deepEqual(api.sent, []);
-});
-
-test('with the calibration profile selected, the profile an earlier run would have put back is put back', async () => {
-  globalThis.testMachine.status.selectedProfileId = 'pump-flow-calibration';
-  const { run } = recordedRun({ fallbackProfileId: 'espresso' });
+test('a run whose process never ends is stopped and put in Standby after the timeout', async () => {
+  const { run } = start();
   await until(() => activated(api));
   api.status(own);
-  api.status(null);
-  api.emit({ tp: 'evt:history-shot-saved', id: 1 });
-  await run.done;
+  await assert.rejects(run.done, /Timeout waiting for shot to finish/);
+  assert.deepEqual(api.types().slice(-4), [
+    'req:process:deactivate',
+    `mode ${MODE_STANDBY}`,
+    'req:profiles:select',
+    'req:profiles:delete',
+  ]);
+});
+
+test('with its own profile selected, a run puts back the profile an earlier run put back', async () => {
+  globalThis.testMachine.status.selectedProfileId = 'espresso';
+  const first = start();
+  await until(() => activated(api));
+  runToEnd(1);
+  await first.run.done;
+
+  // As after a run whose restore failed.
+  globalThis.testMachine.status.selectedProfileId = profile.id;
+  api = new FakeApi();
+  const second = start();
+  await until(() => activated(api));
+  runToEnd(2);
+  await second.run.done;
   assert.deepEqual(api.sent.at(-2), { tp: 'req:profiles:select', id: 'espresso' });
 });
 
-test("the profile to put back is never one of the tools' own", () => {
-  assert.equal(profileToRestore('daily', 'espresso'), 'daily');
-  assert.equal(profileToRestore('pump-flow-calibration', 'espresso'), 'espresso');
-  assert.equal(profileToRestore('boiler-cooling', null), null);
-  assert.equal(profileToRestore(undefined, 'pump-flow-calibration'), null);
-});
-
 test("a send that throws in the clean-up skips no step and leaves the run's own error", async () => {
-  const { run, steps, logs } = recordedRun();
+  const { run, steps, logs } = start();
   await until(() => activated(api));
   api.down = true;
   api.emit({ tp: 'evt:brew:confirm:cancel' });
@@ -331,18 +349,25 @@ test("a send that throws in the clean-up skips no step and leaves the run's own 
   ]);
 });
 
-test('a run that went well but could not send Standby says so, after its profile is put back', async () => {
-  const run = startCalibrationShot(api, { profile, record: false, log: () => {} });
+test('a run that went well keeps its result when Standby cannot be sent', async () => {
+  const { run, logs } = start();
   await until(() => activated(api));
-  api.status(own);
   api.down = true;
-  api.status(null);
-  await assert.rejects(run.done, /WebSocket is not connected/);
+  runToEnd(5);
+  assert.deepEqual(await run.done, {
+    stopped: false,
+    shot: { id: 5, samples: [] },
+    leftToOther: false,
+  });
   assert.deepEqual(api.types().slice(-2), ['req:profiles:select', 'req:profiles:delete']);
+  assert.deepEqual(logs.at(-1), [
+    'Could not put the machine in Standby: WebSocket is not connected',
+    'warn',
+  ]);
 });
 
 test('a Stop pressed while the socket is down does not throw, and the run still ends', async () => {
-  const run = startCalibrationShot(api, { profile, record: false, log: () => {} });
+  const { run } = start();
   await until(() => activated(api));
   api.status(own);
   api.down = true;
@@ -353,35 +378,23 @@ test('a Stop pressed while the socket is down does not throw, and the run still 
   assert.ok(api.types().includes(`mode ${MODE_STANDBY}`));
 });
 
-test('a run does not start while the machine is not ready, and changes nothing', async () => {
-  globalThis.testMachine.status.system = { state: 'autotuning' };
-  const run = startCalibrationShot(api, { profile, record: false, log: () => {} });
-  await assert.rejects(run.done, /The machine is not ready/);
-  assert.deepEqual(api.sent, []);
-});
-
 test('a second run does not start while the first one is in progress, even before its process', async () => {
-  const first = startCalibrationShot(api, { profile, record: false, log: () => {} });
-  const second = startCalibrationShot(api, { profile, record: false, log: () => {} });
-  await assert.rejects(second.done, /Another calibration run is in progress/);
+  const first = start();
+  const second = start();
+  await assert.rejects(second.run.done, /Another run is in progress/);
   await until(() => activated(api));
-  api.status(own);
-  api.status(null);
-  await first.done;
-  const third = startCalibrationShot(api, { profile, record: false, log: () => {} });
+  runToEnd();
+  await first.run.done;
+  const third = start();
   await until(() => api.types().filter(t => t === 'req:process:activate').length === 2);
-  third.stop();
+  api.status(own);
+  third.run.stop();
   api.status(null);
-  await third.done;
+  await third.run.done;
 });
 
 test('the start is confirmed over a warning, but not over a low water tank', async () => {
-  const logs = [];
-  const run = startCalibrationShot(api, {
-    profile,
-    record: false,
-    log: (msg, tone) => logs.push([msg, tone]),
-  });
+  const { run, logs } = start();
   await until(() => activated(api));
   api.emit({ tp: 'evt:brew:confirm', warn: [{ key: 'temperature', level: 2, label: 'Hot' }] });
   assert.deepEqual(api.sent.at(-1), { tp: 'req:process:activate', ignoreWarnings: true });
@@ -400,7 +413,7 @@ test('the start is confirmed over a warning, but not over a low water tank', asy
 });
 
 test('a low water tank at the Warn level does not stop the start', async () => {
-  const run = startCalibrationShot(api, { profile, record: false, log: () => {} });
+  const { run } = start();
   await until(() => activated(api));
   api.emit({
     tp: 'evt:brew:confirm',
@@ -410,7 +423,6 @@ test('a low water tank at the Warn level does not stop the start', async () => {
     ],
   });
   assert.deepEqual(api.sent.at(-1), { tp: 'req:process:activate', ignoreWarnings: true });
-  api.status(own);
-  api.status(null);
+  runToEnd();
   await run.done;
 });
