@@ -20,8 +20,11 @@ inline void handleDrinksRequest(Controller *controller, JsonDocument &request, J
         for (JsonObjectConst obj : request["drinks"].as<JsonArrayConst>())
             list.push_back(DrinkStore::fromJson(obj));
         const drinks::Error err = store->save(list);
+        drinks::Drink selected;
         if (err != drinks::Error::None)
             response["error"] = drinks::errorText(err);
+        else if (store->selected(selected))
+            controller->selectDrink(selected.id); // its weight or profile may have changed
     } else if (type == "req:drinks:select") {
         if (!controller->selectDrink(request["id"] | ""))
             response["error"] = F("Drink not found");

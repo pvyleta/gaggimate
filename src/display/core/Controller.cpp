@@ -24,6 +24,9 @@
 #ifdef GM_PROFILE_BOILER_STEP
 #include <ProfileBoilerStep.h>
 #endif
+#ifdef GM_DRINKS
+#include <DrinksPlugin.h>
+#endif
 #include <display/core/process/BrewProcess.h>
 #include <display/core/process/GrindProcess.h>
 #include <display/core/process/PumpProcess.h>
@@ -151,6 +154,9 @@ void Controller::setup() {
 #endif
 #ifdef GM_MODULE_ROLLBACK // the fork's: a new module image is kept only once it runs healthy
     pluginManager->registerPlugin(&ModuleRollback::instance());
+#endif
+#ifdef GM_DRINKS // the fork's: what a drink does around its shot (#386)
+    pluginManager->registerPlugin(&DrinksPlugin::instance());
 #endif
     pluginManager->setup(this);
 

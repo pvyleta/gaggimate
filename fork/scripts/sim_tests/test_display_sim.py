@@ -1048,8 +1048,8 @@ class DrinksScreenTest(SimTestCase):
             self.assertLess(time.monotonic(), deadline, "the drinks never showed")
             time.sleep(2)
 
-    def brew(self):
-        self.home([{"id": "t-a", "name": "A", "weight": 36}])
+    def brew(self, drink=None):
+        self.home([drink or {"id": "t-a", "name": "A", "weight": 36}])
         self.tap(67, 104)  # the selected default: a tap starts it
         self.wait(["process.active==true"], 5, "the shot")
         time.sleep(1.5)
@@ -1140,6 +1140,25 @@ class DrinksHistoryTests(DrinksScreenTest):
         self.assertFalse(self.row_shown(), "the graph did not open")
         self.tap(40, 42)  # Back to the list
         self.assertTrue(self.row_shown(), "Back did not return to the list")
+
+@fork_only
+@unittest.skipUnless(WIDE, "the drinks' after-shot steps (GM_SIM_ENV=display-sim-wide)")
+class DrinksAfterShotTests(DrinksScreenTest):
+    """#386: a cappuccino steams after its shot and goes back to brew after its timeout; a drink can end in standby."""
+
+    def test_a_cappuccino_steams_then_goes_back_to_brew(self):
+        self.brew({"id": "t-c", "name": "Cappuccino", "weight": 36, "after": "steam", "steamTimeout": 1})
+        time.sleep(8)  # a shot shorter than 7.5 s starts nothing
+        self.stop()
+        self.wait(["mode==steam"], 5, "steam after the cappuccino")
+        self.wait(["mode==brew"], 75, "back to brew a minute later")
+
+    def test_a_drink_can_end_in_standby(self):
+        self.brew({"id": "t-s", "name": "Last one", "weight": 36, "after": "standby"})
+        time.sleep(8)
+        self.stop()
+        self.wait(["mode==standby"], 15, "standby once the summary has shown")
+
 
 if __name__ == "__main__":
     unittest.main()

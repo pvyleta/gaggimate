@@ -68,3 +68,7 @@ draws is kept by `fork/display/ShotTrace.h`.
 Menu > Shot history (`drinks/DrinksHistory`): a "Shot history" button added in code to the menu screen, bottom centre;
 it lists the 20 newest shots from the shot history plugin's files (`fork/display/ShotLogReader.h`), and a tap shows a
 shot's graph (`drinks/DrinksGraph`, shared with the summary).
+
+Around the shot (`fork/display/DrinksPlugin`, #386): at start the default (first) drink is selected, so the machine heats
+for it and the brew switch starts it. A steam drink switches to steam when its shot ends (shots under 7.5 s excepted)
+and back to brew after its timeout; a standby drink goes to standby once the summary has shown.
