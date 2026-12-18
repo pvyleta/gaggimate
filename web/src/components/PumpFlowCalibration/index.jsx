@@ -44,7 +44,7 @@ export default function PumpFlowCalibration({ currentCoeffs, onApplied }) {
         {scaleButton(true, <Trans>Kitchen scale</Trans>)}
       </div>
       <div className={kitchenScale ? 'hidden' : ''}>
-        <BluetoothCalibration
+        <ConnectedScaleCalibration
           currentCoeffs={currentCoeffs}
           onApplied={onApplied}
           onStart={() => setPicked(false)}
@@ -61,7 +61,7 @@ export default function PumpFlowCalibration({ currentCoeffs, onApplied }) {
   );
 }
 
-function BluetoothCalibration({ currentCoeffs, onApplied, onStart }) {
+function ConnectedScaleCalibration({ currentCoeffs, onApplied, onStart }) {
   const { phase, logs, results, saving, saved, start, apply, reset } = usePumpFlowCalibration({
     currentCoeffs,
     onApplied,
