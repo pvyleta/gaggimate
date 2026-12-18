@@ -1224,7 +1224,6 @@ msgstr "Conçu avec <0>{randomIcon}</0> en Italie par <1>Caffinnova S.r.l.</1>"
 msgid "Create Profile"
 msgstr "Créer un profil"
 
-#: src/components/PumpFlowCalibration/useKitchenScaleCalibration.js
 #: src/utils/pumpFlowCalibration.js
 msgid "Current coefficients are not numeric: \"{raw}\""
 msgstr "Les coefficients actuels ne sont pas numériques : « {raw} »"
@@ -1769,6 +1768,10 @@ msgstr "Modifier le profil"
 msgid "Empty date expression."
 msgstr "Expression de date vide."
 
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
+msgid "Empty the jug, tare it and put it under the steam wand. The run builds {pressure} bar, then measures for {holdSeconds} s."
+msgstr "Videz le pichet, tarez-le et placez-le sous la buse vapeur. Le cycle monte à {pressure} bar, puis mesure pendant {holdSeconds} s."
+
 #: src/pages/Statistics/utils/statisticsSearchDsl.js
 msgid "Empty value."
 msgstr "Valeur vide."
@@ -2094,6 +2097,10 @@ msgstr "Échec de l'export du fichier."
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Fill the water tank and close the steam knob."
 msgstr "Remplissez le réservoir d'eau et fermez le bouton vapeur."
+
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
+msgid "Fill the water tank and put a jug that holds at least 1 litre on the kitchen scale, under the steam wand. A run at 1 bar pumps up to 0.8 litres, and the whole calibration 2 to 3 litres: refill the tank between runs when it gets low."
+msgstr "Remplissez le réservoir d'eau et posez un pichet d'au moins 1 litre sur la balance de cuisine, sous la buse vapeur. Un cycle à 1 bar pompe jusqu'à 0,8 litre, et l'étalonnage complet 2 à 3 litres : remplissez le réservoir entre les cycles quand il baisse."
 
 #: src/pages/ShotAnalyzer/components/library/LibrarySection.jsx
 msgid "Filter library source"
@@ -3733,7 +3740,6 @@ msgid "pinned: use true or false."
 msgstr "pinned : utilisez true ou false."
 
 #: src/components/PumpFlowCalibration/IdleSection.jsx
-#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
 msgid "Place a scale with a cup under the steam wand. Close the steam valve just enough so the machine can reach the target pressure during each <0>Build</0> phase."
 msgstr "Placez une balance avec une tasse sous la buse vapeur. Fermez le robinet vapeur juste assez pour que la machine atteigne la pression cible pendant chaque phase <0>Build</0>."
 
@@ -4551,8 +4557,8 @@ msgid "Run again"
 msgstr "Relancer"
 
 #: src/components/PumpFlowCalibration/useKitchenScaleCalibration.js
-msgid "Run not recorded: water from the other process may be in the cup. Repeat the run when that process has ended."
-msgstr "Cycle non enregistré : la tasse peut contenir de l'eau de l'autre processus. Refaites le cycle quand ce processus est terminé."
+msgid "Run not recorded: water from the other process may be in the jug. Repeat the run when that process has ended."
+msgstr "Cycle non enregistré : le pichet peut contenir de l'eau de l'autre processus. Refaites le cycle quand ce processus est terminé."
 
 #: src/components/PumpFlowCalibration/useKitchenScaleCalibration.js
 msgid "Run recorded."
@@ -4711,6 +4717,7 @@ msgstr "Enregistrement du profil..."
 msgid "Saving..."
 msgstr "Enregistrement..."
 
+#: src/components/PumpFlowCalibration/index.jsx
 #: src/pages/Settings/tabs/BluetoothTab.jsx
 msgid "Scale"
 msgstr "Balance"
@@ -5683,10 +5690,6 @@ msgstr "Touchez un profil pour le sélectionner."
 msgid "Tare"
 msgstr "Tarer"
 
-#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
-msgid "Tare the cup and put it under the steam wand. The run builds {pressure} bar, then measures for {holdSeconds} s."
-msgstr "Tarez la tasse et placez-la sous la buse vapeur. Le cycle monte à {pressure} bar, puis mesure pendant {holdSeconds} s."
-
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "Tare the scale, then place a known weight and calibrate each load cell."
 msgstr "Tarez la balance, puis placez un poids connu et étalonnez chaque cellule de charge."
@@ -5946,7 +5949,7 @@ msgstr "Le contrôleur n'est pas encore connecté."
 msgid "The controller reported an error."
 msgstr "Le contrôleur a signalé une erreur."
 
-#: src/components/PumpFlowCalibration/useKitchenScaleCalibration.js
+#: src/utils/pumpFlowCalibration.js
 msgid "The current coefficients \"{raw}\" are a polynomial model. This tool only adjusts the two-value form: flow at 1 bar, flow at 9 bar."
 msgstr "Les coefficients actuels \"{raw}\" sont un modèle polynomial. Cet outil n'ajuste que la forme à deux valeurs : débit à 1 bar, débit à 9 bar."
 
@@ -6799,8 +6802,8 @@ msgid "Weight in phase"
 msgstr "Poids dans la phase"
 
 #: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
-msgid "Weight in the cup (g)"
-msgstr "Poids dans la tasse (g)"
+msgid "Weight in the jug (g)"
+msgstr "Poids dans le pichet (g)"
 
 #: src/pages/ProfileEdit/ExtendedPhaseTarget.jsx
 msgid "Weight reached"

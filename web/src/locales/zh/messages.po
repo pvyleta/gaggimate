@@ -1224,7 +1224,6 @@ msgstr "由 <1>Caffinnova S.r.l.</1> 在意大利用 <0>{randomIcon}</0> 打造"
 msgid "Create Profile"
 msgstr "创建曲线"
 
-#: src/components/PumpFlowCalibration/useKitchenScaleCalibration.js
 #: src/utils/pumpFlowCalibration.js
 msgid "Current coefficients are not numeric: \"{raw}\""
 msgstr "当前系数不是数值：“{raw}”"
@@ -1769,6 +1768,10 @@ msgstr "编辑曲线"
 msgid "Empty date expression."
 msgstr "日期表达式为空。"
 
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
+msgid "Empty the jug, tare it and put it under the steam wand. The run builds {pressure} bar, then measures for {holdSeconds} s."
+msgstr "倒空量杯，去皮后放在蒸汽棒下。运行先升到 {pressure} bar，然后测量 {holdSeconds} 秒。"
+
 #: src/pages/Statistics/utils/statisticsSearchDsl.js
 msgid "Empty value."
 msgstr "值为空。"
@@ -2094,6 +2097,10 @@ msgstr "文件导出失败。"
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Fill the water tank and close the steam knob."
 msgstr "请加满水箱并关闭蒸汽旋钮。"
+
+#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
+msgid "Fill the water tank and put a jug that holds at least 1 litre on the kitchen scale, under the steam wand. A run at 1 bar pumps up to 0.8 litres, and the whole calibration 2 to 3 litres: refill the tank between runs when it gets low."
+msgstr "加满水箱，将容量至少 1 升的量杯放在厨房秤上，置于蒸汽棒下方。1 bar 的一次运行最多泵出 0.8 升水，整个校准需要 2 到 3 升：水位变低时请在两次运行之间加水。"
 
 #: src/pages/ShotAnalyzer/components/library/LibrarySection.jsx
 msgid "Filter library source"
@@ -3733,7 +3740,6 @@ msgid "pinned: use true or false."
 msgstr "pinned：请使用 true 或 false。"
 
 #: src/components/PumpFlowCalibration/IdleSection.jsx
-#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
 msgid "Place a scale with a cup under the steam wand. Close the steam valve just enough so the machine can reach the target pressure during each <0>Build</0> phase."
 msgstr "在蒸汽棒下放置一台秤和一个杯子。将蒸汽阀关到刚好能让咖啡机在每个 <0>Build</0> 阶段达到目标压力。"
 
@@ -4551,8 +4557,8 @@ msgid "Run again"
 msgstr "再次运行"
 
 #: src/components/PumpFlowCalibration/useKitchenScaleCalibration.js
-msgid "Run not recorded: water from the other process may be in the cup. Repeat the run when that process has ended."
-msgstr "运行未记录：杯中可能有其他过程的水。请在该过程结束后重新运行。"
+msgid "Run not recorded: water from the other process may be in the jug. Repeat the run when that process has ended."
+msgstr "运行未记录：量杯中可能有其他过程的水。请在该过程结束后重新运行。"
 
 #: src/components/PumpFlowCalibration/useKitchenScaleCalibration.js
 msgid "Run recorded."
@@ -4711,6 +4717,7 @@ msgstr "正在保存曲线..."
 msgid "Saving..."
 msgstr "保存中..."
 
+#: src/components/PumpFlowCalibration/index.jsx
 #: src/pages/Settings/tabs/BluetoothTab.jsx
 msgid "Scale"
 msgstr "秤"
@@ -5683,10 +5690,6 @@ msgstr "点按曲线即可选择。"
 msgid "Tare"
 msgstr "去皮"
 
-#: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
-msgid "Tare the cup and put it under the steam wand. The run builds {pressure} bar, then measures for {holdSeconds} s."
-msgstr "将杯子去皮后放在蒸汽棒下。运行先升到 {pressure} bar，然后测量 {holdSeconds} 秒。"
-
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "Tare the scale, then place a known weight and calibrate each load cell."
 msgstr "先对秤去皮，然后放上已知重量的物体并校准每个称重传感器。"
@@ -5946,7 +5949,7 @@ msgstr "控制器尚未连接。"
 msgid "The controller reported an error."
 msgstr "控制器报告了错误。"
 
-#: src/components/PumpFlowCalibration/useKitchenScaleCalibration.js
+#: src/utils/pumpFlowCalibration.js
 msgid "The current coefficients \"{raw}\" are a polynomial model. This tool only adjusts the two-value form: flow at 1 bar, flow at 9 bar."
 msgstr "当前系数 \"{raw}\" 是多项式模型。本工具只能调整两值形式：1 bar 流量、9 bar 流量。"
 
@@ -6799,8 +6802,8 @@ msgid "Weight in phase"
 msgstr "阶段内重量"
 
 #: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
-msgid "Weight in the cup (g)"
-msgstr "杯中重量（克）"
+msgid "Weight in the jug (g)"
+msgstr "量杯中重量（克）"
 
 #: src/pages/ProfileEdit/ExtendedPhaseTarget.jsx
 msgid "Weight reached"

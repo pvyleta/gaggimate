@@ -21,13 +21,17 @@ const live = computed(() => {
 
 const STEPS_PER_PRESSURE = [STEP.SETUP, STEP.SHORT, STEP.LONG];
 
-export default function KitchenScaleCalibration({ currentCoeffs, onApplied }) {
+export default function KitchenScaleCalibration({ currentCoeffs, onApplied, onBegin }) {
   const c = useKitchenScaleCalibration({ currentCoeffs, onApplied });
+  const begin = () => {
+    onBegin?.();
+    c.begin();
+  };
 
   return (
     <div className='space-y-3'>
       {c.step === STEP.INTRO && (
-        <Intro currentCoeffs={currentCoeffs} connected={connected.value} onBegin={c.begin} />
+        <Intro currentCoeffs={currentCoeffs} connected={connected.value} onBegin={begin} />
       )}
       {STEPS_PER_PRESSURE.includes(c.step) && <RunStep c={c} />}
       {c.step === STEP.RESULT && <PressureResult c={c} />}
@@ -49,8 +53,9 @@ function Intro({ currentCoeffs, connected, onBegin }) {
     <>
       <p className='text-base-content/70 text-sm'>
         <Trans>
-          Place a scale with a cup under the steam wand. Close the steam valve just enough so the
-          machine can reach the target pressure during each <em>Build</em> phase.
+          Fill the water tank and put a jug that holds at least 1 litre on the kitchen scale, under
+          the steam wand. A run at 1 bar pumps up to 0.8 litres, and the whole calibration 2 to 3
+          litres: refill the tank between runs when it gets low.
         </Trans>
       </p>
       <div role='alert' className='alert alert-warning text-sm'>
@@ -127,8 +132,8 @@ function RunStep({ c }) {
           </Trans>
         ) : (
           <Trans>
-            Tare the cup and put it under the steam wand. The run builds {pressure} bar, then
-            measures for {holdSeconds} s.
+            Empty the jug, tare it and put it under the steam wand. The run builds {pressure} bar,
+            then measures for {holdSeconds} s.
           </Trans>
         )}
       </p>
@@ -144,7 +149,7 @@ function RunStep({ c }) {
               <span className='font-mono font-semibold'>{estimated} ml</span>
             </div>
             <label className='flex items-center gap-3'>
-              <Trans>Weight in the cup (g)</Trans>
+              <Trans>Weight in the jug (g)</Trans>
               <input
                 type='text'
                 inputMode='decimal'

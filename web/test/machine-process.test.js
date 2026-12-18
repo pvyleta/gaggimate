@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
 import test from 'node:test';
 import {
   START_BLOCK,
@@ -7,7 +8,22 @@ import {
   startBlock,
 } from '../src/utils/machineProcess.js';
 import { CALIBRATION_PROFILE } from '../src/components/PumpFlowCalibration/profile.js';
-import { runProfile, setupProfile } from '../src/utils/kitchenScaleCalibration.js';
+
+// The kitchen-scale profiles' module parses coefficients with pumpFlowCalibration.js, whose Lingui macro is Vite-only.
+registerHooks({
+  resolve(specifier, context, next) {
+    if (specifier === '@lingui/core/macro') {
+      return {
+        url: `data:text/javascript,${encodeURIComponent(
+          'export const t = (strings, ...values) => String.raw({ raw: strings }, ...values);',
+        )}`,
+        shortCircuit: true,
+      };
+    }
+    return next(specifier, context);
+  },
+});
+const { runProfile, setupProfile } = await import('../src/utils/kitchenScaleCalibration.js');
 
 const state = (connected, process) => ({ connected, status: { process } });
 

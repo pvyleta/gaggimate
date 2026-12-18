@@ -1,20 +1,39 @@
 import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
 import test from 'node:test';
 import { parseBinaryShot } from '../src/pages/ShotHistory/parseBinaryShot.js';
-import {
+
+// The coefficients are parsed by pumpFlowCalibration.js, whose Lingui macro is Vite-only; plain Node gets a stand-in.
+registerHooks({
+  resolve(specifier, context, next) {
+    if (
+      specifier === '@lingui/core/macro' &&
+      context.parentURL?.endsWith('/pumpFlowCalibration.js')
+    ) {
+      return {
+        url: `data:text/javascript,${encodeURIComponent(
+          'export const t = (strings, ...values) => String.raw({ raw: strings }, ...values);',
+        )}`,
+        shortCircuit: true,
+      };
+    }
+    return next(specifier, context);
+  },
+});
+
+const {
   BUILD_MAX_S,
   computeFactor,
   holdPhaseName,
   measureRun,
   newCoefficients,
-  parseCoefficients,
   parseGrams,
   runRatio,
   runProfile,
   setupProfile,
   summaryCoefficients,
   withRunEntry,
-} from '../src/utils/kitchenScaleCalibration.js';
+} = await import('../src/utils/kitchenScaleCalibration.js');
 
 // A run's shot log: a build of buildS seconds, then a hold of holdS seconds, one sample every 250 ms at a steady flow.
 function samples({ pressure, buildS = 5, holdS, flow = 8, holdPressure = pressure, step = 250 }) {
@@ -162,12 +181,8 @@ test('only the pressures measured get a new coefficient', () => {
   assert.equal(newCoefficients(' 10.205 , 5.521 ', { 1: 1 }), '10.205,5.521');
 });
 
-test('coefficients that are not two numbers are refused', () => {
-  assert.deepEqual(parseCoefficients('10.205,5.521'), [10.205, 5.521]);
-  assert.throws(() => parseCoefficients('1,2,3,4'), codeOf('coeffs-poly'));
-  for (const bad of ['', '10.2', '10.2,', 'a,b', undefined]) {
-    assert.throws(() => parseCoefficients(bad), codeOf('coeffs-invalid'), String(bad));
-  }
+test('a polynomial pump model gets no new pair', () => {
+  assert.throws(() => newCoefficients('1,2,3,4', { 1: 1.1 }), /polynomial model/);
 });
 
 test('a shot log read by the history parser gives the hold by its phase name, without the settling samples', () => {

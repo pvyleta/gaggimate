@@ -32,10 +32,10 @@ const stubs = {
 };
 registerHooks({
   resolve(specifier, context, next) {
-    if (
-      Object.hasOwn(stubs, specifier) &&
-      context.parentURL?.endsWith('/utils/calibrationRun.js')
-    ) {
+    // The Lingui macro also reaches the run through the tools' modules it imports.
+    const stubbed =
+      specifier === '@lingui/core/macro' || context.parentURL?.endsWith('/utils/calibrationRun.js');
+    if (Object.hasOwn(stubs, specifier) && stubbed) {
       return {
         url: `data:text/javascript,${encodeURIComponent(stubs[specifier])}`,
         shortCircuit: true,

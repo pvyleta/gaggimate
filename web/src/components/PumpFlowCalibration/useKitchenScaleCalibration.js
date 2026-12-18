@@ -1,5 +1,6 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'preact/hooks';
 import { ApiServiceContext, updateSettingsCache } from '../../services/ApiService.js';
+import { parseCoeffs } from '../../utils/pumpFlowCalibration.js';
 import {
   CALIBRATION_PRESSURES,
   CalibrationError,
@@ -7,7 +8,6 @@ import {
   SHORT_HOLD_S,
   computeFactor,
   measureRun,
-  parseCoefficients,
   parseGrams,
   runProfile,
   setupProfile,
@@ -56,14 +56,6 @@ function errorText(err) {
     case 'factor-range': {
       const factor = p.factor.toFixed(3);
       return t`The factor at ${pressure} bar is ${factor}, outside the plausible range of 0.5 to 2. Check the weights, and that the steam valve was not moved between the runs.`;
-    }
-    case 'coeffs-poly': {
-      const raw = p.raw;
-      return t`The current coefficients "${raw}" are a polynomial model. This tool only adjusts the two-value form: flow at 1 bar, flow at 9 bar.`;
-    }
-    case 'coeffs-invalid': {
-      const raw = p.raw;
-      return t`Current coefficients are not numeric: "${raw}"`;
     }
     default:
       return err.message;
@@ -116,7 +108,7 @@ export function useKitchenScaleCalibration({ currentCoeffs, onApplied }) {
 
   const begin = useCallback(() => {
     try {
-      parseCoefficients(currentCoeffs);
+      parseCoeffs(currentCoeffs);
     } catch (err) {
       setError(errorText(err));
       return;
@@ -177,13 +169,13 @@ export function useKitchenScaleCalibration({ currentCoeffs, onApplied }) {
       if (leftToOther) log(leftToOtherText(), 'warn');
       if (!current()) return;
       if (!record) {
-        // The valve position is what the set-up leaves behind, and another process does not move it.
-        setSetupDone(prev => ({ ...prev, [p]: true }));
+        // Another process may have ended the set-up before the valve was set.
+        if (!leftToOther) setSetupDone(prev => ({ ...prev, [p]: true }));
         pushLog(t`Set-up run ended.`, 'ok');
       } else if (leftToOther) {
         // That process may have pumped water into the jug: the weight would not be this run's.
         pushLog(
-          t`Run not recorded: water from the other process may be in the cup. Repeat the run when that process has ended.`,
+          t`Run not recorded: water from the other process may be in the jug. Repeat the run when that process has ended.`,
           'warn',
         );
       } else if (stopped) {

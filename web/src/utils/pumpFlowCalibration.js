@@ -54,12 +54,22 @@ export function analyze(samples, targetPressure) {
   return { volume, time, actualFlow, estimatedFlow, factor };
 }
 
+// The setting is "flow at 1 bar,flow at 9 bar". Four values are a polynomial model, which a factor per pressure does
+// not fit: saving a pair would replace it.
 export function parseCoeffs(raw) {
-  const [c1, c9] = (raw || '').split(',').map(Number.parseFloat);
-  if (!Number.isFinite(c1) || !Number.isFinite(c9)) {
+  const parts = String(raw ?? '')
+    .split(',')
+    .map(p => p.trim());
+  if (parts.length > 2) {
+    throw new TypeError(
+      t`The current coefficients "${raw}" are a polynomial model. This tool only adjusts the two-value form: flow at 1 bar, flow at 9 bar.`,
+    );
+  }
+  const values = parts.map(Number);
+  if (parts.length !== 2 || parts.some(p => p === '') || !values.every(Number.isFinite)) {
     throw new TypeError(t`Current coefficients are not numeric: "${raw}"`);
   }
-  return [c1, c9];
+  return values;
 }
 
 // The results panel's content. The coefficients the run started from are kept with the new ones: after a save the

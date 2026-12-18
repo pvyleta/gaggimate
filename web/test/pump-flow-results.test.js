@@ -22,7 +22,7 @@ registerHooks({
   },
 });
 
-const { calibrationResults } = await import('../src/utils/pumpFlowCalibration.js');
+const { calibrationResults, parseCoeffs } = await import('../src/utils/pumpFlowCalibration.js');
 
 const oneBar = { factor: 1.1 };
 const nineBar = { factor: 0.9 };
@@ -37,4 +37,13 @@ test('the results keep the coefficients the run started from beside the new ones
 
 test('coefficients that are not numbers give no results', () => {
   assert.throws(() => calibrationResults('', oneBar, nineBar), /not numeric/);
+});
+
+test('the coefficients must be the two-value pair, so a polynomial model is never replaced by one', () => {
+  assert.deepEqual(parseCoeffs('10.205,5.521'), [10.205, 5.521]);
+  assert.deepEqual(parseCoeffs(' 10.205 , 5.521 '), [10.205, 5.521]);
+  assert.throws(() => parseCoeffs('1,2,3,4'), /polynomial model/);
+  for (const bad of ['', '10.2', '10.2,', 'a,b', '10.2x,5', undefined]) {
+    assert.throws(() => parseCoeffs(bad), /not numeric/, String(bad));
+  }
 });

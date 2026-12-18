@@ -1,5 +1,5 @@
-// Pump-flow calibration with a kitchen scale: the profiles it runs and its math. No I/O and no Lingui, so the node
-// tests can import it; errors carry a code that the UI turns into text.
+// Pump-flow calibration with a kitchen scale: the profiles it runs and its math. No I/O, so the node tests can import
+// it; errors carry a code that the UI turns into text.
 //
 // For each pressure the pump runs twice at the same steam-valve setting: the pressure is built, then held for 30 s and
 // for 60 s, timed from when it reaches the target, and the water from each run is weighed by hand. The build-up, the
@@ -8,6 +8,8 @@
 // where the pumped volume is the pump model's estimate, the logged pump flow integrated over the whole run. The new
 // coefficient for that pressure is the old one times the factor, as in the Bluetooth-scale tool
 // (pumpFlowCalibration.js). Grams are taken as millilitres, as there.
+
+import { parseCoeffs } from './pumpFlowCalibration.js';
 
 export const SETUP_PROFILE_ID = 'pump-flow-calibration-setup';
 export const RUN_PROFILE_ID = 'pump-flow-calibration-run';
@@ -48,7 +50,7 @@ export const buildPhaseName = pressure => `Build ${pressure} bar`;
 export const holdPhaseName = pressure => `Measure ${pressure} bar`;
 
 // One phase that holds the pressure while the user turns the steam valve, then ends by hand. A utility profile, so the
-// module does not save it to the shot history.
+// machine does not save it to the shot history.
 export function setupProfile(pressure) {
   return {
     id: SETUP_PROFILE_ID,
@@ -107,7 +109,7 @@ export function runProfile(pressure, holdSeconds) {
 // What one run's shot log says: the volume the pump model estimates over the whole run (ml), how long the hold lasted
 // (s) and its mean pressure (bar). Refuses a run whose hold was cut short or missed the pressure.
 export function measureRun(samples, pressure, holdSeconds) {
-  // Samples after the pump stopped, while the module waits for the weight to settle, carry the last phase's name.
+  // Samples after the pump stopped, while the machine waits for the weight to settle, carry the last phase's name.
   const hold = samples.filter(
     s => s.phaseName === holdPhaseName(pressure) && !s.systemInfo?.extendedRecording,
   );
@@ -121,7 +123,9 @@ export function measureRun(samples, pressure, holdSeconds) {
   if (!(Math.abs(holdPressure - pressure) <= tolerance)) {
     throw new CalibrationError('pressure-off', { pressure, holdPressure });
   }
-  // Same integration as the Bluetooth-scale tool: each sample's flow (ml/s) over the interval before it (ms).
+  // Same integration as the Bluetooth-scale tool: each sample's flow (ml/s) over the interval before it (ms). Over the
+  // whole run, as the jug holds all of its water; the samples left out of the hold above add nothing, the pump being
+  // off.
   let pumped = 0;
   for (let i = 1; i < samples.length; i++) {
     pumped += (samples[i].fl / 1000) * (samples[i].t - samples[i - 1].t);
@@ -164,23 +168,9 @@ export function computeFactor(pressure, short, long) {
   return { grams, pumped, time, actualFlow: grams / time, estimatedFlow: pumped / time, factor };
 }
 
-// The setting is "flow at 1 bar,flow at 9 bar". Four values are a polynomial model, which a factor per pressure does
-// not fit.
-export function parseCoefficients(raw) {
-  const parts = String(raw ?? '')
-    .split(',')
-    .map(p => p.trim());
-  if (parts.length > 2) throw new CalibrationError('coeffs-poly', { raw });
-  const values = parts.map(Number);
-  if (parts.length !== 2 || parts.some(p => p === '') || !values.every(Number.isFinite)) {
-    throw new CalibrationError('coeffs-invalid', { raw });
-  }
-  return values;
-}
-
 // The new setting: each measured pressure's coefficient times its factor, the others as they were.
 export function newCoefficients(raw, factors) {
-  const [c1, c9] = parseCoefficients(raw);
+  const [c1, c9] = parseCoeffs(raw);
   const scale = (c, f) => (f === undefined ? String(c) : (c * f).toFixed(3));
   return `${scale(c1, factors[1])},${scale(c9, factors[9])}`;
 }
