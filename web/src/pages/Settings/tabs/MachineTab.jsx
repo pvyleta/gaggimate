@@ -12,7 +12,11 @@ import { Tooltip } from '../../../components/Tooltip.jsx';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCrosshairs } from '@fortawesome/free-solid-svg-icons/faCrosshairs';
 import { faWeightScale } from '@fortawesome/free-solid-svg-icons/faWeightScale';
-import { InputGroupField, SettingsFormField } from '../../../components/SettingsFormField.jsx';
+import {
+  InputGroupField,
+  SettingsFormField,
+  ToggleField,
+} from '../../../components/SettingsFormField.jsx';
 import { CleaningSection } from './CleaningSection.jsx';
 import { validateTankCalibration } from '../../../utils/waterLevel.js';
 
@@ -205,6 +209,22 @@ export function MachineTab({ formData, onChange, setField, profiles = [] }) {
               </InputGroupField>
             )}
           </div>
+          {formData.groupWarmup !== undefined && (
+            <div>
+              <ToggleField
+                label={t`Boost Warm-up`}
+                htmlFor='groupWarmup'
+                checked={!!formData.groupWarmup}
+                onChange={onChange('groupWarmup')}
+              />
+              <p className='text-base-content/85 mt-2 text-sm opacity-70'>
+                <Trans>
+                  From cold, heats the boiler to 130 °C to warm the group head faster. Learns your
+                  machine over the first mornings. Keep the portafilter in while it warms.
+                </Trans>
+              </p>
+            </div>
+          )}
           <details className='border-base-content/10 border-t pt-4'>
             <summary className='cursor-pointer font-medium'>
               <Trans>Heating Parameters</Trans>

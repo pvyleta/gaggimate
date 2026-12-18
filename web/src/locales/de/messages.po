@@ -676,6 +676,10 @@ msgstr "Boiler bei {temperature} °C"
 msgid "Boiler Refill Plugin"
 msgstr "Boiler-Nachfüll-Plugin"
 
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Boost Warm-up"
+msgstr ""
+
 #: src/app/machineStatus.js
 #: src/pages/Home/utils.js
 #: src/pages/Settings/tabs/GeneralTab.jsx
@@ -2249,6 +2253,10 @@ msgstr "Freitag"
 msgctxt "date range start"
 msgid "From"
 msgstr "Von"
+
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "From cold, heats the boiler to 130 °C to warm the group head faster. Learns your machine over the first mornings. Keep the portafilter in while it warms."
+msgstr ""
 
 #: src/pages/DashboardSettings/index.jsx
 msgctxt "panel view"
