@@ -60,10 +60,12 @@ inline bool readTrace(const uint8_t *data, size_t size, shot_trace::Trace &trace
     if (sampleSize != SHOT_LOG_SAMPLE_SIZE)
         return false;
     trace.start();
+    // Version 7 files mark a connected Bluetooth scale with an older bit, as the web app's parser reads them.
+    const uint16_t scaleBit = h.version >= 8 ? SYSTEM_INFO_ACTIVE_SCALE_CONNECTED : SYSTEM_INFO_BLUETOOTH_SCALE_CONNECTED;
     for (size_t off = h.headerSize; off + sampleSize <= size; off += sampleSize) {
         ShotLogSample s;
         std::memcpy(&s, data + off, sizeof(s));
-        const bool scale = (s.si & SYSTEM_INFO_ACTIVE_SCALE_CONNECTED) != 0;
+        const bool scale = (s.si & scaleBit) != 0;
         trace.add({s.t, s.cp / 10.0f, s.pf / 100.0f, (scale ? s.v : s.ev) / 10.0f, s.ct / 10.0f});
     }
     return true;

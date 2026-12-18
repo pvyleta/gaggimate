@@ -67,7 +67,9 @@ static std::vector<uint8_t> shotFile(uint8_t version, bool scale) {
         s.v = 100 * i;
         s.ev = 50 * i;
         s.ct = 930;
-        s.si = scale ? SYSTEM_INFO_ACTIVE_SCALE_CONNECTED : 0;
+        // Version 7 files mark a connected Bluetooth scale with another bit.
+        const uint16_t scaleBit = version >= 8 ? SYSTEM_INFO_ACTIVE_SCALE_CONNECTED : SYSTEM_INFO_BLUETOOTH_SCALE_CONNECTED;
+        s.si = scale ? scaleBit : 0;
         const auto *b = reinterpret_cast<uint8_t *>(&s);
         out.insert(out.end(), b, b + sizeof(s));
     }
@@ -86,6 +88,9 @@ void test_a_shot_reads_into_a_trace() {
     file = shotFile(SHOT_LOG_VERSION, false);
     TEST_ASSERT_TRUE(readTrace(file.data(), file.size(), trace));
     TEST_ASSERT_EQUAL_FLOAT(10.0f, trace.samples()[2].weight); // the estimate, without a scale
+    file = shotFile(7, true);
+    TEST_ASSERT_TRUE(readTrace(file.data(), file.size(), trace));
+    TEST_ASSERT_EQUAL_FLOAT(20.0f, trace.samples()[2].weight);
 }
 
 void test_old_or_foreign_files_are_refused() {
