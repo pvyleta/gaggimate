@@ -1,6 +1,6 @@
 import Sortable from 'sortablejs';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { useSignalEffect } from '@preact/signals';
+import { useComputed, useSignalEffect } from '@preact/signals';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faGripVertical } from '@fortawesome/free-solid-svg-icons/faGripVertical';
 import { faPlus } from '@fortawesome/free-solid-svg-icons/faPlus';
@@ -25,6 +25,7 @@ import {
   moveDrink,
   newDrink,
   toSaveRequest,
+  withAfter,
 } from './drinks.js';
 
 // The home screen shows four drinks a page.
@@ -303,7 +304,7 @@ function DrinkForm({ drink, profiles, profile, onChange, onDelete, error }) {
               key={after}
               type='button'
               className={`join-item btn btn-sm ${drink.after === after ? 'btn-primary' : 'btn-outline'}`}
-              onClick={() => onChange({ ...drink, after })}
+              onClick={() => onChange(withAfter(drink, after))}
             >
               {afterLabels[after]}
             </button>
@@ -369,8 +370,10 @@ export function Drinks() {
     }
   }, [apiService, apply]);
 
+  // Status messages replace machine.value many times a second: load once per connection, not once per message.
+  const connected = useComputed(() => machine.value.connected);
   useSignalEffect(() => {
-    if (machine.value.connected) load();
+    if (connected.value) load();
   });
 
   const editing = drinks?.find(d => d.id === editingId);
@@ -393,8 +396,9 @@ export function Drinks() {
     setEditingId(drink.id);
   };
   const remove = id => {
-    setDrinks(list => list.filter(d => d.id !== id));
-    setEditingId(current => (current === id ? null : current));
+    const rest = drinks.filter(d => d.id !== id);
+    setDrinks(rest);
+    setEditingId(current => (current === id ? (rest[0]?.id ?? null) : current));
   };
 
   const save = async () => {

@@ -96,6 +96,21 @@ export function drinkError(drink, profileIds) {
   return '';
 }
 
+// The drink with another after-shot action. The steam timeout is hidden unless steam follows, so leaving steam puts
+// back the default for a value that would block the save.
+export function withAfter(drink, after) {
+  const timeout = Number(drink.steamTimeout);
+  const valid =
+    Number.isInteger(timeout) &&
+    timeout >= MIN_STEAM_TIMEOUT_MIN &&
+    timeout <= MAX_STEAM_TIMEOUT_MIN;
+  return {
+    ...drink,
+    after,
+    steamTimeout: after === 'steam' || valid ? drink.steamTimeout : DEFAULT_STEAM_TIMEOUT_MIN,
+  };
+}
+
 // The list as req:drinks:save sends it: names trimmed, numbers as numbers.
 export function toSaveRequest(list) {
   return {

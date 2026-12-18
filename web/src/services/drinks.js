@@ -13,20 +13,34 @@ export const drinksSupported = signal(null);
 let generation = 0;
 let probing = -1;
 
+const RETRY_MS = 10000;
+const NO_REPLY = 'no reply';
+// The module answers this when it was built with drinks but cannot keep them; any other error (an update in
+// progress, say) passes, so the probe asks again.
+const UNAVAILABLE = 'Drinks unavailable';
+
 const probe = apiService => {
   if (probing === generation) return;
   const mine = (probing = generation);
   let timer;
   const timeout = new Promise((_, reject) => {
-    timer = setTimeout(() => reject(new Error('no reply')), PROBE_TIMEOUT_MS);
+    timer = setTimeout(() => reject(new Error(NO_REPLY)), PROBE_TIMEOUT_MS);
   });
+  const settle = supported => {
+    if (mine !== generation) return;
+    if (supported !== null) drinksSupported.value = supported;
+    else
+      setTimeout(
+        () => mine === generation && drinksSupported.value === null && probe(apiService),
+        RETRY_MS,
+      );
+  };
   Promise.race([apiService.request({ tp: 'req:drinks:list' }), timeout])
     .then(response => {
-      if (mine === generation) drinksSupported.value = !response?.error;
+      if (!response?.error) settle(true);
+      else settle(response.error === UNAVAILABLE ? false : null);
     })
-    .catch(() => {
-      if (mine === generation) drinksSupported.value = false;
-    })
+    .catch(e => settle(e?.message === NO_REPLY ? false : null))
     .finally(() => {
       clearTimeout(timer);
       if (probing === mine) probing = -1;
