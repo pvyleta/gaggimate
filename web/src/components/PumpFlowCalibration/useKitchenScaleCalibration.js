@@ -15,7 +15,7 @@ import {
   withRunEntry,
 } from '../../utils/kitchenScaleCalibration.js';
 import { postCoefficients } from './api.js';
-import { leftToOtherText, startCalibrationShot } from './calibrationShot.js';
+import { leftToOtherText, startCalibrationShot } from '../../utils/calibrationRun.js';
 import { t } from '@lingui/core/macro';
 
 export const STEP = Object.freeze({

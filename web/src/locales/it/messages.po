@@ -204,7 +204,7 @@ msgstr "Un dato valore alfa agisce più rapidamente nel tempo a 80 SPS perché v
 msgid "A pressure that was not measured keeps its coefficient."
 msgstr "Una pressione non misurata mantiene il suo coefficiente."
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "A process started on the machine at the same moment, so this run did not start. That process was left running."
 msgstr "Un processo è partito sulla macchina nello stesso momento, quindi questa prova non è partita. Quel processo continua."
 
@@ -396,17 +396,17 @@ msgstr "I frame di animazione non sono supportati in questo ambiente."
 msgid "Annotations"
 msgstr "Annotazioni"
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
-msgid "Another calibration run is in progress."
-msgstr "È in corso un'altra prova di calibrazione."
-
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "Another process is running on the machine. Start again when it has ended."
 msgstr "Sulla macchina è in corso un altro processo. Riavvia quando è terminato."
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "Another process was running on the machine, so this run left it running and did not put the machine in Standby."
 msgstr "Sulla macchina era in corso un altro processo, quindi questa prova lo ha lasciato continuare e non ha messo la macchina in Standby."
+
+#: src/utils/calibrationRun.js
+msgid "Another run is in progress."
+msgstr "È in corso un'altra prova."
 
 #: src/app/AppSettings.jsx
 #: src/components/Navigation.jsx
@@ -1151,7 +1151,7 @@ msgstr "Guadagno di convergenza"
 msgid "Convert to Pro"
 msgstr "Converti in Pro"
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "Could not delete calibration profile: {message}"
 msgstr "Impossibile eliminare il profilo di calibrazione: {message}"
 
@@ -1188,7 +1188,7 @@ msgstr "Impossibile caricare le note di rilascio"
 msgid "Could not load the saved profile."
 msgstr "Impossibile caricare il profilo salvato."
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "Could not put the machine in Standby: {reason}"
 msgstr "Impossibile mettere la macchina in Standby: {reason}"
 
@@ -1200,11 +1200,11 @@ msgstr "Impossibile leggere questa immagine."
 msgid "Could not remove image"
 msgstr "Impossibile rimuovere l'immagine"
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "Could not restore previous profile: {message}"
 msgstr "Impossibile ripristinare il profilo precedente: {message}"
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "Could not stop the run: {reason}"
 msgstr "Impossibile fermare la prova: {reason}"
 
@@ -1646,7 +1646,7 @@ msgstr "Scarica dati di supporto"
 msgid "Downloading export..."
 msgstr "Download dell'esportazione..."
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "Downloading shot #{shotId}"
 msgstr "Download dell’estrazione #{shotId}"
 
@@ -3217,7 +3217,7 @@ msgstr "NEW"
 msgid "New coefficients"
 msgstr "Nuovi coefficienti"
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "New shot did not appear in history — was it cancelled?"
 msgstr "La nuova estrazione non è comparsa nella cronologia: è stata annullata?"
 
@@ -3292,7 +3292,7 @@ msgstr "Nessuna nota aggiunta"
 msgid "No other machines found."
 msgstr "Nessun'altra macchina trovata."
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "No other profile found to switch back to."
 msgstr "Nessun altro profilo a cui tornare."
 
@@ -3385,8 +3385,8 @@ msgstr "Nessuna"
 msgid "Not connected"
 msgstr "Non connesso"
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
 #: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
+#: src/utils/calibrationRun.js
 msgid "Not connected to the machine"
 msgstr "Non connesso alla macchina"
 
@@ -5058,7 +5058,7 @@ msgstr "Il file dello shot è rimasto vuoto dopo {seconds}s"
 msgid "Shot finished"
 msgstr "Shot terminato"
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "Shot finished. Waiting for it to be saved to history..."
 msgstr "Shot terminato. In attesa del salvataggio nella cronologia..."
 
@@ -5089,7 +5089,7 @@ msgstr "Note sullo shot"
 msgid "Shot start"
 msgstr "Inizio shot"
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "Shot start was cancelled on the machine."
 msgstr "L'avvio dello shot è stato annullato sulla macchina."
 
@@ -5415,7 +5415,7 @@ msgctxt "column type"
 msgid "Start/End"
 msgstr "Inizio/Fine"
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "Starting despite warnings: {warnings}"
 msgstr "Avvio nonostante gli avvisi: {warnings}"
 
@@ -5994,7 +5994,7 @@ msgstr "La macchina è occupata, riprova tra un momento."
 msgid "The machine is busy. Stop the running process and try again."
 msgstr "La macchina è occupata. Arresta il processo in corso e riprova."
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "The machine is not ready."
 msgstr "La macchina non è pronta."
 
@@ -6034,7 +6034,7 @@ msgstr "La pompa non scende mai sotto questo valore finché ha un obiettivo di p
 msgid "The pump runs with the 3-way valve closed until pressure stops rising. Then the pump stops and the valve opens, which should release the pressure to about 0 bar."
 msgstr "La pompa funziona con la valvola a 3 vie chiusa finché la pressione smette di salire. Poi la pompa si ferma e la valvola si apre, il che dovrebbe scaricare la pressione fino a circa 0 bar."
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "The run did not start: {reasons}."
 msgstr "La prova non è partita: {reasons}."
 
@@ -6159,7 +6159,7 @@ msgctxt "connection failure"
 msgid "timed out"
 msgstr "timeout"
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "Timeout waiting for shot to finish (5min)."
 msgstr "Timeout in attesa della fine dello shot (5 min)."
 
@@ -6279,7 +6279,7 @@ msgstr "Valore tra virgolette non chiuso."
 msgid "Unfavorite"
 msgstr "Rimuovi dai preferiti"
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "unknown"
 msgstr "sconosciuto"
 

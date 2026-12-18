@@ -200,7 +200,7 @@ msgstr "同じ alpha 値でも 80 SPS ではより頻繁に適用されるため
 msgid "A pressure that was not measured keeps its coefficient."
 msgstr "測定しなかった圧力の係数はそのままです。"
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "A process started on the machine at the same moment, so this run did not start. That process was left running."
 msgstr "同じ瞬間にマシンで別のプロセスが開始されたため、この計測は開始されませんでした。そのプロセスはそのまま動作しています。"
 
@@ -392,17 +392,17 @@ msgstr "この環境ではアニメーションフレームはサポートされ
 msgid "Annotations"
 msgstr "注釈"
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
-msgid "Another calibration run is in progress."
-msgstr "別のキャリブレーション計測が実行中です。"
-
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "Another process is running on the machine. Start again when it has ended."
 msgstr "マシンで別のプロセスが実行中です。終了してから再度開始してください。"
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "Another process was running on the machine, so this run left it running and did not put the machine in Standby."
 msgstr "マシンで別のプロセスが実行中だったため、この計測はそのプロセスを止めず、マシンをスタンバイにしませんでした。"
+
+#: src/utils/calibrationRun.js
+msgid "Another run is in progress."
+msgstr "別の計測が実行中です。"
 
 #: src/app/AppSettings.jsx
 #: src/components/Navigation.jsx
@@ -1147,7 +1147,7 @@ msgstr "収束ゲイン"
 msgid "Convert to Pro"
 msgstr "Pro に変換"
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "Could not delete calibration profile: {message}"
 msgstr "キャリブレーションプロファイルを削除できませんでした: {message}"
 
@@ -1184,7 +1184,7 @@ msgstr "リリースノートを読み込めませんでした"
 msgid "Could not load the saved profile."
 msgstr "保存済みのプロファイルを読み込めませんでした。"
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "Could not put the machine in Standby: {reason}"
 msgstr "マシンをスタンバイにできませんでした: {reason}"
 
@@ -1196,11 +1196,11 @@ msgstr "この画像を読み込めませんでした。"
 msgid "Could not remove image"
 msgstr "画像を削除できませんでした"
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "Could not restore previous profile: {message}"
 msgstr "以前のプロファイルを復元できませんでした: {message}"
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "Could not stop the run: {reason}"
 msgstr "計測を停止できませんでした: {reason}"
 
@@ -1642,7 +1642,7 @@ msgstr "サポートデータをダウンロード"
 msgid "Downloading export..."
 msgstr "エクスポートをダウンロード中..."
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "Downloading shot #{shotId}"
 msgstr "ショット #{shotId} をダウンロード中"
 
@@ -3213,7 +3213,7 @@ msgstr "NEW"
 msgid "New coefficients"
 msgstr "新しい係数"
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "New shot did not appear in history — was it cancelled?"
 msgstr "新しいショットが履歴に表示されませんでした。キャンセルされましたか？"
 
@@ -3288,7 +3288,7 @@ msgstr "メモはありません"
 msgid "No other machines found."
 msgstr "他のマシンが見つかりません。"
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "No other profile found to switch back to."
 msgstr "切り替えて戻れる他のプロファイルが見つかりません。"
 
@@ -3381,8 +3381,8 @@ msgstr "なし"
 msgid "Not connected"
 msgstr "未接続"
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
 #: src/components/PumpFlowCalibration/KitchenScaleCalibration.jsx
+#: src/utils/calibrationRun.js
 msgid "Not connected to the machine"
 msgstr "マシンに接続されていません"
 
@@ -5054,7 +5054,7 @@ msgstr "{seconds}s 経過してもショットファイルが空のままです"
 msgid "Shot finished"
 msgstr "ショット終了"
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "Shot finished. Waiting for it to be saved to history..."
 msgstr "ショットが終了しました。履歴への保存を待っています..."
 
@@ -5085,7 +5085,7 @@ msgstr "ショットのメモ"
 msgid "Shot start"
 msgstr "ショット開始"
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "Shot start was cancelled on the machine."
 msgstr "マシンでショットの開始がキャンセルされました。"
 
@@ -5411,7 +5411,7 @@ msgctxt "column type"
 msgid "Start/End"
 msgstr "開始/終了"
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "Starting despite warnings: {warnings}"
 msgstr "警告を無視して開始: {warnings}"
 
@@ -5990,7 +5990,7 @@ msgstr "マシンがビジー状態です。しばらくしてからもう一度
 msgid "The machine is busy. Stop the running process and try again."
 msgstr "マシンがビジー状態です。実行中のプロセスを停止して、もう一度お試しください。"
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "The machine is not ready."
 msgstr "マシンの準備ができていません。"
 
@@ -6030,7 +6030,7 @@ msgstr "圧力または流量の目標値が 0 より大きい間、ポンプは
 msgid "The pump runs with the 3-way valve closed until pressure stops rising. Then the pump stops and the valve opens, which should release the pressure to about 0 bar."
 msgstr "三方弁を閉じた状態で、圧力が上がらなくなるまでポンプを動作させます。その後ポンプが停止してバルブが開き、圧力が約 0 bar まで解放されるはずです。"
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "The run did not start: {reasons}."
 msgstr "計測は開始されませんでした: {reasons}。"
 
@@ -6155,7 +6155,7 @@ msgctxt "connection failure"
 msgid "timed out"
 msgstr "タイムアウト"
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "Timeout waiting for shot to finish (5min)."
 msgstr "ショットの終了待ちがタイムアウトしました（5 分）。"
 
@@ -6275,7 +6275,7 @@ msgstr "引用符で囲まれた値が閉じられていません。"
 msgid "Unfavorite"
 msgstr "お気に入り解除"
 
-#: src/components/PumpFlowCalibration/calibrationShot.js
+#: src/utils/calibrationRun.js
 msgid "unknown"
 msgstr "不明"
 

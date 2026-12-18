@@ -1,9 +1,7 @@
 import { signal } from '@preact/signals';
-import { machine } from '../../services/ApiService.js';
-import { WARNING_LEVEL, activeWarnings, parseWarningStates } from '../../utils/warnings.js';
-import { RUN_PROFILE_ID, SETUP_PROFILE_ID } from '../../utils/kitchenScaleCalibration.js';
-import { START_BLOCK, processInFrame, startBlock } from '../../utils/machineProcess.js';
-import { fetchAndParseShot, fetchShotIndex } from './api.js';
+import { machine } from '../services/ApiService.js';
+import { fetchAndParseShot, fetchShotIndex } from '../components/PumpFlowCalibration/api.js';
+import { CALIBRATION_PROFILE_ID } from '../components/PumpFlowCalibration/profile.js';
 import {
   MODE_BREW,
   MODE_STANDBY,
@@ -11,23 +9,29 @@ import {
   SHOT_END_TIMEOUT_MS,
   SHOT_SAVED_POLL_DELAY_MS,
   SHOT_SAVED_POLL_RETRIES,
-} from './constants.js';
-import { CALIBRATION_PROFILE_ID } from './profile.js';
+} from '../components/PumpFlowCalibration/constants.js';
+import { RUN_PROFILE_ID, SETUP_PROFILE_ID } from './kitchenScaleCalibration.js';
+import { START_BLOCK, processInFrame, startBlock } from './machineProcess.js';
+import { WARNING_LEVEL, activeWarnings, parseWarningStates } from './warnings.js';
 import { t } from '@lingui/core/macro';
 
-// The profiles these runs create and delete: never one to put back.
-const CALIBRATION_IDS = new Set([CALIBRATION_PROFILE_ID, SETUP_PROFILE_ID, RUN_PROFILE_ID]);
-// A stop sent before the module reported the process active may never show one; end the wait after this.
+// The profiles the runs create and delete: never one to put back.
+const TOOL_PROFILE_IDS = new Set([CALIBRATION_PROFILE_ID, SETUP_PROFILE_ID, RUN_PROFILE_ID]);
+// A stop requested before the machine reported the run's process may never see one; end the wait after this.
 const STOP_GRACE_MS = 3000;
-// The module refused the start for these Error-level warnings, and a run does not override them: it would pump the tank
-// dry.
+// The machine refused the start for these Error-level warnings, and a run does not override them: it would pump the
+// tank dry.
 const WARNINGS_NOT_OVERRIDDEN = new Set(['water']);
 
-// One run at a time across the tools: a second one started during the first one's set-up or clean-up would select its
-// own profile under the first one's start, or start on the profile the first one just put back.
+// One run at a time: a second one started during the first one's set-up or clean-up would select its own profile
+// under the first one's start, or start on the profile the first one just put back. A run outlives its page, so a
+// remounted tool cannot tell by itself.
 const runInProgress = signal(false);
+// The profile the last run was to put back. A run whose restore failed left a tool's profile selected; the next run
+// puts this one back instead.
+let lastRestorable = null;
 
-// Why a run may not start now, or null; reactive, for the tools' start buttons.
+// Why a run may not start now, or null; reactive, for start buttons.
 export const calibrationBlock = () => startBlock(machine.value, runInProgress.value);
 
 // The text for a run refused at its start; also shown beside the disabled start button.
@@ -35,8 +39,8 @@ export function startBlockText(block) {
   switch (block) {
     case START_BLOCK.DISCONNECTED:
       return t`Not connected to the machine`;
-    case START_BLOCK.TOOL_RUNNING:
-      return t`Another calibration run is in progress.`;
+    case START_BLOCK.RUN_IN_PROGRESS:
+      return t`Another run is in progress.`;
     case START_BLOCK.NOT_READY:
       return t`The machine is not ready.`;
     case START_BLOCK.BUSY:
@@ -52,44 +56,40 @@ export const otherProcessText = () =>
 export const leftToOtherText = () =>
   t`Another process was running on the machine, so this run left it running and did not put the machine in Standby.`;
 
-// The profile to put back after a run: the selected one, unless it is a calibration profile (a run that could not put
-// the previous one back left it selected); then `earlier`, the one an earlier run would have put back, if any.
-export function profileToRestore(selected, earlier = null) {
-  if (selected && !CALIBRATION_IDS.has(selected)) return selected;
-  return earlier && !CALIBRATION_IDS.has(earlier) ? earlier : null;
-}
-
 /**
- * Runs a calibration profile on the machine: save and select the profile, brew mode, start, wait for the end; then
- * Standby, put the previous profile back and delete the calibration profile, so that the machine is never left on it.
+ * Runs a calibration profile on the machine: save and select the profile, brew mode, start, wait for the end and,
+ * when recorded, download the shot; then Standby, put the previous profile back and delete the calibration profile, so that the
+ * machine is never left on it.
  *
- * It never takes over another process: it does not start while the module reports one active or while the socket is
- * down, and it checks again before it changes the mode and before it starts the process. A process the module reports
- * that is not this run's (by its phase label) ends the run's wait, and is then neither stopped nor put in Standby.
+ * It never takes over another process. The machine runs one process at a time and ignores a start while one is
+ * active, and both the stop and the mode changes would end that process. So the run does not start while a process is
+ * reported, the socket is down or the machine is not ready, and checks again before it changes the mode and before
+ * it starts. A process reported that is not this run's (by its phase label) ends the run's wait, and is then neither
+ * stopped nor put in Standby.
  *
- * Options: `profile` to run; `record` to fetch the shot log; `log(message, tone)` for the user; `onStep(step)`, called
- * as the run reaches 'save', 'select', 'brew', 'snapshot' (recorded runs), 'start', 'download' (recorded runs), then
- * in its clean-up 'standby' or 'left-to-other' (brew mode was set: Standby is sent, or held back for another
- * process), 'restore' and 'delete'; `keepShotAfterOther`, for a scale that weighs during the shot, so that water
- * another process pumps later does not change the result; `fallbackProfileId`, see profileToRestore().
+ * Options:
+ * - profile: the profile to run.
+ * - record: false for a run that needs no shot log ('snapshot' and 'download' are then skipped).
+ * - log(message, tone): progress and warnings for the user.
+ * - onStep(step): called as the run reaches 'save', 'select', 'brew', 'snapshot', 'start', 'download', then in its
+ *   clean-up, once brew mode was set, 'standby', or 'left-to-other' when Standby is held back for another process;
+ *   then 'restore' and 'delete'.
  *
  * Returns { stop, done }. stop() ends the run early. done resolves, after the clean-up, to { stopped, shot,
- * leftToOther }. leftToOther is set when another process was reported during the run or at its end: Standby was then
- * not sent, and the machine is still running that process. shot is the parsed shot log when `record` is set and the
- * run was not stopped, and, unless `keepShotAfterOther` is set, no other process followed this run's; else null. It
- * rejects with an Error whose message is for the user: the run's own error, else the first error of a clean-up step,
- * whose other steps still run.
+ * leftToOther }: shot is the parsed shot log, null when the run was stopped or not recorded; leftToOther is set when another process
+ * was reported during the run or at its end, so Standby was not sent. done rejects with an Error whose message is for
+ * the user. A failed clean-up step is logged as a warning, and the other steps still run.
  */
 export function startCalibrationShot(
   apiService,
-  { profile, record, log, onStep = () => {}, keepShotAfterOther = false, fallbackProfileId = null },
+  { profile, record = true, log, onStep = () => {} },
 ) {
   const listeners = [];
   let stopRequested = false;
   let activated = false;
-  let own = false; // the module reported this run's process active
+  let own = false; // the machine reported this run's process active
   let ended = false; // ... and then no longer
-  let other = false; // the module reported another process active
+  let other = false; // the machine reported another process active
   let stopSent = false;
   let brewModeSet = false;
   let endWait = null; // { resolve, reject } while waiting for the end of the process
@@ -109,14 +109,14 @@ export function startCalibrationShot(
     apiService.send({ tp: 'req:process:deactivate' });
   };
 
-  // Until the module reports this run's process, a deactivate could end another one: the stop waits for that report.
+  // Until the machine reports this run's process, a deactivate could end another one: the stop waits for that report.
   const stop = () => {
     if (stopRequested) return;
     stopRequested = true;
     if (!activated) return;
     const wait = endWait;
     if (own && !ended) {
-      // With the socket down the send throws; the clean-up sends the stop again.
+      // With the socket down the send throws; the next frame of this run's process sends it again.
       try {
         sendStop();
       } catch {
@@ -140,7 +140,7 @@ export function startCalibrationShot(
       endWait = { resolve: settle(resolve), reject: settle(reject) };
       // Error-level warnings (e.g. still heating) park the start behind a confirmation only Home shows.
       listen('evt:brew:confirm', m => {
-        // Not this run's start: the module ignored it while the other process ran.
+        // Not this run's start: the machine ignored it while the other process ran.
         if (other) return;
         const active = activeWarnings(parseWarningStates(m.warn));
         const blocking = active
@@ -211,7 +211,7 @@ export function startCalibrationShot(
       if (!target) {
         // Never leave the machine on the profile we are about to delete.
         const list = await apiService.request({ tp: 'req:profiles:list', minimal: true });
-        target = list.profiles?.find(p => !CALIBRATION_IDS.has(p.id))?.id;
+        target = list.profiles?.find(p => !TOOL_PROFILE_IDS.has(p.id))?.id;
       }
       if (target) {
         await apiService.request({ tp: 'req:profiles:select', id: target });
@@ -231,13 +231,14 @@ export function startCalibrationShot(
     }
   };
 
-  // Before each step that would end or take over a running process; the requests before it give the module's reports
-  // time to arrive. Synchronous up to the send that follows, so nothing can slip in between.
+  // Before each step that would end or take over a running process, or that the machine would ignore; the requests
+  // before it give the machine's reports time to arrive. Synchronous up to the send that follows, so nothing can slip
+  // in between.
   const checkStillFree = () => {
-    if (startBlock(machine.value) === START_BLOCK.BUSY) {
-      other = true;
-      throw new Error(otherProcessText());
-    }
+    const block = startBlock(machine.value);
+    if (block === START_BLOCK.BUSY) other = true;
+    if (block)
+      throw new Error(block === START_BLOCK.BUSY ? otherProcessText() : startBlockText(block));
   };
 
   // The steps up to the end of the process and, when recorded, its shot log.
@@ -246,6 +247,7 @@ export function startCalibrationShot(
     await apiService.request({ tp: 'req:profiles:save', profile });
     onStep('select');
     await apiService.request({ tp: 'req:profiles:select', id: profile.id });
+    if (stopRequested) return { stopped: true, shot: null };
     // req:change-mode deactivates whatever process is running.
     checkStillFree();
     onStep('brew');
@@ -274,9 +276,8 @@ export function startCalibrationShot(
     activated = true;
     apiService.send({ tp: 'req:process:activate' });
     await end;
-    if (stopRequested || !record || (other && !keepShotAfterOther)) {
-      return { stopped: stopRequested, shot: null };
-    }
+    // A process that followed this run's leaves this run's shot log as it was; leftToOther tells the caller.
+    if (stopRequested || !record) return { stopped: stopRequested, shot: null };
 
     log(t`Shot finished. Waiting for it to be saved to history...`, 'ok');
     const shotId = await waitForSavedShot(preIds);
@@ -287,16 +288,14 @@ export function startCalibrationShot(
   };
 
   // ApiService.send() throws while the socket is down. Such a throw must not skip the steps after it, nor replace the
-  // run's own error: each send is guarded, and the first error is returned.
+  // run's own result or error: each send is guarded and logs its failure.
   const cleanUp = async previousProfileId => {
-    let firstError = null;
     const guardedSend = (message, failed) => {
       try {
         apiService.send(message);
       } catch (e) {
         const reason = e.message;
         log(failed(reason), 'warn');
-        firstError ??= e;
       }
     };
     detach();
@@ -306,7 +305,6 @@ export function startCalibrationShot(
     if (activated && !ended && !leftToOther) {
       guardedSend({ tp: 'req:process:deactivate' }, reason => t`Could not stop the run: ${reason}`);
     }
-    // Brew mode would keep the boiler at the restored profile's temperature with nobody brewing.
     if (brewModeSet && !leftToOther) {
       onStep('standby');
       guardedSend(
@@ -317,7 +315,6 @@ export function startCalibrationShot(
       onStep('left-to-other');
     }
     await restore(previousProfileId);
-    return firstError;
   };
 
   const run = async () => {
@@ -326,20 +323,14 @@ export function startCalibrationShot(
     if (block) throw new Error(startBlockText(block));
     runInProgress.value = true;
     try {
-      const previousProfileId = profileToRestore(
-        machine.value.status.selectedProfileId,
-        fallbackProfileId,
-      );
-      let result;
+      const selected = machine.value.status.selectedProfileId;
+      if (selected && !TOOL_PROFILE_IDS.has(selected)) lastRestorable = selected;
+      const previousProfileId = lastRestorable;
       try {
-        result = await runShot();
-      } catch (e) {
+        return await runShot();
+      } finally {
         await cleanUp(previousProfileId);
-        throw e;
       }
-      const cleanUpError = await cleanUp(previousProfileId);
-      if (cleanUpError) throw cleanUpError;
-      return result;
     } finally {
       runInProgress.value = false;
     }

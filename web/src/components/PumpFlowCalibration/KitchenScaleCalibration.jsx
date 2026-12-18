@@ -6,7 +6,7 @@ import { machine } from '../../services/ApiService.js';
 import { holdPhaseName, parseGrams, runRatio } from '../../utils/kitchenScaleCalibration.js';
 import { PrimaryButton, SecondaryButton } from './Buttons.jsx';
 import LogPanel from './LogPanel.jsx';
-import { calibrationBlock, startBlockText } from './calibrationShot.js';
+import { calibrationBlock, startBlockText } from '../../utils/calibrationRun.js';
 import { HOLD_SECONDS, STEP, useKitchenScaleCalibration } from './useKitchenScaleCalibration.js';
 
 const SHORT_S = HOLD_SECONDS[STEP.SHORT];

@@ -2,7 +2,7 @@ import { computed } from '@preact/signals';
 import { useState } from 'preact/hooks';
 import { Trans } from '@lingui/react/macro';
 import { machine } from '../../services/ApiService.js';
-import { calibrationBlock } from './calibrationShot.js';
+import { calibrationBlock } from '../../utils/calibrationRun.js';
 import { PHASE } from './constants.js';
 import IdleSection from './IdleSection.jsx';
 import LogPanel from './LogPanel.jsx';
