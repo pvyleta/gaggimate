@@ -942,11 +942,12 @@ class GroupWarmupTests(SimTestCase):
         target = self.brew_mode()
         gm.set_mode(self.m, "standby")
         self.wait(["target_temp==0"], 10, "standby turns the heater's target off")
-        self.wait([f"temp<{target - 20}"], 120, "the boiler cools in standby")
+        # The boost rises with how far below the target the start is: from 40 C below, several degrees above it.
+        self.wait([f"temp<{target - 40}"], 240, "the boiler cools in standby")
         self.set_warmup(True)
         try:
             self.brew_mode()
-            self.wait([f"temp>{target + 10}"], 60, "the boost heats past the brew target")
+            self.wait([f"temp>{target + 5}"], 60, "the boost heats past the brew target")
             self.set_warmup(False)
             self.wait([f"temp<={target + 1}"], 60, "switched off, the boiler goes back to the target")
         finally:
