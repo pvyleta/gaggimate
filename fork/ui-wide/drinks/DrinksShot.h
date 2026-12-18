@@ -61,6 +61,7 @@ class DrinksShot {
     lv_obj_t *_start = nullptr;
     lv_obj_t *_startLabel = nullptr;
     uint32_t _readyAtMs = 0;
+    std::string _drinkId; // the drink the brew screen shows
     lv_obj_t *_graphButton = nullptr;
     lv_obj_t *_graphLabel = nullptr;
     lv_obj_t *_homeIn = nullptr;

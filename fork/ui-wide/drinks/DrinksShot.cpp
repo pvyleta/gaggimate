@@ -246,7 +246,8 @@ void DrinksShot::open(const drinks::Drink &drink) {
     std::string profile;
     {
         Profile &p = _controller->getProfileManager()->getSelectedProfile();
-        target = p.isVolumetric() ? p.getTotalVolume() : 0.0f;
+        // As the shot will: a weight target only with something to weigh it.
+        target = p.isVolumetric() && _controller->isVolumetricAvailable() ? p.getTotalVolume() : 0.0f;
         profile = p.label.c_str();
     }
     lv_img_set_src(_icon, drinkIconImage(drinks::iconFor(drink, target)));
@@ -279,6 +280,7 @@ void DrinksShot::open(const drinks::Drink &drink) {
     centreAt(_sub, kWidth / 2, kSubY - 6);
     setFill(0.0f);
     _readyAtMs = lv_tick_get();
+    _drinkId = drink.id;
     show(View::Ready);
 }
 
@@ -424,6 +426,11 @@ void DrinksShot::onStop(lv_event_t *e) {
 
 void DrinksShot::onStart(lv_event_t *e) {
     auto *self = static_cast<DrinksShot *>(lv_event_get_user_data(e));
+    // Applied again: the profile may have been changed elsewhere while the screen was open.
+    if (!self->_controller->selectDrink(self->_drinkId)) {
+        self->show(View::Hidden);
+        return;
+    }
     self->_controller->activate(); // the next loop() sees the brew and runs the shot from here
 }
 
