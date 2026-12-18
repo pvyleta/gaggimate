@@ -238,6 +238,10 @@ class Settings {
     String getSteamPid() const { return steamPid.get(); }
     // The brew boiler's step response from the last autotune, "delay,lag,rate" (seconds, seconds, C/s); empty when unknown.
     String getBoilerStepResponse() const { return boilerStepResponse.get(); }
+#ifdef GM_GROUP_WARMUP
+    bool isGroupWarmup() const { return groupWarmup.get(); }
+    String getGroupWarmupLearned() const { return groupWarmupLearned.get(); }
+#endif
     String getPumpModelCoeffs() const { return pumpModelCoeffs.get(); }
     String getPumpSlipCoeffs() const { return pumpSlipCoeffs.get(); }
     String getWifiSsid() const { return wifiSsid.get(); }
@@ -403,6 +407,10 @@ class Settings {
     void setPid(const String &pid);
     void setSteamPid(const String &pid);
     void setBoilerStepResponse(const String &step);
+#ifdef GM_GROUP_WARMUP
+    void setGroupWarmup(bool enabled) { groupWarmup.set(enabled); }
+    void setGroupWarmupLearned(const String &learned) { groupWarmupLearned.set(learned); }
+#endif
     void setHeaterCoordinationEnabled(bool enabled);
     void setHeaterHandoverMs(int handoverMs);
     void setPumpModelCoeffs(const String &pumpModelCoeffs);
@@ -546,6 +554,10 @@ class Settings {
     Property<String> pid{registry, "pid", DEFAULT_PID};
     Property<String> steamPid{registry, "steamPid", ""};
     Property<String> boilerStepResponse{registry, "boilerStep", ""};
+#ifdef GM_GROUP_WARMUP
+    Property<bool> groupWarmup{registry, "gw_on", false};      // boost warm-up of the group head (#380)
+    Property<String> groupWarmupLearned{registry, "gw_c", ""}; // its learned heat need, fork/display/GroupWarmup.h
+#endif
     Property<String> wifiSsid{registry, "ws", ""};
     Property<String> wifiPassword{registry, "wp", ""};
     Property<String> wifiApPassword{registry, "wap", ""}; // empty until generated on first start

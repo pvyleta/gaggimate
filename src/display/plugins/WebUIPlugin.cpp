@@ -771,6 +771,10 @@ void WebUIPlugin::handleSettings(AsyncWebServerRequest *request) const {
                 settings->setHomeAssistantTopic(request->arg("haTopic"));
             if (request->hasArg("momentaryButtons"))
                 settings->setMomentaryButtons(parseBoolArg(request->arg("momentaryButtons")));
+#ifdef GM_GROUP_WARMUP
+            if (request->hasArg("groupWarmup"))
+                settings->setGroupWarmup(parseBoolArg(request->arg("groupWarmup")));
+#endif
             if (request->hasArg("flushDuration"))
                 settings->setFlushDuration(request->arg("flushDuration").toInt());
             if (request->hasArg("warnWaterLevel"))
@@ -967,6 +971,9 @@ void WebUIPlugin::handleSettings(AsyncWebServerRequest *request) const {
     doc["apMode"] = apMode; // read-only, the setup wizard offers Wi-Fi setup in AP mode
     doc["deviceIp"] = apMode ? WIFI_AP_IP.toString() : WiFi.localIP().toString(); // read-only, for plugin setup hints
     doc["momentaryButtons"] = settings.isMomentaryButtons();
+#ifdef GM_GROUP_WARMUP
+    doc["groupWarmup"] = settings.isGroupWarmup(); // absent on a firmware without it, so the web UI hides the toggle
+#endif
     doc["flushDuration"] = settings.getFlushDuration();
     doc["warnWaterLevel"] = settings.getWarnWaterLevel();
     doc["warnFlush"] = settings.getWarnFlush();

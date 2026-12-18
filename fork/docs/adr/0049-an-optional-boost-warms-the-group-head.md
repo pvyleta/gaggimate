@@ -1,0 +1,50 @@
+# 49. An optional boost warms the group head, learned from the heater's duty
+
+- **Status:** Proposed (behind a setting, off by default; not yet run on the machine)
+- **Date:** 2026-12-18
+- **Decided by:** Owner, in the discussion of #380 (2026-12-17 and 2026-12-18)
+
+## Context
+
+The boiler of a Gaggia Classic reaches brew temperature in about 5 minutes; the brass group head behind it takes 15 to
+20, so the first shot after a cold start comes from a cold group. Heat reaches the group only through the boiler, at a
+rate set by their temperature difference, so a hotter boiler warms it faster. The owner asked for a warm-up built on the
+machine's heat balance and learned on the machine, with little stored data, that prefers too little heat to too much.
+
+The analysis on #380 compared a two-mass model with a fitted observer against a heat budget, and boost temperatures from
+110 to 150 C in a simulation of this machine (DERIVED, not measured): above about 130 C the gain is small, because the
+extra heat must leave the boiler again before the shot.
+
+## Decision
+
+1. **A setting, "Boost Warm-up"** (`gw_on`, off by default), in the module env and the simulator (`GM_GROUP_WARMUP`). The
+   controller is unchanged: the module only sends a different setpoint.
+2. **When:** on a start from standby or boot in Brew, with the boiler more than 5 C below the target and a boost of at
+   least 1 C above it.
+3. **How:** the boiler's setpoint is `target + (C * rate - 1) * (target - offset - T0)`, at most 130 C (raw), until the
+   heater has delivered `C * (target - T0)` full-power seconds, then the target; the boiler coasts down into the group.
+   The boost temperature assumes a steady start (boiler and group at `T0`): the boiler's heat above the target, at
+   `1 / rate` full-power seconds per kelvin, covers what the rest of the machine needs up to the group's steady
+   temperature, which lies the Temperature Offset below the target. A cold start boosts to the cap, a start close to
+   the target barely, one whose group is already warm not at all. The boost ends at once on a shot or any process, a
+   mode or target change, a bad reading, or after 15 minutes.
+4. **Learning:** back at the target, the duty is averaged per 2 minutes; a three-point exponential fit gives the steady
+   duty and the heat the group still takes. That heat, counted from when the boiler is back at the target, times 3 (a
+   third of the extra boost heat reaches the group before the boiler is back), corrects `C`. The last 5 samples are
+   kept (`gw_c`); `C` is their mean, without the highest and lowest once there are 5. A sample outside the boiler alone
+   (`1 / rate`, from the autotune's rise) to 3.5 times that is dropped.
+5. **Warm:** the fit says less than 0.3 % of duty (about 4 W) is still going to the group. The log says so; the drinks
+   UI (#369) will show it.
+
+## Consequences
+
+- In the simulation (DERIVED, model, not measured; 1.5 kg group, autotune rate 1.48 C/s), the group is warm in about 12 minutes instead of 18 from the
+  second morning on, with no overshoot of the group. A machine run without the portafilter after learning with it gets
+  too much heat (group about 9 C above its steady temperature in the model): keep the portafilter in while it warms.
+- Safety: the 130 C cap is below the steam temperature the boiler reaches daily (about 150 C), far below the 170 C cut-off and
+  the 180 C fuse. Every controller stop is untouched; a module that stops talking is caught by the 20 s link-loss stop
+  as before. The heater-rise check sees the same climb as a steam heat-up.
+- The build changes what the heater is driven to when the setting is on: installing it needs the owner's yes and the
+  set-up of the mains rules (AGENTS.md hard rule 5). Its first runs on the machine are the test: a cold-start log with a
+  thermometer in the group.
+- While it boosts, the module shows the boiler above the target temperature.

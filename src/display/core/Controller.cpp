@@ -24,6 +24,9 @@
 #ifdef GM_PROFILE_BOILER_STEP
 #include <ProfileBoilerStep.h>
 #endif
+#ifdef GM_GROUP_WARMUP
+#include <GroupWarmup.h>
+#endif
 #include <display/core/process/BrewProcess.h>
 #include <display/core/process/GrindProcess.h>
 #include <display/core/process/PumpProcess.h>
@@ -302,6 +305,18 @@ static void parseFloatCsv(const String &csv, float *out, size_t count, float def
     }
 }
 
+#ifdef GM_GROUP_WARMUP
+// The boost warm-up of the group head (fork/display/GroupWarmup.h, #380). One controller per module, so file scope.
+namespace {
+group_warmup::Warmup groupWarmup;
+float groupWarmupRate = 0.0f; // the boiler's full-power rise from setHeaterSettings(), C/s
+bool groupWarmupConfigured = false;
+float groupWarmupOffset = 0.0f; // the Temperature Offset it was configured with
+float groupWarmupBoiler = 0.0f; // the raw boiler reading, before the Temperature Offset
+group_warmup::Phase groupWarmupLogged = group_warmup::Phase::Idle;
+} // namespace
+#endif
+
 void Controller::setupBluetooth() {
     // Boards plugged onto the controller PCB also offer a wired link; whichever link connects first is used.
     if (driver->supportsUART()) {
@@ -355,6 +370,9 @@ void Controller::setupBluetooth() {
     comms.onSensorData([this](float temp, float temp2, float pressure, float puckFlow, float pumpFlow, float puckResistance,
                               float pumpPower, float heaterPower, float waterPumped) {
         onTempRead(temp);
+#ifdef GM_GROUP_WARMUP
+        groupWarmupBoiler = temp;
+#endif
         onPressureRead(pressure);
         this->currentSteamTemp = temp2;
         this->currentPuckFlow = puckFlow;
@@ -1048,6 +1066,10 @@ void Controller::setHeaterSettings() {
         }
     }
 #endif
+#ifdef GM_GROUP_WARMUP
+    groupWarmupRate = step[2];
+    groupWarmupConfigured = false;
+#endif
     comms.sendHeaterSettings(pid[0], pid[1], pid[2], pid[3], settings.isHeaterCoordinationEnabled(),
                              static_cast<uint32_t>(settings.getHeaterHandoverMs()), steamPid[0], steamPid[1], steamPid[2],
                              step[0], step[1], step[2]);
@@ -1143,6 +1165,32 @@ void Controller::lowerGrindTarget() {
     }
 }
 
+#ifdef GM_GROUP_WARMUP
+float Controller::applyGroupWarmup(float boilerTarget, bool active) {
+    const float offset = static_cast<float>(settings.getTemperatureOffset());
+    if (!groupWarmupConfigured || offset != groupWarmupOffset) {
+        groupWarmup.configure(settings.getGroupWarmupLearned().c_str(), groupWarmupRate, offset);
+        groupWarmupConfigured = true;
+        groupWarmupOffset = offset;
+    }
+    const bool idle = mode == MODE_BREW && !active;
+    const float setpoint = groupWarmup.update(millis(), groupWarmupBoiler, currentHeaterPower / 100.0f, boilerTarget, idle,
+                                              settings.isGroupWarmup());
+    const group_warmup::Phase phase = groupWarmup.getPhase();
+    if (phase != groupWarmupLogged) {
+        groupWarmupLogged = phase;
+        ESP_LOGI(LOG_TAG, "Group warm-up: phase %d, boiler %.1f C, target %.1f C, need %.3f s/K, warm %d, steady duty %.4f",
+                 static_cast<int>(phase), groupWarmupBoiler, boilerTarget, groupWarmup.heatNeed(), groupWarmup.isWarm(),
+                 groupWarmup.lastSteadyDuty());
+    }
+    if (groupWarmup.takeLearned()) {
+        ESP_LOGI(LOG_TAG, "Group warm-up learned %.3f s/K, samples %s", groupWarmup.lastSample(), groupWarmup.learned().c_str());
+        settings.setGroupWarmupLearned(String(groupWarmup.learned().c_str()));
+    }
+    return setpoint;
+}
+
+#endif
 void Controller::updateControl() {
     // Never drive a controller whose protocol version we don't match -- the
     // commands could be misinterpreted (OTA recovery still works; see onSystemInfo).
@@ -1165,6 +1213,9 @@ void Controller::updateControl() {
         targetTemp = targetTemp + static_cast<float>(settings.getTemperatureOffset());
 #endif
     }
+#ifdef GM_GROUP_WARMUP
+    targetTemp = applyGroupWarmup(targetTemp, active);
+#endif
 
     bool altRelayActive = false;
     if (active && proc->isAltRelayActive()) {

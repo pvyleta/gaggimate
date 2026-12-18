@@ -1,0 +1,328 @@
+#ifndef GROUP_WARMUP_H
+#define GROUP_WARMUP_H
+
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <string>
+
+// Boost warm-up of the group head (#380, ADR 49). The boiler reaches brew temperature in minutes; the brass group head
+// behind it takes 15 to 20. On a start below the target the boiler is held above it until the heater has delivered the
+// heat this machine needs, then handed back to the PID at the target. The boiler coasts down, and its extra heat flows into the
+// group.
+//
+// How far above: assuming the machine starts in a steady state, boiler and group both at T0, the boiler's heat above the
+// target, Cb * (boost - target), should cover what the rest of the machine still needs, (C - Cb) per kelvin up to the
+// group's own steady temperature, which lies the Temperature Offset below the target. With Cb = 1 / rate:
+//   boost = target + (C * rate - 1) * (target - offset - T0), at most MAX_BOOST_C
+// A cold start boosts up to the cap, a start a little below the target barely, and one whose group is already at its
+// steady temperature not at all.
+//
+// Heat is counted in full-power seconds (heater duty 0..1 times seconds), so the heater's wattage is not needed. The
+// boost ends once the heat delivered since the start reaches C * (target - T0), with T0 the boiler at the start and C
+// this machine's need per kelvin, losses on the way included. C is learned:
+//   - Back at the target, the heater's duty is averaged over BUCKET_MS. While the group still takes heat, the duty falls
+//     off exponentially towards the steady loss; three buckets in a row give that steady duty and the heat still owed
+//     (three-point exponential fit). The group is warm once less than WARM_EXCESS of duty is left above steady.
+//   - The heat the PID added above steady since the boiler got back to the target, plus what is still owed, is what the
+//     boost fell short by (negative when it gave too much). C's sample is C + that / (target - T0). Heat counted from
+//     the switch instead would charge the boost with the losses of the hot boiler while it coasts, and the learning
+//     would settle on the slowest warm-up.
+// The last RING samples are kept; one outside the physical bounds is dropped. C is their mean, without the highest and
+// the lowest once the ring is full. Without a sample C defaults from the autotune's full-power rise (the boiler alone
+// needs 1 / rate), on the low side.
+//
+// The controller's own stops are untouched: MAX_BOOST_C is below the steam temperature the boiler reaches daily, the boost
+// ends after MAX_BOOST_MS whatever happens, and any shot, mode change, new target or bad reading hands the boiler back
+// to the target at once. Pure, no Arduino: test/fork/test_group_warmup.
+namespace group_warmup {
+
+constexpr float MAX_BOOST_C = 130.0f;       // highest boiler setpoint while boosting, raw boiler temperature
+constexpr float MIN_BOOST_RISE_C = 1.0f;    // a boost less than this above the target is not worth it
+constexpr float COLD_MARGIN_C = 5.0f;       // a start more than this below the target boosts
+constexpr float LANDED_MARGIN_C = 0.5f;     // the coast ends this close above the target
+constexpr float SETTLE_BAND_C = 2.0f;       // the boiler counts as at the target within this
+constexpr uint32_t BUCKET_MS = 2 * 60000UL; // duty averaging period
+constexpr float WARM_EXCESS = 0.003f;       // duty above steady left when warm: about 4 W, 2 to 3 C in the group
+constexpr float FLAT_DUTY = 0.002f;         // buckets closer than this: no decay left to fit
+constexpr float MAX_DECAY_RATIO = 0.9f;     // slower decays are not extrapolated
+constexpr uint32_t MAX_BOOST_MS = 15 * 60000UL;
+constexpr uint32_t MAX_SETTLE_MS = 40 * 60000UL;
+constexpr uint32_t MAX_STEP_MS = 5000;       // longer gaps between updates are not integrated
+constexpr float DEFAULT_RATE_C_PER_S = 1.2f; // boiler rise at full power without an autotune
+constexpr float DEFAULT_C_FACTOR = 1.4f;     // C default = factor / rate
+constexpr float MIN_C_FACTOR = 1.0f;         // C bounds, times 1 / rate: never less than the boiler alone,
+constexpr float MAX_C_FACTOR = 3.5f;         // never more than the boiler and two and a half times it again
+constexpr int RING = 5;
+constexpr float LEARN_GAIN = 3.0f; // a third of the heat added to a boost reaches the group before the boiler is back
+
+// The last RING samples, oldest first.
+struct Ring {
+    float v[RING] = {};
+    int n = 0;
+
+    void add(float x) {
+        if (n == RING) {
+            for (int i = 1; i < RING; i++)
+                v[i - 1] = v[i];
+            n--;
+        }
+        v[n++] = x;
+    }
+
+    // Mean; once full, without the highest and the lowest.
+    float estimate(float fallback) const {
+        if (n == 0)
+            return fallback;
+        float sum = 0.0f, lo = v[0], hi = v[0];
+        for (int i = 0; i < n; i++) {
+            sum += v[i];
+            lo = std::fmin(lo, v[i]);
+            hi = std::fmax(hi, v[i]);
+        }
+        if (n == RING)
+            return (sum - lo - hi) / static_cast<float>(n - 2);
+        return sum / static_cast<float>(n);
+    }
+
+    // "c1,c2,..", for the settings.
+    std::string encode() const {
+        std::string out;
+        char buf[16];
+        for (int i = 0; i < n; i++) {
+            std::snprintf(buf, sizeof buf, i ? ",%.3f" : "%.3f", v[i]);
+            out += buf;
+        }
+        return out;
+    }
+
+    // Anything unreadable or outside [lo, hi] is skipped: a damaged setting costs samples, never a wrong boost.
+    static Ring decode(const std::string &s, float lo, float hi) {
+        Ring r;
+        const char *p = s.c_str();
+        while (*p) {
+            char *end = nullptr;
+            const float x = std::strtof(p, &end);
+            if (end == p)
+                break;
+            if (std::isfinite(x) && x >= lo && x <= hi)
+                r.add(x);
+            p = end;
+            if (*p == ',')
+                p++;
+        }
+        return r;
+    }
+};
+
+enum class Phase : uint8_t {
+    Idle,   // no start seen yet, or the feature is off
+    Boost,  // boiler held at boostSetpoint()
+    Coast,  // handed back to the target, boiler still above it
+    Settle, // at the target, waiting for the group
+    Done,   // warm, or the warm-up was cut short
+};
+
+class Warmup {
+  public:
+    // rate: the boiler's rise at full power in C/s from the autotune, 0 when unknown. learned: the saved samples.
+    // groupOffset: the Temperature Offset, how far below the boiler the group settles at brew temperature.
+    void configure(const std::string &learned, float rate, float groupOffset = 0.0f) {
+        this->rate = rate > 0.0f ? rate : DEFAULT_RATE_C_PER_S;
+        this->groupOffset = groupOffset > 0.0f ? groupOffset : 0.0f;
+        samples = Ring::decode(learned, minC(), maxC());
+    }
+
+    // Call every control cycle. boiler: raw boiler reading, C; duty: heater output 0..1; target: the raw boiler setpoint
+    // the machine would use, 0 when it heats nothing (standby); idle: in Brew with no shot, flush or other process;
+    // enabled: the user's setting. Returns the setpoint to send.
+    float update(uint32_t nowMs, float boiler, float duty, float target, bool idle, bool enabled) {
+        const bool started = target > 0.0f && lastTarget <= 0.0f;
+        lastTarget = target;
+        const uint32_t stepMs = haveLast ? nowMs - lastMs : 0;
+        lastMs = nowMs;
+        haveLast = true;
+        const float dt = stepMs <= MAX_STEP_MS ? static_cast<float>(stepMs) / 1000.0f : 0.0f;
+
+        if (!enabled || target <= 0.0f) {
+            if (target <= 0.0f || phase != Phase::Idle)
+                phase = target <= 0.0f ? Phase::Idle : Phase::Done;
+            pendingStart = false;
+            return target;
+        }
+        if (started)
+            pendingStart = true;
+        if (pendingStart && boiler > 0.0f)
+            begin(nowMs, boiler, target, idle);
+
+        if (phase == Phase::Boost || phase == Phase::Coast || phase == Phase::Settle) {
+            if (!idle || boiler <= 0.0f || std::fabs(target - startTarget) > 0.01f) {
+                phase = Phase::Done; // a shot, a mode change, a new target or a bad reading: plain heating from here
+                return target;
+            }
+        }
+        switch (phase) {
+        case Phase::Boost:
+            delivered += duty * dt;
+            if (delivered < usedC * (startTarget - t0) && nowMs - phaseStartMs < MAX_BOOST_MS)
+                return boostC;
+            learnable = delivered >= usedC * (startTarget - t0); // a boost cut by its time limit teaches nothing
+            phase = Phase::Coast;
+            return target;
+        case Phase::Coast:
+            if (boiler <= target + LANDED_MARGIN_C)
+                startSettle(nowMs);
+            return target;
+        case Phase::Settle:
+            landedHeat += duty * dt;
+            landedTime += dt;
+            settle(nowMs, boiler, duty, dt, target);
+            return target;
+        default:
+            return target;
+        }
+    }
+
+    Phase getPhase() const { return phase; }
+    bool isBoosting() const { return phase == Phase::Boost; }
+    // The group is warm: the heater no longer feeds it, seen at the target.
+    bool isWarm() const { return phase == Phase::Done && warm; }
+    float heatNeed() const { return samples.estimate(DEFAULT_C_FACTOR / rate); }
+    // True once after a start that gave a sample; then save learned().
+    bool takeLearned() {
+        const bool l = learnedNew;
+        learnedNew = false;
+        return l;
+    }
+    std::string learned() const { return samples.encode(); }
+    float lastSample() const { return lastC; }
+    float lastSteadyDuty() const { return steadyDuty; }
+
+    // The setpoint of the boost under way, raw C.
+    float boostSetpoint() const { return boostC; }
+
+  private:
+    float boostFor(float boiler, float target) const {
+        const float rise = (usedC * rate - 1.0f) * (target - groupOffset - boiler);
+        return std::fmin(MAX_BOOST_C, target + std::fmax(0.0f, rise));
+    }
+
+    float minC() const { return MIN_C_FACTOR / rate; }
+    float maxC() const { return MAX_C_FACTOR / rate; }
+
+    void begin(uint32_t nowMs, float boiler, float target, bool idle) {
+        pendingStart = false;
+        t0 = boiler;
+        startTarget = target;
+        usedC = heatNeed();
+        delivered = 0.0f;
+        landedHeat = 0.0f;
+        landedTime = 0.0f;
+        learnable = false;
+        warm = false;
+        phaseStartMs = nowMs;
+        if (!idle)
+            phase = Phase::Done;
+        else if (boiler < target - COLD_MARGIN_C && (boostC = boostFor(boiler, target)) >= target + MIN_BOOST_RISE_C)
+            phase = Phase::Boost;
+        else
+            startSettle(nowMs); // already hot: only watch for the group
+    }
+
+    void startSettle(uint32_t nowMs) {
+        phase = Phase::Settle;
+        phaseStartMs = nowMs;
+        sawBand = false;
+        resetBuckets(nowMs);
+    }
+
+    void resetBuckets(uint32_t nowMs) {
+        bucketStartMs = nowMs;
+        bucketSum = 0.0f;
+        bucketTime = 0.0f;
+        buckets = 0;
+    }
+
+    void settle(uint32_t nowMs, float boiler, float duty, float dt, float target) {
+        if (nowMs - phaseStartMs >= MAX_SETTLE_MS) {
+            phase = Phase::Done;
+            warm = true; // whatever the duty does, the group has had its time
+            return;
+        }
+        if (std::fabs(boiler - target) > SETTLE_BAND_C) {
+            // Still on the way to the target, or a draw of hot water: start the buckets again, and if the boiler had
+            // been at the target, this start teaches nothing.
+            if (sawBand)
+                learnable = false;
+            resetBuckets(nowMs);
+            return;
+        }
+        sawBand = true;
+        bucketSum += duty * dt;
+        bucketTime += dt;
+        if (nowMs - bucketStartMs < BUCKET_MS)
+            return;
+        m[0] = m[1];
+        m[1] = m[2];
+        m[2] = bucketTime > 0.0f ? bucketSum / bucketTime : 0.0f;
+        buckets++;
+        bucketStartMs = nowMs;
+        bucketSum = 0.0f;
+        bucketTime = 0.0f;
+        if (buckets < 3)
+            return;
+
+        // m[2] is the mean of the last bucket. An excess e above steady decaying by r per bucket gives m[1] - m[2] = d2,
+        // m[0] - m[1] = d1 = d2 / r, and leaves e = d2 * r / (1 - r) in m[2]; it decays on with tau = bucket / -ln(r).
+        const float d1 = m[0] - m[1];
+        const float d2 = m[1] - m[2];
+        float excess = 0.0f, owed = 0.0f;
+        if (d2 > FLAT_DUTY * 0.5f && d1 > d2) {
+            const float r = std::fmin(d2 / d1, MAX_DECAY_RATIO);
+            excess = d2 * r / (1.0f - r);
+            const float tau = (static_cast<float>(BUCKET_MS) / 1000.0f) / -std::log(r);
+            owed = excess * tau;
+        } else if (std::fabs(d2) >= FLAT_DUTY) {
+            return; // rising, or not yet a clean decay: wait for the next bucket
+        }
+        if (excess > WARM_EXCESS)
+            return;
+        steadyDuty = m[2] - excess;
+        phase = Phase::Done;
+        warm = true;
+        if (!learnable || startTarget - t0 <= 1.0f)
+            return;
+        // Heat above steady since the boiler got back to the target, and what is still owed: the group's remaining need
+        // (negative when the boost gave too much and the group feeds the boiler).
+        const float shortfall = landedHeat - steadyDuty * landedTime + owed;
+        const float sample = usedC + LEARN_GAIN * shortfall / (startTarget - t0);
+        if (sample >= minC() && sample <= maxC()) {
+            samples.add(sample);
+            lastC = sample;
+            learnedNew = true;
+        }
+    }
+
+    Ring samples;
+    float rate = DEFAULT_RATE_C_PER_S;
+    float groupOffset = 0.0f;
+    Phase phase = Phase::Idle;
+    bool haveLast = false;
+    uint32_t lastMs = 0;
+    float lastTarget = 0.0f;
+    bool pendingStart = false;
+    float t0 = 0.0f, startTarget = 0.0f, usedC = 0.0f, boostC = 0.0f;
+    float delivered = 0.0f, landedHeat = 0.0f, landedTime = 0.0f;
+    bool learnable = false, warm = false, sawBand = false;
+    uint32_t phaseStartMs = 0, bucketStartMs = 0;
+    float bucketSum = 0.0f, bucketTime = 0.0f;
+    float m[3] = {};
+    int buckets = 0;
+    bool learnedNew = false;
+    float lastC = 0.0f, steadyDuty = 0.0f;
+};
+
+} // namespace group_warmup
+
+#endif

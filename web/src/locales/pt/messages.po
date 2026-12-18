@@ -684,6 +684,10 @@ msgstr "Caldeira a {temperature} °C"
 msgid "Boiler Refill Plugin"
 msgstr "Plugin de reabastecimento da caldeira"
 
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Boost Warm-up"
+msgstr ""
+
 #: src/app/machineStatus.js
 #: src/pages/Home/utils.js
 #: src/pages/Settings/tabs/GeneralTab.jsx
@@ -2257,6 +2261,10 @@ msgstr "Sexta"
 msgctxt "date range start"
 msgid "From"
 msgstr "De"
+
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "From cold, heats the boiler above brew temperature (up to 130 °C) to warm the group head faster. Learns your machine over the first mornings. Keep the portafilter in while it warms."
+msgstr ""
 
 #: src/pages/DashboardSettings/index.jsx
 msgctxt "panel view"
