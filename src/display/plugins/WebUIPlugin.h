@@ -82,6 +82,7 @@ class WebUIPlugin : public Plugin {
     bool serverRunning = false;
     bool pluginHooksRegistered = false;
     String updateComponent = "";
+    String rolledBackUpdate; // "unhealthy" or "restarted" when the other OTA slot holds an update that was rolled back
 
     // One upload at a time; a new upload takes over a stale one whose client went away.
     AsyncWebServerRequest *imageUploadRequest = nullptr;

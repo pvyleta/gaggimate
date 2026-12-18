@@ -1,10 +1,10 @@
 #include "OtaRollbackPlugin.h"
-#include "../core/Controller.h"
 #include "../core/Event.h"
 #include "../core/PluginManager.h"
-#include <WiFi.h>
+#include <Arduino.h>
 #include <esp_log.h>
 #include <esp_ota_ops.h>
+#include <esp_system.h>
 #include <version.h>
 
 static constexpr char LOG_TAG[] = "OtaRollback";
@@ -15,14 +15,21 @@ extern "C" bool verifyRollbackLater() { return true; }
 
 using namespace ota_health;
 
-void OtaRollbackPlugin::setup(Controller *controller, PluginManager *pluginManager) {
+OtaRollbackPlugin *OtaRollbackPlugin::instance = nullptr;
+
+void OtaRollbackPlugin::setup(Controller *, PluginManager *pluginManager) {
+    // The other slot keeps this state until the next update overwrites it, so this reports an older update too.
     const esp_partition_t *other = esp_ota_get_next_update_partition(nullptr);
     esp_ota_img_states_t otherState;
     if (other != nullptr && esp_ota_get_state_partition(other, &otherState) == ESP_OK) {
-        if (otherState == ESP_OTA_IMG_INVALID)
-            ESP_LOGW(LOG_TAG, "The update in %s was rolled back: it did not become healthy", other->label);
-        else if (otherState == ESP_OTA_IMG_ABORTED)
-            ESP_LOGW(LOG_TAG, "The update in %s was rolled back: it restarted before it was confirmed", other->label);
+        const char *reason = otherState == ESP_OTA_IMG_INVALID   ? "unhealthy"
+                             : otherState == ESP_OTA_IMG_ABORTED ? "restarted"
+                                                                 : nullptr;
+        if (reason != nullptr) {
+            ESP_LOGW(LOG_TAG, "An update in %s was rolled back (%s)", other->label, reason);
+            // WebUIPlugin, set up before this plugin, adds it to res:ota-settings and with that to the support data.
+            pluginManager->trigger("ota:update:rolledback", "reason", String(reason));
+        }
     }
 
     const esp_partition_t *running = esp_ota_get_running_partition();
@@ -31,7 +38,7 @@ void OtaRollbackPlugin::setup(Controller *controller, PluginManager *pluginManag
         return;
     if (state == ESP_OTA_IMG_NEW) {
         // A bootloader with rollback support moves a new image to pending verify before it boots it.
-        ESP_LOGW(LOG_TAG, "%s was installed by OTA, but this bootloader cannot roll updates back", BUILD_GIT_VERSION);
+        ESP_LOGI(LOG_TAG, "%s was installed by OTA, but this bootloader cannot roll updates back", BUILD_GIT_VERSION);
         return;
     }
     if (state != ESP_OTA_IMG_PENDING_VERIFY)
@@ -42,28 +49,18 @@ void OtaRollbackPlugin::setup(Controller *controller, PluginManager *pluginManag
         return;
     }
 
-    const Settings &settings = controller->getSettings();
-    homeWifiConfigured = settings.getWifiSsid() != "" && settings.getWifiPassword() != "";
     pluginManager->on("webui:server:register", [this](Event const &) { webServerStarted = true; });
-    // A healthy image is kept as soon as an update starts, without waiting for MIN_UPTIME_MS: esp_ota_begin() refuses
-    // to write while the running image is pending verify, and the restart that ends a controller update would roll the
-    // display back. Otherwise the verdict waits for the update to end, so that a rollback cannot cut it off.
-    pluginManager->on("ota:update:start", [this](Event const &) {
-        const Fault fault = firstFault(sample());
-        if (fault == Fault::NONE && !decided.exchange(true)) {
-            if (markValid())
-                ESP_LOGI(LOG_TAG, "%s is healthy and an update starts, keeping it", BUILD_GIT_VERSION);
-            return;
-        }
-        if (!decided) {
-            ESP_LOGW(LOG_TAG, "Update started while %s is pending verify (%s): a display update is refused until it is kept",
-                     BUILD_GIT_VERSION, faultText(fault));
-            updateRunning = true;
-        }
-    });
-    pluginManager->on("ota:update:end", [this](Event const &) { updateRunning = false; });
+    // esp_ota_begin() refuses to write while the running image is pending verify, and the restart that ends a controller
+    // update would roll the display back. An update is started through the web server from the main loop, so the image
+    // is healthy at this point and is kept without waiting for MIN_UPTIME_MS.
+    pluginManager->on("ota:update:start", [this](Event const &) { keep("an update starts"); });
+    instance = this;
+    if (esp_register_shutdown_handler(onRestart) != ESP_OK)
+        ESP_LOGW(LOG_TAG, "No shutdown handler: a restart before %us rolls %s back", static_cast<unsigned>(MIN_UPTIME_MS / 1000),
+                 BUILD_GIT_VERSION);
     if (xTaskCreatePinnedToCore(checkTask, "OtaRollback", 4096, this, 1, nullptr, 1) != pdPASS) {
         ESP_LOGE(LOG_TAG, "Could not start the health check, keeping %s", BUILD_GIT_VERSION);
+        decided = true;
         markValid();
         return;
     }
@@ -72,6 +69,13 @@ void OtaRollbackPlugin::setup(Controller *controller, PluginManager *pluginManag
 }
 
 void OtaRollbackPlugin::loop() { lastLoop = millis(); }
+
+// Runs for esp_restart() only. A panic, watchdog or brownout reset skips the shutdown handlers, so a crashing image still
+// goes back, and so does one that restarts before its web server is up, such as after a failed panel init.
+void OtaRollbackPlugin::onRestart() {
+    if (instance != nullptr && firstFault(instance->sample()) == Fault::NONE)
+        instance->keep("it restarts");
+}
 
 void OtaRollbackPlugin::checkTask(void *arg) {
     static_cast<OtaRollbackPlugin *>(arg)->runCheck();
@@ -83,13 +87,12 @@ void OtaRollbackPlugin::runCheck() {
         vTaskDelay(pdMS_TO_TICKS(CHECK_PERIOD_MS));
         const uint32_t now = millis();
         const Decision decision = decide(now, sample());
-        if (decision.verdict == Verdict::WAIT || updateRunning || decided.exchange(true))
-            continue;
         if (decision.verdict == Verdict::KEEP) {
-            if (markValid())
-                ESP_LOGI(LOG_TAG, "%s is healthy after %us, keeping it", BUILD_GIT_VERSION, static_cast<unsigned>(now / 1000));
+            keep("it is healthy");
             return;
         }
+        if (decision.verdict == Verdict::WAIT || decided.exchange(true))
+            continue;
         ESP_LOGE(LOG_TAG, "%s is not healthy after %us (%s), rolling back", BUILD_GIT_VERSION, static_cast<unsigned>(now / 1000),
                  faultText(decision.fault));
         delay(100); // let the log line out before the restart
@@ -104,14 +107,17 @@ void OtaRollbackPlugin::runCheck() {
 
 Health OtaRollbackPlugin::sample() const {
     Health health;
-    health.homeWifiConfigured = homeWifiConfigured;
-    health.homeWifiConnected = WiFi.status() == WL_CONNECTED;
-    const wifi_mode_t mode = WiFi.getMode();
-    health.accessPoint = mode == WIFI_MODE_AP || mode == WIFI_MODE_APSTA;
     health.webServerStarted = webServerStarted;
     const uint32_t loopAt = lastLoop;
     health.loopRunning = loopAt != 0 && millis() - loopAt < LOOP_STALL_MS;
     return health;
+}
+
+void OtaRollbackPlugin::keep(const char *why) {
+    if (decided.exchange(true))
+        return;
+    if (markValid())
+        ESP_LOGI(LOG_TAG, "Keeping %s: %s after %us", BUILD_GIT_VERSION, why, static_cast<unsigned>(millis() / 1000));
 }
 
 bool OtaRollbackPlugin::markValid() {

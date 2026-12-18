@@ -54,6 +54,7 @@ void WebUIPlugin::setup(Controller *_controller, PluginManager *_pluginManager) 
             updateOTAProgress(phase, progress);
         },
         OTA_DISPLAY_FIRMWARE, OTA_DISPLAY_FILESYSTEM, "board-firmware.bin");
+    pluginManager->on("ota:update:rolledback", [this](Event const &event) { rolledBackUpdate = event.getString("reason"); });
     pluginManager->on("controller:wifi:connect", [this](Event const &event) {
         apMode = event.getInt("AP");
         start();
@@ -942,6 +943,9 @@ void WebUIPlugin::updateOTAStatus(const String &version) {
     doc["latestVersion"] = ota->getCurrentVersion();
     doc["channel"] = settings.getOTAChannel();
     doc["updating"] = updating;
+    // Not shown in the UI; it goes into the support data.
+    if (!rolledBackUpdate.isEmpty())
+        doc["rolledBackUpdate"] = rolledBackUpdate;
     // LittleFS usage metrics
     {
         size_t total = LittleFS.totalBytes();
