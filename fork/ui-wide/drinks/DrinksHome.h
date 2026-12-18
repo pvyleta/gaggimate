@@ -2,6 +2,7 @@
 #define DRINKS_HOME_H
 
 #include <cstdint>
+#include <functional>
 #include <lvgl.h>
 #include <string>
 #include <vector>
@@ -32,11 +33,15 @@ class DrinksHome {
     bool visible() const { return _visible; }
     bool numberShown() const { return _visible && _showingNumber; }
 
+    // A tap on the selected drink, once applied, opens its brew screen here.
+    void onOpenDrink(std::function<void(const drinks::Drink &)> open) { _openDrink = std::move(open); }
+
   private:
     enum class Sheet : uint8_t { None, Status };
 
     Controller *_controller;
     DefaultUI *_ui;
+    std::function<void(const drinks::Drink &)> _openDrink;
     warm_up::Tracker _warm;
 
     lv_obj_t *_root = nullptr;

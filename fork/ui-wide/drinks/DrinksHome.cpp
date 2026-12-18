@@ -277,7 +277,7 @@ void DrinksHome::rebuildDrinks() {
             lv_obj_set_style_img_recolor_opa(puff, LV_OPA_COVER, 0);
             lv_obj_center(puff);
         }
-        if (selected) { // a second tap starts it
+        if (selected) { // a second tap opens its brew screen
             lv_obj_t *badge = circle(_drinksView, 26, x + 33, kButtonY + 31);
             lv_obj_set_style_bg_color(badge, lv_color_black(), 0);
             lv_obj_set_style_bg_opa(badge, LV_OPA_COVER, 0);
@@ -331,12 +331,13 @@ void DrinksHome::onDrinkTapped(size_t index) {
     if (index >= _drinks.size())
         return;
     const drinks::Drink &d = _drinks[index];
-    const bool start = d.id == _selectedId; // the second tap starts it
+    const bool open = d.id == _selectedId; // the second tap opens its brew screen
     // Applied on every tap: the profile may have been changed elsewhere since, or the drink never applied after a start.
     if (!_controller->selectDrink(d.id))
         return; // its profile is gone: brewing now would brew another
-    if (start) {
-        _controller->activate();
+    if (open) {
+        if (_openDrink)
+            _openDrink(d);
         return;
     }
     rebuildDrinks();

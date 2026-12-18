@@ -5,6 +5,7 @@
 #include <lvgl.h>
 #include <string>
 
+#include <Drinks.h>
 #include <ShotTrace.h>
 
 class Controller;
@@ -12,9 +13,9 @@ class DefaultUI;
 class DrinksGraph;
 
 // The wide display's shot (#385): while a brew runs, the coffee rises in the cup over black, with the weight, the time
-// and a stop button; when it ends, a summary for 10 s with the shot's graph one tap away. Drawn on LVGL's top layer
-// above the drinks home and upstream's status screen, below the status bar. Utility brews (flush, descale) keep
-// upstream's screens.
+// and a stop button; before it, the drink's brew screen with a start button; when it ends, a summary for 10 s with the shot's
+// graph one tap away. Drawn on LVGL's top layer above the drinks home and upstream's status screen, below the status bar. Utility
+// brews (flush, descale) keep upstream's screens.
 class DrinksShot {
   public:
     DrinksShot(Controller *controller, DefaultUI *ui);
@@ -23,11 +24,14 @@ class DrinksShot {
     // Every UI loop, after the drinks home's, so the shot covers it.
     void loop();
 
+    // The drink's brew screen, idle: its target and a start button. The brew switch or start runs it.
+    void open(const drinks::Drink &drink);
+
     // For the tests over the simulator's HTTP routes.
     bool visible() const { return _view != View::Hidden; }
 
   private:
-    enum class View : uint8_t { Hidden, Running, Done, Graph };
+    enum class View : uint8_t { Hidden, Ready, Running, Done, Graph };
 
     Controller *_controller;
     DefaultUI *_ui;
@@ -54,6 +58,10 @@ class DrinksShot {
     lv_obj_t *_unit = nullptr;
     lv_obj_t *_sub = nullptr;
     lv_obj_t *_stop = nullptr;
+    lv_obj_t *_start = nullptr;
+    lv_obj_t *_startLabel = nullptr;
+    uint32_t _readyAtMs = 0;
+    std::string _drinkId; // the drink the brew screen shows
     lv_obj_t *_graphButton = nullptr;
     lv_obj_t *_graphLabel = nullptr;
     lv_obj_t *_homeIn = nullptr;
@@ -69,6 +77,7 @@ class DrinksShot {
 
     static void onRootClicked(lv_event_t *e);
     static void onStop(lv_event_t *e);
+    static void onStart(lv_event_t *e);
     static void onGraph(lv_event_t *e);
 };
 
