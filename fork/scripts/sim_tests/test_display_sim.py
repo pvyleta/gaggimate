@@ -1117,6 +1117,16 @@ class DrinksShotTests(DrinksScreenTest):
         self.tap(40, 42)  # Back
         self.assertTrue(self.drinks_shown(), "Back did not go home")
 
+    def test_a_tap_right_after_the_shot_goes_home_and_the_next_shot_starts(self):
+        self.brew()
+        self.stop()
+        self.tap(268, 60)  # the summary, within the 4 s the controller still weighs the shot
+        self.assertTrue(self.drinks_shown(), "the tap did not go home")
+        time.sleep(5)  # the shot settles and is dropped
+        self.tap(67, 104)
+        self.wait(["process.active==true"], 5, "the next shot")
+        self.stop()
+
 
 if __name__ == "__main__":
     unittest.main()

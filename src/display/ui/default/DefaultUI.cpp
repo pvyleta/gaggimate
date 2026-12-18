@@ -596,7 +596,7 @@ void DefaultUI::setupPanel() {
 #if defined(GM_WIDE_UI) && defined(GM_DRINKS)
     drinksHome = new DrinksHome(controller, this);
     drinksHome->init();
-    drinksShot = new DrinksShot(controller);
+    drinksShot = new DrinksShot(controller, this);
     drinksShot->init();
 #endif
     // First run boots straight into the welcome screen; it stays until the setup wizard finishes or is skipped
