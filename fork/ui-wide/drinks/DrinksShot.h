@@ -8,6 +8,7 @@
 #include <ShotTrace.h>
 
 class Controller;
+class DrinksGraph;
 
 // The wide display's shot (#385): while a brew runs, the coffee rises in the cup over black, with the weight, the time
 // and a stop button; when it ends, a summary for 10 s with the shot's graph one tap away. Drawn on LVGL's top layer
@@ -52,26 +53,18 @@ class DrinksShot {
     lv_obj_t *_graphButton = nullptr;
     lv_obj_t *_graphLabel = nullptr;
     lv_obj_t *_homeIn = nullptr;
-    lv_obj_t *_graph = nullptr;
-    lv_obj_t *_graphTitle = nullptr;
-    lv_obj_t *_chart = nullptr;
-    lv_chart_series_t *_pressureSeries = nullptr;
-    lv_chart_series_t *_flowSeries = nullptr;
-    lv_chart_series_t *_weightSeries = nullptr;
+    DrinksGraph *_graph = nullptr;
 
-    void buildGraph();
     void show(View view);
     void goHome();
     void startRun(const std::string &name, const std::string &profile, const lv_img_dsc_t *icon);
     void updateRunning();
     void updateDone(uint32_t now);
-    void fillGraph();
     void setFill(float f);
 
     static void onRootClicked(lv_event_t *e);
     static void onStop(lv_event_t *e);
     static void onGraph(lv_event_t *e);
-    static void onBack(lv_event_t *e);
 };
 
 #endif // DRINKS_SHOT_H

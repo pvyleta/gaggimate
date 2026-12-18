@@ -1,6 +1,7 @@
 #include "DrinksShot.h"
 
 #include "DrinksAssets.h"
+#include "DrinksGraph.h"
 #include "DrinksWidgets.h"
 
 #include <algorithm>
@@ -26,8 +27,6 @@ const lv_color_t kCoffeeBottom = lv_color_hex(0x24120A);
 const lv_color_t kCrema = lv_color_hex(0xC8955A);
 const lv_color_t kStopRed = lv_color_hex(0xC0392B);
 const lv_color_t kMuted = lv_color_hex(0xB8AFA4);
-const lv_color_t kPressure = lv_color_hex(0x5B9BFF);
-const lv_color_t kFlow = lv_color_hex(0x3CC8B4);
 
 // The graph button's sketch of a rising line, in its own 84 px box.
 const lv_point_t kGraphSketch[] = {{24, 52}, {36, 40}, {44, 46}, {60, 30}};
@@ -105,63 +104,8 @@ void DrinksShot::init() {
     lv_obj_update_layout(_graphLabel);
     centreAt(_graphLabel, kColumnX[3], kNameY);
 
-    buildGraph();
+    _graph = new DrinksGraph(_root, [this] { goHome(); });
     show(View::Hidden);
-}
-
-void DrinksShot::buildGraph() {
-    _graph = plain(_root);
-    lv_obj_set_size(_graph, kWidth, kHeight);
-    lv_obj_set_style_bg_color(_graph, lv_color_black(), 0);
-    lv_obj_set_style_bg_opa(_graph, LV_OPA_COVER, 0);
-    lv_obj_add_flag(_graph, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_clear_flag(_graph, LV_OBJ_FLAG_EVENT_BUBBLE);
-
-    lv_obj_t *back = plain(_graph);
-    lv_obj_set_size(back, 80, 32);
-    lv_obj_set_pos(back, 4, 0);
-    lv_obj_add_flag(back, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_clear_flag(back, LV_OBJ_FLAG_EVENT_BUBBLE);
-    lv_obj_add_event_cb(back, onBack, LV_EVENT_CLICKED, this);
-    lv_obj_t *backText = label(back, &lv_font_montserrat_16, kCream);
-    lv_label_set_text(backText, LV_SYMBOL_LEFT " Back");
-    lv_obj_align(backText, LV_ALIGN_LEFT_MID, 8, 0);
-
-    _graphTitle = label(_graph, &drinks_font_text_14, kCream);
-    lv_obj_set_pos(_graphTitle, 92, 8);
-
-    struct Key {
-        const char *text;
-        lv_color_t color;
-    };
-    const Key keys[] = {{"bar", kPressure}, {"ml/s", kFlow}, {"g", kCream}};
-    int x = kWidth - 12;
-    for (int i = 2; i >= 0; i--) {
-        lv_obj_t *k = label(_graph, &drinks_font_text_14, keys[i].color);
-        lv_label_set_text(k, keys[i].text);
-        lv_obj_update_layout(k);
-        x -= lv_obj_get_width(k);
-        lv_obj_set_pos(k, x, 8);
-        x -= 14;
-    }
-
-    _chart = lv_chart_create(_graph);
-    lv_obj_set_size(_chart, kWidth - 24, kHeight - 44);
-    lv_obj_set_pos(_chart, 12, 36);
-    lv_obj_set_style_bg_opa(_chart, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_width(_chart, 0, 0);
-    lv_obj_set_style_pad_all(_chart, 0, 0);
-    lv_obj_set_style_line_color(_chart, lv_color_hex(0x2A2A2A), LV_PART_MAIN);
-    lv_obj_set_style_line_width(_chart, 2, LV_PART_ITEMS);
-    lv_obj_set_style_size(_chart, 0, LV_PART_INDICATOR); // no dots on the points
-    lv_chart_set_type(_chart, LV_CHART_TYPE_LINE);
-    lv_chart_set_div_line_count(_chart, 4, 0);
-    lv_chart_set_update_mode(_chart, LV_CHART_UPDATE_MODE_SHIFT);
-    // Pressure and flow share the left scale in tenths (0-12); the weight has the right one.
-    lv_chart_set_range(_chart, LV_CHART_AXIS_PRIMARY_Y, 0, 120);
-    _pressureSeries = lv_chart_add_series(_chart, kPressure, LV_CHART_AXIS_PRIMARY_Y);
-    _flowSeries = lv_chart_add_series(_chart, kFlow, LV_CHART_AXIS_PRIMARY_Y);
-    _weightSeries = lv_chart_add_series(_chart, kCream, LV_CHART_AXIS_SECONDARY_Y);
 }
 
 void DrinksShot::show(View view) {
@@ -189,10 +133,12 @@ void DrinksShot::show(View view) {
         lv_obj_add_flag(_homeIn, LV_OBJ_FLAG_HIDDEN);
     }
     if (view == View::Graph) {
-        fillGraph();
-        lv_obj_clear_flag(_graph, LV_OBJ_FLAG_HIDDEN);
+        char title[80];
+        std::snprintf(title, sizeof(title), "%s \xC2\xB7 %lu s \xC2\xB7 %.1f g", lv_label_get_text(_name),
+                      static_cast<unsigned long>(_elapsedMs / 1000), _weight);
+        _graph->show(title, _trace);
     } else {
-        lv_obj_add_flag(_graph, LV_OBJ_FLAG_HIDDEN);
+        _graph->hide();
     }
 }
 
@@ -257,29 +203,6 @@ void DrinksShot::updateDone(uint32_t now) {
     lv_label_set_text(_homeIn, buf);
     lv_obj_update_layout(_homeIn);
     centreAt(_homeIn, kWidth / 2, 200 - kTop);
-}
-
-void DrinksShot::fillGraph() {
-    const auto &samples = _trace.samples();
-    char buf[80];
-    std::snprintf(buf, sizeof(buf), "%s \xC2\xB7 %lu s \xC2\xB7 %.1f g", lv_label_get_text(_name),
-                  static_cast<unsigned long>(_elapsedMs / 1000), _weight);
-    lv_label_set_text(_graphTitle, buf);
-
-    const uint16_t n = samples.size() < 2 ? 2 : static_cast<uint16_t>(samples.size());
-    lv_chart_set_point_count(_chart, n);
-    const float maxWeight = std::max(_trace.maxWeight(), 1.0f);
-    lv_chart_set_range(_chart, LV_CHART_AXIS_SECONDARY_Y, 0, static_cast<lv_coord_t>(maxWeight * 11.0f));
-    for (uint16_t i = 0; i < n; i++) {
-        const bool has = i < samples.size();
-        lv_chart_set_value_by_id(_chart, _pressureSeries, i,
-                                 has ? static_cast<lv_coord_t>(samples[i].pressure * 10.0f) : LV_CHART_POINT_NONE);
-        lv_chart_set_value_by_id(_chart, _flowSeries, i,
-                                 has ? static_cast<lv_coord_t>(samples[i].flow * 10.0f) : LV_CHART_POINT_NONE);
-        lv_chart_set_value_by_id(_chart, _weightSeries, i,
-                                 has ? static_cast<lv_coord_t>(samples[i].weight * 10.0f) : LV_CHART_POINT_NONE);
-    }
-    lv_chart_refresh(_chart);
 }
 
 void DrinksShot::loop() {
@@ -386,5 +309,3 @@ void DrinksShot::onGraph(lv_event_t *e) {
     auto *self = static_cast<DrinksShot *>(lv_event_get_user_data(e));
     self->show(View::Graph);
 }
-
-void DrinksShot::onBack(lv_event_t *e) { static_cast<DrinksShot *>(lv_event_get_user_data(e))->goHome(); }
