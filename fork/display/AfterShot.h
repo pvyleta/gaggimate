@@ -9,7 +9,7 @@
 // standby. Pure: the drinks plugin feeds it the shot's start and end and the time, and carries out what it returns.
 namespace after_shot {
 
-// Shorter shots were stopped by mistake or failed; the shot history drops them too, so they start nothing.
+// Shots up to this long were stopped by mistake or failed; the shot history drops them too, so they start nothing.
 constexpr uint32_t kMinShotMs = 7500;
 
 enum class Action : uint8_t { None, Steam, Standby, BackToBrew };
@@ -28,7 +28,7 @@ class Planner {
     Action onShotEnd(bool utility, uint32_t durationMs, uint32_t now) {
         const drinks::AfterShot after = _after;
         _after = drinks::AfterShot::None;
-        if (utility || durationMs < kMinShotMs)
+        if (utility || durationMs <= kMinShotMs)
             return Action::None;
         switch (after) {
         case drinks::AfterShot::Steam:

@@ -51,7 +51,7 @@ void test_short_utility_or_drinkless_shots_do_nothing() {
     Planner p;
     const auto d = drink(drinks::AfterShot::Steam);
     p.onShotStart(&d);
-    TEST_ASSERT_EQUAL(Action::None, static_cast<int>(p.onShotEnd(false, kMinShotMs - 1, 0)));
+    TEST_ASSERT_EQUAL(Action::None, static_cast<int>(p.onShotEnd(false, kMinShotMs, 0)));
     p.onShotStart(&d);
     TEST_ASSERT_EQUAL(Action::None, static_cast<int>(p.onShotEnd(true, 27000, 0)));
     p.onShotStart(nullptr);

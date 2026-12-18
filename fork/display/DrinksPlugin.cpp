@@ -1,5 +1,8 @@
 #include "DrinksPlugin.h"
 
+// Only builds with the drinks store have it to act on; the plugin is registered under the same flag.
+#ifdef GM_DRINKS
+
 #include <Arduino.h>
 #include <DrinkStore.h>
 #include <display/core/Controller.h>
@@ -44,6 +47,9 @@ void DrinksPlugin::onBrewStart() {
     const bool isDrink = store->selected(drink) && !profileId.empty() && drink.profileId == profileId;
     std::lock_guard<std::mutex> guard(_lock);
     _planner.onShotStart(isDrink ? &drink : nullptr);
+    // A new brew overrides a step the last one left waiting.
+    _steamPending = false;
+    _standbyAtMs = 0;
 }
 
 void DrinksPlugin::onBrewEnd() {
@@ -88,7 +94,8 @@ void DrinksPlugin::loop() {
             standby = true;
             _standbyAtMs = 0;
         }
-        if (now - _lastTickMs >= kTickMs) {
+        // Not in the pass that switches to steam: the tick would read the brew mode as steam left by hand.
+        if (!steam && now - _lastTickMs >= kTickMs) {
             _lastTickMs = now;
             backToBrew = _planner.tick(now, _controller->getMode() == MODE_STEAM) == after_shot::Action::BackToBrew;
         }
@@ -108,3 +115,5 @@ uint32_t DrinksPlugin::steamLeftMs() const {
     std::lock_guard<std::mutex> guard(_lock);
     return _planner.steamLeftMs(millis());
 }
+
+#endif // GM_DRINKS

@@ -19,11 +19,14 @@ inline void handleDrinksRequest(Controller *controller, JsonDocument &request, J
         std::vector<drinks::Drink> list;
         for (JsonObjectConst obj : request["drinks"].as<JsonArrayConst>())
             list.push_back(DrinkStore::fromJson(obj));
-        const drinks::Error err = store->save(list);
+        // Re-applied only while the machine brews the selected drink: a profile picked by hand since stays.
         drinks::Drink selected;
+        const bool applied =
+            store->selected(selected) && selected.profileId == controller->getProfileManager()->getSelectedProfile().id.c_str();
+        const drinks::Error err = store->save(list);
         if (err != drinks::Error::None)
             response["error"] = drinks::errorText(err);
-        else if (store->selected(selected))
+        else if (applied && store->selected(selected))
             controller->selectDrink(selected.id); // its weight or profile may have changed
     } else if (type == "req:drinks:select") {
         if (!controller->selectDrink(request["id"] | ""))
