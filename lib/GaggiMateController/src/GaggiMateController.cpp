@@ -618,16 +618,16 @@ void GaggiMateController::checkHeaterRise(unsigned long now) {
     sample.nowMs = now;
     sample.temperature = brewTemperature->read();
     sample.outputPercent = heater->getDutyCycle();
-    sample.heaterOn = heater->isAutotuning() || heater->getSetpoint() > 0.0f;
     sample.pumpOn = *pump->getPumpPowerPtr() > 0.0f;
-    heaterRiseCheck.setWindowMs(heaterRiseWindowMs);
+    // An autotune is how a stale step response gets replaced, so it must not run under that response's window.
+    heaterRiseCheck.setWindowMs(heater->isAutotuning() ? HeaterRiseCheck::MAX_WINDOW_MS : heaterRiseWindowMs.load());
     if (!heaterRiseCheck.update(sample))
         return;
     ESP_LOGE(LOG_TAG,
-             "Boiler not heating: heater at %.0f%% for %.1f s, temperature %.2f°C (lowest %.2f°C, needs +%.0f°C). Sensor off the "
-             "boiler? Turning off heater and pump!",
-             sample.outputPercent, heaterRiseCheck.getWindowMs() / 1000.0f, sample.temperature,
-             heaterRiseCheck.getLowestTemperature(), HeaterRiseCheck::MIN_RISE_C);
+             "Boiler not heating: no %.0f°C rise in %.1f s at high output (now %.0f%%), temperature %.2f°C (lowest %.2f°C). "
+             "Sensor off the boiler? Turning off heater and pump!",
+             HeaterRiseCheck::MIN_RISE_C, heaterRiseCheck.getWindowMs() / 1000.0f, sample.outputPercent, sample.temperature,
+             heaterRiseCheck.getLowestTemperature());
     // Latches until a restart like a thermal runaway, with its own error so the display can point at the sensor.
     if (errorState != ERROR_CODE_RUNAWAY)
         errorState = ERROR_CODE_HEATER_RISE;

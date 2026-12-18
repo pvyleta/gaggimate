@@ -398,7 +398,7 @@ void Controller::setupBluetooth() {
         snprintf(pid, sizeof(pid), "%.3f,%.3f,%.3f,%.3f", Kp, Ki, Kd, Kf);
         settings.setPid(String(pid));
         // The controller sizes its heater-rise check from the step response. A result without one (an older controller)
-        // clears the stored one, which an earlier autotune measured, possibly before the sensor or heater changed.
+        // clears the stored one.
         char step[48] = "";
         if (std::isfinite(delayS) && std::isfinite(lagS) && std::isfinite(rate) && delayS > 0.0f && lagS > 0.0f && rate > 0.0f)
             snprintf(step, sizeof(step), "%.3f,%.3f,%.4f", delayS, lagS, rate);

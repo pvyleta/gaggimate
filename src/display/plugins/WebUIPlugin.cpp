@@ -432,7 +432,7 @@ void WebUIPlugin::handleSettings(AsyncWebServerRequest *request) const {
         if (profileChanged || hardwareRequest || refillRequest)
             controller->activateStandby();
         bool saved = false;
-        controller->getSettings().batchUpdate([request, &saved, &profileError](Settings *settings) {
+        controller->getSettings().batchUpdate([request, &saved, &profileError, profileChanged](Settings *settings) {
             if (request->hasArg("machineProfileSelection") &&
                 !settings->setMachineProfileSelection(request->arg("machineProfileSelection"))) {
                 profileError = "Could not create machine profile reference; previous selection retained";
@@ -528,6 +528,10 @@ void WebUIPlugin::handleSettings(AsyncWebServerRequest *request) const {
                 settings->setHeaterHandoverMs(request->arg("heaterHandoverMs").toInt());
             if (request->hasArg("steamPid"))
                 settings->setSteamPid(request->arg("steamPid"));
+            // The boiler step response came from the autotune that found the current gains. New gains may be for another
+            // boiler, so drop it and let the controller's heater-rise check fall back to its default window.
+            if (profileChanged || (request->hasArg("pid") && request->arg("pid") != settings->getPid()))
+                settings->setBoilerStepResponse("");
             if (request->hasArg("pid"))
                 settings->setPid(request->arg("pid"));
             if (request->hasArg("pumpModelCoeffs"))
