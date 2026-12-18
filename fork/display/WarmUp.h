@@ -9,7 +9,7 @@
 // standby) needs no hold. Pure, no Arduino: test/fork/test_warm_up.
 namespace warm_up {
 
-constexpr float kBandC = 1.5f;                  // within this of the target counts as at target
+constexpr float kBandC = 1.5f;                  // at most this below the target, or above it, counts as at target
 constexpr uint32_t kHoldMs = 10u * 60u * 1000u; // at target this long: the group is warm
 constexpr float kAlreadyWarmC = 80.0f;          // a boiler at least this hot at the start skips the hold
 constexpr uint32_t kIdleMs = 60u * 1000u;       // drinks shown on a touch go back to the number after this
@@ -25,6 +25,8 @@ class Tracker {
     void reset() { *this = Tracker(_holdMs); }
 
     void update(uint32_t nowMs, float tempC, float targetC) {
+        if (tempC <= 0.0f)
+            return; // no reading from the controller yet: the first one decides whether the hold is skipped
         if (!_started) {
             _started = true;
             _startC = tempC;

@@ -9,6 +9,7 @@
 #include <display/core/Controller.h>
 #include <display/core/constants.h>
 #include <display/core/process/BrewProcess.h>
+#include <display/ui/default/DefaultUI.h>
 
 namespace {
 
@@ -33,7 +34,7 @@ const lv_point_t kGraphSketch[] = {{24, 52}, {36, 40}, {44, 46}, {60, 30}};
 
 } // namespace
 
-DrinksShot::DrinksShot(Controller *controller) : _controller(controller) {}
+DrinksShot::DrinksShot(Controller *controller, DefaultUI *ui) : _controller(controller), _ui(ui) {}
 
 void DrinksShot::init() {
     _root = plain(lv_layer_top());
@@ -103,6 +104,11 @@ void DrinksShot::init() {
     lv_label_set_text(_graphLabel, "Graph");
     lv_obj_update_layout(_graphLabel);
     centreAt(_graphLabel, kColumnX[3], kNameY);
+    // The caption opens the graph too, rather than counting as a tap on the summary.
+    lv_obj_add_flag(_graphLabel, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_clear_flag(_graphLabel, LV_OBJ_FLAG_EVENT_BUBBLE);
+    lv_obj_set_ext_click_area(_graphLabel, 8);
+    lv_obj_add_event_cb(_graphLabel, onGraph, LV_EVENT_CLICKED, this);
 
     _graph = new DrinksGraph(_root, [this] { goHome(); });
     show(View::Hidden);
@@ -142,10 +148,25 @@ void DrinksShot::show(View view) {
     }
 }
 
-// As upstream's shot screen does when it is dismissed: the controller drops the finished shot and upstream goes back
-// to the brew screen, where the drinks home shows.
+// Back to the brew screen, where the drinks home shows. The controller drops the finished shot only once the brew
+// has settled (loop()), so that a quick tap does not cut short the brew-delay learning or the history's weight
+// recording.
 void DrinksShot::goHome() {
     show(View::Hidden);
+    _clearPending = true;
+    _ui->changeScreen(SCREEN_ID_BREW_SCREEN); // the summary covers upstream's status screen, so nothing else is left
+}
+
+void DrinksShot::clearWhenSettled(uint32_t now) {
+    if (!_clearPending)
+        return;
+    {
+        std::lock_guard<std::recursive_mutex> guard(_controller->getProcessLock());
+        Process *last = _controller->getLastProcess();
+        if (last != nullptr && !last->isComplete() && now - _doneAtMs < kDoneShownMs)
+            return;
+    }
+    _clearPending = false;
     _controller->clear();
 }
 
@@ -248,6 +269,10 @@ void DrinksShot::loop() {
         }
     }
 
+    if (running)
+        _clearPending = false; // a new brew: the last one is already dropped
+    else
+        clearWhenSettled(now);
     if (running && !_trackedRun) {
         _trackedRun = true;
         startRun(startName, startProfile, startIcon);
