@@ -9,6 +9,7 @@
 #include <display/core/constants.h>
 #include <display/core/process/BrewProcess.h>
 #include <display/ui/default/DefaultUI.h>
+#include <display/ui/default/eez/eez-flow.h>
 
 namespace {
 
@@ -208,7 +209,9 @@ void DrinksShot::show(View view) {
 void DrinksShot::goHome() {
     show(View::Hidden);
     _clearPending = true;
-    _ui->changeScreen(SCREEN_ID_BREW_SCREEN); // the summary covers upstream's status screen, so nothing else is left
+    // As upstream does when a brew is cleared; a drink that steams afterwards has already left for the steam screen.
+    if (eez_flow_get_current_screen() == SCREEN_ID_STATUS_SCREEN)
+        _ui->changeScreen(SCREEN_ID_BREW_SCREEN);
 }
 
 void DrinksShot::clearWhenSettled(uint32_t now) {
