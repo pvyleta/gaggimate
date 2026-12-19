@@ -14,8 +14,9 @@ want an expensive agent session spent on it.
 ## Decision
 
 **`.github/workflows/fork-pr-conflicts.yml` resolves conflicts with Claude Sonnet, and hands over what it cannot.** It
-runs after every push and on pull request events, and `fork/scripts/ci/pr_conflicts.sh` asks GitHub which open pull
-requests do not merge. For a newly conflicted pull request from this repository by the owner, the workflow merges the
+runs after every push, and `fork/scripts/ci/pr_conflicts.sh` asks GitHub which open pull requests into or from the
+pushed branch do not merge. It has no pull request trigger, because the resolve job runs Claude on a pull request's code
+with secrets. For a newly conflicted pull request from this repository by the owner, the workflow merges the
 base in and Claude (Sonnet, the owner's `CLAUDE_CODE_OAUTH_TOKEN`, git and file tools only, no settings or hooks from
 the checkout) resolves the conflicted files. It commits and pushes only when confident, through the Claude GitHub App's
 token, so CI and the Claude review run on the merge commit as on any push, and comments with what it did. When it is
