@@ -46,6 +46,9 @@ Docs go this way too.
      (`gh run rerun <run id> -R pvyleta/gaggimate`, the latest run only); it reads your reply. Each run costs the
      owner's Claude usage, so re-run only for that or for a run that failed.
    - If a suggestion would weaken a safety path, decline it in the thread with the reason.
+   - When a push to the base makes the pull request conflict, `fork-pr-conflicts.yml` merges the base in with Claude
+     and comments; look at what it changed. If it could not, the pull request gets the `conflict` label and a comment:
+     merge the base in yourself, resolve and push ([ADR 49](../adr/0049-a-workflow-resolves-merge-conflicts.md)).
    - Never write `@claude` in a comment: from the owner's account it would start the Claude Action, which is disabled
      but may be enabled again.
 6. **After the merge**, bring the local `master` up: `git -C <main checkout> fetch origin`, then, if the main checkout is

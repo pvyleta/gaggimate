@@ -301,6 +301,7 @@ token, and the upstream workflows that ask for `pull-requests: write` are disabl
 | Deploy PR Preview | `pr-flash.yml` | disabled manually | Upstream's: it deploys previews with `contents: write` and `pull-requests: write`. |
 | Fork APK | `fork-apk.yml` | active (2026-12-11) | The fork's phone app (#325, releasing.md section 10): builds the `fork` Android build type when a release is published and attaches the APK; `contents: write` only in its publish job. JDK 21 (Temurin), the runner's Android SDK, Node from `.nvmrc`. |
 | Fork Pages | `fork-pages.yml` | active (2026-12-11) | The install guide in `fork/site/`, published to GitHub Pages on a push to `master` that changes it, on a published release and by hand (see the install guide below). |
+| Fork PR conflicts | `fork-pr-conflicts.yml` | active (2026-12-19) | After every push and on pull request events: Claude Sonnet merges the base into a conflicted pull request of the owner's, or the pull request gets the `conflict` label and a comment ([ADR 49](../adr/0049-a-workflow-resolves-merge-conflicts.md)). Pushes through the Claude GitHub App. |
 
 Upstream's workflows are disabled in the settings, not in the files. Keep them off: a new upstream workflow arrives
 enabled with an upstream merge, so check after one. `fork/scripts/release/release_fork.sh` refuses to run while any
@@ -310,7 +311,7 @@ workflow that publishes releases is active on the fork.
 
 | Secret | Set | Used by | Made with |
 |---|---|---|---|
-| `CLAUDE_CODE_OAUTH_TOKEN` | 2026-12-08 | the Claude review and the Claude GitHub Action | `claude setup-token` (4.5) |
+| `CLAUDE_CODE_OAUTH_TOKEN` | 2026-12-08 | the Claude review, the Claude GitHub Action and `fork-pr-conflicts.yml` | `claude setup-token` (4.5) |
 | `SONAR_TOKEN` | 2026-12-08 | the `sonar` job | SonarQube Cloud (4.5) |
 | `MATEUINO_KEYSTORE_BASE64`, `MATEUINO_KEYSTORE_PASSWORD`, `MATEUINO_KEY_ALIAS`, `MATEUINO_KEY_PASSWORD` | 2026-12-12 | `fork-apk.yml`: the APK's signing key | `keytool` on the owner's PC, key and passwords in a folder outside the repo (back it up), releasing.md section 10.2 |
 
@@ -326,6 +327,7 @@ workflow that publishes releases is active on the fork.
 | `safety`, `needs: owner`, `needs: machine`, `on hold`, `shelved` | ADR 27 (2026-12-09) | Touches a safety path; waits for the owner's decision; waits for the owner's hands at the machine; parked; set aside by the owner. |
 | `side-quest` | not recorded | A larger piece of work whose cards are sub-issues. |
 | `status: in progress`, `status: in review` | 2026-12-12 | Someone works on the issue; its pull request is open. At most one; the closed issue needs none. Labels because agents can't reach the project board from cloud sessions. |
+| `conflict` | 2026-12-19 | The pull request does not merge into its base, and `fork-pr-conflicts.yml` could not resolve it: merge the base in by hand. The workflow adds and removes it ([ADR 49](../adr/0049-a-workflow-resolves-merge-conflicts.md)). |
 
 **Dependabot** (`.github/dependabot.yml`): npm in `web/` weekly with grouped updates, and the Actions monthly: those of
 the workflows and, since 2026-12-11 (#240), those of the composite actions in `.github/actions/*`, which use
