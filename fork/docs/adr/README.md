@@ -90,3 +90,4 @@ what they decided, and `git show ba6627a^:LEDGER.md` has their rows. Numbers fro
 | [46](0046-the-kimi-review-is-removed.md) | The Kimi review is removed | Accepted; supersedes ADR 45 | 2026-12-13 | |
 | [47](0047-a-wide-touch-display-replaces-the-module.md) | A wide touch display replaces the module, laid out in a second EEZ project | Accepted; amends ADRs 10 and 11 | 2026-12-15 | |
 | [48](0048-coderabbit-reviews-again-as-an-advisor.md) | CodeRabbit reviews again, as an advisor outside the gate | Accepted; amends ADR 21 | 2026-12-15 | |
+| [49](0049-a-workflow-resolves-merge-conflicts.md) | A workflow resolves pull requests' merge conflicts, or flags them | Accepted | 2026-12-19 | |
