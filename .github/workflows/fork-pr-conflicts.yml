@@ -1,6 +1,7 @@
 # Keeps open pull requests mergeable (ADR 49). GitHub sends no event when a push to a base branch makes a pull request
 # conflict, so this runs after every push, for the pull requests into and from the pushed branch. It has no pull request
-# trigger: the resolve job runs Claude on the pull request's code with secrets, which only a push may start.
+# trigger: the resolve job runs Claude on the pull request's code with secrets, so it runs only in a workflow_dispatch
+# run, which the check job starts after a push or someone with write access starts by hand.
 #
 # check: SCRIPT lists the pull requests that conflict with their base. One that merges cleanly again loses the
 # `conflict` label. A conflicted one from this repository's owner goes to resolve; any other gets the label and a
