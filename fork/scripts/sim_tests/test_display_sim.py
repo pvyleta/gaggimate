@@ -988,5 +988,51 @@ class WideLayoutTests(SimTestCase):
         self.wait(["process.active==true"], 5, "the water button")
 
 
+@fork_only
+@unittest.skipUnless(WIDE, "the drinks, built with the wide display (GM_SIM_ENV=display-sim-wide)")
+class DrinksTests(SimTestCase):
+    """#382: the drinks the wide display offers, kept on the module and edited over the WebSocket."""
+
+    def drinks(self):
+        reply = self.m.request("req:drinks:list", timeout=10)
+        self.assertNotIn("error", reply)
+        return reply
+
+    def test_a_first_start_seeds_at_least_one_drink(self):
+        reply = self.drinks()
+        self.assertGreaterEqual(len(reply["drinks"]), 1)
+        self.assertEqual(reply["selected"], reply["drinks"][0]["id"])  # the default is the first
+
+    def test_save_select_and_refuse(self):
+        before = self.drinks()["drinks"]
+        profile = before[0]["profile"]
+        mine = [
+            {"id": "t-esp", "name": "Espresso", "icon": "auto", "profile": profile, "weight": 36, "after": "none",
+             "steamTimeout": 5},
+            {"id": "t-cap", "name": "Cappuccino", "icon": "auto", "profile": profile, "weight": 40, "after": "steam",
+             "steamTimeout": 4},
+        ]
+        try:
+            reply = self.m.request("req:drinks:save", {"drinks": mine}, timeout=10)
+            self.assertNotIn("error", reply)
+            self.assertEqual([d["id"] for d in reply["drinks"]], ["t-esp", "t-cap"])
+            self.assertEqual(reply["drinks"][1]["after"], "steam")
+
+            reply = self.m.request("req:drinks:select", {"id": "t-cap"}, timeout=10)
+            self.assertNotIn("error", reply)
+            self.assertEqual(reply["selected"], "t-cap")
+            self.assertEqual(self.m.request("req:drinks:select", {"id": "nope"}, timeout=10).get("error"),
+                             "Drink not found")
+
+            bad = [dict(mine[0], weight=900)]
+            self.assertEqual(self.m.request("req:drinks:save", {"drinks": bad}, timeout=10).get("error"),
+                             "Drink weight out of range")
+            unknown = [dict(mine[0], profile="no-such-profile")]
+            self.assertIn("profile", self.m.request("req:drinks:save", {"drinks": unknown}, timeout=10).get("error"))
+            self.assertEqual([d["id"] for d in self.drinks()["drinks"]], ["t-esp", "t-cap"])  # refused saves change nothing
+        finally:
+            self.m.request("req:drinks:save", {"drinks": before}, timeout=10)
+
+
 if __name__ == "__main__":
     unittest.main()

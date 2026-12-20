@@ -35,7 +35,7 @@ PATHS = (
     "src/display/core/Controller.*",
     "fork/display/ControllerSlots.*",
     "fork/display/StartupModeHold.h",
-    # Sets the boiler setpoint while the boost warm-up runs (ADR 49).
+    # Sets the boiler setpoint while the boost warm-up runs (ADR 50).
     "fork/display/GroupWarmup.h",
     "fork/lib/gm_j1",
     "fork/lib/gm_hooks",

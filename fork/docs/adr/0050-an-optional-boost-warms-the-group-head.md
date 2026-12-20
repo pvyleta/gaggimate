@@ -1,4 +1,4 @@
-# 49. An optional boost warms the group head, learned from the heater's duty
+# 50. An optional boost warms the group head, learned from the heater's duty
 
 - **Status:** Proposed (behind a setting, off by default; not yet run on the machine)
 - **Date:** 2026-12-18

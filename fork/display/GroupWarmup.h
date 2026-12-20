@@ -7,7 +7,7 @@
 #include <cstdlib>
 #include <string>
 
-// Boost warm-up of the group head (#380, ADR 49). The boiler reaches brew temperature in minutes; the brass group head
+// Boost warm-up of the group head (#380, ADR 50). The boiler reaches brew temperature in minutes; the brass group head
 // behind it takes 15 to 20. On a start below the target the boiler is held above it until the heater has delivered the
 // heat this machine needs, then handed back to the PID at the target. The boiler coasts down, and its extra heat flows into the
 // group.

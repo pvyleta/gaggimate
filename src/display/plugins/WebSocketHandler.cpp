@@ -8,6 +8,9 @@
 #include <display/plugins/BLEScalePlugin.h>
 #include <display/plugins/ShotHistoryPlugin.h>
 #include <display/util/PsramStlAllocator.h>
+#ifdef GM_DRINKS
+#include <DrinksRequests.h> // fork/display
+#endif
 #include <display/util/PsramWsBuffer.h>
 #include <display/util/mathutils.h>
 #include <string>
@@ -228,6 +231,17 @@ void WebSocketHandler::handleWebSocketData(AsyncWebSocket *server, AsyncWebSocke
                     client->text(toWsBuffer(resp));
                 } else if (msgType.startsWith("req:profiles:")) {
                     handleProfileRequest(client->id(), doc);
+#ifdef GM_DRINKS // the fork's drinks (#382)
+                } else if (msgType.startsWith("req:drinks:")) {
+                    JsonDocument resp(&psramAllocator);
+                    resp["tp"] = String("res:") + msgType.substring(4);
+                    resp["rid"] = doc["rid"].as<String>();
+                    if (controller->isUpdating())
+                        resp["error"] = F("Update in progress"); // storage-backed: as for profiles above
+                    else
+                        handleDrinksRequest(controller, doc, resp);
+                    client->text(toWsBuffer(resp));
+#endif
                 } else if (msgType == "req:ota-settings") {
                     if (otaSettingsHandler)
                         otaSettingsHandler(doc);
