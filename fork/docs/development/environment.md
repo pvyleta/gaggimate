@@ -488,16 +488,17 @@ How SonarQube Cloud's findings are handled:
 
 ### 4.4 The merge gate
 
-The ruleset "master merge gate" (id 29035421, Settings > Rules) protects the default branch and, since 2026-12-23,
-the long-lived `feature/*` branches, with the same rules and checks (every workflow behind them runs for pull requests
-into any branch, `fork-coderabbit.yml` for `master` and `feature/**`):
+The ruleset "master merge gate" (id 29035421, Settings > Rules) protects the default branch. Since 2026-12-23 a second
+ruleset, "feature merge gate" (id 30323118), protects the long-lived `feature/*` branches with the same rules and checks
+except `SonarCloud Code Analysis`, which the free plan runs only for pull requests into `master`. Every workflow behind
+the checks runs for pull requests into any branch, `fork-coderabbit.yml` for `master` and `feature/**`. The rules:
 
 - no deletion and no force push;
 - a pull request with one approving review, stale approvals dismissed on a push, every conversation resolved, squash
   merges or merge commits, no rebase merges;
 - the checks `ci-gate`, `claude-review` and `coderabbit` (all from GitHub Actions, app id 15368; `coderabbit` since
   2026-12-23, ADR 52), `CodeQL` (57789) and
-  `SonarCloud Code Analysis` (12526). The branch need not be up to date with `master` (strict checks are off);
+  `SonarCloud Code Analysis` (12526, `master` only). The branch need not be up to date with `master` (strict checks are off);
 - bypass: the repository's admin role, for pull requests only (the API reports
   `current_user_can_bypass: pull_requests_only`). That is the owner's, never an agent's. Nobody can push `master`, not
   even with the owner's token.

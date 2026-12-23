@@ -43,19 +43,23 @@ class StateTests(unittest.TestCase):
 
 class DecideTests(unittest.TestCase):
     def test_stops_when_done_or_refused(self):
-        self.assertFalse(w.decide("done", 1, False))
-        self.assertFalse(w.decide("not_started", 1, False))
+        self.assertFalse(w.decide("done", 1, None))
+        self.assertFalse(w.decide("not_started", 1, None))
 
     def test_waits_for_a_start_only_for_the_grace(self):
-        self.assertTrue(w.decide("unknown", w.START_GRACE_S - 1, False))
-        self.assertFalse(w.decide("unknown", w.START_GRACE_S, False))
+        self.assertTrue(w.decide("unknown", w.START_GRACE_S - 1, None))
+        self.assertFalse(w.decide("unknown", w.START_GRACE_S, None))
 
     def test_waits_for_a_running_review_up_to_the_limit(self):
-        self.assertTrue(w.decide("running", w.START_GRACE_S * 3, True))
-        self.assertFalse(w.decide("running", w.RUN_LIMIT_S, True))
+        self.assertTrue(w.decide("running", w.START_GRACE_S * 3, 0))
+        self.assertFalse(w.decide("running", w.RUN_LIMIT_S, 0))
+
+    def test_a_review_first_seen_after_the_grace_does_not_hold(self):
+        self.assertFalse(w.decide("running", w.START_GRACE_S + 20, w.START_GRACE_S + 20))
+        self.assertTrue(w.decide("running", w.START_GRACE_S + 20, w.START_GRACE_S - 1))
 
     def test_stops_once_a_running_review_ends(self):
-        self.assertFalse(w.decide("unknown", 1, True))
+        self.assertFalse(w.decide("unknown", 1, 0))
 
 
 if __name__ == "__main__":
