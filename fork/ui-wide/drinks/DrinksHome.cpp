@@ -316,12 +316,14 @@ void DrinksHome::rebuildDrinks() {
         lv_label_set_text(name, d.name.c_str());
         lv_obj_set_width(name, kColumnW - 4);
         lv_label_set_long_mode(name, LV_LABEL_LONG_DOT);
+        lv_obj_set_height(name, lv_font_get_line_height(&drinks_font_text_20)); // one line: the dots need a fixed height
         lv_obj_set_style_text_align(name, LV_TEXT_ALIGN_CENTER, 0);
         lv_obj_set_pos(name, 2, kNameY - 12);
         lv_obj_t *sub = label(cell, &drinks_font_text_16, lv_color_white());
         lv_label_set_text(sub, weightText(d, hasProfile ? &profile : nullptr).c_str());
         lv_obj_set_width(sub, kColumnW - 6);
         lv_label_set_long_mode(sub, LV_LABEL_LONG_DOT);
+        lv_obj_set_height(sub, lv_font_get_line_height(&drinks_font_text_16));
         lv_obj_set_style_text_align(sub, LV_TEXT_ALIGN_CENTER, 0);
         lv_obj_set_style_text_opa(sub, 205, 0);
         lv_obj_set_pos(sub, 3, kSubY - 10);

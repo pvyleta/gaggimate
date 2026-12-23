@@ -66,7 +66,7 @@ class Tracker {
         return 0.5f * (f < 0.0f ? 0.0f : f > 1.0f ? 1.0f : f);
     }
 
-    // What is left of the hold, for "Group warming · 6:20 left"; 0 outside it.
+    // What is left of the hold, for the "6:20" at the start of the home's bar; 0 outside it.
     uint32_t remainingMs(uint32_t nowMs) const {
         if (_phase != Phase::Holding)
             return 0;

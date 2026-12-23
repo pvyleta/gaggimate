@@ -42,6 +42,7 @@ DrinksGraph::DrinksGraph(lv_obj_t *parent, std::function<void()> onBack) : _onBa
     _title = label(_root, &drinks_font_text_16, kCream);
     lv_obj_set_width(_title, kChartW);
     lv_label_set_long_mode(_title, LV_LABEL_LONG_DOT);
+    lv_obj_set_height(_title, lv_font_get_line_height(&drinks_font_text_16)); // one line: the dots need a fixed height
     lv_obj_set_pos(_title, 12, 6);
 
     struct Key {

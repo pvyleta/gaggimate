@@ -266,7 +266,8 @@ void DrinksShot::setFill(float f) {
 
 void DrinksShot::drawFoam() {
     // Two waves that travel opposite ways make the surface sway rather than scroll; the bubbles ride the main one.
-    const float t = lv_tick_get() / 1000.0f;
+    // Ten minutes around: a float of a long uptime in seconds would step coarser than a frame.
+    const float t = (lv_tick_get() % 600000u) / 1000.0f;
     constexpr float kTwoPi = 6.2831853f;
     auto surface = [t, kTwoPi](float x) {
         return kFoamAmp *

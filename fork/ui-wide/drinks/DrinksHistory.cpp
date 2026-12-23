@@ -166,6 +166,7 @@ void DrinksHistory::rebuildList() {
         lv_obj_t *name = label(row, &drinks_font_text_16, kCream);
         lv_label_set_long_mode(name, LV_LABEL_LONG_DOT);
         lv_obj_set_width(name, 200);
+        lv_obj_set_height(name, lv_font_get_line_height(&drinks_font_text_16));
         lv_label_set_text(name, shot.profile.c_str());
         lv_obj_align(name, LV_ALIGN_LEFT_MID, 14, 0);
 

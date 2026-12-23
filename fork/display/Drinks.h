@@ -13,8 +13,8 @@
 // Pure, no Arduino: test/fork/test_drinks.
 namespace drinks {
 
-constexpr size_t kMaxDrinks = 16;     // four pages of four on the home screen
-constexpr size_t kMaxNameLength = 24; // about 12 characters fit under a button; the web UI shows the rest
+constexpr size_t kMaxDrinks = 16;     // sixteen columns in the home's scrolling row
+constexpr size_t kMaxNameLength = 24; // about 10 characters fit under a button; the web UI shows the rest
 constexpr float kMinWeightG = 5.0f;
 constexpr float kMaxWeightG = 500.0f;
 constexpr uint8_t kMinSteamTimeoutMin = 1;
