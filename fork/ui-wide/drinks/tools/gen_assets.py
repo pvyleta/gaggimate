@@ -22,8 +22,9 @@ FONT_BASE = "https://raw.githubusercontent.com/JulietaUla/Montserrat/555facfb2a1
 # decimal point; the text fonts add the degree sign and
 # the middle dot to ASCII, which LVGL's built-in Montserrat lacks.
 FONTS = [
-    ("drinks_font_number_150", "Bold", 150, "0x30-0x39,0xB0"),
+    ("drinks_font_number_190", "Bold", 190, "0x30-0x39,0xB0"),
     ("drinks_font_number_96", "Bold", 96, "0x2E,0x30-0x39"),
+    ("drinks_font_text_20", "SemiBold", 20, "0x20-0x7E,0xB0,0xB7"),
     ("drinks_font_text_16", "SemiBold", 16, "0x20-0x7E,0xB0,0xB7"),
     ("drinks_font_text_14", "Medium", 14, "0x20-0x7E,0xB0,0xB7"),
 ]
@@ -42,8 +43,12 @@ ICONS = {
     "americano": '<path d="M12 18 h22 v9 a11 11 0 0 1 -22 0 Z"/><path d="M23 4 c-3 4 -3 6 0 8 c3 -2 3 -4 0 -8 Z"/>',
     "bean": '<ellipse cx="24" cy="24" rx="11" ry="16" transform="rotate(30 24 24)"/><path d="M19 12 c8 6 2 18 10 24"/>',
 }
-PUFF = ('<svg xmlns="http://www.w3.org/2000/svg" width="18" height="14" viewBox="0 0 18 14"><path d="M4.5 12.5 '
-        'a3.5 3.5 0 0 1 0-7 a4.5 4.5 0 0 1 8.5-1.5 a3.6 3.6 0 0 1 0.5 8.5 Z" fill="#fff"/></svg>')
+# Steam: a cloud over three jets, thick enough to read on the badge.
+PUFF_PX = 26
+PUFF = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{PUFF_PX}" height="{PUFF_PX}" viewBox="0 0 24 24" fill="none" '
+        'stroke="#fff" stroke-linecap="round" stroke-linejoin="round"><path stroke-width="2.5" d="M5.2 12.6 '
+        'a3.4 3.4 0 0 1 1.2-6.2 a5.2 5.2 0 0 1 9.8-1.2 a3.7 3.7 0 0 1 2.8 7.4"/><path stroke-width="2.3" '
+        'd="M8.6 16 l-0.9 3.6 M12 16 v4 M15.4 16 l0.9 3.6"/></svg>')
 
 
 def icon_svg(body, px):
@@ -78,7 +83,7 @@ def icons():
         page = browser.new_page(device_scale_factor=1)
         for name, body in ICONS.items():
             out.append(c_image(f"drinks_icon_{name}", alpha_of(page, icon_svg(body, ICON_PX), ICON_PX, ICON_PX)))
-        out.append(c_image("drinks_icon_puff", alpha_of(page, PUFF, 18, 14)))
+        out.append(c_image("drinks_icon_puff", alpha_of(page, PUFF, PUFF_PX, PUFF_PX)))
         browser.close()
     with open(os.path.join(ASSETS, "drinks_icons.c"), "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(out))

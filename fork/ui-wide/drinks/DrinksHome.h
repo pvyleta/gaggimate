@@ -15,10 +15,10 @@
 class Controller;
 class DefaultUI;
 
-// The wide display's home (#384): while the machine warms, the boiler temperature, big; once warm, the drinks, four to
-// a page. Drawn in code on LVGL's top layer over upstream's brew screen, below the status bar, because the EEZ project
-// must keep upstream's list of screens (ADR 47). Upstream's screens stay for everything else: the menu, steam, water,
-// grind, settings, and the shot for now.
+// The wide display's home (#384): while the machine warms, the boiler temperature, big; once warm, the drinks, four in
+// view, in a row that scrolls by columns under the finger. Drawn in code on LVGL's top layer over upstream's brew screen, below
+// the status bar, because the EEZ project must keep upstream's list of screens (ADR 47). Upstream's screens stay for everything
+// else: the menu, steam, water, grind, settings, and the shot for now.
 //
 // Coloured parts are drawn white and then multiplied by one gradient over the whole view, so the number, the line and
 // the buttons look cut out of a single colour that is a little lighter at the top.
@@ -41,6 +41,13 @@ class DrinksHome {
 
   private:
     enum class Sheet : uint8_t { None, Status };
+    // What a selection changes on a drink's column, so that a tap restyles it without building the row again.
+    struct Cell {
+        lv_obj_t *button;
+        lv_obj_t *icon;
+        lv_obj_t *play;
+        int8_t selected; // as drawn: -1 until first styled
+    };
 
     Controller *_controller;
     DefaultUI *_ui;
@@ -50,11 +57,13 @@ class DrinksHome {
     lv_obj_t *_root = nullptr;
     lv_obj_t *_numberView = nullptr;
     lv_obj_t *_number = nullptr;
-    lv_obj_t *_numberSub = nullptr;
+    lv_obj_t *_numberTarget = nullptr; // the boiler's target, at the end of the bar
+    lv_obj_t *_numberLeft = nullptr;   // the group's time left, at the bar's start
     lv_obj_t *_barTrack = nullptr;
     lv_obj_t *_bar = nullptr;
     lv_obj_t *_drinksView = nullptr;
-    lv_obj_t *_tint = nullptr; // the multiply layer
+    lv_obj_t *_strip = nullptr; // the scrolling row of drinks
+    lv_obj_t *_tint = nullptr;  // the multiply layer
     lv_obj_t *_dots = nullptr;
     lv_obj_t *_sheet = nullptr;
 
@@ -63,13 +72,13 @@ class DrinksHome {
     bool _touched = false;
     uint32_t _lastTouchMs = 0;
     uint32_t _lastUpdateMs = 0;
-    int _page = 0;
     Sheet _sheetShown = Sheet::None;
     std::vector<drinks::Drink> _drinks;
     std::string _selectedId;
+    std::vector<Cell> _cells;
     std::atomic<bool> _profilesChanged{false};
     lv_point_t _pressPoint{0, 0}; // where the touch on a drink or a sheet button began
-    std::string _shownKey;        // what the drinks view was built from, to rebuild only on a change
+    std::string _shownKey;        // what the row was built from, to rebuild only on a change
     lv_color_t _tintTop{};
     lv_color_t _tintBottom{};
 
@@ -78,6 +87,9 @@ class DrinksHome {
     void buildNumberView();
     void buildSheet();
     void rebuildDrinks();
+    void applySelection();
+    void updateDots();
+    void settleStrip(lv_anim_enable_t anim);
     void setTint(lv_color_t top, lv_color_t bottom);
     void showSheet(Sheet sheet);
     void touch();
@@ -88,6 +100,7 @@ class DrinksHome {
     static void onRootEvent(lv_event_t *e);
     static void onDrinkEvent(lv_event_t *e);
     static void onSheetButton(lv_event_t *e);
+    static void onStripScroll(lv_event_t *e);
 };
 
 #endif // DRINKS_HOME_H

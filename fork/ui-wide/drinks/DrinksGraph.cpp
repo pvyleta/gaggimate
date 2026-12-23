@@ -12,6 +12,7 @@ using namespace drinks_ui;
 const lv_color_t kCream = cream();
 const lv_color_t kPressure = lv_color_hex(0x5B9BFF);
 const lv_color_t kFlow = lv_color_hex(0x3CC8B4);
+constexpr int kChartW = kColumnX[3] - kButtonD / 2 - 24 - 12; // left of the back button
 
 } // namespace
 
@@ -23,37 +24,43 @@ DrinksGraph::DrinksGraph(lv_obj_t *parent, std::function<void()> onBack) : _onBa
     lv_obj_add_flag(_root, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_clear_flag(_root, LV_OBJ_FLAG_EVENT_BUBBLE);
 
-    lv_obj_t *back = plain(_root);
-    lv_obj_set_size(back, 80, 32);
-    lv_obj_set_pos(back, 4, 0);
+    // Back: a full-size button in the last column, where the shot's own buttons are.
+    lv_obj_t *back = circle(_root, kButtonD, kColumnX[3], kButtonY);
+    lv_obj_set_style_border_width(back, 2, 0);
+    lv_obj_set_style_border_color(back, kCream, 0);
     lv_obj_add_flag(back, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_clear_flag(back, LV_OBJ_FLAG_EVENT_BUBBLE);
     lv_obj_add_event_cb(back, onBackClicked, LV_EVENT_CLICKED, this);
-    lv_obj_t *backText = label(back, &lv_font_montserrat_16, kCream);
-    lv_label_set_text(backText, LV_SYMBOL_LEFT " Back");
-    lv_obj_align(backText, LV_ALIGN_LEFT_MID, 8, 0);
+    lv_obj_t *arrow = label(back, &lv_font_montserrat_34, kCream);
+    lv_label_set_text(arrow, LV_SYMBOL_LEFT);
+    lv_obj_align(arrow, LV_ALIGN_CENTER, -2, 0);
+    lv_obj_t *backText = label(_root, &drinks_font_text_16, kCream);
+    lv_label_set_text(backText, "Back");
+    lv_obj_update_layout(backText);
+    centreAt(backText, kColumnX[3], 164 - kTop);
 
-    _title = label(_root, &drinks_font_text_14, kCream);
-    lv_obj_set_pos(_title, 92, 8);
+    _title = label(_root, &drinks_font_text_16, kCream);
+    lv_obj_set_width(_title, kChartW);
+    lv_label_set_long_mode(_title, LV_LABEL_LONG_DOT);
+    lv_obj_set_pos(_title, 12, 6);
 
     struct Key {
         const char *text;
         lv_color_t color;
     };
     const Key keys[] = {{"bar", kPressure}, {"ml/s", kFlow}, {"g", kCream}};
-    int x = kWidth - 12;
-    for (int i = 2; i >= 0; i--) {
-        lv_obj_t *k = label(_root, &drinks_font_text_14, keys[i].color);
+    int x = 12;
+    for (int i = 0; i < 3; i++) { // under the chart
+        lv_obj_t *k = label(_root, &drinks_font_text_16, keys[i].color);
         lv_label_set_text(k, keys[i].text);
         lv_obj_update_layout(k);
-        x -= lv_obj_get_width(k);
-        lv_obj_set_pos(k, x, 8);
-        x -= 14;
+        lv_obj_set_pos(k, x, kHeight - 24);
+        x += lv_obj_get_width(k) + 18;
     }
 
     _chart = lv_chart_create(_root);
-    lv_obj_set_size(_chart, kWidth - 24, kHeight - 44);
-    lv_obj_set_pos(_chart, 12, 36);
+    lv_obj_set_size(_chart, kChartW, kHeight - 64);
+    lv_obj_set_pos(_chart, 12, 32);
     lv_obj_set_style_bg_opa(_chart, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(_chart, 0, 0);
     lv_obj_set_style_pad_all(_chart, 0, 0);

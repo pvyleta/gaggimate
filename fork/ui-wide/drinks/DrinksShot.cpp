@@ -5,6 +5,7 @@
 #include "DrinksWidgets.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <display/core/Controller.h>
 #include <display/core/ProfileManager.h>
@@ -24,12 +25,15 @@ constexpr uint32_t kLearnGraceMs = 500;   // five of the logic task's passes
 constexpr int kNameY = 162 - kTop;
 constexpr int kSubY = 180 - kTop;
 constexpr int kNumberY = 92 - kTop;
-constexpr int kCremaH = 4;
+constexpr int kFoamBox = 20;     // the wave's own box: its centre line sits on the coffee's top
+constexpr int kFoamAmp = 3;      // px either side of the centre line
+constexpr uint32_t kFoamMs = 50; // the wave's frame time
 
 const lv_color_t kCream = cream();
 const lv_color_t kCoffeeTop = lv_color_hex(0x6B4423);
 const lv_color_t kCoffeeBottom = lv_color_hex(0x24120A);
 const lv_color_t kCrema = lv_color_hex(0xC8955A);
+const lv_color_t kCremaLight = lv_color_hex(0xE6C08C);
 const lv_color_t kStopRed = lv_color_hex(0xC0392B);
 const lv_color_t kMuted = lv_color_hex(0xB8AFA4);
 
@@ -57,19 +61,42 @@ void DrinksShot::init() {
     lv_obj_set_style_bg_color(_coffee, kCoffeeTop, 0);
     lv_obj_set_style_bg_grad_color(_coffee, kCoffeeBottom, 0);
     lv_obj_set_style_bg_grad_dir(_coffee, LV_GRAD_DIR_VER, 0);
-    _crema = plain(_root);
-    lv_obj_clear_flag(_crema, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_size(_crema, kWidth, kCremaH);
-    lv_obj_set_style_bg_opa(_crema, LV_OPA_COVER, 0);
-    lv_obj_set_style_bg_color(_crema, kCrema, 0);
+    auto wave = [this](lv_point_t *points, int width, lv_color_t color) {
+        lv_obj_t *line = lv_line_create(_root);
+        lv_obj_clear_flag(line, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_flag(line, LV_OBJ_FLAG_EVENT_BUBBLE);
+        lv_obj_set_size(line, kWidth, kFoamBox);
+        lv_obj_set_style_line_width(line, width, 0);
+        lv_obj_set_style_line_color(line, color, 0);
+        lv_obj_set_style_line_rounded(line, true, 0);
+        lv_line_set_points(line, points, kFoamPoints);
+        return line;
+    };
+    _foam = wave(_foamPts, 8, kCrema);
+    _foamLight = wave(_foamLightPts, 3, kCremaLight);
+    for (auto &bubble : _bubbles) {
+        bubble = plain(_root);
+        lv_obj_clear_flag(bubble, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_style_radius(bubble, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_bg_color(bubble, kCremaLight, 0);
+        lv_obj_set_style_bg_opa(bubble, 210, 0);
+    }
+    _foamTimer = lv_timer_create(onFoamTimer, kFoamMs, this);
+    lv_timer_pause(_foamTimer);
 
     // Left: the drink, where the home shows its first column.
     _icon = lv_img_create(_root);
     lv_obj_set_style_img_recolor(_icon, kCream, 0);
     lv_obj_set_style_img_recolor_opa(_icon, LV_OPA_COVER, 0);
     lv_obj_add_flag(_icon, LV_OBJ_FLAG_EVENT_BUBBLE);
-    _name = label(_root, &drinks_font_text_16, kCream);
-    _profile = label(_root, &drinks_font_text_14, kMuted);
+    _name = label(_root, &drinks_font_text_20, kCream);
+    _profile = label(_root, &drinks_font_text_16, kMuted);
+    // A long profile name scrolls within its column rather than running into the weight.
+    for (lv_obj_t *l : {_name, _profile}) {
+        lv_obj_set_width(l, kWidth / 4 - 8);
+        lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+        lv_label_set_long_mode(l, LV_LABEL_LONG_SCROLL_CIRCULAR);
+    }
 
     // Centre: the weight, big.
     _number = label(_root, &drinks_font_number_96, kCream);
@@ -137,6 +164,7 @@ void DrinksShot::show(View view) {
     _view = view;
     if (view == View::Hidden) {
         lv_obj_add_flag(_root, LV_OBJ_FLAG_HIDDEN);
+        lv_timer_pause(_foamTimer);
         return;
     }
     lv_obj_clear_flag(_root, LV_OBJ_FLAG_HIDDEN);
@@ -153,8 +181,10 @@ void DrinksShot::show(View view) {
     }
     if (running) {
         lv_obj_clear_flag(_stop, LV_OBJ_FLAG_HIDDEN);
+        lv_timer_resume(_foamTimer);
     } else {
         lv_obj_add_flag(_stop, LV_OBJ_FLAG_HIDDEN);
+        lv_timer_pause(_foamTimer);
     }
     if (done) {
         lv_obj_clear_flag(_graphButton, LV_OBJ_FLAG_HIDDEN);
@@ -216,12 +246,55 @@ void DrinksShot::setFill(float f) {
     const int h = static_cast<int>(f * kHeight + 0.5f);
     lv_obj_set_height(_coffee, h);
     lv_obj_set_y(_coffee, kHeight - h);
-    lv_obj_set_y(_crema, kHeight - h - kCremaH / 2);
-    if (h > 0) {
-        lv_obj_clear_flag(_crema, LV_OBJ_FLAG_HIDDEN);
-    } else {
-        lv_obj_add_flag(_crema, LV_OBJ_FLAG_HIDDEN);
+    _surfaceY = kHeight - h;
+    const bool foam = h > 0 && h < kHeight;
+    for (lv_obj_t *o : {_foam, _foamLight}) {
+        if (foam)
+            lv_obj_clear_flag(o, LV_OBJ_FLAG_HIDDEN);
+        else
+            lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
     }
+    for (lv_obj_t *o : _bubbles) {
+        if (foam)
+            lv_obj_clear_flag(o, LV_OBJ_FLAG_HIDDEN);
+        else
+            lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+    }
+    if (foam)
+        drawFoam();
+}
+
+void DrinksShot::drawFoam() {
+    // Two waves that travel opposite ways make the surface sway rather than scroll; the bubbles ride the main one.
+    const float t = lv_tick_get() / 1000.0f;
+    constexpr float kTwoPi = 6.2831853f;
+    auto surface = [t, kTwoPi](float x) {
+        return kFoamAmp *
+               (0.65f * std::sin(kTwoPi * (x / 190.0f - t * 0.35f)) + 0.35f * std::sin(kTwoPi * (x / 97.0f + t * 0.5f)));
+    };
+    for (int i = 0; i < kFoamPoints; i++) {
+        const float x = i * (kWidth / static_cast<float>(kFoamPoints - 1));
+        _foamPts[i] = {static_cast<lv_coord_t>(x), static_cast<lv_coord_t>(kFoamBox / 2 + surface(x))};
+        _foamLightPts[i] = {static_cast<lv_coord_t>(x), static_cast<lv_coord_t>(kFoamBox / 2 - 2 + surface(x + 23.0f))};
+    }
+    lv_obj_set_y(_foam, _surfaceY - kFoamBox / 2);
+    lv_obj_set_y(_foamLight, _surfaceY - kFoamBox / 2);
+    lv_line_set_points(_foam, _foamPts, kFoamPoints);
+    lv_line_set_points(_foamLight, _foamLightPts, kFoamPoints);
+    for (int i = 0; i < kBubbles; i++) {
+        const int d = 4 + (i * 3) % 4;
+        const float speed = 9.0f + (i % 3) * 5.0f;
+        const float x = std::fmod(i * 83.0f + t * speed, static_cast<float>(kWidth + 20)) - 10.0f;
+        lv_obj_set_size(_bubbles[i], d, d);
+        lv_obj_set_pos(_bubbles[i], static_cast<lv_coord_t>(x - d / 2.0f),
+                       static_cast<lv_coord_t>(_surfaceY + surface(x) + 1 + (i % 2) * 2 - d / 2.0f));
+    }
+}
+
+void DrinksShot::onFoamTimer(lv_timer_t *t) {
+    auto *self = static_cast<DrinksShot *>(t->user_data);
+    if (!lv_obj_has_flag(self->_foam, LV_OBJ_FLAG_HIDDEN))
+        self->drawFoam();
 }
 
 void DrinksShot::startRun(const std::string &name, const std::string &profile, const lv_img_dsc_t *icon) {

@@ -50,7 +50,16 @@ class DrinksShot {
 
     lv_obj_t *_root = nullptr;
     lv_obj_t *_coffee = nullptr;
-    lv_obj_t *_crema = nullptr;
+    // The crema's surface: a wave and a few bubbles that drift along it while the shot runs.
+    static constexpr int kFoamPoints = 28;
+    static constexpr int kBubbles = 7;
+    lv_obj_t *_foam = nullptr;
+    lv_obj_t *_foamLight = nullptr;
+    lv_point_t _foamPts[kFoamPoints]{};
+    lv_point_t _foamLightPts[kFoamPoints]{};
+    lv_obj_t *_bubbles[kBubbles]{};
+    lv_timer_t *_foamTimer = nullptr;
+    int _surfaceY = 0; // the coffee's top, in the root's coordinates
     lv_obj_t *_icon = nullptr;
     lv_obj_t *_name = nullptr;
     lv_obj_t *_profile = nullptr;
@@ -74,11 +83,13 @@ class DrinksShot {
     void updateRunning();
     void updateDone(uint32_t now);
     void setFill(float f);
+    void drawFoam();
 
     static void onRootClicked(lv_event_t *e);
     static void onStop(lv_event_t *e);
     static void onStart(lv_event_t *e);
     static void onGraph(lv_event_t *e);
+    static void onFoamTimer(lv_timer_t *t);
 };
 
 #endif // DRINKS_SHOT_H

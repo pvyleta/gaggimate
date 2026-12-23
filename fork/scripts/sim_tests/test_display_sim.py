@@ -1093,17 +1093,19 @@ class DrinksHomeTests(DrinksScreenTest):
         self.tap(469, 104)  # Stop, where Start was
         self.wait(["process.active==false"], 5, "the stop button")
 
-    def test_swipes_page_through_the_drinks_and_start_nothing(self):
+    def test_swipes_scroll_the_drinks_and_start_nothing(self):
         self.home([{"id": f"t-{c}", "name": c.upper(), "weight": 36} for c in "abcde"])
         self.tap(201, 104)
         self.assertEqual(self.m.request("req:drinks:list", timeout=10)["selected"], "t-b")
         self.tap(201, 104, 201, 230)  # a swipe down that starts on the selected drink opens the sheet only
         self.assertFalse(gm._process_active(self.m.status()))
         self.tap(268, 220, 268, 30)  # closes the sheet
-        self.tap(400, 104, 60, 104)  # to the second page
-        self.tap(67, 104)
+        self.tap(400, 104, 60, 104)  # the row scrolls as far as it goes: one column, the fifth drink in the last
+        time.sleep(1)  # the snap settles
+        self.tap(469, 104)
         self.assertEqual(self.m.request("req:drinks:list", timeout=10)["selected"], "t-e")
         self.tap(60, 104, 400, 104)  # back to the first
+        time.sleep(1)
         self.tap(67, 104)
         self.assertEqual(self.m.request("req:drinks:list", timeout=10)["selected"], "t-a")
         self.assertFalse(gm._process_active(self.m.status()))
@@ -1162,7 +1164,7 @@ class DrinksShotTests(DrinksScreenTest):
         self.stop()
         self.tap(*self.STOP)  # Graph
         self.assertEqual(self.pixel(530, 58), (0, 0, 0))  # above the chart: black, where the summary has coffee
-        self.tap(40, 42)  # Back
+        self.tap(469, 104)  # Back, in the last column
         self.assertTrue(self.drinks_shown(), "Back did not go home")
 
     def test_a_tap_right_after_the_shot_goes_home_and_the_next_shot_starts(self):
@@ -1198,7 +1200,7 @@ class DrinksHistoryTests(DrinksScreenTest):
         self.assertTrue(self.row_shown(), "no shot listed")
         self.tap(*self.ROW)
         self.assertFalse(self.row_shown(), "the graph did not open")
-        self.tap(40, 42)  # Back to the list
+        self.tap(469, 104)  # Back to the list
         self.assertTrue(self.row_shown(), "Back did not return to the list")
 
 @fork_only
