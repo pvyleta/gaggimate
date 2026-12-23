@@ -1993,11 +1993,18 @@ void Controller::handleProfileButton(bool pressed, const String &id) {
 bool Controller::selectDrink(const std::string &id) {
     if (drinkStore == nullptr)
         return false;
-    const auto list = drinkStore->list();
-    const auto it = std::find_if(list.begin(), list.end(), [&id](const drinks::Drink &d) { return d.id == id; });
-    // Remembered only once its profile is selected, so that the selection never names a drink that cannot brew.
+    // Remembered only once its profile is selected, so that the selection never names a drink that cannot brew. A save
+    // from the web can change the drink in between: then the profile is selected again from the drink as stored.
     drinks::Drink drink;
-    if (it == list.end() || !profileManager->selectProfile(it->profileId.c_str()) || !drinkStore->select(id, drink))
+    bool applied = false;
+    for (int attempt = 0; attempt < 3 && !applied; attempt++) {
+        const auto list = drinkStore->list();
+        const auto it = std::find_if(list.begin(), list.end(), [&id](const drinks::Drink &d) { return d.id == id; });
+        if (it == list.end() || !profileManager->selectProfile(it->profileId.c_str()) || !drinkStore->select(id, drink))
+            return false;
+        applied = drink.profileId == it->profileId;
+    }
+    if (!applied)
         return false;
     // Only the profile in memory changes: the drink's weight never overwrites the profile's own.
     Profile &profile = profileManager->getSelectedProfile();
