@@ -56,6 +56,9 @@ class UpstreamReviewsTest(unittest.TestCase):
         in_code = "```cpp\n#include <span>\nstd::vector<a> v;\n```\nand `<b>` inline"
         (kept,) = ur.items(1, "o", [], [], [comment(15, "x", f"<b>Note</b>\n{in_code}")])
         self.assertIn(f"text\nNote\n{in_code}\n", kept["text"])
+        indented = "    #include <span>\n\tstd::vector<a> v;"
+        (block,) = ur.items(1, "o", [], [], [comment(16, "x", f"<b>Note</b>\n\n{indented}")])
+        self.assertIn(f"text\nNote\n\n{indented}\n", block["text"])
         bot = {"login": "github-actions[bot]"}
         self.assertEqual(
             ur.copied([{"body": item["text"], "user": bot}, {"body": None, "user": bot}]), {("comment", 11)}

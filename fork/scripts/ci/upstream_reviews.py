@@ -63,7 +63,7 @@ def pages(path):
         page += 1
 
 
-CODE_RE = re.compile(r"(```.*?```|~~~.*?~~~|`[^`\n]+`)", re.S)
+CODE_RE = re.compile(r"(```.*?```|~~~.*?~~~|`[^`\n]+`|^(?: {4}|\t)[^\n]*)", re.S | re.M)
 TAG_RE = re.compile(
     r"</?(?:a|b|br|code|dd|details|div|dl|em|i|img|li|ol|p|span|strong|sub|summary|sup|ul)"
     r"""(?:\s+[\w-]+(?:=(?:"[^"\n]*"|'[^'\n]*'|[^\s<>"'=]+))?)*\s*/?>"""
@@ -71,8 +71,8 @@ TAG_RE = re.compile(
 
 
 def strip_markup(text):
-    """Drops what only renders: HTML comments, pictures and the bots' formatting tags. Code in backticks is left whole,
-    since `#include <span>` or `std::vector<a>` look like tags."""
+    """Drops what only renders: HTML comments, pictures and the bots' formatting tags. Code in backticks or indented
+    by four spaces is left whole, since `#include <span>` or `std::vector<a>` look like tags."""
     parts = CODE_RE.split(text)
     for i in range(0, len(parts), 2):  # the even parts are outside code
         prose = re.sub(r"<!--.*?-->", "", parts[i], flags=re.S)
