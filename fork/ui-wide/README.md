@@ -53,7 +53,7 @@ LVGL's top layer. It shows when the machine idles in brew mode and hides on ever
 | Drink buttons | 112 px rings at x 67, 201, 335, 469, centre y 100; the name centred at y 184, up to two lines |
 | Badges | steam puff at the ring's top right, play at its bottom right |
 | Gestures | sideways: the row follows the finger and settles on a column; down: the status sheet; up: nothing (no menu, #423) |
-| Status sheet | pulled down by the finger; Standby, Flush, Steam, Water, Grind (with a grinder set up) and Descale (asks first) along y 112, 20 px in from the edges with equal gaps between the names; shot history top left, info top right; an up arrow to close |
+| Status sheet | pulled down by the finger; Standby, Flush, Steam, Water, Grind (with a grinder set up) and Descale (asks first) along y 112, 20 px in from the edges with equal gaps between the names; an up arrow to close |
 
 Coloured parts are drawn white and multiplied by one gradient layer (`LV_BLEND_MODE_MULTIPLY`). Fonts and icons are
 generated: `python fork/ui-wide/drinks/tools/gen_assets.py` writes `drinks/assets/`; never edit those by hand.
@@ -73,10 +73,9 @@ target, else time against the profile). Afterwards a summary shows for 30 s,
 with a Graph button in the fourth column; leaving it goes back to the drinks, and the controller drops the shot once
 the brew has settled (4 s after its end). What the graph draws is kept by `fork/display/ShotTrace.h`.
 
-The drinks UI never shows upstream's menu (#423): every way to it leads to the drinks. Shot history
-(`drinks/DrinksHistory`), from the sheet's top left corner, lists the 20 newest shots from the shot history plugin's files (`fork/display/ShotLogReader.h`), and a tap shows a
-shot's graph (`drinks/DrinksGraph`, shared with the summary): bar and ml/s on the left scale, the weight (or pump %) on
-the right, seconds along the bottom.
+The drinks UI never shows upstream's menu (#423): every way to it leads to the drinks. Past shots are in the web UI; the
+display keeps no shot history. The summary's graph is `drinks/DrinksGraph`: bar and ml/s on the left scale, the weight
+(or pump %) on the right, seconds along the bottom.
 
 A drink can grind first (#424), when a grinder is set up: the first press (Start, the brew switch, the web) grinds,
 showing only the weight, or the time when nothing weighs it; once it ends, Start is back and the next press brews. A

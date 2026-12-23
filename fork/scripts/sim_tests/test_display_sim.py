@@ -1185,9 +1185,6 @@ class DrinksHomeTests(DrinksScreenTest):
         time.sleep(1.0)
         self.wait(["mode==brew"], 5, "the menu button back to brew")
         self.assertTrue(self.drinks_shown(), "the menu button did not lead to the drinks")
-        self.tap(268, 40, 268, 220)
-        self.tap(500, 48)  # Info, top right
-        self.assertFalse(self.drinks_shown(), "Info did not open")
 
 
 @fork_only
@@ -1231,30 +1228,6 @@ class DrinksShotTests(DrinksScreenTest):
         self.wait(["process.active==true"], 5, "the next shot")
         self.stop()
 
-
-@fork_only
-@unittest.skipUnless(WIDE, "the wide display's shot history (GM_SIM_ENV=display-sim-wide)")
-class DrinksHistoryTests(DrinksScreenTest):
-    """#385: Menu > Shot history lists the shot just made, and a tap shows its graph."""
-
-    ROW = (30, 26 + 36 + 22)  # the first row's left end
-
-    def row_shown(self):
-        r, g, b = self.pixel(*self.ROW)
-        return abs(r - 0x16) <= 8 and abs(g - 0x1A) <= 8 and abs(b - 0x22) <= 8  # the row's dark blue, in 16-bit colour
-
-    def test_a_shot_is_listed_and_its_graph_opens(self):
-        self.brew()
-        time.sleep(8)  # the history keeps shots longer than 7.5 s
-        self.stop()
-        self.tap(20, 220)  # leave the summary
-        self.tap(268, 40, 268, 220)  # the sheet
-        self.tap(36, 48)  # Shot history, top left
-        self.assertTrue(self.row_shown(), "no shot listed")
-        self.tap(*self.ROW)
-        self.assertFalse(self.row_shown(), "the graph did not open")
-        self.tap(469, 104)  # Back to the list
-        self.assertTrue(self.row_shown(), "Back did not return to the list")
 
 @fork_only
 @unittest.skipUnless(WIDE, "the drinks' grind step (GM_SIM_ENV=display-sim-wide)")

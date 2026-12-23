@@ -7,7 +7,7 @@
 #include <ShotTrace.h>
 
 // A shot's graph over the drinks screens (#385): pressure and flow on one scale, the weight on its own, and a Back
-// button. The shot's summary and the shot history both show it.
+// button. The shot's summary and the profile's plan show it.
 class DrinksGraph {
   public:
     static constexpr int kLines = 5; // the scales' lines, the bottom one at 0

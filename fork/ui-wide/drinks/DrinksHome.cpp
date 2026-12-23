@@ -43,8 +43,6 @@ constexpr int kTintSteps = 40;
 constexpr int kSheetActions = 6; // Grind shows only with a grinder set up
 constexpr int kActionDescale = 4;
 constexpr int kActionGrind = 5;
-constexpr int kActionHistory = 6;
-constexpr int kActionInfo = 7;
 
 const lv_color_t kCream = cream();
 const lv_color_t kCold = lv_color_hex(0x6E9BFF);
@@ -164,21 +162,6 @@ void DrinksHome::buildSheet() {
         _sheetButtons[i] = b;
         _sheetNames[i] = n;
     }
-    // What the menu held besides the modes: the machine's info and the shot history, small, in the top corners.
-    auto corner = [&](const char *symbol, int x, int action) {
-        lv_obj_t *b = plain(_sheet);
-        lv_obj_set_size(b, 56, 44);
-        lv_obj_set_pos(b, x - 28, 0);
-        lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_set_user_data(b, reinterpret_cast<void *>(static_cast<intptr_t>(action)));
-        lv_obj_add_event_cb(b, onSheetButton, LV_EVENT_CLICKED, this);
-        lv_obj_add_event_cb(b, onSheetButton, LV_EVENT_PRESSED, this);
-        lv_obj_t *s = label(b, &lv_font_montserrat_20, lv_color_hex(0xB8BCC4));
-        lv_label_set_text(s, symbol);
-        lv_obj_center(s);
-    };
-    corner(LV_SYMBOL_LIST, 36, kActionHistory);
-    corner("i", kWidth - 36, kActionInfo);
     placeSheetActions();
     // Swipe up closes it: the same arrow as on the drinks.
     lv_obj_t *up = label(_sheet, &lv_font_montserrat_14, lv_color_hex(0x8A8F99));
@@ -913,13 +896,6 @@ void DrinksHome::onSheetButton(lv_event_t *e) {
         break;
     case kActionGrind:
         self->_controller->setMode(MODE_GRIND);
-        break;
-    case kActionHistory:
-        if (self->_openHistory)
-            self->_openHistory();
-        break;
-    case kActionInfo:
-        self->_ui->changeScreen(SCREEN_ID_INFO_SCREEN);
         break;
     default:
         break;
