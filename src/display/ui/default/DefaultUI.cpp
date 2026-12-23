@@ -603,6 +603,11 @@ void DefaultUI::onSwipe(FrameChange change) {
         }
         changeScreen(SCREEN_ID_MENU_SCREEN_NEW); // only shown so far: letting go early must not end a shot
         frameChange = change;
+    } else if (change == FrameChange::SlideDown) {
+        changeScreen(SCREEN_ID_BREW_SCREEN);
+        if (!follow)
+            return;
+        frameChange = change;
     } else {
         const int before = currentProfileIdx;
         if (change == FrameChange::SlideLeft)
@@ -623,9 +628,9 @@ void DefaultUI::finishDrag(DragResult result) {
             openMenu();
         return;
     }
-    if (dragChange == FrameChange::SlideUp) {
+    if (dragChange == FrameChange::SlideUp || dragChange == FrameChange::SlideDown) {
         // Something else, such as the end of a shot, may have chosen another screen meanwhile; that one stays.
-        if (targetScreen == SCREEN_ID_MENU_SCREEN_NEW) {
+        if (targetScreen == (dragChange == FrameChange::SlideUp ? SCREEN_ID_MENU_SCREEN_NEW : SCREEN_ID_BREW_SCREEN)) {
             changeScreen(dragFromScreen);
             brewScreenState = dragFromBrewState;
         }

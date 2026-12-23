@@ -11,7 +11,7 @@ struct UartConf {
 };
 
 // How a new screen replaces the old one. The slides name the way the picture moves.
-enum class FrameChange : uint8_t { Fade, SlideLeft, SlideRight, SlideUp };
+enum class FrameChange : uint8_t { Fade, SlideLeft, SlideRight, SlideUp, SlideDown };
 
 // A part of the picture; every value is even, as some panels need.
 struct FrameArea {
@@ -26,6 +26,20 @@ struct FrameAnimation {
     bool followFinger = false; // the new picture moves with the finger until it lifts, and dragResult() says how that ended
     const FrameArea *areas = nullptr; // the parts that move, each within itself; the whole picture without any
     size_t areaCount = 0;
+};
+
+#define GM_DRIVER_SLIDES_STRIP 1 // Driver has slideStrip(), for a UI that must also build with a Driver.h without it
+
+// A row wider than the screen, drawn once into a picture, that the finger slides sideways.
+struct StripSlide {
+    const uint16_t *pixels = nullptr; // the whole row as LVGL draws it; row r starts at r * stride
+    int16_t width = 0;                // of the picture
+    int16_t height = 0;               // the same as area.h
+    int16_t stride = 0;               // pixels per row of the picture
+    FrameArea area{};                 // where it shows
+    int16_t start = 0;                // the picture's column at area.x as the drag begins
+    int16_t column = 0;               // it settles on a multiple of this
+    int16_t last = 0;                 // the furthest it may settle, a multiple of column
 };
 
 // Where a drag that brings in a new screen ended: on the new one, or let go too early and back on the old one.
@@ -49,6 +63,9 @@ class Driver {
     // In the first moments of a touch, reading it again soon matters more than keeping the values on the screen current.
     virtual bool fingerJustLanded() const { return false; }
     virtual DragResult dragResult() const { return DragResult::Settled; }
+    virtual bool canSlideStrip() const { return false; }
+    // Called with the finger down. Blocks until it has lifted and the row has settled, and returns the column at area.x then.
+    virtual int16_t slideStrip(const StripSlide &slide) { return slide.start; }
 };
 
 #endif // DRIVER_H

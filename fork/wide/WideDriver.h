@@ -20,6 +20,8 @@ class WideDriver : public Driver, public Display {
     bool canFollowFinger() const override { return true; }
     bool fingerJustLanded() const override;
     DragResult dragResult() const override { return drag; }
+    bool canSlideStrip() const override { return true; }
+    int16_t slideStrip(const StripSlide &slide) override;
 
     uint16_t width() override { return WIDTH; }
     uint16_t height() override { return HEIGHT; }
@@ -39,6 +41,9 @@ class WideDriver : public Driver, public Display {
     void pushPart(const uint16_t *frame, const lv_area_t &part);
     void playChange(uint16_t *next);
     float followFinger(const uint16_t *next);
+    template <typename Show> bool followUntilLifted(float &speed, Show show);
+    void pushStrip(const StripSlide &slide, int x);
+    bool slidesVertically() const;
     void trackTouch(int16_t x, int16_t y);
     int fingerTravel() const;
     float dragged() const;

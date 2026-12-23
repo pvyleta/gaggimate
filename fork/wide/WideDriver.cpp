@@ -36,6 +36,8 @@ constexpr int RELEASED_READS = 2;
 constexpr float FLICK_PX_PER_MS = 0.3f; // let go at this speed, a drag goes on where it was heading
 constexpr float QUICK_PX_PER_MS = 0.5f; // a finger gone before the new picture was drawn: a swipe above this, else a slipped tap
 constexpr float SETTLES_FROM = 0.4f;    // let go slower, it settles from this far in
+constexpr float THROW_MS = 150;         // a row let go moves on as far as its speed would take it in this time
+constexpr int PAST_END = 3;             // past its end, a row moves this many times less than the finger
 constexpr int GAP_PX = 48;              // between the old and the new picture when they slide sideways
 
 // a to b in 32 steps, all three colours of an RGB565 pixel at once
@@ -224,6 +226,8 @@ int WideDriver::fingerTravel() const {
     switch (animation.change) {
     case FrameChange::SlideUp:
         return touchStartY - touchY;
+    case FrameChange::SlideDown:
+        return touchY - touchStartY;
     case FrameChange::SlideLeft:
         return touchStartX - touchX;
     default:
@@ -231,9 +235,13 @@ int WideDriver::fingerTravel() const {
     }
 }
 
+bool WideDriver::slidesVertically() const {
+    return animation.change == FrameChange::SlideUp || animation.change == FrameChange::SlideDown;
+}
+
 // The same as a share of what moves, 0 to 1.
 float WideDriver::dragged() const {
-    const bool vertical = animation.change == FrameChange::SlideUp;
+    const bool vertical = slidesVertically();
     int size = vertical ? HEIGHT : WIDTH;
     if (animation.areaCount > 0)
         size = vertical ? animation.areas[0].h : animation.areas[0].w;
@@ -242,9 +250,10 @@ float WideDriver::dragged() const {
     return std::min(std::max(static_cast<float>(fingerTravel()) / size, 0.0f), 1.0f);
 }
 
-// Moves the new picture with the finger until it lifts. Returns how far in it is then, 0 to 1, and sets drag.
-float WideDriver::followFinger(const uint16_t *next) {
-    float speed = fingerTravel() / static_cast<float>(std::max<uint32_t>(touchedAt - touchStartAt, 1)); // px/ms, on average
+// Calls show() after every touch read until the finger lifts. False if it had already lifted. The speed is in px/ms, in the
+// direction of the change.
+template <typename Show> bool WideDriver::followUntilLifted(float &speed, Show show) {
+    speed = fingerTravel() / static_cast<float>(std::max<uint32_t>(touchedAt - touchStartAt, 1)); // on average
     bool moved = false;
     int silent = 0;
 #ifdef GM_WIDE_TOUCH_LOG
@@ -266,20 +275,82 @@ float WideDriver::followFinger(const uint16_t *next) {
         if (touchedAt > beforeAt)
             speed = 0.6f * speed + 0.4f * (fingerTravel() - before) / static_cast<float>(touchedAt - beforeAt);
         moved = true;
-        pushMixed(previousFrame, next, dragged());
+        show();
 #ifdef GM_WIDE_TOUCH_LOG
         frames++;
 #endif
     }
+    touching = false; // the next touch is a new one, even if it lands before LVGL reads again
+#ifdef GM_WIDE_TOUCH_LOG
+    ESP_LOGI(TAG, "drag: %u frames in %u ms, let go after %d px, %d px/s", (unsigned)frames, (unsigned)(millis() - start),
+             fingerTravel(), (int)(speed * 1000));
+#endif
+    return moved;
+}
+
+// Moves the new picture with the finger until it lifts. Returns how far in it is then, 0 to 1, and sets drag.
+float WideDriver::followFinger(const uint16_t *next) {
+    float speed;
+    const bool moved = followUntilLifted(speed, [&] { pushMixed(previousFrame, next, dragged()); });
     const float shown = dragged();
     const bool settle =
         moved ? speed > FLICK_PX_PER_MS || (shown > SETTLES_FROM && speed > -FLICK_PX_PER_MS) : speed > QUICK_PX_PER_MS;
     drag = settle ? DragResult::Settled : DragResult::Back;
-#ifdef GM_WIDE_TOUCH_LOG
-    ESP_LOGI(TAG, "drag: %u frames in %u ms, let go at %d%%, %d px/s", (unsigned)frames, (unsigned)(millis() - start),
-             (int)(shown * 100), (int)(speed * 1000));
-#endif
     return shown;
+}
+
+int16_t WideDriver::slideStrip(const StripSlide &slide) {
+    const FrameAnimation pending = animation;
+    animation = FrameAnimation{};
+    animation.change = FrameChange::SlideLeft;
+    float at = slide.start;
+    const auto show = [&] {
+        at = slide.start + fingerTravel();
+        if (at < 0)
+            at /= PAST_END;
+        else if (at > slide.last)
+            at = slide.last + (at - slide.last) / PAST_END;
+        pushStrip(slide, static_cast<int>(at));
+    };
+    show();
+    float speed;
+    followUntilLifted(speed, show);
+    animation = pending;
+
+    const float column = std::max<int16_t>(slide.column, 1);
+    float target = roundf((at + speed * THROW_MS) / column) * column;
+    if (speed > FLICK_PX_PER_MS)
+        target = std::max(target, ceilf(at / column) * column);
+    else if (speed < -FLICK_PX_PER_MS)
+        target = std::min(target, floorf(at / column) * column);
+    target = std::min(std::max(target, 0.0f), static_cast<float>(slide.last));
+
+    const auto duration = static_cast<uint32_t>(SLIDE_MS * std::min(std::max(fabsf(target - at) / column, 0.3f), 1.0f));
+    const uint32_t start = millis();
+    for (uint32_t t = 0; t < duration; t = millis() - start) {
+        const float left = 1.0f - static_cast<float>(t) / duration;
+        pushStrip(slide, static_cast<int>(target + (at - target) * left * left * left));
+    }
+    pushStrip(slide, static_cast<int>(target));
+    return static_cast<int16_t>(target);
+}
+
+// Shows the picture from its column x on, black where it has ended.
+void WideDriver::pushStrip(const StripSlide &slide, int x) {
+    const int w = slide.area.w;
+    const int from = std::max(x, 0);
+    const int count = std::min(x + w, static_cast<int>(slide.width)) - from;
+    panel->startWrite();
+    panel->writeAddrWindow(slide.area.x, slide.area.y, w, slide.area.h);
+    for (int y = 0; y < slide.area.h; y += ROWS_AT_ONCE) {
+        const int lines = std::min(ROWS_AT_ONCE, slide.area.h - y);
+        if (count < w)
+            std::fill_n(rows, w * lines, BLACK);
+        for (int r = 0; r < lines && count > 0; r++)
+            memcpy(rows + r * w + from - x, slide.pixels + (y + r) * slide.stride + from, count * sizeof(uint16_t));
+        panel->writePixels(rows, w * lines);
+    }
+    panel->endWrite();
 }
 
 // Without a next picture, what it would fill stays in the old one's background colour.
@@ -294,7 +365,7 @@ void WideDriver::pushArea(const uint16_t *old, const uint16_t *next, const Frame
     const int stride = width();
     const int w = area.w;
     const int h = area.h;
-    const int shift = static_cast<int>(progress * (animation.change == FrameChange::SlideUp ? h : w + GAP_PX));
+    const int shift = static_cast<int>(progress * (slidesVertically() ? h : w + GAP_PX));
     const auto step = static_cast<uint32_t>(progress * 32);
     const int corner = area.y * stride + area.x;
     const uint16_t background = old[0];
@@ -326,6 +397,14 @@ void WideDriver::pushArea(const uint16_t *old, const uint16_t *next, const Frame
                     std::fill_n(out, w, background);
                 else
                     memcpy(out, to - (h - shift) * stride, w * sizeof(uint16_t));
+                break;
+            case FrameChange::SlideDown:
+                if (y + r >= shift)
+                    memcpy(out, from - shift * stride, w * sizeof(uint16_t));
+                else if (to == nullptr)
+                    std::fill_n(out, w, background);
+                else
+                    memcpy(out, to + (h - shift) * stride, w * sizeof(uint16_t));
                 break;
             default:
                 for (int x = 0; x < w; x++)

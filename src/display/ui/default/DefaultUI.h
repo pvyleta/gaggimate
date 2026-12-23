@@ -78,6 +78,7 @@ class DefaultUI {
     // A swipe up opens the menu, which also ends a shot; sideways it goes through the profiles. Where the panel can follow
     // the finger, that happens once the finger has let go of the new screen.
     void onSwipe(FrameChange change);
+    Driver *getPanelDriver() const { return panelDriver; }
     void markProfileDirty() { profileDirty = true; }
     void markProfileClean() { profileDirty = false; }
 
