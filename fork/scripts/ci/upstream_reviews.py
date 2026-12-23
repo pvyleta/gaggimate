@@ -59,10 +59,13 @@ def pages(path):
 
 
 def strip_markup(text):
-    """Drops what only renders: HTML comments, pictures and tags. Keeps the words."""
+    """Drops what only renders: HTML comments, pictures and the bots' formatting tags. Keeps the words, and code such as
+    `a < b` or `std::array<int, 4>`, which a generic tag rule would cut."""
     text = re.sub(r"<!--.*?-->", "", text, flags=re.S)
     text = re.sub(r"<picture>.*?</picture>", "", text, flags=re.S)
-    text = re.sub(r"<[^>]+>", "", text)
+    text = re.sub(
+        r"</?(?:a|b|br|code|dd|details|div|dl|em|i|img|li|ol|p|span|strong|sub|summary|sup|ul)\b[^<>\n]*>", "", text
+    )
     return re.sub(r"\n[ \t]*\n(?:[ \t]*\n)+", "\n\n", text).strip()
 
 
@@ -86,7 +89,9 @@ def items(number, owner, review_comments, reviews, comments):
         where = c.get("path") or ""
         if c.get("line"):
             where += f":{c['line']}"
-        found.append(("review_comment", c, c["created_at"], f"review comment on {where}" if where else "review comment"))
+        found.append(
+            ("review_comment", c, c["created_at"], f"review comment on {where}" if where else "review comment")
+        )
     for r in reviews:
         if (r.get("body") or "").strip():
             found.append(("review", r, r.get("submitted_at") or "", f"review ({r.get('state', '').lower()})"))
@@ -110,7 +115,9 @@ def copied(comments):
 
 def main():
     repo, upstream, owner = os.environ["REPO"], os.environ["UPSTREAM"], os.environ["AUTHOR"]
-    issues = [i for i in pages(f"repos/{repo}/issues?state=open&creator=github-actions%5Bbot%5D") if i["title"] == ISSUE_TITLE]
+    issues = [
+        i for i in pages(f"repos/{repo}/issues?state=open&creator=github-actions%5Bbot%5D") if i["title"] == ISSUE_TITLE
+    ]
     if issues:
         issue = issues[0]["number"]
     else:

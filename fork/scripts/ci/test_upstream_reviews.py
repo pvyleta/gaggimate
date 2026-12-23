@@ -28,17 +28,31 @@ class UpstreamReviewsTest(unittest.TestCase):
             7,
             "pvyleta",
             [comment(3, "coderabbitai[bot]", "finding", path="a.cpp", line=4)],
-            [comment(4, "coderabbitai[bot]", "review body", state="COMMENTED", submitted_at="2026-12-23T11:00:00Z"),
-             comment(5, "jniebuhr", "", state="APPROVED", submitted_at="2026-12-23T11:00:00Z")],
-            [comment(6, "pvyleta", "mine"), comment(7, "cla-bot[bot]", "cla"), comment(8, "coderabbitai[bot]", "summary"),
-             comment(9, "sonarqubecloud[bot]", "gate"), comment(10, "jniebuhr", "please rebase")],
+            [
+                comment(4, "coderabbitai[bot]", "review body", state="COMMENTED", submitted_at="2026-12-23T11:00:00Z"),
+                comment(5, "jniebuhr", "", state="APPROVED", submitted_at="2026-12-23T11:00:00Z"),
+            ],
+            [
+                comment(6, "pvyleta", "mine"),
+                comment(7, "cla-bot[bot]", "cla"),
+                comment(8, "coderabbitai[bot]", "summary"),
+                comment(9, "sonarqubecloud[bot]", "gate"),
+                comment(10, "jniebuhr", "please rebase"),
+            ],
         )
         self.assertEqual([(i["kind"], i["id"]) for i in out], [("review_comment", 3), ("review", 4), ("comment", 10)])
         self.assertIn("review comment on a.cpp:4", out[0]["text"])
 
     def test_markup_is_dropped_and_markers_are_found_again(self):
-        (item,) = ur.items(1, "o", [], [], [comment(11, "x", "<!-- hidden -->a<picture><img src=x></picture> <b>b</b>")])
+        (item,) = ur.items(
+            1, "o", [], [], [comment(11, "x", "<!-- hidden -->a<picture><img src=x></picture> <b>b</b>")]
+        )
         self.assertIn("text\na b\n", item["text"])
+        code = "if (len < MAX) {\n  buf->push(x);\n}\nstd::array<uint8_t, 4> a;"
+        (with_code,) = ur.items(
+            1, "o", [], [], [comment(12, "x", f"<details><summary>Fix</summary>\n{code}\n</details>")]
+        )
+        self.assertIn(f"text\nFix\n{code}\n", with_code["text"])
         self.assertEqual(ur.copied([{"body": item["text"]}, {"body": None}]), {("comment", 11)})
 
 
