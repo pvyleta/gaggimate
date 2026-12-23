@@ -149,6 +149,24 @@ void WideDriver::pushColors(uint16_t x, uint16_t y, uint16_t width, uint16_t hei
             pushPart(data, disp->inv_areas[i]);
 }
 
+void WideDriver::pushPixels(const FrameArea &area, const uint16_t *pixels, int16_t stride) {
+    // LVGL's frame gets them too: slides start from it, and LVGL sends parts of it again.
+    auto *frame = static_cast<uint16_t *>(lv_disp_get_default()->driver->draw_buf->buf1);
+    const int w = area.w;
+    panel->startWrite();
+    panel->writeAddrWindow(area.x, area.y, w, area.h);
+    for (int y = 0; y < area.h; y += ROWS_AT_ONCE) {
+        const int count = std::min(ROWS_AT_ONCE, area.h - y);
+        for (int r = 0; r < count; r++) {
+            uint16_t *row = rows + r * w;
+            memcpy(row, pixels + (y + r) * stride, w * sizeof(uint16_t));
+            memcpy(frame + (area.y + y + r) * WIDTH + area.x, row, w * sizeof(uint16_t));
+        }
+        panel->writePixels(rows, w * count);
+    }
+    panel->endWrite();
+}
+
 void WideDriver::pushPart(const uint16_t *frame, const lv_area_t &part) {
     // The panel takes only even positions and sizes.
     const int x = part.x1 & ~1;
