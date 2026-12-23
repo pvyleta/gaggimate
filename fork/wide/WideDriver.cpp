@@ -29,10 +29,12 @@ constexpr uint8_t RTC_ADDRESS = 0x51; // only the Plus has a clock chip
 
 constexpr uint32_t SLIDE_MS = 240;
 constexpr uint32_t FADE_MS = 180;
-constexpr int DRAG_STARTS_PX = 35; // LVGL waits for 50, which feels late when the screen follows the finger
+constexpr int DRAG_STARTS_PX = 15; // LVGL waits for 50, which feels late when the screen follows the finger
 constexpr uint32_t TOUCH_READ_MS = 10;
-constexpr int RELEASED_READS = 3;
+constexpr uint32_t LANDED_MS = 150;
+constexpr int RELEASED_READS = 2;
 constexpr float FLICK_PX_PER_MS = 0.3f; // let go at this speed, a drag goes on where it was heading
+constexpr float QUICK_PX_PER_MS = 0.5f; // a finger gone before the new picture was drawn: a swipe above this, else a slipped tap
 constexpr float SETTLES_FROM = 0.4f;    // let go slower, it settles from this far in
 constexpr int ROWS_AT_ONCE = 8;         // even, as the panel wants
 
@@ -126,6 +128,9 @@ void WideDriver::setBrightness(int brightness) {
 }
 
 void WideDriver::pushColors(uint16_t x, uint16_t y, uint16_t width, uint16_t height, uint16_t *data) {
+    // In direct mode LVGL calls this for every redrawn part, each time with the whole frame: the last call has them all.
+    if (!lv_disp_flush_is_last(lv_disp_get_default()->driver))
+        return;
     if (changePending) {
         changePending = false;
         playChange(data);
@@ -133,89 +138,117 @@ void WideDriver::pushColors(uint16_t x, uint16_t y, uint16_t width, uint16_t hei
     panel->draw16bitRGBBitmap(x, y, data, width, height);
 }
 
-void WideDriver::animateNextFrame(FrameChange next, bool followFinger) {
+void WideDriver::animateNextFrame(const FrameAnimation &next) {
     drag = DragResult::Settled;
     const size_t bytes = sizeof(uint16_t) * width() * height();
     if (previousFrame == nullptr)
         previousFrame = static_cast<uint16_t *>(ps_malloc(bytes));
     if (previousFrame == nullptr)
         return;
+    animation = next;
     // In direct mode LVGL's one buffer holds the whole picture.
-    memcpy(previousFrame, lv_disp_get_default()->driver->draw_buf->buf1, bytes);
-    change = next;
-    following = followFinger;
-    if (following)
+    const auto *shown = static_cast<const uint16_t *>(lv_disp_get_default()->driver->draw_buf->buf1);
+    if (animation.followFinger) { // drawing the new picture takes about 40 ms, so the old one starts to move without it
         drag = DragResult::Pending;
+        int16_t x;
+        int16_t y;
+        if (readTouch(&x, &y))
+            trackTouch(x, y);
+        pushMixed(shown, nullptr, dragged());
+    }
+    memcpy(previousFrame, shown, bytes);
     changePending = true;
-    lv_obj_invalidate(lv_scr_act()); // one area, so that the next flush has the whole new picture
+    // So that a flush comes even if the new picture is the same as the old one.
+    const FrameArea whole = {0, 0, static_cast<int16_t>(width()), static_cast<int16_t>(height())};
+    const FrameArea &area = animation.areaCount > 0 ? animation.areas[0] : whole;
+    const lv_area_t redraw = {area.x, area.y, static_cast<lv_coord_t>(area.x + area.w - 1),
+                              static_cast<lv_coord_t>(area.y + area.h - 1)};
+    lv_obj_invalidate_area(lv_scr_act(), &redraw);
 }
 
 // Blocks the UI task until the change is done, so LVGL sees no touches in between.
 void WideDriver::playChange(uint16_t *next) {
-    const float from = following ? followFinger(next) : 0.0f; // sets drag
-    const bool back = following && drag == DragResult::Back;
+    const float from = animation.followFinger ? followFinger(next) : 0.0f; // sets drag
+    const bool back = animation.followFinger && drag == DragResult::Back;
     const float to = back ? 0.0f : 1.0f;
     const auto duration =
-        static_cast<uint32_t>((change == FrameChange::Fade ? FADE_MS : SLIDE_MS) * std::max(fabsf(to - from), 0.3f));
+        static_cast<uint32_t>((animation.change == FrameChange::Fade ? FADE_MS : SLIDE_MS) * std::max(fabsf(to - from), 0.3f));
     const uint32_t start = millis();
     uint32_t frames = 0;
     for (uint32_t t = 0; t < duration; t = millis() - start) {
         const float left = 1.0f - static_cast<float>(t) / duration;
-        pushMixed(next, to + (from - to) * left * left * left); // fast at first, then easing out
+        pushMixed(previousFrame, next, to + (from - to) * left * left * left); // fast at first, then easing out
         frames++;
     }
     if (back) // LVGL goes on from the old picture
         memcpy(next, previousFrame, sizeof(uint16_t) * width() * height());
 #ifdef GM_WIDE_TOUCH_LOG
-    ESP_LOGI(TAG, "%s%s: %u frames in %u ms", change == FrameChange::Fade ? "fade" : "slide", back ? " back" : "",
+    ESP_LOGI(TAG, "%s%s: %u frames in %u ms", animation.change == FrameChange::Fade ? "fade" : "slide", back ? " back" : "",
              (unsigned)frames, (unsigned)(millis() - start));
 #endif
 }
 
-// Moves the new picture with the finger until it lifts. Returns how far in it is then, 0 to 1, and sets drag. A finger that
-// lifted while LVGL drew the picture was a quick swipe, which settles.
+void WideDriver::trackTouch(int16_t x, int16_t y) {
+    touchX = x;
+    touchY = y;
+    touchedAt = millis();
+}
+
+bool WideDriver::fingerJustLanded() const { return touching && millis() - touchStartAt < LANDED_MS; }
+
+// How far the finger has gone since it touched, in the direction of the change, in pixels.
+int WideDriver::fingerTravel() const {
+    switch (animation.change) {
+    case FrameChange::SlideUp:
+        return touchStartY - touchY;
+    case FrameChange::SlideLeft:
+        return touchStartX - touchX;
+    default:
+        return touchX - touchStartX;
+    }
+}
+
+// The same as a share of what moves, 0 to 1.
+float WideDriver::dragged() const {
+    const bool vertical = animation.change == FrameChange::SlideUp;
+    int size = vertical ? HEIGHT : WIDTH;
+    if (animation.areaCount > 0)
+        size = vertical ? animation.areas[0].h : animation.areas[0].w;
+    return std::min(std::max(static_cast<float>(fingerTravel()) / size, 0.0f), 1.0f);
+}
+
+// Moves the new picture with the finger until it lifts. Returns how far in it is then, 0 to 1, and sets drag.
 float WideDriver::followFinger(const uint16_t *next) {
-    const bool vertical = change == FrameChange::SlideUp;
-    const float size = vertical ? height() : width();
-    const float direction = change == FrameChange::SlideRight ? 1.0f : -1.0f;
-    float shown = 0.0f;
-    float wanted = 0.0f;
-    float speed = 0.0f; // px/ms towards the new picture
-    int last = 0;
+    float speed = fingerTravel() / static_cast<float>(std::max<uint32_t>(touchedAt - touchStartAt, 1)); // px/ms, on average
     bool moved = false;
     int silent = 0;
-    uint32_t lastAt = millis();
 #ifdef GM_WIDE_TOUCH_LOG
-    const uint32_t start = lastAt;
+    const uint32_t start = millis();
     uint32_t frames = 0;
 #endif
     while (silent < RELEASED_READS) { // the chip misses a read now and then
         int16_t x;
         int16_t y;
-        const uint32_t now = millis();
-        if (readTouch(&x, &y)) {
-            silent = 0;
-            const int position = vertical ? y : x;
-            if (moved && now > lastAt)
-                speed = 0.6f * speed + 0.4f * direction * (position - last) / static_cast<float>(now - lastAt);
-            last = position;
-            lastAt = now;
-            moved = true;
-            wanted = std::min(std::max(direction * (position - (vertical ? touchStartY : touchStartX)) / size, 0.0f), 1.0f);
-        } else {
+        if (!readTouch(&x, &y)) {
             silent++;
+            delay(3);
+            continue;
         }
-        shown += (wanted - shown) * 0.5f; // closes the gap to the finger over a few frames, without a jump at the start
-        if (moved) {
-            pushMixed(next, shown);
+        silent = 0;
+        const int before = fingerTravel();
+        const uint32_t beforeAt = touchedAt;
+        trackTouch(x, y);
+        if (touchedAt > beforeAt)
+            speed = 0.6f * speed + 0.4f * (fingerTravel() - before) / static_cast<float>(touchedAt - beforeAt);
+        moved = true;
+        pushMixed(previousFrame, next, dragged());
 #ifdef GM_WIDE_TOUCH_LOG
-            frames++;
+        frames++;
 #endif
-        } else {
-            delay(5);
-        }
     }
-    const bool settle = !moved || speed > FLICK_PX_PER_MS || (shown > SETTLES_FROM && speed > -FLICK_PX_PER_MS);
+    const float shown = dragged();
+    const bool settle =
+        moved ? speed > FLICK_PX_PER_MS || (shown > SETTLES_FROM && speed > -FLICK_PX_PER_MS) : speed > QUICK_PX_PER_MS;
     drag = settle ? DragResult::Settled : DragResult::Back;
 #ifdef GM_WIDE_TOUCH_LOG
     ESP_LOGI(TAG, "drag: %u frames in %u ms, let go at %d%%, %d px/s", (unsigned)frames, (unsigned)(millis() - start),
@@ -224,38 +257,61 @@ float WideDriver::followFinger(const uint16_t *next) {
     return shown;
 }
 
-void WideDriver::pushMixed(const uint16_t *next, float progress) {
-    static uint16_t rows[536 * ROWS_AT_ONCE]; // in internal RAM, which is faster than the frames' PSRAM
-    const int w = width();
-    const int h = height();
-    const int shift = static_cast<int>(progress * (change == FrameChange::SlideUp ? h : w));
+// Without a next picture, what it would fill stays in the old one's background colour.
+void WideDriver::pushMixed(const uint16_t *old, const uint16_t *next, float progress) {
+    if (animation.areaCount == 0)
+        pushArea(old, next, {0, 0, static_cast<int16_t>(width()), static_cast<int16_t>(height())}, progress);
+    for (size_t i = 0; i < animation.areaCount; i++)
+        pushArea(old, next, animation.areas[i], progress);
+}
+
+void WideDriver::pushArea(const uint16_t *old, const uint16_t *next, const FrameArea &area, float progress) {
+    static uint16_t rows[WIDTH * ROWS_AT_ONCE]; // in internal RAM, which is faster than the frames' PSRAM
+    const int stride = width();
+    const int w = area.w;
+    const int h = area.h;
+    const int shift = static_cast<int>(progress * (animation.change == FrameChange::SlideUp ? h : w));
     const auto step = static_cast<uint32_t>(progress * 32);
+    const int corner = area.y * stride + area.x;
+    const uint16_t background = old[0];
 
     panel->startWrite();
-    panel->writeAddrWindow(0, 0, w, h);
+    panel->writeAddrWindow(area.x, area.y, w, h);
     for (int y = 0; y < h; y += ROWS_AT_ONCE) {
-        for (int r = 0; r < ROWS_AT_ONCE; r++) {
+        const int count = std::min(ROWS_AT_ONCE, h - y);
+        for (int r = 0; r < count; r++) {
             uint16_t *out = rows + r * w;
-            const uint16_t *from = previousFrame + (y + r) * w;
-            const uint16_t *to = next + (y + r) * w;
-            switch (change) {
+            const uint16_t *from = old + corner + (y + r) * stride;
+            const uint16_t *to = next == nullptr ? nullptr : next + corner + (y + r) * stride;
+            switch (animation.change) {
             case FrameChange::SlideLeft:
                 memcpy(out, from + shift, (w - shift) * sizeof(uint16_t));
-                memcpy(out + w - shift, to, shift * sizeof(uint16_t));
+                if (to == nullptr)
+                    std::fill_n(out + w - shift, shift, background);
+                else
+                    memcpy(out + w - shift, to, shift * sizeof(uint16_t));
                 break;
             case FrameChange::SlideRight:
-                memcpy(out, to + w - shift, shift * sizeof(uint16_t));
+                if (to == nullptr)
+                    std::fill_n(out, shift, background);
+                else
+                    memcpy(out, to + w - shift, shift * sizeof(uint16_t));
                 memcpy(out + shift, from, (w - shift) * sizeof(uint16_t));
                 break;
             case FrameChange::SlideUp:
-                memcpy(out, y + r + shift < h ? from + shift * w : to - (h - shift) * w, w * sizeof(uint16_t));
+                if (y + r + shift < h)
+                    memcpy(out, from + shift * stride, w * sizeof(uint16_t));
+                else if (to == nullptr)
+                    std::fill_n(out, w, background);
+                else
+                    memcpy(out, to - (h - shift) * stride, w * sizeof(uint16_t));
                 break;
             default:
                 for (int x = 0; x < w; x++)
                     out[x] = from[x] == to[x] ? to[x] : blend(from[x], to[x], step);
             }
         }
-        panel->writePixels(rows, w * ROWS_AT_ONCE);
+        panel->writePixels(rows, w * count);
     }
     panel->endWrite();
 }
@@ -265,7 +321,10 @@ uint8_t WideDriver::getPoint(int16_t *x, int16_t *y, uint8_t) {
     if (touched && !touching) {
         touchStartX = *x;
         touchStartY = *y;
+        touchStartAt = millis();
     }
+    if (touched)
+        trackTouch(*x, *y);
     touching = touched;
 #ifdef GM_WIDE_TOUCH_LOG // bench: how well the chip follows a finger
     static int16_t x0, y0, x1, y1;

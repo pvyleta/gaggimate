@@ -15,12 +15,13 @@ class WideDriver : public Driver, public Display {
     void setBrightness(int brightness) override; // 0 to 16, as the settings have it
     bool supportsSDCard() override { return false; }
     bool installSDCard() override { return false; }
-    void animateNextFrame(FrameChange change, bool followFinger) override;
+    void animateNextFrame(const FrameAnimation &next) override;
     bool canFollowFinger() const override { return true; }
+    bool fingerJustLanded() const override;
     DragResult dragResult() const override { return drag; }
 
-    uint16_t width() override { return 536; }
-    uint16_t height() override { return 240; }
+    uint16_t width() override { return WIDTH; }
+    uint16_t height() override { return HEIGHT; }
     void pushColors(uint16_t x, uint16_t y, uint16_t width, uint16_t height, uint16_t *data) override;
     uint8_t getPoint(int16_t *x, int16_t *y, uint8_t count) override;
     bool supportsDirectMode() override { return true; } // whole frames: the panel takes only even-aligned windows
@@ -28,22 +29,32 @@ class WideDriver : public Driver, public Display {
     static WideDriver *getInstance();
 
   private:
+    static constexpr int WIDTH = 536;
+    static constexpr int HEIGHT = 240;
+
     WideDriver() = default;
     uint8_t readTouch(int16_t *x, int16_t *y);
     void playChange(uint16_t *next);
     float followFinger(const uint16_t *next);
-    void pushMixed(const uint16_t *next, float progress);
+    void trackTouch(int16_t x, int16_t y);
+    int fingerTravel() const;
+    float dragged() const;
+    void pushMixed(const uint16_t *old, const uint16_t *next, float progress);
+    void pushArea(const uint16_t *old, const uint16_t *next, const FrameArea &area, float progress);
 
     Arduino_DataBus *bus = nullptr;
     Arduino_TFT *panel = nullptr;
     bool touchAwake = false;
 
     uint16_t *previousFrame = nullptr; // what the panel shows, kept while LVGL draws the next frame over it
-    FrameChange change = FrameChange::Fade;
+    FrameAnimation animation;
     bool changePending = false;
-    bool following = false;
     DragResult drag = DragResult::Settled;
     int16_t touchStartX = 0;
     int16_t touchStartY = 0;
+    uint32_t touchStartAt = 0;
+    int16_t touchX = 0;
+    int16_t touchY = 0;
+    uint32_t touchedAt = 0;
     bool touching = false;
 };

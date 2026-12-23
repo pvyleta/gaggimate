@@ -6,6 +6,7 @@
 #include <display/core/process/BrewProcess.h>
 #include <display/core/process/Process.h>
 #include <display/core/zones.h>
+#include <iterator>
 #ifndef GAGGIMATE_SIM // hardware panel drivers are device-only
 #include <display/drivers/AmoledDisplayDriver.h>
 #include <display/drivers/LilyGoDriver.h>
@@ -338,6 +339,10 @@ static bool pointerPressed() {
 }
 
 void DefaultUI::loop() {
+    if (panelDriver != nullptr && panelDriver->fingerJustLanded() && !rerender && drag == Drag::None) {
+        lv_task_handler();
+        return;
+    }
     const unsigned long now = ::millis();
     const unsigned long diff = now - lastRender;
 
@@ -398,8 +403,18 @@ void DefaultUI::loop() {
         updateProfilePreview();
         const bool profileChanged = frameChange == FrameChange::SlideLeft || frameChange == FrameChange::SlideRight;
         const bool changed = currentScreen != previousScreen || profileChanged;
-        if (panelDriver != nullptr && changed && !skipAnimation)
-            panelDriver->animateNextFrame(frameChange, drag == Drag::Starting);
+        if (panelDriver != nullptr && changed && !skipAnimation) {
+            FrameAnimation animation;
+            animation.change = frameChange;
+            animation.followFinger = drag == Drag::Starting;
+#ifdef GM_WIDE_UI
+            if (profileChanged) {
+                animation.areas = wide_ui::PROFILE_AREAS;
+                animation.areaCount = std::size(wide_ui::PROFILE_AREAS);
+            }
+#endif
+            panelDriver->animateNextFrame(animation);
+        }
         skipAnimation = false;
         frameChange = FrameChange::Fade;
         if (drag == Drag::Starting) {
