@@ -37,7 +37,6 @@ constexpr float FLICK_PX_PER_MS = 0.3f; // let go at this speed, a drag goes on 
 constexpr float QUICK_PX_PER_MS = 0.5f; // a finger gone before the new picture was drawn: a swipe above this, else a slipped tap
 constexpr float SETTLES_FROM = 0.4f;    // let go slower, it settles from this far in
 constexpr int GAP_PX = 48;              // between the old and the new picture when they slide sideways
-constexpr int ROWS_AT_ONCE = 8;         // even, as the panel wants
 
 // a to b in 32 steps, all three colours of an RGB565 pixel at once
 inline uint16_t blend(uint32_t a, uint32_t b, uint32_t step) {
@@ -135,8 +134,31 @@ void WideDriver::pushColors(uint16_t x, uint16_t y, uint16_t width, uint16_t hei
     if (changePending) {
         changePending = false;
         playChange(data);
+        panel->draw16bitRGBBitmap(x, y, data, width, height);
+        return;
     }
-    panel->draw16bitRGBBitmap(x, y, data, width, height);
+    // A whole frame takes 16 ms, so only the parts that LVGL has redrawn go out.
+    const lv_disp_t *disp = lv_disp_get_default();
+    for (uint32_t i = 0; i < disp->inv_p; i++)
+        if (!disp->inv_area_joined[i])
+            pushPart(data, disp->inv_areas[i]);
+}
+
+void WideDriver::pushPart(const uint16_t *frame, const lv_area_t &part) {
+    // The panel takes only even positions and sizes.
+    const int x = part.x1 & ~1;
+    const int y = part.y1 & ~1;
+    const int w = std::min((part.x2 | 1) + 1, WIDTH) - x;
+    const int h = std::min((part.y2 | 1) + 1, HEIGHT) - y;
+    panel->startWrite();
+    panel->writeAddrWindow(x, y, w, h);
+    for (int row = 0; row < h; row += ROWS_AT_ONCE) {
+        const int count = std::min(ROWS_AT_ONCE, h - row);
+        for (int r = 0; r < count; r++)
+            memcpy(rows + r * w, frame + (y + row + r) * WIDTH + x, w * sizeof(uint16_t));
+        panel->writePixels(rows, w * count);
+    }
+    panel->endWrite();
 }
 
 void WideDriver::animateNextFrame(const FrameAnimation &next) {
@@ -269,7 +291,6 @@ void WideDriver::pushMixed(const uint16_t *old, const uint16_t *next, float prog
 }
 
 void WideDriver::pushArea(const uint16_t *old, const uint16_t *next, const FrameArea &area, float progress) {
-    static uint16_t rows[WIDTH * ROWS_AT_ONCE]; // in internal RAM, which is faster than the frames' PSRAM
     const int stride = width();
     const int w = area.w;
     const int h = area.h;

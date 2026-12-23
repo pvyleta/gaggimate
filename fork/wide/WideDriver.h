@@ -2,6 +2,7 @@
 
 #include <display/drivers/Driver.h>
 #include <display/drivers/common/Display.h>
+#include <lvgl.h>
 
 class Arduino_DataBus;
 class Arduino_TFT;
@@ -31,9 +32,11 @@ class WideDriver : public Driver, public Display {
   private:
     static constexpr int WIDTH = 536;
     static constexpr int HEIGHT = 240;
+    static constexpr int ROWS_AT_ONCE = 8; // even, as the panel wants
 
     WideDriver() = default;
     uint8_t readTouch(int16_t *x, int16_t *y);
+    void pushPart(const uint16_t *frame, const lv_area_t &part);
     void playChange(uint16_t *next);
     float followFinger(const uint16_t *next);
     void trackTouch(int16_t x, int16_t y);
@@ -46,7 +49,8 @@ class WideDriver : public Driver, public Display {
     Arduino_TFT *panel = nullptr;
     bool touchAwake = false;
 
-    uint16_t *previousFrame = nullptr; // what the panel shows, kept while LVGL draws the next frame over it
+    uint16_t rows[WIDTH * ROWS_AT_ONCE]; // in internal RAM, which is faster than the frames' PSRAM
+    uint16_t *previousFrame = nullptr;   // what the panel shows, kept while LVGL draws the next frame over it
     FrameAnimation animation;
     bool changePending = false;
     DragResult drag = DragResult::Settled;
