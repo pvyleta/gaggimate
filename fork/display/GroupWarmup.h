@@ -127,12 +127,16 @@ enum class Phase : uint8_t {
 class Warmup {
   public:
     // rate: the boiler's rise at full power in C/s from the autotune, 0 when unknown. learned: the saved samples.
-    // groupOffset: the Temperature Offset, how far below the boiler the group settles at brew temperature.
+    // groupOffset: how far below the boiler the group settles at brew temperature (see setGroupOffset).
     void configure(const std::string &learned, float rate, float groupOffset = 0.0f) {
         this->rate = rate > 0.0f ? rate : DEFAULT_RATE_C_PER_S;
-        this->groupOffset = groupOffset > 0.0f ? groupOffset : 0.0f;
+        setGroupOffset(groupOffset);
         samples = Ring::decode(learned, minC(), maxC());
     }
+
+    // The boiler setpoint minus the shown target at the current target. That is the Temperature Offset, or less where
+    // the offset scales down below 95 C. Keeps the learned samples.
+    void setGroupOffset(float groupOffset) { this->groupOffset = groupOffset > 0.0f ? groupOffset : 0.0f; }
 
     // Call every control cycle. boiler: raw boiler reading, C; duty: heater output 0..1; target: the raw boiler setpoint
     // the machine would use, 0 when it heats nothing (standby); idle: in Brew with no shot, flush or other process;

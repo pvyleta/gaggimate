@@ -219,7 +219,7 @@ class Controller {
     // Functional methods
     void updateControl();
 #ifdef GM_GROUP_WARMUP
-    float applyGroupWarmup(float boilerTarget, bool active);
+    float applyGroupWarmup(float shownTarget, float boilerTarget, bool active);
 #endif
     // Switch the BLE connection interval based on whether a process is running.
     // force re-applies even if the desired state is unchanged (use on connect).

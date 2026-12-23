@@ -183,6 +183,30 @@ void test_the_boost_scales_with_how_far_the_start_is_below_the_target() {
     TEST_ASSERT_FALSE(morning(w, p).boosted);
 }
 
+void test_a_later_offset_sets_the_boost_and_keeps_the_learned_samples() {
+    // The controller sets the offset each cycle; a smaller one (a scaled offset at a lower target) asks for more rise.
+    const float offset = TARGET - Plant{}.groupSteady();
+    Warmup a;
+    a.configure("1.000", RATE, offset);
+    Warmup b;
+    b.configure("1.000", RATE);
+    b.setGroupOffset(offset);
+    TEST_ASSERT_EQUAL_STRING("1.000", b.learned().c_str());
+    Plant pa, pb; // from 60 C, so that the boost stays below the cap
+    pa.tb = pa.tg = pb.tb = pb.tg = 60.0f;
+    const Run ra = morning(a, pa);
+    const Run rb = morning(b, pb);
+    TEST_ASSERT_FLOAT_WITHIN(1e-4, ra.boost, rb.boost);
+    Warmup c;
+    c.configure("1.000", RATE);
+    c.setGroupOffset(offset - 2.0f);
+    Plant pc;
+    pc.tb = pc.tg = 60.0f;
+    const Run rc = morning(c, pc);
+    TEST_ASSERT_TRUE(ra.boost < MAX_BOOST_C);
+    TEST_ASSERT_TRUE(rc.boost > ra.boost);
+}
+
 void test_warm_start_does_not_boost() {
     Warmup w;
     w.configure("", RATE);
@@ -267,6 +291,7 @@ int main() {
     RUN_TEST(test_cold_start_boosts_and_hands_back);
     RUN_TEST(test_learning_shortens_the_warm_up_without_overheating_the_group);
     RUN_TEST(test_the_boost_scales_with_how_far_the_start_is_below_the_target);
+    RUN_TEST(test_a_later_offset_sets_the_boost_and_keeps_the_learned_samples);
     RUN_TEST(test_warm_start_does_not_boost);
     RUN_TEST(test_a_shot_during_the_boost_hands_back_at_once);
     RUN_TEST(test_new_target_or_bad_reading_or_switch_off_hands_back);

@@ -311,7 +311,6 @@ namespace {
 group_warmup::Warmup groupWarmup;
 float groupWarmupRate = 0.0f; // the boiler's full-power rise from setHeaterSettings(), C/s
 bool groupWarmupConfigured = false;
-float groupWarmupOffset = 0.0f; // the Temperature Offset it was configured with
 float groupWarmupBoiler = 0.0f; // the raw boiler reading, before the Temperature Offset
 group_warmup::Phase groupWarmupLogged = group_warmup::Phase::Idle;
 } // namespace
@@ -1166,13 +1165,13 @@ void Controller::lowerGrindTarget() {
 }
 
 #ifdef GM_GROUP_WARMUP
-float Controller::applyGroupWarmup(float boilerTarget, bool active) {
-    const float offset = static_cast<float>(settings.getTemperatureOffset());
-    if (!groupWarmupConfigured || offset != groupWarmupOffset) {
-        groupWarmup.configure(settings.getGroupWarmupLearned().c_str(), groupWarmupRate, offset);
+float Controller::applyGroupWarmup(float shownTarget, float boilerTarget, bool active) {
+    if (!groupWarmupConfigured) {
+        groupWarmup.configure(settings.getGroupWarmupLearned().c_str(), groupWarmupRate);
         groupWarmupConfigured = true;
-        groupWarmupOffset = offset;
     }
+    // The offset actually applied at this target, which is less than the setting below 95 C with a scaled offset.
+    groupWarmup.setGroupOffset(boilerTarget - shownTarget);
     const bool idle = mode == MODE_BREW && !active;
     const float setpoint = groupWarmup.update(millis(), groupWarmupBoiler, currentHeaterPower / 100.0f, boilerTarget, idle,
                                               settings.isGroupWarmup());
@@ -1206,6 +1205,9 @@ void Controller::updateControl() {
     bool active = isActiveLocked();
 
     float targetTemp = getTargetTemp();
+#ifdef GM_GROUP_WARMUP
+    const float shownTarget = targetTemp;
+#endif
     if (targetTemp > .0f) {
 #ifdef GM_SCALED_TEMP_OFFSET
         targetTemp = ScaledTempOffset::toBoiler(targetTemp, static_cast<float>(settings.getTemperatureOffset()));
@@ -1214,7 +1216,7 @@ void Controller::updateControl() {
 #endif
     }
 #ifdef GM_GROUP_WARMUP
-    targetTemp = applyGroupWarmup(targetTemp, active);
+    targetTemp = applyGroupWarmup(shownTarget, targetTemp, active);
 #endif
 
     bool altRelayActive = false;
