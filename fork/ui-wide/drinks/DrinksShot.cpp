@@ -840,6 +840,8 @@ void DrinksShot::onRootClicked(lv_event_t *e) {
         if (self->pullOut())
             return;                                // the finger took it up, or let it back down
         lv_indev_wait_release(lv_indev_get_act()); // no click on what the swipe started on
+    } else if (self->_view == View::Ready) {
+        return; // a tap stays: only a swipe up leaves the brew screen
     }
     self->leave();
 }

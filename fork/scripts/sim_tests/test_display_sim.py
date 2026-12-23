@@ -952,11 +952,11 @@ class WideLayoutTests(SimTestCase):
         self.tap(506, 200)  # past the welcome screen of a first start; on any other screen nothing is there
         gm.set_mode(self.m, "brew")
         time.sleep(1.0)
-        # The drinks home (#384) covers the brew screen; a swipe up opens the menu from it.
-        self.post("/sim/tap?x=268&y=220&tox=268&toy=30")
+        # The drinks home (#384) covers the brew screen, and has no menu (#423): water is on its sheet.
+        self.post("/sim/tap?x=268&y=40&tox=268&toy=220")
         time.sleep(1.0)
-        self.tap(322, 95)  # water, third of the menu's four
-        self.wait(["mode==water"], 5, "water from the menu")
+        self.tap(313, 112)  # Water, fourth of the sheet's six
+        self.wait(["mode==water"], 5, "water from the sheet")
         self.tap(430, 112)  # the action button, the same spot on every screen
         self.wait(["process.active==true"], 5, "the water button")
 
@@ -1091,7 +1091,9 @@ class DrinksHomeTests(DrinksScreenTest):
         self.assert_stays_idle()  # the second tap opens the brew screen only
         r, g, b = self.pixel(469 - 30, 104)  # the start button's cream face
         self.assertTrue(r > 200 and g > 200 and b > 180, f"no start button: {(r, g, b)}")
-        self.tap(268, 60)  # elsewhere: back to the drinks
+        self.tap(268, 60)  # elsewhere: it stays
+        self.assertFalse(self.drinks_shown(), "a tap closed the brew screen")
+        self.tap(268, 120, 268, 20)  # a swipe up: back to the drinks
         self.assertTrue(self.drinks_shown(), "the brew screen did not close")
         self.tap(201, 104)
         self.tap(469, 120, 469, 20)  # a swipe up, even from Start, also goes back and starts nothing
@@ -1111,10 +1113,8 @@ class DrinksHomeTests(DrinksScreenTest):
         self.tap(201, 104, 201, 230)  # a swipe down that starts on the selected drink opens the sheet only
         self.assert_stays_idle()
         self.tap(268, 220, 268, 30)  # closes the sheet
-        self.tap(268, 200, 268, 30)  # up: the menu
-        self.assertFalse(self.drinks_shown(), "the swipe up did not open the menu")
-        self.tap(268, 60, 268, 220)  # down on the menu: the drinks again
-        self.assertTrue(self.drinks_shown(), "the swipe down did not leave the menu")
+        self.tap(268, 200, 268, 30)  # up: nothing, there is no menu (#423)
+        self.assertTrue(self.drinks_shown(), "the swipe up left the drinks")
         self.tap(400, 104, 60, 104)  # the row scrolls as far as it goes: one column, the fifth drink in the last
         time.sleep(1)  # the snap settles
         self.tap(469, 104)
@@ -1132,23 +1132,23 @@ class DrinksHomeTests(DrinksScreenTest):
     def test_swipe_down_opens_the_sheet(self):
         self.home([{"id": "t-a", "name": "A", "weight": 36}])
         self.tap(268, 40, 268, 220)
-        self.tap(268, 112)  # Steam, third of the sheet's five
+        self.tap(223, 112)  # Steam, third of the sheet's six
         self.wait(["mode==steam"], 5, "steam from the sheet")
 
     def test_flush_from_the_sheet(self):
         self.home([{"id": "t-a", "name": "A", "weight": 36}])
         self.assertNotEqual(self.get_json("/api/settings").get("flushDuration", 5), 0)  # a timed flush: a tap runs it
         self.tap(268, 40, 268, 220)
-        self.tap(161, 112, 161, 40)  # a swipe up that starts on Flush closes the sheet and flushes nothing
+        self.tap(134, 112, 134, 40)  # a swipe up that starts on Flush closes the sheet and flushes nothing
         self.assert_stays_idle()
         self.tap(268, 40, 268, 220)
-        self.tap(161, 112)  # Flush, second of the sheet's five
+        self.tap(134, 112)  # Flush, second of the sheet's six
         self.wait(["process.active==true"], 5, "flush from the sheet")
 
     def test_descale_asks_first_and_the_drink_comes_back(self):
         self.home([{"id": "t-a", "name": "A", "weight": 36}])
         drink_profile = self.m.status()["profile"]
-        descale = (482, 112)  # fifth of the sheet's five
+        descale = (491, 112)  # last of the sheet's six
         self.tap(268, 40, 268, 220)
         self.tap(*descale)
         self.tap(268, 100, 268, 220)  # a swipe on the question: as Cancel
@@ -1169,11 +1169,20 @@ class DrinksHomeTests(DrinksScreenTest):
             self.assertGreater(remaining, 0, f"the drink's profile did not come back: {self.m.status()['profile']!r}")
             self.m.receive(min(remaining, 0.5))
 
-    def test_swipe_up_opens_the_menu(self):
+    def test_no_menu_ever_and_the_sheet_holds_its_places(self):
         self.home([{"id": "t-a", "name": "A", "weight": 36}])
-        self.tap(268, 220, 268, 30)
-        self.tap(322, 95)  # water, third of the menu's four
-        self.wait(["mode==water"], 5, "water from the menu")
+        self.tap(268, 220, 268, 30)  # up: nothing
+        self.assertTrue(self.drinks_shown(), "the swipe up left the drinks")
+        self.tap(268, 40, 268, 220)
+        self.tap(402, 112)  # Grind, fifth of six: a grinder on the alt relay is the default
+        self.wait(["mode==grind"], 5, "grind from the sheet")
+        self.post("/sim/tap?x=268&y=212")  # the grind screen's menu icon, which leads to the drinks now
+        time.sleep(1.0)
+        self.wait(["mode==brew"], 5, "the menu button back to brew")
+        self.assertTrue(self.drinks_shown(), "the menu button did not lead to the drinks")
+        self.tap(268, 40, 268, 220)
+        self.tap(500, 48)  # Info, top right
+        self.assertFalse(self.drinks_shown(), "Info did not open")
 
 
 @fork_only
@@ -1234,8 +1243,8 @@ class DrinksHistoryTests(DrinksScreenTest):
         time.sleep(8)  # the history keeps shots longer than 7.5 s
         self.stop()
         self.tap(20, 220)  # leave the summary
-        self.tap(268, 220, 268, 30)  # swipe up: the menu
-        self.tap(268, 205)  # Shot history
+        self.tap(268, 40, 268, 220)  # the sheet
+        self.tap(36, 48)  # Shot history, top left
         self.assertTrue(self.row_shown(), "no shot listed")
         self.tap(*self.ROW)
         self.assertFalse(self.row_shown(), "the graph did not open")

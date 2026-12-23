@@ -563,6 +563,11 @@ void DefaultUI::onWelcomeContinue() {
 }
 
 void DefaultUI::changeScreen(ScreensEnum screen) {
+#if defined(GM_WIDE_UI) && defined(GM_DRINKS)
+    // The drinks UI has no menu: what it held is on the drinks' sheet, and every way back to it leads to the drinks.
+    if (screen == SCREEN_ID_MENU_SCREEN_NEW)
+        screen = SCREEN_ID_BREW_SCREEN;
+#endif
     targetScreen = welcomeActive ? SCREEN_ID_WELCOME_SCREEN : screen;
     brewScreenState = BrewScreenState::Brew;
     rerender = true;
@@ -635,6 +640,7 @@ void DefaultUI::setupPanel() {
     drinksShot = new DrinksShot(controller, this);
     drinksShot->init();
     drinksHome->onOpenDrink([this](const drinks::Drink &drink) { drinksShot->open(drink, drinksHome->root()); });
+    drinksHome->onOpenHistory([this] { drinksHistory->open(); });
     drinksHome->onIdleDrink([this](const drinks::Drink &drink) { drinksShot->prepare(drink); });
     drinksShot->pictureOfUnder([this](uint32_t bytes) { return drinksHome->pictureOfDrinks(bytes); });
     drinksHistory = new DrinksHistory(controller);

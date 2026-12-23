@@ -52,8 +52,8 @@ LVGL's top layer. It shows when the machine idles in brew mode and hides on ever
 | Warm-up number | centre (268, ~108), its line under it at y 196 and the progress line at y 214 |
 | Drink buttons | 112 px rings at x 67, 201, 335, 469, centre y 100; the name centred at y 184, up to two lines |
 | Badges | steam puff at the ring's top right, play at its bottom right |
-| Gestures | sideways: the row follows the finger and settles on a column; up: upstream's menu; down: the status sheet |
-| Status sheet | pulled down by the finger; Standby, Flush, Steam, Water and Descale (asks first) along y 112, an up arrow to close |
+| Gestures | sideways: the row follows the finger and settles on a column; down: the status sheet; up: nothing (no menu, #423) |
+| Status sheet | pulled down by the finger; Standby, Flush, Steam, Water, Grind (with a grinder set up) and Descale (asks first) along y 112; shot history top left, info top right; an up arrow to close |
 
 Coloured parts are drawn white and multiplied by one gradient layer (`LV_BLEND_MODE_MULTIPLY`). Fonts and icons are
 generated: `python fork/ui-wide/drinks/tools/gen_assets.py` writes `drinks/assets/`; never edit those by hand.
@@ -61,8 +61,8 @@ When the machine counts as warm is in `fork/display/WarmUp.h`; the wide simulato
 (`GM_WARM_HOLD_MS`).
 
 A tap on a drink selects it; a tap on the selected drink opens its brew screen (#394): the drink, its target weight
-and temperature, and Start in the fourth column. It slides down over the home; a swipe up (its arrow at the bottom), a
-tap elsewhere or a minute untouched goes back to the drinks. Start
+and temperature, and Start in the fourth column. It slides down over the home; a swipe up (its arrow at the bottom) or a
+minute untouched goes back to the drinks; a tap elsewhere does nothing. Start
 or the brew switch brews it, and the screen carries on as the shot.
 
 The shot (`drinks/DrinksShot`, #385) covers the home and upstream's status screen while a brew runs (not a flush or
@@ -72,8 +72,8 @@ target, else time against the profile). Afterwards a summary shows for 30 s,
 with a Graph button in the fourth column; leaving it goes back to the drinks, and the controller drops the shot once
 the brew has settled (4 s after its end). What the graph draws is kept by `fork/display/ShotTrace.h`.
 
-Menu > Shot history (`drinks/DrinksHistory`): a "Shot history" button added in code to the menu screen, bottom centre;
-it lists the 20 newest shots from the shot history plugin's files (`fork/display/ShotLogReader.h`), and a tap shows a
+The drinks UI never shows upstream's menu (#423): every way to it leads to the drinks. Shot history
+(`drinks/DrinksHistory`), from the sheet's top left corner, lists the 20 newest shots from the shot history plugin's files (`fork/display/ShotLogReader.h`), and a tap shows a
 shot's graph (`drinks/DrinksGraph`, shared with the summary).
 
 Around the shot (`fork/display/DrinksPlugin`, #386): at start the default (first) drink is selected, so the machine heats

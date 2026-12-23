@@ -3,6 +3,7 @@
 #include "DrinksAssets.h"
 #include "DrinksWidgets.h"
 
+#include <DrinksGrind.h>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -38,7 +39,11 @@ constexpr int kBarY = 208 - kTop;
 constexpr uint32_t kUpdateMs = 250;
 constexpr int kInkSteps = 16;
 constexpr int kTintSteps = 40;
-constexpr int kSheetActions = 5;
+constexpr int kSheetActions = 6; // Grind shows only with a grinder set up
+constexpr int kActionDescale = 4;
+constexpr int kActionGrind = 5;
+constexpr int kActionHistory = 6;
+constexpr int kActionInfo = 7;
 
 const lv_color_t kCream = cream();
 const lv_color_t kCold = lv_color_hex(0x6E9BFF);
@@ -58,7 +63,6 @@ void DrinksHome::init() {
     lv_obj_clear_flag(_root, LV_OBJ_FLAG_GESTURE_BUBBLE | LV_OBJ_FLAG_EVENT_BUBBLE);
     lv_obj_add_event_cb(_root, onRootEvent, LV_EVENT_ALL, this);
 
-    lv_obj_add_event_cb(objects.menu_screen_new, onMenuGesture, LV_EVENT_GESTURE, this);
     buildNumberView();
     _drinksView = plain(_root);
     lv_obj_set_size(_drinksView, kWidth, kHeight);
@@ -141,13 +145,11 @@ void DrinksHome::buildSheet() {
         const char *symbol;
         const char *name;
     };
-    static const Action actions[kSheetActions] = {{LV_SYMBOL_POWER, "Standby"},
-                                                  {LV_SYMBOL_REFRESH, "Flush"},
-                                                  {LV_SYMBOL_UP, "Steam"},
-                                                  {LV_SYMBOL_TINT, "Water"},
-                                                  {LV_SYMBOL_SHUFFLE, "Descale"}};
+    static const Action actions[kSheetActions] = {{LV_SYMBOL_POWER, "Standby"},   {LV_SYMBOL_REFRESH, "Flush"},
+                                                  {LV_SYMBOL_UP, "Steam"},        {LV_SYMBOL_TINT, "Water"},
+                                                  {LV_SYMBOL_SHUFFLE, "Descale"}, {LV_SYMBOL_SETTINGS, "Grind"}};
     for (int i = 0; i < kSheetActions; i++) {
-        const int x = kWidth * (2 * i + 1) / (2 * kSheetActions);
+        const int x = kWidth / 2; // placed by placeSheetActions()
         lv_obj_t *b = circle(_sheet, 64, x, 92 - kTop + 20);
         lv_obj_set_style_border_width(b, 2, 0);
         lv_obj_set_style_border_color(b, kCream, 0);
@@ -163,7 +165,25 @@ void DrinksHome::buildSheet() {
         lv_label_set_text(n, actions[i].name);
         lv_obj_update_layout(n);
         centreAt(n, x, 166 - kTop + 8);
+        _sheetButtons[i] = b;
+        _sheetNames[i] = n;
     }
+    // What the menu held besides the modes: the machine's info and the shot history, small, in the top corners.
+    auto corner = [&](const char *symbol, int x, int action) {
+        lv_obj_t *b = plain(_sheet);
+        lv_obj_set_size(b, 56, 44);
+        lv_obj_set_pos(b, x - 28, 0);
+        lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_user_data(b, reinterpret_cast<void *>(static_cast<intptr_t>(action)));
+        lv_obj_add_event_cb(b, onSheetButton, LV_EVENT_CLICKED, this);
+        lv_obj_add_event_cb(b, onSheetButton, LV_EVENT_PRESSED, this);
+        lv_obj_t *s = label(b, &lv_font_montserrat_20, lv_color_hex(0xB8BCC4));
+        lv_label_set_text(s, symbol);
+        lv_obj_center(s);
+    };
+    corner(LV_SYMBOL_LIST, 36, kActionHistory);
+    corner("i", kWidth - 36, kActionInfo);
+    placeSheetActions();
     // Swipe up closes it: the same arrow as on the drinks.
     lv_obj_t *up = label(_sheet, &lv_font_montserrat_14, lv_color_hex(0x8A8F99));
     lv_label_set_text(up, LV_SYMBOL_UP);
@@ -171,6 +191,32 @@ void DrinksHome::buildSheet() {
     centreAt(up, kWidth / 2, kHintY);
     lv_obj_add_flag(_sheet, LV_OBJ_FLAG_HIDDEN);
     buildDescale();
+}
+
+void DrinksHome::placeSheetActions() {
+    // Along one row, evenly: Grind beside the other modes when a grinder is set up, Descale last.
+    static const int order[kSheetActions] = {0, 1, 2, 3, kActionGrind, kActionDescale};
+    const bool grind = drinks::grindAvailable(_controller);
+    if (grind == _sheetHasGrind && _sheetPlaced)
+        return;
+    _sheetHasGrind = grind;
+    _sheetPlaced = true;
+    const int shown = grind ? kSheetActions : kSheetActions - 1;
+    int slot = 0;
+    for (int action : order) {
+        if (action == kActionGrind && !grind) {
+            lv_obj_add_flag(_sheetButtons[action], LV_OBJ_FLAG_HIDDEN);
+            lv_obj_add_flag(_sheetNames[action], LV_OBJ_FLAG_HIDDEN);
+            continue;
+        }
+        const int x = kWidth * (2 * slot + 1) / (2 * shown);
+        slot++;
+        lv_obj_clear_flag(_sheetButtons[action], LV_OBJ_FLAG_HIDDEN);
+        lv_obj_clear_flag(_sheetNames[action], LV_OBJ_FLAG_HIDDEN);
+        centreAt(_sheetButtons[action], x, 92 - kTop + 20);
+        centreAt(_sheetNames[action], x, 166 - kTop + 8);
+    }
+    _pullStale = true;
 }
 
 void DrinksHome::buildDescale() {
@@ -352,6 +398,7 @@ void DrinksHome::update(uint32_t now) {
             applyInk(); // in place: a rebuild would drop a touch on the row
     }
     rebuildDrinks();
+    placeSheetActions(); // a grinder set up or taken away since
     // Ahead of the next swipe, so that it starts at once; not under a finger, which it would keep waiting.
     if (_shotStale && lv_disp_get_inactive_time(nullptr) > 300)
         takeShot();
@@ -647,40 +694,13 @@ void DrinksHome::onGesture(lv_dir_t dir) {
             showSheet(Sheet::None);
         return;
     }
-    if (dir == LV_DIR_TOP) {
-#ifdef GM_DRIVER_SLIDES_STRIP
-#ifdef GM_DRIVER_PULLS_SHEET
-        _ui->onSwipe(FrameChange::SlideUp, kTop); // the menu comes up with the finger, under a still status bar
-#else
-        _ui->onSwipe(FrameChange::SlideUp); // the menu comes up with the finger
-#endif
-#else
-        _ui->changeScreen(SCREEN_ID_MENU_SCREEN_NEW);
-#endif
-    } else if (dir == LV_DIR_BOTTOM) {
+    // Up leads nowhere: the drinks UI has no menu; what it held is on the sheet (#423).
+    if (dir == LV_DIR_BOTTOM) {
         if (!pullSheetByDriver(true))
             showSheet(Sheet::Status);
     }
     // Sideways, the row scrolls itself.
     update(lv_tick_get());
-}
-
-void DrinksHome::onMenuGesture(lv_event_t *e) {
-    // A swipe down on the menu goes back to the drinks, the way a swipe up came.
-    auto *self = static_cast<DrinksHome *>(lv_event_get_user_data(e));
-    if (lv_indev_get_gesture_dir(lv_indev_get_act()) != LV_DIR_BOTTOM || self->_controller->isActive())
-        return;
-    self->touch(); // back on the drinks, not on the idle temperature
-    lv_indev_wait_release(lv_indev_get_act());
-#ifdef GM_DRIVER_SLIDES_STRIP
-#ifdef GM_DRIVER_PULLS_SHEET
-    self->_ui->onSwipe(FrameChange::SlideDown, kTop); // the menu goes down with the finger, under a still status bar
-#else
-    self->_ui->onSwipe(FrameChange::SlideDown); // the menu goes down with the finger
-#endif
-#else
-    self->_ui->changeScreen(SCREEN_ID_BREW_SCREEN);
-#endif
 }
 
 void DrinksHome::onRootEvent(lv_event_t *e) {
@@ -863,7 +883,7 @@ void DrinksHome::onSheetButton(lv_event_t *e) {
         if (code != (self->_flushHeld ? LV_EVENT_PRESSED : LV_EVENT_CLICKED))
             return;
     }
-    if (action == 4) {
+    if (action == kActionDescale) {
         self->showSheet(Sheet::Descale);
         return;
     }
@@ -880,8 +900,20 @@ void DrinksHome::onSheetButton(lv_event_t *e) {
     case 2:
         self->_controller->setMode(MODE_STEAM);
         break;
-    default:
+    case 3:
         self->_controller->setMode(MODE_WATER);
+        break;
+    case kActionGrind:
+        self->_controller->setMode(MODE_GRIND);
+        break;
+    case kActionHistory:
+        if (self->_openHistory)
+            self->_openHistory();
+        break;
+    case kActionInfo:
+        self->_ui->changeScreen(SCREEN_ID_INFO_SCREEN);
+        break;
+    default:
         break;
     }
 }

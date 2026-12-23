@@ -39,6 +39,7 @@ class DrinksHome {
 
     // A tap on the selected drink, once applied, opens its brew screen here.
     void onOpenDrink(std::function<void(const drinks::Drink &)> open) { _openDrink = std::move(open); }
+    void onOpenHistory(std::function<void()> open) { _openHistory = std::move(open); }
     // Called while the home idles, with the selected drink, so that its brew screen can be drawn ahead.
     void onIdleDrink(std::function<void(const drinks::Drink &)> idle) { _idleDrink = std::move(idle); }
     // The drinks as they show, without the sheet, if the picture taken for the sheet is current and `bytes` long.
@@ -64,6 +65,12 @@ class DrinksHome {
     Controller *_controller;
     DefaultUI *_ui;
     std::function<void(const drinks::Drink &)> _openDrink;
+    std::function<void()> _openHistory;
+    lv_obj_t *_sheetButtons[6]{};
+    lv_obj_t *_sheetNames[6]{};
+    bool _sheetHasGrind = false;
+    bool _sheetPlaced = false;
+    void placeSheetActions();
     std::function<void(const drinks::Drink &)> _idleDrink;
     warm_up::Tracker _warm;
 
@@ -146,7 +153,6 @@ class DrinksHome {
     static void onDrinkEvent(lv_event_t *e);
     static void onSheetButton(lv_event_t *e);
     static void onStripScroll(lv_event_t *e);
-    static void onMenuGesture(lv_event_t *e);
 };
 
 #endif // DRINKS_HOME_H

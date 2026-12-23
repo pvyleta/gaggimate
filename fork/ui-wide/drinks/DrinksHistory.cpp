@@ -19,9 +19,6 @@ constexpr size_t kMaxShots = 20;
 // Index entries read from the end: deleted and unfinished ones are skipped, so read more than are shown.
 constexpr size_t kTailEntries = 64;
 constexpr int kRowH = 44;
-// The menu's bottom row has settings on the left and standby on the right; the history button sits between them.
-constexpr int kMenuButtonX = 268;
-constexpr int kMenuButtonY = 205;
 
 const lv_color_t kCream = cream();
 const lv_color_t kMuted = lv_color_hex(0x8A8F99);
@@ -70,7 +67,7 @@ void DrinksHistory::init() {
     lv_obj_clear_flag(back, LV_OBJ_FLAG_EVENT_BUBBLE);
     lv_obj_add_event_cb(back, onBack, LV_EVENT_CLICKED, this);
     lv_obj_t *backText = label(back, &lv_font_montserrat_16, kCream);
-    lv_label_set_text(backText, LV_SYMBOL_LEFT " Menu");
+    lv_label_set_text(backText, LV_SYMBOL_LEFT " Drinks");
     lv_obj_align(backText, LV_ALIGN_LEFT_MID, 8, 0);
     lv_obj_t *title = label(_root, &drinks_font_text_16, kCream);
     lv_label_set_text(title, "Shot history");
@@ -97,24 +94,7 @@ void DrinksHistory::init() {
 void DrinksHistory::loop(ScreensEnum current) {
     if (_root == nullptr)
         return;
-    lv_obj_t *menu = objects.menu_screen_new;
-    if (_menuButton == nullptr && menu != nullptr) {
-        _menuButton = plain(menu);
-        lv_obj_set_size(_menuButton, 132, 40);
-        lv_obj_set_pos(_menuButton, kMenuButtonX - 66, kMenuButtonY - 20);
-        lv_obj_set_style_radius(_menuButton, 20, 0);
-        lv_obj_set_style_border_width(_menuButton, 2, 0);
-        lv_obj_set_style_border_color(_menuButton, kCream, 0);
-        lv_obj_add_flag(_menuButton, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_clear_flag(_menuButton, LV_OBJ_FLAG_EVENT_BUBBLE);
-        lv_obj_add_event_cb(_menuButton, onMenuButton, LV_EVENT_CLICKED, this);
-        // The menu screen can be rebuilt; build the button again then.
-        lv_obj_add_event_cb(_menuButton, onMenuButtonDeleted, LV_EVENT_DELETE, this);
-        lv_obj_t *text = label(_menuButton, &drinks_font_text_14, kCream);
-        lv_label_set_text(text, "Shot history");
-        lv_obj_center(text);
-    }
-    if (_visible && current != SCREEN_ID_MENU_SCREEN_NEW)
+    if (_visible && current != SCREEN_ID_BREW_SCREEN)
         close();
 }
 
@@ -203,12 +183,6 @@ void DrinksHistory::showShot(size_t index) {
     std::snprintf(title, sizeof(title), "%s \xC2\xB7 %lu s \xC2\xB7 %.1f g", shot.profile.c_str(),
                   static_cast<unsigned long>(shot.durationMs / 1000), shot.weight);
     _graph->show(title, trace);
-}
-
-void DrinksHistory::onMenuButton(lv_event_t *e) { static_cast<DrinksHistory *>(lv_event_get_user_data(e))->open(); }
-
-void DrinksHistory::onMenuButtonDeleted(lv_event_t *e) {
-    static_cast<DrinksHistory *>(lv_event_get_user_data(e))->_menuButton = nullptr;
 }
 
 void DrinksHistory::onBack(lv_event_t *e) { static_cast<DrinksHistory *>(lv_event_get_user_data(e))->close(); }
