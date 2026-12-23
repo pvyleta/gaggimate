@@ -5,6 +5,10 @@
 # got no review, the same comment from the owner's account did), so the comment is posted with the owner's fine-grained token
 # CODERABBIT_TRIGGER_TOKEN (this repository only, Pull requests: read and write). Dependabot's pull requests and those
 # from another repository get no secrets, so they are skipped: someone asks by hand.
+#
+# The job `coderabbit`, required by the ruleset (ADR 52), then holds the merge while CodeRabbit's review of the pushed
+# commit is running, so that its findings arrive as threads before the gate can pass. It passes at once when CodeRabbit
+# does not start (review limit, no trigger), and after 40 minutes at most.
 name: CodeRabbit trigger
 
 on:
@@ -13,6 +17,10 @@ on:
     types: [opened, reopened, synchronize, ready_for_review]
 
 permissions: {}
+
+concurrency:
+  group: coderabbit-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 jobs:
   ask:
@@ -30,3 +38,34 @@ jobs:
             exit 1
           fi
           gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -f body='@coderabbitai review' --silent
+
+  coderabbit:
+    needs: ask
+    # Runs when ask failed too (no token): CodeRabbit then does not start, and this passes after the grace period.
+    if: ${{ always() && needs.ask.result != 'skipped' && needs.ask.result != 'cancelled' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      # The base branch's script, not the pull request's: this is a required check, and a pull request must not pass it
+      # by editing the script. Only the pull request that adds the script finds none there and uses its own.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          sparse-checkout: fork/scripts/ci/coderabbit_wait.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - if: ${{ hashFiles('fork/scripts/ci/coderabbit_wait.py') == '' }}
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: fork/scripts/ci/coderabbit_wait.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 fork/scripts/ci/coderabbit_wait.py
