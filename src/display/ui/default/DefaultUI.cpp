@@ -1,4 +1,5 @@
 #if defined(GM_WIDE_UI) && defined(GM_DRINKS)
+#include <drinks/DrinksCover.h>
 #include <drinks/DrinksHistory.h>
 #include <drinks/DrinksHome.h> // fork/ui-wide
 #include <drinks/DrinksShot.h>
@@ -454,6 +455,7 @@ void DefaultUI::loop() {
         drinksShot->loop();
     if (drinksHistory != nullptr)
         drinksHistory->loop(currentScreen);
+    drinks_cover::update((drinksHome != nullptr && drinksHome->visible()) || (drinksShot != nullptr && drinksShot->visible()));
 #endif
     // EEZ owns visibility. Pulse only the selected Automagic icon while not ready.
     // Restore every other icon so a state change cannot leave it dimmed.

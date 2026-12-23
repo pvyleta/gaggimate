@@ -26,11 +26,12 @@ constexpr uint32_t kLearnGraceMs = 500;   // five of the logic task's passes
 constexpr int kNameY = 162 - kTop;
 constexpr int kSubY = 180 - kTop;
 constexpr int kNumberY = 92 - kTop;
-constexpr int kFoamAmp = 3;      // px either side of the coffee's level
-constexpr int kCremaPx = 7;      // the crema's depth under the wave
-constexpr int kBandAbovePx = 6;  // what a frame of the wave redraws above the level
-constexpr int kBandBelowPx = 15; // and below it: the crema follows the wave down
-constexpr uint32_t kFoamMs = 20; // the wave's frame time
+constexpr int kFoamAmp = 3;              // px either side of the coffee's level
+constexpr int kTenthsX = kWidth / 2 + 6; // the tenths' left edge while a shot shows them
+constexpr int kCremaPx = 7;              // the crema's depth under the wave
+constexpr int kBandAbovePx = 6;          // what a frame of the wave redraws above the level
+constexpr int kBandBelowPx = 15;         // and below it: the crema follows the wave down
+constexpr uint32_t kFoamMs = 20;         // the wave's frame time
 
 const lv_color_t kCream = cream();
 constexpr uint32_t kCoffeeTopRgb = 0x6B4423;
@@ -447,11 +448,13 @@ void DrinksShot::open(const drinks::Drink &drink) {
 }
 
 void DrinksShot::placeNumber() {
-    // The weight, its tenths and the unit, centred together; the tenths' box is as wide as any digit.
+    // With tenths, the decimal point stays put and the whole grams grow to the left: a new gram redraws only its
+    // own label, not the number and the unit around it. That centres a weight of two digits, the most common one.
+    // Without, the number and its unit are centred together.
     const int numberW = lv_obj_get_width(_number);
     const int tenthsW = lv_label_get_text(_tenths)[0] != '\0' ? lv_obj_get_width(_tenths) : 0;
     const int unitW = lv_obj_get_width(_unit);
-    const int left = kWidth / 2 - (numberW + tenthsW + 6 + unitW) / 2;
+    const int left = tenthsW > 0 ? kTenthsX + 3 - numberW : kWidth / 2 - (numberW + 6 + unitW) / 2;
     centreAt(_number, left + numberW / 2, kNumberY);
     lv_obj_align_to(_tenths, _number, LV_ALIGN_OUT_RIGHT_TOP, -3, 0);
     lv_obj_align_to(_unit, tenthsW > 0 ? _tenths : _number, LV_ALIGN_OUT_RIGHT_BOTTOM, 6, -16);
