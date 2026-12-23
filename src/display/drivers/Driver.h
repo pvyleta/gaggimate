@@ -12,6 +12,9 @@ struct UartConf {
 // How a new screen replaces the old one. The slides name the way the picture moves.
 enum class FrameChange : uint8_t { Fade, SlideLeft, SlideRight, SlideUp };
 
+// Where a drag that brings in a new screen ended: on the new one, or let go too early and back on the old one.
+enum class DragResult : uint8_t { Pending, Settled, Back };
+
 class Driver {
   public:
     virtual ~Driver() = default;
@@ -25,7 +28,10 @@ class Driver {
     virtual bool supportsUART() { return false; }
     virtual UartConf getUARTConf() { return {}; }
     // Called before LVGL draws the changed screen: a driver that can animates from what the panel shows to the next frame.
-    virtual void animateNextFrame(FrameChange change) {}
+    // With followFinger the new picture moves with the finger until it lifts, and dragResult() says how that ended.
+    virtual void animateNextFrame(FrameChange change, bool followFinger) {}
+    virtual bool canFollowFinger() const { return false; }
+    virtual DragResult dragResult() const { return DragResult::Settled; }
 };
 
 #endif // DRIVER_H

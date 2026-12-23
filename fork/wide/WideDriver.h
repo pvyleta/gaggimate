@@ -15,7 +15,9 @@ class WideDriver : public Driver, public Display {
     void setBrightness(int brightness) override; // 0 to 16, as the settings have it
     bool supportsSDCard() override { return false; }
     bool installSDCard() override { return false; }
-    void animateNextFrame(FrameChange change) override;
+    void animateNextFrame(FrameChange change, bool followFinger) override;
+    bool canFollowFinger() const override { return true; }
+    DragResult dragResult() const override { return drag; }
 
     uint16_t width() override { return 536; }
     uint16_t height() override { return 240; }
@@ -28,7 +30,8 @@ class WideDriver : public Driver, public Display {
   private:
     WideDriver() = default;
     uint8_t readTouch(int16_t *x, int16_t *y);
-    void playChange(const uint16_t *next);
+    void playChange(uint16_t *next);
+    float followFinger(const uint16_t *next);
     void pushMixed(const uint16_t *next, float progress);
 
     Arduino_DataBus *bus = nullptr;
@@ -38,4 +41,9 @@ class WideDriver : public Driver, public Display {
     uint16_t *previousFrame = nullptr; // what the panel shows, kept while LVGL draws the next frame over it
     FrameChange change = FrameChange::Fade;
     bool changePending = false;
+    bool following = false;
+    DragResult drag = DragResult::Settled;
+    int16_t touchStartX = 0;
+    int16_t touchStartY = 0;
+    bool touching = false;
 };

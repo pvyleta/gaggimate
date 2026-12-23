@@ -75,7 +75,9 @@ class DefaultUI {
     bool isBrewConfirmVisible() const { return brewConfirmVisible; }
 
     void markDirty() { rerender = true; }
-    void slideToNextScreen(FrameChange change) { frameChange = change; }
+    // A swipe up opens the menu, which also ends a shot; sideways it goes through the profiles. Where the panel can follow
+    // the finger, that happens once the finger has let go of the new screen.
+    void onSwipe(FrameChange change);
     void markProfileDirty() { profileDirty = true; }
     void markProfileClean() { profileDirty = false; }
 
@@ -191,6 +193,16 @@ class DefaultUI {
 
     Driver *panelDriver = nullptr;
     FrameChange frameChange = FrameChange::Fade; // for the next change of screen or profile
+
+    void openMenu();
+    void finishDrag(DragResult result);
+    enum class Drag { None, Starting, Running };
+    Drag drag = Drag::None;
+    FrameChange dragChange = FrameChange::Fade;
+    ScreensEnum dragFromScreen = ScreensEnum::SCREEN_ID_STANDBY_SCREEN;
+    BrewScreenState dragFromBrewState = BrewScreenState::Brew;
+    bool dragFromDetails = false;
+    bool skipAnimation = false;
     Controller *controller;
     PluginManager *pluginManager;
     ProfileManager *profileManager;

@@ -397,9 +397,16 @@ void DefaultUI::loop() {
         currentScreen = static_cast<ScreensEnum>(eez_flow_get_current_screen());
         updateProfilePreview();
         const bool profileChanged = frameChange == FrameChange::SlideLeft || frameChange == FrameChange::SlideRight;
-        if (panelDriver != nullptr && (currentScreen != previousScreen || profileChanged))
-            panelDriver->animateNextFrame(frameChange);
+        const bool changed = currentScreen != previousScreen || profileChanged;
+        if (panelDriver != nullptr && changed && !skipAnimation)
+            panelDriver->animateNextFrame(frameChange, drag == Drag::Starting);
+        skipAnimation = false;
         frameChange = FrameChange::Fade;
+        if (drag == Drag::Starting) {
+            drag = Drag::Running;
+            if (!changed)
+                finishDrag(DragResult::Settled);
+        }
         effect_mgr.evaluate_all();
 
         if (currentScreen == SCREEN_ID_STANDBY_SCREEN) {
@@ -431,6 +438,11 @@ void DefaultUI::loop() {
         }
     }
     lv_task_handler();
+    if (drag == Drag::Running) {
+        const DragResult result = panelDriver->dragResult();
+        if (result != DragResult::Pending)
+            finishDrag(result);
+    }
 }
 
 void DefaultUI::loopProfiles() {
@@ -556,6 +568,61 @@ void DefaultUI::onPreviousProfile() {
         profileDetailsVisible = false;
     }
     rerender = true;
+}
+
+void DefaultUI::openMenu() {
+    controller->deactivate();
+    controller->setMode(MODE_BREW);
+    changeScreen(SCREEN_ID_MENU_SCREEN_NEW);
+}
+
+void DefaultUI::onSwipe(FrameChange change) {
+    const bool follow = panelDriver != nullptr && panelDriver->canFollowFinger() && drag == Drag::None;
+    dragFromScreen = currentScreen;
+    dragFromBrewState = brewScreenState;
+    dragFromDetails = profileDetailsVisible;
+    if (change == FrameChange::SlideUp) {
+        if (!follow || currentScreen == SCREEN_ID_MENU_SCREEN_NEW) {
+            openMenu();
+            return;
+        }
+        changeScreen(SCREEN_ID_MENU_SCREEN_NEW); // only shown so far: letting go early must not end a shot
+        frameChange = change;
+    } else {
+        const int before = currentProfileIdx;
+        if (change == FrameChange::SlideLeft)
+            onNextProfile();
+        else
+            onPreviousProfile();
+        if (!follow || currentProfileIdx == before)
+            return;
+    }
+    dragChange = change;
+    drag = Drag::Starting;
+}
+
+void DefaultUI::finishDrag(DragResult result) {
+    drag = Drag::None;
+    if (result == DragResult::Settled) {
+        if (dragChange == FrameChange::SlideUp)
+            openMenu();
+        return;
+    }
+    if (dragChange == FrameChange::SlideUp) {
+        // Something else, such as the end of a shot, may have chosen another screen meanwhile; that one stays.
+        if (targetScreen == SCREEN_ID_MENU_SCREEN_NEW) {
+            changeScreen(dragFromScreen);
+            brewScreenState = dragFromBrewState;
+        }
+    } else {
+        std::lock_guard<std::mutex> guard(profilesMutex);
+        const int previous = currentProfileIdx + (dragChange == FrameChange::SlideLeft ? -1 : 1);
+        if (previous >= 0 && previous < static_cast<int>(favoritedProfileIds.size()))
+            currentProfileIdx = previous;
+        profileDetailsVisible = dragFromDetails;
+        rerender = true;
+    }
+    skipAnimation = true; // the panel already shows the old screen again
 }
 
 void DefaultUI::onProfileDetailToggle() {
