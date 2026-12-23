@@ -32,6 +32,8 @@ constexpr uint32_t FADE_MS = 180;
 constexpr int DRAG_STARTS_PX = 15; // LVGL waits for 50, which feels late when the screen follows the finger
 constexpr uint32_t TOUCH_READ_MS = 10;
 constexpr uint32_t LANDED_MS = 150;
+constexpr int STALE_PX = 4;          // a new touch this near the end of the last one may be the chip's old point
+constexpr uint32_t STALE_MS = 25;    // for this long
 constexpr uint32_t RELEASED_MS = 20; // and the chip can miss a few reads in a row
 constexpr int RELEASED_READS = 2;
 constexpr float FLICK_PX_PER_MS = 0.3f; // let go at this speed, a drag goes on where it was heading
@@ -536,17 +538,46 @@ void WideDriver::pushArea(const uint16_t *old, const uint16_t *next, const Frame
     panel->endWrite();
 }
 
+// The chip may report a new touch where the last one ended, before it has measured where the finger is. LVGL gives a
+// tap to what lies under its first point, so such a point waits until the finger shows elsewhere or stays there.
+bool WideDriver::holdStale(uint8_t touched, int16_t *x, int16_t *y) {
+    if (touching || (!touched && heldAt == 0))
+        return false;
+    const uint32_t now = millis();
+    const bool near = touched && std::abs(*x - touchX) <= STALE_PX && std::abs(*y - touchY) <= STALE_PX;
+    if (near && (heldAt == 0 || now - heldAt < STALE_MS)) {
+        if (heldAt == 0)
+            heldAt = std::max<uint32_t>(now, 1);
+        return true;
+    }
+#ifdef GM_WIDE_TOUCH_LOG
+    if (heldAt != 0)
+        ESP_LOGI(TAG, "touch held %u ms at (%d,%d), then %s (%d,%d)", (unsigned)(now - heldAt), touchX, touchY,
+                 touched ? "at" : "gone", touched ? *x : 0, touched ? *y : 0);
+#endif
+    heldAt = 0;
+    return false;
+}
+
 uint8_t WideDriver::getPoint(int16_t *x, int16_t *y, uint8_t) {
     if (watching) { // the chip is the watcher's
         *x = touchX;
         *y = touchY;
         return !lifted();
     }
-    const uint8_t touched = readTouch(x, y);
+    uint8_t touched = readTouch(x, y);
     if (!touched && touching && millis() - touchedAt < RELEASED_MS) { // a missed read must not end a drag or double a tap
         *x = touchX;
         *y = touchY;
         return 1;
+    }
+    const bool held = heldAt != 0;
+    if (holdStale(touched, x, y))
+        return 0;
+    if (held && !touched) { // a tap over before it was passed on
+        *x = touchX;
+        *y = touchY;
+        touched = 1;
     }
     if (touched && !touching) {
         touchStartX = *x;

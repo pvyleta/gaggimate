@@ -54,6 +54,7 @@ class WideDriver : public Driver, public Display {
     void beginDrag();
     bool readDrag();
     bool lifted() const;
+    bool holdStale(uint8_t touched, int16_t *x, int16_t *y);
     template <typename Show> void followUntilLifted(Show show);
     void startWatching();
     void stopWatching();
@@ -85,6 +86,7 @@ class WideDriver : public Driver, public Display {
     int16_t touchY = 0;
     uint32_t touchedAt = 0;
     bool touching = false;
+    uint32_t heldAt = 0; // when a touch landed that is not passed on yet, else 0
 
     float dragSpeed = 0.0f;     // px/ms, in the direction of the change
     bool dragRead = false;      // the finger was still down after the drag began
