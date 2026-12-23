@@ -89,9 +89,14 @@ void DrinksHome::init() {
     lv_obj_clear_flag(_strip, LV_OBJ_FLAG_SCROLL_CHAIN_HOR | LV_OBJ_FLAG_SCROLL_CHAIN_VER);
     lv_obj_set_scroll_dir(_strip, LV_DIR_HOR);
     lv_obj_set_scrollbar_mode(_strip, LV_SCROLLBAR_MODE_OFF);
+    lv_obj_add_event_cb(_strip, onStripScroll, LV_EVENT_SCROLL_BEGIN, this);
     lv_obj_add_event_cb(_strip, onStripScroll, LV_EVENT_SCROLL, this);
     // LVGL's own snap can leave a fast throw past the row's end, so the row settles on a column here.
     lv_obj_add_event_cb(_strip, onStripScroll, LV_EVENT_SCROLL_END, this);
+    _row = plain(_strip);
+    lv_obj_add_flag(_row, LV_OBJ_FLAG_GESTURE_BUBBLE | LV_OBJ_FLAG_EVENT_BUBBLE);
+    _shot = lv_img_create(_strip);
+    lv_obj_add_flag(_shot, LV_OBJ_FLAG_HIDDEN | LV_OBJ_FLAG_GESTURE_BUBBLE | LV_OBJ_FLAG_EVENT_BUBBLE);
     // Where the swipes go: down for the sheet (steam, water, flush, standby), up for the menu.
     const lv_color_t hint = lv_color_hex(0x8A8F99);
     lv_obj_t *down = label(_drinksView, &lv_font_montserrat_14, hint);
@@ -283,6 +288,9 @@ void DrinksHome::update(uint32_t now) {
             applyInk(); // in place: a rebuild would drop a touch on the row
     }
     rebuildDrinks();
+    // Ahead of the next swipe, so that it starts at once; not under a finger, which it would keep waiting.
+    if (_shotStale && lv_disp_get_inactive_time(nullptr) > 300)
+        takeShot();
 }
 
 void DrinksHome::rebuildDrinks() {
@@ -313,14 +321,17 @@ void DrinksHome::rebuildDrinks() {
     }
     _rowBuilt = true;
 
-    lv_obj_clean(_strip);
+    showShot(false);
+    lv_obj_clean(_row);
+    lv_obj_set_size(_row, std::max<lv_coord_t>(static_cast<lv_coord_t>(_drinks.size()) * kColumnW, kWidth), kStripH);
+    _shotStale = true;
     _cells.clear();
     for (size_t i = 0; i < _drinks.size(); i++) {
         const drinks::Drink &d = _drinks[i];
         const Look &look = _looks[i];
         void *index = reinterpret_cast<void *>(static_cast<intptr_t>(i));
         // A column of its own, so that the row snaps to columns.
-        lv_obj_t *cell = plain(_strip);
+        lv_obj_t *cell = plain(_row);
         lv_obj_set_size(cell, kColumnW, kStripH);
         lv_obj_set_pos(cell, static_cast<lv_coord_t>(i) * kColumnW, 0);
         const int x = kColumnW / 2;
@@ -399,6 +410,7 @@ void DrinksHome::applySelection() {
         if (c.selected == (selected ? 1 : 0))
             continue; // a style set redraws, even to the same value
         c.selected = selected ? 1 : 0;
+        _shotStale = true;
         lv_obj_set_style_bg_opa(c.button, selected ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
         lv_obj_set_style_img_recolor(c.icon, selected ? lv_color_black() : _ink, 0);
         if (selected)
@@ -409,6 +421,7 @@ void DrinksHome::applySelection() {
 }
 
 void DrinksHome::applyInk() {
+    _shotStale = true;
     for (Cell &c : _cells) {
         lv_obj_set_style_border_color(c.button, _ink, 0);
         lv_obj_set_style_bg_color(c.button, _ink, 0);
@@ -517,11 +530,49 @@ void DrinksHome::settleStrip(lv_anim_enable_t anim) {
         lv_obj_scroll_to_x(_strip, column, anim);
 }
 
+bool DrinksHome::takeShot() {
+#if LV_USE_SNAPSHOT
+    if (!_shotStale)
+        return true;
+    const uint32_t bytes = lv_snapshot_buf_size_needed(_row, LV_IMG_CF_TRUE_COLOR);
+    if (bytes > _shotBytes) {
+        lv_mem_free(_shotBuf);
+        _shotBuf = lv_mem_alloc(bytes); // in PSRAM on the device
+        _shotBytes = _shotBuf != nullptr ? bytes : 0;
+    }
+    if (_shotBuf == nullptr || lv_snapshot_take_to_buf(_row, LV_IMG_CF_TRUE_COLOR, &_shotDsc, _shotBuf, _shotBytes) != LV_RES_OK)
+        return false;
+    lv_img_cache_invalidate_src(&_shotDsc);
+    lv_img_set_src(_shot, &_shotDsc);
+    _shotStale = false;
+    return true;
+#else
+    return false;
+#endif
+}
+
+void DrinksHome::showShot(bool on) {
+    if (on == !lv_obj_has_flag(_shot, LV_OBJ_FLAG_HIDDEN))
+        return;
+    if (on && !takeShot())
+        return;
+    // The picture first, so that the row keeps its width for the scroll.
+    setHidden(on ? _shot : _row, false);
+    setHidden(on ? _row : _shot, true);
+}
+
 void DrinksHome::onStripScroll(lv_event_t *e) {
     auto *self = static_cast<DrinksHome *>(lv_event_get_user_data(e));
     self->touch();
-    if (lv_event_get_code(e) == LV_EVENT_SCROLL_END)
+    const lv_event_code_t code = lv_event_get_code(e);
+    if (code == LV_EVENT_SCROLL_BEGIN) {
+        self->showShot(true);
+    } else if (code == LV_EVENT_SCROLL_END) {
         self->settleStrip(LV_ANIM_ON);
+        const int x = lv_obj_get_scroll_x(self->_strip);
+        if (x % kColumnW == 0) // settled: the buttons again
+            self->showShot(false);
+    }
     self->updateDots();
 }
 

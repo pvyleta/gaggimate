@@ -86,6 +86,13 @@ class DrinksHome {
     std::string _selectedId;
     std::vector<Cell> _cells;
     std::vector<Look> _looks;
+    // While the row moves, a picture of it moves instead: one image is far quicker to draw than its buttons and labels.
+    lv_obj_t *_row = nullptr;  // the columns, as wide as all of them
+    lv_obj_t *_shot = nullptr; // the picture of _row, shown in its place while the row moves
+    lv_img_dsc_t _shotDsc{};
+    void *_shotBuf = nullptr;
+    uint32_t _shotBytes = 0;
+    bool _shotStale = true; // _row has changed since the picture was taken
     bool _rowBuilt = false; // the row's objects match _drinks; false: build them again
     lv_color_t _ink{};      // the drinks' colour
     int _inkStep = -2;      // _ink's step of the warm-up colour, -1 once warm
@@ -107,6 +114,8 @@ class DrinksHome {
     void applyInk(); // recolours the built row in place
     void updateDots();
     void settleStrip(lv_anim_enable_t anim);
+    bool takeShot();        // draws _row into the picture, if it changed; false if it could not
+    void showShot(bool on); // the picture in place of the row, or the row again
     void setTint(lv_color_t top, lv_color_t bottom);
     void showSheet(Sheet sheet);
     void touch();
