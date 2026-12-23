@@ -65,10 +65,13 @@ test('adds a drink and deletes another', async ({ page, machine }) => {
 
 test('changes the default drink by dragging', async ({ page, machine }) => {
   await page.goto('/drinks');
-  await list(page)
-    .nth(1)
-    .locator('.drag-handle')
-    .dragTo(list(page).nth(0), { targetPosition: { x: 20, y: 4 } });
+  await list(page).nth(1).locator('.drag-handle').hover();
+  const { x, y } = await list(page).nth(0).boundingBox();
+  await page.mouse.down();
+  await page.mouse.move(x + 20, y + 4, { steps: 10 });
+  // Let go only once the row has moved, as a person does: on an iPhone, Sortable looks where the finger is every 50 ms.
+  await expect(list(page).nth(0)).toContainText('Cappuccino');
+  await page.mouse.up();
   await expect(list(page).nth(0)).toContainText('Cappuccino');
   await expect(list(page).nth(0)).toContainText('Default');
   await save(page).click();
