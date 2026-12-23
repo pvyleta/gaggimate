@@ -120,8 +120,7 @@ void DrinksHome::buildSheet() {
         lv_obj_set_user_data(b, reinterpret_cast<void *>(static_cast<intptr_t>(i)));
         // Flush takes both: a hold-to-flush starts on press, a timed one on the click (onSheetButton picks).
         lv_obj_add_event_cb(b, onSheetButton, LV_EVENT_CLICKED, this);
-        if (i == 1)
-            lv_obj_add_event_cb(b, onSheetButton, LV_EVENT_PRESSED, this);
+        lv_obj_add_event_cb(b, onSheetButton, LV_EVENT_PRESSED, this);
         lv_obj_t *s = label(b, &lv_font_montserrat_24, kCream);
         lv_label_set_text(s, actions[i].symbol);
         lv_obj_center(s);
@@ -237,8 +236,8 @@ void DrinksHome::rebuildDrinks() {
         _page = pages - 1;
     std::string key = std::to_string(_page) + "|" + selectedId;
     for (const auto &d : list)
-        key += "|" + d.id + "," + d.name + "," + drinks::iconName(d.icon) + "," + std::to_string(std::lround(d.weightG * 10.0f)) +
-               "," + d.profileId + "," + drinks::afterName(d.after);
+        key += "|" + d.id + "," + d.name + "," + drinks::iconName(d.icon) + "," + std::to_string(d.weightG) + "," + d.profileId +
+               "," + drinks::afterName(d.after);
     if (key == _shownKey && !_profilesChanged.exchange(false))
         return;
     _shownKey = key;
@@ -397,26 +396,36 @@ void DrinksHome::onDrinkEvent(lv_event_t *e) {
         lv_indev_get_point(indev, &self->_pressPoint);
         return;
     }
-    if (code != LV_EVENT_CLICKED)
+    if (code != LV_EVENT_CLICKED || self->takeSwipe())
         return;
-    // A swipe that starts on a drink can end in a click on it: it is the swipe, never a start.
-    lv_point_t at = self->_pressPoint;
-    if (indev != nullptr)
-        lv_indev_get_point(indev, &at);
-    const int dx = at.x - self->_pressPoint.x;
-    const int dy = at.y - self->_pressPoint.y;
-    if (std::abs(dx) > kSwipeMinPx || std::abs(dy) > kSwipeMinPx) {
-        self->onGesture(std::abs(dx) > std::abs(dy) ? (dx < 0 ? LV_DIR_LEFT : LV_DIR_RIGHT)
-                                                    : (dy < 0 ? LV_DIR_TOP : LV_DIR_BOTTOM));
-        return;
-    }
     auto *target = lv_event_get_current_target(e);
     self->onDrinkTapped(static_cast<size_t>(reinterpret_cast<intptr_t>(lv_obj_get_user_data(target))));
+}
+
+bool DrinksHome::takeSwipe() {
+    // A slow swipe sends no gesture and can end in a click on the button it started on: it is the swipe, never a tap.
+    lv_indev_t *indev = lv_indev_get_act();
+    lv_point_t at = _pressPoint;
+    if (indev != nullptr)
+        lv_indev_get_point(indev, &at);
+    const int dx = at.x - _pressPoint.x;
+    const int dy = at.y - _pressPoint.y;
+    if (std::abs(dx) <= kSwipeMinPx && std::abs(dy) <= kSwipeMinPx)
+        return false;
+    onGesture(std::abs(dx) > std::abs(dy) ? (dx < 0 ? LV_DIR_LEFT : LV_DIR_RIGHT) : (dy < 0 ? LV_DIR_TOP : LV_DIR_BOTTOM));
+    return true;
 }
 
 void DrinksHome::onSheetButton(lv_event_t *e) {
     auto *self = static_cast<DrinksHome *>(lv_event_get_user_data(e));
     const int action = static_cast<int>(reinterpret_cast<intptr_t>(lv_obj_get_user_data(lv_event_get_current_target(e))));
+    const lv_event_code_t code = lv_event_get_code(e);
+    if (code == LV_EVENT_PRESSED && lv_indev_get_act() != nullptr)
+        lv_indev_get_point(lv_indev_get_act(), &self->_pressPoint);
+    if (code == LV_EVENT_CLICKED && self->takeSwipe())
+        return;
+    if (action != 1 && code != LV_EVENT_CLICKED)
+        return;
     if (action == 1) {
         // Held: the pump runs while the finger is down, so it starts on press. Timed: on the click, so that a swipe
         // that starts on Flush (to close the sheet) starts nothing.
