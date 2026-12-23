@@ -105,3 +105,28 @@ test('keeps the edits when the machine refuses the save', async ({ page, machine
   await expect(page).toHaveURL('/profiles/classic');
   await expect(title(page)).toHaveValue('Refused');
 });
+
+for (const id of ['classic', 'new']) {
+  test(`keeps unsaved edits of /profiles/${id} when the connection drops`, async ({
+    page,
+    machine,
+  }) => {
+    await page.goto(`/profiles/${id}`);
+    if (id === 'new')
+      await page.getByRole('button', { name: 'Select simple profile type' }).click();
+    await title(page).fill('Unsaved');
+    // A save without a connection fails, and can be repeated.
+    await machine.drop();
+    await save(page).click();
+    await expect(save(page)).toBeEnabled();
+    expect(machine.sent('req:profiles:save')).toEqual([]);
+
+    const before = machine.sent('req:profiles:list').length;
+    // The page asks for the profiles again once it is back.
+    await expect.poll(() => machine.sent('req:profiles:list').length).toBeGreaterThan(before);
+    await expect(title(page)).toHaveValue('Unsaved');
+    await save(page).click();
+    await expect(page).toHaveURL('/profiles');
+    expect(machine.sent('req:profiles:save').map(r => r.profile.label)).toEqual(['Unsaved']);
+  });
+}
