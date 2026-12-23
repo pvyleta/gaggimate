@@ -47,6 +47,7 @@ from Git Bash, except `fork/scripts/sim.sh`, which works from both.
 | clang-format, git-clang-format | 20.1.8 | 2026-12-08 | pip, then copied to `~/bin` | 2.4 |
 | WSL2 with Ubuntu | Ubuntu 26.04 (read 2026-12-08) | 2026-12-08 | `wsl --install` | The simulators (3). |
 | EEZ Studio | 0.29.0 | not installed yet | its installer from eez-open/studio's GitHub releases | Generates the wide display's UI code: `bash fork/scripts/dev/build_wide_ui.sh` (set `EEZ_STUDIO` if it is not found). 0.29.0 regenerates upstream's committed UI code unchanged after clang-format (checked 2026-12-15, #371), so stay on it. On Linux the AppImage, extracted (`--appimage-extract`), runs headless under `xvfb-run`. |
+| lv_font_conv | 1.5.3 | run with `npx`, not installed | npm | Makes the drinks screens' fonts (`python fork/ui-wide/drinks/tools/gen_assets.py`, #384, 2026-12-18), which also needs Playwright and Pillow for the icons. Only after changing a font or an icon; the output is committed. |
 | Claude Code CLI | comes with Claude Code | not recorded | at `%USERPROFILE%\.local\bin\claude.exe`, not on PATH | `claude setup-token` (4.5) and the optional local review (4.3). |
 
 Not needed: Visual Studio or MSVC, `jq` in Git Bash (use `gh ... --jq`), `pipx`, `uv`, Chocolatey, Scoop. winget should

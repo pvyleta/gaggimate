@@ -184,6 +184,10 @@ msgstr "マシンで抽出が開始されました。"
 msgid "A cleaning warning is shown once either interval is reached; set an interval to 0 to turn it off. Running the cleaning profile to the end marks it complete."
 msgstr "いずれかの間隔に達するとクリーニングの警告が表示されます。間隔を 0 にするとオフになります。クリーニングプロファイルを最後まで実行すると完了として記録されます。"
 
+#: src/pages/Drinks/index.jsx
+msgid "a drink"
+msgstr ""
+
 #: src/pages/SetupWizard/index.jsx
 msgid "A few brew profiles come pre-installed for use after configuring your machine:"
 msgstr "マシンの設定後に使用できる抽出プロファイルがいくつかプリインストールされています:"
@@ -250,6 +254,10 @@ msgstr "{label} をお気に入りに追加"
 msgid "Add {name}"
 msgstr "{name} を追加"
 
+#: src/pages/Drinks/index.jsx
+msgid "Add a drink to start."
+msgstr ""
+
 #: src/app/MachineSetup.jsx
 msgid "Add machine by address"
 msgstr "アドレスでマシンを追加"
@@ -311,6 +319,10 @@ msgstr "ハードウェアの詳細設定"
 #: src/pages/SetupWizard/index.jsx
 msgid "After the restart, reconnect to your Wi-Fi network and open Settings → Machine to configure your machine before use."
 msgstr "再起動後、Wi-Fi ネットワークに再接続し、使用前に 設定 → マシン でマシンを設定してください。"
+
+#: src/pages/Drinks/index.jsx
+msgid "After the shot"
+msgstr ""
 
 #: src/pages/SetupWizard/MachineStep.jsx
 msgid "Alba add-on"
@@ -433,6 +445,10 @@ msgstr "ポンプアシストを停止する圧力（bar）。スチームが出
 msgid "Authentication failed - please check your username and password"
 msgstr "認証に失敗しました。ユーザー名とパスワードを確認してください"
 
+#: src/pages/Drinks/index.jsx
+msgid "Auto"
+msgstr ""
+
 #: src/pages/Statistics/components/toolbar/constants.js
 msgctxt "date basis"
 msgid "Auto"
@@ -445,6 +461,10 @@ msgstr "自動（接続時は Bluetooth）"
 #: src/pages/Settings/tabs/GeneralTab.jsx
 msgid "Auto Adjust"
 msgstr "自動調整"
+
+#: src/pages/Drinks/index.jsx
+msgid "Auto picks by weight and steam."
+msgstr ""
 
 #: src/pages/Statistics/components/toolbar/helpers.js
 msgid "Auto Range"
@@ -605,6 +625,10 @@ msgstr "戻る"
 #: src/pages/ShotAnalyzer/shotAnalyzer/ActiveAnalysisView.jsx
 msgid "Back to analyzer"
 msgstr "アナライザーに戻る"
+
+#: src/pages/Drinks/index.jsx
+msgid "Back to brew temperature after (min)"
+msgstr ""
 
 #: src/pages/Settings/tabs/CleaningSection.jsx
 msgid "Backflush"
@@ -1407,6 +1431,10 @@ msgstr "曜日の選択"
 msgid "Deep Dive Shot Analyzer"
 msgstr "Deep Dive ショットアナライザー"
 
+#: src/pages/Drinks/index.jsx
+msgid "Default"
+msgstr ""
+
 #: src/pages/Home/cards/ProfileCard.jsx
 msgctxt "profile"
 msgid "Default"
@@ -1457,6 +1485,10 @@ msgstr "すべてのショットを削除"
 #: src/pages/ShotHistory/index.jsx
 msgid "Delete all shots?"
 msgstr "すべてのショットを削除しますか?"
+
+#: src/pages/Drinks/index.jsx
+msgid "Delete drink"
+msgstr ""
 
 #: src/pages/ShotAnalyzer/components/library/LibraryPanel.jsx
 msgid "Delete failed: {message}"
@@ -1667,9 +1699,22 @@ msgstr "ステータスバーにファイルをドラッグ＆ドロップする
 msgid "Drag disabled on search result"
 msgstr "検索結果ではドラッグできません"
 
+#: src/pages/Drinks/index.jsx
+msgid "Drag to order. The first drink is the default: the machine heats for it, and the brew switch starts it."
+msgstr ""
+
 #: src/pages/ProfileList/index.jsx
 msgid "Drag to reorder"
 msgstr "ドラッグして並べ替え"
+
+#: src/pages/Drinks/index.jsx
+msgid "Drink"
+msgstr ""
+
+#: src/components/Navigation.jsx
+#: src/pages/Drinks/index.jsx
+msgid "Drinks"
+msgstr ""
 
 #: src/pages/ShotAnalyzer/components/library/AnalyzerPanelSlot.jsx
 msgid "Drop shot or profile JSON here"
@@ -2134,6 +2179,10 @@ msgstr "完了時の色"
 msgid "Firmware {version} – not all features may be available."
 msgstr "ファームウェア {version} – 一部の機能は利用できない場合があります。"
 
+#: src/pages/Drinks/index.jsx
+msgid "Fix {blockingName} before saving."
+msgstr ""
+
 #: src/utils/panelDefinitions.js
 msgid "Flexible Space"
 msgstr "フレキシブルスペース"
@@ -2322,6 +2371,10 @@ msgstr "「生成」は保存済みのプロファイルから画像を作成し
 #: src/pages/ProfileEdit/ProfileImageUpload.jsx
 msgid "GIF images are not supported. Please use PNG, JPEG, WebP or BMP."
 msgstr "GIF 画像には対応していません。PNG、JPEG、WebP、BMP を使用してください。"
+
+#: src/pages/Drinks/index.jsx
+msgid "Give the drink a name."
+msgstr ""
 
 #: src/pages/Statistics/components/statisticsView/StatisticsDetailSection.jsx
 msgid "Global metric averages"
@@ -2523,6 +2576,10 @@ msgstr "HX711 サンプルレート"
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "I have read this and the machine is ready"
 msgstr "内容を確認し、マシンの準備ができました"
+
+#: src/pages/Drinks/index.jsx
+msgid "Icon"
+msgstr ""
 
 #: src/pages/Statistics/components/toolbar/subcomponents.jsx
 msgid "ID: {shotId}"
@@ -3169,6 +3226,7 @@ msgstr "満水ラインまでの距離より大きい値にしてください。
 msgid "Must match the physical RATE-jumper configuration on the HX711 board. This setting does not switch the RATE pin."
 msgstr "HX711 基板の RATE ジャンパーの物理的な設定と一致させる必要があります。この設定で RATE ピンが切り替わるわけではありません。"
 
+#: src/pages/Drinks/index.jsx
 #: src/pages/ShotAnalyzer/components/library/LibrarySection.jsx
 msgid "Name"
 msgstr "名前"
@@ -3225,6 +3283,10 @@ msgstr "NEW"
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 msgid "New coefficients"
 msgstr "新しい係数"
+
+#: src/pages/Drinks/index.jsx
+msgid "New drink"
+msgstr ""
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
 msgid "New shot did not appear in history — was it cancelled?"
@@ -3453,6 +3515,10 @@ msgstr "ショット #{shotId} のメモを読み込めませんでした。デ�
 msgid "Notes for shot #{shotId} could not be saved. Check the connection and reopen that shot before editing again."
 msgstr "ショット #{shotId} のメモを保存できませんでした。接続を確認し、編集を続ける前にこのショットを開き直してください。"
 
+#: src/pages/Drinks/index.jsx
+msgid "Nothing"
+msgstr ""
+
 #: src/app/AppSettings.jsx
 msgid "Notifications"
 msgstr "通知"
@@ -3491,6 +3557,10 @@ msgstr "起動時 (s)"
 #: src/pages/Settings/PluginCard.jsx
 msgid "On steam deactivate (s)"
 msgstr "スチーム解除時 (s)"
+
+#: src/pages/Drinks/index.jsx
+msgid "On the machine"
+msgstr ""
 
 #: src/app/MachineSetup.jsx
 msgid "On this network"
@@ -3720,6 +3790,14 @@ msgstr "フェーズ"
 #: src/pages/Settings/tabs/PhysicalButtonsSection.jsx
 msgid "Physical Buttons"
 msgstr "物理ボタン"
+
+#: src/pages/Drinks/index.jsx
+msgid "Pick a profile"
+msgstr ""
+
+#: src/pages/Drinks/index.jsx
+msgid "Pick a profile."
+msgstr ""
 
 #: src/pages/Settings/tabs/CalibrationTab.jsx
 msgid "PID Autotune"
@@ -3995,6 +4073,7 @@ msgstr "ショット履歴ファイルを処理中（{current}/{total}）"
 msgid "profile"
 msgstr "プロファイル"
 
+#: src/pages/Drinks/index.jsx
 #: src/pages/Home/cards/ProfileCard.jsx
 #: src/pages/ShotAnalyzer/components/library/LibrarySection.jsx
 #: src/pages/Statistics/components/ProfileGroupTable.jsx
@@ -4627,6 +4706,7 @@ msgid "Saturday"
 msgstr "土曜日"
 
 #: src/app/MachineSetup.jsx
+#: src/pages/Drinks/index.jsx
 #: src/pages/ProfileEdit/ExtendedProfileForm.jsx
 #: src/pages/ProfileEdit/StandardProfileForm.jsx
 #: src/pages/ShotHistory/ShotNotesCard.jsx
@@ -4716,6 +4796,10 @@ msgstr "保存済み"
 #: src/pages/Settings/tabs/BluetoothTab.jsx
 msgid "Saved scale"
 msgstr "保存済みのスケール"
+
+#: src/pages/Drinks/index.jsx
+msgid "Saved."
+msgstr ""
 
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Saving calibration profile..."
@@ -5335,6 +5419,10 @@ msgctxt "column preset"
 msgid "Standard"
 msgstr "標準"
 
+#: src/pages/Drinks/index.jsx
+msgid "Standby"
+msgstr ""
+
 #: src/app/machineStatus.js
 #: src/pages/Home/utils.js
 #: src/pages/Settings/tabs/GeneralTab.jsx
@@ -5474,6 +5562,10 @@ msgstr "統計検索 DSL"
 #: src/pages/Statistics/components/MetricsTable.jsx
 msgid "Std Dev"
 msgstr "標準偏差"
+
+#: src/pages/Drinks/index.jsx
+msgid "Steam"
+msgstr ""
 
 #: src/app/machineStatus.js
 #: src/pages/Home/utils.js
@@ -5733,6 +5825,10 @@ msgstr "目標"
 #: src/pages/Statistics/components/PhaseStatistics.jsx
 msgid "Target (Delta)"
 msgstr "目標（差分）"
+
+#: src/pages/Drinks/index.jsx
+msgid "Target (g)"
+msgstr ""
 
 #: src/pages/ShotAnalyzer/components/shotChart/tooltip/StaticTooltipContent.jsx
 msgid "Target {targetText}"
@@ -6507,6 +6603,14 @@ msgstr "アップロード中..."
 msgid "Upper bound on the identification test. Most espresso boilers resolve within 60–120 s. Extend if Autotune fails before peak slope is detected."
 msgstr "同定テストの上限時間です。ほとんどのエスプレッソボイラーは 60～120 秒以内に収まります。最大傾きが検出される前にオートチューンが失敗する場合は延長してください。"
 
+#: src/pages/Drinks/index.jsx
+msgid "Use {MIN_STEAM_TIMEOUT_MIN} to {MAX_STEAM_TIMEOUT_MIN} minutes."
+msgstr ""
+
+#: src/pages/Drinks/index.jsx
+msgid "Use {MIN_WEIGHT_G} to {MAX_WEIGHT_G} g, or leave it empty for the profile's own end."
+msgstr ""
+
 #: src/pages/Statistics/components/StatisticsSearchHelp.jsx
 msgid "Use <0>></0>, <1>>=</1>, <2><</2>, <3><=</3>, <4>=</4>"
 msgstr "<0>></0>、<1>>=</1>、<2><</2>、<3><=</3>、<4>=</4> を使用します"
@@ -6522,6 +6626,10 @@ msgstr "カスタマイズした組み込みプロファイルには別の ID �
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "Use Alba reservoir level to interlock steam refill"
 msgstr "Alba の水タンク水位でスチーム給水をインターロックする"
+
+#: src/pages/Drinks/index.jsx
+msgid "Use at most {MAX_NAME_LENGTH} characters."
+msgstr ""
 
 #: src/pages/Statistics/components/toolbar/helpers.js
 msgid "Use shot timestamp only"

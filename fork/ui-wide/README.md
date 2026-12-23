@@ -41,3 +41,21 @@ Try it in the simulator: `bash fork/scripts/sim.sh --wide run --headless`, or `-
 `POST /sim/tap?x=430&y=112` (add `&tox=&toy=` for a swipe) and `POST /sim/screenshot` (answers with a BMP).
 
 `screenshots/` holds a picture of each screen from the simulator, for review.
+
+## The drinks home
+
+With `GM_DRINKS` the home is drawn in code (`drinks/`, #381): over the brew screen, below the status bar (y 26–240), on
+LVGL's top layer. It shows when the machine idles in brew mode and hides on every other screen.
+
+| What | Where |
+|---|---|
+| Warm-up number | centre (268, ~108), its line under it at y 196 and the progress line at y 214 |
+| Drink buttons | 84 px rings at x 67, 201, 335, 469, centre y 104; name at y 162, weight and profile at y 180; page dots at y 230 |
+| Badges | steam puff at the ring's top right, play at its bottom right |
+| Gestures | sideways: pages; up: upstream's menu; down: the status sheet |
+
+Coloured parts are drawn white and multiplied by one gradient layer (`LV_BLEND_MODE_MULTIPLY`). Fonts and icons are
+generated: `python fork/ui-wide/drinks/tools/gen_assets.py` writes `drinks/assets/`; never edit those by hand. The icons'
+drawings are in `web/src/pages/Drinks/drinkIcons.json`, which the web UI's Drinks page draws too.
+When the machine counts as warm is in `fork/display/WarmUp.h`; the wide simulator holds 10 s, not 10 min
+(`GM_WARM_HOLD_MS`).
