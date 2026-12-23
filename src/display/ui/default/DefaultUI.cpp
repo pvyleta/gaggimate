@@ -384,7 +384,14 @@ void DefaultUI::loop() {
         rerender = true;
     }
 
-    if (rerender) {
+    bool renderNow = rerender;
+#if defined(GM_WIDE_UI) && defined(GM_DRINKS)
+    // The status events (a pressure change of 0.1 bar, a degree) ask for a pass about ten times a second during a shot;
+    // under a drinks screen they wait for the interval. A change of screen does not wait.
+    if (covered && diff < DRINKS_COVERED_INTERVAL && targetScreen == currentScreen)
+        renderNow = false;
+#endif
+    if (renderNow) {
         rerender = false;
         lastRender = now;
         applyTheme();
