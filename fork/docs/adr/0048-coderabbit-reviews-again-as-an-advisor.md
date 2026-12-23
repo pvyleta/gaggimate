@@ -1,6 +1,6 @@
 # 48. CodeRabbit reviews again, as an advisor outside the gate
 
-- **Status:** Superseded by [ADR 51](0051-coderabbit-and-claude-both-approve.md)
+- **Status:** Superseded by [ADR 51](0051-coderabbit-reviews-every-pull-request.md)
 - **Date:** 2026-12-15
 - **Decided by:** Owner (2026-12-15)
 
