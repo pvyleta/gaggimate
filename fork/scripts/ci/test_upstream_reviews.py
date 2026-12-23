@@ -48,7 +48,7 @@ class UpstreamReviewsTest(unittest.TestCase):
             1, "o", [], [], [comment(11, "x", "<!-- hidden -->a<picture><img src=x></picture> <b>b</b>")]
         )
         self.assertIn("text\na b\n", item["text"])
-        code = "if (len < MAX) {\n  buf->push(x);\n}\nstd::array<uint8_t, 4> a;"
+        code = "if (len < MAX) {\n  buf->push(x);\n}\nstd::array<uint8_t, 4> a;\nstd::pair<a, b> p;\nif (x<b && y>0) {}"
         (with_code,) = ur.items(
             1, "o", [], [], [comment(12, "x", f"<details><summary>Fix</summary>\n{code}\n</details>")]
         )

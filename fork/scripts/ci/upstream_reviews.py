@@ -64,7 +64,10 @@ def strip_markup(text):
     text = re.sub(r"<!--.*?-->", "", text, flags=re.S)
     text = re.sub(r"<picture>.*?</picture>", "", text, flags=re.S)
     text = re.sub(
-        r"</?(?:a|b|br|code|dd|details|div|dl|em|i|img|li|ol|p|span|strong|sub|summary|sup|ul)\b[^<>\n]*>", "", text
+        r"</?(?:a|b|br|code|dd|details|div|dl|em|i|img|li|ol|p|span|strong|sub|summary|sup|ul)"
+        r"""(?:\s+[\w-]+(?:=(?:"[^"\n]*"|'[^'\n]*'|[^\s<>]+))?)*\s*/?>""",
+        "",
+        text,
     )
     return re.sub(r"\n[ \t]*\n(?:[ \t]*\n)+", "\n\n", text).strip()
 
