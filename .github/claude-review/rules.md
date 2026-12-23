@@ -1,8 +1,9 @@
 # How to review a pull request on this fork
 
 The required Claude review of every pull request into `master` follows these rules: the job `claude-review`
-(`.github/workflows/claude-review.yml`) on GitHub and `fork/scripts/dev/local_review.sh` on the owner's PC. They replace
-CodeRabbit's `.coderabbit.yaml` (D-21). Claude's approval is the one approving review the merge gate needs.
+(`.github/workflows/claude-review.yml`) on GitHub and `fork/scripts/dev/local_review.sh` on the owner's PC. They replaced
+CodeRabbit as the gate (D-21); CodeRabbit reviews beside them without approving (ADR 51). Claude's approval is the one
+approving review the merge gate needs.
 A change to the review files changes what may merge without a human. On GitHub this file, the scripts, `AGENTS.md` and
 `CLAUDE.md` are taken from the pull request's base commit, so a change to them is judged by the reviews already merged,
 unless a workflow is edited to take them from elsewhere. A review may approve such a change (ADR 37, ADR 41).
@@ -87,8 +88,8 @@ Hold up your side of that:
 
 - Do not raise a point again that one of your own threads already holds, resolved or not, unless the new commits bring
   it back.
-- CodeRabbit's threads are context only: CodeRabbit is an advisor outside the gate
-  ([ADR 48](../../fork/docs/adr/0048-coderabbit-reviews-again-as-an-advisor.md)). A point it raised, resolved or not,
+- CodeRabbit's threads are context only: CodeRabbit is not part of the approval
+  ([ADR 51](../../fork/docs/adr/0051-coderabbit-reviews-every-pull-request.md)). A point it raised, resolved or not,
   settles nothing; if it is blocking and the code still has it, raise it yourself.
 - A resolved thread of your own is settled. A reply from the owner's account that explains why a finding does not apply settles it
   too, unless the reply is wrong on a fact that matters for safety or correctness: then list it under `still_open` and

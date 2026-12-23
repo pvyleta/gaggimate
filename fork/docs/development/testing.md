@@ -13,6 +13,7 @@ AGENTS.md (Testing); this page is the how-to behind that table, and the pitfalls
 | Logic in headers the host can compile: the controller, the J1 link, the module, the bootloader | Host tests (Unity) | `test/fork/`, and upstream's in `test/` | `native` |
 | The display firmware and its web API | The display simulator and its black-box tests | `fork/scripts/sim_tests/` | `sim` |
 | The web app | `npm run lint:check`, `node --test`, `npm run build` | `web/` | `web` |
+| The web app's pages in a browser | Playwright, against a mocked machine | `fork/web-tests/` | `web-browser` |
 | The BlackPill: the bootloader, slot A, the safety stops | The BlackPill simulator and its Robot tests | `fork/sim-stm32/tests/` | `stm32-sim`, and the nightly run |
 | Firmware that must not change | The image comparison | `fork/scripts/ci/compare_images.sh` | `stock` |
 | The fork's scripts | Python `unittest` | a `test_*.py` next to each script | `doc-refs`, for five of them |
@@ -75,6 +76,27 @@ tests of `check_doc_refs.py`, `claude_review.py`, `shard_robot.py` and `install_
 `gm_slots_logic.h`; the others run on the PC.
 
 The web app's checks run in `web/`: `npm ci`, then `npm run lint:check`, `node --test` and `npm run build`.
+
+### 2.5 The web app in a browser
+
+The tests in `fork/web-tests/` build the web UI, open it in Chromium, Firefox and WebKit (as an iPhone), and click through
+it. `machine.js` there answers the WebSocket and `/api/` in the machine's place, so they need neither the machine nor a
+simulator, and say nothing about the firmware.
+
+```bash
+npm --prefix web ci                     # once, and after its lock file changes
+cd fork/web-tests
+npm ci
+npx playwright install chromium         # once per Playwright version
+npm test -- --project=chromium          # add -g "<part of a test's name>" for one test
+npm test -- --project=chromium --ui     # step through the tests and look at the page
+```
+
+- A page that sends a request `machine.js` has no answer for fails its test: add the answer to `handlers`.
+- Find elements by their role or label, as a user does, and check what the page sent with `machine.sent('req:...')`.
+- When CI's `web-browser` job fails, its artifact `web-browser-report` holds the screenshots and traces:
+  `npx playwright show-report <unzipped folder>`.
+- Where Playwright cannot download its browsers, `CHROMIUM_PATH=<a Chromium>` makes the `chromium` project use that one.
 
 ## 3. The display simulator
 
