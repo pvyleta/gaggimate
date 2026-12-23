@@ -36,6 +36,7 @@ constexpr int RELEASED_READS = 2;
 constexpr float FLICK_PX_PER_MS = 0.3f; // let go at this speed, a drag goes on where it was heading
 constexpr float QUICK_PX_PER_MS = 0.5f; // a finger gone before the new picture was drawn: a swipe above this, else a slipped tap
 constexpr float SETTLES_FROM = 0.4f;    // let go slower, it settles from this far in
+constexpr int GAP_PX = 48;              // between the old and the new picture when they slide sideways
 constexpr int ROWS_AT_ONCE = 8;         // even, as the panel wants
 
 // a to b in 32 steps, all three colours of an RGB565 pixel at once
@@ -214,6 +215,8 @@ float WideDriver::dragged() const {
     int size = vertical ? HEIGHT : WIDTH;
     if (animation.areaCount > 0)
         size = vertical ? animation.areas[0].h : animation.areas[0].w;
+    if (!vertical)
+        size += GAP_PX;
     return std::min(std::max(static_cast<float>(fingerTravel()) / size, 0.0f), 1.0f);
 }
 
@@ -270,7 +273,7 @@ void WideDriver::pushArea(const uint16_t *old, const uint16_t *next, const Frame
     const int stride = width();
     const int w = area.w;
     const int h = area.h;
-    const int shift = static_cast<int>(progress * (animation.change == FrameChange::SlideUp ? h : w));
+    const int shift = static_cast<int>(progress * (animation.change == FrameChange::SlideUp ? h : w + GAP_PX));
     const auto step = static_cast<uint32_t>(progress * 32);
     const int corner = area.y * stride + area.x;
     const uint16_t background = old[0];
@@ -285,19 +288,16 @@ void WideDriver::pushArea(const uint16_t *old, const uint16_t *next, const Frame
             const uint16_t *to = next == nullptr ? nullptr : next + corner + (y + r) * stride;
             switch (animation.change) {
             case FrameChange::SlideLeft:
-                memcpy(out, from + shift, (w - shift) * sizeof(uint16_t));
-                if (to == nullptr)
-                    std::fill_n(out + w - shift, shift, background);
-                else
-                    memcpy(out + w - shift, to, shift * sizeof(uint16_t));
+            case FrameChange::SlideRight: {
+                const bool left = animation.change == FrameChange::SlideLeft;
+                const int oldLeft = std::max(w - shift, 0);
+                const int newIn = std::max(shift - GAP_PX, 0);
+                std::fill_n(out, w, background);
+                memcpy(left ? out : out + w - oldLeft, left ? from + w - oldLeft : from, oldLeft * sizeof(uint16_t));
+                if (to != nullptr)
+                    memcpy(left ? out + w - newIn : out, left ? to : to + w - newIn, newIn * sizeof(uint16_t));
                 break;
-            case FrameChange::SlideRight:
-                if (to == nullptr)
-                    std::fill_n(out, shift, background);
-                else
-                    memcpy(out, to + w - shift, shift * sizeof(uint16_t));
-                memcpy(out + shift, from, (w - shift) * sizeof(uint16_t));
-                break;
+            }
             case FrameChange::SlideUp:
                 if (y + r + shift < h)
                     memcpy(out, from + shift * stride, w * sizeof(uint16_t));
