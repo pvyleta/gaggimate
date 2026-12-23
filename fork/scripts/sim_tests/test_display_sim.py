@@ -1036,8 +1036,18 @@ class DrinksScreenTest(SimTestCase):
         return r > 200 and g > 200 and b > 180  # cream: the warm drinks
 
     def home(self, drinks):
-        before = self.m.request("req:drinks:list", timeout=10)["drinks"]
-        self.addCleanup(lambda: self.m.request("req:drinks:save", {"drinks": before}, timeout=10))
+        reply = self.m.request("req:drinks:list", timeout=10)
+        before, selected = reply["drinks"], reply.get("selected")
+
+        def restore():  # saving other drinks drops the selection, so it is put back too
+            self.m.request("req:drinks:save", {"drinks": before}, timeout=10)
+            if selected:
+                self.m.request("req:drinks:select", {"id": selected}, timeout=10)
+
+        self.addCleanup(restore)
+        warn = self.get_json("/api/settings")["warnFlush"]  # a "flush recommended" error asks to confirm every start
+        self.m.http("POST", "/api/settings", form={"warnFlush": 0})
+        self.addCleanup(lambda: self.m.http("POST", "/api/settings", form={"warnFlush": warn}))
         profile = before[0]["profile"]
         mine = [dict(d, profile=profile) for d in drinks]
         self.assertNotIn("error", self.m.request("req:drinks:save", {"drinks": mine}, timeout=10))
@@ -1072,6 +1082,23 @@ class DrinksHomeTests(DrinksScreenTest):
         self.assertFalse(gm._process_active(self.m.status()))
         self.tap(201, 104)
         self.wait(["process.active==true"], 5, "the second tap")
+
+    def test_swipes_page_through_the_drinks_and_start_nothing(self):
+        self.home([{"id": f"t-{c}", "name": c.upper(), "weight": 36} for c in "abcde"])
+        self.tap(201, 104)
+        self.assertEqual(self.m.request("req:drinks:list", timeout=10)["selected"], "t-b")
+        self.tap(201, 104, 201, 230)  # a swipe down that starts on the selected drink opens the sheet only
+        self.assertFalse(gm._process_active(self.m.status()))
+        self.tap(268, 220, 268, 30)  # closes the sheet
+        self.tap(400, 104, 60, 104)  # to the second page
+        self.tap(67, 104)
+        self.assertEqual(self.m.request("req:drinks:list", timeout=10)["selected"], "t-e")
+        self.tap(60, 104, 400, 104)  # back to the first
+        self.tap(67, 104)
+        self.assertEqual(self.m.request("req:drinks:list", timeout=10)["selected"], "t-a")
+        self.assertFalse(gm._process_active(self.m.status()))
+        self.tap(67 + 33, 104 + 31)  # the selected drink's play badge starts it
+        self.wait(["process.active==true"], 5, "the play badge")
 
     def test_swipe_down_opens_the_sheet(self):
         self.home([{"id": "t-a", "name": "A", "weight": 36}])
