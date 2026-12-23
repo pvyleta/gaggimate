@@ -8,7 +8,9 @@ and it changes only through pull requests ([ADR 15](../adr/0015-changes-land-thr
 A ruleset on `master` requires a pull request, the checks `ci-gate`, `claude-review`, `SonarCloud Code Analysis` and
 `CodeQL`, one approving review and every conversation resolved, and it refuses force pushes and deletion. The approval
 is the Claude review's, posted by `github-actions[bot]` ([ADR 21](../adr/0021-a-claude-review-replaces-coderabbit-in.md)):
-agents open pull requests from the owner's account, and nobody can approve their own. The local `master` only ever
+agents open pull requests from the owner's account, and nobody can approve their own. CodeRabbit reviews too, asked by
+`fork-coderabbit.yml` on every push; its threads must be resolved, its approval is not needed
+([ADR 51](../adr/0051-coderabbit-reviews-every-pull-request.md)). The local `master` only ever
 fast-forwards to `origin/master`.
 
 ## At the start of a session
