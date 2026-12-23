@@ -23,6 +23,7 @@ DrinksGraph::DrinksGraph(lv_obj_t *parent, std::function<void()> onBack) : _onBa
     lv_obj_set_style_bg_opa(_root, LV_OPA_COVER, 0);
     lv_obj_add_flag(_root, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_clear_flag(_root, LV_OBJ_FLAG_EVENT_BUBBLE);
+    lv_obj_add_event_cb(_root, onBackClicked, LV_EVENT_CLICKED, this); // a tap anywhere is Back too
 
     // Back: a full-size button in the last column, where the shot's own buttons are.
     lv_obj_t *back = circle(_root, kButtonD, kColumnX[3], kButtonY);
@@ -57,9 +58,11 @@ DrinksGraph::DrinksGraph(lv_obj_t *parent, std::function<void()> onBack) : _onBa
         lv_obj_update_layout(k);
         lv_obj_set_pos(k, x, kHeight - 24);
         x += lv_obj_get_width(k) + 18;
+        _thirdKey = k;
     }
 
     _chart = lv_chart_create(_root);
+    lv_obj_clear_flag(_chart, LV_OBJ_FLAG_CLICKABLE); // a tap on it is the graph's own: Back
     lv_obj_set_size(_chart, kChartW, kHeight - 64);
     lv_obj_set_pos(_chart, 12, 32);
     lv_obj_set_style_bg_opa(_chart, LV_OPA_TRANSP, 0);
@@ -79,9 +82,10 @@ DrinksGraph::DrinksGraph(lv_obj_t *parent, std::function<void()> onBack) : _onBa
     lv_obj_add_flag(_root, LV_OBJ_FLAG_HIDDEN);
 }
 
-void DrinksGraph::show(const char *title, const shot_trace::Trace &trace) {
+void DrinksGraph::show(const char *title, const shot_trace::Trace &trace, const char *thirdKey) {
     const auto &samples = trace.samples();
     lv_label_set_text(_title, title);
+    lv_label_set_text(_thirdKey, thirdKey);
 
     const uint16_t n = samples.size() < 2 ? 2 : static_cast<uint16_t>(samples.size());
     lv_chart_set_point_count(_chart, n);
@@ -90,11 +94,14 @@ void DrinksGraph::show(const char *title, const shot_trace::Trace &trace) {
     for (uint16_t i = 0; i < n; i++) {
         const bool has = i < samples.size();
         lv_chart_set_value_by_id(_chart, _pressureSeries, i,
-                                 has ? static_cast<lv_coord_t>(samples[i].pressure * 10.0f) : LV_CHART_POINT_NONE);
+                                 has && samples[i].pressure >= 0.0f ? static_cast<lv_coord_t>(samples[i].pressure * 10.0f)
+                                                                    : LV_CHART_POINT_NONE);
         lv_chart_set_value_by_id(_chart, _flowSeries, i,
-                                 has ? static_cast<lv_coord_t>(samples[i].flow * 10.0f) : LV_CHART_POINT_NONE);
+                                 has && samples[i].flow >= 0.0f ? static_cast<lv_coord_t>(samples[i].flow * 10.0f)
+                                                                : LV_CHART_POINT_NONE);
         lv_chart_set_value_by_id(_chart, _weightSeries, i,
-                                 has ? static_cast<lv_coord_t>(samples[i].weight * 10.0f) : LV_CHART_POINT_NONE);
+                                 has && samples[i].weight >= 0.0f ? static_cast<lv_coord_t>(samples[i].weight * 10.0f)
+                                                                  : LV_CHART_POINT_NONE);
     }
     lv_chart_refresh(_chart);
     lv_obj_clear_flag(_root, LV_OBJ_FLAG_HIDDEN);

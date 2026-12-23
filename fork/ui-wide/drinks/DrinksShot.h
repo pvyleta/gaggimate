@@ -37,7 +37,7 @@ class DrinksShot {
     bool visible() const { return _view != View::Hidden; }
 
   private:
-    enum class View : uint8_t { Hidden, Ready, Running, Done, Graph, Grinding };
+    enum class View : uint8_t { Hidden, Ready, Running, Done, Graph, Grinding, Plan };
 
     Controller *_controller;
     DefaultUI *_ui;

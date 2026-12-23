@@ -1091,8 +1091,13 @@ class DrinksHomeTests(DrinksScreenTest):
         self.assert_stays_idle()  # the second tap opens the brew screen only
         r, g, b = self.pixel(469 - 30, 104)  # the start button's cream face
         self.assertTrue(r > 200 and g > 200 and b > 180, f"no start button: {(r, g, b)}")
-        self.tap(268, 60)  # elsewhere: it stays
+        self.tap(268, 60)  # elsewhere: the profile's graph, over the brew screen
         self.assertFalse(self.drinks_shown(), "a tap closed the brew screen")
+        r, g, b = self.pixel(469 - 30, 104)
+        self.assertFalse(r > 200 and g > 200 and b > 180, "no profile graph over the start button")
+        self.tap(268, 60)  # a second tap closes it
+        r, g, b = self.pixel(469 - 30, 104)
+        self.assertTrue(r > 200 and g > 200 and b > 180, f"the graph did not close: {(r, g, b)}")
         self.tap(268, 120, 268, 20)  # a swipe up: back to the drinks
         self.assertTrue(self.drinks_shown(), "the brew screen did not close")
         self.tap(201, 104)

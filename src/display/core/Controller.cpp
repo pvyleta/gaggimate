@@ -2006,8 +2006,7 @@ bool Controller::drinkGrindsNow() {
         return false;
     // Only while the machine brews the selected drink: a profile picked by hand, or a utility one, brews at once.
     drinks::Drink drink;
-    return drinkStore->selected(drink) && drink.grindFirst &&
-           drink.profileId == profileManager->getSelectedProfile().id.c_str();
+    return drinkStore->selected(drink) && drink.grindFirst && drink.profileId == profileManager->getSelectedProfile().id.c_str();
 }
 
 bool Controller::selectDrink(const std::string &id) {

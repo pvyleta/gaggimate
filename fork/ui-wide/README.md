@@ -62,7 +62,8 @@ When the machine counts as warm is in `fork/display/WarmUp.h`; the wide simulato
 
 A tap on a drink selects it; a tap on the selected drink opens its brew screen (#394): the drink, its target weight
 and temperature, and Start in the fourth column. It slides down over the home; a swipe up (its arrow at the bottom) or a
-minute untouched goes back to the drinks; a tap elsewhere does nothing. Start
+minute untouched goes back to the drinks; a tap shows the profile's graph (`fork/display/ProfilePlan.h`: pressure and
+flow, or the pump's power), which a tap or a swipe up closes. Start
 or the brew switch brews it, and the screen carries on as the shot.
 
 The shot (`drinks/DrinksShot`, #385) covers the home and upstream's status screen while a brew runs (not a flush or

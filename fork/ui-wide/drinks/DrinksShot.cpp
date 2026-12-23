@@ -3,6 +3,7 @@
 #include "DrinksAssets.h"
 #include "DrinksGraph.h"
 #include "DrinksWidgets.h"
+#include <ProfilePlan.h>
 
 #include <algorithm>
 #include <cmath>
@@ -162,7 +163,12 @@ void DrinksShot::init() {
     lv_obj_set_ext_click_area(_graphLabel, 8);
     lv_obj_add_event_cb(_graphLabel, onGraph, LV_EVENT_CLICKED, this);
 
-    _graph = new DrinksGraph(_root, [this] { goHome(); });
+    _graph = new DrinksGraph(_root, [this] {
+        if (_view == View::Plan)
+            show(View::Ready); // the profile's graph closes onto the brew screen
+        else
+            goHome();
+    });
     show(View::Hidden);
 }
 
@@ -182,7 +188,7 @@ void DrinksShot::show(View view) {
 void DrinksShot::setChildren(View view) {
     const bool running = view == View::Running;
     const bool done = view == View::Done;
-    const bool ready = view == View::Ready;
+    const bool ready = view == View::Ready || view == View::Plan; // the plan covers it
     if (ready || done) {
         lv_obj_clear_flag(_backHint, LV_OBJ_FLAG_HIDDEN);
     } else {
@@ -212,7 +218,19 @@ void DrinksShot::setChildren(View view) {
         lv_obj_add_flag(_graphLabel, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(_homeIn, LV_OBJ_FLAG_HIDDEN);
     }
-    if (view == View::Graph) {
+    if (view == View::Plan) {
+        // What the shot will do, as the profile picker's card shows it.
+        shot_trace::Trace plan;
+        std::string title = _profileName;
+        {
+            const Profile &p = _controller->getProfileManager()->getSelectedProfile();
+            profile_plan::plan(p, plan);
+            char buf[24];
+            std::snprintf(buf, sizeof(buf), " \xC2\xB7 %.0f s", p.getTotalDuration());
+            title += buf;
+        }
+        _graph->show(title.c_str(), plan, "pump %");
+    } else if (view == View::Graph) {
         char title[80];
         std::snprintf(title, sizeof(title), "%s \xC2\xB7 %lu s \xC2\xB7 %.1f g", _drinkName.c_str(),
                       static_cast<unsigned long>(_elapsedMs / 1000), _weight);
@@ -915,7 +933,8 @@ void DrinksShot::loop() {
         show(View::Hidden);
         return;
     }
-    if (_view == View::Ready && (mode != MODE_BREW || _ui->isBrewConfirmVisible() || now - _readyAtMs >= kReadyShownMs)) {
+    if ((_view == View::Ready || _view == View::Plan) &&
+        (mode != MODE_BREW || _ui->isBrewConfirmVisible() || now - _readyAtMs >= kReadyShownMs)) {
         show(View::Hidden);
         return;
     }
@@ -932,13 +951,19 @@ void DrinksShot::onRootClicked(lv_event_t *e) {
     if (lv_event_get_code(e) == LV_EVENT_GESTURE) {
         if (lv_indev_get_gesture_dir(lv_indev_get_act()) != LV_DIR_TOP)
             return;
+        if (self->_view == View::Plan) {
+            lv_indev_wait_release(lv_indev_get_act());
+            self->show(View::Ready); // up closes the profile's graph first
+            return;
+        }
         if (self->_view != View::Ready && self->_view != View::Done)
             return; // elsewhere the swipe means nothing, so it must not swallow a press on Stop or Back
         if (self->pullOut())
             return;                                // the finger took it up, or let it back down
         lv_indev_wait_release(lv_indev_get_act()); // no click on what the swipe started on
     } else if (self->_view == View::Ready) {
-        return; // a tap stays: only a swipe up leaves the brew screen
+        self->show(View::Plan); // a tap shows what the profile will do; only a swipe up leaves
+        return;
     }
     self->leave();
 }
