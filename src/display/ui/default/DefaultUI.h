@@ -75,6 +75,7 @@ class DefaultUI {
     bool isBrewConfirmVisible() const { return brewConfirmVisible; }
 
     void markDirty() { rerender = true; }
+    void slideToNextScreen(FrameChange change) { frameChange = change; }
     void markProfileDirty() { profileDirty = true; }
     void markProfileClean() { profileDirty = false; }
 
@@ -189,6 +190,7 @@ class DefaultUI {
     void reloadProfiles();
 
     Driver *panelDriver = nullptr;
+    FrameChange frameChange = FrameChange::Fade; // for the next change of screen or profile
     Controller *controller;
     PluginManager *pluginManager;
     ProfileManager *profileManager;

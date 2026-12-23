@@ -3,6 +3,7 @@
 #include <Arduino_GFX_Library.h>
 #include <Wire.h>
 #include <algorithm>
+#include <cstring>
 #include <display/drivers/common/LV_Helper.h>
 #include <esp_log.h>
 
@@ -24,6 +25,19 @@ constexpr uint8_t TOUCH_ADDRESS = 0x15;
 constexpr uint8_t TOUCH_REG_FINGERS = 0x02;
 constexpr uint8_t TOUCH_REG_AUTO_SLEEP_OFF = 0xFE;
 constexpr uint8_t RTC_ADDRESS = 0x51; // only the Plus has a clock chip
+
+constexpr uint32_t SLIDE_MS = 240;
+constexpr uint32_t FADE_MS = 180;
+constexpr int ROWS_AT_ONCE = 8; // even, as the panel wants
+
+// a to b in 32 steps, all three colours of an RGB565 pixel at once
+inline uint16_t blend(uint32_t a, uint32_t b, uint32_t step) {
+    constexpr uint32_t MASK = 0x07E0F81F;
+    a = (a | a << 16) & MASK;
+    b = (b | b << 16) & MASK;
+    const uint32_t mixed = ((a * (32 - step) + b * step) >> 5) & MASK;
+    return static_cast<uint16_t>(mixed | mixed >> 16);
+}
 
 bool answers(uint8_t address) {
     Wire.beginTransmission(address);
@@ -102,7 +116,76 @@ void WideDriver::setBrightness(int brightness) {
 }
 
 void WideDriver::pushColors(uint16_t x, uint16_t y, uint16_t width, uint16_t height, uint16_t *data) {
+    if (changePending) {
+        changePending = false;
+        playChange(data);
+    }
     panel->draw16bitRGBBitmap(x, y, data, width, height);
+}
+
+void WideDriver::animateNextFrame(FrameChange next) {
+    const size_t bytes = width() * height() * sizeof(uint16_t);
+    if (previousFrame == nullptr)
+        previousFrame = static_cast<uint16_t *>(ps_malloc(bytes));
+    if (previousFrame == nullptr)
+        return;
+    // In direct mode LVGL's one buffer holds the whole picture.
+    memcpy(previousFrame, lv_disp_get_default()->driver->draw_buf->buf1, bytes);
+    change = next;
+    changePending = true;
+    lv_obj_invalidate(lv_scr_act()); // one area, so that the next flush has the whole new picture
+}
+
+// Blocks the UI task until the change is done, so touches in between are not read.
+void WideDriver::playChange(const uint16_t *next) {
+    const uint32_t duration = change == FrameChange::Fade ? FADE_MS : SLIDE_MS;
+    const uint32_t start = millis();
+    uint32_t frames = 0;
+    for (uint32_t t = 0; t < duration; t = millis() - start) {
+        const float left = 1.0f - static_cast<float>(t) / duration;
+        pushMixed(next, 1.0f - left * left * left); // fast at first, then easing out
+        frames++;
+    }
+#ifdef GM_WIDE_TOUCH_LOG
+    ESP_LOGI(TAG, "%s: %u frames in %u ms", change == FrameChange::Fade ? "fade" : "slide", (unsigned)frames,
+             (unsigned)(millis() - start));
+#endif
+}
+
+void WideDriver::pushMixed(const uint16_t *next, float progress) {
+    static uint16_t rows[536 * ROWS_AT_ONCE]; // in internal RAM, which is faster than the frames' PSRAM
+    const int w = width();
+    const int h = height();
+    const int shift = static_cast<int>(progress * (change == FrameChange::SlideUp ? h : w));
+    const auto step = static_cast<uint32_t>(progress * 32);
+
+    panel->startWrite();
+    panel->writeAddrWindow(0, 0, w, h);
+    for (int y = 0; y < h; y += ROWS_AT_ONCE) {
+        for (int r = 0; r < ROWS_AT_ONCE; r++) {
+            uint16_t *out = rows + r * w;
+            const uint16_t *from = previousFrame + (y + r) * w;
+            const uint16_t *to = next + (y + r) * w;
+            switch (change) {
+            case FrameChange::SlideLeft:
+                memcpy(out, from + shift, (w - shift) * sizeof(uint16_t));
+                memcpy(out + w - shift, to, shift * sizeof(uint16_t));
+                break;
+            case FrameChange::SlideRight:
+                memcpy(out, to + w - shift, shift * sizeof(uint16_t));
+                memcpy(out + shift, from, (w - shift) * sizeof(uint16_t));
+                break;
+            case FrameChange::SlideUp:
+                memcpy(out, y + r + shift < h ? from + shift * w : to - (h - shift) * w, w * sizeof(uint16_t));
+                break;
+            default:
+                for (int x = 0; x < w; x++)
+                    out[x] = from[x] == to[x] ? to[x] : blend(from[x], to[x], step);
+            }
+        }
+        panel->writePixels(rows, w * ROWS_AT_ONCE);
+    }
+    panel->endWrite();
 }
 
 uint8_t WideDriver::getPoint(int16_t *x, int16_t *y, uint8_t) {

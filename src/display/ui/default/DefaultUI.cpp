@@ -392,9 +392,14 @@ void DefaultUI::loop() {
         grindWeightTarget = FloatValue(controller->getSettings().getTargetGrindVolume());
         eez::flow::setGlobalVariable(FLOW_GLOBAL_VARIABLE_GRIND_WEIGHT_TARGET, grindWeightTarget);
 
+        const ScreensEnum previousScreen = currentScreen;
         handleScreenChange();
         currentScreen = static_cast<ScreensEnum>(eez_flow_get_current_screen());
         updateProfilePreview();
+        const bool profileChanged = frameChange == FrameChange::SlideLeft || frameChange == FrameChange::SlideRight;
+        if (panelDriver != nullptr && (currentScreen != previousScreen || profileChanged))
+            panelDriver->animateNextFrame(frameChange);
+        frameChange = FrameChange::Fade;
         effect_mgr.evaluate_all();
 
         if (currentScreen == SCREEN_ID_STANDBY_SCREEN) {
@@ -538,6 +543,7 @@ void DefaultUI::onNextProfile() {
     std::lock_guard<std::mutex> guard(profilesMutex);
     if (currentProfileIdx + 1 < static_cast<int>(favoritedProfileIds.size())) {
         currentProfileIdx++;
+        frameChange = FrameChange::SlideLeft;
         profileDetailsVisible = false;
     }
     rerender = true;
@@ -546,6 +552,7 @@ void DefaultUI::onNextProfile() {
 void DefaultUI::onPreviousProfile() {
     if (currentProfileIdx > 0) {
         currentProfileIdx--;
+        frameChange = FrameChange::SlideRight;
         profileDetailsVisible = false;
     }
     rerender = true;
