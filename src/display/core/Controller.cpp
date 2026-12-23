@@ -25,6 +25,7 @@
 #include <ProfileBoilerStep.h>
 #endif
 #ifdef GM_DRINKS
+#include <DrinksGrind.h>
 #include <DrinksPlugin.h>
 #endif
 #include <display/core/process/BrewProcess.h>
@@ -1303,6 +1304,13 @@ void Controller::activate(bool ignoreWarnings) {
     // previously its Start action ran against a half-initialized BLE session.
     if (isActive() || !loaded || !comms.isConnected() || !isReady())
         return;
+#ifdef GM_DRINKS
+    if (drinkGrindsNow()) {
+        drinkGround = true;
+        activateGrind();
+        return;
+    }
+#endif
     if (mode == MODE_BREW && profileManager->getSelectedProfile().phases.empty()) {
         ESP_LOGW(LOG_TAG, "Brew requested but profile id %s has no phases", profileManager->getSelectedProfile().id.c_str());
         return;
@@ -1328,6 +1336,9 @@ void Controller::activate(bool ignoreWarnings) {
     }
     switch (mode) {
     case MODE_BREW:
+#ifdef GM_DRINKS
+        drinkGround = false; // the next cup grinds again
+#endif
         startProcess(new BrewProcess(profileManager->getSelectedProfile(),
                                      profileManager->getSelectedProfile().isVolumetric() && isVolumetricAvailable()
                                          ? ProcessTarget::VOLUMETRIC
@@ -1990,9 +2001,23 @@ void Controller::handleProfileButton(bool pressed, const String &id) {
 }
 
 #ifdef GM_DRINKS
+bool Controller::drinkGrindsNow() {
+    if (mode != MODE_BREW || drinkStore == nullptr || drinkGround || !drinks::grindAvailable(this))
+        return false;
+    // Only while the machine brews the selected drink: a profile picked by hand, or a utility one, brews at once.
+    drinks::Drink drink;
+    return drinkStore->selected(drink) && drink.grindFirst &&
+           drink.profileId == profileManager->getSelectedProfile().id.c_str();
+}
+
 bool Controller::selectDrink(const std::string &id) {
     if (drinkStore == nullptr)
         return false;
+    {
+        drinks::Drink before;
+        if (!drinkStore->selected(before) || before.id != id)
+            drinkGround = false; // another drink grinds afresh
+    }
     // Remembered only once its profile is selected, so that the selection never names a drink that cannot brew. A save
     // from the web can change the drink in between: then the profile is selected again from the drink as stored.
     drinks::Drink drink;

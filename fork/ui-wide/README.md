@@ -76,6 +76,10 @@ The drinks UI never shows upstream's menu (#423): every way to it leads to the d
 (`drinks/DrinksHistory`), from the sheet's top left corner, lists the 20 newest shots from the shot history plugin's files (`fork/display/ShotLogReader.h`), and a tap shows a
 shot's graph (`drinks/DrinksGraph`, shared with the summary).
 
+A drink can grind first (#424), when a grinder is set up: the first press (Start, the brew switch, the web) grinds,
+showing only the weight, or the time when nothing weighs it; once it ends, Start is back and the next press brews. A
+brew switch left on never brews: the switch acts only when it changes (`Controller::drinkGrindsNow()`).
+
 Around the shot (`fork/display/DrinksPlugin`, #386): at start the default (first) drink is selected, so the machine heats
 for it and the brew switch starts it. A steam drink switches to steam when its shot ends (shots under 7.5 s excepted)
 and back to brew after its timeout; a standby drink goes to standby once the summary has shown.

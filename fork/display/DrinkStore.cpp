@@ -68,6 +68,7 @@ void DrinkStore::toJson(const drinks::Drink &d, JsonObject obj) {
     obj["weight"] = d.weightG;
     obj["after"] = drinks::afterName(d.after);
     obj["steamTimeout"] = d.steamTimeoutMin;
+    obj["grind"] = d.grindFirst;
 }
 
 drinks::Drink DrinkStore::fromJson(JsonObjectConst obj) {
@@ -79,6 +80,7 @@ drinks::Drink DrinkStore::fromJson(JsonObjectConst obj) {
     d.weightG = obj["weight"] | 0.0f;
     d.after = drinks::afterFromName(obj["after"] | "none");
     d.steamTimeoutMin = obj["steamTimeout"] | drinks::kDefaultSteamTimeoutMin;
+    d.grindFirst = obj["grind"] | false;
     return d;
 }
 

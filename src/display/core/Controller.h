@@ -256,6 +256,10 @@ class Controller {
     Driver *driver = nullptr;
 #ifdef GM_DRINKS
     DrinkStore *drinkStore = nullptr;
+    // The selected drink grinds first (#424): set once its grind has started, so the next press brews; cleared by that
+    // brew and by another drink. A switch left on never brews: the switch acts only when it changes.
+    bool drinkGround = false;
+    bool drinkGrindsNow();
 #endif
 #ifndef GAGGIMATE_HEADLESS
     DefaultUI *ui = nullptr;

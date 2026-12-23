@@ -1252,6 +1252,57 @@ class DrinksHistoryTests(DrinksScreenTest):
         self.assertTrue(self.row_shown(), "Back did not return to the list")
 
 @fork_only
+@unittest.skipUnless(WIDE, "the drinks' grind step (GM_SIM_ENV=display-sim-wide)")
+class DrinksGrindTests(DrinksScreenTest):
+    """#424: a drink that grinds first grinds on the first press and brews only on a new one."""
+
+    START = (469, 104)  # Start, and Stop in the same place
+
+    def switch(self, on):
+        status, _headers, body = self.m.http("POST", f"/sim/switch?index=0&on={int(on)}")
+        self.assertEqual(status, 200, body)
+        time.sleep(1.0)
+
+    def tearDown(self):
+        try:
+            self.switch(False)
+        finally:
+            super().tearDown()
+
+    def grind_drink(self):
+        # A grinder on the alt relay is the default setting, so the sim can grind.
+        self.home([{"id": "t-g", "name": "G", "weight": 36, "grind": True}])
+        self.assertTrue(self.m.request("req:drinks:list", timeout=10).get("grindAvailable"))
+
+    def test_start_grinds_then_start_brews(self):
+        self.grind_drink()
+        self.tap(67, 104)  # the brew screen
+        self.tap(*self.START)
+        self.wait(["grind_active==1"], 5, "Start grinds first")
+        self.tap(*self.START)  # Stop
+        self.wait(["grind_active==0"], 5, "Stop ends the grind")
+        self.assert_stays_idle()
+        self.tap(*self.START)
+        self.wait(["process.active==true"], 5, "the next Start brews")
+        self.assertEqual(self.m.status().get("grind_active"), 0)
+        self.tap(*self.START)  # Stop the brew
+        self.wait(["process.active==false"], 5, "the stop button")
+
+    def test_a_switch_left_on_never_brews(self):
+        self.grind_drink()
+        self.switch(True)
+        self.wait(["grind_active==1"], 5, "the switch grinds first")
+        self.tap(*self.START)  # the grind ends with the switch still on
+        self.wait(["grind_active==0"], 5, "Stop ends the grind")
+        self.assert_stays_idle(3.0)
+        self.switch(False)
+        self.assert_stays_idle()
+        self.switch(True)
+        self.wait(["process.active==true"], 5, "off and on again brews")
+        self.assertEqual(self.m.status().get("grind_active"), 0)
+
+
+@fork_only
 @unittest.skipUnless(WIDE, "the drinks' after-shot steps (GM_SIM_ENV=display-sim-wide)")
 class DrinksAfterShotTests(DrinksScreenTest):
     """#386: a cappuccino steams after its shot and goes back to brew after its timeout; a drink can end in standby."""

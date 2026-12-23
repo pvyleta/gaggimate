@@ -2,10 +2,11 @@
 #define DRINKS_REQUESTS_H
 
 #include <ArduinoJson.h>
+#include <DrinksGrind.h>
 #include <display/core/Controller.h>
 
 // The web UI's drinks requests (#382), answered in `response`, which already carries the type and the request id:
-//   req:drinks:list                  -> drinks, selected
+//   req:drinks:list                  -> drinks, selected, grindAvailable (a drink may then grind first)
 //   req:drinks:save {drinks: [...]}  -> drinks, selected; error when the list is refused, and nothing changes
 //   req:drinks:select {id}           -> selected; error when there is no such drink
 inline void handleDrinksRequest(Controller *controller, JsonDocument &request, JsonDocument &response) {
@@ -36,6 +37,7 @@ inline void handleDrinksRequest(Controller *controller, JsonDocument &request, J
         return;
     }
     store->toJson(response.as<JsonObject>());
+    response["grindAvailable"] = drinks::grindAvailable(controller);
 }
 
 #endif // DRINKS_REQUESTS_H

@@ -36,6 +36,7 @@ struct Drink {
     float weightG = 0.0f; // 0: the profile's own end
     AfterShot after = AfterShot::None;
     uint8_t steamTimeoutMin = kDefaultSteamTimeoutMin;
+    bool grindFirst = false; // the first press grinds, the next brews (#424); only with a grinder set up
 };
 
 enum class Error : uint8_t { None, TooMany, NoId, DuplicateId, NoName, NameTooLong, UnknownProfile, BadWeight, BadTimeout };

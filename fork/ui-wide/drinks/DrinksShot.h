@@ -37,7 +37,7 @@ class DrinksShot {
     bool visible() const { return _view != View::Hidden; }
 
   private:
-    enum class View : uint8_t { Hidden, Ready, Running, Done, Graph };
+    enum class View : uint8_t { Hidden, Ready, Running, Done, Graph, Grinding };
 
     Controller *_controller;
     DefaultUI *_ui;
@@ -118,6 +118,8 @@ class DrinksShot {
     void clearWhenSettled(uint32_t now);
     void startRun(const std::string &name, const std::string &profile, const lv_img_dsc_t *icon);
     void updateRunning();
+    void startGrind();
+    void updateGrind(bool byWeight, float grams, uint32_t elapsedMs, float target);
     void placeNumber();
     std::string keyOf(const drinks::Drink &drink) const; // all a brew screen shows of the drink
     void fill(const drinks::Drink &drink);

@@ -13,6 +13,7 @@
 #include <display/core/ProfileManager.h>
 #include <display/core/constants.h>
 #include <display/core/process/BrewProcess.h>
+#include <display/core/process/GrindProcess.h>
 #include <display/ui/default/DefaultUI.h>
 #include <display/ui/default/eez/eez-flow.h>
 
@@ -194,9 +195,9 @@ void DrinksShot::setChildren(View view) {
         lv_obj_add_flag(_start, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(_startLabel, LV_OBJ_FLAG_HIDDEN);
     }
-    if (running) {
+    if (running || view == View::Grinding) {
         lv_obj_clear_flag(_stop, LV_OBJ_FLAG_HIDDEN);
-        if (!lv_obj_has_flag(_root, LV_OBJ_FLAG_HIDDEN))
+        if (running && !lv_obj_has_flag(_root, LV_OBJ_FLAG_HIDDEN))
             lv_timer_resume(_foamTimer);
     } else {
         lv_obj_add_flag(_stop, LV_OBJ_FLAG_HIDDEN);
@@ -626,6 +627,42 @@ void DrinksShot::startRun(const std::string &name, const std::string &profile, c
     show(View::Running);
 }
 
+void DrinksShot::startGrind() {
+    drinks::Drink drink;
+    DrinkStore *store = _controller->getDrinkStore();
+    if (store != nullptr && store->selected(drink)) {
+        fill(drink);
+        _drinkId = drink.id;
+    }
+    setFill(0.0f);
+    lv_label_set_text(_number, "");
+    lv_label_set_text(_tenths, "");
+    lv_label_set_text(_unit, "");
+    lv_label_set_text(_sub, "");
+    setCaptionText("Grinding");
+    show(View::Grinding);
+}
+
+void DrinksShot::updateGrind(bool byWeight, float grams, uint32_t elapsedMs, float target) {
+    // Only the weight, or the time when nothing weighs the grind: no coffee, nothing moves.
+    char buf[32];
+    const float value = byWeight ? std::max(grams, 0.0f) : elapsedMs / 1000.0f;
+    const long tenths = std::lround(value * 10.0f);
+    std::snprintf(buf, sizeof(buf), "%ld.", tenths / 10);
+    bool moved = setText(_number, buf);
+    std::snprintf(buf, sizeof(buf), "%ld", tenths % 10);
+    setText(_tenths, buf);
+    if (target > 0.0f)
+        std::snprintf(buf, sizeof(buf), "/ %.0f %s", target, byWeight ? "g" : "s");
+    else
+        std::snprintf(buf, sizeof(buf), "%s", byWeight ? "g" : "s");
+    moved = setText(_unit, buf) || moved;
+    if (moved) {
+        lv_obj_update_layout(_root);
+        placeNumber();
+    }
+}
+
 void DrinksShot::fill(const drinks::Drink &drink) {
     // The drink is applied: the selected profile carries its weight.
     float target = 0.0f;
@@ -772,6 +809,9 @@ void DrinksShot::loop() {
     std::string startName, startProfile;
     const lv_img_dsc_t *startIcon = nullptr;
     bool running = false;
+    bool grinding = false, grindByWeight = false;
+    float grindGrams = 0.0f, grindTarget = 0.0f;
+    uint32_t grindElapsedMs = 0;
     {
         // The logic, AsyncTCP and BLE tasks replace the process at any time; hold the lock across every read.
         std::lock_guard<std::recursive_mutex> guard(_controller->getProcessLock());
@@ -780,6 +820,16 @@ void DrinksShot::loop() {
         Process *process = current != nullptr || !_trackedRun ? current : _controller->getLastProcess();
         auto *bp = process != nullptr && process->getType() == MODE_BREW ? static_cast<BrewProcess *>(process) : nullptr;
         running = bp != nullptr && process == current && bp->isActive() && !bp->profile.utility;
+        // A drink that grinds first (#424) grinds in brew mode; its grind shows here, upstream's grind screen does not.
+        if (current != nullptr && current->getType() == MODE_GRIND && current->isActive() &&
+            _controller->getMode() == MODE_BREW) {
+            auto *gp = static_cast<GrindProcess *>(current);
+            grinding = true;
+            grindByWeight = gp->target == ProcessTarget::VOLUMETRIC;
+            grindGrams = static_cast<float>(gp->currentVolume);
+            grindElapsedMs = ::millis() - gp->started;
+            grindTarget = grindByWeight ? static_cast<float>(gp->grindVolume) : gp->time / 1000.0f;
+        }
         if (running && !_trackedRun) {
             _targetWeight = bp->target == ProcessTarget::VOLUMETRIC ? static_cast<float>(bp->getBrewVolume()) : 0.0f;
             _totalS = bp->getTotalDuration() / 1000.0f;
@@ -804,6 +854,22 @@ void DrinksShot::loop() {
         }
     }
 
+    if (grinding) {
+        if (_view != View::Grinding)
+            startGrind();
+        updateGrind(grindByWeight, grindGrams, grindElapsedMs, grindTarget);
+        return;
+    }
+    if (_view == View::Grinding) {
+        // Ground: Start is back, and the next press brews.
+        drinks::Drink drink;
+        DrinkStore *store = _controller->getDrinkStore();
+        if (store != nullptr && store->selected(drink))
+            fill(drink);
+        _readyAtMs = now;
+        show(View::Ready);
+        return;
+    }
     if (running)
         _clearPending = false; // a new brew: the last one is already dropped
     else
