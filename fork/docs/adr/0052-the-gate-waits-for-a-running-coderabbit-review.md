@@ -20,13 +20,18 @@ CodeRabbit's summary comment and reviews on the pull request:
 
 - a review of the head commit, or a summary naming it as covered: the review is in, pass;
 - the summary shows a review in progress: wait, at most 40 minutes, then pass with a warning;
-- the summary shows the review limit, or nothing changes within 150 s: CodeRabbit is not reviewing, pass.
+- the summary shows the review limit for that commit, or no review of it starts within 150 s: CodeRabbit is not
+  reviewing, pass.
+
+Each state of the summary names the commit it is about, so the script matches the head commit rather than comparing
+times: CodeRabbit can start before the check does. A failed API call is logged and polled again.
 
 The ruleset requires `coderabbit` beside `ci-gate`, `claude-review`, CodeQL and SonarQube Cloud.
 
 ## Consequences
 
-- A pull request that CodeRabbit reviews merges only after its findings are in, and they must be resolved.
+- A pull request whose CodeRabbit review starts within the 150 s grace merges only after its findings are in, and they
+  must be resolved; a review that starts later, or runs past 40 minutes, does not hold the merge.
 - One that CodeRabbit does not review waits about 2.5 minutes more than before, inside the Claude review's run time.
 - The script reads CodeRabbit's comment format, which CodeRabbit can change. If it does, the check passes after the
   grace period or the 40-minute limit; it does not block for good.

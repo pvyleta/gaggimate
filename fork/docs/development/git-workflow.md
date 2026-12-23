@@ -11,7 +11,7 @@ is the Claude review's, posted by `github-actions[bot]` ([ADR 21](../adr/0021-a-
 agents open pull requests from the owner's account, and nobody can approve their own. CodeRabbit reviews too, asked by
 `fork-coderabbit.yml` on every push; its threads must be resolved, its approval is not needed
 ([ADR 51](../adr/0051-coderabbit-reviews-every-pull-request.md)), and the required check `coderabbit` waits while its review
-runs ([ADR 52](../adr/0052-the-gate-waits-for-a-running-coderabbit-review.md)). The local `master` only ever
+runs, if it starts within 150 s and for at most 40 minutes ([ADR 52](../adr/0052-the-gate-waits-for-a-running-coderabbit-review.md)). The local `master` only ever
 fast-forwards to `origin/master`.
 
 ## At the start of a session

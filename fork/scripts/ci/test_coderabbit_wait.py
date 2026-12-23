@@ -7,39 +7,37 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import coderabbit_wait as w  # noqa: E402
 
-START = 1000.0
-SKIP = w.SUMMARY + "\n<!-- This is an auto-generated comment: skip review by coderabbit.ai -->\nfewer than 10 stars"
-RUNNING = w.SUMMARY + "\n> Currently processing new changes in this PR."
-LIMITED = w.SUMMARY + "\n" + w.RATE_LIMITED + "\n## Review limit reached"
 HEAD = "abc123"
+SKIP = w.SUMMARY + "\n<!-- This is an auto-generated comment: skip review by coderabbit.ai -->\nfewer than 10 stars\ncommit/abc123"
+RUNNING = w.SUMMARY + "\n> Currently processing new changes in this PR.\nbetween 0ld and abc123"
+LIMITED = w.SUMMARY + "\n" + w.RATE_LIMITED + "\n## Review limit reached\nbetween 0ld and abc123"
 FINISHED = SKIP + '\n<!-- final_review_risk_coverage:{"sourceCommitId":"abc123","coveredCommitId":"abc123","kind":"reviewed"} -->'
-OLDER = SKIP + '\n<!-- change_assessment_commit:"0ld" -->'
+OLDER = w.SUMMARY + '\n<!-- change_assessment_commit:"0ld" -->\ncommit/0ld'
+OLD_RUN = w.SUMMARY + '\n> Currently processing new changes in this PR.\nbetween 0lder and 0ld'
 
 
 class StateTests(unittest.TestCase):
     def test_a_review_of_the_head_is_done(self):
-        self.assertEqual(w.state((RUNNING, START + 9), True, HEAD, START), "done")
+        self.assertEqual(w.state(RUNNING, True, HEAD), "done")
 
     def test_no_summary_is_unknown(self):
-        self.assertEqual(w.state(None, False, HEAD, START), "unknown")
+        self.assertEqual(w.state(None, False, HEAD), "unknown")
 
-    def test_a_summary_from_before_the_push_is_unknown(self):
-        self.assertEqual(w.state((OLDER, START - 60), False, HEAD, START), "unknown")
+    def test_a_summary_about_an_earlier_push_is_unknown(self):
+        self.assertEqual(w.state(OLDER, False, HEAD), "unknown")
+        self.assertEqual(w.state(OLD_RUN, False, HEAD), "unknown")
 
     def test_a_summary_covering_the_head_is_done(self):
-        self.assertEqual(w.state((FINISHED, START - 60), False, HEAD, START), "done")
-
-    def test_a_summary_covering_an_older_commit_is_unknown(self):
-        self.assertEqual(w.state((OLDER, START + 9), False, HEAD, START), "unknown")
+        self.assertEqual(w.state(FINISHED, False, HEAD), "done")
 
     def test_running(self):
-        self.assertEqual(w.state((RUNNING, START + 9), False, HEAD, START), "running")
+        self.assertEqual(w.state(RUNNING, False, HEAD), "running")
 
     def test_the_review_limit_is_not_started(self):
-        self.assertEqual(w.state((LIMITED, START + 9), False, HEAD, START), "not_started")
+        self.assertEqual(w.state(LIMITED, False, HEAD), "not_started")
 
     def test_the_skip_notice_decides_nothing(self):
-        self.assertEqual(w.state((SKIP, START + 9), False, HEAD, START), "unknown")
+        self.assertEqual(w.state(SKIP, False, HEAD), "unknown")
 
 
 
