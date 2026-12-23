@@ -1145,6 +1145,30 @@ class DrinksHomeTests(DrinksScreenTest):
         self.tap(161, 112)  # Flush, second of the sheet's five
         self.wait(["process.active==true"], 5, "flush from the sheet")
 
+    def test_descale_asks_first_and_the_drink_comes_back(self):
+        self.home([{"id": "t-a", "name": "A", "weight": 36}])
+        drink_profile = self.m.status()["profile"]
+        descale = (482, 112)  # fifth of the sheet's five
+        self.tap(268, 40, 268, 220)
+        self.tap(*descale)
+        self.tap(268, 100, 268, 220)  # a swipe on the question: as Cancel
+        self.assert_stays_idle()
+        self.tap(268, 40, 268, 220)
+        self.tap(*descale)
+        self.tap(178, 186)  # Cancel
+        self.assert_stays_idle()
+        self.tap(268, 40, 268, 220)
+        self.tap(*descale)
+        self.tap(358, 186)  # Start
+        self.wait(["process.active==true"], 5, "the descale")
+        self.assertIn("Descale", self.m.status()["profile"])
+        self.m.send({"tp": "req:process:deactivate"})  # stopped halfway
+        deadline = time.monotonic() + 10
+        while self.m.status()["profile"] != drink_profile:
+            remaining = deadline - time.monotonic()
+            self.assertGreater(remaining, 0, f"the drink's profile did not come back: {self.m.status()['profile']!r}")
+            self.m.receive(min(remaining, 0.5))
+
     def test_swipe_up_opens_the_menu(self):
         self.home([{"id": "t-a", "name": "A", "weight": 36}])
         self.tap(268, 220, 268, 30)
@@ -1169,7 +1193,7 @@ class DrinksShotTests(DrinksScreenTest):
         self.assertTrue(r > 200 and g > 200 and b > 180, f"no graph button: {(r, g, b)}")
         r, g, b = self.pixel(*self.COFFEE)
         self.assertTrue(r > g > b and r > 25, f"the cup is not full of coffee: {(r, g, b)}")
-        deadline = time.monotonic() + 15  # home after 10 s
+        deadline = time.monotonic() + 35  # home after 30 s
         while not self.drinks_shown():
             self.assertLess(time.monotonic(), deadline, "the summary never went home")
             time.sleep(1)
@@ -1234,7 +1258,7 @@ class DrinksAfterShotTests(DrinksScreenTest):
         self.brew({"id": "t-s", "name": "Last one", "weight": 36, "after": "standby"})
         time.sleep(8)
         self.stop()
-        self.wait(["mode==standby"], 15, "standby once the summary has shown")
+        self.wait(["mode==standby"], 35, "standby once the summary has shown")
 
 
 if __name__ == "__main__":

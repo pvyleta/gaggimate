@@ -11,8 +11,8 @@
 #include <display/core/process/BrewProcess.h>
 
 namespace {
-// Standby waits for the shot's summary on the wide display (10 s), so the result is seen first.
-constexpr uint32_t kStandbyDelayMs = 10000;
+// Standby waits for the shot's summary on the wide display (30 s), so the result is seen first.
+constexpr uint32_t kStandbyDelayMs = 30000;
 constexpr uint32_t kTickMs = 1000;
 } // namespace
 

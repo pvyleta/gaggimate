@@ -39,6 +39,10 @@ class DrinksHome {
 
     // A tap on the selected drink, once applied, opens its brew screen here.
     void onOpenDrink(std::function<void(const drinks::Drink &)> open) { _openDrink = std::move(open); }
+    // Called while the home idles, with the selected drink, so that its brew screen can be drawn ahead.
+    void onIdleDrink(std::function<void(const drinks::Drink &)> idle) { _idleDrink = std::move(idle); }
+    // The drinks as they show, without the sheet, if the picture taken for the sheet is current and `bytes` long.
+    const void *pictureOfDrinks(uint32_t bytes) const;
 
   private:
     enum class Sheet : uint8_t { None, Status, Descale };
@@ -60,6 +64,7 @@ class DrinksHome {
     Controller *_controller;
     DefaultUI *_ui;
     std::function<void(const drinks::Drink &)> _openDrink;
+    std::function<void(const drinks::Drink &)> _idleDrink;
     warm_up::Tracker _warm;
 
     lv_obj_t *_root = nullptr;
@@ -75,6 +80,7 @@ class DrinksHome {
     lv_obj_t *_dots = nullptr;
     lv_obj_t *_sheet = nullptr;
     lv_obj_t *_descale = nullptr; // asks before descaling starts
+    std::string _afterDescale;    // the drink to select again once the descale has ended
 
     bool _visible = false;
     bool _showingNumber = true;
@@ -125,6 +131,7 @@ class DrinksHome {
     bool pullSheetByDriver(bool opening);
     void buildDescale();
     static void onDescaleButton(lv_event_t *e);
+    void restoreAfterDescale();
     bool takePull();        // the pictures for pullSheetByDriver; false if it could not
     bool takeShot();        // draws _row into the picture, if it changed; false if it could not
     void showShot(bool on); // the picture in place of the row, or the row again

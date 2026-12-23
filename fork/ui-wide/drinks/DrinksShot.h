@@ -2,6 +2,7 @@
 #define DRINKS_SHOT_H
 
 #include <cstdint>
+#include <functional>
 #include <lvgl.h>
 #include <string>
 #include <vector>
@@ -27,6 +28,10 @@ class DrinksShot {
 
     // The drink's brew screen, idle: its target and a start button. The brew switch or start runs it.
     void open(const drinks::Drink &drink, lv_obj_t *under = nullptr); // under: what the brew screen slides over
+    // The picture of the drinks the home keeps for its own sheet, if it is current: the slide need not take its own.
+    void pictureOfUnder(std::function<const void *(uint32_t bytes)> picture) { _underPicture = std::move(picture); }
+    // While hidden: the drink's brew screen drawn ahead, so that a tap opens it at once. Cheap when it is already.
+    void prepare(const drinks::Drink &drink);
 
     // For the tests over the simulator's HTTP routes.
     bool visible() const { return _view != View::Hidden; }
@@ -63,7 +68,8 @@ class DrinksShot {
     Bubble _bubbles[kBubbles]{};
     bool _foamOn = false;
     lv_timer_t *_foamTimer = nullptr;
-    int _surfaceY = 0; // the coffee's top, in the root's coordinates
+    int _surfaceY = 0;    // the coffee's top, in the root's coordinates
+    int _levelTarget = 0; // where the wave's frames carry it
     lv_obj_t *_icon = nullptr;
     lv_obj_t *_name = nullptr;
     lv_obj_t *_profile = nullptr;
@@ -74,6 +80,11 @@ class DrinksShot {
     void *_slideUnder = nullptr;
     void *_slideSheet = nullptr;
     uint32_t _slideBytes = 0;
+    std::string _drinkName; // as set, for the graph's title: the label may hold it cut short
+    std::string _profileName;
+    int _shownBar = -1;       // the pressure the caption shows, in tenths of a bar
+    std::string _preparedKey; // what _slideSheet shows of a brew screen drawn ahead; empty: nothing
+    std::function<const void *(uint32_t bytes)> _underPicture;
     std::vector<lv_color_t> _bandBuf; // the band pushRows sends
     lv_obj_t *_unit = nullptr;
     lv_obj_t *_sub = nullptr;
@@ -95,21 +106,27 @@ class DrinksShot {
     void startRun(const std::string &name, const std::string &profile, const lv_img_dsc_t *icon);
     void updateRunning();
     void placeNumber();
-    bool takeSlide(); // the pictures for slideIn and pullOut; false if it could not
-    void slideIn();
+    std::string keyOf(const drinks::Drink &drink) const; // all a brew screen shows of the drink
+    void fill(const drinks::Drink &drink);
+    void setChildren(View view);
+    bool slideBuffers();
+    bool takeSlide(bool sheetTaken = false); // the pictures for slideIn and pullOut; false if it could not
+    void slideIn(bool sheetTaken);
     bool pullOut(); // under the finger, back to the drinks; false if the driver cannot
     void leave();
     void setCaption(const std::string &name, const std::string &profile);
+    void setCaptionText(const char *text);
+    void showPressure(float bar);
     static void coffeeRow(int ly, int y, lv_color_t out[4]);
     void updateDone(uint32_t now);
-    void setFill(float f);
-    void drawFoam(); // moves the wave on, and redraws its band
+    void setFill(float f, bool glide = false);
+    void drawFoam(int oldSurface); // moves the wave on, and redraws its band and the rows the level left
     void invalidateRows(int top, int bottom);
     bool pushRows(const lv_area_t &rows); // sends the band to the panel where it can; false if LVGL must draw it
     void drawCoffee(lv_color_t *buf, const lv_area_t &bufArea, const lv_area_t &clip) const;
     static void onDrawCoffee(lv_event_t *e);
 
-    static void onRootClicked(lv_event_t *e); // also a swipe down
+    static void onRootClicked(lv_event_t *e); // also a swipe up
     static void onStop(lv_event_t *e);
     static void onStart(lv_event_t *e);
     static void onGraph(lv_event_t *e);

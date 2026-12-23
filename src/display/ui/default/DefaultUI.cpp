@@ -635,6 +635,8 @@ void DefaultUI::setupPanel() {
     drinksShot = new DrinksShot(controller, this);
     drinksShot->init();
     drinksHome->onOpenDrink([this](const drinks::Drink &drink) { drinksShot->open(drink, drinksHome->root()); });
+    drinksHome->onIdleDrink([this](const drinks::Drink &drink) { drinksShot->prepare(drink); });
+    drinksShot->pictureOfUnder([this](uint32_t bytes) { return drinksHome->pictureOfDrinks(bytes); });
     drinksHistory = new DrinksHistory(controller);
     drinksHistory->init();
 #endif

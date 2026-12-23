@@ -220,10 +220,22 @@ void DrinksHome::onDescaleButton(lv_event_t *e) {
     if (!start || self->_controller->isActive())
         return;
     // As upstream's cleaning schedule starts it: its utility profile, in brew mode. The status screen shows its steps.
+    // The drink selected before comes back once it ends (loop()), or at once if it did not start: else the brew switch
+    // would descale again under a drink the home shows as selected.
+    self->_afterDescale = self->_selectedId;
     if (self->_controller->getProfileManager()->selectProfile(DESCALING_PROFILE_ID)) {
         self->_controller->setMode(MODE_BREW);
-        self->_controller->activate();
+        self->_controller->activate(true); // this screen is the confirmation: no second one for a warning
     }
+    self->restoreAfterDescale();
+}
+
+void DrinksHome::restoreAfterDescale() {
+    if (_afterDescale.empty() || _controller->isActive())
+        return;
+    const std::string id = std::move(_afterDescale);
+    _afterDescale.clear();
+    _controller->selectDrink(id);
 }
 
 bool DrinksHome::shouldShow(ScreensEnum current, ScreensEnum target) const {
@@ -238,6 +250,7 @@ void DrinksHome::loop(ScreensEnum current, ScreensEnum target) {
     const uint32_t now = lv_tick_get();
     if (_controller->getMode() == MODE_STANDBY)
         _warm.reset();
+    restoreAfterDescale(); // once the descale has ended, finished or stopped
     const bool show = shouldShow(current, target);
     if (show != _visible) {
         _visible = show;
@@ -344,6 +357,15 @@ void DrinksHome::update(uint32_t now) {
         takeShot();
     else if (_pullStale && _sheetShown == Sheet::None && lv_disp_get_inactive_time(nullptr) > 300)
         takePull(); // one picture a pass: each takes a few frames' time
+    else if (_idleDrink && !_showingNumber && _sheetShown == Sheet::None && lv_disp_get_inactive_time(nullptr) > 300) {
+        const int i = drinks::indexOf(_drinks, _selectedId);
+        if (i >= 0)
+            _idleDrink(_drinks[i]);
+    }
+}
+
+const void *DrinksHome::pictureOfDrinks(uint32_t bytes) const {
+    return !_pullStale && _pullBytes >= bytes && _sheetShown == Sheet::None && !_showingNumber ? _underBuf : nullptr;
 }
 
 void DrinksHome::rebuildDrinks() {
