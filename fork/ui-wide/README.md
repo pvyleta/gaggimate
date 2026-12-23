@@ -40,6 +40,8 @@ Try it in the simulator: `bash fork/scripts/sim.sh --wide run --headless`, or `-
 ([testing.md](../docs/development/testing.md) section 3). The simulator also takes taps and pictures over HTTP:
 `POST /sim/tap?x=430&y=112` (add `&tox=&toy=` for a swipe) and `POST /sim/screenshot` (answers with a BMP).
 
+The machine's build is `display-wide-191` ([wide-display.md](../docs/hardware/wide-display.md)).
+
 Try it on the board itself, on a PC's USB and never on the machine: `python -m platformio run -e display-wide-demo -t upload
 --upload-port <port>`. It runs on the simulator's made-up controller and has no link to a real one. It logs each touch.
 

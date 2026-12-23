@@ -31,6 +31,14 @@ check_test_fault() {
     fi
 }
 
+# Only the bench demo may hold the simulator's made-up controller: on the machine it would show invented readings.
+check_mock_controller() {
+    local env=$1 found
+    [[ $env == display-* && $env != *-demo && $env != display-sim* ]] || return 0
+    found=$(grep -a -c MockController ".pio/build/$env/firmware.elf" || true)
+    [[ $found == 0 ]] || { echo "error: $env has the simulator's MockController" >&2 && exit 1; }
+}
+
 log=$(mktemp)
 table=$'| env | flash used (B) | RAM used (B) | firmware.bin (B) |\n|---|---|---|---|'
 regions=""
@@ -38,6 +46,7 @@ for env in "$@"; do
     "$PYTHON" -m platformio run -e "$env" 2>&1 | tee "$log"
     # Read the size and the symbols now: the next env's build may wipe .pio/build.
     check_test_fault "$env"
+    check_mock_controller "$env"
     bytes=$(wc -c <".pio/build/$env/firmware.bin" | tr -d ' ')
     flash=$(used Flash "$log")
     ram=$(used RAM "$log")
