@@ -289,6 +289,73 @@ void DrinksShot::invalidateRows(int top, int bottom) {
         lv_obj_invalidate_area(_coffee, &a);
 }
 
+bool DrinksShot::overlay(lv_obj_t *label, Overlay &out) {
+#ifdef GM_DRIVER_PUSHES_PIXELS
+    lv_area_t c;
+    lv_obj_get_coords(label, &c);
+    const lv_font_t *font = lv_obj_get_style_text_font(label, LV_PART_MAIN);
+    const lv_color_t color = lv_obj_get_style_text_color(label, LV_PART_MAIN);
+    // FNV-1a over what the picture depends on.
+    uint32_t sig = 2166136261u;
+    auto mix = [&sig](const void *p, size_t len) {
+        const auto *b = static_cast<const uint8_t *>(p);
+        for (size_t k = 0; k < len; k++)
+            sig = (sig ^ b[k]) * 16777619u;
+    };
+    const char *text = lv_label_get_text(label);
+    mix(text, std::strlen(text));
+    mix(&c, sizeof(c));
+    mix(&font, sizeof(font));
+    mix(&color, sizeof(color));
+    // A label of more than one colour, or see-through, cannot be taken apart from its picture over black.
+    if (lv_obj_get_style_opa(label, LV_PART_MAIN) < LV_OPA_MAX || lv_obj_get_style_bg_opa(label, LV_PART_MAIN) != LV_OPA_TRANSP ||
+        lv_label_get_recolor(label) || color.ch.green == 0)
+        return false;
+    if (out.obj == label && out.sig == sig && !out.pixels.empty())
+        return true;
+    const uint32_t bytes = lv_snapshot_buf_size_needed(label, LV_IMG_CF_TRUE_COLOR);
+    out.pixels.resize((bytes + sizeof(lv_color_t) - 1) / sizeof(lv_color_t));
+    lv_img_dsc_t dsc;
+    if (lv_snapshot_take_to_buf(label, LV_IMG_CF_TRUE_COLOR, &dsc, out.pixels.data(), bytes) != LV_RES_OK) {
+        out.obj = nullptr;
+        return false;
+    }
+    // The snapshot covers the label and what it draws outside itself, centred on it.
+    const lv_coord_t ext = _lv_obj_get_ext_draw_size(label);
+    out.area = {static_cast<lv_coord_t>(c.x1 - ext), static_cast<lv_coord_t>(c.y1 - ext),
+                static_cast<lv_coord_t>(c.x1 - ext + dsc.header.w - 1), static_cast<lv_coord_t>(c.y1 - ext + dsc.header.h - 1)};
+    out.obj = label;
+    out.sig = sig;
+    out.color = color;
+    return true;
+#else
+    (void)label;
+    (void)out;
+    return false;
+#endif
+}
+
+void DrinksShot::blendOverlay(const Overlay &o, lv_color_t *buf, const lv_area_t &part) const {
+    // Over black the label's pixel is its colour times its coverage; the coverage comes back from the green channel,
+    // the finest of RGB565, and the coffee under it shows through the rest, as LVGL would blend it.
+    lv_area_t a;
+    if (!_lv_area_intersect(&a, &o.area, &part))
+        return;
+    const int ow = lv_area_get_width(&o.area);
+    const int pw = lv_area_get_width(&part);
+    const uint32_t g = o.color.ch.green;
+    for (lv_coord_t y = a.y1; y <= a.y2; y++) {
+        const lv_color_t *src = o.pixels.data() + (y - o.area.y1) * ow + (a.x1 - o.area.x1);
+        lv_color_t *dst = buf + (y - part.y1) * pw + (a.x1 - part.x1);
+        for (lv_coord_t x = a.x1; x <= a.x2; x++, src++, dst++) {
+            const uint32_t cover = std::min<uint32_t>(255, (src->ch.green * 255 + g / 2) / g);
+            if (cover == 0)
+                continue;
+            *dst = cover >= 255 ? o.color : lv_color_mix(o.color, *dst, static_cast<lv_opa_t>(cover));
+        }
+    }
+}
+
 bool DrinksShot::pushRows(const lv_area_t &rows) {
 #ifdef GM_DRIVER_PUSHES_PIXELS
     // While the shot runs, the band of coffee that moves each frame goes to the panel straight from here: LVGL would
@@ -304,8 +371,10 @@ bool DrinksShot::pushRows(const lv_area_t &rows) {
     band.y2 = std::min<lv_coord_t>(band.y2, lv_disp_get_ver_res(nullptr) - 1);
     if (((band.y2 - band.y1 + 1) & 1) != 0)
         return false;
-    // What lies over the band, as stretches of columns.
+    // What lies over the band: labels are laid over the coffee here, from a picture kept while they stay the same;
+    // the columns of anything else are LVGL's to draw.
     std::vector<std::pair<int, int>> taken;
+    size_t used = 0;
     const uint32_t n = lv_obj_get_child_cnt(_root);
     for (uint32_t i = 0; i < n; i++) {
         lv_obj_t *child = lv_obj_get_child(_root, i);
@@ -316,6 +385,14 @@ bool DrinksShot::pushRows(const lv_area_t &rows) {
         const lv_coord_t ext = _lv_obj_get_ext_draw_size(child) + 1;
         if (c.y2 + ext < band.y1 || c.y1 - ext > band.y2)
             continue;
+        if (lv_obj_check_type(child, &lv_label_class)) {
+            if (used == _overlays.size())
+                _overlays.emplace_back();
+            if (overlay(child, _overlays[used])) {
+                used++;
+                continue;
+            }
+        }
         taken.push_back({c.x1 - ext, c.x2 + ext});
     }
     std::sort(taken.begin(), taken.end());
@@ -338,6 +415,8 @@ bool DrinksShot::pushRows(const lv_area_t &rows) {
         lv_color_t *buf = _bandBuf.data();
         std::fill(buf, buf + lv_area_get_size(&part), lv_color_black());
         drawCoffee(buf, part, part);
+        for (size_t i = 0; i < used; i++)
+            blendOverlay(_overlays[i], buf, part);
         driver->pushPixels({static_cast<int16_t>(x1), static_cast<int16_t>(band.y1), static_cast<int16_t>(x2 - x1 + 1),
                             static_cast<int16_t>(height)},
                            reinterpret_cast<const uint16_t *>(buf), static_cast<int16_t>(x2 - x1 + 1));

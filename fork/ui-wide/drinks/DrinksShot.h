@@ -86,6 +86,18 @@ class DrinksShot {
     std::string _preparedKey; // what _slideSheet shows of a brew screen drawn ahead; empty: nothing
     std::function<const void *(uint32_t bytes)> _underPicture;
     std::vector<lv_color_t> _bandBuf; // the band pushRows sends
+    // A label over the band, drawn once over black: its pixels are its colour scaled by its coverage, so it can be
+    // laid over the coffee in the band without LVGL drawing it again each frame.
+    struct Overlay {
+        lv_obj_t *obj = nullptr;
+        lv_area_t area{};   // what the picture covers, on screen
+        uint32_t sig = 0;   // the text, font and place it was drawn with
+        lv_color_t color{}; // the label's text colour
+        std::vector<lv_color_t> pixels;
+    };
+    std::vector<Overlay> _overlays;
+    bool overlay(lv_obj_t *label, Overlay &out); // false: not drawn, so LVGL must draw what it covers
+    void blendOverlay(const Overlay &o, lv_color_t *buf, const lv_area_t &part) const;
     lv_obj_t *_unit = nullptr;
     lv_obj_t *_sub = nullptr;
     lv_obj_t *_stop = nullptr;
