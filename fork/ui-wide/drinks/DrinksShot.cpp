@@ -26,8 +26,9 @@ constexpr uint32_t kLearnGraceMs = 500;   // five of the logic task's passes
 constexpr int kNameY = 162 - kTop;
 constexpr int kSubY = 180 - kTop;
 constexpr int kNumberY = 92 - kTop;
-constexpr int kFoamBox = 20;     // the wave's own box: its centre line sits on the coffee's top
-constexpr int kFoamAmp = 3;      // px either side of the centre line
+constexpr int kFoamAmp = 3;      // px either side of the coffee's level
+constexpr int kCremaPx = 7;      // the crema's depth under the wave
+constexpr int kBandPx = 12;      // what a frame of the wave redraws, either side of the level
 constexpr uint32_t kFoamMs = 20; // the wave's frame time
 
 const lv_color_t kCream = cream();
@@ -58,34 +59,10 @@ void DrinksShot::init() {
 
     _coffee = plain(_root);
     lv_obj_clear_flag(_coffee, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_width(_coffee, kWidth);
-    lv_obj_set_style_bg_opa(_coffee, LV_OPA_COVER, 0);
-    lv_obj_set_style_bg_color(_coffee, kCoffeeTop, 0);
-    lv_obj_set_style_bg_grad_color(_coffee, kCoffeeBottom, 0);
-    lv_obj_set_style_bg_grad_dir(_coffee, LV_GRAD_DIR_VER, 0);
-    auto wave = [this](lv_point_t *points, int width, lv_color_t color) {
-        lv_obj_t *line = lv_line_create(_root);
-        lv_obj_clear_flag(line, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_add_flag(line, LV_OBJ_FLAG_EVENT_BUBBLE);
-        lv_obj_set_size(line, kWidth, kFoamBox);
-        lv_obj_set_style_line_width(line, width, 0);
-        lv_obj_set_style_line_color(line, color, 0);
-        lv_obj_set_style_line_rounded(line, true, 0);
-        lv_line_set_points(line, points, kFoamPoints);
-        return line;
-    };
-    _foam = wave(_foamPts, 8, kCrema);
-    _foamLight = wave(_foamLightPts, 3, kCremaLight);
-    for (auto &bubble : _bubbles) {
-        bubble = plain(_root);
-        lv_obj_clear_flag(bubble, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_set_style_radius(bubble, LV_RADIUS_CIRCLE, 0);
-        lv_obj_set_style_bg_color(bubble, kCremaLight, 0);
-        lv_obj_set_style_bg_opa(bubble, 210, 0);
-        const int i = static_cast<int>(&bubble - _bubbles);
-        const int d = 4 + (i * 3) % 4;
-        lv_obj_set_size(bubble, d, d);
-    }
+    lv_obj_add_flag(_coffee, LV_OBJ_FLAG_EVENT_BUBBLE);
+    lv_obj_set_size(_coffee, kWidth, kHeight);
+    lv_obj_add_event_cb(_coffee, onDrawCoffee, LV_EVENT_DRAW_MAIN, this);
+    _surfaceY = kHeight;
     _foamTimer = lv_timer_create(onFoamTimer, kFoamMs, this);
     lv_timer_pause(_foamTimer);
 
@@ -260,21 +237,28 @@ void DrinksShot::clearWhenSettled(uint32_t now) {
 
 void DrinksShot::setFill(float f) {
     const int h = static_cast<int>(f * kHeight + 0.5f);
-    // A change of the coffee's height redraws all of it, so only when it rose by a pixel.
-    if (h != lv_obj_get_height(_coffee) || _surfaceY != kHeight - h) {
-        lv_obj_set_height(_coffee, h);
-        lv_obj_set_y(_coffee, kHeight - h);
-        _surfaceY = kHeight - h;
-    }
+    const int surface = kHeight - h;
     const bool foam = h > 0 && h < kHeight;
-    for (lv_obj_t *o : {_foam, _foamLight})
-        setHidden(o, !foam);
-    for (lv_obj_t *o : _bubbles)
-        setHidden(o, !foam);
+    if (surface == _surfaceY && foam == _foamOn)
+        return;
+    // Only the rows between the old level and the new one change, with the wave's band around each.
+    invalidateRows(std::min(surface, _surfaceY) - kBandPx, std::max(surface, _surfaceY) + kBandPx);
+    _surfaceY = surface;
+    _foamOn = foam;
+}
+
+void DrinksShot::invalidateRows(int top, int bottom) {
+    lv_area_t a;
+    lv_obj_get_coords(_coffee, &a);
+    const lv_coord_t y0 = a.y1;
+    a.y1 = static_cast<lv_coord_t>(y0 + std::max(top, 0));
+    a.y2 = static_cast<lv_coord_t>(y0 + std::min(bottom, kHeight - 1));
+    if (a.y1 <= a.y2)
+        lv_obj_invalidate_area(_coffee, &a);
 }
 
 void DrinksShot::drawFoam() {
-    // Two waves that travel opposite ways make the surface sway rather than scroll; the bubbles ride the main one.
+    // Two waves that travel opposite ways make the surface sway rather than scroll; the bubbles ride it.
     // Ten minutes around: a float of a long uptime in seconds would step coarser than a frame.
     const float t = (lv_tick_get() % 600000u) / 1000.0f;
     constexpr float kTwoPi = 6.2831853f;
@@ -282,28 +266,81 @@ void DrinksShot::drawFoam() {
         return kFoamAmp *
                (0.65f * std::sin(kTwoPi * (x / 190.0f - t * 0.35f)) + 0.35f * std::sin(kTwoPi * (x / 97.0f + t * 0.5f)));
     };
-    for (int i = 0; i < kFoamPoints; i++) {
-        const float x = i * (kWidth / static_cast<float>(kFoamPoints - 1));
-        _foamPts[i] = {static_cast<lv_coord_t>(x), static_cast<lv_coord_t>(kFoamBox / 2 + surface(x))};
-        _foamLightPts[i] = {static_cast<lv_coord_t>(x), static_cast<lv_coord_t>(kFoamBox / 2 - 2 + surface(x + 23.0f))};
+    for (int x = 0; x < kSurfaceW; x++) {
+        _wave[x] = static_cast<int16_t>(surface(static_cast<float>(x)) * 8.0f);
+        _shine[x] = static_cast<int16_t>((surface(x + 23.0f) - 2.0f) * 8.0f);
     }
-    setY(_foam, _surfaceY - kFoamBox / 2);
-    setY(_foamLight, _surfaceY - kFoamBox / 2);
-    lv_line_set_points(_foam, _foamPts, kFoamPoints);
-    lv_line_set_points(_foamLight, _foamLightPts, kFoamPoints);
     for (int i = 0; i < kBubbles; i++) {
-        const int d = lv_obj_get_width(_bubbles[i]);
+        const int d = 4 + (i * 3) % 4;
         const float speed = 9.0f + (i % 3) * 5.0f;
         const float x = std::fmod(i * 83.0f + t * speed, static_cast<float>(kWidth + 20)) - 10.0f;
-        lv_obj_set_pos(_bubbles[i], static_cast<lv_coord_t>(x - d / 2.0f),
-                       static_cast<lv_coord_t>(_surfaceY + surface(x) + 1 + (i % 2) * 2 - d / 2.0f));
+        const int xi = std::min(std::max(static_cast<int>(x), 0), kSurfaceW - 1);
+        _bubbles[i] = {static_cast<int16_t>(x), static_cast<int16_t>(_surfaceY + 1 + (i % 2) * 2 - _wave[xi] / 8),
+                       static_cast<int16_t>(d)};
     }
+    invalidateRows(_surfaceY - kBandPx, _surfaceY + kBandPx);
 }
 
 void DrinksShot::onFoamTimer(lv_timer_t *t) {
     auto *self = static_cast<DrinksShot *>(t->user_data);
-    if (!lv_obj_has_flag(self->_foam, LV_OBJ_FLAG_HIDDEN))
+    if (self->_foamOn)
         self->drawFoam();
+}
+
+// Straight into LVGL's buffer, a pixel at a time: far cheaper than LVGL drawing two thick wavy lines and bubbles.
+void DrinksShot::onDrawCoffee(lv_event_t *e) {
+    auto *self = static_cast<DrinksShot *>(lv_event_get_user_data(e));
+    lv_draw_ctx_t *ctx = lv_event_get_draw_ctx(e);
+    lv_area_t coords;
+    lv_obj_get_coords(self->_coffee, &coords);
+    lv_area_t clip;
+    if (!_lv_area_intersect(&clip, ctx->clip_area, &coords))
+        return;
+    auto *buf = static_cast<lv_color_t *>(ctx->buf);
+    const lv_area_t *ba = ctx->buf_area;
+    const int stride = lv_area_get_width(ba);
+    const int level = self->_surfaceY;
+    const bool foam = self->_foamOn;
+    const int firstRow = foam ? level - kFoamAmp - 4 : level;
+    for (int y = std::max<int>(clip.y1, coords.y1 + firstRow); y <= clip.y2; y++) {
+        const int ly = y - coords.y1;
+        const lv_color_t coffee = mix(kCoffeeTop, kCoffeeBottom, static_cast<float>(ly) / kHeight);
+        lv_color_t *row = buf + (y - ba->y1) * stride - ba->x1;
+        const int ly8 = ly * 8;
+        // Under the crema's deepest point, the row is plain coffee.
+        const bool plain = !foam || ly > level + kFoamAmp + kCremaPx + 6;
+        for (int x = clip.x1; x <= clip.x2; x++) {
+            if (plain) {
+                row[x] = coffee;
+                continue;
+            }
+            const int lx = std::min(std::max(x - coords.x1, 0), kSurfaceW - 1);
+            const int top8 = level * 8 - self->_wave[lx]; // the surface, in eighths of a pixel
+            const int below8 = ly8 + 8 - top8;            // how far this pixel's bottom is under it
+            if (below8 <= 0)
+                continue;
+            lv_color_t c = below8 < kCremaPx * 8 ? kCrema : mix(kCrema, coffee, std::min(1.0f, (below8 - kCremaPx * 8) / 32.0f));
+            const int shine8 = level * 8 - self->_shine[lx];
+            const int fromShine = std::abs(ly8 + 4 - shine8);
+            if (fromShine < 12)
+                c = mix(kCremaLight, c, fromShine / 12.0f);
+            row[x] = below8 >= 8 ? c : lv_color_mix(c, row[x], static_cast<lv_opa_t>(below8 * 32 - 1)); // the edge, smoothed
+        }
+    }
+    if (!foam)
+        return;
+    for (const Bubble &b : self->_bubbles) {
+        const int r = b.d / 2;
+        for (int y = std::max<int>(clip.y1, coords.y1 + b.y - r); y <= std::min<int>(clip.y2, coords.y1 + b.y + r); y++) {
+            lv_color_t *row = buf + (y - ba->y1) * stride - ba->x1;
+            const int dy = y - coords.y1 - b.y;
+            for (int x = std::max<int>(clip.x1, coords.x1 + b.x - r); x <= std::min<int>(clip.x2, coords.x1 + b.x + r); x++) {
+                const int dx = x - coords.x1 - b.x;
+                if (dx * dx + dy * dy <= r * r)
+                    row[x] = lv_color_mix(kCremaLight, row[x], 210);
+            }
+        }
+    }
 }
 
 void DrinksShot::startRun(const std::string &name, const std::string &profile, const lv_img_dsc_t *icon) {

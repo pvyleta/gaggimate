@@ -518,6 +518,7 @@ void DrinksHome::onMenuGesture(lv_event_t *e) {
     auto *self = static_cast<DrinksHome *>(lv_event_get_user_data(e));
     if (lv_indev_get_gesture_dir(lv_indev_get_act()) != LV_DIR_BOTTOM || self->_controller->isActive())
         return;
+    self->touch(); // back on the drinks, not on the idle temperature
     lv_indev_wait_release(lv_indev_get_act());
 #ifdef GM_DRIVER_SLIDES_STRIP
     self->_ui->onSwipe(FrameChange::SlideDown); // the menu goes down with the finger
@@ -570,8 +571,10 @@ bool DrinksHome::takeShot() {
 bool DrinksHome::slideByDriver() {
 #ifdef GM_DRIVER_SLIDES_STRIP
     // The driver sends the picture straight to the panel, without LVGL drawing a frame: as the profile picker does.
+    // Only under a finger: the scroll that ends a slide sends SCROLL_BEGIN too, with no touch behind it.
     Driver *driver = _ui->getPanelDriver();
-    if (driver == nullptr || !driver->canSlideStrip() || lv_obj_has_flag(_shot, LV_OBJ_FLAG_HIDDEN))
+    if (lv_indev_get_act() == nullptr || driver == nullptr || !driver->canSlideStrip() ||
+        lv_obj_has_flag(_shot, LV_OBJ_FLAG_HIDDEN))
         return false;
     lv_area_t at;
     lv_obj_get_coords(_strip, &at);

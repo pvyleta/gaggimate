@@ -50,14 +50,17 @@ class DrinksShot {
 
     lv_obj_t *_root = nullptr;
     lv_obj_t *_coffee = nullptr;
-    // The crema's surface: a wave and a few bubbles that drift along it while the shot runs.
-    static constexpr int kFoamPoints = 28;
+    // The coffee, drawn straight into the frame: its crema's surface is a wave with a few bubbles drifting along it while
+    // the shot runs, and a frame redraws only the band the wave moves in.
+    static constexpr int kSurfaceW = 536; // kWidth
     static constexpr int kBubbles = 7;
-    lv_obj_t *_foam = nullptr;
-    lv_obj_t *_foamLight = nullptr;
-    lv_point_t _foamPts[kFoamPoints]{};
-    lv_point_t _foamLightPts[kFoamPoints]{};
-    lv_obj_t *_bubbles[kBubbles]{};
+    struct Bubble {
+        int16_t x, y, d; // centre and diameter, in the coffee's coordinates
+    };
+    int16_t _wave[kSurfaceW]{};  // the surface's height at each column, in eighths of a pixel above _surfaceY
+    int16_t _shine[kSurfaceW]{}; // the light streak's, the same way
+    Bubble _bubbles[kBubbles]{};
+    bool _foamOn = false;
     lv_timer_t *_foamTimer = nullptr;
     int _surfaceY = 0; // the coffee's top, in the root's coordinates
     lv_obj_t *_icon = nullptr;
@@ -85,7 +88,9 @@ class DrinksShot {
     void updateRunning();
     void updateDone(uint32_t now);
     void setFill(float f);
-    void drawFoam();
+    void drawFoam(); // moves the wave on, and redraws its band
+    void invalidateRows(int top, int bottom);
+    static void onDrawCoffee(lv_event_t *e);
 
     static void onRootClicked(lv_event_t *e); // also a swipe down
     static void onStop(lv_event_t *e);
