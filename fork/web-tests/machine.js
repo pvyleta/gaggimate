@@ -75,17 +75,40 @@ export const PROFILES = [
   },
 ];
 
-// The module as the web UI sees it: the WebSocket API with profiles that saves change, and /api/settings. A request it
+export const DRINKS = [
+  {
+    id: 'd1',
+    name: 'Espresso',
+    icon: 'auto',
+    profile: 'classic',
+    weight: 0,
+    after: 'none',
+    steamTimeout: 5,
+  },
+  {
+    id: 'd2',
+    name: 'Cappuccino',
+    icon: 'auto',
+    profile: 'nine-bar',
+    weight: 38,
+    after: 'steam',
+    steamTimeout: 5,
+  },
+];
+
+// The module as the web UI sees it: the WebSocket API with profiles and drinks that saves change, and /api/settings. A request it
 // has no answer for fails the test, so a page cannot quietly depend on something the mock leaves out.
 export class Machine {
   profiles = structuredClone(PROFILES);
+  drinks = structuredClone(DRINKS);
+  #socket = null;
   // Every request the page sent, in order.
   requests = [];
   unanswered = [];
   // By request type: a function from the request to the response's fields. Tests replace entries to make a call fail.
   handlers = {
-    // A module that keeps no drinks. The navigation asks on every page once the Drinks page (#383) is in.
-    'req:drinks:list': () => ({ error: 'Drinks unavailable' }),
+    'req:drinks:list': () => ({ drinks: this.drinks }),
+    'req:drinks:save': ({ drinks }) => ({ drinks: (this.drinks = drinks) }),
     'req:profiles:list': () => ({ profiles: this.profiles }),
     'req:profiles:load': ({ id }) => ({ profile: this.profiles.find(p => p.id === id) }),
     'req:profiles:save': ({ profile }) => {
@@ -101,6 +124,11 @@ export class Machine {
     return this.requests.filter(r => r.tp === type);
   }
 
+  // Drops the connection as a Wi-Fi gap does. The page reconnects by itself about a second later.
+  async drop() {
+    await this.#socket.close();
+  }
+
   async install(page) {
     await page.route('**/api/**', route => {
       const { pathname } = new URL(route.request().url());
@@ -111,6 +139,7 @@ export class Machine {
       return route.fulfill({ status: 501 });
     });
     await page.routeWebSocket('**/ws', ws => {
+      this.#socket = ws;
       ws.onMessage(text => {
         const request = JSON.parse(text);
         this.requests.push(request);
