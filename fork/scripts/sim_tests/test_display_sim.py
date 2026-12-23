@@ -1118,6 +1118,13 @@ class DrinksHomeTests(DrinksScreenTest):
         self.tap(335, 116)  # Steam, third of the sheet's four
         self.wait(["mode==steam"], 5, "steam from the sheet")
 
+    def test_flush_from_the_sheet(self):
+        self.home([{"id": "t-a", "name": "A", "weight": 36}])
+        self.assertNotEqual(self.get_json("/api/settings").get("flushDuration", 5), 0)  # a timed flush: a tap runs it
+        self.tap(268, 40, 268, 220)
+        self.tap(201, 116)  # Flush, second of the sheet's four
+        self.wait(["process.active==true"], 5, "flush from the sheet")
+
     def test_swipe_up_opens_the_menu(self):
         self.home([{"id": "t-a", "name": "A", "weight": 36}])
         self.tap(268, 220, 268, 30)
