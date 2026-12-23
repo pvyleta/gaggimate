@@ -84,6 +84,8 @@ export class Machine {
   unanswered = [];
   // By request type: a function from the request to the response's fields. Tests replace entries to make a call fail.
   handlers = {
+    // A module that keeps no drinks. The navigation asks on every page once the Drinks page (#383) is in.
+    'req:drinks:list': () => ({ error: 'Drinks unavailable' }),
     'req:profiles:list': () => ({ profiles: this.profiles }),
     'req:profiles:load': ({ id }) => ({ profile: this.profiles.find(p => p.id === id) }),
     'req:profiles:save': ({ profile }) => {
