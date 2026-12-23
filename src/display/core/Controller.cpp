@@ -1697,6 +1697,10 @@ VolumetricMeasurementSource Controller::getEffectiveScaleSource() const {
 }
 
 VolumetricMeasurementSource Controller::getGrindScaleSource() const {
+#ifdef GM_SIM_SCALE // the demo weighs the grind on its simulated scale
+    if (isHardwareScaleHealthy())
+        return VolumetricMeasurementSource::HARDWARE;
+#endif
     return isBluetoothScaleHealthy() ? VolumetricMeasurementSource::BLUETOOTH : VolumetricMeasurementSource::INACTIVE;
 }
 

@@ -30,6 +30,8 @@ void MockController::setPump(const PumpCommand &c) {
 }
 
 void MockController::setRelay(const RelayCommand &c) {
+    if (c.index == 1)
+        grinding = c.open;
     if (c.index != 0)
         return;
     if (c.open && !brewValveOpen)
@@ -79,6 +81,9 @@ void MockController::update() {
         if (puckWater > PUCK_ABSORBS_ML)
             cupWeight += flow * dt;
     }
+
+    if (grinding)
+        cupWeight += 1.5f * dt; // a grinder over the same scale
 
     if (now - lastSensorMs >= 100) {
         lastSensorMs = now;
