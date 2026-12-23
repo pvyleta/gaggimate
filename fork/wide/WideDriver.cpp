@@ -34,7 +34,7 @@ constexpr uint32_t TOUCH_READ_MS = 10;
 constexpr int RELEASED_READS = 3;
 constexpr float FLICK_PX_PER_MS = 0.3f; // let go at this speed, a drag goes on where it was heading
 constexpr float SETTLES_FROM = 0.4f;    // let go slower, it settles from this far in
-constexpr int ROWS_AT_ONCE = 8; // even, as the panel wants
+constexpr int ROWS_AT_ONCE = 8;         // even, as the panel wants
 
 // a to b in 32 steps, all three colours of an RGB565 pixel at once
 inline uint16_t blend(uint32_t a, uint32_t b, uint32_t step) {
