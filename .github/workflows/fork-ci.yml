@@ -105,6 +105,8 @@ jobs:
       - run: python -m unittest discover -s fork/scripts/ci -p "test_claude_review.py"
       # The split of the BlackPill sim's Robot files between its CI shards: no file may fall out of every shard (T-98).
       - run: python -m unittest discover -s fork/scripts/ci -p "test_shard_robot.py"
+      # The required check that waits for a running CodeRabbit review (ADR 52).
+      - run: python -m unittest discover -s fork/scripts/ci -p "test_coderabbit_wait.py"
       # The wide display's UI must declare the same screens, variables and actions as upstream's (ADR 47).
       - run: python -m unittest discover -s fork/scripts/ci -p "test_check_wide_ui.py"
       - run: python fork/scripts/ci/check_wide_ui.py

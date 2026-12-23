@@ -1,6 +1,6 @@
 # 51. CodeRabbit reviews every pull request, and its threads must be resolved
 
-- **Status:** Accepted; supersedes ADR 48
+- **Status:** Accepted; supersedes ADR 48; amended by [ADR 52](0052-the-gate-waits-for-a-running-coderabbit-review.md)
 - **Date:** 2026-12-23
 - **Decided by:** Owner (2026-12-23)
 
