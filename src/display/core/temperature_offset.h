@@ -5,13 +5,13 @@
 // brewing temperature. The drop comes from heat lost to the room, so it shrinks as the machine cools and is gone at room
 // temperature. A constant offset would show a cold machine well below room temperature.
 //
-// Below FULL_FROM_C the offset is scaled linearly, from nothing at AMBIENT_C to all of it at FULL_FROM_C. From
-// FULL_FROM_C up it applies whole, so brew, hot water and steam setpoints are the same as with a constant offset.
-// boilerSetpoint() is the inverse of shownTemperature(), so the shown temperature settles on the target.
+// Below FULL_FROM_C, the typical brewing temperature at which the offset is measured, the offset is scaled linearly,
+// from nothing at AMBIENT_C to all of it at FULL_FROM_C. boilerSetpoint() is the inverse of shownTemperature(), so the
+// shown temperature settles on the target.
 namespace TemperatureOffset {
 
 constexpr float AMBIENT_C = 25.0f; // assumed room temperature
-constexpr float FULL_FROM_C = 80.0f;
+constexpr float FULL_FROM_C = 95.0f;
 constexpr float SPAN_C = FULL_FROM_C - AMBIENT_C;
 
 // A negative offset this large would make the scaled range run backwards; it is applied whole instead.

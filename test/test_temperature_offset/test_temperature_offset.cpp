@@ -21,10 +21,10 @@ void test_zero_offset_is_identity() {
 
 void test_offset_applies_whole_from_full_from_c() {
     TEST_ASSERT_EQUAL_FLOAT(FULL_FROM_C + 10.0f, boilerSetpoint(FULL_FROM_C, 10.0f));
-    TEST_ASSERT_EQUAL_FLOAT(103.0f, boilerSetpoint(93.0f, 10.0f));
+    TEST_ASSERT_EQUAL_FLOAT(110.0f, boilerSetpoint(100.0f, 10.0f));
     TEST_ASSERT_EQUAL_FLOAT(150.0f, boilerSetpoint(140.0f, 10.0f));
     TEST_ASSERT_EQUAL_FLOAT(FULL_FROM_C, shownTemperature(FULL_FROM_C + 10.0f, 10.0f));
-    TEST_ASSERT_EQUAL_FLOAT(93.0f, shownTemperature(103.0f, 10.0f));
+    TEST_ASSERT_EQUAL_FLOAT(100.0f, shownTemperature(110.0f, 10.0f));
     TEST_ASSERT_EQUAL_FLOAT(140.0f, shownTemperature(150.0f, 10.0f));
 }
 
@@ -38,6 +38,7 @@ void test_offset_scales_linearly_in_between() {
     const float mid = (AMBIENT_C + FULL_FROM_C) / 2.0f;
     TEST_ASSERT_EQUAL_FLOAT(mid + 5.0f, boilerSetpoint(mid, 10.0f));
     TEST_ASSERT_EQUAL_FLOAT(mid - 2.0f, boilerSetpoint(mid, -4.0f));
+    TEST_ASSERT_EQUAL_FLOAT(97.0f, boilerSetpoint(88.0f, 10.0f));
 }
 
 void test_shown_is_inverse_of_setpoint() {
