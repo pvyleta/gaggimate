@@ -1,0 +1,25 @@
+# Asks CodeRabbit for a review on every push to a pull request into master (ADR 51). CodeRabbit's free plan for
+# open-source repositories reviews by itself only once a repository has 10 stars; below that it waits for
+# `@coderabbitai review`. Its approval is one of the two the merge gate requires, and a push dismisses it, so every push
+# asks again. A pull request from another repository gets a read-only token here: its author or the owner asks by hand.
+name: CodeRabbit trigger
+
+on:
+  pull_request:
+    branches: [master]
+    types: [opened, reopened, synchronize, ready_for_review]
+
+permissions: {}
+
+jobs:
+  ask:
+    if: ${{ !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -f body='@coderabbitai review' --silent

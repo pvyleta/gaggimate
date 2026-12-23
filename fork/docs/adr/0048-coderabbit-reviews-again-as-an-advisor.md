@@ -1,6 +1,6 @@
 # 48. CodeRabbit reviews again, as an advisor outside the gate
 
-- **Status:** Accepted; amends ADR 21
+- **Status:** Superseded by [ADR 51](0051-coderabbit-and-claude-both-approve.md)
 - **Date:** 2026-12-15
 - **Decided by:** Owner (2026-12-15)
 

@@ -1,8 +1,9 @@
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
 #
-# CodeRabbit is an advisory second reviewer on the free open-source plan (ADR 48). It is not part of the merge gate: the
-# Claude review (ADR 21) gives the required check and the approval, so CodeRabbit posts no status check and never
-# requests changes, which would block a pull request it cannot later approve.
+# CodeRabbit is the second required reviewer of the merge gate, beside the Claude review (ADR 51): its approval is one
+# of the two the ruleset requires. It requests changes while a finding of its own is open and approves once they are
+# resolved. Below 10 stars its free plan does not review by itself; .github/workflows/fork-coderabbit.yml asks it on
+# every push. It does not approve a pull request that changes this file: the owner merges that one past the gate.
 language: en-US
 
 reviews:
@@ -11,7 +12,7 @@ reviews:
     enabled: true
     drafts: false
   commit_status: false
-  request_changes_workflow: false
+  request_changes_workflow: true
   review_status: true
   poem: false
   in_progress_fortune: false

@@ -62,7 +62,7 @@ what they decided, and `git show ba6627a^:LEDGER.md` has their rows. Numbers fro
 | [18](0018-helpful-ids-stay-in-code-comments.md) | Helpful IDs stay in code comments | Accepted | 2026-12-08 | D-18 |
 | [19](0019-no-nightly-agents-publish-and-install.md) | No nightly; agents publish and install test builds | Accepted; amended by ADR 23 | 2026-12-08 | D-19 |
 | [20](0020-merge-commits-allowed-for-upstream-merges.md) | Merge commits allowed for upstream merges | Accepted | 2026-12-08 | D-20 |
-| [21](0021-a-claude-review-replaces-coderabbit-in.md) | A Claude review replaces CodeRabbit in the merge gate | Accepted; amended by ADR 37, ADR 38, ADR 45 and ADR 48 | 2026-12-09 | D-21 |
+| [21](0021-a-claude-review-replaces-coderabbit-in.md) | A Claude review replaces CodeRabbit in the merge gate | Accepted; amended by ADR 37, ADR 38, ADR 45, ADR 48 and ADR 51 | 2026-12-09 | D-21 |
 | [22](0022-one-file-per-ledger-entry-and.md) | One file per ledger entry and card | Superseded by ADR 27 and ADR 29 | 2026-12-09 | D-T74-1 |
 | [23](0023-what-an-agent-may-install-without.md) | What an agent may install without asking | Accepted; amended by the install script (#208) | 2026-12-09 | D-T80-1 |
 | [24](0024-the-standby-timeout-caps-a-steam.md) | The standby timeout caps a steam rocker left on | Accepted | 2026-12-09 | D-T82-1 |
@@ -89,5 +89,6 @@ what they decided, and `git show ba6627a^:LEDGER.md` has their rows. Numbers fro
 | [45](0045-kimi-is-an-independent-second-review-gate.md) | Kimi is an independent second review gate | Superseded by ADR 46 | 2026-12-13 | |
 | [46](0046-the-kimi-review-is-removed.md) | The Kimi review is removed | Accepted; supersedes ADR 45 | 2026-12-13 | |
 | [47](0047-a-wide-touch-display-replaces-the-module.md) | A wide touch display replaces the module, laid out in a second EEZ project | Accepted; amends ADRs 10 and 11 | 2026-12-15 | |
-| [48](0048-coderabbit-reviews-again-as-an-advisor.md) | CodeRabbit reviews again, as an advisor outside the gate | Accepted; amends ADR 21 | 2026-12-15 | |
+| [48](0048-coderabbit-reviews-again-as-an-advisor.md) | CodeRabbit reviews again, as an advisor outside the gate | Superseded by ADR 51 | 2026-12-15 | |
 | [49](0049-a-workflow-resolves-merge-conflicts.md) | A workflow resolves pull requests' merge conflicts, or flags them | Accepted | 2026-12-19 | |
+| [51](0051-coderabbit-and-claude-both-approve.md) | CodeRabbit and the Claude review both approve | Accepted; amends ADR 21, supersedes ADR 48 | 2026-12-23 | |

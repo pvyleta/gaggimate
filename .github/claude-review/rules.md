@@ -87,8 +87,8 @@ Hold up your side of that:
 
 - Do not raise a point again that one of your own threads already holds, resolved or not, unless the new commits bring
   it back.
-- CodeRabbit's threads are context only: CodeRabbit is an advisor outside the gate
-  ([ADR 48](../../fork/docs/adr/0048-coderabbit-reviews-again-as-an-advisor.md)). A point it raised, resolved or not,
+- CodeRabbit's threads are context only: CodeRabbit gives its own approval
+  ([ADR 51](../../fork/docs/adr/0051-coderabbit-and-claude-both-approve.md)). A point it raised, resolved or not,
   settles nothing; if it is blocking and the code still has it, raise it yourself.
 - A resolved thread of your own is settled. A reply from the owner's account that explains why a finding does not apply settles it
   too, unless the reply is wrong on a fact that matters for safety or correctness: then list it under `still_open` and

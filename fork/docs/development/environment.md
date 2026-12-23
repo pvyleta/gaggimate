@@ -292,7 +292,8 @@ token, and the upstream workflows that ask for `pull-requests: write` are disabl
 |---|---|---|---|
 | Fork CI | `fork-ci.yml` | active | The fork's checks (4.2). |
 | Fork sim nightly | `fork-sim-nightly.yml` | active | The whole BlackPill simulator suite on `master` (4.2). |
-| Claude review | `claude-review.yml` | active | The required review and approval (4.3). |
+| Claude review | `claude-review.yml` | active | The required review and one of the two approvals (4.3). |
+| CodeRabbit trigger | `fork-coderabbit.yml` | active | Posts `@coderabbitai review` on every push to a pull request into `master` (4.3, ADR 51). |
 | Claude | `claude.yml` | disabled manually | The Claude GitHub Action, on the owner's `@claude` only (4.3). Disabled 2026-12-12: in over 1,200 runs it never completed one, and every comment and review started a skipped run. |
 | CodeQL | none (default setup) | active | 4.3 |
 | `check.yml` | `check.yml` | active | Upstream's: `platformio check` on the stock `display` (not blocking) and `controller` envs. |
@@ -423,12 +424,12 @@ with `python -m unittest discover -s <folder> -p "test_*.py"`.
 
 | Service | How it works | Config in the repository | Secret |
 |---|---|---|---|
-| Claude review | The workflow `claude-review.yml`, on every pull request ([ADR 21](../adr/0021-a-claude-review-replaces-coderabbit-in.md)). `fork/scripts/ci/claude_review.py` gathers the change and the earlier review threads; Claude Code (`anthropics/claude-code-action` v1, pinned by SHA) reads them on the owner's subscription token, the same as the Claude GitHub Action's, with read-only tools (`Read`, `Grep`, `Glob`, at most 80 turns); the script posts its findings as one review from `github-actions[bot]`. The review approves when no finding is blocking and none from an earlier round is still open, and requests changes otherwise. It reports the check `claude-review` and gives the one approving review the merge gate needs; the repository lets Actions approve pull requests for this (4.1). Model: `opus` for every pull request. Findings are short, the suggested fix folded; nits are folded into the review's text and open no thread ([ADR 34](../adr/0034-the-claude-review-runs-on-opus-and-is-terse.md), 2026-12-10). | `.github/claude-review/rules.md` (what to report, the STRICT paths, the settled points); the answer's shape is in the script | `CLAUDE_CODE_OAUTH_TOKEN` |
+| Claude review | The workflow `claude-review.yml`, on every pull request ([ADR 21](../adr/0021-a-claude-review-replaces-coderabbit-in.md)). `fork/scripts/ci/claude_review.py` gathers the change and the earlier review threads; Claude Code (`anthropics/claude-code-action` v1, pinned by SHA) reads them on the owner's subscription token, the same as the Claude GitHub Action's, with read-only tools (`Read`, `Grep`, `Glob`, at most 80 turns); the script posts its findings as one review from `github-actions[bot]`. The review approves when no finding is blocking and none from an earlier round is still open, and requests changes otherwise. It reports the check `claude-review` and gives one of the two approving reviews the merge gate needs; the repository lets Actions approve pull requests for this (4.1). Model: `opus` for every pull request. Findings are short, the suggested fix folded; nits are folded into the review's text and open no thread ([ADR 34](../adr/0034-the-claude-review-runs-on-opus-and-is-terse.md), 2026-12-10). | `.github/claude-review/rules.md` (what to report, the STRICT paths, the settled points); the answer's shape is in the script | `CLAUDE_CODE_OAUTH_TOKEN` |
 | Local Claude review | `bash fork/scripts/dev/local_review.sh [base-ref]` on the PC, optional and only when the owner asks for it ([ADR 38](../adr/0038-the-pc-runs-only-what-covers-the-change.md), 2026-12-11): the same rules through the local `claude` CLI (`claude` on PATH, else `~/.local/bin/claude`). It removes `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` from the CLI's environment, so it never bills an API key. Committed changes only. | the same rules | none |
 | SonarQube Cloud | Organization `pvyleta`, project `pvyleta_gaggimate`, public, free plan; the analysis runs in CI (job `sonar`). It reports the check `SonarCloud Code Analysis`. No coverage is measured, so coverage is left out of the quality gate. Findings that do not fit the fork's code are excluded in the properties file, each with its reason (below). | `sonar-project.properties` | `SONAR_TOKEN` |
 | CodeQL | Default setup (Settings > Code security), not a workflow file: actions, c-cpp, csharp, javascript-typescript and python. Only the aggregate check `CodeQL` is required, not the `Analyze (...)` jobs. | none | none |
 | Claude GitHub Action | `claude.yml`, with the Claude GitHub App on the repository. Disabled in the settings since 2026-12-12 (unused); enabled, it runs only when the owner writes `@claude` in a comment or review, never by itself, and not on a pull request from another repository: it reads the pull request first and ends without running the action ([ADR 41](../adr/0041-the-review-reads-its-rules-from-the-base.md), 2026-12-12). | `.github/workflows/claude.yml` | `CLAUDE_CODE_OAUTH_TOKEN` |
-| CodeRabbit | GitHub App on the free open-source plan; reviews every non-draft pull request as an advisor, outside the merge gate: no status check, never requests changes ([ADR 48](../adr/0048-coderabbit-reviews-again-as-an-advisor.md), 2026-12-15). Off 2026-12-09 to 2026-12-15 ([ADR 21](../adr/0021-a-claude-review-replaces-coderabbit-in.md)). `.claude/settings.json` still denies `coderabbit` and `cr` with `--use-credits` (5). | `.coderabbit.yaml` | none |
+| CodeRabbit | GitHub App on the free open-source plan; one of the merge gate's two required approvals, beside the Claude review ([ADR 51](../adr/0051-coderabbit-and-claude-both-approve.md), 2026-12-23). Below 10 stars it reviews only when asked: `fork-coderabbit.yml` posts `@coderabbitai review` on every push to a pull request into `master`. It requests changes while its findings are open and approves once they are resolved. `.claude/settings.json` still denies `coderabbit` and `cr` with `--use-credits` (5). | `.coderabbit.yaml`, `.github/workflows/fork-coderabbit.yml` | none |
 
 How the Claude review behaves:
 
@@ -460,8 +461,8 @@ How the Claude review behaves:
   under `.claude-pr/`; the flag is there because the base's settings have a hook that runs a script from the checkout
   ([ADR 41](../adr/0041-the-review-reads-its-rules-from-the-base.md)).
 - Only the owner's replies in review threads reach Claude, besides the review's own earlier findings.
-- A CodeRabbit "changes requested" left from before 2026-12-10 still blocks its pull request; since ADR 48 CodeRabbit
-  never requests changes. Dismissing one is the owner's call:
+- A CodeRabbit "changes requested" blocks its pull request until CodeRabbit approves; a stale one it no longer
+  reviews can be dismissed. Dismissing one is the owner's call:
   `gh api -X PUT repos/pvyleta/gaggimate/pulls/<n>/reviews/<id>/dismissals -f message=... -f event=DISMISS`.
 
 How SonarQube Cloud's findings are handled:
@@ -482,7 +483,7 @@ How SonarQube Cloud's findings are handled:
 The ruleset "master merge gate" (id 29035421, Settings > Rules) protects the default branch:
 
 - no deletion and no force push;
-- a pull request with one approving review, stale approvals dismissed on a push, every conversation resolved, squash
+- a pull request with two approving reviews (since 2026-12-23, ADR 51), stale approvals dismissed on a push, every conversation resolved, squash
   merges or merge commits, no rebase merges;
 - the checks `ci-gate` and `claude-review` (both from GitHub Actions, app id 15368), `CodeQL` (57789) and
   `SonarCloud Code Analysis` (12526). The branch need not be up to date with `master` (strict checks are off);
@@ -490,7 +491,8 @@ The ruleset "master merge gate" (id 29035421, Settings > Rules) protects the def
   `current_user_can_bypass: pull_requests_only`). That is the owner's, never an agent's. Nobody can push `master`, not
   even with the owner's token.
 
-The approving review is the Claude review's ([ADR 21](../adr/0021-a-claude-review-replaces-coderabbit-in.md)): agents
+The approving reviews are the Claude review's ([ADR 21](../adr/0021-a-claude-review-replaces-coderabbit-in.md)) and
+CodeRabbit's ([ADR 51](../adr/0051-coderabbit-and-claude-both-approve.md)): agents
 open pull requests from the owner's account, and nobody can approve their own. An upstream merge lands as a merge
 commit, which is why the gate allows one ([ADR 20](../adr/0020-merge-commits-allowed-for-upstream-merges.md),
 [upstream-merge.md](../runbooks/upstream-merge.md)). Nothing enforces which pull request uses which: agents use
