@@ -43,7 +43,7 @@ struct StripSlide {
 };
 
 #define GM_DRIVER_PUSHES_PIXELS 1 // the same for pushPixels()
-#define GM_DRIVER_PULLS_SHEET 1 // the same for pullSheet() and for DefaultUI::onSwipe()'s stillTop
+#define GM_DRIVER_PULLS_SHEET 1   // the same for pullSheet(), slideSheet() and DefaultUI::onSwipe()'s stillTop
 
 // A sheet that the finger pulls down over what shows, or pushes back up. Row r of either picture starts at r * stride.
 struct SheetPull {
@@ -81,6 +81,9 @@ class Driver {
     virtual bool canPullSheet() const { return false; }
     // Called with the finger down. Blocks until it has lifted and the sheet has settled, and returns whether it is open then.
     virtual bool pullSheet(const SheetPull &pull) { return pull.opening; }
+    virtual bool canSlideSheet() const { return false; }
+    // Slides the sheet all the way down (opening) or up, with no finger. Blocks until it is there.
+    virtual void slideSheet(const SheetPull &pull) {}
     virtual bool canPushPixels() const { return false; }
     // Shows a picture at once, outside LVGL's drawing. Row r starts at r * stride, in LVGL's byte order. The area must
     // lie on the screen, with even positions and sizes. Call it from LVGL's task, never while LVGL draws; the picture

@@ -448,6 +448,13 @@ bool WideDriver::pullSheet(const SheetPull &pull) {
     return ends;
 }
 
+void WideDriver::slideSheet(const SheetPull &pull) {
+    const float h = pull.area.h;
+    const float target = pull.opening ? h : 0.0f;
+    ease(h - target, target, SLIDE_MS, [&](float at) { pushSheet(pull, static_cast<int>(at)); });
+    pushSheet(pull, static_cast<int>(target));
+}
+
 // Shows the sheet's last rows above, as many as are open, and what it covers below them.
 void WideDriver::pushSheet(const SheetPull &pull, int open) {
     const int w = pull.area.w;

@@ -28,6 +28,8 @@ class WideDriver : public Driver, public Display {
     int16_t slideStrip(const StripSlide &slide) override;
     bool canPullSheet() const override { return true; }
     bool pullSheet(const SheetPull &pull) override;
+    bool canSlideSheet() const override { return true; }
+    void slideSheet(const SheetPull &pull) override;
     bool canPushPixels() const override { return true; }
     void pushPixels(const FrameArea &area, const uint16_t *pixels, int16_t stride) override;
 
