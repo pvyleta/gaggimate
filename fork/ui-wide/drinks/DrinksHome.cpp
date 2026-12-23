@@ -279,7 +279,8 @@ void DrinksHome::update(uint32_t now) {
     if (inkStep != _inkStep) {
         _inkStep = inkStep;
         _ink = warm ? kCream : mix(mix(kCold, kHot, static_cast<float>(inkStep) / kInkSteps), lv_color_white(), 0.12f);
-        _builtKey.clear();
+        if (!_cells.empty())
+            applyInk(); // in place: a rebuild would drop a touch on the row
     }
     rebuildDrinks();
 }
@@ -304,13 +305,13 @@ void DrinksHome::rebuildDrinks() {
             const float profileWeight = hasProfile && profile.isVolumetric() ? profile.getTotalVolume() : 0.0f;
             _looks.push_back({drinkIconImage(drinks::iconFor(d, profileWeight)), weightText(d, hasProfile ? &profile : nullptr)});
         }
-        _builtKey.clear();
+        _rowBuilt = false;
     }
-    if (!_builtKey.empty()) {
+    if (_rowBuilt) {
         applySelection(); // the cheap part: nothing is built or read
         return;
     }
-    _builtKey = _shownKey;
+    _rowBuilt = true;
 
     lv_obj_clean(_strip);
     _cells.clear();
@@ -330,7 +331,7 @@ void DrinksHome::rebuildDrinks() {
             return badge;
         };
 
-        Cell c{nullptr, nullptr, nullptr, -1};
+        Cell c{nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, -1};
         c.button = circle(cell, kButtonD, x, kButtonY);
         lv_obj_set_style_border_width(c.button, 3, 0);
         lv_obj_set_style_border_color(c.button, _ink, 0);
@@ -346,6 +347,7 @@ void DrinksHome::rebuildDrinks() {
 
         if (d.after == drinks::AfterShot::Steam) { // steam afterwards: a puff at the top right
             lv_obj_t *badge = badgeAt(36, x + 34, kButtonY - 32);
+            c.steam = badge;
             lv_obj_set_style_bg_color(badge, _ink, 0);
             lv_obj_set_style_bg_opa(badge, LV_OPA_COVER, 0);
             lv_obj_set_style_border_width(badge, 2, 0);
@@ -363,9 +365,9 @@ void DrinksHome::rebuildDrinks() {
         lv_obj_set_style_bg_opa(c.play, LV_OPA_COVER, 0);
         lv_obj_set_style_border_width(c.play, 2, 0);
         lv_obj_set_style_border_color(c.play, _ink, 0);
-        lv_obj_t *play = label(c.play, &lv_font_montserrat_14, _ink);
-        lv_label_set_text(play, LV_SYMBOL_PLAY);
-        lv_obj_align(play, LV_ALIGN_CENTER, 1, 0);
+        c.playMark = label(c.play, &lv_font_montserrat_14, _ink);
+        lv_label_set_text(c.playMark, LV_SYMBOL_PLAY);
+        lv_obj_align(c.playMark, LV_ALIGN_CENTER, 1, 0);
 
         lv_obj_t *name = label(cell, &drinks_font_text_20, _ink);
         lv_label_set_text(name, d.name.c_str());
@@ -380,6 +382,8 @@ void DrinksHome::rebuildDrinks() {
         lv_obj_set_style_text_align(sub, LV_TEXT_ALIGN_CENTER, 0);
         lv_obj_set_style_text_opa(sub, 205, 0);
         lv_obj_set_pos(sub, 3, kSubY - 10);
+        c.name = name;
+        c.sub = sub;
         _cells.push_back(c);
     }
     lv_obj_update_layout(_strip);
@@ -402,6 +406,21 @@ void DrinksHome::applySelection() {
         else
             lv_obj_add_flag(c.play, LV_OBJ_FLAG_HIDDEN);
     }
+}
+
+void DrinksHome::applyInk() {
+    for (Cell &c : _cells) {
+        lv_obj_set_style_border_color(c.button, _ink, 0);
+        lv_obj_set_style_bg_color(c.button, _ink, 0);
+        if (c.steam != nullptr)
+            lv_obj_set_style_bg_color(c.steam, _ink, 0);
+        lv_obj_set_style_border_color(c.play, _ink, 0);
+        lv_obj_set_style_text_color(c.playMark, _ink, 0);
+        lv_obj_set_style_text_color(c.name, _ink, 0);
+        lv_obj_set_style_text_color(c.sub, _ink, 0);
+        c.selected = -1; // the icon's colour depends on the selection
+    }
+    applySelection();
 }
 
 void DrinksHome::updateDots() {

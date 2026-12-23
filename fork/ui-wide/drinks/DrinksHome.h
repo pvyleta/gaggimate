@@ -46,6 +46,10 @@ class DrinksHome {
         lv_obj_t *button;
         lv_obj_t *icon;
         lv_obj_t *play;
+        lv_obj_t *playMark;
+        lv_obj_t *steam; // null on a drink without steam afterwards
+        lv_obj_t *name;
+        lv_obj_t *sub;
         int8_t selected; // as drawn: -1 until first styled
     };
     // What the row shows of a drink's profile.
@@ -82,9 +86,9 @@ class DrinksHome {
     std::string _selectedId;
     std::vector<Cell> _cells;
     std::vector<Look> _looks;
-    std::string _builtKey; // what the row's objects were built from; empty: build them again
-    lv_color_t _ink{};     // the drinks' colour
-    int _inkStep = -2;     // _ink's step of the warm-up colour, -1 once warm
+    bool _rowBuilt = false; // the row's objects match _drinks; false: build them again
+    lv_color_t _ink{};      // the drinks' colour
+    int _inkStep = -2;      // _ink's step of the warm-up colour, -1 once warm
     int _dotsFirst = -1;
     int _dotsCount = -1;
     std::atomic<bool> _profilesChanged{false};
@@ -100,6 +104,7 @@ class DrinksHome {
     void buildSheet();
     void rebuildDrinks();
     void applySelection();
+    void applyInk(); // recolours the built row in place
     void updateDots();
     void settleStrip(lv_anim_enable_t anim);
     void setTint(lv_color_t top, lv_color_t bottom);
