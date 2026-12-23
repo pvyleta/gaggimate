@@ -1,7 +1,10 @@
 # Asks CodeRabbit for a review on every push to a pull request into master (ADR 51). CodeRabbit's free plan for
 # open-source repositories reviews by itself only once a repository has 10 stars; below that it waits for
 # `@coderabbitai review`. Its approval is one of the two the merge gate requires, and a push dismisses it, so every push
-# asks again. A pull request from another repository gets a read-only token here: its author or the owner asks by hand.
+# asks again. CodeRabbit ignores a comment from a bot (BENCH, 2026-12-23: one from github-actions[bot] got no review, the
+# same comment from the owner's account did), so the comment is posted with the owner's fine-grained token
+# CODERABBIT_TRIGGER_TOKEN (this repository only, Pull requests: read and write). A pull request from another
+# repository gets no secrets: its author or the owner asks by hand.
 name: CodeRabbit trigger
 
 on:
@@ -16,10 +19,14 @@ jobs:
     if: ${{ !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions:
-      pull-requests: write
+    permissions: {}
     steps:
       - env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.CODERABBIT_TRIGGER_TOKEN }}
           PR: ${{ github.event.pull_request.number }}
-        run: gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -f body='@coderabbitai review' --silent
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::CODERABBIT_TRIGGER_TOKEN is not set; write @coderabbitai review on the pull request by hand"
+            exit 1
+          fi
+          gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -f body='@coderabbitai review' --silent

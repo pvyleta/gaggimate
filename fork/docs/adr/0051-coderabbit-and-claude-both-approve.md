@@ -18,7 +18,9 @@ goes from one to two. Nobody else with write access reviews, so the two are thos
 ([ADR 21](0021-a-claude-review-replaces-coderabbit-in.md)) and `coderabbitai[bot]`; a CodeRabbit approval counts
 (SQ-06 Q2). `.coderabbit.yaml` turns on CodeRabbit's request-changes workflow: it requests changes while one of its
 findings is open and approves once they are resolved. The workflow `fork-coderabbit.yml` posts `@coderabbitai review`
-on every push to a pull request into `master`, since a push dismisses both approvals. CodeRabbit's threads still settle
+on every push to a pull request into `master`, since a push dismisses both approvals. CodeRabbit ignores a comment
+from a bot (BENCH, 2026-12-23, PR 401), so the workflow posts it with the owner's fine-grained token
+`CODERABBIT_TRIGGER_TOKEN`. CodeRabbit's threads still settle
 nothing for the Claude review (`.github/claude-review/rules.md`, Later rounds).
 
 ## Consequences
