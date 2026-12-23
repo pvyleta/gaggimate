@@ -354,6 +354,10 @@ void GaggiMateController::setup() {
             ESP_LOGI(LOG_TAG, "Heater rise window %.1f s (boiler delay %.2f s, lag %.2f s, rise %.3f°C/s)",
                      riseWindowMs / 1000.0f, settings.boiler_delay_s, settings.boiler_lag_s, settings.boiler_rate);
         }
+        const bool riseCheckEnabled = !settings.heater_rise_check_disabled;
+        if (heaterRiseCheckEnabled.exchange(riseCheckEnabled) != riseCheckEnabled) {
+            ESP_LOGW(LOG_TAG, "Heater rise check %s", riseCheckEnabled ? "on" : "off");
+        }
     });
     _comms.onPumpSettings([this](gm::PumpSettings settings) {
         if (_config.capabilites.dimming) {
@@ -621,6 +625,7 @@ void GaggiMateController::checkHeaterRise(unsigned long now) {
     sample.pumpOn = *pump->getPumpPowerPtr() > 0.0f;
     // An autotune is how a stale step response gets replaced, so it must not run under that response's window.
     heaterRiseCheck.setWindowMs(heater->isAutotuning() ? HeaterRiseCheck::MAX_WINDOW_MS : heaterRiseWindowMs.load());
+    heaterRiseCheck.setEnabled(heaterRiseCheckEnabled.load());
     if (!heaterRiseCheck.update(sample))
         return;
     ESP_LOGE(LOG_TAG,

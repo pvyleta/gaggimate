@@ -2318,6 +2318,10 @@ msgstr "ヒーター停止中、温度の上昇を待っています…"
 msgid "Heater Power"
 msgstr "ヒーター出力"
 
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Heater rise check"
+msgstr "ヒーター昇温チェック"
+
 #: src/pages/Settings/tabs/CalibrationTab.jsx
 msgid "Heater Wattage (W)"
 msgstr "ヒーター出力 (W)"
@@ -6019,6 +6023,10 @@ msgstr "目標でオフ"
 #: src/pages/Settings/PluginCard.jsx
 msgid "Turn on at start, off at target"
 msgstr "開始時にオン、目標でオフ"
+
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Turns the heater and pump off when the heater runs hard but the boiler temperature does not rise, as happens when the temperature sensor has come off the boiler. Keep it on; turn it off only if it stops your machine during normal use."
+msgstr "ヒーターが高出力で動作しているのにボイラー温度が上がらない場合（温度センサーがボイラーから外れたときなど）、ヒーターとポンプを停止します。オンのままにしてください。通常の使用中にマシンが停止してしまう場合にのみオフにしてください。"
 
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "UART (Roundtrip: {lat} ms, Resends: {rtx})"

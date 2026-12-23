@@ -120,6 +120,7 @@ message HeaterSettings {
     float boiler_delay_s = 10; // dead time, s
     float boiler_lag_s = 11;   // lag, s
     float boiler_rate = 12;    // steepest rise, °C/s
+    bool heater_rise_check_disabled = 13; // inverted so that a display that does not send it leaves the check on
 }
 
 message MachineHardwareSettings {

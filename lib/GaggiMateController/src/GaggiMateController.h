@@ -82,6 +82,7 @@ class GaggiMateController {
     std::atomic<float> steamRequestedSetpoint{0.0f};
     HeaterRiseCheck heaterRiseCheck;
     std::atomic<uint32_t> heaterRiseWindowMs{HeaterRiseCheck::MAX_WINDOW_MS};
+    std::atomic<bool> heaterRiseCheckEnabled{true};
     unsigned long lastSensorSend = 0;
     std::unique_ptr<PressureSensor> pressureSensor;
     std::unique_ptr<LedController> ledController;

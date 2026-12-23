@@ -125,6 +125,16 @@ void test_after_a_trip_it_starts_afresh() {
     TEST_ASSERT_EQUAL_UINT32(next + WINDOW, feedFlat(check, hard(next, 30.0f), next, next + 60000));
 }
 
+void test_switched_off_it_never_trips_and_back_on_it_starts_afresh() {
+    HeaterRiseCheck check;
+    TEST_ASSERT_EQUAL_UINT32(NEVER, feedFlat(check, hard(0, 30.0f), 0, WINDOW - POLL_MS));
+    check.setEnabled(false);
+    TEST_ASSERT_EQUAL_UINT32(NEVER, feedFlat(check, hard(WINDOW, 30.0f), WINDOW, 600000));
+    check.setEnabled(true);
+    const uint32_t back = 600000;
+    TEST_ASSERT_EQUAL_UINT32(back + WINDOW, feedFlat(check, hard(back, 30.0f), back, back + 60000));
+}
+
 void test_a_late_sample_with_a_rise_does_not_trip() {
     // The rise is judged before the time, so a stalled loop alone cannot trip it.
     HeaterRiseCheck check;
@@ -433,6 +443,7 @@ int main(int, char **) {
     RUN_TEST(test_a_sensor_in_error_is_left_to_its_own_error_window);
     RUN_TEST(test_the_millisecond_counter_may_wrap);
     RUN_TEST(test_after_a_trip_it_starts_afresh);
+    RUN_TEST(test_switched_off_it_never_trips_and_back_on_it_starts_afresh);
     RUN_TEST(test_a_late_sample_with_a_rise_does_not_trip);
     RUN_TEST(test_without_a_step_response_the_window_is_the_longest);
     RUN_TEST(test_a_fast_boiler_gets_the_floor);

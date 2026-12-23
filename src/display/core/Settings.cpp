@@ -224,6 +224,8 @@ void Settings::setBoilerStepResponse(const String &step) { boilerStepResponse.se
 
 void Settings::setHeaterCoordinationEnabled(bool enabled) { heaterCoordinationEnabled.set(enabled); }
 
+void Settings::setHeaterRiseCheckEnabled(bool enabled) { heaterRiseCheckEnabled.set(enabled); }
+
 void Settings::setHeaterHandoverMs(int handoverMs) {
     heaterHandoverMs.set(std::clamp(handoverMs, MIN_HEATER_HANDOVER_MS, MAX_HEATER_HANDOVER_MS));
 }

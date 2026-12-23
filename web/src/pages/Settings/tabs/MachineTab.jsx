@@ -296,6 +296,31 @@ export function MachineTab({ formData, onChange, setField, profiles = [] }) {
                 </InputGroupField>
               </div>
             </fieldset>
+            <div className='mt-4 space-y-2'>
+              <label
+                htmlFor='heaterRiseCheckEnabled'
+                className='label cursor-pointer justify-start gap-3'
+              >
+                <input
+                  id='heaterRiseCheckEnabled'
+                  name='heaterRiseCheckEnabled'
+                  type='checkbox'
+                  className='toggle toggle-primary'
+                  checked={!!formData.heaterRiseCheckEnabled}
+                  onChange={onChange('heaterRiseCheckEnabled')}
+                />
+                <span>
+                  <Trans>Heater rise check</Trans>
+                </span>
+              </label>
+              <p className='text-sm opacity-70'>
+                <Trans>
+                  Turns the heater and pump off when the heater runs hard but the boiler temperature
+                  does not rise, as happens when the temperature sensor has come off the boiler.
+                  Keep it on; turn it off only if it stops your machine during normal use.
+                </Trans>
+              </p>
+            </div>
           </details>
           <details className='border-base-content/10 border-t pt-4'>
             <summary className='cursor-pointer font-medium'>

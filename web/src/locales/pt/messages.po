@@ -2326,6 +2326,10 @@ msgstr "Aquecedor desligado, aguardando a temperatura subir…"
 msgid "Heater Power"
 msgstr "Potência do aquecedor"
 
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Heater rise check"
+msgstr "Verificação de subida de temperatura"
+
 #: src/pages/Settings/tabs/CalibrationTab.jsx
 msgid "Heater Wattage (W)"
 msgstr "Potência do aquecedor (W)"
@@ -6027,6 +6031,10 @@ msgstr "Desligar ao atingir o alvo"
 #: src/pages/Settings/PluginCard.jsx
 msgid "Turn on at start, off at target"
 msgstr "Ligar no início, desligar ao atingir o alvo"
+
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Turns the heater and pump off when the heater runs hard but the boiler temperature does not rise, as happens when the temperature sensor has come off the boiler. Keep it on; turn it off only if it stops your machine during normal use."
+msgstr "Desliga o aquecedor e a bomba quando o aquecedor trabalha em alta potência mas a temperatura da caldeira não sobe, como acontece quando o sensor de temperatura se soltou da caldeira. Mantenha ativado; desative apenas se ele parar a sua máquina durante o uso normal."
 
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "UART (Roundtrip: {lat} ms, Resends: {rtx})"

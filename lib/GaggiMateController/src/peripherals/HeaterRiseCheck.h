@@ -61,10 +61,13 @@ class HeaterRiseCheck {
     void setWindowMs(uint32_t ms) { windowMs = ms; }
     uint32_t getWindowMs() const { return windowMs; }
 
+    // For the rare machine where the check trips in normal use. Turning it back on starts a fresh window.
+    void setEnabled(bool on) { enabled = on; }
+
     // True when the heater has to stop. The caller latches the stop; the check starts afresh after it.
     bool update(const Sample &s) {
         const bool armed =
-            !s.pumpOn && s.outputPercent >= HIGH_OUTPUT_PERCENT && s.temperature > 0.0f && s.temperature < CEILING_C;
+            enabled && !s.pumpOn && s.outputPercent >= HIGH_OUTPUT_PERCENT && s.temperature > 0.0f && s.temperature < CEILING_C;
         if (!armed) {
             watching = false;
             return false;
@@ -87,6 +90,7 @@ class HeaterRiseCheck {
 
   private:
     uint32_t windowMs = MAX_WINDOW_MS;
+    bool enabled = true;
     bool watching = false;
     uint32_t startMs = 0;
     float lowest = 0.0f;

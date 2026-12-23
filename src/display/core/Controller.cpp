@@ -1002,7 +1002,7 @@ void Controller::setHeaterSettings() {
     parseFloatCsv(settings.getBoilerStepResponse(), boilerStep, 3, 0.0f);
     comms.sendHeaterSettings(pid[0], pid[1], pid[2], pid[3], settings.isHeaterCoordinationEnabled(),
                              static_cast<uint32_t>(settings.getHeaterHandoverMs()), steamPid[0], steamPid[1], steamPid[2],
-                             boilerStep[0], boilerStep[1], boilerStep[2]);
+                             boilerStep[0], boilerStep[1], boilerStep[2], !settings.isHeaterRiseCheckEnabled());
 }
 
 int Controller::getTargetGrindDuration() const { return settings.getTargetGrindDuration(); }

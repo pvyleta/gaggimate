@@ -232,6 +232,7 @@ class Settings {
     bool isDelayAdjust() const { return delayAdjust.get(); }
     bool isHeaterCoordinationEnabled() const { return heaterCoordinationEnabled.get(); }
     int getHeaterHandoverMs() const { return heaterHandoverMs.get(); }
+    bool isHeaterRiseCheckEnabled() const { return heaterRiseCheckEnabled.get(); }
     String getMachineProfileSelection() const { return machineProfileSelection.get(); }
     bool setMachineProfileSelection(const String &v);
     String getPid() const { return pid.get(); }
@@ -405,6 +406,7 @@ class Settings {
     void setBoilerStepResponse(const String &step);
     void setHeaterCoordinationEnabled(bool enabled);
     void setHeaterHandoverMs(int handoverMs);
+    void setHeaterRiseCheckEnabled(bool enabled);
     void setPumpModelCoeffs(const String &pumpModelCoeffs);
     void setPumpSlipCoeffs(const String &pumpSlipCoeffs);
     void setWifiSsid(const String &wifiSsid);
@@ -596,6 +598,7 @@ class Settings {
 
     Property<bool> heaterCoordinationEnabled{registry, "hco", true};
     Property<int> heaterHandoverMs{registry, "hcg", DEFAULT_HEATER_HANDOVER_MS};
+    Property<bool> heaterRiseCheckEnabled{registry, "hrc", true};
 
     Property<String> setupStep{registry, "setup_step", "machine"};
     Property<String, MachineProfileSelectionCodec> machineProfileSelection{registry, "mc_profile", ""};

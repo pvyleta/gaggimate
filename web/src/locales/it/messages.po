@@ -2322,6 +2322,10 @@ msgstr "Resistenza spenta, in attesa dell'aumento di temperatura…"
 msgid "Heater Power"
 msgstr "Potenza resistenza"
 
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Heater rise check"
+msgstr "Controllo aumento temperatura"
+
 #: src/pages/Settings/tabs/CalibrationTab.jsx
 msgid "Heater Wattage (W)"
 msgstr "Potenza resistenza (W)"
@@ -6023,6 +6027,10 @@ msgstr "Spegni all'obiettivo"
 #: src/pages/Settings/PluginCard.jsx
 msgid "Turn on at start, off at target"
 msgstr "Accendi all'avvio, spegni all'obiettivo"
+
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Turns the heater and pump off when the heater runs hard but the boiler temperature does not rise, as happens when the temperature sensor has come off the boiler. Keep it on; turn it off only if it stops your machine during normal use."
+msgstr "Spegne la resistenza e la pompa quando la resistenza lavora ad alta potenza ma la temperatura della caldaia non sale, come accade quando il sensore di temperatura si è staccato dalla caldaia. Lascialo attivo; disattivalo solo se ferma la macchina durante il normale utilizzo."
 
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "UART (Roundtrip: {lat} ms, Resends: {rtx})"

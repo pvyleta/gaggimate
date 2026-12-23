@@ -2318,6 +2318,10 @@ msgstr "Résistance éteinte, en attente de la montée en température…"
 msgid "Heater Power"
 msgstr "Puissance de chauffe"
 
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Heater rise check"
+msgstr "Contrôle de montée en température"
+
 #: src/pages/Settings/tabs/CalibrationTab.jsx
 msgid "Heater Wattage (W)"
 msgstr "Puissance de la résistance (W)"
@@ -6019,6 +6023,10 @@ msgstr "Éteindre à la cible"
 #: src/pages/Settings/PluginCard.jsx
 msgid "Turn on at start, off at target"
 msgstr "Allumer au démarrage, éteindre à la cible"
+
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Turns the heater and pump off when the heater runs hard but the boiler temperature does not rise, as happens when the temperature sensor has come off the boiler. Keep it on; turn it off only if it stops your machine during normal use."
+msgstr "Coupe la chauffe et la pompe lorsque la chauffe fonctionne à forte puissance sans que la température de la chaudière augmente, comme lorsque la sonde de température s'est détachée de la chaudière. Laissez-le activé ; désactivez-le uniquement s'il arrête votre machine en utilisation normale."
 
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "UART (Roundtrip: {lat} ms, Resends: {rtx})"

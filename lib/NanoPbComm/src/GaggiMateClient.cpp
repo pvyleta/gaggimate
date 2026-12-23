@@ -151,7 +151,8 @@ gm::Payload GaggiMateClient::buildRelayControl(uint8_t index, bool open) {
 
 gm::Payload GaggiMateClient::buildHeaterSettings(float kp, float ki, float kd, float kf, bool heaterCoordinationEnabled,
                                                  uint32_t handoverMs, float steamKp, float steamKi, float steamKd,
-                                                 float boilerDelayS, float boilerLagS, float boilerRate) {
+                                                 float boilerDelayS, float boilerLagS, float boilerRate,
+                                                 bool heaterRiseCheckDisabled) {
     gm::Payload p = gaggimate_Payload_init_zero;
     p.which_content = gaggimate_Payload_heater_tag;
     p.content.heater.kp = kp;
@@ -166,6 +167,7 @@ gm::Payload GaggiMateClient::buildHeaterSettings(float kp, float ki, float kd, f
     p.content.heater.boiler_delay_s = boilerDelayS;
     p.content.heater.boiler_lag_s = boilerLagS;
     p.content.heater.boiler_rate = boilerRate;
+    p.content.heater.heater_rise_check_disabled = heaterRiseCheckDisabled;
     return p;
 }
 
@@ -258,9 +260,9 @@ void GaggiMateClient::sendRelayControl(uint8_t index, bool open) { _endpoint.sen
 
 void GaggiMateClient::sendHeaterSettings(float kp, float ki, float kd, float kf, bool heaterCoordinationEnabled,
                                          uint32_t handoverMs, float steamKp, float steamKi, float steamKd, float boilerDelayS,
-                                         float boilerLagS, float boilerRate) {
+                                         float boilerLagS, float boilerRate, bool heaterRiseCheckDisabled) {
     _endpoint.send(buildHeaterSettings(kp, ki, kd, kf, heaterCoordinationEnabled, handoverMs, steamKp, steamKi, steamKd,
-                                       boilerDelayS, boilerLagS, boilerRate));
+                                       boilerDelayS, boilerLagS, boilerRate, heaterRiseCheckDisabled));
 }
 
 void GaggiMateClient::sendPumpSettings(float a, float b, float c, float d, float commutationGain, float convergenceGain,

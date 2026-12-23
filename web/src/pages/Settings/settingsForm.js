@@ -14,6 +14,7 @@ export const CHECKBOX_KEYS = [
   'homeAssistant',
   'momentaryButtons',
   'heaterCoordinationEnabled',
+  'heaterRiseCheckEnabled',
   'delayAdjust',
   'clock24hFormat',
   'autowakeupEnabled',

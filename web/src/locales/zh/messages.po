@@ -2318,6 +2318,10 @@ msgstr "加热器已关闭，正在等待温度上升…"
 msgid "Heater Power"
 msgstr "加热功率"
 
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Heater rise check"
+msgstr "加热升温检查"
+
 #: src/pages/Settings/tabs/CalibrationTab.jsx
 msgid "Heater Wattage (W)"
 msgstr "加热器功率 (W)"
@@ -6019,6 +6023,10 @@ msgstr "在目标处关闭"
 #: src/pages/Settings/PluginCard.jsx
 msgid "Turn on at start, off at target"
 msgstr "开始时开启，目标处关闭"
+
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Turns the heater and pump off when the heater runs hard but the boiler temperature does not rise, as happens when the temperature sensor has come off the boiler. Keep it on; turn it off only if it stops your machine during normal use."
+msgstr "当加热器以高功率运行而锅炉温度却不上升时（例如温度传感器已从锅炉上脱落），关闭加热器和水泵。请保持开启；仅当它在正常使用中使机器停机时才关闭。"
 
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "UART (Roundtrip: {lat} ms, Resends: {rtx})"

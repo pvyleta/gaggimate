@@ -526,6 +526,8 @@ void WebUIPlugin::handleSettings(AsyncWebServerRequest *request) const {
                 settings->setHeaterCoordinationEnabled(parseBoolArg(request->arg("heaterCoordinationEnabled")));
             if (request->hasArg("heaterHandoverMs"))
                 settings->setHeaterHandoverMs(request->arg("heaterHandoverMs").toInt());
+            if (request->hasArg("heaterRiseCheckEnabled"))
+                settings->setHeaterRiseCheckEnabled(parseBoolArg(request->arg("heaterRiseCheckEnabled")));
             if (request->hasArg("steamPid"))
                 settings->setSteamPid(request->arg("steamPid"));
             // The boiler step response came from the autotune that found the current gains. New gains may be for another
@@ -756,6 +758,7 @@ void WebUIPlugin::handleSettings(AsyncWebServerRequest *request) const {
     doc["haTopic"] = settings.getHomeAssistantTopic();
     doc["heaterCoordinationEnabled"] = settings.isHeaterCoordinationEnabled();
     doc["heaterHandoverMs"] = settings.getHeaterHandoverMs();
+    doc["heaterRiseCheckEnabled"] = settings.isHeaterRiseCheckEnabled();
     doc["pid"] = settings.getPid();
     doc["steamPid"] = settings.getSteamPid();
     doc["pumpModelCoeffs"] = settings.getPumpModelCoeffs();
