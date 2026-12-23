@@ -94,11 +94,12 @@ class DrinksHome {
     lv_img_dsc_t _shotDsc{};
     void *_shotBuf = nullptr;
     uint32_t _shotBytes = 0;
-    lv_coord_t _slidTo = 0; // where the driver's slide settled
-    bool _shotStale = true; // _row has changed since the picture was taken
-    bool _rowBuilt = false; // the row's objects match _drinks; false: build them again
-    lv_color_t _ink{};      // the drinks' colour
-    int _inkStep = -2;      // _ink's step of the warm-up colour, -1 once warm
+    lv_coord_t _slidTo = 0;    // where the driver's slide settled
+    bool _pressOnShot = false; // the touch began on the picture, while the row settled
+    bool _shotStale = true;    // _row has changed since the picture was taken
+    bool _rowBuilt = false;    // the row's objects match _drinks; false: build them again
+    lv_color_t _ink{};         // the drinks' colour
+    int _inkStep = -2;         // _ink's step of the warm-up colour, -1 once warm
     int _dotsFirst = -1;
     int _dotsCount = -1;
     std::atomic<bool> _profilesChanged{false};

@@ -1119,9 +1119,9 @@ class DrinksHomeTests(DrinksScreenTest):
         time.sleep(1)  # the snap settles
         self.tap(469, 104)
         self.assertEqual(self.m.request("req:drinks:list", timeout=10)["selected"], "t-e")
-        self.tap(60, 104, 400, 104)  # back to the first
-        time.sleep(1)
-        self.tap(67, 104)
+        self.post("/sim/tap?x=60&y=104&tox=400&toy=104")  # back to the first
+        time.sleep(0.5)
+        self.tap(67, 104)  # at once, while the row may still settle: the drink under the finger
         self.assertEqual(self.m.request("req:drinks:list", timeout=10)["selected"], "t-a")
         self.assert_stays_idle()
         self.tap(67 + 33, 104 + 31)  # the selected drink's play badge opens its brew screen

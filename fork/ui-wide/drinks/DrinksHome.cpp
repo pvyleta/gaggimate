@@ -78,6 +78,7 @@ void DrinksHome::init() {
     lv_obj_add_event_cb(_strip, onStripScroll, LV_EVENT_SCROLL, this);
     // LVGL's own snap can leave a fast throw past the row's end, so the row settles on a column here.
     lv_obj_add_event_cb(_strip, onStripScroll, LV_EVENT_SCROLL_END, this);
+    lv_obj_add_event_cb(_strip, onStripScroll, LV_EVENT_PRESSED, this);
     lv_obj_add_event_cb(_strip, onStripScroll, LV_EVENT_CLICKED, this);
     _row = plain(_strip);
     lv_obj_add_flag(_row, LV_OBJ_FLAG_GESTURE_BUBBLE | LV_OBJ_FLAG_EVENT_BUBBLE);
@@ -619,10 +620,20 @@ void DrinksHome::onStripScroll(lv_event_t *e) {
     auto *self = static_cast<DrinksHome *>(lv_event_get_user_data(e));
     self->touch();
     const lv_event_code_t code = lv_event_get_code(e);
-    if (code == LV_EVENT_CLICKED) {
+    if (code == LV_EVENT_PRESSED || code == LV_EVENT_CLICKED) {
         // A tap while the row still settles lands on the picture, not on a button: the column under it is the drink.
+        // The press decides: the row may have settled and come back by the click.
         lv_indev_t *indev = lv_indev_get_act();
-        if (lv_obj_has_flag(self->_shot, LV_OBJ_FLAG_HIDDEN) || indev == nullptr)
+        if (code == LV_EVENT_PRESSED) {
+            self->_pressOnShot = !lv_obj_has_flag(self->_shot, LV_OBJ_FLAG_HIDDEN);
+            if (indev != nullptr)
+                lv_indev_get_point(indev, &self->_pressPoint);
+            return;
+        }
+        if (!self->_pressOnShot || indev == nullptr)
+            return;
+        self->_pressOnShot = false;
+        if (self->takeSwipe())
             return;
         lv_point_t at;
         lv_indev_get_point(indev, &at);
