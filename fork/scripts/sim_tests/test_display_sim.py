@@ -1122,6 +1122,9 @@ class DrinksHomeTests(DrinksScreenTest):
         self.home([{"id": "t-a", "name": "A", "weight": 36}])
         self.assertNotEqual(self.get_json("/api/settings").get("flushDuration", 5), 0)  # a timed flush: a tap runs it
         self.tap(268, 40, 268, 220)
+        self.tap(201, 116, 201, 40)  # a swipe up that starts on Flush closes the sheet and flushes nothing
+        self.assertFalse(gm._process_active(self.m.status()))
+        self.tap(268, 40, 268, 220)
         self.tap(201, 116)  # Flush, second of the sheet's four
         self.wait(["process.active==true"], 5, "flush from the sheet")
 
