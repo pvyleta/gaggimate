@@ -1,0 +1,32 @@
+# Asks CodeRabbit for a review on every push to a pull request into master (ADR 51). CodeRabbit's free plan for
+# open-source repositories reviews by itself only once a repository has 10 stars; below that it waits for
+# `@coderabbitai review`. Its threads must be resolved before a merge, its approval is not needed. Every push asks
+# again, for the new commits. CodeRabbit ignores a comment from a bot (BENCH, 2026-12-23: one from github-actions[bot]
+# got no review, the same comment from the owner's account did), so the comment is posted with the owner's fine-grained token
+# CODERABBIT_TRIGGER_TOKEN (this repository only, Pull requests: read and write). Dependabot's pull requests and those
+# from another repository get no secrets, so they are skipped: someone asks by hand.
+name: CodeRabbit trigger
+
+on:
+  pull_request:
+    branches: [master]
+    types: [opened, reopened, synchronize, ready_for_review]
+
+permissions: {}
+
+jobs:
+  ask:
+    if: ${{ !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.CODERABBIT_TRIGGER_TOKEN }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::CODERABBIT_TRIGGER_TOKEN is not set; write @coderabbitai review on the pull request by hand"
+            exit 1
+          fi
+          gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -f body='@coderabbitai review' --silent

@@ -293,6 +293,7 @@ token, and the upstream workflows that ask for `pull-requests: write` are disabl
 | Fork CI | `fork-ci.yml` | active | The fork's checks (4.2). |
 | Fork sim nightly | `fork-sim-nightly.yml` | active | The whole BlackPill simulator suite on `master` (4.2). |
 | Claude review | `claude-review.yml` | active | The required review and approval (4.3). |
+| CodeRabbit trigger | `fork-coderabbit.yml` | active | Posts `@coderabbitai review` on every push to a pull request into `master` (4.3, ADR 51). |
 | Claude | `claude.yml` | disabled manually | The Claude GitHub Action, on the owner's `@claude` only (4.3). Disabled 2026-12-12: in over 1,200 runs it never completed one, and every comment and review started a skipped run. |
 | CodeQL | none (default setup) | active | 4.3 |
 | `check.yml` | `check.yml` | active | Upstream's: `platformio check` on the stock `display` (not blocking) and `controller` envs. |
@@ -313,6 +314,7 @@ workflow that publishes releases is active on the fork.
 |---|---|---|---|
 | `CLAUDE_CODE_OAUTH_TOKEN` | 2026-12-08 | the Claude review, the Claude GitHub Action and `fork-pr-conflicts.yml` | `claude setup-token` (4.5) |
 | `SONAR_TOKEN` | 2026-12-08 | the `sonar` job | SonarQube Cloud (4.5) |
+| `CODERABBIT_TRIGGER_TOKEN` | asked for 2026-12-23 | `fork-coderabbit.yml` | the owner's fine-grained token: this repository only, Pull requests read and write, one year (4.3) |
 | `MATEUINO_KEYSTORE_BASE64`, `MATEUINO_KEYSTORE_PASSWORD`, `MATEUINO_KEY_ALIAS`, `MATEUINO_KEY_PASSWORD` | 2026-12-12 | `fork-apk.yml`: the APK's signing key | `keytool` on the owner's PC, key and passwords in a folder outside the repo (back it up), releasing.md section 10.2 |
 
 **Labels and the project board.** Work is tracked in GitHub Issues with labels and one
@@ -428,7 +430,7 @@ with `python -m unittest discover -s <folder> -p "test_*.py"`.
 | SonarQube Cloud | Organization `pvyleta`, project `pvyleta_gaggimate`, public, free plan; the analysis runs in CI (job `sonar`). It reports the check `SonarCloud Code Analysis`. No coverage is measured, so coverage is left out of the quality gate. Findings that do not fit the fork's code are excluded in the properties file, each with its reason (below). | `sonar-project.properties` | `SONAR_TOKEN` |
 | CodeQL | Default setup (Settings > Code security), not a workflow file: actions, c-cpp, csharp, javascript-typescript and python. Only the aggregate check `CodeQL` is required, not the `Analyze (...)` jobs. | none | none |
 | Claude GitHub Action | `claude.yml`, with the Claude GitHub App on the repository. Disabled in the settings since 2026-12-12 (unused); enabled, it runs only when the owner writes `@claude` in a comment or review, never by itself, and not on a pull request from another repository: it reads the pull request first and ends without running the action ([ADR 41](../adr/0041-the-review-reads-its-rules-from-the-base.md), 2026-12-12). | `.github/workflows/claude.yml` | `CLAUDE_CODE_OAUTH_TOKEN` |
-| CodeRabbit | GitHub App on the free open-source plan; reviews every non-draft pull request as an advisor, outside the merge gate: no status check, never requests changes ([ADR 48](../adr/0048-coderabbit-reviews-again-as-an-advisor.md), 2026-12-15). Off 2026-12-09 to 2026-12-15 ([ADR 21](../adr/0021-a-claude-review-replaces-coderabbit-in.md)). `.claude/settings.json` still denies `coderabbit` and `cr` with `--use-credits` (5). | `.coderabbit.yaml` | none |
+| CodeRabbit | GitHub App on the free open-source plan; reviews every pull request into `master`, not required: its threads must be resolved, its approval is not needed, and it never requests changes ([ADR 51](../adr/0051-coderabbit-reviews-every-pull-request.md), 2026-12-23). Below 10 stars it reviews only when asked, and not when a bot asks: `fork-coderabbit.yml` posts `@coderabbitai review` with the owner's token on every push (not for Dependabot or other repositories). The free plan has a review limit; past it CodeRabbit posts a notice instead. `.claude/settings.json` still denies `coderabbit` and `cr` with `--use-credits` (5). | `.coderabbit.yaml`, `.github/workflows/fork-coderabbit.yml` | `CODERABBIT_TRIGGER_TOKEN` |
 
 How the Claude review behaves:
 
