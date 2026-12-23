@@ -541,9 +541,10 @@ gh label create "status: in review" --color 0E8A16 -R <owner>/<repo> \
     --description "A pull request for it is open"
 ```
 
-- **The ruleset** was made with `gh api -X POST repos/pvyleta/gaggimate/rulesets --input <ruleset.json>`, after reading
-  the exact check names from a pull request's check runs. To copy it, read it with
-  `gh api repos/pvyleta/gaggimate/rulesets/29035421` and post that to `repos/<owner>/<repo>/rulesets`.
+- **The rulesets** were made with `gh api -X POST repos/pvyleta/gaggimate/rulesets --input <ruleset.json>`, after
+  reading the exact check names from a pull request's check runs. To copy them, read each with
+  `gh api repos/pvyleta/gaggimate/rulesets/29035421` (master) and `.../rulesets/30323118` (`feature/*`), and post each
+  to `repos/<owner>/<repo>/rulesets`.
 - **SonarQube Cloud:** the owner imports the fork at sonarcloud.io and makes a token, then
   `gh secret set SONAR_TOKEN -R <owner>/<repo>`. The first `master` analysis comes from re-running the last push's
   Fork CI run (`gh run rerun <run-id>`).
