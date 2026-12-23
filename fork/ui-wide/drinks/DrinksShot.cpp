@@ -399,7 +399,7 @@ void DrinksShot::loop() {
         show(View::Hidden);
         return;
     }
-    if (_view == View::Ready && (mode != MODE_BREW || now - _readyAtMs >= kReadyShownMs)) {
+    if (_view == View::Ready && (mode != MODE_BREW || _ui->isBrewConfirmVisible() || now - _readyAtMs >= kReadyShownMs)) {
         show(View::Hidden);
         return;
     }
