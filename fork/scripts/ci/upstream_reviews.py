@@ -63,18 +63,22 @@ def pages(path):
         page += 1
 
 
+CODE_RE = re.compile(r"(```.*?```|~~~.*?~~~|`[^`\n]+`)", re.S)
+TAG_RE = re.compile(
+    r"</?(?:a|b|br|code|dd|details|div|dl|em|i|img|li|ol|p|span|strong|sub|summary|sup|ul)"
+    r"""(?:\s+[\w-]+(?:=(?:"[^"\n]*"|'[^'\n]*'|[^\s<>"'=]+))?)*\s*/?>"""
+)
+
+
 def strip_markup(text):
-    """Drops what only renders: HTML comments, pictures and the bots' formatting tags. Keeps the words, and code such as
-    `a < b` or `std::array<int, 4>`, which a generic tag rule would cut."""
-    text = re.sub(r"<!--.*?-->", "", text, flags=re.S)
-    text = re.sub(r"<picture>.*?</picture>", "", text, flags=re.S)
-    text = re.sub(
-        r"</?(?:a|b|br|code|dd|details|div|dl|em|i|img|li|ol|p|span|strong|sub|summary|sup|ul)"
-        r"""(?:\s+[\w-]+(?:=(?:"[^"\n]*"|'[^'\n]*'|[^\s<>"'=]+))?)*\s*/?>""",
-        "",
-        text,
-    )
-    return re.sub(r"\n[ \t]*\n(?:[ \t]*\n)+", "\n\n", text).strip()
+    """Drops what only renders: HTML comments, pictures and the bots' formatting tags. Code in backticks is left whole,
+    since `#include <span>` or `std::vector<a>` look like tags."""
+    parts = CODE_RE.split(text)
+    for i in range(0, len(parts), 2):  # the even parts are outside code
+        prose = re.sub(r"<!--.*?-->", "", parts[i], flags=re.S)
+        prose = re.sub(r"<picture>.*?</picture>", "", prose, flags=re.S)
+        parts[i] = TAG_RE.sub("", prose)
+    return re.sub(r"\n[ \t]*\n(?:[ \t]*\n)+", "\n\n", "".join(parts)).strip()
 
 
 def fenced(text):
