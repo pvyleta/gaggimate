@@ -22,9 +22,9 @@ constexpr int kButtonY = 104 - kTop;
 inline lv_color_t cream() { return lv_color_hex(0xFFF4E6); }
 
 // Text too long for its place rolls through it, slowly enough to read. LVGL's own roll redraws its label on every
-// frame, each label at its own moment; here one timer moves them all a pixel at a time, together.
+// frame, each label at its own moment; here one timer moves them all together, ten times a second.
 namespace rolling_detail {
-constexpr uint32_t kStepMs = 50; // 20 px a second
+constexpr uint32_t kStepMs = 100; // two pixels a step: 20 px a second, at half the redraws
 
 inline std::vector<lv_obj_t *> &labels() {
     static std::vector<lv_obj_t *> all;
@@ -32,7 +32,7 @@ inline std::vector<lv_obj_t *> &labels() {
 }
 
 inline void step(lv_timer_t *) {
-    const uint32_t px = lv_tick_get() / kStepMs;
+    const uint32_t px = lv_tick_get() / kStepMs * 2;
     for (lv_obj_t *l : labels()) {
         lv_anim_del(l, nullptr); // LVGL restarts its own whenever the text or size changes
         auto *label = reinterpret_cast<lv_label_t *>(l);

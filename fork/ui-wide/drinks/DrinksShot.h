@@ -67,6 +67,7 @@ class DrinksShot {
     lv_obj_t *_name = nullptr;
     lv_obj_t *_profile = nullptr;
     lv_obj_t *_number = nullptr;
+    lv_obj_t *_tenths = nullptr;
     lv_obj_t *_unit = nullptr;
     lv_obj_t *_sub = nullptr;
     lv_obj_t *_stop = nullptr;
@@ -86,6 +87,7 @@ class DrinksShot {
     void clearWhenSettled(uint32_t now);
     void startRun(const std::string &name, const std::string &profile, const lv_img_dsc_t *icon);
     void updateRunning();
+    void placeNumber();
     void updateDone(uint32_t now);
     void setFill(float f);
     void drawFoam(); // moves the wave on, and redraws its band

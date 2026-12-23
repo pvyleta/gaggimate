@@ -28,7 +28,8 @@ constexpr int kSubY = 180 - kTop;
 constexpr int kNumberY = 92 - kTop;
 constexpr int kFoamAmp = 3;      // px either side of the coffee's level
 constexpr int kCremaPx = 7;      // the crema's depth under the wave
-constexpr int kBandPx = 12;      // what a frame of the wave redraws, either side of the level
+constexpr int kBandAbovePx = 6;  // what a frame of the wave redraws above the level
+constexpr int kBandBelowPx = 15; // and below it: the crema follows the wave down
 constexpr uint32_t kFoamMs = 20; // the wave's frame time
 
 const lv_color_t kCream = cream();
@@ -83,6 +84,13 @@ void DrinksShot::init() {
     // Centre: the weight, big.
     _number = label(_root, &drinks_font_number_96, kCream);
     lv_obj_set_style_text_letter_space(_number, -3, 0);
+    // The tenths are a label of their own, of a fixed width: while a shot runs only they change most updates, and
+    // they redraw alone, in place.
+    _tenths = label(_root, &drinks_font_number_96, kCream);
+    lv_obj_set_style_text_align(_tenths, LV_TEXT_ALIGN_LEFT, 0);
+    lv_point_t digit;
+    lv_txt_get_size(&digit, "8", &drinks_font_number_96, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    lv_obj_set_width(_tenths, digit.x + 2);
     _unit = label(_root, &drinks_font_text_16, kCream);
     _sub = label(_root, &drinks_font_text_16, kCream);
     _homeIn = label(_root, &drinks_font_text_14, kMuted);
@@ -242,7 +250,7 @@ void DrinksShot::setFill(float f) {
     if (surface == _surfaceY && foam == _foamOn)
         return;
     // Only the rows between the old level and the new one change, with the wave's band around each.
-    invalidateRows(std::min(surface, _surfaceY) - kBandPx, std::max(surface, _surfaceY) + kBandPx);
+    invalidateRows(std::min(surface, _surfaceY) - kBandAbovePx, std::max(surface, _surfaceY) + kBandBelowPx);
     _surfaceY = surface;
     _foamOn = foam;
 }
@@ -278,7 +286,7 @@ void DrinksShot::drawFoam() {
         _bubbles[i] = {static_cast<int16_t>(x), static_cast<int16_t>(_surfaceY + 1 + (i % 2) * 2 - _wave[xi] / 8),
                        static_cast<int16_t>(d)};
     }
-    invalidateRows(_surfaceY - kBandPx, _surfaceY + kBandPx);
+    invalidateRows(_surfaceY - kBandAbovePx, _surfaceY + kBandBelowPx);
 }
 
 void DrinksShot::onFoamTimer(lv_timer_t *t) {
@@ -309,6 +317,11 @@ void DrinksShot::onDrawCoffee(lv_event_t *e) {
         const int ly8 = ly * 8;
         // Under the crema's deepest point, the row is plain coffee.
         const bool plain = !foam || ly > level + kFoamAmp + kCremaPx + 6;
+        lv_color_t fade[33]; // crema into this row's coffee, in eighths of a pixel under the crema
+        if (!plain) {
+            for (int i = 0; i <= 32; i++)
+                fade[i] = lv_color_mix(coffee, kCrema, static_cast<lv_opa_t>(i * 255 / 32));
+        }
         for (int x = clip.x1; x <= clip.x2; x++) {
             if (plain) {
                 row[x] = coffee;
@@ -319,11 +332,11 @@ void DrinksShot::onDrawCoffee(lv_event_t *e) {
             const int below8 = ly8 + 8 - top8;            // how far this pixel's bottom is under it
             if (below8 <= 0)
                 continue;
-            lv_color_t c = below8 < kCremaPx * 8 ? kCrema : mix(kCrema, coffee, std::min(1.0f, (below8 - kCremaPx * 8) / 32.0f));
+            lv_color_t c = fade[std::min(std::max(below8 - kCremaPx * 8, 0), 32)];
             const int shine8 = level * 8 - self->_shine[lx];
             const int fromShine = std::abs(ly8 + 4 - shine8);
             if (fromShine < 12)
-                c = mix(kCremaLight, c, fromShine / 12.0f);
+                c = lv_color_mix(c, kCremaLight, static_cast<lv_opa_t>(fromShine * 255 / 12));
             row[x] = below8 >= 8 ? c : lv_color_mix(c, row[x], static_cast<lv_opa_t>(below8 * 32 - 1)); // the edge, smoothed
         }
     }
@@ -388,6 +401,7 @@ void DrinksShot::open(const drinks::Drink &drink) {
         lv_label_set_text(_number, "");
         lv_label_set_text(_unit, "");
     }
+    lv_label_set_text(_tenths, "");
     std::snprintf(buf, sizeof(buf),
                   "%.0f \xC2\xB0"
                   "C",
@@ -395,8 +409,7 @@ void DrinksShot::open(const drinks::Drink &drink) {
     lv_obj_set_style_text_font(_sub, &drinks_font_value_28, 0); // the target, as big as the home shows it
     lv_label_set_text(_sub, buf);
     lv_obj_update_layout(_root);
-    centreAt(_number, kWidth / 2 - lv_obj_get_width(_unit) / 2 - 3, kNumberY);
-    lv_obj_align_to(_unit, _number, LV_ALIGN_OUT_RIGHT_BOTTOM, 6, -16);
+    placeNumber();
     centreAt(_sub, kWidth / 2, kSubY - 6);
     setFill(0.0f);
     _readyAtMs = lv_tick_get();
@@ -404,11 +417,25 @@ void DrinksShot::open(const drinks::Drink &drink) {
     show(View::Ready);
 }
 
+void DrinksShot::placeNumber() {
+    // The weight, its tenths and the unit, centred together; the tenths' box is as wide as any digit.
+    const int numberW = lv_obj_get_width(_number);
+    const int tenthsW = lv_label_get_text(_tenths)[0] != '\0' ? lv_obj_get_width(_tenths) : 0;
+    const int unitW = lv_obj_get_width(_unit);
+    const int left = kWidth / 2 - (numberW + tenthsW + 6 + unitW) / 2;
+    centreAt(_number, left + numberW / 2, kNumberY);
+    lv_obj_align_to(_tenths, _number, LV_ALIGN_OUT_RIGHT_TOP, -3, 0);
+    lv_obj_align_to(_unit, tenthsW > 0 ? _tenths : _number, LV_ALIGN_OUT_RIGHT_BOTTOM, 6, -16);
+}
+
 void DrinksShot::updateRunning() {
     // Only what changed: each redraw over the coffee costs the wave frames.
     char buf[32];
-    std::snprintf(buf, sizeof(buf), "%.1f", _weight);
+    const long tenths = std::lround(std::max(_weight, 0.0f) * 10.0f);
+    std::snprintf(buf, sizeof(buf), "%ld.", tenths / 10);
     bool moved = setText(_number, buf);
+    std::snprintf(buf, sizeof(buf), "%ld", tenths % 10);
+    setText(_tenths, buf);
     if (_targetWeight > 0.0f)
         std::snprintf(buf, sizeof(buf), "/ %.0f g", _targetWeight);
     else
@@ -423,8 +450,7 @@ void DrinksShot::updateRunning() {
     if (moved || subMoved) {
         lv_obj_update_layout(_root);
         if (moved) {
-            centreAt(_number, kWidth / 2 - lv_obj_get_width(_unit) / 2 - 3, kNumberY);
-            lv_obj_align_to(_unit, _number, LV_ALIGN_OUT_RIGHT_BOTTOM, 6, -16);
+            placeNumber();
         }
         if (subMoved)
             centreAt(_sub, kWidth / 2, kSubY - 6);
@@ -517,8 +543,7 @@ void DrinksShot::loop() {
         lv_label_set_text(_sub, buf);
         lv_label_set_text(_unit, "g");
         lv_obj_update_layout(_root);
-        centreAt(_number, kWidth / 2 - lv_obj_get_width(_unit) / 2 - 3, kNumberY);
-        lv_obj_align_to(_unit, _number, LV_ALIGN_OUT_RIGHT_BOTTOM, 6, -16);
+        placeNumber();
         centreAt(_sub, kWidth / 2, kSubY - 6);
         _doneAtMs = now;
         show(View::Done);

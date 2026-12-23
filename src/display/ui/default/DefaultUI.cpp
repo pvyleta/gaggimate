@@ -369,7 +369,18 @@ void DefaultUI::loop() {
         }
     }
 
-    if ((controller->isActive() && diff > RERENDER_INTERVAL_ACTIVE) || diff > RERENDER_INTERVAL_IDLE) {
+    unsigned long activeInterval = RERENDER_INTERVAL_ACTIVE;
+#if defined(GM_WIDE_UI) && defined(GM_DRINKS)
+    // Under a drinks screen only the status bar's numbers show: a few updates a second do, and the drawing time goes to
+    // the drinks. Uncovered, the screen catches up at once. Nothing that runs the shot depends on these passes.
+    const bool covered = (drinksHome != nullptr && drinksHome->visible()) || (drinksShot != nullptr && drinksShot->visible());
+    if (covered)
+        activeInterval = DRINKS_COVERED_INTERVAL;
+    else if (drinksCovered)
+        rerender = true;
+    drinksCovered = covered;
+#endif
+    if ((controller->isActive() && diff > activeInterval) || diff > RERENDER_INTERVAL_IDLE) {
         rerender = true;
     }
 
@@ -419,7 +430,14 @@ void DefaultUI::loop() {
         }
     }
 
+#if defined(GM_WIDE_UI) && defined(GM_DRINKS)
+    if (!covered || now - lastUiTick >= DRINKS_COVERED_INTERVAL) {
+        lastUiTick = now;
+        ui_tick();
+    }
+#else
     ui_tick();
+#endif
 #if defined(GM_WIDE_UI) && defined(GM_DRINKS)
     if (drinksHome != nullptr)
         drinksHome->loop(currentScreen, targetScreen);

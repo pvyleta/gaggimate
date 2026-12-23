@@ -36,6 +36,7 @@ constexpr int kBarW = 300;
 constexpr int kBarY = 208 - kTop;
 constexpr uint32_t kUpdateMs = 250;
 constexpr int kInkSteps = 16;
+constexpr int kTintSteps = 40;
 
 const lv_color_t kCream = cream();
 const lv_color_t kCold = lv_color_hex(0x6E9BFF);
@@ -188,7 +189,7 @@ void DrinksHome::loop(ScreensEnum current, ScreensEnum target) {
         _visible = show;
         if (show) {
             lv_obj_clear_flag(_root, LV_OBJ_FLAG_HIDDEN);
-            _touched = false;
+            _touched = _touched && now - _lastTouchMs < 2000; // a swipe back from the menu keeps the drinks
             showSheet(Sheet::None);
             _lastUpdateMs = now - kUpdateMs;
         } else {
@@ -239,7 +240,8 @@ void DrinksHome::update(uint32_t now) {
     if (warm) {
         setTint(kCream, kCream);
     } else {
-        const lv_color_t c = mix(kCold, kHot, fraction);
+        // In steps: each change of the tint redraws the whole screen through the multiply layer.
+        const lv_color_t c = mix(kCold, kHot, std::round(fraction * kTintSteps) / kTintSteps);
         setTint(mix(c, lv_color_white(), 0.22f), mix(c, lv_color_black(), 0.30f));
     }
 

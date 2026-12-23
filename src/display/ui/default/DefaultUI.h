@@ -20,6 +20,9 @@ class DrinksHistory; // and Menu > Shot history (#385)
 
 constexpr int RERENDER_INTERVAL_IDLE = 2500;
 constexpr int RERENDER_INTERVAL_ACTIVE = 100;
+#if defined(GM_WIDE_UI) && defined(GM_DRINKS)
+constexpr unsigned long DRINKS_COVERED_INTERVAL = 250; // EEZ passes while a drinks screen covers the screen
+#endif
 
 constexpr int TEMP_HISTORY_INTERVAL = 250;
 
@@ -199,6 +202,8 @@ class DefaultUI {
 #if defined(GM_WIDE_UI) && defined(GM_DRINKS)
     DrinksHome *drinksHome = nullptr;
     DrinksShot *drinksShot = nullptr;
+    bool drinksCovered = false; // a drinks screen covered the EEZ screen on the last pass
+    unsigned long lastUiTick = 0;
     DrinksHistory *drinksHistory = nullptr;
 #endif
     ProfileManager *profileManager;
