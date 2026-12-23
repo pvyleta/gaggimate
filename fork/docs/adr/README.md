@@ -91,4 +91,5 @@ what they decided, and `git show ba6627a^:LEDGER.md` has their rows. Numbers fro
 | [47](0047-a-wide-touch-display-replaces-the-module.md) | A wide touch display replaces the module, laid out in a second EEZ project | Accepted; amends ADRs 10 and 11 | 2026-12-15 | |
 | [48](0048-coderabbit-reviews-again-as-an-advisor.md) | CodeRabbit reviews again, as an advisor outside the gate | Superseded by ADR 51 | 2026-12-15 | |
 | [49](0049-a-workflow-resolves-merge-conflicts.md) | A workflow resolves pull requests' merge conflicts, or flags them | Accepted | 2026-12-19 | |
-| [51](0051-coderabbit-reviews-every-pull-request.md) | CodeRabbit reviews every pull request, and its threads must be resolved | Accepted; supersedes ADR 48 | 2026-12-23 | |
+| [51](0051-coderabbit-reviews-every-pull-request.md) | CodeRabbit reviews every pull request, and its threads must be resolved | Accepted; supersedes ADR 48; amended by ADR 52 | 2026-12-23 | |
+| [52](0052-the-gate-waits-for-a-running-coderabbit-review.md) | The gate waits for a CodeRabbit review only while it runs | Accepted; amends ADR 51 | 2026-12-23 | |
