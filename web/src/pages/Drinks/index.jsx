@@ -74,7 +74,6 @@ function subtitle(drink, profile) {
 // The machine's home screen once warm: cream buttons on black, four a page, the first one the default.
 function Preview({ drinks, profilesById, focusIndex }) {
   const page = Math.max(0, Math.floor(focusIndex / PAGE_SIZE));
-  const pages = Math.max(1, Math.ceil(drinks.length / PAGE_SIZE));
   const shown = drinks.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE);
   return (
     <div
@@ -82,16 +81,16 @@ function Preview({ drinks, profilesById, focusIndex }) {
       style={{ aspectRatio: '536 / 240' }}
       data-testid='drinks-preview'
     >
-      <div className='absolute inset-x-0 top-[21%] grid grid-cols-4'>
+      <div className='absolute inset-x-0 top-[18%] grid grid-cols-4'>
         {shown.map((d, i) => {
           const profile = profilesById.get(d.profile);
           const index = page * PAGE_SIZE + i;
           return (
             <div key={d.id} className='flex min-w-0 flex-col items-center px-1'>
               <div
-                className={`relative flex aspect-square w-[72%] items-center justify-center rounded-full border-2 border-[#f3ead8] ${index === focusIndex ? 'bg-[#f3ead8] text-black' : ''}`}
+                className={`relative flex aspect-square w-[84%] items-center justify-center rounded-full border-2 border-[#f3ead8] ${index === focusIndex ? 'bg-[#f3ead8] text-black' : ''}`}
               >
-                <DrinkIcon name={iconFor(d, profile)} className='h-[62%] w-[62%]' />
+                <DrinkIcon name={iconFor(d, profile)} className='h-[56%] w-[56%]' />
                 {d.after === 'steam' && (
                   <SteamPuff className='absolute -top-[4%] -right-[10%] h-[30%] w-[30%] text-[#f3ead8]' />
                 )}
@@ -103,16 +102,6 @@ function Preview({ drinks, profilesById, focusIndex }) {
           );
         })}
       </div>
-      {pages > 1 && (
-        <div className='absolute inset-x-0 bottom-[4%] flex justify-center gap-1'>
-          {Array.from({ length: pages }, (_, p) => (
-            <span
-              key={p}
-              className={`h-1.5 w-1.5 rounded-full ${p === page ? 'bg-[#f3ead8]' : 'bg-[#f3ead8]/30'}`}
-            />
-          ))}
-        </div>
-      )}
     </div>
   );
 }
