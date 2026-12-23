@@ -1174,6 +1174,13 @@ class DrinksHomeTests(DrinksScreenTest):
             self.assertGreater(remaining, 0, f"the drink's profile did not come back: {self.m.status()['profile']!r}")
             self.m.receive(min(remaining, 0.5))
 
+    def test_the_wifi_icon_opens_info(self):
+        self.home([{"id": "t-a", "name": "A", "weight": 36}])
+        self.tap(375, 14)  # beside the status bar's Wi-Fi icon
+        self.assertFalse(self.drinks_shown(), "Info did not open")
+        self.tap(268, 212)  # Info's arrow, to upstream's menu: the drinks
+        self.assertTrue(self.drinks_shown(), "Info did not lead back to the drinks")
+
     def test_no_menu_ever_and_the_sheet_holds_its_places(self):
         self.home([{"id": "t-a", "name": "A", "weight": 36}])
         self.tap(268, 220, 268, 30)  # up: nothing
@@ -1208,6 +1215,22 @@ class DrinksShotTests(DrinksScreenTest):
         while not self.drinks_shown():
             self.assertLess(time.monotonic(), deadline, "the summary never went home")
             time.sleep(1)
+
+    def test_only_a_tap_on_start_starts_and_stop_starts_nothing(self):
+        self.home([{"id": "t-a", "name": "A", "weight": 36}])
+        self.tap(67, 104)  # the brew screen
+        self.tap(300, 104, 469, 104)  # a swipe that ends on Start
+        self.assert_stays_idle()
+        self.tap(469, 190, 469, 104)  # a swipe up within Start's column
+        self.assert_stays_idle()
+        if not self.drinks_shown():
+            self.tap(268, 220, 268, 30)  # still on the brew screen: leave it
+        self.tap(67, 104)
+        self.tap(500, 170)  # Start's label, inside its generous area
+        self.wait(["process.active==true"], 5, "a tap on Start's label")
+        time.sleep(1.5)
+        self.stop()
+        self.assert_stays_idle(3.0)  # Stop's release lands where Start was: nothing starts
 
     def test_the_graph_is_one_tap_away_and_back_goes_home(self):
         self.brew()

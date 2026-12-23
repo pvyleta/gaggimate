@@ -39,6 +39,7 @@ constexpr int kCremaPx = 7;              // the crema's depth under the wave
 constexpr int kBandAbovePx = 6;          // what a frame of the wave redraws above the level
 constexpr int kBandBelowPx = 15;         // and below it: the crema follows the wave down
 constexpr uint32_t kLeaveMs = 1500;      // the summary waits at most this long for the drinks to come up
+constexpr int kTapSlopPx = 30;           // movement under this is still a tap
 constexpr uint32_t kFoamMs = 20;         // the wave's frame time
 
 const lv_color_t kCream = cream();
@@ -66,6 +67,8 @@ void DrinksShot::init() {
     lv_obj_add_flag(_root, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_clear_flag(_root, LV_OBJ_FLAG_GESTURE_BUBBLE | LV_OBJ_FLAG_EVENT_BUBBLE);
     lv_obj_add_event_cb(_root, onRootClicked, LV_EVENT_CLICKED, this);
+    lv_obj_add_event_cb(_root, onTrack, LV_EVENT_PRESSED, this);
+    lv_obj_add_event_cb(_root, onTrack, LV_EVENT_PRESSING, this);
     lv_obj_add_event_cb(_root, onRootClicked, LV_EVENT_GESTURE, this); // a swipe up leaves, as a tap does
 
     _coffee = plain(_root);
@@ -136,6 +139,8 @@ void DrinksShot::init() {
     lv_obj_clear_flag(_start, LV_OBJ_FLAG_EVENT_BUBBLE);
     lv_obj_add_event_cb(_start, onStart, LV_EVENT_CLICKED, this);
     lv_obj_set_ext_click_area(_start, 16);
+    lv_obj_add_event_cb(_start, onTrack, LV_EVENT_PRESSED, this);
+    lv_obj_add_event_cb(_start, onTrack, LV_EVENT_PRESSING, this);
     lv_obj_set_style_bg_color(_start, kPressedCream, LV_STATE_PRESSED);
     lv_obj_set_style_transform_width(_start, -4, LV_STATE_PRESSED);
     lv_obj_set_style_transform_height(_start, -4, LV_STATE_PRESSED);
@@ -983,11 +988,11 @@ void DrinksShot::onRootClicked(lv_event_t *e) {
         if (self->pullOut())
             return;                                // the finger took it up, or let it back down
         lv_indev_wait_release(lv_indev_get_act()); // no click on what the swipe started on
-    } else if (self->_view == View::Running && releasedOnStart()) {
+    } else if (self->_view == View::Running && self->releasedOnStart()) {
         self->_controller->deactivate(); // a tap that lifted on Stop: its press was reported elsewhere
         return;
     } else if (self->_view == View::Ready) {
-        if (releasedOnStart())
+        if (self->releasedOnStart())
             self->start(); // a tap that lifted on Start is Start, wherever its press was reported
         else
             self->show(View::Plan); // a tap shows what the profile will do; only a swipe up leaves
@@ -1141,23 +1146,46 @@ void DrinksShot::onStop(lv_event_t *e) {
     self->_controller->deactivate();
 }
 
-bool DrinksShot::releasedOnStart() {
-    // Where the finger lifted decides, not where it first touched: the panel's touch chip can report the first point
-    // of a tap where the last tap ended, so the press may land elsewhere. A slow swipe that began on Start and ended
-    // away from it sends no gesture: it lifts elsewhere and starts nothing. The area is generous: the whole last
-    // column, from above the button down to its label.
+void DrinksShot::onTrack(lv_event_t *e) {
+    // The touch chip can report a tap's first point where the last tap ended: the movement counts from the second.
+    auto *self = static_cast<DrinksShot *>(lv_event_get_user_data(e));
     lv_indev_t *indev = lv_indev_get_act();
     if (indev == nullptr)
+        return;
+    lv_point_t at;
+    lv_indev_get_point(indev, &at);
+    if (lv_event_get_code(e) == LV_EVENT_PRESSED) {
+        self->_touchSamples = 1;
+        self->_touchOrigin = at;
+        self->_touchMoved = false;
+        return;
+    }
+    if (self->_touchSamples == 1)
+        self->_touchOrigin = at;
+    self->_touchSamples = 2;
+    if (std::abs(at.x - self->_touchOrigin.x) > kTapSlopPx || std::abs(at.y - self->_touchOrigin.y) > kTapSlopPx)
+        self->_touchMoved = true;
+}
+
+bool DrinksShot::releasedOnStart() const {
+    // A tap, not a swipe, that lifted on Start: where it lifted decides, since its first point may be stale. The area
+    // is generous, the whole last column from above the button down to its label. The release of the press that
+    // stopped the shot or the grind never counts.
+    lv_indev_t *indev = lv_indev_get_act();
+    if (indev == nullptr || _touchMoved || _stopHeld)
         return false;
     lv_point_t at;
     lv_indev_get_point(indev, &at);
+    if (_touchSamples >= 2 && (std::abs(at.x - _touchOrigin.x) > kTapSlopPx || std::abs(at.y - _touchOrigin.y) > kTapSlopPx))
+        return false;
     return at.x >= kColumnX[3] - kButtonD / 2 - 24 && at.y >= kTop + kButtonY - kButtonD / 2 - 24 && at.y <= kTop + kNameY + 20;
 }
 
 void DrinksShot::onStart(lv_event_t *e) {
     auto *self = static_cast<DrinksShot *>(lv_event_get_user_data(e));
-    if (releasedOnStart())
+    if (self->releasedOnStart())
         self->start();
+    self->_stopHeld = false;
 }
 
 void DrinksShot::start() {

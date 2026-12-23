@@ -109,6 +109,9 @@ class DrinksShot {
     bool _startGrinds = false; // the label under Start says Grind
     std::function<bool()> _homeShown;
     uint32_t _leavingSinceMs = 0;  // leaving the summary: it stays until the drinks are up
+    lv_point_t _touchOrigin{0, 0}; // the touch's second point, its first being possibly stale
+    int _touchSamples = 0;
+    bool _touchMoved = false;
     bool _stopHeld = false;        // the press that stopped the shot is still down
     bool _graphFromStop = false;   // Graph's press is that same press
     lv_obj_t *_backHint = nullptr; // the arrow for the swipe back to the drinks
@@ -138,7 +141,8 @@ class DrinksShot {
     void setCaption(const std::string &name, const std::string &profile);
     void setCaptionText(const char *text);
     void setStartLabel(bool grind);
-    static bool releasedOnStart();
+    bool releasedOnStart() const;
+    static void onTrack(lv_event_t *e);
     void start();
     void showPressure(float bar);
     static void coffeeRow(int ly, int y, lv_color_t out[4]);

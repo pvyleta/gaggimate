@@ -73,7 +73,8 @@ target, else time against the profile). Afterwards a summary shows for 30 s,
 with a Graph button in the fourth column; leaving it goes back to the drinks, and the controller drops the shot once
 the brew has settled (4 s after its end). What the graph draws is kept by `fork/display/ShotTrace.h`.
 
-The drinks UI never shows upstream's menu (#423): every way to it leads to the drinks. Past shots are in the web UI; the
+The drinks UI never shows upstream's menu (#423): every way to it leads to the drinks. A tap on the status bar's Wi-Fi
+icon opens the info screen (the web UI's address and QR code); its arrow leads back to the drinks. Past shots are in the web UI; the
 display keeps no shot history. The summary's graph is `drinks/DrinksGraph`: bar and ml/s on the left scale, the weight
 (or pump %) on the right, seconds along the bottom.
 

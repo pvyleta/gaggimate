@@ -65,6 +65,7 @@ class DrinksHome {
     DefaultUI *_ui;
     std::function<void(const drinks::Drink &)> _openDrink;
     lv_obj_t *_sheetButtons[6]{};
+    lv_obj_t *_infoHit = nullptr; // a tap on the status bar's Wi-Fi icon opens the info screen
     lv_obj_t *_sheetNames[6]{};
     bool _sheetHasGrind = false;
     bool _sheetPlaced = false;
@@ -150,6 +151,7 @@ class DrinksHome {
     static void onRootEvent(lv_event_t *e);
     static void onDrinkEvent(lv_event_t *e);
     static void onSheetButton(lv_event_t *e);
+    static void onInfo(lv_event_t *e);
     static void onStripScroll(lv_event_t *e);
 };
 

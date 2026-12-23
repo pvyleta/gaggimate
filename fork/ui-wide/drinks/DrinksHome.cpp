@@ -34,6 +34,8 @@ constexpr int kStripH = 214 - kTop;
 constexpr int kDotsY = 216 - kTop;
 constexpr int kHintY = 231 - kTop;
 constexpr int kSheetInset = 20;
+constexpr int kInfoHitX = 320; // over the status bar's Wi-Fi icon (about x 360) and its neighbours
+constexpr int kInfoHitW = 130;
 constexpr int kBarX = 118;
 constexpr int kBarW = 300;
 constexpr int kBarY = 208 - kTop;
@@ -82,7 +84,7 @@ void DrinksHome::init() {
     lv_obj_add_flag(_row, LV_OBJ_FLAG_GESTURE_BUBBLE | LV_OBJ_FLAG_EVENT_BUBBLE);
     _shot = lv_img_create(_strip);
     lv_obj_add_flag(_shot, LV_OBJ_FLAG_HIDDEN | LV_OBJ_FLAG_GESTURE_BUBBLE | LV_OBJ_FLAG_EVENT_BUBBLE);
-    // A swipe down opens the sheet (standby, flush, steam, water, grind, descale, history, info).
+    // A swipe down opens the sheet (standby, flush, steam, water, grind, descale).
     lv_obj_t *down = label(_drinksView, &lv_font_montserrat_14, lv_color_hex(0x8A8F99));
     lv_label_set_text(down, LV_SYMBOL_DOWN);
     lv_obj_update_layout(down);
@@ -103,6 +105,14 @@ void DrinksHome::init() {
 
     buildSheet();
     lv_obj_add_flag(_root, LV_OBJ_FLAG_HIDDEN);
+    // The machine's info (the web UI's address and QR code): a tap on the status bar's Wi-Fi icon, with room around
+    // it. Upstream's status bar stays above the drinks; this lies over it, with nothing drawn.
+    _infoHit = plain(lv_layer_top());
+    lv_obj_set_size(_infoHit, kInfoHitW, kTop + 12);
+    lv_obj_set_pos(_infoHit, kInfoHitX, 0);
+    lv_obj_clear_flag(_infoHit, LV_OBJ_FLAG_GESTURE_BUBBLE | LV_OBJ_FLAG_EVENT_BUBBLE);
+    lv_obj_add_flag(_infoHit, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_event_cb(_infoHit, onInfo, LV_EVENT_CLICKED, this);
 }
 
 void DrinksHome::buildNumberView() {
@@ -293,11 +303,13 @@ void DrinksHome::loop(ScreensEnum current, ScreensEnum target) {
         _visible = show;
         if (show) {
             lv_obj_clear_flag(_root, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_clear_flag(_infoHit, LV_OBJ_FLAG_HIDDEN);
             _touched = _touched && now - _lastTouchMs < 2000; // back from a screen the sheet opened: the drinks stay
             showSheet(Sheet::None);
             _lastUpdateMs = now - kUpdateMs;
         } else {
             lv_obj_add_flag(_root, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_add_flag(_infoHit, LV_OBJ_FLAG_HIDDEN);
         }
     }
     const bool screenChanged = current != _fontScreen;
@@ -900,4 +912,9 @@ void DrinksHome::onSheetButton(lv_event_t *e) {
     default:
         break;
     }
+}
+
+void DrinksHome::onInfo(lv_event_t *e) {
+    // Its Back leads to upstream's menu, which the drinks UI turns into the drinks (#423).
+    static_cast<DrinksHome *>(lv_event_get_user_data(e))->_ui->changeScreen(SCREEN_ID_INFO_SCREEN);
 }
