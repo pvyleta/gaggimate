@@ -1,0 +1,46 @@
+import unittest
+
+import upstream_reviews as ur
+
+
+def comment(id, login, body, **extra):
+    return {"id": id, "user": {"login": login}, "body": body, "created_at": f"2026-12-23T10:00:{id:02d}Z", **extra}
+
+
+class UpstreamReviewsTest(unittest.TestCase):
+    def test_a_copy_cannot_ping_or_link(self):
+        body = "Thanks @jniebuhr, see #1128 and https://github.com/jniebuhr/gaggimate/pull/1128\n```\ncode\n```"
+        (item,) = ur.items(1128, "pvyleta", [], [], [comment(1, "someone", body)])
+        # What someone wrote sits inside a fence longer than any backtick run it holds; the rest names no one.
+        block = f"````text\n{body}\n````"
+        self.assertIn(block, item["text"])
+        rest = item["text"].replace(block, "")
+        self.assertNotIn("@", rest)
+        self.assertNotIn("#", rest)
+        self.assertNotIn("http", rest)
+
+    def test_an_author_with_an_at_sign_is_not_a_mention_in_the_header(self):
+        (item,) = ur.items(5, "pvyleta", [], [], [comment(2, "@evil", "x")])
+        self.assertIn("by evil,", item["text"])
+
+    def test_skipped_authors_and_kinds(self):
+        out = ur.items(
+            7,
+            "pvyleta",
+            [comment(3, "coderabbitai[bot]", "finding", path="a.cpp", line=4)],
+            [comment(4, "coderabbitai[bot]", "review body", state="COMMENTED", submitted_at="2026-12-23T11:00:00Z"),
+             comment(5, "jniebuhr", "", state="APPROVED", submitted_at="2026-12-23T11:00:00Z")],
+            [comment(6, "pvyleta", "mine"), comment(7, "cla-bot[bot]", "cla"), comment(8, "coderabbitai[bot]", "summary"),
+             comment(9, "sonarqubecloud[bot]", "gate"), comment(10, "jniebuhr", "please rebase")],
+        )
+        self.assertEqual([(i["kind"], i["id"]) for i in out], [("review_comment", 3), ("review", 4), ("comment", 10)])
+        self.assertIn("review comment on a.cpp:4", out[0]["text"])
+
+    def test_markup_is_dropped_and_markers_are_found_again(self):
+        (item,) = ur.items(1, "o", [], [], [comment(11, "x", "<!-- hidden -->a<picture><img src=x></picture> <b>b</b>")])
+        self.assertIn("text\na b\n", item["text"])
+        self.assertEqual(ur.copied([{"body": item["text"]}, {"body": None}]), {("comment", 11)})
+
+
+if __name__ == "__main__":
+    unittest.main()

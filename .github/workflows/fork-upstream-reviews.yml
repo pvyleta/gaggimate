@@ -1,0 +1,36 @@
+# Copies review activity on the owner's open pull requests in jniebuhr/gaggimate into the issue "Review comments on
+# upstream pull requests" (fork/scripts/ci/upstream_reviews.py), where cloud Claude sessions, which cannot read the
+# upstream repository, pick it up. Run it by hand: gh workflow run fork-upstream-reviews.yml -R pvyleta/gaggimate
+name: Fork upstream reviews
+
+on:
+  schedule:
+    - cron: "41 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: fork-upstream-reviews
+  cancel-in-progress: false
+
+jobs:
+  copy:
+    if: github.repository == 'pvyleta/gaggimate'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python fork/scripts/ci/upstream_reviews.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          UPSTREAM: jniebuhr/gaggimate
+          AUTHOR: ${{ github.repository_owner }}
