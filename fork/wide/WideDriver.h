@@ -1,7 +1,11 @@
 #pragma once
 
+#include <atomic>
 #include <display/drivers/Driver.h>
 #include <display/drivers/common/Display.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
+#include <freertos/task.h>
 #include <lvgl.h>
 
 class Arduino_DataBus;
@@ -41,7 +45,12 @@ class WideDriver : public Driver, public Display {
     void pushPart(const uint16_t *frame, const lv_area_t &part);
     void playChange(uint16_t *next);
     float followFinger(const uint16_t *next);
-    template <typename Show> bool followUntilLifted(float &speed, Show show);
+    void beginDrag();
+    bool readDrag();
+    template <typename Show> void followUntilLifted(Show show);
+    void startWatching();
+    void stopWatching();
+    static void watchTask(void *arg);
     void pushStrip(const StripSlide &slide, int x);
     bool slidesVertically() const;
     void trackTouch(int16_t x, int16_t y);
@@ -66,4 +75,12 @@ class WideDriver : public Driver, public Display {
     int16_t touchY = 0;
     uint32_t touchedAt = 0;
     bool touching = false;
+
+    float dragSpeed = 0.0f;     // px/ms, in the direction of the change
+    bool dragRead = false;      // the finger was still down after the drag began
+    std::atomic<int> silent{0}; // reads without a finger, in a row
+    std::atomic<bool> watch{false};
+    bool watching = false; // the watcher has the touch chip
+    TaskHandle_t watcher = nullptr;
+    SemaphoreHandle_t watcherDone = nullptr;
 };

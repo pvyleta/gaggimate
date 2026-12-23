@@ -34,8 +34,8 @@ constexpr uint32_t TOUCH_READ_MS = 10;
 constexpr uint32_t LANDED_MS = 150;
 constexpr int RELEASED_READS = 2;
 constexpr float FLICK_PX_PER_MS = 0.3f; // let go at this speed, a drag goes on where it was heading
-constexpr float QUICK_PX_PER_MS = 0.5f; // a finger gone before the new picture was drawn: a swipe above this, else a slipped tap
-constexpr int MEANT_PX = 30;            // or having gone this far: drawing the new picture can take longer than a swipe
+constexpr float QUICK_PX_PER_MS = 0.5f; // a finger already gone when the drag began: a swipe above this, else a slipped tap
+constexpr int MEANT_PX = 30;            // or having gone this far
 constexpr float SETTLES_FROM = 0.4f;    // let go slower, it settles from this far in
 constexpr float THROW_MS = 150;         // a row let go moves on as far as its speed would take it in this time
 constexpr int PAST_END = 3;             // past its end, a row moves this many times less than the finger
@@ -165,6 +165,7 @@ void WideDriver::pushPart(const uint16_t *frame, const lv_area_t &part) {
 }
 
 void WideDriver::animateNextFrame(const FrameAnimation &next) {
+    stopWatching();
     drag = DragResult::Settled;
     const size_t bytes = sizeof(uint16_t) * width() * height();
     if (previousFrame == nullptr)
@@ -176,11 +177,10 @@ void WideDriver::animateNextFrame(const FrameAnimation &next) {
     const auto *shown = static_cast<const uint16_t *>(lv_disp_get_default()->driver->draw_buf->buf1);
     if (animation.followFinger) { // drawing the new picture takes about 40 ms, so the old one starts to move without it
         drag = DragResult::Pending;
-        int16_t x;
-        int16_t y;
-        if (readTouch(&x, &y))
-            trackTouch(x, y);
+        beginDrag();
+        readDrag();
         pushMixed(shown, nullptr, dragged());
+        startWatching();
     }
     memcpy(previousFrame, shown, bytes);
     changePending = true;
@@ -251,31 +251,41 @@ float WideDriver::dragged() const {
     return std::min(std::max(static_cast<float>(fingerTravel()) / size, 0.0f), 1.0f);
 }
 
-// Calls show() after every touch read until the finger lifts. False if it had already lifted. The speed is in px/ms, in the
-// direction of the change.
-template <typename Show> bool WideDriver::followUntilLifted(float &speed, Show show) {
-    speed = fingerTravel() / static_cast<float>(std::max<uint32_t>(touchedAt - touchStartAt, 1)); // on average
-    bool moved = false;
-    int silent = 0;
+void WideDriver::beginDrag() {
+    dragSpeed = fingerTravel() / static_cast<float>(std::max<uint32_t>(touchedAt - touchStartAt, 1)); // on average so far
+    dragRead = false;
+    silent = 0;
+}
+
+// Reads the finger once. False without one.
+bool WideDriver::readDrag() {
+    int16_t x;
+    int16_t y;
+    if (!readTouch(&x, &y)) {
+        ++silent;
+        return false;
+    }
+    silent = 0;
+    const int before = fingerTravel();
+    const uint32_t beforeAt = touchedAt;
+    trackTouch(x, y);
+    if (touchedAt > beforeAt)
+        dragSpeed = 0.6f * dragSpeed + 0.4f * (fingerTravel() - before) / static_cast<float>(touchedAt - beforeAt);
+    dragRead = true;
+    return true;
+}
+
+// Calls show() after every read of the finger until it lifts.
+template <typename Show> void WideDriver::followUntilLifted(Show show) {
 #ifdef GM_WIDE_TOUCH_LOG
     const uint32_t start = millis();
     uint32_t frames = 0;
 #endif
     while (silent < RELEASED_READS) { // the chip misses a read now and then
-        int16_t x;
-        int16_t y;
-        if (!readTouch(&x, &y)) {
-            silent++;
+        if (!readDrag()) {
             delay(3);
             continue;
         }
-        silent = 0;
-        const int before = fingerTravel();
-        const uint32_t beforeAt = touchedAt;
-        trackTouch(x, y);
-        if (touchedAt > beforeAt)
-            speed = 0.6f * speed + 0.4f * (fingerTravel() - before) / static_cast<float>(touchedAt - beforeAt);
-        moved = true;
         show();
 #ifdef GM_WIDE_TOUCH_LOG
         frames++;
@@ -284,18 +294,51 @@ template <typename Show> bool WideDriver::followUntilLifted(float &speed, Show s
     touching = false; // the next touch is a new one, even if it lands before LVGL reads again
 #ifdef GM_WIDE_TOUCH_LOG
     ESP_LOGI(TAG, "drag: %u frames in %u ms, let go after %d px, %d px/s", (unsigned)frames, (unsigned)(millis() - start),
-             fingerTravel(), (int)(speed * 1000));
+             fingerTravel(), (int)(dragSpeed * 1000));
 #endif
-    return moved;
+}
+
+// LVGL can take longer to draw the new picture than a quick swipe lasts, so a task of its own follows the finger meanwhile.
+void WideDriver::startWatching() {
+    if (watcher == nullptr) {
+        watcherDone = xSemaphoreCreateBinary();
+        if (watcherDone == nullptr || xTaskCreatePinnedToCore(watchTask, "touch", 4096, this, 2, &watcher, 0) != pdPASS) {
+            watcher = nullptr;
+            return;
+        }
+    }
+    watch = true;
+    watching = true;
+    xTaskNotifyGive(watcher);
+}
+
+void WideDriver::stopWatching() {
+    if (!watching)
+        return;
+    watch = false;
+    xSemaphoreTake(watcherDone, portMAX_DELAY);
+    watching = false;
+}
+
+void WideDriver::watchTask(void *arg) {
+    auto *self = static_cast<WideDriver *>(arg);
+    while (true) {
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        while (self->watch && self->silent < RELEASED_READS) {
+            self->readDrag();
+            vTaskDelay(pdMS_TO_TICKS(5));
+        }
+        xSemaphoreGive(self->watcherDone);
+    }
 }
 
 // Moves the new picture with the finger until it lifts. Returns how far in it is then, 0 to 1, and sets drag.
 float WideDriver::followFinger(const uint16_t *next) {
-    float speed;
-    const bool moved = followUntilLifted(speed, [&] { pushMixed(previousFrame, next, dragged()); });
+    stopWatching();
+    followUntilLifted([&] { pushMixed(previousFrame, next, dragged()); });
     const float shown = dragged();
-    const bool settle = moved ? speed > FLICK_PX_PER_MS || (shown > SETTLES_FROM && speed > -FLICK_PX_PER_MS)
-                              : speed > QUICK_PX_PER_MS || fingerTravel() > MEANT_PX;
+    const bool settle = dragRead ? dragSpeed > FLICK_PX_PER_MS || (shown > SETTLES_FROM && dragSpeed > -FLICK_PX_PER_MS)
+                                 : dragSpeed > QUICK_PX_PER_MS || fingerTravel() > MEANT_PX;
     drag = settle ? DragResult::Settled : DragResult::Back;
     return shown;
 }
@@ -313,16 +356,16 @@ int16_t WideDriver::slideStrip(const StripSlide &slide) {
             at = slide.last + (at - slide.last) / PAST_END;
         pushStrip(slide, static_cast<int>(at));
     };
+    beginDrag();
     show();
-    float speed;
-    followUntilLifted(speed, show);
+    followUntilLifted(show);
     animation = pending;
 
     const float column = std::max<int16_t>(slide.column, 1);
-    float target = roundf((at + speed * THROW_MS) / column) * column;
-    if (speed > FLICK_PX_PER_MS)
+    float target = roundf((at + dragSpeed * THROW_MS) / column) * column;
+    if (dragSpeed > FLICK_PX_PER_MS)
         target = std::max(target, ceilf(at / column) * column);
-    else if (speed < -FLICK_PX_PER_MS)
+    else if (dragSpeed < -FLICK_PX_PER_MS)
         target = std::min(target, floorf(at / column) * column);
     target = std::min(std::max(target, 0.0f), static_cast<float>(slide.last));
 
@@ -418,6 +461,11 @@ void WideDriver::pushArea(const uint16_t *old, const uint16_t *next, const Frame
 }
 
 uint8_t WideDriver::getPoint(int16_t *x, int16_t *y, uint8_t) {
+    if (watching) { // the chip is the watcher's
+        *x = touchX;
+        *y = touchY;
+        return silent < RELEASED_READS;
+    }
     const uint8_t touched = readTouch(x, y);
     if (touched && !touching) {
         touchStartX = *x;
