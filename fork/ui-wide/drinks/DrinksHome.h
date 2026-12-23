@@ -48,6 +48,11 @@ class DrinksHome {
         lv_obj_t *play;
         int8_t selected; // as drawn: -1 until first styled
     };
+    // What the row shows of a drink's profile.
+    struct Look {
+        const lv_img_dsc_t *icon;
+        std::string sub;
+    };
 
     Controller *_controller;
     DefaultUI *_ui;
@@ -76,6 +81,12 @@ class DrinksHome {
     std::vector<drinks::Drink> _drinks;
     std::string _selectedId;
     std::vector<Cell> _cells;
+    std::vector<Look> _looks;
+    std::string _builtKey; // what the row's objects were built from; empty: build them again
+    lv_color_t _ink{};     // the drinks' colour
+    int _inkStep = -2;     // _ink's step of the warm-up colour, -1 once warm
+    int _dotsFirst = -1;
+    int _dotsCount = -1;
     std::atomic<bool> _profilesChanged{false};
     bool _flushHeld = false;      // the flush setting as the touch on Flush began
     lv_point_t _pressPoint{0, 0}; // where the touch on a drink or a sheet button began
