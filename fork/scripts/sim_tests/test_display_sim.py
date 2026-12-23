@@ -1094,7 +1094,7 @@ class DrinksHomeTests(DrinksScreenTest):
         self.tap(268, 60)  # elsewhere: back to the drinks
         self.assertTrue(self.drinks_shown(), "the brew screen did not close")
         self.tap(201, 104)
-        self.tap(469, 60, 469, 200)  # a swipe down, even from Start, also goes back and starts nothing
+        self.tap(469, 80, 469, 220)  # a swipe down, even from Start, also goes back and starts nothing
         self.assertTrue(self.drinks_shown(), "the swipe did not close the brew screen")
         self.assert_stays_idle()
         self.tap(201, 104)

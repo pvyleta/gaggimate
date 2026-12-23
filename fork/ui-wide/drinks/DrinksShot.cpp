@@ -505,6 +505,8 @@ void DrinksShot::onRootClicked(lv_event_t *e) {
     if (lv_event_get_code(e) == LV_EVENT_GESTURE) {
         if (lv_indev_get_gesture_dir(lv_indev_get_act()) != LV_DIR_BOTTOM)
             return;
+        if (self->_view != View::Ready && self->_view != View::Done)
+            return; // elsewhere the swipe means nothing, so it must not swallow a press on Stop or Back
         lv_indev_wait_release(lv_indev_get_act()); // no click on what the swipe started on
     }
     if (self->_view == View::Done)
