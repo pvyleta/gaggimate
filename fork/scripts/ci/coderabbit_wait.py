@@ -82,7 +82,11 @@ def read(repo, pr, head):
     reviewed = False
     for page in range(1, 101):
         reviews = _get(f"repos/{repo}/pulls/{pr}/reviews?per_page=100&page={page}")
-        reviewed = reviewed or any(r["user"]["login"] == BOT and r["commit_id"] == head for r in reviews)
+        # A reply in a review thread is a review with an empty body on the current head (PR 402, 2026-12-23): only a
+        # review with a body is CodeRabbit's review of the commit.
+        reviewed = reviewed or any(
+            r["user"]["login"] == BOT and r["commit_id"] == head and r["body"].strip() for r in reviews
+        )
         if len(reviews) < 100:
             break
     return summary, reviewed
