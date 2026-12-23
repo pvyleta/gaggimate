@@ -28,7 +28,7 @@ constexpr uint32_t kReadyShownMs = 60000; // the brew screen untouched goes back
 constexpr uint32_t kLearnGraceMs = 500;   // five of the logic task's passes
 constexpr int kNameY = 162 - kTop;        // under a button: Start, Graph, the drink's name
 constexpr int kCaptionY = 206 - kTop;     // the profile, and the pressure while it brews
-constexpr int kCaptionW = 268;            // between the side columns
+constexpr int kCaptionW = 320;            // between the drink's name and the right column
 constexpr int kNameW = 128;
 constexpr int kHintY = 231 - kTop;
 constexpr int kSubY = 180 - kTop;
@@ -38,6 +38,7 @@ constexpr int kTenthsX = kWidth / 2 + 6; // the tenths' left edge while a shot s
 constexpr int kCremaPx = 7;              // the crema's depth under the wave
 constexpr int kBandAbovePx = 6;          // what a frame of the wave redraws above the level
 constexpr int kBandBelowPx = 15;         // and below it: the crema follows the wave down
+constexpr uint32_t kLeaveMs = 1500;      // the summary waits at most this long for the drinks to come up
 constexpr uint32_t kFoamMs = 20;         // the wave's frame time
 
 const lv_color_t kCream = cream();
@@ -47,6 +48,7 @@ const lv_color_t kCrema = lv_color_hex(0xC8955A);
 const lv_color_t kCremaLight = lv_color_hex(0xE6C08C);
 const lv_color_t kStopRed = lv_color_hex(0xC0392B);
 const lv_color_t kMuted = lv_color_hex(0xB8AFA4);
+const lv_color_t kPressedCream = lv_color_hex(0xA89F94);
 
 // The graph button's sketch of a rising line, in its own 84 px box.
 const lv_point_t kGraphSketch[] = {{24, 52}, {36, 40}, {44, 46}, {60, 30}};
@@ -111,7 +113,14 @@ void DrinksShot::init() {
     lv_obj_set_style_bg_opa(_stop, LV_OPA_COVER, 0);
     lv_obj_add_flag(_stop, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_clear_flag(_stop, LV_OBJ_FLAG_EVENT_BUBBLE);
-    lv_obj_add_event_cb(_stop, onStop, LV_EVENT_CLICKED, this);
+    // On the press: a click would stop the shot only on release. The release that follows goes to this button, hidden
+    // by then, never to the Graph button that takes its place.
+    lv_obj_add_event_cb(_stop, onStop, LV_EVENT_PRESSED, this);
+    lv_obj_add_event_cb(_stop, onStop, LV_EVENT_RELEASED, this);
+    lv_obj_add_event_cb(_stop, onStop, LV_EVENT_PRESS_LOST, this);
+    lv_obj_set_style_bg_color(_stop, kPressedCream, LV_STATE_PRESSED);
+    lv_obj_set_style_transform_width(_stop, -4, LV_STATE_PRESSED);
+    lv_obj_set_style_transform_height(_stop, -4, LV_STATE_PRESSED);
     lv_obj_t *square = plain(_stop);
     lv_obj_set_size(square, 28, 28);
     lv_obj_set_style_radius(square, 5, 0);
@@ -126,7 +135,10 @@ void DrinksShot::init() {
     lv_obj_add_flag(_start, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_clear_flag(_start, LV_OBJ_FLAG_EVENT_BUBBLE);
     lv_obj_add_event_cb(_start, onStart, LV_EVENT_CLICKED, this);
-    lv_obj_add_event_cb(_start, onStart, LV_EVENT_PRESSED, this);
+    lv_obj_set_ext_click_area(_start, 16);
+    lv_obj_set_style_bg_color(_start, kPressedCream, LV_STATE_PRESSED);
+    lv_obj_set_style_transform_width(_start, -4, LV_STATE_PRESSED);
+    lv_obj_set_style_transform_height(_start, -4, LV_STATE_PRESSED);
     lv_obj_t *play = label(_start, &lv_font_montserrat_34, lv_color_black());
     lv_label_set_text(play, LV_SYMBOL_PLAY);
     lv_obj_align(play, LV_ALIGN_CENTER, 3, 0);
@@ -135,10 +147,8 @@ void DrinksShot::init() {
     lv_label_set_text(_backHint, LV_SYMBOL_UP);
     lv_obj_update_layout(_backHint);
     centreAt(_backHint, kWidth / 2, kHintY);
-    _startLabel = label(_root, &drinks_font_text_14, kCream);
-    lv_label_set_text(_startLabel, "Start");
-    lv_obj_update_layout(_startLabel);
-    centreAt(_startLabel, kColumnX[3], kNameY);
+    _startLabel = label(_root, &drinks_font_text_20, kCream);
+    setStartLabel(false);
 
     _graphButton = circle(_root, kButtonD, kColumnX[3], kButtonY);
     lv_obj_set_style_border_width(_graphButton, 2, 0);
@@ -146,6 +156,7 @@ void DrinksShot::init() {
     lv_obj_add_flag(_graphButton, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_clear_flag(_graphButton, LV_OBJ_FLAG_EVENT_BUBBLE);
     lv_obj_add_event_cb(_graphButton, onGraph, LV_EVENT_CLICKED, this);
+    lv_obj_add_event_cb(_graphButton, onGraph, LV_EVENT_PRESSED, this);
     lv_obj_t *sketch = lv_line_create(_graphButton);
     lv_line_set_points(sketch, kGraphSketch, sizeof(kGraphSketch) / sizeof(kGraphSketch[0]));
     lv_obj_set_style_line_width(sketch, 3, 0);
@@ -161,6 +172,7 @@ void DrinksShot::init() {
     lv_obj_clear_flag(_graphLabel, LV_OBJ_FLAG_EVENT_BUBBLE);
     lv_obj_set_ext_click_area(_graphLabel, 8);
     lv_obj_add_event_cb(_graphLabel, onGraph, LV_EVENT_CLICKED, this);
+    lv_obj_add_event_cb(_graphLabel, onGraph, LV_EVENT_PRESSED, this);
 
     _graph = new DrinksGraph(_root, [this] {
         if (_view == View::Plan)
@@ -172,6 +184,8 @@ void DrinksShot::init() {
 }
 
 void DrinksShot::show(View view) {
+    if (view == View::Hidden)
+        _leavingSinceMs = 0;
     _view = view;
     if (view == View::Hidden) {
         lv_obj_add_flag(_root, LV_OBJ_FLAG_HIDDEN);
@@ -243,7 +257,9 @@ void DrinksShot::setChildren(View view) {
 // has settled (loop()), so that a quick tap does not cut short the brew-delay learning or the history's weight
 // recording.
 void DrinksShot::goHome() {
-    show(View::Hidden);
+    // The summary stays over everything until the drinks are up: hidden now, upstream's screens would show for the
+    // frames the screen change takes.
+    _leavingSinceMs = lv_tick_get() == 0 ? 1 : lv_tick_get();
     _clearPending = true;
     _completeSinceMs = 0;
     // As upstream does when a brew is cleared; a drink that steams afterwards has already left for the steam screen.
@@ -715,6 +731,7 @@ void DrinksShot::fill(const drinks::Drink &drink) {
     placeNumber();
     centreAt(_sub, kWidth / 2, kSubY - 6);
     setFill(0.0f);
+    setStartLabel(_controller->drinkGrindsNow());
 }
 
 std::string DrinksShot::keyOf(const drinks::Drink &drink) const {
@@ -722,7 +739,7 @@ std::string DrinksShot::keyOf(const drinks::Drink &drink) const {
     const float target = p.isVolumetric() && _controller->isVolumetricAvailable() ? p.getTotalVolume() : 0.0f;
     char buf[48];
     std::snprintf(buf, sizeof(buf), "|%d|%.0f|%.0f|", static_cast<int>(drink.icon), target, _controller->getTargetTemp());
-    return drink.id + "|" + drink.name + "|" + p.label.c_str() + buf;
+    return drink.id + "|" + drink.name + "|" + p.label.c_str() + buf + (_controller->drinkGrindsNow() ? "g" : "b");
 }
 
 void DrinksShot::prepare(const drinks::Drink &drink) {
@@ -819,6 +836,8 @@ void DrinksShot::loop() {
     if (_root == nullptr)
         return;
     const uint32_t now = lv_tick_get();
+    if (_leavingSinceMs != 0 && ((_homeShown && _homeShown()) || now - _leavingSinceMs > kLeaveMs))
+        show(View::Hidden);
     if (now - _lastUpdateMs < kUpdateMs)
         return;
     _lastUpdateMs = now;
@@ -925,6 +944,8 @@ void DrinksShot::loop() {
         centreAt(_sub, kWidth / 2, kSubY - 6);
         _doneAtMs = now;
         show(View::Done);
+        // The cup full to the top, drawn whole by LVGL: the last pushes covered only the band around the moving level.
+        lv_obj_invalidate(_coffee);
     }
     // A steam drink switches to steam as its shot ends; its summary stays.
     const int mode = _controller->getMode();
@@ -937,7 +958,9 @@ void DrinksShot::loop() {
         show(View::Hidden);
         return;
     }
-    if (_view == View::Done) {
+    if (_view == View::Ready && _controller->drinkGrindsNow() != _startGrinds)
+        setStartLabel(!_startGrinds); // after the grind: the next press brews
+    if (_view == View::Done && _leavingSinceMs == 0) {
         if (now - _doneAtMs >= kDoneShownMs)
             goHome();
         else
@@ -960,8 +983,14 @@ void DrinksShot::onRootClicked(lv_event_t *e) {
         if (self->pullOut())
             return;                                // the finger took it up, or let it back down
         lv_indev_wait_release(lv_indev_get_act()); // no click on what the swipe started on
+    } else if (self->_view == View::Running && releasedOnStart()) {
+        self->_controller->deactivate(); // a tap that lifted on Stop: its press was reported elsewhere
+        return;
     } else if (self->_view == View::Ready) {
-        self->show(View::Plan); // a tap shows what the profile will do; only a swipe up leaves
+        if (releasedOnStart())
+            self->start(); // a tap that lifted on Start is Start, wherever its press was reported
+        else
+            self->show(View::Plan); // a tap shows what the profile will do; only a swipe up leaves
         return;
     }
     self->leave();
@@ -995,7 +1024,21 @@ void DrinksShot::setCaption(const std::string &name, const std::string &profile)
     setCaptionText(profile.c_str());
 }
 
+void DrinksShot::setStartLabel(bool grind) {
+    // What the press does: a drink that grinds first grinds, and the press after it brews.
+    _startGrinds = grind;
+    lv_label_set_text(_startLabel, grind ? "Grind" : "Brew");
+    lv_obj_update_layout(_startLabel);
+    centreAt(_startLabel, kColumnX[3], kNameY);
+}
+
 void DrinksShot::setCaptionText(const char *text) {
+    // The big font where the line fits, else the next one down: cut short only when even that is too long.
+    lv_point_t size;
+    lv_txt_get_size(&size, text, &drinks_font_text_24, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    const lv_font_t *font = size.x <= kCaptionW ? &drinks_font_text_24 : &drinks_font_text_20;
+    if (lv_obj_get_style_text_font(_caption, 0) != font)
+        lv_obj_set_style_text_font(_caption, font, 0);
     lv_label_set_text(_caption, text);
     lv_obj_update_layout(_caption);
     centreAt(_caption, kWidth / 2, kCaptionY);
@@ -1090,31 +1133,53 @@ bool DrinksShot::pullOut() {
 
 void DrinksShot::onStop(lv_event_t *e) {
     auto *self = static_cast<DrinksShot *>(lv_event_get_user_data(e));
+    if (lv_event_get_code(e) != LV_EVENT_PRESSED) {
+        self->_stopHeld = false;
+        return;
+    }
+    self->_stopHeld = true;
     self->_controller->deactivate();
+}
+
+bool DrinksShot::releasedOnStart() {
+    // Where the finger lifted decides, not where it first touched: the panel's touch chip can report the first point
+    // of a tap where the last tap ended, so the press may land elsewhere. A slow swipe that began on Start and ended
+    // away from it sends no gesture: it lifts elsewhere and starts nothing. The area is generous: the whole last
+    // column, from above the button down to its label.
+    lv_indev_t *indev = lv_indev_get_act();
+    if (indev == nullptr)
+        return false;
+    lv_point_t at;
+    lv_indev_get_point(indev, &at);
+    return at.x >= kColumnX[3] - kButtonD / 2 - 24 && at.y >= kTop + kButtonY - kButtonD / 2 - 24 && at.y <= kTop + kNameY + 20;
 }
 
 void DrinksShot::onStart(lv_event_t *e) {
     auto *self = static_cast<DrinksShot *>(lv_event_get_user_data(e));
-    // A slow swipe sends no gesture and ends in a click on the button it began on: it is a swipe, never a start.
-    lv_indev_t *indev = lv_indev_get_act();
-    lv_point_t at{0, 0};
-    if (indev != nullptr)
-        lv_indev_get_point(indev, &at);
-    if (lv_event_get_code(e) == LV_EVENT_PRESSED) {
-        self->_startPress = at;
-        return;
-    }
-    if (std::abs(at.x - self->_startPress.x) > 30 || std::abs(at.y - self->_startPress.y) > 30)
-        return;
+    if (releasedOnStart())
+        self->start();
+}
+
+void DrinksShot::start() {
     // Applied again: the profile may have been changed elsewhere while the screen was open.
-    if (!self->_controller->selectDrink(self->_drinkId)) {
-        self->show(View::Hidden);
+    if (!_controller->selectDrink(_drinkId)) {
+        show(View::Hidden);
         return;
     }
-    self->_controller->activate(); // the next loop() sees the brew and runs the shot from here
+    _controller->activate(); // the next loop() sees the brew and runs the shot from here
 }
 
 void DrinksShot::onGraph(lv_event_t *e) {
     auto *self = static_cast<DrinksShot *>(lv_event_get_user_data(e));
+    // The finger that stopped the shot may still be down where Graph now is: that press opens nothing.
+    if (lv_event_get_code(e) == LV_EVENT_PRESSED) {
+        self->_graphFromStop = self->_stopHeld;
+        return;
+    }
+    if (self->_graphFromStop) {
+        self->_graphFromStop = false;
+        self->_stopHeld = false;
+        return;
+    }
     self->show(View::Graph);
 }

@@ -33,6 +33,7 @@ constexpr int kCaptionY = 184 - kTop; // the drink's name, one line or two
 constexpr int kStripH = 214 - kTop;
 constexpr int kDotsY = 216 - kTop;
 constexpr int kHintY = 231 - kTop;
+constexpr int kSheetInset = 20;
 constexpr int kBarX = 118;
 constexpr int kBarW = 300;
 constexpr int kBarY = 208 - kTop;
@@ -196,16 +197,27 @@ void DrinksHome::placeSheetActions() {
         return;
     _sheetHasGrind = grind;
     _sheetPlaced = true;
-    const int shown = grind ? kSheetActions : kSheetActions - 1;
-    int slot = 0;
+    // Equal gaps between the names, inset from the edges, where the panel's rounded corners and bezel would cut the
+    // outer ones; each button sits over its name.
+    int widths = 0, shown = 0;
+    for (int action : order) {
+        if (action == kActionGrind && !grind)
+            continue;
+        lv_obj_update_layout(_sheetNames[action]);
+        widths += lv_obj_get_width(_sheetNames[action]);
+        shown++;
+    }
+    const int gap = (kWidth - 2 * kSheetInset - widths) / (shown - 1);
+    int left = kSheetInset;
     for (int action : order) {
         if (action == kActionGrind && !grind) {
             lv_obj_add_flag(_sheetButtons[action], LV_OBJ_FLAG_HIDDEN);
             lv_obj_add_flag(_sheetNames[action], LV_OBJ_FLAG_HIDDEN);
             continue;
         }
-        const int x = kWidth * (2 * slot + 1) / (2 * shown);
-        slot++;
+        const int w = lv_obj_get_width(_sheetNames[action]);
+        const int x = left + w / 2;
+        left += w + gap;
         lv_obj_clear_flag(_sheetButtons[action], LV_OBJ_FLAG_HIDDEN);
         lv_obj_clear_flag(_sheetNames[action], LV_OBJ_FLAG_HIDDEN);
         centreAt(_sheetButtons[action], x, 92 - kTop + 20);

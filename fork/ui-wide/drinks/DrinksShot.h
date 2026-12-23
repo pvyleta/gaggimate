@@ -30,6 +30,8 @@ class DrinksShot {
     void open(const drinks::Drink &drink, lv_obj_t *under = nullptr); // under: what the brew screen slides over
     // The picture of the drinks the home keeps for its own sheet, if it is current: the slide need not take its own.
     void pictureOfUnder(std::function<const void *(uint32_t bytes)> picture) { _underPicture = std::move(picture); }
+    // Whether the drinks are up: leaving the summary waits for them.
+    void homeShown(std::function<bool()> shown) { _homeShown = std::move(shown); }
     // While hidden: the drink's brew screen drawn ahead, so that a tap opens it at once. Cheap when it is already.
     void prepare(const drinks::Drink &drink);
 
@@ -104,7 +106,11 @@ class DrinksShot {
     lv_obj_t *_stop = nullptr;
     lv_obj_t *_start = nullptr;
     lv_obj_t *_startLabel = nullptr;
-    lv_point_t _startPress{0, 0};  // where the touch on Start began
+    bool _startGrinds = false; // the label under Start says Grind
+    std::function<bool()> _homeShown;
+    uint32_t _leavingSinceMs = 0;  // leaving the summary: it stays until the drinks are up
+    bool _stopHeld = false;        // the press that stopped the shot is still down
+    bool _graphFromStop = false;   // Graph's press is that same press
     lv_obj_t *_backHint = nullptr; // the arrow for the swipe back to the drinks
     uint32_t _readyAtMs = 0;
     std::string _drinkId; // the drink the brew screen shows
@@ -131,6 +137,9 @@ class DrinksShot {
     void leave();
     void setCaption(const std::string &name, const std::string &profile);
     void setCaptionText(const char *text);
+    void setStartLabel(bool grind);
+    static bool releasedOnStart();
+    void start();
     void showPressure(float bar);
     static void coffeeRow(int ly, int y, lv_color_t out[4]);
     void updateDone(uint32_t now);

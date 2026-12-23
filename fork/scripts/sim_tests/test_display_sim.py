@@ -955,7 +955,7 @@ class WideLayoutTests(SimTestCase):
         # The drinks home (#384) covers the brew screen, and has no menu (#423): water is on its sheet.
         self.post("/sim/tap?x=268&y=40&tox=268&toy=220")
         time.sleep(1.0)
-        self.tap(313, 112)  # Water, fourth of the sheet's six
+        self.tap(308, 112)  # Water, fourth of the sheet's six
         self.wait(["mode==water"], 5, "water from the sheet")
         self.tap(430, 112)  # the action button, the same spot on every screen
         self.wait(["process.active==true"], 5, "the water button")
@@ -1137,23 +1137,23 @@ class DrinksHomeTests(DrinksScreenTest):
     def test_swipe_down_opens_the_sheet(self):
         self.home([{"id": "t-a", "name": "A", "weight": 36}])
         self.tap(268, 40, 268, 220)
-        self.tap(223, 112)  # Steam, third of the sheet's six
+        self.tap(228, 112)  # Steam, third of the sheet's six
         self.wait(["mode==steam"], 5, "steam from the sheet")
 
     def test_flush_from_the_sheet(self):
         self.home([{"id": "t-a", "name": "A", "weight": 36}])
         self.assertNotEqual(self.get_json("/api/settings").get("flushDuration", 5), 0)  # a timed flush: a tap runs it
         self.tap(268, 40, 268, 220)
-        self.tap(134, 112, 134, 40)  # a swipe up that starts on Flush closes the sheet and flushes nothing
+        self.tap(148, 112, 148, 40)  # a swipe up that starts on Flush closes the sheet and flushes nothing
         self.assert_stays_idle()
         self.tap(268, 40, 268, 220)
-        self.tap(134, 112)  # Flush, second of the sheet's six
+        self.tap(148, 112)  # Flush, second of the sheet's six
         self.wait(["process.active==true"], 5, "flush from the sheet")
 
     def test_descale_asks_first_and_the_drink_comes_back(self):
         self.home([{"id": "t-a", "name": "A", "weight": 36}])
         drink_profile = self.m.status()["profile"]
-        descale = (491, 112)  # last of the sheet's six
+        descale = (468, 112)  # last of the sheet's six
         self.tap(268, 40, 268, 220)
         self.tap(*descale)
         self.tap(268, 100, 268, 220)  # a swipe on the question: as Cancel
@@ -1179,7 +1179,7 @@ class DrinksHomeTests(DrinksScreenTest):
         self.tap(268, 220, 268, 30)  # up: nothing
         self.assertTrue(self.drinks_shown(), "the swipe up left the drinks")
         self.tap(268, 40, 268, 220)
-        self.tap(402, 112)  # Grind, fifth of six: a grinder on the alt relay is the default
+        self.tap(388, 112)  # Grind, fifth of six: a grinder on the alt relay is the default
         self.wait(["mode==grind"], 5, "grind from the sheet")
         self.post("/sim/tap?x=268&y=212")  # the grind screen's menu icon, which leads to the drinks now
         time.sleep(1.0)
