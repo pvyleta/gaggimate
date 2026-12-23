@@ -9,8 +9,10 @@
 #include <cstdlib>
 #include <cstring>
 #include <display/core/Controller.h>
+#include <display/core/ProfileManager.h>
 #include <display/core/constants.h>
 #include <display/ui/default/DefaultUI.h>
+#include <utility>
 
 #ifndef GM_WARM_HOLD_MS
 #define GM_WARM_HOLD_MS warm_up::kHoldMs
@@ -24,12 +26,10 @@ constexpr int kSwipeMinPx = 30; // further than this between press and release, 
 constexpr int kColumnW = kWidth / 4;
 // Centre lines, in the home's own coordinates (the screen's minus kTop).
 // The home's drink buttons: larger than the other screens' round buttons, and higher, into the room under the status bar.
-constexpr int kDrinkD = 96;
-constexpr int kDrinkY = 99 - kTop;
-constexpr int kNameY = 164 - kTop;
-constexpr int kSubY = 186 - kTop;
-constexpr int kCaptionY = (kNameY + kSubY) / 2; // the drink's name, one line or two
-constexpr int kStripH = 200 - kTop;
+constexpr int kDrinkD = 112;
+constexpr int kDrinkY = 100 - kTop;
+constexpr int kCaptionY = 184 - kTop; // the drink's name, one line or two
+constexpr int kStripH = 214 - kTop;
 constexpr int kDotsY = 216 - kTop;
 constexpr int kHintY = 231 - kTop;
 constexpr int kBarX = 118;
@@ -38,6 +38,7 @@ constexpr int kBarY = 208 - kTop;
 constexpr uint32_t kUpdateMs = 250;
 constexpr int kInkSteps = 16;
 constexpr int kTintSteps = 40;
+constexpr int kSheetActions = 5;
 
 const lv_color_t kCream = cream();
 const lv_color_t kCold = lv_color_hex(0x6E9BFF);
@@ -140,10 +141,14 @@ void DrinksHome::buildSheet() {
         const char *symbol;
         const char *name;
     };
-    static const Action actions[] = {
-        {LV_SYMBOL_POWER, "Standby"}, {LV_SYMBOL_REFRESH, "Flush"}, {LV_SYMBOL_UP, "Steam"}, {LV_SYMBOL_TINT, "Water"}};
-    for (int i = 0; i < 4; i++) {
-        lv_obj_t *b = circle(_sheet, 60, kColumnX[i], 92 - kTop + 24);
+    static const Action actions[kSheetActions] = {{LV_SYMBOL_POWER, "Standby"},
+                                                  {LV_SYMBOL_REFRESH, "Flush"},
+                                                  {LV_SYMBOL_UP, "Steam"},
+                                                  {LV_SYMBOL_TINT, "Water"},
+                                                  {LV_SYMBOL_SHUFFLE, "Descale"}};
+    for (int i = 0; i < kSheetActions; i++) {
+        const int x = kWidth * (2 * i + 1) / (2 * kSheetActions);
+        lv_obj_t *b = circle(_sheet, 64, x, 92 - kTop + 20);
         lv_obj_set_style_border_width(b, 2, 0);
         lv_obj_set_style_border_color(b, kCream, 0);
         lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
@@ -154,15 +159,71 @@ void DrinksHome::buildSheet() {
         lv_obj_t *s = label(b, &lv_font_montserrat_24, kCream);
         lv_label_set_text(s, actions[i].symbol);
         lv_obj_center(s);
-        lv_obj_t *n = label(_sheet, &drinks_font_text_14, kCream);
+        lv_obj_t *n = label(_sheet, &drinks_font_text_20, kCream);
         lv_label_set_text(n, actions[i].name);
         lv_obj_update_layout(n);
-        centreAt(n, kColumnX[i], 162 - kTop + 8);
+        centreAt(n, x, 166 - kTop + 8);
     }
-    lv_obj_t *hint = label(_sheet, &drinks_font_text_14, lv_color_hex(0x8A8F99));
-    lv_label_set_text(hint, "Swipe up to close");
-    lv_obj_align(hint, LV_ALIGN_BOTTOM_MID, 0, -6);
+    // Swipe up closes it: the same arrow as on the drinks.
+    lv_obj_t *up = label(_sheet, &lv_font_montserrat_14, lv_color_hex(0x8A8F99));
+    lv_label_set_text(up, LV_SYMBOL_UP);
+    lv_obj_update_layout(up);
+    centreAt(up, kWidth / 2, kHintY);
     lv_obj_add_flag(_sheet, LV_OBJ_FLAG_HIDDEN);
+    buildDescale();
+}
+
+void DrinksHome::buildDescale() {
+    // Descaling runs the pump through the descaler for a quarter of an hour: asked once more before it starts.
+    _descale = plain(_root);
+    lv_obj_set_size(_descale, kWidth, kHeight);
+    lv_obj_set_style_bg_color(_descale, lv_color_hex(0x0A0E14), 0);
+    lv_obj_set_style_bg_opa(_descale, LV_OPA_COVER, 0);
+    lv_obj_add_flag(_descale, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_t *title = label(_descale, &drinks_font_text_24, kCream);
+    lv_label_set_text(title, "Descale?");
+    lv_obj_update_layout(title);
+    centreAt(title, kWidth / 2, 62 - kTop);
+    lv_obj_t *text = label(_descale, &drinks_font_text_16, lv_color_hex(0xB8BCC4));
+    lv_obj_set_width(text, 420);
+    lv_obj_set_style_text_align(text, LV_TEXT_ALIGN_CENTER, 0);
+    lv_label_set_long_mode(text, LV_LABEL_LONG_WRAP);
+    lv_label_set_text(text, "Descaler in the tank, then follow the steps on the screen. About 16 minutes.");
+    lv_obj_update_layout(text);
+    centreAt(text, kWidth / 2, 112 - kTop);
+    auto button = [&](const char *name, int x, bool filled) {
+        lv_obj_t *b = plain(_descale);
+        lv_obj_set_size(b, 150, 48);
+        lv_obj_set_pos(b, x - 75, 186 - kTop - 24);
+        lv_obj_set_style_radius(b, 24, 0);
+        lv_obj_set_style_border_width(b, 2, 0);
+        lv_obj_set_style_border_color(b, kCream, 0);
+        lv_obj_set_style_bg_color(b, kCream, 0);
+        lv_obj_set_style_bg_opa(b, filled ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+        lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_t *l = label(b, &drinks_font_text_20, filled ? lv_color_black() : kCream);
+        lv_label_set_text(l, name);
+        lv_obj_center(l);
+        return b;
+    };
+    lv_obj_add_event_cb(button("Cancel", kWidth / 2 - 90, false), onDescaleButton, LV_EVENT_CLICKED, this);
+    lv_obj_t *start = button("Start", kWidth / 2 + 90, true);
+    lv_obj_set_user_data(start, reinterpret_cast<void *>(1));
+    lv_obj_add_event_cb(start, onDescaleButton, LV_EVENT_CLICKED, this);
+    lv_obj_add_flag(_descale, LV_OBJ_FLAG_HIDDEN);
+}
+
+void DrinksHome::onDescaleButton(lv_event_t *e) {
+    auto *self = static_cast<DrinksHome *>(lv_event_get_user_data(e));
+    const bool start = lv_obj_get_user_data(lv_event_get_current_target(e)) != nullptr;
+    self->showSheet(Sheet::None);
+    if (!start || self->_controller->isActive())
+        return;
+    // As upstream's cleaning schedule starts it: its utility profile, in brew mode. The status screen shows its steps.
+    if (self->_controller->getProfileManager()->selectProfile(DESCALING_PROFILE_ID)) {
+        self->_controller->setMode(MODE_BREW);
+        self->_controller->activate();
+    }
 }
 
 bool DrinksHome::shouldShow(ScreensEnum current, ScreensEnum target) const {
@@ -235,7 +296,7 @@ void DrinksHome::update(uint32_t now) {
     setHidden(_numberView, !number);
     setHidden(_tint, !number); // a multiply layer over the drinks would slow every frame of their scrolling
     setHidden(_drinksView, number);
-    setHidden(_dots, number);
+    setHidden(_dots, true); // the row's place shows in the drinks at its edges; the room went to bigger buttons
 
     const float fraction = warm ? 1.0f : warm_up::colourFraction(temp, target);
     if (warm) {
@@ -350,7 +411,7 @@ void DrinksHome::rebuildDrinks() {
         lv_obj_center(c.icon);
 
         if (d.after == drinks::AfterShot::Steam) { // steam afterwards: a puff at the top right
-            lv_obj_t *badge = badgeAt(38, x + 38, kDrinkY - 36);
+            lv_obj_t *badge = badgeAt(44, x + 44, kDrinkY - 42);
             c.steam = badge;
             lv_obj_set_style_bg_color(badge, _ink, 0);
             lv_obj_set_style_bg_opa(badge, LV_OPA_COVER, 0);
@@ -364,7 +425,7 @@ void DrinksHome::rebuildDrinks() {
             lv_obj_center(puff);
         }
         // On the selected drink: a second tap opens its brew screen.
-        c.play = badgeAt(28, x + 37, kDrinkY + 35);
+        c.play = badgeAt(32, x + 43, kDrinkY + 41);
         lv_obj_set_style_bg_color(c.play, lv_color_black(), 0);
         lv_obj_set_style_bg_opa(c.play, LV_OPA_COVER, 0);
         lv_obj_set_style_border_width(c.play, 2, 0);
@@ -515,11 +576,13 @@ bool DrinksHome::pullSheetByDriver(bool opening) {
 
 void DrinksHome::showSheet(Sheet sheet) {
     _sheetShown = sheet;
-    if (sheet == Sheet::Status) {
-        lv_obj_clear_flag(_sheet, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_move_foreground(_sheet);
-    } else {
-        lv_obj_add_flag(_sheet, LV_OBJ_FLAG_HIDDEN);
+    for (auto [obj, shown] : {std::pair<lv_obj_t *, bool>{_sheet, sheet == Sheet::Status}, {_descale, sheet == Sheet::Descale}}) {
+        if (shown) {
+            lv_obj_clear_flag(obj, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_move_foreground(obj);
+        } else {
+            lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
+        }
     }
 }
 
@@ -553,6 +616,10 @@ void DrinksHome::onDrinkTapped(size_t index) {
 
 void DrinksHome::onGesture(lv_dir_t dir) {
     touch();
+    if (_sheetShown == Sheet::Descale) {
+        showSheet(Sheet::None); // any swipe: the same as Cancel
+        return;
+    }
     if (_sheetShown != Sheet::None) {
         if (dir == LV_DIR_TOP && !pullSheetByDriver(false))
             showSheet(Sheet::None);
@@ -773,6 +840,10 @@ void DrinksHome::onSheetButton(lv_event_t *e) {
         // that starts on Flush (to close the sheet) starts nothing.
         if (code != (self->_flushHeld ? LV_EVENT_PRESSED : LV_EVENT_CLICKED))
             return;
+    }
+    if (action == 4) {
+        self->showSheet(Sheet::Descale);
+        return;
     }
     self->showSheet(Sheet::None);
     switch (action) {

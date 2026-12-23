@@ -1010,7 +1010,7 @@ class DrinksTests(SimTestCase):
 class DrinksScreenTest(SimTestCase):
     """What the drinks screens' tests share: taps, a pixel of the screen, and the home with a given list of drinks."""
 
-    RING = (67 - 46, 104)  # the first drink button's ring, left edge
+    RING = (67 - 54, 100)  # the first drink button's ring, left edge
     STOP = (469, 104)  # the shot's stop button's red square while it runs; the graph button's centre after it
 
     def post(self, path):
@@ -1094,7 +1094,7 @@ class DrinksHomeTests(DrinksScreenTest):
         self.tap(268, 60)  # elsewhere: back to the drinks
         self.assertTrue(self.drinks_shown(), "the brew screen did not close")
         self.tap(201, 104)
-        self.tap(469, 80, 469, 220)  # a swipe down, even from Start, also goes back and starts nothing
+        self.tap(469, 120, 469, 20)  # a swipe up, even from Start, also goes back and starts nothing
         self.assertTrue(self.drinks_shown(), "the swipe did not close the brew screen")
         self.assert_stays_idle()
         self.tap(201, 104)
@@ -1132,17 +1132,17 @@ class DrinksHomeTests(DrinksScreenTest):
     def test_swipe_down_opens_the_sheet(self):
         self.home([{"id": "t-a", "name": "A", "weight": 36}])
         self.tap(268, 40, 268, 220)
-        self.tap(335, 116)  # Steam, third of the sheet's four
+        self.tap(268, 112)  # Steam, third of the sheet's five
         self.wait(["mode==steam"], 5, "steam from the sheet")
 
     def test_flush_from_the_sheet(self):
         self.home([{"id": "t-a", "name": "A", "weight": 36}])
         self.assertNotEqual(self.get_json("/api/settings").get("flushDuration", 5), 0)  # a timed flush: a tap runs it
         self.tap(268, 40, 268, 220)
-        self.tap(201, 116, 201, 40)  # a swipe up that starts on Flush closes the sheet and flushes nothing
+        self.tap(161, 112, 161, 40)  # a swipe up that starts on Flush closes the sheet and flushes nothing
         self.assert_stays_idle()
         self.tap(268, 40, 268, 220)
-        self.tap(201, 116)  # Flush, second of the sheet's four
+        self.tap(161, 112)  # Flush, second of the sheet's five
         self.wait(["process.active==true"], 5, "flush from the sheet")
 
     def test_swipe_up_opens_the_menu(self):

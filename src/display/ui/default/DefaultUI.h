@@ -21,7 +21,7 @@ class DrinksHistory; // and Menu > Shot history (#385)
 constexpr int RERENDER_INTERVAL_IDLE = 2500;
 constexpr int RERENDER_INTERVAL_ACTIVE = 100;
 #if defined(GM_WIDE_UI) && defined(GM_DRINKS)
-constexpr unsigned long DRINKS_COVERED_INTERVAL = 250; // EEZ passes while a drinks screen covers the screen
+constexpr unsigned long DRINKS_COVERED_INTERVAL = 500; // EEZ passes while a drinks screen covers the screen
 #endif
 
 constexpr int TEMP_HISTORY_INTERVAL = 250;

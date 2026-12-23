@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <lvgl.h>
 #include <string>
+#include <vector>
 
 #include <Drinks.h>
 #include <ShotTrace.h>
@@ -25,7 +26,7 @@ class DrinksShot {
     void loop();
 
     // The drink's brew screen, idle: its target and a start button. The brew switch or start runs it.
-    void open(const drinks::Drink &drink);
+    void open(const drinks::Drink &drink, lv_obj_t *under = nullptr); // under: what the brew screen slides over
 
     // For the tests over the simulator's HTTP routes.
     bool visible() const { return _view != View::Hidden; }
@@ -68,6 +69,12 @@ class DrinksShot {
     lv_obj_t *_profile = nullptr;
     lv_obj_t *_number = nullptr;
     lv_obj_t *_tenths = nullptr;
+    lv_obj_t *_caption = nullptr; // the drink and its profile, at the bottom
+    lv_obj_t *_under = nullptr;   // the drinks home, which the brew screen slides over
+    void *_slideUnder = nullptr;
+    void *_slideSheet = nullptr;
+    uint32_t _slideBytes = 0;
+    std::vector<lv_color_t> _bandBuf; // the band pushRows sends
     lv_obj_t *_unit = nullptr;
     lv_obj_t *_sub = nullptr;
     lv_obj_t *_stop = nullptr;
@@ -88,11 +95,18 @@ class DrinksShot {
     void startRun(const std::string &name, const std::string &profile, const lv_img_dsc_t *icon);
     void updateRunning();
     void placeNumber();
+    bool takeSlide(); // the pictures for slideIn and pullOut; false if it could not
+    void slideIn();
+    bool pullOut(); // under the finger, back to the drinks; false if the driver cannot
+    void leave();
+    void setCaption(const std::string &name, const std::string &profile);
     static void coffeeRow(int ly, int y, lv_color_t out[4]);
     void updateDone(uint32_t now);
     void setFill(float f);
     void drawFoam(); // moves the wave on, and redraws its band
     void invalidateRows(int top, int bottom);
+    bool pushRows(const lv_area_t &rows); // sends the band to the panel where it can; false if LVGL must draw it
+    void drawCoffee(lv_color_t *buf, const lv_area_t &bufArea, const lv_area_t &clip) const;
     static void onDrawCoffee(lv_event_t *e);
 
     static void onRootClicked(lv_event_t *e); // also a swipe down

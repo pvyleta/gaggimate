@@ -24,6 +24,8 @@ constexpr uint32_t kDoneShownMs = 10000;
 constexpr uint32_t kReadyShownMs = 60000; // the brew screen untouched goes back to the drinks
 constexpr uint32_t kLearnGraceMs = 500;   // five of the logic task's passes
 constexpr int kNameY = 162 - kTop;
+constexpr int kCaptionY = 206 - kTop; // the drink and its profile, along the bottom
+constexpr int kHintY = 231 - kTop;
 constexpr int kSubY = 180 - kTop;
 constexpr int kNumberY = 92 - kTop;
 constexpr int kFoamAmp = 3;              // px either side of the coffee's level
@@ -73,14 +75,15 @@ void DrinksShot::init() {
     lv_obj_set_style_img_recolor(_icon, kCream, 0);
     lv_obj_set_style_img_recolor_opa(_icon, LV_OPA_COVER, 0);
     lv_obj_add_flag(_icon, LV_OBJ_FLAG_EVENT_BUBBLE);
-    _name = label(_root, &drinks_font_text_24, kCream);
+    // The drink and its profile: one line along the bottom, cut short if it must be, never rolling.
+    _name = label(_root, &drinks_font_text_24, kCream); // holds the name, for the graph's title; not shown
     _profile = label(_root, &drinks_font_text_20, kMuted);
-    // A long name rolls within its column rather than running into the weight.
-    for (lv_obj_t *l : {_name, _profile}) {
-        lv_obj_set_width(l, kWidth / 4 - 8);
-        lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
-        rolling(l);
-    }
+    lv_obj_add_flag(_name, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(_profile, LV_OBJ_FLAG_HIDDEN);
+    _caption = label(_root, &drinks_font_text_20, kCream);
+    lv_obj_set_width(_caption, kWidth - 40);
+    lv_obj_set_style_text_align(_caption, LV_TEXT_ALIGN_CENTER, 0);
+    lv_label_set_long_mode(_caption, LV_LABEL_LONG_DOT);
 
     // Centre: the weight, big.
     _number = label(_root, &drinks_font_number_96, kCream);
@@ -121,11 +124,11 @@ void DrinksShot::init() {
     lv_obj_t *play = label(_start, &lv_font_montserrat_34, lv_color_black());
     lv_label_set_text(play, LV_SYMBOL_PLAY);
     lv_obj_align(play, LV_ALIGN_CENTER, 3, 0);
-    // Where the swipe goes: down, back to the drinks.
+    // Where the swipe goes: up, back to the drinks, as the home's arrow to the menu.
     _backHint = label(_root, &lv_font_montserrat_14, lv_color_hex(0x8A8F99));
-    lv_label_set_text(_backHint, LV_SYMBOL_DOWN);
+    lv_label_set_text(_backHint, LV_SYMBOL_UP);
     lv_obj_update_layout(_backHint);
-    centreAt(_backHint, kWidth / 2, 9);
+    centreAt(_backHint, kWidth / 2, kHintY);
     _startLabel = label(_root, &drinks_font_text_14, kCream);
     lv_label_set_text(_startLabel, "Start");
     lv_obj_update_layout(_startLabel);
@@ -262,18 +265,100 @@ void DrinksShot::invalidateRows(int top, int bottom) {
     const lv_coord_t y0 = a.y1;
     a.y1 = static_cast<lv_coord_t>(y0 + std::max(top, 0));
     a.y2 = static_cast<lv_coord_t>(y0 + std::min(bottom, kHeight - 1));
-    if (a.y1 <= a.y2)
+    if (a.y1 > a.y2)
+        return;
+    if (!pushRows(a))
         lv_obj_invalidate_area(_coffee, &a);
+}
+
+bool DrinksShot::pushRows(const lv_area_t &rows) {
+#ifdef GM_DRIVER_PUSHES_PIXELS
+    // While the shot runs, the band of coffee that moves each frame goes to the panel straight from here: LVGL would
+    // draw the black behind it, the coffee, and every object over it, for each of the wave's frames. Only the
+    // stretches of the band that nothing else lies over are sent; LVGL draws the rest, with the same pixels.
+    Driver *driver = _ui->getPanelDriver();
+    if (_view != View::Running || driver == nullptr || !driver->canPushPixels())
+        return false;
+    // The panel takes even edges: the band grows to them (it is all coffee), the free stretches shrink to them.
+    lv_area_t band = rows;
+    band.y1 &= ~1;
+    band.y2 |= 1;
+    band.y2 = std::min<lv_coord_t>(band.y2, lv_disp_get_ver_res(nullptr) - 1);
+    if (((band.y2 - band.y1 + 1) & 1) != 0)
+        return false;
+    // What lies over the band, as stretches of columns.
+    std::vector<std::pair<int, int>> taken;
+    const uint32_t n = lv_obj_get_child_cnt(_root);
+    for (uint32_t i = 0; i < n; i++) {
+        lv_obj_t *child = lv_obj_get_child(_root, i);
+        if (child == _coffee || lv_obj_has_flag(child, LV_OBJ_FLAG_HIDDEN))
+            continue;
+        lv_area_t c;
+        lv_obj_get_coords(child, &c);
+        const lv_coord_t ext = _lv_obj_get_ext_draw_size(child) + 1;
+        if (c.y2 + ext < band.y1 || c.y1 - ext > band.y2)
+            continue;
+        taken.push_back({c.x1 - ext, c.x2 + ext});
+    }
+    std::sort(taken.begin(), taken.end());
+    const int width = lv_area_get_width(&band);
+    const int height = lv_area_get_height(&band);
+    if (_bandBuf.size() < static_cast<size_t>(width * height))
+        _bandBuf.resize(static_cast<size_t>(width * height));
+    auto send = [&](int x1, int x2) { // [x1, x2], free of other objects
+        x1 = (x1 + 1) & ~1;
+        x2 = ((x2 + 1) & ~1) - 1;
+        if (x2 - x1 + 1 < 8)
+            return false;
+        lv_area_t part{static_cast<lv_coord_t>(x1), band.y1, static_cast<lv_coord_t>(x2), band.y2};
+        lv_color_t *buf = _bandBuf.data();
+        std::fill(buf, buf + lv_area_get_size(&part), lv_color_black());
+        drawCoffee(buf, part, part);
+        driver->pushPixels({static_cast<int16_t>(x1), static_cast<int16_t>(band.y1), static_cast<int16_t>(x2 - x1 + 1),
+                            static_cast<int16_t>(height)},
+                           reinterpret_cast<const uint16_t *>(buf), static_cast<int16_t>(x2 - x1 + 1));
+        return true;
+    };
+    auto drawByLvgl = [&](int x1, int x2) {
+        lv_area_t part{static_cast<lv_coord_t>(std::max(x1, 0)), band.y1, static_cast<lv_coord_t>(std::min(x2, width - 1)),
+                       band.y2};
+        if (part.x1 <= part.x2)
+            lv_obj_invalidate_area(_coffee, &part);
+    };
+    int x = 0;
+    for (const auto &t : taken) {
+        if (t.first > x && !send(x, t.first - 1))
+            drawByLvgl(x, t.first - 1);
+        drawByLvgl(std::max(x, t.first), t.second);
+        x = std::max(x, t.second + 1);
+    }
+    if (x < width && !send(x, width - 1))
+        drawByLvgl(x, width - 1);
+    return true;
+#else
+    (void)rows;
+    return false;
+#endif
 }
 
 void DrinksShot::drawFoam() {
     // Two waves that travel opposite ways make the surface sway rather than scroll; the bubbles ride it.
     // Ten minutes around: a float of a long uptime in seconds would step coarser than a frame.
     const float t = (lv_tick_get() % 600000u) / 1000.0f;
-    constexpr float kTwoPi = 6.2831853f;
-    auto surface = [t, kTwoPi](float x) {
-        return kFoamAmp *
-               (0.65f * std::sin(kTwoPi * (x / 190.0f - t * 0.35f)) + 0.35f * std::sin(kTwoPi * (x / 97.0f + t * 0.5f)));
+    // A sine from a table: two thousand sinf calls a frame cost the device about a tenth of each second.
+    constexpr int kSineSize = 1024;
+    static float sine[kSineSize];
+    static bool sineReady = false;
+    if (!sineReady) {
+        for (int i = 0; i < kSineSize; i++)
+            sine[i] = std::sin(6.2831853f * i / kSineSize);
+        sineReady = true;
+    }
+    auto wave = [](float turns) { // sin(2 pi turns)
+        return sine[static_cast<int>(std::floor(turns * kSineSize)) & (kSineSize - 1)];
+    };
+    auto surface = [&](float x) {
+        return kFoamAmp * (0.65f * wave(x / 190.0f - t * 0.35f) + 0.35f * wave(x / 97.0f + t * 0.5f));
     };
     for (int x = 0; x < kSurfaceW; x++) {
         _wave[x] = static_cast<int16_t>(surface(static_cast<float>(x)) * 8.0f);
@@ -330,11 +415,17 @@ void DrinksShot::onDrawCoffee(lv_event_t *e) {
     lv_area_t coords;
     lv_obj_get_coords(self->_coffee, &coords);
     lv_area_t clip;
-    if (!_lv_area_intersect(&clip, ctx->clip_area, &coords))
-        return;
-    auto *buf = static_cast<lv_color_t *>(ctx->buf);
-    const lv_area_t *ba = ctx->buf_area;
+    if (_lv_area_intersect(&clip, ctx->clip_area, &coords))
+        self->drawCoffee(static_cast<lv_color_t *>(ctx->buf), *ctx->buf_area, clip);
+}
+
+void DrinksShot::drawCoffee(lv_color_t *buf, const lv_area_t &bufArea, const lv_area_t &clip) const {
+    // Over what is already in buf (the black behind the coffee): LVGL's frame, or the band sent to the panel.
+    lv_area_t coords;
+    lv_obj_get_coords(_coffee, &coords);
+    const lv_area_t *ba = &bufArea;
     const int stride = lv_area_get_width(ba);
+    const DrinksShot *self = this;
     const int level = self->_surfaceY;
     const bool foam = self->_foamOn;
     const int firstRow = foam ? level - kFoamAmp - 4 : level;
@@ -393,16 +484,11 @@ void DrinksShot::startRun(const std::string &name, const std::string &profile, c
     lv_img_set_src(_icon, icon);
     lv_obj_update_layout(_icon);
     centreAt(_icon, kColumnX[0], kButtonY);
-    lv_label_set_text(_name, name.c_str());
-    lv_label_set_text(_profile, profile.c_str());
-    lv_obj_update_layout(_name);
-    lv_obj_update_layout(_profile);
-    centreAt(_name, kColumnX[0], kNameY + 2);
-    centreAt(_profile, kColumnX[0], kSubY + 10);
+    setCaption(name, profile);
     show(View::Running);
 }
 
-void DrinksShot::open(const drinks::Drink &drink) {
+void DrinksShot::open(const drinks::Drink &drink, lv_obj_t *under) {
     // The drink is applied: the selected profile carries its weight.
     float target = 0.0f;
     std::string profile;
@@ -415,12 +501,7 @@ void DrinksShot::open(const drinks::Drink &drink) {
     lv_img_set_src(_icon, drinkIconImage(drinks::iconFor(drink, target)));
     lv_obj_update_layout(_icon);
     centreAt(_icon, kColumnX[0], kButtonY);
-    lv_label_set_text(_name, drink.name.c_str());
-    lv_label_set_text(_profile, profile.c_str());
-    lv_obj_update_layout(_name);
-    lv_obj_update_layout(_profile);
-    centreAt(_name, kColumnX[0], kNameY + 2);
-    centreAt(_profile, kColumnX[0], kSubY + 10);
+    setCaption(drink.name, profile);
 
     char buf[32];
     if (target > 0.0f) {
@@ -444,7 +525,9 @@ void DrinksShot::open(const drinks::Drink &drink) {
     setFill(0.0f);
     _readyAtMs = lv_tick_get();
     _drinkId = drink.id;
+    _under = under;
     show(View::Ready);
+    slideIn(); // down over the drinks, by itself
 }
 
 void DrinksShot::placeNumber() {
@@ -601,16 +684,97 @@ void DrinksShot::loop() {
 void DrinksShot::onRootClicked(lv_event_t *e) {
     auto *self = static_cast<DrinksShot *>(lv_event_get_user_data(e));
     if (lv_event_get_code(e) == LV_EVENT_GESTURE) {
-        if (lv_indev_get_gesture_dir(lv_indev_get_act()) != LV_DIR_BOTTOM)
+        if (lv_indev_get_gesture_dir(lv_indev_get_act()) != LV_DIR_TOP)
             return;
         if (self->_view != View::Ready && self->_view != View::Done)
             return; // elsewhere the swipe means nothing, so it must not swallow a press on Stop or Back
+        if (self->pullOut())
+            return;                                // the finger took it up, or let it back down
         lv_indev_wait_release(lv_indev_get_act()); // no click on what the swipe started on
     }
-    if (self->_view == View::Done)
-        self->goHome();
-    else if (self->_view == View::Ready)
-        self->show(View::Hidden); // back to the drinks
+    self->leave();
+}
+
+void DrinksShot::leave() {
+    if (_view == View::Done)
+        goHome();
+    else if (_view == View::Ready)
+        show(View::Hidden); // back to the drinks
+}
+
+void DrinksShot::setCaption(const std::string &name, const std::string &profile) {
+    lv_label_set_text(_name, name.c_str());
+    lv_label_set_text(_profile, profile.c_str());
+    // A name that is the profile's shows once.
+    std::string text = name;
+    if (!profile.empty() && profile != name)
+        text += " \xC2\xB7 " + profile;
+    lv_label_set_text(_caption, text.c_str());
+    lv_obj_update_layout(_caption);
+    centreAt(_caption, kWidth / 2, kCaptionY);
+}
+
+bool DrinksShot::takeSlide() {
+#if defined(GM_DRIVER_PULLS_SHEET)
+    // The brew screen as it shows, and the drinks under it: what the driver slides between.
+    if (_under == nullptr)
+        return false;
+    const uint32_t bytes = lv_snapshot_buf_size_needed(_root, LV_IMG_CF_TRUE_COLOR);
+    if (_slideBytes < bytes) {
+        lv_mem_free(_slideUnder);
+        lv_mem_free(_slideSheet);
+        _slideUnder = lv_mem_alloc(bytes); // in PSRAM on the device
+        _slideSheet = lv_mem_alloc(bytes);
+        _slideBytes = _slideUnder != nullptr && _slideSheet != nullptr ? bytes : 0;
+    }
+    lv_img_dsc_t dsc;
+    lv_obj_update_layout(_root);
+    return _slideBytes > 0 &&
+           lv_snapshot_take_to_buf(_under, LV_IMG_CF_TRUE_COLOR, &dsc, _slideUnder, _slideBytes) == LV_RES_OK &&
+           dsc.header.w == kWidth &&
+           lv_snapshot_take_to_buf(_root, LV_IMG_CF_TRUE_COLOR, &dsc, _slideSheet, _slideBytes) == LV_RES_OK &&
+           dsc.header.w == kWidth;
+#else
+    return false;
+#endif
+}
+
+void DrinksShot::slideIn() {
+#ifdef GM_DRIVER_PULLS_SHEET
+    Driver *driver = _ui->getPanelDriver();
+    if (driver == nullptr || !driver->canSlideSheet() || !takeSlide())
+        return;
+    SheetPull slide;
+    slide.sheet = static_cast<const uint16_t *>(_slideSheet);
+    slide.under = static_cast<const uint16_t *>(_slideUnder);
+    slide.stride = static_cast<int16_t>(kWidth);
+    slide.area = {0, static_cast<int16_t>(kTop), static_cast<int16_t>(kWidth), static_cast<int16_t>(kHeight)};
+    slide.opening = true;
+    driver->slideSheet(slide); // returns once it has settled; LVGL's next frame is the same picture
+#endif
+}
+
+bool DrinksShot::pullOut() {
+#ifdef GM_DRIVER_PULLS_SHEET
+    Driver *driver = _ui->getPanelDriver();
+    lv_indev_t *indev = lv_indev_get_act();
+    if (indev == nullptr || driver == nullptr || !driver->canPullSheet() || !takeSlide())
+        return false;
+    SheetPull pull;
+    pull.sheet = static_cast<const uint16_t *>(_slideSheet);
+    pull.under = static_cast<const uint16_t *>(_slideUnder);
+    pull.stride = static_cast<int16_t>(kWidth);
+    pull.area = {0, static_cast<int16_t>(kTop), static_cast<int16_t>(kWidth), static_cast<int16_t>(kHeight)};
+    pull.opening = false;
+    const bool open = driver->pullSheet(pull); // returns once the finger has lifted and it has settled
+    lv_indev_wait_release(indev);
+    lv_indev_reset(indev, nullptr);
+    if (!open)
+        leave();
+    return true;
+#else
+    return false;
+#endif
 }
 
 void DrinksShot::onStop(lv_event_t *e) {

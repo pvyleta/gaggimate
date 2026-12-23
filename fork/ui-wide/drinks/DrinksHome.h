@@ -32,6 +32,7 @@ class DrinksHome {
 
     // For the tests over the simulator's HTTP routes.
     bool visible() const { return _visible; }
+    lv_obj_t *root() const { return _root; }
     bool numberShown() const { return _visible && _showingNumber; }
     // A saved profile can change a drink's label or icon without changing the drink; any task may call this.
     void onProfileSaved() { _profilesChanged = true; }
@@ -40,7 +41,7 @@ class DrinksHome {
     void onOpenDrink(std::function<void(const drinks::Drink &)> open) { _openDrink = std::move(open); }
 
   private:
-    enum class Sheet : uint8_t { None, Status };
+    enum class Sheet : uint8_t { None, Status, Descale };
     // What a selection changes on a drink's column, so that a tap restyles it without building the row again.
     struct Cell {
         lv_obj_t *button;
@@ -73,6 +74,7 @@ class DrinksHome {
     lv_obj_t *_tint = nullptr;  // the multiply layer
     lv_obj_t *_dots = nullptr;
     lv_obj_t *_sheet = nullptr;
+    lv_obj_t *_descale = nullptr; // asks before descaling starts
 
     bool _visible = false;
     bool _showingNumber = true;
@@ -121,6 +123,8 @@ class DrinksHome {
     void settleStrip(lv_anim_enable_t anim);
     bool slideByDriver(); // the panel's driver slides the picture with the finger, where it can
     bool pullSheetByDriver(bool opening);
+    void buildDescale();
+    static void onDescaleButton(lv_event_t *e);
     bool takePull();        // the pictures for pullSheetByDriver; false if it could not
     bool takeShot();        // draws _row into the picture, if it changed; false if it could not
     void showShot(bool on); // the picture in place of the row, or the row again

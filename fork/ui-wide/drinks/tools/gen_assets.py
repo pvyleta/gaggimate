@@ -32,7 +32,7 @@ FONTS = [
     ("drinks_font_text_14", "Medium", 14, "0x20-0x7E,0xB0,0xB7"),
 ]
 
-ICON_PX = 52
+ICON_PX = 62
 ICONS = {
     "espresso": '<path d="M14 20 h18 v6 a9 9 0 0 1 -18 0 Z"/><path d="M32 22 h2.5 a3.5 3.5 0 0 1 0 7 h-3"/>'
                 '<path d="M12 39 h22"/>',
