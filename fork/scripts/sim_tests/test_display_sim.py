@@ -1031,6 +1031,13 @@ class DrinksScreenTest(SimTestCase):
         b, g, r = bmp[i], bmp[i + 1], bmp[i + 2]
         return r, g, b
 
+    def assert_stays_idle(self, seconds=2.0):
+        # The status is cached between messages: read what arrives, so that a process the swipe started shows.
+        deadline = time.monotonic() + seconds
+        while (remaining := deadline - time.monotonic()) > 0:
+            self.m.receive(remaining)
+            self.assertFalse(gm._process_active(self.m.status()), "a process started")
+
     def drinks_shown(self):
         r, g, b = self.pixel(*self.RING)
         return r > 200 and g > 200 and b > 180  # cream: the warm drinks
@@ -1081,7 +1088,7 @@ class DrinksHomeTests(DrinksScreenTest):
         self.tap(201, 104)
         self.assertEqual(self.m.request("req:drinks:list", timeout=10)["selected"], "t-b")
         self.tap(201, 104)
-        self.assertFalse(gm._process_active(self.m.status()), "the second tap brewed")
+        self.assert_stays_idle()  # the second tap opens the brew screen only
         r, g, b = self.pixel(469 - 30, 104)  # the start button's cream face
         self.assertTrue(r > 200 and g > 200 and b > 180, f"no start button: {(r, g, b)}")
         self.tap(268, 60)  # elsewhere: back to the drinks
@@ -1098,7 +1105,7 @@ class DrinksHomeTests(DrinksScreenTest):
         self.tap(201, 104)
         self.assertEqual(self.m.request("req:drinks:list", timeout=10)["selected"], "t-b")
         self.tap(201, 104, 201, 230)  # a swipe down that starts on the selected drink opens the sheet only
-        self.assertFalse(gm._process_active(self.m.status()))
+        self.assert_stays_idle()
         self.tap(268, 220, 268, 30)  # closes the sheet
         self.tap(400, 104, 60, 104)  # to the second page
         self.tap(67, 104)
@@ -1106,9 +1113,9 @@ class DrinksHomeTests(DrinksScreenTest):
         self.tap(60, 104, 400, 104)  # back to the first
         self.tap(67, 104)
         self.assertEqual(self.m.request("req:drinks:list", timeout=10)["selected"], "t-a")
-        self.assertFalse(gm._process_active(self.m.status()))
+        self.assert_stays_idle()
         self.tap(67 + 33, 104 + 31)  # the selected drink's play badge opens its brew screen
-        self.assertFalse(gm._process_active(self.m.status()))
+        self.assert_stays_idle()
         self.tap(469, 104)  # Start
         self.wait(["process.active==true"], 5, "the play badge, then Start")
 
@@ -1123,7 +1130,7 @@ class DrinksHomeTests(DrinksScreenTest):
         self.assertNotEqual(self.get_json("/api/settings").get("flushDuration", 5), 0)  # a timed flush: a tap runs it
         self.tap(268, 40, 268, 220)
         self.tap(201, 116, 201, 40)  # a swipe up that starts on Flush closes the sheet and flushes nothing
-        self.assertFalse(gm._process_active(self.m.status()))
+        self.assert_stays_idle()
         self.tap(268, 40, 268, 220)
         self.tap(201, 116)  # Flush, second of the sheet's four
         self.wait(["process.active==true"], 5, "flush from the sheet")
