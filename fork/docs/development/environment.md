@@ -481,7 +481,9 @@ How SonarQube Cloud's findings are handled:
 
 ### 4.4 The merge gate
 
-The ruleset "master merge gate" (id 29035421, Settings > Rules) protects the default branch:
+The ruleset "master merge gate" (id 29035421, Settings > Rules) protects the default branch and, since 2026-12-23,
+the long-lived `feature/*` branches, with the same rules and checks (every workflow behind them runs for pull requests
+into any branch, `fork-coderabbit.yml` for `master` and `feature/**`):
 
 - no deletion and no force push;
 - a pull request with one approving review, stale approvals dismissed on a push, every conversation resolved, squash

@@ -51,7 +51,7 @@ jobs:
       pull-requests: read
     steps:
       # The base branch's script, not the pull request's: this is a required check, and a pull request must not pass it
-      # by editing the script. Only the pull request that adds the script finds none there and uses its own.
+      # by editing the script. A feature/* branch cut before the script existed has none; the default branch's is used.
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.base.sha }}
@@ -61,6 +61,7 @@ jobs:
       - if: ${{ hashFiles('fork/scripts/ci/coderabbit_wait.py') == '' }}
         uses: actions/checkout@v7
         with:
+          ref: ${{ github.event.repository.default_branch }}
           sparse-checkout: fork/scripts/ci/coderabbit_wait.py
           sparse-checkout-cone-mode: false
           persist-credentials: false
