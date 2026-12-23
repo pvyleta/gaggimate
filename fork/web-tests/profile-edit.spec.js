@@ -132,3 +132,32 @@ for (const id of ['classic', 'new']) {
     expect(machine.sent('req:profiles:save').map(r => r.profile.label)).toEqual(['Unsaved']);
   });
 }
+
+for (const stored of [true, false]) {
+  test(`saves a new profile once when the first save ${stored ? 'loses its reply' : 'never arrives'}`, async ({
+    page,
+    machine,
+  }) => {
+    await page.clock.install();
+    const answer = machine.handlers['req:profiles:save'];
+    machine.handlers['req:profiles:save'] = request => {
+      if (stored) answer(request);
+      return null;
+    };
+    await page.goto('/profiles/new');
+    await page.getByRole('button', { name: 'Select simple profile type' }).click();
+    // The name of a profile the machine already has, which must stay as it is.
+    await title(page).fill('Classic');
+    await save(page).click();
+    await expect.poll(() => machine.sent('req:profiles:save').length).toBe(1);
+    // The page gives up on a reply after 30 s.
+    await page.clock.fastForward(31000);
+    await expect(save(page)).toBeEnabled();
+
+    machine.handlers['req:profiles:save'] = answer;
+    await title(page).fill('Mine');
+    await save(page).click();
+    await expect(page).toHaveURL('/profiles');
+    expect(machine.profiles.map(p => p.label)).toEqual(['Classic', 'Nine bar', 'Mine']);
+  });
+}
