@@ -1010,7 +1010,7 @@ class DrinksTests(SimTestCase):
 class DrinksScreenTest(SimTestCase):
     """What the drinks screens' tests share: taps, a pixel of the screen, and the home with a given list of drinks."""
 
-    RING = (67 - 41, 104)  # the first drink button's ring, left edge
+    RING = (67 - 46, 104)  # the first drink button's ring, left edge
     STOP = (469, 104)  # the shot's stop button's red square while it runs; the graph button's centre after it
 
     def post(self, path):
@@ -1111,6 +1111,10 @@ class DrinksHomeTests(DrinksScreenTest):
         self.tap(201, 104, 201, 230)  # a swipe down that starts on the selected drink opens the sheet only
         self.assert_stays_idle()
         self.tap(268, 220, 268, 30)  # closes the sheet
+        self.tap(268, 200, 268, 30)  # up: the menu
+        self.assertFalse(self.drinks_shown(), "the swipe up did not open the menu")
+        self.tap(268, 60, 268, 220)  # down on the menu: the drinks again
+        self.assertTrue(self.drinks_shown(), "the swipe down did not leave the menu")
         self.tap(400, 104, 60, 104)  # the row scrolls as far as it goes: one column, the fifth drink in the last
         time.sleep(1)  # the snap settles
         self.tap(469, 104)

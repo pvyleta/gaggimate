@@ -23,6 +23,9 @@ using namespace drinks_ui;
 constexpr int kSwipeMinPx = 30; // further than this between press and release, a touch on a drink is a swipe
 constexpr int kColumnW = kWidth / 4;
 // Centre lines, in the home's own coordinates (the screen's minus kTop).
+// The home's drink buttons: larger than the other screens' round buttons, and higher, into the room under the status bar.
+constexpr int kDrinkD = 96;
+constexpr int kDrinkY = 99 - kTop;
 constexpr int kNameY = 164 - kTop;
 constexpr int kSubY = 186 - kTop;
 constexpr int kStripH = 200 - kTop;
@@ -38,31 +41,12 @@ const lv_color_t kCream = cream();
 const lv_color_t kCold = lv_color_hex(0x6E9BFF);
 const lv_color_t kHot = lv_color_hex(0xFFB054);
 
-std::string weightText(const drinks::Drink &d, const Profile *profile) {
-    char buf[64];
-    const std::string name = profile ? std::string(profile->label.c_str()) : std::string();
-    if (d.weightG > 0.0f)
-        std::snprintf(buf, sizeof(buf), "%.0f g \xC2\xB7 %s", d.weightG, name.c_str());
-    else
-        std::snprintf(buf, sizeof(buf), "%s", name.c_str());
+std::string weightText(const drinks::Drink &d) {
+    if (d.weightG <= 0.0f)
+        return std::string();
+    char buf[24];
+    std::snprintf(buf, sizeof(buf), "%.0f g \xC2\xB7", d.weightG);
     return buf;
-}
-
-// Every LVGL setter redraws its object, even to the value it already has; the home updates four times a second.
-void setHidden(lv_obj_t *obj, bool hidden) {
-    if (lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN) == hidden)
-        return;
-    if (hidden)
-        lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
-    else
-        lv_obj_clear_flag(obj, LV_OBJ_FLAG_HIDDEN);
-}
-
-bool setText(lv_obj_t *l, const char *text) {
-    if (std::strcmp(lv_label_get_text(l), text) == 0)
-        return false;
-    lv_label_set_text(l, text);
-    return true;
 }
 
 } // namespace
@@ -79,6 +63,7 @@ void DrinksHome::init() {
     lv_obj_clear_flag(_root, LV_OBJ_FLAG_GESTURE_BUBBLE | LV_OBJ_FLAG_EVENT_BUBBLE);
     lv_obj_add_event_cb(_root, onRootEvent, LV_EVENT_ALL, this);
 
+    lv_obj_add_event_cb(objects.menu_screen_new, onMenuGesture, LV_EVENT_GESTURE, this);
     buildNumberView();
     _drinksView = plain(_root);
     lv_obj_set_size(_drinksView, kWidth, kHeight);
@@ -215,8 +200,8 @@ void DrinksHome::loop(ScreensEnum current, ScreensEnum target) {
         for (lv_obj_t *t :
              {objects.brew_dials__temp_text, objects.brew_dials__temp_text_full, objects.brew_dials__pressure_text,
               objects.status_dials__temp_text, objects.status_dials__temp_text_full, objects.status_dials__pressure_text}) {
-            if (t != nullptr && lv_obj_get_style_text_font(t, LV_PART_MAIN) != &drinks_font_text_20)
-                lv_obj_set_style_text_font(t, &drinks_font_text_20, 0);
+            if (t != nullptr && lv_obj_get_style_text_font(t, LV_PART_MAIN) != &drinks_font_text_24)
+                lv_obj_set_style_text_font(t, &drinks_font_text_24, 0);
         }
         _warm.update(now, _controller->getCurrentTemp(), _controller->getTargetTemp());
         if (_visible)
@@ -311,7 +296,8 @@ void DrinksHome::rebuildDrinks() {
             Profile profile;
             const bool hasProfile = _controller->getProfileManager()->loadProfile(String(d.profileId.c_str()), profile);
             const float profileWeight = hasProfile && profile.isVolumetric() ? profile.getTotalVolume() : 0.0f;
-            _looks.push_back({drinkIconImage(drinks::iconFor(d, profileWeight)), weightText(d, hasProfile ? &profile : nullptr)});
+            _looks.push_back({drinkIconImage(drinks::iconFor(d, profileWeight)), weightText(d),
+                              hasProfile ? std::string(profile.label.c_str()) : std::string()});
         }
         _rowBuilt = false;
     }
@@ -342,8 +328,8 @@ void DrinksHome::rebuildDrinks() {
             return badge;
         };
 
-        Cell c{nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, -1};
-        c.button = circle(cell, kButtonD, x, kButtonY);
+        Cell c{nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, -1};
+        c.button = circle(cell, kDrinkD, x, kDrinkY);
         lv_obj_set_style_border_width(c.button, 3, 0);
         lv_obj_set_style_border_color(c.button, _ink, 0);
         lv_obj_set_style_bg_color(c.button, _ink, 0);
@@ -357,7 +343,7 @@ void DrinksHome::rebuildDrinks() {
         lv_obj_center(c.icon);
 
         if (d.after == drinks::AfterShot::Steam) { // steam afterwards: a puff at the top right
-            lv_obj_t *badge = badgeAt(36, x + 34, kButtonY - 32);
+            lv_obj_t *badge = badgeAt(38, x + 38, kDrinkY - 36);
             c.steam = badge;
             lv_obj_set_style_bg_color(badge, _ink, 0);
             lv_obj_set_style_bg_opa(badge, LV_OPA_COVER, 0);
@@ -371,7 +357,7 @@ void DrinksHome::rebuildDrinks() {
             lv_obj_center(puff);
         }
         // On the selected drink: a second tap opens its brew screen.
-        c.play = badgeAt(26, x + 33, kButtonY + 31);
+        c.play = badgeAt(28, x + 37, kDrinkY + 35);
         lv_obj_set_style_bg_color(c.play, lv_color_black(), 0);
         lv_obj_set_style_bg_opa(c.play, LV_OPA_COVER, 0);
         lv_obj_set_style_border_width(c.play, 2, 0);
@@ -386,14 +372,24 @@ void DrinksHome::rebuildDrinks() {
         rolling(name);
         lv_obj_set_style_text_align(name, LV_TEXT_ALIGN_CENTER, 0);
         lv_obj_set_pos(name, 2, kNameY - 12);
+        // The weight stays put and the profile rolls beside it, the two centred together.
+        lv_obj_t *weight = label(cell, &drinks_font_text_16, _ink);
+        lv_label_set_text(weight, look.weight.c_str());
+        lv_obj_set_style_text_opa(weight, 205, 0);
         lv_obj_t *sub = label(cell, &drinks_font_text_16, _ink);
-        lv_label_set_text(sub, look.sub.c_str());
-        lv_obj_set_width(sub, kColumnW - 6);
-        rolling(sub);
-        lv_obj_set_style_text_align(sub, LV_TEXT_ALIGN_CENTER, 0);
+        lv_label_set_text(sub, look.profile.c_str());
         lv_obj_set_style_text_opa(sub, 205, 0);
-        lv_obj_set_pos(sub, 3, kSubY - 10);
+        lv_obj_update_layout(cell);
+        const int weightW = look.weight.empty() ? 0 : lv_obj_get_width(weight) + 4;
+        const int room = kColumnW - 6 - weightW;
+        const int subW = std::min<int>(lv_obj_get_width(sub), room);
+        lv_obj_set_width(sub, subW);
+        rolling(sub);
+        const int left = (kColumnW - weightW - subW) / 2;
+        lv_obj_set_pos(weight, left, kSubY - 10);
+        lv_obj_set_pos(sub, left + weightW, kSubY - 10);
         c.name = name;
+        c.weight = weight;
         c.sub = sub;
         _cells.push_back(c);
     }
@@ -430,6 +426,7 @@ void DrinksHome::applyInk() {
         lv_obj_set_style_border_color(c.play, _ink, 0);
         lv_obj_set_style_text_color(c.playMark, _ink, 0);
         lv_obj_set_style_text_color(c.name, _ink, 0);
+        lv_obj_set_style_text_color(c.weight, _ink, 0);
         lv_obj_set_style_text_color(c.sub, _ink, 0);
         c.selected = -1; // the icon's colour depends on the selection
     }
@@ -508,6 +505,15 @@ void DrinksHome::onGesture(lv_dir_t dir) {
     }
     // Sideways, the row scrolls itself.
     update(lv_tick_get());
+}
+
+void DrinksHome::onMenuGesture(lv_event_t *e) {
+    // A swipe down on the menu goes back to the drinks, the way a swipe up came.
+    auto *self = static_cast<DrinksHome *>(lv_event_get_user_data(e));
+    if (lv_indev_get_gesture_dir(lv_indev_get_act()) != LV_DIR_BOTTOM || self->_controller->isActive())
+        return;
+    lv_indev_wait_release(lv_indev_get_act());
+    self->_ui->changeScreen(SCREEN_ID_BREW_SCREEN);
 }
 
 void DrinksHome::onRootEvent(lv_event_t *e) {

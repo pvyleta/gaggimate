@@ -28,7 +28,7 @@ constexpr int kSubY = 180 - kTop;
 constexpr int kNumberY = 92 - kTop;
 constexpr int kFoamBox = 20;     // the wave's own box: its centre line sits on the coffee's top
 constexpr int kFoamAmp = 3;      // px either side of the centre line
-constexpr uint32_t kFoamMs = 50; // the wave's frame time
+constexpr uint32_t kFoamMs = 20; // the wave's frame time
 
 const lv_color_t kCream = cream();
 const lv_color_t kCoffeeTop = lv_color_hex(0x6B4423);
@@ -82,6 +82,9 @@ void DrinksShot::init() {
         lv_obj_set_style_radius(bubble, LV_RADIUS_CIRCLE, 0);
         lv_obj_set_style_bg_color(bubble, kCremaLight, 0);
         lv_obj_set_style_bg_opa(bubble, 210, 0);
+        const int i = static_cast<int>(&bubble - _bubbles);
+        const int d = 4 + (i * 3) % 4;
+        lv_obj_set_size(bubble, d, d);
     }
     _foamTimer = lv_timer_create(onFoamTimer, kFoamMs, this);
     lv_timer_pause(_foamTimer);
@@ -257,24 +260,17 @@ void DrinksShot::clearWhenSettled(uint32_t now) {
 
 void DrinksShot::setFill(float f) {
     const int h = static_cast<int>(f * kHeight + 0.5f);
-    lv_obj_set_height(_coffee, h);
-    lv_obj_set_y(_coffee, kHeight - h);
-    _surfaceY = kHeight - h;
+    // A change of the coffee's height redraws all of it, so only when it rose by a pixel.
+    if (h != lv_obj_get_height(_coffee) || _surfaceY != kHeight - h) {
+        lv_obj_set_height(_coffee, h);
+        lv_obj_set_y(_coffee, kHeight - h);
+        _surfaceY = kHeight - h;
+    }
     const bool foam = h > 0 && h < kHeight;
-    for (lv_obj_t *o : {_foam, _foamLight}) {
-        if (foam)
-            lv_obj_clear_flag(o, LV_OBJ_FLAG_HIDDEN);
-        else
-            lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
-    }
-    for (lv_obj_t *o : _bubbles) {
-        if (foam)
-            lv_obj_clear_flag(o, LV_OBJ_FLAG_HIDDEN);
-        else
-            lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
-    }
-    if (foam)
-        drawFoam();
+    for (lv_obj_t *o : {_foam, _foamLight})
+        setHidden(o, !foam);
+    for (lv_obj_t *o : _bubbles)
+        setHidden(o, !foam);
 }
 
 void DrinksShot::drawFoam() {
@@ -291,15 +287,14 @@ void DrinksShot::drawFoam() {
         _foamPts[i] = {static_cast<lv_coord_t>(x), static_cast<lv_coord_t>(kFoamBox / 2 + surface(x))};
         _foamLightPts[i] = {static_cast<lv_coord_t>(x), static_cast<lv_coord_t>(kFoamBox / 2 - 2 + surface(x + 23.0f))};
     }
-    lv_obj_set_y(_foam, _surfaceY - kFoamBox / 2);
-    lv_obj_set_y(_foamLight, _surfaceY - kFoamBox / 2);
+    setY(_foam, _surfaceY - kFoamBox / 2);
+    setY(_foamLight, _surfaceY - kFoamBox / 2);
     lv_line_set_points(_foam, _foamPts, kFoamPoints);
     lv_line_set_points(_foamLight, _foamLightPts, kFoamPoints);
     for (int i = 0; i < kBubbles; i++) {
-        const int d = 4 + (i * 3) % 4;
+        const int d = lv_obj_get_width(_bubbles[i]);
         const float speed = 9.0f + (i % 3) * 5.0f;
         const float x = std::fmod(i * 83.0f + t * speed, static_cast<float>(kWidth + 20)) - 10.0f;
-        lv_obj_set_size(_bubbles[i], d, d);
         lv_obj_set_pos(_bubbles[i], static_cast<lv_coord_t>(x - d / 2.0f),
                        static_cast<lv_coord_t>(_surfaceY + surface(x) + 1 + (i % 2) * 2 - d / 2.0f));
     }
@@ -373,21 +368,30 @@ void DrinksShot::open(const drinks::Drink &drink) {
 }
 
 void DrinksShot::updateRunning() {
+    // Only what changed: each redraw over the coffee costs the wave frames.
     char buf[32];
     std::snprintf(buf, sizeof(buf), "%.1f", _weight);
-    lv_label_set_text(_number, buf);
+    bool moved = setText(_number, buf);
     if (_targetWeight > 0.0f)
         std::snprintf(buf, sizeof(buf), "/ %.0f g", _targetWeight);
     else
         std::snprintf(buf, sizeof(buf), "g");
-    lv_label_set_text(_unit, buf);
+    moved = setText(_unit, buf) || moved;
     std::snprintf(buf, sizeof(buf), "%lu s", static_cast<unsigned long>(_elapsedMs / 1000));
-    lv_obj_set_style_text_font(_sub, &drinks_font_text_16, 0);
-    lv_label_set_text(_sub, buf);
-    lv_obj_update_layout(_root);
-    centreAt(_number, kWidth / 2 - lv_obj_get_width(_unit) / 2 - 3, kNumberY);
-    lv_obj_align_to(_unit, _number, LV_ALIGN_OUT_RIGHT_BOTTOM, 6, -16);
-    centreAt(_sub, kWidth / 2, kSubY - 6);
+    if (lv_obj_get_style_text_font(_sub, LV_PART_MAIN) != &drinks_font_text_16) {
+        lv_obj_set_style_text_font(_sub, &drinks_font_text_16, 0);
+        lv_label_set_text(_sub, "");
+    }
+    const bool subMoved = setText(_sub, buf);
+    if (moved || subMoved) {
+        lv_obj_update_layout(_root);
+        if (moved) {
+            centreAt(_number, kWidth / 2 - lv_obj_get_width(_unit) / 2 - 3, kNumberY);
+            lv_obj_align_to(_unit, _number, LV_ALIGN_OUT_RIGHT_BOTTOM, 6, -16);
+        }
+        if (subMoved)
+            centreAt(_sub, kWidth / 2, kSubY - 6);
+    }
     setFill(shot_trace::fill(_weight, _targetWeight, _elapsedMs / 1000.0f, _totalS));
 }
 

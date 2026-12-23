@@ -2,6 +2,7 @@
 #define DRINKS_WIDGETS_H
 
 #include <cstdint>
+#include <cstring>
 #include <lvgl.h>
 
 // What the drinks screens share: their place on the screen, the cream, and small LVGL helpers.
@@ -55,6 +56,28 @@ inline lv_obj_t *circle(lv_obj_t *parent, int d, int x, int y) {
     lv_obj_set_style_radius(c, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_pos(c, x - d / 2, y - d / 2);
     return c;
+}
+
+// Every LVGL setter redraws its object, even to the value it already has, and the screens update several times a second.
+inline void setHidden(lv_obj_t *obj, bool hidden) {
+    if (lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN) == hidden)
+        return;
+    if (hidden)
+        lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
+    else
+        lv_obj_clear_flag(obj, LV_OBJ_FLAG_HIDDEN);
+}
+
+inline bool setText(lv_obj_t *l, const char *text) {
+    if (std::strcmp(lv_label_get_text(l), text) == 0)
+        return false;
+    lv_label_set_text(l, text);
+    return true;
+}
+
+inline void setY(lv_obj_t *obj, lv_coord_t y) {
+    if (lv_obj_get_y(obj) != y)
+        lv_obj_set_y(obj, y);
 }
 
 } // namespace drinks_ui

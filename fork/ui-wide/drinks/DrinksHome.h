@@ -49,13 +49,15 @@ class DrinksHome {
         lv_obj_t *playMark;
         lv_obj_t *steam; // null on a drink without steam afterwards
         lv_obj_t *name;
+        lv_obj_t *weight;
         lv_obj_t *sub;
         int8_t selected; // as drawn: -1 until first styled
     };
     // What the row shows of a drink's profile.
     struct Look {
         const lv_img_dsc_t *icon;
-        std::string sub;
+        std::string weight;  // "36 g ·", which stays put
+        std::string profile; // which rolls beside it when it doesn't fit
     };
 
     Controller *_controller;
@@ -127,6 +129,7 @@ class DrinksHome {
     static void onDrinkEvent(lv_event_t *e);
     static void onSheetButton(lv_event_t *e);
     static void onStripScroll(lv_event_t *e);
+    static void onMenuGesture(lv_event_t *e);
 };
 
 #endif // DRINKS_HOME_H
