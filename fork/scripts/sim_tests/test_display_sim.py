@@ -948,6 +948,30 @@ class WideLayoutTests(SimTestCase):
         self.assertEqual(bmp[:2], b"BM")
         self.assertEqual(struct.unpack("<ii", bmp[18:26]), (536, 240))
 
+    def crop(self, x, y, w, h):
+        """The pixels of a part of the screen."""
+        bmp = self.post("/sim/screenshot")
+        start, width, height, bits = struct.unpack_from("<I", bmp, 10) + struct.unpack_from("<ii", bmp, 18) + (bmp[28],)
+        size = bits // 8
+        stride = (width * size + 3) // 4 * 4
+        rows = range(y, y + h) if height < 0 else range(height - y - h, height - y)
+        return b"".join(bmp[start + r * stride + x * size : start + r * stride + (x + w) * size] for r in rows)
+
+    def test_the_water_button_shows_pause_while_water_runs(self):
+        button = (410, 92, 40, 40)
+        self.tap(506, 200)  # past the welcome screen
+        gm.set_mode(self.m, "water")
+        time.sleep(1)
+        play = self.crop(*button)
+        self.tap(430, 112)
+        self.wait(["process.active==true"], 10, "the button starts the water")
+        time.sleep(1)
+        self.assertNotEqual(self.crop(*button), play, "the button still shows play while water runs")
+        self.tap(430, 112)
+        self.wait(["process.active==false"], 10, "the button stops the water")
+        time.sleep(1)
+        self.assertEqual(self.crop(*button), play, "the button does not show play again")
+
     def test_menu_then_water_then_the_action_button(self):
         self.tap(506, 200)  # past the welcome screen of a first start; on any other screen nothing is there
         gm.set_mode(self.m, "brew")

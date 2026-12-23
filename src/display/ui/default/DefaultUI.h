@@ -202,6 +202,8 @@ class DefaultUI {
     int initialized = false;
     bool welcomeActive = false; // first-run welcome screen, shown until setup is done or skipped
     int grindAvailable = false;
+    bool buttonsActive = false; // what the start/stop buttons were last drawn for
+    bool buttonsGrindActive = false;
 
     // Seasonal flags
     int christmasMode = false;
