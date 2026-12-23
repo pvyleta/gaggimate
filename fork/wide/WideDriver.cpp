@@ -105,8 +105,30 @@ void WideDriver::pushColors(uint16_t x, uint16_t y, uint16_t width, uint16_t hei
     panel->draw16bitRGBBitmap(x, y, data, width, height);
 }
 
-// The chip sleeps until a finger wakes it and does not answer until then, so silence means no touch.
 uint8_t WideDriver::getPoint(int16_t *x, int16_t *y, uint8_t) {
+    const uint8_t touched = readTouch(x, y);
+#ifdef GM_WIDE_TOUCH_LOG // bench: how well the chip follows a finger
+    static int16_t x0, y0, x1, y1;
+    static uint32_t since, reads;
+    if (touched) {
+        if (reads++ == 0) {
+            x0 = *x;
+            y0 = *y;
+            since = millis();
+        }
+        x1 = *x;
+        y1 = *y;
+    } else if (reads > 0) {
+        ESP_LOGI(TAG, "touch (%d,%d) to (%d,%d), %u reads in %u ms", x0, y0, x1, y1, (unsigned)reads,
+                 (unsigned)(millis() - since));
+        reads = 0;
+    }
+#endif
+    return touched;
+}
+
+// The chip sleeps until a finger wakes it and does not answer until then, so silence means no touch.
+uint8_t WideDriver::readTouch(int16_t *x, int16_t *y) {
     Wire.beginTransmission(TOUCH_ADDRESS);
     Wire.write(TOUCH_REG_FINGERS);
     if (Wire.endTransmission() != 0) {

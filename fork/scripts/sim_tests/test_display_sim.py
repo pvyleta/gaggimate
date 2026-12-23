@@ -957,6 +957,16 @@ class WideLayoutTests(SimTestCase):
         rows = range(y, y + h) if height < 0 else range(height - y - h, height - y)
         return b"".join(bmp[start + r * stride + x * size : start + r * stride + (x + w) * size] for r in rows)
 
+    def test_a_swipe_up_opens_the_menu(self):
+        self.tap(506, 200)  # past the welcome screen
+        gm.set_mode(self.m, "water")
+        time.sleep(1)
+        self.post("/sim/tap?x=268&y=170&tox=268&toy=60")
+        time.sleep(1)
+        self.wait(["mode==brew"], 5, "the menu leaves water, as the menu button does")
+        self.tap(322, 95)  # water, third of the menu's four
+        self.wait(["mode==water"], 5, "water from the menu a swipe opened")
+
     def test_the_water_button_shows_pause_while_water_runs(self):
         button = (410, 92, 40, 40)
         self.tap(506, 200)  # past the welcome screen

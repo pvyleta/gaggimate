@@ -26,6 +26,7 @@ class WideDriver : public Driver, public Display {
 
   private:
     WideDriver() = default;
+    uint8_t readTouch(int16_t *x, int16_t *y);
 
     Arduino_DataBus *bus = nullptr;
     Arduino_GFX *panel = nullptr;
