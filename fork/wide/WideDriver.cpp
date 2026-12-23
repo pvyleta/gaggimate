@@ -35,6 +35,7 @@ constexpr uint32_t LANDED_MS = 150;
 constexpr int RELEASED_READS = 2;
 constexpr float FLICK_PX_PER_MS = 0.3f; // let go at this speed, a drag goes on where it was heading
 constexpr float QUICK_PX_PER_MS = 0.5f; // a finger gone before the new picture was drawn: a swipe above this, else a slipped tap
+constexpr int MEANT_PX = 30;            // or having gone this far: drawing the new picture can take longer than a swipe
 constexpr float SETTLES_FROM = 0.4f;    // let go slower, it settles from this far in
 constexpr float THROW_MS = 150;         // a row let go moves on as far as its speed would take it in this time
 constexpr int PAST_END = 3;             // past its end, a row moves this many times less than the finger
@@ -293,8 +294,8 @@ float WideDriver::followFinger(const uint16_t *next) {
     float speed;
     const bool moved = followUntilLifted(speed, [&] { pushMixed(previousFrame, next, dragged()); });
     const float shown = dragged();
-    const bool settle =
-        moved ? speed > FLICK_PX_PER_MS || (shown > SETTLES_FROM && speed > -FLICK_PX_PER_MS) : speed > QUICK_PX_PER_MS;
+    const bool settle = moved ? speed > FLICK_PX_PER_MS || (shown > SETTLES_FROM && speed > -FLICK_PX_PER_MS)
+                              : speed > QUICK_PX_PER_MS || fingerTravel() > MEANT_PX;
     drag = settle ? DragResult::Settled : DragResult::Back;
     return shown;
 }
