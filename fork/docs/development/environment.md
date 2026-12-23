@@ -117,6 +117,10 @@ found no broken requirements (VERIFIED). No stand-in module on `PYTHONPATH` is n
 - `bash scripts/build_webui.sh` (Git Bash) runs `npm ci` and `npm run build` in `web/`, gzips the output and embeds it
   in `src/display/webassets/` (git-ignored) with `scripts/embed_webui.py`. Every display build and the display simulator
   need it. Run it again whenever `web/src` changed: `pio run` never rebuilds it.
+- The browser tests in `fork/web-tests/` have a package of their own, so that upstream's `web/package.json` and lock file
+  stay as they are: `@playwright/test` 1.66.1, pinned exactly because each version needs its own browsers
+  (`npx playwright install`, kept in `%LOCALAPPDATA%\ms-playwright`). Added 2026-12-23 (#403); how to run them is in
+  [testing.md](testing.md) section 2.5.
 - `npm ci` first deletes `web/node_modules`. A running `npm run dev` locks a `.node` file there and the delete stops
   halfway. Stop the dev server first. To repair a broken tree, run `npm install` in `web/`.
 
@@ -331,7 +335,8 @@ workflow that publishes releases is active on the fork.
 | `status: in progress`, `status: in review` | 2026-12-12 | Someone works on the issue; its pull request is open. At most one; the closed issue needs none. Labels because agents can't reach the project board from cloud sessions. |
 | `conflict` | 2026-12-19 | The pull request does not merge into its base, and `fork-pr-conflicts.yml` could not resolve it: merge the base in by hand. The workflow adds and removes it ([ADR 49](../adr/0049-a-workflow-resolves-merge-conflicts.md)). |
 
-**Dependabot** (`.github/dependabot.yml`): npm in `web/` weekly with grouped updates, and the Actions monthly: those of
+**Dependabot** (`.github/dependabot.yml`): npm in `web/` weekly with grouped updates, npm in
+`fork/web-tests/` monthly (since 2026-12-23, #403), and the Actions monthly: those of
 the workflows and, since 2026-12-11 (#240), those of the composite actions in `.github/actions/*`, which use
 `actions/cache`, `actions/setup-python` and `actions/upload-artifact` too.
 
@@ -342,7 +347,8 @@ push to a pull request cancels its run still going. `ci-gate` sums it up and is 
 change does not need report as skipped.
 
 The job `changes` decides what is needed (`fork/scripts/ci/changes.sh`), against the pull request's base or the push's
-previous commit: **code** when anything but Markdown changed, **web** when something under `web/` changed, and
+previous commit: **code** when anything but Markdown changed, **web** when something under `web/` or
+`fork/web-tests/` changed, and
 **stm32sim** when something the BlackPill simulator's two images or the simulator are made from changed, Markdown aside
 (`platformio.ini`, `fork/platformio.ini`, `src/controller/`, `lib/`, `fork/lib/`, `fork/stm32/`, `scripts/auto_firmware_version.py`,
 `fork/scripts/build/stm32_*.py` and `gm_slot_header.py`, `fork/sim-stm32/`, `fork/scripts/sim.sh`). A change to the
@@ -361,6 +367,7 @@ runs everything.
 | `sim` | code | apt `libsdl2-dev` (from universe, which the job enables because the `ubuntu-26.04` runner image does not, #215), `pip install websocket-client==1.8.0`, Node from `.nvmrc`, `build_webui.sh`, `display-sim`, then `fork/scripts/sim_tests/run_suite.py`: the simulator headless, the black-box tests against it. Since 2026-12-15 (#371) the same tests a second time against `display-sim-wide`, the wide display's simulator (`GM_SIM_ENV`). |
 | `stm32-sim` | stm32sim | The BlackPill simulator's Robot tests without the ones tagged `slow`, in two shards on two runners ([ADR 25](../adr/0025-ci-runs-the-blackpill-sim-robot.md)); below. Limit 30 minutes per shard. |
 | `web` | web | `npm ci`, `npm run lint:check`, `node --test`, `npm run build`. Among the tests, `web/test/catalogs.test.js` fails on a message in `web/src` that is in no `web/src/locales/*/messages.po`, which the built UI would show as its ID; `npm run i18n:extract` adds it. Empty translations pass (since 2026-12-11, #288). |
+| `web-browser` | web | `npm ci` in `web/` and `fork/web-tests/`, `npx playwright install --with-deps chromium firefox webkit` (universe enabled first, as in `sim`), then `npm test`: the built web UI in the three browsers against a mocked machine. A failed test runs once more with a trace; when the job fails, the report with screenshots and traces is the artifact `web-browser-report`, kept 14 days (since 2026-12-23, #403). |
 | `cppcheck` | code | `pio check` (cppcheck) on the STM32 env over the controller-side files the fork added (`fork/scripts/ci/cppcheck_fork.sh`): fails on a medium or high finding, not on a low one. Upstream's `check.yml` covers `src/controller` and `src/display` on the ESP32 envs. |
 | `sonar` | `SONAR_TOKEN` is set; pushes to `master` and pull requests into it | A compile database and a build of `controller-stm32-blackpill`, then `SonarSource/sonarqube-scan-action` (v8.5.1, pinned by SHA) with `sonar-project.properties`. Not limited to code changes: its quality gate is a required check, so a documentation-only pull request needs it too. SonarQube Cloud's free plan analyses only `master` and pull requests into it. |
 | `ci-gate` | always | `jq` over the other jobs' results: fails if any failed or was cancelled. It runs whatever happened before it, because a required check that is skipped counts as passed. |

@@ -318,6 +318,42 @@ jobs:
       - run: node --test
       - run: npm run build
 
+  # The built web UI in Chromium, Firefox and an iPhone's WebKit, against a mocked machine (fork/web-tests/, #403).
+  web-browser:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: fork/web-tests
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            fork/web-tests/package-lock.json
+      - run: npm ci
+        working-directory: web
+      - run: npm ci
+      # The browsers' libraries are partly in universe, which the ubuntu-26.04 runner image does not enable (#215).
+      - name: Install the browsers
+        run: |
+          sudo add-apt-repository -y universe
+          npx playwright install --with-deps chromium firefox webkit
+      - run: npm test
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: web-browser-report
+          path: fork/web-tests/playwright-report/
+          retention-days: 14
+
   cppcheck:
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -364,7 +400,7 @@ jobs:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
   ci-gate:
-    needs: [changes, format, doc-refs, stm32, stm32-sim, stock, module, native, sim, web, cppcheck, sonar]
+    needs: [changes, format, doc-refs, stm32, stm32-sim, stock, module, native, sim, web, web-browser, cppcheck, sonar]
     # always(): a required check that is skipped counts as passed, so this one must run whatever happened before it.
     if: always()
     runs-on: ubuntu-latest

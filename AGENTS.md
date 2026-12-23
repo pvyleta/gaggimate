@@ -94,7 +94,8 @@ git clang-format                                          # after `git add`: for
 - Run one PlatformIO build per working tree at a time. A COM port or the ST-Link serves one program at a time.
 - Use clang-format 20.1.8 (`python -m pip install --user clang-format==20.1.8`); version 21 reflows `.c` files to 80
   columns. Do not use `scripts/format.sh`: it reformats files it means to exclude and skips `fork/` and `test/`.
-- The web app, in `web/`: `npm ci`, `npm run build`, `npm run lint:check`, `npm run format`, `node --test`.
+- The web app, in `web/`: `npm ci`, `npm run build`, `npm run lint:check`, `npm run format`, `node --test`. Its browser
+  tests, in `fork/web-tests/`: [testing.md](fork/docs/development/testing.md) section 2.5.
 - The machine has `core.autocrlf=true`: check diffs for line-ending noise.
 - Flashing over a cable is the owner's, with the machine unplugged: a new controller normally reaches the BlackPill
   through the module ([releasing.md](fork/docs/runbooks/releasing.md) section 2.4), and the ST-Link is for recovery and the
@@ -112,6 +113,7 @@ neither reaches. [testing.md](fork/docs/development/testing.md) has the simulato
 |---|---|
 | Logic in a header the host tests can include | a test in `test/fork/`; run that suite |
 | The display firmware or the web UI | a feature the display simulator can reach gets a test in `fork/scripts/sim_tests/`, marked `@fork_only`; run it with `bash fork/scripts/sim.sh test -- -k <name>` (background) |
+| A page of the web UI that `fork/web-tests/` covers | its browser tests: `npm test -- --project=chromium` there |
 | Anything on the BlackPill | the Robot files that cover it: `bash fork/scripts/sim.sh stm32 test <file>...`; for heater or temperature control also `boiler_hold.robot`, which is slow and not run on pull requests |
 | Firmware, any | build the envs you changed; `compare_images.sh` when an image should not change (CI compares only the stock `controller`). When you touch upstream's display code, build `display` and `display-headless-8m` too: no pull request check fails if they break |
 
