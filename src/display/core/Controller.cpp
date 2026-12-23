@@ -2000,9 +2000,12 @@ bool Controller::selectDrink(const std::string &id) {
     for (int attempt = 0; attempt < 3 && !applied; attempt++) {
         const auto list = drinkStore->list();
         const auto it = std::find_if(list.begin(), list.end(), [&id](const drinks::Drink &d) { return d.id == id; });
-        if (it == list.end() || !profileManager->selectProfile(it->profileId.c_str()) || !drinkStore->select(id, drink))
+        if (it == list.end() || !profileManager->selectProfile(it->profileId.c_str()))
             return false;
-        applied = drink.profileId == it->profileId;
+        drink = drinks::Drink();
+        applied = drinkStore->select(id, drink, &it->profileId);
+        if (!applied && drink.id != id)
+            return false; // deleted in between
     }
     if (!applied)
         return false;

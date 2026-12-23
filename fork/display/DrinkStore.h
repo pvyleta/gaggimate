@@ -23,8 +23,9 @@ class DrinkStore {
     drinks::Error save(const std::vector<drinks::Drink> &list);
     // The selected drink, else the default (first); false for an empty list.
     bool selected(drinks::Drink &out) const;
-    // Remembers the drink with this id as selected; false when there is none.
-    bool select(const std::string &id, drinks::Drink &out);
+    // Remembers the drink with this id as selected; false when there is none. With profileId, only if the drink still
+    // uses that profile: otherwise false, with the drink as stored in out.
+    bool select(const std::string &id, drinks::Drink &out, const std::string *profileId = nullptr);
 
     static void toJson(const drinks::Drink &d, JsonObject obj);
     static drinks::Drink fromJson(JsonObjectConst obj);
