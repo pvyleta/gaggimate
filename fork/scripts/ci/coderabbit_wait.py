@@ -99,6 +99,9 @@ def read(repo, pr, head):
 def main():
     repo, pr, head = os.environ["REPO"], os.environ["PR"], os.environ["HEAD_SHA"]
     start = time.time()
+    # The clock decide() sees starts at the first successful read, so that failed calls early on cannot push a review
+    # that was already running past the start grace. The job's own limit still counts from start.
+    first_read = None
     running_since = None
     current = "unknown"
     while True:
@@ -111,11 +114,14 @@ def main():
                 break
             time.sleep(POLL_S)
             continue
+        now = time.time()
+        if first_read is None:
+            first_read = now
         current = state(summary, reviewed, head)
-        elapsed = time.time() - start
+        elapsed = now - first_read
         if current == "running" and running_since is None:
             running_since = elapsed
-        if not decide(current, elapsed, running_since):
+        if not decide(current, elapsed, running_since) or now - start >= RUN_LIMIT_S:
             break
         time.sleep(POLL_S)
     messages = {

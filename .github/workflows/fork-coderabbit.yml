@@ -13,7 +13,7 @@ name: CodeRabbit trigger
 
 on:
   pull_request:
-    # The branches the ruleset protects: master and the long-lived feature/* branches.
+    # The branches the rulesets protect: master and the long-lived feature/* branches.
     branches: [master, "feature/**"]
     types: [opened, reopened, synchronize, ready_for_review]
 
