@@ -80,7 +80,6 @@ void DrinksShot::init() {
     lv_obj_set_style_img_recolor(_icon, kCream, 0);
     lv_obj_set_style_img_recolor_opa(_icon, LV_OPA_COVER, 0);
     lv_obj_add_flag(_icon, LV_OBJ_FLAG_EVENT_BUBBLE);
-    // The drink and its profile: one line along the bottom, cut short if it must be, never rolling.
     // The drink's name under its icon, as the home shows it.
     _name = label(_root, &drinks_font_text_20, kCream);
     lv_obj_set_style_text_align(_name, LV_TEXT_ALIGN_CENTER, 0);
@@ -413,8 +412,8 @@ void DrinksShot::blendOverlay(const Overlay &o, lv_color_t *buf, const lv_area_t
 bool DrinksShot::pushRows(const lv_area_t &rows) {
 #ifdef GM_DRIVER_PUSHES_PIXELS
     // While the shot runs, the band of coffee that moves each frame goes to the panel straight from here: LVGL would
-    // draw the black behind it, the coffee, and every object over it, for each of the wave's frames. Only the
-    // stretches of the band that nothing else lies over are sent; LVGL draws the rest, with the same pixels.
+    // draw the black behind it, the coffee, and every object over it, for each of the wave's frames. The whole
+    // band is sent: labels are blended in from their kept pictures, other objects are drawn into it as they stand.
     Driver *driver = _ui->getPanelDriver();
     if (_view != View::Running || driver == nullptr || !driver->canPushPixels())
         return false;

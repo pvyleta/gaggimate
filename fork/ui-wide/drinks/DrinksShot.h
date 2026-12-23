@@ -15,7 +15,7 @@ class DefaultUI;
 class DrinksGraph;
 
 // The wide display's shot (#385): while a brew runs, the coffee rises in the cup over black, with the weight, the time
-// and a stop button; before it, the drink's brew screen with a start button; when it ends, a summary for 10 s with the shot's
+// and a stop button; before it, the drink's brew screen with a start button; when it ends, a summary for 30 s with the shot's
 // graph one tap away. Drawn on LVGL's top layer above the drinks home and upstream's status screen, below the status bar. Utility
 // brews (flush, descale) keep upstream's screens.
 class DrinksShot {

@@ -10,9 +10,9 @@
 class Controller;
 class DrinksGraph;
 
-// Menu > Shot history on the wide display (#385): the newest shots from the shot history plugin's files, newest
-// first; a tap shows that shot's graph. Its button is added in code to upstream's menu screen, and the list is drawn on
-// LVGL's top layer over the menu, below the status bar.
+// Shot history on the wide display (#385): the newest shots from the shot history plugin's files, newest first; a tap
+// shows that shot's graph. The drinks sheet's corner button opens it, and the list is drawn on LVGL's top layer, below
+// the status bar.
 class DrinksHistory {
   public:
     explicit DrinksHistory(Controller *controller);

@@ -1306,8 +1306,8 @@ void Controller::activate(bool ignoreWarnings) {
         return;
 #ifdef GM_DRINKS
     if (drinkGrindsNow()) {
-        drinkGround = true;
         activateGrind();
+        drinkGround = isGrindActive(); // a grind that did not start leaves the next press to grind
         return;
     }
 #endif
@@ -1525,6 +1525,10 @@ void Controller::setMode(int newMode) {
     }
     if (mode == MODE_BREW && previousMode != MODE_BREW)
         flushPending = true; // entering brew mode, including wake-up from standby
+#ifdef GM_DRINKS
+    if (mode != MODE_BREW)
+        drinkGround = false; // after steam or standby the coffee is ground afresh
+#endif
     steamReady = false;
 
     updateLastAction();

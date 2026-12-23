@@ -83,16 +83,11 @@ void DrinksHome::init() {
     lv_obj_add_flag(_row, LV_OBJ_FLAG_GESTURE_BUBBLE | LV_OBJ_FLAG_EVENT_BUBBLE);
     _shot = lv_img_create(_strip);
     lv_obj_add_flag(_shot, LV_OBJ_FLAG_HIDDEN | LV_OBJ_FLAG_GESTURE_BUBBLE | LV_OBJ_FLAG_EVENT_BUBBLE);
-    // Where the swipes go: down for the sheet (steam, water, flush, standby), up for the menu.
-    const lv_color_t hint = lv_color_hex(0x8A8F99);
-    lv_obj_t *down = label(_drinksView, &lv_font_montserrat_14, hint);
+    // A swipe down opens the sheet (standby, flush, steam, water, grind, descale, history, info).
+    lv_obj_t *down = label(_drinksView, &lv_font_montserrat_14, lv_color_hex(0x8A8F99));
     lv_label_set_text(down, LV_SYMBOL_DOWN);
     lv_obj_update_layout(down);
     centreAt(down, kWidth / 2, 9);
-    lv_obj_t *up = label(_drinksView, &lv_font_montserrat_14, hint);
-    lv_label_set_text(up, LV_SYMBOL_UP);
-    lv_obj_update_layout(up);
-    centreAt(up, kWidth / 2, kHintY);
 
     // Above everything it colours: white becomes the gradient, black stays black.
     _tint = plain(_root);
@@ -272,13 +267,13 @@ void DrinksHome::onDescaleButton(lv_event_t *e) {
     self->_afterDescale = self->_selectedId;
     if (self->_controller->getProfileManager()->selectProfile(DESCALING_PROFILE_ID)) {
         self->_controller->setMode(MODE_BREW);
-        self->_controller->activate(true); // this screen is the confirmation: no second one for a warning
+        self->_controller->activate(); // as upstream's: a warning set to Error still asks first
     }
     self->restoreAfterDescale();
 }
 
 void DrinksHome::restoreAfterDescale() {
-    if (_afterDescale.empty() || _controller->isActive())
+    if (_afterDescale.empty() || _controller->isActive() || _ui->isBrewConfirmVisible())
         return;
     const std::string id = std::move(_afterDescale);
     _afterDescale.clear();
@@ -303,7 +298,7 @@ void DrinksHome::loop(ScreensEnum current, ScreensEnum target) {
         _visible = show;
         if (show) {
             lv_obj_clear_flag(_root, LV_OBJ_FLAG_HIDDEN);
-            _touched = _touched && now - _lastTouchMs < 2000; // a swipe back from the menu keeps the drinks
+            _touched = _touched && now - _lastTouchMs < 2000; // back from a screen the sheet opened: the drinks stay
             showSheet(Sheet::None);
             _lastUpdateMs = now - kUpdateMs;
         } else {
