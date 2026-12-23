@@ -17,6 +17,7 @@ test('saves an edited simple profile and leaves the rest of it alone', async ({
   await expect(phase(page, 2).getByLabel('Target weight in grams')).toHaveValue('36');
 
   await title(page).fill('Classic long');
+  await page.getByLabel('Dose in g', { exact: true }).fill('18');
   await phase(page, 2).getByLabel('Target weight in grams').fill('50');
   await phase(page, 1).getByRole('button', { name: 'Pump off' }).click();
   await save(page).click();
@@ -28,6 +29,7 @@ test('saves an edited simple profile and leaves the rest of it alone', async ({
     {
       ...classic,
       label: 'Classic long',
+      dose: '18',
       phases: [
         { ...soak, pump: 0 },
         { ...pull, targets: [{ type: 'volumetric', value: 50 }] },
