@@ -335,6 +335,41 @@ bool DrinksShot::overlay(lv_obj_t *label, Overlay &out) {
 #endif
 }
 
+void DrinksShot::drawChildInto(lv_obj_t *child, lv_color_t *buf, const lv_area_t &part) const {
+    // As lv_snapshot draws an object, but over what the buffer already holds and clipped to it: the object is drawn
+    // in its state of this frame (a pressed button as pressed) over the coffee, as LVGL's own frame would have it.
+    lv_area_t clip;
+    lv_area_t area;
+    lv_obj_get_coords(child, &area);
+    lv_area_increase(&area, _lv_obj_get_ext_draw_size(child), _lv_obj_get_ext_draw_size(child));
+    if (!_lv_area_intersect(&clip, &area, &part))
+        return;
+    lv_area_t bufArea = part;
+    lv_disp_t *disp = lv_obj_get_disp(child);
+    lv_disp_drv_t driver;
+    lv_disp_drv_init(&driver);
+    driver.hor_res = lv_disp_get_hor_res(disp);
+    driver.ver_res = lv_disp_get_ver_res(disp);
+    lv_disp_drv_use_generic_set_px_cb(&driver, LV_IMG_CF_TRUE_COLOR);
+    lv_disp_t fake;
+    lv_memset_00(&fake, sizeof(lv_disp_t));
+    fake.driver = &driver;
+    auto *ctx = static_cast<lv_draw_ctx_t *>(lv_mem_alloc(disp->driver->draw_ctx_size));
+    if (ctx == nullptr)
+        return;
+    disp->driver->draw_ctx_init(&driver, ctx);
+    ctx->clip_area = &clip;
+    ctx->buf_area = &bufArea;
+    ctx->buf = buf;
+    driver.draw_ctx = ctx;
+    lv_disp_t *refreshing = _lv_refr_get_disp_refreshing();
+    _lv_refr_set_disp_refreshing(&fake);
+    lv_obj_redraw(ctx, child);
+    _lv_refr_set_disp_refreshing(refreshing);
+    disp->driver->draw_ctx_deinit(&driver, ctx);
+    lv_mem_free(ctx);
+}
+
 void DrinksShot::blendOverlay(const Overlay &o, lv_color_t *buf, const lv_area_t &part) const {
     // Over black the label's pixel is its colour times its coverage; the coverage comes back from the green channel,
     // the finest of RGB565, and the coffee under it shows through the rest, as LVGL would blend it.
@@ -371,9 +406,9 @@ bool DrinksShot::pushRows(const lv_area_t &rows) {
     band.y2 = std::min<lv_coord_t>(band.y2, lv_disp_get_ver_res(nullptr) - 1);
     if (((band.y2 - band.y1 + 1) & 1) != 0)
         return false;
-    // What lies over the band: labels are laid over the coffee here, from a picture kept while they stay the same;
-    // the columns of anything else are LVGL's to draw.
-    std::vector<std::pair<int, int>> taken;
+    // What lies over the band, bottom first: labels are laid over the coffee from a picture kept while they stay the
+    // same, anything else (the icon, the buttons) is drawn over it by LVGL into the band, as it stands this frame.
+    std::vector<std::pair<lv_obj_t *, int>> layers; // a child, and its label picture's index, or -1
     size_t used = 0;
     const uint32_t n = lv_obj_get_child_cnt(_root);
     for (uint32_t i = 0; i < n; i++) {
@@ -389,13 +424,12 @@ bool DrinksShot::pushRows(const lv_area_t &rows) {
             if (used == _overlays.size())
                 _overlays.emplace_back();
             if (overlay(child, _overlays[used])) {
-                used++;
+                layers.push_back({child, static_cast<int>(used++)});
                 continue;
             }
         }
-        taken.push_back({c.x1 - ext, c.x2 + ext});
+        layers.push_back({child, -1});
     }
-    std::sort(taken.begin(), taken.end());
     const int width = lv_area_get_width(&band);
     const int height = lv_area_get_height(&band);
     if (_bandBuf.size() < static_cast<size_t>(width * height))
@@ -406,7 +440,7 @@ bool DrinksShot::pushRows(const lv_area_t &rows) {
         if (part.x1 <= part.x2)
             lv_obj_invalidate_area(_coffee, &part);
     };
-    auto send = [&](int from, int to) { // [from, to], free of other objects
+    auto send = [&](int from, int to) { // [from, to]
         const int x1 = (from + 1) & ~1;
         const int x2 = ((to + 1) & ~1) - 1;
         if (x2 - x1 + 1 < 8)
@@ -415,8 +449,12 @@ bool DrinksShot::pushRows(const lv_area_t &rows) {
         lv_color_t *buf = _bandBuf.data();
         std::fill(buf, buf + lv_area_get_size(&part), lv_color_black());
         drawCoffee(buf, part, part);
-        for (size_t i = 0; i < used; i++)
-            blendOverlay(_overlays[i], buf, part);
+        for (const auto &layer : layers) {
+            if (layer.second >= 0)
+                blendOverlay(_overlays[layer.second], buf, part);
+            else
+                drawChildInto(layer.first, buf, part);
+        }
         driver->pushPixels({static_cast<int16_t>(x1), static_cast<int16_t>(band.y1), static_cast<int16_t>(x2 - x1 + 1),
                             static_cast<int16_t>(height)},
                            reinterpret_cast<const uint16_t *>(buf), static_cast<int16_t>(x2 - x1 + 1));
@@ -427,15 +465,8 @@ bool DrinksShot::pushRows(const lv_area_t &rows) {
             drawByLvgl(x2 + 1, to);
         return true;
     };
-    int x = 0;
-    for (const auto &t : taken) {
-        if (t.first > x && !send(x, t.first - 1))
-            drawByLvgl(x, t.first - 1);
-        drawByLvgl(std::max(x, t.first), t.second);
-        x = std::max(x, t.second + 1);
-    }
-    if (x < width && !send(x, width - 1))
-        drawByLvgl(x, width - 1);
+    if (!send(0, width - 1))
+        drawByLvgl(0, width - 1);
     return true;
 #else
     (void)rows;

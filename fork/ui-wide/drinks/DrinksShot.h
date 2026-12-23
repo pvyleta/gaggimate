@@ -98,6 +98,7 @@ class DrinksShot {
     std::vector<Overlay> _overlays;
     bool overlay(lv_obj_t *label, Overlay &out); // false: not drawn, so LVGL must draw what it covers
     void blendOverlay(const Overlay &o, lv_color_t *buf, const lv_area_t &part) const;
+    void drawChildInto(lv_obj_t *child, lv_color_t *buf, const lv_area_t &part) const;
     lv_obj_t *_unit = nullptr;
     lv_obj_t *_sub = nullptr;
     lv_obj_t *_stop = nullptr;
