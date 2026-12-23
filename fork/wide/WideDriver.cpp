@@ -29,6 +29,8 @@ constexpr uint8_t RTC_ADDRESS = 0x51; // only the Plus has a clock chip
 
 constexpr uint32_t SLIDE_MS = 240;
 constexpr uint32_t FADE_MS = 180;
+constexpr int DRAG_STARTS_PX = 35; // LVGL waits for 50, which feels late when the screen follows the finger
+constexpr uint32_t TOUCH_READ_MS = 10;
 constexpr int RELEASED_READS = 3;
 constexpr float FLICK_PX_PER_MS = 0.3f; // let go at this speed, a drag goes on where it was heading
 constexpr float SETTLES_FROM = 0.4f;    // let go slower, it settles from this far in
@@ -111,6 +113,10 @@ void WideDriver::init() {
     panel->fillScreen(BLACK);
 
     beginLvglHelper(*this);
+    lv_indev_drv_t *touch = lv_indev_get_next(nullptr)->driver;
+    touch->gesture_limit = DRAG_STARTS_PX;
+    touch->gesture_min_velocity = 0; // counted per read, so at this rate a slow drag would never start
+    lv_timer_set_period(touch->read_timer, TOUCH_READ_MS);
 }
 
 void WideDriver::setBrightness(int brightness) {

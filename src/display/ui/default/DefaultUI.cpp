@@ -1539,10 +1539,15 @@ void DefaultUI::applyTheme() {
 }
 
 void DefaultUI::loopTask(void *arg) {
+#ifdef GM_WIDE_DISPLAY // draws a frame in 16 ms, so a longer pause would show
+    constexpr uint32_t PAUSE_MS = 5;
+#else
+    constexpr uint32_t PAUSE_MS = 25;
+#endif
     auto *ui = static_cast<DefaultUI *>(arg);
     while (true) {
         ui->loop();
-        vTaskDelay(25 / portTICK_PERIOD_MS);
+        vTaskDelay(PAUSE_MS / portTICK_PERIOD_MS);
     }
 }
 
