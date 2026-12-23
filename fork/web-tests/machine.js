@@ -97,8 +97,15 @@ export class Machine {
     },
   };
 
+  #socket = null;
+
   sent(type) {
     return this.requests.filter(r => r.tp === type);
+  }
+
+  // Drops the connection as a Wi-Fi gap does. The page reconnects by itself about a second later.
+  async drop() {
+    await this.#socket.close();
   }
 
   async install(page) {
@@ -111,6 +118,7 @@ export class Machine {
       return route.fulfill({ status: 501 });
     });
     await page.routeWebSocket('**/ws', ws => {
+      this.#socket = ws;
       ws.onMessage(text => {
         const request = JSON.parse(text);
         this.requests.push(request);
