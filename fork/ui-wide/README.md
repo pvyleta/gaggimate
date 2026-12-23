@@ -50,9 +50,9 @@ LVGL's top layer. It shows when the machine idles in brew mode and hides on ever
 | What | Where |
 |---|---|
 | Warm-up number | centre (268, ~108), its line under it at y 196 and the progress line at y 214 |
-| Drink buttons | 84 px rings at x 67, 201, 335, 469, centre y 104; name at y 162, weight and profile at y 180; page dots at y 230 |
+| Drink buttons | 96 px rings at x 67, 201, 335, 469, centre y 99; the name centred at y 175, up to two lines; one dot per drink at y 216 |
 | Badges | steam puff at the ring's top right, play at its bottom right |
-| Gestures | sideways: pages; up: upstream's menu; down: the status sheet |
+| Gestures | sideways: the row follows the finger and settles on a column; up: upstream's menu; down: the status sheet |
 
 Coloured parts are drawn white and multiplied by one gradient layer (`LV_BLEND_MODE_MULTIPLY`). Fonts and icons are
 generated: `python fork/ui-wide/drinks/tools/gen_assets.py` writes `drinks/assets/`; never edit those by hand.
