@@ -29,6 +29,7 @@ import subprocess
 import sys
 import time
 import unittest
+import urllib.request
 import uuid
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bench"))
@@ -1045,6 +1046,22 @@ class StaleSettingsSaveTests(SimTestCase):
             self.assertEqual(after["targetSteamTemp"], other_steam)
         finally:
             self.m.http("POST", "/api/settings", form={"targetSteamTemp": steam, "standbyTimeout": timeout})
+
+    def test_a_save_with_nothing_changed_keeps_every_setting(self):
+        # What a browser posts for an empty FormData: the closing boundary only.
+        boundary = "----WebKitFormBoundaryGmEmptySave0"
+        before = self.get_json("/api/settings")
+        request = urllib.request.Request(f"http://{self.m.address()}/api/settings", data=f"--{boundary}--\r\n".encode(),
+                                         method="POST")
+        request.add_header("Content-Type", f"multipart/form-data; boundary={boundary}")
+        with urllib.request.urlopen(request, timeout=10) as response:
+            self.assertEqual(response.status, 200)
+            answer = json.loads(response.read())
+        # The answer is the settings as stored, with the save's own status fields beside them.
+        common = before.keys() & answer.keys()
+        self.assertGreater(len(common), 20, sorted(answer))
+        self.assertEqual({k: answer[k] for k in common}, {k: before[k] for k in common})
+        self.assertEqual(self.get_json("/api/settings"), before)
 
 
 if __name__ == "__main__":
