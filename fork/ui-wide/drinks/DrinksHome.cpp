@@ -118,8 +118,10 @@ void DrinksHome::buildSheet() {
         lv_obj_set_style_border_color(b, kCream, 0);
         lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_set_user_data(b, reinterpret_cast<void *>(static_cast<intptr_t>(i)));
-        // Flush runs on press, as the stock hold-to-flush does: with a flush time of 0 the pump runs until release.
-        lv_obj_add_event_cb(b, onSheetButton, i == 1 ? LV_EVENT_PRESSED : LV_EVENT_CLICKED, this);
+        // Flush takes both: a hold-to-flush starts on press, a timed one on the click (onSheetButton picks).
+        lv_obj_add_event_cb(b, onSheetButton, LV_EVENT_CLICKED, this);
+        if (i == 1)
+            lv_obj_add_event_cb(b, onSheetButton, LV_EVENT_PRESSED, this);
         lv_obj_t *s = label(b, &lv_font_montserrat_24, kCream);
         lv_label_set_text(s, actions[i].symbol);
         lv_obj_center(s);
@@ -235,8 +237,8 @@ void DrinksHome::rebuildDrinks() {
         _page = pages - 1;
     std::string key = std::to_string(_page) + "|" + selectedId;
     for (const auto &d : list)
-        key += "|" + d.id + "," + d.name + "," + drinks::iconName(d.icon) + "," + std::to_string(std::lround(d.weightG)) + "," +
-               d.profileId + "," + drinks::afterName(d.after);
+        key += "|" + d.id + "," + d.name + "," + drinks::iconName(d.icon) + "," + std::to_string(std::lround(d.weightG * 10.0f)) +
+               "," + d.profileId + "," + drinks::afterName(d.after);
     if (key == _shownKey && !_profilesChanged.exchange(false))
         return;
     _shownKey = key;
@@ -415,6 +417,13 @@ void DrinksHome::onDrinkEvent(lv_event_t *e) {
 void DrinksHome::onSheetButton(lv_event_t *e) {
     auto *self = static_cast<DrinksHome *>(lv_event_get_user_data(e));
     const int action = static_cast<int>(reinterpret_cast<intptr_t>(lv_obj_get_user_data(lv_event_get_current_target(e))));
+    if (action == 1) {
+        // Held: the pump runs while the finger is down, so it starts on press. Timed: on the click, so that a swipe
+        // that starts on Flush (to close the sheet) starts nothing.
+        const bool held = self->_controller->getSettings().getFlushDuration() == 0;
+        if (lv_event_get_code(e) != (held ? LV_EVENT_PRESSED : LV_EVENT_CLICKED))
+            return;
+    }
     self->showSheet(Sheet::None);
     switch (action) {
     case 0:
@@ -422,7 +431,8 @@ void DrinksHome::onSheetButton(lv_event_t *e) {
         break;
     case 1:
         self->_controller->onFlush();
-        self->_ui->onTouchFlushStart(); // the release stops a held flush
+        if (self->_controller->getSettings().getFlushDuration() == 0)
+            self->_ui->onTouchFlushStart(); // the release stops a held flush
         break;
     case 2:
         self->_controller->setMode(MODE_STEAM);

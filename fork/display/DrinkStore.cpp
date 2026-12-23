@@ -43,11 +43,13 @@ bool DrinkStore::selected(drinks::Drink &out) const {
     return true;
 }
 
-bool DrinkStore::select(const std::string &id, drinks::Drink &out) {
+bool DrinkStore::select(const std::string &id, drinks::Drink &out, const std::string *profileId) {
     std::lock_guard<std::mutex> guard(_lock);
     for (const auto &d : _list) {
         if (d.id == id) {
             out = d;
+            if (profileId != nullptr && d.profileId != *profileId)
+                return false; // changed since the caller looked: nothing is recorded
             if (_selectedId != id) {
                 _selectedId = id;
                 write();
