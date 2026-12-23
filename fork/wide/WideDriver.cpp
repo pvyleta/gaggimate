@@ -124,7 +124,7 @@ void WideDriver::pushColors(uint16_t x, uint16_t y, uint16_t width, uint16_t hei
 }
 
 void WideDriver::animateNextFrame(FrameChange next) {
-    const size_t bytes = width() * height() * sizeof(uint16_t);
+    const size_t bytes = sizeof(uint16_t) * width() * height();
     if (previousFrame == nullptr)
         previousFrame = static_cast<uint16_t *>(ps_malloc(bytes));
     if (previousFrame == nullptr)
