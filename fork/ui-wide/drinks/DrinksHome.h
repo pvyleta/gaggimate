@@ -49,15 +49,11 @@ class DrinksHome {
         lv_obj_t *playMark;
         lv_obj_t *steam; // null on a drink without steam afterwards
         lv_obj_t *name;
-        lv_obj_t *weight;
-        lv_obj_t *sub;
         int8_t selected; // as drawn: -1 until first styled
     };
-    // What the row shows of a drink's profile.
+    // What the row shows of a drink's profile: the icon an Auto drink takes from its weight.
     struct Look {
         const lv_img_dsc_t *icon;
-        std::string weight;  // "36 g ·", which stays put
-        std::string profile; // which rolls beside it when it doesn't fit
     };
 
     Controller *_controller;
@@ -93,6 +89,11 @@ class DrinksHome {
     lv_obj_t *_shot = nullptr; // the picture of _row, shown in its place while the row moves
     lv_img_dsc_t _shotDsc{};
     void *_shotBuf = nullptr;
+    void *_underBuf = nullptr; // the drinks and the sheet, for a driver that pulls the sheet with the finger
+    void *_sheetBuf = nullptr;
+    uint32_t _pullBytes = 0;
+    bool _pullStale = true;
+    ScreensEnum _fontScreen = static_cast<ScreensEnum>(0); // the screen the status bar's font was last set on
     uint32_t _shotBytes = 0;
     lv_coord_t _slidTo = 0;    // where the driver's slide settled
     bool _pressOnShot = false; // the touch began on the picture, while the row settled
@@ -118,7 +119,9 @@ class DrinksHome {
     void applyInk(); // recolours the built row in place
     void updateDots();
     void settleStrip(lv_anim_enable_t anim);
-    bool slideByDriver();   // the panel's driver slides the picture with the finger, where it can
+    bool slideByDriver(); // the panel's driver slides the picture with the finger, where it can
+    bool pullSheetByDriver(bool opening);
+    bool takePull();        // the pictures for pullSheetByDriver; false if it could not
     bool takeShot();        // draws _row into the picture, if it changed; false if it could not
     void showShot(bool on); // the picture in place of the row, or the row again
     void setTint(lv_color_t top, lv_color_t bottom);

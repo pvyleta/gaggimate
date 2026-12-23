@@ -204,6 +204,7 @@ class DefaultUI {
     DrinksShot *drinksShot = nullptr;
     bool drinksCovered = false; // a drinks screen covered the EEZ screen on the last pass
     unsigned long lastUiTick = 0;
+    ScreensEnum lastTickScreen = SCREEN_ID_STANDBY_SCREEN;
     DrinksHistory *drinksHistory = nullptr;
 #endif
     ProfileManager *profileManager;

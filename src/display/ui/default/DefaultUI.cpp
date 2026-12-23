@@ -438,8 +438,10 @@ void DefaultUI::loop() {
     }
 
 #if defined(GM_WIDE_UI) && defined(GM_DRINKS)
-    if (!covered || now - lastUiTick >= DRINKS_COVERED_INTERVAL) {
+    // A screen this pass loaded gets its first tick at once, so that it shows its values from its first frame on.
+    if (!covered || currentScreen != lastTickScreen || now - lastUiTick >= DRINKS_COVERED_INTERVAL) {
         lastUiTick = now;
+        lastTickScreen = currentScreen;
         ui_tick();
     }
 #else

@@ -28,6 +28,7 @@ constexpr int kDrinkD = 96;
 constexpr int kDrinkY = 99 - kTop;
 constexpr int kNameY = 164 - kTop;
 constexpr int kSubY = 186 - kTop;
+constexpr int kCaptionY = (kNameY + kSubY) / 2; // the drink's name, one line or two
 constexpr int kStripH = 200 - kTop;
 constexpr int kDotsY = 216 - kTop;
 constexpr int kHintY = 231 - kTop;
@@ -41,14 +42,6 @@ constexpr int kTintSteps = 40;
 const lv_color_t kCream = cream();
 const lv_color_t kCold = lv_color_hex(0x6E9BFF);
 const lv_color_t kHot = lv_color_hex(0xFFB054);
-
-std::string weightText(const drinks::Drink &d) {
-    if (d.weightG <= 0.0f)
-        return std::string();
-    char buf[24];
-    std::snprintf(buf, sizeof(buf), "%.0f g \xC2\xB7", d.weightG);
-    return buf;
-}
 
 } // namespace
 
@@ -132,8 +125,8 @@ void DrinksHome::buildNumberView() {
     lv_obj_set_style_bg_color(_bar, lv_color_white(), 0);
     lv_obj_set_style_bg_opa(_bar, LV_OPA_COVER, 0);
     // Where the bar is heading: the target, at its end; while the group warms, its time left at the start.
-    _numberTarget = label(_numberView, &drinks_font_value_28, lv_color_white());
-    _numberLeft = label(_numberView, &drinks_font_value_28, lv_color_white());
+    _numberTarget = label(_numberView, &drinks_font_value_34, lv_color_white());
+    _numberLeft = label(_numberView, &drinks_font_value_34, lv_color_white());
 }
 
 void DrinksHome::buildSheet() {
@@ -196,16 +189,23 @@ void DrinksHome::loop(ScreensEnum current, ScreensEnum target) {
             lv_obj_add_flag(_root, LV_OBJ_FLAG_HIDDEN);
         }
     }
-    if (now - _lastUpdateMs >= kUpdateMs) {
-        _lastUpdateMs = now;
-        // The status bar's temperature and pressure, above the drinks and the shot, a size up. Checked on every
-        // update: the EEZ screens are built after init() and built again on a change of theme.
+    const bool screenChanged = current != _fontScreen;
+    if (screenChanged || now - _lastUpdateMs >= kUpdateMs) {
+        // The status bar's temperature and pressure, above the drinks and the shot and on the menu, a size up: the
+        // bar looks the same on all three, so it can stand still while the rest slides. Checked on a change of screen,
+        // before its first frame, and on every update: the EEZ screens are built after init() and again on a change
+        // of theme.
+        _fontScreen = current;
         for (lv_obj_t *t :
              {objects.brew_dials__temp_text, objects.brew_dials__temp_text_full, objects.brew_dials__pressure_text,
-              objects.status_dials__temp_text, objects.status_dials__temp_text_full, objects.status_dials__pressure_text}) {
+              objects.status_dials__temp_text, objects.status_dials__temp_text_full, objects.status_dials__pressure_text,
+              objects.new_menu_dials__temp_text, objects.new_menu_dials__temp_text_full, objects.new_menu_dials__pressure_text}) {
             if (t != nullptr && lv_obj_get_style_text_font(t, LV_PART_MAIN) != &drinks_font_text_24)
                 lv_obj_set_style_text_font(t, &drinks_font_text_24, 0);
         }
+    }
+    if (now - _lastUpdateMs >= kUpdateMs) {
+        _lastUpdateMs = now;
         _warm.update(now, _controller->getCurrentTemp(), _controller->getTargetTemp());
         if (_visible)
             update(now);
@@ -228,6 +228,7 @@ void DrinksHome::update(uint32_t now) {
     const bool number = warm_up::showNumber(warm, now, _lastTouchMs, _touched);
     if (number != _showingNumber) {
         _showingNumber = number;
+        _pullStale = true;
         if (number)
             showSheet(Sheet::None);
     }
@@ -280,6 +281,8 @@ void DrinksHome::update(uint32_t now) {
     // Ahead of the next swipe, so that it starts at once; not under a finger, which it would keep waiting.
     if (_shotStale && lv_disp_get_inactive_time(nullptr) > 300)
         takeShot();
+    else if (_pullStale && _sheetShown == Sheet::None && lv_disp_get_inactive_time(nullptr) > 300)
+        takePull(); // one picture a pass: each takes a few frames' time
 }
 
 void DrinksHome::rebuildDrinks() {
@@ -300,8 +303,7 @@ void DrinksHome::rebuildDrinks() {
             Profile profile;
             const bool hasProfile = _controller->getProfileManager()->loadProfile(String(d.profileId.c_str()), profile);
             const float profileWeight = hasProfile && profile.isVolumetric() ? profile.getTotalVolume() : 0.0f;
-            _looks.push_back({drinkIconImage(drinks::iconFor(d, profileWeight)), weightText(d),
-                              hasProfile ? std::string(profile.label.c_str()) : std::string()});
+            _looks.push_back({drinkIconImage(drinks::iconFor(d, profileWeight))});
         }
         _rowBuilt = false;
     }
@@ -315,6 +317,7 @@ void DrinksHome::rebuildDrinks() {
     lv_obj_clean(_row);
     lv_obj_set_size(_row, std::max<lv_coord_t>(static_cast<lv_coord_t>(_drinks.size()) * kColumnW, kWidth), kStripH);
     _shotStale = true;
+    _pullStale = true;
     _cells.clear();
     for (size_t i = 0; i < _drinks.size(); i++) {
         const drinks::Drink &d = _drinks[i];
@@ -332,7 +335,7 @@ void DrinksHome::rebuildDrinks() {
             return badge;
         };
 
-        Cell c{nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, -1};
+        Cell c{nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, -1};
         c.button = circle(cell, kDrinkD, x, kDrinkY);
         lv_obj_set_style_border_width(c.button, 3, 0);
         lv_obj_set_style_border_color(c.button, _ink, 0);
@@ -370,31 +373,21 @@ void DrinksHome::rebuildDrinks() {
         lv_label_set_text(c.playMark, LV_SYMBOL_PLAY);
         lv_obj_align(c.playMark, LV_ALIGN_CENTER, 1, 0);
 
+        // Only the name, which the web UI sets: on two lines if it needs them, and cut short past that.
         lv_obj_t *name = label(cell, &drinks_font_text_20, _ink);
-        lv_label_set_text(name, d.name.c_str());
-        lv_obj_set_width(name, kColumnW - 4);
-        rolling(name);
+        lv_obj_set_width(name, kColumnW - 6);
         lv_obj_set_style_text_align(name, LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_set_pos(name, 2, kNameY - 12);
-        // The weight stays put and the profile rolls beside it, the two centred together.
-        lv_obj_t *weight = label(cell, &drinks_font_text_16, _ink);
-        lv_label_set_text(weight, look.weight.c_str());
-        lv_obj_set_style_text_opa(weight, 205, 0);
-        lv_obj_t *sub = label(cell, &drinks_font_text_16, _ink);
-        lv_label_set_text(sub, look.profile.c_str());
-        lv_obj_set_style_text_opa(sub, 205, 0);
-        lv_obj_update_layout(cell);
-        const int weightW = look.weight.empty() ? 0 : lv_obj_get_width(weight) + 4;
-        const int room = kColumnW - 6 - weightW;
-        const int subW = std::min<int>(lv_obj_get_width(sub), room);
-        lv_obj_set_width(sub, subW);
-        rolling(sub);
-        const int left = (kColumnW - weightW - subW) / 2;
-        lv_obj_set_pos(weight, left, kSubY - 10);
-        lv_obj_set_pos(sub, left + weightW, kSubY - 10);
+        lv_label_set_long_mode(name, LV_LABEL_LONG_WRAP);
+        lv_label_set_text(name, d.name.c_str());
+        lv_obj_update_layout(name);
+        const lv_coord_t twoLines = 2 * lv_font_get_line_height(&drinks_font_text_20);
+        if (lv_obj_get_height(name) > twoLines) {
+            lv_label_set_long_mode(name, LV_LABEL_LONG_DOT);
+            lv_obj_set_height(name, twoLines);
+            lv_obj_update_layout(name);
+        }
+        centreAt(name, x, kCaptionY);
         c.name = name;
-        c.weight = weight;
-        c.sub = sub;
         _cells.push_back(c);
     }
     lv_obj_update_layout(_strip);
@@ -411,6 +404,7 @@ void DrinksHome::applySelection() {
             continue; // a style set redraws, even to the same value
         c.selected = selected ? 1 : 0;
         _shotStale = true;
+        _pullStale = true;
         lv_obj_set_style_bg_opa(c.button, selected ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
         lv_obj_set_style_img_recolor(c.icon, selected ? lv_color_black() : _ink, 0);
         if (selected)
@@ -422,6 +416,7 @@ void DrinksHome::applySelection() {
 
 void DrinksHome::applyInk() {
     _shotStale = true;
+    _pullStale = true;
     for (Cell &c : _cells) {
         lv_obj_set_style_border_color(c.button, _ink, 0);
         lv_obj_set_style_bg_color(c.button, _ink, 0);
@@ -430,14 +425,13 @@ void DrinksHome::applyInk() {
         lv_obj_set_style_border_color(c.play, _ink, 0);
         lv_obj_set_style_text_color(c.playMark, _ink, 0);
         lv_obj_set_style_text_color(c.name, _ink, 0);
-        lv_obj_set_style_text_color(c.weight, _ink, 0);
-        lv_obj_set_style_text_color(c.sub, _ink, 0);
         c.selected = -1; // the icon's colour depends on the selection
     }
     applySelection();
 }
 
 void DrinksHome::updateDots() {
+    _pullStale = true; // the row moved
     // One dot per drink once they don't all fit; the ones in view are bright.
     const int n = static_cast<int>(_drinks.size());
     if (static_cast<int>(lv_obj_get_child_cnt(_dots)) != (n > 4 ? n : 0)) {
@@ -455,6 +449,68 @@ void DrinksHome::updateDots() {
     _dotsCount = n;
     for (int i = 0; n > 4 && i < n; i++)
         lv_obj_set_style_bg_opa(lv_obj_get_child(_dots, i), i >= first && i < first + 4 ? LV_OPA_COVER : 90, 0);
+}
+
+bool DrinksHome::takePull() {
+#ifdef GM_DRIVER_PULLS_SHEET
+    // Both pictures the driver pulls the sheet with, taken while nothing moves where it can be: the first movement
+    // need not wait for them, and no touch is lost while they draw.
+    Driver *driver = _ui->getPanelDriver();
+    if (driver == nullptr || !driver->canPullSheet())
+        return false;
+    const uint32_t bytes = lv_snapshot_buf_size_needed(_root, LV_IMG_CF_TRUE_COLOR);
+    if (_pullBytes < bytes) {
+        lv_mem_free(_underBuf);
+        lv_mem_free(_sheetBuf);
+        _underBuf = lv_mem_alloc(bytes); // in PSRAM on the device
+        _sheetBuf = lv_mem_alloc(bytes);
+        _pullBytes = _underBuf != nullptr && _sheetBuf != nullptr ? bytes : 0;
+    }
+    // A snapshot draws its object even when hidden, but not a hidden child: the drinks are taken with the sheet
+    // hidden, and the sheet as it is. Hiding an open sheet for the moment redraws it once; a closed one is left alone.
+    const bool open = _sheetShown != Sheet::None;
+    lv_img_dsc_t dsc;
+    if (open)
+        lv_obj_add_flag(_sheet, LV_OBJ_FLAG_HIDDEN);
+    const bool under = _pullBytes > 0 &&
+                       lv_snapshot_take_to_buf(_root, LV_IMG_CF_TRUE_COLOR, &dsc, _underBuf, _pullBytes) == LV_RES_OK &&
+                       dsc.header.w == kWidth;
+    if (open)
+        lv_obj_clear_flag(_sheet, LV_OBJ_FLAG_HIDDEN);
+    const bool sheet = under && lv_snapshot_take_to_buf(_sheet, LV_IMG_CF_TRUE_COLOR, &dsc, _sheetBuf, _pullBytes) == LV_RES_OK &&
+                       dsc.header.w == kWidth; // the stride both pictures share
+    _pullStale = !sheet;
+    return sheet;
+#else
+    return false;
+#endif
+}
+
+bool DrinksHome::pullSheetByDriver(bool opening) {
+#ifdef GM_DRIVER_PULLS_SHEET
+    // The sheet follows the finger down over the drinks, and back up, the way a phone's shade does. The driver sends
+    // both pictures straight to the panel; LVGL takes the state the panel shows once the finger lifts.
+    Driver *driver = _ui->getPanelDriver();
+    lv_indev_t *indev = lv_indev_get_act();
+    if (indev == nullptr || driver == nullptr || !driver->canPullSheet())
+        return false;
+    if (_pullStale && !takePull())
+        return false;
+    SheetPull pull;
+    pull.sheet = static_cast<const uint16_t *>(_sheetBuf);
+    pull.under = static_cast<const uint16_t *>(_underBuf);
+    pull.stride = static_cast<int16_t>(kWidth);
+    pull.area = {0, static_cast<int16_t>(kTop), static_cast<int16_t>(kWidth), static_cast<int16_t>(kHeight)};
+    pull.opening = opening;
+    const bool open = driver->pullSheet(pull); // returns once the finger has lifted and the sheet has settled
+    lv_indev_wait_release(indev);
+    lv_indev_reset(indev, nullptr);
+    showSheet(open ? Sheet::Status : Sheet::None);
+    return true;
+#else
+    (void)opening;
+    return false;
+#endif
 }
 
 void DrinksHome::showSheet(Sheet sheet) {
@@ -498,18 +554,23 @@ void DrinksHome::onDrinkTapped(size_t index) {
 void DrinksHome::onGesture(lv_dir_t dir) {
     touch();
     if (_sheetShown != Sheet::None) {
-        if (dir == LV_DIR_TOP)
+        if (dir == LV_DIR_TOP && !pullSheetByDriver(false))
             showSheet(Sheet::None);
         return;
     }
     if (dir == LV_DIR_TOP) {
 #ifdef GM_DRIVER_SLIDES_STRIP
+#ifdef GM_DRIVER_PULLS_SHEET
+        _ui->onSwipe(FrameChange::SlideUp, kTop); // the menu comes up with the finger, under a still status bar
+#else
         _ui->onSwipe(FrameChange::SlideUp); // the menu comes up with the finger
+#endif
 #else
         _ui->changeScreen(SCREEN_ID_MENU_SCREEN_NEW);
 #endif
     } else if (dir == LV_DIR_BOTTOM) {
-        showSheet(Sheet::Status);
+        if (!pullSheetByDriver(true))
+            showSheet(Sheet::Status);
     }
     // Sideways, the row scrolls itself.
     update(lv_tick_get());
@@ -523,7 +584,11 @@ void DrinksHome::onMenuGesture(lv_event_t *e) {
     self->touch(); // back on the drinks, not on the idle temperature
     lv_indev_wait_release(lv_indev_get_act());
 #ifdef GM_DRIVER_SLIDES_STRIP
+#ifdef GM_DRIVER_PULLS_SHEET
+    self->_ui->onSwipe(FrameChange::SlideDown, kTop); // the menu goes down with the finger, under a still status bar
+#else
     self->_ui->onSwipe(FrameChange::SlideDown); // the menu goes down with the finger
+#endif
 #else
     self->_ui->changeScreen(SCREEN_ID_BREW_SCREEN);
 #endif

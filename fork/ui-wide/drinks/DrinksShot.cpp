@@ -33,8 +33,8 @@ constexpr int kBandBelowPx = 15; // and below it: the crema follows the wave dow
 constexpr uint32_t kFoamMs = 20; // the wave's frame time
 
 const lv_color_t kCream = cream();
-const lv_color_t kCoffeeTop = lv_color_hex(0x6B4423);
-const lv_color_t kCoffeeBottom = lv_color_hex(0x24120A);
+constexpr uint32_t kCoffeeTopRgb = 0x6B4423;
+constexpr uint32_t kCoffeeBottomRgb = 0x24120A;
 const lv_color_t kCrema = lv_color_hex(0xC8955A);
 const lv_color_t kCremaLight = lv_color_hex(0xE6C08C);
 const lv_color_t kStopRed = lv_color_hex(0xC0392B);
@@ -296,6 +296,33 @@ void DrinksShot::onFoamTimer(lv_timer_t *t) {
 }
 
 // Straight into LVGL's buffer, a pixel at a time: far cheaper than LVGL drawing two thick wavy lines and bubbles.
+void DrinksShot::coffeeRow(int ly, int y, lv_color_t out[4]) {
+    // The gradient in 16-bit colour would step in bands some 20 rows tall; an ordered dither spreads each step over
+    // the rows around it. The pattern is tied to the screen's rows and columns, so it stands still as the coffee rises.
+    static constexpr uint8_t kBayer[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
+    const int64_t depth = ly < 0 ? 0 : std::min(ly, kHeight);
+    auto channel = [&](int from, int to, int levels, uint8_t threshold) {
+        // The exact value in levels of the panel's channel, in 1/16ths; the dither adds one where the rest is above
+        // the threshold.
+        const int64_t v16 = (from * (kHeight - depth) + to * depth) * levels * 16 / (kHeight * 255);
+        return static_cast<uint8_t>(std::min<int64_t>(v16 / 16 + ((v16 % 16) > threshold ? 1 : 0), levels));
+    };
+    for (int k = 0; k < 4; k++) {
+        const uint8_t t = kBayer[y & 3][k];
+#if LV_COLOR_DEPTH == 16
+        lv_color_t c;
+        c.ch.red = channel(kCoffeeTopRgb >> 16, kCoffeeBottomRgb >> 16, 31, t);
+        c.ch.green = channel((kCoffeeTopRgb >> 8) & 0xFF, (kCoffeeBottomRgb >> 8) & 0xFF, 63, t);
+        c.ch.blue = channel(kCoffeeTopRgb & 0xFF, kCoffeeBottomRgb & 0xFF, 31, t);
+        out[k] = c;
+#else
+        out[k] = lv_color_make(channel(kCoffeeTopRgb >> 16, kCoffeeBottomRgb >> 16, 255, t),
+                               channel((kCoffeeTopRgb >> 8) & 0xFF, (kCoffeeBottomRgb >> 8) & 0xFF, 255, t),
+                               channel(kCoffeeTopRgb & 0xFF, kCoffeeBottomRgb & 0xFF, 255, t));
+#endif
+    }
+}
+
 void DrinksShot::onDrawCoffee(lv_event_t *e) {
     auto *self = static_cast<DrinksShot *>(lv_event_get_user_data(e));
     lv_draw_ctx_t *ctx = lv_event_get_draw_ctx(e);
@@ -312,27 +339,29 @@ void DrinksShot::onDrawCoffee(lv_event_t *e) {
     const int firstRow = foam ? level - kFoamAmp - 4 : level;
     for (int y = std::max<int>(clip.y1, coords.y1 + firstRow); y <= clip.y2; y++) {
         const int ly = y - coords.y1;
-        const lv_color_t coffee = mix(kCoffeeTop, kCoffeeBottom, static_cast<float>(ly) / kHeight);
+        lv_color_t pattern[4]; // the row's coffee, dithered: it repeats every four pixels
+        coffeeRow(ly, y, pattern);
         lv_color_t *row = buf + (y - ba->y1) * stride - ba->x1;
         const int ly8 = ly * 8;
         // Under the crema's deepest point, the row is plain coffee.
         const bool plain = !foam || ly > level + kFoamAmp + kCremaPx + 6;
-        lv_color_t fade[33]; // crema into this row's coffee, in eighths of a pixel under the crema
-        if (!plain) {
+        if (plain) {
+            for (int x = clip.x1; x <= clip.x2; x++)
+                row[x] = pattern[x & 3];
+            continue;
+        }
+        lv_color_t fade[4][33]; // crema into this row's coffee, in eighths of a pixel under the crema
+        for (int k = 0; k < 4; k++) {
             for (int i = 0; i <= 32; i++)
-                fade[i] = lv_color_mix(coffee, kCrema, static_cast<lv_opa_t>(i * 255 / 32));
+                fade[k][i] = lv_color_mix(pattern[k], kCrema, static_cast<lv_opa_t>(i * 255 / 32));
         }
         for (int x = clip.x1; x <= clip.x2; x++) {
-            if (plain) {
-                row[x] = coffee;
-                continue;
-            }
             const int lx = std::min(std::max(x - coords.x1, 0), kSurfaceW - 1);
             const int top8 = level * 8 - self->_wave[lx]; // the surface, in eighths of a pixel
             const int below8 = ly8 + 8 - top8;            // how far this pixel's bottom is under it
             if (below8 <= 0)
                 continue;
-            lv_color_t c = fade[std::min(std::max(below8 - kCremaPx * 8, 0), 32)];
+            lv_color_t c = fade[x & 3][std::min(std::max(below8 - kCremaPx * 8, 0), 32)];
             const int shine8 = level * 8 - self->_shine[lx];
             const int fromShine = std::abs(ly8 + 4 - shine8);
             if (fromShine < 12)

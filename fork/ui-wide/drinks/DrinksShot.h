@@ -88,6 +88,7 @@ class DrinksShot {
     void startRun(const std::string &name, const std::string &profile, const lv_img_dsc_t *icon);
     void updateRunning();
     void placeNumber();
+    static void coffeeRow(int ly, int y, lv_color_t out[4]);
     void updateDone(uint32_t now);
     void setFill(float f);
     void drawFoam(); // moves the wave on, and redraws its band
