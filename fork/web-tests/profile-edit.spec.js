@@ -17,6 +17,7 @@ test('saves an edited simple profile and leaves the rest of it alone', async ({
   await expect(phase(page, 2).getByLabel('Target weight in grams')).toHaveValue('36');
 
   await title(page).fill('Classic long');
+  await page.getByLabel('Dose in g', { exact: true }).fill('18');
   await phase(page, 2).getByLabel('Target weight in grams').fill('50');
   await phase(page, 1).getByRole('button', { name: 'Pump off' }).click();
   await save(page).click();
@@ -28,6 +29,7 @@ test('saves an edited simple profile and leaves the rest of it alone', async ({
     {
       ...classic,
       label: 'Classic long',
+      dose: '18',
       phases: [
         { ...soak, pump: 0 },
         { ...pull, targets: [{ type: 'volumetric', value: 50 }] },
@@ -105,3 +107,57 @@ test('keeps the edits when the machine refuses the save', async ({ page, machine
   await expect(page).toHaveURL('/profiles/classic');
   await expect(title(page)).toHaveValue('Refused');
 });
+
+for (const id of ['classic', 'new']) {
+  test(`keeps unsaved edits of /profiles/${id} when the connection drops`, async ({
+    page,
+    machine,
+  }) => {
+    await page.goto(`/profiles/${id}`);
+    if (id === 'new')
+      await page.getByRole('button', { name: 'Select simple profile type' }).click();
+    await title(page).fill('Unsaved');
+    // A save without a connection fails, and can be repeated.
+    await machine.drop();
+    await save(page).click();
+    await expect(save(page)).toBeEnabled();
+    expect(machine.sent('req:profiles:save')).toEqual([]);
+
+    const before = machine.sent('req:profiles:list').length;
+    // The page asks for the profiles again once it is back.
+    await expect.poll(() => machine.sent('req:profiles:list').length).toBeGreaterThan(before);
+    await expect(title(page)).toHaveValue('Unsaved');
+    await save(page).click();
+    await expect(page).toHaveURL('/profiles');
+    expect(machine.sent('req:profiles:save').map(r => r.profile.label)).toEqual(['Unsaved']);
+  });
+}
+
+for (const stored of [true, false]) {
+  test(`saves a new profile once when the first save ${stored ? 'loses its reply' : 'never arrives'}`, async ({
+    page,
+    machine,
+  }) => {
+    await page.clock.install();
+    const answer = machine.handlers['req:profiles:save'];
+    machine.handlers['req:profiles:save'] = request => {
+      if (stored) answer(request);
+      return null;
+    };
+    await page.goto('/profiles/new');
+    await page.getByRole('button', { name: 'Select simple profile type' }).click();
+    // The name of a profile the machine already has, which must stay as it is.
+    await title(page).fill('Classic');
+    await save(page).click();
+    await expect.poll(() => machine.sent('req:profiles:save').length).toBe(1);
+    // The page gives up on a reply after 30 s.
+    await page.clock.fastForward(31000);
+    await expect(save(page)).toBeEnabled();
+
+    machine.handlers['req:profiles:save'] = answer;
+    await title(page).fill('Mine');
+    await save(page).click();
+    await expect(page).toHaveURL('/profiles');
+    expect(machine.profiles.map(p => p.label)).toEqual(['Classic', 'Nine bar', 'Mine']);
+  });
+}

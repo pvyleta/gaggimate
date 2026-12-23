@@ -82,14 +82,15 @@ export class Machine {
   // Every request the page sent, in order.
   requests = [];
   unanswered = [];
-  // By request type: a function from the request to the response's fields. Tests replace entries to make a call fail.
+  // By request type: a function from the request to the response's fields, or to null for a reply that gets lost. Tests
+  // replace entries to make a call fail.
   handlers = {
     // A module that keeps no drinks. The navigation asks on every page once the Drinks page (#383) is in.
     'req:drinks:list': () => ({ error: 'Drinks unavailable' }),
     'req:profiles:list': () => ({ profiles: this.profiles }),
     'req:profiles:load': ({ id }) => ({ profile: this.profiles.find(p => p.id === id) }),
     'req:profiles:save': ({ profile }) => {
-      const saved = { ...profile, id: profile.id ?? 'new-id' };
+      const saved = { ...profile, id: profile.id ?? `new-${this.profiles.length}` };
       const at = this.profiles.findIndex(p => p.id === saved.id);
       if (at < 0) this.profiles.push(saved);
       else this.profiles[at] = saved;
@@ -97,8 +98,15 @@ export class Machine {
     },
   };
 
+  #socket = null;
+
   sent(type) {
     return this.requests.filter(r => r.tp === type);
+  }
+
+  // Drops the connection as a Wi-Fi gap does. The page reconnects by itself about a second later.
+  async drop() {
+    await this.#socket.close();
   }
 
   async install(page) {
@@ -111,6 +119,7 @@ export class Machine {
       return route.fulfill({ status: 501 });
     });
     await page.routeWebSocket('**/ws', ws => {
+      this.#socket = ws;
       ws.onMessage(text => {
         const request = JSON.parse(text);
         this.requests.push(request);
@@ -119,8 +128,10 @@ export class Machine {
           this.unanswered.push(request.tp);
           return;
         }
+        const response = handler(request);
+        if (!response) return;
         const tp = request.tp.replace(/^req:/, 'res:');
-        ws.send(JSON.stringify({ tp, rid: request.rid, ...handler(request) }));
+        ws.send(JSON.stringify({ tp, rid: request.rid, ...response }));
       });
       ws.send(JSON.stringify(STATUS));
     });

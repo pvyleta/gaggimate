@@ -51,14 +51,18 @@ def state(summary, reviewed_head, head):
     return "unknown"
 
 
-def decide(current, elapsed, seen_running):
-    """True while the check should keep waiting."""
+def decide(current, elapsed, running_since):
+    """True while the check should keep waiting.
+
+    running_since is the elapsed time at which the review was first seen running, or None if it has not been. A review
+    first seen after START_GRACE_S does not hold the merge (ADR 52).
+    """
     if current in ("done", "not_started"):
         return False
     if current == "running":
-        return elapsed < RUN_LIMIT_S
+        return running_since is not None and running_since < START_GRACE_S and elapsed < RUN_LIMIT_S
     # A review that was running and no longer is has ended, with or without findings.
-    return not seen_running and elapsed < START_GRACE_S
+    return running_since is None and elapsed < START_GRACE_S
 
 
 def _get(path):
@@ -95,7 +99,10 @@ def read(repo, pr, head):
 def main():
     repo, pr, head = os.environ["REPO"], os.environ["PR"], os.environ["HEAD_SHA"]
     start = time.time()
-    seen_running = False
+    # The clock decide() sees starts at the first successful read, so that failed calls early on cannot push a review
+    # that was already running past the start grace. The job's own limit still counts from start.
+    first_read = None
+    running_since = None
     current = "unknown"
     while True:
         try:
@@ -107,20 +114,32 @@ def main():
                 break
             time.sleep(POLL_S)
             continue
+        now = time.time()
+        if first_read is None:
+            first_read = now
         current = state(summary, reviewed, head)
-        seen_running = seen_running or current == "running"
-        elapsed = time.time() - start
-        if not decide(current, elapsed, seen_running):
+        elapsed = now - first_read
+        if current == "running" and running_since is None:
+            running_since = elapsed
+        if not decide(current, elapsed, running_since) or now - start >= RUN_LIMIT_S:
             break
         time.sleep(POLL_S)
     messages = {
         "done": "CodeRabbit's review of this commit is in.",
         "not_started": "CodeRabbit is not reviewing this commit (review limit).",
-        "unknown": "CodeRabbit's review has ended." if seen_running else "CodeRabbit did not start a review; not waiting.",
-        "running": "CodeRabbit is still reviewing after the time limit; not waiting longer.",
+        "unknown": (
+            "CodeRabbit's review has ended."
+            if running_since is not None
+            else "CodeRabbit did not start a review; not waiting."
+        ),
+        "running": (
+            "CodeRabbit is still reviewing after the time limit; not waiting longer."
+            if running_since is not None and running_since < START_GRACE_S
+            else "CodeRabbit's review started after the start grace; not waiting."
+        ),
     }
     print(messages[current])
-    if current == "running":
+    if current == "running" and running_since is not None and running_since < START_GRACE_S:
         print("::warning::" + messages[current])
     return 0
 

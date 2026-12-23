@@ -25,9 +25,11 @@ import os
 import re
 import socket
 import struct
+import subprocess
 import sys
 import time
 import unittest
+import urllib.request
 import uuid
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bench"))
@@ -977,6 +979,40 @@ class WideLayoutTests(SimTestCase):
         self.assertEqual(bmp[:2], b"BM")
         self.assertEqual(struct.unpack("<ii", bmp[18:26]), (536, 240))
 
+    def crop(self, x, y, w, h):
+        """The pixels of a part of the screen."""
+        bmp = self.post("/sim/screenshot")
+        start, width, height, bits = struct.unpack_from("<I", bmp, 10) + struct.unpack_from("<ii", bmp, 18) + (bmp[28],)
+        size = bits // 8
+        stride = (width * size + 3) // 4 * 4
+        rows = range(y, y + h) if height < 0 else range(height - y - h, height - y)
+        return b"".join(bmp[start + r * stride + x * size : start + r * stride + (x + w) * size] for r in rows)
+
+    def test_a_swipe_up_opens_the_menu(self):
+        self.tap(506, 200)  # past the welcome screen
+        gm.set_mode(self.m, "water")
+        time.sleep(1)
+        self.post("/sim/tap?x=268&y=170&tox=268&toy=60")
+        time.sleep(1)
+        self.wait(["mode==brew"], 5, "the menu leaves water, as the menu button does")
+        self.tap(322, 95)  # water, third of the menu's four
+        self.wait(["mode==water"], 5, "water from the menu a swipe opened")
+
+    def test_the_water_button_shows_pause_while_water_runs(self):
+        button = (410, 92, 40, 40)
+        self.tap(506, 200)  # past the welcome screen
+        gm.set_mode(self.m, "water")
+        time.sleep(1)
+        play = self.crop(*button)
+        self.tap(430, 112)
+        self.wait(["process.active==true"], 10, "the button starts the water")
+        time.sleep(1)
+        self.assertNotEqual(self.crop(*button), play, "the button still shows play while water runs")
+        self.tap(430, 112)
+        self.wait(["process.active==false"], 10, "the button stops the water")
+        time.sleep(1)
+        self.assertEqual(self.crop(*button), play, "the button does not show play again")
+
     def test_menu_then_water_then_the_action_button(self):
         self.tap(506, 200)  # past the welcome screen of a first start; on any other screen nothing is there
         gm.set_mode(self.m, "brew")
@@ -1032,6 +1068,63 @@ class DrinksTests(SimTestCase):
             self.assertEqual([d["id"] for d in self.drinks()["drinks"]], ["t-esp", "t-cap"])  # refused saves change nothing
         finally:
             self.m.request("req:drinks:save", {"drinks": before}, timeout=10)
+
+
+# The settings page's own save code (web/src/pages/Settings/settingsForm.js): what the stale page below sends.
+SETTINGS_FORM_JS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "web", "src", "pages",
+                                "Settings", "settingsForm.js")
+SAVE_BODY_JS = """
+const { buildSubmitFormData, changedFields } = await import(process.argv[1]);
+const { form, loaded } = JSON.parse(await new Response(process.stdin).text());
+console.log(JSON.stringify(Object.fromEntries(buildSubmitFormData(changedFields(form, loaded, new Set()), false))));
+"""
+
+
+@fork_only
+class StaleSettingsSaveTests(SimTestCase):
+    """#400: a settings page saves only what changed on it, so it does not undo what another session changed since."""
+
+    def save_body(self, form, loaded):
+        url = "file://" + os.path.abspath(SETTINGS_FORM_JS)
+        result = subprocess.run(["node", "--input-type=module", "-e", SAVE_BODY_JS, url], check=True,
+                                capture_output=True, text=True, input=json.dumps({"form": form, "loaded": loaded}))
+        return json.loads(result.stdout)
+
+    def test_a_stale_page_keeps_what_another_session_changed(self):
+        stale = self.get_json("/api/settings")  # the page as it loaded, before the other session's change
+        steam, timeout = stale["targetSteamTemp"], stale["standbyTimeout"]
+        other_steam = steam - 1 if steam > 130 else steam + 1
+        new_timeout = timeout + 60
+        try:
+            status, _h, body = self.m.http("POST", "/api/settings", form={"targetSteamTemp": other_steam})
+            self.assertEqual(status, 200, body[:200])
+
+            form = self.save_body(dict(stale, standbyTimeout=new_timeout), stale)
+            self.assertEqual(form, {"standbyTimeout": str(new_timeout)})
+            status, _h, body = self.m.http("POST", "/api/settings", form=form)
+            self.assertEqual(status, 200, body[:200])
+
+            after = self.get_json("/api/settings")
+            self.assertEqual(after["standbyTimeout"], new_timeout)
+            self.assertEqual(after["targetSteamTemp"], other_steam)
+        finally:
+            self.m.http("POST", "/api/settings", form={"targetSteamTemp": steam, "standbyTimeout": timeout})
+
+    def test_a_save_with_nothing_changed_keeps_every_setting(self):
+        # What a browser posts for an empty FormData: the closing boundary only.
+        boundary = "----WebKitFormBoundaryGmEmptySave0"
+        before = self.get_json("/api/settings")
+        request = urllib.request.Request(f"http://{self.m.address()}/api/settings", data=f"--{boundary}--\r\n".encode(),
+                                         method="POST")
+        request.add_header("Content-Type", f"multipart/form-data; boundary={boundary}")
+        with urllib.request.urlopen(request, timeout=10) as response:
+            self.assertEqual(response.status, 200)
+            answer = json.loads(response.read())
+        # The answer is the settings as stored, with the save's own status fields beside them.
+        common = before.keys() & answer.keys()
+        self.assertGreater(len(common), 20, sorted(answer))
+        self.assertEqual({k: answer[k] for k in common}, {k: before[k] for k in common})
+        self.assertEqual(self.get_json("/api/settings"), before)
 
 
 if __name__ == "__main__":

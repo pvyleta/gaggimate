@@ -109,6 +109,8 @@ jobs:
       - run: python -m unittest discover -s fork/scripts/ci -p "test_coderabbit_wait.py"
       # The wide display's UI must declare the same screens, variables and actions as upstream's (ADR 47).
       - run: python -m unittest discover -s fork/scripts/ci -p "test_check_wide_ui.py"
+      # The copies of upstream review comments must not ping anyone or link back upstream.
+      - run: python -m unittest discover -s fork/scripts/ci -p "test_upstream_reviews.py"
       - run: python fork/scripts/ci/check_wide_ui.py
       # The check that decides whether an install needs the owner's yes (AGENTS.md hard rule 5).
       - run: python -m unittest discover -s fork/scripts/dev -p "test_install_needs_owner.py"

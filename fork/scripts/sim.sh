@@ -127,7 +127,7 @@ SIM_ENV="display-sim" # display-sim-wide with --wide
 PROG="$WORKSPACE/build/$SIM_ENV/program"
 GIT_BASH="/mnt/c/Program Files/Git/bin/bash.exe"
 GIT_EXE="/mnt/c/Program Files/Git/cmd/git.exe"
-PACKAGES=(build-essential libsdl2-dev python3-venv python3-pil rsync)
+PACKAGES=(build-essential libsdl2-dev nodejs python3-venv python3-pil rsync)
 
 # Where the display simulator is built from. A checkout on the Linux disk is built in place.
 SRC="$ROOT"

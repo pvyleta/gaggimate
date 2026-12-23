@@ -20,9 +20,11 @@ class MockController {
     void setPump(const PumpCommand &c);
     void setRelay(const RelayCommand &c);
     void tareScale() { weight = 0.0f; }
+    void tareCup() { cupWeight = 0.0f; }
 
     SensorFn onSensor;
     VolumetricFn onVolumetric;
+    VolumetricFn onCupWeight; // a scale under the cup
     TofFn onTof;
 
   private:
@@ -44,4 +46,6 @@ class MockController {
     float pressure = 0.0f; // bar
     float flow = 0.0f;     // ml/s
     float weight = 0.0f;   // g accumulated on the scale
+    float puckWater = 0.0f; // ml since the brew valve opened, the first of which stay in the puck
+    float cupWeight = 0.0f; // g on the scale under the cup
 };

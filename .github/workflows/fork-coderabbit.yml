@@ -1,6 +1,6 @@
-# Asks CodeRabbit for a review on every push to a pull request into master (ADR 51). CodeRabbit's free plan for
-# open-source repositories reviews by itself only once a repository has 10 stars; below that it waits for
-# `@coderabbitai review`. Its threads must be resolved before a merge, its approval is not needed. Every push asks
+# Asks CodeRabbit for a review on every push to a pull request into master or a feature/* branch (ADR 51).
+# CodeRabbit's free plan for open-source repositories reviews by itself only once a repository has 10 stars; below that
+# it waits for `@coderabbitai review`. Its threads must be resolved before a merge, its approval is not needed. Every push asks
 # again, for the new commits. CodeRabbit ignores a comment from a bot (BENCH, 2026-12-23: one from github-actions[bot]
 # got no review, the same comment from the owner's account did), so the comment is posted with the owner's fine-grained token
 # CODERABBIT_TRIGGER_TOKEN (this repository only, Pull requests: read and write). Dependabot's pull requests and those
@@ -13,7 +13,8 @@ name: CodeRabbit trigger
 
 on:
   pull_request:
-    branches: [master]
+    # The branches the rulesets protect: master and the long-lived feature/* branches.
+    branches: [master, "feature/**"]
     types: [opened, reopened, synchronize, ready_for_review]
 
 permissions: {}
@@ -50,7 +51,7 @@ jobs:
       pull-requests: read
     steps:
       # The base branch's script, not the pull request's: this is a required check, and a pull request must not pass it
-      # by editing the script. Only the pull request that adds the script finds none there and uses its own.
+      # by editing the script. A feature/* branch cut before the script existed has none; the default branch's is used.
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.base.sha }}
@@ -60,6 +61,7 @@ jobs:
       - if: ${{ hashFiles('fork/scripts/ci/coderabbit_wait.py') == '' }}
         uses: actions/checkout@v7
         with:
+          ref: ${{ github.event.repository.default_branch }}
           sparse-checkout: fork/scripts/ci/coderabbit_wait.py
           sparse-checkout-cone-mode: false
           persist-credentials: false

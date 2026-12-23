@@ -226,7 +226,7 @@ firmware images and the web UI bundle are still built on Windows, through WSL in
 | Piece | Version | Where | Installed by |
 |---|---|---|---|
 | WSL2 with Ubuntu and WSLg | Ubuntu 26.04 (read 2026-12-08) | the distribution `Ubuntu` | `wsl --install` in an admin PowerShell, then a user name at the first start (2026-12-08). No `.wslconfig` or `wsl.conf` changes are needed. |
-| apt packages `build-essential libsdl2-dev python3-venv python3-pil rsync` | Ubuntu's (`rsync` 3.4.1 ships with 26.04) | the system | `bash fork/scripts/sim.sh setup` |
+| apt packages `build-essential libsdl2-dev nodejs python3-venv python3-pil rsync` | Ubuntu's (`rsync` 3.4.1 ships with 26.04) | the system | `bash fork/scripts/sim.sh setup`. `nodejs` since 2026-12-23 (#400): a sim test runs the web UI's save logic, and the Windows Node is not on WSL's path |
 | PlatformIO, for the display simulator | unpinned; 6.2.0 is known to work | venv `~/.venvs/pio` | `sim.sh setup` |
 | `websocket-client`, for `sim.sh test` | 1.8.0 | `~/.venvs/pio` | `sim.sh setup`; `sim.sh test` installs it when it is missing |
 | Renode, for the BlackPill simulator | 1.17.1 Linux portable, SHA-256 pinned in `fork/scripts/sim.sh` | `~/.local/opt/renode_1.17.1-portable` | `bash fork/scripts/sim.sh stm32 setup` (2026-12-08) |
@@ -280,6 +280,7 @@ Commits use a repository-local `user.name` and `user.email`, the email being the
 | Merge methods | squash, and merge commits; no rebase | 2026-12-08 | Merge commits are for upstream merges only ([ADR 20](../adr/0020-merge-commits-allowed-for-upstream-merges.md)); every other pull request is squashed. |
 | Auto-merge | allowed | 2026-12-08 | Agents turn it on for every pull request ([git-workflow.md](git-workflow.md)). |
 | Merged branches | deleted | 2026-12-08 | |
+| Discussions | on, GitHub's default categories | 2026-12-23 | Questions go to Q&A; the New issue page links there (`.github/ISSUE_TEMPLATE/config.yml`). |
 | Squash commit | titled after the pull request (or its only commit); the body lists the commits | | |
 | Secret scanning, push protection | on | | |
 | Dependabot security updates | off | | |
@@ -297,7 +298,8 @@ token, and the upstream workflows that ask for `pull-requests: write` are disabl
 | Fork CI | `fork-ci.yml` | active | The fork's checks (4.2). |
 | Fork sim nightly | `fork-sim-nightly.yml` | active | The whole BlackPill simulator suite on `master` (4.2). |
 | Claude review | `claude-review.yml` | active | The required review and approval (4.3). |
-| CodeRabbit trigger | `fork-coderabbit.yml` | active | Posts `@coderabbitai review` on every push to a pull request into `master` (4.3, ADR 51); its required job `coderabbit` waits while CodeRabbit's review runs (ADR 52). |
+| Fork upstream reviews | `fork-upstream-reviews.yml` | active | Hourly since 2026-12-23 (#420): copies new review comments, reviews and comments on the owner's open upstream pull requests into the issue "Review comments on upstream pull requests", each in a code block so it pings no one and links nothing back. The Claude scheduled task "Upstream PR review comments" (set up 2026-12-23 in the owner's claude.ai project, daily 19:13 UTC, a new thread each run) handles them and marks each with a :+1:. Closing the issue does not stop the copies; disabling the workflow does. |
+| CodeRabbit trigger | `fork-coderabbit.yml` | active | Posts `@coderabbitai review` on every push to a pull request into `master` or a `feature/*` branch (4.3, ADR 51); its required job `coderabbit` waits while CodeRabbit's review runs (ADR 52). |
 | Claude | `claude.yml` | disabled manually | The Claude GitHub Action, on the owner's `@claude` only (4.3). Disabled 2026-12-12: in over 1,200 runs it never completed one, and every comment and review started a skipped run. |
 | CodeQL | none (default setup) | active | 4.3 |
 | `check.yml` | `check.yml` | active | Upstream's: `platformio check` on the stock `display` (not blocking) and `controller` envs. |
@@ -437,7 +439,7 @@ with `python -m unittest discover -s <folder> -p "test_*.py"`.
 | SonarQube Cloud | Organization `pvyleta`, project `pvyleta_gaggimate`, public, free plan; the analysis runs in CI (job `sonar`). It reports the check `SonarCloud Code Analysis`. No coverage is measured, so coverage is left out of the quality gate. Findings that do not fit the fork's code are excluded in the properties file, each with its reason (below). | `sonar-project.properties` | `SONAR_TOKEN` |
 | CodeQL | Default setup (Settings > Code security), not a workflow file: actions, c-cpp, csharp, javascript-typescript and python. Only the aggregate check `CodeQL` is required, not the `Analyze (...)` jobs. | none | none |
 | Claude GitHub Action | `claude.yml`, with the Claude GitHub App on the repository. Disabled in the settings since 2026-12-12 (unused); enabled, it runs only when the owner writes `@claude` in a comment or review, never by itself, and not on a pull request from another repository: it reads the pull request first and ends without running the action ([ADR 41](../adr/0041-the-review-reads-its-rules-from-the-base.md), 2026-12-12). | `.github/workflows/claude.yml` | `CLAUDE_CODE_OAUTH_TOKEN` |
-| CodeRabbit | GitHub App on the free open-source plan; reviews every pull request into `master`; its approval is not needed but its threads must be resolved, and it never requests changes ([ADR 51](../adr/0051-coderabbit-reviews-every-pull-request.md), 2026-12-23). Below 10 stars it reviews only when asked, and not when a bot asks: `fork-coderabbit.yml` posts `@coderabbitai review` with the owner's token on every push (not for Dependabot or other repositories). The free plan has a review limit; past it CodeRabbit posts a notice instead. The required check `coderabbit` (`fork/scripts/ci/coderabbit_wait.py`, from the base branch) holds the merge while a review of the pushed commit runs, at most 40 minutes, and passes when none starts within 150 s ([ADR 52](../adr/0052-the-gate-waits-for-a-running-coderabbit-review.md)). `.claude/settings.json` still denies `coderabbit` and `cr` with `--use-credits` (5). | `.coderabbit.yaml`, `.github/workflows/fork-coderabbit.yml` | `CODERABBIT_TRIGGER_TOKEN` |
+| CodeRabbit | GitHub App on the free open-source plan; reviews every pull request into `master` and the `feature/*` branches; its approval is not needed but its threads must be resolved, and it never requests changes ([ADR 51](../adr/0051-coderabbit-reviews-every-pull-request.md), 2026-12-23). Below 10 stars it reviews only when asked, and not when a bot asks: `fork-coderabbit.yml` posts `@coderabbitai review` with the owner's token on every push (not for Dependabot or other repositories). The free plan has a review limit; past it CodeRabbit posts a notice instead. The required check `coderabbit` (`fork/scripts/ci/coderabbit_wait.py`, from the base branch) holds the merge while a review of the pushed commit runs, at most 40 minutes, and passes when none starts within 150 s ([ADR 52](../adr/0052-the-gate-waits-for-a-running-coderabbit-review.md)). `.claude/settings.json` still denies `coderabbit` and `cr` with `--use-credits` (5). | `.coderabbit.yaml`, `.github/workflows/fork-coderabbit.yml` | `CODERABBIT_TRIGGER_TOKEN` |
 
 How the Claude review behaves:
 
@@ -483,19 +485,22 @@ How SonarQube Cloud's findings are handled:
   analysis of `master`.
 - Since 2026-12-12 (#319) the file excludes: `cpp:S8417` (an atomic order other than `seq_cst`) in `fork/stm32/`;
   `pythonsecurity:S8707` and `S8703` (a path or an address from a command-line argument) in the bench, build and CI
-  scripts; `python:S5332` (HTTP and WS) in the bench tools; `shell:S4790` (MD5 for a cache folder's name) in
+  scripts; `python:S5332` (HTTP and WS) in the bench tools and, since 2026-12-23, the sim tests; `shell:S4790` (MD5 for a cache folder's name) in
   `fork/scripts/sim.sh`; and `cpp:S5813` and `cpp:S5816` (`strlen`, `strncpy`) in the STM32 `Preferences.h`.
 
 ### 4.4 The merge gate
 
-The ruleset "master merge gate" (id 29035421, Settings > Rules) protects the default branch:
+The ruleset "master merge gate" (id 29035421, Settings > Rules) protects the default branch. Since 2026-12-23 a second
+ruleset, "feature merge gate" (id 30323118), protects the long-lived `feature/*` branches with the same rules and checks
+except `SonarCloud Code Analysis`, which the free plan runs only for pull requests into `master`. Every workflow behind
+the checks runs for pull requests into any branch, `fork-coderabbit.yml` for `master` and `feature/**`. The rules:
 
 - no deletion and no force push;
 - a pull request with one approving review, stale approvals dismissed on a push, every conversation resolved, squash
   merges or merge commits, no rebase merges;
 - the checks `ci-gate`, `claude-review` and `coderabbit` (all from GitHub Actions, app id 15368; `coderabbit` since
   2026-12-23, ADR 52), `CodeQL` (57789) and
-  `SonarCloud Code Analysis` (12526). The branch need not be up to date with `master` (strict checks are off);
+  `SonarCloud Code Analysis` (12526, `master` only). The branch need not be up to date with `master` (strict checks are off);
 - bypass: the repository's admin role, for pull requests only (the API reports
   `current_user_can_bypass: pull_requests_only`). That is the owner's, never an agent's. Nobody can push `master`, not
   even with the owner's token.
@@ -515,7 +520,8 @@ The commands that set up this repository's settings and labels. For a new fork, 
 gh api -X PUT repos/<owner>/<repo>/actions/permissions -F enabled=true
 gh workflow disable build.yml -R <owner>/<repo>          # and build-nightly.yml, pr-flash.yml
 gh api -X PATCH repos/<owner>/<repo> -F allow_squash_merge=true -F allow_merge_commit=true \
-    -F allow_rebase_merge=false -F allow_auto_merge=true -F delete_branch_on_merge=true
+    -F allow_rebase_merge=false -F allow_auto_merge=true -F delete_branch_on_merge=true \
+    -F has_discussions=true
 gh api -X PATCH repos/<owner>/<repo>/code-scanning/default-setup -f state=configured \
     -f 'languages[]=c-cpp' -f 'languages[]=python' -f 'languages[]=javascript-typescript' -f 'languages[]=actions' \
     -f 'languages[]=csharp'
@@ -538,9 +544,10 @@ gh label create "status: in review" --color 0E8A16 -R <owner>/<repo> \
     --description "A pull request for it is open"
 ```
 
-- **The ruleset** was made with `gh api -X POST repos/pvyleta/gaggimate/rulesets --input <ruleset.json>`, after reading
-  the exact check names from a pull request's check runs. To copy it, read it with
-  `gh api repos/pvyleta/gaggimate/rulesets/29035421` and post that to `repos/<owner>/<repo>/rulesets`.
+- **The rulesets** were made with `gh api -X POST repos/pvyleta/gaggimate/rulesets --input <ruleset.json>`, after
+  reading the exact check names from a pull request's check runs. To copy them, read each with
+  `gh api repos/pvyleta/gaggimate/rulesets/29035421` (master) and `.../rulesets/30323118` (`feature/*`), and post each
+  to `repos/<owner>/<repo>/rulesets`.
 - **SonarQube Cloud:** the owner imports the fork at sonarcloud.io and makes a token, then
   `gh secret set SONAR_TOKEN -R <owner>/<repo>`. The first `master` analysis comes from re-running the last push's
   Fork CI run (`gh run rerun <run-id>`).

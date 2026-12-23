@@ -58,6 +58,8 @@
 #include <display/drivers/HeadlessDriver.h>
 #elif defined(GAGGIMATE_SIM)
 #include <SdlDriver.h> // desktop SDL panel stands in for the hardware drivers
+#elif defined(GM_WIDE_DISPLAY) // the fork's wide display (ADR 47)
+#include <WideDriver.h>
 #else
 #include <Preferences.h>
 #include <display/drivers/AmoledDisplayDriver.h>
@@ -197,7 +199,7 @@ void Controller::connect() {
     initialized = true;
 }
 
-#if !defined(GAGGIMATE_HEADLESS) && !defined(GAGGIMATE_SIM)
+#if !defined(GAGGIMATE_HEADLESS) && !defined(GAGGIMATE_SIM) && !defined(GM_WIDE_DISPLAY)
 // NVS values for the cached panel detection result (GM-140) — only append, never renumber
 enum PanelModel : uint8_t { PANEL_UNKNOWN = 0, PANEL_LILYGO = 1, PANEL_AMOLED = 2, PANEL_WAVESHARE = 3 };
 #endif
@@ -231,6 +233,9 @@ void Controller::setupPanel() {
     driver->init();
 #elif defined(GAGGIMATE_SIM)
     driver = SdlDriver::getInstance(); // desktop SDL panel
+    driver->init();
+#elif defined(GM_WIDE_DISPLAY)
+    driver = WideDriver::getInstance();
     driver->init();
 #else
     // The panel can't change after flashing, so cache the detection result in NVS
