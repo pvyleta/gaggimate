@@ -124,6 +124,7 @@ export function toSaveRequest(list) {
       weight: Number(d.weight) || 0,
       after: AFTER_SHOT.includes(d.after) ? d.after : 'none',
       steamTimeout: Number(d.steamTimeout),
+      grind: !!d.grind,
     })),
   };
 }

@@ -87,7 +87,9 @@ test('the save request sends trimmed names and numbers', () => {
     weight: 110,
     after: 'none',
     steamTimeout: 7,
+    grind: false,
   });
+  assert.equal(toSaveRequest([drink({ grind: true })]).drinks[0].grind, true);
 });
 
 test('leaving steam puts back a steam timeout that would block the save', () => {
