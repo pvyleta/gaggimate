@@ -63,7 +63,7 @@ class DrinksHome {
     std::vector<drinks::Drink> _drinks;
     std::string _selectedId;
     std::atomic<bool> _profilesChanged{false};
-    lv_point_t _pressPoint{0, 0}; // where the touch on a drink began
+    lv_point_t _pressPoint{0, 0}; // where the touch on a drink or a sheet button began
     std::string _shownKey;        // what the drinks view was built from, to rebuild only on a change
     lv_color_t _tintTop{};
     lv_color_t _tintBottom{};
@@ -77,6 +77,7 @@ class DrinksHome {
     void showSheet(Sheet sheet);
     void touch();
     void onDrinkTapped(size_t index);
+    bool takeSwipe();
     void onGesture(lv_dir_t dir);
 
     static void onRootEvent(lv_event_t *e);
