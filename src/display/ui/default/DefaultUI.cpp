@@ -242,6 +242,12 @@ void DefaultUI::init() {
         if (welcomeActive && controller->getSettings().isSetupDone())
             onWelcomeContinue();
     });
+#if defined(GM_WIDE_UI) && defined(GM_DRINKS)
+    pluginManager->on("profiles:profile:save", [this](Event const &) {
+        if (drinksHome != nullptr)
+            drinksHome->onProfileSaved();
+    });
+#endif
     pluginManager->on("controller:brew:start", [this](Event const &event) { changeScreen(SCREEN_ID_STATUS_SCREEN); });
     pluginManager->on("controller:brew:clear", [this](Event const &event) {
         if (eez_flow_get_current_screen() == SCREEN_ID_STATUS_SCREEN) {
