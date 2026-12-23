@@ -5,10 +5,13 @@ and it changes only through pull requests ([ADR 15](../adr/0015-changes-land-thr
 
 ## The merge gate
 
-A ruleset on `master` requires a pull request, the checks `ci-gate`, `claude-review`, `SonarCloud Code Analysis` and
-`CodeQL`, one approving review and every conversation resolved, and it refuses force pushes and deletion. The approval
+A ruleset on `master` requires a pull request, the checks `ci-gate`, `claude-review`, `coderabbit`, `SonarCloud Code
+Analysis` and `CodeQL`, one approving review and every conversation resolved, and it refuses force pushes and deletion. The approval
 is the Claude review's, posted by `github-actions[bot]` ([ADR 21](../adr/0021-a-claude-review-replaces-coderabbit-in.md)):
-agents open pull requests from the owner's account, and nobody can approve their own. The local `master` only ever
+agents open pull requests from the owner's account, and nobody can approve their own. CodeRabbit reviews too, asked by
+`fork-coderabbit.yml` on every push; its threads must be resolved, its approval is not needed
+([ADR 51](../adr/0051-coderabbit-reviews-every-pull-request.md)), and the required check `coderabbit` waits while its review
+runs, if it starts within 150 s and for at most 40 minutes ([ADR 52](../adr/0052-the-gate-waits-for-a-running-coderabbit-review.md)). The local `master` only ever
 fast-forwards to `origin/master`.
 
 ## At the start of a session
@@ -46,6 +49,9 @@ Docs go this way too.
      (`gh run rerun <run id> -R pvyleta/gaggimate`, the latest run only); it reads your reply. Each run costs the
      owner's Claude usage, so re-run only for that or for a run that failed.
    - If a suggestion would weaken a safety path, decline it in the thread with the reason.
+   - When a push to the base makes the pull request conflict, `fork-pr-conflicts.yml` merges the base in with Claude
+     and comments; look at what it changed. If it could not, the pull request gets the `conflict` label and a comment:
+     merge the base in yourself, resolve and push ([ADR 49](../adr/0049-a-workflow-resolves-merge-conflicts.md)).
    - Never write `@claude` in a comment: from the owner's account it would start the Claude Action, which is disabled
      but may be enabled again.
 6. **After the merge**, bring the local `master` up: `git -C <main checkout> fetch origin`, then, if the main checkout is
