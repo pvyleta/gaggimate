@@ -3,8 +3,9 @@
 #
 #   fork/scripts/ci/changes.sh [base-ref]     without a base, or with one that is not here, everything runs
 #
-# code: anything but Markdown changed. web: something under web/ changed. stm32sim: something that the BlackPill sim's
-# two images or the sim itself are made from changed, Markdown aside (T-87). A change to the fork's CI runs everything.
+# code: anything but Markdown changed. web: something under web/ or fork/web-tests/ changed. stm32sim: something that
+# the BlackPill sim's two images or the sim itself are made from changed, Markdown aside (T-87). A change to the fork's
+# CI runs everything.
 set -euo pipefail
 
 # The two images (env:stm32-bootloader, env:controller-stm32-blackpill-a) by platformio.ini and its extra scripts, all of
@@ -23,7 +24,7 @@ if [[ -n "$base" ]] && git rev-parse --verify --quiet "${base}^{commit}" >/dev/n
     web=false
     stm32sim=false
     if grep -qv '\.md$' <<<"$files"; then code=true; fi
-    if grep -q '^web/' <<<"$files"; then web=true; fi
+    if grep -qE '^(web|fork/web-tests)/' <<<"$files"; then web=true; fi
     not_md=$(grep -v '\.md$' <<<"$files" || true)
     if grep -qE "$STM32SIM_PATHS" <<<"$not_md"; then stm32sim=true; fi
     if grep -qE '^(\.github/workflows/fork-|\.github/actions/fork-|fork/scripts/ci/)' <<<"$files"; then
