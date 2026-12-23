@@ -49,8 +49,8 @@ class WideDriver : public Driver, public Display {
     Arduino_TFT *panel = nullptr;
     bool touchAwake = false;
 
-    uint16_t rows[WIDTH * ROWS_AT_ONCE]; // in internal RAM, which is faster than the frames' PSRAM
-    uint16_t *previousFrame = nullptr;   // what the panel shows, kept while LVGL draws the next frame over it
+    uint16_t rows[WIDTH * ROWS_AT_ONCE] = {}; // in internal RAM, which is faster than the frames' PSRAM
+    uint16_t *previousFrame = nullptr;        // what the panel shows, kept while LVGL draws the next frame over it
     FrameAnimation animation;
     bool changePending = false;
     DragResult drag = DragResult::Settled;
