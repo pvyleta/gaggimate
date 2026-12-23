@@ -9,6 +9,9 @@ struct UartConf {
     uint8_t rxPin;
 };
 
+// How a new screen replaces the old one. The slides name the way the picture moves.
+enum class FrameChange : uint8_t { Fade, SlideLeft, SlideRight, SlideUp };
+
 class Driver {
   public:
     virtual ~Driver() = default;
@@ -21,6 +24,8 @@ class Driver {
     // Boards wired straight to the controller PCB report their UART pins here.
     virtual bool supportsUART() { return false; }
     virtual UartConf getUARTConf() { return {}; }
+    // Called before LVGL draws the changed screen: a driver that can animates from what the panel shows to the next frame.
+    virtual void animateNextFrame(FrameChange change) {}
 };
 
 #endif // DRIVER_H
