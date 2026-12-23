@@ -89,13 +89,13 @@ void DrinksShot::init() {
     lv_obj_set_style_img_recolor(_icon, kCream, 0);
     lv_obj_set_style_img_recolor_opa(_icon, LV_OPA_COVER, 0);
     lv_obj_add_flag(_icon, LV_OBJ_FLAG_EVENT_BUBBLE);
-    _name = label(_root, &drinks_font_text_20, kCream);
-    _profile = label(_root, &drinks_font_text_16, kMuted);
-    // A long profile name scrolls within its column rather than running into the weight.
+    _name = label(_root, &drinks_font_text_24, kCream);
+    _profile = label(_root, &drinks_font_text_20, kMuted);
+    // A long name rolls within its column rather than running into the weight.
     for (lv_obj_t *l : {_name, _profile}) {
         lv_obj_set_width(l, kWidth / 4 - 8);
         lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
-        lv_label_set_long_mode(l, LV_LABEL_LONG_SCROLL_CIRCULAR);
+        rolling(l);
     }
 
     // Centre: the weight, big.
@@ -309,8 +309,8 @@ void DrinksShot::startRun(const std::string &name, const std::string &profile, c
     lv_label_set_text(_profile, profile.c_str());
     lv_obj_update_layout(_name);
     lv_obj_update_layout(_profile);
-    centreAt(_name, kColumnX[0], kNameY);
-    centreAt(_profile, kColumnX[0], kSubY);
+    centreAt(_name, kColumnX[0], kNameY + 2);
+    centreAt(_profile, kColumnX[0], kSubY + 10);
     show(View::Running);
 }
 
@@ -331,8 +331,8 @@ void DrinksShot::open(const drinks::Drink &drink) {
     lv_label_set_text(_profile, profile.c_str());
     lv_obj_update_layout(_name);
     lv_obj_update_layout(_profile);
-    centreAt(_name, kColumnX[0], kNameY);
-    centreAt(_profile, kColumnX[0], kSubY);
+    centreAt(_name, kColumnX[0], kNameY + 2);
+    centreAt(_profile, kColumnX[0], kSubY + 10);
 
     char buf[32];
     if (target > 0.0f) {
@@ -347,6 +347,7 @@ void DrinksShot::open(const drinks::Drink &drink) {
                   "%.0f \xC2\xB0"
                   "C",
                   _controller->getTargetTemp());
+    lv_obj_set_style_text_font(_sub, &drinks_font_value_28, 0); // the target, as big as the home shows it
     lv_label_set_text(_sub, buf);
     lv_obj_update_layout(_root);
     centreAt(_number, kWidth / 2 - lv_obj_get_width(_unit) / 2 - 3, kNumberY);
@@ -368,6 +369,7 @@ void DrinksShot::updateRunning() {
         std::snprintf(buf, sizeof(buf), "g");
     lv_label_set_text(_unit, buf);
     std::snprintf(buf, sizeof(buf), "%lu s", static_cast<unsigned long>(_elapsedMs / 1000));
+    lv_obj_set_style_text_font(_sub, &drinks_font_text_16, 0);
     lv_label_set_text(_sub, buf);
     lv_obj_update_layout(_root);
     centreAt(_number, kWidth / 2 - lv_obj_get_width(_unit) / 2 - 3, kNumberY);

@@ -18,6 +18,12 @@ constexpr int kButtonY = 104 - kTop;
 
 inline lv_color_t cream() { return lv_color_hex(0xFFF4E6); }
 
+// Text too long for its place rolls through it, slowly enough to read.
+inline void rolling(lv_obj_t *l) {
+    lv_label_set_long_mode(l, LV_LABEL_LONG_SCROLL_CIRCULAR);
+    lv_obj_set_style_anim_speed(l, 22, 0); // px per second
+}
+
 inline lv_color_t mix(lv_color_t a, lv_color_t b, float f) {
     const uint8_t mixB = static_cast<uint8_t>(f * 255.0f + 0.5f);
     return lv_color_mix(b, a, mixB);

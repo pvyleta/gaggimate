@@ -5,7 +5,7 @@
 #include <vector>
 
 #include <ShotLogReader.h>
-#include <display/ui/default/eez/screens.h>
+#include <WideUiFirst.h> // the wide layout's screens and objects, ahead of upstream's same-guarded headers
 
 class Controller;
 class DrinksGraph;

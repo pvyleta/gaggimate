@@ -26,7 +26,8 @@ constexpr int kColumnW = kWidth / 4;
 constexpr int kNameY = 164 - kTop;
 constexpr int kSubY = 186 - kTop;
 constexpr int kStripH = 200 - kTop;
-constexpr int kDotsY = 228 - kTop;
+constexpr int kDotsY = 216 - kTop;
+constexpr int kHintY = 231 - kTop;
 constexpr int kBarX = 118;
 constexpr int kBarW = 300;
 constexpr int kBarY = 208 - kTop;
@@ -91,6 +92,16 @@ void DrinksHome::init() {
     lv_obj_add_event_cb(_strip, onStripScroll, LV_EVENT_SCROLL, this);
     // LVGL's own snap can leave a fast throw past the row's end, so the row settles on a column here.
     lv_obj_add_event_cb(_strip, onStripScroll, LV_EVENT_SCROLL_END, this);
+    // Where the swipes go: down for the sheet (steam, water, flush, standby), up for the menu.
+    const lv_color_t hint = lv_color_hex(0x8A8F99);
+    lv_obj_t *down = label(_drinksView, &lv_font_montserrat_14, hint);
+    lv_label_set_text(down, LV_SYMBOL_DOWN);
+    lv_obj_update_layout(down);
+    centreAt(down, kWidth / 2, 9);
+    lv_obj_t *up = label(_drinksView, &lv_font_montserrat_14, hint);
+    lv_label_set_text(up, LV_SYMBOL_UP);
+    lv_obj_update_layout(up);
+    centreAt(up, kWidth / 2, kHintY);
 
     // Above everything it colours: white becomes the gradient, black stays black.
     _tint = plain(_root);
@@ -128,8 +139,8 @@ void DrinksHome::buildNumberView() {
     lv_obj_set_style_bg_color(_bar, lv_color_white(), 0);
     lv_obj_set_style_bg_opa(_bar, LV_OPA_COVER, 0);
     // Where the bar is heading: the target, at its end; while the group warms, its time left at the start.
-    _numberTarget = label(_numberView, &drinks_font_text_20, lv_color_white());
-    _numberLeft = label(_numberView, &drinks_font_text_20, lv_color_white());
+    _numberTarget = label(_numberView, &drinks_font_value_28, lv_color_white());
+    _numberLeft = label(_numberView, &drinks_font_value_28, lv_color_white());
 }
 
 void DrinksHome::buildSheet() {
@@ -194,6 +205,14 @@ void DrinksHome::loop(ScreensEnum current, ScreensEnum target) {
     }
     if (now - _lastUpdateMs >= kUpdateMs) {
         _lastUpdateMs = now;
+        // The status bar's temperature and pressure, above the drinks and the shot, a size up. Checked on every
+        // update: the EEZ screens are built after init() and built again on a change of theme.
+        for (lv_obj_t *t :
+             {objects.brew_dials__temp_text, objects.brew_dials__temp_text_full, objects.brew_dials__pressure_text,
+              objects.status_dials__temp_text, objects.status_dials__temp_text_full, objects.status_dials__pressure_text}) {
+            if (t != nullptr && lv_obj_get_style_text_font(t, LV_PART_MAIN) != &drinks_font_text_20)
+                lv_obj_set_style_text_font(t, &drinks_font_text_20, 0);
+        }
         _warm.update(now, _controller->getCurrentTemp(), _controller->getTargetTemp());
         if (_visible)
             update(now);
@@ -351,15 +370,13 @@ void DrinksHome::rebuildDrinks() {
         lv_obj_t *name = label(cell, &drinks_font_text_20, _ink);
         lv_label_set_text(name, d.name.c_str());
         lv_obj_set_width(name, kColumnW - 4);
-        lv_label_set_long_mode(name, LV_LABEL_LONG_DOT);
-        lv_obj_set_height(name, lv_font_get_line_height(&drinks_font_text_20)); // one line: the dots need a fixed height
+        rolling(name);
         lv_obj_set_style_text_align(name, LV_TEXT_ALIGN_CENTER, 0);
         lv_obj_set_pos(name, 2, kNameY - 12);
         lv_obj_t *sub = label(cell, &drinks_font_text_16, _ink);
         lv_label_set_text(sub, look.sub.c_str());
         lv_obj_set_width(sub, kColumnW - 6);
-        lv_label_set_long_mode(sub, LV_LABEL_LONG_DOT);
-        lv_obj_set_height(sub, lv_font_get_line_height(&drinks_font_text_16));
+        rolling(sub);
         lv_obj_set_style_text_align(sub, LV_TEXT_ALIGN_CENTER, 0);
         lv_obj_set_style_text_opa(sub, 205, 0);
         lv_obj_set_pos(sub, 3, kSubY - 10);

@@ -20,10 +20,12 @@ ASSETS = os.path.join(ROOT, "assets")
 FONT_BASE = "https://raw.githubusercontent.com/JulietaUla/Montserrat/555facfb2a18c72c3c0380f0d9c0f060453a9058/fonts/ttf/"
 # (name, weight, size, ranges): the warm-up number has digits and the degree sign, the shot's weight digits and the
 # decimal point; the text fonts add the degree sign and
-# the middle dot to ASCII, which LVGL's built-in Montserrat lacks.
+# the middle dot to ASCII, which LVGL's built-in Montserrat lacks; the value font has what a temperature or weight needs.
 FONTS = [
     ("drinks_font_number_190", "Bold", 190, "0x30-0x39,0xB0"),
     ("drinks_font_number_96", "Bold", 96, "0x2E,0x30-0x39"),
+    ("drinks_font_value_28", "SemiBold", 28, "0x20,0x2E,0x30-0x3A,0x43,0x67,0xB0"),
+    ("drinks_font_text_24", "SemiBold", 24, "0x20-0x7E,0xB0,0xB7"),
     ("drinks_font_text_20", "SemiBold", 20, "0x20-0x7E,0xB0,0xB7"),
     ("drinks_font_text_16", "SemiBold", 16, "0x20-0x7E,0xB0,0xB7"),
     ("drinks_font_text_14", "Medium", 14, "0x20-0x7E,0xB0,0xB7"),
