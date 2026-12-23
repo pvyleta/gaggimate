@@ -27,7 +27,7 @@ them as plugins that `Controller::setup()` registers (`src/display/core/Controll
 
 The fork keeps the split and moves only the controller: `controller-stm32-blackpill` builds the same controller sources
 for the Gaggiuino board's STM32F411 BlackPill, and `display-headless-n16r8` extends `display-headless` for the owner's
-module. Both envs are in `fork/platformio.ini`; [overview.md](overview.md) shows the two boards and the link.
+module. `display-wide-191` extends `display` for the wide touch display. The envs are in `fork/platformio.ini`; [overview.md](overview.md) shows the two boards and the link.
 
 ### 1.2 The controller's safety stops
 

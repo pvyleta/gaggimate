@@ -123,6 +123,10 @@ SD card in 1-bit SD_MMC mode on GPIO10 to GPIO13) and adds the fork's features b
 
 The module's own log goes to its USB-C port.
 
+`env:display-wide-191` is the same firmware for the wide touch display that will take the module's place: a screen, its own
+pins, and the same features (both envs take them from `[j1_display]` in `fork/platformio.ini`). Pins and wiring:
+[wide-display.md](../hardware/wide-display.md).
+
 ## 4. The J1 link
 
 J1 is the board's 4-pin connector meant for the Nextion screen: 5 V, USART2 RX (PA3), USART2 TX (PA2) and ground

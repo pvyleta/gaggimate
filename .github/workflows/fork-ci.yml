@@ -204,6 +204,17 @@ jobs:
           name: display-headless-n16r8-factory
           path: display-headless-n16r8-factory.bin
           retention-days: 7
+      # The wide display that takes the module's place on J1 (ADR 47). After the module's steps: this build may wipe
+      # .pio/build.
+      - name: Build the wide display
+        run: bash fork/scripts/ci/build_report.sh display-wide-191
+      - name: Merge the wide display's first-install image
+        run: python fork/scripts/build/merge_module_image.py .pio/build/display-wide-191 -o display-wide-191-factory.bin
+      - uses: actions/upload-artifact@v7
+        with:
+          name: display-wide-191-factory
+          path: display-wide-191-factory.bin
+          retention-days: 7
 
   native:
     needs: changes
