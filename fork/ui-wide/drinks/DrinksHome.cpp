@@ -420,8 +420,12 @@ void DrinksHome::onSheetButton(lv_event_t *e) {
     auto *self = static_cast<DrinksHome *>(lv_event_get_user_data(e));
     const int action = static_cast<int>(reinterpret_cast<intptr_t>(lv_obj_get_user_data(lv_event_get_current_target(e))));
     const lv_event_code_t code = lv_event_get_code(e);
-    if (code == LV_EVENT_PRESSED && lv_indev_get_act() != nullptr)
-        lv_indev_get_point(lv_indev_get_act(), &self->_pressPoint);
+    if (code == LV_EVENT_PRESSED) {
+        if (lv_indev_get_act() != nullptr)
+            lv_indev_get_point(lv_indev_get_act(), &self->_pressPoint);
+        // Read once per touch: a save from the web between press and click must not move the flush to the other.
+        self->_flushHeld = self->_controller->getSettings().getFlushDuration() == 0;
+    }
     if (code == LV_EVENT_CLICKED && self->takeSwipe())
         return;
     if (action != 1 && code != LV_EVENT_CLICKED)
@@ -429,8 +433,7 @@ void DrinksHome::onSheetButton(lv_event_t *e) {
     if (action == 1) {
         // Held: the pump runs while the finger is down, so it starts on press. Timed: on the click, so that a swipe
         // that starts on Flush (to close the sheet) starts nothing.
-        const bool held = self->_controller->getSettings().getFlushDuration() == 0;
-        if (lv_event_get_code(e) != (held ? LV_EVENT_PRESSED : LV_EVENT_CLICKED))
+        if (code != (self->_flushHeld ? LV_EVENT_PRESSED : LV_EVENT_CLICKED))
             return;
     }
     self->showSheet(Sheet::None);
@@ -440,8 +443,8 @@ void DrinksHome::onSheetButton(lv_event_t *e) {
         break;
     case 1:
         self->_controller->onFlush();
-        if (self->_controller->getSettings().getFlushDuration() == 0)
-            self->_ui->onTouchFlushStart(); // the release stops a held flush
+        // As upstream's flush button: always, since the release ends only a held flush, whichever onFlush() started.
+        self->_ui->onTouchFlushStart();
         break;
     case 2:
         self->_controller->setMode(MODE_STEAM);
