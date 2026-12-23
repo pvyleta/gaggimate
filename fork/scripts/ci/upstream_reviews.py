@@ -78,7 +78,7 @@ def strip_markup(text):
         prose = re.sub(r"<!--.*?-->", "", parts[i], flags=re.S)
         prose = re.sub(r"<picture>.*?</picture>", "", prose, flags=re.S)
         parts[i] = TAG_RE.sub("", prose)
-    return re.sub(r"\n[ \t]*\n(?:[ \t]*\n)+", "\n\n", "".join(parts)).strip()
+    return re.sub(r"\n[ \t]*\n(?:[ \t]*\n)+", "\n\n", "".join(parts)).strip("\n").rstrip()
 
 
 def fenced(text):
