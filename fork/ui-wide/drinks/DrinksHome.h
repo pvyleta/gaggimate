@@ -1,6 +1,7 @@
 #ifndef DRINKS_HOME_H
 #define DRINKS_HOME_H
 
+#include <atomic>
 #include <cstdint>
 #include <functional>
 #include <lvgl.h>
@@ -32,6 +33,8 @@ class DrinksHome {
     // For the tests over the simulator's HTTP routes.
     bool visible() const { return _visible; }
     bool numberShown() const { return _visible && _showingNumber; }
+    // A saved profile can change a drink's label or icon without changing the drink; any task may call this.
+    void onProfileSaved() { _profilesChanged = true; }
 
     // A tap on the selected drink, once applied, opens its brew screen here.
     void onOpenDrink(std::function<void(const drinks::Drink &)> open) { _openDrink = std::move(open); }
@@ -64,7 +67,9 @@ class DrinksHome {
     Sheet _sheetShown = Sheet::None;
     std::vector<drinks::Drink> _drinks;
     std::string _selectedId;
-    std::string _shownKey; // what the drinks view was built from, to rebuild only on a change
+    std::atomic<bool> _profilesChanged{false};
+    lv_point_t _pressPoint{0, 0}; // where the touch on a drink began
+    std::string _shownKey;        // what the drinks view was built from, to rebuild only on a change
     lv_color_t _tintTop{};
     lv_color_t _tintBottom{};
 
