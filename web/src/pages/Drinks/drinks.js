@@ -8,7 +8,7 @@ export const MIN_WEIGHT_G = 5;
 export const MAX_WEIGHT_G = 500;
 export const MIN_STEAM_TIMEOUT_MIN = 1;
 export const MAX_STEAM_TIMEOUT_MIN = 30;
-export const DEFAULT_STEAM_TIMEOUT_MIN = 5;
+export const DEFAULT_STEAM_TIMEOUT_MIN = 10;
 export const ESPRESSO_MAX_WEIGHT_G = 50;
 
 export const AFTER_SHOT = ['none', 'steam', 'standby'];

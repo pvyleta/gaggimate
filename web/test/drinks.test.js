@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  DEFAULT_STEAM_TIMEOUT_MIN,
   ICON_NAMES,
   drinkError,
   iconFor,
@@ -93,7 +94,10 @@ test('the save request sends trimmed names and numbers', () => {
 });
 
 test('leaving steam puts back a steam timeout that would block the save', () => {
-  assert.equal(withAfter(drink({ after: 'steam', steamTimeout: 0 }), 'none').steamTimeout, 5);
+  assert.equal(
+    withAfter(drink({ after: 'steam', steamTimeout: 0 }), 'none').steamTimeout,
+    DEFAULT_STEAM_TIMEOUT_MIN,
+  );
   assert.equal(
     drinkError(withAfter(drink({ after: 'steam', steamTimeout: 99 }), 'standby'), profiles),
     '',
