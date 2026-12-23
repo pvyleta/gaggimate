@@ -64,31 +64,15 @@ import { faBluetoothB } from '@fortawesome/free-brands-svg-icons/faBluetoothB';
 import { faRotate } from '@fortawesome/free-solid-svg-icons/faRotate';
 import { isApp } from '../../app/platform.js';
 import {
+  buildSubmitFormData,
+  changedFields,
   CHECKBOX_KEYS,
   parseAutoWakeupSchedules,
+  READ_ONLY_KEYS,
   serializeAutoWakeupSchedules,
   splitPidString,
   withAutotunePid,
-  withEdit,
-  withoutUneditedPid,
 } from './settingsForm.js';
-
-// Device facts GET /api/settings reports for display only; never saved, exported or imported.
-const READ_ONLY_KEYS = [
-  'deviceIp',
-  'setupDone',
-  'apMode',
-  'setupStep',
-  'machineHardwareApplyPending',
-  'machineHardwareReady',
-  'machineHardwareError',
-  'steamControlsAvailable',
-  'machineProfileBoard',
-  'machineProfileCapabilities',
-  'machineHardwareConfiguration',
-  'machineProfileSupportedFields',
-  'pidEdited', // Not a device fact but the form's own mark, see withoutUneditedPid().
-];
 
 // Form-only fields that never come back from GET /api/settings.
 const FORM_ONLY_KEYS = [
@@ -99,9 +83,6 @@ const FORM_ONLY_KEYS = [
   'standbyDisplayEnabled',
   'dashboardLayout',
 ];
-
-// Owned by the Bluetooth pairing flow; only a settings import may write them (GM-288).
-const IMPORT_ONLY_KEYS = ['savedScale', 'savedScaleName'];
 
 const DEFAULT_SCALE_FACTOR_1 = -2500.0;
 const DEFAULT_SCALE_FACTOR_2 = 2500.0;
@@ -158,6 +139,10 @@ function transformFetchedSettings(fetchedSettings) {
   return settingsWithToggle;
 }
 
+function withSchedules(form, schedules) {
+  return { ...form, autowakeupSchedules: serializeAutoWakeupSchedules(schedules) };
+}
+
 function isTruthySetting(value) {
   return value === true || value === 1 || value === '1' || value === 'true' || value === 'on';
 }
@@ -194,49 +179,6 @@ function normalizeImportedSettings(data, knownKeys) {
   return { fields, schedules, ignored, count };
 }
 
-function buildSubmitFormData(formData, autowakeupSchedules, restart, importedKeys) {
-  const formDataToSubmit = new FormData();
-
-  for (const [key, value] of Object.entries(formData)) {
-    if (value === undefined || value === null || READ_ONLY_KEYS.includes(key)) continue;
-    if (IMPORT_ONLY_KEYS.includes(key) && !importedKeys.has(key)) continue;
-
-    if (CHECKBOX_KEYS.includes(key)) {
-      // Always explicit: the firmware leaves absent booleans untouched (GM-214).
-      formDataToSubmit.set(key, value ? '1' : '0');
-    } else {
-      formDataToSubmit.set(key, String(value));
-    }
-  }
-
-  formDataToSubmit.set('steamPumpPercentage', String(formData.steamPumpPercentage ?? 0));
-  formDataToSubmit.set(
-    'altRelayFunction',
-    formData.altRelayFunction !== undefined ? String(formData.altRelayFunction) : '1',
-  );
-  formDataToSubmit.set(
-    'buttonBehavior',
-    `${formData.button0},${formData.button1},${formData.button2}`,
-  );
-
-  if (formData.pid && formData.kf !== undefined) {
-    const combinedPid = `${formData.pid},${formData.kf}`;
-    formDataToSubmit.set('pid', combinedPid);
-  }
-
-  formDataToSubmit.set('autowakeupSchedules', serializeAutoWakeupSchedules(autowakeupSchedules));
-
-  if (!formData.standbyDisplayEnabled) {
-    formDataToSubmit.set('standbyBrightness', '0');
-  }
-
-  if (restart) {
-    formDataToSubmit.append('restart', '1');
-  }
-
-  return formDataToSubmit;
-}
-
 export function Settings() {
   const { t } = useLingui();
   const { params } = useRoute();
@@ -248,6 +190,8 @@ export function Settings() {
   const [submitting, setSubmitting] = useState(false);
   const [smartDoseSaving, setSmartDoseSaving] = useState(false);
   const [formData, setFormData] = useState({});
+  // The form as loaded or last saved, with the schedules serialized; a save sends only what differs from it.
+  const [loadedData, setLoadedData] = useState({});
   const [currentTheme, setCurrentTheme] = useState('light');
   const [showWifiPassword, setShowWifiPassword] = useState(false);
   const [showApPassword, setShowApPassword] = useState(false);
@@ -256,7 +200,7 @@ export function Settings() {
   ]);
 
   const [importNotice, setImportNotice] = useState(null);
-  const [importedKeys, setImportedKeys] = useState(() => new Set());
+  const [appliedKeys, setAppliedKeys] = useState(() => new Set());
 
   const [fetchedSettings, setFetchedSettings] = useState(() => getCachedSettings());
   const [isLoading, setIsLoading] = useState(!fetchedSettings);
@@ -299,8 +243,10 @@ export function Settings() {
       setAutoWakeupSchedules(parsedSchedules);
       setClock24h(!!fetchedSettings.clock24hFormat);
       setFormData(settingsWithToggle);
+      setLoadedData(withSchedules(settingsWithToggle, parsedSchedules));
     } else {
       setFormData({});
+      setLoadedData({});
       setAutoWakeupSchedules([{ time: '07:00', days: [true, true, true, true, true, true, true] }]);
     }
   }, [fetchedSettings]);
@@ -313,6 +259,7 @@ export function Settings() {
     const listener = apiService.on('evt:autotune-result', msg => {
       autotunedRef.current += 1;
       setFormData(prev => withAutotunePid(prev, msg.pid));
+      setLoadedData(prev => withAutotunePid(prev, msg.pid));
     });
     return () => apiService.off('evt:autotune-result', listener);
   }, [apiService]);
@@ -345,17 +292,27 @@ export function Settings() {
       if (key === 'dashboardLayout') {
         setDashboardLayout(value);
       }
-      setFormData(withEdit(formData, { [key]: value }));
+      setFormData({
+        ...formData,
+        [key]: value,
+      });
     };
   };
 
   const setField = useCallback((key, value) => {
-    setFormData(prev => withEdit(prev, { [key]: value }));
+    setFormData(prev => ({ ...prev, [key]: value }));
+  }, []);
+
+  // A machine profile's values are saved even where the form already shows them.
+  const applyFields = useCallback(values => {
+    setFormData(prev => ({ ...prev, ...values }));
+    setAppliedKeys(prev => new Set([...prev, ...Object.keys(values)]));
   }, []);
 
   const onSmartDoseSaved = useCallback((key, value, settings) => {
     updateSettingsCache(settings);
     setFormData(prev => ({ ...prev, [key]: value }));
+    setLoadedData(prev => ({ ...prev, [key]: value }));
   }, []);
 
   const addAutoWakeupSchedule = () => {
@@ -407,16 +364,15 @@ export function Settings() {
       if (smartDoseSaving || submitting) return;
       setSubmitting(true);
       const autotunedBefore = autotunedRef.current;
-      const submitted = withoutUneditedPid(formData);
-      const formDataToSubmit = buildSubmitFormData(
-        submitted,
-        autowakeupSchedules,
-        restart,
-        importedKeys,
+      const fields = changedFields(
+        withSchedules(formData, autowakeupSchedules),
+        loadedData,
+        appliedKeys,
       );
+      const formDataToSubmit = buildSubmitFormData(fields, restart);
 
       try {
-        if (!(await confirmProfileApply(submitted))) return;
+        if (!(await confirmProfileApply(fields))) return;
         let data = await requestSettings({
           method: 'POST',
           body: formDataToSubmit,
@@ -440,8 +396,11 @@ export function Settings() {
 
         updateSettingsCache(data);
         setFormData(updatedData);
+        setLoadedData(
+          withSchedules(updatedData, parseAutoWakeupSchedules(data.autowakeupSchedules)),
+        );
         setImportNotice(null);
-        setImportedKeys(new Set());
+        setAppliedKeys(new Set());
       } catch (error) {
         console.error('Failed to save settings:', error);
         window.alert(error.message);
@@ -451,8 +410,9 @@ export function Settings() {
     },
     [
       formData,
+      loadedData,
       autowakeupSchedules,
-      importedKeys,
+      appliedKeys,
       tab,
       route,
       isLoading,
@@ -485,8 +445,8 @@ export function Settings() {
       );
       if (!count) throw new Error(t`The file contains no known settings.`);
 
-      setFormData(prev => withEdit(prev, fields));
-      setImportedKeys(prev => new Set([...prev, ...Object.keys(fields)]));
+      setFormData(prev => ({ ...prev, ...fields }));
+      setAppliedKeys(prev => new Set([...prev, ...Object.keys(fields)]));
       if (schedules) setAutoWakeupSchedules(schedules);
       if (fields.clock24hFormat !== undefined) setClock24h(fields.clock24hFormat);
       if (fields.dashboardLayout !== undefined) setDashboardLayout(fields.dashboardLayout);
@@ -501,11 +461,14 @@ export function Settings() {
 
   const onDiscardImport = useCallback(() => {
     const current = getCachedSettings() ?? fetchedSettings;
-    setFormData(transformFetchedSettings(current));
-    setAutoWakeupSchedules(parseAutoWakeupSchedules(current?.autowakeupSchedules));
+    const form = transformFetchedSettings(current);
+    const schedules = parseAutoWakeupSchedules(current?.autowakeupSchedules);
+    setFormData(form);
+    setLoadedData(withSchedules(form, schedules));
+    setAutoWakeupSchedules(schedules);
     setClock24h(!!current?.clock24hFormat);
     setImportNotice(null);
-    setImportedKeys(new Set());
+    setAppliedKeys(new Set());
   }, [fetchedSettings]);
 
   const settingsTabs = [
@@ -675,6 +638,7 @@ export function Settings() {
               formData={formData}
               onChange={onChange}
               setField={setField}
+              applyFields={applyFields}
               profiles={profiles}
             />
           ))}
