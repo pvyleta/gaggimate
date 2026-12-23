@@ -28,6 +28,14 @@ updates:
       minor-and-patch:
         update-types: [minor, patch]
 
+  # Playwright, for the browser tests of the web UI.
+  - package-ecosystem: npm
+    directory: /fork/web-tests
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: chore(ci)
+
   # The workflows (from /) and the composite actions, which use other actions too.
   - package-ecosystem: github-actions
     directories:
