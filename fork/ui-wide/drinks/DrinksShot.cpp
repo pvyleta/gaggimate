@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <display/core/Controller.h>
 #include <display/core/ProfileManager.h>
 #include <display/core/constants.h>
@@ -53,6 +54,7 @@ void DrinksShot::init() {
     lv_obj_add_flag(_root, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_clear_flag(_root, LV_OBJ_FLAG_GESTURE_BUBBLE | LV_OBJ_FLAG_EVENT_BUBBLE);
     lv_obj_add_event_cb(_root, onRootClicked, LV_EVENT_CLICKED, this);
+    lv_obj_add_event_cb(_root, onRootClicked, LV_EVENT_GESTURE, this); // a swipe down leaves, as a tap does
 
     _coffee = plain(_root);
     lv_obj_clear_flag(_coffee, LV_OBJ_FLAG_CLICKABLE);
@@ -126,9 +128,15 @@ void DrinksShot::init() {
     lv_obj_add_flag(_start, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_clear_flag(_start, LV_OBJ_FLAG_EVENT_BUBBLE);
     lv_obj_add_event_cb(_start, onStart, LV_EVENT_CLICKED, this);
+    lv_obj_add_event_cb(_start, onStart, LV_EVENT_PRESSED, this);
     lv_obj_t *play = label(_start, &lv_font_montserrat_34, lv_color_black());
     lv_label_set_text(play, LV_SYMBOL_PLAY);
     lv_obj_align(play, LV_ALIGN_CENTER, 3, 0);
+    // Where the swipe goes: down, back to the drinks.
+    _backHint = label(_root, &lv_font_montserrat_14, lv_color_hex(0x8A8F99));
+    lv_label_set_text(_backHint, LV_SYMBOL_DOWN);
+    lv_obj_update_layout(_backHint);
+    centreAt(_backHint, kWidth / 2, 9);
     _startLabel = label(_root, &drinks_font_text_14, kCream);
     lv_label_set_text(_startLabel, "Start");
     lv_obj_update_layout(_startLabel);
@@ -172,6 +180,11 @@ void DrinksShot::show(View view) {
     const bool running = view == View::Running;
     const bool done = view == View::Done;
     const bool ready = view == View::Ready;
+    if (ready || done) {
+        lv_obj_clear_flag(_backHint, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        lv_obj_add_flag(_backHint, LV_OBJ_FLAG_HIDDEN);
+    }
     if (ready) {
         lv_obj_clear_flag(_start, LV_OBJ_FLAG_HIDDEN);
         lv_obj_clear_flag(_startLabel, LV_OBJ_FLAG_HIDDEN);
@@ -489,6 +502,11 @@ void DrinksShot::loop() {
 
 void DrinksShot::onRootClicked(lv_event_t *e) {
     auto *self = static_cast<DrinksShot *>(lv_event_get_user_data(e));
+    if (lv_event_get_code(e) == LV_EVENT_GESTURE) {
+        if (lv_indev_get_gesture_dir(lv_indev_get_act()) != LV_DIR_BOTTOM)
+            return;
+        lv_indev_wait_release(lv_indev_get_act()); // no click on what the swipe started on
+    }
     if (self->_view == View::Done)
         self->goHome();
     else if (self->_view == View::Ready)
@@ -502,6 +520,17 @@ void DrinksShot::onStop(lv_event_t *e) {
 
 void DrinksShot::onStart(lv_event_t *e) {
     auto *self = static_cast<DrinksShot *>(lv_event_get_user_data(e));
+    // A slow swipe sends no gesture and ends in a click on the button it began on: it is a swipe, never a start.
+    lv_indev_t *indev = lv_indev_get_act();
+    lv_point_t at{0, 0};
+    if (indev != nullptr)
+        lv_indev_get_point(indev, &at);
+    if (lv_event_get_code(e) == LV_EVENT_PRESSED) {
+        self->_startPress = at;
+        return;
+    }
+    if (std::abs(at.x - self->_startPress.x) > 30 || std::abs(at.y - self->_startPress.y) > 30)
+        return;
     // Applied again: the profile may have been changed elsewhere while the screen was open.
     if (!self->_controller->selectDrink(self->_drinkId)) {
         self->show(View::Hidden);

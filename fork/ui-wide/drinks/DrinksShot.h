@@ -69,6 +69,8 @@ class DrinksShot {
     lv_obj_t *_stop = nullptr;
     lv_obj_t *_start = nullptr;
     lv_obj_t *_startLabel = nullptr;
+    lv_point_t _startPress{0, 0};  // where the touch on Start began
+    lv_obj_t *_backHint = nullptr; // the arrow for the swipe back to the drinks
     uint32_t _readyAtMs = 0;
     std::string _drinkId; // the drink the brew screen shows
     lv_obj_t *_graphButton = nullptr;
@@ -85,7 +87,7 @@ class DrinksShot {
     void setFill(float f);
     void drawFoam();
 
-    static void onRootClicked(lv_event_t *e);
+    static void onRootClicked(lv_event_t *e); // also a swipe down
     static void onStop(lv_event_t *e);
     static void onStart(lv_event_t *e);
     static void onGraph(lv_event_t *e);
