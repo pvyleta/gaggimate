@@ -77,6 +77,7 @@ class DrinksHome {
     std::string _selectedId;
     std::vector<Cell> _cells;
     std::atomic<bool> _profilesChanged{false};
+    bool _flushHeld = false;      // the flush setting as the touch on Flush began
     lv_point_t _pressPoint{0, 0}; // where the touch on a drink or a sheet button began
     std::string _shownKey;        // what the row was built from, to rebuild only on a change
     lv_color_t _tintTop{};
