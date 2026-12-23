@@ -3,6 +3,10 @@
 #include <cstdio>
 #include <sys/stat.h>
 
+#ifndef GM_SIM_CONTROLLER_VERSION
+#define GM_SIM_CONTROLLER_VERSION "sim-3.0"
+#endif
+
 namespace {
 const char *const SWITCH_FILE = "sim_data/switches"; // "<brew> <steam>", 1 = on
 }
@@ -128,7 +132,8 @@ void GaggiMateClient::loop() {
         if (_connCb)
             _connCb(true);
         if (_systemInfoCb)
-            _systemInfoCb("GaggiMate Sim", "sim-3.0", gm_proto::PROTOCOL_VERSION, true, true, true, true, false, {});
+            _systemInfoCb("GaggiMate Sim", GM_SIM_CONTROLLER_VERSION, gm_proto::PROTOCOL_VERSION, true, true, true, true, false,
+                          {});
         _mock.begin();
         _switchReportDue = true;
         _switchReportAt = millis() + SWITCH_REPORT_DELAY_MS;
