@@ -499,7 +499,11 @@ void DrinksHome::onGesture(lv_dir_t dir) {
         return;
     }
     if (dir == LV_DIR_TOP) {
+#ifdef GM_DRIVER_SLIDES_STRIP
+        _ui->onSwipe(FrameChange::SlideUp); // the menu comes up with the finger
+#else
         _ui->changeScreen(SCREEN_ID_MENU_SCREEN_NEW);
+#endif
     } else if (dir == LV_DIR_BOTTOM) {
         showSheet(Sheet::Status);
     }
@@ -513,7 +517,11 @@ void DrinksHome::onMenuGesture(lv_event_t *e) {
     if (lv_indev_get_gesture_dir(lv_indev_get_act()) != LV_DIR_BOTTOM || self->_controller->isActive())
         return;
     lv_indev_wait_release(lv_indev_get_act());
+#ifdef GM_DRIVER_SLIDES_STRIP
+    self->_ui->onSwipe(FrameChange::SlideDown); // the menu goes down with the finger
+#else
     self->_ui->changeScreen(SCREEN_ID_BREW_SCREEN);
+#endif
 }
 
 void DrinksHome::onRootEvent(lv_event_t *e) {
@@ -557,6 +565,45 @@ bool DrinksHome::takeShot() {
 #endif
 }
 
+bool DrinksHome::slideByDriver() {
+#ifdef GM_DRIVER_SLIDES_STRIP
+    // The driver sends the picture straight to the panel, without LVGL drawing a frame: as the profile picker does.
+    Driver *driver = _ui->getPanelDriver();
+    if (driver == nullptr || !driver->canSlideStrip() || lv_obj_has_flag(_shot, LV_OBJ_FLAG_HIDDEN))
+        return false;
+    lv_area_t at;
+    lv_obj_get_coords(_strip, &at);
+    StripSlide slide;
+    slide.pixels = static_cast<const uint16_t *>(_shotBuf);
+    slide.width = static_cast<int16_t>(_shotDsc.header.w);
+    slide.height = static_cast<int16_t>(_shotDsc.header.h);
+    slide.stride = slide.width;
+    slide.area = {static_cast<int16_t>(at.x1), static_cast<int16_t>(at.y1), static_cast<int16_t>(kWidth),
+                  static_cast<int16_t>(kStripH)};
+    slide.start = static_cast<int16_t>(lv_obj_get_scroll_x(_strip));
+    slide.column = static_cast<int16_t>(kColumnW);
+    slide.last = static_cast<int16_t>(std::max(0, static_cast<int>(_drinks.size()) - 4) * kColumnW);
+    _slidTo = driver->slideStrip(slide); // returns once the finger has lifted and the row has settled
+    // The finger is gone: LVGL's own scroll and throw end, and the row takes the place the panel already shows.
+    lv_indev_t *indev = lv_indev_get_act();
+    if (indev != nullptr) {
+        lv_indev_wait_release(indev);
+        lv_indev_reset(indev, nullptr);
+    }
+    lv_async_call(
+        [](void *p) {
+            auto *self = static_cast<DrinksHome *>(p);
+            lv_obj_scroll_to_x(self->_strip, self->_slidTo, LV_ANIM_OFF);
+            self->showShot(false);
+            self->updateDots();
+        },
+        this);
+    return true;
+#else
+    return false;
+#endif
+}
+
 void DrinksHome::showShot(bool on) {
     if (on == !lv_obj_has_flag(_shot, LV_OBJ_FLAG_HIDDEN))
         return;
@@ -573,6 +620,7 @@ void DrinksHome::onStripScroll(lv_event_t *e) {
     const lv_event_code_t code = lv_event_get_code(e);
     if (code == LV_EVENT_SCROLL_BEGIN) {
         self->showShot(true);
+        self->slideByDriver();
     } else if (code == LV_EVENT_SCROLL_END) {
         self->settleStrip(LV_ANIM_ON);
         const int x = lv_obj_get_scroll_x(self->_strip);

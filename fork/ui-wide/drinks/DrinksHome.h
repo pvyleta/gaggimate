@@ -94,6 +94,7 @@ class DrinksHome {
     lv_img_dsc_t _shotDsc{};
     void *_shotBuf = nullptr;
     uint32_t _shotBytes = 0;
+    lv_coord_t _slidTo = 0; // where the driver's slide settled
     bool _shotStale = true; // _row has changed since the picture was taken
     bool _rowBuilt = false; // the row's objects match _drinks; false: build them again
     lv_color_t _ink{};      // the drinks' colour
@@ -116,6 +117,7 @@ class DrinksHome {
     void applyInk(); // recolours the built row in place
     void updateDots();
     void settleStrip(lv_anim_enable_t anim);
+    bool slideByDriver();   // the panel's driver slides the picture with the finger, where it can
     bool takeShot();        // draws _row into the picture, if it changed; false if it could not
     void showShot(bool on); // the picture in place of the row, or the row again
     void setTint(lv_color_t top, lv_color_t bottom);
