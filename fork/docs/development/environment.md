@@ -226,7 +226,7 @@ firmware images and the web UI bundle are still built on Windows, through WSL in
 | Piece | Version | Where | Installed by |
 |---|---|---|---|
 | WSL2 with Ubuntu and WSLg | Ubuntu 26.04 (read 2026-12-08) | the distribution `Ubuntu` | `wsl --install` in an admin PowerShell, then a user name at the first start (2026-12-08). No `.wslconfig` or `wsl.conf` changes are needed. |
-| apt packages `build-essential libsdl2-dev python3-venv python3-pil rsync` | Ubuntu's (`rsync` 3.4.1 ships with 26.04) | the system | `bash fork/scripts/sim.sh setup` |
+| apt packages `build-essential libsdl2-dev nodejs python3-venv python3-pil rsync` | Ubuntu's (`rsync` 3.4.1 ships with 26.04) | the system | `bash fork/scripts/sim.sh setup`. `nodejs` since 2026-12-23 (#400): a sim test runs the web UI's save logic, and the Windows Node is not on WSL's path |
 | PlatformIO, for the display simulator | unpinned; 6.2.0 is known to work | venv `~/.venvs/pio` | `sim.sh setup` |
 | `websocket-client`, for `sim.sh test` | 1.8.0 | `~/.venvs/pio` | `sim.sh setup`; `sim.sh test` installs it when it is missing |
 | Renode, for the BlackPill simulator | 1.17.1 Linux portable, SHA-256 pinned in `fork/scripts/sim.sh` | `~/.local/opt/renode_1.17.1-portable` | `bash fork/scripts/sim.sh stm32 setup` (2026-12-08) |
@@ -483,7 +483,7 @@ How SonarQube Cloud's findings are handled:
   analysis of `master`.
 - Since 2026-12-12 (#319) the file excludes: `cpp:S8417` (an atomic order other than `seq_cst`) in `fork/stm32/`;
   `pythonsecurity:S8707` and `S8703` (a path or an address from a command-line argument) in the bench, build and CI
-  scripts; `python:S5332` (HTTP and WS) in the bench tools; `shell:S4790` (MD5 for a cache folder's name) in
+  scripts; `python:S5332` (HTTP and WS) in the bench tools and, since 2026-12-23, the sim tests; `shell:S4790` (MD5 for a cache folder's name) in
   `fork/scripts/sim.sh`; and `cpp:S5813` and `cpp:S5816` (`strlen`, `strncpy`) in the STM32 `Preferences.h`.
 
 ### 4.4 The merge gate

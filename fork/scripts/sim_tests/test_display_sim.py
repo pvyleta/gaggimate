@@ -25,9 +25,11 @@ import os
 import re
 import socket
 import struct
+import subprocess
 import sys
 import time
 import unittest
+import urllib.request
 import uuid
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bench"))
@@ -1037,6 +1039,63 @@ class DrinksTests(SimTestCase):
             self.assertEqual([d["id"] for d in self.drinks()["drinks"]], ["t-esp", "t-cap"])  # refused saves change nothing
         finally:
             self.m.request("req:drinks:save", {"drinks": before}, timeout=10)
+
+
+# The settings page's own save code (web/src/pages/Settings/settingsForm.js): what the stale page below sends.
+SETTINGS_FORM_JS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "web", "src", "pages",
+                                "Settings", "settingsForm.js")
+SAVE_BODY_JS = """
+const { buildSubmitFormData, changedFields } = await import(process.argv[1]);
+const { form, loaded } = JSON.parse(await new Response(process.stdin).text());
+console.log(JSON.stringify(Object.fromEntries(buildSubmitFormData(changedFields(form, loaded, new Set()), false))));
+"""
+
+
+@fork_only
+class StaleSettingsSaveTests(SimTestCase):
+    """#400: a settings page saves only what changed on it, so it does not undo what another session changed since."""
+
+    def save_body(self, form, loaded):
+        url = "file://" + os.path.abspath(SETTINGS_FORM_JS)
+        result = subprocess.run(["node", "--input-type=module", "-e", SAVE_BODY_JS, url], check=True,
+                                capture_output=True, text=True, input=json.dumps({"form": form, "loaded": loaded}))
+        return json.loads(result.stdout)
+
+    def test_a_stale_page_keeps_what_another_session_changed(self):
+        stale = self.get_json("/api/settings")  # the page as it loaded, before the other session's change
+        steam, timeout = stale["targetSteamTemp"], stale["standbyTimeout"]
+        other_steam = steam - 1 if steam > 130 else steam + 1
+        new_timeout = timeout + 60
+        try:
+            status, _h, body = self.m.http("POST", "/api/settings", form={"targetSteamTemp": other_steam})
+            self.assertEqual(status, 200, body[:200])
+
+            form = self.save_body(dict(stale, standbyTimeout=new_timeout), stale)
+            self.assertEqual(form, {"standbyTimeout": str(new_timeout)})
+            status, _h, body = self.m.http("POST", "/api/settings", form=form)
+            self.assertEqual(status, 200, body[:200])
+
+            after = self.get_json("/api/settings")
+            self.assertEqual(after["standbyTimeout"], new_timeout)
+            self.assertEqual(after["targetSteamTemp"], other_steam)
+        finally:
+            self.m.http("POST", "/api/settings", form={"targetSteamTemp": steam, "standbyTimeout": timeout})
+
+    def test_a_save_with_nothing_changed_keeps_every_setting(self):
+        # What a browser posts for an empty FormData: the closing boundary only.
+        boundary = "----WebKitFormBoundaryGmEmptySave0"
+        before = self.get_json("/api/settings")
+        request = urllib.request.Request(f"http://{self.m.address()}/api/settings", data=f"--{boundary}--\r\n".encode(),
+                                         method="POST")
+        request.add_header("Content-Type", f"multipart/form-data; boundary={boundary}")
+        with urllib.request.urlopen(request, timeout=10) as response:
+            self.assertEqual(response.status, 200)
+            answer = json.loads(response.read())
+        # The answer is the settings as stored, with the save's own status fields beside them.
+        common = before.keys() & answer.keys()
+        self.assertGreater(len(common), 20, sorted(answer))
+        self.assertEqual({k: answer[k] for k in common}, {k: before[k] for k in common})
+        self.assertEqual(self.get_json("/api/settings"), before)
 
 
 if __name__ == "__main__":
