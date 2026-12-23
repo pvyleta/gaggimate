@@ -3,7 +3,8 @@
 > generic ESP32-S3 module on J1 in place of the screen) as a pure software swap: no wiring changes, one flash of each
 > board, then Wi-Fi updates of both. Its guide is the first installation guide for GaggiMate on Gaggiuino hardware:
 > **[Install guide: MateUino, GaggiMate firmware for Gaggiuino hardware](https://pvyleta.github.io/gaggimate/)** ·
-> [The fork's own files and docs](fork/README.md) · [Releases](https://github.com/pvyleta/gaggimate/releases)
+> [The fork's own files and docs](fork/README.md) · [Releases](https://github.com/pvyleta/gaggimate/releases) ·
+> [Questions](https://github.com/pvyleta/gaggimate/discussions)
 >
 > Everything below is the official GaggiMate README, from [jniebuhr/gaggimate](https://github.com/jniebuhr/gaggimate).
 

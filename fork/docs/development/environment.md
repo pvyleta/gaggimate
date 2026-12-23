@@ -280,6 +280,7 @@ Commits use a repository-local `user.name` and `user.email`, the email being the
 | Merge methods | squash, and merge commits; no rebase | 2026-12-08 | Merge commits are for upstream merges only ([ADR 20](../adr/0020-merge-commits-allowed-for-upstream-merges.md)); every other pull request is squashed. |
 | Auto-merge | allowed | 2026-12-08 | Agents turn it on for every pull request ([git-workflow.md](git-workflow.md)). |
 | Merged branches | deleted | 2026-12-08 | |
+| Discussions | on, GitHub's default categories | 2026-12-23 | Questions go to Q&A; the New issue page links there (`.github/ISSUE_TEMPLATE/config.yml`). |
 | Squash commit | titled after the pull request (or its only commit); the body lists the commits | | |
 | Secret scanning, push protection | on | | |
 | Dependabot security updates | off | | |
@@ -519,7 +520,8 @@ The commands that set up this repository's settings and labels. For a new fork, 
 gh api -X PUT repos/<owner>/<repo>/actions/permissions -F enabled=true
 gh workflow disable build.yml -R <owner>/<repo>          # and build-nightly.yml, pr-flash.yml
 gh api -X PATCH repos/<owner>/<repo> -F allow_squash_merge=true -F allow_merge_commit=true \
-    -F allow_rebase_merge=false -F allow_auto_merge=true -F delete_branch_on_merge=true
+    -F allow_rebase_merge=false -F allow_auto_merge=true -F delete_branch_on_merge=true \
+    -F has_discussions=true
 gh api -X PATCH repos/<owner>/<repo>/code-scanning/default-setup -f state=configured \
     -f 'languages[]=c-cpp' -f 'languages[]=python' -f 'languages[]=javascript-typescript' -f 'languages[]=actions' \
     -f 'languages[]=csharp'
