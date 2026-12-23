@@ -1,6 +1,6 @@
 # 51. CodeRabbit reviews every pull request, and its threads must be resolved
 
-- **Status:** Accepted; supersedes ADR 48
+- **Status:** Accepted; supersedes ADR 48; amended by [ADR 52](0052-the-gate-waits-for-a-running-coderabbit-review.md)
 - **Date:** 2026-12-23
 - **Decided by:** Owner (2026-12-23)
 
@@ -17,7 +17,8 @@ second required review, then chose, given the limit, to have it review every pul
 ## Decision
 
 **CodeRabbit reviews every pull request into `master`, and the gate waits for its threads but not its approval.** The
-workflow `fork-coderabbit.yml` posts `@coderabbitai review` on every push to a non-draft pull request into `master`,
+workflow `fork-coderabbit.yml` posts `@coderabbitai review` on every push to a non-draft pull request into `master` (since 2026-12-23 also into
+the `feature/*` branches, which the ruleset protects too),
 with the owner's fine-grained token `CODERABBIT_TRIGGER_TOKEN`. The ruleset is unchanged: one approval, the Claude
 review's ([ADR 21](0021-a-claude-review-replaces-coderabbit-in.md)), and every conversation resolved, which now covers
 CodeRabbit's inline findings. CodeRabbit never requests changes (`request_changes_workflow: false`): a "changes
