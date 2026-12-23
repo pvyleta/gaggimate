@@ -82,25 +82,22 @@ function Preview({ drinks, profilesById, focusIndex }) {
       style={{ aspectRatio: '536 / 240' }}
       data-testid='drinks-preview'
     >
-      <div className='absolute inset-x-0 top-[23%] grid grid-cols-4'>
+      <div className='absolute inset-x-0 top-[21%] grid grid-cols-4'>
         {shown.map((d, i) => {
           const profile = profilesById.get(d.profile);
           const index = page * PAGE_SIZE + i;
           return (
             <div key={d.id} className='flex min-w-0 flex-col items-center px-1'>
               <div
-                className={`relative flex aspect-square w-[52%] items-center justify-center rounded-full border-2 border-[#f3ead8] ${index === focusIndex ? 'bg-[#f3ead8] text-black' : ''}`}
+                className={`relative flex aspect-square w-[72%] items-center justify-center rounded-full border-2 border-[#f3ead8] ${index === focusIndex ? 'bg-[#f3ead8] text-black' : ''}`}
               >
                 <DrinkIcon name={iconFor(d, profile)} className='h-[62%] w-[62%]' />
                 {d.after === 'steam' && (
                   <SteamPuff className='absolute -top-[4%] -right-[10%] h-[30%] w-[30%] text-[#f3ead8]' />
                 )}
               </div>
-              <div className='mt-[6%] w-full truncate text-center text-[clamp(8px,2.6vw,15px)] font-semibold'>
+              <div className='mt-[6%] line-clamp-2 w-full text-center text-[clamp(8px,2.6vw,15px)] leading-tight font-semibold break-words'>
                 {d.name}
-              </div>
-              <div className='w-full truncate text-center text-[clamp(7px,2.2vw,13px)] opacity-60'>
-                {subtitle(d, profile)}
               </div>
             </div>
           );
