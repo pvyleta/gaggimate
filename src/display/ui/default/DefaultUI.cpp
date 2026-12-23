@@ -407,6 +407,12 @@ void DefaultUI::loop() {
             FrameAnimation animation;
             animation.change = frameChange;
             animation.followFinger = drag == Drag::Starting;
+            if (animation.followFinger && dragStillTop > 0) {
+                dragArea = {0, dragStillTop, static_cast<int16_t>(lv_disp_get_hor_res(nullptr)),
+                            static_cast<int16_t>(lv_disp_get_ver_res(nullptr) - dragStillTop)};
+                animation.areas = &dragArea;
+                animation.areaCount = 1;
+            }
 #ifdef GM_WIDE_UI
             if (profileChanged) {
                 animation.areas = wide_ui::PROFILE_AREAS;
@@ -591,7 +597,7 @@ void DefaultUI::openMenu() {
     changeScreen(SCREEN_ID_MENU_SCREEN_NEW);
 }
 
-void DefaultUI::onSwipe(FrameChange change) {
+void DefaultUI::onSwipe(FrameChange change, int16_t stillTop) {
     const bool follow = panelDriver != nullptr && panelDriver->canFollowFinger() && drag == Drag::None;
     dragFromScreen = currentScreen;
     dragFromBrewState = brewScreenState;
@@ -618,6 +624,7 @@ void DefaultUI::onSwipe(FrameChange change) {
             return;
     }
     dragChange = change;
+    dragStillTop = stillTop;
     drag = Drag::Starting;
 }
 

@@ -42,6 +42,17 @@ struct StripSlide {
     int16_t last = 0;                 // the furthest it may settle, a multiple of column
 };
 
+#define GM_DRIVER_PULLS_SHEET 1 // the same for pullSheet() and for DefaultUI::onSwipe()'s stillTop
+
+// A sheet that the finger pulls down over what shows, or pushes back up. Row r of either picture starts at r * stride.
+struct SheetPull {
+    const uint16_t *sheet = nullptr; // the open sheet as LVGL draws it, as big as area
+    const uint16_t *under = nullptr; // what it covers, as big as area
+    int16_t stride = 0;              // pixels per row of both pictures
+    FrameArea area{};                // where the open sheet sits
+    bool opening = true;             // it starts closed and comes down; false: it starts open and goes up
+};
+
 // Where a drag that brings in a new screen ended: on the new one, or let go too early and back on the old one.
 enum class DragResult : uint8_t { Pending, Settled, Back };
 
@@ -66,6 +77,9 @@ class Driver {
     virtual bool canSlideStrip() const { return false; }
     // Called with the finger down. Blocks until it has lifted and the row has settled, and returns the column at area.x then.
     virtual int16_t slideStrip(const StripSlide &slide) { return slide.start; }
+    virtual bool canPullSheet() const { return false; }
+    // Called with the finger down. Blocks until it has lifted and the sheet has settled, and returns whether it is open then.
+    virtual bool pullSheet(const SheetPull &pull) { return pull.opening; }
 };
 
 #endif // DRIVER_H
