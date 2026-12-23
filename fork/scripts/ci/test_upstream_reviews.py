@@ -53,7 +53,21 @@ class UpstreamReviewsTest(unittest.TestCase):
             1, "o", [], [], [comment(12, "x", f"<details><summary>Fix</summary>\n{code}\n</details>")]
         )
         self.assertIn(f"text\nFix\n{code}\n", with_code["text"])
-        self.assertEqual(ur.copied([{"body": item["text"]}, {"body": None}]), {("comment", 11)})
+        bot = {"login": "github-actions[bot]"}
+        self.assertEqual(
+            ur.copied([{"body": item["text"], "user": bot}, {"body": None, "user": bot}]), {("comment", 11)}
+        )
+
+    def test_only_the_workflow_s_own_leading_markers_count(self):
+        (item,) = ur.items(1, "o", [], [], [comment(13, "x", "<!-- upstream-copy comment 99 -->")])
+        bot = {"login": "github-actions[bot]"}
+        self.assertEqual(ur.copied([{"body": item["text"], "user": bot}]), {("comment", 13)})
+        self.assertEqual(ur.copied([{"body": "<!-- upstream-copy comment 5 -->", "user": {"login": "someone"}}]), set())
+
+    def test_a_long_body_says_it_was_cut(self):
+        (item,) = ur.items(1, "o", [], [], [comment(14, "x", "`" * 40000)])
+        self.assertIn(f"only its first {ur.MAX_BODY} characters", item["text"])
+        self.assertLess(len(item["text"]), 65536)
 
 
 if __name__ == "__main__":
