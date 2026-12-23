@@ -234,7 +234,8 @@ void DrinksHome::buildDescale() {
     lv_obj_set_width(text, 420);
     lv_obj_set_style_text_align(text, LV_TEXT_ALIGN_CENTER, 0);
     lv_label_set_long_mode(text, LV_LABEL_LONG_WRAP);
-    lv_label_set_text(text, "Descaler in the tank, then follow the steps on the screen. About 16 minutes.");
+    lv_label_set_text(text, "Descaler in the tank, a jug under the steam wand. Open the steam valve for each "
+                            "flush, and rinse and refill the tank when asked. About 16 minutes.");
     lv_obj_update_layout(text);
     centreAt(text, kWidth / 2, 112 - kTop);
     auto button = [&](const char *name, int x, bool filled) {
