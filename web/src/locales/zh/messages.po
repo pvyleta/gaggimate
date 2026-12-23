@@ -2418,6 +2418,10 @@ msgctxt "relay function"
 msgid "Grind"
 msgstr "研磨"
 
+#: src/pages/Drinks/index.jsx
+msgid "Grind first: the first press grinds, the next brews"
+msgstr ""
+
 #: src/pages/Settings/PluginCard.jsx
 msgid "Grind once with GbS to see which recipe number your grinder reports."
 msgstr "使用 GbS 研磨一次，即可查看磨豆机报告的配方编号。"

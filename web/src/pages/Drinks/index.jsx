@@ -182,7 +182,7 @@ function DrinkList({ drinks, profilesById, editingId, onEdit, onMove, onAdd, can
   );
 }
 
-function DrinkForm({ drink, profiles, profile, onChange, onDelete, error }) {
+function DrinkForm({ drink, profiles, profile, grindAvailable, onChange, onDelete, error }) {
   const { t } = useLingui();
   const set = field => e => onChange({ ...drink, [field]: e.currentTarget.value });
   const profileEnd = drinkWeight({ weight: 0 }, profile);
@@ -315,6 +315,21 @@ function DrinkForm({ drink, profiles, profile, onChange, onDelete, error }) {
         </label>
       )}
 
+      {grindAvailable && (
+        <label className='label cursor-pointer justify-start gap-3'>
+          <input
+            type='checkbox'
+            className='toggle toggle-primary'
+            checked={!!drink.grind}
+            onChange={e => onChange({ ...drink, grind: e.currentTarget.checked })}
+            data-testid='drink-grind'
+          />
+          <span className='label-text text-sm'>
+            <Trans>Grind first: the first press grinds, the next brews</Trans>
+          </span>
+        </label>
+      )}
+
       {error && <p className='text-error text-sm'>{errors[error]}</p>}
 
       <div>
@@ -333,6 +348,7 @@ export function Drinks() {
   const [drinks, setDrinks] = useState(null);
   const [saved, setSaved] = useState(null);
   const [editingId, setEditingId] = useState(null);
+  const [grindAvailable, setGrindAvailable] = useState(false);
   const [status, setStatus] = useState({ busy: false, message: '', error: false });
 
   const usable = useMemo(() => profiles.filter(p => !p.utility), [profiles]);
@@ -342,6 +358,7 @@ export function Drinks() {
   const apply = useCallback(response => {
     const list = response?.drinks ?? [];
     setDrinks(list);
+    if (response && 'grindAvailable' in response) setGrindAvailable(!!response.grindAvailable);
     setSaved(JSON.stringify(list));
     setEditingId(current => (list.some(d => d.id === current) ? current : (list[0]?.id ?? null)));
   }, []);
@@ -450,6 +467,7 @@ export function Drinks() {
               drink={editing}
               profiles={usable}
               profile={profilesById.get(editing.profile)}
+              grindAvailable={grindAvailable}
               onChange={update}
               onDelete={() => remove(editing.id)}
               error={firstError?.id === editing.id ? firstError.error : ''}

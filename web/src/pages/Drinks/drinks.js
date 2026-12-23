@@ -60,6 +60,7 @@ export function newDrink(list, profileId) {
     weight: 0,
     after: 'none',
     steamTimeout: DEFAULT_STEAM_TIMEOUT_MIN,
+    grind: false,
   };
 }
 

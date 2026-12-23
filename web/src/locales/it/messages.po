@@ -2422,6 +2422,10 @@ msgctxt "relay function"
 msgid "Grind"
 msgstr "Macinatura"
 
+#: src/pages/Drinks/index.jsx
+msgid "Grind first: the first press grinds, the next brews"
+msgstr ""
+
 #: src/pages/Settings/PluginCard.jsx
 msgid "Grind once with GbS to see which recipe number your grinder reports."
 msgstr "Macina una volta con GbS per vedere quale numero di ricetta riporta il macinacaffè."

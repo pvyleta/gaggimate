@@ -2418,6 +2418,10 @@ msgctxt "relay function"
 msgid "Grind"
 msgstr "グラインド"
 
+#: src/pages/Drinks/index.jsx
+msgid "Grind first: the first press grinds, the next brews"
+msgstr ""
+
 #: src/pages/Settings/PluginCard.jsx
 msgid "Grind once with GbS to see which recipe number your grinder reports."
 msgstr "GbS で一度挽いて、グラインダーが報告するレシピ番号を確認してください。"
