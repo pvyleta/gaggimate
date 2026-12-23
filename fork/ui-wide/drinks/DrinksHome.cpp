@@ -2,7 +2,9 @@
 
 #include "DrinksAssets.h"
 
+#include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <display/core/Controller.h>
 #include <display/core/constants.h>
 #include <display/ui/default/DefaultUI.h>
@@ -18,6 +20,7 @@ constexpr int kTop = 26;
 constexpr int kWidth = 536;
 constexpr int kHeight = 240 - kTop;
 constexpr int kPerPage = 4;
+constexpr int kSwipeMinPx = 30; // further than this between press and release, a touch on a drink is a swipe
 constexpr int kButtonD = 84;
 constexpr int kColumnX[kPerPage] = {67, 201, 335, 469};
 // Centre lines, in the home's own coordinates (the screen's minus kTop).
@@ -152,7 +155,8 @@ void DrinksHome::buildSheet() {
         lv_obj_set_style_border_color(b, kCream, 0);
         lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_set_user_data(b, reinterpret_cast<void *>(static_cast<intptr_t>(i)));
-        lv_obj_add_event_cb(b, onSheetButton, LV_EVENT_CLICKED, this);
+        // Flush runs on press, as the stock hold-to-flush does: with a flush time of 0 the pump runs until release.
+        lv_obj_add_event_cb(b, onSheetButton, i == 1 ? LV_EVENT_PRESSED : LV_EVENT_CLICKED, this);
         lv_obj_t *s = label(b, &lv_font_montserrat_24, kCream);
         lv_label_set_text(s, actions[i].symbol);
         lv_obj_center(s);
@@ -169,7 +173,8 @@ void DrinksHome::buildSheet() {
 
 bool DrinksHome::shouldShow(ScreensEnum current, ScreensEnum target) const {
     return current == SCREEN_ID_BREW_SCREEN && target == SCREEN_ID_BREW_SCREEN && _controller->getMode() == MODE_BREW &&
-           !_controller->isActive() && !_controller->isErrorState() && _controller->getDrinkStore() != nullptr;
+           !_controller->isActive() && !_controller->isErrorState() && !_ui->isBrewConfirmVisible() &&
+           _controller->getDrinkStore() != nullptr;
 }
 
 void DrinksHome::loop(ScreensEnum current, ScreensEnum target) {
@@ -267,9 +272,9 @@ void DrinksHome::rebuildDrinks() {
         _page = pages - 1;
     std::string key = std::to_string(_page) + "|" + selectedId;
     for (const auto &d : list)
-        key += "|" + d.id + "," + d.name + "," + drinks::iconName(d.icon) + "," + std::to_string(static_cast<int>(d.weightG)) +
-               "," + d.profileId + "," + drinks::afterName(d.after);
-    if (key == _shownKey)
+        key += "|" + d.id + "," + d.name + "," + drinks::iconName(d.icon) + "," + std::to_string(std::lround(d.weightG)) + "," +
+               d.profileId + "," + drinks::afterName(d.after);
+    if (key == _shownKey && !_profilesChanged.exchange(false))
         return;
     _shownKey = key;
     _drinks = list;
@@ -286,6 +291,12 @@ void DrinksHome::rebuildDrinks() {
         const float profileWeight = hasProfile && profile.isVolumetric() ? profile.getTotalVolume() : 0.0f;
         const bool selected = d.id == _selectedId;
         const int x = kColumnX[slot];
+        auto badgeAt = [&](int bx, int by) { // a badge overlaps the button's edge, so a tap on it is a tap on the drink
+            lv_obj_t *badge = circle(_drinksView, 26, bx, by);
+            lv_obj_set_user_data(badge, reinterpret_cast<void *>(static_cast<intptr_t>(i)));
+            lv_obj_add_event_cb(badge, onDrinkEvent, LV_EVENT_ALL, this);
+            return badge;
+        };
 
         lv_obj_t *b = circle(_drinksView, kButtonD, x, kButtonY);
         lv_obj_set_style_border_width(b, 3, 0);
@@ -294,7 +305,7 @@ void DrinksHome::rebuildDrinks() {
         lv_obj_set_style_bg_opa(b, selected ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
         lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_set_user_data(b, reinterpret_cast<void *>(static_cast<intptr_t>(i)));
-        lv_obj_add_event_cb(b, onDrinkEvent, LV_EVENT_CLICKED, this);
+        lv_obj_add_event_cb(b, onDrinkEvent, LV_EVENT_ALL, this);
         lv_obj_t *img = lv_img_create(b);
         lv_img_set_src(img, drinkIconImage(drinks::iconFor(d, profileWeight)));
         lv_obj_set_style_img_recolor(img, selected ? lv_color_black() : lv_color_white(), 0);
@@ -303,7 +314,7 @@ void DrinksHome::rebuildDrinks() {
         lv_obj_center(img);
 
         if (d.after == drinks::AfterShot::Steam) { // steam afterwards: a puff at the top right
-            lv_obj_t *badge = circle(_drinksView, 26, x + 33, kButtonY - 31);
+            lv_obj_t *badge = badgeAt(x + 33, kButtonY - 31);
             lv_obj_set_style_bg_color(badge, lv_color_white(), 0);
             lv_obj_set_style_bg_opa(badge, LV_OPA_COVER, 0);
             lv_obj_set_style_border_width(badge, 2, 0);
@@ -315,7 +326,7 @@ void DrinksHome::rebuildDrinks() {
             lv_obj_center(puff);
         }
         if (selected) { // a second tap starts it
-            lv_obj_t *badge = circle(_drinksView, 26, x + 33, kButtonY + 31);
+            lv_obj_t *badge = badgeAt(x + 33, kButtonY + 31);
             lv_obj_set_style_bg_color(badge, lv_color_black(), 0);
             lv_obj_set_style_bg_opa(badge, LV_OPA_COVER, 0);
             lv_obj_set_style_border_width(badge, 2, 0);
@@ -405,6 +416,7 @@ void DrinksHome::onRootEvent(lv_event_t *e) {
     auto *self = static_cast<DrinksHome *>(lv_event_get_user_data(e));
     const lv_event_code_t code = lv_event_get_code(e);
     if (code == LV_EVENT_GESTURE) {
+        lv_indev_wait_release(lv_indev_get_act()); // no click on the drink the swipe started on
         self->onGesture(lv_indev_get_gesture_dir(lv_indev_get_act()));
     } else if (code == LV_EVENT_CLICKED && self->_showingNumber) {
         self->touch(); // a tap on the number shows the drinks
@@ -414,6 +426,25 @@ void DrinksHome::onRootEvent(lv_event_t *e) {
 
 void DrinksHome::onDrinkEvent(lv_event_t *e) {
     auto *self = static_cast<DrinksHome *>(lv_event_get_user_data(e));
+    const lv_event_code_t code = lv_event_get_code(e);
+    lv_indev_t *indev = lv_indev_get_act();
+    if (code == LV_EVENT_PRESSED && indev != nullptr) {
+        lv_indev_get_point(indev, &self->_pressPoint);
+        return;
+    }
+    if (code != LV_EVENT_CLICKED)
+        return;
+    // A swipe that starts on a drink can end in a click on it: it is the swipe, never a start.
+    lv_point_t at = self->_pressPoint;
+    if (indev != nullptr)
+        lv_indev_get_point(indev, &at);
+    const int dx = at.x - self->_pressPoint.x;
+    const int dy = at.y - self->_pressPoint.y;
+    if (std::abs(dx) > kSwipeMinPx || std::abs(dy) > kSwipeMinPx) {
+        self->onGesture(std::abs(dx) > std::abs(dy) ? (dx < 0 ? LV_DIR_LEFT : LV_DIR_RIGHT)
+                                                    : (dy < 0 ? LV_DIR_TOP : LV_DIR_BOTTOM));
+        return;
+    }
     auto *target = lv_event_get_current_target(e);
     self->onDrinkTapped(static_cast<size_t>(reinterpret_cast<intptr_t>(lv_obj_get_user_data(target))));
 }
@@ -428,6 +459,7 @@ void DrinksHome::onSheetButton(lv_event_t *e) {
         break;
     case 1:
         self->_controller->onFlush();
+        self->_ui->onTouchFlushStart(); // the release stops a held flush
         break;
     case 2:
         self->_controller->setMode(MODE_STEAM);
