@@ -18,6 +18,7 @@ import {
   profileToForm,
   profileValuesToForm,
   currentProfileValues,
+  isProfileFieldLocked,
   changedProfileValues,
   profileSupported,
   PROFILE_FIELDS,
@@ -142,7 +143,8 @@ export function MachineProfileControl({
     selected ? changedProfileValues(selected, currentValues).map(([key]) => key) : [],
   );
   const modified = selected && problems.length === 0 && !updated && changedKeys.size > 0;
-  // The machine's saved values of the settings that a newly picked, not yet saved profile prefills differently.
+  // What a newly picked, not yet saved profile replaced: the machine's saved values, without the fields that were edited
+  // since and those the profile locks.
   const savedValues = savedSettings
     ? currentProfileValues(
         savedSettings,
@@ -153,14 +155,14 @@ export function MachineProfileControl({
   const replacedValues =
     selection?.settings && problems.length === 0
       ? Object.fromEntries(
-          changedProfileValues(
-            {
-              settings: Object.fromEntries(
-                Object.entries(savedValues).filter(([key]) => key in selection.settings),
-              ),
-            },
-            currentValues,
-          ),
+          changedProfileValues(selection, savedValues)
+            .map(([key]) => [key, savedValues[key]])
+            .filter(
+              ([key, value]) =>
+                value !== undefined &&
+                !changedKeys.has(key) &&
+                !isProfileFieldLocked(formData, key),
+            ),
         )
       : {};
   const resetValue = key => setFields(profileValuesToForm({ [key]: selected.settings[key] }));

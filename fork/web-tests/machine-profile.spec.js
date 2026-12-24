@@ -88,3 +88,44 @@ test('an updated profile is reloaded without losing autotuned gains', async ({ p
   expect(JSON.parse(saved.machineProfileSelection).id).toBe(id);
   expect(saved.pid).toBe(AUTOTUNED);
 });
+
+test('values typed after picking a profile survive keeping the others', async ({
+  page,
+  machine,
+}) => {
+  await openMachineTab(page, machine, {
+    machineProfileSelection: '',
+    pid: AUTOTUNED,
+    temperatureOffset: 6,
+  });
+  await picker(page).selectOption(id);
+  await page.getByText('Heating Parameters').click();
+  await page.getByLabel('Temperature Offset (°C)').fill('7');
+  await keepValues(page).click();
+
+  expect(await save(page, machine)).toMatchObject({ pid: AUTOTUNED, temperatureOffset: '7' });
+});
+
+test('keeping values leaves the dual boiler hardware to the profile', async ({ page, machine }) => {
+  const max = JSON.parse(
+    readFileSync(
+      new URL('../../web/src/data/machineProfiles/profitec-move-220v.json', import.meta.url),
+    ),
+  );
+  const ownBeta = max.settings.ntcBrewBeta + 100;
+  await openMachineTab(page, machine, {
+    ...max.settings,
+    machineProfileSelection: '',
+    machineProfileCapabilities: { pressure: true, dualBoiler: true },
+    machineHardwareConfiguration: true,
+    temperatureOffset: 3,
+    ntcBrewBeta: ownBeta,
+  });
+  await picker(page).selectOption(max.id);
+  await keepValues(page).click();
+
+  expect(await save(page, machine)).toMatchObject({
+    temperatureOffset: '3',
+    ntcBrewBeta: String(max.settings.ntcBrewBeta),
+  });
+});

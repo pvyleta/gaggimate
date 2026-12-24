@@ -42,7 +42,8 @@ export function isProfileFieldLocked(formData, key) {
       !!(formData.machineProfileCapabilities?.dualBoiler ?? profile.requires?.dualBoiler)
     );
   }
-  return true;
+  // Only the dual boiler hardware needs Custom.
+  return !!fields[key]?.hardware || ['heaterCoordinationEnabled', 'heaterHandoverMs'].includes(key);
 }
 
 export function profileSupported(key, capabilities = {}, hardware = false) {
