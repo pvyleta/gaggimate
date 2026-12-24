@@ -12,17 +12,24 @@ DrinkStore::DrinkStore(fs::FS *fs, const char *path, ProfileManager *profiles) :
 
 void DrinkStore::setup() {
     if (!_fs->exists(_path)) {
-        seed();
+        seed(true);
         return;
     }
-    if (load())
+    bool unusable = false;
+    if (load(unusable))
         return;
+    if (unusable) {
+        // Readable, but no drink in it passes here (a newer build's, or all their profiles gone): the file stays for a
+        // rollback, and seeded drinks stand in until the next save.
+        seed(false);
+        return;
+    }
     // Kept for a look by hand, and out of the way: the seeded drinks are written in its place.
     const String bad = _path + ".bad";
     _fs->remove(bad);
     if (_fs->rename(_path, bad))
         ESP_LOGW(TAG, "Kept the damaged %s as %s", _path.c_str(), bad.c_str());
-    seed();
+    seed(true);
 }
 
 std::vector<drinks::Drink> DrinkStore::list() const {
@@ -111,7 +118,7 @@ void DrinkStore::toJson(JsonObject out) const {
     out["rev"] = drinks::revision(_list);
 }
 
-bool DrinkStore::load() {
+bool DrinkStore::load(bool &unusable) {
     File file = _fs->open(_path, "r");
     if (!file)
         return false;
@@ -132,8 +139,10 @@ bool DrinkStore::load() {
     // The file stays as it is until the next save: a rollback to this build keeps the drinks it cannot read.
     auto exists = [this](const std::string &id) { return _profiles->profileExists(String(id.c_str())); };
     const std::vector<drinks::Drink> kept = drinks::keepValid(list, exists);
-    if (kept.empty() && !list.empty())
-        return false; // nothing usable: treated as damaged
+    if (kept.empty() && !list.empty()) {
+        unusable = true;
+        return false;
+    }
     if (kept.size() != list.size())
         ESP_LOGW(TAG, "Left out %u of the drinks in %s", static_cast<unsigned>(list.size() - kept.size()), _path.c_str());
     std::lock_guard<std::mutex> guard(_lock);
@@ -158,7 +167,7 @@ bool DrinkStore::write(const std::vector<drinks::Drink> &list, const std::string
     return ok && (_fs->rename(tmp, _path) || (_fs->remove(_path) && _fs->rename(tmp, _path)));
 }
 
-void DrinkStore::seed() {
+void DrinkStore::seed(bool persist) {
     std::vector<drinks::Drink> list;
     std::vector<String> ids = _profiles->getFavoritedProfiles(true);
     if (ids.empty())
@@ -176,7 +185,7 @@ void DrinkStore::seed() {
     std::lock_guard<std::mutex> guard(_lock);
     _list = list;
     _selectedId = list.empty() ? std::string() : list.front().id;
-    if (!write(_list, _selectedId))
+    if (persist && !write(_list, _selectedId))
         ESP_LOGW(TAG, "Could not write %s", _path.c_str());
     ESP_LOGI(TAG, "Seeded %u drinks", static_cast<unsigned>(list.size()));
 }

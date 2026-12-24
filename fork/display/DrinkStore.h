@@ -12,8 +12,8 @@ class ProfileManager;
 
 // Keeps the drinks (Drinks.h) in one JSON file next to the profiles: the list in home-screen order and the id of the
 // selected drink. Seeds a list from the favourited profiles when there is no file, or when it cannot be read (then
-// kept beside it as .bad). The WebSocket handler and the display
-// call it from different tasks, so every access holds a lock and hands out copies.
+// kept beside it as .bad); in memory only when none of its drinks passes, which leaves the file for a rollback. The WebSocket
+// handler and the display call it from different tasks, so every access holds a lock and hands out copies.
 class DrinkStore {
   public:
     DrinkStore(fs::FS *fs, const char *path, ProfileManager *profiles);
@@ -43,9 +43,9 @@ class DrinkStore {
     std::vector<drinks::Drink> _list;
     std::string _selectedId;
 
-    bool load();
+    bool load(bool &unusable); // unusable: readable, but none of its drinks passes
     bool write(const std::vector<drinks::Drink> &list, const std::string &selectedId) const; // with _lock held
-    void seed();
+    void seed(bool persist);
 };
 
 #endif // DRINK_STORE_H
