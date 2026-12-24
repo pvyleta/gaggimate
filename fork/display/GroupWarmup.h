@@ -48,6 +48,7 @@ constexpr float LANDED_MARGIN_C = 0.5f;     // the coast ends this close above t
 constexpr float SETTLE_BAND_C = 2.0f;       // the boiler counts as at the target within this
 constexpr uint32_t BUCKET_MS = 2 * 60000UL; // duty averaging period
 constexpr float WARM_EXCESS = 0.003f;       // duty above steady left when warm: about 4 W, 2 to 3 C in the group
+constexpr int MIN_CUT_SHORT_BUCKETS = 2;    // full buckets at the target before a start cut short can teach
 constexpr float FLAT_DUTY = 0.002f;         // buckets closer than this: no decay left to fit
 constexpr float MAX_DECAY_RATIO = 0.9f;     // slower decays are not extrapolated
 // Longest boost, whatever C says: with the coast after it, shots wait at most about 10 minutes.
@@ -224,6 +225,8 @@ class Warmup {
 
         if (phase == Phase::Boost || phase == Phase::Coast || phase == Phase::Settle) {
             if (!idle || !(boiler > 0.0f) || std::fabs(target - startTarget) > 0.01f) {
+                if (phase == Phase::Settle && boiler > 0.0f)
+                    learnFromCutShort();
                 phase = Phase::Done; // a shot, a mode change, a new target or a bad reading: plain heating from here
                 return target;
             }
@@ -369,6 +372,23 @@ class Warmup {
         // Clamped, not dropped: a start far short of its need says the need is larger, and dropping it would keep the
         // machine on its first guess for good.
         lastC = std::fmin(maxC(), std::fmax(minC(), sample));
+        samples.add(lastC);
+        learnedNew = true;
+    }
+
+    // A start cut short by a shot before the group was warm still says the need was at least this much: the excess
+    // decays, so the last full bucket's mean lies above the steady duty, and the heat above it since the boiler got
+    // back to the target is less than the group took. That only ever raises the learned need, and never past what the
+    // full sample would have given; a need that was too high waits for a quiet morning to come down.
+    void learnFromCutShort() {
+        // Only while the duty still falls: rising, the boost gave too much, and the last bucket is no bound on steady.
+        if (!learnable || buckets < MIN_CUT_SHORT_BUCKETS || m[1] - m[2] <= FLAT_DUTY * 0.5f || startTarget - t0 <= 1.0f)
+            return;
+        const float atLeast = std::fmax(0.0f, landedHeat - m[2] * landedTime);
+        const float bound = std::fmin(maxC(), (delivered + LEARN_GAIN * atLeast) / (startTarget - t0));
+        if (bound <= usedC)
+            return;
+        lastC = bound;
         samples.add(lastC);
         learnedNew = true;
     }

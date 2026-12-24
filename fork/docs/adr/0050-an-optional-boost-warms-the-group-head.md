@@ -40,6 +40,11 @@ extra heat must leave the boiler again before the shot.
    kept (`gw_c`); `C` is their mean, without the highest and lowest once there are 5. A sample outside the boiler alone
    (`1 / rate`, from the autotune's rise) to 6 times that counts as the bound: the first cold start on the machine
    (2026-12-24) gave 4 times with the old gain, which a drop threw away.
+   A morning cut short by a shot or a mode change, after at least two full buckets at the target with the duty still
+   falling, gives a lower bound instead: the last bucket's mean lies above the steady duty, so the heat above it since
+   the boiler got back is less than the group took. It is kept only when above the `C` in use, so short mornings
+   raise `C` (in the fitted model with a shot 10 minutes in: from 1.08 to 1.50 s/K in five mornings, against 1.81
+   from quiet ones) and never past what a quiet morning would teach; only a quiet morning can lower it.
 5. **Shots wait:** from the start of the boost until the boiler has coasted back to the target, the module refuses a
    shot or a flush, and the web dashboard says why. Boosted water would leave the group as boiling water and steam.
    Steam and hot water from the wand stay allowed (the owner, 2026-12-24: the wand is expected to be hot). A boost cut

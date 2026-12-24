@@ -54,14 +54,15 @@ struct Run {
 };
 
 // One morning from cold: standby (target 0), then Brew.
-Run morning(Warmup &w, Plant &p, bool enabled = true, uint32_t limitS = 3600) {
+Run morning(Warmup &w, Plant &p, bool enabled = true, uint32_t limitS = 3600, uint32_t shotAtS = 0) {
     Run r;
     uint32_t now = 0;
     w.update(now, p.tb, 0.0f, 0.0f, false, enabled);
     for (uint32_t s = 1; s <= limitS; s++) {
         now = s * 1000;
         const float u = p.duty(w.isBoosting() ? w.boostSetpoint() : TARGET);
-        const float sp = w.update(now, p.tb, u, TARGET, true, enabled);
+        const bool idle = shotAtS == 0 || s < shotAtS || s >= shotAtS + 30;
+        const float sp = w.update(now, p.tb, u, TARGET, idle, enabled);
         if (w.isBoosting()) {
             r.boosted = true;
             r.boost = w.boostSetpoint();
@@ -240,6 +241,41 @@ void test_a_classic_profile_sets_the_first_guess_and_learning_wins() {
     const Run r = morning(w, p);
     TEST_ASSERT_TRUE(r.groupWarmAtS < 0.9f * base.groupWarmAtS);
     TEST_ASSERT_TRUE(r.maxGroup < p.groupSteady() + 1.0f);
+}
+
+// Mornings cut short by a shot 10 minutes in still teach, but only upwards and never past the quiet mornings' value.
+void test_a_morning_cut_short_by_a_shot_raises_the_need_only() {
+    float quiet = 0.0f;
+    {
+        Warmup w;
+        w.configure("", RATE);
+        for (int d = 0; d < 4; d++) {
+            Plant p;
+            morning(w, p);
+            w.configure(w.learned(), RATE);
+        }
+        quiet = w.heatNeed();
+    }
+    Warmup w;
+    w.configure("", RATE);
+    float before = w.heatNeed();
+    for (int d = 0; d < 5; d++) {
+        Plant p;
+        morning(w, p, true, 3600, 600);
+        w.configure(w.learned(), RATE);
+        TEST_ASSERT_TRUE(w.heatNeed() >= before - 1e-4f);
+        TEST_ASSERT_TRUE(w.heatNeed() <= quiet + 1e-3f);
+        before = w.heatNeed();
+    }
+    TEST_ASSERT_TRUE(w.heatNeed() > DEFAULT_C_FACTOR / RATE + 0.2f);
+
+    // Too high already: a short morning leaves it alone.
+    Warmup high;
+    high.configure("2.500", RATE);
+    Plant p;
+    morning(high, p, true, 3600, 600);
+    TEST_ASSERT_FALSE(high.takeLearned());
+    TEST_ASSERT_EQUAL_STRING("2.500", high.learned().c_str());
 }
 
 void test_warm_start_does_not_boost() {
@@ -470,6 +506,7 @@ int main() {
     RUN_TEST(test_the_boost_scales_with_how_far_the_start_is_below_the_target);
     RUN_TEST(test_a_later_offset_sets_the_boost_and_keeps_the_learned_samples);
     RUN_TEST(test_a_classic_profile_sets_the_first_guess_and_learning_wins);
+    RUN_TEST(test_a_morning_cut_short_by_a_shot_raises_the_need_only);
     RUN_TEST(test_warm_start_does_not_boost);
     RUN_TEST(test_a_shot_during_the_boost_hands_back_at_once);
     RUN_TEST(test_new_target_or_bad_reading_or_switch_off_hands_back);
