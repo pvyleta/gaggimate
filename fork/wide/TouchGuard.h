@@ -34,7 +34,7 @@ class FollowLimit {
 // Decides whether a touch the UI does not know about yet may reach it.
 class TouchGuard {
   public:
-    static constexpr int STALE_PX = 4;       // a new touch this near the end of the last one may be the chip's old point
+    static constexpr int STALE_PX = 12;      // a new touch this near the end of the last one may be the chip's old point
     static constexpr uint32_t STALE_MS = 25; // for this long
     static constexpr int ELSEWHERE_PX = 60;  // the chip reports one touch, so this far from a stuck one is a finger
     static constexpr int RESTS_PX = 8;       // if it stays there

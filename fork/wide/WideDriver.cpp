@@ -570,15 +570,23 @@ uint8_t WideDriver::getPoint(int16_t *x, int16_t *y, uint8_t) {
         return 1;
     }
 #ifdef GM_WIDE_TOUCH_LOG
-    const bool held = guard.holding();
-    const uint8_t read = touched;
+    const int16_t firstX = touched ? *x : 0;
+    const int16_t firstY = touched ? *y : 0;
+    const uint32_t firstAt = millis();
 #endif
-    if (!touching && !guard.passes(touched, *x, *y, touchX, touchY, millis()))
-        touched = 0;
+    // The reads that make it a touch follow at once: LVGL's next one can be 90 ms away while it draws, and a tap over by then.
+    while (!touching && !guard.passes(touched, *x, *y, touchX, touchY, millis())) {
+        if (!guard.holding()) {
+            touched = 0;
+            break;
+        }
+        delay(TOUCH_READ_MS);
+        touched = readTouch(x, y);
+    }
 #ifdef GM_WIDE_TOUCH_LOG
-    if (held && !guard.holding())
-        ESP_LOGI(TAG, "touch held at (%d,%d), then %s (%d,%d)", touchX, touchY, read ? "at" : "gone", read ? *x : 0,
-                 read ? *y : 0);
+    if (!touching && millis() - firstAt >= TOUCH_READ_MS)
+        ESP_LOGI(TAG, "touch held %u ms at (%d,%d), then %s (%d,%d)", (unsigned)(millis() - firstAt), firstX, firstY,
+                 touched ? "at" : "gone", touched ? *x : 0, touched ? *y : 0);
 #endif
     if (touched && !touching) {
         touchStartX = *x;
