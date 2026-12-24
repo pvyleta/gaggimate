@@ -75,6 +75,7 @@ import {
   splitPidString,
   withAutotunePid,
   withEditedKey,
+  withLaterEdits,
   withoutGainKeys,
   withSchedules,
 } from './settingsForm.js';
@@ -196,6 +197,8 @@ export function Settings() {
 
   const [importNotice, setImportNotice] = useState(null);
   const [appliedKeys, setAppliedKeys] = useState(() => new Set());
+  const appliedKeysRef = useRef(appliedKeys); // For a save, which outlives the render it started in.
+  appliedKeysRef.current = appliedKeys;
 
   const [fetchedSettings, setFetchedSettings] = useState(() => getCachedSettings());
   const [isLoading, setIsLoading] = useState(!fetchedSettings);
@@ -369,6 +372,9 @@ export function Settings() {
         appliedKeys,
       );
       const formDataToSubmit = buildSubmitFormData(fields, restart);
+      // From here on the set collects only keys applied while the save is out.
+      setAppliedKeys(new Set());
+      let isSaved = false;
 
       try {
         if (!(await confirmProfileApply(formData, undefined, new Set(Object.keys(fields))))) return;
@@ -382,20 +388,27 @@ export function Settings() {
         // says which gains the module holds now. If it fails, the response is not applied: the page keeps the result.
         if (autotunedRef.current !== autotunedBefore) data = await requestSettings();
 
-        const saved = savedFormState(data, formData.standbyDisplayEnabled);
+        const saved = savedFormState(data);
         updateSettingsCache(data);
-        setFormData(saved.form);
-        // Schedules edited while the save was out stay; they differ from the saved ones, so the next save sends them.
+        // Edits made while the save was out stay; they differ from the saved values, so the next save sends them.
+        setFormData(current =>
+          withLaterEdits(saved.form, formData, current, appliedKeysRef.current),
+        );
         setAutoWakeupSchedules(current =>
           current === submittedSchedules ? saved.schedules : current,
         );
         setLoadedData(saved.loaded);
-        setImportNotice(null);
-        setAppliedKeys(new Set());
+        setImportNotice(current => (current === importNotice ? null : current));
+        isSaved = true;
       } catch (error) {
         console.error('Failed to save settings:', error);
         window.alert(error.message);
       } finally {
+        if (!isSaved) {
+          const unsavedKeys =
+            autotunedRef.current === autotunedBefore ? appliedKeys : withoutGainKeys(appliedKeys);
+          setAppliedKeys(later => new Set([...unsavedKeys, ...later]));
+        }
         setSubmitting(false);
       }
     },
@@ -404,6 +417,7 @@ export function Settings() {
       loadedData,
       autowakeupSchedules,
       appliedKeys,
+      importNotice,
       tab,
       route,
       isLoading,
@@ -587,6 +601,7 @@ export function Settings() {
             <button
               type='button'
               className='btn btn-sm btn-ghost'
+              disabled={submitting && !importNotice.error}
               onClick={importNotice.error ? () => setImportNotice(null) : onDiscardImport}
             >
               {importNotice.error ? t`Dismiss` : t`Discard`}
