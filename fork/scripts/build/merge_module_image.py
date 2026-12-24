@@ -10,7 +10,8 @@ the fork's releases carry for the update over Wi-Fi is not enough for a first in
     ota_0    firmware.bin     the app, the same file as the release's display-headless-n16r8-firmware.bin
 
 The offsets of otadata and the first app slot are read from the partition table, not assumed. Gaps are 0xFF, as erased
-flash reads, and the file ends with the app: the rest of the flash (LittleFS and the second app slot) is left as it was,
+flash reads. The gap between the partition table and otadata holds the NVS partition, so writing this file erases the
+module's settings. The file ends with the app: the rest of the flash (LittleFS and the second app slot) is left as it was,
 and the firmware formats LittleFS when it cannot mount it. The browser flasher on the install guide's site writes this
 file (fork/site/, releasing.md section 8.1).
 
