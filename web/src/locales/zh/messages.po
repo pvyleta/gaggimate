@@ -6037,6 +6037,10 @@ msgstr "磨豆机通过此地址访问 GaggiMate，因此两者需处于同一�
 msgid "The heater runs at full power for up to 10 seconds. The test passes as soon as the boiler temperature has risen by a few degrees, which can take up to 30 more seconds on a larger boiler."
 msgstr "加热器将以全功率运行最多 10 秒。锅炉温度上升几度后即通过测试，较大的锅炉可能还需要最多 30 秒。"
 
+#: src/app/AppSettings.jsx
+msgid "The latest update needs a newer version of the app. Install that first."
+msgstr "最新的更新需要更新版本的应用。请先安装新版应用。"
+
 #: src/components/PumpFlowCalibration/manual/runShot.js
 msgid "The machine did not start the run."
 msgstr "咖啡机未启动本次测试。"
