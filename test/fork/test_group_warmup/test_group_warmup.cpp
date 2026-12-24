@@ -47,8 +47,10 @@ struct Plant {
 struct Run {
     float maxBoiler = 0.0f;
     float maxGroup = 0.0f;
-    float groupWarmAtS = -1.0f; // group within 1.5 C of its steady temperature, with the boiler at target
-    float warmSeenAtS = -1.0f;  // when the warm-up said warm
+    float groupWarmAtS = -1.0f;     // group within 1.5 C of its steady temperature, with the boiler at target
+    float warmSeenAtS = -1.0f;      // when the warm-up said warm
+    float groupWarmSaidAtS = -1.0f; // when groupState() first said warm
+    float groupAtSaid = 0.0f;       // the plant's group then
     bool boosted = false;
     float boost = 0.0f; // the boost's setpoint
 };
@@ -76,6 +78,10 @@ Run morning(Warmup &w, Plant &p, bool enabled = true, uint32_t limitS = 3600, ui
             r.groupWarmAtS = static_cast<float>(s);
         if (r.warmSeenAtS < 0 && w.isWarm())
             r.warmSeenAtS = static_cast<float>(s);
+        if (r.groupWarmSaidAtS < 0 && w.groupState() == Warmup::Group::Warm) {
+            r.groupWarmSaidAtS = static_cast<float>(s);
+            r.groupAtSaid = p.tg;
+        }
     }
     return r;
 }
@@ -322,6 +328,32 @@ void test_boost_seconds_left() {
     TEST_ASSERT_EQUAL(static_cast<int>(Warmup::Group::Unknown), static_cast<int>(cut.groupState()));
 }
 
+// The UIs hear "warm" from the estimate, never after the duty fit and minutes before it on the group it was fitted to,
+// with the plant's group within a few degrees of steady: on a cold start and on a start half warm, the first morning
+// and once learned, with the group's heat capacity off by a quarter either way.
+void test_the_group_is_called_warm_soon_and_close() {
+    const float offset = 101.0f - Plant().groupSteady();
+    for (const float slow : {0.75f, 1.0f, 1.25f}) {
+        for (const float start : {22.0f, 65.0f}) {
+            Warmup w;
+            w.configure("", RATE, offset);
+            for (int day = 0; day < 4; day++) {
+                Plant p;
+                p.cg *= slow;
+                p.tb = start;
+                p.tg = start + (start > 22.0f ? 1.5f : 0.0f);
+                const Run r = morning(w, p);
+                TEST_ASSERT_TRUE(r.boosted);
+                TEST_ASSERT_TRUE(r.groupWarmSaidAtS > 0);
+                TEST_ASSERT_TRUE(r.groupWarmSaidAtS <= r.warmSeenAtS);
+                TEST_ASSERT_TRUE(r.groupAtSaid > p.groupSteady() - 4.0f);
+                if (slow == 1.0f)
+                    TEST_ASSERT_TRUE(r.groupAtSaid > p.groupSteady() - 3.0f && r.groupWarmSaidAtS < r.warmSeenAtS - 120.0f);
+            }
+        }
+    }
+}
+
 void test_warm_start_does_not_boost() {
     Warmup w;
     w.configure("", RATE);
@@ -559,6 +591,7 @@ int main() {
     RUN_TEST(test_a_classic_profile_sets_the_first_guess_and_learning_wins);
     RUN_TEST(test_a_morning_cut_short_by_a_shot_raises_the_need_only);
     RUN_TEST(test_boost_seconds_left);
+    RUN_TEST(test_the_group_is_called_warm_soon_and_close);
     RUN_TEST(test_warm_start_does_not_boost);
     RUN_TEST(test_a_shot_during_the_boost_hands_back_at_once);
     RUN_TEST(test_new_target_or_bad_reading_or_switch_off_hands_back);

@@ -48,9 +48,15 @@ constexpr float LANDED_MARGIN_C = 0.5f;     // the coast ends this close above t
 constexpr float SETTLE_BAND_C = 2.0f;       // the boiler counts as at the target within this
 constexpr uint32_t BUCKET_MS = 2 * 60000UL; // duty averaging period
 constexpr float WARM_EXCESS = 0.003f;       // duty above steady left when warm: about 4 W, 2 to 3 C in the group
-constexpr int MIN_CUT_SHORT_BUCKETS = 2;    // full buckets at the target before a start cut short can teach
-constexpr float FLAT_DUTY = 0.002f;         // buckets closer than this: no decay left to fit
-constexpr float MAX_DECAY_RATIO = 0.9f;     // slower decays are not extrapolated
+// The group's estimate for the UIs, after a boost: its temperature follows the boiler's, less the Temperature Offset,
+// with this time constant (the owner's Classic, fitted: 1200 J/K over 5 W/K to the boiler and 0.4 W/K to the room,
+// DERIVED). It counts as warm within GROUP_WARM_C of that steady value once the boiler is back at the target. A group
+// 25 % slower than this is still about 3.5 C short when called warm; the duty fit, which teaches, keeps watching.
+constexpr float GROUP_TAU_S = 220.0f;
+constexpr float GROUP_WARM_C = 1.5f;
+constexpr int MIN_CUT_SHORT_BUCKETS = 2; // full buckets at the target before a start cut short can teach
+constexpr float FLAT_DUTY = 0.002f;      // buckets closer than this: no decay left to fit
+constexpr float MAX_DECAY_RATIO = 0.9f;  // slower decays are not extrapolated
 // Longest boost, whatever C says: with the coast after it, shots wait at most about 10 minutes.
 constexpr uint32_t MAX_BOOST_MS = 6 * 60000UL;
 constexpr uint32_t MAX_SETTLE_MS = 40 * 60000UL;
@@ -202,6 +208,11 @@ class Warmup {
         } else if (hold && idle && target > 0.0f && boiler > 0.0f && boiler <= target + LANDED_MARGIN_C) {
             hold = false;
         }
+        if (boosted && (phase == Phase::Boost || phase == Phase::Coast || phase == Phase::Settle)) {
+            groupEst += lastDt / GROUP_TAU_S * (boiler - groupOffset - groupEst);
+            if (!hold && groupEst >= startTarget - groupOffset - GROUP_WARM_C)
+                groupWarmEst = true;
+        }
         return setpoint;
     }
 
@@ -213,6 +224,7 @@ class Warmup {
         lastMs = nowMs;
         haveLast = true;
         const float dt = stepMs <= MAX_STEP_MS ? static_cast<float>(stepMs) / 1000.0f : 0.0f;
+        lastDt = dt;
 
         if (!enabled || target <= 0.0f) {
             if (target <= 0.0f || phase != Phase::Idle)
@@ -228,6 +240,7 @@ class Warmup {
             pendingStart = false; // another mode or target while waiting (Water, then Brew): not a start in Brew
             phase = Phase::Done;
             warm = false; // nor is an earlier start's warm group still warm
+            boosted = false;
         }
         if (pendingStart && boiler > 0.0f && (idle || nowMs - pendingSinceMs >= START_WAIT_MS))
             begin(nowMs, boiler, target, idle);
@@ -280,12 +293,15 @@ class Warmup {
     float lastSample() const { return lastC; }
     float lastSteadyDuty() const { return steadyDuty; }
 
-    // What the warm-up knows about the group. Warming only after a boost, the one sign that the group started cold: a
-    // start while hot is watched in Settle without one, and its group may well be warm. Unknown when it watched no
-    // heating up to the end: the feature off, a start cut short by a shot or a mode change, or the time before the first
+    // What the warm-up knows about the group. After a boost, warming until the estimate (GROUP_TAU_S) says warm, which
+    // comes minutes before the duty fit can; a start while hot has no boost to go on and its group may well be warm, so
+    // it is unknown until the fit says warm. Unknown too when nothing watched the heating up to the end: the feature
+    // off, a start cut short by a shot or a mode change before the estimate said warm, or the time before the first
     // start.
     enum class Group : uint8_t { Unknown, Warming, Warm };
     Group groupState() const {
+        if (boosted && groupWarmEst && phase != Phase::Idle)
+            return Group::Warm;
         if (phase == Phase::Boost || phase == Phase::Coast || (phase == Phase::Settle && boosted))
             return Group::Warming;
         return phase == Phase::Done && warm ? Group::Warm : Group::Unknown;
@@ -326,6 +342,8 @@ class Warmup {
         learnable = false;
         warm = false;
         boosted = false;
+        groupEst = boiler; // after a cool-down the group is about as warm as the boiler, a little warmer if anything
+        groupWarmEst = false;
         phaseStartMs = nowMs;
         if (!idle)
             phase = Phase::Done;
@@ -446,7 +464,10 @@ class Warmup {
     float t0 = 0.0f, startTarget = 0.0f, usedC = 0.0f, boostC = 0.0f;
     float delivered = 0.0f, landedHeat = 0.0f, landedTime = 0.0f;
     bool learnable = false, warm = false, sawBand = false;
-    bool boosted = false; // this start began with a boost
+    bool boosted = false;  // this start began with a boost
+    float groupEst = 0.0f; // estimated group temperature, raw C, after a boost
+    bool groupWarmEst = false;
+    float lastDt = 0.0f;
     uint32_t phaseStartMs = 0, bucketStartMs = 0;
     float bucketSum = 0.0f, bucketTime = 0.0f;
     float m[3] = {};

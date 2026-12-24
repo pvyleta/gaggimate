@@ -58,8 +58,16 @@ extra heat must leave the boiler again before the shot.
    UI (#369) will show it.
    The status gives the UIs the phase (`gwp`), the boost's seconds left at full power (`gwb`, nothing about the coast)
    and the group (`gwg`): warming while the warm-up watches, warm once the fit says so, unknown when it watched no heating
-   to the end (feature off, a start cut short). A start while hot is watched too, so a restart ends in warm or unknown;
-   it is warming only after a boost, since a start without one may well find the group warm. While the group is
+   to the end (feature off, a start cut short). After a boost the group is judged from an estimate instead, so that
+   the UIs hear "warm" sooner (the owner, 2026-12-24: fast matters more than precise): the group follows the boiler's
+   reading, less the Temperature Offset, with a 220 s time constant (the fitted Classic, DERIVED), starting at the
+   boiler's temperature, and is warm within 1.5 C of that once the boiler is back at the target. The duty fit needs
+   three 2-minute buckets after the landing, so it cannot say warm sooner than 6 minutes after it: on the half-warm
+   test of 2026-12-24 it said warm at 12.0 minutes, while the heater's duty showed the group nearly warm at 6; the
+   estimate, replayed on that log, says 7.6. In the model it calls the group warm with the group 1.5 to 4 C short of
+   steady, whether the group's heat capacity is as fitted or a quarter off either way, and once learned about
+   6 minutes sooner than the fit on a cold start. The fit keeps running for learning. A start while hot has no boost
+   to go on and is unknown until the fit says warm, since its group may well be warm. While the group is
    warming, the web dashboard's brew button asks for a second press (the owner, 2026-12-24); the physical brew switch
    brews at once.
 
