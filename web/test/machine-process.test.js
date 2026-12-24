@@ -26,6 +26,17 @@ test('a run starts only while connected and no process is reported active', () =
   assert.equal(startBlock(undefined), START_BLOCK.DISCONNECTED);
 });
 
+test('Steam mode and a machine that is not ready have their own reasons', () => {
+  const status = extra => ({ connected: true, status: { process: null, ...extra } });
+  assert.equal(startBlock(status({ mode: 2, process: { a: 1 } })), START_BLOCK.STEAM);
+  assert.equal(startBlock(status({ mode: 2 })), START_BLOCK.STEAM);
+  assert.equal(startBlock(status({ mode: 1, system: { state: 'ready' } })), null);
+  assert.equal(startBlock(status({ mode: 0, system: null })), null, 'not reported yet');
+  for (const state of ['error', 'updating', 'autotuning', 'waiting']) {
+    assert.equal(startBlock(status({ mode: 0, system: { state } })), START_BLOCK.NOT_READY, state);
+  }
+});
+
 test("a process is the tool's own only while active in one of its profile's phases", () => {
   for (const profile of [
     coolingProfile(),
