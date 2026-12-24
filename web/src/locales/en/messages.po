@@ -6020,6 +6020,14 @@ msgstr "The following warnings are currently active:"
 msgid "The grinder reaches GaggiMate at this address, so both need to share a network (the E64 WS is 2.4 GHz only) and the address must not change: reserve it for GaggiMate in your router."
 msgstr "The grinder reaches GaggiMate at this address, so both need to share a network (the E64 WS is 2.4 GHz only) and the address must not change: reserve it for GaggiMate in your router."
 
+#: src/pages/Home/cards/ActionCard.jsx
+msgid "The group is not fully warm yet. Press again to brew anyway."
+msgstr "The group is not fully warm yet. Press again to brew anyway."
+
+#: src/pages/Home/cards/ActionCard.jsx
+msgid "The group is still warming up."
+msgstr "The group is still warming up."
+
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "The heater runs at full power for up to 10 seconds. The test passes as soon as the boiler temperature has risen by a few degrees, which can take up to 30 more seconds on a larger boiler."
 msgstr "The heater runs at full power for up to 10 seconds. The test passes as soon as the boiler temperature has risen by a few degrees, which can take up to 30 more seconds on a larger boiler."

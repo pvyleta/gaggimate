@@ -216,21 +216,25 @@ void test_a_later_offset_sets_the_boost_and_keeps_the_learned_samples() {
 }
 
 void test_a_classic_profile_sets_the_first_guess_and_learning_wins() {
-    TEST_ASSERT_EQUAL_FLOAT(2.4f, profileCFactor("gaggia-classic"));
-    TEST_ASSERT_EQUAL_FLOAT(2.3f, profileCFactor("gaggia-classic-pro"));
-    TEST_ASSERT_EQUAL_FLOAT(0.0f, profileCFactor("profitec-move-220v"));
-    TEST_ASSERT_EQUAL_FLOAT(0.0f, profileCFactor("delonghi-dedica"));
-    TEST_ASSERT_EQUAL_FLOAT(0.0f, profileCFactor(""));
-    TEST_ASSERT_EQUAL_FLOAT(0.0f, profileCFactor(nullptr));
+    TEST_ASSERT_EQUAL_FLOAT(2.4f, profileGuess("gaggia-classic").factor);
+    TEST_ASSERT_EQUAL_FLOAT(2.3f, profileGuess("gaggia-classic-pro").factor);
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, profileGuess("profitec-move-220v").factor);
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, profileGuess("delonghi-dedica").factor);
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, profileGuess("").factor);
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, profileGuess(nullptr).factor);
 
+    // Without an autotune the profile's rate sizes the boost, not the slow default.
+    Warmup noTune;
+    noTune.configure("", 0.0f, 0.0f, profileGuess("gaggia-classic").factor, profileGuess("gaggia-classic").rate);
+    TEST_ASSERT_FLOAT_WITHIN(1e-4, 2.4f / 1.5f, noTune.heatNeed());
     Warmup unknown;
     unknown.configure("", RATE);
     TEST_ASSERT_FLOAT_WITHIN(1e-4, DEFAULT_C_FACTOR / RATE, unknown.heatNeed());
     Warmup classic;
-    classic.configure("", RATE, 0.0f, profileCFactor("gaggia-classic"));
+    classic.configure("", RATE, 0.0f, profileGuess("gaggia-classic").factor);
     TEST_ASSERT_FLOAT_WITHIN(1e-4, 2.4f / RATE, classic.heatNeed());
     Warmup learned;
-    learned.configure("1.900", RATE, 0.0f, profileCFactor("gaggia-classic"));
+    learned.configure("1.900", RATE, 0.0f, profileGuess("gaggia-classic").factor);
     TEST_ASSERT_FLOAT_WITHIN(1e-3, 1.9f, learned.heatNeed());
 
     // On the fitted plant the Classic's guess already holds the boost: warm well before plain heating, no group overshoot.
@@ -240,7 +244,7 @@ void test_a_classic_profile_sets_the_first_guess_and_learning_wins() {
     const Run base = morning(off, plain, false);
     Plant p;
     Warmup w;
-    w.configure("", RATE, 0.0f, profileCFactor("gaggia-classic"));
+    w.configure("", RATE, 0.0f, profileGuess("gaggia-classic").factor);
     const Run r = morning(w, p);
     TEST_ASSERT_TRUE(r.groupWarmAtS < 0.9f * base.groupWarmAtS);
     TEST_ASSERT_TRUE(r.maxGroup < p.groupSteady() + 1.0f);

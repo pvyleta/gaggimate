@@ -6020,6 +6020,14 @@ msgstr "当前有以下警告："
 msgid "The grinder reaches GaggiMate at this address, so both need to share a network (the E64 WS is 2.4 GHz only) and the address must not change: reserve it for GaggiMate in your router."
 msgstr "磨豆机通过此地址访问 GaggiMate，因此两者需处于同一网络（E64 WS 仅支持 2.4 GHz），且地址不能变化：请在路由器中为 GaggiMate 保留此地址。"
 
+#: src/pages/Home/cards/ActionCard.jsx
+msgid "The group is not fully warm yet. Press again to brew anyway."
+msgstr ""
+
+#: src/pages/Home/cards/ActionCard.jsx
+msgid "The group is still warming up."
+msgstr ""
+
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "The heater runs at full power for up to 10 seconds. The test passes as soon as the boiler temperature has risen by a few degrees, which can take up to 30 more seconds on a larger boiler."
 msgstr "加热器将以全功率运行最多 10 秒。锅炉温度上升几度后即通过测试，较大的锅炉可能还需要最多 30 秒。"

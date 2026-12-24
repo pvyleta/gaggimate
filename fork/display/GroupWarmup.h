@@ -75,23 +75,28 @@ constexpr float DECODE_SLACK = 0.0006f; // half the saved resolution, with room 
 // machine's own heater; 0 for a profile without one. The table, with its sources and estimates, is in ADR 50: 90 % of
 // (boiler + group with portafilter) / boiler, the group's share scaled from the owner's Classic (2026-12-24, #380).
 // Dual boilers and the Dedica's thermoblock keep DEFAULT_C_FACTOR.
-inline float profileCFactor(const char *profileId) {
+struct ProfileGuess {
+    float factor; // first guess, times 1 / rate; 0 for none
+    float rate;   // C/s at full power to use when no autotune has measured it; 0 for none
+};
+
+inline ProfileGuess profileGuess(const char *profileId) {
     struct Entry {
         const char *id;
-        float factor;
+        ProfileGuess guess;
     };
+    // The rates are the fastest of each profile's boilers, so that without an autotune the boost errs small.
     static constexpr Entry kTable[] = {
-        {"gaggia-classic", 2.4f},     // aluminium boiler, as the owner's
-        {"gaggia-classic-pro", 2.3f}, // aluminium or brass boiler: the brass one's value
-        {"rancilio-silvia", 1.6f},    // 0.3 l boiler, heavier than the group; also the default
-        {"delonghi-ecp", 1.6f},       // 180 ml boiler, light 51 mm group
+        {"gaggia-classic", {2.4f, 1.5f}},     // aluminium boiler, as the owner's (1.48 C/s measured)
+        {"gaggia-classic-pro", {2.3f, 1.5f}}, // aluminium or brass boiler: the brass one's factor
+        {"rancilio-silvia", {1.6f, 0.65f}},   // 0.3 l boiler, heavier than the group
+        {"delonghi-ecp", {1.6f, 1.2f}},       // 180 ml boiler, light 51 mm group
     };
-    if (profileId == nullptr)
-        return 0.0f;
-    for (const Entry &e : kTable)
-        if (std::strcmp(profileId, e.id) == 0)
-            return e.factor;
-    return 0.0f;
+    if (profileId != nullptr)
+        for (const Entry &e : kTable)
+            if (std::strcmp(profileId, e.id) == 0)
+                return e.guess;
+    return {0.0f, 0.0f};
 }
 // Of the heat added to a boost, about two thirds reach the group before the boiler is back at the target. Fitted to a
 // two-mass model of the owner's first cold start (2026-12-24, #380); 3 overcorrected there and held 130 C for minutes.
@@ -169,9 +174,11 @@ class Warmup {
   public:
     // rate: the boiler's rise at full power in C/s from the autotune, 0 when unknown. learned: the saved samples.
     // groupOffset: how far below the boiler the group settles at brew temperature (see setGroupOffset). cFactor: the
-    // machine profile's first guess (profileCFactor()), 0 for none; a learned value always wins over it.
-    void configure(const std::string &learned, float rate, float groupOffset = 0.0f, float cFactor = 0.0f) {
-        this->rate = rate > 0.0f ? rate : DEFAULT_RATE_C_PER_S;
+    // machine profile's first guess (profileGuess()), 0 for none; a learned value always wins over it.
+    // profileRate: the profile's rate (profileGuess()) for when no autotune measured one.
+    void configure(const std::string &learned, float rate, float groupOffset = 0.0f, float cFactor = 0.0f,
+                   float profileRate = 0.0f) {
+        this->rate = rate > 0.0f ? rate : profileRate > 0.0f ? profileRate : DEFAULT_RATE_C_PER_S;
         setGroupOffset(groupOffset);
         samples = Ring::decode(learned, minC(), maxC());
         fallbackC = std::fmin(maxC(), std::fmax(minC(), (cFactor > 0.0f ? cFactor : DEFAULT_C_FACTOR) / this->rate));

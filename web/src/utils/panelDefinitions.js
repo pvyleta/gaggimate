@@ -147,6 +147,7 @@ export const PANEL_DEFINITIONS = [
       warnings: ds.warnings,
       systemMessage: ds.systemMessage,
       brewHeld: ds.brewHeld,
+      groupWarming: ds.groupWarming,
       currentTemperature: ds.currentTemperature,
       targetTemperature: ds.targetTemperature,
       currentSteamTemperature: ds.currentSteamTemperature,

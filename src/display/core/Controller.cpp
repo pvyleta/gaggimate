@@ -1056,6 +1056,10 @@ void Controller::setHeaterSettings() {
     parseFloatCsv(settings.getSteamPid(), steamPid, 3, 0.0f);
     float step[3];
     parseFloatCsv(settings.getBoilerStepResponse(), step, 3, 0.0f);
+#ifdef GM_GROUP_WARMUP
+    // Only a measured rate: the profile's step below errs slow for the rise check, which would size the boost too big.
+    const float measuredRate = step[0] > 0.0f && step[1] > 0.0f && step[2] > 0.0f ? step[2] : 0.0f;
+#endif
 #ifdef GM_PROFILE_BOILER_STEP
     // No autotune has measured this boiler: the selected machine profile's step response, if it has one, so that the
     // heater-rise check need not wait its longest (fork/display/ProfileBoilerStep.h).
@@ -1071,7 +1075,7 @@ void Controller::setHeaterSettings() {
     }
 #endif
 #ifdef GM_GROUP_WARMUP
-    groupWarmupRate = step[2];
+    groupWarmupRate = measuredRate;
     groupWarmupConfigured = false;
 #endif
     comms.sendHeaterSettings(pid[0], pid[1], pid[2], pid[3], settings.isHeaterCoordinationEnabled(),
@@ -1195,8 +1199,8 @@ float Controller::applyGroupWarmup(float shownTarget, float boilerTarget, bool a
         groupWarmupConfigured = true;
         JsonDocument selection;
         const char *profileId = deserializeJson(selection, settings.getMachineProfileSelection()) ? "" : selection["id"] | "";
-        groupWarmup.configure(settings.getGroupWarmupLearned().c_str(), groupWarmupRate, 0.0f,
-                              group_warmup::profileCFactor(profileId));
+        const group_warmup::ProfileGuess guess = group_warmup::profileGuess(profileId);
+        groupWarmup.configure(settings.getGroupWarmupLearned().c_str(), groupWarmupRate, 0.0f, guess.factor, guess.rate);
     }
     // The offset actually applied at this target, which is less than the setting below 95 C with a scaled offset.
     groupWarmup.setGroupOffset(boilerTarget - shownTarget);

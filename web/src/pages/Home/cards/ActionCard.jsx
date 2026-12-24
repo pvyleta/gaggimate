@@ -34,9 +34,11 @@ export function ActionCard({
   warnings = [],
   systemMessage = '',
   brewHeld = false,
+  groupWarming = false,
 }) {
   const { t } = useLingui();
   const [preheated, setPreheated] = useState(false);
+  const [coldAsked, setColdAsked] = useState(false);
   const showPrimary = (mode === 1 && !brewHeld) || mode === 3 || mode === 4;
   const showStandby = mode === 0;
   const showSteam = mode === 2;
@@ -50,8 +52,16 @@ export function ActionCard({
   const handlePrimary = () => {
     if (isActive) deactivate();
     else if (isFinished) clear();
-    else activate();
+    else if (groupWarming && !coldAsked)
+      setColdAsked(true); // the second press brews
+    else {
+      setColdAsked(false);
+      activate();
+    }
   };
+  useEffect(() => {
+    if (!groupWarming) setColdAsked(false);
+  }, [groupWarming]);
 
   const primaryLabel = getPrimaryLabel(isActive, isFinished);
   const shownWarnings = showStandby ? [] : activeWarnings(warnings);
@@ -113,6 +123,13 @@ export function ActionCard({
           {t`Boost warm-up running. Brewing waits until the boiler is back at brew temperature.`}
         </span>
       )}
+      {groupWarming && !brewHeld && (
+        <span className='text-warning col-span-full py-2 text-center text-sm font-medium'>
+          {coldAsked
+            ? t`The group is not fully warm yet. Press again to brew anyway.`
+            : t`The group is still warming up.`}
+        </span>
+      )}
       {showSteam && (
         <span className='text-base-content/70 py-2 text-sm'>
           {!preheated ? t`Preheating...` : t`Ready to steam, open wand`}
@@ -151,4 +168,5 @@ ActionCard.propTypes = {
   warnings: PropTypes.array,
   systemMessage: PropTypes.string,
   brewHeld: PropTypes.bool,
+  groupWarming: PropTypes.bool,
 };
