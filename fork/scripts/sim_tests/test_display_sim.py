@@ -1287,6 +1287,8 @@ class DrinksHomeTests(DrinksScreenTest):
         self.home([{"id": "t-a", "name": "A", "weight": 36}])
         self.tap(375, 14)  # beside the status bar's Wi-Fi icon
         self.assertFalse(self.drinks_shown(), "Info did not open")
+        # The welcome's code comes from the same fill; the welcome itself shows only on a fresh start.
+        self.assertLess(self.dark_pixels(52, 42, 180, 170), 0.8 * 128 * 128, "Info's code is empty")
         self.tap(400, 112, 100, 112)  # sideways: Info stays
         self.assertFalse(self.drinks_shown(), "a sideways swipe closed Info")
         self.tap(268, 212)  # a tap: the drinks
