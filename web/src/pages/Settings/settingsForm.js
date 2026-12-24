@@ -159,6 +159,9 @@ export function withLaterEdits(savedForm, submittedForm, currentForm, appliedKey
       appliedKeys.has(key) ||
       (key !== 'pid' && key !== 'kf' && currentForm[key] !== submittedForm[key]),
   );
+  // The toggle decides whether the brightness is sent, so an edit of either keeps both.
+  const standby = ['standbyDisplayEnabled', 'standbyBrightness'];
+  if (standby.some(key => edited.includes(key))) edited.push(...standby);
   return { ...savedForm, ...Object.fromEntries(edited.map(key => [key, currentForm[key]])) };
 }
 
