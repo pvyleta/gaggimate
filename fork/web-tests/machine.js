@@ -107,6 +107,7 @@ export class Machine {
       else this.profiles[at] = saved;
       return { profile: saved };
     },
+    'req:profiles:favorite': () => ({}),
     'req:profiles:select': ({ id }) => {
       const profile = this.profiles.find(p => p.id === id);
       if (!profile) return { error: 'Profile not found' };
