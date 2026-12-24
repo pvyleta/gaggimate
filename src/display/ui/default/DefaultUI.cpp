@@ -422,9 +422,14 @@ void DefaultUI::loop() {
         grindWeightTarget = FloatValue(controller->getSettings().getTargetGrindVolume());
         eez::flow::setGlobalVariable(FLOW_GLOBAL_VARIABLE_GRIND_WEIGHT_TARGET, grindWeightTarget);
 
+        const ScreensEnum previousScreen = currentScreen;
         handleScreenChange();
         currentScreen = static_cast<ScreensEnum>(eez_flow_get_current_screen());
         updateProfilePreview();
+        const bool profileChanged = frameChange == FrameChange::SlideLeft || frameChange == FrameChange::SlideRight;
+        if (panelDriver != nullptr && (currentScreen != previousScreen || profileChanged))
+            panelDriver->animateNextFrame(frameChange);
+        frameChange = FrameChange::Fade;
         effect_mgr.evaluate_all();
 
         if (currentScreen == SCREEN_ID_STANDBY_SCREEN) {
@@ -590,6 +595,7 @@ void DefaultUI::onNextProfile() {
     std::lock_guard<std::mutex> guard(profilesMutex);
     if (currentProfileIdx + 1 < static_cast<int>(favoritedProfileIds.size())) {
         currentProfileIdx++;
+        frameChange = FrameChange::SlideLeft;
         profileDetailsVisible = false;
     }
     rerender = true;
@@ -598,6 +604,7 @@ void DefaultUI::onNextProfile() {
 void DefaultUI::onPreviousProfile() {
     if (currentProfileIdx > 0) {
         currentProfileIdx--;
+        frameChange = FrameChange::SlideRight;
         profileDetailsVisible = false;
     }
     rerender = true;
@@ -851,6 +858,12 @@ void DefaultUI::updateState() {
                    : dualBoiler && currentScreen == SCREEN_ID_WATER_SCREEN ? controller->isWaterValveActive()
                                                                            : controller->isActive());
     uiFlags.grind_active(controller->isGrindActive());
+    // LVGL 8 redraws an object on a state change only if its styles differ, not for an image button's other picture.
+    if (uiFlags.active() != buttonsActive || uiFlags.grind_active() != buttonsGrindActive) {
+        buttonsActive = uiFlags.active();
+        buttonsGrindActive = uiFlags.grind_active();
+        lv_obj_invalidate(lv_scr_act());
+    }
     uiFlags.grind_volumetric(controller->isVolumetricAvailable() && settings.isVolumetricTarget());
     uiFlags.heating_flash(heatingFlash);
     uiFlags.temperature_stable(controller->getWarnings().isTemperatureStable());
@@ -901,7 +914,8 @@ void DefaultUI::updateSystemStatus() {
     systemStatus.controller_version(controller->getSystemInfo().version.c_str());
     systemStatus.display_version(BUILD_GIT_VERSION);
     systemStatus.update_available(updateAvailable);
-    systemStatus.in_menu(currentScreen == SCREEN_ID_MENU_SCREEN_NEW);
+    // The screen about to show: currentScreen is still the old one, and the new screen would draw the wrong icon first.
+    systemStatus.in_menu(targetScreen == SCREEN_ID_MENU_SCREEN_NEW);
     systemStatus.pressure_available(pressureAvailable);
     systemStatus.grind_available(grindAvailable);
     systemStatus.mode(mode);

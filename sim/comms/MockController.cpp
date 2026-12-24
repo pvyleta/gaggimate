@@ -4,6 +4,14 @@
 #include <algorithm>
 #include <cmath>
 
+#ifndef GM_SIM_HEATING_SPEED
+#define GM_SIM_HEATING_SPEED 1.0f // times the usual speed
+#endif
+
+namespace {
+constexpr float PUCK_ABSORBS_ML = 8.0f;
+}
+
 void MockController::begin() {
     active = true;
     lastUpdateMs = millis();
@@ -22,8 +30,11 @@ void MockController::setPump(const PumpCommand &c) {
 }
 
 void MockController::setRelay(const RelayCommand &c) {
-    if (c.index == 0)
-        brewValveOpen = c.open;
+    if (c.index != 0)
+        return;
+    if (c.open && !brewValveOpen)
+        puckWater = 0.0f;
+    brewValveOpen = c.open;
 }
 
 void MockController::update() {
@@ -38,7 +49,7 @@ void MockController::update() {
     lastUpdateMs = now;
 
     // First-order approach to the boiler setpoint (or back to ambient when off).
-    const float tau = targetTemp > 0.0f ? 12.0f : 90.0f;
+    const float tau = targetTemp > 0.0f ? 12.0f / GM_SIM_HEATING_SPEED : 90.0f;
     const float dest = targetTemp > 0.0f ? targetTemp : ambient;
     const float gain = (dest - temperature) * (1.0f - expf(-dt / tau));
     temperature += gain;
@@ -62,8 +73,12 @@ void MockController::update() {
     flow += (fDest - flow) * (1.0f - expf(-dt / 0.4f));
 
     // Water reaches the cup (scale) only with the brew valve open.
-    if (brewValveOpen && flow > 0.05f)
+    if (brewValveOpen && flow > 0.05f) {
         weight += flow * dt; // ~1 ml ≈ 1 g
+        puckWater += flow * dt;
+        if (puckWater > PUCK_ABSORBS_ML)
+            cupWeight += flow * dt;
+    }
 
     if (now - lastSensorMs >= 100) {
         lastSensorMs = now;
@@ -73,6 +88,8 @@ void MockController::update() {
                      constrain(gain * 100.0, 0.0f, 100.0f), 0.0f);
         if (onVolumetric)
             onVolumetric(weight);
+        if (onCupWeight)
+            onCupWeight(cupWeight);
     }
     if (now - lastTofMs >= 1000) {
         lastTofMs = now;

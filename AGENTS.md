@@ -84,6 +84,7 @@ python fork/scripts/dev/prepare_checkout.py              # once in a new checkou
 bash scripts/build_webui.sh                               # before a display env, or the module serves an empty web UI
 python -m platformio run -e controller-stm32-blackpill    # the BlackPill controller (first build: ~15 min, background)
 python -m platformio run -e display-headless-n16r8        # the module
+python -m platformio run -e display-wide-191              # the wide display that will replace it
 python -m platformio run -e controller                    # the stock controller, must stay identical
 python -m platformio test -e native -f fork/test_<name>   # one host suite while you work
 python -m platformio test -e native -i test_ota_loadtest  # every host suite (the load test needs POSIX sockets)

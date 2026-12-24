@@ -46,6 +46,6 @@ command-line build. Temperature and pressure show as vertical bars on the two si
 - The wide display gets its own env; the stock envs and `display-headless-n16r8` build as before.
 - An upstream merge that changes the UI project also needs the change in the wide project. A check that the two projects
   name the same widgets would catch a miss.
-- The board's pins for J1, its power from J1's 5 V and its touch controller are still to be checked
+- The board's pins for J1 and its power from J1's 5 V are in [wide-display.md](../hardware/wide-display.md)
   ([#373](https://github.com/pvyleta/gaggimate/issues/373)). Moving the wires happens with the machine unplugged at the
   wall, by the owner ([#374](https://github.com/pvyleta/gaggimate/issues/374)).

@@ -11,7 +11,7 @@ reviews:
   auto_review:
     enabled: true
     drafts: false
-    # Pull requests into the long-lived feature/* branches, which the ruleset protects like master.
+    # Pull requests into the long-lived feature/* branches, which their own ruleset protects like master.
     base_branches:
       - "feature/.*"
   commit_status: false

@@ -3,7 +3,16 @@
 #include <cstdio>
 #include <sys/stat.h>
 
+#ifndef GM_SIM_CONTROLLER_VERSION
+#define GM_SIM_CONTROLLER_VERSION "sim-3.0"
+#endif
+
 namespace {
+#ifdef GM_SIM_SCALE // a controller with load cells under the cup
+const std::vector<uint32_t> ADDONS = {8};
+#else
+const std::vector<uint32_t> ADDONS = {};
+#endif
 const char *const SWITCH_FILE = "sim_data/switches"; // "<brew> <steam>", 1 = on
 }
 
@@ -17,6 +26,12 @@ GaggiMateClient::GaggiMateClient() {
         if (_volumetricCb)
             _volumetricCb(v);
     };
+#ifdef GM_SIM_SCALE
+    _mock.onCupWeight = [this](float w) {
+        if (_scaleCb)
+            _scaleCb(w, w / 2, w / 2, true, true);
+    };
+#endif
     _mock.onTof = [this](uint32_t d) {
         if (_tofCb)
             _tofCb(d);
@@ -128,7 +143,8 @@ void GaggiMateClient::loop() {
         if (_connCb)
             _connCb(true);
         if (_systemInfoCb)
-            _systemInfoCb("GaggiMate Sim", "sim-3.0", gm_proto::PROTOCOL_VERSION, true, true, true, true, false, {});
+            _systemInfoCb("GaggiMate Sim", GM_SIM_CONTROLLER_VERSION, gm_proto::PROTOCOL_VERSION, true, true, true, true, false,
+                          ADDONS);
         _mock.begin();
         _switchReportDue = true;
         _switchReportAt = millis() + SWITCH_REPORT_DELAY_MS;
@@ -193,6 +209,9 @@ void GaggiMateClient::send(const gm::Payload &payload) {
     case gm::Payload::Tare:
         _mock.tareScale();
         break;
+    case gm::Payload::HardwareScaleTare:
+        _mock.tareCup();
+        break;
     default:
         break; // ping/heater/settings/led have no effect on the model
     }
@@ -225,5 +244,5 @@ void GaggiMateClient::sendAutotune(uint32_t, uint32_t, uint32_t) {
 }
 void GaggiMateClient::sendPressureScale(float) {}
 void GaggiMateClient::tare() { _mock.tareScale(); }
-void GaggiMateClient::tareHardwareScale() {} // The simulator has no hardware-scale model.
+void GaggiMateClient::tareHardwareScale() { _mock.tareCup(); }
 void GaggiMateClient::sendLedControl(const LedChannelCommand *, size_t) {}
