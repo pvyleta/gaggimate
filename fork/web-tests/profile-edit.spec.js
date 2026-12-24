@@ -188,3 +188,33 @@ test('saves a new profile again beside one another client gave the same name', a
   expect(machine.profiles.map(p => p.label)).toEqual(['Classic', 'Nine bar', 'Mine', 'Mine']);
   expect(machine.profiles.find(p => p.id === 'other')).toEqual(other);
 });
+
+test('favorites the new profile when another one is opened during the save', async ({
+  page,
+  machine,
+}) => {
+  const answer = machine.handlers['req:profiles:save'];
+  machine.handlers['req:profiles:save'] = () => null;
+  await page.goto('/profiles/classic');
+  await expect(title(page)).toHaveValue('Classic');
+  // From one profile straight to the other, so that Back returns to the first without the list in between.
+  await page.evaluate(() => {
+    const link = document.createElement('a');
+    link.href = '/profiles/new';
+    document.body.append(link);
+    link.click();
+    link.remove();
+  });
+  await page.getByRole('button', { name: 'Select simple profile type' }).click();
+  await title(page).fill('Mine');
+  await save(page).click();
+  await expect.poll(() => machine.sent('req:profiles:save').length).toBe(1);
+  await page.goBack();
+  await expect(title(page)).toHaveValue('Classic');
+
+  const [request] = machine.sent('req:profiles:save');
+  machine.event({ tp: 'res:profiles:save', rid: request.rid, ...answer(request) });
+  await expect
+    .poll(() => machine.sent('req:profiles:favorite').map(r => r.id))
+    .toEqual([request.profile.id]);
+});
