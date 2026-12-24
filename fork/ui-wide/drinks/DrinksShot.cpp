@@ -33,11 +33,11 @@ constexpr uint32_t kDoneShownMs = 30000;
 constexpr uint32_t kReadyShownMs = 60000; // the brew screen untouched goes back to the drinks
 // One tap opens a drink, and the last drink's column lies under Start: the second tap of a double tap must not brew.
 constexpr uint32_t kOpenGraceMs = 400;
-constexpr uint32_t kLearnGraceMs = 500;   // five of the logic task's passes
-constexpr int kNameY = 162 - kTop;        // under a button: Start, Graph, the drink's name
-constexpr int kCaptionY = 206 - kTop;     // the profile
-constexpr int kCaptionW = 320;            // between the drink's name and the right column
-constexpr int kNameW = 132;               // "Cappuccino" on one line
+constexpr uint32_t kLearnGraceMs = 500; // five of the logic task's passes
+constexpr int kNameY = 162 - kTop;      // under a button: Start, Graph, the drink's name
+constexpr int kCaptionY = 206 - kTop;   // the profile
+constexpr int kCaptionW = 320;          // between the drink's name and the right column
+constexpr int kNameW = 132;             // "Cappuccino" on one line
 constexpr int kHintY = 231 - kTop;
 constexpr int kPillY = 174 - kTop; // the activity's pill, under Stop's ring
 constexpr int kSubY = 180 - kTop;

@@ -123,7 +123,7 @@ class DrinksShot {
     lv_obj_t *_backHint = nullptr; // the arrow for the swipe back to the drinks
     uint32_t _readyAtMs = 0;
     uint32_t _openedAtMs = 0; // when a tap opened the brew screen
-    std::string _drinkId; // the drink the brew screen shows
+    std::string _drinkId;     // the drink the brew screen shows
     lv_obj_t *_graphButton = nullptr;
     lv_obj_t *_graphLabel = nullptr;
     lv_obj_t *_steamButton = nullptr;
