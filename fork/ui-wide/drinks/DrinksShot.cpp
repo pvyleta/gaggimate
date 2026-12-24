@@ -31,6 +31,8 @@ using namespace drinks_ui;
 constexpr uint32_t kUpdateMs = 250;
 constexpr uint32_t kDoneShownMs = 30000;
 constexpr uint32_t kReadyShownMs = 60000; // the brew screen untouched goes back to the drinks
+// One tap opens a drink, and the last drink's column lies under Start: the second tap of a double tap must not brew.
+constexpr uint32_t kOpenGraceMs = 400;
 constexpr uint32_t kLearnGraceMs = 500;   // five of the logic task's passes
 constexpr int kNameY = 162 - kTop;        // under a button: Start, Graph, the drink's name
 constexpr int kCaptionY = 206 - kTop;     // the profile
@@ -905,6 +907,7 @@ void DrinksShot::open(const drinks::Drink &drink, lv_obj_t *under) {
     const bool drawn = !_preparedKey.empty() && keyOf(drink) == _preparedKey;
     fill(drink);
     _readyAtMs = lv_tick_get();
+    _openedAtMs = _readyAtMs;
     _drinkId = drink.id;
     _under = under;
     show(View::Ready);
@@ -1127,6 +1130,8 @@ void DrinksShot::onRootClicked(lv_event_t *e) {
         self->_controller->deactivate(); // a tap that lifted on Stop: its press was reported elsewhere
         return;
     } else if (self->_view == View::Ready) {
+        if (lv_tick_get() - self->_openedAtMs < kOpenGraceMs)
+            return; // the tap that opened it, tapped again
         if (self->releasedOnStart())
             self->start(); // a tap that lifted on Start is Start, wherever its press was reported
         else
@@ -1313,6 +1318,10 @@ bool DrinksShot::releasedOnStart() const {
 
 void DrinksShot::onStart(lv_event_t *e) {
     auto *self = static_cast<DrinksShot *>(lv_event_get_user_data(e));
+    if (self->_view == View::Ready && lv_tick_get() - self->_openedAtMs < kOpenGraceMs) {
+        self->_stopHeld = false;
+        return;
+    }
     if (self->releasedOnStart())
         self->start();
     self->_stopHeld = false;

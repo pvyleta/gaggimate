@@ -1170,6 +1170,19 @@ class DrinksScreenTest(SimTestCase):
 class DrinksHomeTests(DrinksScreenTest):
     """#384: the wide display's home: the big number while warming, then the drinks, the swipes and the sheet."""
 
+    def test_a_double_tap_on_the_last_drink_does_not_brew(self):
+        # The fourth drink's column lies under Start: the tap that opens the brew screen, tapped twice, brews nothing.
+        self.home([{"id": f"t-{c}", "name": c.upper(), "weight": 36} for c in "abcd"])
+        self.post("/sim/tap?x=469&y=104")
+        time.sleep(0.15)
+        self.post("/sim/tap?x=469&y=104")
+        self.assert_stays_idle()
+        self.tap(469, 104)  # a later tap on Start still brews
+        self.wait(["process.active==true"], 5, "the start button")
+        time.sleep(1.5)
+        self.tap(469, 104)  # Stop
+        self.wait(["process.active==false"], 5, "the stop button")
+
     def test_one_tap_selects_and_opens_the_brew_screen_and_start_brews(self):
         self.home([{"id": "t-a", "name": "A", "weight": 36}, {"id": "t-b", "name": "B", "weight": 110}])
         self.tap(201, 104)
