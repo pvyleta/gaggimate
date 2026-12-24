@@ -1,7 +1,8 @@
 // Cooling the boiler with cold water (#304): the pump pushes tank water through the boiler and out of the steam wand,
 // heater off, until the boiler reads at or below a target. No I/O and no Lingui, so the host tests can import it.
 
-export const COOLING_PROFILE_ID = 'boiler-cooling';
+import { COOLING_PROFILE_ID } from './toolProfile.js';
+
 export const COOLING_PRESSURE_BAR = 2;
 // Ends a run if the page is closed while it runs: about a litre at the steam wand's flow.
 export const COOLING_MAX_S = 120;
