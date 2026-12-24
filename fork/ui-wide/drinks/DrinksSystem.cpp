@@ -38,6 +38,8 @@ const lv_color_t kCream = cream();
 const lv_color_t kGrey = lv_color_hex(0xB8BCC4);
 const lv_color_t kAmber = lv_color_hex(0xFFB054);
 const lv_color_t kFault = lv_color_hex(0xFF6A4D);
+const lv_color_t kClockDim = lv_color_hex(0x5E5A52); // the idle clock: readable across the room, not glaring
+const lv_color_t kHintDim = lv_color_hex(0x43474E);  // no brighter than the clock
 const lv_color_t kStopRed = lv_color_hex(0xC0392B);
 const lv_color_t kCleaning = lv_color_hex(0x5A8C8C);
 
@@ -67,14 +69,16 @@ void DrinksSystem::build() {
 void DrinksSystem::buildStandby() {
     _standby = cover(0, kScreenH);
     lv_obj_add_event_cb(_standby, onWake, LV_EVENT_CLICKED, this);
-    _clock = label(_standby, &drinks_font_number_96, kCream);
-    lv_obj_set_style_text_letter_space(_clock, -2, 0);
+    // A screensaver: the clock large and dim (Petr, 2026-12-24); a fault or status line makes it smaller and leaves
+    // the line bright.
+    _clock = label(_standby, &drinks_font_clock_180, kClockDim);
+    lv_obj_set_style_text_letter_space(_clock, -4, 0);
     // Upstream's status line, on one line: a longer one scrolls slowly, from its beginning (Petr, 2026-12-24).
     _status = label(_standby, &drinks_font_text_24, kAmber);
     lv_obj_set_width(_status, kWidth - 48);
     lv_obj_set_style_text_align(_status, LV_TEXT_ALIGN_CENTER, 0);
     rolling(_status);
-    _wakeHint = label(_standby, &drinks_font_text_20, lv_color_hex(0x8A8F99));
+    _wakeHint = label(_standby, &drinks_font_text_20, kHintDim);
     lv_label_set_text(_wakeHint, "Touch to wake");
     lv_obj_update_layout(_wakeHint);
     centreAt(_wakeHint, kWidth / 2, kHintY - 10);
@@ -231,6 +235,12 @@ void DrinksSystem::updateStandby() {
     }
     setHidden(_status, status[0] == '\0');
     setHidden(_wakeHint, status[0] != '\0');
+    const bool idle = status[0] == '\0';
+    if (lv_obj_get_style_text_font(_clock, LV_PART_MAIN) != (idle ? &drinks_font_clock_180 : &drinks_font_number_96)) {
+        lv_obj_set_style_text_font(_clock, idle ? &drinks_font_clock_180 : &drinks_font_number_96, 0);
+        lv_obj_set_style_text_color(_clock, idle ? kClockDim : kCream, 0);
+        moved = true;
+    }
     if (moved) {
         lv_obj_update_layout(_standby);
         const int statusH = status[0] != '\0' ? lv_obj_get_height(_status) + 16 : 0;

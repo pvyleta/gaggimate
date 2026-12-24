@@ -82,7 +82,7 @@ the brew has settled (4 s after its end). What the graph draws is kept by `fork/
 The drinks UI never shows upstream's menu (#423): every way to it leads to the drinks. A tap on the status bar's Wi-Fi
 icon opens Info (the web UI's QR code, the versions and the network); a tap or a swipe up leads back to the drinks. Past shots are in the web UI; the
 display keeps no shot history. No other upstream screen shows either (`drinks/DrinksSystem`, `drinks/DrinksAsk`):
-standby, which is also the start-up and fault screen (the clock and upstream's status line, red for a fault), the
+standby, which is also the start-up and fault screen (a large dim clock; with upstream's status line, red for a fault, a smaller bright one), the
 first start's welcome, Info, the cleaning programs (descale, a timed flush: the step, the time, a bar to the total and Stop) and the
 warning question have drinks versions; the profile picker leads to the drinks. The summary's graph is `drinks/DrinksGraph`: bar and ml/s on the left scale, the weight
 (or pump %) on the right, seconds along the bottom.
