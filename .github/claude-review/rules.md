@@ -143,13 +143,13 @@ test of the timeout or the latch that was removed or loosened.
 ### Heater and sensor tasks
 
 Paths: `lib/GaggiMateController/src/peripherals/{Heater,HeaterCoordinator,Max31855Thermocouple,NtcThermistor,ADSAdc,DimmedPump,TemperatureSensor}.{cpp,h}`,
-`test/fork/test_thermocouple_cutoff/**`
+`test/fork/test_thermocouple_cutoff/**`, `test/fork/test_heater_autotune/**`
 
 Heater.cpp holds the thermal-runaway shutoff, TemperatureSensor.h its 170 C limit (`MAX_SAFE_TEMP`), and these task
 loops carry the task watchdog's marks. Blocking: a higher temperature limit or a later or weaker runaway shutoff; a
 sensor error that no longer stops the heater; a watchdog mark that moved, was removed or now runs on a path that does
 not prove the task is making progress; a new unbounded wait inside a control task; a test of the temperature or read-error
-cut-off that was removed or loosened.
+cut-off, or of the autotune loop's watchdog marks and reported duty, that was removed or loosened.
 
 ### Heater-rise check and temperature limits
 
@@ -178,13 +178,15 @@ the owner's decision:
 
 Paths: `lib/GaggiMateController/src/GaggiMateController.{cpp,h}`, `src/controller/main.cpp`, `fork/stm32/app/main.cpp`,
 `fork/stm32/app/gm_controller_hooks.cpp`, `fork/lib/gm_hooks/src/GmControllerHooks.h`,
+`fork/lib/gm_hooks/src/GmLinkWatch.h`, `test/fork/test_link_watch/**`,
 `fork/stm32/lib/runtime/src/LatchHold.h`, `test/fork/test_latch_hold/**`,
-`fork/stm32/lib/runtime/src/gm_slots_confirm_logic.h`
+`fork/stm32/lib/runtime/src/gm_slots_confirm_logic.h`, `test/fork/test_slots_confirm/**`
 
 This holds the stop on a lost link (no ping for 20 s), the thermal-runaway shutdown, the slot confirm and the idle gate
 before a firmware update. Blocking: a longer or removable ping timeout; a message that counts as a ping without proving
 the display is alive; an output left on after either shutdown; the latch hold no longer covering error 4, 64, 65 or
-66 or one of the outputs it checks, or built only under a flag; a test of the latch hold that was removed or loosened; an
+66 or one of the outputs it checks, or built only under a flag; a test of the link watch, the latch hold or the slot
+confirm that was removed or loosened; an
 update that can start while the heater, pump or valve is in use; a trial image confirmed earlier or on weaker conditions.
 
 ### Controller build flags

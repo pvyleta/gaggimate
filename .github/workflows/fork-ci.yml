@@ -1,4 +1,5 @@
-# The fork's own checks. Upstream's check.yml and ota-testbench.yml run beside it, unchanged.
+# The fork's own checks. Upstream's check.yml runs beside it, unchanged. Upstream's ota-testbench.yml is disabled in the
+# repository's settings: the native job here runs the same suites.
 #
 # The one check to require is ci-gate: it fails when any job here failed or was cancelled. A job that a change does not
 # need reports as skipped, so it is never missing.
@@ -14,8 +15,10 @@ on:
 permissions:
   contents: read
 
+# A push to master has a group of its own: in a shared one the next merge would drop a run that still waits, and if that
+# merge changed only docs, nothing would build or test the dropped commit.
 concurrency:
-  group: fork-ci-${{ github.ref }}
+  group: fork-ci-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -116,6 +119,15 @@ jobs:
       - run: python fork/scripts/ci/check_wide_ui.py
       # The check that decides whether an install needs the owner's yes (AGENTS.md hard rule 5).
       - run: python -m unittest discover -s fork/scripts/dev -p "test_install_needs_owner.py"
+      # The tool that installs builds on the machine and reads it, and the guided drill for tests on it, against a
+      # made-up machine. The same client version as in the sim job.
+      - run: pip install websocket-client==1.8.0
+      - run: python -m unittest discover -s fork/scripts/bench -p "test_gm.py"
+      - run: python -m unittest discover -s fork/scripts/bench -p "test_drill.py"
+      # The check of the stock images that an upstream merge relies on.
+      - run: python -m unittest discover -s fork/scripts/ci -p "test_check_upstream_stock.py"
+      # The files a new checkout needs before its first build.
+      - run: python -m unittest discover -s fork/scripts/dev -p "test_prepare_checkout.py"
       # The slot header layout: the bootloader's C++ header is the one source, and the Python writer of slot.bin and the
       # bench reader must match it.
       - run: python -m unittest discover -s fork/scripts/build -p "test_slot_layout.py"
@@ -217,6 +229,9 @@ jobs:
           name: display-wide-191-factory
           path: display-wide-191-factory.bin
           retention-days: 7
+      # Desk only, so nothing is kept: this only shows that it still builds. Last, for the same reason as above.
+      - name: Build the wide display's desk demo
+        run: bash fork/scripts/ci/build_report.sh display-wide-demo
 
   native:
     needs: changes
