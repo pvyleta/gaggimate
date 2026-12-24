@@ -623,7 +623,7 @@ So `GmControllerHooks::loopPass()`, on the loop task after each `loop()`, first 
 build: on every loop pass while `errorState` is `ERROR_CODE_RUNAWAY` (4), `ERROR_CODE_ZERO_CROSS` (64),
 `ERROR_CODE_HEATER_RISE` (65) or `ERROR_CODE_PRESSURE_SENSOR` (66), a setpoint above 0 or an autotune on either boiler, pump power above 0, a pressure
 or flow target of the pump (which `DimmedPump` holds at power 0 while the reading is stale, and would run on once
-samples come again), or an open brew, refill or hot-water valve is stopped again with `stopOutputs()`, with the log line `Output back on while error
+samples come again), an open brew, refill or hot-water valve, or an alt relay (SSR2) that is on is stopped again with `stopOutputs()`, with the log line `Output back on while error
 <code> refuses commands: stopping heater, pump and valve again`. No command gets past the error check once the error is
 set, so this closes the window within one loop pass, about 250 ms. Stopping again while 66 stands does not keep it from
 clearing: it clears on pressure samples alone (`gm_pressure_guard_logic.h`), and only on the loop task, so it cannot
