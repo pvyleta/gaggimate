@@ -94,6 +94,8 @@ npm test -- --project=chromium --ui     # step through the tests and look at the
 
 - A page that sends a request `machine.js` has no answer for fails its test: add the answer to `handlers`.
 - Find elements by their role or label, as a user does, and check what the page sent with `machine.sent('req:...')`.
+- A tool that runs the pump calls `testPumpTool` (`pump-tool.js`) in its spec: it tests Stop, refusals, a dropped
+  connection and processes the tool did not start.
 - When CI's `web-browser` job fails, its artifact `web-browser-report` holds the screenshots and traces:
   `npx playwright show-report <unzipped folder>`.
 - Where Playwright cannot download its browsers, `CHROMIUM_PATH=<a Chromium>` makes the `chromium` project use that one.
