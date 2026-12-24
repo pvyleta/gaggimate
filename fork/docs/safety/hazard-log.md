@@ -53,7 +53,7 @@ first cannot be told: the cutout is a second stop, not one that opens early and 
 | ID | Hazard | Harm | Can it happen here | What stops it today |
 |---|---|---|---|---|
 | H-01 | Boiler overheats, reading true | Medium | Yes | 170 C cut-off, task watchdog, fail-safe; the cutout and the thermal fuse |
-| H-02 | Boiler overheats, reading wrong but plausible | Medium | Yes | Heater-rise check (ADR 43; on the machine since 2026-12-13, never made to trip there), the standby timeout, the cutout and the thermal fuse |
+| H-02 | Boiler overheats, reading wrong but plausible | Medium | Yes | Heater-rise check (ADR 43; in daily use, never made to trip on the machine), the standby timeout, the cutout and the thermal fuse |
 | H-03 | Heater stuck on in hardware | Medium | Yes | Only the cutout, the thermal fuse and the power switch |
 | H-04 | Loads switch on at power-up or reset | Low | The valve, for microseconds to milliseconds, on a BlackPill with an LED on PC13 (assumed); the rest no | Hardware, then the bootloader and each image's first instructions |
 | H-05 | Pump left on when the zero-cross stops | Low | Yes | Zero-cross watchdog (T-71) |
@@ -129,8 +129,9 @@ Was R-26 and R-T95-1.
   [lab notebook, 2026-12-24](../lab-notebook/2026-12-24.md)); it was never made to trip there.
 - **Open.** Nothing planned. A recorded run on the machine (T-93): accepted, skipped on the owner's word (2026-12-24,
   #431); daily use with the check on stands in for it. Not recorded: whether error 65 ever showed in those days, and
-  which window was in force. In the model's slow version this machine's own window is within 0.5 s of a false trip
-  (faults-and-watchdog.md section 7.5). A false trip stops the heater until a restart and shows error 65.
+  which window was in force. In the model's slow version the 20.9 s window, calculated from this machine's measurement
+  (T-27), is within 0.5 s of a false trip (faults-and-watchdog.md section 7.5). A false trip stops the heater until a
+  restart and shows error 65.
 
 ### H-03: The heater is stuck on in hardware
 
