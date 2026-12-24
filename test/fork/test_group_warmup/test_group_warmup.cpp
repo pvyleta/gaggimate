@@ -504,6 +504,15 @@ void test_a_new_target_keeps_the_boost_and_the_hold() {
     TEST_ASSERT_TRUE(lowered);
     TEST_ASSERT_TRUE(heldAfterLowering);
     TEST_ASSERT_FALSE(l.holdsBrew(3600 * 1000));
+
+    // Without a boost there is nothing to hold: a cooler profile on a hot start is plain heating.
+    Warmup h;
+    h.configure("", RATE, 6.0f);
+    h.update(0, TARGET, 0.0f, 0.0f, false, true);
+    h.update(1000, TARGET, 0.03f, TARGET, true, true);
+    TEST_ASSERT_EQUAL(static_cast<int>(Phase::Settle), static_cast<int>(h.getPhase()));
+    h.update(2000, TARGET, 0.03f, TARGET - 5.0f, true, true);
+    TEST_ASSERT_FALSE(h.holdsBrew(2000));
 }
 
 void test_bad_reading_or_switch_off_hands_back() {

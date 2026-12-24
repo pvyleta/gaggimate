@@ -393,8 +393,10 @@ class Warmup {
         if (phase == Phase::Boost)
             boostC = std::fmax(target, boostFor(t0, target));
         else if (phase == Phase::Settle) {
-            hold = true; // a lower target leaves the boiler above it; update() frees shots once it is down there
-            holdSinceMs = nowMs;
+            if (boosted) { // a lower target leaves the boosted boiler above it; update() frees shots once it is down there
+                hold = true;
+                holdSinceMs = nowMs;
+            }
             startSettle(nowMs);
         }
     }
