@@ -16,9 +16,24 @@ bool read(TouchGuard &guard, bool touched, int x, int y, uint32_t now) {
 }
 } // namespace
 
-void test_a_touch_elsewhere_passes_at_once() {
+void test_a_touch_passes_at_its_second_read() {
     TouchGuard guard;
-    TEST_ASSERT_TRUE(read(guard, true, 67, 104, 1000));
+    TEST_ASSERT_FALSE(read(guard, true, 67, 104, 1000));
+    TEST_ASSERT_TRUE(read(guard, true, 67, 104, 1010));
+}
+
+void test_single_reads_never_add_up_to_a_touch() {
+    TouchGuard guard;
+    for (uint32_t t = 1000; t < 2000; t += 20) {
+        TEST_ASSERT_FALSE(read(guard, true, 67, 104, t));
+        TEST_ASSERT_FALSE(read(guard, false, 0, 0, t + 10));
+    }
+}
+
+void test_a_fast_swipe_passes_at_its_second_read() {
+    TouchGuard guard;
+    TEST_ASSERT_FALSE(read(guard, true, 300, 104, 1000));
+    TEST_ASSERT_TRUE(read(guard, true, 250, 104, 1010));
 }
 
 void test_a_one_sample_touch_at_the_last_point_is_dropped() {
@@ -77,7 +92,8 @@ void test_a_stuck_touch_is_ignored_until_it_lifts() {
     TEST_ASSERT_FALSE(read(guard, true, 200, 100, 60030));
     TEST_ASSERT_FALSE(read(guard, false, 0, 0, 60060));
     TEST_ASSERT_FALSE(read(guard, false, 0, 0, 60090));
-    TEST_ASSERT_TRUE(read(guard, true, 200, 100, 60120));
+    TEST_ASSERT_FALSE(read(guard, true, 200, 100, 60120));
+    TEST_ASSERT_TRUE(read(guard, true, 200, 100, 60150));
 }
 
 void test_stop_works_while_a_touch_is_stuck() {
@@ -99,7 +115,9 @@ void test_a_stuck_touch_that_jumps_once_is_no_finger() {
 
 int main() {
     UNITY_BEGIN();
-    RUN_TEST(test_a_touch_elsewhere_passes_at_once);
+    RUN_TEST(test_a_touch_passes_at_its_second_read);
+    RUN_TEST(test_single_reads_never_add_up_to_a_touch);
+    RUN_TEST(test_a_fast_swipe_passes_at_its_second_read);
     RUN_TEST(test_a_one_sample_touch_at_the_last_point_is_dropped);
     RUN_TEST(test_a_dropped_touch_does_not_shorten_the_next_hold);
     RUN_TEST(test_a_stale_first_point_gives_way_to_the_finger);

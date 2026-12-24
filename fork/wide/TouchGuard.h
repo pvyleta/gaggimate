@@ -59,16 +59,18 @@ class TouchGuard {
         if (stuck)
             return leavesStuck(touched, x, y, now);
         if (!touched) {
-            heldAt = 0; // over while it was held: where it was is not known, so it is dropped
+            heldAt = 0; // over before it was passed on: dropped
+            return false;
+        }
+        // One read is no touch yet: a splash or a bad read must not press Start.
+        if (heldAt == 0) {
+            heldAt = now == 0 ? 1 : now;
             return false;
         }
         // The chip may report a new touch where the last one ended, before it has measured where the finger is. LVGL gives
         // a tap to what lies under its first point, so such a point waits until the finger shows elsewhere or stays there.
-        if (near(x, y, lastX, lastY, STALE_PX) && (heldAt == 0 || now - heldAt < STALE_MS)) {
-            if (heldAt == 0)
-                heldAt = now == 0 ? 1 : now;
+        if (near(x, y, lastX, lastY, STALE_PX) && now - heldAt < STALE_MS)
             return false;
-        }
         heldAt = 0;
         return true;
     }
