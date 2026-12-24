@@ -127,8 +127,8 @@ void DrinksAsk::wordWarnings() {
     std::string text;
     _offTarget = boiler.offTarget;
     if (_offTarget) {
-        const int shot = static_cast<int>(_controller->getProfileManager()->getSelectedProfile().temperature + 0.5f);
-        const int now = static_cast<int>(_controller->getCurrentTemp() + 0.5f);
+        const int shot = degrees(_controller->getProfileManager()->getSelectedProfile().temperature);
+        const int now = degrees(_controller->getCurrentTemp());
         char buf[96];
         std::snprintf(buf, sizeof(buf), "The boiler isn't at %d\xC2\xB0 yet", shot);
         title = buf;

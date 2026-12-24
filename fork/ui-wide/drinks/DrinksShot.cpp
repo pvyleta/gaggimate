@@ -275,7 +275,8 @@ void DrinksShot::updateGroupHint(View view) {
     setHidden(_groupHint, !ready || text == nullptr);
     showBoiler(ready, boiler);
     // While the boost holds shots, or the boiler is too hot with no way to cool it here, Start shows that it waits.
-    const lv_opa_t opa = ready && (group.held || (boiler.tooHot && !_startCools)) ? LV_OPA_40 : LV_OPA_COVER;
+    // A boiler too hot answers for itself: Cool stays live even while the warm-up still holds shots.
+    const lv_opa_t opa = ready && (boiler.tooHot ? !_startCools : group.held) ? LV_OPA_40 : LV_OPA_COVER;
     if (lv_obj_get_style_opa(_start, 0) != opa)
         lv_obj_set_style_opa(_start, opa, 0);
 }
@@ -295,17 +296,16 @@ void DrinksShot::showBoiler(bool ready, const guard_view::GuardView &boiler) {
     char buf[48];
     if (hot) {
         std::snprintf(buf, sizeof(buf),
-                      "%.0f \xC2\xB0"
+                      "%d \xC2\xB0"
                       "C",
-                      _controller->getCurrentTemp());
+                      degrees(_controller->getCurrentTemp()));
         if (!_hotShown)
             lv_obj_set_style_text_color(_sub, kTooHot, 0);
         setText(_sub, buf);
         std::snprintf(buf, sizeof(buf),
-                      boiler.cooling == guard_view::GuardView::Cooling::TankLow
-                          ? "Brew at %.0f\xC2\xB0 or below \xC2\xB7 tank low"
-                          : "Brew at %.0f\xC2\xB0 or below",
-                      boiler.limit);
+                      boiler.cooling == guard_view::GuardView::Cooling::TankLow ? "Brew at %d\xC2\xB0 or below \xC2\xB7 tank low"
+                                                                                : "Brew at %d\xC2\xB0 or below",
+                      degrees(boiler.limit));
         setCaptionText(buf);
     } else {
         _hotShown = false;
@@ -313,9 +313,9 @@ void DrinksShot::showBoiler(bool ready, const guard_view::GuardView &boiler) {
         if (!ready)
             return; // the shot or its summary writes its own
         std::snprintf(buf, sizeof(buf),
-                      "%.0f \xC2\xB0"
+                      "%d \xC2\xB0"
                       "C",
-                      _controller->getTargetTemp());
+                      degrees(_controller->getTargetTemp()));
         setText(_sub, buf);
         setCaptionText(_profileName.c_str());
     }
@@ -850,9 +850,9 @@ void DrinksShot::fill(const drinks::Drink &drink) {
     }
     lv_label_set_text(_tenths, "");
     std::snprintf(buf, sizeof(buf),
-                  "%.0f \xC2\xB0"
+                  "%d \xC2\xB0"
                   "C",
-                  _controller->getTargetTemp());
+                  degrees(_controller->getTargetTemp()));
     lv_obj_set_style_text_font(_sub, &drinks_font_value_28, 0); // the target, as big as the home shows it
     lv_obj_set_style_text_color(_sub, kCream, 0);
     _hotShown = false; // showBoiler() puts the boiler back if it is too hot
@@ -868,9 +868,9 @@ std::string DrinksShot::keyOf(const drinks::Drink &drink) const {
     Profile &p = _controller->getProfileManager()->getSelectedProfile();
     const float target = p.isVolumetric() && _controller->isVolumetricAvailable() ? p.getTotalVolume() : 0.0f;
     char buf[48];
-    std::snprintf(buf, sizeof(buf), "|%d|%.0f|%.0f|", static_cast<int>(drink.icon), target, _controller->getTargetTemp());
+    std::snprintf(buf, sizeof(buf), "|%d|%.0f|%d|", static_cast<int>(drink.icon), target, degrees(_controller->getTargetTemp()));
     const guard_view::GuardView boiler = guard_view::guardView(_controller);
-    const int hot = boiler.tooHot ? static_cast<int>(_controller->getCurrentTemp() + 0.5f) : 0; // as showBoiler() draws it
+    const int hot = boiler.tooHot ? degrees(_controller->getCurrentTemp()) : 0; // as showBoiler() draws it
     return drink.id + "|" + drink.name + "|" + p.label.c_str() + buf + (_controller->drinkGrindsNow() ? "g" : "b") +
            std::to_string(hot) + (boiler.cooling == guard_view::GuardView::Cooling::Possible ? "c" : "");
 }
@@ -1338,15 +1338,16 @@ void DrinksShot::start() {
         show(View::Hidden);
         return;
     }
-    if (group_view::groupView(_controller).held)
-        return; // the boost or its coast: the warm-up holds the shot, and the status bar says why
     const guard_view::GuardView boiler = guard_view::guardView(_controller);
     if (boiler.tooHot) {
-        // Held until the boiler falls to the limit; Start cools it where it can, after a question.
+        // Held until the boiler falls to the limit; Start cools it where it can, after a question. This comes before
+        // the warm-up's hold, which can outlast its boost when steam heated the boiler meanwhile.
         if (boiler.cooling == guard_view::GuardView::Cooling::Possible)
             DrinksPlugin::instance().askCooling();
         return;
     }
+    if (group_view::groupView(_controller).held)
+        return; // the boost or its coast: the warm-up holds the shot, and the status bar says why
     if (DrinksPlugin::instance().askBeforeBrew())
         return;              // the group still warms: DrinksAsk asks, and its Brew now brews
     _controller->activate(); // the next loop() sees the brew and runs the shot from here
