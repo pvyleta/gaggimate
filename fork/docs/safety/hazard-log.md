@@ -129,8 +129,9 @@ Was R-26 and R-T95-1.
   [lab notebook, 2026-12-24](../lab-notebook/2026-12-24.md)); it was never made to trip there.
 - **Open.** Nothing planned. A recorded run on the machine (T-93): accepted, skipped on the owner's word (2026-12-24,
   #431); daily use with the check on stands in for it. The owner remembers no error 65 in those days and no autotune
-  after 2026-12-13 (a recollection, UNVERIFIED). The window in force was not read: with no stored step response it was
-  45 s, and is 35 s since the Gaggia Classic profile was selected on 2026-12-24 (DERIVED, ADR 44). In the model's slow
+  after 2026-12-13 (a recollection, UNVERIFIED). The window in force was not read. With no stored step response it was
+  35 s or 45 s, depending on whether the Gaggia Classic profile was still selected (it was on 2026-12-07 and was not on
+  2026-12-24), and it is 35 s since that profile was selected again on 2026-12-24 (DERIVED, ADR 44). In the model's slow
   version the 20.9 s window, calculated from this machine's measurement (T-27), is within 0.5 s of a false trip
   (faults-and-watchdog.md section 7.5). A false trip stops the heater until a restart and shows error 65.
 
