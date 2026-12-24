@@ -142,18 +142,22 @@ test of the timeout or the latch that was removed or loosened.
 
 ### Heater and sensor tasks
 
-Paths: `lib/GaggiMateController/src/peripherals/{Heater,HeaterCoordinator,Max31855Thermocouple,NtcThermistor,ADSAdc,DimmedPump,TemperatureSensor}.{cpp,h}`
+Paths: `lib/GaggiMateController/src/peripherals/{Heater,HeaterCoordinator,Max31855Thermocouple,NtcThermistor,ADSAdc,DimmedPump,TemperatureSensor}.{cpp,h}`,
+`test/fork/test_thermocouple_cutoff/**`
 
 Heater.cpp holds the thermal-runaway shutoff, TemperatureSensor.h its 170 C limit (`MAX_SAFE_TEMP`), and these task
 loops carry the task watchdog's marks. Blocking: a higher temperature limit or a later or weaker runaway shutoff; a
 sensor error that no longer stops the heater; a watchdog mark that moved, was removed or now runs on a path that does
-not prove the task is making progress; a new unbounded wait inside a control task.
+not prove the task is making progress; a new unbounded wait inside a control task; a test of the temperature or read-error
+cut-off that was removed or loosened.
 
 ### Heater-rise check and temperature limits
 
 Paths: `fork/stm32/lib/runtime/src/HeaterRiseGuard.h`, `fork/stm32/lib/runtime/src/ThermocoupleFilter.h`,
 `fork/stm32/lib/runtime/src/gm_pressure_guard*`, `fork/display/ProfileBoilerStep.h`, `fork/display/ScaledTempOffset.h`,
-`test/fork/test_heater_rise_guard/**`, `fork/sim-stm32/tests/heater_rise.robot`
+`test/fork/test_heater_rise_guard/**`, `test/fork/test_thermocouple_filter/**`, `test/fork/test_pressure_guard/**`,
+`test/fork/test_profile_boiler_step/**`, `test/fork/test_scaled_temp_offset/**`,
+`fork/sim-stm32/tests/heater_rise.robot`
 
 The heater-rise check stops a heater that runs hard while the boiler's reading does not rise, as with a thermocouple that
 came off the boiler; no other stop sees that (ADR 43, `fork/docs/architecture/faults-and-watchdog.md` section 7). The
@@ -174,13 +178,14 @@ the owner's decision:
 
 Paths: `lib/GaggiMateController/src/GaggiMateController.{cpp,h}`, `src/controller/main.cpp`, `fork/stm32/app/main.cpp`,
 `fork/stm32/app/gm_controller_hooks.cpp`, `fork/lib/gm_hooks/src/GmControllerHooks.h`,
-`fork/stm32/lib/runtime/src/LatchHold.h`, `fork/stm32/lib/runtime/src/gm_slots_confirm_logic.h`
+`fork/stm32/lib/runtime/src/LatchHold.h`, `test/fork/test_latch_hold/**`,
+`fork/stm32/lib/runtime/src/gm_slots_confirm_logic.h`
 
 This holds the stop on a lost link (no ping for 20 s), the thermal-runaway shutdown, the slot confirm and the idle gate
 before a firmware update. Blocking: a longer or removable ping timeout; a message that counts as a ping without proving
-the display is alive; an output left on after either shutdown; the latch hold no longer covering error 4, 64 or 66 or
-one of the outputs it checks, or built only under a flag; an update that can start while the heater, pump or valve is in
-use; a trial image confirmed earlier or on weaker conditions.
+the display is alive; an output left on after either shutdown; the latch hold no longer covering error 4, 64, 65 or
+66 or one of the outputs it checks, or built only under a flag; a test of the latch hold that was removed or loosened; an
+update that can start while the heater, pump or valve is in use; a trial image confirmed earlier or on weaker conditions.
 
 ### Controller build flags
 
