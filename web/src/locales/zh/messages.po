@@ -1196,10 +1196,6 @@ msgstr "无法加载发行说明"
 msgid "Could not load the saved profile."
 msgstr "无法加载已保存的曲线。"
 
-#: src/components/PumpFlowCalibration/manual/runShot.js
-msgid "Could not put the machine in Standby: {reason}"
-msgstr "无法将机器切换到待机：{reason}"
-
 #: src/pages/ProfileEdit/ProfileImageUpload.jsx
 msgid "Could not read this image."
 msgstr "无法读取此图片。"
@@ -4544,6 +4540,10 @@ msgstr "恢复配置默认值"
 msgid "Restoring previous profile..."
 msgstr "正在恢复之前的曲线..."
 
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "Restoring the previous profile is waiting for the connection."
+msgstr "正在等待连接恢复，以恢复之前的曲线。"
+
 #: src/pages/ShotAnalyzer/components/shotChart/controls/chartReplayControls.jsx
 msgid "Resume replay"
 msgstr "继续回放"
@@ -6054,6 +6054,10 @@ msgid "The Measure phase lasted {holdTime} s of {holdSeconds} s. Was the run sto
 msgstr "Measure 阶段持续了 {holdTime} 秒（共 {holdSeconds} 秒）。运行是否提前停止了？"
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "The mode or profile was changed on the machine while the connection was down, so this run did not put it in Standby."
+msgstr "连接中断期间，咖啡机上的模式或曲线已更改，因此本次测试没有将其切换到待机状态。"
+
+#: src/components/PumpFlowCalibration/manual/runShot.js
 msgid "The mode or profile was changed on the machine, so this run did not start."
 msgstr "咖啡机上的模式或曲线已更改，因此本次测试未启动。"
 
@@ -6104,6 +6108,10 @@ msgstr "萃取记录中没有 {pressure} bar 的 Measure 阶段。运行是否�
 #: src/components/PumpFlowCalibration/manual/useManualCalibration.js
 msgid "The shot log shows no pump flow."
 msgstr "萃取记录中没有水泵流量。"
+
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "The stop is waiting for the connection. To stop the run now, stop it at the machine."
+msgstr "停止操作正在等待连接恢复。如需立即停止本次测试，请在咖啡机上停止。"
 
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "The temperature did not rise. Check the heater wiring, the SSR and the thermal fuses."
