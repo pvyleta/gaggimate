@@ -879,6 +879,10 @@ msgstr "マシンとの接続を確認して、もう一度お試しください
 msgid "Choose another machine"
 msgstr "別のマシンを選択"
 
+#: src/components/MachineProfileControl.jsx
+msgid "Choose Custom to edit the dual boiler hardware."
+msgstr "デュアルボイラーのハードウェアを編集するには「カスタム」を選択してください。"
+
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "Choose which source to prefer when both hardware and Bluetooth scales are available."
 msgstr "ハードウェアスケールと Bluetooth スケールの両方が利用できる場合に、どちらを優先するかを選択します。"
@@ -2667,6 +2671,10 @@ msgstr "{field} の値が無効です: {valueError}"
 #: src/app/AppSettings.jsx
 msgid "iOS only lets GaggiMate stay connected to your machines while the app is open. Notifications stop a few seconds after you switch to another app or lock your phone."
 msgstr "iOS では、アプリを開いている間しか GaggiMate がマシンとの接続を維持できません。別のアプリに切り替えたりスマートフォンをロックしたりすると、数秒後に通知が停止します。"
+
+#: src/components/MachineProfileControl.jsx
+msgid "Keep my current values"
+msgstr "現在の値を維持"
 
 #: src/pages/Settings/PluginCard.jsx
 msgid "Keep selected profile"
@@ -4536,6 +4544,10 @@ msgstr "再起動"
 msgid "Restore profile defaults"
 msgstr "プロファイルのデフォルトに戻す"
 
+#: src/components/MachineProfileControl.jsx
+msgid "Restore the profile's value: {label}"
+msgstr "プロファイルの値に戻す: {label}"
+
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Restoring previous profile..."
 msgstr "以前のプロファイルを復元中..."
@@ -4925,8 +4937,8 @@ msgid "Selected profile"
 msgstr "選択中のプロファイル"
 
 #: src/components/MachineProfileControl.jsx
-msgid "Selecting a profile prefills the values. Save to apply. Choose Custom to edit machine values."
-msgstr "プロファイルを選択すると値が入力されます。保存すると適用されます。マシンの値を編集するにはカスタムを選択してください。"
+msgid "Selecting a profile prefills the values. Save to apply. You can change single values and keep the profile."
+msgstr "プロファイルを選択すると値が自動入力されます。保存すると適用されます。プロファイルを維持したまま個別の値を変更できます。"
 
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Selecting calibration profile..."
@@ -4976,10 +4988,6 @@ msgstr "最大列数を設定します。小さい画面では、メトリクス
 #: src/pages/Settings/index.jsx
 msgid "Settings"
 msgstr "設定"
-
-#: src/components/MachineProfileControl.jsx
-msgid "Settings differ from this profile. Reload to restore profile defaults."
-msgstr "設定がこのプロファイルと異なります。再読み込みするとプロファイルのデフォルトに戻ります。"
 
 #: src/pages/Settings/tabs/GeneralTab.jsx
 msgid "Settings for this phone, like the theme and notifications, are in <0>App Settings</0>. The dashboard layout is in the dashboard's customize view."
@@ -5317,6 +5325,10 @@ msgstr "一部のショットにショットのタイムスタンプがありま
 #: src/pages/Statistics/components/statisticsView/helpers.js
 msgid "Some shots have no usable shot timestamp. Date filtering may exclude them unless upload time is available."
 msgstr "一部のショットに使用可能なショットのタイムスタンプがありません。アップロード時刻がない場合、日付による絞り込みで除外されることがあります。"
+
+#: src/components/MachineProfileControl.jsx
+msgid "Some values differ from this profile. Reload to restore all of them."
+msgstr "一部の値がこのプロファイルと異なります。再読み込みするとすべて元に戻ります。"
 
 #: src/pages/ShotAnalyzer/components/shotDetails/ShotDetailsCard.jsx
 #: src/pages/ShotHistory/ShotNotesCard.jsx

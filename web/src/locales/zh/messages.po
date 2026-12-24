@@ -879,6 +879,10 @@ msgstr "请检查与咖啡机的连接，然后重试。"
 msgid "Choose another machine"
 msgstr "选择其他咖啡机"
 
+#: src/components/MachineProfileControl.jsx
+msgid "Choose Custom to edit the dual boiler hardware."
+msgstr "选择“自定义”以编辑双锅炉硬件。"
+
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "Choose which source to prefer when both hardware and Bluetooth scales are available."
 msgstr "选择同时存在硬件秤和蓝牙秤时优先使用的来源。"
@@ -2667,6 +2671,10 @@ msgstr "{field} 的值无效：{valueError}"
 #: src/app/AppSettings.jsx
 msgid "iOS only lets GaggiMate stay connected to your machines while the app is open. Notifications stop a few seconds after you switch to another app or lock your phone."
 msgstr "iOS 仅允许 GaggiMate 在应用打开时与咖啡机保持连接。切换到其他应用或锁屏几秒后，通知将停止。"
+
+#: src/components/MachineProfileControl.jsx
+msgid "Keep my current values"
+msgstr "保留我当前的数值"
 
 #: src/pages/Settings/PluginCard.jsx
 msgid "Keep selected profile"
@@ -4536,6 +4544,10 @@ msgstr "重启"
 msgid "Restore profile defaults"
 msgstr "恢复配置默认值"
 
+#: src/components/MachineProfileControl.jsx
+msgid "Restore the profile's value: {label}"
+msgstr "恢复配置文件的数值：{label}"
+
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Restoring previous profile..."
 msgstr "正在恢复之前的曲线..."
@@ -4925,8 +4937,8 @@ msgid "Selected profile"
 msgstr "已选曲线"
 
 #: src/components/MachineProfileControl.jsx
-msgid "Selecting a profile prefills the values. Save to apply. Choose Custom to edit machine values."
-msgstr "选择配置会预填参数，保存后生效。选择“自定义”可编辑咖啡机参数。"
+msgid "Selecting a profile prefills the values. Save to apply. You can change single values and keep the profile."
+msgstr "选择配置文件会预填数值。保存后生效。您可以修改个别数值并保留该配置文件。"
 
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Selecting calibration profile..."
@@ -4976,10 +4988,6 @@ msgstr "设置最大列数。在较小屏幕上会使用更少的列以保持指
 #: src/pages/Settings/index.jsx
 msgid "Settings"
 msgstr "设置"
-
-#: src/components/MachineProfileControl.jsx
-msgid "Settings differ from this profile. Reload to restore profile defaults."
-msgstr "设置与此配置不一致。重新加载以恢复配置默认值。"
 
 #: src/pages/Settings/tabs/GeneralTab.jsx
 msgid "Settings for this phone, like the theme and notifications, are in <0>App Settings</0>. The dashboard layout is in the dashboard's customize view."
@@ -5317,6 +5325,10 @@ msgstr "部分萃取没有萃取时间戳。请选择日期处理方式。"
 #: src/pages/Statistics/components/statisticsView/helpers.js
 msgid "Some shots have no usable shot timestamp. Date filtering may exclude them unless upload time is available."
 msgstr "部分萃取没有可用的萃取时间戳。除非有上传时间，否则日期筛选可能会将其排除。"
+
+#: src/components/MachineProfileControl.jsx
+msgid "Some values differ from this profile. Reload to restore all of them."
+msgstr "部分数值与此配置文件不同。重新加载可全部恢复。"
 
 #: src/pages/ShotAnalyzer/components/shotDetails/ShotDetailsCard.jsx
 #: src/pages/ShotHistory/ShotNotesCard.jsx

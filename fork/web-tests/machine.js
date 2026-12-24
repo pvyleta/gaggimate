@@ -183,12 +183,16 @@ export class Machine {
   }
 
   async install(page) {
-    await page.route('**/api/**', route => {
+    await page.route('**/api/**', async route => {
       const { pathname } = new URL(route.request().url());
       if (pathname === '/api/settings') {
         // A save carries only the fields it changes.
         if (route.request().method() === 'POST') {
-          const fields = Object.fromEntries(new URLSearchParams(route.request().postData()));
+          // The Settings page sends a multipart form, the other pages a URL-encoded one.
+          const body = new Response(route.request().postDataBuffer(), {
+            headers: { 'content-type': route.request().headers()['content-type'] },
+          });
+          const fields = Object.fromEntries(await body.formData());
           this.settingsSaves.push(fields);
           Object.assign(this.settings, fields);
         }
