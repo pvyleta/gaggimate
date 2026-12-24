@@ -155,6 +155,51 @@ test('a flash error during the write stops the run', async () => {
   await assert.rejects(flashBlackPill(stlink, makeImages()), /flash reported an error after writing the block at 0x08000400 \(FLASH_SR 0x00000040\)/);
 });
 
+// The page tells the user that the chip was erased only once `erasing` has been called.
+async function runCountingErases(chip) {
+  let erasing = 0;
+  const stlink = await openStlink(new MockStlinkDevice(chip));
+  let error = null;
+  try {
+    await flashBlackPill(stlink, makeImages(), {
+      erasing: () => {
+        assert.equal(chip.massErases, 0, 'reported before the erase starts');
+        erasing++;
+      },
+    });
+  } catch (e) {
+    error = e;
+  }
+  return { error, erasing };
+}
+
+test('a failure before the erase is not reported as an erased chip', async () => {
+  const locked = new SimulatedF411();
+  Object.defineProperty(locked, 'locked', { get: () => true, set: () => {} });
+  const unlock = await runCountingErases(locked);
+  assert.match(unlock.error.message, /did not unlock/);
+  assert.equal(unlock.erasing, 0);
+  assert.equal(locked.massErases, 0);
+
+  const stuck = new SimulatedF411();
+  Object.defineProperty(stuck, 'sr', { get: () => 1 << 4, set: () => {} }); // WRPERR that does not clear
+  const status = await runCountingErases(stuck);
+  assert.match(status.error.message, /after clearing its status/);
+  assert.equal(status.erasing, 0);
+  assert.equal(stuck.massErases, 0);
+});
+
+test('a failure after the erase has started is reported as an erased chip', async () => {
+  const chip = new SimulatedF411();
+  chip.programWord = () => {
+    chip.sr |= 1 << 6; // PGPERR
+  };
+  const { error, erasing } = await runCountingErases(chip);
+  assert.match(error.message, /flash reported an error/);
+  assert.equal(erasing, 1);
+  assert.equal(chip.massErases, 1);
+});
+
 test('the image checks refuse wrong, swapped and incomplete files', () => {
   const good = makeImages();
   assert.doesNotThrow(() => checkImages(good));

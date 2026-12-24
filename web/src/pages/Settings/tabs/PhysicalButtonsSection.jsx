@@ -43,7 +43,7 @@ export function PhysicalButtonsSection({ formData, onChange, profiles = [] }) {
           triggers the water button behavior.
         </Trans>
       </p>
-      <fieldset className='mb-4' disabled={!!formData.machineProfileSelection}>
+      <fieldset className='mb-4'>
         <ToggleField
           label={t`Momentary Buttons`}
           htmlFor='momentaryButtons'

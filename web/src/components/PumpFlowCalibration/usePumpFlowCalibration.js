@@ -1,10 +1,12 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'preact/hooks';
 import { ApiServiceContext, machine, updateSettingsCache } from '../../services/ApiService.js';
 import { startBlock } from '../../utils/machineProcess.js';
-import { analyze, calibrationResults, parseCoeffs } from '../../utils/pumpFlowCalibration.js';
-import { postCoefficients } from './api.js';
+import { parseCoefficients } from '../../utils/manualPumpCalibration.js';
+import { analyze, calibrationResults } from '../../utils/pumpFlowCalibration.js';
+import { fetchCoefficients, postCoefficients } from './api.js';
 import { PHASE } from './constants.js';
 import { CALIBRATION_PROFILE } from './profile.js';
+import { errorText } from './manual/useManualCalibration.js';
 import {
   leftToOtherText,
   profileToRestore,
@@ -47,7 +49,6 @@ function stepLog(step) {
  * needs to render.
  *
  * @param {object} opts
- * @param {string} opts.currentCoeffs - Current `pumpModelCoeffs` value, format "X,Y".
  * @param {(newCoeffs: string) => void} [opts.onApplied] - Called after a successful save.
  *
  * Returns:
@@ -58,10 +59,11 @@ function stepLog(step) {
  * - saved: boolean — true after a successful save
  * - busy: boolean — convenience: phase === RUNNING || ANALYZING
  * - start: () => Promise<void> — kick off a calibration run
+ * - stop: () => void — end a run early
  * - apply: () => Promise<void> — write `results.newCoeffs` to the machine
  * - reset: () => void — return to IDLE and clear logs/results
  */
-export function usePumpFlowCalibration({ currentCoeffs, onApplied }) {
+export function usePumpFlowCalibration({ onApplied }) {
   const apiService = useContext(ApiServiceContext);
 
   const [phase, setPhase] = useState(PHASE.IDLE);
@@ -134,10 +136,8 @@ export function usePumpFlowCalibration({ currentCoeffs, onApplied }) {
     setPhase(PHASE.RUNNING);
 
     try {
-      // Validate the existing coefficients first so a malformed value can't
-      // waste a full calibration shot (water + scale + portafilter).
-      parseCoeffs(currentCoeffs);
-
+      // The pump model this run is measured with; its result is a factor on that model.
+      let coeffs = null;
       // Remember the profile to put back, so that Retry after a run that could not put it back still knows it.
       restoreProfileRef.current = profileToRestore(
         machine.value.status.selectedProfileId,
@@ -146,6 +146,11 @@ export function usePumpFlowCalibration({ currentCoeffs, onApplied }) {
       const run = startCalibrationShot(apiService, {
         profile: CALIBRATION_PROFILE,
         record: true,
+        // A value this tool cannot adjust must not waste a full calibration shot (water + scale + portafilter).
+        prepare: async () => {
+          coeffs = await fetchCoefficients();
+          parseCoefficients(coeffs);
+        },
         log: pushLog,
         onStep,
         // The scale's weight is in the shot itself, so a process after this run's does not change it.
@@ -162,19 +167,21 @@ export function usePumpFlowCalibration({ currentCoeffs, onApplied }) {
 
       const oneBar = analyze(shot.samples, 1);
       const nineBar = analyze(shot.samples, 9);
-      setResults(calibrationResults(currentCoeffs, oneBar, nineBar));
+      setResults(calibrationResults(coeffs, oneBar, nineBar));
 
       pushLog(t`Analysis complete.`, 'ok');
       setPhase(PHASE.DONE);
     } catch (err) {
-      const message = err.message;
+      const message = errorText(err);
       pushLog(t`Error: ${message}`, 'err');
       setPhase(PHASE.ERROR);
     } finally {
       runRef.current = null;
       inFlightRef.current = false;
     }
-  }, [apiService, currentCoeffs, onStep, pushLog]);
+  }, [apiService, onStep, pushLog]);
+
+  const stop = useCallback(() => runRef.current?.stop(), []);
 
   const apply = useCallback(async () => {
     if (!results) return;
@@ -195,5 +202,5 @@ export function usePumpFlowCalibration({ currentCoeffs, onApplied }) {
 
   const busy = phase === PHASE.RUNNING || phase === PHASE.ANALYZING;
 
-  return { phase, logs, results, saving, saved, busy, start, apply, reset };
+  return { phase, logs, results, saving, saved, busy, start, stop, apply, reset };
 }

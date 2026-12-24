@@ -10,7 +10,7 @@ test('a boiler above the limit takes the start button away and offers cooling', 
 }) => {
   await page.goto('/');
   await expect(start(page)).toBeVisible();
-  machine.status({ ct: 156.4, bg: HOT });
+  machine.report({ ct: 156.4, bg: HOT });
   await expect(
     page.getByText('Too hot to brew: 157 °C. Wait for 98 °C, about 14 min.'),
   ).toBeVisible();
@@ -32,7 +32,7 @@ test('cooling is offered while the hold of a boost that Steam cut short still st
 }) => {
   await page.goto('/');
   await expect(start(page)).toBeVisible();
-  machine.status({ ct: 140, bg: HOT, gwh: true });
+  machine.report({ ct: 140, bg: HOT, gwh: true });
   await expect(page.getByText('Too hot to brew: 140 °C.')).toBeVisible();
   await expect(page.getByText('Boost warm-up.')).toBeHidden();
   machine.handlers['req:cool:start'] = () => null;
@@ -47,7 +47,7 @@ test('while it cools the dashboard counts down, stops on a press and says how it
 }) => {
   await page.goto('/');
   await expect(start(page)).toBeVisible();
-  machine.status({
+  machine.report({
     ct: 120,
     bg: { ...HOT, c: 2, cs: 9 },
     process: { a: 1, u: 1, s: 'brew', l: 'Cool', e: 5000, tt: 'time', pt: 62000, pp: 5000 },
@@ -58,7 +58,7 @@ test('while it cools the dashboard counts down, stops on a press and says how it
   await page.getByRole('button', { name: 'Pause' }).click();
   await expect.poll(() => machine.sent('req:process:deactivate').length).toBe(1);
 
-  machine.status({ ct: 93, bg: { ...NORMAL, cr: 1 }, process: null });
+  machine.report({ ct: 93, bg: { ...NORMAL, cr: 1 }, process: null });
   await expect(page.getByText('Cooled. Close the wand.')).toBeVisible();
   await expect(start(page)).toBeVisible();
   await page.getByRole('button', { name: 'OK' }).click();
@@ -69,7 +69,7 @@ test('off the target the question names both temperatures, once', async ({ page,
   await page.goto('/');
   await expect(start(page)).toBeVisible();
   // The group still warms as well: its own question stays away.
-  machine.status({ ct: 96, bg: { ...NORMAL, o: true }, gwg: 1, gwh: false });
+  machine.report({ ct: 96, bg: { ...NORMAL, o: true }, gwg: 1, gwh: false });
   machine.handlers['req:process:activate'] = () => null;
   await start(page).click();
   await expect.poll(() => machine.sent('req:process:activate').length).toBe(1);

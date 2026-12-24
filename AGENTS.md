@@ -158,7 +158,8 @@ Every change goes through a pull request, docs included; the full procedure is i
    uses `--merge`). Swap the issue's label to `status: in review`. Never merge past the gate.
 4. Fix or answer every review comment and failed check, then resolve the thread. From the second round on, push only
    fixes for correctness, safety, a broken check or a real gap in the issue, all in one push; answer the rest in the
-   thread. Never write `@claude` in a comment.
+   thread. Never write `@claude` in a comment. Replies to CodeRabbit and other LLM reviewers, on this repository and on
+   the owner's upstream pull requests, need no yes from the owner; a reply to a human does.
 5. After the merge, fast-forward the main checkout's `master` (git-workflow.md, "After the merge").
 
 ## Documentation conventions
