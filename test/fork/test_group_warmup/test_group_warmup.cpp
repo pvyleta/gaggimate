@@ -211,6 +211,37 @@ void test_a_later_offset_sets_the_boost_and_keeps_the_learned_samples() {
     TEST_ASSERT_TRUE(rc.boost > ra.boost);
 }
 
+void test_a_classic_profile_sets_the_first_guess_and_learning_wins() {
+    TEST_ASSERT_EQUAL_FLOAT(2.4f, profileCFactor("gaggia-classic"));
+    TEST_ASSERT_EQUAL_FLOAT(2.3f, profileCFactor("gaggia-classic-pro"));
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, profileCFactor("profitec-move-220v"));
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, profileCFactor("delonghi-dedica"));
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, profileCFactor(""));
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, profileCFactor(nullptr));
+
+    Warmup unknown;
+    unknown.configure("", RATE);
+    TEST_ASSERT_FLOAT_WITHIN(1e-4, DEFAULT_C_FACTOR / RATE, unknown.heatNeed());
+    Warmup classic;
+    classic.configure("", RATE, 0.0f, profileCFactor("gaggia-classic"));
+    TEST_ASSERT_FLOAT_WITHIN(1e-4, 2.4f / RATE, classic.heatNeed());
+    Warmup learned;
+    learned.configure("1.900", RATE, 0.0f, profileCFactor("gaggia-classic"));
+    TEST_ASSERT_FLOAT_WITHIN(1e-3, 1.9f, learned.heatNeed());
+
+    // On the fitted plant the Classic's guess already holds the boost: warm well before plain heating, no group overshoot.
+    Plant plain;
+    Warmup off;
+    off.configure("", RATE);
+    const Run base = morning(off, plain, false);
+    Plant p;
+    Warmup w;
+    w.configure("", RATE, 0.0f, profileCFactor("gaggia-classic"));
+    const Run r = morning(w, p);
+    TEST_ASSERT_TRUE(r.groupWarmAtS < 0.9f * base.groupWarmAtS);
+    TEST_ASSERT_TRUE(r.maxGroup < p.groupSteady() + 1.0f);
+}
+
 void test_warm_start_does_not_boost() {
     Warmup w;
     w.configure("", RATE);
@@ -438,6 +469,7 @@ int main() {
     RUN_TEST(test_learning_shortens_the_warm_up_without_overheating_the_group);
     RUN_TEST(test_the_boost_scales_with_how_far_the_start_is_below_the_target);
     RUN_TEST(test_a_later_offset_sets_the_boost_and_keeps_the_learned_samples);
+    RUN_TEST(test_a_classic_profile_sets_the_first_guess_and_learning_wins);
     RUN_TEST(test_warm_start_does_not_boost);
     RUN_TEST(test_a_shot_during_the_boost_hands_back_at_once);
     RUN_TEST(test_new_target_or_bad_reading_or_switch_off_hands_back);

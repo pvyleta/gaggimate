@@ -30,8 +30,8 @@ extra heat must leave the boiler again before the shot.
    `1 / rate` full-power seconds per kelvin, covers what the rest of the machine needs up to the group's steady
    temperature, which lies the Temperature Offset below the target. A cold start boosts to the cap, a start close to
    the target barely, one whose group is already warm not at all. The boost ends at once on a shot or any process, a
-   mode or target change, a bad reading, or after 6 minutes. Without a learned value `C` starts at `2 / rate`, below
-   what the owner's machine learned.
+   mode or target change, a bad reading, or after 6 minutes. Without a learned value `C` starts at the machine profile's
+   factor over `rate` (table below), or at `2 / rate` for a machine without one.
 4. **Learning:** back at the target, the duty is averaged per 2 minutes; a three-point exponential fit gives the steady
    duty and the heat the group still takes. That heat, counted from when the boiler is back at the target, times 1.5 (two
    thirds of the extra boost heat reach the group before the boiler is back), added to the heat the boost delivered,
@@ -47,6 +47,34 @@ extra heat must leave the boiler again before the shot.
    boiler is down at the target, judged back in Brew. A boiler not back 10 minutes after the boost, such as on a stuck reading, frees them again.
 6. **Warm:** the fit says less than 0.3 % of duty (about 4 W) is still going to the group. The log says so; the drinks
    UI (#369) will show it.
+
+
+### First guess per machine profile
+
+The factor is 90 % of (boiler + group) / boiler in heat capacity, with the portafilter in, so that the first boost
+undershoots what learning settles on. The group's share is scaled from the owner's Classic: it learned about
+`2.7 / rate` (BENCH, 2026-12-24, #380), so its 1.5 kg of group and portafilter count as about 1560 J/K, or 1040 J/K per
+kg (DERIVED). The machine's own autotune rate turns the factor into `C`, so a heater of another wattage needs no entry.
+A customized machine (no profile selected) and dual boilers keep `2 / rate`; so does the Dedica, whose thermoblock has
+no boiler for the model.
+
+| Profile | Boiler | Water | Group + portafilter | (B + G) / B | Factor |
+|---|---|---|---|---|---|
+| `gaggia-classic` | aluminium, 550 g (owner, BENCH) | 100 ml (UNVERIFIED) | 1.5 kg brass (estimate) | 2.7 (measured) | 2.4 |
+| `gaggia-classic-pro` | aluminium as above, or brass 1.35 kg in the Classic UP ([service manual][up]: brass, 120 ml, VERIFIED) | 105 ml operating ([CoffeeGeek][evo], VERIFIED) | as the Classic | 2.6 with brass | 2.3 |
+| `rancilio-silvia` | brass, about 1.5 kg (estimate) | 300 ml ([Rancilio][silvia], VERIFIED) | 0.9 kg group ([Home-Barista][hb], VERIFIED) + 0.55 kg (estimate) | 1.8 | 1.6 |
+| `delonghi-ecp` | stainless, about 350 g (estimate) | 180 ml ([101coffeemachines][ecp], UNVERIFIED) | 0.75 kg, 51 mm (estimate) | 1.8 | 1.6 |
+
+Heat capacities used: aluminium 0.9, brass 0.38, stainless steel 0.5 and water 4.18 J/(g K). In the two-mass model
+(group conductance scaled with its mass from the owner's fit) each factor keeps the group within about 2 C of its steady
+temperature with the portafilter out on the first morning. The default `2 / rate` would overheat a Silvia's group by
+about 11 C and an ECP's by about 6 C that morning, before learning brings it down (DERIVED).
+
+[up]: https://www.wholelattelove.com/cdn/shop/files/Service_Manual_GAGGIA_CLASSIC_UP_REV00_EN.pdf
+[evo]: https://www.coffeegeek.com/reviews/gaggia-classic-evo-pro/
+[silvia]: https://www.ranciliogroup.com/rancilio/silvia/silvia
+[hb]: https://www.home-barista.com/silvia-flash-review.html
+[ecp]: https://101coffeemachines.info/delonghi/ecp/amp
 
 ## Consequences
 

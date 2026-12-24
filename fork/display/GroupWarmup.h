@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <string>
 
 // Boost warm-up of the group head (#380, ADR 50). The boiler reaches brew temperature in minutes; the brass group head
@@ -66,6 +67,28 @@ constexpr float DEFAULT_C_FACTOR = 2.0f;     // C default = factor / rate; the o
 constexpr float MIN_C_FACTOR = 1.0f;         // C bounds, times 1 / rate: never less than the boiler alone,
 constexpr float MAX_C_FACTOR = 6.0f;         // never more than the boiler and five times it again
 constexpr int RING = 5;
+// The first guess for a machine profile, as a factor on 1 / rate like DEFAULT_C_FACTOR, so that it follows the
+// machine's own heater; 0 for a profile without one. The table, with its sources and estimates, is in ADR 50: 90 % of
+// (boiler + group with portafilter) / boiler, the group's share scaled from the owner's Classic (2026-12-24, #380).
+// Dual boilers and the Dedica's thermoblock keep DEFAULT_C_FACTOR.
+inline float profileCFactor(const char *profileId) {
+    struct Entry {
+        const char *id;
+        float factor;
+    };
+    static constexpr Entry kTable[] = {
+        {"gaggia-classic", 2.4f},     // aluminium boiler, as the owner's
+        {"gaggia-classic-pro", 2.3f}, // aluminium or brass boiler: the brass one's value
+        {"rancilio-silvia", 1.6f},    // 0.3 l boiler, heavier than the group
+        {"delonghi-ecp", 1.6f},       // 180 ml boiler, light 51 mm group
+    };
+    if (profileId == nullptr)
+        return 0.0f;
+    for (const Entry &e : kTable)
+        if (std::strcmp(profileId, e.id) == 0)
+            return e.factor;
+    return 0.0f;
+}
 // Of the heat added to a boost, about two thirds reach the group before the boiler is back at the target. Fitted to a
 // two-mass model of the owner's first cold start (2026-12-24, #380); 3 overcorrected there and held 130 C for minutes.
 constexpr float LEARN_GAIN = 1.5f;
@@ -140,11 +163,13 @@ enum class Phase : uint8_t {
 class Warmup {
   public:
     // rate: the boiler's rise at full power in C/s from the autotune, 0 when unknown. learned: the saved samples.
-    // groupOffset: how far below the boiler the group settles at brew temperature (see setGroupOffset).
-    void configure(const std::string &learned, float rate, float groupOffset = 0.0f) {
+    // groupOffset: how far below the boiler the group settles at brew temperature (see setGroupOffset). cFactor: the
+    // machine profile's first guess (profileCFactor()), 0 for none; a learned value always wins over it.
+    void configure(const std::string &learned, float rate, float groupOffset = 0.0f, float cFactor = 0.0f) {
         this->rate = rate > 0.0f ? rate : DEFAULT_RATE_C_PER_S;
         setGroupOffset(groupOffset);
         samples = Ring::decode(learned, minC(), maxC());
+        fallbackC = std::fmin(maxC(), std::fmax(minC(), (cFactor > 0.0f ? cFactor : DEFAULT_C_FACTOR) / this->rate));
     }
 
     // The boiler setpoint minus the shown target at the current target. That is the Temperature Offset, or less where
@@ -230,7 +255,7 @@ class Warmup {
     bool holdsBrew(uint32_t nowMs) const { return hold && (phase == Phase::Boost || nowMs - holdSinceMs < MAX_COAST_HOLD_MS); }
     // The group is warm: the heater no longer feeds it, seen at the target.
     bool isWarm() const { return phase == Phase::Done && warm; }
-    float heatNeed() const { return samples.estimate(DEFAULT_C_FACTOR / rate); }
+    float heatNeed() const { return samples.estimate(fallbackC); }
     // True once after a start that gave a sample; then save learned().
     bool takeLearned() {
         const bool l = learnedNew;
@@ -348,6 +373,7 @@ class Warmup {
 
     Ring samples;
     float rate = DEFAULT_RATE_C_PER_S;
+    float fallbackC = DEFAULT_C_FACTOR / DEFAULT_RATE_C_PER_S;
     float groupOffset = 0.0f;
     Phase phase = Phase::Idle;
     bool haveLast = false;

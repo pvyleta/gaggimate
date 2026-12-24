@@ -1180,7 +1180,10 @@ float Controller::applyGroupWarmup(float shownTarget, float boilerTarget, bool a
     if (!groupWarmupConfigured) {
         // Set before the rate is read: a setHeaterSettings() on another task that stores a new rate clears it again.
         groupWarmupConfigured = true;
-        groupWarmup.configure(settings.getGroupWarmupLearned().c_str(), groupWarmupRate);
+        JsonDocument selection;
+        const char *profileId = deserializeJson(selection, settings.getMachineProfileSelection()) ? "" : selection["id"] | "";
+        groupWarmup.configure(settings.getGroupWarmupLearned().c_str(), groupWarmupRate, 0.0f,
+                              group_warmup::profileCFactor(profileId));
     }
     // The offset actually applied at this target, which is less than the setting below 95 C with a scaled offset.
     groupWarmup.setGroupOffset(boilerTarget - shownTarget);
