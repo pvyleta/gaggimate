@@ -45,6 +45,8 @@ extra heat must leave the boiler again before the shot.
    Steam and hot water from the wand stay allowed (the owner, 2026-12-24: the wand is expected to be hot). A boost cut
    short, by a new target, a trip to Steam or Water, or the setting turned off, holds them just the same until the
    boiler is down at the target, judged back in Brew. A boiler not back 10 minutes after the boost, such as on a stuck reading, frees them again.
+   A brew switch turned on during the hold is ignored, not remembered (the owner, 2026-12-24): the switch reports only
+   its flips, so a switch left on starts no shot when the hold ends; it has to go off and on again.
 6. **Warm:** the fit says less than 0.3 % of duty (about 4 W) is still going to the group. The log says so; the drinks
    UI (#369) will show it.
 
