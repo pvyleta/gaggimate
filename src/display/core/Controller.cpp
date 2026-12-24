@@ -1176,6 +1176,13 @@ bool Controller::isBrewHeldByGroupWarmup() const {
     return mode == MODE_BREW && groupWarmup.holdsBrew(millis());
 }
 
+// A flush runs through the group in any mode, so it waits whatever the mode is (a request sent from Brew can land
+// after a trip to Steam).
+bool Controller::isFlushHeldByGroupWarmup() const {
+    std::lock_guard<std::recursive_mutex> guard(processMutex);
+    return groupWarmup.holdsBrew(millis());
+}
+
 float Controller::applyGroupWarmup(float shownTarget, float boilerTarget, bool active) {
     if (!groupWarmupConfigured) {
         // Set before the rate is read: a setHeaterSettings() on another task that stores a new rate clears it again.
@@ -1810,7 +1817,7 @@ void Controller::onFlush() {
     if (!isMachineHardwareReady())
         return;
 #ifdef GM_GROUP_WARMUP
-    if (isBrewHeldByGroupWarmup()) {
+    if (isFlushHeldByGroupWarmup()) {
         ESP_LOGI(LOG_TAG, "Flush held: the boost warm-up has the boiler above brew temperature");
         return;
     }

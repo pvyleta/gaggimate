@@ -109,6 +109,9 @@ void test_ring_round_trip_and_bad_values_dropped() {
     TEST_ASSERT_EQUAL(0, Ring::decode("x,1.0", 0.5f, 2.0f).n);
     TEST_ASSERT_EQUAL(0, Ring::decode("", 0.5f, 2.0f).n);
     TEST_ASSERT_EQUAL(0, Ring::decode("nan,inf", 0.5f, 2.0f).n);
+    // A sample clamped to a bound survives its 3-decimal save; one clearly past it does not.
+    TEST_ASSERT_EQUAL(2, Ring::decode("0.833,5.455", 1.0f / 1.2f, 6.0f / 1.1f).n);
+    TEST_ASSERT_EQUAL(0, Ring::decode("0.831,5.457", 1.0f / 1.2f, 6.0f / 1.1f).n);
 
     // configure() bounds the saved samples by the boiler's rate: below the boiler alone (1 / RATE) is impossible.
     Warmup w;

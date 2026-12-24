@@ -70,6 +70,7 @@ constexpr float DEFAULT_C_FACTOR = 1.6f;
 constexpr float MIN_C_FACTOR = 1.0f; // C bounds, times 1 / rate: never less than the boiler alone,
 constexpr float MAX_C_FACTOR = 6.0f; // never more than the boiler and five times it again
 constexpr int RING = 5;
+constexpr float DECODE_SLACK = 0.0006f; // half the saved resolution, with room for float error
 // The first guess for a machine profile, as a factor on 1 / rate like DEFAULT_C_FACTOR, so that it follows the
 // machine's own heater; 0 for a profile without one. The table, with its sources and estimates, is in ADR 50: 90 % of
 // (boiler + group with portafilter) / boiler, the group's share scaled from the owner's Classic (2026-12-24, #380).
@@ -145,8 +146,9 @@ struct Ring {
             const float x = std::strtof(p, &end);
             if (end == p)
                 break;
-            if (std::isfinite(x) && x >= lo && x <= hi)
-                r.add(x);
+            // Saved with 3 decimals: a sample clamped to a bound may round just past it.
+            if (std::isfinite(x) && x >= lo - DECODE_SLACK && x <= hi + DECODE_SLACK)
+                r.add(std::fmin(hi, std::fmax(lo, x)));
             p = end;
             if (*p == ',')
                 p++;

@@ -81,6 +81,7 @@ class Controller {
 #ifdef GM_GROUP_WARMUP
     // The boost warm-up holds shots and flushes back: the boiler is above brew temperature (fork/display/GroupWarmup.h).
     bool isBrewHeldByGroupWarmup() const;
+    bool isFlushHeldByGroupWarmup() const;
 #endif
     bool isVolumetricAvailable() const;
     bool isSDCard() const { return sdcard; }
