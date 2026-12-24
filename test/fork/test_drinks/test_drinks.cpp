@@ -1,5 +1,5 @@
-// Pins the drinks rules (fork/display/Drinks.h): the Auto icon, list validation, the default drink and the weight
-// adjustment a drink applies to its profile.
+// Pins the drinks rules (fork/display/Drinks.h): the Auto icon, list validation, the default drink, the weight
+// adjustment a drink applies to its profile, and what the store keeps of a file and how it spots a stale save.
 #include <string>
 #include <unity.h>
 #include <vector>
@@ -73,6 +73,15 @@ void test_bad_lists_are_refused() {
     TEST_ASSERT_EQUAL(Error::NoName, validate(std::vector<Drink>{d}, anyProfile));
     d.name = std::string(kMaxNameLength + 1, 'x');
     TEST_ASSERT_EQUAL(Error::NameTooLong, validate(std::vector<Drink>{d}, anyProfile));
+    d.name = std::string(kMaxNameLength, 'x');
+    d.name.replace(0, 3, "\xC4\x8D\xC3\xA1"); // two Czech letters, four bytes: still 24 characters, as the web counts
+    TEST_ASSERT_EQUAL(kMaxNameLength - 1, utf8Length(d.name));
+    d.name += "x";
+    TEST_ASSERT_EQUAL(Error::None, validate(std::vector<Drink>{d}, anyProfile));
+
+    d = make("a", 36);
+    d.id = std::string(kMaxIdLength + 1, 'i');
+    TEST_ASSERT_EQUAL(Error::IdTooLong, validate(std::vector<Drink>{d}, anyProfile));
 
     d = make("a", 36);
     d.profileId = "gone";
@@ -90,7 +99,7 @@ void test_bad_lists_are_refused() {
 }
 
 void test_every_error_has_a_text() {
-    for (int e = 1; e <= static_cast<int>(Error::BadTimeout); e++)
+    for (int e = 1; e <= static_cast<int>(Error::WriteFailed); e++)
         TEST_ASSERT_TRUE(std::strlen(errorText(static_cast<Error>(e))) > 0);
 }
 
@@ -108,6 +117,41 @@ void test_weight_adjustment() {
     TEST_ASSERT_EQUAL_FLOAT(0.0f, weightAdjustment(make("a", 36), 0)); // a profile that ends on time
 }
 
+void test_a_name_is_cut_on_a_character_boundary() {
+    const std::string czech = "\xC4\x8D\xC3\xA1j"; // three characters in five bytes
+    TEST_ASSERT_EQUAL_STRING("\xC4\x8D", utf8Prefix(czech, 1).c_str());
+    TEST_ASSERT_EQUAL_STRING("\xC4\x8D\xC3\xA1", utf8Prefix(czech, 2).c_str());
+    TEST_ASSERT_EQUAL_STRING(czech.c_str(), utf8Prefix(czech, 3).c_str());
+    TEST_ASSERT_EQUAL_STRING(czech.c_str(), utf8Prefix(czech, 30).c_str());
+    TEST_ASSERT_EQUAL(3u, utf8Length(czech));
+}
+
+void test_a_file_keeps_its_good_drinks() {
+    Drink wide = make("b", 36);
+    wide.steamTimeoutMin = 45; // as a newer build with wider limits might write
+    Drink gone = make("c", 36);
+    gone.profileId = "deleted";
+    const auto kept = keepValid(std::vector<Drink>{make("a", 36), wide, gone, make("a", 40), make("d", 18)}, anyProfile);
+    TEST_ASSERT_EQUAL(2u, kept.size());
+    TEST_ASSERT_EQUAL_STRING("a", kept[0].id.c_str());
+    TEST_ASSERT_EQUAL_FLOAT(36.0f, kept[0].weightG); // the first of two with one id
+    TEST_ASSERT_EQUAL_STRING("d", kept[1].id.c_str());
+    TEST_ASSERT_EQUAL(0u, keepValid(std::vector<Drink>{gone}, anyProfile).size());
+}
+
+void test_the_revision_follows_the_content() {
+    const std::vector<Drink> list{make("a", 36), make("b", 40)};
+    TEST_ASSERT_EQUAL_UINT32(revision(list), revision(std::vector<Drink>{make("a", 36), make("b", 40)}));
+    std::vector<Drink> changed = list;
+    changed[1].weightG = 41;
+    TEST_ASSERT_NOT_EQUAL(revision(list), revision(changed));
+    changed = list;
+    changed[0].steamTimeoutMin = 11;
+    TEST_ASSERT_NOT_EQUAL(revision(list), revision(changed));
+    TEST_ASSERT_NOT_EQUAL(revision(list), revision(std::vector<Drink>{make("b", 40), make("a", 36)})); // the order too
+    TEST_ASSERT_NOT_EQUAL(revision(list), revision(std::vector<Drink>{}));
+}
+
 } // namespace
 
 int main(int, char **) {
@@ -121,5 +165,8 @@ int main(int, char **) {
     RUN_TEST(test_every_error_has_a_text);
     RUN_TEST(test_index_falls_back_to_the_default);
     RUN_TEST(test_weight_adjustment);
+    RUN_TEST(test_a_name_is_cut_on_a_character_boundary);
+    RUN_TEST(test_a_file_keeps_its_good_drinks);
+    RUN_TEST(test_the_revision_follows_the_content);
     return UNITY_END();
 }

@@ -1007,6 +1007,12 @@ class WideLayoutTests(SimTestCase):
         self.wait(["process.active==true"], 5, "the water button")
 
 
+def save_drinks(m, drinks):
+    """A save made from the list as it is now, as the web UI makes it: the module refuses one from an older list."""
+    rev = m.request("req:drinks:list", timeout=10)["rev"]
+    return m.request("req:drinks:save", {"drinks": drinks, "rev": rev}, timeout=10)
+
+
 @fork_only
 @unittest.skipUnless(WIDE, "the drinks, built with the wide display (GM_SIM_ENV=display-sim-wide)")
 class DrinksTests(SimTestCase):
@@ -1032,7 +1038,7 @@ class DrinksTests(SimTestCase):
              "steamTimeout": 4},
         ]
         try:
-            reply = self.m.request("req:drinks:save", {"drinks": mine}, timeout=10)
+            reply = save_drinks(self.m, mine)
             self.assertNotIn("error", reply)
             self.assertEqual([d["id"] for d in reply["drinks"]], ["t-esp", "t-cap"])
             self.assertEqual(reply["drinks"][1]["after"], "steam")
@@ -1044,13 +1050,22 @@ class DrinksTests(SimTestCase):
                              "Drink not found")
 
             bad = [dict(mine[0], weight=900)]
-            self.assertEqual(self.m.request("req:drinks:save", {"drinks": bad}, timeout=10).get("error"),
+            self.assertEqual(save_drinks(self.m, bad).get("error"),
                              "Drink weight out of range")
             unknown = [dict(mine[0], profile="no-such-profile")]
-            self.assertIn("profile", self.m.request("req:drinks:save", {"drinks": unknown}, timeout=10).get("error"))
+            self.assertIn("profile", save_drinks(self.m, unknown).get("error"))
             self.assertEqual([d["id"] for d in self.drinks()["drinks"]], ["t-esp", "t-cap"])  # refused saves change nothing
+
+            # A save without a list erases nothing; one made from an older list, or with no revision, changes nothing.
+            self.assertEqual(self.m.request("req:drinks:save", {}, timeout=10).get("error"), "No drinks list")
+            stale = self.drinks()["rev"]
+            self.assertNotIn("error", save_drinks(self.m, list(reversed(mine))))
+            reply = self.m.request("req:drinks:save", {"drinks": mine, "rev": stale}, timeout=10)
+            self.assertIn("reload", reply.get("error", ""))
+            self.assertIn("reload", self.m.request("req:drinks:save", {"drinks": mine}, timeout=10).get("error", ""))
+            self.assertEqual([d["id"] for d in self.drinks()["drinks"]], ["t-cap", "t-esp"])
         finally:
-            self.m.request("req:drinks:save", {"drinks": before}, timeout=10)
+            save_drinks(self.m, before)
 
 
 class DrinksScreenTest(SimTestCase):
@@ -1094,7 +1109,7 @@ class DrinksScreenTest(SimTestCase):
         before, selected = reply["drinks"], reply.get("selected")
 
         def restore():  # saving other drinks drops the selection, so it is put back too
-            self.m.request("req:drinks:save", {"drinks": before}, timeout=10)
+            save_drinks(self.m, before)
             if selected:
                 self.m.request("req:drinks:select", {"id": selected}, timeout=10)
 
@@ -1104,7 +1119,7 @@ class DrinksScreenTest(SimTestCase):
         self.addCleanup(lambda: self.m.http("POST", "/api/settings", form={"warnFlush": warn}))
         profile = before[0]["profile"]
         mine = [dict(d, profile=profile) for d in drinks]
-        self.assertNotIn("error", self.m.request("req:drinks:save", {"drinks": mine}, timeout=10))
+        self.assertNotIn("error", save_drinks(self.m, mine))
         self.tap(506, 200)  # past a first start's welcome screen
         gm.set_mode(self.m, "brew")
         deadline = time.monotonic() + 90  # the sim heats in about a minute and holds 10 s

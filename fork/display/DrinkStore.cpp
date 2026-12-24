@@ -11,8 +11,18 @@ constexpr size_t kSeedDrinks = 4; // one home page
 DrinkStore::DrinkStore(fs::FS *fs, const char *path, ProfileManager *profiles) : _fs(fs), _path(path), _profiles(profiles) {}
 
 void DrinkStore::setup() {
-    if (!load())
+    if (!_fs->exists(_path)) {
         seed();
+        return;
+    }
+    if (load())
+        return;
+    // Kept for a look by hand, and out of the way: the seeded drinks are written in its place.
+    const String bad = _path + ".bad";
+    _fs->remove(bad);
+    if (_fs->rename(_path, bad))
+        ESP_LOGW(TAG, "Kept the damaged %s as %s", _path.c_str(), bad.c_str());
+    seed();
 }
 
 std::vector<drinks::Drink> DrinkStore::list() const {
@@ -20,17 +30,23 @@ std::vector<drinks::Drink> DrinkStore::list() const {
     return _list;
 }
 
-drinks::Error DrinkStore::save(const std::vector<drinks::Drink> &list) {
+drinks::Error DrinkStore::save(const std::vector<drinks::Drink> &list, uint32_t base) {
     auto exists = [this](const std::string &id) { return _profiles->profileExists(String(id.c_str())); };
     const drinks::Error err = drinks::validate(list, exists);
     if (err != drinks::Error::None)
         return err;
     std::lock_guard<std::mutex> guard(_lock);
-    _list = list;
-    const int i = drinks::indexOf(_list, _selectedId);
-    _selectedId = i < 0 ? std::string() : _list[i].id;
-    if (!write())
+    if (base != drinks::revision(_list))
+        return drinks::Error::Stale;
+    const int i = drinks::indexOf(list, _selectedId);
+    const std::string selectedId = i < 0 ? std::string() : list[i].id;
+    // Stored first and only then taken: a save the flash refused changes nothing, and says so.
+    if (!write(list, selectedId)) {
         ESP_LOGW(TAG, "Could not write %s", _path.c_str());
+        return drinks::Error::WriteFailed;
+    }
+    _list = list;
+    _selectedId = selectedId;
     return drinks::Error::None;
 }
 
@@ -50,10 +66,8 @@ bool DrinkStore::select(const std::string &id, drinks::Drink &out, const std::st
             out = d;
             if (profileId != nullptr && d.profileId != *profileId)
                 return false; // changed since the caller looked: nothing is recorded
-            if (_selectedId != id) {
-                _selectedId = id;
-                write();
-            }
+            // Kept in memory only: a restart starts with the first drink anyway, and a tap need not write the flash.
+            _selectedId = id;
             return true;
         }
     }
@@ -79,7 +93,10 @@ drinks::Drink DrinkStore::fromJson(JsonObjectConst obj) {
     d.profileId = obj["profile"] | "";
     d.weightG = obj["weight"] | 0.0f;
     d.after = drinks::afterFromName(obj["after"] | "none");
-    d.steamTimeoutMin = obj["steamTimeout"] | drinks::kDefaultSteamTimeoutMin;
+    // Missing, the default; anything but a whole number that fits stays out of range, so that validate() refuses it.
+    const JsonVariantConst timeout = obj["steamTimeout"];
+    const long minutes = timeout.isNull() ? drinks::kDefaultSteamTimeoutMin : timeout.is<long>() ? timeout.as<long>() : 0;
+    d.steamTimeoutMin = minutes > 0 && minutes <= 255 ? static_cast<uint8_t>(minutes) : 0;
     d.grindFirst = obj["grind"] | false;
     return d;
 }
@@ -91,6 +108,7 @@ void DrinkStore::toJson(JsonObject out) const {
         toJson(d, arr.add<JsonObject>());
     const int i = drinks::indexOf(_list, _selectedId);
     out["selected"] = i < 0 ? "" : _list[i].id.c_str();
+    out["rev"] = drinks::revision(_list);
 }
 
 bool DrinkStore::load() {
@@ -104,30 +122,32 @@ bool DrinkStore::load() {
         ESP_LOGW(TAG, "Unreadable %s: %s", _path.c_str(), err.c_str());
         return false;
     }
+    if (!doc["drinks"].is<JsonArrayConst>()) {
+        ESP_LOGW(TAG, "No drinks list in %s", _path.c_str());
+        return false;
+    }
     std::vector<drinks::Drink> list;
     for (JsonObjectConst obj : doc["drinks"].as<JsonArrayConst>())
         list.push_back(fromJson(obj));
-    // A drink whose profile was deleted since stays out of the list rather than failing the whole file.
-    std::vector<drinks::Drink> kept;
-    for (auto &d : list)
-        if (_profiles->profileExists(String(d.profileId.c_str())))
-            kept.push_back(d);
-    if (drinks::validate(kept, [](const std::string &) { return true; }) != drinks::Error::None) {
-        ESP_LOGW(TAG, "Invalid drinks in %s; seeding new ones", _path.c_str());
-        return false;
-    }
+    // The file stays as it is until the next save: a rollback to this build keeps the drinks it cannot read.
+    auto exists = [this](const std::string &id) { return _profiles->profileExists(String(id.c_str())); };
+    const std::vector<drinks::Drink> kept = drinks::keepValid(list, exists);
+    if (kept.empty() && !list.empty())
+        return false; // nothing usable: treated as damaged
+    if (kept.size() != list.size())
+        ESP_LOGW(TAG, "Left out %u of the drinks in %s", static_cast<unsigned>(list.size() - kept.size()), _path.c_str());
     std::lock_guard<std::mutex> guard(_lock);
     _list = kept;
     _selectedId = doc["selected"] | "";
     return true;
 }
 
-bool DrinkStore::write() const {
+bool DrinkStore::write(const std::vector<drinks::Drink> &list, const std::string &selectedId) const {
     JsonDocument doc;
     auto arr = doc["drinks"].to<JsonArray>();
-    for (const auto &d : _list)
+    for (const auto &d : list)
         toJson(d, arr.add<JsonObject>());
-    doc["selected"] = _selectedId.c_str();
+    doc["selected"] = selectedId.c_str();
     // Write a temp file and rename it over the old one, as ProfileManager does, so a failed write never truncates it.
     const String tmp = _path + ".tmp";
     File file = _fs->open(tmp, "w");
@@ -149,13 +169,14 @@ void DrinkStore::seed() {
             continue;
         drinks::Drink d;
         d.id = std::string("d") + std::to_string(list.size() + 1);
-        d.name = std::string(profile.label.c_str()).substr(0, drinks::kMaxNameLength);
+        d.name = drinks::utf8Prefix(profile.label.c_str(), drinks::kMaxNameLength);
         d.profileId = id.c_str();
         list.push_back(d);
     }
     std::lock_guard<std::mutex> guard(_lock);
     _list = list;
     _selectedId = list.empty() ? std::string() : list.front().id;
-    write();
+    if (!write(_list, _selectedId))
+        ESP_LOGW(TAG, "Could not write %s", _path.c_str());
     ESP_LOGI(TAG, "Seeded %u drinks", static_cast<unsigned>(list.size()));
 }
