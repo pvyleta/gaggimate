@@ -63,6 +63,9 @@ class DrinksPlugin : public Plugin {
     std::atomic<bool> _groupAnswered{false};       // Brew now: the next ask lets the brew through
     std::atomic<bool> _answeredBeforeGrind{false}; // and the brew after the drink's grind
     uint32_t _askedAtMs = 0;
+    static constexpr uint32_t kAnswerStandsMs = 60000;
+    std::atomic<bool> _switchAnswered{false}; // the brew switch answered the group's question
+    uint32_t _switchAnsweredAtMs = 0;
     std::atomic<bool> _askingAboutCooling{false};
 
     void startHeldFill();

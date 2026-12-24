@@ -428,12 +428,12 @@ void DrinksHome::update(uint32_t now) {
 
     if (number) {
         char buf[48];
-        std::snprintf(buf, sizeof(buf), "%d\xC2\xB0", degrees(temp));
+        std::snprintf(buf, sizeof(buf), "%d\xC2\xB0", wholeDegrees(temp));
         setText(_number, buf);
         const lv_coord_t barW = static_cast<lv_coord_t>(kBarW * _warm.progress());
         if (lv_obj_get_width(_bar) != barW)
             lv_obj_set_width(_bar, barW);
-        std::snprintf(buf, sizeof(buf), "%d\xC2\xB0", degrees(target));
+        std::snprintf(buf, sizeof(buf), "%d\xC2\xB0", wholeDegrees(target));
         bool moved = setText(_numberTarget, buf);
         // The time left, only where something backs it: the boost's own count of the heat it still owes; nothing
         // while it cools back down (no model of that yet); otherwise the rise of the last half minute.

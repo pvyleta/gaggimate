@@ -298,14 +298,14 @@ void DrinksShot::showBoiler(bool ready, const guard_view::GuardView &boiler) {
         std::snprintf(buf, sizeof(buf),
                       "%d \xC2\xB0"
                       "C",
-                      degrees(_controller->getCurrentTemp()));
+                      wholeDegrees(_controller->getCurrentTemp()));
         if (!_hotShown)
             lv_obj_set_style_text_color(_sub, kTooHot, 0);
         setText(_sub, buf);
         std::snprintf(buf, sizeof(buf),
                       boiler.cooling == guard_view::GuardView::Cooling::TankLow ? "Brew at %d\xC2\xB0 or below \xC2\xB7 tank low"
                                                                                 : "Brew at %d\xC2\xB0 or below",
-                      degrees(boiler.limit));
+                      wholeDegrees(boiler.limit));
         setCaptionText(buf);
     } else {
         _hotShown = false;
@@ -315,7 +315,7 @@ void DrinksShot::showBoiler(bool ready, const guard_view::GuardView &boiler) {
         std::snprintf(buf, sizeof(buf),
                       "%d \xC2\xB0"
                       "C",
-                      degrees(_controller->getTargetTemp()));
+                      wholeDegrees(_controller->getTargetTemp()));
         setText(_sub, buf);
         setCaptionText(_profileName.c_str());
     }
@@ -852,7 +852,7 @@ void DrinksShot::fill(const drinks::Drink &drink) {
     std::snprintf(buf, sizeof(buf),
                   "%d \xC2\xB0"
                   "C",
-                  degrees(_controller->getTargetTemp()));
+                  wholeDegrees(_controller->getTargetTemp()));
     lv_obj_set_style_text_font(_sub, &drinks_font_value_28, 0); // the target, as big as the home shows it
     lv_obj_set_style_text_color(_sub, kCream, 0);
     _hotShown = false; // showBoiler() puts the boiler back if it is too hot
@@ -868,9 +868,10 @@ std::string DrinksShot::keyOf(const drinks::Drink &drink) const {
     Profile &p = _controller->getProfileManager()->getSelectedProfile();
     const float target = p.isVolumetric() && _controller->isVolumetricAvailable() ? p.getTotalVolume() : 0.0f;
     char buf[48];
-    std::snprintf(buf, sizeof(buf), "|%d|%.0f|%d|", static_cast<int>(drink.icon), target, degrees(_controller->getTargetTemp()));
+    std::snprintf(buf, sizeof(buf), "|%d|%.0f|%d|", static_cast<int>(drink.icon), target,
+                  wholeDegrees(_controller->getTargetTemp()));
     const guard_view::GuardView boiler = guard_view::guardView(_controller);
-    const int hot = boiler.tooHot ? degrees(_controller->getCurrentTemp()) : 0; // as showBoiler() draws it
+    const int hot = boiler.tooHot ? wholeDegrees(_controller->getCurrentTemp()) : 0; // as showBoiler() draws it
     return drink.id + "|" + drink.name + "|" + p.label.c_str() + buf + (_controller->drinkGrindsNow() ? "g" : "b") +
            std::to_string(hot) + (boiler.cooling == guard_view::GuardView::Cooling::Possible ? "c" : "");
 }

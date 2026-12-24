@@ -357,9 +357,9 @@ void DrinksSystem::updateProgram() {
         const float target = _controller->getProfileManager()->getSelectedProfile().temperature;
         name = "Cool";
         char buf[24];
-        std::snprintf(buf, sizeof(buf), "Target %d\xC2\xB0", degrees(target));
+        std::snprintf(buf, sizeof(buf), "Target %d\xC2\xB0", wholeDegrees(target));
         step = buf;
-        std::snprintf(a, sizeof(a), "%d\xC2\xB0", degrees(now));
+        std::snprintf(a, sizeof(a), "%d\xC2\xB0", wholeDegrees(now));
         if (boiler.coolingSecondsLeft >= 0)
             mmss(b, sizeof(b), "", static_cast<float>(boiler.coolingSecondsLeft));
         else

@@ -1483,6 +1483,108 @@ class DrinksHotBoilerTests(DrinksScreenTest):
         self.tap(*self.OK)
         self.assertFalse(self.asking(), "OK did not close it")
 
+    def cool_from_the_brew_screen(self):
+        self.tap(268, 120)  # the number: the drinks come up
+        self.tap(67, 104)  # the brew screen
+        self.tap(*self.START)  # Cool
+        self.assertTrue(self.asking(), "Cool did not ask")
+        self.tap(*self.YES)
+        self.wait(["process.active==true"], 5, "the cooling")
+        time.sleep(1.5)
+
+    def test_cool_works_while_the_warm_up_still_holds_shots(self):
+        # Steam chosen during the boost: the warm-up's hold outlasts it, and the boiler is too hot.
+        self.boiler(93, hold=False)
+        self.home([{"id": "t-a", "name": "A", "weight": 36}])
+        self.addCleanup(lambda: self.post("/sim/boiler?temp=93&hold=0"))
+        self.post("/sim/group?state=warming&held=1")
+        self.addCleanup(lambda: self.post("/sim/group?state=off"))
+        self.boiler(125)
+        time.sleep(2)
+        self.tap(268, 120)
+        self.tap(67, 104)
+        r, g, b = self.pixel(469 - 30, 104)  # Cool's cream, left of the snowflake
+        self.assertTrue(r > 200 and g > 200 and b > 180, f"Cool looks held: {(r, g, b)}")
+        self.tap(*self.START)
+        self.assertTrue(self.asking(), "Cool did nothing while the warm-up holds shots")
+        self.tap(178, 186)  # Back
+        self.assertFalse(self.asking(), "Back did not close the question")
+        self.assert_stays_idle(1.0)
+
+    def test_stopping_the_cooling_by_hand_asks_to_close_the_valve(self):
+        self.boiler(93, hold=False)
+        self.home([{"id": "t-a", "name": "A", "weight": 36}])
+        self.addCleanup(lambda: self.post("/sim/boiler?temp=93&hold=0"))
+        self.boiler(125)
+        time.sleep(2)
+        self.cool_from_the_brew_screen()
+        self.tap(*self.START)  # Stop, in the same column
+        self.wait(["process.active==false"], 5, "Stop")
+        time.sleep(1.5)
+        self.assertTrue(self.asking(), "no note after stopping the cooling")
+        self.save("hot-stopped")
+        self.tap(*self.OK)
+        self.assertFalse(self.asking(), "OK did not close it")
+
+    def test_a_boiler_that_does_not_fall_says_not_cooling(self):
+        self.boiler(93, hold=False)
+        self.home([{"id": "t-a", "name": "A", "weight": 36}])
+        self.addCleanup(lambda: self.post("/sim/boiler?temp=93&hold=0"))
+        self.boiler(125)  # held: as with the steam valve shut
+        time.sleep(2)
+        self.cool_from_the_brew_screen()
+        self.wait(["process.active==false"], 40, "the cooling's end when the boiler does not fall")
+        time.sleep(1.5)
+        self.assertTrue(self.asking(), "no note when the boiler did not cool")
+        self.save("hot-not-cooling")
+        self.tap(*self.OK)
+
+    def test_the_brew_switch_asks_off_target_and_a_second_press_brews(self):
+        self.boiler(93, hold=False)
+        self.home([{"id": "t-a", "name": "A", "weight": 36}])
+        self.addCleanup(lambda: self.post("/sim/boiler?temp=93&hold=0"))
+        self.addCleanup(lambda: self.post("/sim/switch?index=0&on=0"))
+        self.m.http("POST", "/api/settings", form={"warnTemperature": 1})  # home() set it to Ignore
+        self.post("/sim/group?state=warming")  # the boiler's question, not the group's
+        self.addCleanup(lambda: self.post("/sim/group?state=off"))
+        self.boiler(97)
+        time.sleep(2)
+        self.post("/sim/switch?index=0&on=1")
+        time.sleep(1.5)
+        self.assertTrue(self.asking(), "the brew switch did not ask")
+        self.assert_stays_idle(1.0)
+        self.post("/sim/switch?index=0&on=0")
+        time.sleep(1.0)
+        self.post("/sim/switch?index=0&on=1")  # the second press answers it
+        self.wait(["process.active==true"], 5, "the second press")
+        self.post("/sim/switch?index=0&on=0")
+        self.wait(["process.active==false"], 5, "the switch off")
+
+    def test_the_brew_switch_answers_the_group_then_a_warning_then_brews(self):
+        # The group's question, then one activate() asks (a warning set to Error): each press answers one.
+        self.boiler(93, hold=False)  # the switch's own answer needs the module's check (takeBrewAsk)
+        self.home([{"id": "t-a", "name": "A", "weight": 36}])
+        self.addCleanup(lambda: self.post("/sim/switch?index=0&on=0"))
+        self.m.http("POST", "/api/settings", form={"warnFlush": 2})  # home() restores it
+        self.post("/sim/group?state=warming")
+        self.addCleanup(lambda: self.post("/sim/group?state=off"))
+
+        def press():
+            self.post("/sim/switch?index=0&on=0")
+            time.sleep(0.5)
+            self.post("/sim/switch?index=0&on=1")
+            time.sleep(1.5)
+
+        press()
+        self.assertTrue(self.asking(), "the first press did not ask about the group")
+        press()
+        self.assertTrue(self.asking(), "the second press did not ask about the warning")
+        self.assert_stays_idle(1.0)
+        press()
+        self.wait(["process.active==true"], 5, "the third press")
+        self.post("/sim/switch?index=0&on=0")
+        self.wait(["process.active==false"], 5, "the switch off")
+
     def test_a_boiler_off_its_target_asks_once_before_the_shot(self):
         self.boiler(93, hold=False)
         self.home([{"id": "t-a", "name": "A", "weight": 36}])

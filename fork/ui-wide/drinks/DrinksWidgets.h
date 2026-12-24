@@ -24,7 +24,7 @@ constexpr int kButtonY = 104 - kTop;
 inline lv_color_t cream() { return lv_color_hex(0xFFF4E6); }
 
 // Whole degrees as every drinks screen shows them, so that 86.5 reads the same everywhere (half away from zero).
-inline int degrees(float c) { return static_cast<int>(std::lround(c)); }
+inline int wholeDegrees(float c) { return static_cast<int>(std::lround(c)); }
 
 // Text too long for its place rolls through it, slowly enough to read. LVGL's own roll redraws its label on every
 // frame, each label at its own moment; here one timer moves them all together, ten times a second.

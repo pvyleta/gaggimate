@@ -40,6 +40,7 @@ void DrinksPlugin::setup(Controller *controller, PluginManager *pluginManager) {
 }
 
 void DrinksPlugin::onBrewStart() {
+    _switchAnswered = false; // the answer went to this shot
     std::string profileId;
     {
         std::lock_guard<std::recursive_mutex> guard(_controller->getProcessLock());
@@ -189,8 +190,16 @@ bool DrinksPlugin::fillBeforeBrew(bool active) {
 bool DrinksPlugin::askBeforeBrew() {
     if (_groupAnswered.exchange(false))
         return false;
-    if (_askingAboutGroup.exchange(false))
-        return false; // asked already: the second press is the answer
+    if (_askingAboutGroup.exchange(false)) {
+        // Asked already: the second press is the answer. It stands a minute, so that a question activate() asks next
+        // (a warning set to Error, the boiler off its target) gets its own answer from the press after.
+        _switchAnsweredAtMs = millis();
+        _switchAnswered = true;
+        return false;
+    }
+    if (_switchAnswered && millis() - _switchAnsweredAtMs < kAnswerStandsMs)
+        return false;
+    _switchAnswered = false;
     const bool grinds = _controller->drinkGrindsNow();
     // Brew now came before the drink's grind: the brew of that coffee does not ask again. Once the coffee is gone
     // (another drink, steam, standby), the answer goes with it.
