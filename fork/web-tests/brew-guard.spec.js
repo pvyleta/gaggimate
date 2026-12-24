@@ -24,6 +24,21 @@ test('a boiler above the limit takes the start button away and offers cooling', 
   await expect.poll(() => machine.sent('req:cool:start').length).toBe(1);
 });
 
+test('cooling is offered while the hold of a boost that Steam cut short still stands', async ({
+  page,
+  machine,
+}) => {
+  await page.goto('/');
+  await expect(start(page)).toBeVisible();
+  machine.status({ ct: 140, bg: HOT, gwh: true });
+  await expect(page.getByText('Too hot to brew: 140 °C.')).toBeVisible();
+  await expect(page.getByText('Boost warm-up running.')).toBeHidden();
+  machine.handlers['req:cool:start'] = () => null;
+  await page.getByRole('button', { name: 'Cool the boiler' }).click();
+  await page.getByRole('button', { name: 'Start cooling' }).click();
+  await expect.poll(() => machine.sent('req:cool:start').length).toBe(1);
+});
+
 test('while it cools the dashboard counts down, stops on a press and says how it ended', async ({
   page,
   machine,

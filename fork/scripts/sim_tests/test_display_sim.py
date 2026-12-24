@@ -1046,6 +1046,30 @@ class BrewGuardTests(SimTestCase):
         self.m.send({"tp": "req:cool:start"})
         self.assertFalse(gm._process_active(self.status_after(1.5)), "a boiler at the target is not cooled")
 
+    def set_warmup(self, on):
+        status, _h, body = self.m.http("POST", "/api/settings", form={"groupWarmup": "true" if on else "false"})
+        self.assertEqual(status, 200, body[:200])
+
+    def test_a_boost_cut_short_by_steam_leaves_cooling_possible(self):
+        """The boost's hold stands until the boiler is back at the target; it must not stop the cooling that gets it there."""
+        target = self.brew_mode()
+        gm.set_mode(self.m, "standby")
+        self.wait([f"temp<{target - 40}"], 240, "the boiler cools in standby")
+        self.set_warmup(True)
+        try:
+            self.brew_mode()
+            self.wait([f"temp>{target + 5}", "other.gwh==true", "other.bg.h==1", "other.bg.c==0"], 60, "the boost holds shots")
+            gm.set_mode(self.m, "steam")
+            self.wait(["temp>140"], 120, "steam heats the boiler")
+            gm.set_mode(self.m, "brew")
+            self.wait(["temp>105", "other.gwh==true", "other.bg.h==2", "other.bg.c==1"], 5, "held twice, cooling is offered")
+            self.m.send({"tp": "req:cool:start"})
+            self.wait(["other.bg.c==2", "process.active==true"], 5, "cooling runs")
+            self.wait(["other.bg.cr==1"], 60, "cooling ends at the target")
+            self.wait(["other.gwh==false", "other.bg.h==0"], 30, "both holds are gone")
+        finally:
+            self.set_warmup(False)
+
     def test_cooling_stops_by_hand_and_with_the_mode(self):
         self.hot_boiler()
         self.m.send({"tp": "req:cool:start"})
