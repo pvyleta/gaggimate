@@ -1,5 +1,6 @@
 #pragma once
 
+#include "TouchGuard.h"
 #include <atomic>
 #include <display/drivers/Driver.h>
 #include <display/drivers/common/Display.h>
@@ -56,7 +57,6 @@ class WideDriver : public Driver, public Display {
     void beginDrag();
     bool readDrag();
     bool lifted() const;
-    bool holdStale(uint8_t touched, int16_t *x, int16_t *y);
     template <typename Show> void followUntilLifted(Show show);
     void startWatching();
     void stopWatching();
@@ -88,10 +88,11 @@ class WideDriver : public Driver, public Display {
     int16_t touchY = 0;
     uint32_t touchedAt = 0;
     bool touching = false;
-    uint32_t heldAt = 0; // when a touch landed that is not passed on yet, else 0
+    TouchGuard guard;
 
     float dragSpeed = 0.0f;     // px/ms, in the direction of the change
     bool dragRead = false;      // the finger was still down after the drag began
+    bool abandoned = false;     // the finger never lifted, so the drag goes back
     std::atomic<int> silent{0}; // reads without a finger, in a row
     std::atomic<bool> watch{false};
     bool watching = false; // the watcher has the touch chip

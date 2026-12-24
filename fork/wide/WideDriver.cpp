@@ -36,9 +36,7 @@ constexpr uint32_t FADE_MS = 180;
 constexpr int DRAG_STARTS_PX = 15; // LVGL waits for 50, which feels late when the screen follows the finger
 constexpr uint32_t TOUCH_READ_MS = 10;
 constexpr uint32_t LANDED_MS = 150;
-constexpr int STALE_PX = 4;          // a new touch this near the end of the last one may be the chip's old point
-constexpr uint32_t STALE_MS = 25;    // for this long
-constexpr uint32_t RELEASED_MS = 20; // and the chip can miss a few reads in a row
+constexpr uint32_t RELEASED_MS = 20; // the chip can miss a few reads in a row
 constexpr int RELEASED_READS = 2;
 constexpr float FLICK_PX_PER_MS = 0.3f; // let go at this speed, a drag goes on where it was heading
 constexpr float QUICK_PX_PER_MS = 0.5f; // a finger already gone when the drag began: a swipe above this, else a slipped tap
@@ -288,6 +286,7 @@ float WideDriver::dragged() const {
 void WideDriver::beginDrag() {
     dragSpeed = fingerTravel() / static_cast<float>(std::max<uint32_t>(touchedAt - touchStartAt, 1)); // on average so far
     dragRead = false;
+    abandoned = false;
     silent = 0;
 }
 
@@ -311,13 +310,21 @@ bool WideDriver::readDrag() {
 
 bool WideDriver::lifted() const { return silent >= RELEASED_READS && millis() - touchedAt >= RELEASED_MS; }
 
-// Calls show() after every read of the finger until it lifts.
+// Calls show() after every read of the finger until it lifts, or has been there too long to be a finger.
 template <typename Show> void WideDriver::followUntilLifted(Show show) {
 #ifdef GM_WIDE_TOUCH_LOG
     const uint32_t start = millis();
     uint32_t frames = 0;
 #endif
+    FollowLimit limit(touchX, touchY, millis());
     while (!lifted()) {
+        if (limit.over(touchX, touchY, millis())) {
+            abandoned = true;
+            dragSpeed = 0;
+            guard.ignoreUntilLifted(touchX, touchY, millis());
+            ESP_LOGW(TAG, "a touch at (%d,%d) never ended: ignored until it lifts", touchX, touchY);
+            break;
+        }
         if (!readDrag()) {
             delay(3);
             continue;
@@ -370,6 +377,8 @@ void WideDriver::watchTask(void *arg) {
 
 // Whether a drag let go goes on to its end, having come this share of the way.
 bool WideDriver::settles(float share, float from) const {
+    if (abandoned)
+        return false;
     if (!dragRead)
         return dragSpeed > QUICK_PX_PER_MS || fingerTravel() > MEANT_PX;
     return dragSpeed > FLICK_PX_PER_MS || (share > from && dragSpeed > -FLICK_PX_PER_MS);
@@ -548,27 +557,6 @@ void WideDriver::pushArea(const uint16_t *old, const uint16_t *next, const Frame
     panel->endWrite();
 }
 
-// The chip may report a new touch where the last one ended, before it has measured where the finger is. LVGL gives a
-// tap to what lies under its first point, so such a point waits until the finger shows elsewhere or stays there.
-bool WideDriver::holdStale(uint8_t touched, int16_t *x, int16_t *y) {
-    if (touching || (!touched && heldAt == 0))
-        return false;
-    const uint32_t now = millis();
-    const bool near = touched && std::abs(*x - touchX) <= STALE_PX && std::abs(*y - touchY) <= STALE_PX;
-    if (near && (heldAt == 0 || now - heldAt < STALE_MS)) {
-        if (heldAt == 0)
-            heldAt = std::max<uint32_t>(now, 1);
-        return true;
-    }
-#ifdef GM_WIDE_TOUCH_LOG
-    if (heldAt != 0)
-        ESP_LOGI(TAG, "touch held %u ms at (%d,%d), then %s (%d,%d)", (unsigned)(now - heldAt), touchX, touchY,
-                 touched ? "at" : "gone", touched ? *x : 0, touched ? *y : 0);
-#endif
-    heldAt = 0;
-    return false;
-}
-
 uint8_t WideDriver::getPoint(int16_t *x, int16_t *y, uint8_t) {
     if (watching) { // the chip is the watcher's
         *x = touchX;
@@ -581,14 +569,17 @@ uint8_t WideDriver::getPoint(int16_t *x, int16_t *y, uint8_t) {
         *y = touchY;
         return 1;
     }
-    const bool held = heldAt != 0;
-    if (holdStale(touched, x, y))
-        return 0;
-    if (held && !touched) { // a tap over before it was passed on
-        *x = touchX;
-        *y = touchY;
-        touched = 1;
-    }
+#ifdef GM_WIDE_TOUCH_LOG
+    const bool held = guard.holding();
+    const uint8_t read = touched;
+#endif
+    if (!touching && !guard.passes(touched, *x, *y, touchX, touchY, millis()))
+        touched = 0;
+#ifdef GM_WIDE_TOUCH_LOG
+    if (held && !guard.holding())
+        ESP_LOGI(TAG, "touch held at (%d,%d), then %s (%d,%d)", touchX, touchY, read ? "at" : "gone", read ? *x : 0,
+                 read ? *y : 0);
+#endif
     if (touched && !touching) {
         touchStartX = *x;
         touchStartY = *y;
