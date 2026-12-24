@@ -133,10 +133,13 @@ void DrinksPlugin::loop() {
     }
     {
         std::lock_guard<std::mutex> guard(_lock);
-        if (_fillHeld && _controller->getMode() != MODE_BREW)
-            _fillHeld = false; // steam again or standby: the next way out of steam fills as usual
-        // A touch since the fill was held; LVGL counts the time since the last one.
-        if (_fillHeld && !_controller->isActive() && lv_disp_get_inactive_time(nullptr) < now - _fillHeldAtMs) {
+        const int mode = _controller->getMode();
+        if (_fillHeld && (mode == MODE_STEAM || mode == MODE_STANDBY))
+            _fillHeld = false; // the next way out of steam fills as usual
+        // A touch since the fill was held; LVGL counts the time since the last one. millis() is read here, after the
+        // hold was stamped, so the difference cannot wrap.
+        if (_fillHeld && mode == MODE_BREW && !_controller->isActive() &&
+            lv_disp_get_inactive_time(nullptr) < millis() - _fillHeldAtMs) {
             _fillHeld = false;
             _fillRunning = true;
             fillNow = true;
