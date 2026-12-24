@@ -88,6 +88,17 @@ class RulesTest(unittest.TestCase):
             ("fork/lib/gm_hooks/src/GmTaskMarks.h", "Task watchdog"),
             ("fork/stm32/lib/board/src/GaggiuinoV3Outputs.h", "Fail-safe"),
             ("lib/GaggiMateController/src/peripherals/Heater.cpp", "Heater and sensor tasks"),
+            ("fork/stm32/lib/runtime/src/HeaterRiseGuard.h", "Heater-rise check and temperature limits"),
+            ("fork/stm32/lib/runtime/src/ThermocoupleFilter.h", "Heater-rise check and temperature limits"),
+            ("fork/stm32/lib/runtime/src/gm_pressure_guard.cpp", "Heater-rise check and temperature limits"),
+            ("fork/stm32/lib/runtime/src/gm_pressure_guard_logic.h", "Heater-rise check and temperature limits"),
+            (
+                "test/fork/test_heater_rise_guard/test_heater_rise_guard.cpp",
+                "Heater-rise check and temperature limits",
+            ),
+            ("fork/sim-stm32/tests/heater_rise.robot", "Heater-rise check and temperature limits"),
+            ("fork/display/ProfileBoilerStep.h", "Heater-rise check and temperature limits"),
+            ("fork/display/ScaledTempOffset.h", "Heater-rise check and temperature limits"),
             ("lib/GaggiMateController/src/GaggiMateController.cpp", "Link-loss stop and update gate"),
             ("src/controller/main.cpp", "Link-loss stop and update gate"),
             ("fork/stm32/bootloader/boot_main.cpp", "Bootloader"),
@@ -98,6 +109,8 @@ class RulesTest(unittest.TestCase):
             (".github/workflows/claude-review.yml", "The merge gate"),
             (".github/claude-review/rules.md", "The merge gate"),
             ("fork/scripts/ci/claude_review.py", "The merge gate"),
+            ("fork/scripts/dev/install_needs_owner.py", "The merge gate"),
+            ("fork/scripts/dev/test_install_needs_owner.py", "The merge gate"),
         ]:
             self.assertIn(area, self.rules.strict_areas([path]), path)
 
@@ -107,6 +120,8 @@ class RulesTest(unittest.TestCase):
     def test_generated_files_are_excluded(self):
         self.assertTrue(self.rules.is_excluded("web/dist/index.html"))
         self.assertTrue(self.rules.is_excluded("src/display/ui/default/eez/screens.c"))
+        self.assertTrue(self.rules.is_excluded("fork/ui-wide/eez/screens.c"))
+        self.assertFalse(self.rules.is_excluded("fork/ui-wide/actions_wide.cpp"))
         self.assertTrue(self.rules.is_excluded("lib/OTA/src/ca_bundle.c"))
         self.assertFalse(self.rules.is_excluded("src/display/ui/default/lvgl/ui_helpers.c"))
 
