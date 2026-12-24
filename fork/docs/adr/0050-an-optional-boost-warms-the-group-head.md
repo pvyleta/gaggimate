@@ -17,8 +17,9 @@ extra heat must leave the boiler again before the shot.
 
 ## Decision
 
-1. **A setting, "Boost Warm-up"** (`gw_on`, off by default), in the module env and the simulator (`GM_GROUP_WARMUP`). The
-   controller is unchanged: the module only sends a different setpoint.
+1. **A setting, "Boost Warm-up"** (`gw_on`, off by default), in every display that drives the machine over J1
+   (`[j1_display]`: the module and the wide display) and in both simulators (`GM_GROUP_WARMUP`). The controller is
+   unchanged: the display only sends a different setpoint.
 2. **When:** on a start from standby or boot in Brew, with the boiler more than 5 C below the target and a boost of at
    least 1 C above it. A start that finds a process running, such as the Boiler Fill plugin's pump run at power-on,
    waits up to 15 s for it to end, then hands over to plain heating.
