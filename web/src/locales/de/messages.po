@@ -1201,10 +1201,6 @@ msgstr "Release Notes konnten nicht geladen werden"
 msgid "Could not load the saved profile."
 msgstr "Das gespeicherte Profil konnte nicht geladen werden."
 
-#: src/components/PumpFlowCalibration/manual/runShot.js
-msgid "Could not put the machine in Standby: {reason}"
-msgstr "Die Maschine konnte nicht in den Standby versetzt werden: {reason}"
-
 #: src/pages/ProfileEdit/ProfileImageUpload.jsx
 msgid "Could not read this image."
 msgstr "Dieses Bild konnte nicht gelesen werden."
@@ -4549,6 +4545,10 @@ msgstr "Profilstandards wiederherstellen"
 msgid "Restoring previous profile..."
 msgstr "Vorheriges Profil wird wiederhergestellt..."
 
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "Restoring the previous profile is waiting for the connection."
+msgstr "Das Wiederherstellen des vorherigen Profils wartet auf die Verbindung."
+
 #: src/pages/ShotAnalyzer/components/shotChart/controls/chartReplayControls.jsx
 msgid "Resume replay"
 msgstr "Replay fortsetzen"
@@ -6059,6 +6059,10 @@ msgid "The Measure phase lasted {holdTime} s of {holdSeconds} s. Was the run sto
 msgstr "Die Measure-Phase dauerte {holdTime} s von {holdSeconds} s. Wurde der Lauf zu früh gestoppt?"
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "The mode or profile was changed on the machine while the connection was down, so this run did not put it in Standby."
+msgstr "Modus oder Profil wurde an der Maschine geändert, während die Verbindung unterbrochen war, daher hat dieser Lauf sie nicht in den Standby versetzt."
+
+#: src/components/PumpFlowCalibration/manual/runShot.js
 msgid "The mode or profile was changed on the machine, so this run did not start."
 msgstr "Modus oder Profil wurde an der Maschine geändert, daher ist dieser Lauf nicht gestartet."
 
@@ -6109,6 +6113,10 @@ msgstr "Das Shot-Protokoll hat keine Measure-Phase bei {pressure} bar. Endete de
 #: src/components/PumpFlowCalibration/manual/useManualCalibration.js
 msgid "The shot log shows no pump flow."
 msgstr "Das Shot-Protokoll zeigt keinen Pumpendurchfluss."
+
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "The stop is waiting for the connection. To stop the run now, stop it at the machine."
+msgstr "Der Stopp wartet auf die Verbindung. Um den Lauf sofort zu stoppen, stoppe ihn an der Maschine."
 
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "The temperature did not rise. Check the heater wiring, the SSR and the thermal fuses."

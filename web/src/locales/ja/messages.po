@@ -1201,10 +1201,6 @@ msgstr "リリースノートを読み込めませんでした"
 msgid "Could not load the saved profile."
 msgstr "保存済みのプロファイルを読み込めませんでした。"
 
-#: src/components/PumpFlowCalibration/manual/runShot.js
-msgid "Could not put the machine in Standby: {reason}"
-msgstr "マシンをスタンバイにできませんでした: {reason}"
-
 #: src/pages/ProfileEdit/ProfileImageUpload.jsx
 msgid "Could not read this image."
 msgstr "この画像を読み込めませんでした。"
@@ -4549,6 +4545,10 @@ msgstr "プロファイルのデフォルトに戻す"
 msgid "Restoring previous profile..."
 msgstr "以前のプロファイルを復元中..."
 
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "Restoring the previous profile is waiting for the connection."
+msgstr "以前のプロファイルの復元は接続の回復を待っています。"
+
 #: src/pages/ShotAnalyzer/components/shotChart/controls/chartReplayControls.jsx
 msgid "Resume replay"
 msgstr "リプレイを再開"
@@ -6059,6 +6059,10 @@ msgid "The Measure phase lasted {holdTime} s of {holdSeconds} s. Was the run sto
 msgstr "Measure フェーズは {holdSeconds} 秒中 {holdTime} 秒でした。途中で停止しましたか？"
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "The mode or profile was changed on the machine while the connection was down, so this run did not put it in Standby."
+msgstr "接続が切れている間にマシンでモードまたはプロファイルが変更されたため、この計測はマシンをスタンバイにしませんでした。"
+
+#: src/components/PumpFlowCalibration/manual/runShot.js
 msgid "The mode or profile was changed on the machine, so this run did not start."
 msgstr "マシンでモードまたはプロファイルが変更されたため、この計測は開始されませんでした。"
 
@@ -6109,6 +6113,10 @@ msgstr "ショットログに {pressure} bar の Measure フェーズがあり�
 #: src/components/PumpFlowCalibration/manual/useManualCalibration.js
 msgid "The shot log shows no pump flow."
 msgstr "ショットログにポンプ流量がありません。"
+
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "The stop is waiting for the connection. To stop the run now, stop it at the machine."
+msgstr "停止は接続の回復を待っています。今すぐ計測を止めるには、マシンで停止してください。"
 
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "The temperature did not rise. Check the heater wiring, the SSR and the thermal fuses."

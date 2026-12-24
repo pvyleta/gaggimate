@@ -39,7 +39,7 @@ response, and an older module sends none, which leaves the 45 s default.
 
 - R-T95-1 is closed for builds from this one on.
 - The stock `controller` binary changes: the protocol fields and the autotune callback live in upstream's shared code.
-- The limits are still untuned on the machine (T-93, [#184](https://github.com/pvyleta/gaggimate/issues/184)). In the
+- The limits are still untuned on the machine (T-93, [#431](https://github.com/pvyleta/gaggimate/issues/431)). In the
   host test's model of this boiler, the slowest of its two versions with this machine's 20.9 s window comes within 0.5 s
   of a false trip; a false trip stops the heater until a restart and names itself in the log
   (`Heater runaway: output ...`). The first cold heat-ups and steam sessions with this build are the check's test on the

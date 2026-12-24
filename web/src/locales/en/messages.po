@@ -1201,10 +1201,6 @@ msgstr "Could not load release notes"
 msgid "Could not load the saved profile."
 msgstr "Could not load the saved profile."
 
-#: src/components/PumpFlowCalibration/manual/runShot.js
-msgid "Could not put the machine in Standby: {reason}"
-msgstr "Could not put the machine in Standby: {reason}"
-
 #: src/pages/ProfileEdit/ProfileImageUpload.jsx
 msgid "Could not read this image."
 msgstr "Could not read this image."
@@ -4549,6 +4545,10 @@ msgstr "Restore profile defaults"
 msgid "Restoring previous profile..."
 msgstr "Restoring previous profile..."
 
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "Restoring the previous profile is waiting for the connection."
+msgstr "Restoring the previous profile is waiting for the connection."
+
 #: src/pages/ShotAnalyzer/components/shotChart/controls/chartReplayControls.jsx
 msgid "Resume replay"
 msgstr "Resume replay"
@@ -6059,6 +6059,10 @@ msgid "The Measure phase lasted {holdTime} s of {holdSeconds} s. Was the run sto
 msgstr "The Measure phase lasted {holdTime} s of {holdSeconds} s. Was the run stopped early?"
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "The mode or profile was changed on the machine while the connection was down, so this run did not put it in Standby."
+msgstr "The mode or profile was changed on the machine while the connection was down, so this run did not put it in Standby."
+
+#: src/components/PumpFlowCalibration/manual/runShot.js
 msgid "The mode or profile was changed on the machine, so this run did not start."
 msgstr "The mode or profile was changed on the machine, so this run did not start."
 
@@ -6109,6 +6113,10 @@ msgstr "The shot log has no Measure phase at {pressure} bar. Did the run end bef
 #: src/components/PumpFlowCalibration/manual/useManualCalibration.js
 msgid "The shot log shows no pump flow."
 msgstr "The shot log shows no pump flow."
+
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "The stop is waiting for the connection. To stop the run now, stop it at the machine."
+msgstr "The stop is waiting for the connection. To stop the run now, stop it at the machine."
 
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "The temperature did not rise. Check the heater wiring, the SSR and the thermal fuses."

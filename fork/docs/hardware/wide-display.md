@@ -75,14 +75,29 @@ python -m platformio run -e display-wide-191 -t upload --upload-port <port>
 ```
 
 If the port does not appear, hold BOOT, press and release RST, then release BOOT. CI also keeps the first-install image of
-each pull request for 7 days (`display-wide-191-factory`, written at 0x0).
+each pull request for 7 days (`display-wide-191-factory`, written at 0x0). It is for the bench only: it and the BlackPill
+builds inside it are stamped `v0.0.0-g<sha>` with GitHub's merge commit, which no branch keeps. For the first install on
+the machine, run the commands above on a clean checkout of `master`, until test builds and releases carry the display's
+image ([#375](https://github.com/pvyleta/gaggimate/issues/375)).
 
-Updates over Wi-Fi ask the release for `display-wide-191-firmware.bin`. No release or test build carries it yet
-([#375](https://github.com/pvyleta/gaggimate/issues/375)).
+Updates over Wi-Fi ask the release for `display-wide-191-firmware.bin`. No release or test build carries it yet.
 
 `display-wide-demo` is for a desk only: its controller is made up, and it cannot talk to a real one.
 
-## 6. Sources
+## 6. Before the swap
+
+The display starts with default settings. Carry the module's over:
+
+1. In the module's web UI, export the settings and all profiles. `settings.json` holds the Wi-Fi password in plain text.
+2. Import both files in the display's web UI and save the settings. Imported profiles get new IDs, so set again
+   everything that names one: the favourites, the selected profile, the startup profile and a Mahlkönig grinder's recipe
+   profiles. A machine configuration imported from a file (Settings, Machine) is in neither export: export it there and
+   import it on the display before the settings.
+3. Put the machine in Standby, leave the heater off for at least a minute
+   ([#429](https://github.com/pvyleta/gaggimate/issues/429)) and run the PID autotune. The export does not hold the boiler's
+   step response, which sets the heater-rise check's window.
+
+## 7. Sources
 
 LilyGo's `LilyGo-AMOLED-Series` at `1f2f3fb6` (`README.MD`, `src/LilyGo_AMOLED.h`,
 `schematic/T-Display-S3-AMOLED-Touch.pdf`) and `T-Display-S3-AMOLED` at `edd13333` (`image/T-Display-S3-AMOLED.jpg`), read

@@ -1201,10 +1201,6 @@ msgstr "Impossible de charger les notes de version"
 msgid "Could not load the saved profile."
 msgstr "Impossible de charger le profil enregistré."
 
-#: src/components/PumpFlowCalibration/manual/runShot.js
-msgid "Could not put the machine in Standby: {reason}"
-msgstr "Impossible de mettre la machine en veille : {reason}"
-
 #: src/pages/ProfileEdit/ProfileImageUpload.jsx
 msgid "Could not read this image."
 msgstr "Impossible de lire cette image."
@@ -4549,6 +4545,10 @@ msgstr "Rétablir les valeurs du profil"
 msgid "Restoring previous profile..."
 msgstr "Restauration du profil précédent..."
 
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "Restoring the previous profile is waiting for the connection."
+msgstr "La restauration du profil précédent attend la connexion."
+
 #: src/pages/ShotAnalyzer/components/shotChart/controls/chartReplayControls.jsx
 msgid "Resume replay"
 msgstr "Reprendre la relecture"
@@ -6059,6 +6059,10 @@ msgid "The Measure phase lasted {holdTime} s of {holdSeconds} s. Was the run sto
 msgstr "La phase Measure a duré {holdTime} s sur {holdSeconds} s. Le cycle a-t-il été arrêté trop tôt ?"
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "The mode or profile was changed on the machine while the connection was down, so this run did not put it in Standby."
+msgstr "Le mode ou le profil a été modifié sur la machine pendant la coupure de la connexion, cet essai ne l'a donc pas mise en Standby."
+
+#: src/components/PumpFlowCalibration/manual/runShot.js
 msgid "The mode or profile was changed on the machine, so this run did not start."
 msgstr "Le mode ou le profil a été modifié sur la machine, cet essai n'a donc pas démarré."
 
@@ -6109,6 +6113,10 @@ msgstr "Le journal du shot n'a pas de phase Measure à {pressure} bar. Le cycle 
 #: src/components/PumpFlowCalibration/manual/useManualCalibration.js
 msgid "The shot log shows no pump flow."
 msgstr "Le journal du shot n'indique aucun débit de pompe."
+
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "The stop is waiting for the connection. To stop the run now, stop it at the machine."
+msgstr "L'arrêt attend la connexion. Pour arrêter l'essai maintenant, arrêtez-le sur la machine."
 
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "The temperature did not rise. Check the heater wiring, the SSR and the thermal fuses."
