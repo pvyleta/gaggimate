@@ -122,9 +122,12 @@ void DrinksPlugin::loop() {
             _fillHeldAtMs = millis();
         }
     }
-    bool fillNow = false, brewNow = false, fillRanItsTime = false;
+    bool fillNow = false, brewNow = false, fillRanItsTime = false, noProcess = false;
     {
+        // A fill that has run its time stays the current process until the controller's loop moves it to the last one;
+        // only then do both reads below describe the same fill.
         std::lock_guard<std::recursive_mutex> guard(_controller->getProcessLock());
+        noProcess = _controller->getProcess() == nullptr;
         Process *last = _controller->getLastProcess();
         fillRanItsTime = last != nullptr && last->getType() == MODE_WATER && last->isComplete();
     }
@@ -138,7 +141,7 @@ void DrinksPlugin::loop() {
             _fillRunning = true;
             fillNow = true;
         }
-        if (_fillRunning && !fillNow && !_controller->isActive()) {
+        if (_fillRunning && !fillNow && noProcess) {
             _fillRunning = false;
             // Only after a full run: a fill stopped by hand (the brew switch off) brews nothing.
             brewNow = _brewAfterFill && fillRanItsTime;

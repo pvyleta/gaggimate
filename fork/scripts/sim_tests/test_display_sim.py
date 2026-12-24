@@ -1450,6 +1450,34 @@ class DrinksAfterShotTests(DrinksScreenTest):
         self.wait(["process.active==true"], 5, "the held boiler fill on the touch")
         self.wait(["process.active==false"], 15, "the fill ends")
 
+    def test_the_brew_switch_runs_the_held_fill_then_the_shot(self):
+        fill = self.get_json("/api/settings").get("boilerFillActive", False)
+        self.m.http("POST", "/api/settings", form={"boilerFillActive": "true"})
+        self.addCleanup(lambda: self.m.http("POST", "/api/settings", form={"boilerFillActive": str(fill).lower()}))
+        self.addCleanup(lambda: self.m.http("POST", "/sim/switch?index=0&on=0"))
+        warn = self.get_json("/api/settings")["warnFlush"]  # a "flush recommended" error would ask to confirm the shot
+        self.m.http("POST", "/api/settings", form={"warnFlush": 0})
+        self.addCleanup(lambda: self.m.http("POST", "/api/settings", form={"warnFlush": warn}))
+        self.brew({"id": "t-c", "name": "Cappuccino", "weight": 10, "after": "steam", "steamTimeout": 1})
+        self.wait(["process.active==true"], 1, "the shot")
+        self.wait(["process.active==false"], 120, "the shot ends by itself")
+        self.wait(["mode==steam"], 5, "steam after the cappuccino")
+        self.wait(["mode==brew"], 75, "back to brew a minute later")
+        self.assert_stays_idle(3.0)
+        status, _headers, body = self.m.http("POST", "/sim/switch?index=0&on=1")  # the brew switch, no touch
+        self.assertEqual(status, 200, body)
+        fill = self.wait(["process.active==true"], 5, "the switch starts the held fill")
+        self.assertIsNone((fill.get("process") or {}).get("stage"), "the shot came before the fill")
+        # The fill runs its time (a pump run, no brew stage), then the shot follows on its own.
+        deadline = time.monotonic() + 20
+        stage = None
+        while time.monotonic() < deadline and stage not in ("brew", "infusion"):
+            self.m.receive(0.5)
+            stage = (self.m.status().get("process") or {}).get("stage")
+        self.assertIn(stage, ("brew", "infusion"), "no shot after the fill")
+        self.m.http("POST", "/sim/switch?index=0&on=0")
+        self.wait(["process.active==false"], 5, "the switch off stops the shot")
+
     def test_a_cappuccino_stopped_by_hand_offers_steam(self):
         self.brew({"id": "t-c", "name": "Cappuccino", "weight": 36, "after": "steam", "steamTimeout": 1})
         time.sleep(8)  # longer than a mistaken start
