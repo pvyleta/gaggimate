@@ -15,8 +15,8 @@ showed is in the [lab notebook](lab-notebook/README.md) by date.
   [PR 388](https://github.com/pvyleta/gaggimate/pull/388), so `master` does not have all of its code. UNVERIFIED: the test
   plan in that comment names the build, but no reading of either board's version is recorded.
 - The rollback is the release `v1.10.0-mateuino2` (2026-12-13), which both boards ran before. It is the first release
-  with the heater-rise check on (ADR 43). UNVERIFIED: only the same test plan says that both boards ran it. When it went on
-  the machine and what was seen with it is not recorded yet ([#431](https://github.com/pvyleta/gaggimate/issues/431)).
+  with the heater-rise check on (ADR 43). It went on both boards on 2026-12-13 (UNVERIFIED: from the install's
+  report and the same test plan; [lab notebook, 2026-12-24](lab-notebook/2026-12-24.md)).
 - No release has what `master` gained after `mateuino2`: mainly fixes of the web UI's profile editor and settings, and the
   firmware for [the wide display](hardware/wide-display.md), which is not on the machine yet
   ([#374](https://github.com/pvyleta/gaggimate/issues/374)).
