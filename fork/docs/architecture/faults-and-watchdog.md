@@ -600,9 +600,9 @@ built to close it, in the way 3D-printer firmware does (Marlin's heating watch),
 
 The owner switched the check off on 2026-12-09 ([ADR 26](../adr/0026-the-heater-rise-check-is-off.md)) and on again on
 2026-12-12 ([ADR 43](../adr/0043-the-heater-rise-check-is-on.md)), with a window from the autotune and its own error
-(#352). It has been on the machine in daily use since 2026-12-13, with no run of its own: the owner closed that on
-2026-12-24 (T-93, [#431](https://github.com/pvyleta/gaggimate/issues/431),
-[lab notebook](../lab-notebook/2026-12-24.md)). `controller-stm32-blackpill` and its slot builds set both
+(#352). It has been on the machine in daily use since 2026-12-13 (UNVERIFIED: from the install's report, with no log
+line kept), with no run of its own: the owner closed that on 2026-12-24 (T-93,
+[#431](https://github.com/pvyleta/gaggimate/issues/431), [lab notebook](../lab-notebook/2026-12-24.md)). `controller-stm32-blackpill` and its slot builds set both
 `GM_HEATER_RISE_GUARD`, which calls the check from the loop task, and `GM_HEATER_RISE_TRIP`, which lets it stop the
 heater; the latch hold (section 7.3) is in every STM32 build without either. A build with the trip but without the guard
 does not compile (`#error` in `fork/stm32/app/gm_controller_hooks.cpp`). A build with the guard alone, as those from T-95

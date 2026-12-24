@@ -125,7 +125,8 @@ Was R-26 and R-T95-1.
     (H-01): that covers an open or unplugged thermocouple, not a short or a loose one.
 - **Established.** DERIVED (faults-and-watchdog.md section 7). The check: host-tested (36 cases,
   `test_heater_rise_guard`), sim-tested (`heater_rise.robot`). On the machine in daily use since 2026-12-13
-  ([lab notebook, 2026-12-24](../lab-notebook/2026-12-24.md)); it was never made to trip there.
+  (UNVERIFIED: from the install's report, with no log line kept;
+  [lab notebook, 2026-12-24](../lab-notebook/2026-12-24.md)); it was never made to trip there.
 - **Open.** Nothing planned. A recorded run on the machine (T-93): accepted, skipped on the owner's word (2026-12-24,
   #431); daily use with the check on stands in for it. Not recorded: whether error 65 ever showed in those days, and
   which window was in force. In the model's slow version this machine's own window is within 0.5 s of a false trip

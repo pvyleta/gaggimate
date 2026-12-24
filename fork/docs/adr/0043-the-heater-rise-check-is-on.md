@@ -41,7 +41,8 @@ response, and an older module sends none, which leaves the 45 s default.
 - The stock `controller` binary changes: the protocol fields and the autotune callback live in upstream's shared code.
 - The limits got no tuning run of their own on the machine. The owner closed that on 2026-12-24 (T-93,
   [#431](https://github.com/pvyleta/gaggimate/issues/431)): daily use with the check on since 2026-12-13 stands in for it
-  ([lab notebook, 2026-12-24](../lab-notebook/2026-12-24.md)). In the host test's model of this boiler, the slowest of
+  (the date is UNVERIFIED: from the install's report, with no log line kept;
+  [lab notebook, 2026-12-24](../lab-notebook/2026-12-24.md)). In the host test's model of this boiler, the slowest of
   its two versions with this machine's 20.9 s window comes within 0.5 s of a false trip; a false trip stops the heater
   until a restart and names itself in the log (`Heater runaway: output ...`).
 - The owner has to run the autotune once after installing it, or the 45 s default applies.
