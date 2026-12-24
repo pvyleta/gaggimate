@@ -2,9 +2,9 @@
 # CodeRabbit's free plan for open-source repositories reviews by itself only once a repository has 10 stars; below that
 # it waits for `@coderabbitai review`. Its threads must be resolved before a merge, its approval is not needed. Every push asks
 # again, for the new commits. CodeRabbit ignores a comment from a bot (BENCH, 2026-12-23: one from github-actions[bot]
-# got no review, the same comment from the owner's account did), so the comment is posted with the owner's fine-grained token
-# CODERABBIT_TRIGGER_TOKEN (this repository only, Pull requests: read and write). Dependabot's pull requests and those
-# from another repository get no secrets, so they are skipped: someone asks by hand.
+# got no review, the same comment from the owner's account did), so the comment is posted through the issues API with the
+# owner's token, CODERABBIT_TRIGGER_TOKEN. Dependabot's pull requests and those from another repository get no secrets, so
+# they are skipped: someone asks by hand.
 #
 # The job `coderabbit`, required by the ruleset (ADR 52), then holds the merge while CodeRabbit's review of the pushed
 # commit is running, so that its findings arrive as threads before the gate can pass. It passes at once when CodeRabbit
