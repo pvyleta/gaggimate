@@ -259,6 +259,25 @@ void test_only_a_start_from_standby_boosts() {
     TEST_ASSERT_FALSE(w.isBoosting());
 }
 
+void test_a_start_waits_for_the_boiler_fill_at_power_on() {
+    // Power-on straight into Brew: the Boiler Fill plugin runs the pump for a few seconds as the first readings arrive.
+    Warmup w;
+    w.configure("", RATE);
+    TEST_ASSERT_EQUAL_FLOAT(TARGET, w.update(0, 0.0f, 0.0f, TARGET, false, true)); // no reading yet
+    TEST_ASSERT_EQUAL_FLOAT(TARGET, w.update(1000, 22.0f, 0.0f, TARGET, false, true));
+    TEST_ASSERT_EQUAL_FLOAT(TARGET, w.update(2000, 22.0f, 0.0f, TARGET, false, true));
+    TEST_ASSERT_TRUE(w.update(3000, 22.0f, 0.0f, TARGET, true, true) > TARGET + 1.0f);
+    TEST_ASSERT_TRUE(w.isBoosting());
+
+    // Still busy after the wait: plain heating.
+    Warmup v;
+    v.configure("", RATE);
+    v.update(0, 22.0f, 0.0f, TARGET, false, true);
+    v.update(START_WAIT_MS, 22.0f, 0.0f, TARGET, false, true);
+    TEST_ASSERT_EQUAL_FLOAT(TARGET, v.update(START_WAIT_MS + 1000, 22.0f, 0.0f, TARGET, true, true));
+    TEST_ASSERT_FALSE(v.isBoosting());
+}
+
 void test_boost_ends_after_its_time_limit() {
     // A heater that never heats: the stored heat never arrives, the boost still ends.
     Warmup w;
@@ -296,6 +315,7 @@ int main() {
     RUN_TEST(test_a_shot_during_the_boost_hands_back_at_once);
     RUN_TEST(test_new_target_or_bad_reading_or_switch_off_hands_back);
     RUN_TEST(test_only_a_start_from_standby_boosts);
+    RUN_TEST(test_a_start_waits_for_the_boiler_fill_at_power_on);
     RUN_TEST(test_boost_ends_after_its_time_limit);
     RUN_TEST(test_disabled_passes_the_target_through);
     return UNITY_END();

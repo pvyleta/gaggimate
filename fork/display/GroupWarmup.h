@@ -50,6 +50,9 @@ constexpr float MAX_DECAY_RATIO = 0.9f;     // slower decays are not extrapolate
 constexpr uint32_t MAX_BOOST_MS = 15 * 60000UL;
 constexpr uint32_t MAX_SETTLE_MS = 40 * 60000UL;
 constexpr uint32_t MAX_STEP_MS = 5000;       // longer gaps between updates are not integrated
+// A start waits this long for the machine to be idle: at power-on the Boiler Fill plugin runs the pump for a few seconds
+// just as Brew begins. A start still busy after this hands over to plain heating.
+constexpr uint32_t START_WAIT_MS = 60UL * 1000UL;
 constexpr float DEFAULT_RATE_C_PER_S = 1.2f; // boiler rise at full power without an autotune
 constexpr float DEFAULT_C_FACTOR = 1.4f;     // C default = factor / rate
 constexpr float MIN_C_FACTOR = 1.0f;         // C bounds, times 1 / rate: never less than the boiler alone,
@@ -155,9 +158,11 @@ class Warmup {
             pendingStart = false;
             return target;
         }
-        if (started)
+        if (started) {
             pendingStart = true;
-        if (pendingStart && boiler > 0.0f)
+            pendingSinceMs = nowMs;
+        }
+        if (pendingStart && boiler > 0.0f && (idle || nowMs - pendingSinceMs >= START_WAIT_MS))
             begin(nowMs, boiler, target, idle);
 
         if (phase == Phase::Boost || phase == Phase::Coast || phase == Phase::Settle) {
@@ -316,6 +321,7 @@ class Warmup {
     uint32_t lastMs = 0;
     float lastTarget = 0.0f;
     bool pendingStart = false;
+    uint32_t pendingSinceMs = 0;
     float t0 = 0.0f, startTarget = 0.0f, usedC = 0.0f, boostC = 0.0f;
     float delivered = 0.0f, landedHeat = 0.0f, landedTime = 0.0f;
     bool learnable = false, warm = false, sawBand = false;
