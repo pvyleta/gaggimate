@@ -49,7 +49,7 @@ constexpr float FLAT_DUTY = 0.002f;         // buckets closer than this: no deca
 constexpr float MAX_DECAY_RATIO = 0.9f;     // slower decays are not extrapolated
 constexpr uint32_t MAX_BOOST_MS = 15 * 60000UL;
 constexpr uint32_t MAX_SETTLE_MS = 40 * 60000UL;
-constexpr uint32_t MAX_STEP_MS = 5000;       // longer gaps between updates are not integrated
+constexpr uint32_t MAX_STEP_MS = 5000; // longer gaps between updates are not integrated
 // A start waits this long for the machine to be idle: at power-on the Boiler Fill plugin runs the pump for a few seconds
 // just as Brew begins. A start still busy after this hands over to plain heating.
 constexpr uint32_t START_WAIT_MS = 60UL * 1000UL;
