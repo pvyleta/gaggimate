@@ -8,7 +8,8 @@
 #
 # branch and pr take the label off a pull request that merges cleanly again. A conflicted one that is not labelled yet
 # goes to the resolve job when it comes from this repository and its owner (RESOLVE=1), and is flagged otherwise. A
-# labelled one is left to its owner: the resolve job already failed on it, or could not try.
+# labelled one is left to its owner, because the resolve job already handed it over, unless RETRY=1 (a run someone
+# started by hand for that number) asks for another try.
 # GitHub computes mergeability in the background after a push, so an unknown state is asked again for a while.
 # Needs GH_TOKEN and GITHUB_REPOSITORY; writes resolve=<JSON list> to GITHUB_OUTPUT when set. DRY_RUN=1 changes nothing.
 set -euo pipefail
@@ -56,10 +57,10 @@ check_pr() {
   echo "#$pr: mergeable=$mergeable labelled=${labelled:-} ours=${ours:-} base=${base:-}"
   case $mergeable in
     false)
-      [[ $labelled == true ]] && return
+      [[ $labelled == true && ${RETRY:-} != 1 ]] && return
       if [[ ${RESOLVE:-} == 1 && $ours == true ]]; then
         to_resolve+=("$pr")
-      else
+      elif [[ $labelled != true ]]; then
         flag "$pr" "This pull request conflicts with \`$base\`: GitHub cannot merge it. Merge \`$base\` into the branch, resolve the conflicts and push. The \`$LABEL\` label comes off once it merges cleanly."
       fi
       ;;
