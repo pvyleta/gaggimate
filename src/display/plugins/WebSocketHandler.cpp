@@ -475,6 +475,7 @@ void WebSocketHandler::publishState(unsigned long now) {
     doc["gwb"] = gw.boostSecondsLeft;
     doc["gwg"] = gw.group;            // 0 unknown, 1 warming, 2 warm
     doc["gwt"] = gw.groupSecondsLeft; // seconds until the group is warm: -1 unknown, 0 warm
+    doc["gwe"] = gw.groupTempC < 0.0f ? -1.0f : static_cast<int>(gw.groupTempC * 10.0f + 0.5f) / 10.0f; // estimate, shown C
 #endif
     // Same text as the display's standby label, so headless users see starting/waiting/error states too.
     JsonObject sys = doc["sys"].to<JsonObject>();
