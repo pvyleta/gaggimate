@@ -1,3 +1,4 @@
+import { effect } from '@preact/signals';
 import { machine } from '../../../services/ApiService.js';
 import { activeWarnings, parseWarningStates } from '../../../utils/warnings.js';
 import { RUN_PROFILE_ID, SETUP_PROFILE_ID } from '../../../utils/manualPumpCalibration.js';
@@ -8,10 +9,17 @@ import {
   SHOT_END_TIMEOUT_MS,
   SHOT_SAVED_POLL_DELAY_MS,
   SHOT_SAVED_POLL_RETRIES,
+  START_STATE_TIMEOUT_MS,
+  START_TIMEOUT_MS,
 } from '../constants.js';
 import { CALIBRATION_PROFILE_ID } from '../profile.js';
 import { COOLING_PROFILE_ID } from '../../../utils/boilerCooling.js';
-import { START_BLOCK, processInFrame, startBlock } from '../../../utils/machineProcess.js';
+import {
+  START_BLOCK,
+  processActive,
+  processInFrame,
+  startBlock,
+} from '../../../utils/machineProcess.js';
 import { t } from '@lingui/core/macro';
 
 // The profiles these runs create and delete: never one to put back.
@@ -23,13 +31,21 @@ const CALIBRATION_IDS = new Set([
 ]);
 // A stop sent before the module reported the process active may never show one; end the wait after this.
 const STOP_GRACE_MS = 3000;
+const START_STATE_POLL_MS = 100;
 const MODE_STANDBY = 0;
+// A clean-up cut off by a lost connection starts again with the next one; a link that keeps dropping ends it.
+const CLEAN_UP_TRIES = 5;
+// How much later than this run's last report a process may seem to have started and still be this run: the first report
+// after a reconnect may arrive late.
+const SAME_RUN_MARGIN_MS = 5000;
 
 // The text for a run refused at its start: shown by the cards too, beside their disabled start buttons.
 export function startBlockText(block) {
   if (block === START_BLOCK.DISCONNECTED) return t`Not connected to the machine`;
   if (block === START_BLOCK.BUSY)
     return t`Another process is running on the machine. Start again when it has ended.`;
+  if (block === START_BLOCK.STEAM) return t`Leave Steam mode first.`;
+  if (block === START_BLOCK.NOT_READY) return t`The machine is not ready. The Dashboard shows why.`;
   return null;
 }
 
@@ -53,30 +69,48 @@ export function profileToRestore(selected, earlier = null) {
  * and delete the calibration profile, so that the machine is never left on it.
  *
  * It never takes over another process: it does not start while the module reports one active or while the socket is
- * down, and it checks again before it changes the mode and before it starts the process. A process the module reports
- * that is not this run's (by its phase name) ends the run's wait, and is then neither stopped nor put in Standby.
+ * down, and it checks again before it changes the mode and before it starts the process. The module starts whatever its
+ * mode and selected profile say, so the start also needs Brew mode and this run's profile reported. A process the
+ * module reports that is not this run's (by its phase name) ends the run's wait, and is then neither stopped nor put in
+ * Standby.
  *
- * Options: `profile` to run; `record` to fetch the shot log; `log(message, tone)` for the user; `onStep(step)`, called
- * as the run reaches 'save', 'select', 'brew', 'snapshot' (recorded runs), 'start', 'download' (recorded runs), then
- * in its clean-up 'standby' or 'left-to-other' (brew mode was set: Standby is sent, or held back for another
- * process), 'restore' and 'delete'; `keepShotAfterOther`, for a scale that weighs during the shot, so that water
- * another process pumps later does not change the weight; `fallbackProfileId`, see profileToRestore().
+ * With the connection down, a requested stop and the clean-up wait for it, however long that takes. The module's first
+ * report then decides what is still to do: only this run's own process is stopped, and a mode or profile that somebody
+ * chose at the machine in the meantime stays.
+ *
+ * Options: `profile` to run; `prepare()`, awaited before anything on the machine changes, whose error refuses the run;
+ * `record` to fetch the shot log; `log(message, tone)` for the user; `onStep(step)`, called as the run reaches 'save',
+ * 'select', 'brew', 'snapshot' (recorded runs), 'start', 'download' (recorded runs), then in its clean-up 'standby' or
+ * 'left-to-other' (brew mode was set: Standby is sent, or held back for another process), 'restore' and 'delete', again
+ * for each time a lost connection makes the clean-up start over;
+ * `keepShotAfterOther`, for a scale that weighs during the shot, so that water another process pumps later does not
+ * change the weight; `fallbackProfileId`, see profileToRestore().
  *
  * Returns { stop, done }. stop() ends the run early. done resolves, after the clean-up, to { stopped, shot,
  * leftToOther }. leftToOther is set when another process was reported during the run or at its end: Standby was then
  * not sent, and the machine is still running that process. shot is the parsed shot log when `record` is set and the
  * run was not stopped, and, unless `keepShotAfterOther` is set, no other process followed this run's (that one may
  * have pumped water into the jug); else null. It rejects with an Error whose message is for the user: the run's own
- * error, else the first error of a clean-up step, whose other steps still run.
+ * error, else the clean-up's: a mode or profile changed at the machine while the connection was down, or the error that
+ * cut the clean-up off for the last time.
  */
 export function startCalibrationShot(
   apiService,
-  { profile, record, log, onStep = () => {}, keepShotAfterOther = false, fallbackProfileId = null },
+  {
+    profile,
+    record,
+    log,
+    prepare = async () => {},
+    onStep = () => {},
+    keepShotAfterOther = false,
+    fallbackProfileId = null,
+  },
 ) {
   const listeners = [];
   let stopRequested = false;
   let activated = false;
   let own = false; // the module reported this run's process active
+  let lastOwnAt = null; // ... and when it last did
   let ended = false; // ... and then no longer
   let other = false; // the module reported another process active
   let stopSent = false;
@@ -104,19 +138,37 @@ export function startCalibrationShot(
     stopRequested = true;
     if (!activated) return;
     const wait = endWait;
+    // With the connection down no report of the end can come: go on to the clean-up, which waits for the connection and
+    // then sends the stop.
+    if (!machine.value.connected) {
+      wait?.resolve();
+      return;
+    }
     if (own && !ended) {
-      // With the socket down the send throws; the clean-up sends the stop again.
+      // The socket can be closed already while the app still counts as connected.
       try {
         sendStop();
       } catch {
-        stopSent = false;
+        wait?.resolve();
+        return;
       }
     }
     setTimeout(() => wait?.resolve(), STOP_GRACE_MS);
   };
 
+  // The module reports a refusal inside a normal answer. A refused save or select leaves another profile selected, which
+  // a start would then brew.
+  const requestAccepted = async (message, refusedText = reason => reason) => {
+    const response = await apiService.request(message);
+    if (response?.error) throw new Error(refusedText(response.error));
+    return response;
+  };
+  const profileRefusedText = reason =>
+    t`The machine did not take this run's profile (${reason}), so nothing was started. Wait a moment and try again.`;
+
   const waitForEnd = () =>
     new Promise((resolve, reject) => {
+      let startSentAt = Date.now();
       const timer = setTimeout(
         () => reject(new Error(t`Timeout waiting for shot to finish (5min).`)),
         SHOT_END_TIMEOUT_MS,
@@ -134,6 +186,7 @@ export function startCalibrationShot(
         const labels = activeWarnings(parseWarningStates(m.warn)).map(w => w.label);
         const warnings = labels.join(', ') || t`unknown`;
         log(t`Starting despite warnings: ${warnings}`, 'warn');
+        startSentAt = Date.now();
         apiService.send({ tp: 'req:process:activate', ignoreWarnings: true });
       });
       listen('evt:brew:confirm:cancel', () =>
@@ -145,6 +198,7 @@ export function startCalibrationShot(
         if (seen === null) return;
         if (seen === 'own') {
           own = true;
+          lastOwnAt = Date.now();
           if (stopRequested) sendStop();
           return;
         }
@@ -156,6 +210,9 @@ export function startCalibrationShot(
         } else if (other) {
           // The start was ignored because that process was already running.
           endWait?.reject(new Error(otherProcessText()));
+        } else if (Date.now() - startSentAt > START_TIMEOUT_MS) {
+          // Counted only on a report that nothing runs: with the connection lost the run may well have started.
+          endWait?.reject(new Error(t`The machine did not start the run.`));
         }
       });
     });
@@ -181,29 +238,44 @@ export function startCalibrationShot(
     throw new Error(t`New shot did not appear in history — was it cancelled?`);
   };
 
-  const restore = async previousProfileId => {
+  // A clean-up request. Its rejection means that the connection was lost or that no answer came in time, so that this
+  // request and the sends before it may not have reached the module; its answer means that they did, because the module
+  // handles messages in order.
+  const requestWhileConnected = message =>
+    new Promise((resolve, reject) => {
+      const dispose = effect(() => {
+        if (!machine.value.connected) reject(new Error(t`Not connected to the machine`));
+      });
+      apiService.request(message).then(resolve, reject).finally(dispose);
+    });
+
+  const restoreFailed = message => log(t`Could not restore previous profile: ${message}`, 'warn');
+
+  const restoreProfile = async previousProfileId => {
     onStep('restore');
-    try {
-      let target = previousProfileId;
-      if (!target) {
-        // Never leave the machine on the profile we are about to delete.
-        const list = await apiService.request({ tp: 'req:profiles:list', minimal: true });
-        target = list.profiles?.find(p => !CALIBRATION_IDS.has(p.id))?.id;
+    let target = previousProfileId;
+    if (!target) {
+      // Never leave the machine on the profile we are about to delete.
+      const list = await requestWhileConnected({ tp: 'req:profiles:list', minimal: true });
+      if (list?.error) {
+        restoreFailed(list.error);
+        return;
       }
-      if (target) {
-        await apiService.request({ tp: 'req:profiles:select', id: target });
-      } else {
-        log(t`No other profile found to switch back to.`, 'warn');
-      }
-    } catch (e) {
-      const message = e.message;
-      log(t`Could not restore previous profile: ${message}`, 'warn');
+      target = list?.profiles?.find(p => !CALIBRATION_IDS.has(p.id))?.id;
     }
+    if (!target) {
+      log(t`No other profile found to switch back to.`, 'warn');
+      return;
+    }
+    const response = await requestWhileConnected({ tp: 'req:profiles:select', id: target });
+    if (response?.error) restoreFailed(response.error);
+  };
+
+  const deleteProfile = async () => {
     onStep('delete');
-    try {
-      await apiService.request({ tp: 'req:profiles:delete', id: profile.id });
-    } catch (e) {
-      const message = e.message;
+    const response = await requestWhileConnected({ tp: 'req:profiles:delete', id: profile.id });
+    if (response?.error) {
+      const message = response.error;
       log(t`Could not delete calibration profile: ${message}`, 'warn');
     }
   };
@@ -211,18 +283,37 @@ export function startCalibrationShot(
   // Before each step that would end or take over a running process; the requests before it give the module's reports
   // time to arrive. Synchronous up to the send that follows, so nothing can slip in between here.
   const checkStillFree = () => {
-    if (startBlock(machine.value) === START_BLOCK.BUSY) {
+    if (processActive(machine.value.status)) {
       other = true;
       throw new Error(otherProcessText());
     }
   };
 
+  // Resolves once the module reports Brew mode and this run's profile; someone may change either at the machine.
+  const waitForStartState = async () => {
+    const deadline = Date.now() + START_STATE_TIMEOUT_MS;
+    for (;;) {
+      checkStillFree();
+      const { mode, selectedProfileId } = machine.value.status;
+      if (stopRequested || (mode === MODE_BREW && selectedProfileId === profile.id)) return;
+      if (Date.now() >= deadline) break;
+      await new Promise(r => setTimeout(r, START_STATE_POLL_MS));
+    }
+    // The module ignores the mode change while it is not ready.
+    const block = startBlock(machine.value);
+    if (block === START_BLOCK.DISCONNECTED || block === START_BLOCK.NOT_READY) {
+      throw new Error(startBlockText(block));
+    }
+    throw new Error(t`The mode or profile was changed on the machine, so this run did not start.`);
+  };
+
   // The steps up to the end of the process and, when recorded, its shot log. Refused at its start, it changes nothing.
   const runShot = async () => {
     onStep('save');
-    await apiService.request({ tp: 'req:profiles:save', profile });
+    await requestAccepted({ tp: 'req:profiles:save', profile }, profileRefusedText);
     onStep('select');
-    await apiService.request({ tp: 'req:profiles:select', id: profile.id });
+    await requestAccepted({ tp: 'req:profiles:select', id: profile.id }, profileRefusedText);
+    if (stopRequested) return { stopped: true, shot: null };
     // The module ends a running process when the mode changes.
     checkStillFree();
     onStep('brew');
@@ -235,9 +326,9 @@ export function startCalibrationShot(
       onStep('snapshot');
       preIds = new Set((await fetchShotIndex()).map(e => e.id));
     }
+    await waitForStartState();
     if (stopRequested) return { stopped: true, shot: null };
     onStep('start');
-    checkStillFree();
 
     // Subscribe before activating so a fast a:0→1→0 transition can't slip past the listener.
     const end = waitForEnd();
@@ -263,45 +354,102 @@ export function startCalibrationShot(
     return { stopped: false, shot };
   };
 
-  // ApiService.send() throws while the socket is down. Such a throw must not skip the steps after it, nor replace the
-  // run's own error: each send is guarded, and the first error is returned.
-  const cleanUp = async previousProfileId => {
-    let firstError = null;
-    const guardedSend = (message, failed) => {
-      try {
-        apiService.send(message);
-      } catch (e) {
-        const reason = e.message;
-        log(failed(reason), 'warn');
-        firstError ??= e;
-      }
-    };
-    detach();
-    // Either would end another process: one reported at any time during the run, or the one reported now.
-    leftToOther = other || processInFrame(machine.value.status, profile) === 'other';
+  // The module's first report of its process: it sends one every 500 ms while connected, after the mode and the selected
+  // profile. The app's status from before a lost connection says nothing about what runs now.
+  const nextReport = () =>
+    new Promise(resolve => {
+      const id = apiService.on('evt:status', m => {
+        if (processInFrame(m, profile) === null) return;
+        apiService.off('evt:status', id);
+        resolve();
+      });
+    });
+
+  // The phase name alone does not tell this run from a later one of the same profile, started at the machine or from
+  // another tab while the connection was down. One process runs at a time, so a process that started after this run was
+  // last reported is not this run.
+  const startedAfterOwn = process =>
+    lastOwnAt !== null &&
+    Number.isFinite(process.e) &&
+    Date.now() - process.e > lastOwnAt + SAME_RUN_MARGIN_MS;
+
+  // One try at the clean-up, which throws when the connection is lost. After a reconnect (`resumed`) the status is the
+  // module's fresh report, which also shows what somebody did at the machine meanwhile. Returns the error to end the run
+  // with, or null.
+  const tryCleanUp = async (previousProfileId, resumed) => {
+    const { status } = machine.value;
+    let seen = processInFrame(status, profile);
     // A failed wait (timeout, lost connection) may leave the pump running.
-    if (activated && !ended && !leftToOther) {
-      guardedSend({ tp: 'req:process:deactivate' }, reason => t`Could not stop the run: ${reason}`);
+    let mayRun = activated && !ended;
+    if (resumed) {
+      if (seen === 'own' && (!mayRun || startedAfterOwn(status.process))) seen = 'other';
+      mayRun = seen === 'own';
+      // Known from here on, also to a later try and to the messages about what is still waiting.
+      if (!mayRun) ended = true;
     }
-    // Standby after every run, whatever the mode was before: brew mode would heat the boiler to the restored
-    // profile's temperature while the owner weighs the water.
-    if (brewModeSet && !leftToOther) {
-      onStep('standby');
-      guardedSend(
-        { tp: 'req:change-mode', mode: MODE_STANDBY },
-        reason => t`Could not put the machine in Standby: ${reason}`,
-      );
-    } else if (brewModeSet) {
+    // Either would end another process: one reported at any time during the run, or the one reported now.
+    leftToOther = other || seen === 'other';
+    if (mayRun && !leftToOther) apiService.send({ tp: 'req:process:deactivate' });
+
+    const profileKept = !resumed || status.selectedProfileId === profile.id;
+    const modeKept = !resumed || mayRun || (status.mode === MODE_BREW && profileKept);
+    let error = null;
+    if (brewModeSet && leftToOther) {
       onStep('left-to-other');
+    } else if (brewModeSet && modeKept) {
+      // Standby after every run, whatever the mode was before: brew mode would heat the boiler to the restored
+      // profile's temperature while the owner weighs the water.
+      onStep('standby');
+      apiService.send({ tp: 'req:change-mode', mode: MODE_STANDBY });
+    } else if (brewModeSet && status.mode !== MODE_STANDBY) {
+      error = new Error(
+        t`The mode or profile was changed on the machine while the connection was down, so this run did not put it in Standby.`,
+      );
     }
-    await restore(previousProfileId);
-    return firstError;
+    if (profileKept) await restoreProfile(previousProfileId);
+    await deleteProfile();
+    return error;
+  };
+
+  // Returns the error to end the run with, or null.
+  const cleanUp = async previousProfileId => {
+    detach();
+    for (let tries = 1; ; tries++) {
+      const resumed = tries > 1 || !machine.value.connected;
+      if (resumed) {
+        // A try can also end on a request without an answer, with the connection up: nothing waits for it then.
+        if (!machine.value.connected) {
+          log(
+            activated && !ended
+              ? t`The stop is waiting for the connection. To stop the run now, stop it at the machine.`
+              : t`Restoring the previous profile is waiting for the connection.`,
+            'warn',
+          );
+        }
+        await nextReport();
+      }
+      try {
+        return await tryCleanUp(previousProfileId, resumed);
+      } catch (e) {
+        if (tries < CLEAN_UP_TRIES) continue;
+        const reason = e.message;
+        if (activated && !ended) log(t`Could not stop the run: ${reason}`, 'warn');
+        else restoreFailed(reason);
+        return e;
+      }
+    }
   };
 
   const run = async () => {
     // Refused before anything on the machine changes; nothing to put back.
-    const block = startBlock(machine.value);
-    if (block) throw new Error(startBlockText(block));
+    const checkStart = () => {
+      const block = startBlock(machine.value);
+      if (block) throw new Error(startBlockText(block));
+    };
+    checkStart();
+    await prepare();
+    if (stopRequested) return { stopped: true, shot: null };
+    checkStart();
     const previousProfileId = profileToRestore(
       machine.value.status.selectedProfileId,
       fallbackProfileId,

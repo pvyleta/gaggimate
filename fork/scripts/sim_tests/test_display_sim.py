@@ -595,8 +595,11 @@ class SwitchResyncTests(SimTestCase):
         self.m.pump(self.AFTER_WINDOW_S - self.AFTER_REPORTS_S)
         self.assertEqual(self.m.status()["mode"], "standby")
         self.rocker(self.STEAM, False)
-        self.m.pump(0.5)
-        self.assertNotIn("switch", self.m.status().get("warnings") or [])
+        # The warning leaves with the module's next status, which it sends every 0.5 s: wait for that, not for a fixed time.
+        deadline = time.monotonic() + 5
+        while "switch" in (self.m.status().get("warnings") or []):
+            self.assertLess(time.monotonic(), deadline, "the warning stayed after the steam switch went off")
+            self.m.pump(0.1)
         self.rocker(self.STEAM, True)
         self.wait(["mode==steam"], 10, "the rocker turned on again, after the window, is a press")
 

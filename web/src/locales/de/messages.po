@@ -887,6 +887,10 @@ msgstr "Prüfe die Verbindung zu deiner Maschine und versuche es erneut."
 msgid "Choose another machine"
 msgstr "Andere Maschine wählen"
 
+#: src/components/MachineProfileControl.jsx
+msgid "Choose Custom to edit the dual boiler hardware."
+msgstr "Wähle „Benutzerdefiniert“, um die Dualboiler-Hardware zu bearbeiten."
+
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "Choose which source to prefer when both hardware and Bluetooth scales are available."
 msgstr "Wähle, welche Quelle bevorzugt wird, wenn sowohl Hardware- als auch Bluetooth-Waagen verfügbar sind."
@@ -1203,10 +1207,6 @@ msgstr "Release Notes konnten nicht geladen werden"
 #: src/pages/ProfileEdit/ProfileImageUpload.jsx
 msgid "Could not load the saved profile."
 msgstr "Das gespeicherte Profil konnte nicht geladen werden."
-
-#: src/components/PumpFlowCalibration/manual/runShot.js
-msgid "Could not put the machine in Standby: {reason}"
-msgstr "Die Maschine konnte nicht in den Standby versetzt werden: {reason}"
 
 #: src/pages/ProfileEdit/ProfileImageUpload.jsx
 msgid "Could not read this image."
@@ -2684,6 +2684,10 @@ msgstr "Ungültiger Wert für {field}: {valueError}"
 msgid "iOS only lets GaggiMate stay connected to your machines while the app is open. Notifications stop a few seconds after you switch to another app or lock your phone."
 msgstr "iOS erlaubt GaggiMate nur, mit deinen Maschinen verbunden zu bleiben, solange die App geöffnet ist. Benachrichtigungen enden wenige Sekunden, nachdem du zu einer anderen App wechselst oder dein Smartphone sperrst."
 
+#: src/components/MachineProfileControl.jsx
+msgid "Keep my current values"
+msgstr "Meine aktuellen Werte behalten"
+
 #: src/pages/Settings/PluginCard.jsx
 msgid "Keep selected profile"
 msgstr "Ausgewähltes Profil beibehalten"
@@ -2723,6 +2727,10 @@ msgstr "Letzte Woche"
 #: src/pages/Settings/tabs/CleaningSection.jsx
 msgid "Last: {lastTime} · {shotsSince, plural, one {# shot since} other {# shots since}}"
 msgstr "Zuletzt: {lastTime} · {shotsSince, plural, one {# Shot seitdem} other {# Shots seitdem}}"
+
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "Leave Steam mode first."
+msgstr "Verlasse zuerst den Dampfmodus."
 
 #: src/pages/ShotAnalyzer/components/library/LibrarySection.jsx
 msgid "Length (Long)"
@@ -4548,9 +4556,17 @@ msgstr "Neu starten"
 msgid "Restore profile defaults"
 msgstr "Profilstandards wiederherstellen"
 
+#: src/components/MachineProfileControl.jsx
+msgid "Restore the profile's value: {label}"
+msgstr "Profilwert wiederherstellen: {label}"
+
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Restoring previous profile..."
 msgstr "Vorheriges Profil wird wiederhergestellt..."
+
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "Restoring the previous profile is waiting for the connection."
+msgstr "Das Wiederherstellen des vorherigen Profils wartet auf die Verbindung."
 
 #: src/pages/ShotAnalyzer/components/shotChart/controls/chartReplayControls.jsx
 msgid "Resume replay"
@@ -4933,8 +4949,8 @@ msgid "Selected profile"
 msgstr "Ausgewähltes Profil"
 
 #: src/components/MachineProfileControl.jsx
-msgid "Selecting a profile prefills the values. Save to apply. Choose Custom to edit machine values."
-msgstr "Die Auswahl eines Profils füllt die Werte vor. Speichere, um sie zu übernehmen. Wähle Benutzerdefiniert, um Maschinenwerte zu bearbeiten."
+msgid "Selecting a profile prefills the values. Save to apply. You can change single values and keep the profile."
+msgstr "Die Auswahl eines Profils füllt die Werte vor. Zum Übernehmen speichern. Einzelne Werte lassen sich ändern, das Profil bleibt ausgewählt."
 
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Selecting calibration profile..."
@@ -4984,10 +5000,6 @@ msgstr "Legt die maximale Anzahl an Spalten fest. Auf kleineren Bildschirmen wer
 #: src/pages/Settings/index.jsx
 msgid "Settings"
 msgstr "Einstellungen"
-
-#: src/components/MachineProfileControl.jsx
-msgid "Settings differ from this profile. Reload to restore profile defaults."
-msgstr "Die Einstellungen weichen von diesem Profil ab. Neu laden, um die Profilstandards wiederherzustellen."
 
 #: src/pages/Settings/tabs/GeneralTab.jsx
 msgid "Settings for this phone, like the theme and notifications, are in <0>App Settings</0>. The dashboard layout is in the dashboard's customize view."
@@ -5326,6 +5338,10 @@ msgstr "Einige Shots haben keinen Shot-Zeitstempel. Wähle, wie die Datumsverarb
 msgid "Some shots have no usable shot timestamp. Date filtering may exclude them unless upload time is available."
 msgstr "Einige Shots haben keinen verwendbaren Shot-Zeitstempel. Die Datumsfilterung schließt sie möglicherweise aus, sofern keine Upload-Zeit verfügbar ist."
 
+#: src/components/MachineProfileControl.jsx
+msgid "Some values differ from this profile. Reload to restore all of them."
+msgstr "Einige Werte weichen von diesem Profil ab. Neu laden, um alle wiederherzustellen."
+
 #: src/pages/ShotAnalyzer/components/shotDetails/ShotDetailsCard.jsx
 #: src/pages/ShotHistory/ShotNotesCard.jsx
 msgid "Sour"
@@ -5554,6 +5570,7 @@ msgid "Still in steam mode"
 msgstr "Noch im Dampfmodus"
 
 #: src/components/BoilerCooling.jsx
+#: src/components/PumpFlowCalibration/Footer.jsx
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Stop"
@@ -6024,6 +6041,14 @@ msgstr "Die Mühle erreicht GaggiMate unter dieser Adresse, daher müssen beide 
 msgid "The heater runs at full power for up to 10 seconds. The test passes as soon as the boiler temperature has risen by a few degrees, which can take up to 30 more seconds on a larger boiler."
 msgstr "Die Heizung läuft bis zu 10 Sekunden mit voller Leistung. Der Test ist bestanden, sobald die Boilertemperatur um einige Grad gestiegen ist. Bei einem größeren Boiler kann das bis zu 30 weitere Sekunden dauern."
 
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "The machine did not start the run."
+msgstr "Die Maschine hat den Lauf nicht gestartet."
+
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "The machine did not take this run's profile ({reason}), so nothing was started. Wait a moment and try again."
+msgstr "Die Maschine hat das Profil dieses Laufs nicht übernommen ({reason}), daher wurde nichts gestartet. Warte einen Moment und versuche es erneut."
+
 #: src/app/appSettings.js
 msgid "The machine has been in steam mode for 5 minutes."
 msgstr "Die Maschine ist seit 5 Minuten im Dampfmodus."
@@ -6036,6 +6061,10 @@ msgstr "Die Maschine ist beschäftigt, versuche es gleich noch einmal."
 msgid "The machine is busy. Stop the running process and try again."
 msgstr "Die Maschine ist beschäftigt. Stoppe den laufenden Vorgang und versuche es erneut."
 
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "The machine is not ready. The Dashboard shows why."
+msgstr "Die Maschine ist nicht bereit. Das Dashboard zeigt den Grund."
+
 #: src/pages/SetupWizard/index.jsx
 msgid "The machine restarts and connects to your network. Connect this device to {ssid} as well, then open <0>http://{host}</0> or scan the QR code on the machine's display."
 msgstr "Die Maschine startet neu und verbindet sich mit deinem Netzwerk. Verbinde dieses Gerät ebenfalls mit {ssid} und öffne dann <0>http://{host}</0> oder scanne den QR-Code auf dem Display der Maschine."
@@ -6047,6 +6076,14 @@ msgstr "Die Measure-Phase lag im Mittel bei {holdPressure} bar statt {pressure} 
 #: src/components/PumpFlowCalibration/manual/useManualCalibration.js
 msgid "The Measure phase lasted {holdTime} s of {holdSeconds} s. Was the run stopped early?"
 msgstr "Die Measure-Phase dauerte {holdTime} s von {holdSeconds} s. Wurde der Lauf zu früh gestoppt?"
+
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "The mode or profile was changed on the machine while the connection was down, so this run did not put it in Standby."
+msgstr "Modus oder Profil wurde an der Maschine geändert, während die Verbindung unterbrochen war, daher hat dieser Lauf sie nicht in den Standby versetzt."
+
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "The mode or profile was changed on the machine, so this run did not start."
+msgstr "Modus oder Profil wurde an der Maschine geändert, daher ist dieser Lauf nicht gestartet."
 
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "The physical reservoir sensor takes priority."
@@ -6063,6 +6100,10 @@ msgstr "Das Profil wurde wahrscheinlich seit der Aufzeichnung dieses Shots aktua
 #: src/pages/Settings/PluginCard.jsx
 msgid "The profile's dose is saved to the shot history."
 msgstr "Die Dosis des Profils wird im Shot-Verlauf gespeichert."
+
+#: src/components/PumpFlowCalibration/manual/useManualCalibration.js
+msgid "The pump model on the machine changed between the two runs at {pressure} bar. Repeat both runs."
+msgstr "Das Pumpenmodell der Maschine hat sich zwischen den beiden Läufen bei {pressure} bar geändert. Wiederhole beide Läufe."
 
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "The pump never drops below this while it has a pressure or flow target above zero, so the motor driver does not shut down mid-shot. 0 turns it off."
@@ -6091,6 +6132,10 @@ msgstr "Das Shot-Protokoll hat keine Measure-Phase bei {pressure} bar. Endete de
 #: src/components/PumpFlowCalibration/manual/useManualCalibration.js
 msgid "The shot log shows no pump flow."
 msgstr "Das Shot-Protokoll zeigt keinen Pumpendurchfluss."
+
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "The stop is waiting for the connection. To stop the run now, stop it at the machine."
+msgstr "Der Stopp wartet auf die Verbindung. Um den Lauf sofort zu stoppen, stoppe ihn an der Maschine."
 
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "The temperature did not rise. Check the heater wiring, the SSR and the thermal fuses."

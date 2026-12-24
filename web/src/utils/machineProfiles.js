@@ -42,7 +42,8 @@ export function isProfileFieldLocked(formData, key) {
       !!(formData.machineProfileCapabilities?.dualBoiler ?? profile.requires?.dualBoiler)
     );
   }
-  return true;
+  // Only the dual boiler hardware needs Custom.
+  return !!fields[key]?.hardware || ['heaterCoordinationEnabled', 'heaterHandoverMs'].includes(key);
 }
 
 export function profileSupported(key, capabilities = {}, hardware = false) {
@@ -225,10 +226,15 @@ export function profileProblems(profile, settings, machine) {
     return [t`The ${profileName} profile is not supported by your current board or firmware.`];
   return [];
 }
+// The form edits the gains and the feedforward gain of `pid` as two fields.
+export function profileValuesToForm(values) {
+  return 'pid' in values ? { ...values, ...splitPidString(values.pid) } : { ...values };
+}
 export function profileToForm(profile) {
-  const values = { ...profile.settings };
-  if ('pid' in values) Object.assign(values, splitPidString(values.pid));
-  return { ...values, machineProfileSelection: JSON.stringify(profile) };
+  return {
+    ...profileValuesToForm(profile.settings),
+    machineProfileSelection: JSON.stringify(profile),
+  };
 }
 export function currentProfileValues(settings, capabilities, hardware) {
   const values = {};

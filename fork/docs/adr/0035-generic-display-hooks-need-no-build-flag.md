@@ -20,7 +20,16 @@ the stock display firmware behaves as before. These are such changes:
 - `Controller::setAutomaticMode()` and the events `controller:mode:automatic`, `controller:link:setup` and
   `webui:server:setup`, which do nothing without a listener;
 - `UartOtaSender`'s `request()`, `transfer()` and `abort()`, with `run()` built on `transfer()`; `begin()` returns whether
-  it could; its answer queue keeps up to 200 B of each answer instead of 6.
+  it could; its answer queue keeps up to 200 B of each answer instead of 6;
+- since 2026-12-23 (PR 412, for the wide display of [ADR 47](0047-a-wide-touch-display-replaces-the-module.md)):
+  `FrameChange` and `Driver::animateNextFrame()`, which `DefaultUI::loop()` calls when the screen or the profile changes and
+  which does nothing unless a driver overrides it; `DefaultUI::slideToNextScreen()`, called on the swipe up to the menu.
+
+PR 412 also made two changes without a flag that the stock `display` image does show. They are fixes of upstream bugs:
+
+- `DefaultUI::updateState()` redraws the whole screen when a process or the grinder starts or stops, because LVGL 8 does
+  not redraw an image button that only changes its picture;
+- `in_menu` follows the screen about to show (`targetScreen`), so that a new screen does not draw the wrong icon first.
 
 Everything else stays as ADR 28 and hard rule 3 say. The controller's code is not covered: the stock `controller` binary
 must stay identical.
