@@ -52,15 +52,17 @@ extra heat must leave the boiler again before the shot.
 ### First guess per machine profile
 
 The factor is 90 % of (boiler + group) / boiler in heat capacity, with the portafilter in, so that the first boost
-undershoots what learning settles on. The group's share is scaled from the owner's Classic: it learned about
-`2.7 / rate` (BENCH, 2026-12-24, #380), so its 1.5 kg of group and portafilter count as about 1560 J/K, or 1040 J/K per
-kg (DERIVED). The machine's own autotune rate turns the factor into `C`, so a heater of another wattage needs no entry.
+undershoots what learning settles on. The group's share is scaled from the owner's Classic. The machine kept no
+sample (its one cold start was dropped, see Consequences), but the two-mass model fitted to that start's log learns
+about `1.83 s/K`, or `2.7 / rate` at its 1.48 C/s (DERIVED, 2026-12-24, #380). That is more than the fitted group's
+1200 J/K over the boiler's 920 J/K, because the group's loss to the air and its lag behind the boiler both add to the
+heat a warm-up takes. So the 1.5 kg of group and portafilter count as about 1560 J/K, or 1040 J/K per kg (DERIVED). The machine's own autotune rate turns the factor into `C`, so a heater of another wattage needs no entry.
 A customized machine (no profile selected) and dual boilers start at `1.6 / rate`, the Silvia's value, the lowest in
 the table; so does the Dedica, whose thermoblock has no boiler for the model.
 
 | Profile | Boiler | Water | Group + portafilter | (B + G) / B | Factor |
 |---|---|---|---|---|---|
-| `gaggia-classic` | aluminium, 550 g (owner, BENCH) | 100 ml (UNVERIFIED) | 1.5 kg brass (estimate) | 2.7 (measured) | 2.4 |
+| `gaggia-classic` | aluminium, 550 g (owner, BENCH) | 100 ml (UNVERIFIED) | 1.5 kg brass (estimate) | 2.7 (fitted model) | 2.4 |
 | `gaggia-classic-pro` | aluminium as above, or brass 1.35 kg in the Classic UP ([service manual][up]: brass, 120 ml, VERIFIED) | 105 ml operating ([CoffeeGeek][evo], VERIFIED) | as the Classic | 2.6 with brass | 2.3 |
 | `rancilio-silvia` | brass, about 1.5 kg (estimate) | 300 ml ([Rancilio][silvia], VERIFIED) | 0.9 kg group ([Home-Barista][hb], VERIFIED) + 0.55 kg (estimate) | 1.8 | 1.6 |
 | `delonghi-ecp` | stainless, about 350 g (estimate) | 180 ml ([101coffeemachines][ecp], UNVERIFIED) | 0.75 kg, 51 mm (estimate) | 1.8 | 1.6 |

@@ -64,7 +64,7 @@ constexpr uint32_t MAX_COAST_HOLD_MS = 10 * 60000UL;
 constexpr uint32_t START_WAIT_MS = 15UL * 1000UL;
 constexpr float DEFAULT_RATE_C_PER_S = 1.2f; // boiler rise at full power without an autotune
 // C default = factor / rate, for a machine without a profile entry: safe on the heaviest single boiler in the ADR 50
-// table (a Silvia, whose boiler outweighs its group); the owner's Classic learns about 2.7.
+// table (a Silvia, whose boiler outweighs its group); the model fitted to the owner's Classic learns about 2.7.
 constexpr float DEFAULT_C_FACTOR = 1.6f;
 constexpr float MIN_C_FACTOR = 1.0f; // C bounds, times 1 / rate: never less than the boiler alone,
 constexpr float MAX_C_FACTOR = 6.0f; // never more than the boiler and five times it again
