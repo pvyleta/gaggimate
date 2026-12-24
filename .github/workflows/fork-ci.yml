@@ -187,6 +187,8 @@ jobs:
             exit "$status"
           fi
 
+  # Its images are for the bench and stamped v0.0.0-g<merge commit> on purpose: they hold the merge with the base branch,
+  # so with the pull request's own commit in the stamp, gm.py and the install gate would take one for a test build of it.
   module:
     needs: changes
     if: needs.changes.outputs.code == 'true'
