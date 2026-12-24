@@ -314,8 +314,8 @@ static void parseFloatCsv(const String &csv, float *out, size_t count, float def
 // The boost warm-up of the group head (fork/display/GroupWarmup.h, #380). One controller per module, so file scope.
 namespace {
 group_warmup::Warmup groupWarmup;
-float groupWarmupRate = 0.0f; // the boiler's full-power rise from setHeaterSettings(), C/s
-bool groupWarmupConfigured = false;
+std::atomic<float> groupWarmupRate{0.0f}; // the boiler's full-power rise, C/s; setHeaterSettings() may run on another task
+std::atomic<bool> groupWarmupConfigured{false};
 float groupWarmupBoiler = 0.0f; // the raw boiler reading, before the Temperature Offset
 group_warmup::Phase groupWarmupLogged = group_warmup::Phase::Idle;
 } // namespace
@@ -1172,8 +1172,9 @@ void Controller::lowerGrindTarget() {
 #ifdef GM_GROUP_WARMUP
 float Controller::applyGroupWarmup(float shownTarget, float boilerTarget, bool active) {
     if (!groupWarmupConfigured) {
-        groupWarmup.configure(settings.getGroupWarmupLearned().c_str(), groupWarmupRate);
+        // Set before the rate is read: a setHeaterSettings() on another task that stores a new rate clears it again.
         groupWarmupConfigured = true;
+        groupWarmup.configure(settings.getGroupWarmupLearned().c_str(), groupWarmupRate);
     }
     // The offset actually applied at this target, which is less than the setting below 95 C with a scaled offset.
     groupWarmup.setGroupOffset(boilerTarget - shownTarget);

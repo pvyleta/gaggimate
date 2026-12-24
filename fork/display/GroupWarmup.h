@@ -162,6 +162,10 @@ class Warmup {
         if (started) {
             pendingStart = true;
             pendingSinceMs = nowMs;
+            pendingTarget = target;
+        } else if (pendingStart && std::fabs(target - pendingTarget) > 0.01f) {
+            pendingStart = false; // another mode or target while waiting (Water, then Brew): not a start in Brew
+            phase = Phase::Done;
         }
         if (pendingStart && boiler > 0.0f && (idle || nowMs - pendingSinceMs >= START_WAIT_MS))
             begin(nowMs, boiler, target, idle);
@@ -323,6 +327,7 @@ class Warmup {
     float lastTarget = 0.0f;
     bool pendingStart = false;
     uint32_t pendingSinceMs = 0;
+    float pendingTarget = 0.0f;
     float t0 = 0.0f, startTarget = 0.0f, usedC = 0.0f, boostC = 0.0f;
     float delivered = 0.0f, landedHeat = 0.0f, landedTime = 0.0f;
     bool learnable = false, warm = false, sawBand = false;

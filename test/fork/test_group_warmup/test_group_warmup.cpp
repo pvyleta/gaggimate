@@ -276,6 +276,14 @@ void test_a_start_waits_for_the_boiler_fill_at_power_on() {
     v.update(START_WAIT_MS, 22.0f, 0.0f, TARGET, false, true);
     TEST_ASSERT_EQUAL_FLOAT(TARGET, v.update(START_WAIT_MS + 1000, 22.0f, 0.0f, TARGET, true, true));
     TEST_ASSERT_FALSE(v.isBoosting());
+
+    // Started in another mode (Water), then Brew while waiting: no boost.
+    Warmup u;
+    u.configure("", RATE);
+    u.update(0, 22.0f, 0.0f, 0.0f, false, true);
+    u.update(1000, 22.0f, 0.0f, 90.0f, false, true);
+    TEST_ASSERT_EQUAL_FLOAT(TARGET, u.update(2000, 22.0f, 0.0f, TARGET, true, true));
+    TEST_ASSERT_FALSE(u.isBoosting());
 }
 
 void test_boost_ends_after_its_time_limit() {
