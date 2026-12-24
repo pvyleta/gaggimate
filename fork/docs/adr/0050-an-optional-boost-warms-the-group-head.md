@@ -64,7 +64,8 @@ extra heat must leave the boiler again before the shot.
    group estimate forward from the coast on: the boiler coasts down with the heater off, giving its heat to the group
    (`C * rate - 1` times the boiler's heat capacity) and about 3 % duty to the room, then the group closes in on steady.
    It is unknown while boosting, since the heat still to come is not known, and on a start without a boost. It never
-   counts up: when the forward run says less, it drops to that. In the model it starts within 2 minutes of the real time
+   counts up, except after a new brew temperature, and when the forward run says less it drops to that; it is 0 only
+   once the group counts as warm, and a count that ran out early stays at 1. In the model it starts within 2 minutes of the real time
    on the fitted group and within 3 with the group a quarter heavier or lighter (DERIVED). `gwg`: warming while the warm-up watches, warm once the fit says so, unknown when it watched no heating
    to the end (feature off, a start cut short). After a boost the group is judged from an estimate instead, so that
    the UIs hear "warm" sooner (the owner, 2026-12-24: fast matters more than precise): the group follows the boiler's

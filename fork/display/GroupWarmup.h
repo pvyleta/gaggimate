@@ -1,6 +1,7 @@
 #ifndef GROUP_WARMUP_H
 #define GROUP_WARMUP_H
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -316,12 +317,10 @@ class Warmup {
         return phase == Phase::Done && warm ? Group::Warm : Group::Unknown;
     }
 
-    // Seconds until the boost ends, 0 outside it: the heat still owed at full power, or the time limit if sooner. The
-    // heater runs near full power during a boost, so this is close; it can run a little longer, never past the limit.
-    // It says nothing about the coast back down to the target, which still holds shots.
     // Seconds until the group counts as warm, from the estimate after a boost; GROUP_LEFT_UNKNOWN while boosting (the
     // heat still to come is not known yet), on a start without a boost, or when nothing watches the group. It only
-    // ever counts down.
+    // counts down, except after a new brew temperature, and is 0 only once the group counts as warm: a count that ran
+    // out early stays at 1.
     int32_t groupSecondsLeft() const {
         if (!boosted || phase == Phase::Idle)
             return GROUP_LEFT_UNKNOWN;
@@ -329,9 +328,12 @@ class Warmup {
             return 0;
         if (phase == Phase::Boost || phase == Phase::Done || groupLeftS < 0.0f)
             return GROUP_LEFT_UNKNOWN;
-        return static_cast<int32_t>(std::ceil(groupLeftS));
+        return std::max<int32_t>(1, static_cast<int32_t>(std::ceil(groupLeftS)));
     }
 
+    // Seconds until the boost ends, 0 outside it: the heat still owed at full power, or the time limit if sooner. The
+    // heater runs near full power during a boost, so this is close; it can run a little longer, never past the limit.
+    // It says nothing about the coast back down to the target, which still holds shots.
     uint32_t boostSecondsLeft(uint32_t nowMs) const {
         if (phase != Phase::Boost)
             return 0;
@@ -386,6 +388,7 @@ class Warmup {
         startTarget = target;
         learnable = false;
         retargeted = true;
+        groupLeftS = -1.0f; // a new warm point: estimated afresh
         if (phase == Phase::Boost)
             boostC = std::fmax(target, boostFor(t0, target));
         else if (phase == Phase::Settle)
