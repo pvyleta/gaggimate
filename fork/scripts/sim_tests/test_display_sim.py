@@ -1579,8 +1579,17 @@ class DrinksGrindTests(DrinksScreenTest):
         self.wait(["grind_active==1"], 5, "Brew now grinds first")
         self.wait(["grind_active==0"], 40, "the grind runs its time")
         self.tap(268, 200, 268, 30)  # up: the drinks, and another drink instead of the ground coffee's
-        self.tap(201, 104)
-        self.tap(201, 104)
+        deadline = time.monotonic() + 5  # a slow runner may still be sliding the brew screen away
+        while not self.drinks_shown():
+            self.assertLess(time.monotonic(), deadline, "the swipe up did not reach the drinks")
+            time.sleep(0.5)
+        self.tap(201, 104)  # selects B
+        self.tap(201, 104)  # opens its brew screen
+        deadline = time.monotonic() + 5
+        while self.drinks_shown():
+            self.assertLess(time.monotonic(), deadline, "B's brew screen did not open")
+            time.sleep(0.5)
+        time.sleep(1.0)  # its slide down ends
         self.tap(*self.START)
         self.assertTrue(self.asking(), "the other drink brewed on the grind's answer")
         self.tap(178, 186)  # Wait
