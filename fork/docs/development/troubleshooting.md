@@ -311,7 +311,8 @@ more than its name says:
 ### 6.1 Brew off mains ends in "Heater runaway"
 
 - **Symptom:** with the machine unplugged at the wall and the BlackPill on ST-Link or USB power, Brew ends in
-  `Heater runaway` in the controller's log and "Boiler not heating, check thermocouple" on the module, one window (10 to 45 s) after the heater goes to full.
+  `Heater runaway` in the controller's log and "Boiler not heating, check thermocouple" on the module, one window
+  (10 to 45 s) after the heater goes to full.
 - **Cause:** builds with the heater-rise trip (`GM_HEATER_RISE_TRIP`, L-198; on since
   [ADR 43](../adr/0043-the-heater-rise-check-is-on.md)) do this. Off mains the heater warms nothing, which is what
   the check looks for: the check works, the build is not at fault.
