@@ -23,8 +23,8 @@ FONT_BASE = "https://raw.githubusercontent.com/JulietaUla/Montserrat/555facfb2a1
 # the middle dot to ASCII, which LVGL's built-in Montserrat lacks; the value font has what a temperature or weight needs.
 FONTS = [
     ("drinks_font_number_190", "Bold", 190, "0x30-0x39,0xB0"),
-    ("drinks_font_number_96", "Bold", 96, "0x2E,0x30-0x3A"),
-    ("drinks_font_clock_180", "SemiBold", 180, "0x30-0x3A"),
+    ("drinks_font_number_96", "Bold", 96, "0x20,0x2E,0x30-0x3A,0x41,0x4D,0x50"),
+    ("drinks_font_clock_180", "SemiBold", 180, "0x20,0x30-0x3A,0x41,0x4D,0x50"),
     ("drinks_font_value_34", "SemiBold", 34, "0x20,0x2E,0x30-0x3A,0x43,0x67,0xB0"),
     ("drinks_font_value_28", "SemiBold", 28, "0x20,0x2E,0x30-0x3A,0x43,0x67,0x73,0xB0"),
     ("drinks_font_text_24", "SemiBold", 24, "0x20-0x7E,0xB0,0xB7"),

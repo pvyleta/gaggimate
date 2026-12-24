@@ -236,11 +236,17 @@ void DrinksSystem::updateStandby() {
     setHidden(_status, status[0] == '\0');
     setHidden(_wakeHint, status[0] != '\0');
     const bool idle = status[0] == '\0';
-    if (lv_obj_get_style_text_font(_clock, LV_PART_MAIN) != (idle ? &drinks_font_clock_180 : &drinks_font_number_96)) {
-        lv_obj_set_style_text_font(_clock, idle ? &drinks_font_clock_180 : &drinks_font_number_96, 0);
-        lv_obj_set_style_text_color(_clock, idle ? kClockDim : kCream, 0);
+    // The large clock when it fits: a 12-hour time with its " PM" does not, and takes the smaller font, still dim.
+    lv_point_t large;
+    lv_txt_get_size(&large, time, &drinks_font_clock_180, -4, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    const lv_font_t *clockFont = idle && large.x <= kWidth - 40 ? &drinks_font_clock_180 : &drinks_font_number_96;
+    if (lv_obj_get_style_text_font(_clock, LV_PART_MAIN) != clockFont) {
+        lv_obj_set_style_text_font(_clock, clockFont, 0);
         moved = true;
     }
+    const lv_color_t clockColour = idle ? kClockDim : kCream;
+    if (lv_obj_get_style_text_color(_clock, LV_PART_MAIN).full != clockColour.full)
+        lv_obj_set_style_text_color(_clock, clockColour, 0);
     // Against burn-in of the AMOLED: everything on standby moves a few pixels each minute (Petr, 2026-12-24), on a
     // path that keeps it on the screen.
     static constexpr int8_t kShift[][2] = {{0, 0}, {10, -4}, {-6, 3}, {14, 2}, {-12, -5}, {4, 4}, {-14, 0}, {8, -6}};

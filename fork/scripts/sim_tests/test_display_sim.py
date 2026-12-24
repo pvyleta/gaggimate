@@ -1687,6 +1687,19 @@ class DrinksNoStockScreenTests(DrinksScreenTest):
                 return
             time.sleep(0.25)
 
+    def test_a_12_hour_clock_shows_whole_on_standby(self):
+        was = self.get_json("/api/settings").get("clock24hFormat", True)
+        self.m.http("POST", "/api/settings", form={"clock24hFormat": "false"})
+        self.addCleanup(lambda: self.m.http("POST", "/api/settings", form={"clock24hFormat": "true" if was else "false"}))
+        gm.set_mode(self.m, "standby")
+        self.addCleanup(lambda: gm.set_mode(self.m, "brew"))
+        time.sleep(2)
+        lit = [x for x in range(0, 536, 2) if self.colour_near((0x5E, 0x5A, 0x52), x, 60, x + 2, 180, slack=30)]
+        self.assertTrue(lit, "no dim clock on standby")
+        self.assertGreater(lit[0], 10, "the clock runs off the left edge")
+        self.assertLess(lit[-1], 526, "the clock runs off the right edge")
+        self.assertGreater(lit[-1] - lit[0], 300, "the clock is cut short: no AM or PM?")
+
     def test_no_stock_screen_ever_shows(self):
         self.m.http("POST", "/api/settings", form={"setupDone": "false"})
         self.addCleanup(lambda: self.m.http("POST", "/api/settings", form={"setupDone": "true"}))
