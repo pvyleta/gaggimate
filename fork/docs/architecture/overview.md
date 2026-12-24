@@ -94,8 +94,7 @@ The controller's safety stops run on the BlackPill and do not depend on the modu
   drives every output off and the chip resets. The fault traps and the CPU's fault handlers end in the same stop.
 - The heater-rise check (T-77, #352: a heater at 80 % or more whose boiler reading does not rise within a window set from
   the autotune) is on, with its own error 65 (`-DGM_HEATER_RISE_GUARD` and `-DGM_HEATER_RISE_TRIP`;
-  [ADR 43](../adr/0043-the-heater-rise-check-is-on.md)); builds from T-95 up to ADR 43 have it off
-  ([ADR 26](../adr/0026-the-heater-rise-check-is-off.md)). The latch hold that came with it is in every STM32 build.
+  [ADR 43](../adr/0043-the-heater-rise-check-is-on.md)). The latch hold that came with it is in every STM32 build.
 
 The controller logs to the BlackPill's USB-C port (USB CDC) and, in builds with `GM_REMOTE_LOG`, also over J1 to the module
 ([remote-log.md](remote-log.md)). The same port takes the serial command `S` (a status dump).
