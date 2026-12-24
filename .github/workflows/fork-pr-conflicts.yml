@@ -18,12 +18,14 @@
 # run that someone starts by hand with its number.
 # The App hands out its token only for a workflow whose file matches the default branch's copy.
 #
-# What Claude may do: read and search any file, change existing files with Edit, and run the git commands that
-# --allowedTools names. The rules without :* allow exactly that command: status, diff, commit --no-edit, and the push to
-# the pull request's own branch. Only add and rm take arguments. log, show, grep and other forms of diff have options
-# that write a file (--output) or run a program (--open-files-in-pager), so no rule allows them, and the history Claude
-# needs is written to a file for it. Claude Code also runs commands that it recognizes as read-only without a rule. That
-# Claude changes only the conflicted files is asked in the prompt, not enforced.
+# What Claude may do: read and search any file, change files of the checkout with Edit, and run the git commands that
+# --allowedTools names. Edit(*) covers only the checkout, where a bare Edit would also cover the runner's other files,
+# such as the program that hands git the token. .git is denied on top, because its config can name programs that git
+# runs. The rules without :* allow exactly that command: status, diff, commit --no-edit, and the push to the pull
+# request's own branch. Only add and rm take arguments. log, show, grep and other forms of diff have options that write
+# a file (--output) or run a program (--open-files-in-pager), so no rule allows them, and the history Claude needs is
+# written to a file for it. Claude Code also runs commands that it recognizes as read-only without a rule. A pre-push
+# hook runs GUARD again: a push that changes a file that did not conflict does not leave the runner.
 name: PR conflicts
 
 on:
@@ -170,6 +172,11 @@ jobs:
           # does not see it.
           git log --merge --left-right --patch >.git/conflict-history.txt
           python3 "$RUNNER_TEMP/tools/$GUARD" --branch "$HEAD"
+          # Claude's push runs this hook. claude-code-action leaves hooks on in a workflow_dispatch run; one that turned
+          # them off (core.hooksPath) would drop this check without an error, so look for that when updating it.
+          printf '#!/bin/sh\nexec python3 "%s" --check-push %s %s\n' \
+            "$RUNNER_TEMP/tools/$GUARD" "$SHA" "$(git rev-parse MERGE_HEAD)" >.git/hooks/pre-push
+          chmod +x .git/hooks/pre-push
       - name: Resolve
         id: claude
         if: steps.merge.outputs.verdict == 'resolve'
@@ -187,7 +194,7 @@ jobs:
             Resolve them so that the result keeps the intent of both sides. Read the repository's AGENTS.md or
             CLAUDE.md for its rules, and `.git/conflict-history.txt` to learn what each change meant: it holds the commits
             that touch the conflicted files, `<` for this branch's and `>` for the base's. Do not change anything beyond
-            the conflicts.
+            the conflicts: a push that changes a file without conflicts is refused.
 
             Change files only with the Edit tool, and search with the Grep tool. In Bash, run only these commands,
             exactly as written and each as its own call: `git status`, `git diff`, `git diff --check`,
@@ -198,7 +205,8 @@ jobs:
             marker and that Grep finds no `^(<<<<<<<|>>>>>>>) ` in the files, `git add` them, run
             `git commit --no-edit` (the merge's message is prepared), and push. If you are not confident, for example
             when both sides changed the same logic in ways that need a decision, a safety check or timing-critical code
-            is involved, or you would have to guess, do not commit or push.
+            is involved, or you would have to guess, do not commit or push. If the push is refused, stop and say why in
+            summary.
 
             Answer with resolved = true only when the push succeeded. In summary, say in one to three plain sentences
             how you resolved each file, or what needs a decision and why.
@@ -207,8 +215,8 @@ jobs:
             --model sonnet
             --max-turns 80
             --permission-mode dontAsk
-            --allowedTools "Read,Edit,Grep,Glob,Bash(git status),Bash(git diff),Bash(git diff --check),Bash(git add:*),Bash(git rm:*),Bash(git commit --no-edit),Bash(git push origin HEAD:${{ steps.merge.outputs.branch }})"
-            --disallowedTools "Write,NotebookEdit,WebFetch,WebSearch,Task"
+            --allowedTools "Read,Edit(*),Grep,Glob,Bash(git status),Bash(git diff),Bash(git diff --check),Bash(git add:*),Bash(git rm:*),Bash(git commit --no-edit),Bash(git push origin HEAD:${{ steps.merge.outputs.branch }})"
+            --disallowedTools "Edit(.git/**),Write,NotebookEdit,WebFetch,WebSearch,Task"
             --json-schema '{"type":"object","properties":{"resolved":{"type":"boolean"},"summary":{"type":"string"}},"required":["resolved","summary"],"additionalProperties":false}'
       - name: Report, or hand over to the pull request's owner
         if: always() && steps.pr.outcome == 'success' && steps.pr.outputs.skip != 'true' && !(steps.merge.outcome == 'success' && steps.merge.outputs.verdict == '')

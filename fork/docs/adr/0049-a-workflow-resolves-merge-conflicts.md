@@ -43,10 +43,12 @@ reach `master` with no person having seen it. Now:
   names the matching files. The script and both lists come from the default branch, so a pull request cannot loosen
   them.
 - **Claude may push only to the pull request's own branch.** Its other git commands are fixed too, except the arguments
-  of `git add` and `git rm`. The workflow writes the history of the conflicted files to a file for it.
+  of `git add` and `git rm`, and it may edit only files of the checkout outside `.git`, whose config could make git run
+  another program. The workflow writes the history of the conflicted files to a file for it.
+- **Claude may change only the files that conflicted.** A pre-push hook compares its merge commit with git's own merge
+  of the two sides and refuses the push when any other file differs.
 - **The comment after a resolution names the files that had conflicts.**
 - **A run started by hand with a pull request's number tries it again even with the label.** A run whose Claude step
   gave no answer says so in its comment and links the run.
 
-The guard looks only at the files that conflict. That Claude changes nothing else is asked in its prompt, not enforced;
-the review of the merge commit is what would catch it.
+A safety file that merges without a conflict does not stop the resolver: it reaches the branch as git merged it.
