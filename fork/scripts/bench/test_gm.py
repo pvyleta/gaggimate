@@ -11,6 +11,7 @@ import os
 import struct
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -284,15 +285,19 @@ class PathTests(unittest.TestCase):
 
 
 class FakeSocket:
-    """Stands in for websocket-client: queued messages come back from recv; replies are produced by a callback."""
+    """Stands in for websocket-client: queued messages come back from recv; replies are produced by a callback.
+
+    With nothing queued, recv waits out its timeout as the real one does: gm.py's loops count on that not to spin."""
+
+    timeout = 0.0
 
     def __init__(self, messages=(), on_send=None):
         self.queue = [json.dumps(m) for m in messages]
         self.sent = []
         self.on_send = on_send
 
-    def settimeout(self, _timeout):
-        pass
+    def settimeout(self, timeout):
+        self.timeout = timeout
 
     def send(self, text):
         message = json.loads(text)
@@ -304,6 +309,7 @@ class FakeSocket:
         import websocket
 
         if not self.queue:
+            time.sleep(self.timeout)
             raise websocket.WebSocketTimeoutException("timed out")
         return self.queue.pop(0)
 
@@ -438,13 +444,28 @@ class FakeModule(gm.Machine):
         return [{k: v for k, v in m.items() if k != "rid"} for m in self.sock.sent if m["tp"] == tp]
 
 
+class FakeClock:
+    """A clock that only a sleep moves, so that waiting costs no real time."""
+
+    def __init__(self):
+        self.now = 0.0
+
+    def monotonic(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.now += seconds
+
+
 class UpdateTests(unittest.TestCase):
     def run_update(self, module, *argv):
         args = gm.build_parser().parse_args(["update", *argv, "--settle", "0.2", "--wait", "1",
                                              "--check-timeout", "0.3", "--start-timeout", "0.3"])
         out = io.StringIO()
         self.err = io.StringIO()
-        with mock.patch.object(gm.time, "sleep"), mock.patch.object(gm, "UPDATE_POLL_S", 0.05), \
+        clock = FakeClock()
+        with mock.patch.object(gm.time, "sleep", clock.sleep), mock.patch.object(gm.time, "monotonic", clock.monotonic), \
+                mock.patch.object(gm, "UPDATE_POLL_S", 0.05), \
                 contextlib.redirect_stdout(out), contextlib.redirect_stderr(self.err):
             status = args.run(module, args)
         return status, json.loads(out.getvalue())
