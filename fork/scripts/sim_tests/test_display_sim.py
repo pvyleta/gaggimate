@@ -959,7 +959,16 @@ class WideLayoutTests(SimTestCase):
         rows = range(y, y + h) if height < 0 else range(height - y - h, height - y)
         return b"".join(bmp[start + r * stride + x * size : start + r * stride + (x + w) * size] for r in rows)
 
+    def skip_under_drinks(self):
+        try:
+            reply = self.m.request("req:drinks:list", timeout=5)
+        except gm.GmError:
+            return
+        if "error" not in reply:
+            self.skipTest("the drinks UI replaces this stock screen (#423); DrinksHomeTests cover its own")
+
     def test_a_swipe_up_opens_the_menu(self):
+        self.skip_under_drinks()
         self.tap(506, 200)  # past the welcome screen
         gm.set_mode(self.m, "water")
         time.sleep(1)
@@ -970,6 +979,7 @@ class WideLayoutTests(SimTestCase):
         self.wait(["mode==water"], 5, "water from the menu a swipe opened")
 
     def test_the_water_button_shows_pause_while_water_runs(self):
+        self.skip_under_drinks()
         button = (410, 92, 40, 40)
         self.tap(506, 200)  # past the welcome screen
         gm.set_mode(self.m, "water")
