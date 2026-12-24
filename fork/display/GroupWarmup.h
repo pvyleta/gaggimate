@@ -386,10 +386,13 @@ class Warmup {
             return;
         const float atLeast = std::fmax(0.0f, landedHeat - m[2] * landedTime);
         const float bound = std::fmin(maxC(), (delivered + LEARN_GAIN * atLeast) / (startTarget - t0));
-        if (bound <= usedC)
+        // Adding to a full ring also drops its oldest sample, so keep the bound only if the estimate rises with it.
+        Ring raised = samples;
+        raised.add(bound);
+        if (bound <= usedC || raised.estimate(fallbackC) <= samples.estimate(fallbackC))
             return;
         lastC = bound;
-        samples.add(lastC);
+        samples = raised;
         learnedNew = true;
     }
 

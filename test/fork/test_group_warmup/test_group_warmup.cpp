@@ -269,6 +269,14 @@ void test_a_morning_cut_short_by_a_shot_raises_the_need_only() {
     }
     TEST_ASSERT_TRUE(w.heatNeed() > DEFAULT_C_FACTOR / RATE + 0.2f);
 
+    // A full ring whose oldest sample is high: the bound would replace it and lower the estimate, so it is not kept.
+    Warmup full;
+    full.configure("1.900,1.900,1.900,1.300,1.300", RATE);
+    const float fullBefore = full.heatNeed();
+    Plant pf;
+    morning(full, pf, true, 3600, 600);
+    TEST_ASSERT_TRUE(full.heatNeed() >= fullBefore - 1e-4f);
+
     // Too high already: a short morning leaves it alone.
     Warmup high;
     high.configure("2.500", RATE);
