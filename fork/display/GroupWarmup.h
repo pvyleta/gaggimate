@@ -63,9 +63,11 @@ constexpr uint32_t MAX_COAST_HOLD_MS = 10 * 60000UL;
 // still busy after it hands over to plain heating. A process begun after the start ends the boost as usual.
 constexpr uint32_t START_WAIT_MS = 15UL * 1000UL;
 constexpr float DEFAULT_RATE_C_PER_S = 1.2f; // boiler rise at full power without an autotune
-constexpr float DEFAULT_C_FACTOR = 2.0f;     // C default = factor / rate; the owner's machine learns about 2.7
-constexpr float MIN_C_FACTOR = 1.0f;         // C bounds, times 1 / rate: never less than the boiler alone,
-constexpr float MAX_C_FACTOR = 6.0f;         // never more than the boiler and five times it again
+// C default = factor / rate, for a machine without a profile entry: safe on the heaviest single boiler in the ADR 50
+// table (a Silvia, whose boiler outweighs its group); the owner's Classic learns about 2.7.
+constexpr float DEFAULT_C_FACTOR = 1.6f;
+constexpr float MIN_C_FACTOR = 1.0f; // C bounds, times 1 / rate: never less than the boiler alone,
+constexpr float MAX_C_FACTOR = 6.0f; // never more than the boiler and five times it again
 constexpr int RING = 5;
 // The first guess for a machine profile, as a factor on 1 / rate like DEFAULT_C_FACTOR, so that it follows the
 // machine's own heater; 0 for a profile without one. The table, with its sources and estimates, is in ADR 50: 90 % of
@@ -79,7 +81,7 @@ inline float profileCFactor(const char *profileId) {
     static constexpr Entry kTable[] = {
         {"gaggia-classic", 2.4f},     // aluminium boiler, as the owner's
         {"gaggia-classic-pro", 2.3f}, // aluminium or brass boiler: the brass one's value
-        {"rancilio-silvia", 1.6f},    // 0.3 l boiler, heavier than the group
+        {"rancilio-silvia", 1.6f},    // 0.3 l boiler, heavier than the group; also the default
         {"delonghi-ecp", 1.6f},       // 180 ml boiler, light 51 mm group
     };
     if (profileId == nullptr)

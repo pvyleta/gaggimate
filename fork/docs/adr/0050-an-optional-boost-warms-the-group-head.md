@@ -31,7 +31,7 @@ extra heat must leave the boiler again before the shot.
    temperature, which lies the Temperature Offset below the target. A cold start boosts to the cap, a start close to
    the target barely, one whose group is already warm not at all. The boost ends at once on a shot or any process, a
    mode or target change, a bad reading, or after 6 minutes. Without a learned value `C` starts at the machine profile's
-   factor over `rate` (table below), or at `2 / rate` for a machine without one.
+   factor over `rate` (table below), or at `1.6 / rate` for a machine without one.
 4. **Learning:** back at the target, the duty is averaged per 2 minutes; a three-point exponential fit gives the steady
    duty and the heat the group still takes. That heat, counted from when the boiler is back at the target, times 1.5 (two
    thirds of the extra boost heat reach the group before the boiler is back), added to the heat the boost delivered,
@@ -55,8 +55,8 @@ The factor is 90 % of (boiler + group) / boiler in heat capacity, with the porta
 undershoots what learning settles on. The group's share is scaled from the owner's Classic: it learned about
 `2.7 / rate` (BENCH, 2026-12-24, #380), so its 1.5 kg of group and portafilter count as about 1560 J/K, or 1040 J/K per
 kg (DERIVED). The machine's own autotune rate turns the factor into `C`, so a heater of another wattage needs no entry.
-A customized machine (no profile selected) and dual boilers keep `2 / rate`; so does the Dedica, whose thermoblock has
-no boiler for the model.
+A customized machine (no profile selected) and dual boilers start at `1.6 / rate`, the Silvia's value, the lowest in
+the table; so does the Dedica, whose thermoblock has no boiler for the model.
 
 | Profile | Boiler | Water | Group + portafilter | (B + G) / B | Factor |
 |---|---|---|---|---|---|
@@ -67,8 +67,9 @@ no boiler for the model.
 
 Heat capacities used: aluminium 0.9, brass 0.38, stainless steel 0.5 and water 4.18 J/(g K). In the two-mass model
 (group conductance scaled with its mass from the owner's fit) each factor keeps the group within about 2 C of its steady
-temperature with the portafilter out on the first morning. The default `2 / rate` would overheat a Silvia's group by
-about 11 C and an ECP's by about 6 C that morning, before learning brings it down (DERIVED).
+temperature with the portafilter out on the first morning. A default of `2 / rate` would overheat a Silvia's group by
+about 11 C and an ECP's by about 6 C that morning (DERIVED). With `1.6 / rate` a Classic gains little on its first morning (14.4 instead of 14.6 minutes) and
+learns its own value from the next.
 
 [up]: https://www.wholelattelove.com/cdn/shop/files/Service_Manual_GAGGIA_CLASSIC_UP_REV00_EN.pdf
 [evo]: https://www.coffeegeek.com/reviews/gaggia-classic-evo-pro/
