@@ -1,6 +1,6 @@
-# Copies review activity on the owner's open pull requests in jniebuhr/gaggimate into the issue "Review comments on
-# upstream pull requests" (fork/scripts/ci/upstream_reviews.py), where cloud Claude sessions, which cannot read the
-# upstream repository, pick it up. Run it by hand: gh workflow run fork-upstream-reviews.yml -R pvyleta/gaggimate
+# Copies review activity on the owner's pull requests in jniebuhr/gaggimate, open or closed in the last 7 days, into the
+# issue "Review comments on upstream pull requests" (fork/scripts/ci/upstream_reviews.py), where cloud Claude sessions,
+# which cannot read the upstream repository, pick it up. Run it by hand: gh workflow run fork-upstream-reviews.yml -R pvyleta/gaggimate
 name: Fork upstream reviews
 
 on:
