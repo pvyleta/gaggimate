@@ -59,8 +59,13 @@ extra heat must leave the boiler again before the shot.
    its flips, so a switch left on starts no shot when the hold ends; it has to go off and on again.
 6. **Warm:** the fit says less than 0.3 % of duty (about 4 W) is still going to the group. The log says so; the drinks
    UI (#369) will show it.
-   The status gives the UIs the phase (`gwp`), the boost's seconds left at full power (`gwb`, nothing about the coast)
-   and the group (`gwg`): warming while the warm-up watches, warm once the fit says so, unknown when it watched no heating
+   The status gives the UIs the phase (`gwp`), the boost's seconds left at full power (`gwb`, nothing about the coast),
+   the seconds until the group is warm (`gwt`, -1 when unknown, 0 when warm) and the group (`gwg`). `gwt` runs the
+   group estimate forward from the coast on: the boiler coasts down with the heater off, giving its heat to the group
+   (`C * rate - 1` times the boiler's heat capacity) and about 3 % duty to the room, then the group closes in on steady.
+   It is unknown while boosting, since the heat still to come is not known, and on a start without a boost. It never
+   counts up: when the forward run says less, it drops to that. In the model it starts within 2 minutes of the real time
+   on the fitted group and within 3 with the group a quarter heavier or lighter (DERIVED). `gwg`: warming while the warm-up watches, warm once the fit says so, unknown when it watched no heating
    to the end (feature off, a start cut short). After a boost the group is judged from an estimate instead, so that
    the UIs hear "warm" sooner (the owner, 2026-12-24: fast matters more than precise): the group follows the boiler's
    reading, less the Temperature Offset, with a 220 s time constant (the fitted Classic, DERIVED), starting at the

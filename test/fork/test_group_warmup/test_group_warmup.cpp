@@ -354,6 +354,49 @@ void test_the_group_is_called_warm_soon_and_close() {
     }
 }
 
+// The time left until warm: unknown while boosting, then a count that never goes up, ends at 0 when warm, and on the
+// fitted plant starts within 2 minutes of the real time; with the group a quarter heavier or lighter, within 3.
+void test_group_seconds_left_counts_down() {
+    for (const float heavy : {0.75f, 1.0f, 1.25f}) {
+        for (const char *learned : {"", "1.800"}) {
+            Warmup w;
+            w.configure(learned, RATE, 101.0f - Plant().groupSteady());
+            Plant p;
+            p.cg *= heavy;
+            w.update(0, p.tb, 0.0f, 0.0f, false, true);
+            int32_t last = -1, first = -1;
+            uint32_t firstAt = 0, warmAt = 0;
+            bool rose = false, knownInBoost = false;
+            for (uint32_t s = 1; s <= 3600 && warmAt == 0; s++) {
+                const float sp =
+                    w.update(s * 1000, p.tb, p.duty(w.isBoosting() ? w.boostSetpoint() : TARGET), TARGET, true, true);
+                p.step(p.duty(sp), 1.0f);
+                const int32_t left = w.groupSecondsLeft();
+                if (w.isBoosting() && left != GROUP_LEFT_UNKNOWN)
+                    knownInBoost = true;
+                if (left >= 0 && last >= 0 && left > last)
+                    rose = true;
+                if (left >= 0 && first < 0) {
+                    first = left;
+                    firstAt = s;
+                }
+                if (left >= 0)
+                    last = left;
+                if (w.groupState() == Warmup::Group::Warm)
+                    warmAt = s;
+            }
+            TEST_ASSERT_FALSE(knownInBoost);
+            TEST_ASSERT_FALSE(rose);
+            TEST_ASSERT_TRUE(warmAt > 0 && first >= 0);
+            TEST_ASSERT_EQUAL_INT32(0, w.groupSecondsLeft());
+            const float off = std::fabs(static_cast<float>(first) - static_cast<float>(warmAt - firstAt));
+            TEST_ASSERT_TRUE(off < (heavy == 1.0f ? 120.0f : 180.0f));
+        }
+    }
+    Warmup off;
+    TEST_ASSERT_EQUAL_INT32(GROUP_LEFT_UNKNOWN, off.groupSecondsLeft());
+}
+
 void test_warm_start_does_not_boost() {
     Warmup w;
     w.configure("", RATE);
@@ -610,6 +653,7 @@ int main() {
     RUN_TEST(test_a_morning_cut_short_by_a_shot_raises_the_need_only);
     RUN_TEST(test_boost_seconds_left);
     RUN_TEST(test_the_group_is_called_warm_soon_and_close);
+    RUN_TEST(test_group_seconds_left_counts_down);
     RUN_TEST(test_warm_start_does_not_boost);
     RUN_TEST(test_a_shot_during_the_boost_hands_back_at_once);
     RUN_TEST(test_a_new_target_keeps_the_boost_and_the_hold);

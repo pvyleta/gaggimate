@@ -474,6 +474,7 @@ void WebSocketHandler::publishState(unsigned long now) {
     doc["gwp"] = gw.phase; // 0 idle, 1 boost, 2 coast, 3 settle, 4 done
     doc["gwb"] = gw.boostSecondsLeft;
     doc["gwg"] = gw.group; // 0 unknown, 1 warming, 2 warm
+    doc["gwt"] = gw.groupSecondsLeft; // seconds until the group is warm: -1 unknown, 0 warm
 #endif
     // Same text as the display's standby label, so headless users see starting/waiting/error states too.
     JsonObject sys = doc["sys"].to<JsonObject>();

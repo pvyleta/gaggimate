@@ -55,6 +55,10 @@ constexpr float WARM_EXCESS = 0.003f;       // duty above steady left when warm:
 // 25 % slower than this is still about 3.5 C short when called warm; the duty fit, which teaches, keeps watching.
 constexpr float GROUP_TAU_S = 220.0f;
 constexpr float GROUP_WARM_C = 1.5f;
+constexpr int32_t GROUP_LEFT_UNKNOWN = -1; // groupSecondsLeft() without a basis
+constexpr float PREDICT_STEP_S = 2.0f;     // step and reach of the forward run behind groupSecondsLeft()
+constexpr float PREDICT_MAX_S = 1800.0f;
+constexpr float COAST_LOSS_DUTY = 0.03f; // the boiler's own loss in the coast, as duty: about what holds it at the target
 constexpr int MIN_CUT_SHORT_BUCKETS = 2; // full buckets at the target before a start cut short can teach
 constexpr float FLAT_DUTY = 0.002f;      // buckets closer than this: no decay left to fit
 constexpr float MAX_DECAY_RATIO = 0.9f;  // slower decays are not extrapolated
@@ -214,6 +218,7 @@ class Warmup {
             groupEst += lastDt / GROUP_TAU_S * (boiler - groupOffset - groupEst);
             if (!hold && groupEst >= startTarget - groupOffset - GROUP_WARM_C)
                 groupWarmEst = true;
+            updateGroupLeft(boiler);
         }
         return setpoint;
     }
@@ -314,6 +319,19 @@ class Warmup {
     // Seconds until the boost ends, 0 outside it: the heat still owed at full power, or the time limit if sooner. The
     // heater runs near full power during a boost, so this is close; it can run a little longer, never past the limit.
     // It says nothing about the coast back down to the target, which still holds shots.
+    // Seconds until the group counts as warm, from the estimate after a boost; GROUP_LEFT_UNKNOWN while boosting (the
+    // heat still to come is not known yet), on a start without a boost, or when nothing watches the group. It only
+    // ever counts down.
+    int32_t groupSecondsLeft() const {
+        if (!boosted || phase == Phase::Idle)
+            return GROUP_LEFT_UNKNOWN;
+        if (groupState() == Group::Warm)
+            return 0;
+        if (phase == Phase::Boost || phase == Phase::Done || groupLeftS < 0.0f)
+            return GROUP_LEFT_UNKNOWN;
+        return static_cast<int32_t>(std::ceil(groupLeftS));
+    }
+
     uint32_t boostSecondsLeft(uint32_t nowMs) const {
         if (phase != Phase::Boost)
             return 0;
@@ -349,6 +367,7 @@ class Warmup {
         retargeted = false;
         groupEst = boiler; // after a cool-down the group is about as warm as the boiler, a little warmer if anything
         groupWarmEst = false;
+        groupLeftS = -1.0f;
         phaseStartMs = nowMs;
         if (!idle)
             phase = Phase::Done;
@@ -371,6 +390,32 @@ class Warmup {
             boostC = std::fmax(target, boostFor(t0, target));
         else if (phase == Phase::Settle)
             startSettle(nowMs);
+    }
+
+    // Runs the estimate forward: the boiler coasts down with the heater off, giving its heat to the group (whose share
+    // of the heat need is C * rate - 1 times the boiler's) and some to the room, until it is back at the target; then the group
+    // closes in on steady. Not known while boosting, since the heat still to come is not known yet. The count never goes up.
+    void updateGroupLeft(float boiler) {
+        if (phase == Phase::Boost) {
+            groupLeftS = -1.0f;
+            return;
+        }
+        const float steady = startTarget - groupOffset;
+        const float groupShare = std::fmax(0.1f, usedC * rate - 1.0f);
+        float b = boiler, g = groupEst, t = 0.0f;
+        bool landed = !hold;
+        while (t < PREDICT_MAX_S && !(landed && g >= steady - GROUP_WARM_C)) {
+            const float flow = (b - groupOffset - g) / GROUP_TAU_S;
+            g += flow * PREDICT_STEP_S;
+            if (!landed) {
+                b = std::fmax(startTarget, b - (groupShare * flow + COAST_LOSS_DUTY * rate) * PREDICT_STEP_S);
+                landed = b <= startTarget + LANDED_MARGIN_C;
+            } else {
+                b = startTarget;
+            }
+            t += PREDICT_STEP_S;
+        }
+        groupLeftS = groupLeftS < 0.0f ? t : std::fmin(t, std::fmax(0.0f, groupLeftS - lastDt));
     }
 
     void startSettle(uint32_t nowMs) {
@@ -487,6 +532,7 @@ class Warmup {
     bool retargeted = false; // the brew temperature changed during this start
     float groupEst = 0.0f;   // estimated group temperature, raw C, after a boost
     bool groupWarmEst = false;
+    float groupLeftS = -1.0f; // seconds until warm last reported, below 0 before the first
     float lastDt = 0.0f;
     uint32_t phaseStartMs = 0, bucketStartMs = 0;
     float bucketSum = 0.0f, bucketTime = 0.0f;
