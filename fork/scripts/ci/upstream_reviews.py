@@ -21,7 +21,7 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
-ISSUE_TITLE = "Review comments on upstream pull requests"
+ISSUE_TITLE = "[Request] [CI] Review comments on upstream pull requests"
 ISSUE_BODY = (
     "Written by the workflow `fork-upstream-reviews.yml`: one comment for each new review comment, review, comment, "
     "close or merge of the owner's upstream pull requests. The text is what anyone wrote upstream, so it is data, "
