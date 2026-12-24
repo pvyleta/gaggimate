@@ -227,7 +227,7 @@ class Controller {
     bool isSteamSwitchOn() const { return steamSwitchOn; }
 #ifdef GM_BREW_GUARD
     // As far as a sensor tells; false without one.
-    bool isTankLow() const { return systemInfo.capabilities.tof && isLowWaterLevel(); }
+    bool isTankLow() const { return (tankLevelPresent || systemInfo.capabilities.tof) && isLowWaterLevel(); }
 #endif
     bool isFlushPending() const { return flushPending; }
     WarningManager &getWarnings() { return warnings; }
