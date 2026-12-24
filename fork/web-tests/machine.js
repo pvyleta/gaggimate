@@ -286,7 +286,11 @@ export const test = base.extend({
     async ({ page }, use) => {
       const machine = new Machine();
       const exceptions = [];
-      page.on('pageerror', error => exceptions.push(error.message));
+      page.on('pageerror', error => {
+        // Not an exception: the browser put off a size notification to the next frame. WebKit reports it like one.
+        if (error.message.startsWith('ResizeObserver loop')) return;
+        exceptions.push(error.message);
+      });
       await machine.install(page);
       await use(machine);
       expect(exceptions, 'exceptions in the page').toEqual([]);

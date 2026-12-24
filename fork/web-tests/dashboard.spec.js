@@ -19,7 +19,9 @@ test('starts and stops a shot', async ({ page, machine }) => {
 test('shows a finished shot until it is confirmed', async ({ page, machine }) => {
   await page.goto('/');
   await button(page, 'Start').click();
-  await expect(button(page, 'Pause')).toBeVisible();
+  // The page drops the last shot's numbers just after the start. The second phase comes after that.
+  machine.enterPhase(1);
+  await expect(page.getByText('Infusion', { exact: true })).toBeVisible();
   machine.event({ tp: 'evt:shot-finished-stats', maxPressure: 9.1, avgFlow: 2.25 });
   machine.report({ process: { a: 0, s: 'brew', l: 'Pull', e: 31_000 }, cw: 36.4 });
   await expect(page.getByText('Finished · Classic')).toBeVisible();
