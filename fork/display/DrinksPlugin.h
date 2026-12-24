@@ -1,6 +1,7 @@
 #ifndef DRINKS_PLUGIN_H
 #define DRINKS_PLUGIN_H
 
+#include <atomic>
 #include <cstdint>
 #include <mutex>
 
@@ -29,6 +30,13 @@ class DrinksPlugin : public Plugin {
     // follows once it has run its time.
     bool fillBeforeBrew(bool active);
 
+    // While the group head still warms (#380), a brew from the drinks screen or the brew switch asks first. True: the
+    // brew waits for the answer; a second press of the brew switch, or Brew now, brews. Unknown never asks.
+    bool askBeforeBrew();
+    bool askingAboutGroup() const { return _askingAboutGroup; }
+    void brewNow();
+    void dontBrew() { _askingAboutGroup = false; }
+
     static DrinksPlugin &instance();
 
   private:
@@ -44,6 +52,10 @@ class DrinksPlugin : public Plugin {
     uint32_t _fillHeldAtMs = 0;
     bool _fillRunning = false;   // that run is going
     bool _brewAfterFill = false; // a brew asked for during it starts when it has run its time
+
+    std::atomic<bool> _askingAboutGroup{false};
+    std::atomic<bool> _groupAnswered{false}; // Brew now: the next ask lets the brew through
+    uint32_t _askedAtMs = 0;
 
     void startHeldFill();
 

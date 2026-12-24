@@ -26,6 +26,7 @@ constexpr int kTargetY = 182 - kTop; // the target, between minus and plus
 constexpr int kSetterD = 48;
 constexpr int kSetterDx = 128; // minus and plus, either side of the middle
 constexpr int kHintY = 231 - kTop;
+constexpr int kPillY = 174 - kTop;   // the activity's pill, under the action's ring
 constexpr float kSteamReadyC = 5.0f; // as upstream counts steam ready: within this of its target
 
 const lv_color_t kCream = cream();
@@ -74,7 +75,7 @@ void DrinksMode::build() {
     lv_label_set_text(_symbol, LV_SYMBOL_TINT);
     lv_obj_update_layout(_symbol);
     centreAt(_symbol, kColumnX[0], kButtonY);
-    _name = label(_root, &drinks_font_text_20, kCream);
+    _name = label(_root, &drinks_font_text_21, kCream);
 
     // The middle: the number big, white under a tint that gives it the colour; the target under it.
     _number = label(_root, &drinks_font_number_96, lv_color_white());
@@ -103,6 +104,7 @@ void DrinksMode::build() {
     lv_obj_add_event_cb(_action, onAction, LV_EVENT_CLICKED, this);
     _actionGlyph = label(_action, &lv_font_montserrat_34, lv_color_black());
     _actionLabel = label(_root, &drinks_font_text_20, kCream);
+    _badge.build(_root, kButtonD, kColumnX[3], kButtonY, kPillY, &drinks_font_text_16);
 
     lv_obj_t *up = label(_root, &lv_font_montserrat_14, lv_color_hex(0x8A8F99));
     lv_label_set_text(up, LV_SYMBOL_UP);
@@ -151,6 +153,11 @@ void DrinksMode::show(int mode) {
     lv_obj_update_layout(_name);
     centreAt(_name, kColumnX[0], kNameY);
     lv_label_set_text(_number, "");
+    // The steam temperature is set once, in the web UI; the grind's target and water's temperature stay here.
+    setHidden(_minus, mode == MODE_STEAM);
+    setHidden(_plus, mode == MODE_STEAM);
+    _badge.hide();
+    setHidden(_actionLabel, false);
     lv_obj_clear_flag(_root, LV_OBJ_FLAG_HIDDEN);
     lv_obj_move_foreground(_root);
     _lastUpdateMs = lv_tick_get() - kUpdateMs;
@@ -188,6 +195,10 @@ void DrinksMode::update() {
                       byWeight ? "g" : "s");
         setTarget(buf);
         setAction(grinding);
+        if (grinding)
+            showBadge("Grinding", activity::grinding(), target > 0.0f ? value / target : -1.0f);
+        else
+            showBadge(nullptr, kCream, 0.0f);
     } else {
         const float temp = _controller->getCurrentTemp();
         const float target = _controller->getTargetTemp();
@@ -217,10 +228,8 @@ void DrinksMode::update() {
                 lv_obj_set_style_text_color(_actionGlyph, hot ? lv_color_black() : kCream, 0);
                 lv_label_set_text(_actionGlyph, hot ? LV_SYMBOL_OK : "");
                 lv_obj_center(_actionGlyph);
-                lv_label_set_text(_actionLabel, hot ? "Ready" : "Heating");
-                lv_obj_update_layout(_actionLabel);
-                centreAt(_actionLabel, kColumnX[3], kNameY);
             }
+            showBadge(hot ? "Ready" : "Heating", activity::steaming(), hot ? 1.0f : f);
         } else {
             bool pumping;
             {
@@ -229,6 +238,10 @@ void DrinksMode::update() {
                 pumping = p != nullptr && p->getType() == MODE_WATER && p->isActive();
             }
             setAction(pumping);
+            if (pumping)
+                showBadge("Pouring", activity::steaming(), -1.0f);
+            else
+                showBadge(nullptr, kCream, 0.0f);
         }
     }
 }
@@ -284,6 +297,15 @@ void DrinksMode::setAction(bool running) {
     lv_label_set_text(_actionLabel, running ? "Stop" : "Start");
     lv_obj_update_layout(_actionLabel);
     centreAt(_actionLabel, kColumnX[3], kNameY);
+}
+
+void DrinksMode::showBadge(const char *word, lv_color_t colour, float progress) {
+    // The pill takes the place of the word under the action.
+    if (word == nullptr)
+        _badge.hide();
+    else
+        _badge.show(word, colour, progress);
+    setHidden(_actionLabel, word != nullptr);
 }
 
 void DrinksMode::onGesture(lv_event_t *e) {

@@ -1,6 +1,7 @@
 #ifndef DRINKS_MODE_H
 #define DRINKS_MODE_H
 
+#include "DrinksWidgets.h"
 #include <functional>
 #include <lvgl.h>
 
@@ -30,6 +31,7 @@ class DrinksMode {
     void update();
     void setNumber(const char *text, bool temperature);
     void setAction(bool running);
+    void showBadge(const char *word, lv_color_t colour, float progress);
     bool grindByWeight() const;
 
     static void onGesture(lv_event_t *e);
@@ -52,6 +54,7 @@ class DrinksMode {
     lv_obj_t *_action = nullptr;
     lv_obj_t *_actionGlyph = nullptr;
     lv_obj_t *_actionLabel = nullptr;
+    drinks_ui::ActivityBadge _badge; // what runs: a ring around the action, a pill under it
     int _shownMode = -1;
     int _actionState = -1; // what the last column shows: 0 heating, 1 ready, 2 start, 3 stop
     uint32_t _lastUpdateMs = 0;

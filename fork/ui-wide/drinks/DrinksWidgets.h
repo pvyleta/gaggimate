@@ -123,6 +123,98 @@ inline void setY(lv_obj_t *obj, lv_coord_t y) {
         lv_obj_set_y(obj, y);
 }
 
+// What runs, shown at the last column's button: a ring around it that fills towards the target, and under it a pill
+// that names it, both in the activity's colour (Petr's pick, 2026-12-24).
+// Between the boiler's target and a warm group head (#380): brewing is allowed, after a question.
+inline lv_obj_t *groupHint(lv_obj_t *parent, const lv_font_t *font, int y) {
+    lv_obj_t *l = label(parent, font, lv_color_hex(0xFFB054));
+    lv_label_set_text(l, "Group still warming");
+    lv_obj_update_layout(l);
+    centreAt(l, kWidth / 2, y);
+    lv_obj_add_flag(l, LV_OBJ_FLAG_HIDDEN);
+    return l;
+}
+
+namespace activity {
+inline lv_color_t brewing() { return lv_color_hex(0x965C30); }
+inline lv_color_t grinding() { return lv_color_hex(0x787068); }
+inline lv_color_t steaming() { return lv_color_hex(0x6080AA); }
+} // namespace activity
+
+class ActivityBadge {
+  public:
+    // Around the button of diameter d at (x, y), the pill's middle at pillY; in the parent's coordinates.
+    void build(lv_obj_t *parent, int d, int x, int y, int pillY, const lv_font_t *font) {
+        _ring = lv_arc_create(parent);
+        lv_obj_remove_style_all(_ring);
+        lv_obj_clear_flag(_ring, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_add_flag(_ring, LV_OBJ_FLAG_GESTURE_BUBBLE | LV_OBJ_FLAG_EVENT_BUBBLE);
+        const int rd = d + 2 * (kGap + kRingW);
+        lv_obj_set_size(_ring, rd, rd);
+        lv_obj_set_pos(_ring, x - rd / 2, y - rd / 2);
+        lv_arc_set_rotation(_ring, 270);
+        lv_arc_set_bg_angles(_ring, 0, 360);
+        lv_arc_set_range(_ring, 0, kSteps);
+        lv_obj_set_style_arc_width(_ring, kRingW, LV_PART_MAIN);
+        lv_obj_set_style_arc_width(_ring, kRingW, LV_PART_INDICATOR);
+        lv_obj_set_style_arc_rounded(_ring, true, LV_PART_INDICATOR);
+        lv_obj_set_style_arc_opa(_ring, LV_OPA_COVER, LV_PART_MAIN);
+        lv_obj_set_style_arc_opa(_ring, LV_OPA_COVER, LV_PART_INDICATOR);
+        _pill = plain(parent);
+        lv_obj_set_style_radius(_pill, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_bg_opa(_pill, LV_OPA_COVER, 0);
+        lv_obj_set_style_pad_hor(_pill, 14, 0);
+        lv_obj_set_style_pad_ver(_pill, 3, 0);
+        lv_obj_set_size(_pill, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+        _text = label(_pill, font, cream());
+        _x = x;
+        _pillY = pillY;
+        hide();
+    }
+
+    // progress from 0 to 1, or below 0 when there is no target: the ring stays whole.
+    void show(const char *word, lv_color_t colour, float progress) {
+        const int value = progress < 0.0f ? kSteps : static_cast<int>(std::min(progress, 1.0f) * kSteps + 0.5f);
+        if (lv_color_to32(colour) != lv_color_to32(_colour) || _hidden) {
+            _colour = colour;
+            lv_obj_set_style_arc_color(_ring, mix(colour, lv_color_black(), 0.55f), LV_PART_MAIN);
+            lv_obj_set_style_arc_color(_ring, mix(colour, cream(), 0.25f), LV_PART_INDICATOR);
+            lv_obj_set_style_bg_color(_pill, colour, 0);
+        }
+        if (lv_arc_get_value(_ring) != value)
+            lv_arc_set_value(_ring, value);
+        if (setText(_text, word) || _hidden) {
+            lv_obj_update_layout(_pill);
+            centreAt(_pill, _x, _pillY);
+        }
+        if (_hidden) {
+            _hidden = false;
+            setHidden(_ring, false);
+            setHidden(_pill, false);
+        }
+    }
+
+    void hide() {
+        _hidden = true;
+        setHidden(_ring, true);
+        setHidden(_pill, true);
+    }
+
+    bool shown() const { return !_hidden; }
+
+  private:
+    static constexpr int kGap = 3;
+    static constexpr int kRingW = 6;
+    static constexpr int kSteps = 200; // the ring moves in these steps: few redraws
+    lv_obj_t *_ring = nullptr;
+    lv_obj_t *_pill = nullptr;
+    lv_obj_t *_text = nullptr;
+    lv_color_t _colour = lv_color_black();
+    int _x = 0;
+    int _pillY = 0;
+    bool _hidden = false;
+};
+
 } // namespace drinks_ui
 
 #endif // DRINKS_WIDGETS_H

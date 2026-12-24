@@ -3,86 +3,78 @@
 
 #include <cstdint>
 
-// When the machine counts as warm, for the wide display's warm-up screen (#384): the boiler reaching its target is not
-// enough, the brass group head takes 15 to 20 minutes from cold. Until the model of #380 exists, warm means the boiler
-// has held its target for a fixed time. A boiler already hot when the display starts (a restart, a wake from a short
-// standby) needs no hold. Pure, no Arduino: test/fork/test_warm_up.
+// When the wide display's warm-up number gives way to the drinks (#384): once the boiler is at its target and shots
+// are allowed, so after a boost (#380) only once it is back down (Petr, 2026-12-24). Whether the group is warm too is
+// the module's own judgement (Controller's group status), not this. Pure, no Arduino: test/fork/test_warm_up.
 namespace warm_up {
 
-constexpr float kBandC = 1.5f;                  // at most this below the target, or above it, counts as at target
-constexpr uint32_t kHoldMs = 10u * 60u * 1000u; // at target this long: the group is warm
-constexpr float kAlreadyWarmC = 80.0f;          // a boiler at least this hot at the start skips the hold
-constexpr uint32_t kIdleMs = 60u * 1000u;       // drinks shown on a touch go back to the number after this
-constexpr float kColdC = 25.0f;                 // where the progress line and the colour start
+constexpr float kBandC = 1.5f;            // at most this below the target, or above it, counts as at target
+constexpr uint32_t kIdleMs = 60u * 1000u; // drinks shown on a touch go back to the number after this
+constexpr float kColdC = 25.0f;           // where the progress line and the colour start
+constexpr float kHotC = 122.0f;           // a boost's peak: the far end of the hot colour
+constexpr uint32_t kRateMs = 30u * 1000u; // the rise is measured over this
+constexpr float kMinRateCs = 0.02f;       // slower than this, no estimate
 
-enum class Phase : uint8_t { Heating, Holding, Warm };
+enum class Phase : uint8_t { Heating, Warm };
 
 class Tracker {
   public:
-    explicit Tracker(uint32_t holdMs = kHoldMs) : _holdMs(holdMs) {}
-
     // Forget everything: the boiler went to standby.
-    void reset() { *this = Tracker(_holdMs); }
+    void reset() { *this = Tracker(); }
 
-    void update(uint32_t nowMs, float tempC, float targetC) {
+    // held: shots are held (a boost, or its coast back down).
+    void update(uint32_t nowMs, float tempC, float targetC, bool held = false) {
         if (tempC <= 0.0f)
-            return; // no reading from the controller yet: the first one decides whether the hold is skipped
+            return; // no reading from the controller yet
         if (!_started) {
             _started = true;
             _startC = tempC;
-            _skipHold = tempC >= kAlreadyWarmC;
+            _sampleC = tempC;
+            _sampleMs = nowMs;
         }
         _tempC = tempC;
         _targetC = targetC;
+        if (nowMs - _sampleMs >= kRateMs) {
+            _rateCs = (tempC - _sampleC) * 1000.0f / static_cast<float>(nowMs - _sampleMs);
+            _sampleC = tempC;
+            _sampleMs = nowMs;
+        }
         if (_phase == Phase::Warm)
             return; // a dip after a shot or a new target does not make the machine cold again
-        if (tempC < targetC - kBandC) {
-            _phase = Phase::Heating;
-            return;
-        }
-        if (_skipHold) {
-            _phase = Phase::Warm;
-            return;
-        }
-        if (_phase != Phase::Holding) {
-            _phase = Phase::Holding;
-            _holdStartMs = nowMs;
-        }
-        if (nowMs - _holdStartMs >= _holdMs)
+        if (!held && tempC >= targetC - kBandC)
             _phase = Phase::Warm;
     }
 
     Phase phase() const { return _phase; }
     bool warm() const { return _phase == Phase::Warm; }
 
-    // 0..1 for the progress line: the first half while the boiler heats, the second while the group warms.
-    float progress(uint32_t nowMs) const {
+    // 0..1 for the progress line, from the first reading to the target.
+    float progress() const {
         if (_phase == Phase::Warm)
             return 1.0f;
-        if (_phase == Phase::Holding)
-            return 0.5f + 0.5f * static_cast<float>(nowMs - _holdStartMs) / static_cast<float>(_holdMs);
         const float span = _targetC - _startC;
         const float f = span > 0.5f ? (_tempC - _startC) / span : 0.0f;
-        return 0.5f * (f < 0.0f ? 0.0f : f > 1.0f ? 1.0f : f);
+        return f < 0.0f ? 0.0f : f > 1.0f ? 1.0f : f;
     }
 
-    // What is left of the hold, for the "6:20" at the start of the home's bar; 0 outside it.
-    uint32_t remainingMs(uint32_t nowMs) const {
-        if (_phase != Phase::Holding)
+    // Seconds until the target at the rise of the last half minute; 0 when there is no estimate (not rising, already
+    // there, or no rise measured yet). Near the target the rise slows, so this errs short.
+    uint32_t secondsToTarget() const {
+        const float left = _targetC - kBandC - _tempC;
+        if (_phase == Phase::Warm || left <= 0.0f || _rateCs < kMinRateCs)
             return 0;
-        const uint32_t done = nowMs - _holdStartMs;
-        return done >= _holdMs ? 0 : _holdMs - done;
+        return static_cast<uint32_t>(left / _rateCs + 0.5f);
     }
 
   private:
-    uint32_t _holdMs;
     bool _started = false;
-    bool _skipHold = false;
     Phase _phase = Phase::Heating;
     float _startC = 0.0f;
     float _tempC = 0.0f;
     float _targetC = 0.0f;
-    uint32_t _holdStartMs = 0;
+    float _sampleC = 0.0f;
+    uint32_t _sampleMs = 0;
+    float _rateCs = 0.0f;
 };
 
 // The home screen shows the big number while the machine warms, unless someone touched it in the last minute.
@@ -94,6 +86,13 @@ inline bool showNumber(bool warm, uint32_t nowMs, uint32_t lastTouchMs, bool tou
 inline float colourFraction(float tempC, float targetC) {
     const float span = targetC - kColdC;
     const float f = span > 0.5f ? (tempC - kColdC) / span : 1.0f;
+    return f < 0.0f ? 0.0f : f > 1.0f ? 1.0f : f;
+}
+
+// 0..1 above the target, amber at the target to dark red-orange at a boost's peak.
+inline float hotFraction(float tempC, float targetC) {
+    const float span = kHotC - targetC;
+    const float f = span > 0.5f ? (tempC - targetC) / span : 0.0f;
     return f < 0.0f ? 0.0f : f > 1.0f ? 1.0f : f;
 }
 

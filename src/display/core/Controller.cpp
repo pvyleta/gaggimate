@@ -1898,6 +1898,10 @@ void Controller::handleBrewButton(bool pressed) {
                 break;
             }
 #endif
+#if defined(GM_DRINKS) && !defined(GAGGIMATE_HEADLESS)
+            if (DrinksPlugin::instance().askBeforeBrew())
+                break; // the group still warms: the drinks screen asks, a second press brews
+#endif
             activate();
         } else if (settings.isMomentaryButtons()) { // second press stops the shot
             deactivate();

@@ -16,6 +16,7 @@ class Controller;
 class DrinksHome; // fork/ui-wide/drinks: the wide display's drinks home (#384)
 class DrinksShot; // and its shot (#385)
 class DrinksMode; // steam, water and the grind in their look (#423)
+class DrinksAsk;  // its questions, over all of them
 #endif
 
 constexpr int RERENDER_INTERVAL_IDLE = 2500;
@@ -205,6 +206,7 @@ class DefaultUI {
     DrinksHome *drinksHome = nullptr;
     DrinksShot *drinksShot = nullptr;
     DrinksMode *drinksMode = nullptr;
+    DrinksAsk *drinksAsk = nullptr;
     bool drinksCovered = false; // a drinks screen covered the EEZ screen on the last pass
     unsigned long lastUiTick = 0;
     ScreensEnum lastTickScreen = SCREEN_ID_STANDBY_SCREEN;

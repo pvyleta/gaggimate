@@ -18,10 +18,6 @@
 #include <display/ui/default/DefaultUI.h>
 #include <utility>
 
-#ifndef GM_WARM_HOLD_MS
-#define GM_WARM_HOLD_MS warm_up::kHoldMs
-#endif
-
 namespace {
 
 using namespace drinks_ui;
@@ -48,6 +44,8 @@ constexpr int kInfoSlopPx = 12; // a touch that moves more is a swipe, not a tap
 constexpr int kBarX = 118;
 constexpr int kBarW = 300;
 constexpr int kBarY = 208 - kTop;
+constexpr int kPillY = 176 - kTop; // BOOST or COOLING, between the number and the bar
+constexpr uint32_t kFadeMs = 600;
 constexpr uint32_t kUpdateMs = 250;
 constexpr int kInkSteps = 16;
 constexpr int kTintSteps = 40;
@@ -58,10 +56,11 @@ constexpr int kActionGrind = 5;
 const lv_color_t kCream = cream();
 const lv_color_t kCold = lv_color_hex(0x6E9BFF);
 const lv_color_t kHot = lv_color_hex(0xFFB054);
+const lv_color_t kHottest = lv_color_hex(0xD03A12); // a boost's peak
 
 } // namespace
 
-DrinksHome::DrinksHome(Controller *controller, DefaultUI *ui) : _controller(controller), _ui(ui), _warm(GM_WARM_HOLD_MS) {}
+DrinksHome::DrinksHome(Controller *controller, DefaultUI *ui) : _controller(controller), _ui(ui) {}
 
 void DrinksHome::init() {
     _root = plain(lv_layer_top());
@@ -76,6 +75,7 @@ void DrinksHome::init() {
     buildNumberView();
     _drinksView = plain(_root);
     lv_obj_set_size(_drinksView, kWidth, kHeight);
+    _groupHint = groupHint(_root, &drinks_font_text_16, 224 - kTop); // outside the drinks: their cached pictures leave it out
     // The row scrolls sideways only, a column at a time; an up or down swipe on it stays a gesture for the root.
     _strip = plain(_drinksView);
     lv_obj_set_size(_strip, kWidth, kStripH);
@@ -154,7 +154,17 @@ void DrinksHome::buildNumberView() {
     lv_obj_set_style_bg_opa(_bar, LV_OPA_COVER, 0);
     // Where the bar is heading: the target, at its end; while the group warms, its time left at the start.
     _numberTarget = label(_numberView, &drinks_font_value_34, lv_color_white());
-    _numberLeft = label(_numberView, &drinks_font_value_34, lv_color_white());
+    _numberLeft = label(_numberView, &drinks_font_text_24, lv_color_white());
+    // BOOST, or COOLING on its way back down: white with black letters, so the tint gives it the number's colour.
+    _numberPill = plain(_numberView);
+    lv_obj_set_style_radius(_numberPill, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(_numberPill, lv_color_white(), 0);
+    lv_obj_set_style_bg_opa(_numberPill, LV_OPA_COVER, 0);
+    lv_obj_set_style_pad_hor(_numberPill, 12, 0);
+    lv_obj_set_style_pad_ver(_numberPill, 2, 0);
+    lv_obj_set_size(_numberPill, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    _numberPillText = label(_numberPill, &drinks_font_text_16, lv_color_black());
+    lv_obj_add_flag(_numberPill, LV_OBJ_FLAG_HIDDEN);
 }
 
 void DrinksHome::buildSheet() {
@@ -355,7 +365,8 @@ void DrinksHome::loop(ScreensEnum current, ScreensEnum target) {
     }
     if (now - _lastUpdateMs >= kUpdateMs) {
         _lastUpdateMs = now;
-        _warm.update(now, _controller->getCurrentTemp(), _controller->getTargetTemp());
+        _group = group_view::groupView(_controller);
+        _warm.update(now, _controller->getCurrentTemp(), _controller->getTargetTemp(), _group.held);
         if (_visible)
             update(now);
     }
@@ -384,33 +395,53 @@ void DrinksHome::update(uint32_t now) {
     setHidden(_numberView, !number);
     setHidden(_tint, !number); // a multiply layer over the drinks would slow every frame of their scrolling
     setHidden(_drinksView, number);
+    setHidden(_groupHint, number || !warm || _group.group != group_view::GroupView::Group::Warming);
     setHidden(_dots, true); // the row's place shows in the drinks at its edges; the room went to bigger buttons
 
     const float fraction = warm ? 1.0f : warm_up::colourFraction(temp, target);
     if (warm) {
         setTint(kCream, kCream);
     } else {
-        // In steps: each change of the tint redraws the whole screen through the multiply layer.
-        const lv_color_t c = mix(kCold, kHot, std::round(fraction * kTintSteps) / kTintSteps);
+        // In steps: each change of the tint redraws the whole screen through the multiply layer. Above the target (a
+        // boost) the amber deepens to red-orange.
+        const float hot = warm_up::hotFraction(temp, target);
+        const lv_color_t c = hot > 0.0f ? mix(kHot, kHottest, std::round(hot * kTintSteps) / kTintSteps)
+                                        : mix(kCold, kHot, std::round(fraction * kTintSteps) / kTintSteps);
         setTint(mix(c, lv_color_white(), 0.22f), mix(c, lv_color_black(), 0.30f));
     }
+    // Ready: the drinks fade in over the number.
+    if (warm && !_wasWarm && _showingNumberBefore)
+        lv_obj_fade_in(_drinksView, kFadeMs, 0);
+    _wasWarm = warm;
+    _showingNumberBefore = number;
 
     if (number) {
         char buf[48];
         std::snprintf(buf, sizeof(buf), "%d\xC2\xB0", static_cast<int>(temp + 0.5f));
         setText(_number, buf);
-        const lv_coord_t barW = static_cast<lv_coord_t>(kBarW * _warm.progress(now));
+        const lv_coord_t barW = static_cast<lv_coord_t>(kBarW * _warm.progress());
         if (lv_obj_get_width(_bar) != barW)
             lv_obj_set_width(_bar, barW);
         std::snprintf(buf, sizeof(buf), "%d\xC2\xB0", static_cast<int>(target + 0.5f));
         bool moved = setText(_numberTarget, buf);
-        if (_warm.phase() == warm_up::Phase::Holding) {
-            const uint32_t s = (_warm.remainingMs(now) + 999) / 1000;
+        // The time left, only where something backs it: the boost's own count of the heat it still owes; nothing
+        // while it cools back down (no model of that yet); otherwise the rise of the last half minute.
+        const char *pill = _group.boosting ? "BOOST" : _group.held ? "COOLING" : nullptr;
+        if (_group.boosting && _group.boostSecondsLeft > 0) {
+            const uint32_t s = _group.boostSecondsLeft;
             std::snprintf(buf, sizeof(buf), "%u:%02u", static_cast<unsigned>(s / 60), static_cast<unsigned>(s % 60));
+        } else if (!_group.held && _warm.secondsToTarget() > 0) {
+            const uint32_t m = (_warm.secondsToTarget() + 59) / 60;
+            std::snprintf(buf, sizeof(buf), "~%u min", static_cast<unsigned>(m));
         } else {
             buf[0] = '\0';
         }
         moved = setText(_numberLeft, buf) || moved;
+        setHidden(_numberPill, pill == nullptr);
+        if (pill != nullptr && setText(_numberPillText, pill)) {
+            lv_obj_update_layout(_numberPill);
+            centreAt(_numberPill, kWidth / 2, kPillY);
+        }
         if (moved) {
             lv_obj_update_layout(_numberView);
             lv_obj_set_pos(_numberTarget, kBarX + kBarW + 12, kBarY - lv_obj_get_height(_numberTarget) / 2);
@@ -533,13 +564,13 @@ void DrinksHome::rebuildDrinks() {
         lv_obj_align(c.playMark, LV_ALIGN_CENTER, 1, 0);
 
         // Only the name, which the web UI sets: on two lines if it needs them, and cut short past that.
-        lv_obj_t *name = label(cell, &drinks_font_text_20, _ink);
-        lv_obj_set_width(name, kColumnW - 6);
+        lv_obj_t *name = label(cell, &drinks_font_text_21, _ink);
+        lv_obj_set_width(name, kColumnW - 2); // "Cappuccino" on one line
         lv_obj_set_style_text_align(name, LV_TEXT_ALIGN_CENTER, 0);
         lv_label_set_long_mode(name, LV_LABEL_LONG_WRAP);
         lv_label_set_text(name, d.name.c_str());
         lv_obj_update_layout(name);
-        const lv_coord_t twoLines = 2 * lv_font_get_line_height(&drinks_font_text_20);
+        const lv_coord_t twoLines = 2 * lv_font_get_line_height(&drinks_font_text_21);
         if (lv_obj_get_height(name) > twoLines) {
             lv_label_set_long_mode(name, LV_LABEL_LONG_DOT);
             lv_obj_set_height(name, twoLines);

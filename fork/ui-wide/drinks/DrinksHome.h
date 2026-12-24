@@ -9,6 +9,7 @@
 #include <vector>
 
 #include <Drinks.h>
+#include <GroupView.h>
 #include <WarmUp.h>
 #include <WideUiFirst.h> // the wide layout's screens and objects, ahead of upstream's same-guarded headers
 
@@ -83,7 +84,13 @@ class DrinksHome {
     lv_obj_t *_numberView = nullptr;
     lv_obj_t *_number = nullptr;
     lv_obj_t *_numberTarget = nullptr; // the boiler's target, at the end of the bar
-    lv_obj_t *_numberLeft = nullptr;   // the group's time left, at the bar's start
+    lv_obj_t *_numberLeft = nullptr;   // the time left, at the bar's start
+    lv_obj_t *_numberPill = nullptr;   // BOOST or COOLING
+    lv_obj_t *_numberPillText = nullptr;
+    group_view::GroupView _group;
+    lv_obj_t *_groupHint = nullptr;
+    bool _wasWarm = false;
+    bool _showingNumberBefore = false;
     lv_obj_t *_barTrack = nullptr;
     lv_obj_t *_bar = nullptr;
     lv_obj_t *_drinksView = nullptr;

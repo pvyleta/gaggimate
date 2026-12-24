@@ -7,6 +7,7 @@
 #include "DrinksGraph.h"
 #include "DrinksWidgets.h"
 #include <DrinksPlugin.h>
+#include <GroupView.h>
 #include <ProfilePlan.h>
 
 #include <algorithm>
@@ -33,8 +34,9 @@ constexpr uint32_t kLearnGraceMs = 500;   // five of the logic task's passes
 constexpr int kNameY = 162 - kTop;        // under a button: Start, Graph, the drink's name
 constexpr int kCaptionY = 206 - kTop;     // the profile, and the pressure while it brews
 constexpr int kCaptionW = 320;            // between the drink's name and the right column
-constexpr int kNameW = 128;
+constexpr int kNameW = 132;               // "Cappuccino" on one line
 constexpr int kHintY = 231 - kTop;
+constexpr int kPillY = 174 - kTop; // the activity's pill, under Stop's ring
 constexpr int kSubY = 180 - kTop;
 constexpr int kNumberY = 92 - kTop;
 constexpr int kFoamAmp = 3;              // px either side of the coffee's level
@@ -90,7 +92,7 @@ void DrinksShot::init() {
     lv_obj_set_style_img_recolor_opa(_icon, LV_OPA_COVER, 0);
     lv_obj_add_flag(_icon, LV_OBJ_FLAG_EVENT_BUBBLE);
     // The drink's name under its icon, as the home shows it.
-    _name = label(_root, &drinks_font_text_20, kCream);
+    _name = label(_root, &drinks_font_text_21, kCream);
     lv_obj_set_style_text_align(_name, LV_TEXT_ALIGN_CENTER, 0);
     _profile = label(_root, &drinks_font_text_20, kMuted);
     lv_obj_add_flag(_profile, LV_OBJ_FLAG_HIDDEN);
@@ -203,6 +205,9 @@ void DrinksShot::init() {
     lv_obj_add_flag(_steamButton, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(_steamLabel, LV_OBJ_FLAG_HIDDEN);
 
+    _groupHint = groupHint(_root, &drinks_font_text_16, 212 - kTop);
+    _badge.build(_root, kButtonD, kColumnX[3], kButtonY, kPillY, &drinks_font_text_16);
+
     _graph = new DrinksGraph(_root, [this] {
         if (_view == View::Plan)
             show(View::Ready); // the profile's graph closes onto the brew screen
@@ -246,6 +251,14 @@ void DrinksShot::tintStatusBar() {
     }
 }
 
+void DrinksShot::updateGroupHint(View view) {
+    const bool show = (view == View::Ready || view == View::Plan) &&
+                      group_view::groupView(_controller).group == group_view::GroupView::Group::Warming;
+    if (show == !lv_obj_has_flag(_groupHint, LV_OBJ_FLAG_HIDDEN))
+        return;
+    setHidden(_groupHint, !show);
+}
+
 void DrinksShot::setChildren(View view) {
     const bool running = view == View::Running;
     const bool done = view == View::Done;
@@ -270,12 +283,15 @@ void DrinksShot::setChildren(View view) {
         lv_obj_add_flag(_stop, LV_OBJ_FLAG_HIDDEN);
         lv_timer_pause(_foamTimer);
     }
+    updateGroupHint(view);
     _steamShown = done && DrinksPlugin::instance().steamOffered();
     setHidden(_graphButton, !done || _steamShown);
     setHidden(_graphLabel, !done || _steamShown);
     setHidden(_steamButton, !_steamShown);
     setHidden(_steamLabel, !_steamShown);
     setHidden(_homeIn, !done);
+    if (!running && view != View::Grinding)
+        _badge.hide();
     tintStatusBar();
     if (view == View::Plan) {
         // What the shot will do, as the profile picker's card shows it.
@@ -718,7 +734,7 @@ void DrinksShot::startGrind() {
     lv_label_set_text(_tenths, "");
     lv_label_set_text(_unit, "");
     lv_label_set_text(_sub, "");
-    setCaptionText("Grinding");
+    setCaptionText(""); // the pill under Stop says it
     show(View::Grinding);
 }
 
@@ -740,6 +756,7 @@ void DrinksShot::updateGrind(bool byWeight, float grams, uint32_t elapsedMs, flo
         lv_obj_update_layout(_root);
         placeNumber();
     }
+    _badge.show("Grinding", activity::grinding(), target > 0.0f ? value / target : -1.0f);
 }
 
 void DrinksShot::fill(const drinks::Drink &drink) {
@@ -865,7 +882,10 @@ void DrinksShot::updateRunning() {
     }
     if (_view == View::Running)
         showPressure(_controller->getCurrentPressure());
-    setFill(shot_trace::fill(_weight, _targetWeight, _elapsedMs / 1000.0f, _totalS), _view == View::Running);
+    const float f = shot_trace::fill(_weight, _targetWeight, _elapsedMs / 1000.0f, _totalS);
+    setFill(f, _view == View::Running);
+    if (_view == View::Running)
+        _badge.show("Brewing", activity::brewing(), _targetWeight > 0.0f || _totalS > 0.0f ? f : -1.0f);
 }
 
 void DrinksShot::updateDone(uint32_t now) {
@@ -890,6 +910,7 @@ void DrinksShot::loop() {
     tintStatusBar(); // the screen under the summary can change while it shows
     if (now - _lastUpdateMs < kUpdateMs)
         return;
+    updateGroupHint(_view);
     _lastUpdateMs = now;
 
     std::string startName, startProfile;
@@ -1063,14 +1084,14 @@ void DrinksShot::setCaption(const std::string &name, const std::string &profile)
     lv_obj_set_height(_name, LV_SIZE_CONTENT);
     lv_label_set_text(_name, name.c_str());
     lv_obj_update_layout(_name);
-    const lv_coord_t twoLines = 2 * lv_font_get_line_height(&drinks_font_text_20);
+    const lv_coord_t twoLines = 2 * lv_font_get_line_height(&drinks_font_text_21);
     if (lv_obj_get_height(_name) > twoLines) {
         lv_label_set_long_mode(_name, LV_LABEL_LONG_DOT);
         lv_obj_set_height(_name, twoLines);
         lv_obj_update_layout(_name);
     }
     // Its first line where a single one sits; a second goes below.
-    lv_obj_set_pos(_name, kColumnX[0] - kNameW / 2, kNameY - lv_font_get_line_height(&drinks_font_text_20) / 2);
+    lv_obj_set_pos(_name, kColumnX[0] - kNameW / 2, kNameY - lv_font_get_line_height(&drinks_font_text_21) / 2);
     setCaptionText(profile.c_str());
 }
 
@@ -1246,6 +1267,8 @@ void DrinksShot::start() {
         show(View::Hidden);
         return;
     }
+    if (DrinksPlugin::instance().askBeforeBrew())
+        return;              // the group still warms: DrinksAsk asks, and its Brew now brews
     _controller->activate(); // the next loop() sees the brew and runs the shot from here
 }
 

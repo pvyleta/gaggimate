@@ -1,6 +1,7 @@
 #ifndef DRINKS_SHOT_H
 #define DRINKS_SHOT_H
 
+#include "DrinksWidgets.h"
 #include <cstdint>
 #include <functional>
 #include <lvgl.h>
@@ -125,6 +126,9 @@ class DrinksShot {
     bool _steamShown = false;                     // Steam stands in Graph's place
     lv_color_t _untintedColor = lv_color_black(); // its own colour, put back afterwards
     lv_obj_t *_tinted = nullptr;                  // the screen whose status bar shows the summary's coffee
+    drinks_ui::ActivityBadge _badge;              // while it brews or grinds: a ring around Stop, a pill under it
+    lv_obj_t *_groupHint = nullptr;               // the group head still warms: a shot asks first
+    void updateGroupHint(View view);
     lv_obj_t *_homeIn = nullptr;
     DrinksGraph *_graph = nullptr;
 

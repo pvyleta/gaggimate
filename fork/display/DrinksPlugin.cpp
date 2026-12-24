@@ -5,6 +5,7 @@
 
 #include <Arduino.h>
 #include <DrinkStore.h>
+#include <GroupView.h>
 #include <display/core/Controller.h>
 #include <display/core/PluginManager.h>
 #include <display/core/constants.h>
@@ -16,6 +17,8 @@ namespace {
 // Standby waits for the shot's summary on the wide display (30 s), so the result is seen first.
 constexpr uint32_t kStandbyDelayMs = 30000;
 constexpr uint32_t kTickMs = 1000;
+// An unanswered question about the group goes away: a later press asks afresh.
+constexpr uint32_t kAskShownMs = 60000;
 } // namespace
 
 DrinksPlugin &DrinksPlugin::instance() {
@@ -89,6 +92,9 @@ void DrinksPlugin::loop() {
     if (_controller == nullptr || _controller->getDrinkStore() == nullptr)
         return;
     const uint32_t now = millis();
+    if (_askingAboutGroup && (now - _askedAtMs >= kAskShownMs || _controller->getMode() != MODE_BREW || _controller->isActive() ||
+                              group_view::groupView(_controller).group != group_view::GroupView::Group::Warming))
+        _askingAboutGroup = false;
     bool steam = false, standby = false, backToBrew = false;
     {
         std::lock_guard<std::mutex> guard(_lock);
@@ -177,6 +183,26 @@ bool DrinksPlugin::fillBeforeBrew(bool active) {
     if (start)
         startHeldFill();
     return true;
+}
+
+bool DrinksPlugin::askBeforeBrew() {
+    if (_groupAnswered.exchange(false))
+        return false;
+    if (_askingAboutGroup.exchange(false))
+        return false; // asked already: the second press is the answer
+    if (_controller->getMode() != MODE_BREW || _controller->isActive() || _controller->drinkGrindsNow() ||
+        group_view::groupView(_controller).group != group_view::GroupView::Group::Warming)
+        return false; // a grind first is not a shot
+    _askedAtMs = millis();
+    _askingAboutGroup = true;
+    return true;
+}
+
+void DrinksPlugin::brewNow() {
+    _askingAboutGroup = false;
+    _groupAnswered = true;
+    _controller->activate();
+    _groupAnswered = false; // activate() may not have reached the ask (a fill first, say): it does not carry over
 }
 
 bool DrinksPlugin::steamOffered() const {
