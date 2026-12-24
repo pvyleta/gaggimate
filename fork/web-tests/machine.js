@@ -193,11 +193,6 @@ export class Machine {
     this.report({ process: { a: 0, s: 'brew', l: 'Finished' } });
   }
 
-  // Pushes an event other than the status to a page that is connected.
-  event(message) {
-    this.#socket?.send(JSON.stringify(message));
-  }
-
   // Puts a shot file in the history, and says so to a page that is connected. `info` is what the index holds (shot-files.js).
   saveShot(file, info = {}) {
     const id = Math.max(0, ...this.shots.keys()) + 1;
@@ -214,6 +209,11 @@ export class Machine {
 
   reconnect() {
     this.#setReachable();
+  }
+
+  // Pushes an event other than the status.
+  event(message) {
+    this.#socket?.send(JSON.stringify(message));
   }
 
   // Drops the connection as a Wi-Fi gap does. The page reconnects by itself about a second later.
