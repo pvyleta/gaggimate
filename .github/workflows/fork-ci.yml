@@ -109,6 +109,8 @@ jobs:
       - run: python -m unittest discover -s fork/scripts/ci -p "test_coderabbit_wait.py"
       # The wide display's UI must declare the same screens, variables and actions as upstream's (ADR 47).
       - run: python -m unittest discover -s fork/scripts/ci -p "test_check_wide_ui.py"
+      # The copies of upstream review comments must not ping anyone or link back upstream.
+      - run: python -m unittest discover -s fork/scripts/ci -p "test_upstream_reviews.py"
       - run: python fork/scripts/ci/check_wide_ui.py
       # The check that decides whether an install needs the owner's yes (AGENTS.md hard rule 5).
       - run: python -m unittest discover -s fork/scripts/dev -p "test_install_needs_owner.py"
@@ -201,6 +203,17 @@ jobs:
         with:
           name: display-headless-n16r8-factory
           path: display-headless-n16r8-factory.bin
+          retention-days: 7
+      # The wide display that takes the module's place on J1 (ADR 47). After the module's steps: this build may wipe
+      # .pio/build.
+      - name: Build the wide display
+        run: bash fork/scripts/ci/build_report.sh display-wide-191
+      - name: Merge the wide display's first-install image
+        run: python fork/scripts/build/merge_module_image.py .pio/build/display-wide-191 -o display-wide-191-factory.bin
+      - uses: actions/upload-artifact@v7
+        with:
+          name: display-wide-191-factory
+          path: display-wide-191-factory.bin
           retention-days: 7
 
   native:

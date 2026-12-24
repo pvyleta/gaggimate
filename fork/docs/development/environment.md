@@ -226,7 +226,7 @@ firmware images and the web UI bundle are still built on Windows, through WSL in
 | Piece | Version | Where | Installed by |
 |---|---|---|---|
 | WSL2 with Ubuntu and WSLg | Ubuntu 26.04 (read 2026-12-08) | the distribution `Ubuntu` | `wsl --install` in an admin PowerShell, then a user name at the first start (2026-12-08). No `.wslconfig` or `wsl.conf` changes are needed. |
-| apt packages `build-essential libsdl2-dev python3-venv python3-pil rsync` | Ubuntu's (`rsync` 3.4.1 ships with 26.04) | the system | `bash fork/scripts/sim.sh setup` |
+| apt packages `build-essential libsdl2-dev nodejs python3-venv python3-pil rsync` | Ubuntu's (`rsync` 3.4.1 ships with 26.04) | the system | `bash fork/scripts/sim.sh setup`. `nodejs` since 2026-12-23 (#400): a sim test runs the web UI's save logic, and the Windows Node is not on WSL's path |
 | PlatformIO, for the display simulator | unpinned; 6.2.0 is known to work | venv `~/.venvs/pio` | `sim.sh setup` |
 | `websocket-client`, for `sim.sh test` | 1.8.0 | `~/.venvs/pio` | `sim.sh setup`; `sim.sh test` installs it when it is missing |
 | Renode, for the BlackPill simulator | 1.17.1 Linux portable, SHA-256 pinned in `fork/scripts/sim.sh` | `~/.local/opt/renode_1.17.1-portable` | `bash fork/scripts/sim.sh stm32 setup` (2026-12-08) |
@@ -280,6 +280,7 @@ Commits use a repository-local `user.name` and `user.email`, the email being the
 | Merge methods | squash, and merge commits; no rebase | 2026-12-08 | Merge commits are for upstream merges only ([ADR 20](../adr/0020-merge-commits-allowed-for-upstream-merges.md)); every other pull request is squashed. |
 | Auto-merge | allowed | 2026-12-08 | Agents turn it on for every pull request ([git-workflow.md](git-workflow.md)). |
 | Merged branches | deleted | 2026-12-08 | |
+| Discussions | on, GitHub's default categories | 2026-12-23 | Questions go to Q&A; the New issue page links there (`.github/ISSUE_TEMPLATE/config.yml`). |
 | Squash commit | titled after the pull request (or its only commit); the body lists the commits | | |
 | Secret scanning, push protection | on | | |
 | Dependabot security updates | off | | |
@@ -297,6 +298,7 @@ token, and the upstream workflows that ask for `pull-requests: write` are disabl
 | Fork CI | `fork-ci.yml` | active | The fork's checks (4.2). |
 | Fork sim nightly | `fork-sim-nightly.yml` | active | The whole BlackPill simulator suite on `master` (4.2). |
 | Claude review | `claude-review.yml` | active | The required review and approval (4.3). |
+| Fork upstream reviews | `fork-upstream-reviews.yml` | active | Hourly since 2026-12-23 (#420): copies new review comments, reviews and comments on the owner's open upstream pull requests into the issue "Review comments on upstream pull requests", each in a code block so it pings no one and links nothing back. The Claude scheduled task "Upstream PR review comments" (set up 2026-12-23 in the owner's claude.ai project, daily 19:13 UTC, a new thread each run) handles them and marks each with a :+1:. Closing the issue does not stop the copies; disabling the workflow does. |
 | CodeRabbit trigger | `fork-coderabbit.yml` | active | Posts `@coderabbitai review` on every push to a pull request into `master` or a `feature/*` branch (4.3, ADR 51); its required job `coderabbit` waits while CodeRabbit's review runs (ADR 52). |
 | Claude | `claude.yml` | disabled manually | The Claude GitHub Action, on the owner's `@claude` only (4.3). Disabled 2026-12-12: in over 1,200 runs it never completed one, and every comment and review started a skipped run. |
 | CodeQL | none (default setup) | active | 4.3 |
@@ -362,7 +364,7 @@ runs everything.
 | `doc-refs` | always | Python 3.12 (since 2026-12-11, #240, for unittest's exit 5 when it ran no tests: a test file below that was renamed, moved or emptied fails the job; 3.11 passed it with "Ran 0 tests"), `markdown-it-py` from `fork/scripts/ci/doc-refs-requirements.txt` (hash-pinned), then `fork/scripts/ci/check_doc_refs.py`: fails on an ID in a source file that the docs do not define ([ADR 18](../adr/0018-helpful-ids-stay-in-code-comments.md)) and on a relative link in the fork's Markdown (`fork/`, `AGENTS.md`, `CLAUDE.md`) that points at no tracked file. Also the host tests of `check_doc_refs.py`, `claude_review.py`, `shard_robot.py`, `fork/scripts/dev/install_needs_owner.py` (the install gate of AGENTS.md hard rule 5), `fork/scripts/build/test_slot_layout.py` (the Python copies of the slot header layout against `gm_slots_logic.h`; since 2026-12-11) and `fork/scripts/build/test_merge_module_image.py` (the module's first-install image; since 2026-12-11). Since 2026-12-15 (#371) also `check_wide_ui.py` and its tests: the wide display's generated UI declares the same screens, variables and actions as upstream's ([ADR 47](../adr/0047-a-wide-touch-display-replaces-the-module.md)). Since 2026-12-11 (#321) also Node from `.nvmrc` and `node --test "fork/site/stlink/test/*.test.js"`: the install guide's browser ST-Link flasher against a simulated ST-Link and STM32F411. |
 | `stm32` | code | `fork/scripts/ci/build_report.sh` builds `controller-stm32-blackpill`, its slot builds `-a` and `-b`, `stm32-bootloader`, and the test-fault builds `controller-stm32-blackpill-faulttest` and `-faulttest-a`, and reports their flash, RAM and image sizes in the job summary. It fails if `nm` finds `gm_test_fault_poll` in a daily image or not in a test-fault one (the two test-fault builds and the check added 2026-12-11, #235). |
 | `stock` | code, pull requests only | `fork/scripts/ci/compare_images.sh <base> controller`: fails if the stock controller differs from the base's, unless the pull request has the label `stock-binary-changed`. |
-| `module` | code | Node from `.nvmrc`, then `scripts/build_webui.sh`, `fork/scripts/build/build_controller_images.sh` and `display-headless-n16r8`, then merges the module's first-install image (`fork/scripts/build/merge_module_image.py`) and uploads it as the artifact `display-headless-n16r8-factory`, kept 7 days (since 2026-12-11). |
+| `module` | code | Node from `.nvmrc`, then `scripts/build_webui.sh`, `fork/scripts/build/build_controller_images.sh` and `display-headless-n16r8`, then merges the module's first-install image (`fork/scripts/build/merge_module_image.py`) and uploads it as the artifact `display-headless-n16r8-factory`, kept 7 days (since 2026-12-11). Since 2026-12-23 (#373) the same for the wide display, `display-wide-191`, and `build_report.sh` fails if a display image other than the demo's holds the simulator's controller. |
 | `native` | code | Every host test suite (`python3 -m platformio test -e native`), with the OTA load test against `test/ota_common/chaos_server.py` (port 8765, 60 iterations). |
 | `sim` | code | apt `libsdl2-dev` (from universe, which the job enables because the `ubuntu-26.04` runner image does not, #215), `pip install websocket-client==1.8.0`, Node from `.nvmrc`, `build_webui.sh`, `display-sim`, then `fork/scripts/sim_tests/run_suite.py`: the simulator headless, the black-box tests against it. Since 2026-12-15 (#371) the same tests a second time against `display-sim-wide`, the wide display's simulator (`GM_SIM_ENV`). |
 | `stm32-sim` | stm32sim | The BlackPill simulator's Robot tests without the ones tagged `slow`, in two shards on two runners ([ADR 25](../adr/0025-ci-runs-the-blackpill-sim-robot.md)); below. Limit 30 minutes per shard. |
@@ -483,7 +485,7 @@ How SonarQube Cloud's findings are handled:
   analysis of `master`.
 - Since 2026-12-12 (#319) the file excludes: `cpp:S8417` (an atomic order other than `seq_cst`) in `fork/stm32/`;
   `pythonsecurity:S8707` and `S8703` (a path or an address from a command-line argument) in the bench, build and CI
-  scripts; `python:S5332` (HTTP and WS) in the bench tools; `shell:S4790` (MD5 for a cache folder's name) in
+  scripts; `python:S5332` (HTTP and WS) in the bench tools and, since 2026-12-23, the sim tests; `shell:S4790` (MD5 for a cache folder's name) in
   `fork/scripts/sim.sh`; and `cpp:S5813` and `cpp:S5816` (`strlen`, `strncpy`) in the STM32 `Preferences.h`.
 
 ### 4.4 The merge gate
@@ -518,7 +520,8 @@ The commands that set up this repository's settings and labels. For a new fork, 
 gh api -X PUT repos/<owner>/<repo>/actions/permissions -F enabled=true
 gh workflow disable build.yml -R <owner>/<repo>          # and build-nightly.yml, pr-flash.yml
 gh api -X PATCH repos/<owner>/<repo> -F allow_squash_merge=true -F allow_merge_commit=true \
-    -F allow_rebase_merge=false -F allow_auto_merge=true -F delete_branch_on_merge=true
+    -F allow_rebase_merge=false -F allow_auto_merge=true -F delete_branch_on_merge=true \
+    -F has_discussions=true
 gh api -X PATCH repos/<owner>/<repo>/code-scanning/default-setup -f state=configured \
     -f 'languages[]=c-cpp' -f 'languages[]=python' -f 'languages[]=javascript-typescript' -f 'languages[]=actions' \
     -f 'languages[]=csharp'

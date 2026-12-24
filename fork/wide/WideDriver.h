@@ -20,6 +20,8 @@ class WideDriver : public Driver, public Display {
     void setBrightness(int brightness) override; // 0 to 16, as the settings have it
     bool supportsSDCard() override { return false; }
     bool installSDCard() override { return false; }
+    bool supportsUART() override { return true; }
+    UartConf getUARTConf() override;
     void animateNextFrame(const FrameAnimation &next) override;
     bool canFollowFinger() const override { return true; }
     bool fingerJustLanded() const override;

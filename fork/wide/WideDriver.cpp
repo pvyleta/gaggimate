@@ -22,6 +22,10 @@ constexpr int8_t PIN_POWER = 38;
 constexpr int8_t PIN_SDA = 3;
 constexpr int8_t PIN_SCL = 2;
 
+// J1. GPIO43 and 44, where upstream's boards have the link, also carry the ESP32's boot messages.
+constexpr uint8_t PIN_UART_TX = 16;
+constexpr uint8_t PIN_UART_RX = 15;
+
 constexpr uint8_t TOUCH_ADDRESS = 0x15;
 constexpr uint8_t TOUCH_REG_FINGERS = 0x02;
 constexpr uint8_t TOUCH_REG_AUTO_SLEEP_OFF = 0xFE;
@@ -94,6 +98,10 @@ WideDriver *WideDriver::getInstance() {
 }
 
 void WideDriver::init() {
+    // The controller's receiver sees an idle line until the UART takes the pin over.
+    pinMode(PIN_UART_TX, OUTPUT);
+    digitalWrite(PIN_UART_TX, HIGH);
+
     pinMode(PIN_POWER, OUTPUT);
     digitalWrite(PIN_POWER, HIGH);
     delay(50);
@@ -127,6 +135,8 @@ void WideDriver::init() {
     touch->gesture_min_velocity = 0; // counted per read, so at this rate a slow drag would never start
     lv_timer_set_period(touch->read_timer, TOUCH_READ_MS);
 }
+
+UartConf WideDriver::getUARTConf() { return {PIN_UART_TX, PIN_UART_RX}; }
 
 void WideDriver::setBrightness(int brightness) {
     bus->beginWrite();

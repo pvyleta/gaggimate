@@ -4,7 +4,7 @@ The fork's display board: the owner's generic ESP32-S3 N16R8 module on the Gaggi
 GaggiMate's display firmware without a screen. This page says what the module is, how it is wired and powered, how it is
 flashed and updated, and what is still open about it. It is for anyone working on the module's firmware or asking the
 owner to do something with it; the firmware itself is in [gaggimate.md](../architecture/gaggimate.md) section 4 and
-[overview.md](../architecture/overview.md) section 3.2.
+[overview.md](../architecture/overview.md) section 3.2. The [wide touch display](wide-display.md) will take its place on J1.
 
 ## 1. What it is
 
