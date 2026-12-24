@@ -6037,6 +6037,10 @@ msgstr "O moedor acessa o GaggiMate neste endereço, portanto os dois precisam e
 msgid "The heater runs at full power for up to 10 seconds. The test passes as soon as the boiler temperature has risen by a few degrees, which can take up to 30 more seconds on a larger boiler."
 msgstr "O aquecedor funciona em potência máxima por até 10 segundos. O teste é aprovado assim que a temperatura da caldeira sobe alguns graus, o que pode levar até 30 segundos a mais em uma caldeira maior."
 
+#: src/app/AppSettings.jsx
+msgid "The latest update needs a newer version of the app. Install that first."
+msgstr "A atualização mais recente precisa de uma versão mais nova do app. Instale-a primeiro."
+
 #: src/components/PumpFlowCalibration/manual/runShot.js
 msgid "The machine did not start the run."
 msgstr "A máquina não iniciou a corrida."

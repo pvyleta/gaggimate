@@ -10,11 +10,16 @@ const MANIFEST_URLS = {
   nightly: `${RELEASES_URL}/download/nightly/app-web.json`,
 };
 const FAILED_KEY = 'gaggimate.failedBundle';
+// The fork's own app (the `fork` build type in web/android/app/build.gradle) and the form of its versions, X.Y.Z.N.
+const FORK_APP_ID = 'eu.gaggimate.mobile.mateuino';
+const FORK_APP_VERSION = /^\d+(\.\d+){3}$/;
 
 // Version of the web bundle that is running right now (stamped at build time).
 export const bundleVersion = import.meta.env.BUNDLE_VERSION;
 // Version downloaded and waiting to be applied on the next background, if any.
 export const pendingUpdate = /* @__PURE__ */ signal(null);
+// True when the channel's bundle was refused because it needs a newer version of the app itself.
+export const needsNewerApp = /* @__PURE__ */ signal(false);
 
 let checking = false;
 
@@ -41,8 +46,9 @@ export async function checkForUpdate() {
     if (!response.ok) return;
     const manifest = await response.json();
     if (!manifest?.version || !manifest.url || !manifest.checksum) return;
-    if (manifest.version === bundleVersion || manifest.version === pendingUpdate.value) return;
-    if (!(await nativeSupports(manifest.minAppVersion))) return;
+    const known = manifest.version === bundleVersion || manifest.version === pendingUpdate.value;
+    needsNewerApp.value = !known && !(await nativeSupports(manifest));
+    if (known || needsNewerApp.value) return;
 
     const { Preferences } = await import('@capacitor/preferences');
     const { value: failed } = await Preferences.get({ key: FAILED_KEY });
@@ -66,12 +72,20 @@ export async function checkForUpdate() {
   }
 }
 
-// A bundle may rely on native code added in a later store release.
-async function nativeSupports(minAppVersion) {
-  if (!minAppVersion) return true;
+// A bundle may rely on native code added in a later release of the app. The fork's app is numbered after the firmware,
+// not like the store app, so its bundles carry a minimum of their own; only the first releases' bundles lack it. A
+// version that cannot be read counts as too old: a refused bundle leaves the app working, a wrong one may not.
+async function nativeSupports({ minAppVersion, minForkAppVersion }) {
   const { App } = await import('@capacitor/app');
-  const { version } = await App.getInfo();
-  return compareVersions(version, minAppVersion) >= 0;
+  const { id, version } = await App.getInfo();
+  if (id === FORK_APP_ID && minForkAppVersion !== undefined) {
+    return (
+      FORK_APP_VERSION.test(version) &&
+      FORK_APP_VERSION.test(minForkAppVersion) &&
+      compareVersions(version, minForkAppVersion) >= 0
+    );
+  }
+  return !minAppVersion || compareVersions(version, minAppVersion) >= 0;
 }
 
 function compareVersions(a, b) {

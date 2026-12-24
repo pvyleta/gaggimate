@@ -31,10 +31,11 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
 fi
 
 node -e '
-const [out, version, url, minAppVersion] = process.argv.slice(1);
+const [out, version, url, minAppVersion, minForkAppVersion] = process.argv.slice(1);
 const fs = require("fs");
 const checksum = require("crypto").createHash("sha256").update(fs.readFileSync(`${out}/app-web.zip`)).digest("hex");
-fs.writeFileSync(`${out}/app-web.json`, JSON.stringify({ version, url, checksum, minAppVersion }, null, 2) + "\n");
+fs.writeFileSync(`${out}/app-web.json`, JSON.stringify({ version, url, checksum, minAppVersion, minForkAppVersion }, null, 2) + "\n");
 ' "$OUT_DIR" "$BUNDLE_VERSION" "https://github.com/$REPO/releases/download/$TAG/app-web.zip" \
-  "$(node -p "require('./package.json').appMinNativeVersion")"
+  "$(node -p "require('./package.json').appMinNativeVersion")" \
+  "$(node -p "require('./package.json').forkAppMinVersion")"
 echo "App bundle $BUNDLE_VERSION -> $OUT_DIR/app-web.zip"
