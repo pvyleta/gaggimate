@@ -357,6 +357,7 @@ void test_the_group_is_called_warm_soon_and_close() {
 // The time left until warm: unknown while boosting, then a count that never goes up, ends at 0 when warm, and on the
 // fitted plant starts within 2 minutes of the real time; with the group a quarter heavier or lighter, within 3.
 void test_group_seconds_left_counts_down() {
+    float worstEst = 0.0f; // the estimate against the plant's group, once shots are free
     for (const float heavy : {0.75f, 1.0f, 1.25f}) {
         for (const char *learned : {"", "1.800"}) {
             Warmup w;
@@ -367,11 +368,18 @@ void test_group_seconds_left_counts_down() {
             int32_t last = -1, first = -1;
             uint32_t firstAt = 0, warmAt = 0;
             bool rose = false, knownInBoost = false;
+            TEST_ASSERT_EQUAL_FLOAT(GROUP_TEMP_UNKNOWN, w.groupTempC());
             for (uint32_t s = 1; s <= 3600 && warmAt == 0; s++) {
                 const float sp =
                     w.update(s * 1000, p.tb, p.duty(w.isBoosting() ? w.boostSetpoint() : TARGET), TARGET, true, true);
                 p.step(p.duty(sp), 1.0f);
                 const int32_t left = w.groupSecondsLeft();
+                const float est = w.groupTempC();
+                if (w.groupState() == Warmup::Group::Warming) {
+                    TEST_ASSERT_TRUE(est > 0.0f);
+                    if (!w.holdsBrew(s * 1000) && std::fabs(est - p.tg) > worstEst)
+                        worstEst = std::fabs(est - p.tg);
+                }
                 if (w.isBoosting() && left != GROUP_LEFT_UNKNOWN)
                     knownInBoost = true;
                 if (left >= 0 && last >= 0 && left > last)
@@ -394,6 +402,7 @@ void test_group_seconds_left_counts_down() {
             TEST_ASSERT_TRUE(off < (heavy == 1.0f ? 120.0f : 180.0f));
         }
     }
+    TEST_ASSERT_TRUE(worstEst < 9.0f); // 8.1 C at worst, on the heaviest group: a rough guide, not a reading
     // A hotter brew temperature picked in the coast estimates the count afresh; it is never 0 before warm.
     Warmup r;
     r.configure("", RATE, 101.0f - Plant().groupSteady());
