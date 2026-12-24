@@ -1647,6 +1647,11 @@ class DrinksAfterShotTests(DrinksScreenTest):
         self.wait(["mode==steam"], 5, "steam after the cappuccino")
         self.wait(["mode==brew"], 75, "back to brew a minute later")
         self.assert_stays_idle(3.0)
+        # From steam temperature: a module that checks the boiler (#470) holds a shot until it is back under the limit.
+        deadline = time.monotonic() + 60
+        while self.m.status().get("temp", 0) > 96:
+            self.assertLess(time.monotonic(), deadline, "the boiler never fell back from steam")
+            self.m.receive(1.0)
         status, _headers, body = self.m.http("POST", "/sim/switch?index=0&on=1")  # the brew switch, no touch
         self.assertEqual(status, 200, body)
         fill = self.wait(["process.active==true"], 5, "the switch starts the held fill")
