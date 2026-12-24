@@ -520,6 +520,27 @@ test('a stop and Standby sent into a connection that was already dead are sent a
   assert.deepEqual(later().slice(before), ['req:process:deactivate', ...CLEAN_UP]);
 });
 
+test('once a report showed the run over, a clean-up cut off again speaks only of the restore', async () => {
+  const { run, logs, later } = await ownRun();
+  api.disconnect();
+  run.stop();
+  await until(() => logs.length > 0);
+  // The run ended meanwhile, and the connection is lost again before the profile is back.
+  api.unanswered.add('req:profiles:select');
+  api.reconnect(null, { mode: 1, selectedProfileId: profile.id });
+  await until(() => later().includes('req:profiles:select'));
+  api.disconnect();
+  await until(() => logs.length > 1);
+  assert.deepEqual(logs, [
+    [STOP_WAITS, 'warn'],
+    [RESTORE_WAITS, 'warn'],
+  ]);
+  api.unanswered.clear();
+  api.reconnect(null);
+  assert.deepEqual(await run.done, { stopped: true, shot: null, leftToOther: false });
+  assert.equal(api.sent.at(-2).id, 'daily');
+});
+
 test('a clean-up the connection keeps cutting off ends after five tries', async () => {
   const { run, settled, logs } = await ownRun();
   api.disconnect(false);

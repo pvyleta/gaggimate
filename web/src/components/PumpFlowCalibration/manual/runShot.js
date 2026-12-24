@@ -91,7 +91,8 @@ export function profileToRestore(selected, earlier = null) {
  * not sent, and the machine is still running that process. shot is the parsed shot log when `record` is set and the
  * run was not stopped, and, unless `keepShotAfterOther` is set, no other process followed this run's (that one may
  * have pumped water into the jug); else null. It rejects with an Error whose message is for the user: the run's own
- * error, else the first error of a clean-up step, whose other steps still run.
+ * error, else the clean-up's: a mode or profile changed at the machine while the connection was down, or the error that
+ * cut the clean-up off for the last time.
  */
 export function startCalibrationShot(
   apiService,
@@ -237,8 +238,9 @@ export function startCalibrationShot(
     throw new Error(t`New shot did not appear in history — was it cancelled?`);
   };
 
-  // A clean-up request. Its rejection means that the connection was lost, so that this request and the sends before it may
-  // not have reached the module; its answer means that they did, because the module handles messages in order.
+  // A clean-up request. Its rejection means that the connection was lost or that no answer came in time, so that this
+  // request and the sends before it may not have reached the module; its answer means that they did, because the module
+  // handles messages in order.
   const requestWhileConnected = message =>
     new Promise((resolve, reject) => {
       const dispose = effect(() => {
@@ -382,6 +384,8 @@ export function startCalibrationShot(
     if (resumed) {
       if (seen === 'own' && (!mayRun || startedAfterOwn(status.process))) seen = 'other';
       mayRun = seen === 'own';
+      // Known from here on, also to a later try and to the messages about what is still waiting.
+      if (!mayRun) ended = true;
     }
     // Either would end another process: one reported at any time during the run, or the one reported now.
     leftToOther = other || seen === 'other';
@@ -413,12 +417,15 @@ export function startCalibrationShot(
     for (let tries = 1; ; tries++) {
       const resumed = tries > 1 || !machine.value.connected;
       if (resumed) {
-        log(
-          activated && !ended
-            ? t`The stop is waiting for the connection. To stop the run now, stop it at the machine.`
-            : t`Restoring the previous profile is waiting for the connection.`,
-          'warn',
-        );
+        // A try can also end on a request without an answer, with the connection up: nothing waits for it then.
+        if (!machine.value.connected) {
+          log(
+            activated && !ended
+              ? t`The stop is waiting for the connection. To stop the run now, stop it at the machine.`
+              : t`Restoring the previous profile is waiting for the connection.`,
+            'warn',
+          );
+        }
         await nextReport();
       }
       try {
