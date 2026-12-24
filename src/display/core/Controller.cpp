@@ -1204,7 +1204,8 @@ float Controller::applyGroupWarmup(float shownTarget, float boilerTarget, bool a
     }
     // The offset actually applied at this target, which is less than the setting below 95 C with a scaled offset.
     groupWarmup.setGroupOffset(boilerTarget - shownTarget);
-    const bool idle = mode == MODE_BREW && !active;
+    // A grind draws no water: the warm-up goes on through it, so the shot after it still waits and asks.
+    const bool idle = (mode == MODE_BREW || mode == MODE_GRIND) && !active;
     const float setpoint = groupWarmup.update(millis(), groupWarmupBoiler, currentHeaterPower / 100.0f, boilerTarget, idle,
                                               settings.isGroupWarmup());
     const group_warmup::Phase phase = groupWarmup.getPhase();
@@ -1248,7 +1249,7 @@ void Controller::updateControl() {
 #endif
     }
 #ifdef GM_GROUP_WARMUP
-    targetTemp = applyGroupWarmup(shownTarget, targetTemp, active);
+    targetTemp = applyGroupWarmup(shownTarget, targetTemp, active && !(proc != nullptr && proc->getType() == MODE_GRIND));
 #endif
 
     bool altRelayActive = false;

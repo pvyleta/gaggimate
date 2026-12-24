@@ -385,14 +385,37 @@ void test_a_shot_during_the_boost_hands_back_at_once() {
     TEST_ASSERT_FALSE(w.takeLearned());
 }
 
-void test_new_target_or_bad_reading_or_switch_off_hands_back() {
+// Another profile picked during the warm-up changes the brew temperature: the boost goes on for the new target, shots
+// stay held until the boiler is down at it, and that morning teaches nothing.
+void test_a_new_target_keeps_the_boost_and_the_hold() {
     Warmup w;
-    w.configure("", RATE);
+    w.configure("", RATE, 6.0f);
     w.update(0, 22.0f, 0.0f, 0.0f, false, true);
     TEST_ASSERT_EQUAL_FLOAT(MAX_BOOST_C, w.update(1000, 22.0f, 1.0f, TARGET, true, true));
-    TEST_ASSERT_EQUAL_FLOAT(TARGET + 2.0f, w.update(2000, 30.0f, 1.0f, TARGET + 2.0f, true, true));
+    TEST_ASSERT_TRUE(w.update(2000, 55.0f, 1.0f, TARGET - 10.0f, true, true) > TARGET + 10.0f);
+    TEST_ASSERT_TRUE(w.isBoosting());
+    TEST_ASSERT_TRUE(w.holdsBrew(2000));
+    TEST_ASSERT_EQUAL(static_cast<int>(Warmup::Group::Warming), static_cast<int>(w.groupState()));
 
-    w.configure("", RATE);
+    Warmup m;
+    m.configure("", RATE, 101.0f - Plant().groupSteady());
+    Plant p;
+    m.update(0, p.tb, 0.0f, 0.0f, false, true);
+    bool heldAtNewTarget = true;
+    for (uint32_t s = 1; s <= 3600; s++) {
+        const float target = s < 30 ? TARGET : TARGET - 5.0f;
+        const float sp = m.update(s * 1000, p.tb, p.duty(m.isBoosting() ? m.boostSetpoint() : target), target, true, true);
+        if (s >= 30 && !m.holdsBrew(s * 1000) && p.tb > target + LANDED_MARGIN_C + 0.1f)
+            heldAtNewTarget = false;
+        p.step(p.duty(sp), 1.0f);
+    }
+    TEST_ASSERT_TRUE(heldAtNewTarget);
+    TEST_ASSERT_TRUE(m.isWarm());
+    TEST_ASSERT_FALSE(m.takeLearned());
+}
+
+void test_bad_reading_or_switch_off_hands_back() {
+    Warmup w;
     w.update(3000, 22.0f, 0.0f, 0.0f, false, true);
     TEST_ASSERT_EQUAL_FLOAT(MAX_BOOST_C, w.update(4000, 22.0f, 1.0f, TARGET, true, true));
     TEST_ASSERT_EQUAL_FLOAT(TARGET, w.update(5000, 0.0f, 1.0f, TARGET, true, true));
@@ -412,7 +435,7 @@ void test_only_a_start_from_standby_boosts() {
     w.update(0, 95.0f, 0.0f, 0.0f, false, true);
     w.update(1000, 95.0f, 0.0f, TARGET, true, true); // warm start: watches only
     // A steam session and back: 145 -> 101, no standby in between, boiler cooled meanwhile.
-    w.update(2000, 140.0f, 0.0f, 150.0f, true, true);
+    w.update(2000, 140.0f, 0.0f, 150.0f, false, true);
     TEST_ASSERT_EQUAL_FLOAT(TARGET, w.update(3000, 60.0f, 0.0f, TARGET, true, true));
     TEST_ASSERT_FALSE(w.isBoosting());
 }
@@ -481,25 +504,20 @@ void test_shots_wait_until_the_boiler_is_back_at_the_target() {
     TEST_ASSERT_EQUAL(static_cast<int>(Phase::Coast), static_cast<int>(v.getPhase()));
     TEST_ASSERT_FALSE(v.holdsBrew(coastMs + MAX_COAST_HOLD_MS));
 
-    // A boost cut short by a new target, or by the setting turned off, still holds until the boiler is down at the
-    // target in force.
-    for (int cut = 0; cut < 2; cut++) {
-        Warmup u;
-        u.configure("", RATE);
-        u.update(0, 22.0f, 0.0f, 0.0f, false, true);
-        u.update(1000, 22.0f, 1.0f, TARGET, true, true);
-        u.update(2000, 120.0f, 1.0f, TARGET, true, true);
-        TEST_ASSERT_TRUE(u.isBoosting());
-        const float target = cut == 0 ? TARGET - 2.0f : TARGET;
-        const bool on = cut == 0; // the second time the setting is turned off instead
-        TEST_ASSERT_EQUAL_FLOAT(target, u.update(3000, 120.0f, 0.0f, target, true, on));
-        TEST_ASSERT_FALSE(u.isBoosting());
-        TEST_ASSERT_TRUE(u.holdsBrew(3000));
-        u.update(60000, target + 3.0f, 0.0f, target, true, on);
-        TEST_ASSERT_TRUE(u.holdsBrew(60000));
-        u.update(61000, target, 0.0f, target, true, on);
-        TEST_ASSERT_FALSE(u.holdsBrew(61000));
-    }
+    // A boost cut short by the setting turned off still holds until the boiler is down at the target.
+    Warmup u;
+    u.configure("", RATE);
+    u.update(0, 22.0f, 0.0f, 0.0f, false, true);
+    u.update(1000, 22.0f, 1.0f, TARGET, true, true);
+    u.update(2000, 120.0f, 1.0f, TARGET, true, true);
+    TEST_ASSERT_TRUE(u.isBoosting());
+    TEST_ASSERT_EQUAL_FLOAT(TARGET, u.update(3000, 120.0f, 0.0f, TARGET, true, false));
+    TEST_ASSERT_FALSE(u.isBoosting());
+    TEST_ASSERT_TRUE(u.holdsBrew(3000));
+    u.update(60000, TARGET + 3.0f, 0.0f, TARGET, true, false);
+    TEST_ASSERT_TRUE(u.holdsBrew(60000));
+    u.update(61000, TARGET, 0.0f, TARGET, true, false);
+    TEST_ASSERT_FALSE(u.holdsBrew(61000));
 }
 
 void test_a_trip_to_steam_or_water_holds_until_brew_temperature() {
@@ -594,7 +612,8 @@ int main() {
     RUN_TEST(test_the_group_is_called_warm_soon_and_close);
     RUN_TEST(test_warm_start_does_not_boost);
     RUN_TEST(test_a_shot_during_the_boost_hands_back_at_once);
-    RUN_TEST(test_new_target_or_bad_reading_or_switch_off_hands_back);
+    RUN_TEST(test_a_new_target_keeps_the_boost_and_the_hold);
+    RUN_TEST(test_bad_reading_or_switch_off_hands_back);
     RUN_TEST(test_only_a_start_from_standby_boosts);
     RUN_TEST(test_a_start_waits_for_the_boiler_fill_at_power_on);
     RUN_TEST(test_shots_wait_until_the_boiler_is_back_at_the_target);

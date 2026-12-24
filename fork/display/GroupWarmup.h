@@ -246,19 +246,21 @@ class Warmup {
             begin(nowMs, boiler, target, idle);
 
         if (phase == Phase::Boost || phase == Phase::Coast || phase == Phase::Settle) {
-            if (!idle || !(boiler > 0.0f) || std::fabs(target - startTarget) > 0.01f) {
+            if (!idle || !(boiler > 0.0f)) {
                 if (phase == Phase::Settle && boiler > 0.0f)
                     learnFromCutShort();
-                phase = Phase::Done; // a shot, a mode change, a new target or a bad reading: plain heating from here
+                phase = Phase::Done; // a shot, a mode change or a bad reading: plain heating from here
                 return target;
             }
+            if (std::fabs(target - startTarget) > 0.01f)
+                retarget(nowMs, target);
         }
         switch (phase) {
         case Phase::Boost:
             delivered += duty * dt;
             if (delivered < usedC * (startTarget - t0) && nowMs - phaseStartMs < MAX_BOOST_MS)
                 return boostC;
-            learnable = true;
+            learnable = !retargeted;
             phase = Phase::Coast;
             return target;
         case Phase::Coast:
@@ -342,6 +344,7 @@ class Warmup {
         learnable = false;
         warm = false;
         boosted = false;
+        retargeted = false;
         groupEst = boiler; // after a cool-down the group is about as warm as the boiler, a little warmer if anything
         groupWarmEst = false;
         phaseStartMs = nowMs;
@@ -352,6 +355,20 @@ class Warmup {
             boosted = true;
         } else
             startSettle(nowMs); // already hot: only watch for the group
+    }
+
+    // A new brew temperature while warming up, such as another profile picked: the group is as cold as it was, so the
+    // warm-up goes on towards the new target, and shots stay held until the boiler is down at it. Ending the boost here
+    // would free shots at once below the new target, on a cold group. The heat delivered so far still counts; the
+    // morning no longer teaches, since its heat went partly to another target.
+    void retarget(uint32_t nowMs, float target) {
+        startTarget = target;
+        learnable = false;
+        retargeted = true;
+        if (phase == Phase::Boost)
+            boostC = std::fmax(target, boostFor(t0, target));
+        else if (phase == Phase::Settle)
+            startSettle(nowMs);
     }
 
     void startSettle(uint32_t nowMs) {
@@ -464,8 +481,9 @@ class Warmup {
     float t0 = 0.0f, startTarget = 0.0f, usedC = 0.0f, boostC = 0.0f;
     float delivered = 0.0f, landedHeat = 0.0f, landedTime = 0.0f;
     bool learnable = false, warm = false, sawBand = false;
-    bool boosted = false;  // this start began with a boost
-    float groupEst = 0.0f; // estimated group temperature, raw C, after a boost
+    bool boosted = false;    // this start began with a boost
+    bool retargeted = false; // the brew temperature changed during this start
+    float groupEst = 0.0f;   // estimated group temperature, raw C, after a boost
     bool groupWarmEst = false;
     float lastDt = 0.0f;
     uint32_t phaseStartMs = 0, bucketStartMs = 0;

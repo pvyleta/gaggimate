@@ -30,8 +30,10 @@ extra heat must leave the boiler again before the shot.
    The boost temperature assumes a steady start (boiler and group at `T0`): the boiler's heat above the target, at
    `1 / rate` full-power seconds per kelvin, covers what the rest of the machine needs up to the group's steady
    temperature, which lies the Temperature Offset below the target. A cold start boosts to the cap, a start close to
-   the target barely, one whose group is already warm not at all. The boost ends at once on a shot or any process, a
-   mode or target change, a bad reading, or after 6 minutes. Without a learned value `C` starts at the machine profile's
+   the target barely, one whose group is already warm not at all. The boost ends at once on a shot or any process but
+   a grind, a mode change, a bad reading, or after 6 minutes. A new brew temperature, such as another profile picked,
+   does not end it: the warm-up goes on towards the new target and holds shots until the boiler is down at it, since
+   ending it would free shots at once on a cold group; that morning teaches nothing. Without a learned value `C` starts at the machine profile's
    factor over `rate` (table below), or at `1.6 / rate` for a machine without one. `rate` is the autotune's measured
    rise; without one it is the profile's rate from the table, else 1.2 C/s. The heater-rise check's per-profile step
    (ADR 44) is not used: it errs slow on purpose, and a slow rate would oversize the boost.
@@ -51,7 +53,7 @@ extra heat must leave the boiler again before the shot.
 5. **Shots wait:** from the start of the boost until the boiler has coasted back to the target, the module refuses a
    shot or a flush, and the web dashboard says why. Boosted water would leave the group as boiling water and steam.
    Steam and hot water from the wand stay allowed (the owner, 2026-12-24: the wand is expected to be hot). A boost cut
-   short, by a new target, a trip to Steam or Water, or the setting turned off, holds them just the same until the
+   short, by a trip to Steam or Water, or the setting turned off, holds them just the same until the
    boiler is down at the target, judged back in Brew. A boiler not back 10 minutes after the boost, such as on a stuck reading, frees them again.
    A brew switch turned on during the hold is ignored, not remembered (the owner, 2026-12-24): the switch reports only
    its flips, so a switch left on starts no shot when the hold ends; it has to go off and on again.
