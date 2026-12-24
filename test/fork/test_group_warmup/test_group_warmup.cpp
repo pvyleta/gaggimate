@@ -483,6 +483,27 @@ void test_a_new_target_keeps_the_boost_and_the_hold() {
     TEST_ASSERT_TRUE(heldAtNewTarget);
     TEST_ASSERT_TRUE(m.isWarm());
     TEST_ASSERT_FALSE(m.takeLearned());
+
+    // A lower target picked once the boiler has landed holds shots again until it is down at the new one.
+    Warmup l;
+    l.configure("", RATE, 101.0f - Plant().groupSteady());
+    Plant q;
+    l.update(0, q.tb, 0.0f, 0.0f, false, true);
+    float target = TARGET;
+    bool lowered = false, heldAfterLowering = true;
+    for (uint32_t s = 1; s <= 3600; s++) {
+        if (!lowered && l.getPhase() == Phase::Settle) {
+            lowered = true;
+            target = TARGET - 5.0f;
+        }
+        const float sp = l.update(s * 1000, q.tb, q.duty(l.isBoosting() ? l.boostSetpoint() : target), target, true, true);
+        if (lowered && !l.holdsBrew(s * 1000) && q.tb > target + LANDED_MARGIN_C + 0.1f)
+            heldAfterLowering = false;
+        q.step(q.duty(sp), 1.0f);
+    }
+    TEST_ASSERT_TRUE(lowered);
+    TEST_ASSERT_TRUE(heldAfterLowering);
+    TEST_ASSERT_FALSE(l.holdsBrew(3600 * 1000));
 }
 
 void test_bad_reading_or_switch_off_hands_back() {

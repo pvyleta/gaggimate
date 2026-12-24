@@ -681,8 +681,8 @@ msgid "Boost Warm-up"
 msgstr "Boost Warm-up"
 
 #: src/pages/Home/cards/ActionCard.jsx
-msgid "Boost warm-up. Wait for {targetC} °C."
-msgstr "Boost warm-up. Wait for {targetC} °C."
+msgid "Boost warm-up. Shots once it cools to {targetC} °C."
+msgstr "Boost warm-up. Shots once it cools to {targetC} °C."
 
 #: src/app/machineStatus.js
 #: src/pages/Home/utils.js
