@@ -113,6 +113,49 @@ export function testPumpTool(name, { open, card, start, restart, profileId, stop
       await expectProfileRestored(machine);
     });
 
+    test('a Stop waits for a connection that is gone for long', async ({ page, machine }) => {
+      await page.clock.install();
+      await open(page);
+      await button(page, start).click();
+      await started(machine);
+      await machine.disconnect();
+      await stopButton(page).click();
+      await says(page, 'The stop is waiting for the connection.');
+      // Longer than the page waits for the end after a Stop.
+      await page.clock.fastForward(10_000);
+      await expect(stopButton(page)).toBeVisible();
+      expect(machine.sent('req:process:deactivate')).toEqual([]);
+      expect(machine.status.process.a).toBe(1);
+
+      machine.reconnect();
+      await says(page, stopped);
+      expect(machine.sent('req:process:deactivate')).toHaveLength(1);
+      expect(modes(machine)).toEqual([MODE.BREW, MODE.STANDBY]);
+      expect(machine.status.m).toBe(MODE.STANDBY);
+      expect(machine.status.process).toBeNull();
+      await expectProfileRestored(machine);
+    });
+
+    test('a Stop that waited for the connection leaves a later process alone', async ({
+      page,
+      machine,
+    }) => {
+      await open(page);
+      await button(page, start).click();
+      await started(machine);
+      await machine.disconnect();
+      await stopButton(page).click();
+      await says(page, 'The stop is waiting for the connection.');
+      machine.report({ process: SHOT });
+
+      machine.reconnect();
+      await says(page, 'so this run left it running and did not put the machine in Standby');
+      await expectProfileRestored(machine);
+      expect(machine.sent('req:process:deactivate')).toEqual([]);
+      expect(modes(machine)).toEqual([MODE.BREW]);
+      expect(machine.status.process).toEqual(SHOT);
+    });
+
     for (const [reason, status, text] of [
       ['another process runs', { process: SHOT }, 'Another process is running on the machine.'],
       [
