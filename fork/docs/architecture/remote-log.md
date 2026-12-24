@@ -34,9 +34,7 @@ frame for a channel the receiver was built without).
 Status: BENCH. The log has been read over Wi-Fi on the owner's machine, off mains and on mains, since 2026-12-07 (L-167),
 and the bench tools use it routinely.
 
-J1 carries it, rather than a USB cable from the BlackPill to the module's native USB port, because that would need the
-ESP32-S3 to act as a USB host, would join the two boards' 5 V lines, and still could not flash the BlackPill (its ROM USB
-bootloader needs BOOT0 held at reset) (DERIVED; SQ-03, #88).
+Why J1 carries it and not a USB cable between the boards: [ADR 31](../adr/0031-no-usb-cable-between-the-boards-for-the-log.md).
 
 ## 2. How a log line travels
 

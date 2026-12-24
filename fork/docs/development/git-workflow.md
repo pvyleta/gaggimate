@@ -70,10 +70,7 @@ Take upstream's changes by [upstream-merge.md](../runbooks/upstream-merge.md): `
 `git merge upstream/master` on a branch. Its pull request lands as a merge commit (`--auto --merge`, never `--squash`),
 because a squash would drop upstream's history from `master`
 ([ADR 20](../adr/0020-merge-commits-allowed-for-upstream-merges.md)). Never use GitHub's "Sync fork" button, and never
-rebase `master`. After the merge, run `python -m platformio test -e native -f fork/test_frozen_link` before anything is
-flashed: a failure means the merged module may no longer talk to the bootloader already on the BlackPill. Do not just
-update the test's bytes; tell the owner, and follow the choice in the test's header
-([firmware-update.md](../architecture/firmware-update.md#10-the-frozen-path) section 10).
+rebase `master`. The runbook's test of the frozen link comes before anything is flashed.
 
 ## Shared checkouts
 
