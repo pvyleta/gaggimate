@@ -170,9 +170,10 @@ void DrinksAsk::loop() {
         wordWarnings();
     } else if (DrinksPlugin::instance().askingAboutCooling()) {
         want = Question::Cool;
-        // Short (Petr, 2026-12-24): what to do, and when it stops.
+        // Short (Petr, 2026-12-24): what to do, the boiler now, and where it stops.
         char buf[96];
-        std::snprintf(buf, sizeof(buf), "Open the steam wand into a jug: steam, then water. It stops at %d\xC2\xB0.",
+        std::snprintf(buf, sizeof(buf), "Open the steam wand into a jug.\nBoiler %d\xC2\xB0, it stops at %d\xC2\xB0.",
+                      wholeDegrees(_controller->getCurrentTemp()),
                       wholeDegrees(_controller->getProfileManager()->getSelectedProfile().temperature));
         if (_coolText != buf) {
             _coolText = buf;

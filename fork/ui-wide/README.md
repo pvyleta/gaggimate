@@ -69,7 +69,7 @@ Ready in N min, once the warm-up estimates it after the boost (Warming up before
 With the module's boiler check (#470, `fork/display/GuardView.h`, needs `GM_BREW_GUARD`): a boiler above the shot's limit
 shows the number again with TOO HOT and the time to the limit, and the status bar says Too hot to brew. On the brew
 screen the boiler's temperature and the limit replace the target, and Start becomes Cool: after a question (steam wand
-open into a jug; it stops at the target) cold water runs through the boiler on the cleaning programs' screen (temperature, target, a
+open into a jug; it shows the boiler and the target) cold water runs through the boiler on the cleaning programs' screen (temperature, target, a
 bar, Stop) until it reaches the target, then a note says how it ended (OK). A boiler off its target asks before the
 shot or the drink's grind, naming both temperatures, in place of the group's question. The sim's `/sim/boiler` sets the
 mock's temperature.
