@@ -1563,7 +1563,7 @@ class DrinksHotBoilerTests(DrinksScreenTest):
         self.home([{"id": "t-a", "name": "A", "weight": 36}])
         self.addCleanup(lambda: self.post("/sim/switch?index=0&on=0"))
         self.m.http("POST", "/api/settings", form={"warnFlush": 2})  # home() restores it
-        self.post("/sim/group?state=warming")
+        self.post("/sim/group?state=warming&warm=230&temp=86.4")  # the question shows the estimate and the countdown
         self.addCleanup(lambda: self.post("/sim/group?state=off"))
 
         def press():
@@ -1574,6 +1574,7 @@ class DrinksHotBoilerTests(DrinksScreenTest):
 
         press()
         self.assertTrue(self.asking(), "the first press did not ask about the group")
+        self.save("group-question")
         press()
         self.assertTrue(self.asking(), "the second press did not ask about the warning")
         self.assert_stays_idle(1.0)

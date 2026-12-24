@@ -61,6 +61,20 @@ struct Wording {
     const char *title, *text, *no, *yes; // yes nullptr: one button
 };
 
+const char *groupText(const group_view::GroupView &g, char *buf, unsigned n) {
+    const uint32_t minutes = group_view::readyMinutes(g);
+    const bool hasTemp = g.groupTempC >= 0.0f;
+    if (hasTemp && minutes > 0)
+        std::snprintf(buf, n, "Group ~%d\xC2\xB0, ready in %u min", wholeDegrees(g.groupTempC), static_cast<unsigned>(minutes));
+    else if (hasTemp)
+        std::snprintf(buf, n, "Group ~%d\xC2\xB0", wholeDegrees(g.groupTempC));
+    else if (minutes > 0)
+        std::snprintf(buf, n, "Ready in %u min", static_cast<unsigned>(minutes));
+    else
+        buf[0] = '\0';
+    return buf;
+}
+
 Wording resultWording(uint8_t result) {
     using R = guard_view::GuardView::Result;
     switch (static_cast<R>(result)) {
@@ -84,13 +98,10 @@ void DrinksAsk::show(Question q) {
     if (q == Question::None)
         return;
     Wording w{};
-    char groupBuf[24];
     switch (q) {
     case Question::Group:
-        // The fact and nothing about what it means (Petr, 2026-12-24): the countdown, where the warm-up has one.
-        w = {"The group isn't fully warm yet", "", "Wait", "Brew now"};
-        if (group_view::readyMinutes(group_view::groupView(_controller)) > 0)
-            w.text = group_view::statusText(group_view::groupView(_controller), groupBuf, sizeof(groupBuf));
+        // The facts only (Petr, 2026-12-24): the group's estimated temperature, marked as one, and the countdown.
+        w = {"The group isn't fully warm yet", _groupText.c_str(), "Wait", "Brew now"};
         break;
     case Question::Warnings:
         w = {_warningsTitle.c_str(), _warnings.c_str(), _offTarget ? "Wait" : "Back", _offTarget ? "Brew now" : "Brew"};
@@ -184,6 +195,12 @@ void DrinksAsk::loop() {
         want = Question::Cooled;
     } else if (DrinksPlugin::instance().askingAboutGroup()) {
         want = Question::Group;
+        char buf[48];
+        if (_groupText != groupText(group_view::groupView(_controller), buf, sizeof(buf))) {
+            _groupText = buf; // the estimate and the countdown move while it asks
+            if (_shown == want)
+                show(want);
+        }
     }
     if (want != _shown)
         show(want);

@@ -135,11 +135,13 @@ int main(int argc, char **argv) {
                       " covered=" + (ui->drinksCoverScreen() ? "1" : "0") + "\n");
     });
     //   POST /sim/group?state=warming&held=0&boost=90  the group warm-up's state as the drinks screens see it
-    //   (unknown, warming or warm; held: shots held; boost: the boost's seconds left); state=off ends the override
+    //   (unknown, warming or warm; held: shots held; boost: the boost's seconds left; temp: the group's estimate, shown C);
+    //   state=off ends the override
     gm_web_sim_route("/sim/group", [](AsyncWebServerRequest *req) {
         const String state = req->arg("state");
         if (req->method() != HTTP_POST || state.isEmpty()) {
-            req->send(400, "text/plain", "POST /sim/group?state=off|unknown|warming|warm[&held=0|1][&boost=s][&warm=s]\n");
+            req->send(400, "text/plain",
+                      "POST /sim/group?state=off|unknown|warming|warm[&held=0|1][&boost=s][&warm=s][&temp=C]\n");
             return;
         }
         group_view::SimOverride &o = group_view::simOverride();
@@ -151,6 +153,7 @@ int main(int argc, char **argv) {
         o.view.boostSecondsLeft = static_cast<uint32_t>(req->arg("boost").toInt());
         o.view.boosting = o.view.boostSecondsLeft > 0;
         o.view.warmSecondsLeft = static_cast<uint32_t>(req->arg("warm").toInt());
+        o.view.groupTempC = req->hasArg("temp") ? req->arg("temp").toFloat() : -1.0f;
         req->send(200, "text/plain", "ok\n");
     });
 #endif

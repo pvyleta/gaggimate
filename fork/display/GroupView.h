@@ -14,7 +14,12 @@ struct GroupView {
     uint32_t boostSecondsLeft = 0;
     uint32_t warmSecondsLeft = 0; // the warm-up's estimate of the group's time to warm, 0 when it has none
     enum class Group : uint8_t { Unknown, Warming, Warm } group = Group::Unknown;
+    float groupTempC = -1.0f; // the warm-up's estimate of the group, shown C; below 0 when it has none
 };
+
+// The estimate came after the rest of the warm-up's status (PR 475): read it where the status has it.
+template <class S> auto groupTempOf(const S &s, int) -> decltype(static_cast<float>(s.groupTempC)) { return s.groupTempC; }
+template <class S> float groupTempOf(const S &, long) { return -1.0f; }
 
 #ifdef GAGGIMATE_SIM
 // The simulator's tests set the group's state through /sim/group: its mock controller reports no heater duty, so the
@@ -62,6 +67,7 @@ template <class C> GroupView groupView(C *controller) {
     v.boostSecondsLeft = v.boosting ? s.boostSecondsLeft : 0;
     v.warmSecondsLeft = s.groupSecondsLeft > 0 ? static_cast<uint32_t>(s.groupSecondsLeft) : 0; // -1: no estimate
     v.group = s.group == 1 ? GroupView::Group::Warming : s.group == 2 ? GroupView::Group::Warm : GroupView::Group::Unknown;
+    v.groupTempC = groupTempOf(s, 0);
 #else
     (void)controller;
 #endif

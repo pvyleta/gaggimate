@@ -49,6 +49,18 @@ void test_a_warm_or_unknown_group_says_nothing() {
     TEST_ASSERT_NULL(text(v));
 }
 
+struct StatusWithEstimate {
+    float groupTempC;
+};
+struct StatusWithout {
+    int group;
+};
+
+void test_the_estimate_is_read_only_where_the_status_has_it() {
+    TEST_ASSERT_EQUAL_FLOAT(86.5f, group_view::groupTempOf(StatusWithEstimate{86.5f}, 0));
+    TEST_ASSERT_EQUAL_FLOAT(-1.0f, group_view::groupTempOf(StatusWithout{1}, 0));
+}
+
 } // namespace
 
 int main() {
@@ -56,5 +68,6 @@ int main() {
     RUN_TEST(test_the_boost_has_no_time_yet);
     RUN_TEST(test_the_coast_and_the_warming_count_down_to_ready);
     RUN_TEST(test_a_warm_or_unknown_group_says_nothing);
+    RUN_TEST(test_the_estimate_is_read_only_where_the_status_has_it);
     return UNITY_END();
 }
