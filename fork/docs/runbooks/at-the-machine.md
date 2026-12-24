@@ -86,7 +86,7 @@ come to this:
 ## 4. Flashing the BlackPill over the ST-Link
 
 A new controller normally reaches the BlackPill through the module. The ST-Link is for the bootloader, for recovery, and
-for checks that only SWD reaches ([the sheet of #219](../lab-notebook/st-link-sitting-2026-12-11.md) is the record of
+for checks that only SWD reaches ([the sheet of #219](https://github.com/pvyleta/gaggimate/blob/af00354380dc69c1cce3a35434cf4e38e47eb52e/fork/docs/lab-notebook/st-link-sitting-2026-12-11.md) is the record of
 one such sitting). It is used only when the owner asks (AGENTS.md hard rule 5).
 
 ### 4.1 Connect

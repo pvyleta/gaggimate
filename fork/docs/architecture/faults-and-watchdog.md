@@ -495,15 +495,11 @@ Upstream has the same gap (VERIFIED from source, L-196).
 
 ### 6.2 Options weighed
 
-| Option | Gate high with no edges, at most | Normal pump drive | Notes |
-|---|---|---|---|
-| (a) Gaggiuino's timer: end every gate pulse 5 or 6 ms after its edge | 6 ms | Changes: 6 ms pulses where the gate is now held for the whole cycle | Ran on this board under Gaggiuino. Needs a fork of PSM, or a timer outside it that races PSM's writes. Before shortening the pulse, the triac's latching margin with the pump's inductive, half-wave load would have to be worked out. |
-| (b) A zero-cross watchdog: a missing-pulse detector that cuts the gate and raises a fault when no edge came for 25 ms | 27 ms | Unchanged: while edges come, it never touches the gate | Standard missing-pulse detection. Needs no change to PSM: its weak `onPSMInterrupt()` hook and its `_thePSM` pointer are public. |
-| (c) Both | 6 ms | As (a) | (a)'s change, for about 20 ms less, about one stroke of the pump. |
-
-**Chosen: (b).** It leaves the drive the owner uses every day exactly as it is, needs no fork of PSM, and bounds an
-uncontrolled gate to 27 ms, at most two strokes of the vibratory pump, where there was no bound before. It shortens no
-pulse, so the triac's latching current does not come into it.
+A zero-cross watchdog was chosen over Gaggiuino's per-edge timer and over both together
+([ADR 32](../adr/0032-no-per-edge-timer-for-the-pump-gate.md) has the three options). It leaves the drive the owner
+uses every day exactly as it is, needs no fork of PSM (its weak `onPSMInterrupt()` hook and its `_thePSM` pointer are
+public), and bounds an uncontrolled gate to 27 ms, at most two strokes of the vibratory pump, where there was no bound
+before. It shortens no pulse, so the triac's latching current does not come into it.
 
 ### 6.3 How it works
 
@@ -596,19 +592,15 @@ the resettable cutout and the thermal fuse (both about 180 C) or the module's st
 Gaggiuino have the same gap. The heater-rise check (T-77, [#169](https://github.com/pvyleta/gaggimate/issues/169)) was
 built to close it, in the way 3D-printer firmware does (Marlin's heating watch), and is on (section 7.2).
 
-### 7.2 On, after a time off
+### 7.2 The flags
 
-The owner switched the check off on 2026-12-09 ([ADR 26](../adr/0026-the-heater-rise-check-is-off.md)) and on again on
-2026-12-12 ([ADR 43](../adr/0043-the-heater-rise-check-is-on.md)), with a window from the autotune and its own error
-(#352). It has been on the machine in daily use since 2026-12-13 (UNVERIFIED: from the install's report, with no log
-line kept), with no run of its own: the owner closed that on 2026-12-24 (T-93,
-[#431](https://github.com/pvyleta/gaggimate/issues/431), [lab notebook](../lab-notebook/2026-12-24.md)). `controller-stm32-blackpill` and its slot builds set both
-`GM_HEATER_RISE_GUARD`, which calls the check from the loop task, and `GM_HEATER_RISE_TRIP`, which lets it stop the
-heater; the latch hold (section 7.3) is in every STM32 build without either. A build with the trip but without the guard
-does not compile (`#error` in `fork/stm32/app/gm_controller_hooks.cpp`). A build with the guard alone, as those from T-95
-up to ADR 43 were, logs once at start-up `Heater rise check is off in this build (T-95): a boiler reading that does not
-rise stops nothing`, so that nobody reads a quiet log as a boiler that was watched. `fork/sim-stm32/tests/heater_rise.robot`
-shows the trip on the real image. Which build the machine runs is in the docs' [README](../README.md).
+The check is on ([ADR 43](../adr/0043-the-heater-rise-check-is-on.md), which has what was and was not run on the
+machine). `controller-stm32-blackpill` and its slot builds set both `GM_HEATER_RISE_GUARD`, which calls the check from
+the loop task, and `GM_HEATER_RISE_TRIP`, which lets it stop the heater; the latch hold (section 7.3) is in every STM32
+build without either. A build with the trip but without the guard does not compile (`#error` in
+`fork/stm32/app/gm_controller_hooks.cpp`). A build with the guard alone logs once at start-up `Heater rise check is off
+in this build (T-95): a boiler reading that does not rise stops nothing`, so that nobody reads a quiet log as a boiler
+that was watched. `fork/sim-stm32/tests/heater_rise.robot` shows the trip on the real image.
 
 ### 7.3 The latch hold
 
@@ -704,9 +696,8 @@ model of it in the host test.
 
 ### 7.7 What it cannot see
 
-A reading that rises with the heater, only too little or offset: a thermocouple resting loosely on the boiler, a short close
-to it, an amplifier with a large offset ([R-26](../safety/hazard-log.md#h-02-the-boiler-overheats-while-its-reading-looks-normal)). The resettable cutout and the thermal fuse
-(both about 180 C, [hazard log](../safety/hazard-log.md#the-layers)) are the last stops for those.
+A reading that rises with the heater, only too little or offset (section 1.2,
+[R-26](../safety/hazard-log.md#h-02-the-boiler-overheats-while-its-reading-looks-normal)).
 
 ### 7.8 Off mains
 
