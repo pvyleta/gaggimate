@@ -1,6 +1,6 @@
 # 50. An optional boost warms the group head, learned from the heater's duty
 
-- **Status:** Proposed (behind a setting, off by default). Two starts ran on the machine on 2026-12-24: a cold
+- **Status:** Accepted: the owner had pull request 388 merged on 2026-12-24 (behind a setting, off by default). Two starts ran on the machine on 2026-12-24: a cold
   one with an earlier build (`v1.10.0-g441be67`), and one from 59 C with `v1.10.0-g18d4585`, which had the current
   learning but not the group estimate of point 6 (#380, comment 8031305153).
 - **Date:** 2026-12-18
