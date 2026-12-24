@@ -24,6 +24,9 @@
 #ifdef GM_PROFILE_BOILER_STEP
 #include <ProfileBoilerStep.h>
 #endif
+#ifdef GM_GROUP_WARMUP
+#include <GroupWarmup.h>
+#endif
 #include <display/core/process/BrewProcess.h>
 #include <display/core/process/GrindProcess.h>
 #include <display/core/process/PumpProcess.h>
@@ -307,6 +310,17 @@ static void parseFloatCsv(const String &csv, float *out, size_t count, float def
     }
 }
 
+#ifdef GM_GROUP_WARMUP
+// The boost warm-up of the group head (fork/display/GroupWarmup.h, #380). One controller per module, so file scope.
+namespace {
+group_warmup::Warmup groupWarmup;
+std::atomic<float> groupWarmupRate{0.0f}; // the boiler's full-power rise, C/s; setHeaterSettings() may run on another task
+std::atomic<bool> groupWarmupConfigured{false};
+float groupWarmupBoiler = 0.0f; // the raw boiler reading, before the Temperature Offset
+group_warmup::Phase groupWarmupLogged = group_warmup::Phase::Idle;
+} // namespace
+#endif
+
 void Controller::setupBluetooth() {
     // Boards plugged onto the controller PCB also offer a wired link; whichever link connects first is used.
     if (driver->supportsUART()) {
@@ -360,6 +374,9 @@ void Controller::setupBluetooth() {
     comms.onSensorData([this](float temp, float temp2, float pressure, float puckFlow, float pumpFlow, float puckResistance,
                               float pumpPower, float heaterPower, float waterPumped) {
         onTempRead(temp);
+#ifdef GM_GROUP_WARMUP
+        groupWarmupBoiler = temp;
+#endif
         onPressureRead(pressure);
         this->currentSteamTemp = temp2;
         this->currentPuckFlow = puckFlow;
@@ -1039,6 +1056,10 @@ void Controller::setHeaterSettings() {
     parseFloatCsv(settings.getSteamPid(), steamPid, 3, 0.0f);
     float step[3];
     parseFloatCsv(settings.getBoilerStepResponse(), step, 3, 0.0f);
+#ifdef GM_GROUP_WARMUP
+    // Only a measured rate: the profile's step below errs slow for the rise check, which would size the boost too big.
+    const float measuredRate = step[0] > 0.0f && step[1] > 0.0f && step[2] > 0.0f ? step[2] : 0.0f;
+#endif
 #ifdef GM_PROFILE_BOILER_STEP
     // No autotune has measured this boiler: the selected machine profile's step response, if it has one, so that the
     // heater-rise check need not wait its longest (fork/display/ProfileBoilerStep.h).
@@ -1052,6 +1073,10 @@ void Controller::setHeaterSettings() {
             step[2] = fallback.rateCPerS;
         }
     }
+#endif
+#ifdef GM_GROUP_WARMUP
+    groupWarmupRate = measuredRate;
+    groupWarmupConfigured = false;
 #endif
     comms.sendHeaterSettings(pid[0], pid[1], pid[2], pid[3], settings.isHeaterCoordinationEnabled(),
                              static_cast<uint32_t>(settings.getHeaterHandoverMs()), steamPid[0], steamPid[1], steamPid[2],
@@ -1148,6 +1173,56 @@ void Controller::lowerGrindTarget() {
     }
 }
 
+#ifdef GM_GROUP_WARMUP
+// Read from the UI, web and BLE tasks; updateControl() updates the model under the same lock.
+bool Controller::isBrewHeldByGroupWarmup() const {
+    std::lock_guard<std::recursive_mutex> guard(processMutex);
+    return mode == MODE_BREW && groupWarmup.holdsBrew(millis());
+}
+
+Controller::GroupWarmupStatus Controller::getGroupWarmupStatus() const {
+    std::lock_guard<std::recursive_mutex> guard(processMutex);
+    return {static_cast<uint8_t>(groupWarmup.getPhase()), groupWarmup.boostSecondsLeft(millis()),
+            static_cast<uint8_t>(groupWarmup.groupState()), groupWarmup.groupSecondsLeft()};
+}
+
+// A flush runs through the group in any mode, so it waits whatever the mode is (a request sent from Brew can land
+// after a trip to Steam).
+bool Controller::isFlushHeldByGroupWarmup() const {
+    std::lock_guard<std::recursive_mutex> guard(processMutex);
+    return groupWarmup.holdsBrew(millis());
+}
+
+float Controller::applyGroupWarmup(float shownTarget, float boilerTarget, bool active) {
+    if (!groupWarmupConfigured) {
+        // Set before the rate is read: a setHeaterSettings() on another task that stores a new rate clears it again.
+        groupWarmupConfigured = true;
+        JsonDocument selection;
+        const char *profileId = deserializeJson(selection, settings.getMachineProfileSelection()) ? "" : selection["id"] | "";
+        const group_warmup::ProfileGuess guess = group_warmup::profileGuess(profileId);
+        groupWarmup.configure(settings.getGroupWarmupLearned().c_str(), groupWarmupRate, 0.0f, guess.factor, guess.rate);
+    }
+    // The offset actually applied at this target, which is less than the setting below 95 C with a scaled offset.
+    groupWarmup.setGroupOffset(boilerTarget - shownTarget);
+    // A grind draws no water: the warm-up goes on through it, so the shot after it still waits and asks.
+    const bool idle = (mode == MODE_BREW || mode == MODE_GRIND) && !active;
+    const float setpoint = groupWarmup.update(millis(), groupWarmupBoiler, currentHeaterPower / 100.0f, boilerTarget, idle,
+                                              settings.isGroupWarmup());
+    const group_warmup::Phase phase = groupWarmup.getPhase();
+    if (phase != groupWarmupLogged) {
+        groupWarmupLogged = phase;
+        ESP_LOGI(LOG_TAG, "Group warm-up: phase %d, boiler %.1f C, target %.1f C, need %.3f s/K, warm %d, steady duty %.4f",
+                 static_cast<int>(phase), groupWarmupBoiler, boilerTarget, groupWarmup.heatNeed(), groupWarmup.isWarm(),
+                 groupWarmup.lastSteadyDuty());
+    }
+    if (groupWarmup.takeLearned()) {
+        ESP_LOGI(LOG_TAG, "Group warm-up learned %.3f s/K, samples %s", groupWarmup.lastSample(), groupWarmup.learned().c_str());
+        settings.setGroupWarmupLearned(String(groupWarmup.learned().c_str()));
+    }
+    return setpoint;
+}
+
+#endif
 void Controller::updateControl() {
     // Never drive a controller whose protocol version we don't match -- the
     // commands could be misinterpreted (OTA recovery still works; see onSystemInfo).
@@ -1163,6 +1238,9 @@ void Controller::updateControl() {
     bool active = isActiveLocked();
 
     float targetTemp = getTargetTemp();
+#ifdef GM_GROUP_WARMUP
+    const float shownTarget = targetTemp;
+#endif
     if (targetTemp > .0f) {
 #ifdef GM_SCALED_TEMP_OFFSET
         targetTemp = ScaledTempOffset::toBoiler(targetTemp, static_cast<float>(settings.getTemperatureOffset()));
@@ -1170,6 +1248,9 @@ void Controller::updateControl() {
         targetTemp = targetTemp + static_cast<float>(settings.getTemperatureOffset());
 #endif
     }
+#ifdef GM_GROUP_WARMUP
+    targetTemp = applyGroupWarmup(shownTarget, targetTemp, active && !(proc != nullptr && proc->getType() == MODE_GRIND));
+#endif
 
     bool altRelayActive = false;
     if (active && proc->isAltRelayActive()) {
@@ -1306,6 +1387,12 @@ void Controller::activate(bool ignoreWarnings) {
         ESP_LOGW(LOG_TAG, "Brew requested but profile id %s has no phases", profileManager->getSelectedProfile().id.c_str());
         return;
     }
+#ifdef GM_GROUP_WARMUP
+    if (isBrewHeldByGroupWarmup()) {
+        ESP_LOGI(LOG_TAG, "Brew held: the boost warm-up has the boiler above brew temperature");
+        return;
+    }
+#endif
     // An error-level warning turns the start into a confirmation request; the UIs answer with activate(true).
     if (mode == MODE_BREW && !ignoreWarnings && warnings.hasError()) {
         pluginManager->trigger("controller:brew:confirm");
@@ -1740,6 +1827,12 @@ bool Controller::isHardwareScaleHealthy() const {
 void Controller::onFlush() {
     if (!isMachineHardwareReady())
         return;
+#ifdef GM_GROUP_WARMUP
+    if (isFlushHeldByGroupWarmup()) {
+        ESP_LOGI(LOG_TAG, "Flush held: the boost warm-up has the boiler above brew temperature");
+        return;
+    }
+#endif
     // Allocate outside the lock; reachable from the UI, AsyncTCP and BLE tasks (GM-147).
     const int duration = settings.getFlushDuration();
     Profile profile = FLUSH_PROFILE;

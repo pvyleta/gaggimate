@@ -931,6 +931,35 @@ class ScaledTempOffsetTests(SimTestCase):
             self.m.http("POST", "/api/settings", form={"temperatureOffset": before})
 
 
+@fork_only
+class GroupWarmupTests(SimTestCase):
+    """#380: with Boost Warm-up on, a start from standby with a cold boiler heats past the brew target, and switching it
+    off hands the boiler back to the target (fork/display/GroupWarmup.h). The mock controller reports no heater duty, so
+    here the boost runs until something ends it."""
+
+    def set_warmup(self, on):
+        status, _h, body = self.m.http("POST", "/api/settings", form={"groupWarmup": "true" if on else "false"})
+        self.assertEqual(status, 200, body[:200])
+        self.assertEqual(self.get_json("/api/settings")["groupWarmup"], on)
+
+    def test_a_cold_start_boosts_and_switching_it_off_hands_back(self):
+        self.assertFalse(self.get_json("/api/settings")["groupWarmup"], "off by default")
+        target = self.brew_mode()
+        gm.set_mode(self.m, "standby")
+        self.wait(["target_temp==0"], 10, "standby turns the heater's target off")
+        # The boost rises with how far below the target the start is: from 40 C below, several degrees above it.
+        self.wait([f"temp<{target - 40}"], 240, "the boiler cools in standby")
+        self.set_warmup(True)
+        try:
+            self.brew_mode()
+            self.wait([f"temp>{target + 5}"], 60, "the boost heats past the brew target")
+            self.set_warmup(False)
+            self.wait([f"temp<={target + 1}"], 60, "switched off, the boiler goes back to the target")
+        finally:
+            self.set_warmup(False)
+            gm.set_mode(self.m, "standby")
+
+
 WIDE = os.environ.get("GM_SIM_ENV") == "display-sim-wide"
 
 

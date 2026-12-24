@@ -78,6 +78,18 @@ class Controller {
     bool isUpdating() const;
     bool isAutotuning() const;
     bool isReady() const;
+#ifdef GM_GROUP_WARMUP
+    // The boost warm-up holds shots and flushes back: the boiler is above brew temperature (fork/display/GroupWarmup.h).
+    bool isBrewHeldByGroupWarmup() const;
+    bool isFlushHeldByGroupWarmup() const;
+    struct GroupWarmupStatus {
+        uint8_t phase;             // group_warmup::Phase
+        uint32_t boostSecondsLeft; // GroupWarmup::boostSecondsLeft()
+        uint8_t group;             // GroupWarmup::Group: 0 unknown, 1 warming, 2 warm
+        int32_t groupSecondsLeft;  // GroupWarmup::groupSecondsLeft(): -1 unknown, 0 warm
+    };
+    GroupWarmupStatus getGroupWarmupStatus() const;
+#endif
     bool isVolumetricAvailable() const;
     bool isSDCard() const { return sdcard; }
     virtual float getTargetPressure() const { return targetPressure; }
@@ -218,6 +230,9 @@ class Controller {
 
     // Functional methods
     void updateControl();
+#ifdef GM_GROUP_WARMUP
+    float applyGroupWarmup(float shownTarget, float boilerTarget, bool active);
+#endif
     // Switch the BLE connection interval based on whether a process is running.
     // force re-applies even if the desired state is unchanged (use on connect).
     void applyConnectionPriority(bool force = false);
