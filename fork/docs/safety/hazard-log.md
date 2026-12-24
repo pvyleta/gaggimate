@@ -181,7 +181,9 @@ Was R-07.
   registers and flash; every STM32 controller build fails unless that is its first call
   (`fork/scripts/build/stm32_sources.py`). BENCH, outputs read low over SWD from 2 ms after a reset (L-168). The pin's level with an LED is
   DERIVED, not measured.
-- **Open.** Whether one mains half-cycle moves the valve (UNVERIFIED). The pin's level on a board with an LED, measured.
+- **Open.** Nothing planned. Not measured: whether one mains half-cycle moves the valve, and the pin's level on a board
+  with an LED (both UNVERIFIED). The owner chose to assume the less favourable answer instead of checking a board
+  (2026-12-10, [ADR 36](../adr/0036-blackpills-are-assumed-the-less-favourable-variant.md)).
 
 ### H-05: The pump stays on when the zero-cross stops
 
