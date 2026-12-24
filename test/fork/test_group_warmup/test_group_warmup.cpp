@@ -5,6 +5,7 @@
 
 #include <GroupWarmup.h>
 
+#include <cstdio>
 #include <string>
 
 using namespace group_warmup;
@@ -20,9 +21,11 @@ constexpr float RATE = 1.48f;    // the owner's autotune, C/s at full power
 // Two lumped masses, in full-power seconds (heat capacity / heater power), so 1 / RATE for the boiler.
 struct Plant {
     float cb = 1.0f / RATE;
-    float cg = 570.0f / 1360.0f; // about 1.5 kg of brass with the portafilter
-    float gbg = 1.6f / 1360.0f;  // boiler to group, per K
-    float gga = 0.4f / 1360.0f;  // group to room
+    // Group and coupling fitted to the owner's first cold start (2026-12-24, #380): the boiler kept feeding the group about
+    // 43 full-power seconds after it got back to the target, and that heat had mostly gone within 15 minutes.
+    float cg = 1200.0f / 1360.0f; // group head, portafilter and mount
+    float gbg = 5.0f / 1360.0f;   // boiler to group, per K
+    float gga = 0.4f / 1360.0f;   // group to room
     float gba = 0.884f / 1360.0f;
     float ambient = 22.0f;
     float tb = 22.0f, tg = 22.0f;
@@ -149,11 +152,12 @@ void test_learning_shortens_the_warm_up_without_overheating_the_group() {
         TEST_ASSERT_TRUE(r.maxGroup < p.groupSteady() + 1.0f); // the group never ends up hotter than it settles
         TEST_ASSERT_TRUE(r.warmSeenAtS > 0);
     }
-    // From the second morning on the group is warm in about two thirds of the time (18 to 12 minutes here).
+    // From the second morning on the group is warm in well under two thirds of the time (15 to about 8 minutes here).
     TEST_ASSERT_TRUE(r.groupWarmAtS < 0.7f * base.groupWarmAtS);
-    // "Warm" is said no more than 3 minutes before the group is within 1.5 C, and no more than 3 minutes after.
+    // "Warm" is said no more than 3 minutes before the group is within 1.5 C, and no more than 5 minutes after: the fit
+    // needs three 2-minute buckets at the target, which on this quick group come after it is already warm.
     TEST_ASSERT_TRUE(r.warmSeenAtS > r.groupWarmAtS - 180.0f);
-    TEST_ASSERT_TRUE(r.warmSeenAtS < r.groupWarmAtS + 180.0f);
+    TEST_ASSERT_TRUE(r.warmSeenAtS < r.groupWarmAtS + 300.0f);
 }
 
 void test_the_boost_scales_with_how_far_the_start_is_below_the_target() {
@@ -163,7 +167,7 @@ void test_the_boost_scales_with_how_far_the_start_is_below_the_target() {
     const float starts[3] = {22.0f, 60.0f, 80.0f};
     for (int i = 0; i < 3; i++) {
         Warmup w;
-        w.configure("", RATE, offset);
+        w.configure("1.000", RATE, offset); // a small need, so that only the coldest start reaches the cap
         Plant p;
         p.tb = p.tg = starts[i];
         const Run r = morning(w, p);
@@ -348,6 +352,33 @@ void test_shots_wait_until_the_boiler_is_back_at_the_target() {
     }
 }
 
+void test_no_learned_need_holds_shots_for_long() {
+    // The largest need the bounds allow, on the fitted plant: the boost ends by its time limit, and shots wait for at most
+    // that and the coast back down, about 10 minutes, never a quarter of an hour at 130 C.
+    char learned[16];
+    std::snprintf(learned, sizeof learned, "%.3f", MAX_C_FACTOR / RATE - 0.001f);
+    Warmup w;
+    w.configure(learned, RATE);
+    Plant p;
+    w.update(0, p.tb, 0.0f, 0.0f, false, true);
+    uint32_t boostEnd = 0, holdEnd = 0;
+    for (uint32_t s = 1; s <= 3600; s++) {
+        const uint32_t now = s * 1000;
+        const float sp = w.update(now, p.tb, p.duty(w.isBoosting() ? w.boostSetpoint() : TARGET), TARGET, true, true);
+        p.step(p.duty(sp), 1.0f);
+        if (boostEnd == 0 && !w.isBoosting() && s > 1)
+            boostEnd = now;
+        if (holdEnd == 0 && s > 1 && !w.holdsBrew(now))
+            holdEnd = now;
+    }
+    TEST_ASSERT_TRUE(boostEnd <= MAX_BOOST_MS + 2000);
+    TEST_ASSERT_TRUE(holdEnd > 0);
+    TEST_ASSERT_TRUE(holdEnd <= 10 * 60000UL);
+    // It learns from that boost too, so the need comes down on the next morning.
+    TEST_ASSERT_TRUE(w.takeLearned());
+    TEST_ASSERT_TRUE(w.heatNeed() < MAX_C_FACTOR / RATE - 0.01f);
+}
+
 void test_boost_ends_after_its_time_limit() {
     // A heater that never heats: the stored heat never arrives, the boost still ends.
     Warmup w;
@@ -387,6 +418,7 @@ int main() {
     RUN_TEST(test_only_a_start_from_standby_boosts);
     RUN_TEST(test_a_start_waits_for_the_boiler_fill_at_power_on);
     RUN_TEST(test_shots_wait_until_the_boiler_is_back_at_the_target);
+    RUN_TEST(test_no_learned_need_holds_shots_for_long);
     RUN_TEST(test_boost_ends_after_its_time_limit);
     RUN_TEST(test_disabled_passes_the_target_through);
     return UNITY_END();

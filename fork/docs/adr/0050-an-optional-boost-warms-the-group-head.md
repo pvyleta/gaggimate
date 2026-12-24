@@ -29,12 +29,16 @@ extra heat must leave the boiler again before the shot.
    `1 / rate` full-power seconds per kelvin, covers what the rest of the machine needs up to the group's steady
    temperature, which lies the Temperature Offset below the target. A cold start boosts to the cap, a start close to
    the target barely, one whose group is already warm not at all. The boost ends at once on a shot or any process, a
-   mode or target change, a bad reading, or after 15 minutes.
+   mode or target change, a bad reading, or after 6 minutes. Without a learned value `C` starts at `2 / rate`, below
+   what the owner's machine learned.
 4. **Learning:** back at the target, the duty is averaged per 2 minutes; a three-point exponential fit gives the steady
-   duty and the heat the group still takes. That heat, counted from when the boiler is back at the target, times 3 (a
-   third of the extra boost heat reaches the group before the boiler is back), corrects `C`. The last 5 samples are
+   duty and the heat the group still takes. That heat, counted from when the boiler is back at the target, times 1.5 (two
+   thirds of the extra boost heat reach the group before the boiler is back), added to the heat the boost delivered,
+   gives the sample; a boost cut by its time limit teaches too. The gain was 3 until the first cold start on the
+   machine: a model fitted to it overcorrected with 3, holding 130 C for minutes and overheating the group. The last 5 samples are
    kept (`gw_c`); `C` is their mean, without the highest and lowest once there are 5. A sample outside the boiler alone
-   (`1 / rate`, from the autotune's rise) to 3.5 times that is dropped.
+   (`1 / rate`, from the autotune's rise) to 6 times that counts as the bound: the first cold start on the machine
+   (2026-12-24) gave 4 times with the old gain, which a drop threw away.
 5. **Shots wait:** from the start of the boost until the boiler has coasted back to the target, the module refuses a
    shot or a flush, and the web dashboard says why. Boosted water would leave the group as boiling water and steam.
    Steam and hot water from the wand stay allowed (the owner, 2026-12-24: the wand is expected to be hot). A boost cut
@@ -45,8 +49,11 @@ extra heat must leave the boiler again before the shot.
 
 ## Consequences
 
-- In the simulation (DERIVED, model, not measured; 1.5 kg group, autotune rate 1.48 C/s), the group is warm in about 12 minutes instead of 18 from the
-  second morning on, with no overshoot of the group. A machine run without the portafilter after learning with it gets
+- First cold start on the machine (2026-12-24, #380): with the old first guess the boost ran only about 15 s longer
+  than plain heating and the group was warm after about 15 minutes, as without it. A two-mass model fitted to that log
+  (DERIVED: group about 1200 J/K, boiler to group about 5 W/K, autotune rate 1.48 C/s) is warm in about 8 minutes
+  instead of 15 from the second morning on, with no overshoot of the group, and shots wait about 6 minutes. A start
+  that is left alone teaches; a shot before the fit ends drops that morning's sample and keeps `C`. A machine run without the portafilter after learning with it gets
   too much heat (group about 9 C above its steady temperature in the model): keep the portafilter in while it warms.
 - Safety: the 130 C cap is below the steam temperature the boiler reaches daily (about 150 C), far below the 170 C cut-off and
   the 180 C fuse. Every controller stop is untouched; a module that stops talking is caught by the 20 s link-loss stop

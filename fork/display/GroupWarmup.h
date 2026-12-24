@@ -26,12 +26,14 @@
 //     off exponentially towards the steady loss; three buckets in a row give that steady duty and the heat still owed
 //     (three-point exponential fit). The group is warm once less than WARM_EXCESS of duty is left above steady.
 //   - The heat the PID added above steady since the boiler got back to the target, plus what is still owed, is what the
-//     boost fell short by (negative when it gave too much). C's sample is C + that / (target - T0). Heat counted from
+//     boost fell short by (negative when it gave too much). C's sample is the heat the boost delivered plus LEARN_GAIN
+//     times that, per kelvin of (target - T0); a boost cut by its time limit so teaches too. Heat counted from
 //     the switch instead would charge the boost with the losses of the hot boiler while it coasts, and the learning
 //     would settle on the slowest warm-up.
-// The last RING samples are kept; one outside the physical bounds is dropped. C is their mean, without the highest and
-// the lowest once the ring is full. Without a sample C defaults from the autotune's full-power rise (the boiler alone
-// needs 1 / rate), on the low side.
+// The last RING samples are kept; a sample outside the physical bounds counts as the bound it passed (a saved one
+// outside them is dropped). C is their mean, without the highest and the lowest once the ring is full. Without a sample
+// C defaults from the autotune's full-power rise (the boiler alone needs 1 / rate), below what the owner's machine
+// learns.
 //
 // The controller's own stops are untouched: MAX_BOOST_C is below the steam temperature the boiler reaches daily, the boost
 // ends after MAX_BOOST_MS whatever happens, and any shot, mode change, new target or bad reading hands the boiler back
@@ -47,7 +49,8 @@ constexpr uint32_t BUCKET_MS = 2 * 60000UL; // duty averaging period
 constexpr float WARM_EXCESS = 0.003f;       // duty above steady left when warm: about 4 W, 2 to 3 C in the group
 constexpr float FLAT_DUTY = 0.002f;         // buckets closer than this: no decay left to fit
 constexpr float MAX_DECAY_RATIO = 0.9f;     // slower decays are not extrapolated
-constexpr uint32_t MAX_BOOST_MS = 15 * 60000UL;
+// Longest boost, whatever C says: with the coast after it, shots wait at most about 10 minutes.
+constexpr uint32_t MAX_BOOST_MS = 6 * 60000UL;
 constexpr uint32_t MAX_SETTLE_MS = 40 * 60000UL;
 constexpr uint32_t MAX_STEP_MS = 5000; // longer gaps between updates are not integrated
 // Shots and flushes wait while the boiler is boosted or still above the target: its water is up to MAX_BOOST_C, and it
@@ -59,11 +62,13 @@ constexpr uint32_t MAX_COAST_HOLD_MS = 10 * 60000UL;
 // still busy after it hands over to plain heating. A process begun after the start ends the boost as usual.
 constexpr uint32_t START_WAIT_MS = 15UL * 1000UL;
 constexpr float DEFAULT_RATE_C_PER_S = 1.2f; // boiler rise at full power without an autotune
-constexpr float DEFAULT_C_FACTOR = 1.4f;     // C default = factor / rate
+constexpr float DEFAULT_C_FACTOR = 2.0f;     // C default = factor / rate; the owner's machine learns about 2.7
 constexpr float MIN_C_FACTOR = 1.0f;         // C bounds, times 1 / rate: never less than the boiler alone,
-constexpr float MAX_C_FACTOR = 3.5f;         // never more than the boiler and two and a half times it again
+constexpr float MAX_C_FACTOR = 6.0f;         // never more than the boiler and five times it again
 constexpr int RING = 5;
-constexpr float LEARN_GAIN = 3.0f; // a third of the heat added to a boost reaches the group before the boiler is back
+// Of the heat added to a boost, about two thirds reach the group before the boiler is back at the target. Fitted to a
+// two-mass model of the owner's first cold start (2026-12-24, #380); 3 overcorrected there and held 130 C for minutes.
+constexpr float LEARN_GAIN = 1.5f;
 
 // The last RING samples, oldest first.
 struct Ring {
@@ -200,7 +205,7 @@ class Warmup {
             delivered += duty * dt;
             if (delivered < usedC * (startTarget - t0) && nowMs - phaseStartMs < MAX_BOOST_MS)
                 return boostC;
-            learnable = delivered >= usedC * (startTarget - t0); // a boost cut by its time limit teaches nothing
+            learnable = true;
             phase = Phase::Coast;
             return target;
         case Phase::Coast:
@@ -332,12 +337,12 @@ class Warmup {
         // Heat above steady since the boiler got back to the target, and what is still owed: the group's remaining need
         // (negative when the boost gave too much and the group feeds the boiler).
         const float shortfall = landedHeat - steadyDuty * landedTime + owed;
-        const float sample = usedC + LEARN_GAIN * shortfall / (startTarget - t0);
-        if (sample >= minC() && sample <= maxC()) {
-            samples.add(sample);
-            lastC = sample;
-            learnedNew = true;
-        }
+        const float sample = (delivered + LEARN_GAIN * shortfall) / (startTarget - t0);
+        // Clamped, not dropped: a start far short of its need says the need is larger, and dropping it would keep the
+        // machine on its first guess for good.
+        lastC = std::fmin(maxC(), std::fmax(minC(), sample));
+        samples.add(lastC);
+        learnedNew = true;
     }
 
     Ring samples;
