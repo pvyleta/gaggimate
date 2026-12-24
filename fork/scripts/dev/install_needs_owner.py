@@ -2,8 +2,9 @@
 """Says whether installing a build on the machine needs the owner's yes (AGENTS.md hard rule 5, D-T80-1).
 
 An agent may install a test build or a release of the fork on its own only when the build leaves alone what switches the
-heater, the pump or the valve: the controller, the J1 link and the module's process code. Whether it does is read from
-the diffs between the builds the machine runs and the one to install, not judged.
+heater, the pump or the valve: the controller, the J1 link, and the display firmware's code that sets the boiler's
+target, starts a process or drives the link. Whether it does is read from the diffs between the builds the machine runs
+and the one to install, not judged.
 
     python fork/scripts/dev/install_needs_owner.py <module> <controller> <new tag>
 
@@ -51,6 +52,17 @@ PATHS = (
     "scripts/gm_slot_header.py",
     "scripts/stm32_slot_image.py",
     "scripts/stm32_bootloader_build.py",
+    # The fork's own display code sets the boiler setpoint (ScaledTempOffset.h) and the heater-rise window
+    # (ProfileBoilerStep.h). Gated as a whole, so that a new file here is covered without an entry of its own.
+    "fork/display",
+    # The wide display's J1 pins and their idle level.
+    "fork/wide",
+    # The screens and actions that turn a touch into a start, as ButtonHandler does for a switch.
+    "fork/ui-wide",
+    "src/display/ui/default/DefaultUI.*",
+    "src/display/ui/default/eez/actions.cpp",
+    # Switches the machine to Brew on a schedule, so the heater comes on with nobody there.
+    "src/display/plugins/AutoWakeupPlugin.*",
 )
 
 
@@ -121,7 +133,7 @@ def main(argv):
         print("\n".join("  " + name for name in files))
         return 1
     held = f"{module} has them" if len(running) == 1 else f"{module} and {controller} have them"
-    print(f"No owner's yes needed: {new} leaves the controller, the J1 link and the process code as {held}.")
+    print(f"No owner's yes needed: {new} leaves what switches the heater, pump or valve as {held}.")
     return 0
 
 

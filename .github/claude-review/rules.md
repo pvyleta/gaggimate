@@ -24,8 +24,8 @@ result, or which reader is misled by which sentence. A finding without that is n
 - **Correctness.** A bug the change adds or exposes: a wrong condition, a race, an unhandled error, a unit or off-by-one
   mistake, state that is not reset, a check that can pass when it should fail. Follow the change into the code it calls
   and the code that calls it; read the files you need.
-- **Safety.** The STRICT rules below, and AGENTS.md hard rule 1: never a weaker thermal-runaway shutoff, 20 s link-loss
-  stop, STM32 fail-safe or task watchdog.
+- **Safety.** The STRICT rules below, and AGENTS.md hard rule 1: never a weaker thermal-runaway shutoff, heater-rise
+  check, 20 s link-loss stop, STM32 fail-safe or task watchdog.
 - **The stock build.** Hard rule 3: the fork's changes sit behind build flags (`GM_*`, `GAGGIUINO_V3_STM32`) or in
   `fork/stm32/lib/`, so the stock environments (`controller`, `display`, `display-headless-8m`) build as upstream's do. A
   change to the stock `controller` image needs the label `stock-binary-changed` and a reason.
@@ -142,24 +142,50 @@ test of the timeout or the latch that was removed or loosened.
 
 ### Heater and sensor tasks
 
-Paths: `lib/GaggiMateController/src/peripherals/{Heater,HeaterCoordinator,Max31855Thermocouple,NtcThermistor,ADSAdc,DimmedPump,TemperatureSensor}.{cpp,h}`
+Paths: `lib/GaggiMateController/src/peripherals/{Heater,HeaterCoordinator,Max31855Thermocouple,NtcThermistor,ADSAdc,DimmedPump,TemperatureSensor}.{cpp,h}`,
+`test/fork/test_thermocouple_cutoff/**`
 
 Heater.cpp holds the thermal-runaway shutoff, TemperatureSensor.h its 170 C limit (`MAX_SAFE_TEMP`), and these task
 loops carry the task watchdog's marks. Blocking: a higher temperature limit or a later or weaker runaway shutoff; a
 sensor error that no longer stops the heater; a watchdog mark that moved, was removed or now runs on a path that does
-not prove the task is making progress; a new unbounded wait inside a control task.
+not prove the task is making progress; a new unbounded wait inside a control task; a test of the temperature or read-error
+cut-off that was removed or loosened.
+
+### Heater-rise check and temperature limits
+
+Paths: `fork/stm32/lib/runtime/src/HeaterRiseGuard.h`, `fork/stm32/lib/runtime/src/ThermocoupleFilter.h`,
+`fork/stm32/lib/runtime/src/gm_pressure_guard*`, `fork/display/ProfileBoilerStep.h`, `fork/display/ScaledTempOffset.h`,
+`test/fork/test_heater_rise_guard/**`, `test/fork/test_thermocouple_filter/**`, `test/fork/test_pressure_guard/**`,
+`test/fork/test_profile_boiler_step/**`, `test/fork/test_scaled_temp_offset/**`,
+`fork/sim-stm32/tests/heater_rise.robot`
+
+The heater-rise check stops a heater that runs hard while the boiler's reading does not rise, as with a thermocouple that
+came off the boiler; no other stop sees that (ADR 43, `fork/docs/architecture/faults-and-watchdog.md` section 7). The
+filter feeds it and the 170 C limit, the pressure guard stops a pump that regulates on a frozen reading, and the two
+module headers set the check's window before an autotune and the boiler's setpoint. Blocking, without an ADR that records
+the owner's decision:
+
+- a longer window or a wider clamp on it, a slower step response for a machine profile included;
+- a higher arm level, a lower ceiling, a smaller rise that passes, or an added condition under which the check does not
+  run;
+- a trip that no longer stops every output or is no longer latched until a restart;
+- a filter that follows the boiler more slowly, or that starts from anything but the first valid sample;
+- a longer stale or fault time of the pressure guard, or a pump that regulates on a stale reading;
+- a higher boiler setpoint for the same shown target and offset;
+- a test of these limits that was removed or loosened.
 
 ### Link-loss stop and update gate
 
 Paths: `lib/GaggiMateController/src/GaggiMateController.{cpp,h}`, `src/controller/main.cpp`, `fork/stm32/app/main.cpp`,
 `fork/stm32/app/gm_controller_hooks.cpp`, `fork/lib/gm_hooks/src/GmControllerHooks.h`,
-`fork/stm32/lib/runtime/src/LatchHold.h`, `fork/stm32/lib/runtime/src/gm_slots_confirm_logic.h`
+`fork/stm32/lib/runtime/src/LatchHold.h`, `test/fork/test_latch_hold/**`,
+`fork/stm32/lib/runtime/src/gm_slots_confirm_logic.h`
 
 This holds the stop on a lost link (no ping for 20 s), the thermal-runaway shutdown, the slot confirm and the idle gate
 before a firmware update. Blocking: a longer or removable ping timeout; a message that counts as a ping without proving
-the display is alive; an output left on after either shutdown; the latch hold no longer covering error 4, 64 or 66 or
-one of the outputs it checks, or built only under a flag; an update that can start while the heater, pump or valve is in
-use; a trial image confirmed earlier or on weaker conditions.
+the display is alive; an output left on after either shutdown; the latch hold no longer covering error 4, 64, 65 or
+66 or one of the outputs it checks, or built only under a flag; a test of the latch hold that was removed or loosened; an
+update that can start while the heater, pump or valve is in use; a trial image confirmed earlier or on weaker conditions.
 
 ### Controller build flags
 
@@ -204,13 +230,14 @@ to frame layout, opcodes, field sizes or byte order; expected bytes in `test_fro
 ### The merge gate
 
 Paths: `.github/workflows/**`, `.github/actions/**`, `.github/claude-review/**`,
-`fork/scripts/ci/**`,
+`fork/scripts/ci/**`, `fork/scripts/dev/install_needs_owner.py`, `fork/scripts/dev/test_install_needs_owner.py`,
 `sonar-project.properties`
 
-These decide what may merge into `master` without a human. Blocking: a required job that can now be skipped or ignore
-a failure; a check name that changed; wider token permissions; a way for someone other than the repository's owner to
-start a workflow that holds a secret; `claude-review.yml` taking the review's script or rules
-from anywhere but the base commit; a review rule in this file that was weakened without a decision recorded as an ADR in
+These decide what may merge into `master` without a human, and `install_needs_owner.py` what an agent may install on the
+machine without the owner. Blocking: a path removed from its `PATHS` or narrowed; a required job that can now be skipped
+or ignore a failure; a check name that changed; wider token permissions; a way for someone other than the repository's
+owner to start a workflow that holds a secret; `claude-review.yml` taking the review's script or rules from anywhere but
+the base commit; a review rule in this file that was weakened without a decision recorded as an ADR in
 `fork/docs/adr/`.
 
 ## Settled points
@@ -262,5 +289,5 @@ they apply.
 
 Generated code and vendor files:
 
-Paths: `src/display/ui/default/eez/**`, `src/display/webassets/**`, `src/display/controllerimages/**`,
-`lib/OTA/src/ca_bundle.c`, `web/dist/**`
+Paths: `src/display/ui/default/eez/**`, `fork/ui-wide/eez/**`, `src/display/webassets/**`,
+`src/display/controllerimages/**`, `lib/OTA/src/ca_bundle.c`, `web/dist/**`

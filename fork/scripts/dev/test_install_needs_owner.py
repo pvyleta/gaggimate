@@ -91,6 +91,19 @@ class Gate(unittest.TestCase):
                 self.assertEqual([name], gate.gated_files("base", tag))
                 self.git("reset", "-q", "--hard", "base")
 
+    def test_display_code_that_heats_or_starts_needs_a_yes(self):
+        for name in ("fork/display/ScaledTempOffset.h", "fork/display/ProfileBoilerStep.h",
+                     "fork/display/AFileAddedLater.h", "fork/wide/WideDriver.cpp", "fork/ui-wide/actions_wide.cpp",
+                     "fork/ui-wide/eez/screens.c", "src/display/plugins/AutoWakeupPlugin.cpp",
+                     "src/display/plugins/AutoWakeupPlugin.h", "src/display/ui/default/DefaultUI.cpp",
+                     "src/display/ui/default/DefaultUI.h", "src/display/ui/default/eez/actions.cpp"):
+            with self.subTest(name=name):
+                tag = "new-" + os.path.basename(name)
+                self.commit({name: tag}, tag)
+                self.assertEqual([name], gate.gated_files("base", tag))
+                self.assertEqual(1, gate.main(["x", "base", "base", tag]))
+                self.git("reset", "-q", "--hard", "base")
+
     def test_an_untagged_controller_means_ask(self):
         self.commit({"web/src/app.js": "2"}, "new")
         self.assertEqual(2, gate.main(["x", "base", "v0.0.0-g1a2b3c4", "new"]))
