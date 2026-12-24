@@ -421,7 +421,10 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/fork-setup-pio
         with:
-          cache-name: module # that job installs both boards' toolchains too
+          # That job installs both boards' toolchains too. It alone saves the cache: this job's would lack what only a
+          # build installs.
+          cache-name: module
+          restore-only: "true"
       # In this order: in a fresh clone the second run wipes .pio/build, and the analysis needs the generated headers.
       - name: Write the compile database, then build
         run: |

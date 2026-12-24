@@ -371,7 +371,7 @@ runs everything.
 | `web` | web | `npm ci`, `npm run lint:check`, `node --test`, `npm run build`. Among the tests, `web/test/catalogs.test.js` fails on a message in `web/src` that is in no `web/src/locales/*/messages.po`, which the built UI would show as its ID; `npm run i18n:extract` adds it. Empty translations pass (since 2026-12-11, #288). |
 | `web-browser` | web | `npm ci` in `web/` and `fork/web-tests/`, `npx playwright install --with-deps chromium firefox webkit` (universe enabled first, as in `sim`), then `npm test`: the built web UI in the three browsers against a mocked machine. A failed test runs once more with a trace; when the job fails, the report with screenshots and traces is the artifact `web-browser-report`, kept 14 days (since 2026-12-23, #403). |
 | `cppcheck` | code | `pio check` (cppcheck) on the STM32 env over the controller-side files the fork added (`fork/scripts/ci/cppcheck_fork.sh`): fails on a medium or high finding, not on a low one. Upstream's `check.yml` covers `src/controller` and `src/display` on the ESP32 envs. |
-| `sonar` | `SONAR_TOKEN` is set; pushes to `master` and pull requests into it | A compile database and a build of `controller-stm32-blackpill`, the fork's display files from the compile database of `display-wide-191` (no build; since 2026-12-24, #440), then `SonarSource/sonarqube-scan-action` (v8.5.1, pinned by SHA) with `sonar-project.properties`. It shares the `module` job's PlatformIO cache, which holds both toolchains. Not limited to code changes: its quality gate is a required check, so a documentation-only pull request needs it too. SonarQube Cloud's free plan analyses only `master` and pull requests into it. |
+| `sonar` | `SONAR_TOKEN` is set; pushes to `master` and pull requests into it | A compile database and a build of `controller-stm32-blackpill`, the fork's display files from the compile database of `display-wide-191` (no build; since 2026-12-24, #440), then `SonarSource/sonarqube-scan-action` (v8.5.1, pinned by SHA) with `sonar-project.properties`. It restores the `module` job's PlatformIO cache, which holds both toolchains, and does not save it. Not limited to code changes: its quality gate is a required check, so a documentation-only pull request needs it too. SonarQube Cloud's free plan analyses only `master` and pull requests into it. |
 | `ci-gate` | always | `jq` over the other jobs' results: fails if any failed or was cancelled. It runs whatever happened before it, because a required check that is skipped counts as passed. |
 
 **How images are compared.** `compare_images.sh <base> [env...]` builds the base and the head one after the other in
@@ -418,7 +418,8 @@ by upstream's `build-nightly.yml` and `pr-flash.yml`, is then no longer served.
 
 **Shared set-up.** Every PlatformIO job uses the composite action `.github/actions/fork-setup-pio`: `actions/cache` for
 `~/.platformio` and `~/.cache/pip` (keyed by the job's cache name, `platformio.ini` and `fork/platformio.ini`), Python
-3.11, `pip install platformio==6.2.0`. GitHub's own actions are pinned by major version, others by SHA; Dependabot moves
+3.11, `pip install platformio==6.2.0`. With `restore-only` a job uses another job's cache without saving it, so that
+each cache has one writer (`sonar`, since 2026-12-24). GitHub's own actions are pinned by major version, others by SHA; Dependabot moves
 them.
 
 **Not in CI:** the tests of `fork/scripts/dev/setup_ccache.ps1`, which skip themselves off Windows. Run them on the PC
@@ -486,8 +487,12 @@ Which of the fork's code SonarQube Cloud analyses (2026-12-24, #440):
   0 findings mean nothing; a header needs a compiled file that includes it. In the API such a file has `ncloc` but no
   `complexity`. The scan step's log names every file it analysed.
 - **C++ with rules:** what `controller-stm32-blackpill` compiles (VERIFIED, the scan's log and the API, 2026-12-24), and
-  the `.cpp` files of `fork/display`, `fork/wide` and `fork/ui-wide` with the headers they include (DERIVED: SonarSource
-  announced support for Espressif's compiler in 2023; before #440 none of `fork/display` had rules).
+  the `.cpp` files of `fork/display`, `fork/wide` and `fork/ui-wide` with the headers they include (VERIFIED,
+  2026-12-24: the scan of pull request 463 detected `xtensa-esp32s3-elf-g++` and analysed the 7 files; before #440 none
+  of `fork/display` had rules).
+- **Taint analysis for C and C++ no longer runs** (8 rules, such as path and command injection). SonarQube Cloud skips
+  it when the compile database mixes two target platforms (VERIFIED, the same scan's log). Until #440 it ran on the
+  BlackPill's code only and had raised no finding.
 - **C++ without rules:** the BlackPill's bootloader (`fork/stm32/bootloader/` and the parts of `fork/stm32/lib/boot/` only
   it uses), all code behind `GM_STM32_SLOTS` (`gm_slots.cpp`, parts of `gm_controller_hooks.cpp`), `fork/stm32/test_fault/`,
   the headers that only upstream's display code includes (`ProfileBoilerStep.h`, `ScaledTempOffset.h`,
