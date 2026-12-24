@@ -68,7 +68,7 @@ Cited where a derivation rests on a part's limits:
 | ST reference manual RM0383 (STM32F411) | Whether a flash erase stalls only reads, and whether a system reset stops a running watchdog. Not fetched (larger than the fetch tool's 10 MB limit); the design depends on neither | [firmware-update.md](../architecture/firmware-update.md) sections 2 and 12 |
 | ARMv7-M Architecture Reference Manual (DDI 0403C) | The MPU, and the fault status registers in the post-mortem record | [faults-and-watchdog.md](../architecture/faults-and-watchdog.md) sections 4 and 5 |
 | MOC3021M datasheet | The optotriac's LED current to fire (up to 15 mA) | [hazard log](../safety/hazard-log.md), H-04 |
-| Mean Well IRM-10-5 datasheet | The board's 5 V supply: rated for 3 kVAC from input to output, which makes a PC on the BlackPill's USB-C acceptable (Q-06) | [gaggiuino-v3-board.md](gaggiuino-v3-board.md); the answer to Q-06 in the [lab notebook](../lab-notebook/handover-2026-12-09.md) |
+| Mean Well IRM-10-5 datasheet | The board's 5 V supply: rated for 3 kVAC from input to output, which makes a PC on the BlackPill's USB-C acceptable (Q-06) | [gaggiuino-v3-board.md](gaggiuino-v3-board.md); the answer to Q-06 in the [lab notebook](https://github.com/pvyleta/gaggimate/blob/af00354380dc69c1cce3a35434cf4e38e47eb52e/fork/docs/lab-notebook/handover-2026-12-09.md) |
 
 ## 4. Not read
 

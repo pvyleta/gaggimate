@@ -19,7 +19,7 @@ between the boards is not taken to be compatible with GaggiMate's ([module.md](.
 3. No cable was changed ([ADR 11](../adr/0011-goal-a-drop-in-software-swap.md)), so nothing else is needed.
 
 The original plan's rollback (PLAN section 6, which this runbook replaces) counted on the backups of its phase 3
-([plan-2026-12.md](../lab-notebook/plan-2026-12.md)): the Gaggiuino STM32 file kept from the first install and a
+([plan-2026-12.md](https://github.com/pvyleta/gaggimate/blob/af00354380dc69c1cce3a35434cf4e38e47eb52e/fork/docs/lab-notebook/plan-2026-12.md)): the Gaggiuino STM32 file kept from the first install and a
 full-flash backup of the module. Neither exists.
 
 ## 2. Coming back to GaggiMate
