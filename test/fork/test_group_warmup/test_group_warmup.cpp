@@ -376,6 +376,7 @@ void test_group_seconds_left_counts_down() {
                     knownInBoost = true;
                 if (left >= 0 && last >= 0 && left > last)
                     rose = true;
+                TEST_ASSERT_TRUE(left != 0 || w.groupState() == Warmup::Group::Warm);
                 if (left >= 0 && first < 0) {
                     first = left;
                     firstAt = s;
@@ -393,6 +394,27 @@ void test_group_seconds_left_counts_down() {
             TEST_ASSERT_TRUE(off < (heavy == 1.0f ? 120.0f : 180.0f));
         }
     }
+    // A hotter brew temperature picked in the coast estimates the count afresh; it is never 0 before warm.
+    Warmup r;
+    r.configure("", RATE, 101.0f - Plant().groupSteady());
+    Plant q;
+    r.update(0, q.tb, 0.0f, 0.0f, false, true);
+    float target = TARGET;
+    int32_t beforeRaise = -1, afterRaise = -1;
+    for (uint32_t s = 1; s <= 3600 && r.groupState() != Warmup::Group::Warm; s++) {
+        if (target == TARGET && r.getPhase() == Phase::Coast && r.groupSecondsLeft() > 0) {
+            beforeRaise = r.groupSecondsLeft();
+            target = TARGET + 4.0f;
+        }
+        const float sp = r.update(s * 1000, q.tb, q.duty(r.isBoosting() ? r.boostSetpoint() : target), target, true, true);
+        q.step(q.duty(sp), 1.0f);
+        if (target != TARGET && afterRaise < 0 && r.groupSecondsLeft() >= 0)
+            afterRaise = r.groupSecondsLeft();
+        TEST_ASSERT_TRUE(r.groupSecondsLeft() != 0 || r.groupState() == Warmup::Group::Warm);
+    }
+    TEST_ASSERT_TRUE(beforeRaise > 0 && afterRaise > beforeRaise);
+    TEST_ASSERT_EQUAL(static_cast<int>(Warmup::Group::Warm), static_cast<int>(r.groupState()));
+
     Warmup off;
     TEST_ASSERT_EQUAL_INT32(GROUP_LEFT_UNKNOWN, off.groupSecondsLeft());
 }
