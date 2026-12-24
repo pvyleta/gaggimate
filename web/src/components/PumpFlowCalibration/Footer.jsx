@@ -5,7 +5,16 @@ import { PHASE } from './constants.js';
 import { startBlockText } from './manual/runShot.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 
-export default function Footer({ phase, saving, saved, blocked, onClose, onStart, onApply }) {
+export default function Footer({
+  phase,
+  saving,
+  saved,
+  blocked,
+  onClose,
+  onStart,
+  onStop,
+  onApply,
+}) {
   const { t } = useLingui();
   const startTitle = startBlockText(blocked) ?? undefined;
   return (
@@ -22,6 +31,11 @@ export default function Footer({ phase, saving, saved, blocked, onClose, onStart
             <Trans>Start calibration</Trans>
           </PrimaryButton>
         </>
+      )}
+      {phase === PHASE.RUNNING && (
+        <button type='button' className='btn btn-error' onClick={onStop}>
+          <Trans>Stop</Trans>
+        </button>
       )}
       {(phase === PHASE.RUNNING || phase === PHASE.ANALYZING) && (
         <PrimaryButton disabled>
