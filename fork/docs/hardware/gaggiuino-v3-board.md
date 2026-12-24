@@ -398,7 +398,8 @@ J5 (PB15), J27 (USART1 on PA9 and PA10), J2 beyond the I2C1 bus it shares with t
 
 The V3 has no GaggiMate ID divider, so the V3 build skips upstream's board detection: `detectBoard()` takes
 `GAGGIUINO_V3_STM32` directly and logs it ([ADR 8](../adr/0008-skip-board-detection-in-the-gaggiuino.md)). Nothing checks
-the hardware first: the cut-offs and the task watchdog catch a dead amplifier or ADC
+the hardware first: a dead amplifier latches the sensor-error cut-off, an ADC that never answers stops at the task
+watchdog, and one that dies later at the stale-pressure stop (T-72)
 ([ADR 30](../adr/0030-remove-the-boot-time-hardware-check.md)).
 
 ## 10. The legacy Gaggiuino firmware
