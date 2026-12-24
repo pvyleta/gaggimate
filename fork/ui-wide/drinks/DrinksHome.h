@@ -88,7 +88,8 @@ class DrinksHome {
     lv_obj_t *_numberPill = nullptr;   // BOOST or COOLING
     lv_obj_t *_numberPillText = nullptr;
     group_view::GroupView _group;
-    lv_obj_t *_groupHint = nullptr;
+    lv_obj_t *_groupHint = nullptr; // on the status bar
+    bool _groupHintWanted = false;
     bool _wasWarm = false;
     bool _showingNumberBefore = false;
     lv_obj_t *_barTrack = nullptr;

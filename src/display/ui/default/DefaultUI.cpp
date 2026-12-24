@@ -3,6 +3,7 @@
 #include <drinks/DrinksHome.h>
 #include <drinks/DrinksMode.h>
 #include <drinks/DrinksShot.h>
+#include <drinks/DrinksSystem.h>
 #endif
 #include "DefaultUI.h"
 
@@ -375,7 +376,8 @@ void DefaultUI::loop() {
     // Under a drinks screen only the status bar's numbers show: a few updates a second do, and the drawing time goes to
     // the drinks. Uncovered, the screen catches up at once. Nothing that runs the shot depends on these passes.
     const bool covered = (drinksHome != nullptr && drinksHome->visible()) || (drinksShot != nullptr && drinksShot->visible()) ||
-                         (drinksMode != nullptr && drinksMode->visible());
+                         (drinksMode != nullptr && drinksMode->visible()) ||
+                         (drinksSystem != nullptr && drinksSystem->visible()) || (drinksAsk != nullptr && drinksAsk->visible());
     if (covered)
         activeInterval = DRINKS_COVERED_INTERVAL;
     else if (drinksCovered)
@@ -461,6 +463,8 @@ void DefaultUI::loop() {
         drinksShot->loop();
     if (drinksMode != nullptr)
         drinksMode->loop();
+    if (drinksSystem != nullptr)
+        drinksSystem->loop();
     if (drinksAsk != nullptr)
         drinksAsk->loop();
 #endif
@@ -574,8 +578,8 @@ void DefaultUI::onWelcomeContinue() {
 void DefaultUI::changeScreen(ScreensEnum screen) {
 #if defined(GM_WIDE_UI) && defined(GM_DRINKS)
     // The drinks UI has no menu: what it held is on the drinks' sheet, and every way back to it leads to the drinks.
-    if (screen == SCREEN_ID_MENU_SCREEN_NEW)
-        screen = SCREEN_ID_BREW_SCREEN;
+    if (screen == SCREEN_ID_MENU_SCREEN_NEW || screen == SCREEN_ID_NEW_PROFILE_SCREEN)
+        screen = SCREEN_ID_BREW_SCREEN; // the profile picker too: a drink names its profile, chosen on the web
 #endif
     targetScreen = welcomeActive ? SCREEN_ID_WELCOME_SCREEN : screen;
     brewScreenState = BrewScreenState::Brew;
@@ -658,7 +662,10 @@ void DefaultUI::setupPanel() {
     drinksMode->coveredBy([this] { return drinksShot->visible(); });
     drinksHome->coveredBy([this] { return drinksShot->visible() || drinksMode->visible(); });
     drinksShot->pictureOfUnder([this](uint32_t bytes) { return drinksHome->pictureOfDrinks(bytes); });
-    drinksAsk = new DrinksAsk();
+    drinksSystem = new DrinksSystem(controller, this);
+    drinksSystem->init();
+    drinksSystem->coveredBy([this] { return drinksShot->visible(); });
+    drinksAsk = new DrinksAsk(controller, this);
     drinksAsk->init();
 #endif
     // First run boots straight into the welcome screen; it stays until the setup wizard finishes or is skipped

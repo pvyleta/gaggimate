@@ -190,9 +190,13 @@ bool DrinksPlugin::askBeforeBrew() {
         return false;
     if (_askingAboutGroup.exchange(false))
         return false; // asked already: the second press is the answer
+    const bool grinds = _controller->drinkGrindsNow();
+    if (_answeredBeforeGrind.exchange(false) && !grinds)
+        return false; // Brew now came before the drink's grind: its brew does not ask again
     const group_view::GroupView group = group_view::groupView(_controller);
-    // A grind first is not a shot; during the boost and its coast the warm-up holds shots itself.
-    if (_controller->getMode() != MODE_BREW || _controller->isActive() || _controller->drinkGrindsNow() || group.held ||
+    // A drink that grinds first asks before the grind, so that no coffee is ground for a shot that waits. During the
+    // boost and its coast the warm-up holds shots itself.
+    if (_controller->getMode() != MODE_BREW || _controller->isActive() || group.held ||
         group.group != group_view::GroupView::Group::Warming)
         return false;
     _askedAtMs = millis();
@@ -202,6 +206,7 @@ bool DrinksPlugin::askBeforeBrew() {
 
 void DrinksPlugin::brewNow() {
     _askingAboutGroup = false;
+    _answeredBeforeGrind = _controller->drinkGrindsNow();
     _groupAnswered = true;
     _controller->activate();
     _groupAnswered = false; // activate() may not have reached the ask (a fill first, say): it does not carry over

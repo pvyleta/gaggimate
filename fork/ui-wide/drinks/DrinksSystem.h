@@ -1,0 +1,73 @@
+#ifndef DRINKS_SYSTEM_H
+#define DRINKS_SYSTEM_H
+
+#include "DrinksWidgets.h"
+#include <WideUiFirst.h> // the wide layout's screens and objects, ahead of upstream's same-guarded headers
+#include <functional>
+#include <lvgl.h>
+
+class Controller;
+class DefaultUI;
+
+// The screens around the drinks, in their look, over upstream's (Petr, 2026-12-24: no stock screen in the drinks UI):
+// - standby, which is also the start-up and the error screen: the clock, and upstream's status line under it (waiting
+//   for the controller, a fault, an update, the autotune), in red while the machine is in an error state;
+// - the welcome of a first start, with the QR code to set the machine up, and Continue;
+// - Info, from the status bar's Wi-Fi icon: the QR code of the web UI, the versions and the network;
+// - a cleaning program running (descale, a timed flush): its step, the time and Stop.
+// Upstream's screen stays under it, and the controller's own handling of each case is unchanged.
+class DrinksSystem {
+  public:
+    DrinksSystem(Controller *controller, DefaultUI *ui) : _controller(controller), _ui(ui) {}
+    void init();
+    void loop();
+    bool visible() const { return _view != View::Hidden; }
+    // While this says so, the cleaning program's view waits behind what covers it (the drinks' own shot).
+    void coveredBy(std::function<bool()> covered) { _coveredBy = std::move(covered); }
+
+  private:
+    enum class View { Hidden, Standby, Welcome, Info, Program };
+    void build();
+    void buildStandby();
+    void buildAccess();
+    void buildProgram();
+    void show(View view);
+    void updateStandby();
+    void updateAccess();
+    void updateProgram();
+
+    static void onWake(lv_event_t *e);
+    static void onContinue(lv_event_t *e);
+    static void onInfoBack(lv_event_t *e);
+    static void onStop(lv_event_t *e);
+
+    Controller *_controller;
+    DefaultUI *_ui;
+    std::function<bool()> _coveredBy;
+    View _view = View::Hidden;
+    uint32_t _lastUpdateMs = 0;
+
+    lv_obj_t *_standby = nullptr; // the whole screen, status bar included
+    lv_obj_t *_clock = nullptr;
+    lv_obj_t *_status = nullptr;
+    lv_obj_t *_wakeHint = nullptr;
+
+    lv_obj_t *_access = nullptr; // the welcome and Info: a QR code and text beside it
+    lv_obj_t *_qr = nullptr;
+    lv_obj_t *_qrCaption = nullptr;
+    lv_obj_t *_accessTitle = nullptr;
+    lv_obj_t *_accessText = nullptr;
+    lv_obj_t *_continue = nullptr;
+    lv_obj_t *_backHint = nullptr;
+    bool _qrFilled = false;
+
+    lv_obj_t *_program = nullptr; // under the status bar
+    lv_obj_t *_programName = nullptr;
+    lv_obj_t *_programStep = nullptr;
+    lv_obj_t *_programTime = nullptr;
+    lv_obj_t *_programTotal = nullptr;
+    lv_obj_t *_stop = nullptr;
+    drinks_ui::ActivityBadge _badge;
+};
+
+#endif // DRINKS_SYSTEM_H

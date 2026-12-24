@@ -205,7 +205,7 @@ void DrinksShot::init() {
     lv_obj_add_flag(_steamButton, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(_steamLabel, LV_OBJ_FLAG_HIDDEN);
 
-    _groupHint = groupHint(_root, &drinks_font_text_16, 56 - kTop); // above the middle column, free before a shot
+    _groupHint = groupHint();
     _badge.build(_root, kButtonD, kColumnX[3], kButtonY, kPillY, &drinks_font_text_16);
 
     _graph = new DrinksGraph(_root, [this] {
@@ -253,11 +253,18 @@ void DrinksShot::tintStatusBar() {
 
 void DrinksShot::updateGroupHint(View view) {
     const group_view::GroupView group = group_view::groupView(_controller);
-    const bool show =
-        (view == View::Ready || view == View::Plan) && !group.held && group.group == group_view::GroupView::Group::Warming;
-    if (show == !lv_obj_has_flag(_groupHint, LV_OBJ_FLAG_HIDDEN))
-        return;
-    setHidden(_groupHint, !show);
+    char buf[24];
+    const char *text = group_view::statusText(group, buf, sizeof(buf));
+    const bool ready = view == View::Ready || view == View::Plan;
+    if (text != nullptr && setText(_groupHint, text)) {
+        lv_obj_update_layout(_groupHint);
+        centreAt(_groupHint, kGroupHintX, kTop / 2);
+    }
+    setHidden(_groupHint, !ready || text == nullptr);
+    // While the boost holds shots, Start shows that it waits.
+    const lv_opa_t opa = ready && group.held ? LV_OPA_40 : LV_OPA_COVER;
+    if (lv_obj_get_style_opa(_start, 0) != opa)
+        lv_obj_set_style_opa(_start, opa, 0);
 }
 
 void DrinksShot::setChildren(View view) {
@@ -1079,16 +1086,16 @@ void DrinksShot::setCaption(const std::string &name, const std::string &profile)
     _drinkName = name;
     _profileName = profile;
     _shownBar = -1;
-    // Up to two lines, as on the home; a longer name ends in an ellipsis.
+    // Up to three lines, as on the home; a longer name ends in an ellipsis.
     lv_label_set_long_mode(_name, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(_name, kNameW);
     lv_obj_set_height(_name, LV_SIZE_CONTENT);
     lv_label_set_text(_name, name.c_str());
     lv_obj_update_layout(_name);
-    const lv_coord_t twoLines = 2 * lv_font_get_line_height(&drinks_font_text_21);
-    if (lv_obj_get_height(_name) > twoLines) {
+    const lv_coord_t threeLines = 3 * lv_font_get_line_height(&drinks_font_text_21);
+    if (lv_obj_get_height(_name) > threeLines) {
         lv_label_set_long_mode(_name, LV_LABEL_LONG_DOT);
-        lv_obj_set_height(_name, twoLines);
+        lv_obj_set_height(_name, threeLines);
         lv_obj_update_layout(_name);
     }
     // Its first line where a single one sits; a second goes below.
@@ -1268,6 +1275,8 @@ void DrinksShot::start() {
         show(View::Hidden);
         return;
     }
+    if (group_view::groupView(_controller).held)
+        return; // the boost or its coast: the warm-up holds the shot, and the status bar says why
     if (DrinksPlugin::instance().askBeforeBrew())
         return;              // the group still warms: DrinksAsk asks, and its Brew now brews
     _controller->activate(); // the next loop() sees the brew and runs the shot from here

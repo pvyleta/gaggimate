@@ -1,6 +1,7 @@
 #ifndef DRINKS_WIDGETS_H
 #define DRINKS_WIDGETS_H
 
+#include "DrinksAssets.h"
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
@@ -125,12 +126,14 @@ inline void setY(lv_obj_t *obj, lv_coord_t y) {
 
 // What runs, shown at the last column's button: a ring around it that fills towards the target, and under it a pill
 // that names it, both in the activity's colour (Petr's pick, 2026-12-24).
-// Between the boiler's target and a warm group head (#380): brewing is allowed, after a question.
-inline lv_obj_t *groupHint(lv_obj_t *parent, const lv_font_t *font, int y) {
-    lv_obj_t *l = label(parent, font, lv_color_hex(0xFFB054));
-    lv_label_set_text(l, "Group still warming");
+// Between the boiler's target and a warm group head (#380): brewing is allowed, after a question. In the status bar,
+// in one place on the drinks and the brew screen, as the bar's other states.
+constexpr int kGroupHintX = 232; // the bar's free middle, between the temperature and the icons
+inline lv_obj_t *groupHint() {
+    lv_obj_t *l = label(lv_layer_top(), &drinks_font_text_16, lv_color_hex(0xFFB054));
+    lv_label_set_text(l, "Group warming");
     lv_obj_update_layout(l);
-    centreAt(l, kWidth / 2, y);
+    centreAt(l, kGroupHintX, kTop / 2);
     lv_obj_add_flag(l, LV_OBJ_FLAG_HIDDEN);
     return l;
 }

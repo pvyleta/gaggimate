@@ -1142,7 +1142,7 @@ class DrinksScreenTest(SimTestCase):
         profile = before[0]["profile"]
         mine = [dict(d, profile=profile) for d in drinks]
         self.assertNotIn("error", save_drinks(self.m, mine))
-        self.tap(506, 200)  # past a first start's welcome screen
+        self.tap(295, 194)  # Continue, past a first start's welcome screen
         gm.set_mode(self.m, "brew")
         deadline = time.monotonic() + 90  # the sim heats in about a minute and holds 10 s
         while not self.drinks_shown():
@@ -1464,6 +1464,48 @@ class DrinksGrindTests(DrinksScreenTest):
         self.tap(*self.START)  # Stop the brew
         self.wait(["process.active==false"], 5, "the stop button")
 
+    def set_group(self, query):
+        self.post(f"/sim/group?{query}")
+        self.addCleanup(lambda: self.post("/sim/group?state=off"))
+        time.sleep(1)
+
+    def asking(self):
+        r, g, b = self.pixel(178, 186)  # the question's filled Wait
+        return r > 200 and g > 200 and b > 180
+
+    def test_a_drink_that_grinds_asks_before_the_grind_while_the_group_warms(self):
+        self.grind_drink()
+        self.set_group("state=warming")
+        self.tap(67, 104)
+        self.tap(*self.START)
+        self.assertTrue(self.asking(), "Start ground without asking")
+        self.assertEqual(self.m.status().get("grind_active"), 0)
+        self.tap(178, 186)  # Wait
+        self.assert_stays_idle()
+        self.assertEqual(self.m.status().get("grind_active"), 0)
+        self.tap(*self.START)
+        self.assertTrue(self.asking(), "the second Start did not ask")
+        self.tap(358, 186)  # Brew now
+        self.wait(["grind_active==1"], 5, "Brew now grinds first")
+        self.wait(["grind_active==0"], 40, "the grind runs its time")
+        self.tap(*self.START)
+        self.assertFalse(self.asking(), "the brew after the grind asked again")
+        self.wait(["process.active==true"], 5, "the brew after the grind")
+        self.tap(*self.START)
+        self.wait(["process.active==false"], 5, "the stop button")
+
+    def test_start_waits_while_the_boost_holds_shots(self):
+        self.grind_drink()
+        self.set_group("state=warming&held=1&boost=90")
+        self.tap(67, 104)
+        self.tap(*self.START)
+        self.assertFalse(self.asking(), "the boost asked instead of holding")
+        self.assert_stays_idle()
+        self.assertEqual(self.m.status().get("grind_active"), 0)
+        r, g, b = self.pixel(*self.START)
+        self.assertLess(r, 200, f"Start does not look held: {(r, g, b)}")
+        self.assertTrue(self.colour_near((0xFF, 0xB0, 0x54), 190, 4, 280, 22), "no Boost in the status bar")
+
     def test_a_switch_left_on_never_brews(self):
         self.grind_drink()
         self.switch(True)
@@ -1606,3 +1648,67 @@ class StaleSettingsSaveTests(SimTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+
+@fork_only
+@unittest.skipUnless(WIDE, "the wide display's drinks UI (GM_SIM_ENV=display-sim-wide)")
+class DrinksNoStockScreenTests(DrinksScreenTest):
+    """No upstream screen shows in the drinks UI (Petr, 2026-12-24): the welcome, standby with its faults, Info, a
+    cleaning program and the warning question all have drinks versions over them."""
+
+    def assert_covered(self, what, seconds=1.5):
+        deadline = time.monotonic() + seconds
+        while True:
+            status, _h, body = self.m.http("GET", "/sim/screen")
+            self.assertEqual(status, 200, body[:200])
+            self.assertIn("covered=1", body.decode(), f"{what}: a stock screen shows ({body.decode().strip()})")
+            if time.monotonic() >= deadline:
+                return
+            time.sleep(0.25)
+
+    def test_no_stock_screen_ever_shows(self):
+        self.m.http("POST", "/api/settings", form={"setupDone": "false"})
+        self.addCleanup(lambda: self.m.http("POST", "/api/settings", form={"setupDone": "true"}))
+        time.sleep(1)
+        self.assert_covered("the welcome")
+        self.m.http("POST", "/api/settings", form={"setupDone": "true"})
+        time.sleep(1)
+        self.assert_covered("standby after the welcome")
+        self.post("/sim/controller/error?code=64")
+        time.sleep(1)
+        self.assert_covered("a fault")
+        self.post("/sim/controller/error?code=0")
+        self.post("/sim/controller/autotune?step=1")
+        time.sleep(1)
+        self.assert_covered("the autotune's result")
+        self.post("/sim/controller/restart?down=3000")
+        time.sleep(1)
+        self.assert_covered("waiting for the controller")
+        time.sleep(4)
+        self.home([{"id": "t-a", "name": "A", "weight": 36}])
+        self.assert_covered("the drinks")
+        self.tap(375, 14)
+        self.assert_covered("Info")
+        self.tap(268, 120, 268, 20)  # up: back
+        self.assertTrue(self.drinks_shown(), "Info did not lead back to the drinks")
+        self.tap(268, 40, 268, 220)
+        self.tap(468, 112)  # Descale, then Start
+        self.tap(358, 186)
+        self.wait(["process.active==true"], 5, "the descale")
+        self.assert_covered("the descale")
+        self.m.send({"tp": "req:process:deactivate"})
+        time.sleep(2)
+        self.assert_covered("after the descale")
+        warn = self.get_json("/api/settings")["warnTemperature"]
+        self.m.http("POST", "/api/settings", form={"warnTemperature": 2})
+        self.addCleanup(lambda: self.m.http("POST", "/api/settings", form={"warnTemperature": warn}))
+        gm.set_mode(self.m, "standby")
+        time.sleep(1)
+        gm.set_mode(self.m, "brew")
+        time.sleep(1)
+        self.tap(67, 104)
+        self.tap(469, 104)
+        self.assert_covered("the warning question")
+        self.tap(178, 186)  # Back, or Stop if the temperature was steady and the shot ran
+        self.m.send({"tp": "req:process:deactivate"})

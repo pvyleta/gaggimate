@@ -17,6 +17,7 @@ class DrinksHome; // fork/ui-wide/drinks: the wide display's drinks home (#384)
 class DrinksShot; // and its shot (#385)
 class DrinksMode; // steam, water and the grind in their look (#423)
 class DrinksAsk;  // its questions, over all of them
+class DrinksSystem; // standby, start-up, errors, Info, the welcome and the cleaning programs in their look
 #endif
 
 constexpr int RERENDER_INTERVAL_IDLE = 2500;
@@ -82,6 +83,13 @@ class DefaultUI {
         rerender = true;
     }
     bool isBrewConfirmVisible() const { return brewConfirmVisible; }
+#if defined(GM_WIDE_UI) && defined(GM_DRINKS)
+    // For the simulator's tests: whether a drinks screen covered the EEZ screen on the last pass.
+    bool drinksCoverScreen() const { return drinksCovered; }
+    // The drinks' own Info and welcome screens show the same QR code as upstream's.
+    void fillAccessQrCode(lv_obj_t *qrcode) { updateAccessQrCode(qrcode); }
+    bool isApActive() const { return apActive; }
+#endif
 
     void markDirty() { rerender = true; }
     void slideToNextScreen(FrameChange change) { frameChange = change; }
@@ -207,6 +215,7 @@ class DefaultUI {
     DrinksShot *drinksShot = nullptr;
     DrinksMode *drinksMode = nullptr;
     DrinksAsk *drinksAsk = nullptr;
+    DrinksSystem *drinksSystem = nullptr;
     bool drinksCovered = false; // a drinks screen covered the EEZ screen on the last pass
     unsigned long lastUiTick = 0;
     ScreensEnum lastTickScreen = SCREEN_ID_STANDBY_SCREEN;

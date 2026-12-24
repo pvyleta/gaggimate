@@ -103,6 +103,11 @@ void DrinksMode::build() {
     lv_obj_add_event_cb(_action, onAction, LV_EVENT_PRESSED, this);
     lv_obj_add_event_cb(_action, onAction, LV_EVENT_CLICKED, this);
     _actionGlyph = label(_action, &lv_font_montserrat_34, lv_color_black());
+    _actionPuff = lv_img_create(_action); // steam's: the puff, cream while it heats, black on cream once ready
+    lv_img_set_src(_actionPuff, &drinks_icon_puff_button);
+    lv_obj_set_style_img_recolor_opa(_actionPuff, LV_OPA_COVER, 0);
+    lv_obj_center(_actionPuff);
+    lv_obj_add_flag(_actionPuff, LV_OBJ_FLAG_HIDDEN);
     _actionLabel = label(_root, &drinks_font_text_20, kCream);
     _badge.build(_root, kButtonD, kColumnX[3], kButtonY, kPillY, &drinks_font_text_16);
 
@@ -144,8 +149,8 @@ void DrinksMode::show(int mode) {
     setHidden(_icon, water);
     setHidden(_symbol, !water);
     if (!water) {
-        lv_img_set_src(_icon, mode == MODE_STEAM ? &drinks_icon_puff : &drinks_icon_bean);
-        lv_img_set_zoom(_icon, mode == MODE_STEAM ? 2 * LV_IMG_ZOOM_NONE : LV_IMG_ZOOM_NONE); // the puff is a badge's size
+        // The puff at a button's size: LVGL 8 cannot zoom an alpha-only image.
+        lv_img_set_src(_icon, mode == MODE_STEAM ? &drinks_icon_puff_button : &drinks_icon_bean);
         lv_obj_update_layout(_icon);
         centreAt(_icon, kColumnX[0], kButtonY);
     }
@@ -154,8 +159,9 @@ void DrinksMode::show(int mode) {
     centreAt(_name, kColumnX[0], kNameY);
     lv_label_set_text(_number, "");
     // The steam temperature is set once, in the web UI; the grind's target and water's temperature stay here.
-    setHidden(_minus, mode == MODE_STEAM);
-    setHidden(_plus, mode == MODE_STEAM);
+    // No setters here (Petr, 2026-12-24): the drinks UI stays simple, and each target is a preset set on the web.
+    setHidden(_minus, true);
+    setHidden(_plus, true);
     _badge.hide();
     setHidden(_actionLabel, false);
     lv_obj_clear_flag(_root, LV_OBJ_FLAG_HIDDEN);
@@ -225,9 +231,9 @@ void DrinksMode::update() {
                 // Steam has no start: the wand's valve is the control. The circle tells when the steam is ready.
                 lv_obj_clear_flag(_action, LV_OBJ_FLAG_CLICKABLE);
                 lv_obj_set_style_bg_opa(_action, hot ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
-                lv_obj_set_style_text_color(_actionGlyph, hot ? lv_color_black() : kCream, 0);
-                lv_label_set_text(_actionGlyph, hot ? LV_SYMBOL_OK : "");
-                lv_obj_center(_actionGlyph);
+                lv_label_set_text(_actionGlyph, "");
+                lv_obj_set_style_img_recolor(_actionPuff, hot ? lv_color_black() : kCream, 0);
+                setHidden(_actionPuff, false);
             }
             showBadge(hot ? "Ready" : "Heating", activity::steaming(), hot ? 1.0f : f);
         } else {
@@ -289,6 +295,7 @@ void DrinksMode::setAction(bool running) {
     if (state == _actionState)
         return;
     _actionState = state;
+    setHidden(_actionPuff, true);
     lv_obj_add_flag(_action, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_style_bg_opa(_action, LV_OPA_COVER, 0);
     lv_obj_set_style_text_color(_actionGlyph, running ? kStopRed : lv_color_black(), 0);

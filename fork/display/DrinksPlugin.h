@@ -54,7 +54,8 @@ class DrinksPlugin : public Plugin {
     bool _brewAfterFill = false; // a brew asked for during it starts when it has run its time
 
     std::atomic<bool> _askingAboutGroup{false};
-    std::atomic<bool> _groupAnswered{false}; // Brew now: the next ask lets the brew through
+    std::atomic<bool> _groupAnswered{false};       // Brew now: the next ask lets the brew through
+    std::atomic<bool> _answeredBeforeGrind{false}; // and the brew after the drink's grind
     uint32_t _askedAtMs = 0;
 
     void startHeldFill();

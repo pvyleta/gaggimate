@@ -33,7 +33,7 @@ constexpr int kColumnW = kWidth / 4;
 // The home's drink buttons: larger than the other screens' round buttons, and higher, into the room under the status bar.
 constexpr int kDrinkD = 112;
 constexpr int kDrinkY = 100 - kTop;
-constexpr int kCaptionY = 184 - kTop; // the drink's name, one line or two
+constexpr int kCaptionY = 184 - kTop; // the drink's name, up to three lines
 constexpr int kStripH = 214 - kTop;
 constexpr int kDotsY = 216 - kTop;
 constexpr int kHintY = 231 - kTop;
@@ -75,7 +75,7 @@ void DrinksHome::init() {
     buildNumberView();
     _drinksView = plain(_root);
     lv_obj_set_size(_drinksView, kWidth, kHeight);
-    _groupHint = groupHint(_root, &drinks_font_text_16, 224 - kTop); // outside the drinks: their cached pictures leave it out
+    _groupHint = groupHint();
     // The row scrolls sideways only, a column at a time; an up or down swipe on it stays a gesture for the root.
     _strip = plain(_drinksView);
     lv_obj_set_size(_strip, kWidth, kStripH);
@@ -345,6 +345,7 @@ void DrinksHome::loop(ScreensEnum current, ScreensEnum target) {
     // The icon answers only with the drinks on top: under the brew screen, a shot or a mode screen it is not there.
     setHidden(_infoHit, !_visible || covered());
     setHidden(_topEdge, !_visible || covered());
+    setHidden(_groupHint, !_groupHintWanted || !_visible || covered());
     const bool screenChanged = current != _fontScreen;
     if (screenChanged || now - _lastUpdateMs >= kUpdateMs) {
         // The status bar's temperature and pressure, above the drinks and the shot and on the menu, a size up: the
@@ -395,7 +396,13 @@ void DrinksHome::update(uint32_t now) {
     setHidden(_numberView, !number);
     setHidden(_tint, !number); // a multiply layer over the drinks would slow every frame of their scrolling
     setHidden(_drinksView, number);
-    setHidden(_groupHint, number || !warm || _group.group != group_view::GroupView::Group::Warming);
+    char hint[24];
+    const char *hintText = group_view::statusText(_group, hint, sizeof(hint));
+    _groupHintWanted = !number && hintText != nullptr;
+    if (hintText != nullptr && setText(_groupHint, hintText)) {
+        lv_obj_update_layout(_groupHint);
+        centreAt(_groupHint, kGroupHintX, kTop / 2);
+    }
     setHidden(_dots, true); // the row's place shows in the drinks at its edges; the room went to bigger buttons
 
     const float fraction = warm ? 1.0f : warm_up::colourFraction(temp, target);
@@ -563,17 +570,17 @@ void DrinksHome::rebuildDrinks() {
         lv_label_set_text(c.playMark, LV_SYMBOL_PLAY);
         lv_obj_align(c.playMark, LV_ALIGN_CENTER, 1, 0);
 
-        // Only the name, which the web UI sets: on two lines if it needs them, and cut short past that.
+        // Only the name, which the web UI sets: on up to three lines (Petr, 2026-12-24), and cut short past that.
         lv_obj_t *name = label(cell, &drinks_font_text_21, _ink);
         lv_obj_set_width(name, kColumnW - 2); // "Cappuccino" on one line
         lv_obj_set_style_text_align(name, LV_TEXT_ALIGN_CENTER, 0);
         lv_label_set_long_mode(name, LV_LABEL_LONG_WRAP);
         lv_label_set_text(name, d.name.c_str());
         lv_obj_update_layout(name);
-        const lv_coord_t twoLines = 2 * lv_font_get_line_height(&drinks_font_text_21);
-        if (lv_obj_get_height(name) > twoLines) {
+        const lv_coord_t threeLines = 3 * lv_font_get_line_height(&drinks_font_text_21);
+        if (lv_obj_get_height(name) > threeLines) {
             lv_label_set_long_mode(name, LV_LABEL_LONG_DOT);
-            lv_obj_set_height(name, twoLines);
+            lv_obj_set_height(name, threeLines);
             lv_obj_update_layout(name);
         }
         centreAt(name, x, kCaptionY);

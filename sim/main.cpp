@@ -12,6 +12,9 @@
 #include <display/core/Controller.h>
 #include <display/plugins/ShotHistoryPlugin.h>
 #include <display/ui/default/DefaultUI.h>
+#if defined(GM_WIDE_UI) && defined(GM_DRINKS)
+#include <GroupView.h>
+#endif
 #include <fstream>
 #include <iterator>
 #include <sim_tasks.h>
@@ -119,6 +122,37 @@ int main(int argc, char **argv) {
         const std::vector<uint8_t> bmp((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
         req->send(req->beginResponse(200, "image/bmp", bmp.data(), bmp.size()));
     });
+#if defined(GM_WIDE_UI) && defined(GM_DRINKS)
+    //   GET  /sim/screen                       "screen=N covered=0|1": the EEZ screen, and whether a drinks screen hides it
+    gm_web_sim_route("/sim/screen", [](AsyncWebServerRequest *req) {
+        DefaultUI *ui = controller.getUI();
+        if (ui == nullptr) {
+            req->send(503, "text/plain", "no UI yet\n");
+            return;
+        }
+        req->send(200, "text/plain",
+                  String("screen=") + static_cast<int>(ui->getCurrentScreen()) +
+                      " covered=" + (ui->drinksCoverScreen() ? "1" : "0") + "\n");
+    });
+    //   POST /sim/group?state=warming&held=0&boost=90  the group warm-up's state as the drinks screens see it
+    //   (unknown, warming or warm; held: shots held; boost: the boost's seconds left); state=off ends the override
+    gm_web_sim_route("/sim/group", [](AsyncWebServerRequest *req) {
+        const String state = req->arg("state");
+        if (req->method() != HTTP_POST || state.isEmpty()) {
+            req->send(400, "text/plain", "POST /sim/group?state=off|unknown|warming|warm[&held=0|1][&boost=s]\n");
+            return;
+        }
+        group_view::SimOverride &o = group_view::simOverride();
+        o.set = state != "off";
+        o.view.group = state == "warming" ? group_view::GroupView::Group::Warming
+                       : state == "warm"  ? group_view::GroupView::Group::Warm
+                                          : group_view::GroupView::Group::Unknown;
+        o.view.held = req->arg("held").toInt() != 0;
+        o.view.boostSecondsLeft = static_cast<uint32_t>(req->arg("boost").toInt());
+        o.view.boosting = o.view.boostSecondsLeft > 0;
+        req->send(200, "text/plain", "ok\n");
+    });
+#endif
     gm_web_sim_route("/sim/controller/heater", [](AsyncWebServerRequest *req) {
         req->send(200, "text/plain", controller.getClientController()->lastBoilerStepResponse() + "\n");
     });

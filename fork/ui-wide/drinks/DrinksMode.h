@@ -53,6 +53,7 @@ class DrinksMode {
     lv_obj_t *_plus = nullptr;
     lv_obj_t *_action = nullptr;
     lv_obj_t *_actionGlyph = nullptr;
+    lv_obj_t *_actionPuff = nullptr;
     lv_obj_t *_actionLabel = nullptr;
     drinks_ui::ActivityBadge _badge; // what runs: a ring around the action, a pill under it
     int _shownMode = -1;
