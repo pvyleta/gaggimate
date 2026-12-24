@@ -328,6 +328,13 @@ void test_warm_start_does_not_boost() {
     Plant p;
     p.tb = TARGET - 3.0f;
     p.tg = 80.0f;
+    // While it watches a start with no boost, the group may well be warm: the UIs must not call it warming.
+    Warmup early;
+    early.configure("", RATE);
+    early.update(0, p.tb, 0.0f, 0.0f, false, true);
+    early.update(1000, p.tb, 0.1f, TARGET, true, true);
+    TEST_ASSERT_EQUAL(static_cast<int>(Phase::Settle), static_cast<int>(early.getPhase()));
+    TEST_ASSERT_EQUAL(static_cast<int>(Warmup::Group::Unknown), static_cast<int>(early.groupState()));
     const Run r = morning(w, p);
     TEST_ASSERT_FALSE(r.boosted);
     TEST_ASSERT_TRUE(w.isWarm());

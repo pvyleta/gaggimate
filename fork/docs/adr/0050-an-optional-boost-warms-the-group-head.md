@@ -31,14 +31,16 @@ extra heat must leave the boiler again before the shot.
    temperature, which lies the Temperature Offset below the target. A cold start boosts to the cap, a start close to
    the target barely, one whose group is already warm not at all. The boost ends at once on a shot or any process, a
    mode or target change, a bad reading, or after 6 minutes. Without a learned value `C` starts at the machine profile's
-   factor over `rate` (table below), or at `1.6 / rate` for a machine without one.
+   factor over `rate` (table below), or at `1.6 / rate` for a machine without one. `rate` is the autotune's measured
+   rise; without one it is the profile's rate from the table, else 1.2 C/s. The heater-rise check's per-profile step
+   (ADR 44) is not used: it errs slow on purpose, and a slow rate would oversize the boost.
 4. **Learning:** back at the target, the duty is averaged per 2 minutes; a three-point exponential fit gives the steady
    duty and the heat the group still takes. That heat, counted from when the boiler is back at the target, times 1.5 (two
    thirds of the extra boost heat reach the group before the boiler is back), added to the heat the boost delivered,
    gives the sample; a boost cut by its time limit teaches too. The gain was 3 until the first cold start on the
    machine: a model fitted to it overcorrected with 3, holding 130 C for minutes and overheating the group. The last 5 samples are
    kept (`gw_c`); `C` is their mean, without the highest and lowest once there are 5. A sample outside the boiler alone
-   (`1 / rate`, from the autotune's rise) to 6 times that counts as the bound: the first cold start on the machine
+   (`1 / rate`) to 6 times that counts as the bound: the first cold start on the machine
    (2026-12-24) gave 4 times with the old gain, which a drop threw away.
    A morning cut short by a shot or a mode change, after at least two full buckets at the target with the duty still
    falling, gives a lower bound instead: the last bucket's mean lies above the steady duty, so the heat above it since
@@ -56,7 +58,10 @@ extra heat must leave the boiler again before the shot.
    UI (#369) will show it.
    The status gives the UIs the phase (`gwp`), the boost's seconds left at full power (`gwb`, nothing about the coast)
    and the group (`gwg`): warming while the warm-up watches, warm once the fit says so, unknown when it watched no heating
-   to the end (feature off, a start cut short). A start while hot is watched too, so a restart ends in warm or unknown.
+   to the end (feature off, a start cut short). A start while hot is watched too, so a restart ends in warm or unknown;
+   it is warming only after a boost, since a start without one may well find the group warm. While the group is
+   warming, the web dashboard's brew button asks for a second press (the owner, 2026-12-24); the physical brew switch
+   brews at once.
 
 
 ### First guess per machine profile
@@ -76,6 +81,11 @@ the table; so does the Dedica, whose thermoblock has no boiler for the model.
 | `gaggia-classic-pro` | aluminium as above, or brass 1.35 kg in the Classic UP ([service manual][up]: brass, 120 ml, VERIFIED) | 105 ml operating ([CoffeeGeek][evo], VERIFIED) | as the Classic | 2.6 with brass | 2.3 |
 | `rancilio-silvia` | brass, about 1.5 kg (estimate) | 300 ml ([Rancilio][silvia], VERIFIED) | 0.9 kg group ([Home-Barista][hb], VERIFIED) + 0.55 kg (estimate) | 1.8 | 1.6 |
 | `delonghi-ecp` | stainless, about 350 g (estimate) | 180 ml ([101coffeemachines][ecp], UNVERIFIED) | 0.75 kg, 51 mm (estimate) | 1.8 | 1.6 |
+
+Without an autotune, `rate` is the profile's: heater power over the boiler-plus-water heat capacity above, rounded up to
+the fastest of the profile's boilers, so that the boost errs small (DERIVED; the heater powers are UNVERIFIED). Classic
+and Classic Pro 1.5 C/s (the owner's autotune measured 1.48, BENCH; 1370 W on a brass boiler gives 1.44); Silvia
+0.65 C/s (1100 W on about 1800 J/K gives 0.60); ECP 1.2 C/s (1100 W on about 930 J/K).
 
 Heat capacities used: aluminium 0.9, brass 0.38, stainless steel 0.5 and water 4.18 J/(g K). In the two-mass model
 (group conductance scaled with its mass from the owner's fit) each factor keeps the group within about 2 C of its steady

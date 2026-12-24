@@ -280,11 +280,13 @@ class Warmup {
     float lastSample() const { return lastC; }
     float lastSteadyDuty() const { return steadyDuty; }
 
-    // What the warm-up knows about the group. Unknown when it watched no heating up to the end: the feature off, a start
-    // cut short by a shot or a mode change, or the time before the first start.
+    // What the warm-up knows about the group. Warming only after a boost, the one sign that the group started cold: a
+    // start while hot is watched in Settle without one, and its group may well be warm. Unknown when it watched no
+    // heating up to the end: the feature off, a start cut short by a shot or a mode change, or the time before the first
+    // start.
     enum class Group : uint8_t { Unknown, Warming, Warm };
     Group groupState() const {
-        if (phase == Phase::Boost || phase == Phase::Coast || phase == Phase::Settle)
+        if (phase == Phase::Boost || phase == Phase::Coast || (phase == Phase::Settle && boosted))
             return Group::Warming;
         return phase == Phase::Done && warm ? Group::Warm : Group::Unknown;
     }
@@ -323,12 +325,14 @@ class Warmup {
         landedTime = 0.0f;
         learnable = false;
         warm = false;
+        boosted = false;
         phaseStartMs = nowMs;
         if (!idle)
             phase = Phase::Done;
-        else if (boiler < target - COLD_MARGIN_C && (boostC = boostFor(boiler, target)) >= target + MIN_BOOST_RISE_C)
+        else if (boiler < target - COLD_MARGIN_C && (boostC = boostFor(boiler, target)) >= target + MIN_BOOST_RISE_C) {
             phase = Phase::Boost;
-        else
+            boosted = true;
+        } else
             startSettle(nowMs); // already hot: only watch for the group
     }
 
@@ -442,6 +446,7 @@ class Warmup {
     float t0 = 0.0f, startTarget = 0.0f, usedC = 0.0f, boostC = 0.0f;
     float delivered = 0.0f, landedHeat = 0.0f, landedTime = 0.0f;
     bool learnable = false, warm = false, sawBand = false;
+    bool boosted = false; // this start began with a boost
     uint32_t phaseStartMs = 0, bucketStartMs = 0;
     float bucketSum = 0.0f, bucketTime = 0.0f;
     float m[3] = {};
