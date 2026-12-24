@@ -247,10 +247,8 @@ void DrinksSystem::updateAccess() {
     const bool welcome = _view == View::Welcome;
     const bool ap = _ui->isApActive();
     const bool online = !ap && WiFi.status() == WL_CONNECTED;
-    if (!_qrFilled) {
-        _ui->fillAccessQrCode(_qr);
-        _qrFilled = true;
-    }
+    if (!_qrFilled)
+        _qrFilled = _ui->fillAccessQrCode(_qr);
     setHidden(lv_obj_get_parent(_qr), !ap && !online);
     setHidden(_continue, !welcome);
     setHidden(_backHint, welcome);

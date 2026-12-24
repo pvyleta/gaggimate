@@ -86,8 +86,14 @@ class DefaultUI {
 #if defined(GM_WIDE_UI) && defined(GM_DRINKS)
     // For the simulator's tests: whether a drinks screen covered the EEZ screen on the last pass.
     bool drinksCoverScreen() const { return drinksCovered; }
-    // The drinks' own Info and welcome screens show the same QR code as upstream's.
-    void fillAccessQrCode(lv_obj_t *qrcode) { updateAccessQrCode(qrcode); }
+    // The drinks' own Info and welcome screens show the same QR code as upstream's. False while there is nothing to
+    // encode yet (no network), so the caller tries again.
+    bool fillAccessQrCode(lv_obj_t *qrcode) {
+        if (!apActive && !wifiConnected)
+            return false;
+        updateAccessQrCode(qrcode);
+        return true;
+    }
     bool isApActive() const { return apActive; }
 #endif
 
