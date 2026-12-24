@@ -81,11 +81,12 @@ Fault faultOf(const Controller *controller) {
         case ERROR_CODE_ZERO_CROSS:
             return {"Pump fault", "Switch the machine off and on."};
         case ERROR_CODE_HEATER_RISE:
-            return {"Boiler not heating", "Switch off and let it cool. If it comes back, check the heater and the thermocouple."};
+            return {"Boiler not heating",
+                    "Switch off and let it cool.\nIf it comes back, check the heater\nand the thermocouple."};
         case ERROR_CODE_RUNAWAY:
-            return {"Temperature fault", "Switch off and let it cool, then switch on."};
+            return {"Temperature fault", "Switch off and let it cool,\nthen switch on."};
         case ERROR_CODE_PRESSURE_SENSOR:
-            return {"Pressure sensor fault", "If it stays, switch the machine off and on."};
+            return {"Pressure sensor fault", "If it stays,\nswitch the machine off and on."};
         default:
             return {"Controller fault", "Switch the machine off and on."};
         }
