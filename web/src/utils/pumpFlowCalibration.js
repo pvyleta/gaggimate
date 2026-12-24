@@ -1,4 +1,5 @@
 import { t } from '@lingui/core/macro';
+import { parseCoefficients } from './manualPumpCalibration.js';
 
 // Pure pump-flow calibration math. No I/O, no state — safe to call from
 // anywhere (including tests). Same algorithm as the community `analyze.js`
@@ -54,18 +55,10 @@ export function analyze(samples, targetPressure) {
   return { volume, time, actualFlow, estimatedFlow, factor };
 }
 
-export function parseCoeffs(raw) {
-  const [c1, c9] = (raw || '').split(',').map(Number.parseFloat);
-  if (!Number.isFinite(c1) || !Number.isFinite(c9)) {
-    throw new TypeError(t`Current coefficients are not numeric: "${raw}"`);
-  }
-  return [c1, c9];
-}
-
 // The results panel's content. The coefficients the run started from are kept with the new ones: after a save the
 // settings hold the new pair, so reading the "before" side from them would show the new pair twice.
 export function calibrationResults(currentCoeffs, oneBar, nineBar) {
-  const [c1, c9] = parseCoeffs(currentCoeffs);
+  const [c1, c9] = parseCoefficients(currentCoeffs);
   return {
     oneBar,
     nineBar,

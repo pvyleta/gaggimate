@@ -113,6 +113,19 @@ test('a second save does not send back schedules another client changed', () => 
   );
 });
 
+test('a save keeps the dashboard layout, which is stored in the browser', t => {
+  const storage = { getItem: key => (key === 'dashboardLayout' ? 'order-last' : null) };
+  globalThis.window = { localStorage: storage };
+  globalThis.localStorage = storage;
+  t.after(() => {
+    delete globalThis.window;
+    delete globalThis.localStorage;
+  });
+  const { form, loaded: after } = savedFormState({ standbyBrightness: 0 }, false);
+  assert.equal(form.dashboardLayout, 'order-last');
+  assert.equal(after.dashboardLayout, 'order-last');
+});
+
 test('changed wake-up schedules are sent', () => {
   assert.deepEqual(save({ ...loaded, autowakeupSchedules: '06:30|1111100' }), {
     autowakeupSchedules: '06:30|1111100',

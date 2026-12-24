@@ -111,6 +111,15 @@ test('the Bluetooth-scale calibration refuses a pump model that is not numeric b
   assert.match(hook().logs.at(-1).msg, /not numeric/);
 });
 
+test('the Bluetooth-scale calibration refuses a polynomial model before the run', async () => {
+  machineCoeffs = '1,2,3,4';
+  globalThis.testShot = () => assert.fail('no run');
+  const hook = render(() => usePumpFlowCalibration({}));
+  await hook().start();
+  assert.equal(hook().phase, 'error');
+  assert.match(hook().logs.at(-1).msg, /"1,2,3,4" are a polynomial model/);
+});
+
 // A run of the kitchen-scale wizard: the hold at a steady 2 ml/s for the profile's time.
 function kitchenShot(profile) {
   const phase = profile.phases.at(-1);

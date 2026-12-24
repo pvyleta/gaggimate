@@ -1,3 +1,5 @@
+import { getDashboardLayout } from '../../utils/dashboardManager.js';
+
 // Shared between the settings page and the setup wizard.
 export const CHECKBOX_KEYS = [
   'tankLevelEnabled',
@@ -137,6 +139,8 @@ export function savedFormState(data, standbyDisplayEnabled) {
     ...(data.pid ? splitPidString(data.pid) : {}),
     ...splitButtons(data.buttonBehavior),
     standbyDisplayEnabled: data.standbyBrightness > 0 ? standbyDisplayEnabled : false,
+    // Stored in the browser, so the display's answer does not have it.
+    dashboardLayout: getDashboardLayout(),
   };
   const schedules = parseAutoWakeupSchedules(data.autowakeupSchedules);
   return { form, schedules, loaded: withSchedules(form, schedules) };
