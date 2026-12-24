@@ -114,12 +114,27 @@ test('gains of an autotune that finishes while the page asks to confirm are not 
   page,
   machine,
 }) => {
+  // A dialog stops the page, and a message that arrives meanwhile is handled after it. Done in the page, because the
+  // mocked socket's own messages reach Firefox at an unknown time after a dialog, unlike a real one's.
+  await page.addInitScript(() => {
+    const sockets = [];
+    window.WebSocket = class extends window.WebSocket {
+      constructor(...args) {
+        super(...args);
+        sockets.push(this);
+      }
+    };
+    window.confirm = () => {
+      const data = JSON.stringify({ tp: 'evt:autotune-result', pid: '30,3,300,0' });
+      setTimeout(() => sockets.at(-1).dispatchEvent(new MessageEvent('message', { data })));
+      return true;
+    };
+  });
   const gains = await typeGains(page, machine);
-  page.on('dialog', async dialog => {
-    autotune(machine, '30,3,300,0');
-    // Nothing on the page shows that the event has reached it: the dialog stops the page.
-    await new Promise(resolve => setTimeout(resolve, 300));
-    await dialog.accept();
+  await page.route('**/api/settings', route => {
+    // The machine has stored the new gains by the time the save arrives.
+    if (route.request().method() === 'POST') machine.settings.pid = '30,3,300,0';
+    return route.fallback();
   });
   const save = page.getByRole('button', { name: 'Save Settings' });
   await save.click();
