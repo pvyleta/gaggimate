@@ -9,12 +9,23 @@
 # and resolve runs there: claude-code-action refuses a push event ("Unsupported event type: push"). A dispatch from
 # the workflow token is one of the few events that token may start, and its actor is github-actions[bot].
 #
-# resolve: merges the base into the pull request's branch, and Claude (Sonnet, on the owner's subscription token
-# CLAUDE_CODE_OAUTH_TOKEN) resolves the conflicted files. Claude commits and pushes only when it is confident; the push
-# goes through the Claude GitHub App's token, so CI and the Claude review run on the merge commit as on any push, and
-# the review is what catches a bad resolution. When Claude is not confident, or the job fails, the pull request gets
-# the label and a comment, which reaches the agent or person who owns it. A labelled pull request is not tried again.
+# resolve: merges the base into the pull request's branch. GUARD leaves the conflicts to a person when one is in a file
+# on a safety or merge-gate path. Otherwise Claude (Sonnet, on the owner's subscription token CLAUDE_CODE_OAUTH_TOKEN)
+# resolves the conflicted files. Claude commits and pushes only when it is confident; the push goes through the Claude
+# GitHub App's token, so CI and the Claude review run on the merge commit as on any push, and the review is what catches
+# a bad resolution. When a person must resolve it, Claude is not confident or the job fails, the pull request gets the
+# label and a comment, which reaches the agent or person who owns it. A labelled pull request is tried again only by a
+# run that someone starts by hand with its number.
 # The App hands out its token only for a workflow whose file matches the default branch's copy.
+#
+# What Claude may do: read and search any file, change files of the checkout with Edit, and run the git commands that
+# --allowedTools names. Edit(*) covers only the checkout, where a bare Edit would also cover the runner's other files,
+# such as the program that hands git the token. .git is denied on top, because its config can name programs that git
+# runs. The rules without :* allow exactly that command: status, diff, commit --no-edit, and the push to the pull
+# request's own branch. Only add and rm take arguments. log, show, grep and other forms of diff have options that write
+# a file (--output) or run a program (--open-files-in-pager), so no rule allows them, and the history Claude needs is
+# written to a file for it. Claude Code also runs commands that it recognizes as read-only without a rule. A pre-push
+# hook runs GUARD again: a push that changes a file that did not conflict does not leave the runner.
 name: PR conflicts
 
 on:
@@ -23,13 +34,16 @@ on:
   workflow_dispatch:
     inputs:
       pr:
-        description: Pull request number (empty checks every open pull request into or from the branch it runs on)
+        description: Pull request number, also one with the conflict label (empty checks every open pull request into or from the branch it runs on)
         required: false
 
 permissions: {}
 
 env:
   SCRIPT: fork/scripts/ci/pr_conflicts.sh
+  GUARD: fork/scripts/ci/conflict_guard.py
+  # Someone started this run by hand for one pull request. The check job's own dispatches come from github-actions[bot].
+  RETRY: ${{ github.event_name == 'workflow_dispatch' && inputs.pr != '' && github.triggering_actor != 'github-actions[bot]' && '1' || '' }}
 
 jobs:
   check:
@@ -108,7 +122,8 @@ jobs:
     env:
       PR: ${{ matrix.pr }}
     steps:
-      # A run queued behind another for the same pull request finds the label when that one handed over.
+      # A run queued behind another for the same pull request finds the label when that one handed over. A run started
+      # by hand tries again all the same.
       - name: Read the pull request
         id: pr
         env:
@@ -116,26 +131,30 @@ jobs:
         run: |
           gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '
             "head=\(.head.ref)\nsha=\(.head.sha)\nbase=\(.base.ref)",
-            "skip=\([.labels[].name] | index("conflict") != null)"' >>"$GITHUB_OUTPUT"
+            "skip=\(env.RETRY != "1" and ([.labels[].name] | index("conflict") != null))"' >>"$GITHUB_OUTPUT"
       - uses: actions/checkout@v7
         if: steps.pr.outputs.skip != 'true'
         with:
           ref: ${{ steps.pr.outputs.head }}
           fetch-depth: 0
           persist-credentials: false
-      # From the commit this run is on (the default branch's tip), which has it: a stacked pull request's base may be
-      # older.
-      - name: Take the script from the commit this run is on
+      # The guard reads its lists from claude_review.py's rules and from install_needs_owner.py. All of it is the default
+      # branch's: a pull request must not loosen the list it is judged by, and a stacked one's base may be older.
+      - name: Take the scripts and the guard's lists from the default branch
         if: steps.pr.outputs.skip != 'true'
+        env:
+          DEFAULT: ${{ github.event.repository.default_branch }}
         run: |
-          git fetch --quiet --no-tags origin "$GITHUB_SHA"
-          git show "$GITHUB_SHA:$SCRIPT" >"$RUNNER_TEMP/script.tmp"
-          mv "$RUNNER_TEMP/script.tmp" "$RUNNER_TEMP/pr_conflicts.sh"
+          mkdir -p "$RUNNER_TEMP/tools"
+          git fetch --quiet --no-tags origin "refs/heads/$DEFAULT"
+          git archive FETCH_HEAD "$SCRIPT" "$GUARD" fork/scripts/ci/claude_review.py \
+            fork/scripts/dev/install_needs_owner.py .github/claude-review/rules.md | tar -x -C "$RUNNER_TEMP/tools"
       - name: Merge the base in
         if: steps.pr.outputs.skip != 'true'
         id: merge
         env:
           BASE: ${{ steps.pr.outputs.base }}
+          HEAD: ${{ steps.pr.outputs.head }}
           SHA: ${{ steps.pr.outputs.sha }}
         run: |
           if [[ "$(git rev-parse HEAD)" != "$SHA" ]]; then
@@ -143,16 +162,24 @@ jobs:
             exit 1
           fi
           git fetch --quiet --no-tags origin "$BASE"
-          git -c user.name=merge -c user.email=merge@localhost merge --no-ff --no-commit "origin/$BASE" || true
-          files=$(git diff --name-only --diff-filter=U)
-          if [[ -z "$files" ]]; then
+          git -c user.name=merge -c user.email=merge@localhost merge --no-ff --no-commit \
+            -m "Merge $BASE into $HEAD" "origin/$BASE" || true
+          if [[ -z "$(git ls-files --unmerged)" ]]; then
             echo "::notice::The merge has no conflicts here: GitHub's state was stale. The next event checks again."
             exit 0
           fi
-          { echo "files<<EOF"; echo "$files"; echo EOF; } >>"$GITHUB_OUTPUT"
+          # The commits of both sides that touch the conflicted files, for Claude to read. Inside .git, where git add
+          # does not see it.
+          git log --merge --left-right --patch >.git/conflict-history.txt
+          python3 "$RUNNER_TEMP/tools/$GUARD" --branch "$HEAD"
+          # Claude's push runs this hook. claude-code-action leaves hooks on in a workflow_dispatch run; one that turned
+          # them off (core.hooksPath) would drop this check without an error, so look for that when updating it.
+          printf '#!/bin/sh\nexec python3 "%s" --check-push %s %s\n' \
+            "$RUNNER_TEMP/tools/$GUARD" "$SHA" "$(git rev-parse MERGE_HEAD)" >.git/hooks/pre-push
+          chmod +x .git/hooks/pre-push
       - name: Resolve
         id: claude
-        if: steps.merge.outputs.files != ''
+        if: steps.merge.outputs.verdict == 'resolve'
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -165,19 +192,21 @@ jobs:
             ${{ steps.merge.outputs.files }}
 
             Resolve them so that the result keeps the intent of both sides. Read the repository's AGENTS.md or
-            CLAUDE.md for its rules, and `git log` / `git show` on both sides to learn what each change meant. Do not
-            change anything beyond the conflicts.
+            CLAUDE.md for its rules, and `.git/conflict-history.txt` to learn what each change meant: it holds the commits
+            that touch the conflicted files, `<` for this branch's and `>` for the base's. Do not change anything beyond
+            the conflicts: a push that changes a file without conflicts is refused.
 
-            Change files only with the Edit tool. In Bash, run only `git status`, `git diff`, `git log`, `git show`,
-            `git grep`, `git add`, `git rm`, `git commit` and `git push`, each as its own call with no `cd`, `&&`, `;`,
-            pipe or redirection: any other Bash command is denied.
+            Change files only with the Edit tool, and search with the Grep tool. In Bash, run only these commands,
+            exactly as written and each as its own call: `git status`, `git diff`, `git diff --check`,
+            `git add <file>`, `git rm <file>`, `git commit --no-edit` and
+            `git push origin HEAD:${{ steps.merge.outputs.branch }}`. Expect any other to be denied.
 
-            Only if you are confident the resolution is right: `git add` the files, check that `git diff --check` and
-            `git grep -nE '^(<<<<<<<|>>>>>>>) '` find nothing, commit with the message
-            "Merge ${{ steps.pr.outputs.base }} into ${{ steps.pr.outputs.head }}" (git commit --no-edit is fine), and
-            `git push origin HEAD:${{ steps.pr.outputs.head }}`. If you are not confident, for example when both sides
-            changed the same logic in ways that need a decision, a safety check or timing-critical code is involved,
-            or you would have to guess, do not commit or push.
+            Only if you are confident the resolution is right: check that `git diff --check` reports no leftover conflict
+            marker and that Grep finds no `^(<<<<<<<|>>>>>>>) ` in the files, `git add` them, run
+            `git commit --no-edit` (the merge's message is prepared), and push. If you are not confident, for example
+            when both sides changed the same logic in ways that need a decision, a safety check or timing-critical code
+            is involved, or you would have to guess, do not commit or push. If the push is refused, stop and say why in
+            summary.
 
             Answer with resolved = true only when the push succeeded. In summary, say in one to three plain sentences
             how you resolved each file, or what needs a decision and why.
@@ -186,14 +215,16 @@ jobs:
             --model sonnet
             --max-turns 80
             --permission-mode dontAsk
-            --allowedTools "Read,Edit,Grep,Glob,Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git grep:*),Bash(git add:*),Bash(git rm:*),Bash(git commit:*),Bash(git push:*)"
-            --disallowedTools "Write,NotebookEdit,WebFetch,WebSearch,Task"
+            --allowedTools "Read,Edit(*),Grep,Glob,Bash(git status),Bash(git diff),Bash(git diff --check),Bash(git add:*),Bash(git rm:*),Bash(git commit --no-edit),Bash(git push origin HEAD:${{ steps.merge.outputs.branch }})"
+            --disallowedTools "Edit(.git/**),Write,NotebookEdit,WebFetch,WebSearch,Task"
             --json-schema '{"type":"object","properties":{"resolved":{"type":"boolean"},"summary":{"type":"string"}},"required":["resolved","summary"],"additionalProperties":false}'
       - name: Report, or hand over to the pull request's owner
-        if: always() && steps.pr.outcome == 'success' && steps.pr.outputs.skip != 'true' && !(steps.merge.outcome == 'success' && steps.merge.outputs.files == '')
+        if: always() && steps.pr.outcome == 'success' && steps.pr.outputs.skip != 'true' && !(steps.merge.outcome == 'success' && steps.merge.outputs.verdict == '')
         env:
           GH_TOKEN: ${{ github.token }}
           RESULT: ${{ steps.claude.outputs.structured_output }}
+          FILES: ${{ steps.merge.outputs.files }}
+          REASON: ${{ steps.merge.outputs.reason }}
           SHA: ${{ steps.pr.outputs.sha }}
           BASE: ${{ steps.pr.outputs.base }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -203,12 +234,26 @@ jobs:
           now=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .head.sha)
           if [[ "$resolved" == true && "$now" != "$SHA" ]]; then
             gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -f body="<!-- pr-conflicts -->
-          Merged \`$BASE\` in and resolved the conflicts automatically ([run]($RUN)): $summary" >/dev/null
+          Merged \`$BASE\` in and resolved the conflicts automatically ([run]($RUN)): $summary
+
+          These files had conflicts:
+
+          $FILES" >/dev/null
           elif [[ "$now" != "$SHA" ]]; then
             echo "::notice::The branch moved while this ran; the push that moved it is checked again."
           else
-            # Fails the job when the script step did not run: a red run is seen, a silent one is not.
-            bash "$RUNNER_TEMP/pr_conflicts.sh" flag "$PR" "This pull request conflicts with \`$BASE\`, and the automatic resolution did not push ([run]($RUN)). Merge \`$BASE\` into the branch, resolve the conflicts and push. The \`conflict\` label comes off once it merges cleanly.${summary:+
+            todo="Merge \`$BASE\` into the branch, resolve the conflicts and push. The \`conflict\` label comes off once it merges cleanly."
+            if [[ -n "$REASON" ]]; then
+              text="was not resolved automatically ([run]($RUN)). $todo
+
+          $REASON"
+            elif [[ -z "$RESULT" ]]; then
+              text="the resolver could not run, or stopped without an answer: see [the run]($RUN). To try again, start the workflow \"PR conflicts\" by hand with this pull request's number. Or do it yourself. $todo"
+            else
+              text="the automatic resolution did not push ([run]($RUN)). $todo${summary:+
 
           Why: $summary}"
+            fi
+            # Fails the job when the script step did not run: a red run is seen, a silent one is not.
+            bash "$RUNNER_TEMP/tools/$SCRIPT" flag "$PR" "This pull request conflicts with \`$BASE\`, and $text"
           fi

@@ -2721,6 +2721,10 @@ msgstr "Settimana scorsa"
 msgid "Last: {lastTime} · {shotsSince, plural, one {# shot since} other {# shots since}}"
 msgstr "Ultima: {lastTime} · {shotsSince, plural, one {# estrazione fatta } other {# estrazioni fatte }}"
 
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "Leave Steam mode first."
+msgstr "Esci prima dalla modalità vapore."
+
 #: src/pages/ShotAnalyzer/components/library/LibrarySection.jsx
 msgid "Length (Long)"
 msgstr "Durata (lunghi)"
@@ -5551,6 +5555,7 @@ msgid "Still in steam mode"
 msgstr "Ancora in modalità vapore"
 
 #: src/components/BoilerCooling.jsx
+#: src/components/PumpFlowCalibration/Footer.jsx
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Stop"
@@ -6021,6 +6026,14 @@ msgstr "Il macinacaffè raggiunge GaggiMate a questo indirizzo, quindi entrambi 
 msgid "The heater runs at full power for up to 10 seconds. The test passes as soon as the boiler temperature has risen by a few degrees, which can take up to 30 more seconds on a larger boiler."
 msgstr "La resistenza funziona a piena potenza per un massimo di 10 secondi. Il test è superato non appena la temperatura della caldaia è salita di qualche grado, cosa che può richiedere fino a 30 secondi in più con una caldaia più grande."
 
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "The machine did not start the run."
+msgstr "La macchina non ha avviato la prova."
+
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "The machine did not take this run's profile ({reason}), so nothing was started. Wait a moment and try again."
+msgstr "La macchina non ha accettato il profilo di questa prova ({reason}), quindi non è stato avviato nulla. Attendi un momento e riprova."
+
 #: src/app/appSettings.js
 msgid "The machine has been in steam mode for 5 minutes."
 msgstr "La macchina è in modalità vapore da 5 minuti."
@@ -6033,6 +6046,10 @@ msgstr "La macchina è occupata, riprova tra un momento."
 msgid "The machine is busy. Stop the running process and try again."
 msgstr "La macchina è occupata. Arresta il processo in corso e riprova."
 
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "The machine is not ready. The Dashboard shows why."
+msgstr "La macchina non è pronta. La dashboard mostra il motivo."
+
 #: src/pages/SetupWizard/index.jsx
 msgid "The machine restarts and connects to your network. Connect this device to {ssid} as well, then open <0>http://{host}</0> or scan the QR code on the machine's display."
 msgstr "La macchina si riavvia e si connette alla tua rete. Connetti anche questo dispositivo a {ssid}, poi apri <0>http://{host}</0> o scansiona il codice QR sul display della macchina."
@@ -6044,6 +6061,10 @@ msgstr "La fase Measure ha avuto una media di {holdPressure} bar invece di {pres
 #: src/components/PumpFlowCalibration/manual/useManualCalibration.js
 msgid "The Measure phase lasted {holdTime} s of {holdSeconds} s. Was the run stopped early?"
 msgstr "La fase Measure è durata {holdTime} s su {holdSeconds} s. Il ciclo è stato fermato prima?"
+
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "The mode or profile was changed on the machine, so this run did not start."
+msgstr "La modalità o il profilo è stato cambiato sulla macchina, quindi questa prova non è partita."
 
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "The physical reservoir sensor takes priority."
@@ -6060,6 +6081,10 @@ msgstr "Il profilo è stato probabilmente aggiornato dopo la registrazione di qu
 #: src/pages/Settings/PluginCard.jsx
 msgid "The profile's dose is saved to the shot history."
 msgstr "La dose del profilo viene salvata nella cronologia shot."
+
+#: src/components/PumpFlowCalibration/manual/useManualCalibration.js
+msgid "The pump model on the machine changed between the two runs at {pressure} bar. Repeat both runs."
+msgstr "Il modello della pompa sulla macchina è cambiato tra le due prove a {pressure} bar. Ripeti entrambe le prove."
 
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "The pump never drops below this while it has a pressure or flow target above zero, so the motor driver does not shut down mid-shot. 0 turns it off."

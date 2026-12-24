@@ -150,8 +150,10 @@ export function runRatio(grams, pumped) {
     : Number.NaN;
 }
 
-// The factor for one pressure from its short and long run, each { grams, pumped, holdTime }.
+// The factor for one pressure from its short and long run, each { grams, pumped, holdTime, coeffs }. Both estimates must
+// come from the same pump model (coeffs), or their difference means nothing.
 export function computeFactor(pressure, short, long) {
+  if (short.coeffs !== long.coeffs) throw new CalibrationError('coeffs-changed', { pressure });
   const grams = long.grams - short.grams;
   const pumped = long.pumped - short.pumped;
   const time = long.holdTime - short.holdTime;
@@ -183,6 +185,15 @@ export function newCoefficients(raw, factors) {
   const [c1, c9] = parseCoefficients(raw);
   const scale = (c, f) => (f === undefined ? String(c) : (c * f).toFixed(3));
   return `${scale(c1, factors[1])},${scale(c9, factors[9])}`;
+}
+
+// The pump model the results are factors on: each pressure's coefficient as it was during that pressure's runs, because
+// the setting can change between them. A pressure without a result has the other one's.
+export function measuredCoefficients(results) {
+  const at1 = results[1]?.coeffs ?? results[9]?.coeffs;
+  const at9 = results[9]?.coeffs ?? at1;
+  if (at1 === at9) return at1 ?? null;
+  return `${parseCoefficients(at1)[0]},${parseCoefficients(at9)[1]}`;
 }
 
 // The summary's coefficients, before and after. Once saved, the pair that was saved: the settings form then holds the

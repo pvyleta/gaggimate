@@ -303,19 +303,25 @@ Only when the owner asks (AGENTS.md hard rule 5). The owner runs it, or an agent
 ### 7.1 Whether the owner must agree
 
 An agent may install a test build or a release on its own only when the build leaves alone what switches the heater, the
-pump or the valve: the controller, the J1 link and the module's process code (AGENTS.md hard rule 5,
-[ADR 23](../adr/0023-what-an-agent-may-install-without.md)). That is read from the diff, not judged:
+pump or the valve (AGENTS.md hard rule 5, [ADR 23](../adr/0023-what-an-agent-may-install-without.md)). That is read from
+the diff, not judged:
 
 1. `python fork/scripts/bench/gm.py update` shows what both boards run (`module`, `controller`), whether the module
    installs by tag, the latest release its last check found and whether it offers it. It changes nothing.
 2. `python fork/scripts/dev/install_needs_owner.py <module> <controller> <new tag>`, with the `module` and `controller`
    values of step 1 copied as they are, compares each running tag with the new one over the paths listed in the script:
-   the controller's libraries and sources, `fork/stm32`, `lib/NanoPbComm`, the build scripts, both `platformio.ini`
-   files, and the module's process and controller code. The two values differ when the BlackPill kept or went back to
-   another build (a rejected trial, a controller flashed over the ST-Link); the files of both diffs count. Exit 0: the
-   owner's yes is not needed. Exit 1: it is, and the script lists the files that decide it. Exit 2: it cannot tell, for
-   example because a tag cannot be fetched or a running build is not a tag (an untagged USB or ST-Link build); ask the
-   owner.
+   - the controller's libraries and sources, `fork/stm32`, `fork/lib/gm_hooks` and `lib/overrides`;
+   - the J1 link: `lib/NanoPbComm` and `fork/lib/gm_j1`;
+   - the build scripts and both `platformio.ini` files;
+   - the module's process and controller code, its switch handling (`ButtonHandler`, `SwitchResync.h`), and the plugins
+     `BoilerFillPlugin.cpp` and `AutoWakeupPlugin`;
+   - all of `fork/display`, `fork/wide` and `fork/ui-wide`;
+   - the touch UI's `DefaultUI` and `eez/actions.cpp` in `src/display/ui/default`.
+
+   The two values differ when the BlackPill kept or went back to another build (a rejected trial, a controller flashed
+   over the ST-Link); the files of both diffs count. Exit 0: the owner's yes is not needed. Exit 1: it is, and the script
+   lists the files that decide it. Exit 2: it cannot tell, for example because a tag cannot be fetched or a running build
+   is not a tag (an untagged USB or ST-Link build); ask the owner.
 3. A build that changes a safety path (AGENTS.md hard rule 1) also needs the set-up of
    [mains-test-rules.md](../safety/mains-test-rules.md) before it is installed.
 
