@@ -41,14 +41,26 @@ export function useDashboardState() {
   const isBrewing = mode === 1;
   const isGrinding = mode === 4;
   // The firmware flags a flush (utility process) so this state survives re-renders and reloads.
-  const flushRunning = !!p?.u && isActive;
+  // Cold water through the boiler and out of the steam wand: a utility process too, but no flush.
+  const brewGuard = s.brewGuard ?? null;
+  const isCooling = isActive && brewGuard?.cooling === 'running';
+  const flushRunning = !!p?.u && isActive && !isCooling;
   const flushFinished = !!p?.u && isFinished;
   const isFlushing = flushPending || flushRunning;
   // The boost warm-up has the boiler above brew temperature: the firmware refuses shots and flushes.
   const brewHeld = isBrewing && !isActive && !isFinished && !!s.brewHeld;
-  // Shots are allowed again, but the warm-up still sees the group taking heat: a shot asks first.
+  // The boiler is above the limit for a shot, and no warm-up is the reason: the firmware refuses shots, not flushes.
+  const tooHot = isBrewing && !isActive && !isFinished && brewGuard?.hold === 'too-hot';
+  // Shots are allowed again, but the warm-up still sees the group taking heat: a shot asks first. Off the target the
+  // firmware asks already, and one question is enough.
   const groupWarming =
-    isBrewing && !isActive && !isFinished && !brewHeld && s.groupState === 'warming';
+    isBrewing &&
+    !isActive &&
+    !isFinished &&
+    !brewHeld &&
+    !tooHot &&
+    !brewGuard?.offTarget &&
+    s.groupState === 'warming';
 
   const isSmartGrindEnabled = settings?.smartGrindActive || false;
   const altRelayFunction = settings?.altRelayFunction ?? 1;
@@ -110,6 +122,7 @@ export function useDashboardState() {
     setFlushPending(true);
     apiService.request({ tp: 'req:flush:start' }).catch(() => setFlushPending(false));
   };
+  const startCooling = () => send('req:cool:start');
   // Ends a hold-to-flush (flush duration 0); the firmware ignores it for a fixed-length flush.
   const stopFlush = () => {
     if (!isFlushing) return;
@@ -150,6 +163,9 @@ export function useDashboardState() {
     systemReady,
     systemMessage,
     brewHeld,
+    tooHot,
+    brewGuard,
+    isCooling,
     groupWarming,
     currentTemperature: s.currentTemperature,
     targetTemperature: s.targetTemperature,
@@ -203,6 +219,7 @@ export function useDashboardState() {
     clear,
     startFlush,
     stopFlush,
+    startCooling,
     raiseTemp,
     lowerTemp,
     raiseTarget,

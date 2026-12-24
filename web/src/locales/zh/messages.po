@@ -595,6 +595,7 @@ msgstr "平均重量流量"
 #: src/components/PumpFlowCalibration/Footer.jsx
 #: src/pages/DashboardSettings/index.jsx
 #: src/pages/Home/BrewConfirmModal.jsx
+#: src/pages/Home/CoolBoilerModal.jsx
 #: src/pages/ProfileEdit/ExtendedProfileForm.jsx
 #: src/pages/ProfileEdit/StandardProfileForm.jsx
 #: src/pages/Settings/tabs/SystemTab.jsx
@@ -927,6 +928,7 @@ msgstr "点击打开库。使用下方的导入或将文件拖放到此处进行
 #: src/app/MachineSetup.jsx
 #: src/components/VisualizerUploadModal.jsx
 #: src/pages/Home/BrewConfirmModal.jsx
+#: src/pages/Home/CoolBoilerModal.jsx
 #: src/pages/Settings/PatchNotes.jsx
 #: src/pages/ShotHistory/ConfirmDeleteModal.jsx
 msgid "Close"
@@ -1155,6 +1157,8 @@ msgstr "收敛增益"
 msgid "Convert to Pro"
 msgstr "转换为 Pro"
 
+#: src/pages/Home/BoilerNotice.jsx
+#: src/pages/Home/CoolBoilerModal.jsx
 #: src/pages/Settings/tabs/CalibrationTab.jsx
 msgid "Cool the boiler"
 msgstr "冷却锅炉"
@@ -1166,6 +1170,30 @@ msgstr "已冷却到 {target} °C。"
 #: src/components/BoilerCooling.jsx
 msgid "Cooled to {target} °C. The machine is in Standby."
 msgstr "已冷却到 {target} °C。机器处于待机状态。"
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Cooled. Close the steam valve."
+msgstr ""
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Cooling stopped: the tank is low. Close the steam valve."
+msgstr ""
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Cooling stopped. Close the steam valve."
+msgstr ""
+
+#: src/pages/Home/cards/ProfileCard.jsx
+msgid "Cooling the boiler"
+msgstr ""
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Cooling: {degrees} °C"
+msgstr ""
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Cooling: {degrees} °C, about {left} s left"
+msgstr ""
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
 msgid "Could not delete calibration profile: {message}"
@@ -2111,6 +2139,10 @@ msgstr "字段"
 #: src/pages/ShotAnalyzer/components/shotChart/single/useShotChartReplayExport.js
 msgid "File export failed."
 msgstr "文件导出失败。"
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Fill the tank to cool the boiler."
+msgstr ""
 
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Fill the water tank and close the steam knob."
@@ -3483,6 +3515,7 @@ msgctxt "pump mode"
 msgid "Off"
 msgstr "关闭"
 
+#: src/pages/Home/BoilerNotice.jsx
 #: src/pages/Home/cards/MachineLevelsCard.jsx
 #: src/utils/metricDefinitions.js
 msgid "OK"
@@ -4281,6 +4314,10 @@ msgstr "泵水量目标"
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 msgid "pumped, estimated"
 msgstr "泵出量（估算）"
+
+#: src/pages/Home/CoolBoilerModal.jsx
+msgid "Put the steam wand in a deep, empty jug and open the steam valve. Steam comes out first, then hot water."
+msgstr ""
 
 #: src/pages/Statistics/utils/statisticsSearchDsl.js
 msgid "Query clause {clauseNumber}: {valueError}"
@@ -5407,6 +5444,7 @@ msgid "Start calibration"
 msgstr "开始校准"
 
 #: src/components/BoilerCooling.jsx
+#: src/pages/Home/CoolBoilerModal.jsx
 msgid "Start cooling"
 msgstr "开始冷却"
 
@@ -5576,6 +5614,10 @@ msgstr "停止回放并恢复图表"
 msgid "Stop when"
 msgstr "停止条件"
 
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Stopped after a minute, not cool yet. Check the tank before you start again."
+msgstr ""
+
 #: src/pages/ShotAnalyzer/services/analyzer/exitReasons.js
 msgid "Stopped: Manually"
 msgstr "已停止：手动"
@@ -5583,6 +5625,10 @@ msgstr "已停止：手动"
 #: src/pages/ShotAnalyzer/services/analyzer/exitReasons.js
 msgid "Stopped: Safety timeout"
 msgstr "已停止：安全超时"
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Stopped: the boiler isn't cooling. Check the steam valve and the tank."
+msgstr ""
 
 #: src/components/BoilerCooling.jsx
 msgid "Stopped. The machine is in Standby."
@@ -5968,6 +6014,10 @@ msgstr "系统中检测到 BLDC 泵附加组件。你可以使用以下数值更
 msgid "The boiler is already hot, so the heater works."
 msgstr "锅炉已经是热的，说明加热器工作正常。"
 
+#: src/pages/Home/BrewConfirmModal.jsx
+msgid "The boiler is at {boiler} °C, the target is {target} °C."
+msgstr ""
+
 #: src/app/appSettings.js
 msgid "The boiler reached brew temperature."
 msgstr "锅炉已达到冲煮温度。"
@@ -6254,6 +6304,14 @@ msgstr "切换固定曲线优先"
 #: src/pages/ShotAnalyzer/components/library/LibrarySection.jsx
 msgid "Toggle pinned shots first"
 msgstr "切换固定萃取优先"
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Too hot to brew: {degrees} °C. Brewing is possible from {limit} °C, in about {minutes} min."
+msgstr ""
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Too hot to brew: {degrees} °C. Brewing is possible from {limit} °C."
+msgstr ""
 
 #: src/pages/ShotAnalyzer/components/analysisTable/AnalysisTable.jsx
 #: src/pages/Statistics/components/PhaseStatistics.jsx

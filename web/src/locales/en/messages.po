@@ -595,6 +595,7 @@ msgstr "Avg. Weight Flow"
 #: src/components/PumpFlowCalibration/Footer.jsx
 #: src/pages/DashboardSettings/index.jsx
 #: src/pages/Home/BrewConfirmModal.jsx
+#: src/pages/Home/CoolBoilerModal.jsx
 #: src/pages/ProfileEdit/ExtendedProfileForm.jsx
 #: src/pages/ProfileEdit/StandardProfileForm.jsx
 #: src/pages/Settings/tabs/SystemTab.jsx
@@ -927,6 +928,7 @@ msgstr "Click to open the library. Use Import below or drop files here to import
 #: src/app/MachineSetup.jsx
 #: src/components/VisualizerUploadModal.jsx
 #: src/pages/Home/BrewConfirmModal.jsx
+#: src/pages/Home/CoolBoilerModal.jsx
 #: src/pages/Settings/PatchNotes.jsx
 #: src/pages/ShotHistory/ConfirmDeleteModal.jsx
 msgid "Close"
@@ -1155,6 +1157,8 @@ msgstr "Convergence Gain"
 msgid "Convert to Pro"
 msgstr "Convert to Pro"
 
+#: src/pages/Home/BoilerNotice.jsx
+#: src/pages/Home/CoolBoilerModal.jsx
 #: src/pages/Settings/tabs/CalibrationTab.jsx
 msgid "Cool the boiler"
 msgstr "Cool the boiler"
@@ -1166,6 +1170,30 @@ msgstr "Cooled to {target} °C."
 #: src/components/BoilerCooling.jsx
 msgid "Cooled to {target} °C. The machine is in Standby."
 msgstr "Cooled to {target} °C. The machine is in Standby."
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Cooled. Close the steam valve."
+msgstr "Cooled. Close the steam valve."
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Cooling stopped: the tank is low. Close the steam valve."
+msgstr "Cooling stopped: the tank is low. Close the steam valve."
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Cooling stopped. Close the steam valve."
+msgstr "Cooling stopped. Close the steam valve."
+
+#: src/pages/Home/cards/ProfileCard.jsx
+msgid "Cooling the boiler"
+msgstr "Cooling the boiler"
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Cooling: {degrees} °C"
+msgstr "Cooling: {degrees} °C"
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Cooling: {degrees} °C, about {left} s left"
+msgstr "Cooling: {degrees} °C, about {left} s left"
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
 msgid "Could not delete calibration profile: {message}"
@@ -2111,6 +2139,10 @@ msgstr "Fields"
 #: src/pages/ShotAnalyzer/components/shotChart/single/useShotChartReplayExport.js
 msgid "File export failed."
 msgstr "File export failed."
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Fill the tank to cool the boiler."
+msgstr "Fill the tank to cool the boiler."
 
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Fill the water tank and close the steam knob."
@@ -3483,6 +3515,7 @@ msgctxt "pump mode"
 msgid "Off"
 msgstr "Off"
 
+#: src/pages/Home/BoilerNotice.jsx
 #: src/pages/Home/cards/MachineLevelsCard.jsx
 #: src/utils/metricDefinitions.js
 msgid "OK"
@@ -4281,6 +4314,10 @@ msgstr "Pumped-water target"
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 msgid "pumped, estimated"
 msgstr "pumped, estimated"
+
+#: src/pages/Home/CoolBoilerModal.jsx
+msgid "Put the steam wand in a deep, empty jug and open the steam valve. Steam comes out first, then hot water."
+msgstr "Put the steam wand in a deep, empty jug and open the steam valve. Steam comes out first, then hot water."
 
 #: src/pages/Statistics/utils/statisticsSearchDsl.js
 msgid "Query clause {clauseNumber}: {valueError}"
@@ -5407,6 +5444,7 @@ msgid "Start calibration"
 msgstr "Start calibration"
 
 #: src/components/BoilerCooling.jsx
+#: src/pages/Home/CoolBoilerModal.jsx
 msgid "Start cooling"
 msgstr "Start cooling"
 
@@ -5576,6 +5614,10 @@ msgstr "Stop replay and restore chart"
 msgid "Stop when"
 msgstr "Stop when"
 
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Stopped after a minute, not cool yet. Check the tank before you start again."
+msgstr "Stopped after a minute, not cool yet. Check the tank before you start again."
+
 #: src/pages/ShotAnalyzer/services/analyzer/exitReasons.js
 msgid "Stopped: Manually"
 msgstr "Stopped: Manually"
@@ -5583,6 +5625,10 @@ msgstr "Stopped: Manually"
 #: src/pages/ShotAnalyzer/services/analyzer/exitReasons.js
 msgid "Stopped: Safety timeout"
 msgstr "Stopped: Safety timeout"
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Stopped: the boiler isn't cooling. Check the steam valve and the tank."
+msgstr "Stopped: the boiler isn't cooling. Check the steam valve and the tank."
 
 #: src/components/BoilerCooling.jsx
 msgid "Stopped. The machine is in Standby."
@@ -5968,6 +6014,10 @@ msgstr "The BLDC pump addon was detected in your system. You can change the pump
 msgid "The boiler is already hot, so the heater works."
 msgstr "The boiler is already hot, so the heater works."
 
+#: src/pages/Home/BrewConfirmModal.jsx
+msgid "The boiler is at {boiler} °C, the target is {target} °C."
+msgstr "The boiler is at {boiler} °C, the target is {target} °C."
+
 #: src/app/appSettings.js
 msgid "The boiler reached brew temperature."
 msgstr "The boiler reached brew temperature."
@@ -6254,6 +6304,14 @@ msgstr "Toggle pinned profiles first"
 #: src/pages/ShotAnalyzer/components/library/LibrarySection.jsx
 msgid "Toggle pinned shots first"
 msgstr "Toggle pinned shots first"
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Too hot to brew: {degrees} °C. Brewing is possible from {limit} °C, in about {minutes} min."
+msgstr "Too hot to brew: {degrees} °C. Brewing is possible from {limit} °C, in about {minutes} min."
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Too hot to brew: {degrees} °C. Brewing is possible from {limit} °C."
+msgstr "Too hot to brew: {degrees} °C. Brewing is possible from {limit} °C."
 
 #: src/pages/ShotAnalyzer/components/analysisTable/AnalysisTable.jsx
 #: src/pages/Statistics/components/PhaseStatistics.jsx

@@ -599,6 +599,7 @@ msgstr "Flusso di peso medio"
 #: src/components/PumpFlowCalibration/Footer.jsx
 #: src/pages/DashboardSettings/index.jsx
 #: src/pages/Home/BrewConfirmModal.jsx
+#: src/pages/Home/CoolBoilerModal.jsx
 #: src/pages/ProfileEdit/ExtendedProfileForm.jsx
 #: src/pages/ProfileEdit/StandardProfileForm.jsx
 #: src/pages/Settings/tabs/SystemTab.jsx
@@ -931,6 +932,7 @@ msgstr "Fai clic per aprire la libreria. Usa Importa qui sotto o trascina qui i 
 #: src/app/MachineSetup.jsx
 #: src/components/VisualizerUploadModal.jsx
 #: src/pages/Home/BrewConfirmModal.jsx
+#: src/pages/Home/CoolBoilerModal.jsx
 #: src/pages/Settings/PatchNotes.jsx
 #: src/pages/ShotHistory/ConfirmDeleteModal.jsx
 msgid "Close"
@@ -1159,6 +1161,8 @@ msgstr "Guadagno di convergenza"
 msgid "Convert to Pro"
 msgstr "Converti in Pro"
 
+#: src/pages/Home/BoilerNotice.jsx
+#: src/pages/Home/CoolBoilerModal.jsx
 #: src/pages/Settings/tabs/CalibrationTab.jsx
 msgid "Cool the boiler"
 msgstr "Raffredda la caldaia"
@@ -1170,6 +1174,30 @@ msgstr "Raffreddata a {target} °C."
 #: src/components/BoilerCooling.jsx
 msgid "Cooled to {target} °C. The machine is in Standby."
 msgstr "Raffreddata a {target} °C. La macchina è in Standby."
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Cooled. Close the steam valve."
+msgstr ""
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Cooling stopped: the tank is low. Close the steam valve."
+msgstr ""
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Cooling stopped. Close the steam valve."
+msgstr ""
+
+#: src/pages/Home/cards/ProfileCard.jsx
+msgid "Cooling the boiler"
+msgstr ""
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Cooling: {degrees} °C"
+msgstr ""
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Cooling: {degrees} °C, about {left} s left"
+msgstr ""
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
 msgid "Could not delete calibration profile: {message}"
@@ -2115,6 +2143,10 @@ msgstr "Campi"
 #: src/pages/ShotAnalyzer/components/shotChart/single/useShotChartReplayExport.js
 msgid "File export failed."
 msgstr "Esportazione del file non riuscita."
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Fill the tank to cool the boiler."
+msgstr ""
 
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Fill the water tank and close the steam knob."
@@ -3487,6 +3519,7 @@ msgctxt "pump mode"
 msgid "Off"
 msgstr "Spenta"
 
+#: src/pages/Home/BoilerNotice.jsx
 #: src/pages/Home/cards/MachineLevelsCard.jsx
 #: src/utils/metricDefinitions.js
 msgid "OK"
@@ -4285,6 +4318,10 @@ msgstr "Obiettivo acqua pompata"
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 msgid "pumped, estimated"
 msgstr "pompata, stimata"
+
+#: src/pages/Home/CoolBoilerModal.jsx
+msgid "Put the steam wand in a deep, empty jug and open the steam valve. Steam comes out first, then hot water."
+msgstr ""
 
 #: src/pages/Statistics/utils/statisticsSearchDsl.js
 msgid "Query clause {clauseNumber}: {valueError}"
@@ -5411,6 +5448,7 @@ msgid "Start calibration"
 msgstr "Avvia calibrazione"
 
 #: src/components/BoilerCooling.jsx
+#: src/pages/Home/CoolBoilerModal.jsx
 msgid "Start cooling"
 msgstr "Avvia raffreddamento"
 
@@ -5580,6 +5618,10 @@ msgstr "Interrompi il replay e ripristina il grafico"
 msgid "Stop when"
 msgstr "Arresta quando"
 
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Stopped after a minute, not cool yet. Check the tank before you start again."
+msgstr ""
+
 #: src/pages/ShotAnalyzer/services/analyzer/exitReasons.js
 msgid "Stopped: Manually"
 msgstr "Arrestato: manualmente"
@@ -5587,6 +5629,10 @@ msgstr "Arrestato: manualmente"
 #: src/pages/ShotAnalyzer/services/analyzer/exitReasons.js
 msgid "Stopped: Safety timeout"
 msgstr "Arrestato: timeout di sicurezza"
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Stopped: the boiler isn't cooling. Check the steam valve and the tank."
+msgstr ""
 
 #: src/components/BoilerCooling.jsx
 msgid "Stopped. The machine is in Standby."
@@ -5972,6 +6018,10 @@ msgstr "Nel sistema è stato rilevato l'add-on pompa BLDC. Puoi modificare le ca
 msgid "The boiler is already hot, so the heater works."
 msgstr "La caldaia è già calda, quindi la resistenza funziona."
 
+#: src/pages/Home/BrewConfirmModal.jsx
+msgid "The boiler is at {boiler} °C, the target is {target} °C."
+msgstr ""
+
 #: src/app/appSettings.js
 msgid "The boiler reached brew temperature."
 msgstr "La caldaia ha raggiunto la temperatura di erogazione."
@@ -6258,6 +6308,14 @@ msgstr "Attiva/disattiva profili fissati in cima"
 #: src/pages/ShotAnalyzer/components/library/LibrarySection.jsx
 msgid "Toggle pinned shots first"
 msgstr "Attiva/disattiva shot fissati in cima"
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Too hot to brew: {degrees} °C. Brewing is possible from {limit} °C, in about {minutes} min."
+msgstr ""
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Too hot to brew: {degrees} °C. Brewing is possible from {limit} °C."
+msgstr ""
 
 #: src/pages/ShotAnalyzer/components/analysisTable/AnalysisTable.jsx
 #: src/pages/Statistics/components/PhaseStatistics.jsx

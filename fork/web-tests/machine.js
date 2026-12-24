@@ -104,6 +104,16 @@ export class Machine {
     return this.requests.filter(r => r.tp === type);
   }
 
+  // Pushes a status frame, as the module does whenever something in it changes. The page merges it into the last one.
+  status(fields) {
+    this.#socket.send(JSON.stringify({ tp: 'evt:status', ...fields }));
+  }
+
+  // Pushes any other event.
+  event(message) {
+    this.#socket.send(JSON.stringify(message));
+  }
+
   // Drops the connection as a Wi-Fi gap does. The page reconnects by itself about a second later.
   async drop() {
     await this.#socket.close();
