@@ -398,12 +398,8 @@ J5 (PB15), J27 (USART1 on PA9 and PA10), J2 beyond the I2C1 bus it shares with t
 
 The V3 has no GaggiMate ID divider, so the V3 build skips upstream's board detection: `detectBoard()` takes
 `GAGGIUINO_V3_STM32` directly and logs it ([ADR 8](../adr/0008-skip-board-detection-in-the-gaggiuino.md)). Nothing checks
-the hardware first. A check of the MAX31855 and the ADC did until 2026-12-10
-([ADR 30](../adr/0030-remove-the-boot-time-hardware-check.md)): it added no safety, since a dead amplifier makes every read
-fail, so the sensor-error cut-off latches within about 3 s and the heater never comes on. A dead ADC never gets its task
-started, so the task watchdog stops the controller about 2 s after start-up, on every boot; one that dies later is caught
-by the stale-pressure stop (T-72). It identified an ADS1015 on the owner's board (BENCH, L-155), which is
-what `-DGM_ADC_ADS1015` builds for.
+the hardware first: the cut-offs and the task watchdog catch a dead amplifier or ADC
+([ADR 30](../adr/0030-remove-the-boot-time-hardware-check.md)).
 
 ## 10. The legacy Gaggiuino firmware
 
