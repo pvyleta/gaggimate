@@ -1615,6 +1615,23 @@ class DrinksHotBoilerTests(DrinksScreenTest):
         time.sleep(1.0)
         self.stop()
 
+    def test_the_off_target_question_closes_once_the_boiler_is_there(self):
+        self.boiler(93, hold=False)
+        self.home([{"id": "t-a", "name": "A", "weight": 36}])
+        self.addCleanup(lambda: self.post("/sim/boiler?temp=93&hold=0"))
+        self.m.http("POST", "/api/settings", form={"warnTemperature": 1, "warnFlush": 1})  # home() restores both
+        self.boiler(97)
+        time.sleep(2)
+        self.tap(67, 104)
+        self.tap(*self.START)
+        self.assertTrue(self.asking(), "Start did not ask")
+        self.boiler(93)  # at the drink's temperature: the question's reason is gone
+        deadline = time.time() + 5
+        while self.asking() and time.time() < deadline:
+            time.sleep(0.3)
+        self.assertFalse(self.asking(), "the question stayed after the boiler reached its target")
+        self.assert_stays_idle(1.0)
+
 
 @fork_only
 @unittest.skipUnless(WIDE, "the drinks' grind step (GM_SIM_ENV=display-sim-wide)")

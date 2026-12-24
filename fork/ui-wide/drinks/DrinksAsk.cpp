@@ -138,6 +138,15 @@ void DrinksAsk::wordWarnings() {
     const guard_view::GuardView boiler = guard_view::guardView(_controller);
     std::string title = "Brew anyway?";
     std::string text;
+    const bool error = _controller->getWarnings().hasError();
+    if (_shown != Question::Warnings) {
+        _askedOffTarget = boiler.offTarget; // what the question was raised for
+        _askedError = error;
+    } else if (_askedOffTarget && !boiler.offTarget && !_askedError) {
+        // Its only reason has gone: the boiler reached the drink's temperature while it asked.
+        _controller->cancelBrewConfirm();
+        return;
+    }
     _offTarget = boiler.offTarget;
     if (_offTarget) {
         const int shot = wholeDegrees(_controller->getProfileManager()->getSelectedProfile().temperature);
@@ -148,7 +157,7 @@ void DrinksAsk::wordWarnings() {
         std::snprintf(buf, sizeof(buf), "Boiler %d\xC2\xB0, this drink %d\xC2\xB0.", now, shot);
         text = buf;
     }
-    if (!_offTarget || _controller->getWarnings().hasError()) {
+    if (!_offTarget || error) {
         if (!text.empty())
             text += "\n";
         text += _controller->getWarnings().getLabels().c_str();

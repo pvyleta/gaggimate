@@ -907,11 +907,12 @@ void DrinksShot::open(const drinks::Drink &drink, lv_obj_t *under) {
     const bool drawn = !_preparedKey.empty() && keyOf(drink) == _preparedKey;
     fill(drink);
     _readyAtMs = lv_tick_get();
-    _openedAtMs = _readyAtMs;
     _drinkId = drink.id;
     _under = under;
     show(View::Ready);
     slideIn(drawn); // down over the drinks, by itself
+    // From the slide's end: the panel reads no touch while it slides, so a second tap is read only after it.
+    _openedAtMs = lv_tick_get();
 }
 
 void DrinksShot::placeNumber() {

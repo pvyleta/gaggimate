@@ -38,8 +38,10 @@ class DrinksAsk {
     bool _offTarget = false;
     std::string _coolText;
     std::string _groupText;
-    uint8_t _result = 0;      // how the cooling ended, as shown
-    bool _resultSeen = false; // its OK pressed: the module keeps the result a while longer
+    bool _askedOffTarget = false; // the brew confirm was raised for the boiler off its target
+    bool _askedError = false;     // and for a warning set to Error
+    uint8_t _result = 0;          // how the cooling ended, as shown
+    bool _resultSeen = false;     // its OK pressed: the module keeps the result a while longer
 };
 
 #endif // DRINKS_ASK_H
