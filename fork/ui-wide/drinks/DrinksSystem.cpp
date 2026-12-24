@@ -72,7 +72,7 @@ void DrinksSystem::buildStandby() {
     lv_obj_add_event_cb(_standby, onWake, LV_EVENT_CLICKED, this);
     // A screensaver: the clock large and dim (Petr, 2026-12-24); a fault or status line makes it smaller and leaves
     // the line bright.
-    _clock = label(_standby, &drinks_font_clock_180, kClockDim);
+    _clock = label(_standby, &drinks_font_clock_140, kClockDim);
     lv_obj_set_style_text_letter_space(_clock, -6, 0);
     // Upstream's status line, on one line: a longer one scrolls slowly, from its beginning (Petr, 2026-12-24).
     _status = label(_standby, &drinks_font_text_24, kAmber);
@@ -238,8 +238,8 @@ void DrinksSystem::updateStandby() {
     setHidden(_wakeHint, status[0] != '\0');
     const bool idle = status[0] == '\0';
     // The large clock for a 24-hour time; a 12-hour one with its " PM" is too wide and takes the smaller font, still
-    // dim. "00:00", the widest, measures about 500 px, which leaves room for the burn-in shifts below.
-    const lv_font_t *clockFont = idle && std::strchr(time, ' ') == nullptr ? &drinks_font_clock_180 : &drinks_font_number_96;
+    // dim. "00:00", the widest, measures about 390 px, well clear of the edges with the burn-in shifts below.
+    const lv_font_t *clockFont = idle && std::strchr(time, ' ') == nullptr ? &drinks_font_clock_140 : &drinks_font_number_96;
     if (lv_obj_get_style_text_font(_clock, LV_PART_MAIN) != clockFont) {
         lv_obj_set_style_text_font(_clock, clockFont, 0);
         moved = true;
