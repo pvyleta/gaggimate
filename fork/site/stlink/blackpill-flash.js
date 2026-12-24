@@ -307,8 +307,10 @@ class Flash {
     await this.t.write32(FLASH_CR, CR_LOCK);
   }
 
-  async massErase(onProgress) {
+  async massErase(onProgress, onStart) {
     await this.t.write32(FLASH_CR, CR_MER | CR_PSIZE_X32);
+    // Before the write that starts it: if that write's answer is lost, the chip may be erasing all the same.
+    onStart?.();
     await this.t.write32(FLASH_CR, CR_MER | CR_PSIZE_X32 | CR_STRT);
     const start = Date.now();
     for (;;) {
@@ -417,9 +419,14 @@ export async function closeStlink(stlink) {
   }
 }
 
-// The whole install. `step(name)` names each stage, `progress(fraction)` reports within it, `log(text)` adds a line.
-// Throws FlashError (or a USB error) and stops at the first problem.
-export async function flashBlackPill(stlink, images, { log = () => {}, step = () => {}, progress = () => {} } = {}) {
+// The whole install. `step(name)` names each stage, `progress(fraction)` reports within it, `log(text)` adds a line, and
+// `erasing()` says that the chip's old contents are gone from here on. Throws FlashError (or a USB error)
+// and stops at the first problem.
+export async function flashBlackPill(
+  stlink,
+  images,
+  { log = () => {}, step = () => {}, progress = () => {}, erasing = () => {} } = {},
+) {
   checkImages(images);
   const target = new Target(stlink);
   const flash = new Flash(target);
@@ -466,7 +473,7 @@ export async function flashBlackPill(stlink, images, { log = () => {}, step = ()
   step('Erasing the whole chip');
   await flash.unlock();
   log('Erasing: this removes Gaggiuino, or whatever the BlackPill held');
-  await flash.massErase(progress);
+  await flash.massErase(progress, erasing);
   progress(1);
   log('Erased');
 

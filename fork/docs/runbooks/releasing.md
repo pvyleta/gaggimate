@@ -165,7 +165,8 @@ Which part is whose:
 - **Upstream's:** every other Update offer, which is upstream's semver comparison (section 9.2). It compares the words
   as text, so a new release word must sort after the word it replaces, in lower case, or modules on the old releases are
   not offered it; and after the `g` of test builds, which a module on a test build from before ADR 42 needs. It also reads only up to the third dot, so a build number is glued to the
-  word (section 9.1).
+  word (section 9.1). The word must not contain `tag` (as `stage` or `vintage` do): the update check replaces every `tag`
+  in the release's address with `download` (`lib/OTA/src/common.cpp`), and would look for a release that does not exist.
 
 Why the tags look like this is in section 9.1.
 
@@ -408,6 +409,8 @@ and `--yes`. It never creates, moves or pushes a release's tag; for a test build
 There is no controller image without the bootloader: the BlackPill runs the bootloader and its slots, and such an image,
 written at `0x08000000`, would remove them. There is no `filesystem.bin` either: the firmware formats LittleFS
 when it cannot mount it. The factory image ends with the app, so it leaves LittleFS and the second app slot as they were.
+It erases the module's settings (Wi-Fi, PID, autotune result, calibration), even when the flasher's own erase is declined:
+its gaps are 0xFF, and one of them covers the settings' partition (NVS).
 
 The release's text is `RELEASE_NOTES.md`, generated in the staging folder unless `--notes-file` gives one: the commit,
 what each file is for, a warning that the controller switches a mains heater with pointers to the mains rules, this
@@ -449,7 +452,7 @@ It cannot be combined with a real run.
 
 Actions are on for the fork. The fork's own workflows (`fork-*.yml`) are not checked by the release script; `fork-apk.yml`
 publishes the APK and nothing else. Upstream's publishing workflows are disabled through the API, with their files unchanged.
-`gh workflow list --all -R pvyleta/gaggimate` shows the states (read on 2026-12-12):
+`gh workflow list --all -R pvyleta/gaggimate` shows the states (read on 2026-12-24):
 
 | Workflow | Runs on | State | What a pushed `v*` tag does |
 |---|---|---|---|
@@ -462,6 +465,9 @@ publishes the APK and nothing else. Upstream's publishing workflows are disabled
 | `fork-apk.yml` | a published release, by hand, and pull requests that touch the app | active | Nothing: it runs when the release is published, and attaches the APK to that release (section 10). |
 | `fork-pages.yml` | pushes to `master` that change the install guide, a published release, and by hand | active | Nothing: it runs when the release is published, and rebuilds the install guide so it points at the new release. |
 | `fork-sim-nightly.yml` | a nightly schedule, and by hand | active | Nothing. |
+| `fork-coderabbit.yml` | pull requests into `master` and `feature/**` | active | Nothing. |
+| `fork-pr-conflicts.yml` | every pushed branch, and by hand | active | Nothing: it does not run for tags. |
+| `fork-upstream-reviews.yml` | an hourly schedule, and by hand | active | Nothing. |
 | `claude-review.yml` | pull requests | active | Nothing. |
 | `claude.yml` | comments and reviews | `disabled_manually` | Nothing. |
 | CodeQL default setup | the default branch, pull requests and a weekly schedule | active | Nothing. |
@@ -574,8 +580,10 @@ Then record the secrets in [environment.md](../development/environment.md) with 
 2. When the release is published (not a test build), `fork-apk.yml` builds the `fork` build type from the release's tag,
    checks the application id, name and signature, and attaches `mateuino.apk` to the release. If the secrets of
    section 10.2 are missing it fails and says so; set them and run the workflow again from Actions with the tag.
-3. A new APK is needed only when native code changes (`web/android`, plugins), and then `appMinNativeVersion` in
-   `web/package.json` says which app version a UI bundle needs.
+3. A new APK is needed only when native code changes (`web/android`, plugins). Then install the new APK first: nothing
+   stops an old one from taking the new UI. The app's guard, `minAppVersion` in `app-web.json` (`appMinNativeVersion` in
+   `web/package.json`), counts in the store app's versions (`1.0.0` now), and the fork's APK is numbered after the
+   firmware (`1.10.0.<N>`), so it passes.
 
 A pull request that touches the app builds an unsigned APK only to check that the build still works.
 

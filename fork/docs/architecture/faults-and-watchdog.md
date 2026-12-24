@@ -600,7 +600,7 @@ built to close it, in the way 3D-printer firmware does (Marlin's heating watch),
 
 The owner switched the check off on 2026-12-09 ([ADR 26](../adr/0026-the-heater-rise-check-is-off.md)) and on again on
 2026-12-12 ([ADR 43](../adr/0043-the-heater-rise-check-is-on.md)), with a window from the autotune and its own error
-(#352); its limits are still untried on the machine (T-93, [#184](https://github.com/pvyleta/gaggimate/issues/184)). `controller-stm32-blackpill` and its slot builds set both
+(#352); no run with it on the machine is recorded (T-93, [#431](https://github.com/pvyleta/gaggimate/issues/431)). `controller-stm32-blackpill` and its slot builds set both
 `GM_HEATER_RISE_GUARD`, which calls the check from the loop task, and `GM_HEATER_RISE_TRIP`, which lets it stop the
 heater; the latch hold (section 7.3) is in every STM32 build without either. A build with the trip but without the guard
 does not compile (`#error` in `fork/stm32/app/gm_controller_hooks.cpp`). A build with the guard alone, as those from T-95
@@ -643,8 +643,8 @@ The decision is `heater_rise_guard::Guard` in `fork/stm32/lib/runtime/src/Heater
 host test `test/fork/test_heater_rise_guard`. With `GM_HEATER_RISE_TRIP`, `GmControllerHooks::checkHeaterRise()`
 (`fork/stm32/app/gm_controller_hooks.cpp`) feeds it after the latch hold, about every 250 ms: the brew
 boiler's filtered reading (`brewTemperature->read()`), `Heater::getDutyCycle()`, whether the heater is on (a setpoint above
-0 or an autotune: the output keeps its last value in Standby) and whether water is drawn (pump power above 0 or the brew
-pump power above 0). It watches the brew boiler only. On a trip it logs `Heater runaway: output ...% for ... s, reading ...,
+0 or an autotune: the output keeps its last value in Standby) and whether water is drawn (pump power
+above 0). It watches the brew boiler only. On a trip it logs `Heater runaway: output ...% for ... s, reading ...,
 lowest ..., from ..., needs +3 C. Thermocouple off the boiler?` and calls `GmControllerHooks::heaterRiseShutdown()`:
 heater, pump and valve off, `ERROR_CODE_HEATER_RISE` (65) latched until the controller restarts with
 `latch_hold::latchUnlessLatched()` (an over-temperature or zero-cross fault latched first stays the one reported), and
@@ -836,6 +836,7 @@ is logged, but the counters and maxima keep accumulating, so the first record af
 | `test_zero_cross` | 20 cases: the rules with a model of PSM's interrupt (debounce, divider, level accumulator). Ten minutes of full power at 50 Hz and every power at 50 and 60 Hz never trip; one missing edge never trips; edges that stop with the gate high are cut at 26 ms; an off command with no edge after it is cut; part power, an idle detector, a boot without mains, a stray edge, mains after boot, edges that resume after a fault, and the clock's wrap |
 | `test_latch_hold` | 21 cases: errors 4, 64, 65 and 66 are held and 0 and 5 are not; 4, 64 and 65 latch until a restart; each output alone counts (either boiler's setpoint and autotune, pump power, a pump target at power 0, valve, refill, aux); the decision; the race replayed step by step for each held error; the zero-cross fault and the heater-rise trip replace 0, 5 and 66, never a latched fault, also when another task changes the error between the load and the compare-and-set |
 | `test_heater_rise_guard` | 36 cases. Fifteen drive the decision directly (the trip when the window ends, 3 C in time, 2.9 C not, the rise from the lowest reading, a falling reading, each condition that holds it off, a sensor in error and NaN, the counter wrapping, a fresh start after a trip). Six check the window: 45 s without a step response or with a broken one, 20.9 s for this machine's, the rise term for a slow boiler, the clamp to 10 and 45 s, a set window, a valve open without the pump. Fifteen run it against the two boiler models with the owner's PID gains, the 0.25 C steps and the controller's filter, each with the window its own autotune gives and the slow one also with the measured one's: the first heat-up from 20 C and from 5 C, a 60 s flush, a 2-minute shot, shots back to back, hot water, three minutes of steaming, steam from cold, an autotune from cold and from hot, setpoint steps up and down, Standby and back; none trips, and no window runs past 16 s (measured model) or 21 s (slow model). A sensor stuck at 30 C trips one window after the start, one that comes off at brew temperature trips with the boiler below 140 C (20.9 s) or 167 C (45 s), and Brew without mains trips after 45 s |
+| `test_profile_boiler_step` | 3 cases: the step response that three machine profiles bring before an autotune ([ADR 44](../adr/0044-machine-profiles-bring-a-heater-rise-window.md)) gives a 35 s window, longer than the 20.9 s this machine measured, and every other profile keeps 45 s |
 
 ### 9.2 The BlackPill sim
 
@@ -951,7 +952,9 @@ seen for kinds 9 and 10, the heater output driven low at the stop (section 9.4).
   [#163](https://github.com/pvyleta/gaggimate/issues/163)), the heater-rise check (T-77,
   [#169](https://github.com/pvyleta/gaggimate/issues/169)), the pressure sensor error (T-72,
   [#164](https://github.com/pvyleta/gaggimate/issues/164)), and the stop of a stalled pump task with its gate on (test
-  fault 11, [#175](https://github.com/pvyleta/gaggimate/issues/175)), which needs zero-crosses. Safety paths are tested on the machine only with the set-up of
+  fault 11, [#175](https://github.com/pvyleta/gaggimate/issues/175)), which needs zero-crosses.
+  [#431](https://github.com/pvyleta/gaggimate/issues/431) asks the owner which of these checks stay open.
+  Safety paths are tested on the machine only with the set-up of
   [mains-test-rules.md](../safety/mains-test-rules.md).
 - **Built and host-tested only**: the latch hold ([#312](https://github.com/pvyleta/gaggimate/issues/312),
   `test_latch_hold`). No sim test reaches the race it closes (`fork/sim-stm32/README.md`, "Not reached in the sim").
