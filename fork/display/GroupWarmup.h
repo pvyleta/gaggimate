@@ -37,8 +37,9 @@
 // learns.
 //
 // The controller's own stops are untouched: MAX_BOOST_C is below the steam temperature the boiler reaches daily, the boost
-// ends after MAX_BOOST_MS whatever happens, and any shot, mode change, new target or bad reading hands the boiler back
-// to the target at once. The module refuses shots and flushes while holdsBrew(). Pure, no Arduino: test/fork/test_group_warmup.
+// ends after MAX_BOOST_MS whatever happens, and any shot, mode change or bad reading hands the boiler back to the target
+// at once; a new brew temperature re-aims the boost at it, and a grind does not end it. The module refuses shots and
+// flushes while holdsBrew(). Pure, no Arduino: test/fork/test_group_warmup.
 namespace group_warmup {
 
 constexpr float MAX_BOOST_C = 130.0f;       // highest boiler setpoint while boosting, raw boiler temperature
@@ -195,13 +196,14 @@ class Warmup {
     void setGroupOffset(float groupOffset) { this->groupOffset = groupOffset > 0.0f ? groupOffset : 0.0f; }
 
     // Call every control cycle. boiler: raw boiler reading, C; duty: heater output 0..1; target: the raw boiler setpoint
-    // the machine would use, 0 when it heats nothing (standby); idle: in Brew with no shot, flush or other process;
-    // enabled: the user's setting. Returns the setpoint to send.
+    // the machine would use, 0 when it heats nothing (standby); idle: in Brew or Grind with no shot, flush or other
+    // process (a grind does not count); enabled: the user's setting. Returns the setpoint to send.
     float update(uint32_t nowMs, float boiler, float duty, float target, bool idle, bool enabled) {
         const float setpoint = step(nowMs, boiler, duty, target, idle, enabled);
-        // The hold outlives the boost: a boost cut short (a new target, the setting off, a bad reading) leaves the boiler
-        // as hot as a finished one, so it lasts until the boiler is back at the target, judged in Brew only: a trip to
-        // Steam must not free shots while the boiler is above brew temperature, nor Water's lower target keep them held.
+        // The hold outlives the boost: a boost cut short (a trip to Steam or Water, the setting off, a bad reading)
+        // leaves the boiler as hot as a finished one, so it lasts until the boiler is back at the target, judged in Brew
+        // only: a trip to Steam must not free shots while the boiler is above brew temperature, nor Water's lower target keep
+        // them held.
         if (phase == Phase::Boost) {
             hold = true;
             holdSinceMs = nowMs;
