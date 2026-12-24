@@ -204,7 +204,7 @@ export function MachineTab({ formData, onChange, setField, applyFields, profiles
             <summary className='cursor-pointer font-medium'>
               <Trans>Heating Parameters</Trans>
             </summary>
-            <fieldset disabled={!!formData.machineProfileSelection} className='mt-4 space-y-4'>
+            <fieldset className='mt-4 space-y-4'>
               <div className='grid grid-cols-1 gap-4 md:grid-cols-2'>
                 <InputGroupField
                   label={machine.value.capabilities.dualBoiler ? t`Brew PID Values` : t`PID Values`}
@@ -296,7 +296,7 @@ export function MachineTab({ formData, onChange, setField, applyFields, profiles
             <summary className='cursor-pointer font-medium'>
               <Trans>Pump Parameters</Trans>
             </summary>
-            <fieldset disabled={!!formData.machineProfileSelection} className='mt-4'>
+            <fieldset className='mt-4'>
               <div className='grid grid-cols-1 gap-4 md:grid-cols-2'>
                 <SettingsFormField
                   label={t`Pump Flow Coefficients`}

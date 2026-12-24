@@ -883,6 +883,10 @@ msgstr "Controlla la connessione alla macchina e riprova."
 msgid "Choose another machine"
 msgstr "Scegli un'altra macchina"
 
+#: src/components/MachineProfileControl.jsx
+msgid "Choose Custom to edit the dual boiler hardware."
+msgstr "Scegli Personalizzato per modificare l'hardware a doppia caldaia."
+
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "Choose which source to prefer when both hardware and Bluetooth scales are available."
 msgstr "Scegli quale sorgente preferire quando sono disponibili sia la bilancia hardware sia quella Bluetooth."
@@ -2671,6 +2675,10 @@ msgstr "Valore non valido per {field}: {valueError}"
 #: src/app/AppSettings.jsx
 msgid "iOS only lets GaggiMate stay connected to your machines while the app is open. Notifications stop a few seconds after you switch to another app or lock your phone."
 msgstr "iOS consente a GaggiMate di restare connesso alle tue macchine solo mentre l'app è aperta. Le notifiche si interrompono pochi secondi dopo che passi a un'altra app o blocchi il telefono."
+
+#: src/components/MachineProfileControl.jsx
+msgid "Keep my current values"
+msgstr "Mantieni i miei valori attuali"
 
 #: src/pages/Settings/PluginCard.jsx
 msgid "Keep selected profile"
@@ -4540,6 +4548,10 @@ msgstr "Riavvia"
 msgid "Restore profile defaults"
 msgstr "Ripristina valori predefiniti del profilo"
 
+#: src/components/MachineProfileControl.jsx
+msgid "Restore the profile's value: {label}"
+msgstr "Ripristina il valore del profilo: {label}"
+
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Restoring previous profile..."
 msgstr "Ripristino del profilo precedente..."
@@ -4929,8 +4941,8 @@ msgid "Selected profile"
 msgstr "Profilo selezionato"
 
 #: src/components/MachineProfileControl.jsx
-msgid "Selecting a profile prefills the values. Save to apply. Choose Custom to edit machine values."
-msgstr "Selezionando un profilo i valori vengono precompilati. Salva per applicarli. Scegli Personalizzato per modificare i valori della macchina."
+msgid "Selecting a profile prefills the values. Save to apply. You can change single values and keep the profile."
+msgstr "La selezione di un profilo precompila i valori. Salva per applicare. Puoi modificare singoli valori e mantenere il profilo."
 
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Selecting calibration profile..."
@@ -4980,10 +4992,6 @@ msgstr "Imposta il numero massimo di colonne. Sugli schermi più piccoli vengono
 #: src/pages/Settings/index.jsx
 msgid "Settings"
 msgstr "Impostazioni"
-
-#: src/components/MachineProfileControl.jsx
-msgid "Settings differ from this profile. Reload to restore profile defaults."
-msgstr "Le impostazioni differiscono da questo profilo. Ricarica per ripristinare i valori predefiniti del profilo."
 
 #: src/pages/Settings/tabs/GeneralTab.jsx
 msgid "Settings for this phone, like the theme and notifications, are in <0>App Settings</0>. The dashboard layout is in the dashboard's customize view."
@@ -5321,6 +5329,10 @@ msgstr "Alcuni shot non hanno il timestamp dello shot. Scegli come gestire la da
 #: src/pages/Statistics/components/statisticsView/helpers.js
 msgid "Some shots have no usable shot timestamp. Date filtering may exclude them unless upload time is available."
 msgstr "Alcuni shot non hanno un timestamp utilizzabile. Il filtro per data potrebbe escluderli, a meno che non sia disponibile l'ora di upload."
+
+#: src/components/MachineProfileControl.jsx
+msgid "Some values differ from this profile. Reload to restore all of them."
+msgstr "Alcuni valori differiscono da questo profilo. Ricarica per ripristinarli tutti."
 
 #: src/pages/ShotAnalyzer/components/shotDetails/ShotDetailsCard.jsx
 #: src/pages/ShotHistory/ShotNotesCard.jsx
