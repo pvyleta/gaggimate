@@ -204,6 +204,10 @@ msgstr "Une pression non mesurée garde son coefficient."
 msgid "A process started on the machine at the same moment, so this run did not start. That process was left running."
 msgstr "Un processus a démarré sur la machine au même moment, cet essai n'a donc pas démarré. Ce processus continue."
 
+#: src/components/LeftOverProfileBanner.jsx
+msgid "A pump tool's run was cut off and left its profile selected, so the machine stays cold."
+msgstr "Un essai de la pompe a été interrompu et a laissé son profil sélectionné, la machine reste donc froide."
+
 #: src/pages/Settings/tabs/GeneralTab.jsx
 msgid "Access Point Password"
 msgstr "Mot de passe du point d'accès"
@@ -1163,7 +1167,7 @@ msgstr "Refroidie à {target} °C."
 msgid "Cooled to {target} °C. The machine is in Standby."
 msgstr "Refroidie à {target} °C. La machine est en Standby."
 
-#: src/components/PumpFlowCalibration/manual/runShot.js
+#: src/components/PumpFlowCalibration/manual/putBack.js
 msgid "Could not delete calibration profile: {message}"
 msgstr "Impossible de supprimer le profil d'étalonnage : {message}"
 
@@ -1208,7 +1212,7 @@ msgstr "Impossible de lire cette image."
 msgid "Could not remove image"
 msgstr "Impossible de supprimer l'image"
 
-#: src/components/PumpFlowCalibration/manual/runShot.js
+#: src/components/PumpFlowCalibration/manual/putBack.js
 msgid "Could not restore previous profile: {message}"
 msgstr "Impossible de restaurer le profil précédent : {message}"
 
@@ -2331,6 +2335,10 @@ msgstr "Moyennes globales des métriques"
 msgid "Go Home"
 msgstr "Accueil"
 
+#: src/components/LeftOverProfileBanner.jsx
+msgid "Go to Standby and select {label}"
+msgstr "Passer en Standby et sélectionner {label}"
+
 #: src/pages/SetupWizard/WifiStep.jsx
 msgid "Good"
 msgstr "Bon"
@@ -3309,7 +3317,7 @@ msgstr "Aucune note ajoutée"
 msgid "No other machines found."
 msgstr "Aucune autre machine trouvée."
 
-#: src/components/PumpFlowCalibration/manual/runShot.js
+#: src/components/PumpFlowCalibration/manual/putBack.js
 msgid "No other profile found to switch back to."
 msgstr "Aucun autre profil trouvé vers lequel revenir."
 
@@ -3407,6 +3415,7 @@ msgid "Not connected"
 msgstr "Non connecté"
 
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+#: src/components/PumpFlowCalibration/manual/putBack.js
 #: src/components/PumpFlowCalibration/manual/runShot.js
 msgid "Not connected to the machine"
 msgstr "Non connecté à la machine"
@@ -6169,6 +6178,10 @@ msgstr "Thème"
 #: src/pages/Settings/tabs/GeneralTab.jsx
 msgid "Theme & Notifications"
 msgstr "Thème et notifications"
+
+#: src/components/LeftOverProfileBanner.jsx
+msgid "There is no other profile to brew with. Create one on the Profiles page."
+msgstr "Il n'y a aucun autre profil pour l'extraction. Créez-en un sur la page Profils."
 
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "Thermal Feedforward Gain"

@@ -9,8 +9,8 @@
 // coefficient for that pressure is the old one times the factor, as in the Bluetooth-scale tool
 // (pumpFlowCalibration.js). Grams are taken as millilitres, as there.
 
-export const SETUP_PROFILE_ID = 'pump-flow-calibration-setup';
-export const RUN_PROFILE_ID = 'pump-flow-calibration-run';
+import { RUN_PROFILE_ID, SETUP_PROFILE_ID } from './toolProfile.js';
+
 export const CALIBRATION_PRESSURES = [1, 9];
 // Long holds, so that the scatter at the start and end of a run (about +-10 g on the owner's machine) weighs little
 // against the 30 s of difference.
