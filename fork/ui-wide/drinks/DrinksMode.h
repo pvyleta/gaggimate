@@ -1,6 +1,7 @@
 #ifndef DRINKS_MODE_H
 #define DRINKS_MODE_H
 
+#include <functional>
 #include <lvgl.h>
 
 class Controller;
@@ -17,8 +18,13 @@ class DrinksMode {
     void init();
     void loop();
     bool visible() const { return _shownMode >= 0; }
+    // While this says so, the screen waits behind what covers it.
+    void coveredBy(std::function<bool()> covered) { _coveredBy = std::move(covered); }
 
   private:
+    std::function<bool()> _coveredBy;
+    void setTarget(const char *text);
+    void stepGrind(int direction);
     void build();
     void show(int mode);
     void update();

@@ -645,6 +645,7 @@ void DefaultUI::setupPanel() {
     drinksShot->homeShown([this] { return drinksHome->visible(); });
     drinksMode = new DrinksMode(controller, this);
     drinksMode->init();
+    drinksMode->coveredBy([this] { return drinksShot->visible(); });
     drinksHome->coveredBy([this] { return drinksShot->visible() || drinksMode->visible(); });
     drinksShot->pictureOfUnder([this](uint32_t bytes) { return drinksHome->pictureOfDrinks(bytes); });
 #endif

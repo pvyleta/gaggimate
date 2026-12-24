@@ -1359,6 +1359,8 @@ class DrinksAfterShotTests(DrinksScreenTest):
         time.sleep(8)  # a shot shorter than 7.5 s starts nothing
         self.stop()
         self.wait(["mode==steam"], 5, "steam after the cappuccino")
+        time.sleep(1)  # the summary, coffee low on the left, stays on top of the steam screen
+        self.assertGreater(sum(self.pixel(20, 220)), 40, "the steam screen covered the summary")
         self.wait(["mode==brew"], 75, "back to brew a minute later")
 
     def test_a_drink_can_end_in_standby(self):

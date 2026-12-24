@@ -114,7 +114,8 @@ void DrinksMode::loop() {
     const int mode = _controller->getMode();
     const bool ours = (mode == MODE_STEAM || mode == MODE_WATER || mode == MODE_GRIND) && !_controller->isErrorState() &&
                       _controller->getDrinkStore() != nullptr;
-    if (!ours) {
+    // A steam drink's shot summary stays on top until it leaves; the steam screen follows it.
+    if (!ours || (_coveredBy && _coveredBy())) {
         if (_shownMode >= 0) {
             _shownMode = -1;
             lv_obj_add_flag(_root, LV_OBJ_FLAG_HIDDEN);
@@ -182,7 +183,7 @@ void DrinksMode::update() {
         setText(_unit, byWeight ? "g" : "s");
         std::snprintf(buf, sizeof(buf), grinding ? "of %.*f %s" : "Target %.*f %s", byWeight ? 1 : 0, target,
                       byWeight ? "g" : "s");
-        setText(_target, buf);
+        setTarget(buf);
         setAction(grinding);
     } else {
         const float temp = _controller->getCurrentTemp();
@@ -192,7 +193,7 @@ void DrinksMode::update() {
         setText(_unit, "\xC2\xB0"
                        "C");
         std::snprintf(buf, sizeof(buf), "Target %d\xC2\xB0", static_cast<int>(std::lround(target)));
-        setText(_target, buf);
+        setTarget(buf);
         const float f = warm_up::colourFraction(temp, target);
         const bool hot = temp + kSteamReadyC > target;
         const lv_color_t c = hot ? kCream : mix(kCold, kHot, std::round(f * 8.0f) / 8.0f);
@@ -246,8 +247,25 @@ void DrinksMode::setNumber(const char *text, bool temperature) {
         lv_obj_set_size(_tint, w, h);
         lv_obj_set_pos(_tint, x, kNumberY - h / 2);
     }
+}
+
+void DrinksMode::setTarget(const char *text) {
+    if (!setText(_target, text))
+        return;
     lv_obj_update_layout(_target);
     centreAt(_target, kWidth / 2, kTargetY);
+}
+
+void DrinksMode::stepGrind(int direction) {
+    // By the unit the screen shows: upstream's raise and lower pick grams whenever any scale is there, also one the
+    // grind does not use.
+    Settings &settings = _controller->getSettings();
+    if (grindByWeight())
+        _controller->setTargetGrindVolume(
+            std::clamp(settings.getTargetGrindVolume() + 0.5 * direction, BREW_MIN_VOLUMETRIC, BREW_MAX_VOLUMETRIC));
+    else
+        _controller->setTargetGrindDuration(
+            std::clamp(settings.getTargetGrindDuration() + 1000 * direction, BREW_MIN_DURATION_MS, BREW_MAX_DURATION_MS));
 }
 
 void DrinksMode::setAction(bool running) {
@@ -278,7 +296,7 @@ void DrinksMode::onGesture(lv_event_t *e) {
 void DrinksMode::onMinus(lv_event_t *e) {
     auto *self = static_cast<DrinksMode *>(lv_event_get_user_data(e));
     if (self->_shownMode == MODE_GRIND)
-        self->_controller->lowerGrindTarget();
+        self->stepGrind(-1);
     else
         self->_controller->lowerTemp();
     self->_lastUpdateMs = lv_tick_get() - kUpdateMs;
@@ -287,7 +305,7 @@ void DrinksMode::onMinus(lv_event_t *e) {
 void DrinksMode::onPlus(lv_event_t *e) {
     auto *self = static_cast<DrinksMode *>(lv_event_get_user_data(e));
     if (self->_shownMode == MODE_GRIND)
-        self->_controller->raiseGrindTarget();
+        self->stepGrind(1);
     else
         self->_controller->raiseTemp();
     self->_lastUpdateMs = lv_tick_get() - kUpdateMs;
