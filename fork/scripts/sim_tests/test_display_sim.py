@@ -1287,7 +1287,9 @@ class DrinksHomeTests(DrinksScreenTest):
         self.home([{"id": "t-a", "name": "A", "weight": 36}])
         self.tap(375, 14)  # beside the status bar's Wi-Fi icon
         self.assertFalse(self.drinks_shown(), "Info did not open")
-        self.tap(268, 212)  # Info's arrow, to upstream's menu: the drinks
+        self.tap(400, 112, 100, 112)  # sideways: Info stays
+        self.assertFalse(self.drinks_shown(), "a sideways swipe closed Info")
+        self.tap(268, 212)  # a tap: the drinks
         self.assertTrue(self.drinks_shown(), "Info did not lead back to the drinks")
         self.tap(385, 10, 385, 200)  # a swipe down that starts on the icon: the sheet, not Info
         self.tap(308, 112)  # Water, on the sheet

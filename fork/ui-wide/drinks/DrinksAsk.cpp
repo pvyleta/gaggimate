@@ -28,7 +28,7 @@ void DrinksAsk::init() {
     lv_obj_add_flag(_root, LV_OBJ_FLAG_CLICKABLE); // nothing under it takes a press
 
     _title = label(_root, &drinks_font_text_24, cream());
-    _text = label(_root, &drinks_font_text_16, lv_color_hex(0xB8BCC4));
+    _text = label(_root, &drinks_font_text_20, lv_color_hex(0xB8BCC4));
     lv_obj_set_width(_text, kTextW);
     lv_obj_set_style_text_align(_text, LV_TEXT_ALIGN_CENTER, 0);
     lv_label_set_long_mode(_text, LV_LABEL_LONG_WRAP);
@@ -70,7 +70,7 @@ void DrinksAsk::show(Question q) {
     lv_obj_center(_yesLabel);
     lv_obj_update_layout(_root);
     centreAt(_title, kWidth / 2, 62 - kTop);
-    centreAt(_text, kWidth / 2, 112 - kTop);
+    centreAt(_text, kWidth / 2, 114 - kTop);
     lv_obj_move_foreground(_root); // over the screens built after it
 }
 

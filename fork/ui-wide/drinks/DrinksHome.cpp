@@ -33,8 +33,8 @@ constexpr int kColumnW = kWidth / 4;
 // The home's drink buttons: larger than the other screens' round buttons, and higher, into the room under the status bar.
 constexpr int kDrinkD = 112;
 constexpr int kDrinkY = 100 - kTop;
-constexpr int kCaptionY = 184 - kTop; // the drink's name, up to three lines
-constexpr int kStripH = 214 - kTop;
+constexpr int kCaptionTop = 164 - kTop; // the drink's name, up to three lines down from here, clear of the ring
+constexpr int kStripH = kHeight;        // to the bottom: a three-line name reaches y 227
 constexpr int kDotsY = 216 - kTop;
 constexpr int kHintY = 231 - kTop;
 constexpr int kSheetInset = 20;
@@ -583,7 +583,7 @@ void DrinksHome::rebuildDrinks() {
             lv_obj_set_height(name, threeLines);
             lv_obj_update_layout(name);
         }
-        centreAt(name, x, kCaptionY);
+        lv_obj_set_pos(name, x - lv_obj_get_width(name) / 2, kCaptionTop);
         c.name = name;
         _cells.push_back(c);
     }

@@ -5,6 +5,7 @@
 
 #include "DrinksAssets.h"
 #include <WiFi.h>
+#include <algorithm>
 #include <cstdio>
 #include <display/core/Controller.h>
 #include <display/core/constants.h>
@@ -28,7 +29,9 @@ constexpr int kTextW = kWidth - kTextX - 24;
 constexpr int kNameY = 162 - kTop;
 constexpr int kStepY = 92 - kTop;
 constexpr int kTimeY = 138 - kTop;
-constexpr int kTotalY = 176 - kTop;
+constexpr int kTotalY = 182 - kTop;
+constexpr int kBarX = 150; // the time's bar, between the name's column and Stop's
+constexpr int kBarW = 190;
 constexpr int kPillY = 174 - kTop;
 constexpr int kHintY = 231;
 const lv_color_t kCream = cream();
@@ -66,15 +69,15 @@ void DrinksSystem::buildStandby() {
     lv_obj_add_event_cb(_standby, onWake, LV_EVENT_CLICKED, this);
     _clock = label(_standby, &drinks_font_number_96, kCream);
     lv_obj_set_style_text_letter_space(_clock, -2, 0);
-    // Upstream's status line: the fault, the wait for the controller, an update's progress. Wrapped, never cut.
-    _status = label(_standby, &drinks_font_text_20, kAmber);
+    // Upstream's status line, on one line: a longer one scrolls slowly, from its beginning (Petr, 2026-12-24).
+    _status = label(_standby, &drinks_font_text_24, kAmber);
     lv_obj_set_width(_status, kWidth - 48);
     lv_obj_set_style_text_align(_status, LV_TEXT_ALIGN_CENTER, 0);
-    lv_label_set_long_mode(_status, LV_LABEL_LONG_WRAP);
-    _wakeHint = label(_standby, &drinks_font_text_14, lv_color_hex(0x8A8F99));
+    rolling(_status);
+    _wakeHint = label(_standby, &drinks_font_text_20, lv_color_hex(0x8A8F99));
     lv_label_set_text(_wakeHint, "Touch to wake");
     lv_obj_update_layout(_wakeHint);
-    centreAt(_wakeHint, kWidth / 2, kHintY - 4);
+    centreAt(_wakeHint, kWidth / 2, kHintY - 10);
 }
 
 void DrinksSystem::buildAccess() {
@@ -87,10 +90,10 @@ void DrinksSystem::buildAccess() {
     lv_obj_set_pos(box, kQrX - kQrBox / 2, kQrY - kQrBox / 2);
     _qr = lv_qrcode_create(box, kQrSize, lv_color_black(), kCream);
     lv_obj_center(_qr);
-    _qrCaption = label(_access, &drinks_font_text_14, kGrey);
+    _qrCaption = label(_access, &drinks_font_text_20, kGrey);
     _accessTitle = label(_access, &drinks_font_text_24, kCream);
     lv_obj_set_pos(_accessTitle, kTextX, 34);
-    _accessText = label(_access, &drinks_font_text_16, kGrey);
+    _accessText = label(_access, &drinks_font_text_20, kGrey);
     lv_obj_set_width(_accessText, kTextW);
     lv_label_set_long_mode(_accessText, LV_LABEL_LONG_WRAP);
     lv_obj_set_style_text_line_space(_accessText, 4, 0);
@@ -119,6 +122,11 @@ void DrinksSystem::buildAccess() {
 
 void DrinksSystem::buildProgram() {
     _program = cover(kTop, kHeight);
+    // As water's: a symbol, where the other screens have a picture.
+    lv_obj_t *symbol = label(_program, &lv_font_montserrat_34, kCream);
+    lv_label_set_text(symbol, LV_SYMBOL_REFRESH);
+    lv_obj_update_layout(symbol);
+    centreAt(symbol, kColumnX[0], kButtonY);
     _programName = label(_program, &drinks_font_text_21, kCream);
     lv_obj_set_width(_programName, 132);
     lv_obj_set_style_text_align(_programName, LV_TEXT_ALIGN_CENTER, 0);
@@ -128,6 +136,18 @@ void DrinksSystem::buildProgram() {
     lv_obj_set_style_text_align(_programStep, LV_TEXT_ALIGN_CENTER, 0);
     lv_label_set_long_mode(_programStep, LV_LABEL_LONG_WRAP);
     _programTime = label(_program, &drinks_font_value_34, kCream);
+    // The program's time as a bar from left to right, its whole length at the right end (Petr, 2026-12-24).
+    _programTrack = plain(_program);
+    lv_obj_set_size(_programTrack, kBarW, 6);
+    lv_obj_set_style_radius(_programTrack, 3, 0);
+    lv_obj_set_style_bg_color(_programTrack, lv_color_white(), 0);
+    lv_obj_set_style_bg_opa(_programTrack, 80, 0);
+    lv_obj_set_pos(_programTrack, kBarX, kTotalY - 3);
+    _programBar = plain(_programTrack);
+    lv_obj_set_size(_programBar, 0, 6);
+    lv_obj_set_style_radius(_programBar, 3, 0);
+    lv_obj_set_style_bg_color(_programBar, kCream, 0);
+    lv_obj_set_style_bg_opa(_programBar, LV_OPA_COVER, 0);
     _programTotal = label(_program, &drinks_font_text_20, kGrey);
 
     _stop = circle(_program, kButtonD, kColumnX[3], kButtonY);
@@ -205,7 +225,10 @@ void DrinksSystem::updateStandby() {
     const char *status = textOf(objects.status);
     const bool fault = _controller->isErrorState();
     lv_obj_set_style_text_color(_status, fault ? kFault : kAmber, 0);
-    moved = setText(_status, status) || moved;
+    if (setText(_status, status)) {
+        rollFromStart(_status);
+        moved = true;
+    }
     setHidden(_status, status[0] == '\0');
     setHidden(_wakeHint, status[0] != '\0');
     if (moved) {
@@ -243,7 +266,7 @@ void DrinksSystem::updateAccess() {
         if (ap)
             text += "\nWi-Fi: GaggiMate (its own network)";
         else if (online)
-            text += std::string("\nWi-Fi: ") + _controller->getSettings().getWifiSsid().c_str() + " \xC2\xB7 " +
+            text += std::string("\nWi-Fi: ") + _controller->getSettings().getWifiSsid().c_str() + "\n" +
                     WiFi.localIP().toString().c_str();
         else
             text += "\nWi-Fi: not connected";
@@ -251,7 +274,7 @@ void DrinksSystem::updateAccess() {
     setText(_accessText, text.c_str());
     if (setText(_qrCaption, ap ? "Join its Wi-Fi" : online ? "Open the web UI" : "")) {
         lv_obj_update_layout(_qrCaption);
-        centreAt(_qrCaption, kQrX, kQrY + kQrBox / 2 + 16);
+        centreAt(_qrCaption, kQrX, kQrY + kQrBox / 2 + 20);
         _qrFilled = false; // the network changed: the code changes with it
     }
 }
@@ -287,16 +310,21 @@ void DrinksSystem::updateProgram() {
     };
     char a[16], b[24];
     mmss(a, sizeof(a), "", elapsed);
-    mmss(b, sizeof(b), "of ", total);
+    mmss(b, sizeof(b), "", total);
     moved = setText(_programTime, a) || moved;
     moved = setText(_programTotal, total > 0.0f ? b : "") || moved;
     if (moved) {
         lv_obj_update_layout(_program);
-        centreAt(_programName, kColumnX[0], kNameY);
-        centreAt(_programStep, kWidth / 2, kStepY);
-        centreAt(_programTime, kWidth / 2, kTimeY);
-        centreAt(_programTotal, kWidth / 2, kTotalY);
+        lv_obj_set_pos(_programName, kColumnX[0] - lv_obj_get_width(_programName) / 2,
+                       kNameY - lv_font_get_line_height(&drinks_font_text_21) / 2);
+        centreAt(_programStep, kBarX + kBarW / 2, kStepY);
+        centreAt(_programTime, kBarX + kBarW / 2, kTimeY);
+        lv_obj_set_pos(_programTotal, kBarX + kBarW + 10, kTotalY - lv_obj_get_height(_programTotal) / 2);
     }
+    const lv_coord_t barW = total > 0.0f ? static_cast<lv_coord_t>(kBarW * std::min(elapsed / total, 1.0f)) : 0;
+    if (lv_obj_get_width(_programBar) != barW)
+        lv_obj_set_width(_programBar, barW);
+    setHidden(_programTrack, total <= 0.0f);
     setHidden(_stop, !running);
     if (running)
         _badge.show("Cleaning", kCleaning, total > 0.0f ? elapsed / total : -1.0f);
@@ -313,9 +341,10 @@ void DrinksSystem::onInfoBack(lv_event_t *e) {
     if (self->_view != View::Info)
         return;
     if (lv_event_get_code(e) == LV_EVENT_GESTURE) {
+        // Any swipe ends the touch here, so a sideways one isn't taken for a tap on release.
+        lv_indev_wait_release(lv_indev_get_act());
         if (lv_indev_get_gesture_dir(lv_indev_get_act()) != LV_DIR_TOP)
             return;
-        lv_indev_wait_release(lv_indev_get_act());
     }
     self->_ui->changeScreen(SCREEN_ID_BREW_SCREEN);
 }

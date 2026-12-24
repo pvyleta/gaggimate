@@ -66,6 +66,8 @@ class DrinksSystem {
     lv_obj_t *_programStep = nullptr;
     lv_obj_t *_programTime = nullptr;
     lv_obj_t *_programTotal = nullptr;
+    lv_obj_t *_programTrack = nullptr;
+    lv_obj_t *_programBar = nullptr;
     lv_obj_t *_stop = nullptr;
     drinks_ui::ActivityBadge _badge;
 };

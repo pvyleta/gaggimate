@@ -55,15 +55,16 @@ LVGL's top layer. It shows when the machine idles in brew mode and hides on ever
 | What | Where |
 |---|---|
 | Warm-up number | centre (268, ~108), its line under it at y 196 and the progress line at y 214 |
-| Drink buttons | 112 px rings at x 67, 201, 335, 469, centre y 100; the name centred at y 184, up to two lines |
+| Drink buttons | 112 px rings at x 67, 201, 335, 469, centre y 100; the name from y 164 down, up to three lines |
 | Badges | steam puff at the ring's top right, play at its bottom right |
 | Gestures | sideways: the row follows the finger and settles on a column; down: the status sheet; up: nothing (no menu, #423) |
 | Status sheet | pulled down by the finger; Standby, Flush, Steam, Water, Grind (with a grinder set up) and Descale (asks first) along y 112, 20 px in from the edges with equal gaps between the names; an up arrow to close |
 
 Coloured parts are drawn white and multiplied by one gradient layer (`LV_BLEND_MODE_MULTIPLY`). Fonts and icons are
 generated: `python fork/ui-wide/drinks/tools/gen_assets.py` writes `drinks/assets/`; never edit those by hand.
-When the machine counts as warm is in `fork/display/WarmUp.h`; the wide simulator holds 10 s, not 10 min
-(`GM_WARM_HOLD_MS`).
+The drinks replace the number once the boiler is at its target and no boost holds shots (`fork/display/WarmUp.h`); they
+fade in. While the group head still warms (#380, `fork/display/GroupView.h`), the status bar says Group warming, Boost
+m:ss or Cooling; Start waits during the boost, and afterwards a shot (or a drink's grind) asks first, Wait or Brew now.
 
 A tap on a drink selects it; a tap on the selected drink opens its brew screen (#394): the drink, its target weight
 and temperature, and Start in the fourth column, labelled Brew or Grind by what the press will do. It slides down over the home; a swipe up (its arrow at the bottom) or a
@@ -79,14 +80,16 @@ with a Graph button in the fourth column; leaving it goes back to the drinks, an
 the brew has settled (4 s after its end). What the graph draws is kept by `fork/display/ShotTrace.h`.
 
 The drinks UI never shows upstream's menu (#423): every way to it leads to the drinks. A tap on the status bar's Wi-Fi
-icon opens the info screen (the web UI's address and QR code); its arrow leads back to the drinks. Past shots are in the web UI; the
-display keeps no shot history. The summary's graph is `drinks/DrinksGraph`: bar and ml/s on the left scale, the weight
+icon opens Info (the web UI's QR code, the versions and the network); a tap or a swipe up leads back to the drinks. Past shots are in the web UI; the
+display keeps no shot history. No other upstream screen shows either (`drinks/DrinksSystem`, `drinks/DrinksAsk`):
+standby, which is also the start-up and fault screen (the clock and upstream's status line, red for a fault), the
+first start's welcome, Info, the cleaning programs (descale, a timed flush: the step, the time, a bar to the total and Stop) and the
+warning question have drinks versions; the profile picker leads to the drinks. The summary's graph is `drinks/DrinksGraph`: bar and ml/s on the left scale, the weight
 (or pump %) on the right, seconds along the bottom.
 
 Steam, Water and Grind from the sheet open their own screens in the drinks' look (`drinks/DrinksMode`, #423): the
 mode's icon in the first column, its number in the middle (the temperature, coloured cold blue to warm amber as it
-heats, or the grind's seconds or grams), the target with minus and plus under it, and in the last column Ready for
-steam, or Start and Stop for water and the grind (Stop on the press, Start on a still tap). A swipe up stops what
+heats, or the grind's seconds or grams), the target under it (a preset, set on the web: no minus or plus), and in the last column the steam's puff, or Start and Stop for water and the grind (Stop on the press, Start on a still tap). A swipe up stops what
 runs and goes back to the drinks.
 
 A drink can grind first (#424), when a grinder is set up: the first press (Start, the brew switch, the web) grinds,

@@ -27,14 +27,20 @@ inline lv_color_t cream() { return lv_color_hex(0xFFF4E6); }
 namespace rolling_detail {
 constexpr uint32_t kStepMs = 100; // two pixels a step: 20 px a second, at half the redraws
 
-inline std::vector<lv_obj_t *> &labels() {
-    static std::vector<lv_obj_t *> all;
+struct Rolling {
+    lv_obj_t *label;
+    uint32_t startMs; // where the text starts: the moment it showed from its beginning
+};
+
+inline std::vector<Rolling> &labels() {
+    static std::vector<Rolling> all;
     return all;
 }
 
 inline void step(lv_timer_t *) {
-    const uint32_t px = lv_tick_get() / kStepMs * 2;
-    for (lv_obj_t *l : labels()) {
+    const uint32_t now = lv_tick_get();
+    for (Rolling &r : labels()) {
+        lv_obj_t *l = r.label;
         lv_anim_del(l, nullptr); // LVGL restarts its own whenever the text or size changes
         auto *label = reinterpret_cast<lv_label_t *>(l);
         lv_coord_t offset = 0;
@@ -44,6 +50,7 @@ inline void step(lv_timer_t *) {
             lv_txt_get_size(&size, lv_label_get_text(l), font, lv_obj_get_style_text_letter_space(l, LV_PART_MAIN), 0,
                             LV_COORD_MAX, LV_TEXT_FLAG_NONE);
             if (size.x > lv_obj_get_content_width(l)) {
+                const uint32_t px = (now - r.startMs) / kStepMs * 2;
                 const uint32_t period = size.x + lv_font_get_glyph_width(font, ' ', ' ') * LV_LABEL_WAIT_CHAR_COUNT;
                 offset = -static_cast<lv_coord_t>(px % period);
             }
@@ -57,7 +64,8 @@ inline void step(lv_timer_t *) {
 
 inline void forget(lv_event_t *e) {
     auto &all = labels();
-    all.erase(std::remove(all.begin(), all.end(), lv_event_get_target(e)), all.end());
+    lv_obj_t *gone = lv_event_get_target(e);
+    all.erase(std::remove_if(all.begin(), all.end(), [gone](const Rolling &r) { return r.label == gone; }), all.end());
 }
 } // namespace rolling_detail
 
@@ -65,8 +73,15 @@ inline void rolling(lv_obj_t *l) {
     lv_label_set_long_mode(l, LV_LABEL_LONG_SCROLL_CIRCULAR); // draws the text a second time behind itself
     static lv_timer_t *timer = lv_timer_create(rolling_detail::step, rolling_detail::kStepMs, nullptr);
     (void)timer;
-    rolling_detail::labels().push_back(l);
+    rolling_detail::labels().push_back({l, lv_tick_get()});
     lv_obj_add_event_cb(l, rolling_detail::forget, LV_EVENT_DELETE, nullptr);
+}
+
+// From the text's beginning again: after it changed, so that the whole new text comes past.
+inline void rollFromStart(lv_obj_t *l) {
+    for (rolling_detail::Rolling &r : rolling_detail::labels())
+        if (r.label == l)
+            r.startMs = lv_tick_get();
 }
 
 inline lv_color_t mix(lv_color_t a, lv_color_t b, float f) {
