@@ -669,6 +669,10 @@ msgstr "Báscula Bluetooth"
 msgid "Bluetooth, {rssi}dB (Roundtrip: {lat} ms, Resends: {rtx})"
 msgstr "Bluetooth, {rssi}dB (Ida y vuelta: {lat} ms, Reenvíos: {rtx})"
 
+#: src/pages/Home/CoolBoilerModal.jsx
+msgid "Boiler {boiler} °C, stops at {target} °C."
+msgstr ""
+
 #: src/pages/Home/BrewConfirmModal.jsx
 msgid "Boiler {boiler} °C, target {target} °C."
 msgstr ""
@@ -3621,7 +3625,7 @@ msgid "Open the Home app on your iOS device, select Add Accessory, and enter the
 msgstr "Abre la app Casa en tu dispositivo iOS, selecciona Añadir accesorio e introduce el código de configuración que se muestra arriba."
 
 #: src/pages/Home/CoolBoilerModal.jsx
-msgid "Open the steam wand into a jug: steam, then water. It stops at {target} °C."
+msgid "Open the steam wand into a jug."
 msgstr ""
 
 #: src/pages/ShotAnalyzer/components/EmptyState.jsx

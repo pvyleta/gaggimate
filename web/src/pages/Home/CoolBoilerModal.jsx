@@ -3,7 +3,7 @@ import { createPortal } from 'preact/compat';
 import { Trans, useLingui } from '@lingui/react/macro';
 
 // Asked before every cooling: steam and hot water come out of the wand as soon as the valve is open.
-export function CoolBoilerModal({ target, onBack, onStart }) {
+export function CoolBoilerModal({ boiler, target, onBack, onStart }) {
   const { t } = useLingui();
   return createPortal(
     <div
@@ -17,7 +17,12 @@ export function CoolBoilerModal({ target, onBack, onStart }) {
           <Trans>Cool the boiler</Trans>
         </h3>
         <p className='py-2 text-sm'>
-          <Trans>Open the steam wand into a jug: steam, then water. It stops at {target} °C.</Trans>
+          <Trans>Open the steam wand into a jug.</Trans>
+        </p>
+        <p className='text-sm font-medium'>
+          <Trans>
+            Boiler {boiler} °C, stops at {target} °C.
+          </Trans>
         </p>
         <div className='modal-action'>
           <button type='button' className='btn' onClick={onBack}>
@@ -35,6 +40,7 @@ export function CoolBoilerModal({ target, onBack, onStart }) {
 }
 
 CoolBoilerModal.propTypes = {
+  boiler: PropTypes.number.isRequired,
   target: PropTypes.number.isRequired,
   onBack: PropTypes.func.isRequired,
   onStart: PropTypes.func.isRequired,

@@ -669,6 +669,10 @@ msgstr "Bluetooth scale"
 msgid "Bluetooth, {rssi}dB (Roundtrip: {lat} ms, Resends: {rtx})"
 msgstr "Bluetooth, {rssi}dB (Roundtrip: {lat} ms, Resends: {rtx})"
 
+#: src/pages/Home/CoolBoilerModal.jsx
+msgid "Boiler {boiler} °C, stops at {target} °C."
+msgstr "Boiler {boiler} °C, stops at {target} °C."
+
 #: src/pages/Home/BrewConfirmModal.jsx
 msgid "Boiler {boiler} °C, target {target} °C."
 msgstr "Boiler {boiler} °C, target {target} °C."
@@ -3621,8 +3625,8 @@ msgid "Open the Home app on your iOS device, select Add Accessory, and enter the
 msgstr "Open the Home app on your iOS device, select Add Accessory, and enter the setup code shown above."
 
 #: src/pages/Home/CoolBoilerModal.jsx
-msgid "Open the steam wand into a jug: steam, then water. It stops at {target} °C."
-msgstr "Open the steam wand into a jug: steam, then water. It stops at {target} °C."
+msgid "Open the steam wand into a jug."
+msgstr "Open the steam wand into a jug."
 
 #: src/pages/ShotAnalyzer/components/EmptyState.jsx
 msgid "Opens imported external shots and profiles temporarily without saving them to the browser library."

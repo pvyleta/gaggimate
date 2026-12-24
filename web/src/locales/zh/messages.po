@@ -669,6 +669,10 @@ msgstr "蓝牙秤"
 msgid "Bluetooth, {rssi}dB (Roundtrip: {lat} ms, Resends: {rtx})"
 msgstr "蓝牙，{rssi}dB（往返：{lat} ms，重发：{rtx}）"
 
+#: src/pages/Home/CoolBoilerModal.jsx
+msgid "Boiler {boiler} °C, stops at {target} °C."
+msgstr ""
+
 #: src/pages/Home/BrewConfirmModal.jsx
 msgid "Boiler {boiler} °C, target {target} °C."
 msgstr ""
@@ -3621,7 +3625,7 @@ msgid "Open the Home app on your iOS device, select Add Accessory, and enter the
 msgstr "在 iOS 设备上打开“家庭”App，选择“添加配件”，然后输入上方显示的设置代码。"
 
 #: src/pages/Home/CoolBoilerModal.jsx
-msgid "Open the steam wand into a jug: steam, then water. It stops at {target} °C."
+msgid "Open the steam wand into a jug."
 msgstr ""
 
 #: src/pages/ShotAnalyzer/components/EmptyState.jsx

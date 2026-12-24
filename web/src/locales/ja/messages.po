@@ -669,6 +669,10 @@ msgstr "Bluetooth スケール"
 msgid "Bluetooth, {rssi}dB (Roundtrip: {lat} ms, Resends: {rtx})"
 msgstr "Bluetooth、{rssi}dB（往復: {lat} ms、再送: {rtx}）"
 
+#: src/pages/Home/CoolBoilerModal.jsx
+msgid "Boiler {boiler} °C, stops at {target} °C."
+msgstr ""
+
 #: src/pages/Home/BrewConfirmModal.jsx
 msgid "Boiler {boiler} °C, target {target} °C."
 msgstr ""
@@ -3621,7 +3625,7 @@ msgid "Open the Home app on your iOS device, select Add Accessory, and enter the
 msgstr "iOS デバイスでホームアプリを開き、「アクセサリを追加」を選択して、上記のセットアップコードを入力してください。"
 
 #: src/pages/Home/CoolBoilerModal.jsx
-msgid "Open the steam wand into a jug: steam, then water. It stops at {target} °C."
+msgid "Open the steam wand into a jug."
 msgstr ""
 
 #: src/pages/ShotAnalyzer/components/EmptyState.jsx
