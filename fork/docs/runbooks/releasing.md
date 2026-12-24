@@ -586,10 +586,11 @@ Then record the secrets in [environment.md](../development/environment.md) with 
 2. When the release is published (not a test build), `fork-apk.yml` builds the `fork` build type from the release's tag,
    checks the application id, name and signature, and attaches `mateuino.apk` to the release. If the secrets of
    section 10.2 are missing it fails and says so; set them and run the workflow again from Actions with the tag.
-3. A new APK is needed only when native code changes (`web/android`, plugins). Then install the new APK first: nothing
-   stops an old one from taking the new UI. The app's guard, `minAppVersion` in `app-web.json` (`appMinNativeVersion` in
-   `web/package.json`), counts in the store app's versions (`1.0.0` now), and the fork's APK is numbered after the
-   firmware (`1.10.0.<N>`), so it passes.
+3. A new APK is needed only when native code changes (`web/android`, plugins). Nothing stops an old APK from taking the
+   new UI then: the app's guard, `minAppVersion` in `app-web.json` (`appMinNativeVersion` in `web/package.json`), counts
+   in the store app's versions (`1.0.0` now), and the fork's APK is numbered after the firmware (`1.10.0.<N>`), so it
+   passes. The order cannot be forced either, because step 1 publishes the UI before step 2 builds the APK. Until
+   [#458](https://github.com/pvyleta/gaggimate/issues/458) is done, install the new APK as soon as the release has it.
 
 A pull request that touches the app builds an unsigned APK only to check that the build still works.
 

@@ -89,8 +89,10 @@ Updates over Wi-Fi ask the release for `display-wide-191-firmware.bin`. No relea
 The display starts with default settings. Carry the module's over:
 
 1. In the module's web UI, export the settings and all profiles. `settings.json` holds the Wi-Fi password in plain text.
-2. Import both files in the display's web UI and save the settings. The export leaves out which profiles are
-   favourites and which is selected: set them again.
+2. Import both files in the display's web UI and save the settings. Imported profiles get new IDs, so set again
+   everything that names one: the favourites, the selected profile, the startup profile and a Mahlkönig grinder's recipe
+   profiles. A machine configuration imported from a file (Settings, Machine) is in neither export: export it there and
+   import it on the display before the settings.
 3. Put the machine in Standby, leave the heater off for at least a minute
    ([#429](https://github.com/pvyleta/gaggimate/issues/429)) and run the PID autotune. The export does not hold the boiler's
    step response, which sets the heater-rise check's window.
