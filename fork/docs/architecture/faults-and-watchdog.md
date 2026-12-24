@@ -2,8 +2,8 @@
 
 This is the reference for every way the STM32 controller on the BlackPill switches the heater, pump and valve off by
 itself, and for how it records and reports such a stop. It covers the control code's own cut-offs, the fail-safe stop, the
-task watchdog, the fault traps, the post-mortem record, the zero-cross watchdog of the pump's gate, the heater-rise check
-(built, but switched off), the bring-up diagnostics and the test builds that fault on purpose. It is for whoever changes the
+task watchdog, the fault traps, the post-mortem record, the zero-cross watchdog of the pump's gate, the heater-rise check,
+the bring-up diagnostics and the test builds that fault on purpose. It is for whoever changes the
 controller or reads its log after a stop; [AGENTS.md](../../../AGENTS.md) hard rule 1 names the paths that must never be
 weakened, and [mains-test-rules.md](../safety/mains-test-rules.md) says how they are tested on mains.
 
