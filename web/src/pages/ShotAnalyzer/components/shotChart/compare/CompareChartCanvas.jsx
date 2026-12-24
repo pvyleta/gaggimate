@@ -308,11 +308,11 @@ export function CompareChartCanvas({
   ]);
 
   useEffect(() => {
-    const chart = chartRef.current;
-    if (!chart || globalThis.window === undefined) return undefined;
+    if (globalThis.window === undefined) return undefined;
 
     const frameId = globalThis.window.requestAnimationFrame(() => {
-      chart.resize();
+      // Read here: by now the chart may have been replaced, and resizing a destroyed one throws.
+      chartRef.current?.resize();
       updateScrubberInsets();
     });
 
