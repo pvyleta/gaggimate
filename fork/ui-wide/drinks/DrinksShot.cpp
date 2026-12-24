@@ -192,8 +192,7 @@ void DrinksShot::init() {
     lv_obj_add_event_cb(_steamButton, onSteam, LV_EVENT_CLICKED, this);
     lv_obj_add_event_cb(_steamButton, onSteam, LV_EVENT_PRESSED, this);
     lv_obj_t *puff = lv_img_create(_steamButton);
-    lv_img_set_src(puff, &drinks_icon_puff);
-    lv_img_set_zoom(puff, 2 * LV_IMG_ZOOM_NONE); // the puff is a badge's size
+    lv_img_set_src(puff, &drinks_icon_puff_button);
     lv_obj_set_style_img_recolor(puff, lv_color_black(), 0);
     lv_obj_set_style_img_recolor_opa(puff, LV_OPA_COVER, 0);
     lv_obj_center(puff);
@@ -220,12 +219,26 @@ void DrinksShot::show(View view) {
     if (view == View::Hidden) {
         lv_obj_add_flag(_root, LV_OBJ_FLAG_HIDDEN);
         lv_timer_pause(_foamTimer);
+        tintStatusBar();
         return;
     }
     _preparedKey.clear(); // the picture drawn ahead is now in use, or out of date
     lv_obj_clear_flag(_root, LV_OBJ_FLAG_HIDDEN);
     lv_obj_move_foreground(_root);
     setChildren(view);
+}
+
+// The summary's coffee fills the cup to the top, and on up behind upstream's status bar, which this screen leaves
+// uncovered: the screen under it takes the coffee's top colour while the summary shows.
+void DrinksShot::tintStatusBar() {
+    lv_obj_t *want = _view == View::Done ? lv_scr_act() : nullptr;
+    if (want == _tinted)
+        return;
+    if (_tinted != nullptr)
+        lv_obj_remove_local_style_prop(_tinted, LV_STYLE_BG_COLOR, LV_PART_MAIN);
+    _tinted = want;
+    if (_tinted != nullptr)
+        lv_obj_set_style_bg_color(_tinted, lv_color_hex(kCoffeeTopRgb), LV_PART_MAIN);
 }
 
 void DrinksShot::setChildren(View view) {
@@ -258,6 +271,7 @@ void DrinksShot::setChildren(View view) {
     setHidden(_steamButton, !_steamShown);
     setHidden(_steamLabel, !_steamShown);
     setHidden(_homeIn, !done);
+    tintStatusBar();
     if (view == View::Plan) {
         // What the shot will do, as the profile picker's card shows it.
         shot_trace::Trace plan;
@@ -868,6 +882,7 @@ void DrinksShot::loop() {
     const uint32_t now = lv_tick_get();
     if (_leavingSinceMs != 0 && ((_homeShown && _homeShown()) || now - _leavingSinceMs > kLeaveMs))
         show(View::Hidden);
+    tintStatusBar(); // the screen under the summary can change while it shows
     if (now - _lastUpdateMs < kUpdateMs)
         return;
     _lastUpdateMs = now;
@@ -1184,10 +1199,8 @@ void DrinksShot::onTrack(lv_event_t *e) {
         self->_touchPress = at;
         self->_touchOriginSet = false;
         self->_touchMoved = false;
-        self->_touchReads = 0;
         return;
     }
-    self->_touchReads++;
     if (!self->_touchOriginSet) {
         if (at.x == self->_touchPress.x && at.y == self->_touchPress.y)
             return;
@@ -1204,8 +1217,9 @@ bool DrinksShot::releasedOnStart() const {
     // is generous, the whole last column from above the button down to its label. The release of the press that
     // stopped the shot or the grind never counts.
     lv_indev_t *indev = lv_indev_get_act();
-    // A touch read only once is no tap: a splash or a cloth can make one, and its point may be the last touch's.
-    if (indev == nullptr || _touchMoved || _stopHeld || _touchReads < 2)
+    // A touch read only once (a splash, a cloth) is no tap; the wide display's driver drops it, by reading every touch
+    // a second time.
+    if (indev == nullptr || _touchMoved || _stopHeld)
         return false;
     lv_point_t at;
     lv_indev_get_point(indev, &at);

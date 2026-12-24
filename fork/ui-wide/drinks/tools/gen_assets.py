@@ -48,10 +48,14 @@ ICONS = {
 }
 # Steam: a cloud over three jets, thick enough to read on the badge.
 PUFF_PX = 26
-PUFF = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{PUFF_PX}" height="{PUFF_PX}" viewBox="0 0 24 24" fill="none" '
-        'stroke="#fff" stroke-linecap="round" stroke-linejoin="round"><path stroke-width="2.5" d="M5.2 12.6 '
-        'a3.4 3.4 0 0 1 1.2-6.2 a5.2 5.2 0 0 1 9.8-1.2 a3.7 3.7 0 0 1 2.8 7.4"/><path stroke-width="2.3" '
-        'd="M8.6 16 l-0.9 3.6 M12 16 v4 M15.4 16 l0.9 3.6"/></svg>')
+PUFF_BUTTON_PX = 52  # the Steam button's; LVGL 8 cannot zoom an alpha-only image
+
+
+def puff_svg(px):
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{px}" height="{px}" viewBox="0 0 24 24" fill="none" '
+            'stroke="#fff" stroke-linecap="round" stroke-linejoin="round"><path stroke-width="2.5" d="M5.2 12.6 '
+            'a3.4 3.4 0 0 1 1.2-6.2 a5.2 5.2 0 0 1 9.8-1.2 a3.7 3.7 0 0 1 2.8 7.4"/><path stroke-width="2.3" '
+            'd="M8.6 16 l-0.9 3.6 M12 16 v4 M15.4 16 l0.9 3.6"/></svg>')
 
 
 def icon_svg(body, px):
@@ -86,7 +90,9 @@ def icons():
         page = browser.new_page(device_scale_factor=1)
         for name, body in ICONS.items():
             out.append(c_image(f"drinks_icon_{name}", alpha_of(page, icon_svg(body, ICON_PX), ICON_PX, ICON_PX)))
-        out.append(c_image("drinks_icon_puff", alpha_of(page, PUFF, PUFF_PX, PUFF_PX)))
+        out.append(c_image("drinks_icon_puff", alpha_of(page, puff_svg(PUFF_PX), PUFF_PX, PUFF_PX)))
+        out.append(c_image("drinks_icon_puff_button", alpha_of(page, puff_svg(PUFF_BUTTON_PX), PUFF_BUTTON_PX,
+                                                               PUFF_BUTTON_PX)))
         browser.close()
     with open(os.path.join(ASSETS, "drinks_icons.c"), "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(out))

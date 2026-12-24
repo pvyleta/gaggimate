@@ -127,8 +127,10 @@ class DrinksHome {
     uint32_t _flushPressMs = 0; // when that touch began
     lv_point_t _flushOrigin{0, 0};
     bool _flushOriginSet = false;
-    bool _flushMoved = false; // the touch moved, or its held flush already started: it starts none
+    bool _flushMoved = false;   // the touch moved, or its held flush already started: it starts none
+    bool _flushWatched = false; // a held flush runs: a finger that moves now stops it (watchHeldFlush())
     bool stillHeld();
+    void watchHeldFlush();
     lv_point_t _pressPoint{0, 0}; // where the touch on a drink or a sheet button began
     std::string _shownKey;        // what the row was built from, to rebuild only on a change
     lv_color_t _tintTop{};

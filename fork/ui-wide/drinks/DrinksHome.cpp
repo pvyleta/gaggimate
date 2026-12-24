@@ -26,7 +26,10 @@ namespace {
 
 using namespace drinks_ui;
 
-constexpr uint32_t kFlushHoldMs = 150; // a held flush starts once the press has stayed this long without moving
+// A held flush starts once the press has stayed this long within kFlushStillPx: a slow swipe from Flush moves more in
+// that time. Once it runs, a finger that moves past kFlushSlopPx is a swipe after all, and stops it.
+constexpr uint32_t kFlushHoldMs = 300;
+constexpr int kFlushStillPx = 8;
 constexpr int kFlushSlopPx = 12;
 constexpr int kSwipeMinPx = 30; // further than this between press and release, a touch on a drink is a swipe
 constexpr int kColumnW = kWidth / 4;
@@ -306,6 +309,7 @@ void DrinksHome::loop(ScreensEnum current, ScreensEnum target) {
     const uint32_t now = lv_tick_get();
     if (_controller->getMode() == MODE_STANDBY)
         _warm.reset();
+    watchHeldFlush();
     restoreAfterDescale(); // once the descale has ended, finished or stopped
     const bool show = shouldShow(current, target);
     if (show != _visible) {
@@ -920,6 +924,11 @@ void DrinksHome::onSheetButton(lv_event_t *e) {
         self->_controller->onFlush();
         // As upstream's flush button: always, since the release ends only a held flush, whichever onFlush() started.
         self->_ui->onTouchFlushStart();
+        if (self->_flushHeld) {
+            if (!self->_flushOriginSet)
+                self->_flushOrigin = self->_pressPoint;
+            self->_flushWatched = true;
+        }
         break;
     case 2:
         self->_controller->setMode(MODE_STEAM);
@@ -947,11 +956,29 @@ bool DrinksHome::stillHeld() {
             _flushOrigin = at;
             _flushOriginSet = true;
         }
-    } else if (std::abs(at.x - _flushOrigin.x) > kFlushSlopPx || std::abs(at.y - _flushOrigin.y) > kFlushSlopPx) {
+    } else if (std::abs(at.x - _flushOrigin.x) > kFlushStillPx || std::abs(at.y - _flushOrigin.y) > kFlushStillPx) {
         _flushMoved = true;
         return false;
     }
     return lv_tick_elaps(_flushPressMs) >= kFlushHoldMs;
+}
+
+void DrinksHome::watchHeldFlush() {
+    if (!_flushWatched)
+        return;
+    lv_indev_t *indev = lv_indev_get_next(nullptr);
+    while (indev != nullptr && lv_indev_get_type(indev) != LV_INDEV_TYPE_POINTER)
+        indev = lv_indev_get_next(indev);
+    if (indev == nullptr || !_controller->isActive() || indev->proc.state != LV_INDEV_STATE_PRESSED) {
+        _flushWatched = false; // ended, or released: DefaultUI stops it on the release
+        return;
+    }
+    lv_point_t at;
+    lv_indev_get_point(indev, &at);
+    if (std::abs(at.x - _flushOrigin.x) > kFlushSlopPx || std::abs(at.y - _flushOrigin.y) > kFlushSlopPx) {
+        _flushWatched = false;
+        _controller->onFlushRelease();
+    }
 }
 
 void DrinksHome::onInfo(lv_event_t *e) {

@@ -113,7 +113,6 @@ class DrinksShot {
     lv_point_t _touchOrigin{0, 0}; // its first point that differs from that
     bool _touchOriginSet = false;
     bool _touchMoved = false;
-    int _touchReads = 0;           // reads of the touch while pressed, the first one included
     bool _stopHeld = false;        // the press that stopped the shot is still down
     bool _graphFromStop = false;   // Graph's press is that same press
     lv_obj_t *_backHint = nullptr; // the arrow for the swipe back to the drinks
@@ -123,7 +122,8 @@ class DrinksShot {
     lv_obj_t *_graphLabel = nullptr;
     lv_obj_t *_steamButton = nullptr;
     lv_obj_t *_steamLabel = nullptr;
-    bool _steamShown = false; // Steam stands in Graph's place
+    bool _steamShown = false;    // Steam stands in Graph's place
+    lv_obj_t *_tinted = nullptr; // the screen whose status bar shows the summary's coffee
     lv_obj_t *_homeIn = nullptr;
     DrinksGraph *_graph = nullptr;
 
@@ -138,6 +138,7 @@ class DrinksShot {
     std::string keyOf(const drinks::Drink &drink) const; // all a brew screen shows of the drink
     void fill(const drinks::Drink &drink);
     void setChildren(View view);
+    void tintStatusBar();
     bool slideBuffers();
     bool takeSlide(bool sheetTaken = false); // the pictures for slideIn and pullOut; false if it could not
     void slideIn(bool sheetTaken);

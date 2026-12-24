@@ -1093,6 +1093,17 @@ class DrinksScreenTest(SimTestCase):
         b, g, r = bmp[i], bmp[i + 1], bmp[i + 2]
         return r, g, b
 
+    def dark_pixels(self, x0, y0, x1, y1):
+        bmp = self.post("/sim/screenshot")
+        offset, width, height, bpp = struct.unpack("<I", bmp[10:14])[0], *struct.unpack("<ii", bmp[18:26]), bmp[28]
+        row = (bpp // 8 * width + 3) & ~3
+        dark = 0
+        for y in range(y0, y1):
+            for x in range(x0, x1):
+                i = offset + (height - 1 - y if height > 0 else y) * row + x * (bpp // 8)
+                dark += max(bmp[i], bmp[i + 1], bmp[i + 2]) < 60
+        return dark
+
     def assert_stays_idle(self, seconds=2.0):
         # The status is cached between messages: read what arrives, so that a process the swipe started shows.
         deadline = time.monotonic() + seconds
@@ -1224,6 +1235,9 @@ class DrinksHomeTests(DrinksScreenTest):
         self.tap(148, 112, reads=3)  # a quick tap: shorter than the hold
         self.assert_stays_idle()
         self.tap(268, 40, 268, 220)
+        self.tap(148, 112, 148, 30, reads=30)  # a slow swipe up from Flush, about 0.9 s
+        self.assert_stays_idle()
+        self.tap(268, 40, 268, 220)
         self.tap(148, 112, reads=60)  # held about 1.8 s
         self.wait(["process.active==true"], 2, "a held flush")
         self.wait(["process.active==false"], 5, "the flush ends with the release")
@@ -1340,6 +1354,17 @@ class DrinksShotTests(DrinksScreenTest):
             self.assertLess(time.monotonic(), deadline, "the summary never went home")
             time.sleep(1)
 
+    def test_the_summary_is_brown_behind_the_status_bar(self):
+        self.brew()
+        self.stop()
+        bmp = self.post("/sim/screenshot")
+        if os.environ.get("GM_SIM_SHOT_DIR"):
+            with open(os.path.join(os.environ["GM_SIM_SHOT_DIR"], "summary.bmp"), "wb") as f:
+                f.write(bmp)
+        for x, y in ((2, 2), (268, 1), (533, 24), (150, 13)):
+            r, g, b = self.pixel(x, y)
+            self.assertTrue(r > g > b and r > 25, f"black behind the status bar at {(x, y)}: {(r, g, b)}")
+
     def test_only_a_tap_on_start_starts_and_stop_starts_nothing(self):
         self.home([{"id": "t-a", "name": "A", "weight": 36}])
         self.tap(67, 104)  # the brew screen
@@ -1350,8 +1375,6 @@ class DrinksShotTests(DrinksScreenTest):
         if not self.drinks_shown():
             self.tap(268, 220, 268, 30)  # still on the brew screen: leave it
         self.tap(67, 104)
-        self.tap(469, 104, reads=1)  # a touch read once: a splash or a cloth, no tap
-        self.assert_stays_idle()
         self.tap(500, 170)  # Start's label, inside its generous area
         self.wait(["process.active==true"], 5, "a tap on Start's label")
         time.sleep(1.5)
@@ -1486,6 +1509,7 @@ class DrinksAfterShotTests(DrinksScreenTest):
         self.assertEqual(self.m.status()["mode"], "brew", "a shot stopped by hand switched to steam")
         r, g, b = self.pixel(469, 104 - 30)  # inside the button, above the puff: filled cream, where Graph is a ring
         self.assertTrue(r > 200 and g > 200 and b > 180, "no Steam button on the summary")
+        self.assertGreater(self.dark_pixels(469 - 26, 104 - 26, 469 + 26, 104 + 26), 100, "no puff on the Steam button")
         self.tap(469, 104)
         self.wait(["mode==steam"], 5, "Steam on the summary")
         gm.set_mode(self.m, "brew")
