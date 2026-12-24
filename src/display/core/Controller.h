@@ -108,6 +108,8 @@ class Controller {
     bool selectDrink(const std::string &id);
     // The next press grinds for the selected drink rather than brews (#424).
     bool drinkGrindsNow();
+    // The selected drink's coffee is ground and waits for its brew.
+    bool drinkIsGround() const { return drinkGround; }
 #endif
 #ifndef GAGGIMATE_HEADLESS
     DefaultUI *getUI() const { return ui; }

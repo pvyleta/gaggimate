@@ -191,8 +191,10 @@ bool DrinksPlugin::askBeforeBrew() {
     if (_askingAboutGroup.exchange(false))
         return false; // asked already: the second press is the answer
     const bool grinds = _controller->drinkGrindsNow();
-    if (_answeredBeforeGrind.exchange(false) && !grinds)
-        return false; // Brew now came before the drink's grind: its brew does not ask again
+    // Brew now came before the drink's grind: the brew of that coffee does not ask again. Once the coffee is gone
+    // (another drink, steam, standby), the answer goes with it.
+    if (_answeredBeforeGrind.exchange(false) && !grinds && _controller->drinkIsGround())
+        return false;
     const group_view::GroupView group = group_view::groupView(_controller);
     // A drink that grinds first asks before the grind, so that no coffee is ground for a shot that waits. During the
     // boost and its coast the warm-up holds shots itself.

@@ -1496,6 +1496,22 @@ class DrinksGrindTests(DrinksScreenTest):
         self.tap(*self.START)
         self.wait(["process.active==false"], 5, "the stop button")
 
+    def test_brew_now_before_a_grind_does_not_carry_to_another_drink(self):
+        self.home([{"id": "t-g", "name": "G", "weight": 36, "grind": True}, {"id": "t-b", "name": "B", "weight": 36}])
+        self.set_group("state=warming")
+        self.tap(67, 104)
+        self.tap(*self.START)
+        self.tap(358, 186)  # Brew now
+        self.wait(["grind_active==1"], 5, "Brew now grinds first")
+        self.wait(["grind_active==0"], 40, "the grind runs its time")
+        self.tap(268, 200, 268, 30)  # up: the drinks, and another drink instead of the ground coffee's
+        self.tap(201, 104)
+        self.tap(201, 104)
+        self.tap(*self.START)
+        self.assertTrue(self.asking(), "the other drink brewed on the grind's answer")
+        self.tap(178, 186)  # Wait
+        self.assert_stays_idle()
+
     def test_start_waits_while_the_boost_holds_shots(self):
         self.grind_drink()
         self.set_group("state=warming&held=1&boost=90")
