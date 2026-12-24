@@ -1176,6 +1176,12 @@ bool Controller::isBrewHeldByGroupWarmup() const {
     return mode == MODE_BREW && groupWarmup.holdsBrew(millis());
 }
 
+Controller::GroupWarmupStatus Controller::getGroupWarmupStatus() const {
+    std::lock_guard<std::recursive_mutex> guard(processMutex);
+    return {static_cast<uint8_t>(groupWarmup.getPhase()), groupWarmup.boostSecondsLeft(millis()),
+            static_cast<uint8_t>(groupWarmup.groupState())};
+}
+
 // A flush runs through the group in any mode, so it waits whatever the mode is (a request sent from Brew can land
 // after a trip to Steam).
 bool Controller::isFlushHeldByGroupWarmup() const {

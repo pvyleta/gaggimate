@@ -470,6 +470,10 @@ void WebSocketHandler::publishState(unsigned long now) {
     doc["up"] = updateAvailableProvider ? updateAvailableProvider() : false;
 #ifdef GM_GROUP_WARMUP
     doc["gwh"] = controller->isBrewHeldByGroupWarmup(); // shots and flushes wait for the boost warm-up
+    const Controller::GroupWarmupStatus gw = controller->getGroupWarmupStatus();
+    doc["gwp"] = gw.phase; // 0 idle, 1 boost, 2 coast, 3 settle, 4 done
+    doc["gwb"] = gw.boostSecondsLeft;
+    doc["gwg"] = gw.group; // 0 unknown, 1 warming, 2 warm
 #endif
     // Same text as the display's standby label, so headless users see starting/waiting/error states too.
     JsonObject sys = doc["sys"].to<JsonObject>();

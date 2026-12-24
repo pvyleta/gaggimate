@@ -273,6 +273,27 @@ class Warmup {
     float lastSample() const { return lastC; }
     float lastSteadyDuty() const { return steadyDuty; }
 
+    // What the warm-up knows about the group. Unknown when it watched no heating up to the end: the feature off, a start
+    // cut short by a shot or a mode change, or the time before the first start.
+    enum class Group : uint8_t { Unknown, Warming, Warm };
+    Group groupState() const {
+        if (phase == Phase::Boost || phase == Phase::Coast || phase == Phase::Settle)
+            return Group::Warming;
+        return phase == Phase::Done && warm ? Group::Warm : Group::Unknown;
+    }
+
+    // Seconds until the boost ends, 0 outside it: the heat still owed at full power, or the time limit if sooner. The
+    // heater runs near full power during a boost, so this is close; it can run a little longer, never past the limit.
+    // It says nothing about the coast back down to the target, which still holds shots.
+    uint32_t boostSecondsLeft(uint32_t nowMs) const {
+        if (phase != Phase::Boost)
+            return 0;
+        const float heatLeft = std::fmax(0.0f, usedC * (startTarget - t0) - delivered);
+        const uint32_t elapsed = nowMs - phaseStartMs;
+        const float capLeft = elapsed < MAX_BOOST_MS ? static_cast<float>(MAX_BOOST_MS - elapsed) / 1000.0f : 0.0f;
+        return static_cast<uint32_t>(std::ceil(std::fmin(heatLeft, capLeft)));
+    }
+
     // The setpoint of the boost under way, raw C.
     float boostSetpoint() const { return boostC; }
 

@@ -289,6 +289,35 @@ void test_a_morning_cut_short_by_a_shot_raises_the_need_only() {
     TEST_ASSERT_EQUAL_STRING("2.500", high.learned().c_str());
 }
 
+// The boost's time left counts down with the heat delivered and never exceeds the time limit.
+void test_boost_seconds_left() {
+    Warmup w;
+    w.configure("", RATE);
+    Plant p;
+    w.update(0, p.tb, 0.0f, 0.0f, false, true);
+    w.update(1000, p.tb, 0.0f, TARGET, true, true);
+    TEST_ASSERT_TRUE(w.isBoosting());
+    const uint32_t first = w.boostSecondsLeft(1000);
+    TEST_ASSERT_TRUE(first > 0 && first <= MAX_BOOST_MS / 1000);
+    for (uint32_t s = 2; s <= 31; s++)
+        w.update(s * 1000, p.tb, 1.0f, TARGET, true, true);
+    TEST_ASSERT_UINT32_WITHIN(2, first - 30, w.boostSecondsLeft(31000));
+    Warmup off;
+    TEST_ASSERT_EQUAL_UINT32(0, off.boostSecondsLeft(0));
+    TEST_ASSERT_EQUAL(static_cast<int>(Warmup::Group::Unknown), static_cast<int>(off.groupState()));
+    TEST_ASSERT_EQUAL(static_cast<int>(Warmup::Group::Warming), static_cast<int>(w.groupState()));
+    Warmup whole;
+    whole.configure("", RATE);
+    Plant q;
+    morning(whole, q);
+    TEST_ASSERT_EQUAL(static_cast<int>(Warmup::Group::Warm), static_cast<int>(whole.groupState()));
+    Warmup cut;
+    cut.configure("", RATE);
+    Plant c;
+    morning(cut, c, true, 3600, 300);
+    TEST_ASSERT_EQUAL(static_cast<int>(Warmup::Group::Unknown), static_cast<int>(cut.groupState()));
+}
+
 void test_warm_start_does_not_boost() {
     Warmup w;
     w.configure("", RATE);
@@ -518,6 +547,7 @@ int main() {
     RUN_TEST(test_a_later_offset_sets_the_boost_and_keeps_the_learned_samples);
     RUN_TEST(test_a_classic_profile_sets_the_first_guess_and_learning_wins);
     RUN_TEST(test_a_morning_cut_short_by_a_shot_raises_the_need_only);
+    RUN_TEST(test_boost_seconds_left);
     RUN_TEST(test_warm_start_does_not_boost);
     RUN_TEST(test_a_shot_during_the_boost_hands_back_at_once);
     RUN_TEST(test_new_target_or_bad_reading_or_switch_off_hands_back);

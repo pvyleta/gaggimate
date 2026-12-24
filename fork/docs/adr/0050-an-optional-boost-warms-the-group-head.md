@@ -54,6 +54,9 @@ extra heat must leave the boiler again before the shot.
    its flips, so a switch left on starts no shot when the hold ends; it has to go off and on again.
 6. **Warm:** the fit says less than 0.3 % of duty (about 4 W) is still going to the group. The log says so; the drinks
    UI (#369) will show it.
+   The status gives the UIs the phase (`gwp`), the boost's seconds left at full power (`gwb`, nothing about the coast)
+   and the group (`gwg`): warming while the warm-up watches, warm once the fit says so, unknown when it watched no heating
+   to the end (feature off, a start cut short). A start while hot is watched too, so a restart ends in warm or unknown.
 
 
 ### First guess per machine profile
