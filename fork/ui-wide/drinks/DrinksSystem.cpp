@@ -241,6 +241,17 @@ void DrinksSystem::updateStandby() {
         lv_obj_set_style_text_color(_clock, idle ? kClockDim : kCream, 0);
         moved = true;
     }
+    // Against burn-in of the AMOLED: everything on standby moves a few pixels each minute (Petr, 2026-12-24), on a
+    // path that keeps it on the screen.
+    static constexpr int8_t kShift[][2] = {{0, 0}, {10, -4}, {-6, 3}, {14, 2}, {-12, -5}, {4, 4}, {-14, 0}, {8, -6}};
+    const auto &shift = kShift[(lv_tick_get() / 60000u) % (sizeof(kShift) / sizeof(kShift[0]))];
+    if (lv_obj_get_style_translate_x(_clock, LV_PART_MAIN) != shift[0] ||
+        lv_obj_get_style_translate_y(_clock, LV_PART_MAIN) != shift[1]) {
+        for (lv_obj_t *o : {_clock, _status, _wakeHint}) {
+            lv_obj_set_style_translate_x(o, shift[0], 0);
+            lv_obj_set_style_translate_y(o, shift[1], 0);
+        }
+    }
     if (moved) {
         lv_obj_update_layout(_standby);
         const int statusH = status[0] != '\0' ? lv_obj_get_height(_status) + 16 : 0;
