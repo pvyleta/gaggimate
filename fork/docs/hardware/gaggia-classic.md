@@ -18,7 +18,9 @@ knob is the only way out. **A pump pressure of 10 to 11 bar in Water mode means 
 pressure, not seen, and a longer run against a shut knob is untested. So open the knob before the pump runs, and never let
 the 120 s run out against a shut knob: stop the process (`req:process:deactivate`) instead.
 
-Hot water heats the boiler above brew temperature. Before a shot, bring it back down: flush a few times, or wait.
+Hot water heats the boiler above brew temperature. Before a shot, bring it back down: wait, flush a few times, or use **Cool
+the boiler** on the web dashboard, which runs cold water out of the steam wand. No shot starts above 98 C
+([ADR 53](../adr/0053-no-shot-on-an-overheated-boiler.md); in builds with `GM_BREW_GUARD`).
 
 ## 2. Steam
 

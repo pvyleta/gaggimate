@@ -599,6 +599,7 @@ msgstr "Débit pondéral moy."
 #: src/components/PumpFlowCalibration/Footer.jsx
 #: src/pages/DashboardSettings/index.jsx
 #: src/pages/Home/BrewConfirmModal.jsx
+#: src/pages/Home/CoolBoilerModal.jsx
 #: src/pages/ProfileEdit/ExtendedProfileForm.jsx
 #: src/pages/ProfileEdit/StandardProfileForm.jsx
 #: src/pages/Settings/tabs/SystemTab.jsx
@@ -671,6 +672,14 @@ msgstr "Balance Bluetooth"
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "Bluetooth, {rssi}dB (Roundtrip: {lat} ms, Resends: {rtx})"
 msgstr "Bluetooth, {rssi} dB (aller-retour : {lat} ms, renvois : {rtx})"
+
+#: src/pages/Home/CoolBoilerModal.jsx
+msgid "Boiler {boiler} °C, stops at {target} °C."
+msgstr ""
+
+#: src/pages/Home/BrewConfirmModal.jsx
+msgid "Boiler {boiler} °C, target {target} °C."
+msgstr ""
 
 #: src/app/notifications.js
 msgid "Boiler at {temperature} °C"
@@ -935,6 +944,7 @@ msgstr "Cliquez pour ouvrir la bibliothèque. Utilisez Importer ci-dessous ou d�
 #: src/app/MachineSetup.jsx
 #: src/components/VisualizerUploadModal.jsx
 #: src/pages/Home/BrewConfirmModal.jsx
+#: src/pages/Home/CoolBoilerModal.jsx
 #: src/pages/Settings/PatchNotes.jsx
 #: src/pages/ShotHistory/ConfirmDeleteModal.jsx
 msgid "Close"
@@ -1163,6 +1173,8 @@ msgstr "Gain de convergence"
 msgid "Convert to Pro"
 msgstr "Convertir en Pro"
 
+#: src/pages/Home/BoilerNotice.jsx
+#: src/pages/Home/CoolBoilerModal.jsx
 #: src/pages/Settings/tabs/CalibrationTab.jsx
 msgid "Cool the boiler"
 msgstr "Refroidir la chaudière"
@@ -1174,6 +1186,30 @@ msgstr "Refroidie à {target} °C."
 #: src/components/BoilerCooling.jsx
 msgid "Cooled to {target} °C. The machine is in Standby."
 msgstr "Refroidie à {target} °C. La machine est en Standby."
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Cooled. Close the wand."
+msgstr ""
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Cooling stopped, tank low. Close the wand."
+msgstr ""
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Cooling stopped. Close the wand."
+msgstr ""
+
+#: src/pages/Home/cards/ProfileCard.jsx
+msgid "Cooling the boiler"
+msgstr ""
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Cooling: {degrees} °C"
+msgstr ""
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Cooling: {degrees} °C, about {left} s left"
+msgstr ""
 
 #: src/components/PumpFlowCalibration/manual/putBack.js
 msgid "Could not delete calibration profile: {message}"
@@ -2114,6 +2150,10 @@ msgstr "Champs"
 #: src/pages/ShotAnalyzer/components/shotChart/single/useShotChartReplayExport.js
 msgid "File export failed."
 msgstr "Échec de l'export du fichier."
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Fill the tank to cool the boiler."
+msgstr ""
 
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Fill the water tank and close the steam knob."
@@ -3507,6 +3547,7 @@ msgctxt "pump mode"
 msgid "Off"
 msgstr "Arrêt"
 
+#: src/pages/Home/BoilerNotice.jsx
 #: src/pages/Home/cards/MachineLevelsCard.jsx
 #: src/utils/metricDefinitions.js
 msgid "OK"
@@ -3598,6 +3639,10 @@ msgstr "Ouvrir le menu d'actions de l'état"
 #: src/pages/Settings/PluginCard.jsx
 msgid "Open the Home app on your iOS device, select Add Accessory, and enter the setup code shown above."
 msgstr "Ouvrez l'app Maison sur votre appareil iOS, sélectionnez Ajouter un accessoire et saisissez le code de configuration affiché ci-dessus."
+
+#: src/pages/Home/CoolBoilerModal.jsx
+msgid "Open the steam wand into a jug."
+msgstr ""
 
 #: src/pages/ShotAnalyzer/components/EmptyState.jsx
 msgid "Opens imported external shots and profiles temporarily without saving them to the browser library."
@@ -5439,6 +5484,7 @@ msgid "Start calibration"
 msgstr "Lancer l'étalonnage"
 
 #: src/components/BoilerCooling.jsx
+#: src/pages/Home/CoolBoilerModal.jsx
 msgid "Start cooling"
 msgstr "Démarrer le refroidissement"
 
@@ -5608,6 +5654,14 @@ msgstr "Arrêter la relecture et restaurer le graphique"
 #: src/pages/ProfileEdit/ExtendedPhase.jsx
 msgid "Stop when"
 msgstr "Arrêter quand"
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Stopped after 60 s, not cool yet. Check the tank."
+msgstr ""
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Stopped, not cooling. Check the wand and the tank."
+msgstr ""
 
 #: src/pages/ShotAnalyzer/services/analyzer/exitReasons.js
 msgid "Stopped: Manually"
@@ -6315,6 +6369,14 @@ msgstr "Afficher/masquer les profils épinglés en premier"
 #: src/pages/ShotAnalyzer/components/library/LibrarySection.jsx
 msgid "Toggle pinned shots first"
 msgstr "Afficher/masquer les shots épinglés en premier"
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Too hot to brew: {degrees} °C. Wait for {limit} °C, about {minutes} min."
+msgstr ""
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Too hot to brew: {degrees} °C. Wait for {limit} °C."
+msgstr ""
 
 #: src/pages/ShotAnalyzer/components/analysisTable/AnalysisTable.jsx
 #: src/pages/Statistics/components/PhaseStatistics.jsx

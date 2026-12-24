@@ -70,6 +70,7 @@ export const PANEL_DEFINITIONS = [
       isFinished: ds.isFinished,
       isBrewing: ds.isBrewing,
       isGrinding: ds.isGrinding,
+      isCooling: ds.isCooling,
     }),
   },
   {
@@ -147,6 +148,9 @@ export const PANEL_DEFINITIONS = [
       warnings: ds.warnings,
       systemMessage: ds.systemMessage,
       brewHeld: ds.brewHeld,
+      tooHot: ds.tooHot,
+      brewGuard: ds.brewGuard,
+      startCooling: ds.startCooling,
       groupWarming: ds.groupWarming,
       currentTemperature: ds.currentTemperature,
       targetTemperature: ds.targetTemperature,

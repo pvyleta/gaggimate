@@ -11,24 +11,32 @@ import { SkeletonBlock } from '../../../components/SkeletonBlock.jsx';
 import { fmtElapsed, fmtPhaseTarget, getPhaseLabel } from '../utils.js';
 import { parseBinaryIndex, indexToShotList } from '../../ShotHistory/parseBinaryIndex.js';
 
-function ProgressCard({ processInfo, isBrewing, isGrinding, selectedProfile }) {
+function ProgressCard({ processInfo, isBrewing, isGrinding, isCooling, selectedProfile }) {
   const { t } = useLingui();
   const p = processInfo;
   const progress = Math.max(0, Math.min(100, ((p?.pp ?? 0) / (p?.pt || 1)) * 100));
   const phase = getPhaseLabel(p, isGrinding);
-  const target = fmtPhaseTarget(p, isGrinding);
+  const target = isCooling ? '' : fmtPhaseTarget(p, isGrinding); // cooling ends at a temperature
 
   return (
     <div className='card bg-primary/10 border-primary/30 flex flex-col gap-1 rounded-xl border p-3'>
       <div className='text-primary text-[0.65rem] font-semibold tracking-wider uppercase'>
-        {isBrewing ? t`Now Brewing` : t`Grinding`} ·{' '}
-        {selectedProfile || t({ message: 'Default', context: 'profile' })}
+        {isCooling ? (
+          t`Cooling the boiler`
+        ) : (
+          <>
+            {isBrewing ? t`Now Brewing` : t`Grinding`} ·{' '}
+            {selectedProfile || t({ message: 'Default', context: 'profile' })}
+          </>
+        )}
       </div>
       <div className='flex items-baseline justify-between'>
         <div className='flex flex-col gap-0.5'>
-          <span className='bg-primary/20 text-primary rounded px-1.5 py-0.5 text-[0.6rem] font-semibold tracking-wider uppercase'>
-            {phase}
-          </span>
+          {!isCooling && (
+            <span className='bg-primary/20 text-primary rounded px-1.5 py-0.5 text-[0.6rem] font-semibold tracking-wider uppercase'>
+              {phase}
+            </span>
+          )}
           <span className='text-base-content text-2xl font-bold tabular-nums'>
             {fmtElapsed(p?.e)}
           </span>
@@ -56,6 +64,7 @@ ProgressCard.propTypes = {
   processInfo: PropTypes.object,
   isBrewing: PropTypes.bool.isRequired,
   isGrinding: PropTypes.bool.isRequired,
+  isCooling: PropTypes.bool,
   selectedProfile: PropTypes.string,
 };
 
@@ -116,6 +125,7 @@ export function ProfileCard({
   isFinished,
   isBrewing,
   isGrinding,
+  isCooling = false,
   inCard = false,
   compact = false,
 }) {
@@ -209,6 +219,7 @@ export function ProfileCard({
         processInfo={processInfo}
         isBrewing={isBrewing}
         isGrinding={isGrinding}
+        isCooling={isCooling}
         selectedProfile={selectedProfile}
       />
     );

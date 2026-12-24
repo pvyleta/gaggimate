@@ -960,6 +960,136 @@ class GroupWarmupTests(SimTestCase):
             gm.set_mode(self.m, "standby")
 
 
+@fork_only
+class BrewGuardTests(SimTestCase):
+    """#470: above 98 C no shot starts, off the target a start asks first, and cooling through the steam wand ends at the
+    target (fork/display/BrewGuard.h). Steam heats the mock boiler; back in Brew it falls to the target in half a minute."""
+
+    def tearDown(self):
+        self.m.http("POST", "/sim/switch?index=0&on=0")
+        super().tearDown()
+
+    def switch(self, on):
+        status, _h, body = self.m.http("POST", f"/sim/switch?index=0&on={int(on)}")
+        self.assertEqual(status, 200, body[:200])
+
+    def status_after(self, seconds):
+        """The status once `seconds` of frames have been read: status() alone answers from the last one received."""
+        deadline = time.monotonic() + seconds
+        while (left := deadline - time.monotonic()) > 0:
+            self.m.receive(min(left, 0.5))
+        return self.m.status()
+
+    def hot_boiler(self):
+        """Brew mode with the boiler at steam temperature and nothing running."""
+        target = self.brew_mode()
+        gm.set_mode(self.m, "steam")
+        self.wait(["temp>140"], 120, "steam heats the boiler")
+        gm.set_mode(self.m, "brew")
+        self.wait(["temp>105", "other.bg.h==2", "other.bg.c==1"], 5, "back in brew the boiler is too hot and nothing runs")
+        return target
+
+    def test_a_hot_boiler_holds_shots_until_it_is_at_98(self):
+        self.hot_boiler()
+        self.m.send({"tp": "req:process:activate", "ignoreWarnings": True})
+        self.switch(True)
+        status = self.status_after(1.5)
+        self.assertFalse(gm._process_active(status), "a shot started on a hot boiler")
+        self.assertGreater(status["temp"], 98)
+        self.switch(False)
+        self.assertLessEqual(self.wait(["other.bg.h==0"], 90, "the boiler falls")["temp"], 98.5)
+
+    def test_off_the_target_the_second_press_of_the_switch_brews(self):
+        self.hot_boiler()
+        self.wait(["other.bg.h==0", "other.bg.o==true"], 60, "below the limit, still off the target")
+        # A target far from the boiler keeps it off the target for the rest of the test.
+        cold = dict(self.default_profile(), id="", label="Off target", temperature=60)
+        saved = self.m.request("req:profiles:save", {"profile": cold}, timeout=10)["profile"]
+        try:
+            self.select_profile(saved["id"])
+            self.wait(["other.bg.o==true"], 10, "the new target is far off")
+            self.m.events.clear()
+            self.switch(True)
+            event = self.next_event("evt:brew:confirm", 5)
+            self.assertIn("temperature", [w["k"] for w in event["warn"]])
+            self.assertFalse(gm._process_active(self.status_after(1.5)), "the first press only asks")
+            self.switch(False)
+            time.sleep(0.5)
+            self.switch(True)
+            self.wait(["process.active==true"], 5, "the second press brews")
+            self.switch(False)
+            self.assertFalse(gm._process_active(self.status_after(1.5)), "the switch off ends the shot")
+            self.m.events.clear()
+            self.switch(True)
+            self.next_event("evt:brew:confirm", 5)
+            self.switch(False)
+            self.m.send({"tp": "req:process:activate", "ignoreWarnings": True})
+            self.wait(["process.active==true"], 5, "the answer on the page brews")
+            self.m.send({"tp": "req:process:deactivate"})
+            self.assertFalse(gm._process_active(self.status_after(1.5)), "stopped on the page")
+            self.m.events.clear()
+            self.switch(True)
+            self.next_event("evt:brew:confirm", 5)
+            self.assertFalse(gm._process_active(self.status_after(1.5)), "a question answered on the page is closed")
+        finally:
+            self.switch(False)
+            self.assertFalse(gm._process_active(self.status_after(1.5)), "the switch off ends the shot")
+            self.select_profile(self.default_profile()["id"])
+            self.m.request("req:profiles:delete", {"id": saved["id"]}, timeout=10)
+
+    def test_cooling_runs_only_when_asked_and_ends_at_the_target(self):
+        target = self.hot_boiler()
+        self.m.send({"tp": "req:cool:start"})
+        status = self.wait(["other.bg.c==2", "process.active==true"], 5, "cooling runs")
+        self.assertIn("Cool", str(status["process"]))
+        self.wait(["target_temp<50"], 5, "the heater is off")
+        status = self.wait(["other.bg.c==0", "other.bg.cr==1"], 60, "cooling ends by itself")
+        self.assertLessEqual(status["temp"], target + 1)
+        self.wait([f"target_temp=={target}"], 10, "the boiler holds the brew temperature again")
+        self.m.send({"tp": "req:cool:start"})
+        self.assertFalse(gm._process_active(self.status_after(1.5)), "a boiler at the target is not cooled")
+
+    def set_warmup(self, on):
+        status, _h, body = self.m.http("POST", "/api/settings", form={"groupWarmup": "true" if on else "false"})
+        self.assertEqual(status, 200, body[:200])
+
+    def test_a_boost_cut_short_by_steam_leaves_cooling_possible(self):
+        """The boost's hold stands until the boiler is back at the target; it must not stop the cooling that gets it there."""
+        target = self.brew_mode()
+        gm.set_mode(self.m, "standby")
+        self.wait([f"temp<{target - 40}"], 240, "the boiler cools in standby")
+        self.set_warmup(True)
+        try:
+            self.brew_mode()
+            self.wait([f"temp>{target + 5}", "other.gwh==true", "other.bg.h==1", "other.bg.c==0"], 60, "the boost holds shots")
+            gm.set_mode(self.m, "steam")
+            self.wait(["temp>140"], 120, "steam heats the boiler")
+            gm.set_mode(self.m, "brew")
+            self.wait(["temp>105", "other.gwh==true", "other.bg.h==2", "other.bg.c==1"], 5, "held twice, cooling is offered")
+            self.m.send({"tp": "req:cool:start"})
+            self.wait(["other.bg.c==2", "process.active==true"], 5, "cooling runs")
+            self.wait(["other.bg.cr==1"], 60, "cooling ends at the target")
+            self.wait(["other.gwh==false", "other.bg.h==0"], 30, "both holds are gone")
+        finally:
+            self.set_warmup(False)
+
+    def test_cooling_stops_by_hand_and_with_the_mode(self):
+        self.hot_boiler()
+        self.m.send({"tp": "req:cool:start"})
+        self.wait(["other.bg.c==2"], 5, "cooling runs")
+        self.m.send({"tp": "req:process:deactivate"})
+        self.wait(["other.bg.c!=2", "other.bg.cr==5"], 5, "stopped by hand")
+        self.hot_boiler()
+        self.m.send({"tp": "req:cool:start"})
+        self.wait(["other.bg.c==2"], 5, "cooling runs again")
+        # The steam rocker changes the mode without ending the process.
+        self.m.http("POST", "/sim/switch?index=1&on=1")
+        try:
+            self.wait(["other.bg.c==0", "other.bg.cr==5"], 5, "steam mode ends the cooling")
+        finally:
+            self.m.http("POST", "/sim/switch?index=1&on=0")
+
+
 WIDE = os.environ.get("GM_SIM_ENV") == "display-sim-wide"
 
 
