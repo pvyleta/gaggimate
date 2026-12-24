@@ -1,3 +1,6 @@
+// Built only with the drinks UI: the wide envs without it compile this folder too.
+#if defined(GM_DRINKS)
+
 #include "DrinksHome.h"
 
 #include "DrinksAssets.h"
@@ -163,7 +166,8 @@ void DrinksHome::buildSheet() {
         lv_obj_set_style_border_color(b, kCream, 0);
         lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_set_user_data(b, reinterpret_cast<void *>(static_cast<intptr_t>(i)));
-        // Flush takes both: a hold-to-flush starts on press, a timed one on the click (onSheetButton picks).
+        // Flush takes all three: a held flush starts on PRESSING once the press has stayed still (stillHeld()), a
+        // timed one on the click (onSheetButton picks).
         lv_obj_add_event_cb(b, onSheetButton, LV_EVENT_CLICKED, this);
         lv_obj_add_event_cb(b, onSheetButton, LV_EVENT_PRESSED, this);
         lv_obj_add_event_cb(b, onSheetButton, LV_EVENT_PRESSING, this);
@@ -984,3 +988,5 @@ void DrinksHome::onInfo(lv_event_t *e) {
 }
 
 bool DrinksHome::covered() const { return _coveredBy && _coveredBy(); }
+
+#endif // GM_DRINKS

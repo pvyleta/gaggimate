@@ -1,3 +1,6 @@
+// Built only with the drinks UI: the wide envs without it compile this folder too.
+#if defined(GM_DRINKS)
+
 #include "DrinksMode.h"
 
 #include "DrinksAssets.h"
@@ -329,3 +332,5 @@ void DrinksMode::onAction(lv_event_t *e) {
     }
     self->_lastUpdateMs = lv_tick_get() - kUpdateMs;
 }
+
+#endif // GM_DRINKS

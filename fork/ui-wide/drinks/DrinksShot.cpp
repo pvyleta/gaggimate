@@ -1,3 +1,6 @@
+// Built only with the drinks UI: the wide envs without it compile this folder too.
+#if defined(GM_DRINKS)
+
 #include "DrinksShot.h"
 
 #include "DrinksAssets.h"
@@ -1219,3 +1222,5 @@ void DrinksShot::onGraph(lv_event_t *e) {
     }
     self->show(View::Graph);
 }
+
+#endif // GM_DRINKS

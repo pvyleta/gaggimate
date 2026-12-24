@@ -1,3 +1,6 @@
+// Built only with the drinks UI: the wide envs without it compile this folder too.
+#if defined(GM_DRINKS)
+
 #include "DrinksGraph.h"
 
 #include "DrinksAssets.h"
@@ -165,3 +168,5 @@ void DrinksGraph::onBackClicked(lv_event_t *e) {
     if (self->_onBack)
         self->_onBack();
 }
+
+#endif // GM_DRINKS
