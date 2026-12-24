@@ -231,7 +231,9 @@ void DrinksShot::show(View view) {
 // The summary's coffee fills the cup to the top, and on up behind upstream's status bar, which this screen leaves
 // uncovered: the screen under it takes the coffee's top colour while the summary shows.
 void DrinksShot::tintStatusBar() {
-    lv_obj_t *want = _view == View::Done ? lv_scr_act() : nullptr;
+    // Also while a shot runs once its coffee has reached the top.
+    const bool full = _view == View::Done || (_view == View::Running && _surfaceY <= 0);
+    lv_obj_t *want = full ? lv_scr_act() : nullptr;
     if (want == _tinted)
         return;
     // The EEZ screens set their theme's colour as a local style too: it is put back, not removed.
