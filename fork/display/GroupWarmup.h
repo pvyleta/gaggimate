@@ -184,6 +184,7 @@ class Warmup {
         } else if (pendingStart && std::fabs(target - pendingTarget) > 0.01f) {
             pendingStart = false; // another mode or target while waiting (Water, then Brew): not a start in Brew
             phase = Phase::Done;
+            warm = false; // nor is an earlier start's warm group still warm
         }
         if (pendingStart && boiler > 0.0f && (idle || nowMs - pendingSinceMs >= START_WAIT_MS))
             begin(nowMs, boiler, target, idle);

@@ -1170,8 +1170,11 @@ void Controller::lowerGrindTarget() {
 }
 
 #ifdef GM_GROUP_WARMUP
-// Read from the UI, web and BLE tasks while the control task updates it: a phase and a time, each a single aligned word.
-bool Controller::isBrewHeldByGroupWarmup() const { return mode == MODE_BREW && groupWarmup.holdsBrew(millis()); }
+// Read from the UI, web and BLE tasks; updateControl() updates the model under the same lock.
+bool Controller::isBrewHeldByGroupWarmup() const {
+    std::lock_guard<std::recursive_mutex> guard(processMutex);
+    return mode == MODE_BREW && groupWarmup.holdsBrew(millis());
+}
 
 float Controller::applyGroupWarmup(float shownTarget, float boilerTarget, bool active) {
     if (!groupWarmupConfigured) {

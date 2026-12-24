@@ -116,6 +116,10 @@ export function useDashboardState() {
   useEffect(() => {
     if (flushRunning) setFlushPending(false);
   }, [flushRunning]);
+  // A flush sent just before the hold reached this page was refused.
+  useEffect(() => {
+    if (brewHeld) setFlushPending(false);
+  }, [brewHeld]);
   // A finished flush clears itself; nobody wants to confirm a flush like a shot.
   useEffect(() => {
     if (flushFinished) apiService.send({ tp: 'req:process:clear' });
