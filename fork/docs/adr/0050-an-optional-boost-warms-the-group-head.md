@@ -1,7 +1,8 @@
 # 50. An optional boost warms the group head, learned from the heater's duty
 
-- **Status:** Proposed (behind a setting, off by default). One cold start ran on the machine on 2026-12-24 with an
-  earlier build (`v1.10.0-g441be67`); the current learning has not.
+- **Status:** Proposed (behind a setting, off by default). Two starts ran on the machine on 2026-12-24: a cold
+  one with an earlier build (`v1.10.0-g441be67`), and one from 59 C with `v1.10.0-g18d4585`, which had the current
+  learning but not the group estimate of point 6 (#380, comment 8031305153).
 - **Date:** 2026-12-18
 - **Decided by:** Owner, in the discussion of #380 (2026-12-17 and 2026-12-18)
 
@@ -63,8 +64,8 @@ extra heat must leave the boiler again before the shot.
    reading, less the Temperature Offset, with a 220 s time constant (the fitted Classic, DERIVED), starting at the
    boiler's temperature, and is warm within 1.5 C of that once the boiler is back at the target. The duty fit needs
    three 2-minute buckets after the landing, so it cannot say warm sooner than 6 minutes after it: on the half-warm
-   test of 2026-12-24 it said warm at 12.0 minutes, while the heater's duty showed the group nearly warm at 6; the
-   estimate, replayed on that log, says 7.6. In the model it calls the group warm with the group 1.5 to 4 C short of
+   test of 2026-12-24 it said warm at 12.0 minutes, while the heater's duty showed the group nearly warm at 6 (BENCH,
+   #380 comment 8031305153); the estimate, replayed on that log, says 7.6 (DERIVED). In the model it calls the group warm with the group 1.5 to 4 C short of
    steady, whether the group's heat capacity is as fitted or a quarter off either way, and once learned about
    6 minutes sooner than the fit on a cold start. The fit keeps running for learning. A start while hot has no boost
    to go on and is unknown until the fit says warm, since its group may well be warm. While the group is
