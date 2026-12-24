@@ -401,7 +401,8 @@ void test_group_seconds_left_counts_down() {
     r.update(0, q.tb, 0.0f, 0.0f, false, true);
     float target = TARGET;
     int32_t beforeRaise = -1, afterRaise = -1;
-    for (uint32_t s = 1; s <= 3600 && r.groupState() != Warmup::Group::Warm; s++) {
+    uint32_t s = 1;
+    for (; s <= 3600 && r.groupState() != Warmup::Group::Warm; s++) {
         if (target == TARGET && r.getPhase() == Phase::Coast && r.groupSecondsLeft() > 0) {
             beforeRaise = r.groupSecondsLeft();
             target = TARGET + 4.0f;
@@ -414,6 +415,11 @@ void test_group_seconds_left_counts_down() {
     }
     TEST_ASSERT_TRUE(beforeRaise > 0 && afterRaise > beforeRaise);
     TEST_ASSERT_EQUAL(static_cast<int>(Warmup::Group::Warm), static_cast<int>(r.groupState()));
+    // Warm for one target is not warm for a hotter one picked before the warm-up ends.
+    TEST_ASSERT_EQUAL(static_cast<int>(Phase::Settle), static_cast<int>(r.getPhase()));
+    r.update(s * 1000, q.tb, q.duty(target + 4.0f), target + 4.0f, true, true);
+    TEST_ASSERT_EQUAL(static_cast<int>(Warmup::Group::Warming), static_cast<int>(r.groupState()));
+    TEST_ASSERT_TRUE(r.groupSecondsLeft() > 0);
 
     Warmup off;
     TEST_ASSERT_EQUAL_INT32(GROUP_LEFT_UNKNOWN, off.groupSecondsLeft());

@@ -388,7 +388,8 @@ class Warmup {
         startTarget = target;
         learnable = false;
         retargeted = true;
-        groupLeftS = -1.0f; // a new warm point: estimated afresh
+        groupLeftS = -1.0f;   // a new warm point: estimated afresh
+        groupWarmEst = false; // warm for the old target only
         if (phase == Phase::Boost)
             boostC = std::fmax(target, boostFor(t0, target));
         else if (phase == Phase::Settle)
