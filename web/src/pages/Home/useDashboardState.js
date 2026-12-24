@@ -44,6 +44,11 @@ export function useDashboardState() {
   const flushRunning = !!p?.u && isActive;
   const flushFinished = !!p?.u && isFinished;
   const isFlushing = flushPending || flushRunning;
+  // The boost warm-up has the boiler above brew temperature: the firmware refuses shots and flushes.
+  const brewHeld = isBrewing && !isActive && !isFinished && !!s.brewHeld;
+  // Shots are allowed again, but the warm-up still sees the group taking heat: a shot asks first.
+  const groupWarming =
+    isBrewing && !isActive && !isFinished && !brewHeld && s.groupState === 'warming';
 
   const isSmartGrindEnabled = settings?.smartGrindActive || false;
   const altRelayFunction = settings?.altRelayFunction ?? 1;
@@ -114,6 +119,10 @@ export function useDashboardState() {
   useEffect(() => {
     if (flushRunning) setFlushPending(false);
   }, [flushRunning]);
+  // A flush sent just before the hold reached this page was refused.
+  useEffect(() => {
+    if (brewHeld) setFlushPending(false);
+  }, [brewHeld]);
   // A finished flush clears itself; nobody wants to confirm a flush like a shot.
   useEffect(() => {
     if (flushFinished) apiService.send({ tp: 'req:process:clear' });
@@ -140,6 +149,8 @@ export function useDashboardState() {
     mode,
     systemReady,
     systemMessage,
+    brewHeld,
+    groupWarming,
     currentTemperature: s.currentTemperature,
     targetTemperature: s.targetTemperature,
     currentSteamTemperature: s.currentSteamTemperature,

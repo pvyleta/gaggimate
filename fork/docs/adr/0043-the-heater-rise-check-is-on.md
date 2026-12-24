@@ -39,11 +39,13 @@ response, and an older module sends none, which leaves the 45 s default.
 
 - R-T95-1 is closed for builds from this one on.
 - The stock `controller` binary changes: the protocol fields and the autotune callback live in upstream's shared code.
-- The limits are still untuned on the machine (T-93, [#431](https://github.com/pvyleta/gaggimate/issues/431)). In the
-  host test's model of this boiler, the slowest of its two versions with this machine's 20.9 s window comes within 0.5 s
-  of a false trip; a false trip stops the heater until a restart and names itself in the log
-  (`Heater runaway: output ...`). The first cold heat-ups and steam sessions with this build are the check's test on the
-  machine.
+- The limits got no tuning run of their own on the machine. The owner closed that on 2026-12-24 (T-93,
+  [#431](https://github.com/pvyleta/gaggimate/issues/431)): daily use with the check on since 2026-12-13 stands in for it
+  (the date is UNVERIFIED: from the install's report, with no log line kept;
+  [lab notebook, 2026-12-24](../lab-notebook/2026-12-24.md)). In the host test's model of this boiler, the slowest of
+  its two versions with the 20.9 s window, calculated from this machine's measurement (T-27), comes within 0.5 s of a
+  false trip; a false trip stops the heater until a restart and names itself in the log
+  (`Heater runaway: output ...`).
 - The owner has to run the autotune once after installing it, or the 45 s default applies.
 - Installing a build with this change needs the owner's yes and the set-up of the mains rules (AGENTS.md hard rule 5).
 

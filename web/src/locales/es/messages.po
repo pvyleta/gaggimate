@@ -204,6 +204,10 @@ msgstr "Una presión que no se midió conserva su coeficiente."
 msgid "A process started on the machine at the same moment, so this run did not start. That process was left running."
 msgstr "Otro proceso se inició en la máquina en el mismo momento, así que esta prueba no se inició. Ese proceso sigue en marcha."
 
+#: src/components/LeftOverProfileBanner.jsx
+msgid "A pump tool's run was cut off and left its profile selected, so the machine stays cold."
+msgstr "Una prueba de la bomba se interrumpió y dejó su perfil seleccionado, por lo que la máquina sigue fría."
+
 #: src/pages/Settings/tabs/GeneralTab.jsx
 msgid "Access Point Password"
 msgstr "Contraseña del punto de acceso"
@@ -680,6 +684,14 @@ msgstr "Caldera a {temperature} °C"
 msgid "Boiler Refill Plugin"
 msgstr "Plugin de rellenado de caldera"
 
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Boost Warm-up"
+msgstr ""
+
+#: src/pages/Home/cards/ActionCard.jsx
+msgid "Boost warm-up. Shots once it cools to {targetC} °C."
+msgstr ""
+
 #: src/app/machineStatus.js
 #: src/pages/Home/utils.js
 #: src/pages/Settings/tabs/GeneralTab.jsx
@@ -883,6 +895,10 @@ msgstr "Comprueba la conexión con tu máquina e inténtalo de nuevo."
 #: src/app/ConnectionGate.jsx
 msgid "Choose another machine"
 msgstr "Elegir otra máquina"
+
+#: src/components/MachineProfileControl.jsx
+msgid "Choose Custom to edit the dual boiler hardware."
+msgstr "Elige Personalizado para editar el hardware de doble caldera."
 
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "Choose which source to prefer when both hardware and Bluetooth scales are available."
@@ -1164,7 +1180,7 @@ msgstr "Enfriada a {target} °C."
 msgid "Cooled to {target} °C. The machine is in Standby."
 msgstr "Enfriada a {target} °C. La máquina está en Standby."
 
-#: src/components/PumpFlowCalibration/manual/runShot.js
+#: src/components/PumpFlowCalibration/manual/putBack.js
 msgid "Could not delete calibration profile: {message}"
 msgstr "No se pudo eliminar el perfil de calibración: {message}"
 
@@ -1209,7 +1225,7 @@ msgstr "No se pudo leer esta imagen."
 msgid "Could not remove image"
 msgstr "No se pudo quitar la imagen"
 
-#: src/components/PumpFlowCalibration/manual/runShot.js
+#: src/components/PumpFlowCalibration/manual/putBack.js
 msgid "Could not restore previous profile: {message}"
 msgstr "No se pudo restaurar el perfil anterior: {message}"
 
@@ -1238,7 +1254,6 @@ msgid "Create Profile"
 msgstr "Crear perfil"
 
 #: src/components/PumpFlowCalibration/manual/useManualCalibration.js
-#: src/utils/pumpFlowCalibration.js
 msgid "Current coefficients are not numeric: \"{raw}\""
 msgstr "Los coeficientes actuales no son numéricos: \"{raw}\""
 
@@ -2251,6 +2266,10 @@ msgctxt "date range start"
 msgid "From"
 msgstr "Desde"
 
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "From cold, heats the boiler up to 130 °C to warm the group faster. Learns your machine over the first mornings. Keep the portafilter in. Shots and flushes wait for brew temperature."
+msgstr ""
+
 #: src/pages/DashboardSettings/index.jsx
 msgctxt "panel view"
 msgid "Full"
@@ -2332,6 +2351,10 @@ msgstr "Promedios globales de métricas"
 msgid "Go Home"
 msgstr "Ir al inicio"
 
+#: src/components/LeftOverProfileBanner.jsx
+msgid "Go to Standby and select {label}"
+msgstr "Pasar a Standby y seleccionar {label}"
+
 #: src/pages/SetupWizard/WifiStep.jsx
 msgid "Good"
 msgstr "Buena"
@@ -2382,6 +2405,14 @@ msgstr "Objetivo de molienda"
 #: src/pages/Home/utils.js
 msgid "Grinding"
 msgstr "Moliendo"
+
+#: src/pages/Home/cards/ActionCard.jsx
+msgid "Group not warm yet. Press again to brew."
+msgstr ""
+
+#: src/pages/Home/cards/ActionCard.jsx
+msgid "Group warming up."
+msgstr ""
 
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "Hardware"
@@ -2672,6 +2703,10 @@ msgstr "Valor no válido para {field}: {valueError}"
 #: src/app/AppSettings.jsx
 msgid "iOS only lets GaggiMate stay connected to your machines while the app is open. Notifications stop a few seconds after you switch to another app or lock your phone."
 msgstr "iOS solo permite que GaggiMate siga conectado a tus máquinas mientras la app está abierta. Las notificaciones se detienen unos segundos después de cambiar a otra app o bloquear el teléfono."
+
+#: src/components/MachineProfileControl.jsx
+msgid "Keep my current values"
+msgstr "Conservar mis valores actuales"
 
 #: src/pages/Settings/PluginCard.jsx
 msgid "Keep selected profile"
@@ -3306,7 +3341,7 @@ msgstr "No se han añadido notas"
 msgid "No other machines found."
 msgstr "No se encontraron otras máquinas."
 
-#: src/components/PumpFlowCalibration/manual/runShot.js
+#: src/components/PumpFlowCalibration/manual/putBack.js
 msgid "No other profile found to switch back to."
 msgstr "No se encontró ningún otro perfil al que volver."
 
@@ -3404,6 +3439,7 @@ msgid "Not connected"
 msgstr "No conectado"
 
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+#: src/components/PumpFlowCalibration/manual/putBack.js
 #: src/components/PumpFlowCalibration/manual/runShot.js
 msgid "Not connected to the machine"
 msgstr "Sin conexión con la máquina"
@@ -4541,6 +4577,10 @@ msgstr "Reiniciar"
 msgid "Restore profile defaults"
 msgstr "Restaurar valores del perfil"
 
+#: src/components/MachineProfileControl.jsx
+msgid "Restore the profile's value: {label}"
+msgstr "Restaurar el valor del perfil: {label}"
+
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Restoring previous profile..."
 msgstr "Restaurando el perfil anterior..."
@@ -4930,8 +4970,8 @@ msgid "Selected profile"
 msgstr "Perfil seleccionado"
 
 #: src/components/MachineProfileControl.jsx
-msgid "Selecting a profile prefills the values. Save to apply. Choose Custom to edit machine values."
-msgstr "Al seleccionar un perfil se rellenan los valores. Guarda para aplicarlos. Elige Personalizado para editar los valores de la máquina."
+msgid "Selecting a profile prefills the values. Save to apply. You can change single values and keep the profile."
+msgstr "Al seleccionar un perfil se rellenan los valores. Guarda para aplicarlos. Puedes cambiar valores sueltos y conservar el perfil."
 
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Selecting calibration profile..."
@@ -4981,10 +5021,6 @@ msgstr "Define el número máximo de columnas. En pantallas pequeñas se usan me
 #: src/pages/Settings/index.jsx
 msgid "Settings"
 msgstr "Ajustes"
-
-#: src/components/MachineProfileControl.jsx
-msgid "Settings differ from this profile. Reload to restore profile defaults."
-msgstr "Los ajustes difieren de este perfil. Recárgalo para restaurar los valores del perfil."
 
 #: src/pages/Settings/tabs/GeneralTab.jsx
 msgid "Settings for this phone, like the theme and notifications, are in <0>App Settings</0>. The dashboard layout is in the dashboard's customize view."
@@ -5322,6 +5358,10 @@ msgstr "Algunas extracciones no tienen marca de tiempo de extracción. Elige có
 #: src/pages/Statistics/components/statisticsView/helpers.js
 msgid "Some shots have no usable shot timestamp. Date filtering may exclude them unless upload time is available."
 msgstr "Algunas extracciones no tienen una marca de tiempo utilizable. El filtro por fecha puede excluirlas a menos que haya hora de subida."
+
+#: src/components/MachineProfileControl.jsx
+msgid "Some values differ from this profile. Reload to restore all of them."
+msgstr "Algunos valores difieren de este perfil. Recarga para restaurarlos todos."
 
 #: src/pages/ShotAnalyzer/components/shotDetails/ShotDetailsCard.jsx
 #: src/pages/ShotHistory/ShotNotesCard.jsx
@@ -6022,6 +6062,10 @@ msgstr "El molino accede a GaggiMate a través de esta dirección, así que ambo
 msgid "The heater runs at full power for up to 10 seconds. The test passes as soon as the boiler temperature has risen by a few degrees, which can take up to 30 more seconds on a larger boiler."
 msgstr "La resistencia funciona a plena potencia durante un máximo de 10 segundos. La prueba se supera en cuanto la temperatura de la caldera ha subido unos grados, lo que puede tardar hasta 30 segundos más en una caldera grande."
 
+#: src/app/AppSettings.jsx
+msgid "The latest update needs a newer version of the app. Install that first."
+msgstr "La última actualización necesita una versión más reciente de la app. Instálala primero."
+
 #: src/components/PumpFlowCalibration/manual/runShot.js
 msgid "The machine did not start the run."
 msgstr "La máquina no inició la prueba."
@@ -6162,6 +6206,10 @@ msgstr "Tema"
 #: src/pages/Settings/tabs/GeneralTab.jsx
 msgid "Theme & Notifications"
 msgstr "Tema y notificaciones"
+
+#: src/components/LeftOverProfileBanner.jsx
+msgid "There is no other profile to brew with. Create one on the Profiles page."
+msgstr "No hay ningún otro perfil para preparar café. Crea uno en la página Perfiles."
 
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "Thermal Feedforward Gain"

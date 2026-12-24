@@ -32,7 +32,8 @@ export const HOLD_SECONDS = { [STEP.SHORT]: SHORT_HOLD_S, [STEP.LONG]: LONG_HOLD
 
 const NEXT_STEP = { [STEP.SETUP]: STEP.SHORT, [STEP.SHORT]: STEP.LONG, [STEP.LONG]: STEP.RESULT };
 
-function errorText(err) {
+// Used by both calibrations.
+export function errorText(err) {
   if (!(err instanceof CalibrationError)) return err?.message || String(err);
   const p = err.params;
   const pressure = p.pressure;

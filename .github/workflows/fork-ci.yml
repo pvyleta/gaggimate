@@ -187,6 +187,8 @@ jobs:
             exit "$status"
           fi
 
+  # Its images are for the bench and stamped v0.0.0-g<merge commit> on purpose: they hold the merge with the base branch,
+  # so with the pull request's own commit in the stamp, gm.py and the install gate would take one for a test build of it.
   module:
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -421,12 +423,27 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/fork-setup-pio
         with:
-          cache-name: sonar
+          # That job installs both boards' toolchains too. It alone saves the cache: this job's would lack what only a
+          # build installs.
+          cache-name: module
+          restore-only: "true"
       # In this order: in a fresh clone the second run wipes .pio/build, and the analysis needs the generated headers.
       - name: Write the compile database, then build
         run: |
           python3 -m platformio run -e controller-stm32-blackpill -t compiledb
           python3 -m platformio run -e controller-stm32-blackpill
+      # The BlackPill's build does not compile the display boards' code, and the analysis gives C++ rules only to files the
+      # database compiles. The wide display's env compiles all of the fork's display code, and its database is enough: no
+      # build. It has a build folder of its own, so that it cannot wipe the headers of the step above. Upstream's files
+      # stay out, as their findings are upstream's.
+      - name: Add the fork's display code to the compile database
+        run: |
+          mv compile_commands.json blackpill_commands.json
+          PLATFORMIO_BUILD_DIR=.pio/build-wide python3 -m platformio run -e display-wide-191 -t compiledb
+          jq '[.[] | select(.file | test("^fork/(display|wide|ui-wide)/"))]
+            | if length == 0 then error("no display code of the fork in the compile database") else . end' \
+            compile_commands.json > display_commands.json
+          jq -s 'add' blackpill_commands.json display_commands.json > compile_commands.json
       - uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}

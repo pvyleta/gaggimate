@@ -52,7 +52,9 @@ test('creates a simple profile', async ({ page, machine }) => {
   await expect(page.getByText('Mine', { exact: true }).first()).toBeVisible();
   const [{ profile }] = machine.sent('req:profiles:save');
   expect(profile).toMatchObject({ label: 'Mine', type: 'standard', temperature: 93 });
-  expect(profile.id).toBeUndefined();
+  // The shot log keeps 31 characters of an id.
+  expect(profile.id).toMatch(/^[0-9a-f]{10}$/);
+  expect(machine.sent('req:profiles:favorite').map(r => r.id)).toEqual([profile.id]);
   expect(profile.phases.map(p => p.name)).toEqual(['Pump', 'Pump', 'Tail']);
 });
 
@@ -161,3 +163,28 @@ for (const stored of [true, false]) {
     expect(machine.profiles.map(p => p.label)).toEqual(['Classic', 'Nine bar', 'Mine']);
   });
 }
+
+test('saves a new profile again beside one another client gave the same name', async ({
+  page,
+  machine,
+}) => {
+  await page.clock.install();
+  const answer = machine.handlers['req:profiles:save'];
+  machine.handlers['req:profiles:save'] = () => null;
+  await page.goto('/profiles/new');
+  await page.getByRole('button', { name: 'Select simple profile type' }).click();
+  await title(page).fill('Mine');
+  await save(page).click();
+  await expect.poll(() => machine.sent('req:profiles:save').length).toBe(1);
+  // The page gives up on a reply after 30 s.
+  await page.clock.fastForward(31000);
+  await expect(save(page)).toBeEnabled();
+
+  const other = { ...classic, id: 'other', label: 'Mine' };
+  machine.profiles.push(other);
+  machine.handlers['req:profiles:save'] = answer;
+  await save(page).click();
+  await expect(page).toHaveURL('/profiles');
+  expect(machine.profiles.map(p => p.label)).toEqual(['Classic', 'Nine bar', 'Mine', 'Mine']);
+  expect(machine.profiles.find(p => p.id === 'other')).toEqual(other);
+});

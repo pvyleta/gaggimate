@@ -204,6 +204,10 @@ msgstr "測定しなかった圧力の係数はそのままです。"
 msgid "A process started on the machine at the same moment, so this run did not start. That process was left running."
 msgstr "同じ瞬間にマシンで別のプロセスが開始されたため、この計測は開始されませんでした。そのプロセスはそのまま動作しています。"
 
+#: src/components/LeftOverProfileBanner.jsx
+msgid "A pump tool's run was cut off and left its profile selected, so the machine stays cold."
+msgstr "ポンプの計測が中断され、そのプロファイルが選択されたままのため、マシンは冷たいままです。"
+
 #: src/pages/Settings/tabs/GeneralTab.jsx
 msgid "Access Point Password"
 msgstr "アクセスポイントのパスワード"
@@ -680,6 +684,14 @@ msgstr "ボイラー {temperature} °C"
 msgid "Boiler Refill Plugin"
 msgstr "ボイラー給水プラグイン"
 
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Boost Warm-up"
+msgstr ""
+
+#: src/pages/Home/cards/ActionCard.jsx
+msgid "Boost warm-up. Shots once it cools to {targetC} °C."
+msgstr ""
+
 #: src/app/machineStatus.js
 #: src/pages/Home/utils.js
 #: src/pages/Settings/tabs/GeneralTab.jsx
@@ -883,6 +895,10 @@ msgstr "マシンとの接続を確認して、もう一度お試しください
 #: src/app/ConnectionGate.jsx
 msgid "Choose another machine"
 msgstr "別のマシンを選択"
+
+#: src/components/MachineProfileControl.jsx
+msgid "Choose Custom to edit the dual boiler hardware."
+msgstr "デュアルボイラーのハードウェアを編集するには「カスタム」を選択してください。"
 
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "Choose which source to prefer when both hardware and Bluetooth scales are available."
@@ -1164,7 +1180,7 @@ msgstr "{target} °C まで冷却しました。"
 msgid "Cooled to {target} °C. The machine is in Standby."
 msgstr "{target} °C まで冷却しました。マシンはスタンバイ中です。"
 
-#: src/components/PumpFlowCalibration/manual/runShot.js
+#: src/components/PumpFlowCalibration/manual/putBack.js
 msgid "Could not delete calibration profile: {message}"
 msgstr "キャリブレーションプロファイルを削除できませんでした: {message}"
 
@@ -1209,7 +1225,7 @@ msgstr "この画像を読み込めませんでした。"
 msgid "Could not remove image"
 msgstr "画像を削除できませんでした"
 
-#: src/components/PumpFlowCalibration/manual/runShot.js
+#: src/components/PumpFlowCalibration/manual/putBack.js
 msgid "Could not restore previous profile: {message}"
 msgstr "以前のプロファイルを復元できませんでした: {message}"
 
@@ -1238,7 +1254,6 @@ msgid "Create Profile"
 msgstr "プロファイルを作成"
 
 #: src/components/PumpFlowCalibration/manual/useManualCalibration.js
-#: src/utils/pumpFlowCalibration.js
 msgid "Current coefficients are not numeric: \"{raw}\""
 msgstr "現在の係数が数値ではありません: 「{raw}」"
 
@@ -2251,6 +2266,10 @@ msgctxt "date range start"
 msgid "From"
 msgstr "開始"
 
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "From cold, heats the boiler up to 130 °C to warm the group faster. Learns your machine over the first mornings. Keep the portafilter in. Shots and flushes wait for brew temperature."
+msgstr ""
+
 #: src/pages/DashboardSettings/index.jsx
 msgctxt "panel view"
 msgid "Full"
@@ -2332,6 +2351,10 @@ msgstr "全体のメトリクス平均"
 msgid "Go Home"
 msgstr "ホームへ"
 
+#: src/components/LeftOverProfileBanner.jsx
+msgid "Go to Standby and select {label}"
+msgstr "スタンバイにして {label} を選択"
+
 #: src/pages/SetupWizard/WifiStep.jsx
 msgid "Good"
 msgstr "良好"
@@ -2382,6 +2405,14 @@ msgstr "グラインド目標"
 #: src/pages/Home/utils.js
 msgid "Grinding"
 msgstr "グラインド中"
+
+#: src/pages/Home/cards/ActionCard.jsx
+msgid "Group not warm yet. Press again to brew."
+msgstr ""
+
+#: src/pages/Home/cards/ActionCard.jsx
+msgid "Group warming up."
+msgstr ""
 
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "Hardware"
@@ -2672,6 +2703,10 @@ msgstr "{field} の値が無効です: {valueError}"
 #: src/app/AppSettings.jsx
 msgid "iOS only lets GaggiMate stay connected to your machines while the app is open. Notifications stop a few seconds after you switch to another app or lock your phone."
 msgstr "iOS では、アプリを開いている間しか GaggiMate がマシンとの接続を維持できません。別のアプリに切り替えたりスマートフォンをロックしたりすると、数秒後に通知が停止します。"
+
+#: src/components/MachineProfileControl.jsx
+msgid "Keep my current values"
+msgstr "現在の値を維持"
 
 #: src/pages/Settings/PluginCard.jsx
 msgid "Keep selected profile"
@@ -3306,7 +3341,7 @@ msgstr "メモはありません"
 msgid "No other machines found."
 msgstr "他のマシンが見つかりません。"
 
-#: src/components/PumpFlowCalibration/manual/runShot.js
+#: src/components/PumpFlowCalibration/manual/putBack.js
 msgid "No other profile found to switch back to."
 msgstr "切り替えて戻れる他のプロファイルが見つかりません。"
 
@@ -3404,6 +3439,7 @@ msgid "Not connected"
 msgstr "未接続"
 
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+#: src/components/PumpFlowCalibration/manual/putBack.js
 #: src/components/PumpFlowCalibration/manual/runShot.js
 msgid "Not connected to the machine"
 msgstr "マシンに接続されていません"
@@ -4541,6 +4577,10 @@ msgstr "再起動"
 msgid "Restore profile defaults"
 msgstr "プロファイルのデフォルトに戻す"
 
+#: src/components/MachineProfileControl.jsx
+msgid "Restore the profile's value: {label}"
+msgstr "プロファイルの値に戻す: {label}"
+
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Restoring previous profile..."
 msgstr "以前のプロファイルを復元中..."
@@ -4930,8 +4970,8 @@ msgid "Selected profile"
 msgstr "選択中のプロファイル"
 
 #: src/components/MachineProfileControl.jsx
-msgid "Selecting a profile prefills the values. Save to apply. Choose Custom to edit machine values."
-msgstr "プロファイルを選択すると値が入力されます。保存すると適用されます。マシンの値を編集するにはカスタムを選択してください。"
+msgid "Selecting a profile prefills the values. Save to apply. You can change single values and keep the profile."
+msgstr "プロファイルを選択すると値が自動入力されます。保存すると適用されます。プロファイルを維持したまま個別の値を変更できます。"
 
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Selecting calibration profile..."
@@ -4981,10 +5021,6 @@ msgstr "最大列数を設定します。小さい画面では、メトリクス
 #: src/pages/Settings/index.jsx
 msgid "Settings"
 msgstr "設定"
-
-#: src/components/MachineProfileControl.jsx
-msgid "Settings differ from this profile. Reload to restore profile defaults."
-msgstr "設定がこのプロファイルと異なります。再読み込みするとプロファイルのデフォルトに戻ります。"
 
 #: src/pages/Settings/tabs/GeneralTab.jsx
 msgid "Settings for this phone, like the theme and notifications, are in <0>App Settings</0>. The dashboard layout is in the dashboard's customize view."
@@ -5322,6 +5358,10 @@ msgstr "一部のショットにショットのタイムスタンプがありま
 #: src/pages/Statistics/components/statisticsView/helpers.js
 msgid "Some shots have no usable shot timestamp. Date filtering may exclude them unless upload time is available."
 msgstr "一部のショットに使用可能なショットのタイムスタンプがありません。アップロード時刻がない場合、日付による絞り込みで除外されることがあります。"
+
+#: src/components/MachineProfileControl.jsx
+msgid "Some values differ from this profile. Reload to restore all of them."
+msgstr "一部の値がこのプロファイルと異なります。再読み込みするとすべて元に戻ります。"
 
 #: src/pages/ShotAnalyzer/components/shotDetails/ShotDetailsCard.jsx
 #: src/pages/ShotHistory/ShotNotesCard.jsx
@@ -6022,6 +6062,10 @@ msgstr "グラインダーはこのアドレスで GaggiMate に接続するた�
 msgid "The heater runs at full power for up to 10 seconds. The test passes as soon as the boiler temperature has risen by a few degrees, which can take up to 30 more seconds on a larger boiler."
 msgstr "ヒーターを最大出力で最長 10 秒間動作させます。ボイラーの温度が数度上昇した時点でテストは合格です。大きなボイラーでは、さらに最長 30 秒かかる場合があります。"
 
+#: src/app/AppSettings.jsx
+msgid "The latest update needs a newer version of the app. Install that first."
+msgstr "最新のアップデートには、より新しいバージョンのアプリが必要です。先にアプリを更新してください。"
+
 #: src/components/PumpFlowCalibration/manual/runShot.js
 msgid "The machine did not start the run."
 msgstr "マシンが計測を開始しませんでした。"
@@ -6162,6 +6206,10 @@ msgstr "テーマ"
 #: src/pages/Settings/tabs/GeneralTab.jsx
 msgid "Theme & Notifications"
 msgstr "テーマと通知"
+
+#: src/components/LeftOverProfileBanner.jsx
+msgid "There is no other profile to brew with. Create one on the Profiles page."
+msgstr "抽出に使える他のプロファイルがありません。プロファイルページで作成してください。"
 
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "Thermal Feedforward Gain"

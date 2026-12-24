@@ -439,6 +439,12 @@ ControllerSlots::Outcome ControllerSlots::activate(uint8_t slot, const uint8_t m
 // activation pairs are used up, send the build into it instead, once: the transfer writes the slot again, which renews them.
 // `step` is activateStep() for what an earlier start found.
 ControllerSlots::Outcome ControllerSlots::activateOrSend(uint8_t slot, const InfoAnswer &state, ActivateStep step) {
+    // INFO's decoder refuses a free slot other than A or B and planUpdate() names only those two, so this holds. The check
+    // keeps the bound beside the array it protects.
+    if (slot >= SLOT_COUNT) {
+        note("slot %u is none of this module's builds: nothing sent", static_cast<unsigned>(slot));
+        return Outcome::Failed;
+    }
     uint8_t who = state.who;
     if (step == ActivateStep::Activate) {
         note("slot %c already holds this build, confirmed: switching to it with no transfer (D8)", slotName(slot));
@@ -512,6 +518,12 @@ void ControllerSlots::forgetSpent() {
 
 // The image goes straight from the module's flash through UartOtaSender's transfer.
 ControllerSlots::Outcome ControllerSlots::send(uint8_t slot, uint8_t who) {
+    // INFO's decoder refuses a free slot other than A or B and planUpdate() names only those two, so this holds. The check
+    // keeps the bound beside the array it protects.
+    if (slot >= SLOT_COUNT) {
+        note("slot %u is none of this module's builds: nothing sent", static_cast<unsigned>(slot));
+        return Outcome::Failed;
+    }
     const ControllerImage &image = CONTROLLER_IMAGES[slot];
     char md5[9];
     shortMd5(image.md5, md5);

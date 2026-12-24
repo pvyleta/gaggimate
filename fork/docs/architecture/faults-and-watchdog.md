@@ -600,7 +600,9 @@ built to close it, in the way 3D-printer firmware does (Marlin's heating watch),
 
 The owner switched the check off on 2026-12-09 ([ADR 26](../adr/0026-the-heater-rise-check-is-off.md)) and on again on
 2026-12-12 ([ADR 43](../adr/0043-the-heater-rise-check-is-on.md)), with a window from the autotune and its own error
-(#352); no run with it on the machine is recorded (T-93, [#431](https://github.com/pvyleta/gaggimate/issues/431)). `controller-stm32-blackpill` and its slot builds set both
+(#352). It has been on the machine in daily use since 2026-12-13 (UNVERIFIED: from the install's report, with no log
+line kept), with no run of its own: the owner closed that on 2026-12-24 (T-93,
+[#431](https://github.com/pvyleta/gaggimate/issues/431), [lab notebook](../lab-notebook/2026-12-24.md)). `controller-stm32-blackpill` and its slot builds set both
 `GM_HEATER_RISE_GUARD`, which calls the check from the loop task, and `GM_HEATER_RISE_TRIP`, which lets it stop the
 heater; the latch hold (section 7.3) is in every STM32 build without either. A build with the trip but without the guard
 does not compile (`#error` in `fork/stm32/app/gm_controller_hooks.cpp`). A build with the guard alone, as those from T-95
@@ -968,7 +970,8 @@ seen for kinds 9 and 10, the heater output driven low at the stop (section 9.4).
   [#169](https://github.com/pvyleta/gaggimate/issues/169)), the pressure sensor error (T-72,
   [#164](https://github.com/pvyleta/gaggimate/issues/164)), and the stop of a stalled pump task with its gate on (test
   fault 11, [#175](https://github.com/pvyleta/gaggimate/issues/175)), which needs zero-crosses.
-  [#431](https://github.com/pvyleta/gaggimate/issues/431) asks the owner which of these checks stay open.
+  Of these, the owner accepted the heater-rise check and the stalled pump task without a run on the machine on 2026-12-24
+  ([#431](https://github.com/pvyleta/gaggimate/issues/431), [lab notebook](../lab-notebook/2026-12-24.md)).
   Safety paths are tested on the machine only with the set-up of
   [mains-test-rules.md](../safety/mains-test-rules.md).
 - **Built and host-tested only**: the latch hold ([#312](https://github.com/pvyleta/gaggimate/issues/312),

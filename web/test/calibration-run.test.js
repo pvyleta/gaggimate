@@ -6,6 +6,7 @@ import { registerHooks } from 'node:module';
 import test, { beforeEach } from 'node:test';
 import { signal } from '@preact/signals';
 import { coolingProfile } from '../src/utils/boilerCooling.js';
+import { previousProfile, toolRuns } from '../src/utils/toolProfile.js';
 
 // runShot's Vite-only imports (Lingui macros, the app's socket state) are stubbed for plain Node, and its waits shortened.
 const stubs = {
@@ -28,6 +29,14 @@ const stubs = {
     'export const START_TIMEOUT_MS = 100;',
   ].join('\n'),
 };
+const storage = new Map();
+Object.defineProperty(globalThis, 'localStorage', {
+  value: {
+    getItem: key => storage.get(key) ?? null,
+    setItem: (key, value) => storage.set(key, value),
+    removeItem: key => storage.delete(key),
+  },
+});
 const machineSignal = signal(null);
 globalThis.testMachineSignal = machineSignal;
 Object.defineProperty(globalThis, 'testMachine', {
@@ -68,6 +77,7 @@ class FakeApi {
   sent = [];
   listeners = {};
   onRequest = () => {};
+  profiles = [{ id: 'daily' }];
   refusals = {}; // { [request type]: the answer's error }
   on(type, listener) {
     const id = Math.random();
@@ -115,7 +125,7 @@ class FakeApi {
     if (error) return { error };
     if (message.tp === 'req:profiles:select') setStatus({ selectedProfileId: message.id });
     this.onRequest(message);
-    if (message.tp === 'req:profiles:list') return { profiles: [{ id: 'daily' }] };
+    if (message.tp === 'req:profiles:list') return { profiles: this.profiles };
     return {};
   }
   types() {
@@ -140,6 +150,7 @@ beforeEach(() => {
     status: { process: null, selectedProfileId: 'daily', mode: MODE_STANDBY },
   };
   globalThis.testShotIndex = [];
+  storage.clear();
   api = new FakeApi();
 });
 
@@ -338,6 +349,38 @@ test("with a tool's profile selected, the profile an earlier run would have put 
   api.emit({ tp: 'evt:history-shot-saved', id: 1 });
   await run.done;
   assert.deepEqual(api.sent.at(-2), { tp: 'req:profiles:select', id: 'espresso' });
+});
+
+test('the profile to put back is remembered for the next page until it is back', async () => {
+  const { run } = recordedRun({ record: false });
+  assert.equal(toolRuns.value, 1);
+  await until(() => activated(api));
+  assert.equal(previousProfile(), 'daily');
+  api.status(own);
+  api.status(null);
+  await run.done;
+  assert.equal(previousProfile(), null);
+  assert.equal(toolRuns.value, 0);
+});
+
+test('a profile that could not be put back stays remembered, and the next run puts it back', async () => {
+  const first = recordedRun({ record: false });
+  await until(() => activated(api));
+  api.status(own);
+  api.refusals['req:profiles:select'] = 'Profile not found';
+  api.status(null);
+  await first.run.done;
+  assert.equal(previousProfile(), 'daily');
+
+  api = new FakeApi();
+  api.profiles = [{ id: 'other', favorite: true }, { id: 'daily' }];
+  const second = recordedRun({ record: false });
+  await until(() => activated(api));
+  api.status(own);
+  api.status(null);
+  await second.run.done;
+  assert.equal(api.sent.at(-2).id, 'daily');
+  assert.equal(previousProfile(), null);
 });
 
 test("the profile to put back is never one of the tools' own", () => {

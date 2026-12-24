@@ -33,14 +33,18 @@ export function ActionCard({
   lowerTarget,
   warnings = [],
   systemMessage = '',
+  brewHeld = false,
+  groupWarming = false,
 }) {
   const { t } = useLingui();
   const [preheated, setPreheated] = useState(false);
-  const showPrimary = mode === 1 || mode === 3 || mode === 4;
+  const [coldAsked, setColdAsked] = useState(false);
+  const targetC = Math.round(targetTemperature);
+  const showPrimary = (mode === 1 && !brewHeld) || mode === 3 || mode === 4;
   const showStandby = mode === 0;
   const showSteam = mode === 2;
 
-  const showFlush = isBrewing && (isFlushing || (!isActive && !isFinished)); // stays mounted while held
+  const showFlush = isBrewing && (isFlushing || (!isActive && !isFinished && !brewHeld)); // stays mounted while held
   const grindValue =
     grindTarget === 1 && volumetricAvailable
       ? `${grindTargetVolume}g`
@@ -49,8 +53,16 @@ export function ActionCard({
   const handlePrimary = () => {
     if (isActive) deactivate();
     else if (isFinished) clear();
-    else activate();
+    else if (groupWarming && !coldAsked)
+      setColdAsked(true); // the second press brews
+    else {
+      setColdAsked(false);
+      activate();
+    }
   };
+  useEffect(() => {
+    if (!groupWarming) setColdAsked(false);
+  }, [groupWarming]);
 
   const primaryLabel = getPrimaryLabel(isActive, isFinished);
   const shownWarnings = showStandby ? [] : activeWarnings(warnings);
@@ -107,6 +119,16 @@ export function ActionCard({
           {systemMessage || t`Machine is ready, wake up to use`}
         </span>
       )}
+      {brewHeld && (
+        <span className='text-warning col-span-full py-2 text-center text-sm font-medium'>
+          {t`Boost warm-up. Shots once it cools to ${targetC} °C.`}
+        </span>
+      )}
+      {groupWarming && !brewHeld && (
+        <span className='text-warning col-span-full py-2 text-center text-sm font-medium'>
+          {coldAsked ? t`Group not warm yet. Press again to brew.` : t`Group warming up.`}
+        </span>
+      )}
       {showSteam && (
         <span className='text-base-content/70 py-2 text-sm'>
           {!preheated ? t`Preheating...` : t`Ready to steam, open wand`}
@@ -144,4 +166,6 @@ ActionCard.propTypes = {
   inCard: PropTypes.bool,
   warnings: PropTypes.array,
   systemMessage: PropTypes.string,
+  brewHeld: PropTypes.bool,
+  groupWarming: PropTypes.bool,
 };
