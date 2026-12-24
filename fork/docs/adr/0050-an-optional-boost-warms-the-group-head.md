@@ -35,7 +35,11 @@ extra heat must leave the boiler again before the shot.
    third of the extra boost heat reaches the group before the boiler is back), corrects `C`. The last 5 samples are
    kept (`gw_c`); `C` is their mean, without the highest and lowest once there are 5. A sample outside the boiler alone
    (`1 / rate`, from the autotune's rise) to 3.5 times that is dropped.
-5. **Warm:** the fit says less than 0.3 % of duty (about 4 W) is still going to the group. The log says so; the drinks
+5. **Shots wait:** from the start of the boost until the boiler has coasted back to the target, the module refuses a
+   shot or a flush, and the web dashboard says why. Boosted water would leave the group as boiling water and steam.
+   Steam and hot water from the wand stay allowed (the owner, 2026-12-24: the wand is expected to be hot). A coast that
+   has not landed after 10 minutes, such as on a stuck reading, frees them again.
+6. **Warm:** the fit says less than 0.3 % of duty (about 4 W) is still going to the group. The log says so; the drinks
    UI (#369) will show it.
 
 ## Consequences
@@ -49,4 +53,5 @@ extra heat must leave the boiler again before the shot.
 - The build changes what the heater is driven to when the setting is on: installing it needs the owner's yes and the
   set-up of the mains rules (AGENTS.md hard rule 5). Its first runs on the machine are the test: a cold-start log with a
   thermometer in the group.
-- While it boosts, the module shows the boiler above the target temperature.
+- While it boosts, the module shows the boiler above the target temperature, and shots and flushes wait. Only the web
+  dashboard says why; a display with a screen just does not start them.

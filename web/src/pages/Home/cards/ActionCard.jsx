@@ -33,14 +33,15 @@ export function ActionCard({
   lowerTarget,
   warnings = [],
   systemMessage = '',
+  brewHeld = false,
 }) {
   const { t } = useLingui();
   const [preheated, setPreheated] = useState(false);
-  const showPrimary = mode === 1 || mode === 3 || mode === 4;
+  const showPrimary = (mode === 1 && !brewHeld) || mode === 3 || mode === 4;
   const showStandby = mode === 0;
   const showSteam = mode === 2;
 
-  const showFlush = isBrewing && (isFlushing || (!isActive && !isFinished)); // stays mounted while held
+  const showFlush = isBrewing && (isFlushing || (!isActive && !isFinished && !brewHeld)); // stays mounted while held
   const grindValue =
     grindTarget === 1 && volumetricAvailable
       ? `${grindTargetVolume}g`
@@ -107,6 +108,11 @@ export function ActionCard({
           {systemMessage || t`Machine is ready, wake up to use`}
         </span>
       )}
+      {brewHeld && (
+        <span className='text-warning col-span-full py-2 text-center text-sm font-medium'>
+          {t`Boost warm-up running. Brewing waits until the boiler is back at brew temperature.`}
+        </span>
+      )}
       {showSteam && (
         <span className='text-base-content/70 py-2 text-sm'>
           {!preheated ? t`Preheating...` : t`Ready to steam, open wand`}
@@ -144,4 +150,5 @@ ActionCard.propTypes = {
   inCard: PropTypes.bool,
   warnings: PropTypes.array,
   systemMessage: PropTypes.string,
+  brewHeld: PropTypes.bool,
 };

@@ -290,6 +290,43 @@ void test_a_start_waits_for_the_boiler_fill_at_power_on() {
     TEST_ASSERT_FALSE(u.isBoosting());
 }
 
+void test_shots_wait_until_the_boiler_is_back_at_the_target() {
+    Warmup w;
+    w.configure("", RATE);
+    Plant p;
+    w.update(0, p.tb, 0.0f, 0.0f, false, true);
+    TEST_ASSERT_FALSE(w.holdsBrew(0)); // standby
+    bool held = false, freed = false;
+    for (uint32_t s = 1; s <= 1800 && !freed; s++) {
+        const uint32_t now = s * 1000;
+        const float sp = w.update(now, p.tb, p.duty(w.isBoosting() ? w.boostSetpoint() : TARGET), TARGET, true, true);
+        p.step(p.duty(sp), 1.0f);
+        if (w.holdsBrew(now)) {
+            held = true;
+            TEST_ASSERT_TRUE(w.getPhase() == Phase::Boost || w.getPhase() == Phase::Coast);
+        } else if (held) {
+            freed = true;
+            TEST_ASSERT_TRUE(p.tb <= TARGET + LANDED_MARGIN_C + 0.5f); // back at the target, not above it
+        }
+    }
+    TEST_ASSERT_TRUE(held);
+    TEST_ASSERT_TRUE(freed);
+
+    // A coast that never lands (a stuck reading) frees shots after MAX_COAST_HOLD_MS.
+    Warmup v;
+    v.configure("", RATE);
+    v.update(0, 22.0f, 0.0f, 0.0f, false, true);
+    uint32_t s = 1;
+    while (v.update(s * 1000, 22.0f, 1.0f, TARGET, true, true) > TARGET)
+        s++;
+    const uint32_t coastMs = s * 1000;
+    v.update(coastMs + 1000, 120.0f, 0.0f, TARGET, true, true);
+    TEST_ASSERT_TRUE(v.holdsBrew(coastMs + 1000));
+    v.update(coastMs + MAX_COAST_HOLD_MS, 120.0f, 0.0f, TARGET, true, true);
+    TEST_ASSERT_EQUAL(static_cast<int>(Phase::Coast), static_cast<int>(v.getPhase()));
+    TEST_ASSERT_FALSE(v.holdsBrew(coastMs + MAX_COAST_HOLD_MS));
+}
+
 void test_boost_ends_after_its_time_limit() {
     // A heater that never heats: the stored heat never arrives, the boost still ends.
     Warmup w;
@@ -328,6 +365,7 @@ int main() {
     RUN_TEST(test_new_target_or_bad_reading_or_switch_off_hands_back);
     RUN_TEST(test_only_a_start_from_standby_boosts);
     RUN_TEST(test_a_start_waits_for_the_boiler_fill_at_power_on);
+    RUN_TEST(test_shots_wait_until_the_boiler_is_back_at_the_target);
     RUN_TEST(test_boost_ends_after_its_time_limit);
     RUN_TEST(test_disabled_passes_the_target_through);
     return UNITY_END();

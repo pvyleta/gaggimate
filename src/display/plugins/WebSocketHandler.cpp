@@ -468,6 +468,9 @@ void WebSocketHandler::publishState(unsigned long now) {
     doc["gt"] = controller->isVolumetricAvailable() && controller->getSettings().isVolumetricTarget() ? 1 : 0;
     doc["gact"] = controller->isGrindActive() ? 1 : 0;
     doc["up"] = updateAvailableProvider ? updateAvailableProvider() : false;
+#ifdef GM_GROUP_WARMUP
+    doc["gwh"] = controller->isBrewHeldByGroupWarmup(); // shots and flushes wait for the boost warm-up
+#endif
     // Same text as the display's standby label, so headless users see starting/waiting/error states too.
     JsonObject sys = doc["sys"].to<JsonObject>();
     sys["s"] = systemStateKey(controller->getSystemState());

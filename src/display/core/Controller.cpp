@@ -1170,6 +1170,9 @@ void Controller::lowerGrindTarget() {
 }
 
 #ifdef GM_GROUP_WARMUP
+// Read from the UI, web and BLE tasks while the control task updates it: a phase and a time, each a single aligned word.
+bool Controller::isBrewHeldByGroupWarmup() const { return mode == MODE_BREW && groupWarmup.holdsBrew(millis()); }
+
 float Controller::applyGroupWarmup(float shownTarget, float boilerTarget, bool active) {
     if (!groupWarmupConfigured) {
         // Set before the rate is read: a setHeaterSettings() on another task that stores a new rate clears it again.
@@ -1360,6 +1363,12 @@ void Controller::activate(bool ignoreWarnings) {
         ESP_LOGW(LOG_TAG, "Brew requested but profile id %s has no phases", profileManager->getSelectedProfile().id.c_str());
         return;
     }
+#ifdef GM_GROUP_WARMUP
+    if (isBrewHeldByGroupWarmup()) {
+        ESP_LOGI(LOG_TAG, "Brew held: the boost warm-up has the boiler above brew temperature");
+        return;
+    }
+#endif
     // An error-level warning turns the start into a confirmation request; the UIs answer with activate(true).
     if (mode == MODE_BREW && !ignoreWarnings && warnings.hasError()) {
         pluginManager->trigger("controller:brew:confirm");
@@ -1794,6 +1803,12 @@ bool Controller::isHardwareScaleHealthy() const {
 void Controller::onFlush() {
     if (!isMachineHardwareReady())
         return;
+#ifdef GM_GROUP_WARMUP
+    if (isBrewHeldByGroupWarmup()) {
+        ESP_LOGI(LOG_TAG, "Flush held: the boost warm-up has the boiler above brew temperature");
+        return;
+    }
+#endif
     // Allocate outside the lock; reachable from the UI, AsyncTCP and BLE tasks (GM-147).
     const int duration = settings.getFlushDuration();
     Profile profile = FLUSH_PROFILE;

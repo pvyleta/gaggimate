@@ -216,7 +216,8 @@ export function MachineTab({ formData, onChange, setField, applyFields, profiles
                 <Trans>
                   From cold, heats the boiler above brew temperature (up to 130 °C) to warm the
                   group head faster. Learns your machine over the first mornings. Keep the
-                  portafilter in while it warms.
+                  portafilter in while it warms. Brewing and flushing wait until the boiler is back
+                  at brew temperature.
                 </Trans>
               </p>
             </div>

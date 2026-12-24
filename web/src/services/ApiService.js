@@ -235,6 +235,7 @@ export default class ApiService {
     map('gtv', 'grindTargetVolume', v => v || 0);
     map('gt', 'grindTarget', v => v || 0);
     map('gact', 'grindActive', v => v || false);
+    map('gwh', 'brewHeld', v => !!v); // the boost warm-up holds shots and flushes back
     map('cw', 'currentWeight', v => v || 0);
     map('smartDose', 'smartDose');
     map('bc', 'bluetoothConnected', v => v || false);

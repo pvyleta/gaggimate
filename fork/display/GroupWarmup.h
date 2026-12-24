@@ -35,7 +35,7 @@
 //
 // The controller's own stops are untouched: MAX_BOOST_C is below the steam temperature the boiler reaches daily, the boost
 // ends after MAX_BOOST_MS whatever happens, and any shot, mode change, new target or bad reading hands the boiler back
-// to the target at once. Pure, no Arduino: test/fork/test_group_warmup.
+// to the target at once. The module refuses shots and flushes while holdsBrew(). Pure, no Arduino: test/fork/test_group_warmup.
 namespace group_warmup {
 
 constexpr float MAX_BOOST_C = 130.0f;       // highest boiler setpoint while boosting, raw boiler temperature
@@ -50,6 +50,9 @@ constexpr float MAX_DECAY_RATIO = 0.9f;     // slower decays are not extrapolate
 constexpr uint32_t MAX_BOOST_MS = 15 * 60000UL;
 constexpr uint32_t MAX_SETTLE_MS = 40 * 60000UL;
 constexpr uint32_t MAX_STEP_MS = 5000; // longer gaps between updates are not integrated
+// Shots and flushes wait while the boiler is boosted or still above the target: its water is up to MAX_BOOST_C, and it
+// would leave the group as boiling water and steam. A coast that has not landed by this time (a stuck reading) frees them.
+constexpr uint32_t MAX_COAST_HOLD_MS = 10 * 60000UL;
 // A start that finds a process running waits this long for it to end: at power-on the Boiler Fill plugin runs the pump
 // for a few seconds (5 s by default) just as Brew begins. Short, so that a shot pulled at once does not skew T0; a start
 // still busy after it hands over to plain heating. A process begun after the start ends the boost as usual.
@@ -183,6 +186,7 @@ class Warmup {
                 return boostC;
             learnable = delivered >= usedC * (startTarget - t0); // a boost cut by its time limit teaches nothing
             phase = Phase::Coast;
+            coastStartMs = nowMs;
             return target;
         case Phase::Coast:
             if (boiler <= target + LANDED_MARGIN_C)
@@ -200,6 +204,10 @@ class Warmup {
 
     Phase getPhase() const { return phase; }
     bool isBoosting() const { return phase == Phase::Boost; }
+    // A shot or a flush must wait: the boiler is boosted, or still coasting down to the target.
+    bool holdsBrew(uint32_t nowMs) const {
+        return phase == Phase::Boost || (phase == Phase::Coast && nowMs - coastStartMs < MAX_COAST_HOLD_MS);
+    }
     // The group is warm: the heater no longer feeds it, seen at the target.
     bool isWarm() const { return phase == Phase::Done && warm; }
     float heatNeed() const { return samples.estimate(DEFAULT_C_FACTOR / rate); }
@@ -327,6 +335,7 @@ class Warmup {
     float lastTarget = 0.0f;
     bool pendingStart = false;
     uint32_t pendingSinceMs = 0;
+    uint32_t coastStartMs = 0;
     float pendingTarget = 0.0f;
     float t0 = 0.0f, startTarget = 0.0f, usedC = 0.0f, boostC = 0.0f;
     float delivered = 0.0f, landedHeat = 0.0f, landedTime = 0.0f;

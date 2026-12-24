@@ -44,6 +44,8 @@ export function useDashboardState() {
   const flushRunning = !!p?.u && isActive;
   const flushFinished = !!p?.u && isFinished;
   const isFlushing = flushPending || flushRunning;
+  // The boost warm-up has the boiler above brew temperature: the firmware refuses shots and flushes.
+  const brewHeld = isBrewing && !isActive && !isFinished && !!s.brewHeld;
 
   const isSmartGrindEnabled = settings?.smartGrindActive || false;
   const altRelayFunction = settings?.altRelayFunction ?? 1;
@@ -140,6 +142,7 @@ export function useDashboardState() {
     mode,
     systemReady,
     systemMessage,
+    brewHeld,
     currentTemperature: s.currentTemperature,
     targetTemperature: s.targetTemperature,
     currentSteamTemperature: s.currentSteamTemperature,

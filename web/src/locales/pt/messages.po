@@ -688,6 +688,10 @@ msgstr "Plugin de reabastecimento da caldeira"
 msgid "Boost Warm-up"
 msgstr ""
 
+#: src/pages/Home/cards/ActionCard.jsx
+msgid "Boost warm-up running. Brewing waits until the boiler is back at brew temperature."
+msgstr ""
+
 #: src/app/machineStatus.js
 #: src/pages/Home/utils.js
 #: src/pages/Settings/tabs/GeneralTab.jsx
@@ -2263,7 +2267,7 @@ msgid "From"
 msgstr "De"
 
 #: src/pages/Settings/tabs/MachineTab.jsx
-msgid "From cold, heats the boiler above brew temperature (up to 130 °C) to warm the group head faster. Learns your machine over the first mornings. Keep the portafilter in while it warms."
+msgid "From cold, heats the boiler above brew temperature (up to 130 °C) to warm the group head faster. Learns your machine over the first mornings. Keep the portafilter in while it warms. Brewing and flushing wait until the boiler is back at brew temperature."
 msgstr ""
 
 #: src/pages/DashboardSettings/index.jsx
