@@ -35,7 +35,7 @@ rejected an STM32 port: D-02 (a simple touch display), D-03 (the adapter), D-04 
 480x480 panel) and D-09 (order the RedPill). They were never ADRs, and the numbers are not reused. ADR 11's Context names
 what they decided, and `git show ba6627a^:LEDGER.md` has their rows. Numbers from 27 on were written as ADRs.
 
-Number 50 is taken by [pull request 388](https://github.com/pvyleta/gaggimate/pull/388) (the boost warm-up).
+Number 50 came with [pull request 388](https://github.com/pvyleta/gaggimate/pull/388) (the boost warm-up), merged 2026-12-24.
 
 ## Adding an ADR
 
