@@ -948,7 +948,7 @@ void Controller::startProcessLocked(std::unique_ptr<Process> process, std::vecto
     processCompleted = false;
 #ifdef GM_BREW_GUARD
     cooling.stopped(millis());
-    cooling.forget(); // how it ended is old news once something else runs
+    cooling.forget();  // how it ended is old news once something else runs
     brewAsked = false; // answered on a screen: the next press of the brew switch asks again
 #endif
     this->currentProcess = std::move(process);
