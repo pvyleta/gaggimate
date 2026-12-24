@@ -61,7 +61,7 @@ extra heat must leave the boiler again before the shot.
    UI (#369) will show it.
    The status gives the UIs the phase (`gwp`), the boost's seconds left at full power (`gwb`, nothing about the coast),
    the seconds until the group is warm (`gwt`, -1 when unknown, 0 when warm), the estimated group temperature (`gwe`,
-   shown °C, -1 when unknown; within 8 °C of the model's group once shots are free, DERIVED) and the group (`gwg`). `gwt` runs the
+   shown °C, -1 when unknown; within about 8 °C of the model's group once shots are free, 8.1 °C at worst on a group a quarter heavier, DERIVED) and the group (`gwg`). `gwt` runs the
    group estimate forward from the coast on: the boiler coasts down with the heater off, giving its heat to the group
    (`C * rate - 1` times the boiler's heat capacity) and about 3 % duty to the room, then the group closes in on steady.
    It is unknown while boosting, since the heat still to come is not known, and on a start without a boost. It never
