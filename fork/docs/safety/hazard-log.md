@@ -72,7 +72,8 @@ first cannot be told: the cutout is a second stop, not one that opens early and 
 
 - **Cause.** The heater is driven past the setpoint by the controller itself: a fault in the PID or the setpoint path, a
   command that lands just after a stop (the race in faults-and-watchdog.md section 7.3, *The latch hold*), the heater task
-  stalled with its pin high, or a hung processor. Also an autotune that runs too long.
+  stalled with its pin high, or a hung processor. Also an autotune that runs too long. The optional boost warm-up
+  (ADR 50) raises the module's setpoint on purpose, to at most 130 C for at most 15 minutes, well below the cut-off.
 - **Can it happen here.** Yes; it is software.
 - **Harm.** Medium. The boiler is sealed while the steam knob is shut, so its pressure follows its temperature: about
   4.4 bar above the air at 155 C (steam), 6.9 bar at 170 C and 9 bar at 180 C, the thermal fuse (DERIVED from steam

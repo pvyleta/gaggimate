@@ -171,7 +171,7 @@ class Warmup {
             begin(nowMs, boiler, target, idle);
 
         if (phase == Phase::Boost || phase == Phase::Coast || phase == Phase::Settle) {
-            if (!idle || boiler <= 0.0f || std::fabs(target - startTarget) > 0.01f) {
+            if (!idle || !(boiler > 0.0f) || std::fabs(target - startTarget) > 0.01f) {
                 phase = Phase::Done; // a shot, a mode change, a new target or a bad reading: plain heating from here
                 return target;
             }

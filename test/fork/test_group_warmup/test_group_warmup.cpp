@@ -246,6 +246,10 @@ void test_new_target_or_bad_reading_or_switch_off_hands_back() {
     w.update(6000, 22.0f, 0.0f, 0.0f, false, true);
     TEST_ASSERT_EQUAL_FLOAT(MAX_BOOST_C, w.update(7000, 22.0f, 1.0f, TARGET, true, true));
     TEST_ASSERT_EQUAL_FLOAT(TARGET, w.update(8000, 30.0f, 1.0f, TARGET, true, false));
+
+    w.update(9000, 22.0f, 0.0f, 0.0f, false, true);
+    TEST_ASSERT_EQUAL_FLOAT(MAX_BOOST_C, w.update(10000, 22.0f, 1.0f, TARGET, true, true));
+    TEST_ASSERT_EQUAL_FLOAT(TARGET, w.update(11000, std::nanf(""), 1.0f, TARGET, true, true)); // NaN is a bad reading
 }
 
 void test_only_a_start_from_standby_boosts() {
