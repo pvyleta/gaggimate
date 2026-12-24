@@ -1,10 +1,12 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'preact/hooks';
 import { ApiServiceContext, machine, updateSettingsCache } from '../../services/ApiService.js';
 import { startBlock } from '../../utils/machineProcess.js';
-import { analyze, calibrationResults, parseCoeffs } from '../../utils/pumpFlowCalibration.js';
+import { parseCoefficients } from '../../utils/manualPumpCalibration.js';
+import { analyze, calibrationResults } from '../../utils/pumpFlowCalibration.js';
 import { fetchCoefficients, postCoefficients } from './api.js';
 import { PHASE } from './constants.js';
 import { CALIBRATION_PROFILE } from './profile.js';
+import { errorText } from './manual/useManualCalibration.js';
 import {
   leftToOtherText,
   profileToRestore,
@@ -144,10 +146,10 @@ export function usePumpFlowCalibration({ onApplied }) {
       const run = startCalibrationShot(apiService, {
         profile: CALIBRATION_PROFILE,
         record: true,
-        // A malformed value must not waste a full calibration shot (water + scale + portafilter).
+        // A value this tool cannot adjust must not waste a full calibration shot (water + scale + portafilter).
         prepare: async () => {
           coeffs = await fetchCoefficients();
-          parseCoeffs(coeffs);
+          parseCoefficients(coeffs);
         },
         log: pushLog,
         onStep,
@@ -170,7 +172,7 @@ export function usePumpFlowCalibration({ onApplied }) {
       pushLog(t`Analysis complete.`, 'ok');
       setPhase(PHASE.DONE);
     } catch (err) {
-      const message = err.message;
+      const message = errorText(err);
       pushLog(t`Error: ${message}`, 'err');
       setPhase(PHASE.ERROR);
     } finally {

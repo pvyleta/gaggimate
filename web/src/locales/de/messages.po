@@ -1237,7 +1237,6 @@ msgid "Create Profile"
 msgstr "Profil erstellen"
 
 #: src/components/PumpFlowCalibration/manual/useManualCalibration.js
-#: src/utils/pumpFlowCalibration.js
 msgid "Current coefficients are not numeric: \"{raw}\""
 msgstr "Aktuelle Koeffizienten sind nicht numerisch: „{raw}“"
 

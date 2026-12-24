@@ -35,6 +35,7 @@ test('the results keep the coefficients the run started from beside the new ones
   assert.equal(results.nineBar, nineBar);
 });
 
-test('coefficients that are not numbers give no results', () => {
-  assert.throws(() => calibrationResults('', oneBar, nineBar), /not numeric/);
+test('coefficients that are not two numbers give no results', () => {
+  assert.throws(() => calibrationResults('', oneBar, nineBar), { code: 'coeffs-invalid' });
+  assert.throws(() => calibrationResults('1,2,3,4', oneBar, nineBar), { code: 'coeffs-poly' });
 });

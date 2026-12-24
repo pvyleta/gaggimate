@@ -61,6 +61,17 @@ test('measures both pressures in one run and saves the new coefficients', async 
   await expect(currentCoefficients(page, '22.000,9.000')).toBeVisible();
 });
 
+test('refuses a polynomial pump model before the run', async ({ page, machine }) => {
+  machine.settings.pumpModelCoeffs = '0,0,-0.5,10';
+  await open(page);
+  await startButton(page).click();
+  await expect(
+    page.getByText('The current coefficients "0,0,-0.5,10" are a polynomial model.'),
+  ).toBeVisible();
+  expect(machine.sent('req:profiles:save')).toEqual([]);
+  expect(machine.sent('req:process:activate')).toEqual([]);
+});
+
 test('measures a run that ended while the connection was down', async ({ page, machine }) => {
   await open(page);
   await startButton(page).click();
