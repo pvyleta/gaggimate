@@ -1,5 +1,6 @@
 #if defined(GM_WIDE_UI) && defined(GM_DRINKS)
 #include <drinks/DrinksHome.h> // fork/ui-wide
+#include <drinks/DrinksMode.h>
 #include <drinks/DrinksShot.h>
 #endif
 #include "DefaultUI.h"
@@ -372,7 +373,8 @@ void DefaultUI::loop() {
 #if defined(GM_WIDE_UI) && defined(GM_DRINKS)
     // Under a drinks screen only the status bar's numbers show: a few updates a second do, and the drawing time goes to
     // the drinks. Uncovered, the screen catches up at once. Nothing that runs the shot depends on these passes.
-    const bool covered = (drinksHome != nullptr && drinksHome->visible()) || (drinksShot != nullptr && drinksShot->visible());
+    const bool covered = (drinksHome != nullptr && drinksHome->visible()) || (drinksShot != nullptr && drinksShot->visible()) ||
+                         (drinksMode != nullptr && drinksMode->visible());
     if (covered)
         activeInterval = DRINKS_COVERED_INTERVAL;
     else if (drinksCovered)
@@ -451,6 +453,8 @@ void DefaultUI::loop() {
         drinksHome->loop(currentScreen, targetScreen);
     if (drinksShot != nullptr)
         drinksShot->loop();
+    if (drinksMode != nullptr)
+        drinksMode->loop();
 #endif
     // EEZ owns visibility. Pulse only the selected Automagic icon while not ready.
     // Restore every other icon so a state change cannot leave it dimmed.
@@ -639,6 +643,9 @@ void DefaultUI::setupPanel() {
     drinksHome->onOpenDrink([this](const drinks::Drink &drink) { drinksShot->open(drink, drinksHome->root()); });
     drinksHome->onIdleDrink([this](const drinks::Drink &drink) { drinksShot->prepare(drink); });
     drinksShot->homeShown([this] { return drinksHome->visible(); });
+    drinksMode = new DrinksMode(controller, this);
+    drinksMode->init();
+    drinksHome->coveredBy([this] { return drinksShot->visible() || drinksMode->visible(); });
     drinksShot->pictureOfUnder([this](uint32_t bytes) { return drinksHome->pictureOfDrinks(bytes); });
 #endif
     // First run boots straight into the welcome screen; it stays until the setup wizard finishes or is skipped

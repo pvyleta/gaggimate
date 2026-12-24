@@ -19,7 +19,7 @@ constexpr float kMinWeightG = 5.0f;
 constexpr float kMaxWeightG = 500.0f;
 constexpr uint8_t kMinSteamTimeoutMin = 1;
 constexpr uint8_t kMaxSteamTimeoutMin = 30;
-constexpr uint8_t kDefaultSteamTimeoutMin = 5;
+constexpr uint8_t kDefaultSteamTimeoutMin = 10;
 // Under this weight a drink without milk gets the espresso cup; at or above it the lungo glass.
 constexpr float kEspressoMaxWeightG = 50.0f;
 

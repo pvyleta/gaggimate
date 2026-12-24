@@ -78,6 +78,12 @@ icon opens the info screen (the web UI's address and QR code); its arrow leads b
 display keeps no shot history. The summary's graph is `drinks/DrinksGraph`: bar and ml/s on the left scale, the weight
 (or pump %) on the right, seconds along the bottom.
 
+Steam, Water and Grind from the sheet open their own screens in the drinks' look (`drinks/DrinksMode`, #423): the
+mode's icon in the first column, its number in the middle (the temperature, coloured cold blue to warm amber as it
+heats, or the grind's seconds or grams), the target with minus and plus under it, and in the last column Ready for
+steam, or Start and Stop for water and the grind (Stop on the press, Start on a still tap). A swipe up stops what
+runs and goes back to the drinks.
+
 A drink can grind first (#424), when a grinder is set up: the first press (Start, the brew switch, the web) grinds,
 showing only the weight, or the time when nothing weighs it; once it ends, Start is back and the next press brews. A
 brew switch left on never brews: the switch acts only when it changes (`Controller::drinkGrindsNow()`).

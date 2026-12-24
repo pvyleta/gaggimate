@@ -36,6 +36,7 @@ constexpr int kHintY = 231 - kTop;
 constexpr int kSheetInset = 20;
 constexpr int kInfoHitX = 320; // over the status bar's Wi-Fi icon (about x 360) and its neighbours
 constexpr int kInfoHitW = 130;
+constexpr int kInfoSlopPx = 12; // a touch that moves more is a swipe, not a tap on the icon
 constexpr int kBarX = 118;
 constexpr int kBarW = 300;
 constexpr int kBarY = 208 - kTop;
@@ -112,7 +113,8 @@ void DrinksHome::init() {
     lv_obj_set_pos(_infoHit, kInfoHitX, 0);
     lv_obj_clear_flag(_infoHit, LV_OBJ_FLAG_GESTURE_BUBBLE | LV_OBJ_FLAG_EVENT_BUBBLE);
     lv_obj_add_flag(_infoHit, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_event_cb(_infoHit, onInfo, LV_EVENT_CLICKED, this);
+    for (lv_event_code_t code : {LV_EVENT_PRESSED, LV_EVENT_PRESSING, LV_EVENT_GESTURE, LV_EVENT_CLICKED})
+        lv_obj_add_event_cb(_infoHit, onInfo, code, this);
 }
 
 void DrinksHome::buildNumberView() {
@@ -303,15 +305,15 @@ void DrinksHome::loop(ScreensEnum current, ScreensEnum target) {
         _visible = show;
         if (show) {
             lv_obj_clear_flag(_root, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_clear_flag(_infoHit, LV_OBJ_FLAG_HIDDEN);
             _touched = _touched && now - _lastTouchMs < 2000; // back from a screen the sheet opened: the drinks stay
             showSheet(Sheet::None);
             _lastUpdateMs = now - kUpdateMs;
         } else {
             lv_obj_add_flag(_root, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_add_flag(_infoHit, LV_OBJ_FLAG_HIDDEN);
         }
     }
+    // The icon answers only with the drinks on top: under the brew screen, a shot or a mode screen it is not there.
+    setHidden(_infoHit, !_visible || covered());
     const bool screenChanged = current != _fontScreen;
     if (screenChanged || now - _lastUpdateMs >= kUpdateMs) {
         // The status bar's temperature and pressure, above the drinks and the shot and on the menu, a size up: the
@@ -322,7 +324,10 @@ void DrinksHome::loop(ScreensEnum current, ScreensEnum target) {
         for (lv_obj_t *t :
              {objects.brew_dials__temp_text, objects.brew_dials__temp_text_full, objects.brew_dials__pressure_text,
               objects.status_dials__temp_text, objects.status_dials__temp_text_full, objects.status_dials__pressure_text,
-              objects.new_menu_dials__temp_text, objects.new_menu_dials__temp_text_full, objects.new_menu_dials__pressure_text}) {
+              objects.new_menu_dials__temp_text, objects.new_menu_dials__temp_text_full, objects.new_menu_dials__pressure_text,
+              objects.steam_dials__temp_text, objects.steam_dials__temp_text_full, objects.steam_dials__pressure_text,
+              objects.water_dials__temp_text, objects.water_dials__temp_text_full, objects.water_dials__pressure_text,
+              objects.grind_dials__temp_text, objects.grind_dials__temp_text_full, objects.grind_dials__pressure_text}) {
             if (t != nullptr && lv_obj_get_style_text_font(t, LV_PART_MAIN) != &drinks_font_text_24)
                 lv_obj_set_style_text_font(t, &drinks_font_text_24, 0);
         }
@@ -915,6 +920,36 @@ void DrinksHome::onSheetButton(lv_event_t *e) {
 }
 
 void DrinksHome::onInfo(lv_event_t *e) {
-    // Its Back leads to upstream's menu, which the drinks UI turns into the drinks (#423).
-    static_cast<DrinksHome *>(lv_event_get_user_data(e))->_ui->changeScreen(SCREEN_ID_INFO_SCREEN);
+    auto *self = static_cast<DrinksHome *>(lv_event_get_user_data(e));
+    lv_indev_t *indev = lv_indev_get_act();
+    if (indev == nullptr)
+        return;
+    lv_point_t at;
+    lv_indev_get_point(indev, &at);
+    switch (lv_event_get_code(e)) {
+    case LV_EVENT_PRESSED:
+        self->_infoPress = at;
+        self->_infoMoved = false;
+        break;
+    case LV_EVENT_PRESSING:
+        if (std::abs(at.x - self->_infoPress.x) > kInfoSlopPx || std::abs(at.y - self->_infoPress.y) > kInfoSlopPx)
+            self->_infoMoved = true;
+        break;
+    case LV_EVENT_GESTURE:
+        // A swipe that starts on the status bar is the home's own: down opens the sheet.
+        self->_infoMoved = true;
+        lv_indev_wait_release(indev);
+        self->onGesture(lv_indev_get_gesture_dir(indev));
+        break;
+    case LV_EVENT_CLICKED:
+        // Only a still tap, and only with the drinks on top. Info's Back leads to upstream's menu, which the drinks UI
+        // turns into the drinks (#423).
+        if (!self->_infoMoved && !self->covered())
+            self->_ui->changeScreen(SCREEN_ID_INFO_SCREEN);
+        break;
+    default:
+        break;
+    }
 }
+
+bool DrinksHome::covered() const { return _coveredBy && _coveredBy(); }

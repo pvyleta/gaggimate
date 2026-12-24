@@ -40,6 +40,8 @@ class DrinksHome {
     // A tap on the selected drink, once applied, opens its brew screen here.
     void onOpenDrink(std::function<void(const drinks::Drink &)> open) { _openDrink = std::move(open); }
     // Called while the home idles, with the selected drink, so that its brew screen can be drawn ahead.
+    // Whether another drinks screen lies over the home: the brew screen, a shot or a mode screen.
+    void coveredBy(std::function<bool()> covered) { _coveredBy = std::move(covered); }
     void onIdleDrink(std::function<void(const drinks::Drink &)> idle) { _idleDrink = std::move(idle); }
     // The drinks as they show, without the sheet, if the picture taken for the sheet is current and `bytes` long.
     const void *pictureOfDrinks(uint32_t bytes) const;
@@ -66,6 +68,9 @@ class DrinksHome {
     std::function<void(const drinks::Drink &)> _openDrink;
     lv_obj_t *_sheetButtons[6]{};
     lv_obj_t *_infoHit = nullptr; // a tap on the status bar's Wi-Fi icon opens the info screen
+    lv_point_t _infoPress{0, 0};
+    bool _infoMoved = false;
+    std::function<bool()> _coveredBy;
     lv_obj_t *_sheetNames[6]{};
     bool _sheetHasGrind = false;
     bool _sheetPlaced = false;
@@ -152,6 +157,7 @@ class DrinksHome {
     static void onDrinkEvent(lv_event_t *e);
     static void onSheetButton(lv_event_t *e);
     static void onInfo(lv_event_t *e);
+    bool covered() const;
     static void onStripScroll(lv_event_t *e);
 };
 

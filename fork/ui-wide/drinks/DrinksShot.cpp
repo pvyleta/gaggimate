@@ -189,8 +189,8 @@ void DrinksShot::init() {
 }
 
 void DrinksShot::show(View view) {
-    if (view == View::Hidden)
-        _leavingSinceMs = 0;
+    if (view != View::Done)
+        _leavingSinceMs = 0; // a shot started while the summary left: it stays
     _view = view;
     if (view == View::Hidden) {
         lv_obj_add_flag(_root, LV_OBJ_FLAG_HIDDEN);
@@ -1147,7 +1147,8 @@ void DrinksShot::onStop(lv_event_t *e) {
 }
 
 void DrinksShot::onTrack(lv_event_t *e) {
-    // The touch chip can report a tap's first point where the last tap ended: the movement counts from the second.
+    // The touch chip can report a tap's first point where the last tap ended. LVGL sends PRESSED and a first PRESSING
+    // with that same point: the movement counts from the first point that differs from it.
     auto *self = static_cast<DrinksShot *>(lv_event_get_user_data(e));
     lv_indev_t *indev = lv_indev_get_act();
     if (indev == nullptr)
@@ -1155,14 +1156,18 @@ void DrinksShot::onTrack(lv_event_t *e) {
     lv_point_t at;
     lv_indev_get_point(indev, &at);
     if (lv_event_get_code(e) == LV_EVENT_PRESSED) {
-        self->_touchSamples = 1;
-        self->_touchOrigin = at;
+        self->_touchPress = at;
+        self->_touchOriginSet = false;
         self->_touchMoved = false;
         return;
     }
-    if (self->_touchSamples == 1)
+    if (!self->_touchOriginSet) {
+        if (at.x == self->_touchPress.x && at.y == self->_touchPress.y)
+            return;
         self->_touchOrigin = at;
-    self->_touchSamples = 2;
+        self->_touchOriginSet = true;
+        return;
+    }
     if (std::abs(at.x - self->_touchOrigin.x) > kTapSlopPx || std::abs(at.y - self->_touchOrigin.y) > kTapSlopPx)
         self->_touchMoved = true;
 }
@@ -1176,7 +1181,7 @@ bool DrinksShot::releasedOnStart() const {
         return false;
     lv_point_t at;
     lv_indev_get_point(indev, &at);
-    if (_touchSamples >= 2 && (std::abs(at.x - _touchOrigin.x) > kTapSlopPx || std::abs(at.y - _touchOrigin.y) > kTapSlopPx))
+    if (_touchOriginSet && (std::abs(at.x - _touchOrigin.x) > kTapSlopPx || std::abs(at.y - _touchOrigin.y) > kTapSlopPx))
         return false;
     return at.x >= kColumnX[3] - kButtonD / 2 - 24 && at.y >= kTop + kButtonY - kButtonD / 2 - 24 && at.y <= kTop + kNameY + 20;
 }

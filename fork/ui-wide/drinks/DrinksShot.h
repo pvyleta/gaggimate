@@ -109,8 +109,9 @@ class DrinksShot {
     bool _startGrinds = false; // the label under Start says Grind
     std::function<bool()> _homeShown;
     uint32_t _leavingSinceMs = 0;  // leaving the summary: it stays until the drinks are up
-    lv_point_t _touchOrigin{0, 0}; // the touch's second point, its first being possibly stale
-    int _touchSamples = 0;
+    lv_point_t _touchPress{0, 0};  // where the touch was first reported, possibly stale
+    lv_point_t _touchOrigin{0, 0}; // its first point that differs from that
+    bool _touchOriginSet = false;
     bool _touchMoved = false;
     bool _stopHeld = false;        // the press that stopped the shot is still down
     bool _graphFromStop = false;   // Graph's press is that same press

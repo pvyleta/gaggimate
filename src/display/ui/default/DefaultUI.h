@@ -15,6 +15,7 @@ class Controller;
 #if defined(GM_WIDE_UI) && defined(GM_DRINKS)
 class DrinksHome; // fork/ui-wide/drinks: the wide display's drinks home (#384)
 class DrinksShot; // and its shot (#385)
+class DrinksMode; // steam, water and the grind in their look (#423)
 #endif
 
 constexpr int RERENDER_INTERVAL_IDLE = 2500;
@@ -201,6 +202,7 @@ class DefaultUI {
 #if defined(GM_WIDE_UI) && defined(GM_DRINKS)
     DrinksHome *drinksHome = nullptr;
     DrinksShot *drinksShot = nullptr;
+    DrinksMode *drinksMode = nullptr;
     bool drinksCovered = false; // a drinks screen covered the EEZ screen on the last pass
     unsigned long lastUiTick = 0;
     ScreensEnum lastTickScreen = SCREEN_ID_STANDBY_SCREEN;

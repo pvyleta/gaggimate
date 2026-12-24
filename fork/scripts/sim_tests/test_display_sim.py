@@ -1180,6 +1180,15 @@ class DrinksHomeTests(DrinksScreenTest):
         self.assertFalse(self.drinks_shown(), "Info did not open")
         self.tap(268, 212)  # Info's arrow, to upstream's menu: the drinks
         self.assertTrue(self.drinks_shown(), "Info did not lead back to the drinks")
+        self.tap(385, 10, 385, 200)  # a swipe down that starts on the icon: the sheet, not Info
+        self.tap(308, 112)  # Water, on the sheet
+        self.wait(["mode==water"], 5, "the sheet from a swipe begun on the icon")
+        self.tap(268, 200, 268, 30)
+        self.wait(["mode==brew"], 5, "back to the drinks")
+        self.tap(67, 104)  # the brew screen: the icon is not there
+        self.tap(375, 14)
+        self.tap(268, 220, 268, 30)  # up: the drinks, with no Info under the brew screen
+        self.assertTrue(self.drinks_shown(), "the icon opened Info under the brew screen")
 
     def test_no_menu_ever_and_the_sheet_holds_its_places(self):
         self.home([{"id": "t-a", "name": "A", "weight": 36}])
@@ -1188,10 +1197,47 @@ class DrinksHomeTests(DrinksScreenTest):
         self.tap(268, 40, 268, 220)
         self.tap(388, 112)  # Grind, fifth of six: a grinder on the alt relay is the default
         self.wait(["mode==grind"], 5, "grind from the sheet")
-        self.post("/sim/tap?x=268&y=212")  # the grind screen's menu icon, which leads to the drinks now
-        time.sleep(1.0)
-        self.wait(["mode==brew"], 5, "the menu button back to brew")
-        self.assertTrue(self.drinks_shown(), "the menu button did not lead to the drinks")
+        self.tap(268, 200, 268, 30)  # up: back to the drinks
+        self.wait(["mode==brew"], 5, "the swipe up back to brew")
+        self.assertTrue(self.drinks_shown(), "the swipe up did not lead to the drinks")
+
+    ACTION = (469, 104)  # the mode screens' Start and Stop, where the brew screen has its own
+
+    def mode_screen_shown(self):
+        r, g, b = self.pixel(469 - 41, 104)  # the action's ring, left edge: cream on every mode screen
+        return r > 200 and g > 200 and b > 180
+
+    def test_water_and_grind_start_and_stop_in_the_drinks_look(self):
+        self.home([{"id": "t-a", "name": "A", "weight": 36}])
+        for x, mode, active in ((308, "water", "process.active"), (388, "grind", "grind_active")):
+            self.tap(268, 40, 268, 220)
+            self.tap(x, 112)
+            self.wait([f"mode=={mode}"], 5, f"{mode} from the sheet")
+            self.assertTrue(self.mode_screen_shown(), f"no drinks-look {mode} screen")
+            self.tap(469, 190, 469, 60)  # a swipe up begun on Start: back to the drinks, nothing runs
+            self.wait(["mode==brew"], 5, "the swipe up")
+            self.assert_stays_idle()
+            self.tap(268, 40, 268, 220)
+            self.tap(x, 112)
+            self.wait([f"mode=={mode}"], 5, f"{mode} again")
+            self.tap(*self.ACTION)
+            self.wait([f"{active}==" + ("true" if mode == "water" else "1")], 5, f"Start runs {mode}")
+            self.tap(*self.ACTION)
+            self.wait([f"{active}==" + ("false" if mode == "water" else "0")], 5, f"Stop ends {mode}")
+            self.assert_stays_idle()  # Stop's release starts nothing
+            self.tap(268, 200, 268, 30)
+            self.wait(["mode==brew"], 5, "back to the drinks")
+
+    def test_steam_shows_its_temperature_in_the_drinks_look(self):
+        self.home([{"id": "t-a", "name": "A", "weight": 36}])
+        self.tap(268, 40, 268, 220)
+        self.tap(228, 112)
+        self.wait(["mode==steam"], 5, "steam from the sheet")
+        r, g, b = self.pixel(469 - 41, 104)
+        self.assertTrue(r > 200 and g > 200 and b > 180, "no ready circle on the steam screen")
+        self.tap(268, 200, 268, 30)
+        self.wait(["mode==brew"], 5, "the swipe up back to brew")
+        self.assertTrue(self.drinks_shown(), "steam did not lead back to the drinks")
 
 
 @fork_only
