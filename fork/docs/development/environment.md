@@ -509,7 +509,8 @@ How SonarQube Cloud's findings are handled:
 - Since 2026-12-12 (#319) the file excludes: `cpp:S8417` (an atomic order other than `seq_cst`) in `fork/stm32/`;
   `pythonsecurity:S8707` and `S8703` (a path or an address from a command-line argument) in the bench, build and CI
   scripts; `python:S5332` (HTTP and WS) in the bench tools and, since 2026-12-23, the sim tests; `shell:S4790` (MD5 for a cache folder's name) in
-  `fork/scripts/sim.sh`; and `cpp:S5813` and `cpp:S5816` (`strlen`, `strncpy`) in the STM32 `Preferences.h`.
+  `fork/scripts/sim.sh`; `cpp:S5813` and `cpp:S5816` (`strlen`, `strncpy`) in the STM32 `Preferences.h`; and, since
+  2026-12-24 (#440), `javascript:S7767` (`1 << 0` read as a truncation) in the browser flasher's `blackpill-flash.js`.
 
 ### 4.4 The merge gate
 
