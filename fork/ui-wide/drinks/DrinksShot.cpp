@@ -234,11 +234,14 @@ void DrinksShot::tintStatusBar() {
     lv_obj_t *want = _view == View::Done ? lv_scr_act() : nullptr;
     if (want == _tinted)
         return;
+    // The EEZ screens set their theme's colour as a local style too: it is put back, not removed.
     if (_tinted != nullptr)
-        lv_obj_remove_local_style_prop(_tinted, LV_STYLE_BG_COLOR, LV_PART_MAIN);
+        lv_obj_set_style_bg_color(_tinted, _untintedColor, LV_PART_MAIN);
     _tinted = want;
-    if (_tinted != nullptr)
+    if (_tinted != nullptr) {
+        _untintedColor = lv_obj_get_style_bg_color(_tinted, LV_PART_MAIN);
         lv_obj_set_style_bg_color(_tinted, lv_color_hex(kCoffeeTopRgb), LV_PART_MAIN);
+    }
 }
 
 void DrinksShot::setChildren(View view) {

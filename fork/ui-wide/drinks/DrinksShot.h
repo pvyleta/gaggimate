@@ -122,8 +122,9 @@ class DrinksShot {
     lv_obj_t *_graphLabel = nullptr;
     lv_obj_t *_steamButton = nullptr;
     lv_obj_t *_steamLabel = nullptr;
-    bool _steamShown = false;    // Steam stands in Graph's place
-    lv_obj_t *_tinted = nullptr; // the screen whose status bar shows the summary's coffee
+    bool _steamShown = false;                     // Steam stands in Graph's place
+    lv_color_t _untintedColor = lv_color_black(); // its own colour, put back afterwards
+    lv_obj_t *_tinted = nullptr;                  // the screen whose status bar shows the summary's coffee
     lv_obj_t *_homeIn = nullptr;
     DrinksGraph *_graph = nullptr;
 

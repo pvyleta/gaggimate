@@ -1364,6 +1364,10 @@ class DrinksShotTests(DrinksScreenTest):
         for x, y in ((2, 2), (268, 1), (533, 24), (150, 13)):
             r, g, b = self.pixel(x, y)
             self.assertTrue(r > g > b and r > 25, f"black behind the status bar at {(x, y)}: {(r, g, b)}")
+        self.tap(268, 220, 268, 30)  # home: the screen gets its own colour back
+        time.sleep(1)
+        r, g, b = self.pixel(2, 2)
+        self.assertTrue(r < 40 and g < 40 and b < 40, f"the status bar kept the coffee, or lost its colour: {(r, g, b)}")
 
     def test_only_a_tap_on_start_starts_and_stop_starts_nothing(self):
         self.home([{"id": "t-a", "name": "A", "weight": 36}])
