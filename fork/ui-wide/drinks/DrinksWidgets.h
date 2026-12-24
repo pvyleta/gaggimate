@@ -151,6 +151,7 @@ inline void setY(lv_obj_t *obj, lv_coord_t y) {
 // Between the boiler's target and a warm group head (#380): brewing is allowed, after a question. In the status bar,
 // in one place on the drinks and the brew screen, as the bar's other states.
 constexpr int kGroupHintX = 232; // the bar's free middle, between the temperature and the icons
+constexpr int kDownArrowX = 322; // the sheet's arrow: right of the hint's longest text, left of the Wi-Fi icon
 inline lv_obj_t *groupHint() {
     lv_obj_t *l = label(lv_layer_top(), &drinks_font_text_16, lv_color_hex(0xFFB054));
     lv_label_set_text(l, "Group warming");

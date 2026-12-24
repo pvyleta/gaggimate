@@ -30,6 +30,9 @@ using namespace drinks_ui;
 
 constexpr uint32_t kUpdateMs = 250;
 constexpr uint32_t kDoneShownMs = 30000;
+// A drink that steams afterwards: the summary gives way to the steam screen sooner, so that the steam shows as the next
+// step (Petr, 2026-12-24, who read the summary on top as no steam at all).
+constexpr uint32_t kDoneBeforeSteamMs = 5000;
 constexpr uint32_t kReadyShownMs = 60000; // the brew screen untouched goes back to the drinks
 // One tap opens a drink, and the last drink's column lies under Start: the second tap of a double tap must not brew.
 constexpr uint32_t kOpenGraceMs = 400;
@@ -118,7 +121,6 @@ void DrinksShot::init() {
     lv_obj_set_width(_tenths, digit.x + 2);
     _unit = label(_root, &drinks_font_text_16, kCream);
     _sub = label(_root, &drinks_font_text_16, kCream);
-    _homeIn = label(_root, &drinks_font_text_14, kMuted);
 
     // Right: stop while it runs, the graph once it is done.
     _stop = circle(_root, kButtonD, kColumnX[3], kButtonY);
@@ -248,7 +250,7 @@ void DrinksShot::show(View view) {
 // uncovered: the screen under it takes the coffee's top colour while the summary shows.
 void DrinksShot::tintStatusBar() {
     // Also while a shot runs once its coffee has reached the top.
-    const bool full = _view == View::Done || (_view == View::Running && _surfaceY <= 0);
+    const bool full = _view == View::Done || (_view == View::Running && _surfaceY <= -kTop);
     lv_obj_t *want = full ? lv_scr_act() : nullptr;
     if (want == _tinted)
         return;
@@ -356,7 +358,6 @@ void DrinksShot::setChildren(View view) {
     setHidden(_graphLabel, !done || _steamShown);
     setHidden(_steamButton, !_steamShown);
     setHidden(_steamLabel, !_steamShown);
-    setHidden(_homeIn, !done);
     if (!running && view != View::Grinding)
         _badge.hide();
     tintStatusBar();
@@ -422,9 +423,11 @@ void DrinksShot::clearWhenSettled(uint32_t now) {
 }
 
 void DrinksShot::setFill(float f, bool glide) {
-    const int h = static_cast<int>(f * kHeight + 0.5f);
+    // The coffee rises on up behind the status bar, whose texts stay over it, and is full as the shot ends (Petr,
+    // 2026-12-24): its level runs from the screen's bottom to its very top, above this overlay's own top.
+    const int h = static_cast<int>(f * (kHeight + kTop) + 0.5f);
     const int surface = kHeight - h;
-    const bool foam = h > 0 && h < kHeight;
+    const bool foam = h > 0 && h < kHeight + kTop;
     _levelTarget = surface;
     // While the wave moves, its frames carry the level there a little at a time: a weight update can raise it
     // several pixels at once, which shows as a jerk.
@@ -441,6 +444,8 @@ void DrinksShot::setFill(float f, bool glide) {
 }
 
 void DrinksShot::invalidateRows(int top, int bottom) {
+    if (top < 0)
+        invalidateStrip(top);
     lv_area_t a;
     lv_obj_get_coords(_coffee, &a);
     const lv_coord_t y0 = a.y1;
@@ -710,6 +715,51 @@ void DrinksShot::coffeeRow(int ly, int y, lv_color_t out[4]) {
     }
 }
 
+// The rows above this overlay are the screen's own, behind upstream's status bar: the coffee is drawn there on the
+// screen, before its children, so that the bar's texts stay over it.
+void DrinksShot::followScreen() {
+    lv_obj_t *want = _view == View::Running || _view == View::Done ? lv_scr_act() : nullptr;
+    if (want == _stripScreen)
+        return;
+    if (_stripScreen != nullptr) {
+        lv_obj_remove_event_cb_with_user_data(_stripScreen, onDrawStrip, this);
+        lv_obj_invalidate(_stripScreen);
+    }
+    _stripScreen = want;
+    if (_stripScreen != nullptr)
+        lv_obj_add_event_cb(_stripScreen, onDrawStrip, LV_EVENT_DRAW_MAIN, this);
+}
+
+void DrinksShot::invalidateStrip(int top) {
+    if (_stripScreen == nullptr)
+        return;
+    lv_area_t a{0, static_cast<lv_coord_t>(std::max(kTop + top, 0)), kWidth - 1, kTop - 1};
+    lv_obj_invalidate_area(_stripScreen, &a);
+}
+
+void DrinksShot::onDrawStrip(lv_event_t *e) {
+    auto *self = static_cast<DrinksShot *>(lv_event_get_user_data(e));
+    if (self->_surfaceY >= 0 || self->_tinted != nullptr)
+        return; // not up there yet, or full: the screen's colour is the coffee's then
+    lv_draw_ctx_t *ctx = lv_event_get_draw_ctx(e);
+    const lv_area_t strip{0, static_cast<lv_coord_t>(kTop + self->_surfaceY), kWidth - 1, kTop - 1};
+    lv_area_t clip;
+    if (!_lv_area_intersect(&clip, ctx->clip_area, &strip))
+        return;
+    auto *buf = static_cast<lv_color_t *>(ctx->buf);
+    const lv_area_t &ba = *ctx->buf_area;
+    const int stride = lv_area_get_width(&ba);
+    for (int y = clip.y1; y <= clip.y2; y++) {
+        lv_color_t pattern[4];
+        coffeeRow(0, y, pattern); // the coffee's top colour, as on the rows just under the bar
+        // A flat crema over it: the wave and its shine are the overlay's, and this strip is only 26 px.
+        const bool crema = y - strip.y1 < kCremaPx;
+        lv_color_t *row = buf + (y - ba.y1) * stride - ba.x1;
+        for (int x = clip.x1; x <= clip.x2; x++)
+            row[x] = crema ? kCrema : pattern[x & 3];
+    }
+}
+
 void DrinksShot::onDrawCoffee(lv_event_t *e) {
     auto *self = static_cast<DrinksShot *>(lv_event_get_user_data(e));
     lv_draw_ctx_t *ctx = lv_event_get_draw_ctx(e);
@@ -966,13 +1016,7 @@ void DrinksShot::updateDone(uint32_t now) {
     // The offer can follow the summary by a pass (the shot's end is handled on the logic task), and goes once taken.
     if (DrinksPlugin::instance().steamOffered() != _steamShown)
         setChildren(View::Done);
-    char buf[64];
-    const uint32_t shownMs = now - _doneAtMs;
-    std::snprintf(buf, sizeof(buf), "Home in %lu s",
-                  static_cast<unsigned long>((kDoneShownMs - std::min(shownMs, kDoneShownMs) + 999) / 1000));
-    lv_label_set_text(_homeIn, buf);
-    lv_obj_update_layout(_homeIn);
-    centreAt(_homeIn, kColumnX[3], kHintY); // under the graph button, clear of the profile
+    (void)now; // the summary goes home by itself after kDoneShownMs, with no countdown (Petr, 2026-12-24)
 }
 
 void DrinksShot::loop() {
@@ -982,6 +1026,7 @@ void DrinksShot::loop() {
     if (_leavingSinceMs != 0 && ((_homeShown && _homeShown()) || now - _leavingSinceMs > kLeaveMs))
         show(View::Hidden);
     tintStatusBar(); // the screen under the summary can change while it shows
+    followScreen();
     if (now - _lastUpdateMs < kUpdateMs)
         return;
     updateGroupHint(_view);
@@ -1105,7 +1150,7 @@ void DrinksShot::loop() {
     if (_view == View::Ready && _controller->drinkGrindsNow() != _startGrinds)
         setStartLabel(!_startGrinds); // after the grind: the next press brews
     if (_view == View::Done && _leavingSinceMs == 0) {
-        if (now - _doneAtMs >= kDoneShownMs)
+        if (now - _doneAtMs >= (mode == MODE_STEAM ? kDoneBeforeSteamMs : kDoneShownMs))
             goHome();
         else
             updateDone(now);

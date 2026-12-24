@@ -131,11 +131,11 @@ class DrinksShot {
     bool _steamShown = false;                     // Steam stands in Graph's place
     lv_color_t _untintedColor = lv_color_black(); // its own colour, put back afterwards
     lv_obj_t *_tinted = nullptr;                  // the screen whose status bar shows the summary's coffee
+    lv_obj_t *_stripScreen = nullptr;             // the screen the rising coffee is drawn on, behind the status bar
     drinks_ui::ActivityBadge _badge;              // while it brews or grinds: a ring around Stop, a pill under it
     lv_obj_t *_groupHint = nullptr;               // the group head still warms: a shot asks first
     void updateGroupHint(View view);
     void showBoiler(bool ready, const guard_view::GuardView &boiler);
-    lv_obj_t *_homeIn = nullptr;
     DrinksGraph *_graph = nullptr;
 
     void show(View view);
@@ -169,6 +169,9 @@ class DrinksShot {
     bool pushRows(const lv_area_t &rows); // sends the band to the panel where it can; false if LVGL must draw it
     void drawCoffee(lv_color_t *buf, const lv_area_t &bufArea, const lv_area_t &clip) const;
     static void onDrawCoffee(lv_event_t *e);
+    static void onDrawStrip(lv_event_t *e);
+    void followScreen();
+    void invalidateStrip(int top);
 
     static void onRootClicked(lv_event_t *e); // also a swipe up
     static void onStop(lv_event_t *e);

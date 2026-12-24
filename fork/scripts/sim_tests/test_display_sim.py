@@ -1765,6 +1765,11 @@ class DrinksAfterShotTests(DrinksScreenTest):
         self.wait(["mode==steam"], 5, "steam after the cappuccino")
         time.sleep(1)  # the summary, coffee low on the left, stays on top of the steam screen
         self.assertGreater(sum(self.pixel(20, 220)), 40, "the steam screen covered the summary")
+        time.sleep(6)  # then the steam screen, as the next step
+        if os.environ.get("GM_SIM_SHOT_DIR"):
+            with open(os.path.join(os.environ["GM_SIM_SHOT_DIR"], "after-cappuccino.bmp"), "wb") as f:
+                f.write(self.post("/sim/screenshot"))
+        self.assertLessEqual(sum(self.pixel(20, 220)), 40, "the summary still covers the steam screen")
         self.wait(["mode==brew"], 75, "back to brew a minute later")
         self.assert_stays_idle(4.0)  # no fill with nobody there
         self.tap(268, 230)  # any touch

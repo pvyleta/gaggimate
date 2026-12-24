@@ -74,6 +74,7 @@ class DrinksHome {
     lv_point_t _infoPress{0, 0};
     bool _infoMoved = false;
     std::function<bool()> _coveredBy;
+    lv_obj_t *_downArrow = nullptr; // the sheet's arrow, in the status bar
     lv_obj_t *_sheetNames[6]{};
     bool _sheetHasGrind = false;
     bool _sheetPlaced = false;

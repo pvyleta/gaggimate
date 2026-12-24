@@ -94,10 +94,13 @@ void DrinksHome::init() {
     _shot = lv_img_create(_strip);
     lv_obj_add_flag(_shot, LV_OBJ_FLAG_HIDDEN | LV_OBJ_FLAG_GESTURE_BUBBLE | LV_OBJ_FLAG_EVENT_BUBBLE);
     // A swipe down opens the sheet (standby, flush, steam, water, grind, descale).
-    lv_obj_t *down = label(_drinksView, &lv_font_montserrat_14, lv_color_hex(0x8A8F99));
-    lv_label_set_text(down, LV_SYMBOL_DOWN);
-    lv_obj_update_layout(down);
-    centreAt(down, kWidth / 2, 9);
+    // Its arrow sits in the status bar (Petr, 2026-12-24), right of the bar's hint and clear of the icons; the bar is
+    // above this overlay, so the arrow is on the top layer itself and shows only with the drinks.
+    _downArrow = label(lv_layer_top(), &lv_font_montserrat_14, lv_color_hex(0x8A8F99));
+    lv_label_set_text(_downArrow, LV_SYMBOL_DOWN);
+    lv_obj_update_layout(_downArrow);
+    lv_obj_set_pos(_downArrow, kDownArrowX - lv_obj_get_width(_downArrow) / 2, (kTop - lv_obj_get_height(_downArrow)) / 2);
+    lv_obj_add_flag(_downArrow, LV_OBJ_FLAG_HIDDEN);
 
     // Above everything it colours: white becomes the gradient, black stays black.
     _tint = plain(_root);
@@ -342,6 +345,8 @@ void DrinksHome::loop(ScreensEnum current, ScreensEnum target) {
             lv_obj_add_flag(_root, LV_OBJ_FLAG_HIDDEN);
         }
     }
+    setHidden(_downArrow, !show || lv_obj_has_flag(_drinksView, LV_OBJ_FLAG_HIDDEN) ||
+                              !lv_obj_has_flag(_sheet, LV_OBJ_FLAG_HIDDEN) || covered());
     // The icon answers only with the drinks on top: under the brew screen, a shot or a mode screen it is not there.
     setHidden(_infoHit, !_visible || covered());
     setHidden(_topEdge, !_visible || covered());
