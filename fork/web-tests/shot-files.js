@@ -12,25 +12,29 @@ const SAMPLE_MS = 250;
 const ALL_FIELDS = 0x3fff;
 const SAMPLE_SIZE = 30;
 
-// index.bin with one completed shot per id, the newest last.
-export function shotIndex(ids) {
-  const file = Buffer.alloc(INDEX_HEADER_SIZE + ids.length * INDEX_ENTRY_SIZE);
+// index.bin with one completed shot per { id, profile, seconds, weight (g), rating }, the newest last.
+export function shotIndex(shots) {
+  const file = Buffer.alloc(INDEX_HEADER_SIZE + shots.length * INDEX_ENTRY_SIZE);
   file.write('SIDX', 0, 'latin1');
   file.writeUInt16LE(1, 4);
   file.writeUInt16LE(INDEX_ENTRY_SIZE, 6);
-  file.writeUInt32LE(ids.length, 8);
-  ids.forEach((id, i) => {
+  file.writeUInt32LE(shots.length, 8);
+  shots.forEach(({ id, profile = '', seconds = 0, weight = 0, rating = 0 }, i) => {
     const entry = INDEX_HEADER_SIZE + i * INDEX_ENTRY_SIZE;
     file.writeUInt32LE(id, entry);
     file.writeUInt32LE(1_780_000_000 + id, entry + 4);
+    file.writeUInt32LE(seconds * 1000, entry + 8);
+    file.writeUInt16LE(Math.round(weight * 10), entry + 12);
+    file.writeUInt8(rating, entry + 14);
     file.writeUInt8(1, entry + 15);
+    file.write(profile, entry + 48, 47, 'utf8');
   });
   return file;
 }
 
 // A .slog of phases that each hold { name, seconds, pressure (bar), flow (the machine's estimate, ml/s), weightFlow (what
 // the scale sees, g/s), temperature (the phase's target, °C) }.
-export function shotFile(phases) {
+export function shotFile(phases, profile = '') {
   const samples = [];
   let weight = 0;
   phases.forEach((phase, number) => {
@@ -48,6 +52,7 @@ export function shotFile(phases) {
   file.writeUInt32LE(ALL_FIELDS, 12);
   file.writeUInt32LE(samples.length, 16);
   file.writeUInt32LE(samples.length * SAMPLE_MS, 20);
+  file.write(profile, 60, 47, 'utf8');
   file.writeUInt8(phases.length, TRANSITIONS_AT + MAX_TRANSITIONS * TRANSITION_SIZE);
   samples.forEach((s, i) => {
     if (s.first) {

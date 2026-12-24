@@ -87,6 +87,7 @@ class Controller {
         uint32_t boostSecondsLeft; // GroupWarmup::boostSecondsLeft()
         uint8_t group;             // GroupWarmup::Group: 0 unknown, 1 warming, 2 warm
         int32_t groupSecondsLeft;  // GroupWarmup::groupSecondsLeft(): -1 unknown, 0 warm
+        float groupTempC;          // GroupWarmup::groupTempC(): estimate, shown C; < 0 unknown
     };
     GroupWarmupStatus getGroupWarmupStatus() const;
 #endif

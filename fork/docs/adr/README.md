@@ -35,7 +35,7 @@ rejected an STM32 port: D-02 (a simple touch display), D-03 (the adapter), D-04 
 480x480 panel) and D-09 (order the RedPill). They were never ADRs, and the numbers are not reused. ADR 11's Context names
 what they decided, and `git show ba6627a^:LEDGER.md` has their rows. Numbers from 27 on were written as ADRs.
 
-Number 50 is taken by [pull request 388](https://github.com/pvyleta/gaggimate/pull/388) (the boost warm-up).
+Number 50 came with [pull request 388](https://github.com/pvyleta/gaggimate/pull/388) (the boost warm-up), merged 2026-12-24.
 
 ## Adding an ADR
 
@@ -93,7 +93,7 @@ Number 50 is taken by [pull request 388](https://github.com/pvyleta/gaggimate/pu
 | [47](0047-a-wide-touch-display-replaces-the-module.md) | A wide touch display replaces the module, laid out in a second EEZ project | Accepted; amends ADRs 10 and 11 | 2026-12-15 | |
 | [48](0048-coderabbit-reviews-again-as-an-advisor.md) | CodeRabbit reviews again, as an advisor outside the gate | Superseded by ADR 51 | 2026-12-15 | |
 | [49](0049-a-workflow-resolves-merge-conflicts.md) | A workflow resolves pull requests' merge conflicts, or flags them | Accepted | 2026-12-19 | |
-| [50](0050-an-optional-boost-warms-the-group-head.md) | An optional boost warms the group head, learned from the heater's duty | Proposed | 2026-12-18 | |
+| [50](0050-an-optional-boost-warms-the-group-head.md) | An optional boost warms the group head, learned from the heater's duty | Accepted | 2026-12-18 | |
 | [51](0051-coderabbit-reviews-every-pull-request.md) | CodeRabbit reviews every pull request, and its threads must be resolved | Accepted; supersedes ADR 48; amended by ADR 52 | 2026-12-23 | |
 | [52](0052-the-gate-waits-for-a-running-coderabbit-review.md) | The gate waits for a CodeRabbit review only while it runs | Accepted; amends ADR 51 | 2026-12-23 | |
 | [53](0053-no-shot-on-an-overheated-boiler.md) | No shot on an overheated boiler, and cooling goes through the steam wand | Accepted | 2026-12-24 | |

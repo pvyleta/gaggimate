@@ -116,9 +116,8 @@ decided (at most 60 s, unless an install has begun) and only then applies the st
 update goes ahead at once (firmware-update.md section 8). Upstream's own controller download stays off
 (`GM_OTA_NO_CONTROLLER_UPDATE`).
 
-So a controller update is a module update, and every release and test build carries both. BENCH: through the module off
-mains on 2026-12-08 (T-32, L-171) and on mains (L-180); a test build installed by tag, and the way back to a release by
-tag, on 2026-12-09 (L-T92-1, [lab notebook](../lab-notebook/2026-12-09.md)).
+So a controller update is a module update, and every release and test build carries both. What was seen on the machine
+is in section 9.4.
 
 ### 2.5 Limits of the update path
 
@@ -489,8 +488,7 @@ push (`gh workflow disable <file> --repo pvyleta/gaggimate`).
 
 - **Not the fork's own patch numbers** (`v1.10.1`, ...): upstream ships patch releases too (`v1.7.3`, `v1.8.1`), so the
   names would clash, and after a merge of upstream's own 1.10.1 the number would no longer say which upstream the build
-  is on. Upstream never uses the `-mateuino` suffix. The name is the owner's choice (ADR 40); the first four releases were
-  called `-gaggifree<N>` and were removed on 2026-12-12 (ADR 40).
+  is on. Upstream never uses the `-mateuino` suffix. The name is the owner's choice (ADR 40).
 - **`N` is glued to the word:** the parser (`lib/OTA/src/semver_extensions.cpp`) splits on dots, so `-mateuino.1` and
   `-mateuino.2` would both read as `-mateuino` and compare equal, and no update would ever be offered.
 - **Test builds carry no build number and are installed by tag** (owner, 2026-12-08, ADR 19): a commit hash says nothing
@@ -537,9 +535,9 @@ under Git Bash even with `core.autocrlf=true`.
 - The display simulator: `InstallByTagTests` in `fork/scripts/sim_tests/test_display_sim.py`. `bash fork/scripts/sim.sh
   run --headless --ota-offer` makes the simulator's update check offer an update for both boards. The simulator downloads
   nothing, so a real download and the restart are not covered there.
-- On the machine (BENCH): the first release installed over Wi-Fi, off mains, on 2026-12-08 (L-179); the update through
-  the module on mains (L-180); a test build installed by tag, the way back by tag and the gate's refusals on 2026-12-09
-  (L-T92-1); the module's rollback, off mains on 2026-12-11 (section 2.5).
+- On the machine (BENCH): the first release installed over Wi-Fi, off mains, on 2026-12-08 (L-179); the controller update
+  through the module off mains on 2026-12-08 (T-32, L-171) and on mains (L-180); a test build installed by tag, the way
+  back by tag and the gate's refusals on 2026-12-09 (L-T92-1, [lab notebook](../lab-notebook/2026-12-09.md)); the module's rollback, off mains on 2026-12-11 (section 2.5).
 
 ## 10. The phone app (APK)
 
