@@ -37,8 +37,9 @@ extra heat must leave the boiler again before the shot.
    (`1 / rate`, from the autotune's rise) to 3.5 times that is dropped.
 5. **Shots wait:** from the start of the boost until the boiler has coasted back to the target, the module refuses a
    shot or a flush, and the web dashboard says why. Boosted water would leave the group as boiling water and steam.
-   Steam and hot water from the wand stay allowed (the owner, 2026-12-24: the wand is expected to be hot). A coast that
-   has not landed after 10 minutes, such as on a stuck reading, frees them again.
+   Steam and hot water from the wand stay allowed (the owner, 2026-12-24: the wand is expected to be hot). A boost cut
+   short, by a new target or the setting turned off, holds them just the same until the boiler is down at the target in
+   force. A boiler not back 10 minutes after the boost, such as on a stuck reading, frees them again.
 6. **Warm:** the fit says less than 0.3 % of duty (about 4 W) is still going to the group. The log says so; the drinks
    UI (#369) will show it.
 

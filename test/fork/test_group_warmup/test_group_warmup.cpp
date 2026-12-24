@@ -316,8 +316,9 @@ void test_shots_wait_until_the_boiler_is_back_at_the_target() {
     Warmup v;
     v.configure("", RATE);
     v.update(0, 22.0f, 0.0f, 0.0f, false, true);
-    uint32_t s = 1;
-    while (v.update(s * 1000, 22.0f, 1.0f, TARGET, true, true) > TARGET)
+    v.update(1000, 22.0f, 1.0f, TARGET, true, true); // the start, cold
+    uint32_t s = 2;
+    while (v.update(s * 1000, 120.0f, 1.0f, TARGET, true, true) > TARGET)
         s++;
     const uint32_t coastMs = s * 1000;
     v.update(coastMs + 1000, 120.0f, 0.0f, TARGET, true, true);
@@ -325,6 +326,26 @@ void test_shots_wait_until_the_boiler_is_back_at_the_target() {
     v.update(coastMs + MAX_COAST_HOLD_MS, 120.0f, 0.0f, TARGET, true, true);
     TEST_ASSERT_EQUAL(static_cast<int>(Phase::Coast), static_cast<int>(v.getPhase()));
     TEST_ASSERT_FALSE(v.holdsBrew(coastMs + MAX_COAST_HOLD_MS));
+
+    // A boost cut short by a new target, or by the setting turned off, still holds until the boiler is down at the
+    // target in force.
+    for (int cut = 0; cut < 2; cut++) {
+        Warmup u;
+        u.configure("", RATE);
+        u.update(0, 22.0f, 0.0f, 0.0f, false, true);
+        u.update(1000, 22.0f, 1.0f, TARGET, true, true);
+        u.update(2000, 120.0f, 1.0f, TARGET, true, true);
+        TEST_ASSERT_TRUE(u.isBoosting());
+        const float target = cut == 0 ? TARGET - 2.0f : TARGET;
+        const bool on = cut == 0; // the second time the setting is turned off instead
+        TEST_ASSERT_EQUAL_FLOAT(target, u.update(3000, 120.0f, 0.0f, target, true, on));
+        TEST_ASSERT_FALSE(u.isBoosting());
+        TEST_ASSERT_TRUE(u.holdsBrew(3000));
+        u.update(60000, target + 3.0f, 0.0f, target, true, on);
+        TEST_ASSERT_TRUE(u.holdsBrew(60000));
+        u.update(61000, target, 0.0f, target, true, on);
+        TEST_ASSERT_FALSE(u.holdsBrew(61000));
+    }
 }
 
 void test_boost_ends_after_its_time_limit() {
