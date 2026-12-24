@@ -6,6 +6,7 @@
 #include "DrinksAssets.h"
 #include "DrinksWidgets.h"
 #include <DrinksPlugin.h>
+#include <GroupView.h>
 #include <GuardView.h>
 #include <cstdint>
 #include <cstdio>
@@ -83,16 +84,19 @@ void DrinksAsk::show(Question q) {
     if (q == Question::None)
         return;
     Wording w{};
+    char groupBuf[24];
     switch (q) {
     case Question::Group:
-        w = {"The group isn't fully warm yet", "The first shot may come out cooler.", "Wait", "Brew now"};
+        // The fact and nothing about what it means (Petr, 2026-12-24): the countdown, where the warm-up has one.
+        w = {"The group isn't fully warm yet", "", "Wait", "Brew now"};
+        if (group_view::readyMinutes(group_view::groupView(_controller)) > 0)
+            w.text = group_view::statusText(group_view::groupView(_controller), groupBuf, sizeof(groupBuf));
         break;
     case Question::Warnings:
         w = {_warningsTitle.c_str(), _warnings.c_str(), _offTarget ? "Wait" : "Back", _offTarget ? "Brew now" : "Brew"};
         break;
     case Question::Cool:
-        w = {"Cool the boiler?", "Wand in a deep, empty jug, steam valve open. Steam comes out first, then hot water.", "Back",
-             "Cool"};
+        w = {"Cool the boiler?", _coolText.c_str(), "Back", "Cool"};
         break;
     default:
         w = resultWording(_result);
@@ -132,7 +136,7 @@ void DrinksAsk::wordWarnings() {
         char buf[96];
         std::snprintf(buf, sizeof(buf), "The boiler isn't at %d\xC2\xB0 yet", shot);
         title = buf;
-        std::snprintf(buf, sizeof(buf), "Boiler %d\xC2\xB0, this drink %d\xC2\xB0. The shot may taste different.", now, shot);
+        std::snprintf(buf, sizeof(buf), "Boiler %d\xC2\xB0, this drink %d\xC2\xB0.", now, shot);
         text = buf;
     }
     if (!_offTarget || _controller->getWarnings().hasError()) {
@@ -166,6 +170,15 @@ void DrinksAsk::loop() {
         wordWarnings();
     } else if (DrinksPlugin::instance().askingAboutCooling()) {
         want = Question::Cool;
+        // Short (Petr, 2026-12-24): what to do, and when it stops.
+        char buf[96];
+        std::snprintf(buf, sizeof(buf), "Open the steam wand into a jug: steam, then water. It stops at %d\xC2\xB0.",
+                      wholeDegrees(_controller->getProfileManager()->getSelectedProfile().temperature));
+        if (_coolText != buf) {
+            _coolText = buf;
+            if (_shown == want)
+                show(want);
+        }
     } else if (_result != 0 && !_resultSeen && boiler.cooling != guard_view::GuardView::Cooling::Running) {
         want = Question::Cooled;
     } else if (DrinksPlugin::instance().askingAboutGroup()) {

@@ -33,7 +33,7 @@ constexpr uint32_t kDoneShownMs = 30000;
 constexpr uint32_t kReadyShownMs = 60000; // the brew screen untouched goes back to the drinks
 constexpr uint32_t kLearnGraceMs = 500;   // five of the logic task's passes
 constexpr int kNameY = 162 - kTop;        // under a button: Start, Graph, the drink's name
-constexpr int kCaptionY = 206 - kTop;     // the profile, and the pressure while it brews
+constexpr int kCaptionY = 206 - kTop;     // the profile
 constexpr int kCaptionW = 320;            // between the drink's name and the right column
 constexpr int kNameW = 132;               // "Cappuccino" on one line
 constexpr int kHintY = 231 - kTop;
@@ -951,8 +951,7 @@ void DrinksShot::updateRunning() {
         if (subMoved)
             centreAt(_sub, kWidth / 2, kSubY - 6);
     }
-    if (_view == View::Running)
-        showPressure(_controller->getCurrentPressure());
+    // No pressure while it brews (Petr, 2026-12-24): the caption keeps the profile, for what the shot does.
     const float f = shot_trace::fill(_weight, _targetWeight, _elapsedMs / 1000.0f, _totalS);
     setFill(f, _view == View::Running);
     if (_view == View::Running)
@@ -1072,11 +1071,9 @@ void DrinksShot::loop() {
         char buf[80];
         const float ratio = shot_trace::ratio(_weight, _dose);
         if (ratio > 0.0f)
-            std::snprintf(buf, sizeof(buf), "%lu s \xC2\xB7 1:%.1f \xC2\xB7 peak %.1f bar",
-                          static_cast<unsigned long>(_elapsedMs / 1000), ratio, _trace.peakPressure());
+            std::snprintf(buf, sizeof(buf), "%lu s \xC2\xB7 1:%.1f", static_cast<unsigned long>(_elapsedMs / 1000), ratio);
         else
-            std::snprintf(buf, sizeof(buf), "%lu s \xC2\xB7 peak %.1f bar", static_cast<unsigned long>(_elapsedMs / 1000),
-                          _trace.peakPressure());
+            std::snprintf(buf, sizeof(buf), "%lu s", static_cast<unsigned long>(_elapsedMs / 1000));
         lv_obj_set_style_text_font(_sub, &drinks_font_text_24, 0); // the summary has words
         lv_label_set_text(_sub, buf);
         lv_label_set_text(_unit, "g");
@@ -1149,7 +1146,6 @@ void DrinksShot::leave() {
 void DrinksShot::setCaption(const std::string &name, const std::string &profile) {
     _drinkName = name;
     _profileName = profile;
-    _shownBar = -1;
     // Up to three lines, as on the home; a longer name ends in an ellipsis.
     lv_label_set_long_mode(_name, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(_name, kNameW);
@@ -1185,17 +1181,6 @@ void DrinksShot::setCaptionText(const char *text) {
     lv_label_set_text(_caption, text);
     lv_obj_update_layout(_caption);
     centreAt(_caption, kWidth / 2, kCaptionY);
-}
-
-void DrinksShot::showPressure(float bar) {
-    // In tenths, and only when they change: the line lies over the coffee, and each redraw costs a wave frame.
-    const int tenths = static_cast<int>(std::lround(std::max(bar, 0.0f) * 10.0f));
-    if (tenths == _shownBar)
-        return;
-    _shownBar = tenths;
-    char buf[96];
-    std::snprintf(buf, sizeof(buf), "%d.%d bar \xC2\xB7 %s", tenths / 10, tenths % 10, _profileName.c_str());
-    setCaptionText(buf);
 }
 
 bool DrinksShot::slideBuffers() {

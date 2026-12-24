@@ -39,7 +39,7 @@ class DrinksHome {
     // A saved profile can change a drink's label or icon without changing the drink; any task may call this.
     void onProfileSaved() { _profilesChanged = true; }
 
-    // A tap on the selected drink, once applied, opens its brew screen here.
+    // A tap on a drink, once applied, opens its brew screen here.
     void onOpenDrink(std::function<void(const drinks::Drink &)> open) { _openDrink = std::move(open); }
     // Called while the home idles, with the selected drink, so that its brew screen can be drawn ahead.
     // Whether another drinks screen lies over the home: the brew screen, a shot or a mode screen.

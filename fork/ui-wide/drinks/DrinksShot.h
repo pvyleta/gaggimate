@@ -86,7 +86,6 @@ class DrinksShot {
     uint32_t _slideBytes = 0;
     std::string _drinkName; // as set, for the graph's title: the label may hold it cut short
     std::string _profileName;
-    int _shownBar = -1;       // the pressure the caption shows, in tenths of a bar
     std::string _preparedKey; // what _slideSheet shows of a brew screen drawn ahead; empty: nothing
     std::function<const void *(uint32_t bytes)> _underPicture;
     std::vector<lv_color_t> _bandBuf; // the band pushRows sends
@@ -161,7 +160,6 @@ class DrinksShot {
     bool releasedOnStart() const;
     static void onTrack(lv_event_t *e);
     void start();
-    void showPressure(float bar);
     static void coffeeRow(int ly, int y, lv_color_t out[4]);
     void updateDone(uint32_t now);
     void setFill(float f, bool glide = false);

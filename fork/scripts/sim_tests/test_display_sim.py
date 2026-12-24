@@ -1170,12 +1170,11 @@ class DrinksScreenTest(SimTestCase):
 class DrinksHomeTests(DrinksScreenTest):
     """#384: the wide display's home: the big number while warming, then the drinks, the swipes and the sheet."""
 
-    def test_a_tap_selects_a_second_opens_the_brew_screen_and_start_brews(self):
+    def test_one_tap_selects_and_opens_the_brew_screen_and_start_brews(self):
         self.home([{"id": "t-a", "name": "A", "weight": 36}, {"id": "t-b", "name": "B", "weight": 110}])
         self.tap(201, 104)
         self.assertEqual(self.m.request("req:drinks:list", timeout=10)["selected"], "t-b")
-        self.tap(201, 104)
-        self.assert_stays_idle()  # the second tap opens the brew screen only
+        self.assert_stays_idle()  # the tap opens the brew screen only
         r, g, b = self.pixel(469 - 30, 104)  # the start button's cream face
         self.assertTrue(r > 200 and g > 200 and b > 180, f"no start button: {(r, g, b)}")
         self.tap(268, 60)  # elsewhere: the profile's graph, over the brew screen
@@ -1200,9 +1199,7 @@ class DrinksHomeTests(DrinksScreenTest):
 
     def test_swipes_scroll_the_drinks_and_start_nothing(self):
         self.home([{"id": f"t-{c}", "name": c.upper(), "weight": 36} for c in "abcde"])
-        self.tap(201, 104)
-        self.assertEqual(self.m.request("req:drinks:list", timeout=10)["selected"], "t-b")
-        self.tap(201, 104, 201, 230)  # a swipe down that starts on the selected drink opens the sheet only
+        self.tap(201, 104, 201, 230)  # a swipe down that starts on a drink opens the sheet only
         self.assert_stays_idle()
         self.tap(268, 220, 268, 30)  # closes the sheet
         self.tap(268, 200, 268, 30)  # up: nothing, there is no menu (#423)
@@ -1211,15 +1208,15 @@ class DrinksHomeTests(DrinksScreenTest):
         time.sleep(1)  # the snap settles
         self.tap(469, 104)
         self.assertEqual(self.m.request("req:drinks:list", timeout=10)["selected"], "t-e")
+        self.assert_stays_idle()
+        self.tap(268, 200, 268, 30)  # its brew screen: up, back to the drinks
         self.post("/sim/tap?x=60&y=104&tox=400&toy=104")  # back to the first
         time.sleep(0.5)
         self.tap(67, 104)  # at once, while the row may still settle: the drink under the finger
         self.assertEqual(self.m.request("req:drinks:list", timeout=10)["selected"], "t-a")
         self.assert_stays_idle()
-        self.tap(67 + 33, 104 + 31)  # the selected drink's play badge opens its brew screen
-        self.assert_stays_idle()
-        self.tap(469, 104)  # Start
-        self.wait(["process.active==true"], 5, "the play badge, then Start")
+        self.tap(469, 104)  # Start, on the brew screen that tap opened
+        self.wait(["process.active==true"], 5, "the tap, then Start")
 
     def test_swipe_down_opens_the_sheet(self):
         self.home([{"id": "t-a", "name": "A", "weight": 36}])
@@ -1685,8 +1682,7 @@ class DrinksGrindTests(DrinksScreenTest):
         while not self.drinks_shown():
             self.assertLess(time.monotonic(), deadline, "the swipe up did not reach the drinks")
             time.sleep(0.5)
-        self.tap(201, 104)  # selects B
-        self.tap(201, 104)  # opens its brew screen
+        self.tap(201, 104)  # selects B and opens its brew screen
         deadline = time.monotonic() + 5
         while self.drinks_shown():
             self.assertLess(time.monotonic(), deadline, "B's brew screen did not open")

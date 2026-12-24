@@ -444,10 +444,14 @@ void DrinksHome::update(uint32_t now) {
                 std::snprintf(buf, sizeof(buf), "~%u min", static_cast<unsigned>((boiler.secondsToLimit + 59) / 60));
             else
                 buf[0] = '\0';
-        } else if (_group.boosting && _group.boostSecondsLeft > 0) {
-            const uint32_t s = _group.boostSecondsLeft;
-            std::snprintf(buf, sizeof(buf), "%u:%02u", static_cast<unsigned>(s / 60), static_cast<unsigned>(s % 60));
-        } else if (!_group.held && _warm.secondsToTarget() > 0) {
+        } else if (_group.boosting || _group.held || _group.group == group_view::GroupView::Group::Warming) {
+            // The warm-up's one countdown to ready, as the status bar shows it; none during the boost itself.
+            const uint32_t m = group_view::readyMinutes(_group);
+            if (m > 0)
+                std::snprintf(buf, sizeof(buf), "~%u min", static_cast<unsigned>(m));
+            else
+                buf[0] = '\0';
+        } else if (_warm.secondsToTarget() > 0) {
             const uint32_t m = (_warm.secondsToTarget() + 59) / 60;
             std::snprintf(buf, sizeof(buf), "~%u min", static_cast<unsigned>(m));
         } else {
@@ -570,7 +574,7 @@ void DrinksHome::rebuildDrinks() {
             lv_obj_add_flag(puff, LV_OBJ_FLAG_GESTURE_BUBBLE | LV_OBJ_FLAG_EVENT_BUBBLE);
             lv_obj_center(puff);
         }
-        // On the selected drink: a second tap opens its brew screen.
+        // On the selected drink: the one the brew switch brews.
         c.play = badgeAt(32, x + 43, kDrinkY + 41);
         lv_obj_set_style_bg_color(c.play, lv_color_black(), 0);
         lv_obj_set_style_bg_opa(c.play, LV_OPA_COVER, 0);
@@ -742,9 +746,10 @@ void DrinksHome::onDrinkTapped(size_t index) {
     if (index >= _drinks.size())
         return;
     const drinks::Drink &d = _drinks[index];
-    const bool open = d.id == _selectedId; // the second tap opens its brew screen
+    // One tap selects the drink and opens its brew screen (Petr, 2026-12-24): "selected" is no step of its own.
+    const bool selected = d.id == _selectedId;
     const std::string previous = _selectedId;
-    if (!open) {
+    if (!selected) {
         // Shown before the profile is read and the choice written to flash, which takes a moment on the module.
         _selectedId = d.id;
         applySelection();
@@ -756,7 +761,7 @@ void DrinksHome::onDrinkTapped(size_t index) {
         applySelection();
         return;
     }
-    if (open && _openDrink)
+    if (_openDrink)
         _openDrink(d);
 }
 

@@ -36,6 +36,7 @@ class DrinksAsk {
     std::string _warningsTitle; // the brew confirm's wording
     std::string _warnings;
     bool _offTarget = false;
+    std::string _coolText;
     uint8_t _result = 0;      // how the cooling ended, as shown
     bool _resultSeen = false; // its OK pressed: the module keeps the result a while longer
 };

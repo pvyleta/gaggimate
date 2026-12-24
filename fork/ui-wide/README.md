@@ -63,18 +63,18 @@ LVGL's top layer. It shows when the machine idles in brew mode and hides on ever
 Coloured parts are drawn white and multiplied by one gradient layer (`LV_BLEND_MODE_MULTIPLY`). Fonts and icons are
 generated: `python fork/ui-wide/drinks/tools/gen_assets.py` writes `drinks/assets/`; never edit those by hand.
 The drinks replace the number once the boiler is at its target and no boost holds shots (`fork/display/WarmUp.h`); they
-fade in. While the group head still warms (#380, `fork/display/GroupView.h`), the status bar says Group warming (with m:ss once the warm-up estimates it), Boost
-m:ss or Cooling; Start waits during the boost, and afterwards a shot (or a drink's grind) asks first, Wait or Brew now.
+fade in. While the group head still warms (#380, `fork/display/GroupView.h`), the status bar has one countdown,
+Ready in N min, once the warm-up estimates it after the boost (Warming up before that); Start waits during the boost, and afterwards a shot (or a drink's grind) asks first, Wait or Brew now.
 
 With the module's boiler check (#470, `fork/display/GuardView.h`, needs `GM_BREW_GUARD`): a boiler above the shot's limit
 shows the number again with TOO HOT and the time to the limit, and the status bar says Too hot to brew. On the brew
-screen the boiler's temperature and the limit replace the target, and Start becomes Cool: after a question (jug under
-the wand, steam valve open) cold water runs through the boiler on the cleaning programs' screen (temperature, target, a
+screen the boiler's temperature and the limit replace the target, and Start becomes Cool: after a question (steam wand
+open into a jug; it stops at the target) cold water runs through the boiler on the cleaning programs' screen (temperature, target, a
 bar, Stop) until it reaches the target, then a note says how it ended (OK). A boiler off its target asks before the
 shot or the drink's grind, naming both temperatures, in place of the group's question. The sim's `/sim/boiler` sets the
 mock's temperature.
 
-A tap on a drink selects it; a tap on the selected drink opens its brew screen (#394): the drink, its target weight
+A tap on a drink selects it and opens its brew screen (#394; one tap since 2026-12-24, the brew switch brews the selected one, marked with a play badge): the drink, its target weight
 and temperature, and Start in the fourth column, labelled Brew or Grind by what the press will do. It slides down over the home; a swipe up (its arrow at the bottom) or a
 minute untouched goes back to the drinks; a tap shows the profile's graph (`fork/display/ProfilePlan.h`: pressure and
 flow, or the pump's power), which a tap or a swipe up closes. Start
@@ -82,7 +82,7 @@ or the brew switch brews it, and the screen carries on as the shot.
 
 The shot (`drinks/DrinksShot`, #385) covers the home and upstream's status screen while a brew runs (not a flush or
 other utility brew): the drink and its name in the first column, the weight in the centre with the time under it and
-then the pressure and profile (one font size down when the line is too long), stop in the fourth column (it stops on the press, not the release), and the coffee rising from the bottom (weight against the
+then the profile (one font size down when the line is too long; no pressure, Petr 2026-12-24), stop in the fourth column (it stops on the press, not the release), and the coffee rising from the bottom (weight against the
 target, else time against the profile). Afterwards a summary shows for 30 s,
 with a Graph button in the fourth column; leaving it goes back to the drinks, and the controller drops the shot once
 the brew has settled (4 s after its end). What the graph draws is kept by `fork/display/ShotTrace.h`.
