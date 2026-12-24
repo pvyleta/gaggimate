@@ -1307,6 +1307,11 @@ void Controller::activate(bool ignoreWarnings) {
     // Never create a process while startup is incomplete or the controller is
     // absent. The UI can be reached by tapping through the startup screen, and
     // previously its Start action ran against a half-initialized BLE session.
+#ifdef GM_DRINKS
+    // Boiler Fill's run held after a drink's steam: it goes first, and the brew follows it.
+    if (mode == MODE_BREW && loaded && comms.isConnected() && isReady() && DrinksPlugin::instance().fillBeforeBrew(isActive()))
+        return;
+#endif
     if (isActive() || !loaded || !comms.isConnected() || !isReady())
         return;
 #ifdef GM_DRINKS

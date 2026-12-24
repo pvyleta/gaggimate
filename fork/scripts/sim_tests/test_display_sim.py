@@ -1434,14 +1434,33 @@ class DrinksGrindTests(DrinksScreenTest):
 class DrinksAfterShotTests(DrinksScreenTest):
     """#386: a cappuccino steams after its shot and goes back to brew after its timeout; a drink can end in standby."""
 
-    def test_a_cappuccino_steams_then_goes_back_to_brew(self):
-        self.brew({"id": "t-c", "name": "Cappuccino", "weight": 36, "after": "steam", "steamTimeout": 1})
-        time.sleep(8)  # a shot shorter than 7.5 s starts nothing
-        self.stop()
+    def test_a_cappuccino_steams_then_goes_back_to_brew_quietly(self):
+        # Boiler Fill on: leaving steam by the drink's timeout holds its pump run until the screen is touched.
+        fill = self.get_json("/api/settings").get("boilerFillActive", False)
+        self.m.http("POST", "/api/settings", form={"boilerFillActive": "true"})
+        self.addCleanup(lambda: self.m.http("POST", "/api/settings", form={"boilerFillActive": str(fill).lower()}))
+        self.brew({"id": "t-c", "name": "Cappuccino", "weight": 10, "after": "steam", "steamTimeout": 1})
+        self.wait(["process.active==false"], 120, "the shot ends by itself")
         self.wait(["mode==steam"], 5, "steam after the cappuccino")
         time.sleep(1)  # the summary, coffee low on the left, stays on top of the steam screen
         self.assertGreater(sum(self.pixel(20, 220)), 40, "the steam screen covered the summary")
         self.wait(["mode==brew"], 75, "back to brew a minute later")
+        self.assert_stays_idle(4.0)  # no fill with nobody there
+        self.tap(268, 230)  # any touch
+        self.wait(["process.active==true"], 5, "the held boiler fill on the touch")
+        self.wait(["process.active==false"], 15, "the fill ends")
+
+    def test_a_cappuccino_stopped_by_hand_offers_steam(self):
+        self.brew({"id": "t-c", "name": "Cappuccino", "weight": 36, "after": "steam", "steamTimeout": 1})
+        time.sleep(8)  # longer than a mistaken start
+        self.stop()
+        time.sleep(2)
+        self.assertEqual(self.m.status()["mode"], "brew", "a shot stopped by hand switched to steam")
+        r, g, b = self.pixel(469, 104 - 30)  # inside the button, above the puff: filled cream, where Graph is a ring
+        self.assertTrue(r > 200 and g > 200 and b > 180, "no Steam button on the summary")
+        self.tap(469, 104)
+        self.wait(["mode==steam"], 5, "Steam on the summary")
+        gm.set_mode(self.m, "brew")
 
     def test_a_drink_can_end_in_standby(self):
         self.brew({"id": "t-s", "name": "Last one", "weight": 36, "after": "standby"})

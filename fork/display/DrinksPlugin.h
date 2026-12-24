@@ -18,6 +18,17 @@ class DrinksPlugin : public Plugin {
     // The time left before steam goes back to brew, 0 when no drink is steaming; for the screens.
     uint32_t steamLeftMs() const;
 
+    // A steam drink's shot stopped by hand offers steam instead of switching to it; steamNow() takes the offer.
+    bool steamOffered() const;
+    void steamNow();
+
+    // While the drink's steam timeout leaves steam: Boiler Fill holds its pump run until the machine is used again.
+    bool leavingSteamQuietly() const { return _leavingQuietly; }
+
+    // Controller::activate() asks before a brew: true when the held boiler fill runs first (or runs now), and the brew
+    // follows once it has run its time.
+    bool fillBeforeBrew(bool active);
+
     static DrinksPlugin &instance();
 
   private:
@@ -28,6 +39,13 @@ class DrinksPlugin : public Plugin {
     bool _steamPending = false;
     uint32_t _standbyAtMs = 0; // 0: none pending
     uint32_t _lastTickMs = 0;
+    bool _leavingQuietly = false; // only the loop task sets it, around its own setMode()
+    bool _fillHeld = false;       // Boiler Fill's run after steam waits for the next touch or brew
+    uint32_t _fillHeldAtMs = 0;
+    bool _fillRunning = false;   // that run is going
+    bool _brewAfterFill = false; // a brew asked for during it starts when it has run its time
+
+    void startHeldFill();
 
     void onBrewStart();
     void onBrewEnd();

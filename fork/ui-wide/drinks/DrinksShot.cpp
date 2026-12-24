@@ -6,6 +6,7 @@
 #include "DrinksAssets.h"
 #include "DrinksGraph.h"
 #include "DrinksWidgets.h"
+#include <DrinksPlugin.h>
 #include <ProfilePlan.h>
 
 #include <algorithm>
@@ -182,6 +183,27 @@ void DrinksShot::init() {
     lv_obj_add_event_cb(_graphLabel, onGraph, LV_EVENT_CLICKED, this);
     lv_obj_add_event_cb(_graphLabel, onGraph, LV_EVENT_PRESSED, this);
 
+    // A steam drink's shot stopped by hand does not steam by itself: Steam stands in Graph's place for one tap.
+    _steamButton = circle(_root, kButtonD, kColumnX[3], kButtonY);
+    lv_obj_set_style_bg_color(_steamButton, kCream, 0);
+    lv_obj_set_style_bg_opa(_steamButton, LV_OPA_COVER, 0);
+    lv_obj_add_flag(_steamButton, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_clear_flag(_steamButton, LV_OBJ_FLAG_EVENT_BUBBLE);
+    lv_obj_add_event_cb(_steamButton, onSteam, LV_EVENT_CLICKED, this);
+    lv_obj_add_event_cb(_steamButton, onSteam, LV_EVENT_PRESSED, this);
+    lv_obj_t *puff = lv_img_create(_steamButton);
+    lv_img_set_src(puff, &drinks_icon_puff);
+    lv_img_set_zoom(puff, 2 * LV_IMG_ZOOM_NONE); // the puff is a badge's size
+    lv_obj_set_style_img_recolor(puff, lv_color_black(), 0);
+    lv_obj_set_style_img_recolor_opa(puff, LV_OPA_COVER, 0);
+    lv_obj_center(puff);
+    _steamLabel = label(_root, &drinks_font_text_14, kCream);
+    lv_label_set_text(_steamLabel, "Steam");
+    lv_obj_update_layout(_steamLabel);
+    centreAt(_steamLabel, kColumnX[3], kNameY);
+    lv_obj_add_flag(_steamButton, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(_steamLabel, LV_OBJ_FLAG_HIDDEN);
+
     _graph = new DrinksGraph(_root, [this] {
         if (_view == View::Plan)
             show(View::Ready); // the profile's graph closes onto the brew screen
@@ -230,15 +252,12 @@ void DrinksShot::setChildren(View view) {
         lv_obj_add_flag(_stop, LV_OBJ_FLAG_HIDDEN);
         lv_timer_pause(_foamTimer);
     }
-    if (done) {
-        lv_obj_clear_flag(_graphButton, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_clear_flag(_graphLabel, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_clear_flag(_homeIn, LV_OBJ_FLAG_HIDDEN);
-    } else {
-        lv_obj_add_flag(_graphButton, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(_graphLabel, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(_homeIn, LV_OBJ_FLAG_HIDDEN);
-    }
+    _steamShown = done && DrinksPlugin::instance().steamOffered();
+    setHidden(_graphButton, !done || _steamShown);
+    setHidden(_graphLabel, !done || _steamShown);
+    setHidden(_steamButton, !_steamShown);
+    setHidden(_steamLabel, !_steamShown);
+    setHidden(_homeIn, !done);
     if (view == View::Plan) {
         // What the shot will do, as the profile picker's card shows it.
         shot_trace::Trace plan;
@@ -831,6 +850,9 @@ void DrinksShot::updateRunning() {
 }
 
 void DrinksShot::updateDone(uint32_t now) {
+    // The offer can follow the summary by a pass (the shot's end is handled on the logic task), and goes once taken.
+    if (DrinksPlugin::instance().steamOffered() != _steamShown)
+        setChildren(View::Done);
     char buf[64];
     const uint32_t shownMs = now - _doneAtMs;
     std::snprintf(buf, sizeof(buf), "Home in %lu s",
@@ -1206,6 +1228,21 @@ void DrinksShot::start() {
         return;
     }
     _controller->activate(); // the next loop() sees the brew and runs the shot from here
+}
+
+void DrinksShot::onSteam(lv_event_t *e) {
+    auto *self = static_cast<DrinksShot *>(lv_event_get_user_data(e));
+    // As Graph: the press that stopped the shot, still down where Steam now is, takes nothing.
+    if (lv_event_get_code(e) == LV_EVENT_PRESSED) {
+        self->_graphFromStop = self->_stopHeld;
+        return;
+    }
+    if (self->_graphFromStop) {
+        self->_graphFromStop = false;
+        self->_stopHeld = false;
+        return;
+    }
+    DrinksPlugin::instance().steamNow(); // the summary stays; the steam screen follows it
 }
 
 void DrinksShot::onGraph(lv_event_t *e) {

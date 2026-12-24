@@ -9,6 +9,8 @@
 #include <display/core/PluginManager.h>
 #include <display/core/constants.h>
 #include <display/core/process/BrewProcess.h>
+#include <display/core/process/PumpProcess.h>
+#include <lvgl.h>
 
 namespace {
 // Standby waits for the shot's summary on the wide display (30 s), so the result is seen first.
@@ -54,6 +56,7 @@ void DrinksPlugin::onBrewStart() {
 
 void DrinksPlugin::onBrewEnd() {
     bool utility = true;
+    bool finished = false;
     uint32_t durationMs = 0;
     {
         std::lock_guard<std::recursive_mutex> guard(_controller->getProcessLock());
@@ -61,13 +64,14 @@ void DrinksPlugin::onBrewEnd() {
         if (process != nullptr && process->getType() == MODE_BREW) {
             auto *bp = static_cast<BrewProcess *>(process);
             utility = bp->profile.utility;
+            finished = bp->processPhase == ProcessPhase::FINISHED; // a stop by hand leaves it running
             if (bp->processStarted > 0 && bp->finished >= bp->processStarted)
                 durationMs = bp->finished - bp->processStarted;
         }
     }
     std::lock_guard<std::mutex> guard(_lock);
     // Carried out in loop(): this runs inside the controller's own event dispatch.
-    switch (_planner.onShotEnd(utility, durationMs, millis())) {
+    switch (_planner.onShotEnd(utility, durationMs, millis(), finished)) {
     case after_shot::Action::Steam:
         _steamPending = true;
         break;
@@ -105,10 +109,79 @@ void DrinksPlugin::loop() {
         _controller->setMode(MODE_STEAM);
     if (standby && _controller->getMode() == MODE_BREW && !_controller->isActive())
         _controller->activateStandby();
-    if (backToBrew) { // as the brew switch leaves steam
+    if (backToBrew) {
+        // As the brew switch leaves steam, but quietly: nobody may be there, so Boiler Fill's pump run waits until the
+        // screen is touched or a brew starts.
         _controller->deactivate();
+        _leavingQuietly = true;
         _controller->setMode(MODE_BREW);
+        _leavingQuietly = false;
+        if (_controller->getSettings().isBoilerFillActive()) {
+            std::lock_guard<std::mutex> guard(_lock);
+            _fillHeld = true;
+            _fillHeldAtMs = millis();
+        }
     }
+    bool fillNow = false, brewNow = false, fillRanItsTime = false;
+    {
+        std::lock_guard<std::recursive_mutex> guard(_controller->getProcessLock());
+        Process *last = _controller->getLastProcess();
+        fillRanItsTime = last != nullptr && last->getType() == MODE_WATER && last->isComplete();
+    }
+    {
+        std::lock_guard<std::mutex> guard(_lock);
+        if (_fillHeld && _controller->getMode() != MODE_BREW)
+            _fillHeld = false; // steam again or standby: the next way out of steam fills as usual
+        // A touch since the fill was held; LVGL counts the time since the last one.
+        if (_fillHeld && !_controller->isActive() && lv_disp_get_inactive_time(nullptr) < now - _fillHeldAtMs) {
+            _fillHeld = false;
+            _fillRunning = true;
+            fillNow = true;
+        }
+        if (_fillRunning && !fillNow && !_controller->isActive()) {
+            _fillRunning = false;
+            // Only after a full run: a fill stopped by hand (the brew switch off) brews nothing.
+            brewNow = _brewAfterFill && fillRanItsTime;
+            _brewAfterFill = false;
+        }
+    }
+    if (fillNow)
+        startHeldFill();
+    if (brewNow && _controller->getMode() == MODE_BREW)
+        _controller->activate();
+}
+
+void DrinksPlugin::startHeldFill() { _controller->startProcess(new PumpProcess(_controller->getSettings().getSteamFillTime())); }
+
+bool DrinksPlugin::fillBeforeBrew(bool active) {
+    bool start = false;
+    {
+        std::lock_guard<std::mutex> guard(_lock);
+        if (_fillRunning && active) {
+            _brewAfterFill = true;
+            return true;
+        }
+        if (active || !_fillHeld)
+            return false;
+        _fillHeld = false;
+        _fillRunning = true;
+        _brewAfterFill = true;
+        start = true;
+    }
+    if (start)
+        startHeldFill();
+    return true;
+}
+
+bool DrinksPlugin::steamOffered() const {
+    std::lock_guard<std::mutex> guard(_lock);
+    return _planner.steamOffered();
+}
+
+void DrinksPlugin::steamNow() {
+    std::lock_guard<std::mutex> guard(_lock);
+    if (_planner.takeOfferedSteam(millis()))
+        _steamPending = true; // loop() switches, as after a finished shot
 }
 
 uint32_t DrinksPlugin::steamLeftMs() const {

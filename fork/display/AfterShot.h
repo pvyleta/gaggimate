@@ -12,7 +12,7 @@ namespace after_shot {
 // Shots up to this long were stopped by mistake or failed; the shot history drops them too, so they start nothing.
 constexpr uint32_t kMinShotMs = 7500;
 
-enum class Action : uint8_t { None, Steam, Standby, BackToBrew };
+enum class Action : uint8_t { None, Steam, OfferSteam, Standby, BackToBrew };
 
 class Planner {
   public:
@@ -22,16 +22,22 @@ class Planner {
         _steamTimeoutMs = drink != nullptr ? drink->steamTimeoutMin * 60000u : 0;
         _steamSince = 0;
         _steaming = false;
+        _offerTimeoutMs = 0;
     }
 
-    // The brew ended. What to do now.
-    Action onShotEnd(bool utility, uint32_t durationMs, uint32_t now) {
+    // The brew ended; finished: it reached its end by itself, not stopped by hand. What to do now. A steam drink's shot
+    // stopped by hand only offers steam: a stop often means the shot went wrong, and steam would heat for nothing.
+    Action onShotEnd(bool utility, uint32_t durationMs, uint32_t now, bool finished) {
         const drinks::AfterShot after = _after;
         _after = drinks::AfterShot::None;
         if (utility || durationMs <= kMinShotMs)
             return Action::None;
         switch (after) {
         case drinks::AfterShot::Steam:
+            if (!finished) {
+                _offerTimeoutMs = _steamTimeoutMs;
+                return Action::OfferSteam;
+            }
             _steaming = true;
             _steamSince = now;
             return Action::Steam;
@@ -41,6 +47,18 @@ class Planner {
             return Action::None;
         }
     }
+
+    // The offered steam taken: it runs as if the shot had finished, timeout included. False when none was offered.
+    bool takeOfferedSteam(uint32_t now) {
+        if (_offerTimeoutMs == 0)
+            return false;
+        _steamTimeoutMs = _offerTimeoutMs;
+        _offerTimeoutMs = 0;
+        _steaming = true;
+        _steamSince = now;
+        return true;
+    }
+    bool steamOffered() const { return _offerTimeoutMs != 0; }
 
     // Now and then. Back to brew once the steam has had its time; a hand that leaves steam mode first cancels it.
     // Steam mode runs its own process all along, so that one does not hold the return back.
@@ -68,6 +86,7 @@ class Planner {
   private:
     drinks::AfterShot _after = drinks::AfterShot::None;
     uint32_t _steamTimeoutMs = 0;
+    uint32_t _offerTimeoutMs = 0; // the offered steam's timeout; 0: none offered
     uint32_t _steamSince = 0;
     bool _steaming = false;
 };

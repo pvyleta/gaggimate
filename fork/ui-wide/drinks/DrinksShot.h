@@ -121,6 +121,9 @@ class DrinksShot {
     std::string _drinkId; // the drink the brew screen shows
     lv_obj_t *_graphButton = nullptr;
     lv_obj_t *_graphLabel = nullptr;
+    lv_obj_t *_steamButton = nullptr;
+    lv_obj_t *_steamLabel = nullptr;
+    bool _steamShown = false; // Steam stands in Graph's place
     lv_obj_t *_homeIn = nullptr;
     DrinksGraph *_graph = nullptr;
 
@@ -160,6 +163,7 @@ class DrinksShot {
     static void onStop(lv_event_t *e);
     static void onStart(lv_event_t *e);
     static void onGraph(lv_event_t *e);
+    static void onSteam(lv_event_t *e);
     static void onFoamTimer(lv_timer_t *t);
 };
 
