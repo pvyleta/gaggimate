@@ -205,7 +205,7 @@ void DrinksShot::init() {
     lv_obj_add_flag(_steamButton, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(_steamLabel, LV_OBJ_FLAG_HIDDEN);
 
-    _groupHint = groupHint(_root, &drinks_font_text_16, 212 - kTop);
+    _groupHint = groupHint(_root, &drinks_font_text_16, 56 - kTop); // above the middle column, free before a shot
     _badge.build(_root, kButtonD, kColumnX[3], kButtonY, kPillY, &drinks_font_text_16);
 
     _graph = new DrinksGraph(_root, [this] {
@@ -252,8 +252,9 @@ void DrinksShot::tintStatusBar() {
 }
 
 void DrinksShot::updateGroupHint(View view) {
-    const bool show = (view == View::Ready || view == View::Plan) &&
-                      group_view::groupView(_controller).group == group_view::GroupView::Group::Warming;
+    const group_view::GroupView group = group_view::groupView(_controller);
+    const bool show =
+        (view == View::Ready || view == View::Plan) && !group.held && group.group == group_view::GroupView::Group::Warming;
     if (show == !lv_obj_has_flag(_groupHint, LV_OBJ_FLAG_HIDDEN))
         return;
     setHidden(_groupHint, !show);

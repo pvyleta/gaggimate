@@ -1104,6 +1104,17 @@ class DrinksScreenTest(SimTestCase):
                 dark += max(bmp[i], bmp[i + 1], bmp[i + 2]) < 60
         return dark
 
+    def colour_near(self, rgb, x0, y0, x1, y1, slack=24):
+        bmp = self.post("/sim/screenshot")
+        offset, width, height, bpp = struct.unpack("<I", bmp[10:14])[0], *struct.unpack("<ii", bmp[18:26]), bmp[28]
+        row = (bpp // 8 * width + 3) & ~3
+        for y in range(y0, y1):
+            for x in range(x0, x1):
+                i = offset + (height - 1 - y if height > 0 else y) * row + x * (bpp // 8)
+                if all(abs(c - w) <= slack for c, w in zip((bmp[i + 2], bmp[i + 1], bmp[i]), rgb)):
+                    return True
+        return False
+
     def assert_stays_idle(self, seconds=2.0):
         # The status is cached between messages: read what arrives, so that a process the swipe started shows.
         deadline = time.monotonic() + seconds
@@ -1333,6 +1344,10 @@ class DrinksHomeTests(DrinksScreenTest):
         self.wait(["mode==steam"], 5, "steam from the sheet")
         r, g, b = self.pixel(469 - 41, 104)
         self.assertTrue(r > 200 and g > 200 and b > 180, "no ready circle on the steam screen")
+        # Its temperature is set once, on the web: no minus beside the target. What runs shows in a pill under it.
+        r, g, b = self.pixel(268 - 128, 182)
+        self.assertTrue(max(r, g, b) < 60, f"a minus on the steam screen: {(r, g, b)}")
+        self.assertTrue(self.colour_near((0x60, 0x80, 0xAA), 430, 168, 508, 180), "no steam pill under the button")
         self.tap(268, 200, 268, 30)
         self.wait(["mode==brew"], 5, "the swipe up back to brew")
         self.assertTrue(self.drinks_shown(), "steam did not lead back to the drinks")
@@ -1350,6 +1365,7 @@ class DrinksShotTests(DrinksScreenTest):
         self.brew()
         r, g, b = self.pixel(*self.STOP)
         self.assertTrue(r > 150 and g < 90 and b < 90, f"no red stop square: {(r, g, b)}")
+        self.assertTrue(self.colour_near((0x96, 0x5C, 0x30), 430, 168, 508, 180, 30), "no Brewing pill under Stop")
         self.stop()
         r, g, b = self.pixel(*self.GRAPH_RING)
         self.assertTrue(r > 200 and g > 200 and b > 180, f"no graph button: {(r, g, b)}")

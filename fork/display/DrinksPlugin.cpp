@@ -190,9 +190,11 @@ bool DrinksPlugin::askBeforeBrew() {
         return false;
     if (_askingAboutGroup.exchange(false))
         return false; // asked already: the second press is the answer
-    if (_controller->getMode() != MODE_BREW || _controller->isActive() || _controller->drinkGrindsNow() ||
-        group_view::groupView(_controller).group != group_view::GroupView::Group::Warming)
-        return false; // a grind first is not a shot
+    const group_view::GroupView group = group_view::groupView(_controller);
+    // A grind first is not a shot; during the boost and its coast the warm-up holds shots itself.
+    if (_controller->getMode() != MODE_BREW || _controller->isActive() || _controller->drinkGrindsNow() || group.held ||
+        group.group != group_view::GroupView::Group::Warming)
+        return false;
     _askedAtMs = millis();
     _askingAboutGroup = true;
     return true;
