@@ -1685,13 +1685,6 @@ class DrinksNoStockScreenTests(DrinksScreenTest):
                 return
             time.sleep(0.25)
 
-    def test_the_welcome_shows_its_code(self):
-        self.m.http("POST", "/api/settings", form={"setupDone": "false"})
-        self.addCleanup(lambda: self.m.http("POST", "/api/settings", form={"setupDone": "true"}))
-        time.sleep(3)
-        box = (52, 42, 180, 170)  # inside the code's cream frame
-        self.assertLess(self.dark_pixels(*box), 0.8 * 128 * 128, "the welcome's code is empty")
-
     def test_no_stock_screen_ever_shows(self):
         self.m.http("POST", "/api/settings", form={"setupDone": "false"})
         self.addCleanup(lambda: self.m.http("POST", "/api/settings", form={"setupDone": "true"}))

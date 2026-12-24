@@ -29,9 +29,9 @@ constexpr int kTextW = kWidth - kTextX - 24;
 constexpr int kNameY = 162 - kTop;
 constexpr int kStepY = 92 - kTop;
 constexpr int kTimeY = 138 - kTop;
-constexpr int kTotalY = 182 - kTop;
-constexpr int kBarX = 150; // the time's bar, between the name's column and Stop's
-constexpr int kBarW = 190;
+constexpr int kTotalY = 174 - kTop; // the bar's middle; the total sits under its right end
+constexpr int kBarX = 140;          // the time's bar, between the name's column and Stop's
+constexpr int kBarW = 260;
 constexpr int kPillY = 174 - kTop;
 constexpr int kHintY = 231;
 const lv_color_t kCream = cream();
@@ -317,7 +317,7 @@ void DrinksSystem::updateProgram() {
                        kNameY - lv_font_get_line_height(&drinks_font_text_21) / 2);
         centreAt(_programStep, kBarX + kBarW / 2, kStepY);
         centreAt(_programTime, kBarX + kBarW / 2, kTimeY);
-        lv_obj_set_pos(_programTotal, kBarX + kBarW + 10, kTotalY - lv_obj_get_height(_programTotal) / 2);
+        lv_obj_set_pos(_programTotal, kBarX + kBarW - lv_obj_get_width(_programTotal), kTotalY + 8);
     }
     const lv_coord_t barW = total > 0.0f ? static_cast<lv_coord_t>(kBarW * std::min(elapsed / total, 1.0f)) : 0;
     if (lv_obj_get_width(_programBar) != barW)

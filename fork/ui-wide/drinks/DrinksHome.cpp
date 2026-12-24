@@ -43,8 +43,8 @@ constexpr int kInfoHitW = 130;
 constexpr int kInfoSlopPx = 12; // a touch that moves more is a swipe, not a tap on the icon
 constexpr int kBarX = 118;
 constexpr int kBarW = 300;
-constexpr int kBarY = 208 - kTop;
-constexpr int kPillY = 186 - kTop; // BOOST or COOLING, between the number and the bar
+constexpr int kBarY = 222 - kTop;
+constexpr int kPillY = 192 - kTop; // BOOST or COOLING, clear of the number above and the bar below
 constexpr uint32_t kFadeMs = 600;
 constexpr uint32_t kUpdateMs = 250;
 constexpr int kInkSteps = 16;
@@ -139,7 +139,7 @@ void DrinksHome::buildNumberView() {
     lv_obj_set_size(_numberView, kWidth, kHeight);
     _number = label(_numberView, &drinks_font_number_190, lv_color_white());
     lv_obj_set_style_text_letter_space(_number, -8, 0);
-    lv_obj_align(_number, LV_ALIGN_TOP_MID, 0, 10);
+    lv_obj_align(_number, LV_ALIGN_TOP_MID, 0, 4); // high enough to leave the pill a gap under it
 
     _barTrack = plain(_numberView);
     lv_obj_set_size(_barTrack, kBarW, 6);
@@ -260,15 +260,15 @@ void DrinksHome::buildDescale() {
     lv_obj_t *title = label(_descale, &drinks_font_text_24, kCream);
     lv_label_set_text(title, "Descale?");
     lv_obj_update_layout(title);
-    centreAt(title, kWidth / 2, 62 - kTop);
-    lv_obj_t *text = label(_descale, &drinks_font_text_16, lv_color_hex(0xB8BCC4));
-    lv_obj_set_width(text, 420);
+    centreAt(title, kWidth / 2, 54 - kTop);
+    lv_obj_t *text = label(_descale, &drinks_font_text_20, lv_color_hex(0xB8BCC4));
+    lv_obj_set_width(text, 500);
     lv_obj_set_style_text_align(text, LV_TEXT_ALIGN_CENTER, 0);
     lv_label_set_long_mode(text, LV_LABEL_LONG_WRAP);
-    lv_label_set_text(text, "Descaler in the tank, a jug under the steam wand. Open the steam valve for each "
-                            "flush, and rinse and refill the tank when asked. About 16 minutes.");
+    lv_label_set_text(text, "Descaler in the tank, a jug under the wand. Open the steam valve for each flush; "
+                            "rinse and refill the tank when asked. 16 min.");
     lv_obj_update_layout(text);
-    centreAt(text, kWidth / 2, 112 - kTop);
+    centreAt(text, kWidth / 2, 106 - kTop);
     auto button = [&](const char *name, int x, bool filled) {
         lv_obj_t *b = plain(_descale);
         lv_obj_set_size(b, 150, 48);

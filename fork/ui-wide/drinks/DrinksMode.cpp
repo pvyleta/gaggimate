@@ -1,6 +1,8 @@
 // Built only with the drinks UI: the wide envs without it compile this folder too.
 #if defined(GM_DRINKS)
 
+#include <WideUiFirst.h> // the wide layout's screens and objects, ahead of upstream's same-guarded headers
+
 #include "DrinksMode.h"
 
 #include "DrinksAssets.h"
@@ -164,6 +166,10 @@ void DrinksMode::show(int mode) {
     setHidden(_plus, true);
     _badge.hide();
     setHidden(_actionLabel, false);
+    // The grind screen's mode switch reaches 2 px above the status bar's bottom edge, out from under this cover. Its
+    // hidden flag belongs to the EEZ flow, so it is made see-through instead; the drinks UI never shows that screen.
+    if (objects.mode_switch1 != nullptr)
+        lv_obj_set_style_opa(objects.mode_switch1, LV_OPA_TRANSP, 0);
     lv_obj_clear_flag(_root, LV_OBJ_FLAG_HIDDEN);
     lv_obj_move_foreground(_root);
     _lastUpdateMs = lv_tick_get() - kUpdateMs;

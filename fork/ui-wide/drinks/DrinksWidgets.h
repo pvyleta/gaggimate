@@ -25,7 +25,8 @@ inline lv_color_t cream() { return lv_color_hex(0xFFF4E6); }
 // Text too long for its place rolls through it, slowly enough to read. LVGL's own roll redraws its label on every
 // frame, each label at its own moment; here one timer moves them all together, ten times a second.
 namespace rolling_detail {
-constexpr uint32_t kStepMs = 100; // two pixels a step: 20 px a second, at half the redraws
+constexpr uint32_t kStepMs = 100;  // two pixels a step: 20 px a second, at half the redraws
+constexpr uint32_t kHoldMs = 2000; // the text's beginning stays still this long at the start of each pass
 
 struct Rolling {
     lv_obj_t *label;
@@ -50,9 +51,11 @@ inline void step(lv_timer_t *) {
             lv_txt_get_size(&size, lv_label_get_text(l), font, lv_obj_get_style_text_letter_space(l, LV_PART_MAIN), 0,
                             LV_COORD_MAX, LV_TEXT_FLAG_NONE);
             if (size.x > lv_obj_get_content_width(l)) {
-                const uint32_t px = (now - r.startMs) / kStepMs * 2;
                 const uint32_t period = size.x + lv_font_get_glyph_width(font, ' ', ' ') * LV_LABEL_WAIT_CHAR_COUNT;
-                offset = -static_cast<lv_coord_t>(px % period);
+                const uint32_t passMs = kHoldMs + (period + 1) / 2 * kStepMs;
+                const uint32_t t = (now - r.startMs) % passMs;
+                if (t >= kHoldMs)
+                    offset = -static_cast<lv_coord_t>(std::min<uint32_t>((t - kHoldMs) / kStepMs * 2, period));
             }
         }
         if (label->offset.x != offset) {

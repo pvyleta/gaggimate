@@ -139,7 +139,7 @@ int main(int argc, char **argv) {
     gm_web_sim_route("/sim/group", [](AsyncWebServerRequest *req) {
         const String state = req->arg("state");
         if (req->method() != HTTP_POST || state.isEmpty()) {
-            req->send(400, "text/plain", "POST /sim/group?state=off|unknown|warming|warm[&held=0|1][&boost=s]\n");
+            req->send(400, "text/plain", "POST /sim/group?state=off|unknown|warming|warm[&held=0|1][&boost=s][&warm=s]\n");
             return;
         }
         group_view::SimOverride &o = group_view::simOverride();
@@ -150,6 +150,7 @@ int main(int argc, char **argv) {
         o.view.held = req->arg("held").toInt() != 0;
         o.view.boostSecondsLeft = static_cast<uint32_t>(req->arg("boost").toInt());
         o.view.boosting = o.view.boostSecondsLeft > 0;
+        o.view.warmSecondsLeft = static_cast<uint32_t>(req->arg("warm").toInt());
         req->send(200, "text/plain", "ok\n");
     });
 #endif

@@ -63,7 +63,7 @@ LVGL's top layer. It shows when the machine idles in brew mode and hides on ever
 Coloured parts are drawn white and multiplied by one gradient layer (`LV_BLEND_MODE_MULTIPLY`). Fonts and icons are
 generated: `python fork/ui-wide/drinks/tools/gen_assets.py` writes `drinks/assets/`; never edit those by hand.
 The drinks replace the number once the boiler is at its target and no boost holds shots (`fork/display/WarmUp.h`); they
-fade in. While the group head still warms (#380, `fork/display/GroupView.h`), the status bar says Group warming, Boost
+fade in. While the group head still warms (#380, `fork/display/GroupView.h`), the status bar says Group warming (with m:ss once the warm-up estimates it), Boost
 m:ss or Cooling; Start waits during the boost, and afterwards a shot (or a drink's grind) asks first, Wait or Brew now.
 
 A tap on a drink selects it; a tap on the selected drink opens its brew screen (#394): the drink, its target weight
