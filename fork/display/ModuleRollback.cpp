@@ -185,7 +185,7 @@ void ModuleRollback::reportOtherSlot() {
     const esp_partition_t *other = esp_ota_get_next_update_partition(nullptr);
     if (other == nullptr)
         return;
-    strncpy(_slot, other->label, sizeof(_slot) - 1);
+    snprintf(_slot, sizeof(_slot), "%s", other->label);
     esp_ota_img_states_t state;
     if (esp_ota_get_state_partition(other, &state) != ESP_OK || !rolledBack(static_cast<uint32_t>(state)))
         return;
