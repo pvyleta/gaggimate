@@ -674,10 +674,23 @@ the selected machine profile's step response, which gives 35 s for the small, fa
 ([ADR 43](../adr/0043-the-heater-rise-check-is-on.md)); the numbers below come from this machine's boiler (L-167) and a
 model of it in the host test.
 
+While the heater autotunes, the window is 45 s whatever is stored (`windowInForceMs()`). A stored window that is too short
+for the boiler trips every cold heat-up, and only a new autotune replaces it; under that window the new one would trip in
+its own power step. The check itself keeps running, and the autotune keeps its own stop above 125 C and its timeout.
+
+A window that short comes from an autotune on a boiler that is not at rest (#429). Heat from the 2 to 15 s before it, or
+cold water from a flush, reaches the sensor during the power step and reads as the reaction: in the model of this boiler the
+dead time then comes out at 1 to 6 s and the window near 10 s. So the module (`GM_AUTOTUNE_REST`,
+`fork/display/AutotuneRest.h`) sends the autotune only once heater and pump have read 0 for 60 s, the dead time plus five
+lags of the slowest boiler known here (14 s and 8.5 s, ADR 44). Until then it is in Standby and shows as autotuning. A mode
+change, a controller error or a link loss drops a waiting autotune, and it gives up after 2 minutes; the web UI then
+shows "Autotune Failed". In the models (`test_autotune_rest`) the dead time after the wait is within 2 s of the one from
+rest. Host-tested, not run on the machine.
+
 | Number | Why |
 |---|---|
 | 80 % | A sensor off the boiler reads tens of degrees below the setpoint, so the PID saturates (with Kp 30 per C, 100 % at 33 C below). Holding brew temperature takes about 7 %. A lower threshold catches no more faults, since the fault always drives the output to 100 %; at 80 % the boiler still warms at four fifths of its full rate, which the window's margin covers. |
-| The window | The rise term gives the boiler three times the time 3 C takes at its full-power rate after its dead time; the floor covers the time the reading needs to follow the boiler at all, with 30 % on the dead time. 10 s covers the 0.25 C steps, the filter and the 250 ms between samples, which cost the same on any machine. On this machine the autotune measured 9 s, 4.6 s and 1.48 C/s (T-27), which gives 20.9 s (the floor). In the host test's model of this boiler normal use opens no window longer than 16 s; in its slow version (0.8 C/s, 12 s of dead time, the PID heat-up of L-167) no window runs past 20.5 s, so this machine's window is tight there. The autotune's identification errs long on the dead time and low on the rate (`test_heater_autotune`), both towards a longer window. |
+| The window | The rise term gives the boiler three times the time 3 C takes at its full-power rate after its dead time; the floor covers the time the reading needs to follow the boiler at all, with 30 % on the dead time. 10 s covers the 0.25 C steps, the filter and the 250 ms between samples, which cost the same on any machine. On this machine the autotune measured 9 s, 4.6 s and 1.48 C/s (T-27), which gives 20.9 s (the floor). In the host test's model of this boiler normal use opens no window longer than 16 s; in its slow version (0.8 C/s, 12 s of dead time, the PID heat-up of L-167) no window runs past 20.5 s, so this machine's window is tight there. From rest, the autotune's identification errs long on the dead time and low on the rate (`test_heater_autotune`), both towards a longer window. On a boiler that was just heated or drew cold water it errs short on the dead time, so the module waits first (below). |
 | 45 s at most | A longer window lets a boiler that the sensor cannot see heat for longer. In the measured model a sensor that comes off at brew temperature trips with the boiler near 132 C with this machine's 20.9 s window and near 164 C with 45 s, about 15 C below this machine's fuse (180 C, Q-16); 60 s would give about 185 C. |
 | 3 C | Rather than 2 C, so that the 0.25 C steps and noise cannot fake a rise, and a sensor hanging in the warm air next to the boiler has to keep climbing to hold the heater on. |
 | Pump off | A flush at about 6 ml/s takes more heat than the 1,360 W heater gives, so the reading falls at full output for as long as it runs; shots and hot water (Water mode runs the pump) are the same. Without the pump no water flows, whatever the brew valve does. |

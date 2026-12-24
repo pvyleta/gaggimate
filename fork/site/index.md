@@ -121,7 +121,7 @@ If it cannot connect, hold **BOOT**, tap **RST**, release BOOT and try again. Wi
    **http://gaggimate.local/**.
 4. In the settings, set **Pressure Sensor Rating** to your transducer (Gaggiuino kits: **12 bar**) and **Alt Relay / SSR2
    Function** to *None*.
-5. Run **PID Autotune** once, with water in the tank.
+5. Switch to Standby, wait a minute, then run **PID Autotune** once, with water in the tank.
 
 ## Updates
 

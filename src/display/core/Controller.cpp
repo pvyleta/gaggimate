@@ -320,6 +320,12 @@ void Controller::setupBluetooth() {
     comms.onConnectionChanged([this](bool connected) {
         if (!connected)
             hardwareSessionReady = false;
+#ifdef GM_AUTOTUNE_REST
+        if (!connected) {
+            std::lock_guard<std::mutex> lock(autotuneRestMutex);
+            autotuneRest.linkLost();
+        }
+#endif
         tankLevelKnown = false;
         tofLevelKnown = false;
         steamLevelKnown = false;
@@ -368,6 +374,12 @@ void Controller::setupBluetooth() {
         this->currentHeaterPower = heaterPower;
         this->currentPuckResistance = puckResistance;
         this->currentWaterPumped = waterPumped;
+#ifdef GM_AUTOTUNE_REST
+        {
+            std::lock_guard<std::mutex> lock(autotuneRestMutex);
+            autotuneRest.report(heaterPower, pumpPower, millis());
+        }
+#endif
         pluginManager->trigger("pump:puck-flow:change", "value", puckFlow);
         pluginManager->trigger("pump:flow:change", "value", pumpFlow);
         pluginManager->trigger("pump:puck-resistance:change", "value", puckResistance);
@@ -787,6 +799,9 @@ void Controller::loopLogic() {
         deactivateGrind();
     if (mode != MODE_STANDBY && settings.getStandbyTimeout() > 0 && now > lastAction + settings.getStandbyTimeout())
         activateStandby();
+#ifdef GM_AUTOTUNE_REST
+    pollWaitingAutotune();
+#endif
 
     loopControl();
 }
@@ -881,9 +896,51 @@ void Controller::autotune(int testTime, int samples, int heaterWattage) {
         activateStandby();
     }
     autotuning = true;
+#ifdef GM_AUTOTUNE_REST
+    // The module counts as autotuning from here on; pollWaitingAutotune() sends the request once the boiler is at rest.
+    {
+        std::lock_guard<std::mutex> lock(autotuneRestMutex);
+        autotuneRest.request({testTime, samples, heaterWattage}, millis());
+    }
+#else
     comms.sendAutotune(testTime, samples, heaterWattage);
+#endif
     pluginManager->trigger("controller:autotune:start");
 }
+
+#ifdef GM_AUTOTUNE_REST
+// The events go out without the lock: their handlers may call back into the controller.
+void Controller::pollWaitingAutotune() {
+    AutotuneRest::Request request{};
+    AutotuneRest::Step step;
+    {
+        std::lock_guard<std::mutex> lock(autotuneRestMutex);
+        if (!autotuning)
+            autotuneRest.drop(); // the result or the timeout of an earlier autotune came in and ended the state
+        step = autotuneRest.poll(millis(), request);
+    }
+    if (step == AutotuneRest::Step::Start) {
+        ESP_LOGI(LOG_TAG, "Boiler at rest: starting the autotune");
+        comms.sendAutotune(request.testTime, request.samples, request.heaterWattage);
+    } else if (step == AutotuneRest::Step::GiveUp) {
+        ESP_LOGW(LOG_TAG, "Autotune not started: heater and pump did not stay off for %lu s",
+                 static_cast<unsigned long>(AutotuneRest::REST_MS / 1000));
+        autotuning = false;
+        pluginManager->trigger("controller:autotune:failed");
+    }
+}
+
+void Controller::dropWaitingAutotune() {
+    {
+        std::lock_guard<std::mutex> lock(autotuneRestMutex);
+        if (!autotuneRest.drop())
+            return;
+    }
+    ESP_LOGI(LOG_TAG, "Autotune dropped before it started: the mode changed");
+    autotuning = false;
+    pluginManager->trigger("controller:autotune:failed");
+}
+#endif
 
 void Controller::startProcess(Process *process) {
     std::unique_ptr<Process> owned(process);
@@ -1494,6 +1551,9 @@ void Controller::setAutomaticMode(int newMode) {
 void Controller::setMode(int newMode) {
     if (systemInfo.capabilities.dualBoiler && (newMode == MODE_STEAM || newMode == MODE_WATER))
         newMode = MODE_BREW;
+#ifdef GM_AUTOTUNE_REST
+    dropWaitingAutotune(); // a controller error and a link loss come through here too, on their way to Standby
+#endif
     if (newMode == MODE_STANDBY) {
         waterValveActive = false;
         waterButtonPressed = false;

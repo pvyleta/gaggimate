@@ -46,3 +46,15 @@ response, and an older module sends none, which leaves the 45 s default.
   machine.
 - The owner has to run the autotune once after installing it, or the 45 s default applies.
 - Installing a build with this change needs the owner's yes and the set-up of the mains rules (AGENTS.md hard rule 5).
+
+## Amendment, 2026-12-24: 45 s during an autotune
+
+- **Status:** Proposed, awaits the owner ([#429](https://github.com/pvyleta/gaggimate/issues/429))
+
+While the heater autotunes, the check uses the 45 s window in place of the stored one. An autotune on a boiler that is
+still heating stores a window of about 10 s. Every cold heat-up then trips error 65, and so would the power step of the
+autotune that could replace it. The check can trip later than before only during an autotune, and never later than without a
+step response. The window's formula and limits, the 80 % and the 95 C stay.
+
+So that such a window is not stored in the first place, the module sends an autotune only once heater and pump have been
+off for 60 s ([faults-and-watchdog.md](../architecture/faults-and-watchdog.md#75-the-rule-and-its-numbers) section 7.5).
