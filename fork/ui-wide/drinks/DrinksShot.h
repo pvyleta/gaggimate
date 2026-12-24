@@ -113,6 +113,7 @@ class DrinksShot {
     lv_point_t _touchOrigin{0, 0}; // its first point that differs from that
     bool _touchOriginSet = false;
     bool _touchMoved = false;
+    int _touchReads = 0;           // reads of the touch while pressed, the first one included
     bool _stopHeld = false;        // the press that stopped the shot is still down
     bool _graphFromStop = false;   // Graph's press is that same press
     lv_obj_t *_backHint = nullptr; // the arrow for the swipe back to the drinks

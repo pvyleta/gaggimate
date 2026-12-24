@@ -23,6 +23,8 @@ namespace {
 
 using namespace drinks_ui;
 
+constexpr uint32_t kFlushHoldMs = 150; // a held flush starts once the press has stayed this long without moving
+constexpr int kFlushSlopPx = 12;
 constexpr int kSwipeMinPx = 30; // further than this between press and release, a touch on a drink is a swipe
 constexpr int kColumnW = kWidth / 4;
 // Centre lines, in the home's own coordinates (the screen's minus kTop).
@@ -164,6 +166,7 @@ void DrinksHome::buildSheet() {
         // Flush takes both: a hold-to-flush starts on press, a timed one on the click (onSheetButton picks).
         lv_obj_add_event_cb(b, onSheetButton, LV_EVENT_CLICKED, this);
         lv_obj_add_event_cb(b, onSheetButton, LV_EVENT_PRESSED, this);
+        lv_obj_add_event_cb(b, onSheetButton, LV_EVENT_PRESSING, this);
         lv_obj_t *s = label(b, &lv_font_montserrat_24, kCream);
         lv_label_set_text(s, actions[i].symbol);
         lv_obj_center(s);
@@ -880,16 +883,25 @@ void DrinksHome::onSheetButton(lv_event_t *e) {
             lv_indev_get_point(lv_indev_get_act(), &self->_pressPoint);
         // Read once per touch: a save from the web between press and click must not move the flush to the other.
         self->_flushHeld = self->_controller->getSettings().getFlushDuration() == 0;
+        self->_flushPressMs = lv_tick_get();
+        self->_flushOriginSet = false;
+        self->_flushMoved = false;
+        return;
+    }
+    if (code == LV_EVENT_PRESSING) {
+        if (action != 1 || !self->_flushHeld || self->_flushMoved || !self->stillHeld())
+            return;
     }
     if (code == LV_EVENT_CLICKED && self->takeSwipe())
         return;
     if (action != 1 && code != LV_EVENT_CLICKED)
         return;
     if (action == 1) {
-        // Held: the pump runs while the finger is down, so it starts on press. Timed: on the click, so that a swipe
-        // that starts on Flush (to close the sheet) starts nothing.
-        if (code != (self->_flushHeld ? LV_EVENT_PRESSED : LV_EVENT_CLICKED))
+        // Held: the pump runs while the finger is down, so it starts once the press has stayed put a moment. Timed: on
+        // the click. Either way a swipe that starts on Flush (to close the sheet) starts nothing.
+        if (code != (self->_flushHeld ? LV_EVENT_PRESSING : LV_EVENT_CLICKED))
             return;
+        self->_flushMoved = true; // started: once per touch
     }
     if (action == kActionDescale) {
         self->showSheet(Sheet::Descale);
@@ -917,6 +929,25 @@ void DrinksHome::onSheetButton(lv_event_t *e) {
     default:
         break;
     }
+}
+
+bool DrinksHome::stillHeld() {
+    // The first point may be the last touch's: the movement counts from the first point that differs from it.
+    lv_indev_t *indev = lv_indev_get_act();
+    if (indev == nullptr)
+        return false;
+    lv_point_t at;
+    lv_indev_get_point(indev, &at);
+    if (!_flushOriginSet) {
+        if (at.x != _pressPoint.x || at.y != _pressPoint.y) {
+            _flushOrigin = at;
+            _flushOriginSet = true;
+        }
+    } else if (std::abs(at.x - _flushOrigin.x) > kFlushSlopPx || std::abs(at.y - _flushOrigin.y) > kFlushSlopPx) {
+        _flushMoved = true;
+        return false;
+    }
+    return lv_tick_elaps(_flushPressMs) >= kFlushHoldMs;
 }
 
 void DrinksHome::onInfo(lv_event_t *e) {

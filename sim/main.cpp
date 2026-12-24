@@ -89,6 +89,7 @@ int main(int argc, char **argv) {
     // Fork: drive the screen without a window, to try a layout and take pictures of it (the wide display, #372).
     //   POST /sim/tap?x=100&y=50               a touch at that point of the screen
     //   POST /sim/tap?x=100&y=50&tox=300&toy=50  a swipe from there to (tox, toy)
+    //   ...&reads=N                            pressed for N reads of the input (30 ms each), 2 for a tap
     //   POST /sim/screenshot                   the screen as a BMP, in the response
     // The picture goes through a fixed file in the simulator's folder: a path from the caller would let any web page
     // open in a browser overwrite a file of the user's.
@@ -100,7 +101,8 @@ int main(int argc, char **argv) {
         const int x = req->arg("x").toInt();
         const int y = req->arg("y").toInt();
         SdlDriver::getInstance()->tap(x, y, req->hasArg("tox") ? req->arg("tox").toInt() : x,
-                                      req->hasArg("toy") ? req->arg("toy").toInt() : y);
+                                      req->hasArg("toy") ? req->arg("toy").toInt() : y,
+                                      req->hasArg("reads") ? req->arg("reads").toInt() : 0);
         req->send(200, "text/plain", "ok\n");
     });
     gm_web_sim_route("/sim/screenshot", [](AsyncWebServerRequest *req) {

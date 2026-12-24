@@ -1159,8 +1159,10 @@ void DrinksShot::onTrack(lv_event_t *e) {
         self->_touchPress = at;
         self->_touchOriginSet = false;
         self->_touchMoved = false;
+        self->_touchReads = 0;
         return;
     }
+    self->_touchReads++;
     if (!self->_touchOriginSet) {
         if (at.x == self->_touchPress.x && at.y == self->_touchPress.y)
             return;
@@ -1177,7 +1179,8 @@ bool DrinksShot::releasedOnStart() const {
     // is generous, the whole last column from above the button down to its label. The release of the press that
     // stopped the shot or the grind never counts.
     lv_indev_t *indev = lv_indev_get_act();
-    if (indev == nullptr || _touchMoved || _stopHeld)
+    // A touch read only once is no tap: a splash or a cloth can make one, and its point may be the last touch's.
+    if (indev == nullptr || _touchMoved || _stopHeld || _touchReads < 2)
         return false;
     lv_point_t at;
     lv_indev_get_point(indev, &at);

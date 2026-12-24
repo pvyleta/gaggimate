@@ -123,7 +123,12 @@ class DrinksHome {
     int _dotsFirst = -1;
     int _dotsCount = -1;
     std::atomic<bool> _profilesChanged{false};
-    bool _flushHeld = false;      // the flush setting as the touch on Flush began
+    bool _flushHeld = false;    // the flush setting as the touch on Flush began
+    uint32_t _flushPressMs = 0; // when that touch began
+    lv_point_t _flushOrigin{0, 0};
+    bool _flushOriginSet = false;
+    bool _flushMoved = false; // the touch moved, or its held flush already started: it starts none
+    bool stillHeld();
     lv_point_t _pressPoint{0, 0}; // where the touch on a drink or a sheet button began
     std::string _shownKey;        // what the row was built from, to rebuild only on a change
     lv_color_t _tintTop{};

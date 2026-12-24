@@ -1064,8 +1064,9 @@ class DrinksScreenTest(SimTestCase):
         self.assertEqual(status, 200, body[:200])
         return body
 
-    def tap(self, x, y, tox=None, toy=None):
-        self.post(f"/sim/tap?x={x}&y={y}" + (f"&tox={tox}&toy={toy}" if tox is not None else ""))
+    def tap(self, x, y, tox=None, toy=None, reads=None):
+        self.post(f"/sim/tap?x={x}&y={y}" + (f"&tox={tox}&toy={toy}" if tox is not None else "")
+                  + (f"&reads={reads}" if reads else ""))
         time.sleep(1.0)
 
     def pixel(self, x, y):
@@ -1196,6 +1197,22 @@ class DrinksHomeTests(DrinksScreenTest):
         self.tap(148, 112)  # Flush, second of the sheet's six
         self.wait(["process.active==true"], 5, "flush from the sheet")
 
+    def test_a_held_flush_starts_only_on_a_still_press(self):
+        self.home([{"id": "t-a", "name": "A", "weight": 36}])
+        duration = self.get_json("/api/settings").get("flushDuration", 5)
+        self.m.http("POST", "/api/settings", form={"flushDuration": 0})
+        self.addCleanup(lambda: self.m.http("POST", "/api/settings", form={"flushDuration": duration}))
+        self.tap(268, 40, 268, 220)
+        self.tap(148, 112, 148, 40)  # a swipe up that starts on Flush closes the sheet and runs no pump
+        self.assert_stays_idle()
+        self.tap(268, 40, 268, 220)
+        self.tap(148, 112, reads=3)  # a quick tap: shorter than the hold
+        self.assert_stays_idle()
+        self.tap(268, 40, 268, 220)
+        self.tap(148, 112, reads=60)  # held about 1.8 s
+        self.wait(["process.active==true"], 2, "a held flush")
+        self.wait(["process.active==false"], 5, "the flush ends with the release")
+
     def test_descale_asks_first_and_the_drink_comes_back(self):
         self.home([{"id": "t-a", "name": "A", "weight": 36}])
         drink_profile = self.m.status()["profile"]
@@ -1318,6 +1335,8 @@ class DrinksShotTests(DrinksScreenTest):
         if not self.drinks_shown():
             self.tap(268, 220, 268, 30)  # still on the brew screen: leave it
         self.tap(67, 104)
+        self.tap(469, 104, reads=1)  # a touch read once: a splash or a cloth, no tap
+        self.assert_stays_idle()
         self.tap(500, 170)  # Start's label, inside its generous area
         self.wait(["process.active==true"], 5, "a tap on Start's label")
         time.sleep(1.5)
