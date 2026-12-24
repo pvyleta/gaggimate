@@ -420,7 +420,7 @@ export async function closeStlink(stlink) {
 }
 
 // The whole install. `step(name)` names each stage, `progress(fraction)` reports within it, `log(text)` adds a line, and
-// `erasing()` says that the chip's old contents are gone from here on. Throws FlashError (or a USB error)
+// `erasing()` says that the chip's old contents may be gone from here on. Throws FlashError (or a USB error)
 // and stops at the first problem.
 export async function flashBlackPill(
   stlink,
