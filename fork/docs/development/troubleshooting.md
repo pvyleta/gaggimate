@@ -46,7 +46,7 @@ or flashes the fork; how the PC is set up is in [environment.md](environment.md)
   under the fork's release names. A new workflow from upstream arrives enabled with the merge that brings it.
 - **Fix:** never enable those three. After an upstream merge, check each new workflow, and disable one that publishes:
   `gh workflow disable <file> --repo pvyleta/gaggimate`, the command `release_fork.sh` prints. A pushed `v*` tag, a test
-  build's included, starts only upstream's read-only `check.yml` (L-177; `ota-testbench.yml` is disabled too since 2026-12-12). Releasing is in
+  build's included, starts only upstream's read-only `check.yml` (L-177; `ota-testbench.yml` is disabled too). Releasing is in
   [releasing.md](../runbooks/releasing.md).
 
 ### 1.6 Other Windows pitfalls
@@ -311,13 +311,10 @@ more than its name says:
 ### 6.1 Brew off mains ends in "Heater runaway"
 
 - **Symptom:** with the machine unplugged at the wall and the BlackPill on ST-Link or USB power, Brew ends in
-  `Heater runaway` in the controller's log and "Boiler not heating, check thermocouple" on the module (a build from before
-  #352: "Temperature error, restart..."), one window (10 to 45 s) after the heater goes to full.
-- **Cause:** builds with the heater-rise trip (`GM_HEATER_RISE_TRIP`) do this: those from T-77 up to T-95 (L-198) and
-  those since [ADR 43](../adr/0043-the-heater-rise-check-is-on.md); the builds between have it off
-  ([ADR 26](../adr/0026-the-heater-rise-check-is-off.md)). Which build the machine runs is in the
-  [docs' README](../README.md). Off mains the heater warms nothing, which is what the check looks for: the check works,
-  the build is not at fault.
+  `Heater runaway` in the controller's log and "Boiler not heating, check thermocouple" on the module, one window (10 to 45 s) after the heater goes to full.
+- **Cause:** builds with the heater-rise trip (`GM_HEATER_RISE_TRIP`, L-198; on since
+  [ADR 43](../adr/0043-the-heater-rise-check-is-on.md)) do this. Off mains the heater warms nothing, which is what
+  the check looks for: the check works, the build is not at fault.
 - **Fix:** keep benches off mains in Standby. A trial image that trips it before its 60 s confirm stays unconfirmed for
   that boot and confirms at the next one on mains
   ([faults-and-watchdog.md](../architecture/faults-and-watchdog.md) section 7.8).
