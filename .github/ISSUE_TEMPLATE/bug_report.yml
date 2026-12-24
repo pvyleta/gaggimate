@@ -1,6 +1,6 @@
 name: Bug Report
 description: Report an issue or unexpected behavior in GaggiMate
-title: "[Bug] Short description of the issue"
+title: "[Bug] [Component] Short description of the issue"
 labels: [bug]
 assignees: []
 
