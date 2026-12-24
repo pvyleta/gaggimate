@@ -35,4 +35,4 @@ The ruleset requires `coderabbit` beside `ci-gate`, `claude-review`, CodeQL and 
 - One that CodeRabbit does not review waits about 2.5 minutes more than before, inside the Claude review's run time.
 - The script reads CodeRabbit's comment format, which CodeRabbit can change. If it does, the check passes after the
   grace period or the 40-minute limit; it does not block for good.
-- Dependabot's and other repositories' pull requests skip the job, which counts as passed.
+- Dependabot's and other repositories' pull requests are not asked for, and the check passes without waiting.

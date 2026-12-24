@@ -44,10 +44,9 @@ export default function PumpFlowCalibration({ currentCoeffs, onApplied }) {
 }
 
 function BluetoothCalibration({ currentCoeffs, onApplied }) {
-  const { phase, logs, results, saving, saved, start, apply, reset } = usePumpFlowCalibration({
-    currentCoeffs,
-    onApplied,
-  });
+  const { phase, logs, results, saving, saved, start, stop, apply, reset } = usePumpFlowCalibration(
+    { onApplied },
+  );
 
   return (
     <div>
@@ -63,6 +62,7 @@ function BluetoothCalibration({ currentCoeffs, onApplied }) {
         saved={saved}
         blocked={blocked.value}
         onStart={start}
+        onStop={stop}
         onApply={apply}
         onClose={() => reset()}
       />

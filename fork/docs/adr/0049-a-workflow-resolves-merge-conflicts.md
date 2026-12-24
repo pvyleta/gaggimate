@@ -30,3 +30,25 @@ A bad resolution can reach a pull request's branch; the Claude review and CI jud
 merge past the gate. The App hands out its token only for a workflow file that matches `master`'s, so the resolve job
 works only once this is on `master`; until the App's token works, every conflict ends in the label and comment.
 Each resolution costs the owner's Claude usage.
+
+## Amendment, 2026-12-24: safety files are left to a person (#437)
+
+Whether a conflict was in safety code was left to Claude's judgement, and with auto-merge on, a resolution there could
+reach `master` with no person having seen it. Now:
+
+- **A person resolves a conflict in a safety or merge-gate file.** Before Claude runs,
+  `fork/scripts/ci/conflict_guard.py` tests the conflicted files against the review's STRICT paths
+  (`.github/claude-review/rules.md`) and the paths that make an install wait for the owner (`PATHS` in
+  `fork/scripts/dev/install_needs_owner.py`). One match hands the whole merge over, with the label and a comment that
+  names the matching files. The script and both lists come from the default branch, so a pull request cannot loosen
+  them.
+- **Claude may push only to the pull request's own branch.** Its other git commands are fixed too, except the arguments
+  of `git add` and `git rm`, and it may edit only files of the checkout outside `.git`, whose config could make git run
+  another program. The workflow writes the history of the conflicted files to a file for it.
+- **Claude may change only the files that conflicted.** A pre-push hook compares its merge commit with git's own merge
+  of the two sides and refuses the push when any other file differs.
+- **The comment after a resolution names the files that had conflicts.**
+- **A run started by hand with a pull request's number tries it again even with the label.** A run whose Claude step
+  gave no answer says so in its comment and links the run.
+
+A safety file that merges without a conflict does not stop the resolver: it reaches the branch as git merged it.

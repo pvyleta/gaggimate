@@ -1,6 +1,6 @@
 # 47. A wide touch display replaces the module, laid out in a second EEZ project
 
-- **Status:** Accepted
+- **Status:** Accepted; amends ADRs 10 and 11
 - **Date:** 2026-12-15
 - **Decided by:** Owner, in [#369](https://github.com/pvyleta/gaggimate/issues/369) (2026-12-15)
 
