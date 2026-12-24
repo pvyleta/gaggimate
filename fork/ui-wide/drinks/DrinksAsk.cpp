@@ -61,16 +61,14 @@ struct Wording {
     const char *title, *text, *no, *yes; // yes nullptr: one button
 };
 
-const char *groupText(const group_view::GroupView &g, char *buf, unsigned n) {
+const char *groupText(const group_view::GroupView &g, int target, char *buf, unsigned n) {
     const uint32_t minutes = group_view::readyMinutes(g);
-    const bool hasTemp = g.groupTempC >= 0.0f;
-    if (hasTemp && minutes > 0)
-        std::snprintf(buf, n, "Group ~%d\xC2\xB0, ready in %u min", wholeDegrees(g.groupTempC), static_cast<unsigned>(minutes));
-    else if (hasTemp)
-        std::snprintf(buf, n, "Group ~%d\xC2\xB0", wholeDegrees(g.groupTempC));
-    else if (minutes > 0)
-        std::snprintf(buf, n, "Ready in %u min", static_cast<unsigned>(minutes));
-    else
+    int used = 0;
+    if (g.groupTempC >= 0.0f)
+        used = std::snprintf(buf, n, "Group ~%d\xC2\xB0, target %d\xC2\xB0", wholeDegrees(g.groupTempC), target);
+    if (minutes > 0 && used >= 0 && static_cast<unsigned>(used) < n)
+        std::snprintf(buf + used, n - used, used > 0 ? ", ready in %u min" : "Ready in %u min", static_cast<unsigned>(minutes));
+    else if (used <= 0)
         buf[0] = '\0';
     return buf;
 }
@@ -100,7 +98,7 @@ void DrinksAsk::show(Question q) {
     Wording w{};
     switch (q) {
     case Question::Group:
-        // The facts only (Petr, 2026-12-24): the group's estimated temperature, marked as one, and the countdown.
+        // The facts only (Petr, 2026-12-24): the group's estimated temperature, marked as one, its target and the countdown.
         w = {"The group isn't fully warm yet", _groupText.c_str(), "Wait", "Brew now"};
         break;
     case Question::Warnings:
@@ -195,8 +193,9 @@ void DrinksAsk::loop() {
         want = Question::Cooled;
     } else if (DrinksPlugin::instance().askingAboutGroup()) {
         want = Question::Group;
-        char buf[48];
-        if (_groupText != groupText(group_view::groupView(_controller), buf, sizeof(buf))) {
+        char buf[64];
+        const int target = wholeDegrees(_controller->getProfileManager()->getSelectedProfile().temperature);
+        if (_groupText != groupText(group_view::groupView(_controller), target, buf, sizeof(buf))) {
             _groupText = buf; // the estimate and the countdown move while it asks
             if (_shown == want)
                 show(want);

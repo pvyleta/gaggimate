@@ -1898,6 +1898,26 @@ class DrinksNoStockScreenTests(DrinksScreenTest):
         self.assertLess(lit[-1], 526, "the clock runs off the right edge")
         self.assertGreater(lit[-1] - lit[0], 300, "the clock is cut short: no AM or PM?")
 
+    def test_a_fault_ends_the_shot_and_says_what_to_do(self):
+        # Every fault that stops shots shows its name in red and one step under it, in the clock's place.
+        self.home([{"id": "t-a", "name": "A", "weight": 36}])
+        self.addCleanup(lambda: self.post("/sim/controller/error?code=0"))
+        self.tap(67, 104)
+        self.tap(469, 104)  # Start
+        self.wait(["process.active==true"], 5, "the start button")
+        for code, name in ((64, "pump"), (65, "boiler"), (4, "temperature"), (66, "pressure")):
+            self.post(f"/sim/controller/error?code={code}")
+            time.sleep(1.5)
+            if os.environ.get("GM_SIM_SHOT_DIR"):
+                with open(os.path.join(os.environ["GM_SIM_SHOT_DIR"], f"fault-{name}.bmp"), "wb") as f:
+                    f.write(self.post("/sim/screenshot"))
+            self.assert_covered(f"the {name} fault")
+            self.assertTrue(self.colour_near((0xFF, 0x6A, 0x4D), 40, 80, 496, 110, slack=40), f"no red {name} title")
+            self.assertTrue(self.colour_near((0xFF, 0xF4, 0xE6), 40, 125, 496, 200, slack=30), f"no {name} step")
+            self.post("/sim/controller/error?code=0")
+            time.sleep(0.5)
+        self.wait(["process.active==false"], 5, "the fault did not end the shot")
+
     def test_no_stock_screen_ever_shows(self):
         self.m.http("POST", "/api/settings", form={"setupDone": "false"})
         self.addCleanup(lambda: self.m.http("POST", "/api/settings", form={"setupDone": "true"}))

@@ -59,6 +59,46 @@ lv_obj_t *cover(int y, int h) {
 
 // An EEZ label's text, or "" while its screen is not built.
 const char *textOf(lv_obj_t *l) { return l != nullptr ? lv_label_get_text(l) : ""; }
+
+// Against burn-in of the AMOLED: what stays on standby moves a few pixels each minute (Petr, 2026-12-24), on a path that
+// keeps it on the screen.
+const int8_t *burnInShift() {
+    static constexpr int8_t kShift[][2] = {{0, 0}, {8, -4}, {-5, 3}, {10, 2}, {-9, -5}, {4, 4}, {-10, 0}, {6, -6}};
+    return kShift[(lv_tick_get() / 60000u) % (sizeof(kShift) / sizeof(kShift[0]))];
+}
+
+struct Fault {
+    const char *title, *step;
+};
+
+// What stops every shot, named with the one thing to do about it (Petr, 2026-12-24); title nullptr: nothing does. The
+// steps follow how each one clears: the controller's own faults hold until it restarts, except the pressure sensor's,
+// which clears after a second of readings (fork/docs/architecture/faults-and-watchdog.md).
+Fault faultOf(const Controller *controller) {
+    switch (controller->getSystemState()) {
+    case SYSTEM_ERROR:
+        switch (controller->getError()) {
+        case ERROR_CODE_ZERO_CROSS:
+            return {"Pump fault", "Switch the machine off and on."};
+        case ERROR_CODE_HEATER_RISE:
+            return {"Boiler not heating", "Switch off and let it cool. If it comes back, check the heater and the thermocouple."};
+        case ERROR_CODE_RUNAWAY:
+            return {"Temperature fault", "Switch off and let it cool, then switch on."};
+        case ERROR_CODE_PRESSURE_SENSOR:
+            return {"Pressure sensor fault", "If it stays, switch the machine off and on."};
+        default:
+            return {"Controller fault", "Switch the machine off and on."};
+        }
+    case SYSTEM_PROTOCOL_MISMATCH:
+        // Upstream's line names the side that is behind.
+        return {"Versions don't match",
+                controller->getSystemStateMessage().endsWith("display") ? "Update the display." : "Update the controller."};
+    case SYSTEM_WAITING_CONTROLLER:
+        return {"No controller", "Waiting for it to answer."};
+    default:
+        return {nullptr, nullptr};
+    }
+}
 } // namespace
 
 void DrinksSystem::init() { build(); }
@@ -85,6 +125,17 @@ void DrinksSystem::buildStandby() {
     lv_label_set_text(_wakeHint, "Touch to wake");
     lv_obj_update_layout(_wakeHint);
     centreAt(_wakeHint, kWidth / 2, kHintY - 10);
+
+    _fault = plain(_standby);
+    lv_obj_set_size(_fault, kWidth, kScreenH);
+    lv_obj_clear_flag(_fault, LV_OBJ_FLAG_CLICKABLE); // a tap still reaches the standby screen: refused, as upstream's
+    _faultClock = label(_fault, &drinks_font_text_20, kGrey);
+    _faultTitle = label(_fault, &drinks_font_title_34, kFault);
+    _faultStep = label(_fault, &drinks_font_text_24, kCream);
+    lv_obj_set_width(_faultStep, kWidth - 48);
+    lv_label_set_long_mode(_faultStep, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_align(_faultStep, LV_TEXT_ALIGN_CENTER, 0);
+    setHidden(_fault, true);
 }
 
 void DrinksSystem::buildAccess() {
@@ -231,7 +282,31 @@ void DrinksSystem::loop() {
         updateAccess();
 }
 
+bool DrinksSystem::updateFault() {
+    const Fault fault = faultOf(_controller);
+    setHidden(_fault, fault.title == nullptr);
+    for (lv_obj_t *o : {_clock, _status, _wakeHint})
+        if (fault.title != nullptr)
+            setHidden(o, true);
+    if (fault.title == nullptr)
+        return false;
+    const int8_t *shift = burnInShift();
+    lv_obj_set_style_translate_x(_fault, shift[0], 0);
+    lv_obj_set_style_translate_y(_fault, shift[1], 0);
+    const bool moved =
+        setText(_faultClock, textOf(objects.time)) | setText(_faultTitle, fault.title) | setText(_faultStep, fault.step);
+    if (moved) {
+        lv_obj_update_layout(_fault);
+        centreAt(_faultClock, kWidth / 2, 30);
+        centreAt(_faultTitle, kWidth / 2, 94);
+        centreAt(_faultStep, kWidth / 2, 136 + lv_obj_get_height(_faultStep) / 2);
+    }
+    return true;
+}
+
 void DrinksSystem::updateStandby() {
+    if (updateFault())
+        return;
     const char *time = textOf(objects.time);
     const bool hasTime = time[0] != '\0';
     bool moved = setText(_clock, hasTime ? time : "");
@@ -257,10 +332,7 @@ void DrinksSystem::updateStandby() {
     const lv_color_t clockColour = idle ? kClockDim : kCream;
     if (lv_obj_get_style_text_color(_clock, LV_PART_MAIN).full != clockColour.full)
         lv_obj_set_style_text_color(_clock, clockColour, 0);
-    // Against burn-in of the AMOLED: everything on standby moves a few pixels each minute (Petr, 2026-12-24), on a
-    // path that keeps it on the screen.
-    static constexpr int8_t kShift[][2] = {{0, 0}, {8, -4}, {-5, 3}, {10, 2}, {-9, -5}, {4, 4}, {-10, 0}, {6, -6}};
-    const auto &shift = kShift[(lv_tick_get() / 60000u) % (sizeof(kShift) / sizeof(kShift[0]))];
+    const int8_t *shift = burnInShift();
     if (lv_obj_get_style_translate_x(_clock, LV_PART_MAIN) != shift[0] ||
         lv_obj_get_style_translate_y(_clock, LV_PART_MAIN) != shift[1]) {
         for (lv_obj_t *o : {_clock, _status, _wakeHint}) {

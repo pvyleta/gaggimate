@@ -34,6 +34,7 @@ class DrinksSystem {
     void buildProgram();
     void show(View view);
     void updateStandby();
+    bool updateFault();
     void updateAccess();
     void updateProgram();
 
@@ -52,6 +53,10 @@ class DrinksSystem {
     lv_obj_t *_clock = nullptr;
     lv_obj_t *_status = nullptr;
     lv_obj_t *_wakeHint = nullptr;
+    lv_obj_t *_fault = nullptr; // in the clock's place while brewing cannot run: what is wrong and what to do
+    lv_obj_t *_faultClock = nullptr;
+    lv_obj_t *_faultTitle = nullptr;
+    lv_obj_t *_faultStep = nullptr;
 
     lv_obj_t *_access = nullptr; // the welcome and Info: a QR code and text beside it
     lv_obj_t *_qr = nullptr;

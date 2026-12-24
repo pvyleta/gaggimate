@@ -10,6 +10,7 @@ LV_FONT_DECLARE(drinks_font_number_96);
 LV_FONT_DECLARE(drinks_font_clock_140);
 LV_FONT_DECLARE(drinks_font_value_34);
 LV_FONT_DECLARE(drinks_font_value_28);
+LV_FONT_DECLARE(drinks_font_title_34);
 LV_FONT_DECLARE(drinks_font_text_24);
 LV_FONT_DECLARE(drinks_font_text_21);
 LV_FONT_DECLARE(drinks_font_text_20);
