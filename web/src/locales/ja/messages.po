@@ -681,7 +681,7 @@ msgid "Boost Warm-up"
 msgstr ""
 
 #: src/pages/Home/cards/ActionCard.jsx
-msgid "Boost warm-up running. Brewing waits until the boiler is back at brew temperature."
+msgid "Boost warm-up. Wait for {targetC} °C."
 msgstr ""
 
 #: src/app/machineStatus.js
@@ -2259,7 +2259,7 @@ msgid "From"
 msgstr "開始"
 
 #: src/pages/Settings/tabs/MachineTab.jsx
-msgid "From cold, heats the boiler above brew temperature (up to 130 °C) to warm the group head faster. Learns your machine over the first mornings. Keep the portafilter in while it warms. Brewing and flushing wait until the boiler is back at brew temperature."
+msgid "From cold, heats the boiler up to 130 °C to warm the group faster. Learns your machine over the first mornings. Keep the portafilter in. Shots and flushes wait for brew temperature."
 msgstr ""
 
 #: src/pages/DashboardSettings/index.jsx
@@ -2393,6 +2393,14 @@ msgstr "グラインド目標"
 #: src/pages/Home/utils.js
 msgid "Grinding"
 msgstr "グラインド中"
+
+#: src/pages/Home/cards/ActionCard.jsx
+msgid "Group not warm yet. Press again to brew."
+msgstr ""
+
+#: src/pages/Home/cards/ActionCard.jsx
+msgid "Group warming up."
+msgstr ""
 
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "Hardware"
@@ -6019,14 +6027,6 @@ msgstr "現在有効な警告:"
 #: src/pages/Settings/PluginCard.jsx
 msgid "The grinder reaches GaggiMate at this address, so both need to share a network (the E64 WS is 2.4 GHz only) and the address must not change: reserve it for GaggiMate in your router."
 msgstr "グラインダーはこのアドレスで GaggiMate に接続するため、両方が同じネットワーク上にある必要があり（E64 WS は 2.4 GHz のみ対応）、アドレスが変わってはいけません。ルーターで GaggiMate 用にアドレスを予約してください。"
-
-#: src/pages/Home/cards/ActionCard.jsx
-msgid "The group is not fully warm yet. Press again to brew anyway."
-msgstr ""
-
-#: src/pages/Home/cards/ActionCard.jsx
-msgid "The group is still warming up."
-msgstr ""
 
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "The heater runs at full power for up to 10 seconds. The test passes as soon as the boiler temperature has risen by a few degrees, which can take up to 30 more seconds on a larger boiler."

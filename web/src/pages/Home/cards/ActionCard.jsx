@@ -39,6 +39,7 @@ export function ActionCard({
   const { t } = useLingui();
   const [preheated, setPreheated] = useState(false);
   const [coldAsked, setColdAsked] = useState(false);
+  const targetC = Math.round(targetTemperature);
   const showPrimary = (mode === 1 && !brewHeld) || mode === 3 || mode === 4;
   const showStandby = mode === 0;
   const showSteam = mode === 2;
@@ -120,14 +121,12 @@ export function ActionCard({
       )}
       {brewHeld && (
         <span className='text-warning col-span-full py-2 text-center text-sm font-medium'>
-          {t`Boost warm-up running. Brewing waits until the boiler is back at brew temperature.`}
+          {t`Boost warm-up. Wait for ${targetC} °C.`}
         </span>
       )}
       {groupWarming && !brewHeld && (
         <span className='text-warning col-span-full py-2 text-center text-sm font-medium'>
-          {coldAsked
-            ? t`The group is not fully warm yet. Press again to brew anyway.`
-            : t`The group is still warming up.`}
+          {coldAsked ? t`Group not warm yet. Press again to brew.` : t`Group warming up.`}
         </span>
       )}
       {showSteam && (
