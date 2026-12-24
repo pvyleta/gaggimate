@@ -112,6 +112,11 @@ components:
             c:
               type: integer
               description: Controller error code (0 = none)
+            aw:
+              type: boolean
+              description: >-
+                A PID autotune waits for the boiler to rest (s is autotuning). A req:change-mode ends it, which it no
+                longer does once the autotune runs. Only builds with GM_AUTOTUNE_REST send it.
         warn:
           type: array
           description: Machine warnings, one entry per warning type.

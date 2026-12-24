@@ -478,6 +478,10 @@ msgstr "Autotune Failed"
 msgid "Autotune in Progress"
 msgstr "Autotune in Progress"
 
+#: src/pages/Settings/tabs/CalibrationTab.jsx
+msgid "Autotune starts once the boiler has rested for a minute"
+msgstr "Autotune starts once the boiler has rested for a minute"
+
 #: src/pages/SetupWizard/MachineStep.jsx
 msgid "Available"
 msgstr "Available"
@@ -821,6 +825,7 @@ msgstr "Can't reach {name}"
 #: src/components/PumpFlowCalibration/Footer.jsx
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 #: src/components/VisualizerUploadModal.jsx
+#: src/pages/Settings/tabs/CalibrationTab.jsx
 #: src/pages/SetupWizard/MachineStep.jsx
 #: src/pages/ShotAnalyzer/components/shotChart/controls/chartReplayControls.jsx
 #: src/pages/ShotHistory/ConfirmDeleteModal.jsx

@@ -97,6 +97,10 @@ class Controller {
     bool isTaskHealthy() const { return is_task_healthy(eTaskGetState(logicTaskHandle)); }
 
     void autotune(int testTime, int samples, int heaterWattage);
+#ifdef GM_AUTOTUNE_REST
+    bool isAutotuneWaiting() const; // asked for, but held back until the boiler is at rest
+    void dropWaitingAutotune();     // ends one that has not been sent; a running one is the controller's
+#endif
     void startProcess(Process *process);
     // Dereferencing the returned pointers requires holding getProcessLock() — the
     // logic task and control entry points delete them at any time (GM-147).
@@ -226,7 +230,6 @@ class Controller {
     void applyConnectionPriority(bool force = false);
 #ifdef GM_AUTOTUNE_REST
     void pollWaitingAutotune(); // sends an autotune that waits for the boiler to rest once it does, or gives it up
-    void dropWaitingAutotune(); // ends one that has not been sent; a running one is the controller's
 #endif
 
     // Process lifecycle (GM-147): the *Locked helpers assume processMutex is held and
@@ -331,7 +334,7 @@ class Controller {
     bool autotuning = false;
 #ifdef GM_AUTOTUNE_REST
     AutotuneRest autotuneRest;
-    std::mutex autotuneRestMutex; // the comms callbacks, the logic task and whoever changes the mode
+    mutable std::mutex autotuneRestMutex; // the comms callbacks, the logic task and whoever changes the mode
 #endif
     bool isApConnection = false;
     // WiFi up/down is signalled (flag only) from the Arduino WiFi event task and

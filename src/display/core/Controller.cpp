@@ -930,6 +930,11 @@ void Controller::pollWaitingAutotune() {
     }
 }
 
+bool Controller::isAutotuneWaiting() const {
+    std::lock_guard<std::mutex> lock(autotuneRestMutex);
+    return autotuneRest.isWaiting();
+}
+
 void Controller::dropWaitingAutotune() {
     {
         std::lock_guard<std::mutex> lock(autotuneRestMutex);

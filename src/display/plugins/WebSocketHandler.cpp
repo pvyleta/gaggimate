@@ -281,6 +281,12 @@ void WebSocketHandler::handleWebSocketData(AsyncWebSocket *server, AsyncWebSocke
                 } else if (msgType == "req:lower-brew-target") {
                     controller->lowerBrewTarget();
                 } else if (msgType == "req:change-mode") {
+#ifdef GM_AUTOTUNE_REST
+                    // An autotune that has not started yet ends here, which makes the state ready again. One that runs
+                    // stays, and so does the lock below.
+                    if (doc["mode"].is<uint8_t>())
+                        controller->dropWaitingAutotune();
+#endif
                     // Locked in standby while the controller is not ready, like the touch UI's wake gate.
                     if (doc["mode"].is<uint8_t>() && controller->getSystemState() == SYSTEM_READY) {
                         auto mode = doc["mode"].as<uint8_t>();
@@ -473,6 +479,9 @@ void WebSocketHandler::publishState(unsigned long now) {
     sys["s"] = systemStateKey(controller->getSystemState());
     sys["m"] = controller->getSystemStateMessage();
     sys["c"] = controller->getError();
+#ifdef GM_AUTOTUNE_REST
+    sys["aw"] = controller->isAutotuneWaiting(); // the web UI offers to call it off
+#endif
     const bool bleConnected = BLEScales.isConnected();
     doc["bc"] = bleConnected;
     // Scale battery: null when disconnected or the driver reports the UNKNOWN sentinel, so merging clients clear it.

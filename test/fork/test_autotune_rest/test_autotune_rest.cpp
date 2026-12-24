@@ -301,6 +301,20 @@ void test_an_autotune_after_heating_and_the_rest_measures_as_from_rest() {
     }
 }
 
+// The range that AutotuneRest.h and faults-and-watchdog.md 7.5 give for this machine's boiler.
+void test_the_short_dead_time_is_1_to_6_s_on_this_boiler() {
+    for (const float seconds : {2.0f, 4.0f, 8.0f, 12.0f, 15.0f}) {
+        const Identified r = autotuneAfter(kMeasured, kColdC, 1.0f, 0.0f, seconds, false);
+        TEST_ASSERT_TRUE(r.ok);
+        TEST_ASSERT_FLOAT_WITHIN(2.6f, 3.5f, r.delayS);
+    }
+    for (const float seconds : {20.0f, 30.0f, 40.0f}) {
+        const Identified r = autotuneAfter(kMeasured, 85.0f, 0.0f, 6.0f, seconds, false);
+        TEST_ASSERT_TRUE(r.ok);
+        TEST_ASSERT_FLOAT_WITHIN(2.6f, 3.5f, r.delayS);
+    }
+}
+
 void test_an_autotune_right_after_a_flush_measures_a_short_dead_time() {
     // Cold water with the heater off, as the web UI's "Cool the boiler" does before an autotune: the reading stops falling
     // during the power step, which looks like the reaction.
@@ -332,6 +346,7 @@ int main(int, char **) {
     RUN_TEST(test_an_autotune_right_after_heating_measures_a_window_that_trips);
     RUN_TEST(test_an_autotune_after_heating_and_the_rest_measures_as_from_rest);
     RUN_TEST(test_an_autotune_right_after_a_flush_measures_a_short_dead_time);
+    RUN_TEST(test_the_short_dead_time_is_1_to_6_s_on_this_boiler);
     RUN_TEST(test_an_autotune_after_a_flush_and_the_rest_measures_as_from_rest);
     return UNITY_END();
 }

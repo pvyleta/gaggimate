@@ -679,13 +679,14 @@ for the boiler trips every cold heat-up, and only a new autotune replaces it; un
 its own power step. The check itself keeps running, and the autotune keeps its own stop above 125 C and its timeout.
 
 A window that short comes from an autotune on a boiler that is not at rest (#429). Heat from the 2 to 15 s before it, or
-cold water from a flush, reaches the sensor during the power step and reads as the reaction: in the model of this boiler the
-dead time then comes out at 1 to 6 s and the window near 10 s. So the module (`GM_AUTOTUNE_REST`,
-`fork/display/AutotuneRest.h`) sends the autotune only once heater and pump have read 0 for 60 s, the dead time plus five
-lags of the slowest boiler known here (14 s and 8.5 s, ADR 44). Until then it is in Standby and shows as autotuning. A mode
-change, a controller error or a link loss drops a waiting autotune, and it gives up after 2 minutes; the web UI then
-shows "Autotune Failed". In the models (`test_autotune_rest`) the dead time after the wait is within 2 s of the one from
-rest. Host-tested, not run on the machine.
+cold water from a flush of 20 s or more, reaches the sensor during the power step and reads as the reaction: in the
+model of this boiler the dead time then comes out at 1 to 6 s and the window near 10 s. So the module
+(`GM_AUTOTUNE_REST`, `fork/display/AutotuneRest.h`) sends the autotune only once heater and pump have read 0 for 60 s,
+the dead time plus five lags of the slowest boiler known here (14 s and 8.5 s, ADR 44). Until then it is in Standby and
+shows as autotuning. A mode change (the web UI's Cancel on the Calibration tab is one), a controller error or a link
+loss drops a waiting autotune, and it gives up after 2 minutes. Once it runs, no mode change from the web UI is accepted
+until it ends. In the models (`test_autotune_rest`) the dead time after the wait is within 2 s of the one from rest.
+Host-tested, not run on the machine.
 
 | Number | Why |
 |---|---|

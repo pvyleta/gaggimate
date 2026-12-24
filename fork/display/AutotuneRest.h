@@ -5,7 +5,7 @@
 
 // Holds a PID autotune back until the boiler is at rest. The autotune measures the boiler's dead time from the moment it
 // turns the heater on. Heat that the boiler got shortly before, or cold water that a flush drew into it, is still on its way
-// to the sensor then, and its arrival reads as the reaction: a dead time of 1 to 5 s in place of about 9 s. The PID gains and
+// to the sensor then, and its arrival reads as the reaction: a dead time of 1 to 6 s in place of about 9 s. The PID gains and
 // the controller's heater-rise window (heater_rise_guard::windowMsFor()) both follow from it, and the window comes out so
 // short that a healthy cold heat-up trips the check (#429). So the module sends the autotune only once the controller has
 // reported heater and pump at 0 for REST_MS.
@@ -14,7 +14,7 @@
 // - The rest counts from the last report with the heater or the pump on, also before the request: a machine that has been in
 //   Standby for a minute starts the autotune at once. A lost link leaves unknown what the heater did, so it counts anew.
 // - The caller drops a waiting autotune on every change of mode. A controller error and a link loss end in Standby and so
-//   are changes of mode too, and Standby pressed again is the way to call the autotune off.
+//   are changes of mode too, and the web UI's Cancel asks for Standby again to call the autotune off.
 // - It never waits past LIMIT_MS: in Standby the heater reads 0 within a second, so a rest that has not come by then means
 //   that no reports arrive or that something else heats. Starting anyway would measure what this class is there to avoid.
 class AutotuneRest {
@@ -50,6 +50,8 @@ class AutotuneRest {
         requestedAt = now;
         waiting = true;
     }
+
+    bool isWaiting() const { return waiting; }
 
     // True if an autotune was waiting.
     bool drop() {

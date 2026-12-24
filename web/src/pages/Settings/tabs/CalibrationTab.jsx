@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useContext, useRef } from 'preact/hooks';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { ApiServiceContext } from '../../../services/ApiService.js';
+import { computed } from '@preact/signals';
+import { ApiServiceContext, machine } from '../../../services/ApiService.js';
 import { OverviewChart } from '../../../components/OverviewChart.jsx';
 import { Spinner } from '../../../components/Spinner.jsx';
 import Section from '../../../components/Card.jsx';
@@ -15,6 +16,9 @@ import {
   heaterWattageFromSelection,
 } from '../../../utils/heaterWattage.js';
 
+const system = computed(() => machine.value.status.system);
+const MODE_STANDBY = 0;
+
 export function CalibrationTab({ formData, setField }) {
   const { t } = useLingui();
   const apiService = useContext(ApiServiceContext);
@@ -26,6 +30,10 @@ export function CalibrationTab({ formData, setField }) {
   const [autotuneTime, setAutotuneTime] = useState(120);
   const [autotuneSamples, setAutotuneSamples] = useState(6);
   const [autotuneWattage, setAutotuneWattage] = useState(DEFAULT_HEATER_WATTAGE);
+  // The module holds an autotune back until the boiler has rested; until it starts it can still be called off.
+  const autotuneWaiting = !!system.value?.autotuneWaiting;
+  const autotuneRunning = system.value?.state === 'autotuning' && !autotuneWaiting;
+  const autotuneCancelled = useRef(false);
   const selection = parseProfileSelection(formData.machineProfileSelection);
   const profileWattage = heaterWattageFromSelection(selection, MACHINE_PROFILES);
 
@@ -48,10 +56,30 @@ export function CalibrationTab({ formData, setField }) {
       samples: autotuneSamples,
       wattage: autotuneWattage,
     });
+    autotuneCancelled.current = false;
     setAutotuneFailed(false);
     setAutotuneResult(null);
     setAutotuneActive(true);
   }, [autotuneTime, autotuneSamples, autotuneWattage, apiService]);
+
+  // The machine is in Standby already: asking for it again only ends the wait. The module ignores it once the autotune runs.
+  const onCancelAutotune = useCallback(() => {
+    autotuneCancelled.current = true;
+    apiService.send({ tp: 'req:change-mode', mode: MODE_STANDBY });
+  }, [apiService]);
+
+  // One that waits also shows on a page opened after it was asked for.
+  useEffect(() => {
+    if (!autotuneWaiting) return;
+    setAutotuneFailed(false);
+    setAutotuneResult(null);
+    setAutotuneActive(true);
+  }, [autotuneWaiting]);
+
+  // It started before the cancel arrived, so a failure from here on is a real one.
+  useEffect(() => {
+    if (autotuneRunning) autotuneCancelled.current = false;
+  }, [autotuneRunning]);
 
   useEffect(() => {
     const resultListener = apiService.on('evt:autotune-result', msg => {
@@ -62,7 +90,8 @@ export function CalibrationTab({ formData, setField }) {
     const failedListener = apiService.on('evt:autotune-failed', () => {
       setAutotuneActive(false);
       setAutotuneResult(null);
-      setAutotuneFailed(true);
+      setAutotuneFailed(!autotuneCancelled.current);
+      autotuneCancelled.current = false;
     });
     return () => {
       apiService.off('evt:autotune-result', resultListener);
@@ -83,7 +112,11 @@ export function CalibrationTab({ formData, setField }) {
               <div className='flex items-center space-x-3'>
                 <Spinner size={8} />
                 <span className='text-base-content text-lg font-medium'>
-                  <Trans>Autotune in Progress</Trans>
+                  {autotuneWaiting ? (
+                    <Trans>Autotune starts once the boiler has rested for a minute</Trans>
+                  ) : (
+                    <Trans>Autotune in Progress</Trans>
+                  )}
                 </span>
               </div>
               <div className='alert alert-warning max-w-md'>
@@ -95,6 +128,11 @@ export function CalibrationTab({ formData, setField }) {
                   </Trans>
                 </span>
               </div>
+              {autotuneWaiting && (
+                <button type='button' className='btn btn-outline' onClick={onCancelAutotune}>
+                  <Trans>Cancel</Trans>
+                </button>
+              )}
             </div>
           </div>
         )}

@@ -104,6 +104,16 @@ export class Machine {
     return this.requests.filter(r => r.tp === type);
   }
 
+  // An event the module sends by itself.
+  send(event) {
+    this.#socket.send(JSON.stringify(event));
+  }
+
+  // A status frame with only these fields; the page keeps the others.
+  status(fields) {
+    this.send({ tp: 'evt:status', ...fields });
+  }
+
   // Drops the connection as a Wi-Fi gap does. The page reconnects by itself about a second later.
   async drop() {
     await this.#socket.close();
