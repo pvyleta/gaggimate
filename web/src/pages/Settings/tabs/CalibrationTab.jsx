@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useContext, useRef } from 'preact/hooks';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { computed } from '@preact/signals';
+import { computed, effect } from '@preact/signals';
 import { ApiServiceContext, machine } from '../../../services/ApiService.js';
 import { OverviewChart } from '../../../components/OverviewChart.jsx';
 import { Spinner } from '../../../components/Spinner.jsx';
@@ -32,7 +32,6 @@ export function CalibrationTab({ formData, setField }) {
   const [autotuneWattage, setAutotuneWattage] = useState(DEFAULT_HEATER_WATTAGE);
   // The module holds an autotune back until the boiler has rested; until it starts it can still be called off.
   const autotuneWaiting = !!system.value?.autotuneWaiting;
-  const autotuneRunning = system.value?.state === 'autotuning' && !autotuneWaiting;
   const autotuneCancelled = useRef(false);
   const selection = parseProfileSelection(formData.machineProfileSelection);
   const profileWattage = heaterWattageFromSelection(selection, MACHINE_PROFILES);
@@ -76,10 +75,16 @@ export function CalibrationTab({ formData, setField }) {
     setAutotuneActive(true);
   }, [autotuneWaiting]);
 
-  // It started before the cancel arrived, so a failure from here on is a real one.
-  useEffect(() => {
-    if (autotuneRunning) autotuneCancelled.current = false;
-  }, [autotuneRunning]);
+  // It started before the cancel arrived, so a failure from here on is a real one. A signal effect runs as the status
+  // arrives; a hook's effect runs only after the next paint, and the failure can come before that.
+  useEffect(
+    () =>
+      effect(() => {
+        const { state, autotuneWaiting: waiting } = system.value ?? {};
+        if (state === 'autotuning' && !waiting) autotuneCancelled.current = false;
+      }),
+    [],
+  );
 
   useEffect(() => {
     const resultListener = apiService.on('evt:autotune-result', msg => {
