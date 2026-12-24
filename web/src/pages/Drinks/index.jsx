@@ -355,8 +355,10 @@ export function Drinks() {
   const profilesById = useMemo(() => new Map(profiles.map(p => [p.id, p])), [profiles]);
   const profileIds = useMemo(() => new Set(profiles.map(p => p.id)), [profiles]);
 
+  const revRef = useRef(undefined);
   const apply = useCallback(response => {
     const list = response?.drinks ?? [];
+    revRef.current = response?.rev;
     setDrinks(list);
     if (response && 'grindAvailable' in response) setGrindAvailable(!!response.grindAvailable);
     setSaved(JSON.stringify(list));
@@ -410,7 +412,7 @@ export function Drinks() {
   const save = async () => {
     setStatus({ busy: true, message: '', error: false });
     try {
-      const response = await apiService.request(toSaveRequest(drinks));
+      const response = await apiService.request(toSaveRequest(drinks, revRef.current));
       if (response?.error) throw new Error(response.error);
       apply(response);
       setStatus({ busy: false, message: t`Saved.`, error: false });

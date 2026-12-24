@@ -76,8 +76,8 @@ export function moveDrink(list, from, to) {
 export function drinkError(drink, profileIds) {
   const name = (drink.name ?? '').trim();
   if (!name) return 'name';
-  // The module counts bytes.
-  if (new TextEncoder().encode(name).length > MAX_NAME_LENGTH) return 'nameLength';
+  // Characters, as the module counts them.
+  if ([...name].length > MAX_NAME_LENGTH) return 'nameLength';
   if (!profileIds.has(drink.profile)) return 'profile';
   const weight = Number(drink.weight);
   if (
@@ -112,10 +112,12 @@ export function withAfter(drink, after) {
   };
 }
 
-// The list as req:drinks:save sends it: names trimmed, numbers as numbers.
-export function toSaveRequest(list) {
+// The list as req:drinks:save sends it: names trimmed, numbers as numbers. rev is the revision of the list the edits
+// started from: the module refuses the save when the drinks changed elsewhere since.
+export function toSaveRequest(list, rev) {
   return {
     tp: 'req:drinks:save',
+    rev,
     drinks: list.map(d => ({
       id: d.id,
       name: d.name.trim(),

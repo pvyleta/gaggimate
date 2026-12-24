@@ -68,7 +68,8 @@ test('a drink is refused for what the module refuses', () => {
   assert.equal(drinkError(drink({}), profiles), '');
   assert.equal(drinkError(drink({ name: '  ' }), profiles), 'name');
   assert.equal(drinkError(drink({ name: 'x'.repeat(25) }), profiles), 'nameLength');
-  assert.equal(drinkError(drink({ name: 'é'.repeat(13) }), profiles), 'nameLength');
+  assert.equal(drinkError(drink({ name: 'é'.repeat(24) }), profiles), ''); // characters, not bytes
+  assert.equal(drinkError(drink({ name: 'č'.repeat(25) }), profiles), 'nameLength');
   assert.equal(drinkError(drink({ profile: 'gone' }), profiles), 'profile');
   assert.equal(drinkError(drink({ weight: 4 }), profiles), 'weight');
   assert.equal(drinkError(drink({ weight: 501 }), profiles), 'weight');
@@ -91,6 +92,7 @@ test('the save request sends trimmed names and numbers', () => {
     grind: false,
   });
   assert.equal(toSaveRequest([drink({ grind: true })]).drinks[0].grind, true);
+  assert.equal(toSaveRequest([drink()], 1234).rev, 1234); // the list the edits started from
 });
 
 test('leaving steam puts back a steam timeout that would block the save', () => {
