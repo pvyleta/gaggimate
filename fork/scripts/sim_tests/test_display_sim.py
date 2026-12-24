@@ -1213,6 +1213,12 @@ class DrinksHomeTests(DrinksScreenTest):
         self.tap(228, 112)  # Steam, third of the sheet's six
         self.wait(["mode==steam"], 5, "steam from the sheet")
 
+    def test_a_swipe_from_the_top_edge_opens_the_sheet(self):
+        self.home([{"id": "t-a", "name": "A", "weight": 36}])
+        self.tap(150, 0, 150, 200)  # starts on the status bar, as a finger from above the panel does
+        self.tap(228, 112)  # Steam, third of the sheet's six
+        self.wait(["mode==steam"], 5, "steam from the sheet")
+
     def test_flush_from_the_sheet(self):
         self.home([{"id": "t-a", "name": "A", "weight": 36}])
         self.assertNotEqual(self.get_json("/api/settings").get("flushDuration", 5), 0)  # a timed flush: a tap runs it

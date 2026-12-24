@@ -67,6 +67,7 @@ class DrinksHome {
     DefaultUI *_ui;
     std::function<void(const drinks::Drink &)> _openDrink;
     lv_obj_t *_sheetButtons[6]{};
+    lv_obj_t *_topEdge = nullptr; // over the status bar: a swipe that starts there is the drinks'
     lv_obj_t *_infoHit = nullptr; // a tap on the status bar's Wi-Fi icon opens the info screen
     lv_point_t _infoPress{0, 0};
     bool _infoMoved = false;
@@ -163,6 +164,7 @@ class DrinksHome {
     static void onRootEvent(lv_event_t *e);
     static void onDrinkEvent(lv_event_t *e);
     static void onSheetButton(lv_event_t *e);
+    static void onTopEdge(lv_event_t *e);
     static void onInfo(lv_event_t *e);
     bool covered() const;
     static void onStripScroll(lv_event_t *e);

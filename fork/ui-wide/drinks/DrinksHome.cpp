@@ -114,8 +114,17 @@ void DrinksHome::init() {
 
     buildSheet();
     lv_obj_add_flag(_root, LV_OBJ_FLAG_HIDDEN);
+    // Upstream's status bar stays above the drinks, on its own screen: a swipe down that starts on it, as one from the
+    // panel's top edge does, would reach that screen. This lies over the whole bar, with nothing drawn, and passes the
+    // swipe to the drinks.
+    _topEdge = plain(lv_layer_top());
+    lv_obj_set_size(_topEdge, kWidth, kTop);
+    lv_obj_set_pos(_topEdge, 0, 0);
+    lv_obj_clear_flag(_topEdge, LV_OBJ_FLAG_GESTURE_BUBBLE | LV_OBJ_FLAG_EVENT_BUBBLE);
+    lv_obj_add_flag(_topEdge, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_event_cb(_topEdge, onTopEdge, LV_EVENT_GESTURE, this);
     // The machine's info (the web UI's address and QR code): a tap on the status bar's Wi-Fi icon, with room around
-    // it. Upstream's status bar stays above the drinks; this lies over it, with nothing drawn.
+    // it, over the top edge's area.
     _infoHit = plain(lv_layer_top());
     lv_obj_set_size(_infoHit, kInfoHitW, kTop + 12);
     lv_obj_set_pos(_infoHit, kInfoHitX, 0);
@@ -325,6 +334,7 @@ void DrinksHome::loop(ScreensEnum current, ScreensEnum target) {
     }
     // The icon answers only with the drinks on top: under the brew screen, a shot or a mode screen it is not there.
     setHidden(_infoHit, !_visible || covered());
+    setHidden(_topEdge, !_visible || covered());
     const bool screenChanged = current != _fontScreen;
     if (screenChanged || now - _lastUpdateMs >= kUpdateMs) {
         // The status bar's temperature and pressure, above the drinks and the shot and on the menu, a size up: the
@@ -979,6 +989,15 @@ void DrinksHome::watchHeldFlush() {
         _flushWatched = false;
         _controller->onFlushRelease();
     }
+}
+
+void DrinksHome::onTopEdge(lv_event_t *e) {
+    auto *self = static_cast<DrinksHome *>(lv_event_get_user_data(e));
+    lv_indev_t *indev = lv_indev_get_act();
+    if (indev == nullptr)
+        return;
+    lv_indev_wait_release(indev);
+    self->onGesture(lv_indev_get_gesture_dir(indev));
 }
 
 void DrinksHome::onInfo(lv_event_t *e) {
