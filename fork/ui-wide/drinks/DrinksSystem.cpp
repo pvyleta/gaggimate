@@ -7,6 +7,7 @@
 #include <WiFi.h>
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
 #include <display/core/Controller.h>
 #include <display/core/constants.h>
 #include <display/core/process/BrewProcess.h>
@@ -72,7 +73,7 @@ void DrinksSystem::buildStandby() {
     // A screensaver: the clock large and dim (Petr, 2026-12-24); a fault or status line makes it smaller and leaves
     // the line bright.
     _clock = label(_standby, &drinks_font_clock_180, kClockDim);
-    lv_obj_set_style_text_letter_space(_clock, -4, 0);
+    lv_obj_set_style_text_letter_space(_clock, -6, 0);
     // Upstream's status line, on one line: a longer one scrolls slowly, from its beginning (Petr, 2026-12-24).
     _status = label(_standby, &drinks_font_text_24, kAmber);
     lv_obj_set_width(_status, kWidth - 48);
@@ -236,10 +237,9 @@ void DrinksSystem::updateStandby() {
     setHidden(_status, status[0] == '\0');
     setHidden(_wakeHint, status[0] != '\0');
     const bool idle = status[0] == '\0';
-    // The large clock when it fits: a 12-hour time with its " PM" does not, and takes the smaller font, still dim.
-    lv_point_t large;
-    lv_txt_get_size(&large, time, &drinks_font_clock_180, -4, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-    const lv_font_t *clockFont = idle && large.x <= kWidth - 40 ? &drinks_font_clock_180 : &drinks_font_number_96;
+    // The large clock for a 24-hour time; a 12-hour one with its " PM" is too wide and takes the smaller font, still
+    // dim. "00:00", the widest, measures about 500 px, which leaves room for the burn-in shifts below.
+    const lv_font_t *clockFont = idle && std::strchr(time, ' ') == nullptr ? &drinks_font_clock_180 : &drinks_font_number_96;
     if (lv_obj_get_style_text_font(_clock, LV_PART_MAIN) != clockFont) {
         lv_obj_set_style_text_font(_clock, clockFont, 0);
         moved = true;
@@ -249,7 +249,7 @@ void DrinksSystem::updateStandby() {
         lv_obj_set_style_text_color(_clock, clockColour, 0);
     // Against burn-in of the AMOLED: everything on standby moves a few pixels each minute (Petr, 2026-12-24), on a
     // path that keeps it on the screen.
-    static constexpr int8_t kShift[][2] = {{0, 0}, {10, -4}, {-6, 3}, {14, 2}, {-12, -5}, {4, 4}, {-14, 0}, {8, -6}};
+    static constexpr int8_t kShift[][2] = {{0, 0}, {8, -4}, {-5, 3}, {10, 2}, {-9, -5}, {4, 4}, {-10, 0}, {6, -6}};
     const auto &shift = kShift[(lv_tick_get() / 60000u) % (sizeof(kShift) / sizeof(kShift[0]))];
     if (lv_obj_get_style_translate_x(_clock, LV_PART_MAIN) != shift[0] ||
         lv_obj_get_style_translate_y(_clock, LV_PART_MAIN) != shift[1]) {
