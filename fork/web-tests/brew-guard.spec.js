@@ -32,7 +32,7 @@ test('cooling is offered while the hold of a boost that Steam cut short still st
   await expect(start(page)).toBeVisible();
   machine.status({ ct: 140, bg: HOT, gwh: true });
   await expect(page.getByText('Too hot to brew: 140 °C.')).toBeVisible();
-  await expect(page.getByText('Boost warm-up running.')).toBeHidden();
+  await expect(page.getByText('Boost warm-up. Wait for')).toBeHidden();
   machine.handlers['req:cool:start'] = () => null;
   await page.getByRole('button', { name: 'Cool the boiler' }).click();
   await page.getByRole('button', { name: 'Start cooling' }).click();
