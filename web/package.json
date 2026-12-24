@@ -2,6 +2,7 @@
   "private": true,
   "type": "module",
   "appMinNativeVersion": "1.0.0",
+  "forkAppMinVersion": "1.10.0.0",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

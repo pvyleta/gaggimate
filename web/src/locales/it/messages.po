@@ -208,6 +208,10 @@ msgstr "Una pressione non misurata mantiene il suo coefficiente."
 msgid "A process started on the machine at the same moment, so this run did not start. That process was left running."
 msgstr "Un processo è partito sulla macchina nello stesso momento, quindi questa prova non è partita. Quel processo continua."
 
+#: src/components/LeftOverProfileBanner.jsx
+msgid "A pump tool's run was cut off and left its profile selected, so the machine stays cold."
+msgstr "Una prova della pompa è stata interrotta e ha lasciato selezionato il suo profilo, quindi la macchina resta fredda."
+
 #: src/pages/Settings/tabs/GeneralTab.jsx
 msgid "Access Point Password"
 msgstr "Password dell'access point"
@@ -1167,7 +1171,7 @@ msgstr "Raffreddata a {target} °C."
 msgid "Cooled to {target} °C. The machine is in Standby."
 msgstr "Raffreddata a {target} °C. La macchina è in Standby."
 
-#: src/components/PumpFlowCalibration/manual/runShot.js
+#: src/components/PumpFlowCalibration/manual/putBack.js
 msgid "Could not delete calibration profile: {message}"
 msgstr "Impossibile eliminare il profilo di calibrazione: {message}"
 
@@ -1212,7 +1216,7 @@ msgstr "Impossibile leggere questa immagine."
 msgid "Could not remove image"
 msgstr "Impossibile rimuovere l'immagine"
 
-#: src/components/PumpFlowCalibration/manual/runShot.js
+#: src/components/PumpFlowCalibration/manual/putBack.js
 msgid "Could not restore previous profile: {message}"
 msgstr "Impossibile ripristinare il profilo precedente: {message}"
 
@@ -2334,6 +2338,10 @@ msgstr "Medie globali delle metriche"
 msgid "Go Home"
 msgstr "Vai alla home"
 
+#: src/components/LeftOverProfileBanner.jsx
+msgid "Go to Standby and select {label}"
+msgstr "Passa in Standby e seleziona {label}"
+
 #: src/pages/SetupWizard/WifiStep.jsx
 msgid "Good"
 msgstr "Buono"
@@ -3312,7 +3320,7 @@ msgstr "Nessuna nota aggiunta"
 msgid "No other machines found."
 msgstr "Nessun'altra macchina trovata."
 
-#: src/components/PumpFlowCalibration/manual/runShot.js
+#: src/components/PumpFlowCalibration/manual/putBack.js
 msgid "No other profile found to switch back to."
 msgstr "Nessun altro profilo a cui tornare."
 
@@ -3410,6 +3418,7 @@ msgid "Not connected"
 msgstr "Non connesso"
 
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+#: src/components/PumpFlowCalibration/manual/putBack.js
 #: src/components/PumpFlowCalibration/manual/runShot.js
 msgid "Not connected to the machine"
 msgstr "Non connesso alla macchina"
@@ -6032,6 +6041,10 @@ msgstr "Il macinacaffè raggiunge GaggiMate a questo indirizzo, quindi entrambi 
 msgid "The heater runs at full power for up to 10 seconds. The test passes as soon as the boiler temperature has risen by a few degrees, which can take up to 30 more seconds on a larger boiler."
 msgstr "La resistenza funziona a piena potenza per un massimo di 10 secondi. Il test è superato non appena la temperatura della caldaia è salita di qualche grado, cosa che può richiedere fino a 30 secondi in più con una caldaia più grande."
 
+#: src/app/AppSettings.jsx
+msgid "The latest update needs a newer version of the app. Install that first."
+msgstr "L'ultimo aggiornamento richiede una versione più recente dell'app. Installala prima."
+
 #: src/components/PumpFlowCalibration/manual/runShot.js
 msgid "The machine did not start the run."
 msgstr "La macchina non ha avviato la prova."
@@ -6172,6 +6185,10 @@ msgstr "Tema"
 #: src/pages/Settings/tabs/GeneralTab.jsx
 msgid "Theme & Notifications"
 msgstr "Tema e notifiche"
+
+#: src/components/LeftOverProfileBanner.jsx
+msgid "There is no other profile to brew with. Create one on the Profiles page."
+msgstr "Non c'è nessun altro profilo per l'estrazione. Creane uno nella pagina Profili."
 
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "Thermal Feedforward Gain"

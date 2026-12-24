@@ -1,7 +1,6 @@
-import { effect } from '@preact/signals';
 import { machine } from '../../../services/ApiService.js';
 import { activeWarnings, parseWarningStates } from '../../../utils/warnings.js';
-import { RUN_PROFILE_ID, SETUP_PROFILE_ID } from '../../../utils/manualPumpCalibration.js';
+import { isToolProfile, rememberPreviousProfile, toolRuns } from '../../../utils/toolProfile.js';
 import { fetchAndParseShot, fetchShotIndex } from '../api.js';
 import {
   MODE_BREW,
@@ -12,8 +11,7 @@ import {
   START_STATE_TIMEOUT_MS,
   START_TIMEOUT_MS,
 } from '../constants.js';
-import { CALIBRATION_PROFILE_ID } from '../profile.js';
-import { COOLING_PROFILE_ID } from '../../../utils/boilerCooling.js';
+import { deleteProfile, restoreFailed, restoreProfile } from './putBack.js';
 import {
   START_BLOCK,
   processActive,
@@ -22,13 +20,6 @@ import {
 } from '../../../utils/machineProcess.js';
 import { t } from '@lingui/core/macro';
 
-// The profiles these runs create and delete: never one to put back.
-const CALIBRATION_IDS = new Set([
-  CALIBRATION_PROFILE_ID,
-  SETUP_PROFILE_ID,
-  RUN_PROFILE_ID,
-  COOLING_PROFILE_ID,
-]);
 // A stop sent before the module reported the process active may never show one; end the wait after this.
 const STOP_GRACE_MS = 3000;
 const START_STATE_POLL_MS = 100;
@@ -59,14 +50,15 @@ export const leftToOtherText = () =>
 // The profile to put back after a run: the selected one, unless it is one of these tools' own (a run that could not
 // put the previous one back left it selected); then `earlier`, the one an earlier run would have put back, if any.
 export function profileToRestore(selected, earlier = null) {
-  if (selected && !CALIBRATION_IDS.has(selected)) return selected;
-  return earlier && !CALIBRATION_IDS.has(earlier) ? earlier : null;
+  if (selected && !isToolProfile(selected)) return selected;
+  return earlier && !isToolProfile(earlier) ? earlier : null;
 }
 
 /**
  * Runs one calibration profile on the machine, for the Bluetooth-scale and kitchen-scale calibrations and Cool the
  * boiler: save and select the profile, brew mode, start, wait for the end; then Standby, put the previous profile back
- * and delete the calibration profile, so that the machine is never left on it.
+ * and delete the calibration profile, so that the machine is not left on it. All of that needs this page: if it is closed
+ * during the run, LeftOverProfileBanner offers the clean-up on the next one.
  *
  * It never takes over another process: it does not start while the module reports one active or while the socket is
  * down, and it checks again before it changes the mode and before it starts the process. The module starts whatever its
@@ -238,48 +230,6 @@ export function startCalibrationShot(
     throw new Error(t`New shot did not appear in history — was it cancelled?`);
   };
 
-  // A clean-up request. Its rejection means that the connection was lost or that no answer came in time, so that this
-  // request and the sends before it may not have reached the module; its answer means that they did, because the module
-  // handles messages in order.
-  const requestWhileConnected = message =>
-    new Promise((resolve, reject) => {
-      const dispose = effect(() => {
-        if (!machine.value.connected) reject(new Error(t`Not connected to the machine`));
-      });
-      apiService.request(message).then(resolve, reject).finally(dispose);
-    });
-
-  const restoreFailed = message => log(t`Could not restore previous profile: ${message}`, 'warn');
-
-  const restoreProfile = async previousProfileId => {
-    onStep('restore');
-    let target = previousProfileId;
-    if (!target) {
-      // Never leave the machine on the profile we are about to delete.
-      const list = await requestWhileConnected({ tp: 'req:profiles:list', minimal: true });
-      if (list?.error) {
-        restoreFailed(list.error);
-        return;
-      }
-      target = list?.profiles?.find(p => !CALIBRATION_IDS.has(p.id))?.id;
-    }
-    if (!target) {
-      log(t`No other profile found to switch back to.`, 'warn');
-      return;
-    }
-    const response = await requestWhileConnected({ tp: 'req:profiles:select', id: target });
-    if (response?.error) restoreFailed(response.error);
-  };
-
-  const deleteProfile = async () => {
-    onStep('delete');
-    const response = await requestWhileConnected({ tp: 'req:profiles:delete', id: profile.id });
-    if (response?.error) {
-      const message = response.error;
-      log(t`Could not delete calibration profile: ${message}`, 'warn');
-    }
-  };
-
   // Before each step that would end or take over a running process; the requests before it give the module's reports
   // time to arrive. Synchronous up to the send that follows, so nothing can slip in between here.
   const checkStillFree = () => {
@@ -406,8 +356,14 @@ export function startCalibrationShot(
         t`The mode or profile was changed on the machine while the connection was down, so this run did not put it in Standby.`,
       );
     }
-    if (profileKept) await restoreProfile(previousProfileId);
-    await deleteProfile();
+    if (profileKept) {
+      onStep('restore');
+      await restoreProfile(apiService, previousProfileId, log);
+    } else {
+      rememberPreviousProfile(null);
+    }
+    onStep('delete');
+    await deleteProfile(apiService, profile.id, log);
     return error;
   };
 
@@ -434,7 +390,7 @@ export function startCalibrationShot(
         if (tries < CLEAN_UP_TRIES) continue;
         const reason = e.message;
         if (activated && !ended) log(t`Could not stop the run: ${reason}`, 'warn');
-        else restoreFailed(reason);
+        else restoreFailed(reason, log);
         return e;
       }
     }
@@ -454,6 +410,7 @@ export function startCalibrationShot(
       machine.value.status.selectedProfileId,
       fallbackProfileId,
     );
+    if (previousProfileId) rememberPreviousProfile(previousProfileId);
     let result;
     try {
       result = await runShot();
@@ -466,6 +423,10 @@ export function startCalibrationShot(
     return result;
   };
 
-  // Read after run()'s clean-up has decided on Standby.
-  return { stop, done: run().then(result => ({ ...result, leftToOther })) };
+  toolRuns.value++;
+  const done = run()
+    // Read after run()'s clean-up has decided on Standby.
+    .then(result => ({ ...result, leftToOther }))
+    .finally(() => toolRuns.value--);
+  return { stop, done };
 }

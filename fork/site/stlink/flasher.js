@@ -199,5 +199,5 @@ if (!('usb' in navigator)) {
   window.addEventListener('beforeunload', event => {
     if (busy) event.preventDefault();
   });
-  loadSiteRelease();
+  await loadSiteRelease();
 }

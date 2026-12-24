@@ -204,6 +204,10 @@ msgstr "測定しなかった圧力の係数はそのままです。"
 msgid "A process started on the machine at the same moment, so this run did not start. That process was left running."
 msgstr "同じ瞬間にマシンで別のプロセスが開始されたため、この計測は開始されませんでした。そのプロセスはそのまま動作しています。"
 
+#: src/components/LeftOverProfileBanner.jsx
+msgid "A pump tool's run was cut off and left its profile selected, so the machine stays cold."
+msgstr "ポンプの計測が中断され、そのプロファイルが選択されたままのため、マシンは冷たいままです。"
+
 #: src/pages/Settings/tabs/GeneralTab.jsx
 msgid "Access Point Password"
 msgstr "アクセスポイントのパスワード"
@@ -1163,7 +1167,7 @@ msgstr "{target} °C まで冷却しました。"
 msgid "Cooled to {target} °C. The machine is in Standby."
 msgstr "{target} °C まで冷却しました。マシンはスタンバイ中です。"
 
-#: src/components/PumpFlowCalibration/manual/runShot.js
+#: src/components/PumpFlowCalibration/manual/putBack.js
 msgid "Could not delete calibration profile: {message}"
 msgstr "キャリブレーションプロファイルを削除できませんでした: {message}"
 
@@ -1208,7 +1212,7 @@ msgstr "この画像を読み込めませんでした。"
 msgid "Could not remove image"
 msgstr "画像を削除できませんでした"
 
-#: src/components/PumpFlowCalibration/manual/runShot.js
+#: src/components/PumpFlowCalibration/manual/putBack.js
 msgid "Could not restore previous profile: {message}"
 msgstr "以前のプロファイルを復元できませんでした: {message}"
 
@@ -2330,6 +2334,10 @@ msgstr "全体のメトリクス平均"
 msgid "Go Home"
 msgstr "ホームへ"
 
+#: src/components/LeftOverProfileBanner.jsx
+msgid "Go to Standby and select {label}"
+msgstr "スタンバイにして {label} を選択"
+
 #: src/pages/SetupWizard/WifiStep.jsx
 msgid "Good"
 msgstr "良好"
@@ -3308,7 +3316,7 @@ msgstr "メモはありません"
 msgid "No other machines found."
 msgstr "他のマシンが見つかりません。"
 
-#: src/components/PumpFlowCalibration/manual/runShot.js
+#: src/components/PumpFlowCalibration/manual/putBack.js
 msgid "No other profile found to switch back to."
 msgstr "切り替えて戻れる他のプロファイルが見つかりません。"
 
@@ -3406,6 +3414,7 @@ msgid "Not connected"
 msgstr "未接続"
 
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+#: src/components/PumpFlowCalibration/manual/putBack.js
 #: src/components/PumpFlowCalibration/manual/runShot.js
 msgid "Not connected to the machine"
 msgstr "マシンに接続されていません"
@@ -6028,6 +6037,10 @@ msgstr "グラインダーはこのアドレスで GaggiMate に接続するた�
 msgid "The heater runs at full power for up to 10 seconds. The test passes as soon as the boiler temperature has risen by a few degrees, which can take up to 30 more seconds on a larger boiler."
 msgstr "ヒーターを最大出力で最長 10 秒間動作させます。ボイラーの温度が数度上昇した時点でテストは合格です。大きなボイラーでは、さらに最長 30 秒かかる場合があります。"
 
+#: src/app/AppSettings.jsx
+msgid "The latest update needs a newer version of the app. Install that first."
+msgstr "最新のアップデートには、より新しいバージョンのアプリが必要です。先にアプリを更新してください。"
+
 #: src/components/PumpFlowCalibration/manual/runShot.js
 msgid "The machine did not start the run."
 msgstr "マシンが計測を開始しませんでした。"
@@ -6168,6 +6181,10 @@ msgstr "テーマ"
 #: src/pages/Settings/tabs/GeneralTab.jsx
 msgid "Theme & Notifications"
 msgstr "テーマと通知"
+
+#: src/components/LeftOverProfileBanner.jsx
+msgid "There is no other profile to brew with. Create one on the Profiles page."
+msgstr "抽出に使える他のプロファイルがありません。プロファイルページで作成してください。"
 
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "Thermal Feedforward Gain"
