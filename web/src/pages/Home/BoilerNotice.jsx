@@ -76,7 +76,7 @@ export function BoilerNotice({ guard, temperature, target, isActive, startCoolin
       )}
       {asking && (
         <CoolBoilerModal
-          boiler={Math.round(temperature)}
+          boiler={hotDegrees(temperature)}
           target={Math.round(target)}
           onBack={() => setAsking(false)}
           onStart={() => {

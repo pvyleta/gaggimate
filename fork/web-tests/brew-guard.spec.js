@@ -19,7 +19,7 @@ test('a boiler above the limit takes the start button away and offers cooling', 
   machine.handlers['req:cool:start'] = () => null;
   await page.getByRole('button', { name: 'Cool the boiler' }).click();
   await expect(page.getByRole('dialog')).toContainText(
-    'Boiler 156 °C, stops at 93 °C.',
+    'Boiler 157 °C, stops at 93 °C.',
   );
   expect(machine.sent('req:cool:start')).toHaveLength(0);
   await page.getByRole('button', { name: 'Start cooling' }).click();
