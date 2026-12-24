@@ -6,18 +6,16 @@ import { CoolBoilerModal } from './CoolBoilerModal.jsx';
 
 function useResultText(result) {
   const { t } = useLingui();
-  if (result === 'cooled') return t`Cooled. Close the steam valve.`;
-  if (result === 'stopped') return t`Cooling stopped. Close the steam valve.`;
-  if (result === 'stalled')
-    return t`Stopped: the boiler isn't cooling. Check the steam valve and the tank.`;
-  if (result === 'timed-out')
-    return t`Stopped after a minute, not cool yet. Check the tank before you start again.`;
-  if (result === 'tank-low') return t`Cooling stopped: the tank is low. Close the steam valve.`;
+  if (result === 'cooled') return t`Cooled. Close the wand.`;
+  if (result === 'stopped') return t`Cooling stopped. Close the wand.`;
+  if (result === 'stalled') return t`Stopped, not cooling. Check the wand and the tank.`;
+  if (result === 'timed-out') return t`Stopped after 60 s, not cool yet. Check the tank.`;
+  if (result === 'tank-low') return t`Cooling stopped, tank low. Close the wand.`;
   return null;
 }
 
 // Below the brew button: a boiler too hot to brew, and cooling it through the steam wand (utils/brewGuard.js).
-export function BoilerNotice({ guard, temperature, isActive, startCooling }) {
+export function BoilerNotice({ guard, temperature, target, isActive, startCooling }) {
   const { t } = useLingui();
   const [asking, setAsking] = useState(false);
   const [dismissed, setDismissed] = useState(false);
@@ -62,8 +60,8 @@ export function BoilerNotice({ guard, temperature, isActive, startCooling }) {
       {tooHot && (
         <p className={line}>
           {minutes === null
-            ? t`Too hot to brew: ${degrees} °C. Brewing is possible from ${limit} °C.`
-            : t`Too hot to brew: ${degrees} °C. Brewing is possible from ${limit} °C, in about ${minutes} min.`}
+            ? t`Too hot to brew: ${degrees} °C. Wait for ${limit} °C.`
+            : t`Too hot to brew: ${degrees} °C. Wait for ${limit} °C, about ${minutes} min.`}
         </p>
       )}
       {guard.cooling === 'tank-low' && (
@@ -78,6 +76,7 @@ export function BoilerNotice({ guard, temperature, isActive, startCooling }) {
       )}
       {asking && (
         <CoolBoilerModal
+          target={Math.round(target)}
           onBack={() => setAsking(false)}
           onStart={() => {
             setAsking(false);
@@ -92,6 +91,7 @@ export function BoilerNotice({ guard, temperature, isActive, startCooling }) {
 BoilerNotice.propTypes = {
   guard: PropTypes.object.isRequired,
   temperature: PropTypes.number,
+  target: PropTypes.number,
   isActive: PropTypes.bool.isRequired,
   startCooling: PropTypes.func.isRequired,
 };

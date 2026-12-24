@@ -669,6 +669,10 @@ msgstr "Bluetooth-Waage"
 msgid "Bluetooth, {rssi}dB (Roundtrip: {lat} ms, Resends: {rtx})"
 msgstr "Bluetooth, {rssi}dB (Roundtrip: {lat} ms, Wiederholungen: {rtx})"
 
+#: src/pages/Home/BrewConfirmModal.jsx
+msgid "Boiler {boiler} °C, target {target} °C."
+msgstr ""
+
 #: src/app/notifications.js
 msgid "Boiler at {temperature} °C"
 msgstr "Boiler bei {temperature} °C"
@@ -1172,15 +1176,15 @@ msgid "Cooled to {target} °C. The machine is in Standby."
 msgstr "Auf {target} °C abgekühlt. Die Maschine ist im Standby."
 
 #: src/pages/Home/BoilerNotice.jsx
-msgid "Cooled. Close the steam valve."
+msgid "Cooled. Close the wand."
 msgstr ""
 
 #: src/pages/Home/BoilerNotice.jsx
-msgid "Cooling stopped: the tank is low. Close the steam valve."
+msgid "Cooling stopped, tank low. Close the wand."
 msgstr ""
 
 #: src/pages/Home/BoilerNotice.jsx
-msgid "Cooling stopped. Close the steam valve."
+msgid "Cooling stopped. Close the wand."
 msgstr ""
 
 #: src/pages/Home/cards/ProfileCard.jsx
@@ -3608,6 +3612,10 @@ msgstr "Status-Aktionsmenü öffnen"
 msgid "Open the Home app on your iOS device, select Add Accessory, and enter the setup code shown above."
 msgstr "Öffne die Home-App auf deinem iOS-Gerät, wähle Gerät hinzufügen und gib den oben angezeigten Setup-Code ein."
 
+#: src/pages/Home/CoolBoilerModal.jsx
+msgid "Open the steam wand into a jug: steam, then water. It stops at {target} °C."
+msgstr ""
+
 #: src/pages/ShotAnalyzer/components/EmptyState.jsx
 msgid "Opens imported external shots and profiles temporarily without saving them to the browser library."
 msgstr "Öffnet importierte externe Shots und Profile vorübergehend, ohne sie in der Browserbibliothek zu speichern."
@@ -4314,10 +4322,6 @@ msgstr "Ziel für gepumptes Wasser"
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 msgid "pumped, estimated"
 msgstr "gepumpt, geschätzt"
-
-#: src/pages/Home/CoolBoilerModal.jsx
-msgid "Put the steam wand in a deep, empty jug and open the steam valve. Steam comes out first, then hot water."
-msgstr ""
 
 #: src/pages/Statistics/utils/statisticsSearchDsl.js
 msgid "Query clause {clauseNumber}: {valueError}"
@@ -5615,7 +5619,11 @@ msgid "Stop when"
 msgstr "Stoppen, wenn"
 
 #: src/pages/Home/BoilerNotice.jsx
-msgid "Stopped after a minute, not cool yet. Check the tank before you start again."
+msgid "Stopped after 60 s, not cool yet. Check the tank."
+msgstr ""
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Stopped, not cooling. Check the wand and the tank."
 msgstr ""
 
 #: src/pages/ShotAnalyzer/services/analyzer/exitReasons.js
@@ -5625,10 +5633,6 @@ msgstr "Gestoppt: manuell"
 #: src/pages/ShotAnalyzer/services/analyzer/exitReasons.js
 msgid "Stopped: Safety timeout"
 msgstr "Gestoppt: Sicherheits-Timeout"
-
-#: src/pages/Home/BoilerNotice.jsx
-msgid "Stopped: the boiler isn't cooling. Check the steam valve and the tank."
-msgstr ""
 
 #: src/components/BoilerCooling.jsx
 msgid "Stopped. The machine is in Standby."
@@ -6014,10 +6018,6 @@ msgstr "Das BLDC-Pumpen-Addon wurde in deinem System erkannt. Mit den folgenden 
 msgid "The boiler is already hot, so the heater works."
 msgstr "Der Boiler ist bereits heiß, die Heizung funktioniert also."
 
-#: src/pages/Home/BrewConfirmModal.jsx
-msgid "The boiler is at {boiler} °C, the target is {target} °C."
-msgstr ""
-
 #: src/app/appSettings.js
 msgid "The boiler reached brew temperature."
 msgstr "Der Boiler hat die Brühtemperatur erreicht."
@@ -6306,11 +6306,11 @@ msgid "Toggle pinned shots first"
 msgstr "Angeheftete Shots zuerst umschalten"
 
 #: src/pages/Home/BoilerNotice.jsx
-msgid "Too hot to brew: {degrees} °C. Brewing is possible from {limit} °C, in about {minutes} min."
+msgid "Too hot to brew: {degrees} °C. Wait for {limit} °C, about {minutes} min."
 msgstr ""
 
 #: src/pages/Home/BoilerNotice.jsx
-msgid "Too hot to brew: {degrees} °C. Brewing is possible from {limit} °C."
+msgid "Too hot to brew: {degrees} °C. Wait for {limit} °C."
 msgstr ""
 
 #: src/pages/ShotAnalyzer/components/analysisTable/AnalysisTable.jsx

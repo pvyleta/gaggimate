@@ -669,6 +669,10 @@ msgstr "蓝牙秤"
 msgid "Bluetooth, {rssi}dB (Roundtrip: {lat} ms, Resends: {rtx})"
 msgstr "蓝牙，{rssi}dB（往返：{lat} ms，重发：{rtx}）"
 
+#: src/pages/Home/BrewConfirmModal.jsx
+msgid "Boiler {boiler} °C, target {target} °C."
+msgstr ""
+
 #: src/app/notifications.js
 msgid "Boiler at {temperature} °C"
 msgstr "锅炉温度 {temperature} °C"
@@ -1172,15 +1176,15 @@ msgid "Cooled to {target} °C. The machine is in Standby."
 msgstr "已冷却到 {target} °C。机器处于待机状态。"
 
 #: src/pages/Home/BoilerNotice.jsx
-msgid "Cooled. Close the steam valve."
+msgid "Cooled. Close the wand."
 msgstr ""
 
 #: src/pages/Home/BoilerNotice.jsx
-msgid "Cooling stopped: the tank is low. Close the steam valve."
+msgid "Cooling stopped, tank low. Close the wand."
 msgstr ""
 
 #: src/pages/Home/BoilerNotice.jsx
-msgid "Cooling stopped. Close the steam valve."
+msgid "Cooling stopped. Close the wand."
 msgstr ""
 
 #: src/pages/Home/cards/ProfileCard.jsx
@@ -3608,6 +3612,10 @@ msgstr "打开状态操作菜单"
 msgid "Open the Home app on your iOS device, select Add Accessory, and enter the setup code shown above."
 msgstr "在 iOS 设备上打开“家庭”App，选择“添加配件”，然后输入上方显示的设置代码。"
 
+#: src/pages/Home/CoolBoilerModal.jsx
+msgid "Open the steam wand into a jug: steam, then water. It stops at {target} °C."
+msgstr ""
+
 #: src/pages/ShotAnalyzer/components/EmptyState.jsx
 msgid "Opens imported external shots and profiles temporarily without saving them to the browser library."
 msgstr "临时打开导入的外部萃取和曲线，不保存到浏览器库中。"
@@ -4314,10 +4322,6 @@ msgstr "泵水量目标"
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 msgid "pumped, estimated"
 msgstr "泵出量（估算）"
-
-#: src/pages/Home/CoolBoilerModal.jsx
-msgid "Put the steam wand in a deep, empty jug and open the steam valve. Steam comes out first, then hot water."
-msgstr ""
 
 #: src/pages/Statistics/utils/statisticsSearchDsl.js
 msgid "Query clause {clauseNumber}: {valueError}"
@@ -5615,7 +5619,11 @@ msgid "Stop when"
 msgstr "停止条件"
 
 #: src/pages/Home/BoilerNotice.jsx
-msgid "Stopped after a minute, not cool yet. Check the tank before you start again."
+msgid "Stopped after 60 s, not cool yet. Check the tank."
+msgstr ""
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Stopped, not cooling. Check the wand and the tank."
 msgstr ""
 
 #: src/pages/ShotAnalyzer/services/analyzer/exitReasons.js
@@ -5625,10 +5633,6 @@ msgstr "已停止：手动"
 #: src/pages/ShotAnalyzer/services/analyzer/exitReasons.js
 msgid "Stopped: Safety timeout"
 msgstr "已停止：安全超时"
-
-#: src/pages/Home/BoilerNotice.jsx
-msgid "Stopped: the boiler isn't cooling. Check the steam valve and the tank."
-msgstr ""
 
 #: src/components/BoilerCooling.jsx
 msgid "Stopped. The machine is in Standby."
@@ -6014,10 +6018,6 @@ msgstr "系统中检测到 BLDC 泵附加组件。你可以使用以下数值更
 msgid "The boiler is already hot, so the heater works."
 msgstr "锅炉已经是热的，说明加热器工作正常。"
 
-#: src/pages/Home/BrewConfirmModal.jsx
-msgid "The boiler is at {boiler} °C, the target is {target} °C."
-msgstr ""
-
 #: src/app/appSettings.js
 msgid "The boiler reached brew temperature."
 msgstr "锅炉已达到冲煮温度。"
@@ -6306,11 +6306,11 @@ msgid "Toggle pinned shots first"
 msgstr "切换固定萃取优先"
 
 #: src/pages/Home/BoilerNotice.jsx
-msgid "Too hot to brew: {degrees} °C. Brewing is possible from {limit} °C, in about {minutes} min."
+msgid "Too hot to brew: {degrees} °C. Wait for {limit} °C, about {minutes} min."
 msgstr ""
 
 #: src/pages/Home/BoilerNotice.jsx
-msgid "Too hot to brew: {degrees} °C. Brewing is possible from {limit} °C."
+msgid "Too hot to brew: {degrees} °C. Wait for {limit} °C."
 msgstr ""
 
 #: src/pages/ShotAnalyzer/components/analysisTable/AnalysisTable.jsx

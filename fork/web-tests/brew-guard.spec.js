@@ -12,13 +12,13 @@ test('a boiler above the limit takes the start button away and offers cooling', 
   await expect(start(page)).toBeVisible();
   machine.status({ ct: 156.4, bg: HOT });
   await expect(
-    page.getByText('Too hot to brew: 157 °C. Brewing is possible from 98 °C, in about 14 min.'),
+    page.getByText('Too hot to brew: 157 °C. Wait for 98 °C, about 14 min.'),
   ).toBeVisible();
   await expect(start(page)).toBeHidden();
 
   machine.handlers['req:cool:start'] = () => null;
   await page.getByRole('button', { name: 'Cool the boiler' }).click();
-  await expect(page.getByRole('dialog')).toContainText('open the steam valve');
+  await expect(page.getByRole('dialog')).toContainText('It stops at 93 °C.');
   expect(machine.sent('req:cool:start')).toHaveLength(0);
   await page.getByRole('button', { name: 'Start cooling' }).click();
   await expect.poll(() => machine.sent('req:cool:start').length).toBe(1);
@@ -57,10 +57,10 @@ test('while it cools the dashboard counts down, stops on a press and says how it
   await expect.poll(() => machine.sent('req:process:deactivate').length).toBe(1);
 
   machine.status({ ct: 93, bg: { ...NORMAL, cr: 1 }, process: null });
-  await expect(page.getByText('Cooled. Close the steam valve.')).toBeVisible();
+  await expect(page.getByText('Cooled. Close the wand.')).toBeVisible();
   await expect(start(page)).toBeVisible();
   await page.getByRole('button', { name: 'OK' }).click();
-  await expect(page.getByText('Cooled. Close the steam valve.')).toBeHidden();
+  await expect(page.getByText('Cooled. Close the wand.')).toBeHidden();
 });
 
 test('off the target the question names both temperatures, once', async ({ page, machine }) => {
@@ -73,7 +73,7 @@ test('off the target the question names both temperatures, once', async ({ page,
   await expect.poll(() => machine.sent('req:process:activate').length).toBe(1);
   machine.event({ tp: 'evt:brew:confirm', warn: [{ k: 'temperature', l: 1 }] });
   const dialog = page.getByRole('dialog');
-  await expect(dialog).toContainText('The boiler is at 96 °C, the target is 93 °C.');
+  await expect(dialog).toContainText('Boiler 96 °C, target 93 °C.');
   await expect(dialog).not.toContainText('Temperature not stable');
   await page.getByRole('button', { name: 'Start anyway' }).click();
   await expect.poll(() => machine.sent('req:process:activate').at(-1).ignoreWarnings).toBe(true);

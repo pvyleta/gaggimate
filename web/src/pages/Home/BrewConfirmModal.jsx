@@ -23,7 +23,7 @@ export function BrewConfirmModal({ warnings, temperatures = null, onBack, onIgno
         {temperatures && (
           <p className='py-2 text-sm'>
             <Trans>
-              The boiler is at {boiler} °C, the target is {target} °C.
+              Boiler {boiler} °C, target {target} °C.
             </Trans>
           </p>
         )}

@@ -138,6 +138,7 @@ export function ActionCard({
         <BoilerNotice
           guard={brewGuard}
           temperature={currentTemperature}
+          target={targetTemperature}
           isActive={isActive || isFinished}
           startCooling={startCooling}
         />
