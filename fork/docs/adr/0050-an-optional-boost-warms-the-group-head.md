@@ -20,7 +20,8 @@ extra heat must leave the boiler again before the shot.
 1. **A setting, "Boost Warm-up"** (`gw_on`, off by default), in the module env and the simulator (`GM_GROUP_WARMUP`). The
    controller is unchanged: the module only sends a different setpoint.
 2. **When:** on a start from standby or boot in Brew, with the boiler more than 5 C below the target and a boost of at
-   least 1 C above it.
+   least 1 C above it. A start that finds a process running, such as the Boiler Fill plugin's pump run at power-on,
+   waits up to 15 s for it to end, then hands over to plain heating.
 3. **How:** the boiler's setpoint is `target + (C * rate - 1) * (target - offset - T0)`, at most 130 C (raw), until the
    heater has delivered `C * (target - T0)` full-power seconds, then the target; the boiler coasts down into the group.
    The boost temperature assumes a steady start (boiler and group at `T0`): the boiler's heat above the target, at

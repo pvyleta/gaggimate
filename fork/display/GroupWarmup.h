@@ -50,9 +50,10 @@ constexpr float MAX_DECAY_RATIO = 0.9f;     // slower decays are not extrapolate
 constexpr uint32_t MAX_BOOST_MS = 15 * 60000UL;
 constexpr uint32_t MAX_SETTLE_MS = 40 * 60000UL;
 constexpr uint32_t MAX_STEP_MS = 5000; // longer gaps between updates are not integrated
-// A start waits this long for the machine to be idle: at power-on the Boiler Fill plugin runs the pump for a few seconds
-// just as Brew begins. A start still busy after this hands over to plain heating.
-constexpr uint32_t START_WAIT_MS = 60UL * 1000UL;
+// A start that finds a process running waits this long for it to end: at power-on the Boiler Fill plugin runs the pump
+// for a few seconds (5 s by default) just as Brew begins. Short, so that a shot pulled at once does not skew T0; a start
+// still busy after it hands over to plain heating. A process begun after the start ends the boost as usual.
+constexpr uint32_t START_WAIT_MS = 15UL * 1000UL;
 constexpr float DEFAULT_RATE_C_PER_S = 1.2f; // boiler rise at full power without an autotune
 constexpr float DEFAULT_C_FACTOR = 1.4f;     // C default = factor / rate
 constexpr float MIN_C_FACTOR = 1.0f;         // C bounds, times 1 / rate: never less than the boiler alone,
