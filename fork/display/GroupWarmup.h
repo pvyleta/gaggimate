@@ -392,8 +392,11 @@ class Warmup {
         groupWarmEst = false; // warm for the old target only
         if (phase == Phase::Boost)
             boostC = std::fmax(target, boostFor(t0, target));
-        else if (phase == Phase::Settle)
+        else if (phase == Phase::Settle) {
+            hold = true; // a lower target leaves the boiler above it; update() frees shots once it is down there
+            holdSinceMs = nowMs;
             startSettle(nowMs);
+        }
     }
 
     // Runs the estimate forward: the boiler coasts down with the heater off, giving its heat to the group (whose share

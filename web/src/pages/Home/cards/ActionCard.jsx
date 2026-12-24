@@ -125,7 +125,7 @@ export function ActionCard({
       )}
       {brewHeld && !tooHot && (
         <span className='text-warning col-span-full py-2 text-center text-sm font-medium'>
-          {t`Boost warm-up. Wait for ${targetC} °C.`}
+          {t`Boost warm-up. Shots once it cools to ${targetC} °C.`}
         </span>
       )}
       {groupWarming && !brewHeld && (
