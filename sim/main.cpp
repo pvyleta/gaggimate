@@ -154,6 +154,21 @@ int main(int argc, char **argv) {
         req->send(200, "text/plain", "ok\n");
     });
 #endif
+    //   POST /sim/boiler?temp=112&hold=1       the mock's boiler at 112 C (raw, before the Temperature Offset), held there
+    //   with hold=1, else left to the model; the answer says whether the module checks the boiler before a shot
+    gm_web_sim_route("/sim/boiler", [](AsyncWebServerRequest *req) {
+        const float temp = req->arg("temp").toFloat();
+        if (req->method() != HTTP_POST || !(temp > 0.0f)) {
+            req->send(400, "text/plain", "POST /sim/boiler?temp=C[&hold=0|1]\n");
+            return;
+        }
+        controller.getClientController()->simulateBoilerTemperature(temp, req->arg("hold").toInt() != 0);
+#ifdef GM_BREW_GUARD
+        req->send(200, "text/plain", "guard=1\n");
+#else
+        req->send(200, "text/plain", "guard=0\n");
+#endif
+    });
     gm_web_sim_route("/sim/controller/heater", [](AsyncWebServerRequest *req) {
         req->send(200, "text/plain", controller.getClientController()->lastBoilerStepResponse() + "\n");
     });

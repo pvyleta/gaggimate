@@ -8,6 +8,7 @@
 #include "DrinksWidgets.h"
 #include <DrinksPlugin.h>
 #include <GroupView.h>
+#include <GuardView.h>
 #include <ProfilePlan.h>
 
 #include <algorithm>
@@ -56,6 +57,7 @@ const lv_color_t kCremaLight = lv_color_hex(0xE6C08C);
 const lv_color_t kStopRed = lv_color_hex(0xC0392B);
 const lv_color_t kMuted = lv_color_hex(0xB8AFA4);
 const lv_color_t kPressedCream = lv_color_hex(0xA89F94);
+const lv_color_t kTooHot = lv_color_hex(0xE04A1E);
 
 // The graph button's sketch of a rising line, in its own 84 px box.
 const lv_point_t kGraphSketch[] = {{24, 52}, {36, 40}, {44, 46}, {60, 30}};
@@ -150,9 +152,16 @@ void DrinksShot::init() {
     lv_obj_set_style_bg_color(_start, kPressedCream, LV_STATE_PRESSED);
     lv_obj_set_style_transform_width(_start, -4, LV_STATE_PRESSED);
     lv_obj_set_style_transform_height(_start, -4, LV_STATE_PRESSED);
-    lv_obj_t *play = label(_start, &lv_font_montserrat_34, lv_color_black());
-    lv_label_set_text(play, LV_SYMBOL_PLAY);
-    lv_obj_align(play, LV_ALIGN_CENTER, 3, 0);
+    _play = label(_start, &lv_font_montserrat_34, lv_color_black());
+    lv_label_set_text(_play, LV_SYMBOL_PLAY);
+    lv_obj_align(_play, LV_ALIGN_CENTER, 3, 0);
+    // A boiler too hot to brew: Start cools it instead (#470).
+    _snow = lv_img_create(_start);
+    lv_img_set_src(_snow, &drinks_icon_snow);
+    lv_obj_set_style_img_recolor(_snow, lv_color_black(), 0);
+    lv_obj_set_style_img_recolor_opa(_snow, LV_OPA_COVER, 0);
+    lv_obj_center(_snow);
+    lv_obj_add_flag(_snow, LV_OBJ_FLAG_HIDDEN);
     // Where the swipe goes: up, back to the drinks, as the home's arrow to the menu.
     _backHint = label(_root, &lv_font_montserrat_14, lv_color_hex(0x8A8F99));
     lv_label_set_text(_backHint, LV_SYMBOL_UP);
@@ -253,18 +262,66 @@ void DrinksShot::tintStatusBar() {
 
 void DrinksShot::updateGroupHint(View view) {
     const group_view::GroupView group = group_view::groupView(_controller);
+    const guard_view::GuardView boiler = guard_view::guardView(_controller);
     char buf[24];
-    const char *text = group_view::statusText(group, buf, sizeof(buf));
+    const char *text = guard_view::statusText(boiler, buf, sizeof(buf));
+    if (text == nullptr)
+        text = group_view::statusText(group, buf, sizeof(buf));
     const bool ready = view == View::Ready || view == View::Plan;
     if (text != nullptr && setText(_groupHint, text)) {
         lv_obj_update_layout(_groupHint);
         centreAt(_groupHint, kGroupHintX, kTop / 2);
     }
     setHidden(_groupHint, !ready || text == nullptr);
-    // While the boost holds shots, Start shows that it waits.
-    const lv_opa_t opa = ready && group.held ? LV_OPA_40 : LV_OPA_COVER;
+    showBoiler(ready, boiler);
+    // While the boost holds shots, or the boiler is too hot with no way to cool it here, Start shows that it waits.
+    const lv_opa_t opa = ready && (group.held || (boiler.tooHot && !_startCools)) ? LV_OPA_40 : LV_OPA_COVER;
     if (lv_obj_get_style_opa(_start, 0) != opa)
         lv_obj_set_style_opa(_start, opa, 0);
+}
+
+// Too hot to brew (#470): the boiler's temperature in place of the target, the limit under it, and Start cools.
+void DrinksShot::showBoiler(bool ready, const guard_view::GuardView &boiler) {
+    const bool hot = ready && boiler.tooHot;
+    const bool cools = hot && boiler.cooling == guard_view::GuardView::Cooling::Possible;
+    if (cools != _startCools) {
+        _startCools = cools;
+        setHidden(_play, cools);
+        setHidden(_snow, !cools);
+        setStartLabel(_startGrinds);
+    }
+    if (!hot && !_hotShown)
+        return;
+    char buf[48];
+    if (hot) {
+        std::snprintf(buf, sizeof(buf),
+                      "%.0f \xC2\xB0"
+                      "C",
+                      _controller->getCurrentTemp());
+        if (!_hotShown)
+            lv_obj_set_style_text_color(_sub, kTooHot, 0);
+        setText(_sub, buf);
+        std::snprintf(buf, sizeof(buf),
+                      boiler.cooling == guard_view::GuardView::Cooling::TankLow
+                          ? "Brew at %.0f\xC2\xB0 or below \xC2\xB7 tank low"
+                          : "Brew at %.0f\xC2\xB0 or below",
+                      boiler.limit);
+        setCaptionText(buf);
+    } else {
+        _hotShown = false;
+        lv_obj_set_style_text_color(_sub, kCream, 0);
+        if (!ready)
+            return; // the shot or its summary writes its own
+        std::snprintf(buf, sizeof(buf),
+                      "%.0f \xC2\xB0"
+                      "C",
+                      _controller->getTargetTemp());
+        setText(_sub, buf);
+        setCaptionText(_profileName.c_str());
+    }
+    _hotShown = hot;
+    lv_obj_update_layout(_sub);
+    centreAt(_sub, kWidth / 2, kSubY - 6);
 }
 
 void DrinksShot::setChildren(View view) {
@@ -797,6 +854,8 @@ void DrinksShot::fill(const drinks::Drink &drink) {
                   "C",
                   _controller->getTargetTemp());
     lv_obj_set_style_text_font(_sub, &drinks_font_value_28, 0); // the target, as big as the home shows it
+    lv_obj_set_style_text_color(_sub, kCream, 0);
+    _hotShown = false; // showBoiler() puts the boiler back if it is too hot
     lv_label_set_text(_sub, buf);
     lv_obj_update_layout(_root);
     placeNumber();
@@ -810,7 +869,10 @@ std::string DrinksShot::keyOf(const drinks::Drink &drink) const {
     const float target = p.isVolumetric() && _controller->isVolumetricAvailable() ? p.getTotalVolume() : 0.0f;
     char buf[48];
     std::snprintf(buf, sizeof(buf), "|%d|%.0f|%.0f|", static_cast<int>(drink.icon), target, _controller->getTargetTemp());
-    return drink.id + "|" + drink.name + "|" + p.label.c_str() + buf + (_controller->drinkGrindsNow() ? "g" : "b");
+    const guard_view::GuardView boiler = guard_view::guardView(_controller);
+    const int hot = boiler.tooHot ? static_cast<int>(_controller->getCurrentTemp() + 0.5f) : 0; // as showBoiler() draws it
+    return drink.id + "|" + drink.name + "|" + p.label.c_str() + buf + (_controller->drinkGrindsNow() ? "g" : "b") +
+           std::to_string(hot) + (boiler.cooling == guard_view::GuardView::Cooling::Possible ? "c" : "");
 }
 
 void DrinksShot::prepare(const drinks::Drink &drink) {
@@ -1032,8 +1094,9 @@ void DrinksShot::loop() {
         show(View::Hidden);
         return;
     }
+    // Another process (the boiler's cooling, #470) shows on its own screen.
     if ((_view == View::Ready || _view == View::Plan) &&
-        (mode != MODE_BREW || _ui->isBrewConfirmVisible() || now - _readyAtMs >= kReadyShownMs)) {
+        (mode != MODE_BREW || _ui->isBrewConfirmVisible() || _controller->isActive() || now - _readyAtMs >= kReadyShownMs)) {
         show(View::Hidden);
         return;
     }
@@ -1106,7 +1169,7 @@ void DrinksShot::setCaption(const std::string &name, const std::string &profile)
 void DrinksShot::setStartLabel(bool grind) {
     // What the press does: a drink that grinds first grinds, and the press after it brews.
     _startGrinds = grind;
-    lv_label_set_text(_startLabel, grind ? "Grind" : "Brew");
+    lv_label_set_text(_startLabel, _startCools ? "Cool" : grind ? "Grind" : "Brew");
     lv_obj_update_layout(_startLabel);
     centreAt(_startLabel, kColumnX[3], kNameY);
 }
@@ -1277,6 +1340,13 @@ void DrinksShot::start() {
     }
     if (group_view::groupView(_controller).held)
         return; // the boost or its coast: the warm-up holds the shot, and the status bar says why
+    const guard_view::GuardView boiler = guard_view::guardView(_controller);
+    if (boiler.tooHot) {
+        // Held until the boiler falls to the limit; Start cools it where it can, after a question.
+        if (boiler.cooling == guard_view::GuardView::Cooling::Possible)
+            DrinksPlugin::instance().askCooling();
+        return;
+    }
     if (DrinksPlugin::instance().askBeforeBrew())
         return;              // the group still warms: DrinksAsk asks, and its Brew now brews
     _controller->activate(); // the next loop() sees the brew and runs the shot from here

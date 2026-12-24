@@ -37,6 +37,12 @@ class DrinksPlugin : public Plugin {
     void brewNow();
     void dontBrew() { _askingAboutGroup = false; }
 
+    // Cooling the boiler through the steam wand (#470) asks first, for a jug under the wand and its valve open.
+    void askCooling() { _askingAboutCooling = true; }
+    bool askingAboutCooling() const { return _askingAboutCooling; }
+    void coolNow();
+    void dontCool() { _askingAboutCooling = false; }
+
     static DrinksPlugin &instance();
 
   private:
@@ -57,6 +63,7 @@ class DrinksPlugin : public Plugin {
     std::atomic<bool> _groupAnswered{false};       // Brew now: the next ask lets the brew through
     std::atomic<bool> _answeredBeforeGrind{false}; // and the brew after the drink's grind
     uint32_t _askedAtMs = 0;
+    std::atomic<bool> _askingAboutCooling{false};
 
     void startHeldFill();
 

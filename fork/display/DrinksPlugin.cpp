@@ -6,6 +6,7 @@
 #include <Arduino.h>
 #include <DrinkStore.h>
 #include <GroupView.h>
+#include <GuardView.h>
 #include <display/core/Controller.h>
 #include <display/core/PluginManager.h>
 #include <display/core/constants.h>
@@ -195,6 +196,10 @@ bool DrinksPlugin::askBeforeBrew() {
     // (another drink, steam, standby), the answer goes with it.
     if (_answeredBeforeGrind.exchange(false) && !grinds && _controller->drinkIsGround())
         return false;
+    // A boiler too hot holds the shot, and one off its target asks the controller's question, which covers the group's.
+    const guard_view::GuardView boiler = guard_view::guardView(_controller);
+    if (boiler.tooHot || boiler.offTarget)
+        return false;
     const group_view::GroupView group = group_view::groupView(_controller);
     // A drink that grinds first asks before the grind, so that no coffee is ground for a shot that waits. During the
     // boost and its coast the warm-up holds shots itself.
@@ -204,6 +209,13 @@ bool DrinksPlugin::askBeforeBrew() {
     _askedAtMs = millis();
     _askingAboutGroup = true;
     return true;
+}
+
+void DrinksPlugin::coolNow() {
+    _askingAboutCooling = false;
+#ifdef GM_BREW_GUARD
+    _controller->startCooling();
+#endif
 }
 
 void DrinksPlugin::brewNow() {

@@ -52,7 +52,7 @@ void MockController::update() {
     const float tau = targetTemp > 0.0f ? 12.0f / GM_SIM_HEATING_SPEED : 90.0f;
     const float dest = targetTemp > 0.0f ? targetTemp : ambient;
     const float gain = (dest - temperature) * (1.0f - expf(-dt / tau));
-    temperature += gain;
+    temperature = heldTemp > 0.0f ? heldTemp : temperature + gain;
 
     // The pump is "active" when the display asks for any drive.
     const bool pumpActive = pumpPower > 1.0f || targetPressure > 0.1f || targetFlow > 0.1f;

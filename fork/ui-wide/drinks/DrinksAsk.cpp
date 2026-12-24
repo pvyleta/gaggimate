@@ -6,7 +6,9 @@
 #include "DrinksAssets.h"
 #include "DrinksWidgets.h"
 #include <DrinksPlugin.h>
+#include <GuardView.h>
 #include <cstdint>
+#include <cstdio>
 #include <display/core/Controller.h>
 #include <display/ui/default/DefaultUI.h>
 #include <eez/actions.h>
@@ -48,24 +50,68 @@ void DrinksAsk::init() {
         return b;
     };
     button(kWidth / 2 - 90, true, &_noLabel); // the safe answer is the filled one
-    lv_obj_set_user_data(button(kWidth / 2 + 90, false, &_yesLabel), reinterpret_cast<void *>(1));
+    _yes = button(kWidth / 2 + 90, false, &_yesLabel);
+    lv_obj_set_user_data(_yes, reinterpret_cast<void *>(1));
     lv_obj_add_flag(_root, LV_OBJ_FLAG_HIDDEN);
 }
+
+namespace {
+struct Wording {
+    const char *title, *text, *no, *yes; // yes nullptr: one button
+};
+
+Wording resultWording(uint8_t result) {
+    using R = guard_view::GuardView::Result;
+    switch (static_cast<R>(result)) {
+    case R::Cooled:
+        return {"Cooled", "Close the steam valve.", "OK", nullptr};
+    case R::Stalled:
+        return {"Not cooling", "Check the steam valve and the tank.", "OK", nullptr};
+    case R::TimedOut:
+        return {"Cooling time ran out", "Close the steam valve.", "OK", nullptr};
+    case R::TankLow:
+        return {"Tank low", "Fill the tank, and close the steam valve.", "OK", nullptr};
+    default:
+        return {"Cooling stopped", "Close the steam valve.", "OK", nullptr};
+    }
+}
+} // namespace
 
 void DrinksAsk::show(Question q) {
     _shown = q;
     setHidden(_root, q == Question::None);
     if (q == Question::None)
         return;
-    const bool group = q == Question::Group;
-    lv_label_set_text(_title, group ? "The group isn't fully warm yet" : "Brew anyway?");
-    lv_label_set_text(_text, group ? "The first shot may come out cooler." : _warnings.c_str());
-    lv_label_set_text(_noLabel, group ? "Wait" : "Back");
-    lv_label_set_text(_yesLabel, group ? "Brew now" : "Brew");
-    // Upstream's warning dialog covers the status bar too, so this one does; the group's question leaves it.
-    lv_obj_set_pos(_root, 0, group ? kTop : 0);
-    lv_obj_set_height(_root, group ? kHeight : kHeight + kTop);
-    lv_obj_set_style_pad_top(_root, group ? 0 : kTop, 0);
+    Wording w{};
+    switch (q) {
+    case Question::Group:
+        w = {"The group isn't fully warm yet", "The first shot may come out cooler.", "Wait", "Brew now"};
+        break;
+    case Question::Warnings:
+        w = {_warningsTitle.c_str(), _warnings.c_str(), _offTarget ? "Wait" : "Back", _offTarget ? "Brew now" : "Brew"};
+        break;
+    case Question::Cool:
+        w = {"Cool the boiler?", "Wand in a deep, empty jug, steam valve open. Steam comes out first, then hot water.", "Back",
+             "Cool"};
+        break;
+    default:
+        w = resultWording(_result);
+        break;
+    }
+    lv_label_set_text(_title, w.title);
+    lv_label_set_text(_text, w.text);
+    lv_label_set_text(_noLabel, w.no);
+    setHidden(_yes, w.yes == nullptr);
+    if (w.yes != nullptr)
+        lv_label_set_text(_yesLabel, w.yes);
+    // One answer sits in the middle.
+    lv_obj_t *no = lv_obj_get_parent(_noLabel);
+    lv_obj_set_x(no, (w.yes == nullptr ? kWidth / 2 : kWidth / 2 - 90) - kButtonW / 2);
+    // Upstream's warning dialog covers the status bar too, so the brew confirm does; the others leave it.
+    const bool full = q == Question::Warnings;
+    lv_obj_set_pos(_root, 0, full ? 0 : kTop);
+    lv_obj_set_height(_root, full ? kHeight + kTop : kHeight);
+    lv_obj_set_style_pad_top(_root, full ? kTop : 0, 0);
     lv_obj_center(_noLabel);
     lv_obj_center(_yesLabel);
     lv_obj_update_layout(_root);
@@ -74,16 +120,54 @@ void DrinksAsk::show(Question q) {
     lv_obj_move_foreground(_root); // over the screens built after it
 }
 
+// The brew confirm's wording: a boiler off the shot's temperature names both; the warnings set to Error follow.
+void DrinksAsk::wordWarnings() {
+    const guard_view::GuardView boiler = guard_view::guardView(_controller);
+    std::string title = "Brew anyway?";
+    std::string text;
+    _offTarget = boiler.offTarget;
+    if (_offTarget) {
+        const int shot = static_cast<int>(_controller->getProfileManager()->getSelectedProfile().temperature + 0.5f);
+        const int now = static_cast<int>(_controller->getCurrentTemp() + 0.5f);
+        char buf[96];
+        std::snprintf(buf, sizeof(buf), "The boiler isn't at %d\xC2\xB0 yet", shot);
+        title = buf;
+        std::snprintf(buf, sizeof(buf), "Boiler %d\xC2\xB0, this drink %d\xC2\xB0. The shot may taste different.", now, shot);
+        text = buf;
+    }
+    if (!_offTarget || _controller->getWarnings().hasError()) {
+        if (!text.empty())
+            text += "\n";
+        text += _controller->getWarnings().getLabels().c_str();
+    }
+    if (title != _warningsTitle || text != _warnings) {
+        _warningsTitle = title;
+        _warnings = text;
+        if (_shown == Question::Warnings)
+            show(Question::Warnings); // it changed while it showed
+    }
+}
+
 void DrinksAsk::loop() {
+    const guard_view::GuardView boiler = guard_view::guardView(_controller);
+    const uint8_t result = static_cast<uint8_t>(boiler.result);
+    // The module keeps how the cooling ended for a while; OK hides it here until another cooling ends.
+    if (result == 0 || boiler.cooling == guard_view::GuardView::Cooling::Running)
+        _resultSeen = false;
+    if (result != _result) {
+        _result = result;
+        _resultSeen = false;
+        if (_shown == Question::Cooled && result != 0)
+            show(Question::Cooled);
+    }
     Question want = Question::None;
     if (_ui->isBrewConfirmVisible()) {
         want = Question::Warnings;
-        const std::string warnings = _controller->getWarnings().getLabels().c_str();
-        if (warnings != _warnings) {
-            _warnings = warnings;
-            if (_shown == want)
-                show(want); // the list changed while it showed
-        }
+        wordWarnings();
+    } else if (DrinksPlugin::instance().askingAboutCooling()) {
+        want = Question::Cool;
+    } else if (_result != 0 && !_resultSeen && boiler.cooling != guard_view::GuardView::Cooling::Running) {
+        want = Question::Cooled;
     } else if (DrinksPlugin::instance().askingAboutGroup()) {
         want = Question::Group;
     }
@@ -94,16 +178,29 @@ void DrinksAsk::loop() {
 void DrinksAsk::onButton(lv_event_t *e) {
     auto *self = static_cast<DrinksAsk *>(lv_event_get_user_data(e));
     const bool yes = lv_obj_get_user_data(lv_event_get_current_target(e)) != nullptr;
-    if (self->_shown == Question::Warnings) {
+    switch (self->_shown) {
+    case Question::Warnings:
         // As upstream's warning dialog answers.
         if (yes)
             action_on_warning_ignore(e);
         else
             action_on_warning_back(e);
-    } else if (yes) {
-        DrinksPlugin::instance().brewNow();
-    } else {
-        DrinksPlugin::instance().dontBrew();
+        break;
+    case Question::Cool:
+        if (yes)
+            DrinksPlugin::instance().coolNow();
+        else
+            DrinksPlugin::instance().dontCool();
+        break;
+    case Question::Cooled:
+        self->_resultSeen = true;
+        break;
+    default:
+        if (yes)
+            DrinksPlugin::instance().brewNow();
+        else
+            DrinksPlugin::instance().dontBrew();
+        break;
     }
     self->loop();
 }

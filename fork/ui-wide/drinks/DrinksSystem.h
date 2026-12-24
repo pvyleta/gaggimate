@@ -14,7 +14,8 @@ class DefaultUI;
 //   for the controller, a fault, an update, the autotune), in red while the machine is in an error state;
 // - the welcome of a first start, with the QR code to set the machine up, and Continue;
 // - Info, from the status bar's Wi-Fi icon: the QR code of the web UI, the versions and the network;
-// - a cleaning program running (descale, a timed flush): its step, the time and Stop.
+// - a cleaning program running (descale, a timed flush): its step, the time and Stop; or the boiler cooling through the
+//   steam wand (#470): its temperature falling to the shot's.
 // Upstream's screen stays under it, and the controller's own handling of each case is unchanged.
 class DrinksSystem {
   public:
@@ -62,6 +63,10 @@ class DrinksSystem {
     bool _qrFilled = false;
 
     lv_obj_t *_program = nullptr; // under the status bar
+    lv_obj_t *_programSymbol = nullptr;
+    lv_obj_t *_programSnow = nullptr; // in the symbol's place while the boiler cools
+    bool _cooling = false;
+    float _coolFrom = 0.0f; // C, where the cooling started, for its bar
     lv_obj_t *_programName = nullptr;
     lv_obj_t *_programStep = nullptr;
     lv_obj_t *_programTime = nullptr;

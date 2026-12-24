@@ -8,9 +8,9 @@
 class Controller;
 class DefaultUI;
 
-// A question in the drinks' look, over every drinks screen. Two ask before a shot: the group head still warms
-// (DrinksPlugin::askBeforeBrew(): Wait or Brew now), or a warning set to Error stands (upstream's brew confirm: Back or
-// Brew anyway, with the warnings).
+// A question in the drinks' look, over every drinks screen. Before a shot: the group head still warms
+// (DrinksPlugin::askBeforeBrew(): Wait or Brew now), or the controller's brew confirm, for a boiler off its target or
+// a warning set to Error. Before cooling the boiler: Back or Cool; and how the cooling ended, with OK.
 class DrinksAsk {
   public:
     DrinksAsk(Controller *controller, DefaultUI *ui) : _controller(controller), _ui(ui) {}
@@ -19,9 +19,10 @@ class DrinksAsk {
     bool visible() const { return _shown != Question::None; }
 
   private:
-    enum class Question { None, Group, Warnings };
+    enum class Question { None, Group, Warnings, Cool, Cooled };
     static void onButton(lv_event_t *e);
     void show(Question q);
+    void wordWarnings();
 
     Controller *_controller;
     DefaultUI *_ui;
@@ -29,9 +30,14 @@ class DrinksAsk {
     lv_obj_t *_title = nullptr;
     lv_obj_t *_text = nullptr;
     lv_obj_t *_noLabel = nullptr;
+    lv_obj_t *_yes = nullptr;
     lv_obj_t *_yesLabel = nullptr;
     Question _shown = Question::None;
+    std::string _warningsTitle; // the brew confirm's wording
     std::string _warnings;
+    bool _offTarget = false;
+    uint8_t _result = 0;      // how the cooling ended, as shown
+    bool _resultSeen = false; // its OK pressed: the module keeps the result a while longer
 };
 
 #endif // DRINKS_ASK_H

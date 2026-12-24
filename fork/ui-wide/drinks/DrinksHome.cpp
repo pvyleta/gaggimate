@@ -385,7 +385,9 @@ void DrinksHome::setTint(lv_color_t top, lv_color_t bottom) {
 void DrinksHome::update(uint32_t now) {
     const float temp = _controller->getCurrentTemp();
     const float target = _controller->getTargetTemp();
-    const bool warm = _warm.warm();
+    const guard_view::GuardView boiler = guard_view::guardView(_controller);
+    // A boiler too hot to brew (#470) shows its number as the warm-up does, until a touch brings the drinks up.
+    const bool warm = _warm.warm() && !boiler.tooHot;
     const bool number = warm_up::showNumber(warm, now, _lastTouchMs, _touched);
     if (number != _showingNumber) {
         _showingNumber = number;
@@ -397,7 +399,9 @@ void DrinksHome::update(uint32_t now) {
     setHidden(_tint, !number); // a multiply layer over the drinks would slow every frame of their scrolling
     setHidden(_drinksView, number);
     char hint[24];
-    const char *hintText = group_view::statusText(_group, hint, sizeof(hint));
+    const char *hintText = guard_view::statusText(boiler, hint, sizeof(hint));
+    if (hintText == nullptr)
+        hintText = group_view::statusText(_group, hint, sizeof(hint));
     _groupHintWanted = !number && hintText != nullptr;
     if (hintText != nullptr && setText(_groupHint, hintText)) {
         lv_obj_update_layout(_groupHint);
@@ -433,8 +437,14 @@ void DrinksHome::update(uint32_t now) {
         bool moved = setText(_numberTarget, buf);
         // The time left, only where something backs it: the boost's own count of the heat it still owes; nothing
         // while it cools back down (no model of that yet); otherwise the rise of the last half minute.
-        const char *pill = _group.boosting ? "BOOST" : _group.held ? "COOLING" : nullptr;
-        if (_group.boosting && _group.boostSecondsLeft > 0) {
+        const char *pill = boiler.tooHot ? "TOO HOT" : _group.boosting ? "BOOST" : _group.held ? "COOLING" : nullptr;
+        if (boiler.tooHot) {
+            // How long until shots start again, from how fast it falls.
+            if (boiler.secondsToLimit > 0)
+                std::snprintf(buf, sizeof(buf), "~%u min", static_cast<unsigned>((boiler.secondsToLimit + 59) / 60));
+            else
+                buf[0] = '\0';
+        } else if (_group.boosting && _group.boostSecondsLeft > 0) {
             const uint32_t s = _group.boostSecondsLeft;
             std::snprintf(buf, sizeof(buf), "%u:%02u", static_cast<unsigned>(s / 60), static_cast<unsigned>(s % 60));
         } else if (!_group.held && _warm.secondsToTarget() > 0) {

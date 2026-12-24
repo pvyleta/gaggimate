@@ -51,6 +51,24 @@ ICONS = {
 # Steam: a cloud over three jets, thick enough to read on the badge.
 PUFF_PX = 26
 PUFF_BUTTON_PX = 52  # the Steam button's; LVGL 8 cannot zoom an alpha-only image
+SNOW_PX = 40  # cooling the boiler (#470): on Cool, black on cream, and on the cooling screen
+
+
+def snow_svg(px):
+    # Three bars through the middle, a small V near each end.
+    import math
+    paths = []
+    for k in range(3):
+        a = math.radians(90 + 60 * k)
+        dx, dy = math.cos(a), math.sin(a)
+        paths.append(f"M{12 - 9.5 * dx:.2f} {12 - 9.5 * dy:.2f} L{12 + 9.5 * dx:.2f} {12 + 9.5 * dy:.2f}")
+        for sgn in (1, -1):
+            ex, ey = 12 + sgn * 5 * dx, 12 + sgn * 5 * dy  # where the V meets the bar, opening outwards
+            for side in (1, -1):
+                b = a + (0 if sgn > 0 else math.pi) + side * math.radians(45)
+                paths.append(f"M{ex:.2f} {ey:.2f} L{ex + 4 * math.cos(b):.2f} {ey + 4 * math.sin(b):.2f}")
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{px}" height="{px}" viewBox="0 0 24 24" fill="none" '
+            f'stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="{" ".join(paths)}"/></svg>')
 
 
 def puff_svg(px):
@@ -95,6 +113,7 @@ def icons():
         out.append(c_image("drinks_icon_puff", alpha_of(page, puff_svg(PUFF_PX), PUFF_PX, PUFF_PX)))
         out.append(c_image("drinks_icon_puff_button", alpha_of(page, puff_svg(PUFF_BUTTON_PX), PUFF_BUTTON_PX,
                                                                PUFF_BUTTON_PX)))
+        out.append(c_image("drinks_icon_snow", alpha_of(page, snow_svg(SNOW_PX), SNOW_PX, SNOW_PX)))
         browser.close()
     with open(os.path.join(ASSETS, "drinks_icons.c"), "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(out))

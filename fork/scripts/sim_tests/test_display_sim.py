@@ -1136,9 +1136,12 @@ class DrinksScreenTest(SimTestCase):
                 self.m.request("req:drinks:select", {"id": selected}, timeout=10)
 
         self.addCleanup(restore)
-        warn = self.get_json("/api/settings")["warnFlush"]  # a "flush recommended" error asks to confirm every start
-        self.m.http("POST", "/api/settings", form={"warnFlush": 0})
-        self.addCleanup(lambda: self.m.http("POST", "/api/settings", form={"warnFlush": warn}))
+        # A "flush recommended" error asks to confirm every start, and so does a boiler off its target (#470), which
+        # it is after an earlier test's steam.
+        warn = self.get_json("/api/settings")
+        self.m.http("POST", "/api/settings", form={"warnFlush": 0, "warnTemperature": 0})
+        self.addCleanup(lambda: self.m.http("POST", "/api/settings", form={"warnFlush": warn["warnFlush"],
+                                                                          "warnTemperature": warn["warnTemperature"]}))
         profile = before[0]["profile"]
         mine = [dict(d, profile=profile) for d in drinks]
         self.assertNotIn("error", save_drinks(self.m, mine))
@@ -1428,6 +1431,75 @@ class DrinksShotTests(DrinksScreenTest):
         self.tap(67, 104)
         self.tap(469, 104)  # Start
         self.wait(["process.active==true"], 5, "the next shot")
+        self.stop()
+
+
+@fork_only
+@unittest.skipUnless(WIDE, "the drinks' boiler check (GM_SIM_ENV=display-sim-wide)")
+class DrinksHotBoilerTests(DrinksScreenTest):
+    """#470: a boiler too hot holds the shot and Start cools it, after a question; one off its target asks first."""
+
+    START = (469, 104)
+    ASK_BG = (8, 12, 16)  # the question's background, 0x0A0E14 on the panel
+    YES = (358, 186)  # the question's second answer: Cool, or Brew now
+    OK = (268, 186)  # the only answer to how the cooling ended
+
+    def boiler(self, temp, hold=True):
+        body = self.post(f"/sim/boiler?temp={temp}&hold={1 if hold else 0}").decode()
+        if "guard=1" not in body:
+            self.skipTest("built without the module's boiler check (GM_BREW_GUARD)")
+
+    def asking(self):
+        return self.colour_near(self.ASK_BG, 10, 50, 30, 70, 6)
+
+    def save(self, name):
+        if os.environ.get("GM_SIM_SHOT_DIR"):
+            with open(os.path.join(os.environ["GM_SIM_SHOT_DIR"], f"{name}.bmp"), "wb") as f:
+                f.write(self.post("/sim/screenshot"))
+
+    def test_start_cools_a_boiler_too_hot_after_a_question(self):
+        self.boiler(93, hold=False)  # skips at once on a build without the check
+        self.home([{"id": "t-a", "name": "A", "weight": 36}])
+        self.addCleanup(lambda: self.post("/sim/boiler?temp=93&hold=0"))
+        self.boiler(125)
+        time.sleep(2)
+        self.tap(268, 120)  # the number: the drinks come up
+        self.tap(67, 104)  # the brew screen
+        self.assertTrue(self.colour_near((0xE0, 0x4A, 0x1E), 200, 160, 336, 196, 30), "the boiler's temperature is not shown")
+        self.save("hot-brew")
+        self.tap(*self.START)  # Cool: a question first
+        self.assertTrue(self.asking(), "Cool did not ask")
+        self.assert_stays_idle(1.0)
+        self.tap(*self.YES)
+        self.wait(["process.active==true"], 5, "the cooling")
+        time.sleep(1.5)
+        self.assertTrue(self.colour_near((0x6E, 0x9B, 0xFF), 430, 168, 508, 182, 30), "no Cooling pill under Stop")
+        self.save("hot-cooling")
+        self.post("/sim/boiler?temp=125&hold=0")  # the boiler falls from here
+        self.wait(["process.active==false"], 60, "the cooling's end at the target")
+        time.sleep(1.5)
+        self.assertTrue(self.asking(), "how the cooling ended is not shown")
+        self.save("hot-cooled")
+        self.tap(*self.OK)
+        self.assertFalse(self.asking(), "OK did not close it")
+
+    def test_a_boiler_off_its_target_asks_once_before_the_shot(self):
+        self.boiler(93, hold=False)
+        self.home([{"id": "t-a", "name": "A", "weight": 36}])
+        self.addCleanup(lambda: self.post("/sim/boiler?temp=93&hold=0"))
+        self.post("/sim/group?state=warming")  # the group's own question gives way to the boiler's
+        self.addCleanup(lambda: self.post("/sim/group?state=off"))
+        self.m.http("POST", "/api/settings", form={"warnTemperature": 1})  # home() set it to Ignore
+        self.boiler(97)  # the shot's 93 C is 4 C off, under the 98 C limit
+        time.sleep(2)
+        self.tap(67, 104)
+        self.tap(*self.START)
+        self.assertTrue(self.asking(), "Start did not ask")
+        self.save("hot-off-target")
+        self.assert_stays_idle(1.0)
+        self.tap(*self.YES)  # Brew now
+        self.wait(["process.active==true"], 5, "Brew now")
+        time.sleep(1.0)
         self.stop()
 
 

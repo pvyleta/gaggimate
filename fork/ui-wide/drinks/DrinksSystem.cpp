@@ -4,6 +4,7 @@
 #include "DrinksSystem.h"
 
 #include "DrinksAssets.h"
+#include <GuardView.h>
 #include <WiFi.h>
 #include <algorithm>
 #include <cstdio>
@@ -43,6 +44,7 @@ const lv_color_t kClockDim = lv_color_hex(0x5E5A52); // the idle clock: readable
 const lv_color_t kHintDim = lv_color_hex(0x43474E);  // no brighter than the clock
 const lv_color_t kStopRed = lv_color_hex(0xC0392B);
 const lv_color_t kCleaning = lv_color_hex(0x5A8C8C);
+const lv_color_t kCool = lv_color_hex(0x6E9BFF); // cooling the boiler
 
 lv_obj_t *cover(int y, int h) {
     lv_obj_t *o = plain(lv_layer_top());
@@ -128,10 +130,18 @@ void DrinksSystem::buildAccess() {
 void DrinksSystem::buildProgram() {
     _program = cover(kTop, kHeight);
     // As water's: a symbol, where the other screens have a picture.
-    lv_obj_t *symbol = label(_program, &lv_font_montserrat_34, kCream);
-    lv_label_set_text(symbol, LV_SYMBOL_REFRESH);
-    lv_obj_update_layout(symbol);
-    centreAt(symbol, kColumnX[0], kButtonY);
+    _programSymbol = label(_program, &lv_font_montserrat_34, kCream);
+    lv_label_set_text(_programSymbol, LV_SYMBOL_REFRESH);
+    lv_obj_update_layout(_programSymbol);
+    centreAt(_programSymbol, kColumnX[0], kButtonY);
+    // Cooling the boiler (#470) runs as a program of its own.
+    _programSnow = lv_img_create(_program);
+    lv_img_set_src(_programSnow, &drinks_icon_snow);
+    lv_obj_set_style_img_recolor(_programSnow, kCool, 0);
+    lv_obj_set_style_img_recolor_opa(_programSnow, LV_OPA_COVER, 0);
+    lv_obj_update_layout(_programSnow);
+    centreAt(_programSnow, kColumnX[0], kButtonY);
+    lv_obj_add_flag(_programSnow, LV_OBJ_FLAG_HIDDEN);
     _programName = label(_program, &drinks_font_text_21, kCream);
     lv_obj_set_width(_programName, 132);
     lv_obj_set_style_text_align(_programName, LV_TEXT_ALIGN_CENTER, 0);
@@ -327,17 +337,44 @@ void DrinksSystem::updateProgram() {
             running = bp->isActive();
         }
     }
-    bool moved = setText(_programName, name.c_str());
-    moved = setText(_programStep, step.c_str()) || moved;
+    const guard_view::GuardView boiler = guard_view::guardView(_controller);
+    const bool cooling = boiler.cooling == guard_view::GuardView::Cooling::Running;
+    if (cooling != _cooling) {
+        _cooling = cooling;
+        _coolFrom = _controller->getCurrentTemp();
+        setHidden(_programSymbol, cooling);
+        setHidden(_programSnow, !cooling);
+    }
     const auto mmss = [](char *out, size_t n, const char *before, float s) {
         const unsigned t = static_cast<unsigned>(s + 0.5f);
         std::snprintf(out, n, "%s%u:%02u", before, t / 60, t % 60);
     };
     char a[16], b[24];
-    mmss(a, sizeof(a), "", elapsed);
-    mmss(b, sizeof(b), "", total);
+    float progress = total > 0.0f ? std::min(elapsed / total, 1.0f) : -1.0f;
+    if (cooling) {
+        // The boiler's temperature falling to the shot's, the bar as far as it has come, and the time left under it.
+        const float now = _controller->getCurrentTemp();
+        const float target = _controller->getProfileManager()->getSelectedProfile().temperature;
+        name = "Cool";
+        char buf[24];
+        std::snprintf(buf, sizeof(buf), "Target %.0f\xC2\xB0", target);
+        step = buf;
+        std::snprintf(a, sizeof(a), "%.0f\xC2\xB0", now);
+        if (boiler.coolingSecondsLeft >= 0)
+            mmss(b, sizeof(b), "", static_cast<float>(boiler.coolingSecondsLeft));
+        else
+            b[0] = '\0';
+        progress = _coolFrom > target ? std::max(0.0f, std::min((_coolFrom - now) / (_coolFrom - target), 1.0f)) : -1.0f;
+    } else {
+        mmss(a, sizeof(a), "", elapsed);
+        mmss(b, sizeof(b), "", total);
+        if (total <= 0.0f)
+            b[0] = '\0';
+    }
+    bool moved = setText(_programName, name.c_str());
+    moved = setText(_programStep, step.c_str()) || moved;
     moved = setText(_programTime, a) || moved;
-    moved = setText(_programTotal, total > 0.0f ? b : "") || moved;
+    moved = setText(_programTotal, b) || moved;
     if (moved) {
         lv_obj_update_layout(_program);
         lv_obj_set_pos(_programName, kColumnX[0] - lv_obj_get_width(_programName) / 2,
@@ -346,13 +383,18 @@ void DrinksSystem::updateProgram() {
         centreAt(_programTime, kBarX + kBarW / 2, kTimeY);
         lv_obj_set_pos(_programTotal, kBarX + kBarW - lv_obj_get_width(_programTotal), kTotalY + 8);
     }
-    const lv_coord_t barW = total > 0.0f ? static_cast<lv_coord_t>(kBarW * std::min(elapsed / total, 1.0f)) : 0;
+    const lv_coord_t barW = progress > 0.0f ? static_cast<lv_coord_t>(kBarW * progress) : 0;
     if (lv_obj_get_width(_programBar) != barW)
         lv_obj_set_width(_programBar, barW);
-    setHidden(_programTrack, total <= 0.0f);
+    const lv_color_t barColour = cooling ? kCool : kCream;
+    if (lv_obj_get_style_bg_color(_programBar, LV_PART_MAIN).full != barColour.full)
+        lv_obj_set_style_bg_color(_programBar, barColour, 0);
+    setHidden(_programTrack, progress < 0.0f);
     setHidden(_stop, !running);
-    if (running)
-        _badge.show("Cleaning", kCleaning, total > 0.0f ? elapsed / total : -1.0f);
+    if (cooling)
+        _badge.show("Cooling", kCool, progress);
+    else if (running)
+        _badge.show("Cleaning", kCleaning, progress);
     else
         _badge.hide();
 }

@@ -1316,10 +1316,27 @@ void Controller::activate(bool ignoreWarnings) {
         return;
 #ifdef GM_DRINKS
     if (drinkGrindsNow()) {
+#ifdef GM_BREW_GUARD
+        // The shot's own checks come ahead of its grind, so that no coffee is ground for a shot that is held or would
+        // ask; the answer then covers the brew of that coffee.
+        const BrewGuardStatus guardNow = getBrewGuard();
+        if (guardNow.hold != 0)
+            return;
+        if (!ignoreWarnings && (guardNow.offTarget || warnings.hasError())) {
+            rememberBrewAsk();
+            pluginManager->trigger("controller:brew:confirm");
+            return;
+        }
+        drinkGroundAnswered = ignoreWarnings;
+#endif
         activateGrind();
         drinkGround = isGrindActive(); // a grind that did not start leaves the next press to grind
         return;
     }
+#ifdef GM_BREW_GUARD
+    if (drinkGround && drinkGroundAnswered)
+        ignoreWarnings = true;
+#endif
 #endif
     if (mode == MODE_BREW && profileManager->getSelectedProfile().phases.empty()) {
         ESP_LOGW(LOG_TAG, "Brew requested but profile id %s has no phases", profileManager->getSelectedProfile().id.c_str());

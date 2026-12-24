@@ -10,6 +10,7 @@
 
 #include <Drinks.h>
 #include <GroupView.h>
+#include <GuardView.h>
 #include <WarmUp.h>
 #include <WideUiFirst.h> // the wide layout's screens and objects, ahead of upstream's same-guarded headers
 

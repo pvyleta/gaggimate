@@ -9,6 +9,7 @@
 #include <vector>
 
 #include <Drinks.h>
+#include <GuardView.h>
 #include <ShotTrace.h>
 
 class Controller;
@@ -108,6 +109,10 @@ class DrinksShot {
     lv_obj_t *_start = nullptr;
     lv_obj_t *_startLabel = nullptr;
     bool _startGrinds = false; // the label under Start says Grind
+    lv_obj_t *_play = nullptr;
+    lv_obj_t *_snow = nullptr; // Start's picture while it cools the boiler
+    bool _startCools = false;  // the boiler is too hot to brew: Start cools it
+    bool _hotShown = false;    // the middle shows the boiler too hot
     std::function<bool()> _homeShown;
     uint32_t _leavingSinceMs = 0;  // leaving the summary: it stays until the drinks are up
     lv_point_t _touchPress{0, 0};  // where the touch was first reported, possibly stale
@@ -129,6 +134,7 @@ class DrinksShot {
     drinks_ui::ActivityBadge _badge;              // while it brews or grinds: a ring around Stop, a pill under it
     lv_obj_t *_groupHint = nullptr;               // the group head still warms: a shot asks first
     void updateGroupHint(View view);
+    void showBoiler(bool ready, const guard_view::GuardView &boiler);
     lv_obj_t *_homeIn = nullptr;
     DrinksGraph *_graph = nullptr;
 
