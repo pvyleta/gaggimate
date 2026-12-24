@@ -3,7 +3,9 @@ import { cardWith, started } from './pump-tool.js';
 
 const TOOL_PROFILE = 'boiler-cooling';
 // Longer than the page waits before it calls the profile left over.
-const SETTLED_MS = 11_000;
+const SETTLED_MS = 46_000;
+// A recorded run on another device has nothing running for this long while it waits for its shot.
+const SHOT_WAIT_MS = 35_000;
 
 const banner = page => page.getByRole('alert').filter({ hasText: "A pump tool's run was cut off" });
 const putBack = (page, label) =>
@@ -40,6 +42,11 @@ test('puts back the profile from before a run whose page died', async ({ page, m
   await expect(banner(page)).toBeHidden();
 
   machine.finish();
+  // Real time, for the report to reach the page and for the page to draw what the jump sets off.
+  await page.waitForTimeout(300);
+  await page.clock.fastForward(SHOT_WAIT_MS);
+  await page.waitForTimeout(300);
+  await expect(banner(page)).toBeHidden();
   await appears(page, putBack(page, 'Nine bar'));
   await page.goto('/');
   await appears(page, putBack(page, 'Nine bar'));

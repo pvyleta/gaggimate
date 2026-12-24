@@ -10,12 +10,22 @@ import {
   profileToPutBack,
   toolRuns,
 } from '../utils/toolProfile.js';
-import { MODE_STANDBY } from './PumpFlowCalibration/constants.js';
+import {
+  MODE_STANDBY,
+  SHOT_SAVED_POLL_DELAY_MS,
+  SHOT_SAVED_POLL_RETRIES,
+  SLOG_FETCH_DELAY_MS,
+  SLOG_FETCH_RETRIES,
+} from './PumpFlowCalibration/constants.js';
 import { deleteProfile, restoreProfile } from './PumpFlowCalibration/manual/putBack.js';
 
-// A run on another device also has its profile selected without a process, for a few seconds before its start and while
-// it fetches its shot; and after a run of this page the module reports the new selection up to 500 ms later.
-const SETTLE_MS = 10_000;
+// A run on another device also has its profile selected without a process: for a few seconds before its start, and
+// after its end for as long as a recorded run waits for its shot and fetches it. The banner's button would end that run,
+// so the wait outlasts those retries, with room for their requests.
+const SETTLE_MS =
+  SHOT_SAVED_POLL_RETRIES * SHOT_SAVED_POLL_DELAY_MS +
+  SLOG_FETCH_RETRIES * SLOG_FETCH_DELAY_MS +
+  10_000;
 
 const leftOver = computed(() => leftOverProfile(machine.value, toolRuns.value));
 
