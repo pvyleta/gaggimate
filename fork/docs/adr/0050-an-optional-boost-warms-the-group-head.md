@@ -1,6 +1,7 @@
 # 50. An optional boost warms the group head, learned from the heater's duty
 
-- **Status:** Proposed (behind a setting, off by default; not yet run on the machine)
+- **Status:** Proposed (behind a setting, off by default). One cold start ran on the machine on 2026-12-24 with an
+  earlier build (`v1.10.0-g441be67`); the current learning has not.
 - **Date:** 2026-12-18
 - **Decided by:** Owner, in the discussion of #380 (2026-12-17 and 2026-12-18)
 
@@ -42,14 +43,14 @@ extra heat must leave the boiler again before the shot.
 5. **Shots wait:** from the start of the boost until the boiler has coasted back to the target, the module refuses a
    shot or a flush, and the web dashboard says why. Boosted water would leave the group as boiling water and steam.
    Steam and hot water from the wand stay allowed (the owner, 2026-12-24: the wand is expected to be hot). A boost cut
-   short, by a new target, a trip to Steam or the setting turned off, holds them just the same until the boiler is down
-   at the lowest target since. A boiler not back 10 minutes after the boost, such as on a stuck reading, frees them again.
+   short, by a new target, a trip to Steam or Water, or the setting turned off, holds them just the same until the
+   boiler is down at the target, judged back in Brew. A boiler not back 10 minutes after the boost, such as on a stuck reading, frees them again.
 6. **Warm:** the fit says less than 0.3 % of duty (about 4 W) is still going to the group. The log says so; the drinks
    UI (#369) will show it.
 
 ## Consequences
 
-- First cold start on the machine (2026-12-24, #380): with the old first guess the boost ran only about 15 s longer
+- First cold start on the machine (BENCH, 2026-12-24, log in #380 comment 8026655124): with the old first guess the boost ran only about 15 s longer
   than plain heating and the group was warm after about 15 minutes, as without it. A two-mass model fitted to that log
   (DERIVED: group about 1200 J/K, boiler to group about 5 W/K, autotune rate 1.48 C/s) is warm in about 8 minutes
   instead of 15 from the second morning on, with no overshoot of the group, and shots wait about 6 minutes. A start

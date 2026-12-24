@@ -352,19 +352,30 @@ void test_shots_wait_until_the_boiler_is_back_at_the_target() {
     }
 }
 
-void test_a_trip_to_steam_keeps_the_hold_until_brew_temperature() {
+void test_a_trip_to_steam_or_water_holds_until_brew_temperature() {
     Warmup w;
     w.configure("", RATE);
     w.update(0, 22.0f, 0.0f, 0.0f, false, true);
     w.update(1000, 22.0f, 1.0f, TARGET, true, true);
     w.update(2000, 120.0f, 1.0f, TARGET, true, true);
     TEST_ASSERT_TRUE(w.isBoosting());
-    w.update(3000, 120.0f, 0.0f, 150.0f, true, true); // Steam: the boiler is below the steam target
+    w.update(3000, 120.0f, 0.0f, 150.0f, false, true); // Steam: the boiler is below the steam target
     TEST_ASSERT_TRUE(w.holdsBrew(3000));
     w.update(4000, 115.0f, 0.0f, TARGET, true, true); // back in Brew, still too hot
     TEST_ASSERT_TRUE(w.holdsBrew(4000));
     w.update(5000, TARGET, 0.0f, TARGET, true, true);
     TEST_ASSERT_FALSE(w.holdsBrew(5000));
+
+    // Hot water from the wand during the coast: Water's lower target does not keep shots held once back in Brew.
+    Warmup v;
+    v.configure("", RATE);
+    v.update(0, 22.0f, 0.0f, 0.0f, false, true);
+    v.update(1000, 22.0f, 1.0f, TARGET, true, true);
+    v.update(2000, 120.0f, 1.0f, TARGET, true, true);
+    v.update(3000, 110.0f, 0.0f, 85.0f, false, true);
+    TEST_ASSERT_TRUE(v.holdsBrew(3000));
+    v.update(4000, TARGET, 0.0f, TARGET, true, true);
+    TEST_ASSERT_FALSE(v.holdsBrew(4000));
 }
 
 void test_no_learned_need_holds_shots_for_long() {
@@ -433,7 +444,7 @@ int main() {
     RUN_TEST(test_only_a_start_from_standby_boosts);
     RUN_TEST(test_a_start_waits_for_the_boiler_fill_at_power_on);
     RUN_TEST(test_shots_wait_until_the_boiler_is_back_at_the_target);
-    RUN_TEST(test_a_trip_to_steam_keeps_the_hold_until_brew_temperature);
+    RUN_TEST(test_a_trip_to_steam_or_water_holds_until_brew_temperature);
     RUN_TEST(test_no_learned_need_holds_shots_for_long);
     RUN_TEST(test_boost_ends_after_its_time_limit);
     RUN_TEST(test_disabled_passes_the_target_through);

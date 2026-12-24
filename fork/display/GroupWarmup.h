@@ -157,16 +157,13 @@ class Warmup {
     float update(uint32_t nowMs, float boiler, float duty, float target, bool idle, bool enabled) {
         const float setpoint = step(nowMs, boiler, duty, target, idle, enabled);
         // The hold outlives the boost: a boost cut short (a new target, the setting off, a bad reading) leaves the boiler
-        // as hot as a finished one, so it lasts until the boiler is back at the lowest target since: a trip to Steam and
-        // back must not free shots while the boiler is still above brew temperature.
+        // as hot as a finished one, so it lasts until the boiler is back at the target, judged in Brew only: a trip to
+        // Steam must not free shots while the boiler is above brew temperature, nor Water's lower target keep them held.
         if (phase == Phase::Boost) {
             hold = true;
             holdSinceMs = nowMs;
-            holdTarget = target;
-        } else if (hold && target > 0.0f) {
-            holdTarget = std::fmin(holdTarget, target);
-            if (boiler > 0.0f && boiler <= holdTarget + LANDED_MARGIN_C)
-                hold = false;
+        } else if (hold && idle && target > 0.0f && boiler > 0.0f && boiler <= target + LANDED_MARGIN_C) {
+            hold = false;
         }
         return setpoint;
     }
@@ -360,7 +357,6 @@ class Warmup {
     uint32_t pendingSinceMs = 0;
     bool hold = false;
     uint32_t holdSinceMs = 0; // when the boost last ran
-    float holdTarget = 0.0f;  // the boiler must get down to this before shots are free
     float pendingTarget = 0.0f;
     float t0 = 0.0f, startTarget = 0.0f, usedC = 0.0f, boostC = 0.0f;
     float delivered = 0.0f, landedHeat = 0.0f, landedTime = 0.0f;
