@@ -43,6 +43,9 @@ const STEADY_FLOW_SPREAD = 0.4;
 // margin. At 1 bar it takes 10 to 15 s to creep up the last 0.1 bar.
 const SETTLED_BAR = 0.03;
 const SETTLED_REL = 0.01;
+// ... or has reached the build target and stopped moving: a reading may settle just below the target. This is the most
+// its average may move between the two halves of that time, as a share of the target.
+const STILL_REL = 0.02;
 // The pressure needs about this long to build, so before that a low one says nothing about the valve.
 const SETUP_BUILD_MS = 8000;
 // Samples come every few hundred ms, so a full hold logs a little less than its length.
@@ -144,9 +147,15 @@ export function setupWatch(pressure) {
       };
       while (spread() > STEADY_FLOW_SPREAD) steady.shift();
       while (steady.length > 1 && t - steady[1].t >= STEADY_MS) steady.shift();
-      const meanPressure = steady.reduce((sum, s) => sum + s.cp, 0) / steady.length;
+      const mean = readings => readings.reduce((sum, s) => sum + s.cp, 0) / readings.length;
+      const off = Math.abs(mean(steady) - pressure);
+      const half = steady.length >> 1;
+      const still =
+        half > 0 &&
+        Math.abs(mean(steady.slice(half)) - mean(steady.slice(0, half))) <= STILL_REL * pressure;
       const settled =
-        Math.abs(meanPressure - pressure) <= Math.max(SETTLED_BAR, SETTLED_REL * pressure);
+        off <= Math.max(SETTLED_BAR, SETTLED_REL * pressure) ||
+        (still && off <= pressure - buildTarget(pressure) + 1e-9);
       return { steady: settled && t - steady[0].t >= STEADY_MS, advice: 'hold' };
     },
   };

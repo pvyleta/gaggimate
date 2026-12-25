@@ -276,6 +276,11 @@ test('the set-up waits until a pressure that creeps up has arrived', () => {
   assert.equal(follow(setupWatch(1), times(60, [0.9, 2.8])).steady, false);
 });
 
+test('the set-up accepts a pressure that settles just below the target', () => {
+  assert.equal(follow(setupWatch(1), times(60, [0.96, 2.8])).steady, true);
+  assert.equal(follow(setupWatch(9), times(60, [8.6, 2.8])).steady, true);
+});
+
 test('a run with too little flow is refused', () => {
   assert.throws(
     () => measureRun(samples({ pressure: 1, holdS: 30, flow: 1.9 }), 1, 30),
