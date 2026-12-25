@@ -76,6 +76,12 @@ class DrinksSystem {
     lv_obj_t *_programStep = nullptr;
     lv_obj_t *_programTime = nullptr;
     lv_obj_t *_programTotal = nullptr;
+    // A flush in the shot's look (Petr, 2026-12-25): water rising behind the seconds left.
+    drinks_ui::Rising _water;
+    lv_obj_t *_flushLeft = nullptr;
+    lv_obj_t *_flushUnit = nullptr;
+    lv_obj_t *_flushOf = nullptr;
+    bool _flush = false;
     lv_obj_t *_programTrack = nullptr;
     lv_obj_t *_programBar = nullptr;
     lv_obj_t *_stop = nullptr;

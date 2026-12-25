@@ -44,6 +44,9 @@ const lv_color_t kClockDim = lv_color_hex(0x5E5A52); // the idle clock: readable
 const lv_color_t kHintDim = lv_color_hex(0x43474E);  // no brighter than the clock
 const lv_color_t kStopRed = lv_color_hex(0xC0392B);
 const lv_color_t kCleaning = lv_color_hex(0x5A8C8C);
+const lv_color_t kWaterPill = lv_color_hex(0x5E7FA6);
+constexpr uint32_t kWaterTopRgb = 0x7898BE, kWaterBottomRgb = 0x22384F, kWaterSurfaceRgb = 0xC4D6EA;
+constexpr int kFlushX = 262;                     // the middle, between the name's column and Stop's
 const lv_color_t kCool = lv_color_hex(0x6E9BFF); // cooling the boiler
 
 lv_obj_t *cover(int y, int h) {
@@ -232,6 +235,14 @@ void DrinksSystem::buildProgram() {
     lv_obj_center(square);
     lv_obj_add_event_cb(_stop, onStop, LV_EVENT_CLICKED, this);
     _badge.build(_program, kButtonD, kColumnX[3], kButtonY, kPillY, &drinks_font_text_16);
+
+    _water.create(_program, kWaterTopRgb, kWaterBottomRgb, kWaterSurfaceRgb);
+    _flushLeft = label(_program, &drinks_font_number_96, kCream);
+    _flushUnit = label(_program, &drinks_font_text_24, kCream);
+    lv_label_set_text(_flushUnit, "s");
+    _flushOf = label(_program, &drinks_font_text_24, kCream);
+    for (lv_obj_t *o : {_water.obj(), _flushLeft, _flushUnit, _flushOf})
+        lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
 }
 
 void DrinksSystem::show(View view) {
@@ -444,6 +455,37 @@ void DrinksSystem::updateProgram() {
         if (total <= 0.0f)
             b[0] = '\0';
     }
+    // A flush: the seconds left big, the water as far as it has come. A held flush has no end: its water rises over
+    // ten seconds and the count goes up.
+    const bool flush = !cooling && name == "Flush";
+    if (flush != _flush) {
+        _flush = flush;
+        for (lv_obj_t *o : {_programStep, _programTime, _programTotal})
+            setHidden(o, flush);
+        for (lv_obj_t *o : {_water.obj(), _flushLeft, _flushUnit, _flushOf})
+            setHidden(o, !flush);
+    }
+    if (flush) {
+        char left[8], of[16];
+        const float remaining = total > 0.0f ? std::max(total - elapsed, 0.0f) : elapsed;
+        std::snprintf(left, sizeof(left), "%d", static_cast<int>(total > 0.0f ? std::ceil(remaining) : remaining));
+        if (total > 0.0f)
+            std::snprintf(of, sizeof(of), "of %d s", static_cast<int>(std::lround(total)));
+        else
+            of[0] = '\0';
+        bool m = setText(_flushLeft, left);
+        m = setText(_flushOf, of) || m;
+        if (m) {
+            lv_obj_update_layout(_program);
+            const int w = lv_obj_get_width(_flushLeft), uw = lv_obj_get_width(_flushUnit);
+            const int x = kFlushX - (w + 6 + uw) / 2;
+            lv_obj_set_pos(_flushLeft, x, kTimeY - 46 - lv_obj_get_height(_flushLeft) / 2);
+            lv_obj_set_pos(_flushUnit, x + w + 6,
+                           kTimeY - 46 + lv_obj_get_height(_flushLeft) / 2 - lv_obj_get_height(_flushUnit) - 14);
+            centreAt(_flushOf, kFlushX, kPillY);
+        }
+        _water.set(total > 0.0f ? elapsed / total : std::min(elapsed / 10.0f, 1.0f));
+    }
     bool moved = setText(_programName, name.c_str());
     moved = setText(_programStep, step.c_str()) || moved;
     moved = setText(_programTime, a) || moved;
@@ -462,10 +504,12 @@ void DrinksSystem::updateProgram() {
     const lv_color_t barColour = cooling ? kCool : kCream;
     if (lv_obj_get_style_bg_color(_programBar, LV_PART_MAIN).full != barColour.full)
         lv_obj_set_style_bg_color(_programBar, barColour, 0);
-    setHidden(_programTrack, progress < 0.0f);
+    setHidden(_programTrack, progress < 0.0f || flush);
     setHidden(_stop, !running);
     if (cooling)
         _badge.show("Cooling", kCool, progress);
+    else if (running && flush)
+        _badge.show("Flushing", kWaterPill, progress);
     else if (running)
         _badge.show("Cleaning", kCleaning, progress);
     else

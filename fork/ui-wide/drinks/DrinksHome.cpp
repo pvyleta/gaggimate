@@ -348,6 +348,10 @@ void DrinksHome::loop(ScreensEnum current, ScreensEnum target) {
     }
     setHidden(_downArrow, !show || lv_obj_has_flag(_drinksView, LV_OBJ_FLAG_HIDDEN) ||
                               !lv_obj_has_flag(_sheet, LV_OBJ_FLAG_HIDDEN) || covered());
+    // In the bar's middle, or right of its message when one shows (Petr, 2026-12-25).
+    const int arrowX = (_groupHintWanted ? kDownArrowX : kWidth / 2) - lv_obj_get_width(_downArrow) / 2;
+    if (lv_obj_get_x(_downArrow) != arrowX)
+        lv_obj_set_x(_downArrow, arrowX);
     // The icon answers only with the drinks on top: under the brew screen, a shot or a mode screen it is not there.
     setHidden(_infoHit, !_visible || covered());
     setHidden(_topEdge, !_visible || covered());
@@ -368,6 +372,12 @@ void DrinksHome::loop(ScreensEnum current, ScreensEnum target) {
               objects.grind_dials__temp_text, objects.grind_dials__temp_text_full, objects.grind_dials__pressure_text}) {
             if (t != nullptr && lv_obj_get_style_text_font(t, LV_PART_MAIN) != &drinks_font_text_24)
                 lv_obj_set_style_text_font(t, &drinks_font_text_24, 0);
+        }
+        // Its clock larger too (Petr, 2026-12-25).
+        for (lv_obj_t *t : {objects.brew_dials__obj9, objects.status_dials__obj9, objects.new_menu_dials__obj9,
+                            objects.steam_dials__obj9, objects.water_dials__obj9, objects.grind_dials__obj9}) {
+            if (t != nullptr && lv_obj_get_style_text_font(t, LV_PART_MAIN) != &drinks_font_text_21)
+                lv_obj_set_style_text_font(t, &drinks_font_text_21, 0);
         }
     }
     if (now - _lastUpdateMs >= kUpdateMs) {
@@ -412,9 +422,10 @@ void DrinksHome::update(uint32_t now) {
     if (warm) {
         setTint(kCream, kCream);
     } else {
-        // In steps: each change of the tint redraws the whole screen through the multiply layer. Above the target (a
-        // boost) the amber deepens to red-orange.
-        const float hot = warm_up::hotFraction(temp, target);
+        // In steps: each change of the tint redraws the whole screen through the multiply layer. The amber deepens to
+        // red-orange only for a boiler too hot to brew: above the target in a boost, and while it settles back, it
+        // stays amber (Petr, 2026-12-25), so that ready is a small step from amber to cream.
+        const float hot = boiler.tooHot ? warm_up::hotFraction(temp, target) : 0.0f;
         const lv_color_t c = hot > 0.0f ? mix(kHot, kHottest, std::round(hot * kTintSteps) / kTintSteps)
                                         : mix(kCold, kHot, std::round(fraction * kTintSteps) / kTintSteps);
         setTint(mix(c, lv_color_white(), 0.22f), mix(c, lv_color_black(), 0.30f));

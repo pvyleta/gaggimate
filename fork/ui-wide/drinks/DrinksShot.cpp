@@ -247,21 +247,21 @@ void DrinksShot::show(View view) {
 }
 
 // The summary's coffee fills the cup to the top, and on up behind upstream's status bar, which this screen leaves
-// uncovered: the screen under it takes the coffee's top colour while the summary shows.
+// uncovered: the screen under it takes the coffee's top colour while the summary shows. Otherwise the bar is on black,
+// as the drinks are (Petr, 2026-12-25), not on the EEZ theme's grey.
 void DrinksShot::tintStatusBar() {
     // Also while a shot runs once its coffee has reached the top.
     const bool full = _view == View::Done || (_view == View::Running && _surfaceY <= -kTop);
-    lv_obj_t *want = full ? lv_scr_act() : nullptr;
-    if (want == _tinted)
-        return;
-    // The EEZ screens set their theme's colour as a local style too: it is put back, not removed.
-    if (_tinted != nullptr)
-        lv_obj_set_style_bg_color(_tinted, _untintedColor, LV_PART_MAIN);
+    lv_obj_t *screen = lv_scr_act();
+    lv_obj_t *want = full ? screen : nullptr;
+    if (want != _tinted && _tinted != nullptr)
+        lv_obj_set_style_bg_color(_tinted, lv_color_black(), LV_PART_MAIN);
     _tinted = want;
-    if (_tinted != nullptr) {
-        _untintedColor = lv_obj_get_style_bg_color(_tinted, LV_PART_MAIN);
-        lv_obj_set_style_bg_color(_tinted, lv_color_hex(kCoffeeTopRgb), LV_PART_MAIN);
-    }
+    // The EEZ screens set their theme's colour as a local style, and set it again on a change of theme: it is checked on
+    // every pass, for whichever screen shows.
+    const lv_color_t c = _tinted != nullptr ? lv_color_hex(kCoffeeTopRgb) : lv_color_black();
+    if (lv_color_to32(lv_obj_get_style_bg_color(screen, LV_PART_MAIN)) != lv_color_to32(c))
+        lv_obj_set_style_bg_color(screen, c, LV_PART_MAIN);
 }
 
 void DrinksShot::updateGroupHint(View view) {
