@@ -47,7 +47,7 @@ class DrinksMode {
     lv_obj_t *_name = nullptr;
     lv_obj_t *_number = nullptr;
     lv_obj_t *_unit = nullptr;
-    lv_obj_t *_tint = nullptr; // over the number only: its colour from top to bottom
+    drinks_ui::Tint _tint; // over the number only: its colour from top to bottom
     lv_obj_t *_target = nullptr;
     lv_obj_t *_minus = nullptr;
     lv_obj_t *_plus = nullptr;

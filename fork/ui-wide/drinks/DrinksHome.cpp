@@ -107,12 +107,8 @@ void DrinksHome::init() {
     lv_obj_add_flag(_downArrow, LV_OBJ_FLAG_HIDDEN);
 
     // Above everything it colours: white becomes the gradient, black stays black.
-    _tint = plain(_root);
-    lv_obj_set_size(_tint, kWidth, kHeight);
-    lv_obj_clear_flag(_tint, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_style_bg_opa(_tint, LV_OPA_COVER, 0);
-    lv_obj_set_style_bg_grad_dir(_tint, LV_GRAD_DIR_VER, 0);
-    lv_obj_set_style_blend_mode(_tint, LV_BLEND_MODE_MULTIPLY, 0);
+    _tint.create(_root);
+    lv_obj_set_size(_tint.obj(), kWidth, kHeight);
 
     // Cream, above the tint.
     _dots = plain(_root);
@@ -383,14 +379,7 @@ void DrinksHome::loop(ScreensEnum current, ScreensEnum target) {
     }
 }
 
-void DrinksHome::setTint(lv_color_t top, lv_color_t bottom) {
-    if (lv_color_to32(top) == lv_color_to32(_tintTop) && lv_color_to32(bottom) == lv_color_to32(_tintBottom))
-        return;
-    _tintTop = top;
-    _tintBottom = bottom;
-    lv_obj_set_style_bg_color(_tint, top, 0);
-    lv_obj_set_style_bg_grad_color(_tint, bottom, 0);
-}
+void DrinksHome::setTint(lv_color_t top, lv_color_t bottom) { _tint.set(top, bottom); }
 
 void DrinksHome::update(uint32_t now) {
     const float temp = _controller->getCurrentTemp();
@@ -406,7 +395,7 @@ void DrinksHome::update(uint32_t now) {
             showSheet(Sheet::None);
     }
     setHidden(_numberView, !number);
-    setHidden(_tint, !number); // a multiply layer over the drinks would slow every frame of their scrolling
+    setHidden(_tint.obj(), !number); // a multiply layer over the drinks would slow every frame of their scrolling
     setHidden(_drinksView, number);
     char hint[24];
     const char *hintText = guard_view::statusText(boiler, hint, sizeof(hint));

@@ -241,6 +241,78 @@ class ActivityBadge {
     bool _hidden = false;
 };
 
+// A vertical gradient multiplied over what is drawn under it: white becomes the gradient, black stays black. Drawn
+// here, a pixel at a time, rather than by LVGL's multiply blend: 16-bit colour has only some 4 to 8 shades of red over
+// a number's height, and LVGL's gradient steps between them in bands. An ordered dither, tied to the screen's rows and
+// columns, spreads each step over the rows around it. (LVGL 8's own dither loses a vertical gradient.)
+class Tint {
+  public:
+    void create(lv_obj_t *parent) {
+        _obj = plain(parent);
+        lv_obj_clear_flag(_obj, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(_obj, onDraw, LV_EVENT_DRAW_MAIN, this);
+    }
+    lv_obj_t *obj() const { return _obj; }
+    // True when the colours changed (and the tint is redrawn).
+    bool set(lv_color_t top, lv_color_t bottom) {
+        const uint32_t t = lv_color_to32(top) & 0xFFFFFF, b = lv_color_to32(bottom) & 0xFFFFFF;
+        if (t == _top && b == _bottom)
+            return false;
+        _top = t;
+        _bottom = b;
+        lv_obj_invalidate(_obj);
+        return true;
+    }
+
+  private:
+    static void onDraw(lv_event_t *e) {
+        auto *self = static_cast<Tint *>(lv_event_get_user_data(e));
+        lv_draw_ctx_t *ctx = lv_event_get_draw_ctx(e);
+        lv_area_t coords, clip;
+        lv_obj_get_coords(self->_obj, &coords);
+        if (_lv_area_intersect(&clip, ctx->clip_area, &coords))
+            self->draw(static_cast<lv_color_t *>(ctx->buf), *ctx->buf_area, coords, clip);
+    }
+
+    void draw(lv_color_t *buf, const lv_area_t &bufArea, const lv_area_t &coords, const lv_area_t &clip) const {
+        static constexpr uint8_t kBayer[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
+        const int stride = lv_area_get_width(&bufArea);
+        const int span = std::max(1, static_cast<int>(lv_area_get_height(&coords)) - 1);
+        for (int y = clip.y1; y <= clip.y2; y++) {
+            const int d = y - coords.y1;
+            // The row's tint in 1/65536ths of a whole, per channel: an exact 8-bit gradient, not a 16-bit one.
+            uint32_t f[3];
+            for (int c = 0; c < 3; c++) {
+                const int from = (_top >> (16 - 8 * c)) & 0xFF, to = (_bottom >> (16 - 8 * c)) & 0xFF;
+                f[c] = static_cast<uint32_t>((from * (span - d) + to * d) * 65536LL / (span * 255LL));
+            }
+            lv_color_t *row = buf + (y - bufArea.y1) * stride - bufArea.x1;
+            const uint8_t *bayer = kBayer[y & 3];
+            for (int x = clip.x1; x <= clip.x2; x++) {
+                lv_color_t &px = row[x];
+                const uint32_t t = bayer[x & 3];
+#if LV_COLOR_DEPTH == 16
+                if (px.full == 0)
+                    continue;
+                // In 1/16ths of the channel's levels; the dither adds one where the rest is above the threshold.
+                const uint32_t r = px.ch.red * f[0] >> 12, g = px.ch.green * f[1] >> 12, b = px.ch.blue * f[2] >> 12;
+                px.ch.red = (r >> 4) + ((r & 15) > t ? 1 : 0);
+                px.ch.green = (g >> 4) + ((g & 15) > t ? 1 : 0);
+                px.ch.blue = (b >> 4) + ((b & 15) > t ? 1 : 0);
+#else
+                (void)t;
+                const uint32_t c = lv_color_to32(px);
+                px = lv_color_make(((c >> 16) & 0xFF) * f[0] >> 16, ((c >> 8) & 0xFF) * f[1] >> 16, (c & 0xFF) * f[2] >> 16);
+#endif
+            }
+        }
+    }
+
+    lv_obj_t *_obj = nullptr;
+    uint32_t _top = 0xFFFFFF;
+    uint32_t _bottom = 0xFFFFFF;
+};
+
 } // namespace drinks_ui
 
 #endif // DRINKS_WIDGETS_H

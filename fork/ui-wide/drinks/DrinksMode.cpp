@@ -83,11 +83,7 @@ void DrinksMode::build() {
     _number = label(_root, &drinks_font_number_96, lv_color_white());
     lv_obj_set_style_text_letter_space(_number, -3, 0);
     _unit = label(_root, &drinks_font_text_24, kCream);
-    _tint = plain(_root);
-    lv_obj_clear_flag(_tint, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_style_bg_opa(_tint, LV_OPA_COVER, 0);
-    lv_obj_set_style_bg_grad_dir(_tint, LV_GRAD_DIR_VER, 0);
-    lv_obj_set_style_blend_mode(_tint, LV_BLEND_MODE_MULTIPLY, 0);
+    _tint.create(_root);
     _target = label(_root, &drinks_font_text_24, kMuted);
     _minus = setter(_root, kWidth / 2 - kSetterDx, LV_SYMBOL_MINUS);
     _plus = setter(_root, kWidth / 2 + kSetterDx, LV_SYMBOL_PLUS);
@@ -225,11 +221,7 @@ void DrinksMode::update() {
         const lv_color_t c = hot ? kCream : mix(kCold, kHot, std::round(f * 8.0f) / 8.0f);
         const lv_color_t top = hot ? kCream : mix(c, lv_color_white(), 0.22f);
         const lv_color_t bottom = hot ? kCream : mix(c, lv_color_black(), 0.30f);
-        if (lv_color_to32(lv_obj_get_style_bg_color(_tint, 0)) != lv_color_to32(top) ||
-            lv_color_to32(lv_obj_get_style_bg_grad_color(_tint, 0)) != lv_color_to32(bottom)) {
-            lv_obj_set_style_bg_color(_tint, top, 0);
-            lv_obj_set_style_bg_grad_color(_tint, bottom, 0);
-        }
+        _tint.set(top, bottom);
         if (_shownMode == MODE_STEAM) {
             const int state = hot ? 1 : 0;
             if (state != _actionState) {
@@ -269,11 +261,11 @@ void DrinksMode::setNumber(const char *text, bool temperature) {
     lv_obj_update_layout(_unit);
     lv_obj_set_pos(_unit, x + w + 4, kNumberY + h / 2 - lv_obj_get_height(_unit) - 18);
     // Multiplied over black, the tint leaves the black as it is: it may cover the whole label.
-    setHidden(_tint, !temperature);
+    setHidden(_tint.obj(), !temperature);
     lv_obj_set_style_text_color(_number, temperature ? lv_color_white() : kCream, 0);
     if (temperature) {
-        lv_obj_set_size(_tint, w, h);
-        lv_obj_set_pos(_tint, x, kNumberY - h / 2);
+        lv_obj_set_size(_tint.obj(), w, h);
+        lv_obj_set_pos(_tint.obj(), x, kNumberY - h / 2);
     }
 }
 

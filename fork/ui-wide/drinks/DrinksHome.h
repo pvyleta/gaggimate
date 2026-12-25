@@ -12,6 +12,8 @@
 #include <GroupView.h>
 #include <GuardView.h>
 #include <WarmUp.h>
+
+#include "DrinksWidgets.h"
 #include <WideUiFirst.h> // the wide layout's screens and objects, ahead of upstream's same-guarded headers
 
 class Controller;
@@ -98,7 +100,7 @@ class DrinksHome {
     lv_obj_t *_bar = nullptr;
     lv_obj_t *_drinksView = nullptr;
     lv_obj_t *_strip = nullptr; // the scrolling row of drinks
-    lv_obj_t *_tint = nullptr;  // the multiply layer
+    drinks_ui::Tint _tint;      // the multiply layer
     lv_obj_t *_dots = nullptr;
     lv_obj_t *_sheet = nullptr;
     lv_obj_t *_descale = nullptr; // asks before descaling starts
@@ -144,8 +146,6 @@ class DrinksHome {
     void watchHeldFlush();
     lv_point_t _pressPoint{0, 0}; // where the touch on a drink or a sheet button began
     std::string _shownKey;        // what the row was built from, to rebuild only on a change
-    lv_color_t _tintTop{};
-    lv_color_t _tintBottom{};
 
     bool shouldShow(ScreensEnum current, ScreensEnum target) const;
     void update(uint32_t now);
