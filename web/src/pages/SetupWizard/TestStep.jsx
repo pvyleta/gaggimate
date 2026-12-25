@@ -3,6 +3,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { msg } from '@lingui/core/macro';
 import { ApiServiceContext, machine } from '../../services/ApiService.js';
 import { Spinner } from '../../components/Spinner.jsx';
+import TubeFill from '../../components/TubeFill.jsx';
 import { InfoNote } from './InfoNote.jsx';
 
 const REASONS = {
@@ -233,6 +234,26 @@ function PressureTest() {
   );
 }
 
+function TubeFillStep() {
+  const apiService = useContext(ApiServiceContext);
+  // Cold water in the boiler would fail the heating test, which goes on with the machine in Standby.
+  const [testRunning, setTestRunning] = useState(false);
+
+  useEffect(() => {
+    const id = apiService.on('evt:setup:test', event => setTestRunning(event.state === 'running'));
+    return () => apiService.off('evt:setup:test', id);
+  }, [apiService]);
+
+  return (
+    <div className='bg-base-200 space-y-3 rounded-lg p-4'>
+      <span className='text-xl font-medium'>
+        <Trans>Tube fill</Trans>
+      </span>
+      <TubeFill disabled={testRunning} />
+    </div>
+  );
+}
+
 export function TestStep() {
   const hasPressure = machine.value.capabilities.pressure;
   return (
@@ -243,6 +264,7 @@ export function TestStep() {
           before you start.
         </Trans>
       </p>
+      {hasPressure && <TubeFillStep />}
       {hasPressure && <PressureTest />}
       <HeaterTest />
     </div>

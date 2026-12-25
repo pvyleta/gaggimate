@@ -913,6 +913,31 @@ class KitchenScaleCalibrationTests(SimTestCase):
         finally:
             self.remove_profile(profile["id"])
 
+    def test_a_tube_fill_run_pumps_through_the_group_with_the_heater_target_low_and_is_not_saved(self):
+        """#497: the web UI's Tube fill card (web/src/utils/tubeFill.js) runs this profile, with six phases of 15 s in
+        place of these two of 4 s."""
+        phases = [{"name": f"Tube fill {i + 1}", "phase": "brew", "valve": 1, "duration": 4, "temperature": 0,
+                   "transition": {"type": "instant", "duration": 0, "adaptive": True},
+                   "pump": {"target": "flow", "pressure": 0, "flow": flow}} for i, flow in enumerate((2, 1))]
+        profile = {"id": "tube-fill", "label": "[Utility] Tube fill", "type": "pro", "temperature": 1, "utility": True,
+                   "phases": phases}
+        # A boiler above 98 C would hold the start.
+        self.m.send({"tp": "req:change-mode", "mode": 0})
+        self.wait(["temp<=98"], 240, "the boiler is at or below 98 C")
+        try:
+            before = self.run_profile(profile)
+            self.wait(["target_temp==1"], 3, "the heater's target is the profile's 1 C")
+            self.wait(["flow>1.5"], 4, "the pump gives about 2 ml/s")
+            self.wait(["flow>0.5", "flow<1.5"], 6, "then about 1 ml/s")
+            self.wait(["process.active==false"], 10, "the run ends by itself")
+            deadline = time.monotonic() + 5
+            while time.monotonic() < deadline:
+                self.m.receive(0.5)
+            self.assertFalse([e for e in self.m.events if e.get("tp") == "evt:history-shot-saved"])
+            self.assertEqual(set(self.newest_shot_ids()), before)
+        finally:
+            self.remove_profile(profile["id"])
+
 
 @fork_only
 class ScaledTempOffsetTests(SimTestCase):

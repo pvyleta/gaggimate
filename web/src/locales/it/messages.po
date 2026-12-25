@@ -4510,6 +4510,10 @@ msgstr "Rimuovi obiettivo"
 msgid "Remove the portafilter and place a cup under the group head: hot water comes out of the group head when the valve opens. Keep your hands clear."
 msgstr "Rimuovi il portafiltro e metti una tazza sotto il gruppo: quando la valvola si apre esce acqua calda dal gruppo. Tieni le mani lontane."
 
+#: src/components/TubeFill.jsx
+msgid "Removes air from the tube of a pressure sensor on a T-fitting. Remove the portafilter and put a jug under the group head: {millilitres} ml in {seconds} seconds."
+msgstr "Rimuove l'aria dal tubo di un sensore di pressione montato su un raccordo a T. Togli il portafiltro e metti una brocca sotto il gruppo: {millilitres} ml in {seconds} secondi."
+
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Removing calibration profile..."
 msgstr "Rimozione profilo di calibrazione..."
@@ -5524,6 +5528,10 @@ msgstr "Avvia la prova"
 msgid "Start the run and turn the steam valve until the gauge holds {pressure} bar, then press Stop. Leave the valve there from now on."
 msgstr "Avvia il ciclo e gira la valvola del vapore finché il manometro tiene {pressure} bar, poi premi Stop. Da ora non toccare più la valvola."
 
+#: src/components/TubeFill.jsx
+msgid "Start tube fill"
+msgstr "Avvia riempimento del tubo"
+
 #: src/pages/ShotAnalyzer/utils/columns.js
 msgid "Start Volumetric"
 msgstr "Avvia volumetrico"
@@ -5638,6 +5646,7 @@ msgstr "Ancora in modalità vapore"
 #: src/components/BoilerCooling.jsx
 #: src/components/PumpFlowCalibration/Footer.jsx
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+#: src/components/TubeFill.jsx
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Stop"
 msgstr "Arresta"
@@ -5676,6 +5685,7 @@ msgid "Stopped: Safety timeout"
 msgstr "Arrestato: timeout di sicurezza"
 
 #: src/components/BoilerCooling.jsx
+#: src/components/TubeFill.jsx
 msgid "Stopped. The machine is in Standby."
 msgstr "Fermato. La macchina è in Standby."
 
@@ -6055,6 +6065,10 @@ msgstr "Il profilo applicato non è disponibile. Le impostazioni della macchina 
 msgid "The BLDC pump addon was detected in your system. You can change the pump control characteristics using the values below."
 msgstr "Nel sistema è stato rilevato l'add-on pompa BLDC. Puoi modificare le caratteristiche di controllo della pompa con i valori qui sotto."
 
+#: src/components/TubeFill.jsx
+msgid "The boiler is above {maxTemperature} °C."
+msgstr "La caldaia è sopra i {maxTemperature} °C."
+
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "The boiler is already hot, so the heater works."
 msgstr "La caldaia è già calda, quindi la resistenza funziona."
@@ -6143,6 +6157,10 @@ msgstr "La macchina è occupata. Arresta il processo in corso e riprova."
 msgid "The machine is not ready. The Dashboard shows why."
 msgstr "La macchina non è pronta. La dashboard mostra il motivo."
 
+#: src/components/TubeFill.jsx
+msgid "The machine is warming up."
+msgstr "La macchina si sta scaldando."
+
 #: src/pages/SetupWizard/index.jsx
 msgid "The machine restarts and connects to your network. Connect this device to {ssid} as well, then open <0>http://{host}</0> or scan the QR code on the machine's display."
 msgstr "La macchina si riavvia e si connette alla tua rete. Connetti anche questo dispositivo a {ssid}, poi apri <0>http://{host}</0> o scansiona il codice QR sul display della macchina."
@@ -6190,6 +6208,10 @@ msgstr "La pompa non scende mai sotto questo valore finché ha un obiettivo di p
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "The pump runs with the 3-way valve closed until pressure stops rising. Then the pump stops and the valve opens, which should release the pressure to about 0 bar."
 msgstr "La pompa funziona con la valvola a 3 vie chiusa finché la pressione smette di salire. Poi la pompa si ferma e la valvola si apre, il che dovrebbe scaricare la pressione fino a circa 0 bar."
+
+#: src/components/TubeFill.jsx
+msgid "The run ended early. The machine is in Standby."
+msgstr "Il ciclo è terminato in anticipo. La macchina è in Standby."
 
 #: src/pages/Settings/tabs/BluetoothTab.jsx
 msgid "The scale was found, but the Bluetooth connection failed. Try again or restart the scale."
@@ -6434,6 +6456,15 @@ msgstr "Trend"
 #: src/app/ConnectionGate.jsx
 msgid "Try again"
 msgstr "Riprova"
+
+#: src/pages/Settings/tabs/CalibrationTab.jsx
+#: src/pages/SetupWizard/TestStep.jsx
+msgid "Tube fill"
+msgstr "Riempimento del tubo"
+
+#: src/components/TubeFill.jsx
+msgid "Tube filled. The machine is in Standby."
+msgstr "Tubo riempito. La macchina è in Standby."
 
 #: src/pages/Settings/PluginCard.jsx
 #: src/pages/ShotAnalyzer/components/shotDetails/ShotMainInfoCard.jsx

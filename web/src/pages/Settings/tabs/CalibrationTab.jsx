@@ -1,11 +1,12 @@
 import { useState, useEffect, useCallback, useContext, useRef } from 'preact/hooks';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { ApiServiceContext } from '../../../services/ApiService.js';
+import { ApiServiceContext, machine } from '../../../services/ApiService.js';
 import { OverviewChart } from '../../../components/OverviewChart.jsx';
 import { Spinner } from '../../../components/Spinner.jsx';
 import Section from '../../../components/Card.jsx';
 import PumpFlowCalibration from '../../../components/PumpFlowCalibration/index.jsx';
 import BoilerCooling from '../../../components/BoilerCooling.jsx';
+import TubeFill from '../../../components/TubeFill.jsx';
 import { SettingsFormField } from '../../../components/SettingsFormField.jsx';
 import { MACHINE_PROFILES, parseProfileSelection } from '../../../utils/machineProfiles.js';
 import {
@@ -248,6 +249,14 @@ export function CalibrationTab({ formData, setField }) {
       <Section title={t`Cool the boiler`} className='h-full'>
         <BoilerCooling />
       </Section>
+
+      {machine.value.capabilities.pressure && (
+        <Section title={t`Tube fill`} className='h-full'>
+          <div className='p-4'>
+            <TubeFill />
+          </div>
+        </Section>
+      )}
     </div>
   );
 }

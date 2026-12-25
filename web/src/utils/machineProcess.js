@@ -1,4 +1,4 @@
-// Whether a web UI tool that runs the pump (the pump calibrations, Cool the boiler) may start, and whether the process
+// Whether a web UI tool that runs the pump (the pump calibrations, Cool the boiler, Tube fill) may start, and whether the process
 // the module reports is the tool's own run. No I/O and no Lingui, so the host tests can import it.
 //
 // The module runs one process at a time and ignores a start while one is active. A tool that started anyway would
