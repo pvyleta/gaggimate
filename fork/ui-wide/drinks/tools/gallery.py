@@ -1,11 +1,11 @@
 """Pictures of every drinks UI screen and state, taken from the wide display's simulator, on one page.
 
-    python3 fork/ui-wide/drinks/tools/gallery.py [--no-build] [--out DIR] [--only PATTERN]
+    python3 fork/ui-wide/drinks/tools/gallery.py [--no-build] [--out DIR] [--only STEP]
 
 Runs on Linux or in WSL, from a checkout with its web UI built (scripts/build_webui.sh). It builds display-sim-wide with
-the module's virtual scale, drives it through the screens and writes to DIR (default: out/drinks-gallery): index.html, with
-the pictures in it, one PNG a screen, and all.png with every screen on one sheet. It exits non-zero when a screen could not be reached or two
-pictures are the same, and the page marks what is missing.
+the module's virtual scale, drives it through the screens and writes to DIR (default: out/drinks-gallery): index.html,
+with the pictures in it, one PNG a screen, and all.png with every screen on one sheet. It exits non-zero when a screen
+could not be reached or two pictures are the same, and the page marks what is missing.
 
 The simulator's port is fixed, so the steps run side by side only where each simulator can have a network of its own
 (unshare -rn); elsewhere they run one after another, in about 7 minutes instead of 2.
@@ -608,7 +608,7 @@ def write_page(folder, stamp):
         if os.path.exists(path):
             with open(path, "rb") as f:
                 data = base64.b64encode(f.read()).decode()
-            inside = f'<img src="data:image/png;base64,{data}" width="536" height="240" alt="{html.escape(title)}" loading="lazy">'
+            inside = f'<img src="data:image/png;base64,{data}" width="536" height="240" alt="{html.escape(title)}">'
         return (f'<figure id="{code}">{inside}<figcaption><b>{code}</b> <strong>{html.escape(title)}</strong>'
                 f'<span>{html.escape(how)}</span></figcaption></figure>')
 
