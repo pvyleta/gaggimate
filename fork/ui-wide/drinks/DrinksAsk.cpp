@@ -81,7 +81,7 @@ Wording resultWording(uint8_t result) {
     case R::Stalled:
         return {"Not cooling", "Check the steam valve and the tank.", "OK", nullptr};
     case R::TimedOut:
-        return {"Cooling time ran out", "Close the steam valve.", "OK", nullptr};
+        return {"Not cool yet", "Close the steam valve.\nCheck the tank and start again.", "OK", nullptr};
     case R::TankLow:
         return {"Tank low", "Fill the tank, and close the steam valve.", "OK", nullptr};
     default:
@@ -190,7 +190,7 @@ void DrinksAsk::loop() {
         want = Question::Cool;
         // Short (Petr, 2026-12-24): what to do, the boiler now, and where it stops.
         char buf[96];
-        std::snprintf(buf, sizeof(buf), "Open the steam wand into a jug.\nBoiler %d\xC2\xB0, it stops at %d\xC2\xB0.",
+        std::snprintf(buf, sizeof(buf), "Open the steam wand slowly into a jug.\nBoiler %d\xC2\xB0, it stops at %d\xC2\xB0.",
                       wholeDegrees(_controller->getCurrentTemp()),
                       wholeDegrees(_controller->getProfileManager()->getSelectedProfile().temperature));
         if (_coolText != buf) {
