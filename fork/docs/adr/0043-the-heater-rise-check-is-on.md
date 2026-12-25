@@ -42,10 +42,10 @@ response, and an older module sends none, which leaves the 45 s default.
 - The limits got no tuning run of their own on the machine. The owner closed that on 2026-12-24 (T-93,
   [#431](https://github.com/pvyleta/gaggimate/issues/431)): daily use with the check on since 2026-12-13 stands in for it
   (the date is UNVERIFIED: from the install's report, with no log line kept;
-  [lab notebook, 2026-12-24](../lab-notebook/2026-12-24.md)). In the host test's model of this boiler, the slowest of
-  its two versions with the 20.9 s window, calculated from this machine's measurement (T-27), comes within 0.5 s of a
-  false trip; a false trip stops the heater until a restart and names itself in the log
-  (`Heater runaway: output ...`).
+  [lab notebook, 2026-12-24](../lab-notebook/2026-12-24.md)). The window in force there is 19.9 s, and the logged
+  heat-ups left about 8 s of it (BENCH, [lab notebook, 2026-12-25](../lab-notebook/2026-12-25.md)). The slow version of
+  the host test's model needs up to 20.5 s, so a boiler that slow would trip falsely with it; a false trip stops the
+  heater until a restart and names itself in the log (`Heater runaway: output ...`).
 - The owner has to run the autotune once after installing it, or the 45 s default applies.
 - Installing a build with this change needs the owner's yes and the set-up of the mains rules (AGENTS.md hard rule 5).
 
