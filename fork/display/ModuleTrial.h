@@ -41,8 +41,8 @@ constexpr uint32_t MIN_UPTIME_MS = 60000;
 constexpr uint32_t DEADLINE_MS = 180000;
 constexpr uint32_t UPDATE_GRACE_MS = 120000;
 constexpr uint32_t LOOP_STALL_MS = 5000; // the Arduino loop counts as running if it ran this recently
-// The deadline comes well after what a good start takes: the wait for the home Wi-Fi (20 x 500 ms in
-// Controller::setupWifi()) and the controller check that holds the startup mode (at most 60 s, StartupModeHold::LIMIT_MS).
+// The deadline comes well after what a good start takes: the wait for the home Wi-Fi (at most 30 s,
+// WIFI_CONNECT_TIMEOUT_MS) and the controller check that holds the startup mode (at most 60 s, StartupModeHold::LIMIT_MS).
 static_assert(LOOP_STALL_MS < MIN_UPTIME_MS && MIN_UPTIME_MS < DEADLINE_MS, "the limits keep their order");
 
 // What the module does at start with the image it runs.

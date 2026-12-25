@@ -1,0 +1,18 @@
+"""A start of the display simulator whose Wi-Fi never joins. run_suite.py starts it and gives its output in GM_SIM_LOG."""
+
+import os
+import unittest
+
+
+class NoWifiTests(unittest.TestCase):
+    def test_the_controller_connects_first_and_then_the_access_point_opens(self):
+        with open(os.environ["GM_SIM_LOG"], encoding="utf-8", errors="replace") as f:
+            text = f.read()
+        steps = ["Still connecting to WiFi", "System info: ", "Timed out while connecting to WiFi", "Access Point started"]
+        for step in steps:
+            self.assertIn(step, text)
+        self.assertEqual(sorted(steps, key=text.index), steps, text)
+
+
+if __name__ == "__main__":
+    unittest.main()

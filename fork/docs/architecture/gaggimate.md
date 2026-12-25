@@ -210,8 +210,9 @@ The web UI is the only interface, apart from the machine's own switches, which t
 (section 2.3). The status event sends `hl: true`, and the web UI then hides the display settings (`WebSocketHandler.cpp`,
 `docs/websocket-api.yaml`).
 
-Wi-Fi joins the saved network (20 tries, 500 ms apart). Without one, or when joining fails, the display starts an access
-point with the SSID `GaggiMate` at `4.4.4.1` (`WIFI_AP_IP` in `Controller.h`), in AP and station mode so the setup
+Wi-Fi gets 30 s to join the saved network. The start waits for the first 10 s of them and then goes on, so that the
+controller link does not wait for the rest (`pollWifiJoin()`). Without a saved network, or after the 30 s, the display
+starts an access point with the SSID `GaggiMate` at `4.4.4.1` (`WIFI_AP_IP` in `Controller.h`), in AP and station mode so the setup
 wizard can scan for networks. Its WPA2 password is generated at the first start (10 characters) and kept in the
 settings. The display prints the SSID, the password and the web UI's address on its serial log, so a headless user can
 read the login there; such a log therefore holds a password in plain text and stays out of the repository (AGENTS.md,

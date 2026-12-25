@@ -34,6 +34,13 @@ PORT = 8080  # fixed in the simulator (sim/web/ESPAsyncWebServer.cpp maps port 8
 # and the module carries sim-new (sim/comms/SimJ1.cpp). test_display_sim.ControllerLogTests checks the steps before it.
 UPDATE_AT_START_DONE = "controller update: slot B runs sim-new, confirmed"
 
+# The starts of the simulator that have tests of their own: the test file, the stored settings and the environment.
+BOOTS = (
+    ("boot_startup_mode.py", {"sm": "1"}, None),  # startup mode Brew
+    ("boot_wifi_late.py", None, {"GAGGIMATE_SIM_WIFI_JOIN_MS": "15000"}),
+    ("boot_wifi_never.py", None, {"GAGGIMATE_SIM_WIFI_JOIN_MS": "-1"}),
+)
+
 
 def simulator_program():
     workspace = os.environ.get("PLATFORMIO_WORKSPACE_DIR") or os.path.join(ROOT, ".pio")
@@ -66,13 +73,13 @@ def tail(path, lines=60):
         return "".join(f.readlines()[-lines:])
 
 
-def start_simulator(program, folder, log_path, start_timeout, settings=None):
+def start_simulator(program, folder, log_path, start_timeout, settings=None, environment=None):
     if settings:  # stored settings the firmware finds at its start (sim/platform/Preferences.h)
         os.makedirs(os.path.join(folder, "sim_data", "nvs"), exist_ok=True)
         with open(os.path.join(folder, "sim_data", "nvs", "controller.json"), "w", encoding="utf-8") as f:
             json.dump(settings, f)
     # GAGGIMATE_SIM_OTA_OFFER: the update check finds an update, so that a test can press Update (sim/web/GitHubOTA.h).
-    env = dict(os.environ, SDL_VIDEODRIVER="offscreen", GAGGIMATE_SIM_OTA_OFFER="1")
+    env = dict(os.environ, SDL_VIDEODRIVER="offscreen", GAGGIMATE_SIM_OTA_OFFER="1", **(environment or {}))
     with open(log_path, "wb") as log:
         process = subprocess.Popen([program], cwd=folder, env=env, stdin=subprocess.DEVNULL, stdout=log,
                                    stderr=subprocess.STDOUT)
@@ -166,21 +173,25 @@ def main():
             passed = False
     finally:
         stop(process)
-    # The fork's: what only a start of the simulator shows, with its settings stored beforehand.
-    if passed and args.target == "fork":
+    # The fork's: what only a start of the simulator shows, each with its own settings and environment.
+    for files, settings, environment in BOOTS if args.target == "fork" else ():
+        if not passed:
+            break
         boot_folder = tempfile.mkdtemp(prefix="gm-sim-boot-")
         boot_log = os.path.join(boot_folder, "sim.log")
         try:
-            process = start_simulator(program, boot_folder, boot_log, args.start_timeout, {"sm": "1"})  # startup mode Brew
+            process = start_simulator(program, boot_folder, boot_log, args.start_timeout, settings, environment)
         except RuntimeError as e:
             sys.exit(f"run_suite.py: {e}; its output: {boot_log}")
+        os.environ["GM_SIM_LOG"] = boot_log
         try:
-            passed = run_tests(args.target, args.patterns, args.verbose, args.failfast, "boot_*.py")
+            passed = run_tests(args.target, args.patterns, args.verbose, args.failfast, files)
         finally:
             stop(process)
         if passed:
             shutil.rmtree(boot_folder, ignore_errors=True)
         else:
+            shutil.rmtree(folder, ignore_errors=True)
             folder, log_path = boot_folder, boot_log
     if passed:
         shutil.rmtree(folder, ignore_errors=True)
