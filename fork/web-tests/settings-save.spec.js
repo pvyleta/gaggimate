@@ -179,6 +179,8 @@ test('the dashboard takes over a clock format another client set, after a save',
   page,
   machine,
 }) => {
+  // The card with the times needs a window 700 px high, more than the phone's.
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.addInitScript(() => localStorage.setItem('dashboardShowRecentShots', 'true'));
   machine.saveShot(Buffer.alloc(0), { profile: 'Classic' });
   Object.assign(machine.settings, { clock24hFormat: false, standbyTimeout: 900 });
@@ -218,6 +220,7 @@ test('an import that was stored is not sent again when the read after the save f
     mimeType: 'application/json',
     buffer: Buffer.from('{"standbyTimeout": 900}'),
   });
+  await expect(page.getByRole('button', { name: 'Discard' })).toBeVisible();
   let reads = 0;
   await page.route('**/api/settings', async route => {
     if (route.request().method() === 'POST') {
@@ -236,6 +239,8 @@ test('an import that was stored is not sent again when the read after the save f
   await save.click();
   await failed;
   await expect(save).toBeEnabled();
+  // Discarding a stored import would show values the machine no longer has.
+  await expect(page.getByRole('button', { name: 'Discard' })).toBeHidden();
   await save.click();
   await expect.poll(() => machine.settingsSaves).toEqual([{ standbyTimeout: '900' }, {}]);
 });
