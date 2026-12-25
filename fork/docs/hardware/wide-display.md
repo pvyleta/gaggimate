@@ -25,7 +25,9 @@ Everything J1 needs is at one end of one pin row, on the side marked `10` to `16
 - `VSYS` sits right next to `16`. Check for a solder bridge before power.
 - **Never put 5 V on the other row.** The pin between `39` and `3.3V` there is the battery's on the touch board's
   schematic, although LilyGo's pinout picture (of the version without touch) calls it 3.3 V. Leave it unconnected.
-- The 4-pin sockets on the board carry 3.3 V, not 5 V: do not use them for J1.
+- Do not use the board's two 4-pin sockets for J1. Their supply pin is 3.3 V, not 5 V, and their signals are taken: one has
+  43 and 44, where the ESP32's boot messages would reach the BlackPill, the other the touch chip's 2 and 3 (VERIFIED,
+  schematic).
 - The SD card reader is not used: this build keeps profiles and shot history in the display's flash.
 
 The board labels are from LilyGo's picture of the version without touch, the nets from the touch version's schematic
@@ -77,10 +79,11 @@ python -m platformio run -e display-wide-191 -t upload --upload-port <port>
 If the port does not appear, hold BOOT, press and release RST, then release BOOT. CI also keeps the first-install image of
 each pull request for 7 days (`display-wide-191-factory`, written at 0x0). It is for the bench only: it and the BlackPill
 builds inside it are stamped `v0.0.0-g<sha>` with GitHub's merge commit, which no branch keeps. For the first install on
-the machine, run the commands above on a clean checkout of `master`, until test builds and releases carry the display's
-image ([#375](https://github.com/pvyleta/gaggimate/issues/375)).
+the machine, take `display-wide-191-factory.bin` from a test build or release made after 2026-12-25 and write it at 0x0,
+or run the commands above on a clean checkout of `master`.
 
-Updates over Wi-Fi ask the release for `display-wide-191-firmware.bin`. No release or test build carries it yet.
+Updates over Wi-Fi ask the release for `display-wide-191-firmware.bin`, which test builds and releases carry from then on
+([releasing.md](../runbooks/releasing.md) section 8.1).
 
 `display-wide-demo` is for a desk only: its controller is made up, and it cannot talk to a real one.
 

@@ -49,6 +49,8 @@ envs are unchanged.
 | `GM_CONTROLLER_SLOTS` | set: the module carries the controller and updates it (section 2.4) | not set |
 | `GM_MODULE_ROLLBACK` | set: a new module image runs on trial and is kept only once healthy (section 2.5) | not set |
 
+`env:display-wide-191` sets the same flags, with `display-wide-191-firmware.bin` as its asset.
+
 The module downloads an asset of its own name because a stock headless image has other pins and would cut the J1 link
 (R-17, [gaggimate.md](../architecture/gaggimate.md) section 5). `GM_OTA_DISPLAY_FILESYSTEM` can be overridden too, but
 nothing downloads that asset: the web UI is inside the app image, and an update leaves LittleFS, with the profiles and
@@ -233,15 +235,15 @@ installing it is section 7.
    ```
 
    It names the build (section 3.1), builds the web UI (`scripts/build_webui.sh`), the controller's slot builds
-   (`fork/scripts/build/build_controller_images.sh`), the bootloader and the module, all stamped with that name, and
-   checks them as for a release (section 8.2). Then it pushes the tag (`git push origin <sha>:refs/tags/<tag>`) and
+   (`fork/scripts/build/build_controller_images.sh`), the bootloader, the module and the wide display, all stamped with
+   that name, and checks them as for a release (section 8.2). Then it pushes the tag (`git push origin <sha>:refs/tags/<tag>`) and
    publishes the pre-release (`gh release create <tag> --verify-tag --prerelease --latest=false`) with the assets of
    section 8.1. It asks nothing, and prints the install command at the end.
    - `--dry-run` runs every check, stages the files and prints the push and the `gh` command; it pushes and publishes
      nothing. `--skip-web` reuses the web UI already in `src/display/webassets/`.
    - Run again for a commit that is already published, it says so and stops, after its checks (and its build, with
-     `--build`). A release of that tag that is a draft, or lacks the module's image, is a failure: delete it in GitHub
-     and run again.
+     `--build`). A release of that tag that is a draft, or lacks a display board's image, is a failure: delete it in
+     GitHub and run again.
 3. Check whether the owner must agree (section 7.1), then install it: `python fork/scripts/bench/gm.py update <tag>`
    (section 7.2).
 4. Say that you installed it, and what both boards run now (AGENTS.md hard rule 5).
@@ -276,8 +278,8 @@ Only when the owner asks (AGENTS.md hard rule 5). The owner runs it, or an agent
    fork/scripts/release/release_fork.sh --dry-run --build v1.10.0-mateuino3
    ```
 
-   It builds the web UI, the controller's slot builds, the bootloader and the module from that commit, runs the checks of
-   section 8.2, stages the assets in `out/fork-release/<tag>/` (git-ignored), and prints the tag push as `TODO` and the
+   It builds the web UI, the controller's slot builds, the bootloader, the module and the wide display from that commit,
+   runs the checks of section 8.2, stages the assets in `out/fork-release/<tag>/` (git-ignored), and prints the tag push as `TODO` and the
    `gh release create` command a real run would execute. Every check must say `ok`; a `FAIL` stops it. From here until
    step 6, leave the tree and `.pio/build` as they are.
 5. **Push the tag**, which makes it and its commit public: `git push origin v1.10.0-mateuino3`. On the fork this starts
@@ -406,8 +408,9 @@ and `--yes`. It never creates, moves or pushes a release's tag; for a test build
 |---|---|---|
 | `display-headless-n16r8-firmware.bin` | `.pio/build/display-headless-n16r8/firmware.bin` | The module. Its update downloads exactly this name (`GM_OTA_DISPLAY_FIRMWARE`). The web UI and the controller's two slot builds are inside it. |
 | `display-headless-n16r8-factory.bin` | `fork/scripts/build/merge_module_image.py` over the env's `bootloader.bin` and `partitions.bin`, `docs/boot_app0.bin` and the image above | The module's first install over USB, from Gaggiuino or a blank module, written at `0x0`. The install guide's browser flasher writes it ([fork/site/](../../site/README.md)); `.github/workflows/fork-pages.yml` copies the latest release's file onto the site. Never downloaded by the module. |
+| `display-wide-191-firmware.bin`, `display-wide-191-factory.bin` | the same from `env:display-wide-191` | The same two for the [wide touch display](../hardware/wide-display.md) in the module's place. The site does not offer its factory image. |
 | `controller-stm32-blackpill-bootloader.bin` | `.pio/build/stm32-bootloader/firmware.bin` | The BlackPill's bootloader, for the ST-Link at `0x08000000`. Recovery only. |
-| `controller-stm32-blackpill-slot-a.bin` | `fork/scripts/build/gm_slot_header.py` over the slot A build the module image holds (`src/display/controllerimages/controller-a.bin`) | Slot A, header (sequence 1, confirmed) and image, for the ST-Link at `0x08004000`; erase sector 6 (`0x08040000`) as well, as `pio run -e controller-stm32-blackpill-a -t upload` does. Recovery only. |
+| `controller-stm32-blackpill-slot-a.bin` | `fork/scripts/build/gm_slot_header.py` over the slot A build the display images hold (`src/display/controllerimages/controller-a.bin`) | Slot A, header (sequence 1, confirmed) and image, for the ST-Link at `0x08004000`; erase sector 6 (`0x08040000`) as well, as `pio run -e controller-stm32-blackpill-a -t upload` does. Recovery only. |
 | `app-web.zip`, `app-web.json` | `web/scripts/package-app-bundle.sh`, built at staging with `APP_RELEASE_REPO` set to the fork and the tag as the bundle's version | The phone app's web UI and the manifest its live update reads (section 10). Skipped by `--no-app-bundle`. |
 | `mateuino.apk` | the `fork-apk.yml` workflow, a few minutes after a release is published | The fork's phone app (section 10). Not made by the script, and not for test builds, which are pre-releases. |
 
@@ -432,15 +435,15 @@ publishes anything; `--build` runs only when the checks before it passed.
 - **The commit.** The tree is clean, untracked files included (ignored ones are not counted). For a release, the tag
   exists, points at HEAD, and `git describe --tags --dirty --match "v*"` (test builds' tags left out) prints exactly the
   tag. A test build is stamped through `GM_BUILD_VERSION`.
-- **The module image.** It starts with the ESP image byte `0xe9`. `src/display/webassets/web_ui.bin` is the real bundle,
-  not the 1-byte stub a bare build links in, is older than the image, and the link map shows that the image embeds all of
+- **The two display images,** the module's and the wide display's, each on its own. It starts with the ESP image byte
+  `0xe9`. `src/display/webassets/web_ui.bin` is the real bundle, not the 1-byte stub a bare build links in, is older than the image, and the link map shows that the image embeds all of
   its bytes. The image holds `github.com/<owner>/gaggimate/releases/` and the asset name, holds no
   `jniebuhr/gaggimate/releases`, and holds the version as a whole C string, so an image built at `<tag>-1-g...` or
   without tags fails.
-- **The controller inside it.** `controller_images.h` lists two images; `fork/scripts/build/embed_controller_images.py
+- **The controller inside each.** `controller_images.h` lists two images; `fork/scripts/build/embed_controller_images.py
   --check` accepts the pair (a slot A and a slot B build from one build, each fitting its slot); both carry the module's
-  version; neither is newer than the module image; and the module image holds both, byte for byte. A module built without
-  them fails, since it would never update the BlackPill.
+  version; neither is newer than the display's image; and that image holds both, byte for byte. A display image built
+  without them fails, since it would never update the BlackPill.
 - **The bootloader.** Between 1 KiB and 16 KiB (sector 0), with a Cortex-M vector table: the stack pointer in RAM and the
   reset vector in sector 0, inside the file. It carries no version stamp, so without `--build` the script warns that
   nothing shows it is this commit's build.
