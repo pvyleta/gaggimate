@@ -8,6 +8,7 @@ import { useEffect, useState } from 'preact/hooks';
 import TargetToggle from '../TargetToggle.jsx';
 import Adjuster from '../Adjuster.jsx';
 import { FlushButton } from '../FlushButton.jsx';
+import { BoilerNotice } from '../BoilerNotice.jsx';
 
 export function ActionCard({
   mode,
@@ -34,13 +35,16 @@ export function ActionCard({
   warnings = [],
   systemMessage = '',
   brewHeld = false,
+  tooHot = false,
+  brewGuard = null,
+  startCooling,
   groupWarming = false,
 }) {
   const { t } = useLingui();
   const [preheated, setPreheated] = useState(false);
   const [coldAsked, setColdAsked] = useState(false);
   const targetC = Math.round(targetTemperature);
-  const showPrimary = (mode === 1 && !brewHeld) || mode === 3 || mode === 4;
+  const showPrimary = (mode === 1 && !brewHeld && !tooHot) || mode === 3 || mode === 4;
   const showStandby = mode === 0;
   const showSteam = mode === 2;
 
@@ -119,7 +123,7 @@ export function ActionCard({
           {systemMessage || t`Machine is ready, wake up to use`}
         </span>
       )}
-      {brewHeld && (
+      {brewHeld && !tooHot && (
         <span className='text-warning col-span-full py-2 text-center text-sm font-medium'>
           {t`Boost warm-up. Shots once it cools to ${targetC} °C.`}
         </span>
@@ -128,6 +132,15 @@ export function ActionCard({
         <span className='text-warning col-span-full py-2 text-center text-sm font-medium'>
           {coldAsked ? t`Group not warm yet. Press again to brew.` : t`Group warming up.`}
         </span>
+      )}
+      {isBrewing && brewGuard && (
+        <BoilerNotice
+          guard={brewGuard}
+          temperature={currentTemperature}
+          target={targetTemperature}
+          isActive={isActive || isFinished}
+          startCooling={startCooling}
+        />
       )}
       {showSteam && (
         <span className='text-base-content/70 py-2 text-sm'>
@@ -167,5 +180,8 @@ ActionCard.propTypes = {
   warnings: PropTypes.array,
   systemMessage: PropTypes.string,
   brewHeld: PropTypes.bool,
+  tooHot: PropTypes.bool,
+  brewGuard: PropTypes.object,
+  startCooling: PropTypes.func,
   groupWarming: PropTypes.bool,
 };

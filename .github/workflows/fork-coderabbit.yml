@@ -7,8 +7,10 @@
 # they are skipped: someone asks by hand.
 #
 # A change of the base branch asks too: a pull request stacked on a topic branch comes under the ruleset only when its
-# base becomes master or a feature/* branch, and gets no push then. `edited` also fires for the title and the body, where
-# nothing here runs.
+# base becomes master or a feature/* branch, and gets no push then. `edited` also fires for the title and the body:
+# CodeRabbit is not asked again then, but `coderabbit` still runs. GitHub takes a required check from the workflow's
+# latest run on the commit, so a run without that check blocks the merge, although an earlier run passed (BENCH,
+# 2026-12-24: PRs 466, 471 and 475).
 #
 # The job `coderabbit`, required by the ruleset (ADR 52), then holds the merge while CodeRabbit's review of the pushed
 # commit is running, so that its findings arrive as threads before the gate can pass. It passes at once when CodeRabbit
@@ -54,37 +56,40 @@ jobs:
 
   coderabbit:
     needs: ask
-    # A skipped required check counts as passed, so this job is skipped only for an edited title or body, and then under
-    # another name: the check of the last push keeps deciding.
-    name: ${{ (github.event.action != 'edited' || github.event.changes.base.ref.from) && 'coderabbit' || 'title or body edited' }}
     # Runs whatever became of ask: when it failed or timed out, CodeRabbit may still have been asked. Not always(), which
-    # would keep a run going that a newer push has replaced, and hold up the newer one.
-    if: ${{ !cancelled() && (github.event.action != 'edited' || github.event.changes.base.ref.from) }}
+    # would keep a run going that a newer push has replaced, and hold up the newer one. No other condition: a skipped
+    # required check counts as passed.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
       contents: read
       pull-requests: read
+    env:
+      # Not needs.ask.result: ask is also skipped for an edited title or body, where a running review still counts.
+      WAIT: >-
+        ${{ !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository
+        && github.actor != 'dependabot[bot]' }}
     steps:
-      - if: needs.ask.result == 'skipped'
+      - if: env.WAIT != 'true'
         run: echo "CodeRabbit is not asked for a draft, for Dependabot or for another repository; not waiting."
       # The base branch's script, not the pull request's: this is a required check, and a pull request must not pass it
       # by editing the script. A feature/* branch cut before the script existed has none; the default branch's is used.
-      - if: needs.ask.result != 'skipped'
+      - if: env.WAIT == 'true'
         uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           sparse-checkout: fork/scripts/ci/coderabbit_wait.py
           sparse-checkout-cone-mode: false
           persist-credentials: false
-      - if: ${{ needs.ask.result != 'skipped' && hashFiles('fork/scripts/ci/coderabbit_wait.py') == '' }}
+      - if: ${{ env.WAIT == 'true' && hashFiles('fork/scripts/ci/coderabbit_wait.py') == '' }}
         uses: actions/checkout@v7
         with:
           ref: ${{ github.event.repository.default_branch }}
           sparse-checkout: fork/scripts/ci/coderabbit_wait.py
           sparse-checkout-cone-mode: false
           persist-credentials: false
-      - if: needs.ask.result != 'skipped'
+      - if: env.WAIT == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}

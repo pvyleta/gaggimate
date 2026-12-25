@@ -1,5 +1,6 @@
 import { createContext } from 'preact';
 import { parseWarningStates } from '../utils/warnings.js';
+import { parseBrewGuard } from '../utils/brewGuard.js';
 import { signal } from '@preact/signals';
 import uuidv4 from '../utils/uuid.js';
 import { isApp } from '../app/platform.js';
@@ -240,6 +241,8 @@ export default class ApiService {
     map('gwb', 'boostSecondsLeft', v => Number(v) || 0);
     map('gwg', 'groupState', v => ['unknown', 'warming', 'warm'][Number(v)] || 'unknown');
     map('gwt', 'groupSecondsLeft', v => (Number(v) >= 0 ? Number(v) : null)); // null: no estimate
+    map('bg', 'brewGuard', parseBrewGuard);
+    map('gwe', 'groupTempEst', v => (Number(v) >= 0 ? Number(v) : null)); // shown C; null: no estimate
     map('cw', 'currentWeight', v => v || 0);
     map('smartDose', 'smartDose');
     map('bc', 'bluetoothConnected', v => v || false);

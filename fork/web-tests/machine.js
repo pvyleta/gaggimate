@@ -87,8 +87,10 @@ export class Machine {
   profiles = structuredClone(PROFILES);
   status = structuredClone(STATUS);
   settings = { setupDone: true };
-  // The bytes of each saved shot, by id.
+  // The bytes of each saved shot, by id, and what the index says about it.
   shots = new Map();
+  shotInfo = new Map();
+  notes = new Map();
   // Every request the page sent, in order.
   requests = [];
   settingsSaves = [];
@@ -107,7 +109,18 @@ export class Machine {
       else this.profiles[at] = saved;
       return { profile: saved };
     },
-    'req:profiles:favorite': () => ({}),
+    'req:profiles:favorite': ({ id }) => {
+      this.profiles.find(p => p.id === id).favorite = true;
+      return {};
+    },
+    'req:profiles:unfavorite': ({ id }) => {
+      this.profiles.find(p => p.id === id).favorite = false;
+      return {};
+    },
+    'req:profiles:reorder': ({ order }) => {
+      this.profiles.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+      return {};
+    },
     'req:profiles:select': ({ id }) => {
       const profile = this.profiles.find(p => p.id === id);
       if (!profile) return { error: 'Profile not found' };
@@ -130,6 +143,27 @@ export class Machine {
     'req:process:deactivate': () => {
       this.report({ process: null });
       return null;
+    },
+    'req:process:clear': () => {
+      this.report({ process: null });
+      return null;
+    },
+    'req:ota-settings': () => ({
+      displayVersion: 'v1.0.0',
+      controllerVersion: 'v1.0.0',
+      latestVersion: 'v1.0.0',
+      hardware: 'Mocked machine',
+      channel: 'latest',
+    }),
+    'req:history:delete': ({ id }) => {
+      this.shots.delete(Number(id));
+      return { msg: 'Ok' };
+    },
+    'req:history:notes:get': ({ id }) => ({ notes: this.notes.get(Number(id)) ?? null }),
+    'req:history:notes:save': ({ id, notes }) => {
+      this.notes.set(Number(id), notes);
+      this.shotInfo.get(Number(id)).rating = notes.rating;
+      return { msg: 'Ok' };
     },
   };
 
@@ -164,11 +198,12 @@ export class Machine {
     this.report({ process: { a: 0, s: 'brew', l: 'Finished' } });
   }
 
-  // Puts a shot file in the history, and says so to a page that is connected.
-  saveShot(file) {
-    const id = this.shots.size + 1;
+  // Puts a shot file in the history, and says so to a page that is connected. `info` is what the index holds (shot-files.js).
+  saveShot(file, info = {}) {
+    const id = Math.max(0, ...this.shots.keys()) + 1;
     this.shots.set(id, file);
-    this.#socket?.send(JSON.stringify({ tp: 'evt:history-shot-saved', id }));
+    this.shotInfo.set(id, { ...info });
+    this.event({ tp: 'evt:history-shot-saved', id });
   }
 
   // Drops the connection and refuses a new one until reconnect().
@@ -181,6 +216,11 @@ export class Machine {
     this.#setReachable();
   }
 
+  // Pushes an event other than the status.
+  event(message) {
+    this.#socket?.send(JSON.stringify(message));
+  }
+
   // Drops the connection as a Wi-Fi gap does. The page reconnects by itself about a second later.
   async drop() {
     const socket = this.#socket;
@@ -190,7 +230,7 @@ export class Machine {
 
   async install(page) {
     await page.route('**/api/**', async route => {
-      const { pathname } = new URL(route.request().url());
+      const { pathname, searchParams } = new URL(route.request().url());
       if (pathname === '/api/settings') {
         // A save carries only the fields it changes.
         if (route.request().method() === 'POST') {
@@ -204,11 +244,20 @@ export class Machine {
         }
         return route.fulfill({ json: this.settings });
       }
-      if (pathname === '/api/history/index.bin') {
-        return route.fulfill({ body: shotIndex([...this.shots.keys()]) });
+      if (/^\/api\/history\/(index|recent)\.bin$/.test(pathname)) {
+        const shots = [...this.shots.keys()].map(id => ({ ...this.shotInfo.get(id), id }));
+        // recent.bin holds only the newest ones, the newest first.
+        const limit = searchParams.get('limit');
+        return route.fulfill({
+          body: shotIndex(limit ? shots.reverse().slice(0, Number(limit)) : shots),
+        });
       }
       const shot = this.shots.get(Number(pathname.match(/^\/api\/history\/(\d+)\.slog$/)?.[1]));
       if (shot) return route.fulfill({ body: shot });
+      // Neither imported machine profiles nor scales.
+      if (['/api/machine-profiles', '/api/scales/list'].includes(pathname))
+        return route.fulfill({ json: [] });
+      if (pathname === '/api/scales/info') return route.fulfill({ json: { connected: false } });
       // No profile has a picture.
       if (pathname === '/api/profiles/image') return route.fulfill({ status: 404 });
       this.unanswered.push(`${route.request().method()} ${pathname}`);
@@ -242,7 +291,11 @@ export const test = base.extend({
     async ({ page }, use) => {
       const machine = new Machine();
       const exceptions = [];
-      page.on('pageerror', error => exceptions.push(error.message));
+      page.on('pageerror', error => {
+        // Not an exception: the browser put off a size notification to the next frame. WebKit reports it like one.
+        if (error.message.startsWith('ResizeObserver loop')) return;
+        exceptions.push(error.message);
+      });
       await machine.install(page);
       await use(machine);
       expect(exceptions, 'exceptions in the page').toEqual([]);

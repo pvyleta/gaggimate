@@ -603,6 +603,7 @@ msgstr "平均重量流量"
 #: src/components/PumpFlowCalibration/Footer.jsx
 #: src/pages/DashboardSettings/index.jsx
 #: src/pages/Home/BrewConfirmModal.jsx
+#: src/pages/Home/CoolBoilerModal.jsx
 #: src/pages/ProfileEdit/ExtendedProfileForm.jsx
 #: src/pages/ProfileEdit/StandardProfileForm.jsx
 #: src/pages/Settings/tabs/SystemTab.jsx
@@ -675,6 +676,14 @@ msgstr "Bluetooth スケール"
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "Bluetooth, {rssi}dB (Roundtrip: {lat} ms, Resends: {rtx})"
 msgstr "Bluetooth、{rssi}dB（往復: {lat} ms、再送: {rtx}）"
+
+#: src/pages/Home/CoolBoilerModal.jsx
+msgid "Boiler {boiler} °C, stops at {target} °C."
+msgstr ""
+
+#: src/pages/Home/BrewConfirmModal.jsx
+msgid "Boiler {boiler} °C, target {target} °C."
+msgstr ""
 
 #: src/app/notifications.js
 msgid "Boiler at {temperature} °C"
@@ -940,6 +949,7 @@ msgstr "クリックしてライブラリを開きます。下のインポート
 #: src/app/MachineSetup.jsx
 #: src/components/VisualizerUploadModal.jsx
 #: src/pages/Home/BrewConfirmModal.jsx
+#: src/pages/Home/CoolBoilerModal.jsx
 #: src/pages/Settings/PatchNotes.jsx
 #: src/pages/ShotHistory/ConfirmDeleteModal.jsx
 msgid "Close"
@@ -1168,6 +1178,8 @@ msgstr "収束ゲイン"
 msgid "Convert to Pro"
 msgstr "Pro に変換"
 
+#: src/pages/Home/BoilerNotice.jsx
+#: src/pages/Home/CoolBoilerModal.jsx
 #: src/pages/Settings/tabs/CalibrationTab.jsx
 msgid "Cool the boiler"
 msgstr "ボイラーを冷却"
@@ -1179,6 +1191,30 @@ msgstr "{target} °C まで冷却しました。"
 #: src/components/BoilerCooling.jsx
 msgid "Cooled to {target} °C. The machine is in Standby."
 msgstr "{target} °C まで冷却しました。マシンはスタンバイ中です。"
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Cooled. Close the wand."
+msgstr ""
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Cooling stopped, tank low. Close the wand."
+msgstr ""
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Cooling stopped. Close the wand."
+msgstr ""
+
+#: src/pages/Home/cards/ProfileCard.jsx
+msgid "Cooling the boiler"
+msgstr ""
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Cooling: {degrees} °C"
+msgstr ""
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Cooling: {degrees} °C, about {left} s left"
+msgstr ""
 
 #: src/components/PumpFlowCalibration/manual/putBack.js
 msgid "Could not delete calibration profile: {message}"
@@ -2119,6 +2155,10 @@ msgstr "フィールド"
 #: src/pages/ShotAnalyzer/components/shotChart/single/useShotChartReplayExport.js
 msgid "File export failed."
 msgstr "ファイルのエクスポートに失敗しました。"
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Fill the tank to cool the boiler."
+msgstr ""
 
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Fill the water tank and close the steam knob."
@@ -3512,6 +3552,7 @@ msgctxt "pump mode"
 msgid "Off"
 msgstr "オフ"
 
+#: src/pages/Home/BoilerNotice.jsx
 #: src/pages/Home/cards/MachineLevelsCard.jsx
 #: src/utils/metricDefinitions.js
 msgid "OK"
@@ -3603,6 +3644,10 @@ msgstr "ステータスの操作メニューを開く"
 #: src/pages/Settings/PluginCard.jsx
 msgid "Open the Home app on your iOS device, select Add Accessory, and enter the setup code shown above."
 msgstr "iOS デバイスでホームアプリを開き、「アクセサリを追加」を選択して、上記のセットアップコードを入力してください。"
+
+#: src/pages/Home/CoolBoilerModal.jsx
+msgid "Open the steam wand into a jug."
+msgstr ""
 
 #: src/pages/ShotAnalyzer/components/EmptyState.jsx
 msgid "Opens imported external shots and profiles temporarily without saving them to the browser library."
@@ -5444,6 +5489,7 @@ msgid "Start calibration"
 msgstr "キャリブレーションを開始"
 
 #: src/components/BoilerCooling.jsx
+#: src/pages/Home/CoolBoilerModal.jsx
 msgid "Start cooling"
 msgstr "冷却を開始"
 
@@ -5613,6 +5659,14 @@ msgstr "リプレイを停止してチャートを復元"
 #: src/pages/ProfileEdit/ExtendedPhase.jsx
 msgid "Stop when"
 msgstr "停止条件"
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Stopped after 60 s, not cool yet. Check the tank."
+msgstr ""
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Stopped, not cooling. Check the wand and the tank."
+msgstr ""
 
 #: src/pages/ShotAnalyzer/services/analyzer/exitReasons.js
 msgid "Stopped: Manually"
@@ -6320,6 +6374,14 @@ msgstr "固定したプロファイルを先頭に表示"
 #: src/pages/ShotAnalyzer/components/library/LibrarySection.jsx
 msgid "Toggle pinned shots first"
 msgstr "固定したショットを先頭に表示"
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Too hot to brew: {degrees} °C. Wait for {limit} °C, about {minutes} min."
+msgstr ""
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Too hot to brew: {degrees} °C. Wait for {limit} °C."
+msgstr ""
 
 #: src/pages/ShotAnalyzer/components/analysisTable/AnalysisTable.jsx
 #: src/pages/Statistics/components/PhaseStatistics.jsx

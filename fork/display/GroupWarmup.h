@@ -56,8 +56,9 @@ constexpr float WARM_EXCESS = 0.003f;       // duty above steady left when warm:
 // 25 % slower than this is still about 3.5 C short when called warm; the duty fit, which teaches, keeps watching.
 constexpr float GROUP_TAU_S = 220.0f;
 constexpr float GROUP_WARM_C = 1.5f;
-constexpr int32_t GROUP_LEFT_UNKNOWN = -1; // groupSecondsLeft() without a basis
-constexpr float PREDICT_STEP_S = 2.0f;     // step and reach of the forward run behind groupSecondsLeft()
+constexpr int32_t GROUP_LEFT_UNKNOWN = -1;  // groupSecondsLeft() without a basis
+constexpr float GROUP_TEMP_UNKNOWN = -1.0f; // groupTempC() when nothing watches the group
+constexpr float PREDICT_STEP_S = 2.0f;      // step and reach of the forward run behind groupSecondsLeft()
 constexpr float PREDICT_MAX_S = 1800.0f;
 constexpr float COAST_LOSS_DUTY = 0.03f; // the boiler's own loss in the coast, as duty: about what holds it at the target
 constexpr int MIN_CUT_SHORT_BUCKETS = 2; // full buckets at the target before a start cut short can teach
@@ -331,6 +332,14 @@ class Warmup {
         return std::max<int32_t>(1, static_cast<int32_t>(std::ceil(groupLeftS)));
     }
 
+    // The estimated group temperature, on the shown scale (the boiler less the Temperature Offset), while a boosted
+    // warm-up watches the group; GROUP_TEMP_UNKNOWN otherwise.
+    float groupTempC() const {
+        if (!boosted || !(phase == Phase::Boost || phase == Phase::Coast || phase == Phase::Settle))
+            return GROUP_TEMP_UNKNOWN;
+        return groupEst;
+    }
+
     // Seconds until the boost ends, 0 outside it: the heat still owed at full power, or the time limit if sooner. The
     // heater runs near full power during a boost, so this is close; it can run a little longer, never past the limit.
     // It says nothing about the coast back down to the target, which still holds shots.
@@ -539,7 +548,7 @@ class Warmup {
     bool learnable = false, warm = false, sawBand = false;
     bool boosted = false;    // this start began with a boost
     bool retargeted = false; // the brew temperature changed during this start
-    float groupEst = 0.0f;   // estimated group temperature, raw C, after a boost
+    float groupEst = 0.0f;   // estimated group temperature, shown C, after a boost
     bool groupWarmEst = false;
     float groupLeftS = -1.0f; // seconds until warm last reported, below 0 before the first
     float lastDt = 0.0f;

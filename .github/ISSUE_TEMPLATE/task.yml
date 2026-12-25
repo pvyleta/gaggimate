@@ -1,5 +1,6 @@
 name: Task (fork)
 description: One piece of work on the fork, sized for one session and one pull request.
+title: "[Request] [Component] What to do"
 body:
   - type: textarea
     id: why

@@ -1,6 +1,6 @@
 # 50. An optional boost warms the group head, learned from the heater's duty
 
-- **Status:** Proposed (behind a setting, off by default). Two starts ran on the machine on 2026-12-24: a cold
+- **Status:** Accepted: the owner had pull request 388 merged on 2026-12-24 (behind a setting, off by default). Two starts ran on the machine on 2026-12-24: a cold
   one with an earlier build (`v1.10.0-g441be67`), and one from 59 C with `v1.10.0-g18d4585`, which had the current
   learning but not the group estimate of point 6 (#380, comment 8031305153).
 - **Date:** 2026-12-18
@@ -60,7 +60,8 @@ extra heat must leave the boiler again before the shot.
 6. **Warm:** the fit says less than 0.3 % of duty (about 4 W) is still going to the group. The log says so; the drinks
    UI (#369) will show it.
    The status gives the UIs the phase (`gwp`), the boost's seconds left at full power (`gwb`, nothing about the coast),
-   the seconds until the group is warm (`gwt`, -1 when unknown, 0 when warm) and the group (`gwg`). `gwt` runs the
+   the seconds until the group is warm (`gwt`, -1 when unknown, 0 when warm), the estimated group temperature (`gwe`,
+   shown °C, -1 when unknown; within about 8 °C of the model's group once shots are free, 8.1 °C at worst on a group a quarter heavier, DERIVED) and the group (`gwg`). `gwt` runs the
    group estimate forward from the coast on: the boiler coasts down with the heater off, giving its heat to the group
    (`C * rate - 1` times the boiler's heat capacity) and about 3 % duty to the room, then the group closes in on steady.
    It is unknown while boosting, since the heat still to come is not known, and on a start without a boost. It never

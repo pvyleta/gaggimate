@@ -22,7 +22,7 @@ showed is in the [lab notebook](lab-notebook/README.md) by date.
   ([#374](https://github.com/pvyleta/gaggimate/issues/374)).
 - The BlackPill has bootloader v3, flashed over the ST-Link on 2026-12-11
   ([#219](https://github.com/pvyleta/gaggimate/issues/219); the sitting's
-  [sheet](lab-notebook/st-link-sitting-2026-12-11.md) and [results](lab-notebook/2026-12-11.md)).
+  [sheet](https://github.com/pvyleta/gaggimate/blob/af00354380dc69c1cce3a35434cf4e38e47eb52e/fork/docs/lab-notebook/st-link-sitting-2026-12-11.md) and [results](lab-notebook/2026-12-11.md)).
 - The BlackPill updates through the module over J1, and the module updates over Wi-Fi from the fork's releases
   ([firmware-update.md](architecture/firmware-update.md), [releasing.md](runbooks/releasing.md)).
 - The work is tracked in [GitHub Issues](https://github.com/pvyleta/gaggimate/issues) and on the

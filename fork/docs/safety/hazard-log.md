@@ -65,6 +65,7 @@ first cannot be told: the cutout is a second stop, not one that opens early and 
 | H-11 | A bad firmware image on a board | Low | Yes | Release-only installs, image checks, slots with trial; outputs off throughout |
 | H-12 | Electric shock while working on the machine | High | Yes | The mains rules |
 | H-13 | Controller firmware faults or hangs | Low | Yes | Fail-safe, task watchdog, hardware watchdog |
+| H-14 | Steam or boiling water at the group or the wand after steaming | Medium | Yes | No shot above 98 C (ADR 53); nothing against a flush |
 
 ## Hazards
 
@@ -346,6 +347,20 @@ Was R-16.
   daily use since 2026-12-12 stands in for it. A stalled pump task with its gate on, which needs mains: accepted,
   skipped on the owner's word (same day); it passes in the simulator, and the same stop was seen on the board off mains
   for the heater and brew-switch tasks (#219).
+
+### H-14: Steam or boiling water comes out after steaming
+
+- **Cause.** The boiler stays far above brew temperature after steam: 157 C on return to Brew, and about 17 minutes to
+  93 C (BENCH 2026-12-24, #380). Water let out then leaves partly as steam.
+- **Can it happen here.** Yes, after every steam session, by a shot, a flush, or cooling the boiler.
+- **Harm.** Medium: a scald at the group head or the wand.
+- **What stops it today.** The module starts no shot above 98 C, or above a hotter profile's target plus 2 C
+  ([ADR 53](../adr/0053-no-shot-on-an-overheated-boiler.md)). Cooling goes out of the steam wand, starts only after a
+  person confirmed where the steam comes out, and ends by itself within 60 s, or within 20 s of the boiler no longer
+  cooling. A flush is held only during a boost warm-up (ADR 50): after steam it lets steam out at the group.
+- **Established.** Host-tested (`test_brew_guard`) and sim-tested (`BrewGuardTests`), against a simple boiler model. Not on
+  the machine.
+- **Open.** A cooling on the machine: how much steam comes first, and how long it takes.
 
 ## Former risk entries
 
