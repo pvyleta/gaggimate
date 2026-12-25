@@ -38,6 +38,10 @@ constexpr int kStripH = kHeight;        // to the bottom: a three-line name reac
 constexpr int kDotsY = 216 - kTop;
 constexpr int kHintY = 231 - kTop;
 constexpr int kSheetInset = 20;
+// The sheet's row, larger and centred in the space under the bar (Petr, 2026-12-24).
+constexpr int kSheetButtonD = 74;
+constexpr int kSheetButtonY = 104 - kTop;
+constexpr int kSheetNameY = 168 - kTop;
 constexpr int kInfoHitX = 320; // over the status bar's Wi-Fi icon (about x 360) and its neighbours
 constexpr int kInfoHitW = 130;
 constexpr int kInfoSlopPx = 12; // a touch that moves more is a swipe, not a tap on the icon
@@ -186,7 +190,7 @@ void DrinksHome::buildSheet() {
                                                   {LV_SYMBOL_SHUFFLE, "Descale"}, {LV_SYMBOL_SETTINGS, "Grind"}};
     for (int i = 0; i < kSheetActions; i++) {
         const int x = kWidth / 2; // placed by placeSheetActions()
-        lv_obj_t *b = circle(_sheet, 64, x, 92 - kTop + 20);
+        lv_obj_t *b = circle(_sheet, kSheetButtonD, x, kSheetButtonY);
         lv_obj_set_style_border_width(b, 2, 0);
         lv_obj_set_style_border_color(b, kCream, 0);
         lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
@@ -199,10 +203,10 @@ void DrinksHome::buildSheet() {
         lv_obj_t *s = label(b, &lv_font_montserrat_24, kCream);
         lv_label_set_text(s, actions[i].symbol);
         lv_obj_center(s);
-        lv_obj_t *n = label(_sheet, &drinks_font_text_20, kCream);
+        lv_obj_t *n = label(_sheet, &drinks_font_text_21, kCream);
         lv_label_set_text(n, actions[i].name);
         lv_obj_update_layout(n);
-        centreAt(n, x, 166 - kTop + 8);
+        centreAt(n, x, kSheetNameY);
         _sheetButtons[i] = b;
         _sheetNames[i] = n;
     }
@@ -224,31 +228,32 @@ void DrinksHome::placeSheetActions() {
         return;
     _sheetHasGrind = grind;
     _sheetPlaced = true;
-    // Equal gaps between the names, inset from the edges, where the panel's rounded corners and bezel would cut the
-    // outer ones; each button sits over its name.
-    int widths = 0, shown = 0;
+    // The buttons evenly spaced (Petr, 2026-12-24), the outer names inset from the edges, where the panel's rounded
+    // corners and bezel would cut them.
+    int first = -1, last = -1, shown = 0;
     for (int action : order) {
         if (action == kActionGrind && !grind)
             continue;
         lv_obj_update_layout(_sheetNames[action]);
-        widths += lv_obj_get_width(_sheetNames[action]);
+        if (first < 0)
+            first = action;
+        last = action;
         shown++;
     }
-    const int gap = (kWidth - 2 * kSheetInset - widths) / (shown - 1);
-    int left = kSheetInset;
+    const int x0 = kSheetInset + lv_obj_get_width(_sheetNames[first]) / 2;
+    const int x1 = kWidth - kSheetInset - lv_obj_get_width(_sheetNames[last]) / 2;
+    int i = 0;
     for (int action : order) {
         if (action == kActionGrind && !grind) {
             lv_obj_add_flag(_sheetButtons[action], LV_OBJ_FLAG_HIDDEN);
             lv_obj_add_flag(_sheetNames[action], LV_OBJ_FLAG_HIDDEN);
             continue;
         }
-        const int w = lv_obj_get_width(_sheetNames[action]);
-        const int x = left + w / 2;
-        left += w + gap;
+        const int x = x0 + (x1 - x0) * i++ / (shown - 1);
         lv_obj_clear_flag(_sheetButtons[action], LV_OBJ_FLAG_HIDDEN);
         lv_obj_clear_flag(_sheetNames[action], LV_OBJ_FLAG_HIDDEN);
-        centreAt(_sheetButtons[action], x, 92 - kTop + 20);
-        centreAt(_sheetNames[action], x, 166 - kTop + 8);
+        centreAt(_sheetButtons[action], x, kSheetButtonY);
+        centreAt(_sheetNames[action], x, kSheetNameY);
     }
     _pullStale = true;
 }
