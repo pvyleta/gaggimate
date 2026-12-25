@@ -1,3 +1,6 @@
+// Only the wide display's builds have drinks; the others carry nothing of this file.
+#ifdef GM_DRINKS
+
 #include "DrinkStore.h"
 
 #include <display/core/ProfileManager.h>
@@ -189,3 +192,5 @@ void DrinkStore::seed(bool persist) {
         ESP_LOGW(TAG, "Could not write %s", _path.c_str());
     ESP_LOGI(TAG, "Seeded %u drinks", static_cast<unsigned>(list.size()));
 }
+
+#endif // GM_DRINKS

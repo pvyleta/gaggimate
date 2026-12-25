@@ -1,7 +1,7 @@
-#include "DrinksPlugin.h"
-
 // Only builds with the drinks store have it to act on; the plugin is registered under the same flag.
 #ifdef GM_DRINKS
+
+#include "DrinksPlugin.h"
 
 #include <Arduino.h>
 #include <DrinkStore.h>
