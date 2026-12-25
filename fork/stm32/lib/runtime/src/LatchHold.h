@@ -15,6 +15,7 @@ namespace latch_hold {
 struct Outputs {
     bool heaterOn; // a setpoint above 0 or an autotune, on either boiler
     bool waterOn;  // pump power above 0 or a pressure or flow target, or the brew, refill or hot-water valve open
+    bool relayOn;  // the alt relay
 };
 
 // The same, as the controller's objects report it. An output the board does not have is left at 0 or false.
@@ -28,12 +29,14 @@ struct Commanded {
     bool valveOpen;     // the brew valve
     bool refillOpen;    // dual boiler: the steam boiler's refill valve
     bool auxOpen;       // dual boiler: the hot-water valve
+    bool altOn;         // single boiler: the alt relay (SSR2), a grinder by default; a dual boiler's steam heater has its pin
 };
 
 inline Outputs outputsOf(const Commanded &c) {
     Outputs o{};
     o.heaterOn = c.heaterSetpoint > 0.0f || c.heaterAutotuning || c.heater2Setpoint > 0.0f || c.heater2Autotuning;
     o.waterOn = c.pumpPower > 0.0f || c.pumpHasTarget || c.valveOpen || c.refillOpen || c.auxOpen;
+    o.relayOn = c.altOn;
     return o;
 }
 
@@ -54,10 +57,12 @@ inline bool isHeld(size_t error) {
 }
 
 // The control handlers run on another task at the same priority: one that passed its error check just before a stop can
-// still write its command after it, and turn the heater, pump or valve back on. The shutdowns do not undo that (the
+// still write its command after it, and turn the heater, pump, valve or alt relay back on. The shutdowns do not undo that (the
 // temperature shutdown returns at once while its error stands, and every later command is refused). The controller
 // therefore checks this on every loop pass and stops the outputs again.
-inline bool outputsBackOnWhileLatched(bool latched, const Outputs &o) { return latched && (o.heaterOn || o.waterOn); }
+inline bool outputsBackOnWhileLatched(bool latched, const Outputs &o) {
+    return latched && (o.heaterOn || o.waterOn || o.relayOn);
+}
 
 // Sets `error` to `fault` unless an error that latches until a restart already stands, which stays the one reported. Any
 // other error (none, the link timeout, the pressure sensor error) is replaced. One compare-and-set, tried again from the
