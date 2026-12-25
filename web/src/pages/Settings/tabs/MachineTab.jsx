@@ -204,6 +204,27 @@ export function MachineTab({ formData, onChange, setField, applyFields, profiles
               </InputGroupField>
             )}
           </div>
+          {formData.tankSize !== undefined && (
+            <InputGroupField
+              label={t`Water Tank`}
+              htmlFor='tankSize'
+              unit='ml'
+              unitAriaLabel={t`millilitre`}
+              noMargin
+            >
+              <input
+                id='tankSize'
+                name='tankSize'
+                type='number'
+                min='500'
+                max='5000'
+                step='50'
+                placeholder='2000'
+                value={formData.tankSize}
+                onChange={onChange('tankSize')}
+              />
+            </InputGroupField>
+          )}
           {formData.groupWarmup !== undefined && (
             <div>
               <ToggleField

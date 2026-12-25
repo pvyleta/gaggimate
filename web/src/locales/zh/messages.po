@@ -3202,6 +3202,10 @@ msgid "milliliter per second"
 msgstr "毫升/秒"
 
 #: src/pages/Settings/tabs/MachineTab.jsx
+msgid "millilitre"
+msgstr ""
+
+#: src/pages/Settings/tabs/MachineTab.jsx
 msgid "millimeter"
 msgstr "毫米"
 
@@ -7043,6 +7047,7 @@ msgstr "阶段内泵水量"
 
 #: src/pages/Home/cards/MachineLevelsCard.jsx
 #: src/pages/Home/cards/WaterLevelCard.jsx
+#: src/pages/Settings/tabs/MachineTab.jsx
 #: src/utils/panelDefinitions.js
 msgid "Water Tank"
 msgstr "水箱"

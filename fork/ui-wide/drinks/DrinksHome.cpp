@@ -6,6 +6,7 @@
 #include "DrinksAssets.h"
 #include "DrinksWidgets.h"
 
+#include <DescalePlan.h>
 #include <DrinksGrind.h>
 #include <algorithm>
 #include <cmath>
@@ -15,6 +16,8 @@
 #include <display/core/Controller.h>
 #include <display/core/ProfileManager.h>
 #include <display/core/constants.h>
+#include <display/core/process/BrewProcess.h>
+#include <display/core/system_profiles.h>
 #include <display/ui/default/DefaultUI.h>
 #include <utility>
 
@@ -255,25 +258,18 @@ void DrinksHome::placeSheetActions() {
 }
 
 void DrinksHome::buildDescale() {
-    // Descaling runs the pump through the descaler for a quarter of an hour: asked once more before it starts.
+    // The descale's questions: before it starts, before the rinse and after it. Left ends it, right goes on.
     _descale = plain(_root);
     lv_obj_set_size(_descale, kWidth, kHeight);
     lv_obj_set_style_bg_color(_descale, lv_color_hex(0x0A0E14), 0);
     lv_obj_set_style_bg_opa(_descale, LV_OPA_COVER, 0);
     lv_obj_add_flag(_descale, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_t *title = label(_descale, &drinks_font_text_24, kCream);
-    lv_label_set_text(title, "Descale?");
-    lv_obj_update_layout(title);
-    centreAt(title, kWidth / 2, 54 - kTop);
-    lv_obj_t *text = label(_descale, &drinks_font_text_20, lv_color_hex(0xB8BCC4));
-    lv_obj_set_width(text, 500);
-    lv_obj_set_style_text_align(text, LV_TEXT_ALIGN_CENTER, 0);
-    lv_label_set_long_mode(text, LV_LABEL_LONG_WRAP);
-    lv_label_set_text(text, "Descaler in the tank, a jug under the wand. Open the steam valve for each flush; "
-                            "rinse and refill the tank when asked. 16 min.");
-    lv_obj_update_layout(text);
-    centreAt(text, kWidth / 2, 106 - kTop);
-    auto button = [&](const char *name, int x, bool filled) {
+    _descaleTitle = label(_descale, &drinks_font_text_24, kCream);
+    _descaleText = label(_descale, &drinks_font_text_20, lv_color_hex(0xB8BCC4));
+    lv_obj_set_width(_descaleText, 500);
+    lv_obj_set_style_text_align(_descaleText, LV_TEXT_ALIGN_CENTER, 0);
+    lv_label_set_long_mode(_descaleText, LV_LABEL_LONG_WRAP);
+    auto button = [&](int x, bool filled, lv_obj_t **text) {
         lv_obj_t *b = plain(_descale);
         lv_obj_set_size(b, 150, 48);
         lv_obj_set_pos(b, x - 75, 186 - kTop - 24);
@@ -283,38 +279,147 @@ void DrinksHome::buildDescale() {
         lv_obj_set_style_bg_color(b, kCream, 0);
         lv_obj_set_style_bg_opa(b, filled ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
         lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_t *l = label(b, &drinks_font_text_20, filled ? lv_color_black() : kCream);
-        lv_label_set_text(l, name);
-        lv_obj_center(l);
+        *text = label(b, &drinks_font_text_20, filled ? lv_color_black() : kCream);
+        lv_obj_center(*text);
         return b;
     };
-    lv_obj_add_event_cb(button("Cancel", kWidth / 2 - 90, false), onDescaleButton, LV_EVENT_CLICKED, this);
-    lv_obj_t *start = button("Start", kWidth / 2 + 90, true);
-    lv_obj_set_user_data(start, reinterpret_cast<void *>(1));
-    lv_obj_add_event_cb(start, onDescaleButton, LV_EVENT_CLICKED, this);
+    lv_obj_add_event_cb(button(kWidth / 2 - 90, false, &_descaleLeft), onDescaleButton, LV_EVENT_CLICKED, this);
+    lv_obj_t *go = button(kWidth / 2 + 90, true, &_descaleRight);
+    lv_obj_set_user_data(go, reinterpret_cast<void *>(1));
+    lv_obj_add_event_cb(go, onDescaleButton, LV_EVENT_CLICKED, this);
     lv_obj_add_flag(_descale, LV_OBJ_FLAG_HIDDEN);
+    askDescale(Descale::None);
+}
+
+void DrinksHome::askDescale(Descale stage) {
+    const int tank = descale_plan::clampTank(_controller->getSettings().getTankMl());
+    char text[128];
+    const char *title, *left, *right;
+    if (stage == Descale::AskRinse) {
+        title = "Descaler done";
+        std::snprintf(text, sizeof(text), "Rinse the tank, fill it with water.\nEmpty the jug, keep the steam wand open.");
+        left = "Stop";
+        right = "Continue";
+    } else if (stage == Descale::AskAgain) {
+        title = "Rinse done";
+        std::snprintf(text, sizeof(text), "Close the steam wand.");
+        left = "Done";
+        right = "Rinse again";
+    } else {
+        // Its time: the soaks, and each portion at upstream's 300 ml in 40 s.
+        float seconds = 0.0f;
+        for (const descale_plan::Step &st : descale_plan::descaleSteps(tank))
+            seconds += st.kind == descale_plan::Kind::Soak ? st.seconds : st.ml * 40.0f / descale_plan::kPortionMl;
+        title = "Descale?";
+        std::snprintf(text, sizeof(text), "Fill the tank with descaler.\nOpen the steam wand into a %.1f l jug.\n%d min.",
+                      descale_plan::usableMl(tank) / 1000.0f, static_cast<int>(std::lround(seconds / 60.0f)));
+        left = "Cancel";
+        right = "Start";
+    }
+    lv_label_set_text(_descaleTitle, title);
+    lv_label_set_text(_descaleText, text);
+    lv_label_set_text(_descaleLeft, left);
+    lv_label_set_text(_descaleRight, right);
+    lv_obj_update_layout(_descale);
+    centreAt(_descaleTitle, kWidth / 2, 54 - kTop);
+    centreAt(_descaleText, kWidth / 2, 108 - kTop);
+    lv_obj_center(_descaleLeft);
+    lv_obj_center(_descaleRight);
 }
 
 void DrinksHome::onDescaleButton(lv_event_t *e) {
     auto *self = static_cast<DrinksHome *>(lv_event_get_user_data(e));
-    const bool start = lv_obj_get_user_data(lv_event_get_current_target(e)) != nullptr;
+    const bool go = lv_obj_get_user_data(lv_event_get_current_target(e)) != nullptr;
     self->showSheet(Sheet::None);
-    if (!start || self->_controller->isActive())
+    const Descale stage = self->_descaleStage;
+    if (!go || self->_controller->isActive()) {
+        if (stage == Descale::AskRinse || stage == Descale::AskAgain) {
+            self->_descaleStage = Descale::None;
+            self->askDescale(Descale::None);
+        }
+        self->restoreAfterDescale();
         return;
-    // As upstream's cleaning schedule starts it: its utility profile, in brew mode. The status screen shows its steps.
-    // The drink selected before comes back once it ends (loop()), or at once if it did not start: else the brew switch
-    // would descale again under a drink the home shows as selected.
-    self->_afterDescale = self->_selectedId;
-    if (self->_controller->getProfileManager()->selectProfile(DESCALING_PROFILE_ID)) {
-        self->_controller->setMode(MODE_BREW);
-        self->_controller->activate(); // as upstream's: a warning set to Error still asks first
+    }
+    if (!self->runDescale(stage != Descale::None)) {
+        self->_descaleStage = Descale::None;
+        self->askDescale(Descale::None);
     }
     self->restoreAfterDescale();
 }
 
-void DrinksHome::restoreAfterDescale() {
-    if (_afterDescale.empty() || _controller->isActive() || _ui->isBrewConfirmVisible())
+// As upstream's cleaning schedule starts its descale: its utility profile, in brew mode, here with the steps from the
+// tank's size. Only the profile in memory changes, as a drink's weight does: the stored one stays as it is.
+bool DrinksHome::runDescale(bool rinse) {
+    if (!_controller->getProfileManager()->selectProfile(DESCALING_PROFILE_ID))
+        return false;
+    const int tank = descale_plan::clampTank(_controller->getSettings().getTankMl());
+    Profile &profile = _controller->getProfileManager()->getSelectedProfile();
+    profile.phases.clear();
+    for (const descale_plan::Step &st : rinse ? descale_plan::rinseSteps(tank) : descale_plan::descaleSteps(tank)) {
+        char name[40];
+        if (st.kind == descale_plan::Kind::Soak) {
+            std::snprintf(name, sizeof(name), "Soak %d of %d", st.number, st.of);
+            profile.phases.push_back(systemPhase(name, PhaseType::PHASE_TYPE_PREINFUSION, 0, st.seconds, 0));
+        } else {
+            std::snprintf(name, sizeof(name), "%s %d of %d \xC2\xB7 %d ml", rinse ? "Rinse" : "Portion", st.number, st.of,
+                          static_cast<int>(st.ml));
+            profile.phases.push_back(systemPhase(name, PhaseType::PHASE_TYPE_BREW, 0, st.seconds, 100, st.ml));
+        }
+    }
+    if (_afterDescale.empty())
+        _afterDescale = _selectedId;
+    _descaleStage = rinse ? Descale::Rinsing : Descale::Descaling;
+    _descaleStartedMs = ::millis();
+    _descaleRan = false;
+    _descaleNearEnd = false;
+    _controller->setMode(MODE_BREW);
+    _controller->activate(); // as upstream's: a warning set to Error still asks first
+    return true;
+}
+
+// Once its process has ended: through its last step, it asks what next; stopped, or never started, it is over.
+void DrinksHome::watchDescale() {
+    if (_descaleStage != Descale::Descaling && _descaleStage != Descale::Rinsing)
         return;
+    // The controller drops a utility process as soon as it ends, so where it is comes from watching it run: in its last
+    // step, and that step done but for the last half second (or its water pumped), it went through; else it was stopped.
+    {
+        std::lock_guard<std::recursive_mutex> guard(_controller->getProcessLock());
+        Process *p = _controller->getProcess();
+        if (p != nullptr && p->getType() == MODE_BREW && p->isActive()) {
+            auto *bp = static_cast<BrewProcess *>(p);
+            if (bp->profile.id == DESCALING_PROFILE_ID && static_cast<long>(bp->processStarted - _descaleStartedMs) >= 0) {
+                _descaleRan = true;
+                float targetMl = 0.0f;
+                for (const Target &t : bp->currentPhase.targets) {
+                    if (t.type == TargetType::TARGET_TYPE_PUMPED)
+                        targetMl = t.value;
+                }
+                const unsigned long inPhase = ::millis() - bp->currentPhaseStarted;
+                const bool last = bp->phaseIndex + 1 == bp->profile.phases.size();
+                _descaleNearEnd = last && (inPhase + 500 >= bp->getPhaseDuration() ||
+                                           (targetMl > 0.0f && bp->waterPumped - bp->phaseStartedPumped >= targetMl - 15.0f));
+                return;
+            }
+        }
+    }
+    // The start can take a moment, and a warning set to Error asks first.
+    if (_controller->isActive() || _ui->isBrewConfirmVisible() || (!_descaleRan && ::millis() - _descaleStartedMs < 5000))
+        return;
+    const bool through = _descaleRan && _descaleNearEnd;
+    ESP_LOGI("DrinksHome", "Descale %s ended %s", _descaleStage == Descale::Rinsing ? "rinse" : "program",
+             through ? "through its last step" : "before its end");
+    const Descale next = !through ? Descale::None : _descaleStage == Descale::Descaling ? Descale::AskRinse : Descale::AskAgain;
+    _descaleStage = next;
+    askDescale(next);
+}
+
+void DrinksHome::restoreAfterDescale() {
+    // Also while it asks what next: the brew switch would run the descale's steps again.
+    if (_afterDescale.empty() || _descaleStage == Descale::Descaling || _descaleStage == Descale::Rinsing ||
+        _controller->isActive() || _ui->isBrewConfirmVisible())
+        return;
+    // The profile in memory holds the descale's steps: the drink's own comes back from flash.
     const std::string id = std::move(_afterDescale);
     _afterDescale.clear();
     _controller->selectDrink(id);
@@ -333,6 +438,7 @@ void DrinksHome::loop(ScreensEnum current, ScreensEnum target) {
     if (_controller->getMode() == MODE_STANDBY)
         _warm.reset();
     watchHeldFlush();
+    watchDescale();
     restoreAfterDescale(); // once the descale has ended, finished or stopped
     const bool show = shouldShow(current, target);
     if (show != _visible) {
@@ -346,6 +452,9 @@ void DrinksHome::loop(ScreensEnum current, ScreensEnum target) {
             lv_obj_add_flag(_root, LV_OBJ_FLAG_HIDDEN);
         }
     }
+    // The descale's next question, once the drinks are back.
+    if (_visible && (_descaleStage == Descale::AskRinse || _descaleStage == Descale::AskAgain) && _sheetShown != Sheet::Descale)
+        showSheet(Sheet::Descale);
     setHidden(_downArrow, !show || lv_obj_has_flag(_drinksView, LV_OBJ_FLAG_HIDDEN) ||
                               !lv_obj_has_flag(_sheet, LV_OBJ_FLAG_HIDDEN) || covered());
     // In the bar's middle, or right of its message when one shows (Petr, 2026-12-25).
@@ -778,7 +887,12 @@ void DrinksHome::onDrinkTapped(size_t index) {
 void DrinksHome::onGesture(lv_dir_t dir) {
     touch();
     if (_sheetShown == Sheet::Descale) {
-        showSheet(Sheet::None); // any swipe: the same as Cancel
+        showSheet(Sheet::None); // any swipe: the same as the left button
+        if (_descaleStage == Descale::AskRinse || _descaleStage == Descale::AskAgain) {
+            _descaleStage = Descale::None;
+            askDescale(Descale::None);
+            restoreAfterDescale();
+        }
         return;
     }
     if (_sheetShown != Sheet::None) {
@@ -985,6 +1099,7 @@ void DrinksHome::onSheetButton(lv_event_t *e) {
         self->_flushMoved = true; // started: once per touch
     }
     if (action == kActionDescale) {
+        self->askDescale(Descale::None); // the tank's size may have changed on the web
         self->showSheet(Sheet::Descale);
         return;
     }

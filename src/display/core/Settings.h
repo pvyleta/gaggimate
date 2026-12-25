@@ -242,6 +242,9 @@ class Settings {
     bool isGroupWarmup() const { return groupWarmup.get(); }
     String getGroupWarmupLearned() const { return groupWarmupLearned.get(); }
 #endif
+#ifdef GM_DRINKS
+    int getTankMl() const { return tankMl.get(); }
+#endif
     String getPumpModelCoeffs() const { return pumpModelCoeffs.get(); }
     String getPumpSlipCoeffs() const { return pumpSlipCoeffs.get(); }
     String getWifiSsid() const { return wifiSsid.get(); }
@@ -411,6 +414,9 @@ class Settings {
     void setGroupWarmup(bool enabled) { groupWarmup.set(enabled); }
     void setGroupWarmupLearned(const String &learned) { groupWarmupLearned.set(learned); }
 #endif
+#ifdef GM_DRINKS
+    void setTankMl(int ml) { tankMl.set(ml); }
+#endif
     void setHeaterCoordinationEnabled(bool enabled);
     void setHeaterHandoverMs(int handoverMs);
     void setPumpModelCoeffs(const String &pumpModelCoeffs);
@@ -557,6 +563,9 @@ class Settings {
 #ifdef GM_GROUP_WARMUP
     Property<bool> groupWarmup{registry, "gw_on", false};      // boost warm-up of the group head (#380)
     Property<String> groupWarmupLearned{registry, "gw_c", ""}; // its learned heat need, fork/display/GroupWarmup.h
+#endif
+#ifdef GM_DRINKS
+    Property<int> tankMl{registry, "tank_ml", 2000}; // the water tank, for the drinks UI's descale (fork/display/DescalePlan.h)
 #endif
     Property<String> wifiSsid{registry, "ws", ""};
     Property<String> wifiPassword{registry, "wp", ""};

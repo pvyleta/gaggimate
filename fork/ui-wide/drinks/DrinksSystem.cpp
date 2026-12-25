@@ -46,8 +46,9 @@ const lv_color_t kStopRed = lv_color_hex(0xC0392B);
 const lv_color_t kCleaning = lv_color_hex(0x5A8C8C);
 const lv_color_t kWaterPill = lv_color_hex(0x5E7FA6);
 constexpr uint32_t kWaterTopRgb = 0x7898BE, kWaterBottomRgb = 0x22384F, kWaterSurfaceRgb = 0xC4D6EA;
-constexpr int kFlushX = 262;                     // the middle, between the name's column and Stop's
-const lv_color_t kCool = lv_color_hex(0x6E9BFF); // cooling the boiler
+constexpr int kStepsX = 150, kStepsY = 206 - kTop, kStepsW = 230; // a descale's steps, under its step's name
+constexpr int kFlushX = 262;                                      // the middle, between the name's column and Stop's
+const lv_color_t kCool = lv_color_hex(0x6E9BFF);                  // cooling the boiler
 
 lv_obj_t *cover(int y, int h) {
     lv_obj_t *o = plain(lv_layer_top());
@@ -241,7 +242,9 @@ void DrinksSystem::buildProgram() {
     _flushUnit = label(_program, &drinks_font_text_24, kCream);
     lv_label_set_text(_flushUnit, "s");
     _flushOf = label(_program, &drinks_font_text_24, kCream);
-    for (lv_obj_t *o : {_water.obj(), _flushLeft, _flushUnit, _flushOf})
+    _steps.create(_program, kStepsX, kStepsY, kStepsW);
+    _stepsTotal = label(_program, &drinks_font_text_20, kGrey);
+    for (lv_obj_t *o : {_water.obj(), _flushLeft, _flushUnit, _flushOf, _steps.obj(), _stepsTotal})
         lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
 }
 
@@ -402,6 +405,9 @@ void DrinksSystem::updateProgram() {
     std::string name, step;
     float elapsed = 0.0f, total = 0.0f;
     bool running = false;
+    size_t phaseIndex = 0;
+    float phaseElapsed = 0.0f, phaseLength = 0.0f, phaseMl = 0.0f, phasePumped = 0.0f;
+    std::vector<float> lengths;
     {
         std::lock_guard<std::recursive_mutex> guard(_controller->getProcessLock());
         Process *p = _controller->getProcess();
@@ -419,6 +425,17 @@ void DrinksSystem::updateProgram() {
             elapsed = (end - bp->processStarted) / 1000.0f;
             total = bp->getTotalDuration() / 1000.0f;
             running = bp->isActive();
+            const unsigned long now = bp->finished != 0 ? bp->finished : ::millis();
+            phaseIndex = bp->phaseIndex;
+            phaseElapsed = (now - bp->currentPhaseStarted) / 1000.0f;
+            phaseLength = bp->currentPhase.duration;
+            for (const Phase &ph : bp->profile.phases)
+                lengths.push_back(ph.duration);
+            for (const Target &t : bp->currentPhase.targets) {
+                if (t.type == TargetType::TARGET_TYPE_PUMPED)
+                    phaseMl = t.value;
+            }
+            phasePumped = bp->waterPumped - bp->phaseStartedPumped;
         }
     }
     const guard_view::GuardView boiler = guard_view::guardView(_controller);
@@ -458,12 +475,40 @@ void DrinksSystem::updateProgram() {
     // A flush: the seconds left big, the water as far as it has come. A held flush has no end: its water rises over
     // ten seconds and the count goes up.
     const bool flush = !cooling && name == "Flush";
-    if (flush != _flush) {
+    // A descale: the step's time left, as a flush's. Water rises while a step pumps, as far as its amount, else its time.
+    const bool descale = !cooling && name == "Descale" && !lengths.empty();
+    if (flush != _flush || descale != _descale) {
         _flush = flush;
+        _descale = descale;
         for (lv_obj_t *o : {_programStep, _programTime, _programTotal})
-            setHidden(o, flush);
-        for (lv_obj_t *o : {_water.obj(), _flushLeft, _flushUnit, _flushOf})
-            setHidden(o, !flush);
+            setHidden(o, flush || descale);
+        for (lv_obj_t *o : {_water.obj(), _flushLeft, _flushOf})
+            setHidden(o, !flush && !descale);
+        setHidden(_flushUnit, !flush);
+        setHidden(_steps.obj(), !descale);
+        setHidden(_stepsTotal, !descale);
+        lv_label_set_text(_flushLeft, "");
+        lv_label_set_text(_flushOf, "");
+    }
+    if (descale) {
+        char left[12], sum[12];
+        mmss(left, sizeof(left), "", std::max(phaseLength - phaseElapsed, 0.0f));
+        mmss(sum, sizeof(sum), "", total);
+        bool m = setText(_flushLeft, left);
+        m = setText(_flushOf, step.c_str()) || m;
+        m = setText(_stepsTotal, sum) || m;
+        if (m) {
+            lv_obj_update_layout(_program);
+            centreAt(_flushLeft, kFlushX, kTimeY - 46);
+            centreAt(_flushOf, kFlushX, kPillY - 6);
+            lv_obj_set_pos(_stepsTotal, kStepsX + kStepsW + 10, kStepsY - lv_obj_get_height(_stepsTotal) / 2);
+        }
+        const float part = phaseLength > 0.0f ? phaseElapsed / phaseLength : 0.0f;
+        // A portion ends on its amount or its time, whichever comes first.
+        const bool pumping = phaseMl > 0.0f;
+        const float done = pumping ? std::max(part, phasePumped / phaseMl) : part;
+        _steps.set(lengths, phaseIndex, done);
+        _water.set(running && pumping ? std::min(done, 1.0f) : 0.0f);
     }
     if (flush) {
         char left[8], of[16];
@@ -504,12 +549,14 @@ void DrinksSystem::updateProgram() {
     const lv_color_t barColour = cooling ? kCool : kCream;
     if (lv_obj_get_style_bg_color(_programBar, LV_PART_MAIN).full != barColour.full)
         lv_obj_set_style_bg_color(_programBar, barColour, 0);
-    setHidden(_programTrack, progress < 0.0f || flush);
+    setHidden(_programTrack, progress < 0.0f || flush || descale);
     setHidden(_stop, !running);
     if (cooling)
         _badge.show("Cooling", kCool, progress);
     else if (running && flush)
         _badge.show("Flushing", kWaterPill, progress);
+    else if (running && descale)
+        _badge.show(step.rfind("Rinse", 0) == 0 ? "Rinsing" : "Descaling", kWaterPill, progress);
     else if (running)
         _badge.show("Cleaning", kCleaning, progress);
     else
