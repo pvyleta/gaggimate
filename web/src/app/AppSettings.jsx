@@ -17,7 +17,7 @@ import { activeMachine, machines, showMachineSetup } from './machines.js';
 import { requestNotificationPermission } from './notifications.js';
 import { Notice } from './Notice.jsx';
 import { nativePlatform } from './platform.js';
-import { bundleVersion, checkForUpdate, pendingUpdate } from './updates.js';
+import { bundleVersion, checkForUpdate, needsNewerApp, pendingUpdate } from './updates.js';
 
 // App-only settings stored on the phone; machine settings stay under Device Settings.
 export function AppSettings() {
@@ -136,6 +136,13 @@ export function AppSettings() {
             </>
           )}
         </p>
+        {needsNewerApp.value && (
+          <div className='mt-3'>
+            <Notice variant='warning'>
+              <Trans>The latest update needs a newer version of the app. Install that first.</Trans>
+            </Notice>
+          </div>
+        )}
       </Section>
 
       <Section title={t`Machines`}>

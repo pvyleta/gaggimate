@@ -94,8 +94,7 @@ The controller's safety stops run on the BlackPill and do not depend on the modu
   drives every output off and the chip resets. The fault traps and the CPU's fault handlers end in the same stop.
 - The heater-rise check (T-77, #352: a heater at 80 % or more whose boiler reading does not rise within a window set from
   the autotune) is on, with its own error 65 (`-DGM_HEATER_RISE_GUARD` and `-DGM_HEATER_RISE_TRIP`;
-  [ADR 43](../adr/0043-the-heater-rise-check-is-on.md)); builds from T-95 up to ADR 43 have it off
-  ([ADR 26](../adr/0026-the-heater-rise-check-is-off.md)). The latch hold that came with it is in every STM32 build.
+  [ADR 43](../adr/0043-the-heater-rise-check-is-on.md)). The latch hold that came with it is in every STM32 build.
 
 The controller logs to the BlackPill's USB-C port (USB CDC) and, in builds with `GM_REMOTE_LOG`, also over J1 to the module
 ([remote-log.md](remote-log.md)). The same port takes the serial command `S` (a status dump).
@@ -119,6 +118,7 @@ SD card in 1-bit SD_MMC mode on GPIO10 to GPIO13) and adds the fork's features b
 | `GM_REMOTE_LOG` | Receives the controller's log over J1 and serves it on Wi-Fi ([remote-log.md](remote-log.md)) |
 | `GM_SWITCH_RESYNC` | A latching brew or steam switch that is already on when the link comes up acts only after it has been off and on again |
 | `GM_SCALED_TEMP_OFFSET` | The Temperature Offset fades from 0 at 25 °C to its full value at 95 °C, and stays full above it (steam); upstream applies it whole at every temperature |
+| `GM_PROFILE_BOILER_STEP` | Until an autotune has measured the boiler, three machine profiles (Gaggia Classic, Classic Pro, DeLonghi Dedica) give the heater-rise check a 35 s window instead of 45 s ([ADR 44](../adr/0044-machine-profiles-bring-a-heater-rise-window.md)) |
 | `GM_MODULE_ROLLBACK` | A new module image runs on trial and is kept only once it is on its network with its web server up; otherwise the previous image comes back ([ADR 39](../adr/0039-a-new-module-image-is-kept-only-once-healthy.md)) |
 
 The module's own log goes to its USB-C port.
@@ -126,6 +126,11 @@ The module's own log goes to its USB-C port.
 `env:display-wide-191` is the same firmware for the wide touch display that will take the module's place: a screen, its own
 pins, and the same features (both envs take them from `[j1_display]` in `fork/platformio.ini`). Pins and wiring:
 [wide-display.md](../hardware/wide-display.md).
+
+The drinks store (`GM_DRINKS`: `DrinkStore.cpp` and `Drink*.h` in `fork/display/`) keeps a list of drinks for the wide
+display's home screen, each a profile with a target weight, and answers `req:drinks:list`, `:save` and `:select` on the
+WebSocket. It is on `master`, but only the wide display's simulator (`env:display-sim-wide`) is built with it until the
+drinks UI lands ([#381](https://github.com/pvyleta/gaggimate/issues/381)).
 
 ## 4. The J1 link
 

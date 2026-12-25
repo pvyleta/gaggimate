@@ -6,6 +6,7 @@ import {
   computeFactor,
   holdPhaseName,
   measureRun,
+  measuredCoefficients,
   newCoefficients,
   parseCoefficients,
   parseGrams,
@@ -212,4 +213,18 @@ test('once saved, the summary shows what was saved, not the factors applied twic
     to: null,
   });
   assert.deepEqual(summaryCoefficients('1,2,3,4', factors, null), { from: '1,2,3,4', to: null });
+});
+
+test('the new coefficients start from the pump model each pressure was measured with', () => {
+  assert.equal(measuredCoefficients({}), null);
+  assert.equal(measuredCoefficients({ 1: { coeffs: '10,5' }, 9: { coeffs: '10,5' } }), '10,5');
+  assert.equal(measuredCoefficients({ 1: null, 9: { coeffs: '10,5' } }), '10,5');
+  assert.equal(measuredCoefficients({ 1: { coeffs: '10,5' }, 9: { coeffs: '12,6' } }), '10,6');
+});
+
+test('two runs measured with different pump models give no factor', () => {
+  const short = { grams: 100, pumped: 100, holdTime: 30, coeffs: '10,5' };
+  const long = { grams: 200, pumped: 200, holdTime: 60, coeffs: '12,5' };
+  assert.throws(() => computeFactor(1, short, long), codeOf('coeffs-changed'));
+  assert.equal(computeFactor(1, short, { ...long, coeffs: '10,5' }).factor, 1);
 });

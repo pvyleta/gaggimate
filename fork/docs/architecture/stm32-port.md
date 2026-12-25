@@ -363,17 +363,13 @@ MAX31855's own fault bits on this board, and the stop on mains.
   [faults-and-watchdog.md section 1](faults-and-watchdog.md#1-the-stops-at-a-glance)). The fault latches until a
   restart and reaches the module as error 64 (`ERROR_CODE_ZERO_CROSS`) through `zeroCrossShutdown()` on the loop task.
   `DimmedPump` also cuts the gate at once on `setPower(0)`. Detail in [faults-and-watchdog.md](faults-and-watchdog.md).
-- **The heater-rise check** (T-77; off from 2026-12-09, [ADR 26](../adr/0026-the-heater-rise-check-is-off.md), on
-  again since 2026-12-12, [ADR 43](../adr/0043-the-heater-rise-check-is-on.md)) stops a heater that runs at 80 % or more
-  with the pump off while the boiler's reading below 95 C does not rise 3 C within the window (10 to 45 s, from the
-  autotune's step response, which the module sends with the heater gains; without one 35 s for the profiles of
-  [ADR 44](../adr/0044-machine-profiles-bring-a-heater-rise-window.md), otherwise 45 s): every output off, error 65
-  until a restart (`heaterRiseShutdown()`). The env
-  sets `GM_HEATER_RISE_GUARD` and `GM_HEATER_RISE_TRIP`; the guard alone logs that the check is off. The latch hold is in
-  every STM32 build: while a temperature shutdown, the zero-cross fault, the heater-rise trip or the pressure sensor error stands,
-  `holdLatch()` stops again any output that a racing command switched back on. Do not turn the check off or remove its
-  flags without the owner. Detail in
-  [faults-and-watchdog.md](faults-and-watchdog.md).
+- **The heater-rise check** (T-77, [ADR 43](../adr/0043-the-heater-rise-check-is-on.md)) stops a heater that runs
+  hard while the boiler's reading does not rise: every output off, error 65 until a restart. The env sets
+  `GM_HEATER_RISE_GUARD` and `GM_HEATER_RISE_TRIP`. Do not turn the check off or remove its flags without the owner.
+- **The latch hold** is in every STM32 build: while a temperature shutdown, the zero-cross fault, the heater-rise trip
+  or the pressure sensor error stands, `holdLatch()` stops again any output that a racing command switched back on.
+  The rule, its numbers and the hold are in
+  [faults-and-watchdog.md section 7](faults-and-watchdog.md#7-the-heater-rise-check-and-the-latch-hold).
 
 ### 4.6 What the stops cannot do
 

@@ -1,6 +1,6 @@
 # 21. A Claude review replaces CodeRabbit in the merge gate
 
-- **Status:** Accepted; amended by [ADR 37](0037-the-claude-review-approves-changes-to-itself.md), [ADR 38](0038-the-pc-runs-only-what-covers-the-change.md) and [ADR 48](0048-coderabbit-reviews-again-as-an-advisor.md)
+- **Status:** Accepted; amended by [ADR 37](0037-the-claude-review-approves-changes-to-itself.md), [ADR 38](0038-the-pc-runs-only-what-covers-the-change.md), [ADR 51](0051-coderabbit-reviews-every-pull-request.md) and [ADR 52](0052-the-gate-waits-for-a-running-coderabbit-review.md)
 - **Date:** 2026-12-09
 - **Decided by:** Owner
 - **Was:** D-21 in the ledger

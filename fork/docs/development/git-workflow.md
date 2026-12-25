@@ -50,8 +50,10 @@ Docs go this way too.
      owner's Claude usage, so re-run only for that or for a run that failed.
    - If a suggestion would weaken a safety path, decline it in the thread with the reason.
    - When a push to the base makes the pull request conflict, `fork-pr-conflicts.yml` merges the base in with Claude
-     and comments; look at what it changed. If it could not, the pull request gets the `conflict` label and a comment:
-     merge the base in yourself, resolve and push ([ADR 49](../adr/0049-a-workflow-resolves-merge-conflicts.md)).
+     and comments; look at what it changed. If it could not, or a conflict is in a safety or merge-gate file, the pull
+     request gets the `conflict` label and a comment: merge the base in yourself, resolve and push
+     ([ADR 49](../adr/0049-a-workflow-resolves-merge-conflicts.md)). If the comment says that the resolver could not
+     run, you can instead start the workflow by hand with the pull request's number.
    - Never write `@claude` in a comment: from the owner's account it would start the Claude Action, which is disabled
      but may be enabled again.
 6. **After the merge**, bring the local `master` up: `git -C <main checkout> fetch origin`, then, if the main checkout is
@@ -68,10 +70,7 @@ Take upstream's changes by [upstream-merge.md](../runbooks/upstream-merge.md): `
 `git merge upstream/master` on a branch. Its pull request lands as a merge commit (`--auto --merge`, never `--squash`),
 because a squash would drop upstream's history from `master`
 ([ADR 20](../adr/0020-merge-commits-allowed-for-upstream-merges.md)). Never use GitHub's "Sync fork" button, and never
-rebase `master`. After the merge, run `python -m platformio test -e native -f fork/test_frozen_link` before anything is
-flashed: a failure means the merged module may no longer talk to the bootloader already on the BlackPill. Do not just
-update the test's bytes; tell the owner, and follow the choice in the test's header
-([firmware-update.md](../architecture/firmware-update.md#10-the-frozen-path) section 10).
+rebase `master`. The runbook's test of the frozen link comes before anything is flashed.
 
 ## Shared checkouts
 

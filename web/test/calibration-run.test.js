@@ -4,14 +4,15 @@
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import test, { beforeEach } from 'node:test';
+import { signal } from '@preact/signals';
 import { coolingProfile } from '../src/utils/boilerCooling.js';
+import { previousProfile, toolRuns } from '../src/utils/toolProfile.js';
 
 // runShot's Vite-only imports (Lingui macros, the app's socket state) are stubbed for plain Node, and its waits shortened.
 const stubs = {
   '@lingui/core/macro':
     'export const t = (strings, ...values) => String.raw({ raw: strings }, ...values);',
-  '../../../services/ApiService.js':
-    'export const machine = { get value() { return globalThis.testMachine; } };',
+  '../../../services/ApiService.js': 'export const machine = globalThis.testMachineSignal;',
   '../../../utils/warnings.js':
     'export const activeWarnings = () => []; export const parseWarningStates = () => ({});',
   '../api.js': [
@@ -24,8 +25,24 @@ const stubs = {
     'export const SHOT_END_TIMEOUT_MS = 5000;',
     'export const SHOT_SAVED_POLL_DELAY_MS = 10;',
     'export const SHOT_SAVED_POLL_RETRIES = 3;',
+    'export const START_STATE_TIMEOUT_MS = 60;',
+    'export const START_TIMEOUT_MS = 100;',
   ].join('\n'),
 };
+const storage = new Map();
+Object.defineProperty(globalThis, 'localStorage', {
+  value: {
+    getItem: key => storage.get(key) ?? null,
+    setItem: (key, value) => storage.set(key, value),
+    removeItem: key => storage.delete(key),
+  },
+});
+const machineSignal = signal(null);
+globalThis.testMachineSignal = machineSignal;
+Object.defineProperty(globalThis, 'testMachine', {
+  get: () => machineSignal.value,
+  set: value => (machineSignal.value = value),
+});
 registerHooks({
   resolve(specifier, context, next) {
     if (Object.hasOwn(stubs, specifier) && context.parentURL?.includes('/PumpFlowCalibration/')) {
@@ -47,11 +64,21 @@ const profile = coolingProfile();
 const own = { a: 1, l: profile.phases[0].name };
 const shot = { a: 1, s: 'infusion', l: 'Preinfusion' };
 
-// A socket that answers every request at once and records what was sent.
+const setStatus = patch => {
+  globalThis.testMachine = {
+    ...globalThis.testMachine,
+    status: { ...globalThis.testMachine.status, ...patch },
+  };
+};
+
+// A socket that answers every request at once and records what was sent. The app's state follows the selected profile
+// and the mode, as the module reports them.
 class FakeApi {
   sent = [];
   listeners = {};
   onRequest = () => {};
+  profiles = [{ id: 'daily' }];
+  refusals = {}; // { [request type]: the answer's error }
   on(type, listener) {
     const id = Math.random();
     (this.listeners[type] ??= new Map()).set(id, listener);
@@ -65,22 +92,40 @@ class FakeApi {
   }
   // A telemetry frame: the app's state and the run's listener see the same process.
   status(process) {
-    globalThis.testMachine = {
-      ...globalThis.testMachine,
-      status: { ...globalThis.testMachine.status, process },
-    };
+    setStatus({ process });
     this.emit({ tp: 'evt:status', ct: 60, process });
   }
-  // ApiService.send() throws while the socket is down; request() too, but these tests keep it up to see the steps.
+  // ApiService.send() and request() fail while the socket is down.
   down = false;
+  unanswered = new Set(); // request types whose answer gets lost
+  // `noticed`: the app knows; a socket can be closed already while the app still counts as connected.
+  disconnect(noticed = true) {
+    this.down = true;
+    if (noticed) globalThis.testMachine = { ...globalThis.testMachine, connected: false };
+  }
+  // The module sends its slow state first, without the process, and then reports the process.
+  reconnect(process, state = {}) {
+    this.down = false;
+    globalThis.testMachine = { ...globalThis.testMachine, connected: true };
+    setStatus(state);
+    this.emit({ tp: 'evt:status', ...state });
+    this.status(process);
+  }
+  modeIgnored = false; // the module ignores a mode change while it is not ready
   send(message) {
     if (this.down) throw new Error('WebSocket is not connected');
     this.sent.push(message);
+    if (message.tp === 'req:change-mode' && !this.modeIgnored) setStatus({ mode: message.mode });
   }
   async request(message) {
+    if (this.down) throw new Error('WebSocket is not connected');
     this.sent.push(message);
+    if (this.unanswered.has(message.tp)) return new Promise(() => {});
+    const error = this.refusals[message.tp];
+    if (error) return { error };
+    if (message.tp === 'req:profiles:select') setStatus({ selectedProfileId: message.id });
     this.onRequest(message);
-    if (message.tp === 'req:profiles:list') return { profiles: [{ id: 'daily' }] };
+    if (message.tp === 'req:profiles:list') return { profiles: this.profiles };
     return {};
   }
   types() {
@@ -102,9 +147,10 @@ let api;
 beforeEach(() => {
   globalThis.testMachine = {
     connected: true,
-    status: { process: null, selectedProfileId: 'daily' },
+    status: { process: null, selectedProfileId: 'daily', mode: MODE_STANDBY },
   };
   globalThis.testShotIndex = [];
+  storage.clear();
   api = new FakeApi();
 });
 
@@ -305,6 +351,38 @@ test("with a tool's profile selected, the profile an earlier run would have put 
   assert.deepEqual(api.sent.at(-2), { tp: 'req:profiles:select', id: 'espresso' });
 });
 
+test('the profile to put back is remembered for the next page until it is back', async () => {
+  const { run } = recordedRun({ record: false });
+  assert.equal(toolRuns.value, 1);
+  await until(() => activated(api));
+  assert.equal(previousProfile(), 'daily');
+  api.status(own);
+  api.status(null);
+  await run.done;
+  assert.equal(previousProfile(), null);
+  assert.equal(toolRuns.value, 0);
+});
+
+test('a profile that could not be put back stays remembered, and the next run puts it back', async () => {
+  const first = recordedRun({ record: false });
+  await until(() => activated(api));
+  api.status(own);
+  api.refusals['req:profiles:select'] = 'Profile not found';
+  api.status(null);
+  await first.run.done;
+  assert.equal(previousProfile(), 'daily');
+
+  api = new FakeApi();
+  api.profiles = [{ id: 'other', favorite: true }, { id: 'daily' }];
+  const second = recordedRun({ record: false });
+  await until(() => activated(api));
+  api.status(own);
+  api.status(null);
+  await second.run.done;
+  assert.equal(api.sent.at(-2).id, 'daily');
+  assert.equal(previousProfile(), null);
+});
+
 test("the profile to put back is never one of the tools' own", () => {
   assert.equal(profileToRestore('daily', 'espresso'), 'daily');
   assert.equal(profileToRestore('pump-flow-calibration', 'espresso'), 'espresso');
@@ -312,39 +390,358 @@ test("the profile to put back is never one of the tools' own", () => {
   assert.equal(profileToRestore(undefined, 'pump-flow-calibration'), null);
 });
 
-test("a send that throws in the clean-up skips no step and leaves the run's own error", async () => {
-  const { run, steps, logs } = recordedRun();
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+// Lets everything run that waits for no timer and no report.
+const promisesRun = () => wait(0);
+const STOP_WAITS =
+  'The stop is waiting for the connection. To stop the run now, stop it at the machine.';
+const RESTORE_WAITS = 'Restoring the previous profile is waiting for the connection.';
+const CLEAN_UP = [`mode ${MODE_STANDBY}`, 'req:profiles:select', 'req:profiles:delete'];
+
+// A run whose process the module reported, `elapsed` ms after its start.
+async function ownRun(options = {}, elapsed = 0) {
+  const started = recordedRun({ record: false, ...options });
+  let settled = false;
+  started.run.done.then(
+    () => (settled = true),
+    () => (settled = true),
+  );
   await until(() => activated(api));
-  api.down = true;
-  api.emit({ tp: 'evt:brew:confirm:cancel' });
-  await assert.rejects(run.done, /Shot start was cancelled on the machine/);
-  assert.deepEqual(steps.slice(-3), ['standby', 'restore', 'delete']);
-  assert.deepEqual(api.types().slice(-2), ['req:profiles:select', 'req:profiles:delete']);
-  const warnings = logs.filter(([, tone]) => tone === 'warn').map(([msg]) => msg);
-  assert.deepEqual(warnings, [
-    'Could not stop the run: WebSocket is not connected',
-    'Could not put the machine in Standby: WebSocket is not connected',
-  ]);
+  api.status({ ...own, e: elapsed });
+  const count = api.sent.length;
+  return { ...started, settled: () => settled, later: () => api.types().slice(count) };
+}
+
+test('a Stop pressed while the connection is down is sent when it is back', async () => {
+  const { run, logs, settled, later } = await ownRun();
+  api.disconnect();
+  run.stop();
+  await until(() => logs.length > 0);
+  assert.deepEqual(logs, [[STOP_WAITS, 'warn']]);
+  // Longer than the wait for the end after a Stop that was sent (STOP_GRACE_MS).
+  await wait(3200);
+  assert.equal(settled(), false);
+  assert.deepEqual(later(), []);
+
+  api.reconnect({ ...own, e: 3300 });
+  assert.deepEqual(await run.done, { stopped: true, shot: null, leftToOther: false });
+  assert.deepEqual(later(), ['req:process:deactivate', ...CLEAN_UP]);
+  assert.equal(api.sent.at(-2).id, 'daily');
+  assert.equal(logs.length, 1);
 });
 
-test('a run that went well but could not send Standby says so, after its profile is put back', async () => {
-  const run = startCalibrationShot(api, { profile, record: false, log: () => {} });
+test('the status from before the connection was lost decides nothing after a reconnect', async () => {
+  const { run, later } = await ownRun();
+  api.disconnect();
+  run.stop();
+  await promisesRun();
+  api.down = false;
+  globalThis.testMachine = { ...globalThis.testMachine, connected: true };
+  api.emit({ tp: 'evt:status', m: 1 });
+  await wait(20);
+  assert.deepEqual(later(), []);
+  api.status(shot);
+  assert.equal((await run.done).leftToOther, true);
+});
+
+test('a run that ended while a Stop waited for the connection is only cleaned up after', async () => {
+  const { run, later } = await ownRun();
+  api.disconnect();
+  run.stop();
+  await promisesRun();
+  api.reconnect({ a: 0, l: 'Finished' });
+  assert.deepEqual(await run.done, { stopped: true, shot: null, leftToOther: false });
+  assert.deepEqual(later(), CLEAN_UP);
+});
+
+test('without a new connection a Stop goes on waiting and sends nothing', async () => {
+  const { run, settled, later, steps, logs } = await ownRun();
+  api.disconnect();
+  run.stop();
+  run.stop();
+  await wait(300);
+  assert.equal(settled(), false);
+  assert.deepEqual(later(), []);
+  assert.deepEqual(steps, ['save', 'select', 'brew', 'start']);
+  assert.equal(logs.length, 1);
+  assert.equal(api.listeners['evt:status'].size, 1);
+});
+
+for (const [what, process] of [
+  ['another process', shot],
+  // It has run for 10 s, and this run was last seen 60 s ago.
+  ["a later run of the tool's own profile", null],
+]) {
+  test(`a Stop that waited for the connection leaves ${what} running`, async t => {
+    const { run, steps, later } = await ownRun({}, 2000);
+    api.disconnect();
+    run.stop();
+    await promisesRun();
+    t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 60_000 });
+    api.reconnect(process ?? { ...own, e: 10_000 });
+    assert.deepEqual(await run.done, { stopped: true, shot: null, leftToOther: true });
+    assert.deepEqual(later(), ['req:profiles:select', 'req:profiles:delete']);
+    assert.deepEqual(steps.slice(-3), ['left-to-other', 'restore', 'delete']);
+  });
+}
+
+test('a run that went on for long without a connection is still stopped', async t => {
+  const { run, later } = await ownRun({}, 2000);
+  api.disconnect();
+  run.stop();
+  await promisesRun();
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 60_000 });
+  // The report is a second late.
+  api.reconnect({ ...own, e: 61_000 });
+  await run.done;
+  assert.deepEqual(later(), ['req:process:deactivate', ...CLEAN_UP]);
+});
+
+for (const [what, state, sent] of [
+  ['mode', { mode: 3 }, ['req:profiles:select', 'req:profiles:delete']],
+  ['profile', { selectedProfileId: 'espresso' }, ['req:profiles:delete']],
+]) {
+  test(`a ${what} chosen at the machine while the connection was down stays`, async () => {
+    const { run, later } = await ownRun();
+    api.disconnect();
+    run.stop();
+    await promisesRun();
+    api.reconnect(null, state);
+    await assert.rejects(run.done, /was changed on the machine while the connection was down/);
+    assert.deepEqual(later(), sent);
+  });
+}
+
+test('a machine found in Standby with another profile only loses the profile of the run', async () => {
+  const { run, later } = await ownRun();
+  api.disconnect();
+  run.stop();
+  await promisesRun();
+  api.reconnect(null, { mode: MODE_STANDBY, selectedProfileId: 'espresso' });
+  assert.equal((await run.done).leftToOther, false);
+  assert.deepEqual(later(), ['req:profiles:delete']);
+});
+
+test("a clean-up that waits for the connection skips no step and leaves the run's own error", async () => {
+  const { run, steps, logs } = recordedRun();
   await until(() => activated(api));
-  api.status(own);
-  api.down = true;
+  api.disconnect();
+  api.emit({ tp: 'evt:brew:confirm:cancel' });
+  await until(() => logs.length > 0);
+  api.reconnect(null);
+  await assert.rejects(run.done, /Shot start was cancelled on the machine/);
+  assert.deepEqual(steps.slice(-3), ['standby', 'restore', 'delete']);
+  assert.deepEqual(api.types().slice(-3), CLEAN_UP);
+  assert.deepEqual(logs, [[STOP_WAITS, 'warn']]);
+});
+
+test('a run that ended just before the connection was lost is cleaned up when it is back', async () => {
+  const { run, later, logs } = await ownRun();
   api.status(null);
+  api.disconnect();
+  await until(() => logs.length > 0);
+  assert.deepEqual(logs, [[RESTORE_WAITS, 'warn']]);
+  api.reconnect(null);
+  assert.deepEqual(await run.done, { stopped: false, shot: null, leftToOther: false });
+  assert.deepEqual(later(), CLEAN_UP);
+});
+
+test('a stop and Standby sent into a connection that was already dead are sent again', async () => {
+  const { run, later } = await ownRun();
+  // Nothing arrives and nothing is answered, but the app has not noticed yet.
+  api.unanswered.add('req:profiles:select');
+  run.stop();
+  // The wait for the end after a Stop that was sent (STOP_GRACE_MS).
+  await wait(3000);
+  await until(() => later().includes('req:profiles:select'));
+  api.disconnect();
+  await promisesRun();
+  api.unanswered.clear();
+  const before = later().length;
+  api.reconnect({ ...own, e: 3100 }, { mode: 1, selectedProfileId: profile.id });
+  assert.equal((await run.done).stopped, true);
+  assert.deepEqual(later().slice(before), ['req:process:deactivate', ...CLEAN_UP]);
+});
+
+test('once a report showed the run over, a clean-up cut off again speaks only of the restore', async () => {
+  const { run, logs, later } = await ownRun();
+  api.disconnect();
+  run.stop();
+  await until(() => logs.length > 0);
+  // The run ended meanwhile, and the connection is lost again before the profile is back.
+  api.unanswered.add('req:profiles:select');
+  api.reconnect(null, { mode: 1, selectedProfileId: profile.id });
+  await until(() => later().includes('req:profiles:select'));
+  api.disconnect();
+  await until(() => logs.length > 1);
+  assert.deepEqual(logs, [
+    [STOP_WAITS, 'warn'],
+    [RESTORE_WAITS, 'warn'],
+  ]);
+  api.unanswered.clear();
+  api.reconnect(null);
+  assert.deepEqual(await run.done, { stopped: true, shot: null, leftToOther: false });
+  assert.equal(api.sent.at(-2).id, 'daily');
+});
+
+test('a clean-up the connection keeps cutting off ends after five tries', async () => {
+  const { run, settled, logs } = await ownRun();
+  api.disconnect(false);
+  run.stop();
+  for (let i = 0; i < 4; i++) {
+    await promisesRun();
+    assert.equal(settled(), false);
+    api.status(own);
+  }
   await assert.rejects(run.done, /WebSocket is not connected/);
-  assert.deepEqual(api.types().slice(-2), ['req:profiles:select', 'req:profiles:delete']);
+  assert.deepEqual(logs.at(-1), ['Could not stop the run: WebSocket is not connected', 'warn']);
+  assert.equal(api.listeners['evt:status'].size, 0);
 });
 
 test('a Stop pressed while the socket is down does not throw, and the run still ends', async () => {
+  const { run, later } = await ownRun();
+  // The app has not noticed the closed socket yet.
+  api.disconnect(false);
+  assert.doesNotThrow(() => run.stop());
+  api.reconnect(null);
+  assert.deepEqual(await run.done, { stopped: true, shot: null, leftToOther: false });
+  assert.deepEqual(later(), CLEAN_UP);
+});
+
+test('a run does not start in Steam mode or while the machine is not ready, and changes nothing', async () => {
+  setStatus({ mode: 2, process: { a: 1 } });
+  let run = startCalibrationShot(api, { profile, record: false, log: () => {} });
+  await assert.rejects(run.done, /Leave Steam mode first/);
+  setStatus({ mode: MODE_STANDBY, process: null, system: { state: 'error' } });
+  run = startCalibrationShot(api, { profile, record: false, log: () => {} });
+  await assert.rejects(run.done, /The machine is not ready/);
+  assert.deepEqual(api.sent, []);
+});
+
+for (const [type, reason] of [
+  ['req:profiles:save', 'Save failed'],
+  ['req:profiles:select', 'Profile not found'],
+]) {
+  test(`a refused ${type} ends the run before the mode changes`, async () => {
+    api.refusals[type] = reason;
+    const { run, steps } = recordedRun();
+    await assert.rejects(run.done, new RegExp(`did not take this run's profile \\(${reason}\\)`));
+    const types = api.types();
+    assert.ok(!types.includes('mode 1'), types.join(', '));
+    assert.ok(!activated(api));
+    assert.deepEqual(steps.slice(-2), ['restore', 'delete']);
+  });
+}
+
+test('a refused restore or delete is logged like a failed one', async () => {
+  const { run, logs } = recordedRun({ record: false });
+  await until(() => activated(api));
+  api.refusals = {
+    'req:profiles:select': 'Profile not found',
+    'req:profiles:delete': 'Delete failed',
+  };
+  api.status(own);
+  api.status(null);
+  await run.done;
+  assert.deepEqual(logs, [
+    ['Could not restore previous profile: Profile not found', 'warn'],
+    ['Could not delete calibration profile: Delete failed', 'warn'],
+  ]);
+});
+
+for (const [name, change] of [
+  ['mode', { mode: 3 }],
+  ['profile', { selectedProfileId: 'daily' }],
+]) {
+  test(`a ${name} changed on the machine while the mode settles starts nothing`, async () => {
+    const run = startCalibrationShot(api, { profile, record: false, log: () => {} });
+    await until(() => api.types().includes('mode 1'));
+    setStatus(change);
+    await assert.rejects(run.done, /The mode or profile was changed on the machine/);
+    assert.ok(!activated(api));
+    assert.deepEqual(api.types().slice(-3), [
+      `mode ${MODE_STANDBY}`,
+      'req:profiles:select',
+      'req:profiles:delete',
+    ]);
+  });
+}
+
+test('a mode change the module ignored because it is no longer ready starts nothing', async () => {
+  api.modeIgnored = true;
   const run = startCalibrationShot(api, { profile, record: false, log: () => {} });
+  await until(() => api.types().includes('mode 1'));
+  setStatus({ system: { state: 'waiting' } });
+  await assert.rejects(run.done, /The machine is not ready/);
+  assert.ok(!activated(api));
+});
+
+test('a mode reported late still starts the run', async () => {
+  api.modeIgnored = true;
+  const run = startCalibrationShot(api, { profile, record: false, log: () => {} });
+  await until(() => api.types().includes('mode 1'));
+  setTimeout(() => setStatus({ mode: 1 }), 40);
   await until(() => activated(api));
   api.status(own);
-  api.down = true;
-  assert.doesNotThrow(() => run.stop());
-  api.down = false;
   api.status(null);
+  assert.equal((await run.done).stopped, false);
+});
+
+test('a start the module ignores ends the run after the start timeout, through the clean-up', async () => {
+  const run = startCalibrationShot(api, { profile, record: false, log: () => {} });
+  await until(() => activated(api));
+  api.status(null);
+  await wait(120);
+  api.status(null);
+  await assert.rejects(run.done, /The machine did not start the run/);
+  assert.deepEqual(api.types().slice(-3), [
+    `mode ${MODE_STANDBY}`,
+    'req:profiles:select',
+    'req:profiles:delete',
+  ]);
+});
+
+test('the start timeout does not end a run that may be going on', async () => {
+  const run = startCalibrationShot(api, { profile, record: false, log: () => {} });
+  await until(() => activated(api));
+  // No frame at all: the connection may be down while the module runs the process.
+  await wait(120);
+  // A confirmation request starts the run again, and its time with it.
+  api.emit({ tp: 'evt:brew:confirm', warn: [] });
+  api.status(null);
+  api.status(own);
+  await wait(120);
+  api.status(null);
+  assert.deepEqual(await run.done, { stopped: false, shot: null, leftToOther: false });
+});
+
+test('a Stop pressed while nothing was started yet ends the run without a start', async () => {
+  let prepared;
+  let run = startCalibrationShot(api, {
+    profile,
+    record: false,
+    log: () => {},
+    prepare: () => new Promise(resolve => (prepared = resolve)),
+  });
+  run.stop();
+  prepared();
   assert.deepEqual(await run.done, { stopped: true, shot: null, leftToOther: false });
-  assert.ok(api.types().includes(`mode ${MODE_STANDBY}`));
+  assert.deepEqual(api.sent, []);
+
+  api.onRequest = m => m.tp === 'req:profiles:save' && run.stop();
+  run = startCalibrationShot(api, { profile, record: false, log: () => {} });
+  assert.deepEqual(await run.done, { stopped: true, shot: null, leftToOther: false });
+  assert.ok(!api.types().includes('mode 1'));
+  assert.deepEqual(api.types().slice(-2), ['req:profiles:select', 'req:profiles:delete']);
+});
+
+test('a run whose preparation fails changes nothing on the machine', async () => {
+  const { run, steps } = recordedRun({
+    prepare: async () => {
+      throw new Error('Reading settings timed out.');
+    },
+  });
+  await assert.rejects(run.done, /Reading settings timed out/);
+  assert.deepEqual(steps, []);
+  assert.deepEqual(api.sent, []);
 });

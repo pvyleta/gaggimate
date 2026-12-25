@@ -116,9 +116,8 @@ decided (at most 60 s, unless an install has begun) and only then applies the st
 update goes ahead at once (firmware-update.md section 8). Upstream's own controller download stays off
 (`GM_OTA_NO_CONTROLLER_UPDATE`).
 
-So a controller update is a module update, and every release and test build carries both. BENCH: through the module off
-mains on 2026-12-08 (T-32, L-171) and on mains (L-180); a test build installed by tag, and the way back to a release by
-tag, on 2026-12-09 (L-T92-1, [lab notebook](../lab-notebook/2026-12-09.md)).
+So a controller update is a module update, and every release and test build carries both. What was seen on the machine
+is in section 9.4.
 
 ### 2.5 Limits of the update path
 
@@ -165,7 +164,8 @@ Which part is whose:
 - **Upstream's:** every other Update offer, which is upstream's semver comparison (section 9.2). It compares the words
   as text, so a new release word must sort after the word it replaces, in lower case, or modules on the old releases are
   not offered it; and after the `g` of test builds, which a module on a test build from before ADR 42 needs. It also reads only up to the third dot, so a build number is glued to the
-  word (section 9.1).
+  word (section 9.1). The word must not contain `tag` (as `stage` or `vintage` do): the update check replaces every `tag`
+  in the release's address with `download` (`lib/OTA/src/common.cpp`), and would look for a release that does not exist.
 
 Why the tags look like this is in section 9.1.
 
@@ -303,19 +303,25 @@ Only when the owner asks (AGENTS.md hard rule 5). The owner runs it, or an agent
 ### 7.1 Whether the owner must agree
 
 An agent may install a test build or a release on its own only when the build leaves alone what switches the heater, the
-pump or the valve: the controller, the J1 link and the module's process code (AGENTS.md hard rule 5,
-[ADR 23](../adr/0023-what-an-agent-may-install-without.md)). That is read from the diff, not judged:
+pump or the valve (AGENTS.md hard rule 5, [ADR 23](../adr/0023-what-an-agent-may-install-without.md)). That is read from
+the diff, not judged:
 
 1. `python fork/scripts/bench/gm.py update` shows what both boards run (`module`, `controller`), whether the module
    installs by tag, the latest release its last check found and whether it offers it. It changes nothing.
 2. `python fork/scripts/dev/install_needs_owner.py <module> <controller> <new tag>`, with the `module` and `controller`
    values of step 1 copied as they are, compares each running tag with the new one over the paths listed in the script:
-   the controller's libraries and sources, `fork/stm32`, `lib/NanoPbComm`, the build scripts, both `platformio.ini`
-   files, and the module's process and controller code. The two values differ when the BlackPill kept or went back to
-   another build (a rejected trial, a controller flashed over the ST-Link); the files of both diffs count. Exit 0: the
-   owner's yes is not needed. Exit 1: it is, and the script lists the files that decide it. Exit 2: it cannot tell, for
-   example because a tag cannot be fetched or a running build is not a tag (an untagged USB or ST-Link build); ask the
-   owner.
+   - the controller's libraries and sources, `fork/stm32`, `fork/lib/gm_hooks` and `lib/overrides`;
+   - the J1 link: `lib/NanoPbComm` and `fork/lib/gm_j1`;
+   - the build scripts and both `platformio.ini` files;
+   - the module's process and controller code, its switch handling (`ButtonHandler`, `SwitchResync.h`), and the plugins
+     `BoilerFillPlugin.cpp` and `AutoWakeupPlugin`;
+   - all of `fork/display`, `fork/wide` and `fork/ui-wide`;
+   - the touch UI's `DefaultUI` and `eez/actions.cpp` in `src/display/ui/default`.
+
+   The two values differ when the BlackPill kept or went back to another build (a rejected trial, a controller flashed
+   over the ST-Link); the files of both diffs count. Exit 0: the owner's yes is not needed. Exit 1: it is, and the script
+   lists the files that decide it. Exit 2: it cannot tell, for example because a tag cannot be fetched or a running build
+   is not a tag (an untagged USB or ST-Link build); ask the owner.
 3. A build that changes a safety path (AGENTS.md hard rule 1) also needs the set-up of
    [mains-test-rules.md](../safety/mains-test-rules.md) before it is installed.
 
@@ -408,6 +414,8 @@ and `--yes`. It never creates, moves or pushes a release's tag; for a test build
 There is no controller image without the bootloader: the BlackPill runs the bootloader and its slots, and such an image,
 written at `0x08000000`, would remove them. There is no `filesystem.bin` either: the firmware formats LittleFS
 when it cannot mount it. The factory image ends with the app, so it leaves LittleFS and the second app slot as they were.
+It erases the module's settings (Wi-Fi, PID, autotune result, calibration), even when the flasher's own erase is declined:
+its gaps are 0xFF, and one of them covers the settings' partition (NVS).
 
 The release's text is `RELEASE_NOTES.md`, generated in the staging folder unless `--notes-file` gives one: the commit,
 what each file is for, a warning that the controller switches a mains heater with pointers to the mains rules, this
@@ -449,7 +457,7 @@ It cannot be combined with a real run.
 
 Actions are on for the fork. The fork's own workflows (`fork-*.yml`) are not checked by the release script; `fork-apk.yml`
 publishes the APK and nothing else. Upstream's publishing workflows are disabled through the API, with their files unchanged.
-`gh workflow list --all -R pvyleta/gaggimate` shows the states (read on 2026-12-12):
+`gh workflow list --all -R pvyleta/gaggimate` shows the states (read on 2026-12-24):
 
 | Workflow | Runs on | State | What a pushed `v*` tag does |
 |---|---|---|---|
@@ -462,6 +470,9 @@ publishes the APK and nothing else. Upstream's publishing workflows are disabled
 | `fork-apk.yml` | a published release, by hand, and pull requests that touch the app | active | Nothing: it runs when the release is published, and attaches the APK to that release (section 10). |
 | `fork-pages.yml` | pushes to `master` that change the install guide, a published release, and by hand | active | Nothing: it runs when the release is published, and rebuilds the install guide so it points at the new release. |
 | `fork-sim-nightly.yml` | a nightly schedule, and by hand | active | Nothing. |
+| `fork-coderabbit.yml` | pull requests into `master` and `feature/**` | active | Nothing. |
+| `fork-pr-conflicts.yml` | every pushed branch, and by hand | active | Nothing: it does not run for tags. |
+| `fork-upstream-reviews.yml` | an hourly schedule, and by hand | active | Nothing. |
 | `claude-review.yml` | pull requests | active | Nothing. |
 | `claude.yml` | comments and reviews | `disabled_manually` | Nothing. |
 | CodeQL default setup | the default branch, pull requests and a weekly schedule | active | Nothing. |
@@ -477,8 +488,7 @@ push (`gh workflow disable <file> --repo pvyleta/gaggimate`).
 
 - **Not the fork's own patch numbers** (`v1.10.1`, ...): upstream ships patch releases too (`v1.7.3`, `v1.8.1`), so the
   names would clash, and after a merge of upstream's own 1.10.1 the number would no longer say which upstream the build
-  is on. Upstream never uses the `-mateuino` suffix. The name is the owner's choice (ADR 40); the first four releases were
-  called `-gaggifree<N>` and were removed on 2026-12-12 (ADR 40).
+  is on. Upstream never uses the `-mateuino` suffix. The name is the owner's choice (ADR 40).
 - **`N` is glued to the word:** the parser (`lib/OTA/src/semver_extensions.cpp`) splits on dots, so `-mateuino.1` and
   `-mateuino.2` would both read as `-mateuino` and compare equal, and no update would ever be offered.
 - **Test builds carry no build number and are installed by tag** (owner, 2026-12-08, ADR 19): a commit hash says nothing
@@ -525,9 +535,9 @@ under Git Bash even with `core.autocrlf=true`.
 - The display simulator: `InstallByTagTests` in `fork/scripts/sim_tests/test_display_sim.py`. `bash fork/scripts/sim.sh
   run --headless --ota-offer` makes the simulator's update check offer an update for both boards. The simulator downloads
   nothing, so a real download and the restart are not covered there.
-- On the machine (BENCH): the first release installed over Wi-Fi, off mains, on 2026-12-08 (L-179); the update through
-  the module on mains (L-180); a test build installed by tag, the way back by tag and the gate's refusals on 2026-12-09
-  (L-T92-1); the module's rollback, off mains on 2026-12-11 (section 2.5).
+- On the machine (BENCH): the first release installed over Wi-Fi, off mains, on 2026-12-08 (L-179); the controller update
+  through the module off mains on 2026-12-08 (T-32, L-171) and on mains (L-180); a test build installed by tag, the way
+  back by tag and the gate's refusals on 2026-12-09 (L-T92-1, [lab notebook](../lab-notebook/2026-12-09.md)); the module's rollback, off mains on 2026-12-11 (section 2.5).
 
 ## 10. The phone app (APK)
 
@@ -574,8 +584,15 @@ Then record the secrets in [environment.md](../development/environment.md) with 
 2. When the release is published (not a test build), `fork-apk.yml` builds the `fork` build type from the release's tag,
    checks the application id, name and signature, and attaches `mateuino.apk` to the release. If the secrets of
    section 10.2 are missing it fails and says so; set them and run the workflow again from Actions with the tag.
-3. A new APK is needed only when native code changes (`web/android`, plugins), and then `appMinNativeVersion` in
-   `web/package.json` says which app version a UI bundle needs.
+3. A new APK is needed only when native code changes: `web/android` or a Capacitor plugin, also by an upstream merge. The
+   pull request that changes it sets `forkAppMinVersion` in `web/package.json` to the version of the release that will
+   carry it (`1.10.0.3` for `v1.10.0-mateuino3`). `app-web.json` carries it as `minForkAppVersion`, and an older fork APK
+   then keeps its UI and says in App Settings that it needs a newer app. The value stays until the next such change;
+   `1.10.0.0` lets every fork APK through. Leave `appMinNativeVersion` to upstream: it counts in the store app's
+   versions.
+
+   The check is in the UI that the phone runs, and the UIs of `-mateuino1` and `-mateuino2` do not have it: a phone still
+   on one of them takes any newer UI.
 
 A pull request that touches the app builds an unsigned APK only to check that the build still works.
 

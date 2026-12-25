@@ -18,12 +18,16 @@
 
 namespace wire = gm_uart_log;
 
-static_assert(ESP_RST_UNKNOWN == gm::MODULE_RESET_UNKNOWN && ESP_RST_POWERON == gm::MODULE_RESET_POWERON &&
-                  ESP_RST_EXT == gm::MODULE_RESET_EXT && ESP_RST_SW == gm::MODULE_RESET_SW &&
-                  ESP_RST_PANIC == gm::MODULE_RESET_PANIC && ESP_RST_INT_WDT == gm::MODULE_RESET_INT_WDT &&
-                  ESP_RST_TASK_WDT == gm::MODULE_RESET_TASK_WDT && ESP_RST_WDT == gm::MODULE_RESET_WDT &&
-                  ESP_RST_DEEPSLEEP == gm::MODULE_RESET_DEEPSLEEP && ESP_RST_BROWNOUT == gm::MODULE_RESET_BROWNOUT &&
-                  ESP_RST_SDIO == gm::MODULE_RESET_SDIO,
+// The two enums are different types, and C++20 deprecates comparing them directly, so compare their values.
+static constexpr bool sameReason(esp_reset_reason_t idf, gm::ModuleResetReason ours) {
+    return static_cast<int>(idf) == static_cast<int>(ours);
+}
+static_assert(sameReason(ESP_RST_UNKNOWN, gm::MODULE_RESET_UNKNOWN) && sameReason(ESP_RST_POWERON, gm::MODULE_RESET_POWERON) &&
+                  sameReason(ESP_RST_EXT, gm::MODULE_RESET_EXT) && sameReason(ESP_RST_SW, gm::MODULE_RESET_SW) &&
+                  sameReason(ESP_RST_PANIC, gm::MODULE_RESET_PANIC) && sameReason(ESP_RST_INT_WDT, gm::MODULE_RESET_INT_WDT) &&
+                  sameReason(ESP_RST_TASK_WDT, gm::MODULE_RESET_TASK_WDT) && sameReason(ESP_RST_WDT, gm::MODULE_RESET_WDT) &&
+                  sameReason(ESP_RST_DEEPSLEEP, gm::MODULE_RESET_DEEPSLEEP) &&
+                  sameReason(ESP_RST_BROWNOUT, gm::MODULE_RESET_BROWNOUT) && sameReason(ESP_RST_SDIO, gm::MODULE_RESET_SDIO),
               "esp_reset_reason_t changed: update ModuleResetReport.h");
 
 namespace {

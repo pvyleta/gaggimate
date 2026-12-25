@@ -98,7 +98,7 @@ after a full erase, but are untested.
 1. Connect the module's USB-C to the PC (on a two-port board, the one marked **COM** or **UART**).
 2. Click the button, pick the port, choose **Install** and allow the erase.
 
-<script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+<script type="module" src="https://unpkg.com/esp-web-tools@10.5.2/dist/web/install-button.js?module"></script>
 <esp-web-install-button manifest="firmware/manifest.json">
   <button slot="activate">Install GaggiMate on the module</button>
   <span slot="unsupported">Your browser cannot flash over USB. Use Chrome or Edge on a PC.</span>
@@ -121,7 +121,8 @@ If it cannot connect, hold **BOOT**, tap **RST**, release BOOT and try again. Wi
    **http://gaggimate.local/**.
 4. In the settings, set **Pressure Sensor Rating** to your transducer (Gaggiuino kits: **12 bar**) and **Alt Relay / SSR2
    Function** to *None*.
-5. Run **PID Autotune** once, with water in the tank.
+5. Put the machine in **Standby** and wait a minute: the boiler must not be heating. Then run **PID Autotune** once, with
+   water in the tank.
 
 ## Updates
 
