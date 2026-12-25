@@ -1,7 +1,20 @@
 import { machine } from '../services/ApiService.js';
-import { Chart } from 'chart.js';
+import {
+  Chart,
+  Filler,
+  Legend,
+  LineController,
+  LineElement,
+  LinearScale,
+  PointElement,
+  TimeScale,
+} from 'chart.js';
+import 'chartjs-adapter-dayjs-4/dist/chartjs-adapter-dayjs-4.esm';
 import { ChartComponent } from './Chart.jsx';
 import { t } from '@lingui/core/macro';
+
+// Here as well as on the Home page: the Calibration tab shows this chart too, and can be the first page opened.
+Chart.register(LineController, TimeScale, LinearScale, PointElement, LineElement, Filler, Legend);
 
 // Global state to track phase transitions during brewing
 let phaseTransitions = [];

@@ -59,6 +59,12 @@ inline uint32_t windowMsFor(float delayS, float lagS, float rateCPerS) {
         return kMinWindowMs;
     return static_cast<uint32_t>(ms);
 }
+
+// The window in force: the stored one, except while the heater autotunes, when it is the longest. A stored step response can
+// be wrong, for example from an autotune that started on a boiler still heating, and a window too short for the boiler would
+// trip in the new autotune's own power step, so the bad value could never be replaced.
+constexpr uint32_t windowInForceMs(bool autotuning, uint32_t storedMs) { return autotuning ? kDefaultWindowMs : storedMs; }
+
 // The check runs only below this reading. Above it the boiler can be near or above boiling, so it can lose heat as steam
 // through the steam valve, which the controller cannot see: while steaming, the reading falls or stays flat at full
 // output. Below boiling, with the pump off and the brew valve closed, nothing takes heat out of the boiler but its small

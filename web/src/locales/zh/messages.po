@@ -482,6 +482,10 @@ msgstr "自动整定失败"
 msgid "Autotune in Progress"
 msgstr "自动整定进行中"
 
+#: src/pages/Settings/tabs/CalibrationTab.jsx
+msgid "Autotune starts once the boiler has rested for a minute"
+msgstr "锅炉静置一分钟后开始自动整定"
+
 #: src/pages/SetupWizard/MachineStep.jsx
 msgid "Available"
 msgstr "可用"
@@ -842,6 +846,7 @@ msgstr "无法连接 {name}"
 #: src/components/PumpFlowCalibration/Footer.jsx
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 #: src/components/VisualizerUploadModal.jsx
+#: src/pages/Settings/tabs/CalibrationTab.jsx
 #: src/pages/SetupWizard/MachineStep.jsx
 #: src/pages/ShotAnalyzer/components/shotChart/controls/chartReplayControls.jsx
 #: src/pages/ShotHistory/ConfirmDeleteModal.jsx
