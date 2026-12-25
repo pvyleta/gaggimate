@@ -180,6 +180,10 @@ msgstr "Uma extração foi iniciada na máquina."
 msgid "A cleaning warning is shown once either interval is reached; set an interval to 0 to turn it off. Running the cleaning profile to the end marks it complete."
 msgstr "Um aviso de limpeza é exibido quando qualquer um dos intervalos é atingido; defina um intervalo como 0 para desativá-lo. Executar o perfil de limpeza até o fim marca a limpeza como concluída."
 
+#: src/pages/Drinks/index.jsx
+msgid "a drink"
+msgstr ""
+
 #: src/pages/SetupWizard/index.jsx
 msgid "A few brew profiles come pre-installed for use after configuring your machine:"
 msgstr "Alguns perfis de extração vêm pré-instalados para uso após a configuração da máquina:"
@@ -245,6 +249,10 @@ msgstr "Adicionar {label} aos favoritos"
 msgid "Add {name}"
 msgstr "Adicionar {name}"
 
+#: src/pages/Drinks/index.jsx
+msgid "Add a drink to start."
+msgstr ""
+
 #: src/app/MachineSetup.jsx
 msgid "Add machine by address"
 msgstr "Adicionar máquina por endereço"
@@ -306,6 +314,10 @@ msgstr "Configurações avançadas de hardware"
 #: src/pages/SetupWizard/index.jsx
 msgid "After the restart, reconnect to your Wi-Fi network and open Settings → Machine to configure your machine before use."
 msgstr "Após a reinicialização, reconecte-se à sua rede Wi-Fi e abra Configurações → Máquina para configurar a máquina antes de usá-la."
+
+#: src/pages/Drinks/index.jsx
+msgid "After the shot"
+msgstr ""
 
 #: src/pages/SetupWizard/MachineStep.jsx
 msgid "Alba add-on"
@@ -428,6 +440,10 @@ msgstr "Com quantos bar a assistência da bomba deve parar. Assim, a bomba só f
 msgid "Authentication failed - please check your username and password"
 msgstr "Falha na autenticação - verifique seu nome de usuário e sua senha"
 
+#: src/pages/Drinks/index.jsx
+msgid "Auto"
+msgstr ""
+
 #: src/pages/Statistics/components/toolbar/constants.js
 msgctxt "date basis"
 msgid "Auto"
@@ -440,6 +456,10 @@ msgstr "Auto (Bluetooth quando conectada)"
 #: src/pages/Settings/tabs/GeneralTab.jsx
 msgid "Auto Adjust"
 msgstr "Ajuste automático"
+
+#: src/pages/Drinks/index.jsx
+msgid "Auto picks by weight and steam."
+msgstr ""
 
 #: src/pages/Statistics/components/toolbar/helpers.js
 msgid "Auto Range"
@@ -606,6 +626,10 @@ msgstr "Voltar"
 #: src/pages/ShotAnalyzer/shotAnalyzer/ActiveAnalysisView.jsx
 msgid "Back to analyzer"
 msgstr "Voltar ao analisador"
+
+#: src/pages/Drinks/index.jsx
+msgid "Back to brew temperature after (min)"
+msgstr ""
 
 #: src/pages/Settings/tabs/CleaningSection.jsx
 msgid "Backflush"
@@ -1468,6 +1492,10 @@ msgstr "Seleção dos dias da semana"
 msgid "Deep Dive Shot Analyzer"
 msgstr "Analisador detalhado de extrações"
 
+#: src/pages/Drinks/index.jsx
+msgid "Default"
+msgstr ""
+
 #: src/pages/Home/cards/ProfileCard.jsx
 msgctxt "profile"
 msgid "Default"
@@ -1518,6 +1546,10 @@ msgstr "Excluir todas as extrações"
 #: src/pages/ShotHistory/index.jsx
 msgid "Delete all shots?"
 msgstr "Excluir todas as extrações?"
+
+#: src/pages/Drinks/index.jsx
+msgid "Delete drink"
+msgstr ""
 
 #: src/pages/ShotAnalyzer/components/library/LibraryPanel.jsx
 msgid "Delete failed: {message}"
@@ -1735,9 +1767,22 @@ msgstr "Arraste e solte arquivos na barra de status ou use os ícones de importa
 msgid "Drag disabled on search result"
 msgstr "Arrastar desativado em resultados de busca"
 
+#: src/pages/Drinks/index.jsx
+msgid "Drag to order. The first drink is the default: the machine heats for it, and the brew switch starts it."
+msgstr ""
+
 #: src/pages/ProfileList/index.jsx
 msgid "Drag to reorder"
 msgstr "Arraste para reordenar"
+
+#: src/pages/Drinks/index.jsx
+msgid "Drink"
+msgstr ""
+
+#: src/components/Navigation.jsx
+#: src/pages/Drinks/index.jsx
+msgid "Drinks"
+msgstr ""
 
 #: src/pages/ShotAnalyzer/components/library/AnalyzerPanelSlot.jsx
 msgid "Drop shot or profile JSON here"
@@ -2199,6 +2244,10 @@ msgstr "Cor de finalizado"
 msgid "Firmware {version} – not all features may be available."
 msgstr "Firmware {version} – alguns recursos podem não estar disponíveis."
 
+#: src/pages/Drinks/index.jsx
+msgid "Fix {blockingName} before saving."
+msgstr ""
+
 #: src/utils/panelDefinitions.js
 msgid "Flexible Space"
 msgstr "Espaço flexível"
@@ -2392,6 +2441,10 @@ msgstr "“Gerar” cria uma imagem a partir do perfil salvo."
 msgid "GIF images are not supported. Please use PNG, JPEG, WebP or BMP."
 msgstr "Imagens GIF não são compatíveis. Use PNG, JPEG, WebP ou BMP."
 
+#: src/pages/Drinks/index.jsx
+msgid "Give the drink a name."
+msgstr ""
+
 #: src/pages/Statistics/components/statisticsView/StatisticsDetailSection.jsx
 msgid "Global metric averages"
 msgstr "Médias globais das métricas"
@@ -2441,6 +2494,10 @@ msgstr "Moagem"
 msgctxt "relay function"
 msgid "Grind"
 msgstr "Moagem"
+
+#: src/pages/Drinks/index.jsx
+msgid "Grind first: the first press grinds, the next brews"
+msgstr ""
 
 #: src/pages/Settings/PluginCard.jsx
 msgid "Grind once with GbS to see which recipe number your grinder reports."
@@ -2608,6 +2665,10 @@ msgstr "Taxa de amostragem do HX711"
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "I have read this and the machine is ready"
 msgstr "Li este aviso e a máquina está pronta"
+
+#: src/pages/Drinks/index.jsx
+msgid "Icon"
+msgstr ""
 
 #: src/pages/Statistics/components/toolbar/subcomponents.jsx
 msgid "ID: {shotId}"
@@ -3258,6 +3319,7 @@ msgstr "Deve ser maior que a distância até a linha de enchimento."
 msgid "Must match the physical RATE-jumper configuration on the HX711 board. This setting does not switch the RATE pin."
 msgstr "Deve corresponder à configuração física do jumper RATE na placa HX711. Esta configuração não altera o pino RATE."
 
+#: src/pages/Drinks/index.jsx
 #: src/pages/ShotAnalyzer/components/library/LibrarySection.jsx
 msgid "Name"
 msgstr "Nome"
@@ -3314,6 +3376,10 @@ msgstr "Novo"
 #: src/components/Navigation.jsx
 msgid "NEW"
 msgstr "NOVO"
+
+#: src/pages/Drinks/index.jsx
+msgid "New drink"
+msgstr ""
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
 msgid "New shot did not appear in history — was it cancelled?"
@@ -3539,6 +3605,10 @@ msgstr "Não foi possível carregar as notas da extração #{shotId}. Nada foi s
 msgid "Notes for shot #{shotId} could not be saved. Check the connection and reopen that shot before editing again."
 msgstr "Não foi possível salvar as notas da extração #{shotId}. Verifique a conexão e reabra essa extração antes de editar novamente."
 
+#: src/pages/Drinks/index.jsx
+msgid "Nothing"
+msgstr ""
+
 #: src/app/AppSettings.jsx
 msgid "Notifications"
 msgstr "Notificações"
@@ -3578,6 +3648,10 @@ msgstr "Na inicialização (s)"
 #: src/pages/Settings/PluginCard.jsx
 msgid "On steam deactivate (s)"
 msgstr "Ao desativar o vapor (s)"
+
+#: src/pages/Drinks/index.jsx
+msgid "On the machine"
+msgstr ""
 
 #: src/app/MachineSetup.jsx
 msgid "On this network"
@@ -3819,6 +3893,14 @@ msgstr "Fases"
 #: src/pages/Settings/tabs/PhysicalButtonsSection.jsx
 msgid "Physical Buttons"
 msgstr "Botões físicos"
+
+#: src/pages/Drinks/index.jsx
+msgid "Pick a profile"
+msgstr ""
+
+#: src/pages/Drinks/index.jsx
+msgid "Pick a profile."
+msgstr ""
 
 #: src/pages/Settings/tabs/CalibrationTab.jsx
 msgid "PID Autotune"
@@ -4093,6 +4175,7 @@ msgstr "Processando arquivos do histórico de extrações ({current}/{total})"
 msgid "profile"
 msgstr "perfil"
 
+#: src/pages/Drinks/index.jsx
 #: src/pages/Home/cards/ProfileCard.jsx
 #: src/pages/ShotAnalyzer/components/library/LibrarySection.jsx
 #: src/pages/Statistics/components/ProfileGroupTable.jsx
@@ -4725,6 +4808,7 @@ msgid "Saturday"
 msgstr "Sábado"
 
 #: src/app/MachineSetup.jsx
+#: src/pages/Drinks/index.jsx
 #: src/pages/ProfileEdit/ExtendedProfileForm.jsx
 #: src/pages/ProfileEdit/StandardProfileForm.jsx
 #: src/pages/ShotHistory/ShotNotesCard.jsx
@@ -4818,6 +4902,10 @@ msgstr "Balança salva"
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 msgid "Saved to machine."
 msgstr "Salvo na máquina."
+
+#: src/pages/Drinks/index.jsx
+msgid "Saved."
+msgstr ""
 
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Saving calibration profile..."
@@ -5429,6 +5517,10 @@ msgctxt "column preset"
 msgid "Standard"
 msgstr "Padrão"
 
+#: src/pages/Drinks/index.jsx
+msgid "Standby"
+msgstr ""
+
 #: src/app/machineStatus.js
 #: src/pages/Home/utils.js
 #: src/pages/Settings/tabs/GeneralTab.jsx
@@ -5573,6 +5665,10 @@ msgstr "DSL de busca de estatísticas"
 #: src/pages/Statistics/components/MetricsTable.jsx
 msgid "Std Dev"
 msgstr "Desv. pad."
+
+#: src/pages/Drinks/index.jsx
+msgid "Steam"
+msgstr ""
 
 #: src/app/machineStatus.js
 #: src/pages/Home/utils.js
@@ -5835,6 +5931,10 @@ msgstr "Alvo"
 #: src/pages/Statistics/components/PhaseStatistics.jsx
 msgid "Target (Delta)"
 msgstr "Alvo (delta)"
+
+#: src/pages/Drinks/index.jsx
+msgid "Target (g)"
+msgstr ""
 
 #: src/pages/ShotAnalyzer/components/shotChart/tooltip/StaticTooltipContent.jsx
 msgid "Target {targetText}"
@@ -6691,6 +6791,14 @@ msgstr "Enviando..."
 msgid "Upper bound on the identification test. Most espresso boilers resolve within 60–120 s. Extend if Autotune fails before peak slope is detected."
 msgstr "Limite superior do teste de identificação. A maioria das caldeiras de espresso se resolve em 60–120 s. Aumente se o autoajuste falhar antes de detectar a inclinação máxima."
 
+#: src/pages/Drinks/index.jsx
+msgid "Use {MIN_STEAM_TIMEOUT_MIN} to {MAX_STEAM_TIMEOUT_MIN} minutes."
+msgstr ""
+
+#: src/pages/Drinks/index.jsx
+msgid "Use {MIN_WEIGHT_G} to {MAX_WEIGHT_G} g, or leave it empty for the profile's own end."
+msgstr ""
+
 #: src/pages/Statistics/components/StatisticsSearchHelp.jsx
 msgid "Use <0>></0>, <1>>=</1>, <2><</2>, <3><=</3>, <4>=</4>"
 msgstr "Use <0>></0>, <1>>=</1>, <2><</2>, <3><=</3>, <4>=</4>"
@@ -6706,6 +6814,10 @@ msgstr "Use um ID diferente para um perfil integrado personalizado."
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "Use Alba reservoir level to interlock steam refill"
 msgstr "Usar o nível do reservatório do Alba para bloquear o reabastecimento de vapor"
+
+#: src/pages/Drinks/index.jsx
+msgid "Use at most {MAX_NAME_LENGTH} characters."
+msgstr ""
 
 #: src/pages/Statistics/components/toolbar/helpers.js
 msgid "Use shot timestamp only"

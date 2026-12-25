@@ -61,7 +61,8 @@ LVGL's top layer. It shows when the machine idles in brew mode and hides on ever
 | Status sheet | pulled down by the finger; Standby, Flush, Steam, Water, Grind (with a grinder set up) and Descale (asks first) along y 112, 20 px in from the edges with equal gaps between the names; an up arrow to close |
 
 Coloured parts are drawn white and multiplied by one gradient layer (`LV_BLEND_MODE_MULTIPLY`). Fonts and icons are
-generated: `python fork/ui-wide/drinks/tools/gen_assets.py` writes `drinks/assets/`; never edit those by hand.
+generated: `python fork/ui-wide/drinks/tools/gen_assets.py` writes `drinks/assets/`; never edit those by hand. The
+icons' drawings are in `web/src/pages/Drinks/drinkIcons.json`, which the web UI's Drinks page draws too.
 The drinks replace the number once the boiler is at its target and no boost holds shots (`fork/display/WarmUp.h`); they
 fade in. While the group head still warms (#380, `fork/display/GroupView.h`), the status bar has one countdown,
 Ready in N min, once the warm-up estimates it after the boost (Warming up before that); Start waits during the boost, and afterwards a shot (or a drink's grind) asks first, Wait or Brew now.
