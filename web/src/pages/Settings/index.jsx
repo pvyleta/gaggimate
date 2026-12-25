@@ -239,7 +239,6 @@ export function Settings() {
       const settingsWithToggle = transformFetchedSettings(fetchedSettings);
       const parsedSchedules = parseAutoWakeupSchedules(fetchedSettings.autowakeupSchedules);
       setAutoWakeupSchedules(parsedSchedules);
-      setClock24h(!!fetchedSettings.clock24hFormat);
       setFormData(settingsWithToggle);
       setLoadedData(withSchedules(settingsWithToggle, parsedSchedules));
     } else {
@@ -249,6 +248,11 @@ export function Settings() {
       setAutoWakeupSchedules(defaultSchedules);
     }
   }, [fetchedSettings]);
+
+  // The other pages show times in the format the form has, however it got there: loaded, edited, imported or saved.
+  useEffect(() => {
+    if (formData.clock24hFormat !== undefined) setClock24h(formData.clock24hFormat);
+  }, [formData.clock24hFormat]);
 
   // Autotune saves its gains on the module by itself. Show them, and listen here rather than on the Calibration tab, so
   // that the result is caught after a switch to another tab.
@@ -274,9 +278,6 @@ export function Settings() {
       setAppliedKeys(prev => withEditedKey(prev, key));
       if (CHECKBOX_KEYS.includes(key)) {
         value = !formData[key];
-      }
-      if (key === 'clock24hFormat') {
-        setClock24h(value);
       }
       if (key === 'standbyDisplayEnabled') {
         value = !formData.standbyDisplayEnabled;
@@ -389,6 +390,7 @@ export function Settings() {
           body: buildSubmitFormData(fields, restart),
         });
         if (!restart && data.machineHardwareApplyPending) data = await waitForMachineHardware();
+        isSaved = true; // Also when the read below fails: the module has the values, so they are not sent again.
 
         // An autotune finished while the save was out, and the response may be from before it or after it. Only a new read
         // says which gains the module holds now. If it fails, the response is not applied: the page keeps the result.
@@ -408,7 +410,6 @@ export function Settings() {
         );
         setLoadedData(saved.loaded);
         setImportNotice(current => (current === importNotice ? null : current));
-        isSaved = true;
       } catch (error) {
         console.error('Failed to save settings:', error);
         window.alert(error.message);
@@ -462,7 +463,6 @@ export function Settings() {
       setFormData(prev => ({ ...prev, ...fields }));
       setAppliedKeys(prev => new Set([...prev, ...Object.keys(fields)]));
       if (schedules) setAutoWakeupSchedules(schedules);
-      if (fields.clock24hFormat !== undefined) setClock24h(fields.clock24hFormat);
       if (fields.dashboardLayout !== undefined) setDashboardLayout(fields.dashboardLayout);
       setImportNotice({ error: false, name: file.name, count, ignored });
     } catch (error) {
@@ -480,7 +480,6 @@ export function Settings() {
     setFormData(form);
     setLoadedData(withSchedules(form, schedules));
     setAutoWakeupSchedules(schedules);
-    setClock24h(!!current?.clock24hFormat);
     setImportNotice(null);
     setAppliedKeys(new Set());
   }, [fetchedSettings]);
