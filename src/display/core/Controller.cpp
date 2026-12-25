@@ -1294,7 +1294,7 @@ Controller::BrewGuardStatus Controller::getBrewGuard() const {
     BrewGuardStatus status{};
     status.hold = static_cast<uint8_t>(hold);
     status.limit = limit;
-    status.secondsToLimit = hold == brew_guard::Hold::TooHot ? boilerFall.secondsTo(limit) : 0;
+    status.secondsToLimit = hold == brew_guard::Hold::TooHot ? boilerFall.secondsToAlone(limit) : 0;
     status.offTarget = isBrewOffTarget() && settings.getWarnTemperature() != WARNING_LEVEL_IGNORE;
     status.cooling = coolingStateLocked();
     status.coolingSecondsLeft = cooling.secondsLeft(now);
@@ -1327,7 +1327,10 @@ void Controller::startCooling() {
 bool Controller::updateCoolingLocked() {
     const unsigned long now = millis();
     if (!cooling.isRunning()) {
-        boilerFall.add(now, currentTemp);
+        if (currentHeaterPower > brew_guard::FallEstimate::HEATING_PERCENT)
+            boilerFall.reset();
+        else
+            boilerFall.add(now, currentTemp);
         return false;
     }
     boilerFall.reset();
