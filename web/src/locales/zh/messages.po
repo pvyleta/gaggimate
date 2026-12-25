@@ -4519,6 +4519,10 @@ msgstr "移除目标"
 msgid "Remove the portafilter and place a cup under the group head: hot water comes out of the group head when the valve opens. Keep your hands clear."
 msgstr "请取下手柄并在冲煮头下方放一个杯子：阀门打开时，热水会从冲煮头流出。请让双手远离。"
 
+#: src/components/TubeFill.jsx
+msgid "Removes air from the tube of a pressure sensor on a T-fitting. Remove the portafilter and put a jug under the group head: {millilitres} ml in {seconds} seconds."
+msgstr "排出装在三通接头上的压力传感器管路中的空气。取下冲煮手柄，在冲煮头下放一个容器：{seconds} 秒出水 {millilitres} 毫升。"
+
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Removing calibration profile..."
 msgstr "正在移除校准曲线..."
@@ -5533,6 +5537,10 @@ msgstr "开始运行"
 msgid "Start the run and turn the steam valve until the gauge holds {pressure} bar, then press Stop. Leave the valve there from now on."
 msgstr "开始运行并转动蒸汽阀，直到压力表稳定在 {pressure} bar，然后按停止。此后不要再动阀门。"
 
+#: src/components/TubeFill.jsx
+msgid "Start tube fill"
+msgstr "开始管路充水"
+
 #: src/pages/ShotAnalyzer/utils/columns.js
 msgid "Start Volumetric"
 msgstr "开始定量"
@@ -5647,6 +5655,7 @@ msgstr "仍处于蒸汽模式"
 #: src/components/BoilerCooling.jsx
 #: src/components/PumpFlowCalibration/Footer.jsx
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+#: src/components/TubeFill.jsx
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Stop"
 msgstr "停止"
@@ -5681,6 +5690,7 @@ msgid "Stopped: Safety timeout"
 msgstr "已停止：安全超时"
 
 #: src/components/BoilerCooling.jsx
+#: src/components/TubeFill.jsx
 msgid "Stopped. The machine is in Standby."
 msgstr "已停止。机器处于待机状态。"
 
@@ -6060,6 +6070,10 @@ msgstr "已应用的配置不可用。你已保存的咖啡机设置保持不变
 msgid "The BLDC pump addon was detected in your system. You can change the pump control characteristics using the values below."
 msgstr "系统中检测到 BLDC 泵附加组件。你可以使用以下数值更改泵的控制特性。"
 
+#: src/components/TubeFill.jsx
+msgid "The boiler is above {maxTemperature} °C."
+msgstr "锅炉温度高于 {maxTemperature} °C。"
+
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "The boiler is already hot, so the heater works."
 msgstr "锅炉已经是热的，说明加热器工作正常。"
@@ -6148,6 +6162,11 @@ msgstr "咖啡机正忙。请停止正在运行的过程后重试。"
 msgid "The machine is not ready. The Dashboard shows why."
 msgstr "咖啡机尚未就绪。原因见仪表盘。"
 
+#: src/components/PumpFlowCalibration/manual/runShot.js
+#: src/components/TubeFill.jsx
+msgid "The machine is warming up."
+msgstr "机器正在预热。"
+
 #: src/pages/SetupWizard/index.jsx
 msgid "The machine restarts and connects to your network. Connect this device to {ssid} as well, then open <0>http://{host}</0> or scan the QR code on the machine's display."
 msgstr "咖啡机将重启并连接到你的网络。请将此设备也连接到 {ssid}，然后打开 <0>http://{host}</0> 或扫描咖啡机屏幕上的二维码。"
@@ -6195,6 +6214,14 @@ msgstr "只要泵的压力或流量目标大于零，泵就不会低于此值，
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "The pump runs with the 3-way valve closed until pressure stops rising. Then the pump stops and the valve opens, which should release the pressure to about 0 bar."
 msgstr "泵将在三通阀关闭的状态下运行，直到压力不再上升。随后泵停止、阀门打开，压力应释放至约 0 bar。"
+
+#: src/components/TubeFill.jsx
+msgid "The run ended early. The machine is in Standby."
+msgstr "运行提前结束。机器处于待机状态。"
+
+#: src/components/TubeFill.jsx
+msgid "The run ended. The machine is in Standby."
+msgstr "运行已结束。机器处于待机状态。"
 
 #: src/pages/Settings/tabs/BluetoothTab.jsx
 msgid "The scale was found, but the Bluetooth connection failed. Try again or restart the scale."
@@ -6439,6 +6466,15 @@ msgstr "趋势"
 #: src/app/ConnectionGate.jsx
 msgid "Try again"
 msgstr "重试"
+
+#: src/pages/Settings/tabs/CalibrationTab.jsx
+#: src/pages/SetupWizard/TestStep.jsx
+msgid "Tube fill"
+msgstr "管路充水"
+
+#: src/components/TubeFill.jsx
+msgid "Tube filled. The machine is in Standby."
+msgstr "管路已充满。机器处于待机状态。"
 
 #: src/pages/Settings/PluginCard.jsx
 #: src/pages/ShotAnalyzer/components/shotDetails/ShotMainInfoCard.jsx

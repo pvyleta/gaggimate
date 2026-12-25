@@ -81,6 +81,38 @@ test('the pressure test starts after the yes, and can be stopped', async ({ page
   expect(machine.sent('req:setup:test:start')).toMatchObject([{ test: 'pressure', ack: true }]);
 });
 
+test('the tube fill runs before the tests, and not during one', async ({ page, machine }) => {
+  await open(page, machine, { setupStep: 'tests' });
+  const start = button(page, 'Start tube fill');
+  await expect(start).toBeEnabled();
+  machine.event({ tp: 'evt:setup:test', test: 'heater', state: 'running', phase: 'settling' });
+  await expect(start).toBeDisabled();
+  machine.event({ tp: 'evt:setup:test', test: 'heater', state: 'passed' });
+  await expect(start).toBeEnabled();
+
+  // A test that ends while the connection is down is not reported later.
+  machine.event({ tp: 'evt:setup:test', test: 'heater', state: 'running', phase: 'settling' });
+  await expect(start).toBeDisabled();
+  await machine.drop();
+  await expect(start).toBeEnabled();
+  machine.event({ tp: 'evt:setup:test', test: 'heater', state: 'passed' });
+  await expect(button(page, 'Stop')).toBeHidden();
+
+  await start.click();
+  await expect.poll(() => machine.status.puid).toBe('tube-fill');
+  await expect.poll(() => machine.sent('req:process:activate').length).toBe(1);
+  await button(page, 'Stop').click();
+  await expect(page.getByText('Stopped. The machine is in Standby.')).toBeVisible();
+  await expect.poll(() => machine.status.puid).toBe('classic');
+});
+
+test('offers no tube fill without a pressure sensor', async ({ page, machine }) => {
+  machine.status.cp = false;
+  await open(page, machine, { setupStep: 'tests' });
+  await expect(button(page, 'Start heating test')).toBeVisible();
+  await expect(button(page, 'Start tube fill')).toBeHidden();
+});
+
 test('joins the home network at the end', async ({ page, machine }) => {
   machine.handlers['req:wifi:scan'] = () => {
     const networks = [

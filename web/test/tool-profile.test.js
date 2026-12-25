@@ -5,6 +5,7 @@ import { CALIBRATION_PROFILE } from '../src/components/PumpFlowCalibration/profi
 import { coolingProfile } from '../src/utils/boilerCooling.js';
 import { runProfile, setupProfile } from '../src/utils/manualPumpCalibration.js';
 import { leftOverProfile, profileToPutBack } from '../src/utils/toolProfile.js';
+import { tubeFillProfile } from '../src/utils/tubeFill.js';
 
 const state = (status = {}, connected = true) => ({
   connected,
@@ -17,6 +18,7 @@ test("every tool's profile counts as left over while nothing runs", () => {
     coolingProfile(),
     setupProfile(1),
     runProfile(9, 30),
+    tubeFillProfile(),
   ]) {
     assert.equal(leftOverProfile(state({ selectedProfileId: id }), 0), id);
   }
