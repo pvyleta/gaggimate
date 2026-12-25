@@ -1,9 +1,11 @@
 # 53. No shot on an overheated boiler, and cooling goes through the steam wand
 
-- **Status:** Accepted. Host- and sim-tested; not yet run on the machine.
+- **Status:** Accepted. The block, the question and a first cooling ran on the machine on 2026-12-25 (#488); the gentler cooling
+  of point 3 (#499) is host- and sim-tested only.
 - **Date:** 2026-12-24
 - **Decided by:** Owner: the block above 98 C, the question off the target, the option to cool, and the higher limit for a
-  hot profile (2026-12-24, #470). The way out of the water and the cooling's limits are the agent's.
+  hot profile (2026-12-24, #470); less water near the target, and less pressure (2026-12-25, #499). The way out of the
+  water and the cooling's limits are the agent's.
 
 ## Context
 
@@ -23,10 +25,14 @@ All of it is in the module (`fork/display/BrewGuard.h`, `GM_BREW_GUARD`); temper
    error-level warnings, so there is one question whatever the reasons. The next press of the brew switch within a minute,
    with the same profile, answers it: a module without a screen had no way to answer at the switch. The level Ignore for
    "Temperature not stable" turns the question off, not the block.
-3. **A person can cool the boiler.** Cold tank water goes through it and out of the steam wand at 2 bar, brew valve shut
+3. **A person can cool the boiler.** Cold tank water goes through it and out of the steam wand at 1 bar, brew valve shut
    and heater off, as the web UI's calibration tool does. It starts only from a button, after a text that says where the
-   steam comes out, and stops at the target, by hand, on a mode change, after 60 s, when the reading has not fallen by
-   2 C in 20 s (the steam valve shut, or the tank empty), or when a tank sensor reads low. The module ends it, so a closed page does not leave it running.
+   steam comes out, and stops at the target, by hand, on a mode change, after 90 s, when the reading has not fallen by
+   2 C in 20 s (the steam valve shut, or the tank empty), or when a tank sensor reads low. The module ends it, so a closed
+   page does not leave it running. Over the last 12 C the flow falls in step with the distance, to 3 ml/s: the reading
+   trails the boiler by about 10 s. The first cooling, at 2 bar and full flow to the end, went from 106 C to the target in
+   27 s with 190 ml, and then on to 84.7 C (BENCH 2026-12-25, #488). A model fitted to that run gives 90 to 92 C now, and
+   from 155 C about 97 C at the end of the 90 s (DERIVED, rough).
 4. **The boost warm-up (ADR 50) keeps its own hold.** While it boosts or coasts, cooling is not offered: the group needs
    that heat.
 
@@ -34,6 +40,8 @@ All of it is in the module (`fork/display/BrewGuard.h`, `GM_BREW_GUARD`); temper
 
 - **Cooling through the group head**, as a cooling flush does. It needs no valve opened by hand, but the first water out
   is steam where hands and a portafilter are. Rejected; a flush stays possible for who wants it.
+- **Full flow, stopped early on a predicted temperature.** About as close to the target in the model, but it stakes the end
+  on one measured delay. The owner chose less water.
 - **Cooling by itself after steam.** Rejected: nothing may push steam out with nobody there.
 - **A block at 98 C for every profile.** The owner chose the higher limit for hot profiles.
 

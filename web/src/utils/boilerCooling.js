@@ -3,9 +3,9 @@
 
 import { COOLING_PROFILE_ID } from './toolProfile.js';
 
-export const COOLING_PRESSURE_BAR = 2;
+export const COOLING_PRESSURE_BAR = 1; // a gentle stream
 // Ends a run if the page is closed while it runs: about a litre at the steam wand's flow.
-export const COOLING_MAX_S = 120;
+export const COOLING_MAX_S = 180;
 // The boiler is cool enough below 50 °C (a PID autotune needs that); 2 °C lower leaves room for the reading to creep up
 // after the flush.
 export const COOLING_TARGET_C = 48;

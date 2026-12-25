@@ -11,20 +11,27 @@
 // A person can cool the boiler: cold tank water goes through it and out of the steam wand, with the heater off. The wand,
 // because the first water out of a boiler above 100 C is steam, and hands or a portafilter may be at the group. Cooling
 // ends it at the target, when the boiler stops cooling (the steam valve shut, or the tank empty) or after COOLING_MAX_S.
+// The reading trails the boiler by about 10 s, so full flow up to the target leaves the boiler far below it: over the last
+// TAPER_C the flow falls in step with the distance.
 //
 // All temperatures are the shown ones, with the Temperature Offset taken off. This is not one of the controller's safety
 // stops and changes none of them. Pure, no Arduino: test/fork/test_brew_guard.
 namespace brew_guard {
 
-constexpr float BREW_MAX_C = 98.0f;       // no shot above this,
-constexpr float ABOVE_TARGET_C = 2.0f;    // or above the target by more than this where that is hotter (the owner, 2026-12-24)
-constexpr float OFF_TARGET_C = 2.0f;      // a shot further than this from the target asks first
-constexpr float COOLING_ABOVE_C = 5.0f;   // cooling is offered further than this above the target, and above brewLimit()
-constexpr uint32_t ASK_OPEN_MS = 60000UL; // a second press of the brew switch answers the question this long
-constexpr uint32_t COOLING_MAX_S = 60;    // about half a litre at the steam wand's flow
-constexpr uint32_t STALL_MS = 20000UL;    // cooling ends unless the reading falls STALL_C within this time,
-constexpr float STALL_C = 2.0f;           // which also leaves time to open the steam valve after the start
-constexpr uint32_t COOLED_FOR_MS = 500;   // at the target for this long, so that one low reading does not end it
+constexpr float BREW_MAX_C = 98.0f;          // no shot above this,
+constexpr float ABOVE_TARGET_C = 2.0f;       // or above the target by more than this where that is hotter (the owner, 2026-12-24)
+constexpr float OFF_TARGET_C = 2.0f;         // a shot further than this from the target asks first
+constexpr float COOLING_ABOVE_C = 5.0f;      // cooling is offered further than this above the target, and above brewLimit()
+constexpr uint32_t ASK_OPEN_MS = 60000UL;    // a second press of the brew switch answers the question this long
+constexpr float COOLING_PRESSURE_BAR = 1.0f; // the owner wants a gentle stream; 2 bar gave 8 ml/s (BENCH 2026-12-25, #488)
+constexpr uint32_t COOLING_MAX_S = 90;       // about half a litre at that pressure
+constexpr uint32_t STALL_MS = 20000UL;       // cooling ends unless the reading falls STALL_C within this time,
+constexpr float STALL_C = 2.0f;              // which also leaves time to open the steam valve after the start
+constexpr float TAPER_C = 12.0f;             // cooling gives less water from this far above the target,
+constexpr float TAPER_FULL_ML_S = 6.0f;      // from about what 1 bar gives through the open wand (DERIVED from 2 bar)
+constexpr float TAPER_MIN_ML_S = 3.0f;       // down to this: at 2 the stall stop could end it early
+constexpr float TAPER_STEP_ML_S = 0.5f;      // a change of flow is a message to the controller
+constexpr uint32_t COOLED_FOR_MS = 500;      // at the target for this long, so that one low reading does not end it
 constexpr uint32_t RESULT_SHOWN_MS = 120000UL; // how long the UIs show how the cooling ended
 
 inline float brewLimit(float target) { return std::fmax(BREW_MAX_C, target + ABOVE_TARGET_C); }
@@ -180,6 +187,15 @@ class Cooling {
         if (nowMs - startMs >= COOLING_MAX_S * 1000UL)
             return finish(nowMs, Result::TimedOut);
         return Result::None;
+    }
+
+    // The most water to give now, ml/s; 0 for no limit but the pressure. A missing reading gets the least.
+    float flowLimit(float shown) const {
+        const float above = shown - goal;
+        if (above >= TAPER_C)
+            return 0.0f;
+        const float flow = std::ceil(TAPER_FULL_ML_S * above / TAPER_C / TAPER_STEP_ML_S) * TAPER_STEP_ML_S;
+        return std::fmax(TAPER_MIN_ML_S, flow);
     }
 
     // Something else ended the run: a person, the brew switch, a mode change.

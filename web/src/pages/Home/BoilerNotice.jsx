@@ -9,7 +9,7 @@ function useResultText(result) {
   if (result === 'cooled') return t`Cooled. Close the wand.`;
   if (result === 'stopped') return t`Cooling stopped. Close the wand.`;
   if (result === 'stalled') return t`Stopped, not cooling. Check the wand and the tank.`;
-  if (result === 'timed-out') return t`Stopped after 60 s, not cool yet. Check the tank.`;
+  if (result === 'timed-out') return t`Not cool yet. Check the tank and start again.`;
   if (result === 'tank-low') return t`Cooling stopped, tank low. Close the wand.`;
   return null;
 }

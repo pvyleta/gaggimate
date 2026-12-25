@@ -98,7 +98,8 @@ export default function BoilerCooling() {
   return (
     <div className='space-y-3 p-4'>
       <p className='text-base-content/70 text-sm'>
-        <Trans>Run cold water through the steam wand to cool the boiler below 50 °C.</Trans>
+        <Trans>Run cold water through the steam wand to cool the boiler below 50 °C.</Trans>{' '}
+        <Trans>Open the wand slowly.</Trans>
       </p>
       <div className='flex items-center justify-between gap-3'>
         <div className='font-mono text-2xl font-semibold'>
