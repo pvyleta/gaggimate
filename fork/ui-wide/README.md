@@ -117,5 +117,5 @@ python3 fork/ui-wide/drinks/tools/gallery.py    # Linux or WSL, about 2 minutes 
 
 It builds the simulator, drives it through every drinks screen and state, and writes to `out/drinks-gallery/`: `index.html`
 with all the pictures in it, one PNG a screen, and `all.png`. `--no-build` uses the last build; `--only STEP` retakes one group. It needs
-PlatformIO, SDL2 (`libsdl2-dev`), Pillow and `websocket-client`, and the web UI built once (`scripts/build_webui.sh`).
+PlatformIO, SDL2 (`libsdl2-dev`), Pillow 10.1 or later and `websocket-client`, and the web UI built once (`scripts/build_webui.sh`).
 Run it after a change to a drinks screen. A new screen goes into the script's `SCREENS`, with a step that reaches it.
