@@ -6,6 +6,8 @@ set -euo pipefail
 #                                              BlackPill's two slot builds, so it updates both boards.
 #   display-headless-n16r8-factory.bin         the module's first install over USB, written at 0x0: its bootloader,
 #                                              partition table, OTA data and the image above (merge_module_image.py)
+#   display-wide-191-firmware.bin, display-wide-191-factory.bin
+#                                              the same two for the wide touch display (LilyGo H681)
 #   controller-stm32-blackpill-bootloader.bin  the BlackPill's bootloader, for the ST-Link at 0x08000000 (recovery only)
 #   controller-stm32-blackpill-slot-a.bin      slot A, header and image, for the ST-Link at 0x08004000 (recovery only)
 #   app-web.zip, app-web.json                  the phone app's web UI and the manifest its live update reads. The APK
@@ -37,7 +39,7 @@ Options:
   --ignore-tag-state    Dry run only. Report as warnings: no such tag, HEAD is not the tag, dirty tree, images not stamped
                         with the version. For looking at the rest before a tag exists.
   --build               Build first: the web UI, the controller's slot builds (fork/scripts/build/build_controller_images.sh), then
-                        the bootloader and the module. Default: use what is in .pio/build.
+                        the bootloader, the module and the wide display. Default: use what is in .pio/build.
   --skip-web            With --build: do not rebuild the web UI; use src/display/webassets/ as it is.
   --no-app-bundle       Do not build and attach the phone app's web bundle (app-web.zip, app-web.json). It needs Node and
                         takes a minute; without it a release does not update the app's UI.
@@ -59,10 +61,9 @@ die() {
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 
-DISPLAY_ENV="display-headless-n16r8"
+# The boards that can sit on J1. Each asks a release for <env>-firmware.bin (GM_OTA_DISPLAY_FIRMWARE, fork/platformio.ini).
+DISPLAY_ENVS=(display-headless-n16r8 display-wide-191)
 BOOT_ENV="stm32-bootloader"
-DISPLAY_ASSET="display-headless-n16r8-firmware.bin"
-FACTORY_ASSET="display-headless-n16r8-factory.bin"
 BOOT_ASSET="controller-stm32-blackpill-bootloader.bin"
 SLOT_A_ASSET="controller-stm32-blackpill-slot-a.bin"
 UPSTREAM_REPO="jniebuhr/gaggimate"
@@ -275,127 +276,137 @@ if [[ $BUILD -eq 1 ]]; then
     fi
     echo "  controller slot builds: fork/scripts/build/build_controller_images.sh"
     PYTHON="$PYTHON" bash fork/scripts/build/build_controller_images.sh
-    # One run for both: PlatformIO takes its project checksum once per run. A run that adds source files (ca_bundle.c on the
+    # One run for all: PlatformIO takes its project checksum once per run. A run that adds source files (ca_bundle.c on the
     # first module build of a tree) wipes .pio/build at the next run, which is why the images are copied out below.
-    echo "  bootloader and module: ${PIO[*]} run -e $BOOT_ENV -e $DISPLAY_ENV"
-    "${PIO[@]}" run -e "$BOOT_ENV" -e "$DISPLAY_ENV"
+    TARGETS=(-e "$BOOT_ENV")
+    for env in "${DISPLAY_ENVS[@]}"; do TARGETS+=(-e "$env"); done
+    echo "  bootloader and display boards: ${PIO[*]} run ${TARGETS[*]}"
+    "${PIO[@]}" run "${TARGETS[@]}"
 fi
 
-# --- 4. the module image ----------------------------------------------------------------------------------------------------
-echo "==> Module image ($DISPLAY_ENV)"
-DISPLAY_BIN="$BUILD_DIR/$DISPLAY_ENV/firmware.bin"
-DISPLAY_MAP="$BUILD_DIR/$DISPLAY_ENV/firmware.map"
+# --- 4. the display boards' images ------------------------------------------------------------------------------------------
 WEB_BLOB="src/display/webassets/web_ui.bin"
 IMAGE_A="$IMAGES_DIR/controller-a.bin"
 IMAGE_B="$IMAGES_DIR/controller-b.bin"
 IMAGES_HEADER="$IMAGES_DIR/controller_images.h"
-IMAGES_OK=0
+IMAGES_OK=1 # until an image turns out not to hold both slot builds
 
-# The first-install image adds the env's ESP32 bootloader and partition table to the app (merge_module_image.py).
-for part in bootloader.bin partitions.bin; do
-    if [[ -f "$BUILD_DIR/$DISPLAY_ENV/$part" ]]; then
-        ok "$BUILD_DIR/$DISPLAY_ENV/$part, $(fsize "$BUILD_DIR/$DISPLAY_ENV/$part") bytes"
-    else
-        bad "$BUILD_DIR/$DISPLAY_ENV/$part not found: the first-install image needs it; build the module or pass --build"
-    fi
-done
+check_display_image() {
+    local DISPLAY_ENV="$1"
+    echo "==> Display image ($DISPLAY_ENV)"
+    local DISPLAY_ASSET="$DISPLAY_ENV-firmware.bin"
+    local DISPLAY_BIN="$BUILD_DIR/$DISPLAY_ENV/firmware.bin"
+    local DISPLAY_MAP="$BUILD_DIR/$DISPLAY_ENV/firmware.map"
+    local HOLDS_IMAGES=0 part WEB_SIZE MAP_HEX PAIR IMAGES_VERSION MISSING
 
-if [[ ! -f "$DISPLAY_BIN" ]]; then
-    bad "$DISPLAY_BIN not found; build it (python -m platformio run -e $DISPLAY_ENV) or pass --build"
-else
-    ok "$DISPLAY_BIN, $(fsize "$DISPLAY_BIN") bytes"
-    # ESP-IDF app images start with the magic byte 0xE9.
-    if [[ "$(od -An -tx1 -N1 "$DISPLAY_BIN" | tr -d '[:space:]')" == "e9" ]]; then
-        ok "starts with the ESP app image magic byte 0xe9"
-    else
-        bad "$DISPLAY_BIN is not an ESP32 app image (first byte is not 0xe9)"
-    fi
-
-    # The web UI must be the real bundle, not the 1-byte stub a bare build links in (L-136).
-    if [[ ! -f "$WEB_BLOB" ]]; then
-        bad "$WEB_BLOB not found; run scripts/build_webui.sh, then rebuild"
-    else
-        WEB_SIZE="$(fsize "$WEB_BLOB")"
-        if [[ "$WEB_SIZE" -le 1 ]]; then
-            bad "$WEB_BLOB is $WEB_SIZE byte: that is the empty stub, the module would serve no web UI. Run scripts/build_webui.sh and rebuild"
+    # The first-install image adds the env's ESP32 bootloader and partition table to the app (merge_module_image.py).
+    for part in bootloader.bin partitions.bin; do
+        if [[ -f "$BUILD_DIR/$DISPLAY_ENV/$part" ]]; then
+            ok "$BUILD_DIR/$DISPLAY_ENV/$part, $(fsize "$BUILD_DIR/$DISPLAY_ENV/$part") bytes"
         else
-            ok "$WEB_BLOB is the real bundle ($WEB_SIZE bytes, not the 1-byte stub)"
-            if [[ "$WEB_BLOB" -nt "$DISPLAY_BIN" ]]; then
-                bad "$WEB_BLOB is newer than $DISPLAY_BIN: the image was linked before the current web UI was built; rebuild"
+            bad "$BUILD_DIR/$DISPLAY_ENV/$part not found: the first-install image needs it; build the module or pass --build"
+        fi
+    done
+
+    if [[ ! -f "$DISPLAY_BIN" ]]; then
+        bad "$DISPLAY_BIN not found; build it (python -m platformio run -e $DISPLAY_ENV) or pass --build"
+    else
+        ok "$DISPLAY_BIN, $(fsize "$DISPLAY_BIN") bytes"
+        # ESP-IDF app images start with the magic byte 0xE9.
+        if [[ "$(od -An -tx1 -N1 "$DISPLAY_BIN" | tr -d '[:space:]')" == "e9" ]]; then
+            ok "starts with the ESP app image magic byte 0xe9"
+        else
+            bad "$DISPLAY_BIN is not an ESP32 app image (first byte is not 0xe9)"
+        fi
+
+        # The web UI must be the real bundle, not the 1-byte stub a bare build links in (L-136).
+        if [[ ! -f "$WEB_BLOB" ]]; then
+            bad "$WEB_BLOB not found; run scripts/build_webui.sh, then rebuild"
+        else
+            WEB_SIZE="$(fsize "$WEB_BLOB")"
+            if [[ "$WEB_SIZE" -le 1 ]]; then
+                bad "$WEB_BLOB is $WEB_SIZE byte: that is the empty stub, the module would serve no web UI. Run scripts/build_webui.sh and rebuild"
             else
-                ok "image is newer than the web UI bundle"
-            fi
-            # The link map says how many bytes of web_ui.bin went into the image. web_ui_blob.S ends with `.align 4`,
-            # so the contribution is the bundle's size rounded up to a multiple of 4 (T-88).
-            if [[ -f "$DISPLAY_MAP" ]]; then
-                MAP_HEX="$(LC_ALL=C grep -a -E '^ +0x[0-9a-f]+ +0x[0-9a-f]+ .*web_ui_blob\.S\.o[[:space:]]*$' "$DISPLAY_MAP" | awk 'NR==1 {print $2}' || true)"
-                if [[ -z "$MAP_HEX" ]]; then
-                    bad "no web_ui_blob.S.o contribution in $DISPLAY_MAP: the web UI is not in the image"
-                elif [[ "$((MAP_HEX))" -ne "$(((WEB_SIZE + 3) / 4 * 4))" ]]; then
-                    bad "the image holds $((MAP_HEX)) bytes of web UI, $WEB_BLOB has $WEB_SIZE (padded to $(((WEB_SIZE + 3) / 4 * 4))); rebuild"
+                ok "$WEB_BLOB is the real bundle ($WEB_SIZE bytes, not the 1-byte stub)"
+                if [[ "$WEB_BLOB" -nt "$DISPLAY_BIN" ]]; then
+                    bad "$WEB_BLOB is newer than $DISPLAY_BIN: the image was linked before the current web UI was built; rebuild"
                 else
-                    ok "link map: the image embeds all $WEB_SIZE bytes of the web UI bundle (padded to $((MAP_HEX)))"
+                    ok "image is newer than the web UI bundle"
                 fi
-            else
-                bad "$DISPLAY_MAP not found: cannot confirm which web UI is in the image"
+                # The link map says how many bytes of web_ui.bin went into the image. web_ui_blob.S ends with `.align 4`,
+                # so the contribution is the bundle's size rounded up to a multiple of 4 (T-88).
+                if [[ -f "$DISPLAY_MAP" ]]; then
+                    MAP_HEX="$(LC_ALL=C grep -a -E '^ +0x[0-9a-f]+ +0x[0-9a-f]+ .*web_ui_blob\.S\.o[[:space:]]*$' "$DISPLAY_MAP" | awk 'NR==1 {print $2}' || true)"
+                    if [[ -z "$MAP_HEX" ]]; then
+                        bad "no web_ui_blob.S.o contribution in $DISPLAY_MAP: the web UI is not in the image"
+                    elif [[ "$((MAP_HEX))" -ne "$(((WEB_SIZE + 3) / 4 * 4))" ]]; then
+                        bad "the image holds $((MAP_HEX)) bytes of web UI, $WEB_BLOB has $WEB_SIZE (padded to $(((WEB_SIZE + 3) / 4 * 4))); rebuild"
+                    else
+                        ok "link map: the image embeds all $WEB_SIZE bytes of the web UI bundle (padded to $((MAP_HEX)))"
+                    fi
+                else
+                    bad "$DISPLAY_MAP not found: cannot confirm which web UI is in the image"
+                fi
             fi
         fi
-    fi
 
-    # What the module will do after it is flashed with this image.
-    if has_str "$DISPLAY_BIN" "github.com/$REPO/releases/"; then
-        ok "image holds the release URL https://github.com/$REPO/releases/"
-    else
-        bad "image does not hold https://github.com/$REPO/releases/ (fork/platformio.ini GM_OTA_RELEASE_URL does not match origin?)"
-    fi
-    if has_str "$DISPLAY_BIN" "$UPSTREAM_REPO/releases"; then
-        bad "image holds upstream's release URL ($UPSTREAM_REPO/releases): it would update from upstream"
-    else
-        ok "image holds no upstream release URL"
-    fi
-    if has_cstr "$DISPLAY_BIN" "$DISPLAY_ASSET"; then
-        ok "image asks for the asset name $DISPLAY_ASSET"
-    else
-        bad "image does not hold the asset name $DISPLAY_ASSET (fork/platformio.ini GM_OTA_DISPLAY_FIRMWARE)"
-    fi
-    if has_cstr "$DISPLAY_BIN" "$STAMP"; then
-        ok "image is stamped with the version $STAMP"
-    else
-        tagbad "image is not stamped with $STAMP (built before the tag, from another commit, dirty, or without tags in the checkout)"
-    fi
-
-    # Since SQ-02 the module carries the controller: a module built without the slot builds only warns, and then never
-    # updates the BlackPill (T-32, firmware-update.md 11.4).
-    echo "==> Controller slot builds inside the module image"
-    if [[ ! -f "$IMAGES_HEADER" ]] || ! grep -q '^#define GM_CONTROLLER_IMAGE_COUNT 2$' "$IMAGES_HEADER"; then
-        bad "the module was built without the controller's slot builds ($IMAGES_HEADER has none): it would never update the BlackPill. Run fork/scripts/build/build_controller_images.sh, then build the module again (or pass --build)"
-    elif ! PAIR="$("$PYTHON" fork/scripts/build/embed_controller_images.py --dir "$IMAGES_DIR" --check 2>&1)"; then
-        bad "$PAIR"
-    else
-        ok "${PAIR#embed_controller_images: }"
-        IMAGES_VERSION="$(sed -n 's/^static const char \*const CONTROLLER_IMAGES_VERSION = "\(.*\)";$/\1/p' "$IMAGES_HEADER")"
-        if [[ "$IMAGES_VERSION" == "$STAMP" ]]; then
-            ok "both slot builds are stamped $STAMP"
+        # What the module will do after it is flashed with this image.
+        if has_str "$DISPLAY_BIN" "github.com/$REPO/releases/"; then
+            ok "image holds the release URL https://github.com/$REPO/releases/"
         else
-            tagbad "the slot builds are stamped '$IMAGES_VERSION', not $STAMP"
+            bad "image does not hold https://github.com/$REPO/releases/ (fork/platformio.ini GM_OTA_RELEASE_URL does not match origin?)"
         fi
-        if [[ "$IMAGE_A" -nt "$DISPLAY_BIN" || "$IMAGE_B" -nt "$DISPLAY_BIN" ]]; then
-            bad "$IMAGES_DIR holds slot builds newer than $DISPLAY_BIN: the module was linked before them; build it again"
+        if has_str "$DISPLAY_BIN" "$UPSTREAM_REPO/releases"; then
+            bad "image holds upstream's release URL ($UPSTREAM_REPO/releases): it would update from upstream"
+        else
+            ok "image holds no upstream release URL"
         fi
-        # The decisive check: both images, byte for byte, inside the file the module downloads.
-        if MISSING="$("$PYTHON" - "$DISPLAY_BIN" "$IMAGE_A" "$IMAGE_B" <<'EOF'
+        if has_cstr "$DISPLAY_BIN" "$DISPLAY_ASSET"; then
+            ok "image asks for the asset name $DISPLAY_ASSET"
+        else
+            bad "image does not hold the asset name $DISPLAY_ASSET (fork/platformio.ini GM_OTA_DISPLAY_FIRMWARE)"
+        fi
+        if has_cstr "$DISPLAY_BIN" "$STAMP"; then
+            ok "image is stamped with the version $STAMP"
+        else
+            tagbad "image is not stamped with $STAMP (built before the tag, from another commit, dirty, or without tags in the checkout)"
+        fi
+
+        # Since SQ-02 the module carries the controller: a module built without the slot builds only warns, and then never
+        # updates the BlackPill (T-32, firmware-update.md 11.4).
+        echo "==> Controller slot builds inside the module image"
+        if [[ ! -f "$IMAGES_HEADER" ]] || ! grep -q '^#define GM_CONTROLLER_IMAGE_COUNT 2$' "$IMAGES_HEADER"; then
+            bad "the module was built without the controller's slot builds ($IMAGES_HEADER has none): it would never update the BlackPill. Run fork/scripts/build/build_controller_images.sh, then build the module again (or pass --build)"
+        elif ! PAIR="$("$PYTHON" fork/scripts/build/embed_controller_images.py --dir "$IMAGES_DIR" --check 2>&1)"; then
+            bad "$PAIR"
+        else
+            ok "${PAIR#embed_controller_images: }"
+            IMAGES_VERSION="$(sed -n 's/^static const char \*const CONTROLLER_IMAGES_VERSION = "\(.*\)";$/\1/p' "$IMAGES_HEADER")"
+            if [[ "$IMAGES_VERSION" == "$STAMP" ]]; then
+                ok "both slot builds are stamped $STAMP"
+            else
+                tagbad "the slot builds are stamped '$IMAGES_VERSION', not $STAMP"
+            fi
+            if [[ "$IMAGE_A" -nt "$DISPLAY_BIN" || "$IMAGE_B" -nt "$DISPLAY_BIN" ]]; then
+                bad "$IMAGES_DIR holds slot builds newer than $DISPLAY_BIN: the module was linked before them; build it again"
+            fi
+            # The decisive check: both images, byte for byte, inside the file the module downloads.
+            if MISSING="$("$PYTHON" - "$DISPLAY_BIN" "$IMAGE_A" "$IMAGE_B" <<'EOF'
 import sys
 image = open(sys.argv[1], "rb").read()
 print(" ".join(path for path in sys.argv[2:] if image.find(open(path, "rb").read()) < 0))
 EOF
-        )" && [[ -z "$MISSING" ]]; then
-            ok "the module image holds both slot builds byte for byte"
-            IMAGES_OK=1
-        else
-            bad "the module image does not hold ${MISSING:-the slot builds}: it was built with other images; build it again"
+            )" && [[ -z "$MISSING" ]]; then
+                ok "the module image holds both slot builds byte for byte"
+                HOLDS_IMAGES=1
+            else
+                bad "the module image does not hold ${MISSING:-the slot builds}: it was built with other images; build it again"
+            fi
         fi
     fi
-fi
+    [[ $HOLDS_IMAGES -eq 1 ]] || IMAGES_OK=0
+}
+for env in "${DISPLAY_ENVS[@]}"; do check_display_image "$env"; done
 
 # --- 5. the ST-Link images (recovery; never sent over the air) ------------------------------------------------------------
 echo "==> Bootloader image ($BOOT_ENV), for the ST-Link"
@@ -428,9 +439,9 @@ else
 fi
 echo "==> Slot A image, for the ST-Link"
 if [[ $IMAGES_OK -eq 1 ]]; then
-    ok "made at staging from $IMAGE_A, the slot A build the module image holds: header (sequence 1, confirmed) and image"
+    ok "made at staging from $IMAGE_A, the slot A build the display images hold: header (sequence 1, confirmed) and image"
 else
-    bad "needs the slot A build that the module image holds (see above)"
+    bad "needs the slot A build that the display images hold (see above)"
 fi
 
 # --- 6. upstream's workflows must not publish under the fork's release names -------------------------------------------
@@ -498,15 +509,16 @@ if [[ $GH_OK -eq 1 ]]; then
     if [[ -z "$EXISTING" ]]; then
         ok "$REPO has no release $TAG yet"
     elif [[ $TEST -eq 1 && "$REMOTE_SHA" == "$HEAD_SHA" ]]; then
-        # Nothing to do only if a module can install it: published, not a draft, and with the module's image.
+        # Nothing to do only if every board can install it: published, not a draft, and with each board's image.
+        WANTED="$(printf '"%s-firmware.bin",' "${DISPLAY_ENVS[@]}")"
         STATE="$(gh release view "$TAG" --repo "$REPO" --json isDraft,assets \
-            --jq "\"\(.isDraft) \([.assets[].name] | index(\"$DISPLAY_ASSET\") != null)\"" 2>/dev/null || true)"
+            --jq "\"\(.isDraft) \([${WANTED%,}] - [.assets[].name] == [])\"" 2>/dev/null || true)"
         if [[ "$STATE" == "false true" ]]; then
             echo
             echo "==> $TAG is already published: https://github.com/$REPO/releases/tag/$TAG"
             exit 0
         fi
-        bad "$REPO has a release $TAG that a module cannot install (a draft, or $DISPLAY_ASSET is missing): delete it in GitHub and run again"
+        bad "$REPO has a release $TAG that a board cannot install (a draft, or a display image is missing): delete it in GitHub and run again"
     else
         bad "$REPO already has a release $TAG ('$EXISTING'); not overwriting it (delete it in GitHub first if that is what you want)"
     fi
@@ -527,14 +539,18 @@ STAGE="out/fork-release/$TAG"
 echo "==> Staging in $STAGE"
 rm -rf "$STAGE"
 mkdir -p "$STAGE"
-cp "$DISPLAY_BIN" "$STAGE/$DISPLAY_ASSET"
-if ! "$PYTHON" fork/scripts/build/merge_module_image.py "$BUILD_DIR/$DISPLAY_ENV" --app "$STAGE/$DISPLAY_ASSET" \
-    -o "$STAGE/$FACTORY_ASSET" | sed 's/^/  /'; then
-    die "could not merge the module's first-install image; nothing was published"
-fi
+ASSETS=()
+for env in "${DISPLAY_ENVS[@]}"; do
+    cp "$BUILD_DIR/$env/firmware.bin" "$STAGE/$env-firmware.bin"
+    if ! "$PYTHON" fork/scripts/build/merge_module_image.py "$BUILD_DIR/$env" --app "$STAGE/$env-firmware.bin" \
+        -o "$STAGE/$env-factory.bin" | sed 's/^/  /'; then
+        die "could not merge the first-install image of $env; nothing was published"
+    fi
+    ASSETS+=("$env-firmware.bin" "$env-factory.bin")
+done
 cp "$BOOT_BIN" "$STAGE/$BOOT_ASSET"
 "$PYTHON" fork/scripts/build/gm_slot_header.py "$IMAGE_A" --slot 0 -o "$STAGE/$SLOT_A_ASSET" | sed 's/^/  /'
-ASSETS=("$DISPLAY_ASSET" "$FACTORY_ASSET" "$BOOT_ASSET" "$SLOT_A_ASSET")
+ASSETS+=("$BOOT_ASSET" "$SLOT_A_ASSET")
 if [[ $NO_APP_BUNDLE -eq 0 ]]; then
     # The phone app's web UI, built for this fork's releases (APP_RELEASE_REPO) and named as the tag, so that the app's
     # update (web/src/app/updates.js) finds it under releases/latest and the APK built from the tag carries the same version.
@@ -562,8 +578,9 @@ else
         echo
         echo "| File | Use |"
         echo "|---|---|"
-        echo "| \`$DISPLAY_ASSET\` | The ESP32-S3 N16R8 headless module. Its own update (web UI or app) downloads this file from this fork. It carries the BlackPill's controller ($STAMP) and installs it over J1 at the module's next start. |"
-        echo "| \`$FACTORY_ASSET\` | The module's first install over USB (from Gaggiuino or a blank module): write it at 0x0, with the install guide's browser flasher or esptool. It holds the ESP32 bootloader, the partition table and the image above. |"
+        echo "| \`display-headless-n16r8-firmware.bin\` | The ESP32-S3 N16R8 headless module. Its own update (web UI or app) downloads this file from this fork. It carries the BlackPill's controller ($STAMP) and installs it over J1 at the module's next start. |"
+        echo "| \`display-headless-n16r8-factory.bin\` | The module's first install over USB (from Gaggiuino or a blank module): write it at 0x0, with the install guide's browser flasher or esptool. It holds the ESP32 bootloader, the partition table and the image above. |"
+        echo "| \`display-wide-191-firmware.bin\`, \`display-wide-191-factory.bin\` | The same two for the wide touch display (LilyGo T-Display-S3 AMOLED 1.91\" touch) in the module's place. |"
         echo "| \`$BOOT_ASSET\` | The BlackPill's bootloader, for the ST-Link only: write it at 0x08000000. Recovery; never sent over the air. |"
         echo "| \`$SLOT_A_ASSET\` | The BlackPill's controller in slot A (header and image), for the ST-Link only: write it at 0x08004000 and erase sector 6 (0x08040000), as \`pio run -e controller-stm32-blackpill-a -t upload\` does. Recovery; never sent over the air. |"
         if [[ $NO_APP_BUNDLE -eq 0 ]]; then
