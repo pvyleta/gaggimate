@@ -108,3 +108,14 @@ brew switch left on never brews: the switch acts only when it changes (`Controll
 Around the shot (`fork/display/DrinksPlugin`, #386): at start the default (first) drink is selected, so the machine heats
 for it and the brew switch starts it. A steam drink switches to steam when its shot ends (shots under 7.5 s excepted)
 and back to brew after its timeout; a standby drink goes to standby once the summary has shown.
+
+### Pictures of every screen
+
+```bash
+python3 fork/ui-wide/drinks/tools/gallery.py    # Linux or WSL, about 2 minutes after the build
+```
+
+It builds the simulator, drives it through every drinks screen and state, and writes to `out/drinks-gallery/`: `index.html`
+with all the pictures in it, one PNG a screen, and `all.png`. `--no-build` uses the last build; `--only STEP` retakes one group. It needs
+PlatformIO, SDL2 (`libsdl2-dev`), Pillow and `websocket-client`, and the web UI built once (`scripts/build_webui.sh`).
+Run it after a change to a drinks screen. A new screen goes into the script's `SCREENS`, with a step that reaches it.
