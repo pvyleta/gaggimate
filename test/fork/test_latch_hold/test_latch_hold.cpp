@@ -101,6 +101,7 @@ void test_all_off_is_off() {
     const Outputs o = outputsOf(allOff());
     TEST_ASSERT_FALSE(o.heaterOn);
     TEST_ASSERT_FALSE(o.waterOn);
+    TEST_ASSERT_FALSE(o.relayOn);
 }
 
 void test_each_heater_demand_alone_counts() {
@@ -136,6 +137,18 @@ void test_each_water_output_alone_counts() {
     c.auxOpen = true;
     TEST_ASSERT_TRUE(outputsOf(c).waterOn);
     TEST_ASSERT_FALSE(outputsOf(c).heaterOn);
+}
+
+void test_the_alt_relay_alone_is_stopped_under_each_held_error() {
+    Commanded c = allOff();
+    c.altOn = true;
+    TEST_ASSERT_TRUE(outputsOf(c).relayOn);
+    TEST_ASSERT_FALSE(outputsOf(c).heaterOn);
+    TEST_ASSERT_FALSE(outputsOf(c).waterOn);
+    for (size_t code : {RUNAWAY, ZERO_CROSS, HEATER_RISE, PRESSURE})
+        TEST_ASSERT_TRUE(outputsBackOnWhileLatched(isHeld(code), outputsOf(c)));
+    for (size_t code : {NONE, TIMEOUT}) // a grind in normal use goes on
+        TEST_ASSERT_FALSE(outputsBackOnWhileLatched(isHeld(code), outputsOf(c)));
 }
 
 void test_a_setpoint_or_power_of_0_is_off() {
@@ -270,6 +283,7 @@ int main(int, char **) {
     RUN_TEST(test_all_off_is_off);
     RUN_TEST(test_each_heater_demand_alone_counts);
     RUN_TEST(test_each_water_output_alone_counts);
+    RUN_TEST(test_the_alt_relay_alone_is_stopped_under_each_held_error);
     RUN_TEST(test_a_setpoint_or_power_of_0_is_off);
     RUN_TEST(test_an_output_back_on_while_latched_is_stopped_again);
     RUN_TEST(test_a_pump_command_under_the_pressure_sensor_error_is_stopped_and_one_under_a_timeout_is_not);
