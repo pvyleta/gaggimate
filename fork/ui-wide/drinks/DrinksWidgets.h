@@ -21,7 +21,8 @@ constexpr int kButtonD = 84;
 constexpr int kColumnX[4] = {67, 201, 335, 469};
 constexpr int kButtonY = 104 - kTop;
 
-inline lv_color_t cream() { return lv_color_hex(0xFFF4E6); }
+// A warm white: in 16-bit colour it stays apart from white (Petr asked for it a little creamier, 2026-12-25).
+inline lv_color_t cream() { return lv_color_hex(0xFFEDD2); }
 
 // Whole degrees as every drinks screen shows them, so that 86.5 reads the same everywhere (half away from zero).
 inline int wholeDegrees(float c) { return static_cast<int>(std::lround(c)); }
@@ -311,6 +312,91 @@ class Tint {
     lv_obj_t *_obj = nullptr;
     uint32_t _top = 0xFFFFFF;
     uint32_t _bottom = 0xFFFFFF;
+};
+
+// Water risen to a level behind a screen's texts, as the coffee rises in a shot: a vertical gradient from the level
+// down, dithered as Tint is, under a lighter line for the surface. Created first among its parent's children, so that
+// everything else draws over it.
+class Rising {
+  public:
+    void create(lv_obj_t *parent, uint32_t topRgb, uint32_t bottomRgb, uint32_t surfaceRgb) {
+        _top = topRgb;
+        _bottom = bottomRgb;
+        _surface = surfaceRgb;
+        _obj = plain(parent);
+        lv_obj_set_size(_obj, lv_pct(100), lv_pct(100));
+        lv_obj_clear_flag(_obj, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_move_background(_obj);
+        lv_obj_add_event_cb(_obj, onDraw, LV_EVENT_DRAW_MAIN, this);
+    }
+    lv_obj_t *obj() const { return _obj; }
+    // 0 is empty, 1 full; redrawn only when the surface moves by a row.
+    void set(float fraction) {
+        lv_obj_update_layout(_obj);
+        const int h = lv_obj_get_height(_obj);
+        const int y = h - static_cast<int>(std::lround(std::max(0.0f, std::min(fraction, 1.0f)) * h));
+        if (y == _level)
+            return;
+        lv_area_t a;
+        lv_obj_get_coords(_obj, &a);
+        // The gradient is tied to the screen's rows, so only the rows the surface passed change.
+        lv_area_t dirty = a;
+        dirty.y1 = a.y1 + std::max(0, std::min(y, _level) - kSurfacePx);
+        dirty.y2 = std::min<lv_coord_t>(a.y2, a.y1 + std::max(y, std::min(_level, h)) + kSurfacePx);
+        _level = y;
+        lv_obj_invalidate_area(_obj, &dirty);
+    }
+
+  private:
+    static constexpr int kSurfacePx = 3;
+
+    static void onDraw(lv_event_t *e) {
+        auto *self = static_cast<Rising *>(lv_event_get_user_data(e));
+        lv_draw_ctx_t *ctx = lv_event_get_draw_ctx(e);
+        lv_area_t coords, clip;
+        lv_obj_get_coords(self->_obj, &coords);
+        coords.y1 += self->_level;
+        if (coords.y1 <= coords.y2 && _lv_area_intersect(&clip, ctx->clip_area, &coords))
+            self->draw(static_cast<lv_color_t *>(ctx->buf), *ctx->buf_area, clip);
+    }
+
+    void draw(lv_color_t *buf, const lv_area_t &bufArea, const lv_area_t &clip) const {
+        static constexpr uint8_t kBayer[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
+        lv_area_t coords;
+        lv_obj_get_coords(_obj, &coords);
+        const int stride = lv_area_get_width(&bufArea);
+        const int span = std::max(1, static_cast<int>(lv_area_get_height(&coords)) - 1);
+        const int surface = coords.y1 + _level;
+        for (int y = clip.y1; y <= clip.y2; y++) {
+            lv_color_t pattern[4];
+            const int d = y - coords.y1;
+            for (int k = 0; k < 4; k++) {
+                const uint32_t t = kBayer[y & 3][k];
+                uint8_t ch[3];
+                for (int c = 0; c < 3; c++) {
+                    const int shift = 16 - 8 * c;
+                    const int from = (_top >> shift) & 0xFF, to = (_bottom >> shift) & 0xFF;
+                    if (y - surface < kSurfacePx) {
+                        ch[c] = (_surface >> shift) & 0xFF;
+                        continue;
+                    }
+                    const int levels = LV_COLOR_DEPTH == 16 ? (c == 1 ? 63 : 31) : 255;
+                    const int64_t v16 =
+                        (from * static_cast<int64_t>(span - d) + to * static_cast<int64_t>(d)) * levels * 16 / (span * 255LL);
+                    const int v = static_cast<int>(std::min<int64_t>(v16 / 16 + ((v16 % 16) > t ? 1 : 0), levels));
+                    ch[c] = static_cast<uint8_t>(v * 255 / levels);
+                }
+                pattern[k] = lv_color_make(ch[0], ch[1], ch[2]);
+            }
+            lv_color_t *row = buf + (y - bufArea.y1) * stride - bufArea.x1;
+            for (int x = clip.x1; x <= clip.x2; x++)
+                row[x] = pattern[x & 3];
+        }
+    }
+
+    lv_obj_t *_obj = nullptr;
+    uint32_t _top = 0, _bottom = 0, _surface = 0;
+    int _level = 1 << 20; // below the bottom: empty
 };
 
 } // namespace drinks_ui

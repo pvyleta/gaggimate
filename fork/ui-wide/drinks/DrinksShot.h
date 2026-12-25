@@ -128,12 +128,11 @@ class DrinksShot {
     lv_obj_t *_graphLabel = nullptr;
     lv_obj_t *_steamButton = nullptr;
     lv_obj_t *_steamLabel = nullptr;
-    bool _steamShown = false;                     // Steam stands in Graph's place
-    lv_color_t _untintedColor = lv_color_black(); // its own colour, put back afterwards
-    lv_obj_t *_tinted = nullptr;                  // the screen whose status bar shows the summary's coffee
-    lv_obj_t *_stripScreen = nullptr;             // the screen the rising coffee is drawn on, behind the status bar
-    drinks_ui::ActivityBadge _badge;              // while it brews or grinds: a ring around Stop, a pill under it
-    lv_obj_t *_groupHint = nullptr;               // the group head still warms: a shot asks first
+    bool _steamShown = false;         // Steam stands in Graph's place
+    lv_obj_t *_tinted = nullptr;      // the screen whose status bar shows the summary's coffee
+    lv_obj_t *_stripScreen = nullptr; // the screen the rising coffee is drawn on, behind the status bar
+    drinks_ui::ActivityBadge _badge;  // while it brews or grinds: a ring around Stop, a pill under it
+    lv_obj_t *_groupHint = nullptr;   // the group head still warms: a shot asks first
     void updateGroupHint(View view);
     void showBoiler(bool ready, const guard_view::GuardView &boiler);
     DrinksGraph *_graph = nullptr;
