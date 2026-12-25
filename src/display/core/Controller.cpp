@@ -360,6 +360,12 @@ void Controller::setupBluetooth() {
     comms.onConnectionChanged([this](bool connected) {
         if (!connected)
             hardwareSessionReady = false;
+#ifdef GM_AUTOTUNE_REST
+        if (!connected) {
+            std::lock_guard<std::mutex> lock(autotuneRestMutex);
+            autotuneRest.linkLost();
+        }
+#endif
         tankLevelKnown = false;
         tofLevelKnown = false;
         steamLevelKnown = false;
@@ -411,6 +417,12 @@ void Controller::setupBluetooth() {
         this->currentHeaterPower = heaterPower;
         this->currentPuckResistance = puckResistance;
         this->currentWaterPumped = waterPumped;
+#ifdef GM_AUTOTUNE_REST
+        {
+            std::lock_guard<std::mutex> lock(autotuneRestMutex);
+            autotuneRest.report(heaterPower, pumpPower, millis());
+        }
+#endif
         pluginManager->trigger("pump:puck-flow:change", "value", puckFlow);
         pluginManager->trigger("pump:flow:change", "value", pumpFlow);
         pluginManager->trigger("pump:puck-resistance:change", "value", puckResistance);
@@ -633,6 +645,7 @@ void Controller::setupWifi() {
         WiFi.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL);
         WiFi.begin(settings.getWifiSsid(), settings.getWifiPassword());
         WiFi.setTxPower(WIFI_POWER_19_5dBm);
+        wifiJoinStartedAt = millis();
         for (int attempts = 0; attempts < WIFI_CONNECT_ATTEMPTS; attempts++) {
             if (WiFi.status() == WL_CONNECTED) {
                 break;
@@ -642,56 +655,74 @@ void Controller::setupWifi() {
         }
         Serial.println("");
         if (WiFi.status() == WL_CONNECTED) {
-            ESP_LOGI(LOG_TAG, "Connected to %s with IP address %s", settings.getWifiSsid().c_str(),
-                     WiFi.localIP().toString().c_str());
-            configTzTime(resolve_timezone(settings.getTimezone()), NTP_SERVER);
-            setenv("TZ", resolve_timezone(settings.getTimezone()), 1);
-            tzset();
-            sntp_set_sync_mode(SNTP_SYNC_MODE_SMOOTH);
-            sntp_setservername(0, NTP_SERVER);
-            sntp_init();
+            onWifiJoined();
         } else {
-            WiFi.disconnect(true, true);
-            ESP_LOGI(LOG_TAG, "Timed out while connecting to WiFi");
-            Serial.println("Timed out while connecting to WiFi");
+            // The start goes on, so that the controller link does not wait for the network; pollWifiJoin() follows the join.
+            wifiJoining = true;
+            ESP_LOGI(LOG_TAG, "Still connecting to WiFi, continuing in the background");
         }
-    }
-    if (WiFi.status() != WL_CONNECTED) {
-        isApConnection = true;
-        const String apPassword = settings.getWifiApPassword();
-        // WPA2 requires >= 8 chars; fall back to an open AP if somehow shorter.
-        const bool secured = apPassword.length() >= WIFI_AP_PASSWORD_MIN_LENGTH;
-        // APSTA keeps an idle station for setup-wizard network scans; it never connects until the next boot
-        WiFi.setAutoReconnect(false);
-        WiFi.mode(WIFI_AP_STA);
-        WiFi.softAPConfig(WIFI_AP_IP, WIFI_AP_IP, WIFI_SUBNET_MASK);
-        WiFi.softAP(WIFI_AP_SSID, secured ? apPassword.c_str() : nullptr);
-        WiFi.setTxPower(WIFI_POWER_19_5dBm);
-        // Credentials block so headless users can read the AP login from serial.
-        ESP_LOGI(LOG_TAG, "========================================");
-        ESP_LOGI(LOG_TAG, "  WiFi Access Point started");
-        ESP_LOGI(LOG_TAG, "  SSID:     %s", WIFI_AP_SSID);
-        if (secured) {
-            ESP_LOGI(LOG_TAG, "  Password: %s", apPassword.c_str());
-        } else {
-            ESP_LOGI(LOG_TAG, "  Password: <open network>");
-        }
-        ESP_LOGI(LOG_TAG, "  Web UI:   http://%s/", WIFI_AP_IP.toString().c_str());
-        ESP_LOGI(LOG_TAG, "========================================");
+    } else {
+        startAccessPoint();
     }
 
     pluginManager->on("ota:update:start", [this](Event const &) { this->updating = true; });
     pluginManager->on("ota:update:end", [this](Event const &) { this->updating = false; });
+}
 
-    // STA path: STA_GOT_IP handler already set wifiConnectedPending; loop()
-    // dispatches controller:wifi:connect from there. AP path has no STA_GOT_IP,
-    // so it needs the explicit trigger here.
-    if (isApConnection) {
-        pluginManager->trigger("controller:wifi:connect", "AP", 1);
+void Controller::pollWifiJoin() {
+    if (!wifiJoining)
+        return;
+    if (WiFi.status() == WL_CONNECTED) {
+        wifiJoining = false;
+        onWifiJoined();
+    } else if (millis() - wifiJoinStartedAt >= WIFI_CONNECT_TIMEOUT_MS) {
+        wifiJoining = false;
+        ESP_LOGI(LOG_TAG, "Timed out while connecting to WiFi");
+        WiFi.setAutoReconnect(false);
+        WiFi.disconnect(false, true); // the radio stays on: Bluetooth runs by now, and the access point follows
+        startAccessPoint();
     }
 }
 
+void Controller::onWifiJoined() {
+    ESP_LOGI(LOG_TAG, "Connected to %s with IP address %s", settings.getWifiSsid().c_str(), WiFi.localIP().toString().c_str());
+    configTzTime(resolve_timezone(settings.getTimezone()), NTP_SERVER);
+    setenv("TZ", resolve_timezone(settings.getTimezone()), 1);
+    tzset();
+    sntp_set_sync_mode(SNTP_SYNC_MODE_SMOOTH);
+    sntp_setservername(0, NTP_SERVER);
+    sntp_init();
+}
+
+void Controller::startAccessPoint() {
+    isApConnection = true;
+    const String apPassword = settings.getWifiApPassword();
+    // WPA2 requires >= 8 chars; fall back to an open AP if somehow shorter.
+    const bool secured = apPassword.length() >= WIFI_AP_PASSWORD_MIN_LENGTH;
+    // APSTA keeps an idle station for setup-wizard network scans; it never connects until the next boot
+    WiFi.setAutoReconnect(false);
+    WiFi.mode(WIFI_AP_STA);
+    WiFi.softAPConfig(WIFI_AP_IP, WIFI_AP_IP, WIFI_SUBNET_MASK);
+    WiFi.softAP(WIFI_AP_SSID, secured ? apPassword.c_str() : nullptr);
+    WiFi.setTxPower(WIFI_POWER_19_5dBm);
+    // Credentials block so headless users can read the AP login from serial.
+    ESP_LOGI(LOG_TAG, "========================================");
+    ESP_LOGI(LOG_TAG, "  WiFi Access Point started");
+    ESP_LOGI(LOG_TAG, "  SSID:     %s", WIFI_AP_SSID);
+    if (secured) {
+        ESP_LOGI(LOG_TAG, "  Password: %s", apPassword.c_str());
+    } else {
+        ESP_LOGI(LOG_TAG, "  Password: <open network>");
+    }
+    ESP_LOGI(LOG_TAG, "  Web UI:   http://%s/", WIFI_AP_IP.toString().c_str());
+    ESP_LOGI(LOG_TAG, "========================================");
+    // Joining a network reaches controller:wifi:connect through STA_GOT_IP and loop(); an access point has no such event.
+    pluginManager->trigger("controller:wifi:connect", "AP", 1);
+}
+
 void Controller::loop() {
+    pollWifiJoin();
+
     // Act on WiFi link-state changes flagged by the (small-stack) event task here
     // on the main loop. Disconnect before connect so a flap is ordered correctly.
     if (wifiDisconnectedPending) {
@@ -836,6 +867,9 @@ void Controller::loopLogic() {
         deactivateGrind();
     if (mode != MODE_STANDBY && settings.getStandbyTimeout() > 0 && now > lastAction + settings.getStandbyTimeout())
         activateStandby();
+#ifdef GM_AUTOTUNE_REST
+    pollWaitingAutotune();
+#endif
 
     loopControl();
 }
@@ -930,9 +964,56 @@ void Controller::autotune(int testTime, int samples, int heaterWattage) {
         activateStandby();
     }
     autotuning = true;
+#ifdef GM_AUTOTUNE_REST
+    // The module counts as autotuning from here on; pollWaitingAutotune() sends the request once the boiler is at rest.
+    {
+        std::lock_guard<std::mutex> lock(autotuneRestMutex);
+        autotuneRest.request({testTime, samples, heaterWattage}, millis());
+    }
+#else
     comms.sendAutotune(testTime, samples, heaterWattage);
+#endif
     pluginManager->trigger("controller:autotune:start");
 }
+
+#ifdef GM_AUTOTUNE_REST
+// The events go out without the lock: their handlers may call back into the controller.
+void Controller::pollWaitingAutotune() {
+    AutotuneRest::Request request{};
+    AutotuneRest::Step step;
+    {
+        std::lock_guard<std::mutex> lock(autotuneRestMutex);
+        if (!autotuning)
+            autotuneRest.drop(); // the result or the timeout of an earlier autotune came in and ended the state
+        step = autotuneRest.poll(millis(), request);
+    }
+    if (step == AutotuneRest::Step::Start) {
+        ESP_LOGI(LOG_TAG, "Boiler at rest: starting the autotune");
+        comms.sendAutotune(request.testTime, request.samples, request.heaterWattage);
+    } else if (step == AutotuneRest::Step::GiveUp) {
+        ESP_LOGW(LOG_TAG, "Autotune not started: heater and pump did not stay off for %lu s",
+                 static_cast<unsigned long>(AutotuneRest::REST_MS / 1000));
+        autotuning = false;
+        pluginManager->trigger("controller:autotune:failed");
+    }
+}
+
+bool Controller::isAutotuneWaiting() const {
+    std::lock_guard<std::mutex> lock(autotuneRestMutex);
+    return autotuneRest.isWaiting();
+}
+
+void Controller::dropWaitingAutotune() {
+    {
+        std::lock_guard<std::mutex> lock(autotuneRestMutex);
+        if (!autotuneRest.drop())
+            return;
+    }
+    ESP_LOGI(LOG_TAG, "Autotune dropped before it started: the mode changed");
+    autotuning = false;
+    pluginManager->trigger("controller:autotune:failed");
+}
+#endif
 
 void Controller::startProcess(Process *process) {
     std::unique_ptr<Process> owned(process);
@@ -1301,7 +1382,7 @@ Controller::BrewGuardStatus Controller::getBrewGuard() const {
     BrewGuardStatus status{};
     status.hold = static_cast<uint8_t>(hold);
     status.limit = limit;
-    status.secondsToLimit = hold == brew_guard::Hold::TooHot ? boilerFall.secondsTo(limit) : 0;
+    status.secondsToLimit = hold == brew_guard::Hold::TooHot ? boilerFall.secondsToAlone(limit) : 0;
     status.offTarget = isBrewOffTarget() && settings.getWarnTemperature() != WARNING_LEVEL_IGNORE;
     status.cooling = coolingStateLocked();
     status.coolingSecondsLeft = cooling.secondsLeft(now);
@@ -1334,7 +1415,10 @@ void Controller::startCooling() {
 bool Controller::updateCoolingLocked() {
     const unsigned long now = millis();
     if (!cooling.isRunning()) {
-        boilerFall.add(now, currentTemp);
+        if (currentHeaterPower > brew_guard::FallEstimate::HEATING_PERCENT)
+            boilerFall.reset();
+        else
+            boilerFall.add(now, currentTemp);
         return false;
     }
     boilerFall.reset();
@@ -1434,8 +1518,12 @@ void Controller::updateControl() {
                     pump.pressure += settings.getPressureOffset();
                 }
                 pump.flow = brewProcess->getPumpFlow();
+#ifdef GM_BREW_GUARD
+                if (cooling.isRunning())
+                    pump.flow = cooling.flowLimit(currentTemp);
+#endif
                 targetPressure = brewProcess->getPumpPressure();
-                targetFlow = brewProcess->getPumpFlow();
+                targetFlow = pump.flow;
                 handled = true;
             }
         }
@@ -1780,6 +1868,9 @@ void Controller::setAutomaticMode(int newMode) {
 void Controller::setMode(int newMode) {
     if (systemInfo.capabilities.dualBoiler && (newMode == MODE_STEAM || newMode == MODE_WATER))
         newMode = MODE_BREW;
+#ifdef GM_AUTOTUNE_REST
+    dropWaitingAutotune(); // a controller error and a link loss come through here too, on their way to Standby
+#endif
     if (newMode == MODE_STANDBY) {
         waterValveActive = false;
         waterButtonPressed = false;

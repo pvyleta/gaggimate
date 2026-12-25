@@ -57,6 +57,7 @@ A record is one `###` entry on the page of the day it was made.
 - [2026-12-11](2026-12-11.md): the release `v1.10.0-gaggifree4`, installed from Brew with Update in the web UI.
 - [2026-12-24](2026-12-24.md): the heater-rise check's first days on the machine, from the records, and four machine
   checks the owner closed without a run.
+- [2026-12-25](2026-12-25.md): the heater-rise window in force, read from the log, and its margin on the real boiler.
 - [undated](undated.md): three records with no date, about the zero-cross circuit, ADS1015 support and the hardware
   scale, ToF sensor and LED.
 - [dead-ends](dead-ends.md): what was thought or tried and turned out wrong or was given up, by topic.

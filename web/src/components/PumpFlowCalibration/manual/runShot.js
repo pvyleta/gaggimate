@@ -40,6 +40,18 @@ export function startBlockText(block) {
   return null;
 }
 
+// Why the module ignored a start, where its status says: it refuses a run without a reply. The brew limit holds only a
+// run that opens the valve (tube fill); the calibrations and the cooling run draw nothing through the group.
+export function notStartedText(brewGuard, profile) {
+  if (brewGuard?.hold === 'warm-up')
+    return t`The machine refused the run: the boost warm-up holds runs until the boiler is down at its target.`;
+  if (brewGuard?.hold === 'too-hot' && profile?.phases?.some(phase => phase.valve)) {
+    const limit = brewGuard.limit;
+    return t`The machine refused the run: the boiler is above ${limit} °C.`;
+  }
+  return t`The machine did not start the run.`;
+}
+
 export const otherProcessText = () =>
   t`A process started on the machine at the same moment, so this run did not start. That process was left running.`;
 
@@ -55,8 +67,8 @@ export function profileToRestore(selected, earlier = null) {
 }
 
 /**
- * Runs one calibration profile on the machine, for the Bluetooth-scale and kitchen-scale calibrations and Cool the
- * boiler: save and select the profile, brew mode, start, wait for the end; then Standby, put the previous profile back
+ * Runs one calibration profile on the machine, for the Bluetooth-scale and kitchen-scale calibrations, Cool the
+ * boiler and Tube fill: save and select the profile, brew mode, start, wait for the end; then Standby, put the previous profile back
  * and delete the calibration profile, so that the machine is not left on it. All of that needs this page: if it is closed
  * during the run, LeftOverProfileBanner offers the clean-up on the next one.
  *
@@ -199,12 +211,16 @@ export function startCalibrationShot(
           // Only one process runs at a time: another one, or none, means this run's has ended.
           ended = true;
           endWait?.resolve();
+        } else if (machine.value.status.brewHeld) {
+          // Reported in Brew mode only, so a run from Standby cannot know before its start; and in the state frames,
+          // which carry no process.
+          endWait?.reject(new Error(t`The machine is warming up.`));
         } else if (other) {
           // The start was ignored because that process was already running.
           endWait?.reject(new Error(otherProcessText()));
         } else if (Date.now() - startSentAt > START_TIMEOUT_MS) {
           // Counted only on a report that nothing runs: with the connection lost the run may well have started.
-          endWait?.reject(new Error(t`The machine did not start the run.`));
+          endWait?.reject(new Error(notStartedText(machine.value.status?.brewGuard, profile)));
         }
       });
     });
@@ -300,7 +316,7 @@ export function startCalibrationShot(
     const shotId = await waitForSavedShot(preIds);
     onStep('download');
     log(t`Downloading shot #${shotId}`);
-    const shot = await fetchAndParseShot(shotId, msg => log(msg, 'warn'));
+    const shot = await fetchAndParseShot(shotId, msg => log(msg));
     return { stopped: false, shot };
   };
 

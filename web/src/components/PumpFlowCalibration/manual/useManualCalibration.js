@@ -4,17 +4,23 @@ import {
   CALIBRATION_PRESSURES,
   CalibrationError,
   LONG_HOLD_S,
+  MIN_FLOW,
   SHORT_HOLD_S,
+  checkWeight,
   computeFactor,
+  flowChanges,
   measureRun,
   measuredCoefficients,
   parseCoefficients,
   parseGrams,
   runProfile,
   setupProfile,
+  setupWatch,
   summaryCoefficients,
+  weightNote,
   withRunEntry,
 } from '../../../utils/manualPumpCalibration.js';
+import { processInFrame } from '../../../utils/machineProcess.js';
 import { fetchCoefficients, postCoefficients } from '../api.js';
 import { leftToOtherText, startCalibrationShot } from './runShot.js';
 import { t } from '@lingui/core/macro';
@@ -24,13 +30,10 @@ export const STEP = Object.freeze({
   SETUP: 'setup',
   SHORT: 'short',
   LONG: 'long',
-  RESULT: 'result',
   SUMMARY: 'summary',
 });
 
 export const HOLD_SECONDS = { [STEP.SHORT]: SHORT_HOLD_S, [STEP.LONG]: LONG_HOLD_S };
-
-const NEXT_STEP = { [STEP.SETUP]: STEP.SHORT, [STEP.SHORT]: STEP.LONG, [STEP.LONG]: STEP.RESULT };
 
 // Used by both calibrations.
 export function errorText(err) {
@@ -47,10 +50,18 @@ export function errorText(err) {
     }
     case 'pressure-off': {
       const holdPressure = p.holdPressure.toFixed(2);
-      return t`The Measure phase averaged ${holdPressure} bar instead of ${pressure} bar. Repeat the set-up and turn the steam valve until the gauge holds ${pressure} bar.`;
+      return t`The Measure phase averaged ${holdPressure} bar instead of ${pressure} bar. Repeat the set-up.`;
+    }
+    case 'flow-low': {
+      const holdFlow = p.holdFlow.toFixed(1);
+      return t`The flow averaged ${holdFlow} ml/s, below ${MIN_FLOW} ml/s. Repeat the set-up and open the steam valve a little.`;
     }
     case 'no-flow':
       return t`The shot log shows no pump flow.`;
+    case 'weight-off': {
+      const estimated = p.pumped.toFixed(0);
+      return t`Check the weight: the machine estimates ${estimated} ml.`;
+    }
     case 'grams-not-more':
       return t`The ${LONG_HOLD_S} s run must weigh more than the ${SHORT_HOLD_S} s run. Check the weights you entered.`;
     case 'pumped-not-more':
@@ -76,9 +87,10 @@ export function errorText(err) {
 
 /**
  * useManualCalibration
- * The kitchen-scale calibration (#299) as a wizard: for each pressure chosen, a set-up run (the owner turns the steam
- * valve until the pressure holds), a short and a long run, each weighed by hand, then the factor. The summary shows the
- * old and new coefficients and saves them.
+ * The kitchen-scale calibration (#299) as a wizard: at each pressure a set-up run (the owner turns the steam valve until
+ * the pressure and enough flow hold; it then goes on by itself), then a short and a long run, each weighed by hand. The
+ * long run's step ends only with a factor that can be right. The summary shows the pump flow at both pressures, before and
+ * new, and saves it.
  */
 export function useManualCalibration({ onApplied }) {
   const apiService = useContext(ApiServiceContext);
@@ -87,12 +99,12 @@ export function useManualCalibration({ onApplied }) {
   const [index, setIndex] = useState(0);
   const [step, setStep] = useState(STEP.INTRO);
   const [running, setRunning] = useState(false);
-  const [setupDone, setSetupDone] = useState({});
+  const [advice, setAdvice] = useState('wait'); // from setupWatch, during a set-up run
   const [runs, setRuns] = useState({}); // { [pressure]: { short, long } } from measureRun, with the run's pump model
   const [grams, setGramsState] = useState({}); // { [pressure]: { short, long } } as typed
   const [results, setResults] = useState({}); // { [pressure]: computeFactor's result, with the runs' pump model }
   const [error, setError] = useState(null);
-  const [logs, setLogs] = useState([]);
+  const [warnings, setWarnings] = useState([]);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(null); // { from, to } once saved
 
@@ -113,21 +125,20 @@ export function useManualCalibration({ onApplied }) {
 
   const pressure = pressures[index];
 
-  const pushLog = useCallback((msg, tone = 'info') => {
+  const warn = useCallback(text => {
     if (!mountedRef.current) return;
-    setLogs(prev => [...prev, { key: prev.length, msg, tone }]);
+    setWarnings(prev => [...prev, { key: prev.length, text }]);
   }, []);
 
   const begin = useCallback(() => {
     wizardRef.current++;
     setPressures(CALIBRATION_PRESSURES);
     setIndex(0);
-    setSetupDone({});
     setRuns({});
     setGramsState({});
     setResults({});
     setError(null);
-    setLogs([]);
+    setWarnings([]);
     setSaved(null);
     setStep(STEP.SETUP);
   }, []);
@@ -138,78 +149,108 @@ export function useManualCalibration({ onApplied }) {
     setPressures([]);
     setIndex(0);
     setError(null);
-    setLogs([]);
+    setWarnings([]);
+    setResults({});
     setSaved(null);
     setStep(STEP.INTRO);
   }, []);
 
-  const run = useCallback(async () => {
-    if (runRef.current || !apiService || pressure === undefined) return;
-    const kind = step;
-    const p = pressure;
-    const record = kind !== STEP.SETUP;
-    const profile = record ? runProfile(p, HOLD_SECONDS[kind]) : setupProfile(p);
-    setError(null);
-    setRunning(true);
-    if (record) {
-      // The weight typed for an earlier run of this kind belongs to that run, not to the one starting.
-      setRuns(prev => withRunEntry(prev, p, kind, null));
-      setGramsState(prev => withRunEntry(prev, p, kind, ''));
-      const holdSeconds = HOLD_SECONDS[kind];
-      pushLog(t`${p} bar: starting the ${holdSeconds} s run...`);
-    } else {
-      pushLog(t`${p} bar: starting the set-up run...`);
-    }
-    const wizard = wizardRef.current;
-    const current = () => mountedRef.current && wizardRef.current === wizard;
-    // Warnings still show from a stale run: a failed profile restore is the only sign that the machine was left on a
-    // calibration profile.
-    const log = (msg, tone) => {
-      if (current() || (mountedRef.current && (tone === 'warn' || tone === 'err')))
-        pushLog(msg, tone);
-    };
-    let coeffs = null;
-    const handle = startCalibrationShot(apiService, {
-      profile,
-      record,
-      log,
-      prepare: async () => {
-        coeffs = await fetchCoefficients();
-        parseCoefficients(coeffs);
-      },
-    });
-    runRef.current = handle;
-    try {
-      const { stopped, shot, leftToOther } = await handle.done;
-      if (leftToOther) log(leftToOtherText(), 'warn');
-      if (!current()) return;
-      if (!record) {
-        // The valve position is what the set-up leaves behind, and another process does not move it.
-        setSetupDone(prev => ({ ...prev, [p]: true }));
-        pushLog(t`Set-up run ended.`, 'ok');
-      } else if (leftToOther) {
-        // That process may have pumped water into the jug: the weight would not be this run's.
-        pushLog(
-          t`Run not recorded: water from the other process may be in the cup. Repeat the run when that process has ended.`,
-          'warn',
-        );
-      } else if (stopped) {
-        pushLog(t`Run stopped; repeat it to get a weight.`, 'warn');
+  const run = useCallback(
+    async kind => {
+      if (runRef.current || !apiService || pressure === undefined) return;
+      const p = pressure;
+      const record = kind !== STEP.SETUP;
+      const profile = record ? runProfile(p, HOLD_SECONDS[kind]) : setupProfile(p);
+      setError(null);
+      setWarnings([]);
+      setRunning(true);
+      if (record) {
+        // The weight typed for an earlier run of this kind belongs to that run, not to the one starting.
+        setRuns(prev => withRunEntry(prev, p, kind, null));
+        setGramsState(prev => withRunEntry(prev, p, kind, ''));
       } else {
-        const measured = { ...measureRun(shot.samples, p, HOLD_SECONDS[kind]), coeffs };
-        setRuns(prev => withRunEntry(prev, p, kind, measured));
-        pushLog(t`Run recorded.`, 'ok');
+        // It moves the valve, and both measuring runs need the same one.
+        setRuns(prev => ({ ...prev, [p]: {} }));
+        setGramsState(prev => ({ ...prev, [p]: {} }));
       }
-    } catch (err) {
-      if (!current()) return;
-      const message = errorText(err);
-      setError(message);
-      pushLog(t`Error: ${message}`, 'err');
-    } finally {
-      runRef.current = null;
-      if (mountedRef.current) setRunning(false);
-    }
-  }, [apiService, pressure, pushLog, step]);
+      const wizard = wizardRef.current;
+      const current = () => mountedRef.current && wizardRef.current === wizard;
+      // The progress lines are not shown. A warning is, also from a stale run: a failed profile restore is the only sign
+      // that the machine was left on a calibration profile.
+      const log = (msg, tone) => {
+        if (tone === 'warn' || tone === 'err') warn(msg);
+      };
+      let coeffs = null;
+      const handle = startCalibrationShot(apiService, {
+        profile,
+        record,
+        log,
+        prepare: async () => {
+          coeffs = await fetchCoefficients();
+          parseCoefficients(coeffs);
+        },
+      });
+      runRef.current = handle;
+      let steady = false;
+      let statusId = null;
+      if (!record) {
+        setAdvice('wait');
+        const watch = setupWatch(p);
+        statusId = apiService.on('evt:status', m => {
+          if (steady || processInFrame(m, profile) !== 'own') return;
+          const seen = watch.add({ t: Date.now(), cp: m.pr, fl: m.fl });
+          if (current()) setAdvice(seen.advice);
+          if (!seen.steady) return;
+          steady = true;
+          handle.stop();
+        });
+      }
+      try {
+        const { stopped, shot, leftToOther } = await handle.done;
+        if (leftToOther) warn(leftToOtherText());
+        if (!current()) return;
+        if (!record) {
+          // The valve position is what the set-up leaves behind, and another process does not move it.
+          if (steady) {
+            setStep(STEP.SHORT);
+          } else if (stopped) {
+            warn(t`Set-up stopped. Start it again.`);
+          } else {
+            warn(t`The set-up run ended before the pressure and flow held steady. Start it again.`);
+          }
+        } else if (leftToOther) {
+          // That process may have pumped water into the jug: the weight would not be this run's.
+          warn(
+            t`Run not recorded: water from the other process may be in the jug. Repeat the run when that process has ended.`,
+          );
+        } else if (stopped) {
+          warn(t`Run stopped; repeat it to get a weight.`);
+        } else {
+          const measured = {
+            ...measureRun(shot.samples, p, HOLD_SECONDS[kind]),
+            coeffs,
+            shotId: shot.id,
+          };
+          setRuns(prev => withRunEntry(prev, p, kind, measured));
+        }
+      } catch (err) {
+        if (!current()) return;
+        setError(errorText(err));
+      } finally {
+        if (statusId !== null) apiService.off('evt:status', statusId);
+        runRef.current = null;
+        if (mountedRef.current) setRunning(false);
+      }
+    },
+    [apiService, pressure, warn],
+  );
+
+  const start = useCallback(() => run(step), [run, step]);
+
+  const repeatSetup = useCallback(() => {
+    setStep(STEP.SETUP);
+    return run(STEP.SETUP);
+  }, [run]);
 
   const stop = useCallback(() => runRef.current?.stop(), []);
 
@@ -220,45 +261,77 @@ export function useManualCalibration({ onApplied }) {
     [pressure],
   );
 
-  const goTo = useCallback(target => {
+  // Kept in the run's shot notes on the machine. A failure costs only the record, so the calibration goes on.
+  const storeWeight = useCallback(
+    async (p, kind, measured, weight) => {
+      const id = measured.shotId;
+      try {
+        const { notes } = await apiService.request({ tp: 'req:history:notes:get', id });
+        const text = weightNote(p, HOLD_SECONDS[kind], weight, measured);
+        const response = await apiService.request({
+          tp: 'req:history:notes:save',
+          id,
+          notes: { rating: 0, ...notes, id, notes: text },
+        });
+        if (response?.error) throw new Error(response.error);
+      } catch (err) {
+        const message = err.message;
+        warn(t`Could not store the weight with the shot: ${message}`);
+      }
+    },
+    [apiService, warn],
+  );
+
+  // To the weight before this step, to correct it.
+  const back = useCallback(() => {
     setError(null);
-    setStep(target);
-  }, []);
+    setWarnings([]);
+    setStep(step === STEP.SUMMARY ? STEP.LONG : STEP.SHORT);
+  }, [step]);
+
+  // Back to the start of this step: the jug has to be emptied and put back before the run is repeated.
+  const discardRun = useCallback(() => {
+    setError(null);
+    setWarnings([]);
+    setRuns(prev => withRunEntry(prev, pressure, step, null));
+    setGramsState(prev => withRunEntry(prev, pressure, step, ''));
+  }, [pressure, step]);
 
   const next = useCallback(() => {
+    const measured = runs[pressure] || {};
+    const typed = grams[pressure] || {};
     setError(null);
-    if (step === STEP.LONG) {
-      const g = grams[pressure] || {};
-      const r = runs[pressure] || {};
-      try {
-        const result = computeFactor(
-          pressure,
-          { ...r.short, grams: parseGrams(g.short) },
-          { ...r.long, grams: parseGrams(g.long) },
-        );
-        setResults(prev => ({ ...prev, [pressure]: { ...result, coeffs: r.long.coeffs } }));
-      } catch (err) {
-        setResults(prev => ({ ...prev, [pressure]: null }));
-        setError(errorText(err));
-      }
-      setStep(STEP.RESULT);
-    } else if (step === STEP.RESULT) {
-      if (index + 1 < pressures.length) {
-        setIndex(index + 1);
-        setStep(STEP.SETUP);
-      } else {
-        setStep(STEP.SUMMARY);
-      }
-    } else if (NEXT_STEP[step]) {
-      setStep(NEXT_STEP[step]);
+    try {
+      checkWeight(parseGrams(typed[step]), measured[step].pumped);
+    } catch (err) {
+      setError(errorText(err));
+      return;
     }
-  }, [grams, index, pressure, pressures.length, runs, step]);
+    storeWeight(pressure, step, measured[step], parseGrams(typed[step]));
+    if (step === STEP.SHORT) {
+      setStep(STEP.LONG);
+      return;
+    }
+    try {
+      const result = computeFactor(
+        pressure,
+        { ...measured.short, grams: parseGrams(typed.short) },
+        { ...measured.long, grams: parseGrams(typed.long) },
+      );
+      setResults(prev => ({ ...prev, [pressure]: { ...result, coeffs: measured.long.coeffs } }));
+    } catch (err) {
+      setError(errorText(err));
+      return;
+    }
+    if (index + 1 < pressures.length) {
+      setIndex(index + 1);
+      setStep(STEP.SETUP);
+    } else {
+      setStep(STEP.SUMMARY);
+    }
+  }, [grams, index, pressure, pressures.length, runs, step, storeWeight]);
 
-  const factors = Object.fromEntries(
-    Object.entries(results)
-      .filter(([, r]) => r)
-      .map(([p, r]) => [p, r.factor]),
-  );
+  const factors = Object.fromEntries(Object.entries(results).map(([p, r]) => [p, r.factor]));
   const { from: fromCoeffs, to: newCoeffs } = summaryCoefficients(
     measuredCoefficients(results),
     factors,
@@ -268,18 +341,18 @@ export function useManualCalibration({ onApplied }) {
   const apply = useCallback(async () => {
     if (!newCoeffs || saved) return;
     setSaving(true);
+    setError(null);
     try {
       updateSettingsCache(await postCoefficients(newCoeffs));
-      pushLog(t`Coefficients saved to machine: ${newCoeffs}`, 'ok');
       setSaved({ from: fromCoeffs, to: newCoeffs });
       onApplied?.(newCoeffs);
     } catch (err) {
       const message = err.message;
-      pushLog(t`Save failed: ${message}`, 'err');
+      setError(t`Save failed: ${message}`);
     } finally {
       setSaving(false);
     }
-  }, [fromCoeffs, newCoeffs, onApplied, pushLog, saved]);
+  }, [fromCoeffs, newCoeffs, onApplied, saved]);
 
   return {
     step,
@@ -287,23 +360,22 @@ export function useManualCalibration({ onApplied }) {
     pressures,
     index,
     running,
-    setupDone: !!setupDone[pressure],
+    advice,
     run: runs[pressure] || {},
     grams: grams[pressure] || {},
-    result: results[pressure],
-    results,
-    fromCoeffs,
-    newCoeffs,
+    changes: newCoeffs ? flowChanges(fromCoeffs, newCoeffs) : [],
     error,
-    logs,
+    warnings,
     saving,
     saved: !!saved,
     begin,
     reset,
-    start: run,
+    start,
+    repeatSetup,
     stop,
     setGrams,
-    goTo,
+    back,
+    discardRun,
     next,
     apply,
   };

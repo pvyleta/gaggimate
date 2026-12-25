@@ -261,7 +261,12 @@ export default class ApiService {
     map('cv', 'currentCoffeeVolume', v => v ?? 0);
     map('up', 'update', v => !!v);
     map('warn', 'warnings', parseWarningStates);
-    map('sys', 'system', v => ({ state: v?.s ?? 'ready', message: v?.m ?? '', code: v?.c ?? 0 }));
+    map('sys', 'system', v => ({
+      state: v?.s ?? 'ready',
+      message: v?.m ?? '',
+      code: v?.c ?? 0,
+      autotuneWaiting: v?.aw ?? false,
+    }));
     status.activeTargetWeight = (status.process?.a && status.targetWeight) || 0;
     status.timestamp = new Date();
 

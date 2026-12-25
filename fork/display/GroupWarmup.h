@@ -72,6 +72,10 @@ constexpr uint32_t MAX_STEP_MS = 5000; // longer gaps between updates are not in
 // would leave the group as boiling water and steam. A boiler not back at the target by this time after the boost (a stuck
 // reading) frees them.
 constexpr uint32_t MAX_COAST_HOLD_MS = 10 * 60000UL;
+// The hold is about the boost's heat, which only a target near brewing temperature has to wait out. A run with a target
+// at or below this (the calibrations, tube fill and the web's cooling run 25 to 30 C) on a boiler no warmer than this has
+// none of that heat to fear, and starts, even mid-boost: its start ends the boost. Raw boiler temperature, C.
+constexpr float COOL_RUN_C = 50.0f;
 // A start that finds a process running waits this long for it to end: at power-on the Boiler Fill plugin runs the pump
 // for a few seconds (5 s by default) just as Brew begins. Short, so that a shot pulled at once does not skew T0; a start
 // still busy after it hands over to plain heating. A process begun after the start ends the boost as usual.
@@ -210,10 +214,12 @@ class Warmup {
         // leaves the boiler as hot as a finished one, so it lasts until the boiler is back at the target, judged in Brew
         // only: a trip to Steam must not free shots while the boiler is above brew temperature, nor Water's lower target keep
         // them held.
+        lastBoiler = boiler;
         if (phase == Phase::Boost) {
             hold = true;
             holdSinceMs = nowMs;
-        } else if (hold && idle && target > 0.0f && boiler > 0.0f && boiler <= target + LANDED_MARGIN_C) {
+        } else if (hold && idle && target > 0.0f && boiler > 0.0f &&
+                   (boiler <= target + LANDED_MARGIN_C || coolRun(boiler, target))) {
             hold = false;
         }
         if (boosted && (phase == Phase::Boost || phase == Phase::Coast || phase == Phase::Settle)) {
@@ -226,6 +232,10 @@ class Warmup {
     }
 
   private:
+    static bool coolRun(float boiler, float target) {
+        return target > 0.0f && target <= COOL_RUN_C && boiler > 0.0f && boiler <= COOL_RUN_C;
+    }
+
     float step(uint32_t nowMs, float boiler, float duty, float target, bool idle, bool enabled) {
         const bool started = target > 0.0f && lastTarget <= 0.0f;
         lastTarget = target;
@@ -290,7 +300,11 @@ class Warmup {
     Phase getPhase() const { return phase; }
     bool isBoosting() const { return phase == Phase::Boost; }
     // A shot or a flush must wait: the boiler is boosted, or not yet back down at the target.
-    bool holdsBrew(uint32_t nowMs) const { return hold && (phase == Phase::Boost || nowMs - holdSinceMs < MAX_COAST_HOLD_MS); }
+    bool holdsBrew(uint32_t nowMs) const {
+        if (!hold || coolRun(lastBoiler, lastTarget))
+            return false;
+        return phase == Phase::Boost || nowMs - holdSinceMs < MAX_COAST_HOLD_MS;
+    }
     // The group is warm: the heater no longer feeds it, seen at the target.
     bool isWarm() const { return phase == Phase::Done && warm; }
     float heatNeed() const { return samples.estimate(fallbackC); }
@@ -542,6 +556,7 @@ class Warmup {
     uint32_t pendingSinceMs = 0;
     bool hold = false;
     uint32_t holdSinceMs = 0; // when the boost last ran
+    float lastBoiler = 0.0f;  // the reading at the last update()
     float pendingTarget = 0.0f;
     float t0 = 0.0f, startTarget = 0.0f, usedC = 0.0f, boostC = 0.0f;
     float delivered = 0.0f, landedHeat = 0.0f, landedTime = 0.0f;

@@ -33,7 +33,7 @@ constexpr char DEFAULT_TIMEZONE[] = "Europe/Rome";
 constexpr char DEFAULT_HOME_ASSISTANT_TOPIC[] = "homeassistant";
 constexpr float DEFAULT_STEAM_PUMP_PERCENTAGE = 4.f;
 constexpr float DEFAULT_STEAM_PUMP_CUTOFF = 2.f;
-constexpr int WIFI_CONNECT_ATTEMPTS = 20;
+constexpr int WIFI_CONNECT_ATTEMPTS = 20; // 500 ms each: how long the start waits for the join
 
 constexpr float DEFAULT_COMMUTATION_GAIN = 0.7f;
 constexpr float DEFAULT_CONVERGENCE_GAIN = 1.0f;
@@ -50,7 +50,7 @@ constexpr int ALT_RELAY_NONE = 0;
 constexpr int ALT_RELAY_GRIND = 1;
 constexpr int ALT_RELAY_STEAM_BOILER = 2;
 
-constexpr int WIFI_CONNECT_TIMEOUT_MS = 30000;
+constexpr int WIFI_CONNECT_TIMEOUT_MS = 30000; // then the access point opens
 constexpr int DEFAULT_WIFI_AP_TIMEOUT_MS = 600000;
 constexpr int DEFAULT_WIFI_AP_PASSWORD_LENGTH = 10; // generated AP password length (alphanumeric)
 constexpr int WIFI_AP_PASSWORD_MIN_LENGTH = 8;      // WPA2 minimum passphrase length

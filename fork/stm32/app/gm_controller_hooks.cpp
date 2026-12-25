@@ -121,8 +121,8 @@ void GmControllerHooks::loopPass(GaggiMateController &c) {
 #endif
 }
 
-// A boiler, pump, valve or autotune command checks errorState on the link's dispatch task (GmDispatch), then applies itself.
-// If a stop on another task (the thermocouple's, or the loop's: the zero-cross fault, the pressure sensor error) sets the
+// A boiler, pump, valve, alt relay or autotune command checks errorState on the link's dispatch task (GmDispatch), then applies
+// itself. If a stop on another task (the thermocouple's, or the loop's: the zero-cross fault, the pressure sensor error) sets the
 // error in between, the command lands after the stop. Here, on every loop pass (about every 250 ms), whatever is found on
 // while such an error stands is stopped again; no new command gets past the error check once it is set. Which errors, and
 // why not the link timeout, is in LatchHold.h. The pressure sensor error is the one that clears by itself, but only on this
@@ -146,6 +146,7 @@ void GmControllerHooks::holdLatch(GaggiMateController &c) {
     commanded.valveOpen = c.valve != nullptr && c.valve->getState();
     commanded.refillOpen = c.refill != nullptr && c.refill->getState();
     commanded.auxOpen = c.aux != nullptr && c.aux->getState();
+    commanded.altOn = c.alt != nullptr && c.alt->getState(); // none on a dual boiler
     const size_t error = c.errorState.load();
     if (!latch_hold::outputsBackOnWhileLatched(latch_hold::isHeld(error), latch_hold::outputsOf(commanded)))
         return;
@@ -164,12 +165,13 @@ void GmControllerHooks::checkHeaterRise(GaggiMateController &c, unsigned long no
     if (c.heater == nullptr || c.brewTemperature == nullptr)
         return;
     const float pumpPower = c.pump != nullptr && c.pump->getPumpPowerPtr() != nullptr ? *c.pump->getPumpPowerPtr() : 0.0f;
-    heaterRiseGuard.setWindowMs(heaterRiseWindowMs.load());
+    const bool autotuning = c.heater->isAutotuning();
+    heaterRiseGuard.setWindowMs(heater_rise_guard::windowInForceMs(autotuning, heaterRiseWindowMs.load()));
     heater_rise_guard::Sample sample{};
     sample.nowMs = static_cast<uint32_t>(now);
     sample.temperatureC = c.brewTemperature->read();
     sample.outputPercent = c.heater->getDutyCycle();
-    sample.heaterOn = c.heater->isAutotuning() || c.heater->getSetpoint() > 0.0f;
+    sample.heaterOn = autotuning || c.heater->getSetpoint() > 0.0f;
     sample.waterDrawn = pumpPower > 0.0f;
     if (!heaterRiseGuard.update(sample))
         return;

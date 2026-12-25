@@ -731,6 +731,76 @@ class AutotuneStepResponseTests(SimTestCase):
 
 
 @fork_only
+class AutotuneRestTests(SimTestCase):
+    """GM_AUTOTUNE_REST (#429): an autotune asked for on a boiler that was just heated waits in Standby, showing as
+    autotuning, until heater and pump have been off for a minute (fork/display/AutotuneRest.h). A mode change calls it off
+    until then, and is refused once it runs. The mock controller answers an autotune with a result 1.5 s after it gets
+    it."""
+
+    def setUp(self):
+        super().setUp()
+        self.pid_before = self.get_json("/api/settings")["pid"]
+
+    def tearDown(self):
+        # A test that failed half-way must not leave the simulator autotuning for the tests after it: a waiting autotune
+        # ends with the mode change, a running one with its result.
+        try:
+            self.change_mode("standby")
+            self.wait(["state==ready"], 10, "no autotune is left behind")
+            self.m.http("POST", "/api/settings", form={"pid": self.pid_before})
+        finally:
+            super().tearDown()
+
+    def change_mode(self, name):
+        self.m.send({"tp": "req:change-mode", "mode": gm.MODES[name]})
+
+    def shown_as_waiting(self):
+        return self.m.raw_status["sys"]["aw"]  # the web UI shows its Cancel button by this
+
+    def ask_while_heating(self):
+        self.brew_mode()
+        self.m.pump(3)
+        self.m.events.clear()
+        self.m.send({"tp": "req:autotune-start", "time": 60, "samples": 6, "wattage": 1360})
+        self.wait(["state==autotuning", "mode==standby"], 10, "the autotune shows from the moment it is asked for")
+        self.assertTrue(self.shown_as_waiting())
+
+    def assert_not_sent_for(self, seconds):
+        self.m.pump(seconds)
+        self.assertEqual([e for e in self.m.events if str(e.get("tp")).startswith("evt:autotune")], [])
+        self.assertEqual(self.m.status()["state"], "autotuning")
+
+    def test_a_mode_change_ends_a_waiting_autotune(self):
+        self.ask_while_heating()
+        self.assert_not_sent_for(5)
+        self.change_mode("brew")
+        self.next_event("evt:autotune-failed", 10)
+        self.wait(["state==ready", "mode==brew"], 10, "the machine is ready again, in the mode that was asked for")
+        self.assertFalse(self.shown_as_waiting())
+
+    def test_standby_asked_for_again_ends_a_waiting_autotune(self):
+        # What the web UI's Cancel button sends.
+        self.ask_while_heating()
+        self.change_mode("standby")
+        self.next_event("evt:autotune-failed", 10)
+        self.wait(["state==ready", "mode==standby"], 10, "the machine is ready again")
+        self.assertFalse(self.shown_as_waiting())
+
+    def test_it_runs_after_a_minute_of_rest_and_then_no_mode_change_ends_it(self):
+        self.ask_while_heating()
+        self.assert_not_sent_for(45)
+        deadline = time.monotonic() + 30
+        while self.shown_as_waiting():
+            self.assertLess(time.monotonic(), deadline, "the autotune did not start")
+            self.m.receive(0.2)
+        self.change_mode("brew")
+        self.next_event("evt:autotune-result", 10)
+        status = self.wait(["state==ready"], 10, "the machine is ready after the result")
+        self.assertEqual(status["mode"], "standby")
+        self.assertEqual([e for e in self.m.events if e.get("tp") == "evt:autotune-failed"], [])
+
+
+@fork_only
 class ProfileStepResponseTests(SimTestCase):
     """#358: before an autotune has measured the boiler, the selected machine profile's step response
     (fork/display/ProfileBoilerStep.h) goes to the controller, which sets the heater-rise window from it (35 s for the
@@ -893,18 +963,43 @@ class KitchenScaleCalibrationTests(SimTestCase):
         pumped = sum(b["pump_flow"] * (b["time_ms"] - a["time_ms"]) / 1000 for a, b in zip(samples, samples[1:]))
         self.assertGreater(pumped, 0)
 
-    def test_the_boiler_cooling_run_holds_2_bar_with_the_heater_target_low_and_is_not_saved(self):
+    def test_the_boiler_cooling_run_holds_1_bar_with_the_heater_target_low_and_is_not_saved(self):
         """#304: the web UI's Cool the boiler card (web/src/utils/boilerCooling.js) runs this profile and stops it when
         the boiler reads the target. Brew mode must take the profile's 20 C as the heater's target, so the heater stays
         off while hot water leaves, and the run must not be saved as a shot."""
         profile = {"id": "boiler-cooling", "label": "[Utility] Cool the boiler", "type": "pro", "temperature": 20,
-                   "utility": True, "phases": [self.pressure_phase("Cool", "brew", 120, 2, "ease-out")]}
+                   "utility": True, "phases": [self.pressure_phase("Cool", "brew", 180, 1, "ease-out")]}
         try:
             before = self.run_profile(profile)
             self.wait(["target_temp==20"], 10, "the heater's target is the profile's 20 C")
-            self.wait(["pressure>1.5"], 15, "the pump builds about 2 bar")
+            self.wait(["pressure>0.7"], 15, "the pump builds about 1 bar")
             self.m.send({"tp": "req:process:deactivate"})
             self.wait(["process.active==false"], 10, "the cooling run stops when asked")
+            deadline = time.monotonic() + 5
+            while time.monotonic() < deadline:
+                self.m.receive(0.5)
+            self.assertFalse([e for e in self.m.events if e.get("tp") == "evt:history-shot-saved"])
+            self.assertEqual(set(self.newest_shot_ids()), before)
+        finally:
+            self.remove_profile(profile["id"])
+
+    def test_a_tube_fill_run_pumps_through_the_group_with_the_heater_target_low_and_is_not_saved(self):
+        """#497: the web UI's Tube fill card (web/src/utils/tubeFill.js) runs this profile, with six phases of 15 s in
+        place of these two of 4 s."""
+        phases = [{"name": f"Tube fill {i + 1}", "phase": "brew", "valve": 1, "duration": 4, "temperature": 0,
+                   "transition": {"type": "instant", "duration": 0, "adaptive": True},
+                   "pump": {"target": "flow", "pressure": 0, "flow": flow}} for i, flow in enumerate((2, 1))]
+        profile = {"id": "tube-fill", "label": "[Utility] Tube fill", "type": "pro", "temperature": 1, "utility": True,
+                   "phases": phases}
+        # A boiler above 98 C would hold the start.
+        self.m.send({"tp": "req:change-mode", "mode": 0})
+        self.wait(["temp<=98"], 240, "the boiler is at or below 98 C")
+        try:
+            before = self.run_profile(profile)
+            self.wait(["target_temp==1"], 3, "the heater's target is the profile's 1 C")
+            self.wait(["flow>1.5"], 4, "the pump gives about 2 ml/s")
+            self.wait(["process.active==true", "process.phase==Tube fill 2", "flow>0.5", "flow<1.5"], 6, "then about 1 ml/s")
+            self.wait(["process.active==false"], 10, "the run ends by itself")
             deadline = time.monotonic() + 5
             while time.monotonic() < deadline:
                 self.m.receive(0.5)
@@ -1043,6 +1138,7 @@ class BrewGuardTests(SimTestCase):
         status = self.wait(["other.bg.c==2", "process.active==true"], 5, "cooling runs")
         self.assertIn("Cool", str(status["process"]))
         self.wait(["target_temp<50"], 5, "the heater is off")
+        self.wait([f"temp<{target + 6}", "target_flow>0", "target_flow<=3.5"], 60, "less water near the target")
         status = self.wait(["other.bg.c==0", "other.bg.cr==1"], 60, "cooling ends by itself")
         self.assertLessEqual(status["temp"], target + 1)
         self.wait([f"target_temp=={target}"], 10, "the boiler holds the brew temperature again")

@@ -31,6 +31,23 @@ export const MAX_FACTOR = 2;
 // The hold's mean pressure must be this close to the target: the larger of an absolute and a relative margin.
 const PRESSURE_TOLERANCE_BAR = 0.3;
 const PRESSURE_TOLERANCE_REL = 0.1;
+// The machine lowers the pump power until the pressure fits, so a nearly shut valve also holds it, at a trickle that a
+// kitchen scale cannot weigh well. A run needs this much flow (ml/s, the pump model's estimate); a shot uses about as much.
+export const MIN_FLOW = 2;
+// The set-up asks for a little more, so that the runs after it stay above the limit.
+const SETUP_MIN_FLOW = 2.1;
+// The set-up is done when the pressure and the flow have held this long. A valve that still turns moves the flow by more.
+const STEADY_MS = 5000;
+const STEADY_FLOW_SPREAD = 0.4;
+// ... and the pressure has averaged this close to the target over that time: the larger of an absolute and a relative
+// margin. At 1 bar it takes 10 to 15 s to creep up the last 0.1 bar.
+const SETTLED_BAR = 0.03;
+const SETTLED_REL = 0.01;
+// ... or has reached the build target and stopped moving: a reading may settle just below the target. This is the most
+// its average may move between the two halves of that time, as a share of the target.
+const STILL_REL = 0.02;
+// The pressure needs about this long to build, so before that a low one says nothing about the valve.
+const SETUP_BUILD_MS = 8000;
 // Samples come every few hundred ms, so a full hold logs a little less than its length.
 const MIN_HOLD_FRACTION = 0.9;
 
@@ -104,8 +121,53 @@ export function runProfile(pressure, holdSeconds) {
   };
 }
 
+const pressureTolerance = pressure =>
+  Math.max(PRESSURE_TOLERANCE_BAR, PRESSURE_TOLERANCE_REL * pressure);
+
+// Follows a set-up run. add() takes one reading, { t (ms), cp (bar), fl (ml/s) }, and says whether the valve can stay
+// where it is, and else which way to turn it: 'wait' while the pressure builds, 'open', 'close' or 'hold'.
+export function setupWatch(pressure) {
+  let startedAt = null;
+  let steady = []; // the last STEADY_MS of readings with about the pressure, enough flow and little change in it
+  return {
+    add({ t, cp, fl }) {
+      startedAt ??= t;
+      const atPressure = Math.abs(cp - pressure) <= pressureTolerance(pressure);
+      if (!atPressure || fl < SETUP_MIN_FLOW) {
+        steady = [];
+        let advice = 'open';
+        if (!atPressure)
+          advice = cp < pressure && t - startedAt >= SETUP_BUILD_MS ? 'close' : 'wait';
+        return { steady: false, advice };
+      }
+      steady.push({ t, cp, fl });
+      const spread = () => {
+        const flows = steady.map(s => s.fl);
+        return Math.max(...flows) - Math.min(...flows);
+      };
+      while (spread() > STEADY_FLOW_SPREAD) steady.shift();
+      while (steady.length > 1 && t - steady[1].t >= STEADY_MS) steady.shift();
+      const mean = readings => readings.reduce((sum, s) => sum + s.cp, 0) / readings.length;
+      const off = Math.abs(mean(steady) - pressure);
+      const half = steady.length >> 1;
+      const still =
+        half > 0 &&
+        Math.abs(mean(steady.slice(half)) - mean(steady.slice(0, half))) <= STILL_REL * pressure;
+      const settled =
+        off <= Math.max(SETTLED_BAR, SETTLED_REL * pressure) ||
+        (still && off <= pressure - buildTarget(pressure) + 1e-9);
+      return { steady: settled && t - steady[0].t >= STEADY_MS, advice: 'hold' };
+    },
+  };
+}
+
+// The line kept in a run's shot notes on the machine, so that calibrations can be compared later. Data, so not translated.
+export function weightNote(pressure, holdSeconds, grams, run) {
+  return `Pump calibration: ${pressure} bar, ${holdSeconds} s, ${grams} g weighed, ${run.pumped.toFixed(1)} ml estimated, coefficients ${run.coeffs}`;
+}
+
 // What one run's shot log says: the volume the pump model estimates over the whole run (ml), how long the hold lasted
-// (s) and its mean pressure (bar). Refuses a run whose hold was cut short or missed the pressure.
+// (s) and its mean pressure (bar). Refuses a run whose hold was cut short, missed the pressure or had too little flow.
 export function measureRun(samples, pressure, holdSeconds) {
   // Samples after the pump stopped, while the module waits for the weight to settle, carry the last phase's name.
   const hold = samples.filter(
@@ -117,8 +179,7 @@ export function measureRun(samples, pressure, holdSeconds) {
     throw new CalibrationError('hold-short', { pressure, holdTime, holdSeconds });
   }
   const holdPressure = hold.reduce((sum, s) => sum + s.cp, 0) / hold.length;
-  const tolerance = Math.max(PRESSURE_TOLERANCE_BAR, PRESSURE_TOLERANCE_REL * pressure);
-  if (!(Math.abs(holdPressure - pressure) <= tolerance)) {
+  if (!(Math.abs(holdPressure - pressure) <= pressureTolerance(pressure))) {
     throw new CalibrationError('pressure-off', { pressure, holdPressure });
   }
   // Same integration as the Bluetooth-scale tool: each sample's flow (ml/s) over the interval before it (ms).
@@ -127,6 +188,8 @@ export function measureRun(samples, pressure, holdSeconds) {
     pumped += (samples[i].fl / 1000) * (samples[i].t - samples[i - 1].t);
   }
   if (!(pumped > 0)) throw new CalibrationError('no-flow', { pressure });
+  const holdFlow = hold.reduce((sum, s) => sum + s.fl, 0) / hold.length;
+  if (!(holdFlow >= MIN_FLOW)) throw new CalibrationError('flow-low', { pressure, holdFlow });
   return { pumped, holdTime, holdPressure };
 }
 
@@ -142,12 +205,11 @@ export function parseGrams(text) {
     : Number.NaN;
 }
 
-// One run's weighed water over the pump model's estimate for it (1 g of water is 1 ml), or NaN without both. Shown per
-// run so the owner sees how far the estimate is off; the saved factor still comes from the difference of two runs.
-export function runRatio(grams, pumped) {
-  return Number.isFinite(grams) && grams > 0 && Number.isFinite(pumped) && pumped > 0
-    ? grams / pumped
-    : Number.NaN;
+// Catches a mistyped weight right after its run: no pump is this far from the estimate, see computeFactor().
+export function checkWeight(grams, pumped) {
+  const ratio = grams / pumped;
+  if (!(ratio >= MIN_FACTOR && ratio <= MAX_FACTOR))
+    throw new CalibrationError('weight-off', { pumped });
 }
 
 // The factor for one pressure from its short and long run, each { grams, pumped, holdTime, coeffs }. Both estimates must
@@ -207,6 +269,17 @@ export function summaryCoefficients(current, factors, saved) {
     next = null;
   }
   return { from: current, to: next };
+}
+
+// Both settings side by side for the summary: the pump flow (ml/s) at each pressure, before and new.
+export function flowChanges(from, to) {
+  const before = parseCoefficients(from);
+  const next = parseCoefficients(to);
+  return CALIBRATION_PRESSURES.map((pressure, i) => ({
+    pressure,
+    from: before[i],
+    to: next[i],
+  }));
 }
 
 // One run's entry in a { [pressure]: { short, long } } map, the others as they were.

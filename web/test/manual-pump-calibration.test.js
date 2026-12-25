@@ -3,17 +3,20 @@ import test from 'node:test';
 import { parseBinaryShot } from '../src/pages/ShotHistory/parseBinaryShot.js';
 import {
   BUILD_MAX_S,
+  checkWeight,
   computeFactor,
+  flowChanges,
   holdPhaseName,
   measureRun,
   measuredCoefficients,
   newCoefficients,
   parseCoefficients,
   parseGrams,
-  runRatio,
   runProfile,
   setupProfile,
+  setupWatch,
   summaryCoefficients,
+  weightNote,
   withRunEntry,
 } from '../src/utils/manualPumpCalibration.js';
 
@@ -185,11 +188,11 @@ test('a shot log read by the history parser gives the hold by its phase name, wi
   assert.ok(Math.abs(run.pumped - (19 * 6 + 41 * 4) * 0.25) < 1e-6, run.pumped);
 });
 
-test("a run's ratio is the weighed water over the estimate, and NaN without both", () => {
-  assert.equal(runRatio(168, 179).toFixed(3), '0.939');
-  assert.ok(Number.isNaN(runRatio(Number.NaN, 179)));
-  assert.ok(Number.isNaN(runRatio(0, 179)));
-  assert.ok(Number.isNaN(runRatio(168, 0)));
+test('the summary shows the flow at each pressure, before and new', () => {
+  assert.deepEqual(flowChanges('10.205,5.521', '9.680,4.860'), [
+    { pressure: 1, from: 10.205, to: 9.68 },
+    { pressure: 9, from: 5.521, to: 4.86 },
+  ]);
 });
 
 test('repeating a run forgets only that run of that pressure', () => {
@@ -227,4 +230,77 @@ test('two runs measured with different pump models give no factor', () => {
   const long = { grams: 200, pumped: 200, holdTime: 60, coeffs: '12,5' };
   assert.throws(() => computeFactor(1, short, long), codeOf('coeffs-changed'));
   assert.equal(computeFactor(1, short, { ...long, coeffs: '10,5' }).factor, 1);
+});
+
+// Feeds a set-up run one reading per 500 ms, as the module reports them; returns the last answer and when it was steady.
+function follow(watch, readings, from = 0) {
+  let t = from;
+  for (const [cp, fl] of readings) {
+    const answer = watch.add({ t, cp, fl });
+    if (answer.steady) return { ...answer, t };
+    t += 500;
+  }
+  return { ...watch.add({ t, cp: readings.at(-1)[0], fl: readings.at(-1)[1] }), t };
+}
+const times = (n, reading) => Array.from({ length: n }, () => reading);
+
+test('the set-up ends once the pressure and enough flow have held for 5 s', () => {
+  const end = follow(setupWatch(1), [...times(4, [0.3, 5]), ...times(30, [1.0, 2.6])]);
+  assert.deepEqual(end, { steady: true, advice: 'hold', t: 7000 });
+});
+
+test('the set-up asks for a wider valve below the flow limit, however long it holds', () => {
+  const end = follow(setupWatch(1), times(60, [1.0, 1.7]));
+  assert.equal(end.steady, false);
+  assert.equal(end.advice, 'open');
+});
+
+test('the set-up asks for a narrower valve when the pressure is not reached, but not while it builds', () => {
+  const watch = setupWatch(9);
+  assert.equal(watch.add({ t: 0, cp: 2, fl: 6 }).advice, 'wait');
+  assert.equal(watch.add({ t: 9000, cp: 5, fl: 6 }).advice, 'close');
+  assert.equal(watch.add({ t: 9500, cp: 11, fl: 3 }).advice, 'wait');
+});
+
+test('a valve that still turns, or a dip in the pressure, starts the 5 s again', () => {
+  const turning = Array.from({ length: 40 }, (_, i) => [1.0, 2.2 + i * 0.1]);
+  assert.equal(follow(setupWatch(1), turning).steady, false);
+  const end = follow(setupWatch(1), [...times(9, [1, 3]), [0.5, 3], ...times(30, [1, 3])]);
+  assert.equal(end.t, 10 * 500 + 5000);
+});
+
+test('the set-up waits until a pressure that creeps up has arrived', () => {
+  const creeping = Array.from({ length: 60 }, (_, i) => [Math.min(1, 0.8 + i * 0.01), 2.8]);
+  const end = follow(setupWatch(1), creeping);
+  assert.equal(end.steady, true);
+  assert.ok(creeping[end.t / 500][0] >= 0.99);
+  assert.equal(follow(setupWatch(1), times(60, [0.9, 2.8])).steady, false);
+});
+
+test('the set-up accepts a pressure that settles just below the target', () => {
+  assert.equal(follow(setupWatch(1), times(60, [0.96, 2.8])).steady, true);
+  assert.equal(follow(setupWatch(9), times(60, [8.6, 2.8])).steady, true);
+});
+
+test('a run with too little flow is refused', () => {
+  assert.throws(
+    () => measureRun(samples({ pressure: 1, holdS: 30, flow: 1.9 }), 1, 30),
+    codeOf('flow-low'),
+  );
+  assert.doesNotThrow(() => measureRun(samples({ pressure: 1, holdS: 30, flow: 2 }), 1, 30));
+});
+
+test('the note names the run, the weight and the pump model it was measured with', () => {
+  assert.equal(
+    weightNote(9, 60, 219.5, { pumped: 215.04, coeffs: '9.601,4.726' }),
+    'Pump calibration: 9 bar, 60 s, 219.5 g weighed, 215.0 ml estimated, coefficients 9.601,4.726',
+  );
+});
+
+test('a weight far from the estimate is refused right after its run', () => {
+  checkWeight(119, 125);
+  checkWeight(63, 125);
+  for (const grams of [0, 11.9, 1190]) {
+    assert.throws(() => checkWeight(grams, 125), { code: 'weight-off' });
+  }
 });

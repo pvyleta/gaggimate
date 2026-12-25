@@ -1,10 +1,13 @@
 // Host shim for Arduino WiFi.h. STA begin() immediately "connects" and fires the
 // registered events so the firmware's Wi-Fi flow runs; otherwise it stays in AP
-// mode. Just enough surface for Controller::setupWifi and the UI status checks.
+// mode. With GAGGIMATE_SIM_WIFI_JOIN_MS=N the join takes N ms, or
+// never happens (-1). Just enough surface for Controller::setupWifi and the UI status checks.
 #pragma once
 
+#include "Arduino.h" // millis()
 #include "IPAddress.h"
 #include "WString.h"
+#include <cstdlib>
 #include <cstring>
 #include <functional>
 #include <stdint.h>
@@ -110,18 +113,29 @@ class WiFiClass {
     bool begin(const char *ssid, const char *pass = nullptr) {
         (void)ssid;
         (void)pass;
-        _status = WL_CONNECTED;
-        _ip = IPAddress(192, 168, 1, 123);
-        fireConnect();
+        const char *joinMs = getenv("GAGGIMATE_SIM_WIFI_JOIN_MS");
+        _joinMs = joinMs != nullptr ? atol(joinMs) : 0;
+        _beganAt = millis();
+        _joining = true;
+        status();
         return true;
     }
     bool begin(const String &ssid, const String &pass) { return begin(ssid.c_str(), pass.c_str()); }
     void setScanMethod(wifi_scan_method_t) {}
     void setSortMethod(wifi_sort_method_t) {}
     void setTxPower(wifi_power_t) {}
-    wl_status_t status() { return _status; }
+    wl_status_t status() {
+        if (_joining && _joinMs >= 0 && millis() - _beganAt >= static_cast<unsigned long>(_joinMs)) {
+            _joining = false;
+            _status = WL_CONNECTED;
+            _ip = IPAddress(192, 168, 1, 123);
+            fireConnect();
+        }
+        return _status;
+    }
     IPAddress localIP() { return _ip; }
     bool disconnect(bool = false, bool = false) {
+        _joining = false;
         _status = WL_DISCONNECTED;
         return true;
     }
@@ -178,6 +192,9 @@ class WiFiClass {
     std::vector<ScanResult> _scan;
     std::vector<std::pair<WiFiEvent_t, WiFiEventFuncCb>> _cbs;
     wl_status_t _status = WL_DISCONNECTED;
+    bool _joining = false;
+    long _joinMs = 0;
+    unsigned long _beganAt = 0;
     wifi_mode_t _mode = WIFI_MODE_NULL;
     IPAddress _ip{0, 0, 0, 0};
 };

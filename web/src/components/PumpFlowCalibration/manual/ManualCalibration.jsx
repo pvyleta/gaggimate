@@ -1,12 +1,14 @@
 import { computed } from '@preact/signals';
+import { useEffect, useId, useRef } from 'preact/hooks';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faSpinner } from '@fortawesome/free-solid-svg-icons/faSpinner';
+import { t } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { machine } from '../../../services/ApiService.js';
-import { holdPhaseName, parseGrams, runRatio } from '../../../utils/manualPumpCalibration.js';
+import { SETUP_MAX_S, holdPhaseName, parseGrams } from '../../../utils/manualPumpCalibration.js';
 import { PrimaryButton, SecondaryButton } from '../Buttons.jsx';
-import LogPanel from '../LogPanel.jsx';
 import { startBlock } from '../../../utils/machineProcess.js';
+import { useConfirmAction } from '../../../hooks/useConfirmAction.js';
 import { startBlockText } from './runShot.js';
 import { HOLD_SECONDS, STEP, useManualCalibration } from './useManualCalibration.js';
 
@@ -18,67 +20,81 @@ const connected = computed(() => machine.value.connected);
 const blocked = computed(() => startBlock(machine.value));
 const live = computed(() => {
   const s = machine.value.status;
-  return { pressure: s.currentPressure, pumpPower: s.currentPumpPower, process: s.process };
+  return { pressure: s.currentPressure, flow: s.currentFlow, process: s.process };
 });
 
 const STEPS_PER_PRESSURE = [STEP.SETUP, STEP.SHORT, STEP.LONG];
 
-export default function ManualCalibration({ currentCoeffs, onApplied }) {
+export default function ManualCalibration({ onApplied, onOpenChange }) {
   const c = useManualCalibration({ onApplied });
+  const open = c.step !== STEP.INTRO;
+  useEffect(() => onOpenChange(open), [open, onOpenChange]);
 
   return (
-    <div className='space-y-3'>
-      {c.step === STEP.INTRO && (
-        <Intro currentCoeffs={currentCoeffs} connected={connected.value} onBegin={c.begin} />
-      )}
+    <div className='space-y-4'>
+      {c.step === STEP.INTRO && <Intro c={c} />}
       {STEPS_PER_PRESSURE.includes(c.step) && <RunStep c={c} />}
-      {c.step === STEP.RESULT && <PressureResult c={c} />}
       {c.step === STEP.SUMMARY && <Summary c={c} />}
+    </div>
+  );
+}
 
+// Above the buttons, where a phone's keyboard does not cover it.
+function Notices({ c, blockedText = null }) {
+  return (
+    <>
       {c.error && (
         <div role='alert' className='alert alert-error text-sm'>
           <span>{c.error}</span>
         </div>
       )}
-      {c.logs.length > 0 && <LogPanel logs={c.logs} />}
-    </div>
+      {c.warnings.map(({ key, text }) => (
+        <div key={key} role='alert' className='alert alert-warning text-sm'>
+          <span>{text}</span>
+        </div>
+      ))}
+      {blockedText && (
+        <div role='status' className='alert alert-warning text-sm'>
+          <span>{blockedText}</span>
+        </div>
+      )}
+    </>
   );
 }
 
-function Intro({ currentCoeffs, connected, onBegin }) {
+// On a phone the main button has a row of its own.
+const MAIN_BUTTON = 'w-full sm:w-auto';
+
+function Buttons({ children }) {
+  return <div className='flex flex-wrap justify-end gap-2'>{children}</div>;
+}
+
+function Intro({ c }) {
   const { t } = useLingui();
   return (
     <>
-      <p className='text-base-content/70 text-sm'>
-        <Trans>
-          Place a scale with a cup under the steam wand. Close the steam valve just enough so the
-          machine can reach the target pressure during each <em>Build</em> phase.
-        </Trans>
+      <p className='text-sm'>
+        <Trans>Fill the tank. Put a jug of at least 0.7 l under the steam wand.</Trans>
       </p>
-      <div role='alert' className='alert alert-warning text-sm'>
-        <span>
+      <ol className='list-decimal space-y-1 pl-5 text-sm'>
+        <li>
+          <Trans>Set the steam valve while the machine holds 1 bar.</Trans>
+        </li>
+        <li>
           <Trans>
-            During each set-up run, adjust the valve until the pressure reaches the target. The
-            machine keeps it steady during the <em>Measure</em> phases. There is a pause between
-            runs to tare the scale.
+            Weigh the water of a {SHORT_S} s run and of a {LONG_S} s run.
           </Trans>
-        </span>
-      </div>
-      <div className='bg-base-200 rounded-md p-3 text-sm'>
-        <strong>
-          <Trans>Current coefficients:</Trans>
-        </strong>{' '}
-        <span className='font-mono'>{currentCoeffs || '—'}</span>
-      </div>
-      <div className='flex justify-end'>
-        <PrimaryButton
-          onClick={onBegin}
-          disabled={!connected}
-          title={connected ? undefined : t`Not connected to the machine`}
-        >
+        </li>
+        <li>
+          <Trans>Do the same at 9 bar.</Trans>
+        </li>
+      </ol>
+      <Notices c={c} blockedText={connected.value ? null : t`Not connected to the machine`} />
+      <Buttons>
+        <PrimaryButton className={MAIN_BUTTON} onClick={c.begin} disabled={!connected.value}>
           <Trans>Start calibration</Trans>
         </PrimaryButton>
-      </div>
+      </Buttons>
     </>
   );
 }
@@ -91,8 +107,9 @@ function StepHeader({ c }) {
     [STEP.SHORT]: runTitle(SHORT_S),
     [STEP.LONG]: runTitle(LONG_S),
   };
-  const number = STEPS_PER_PRESSURE.indexOf(c.step) + 1;
-  const total = STEPS_PER_PRESSURE.length;
+  const perPressure = STEPS_PER_PRESSURE.length;
+  const number = c.index * perPressure + STEPS_PER_PRESSURE.indexOf(c.step) + 1;
+  const total = c.pressures.length * perPressure;
   const pressure = c.pressure;
   return (
     <div className='flex items-baseline justify-between'>
@@ -105,185 +122,192 @@ function StepHeader({ c }) {
 }
 
 function RunStep({ c }) {
-  const { t } = useLingui();
   const pressure = c.pressure;
   const isSetup = c.step === STEP.SETUP;
   const holdSeconds = HOLD_SECONDS[c.step];
   const measured = isSetup ? null : c.run[c.step];
-  const gramsText = isSetup ? '' : (c.grams[c.step] ?? '');
-  const gramsValid = !Number.isNaN(parseGrams(gramsText));
-  const canNext = isSetup ? !c.running : !c.running && measured && gramsValid;
-  const holdTime = measured?.holdTime.toFixed(1);
-  const holdPressure = measured?.holdPressure.toFixed(2);
-  const estimated = measured?.pumped.toFixed(0);
-  const ratio = measured ? runRatio(parseGrams(gramsText), measured.pumped) : Number.NaN;
+
+  let instruction = null;
+  if (isSetup) {
+    instruction = (
+      <Trans>
+        Start the run, then turn the steam valve until the pressure is {pressure} bar and the flow
+        at least 2 ml/s. The run stops by itself.
+      </Trans>
+    );
+  } else if (!measured) {
+    instruction = (
+      <Trans>Empty and tare the jug, and put it back. Leave the valve where it is.</Trans>
+    );
+  }
 
   return (
     <>
       <StepHeader c={c} />
-      <p className='text-base-content/70 text-sm'>
-        {isSetup ? (
-          <Trans>
-            Start the run and turn the steam valve until the gauge holds {pressure} bar, then press
-            Stop. Leave the valve there from now on.
-          </Trans>
-        ) : (
-          <Trans>
-            Tare the cup and put it under the steam wand. The run builds {pressure} bar, then
-            measures for {holdSeconds} s.
-          </Trans>
-        )}
-      </p>
+      {instruction && <p className='text-sm'>{instruction}</p>}
+      {c.running && <LivePanel pressure={pressure} holdSeconds={holdSeconds} advice={c.advice} />}
+      {measured && !c.running ? <WeightForm key={c.step} c={c} /> : <RunButtons c={c} />}
+    </>
+  );
+}
 
-      {c.running && <LivePanel pressure={pressure} holdSeconds={holdSeconds} />}
-
-      {measured && !c.running && (
-        <div className='bg-base-200 space-y-2 rounded-md p-3 text-sm'>
-          <div className='font-mono text-xs'>{t`Measure: ${holdTime} s at ${holdPressure} bar`}</div>
-          <div className='flex flex-wrap items-center gap-x-6 gap-y-2'>
-            <div>
-              <Trans>Machine estimate</Trans>{' '}
-              <span className='font-mono font-semibold'>{estimated} ml</span>
-            </div>
-            <label className='flex items-center gap-3'>
-              <Trans>Weight in the cup (g)</Trans>
-              <input
-                type='text'
-                inputMode='decimal'
-                className='input input-bordered input-sm w-28'
-                value={gramsText}
-                onInput={e => c.setGrams(c.step, e.target.value)}
-              />
-            </label>
-          </div>
-          {Number.isFinite(ratio) && <RatioLine ratio={ratio} />}
-        </div>
-      )}
-      {!c.running && blocked.value && (
-        <p className='text-warning text-sm'>{startBlockText(blocked.value)}</p>
-      )}
-      {isSetup && c.setupDone && !c.running && (
-        <p className='text-success text-sm'>
-          <Trans>Set-up done.</Trans>
-        </p>
-      )}
-
-      <div className='flex flex-wrap justify-end gap-3'>
-        <SecondaryButton onClick={c.reset}>
-          <Trans>Cancel</Trans>
-        </SecondaryButton>
-        {c.running ? (
-          <button type='button' className='btn btn-error' onClick={c.stop}>
+function RunButtons({ c }) {
+  const { t } = useLingui();
+  if (c.running) {
+    return (
+      <>
+        <Notices c={c} />
+        <Buttons>
+          <button type='button' className={`btn btn-error ${MAIN_BUTTON}`} onClick={c.stop}>
             <Trans>Stop</Trans>
           </button>
-        ) : (
-          <>
-            <SecondaryButton
-              onClick={c.start}
-              disabled={!!blocked.value}
-              title={startBlockText(blocked.value) ?? undefined}
-            >
-              {(isSetup ? c.setupDone : measured) ? t`Repeat run` : t`Start run`}
-            </SecondaryButton>
-            <PrimaryButton onClick={c.next} disabled={!canNext}>
-              <Trans>Next</Trans>
-            </PrimaryButton>
-          </>
-        )}
-      </div>
-    </>
-  );
-}
-
-// One run of the pair: what the scale read, what the machine estimated, and their ratio.
-function RunRow({ c, step }) {
-  const { t } = useLingui();
-  const run = c.run[step];
-  const grams = parseGrams(c.grams[step]);
-  if (!run || Number.isNaN(grams)) return null;
-  const seconds = HOLD_SECONDS[step];
-  const value = `${grams.toFixed(0)} g / ${run.pumped.toFixed(0)} ml = ${runRatio(grams, run.pumped).toFixed(2)}`;
-  return <Row label={t`${seconds} s run: scale / estimate`} value={value} />;
-}
-
-// How far the machine's estimate is from the scale for one run, in words: 1 g of water is 1 ml.
-function RatioLine({ ratio }) {
-  const { t } = useLingui();
-  const value = ratio.toFixed(2);
-  const percent = Math.round(Math.abs(1 / ratio - 1) * 100);
-  let verdict = t`estimate matches`;
-  if (percent >= 1)
-    verdict = ratio < 1 ? t`estimate ${percent} % high` : t`estimate ${percent} % low`;
-  return <div className='font-mono text-xs'>{t`Scale ÷ estimate: ${value} (${verdict})`}</div>;
-}
-
-function LivePanel({ pressure, holdSeconds }) {
-  const { t } = useLingui();
-  const { pressure: current, pumpPower, process } = live.value;
-  const holding = process?.a === 1 && process?.l === holdPhaseName(pressure);
-  const held = holding ? Math.min(holdSeconds, Math.floor((process.pp || 0) / 1000)) : 0;
-  const bar = Number.isFinite(current) ? current.toFixed(2) : '—';
-  const power = Number.isFinite(pumpPower) ? Math.round(pumpPower) : '—';
-  let state = t`Please wait...`;
-  if (process?.a === 1) {
-    if (holdSeconds === undefined) state = t`Turn the valve until the pressure holds`;
-    else if (holding) state = t`Measure: ${held} of ${holdSeconds} s`;
-    else state = t`Build...`;
+        </Buttons>
+      </>
+    );
   }
-  return (
-    <div className='bg-neutral text-neutral-content flex items-center justify-between rounded-md p-3'>
-      <div>
-        <div className='font-mono text-3xl'>{bar} bar</div>
-        <div className='text-xs opacity-70'>{t`Pump ${power} %`}</div>
-      </div>
-      <div className='flex items-center gap-2 text-sm'>
-        <FontAwesomeIcon icon={faSpinner} spin />
-        {state}
-      </div>
-    </div>
-  );
-}
-
-function PressureResult({ c }) {
-  const { t } = useLingui();
-  const pressure = c.pressure;
-  const r = c.result;
-  const nextPressure = c.pressures[c.index + 1];
+  const canStart = !blocked.value;
   return (
     <>
-      <h3 className='font-semibold'>{t`${pressure} bar · Result`}</h3>
-      {r && (
-        <div className='bg-base-200 rounded-md p-3'>
-          <div className='space-y-1 font-mono text-xs'>
-            {[STEP.SHORT, STEP.LONG].map(step => (
-              <RunRow key={step} c={c} step={step} />
-            ))}
-            <Row
-              label={t`weighed (${LONG_S} s − ${SHORT_S} s run)`}
-              value={`${r.grams.toFixed(1)} g`}
-            />
-            <Row label={t`pumped, estimated`} value={`${r.pumped.toFixed(1)} ml`} />
-            <Row label={t`actual flow`} value={`${r.actualFlow.toFixed(3)} ml/s`} />
-            <Row label={t`estimated flow`} value={`${r.estimatedFlow.toFixed(3)} ml/s`} />
-            <Row label={t`factor`} value={r.factor.toFixed(4)} />
-          </div>
-        </div>
-      )}
-      <div className='flex flex-wrap justify-end gap-3'>
-        <SecondaryButton onClick={c.reset}>
-          <Trans>Cancel</Trans>
-        </SecondaryButton>
-        <SecondaryButton onClick={() => c.goTo(STEP.SHORT)}>
-          <Trans>Repeat {SHORT_S} s run</Trans>
-        </SecondaryButton>
-        <SecondaryButton onClick={() => c.goTo(STEP.LONG)}>
-          <Trans>Repeat {LONG_S} s run</Trans>
-        </SecondaryButton>
-        <PrimaryButton onClick={c.next}>
-          {nextPressure === undefined ? t`Show coefficients` : t`Next: ${nextPressure} bar`}
+      <Notices c={c} blockedText={startBlockText(blocked.value)} />
+      <Buttons>
+        <CancelButton c={c} />
+        <BackButton c={c} />
+        {c.step !== STEP.SETUP && (
+          <SecondaryButton onClick={c.repeatSetup} disabled={!canStart}>
+            <Trans>Repeat set-up</Trans>
+          </SecondaryButton>
+        )}
+        <PrimaryButton className={MAIN_BUTTON} onClick={c.start} disabled={!canStart}>
+          {t`Start run`}
         </PrimaryButton>
-      </div>
+      </Buttons>
     </>
+  );
+}
+
+// Asks before it drops a set valve or a weight.
+function CancelButton({ c }) {
+  const { t } = useLingui();
+  const { armed, armOrRun } = useConfirmAction();
+  const nothingDone = c.index === 0 && c.step === STEP.SETUP;
+  return (
+    <SecondaryButton
+      className={`mr-auto ${armed ? 'text-error' : ''}`}
+      onClick={() => (nothingDone ? c.reset() : armOrRun(c.reset))}
+      disabled={c.saving}
+    >
+      {armed ? t`Discard the calibration?` : t`Cancel`}
+    </SecondaryButton>
+  );
+}
+
+// From the long run to the short run's weight, and from the summary to the last weight.
+function BackButton({ c }) {
+  if (c.step !== STEP.LONG && c.step !== STEP.SUMMARY) return null;
+  return (
+    <SecondaryButton onClick={c.back} disabled={c.saving}>
+      <Trans>Back</Trans>
+    </SecondaryButton>
+  );
+}
+
+// What the scale shows after a measuring run.
+function WeightForm({ c }) {
+  const { t } = useLingui();
+  const input = useRef(null);
+  const hintId = useId();
+  useEffect(() => input.current?.focus(), []);
+  const grams = c.grams[c.step] ?? '';
+  const valid = !Number.isNaN(parseGrams(grams));
+  const estimated = c.run[c.step].pumped.toFixed(0);
+  return (
+    <form
+      className='space-y-4'
+      onSubmit={e => {
+        e.preventDefault();
+        if (valid) c.next();
+      }}
+    >
+      <label className='bg-base-200 flex items-center justify-between gap-4 rounded-md p-4'>
+        <span>
+          <Trans>Water in the jug (g)</Trans>
+        </span>
+        <input
+          ref={input}
+          type='text'
+          inputMode='decimal'
+          autoComplete='off'
+          aria-describedby={hintId}
+          className='input input-bordered w-28 text-right font-mono text-lg'
+          value={grams}
+          onInput={e => c.setGrams(c.step, e.target.value)}
+        />
+      </label>
+      <p id={hintId} role='status' className='text-base-content/70 text-sm'>
+        {grams.trim() && !valid
+          ? t`Enter the grams as a number.`
+          : t`Machine estimate: ${estimated} ml`}
+      </p>
+      <Notices c={c} blockedText={c.error ? startBlockText(blocked.value) : null} />
+      <Buttons>
+        <CancelButton c={c} />
+        <BackButton c={c} />
+        {c.error && (
+          <SecondaryButton onClick={c.repeatSetup} disabled={!!blocked.value}>
+            <Trans>Repeat set-up</Trans>
+          </SecondaryButton>
+        )}
+        <SecondaryButton onClick={c.discardRun}>
+          <Trans>Repeat run</Trans>
+        </SecondaryButton>
+        <button type='submit' className={`btn btn-primary ${MAIN_BUTTON}`} disabled={!valid}>
+          <Trans>Next</Trans>
+        </button>
+      </Buttons>
+    </form>
+  );
+}
+
+function adviceText(advice) {
+  if (advice === 'open') return t`Open the valve a little`;
+  if (advice === 'close') return t`Close the valve a little`;
+  if (advice === 'hold') return t`Good, leave it there`;
+  return t`Please wait...`;
+}
+
+// Read from the machine, with a hand on the steam valve: what to do is the largest text.
+function LivePanel({ pressure, holdSeconds, advice }) {
+  const { t } = useLingui();
+  const { pressure: current, flow, process } = live.value;
+  const holding = process?.a === 1 && process?.l === holdPhaseName(pressure);
+  const elapsed = Math.floor((process?.pp || 0) / 1000);
+  const held = holding ? Math.min(holdSeconds, elapsed) : 0;
+  const left = Math.max(0, SETUP_MAX_S - elapsed);
+  const bar = Number.isFinite(current) ? current.toFixed(2) : '—';
+  const mlPerSecond = Number.isFinite(flow) ? flow.toFixed(1) : '—';
+  const valveGood = process?.a === 1 && holdSeconds === undefined && advice === 'hold';
+  let state = t`Please wait...`;
+  if (process?.a === 1) {
+    if (holdSeconds === undefined) state = adviceText(advice);
+    else if (holding) state = t`Measuring: ${held} of ${holdSeconds} s`;
+    else state = t`Building pressure...`;
+  }
+  return (
+    <div
+      className={`${valveGood ? 'bg-success text-success-content' : 'bg-neutral text-neutral-content'} space-y-2 rounded-md p-4`}
+    >
+      <div className='flex items-center gap-3 text-xl font-semibold sm:text-3xl'>
+        <FontAwesomeIcon icon={faSpinner} spin size='xs' aria-hidden='true' />
+        <span role='status'>{state}</span>
+      </div>
+      <div className='flex flex-wrap items-baseline gap-x-6 font-mono text-xl sm:text-2xl'>
+        <span>{bar} bar</span>
+        <span>{mlPerSecond} ml/s</span>
+        {process?.a === 1 && holdSeconds === undefined && (
+          <span className='ml-auto text-sm opacity-70'>{t`${left} s left`}</span>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -291,52 +315,60 @@ function Summary({ c }) {
   const { t } = useLingui();
   return (
     <>
-      <h3 className='font-semibold'>{t`New coefficients`}</h3>
-      {c.newCoeffs ? (
-        <div className='border-primary bg-primary/10 rounded-md border p-3'>
-          <div className='text-base-content/60 text-xs uppercase'>
-            <Trans>Coefficients</Trans>
-          </div>
-          <div className='mt-1 flex items-baseline gap-3'>
-            <span className='text-base-content/60 font-mono text-sm'>{c.fromCoeffs || '—'}</span>
-            <span className='text-base-content/60'>→</span>
-            <span className='text-primary font-mono text-2xl'>{c.newCoeffs}</span>
-          </div>
-          <p className='text-base-content/60 mt-2 text-xs'>
-            <Trans>A pressure that was not measured keeps its coefficient.</Trans>
-          </p>
+      <h3 className='font-semibold'>{t`Pump flow (ml/s)`}</h3>
+      <table className='table-sm table whitespace-nowrap'>
+        <thead>
+          <tr>
+            <th />
+            <th className='text-right'>{t`Before`}</th>
+            <th className='text-right'>{t`New`}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {c.changes.map(({ pressure, from, to }) => (
+            <tr key={pressure}>
+              <th>{pressure} bar</th>
+              <td className='text-right font-mono'>{from}</td>
+              <td className='text-right font-mono font-semibold'>
+                {to} ({percentText(from, to)})
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className='text-sm'>
+        <Trans>Close the steam valve.</Trans>
+      </p>
+      {c.saved && (
+        <div role='status' className='alert alert-success text-sm'>
+          <span>
+            <Trans>Saved to machine.</Trans>
+          </span>
         </div>
-      ) : (
-        <p className='text-sm'>
-          <Trans>No pressure gave a result, so there is nothing to save.</Trans>
-        </p>
       )}
-      <div className='flex justify-end gap-3'>
+      <Notices c={c} />
+      <Buttons>
         {c.saved ? (
-          <PrimaryButton onClick={c.reset}>
+          <PrimaryButton className={MAIN_BUTTON} onClick={c.reset}>
             <Trans>Done</Trans>
           </PrimaryButton>
         ) : (
           <>
-            <SecondaryButton onClick={c.reset}>
-              <Trans>Discard</Trans>
-            </SecondaryButton>
-            <PrimaryButton onClick={c.apply} disabled={!c.newCoeffs || c.saving}>
+            <CancelButton c={c} />
+            <BackButton c={c} />
+            <PrimaryButton className={MAIN_BUTTON} onClick={c.apply} disabled={c.saving}>
               {c.saving && <FontAwesomeIcon icon={faSpinner} spin />}
               {c.saving ? t`Saving...` : t`Save to machine`}
             </PrimaryButton>
           </>
         )}
-      </div>
+      </Buttons>
     </>
   );
 }
 
-function Row({ label, value }) {
-  return (
-    <div className='flex justify-between'>
-      <span className='text-base-content/60'>{label}</span>
-      <span>{value}</span>
-    </div>
-  );
+function percentText(from, to) {
+  const percent = Math.round((to / from - 1) * 100);
+  if (percent === 0) return '±0 %';
+  return `${percent > 0 ? '+' : '−'}${Math.abs(percent)} %`;
 }

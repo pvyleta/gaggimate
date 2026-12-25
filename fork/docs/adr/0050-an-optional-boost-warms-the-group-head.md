@@ -57,6 +57,9 @@ extra heat must leave the boiler again before the shot.
    boiler is down at the target, judged back in Brew. A boiler not back 10 minutes after the boost, such as on a stuck reading, frees them again.
    A brew switch turned on during the hold is ignored, not remembered (the owner, 2026-12-24): the switch reports only
    its flips, so a switch left on starts no shot when the hold ends; it has to go off and on again.
+   A run with a cool target (50 C raw or less, as the calibrations, tube fill and the web's cooling run use) on a
+   boiler no warmer than that is not held, even mid-boost: on 2026-12-25 a boost begun during an install held the
+   kitchen-scale calibration (30 C) on a 32.6 C boiler, waiting for it to fall to 30.5 C. A hot boiler still holds it.
 6. **Warm:** the fit says less than 0.3 % of duty (about 4 W) is still going to the group. The log says so; the drinks
    UI (#369) will show it.
    The status gives the UIs the phase (`gwp`), the boost's seconds left at full power (`gwb`, nothing about the coast),

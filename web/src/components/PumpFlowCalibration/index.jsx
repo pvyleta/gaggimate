@@ -18,10 +18,13 @@ const blocked = computed(() => startBlock(machine.value));
 // after each run (#299). Both stay mounted, so switching does not interrupt a run.
 export default function PumpFlowCalibration({ currentCoeffs, onApplied }) {
   const [manual, setManual] = useState(() => !machine.value.status.bluetoothConnected);
+  // The wizard has the card for itself once it started.
+  const [wizardOpen, setWizardOpen] = useState(false);
   const modeButton = (isManual, label) => (
     <button
       type='button'
       className={`join-item btn btn-sm ${manual === isManual ? 'btn-primary' : 'btn-outline'}`}
+      aria-pressed={manual === isManual}
       onClick={() => setManual(isManual)}
     >
       {label}
@@ -29,15 +32,17 @@ export default function PumpFlowCalibration({ currentCoeffs, onApplied }) {
   );
   return (
     <div className='p-4'>
-      <div className='join mb-4'>
-        {modeButton(false, <Trans>Bluetooth scale</Trans>)}
-        {modeButton(true, <Trans>Kitchen scale</Trans>)}
-      </div>
+      {!wizardOpen && (
+        <div className='join mb-4'>
+          {modeButton(false, <Trans>Bluetooth scale</Trans>)}
+          {modeButton(true, <Trans>Kitchen scale</Trans>)}
+        </div>
+      )}
       <div className={manual ? 'hidden' : ''}>
         <BluetoothCalibration currentCoeffs={currentCoeffs} onApplied={onApplied} />
       </div>
       <div className={manual ? '' : 'hidden'}>
-        <ManualCalibration currentCoeffs={currentCoeffs} onApplied={onApplied} />
+        <ManualCalibration onApplied={onApplied} onOpenChange={setWizardOpen} />
       </div>
     </div>
   );

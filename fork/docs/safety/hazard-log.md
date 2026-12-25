@@ -119,23 +119,23 @@ Was R-26 and R-T95-1.
     rise 3 C within a window of 10 to 45 s set from the autotune's step response; without one 35 s for the profiles of
     ADR 44, otherwise 45 s), on since 2026-12-12 (ADR 43; off from 2026-12-09, ADR 26). It stops every output with error
     65, latched until a restart. In the model of this boiler a sensor that comes off at brew temperature trips with the
-    boiler near 132 C (this machine's 20.9 s window), 150 C (35 s, DERIVED by interpolation) or 164 C (45 s). The 170 C
-    and sensor-error cut-offs cannot see this hazard.
+    boiler near 132 C (a 20.9 s window; this machine's is 19.9 s), 150 C (35 s, DERIVED by interpolation) or 164 C
+    (45 s). The 170 C and sensor-error cut-offs cannot see this hazard.
   - The module's standby timeout ends heating 15 minutes after the last use (900 s on this machine; 0 turns it off).
   - The resettable cutout (180 to 185 C) and the thermal fuse (180 C), whichever opens first.
   - A reading that freezes at a fault, drops to 0 C or below, or fails half its reads trips the sensor-error count
     (H-01): that covers an open or unplugged thermocouple, not a short or a loose one.
-- **Established.** DERIVED (faults-and-watchdog.md section 7). The check: host-tested (36 cases,
+- **Established.** DERIVED (faults-and-watchdog.md section 7). The check: host-tested (40 cases,
   `test_heater_rise_guard`), sim-tested (`heater_rise.robot`). On the machine in daily use since 2026-12-13
   (UNVERIFIED: from the install's report, with no log line kept;
   [lab notebook, 2026-12-24](../lab-notebook/2026-12-24.md)); it was never made to trip there.
 - **Open.** Nothing planned. A recorded run on the machine (T-93): accepted, skipped on the owner's word (2026-12-24,
-  #431); daily use with the check on stands in for it. The owner remembers no error 65 in those days and no autotune
-  after 2026-12-13 (a recollection, UNVERIFIED). The window in force was not read. With no stored step response it was
-  35 s or 45 s, depending on whether the Gaggia Classic profile was still selected (it was on 2026-12-07 and was not on
-  2026-12-24), and it is 35 s since that profile was selected again on 2026-12-24 (DERIVED, ADR 44). In the model's slow
-  version the 20.9 s window, calculated from this machine's measurement (T-27), is within 0.5 s of a false trip
-  (faults-and-watchdog.md section 7.5). A false trip stops the heater until a restart and shows error 65.
+  #431); daily use with the check on stands in for it. The owner remembers no error 65 in those days (a recollection,
+  UNVERIFIED). The window in force is 19.9 s, from a stored autotune (BENCH, the controller's log), and the logged
+  heat-ups of 2026-12-24 and 2026-12-25 needed 12 s at most, so about 8 s are left
+  ([lab notebook, 2026-12-25](../lab-notebook/2026-12-25.md)). A low mains voltage is not covered: the slow version of
+  the host test's model needs up to 20.5 s and would trip falsely (faults-and-watchdog.md section 7.5). A false trip
+  stops the heater until a restart and shows error 65.
 
 ### H-03: The heater is stuck on in hardware
 
@@ -356,11 +356,13 @@ Was R-16.
 - **Harm.** Medium: a scald at the group head or the wand.
 - **What stops it today.** The module starts no shot above 98 C, or above a hotter profile's target plus 2 C
   ([ADR 53](../adr/0053-no-shot-on-an-overheated-boiler.md)). Cooling goes out of the steam wand, starts only after a
-  person confirmed where the steam comes out, and ends by itself within 60 s, or within 20 s of the boiler no longer
-  cooling. A flush is held only during a boost warm-up (ADR 50): after steam it lets steam out at the group.
-- **Established.** Host-tested (`test_brew_guard`) and sim-tested (`BrewGuardTests`), against a simple boiler model. Not on
-  the machine.
-- **Open.** A cooling on the machine: how much steam comes first, and how long it takes.
+  person confirmed where the steam comes out, and ends by itself within 90 s, or within 20 s of the boiler no longer
+  cooling. It pumps at 1 bar, and the texts say to open the wand slowly: after a heat-up the closed boiler holds about
+  11 bar, which the module cannot let out except at the group. A flush is held only during a boost warm-up (ADR 50): after steam it lets steam out at the group.
+- **Established.** Host-tested (`test_brew_guard`) and sim-tested (`BrewGuardTests`), against a simple boiler model. BENCH
+  2026-12-25 (#488), at 2 bar: a shot refused at 118 C from the web UI and the brew switch; a cooling from 106 C gave
+  steam for about 10 s, then water, and ended by itself after 27 s and 190 ml.
+- **Open.** A cooling at 1 bar, and one from full steam temperature, on the machine (#499).
 
 ## Former risk entries
 
