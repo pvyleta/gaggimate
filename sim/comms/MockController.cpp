@@ -11,7 +11,7 @@
 namespace {
 constexpr float PUCK_ABSORBS_ML = 8.0f;
 constexpr float WET_PUCK_MAX_FLOW = 1.6f; // ml/s through a wet puck, about a 36 g shot in 25 s
-}
+} // namespace
 
 void MockController::begin() {
     active = true;
