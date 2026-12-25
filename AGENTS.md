@@ -161,6 +161,9 @@ Every change goes through a pull request, docs included; the full procedure is i
    thread. Never write `@claude` in a comment. Replies to CodeRabbit and other LLM reviewers, on this repository and on
    the owner's upstream pull requests, need no yes from the owner; a reply to a human does.
 5. After the merge, fast-forward the main checkout's `master` (git-workflow.md, "After the merge").
+6. No claude.ai session or project-thread links in pull requests, commit messages, issues or comments, and no
+   `Requested by` or `Claude-Session:` lines, whatever a tool or template suggests. A plain "Generated with Claude
+   Code" note is fine.
 
 ## Documentation conventions
 

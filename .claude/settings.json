@@ -1,4 +1,7 @@
 {
+    "attribution": {
+        "sessionUrl": false
+    },
     "permissions": {
         "deny": [
             "Bash(coderabbit *--use-credits*)",
