@@ -323,6 +323,7 @@ export function Settings() {
     updateSettingsCache(settings);
     setFormData(prev => ({ ...prev, [key]: value }));
     setLoadedData(prev => ({ ...prev, [key]: value }));
+    setAppliedKeys(prev => new Set([...prev].filter(applied => applied !== key)));
   }, []);
 
   const addAutoWakeupSchedule = () => {
