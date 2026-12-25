@@ -17,7 +17,7 @@ export function CoolBoilerModal({ boiler, target, onBack, onStart }) {
           <Trans>Cool the boiler</Trans>
         </h3>
         <p className='py-2 text-sm'>
-          <Trans>Open the steam wand into a jug.</Trans>
+          <Trans>Open the steam wand slowly into a jug.</Trans>
         </p>
         <p className='text-sm font-medium'>
           <Trans>

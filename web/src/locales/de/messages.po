@@ -3492,6 +3492,10 @@ msgstr "Nicht mit Wi-Fi verbunden"
 msgid "Not cool yet after {minutes} minutes; refill the tank and start again."
 msgstr "Nach {minutes} Minuten noch nicht kühl; Tank auffüllen und neu starten."
 
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Not cool yet. Check the tank and start again."
+msgstr ""
+
 #: src/pages/SetupWizard/MachineStep.jsx
 msgid "Not detected"
 msgstr "Nicht erkannt"
@@ -3646,7 +3650,11 @@ msgid "Open the Home app on your iOS device, select Add Accessory, and enter the
 msgstr "Öffne die Home-App auf deinem iOS-Gerät, wähle Gerät hinzufügen und gib den oben angezeigten Setup-Code ein."
 
 #: src/pages/Home/CoolBoilerModal.jsx
-msgid "Open the steam wand into a jug."
+msgid "Open the steam wand slowly into a jug."
+msgstr ""
+
+#: src/components/BoilerCooling.jsx
+msgid "Open the wand slowly."
 msgstr ""
 
 #: src/pages/ShotAnalyzer/components/EmptyState.jsx
@@ -5659,10 +5667,6 @@ msgstr "Replay stoppen und Diagramm wiederherstellen"
 #: src/pages/ProfileEdit/ExtendedPhase.jsx
 msgid "Stop when"
 msgstr "Stoppen, wenn"
-
-#: src/pages/Home/BoilerNotice.jsx
-msgid "Stopped after 60 s, not cool yet. Check the tank."
-msgstr ""
 
 #: src/pages/Home/BoilerNotice.jsx
 msgid "Stopped, not cooling. Check the wand and the tank."

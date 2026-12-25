@@ -1492,8 +1492,12 @@ void Controller::updateControl() {
                     pump.pressure += settings.getPressureOffset();
                 }
                 pump.flow = brewProcess->getPumpFlow();
+#ifdef GM_BREW_GUARD
+                if (cooling.isRunning())
+                    pump.flow = cooling.flowLimit(currentTemp);
+#endif
                 targetPressure = brewProcess->getPumpPressure();
-                targetFlow = brewProcess->getPumpFlow();
+                targetFlow = pump.flow;
                 handled = true;
             }
         }

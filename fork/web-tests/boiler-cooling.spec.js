@@ -42,7 +42,7 @@ test('says so when the run ends before the boiler is cool', async ({ page, machi
   await startButton(page).click();
   await started(machine);
   machine.finish();
-  await expect(page.getByText('Not cool yet after 2 minutes')).toBeVisible();
+  await expect(page.getByText('Not cool yet after 3 minutes')).toBeVisible();
   await expect(startButton(page)).toBeEnabled();
   expect(machine.status.m).toBe(MODE.STANDBY);
   await expectProfileRestored(machine);

@@ -5,6 +5,7 @@
 #include <BrewGuard.h>
 
 #include <cstdio>
+#include <initializer_list>
 
 using namespace brew_guard;
 
@@ -147,6 +148,113 @@ void test_the_time_left_while_cooling() {
     TEST_ASSERT_INT32_WITHIN(3, 9, c.secondsLeft(8000)); // 32 C at 4 C/s are 8 s; the fall is taken to slow down a little
 }
 
+// A boiler cooled in a loop with Cooling: water and metal, read through a sensor that trails them. The constants are fitted
+// to the one cooling logged on the machine (2026-12-25, #499), so this compares ways to cool; its numbers are rough.
+struct Boiler {
+    static constexpr float DT = 0.1f;
+    static constexpr float OPEN_ML_S = 5.6f; // through the open wand at 1 bar, from 7.9 at 2 bar
+    static constexpr int DELAY = 66;         // steps
+    float water, metal, reading;
+    float delayed[DELAY];
+    int next = 0;
+
+    explicit Boiler(float temp) : water(temp), metal(temp), reading(temp) {
+        for (float &d : delayed)
+            d = temp;
+    }
+
+    void step(float flow, float heaterPercent) {
+        const float exchange = 46.1f * (metal - water);
+        water += (exchange - 4.19f * flow * (water - 39.3f)) * DT / 1107.9f;
+        metal += (5.0f * heaterPercent - exchange) * DT / 1859.4f;
+        reading += (delayed[next] - reading) * DT / 8.8f;
+        delayed[next] = water;
+        next = (next + 1) % DELAY;
+    }
+};
+
+struct Cooled {
+    Result result;
+    float seconds, ml, lowest;
+};
+
+// `pump` is what the pump gives of the flow asked for; 0 is a shut steam valve.
+Cooled cool(float from, float pump = 1.0f, bool taper = true, float open = Boiler::OPEN_ML_S) {
+    Boiler b(from);
+    Cooling c;
+    c.start(0, from, TARGET);
+    Cooled out{Result::None, 0.0f, 0.0f, from};
+    for (int i = 1; i <= 3000; i++) {
+        if (out.result == Result::None) {
+            const float limit = taper ? c.flowLimit(b.reading) : 0.0f;
+            const float flow = pump * (limit > 0.0f ? std::fmin(limit, open) : open);
+            b.step(flow, 0.0f);
+            out.ml += flow * Boiler::DT;
+            out.result = c.update(static_cast<uint32_t>(i) * STEP_MS, b.reading, false);
+            out.seconds = static_cast<float>(i) * Boiler::DT;
+        } else {
+            b.step(0.0f, std::fmin(100.0f, std::fmax(0.0f, 14.0f + 2.9f * (TARGET - b.reading))));
+            out.lowest = std::fmin(out.lowest, b.reading);
+        }
+    }
+    return out;
+}
+
+void test_the_boiler_model_repeats_the_logged_cooling() {
+    const Cooled c = cool(105.8f, 1.0f, false, 7.9f); // logged: 27 s, 190 ml, lowest 84.7 C
+    TEST_ASSERT_EQUAL(Result::Cooled, c.result);
+    TEST_ASSERT_FLOAT_WITHIN(4.0f, 27.0f, c.seconds);
+    TEST_ASSERT_FLOAT_WITHIN(15.0f, 190.0f, c.ml);
+    TEST_ASSERT_FLOAT_WITHIN(1.5f, 84.7f, c.lowest);
+}
+
+void test_less_water_near_the_target_ends_close_to_it() {
+    for (const float from : {100.0f, 106.0f, 118.0f}) {
+        const Cooled c = cool(from);
+        TEST_ASSERT_EQUAL(Result::Cooled, c.result);
+        TEST_ASSERT_LESS_THAN_FLOAT(60.0f, c.seconds);
+        TEST_ASSERT_GREATER_THAN_FLOAT(TARGET - 3.0f, c.lowest);
+    }
+}
+
+void test_from_steam_the_time_limit_ends_it_where_a_shot_may_start() {
+    const Cooled c = cool(155.0f);
+    TEST_ASSERT_EQUAL(Result::TimedOut, c.result);
+    TEST_ASSERT_FLOAT_WITHIN(1.0f, COOLING_MAX_S, c.seconds);
+    TEST_ASSERT_LESS_THAN_FLOAT(BREW_MAX_C, c.lowest);
+    TEST_ASSERT_GREATER_THAN_FLOAT(TARGET, c.lowest);
+}
+
+// What the pump gives at a low flow is not measured.
+void test_the_taper_is_no_stall_when_the_pump_gives_less_or_more() {
+    for (const float from : {99.0f, 103.0f, 106.0f, 112.0f, 118.0f, 130.0f, 155.0f})
+        for (const float pump : {0.7f, 1.0f, 1.5f})
+            TEST_ASSERT_NOT_EQUAL(Result::Stalled, cool(from, pump).result);
+    // At half it may end early, but where a shot may start.
+    for (const float from : {99.0f, 106.0f, 118.0f})
+        TEST_ASSERT_LESS_THAN_FLOAT(BREW_MAX_C, cool(from, 0.5f).lowest);
+}
+
+void test_a_shut_steam_valve_still_ends_it_in_the_taper() {
+    const Cooled c = cool(100.0f, 0.0f);
+    TEST_ASSERT_EQUAL(Result::Stalled, c.result);
+    TEST_ASSERT_FLOAT_WITHIN(1.0f, 20.0f, c.seconds);
+}
+
+void test_the_flow_falls_with_the_distance() {
+    Cooling c;
+    c.start(0, 118.0f, TARGET);
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, c.flowLimit(TARGET + TAPER_C)); // no limit but the pressure
+    float last = TAPER_FULL_ML_S;
+    for (float above = TAPER_C - 0.1f; above > -2.0f; above -= 0.1f) {
+        const float flow = c.flowLimit(TARGET + above);
+        TEST_ASSERT_TRUE(flow <= last && flow >= TAPER_MIN_ML_S);
+        last = flow;
+    }
+    TEST_ASSERT_EQUAL_FLOAT(TAPER_MIN_ML_S, last);
+    TEST_ASSERT_EQUAL_FLOAT(TAPER_MIN_ML_S, c.flowLimit(0.0f)); // no reading
+}
+
 // Three falls of the owner's boiler to 98 C, logged on 2026-12-24 and 25 (BENCH, #495): shown temperatures every 5 s from
 // the moment the heater went off. After 20 s of heating towards steam only the boiler was hot; after a milk drink the
 // group was too, and the fall takes four times as long.
@@ -242,6 +350,12 @@ int main(int, char **) {
     RUN_TEST(test_it_never_runs_longer_than_its_limit);
     RUN_TEST(test_a_stop_by_hand_is_its_result_and_an_end_by_itself_keeps_its_own);
     RUN_TEST(test_the_time_left_while_cooling);
+    RUN_TEST(test_the_boiler_model_repeats_the_logged_cooling);
+    RUN_TEST(test_less_water_near_the_target_ends_close_to_it);
+    RUN_TEST(test_from_steam_the_time_limit_ends_it_where_a_shot_may_start);
+    RUN_TEST(test_the_taper_is_no_stall_when_the_pump_gives_less_or_more);
+    RUN_TEST(test_a_shut_steam_valve_still_ends_it_in_the_taper);
+    RUN_TEST(test_the_flow_falls_with_the_distance);
     RUN_TEST(test_the_time_to_the_limit_matches_the_logged_falls);
     RUN_TEST(test_the_time_to_the_limit_is_zero_below_it_and_unknown_early);
     RUN_TEST(test_no_time_for_a_boiler_that_holds_or_heats);
