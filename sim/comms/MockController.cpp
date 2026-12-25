@@ -10,6 +10,7 @@
 
 namespace {
 constexpr float PUCK_ABSORBS_ML = 8.0f;
+constexpr float WET_PUCK_MAX_FLOW = 1.6f; // ml/s through a wet puck, about a 36 g shot in 25 s
 }
 
 void MockController::begin() {
@@ -68,6 +69,10 @@ void MockController::update() {
             pDest = pumpPower / 100.0f * (brewValveOpen ? 10.0f : 12.0f); // closed valve: deadhead up to the OPV
             fDest = std::max(0.3f, pumpPower / 40.0f);
         }
+        // A wet puck holds the flow back, as a real one does: without it a flow profile fills a cup in a few seconds,
+        // shorter than the shortest shot that counts (after_shot::kMinShotMs), and nothing follows the shot.
+        if (brewValveOpen && puckWater > PUCK_ABSORBS_ML)
+            fDest = std::min(fDest, WET_PUCK_MAX_FLOW);
     }
     pressure += (pDest - pressure) * (1.0f - expf(-dt / 0.4f));
     flow += (fDest - flow) * (1.0f - expf(-dt / 0.4f));
