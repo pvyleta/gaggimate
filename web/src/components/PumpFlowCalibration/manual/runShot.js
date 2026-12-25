@@ -199,8 +199,9 @@ export function startCalibrationShot(
           // Only one process runs at a time: another one, or none, means this run's has ended.
           ended = true;
           endWait?.resolve();
-        } else if (m.gwh) {
-          // Reported in Brew mode only, so a run from Standby cannot know before its start.
+        } else if (machine.value.status.brewHeld) {
+          // Reported in Brew mode only, so a run from Standby cannot know before its start; and in the state frames,
+          // which carry no process.
           endWait?.reject(new Error(t`The machine is warming up.`));
         } else if (other) {
           // The start was ignored because that process was already running.

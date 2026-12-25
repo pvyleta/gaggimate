@@ -250,7 +250,9 @@ export function testPumpTool(name, { open, card, start, restart, profileId, stop
     // The module reports this hold only once it is in Brew mode.
     test('says so when the boost warm-up holds the start', async ({ page, machine }) => {
       machine.handlers['req:process:activate'] = () => {
-        machine.report({ gwh: true });
+        // As the module sends it: the state in one frame, the process in another.
+        machine.event({ tp: 'evt:status', gwh: true });
+        machine.event({ tp: 'evt:status', process: null });
         return null;
       };
       await open(page);
