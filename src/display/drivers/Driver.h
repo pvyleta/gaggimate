@@ -71,6 +71,7 @@ class Driver {
     virtual UartConf getUARTConf() { return {}; }
     // Called before LVGL draws the changed screen: a driver that can animates from what the panel shows to the next frame.
     virtual void animateNextFrame(const FrameAnimation &animation) {}
+#ifndef GAGGIMATE_HEADLESS // a build without a screen carries none of this
     virtual bool canFollowFinger() const { return false; }
     // In the first moments of a touch, reading it again soon matters more than keeping the values on the screen current.
     virtual bool fingerJustLanded() const { return false; }
@@ -89,6 +90,7 @@ class Driver {
     // lie on the screen, with even positions and sizes. Call it from LVGL's task, never while LVGL draws; the picture
     // may be reused once it returns.
     virtual void pushPixels(const FrameArea &area, const uint16_t *pixels, int16_t stride) {}
+#endif
 };
 
 #endif // DRIVER_H

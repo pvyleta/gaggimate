@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstring>
 #include <display/drivers/common/LV_Helper.h>
+#include <esp_heap_caps.h>
 #include <esp_log.h>
 
 namespace {
@@ -33,6 +34,7 @@ constexpr uint8_t RTC_ADDRESS = 0x51; // only the Plus has a clock chip
 
 constexpr uint32_t SLIDE_MS = 240;
 constexpr uint32_t FADE_MS = 180;
+constexpr uint32_t MEMORY_LOG_MS = 60000;
 constexpr int DRAG_STARTS_PX = 15; // LVGL waits for 50, which feels late when the screen follows the finger
 constexpr uint32_t TOUCH_READ_MS = 10;
 constexpr uint32_t LANDED_MS = 150;
@@ -557,7 +559,22 @@ void WideDriver::pushArea(const uint16_t *old, const uint16_t *next, const Frame
     panel->endWrite();
 }
 
+// Once a minute: what the screens leave of the internal RAM, the PSRAM and the UI task's stack. LVGL reads the touch in that
+// task, so the stack is its own.
+void WideDriver::logMemory() {
+    const uint32_t now = millis();
+    if (memoryLoggedAt != 0 && now - memoryLoggedAt < MEMORY_LOG_MS)
+        return;
+    memoryLoggedAt = now;
+    ESP_LOGI(TAG, "memory: internal %u free, %u at least, %u in one piece; PSRAM %u free; UI stack %u never used",
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+             (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL),
+             (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL),
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM), (unsigned)uxTaskGetStackHighWaterMark(nullptr));
+}
+
 uint8_t WideDriver::getPoint(int16_t *x, int16_t *y, uint8_t) {
+    logMemory();
     if (watching) { // the chip is the watcher's
         *x = touchX;
         *y = touchY;

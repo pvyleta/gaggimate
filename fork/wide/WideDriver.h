@@ -45,6 +45,7 @@ class WideDriver : public Driver, public Display {
     static WideDriver *getInstance();
 
   private:
+    void logMemory();
     static constexpr int WIDTH = 536;
     static constexpr int HEIGHT = 240;
     static constexpr int ROWS_AT_ONCE = 8; // even, as the panel wants
@@ -98,4 +99,5 @@ class WideDriver : public Driver, public Display {
     bool watching = false; // the watcher has the touch chip
     TaskHandle_t watcher = nullptr;
     SemaphoreHandle_t watcherDone = nullptr;
+    uint32_t memoryLoggedAt = 0;
 };
