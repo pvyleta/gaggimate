@@ -114,7 +114,7 @@ function RunStep({ c }) {
   const measured = isSetup ? null : c.run[c.step];
   const gramsText = isSetup ? '' : (c.grams[c.step] ?? '');
   const gramsValid = !Number.isNaN(parseGrams(gramsText));
-  const canNext = isSetup ? !c.running : !c.running && measured && gramsValid;
+  const canNext = !c.running && measured && gramsValid;
   const holdTime = measured?.holdTime.toFixed(1);
   const holdPressure = measured?.holdPressure.toFixed(2);
   const estimated = measured?.pumped.toFixed(0);
@@ -164,18 +164,17 @@ function RunStep({ c }) {
       {!c.running && blocked.value && (
         <p className='text-warning text-sm'>{startBlockText(blocked.value)}</p>
       )}
-      {isSetup && c.setupDone && !c.running && (
-        <p className='text-success text-sm'>
-          <Trans>Set-up done.</Trans>
-        </p>
-      )}
 
       <div className='flex flex-wrap justify-end gap-3'>
         <SecondaryButton onClick={c.reset}>
           <Trans>Cancel</Trans>
         </SecondaryButton>
         {!isSetup && !c.running && (
-          <SecondaryButton onClick={() => c.goTo(STEP.SETUP)}>
+          <SecondaryButton
+            onClick={c.repeatSetup}
+            disabled={!!blocked.value}
+            title={startBlockText(blocked.value) ?? undefined}
+          >
             <Trans>Repeat set-up</Trans>
           </SecondaryButton>
         )}
@@ -190,11 +189,13 @@ function RunStep({ c }) {
               disabled={!!blocked.value}
               title={startBlockText(blocked.value) ?? undefined}
             >
-              {(isSetup ? c.setupDone : measured) ? t`Repeat run` : t`Start run`}
+              {measured ? t`Repeat run` : t`Start run`}
             </SecondaryButton>
-            <PrimaryButton onClick={c.next} disabled={!canNext}>
-              <Trans>Next</Trans>
-            </PrimaryButton>
+            {!isSetup && (
+              <PrimaryButton onClick={c.next} disabled={!canNext}>
+                <Trans>Next</Trans>
+              </PrimaryButton>
+            )}
           </>
         )}
       </div>

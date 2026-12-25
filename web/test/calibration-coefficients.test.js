@@ -137,8 +137,7 @@ async function measure(hook, kind, factor) {
 }
 
 async function measurePressure(hook, factor) {
-  await hook().start();
-  hook().next();
+  hook().goTo(STEP.SHORT); // the set-up needs live readings, which the stub does not send
   await measure(hook, STEP.SHORT, factor);
   await measure(hook, STEP.LONG, factor);
 }
@@ -163,8 +162,7 @@ test('the kitchen-scale calibration refuses two runs measured with different pum
   globalThis.testShot = kitchenShot;
   const hook = render(() => useManualCalibration({}));
   hook().begin();
-  await hook().start();
-  hook().next();
+  hook().goTo(STEP.SHORT);
   await measure(hook, STEP.SHORT, 1.1);
   machineCoeffs = '1.000,1.000';
   await measure(hook, STEP.LONG, 1.1);
@@ -178,5 +176,5 @@ test('the kitchen-scale calibration refuses a polynomial model at its first run'
   hook().begin();
   await hook().start();
   assert.match(hook().error, /polynomial model/);
-  assert.equal(hook().setupDone, false);
+  assert.equal(hook().step, STEP.SETUP);
 });

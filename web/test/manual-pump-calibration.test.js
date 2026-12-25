@@ -268,6 +268,14 @@ test('a valve that still turns, or a dip in the pressure, starts the 5 s again',
   assert.equal(end.t, 10 * 500 + 5000);
 });
 
+test('the set-up waits until a pressure that creeps up has arrived', () => {
+  const creeping = Array.from({ length: 60 }, (_, i) => [Math.min(1, 0.8 + i * 0.01), 2.8]);
+  const end = follow(setupWatch(1), creeping);
+  assert.equal(end.steady, true);
+  assert.ok(creeping[end.t / 500][0] >= 0.99);
+  assert.equal(follow(setupWatch(1), times(60, [0.9, 2.8])).steady, false);
+});
+
 test('a run with too little flow is refused', () => {
   assert.throws(
     () => measureRun(samples({ pressure: 1, holdS: 30, flow: 1.9 }), 1, 30),

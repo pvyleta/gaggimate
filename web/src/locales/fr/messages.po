@@ -5069,13 +5069,13 @@ msgstr "Mettez 0 pour désactiver la commande anticipative (feedforward)."
 msgid "Set to current measurement: {distance}mm"
 msgstr "Régler sur la mesure actuelle : {distance} mm"
 
-#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+#: src/components/PumpFlowCalibration/manual/useManualCalibration.js
 msgid "Set-up done."
 msgstr "Réglage terminé."
 
 #: src/components/PumpFlowCalibration/manual/useManualCalibration.js
-msgid "Set-up run ended."
-msgstr "Essai de réglage terminé."
+msgid "Set-up stopped before the pressure and flow held steady. Repeat it."
+msgstr ""
 
 #: src/pages/DashboardSettings/index.jsx
 msgid "Sets the height of the profile chart preview shown in the Profile Selector panel."

@@ -5069,13 +5069,13 @@ msgstr "Set to 0 to disable feedforward control."
 msgid "Set to current measurement: {distance}mm"
 msgstr "Set to current measurement: {distance}mm"
 
-#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+#: src/components/PumpFlowCalibration/manual/useManualCalibration.js
 msgid "Set-up done."
 msgstr "Set-up done."
 
 #: src/components/PumpFlowCalibration/manual/useManualCalibration.js
-msgid "Set-up run ended."
-msgstr "Set-up run ended."
+msgid "Set-up stopped before the pressure and flow held steady. Repeat it."
+msgstr "Set-up stopped before the pressure and flow held steady. Repeat it."
 
 #: src/pages/DashboardSettings/index.jsx
 msgid "Sets the height of the profile chart preview shown in the Profile Selector panel."

@@ -34,7 +34,7 @@ export const STEP = Object.freeze({
 
 export const HOLD_SECONDS = { [STEP.SHORT]: SHORT_HOLD_S, [STEP.LONG]: LONG_HOLD_S };
 
-const NEXT_STEP = { [STEP.SETUP]: STEP.SHORT, [STEP.SHORT]: STEP.LONG, [STEP.LONG]: STEP.RESULT };
+const NEXT_STEP = { [STEP.SHORT]: STEP.LONG, [STEP.LONG]: STEP.RESULT };
 
 // Used by both calibrations.
 export function errorText(err) {
@@ -95,7 +95,6 @@ export function useManualCalibration({ onApplied }) {
   const [index, setIndex] = useState(0);
   const [step, setStep] = useState(STEP.INTRO);
   const [running, setRunning] = useState(false);
-  const [setupDone, setSetupDone] = useState({});
   const [advice, setAdvice] = useState('wait'); // from setupWatch, during a set-up run
   const [runs, setRuns] = useState({}); // { [pressure]: { short, long } } from measureRun, with the run's pump model
   const [grams, setGramsState] = useState({}); // { [pressure]: { short, long } } as typed
@@ -131,7 +130,6 @@ export function useManualCalibration({ onApplied }) {
     wizardRef.current++;
     setPressures(CALIBRATION_PRESSURES);
     setIndex(0);
-    setSetupDone({});
     setRuns({});
     setGramsState({});
     setResults({});
@@ -152,97 +150,110 @@ export function useManualCalibration({ onApplied }) {
     setStep(STEP.INTRO);
   }, []);
 
-  const run = useCallback(async () => {
-    if (runRef.current || !apiService || pressure === undefined) return;
-    const kind = step;
-    const p = pressure;
-    const record = kind !== STEP.SETUP;
-    const profile = record ? runProfile(p, HOLD_SECONDS[kind]) : setupProfile(p);
-    setError(null);
-    setRunning(true);
-    if (record) {
-      // The weight typed for an earlier run of this kind belongs to that run, not to the one starting.
-      setRuns(prev => withRunEntry(prev, p, kind, null));
-      setGramsState(prev => withRunEntry(prev, p, kind, ''));
-      const holdSeconds = HOLD_SECONDS[kind];
-      pushLog(t`${p} bar: starting the ${holdSeconds} s run...`);
-    } else {
-      pushLog(t`${p} bar: starting the set-up run...`);
-    }
-    const wizard = wizardRef.current;
-    const current = () => mountedRef.current && wizardRef.current === wizard;
-    // Warnings still show from a stale run: a failed profile restore is the only sign that the machine was left on a
-    // calibration profile.
-    const log = (msg, tone) => {
-      if (current() || (mountedRef.current && (tone === 'warn' || tone === 'err')))
-        pushLog(msg, tone);
-    };
-    let coeffs = null;
-    const handle = startCalibrationShot(apiService, {
-      profile,
-      record,
-      log,
-      prepare: async () => {
-        coeffs = await fetchCoefficients();
-        parseCoefficients(coeffs);
-      },
-    });
-    runRef.current = handle;
-    let steady = false;
-    let statusId = null;
-    if (!record) {
-      setAdvice('wait');
-      const watch = setupWatch(p);
-      statusId = apiService.on('evt:status', m => {
-        if (steady || processInFrame(m, profile) !== 'own') return;
-        const seen = watch.add({ t: Date.now(), cp: m.pr, fl: m.fl });
-        if (current()) setAdvice(seen.advice);
-        if (!seen.steady) return;
-        steady = true;
-        handle.stop();
-      });
-    }
-    try {
-      const { stopped, shot, leftToOther } = await handle.done;
-      if (leftToOther) log(leftToOtherText(), 'warn');
-      if (!current()) return;
-      if (!record) {
-        // The valve position is what the set-up leaves behind, and another process does not move it.
-        if (steady || stopped) {
-          setSetupDone(prev => ({ ...prev, [p]: true }));
-          pushLog(t`Set-up run ended.`, 'ok');
-        } else {
-          pushLog(t`The pressure and flow did not hold steady. Repeat the set-up.`, 'warn');
-        }
-        if (steady) setStep(STEP.SHORT);
-      } else if (leftToOther) {
-        // That process may have pumped water into the jug: the weight would not be this run's.
-        pushLog(
-          t`Run not recorded: water from the other process may be in the cup. Repeat the run when that process has ended.`,
-          'warn',
-        );
-      } else if (stopped) {
-        pushLog(t`Run stopped; repeat it to get a weight.`, 'warn');
+  const run = useCallback(
+    async kind => {
+      if (runRef.current || !apiService || pressure === undefined) return;
+      const p = pressure;
+      const record = kind !== STEP.SETUP;
+      const profile = record ? runProfile(p, HOLD_SECONDS[kind]) : setupProfile(p);
+      setError(null);
+      setRunning(true);
+      if (record) {
+        // The weight typed for an earlier run of this kind belongs to that run, not to the one starting.
+        setRuns(prev => withRunEntry(prev, p, kind, null));
+        setGramsState(prev => withRunEntry(prev, p, kind, ''));
+        const holdSeconds = HOLD_SECONDS[kind];
+        pushLog(t`${p} bar: starting the ${holdSeconds} s run...`);
       } else {
-        const measured = {
-          ...measureRun(shot.samples, p, HOLD_SECONDS[kind]),
-          coeffs,
-          shotId: shot.id,
-        };
-        setRuns(prev => withRunEntry(prev, p, kind, measured));
-        pushLog(t`Run recorded.`, 'ok');
+        // It moves the valve, and both measuring runs need the same one.
+        setRuns(prev => ({ ...prev, [p]: {} }));
+        setGramsState(prev => ({ ...prev, [p]: {} }));
+        pushLog(t`${p} bar: starting the set-up run...`);
       }
-    } catch (err) {
-      if (!current()) return;
-      const message = errorText(err);
-      setError(message);
-      pushLog(t`Error: ${message}`, 'err');
-    } finally {
-      if (statusId !== null) apiService.off('evt:status', statusId);
-      runRef.current = null;
-      if (mountedRef.current) setRunning(false);
-    }
-  }, [apiService, pressure, pushLog, step]);
+      const wizard = wizardRef.current;
+      const current = () => mountedRef.current && wizardRef.current === wizard;
+      // Warnings still show from a stale run: a failed profile restore is the only sign that the machine was left on a
+      // calibration profile.
+      const log = (msg, tone) => {
+        if (current() || (mountedRef.current && (tone === 'warn' || tone === 'err')))
+          pushLog(msg, tone);
+      };
+      let coeffs = null;
+      const handle = startCalibrationShot(apiService, {
+        profile,
+        record,
+        log,
+        prepare: async () => {
+          coeffs = await fetchCoefficients();
+          parseCoefficients(coeffs);
+        },
+      });
+      runRef.current = handle;
+      let steady = false;
+      let statusId = null;
+      if (!record) {
+        setAdvice('wait');
+        const watch = setupWatch(p);
+        statusId = apiService.on('evt:status', m => {
+          if (steady || processInFrame(m, profile) !== 'own') return;
+          const seen = watch.add({ t: Date.now(), cp: m.pr, fl: m.fl });
+          if (current()) setAdvice(seen.advice);
+          if (!seen.steady) return;
+          steady = true;
+          handle.stop();
+        });
+      }
+      try {
+        const { stopped, shot, leftToOther } = await handle.done;
+        if (leftToOther) log(leftToOtherText(), 'warn');
+        if (!current()) return;
+        if (!record) {
+          // The valve position is what the set-up leaves behind, and another process does not move it.
+          if (steady) {
+            pushLog(t`Set-up done.`, 'ok');
+            setStep(STEP.SHORT);
+          } else if (stopped) {
+            pushLog(t`Set-up stopped before the pressure and flow held steady. Repeat it.`, 'warn');
+          } else {
+            pushLog(t`The pressure and flow did not hold steady. Repeat the set-up.`, 'warn');
+          }
+        } else if (leftToOther) {
+          // That process may have pumped water into the jug: the weight would not be this run's.
+          pushLog(
+            t`Run not recorded: water from the other process may be in the cup. Repeat the run when that process has ended.`,
+            'warn',
+          );
+        } else if (stopped) {
+          pushLog(t`Run stopped; repeat it to get a weight.`, 'warn');
+        } else {
+          const measured = {
+            ...measureRun(shot.samples, p, HOLD_SECONDS[kind]),
+            coeffs,
+            shotId: shot.id,
+          };
+          setRuns(prev => withRunEntry(prev, p, kind, measured));
+          pushLog(t`Run recorded.`, 'ok');
+        }
+      } catch (err) {
+        if (!current()) return;
+        const message = errorText(err);
+        setError(message);
+        pushLog(t`Error: ${message}`, 'err');
+      } finally {
+        if (statusId !== null) apiService.off('evt:status', statusId);
+        runRef.current = null;
+        if (mountedRef.current) setRunning(false);
+      }
+    },
+    [apiService, pressure, pushLog],
+  );
+
+  const start = useCallback(() => run(step), [run, step]);
+
+  const repeatSetup = useCallback(() => {
+    setStep(STEP.SETUP);
+    return run(STEP.SETUP);
+  }, [run]);
 
   const stop = useCallback(() => runRef.current?.stop(), []);
 
@@ -343,7 +354,6 @@ export function useManualCalibration({ onApplied }) {
     pressures,
     index,
     running,
-    setupDone: !!setupDone[pressure],
     advice,
     run: runs[pressure] || {},
     grams: grams[pressure] || {},
@@ -357,7 +367,8 @@ export function useManualCalibration({ onApplied }) {
     saved: !!saved,
     begin,
     reset,
-    start: run,
+    start,
+    repeatSetup,
     stop,
     setGrams,
     goTo,

@@ -5069,13 +5069,13 @@ msgstr "设为 0 以禁用前馈控制。"
 msgid "Set to current measurement: {distance}mm"
 msgstr "设为当前测量值：{distance}mm"
 
-#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+#: src/components/PumpFlowCalibration/manual/useManualCalibration.js
 msgid "Set-up done."
 msgstr "设置完成。"
 
 #: src/components/PumpFlowCalibration/manual/useManualCalibration.js
-msgid "Set-up run ended."
-msgstr "调节运行已结束。"
+msgid "Set-up stopped before the pressure and flow held steady. Repeat it."
+msgstr ""
 
 #: src/pages/DashboardSettings/index.jsx
 msgid "Sets the height of the profile chart preview shown in the Profile Selector panel."

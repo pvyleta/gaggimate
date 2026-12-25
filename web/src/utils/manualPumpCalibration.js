@@ -39,6 +39,10 @@ const SETUP_MIN_FLOW = 2.1;
 // The set-up is done when the pressure and the flow have held this long. A valve that still turns moves the flow by more.
 const STEADY_MS = 5000;
 const STEADY_FLOW_SPREAD = 0.4;
+// ... and the pressure has averaged this close to the target over that time: the larger of an absolute and a relative
+// margin. At 1 bar it takes 10 to 15 s to creep up the last 0.1 bar.
+const SETTLED_BAR = 0.03;
+const SETTLED_REL = 0.01;
 // The pressure needs about this long to build, so before that a low one says nothing about the valve.
 const SETUP_BUILD_MS = 8000;
 // Samples come every few hundred ms, so a full hold logs a little less than its length.
@@ -121,7 +125,7 @@ const pressureTolerance = pressure =>
 // where it is, and else which way to turn it: 'wait' while the pressure builds, 'open', 'close' or 'hold'.
 export function setupWatch(pressure) {
   let startedAt = null;
-  let steady = []; // the latest readings with the pressure held, enough flow and little change in it
+  let steady = []; // the last STEADY_MS of readings with about the pressure, enough flow and little change in it
   return {
     add({ t, cp, fl }) {
       startedAt ??= t;
@@ -133,13 +137,17 @@ export function setupWatch(pressure) {
           advice = cp < pressure && t - startedAt >= SETUP_BUILD_MS ? 'close' : 'wait';
         return { steady: false, advice };
       }
-      steady.push({ t, fl });
+      steady.push({ t, cp, fl });
       const spread = () => {
         const flows = steady.map(s => s.fl);
         return Math.max(...flows) - Math.min(...flows);
       };
       while (spread() > STEADY_FLOW_SPREAD) steady.shift();
-      return { steady: t - steady[0].t >= STEADY_MS, advice: 'hold' };
+      while (steady.length > 1 && t - steady[1].t >= STEADY_MS) steady.shift();
+      const meanPressure = steady.reduce((sum, s) => sum + s.cp, 0) / steady.length;
+      const settled =
+        Math.abs(meanPressure - pressure) <= Math.max(SETTLED_BAR, SETTLED_REL * pressure);
+      return { steady: settled && t - steady[0].t >= STEADY_MS, advice: 'hold' };
     },
   };
 }
