@@ -244,3 +244,32 @@ test('an import that was stored is not sent again when the read after the save f
   await save.click();
   await expect.poll(() => machine.settingsSaves).toEqual([{ standbyTimeout: '900' }, {}]);
 });
+
+test('an imported Smart Dose value that was saved by itself is not sent again', async ({
+  page,
+  machine,
+}) => {
+  Object.assign(machine.settings, {
+    smartDoseActive: true,
+    smartDoseMode: 'cup',
+    dosingCupWeight: 50,
+    portafilterWeight: 500,
+  });
+  await page.goto('/settings/plugins');
+  const mode = page.getByRole('group', { name: 'Dosing mode' });
+  const cup = mode.getByRole('button', { name: 'Dosing Cup' });
+  const portafilter = mode.getByRole('button', { name: 'Portafilter' });
+  await expect(cup).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#settingsImport').setInputFiles({
+    name: 'settings.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from('{"smartDoseMode": "automatic"}'),
+  });
+  await expect(cup).toHaveAttribute('aria-pressed', 'false');
+  await portafilter.click();
+  await expect(page.getByText('Saved automatically.')).toBeVisible();
+  await expect(portafilter).toHaveAttribute('aria-pressed', 'true');
+
+  await page.locator('form').getByRole('button', { name: 'Save Settings' }).click();
+  await expect.poll(() => machine.settingsSaves).toEqual([{ smartDoseMode: 'portafilter' }, {}]);
+});
