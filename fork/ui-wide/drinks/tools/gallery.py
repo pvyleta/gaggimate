@@ -1,9 +1,9 @@
 """Pictures of every drinks UI screen and state, taken from the wide display's simulator, on one page.
 
-    python3 fork/ui-wide/drinks/tools/gallery.py [--no-build] [--out DIR] [--only STEP]
+    python3 fork/ui-wide/drinks/tools/gallery.py [--no-build] [--only STEP]
 
 Runs on Linux or in WSL, from a checkout with its web UI built (scripts/build_webui.sh). It builds display-sim-wide with
-the module's virtual scale, drives it through the screens and writes to DIR (default: out/drinks-gallery): index.html,
+the module's virtual scale, drives it through the screens and writes to out/drinks-gallery: index.html,
 with the pictures in it, one PNG a screen, and all.png with every screen on one sheet. It exits non-zero when a screen
 could not be reached or two pictures are the same, and the page marks what is missing.
 
@@ -585,7 +585,7 @@ def take(folder, groups):
         apart = subprocess.run(["unshare", "-rn", "true"], capture_output=True, check=False).returncode == 0
     running, failed = [], 0
     for index in groups:
-        command = [sys.executable, os.path.abspath(__file__), "--out", folder, "--worker", str(index)]
+        command = [sys.executable, os.path.abspath(__file__), "--worker", str(index)]
         if apart:
             command = ["unshare", "-rn", *command, "--own-network"]
         running.append(subprocess.Popen(command))
@@ -671,13 +671,12 @@ def write_sheet(folder, stamp):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--no-build", action="store_true", help="use the simulator as it was last built")
-    parser.add_argument("--out", default=os.path.join(ROOT, "out", "drinks-gallery"), help="the folder to write")
     parser.add_argument("--only", action="append", default=[], metavar="STEP", choices=[n for g in GROUPS for n in g],
                         help="only the group of steps this one is in; the other pictures stay as they are")
     parser.add_argument("--worker", type=int, help=argparse.SUPPRESS)
     parser.add_argument("--own-network", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
-    folder = os.path.abspath(args.out)
+    folder = os.path.join(ROOT, "out", "drinks-gallery")
     if args.worker is not None:
         return worker(folder, args.worker, args.own_network)
     os.makedirs(folder, exist_ok=True)

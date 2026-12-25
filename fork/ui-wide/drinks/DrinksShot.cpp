@@ -23,6 +23,7 @@
 #include <display/core/process/GrindProcess.h>
 #include <display/ui/default/DefaultUI.h>
 #include <display/ui/default/eez/eez-flow.h>
+#include <string_view>
 
 namespace {
 
@@ -470,8 +471,8 @@ bool DrinksShot::overlay(lv_obj_t *label, Overlay &out) {
         for (size_t k = 0; k < len; k++)
             sig = (sig ^ b[k]) * 16777619u;
     };
-    const char *text = lv_label_get_text(label);
-    mix(text, std::strlen(text));
+    const std::string_view text = lv_label_get_text(label);
+    mix(text.data(), text.size());
     mix(&c, sizeof(c));
     mix(&font, sizeof(font));
     mix(&color, sizeof(color));
