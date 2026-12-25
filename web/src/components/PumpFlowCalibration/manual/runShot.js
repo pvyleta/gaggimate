@@ -40,14 +40,11 @@ export function startBlockText(block) {
   return null;
 }
 
-// Why the module ignored a start, where its status says: it refuses a run without a reply.
+// Why the module ignored a start, where its status says: it refuses a run without a reply. These runs draw no water
+// through the group, so the brew limit never holds them; only the boost warm-up does.
 export function notStartedText(brewGuard) {
   if (brewGuard?.hold === 'warm-up')
     return t`The machine refused the run: the boost warm-up holds runs until the boiler is down at its target.`;
-  if (brewGuard?.hold === 'too-hot') {
-    const limit = brewGuard.limit;
-    return t`The machine refused the run: the boiler is above ${limit} °C.`;
-  }
   return t`The machine did not start the run.`;
 }
 

@@ -6157,10 +6157,6 @@ msgid "The machine is not ready. The Dashboard shows why."
 msgstr "A máquina não está pronta. O Dashboard mostra o motivo."
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
-msgid "The machine refused the run: the boiler is above {limit} °C."
-msgstr ""
-
-#: src/components/PumpFlowCalibration/manual/runShot.js
 msgid "The machine refused the run: the boost warm-up holds runs until the boiler is down at its target."
 msgstr ""
 
