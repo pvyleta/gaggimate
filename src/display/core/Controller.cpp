@@ -638,6 +638,7 @@ void Controller::setupWifi() {
         WiFi.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL);
         WiFi.begin(settings.getWifiSsid(), settings.getWifiPassword());
         WiFi.setTxPower(WIFI_POWER_19_5dBm);
+        wifiJoinStartedAt = millis();
         for (int attempts = 0; attempts < WIFI_CONNECT_ATTEMPTS; attempts++) {
             if (WiFi.status() == WL_CONNECTED) {
                 break;
@@ -647,56 +648,74 @@ void Controller::setupWifi() {
         }
         Serial.println("");
         if (WiFi.status() == WL_CONNECTED) {
-            ESP_LOGI(LOG_TAG, "Connected to %s with IP address %s", settings.getWifiSsid().c_str(),
-                     WiFi.localIP().toString().c_str());
-            configTzTime(resolve_timezone(settings.getTimezone()), NTP_SERVER);
-            setenv("TZ", resolve_timezone(settings.getTimezone()), 1);
-            tzset();
-            sntp_set_sync_mode(SNTP_SYNC_MODE_SMOOTH);
-            sntp_setservername(0, NTP_SERVER);
-            sntp_init();
+            onWifiJoined();
         } else {
-            WiFi.disconnect(true, true);
-            ESP_LOGI(LOG_TAG, "Timed out while connecting to WiFi");
-            Serial.println("Timed out while connecting to WiFi");
+            // The start goes on, so that the controller link does not wait for the network; pollWifiJoin() follows the join.
+            wifiJoining = true;
+            ESP_LOGI(LOG_TAG, "Still connecting to WiFi, continuing in the background");
         }
-    }
-    if (WiFi.status() != WL_CONNECTED) {
-        isApConnection = true;
-        const String apPassword = settings.getWifiApPassword();
-        // WPA2 requires >= 8 chars; fall back to an open AP if somehow shorter.
-        const bool secured = apPassword.length() >= WIFI_AP_PASSWORD_MIN_LENGTH;
-        // APSTA keeps an idle station for setup-wizard network scans; it never connects until the next boot
-        WiFi.setAutoReconnect(false);
-        WiFi.mode(WIFI_AP_STA);
-        WiFi.softAPConfig(WIFI_AP_IP, WIFI_AP_IP, WIFI_SUBNET_MASK);
-        WiFi.softAP(WIFI_AP_SSID, secured ? apPassword.c_str() : nullptr);
-        WiFi.setTxPower(WIFI_POWER_19_5dBm);
-        // Credentials block so headless users can read the AP login from serial.
-        ESP_LOGI(LOG_TAG, "========================================");
-        ESP_LOGI(LOG_TAG, "  WiFi Access Point started");
-        ESP_LOGI(LOG_TAG, "  SSID:     %s", WIFI_AP_SSID);
-        if (secured) {
-            ESP_LOGI(LOG_TAG, "  Password: %s", apPassword.c_str());
-        } else {
-            ESP_LOGI(LOG_TAG, "  Password: <open network>");
-        }
-        ESP_LOGI(LOG_TAG, "  Web UI:   http://%s/", WIFI_AP_IP.toString().c_str());
-        ESP_LOGI(LOG_TAG, "========================================");
+    } else {
+        startAccessPoint();
     }
 
     pluginManager->on("ota:update:start", [this](Event const &) { this->updating = true; });
     pluginManager->on("ota:update:end", [this](Event const &) { this->updating = false; });
+}
 
-    // STA path: STA_GOT_IP handler already set wifiConnectedPending; loop()
-    // dispatches controller:wifi:connect from there. AP path has no STA_GOT_IP,
-    // so it needs the explicit trigger here.
-    if (isApConnection) {
-        pluginManager->trigger("controller:wifi:connect", "AP", 1);
+void Controller::pollWifiJoin() {
+    if (!wifiJoining)
+        return;
+    if (WiFi.status() == WL_CONNECTED) {
+        wifiJoining = false;
+        onWifiJoined();
+    } else if (millis() - wifiJoinStartedAt >= WIFI_CONNECT_TIMEOUT_MS) {
+        wifiJoining = false;
+        ESP_LOGI(LOG_TAG, "Timed out while connecting to WiFi");
+        WiFi.setAutoReconnect(false);
+        WiFi.disconnect(false, true); // the radio stays on: Bluetooth runs by now, and the access point follows
+        startAccessPoint();
     }
 }
 
+void Controller::onWifiJoined() {
+    ESP_LOGI(LOG_TAG, "Connected to %s with IP address %s", settings.getWifiSsid().c_str(), WiFi.localIP().toString().c_str());
+    configTzTime(resolve_timezone(settings.getTimezone()), NTP_SERVER);
+    setenv("TZ", resolve_timezone(settings.getTimezone()), 1);
+    tzset();
+    sntp_set_sync_mode(SNTP_SYNC_MODE_SMOOTH);
+    sntp_setservername(0, NTP_SERVER);
+    sntp_init();
+}
+
+void Controller::startAccessPoint() {
+    isApConnection = true;
+    const String apPassword = settings.getWifiApPassword();
+    // WPA2 requires >= 8 chars; fall back to an open AP if somehow shorter.
+    const bool secured = apPassword.length() >= WIFI_AP_PASSWORD_MIN_LENGTH;
+    // APSTA keeps an idle station for setup-wizard network scans; it never connects until the next boot
+    WiFi.setAutoReconnect(false);
+    WiFi.mode(WIFI_AP_STA);
+    WiFi.softAPConfig(WIFI_AP_IP, WIFI_AP_IP, WIFI_SUBNET_MASK);
+    WiFi.softAP(WIFI_AP_SSID, secured ? apPassword.c_str() : nullptr);
+    WiFi.setTxPower(WIFI_POWER_19_5dBm);
+    // Credentials block so headless users can read the AP login from serial.
+    ESP_LOGI(LOG_TAG, "========================================");
+    ESP_LOGI(LOG_TAG, "  WiFi Access Point started");
+    ESP_LOGI(LOG_TAG, "  SSID:     %s", WIFI_AP_SSID);
+    if (secured) {
+        ESP_LOGI(LOG_TAG, "  Password: %s", apPassword.c_str());
+    } else {
+        ESP_LOGI(LOG_TAG, "  Password: <open network>");
+    }
+    ESP_LOGI(LOG_TAG, "  Web UI:   http://%s/", WIFI_AP_IP.toString().c_str());
+    ESP_LOGI(LOG_TAG, "========================================");
+    // Joining a network reaches controller:wifi:connect through STA_GOT_IP and loop(); an access point has no such event.
+    pluginManager->trigger("controller:wifi:connect", "AP", 1);
+}
+
 void Controller::loop() {
+    pollWifiJoin();
+
     // Act on WiFi link-state changes flagged by the (small-stack) event task here
     // on the main loop. Disconnect before connect so a flap is ordered correctly.
     if (wifiDisconnectedPending) {

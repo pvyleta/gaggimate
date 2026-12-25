@@ -257,6 +257,9 @@ class Controller {
     // the legacy INFO characteristic contents (hardware/version/capabilities).
     void onIncompatibleController(const String &infoJson);
     void setupWifi();
+    void pollWifiJoin();
+    void onWifiJoined();
+    void startAccessPoint();
 
     // Functional methods
     void updateControl();
@@ -381,6 +384,8 @@ class Controller {
     mutable std::mutex autotuneRestMutex; // the comms callbacks, the logic task and whoever changes the mode
 #endif
     bool isApConnection = false;
+    bool wifiJoining = false; // past the start's own wait, until joined or WIFI_CONNECT_TIMEOUT_MS
+    unsigned long wifiJoinStartedAt = 0;
     // WiFi up/down is signalled (flag only) from the Arduino WiFi event task and
     // acted on in loop(): doing server/socket/mDNS start-stop in that small-stack
     // callback corrupted the heap under load. See setupWifi() + loop().

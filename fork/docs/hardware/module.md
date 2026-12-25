@@ -188,7 +188,7 @@ The module joins the saved Wi-Fi network and answers at `gaggimate.local` (mDNS;
 default `gaggimate`). It serves the web UI, the API, the WebSocket at `/ws` and, in `GM_REMOTE_LOG` builds, the BlackPill's
 log ([remote-log.md](../architecture/remote-log.md)). `fork/scripts/bench/gm.py` drives it like the web UI does.
 
-When it cannot join at a start, it opens its own access point, `GaggiMate` at 4.4.4.1, with a password generated at the
+When it cannot join within 30 s of a start, it opens its own access point, `GaggiMate` at 4.4.4.1, with a password generated at the
 first start ([gaggimate.md](../architecture/gaggimate.md) section 4.3). It opens the access point only at a start and does
 not try the home network again until the next start or until its Wi-Fi settings are saved
 ([#217](https://github.com/pvyleta/gaggimate/issues/217); L-212 in the [lab notebook](../lab-notebook/2026-12-09.md)).
