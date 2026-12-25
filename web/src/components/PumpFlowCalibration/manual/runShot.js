@@ -40,11 +40,15 @@ export function startBlockText(block) {
   return null;
 }
 
-// Why the module ignored a start, where its status says: it refuses a run without a reply. These runs draw no water
-// through the group, so the brew limit never holds them; only the boost warm-up does.
-export function notStartedText(brewGuard) {
+// Why the module ignored a start, where its status says: it refuses a run without a reply. The brew limit holds only a
+// run that opens the valve (tube fill); the calibrations and the cooling run draw nothing through the group.
+export function notStartedText(brewGuard, profile) {
   if (brewGuard?.hold === 'warm-up')
     return t`The machine refused the run: the boost warm-up holds runs until the boiler is down at its target.`;
+  if (brewGuard?.hold === 'too-hot' && profile?.phases?.some(phase => phase.valve)) {
+    const limit = brewGuard.limit;
+    return t`The machine refused the run: the boiler is above ${limit} °C.`;
+  }
   return t`The machine did not start the run.`;
 }
 
@@ -216,7 +220,7 @@ export function startCalibrationShot(
           endWait?.reject(new Error(otherProcessText()));
         } else if (Date.now() - startSentAt > START_TIMEOUT_MS) {
           // Counted only on a report that nothing runs: with the connection lost the run may well have started.
-          endWait?.reject(new Error(notStartedText(machine.value.status?.brewGuard)));
+          endWait?.reject(new Error(notStartedText(machine.value.status?.brewGuard, profile)));
         }
       });
     });

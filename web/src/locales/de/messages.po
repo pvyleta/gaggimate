@@ -6163,12 +6163,17 @@ msgid "The machine is not ready. The Dashboard shows why."
 msgstr "Die Maschine ist nicht bereit. Das Dashboard zeigt den Grund."
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
-msgid "The machine refused the run: the boost warm-up holds runs until the boiler is down at its target."
-msgstr ""
-
 #: src/components/TubeFill.jsx
 msgid "The machine is warming up."
 msgstr "Die Maschine heizt auf."
+
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "The machine refused the run: the boiler is above {limit} °C."
+msgstr ""
+
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "The machine refused the run: the boost warm-up holds runs until the boiler is down at its target."
+msgstr ""
 
 #: src/pages/SetupWizard/index.jsx
 msgid "The machine restarts and connects to your network. Connect this device to {ssid} as well, then open <0>http://{host}</0> or scan the QR code on the machine's display."
