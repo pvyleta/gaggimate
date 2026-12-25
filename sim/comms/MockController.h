@@ -48,6 +48,7 @@ class MockController {
     float targetPressure = 0.0f; // bar
     float targetFlow = 0.0f;     // ml/s
     bool brewValveOpen = false;
+    bool grinding = false; // the alt relay, which switches the grinder
 
     float pressure = 0.0f; // bar
     float flow = 0.0f;     // ml/s

@@ -98,7 +98,11 @@ class DefaultUI {
 #endif
 
     void markDirty() { rerender = true; }
-    void slideToNextScreen(FrameChange change) { frameChange = change; }
+    // A swipe up opens the menu, which also ends a shot; sideways it goes through the profiles. Where the panel can follow
+    // the finger, that happens once the finger has let go of the new screen.
+    // The top stillTop pixels, an even number, stay where they are while the screens move.
+    void onSwipe(FrameChange change, int16_t stillTop = 0);
+    Driver *getPanelDriver() const { return panelDriver; }
     void markProfileDirty() { profileDirty = true; }
     void markProfileClean() { profileDirty = false; }
 
@@ -214,6 +218,18 @@ class DefaultUI {
 
     Driver *panelDriver = nullptr;
     FrameChange frameChange = FrameChange::Fade; // for the next change of screen or profile
+
+    void openMenu();
+    void finishDrag(DragResult result);
+    enum class Drag { None, Starting, Running };
+    Drag drag = Drag::None;
+    FrameChange dragChange = FrameChange::Fade;
+    ScreensEnum dragFromScreen = ScreensEnum::SCREEN_ID_STANDBY_SCREEN;
+    BrewScreenState dragFromBrewState = BrewScreenState::Brew;
+    bool dragFromDetails = false;
+    int16_t dragStillTop = 0;
+    FrameArea dragArea;
+    bool skipAnimation = false;
     Controller *controller;
     PluginManager *pluginManager;
 #if defined(GM_WIDE_UI) && defined(GM_DRINKS)

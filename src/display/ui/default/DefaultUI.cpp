@@ -13,6 +13,7 @@
 #include <display/core/process/BrewProcess.h>
 #include <display/core/process/Process.h>
 #include <display/core/zones.h>
+#include <iterator>
 #ifndef GAGGIMATE_SIM // hardware panel drivers are device-only
 #include <display/drivers/AmoledDisplayDriver.h>
 #include <display/drivers/LilyGoDriver.h>
@@ -351,6 +352,10 @@ static bool pointerPressed() {
 }
 
 void DefaultUI::loop() {
+    if (panelDriver != nullptr && panelDriver->fingerJustLanded() && !rerender && drag == Drag::None) {
+        lv_task_handler();
+        return;
+    }
     const unsigned long now = ::millis();
     const unsigned long diff = now - lastRender;
 
@@ -430,9 +435,32 @@ void DefaultUI::loop() {
         currentScreen = static_cast<ScreensEnum>(eez_flow_get_current_screen());
         updateProfilePreview();
         const bool profileChanged = frameChange == FrameChange::SlideLeft || frameChange == FrameChange::SlideRight;
-        if (panelDriver != nullptr && (currentScreen != previousScreen || profileChanged))
-            panelDriver->animateNextFrame(frameChange);
+        const bool changed = currentScreen != previousScreen || profileChanged;
+        if (panelDriver != nullptr && changed && !skipAnimation) {
+            FrameAnimation animation;
+            animation.change = frameChange;
+            animation.followFinger = drag == Drag::Starting;
+            if (animation.followFinger && dragStillTop > 0) {
+                dragArea = {0, dragStillTop, static_cast<int16_t>(lv_disp_get_hor_res(nullptr)),
+                            static_cast<int16_t>(lv_disp_get_ver_res(nullptr) - dragStillTop)};
+                animation.areas = &dragArea;
+                animation.areaCount = 1;
+            }
+#ifdef GM_WIDE_UI
+            if (profileChanged) {
+                animation.areas = wide_ui::PROFILE_AREAS;
+                animation.areaCount = std::size(wide_ui::PROFILE_AREAS);
+            }
+#endif
+            panelDriver->animateNextFrame(animation);
+        }
+        skipAnimation = false;
         frameChange = FrameChange::Fade;
+        if (drag == Drag::Starting) {
+            drag = Drag::Running;
+            if (!changed)
+                finishDrag(DragResult::Settled);
+        }
         effect_mgr.evaluate_all();
 
         if (currentScreen == SCREEN_ID_STANDBY_SCREEN) {
@@ -485,6 +513,11 @@ void DefaultUI::loop() {
         }
     }
     lv_task_handler();
+    if (drag == Drag::Running) {
+        const DragResult result = panelDriver->dragResult();
+        if (result != DragResult::Pending)
+            finishDrag(result);
+    }
 }
 
 void DefaultUI::loopProfiles() {
@@ -615,6 +648,67 @@ void DefaultUI::onPreviousProfile() {
         profileDetailsVisible = false;
     }
     rerender = true;
+}
+
+void DefaultUI::openMenu() {
+    controller->deactivate();
+    controller->setMode(MODE_BREW);
+    changeScreen(SCREEN_ID_MENU_SCREEN_NEW);
+}
+
+void DefaultUI::onSwipe(FrameChange change, int16_t stillTop) {
+    const bool follow = panelDriver != nullptr && panelDriver->canFollowFinger() && drag == Drag::None;
+    dragFromScreen = currentScreen;
+    dragFromBrewState = brewScreenState;
+    dragFromDetails = profileDetailsVisible;
+    if (change == FrameChange::SlideUp) {
+        if (!follow || currentScreen == SCREEN_ID_MENU_SCREEN_NEW) {
+            openMenu();
+            return;
+        }
+        changeScreen(SCREEN_ID_MENU_SCREEN_NEW); // only shown so far: letting go early must not end a shot
+        frameChange = change;
+    } else if (change == FrameChange::SlideDown) {
+        changeScreen(SCREEN_ID_BREW_SCREEN);
+        if (!follow)
+            return;
+        frameChange = change;
+    } else {
+        const int before = currentProfileIdx;
+        if (change == FrameChange::SlideLeft)
+            onNextProfile();
+        else
+            onPreviousProfile();
+        if (!follow || currentProfileIdx == before)
+            return;
+    }
+    dragChange = change;
+    dragStillTop = stillTop;
+    drag = Drag::Starting;
+}
+
+void DefaultUI::finishDrag(DragResult result) {
+    drag = Drag::None;
+    if (result == DragResult::Settled) {
+        if (dragChange == FrameChange::SlideUp)
+            openMenu();
+        return;
+    }
+    if (dragChange == FrameChange::SlideUp || dragChange == FrameChange::SlideDown) {
+        // Something else, such as the end of a shot, may have chosen another screen meanwhile; that one stays.
+        if (targetScreen == (dragChange == FrameChange::SlideUp ? SCREEN_ID_MENU_SCREEN_NEW : SCREEN_ID_BREW_SCREEN)) {
+            changeScreen(dragFromScreen);
+            brewScreenState = dragFromBrewState;
+        }
+    } else {
+        std::lock_guard<std::mutex> guard(profilesMutex);
+        const int previous = currentProfileIdx + (dragChange == FrameChange::SlideLeft ? -1 : 1);
+        if (previous >= 0 && previous < static_cast<int>(favoritedProfileIds.size()))
+            currentProfileIdx = previous;
+        profileDetailsVisible = dragFromDetails;
+        rerender = true;
+    }
+    skipAnimation = true; // the panel already shows the old screen again
 }
 
 void DefaultUI::onProfileDetailToggle() {
@@ -1550,10 +1644,15 @@ void DefaultUI::applyTheme() {
 }
 
 void DefaultUI::loopTask(void *arg) {
+#ifdef GM_WIDE_DISPLAY // draws a frame in 16 ms, so a longer pause would show
+    constexpr uint32_t PAUSE_MS = 5;
+#else
+    constexpr uint32_t PAUSE_MS = 25;
+#endif
     auto *ui = static_cast<DefaultUI *>(arg);
     while (true) {
         ui->loop();
-        vTaskDelay(25 / portTICK_PERIOD_MS);
+        vTaskDelay(PAUSE_MS / portTICK_PERIOD_MS);
     }
 }
 
