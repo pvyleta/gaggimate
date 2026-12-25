@@ -40,6 +40,7 @@ ENV = "display-sim-wide"
 os.environ["GM_SIM_ENV"] = ENV
 BUILD_DIR = os.path.join(ROOT, ".pio", "build-drinks-gallery")  # its flags differ from the tests' build
 PROGRAM = os.path.join(BUILD_DIR, ENV, "program")
+BUILT_FROM = os.path.join(BUILD_DIR, "built-from.txt")
 import gm  # noqa: E402
 import run_suite  # noqa: E402
 
@@ -503,6 +504,8 @@ def build():
     environment = dict(os.environ, PLATFORMIO_BUILD_FLAGS="-DNIGHTLY_BUILD", PLATFORMIO_BUILD_DIR=BUILD_DIR)
     subprocess.run([sys.executable, "scripts/generate_machine_profile_schema.py"], cwd=ROOT, check=True)
     subprocess.run([sys.executable, "-m", "platformio", "run", "-s", "-e", ENV], cwd=ROOT, env=environment, check=True)
+    with open(BUILT_FROM, "w", encoding="utf-8") as f:
+        f.write(checkout_state())
 
 
 def started(gallery, use, settings=None, arguments=()):
@@ -596,9 +599,18 @@ def git(*arguments):
     return done.stdout.strip()
 
 
-def built_from():
+def checkout_state():
     changed = " with local changes" if git("status", "--porcelain", "--untracked-files=no") else ""
-    return f"{git('rev-parse', '--short=8', 'HEAD') or 'unknown commit'}{changed}, {time.strftime('%Y-%m-%d %H:%M %Z')}"
+    return f"{git('rev-parse', '--short=8', 'HEAD') or 'unknown commit'}{changed}"
+
+
+def built_from(partly):
+    """What the simulator was built from, which with --no-build may be older than the checkout."""
+    commit = "unknown commit"
+    if os.path.exists(BUILT_FROM):
+        with open(BUILT_FROM, encoding="utf-8") as f:
+            commit = f.read()
+    return f"{commit}, {time.strftime('%Y-%m-%d %H:%M %Z')}{', some pictures from an earlier run' if partly else ''}"
 
 
 def write_page(folder, stamp):
@@ -675,8 +687,13 @@ def main():
         for _code, name, _title, _how in SCREENS:  # nothing old may pass for new
             if os.path.exists(os.path.join(folder, f"{name}.png")):
                 os.remove(os.path.join(folder, f"{name}.png"))
-    stamp = built_from()
+    stamp = built_from(bool(args.only))
     failed = take(folder, [i for i, g in enumerate(GROUPS) if not args.only or set(args.only) & set(g)])
+
+    if failed and args.only:
+        # The failed step's old pictures are still there and would pass for new ones.
+        print("PROBLEM: the steps failed; index.html and all.png are left as they were")
+        return 1
 
     problems, seen = [], {}
     for code, name, _title, _how in SCREENS:
