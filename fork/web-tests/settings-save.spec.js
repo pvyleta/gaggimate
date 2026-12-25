@@ -68,3 +68,109 @@ test('an imported value is still sent by the next save when the first one fails'
   await save.click();
   await expect.poll(() => machine.settingsSaves).toEqual([{ standbyTimeout: '900' }]);
 });
+
+const autotune = (machine, pid) => {
+  machine.settings.pid = pid;
+  machine.event({ tp: 'evt:autotune-result', pid });
+};
+
+// The Machine tab with gains typed over the machine's, not saved yet.
+async function typeGains(page, machine) {
+  Object.assign(machine.settings, { pid: '10,1,100,0' });
+  await page.goto('/settings/machine');
+  await page.getByText('Heating Parameters').click();
+  const gains = page.getByLabel('PID Values');
+  await expect(gains).toHaveValue('10,1,100');
+  await gains.fill('20,2,200');
+  return gains;
+}
+
+test('gains of an autotune that finishes before the save goes out are not overwritten', async ({
+  page,
+  machine,
+}) => {
+  const gains = await typeGains(page, machine);
+  // The page reads the machine's settings before it sends the save.
+  let answer;
+  const held = new Promise(resolve => (answer = resolve));
+  const reading = page.waitForRequest('**/api/settings');
+  await page.route('**/api/settings', async route => {
+    if (route.request().method() === 'GET') await held;
+    return route.fallback();
+  });
+  page.on('dialog', dialog => dialog.accept());
+  const save = page.getByRole('button', { name: 'Save Settings' });
+  await save.click();
+  await reading;
+  autotune(machine, '30,3,300,0');
+  await expect(gains).toHaveValue('30,3,300');
+  answer();
+  await expect(save).toBeEnabled();
+  expect(machine.settingsSaves).toEqual([{}]);
+  await expect(gains).toHaveValue('30,3,300');
+});
+
+test('gains of an autotune that finishes while the page asks to confirm are not overwritten', async ({
+  page,
+  machine,
+}) => {
+  // A dialog stops the page, and a message that arrives meanwhile is handled after it. Done in the page, because the
+  // mocked socket's own messages reach Firefox at an unknown time after a dialog, unlike a real one's.
+  await page.addInitScript(() => {
+    const sockets = [];
+    window.WebSocket = class extends window.WebSocket {
+      constructor(...args) {
+        super(...args);
+        sockets.push(this);
+      }
+    };
+    window.confirm = () => {
+      const data = JSON.stringify({ tp: 'evt:autotune-result', pid: '30,3,300,0' });
+      setTimeout(() => sockets.at(-1).dispatchEvent(new MessageEvent('message', { data })));
+      return true;
+    };
+  });
+  const gains = await typeGains(page, machine);
+  await page.route('**/api/settings', route => {
+    // The machine has stored the new gains by the time the save arrives.
+    if (route.request().method() === 'POST') machine.settings.pid = '30,3,300,0';
+    return route.fallback();
+  });
+  const save = page.getByRole('button', { name: 'Save Settings' });
+  await save.click();
+  await expect(gains).toHaveValue('30,3,300');
+  await expect(save).toBeEnabled();
+  expect(machine.settingsSaves).toEqual([{}]);
+});
+
+test('a second autotune during the read after a save shows its gains', async ({
+  page,
+  machine,
+}) => {
+  Object.assign(machine.settings, { pid: '10,1,100,0', temperatureOffset: 5 });
+  let reads = 0;
+  await page.goto('/settings/machine');
+  await page.getByText('Heating Parameters').click();
+  const gains = page.getByLabel('PID Values');
+  await expect(gains).toHaveValue('10,1,100');
+  await page.route('**/api/settings', async route => {
+    if (route.request().method() === 'POST') {
+      autotune(machine, '30,3,300,0');
+      await expect(gains).toHaveValue('30,3,300');
+    } else if (++reads === 2) {
+      // The read before the save is the first. This answer is from before the second autotune.
+      const json = { ...machine.settings };
+      autotune(machine, '40,4,400,0');
+      await expect(gains).toHaveValue('40,4,400');
+      return route.fulfill({ json });
+    }
+    return route.fallback();
+  });
+  page.on('dialog', dialog => dialog.accept());
+  await page.getByLabel('Temperature Offset (°C)').fill('6');
+  const save = page.getByRole('button', { name: 'Save Settings' });
+  await save.click();
+  await expect(save).toBeDisabled();
+  await expect(save).toBeEnabled();
+  await expect(gains).toHaveValue('40,4,400');
+});
