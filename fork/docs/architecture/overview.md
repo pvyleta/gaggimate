@@ -130,8 +130,9 @@ pins, and the same features (both envs take them from `[j1_display]` in `fork/pl
 
 The drinks store (`GM_DRINKS`: `DrinkStore.cpp` and `Drink*.h` in `fork/display/`) keeps a list of drinks for the wide
 display's home screen, each a profile with a target weight, and answers `req:drinks:list`, `:save` and `:select` on the
-WebSocket. It is on `master`, but only the wide display's simulator (`env:display-sim-wide`) is built with it until the
-drinks UI lands ([#381](https://github.com/pvyleta/gaggimate/issues/381)).
+WebSocket; the web UI's Drinks page edits it and shows only when the display answers. Only the wide display's envs set the
+flag. Their screens are the drinks UI ([fork/ui-wide/drinks/](../../ui-wide/README.md)): code-drawn, over upstream's.
+`fork/display/DrinksPlugin.cpp` runs what a drink does around its shot (grind first, steam or standby after).
 
 ## 4. The J1 link
 

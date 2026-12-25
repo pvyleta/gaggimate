@@ -62,8 +62,8 @@ would feed the PC. So flash the display over USB with J1 unplugged, and never co
 
 ## 5. Firmware
 
-`env:display-wide-191`: upstream's display firmware with [the wide layout](../../ui-wide/README.md) and the module's
-features ([overview.md](../architecture/overview.md) section 3.2). It carries the BlackPill's builds and updates it over
+`env:display-wide-191`: upstream's display firmware with [the wide layout and the drinks UI](../../ui-wide/README.md) and
+the module's features ([overview.md](../architecture/overview.md) section 3.2). It carries the BlackPill's builds and updates it over
 J1 at each start, as the module does.
 
 First install, J1 unplugged:
