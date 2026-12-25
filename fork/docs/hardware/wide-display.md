@@ -79,10 +79,9 @@ python -m platformio run -e display-wide-191 -t upload --upload-port <port>
 If the port does not appear, hold BOOT, press and release RST, then release BOOT. CI also keeps the first-install image of
 each pull request for 7 days (`display-wide-191-factory`, written at 0x0). It is for the bench only: it and the BlackPill
 builds inside it are stamped `v0.0.0-g<sha>` with GitHub's merge commit, which no branch keeps. For the first install on
-the machine, take `display-wide-191-factory.bin` from a test build or release made after 2026-12-25 and write it at 0x0,
-or run the commands above on a clean checkout of `master`.
+the machine, take `display-wide-191-factory.bin` from a test build or release that lists it and write it at 0x0, or run the commands above on a clean checkout of `master`.
 
-Updates over Wi-Fi ask the release for `display-wide-191-firmware.bin`, which test builds and releases carry from then on
+Updates over Wi-Fi ask the release for `display-wide-191-firmware.bin`, which test builds and releases carry
 ([releasing.md](../runbooks/releasing.md) section 8.1).
 
 `display-wide-demo` is for a desk only: its controller is made up, and it cannot talk to a real one.

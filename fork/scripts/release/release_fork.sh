@@ -304,7 +304,7 @@ check_display_image() {
         if [[ -f "$BUILD_DIR/$DISPLAY_ENV/$part" ]]; then
             ok "$BUILD_DIR/$DISPLAY_ENV/$part, $(fsize "$BUILD_DIR/$DISPLAY_ENV/$part") bytes"
         else
-            bad "$BUILD_DIR/$DISPLAY_ENV/$part not found: the first-install image needs it; build the module or pass --build"
+            bad "$BUILD_DIR/$DISPLAY_ENV/$part not found: the first-install image needs it; build $DISPLAY_ENV or pass --build"
         fi
     done
 
@@ -325,7 +325,7 @@ check_display_image() {
         else
             WEB_SIZE="$(fsize "$WEB_BLOB")"
             if [[ "$WEB_SIZE" -le 1 ]]; then
-                bad "$WEB_BLOB is $WEB_SIZE byte: that is the empty stub, the module would serve no web UI. Run scripts/build_webui.sh and rebuild"
+                bad "$WEB_BLOB is $WEB_SIZE byte: that is the empty stub, the board would serve no web UI. Run scripts/build_webui.sh and rebuild"
             else
                 ok "$WEB_BLOB is the real bundle ($WEB_SIZE bytes, not the 1-byte stub)"
                 if [[ "$WEB_BLOB" -nt "$DISPLAY_BIN" ]]; then
@@ -374,9 +374,9 @@ check_display_image() {
 
         # Since SQ-02 the module carries the controller: a module built without the slot builds only warns, and then never
         # updates the BlackPill (T-32, firmware-update.md 11.4).
-        echo "==> Controller slot builds inside the module image"
+        echo "==> Controller slot builds inside the $DISPLAY_ENV image"
         if [[ ! -f "$IMAGES_HEADER" ]] || ! grep -q '^#define GM_CONTROLLER_IMAGE_COUNT 2$' "$IMAGES_HEADER"; then
-            bad "the module was built without the controller's slot builds ($IMAGES_HEADER has none): it would never update the BlackPill. Run fork/scripts/build/build_controller_images.sh, then build the module again (or pass --build)"
+            bad "$DISPLAY_ENV was built without the controller's slot builds ($IMAGES_HEADER has none): it would never update the BlackPill. Run fork/scripts/build/build_controller_images.sh, then build $DISPLAY_ENV again (or pass --build)"
         elif ! PAIR="$("$PYTHON" fork/scripts/build/embed_controller_images.py --dir "$IMAGES_DIR" --check 2>&1)"; then
             bad "$PAIR"
         else
@@ -388,7 +388,7 @@ check_display_image() {
                 tagbad "the slot builds are stamped '$IMAGES_VERSION', not $STAMP"
             fi
             if [[ "$IMAGE_A" -nt "$DISPLAY_BIN" || "$IMAGE_B" -nt "$DISPLAY_BIN" ]]; then
-                bad "$IMAGES_DIR holds slot builds newer than $DISPLAY_BIN: the module was linked before them; build it again"
+                bad "$IMAGES_DIR holds slot builds newer than $DISPLAY_BIN: it was linked before them; build it again"
             fi
             # The decisive check: both images, byte for byte, inside the file the module downloads.
             if MISSING="$("$PYTHON" - "$DISPLAY_BIN" "$IMAGE_A" "$IMAGE_B" <<'EOF'
@@ -397,10 +397,10 @@ image = open(sys.argv[1], "rb").read()
 print(" ".join(path for path in sys.argv[2:] if image.find(open(path, "rb").read()) < 0))
 EOF
             )" && [[ -z "$MISSING" ]]; then
-                ok "the module image holds both slot builds byte for byte"
+                ok "the $DISPLAY_ENV image holds both slot builds byte for byte"
                 HOLDS_IMAGES=1
             else
-                bad "the module image does not hold ${MISSING:-the slot builds}: it was built with other images; build it again"
+                bad "the $DISPLAY_ENV image does not hold ${MISSING:-the slot builds}: it was built with other images; build it again"
             fi
         fi
     fi
