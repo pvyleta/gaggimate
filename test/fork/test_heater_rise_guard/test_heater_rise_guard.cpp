@@ -10,6 +10,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <initializer_list>
 
 #include <HeaterRiseGuard.h>
 #include <ThermocoupleFilter.h>
@@ -22,6 +23,7 @@ using heater_rise_guard::kMaxWindowMs;
 using heater_rise_guard::kMinRiseC;
 using heater_rise_guard::kMinWindowMs;
 using heater_rise_guard::Sample;
+using heater_rise_guard::windowInForceMs;
 using heater_rise_guard::windowMsFor;
 
 namespace {
@@ -250,6 +252,24 @@ void test_a_set_window_is_the_one_that_trips() {
     TEST_ASSERT_EQUAL_UINT32(21000, feedFlat(guard, hard(0, 30.0f), 0, 60000));
 }
 
+void test_an_autotune_runs_under_the_longest_window() {
+    TEST_ASSERT_EQUAL_UINT32(kMaxWindowMs, windowInForceMs(true, kMinWindowMs));
+    TEST_ASSERT_EQUAL_UINT32(kMaxWindowMs, windowInForceMs(true, 20900));
+    // Everywhere else the stored one stands.
+    TEST_ASSERT_EQUAL_UINT32(kMinWindowMs, windowInForceMs(false, kMinWindowMs));
+    TEST_ASSERT_EQUAL_UINT32(20900, windowInForceMs(false, 20900));
+}
+
+void test_the_stored_window_is_back_after_an_autotune() {
+    // The heater goes on at full output after the autotune (Brew was chosen meanwhile) and the reading stays flat: the open
+    // window is judged by the stored length from the next sample on.
+    Guard guard;
+    guard.setWindowMs(windowInForceMs(true, 20900));
+    TEST_ASSERT_EQUAL_UINT32(UINT32_MAX, feedFlat(guard, hard(0, 30.0f), 0, 30000));
+    guard.setWindowMs(windowInForceMs(false, 20900));
+    TEST_ASSERT_TRUE(guard.update(hard(30000 + kPollMs, 30.0f)));
+}
+
 void test_a_valve_open_without_the_pump_does_not_hold_it_off() {
     // No water flows through the boiler without the pump; the controller passes only the pump as water drawn.
     Guard guard;
@@ -320,7 +340,6 @@ Outcome run(const Model &model, Script script, float startC, float seconds, Deta
     const float steamLossPerS = model.riseAtFullPower / 20.0f;
     const int deadSteps = static_cast<int>(model.deadTimeS / kDt);
     Guard guard;
-    guard.setWindowMs(windowMs);
     Outcome out;
     float boiler = startC;
     float pipe[kMostDeadSteps];
@@ -378,7 +397,8 @@ Outcome run(const Model &model, Script script, float startC, float seconds, Deta
             pidRunning = false;
         }
 
-        // What the controller feeds the guard.
+        // What the controller feeds the guard; `windowMs` is the stored window.
+        guard.setWindowMs(windowInForceMs(autotune, windowMs));
         Sample s{};
         s.nowMs = static_cast<uint32_t>(i) * kPollMs;
         s.temperatureC = filtered;
@@ -582,6 +602,23 @@ void test_an_autotune_does_not_trip() {
     assertNeverTrips(autotuneHot, 20.0f, 500.0f);
 }
 
+void test_an_autotune_under_a_stored_10_s_window_does_not_trip() {
+    // The window an autotune on a boiler still heating used to leave behind (#429). A cold heat-up trips on it, so only a
+    // new autotune can bring the machine back, and that one has to get through its own power step.
+    for (const Model &model : {kMeasured, kSlow}) {
+        TEST_ASSERT_TRUE(run(model, brew, 20.0f, 120.0f, nullptr, true, 1000.0f, kMinWindowMs).tripped);
+        TEST_ASSERT_FALSE(run(model, autotuneFromCold, 20.0f, 200.0f, nullptr, true, 1000.0f, kMinWindowMs).tripped);
+    }
+}
+
+void test_a_sensor_stuck_during_an_autotune_trips_after_45_s() {
+    // The check still runs during the autotune. The power comes on 6 s in.
+    const Outcome o = run(kMeasured, autotuneFromCold, 20.0f, 200.0f, stuckAt30, true, 1000.0f, kMinWindowMs);
+    TEST_ASSERT_TRUE(o.tripped);
+    TEST_ASSERT_FLOAT_WITHIN(1.0f, 6.0f + kDefaultWindowMs / 1000.0f, o.tripAtS);
+    TEST_ASSERT_TRUE(o.boilerAtTripC < 90.0f);
+}
+
 void test_setpoint_steps_up_and_down_do_not_trip() { assertNeverTrips(setpointSteps, 20.0f, 1000.0f); }
 
 void test_standby_and_back_with_a_stale_output_does_not_trip() { assertNeverTrips(standbyToBrew, 20.0f, 700.0f); }
@@ -643,6 +680,8 @@ int main(int, char **) {
     RUN_TEST(test_a_slow_boiler_gets_the_rise_term);
     RUN_TEST(test_the_window_is_clamped_to_10_to_45_s);
     RUN_TEST(test_a_set_window_is_the_one_that_trips);
+    RUN_TEST(test_an_autotune_runs_under_the_longest_window);
+    RUN_TEST(test_the_stored_window_is_back_after_an_autotune);
     RUN_TEST(test_a_valve_open_without_the_pump_does_not_hold_it_off);
     RUN_TEST(test_the_measured_model_matches_the_autotune);
     RUN_TEST(test_the_slow_model_matches_the_heat_up);
@@ -654,6 +693,8 @@ int main(int, char **) {
     RUN_TEST(test_steaming_does_not_trip);
     RUN_TEST(test_steaming_from_a_cold_start_does_not_trip);
     RUN_TEST(test_an_autotune_does_not_trip);
+    RUN_TEST(test_an_autotune_under_a_stored_10_s_window_does_not_trip);
+    RUN_TEST(test_a_sensor_stuck_during_an_autotune_trips_after_45_s);
     RUN_TEST(test_setpoint_steps_up_and_down_do_not_trip);
     RUN_TEST(test_standby_and_back_with_a_stale_output_does_not_trip);
     RUN_TEST(test_a_sensor_stuck_at_30_c_trips_within_the_window);

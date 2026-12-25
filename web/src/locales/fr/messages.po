@@ -482,6 +482,10 @@ msgstr "Échec de l'autotune"
 msgid "Autotune in Progress"
 msgstr "Autotune en cours"
 
+#: src/pages/Settings/tabs/CalibrationTab.jsx
+msgid "Autotune starts once the boiler has rested for a minute"
+msgstr "L'autotune démarre une fois la chaudière au repos depuis une minute"
+
 #: src/pages/SetupWizard/MachineStep.jsx
 msgid "Available"
 msgstr "Disponible"
@@ -842,6 +846,7 @@ msgstr "Impossible de joindre {name}"
 #: src/components/PumpFlowCalibration/Footer.jsx
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 #: src/components/VisualizerUploadModal.jsx
+#: src/pages/Settings/tabs/CalibrationTab.jsx
 #: src/pages/SetupWizard/MachineStep.jsx
 #: src/pages/ShotAnalyzer/components/shotChart/controls/chartReplayControls.jsx
 #: src/pages/ShotHistory/ConfirmDeleteModal.jsx

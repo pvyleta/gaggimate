@@ -731,6 +731,76 @@ class AutotuneStepResponseTests(SimTestCase):
 
 
 @fork_only
+class AutotuneRestTests(SimTestCase):
+    """GM_AUTOTUNE_REST (#429): an autotune asked for on a boiler that was just heated waits in Standby, showing as
+    autotuning, until heater and pump have been off for a minute (fork/display/AutotuneRest.h). A mode change calls it off
+    until then, and is refused once it runs. The mock controller answers an autotune with a result 1.5 s after it gets
+    it."""
+
+    def setUp(self):
+        super().setUp()
+        self.pid_before = self.get_json("/api/settings")["pid"]
+
+    def tearDown(self):
+        # A test that failed half-way must not leave the simulator autotuning for the tests after it: a waiting autotune
+        # ends with the mode change, a running one with its result.
+        try:
+            self.change_mode("standby")
+            self.wait(["state==ready"], 10, "no autotune is left behind")
+            self.m.http("POST", "/api/settings", form={"pid": self.pid_before})
+        finally:
+            super().tearDown()
+
+    def change_mode(self, name):
+        self.m.send({"tp": "req:change-mode", "mode": gm.MODES[name]})
+
+    def shown_as_waiting(self):
+        return self.m.raw_status["sys"]["aw"]  # the web UI shows its Cancel button by this
+
+    def ask_while_heating(self):
+        self.brew_mode()
+        self.m.pump(3)
+        self.m.events.clear()
+        self.m.send({"tp": "req:autotune-start", "time": 60, "samples": 6, "wattage": 1360})
+        self.wait(["state==autotuning", "mode==standby"], 10, "the autotune shows from the moment it is asked for")
+        self.assertTrue(self.shown_as_waiting())
+
+    def assert_not_sent_for(self, seconds):
+        self.m.pump(seconds)
+        self.assertEqual([e for e in self.m.events if str(e.get("tp")).startswith("evt:autotune")], [])
+        self.assertEqual(self.m.status()["state"], "autotuning")
+
+    def test_a_mode_change_ends_a_waiting_autotune(self):
+        self.ask_while_heating()
+        self.assert_not_sent_for(5)
+        self.change_mode("brew")
+        self.next_event("evt:autotune-failed", 10)
+        self.wait(["state==ready", "mode==brew"], 10, "the machine is ready again, in the mode that was asked for")
+        self.assertFalse(self.shown_as_waiting())
+
+    def test_standby_asked_for_again_ends_a_waiting_autotune(self):
+        # What the web UI's Cancel button sends.
+        self.ask_while_heating()
+        self.change_mode("standby")
+        self.next_event("evt:autotune-failed", 10)
+        self.wait(["state==ready", "mode==standby"], 10, "the machine is ready again")
+        self.assertFalse(self.shown_as_waiting())
+
+    def test_it_runs_after_a_minute_of_rest_and_then_no_mode_change_ends_it(self):
+        self.ask_while_heating()
+        self.assert_not_sent_for(45)
+        deadline = time.monotonic() + 30
+        while self.shown_as_waiting():
+            self.assertLess(time.monotonic(), deadline, "the autotune did not start")
+            self.m.receive(0.2)
+        self.change_mode("brew")
+        self.next_event("evt:autotune-result", 10)
+        status = self.wait(["state==ready"], 10, "the machine is ready after the result")
+        self.assertEqual(status["mode"], "standby")
+        self.assertEqual([e for e in self.m.events if e.get("tp") == "evt:autotune-failed"], [])
+
+
+@fork_only
 class ProfileStepResponseTests(SimTestCase):
     """#358: before an autotune has measured the boiler, the selected machine profile's step response
     (fork/display/ProfileBoilerStep.h) goes to the controller, which sets the heater-rise window from it (35 s for the

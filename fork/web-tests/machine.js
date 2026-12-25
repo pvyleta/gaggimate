@@ -176,6 +176,11 @@ export class Machine {
     return this.requests.filter(r => r.tp === type);
   }
 
+  // An event the module sends by itself.
+  send(event) {
+    this.#socket.send(JSON.stringify(event));
+  }
+
   // Changes what the machine reports, and reports it.
   report(changes = {}) {
     Object.assign(this.status, changes);

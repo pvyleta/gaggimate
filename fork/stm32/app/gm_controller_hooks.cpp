@@ -165,12 +165,13 @@ void GmControllerHooks::checkHeaterRise(GaggiMateController &c, unsigned long no
     if (c.heater == nullptr || c.brewTemperature == nullptr)
         return;
     const float pumpPower = c.pump != nullptr && c.pump->getPumpPowerPtr() != nullptr ? *c.pump->getPumpPowerPtr() : 0.0f;
-    heaterRiseGuard.setWindowMs(heaterRiseWindowMs.load());
+    const bool autotuning = c.heater->isAutotuning();
+    heaterRiseGuard.setWindowMs(heater_rise_guard::windowInForceMs(autotuning, heaterRiseWindowMs.load()));
     heater_rise_guard::Sample sample{};
     sample.nowMs = static_cast<uint32_t>(now);
     sample.temperatureC = c.brewTemperature->read();
     sample.outputPercent = c.heater->getDutyCycle();
-    sample.heaterOn = c.heater->isAutotuning() || c.heater->getSetpoint() > 0.0f;
+    sample.heaterOn = autotuning || c.heater->getSetpoint() > 0.0f;
     sample.waterDrawn = pumpPower > 0.0f;
     if (!heaterRiseGuard.update(sample))
         return;
