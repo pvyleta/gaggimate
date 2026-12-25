@@ -4519,6 +4519,10 @@ msgstr "Supprimer la cible"
 msgid "Remove the portafilter and place a cup under the group head: hot water comes out of the group head when the valve opens. Keep your hands clear."
 msgstr "Retirez le porte-filtre et placez une tasse sous le groupe : de l'eau chaude sort du groupe à l'ouverture de la vanne. Gardez les mains à distance."
 
+#: src/components/TubeFill.jsx
+msgid "Removes air from the tube of a pressure sensor on a T-fitting. Remove the portafilter and put a jug under the group head: {millilitres} ml in {seconds} seconds."
+msgstr "Chasse l'air du tube d'un capteur de pression monté sur un raccord en T. Retirez le porte-filtre et placez un pichet sous le groupe : {millilitres} ml en {seconds} secondes."
+
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Removing calibration profile..."
 msgstr "Suppression du profil d'étalonnage..."
@@ -5533,6 +5537,10 @@ msgstr "Lancer l'essai"
 msgid "Start the run and turn the steam valve until the gauge holds {pressure} bar, then press Stop. Leave the valve there from now on."
 msgstr "Lancez le cycle et tournez la valve vapeur jusqu'à ce que le manomètre tienne {pressure} bar, puis appuyez sur Stop. Ne touchez plus la valve ensuite."
 
+#: src/components/TubeFill.jsx
+msgid "Start tube fill"
+msgstr "Démarrer le remplissage du tube"
+
 #: src/pages/ShotAnalyzer/utils/columns.js
 msgid "Start Volumetric"
 msgstr "Lancer en volumétrique"
@@ -5647,6 +5655,7 @@ msgstr "Toujours en mode vapeur"
 #: src/components/BoilerCooling.jsx
 #: src/components/PumpFlowCalibration/Footer.jsx
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+#: src/components/TubeFill.jsx
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Stop"
 msgstr "Arrêter"
@@ -5681,6 +5690,7 @@ msgid "Stopped: Safety timeout"
 msgstr "Arrêté : délai de sécurité"
 
 #: src/components/BoilerCooling.jsx
+#: src/components/TubeFill.jsx
 msgid "Stopped. The machine is in Standby."
 msgstr "Arrêté. La machine est en Standby."
 
@@ -6060,6 +6070,10 @@ msgstr "Le profil appliqué est indisponible. Les réglages enregistrés de votr
 msgid "The BLDC pump addon was detected in your system. You can change the pump control characteristics using the values below."
 msgstr "L'extension de pompe BLDC a été détectée sur votre système. Vous pouvez modifier les caractéristiques de commande de la pompe avec les valeurs ci-dessous."
 
+#: src/components/TubeFill.jsx
+msgid "The boiler is above {maxTemperature} °C."
+msgstr "La chaudière est au-dessus de {maxTemperature} °C."
+
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "The boiler is already hot, so the heater works."
 msgstr "La chaudière est déjà chaude, la résistance fonctionne donc."
@@ -6152,6 +6166,10 @@ msgstr "La machine n'est pas prête. Le tableau de bord indique pourquoi."
 msgid "The machine refused the run: the boost warm-up holds runs until the boiler is down at its target."
 msgstr ""
 
+#: src/components/TubeFill.jsx
+msgid "The machine is warming up."
+msgstr "La machine chauffe."
+
 #: src/pages/SetupWizard/index.jsx
 msgid "The machine restarts and connects to your network. Connect this device to {ssid} as well, then open <0>http://{host}</0> or scan the QR code on the machine's display."
 msgstr "La machine redémarre et se connecte à votre réseau. Connectez aussi cet appareil à {ssid}, puis ouvrez <0>http://{host}</0> ou scannez le QR code affiché sur l'écran de la machine."
@@ -6199,6 +6217,14 @@ msgstr "La pompe ne descend jamais sous cette valeur tant qu'elle a une consigne
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "The pump runs with the 3-way valve closed until pressure stops rising. Then the pump stops and the valve opens, which should release the pressure to about 0 bar."
 msgstr "La pompe tourne avec l'électrovanne 3 voies fermée jusqu'à ce que la pression cesse de monter. La pompe s'arrête alors et la vanne s'ouvre, ce qui devrait faire retomber la pression à environ 0 bar."
+
+#: src/components/TubeFill.jsx
+msgid "The run ended early. The machine is in Standby."
+msgstr "Le cycle s'est terminé prématurément. La machine est en Standby."
+
+#: src/components/TubeFill.jsx
+msgid "The run ended. The machine is in Standby."
+msgstr "Le cycle est terminé. La machine est en Standby."
 
 #: src/pages/Settings/tabs/BluetoothTab.jsx
 msgid "The scale was found, but the Bluetooth connection failed. Try again or restart the scale."
@@ -6443,6 +6469,15 @@ msgstr "Tendances"
 #: src/app/ConnectionGate.jsx
 msgid "Try again"
 msgstr "Réessayer"
+
+#: src/pages/Settings/tabs/CalibrationTab.jsx
+#: src/pages/SetupWizard/TestStep.jsx
+msgid "Tube fill"
+msgstr "Remplissage du tube"
+
+#: src/components/TubeFill.jsx
+msgid "Tube filled. The machine is in Standby."
+msgstr "Tube rempli. La machine est en Standby."
 
 #: src/pages/Settings/PluginCard.jsx
 #: src/pages/ShotAnalyzer/components/shotDetails/ShotMainInfoCard.jsx

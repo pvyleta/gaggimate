@@ -1,4 +1,4 @@
-// The profiles the pump tools (the pump calibrations, Cool the boiler) select for a run and delete after it. The page
+// The profiles the pump tools (the pump calibrations, Cool the boiler, Tube fill) select for a run and delete after it. The page
 // puts the machine back, so a page that dies during a run leaves the tool's profile selected, with a brew temperature of
 // 20 or 30 °C. This tells that state and which profile to put back. No I/O but localStorage and no Lingui, so the host
 // tests can import it; small, because every page loads it.
@@ -8,12 +8,14 @@ export const CALIBRATION_PROFILE_ID = 'pump-flow-calibration';
 export const SETUP_PROFILE_ID = 'pump-flow-calibration-setup';
 export const RUN_PROFILE_ID = 'pump-flow-calibration-run';
 export const COOLING_PROFILE_ID = 'boiler-cooling';
+export const TUBE_FILL_PROFILE_ID = 'tube-fill';
 
 const TOOL_PROFILE_IDS = new Set([
   CALIBRATION_PROFILE_ID,
   SETUP_PROFILE_ID,
   RUN_PROFILE_ID,
   COOLING_PROFILE_ID,
+  TUBE_FILL_PROFILE_ID,
 ]);
 export const isToolProfile = id => TOOL_PROFILE_IDS.has(id);
 

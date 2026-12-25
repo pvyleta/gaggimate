@@ -63,8 +63,8 @@ export function profileToRestore(selected, earlier = null) {
 }
 
 /**
- * Runs one calibration profile on the machine, for the Bluetooth-scale and kitchen-scale calibrations and Cool the
- * boiler: save and select the profile, brew mode, start, wait for the end; then Standby, put the previous profile back
+ * Runs one calibration profile on the machine, for the Bluetooth-scale and kitchen-scale calibrations, Cool the
+ * boiler and Tube fill: save and select the profile, brew mode, start, wait for the end; then Standby, put the previous profile back
  * and delete the calibration profile, so that the machine is not left on it. All of that needs this page: if it is closed
  * during the run, LeftOverProfileBanner offers the clean-up on the next one.
  *
@@ -207,6 +207,10 @@ export function startCalibrationShot(
           // Only one process runs at a time: another one, or none, means this run's has ended.
           ended = true;
           endWait?.resolve();
+        } else if (machine.value.status.brewHeld) {
+          // Reported in Brew mode only, so a run from Standby cannot know before its start; and in the state frames,
+          // which carry no process.
+          endWait?.reject(new Error(t`The machine is warming up.`));
         } else if (other) {
           // The start was ignored because that process was already running.
           endWait?.reject(new Error(otherProcessText()));
