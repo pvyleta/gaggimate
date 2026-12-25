@@ -244,8 +244,9 @@ Was R-24.
     (upstream's design). HomeKit needs pairing first, and MQTT only publishes.
   - On the wide touch display ([ADR 47](../adr/0047-a-wide-touch-display-replaces-the-module.md)), a touch nobody meant: a
     splash, steam, a cloth or a bad read of the touch chip presses Start, or wakes the machine from Standby into heating.
-    A touch counts once it was read twice, 10 ms apart, and one that never ends is dropped after 5 s at most
-    (`fork/wide/TouchGuard.h`).
+    A touch counts once it was read twice, 10 ms apart (`fork/wide/TouchGuard.h`). Nothing limits how long a touch may
+    rest on a button: water or a cloth on Start counts as a tap when it goes away, however long it lay there. The 5 s
+    limit in that file covers only a drag that the picture follows.
   - In the drinks UI, a drink with steam after it switches to Steam by itself when its shot ends, and back to Brew after its
     timeout (1 to 30 minutes, 10 by default). Boiler Fill's pump run then waits for a touch or the next brew.
 - **Can it happen here.** Yes. The owner's rockers latch. One bench power-up started a shot by itself before T-96

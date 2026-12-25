@@ -49,11 +49,11 @@ if [[ -n "$base" ]]; then
     changed=()
     while IFS= read -r file; do
         changed+=("$file")
-    # Generated code is left as its generator wrote it, as in fork_files.sh: the wide UI's EEZ output and the drinks'
-    # fonts and icons.
+    # The drinks' fonts and icons are left as their generator wrote them; build_wide_ui.sh formats the EEZ output, so that
+    # is checked.
     done < <(git diff --name-only --diff-filter=ACMR "$base" HEAD -- \
         '*.c' '*.cpp' '*.h' '*.hpp' ':(exclude)src/display/ui' ':(exclude)src/display/drivers' \
-        ':(exclude)fork/ui-wide/eez' ':(exclude)fork/ui-wide/drinks/assets')
+        ':(exclude)fork/ui-wide/drinks/assets')
     diff=""
     if [[ ${#changed[@]} -gt 0 ]]; then
         # git clang-format exits 1 when it has something to change, and so does a Python error in it, with no diff;
