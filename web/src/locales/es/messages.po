@@ -965,6 +965,10 @@ msgstr "Cerrar pantalla completa"
 msgid "Close library"
 msgstr "Cerrar biblioteca"
 
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "Close the valve a little"
+msgstr ""
+
 #: src/pages/ProfileEdit/ExtendedPhase.jsx
 #: src/pages/ProfileEdit/StandardProfileForm.jsx
 msgctxt "valve state"
@@ -1268,6 +1272,10 @@ msgstr "No se pudo restaurar el perfil anterior: {message}"
 #: src/components/PumpFlowCalibration/manual/runShot.js
 msgid "Could not stop the run: {reason}"
 msgstr "No se pudo detener la prueba: {reason}"
+
+#: src/components/PumpFlowCalibration/manual/useManualCalibration.js
+msgid "Could not store the weight with the shot: {message}"
+msgstr ""
 
 #: src/pages/Settings/tabs/BluetoothTab.jsx
 msgid "Couldn't connect to {errorAddress}"
@@ -1776,10 +1784,6 @@ msgstr "Duración:"
 #: src/pages/ProfileList/index.jsx
 msgid "Duration: {duration}s"
 msgstr "Duración: {duration}s"
-
-#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "During each set-up run, adjust the valve until the pressure reaches the target. The machine keeps it steady during the <0>Measure</0> phases. There is a pause between runs to tare the scale."
-msgstr "En cada tanda de ajuste, regula la válvula hasta que la presión alcance el objetivo. La máquina la mantiene estable durante las fases <0>Measure</0>. Entre tandas hay una pausa para tarar la báscula."
 
 #: src/components/PumpFlowCalibration/IdleSection.jsx
 msgid "During the shot, adjust the valve so pressure reaches 1 bar, then 9 bar. Keep it stable during the <0>Measure</0> phases (10 s each)."
@@ -2399,6 +2403,10 @@ msgstr "Pasar a Standby y seleccionar {label}"
 msgid "Good"
 msgstr "Buena"
 
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "Good, leave the valve there"
+msgstr ""
+
 #: src/pages/ProfileEdit/ProfileMainInformation.jsx
 #: src/pages/ProfileEdit/StandardProfileForm.jsx
 msgid "grams"
@@ -2670,6 +2678,10 @@ msgstr "Importando"
 #: src/pages/ShotAnalyzer/components/analyzerActionBar/ActionBarButtons.jsx
 msgid "Importing shot or profile"
 msgstr "Importando extracción o perfil"
+
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "In each set-up run, turn the steam valve until the pressure is right and the flow is 2 to 3 ml/s. Then leave the valve alone for both measuring runs."
+msgstr ""
 
 #: src/pages/ShotAnalyzer/components/shotChart/controls/chartReplayControls.jsx
 msgid "Include legend"
@@ -3649,6 +3661,10 @@ msgstr "Abre la app Casa en tu dispositivo iOS, selecciona Añadir accesorio e i
 msgid "Open the steam wand into a jug."
 msgstr ""
 
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "Open the valve a little"
+msgstr ""
+
 #: src/pages/ShotAnalyzer/components/EmptyState.jsx
 msgid "Opens imported external shots and profiles temporarily without saving them to the browser library."
 msgstr "Abre temporalmente extracciones y perfiles externos importados sin guardarlos en la biblioteca del navegador."
@@ -3840,7 +3856,6 @@ msgid "pinned: use true or false."
 msgstr "pinned: usa true o false."
 
 #: src/components/PumpFlowCalibration/IdleSection.jsx
-#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 msgid "Place a scale with a cup under the steam wand. Close the steam valve just enough so the machine can reach the target pressure during each <0>Build</0> phase."
 msgstr "Coloca una báscula con una taza bajo el vaporizador. Cierra la llave de vapor lo justo para que la máquina pueda alcanzar la presión objetivo durante cada fase <0>Build</0>."
 
@@ -4356,6 +4371,10 @@ msgstr "Objetivo de agua bombeada"
 msgid "pumped, estimated"
 msgstr "bombeado, estimado"
 
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "Put a jug of at least 0.5 l on a scale under the steam wand. Fill the tank."
+msgstr ""
+
 #: src/pages/Statistics/utils/statisticsSearchDsl.js
 msgid "Query clause {clauseNumber}: {valueError}"
 msgstr "Cláusula de consulta {clauseNumber}: {valueError}"
@@ -4538,6 +4557,10 @@ msgstr "Repetir la prueba de {SHORT_S} s"
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 msgid "Repeat run"
 msgstr "Repetir la prueba"
+
+#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+msgid "Repeat set-up"
+msgstr ""
 
 #: src/pages/ProfileEdit/ProfileImageUpload.jsx
 msgid "Replace image"
@@ -5522,8 +5545,8 @@ msgid "Start run"
 msgstr "Iniciar la prueba"
 
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "Start the run and turn the steam valve until the gauge holds {pressure} bar, then press Stop. Leave the valve there from now on."
-msgstr "Inicia la tanda y gira la válvula de vapor hasta que el manómetro mantenga {pressure} bar; luego pulsa Detener. A partir de ahora no toques la válvula."
+msgid "Start the run and turn the steam valve until it shows {pressure} bar and 2 to 3 ml/s. It stops by itself once both hold steady."
+msgstr ""
 
 #: src/pages/ShotAnalyzer/utils/columns.js
 msgid "Start Volumetric"
@@ -6104,6 +6127,10 @@ msgstr "El archivo no contiene un objeto de ajustes."
 msgid "The firmware version is not known yet"
 msgstr "La versión del firmware aún no se conoce"
 
+#: src/components/PumpFlowCalibration/manual/useManualCalibration.js
+msgid "The flow averaged {holdFlow} ml/s, below {MIN_FLOW} ml/s. Repeat the set-up and open the steam valve a little."
+msgstr ""
+
 #: src/pages/Home/BrewConfirmModal.jsx
 msgid "The following warnings are currently active:"
 msgstr "Los siguientes avisos están activos:"
@@ -6171,6 +6198,10 @@ msgstr "El sensor físico del depósito tiene prioridad."
 #: src/pages/SetupWizard/index.jsx
 msgid "The plugins you enabled start the next time the machine is switched on."
 msgstr "Los plugins que hayas activado se inician la próxima vez que se encienda la máquina."
+
+#: src/components/PumpFlowCalibration/manual/useManualCalibration.js
+msgid "The pressure and flow did not hold steady. Repeat the set-up."
+msgstr ""
 
 #: src/pages/ShotAnalyzer/components/analysisTable/analysisTableModel.js
 msgid "The profile was probably updated since this shot was recorded. You can select the matching profile manually in the profile picker. Tip: For larger profile changes, duplicate the profile and add a version number to its name."
@@ -6448,10 +6479,6 @@ msgstr "Apagar al alcanzar el objetivo"
 #: src/pages/Settings/PluginCard.jsx
 msgid "Turn on at start, off at target"
 msgstr "Encender al inicio, apagar al alcanzar el objetivo"
-
-#: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "Turn the valve until the pressure holds"
-msgstr "Gira la llave hasta que la presión se mantenga"
 
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "UART (Roundtrip: {lat} ms, Resends: {rtx})"

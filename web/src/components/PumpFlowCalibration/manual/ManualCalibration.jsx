@@ -1,6 +1,7 @@
 import { computed } from '@preact/signals';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faSpinner } from '@fortawesome/free-solid-svg-icons/faSpinner';
+import { t } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { machine } from '../../../services/ApiService.js';
 import { holdPhaseName, parseGrams, runRatio } from '../../../utils/manualPumpCalibration.js';
@@ -18,7 +19,12 @@ const connected = computed(() => machine.value.connected);
 const blocked = computed(() => startBlock(machine.value));
 const live = computed(() => {
   const s = machine.value.status;
-  return { pressure: s.currentPressure, pumpPower: s.currentPumpPower, process: s.process };
+  return {
+    pressure: s.currentPressure,
+    flow: s.currentFlow,
+    pumpPower: s.currentPumpPower,
+    process: s.process,
+  };
 });
 
 const STEPS_PER_PRESSURE = [STEP.SETUP, STEP.SHORT, STEP.LONG];
@@ -50,17 +56,13 @@ function Intro({ currentCoeffs, connected, onBegin }) {
   return (
     <>
       <p className='text-base-content/70 text-sm'>
-        <Trans>
-          Place a scale with a cup under the steam wand. Close the steam valve just enough so the
-          machine can reach the target pressure during each <em>Build</em> phase.
-        </Trans>
+        <Trans>Put a jug of at least 0.5 l on a scale under the steam wand. Fill the tank.</Trans>
       </p>
       <div role='alert' className='alert alert-warning text-sm'>
         <span>
           <Trans>
-            During each set-up run, adjust the valve until the pressure reaches the target. The
-            machine keeps it steady during the <em>Measure</em> phases. There is a pause between
-            runs to tare the scale.
+            In each set-up run, turn the steam valve until the pressure is right and the flow is 2
+            to 3 ml/s. Then leave the valve alone for both measuring runs.
           </Trans>
         </span>
       </div>
@@ -124,8 +126,8 @@ function RunStep({ c }) {
       <p className='text-base-content/70 text-sm'>
         {isSetup ? (
           <Trans>
-            Start the run and turn the steam valve until the gauge holds {pressure} bar, then press
-            Stop. Leave the valve there from now on.
+            Start the run and turn the steam valve until it shows {pressure} bar and 2 to 3 ml/s. It
+            stops by itself once both hold steady.
           </Trans>
         ) : (
           <Trans>
@@ -135,7 +137,7 @@ function RunStep({ c }) {
         )}
       </p>
 
-      {c.running && <LivePanel pressure={pressure} holdSeconds={holdSeconds} />}
+      {c.running && <LivePanel pressure={pressure} holdSeconds={holdSeconds} advice={c.advice} />}
 
       {measured && !c.running && (
         <div className='bg-base-200 space-y-2 rounded-md p-3 text-sm'>
@@ -172,6 +174,11 @@ function RunStep({ c }) {
         <SecondaryButton onClick={c.reset}>
           <Trans>Cancel</Trans>
         </SecondaryButton>
+        {!isSetup && !c.running && (
+          <SecondaryButton onClick={() => c.goTo(STEP.SETUP)}>
+            <Trans>Repeat set-up</Trans>
+          </SecondaryButton>
+        )}
         {c.running ? (
           <button type='button' className='btn btn-error' onClick={c.stop}>
             <Trans>Stop</Trans>
@@ -217,23 +224,34 @@ function RatioLine({ ratio }) {
   return <div className='font-mono text-xs'>{t`Scale ÷ estimate: ${value} (${verdict})`}</div>;
 }
 
-function LivePanel({ pressure, holdSeconds }) {
+function adviceText(advice) {
+  if (advice === 'open') return t`Open the valve a little`;
+  if (advice === 'close') return t`Close the valve a little`;
+  if (advice === 'hold') return t`Good, leave the valve there`;
+  return t`Please wait...`;
+}
+
+function LivePanel({ pressure, holdSeconds, advice }) {
   const { t } = useLingui();
-  const { pressure: current, pumpPower, process } = live.value;
+  const { pressure: current, flow, pumpPower, process } = live.value;
   const holding = process?.a === 1 && process?.l === holdPhaseName(pressure);
   const held = holding ? Math.min(holdSeconds, Math.floor((process.pp || 0) / 1000)) : 0;
   const bar = Number.isFinite(current) ? current.toFixed(2) : '—';
+  const mlPerSecond = Number.isFinite(flow) ? flow.toFixed(1) : '—';
   const power = Number.isFinite(pumpPower) ? Math.round(pumpPower) : '—';
   let state = t`Please wait...`;
   if (process?.a === 1) {
-    if (holdSeconds === undefined) state = t`Turn the valve until the pressure holds`;
+    if (holdSeconds === undefined) state = adviceText(advice);
     else if (holding) state = t`Measure: ${held} of ${holdSeconds} s`;
     else state = t`Build...`;
   }
   return (
     <div className='bg-neutral text-neutral-content flex items-center justify-between rounded-md p-3'>
       <div>
-        <div className='font-mono text-3xl'>{bar} bar</div>
+        <div className='flex flex-wrap gap-x-6 font-mono text-3xl'>
+          <span>{bar} bar</span>
+          <span>{mlPerSecond} ml/s</span>
+        </div>
         <div className='text-xs opacity-70'>{t`Pump ${power} %`}</div>
       </div>
       <div className='flex items-center gap-2 text-sm'>
