@@ -51,7 +51,10 @@ response, and an older module sends none, which leaves the 45 s default.
 
 ## Amendment, 2026-12-24: 45 s during an autotune
 
-- **Status:** Proposed, awaits the owner ([#429](https://github.com/pvyleta/gaggimate/issues/429))
+- **Status:** Accepted
+- **Decided by:** Owner, 2026-12-25, when asked whether to merge this change
+  ([#429](https://github.com/pvyleta/gaggimate/issues/429)). The decision covers the merge; installing a build with it
+  is asked separately (AGENTS.md hard rule 5).
 
 While the heater autotunes, the check uses the 45 s window in place of the stored one. An autotune on a boiler that is
 still heating stores a window of about 10 s. Every cold heat-up then trips error 65, and so would the power step of the
