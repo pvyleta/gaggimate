@@ -10,6 +10,7 @@ const SHOT = shotFile(
 const PAGES = {
   '/': page => page.getByRole('button', { name: 'Start', exact: true }),
   '/profiles': page => page.getByRole('group', { name: 'Nine bar', exact: true }),
+  '/drinks': page => page.getByRole('button', { name: 'New drink' }),
   '/history': page => page.getByRole('heading', { name: 'Classic' }),
   '/analyzer': page => page.getByRole('heading', { name: 'Deep Dive Shot Analyzer' }),
   '/analyzer/internal/1': page => page.getByRole('button', { name: 'Classic', exact: true }),
