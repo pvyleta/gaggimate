@@ -78,6 +78,37 @@ class Controller {
     bool isUpdating() const;
     bool isAutotuning() const;
     bool isReady() const;
+#ifdef GM_GROUP_WARMUP
+    // The boost warm-up holds shots and flushes back: the boiler is above brew temperature (fork/display/GroupWarmup.h).
+    bool isBrewHeldByGroupWarmup() const;
+    bool isFlushHeldByGroupWarmup() const;
+    struct GroupWarmupStatus {
+        uint8_t phase;             // group_warmup::Phase
+        uint32_t boostSecondsLeft; // GroupWarmup::boostSecondsLeft()
+        uint8_t group;             // GroupWarmup::Group: 0 unknown, 1 warming, 2 warm
+        int32_t groupSecondsLeft;  // GroupWarmup::groupSecondsLeft(): -1 unknown, 0 warm
+        float groupTempC;          // GroupWarmup::groupTempC(): estimate, shown C; < 0 unknown
+    };
+    GroupWarmupStatus getGroupWarmupStatus() const;
+#endif
+#ifdef GM_BREW_GUARD
+    // The boiler's temperature at the start of a shot, and cooling it through the steam wand (fork/display/BrewGuard.h).
+    enum class CoolingState : uint8_t { NotOffered, Possible, Running, TankLow };
+    struct BrewGuardStatus {
+        uint8_t hold;               // brew_guard::Hold: 0 shots start, 1 held by the boost warm-up, 2 the boiler is too hot
+        float limit;                // no shot above this, C
+        int32_t secondsToLimit;     // -1 unknown, 0 while no shot is held for the temperature
+        bool offTarget;             // a shot asks first
+        CoolingState cooling;       // whether startCooling() would start
+        int32_t coolingSecondsLeft; // -1 unknown or not running
+        uint8_t coolingResult;      // brew_guard::Result: how the last cooling ended
+    };
+    BrewGuardStatus getBrewGuard() const;
+    bool isBrewOffTarget() const;
+    // Runs cold water through the boiler and out of the steam wand; the caller has told the user to open the steam valve.
+    // deactivate() stops it.
+    void startCooling();
+#endif
     bool isVolumetricAvailable() const;
     bool isSDCard() const { return sdcard; }
     virtual float getTargetPressure() const { return targetPressure; }
@@ -195,6 +226,10 @@ class Controller {
     bool hasSteamLevelReading() const { return steamLevelKnown.load(); }
     bool isSteamBoilerLow() const { return steamBoilerLow; }
     bool isSteamSwitchOn() const { return steamSwitchOn; }
+#ifdef GM_BREW_GUARD
+    // As far as a sensor tells; false without one.
+    bool isTankLow() const { return (tankLevelPresent || systemInfo.capabilities.tof) && isLowWaterLevel(); }
+#endif
     bool isFlushPending() const { return flushPending; }
     WarningManager &getWarnings() { return warnings; }
     const WarningManager &getWarnings() const { return warnings; }
@@ -218,6 +253,15 @@ class Controller {
 
     // Functional methods
     void updateControl();
+#ifdef GM_GROUP_WARMUP
+    float applyGroupWarmup(float shownTarget, float boilerTarget, bool active);
+#endif
+#ifdef GM_BREW_GUARD
+    CoolingState coolingStateLocked() const;
+    bool updateCoolingLocked();
+    void rememberBrewAsk();
+    bool takeBrewAsk();
+#endif
     // Switch the BLE connection interval based on whether a process is running.
     // force re-applies even if the desired state is unchanged (use on connect).
     void applyConnectionPriority(bool force = false);

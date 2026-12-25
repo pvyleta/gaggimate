@@ -4,10 +4,24 @@ inputs:
   cache-name:
     description: Keeps apart the caches of jobs that need different toolchains.
     required: true
+  restore-only:
+    description: >-
+      "true" for a job that uses another job's cache: it restores it and never saves it, so that each cache has one
+      writer.
+    default: "false"
 runs:
   using: composite
   steps:
-    - uses: actions/cache@v6
+    - if: inputs.restore-only != 'true'
+      uses: actions/cache@v6
+      with:
+        path: |
+          ~/.platformio
+          ~/.cache/pip
+        key: fork-pio-${{ runner.os }}-${{ inputs.cache-name }}-${{ hashFiles('platformio.ini', 'fork/platformio.ini') }}
+        restore-keys: fork-pio-${{ runner.os }}-${{ inputs.cache-name }}-
+    - if: inputs.restore-only == 'true'
+      uses: actions/cache/restore@v6
       with:
         path: |
           ~/.platformio

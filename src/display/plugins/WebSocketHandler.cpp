@@ -307,6 +307,10 @@ void WebSocketHandler::handleWebSocketData(AsyncWebSocket *server, AsyncWebSocke
                     JsonDocument resp(&psramAllocator);
                     ShotHistory.handleRequest(doc, resp);
                     client->text(toWsBuffer(resp));
+#ifdef GM_BREW_GUARD
+                } else if (msgType == "req:cool:start") {
+                    controller->startCooling(); // req:process:deactivate stops it
+#endif
                 } else if (msgType == "req:flush:start") {
                     handleFlushStart(client->id(), doc);
                 } else if (msgType == "req:steam:toggle") {
@@ -468,6 +472,26 @@ void WebSocketHandler::publishState(unsigned long now) {
     doc["gt"] = controller->isVolumetricAvailable() && controller->getSettings().isVolumetricTarget() ? 1 : 0;
     doc["gact"] = controller->isGrindActive() ? 1 : 0;
     doc["up"] = updateAvailableProvider ? updateAvailableProvider() : false;
+#ifdef GM_GROUP_WARMUP
+    doc["gwh"] = controller->isBrewHeldByGroupWarmup(); // shots and flushes wait for the boost warm-up
+    const Controller::GroupWarmupStatus gw = controller->getGroupWarmupStatus();
+    doc["gwp"] = gw.phase; // 0 idle, 1 boost, 2 coast, 3 settle, 4 done
+    doc["gwb"] = gw.boostSecondsLeft;
+    doc["gwg"] = gw.group;            // 0 unknown, 1 warming, 2 warm
+    doc["gwt"] = gw.groupSecondsLeft; // seconds until the group is warm: -1 unknown, 0 warm
+    doc["gwe"] = gw.groupTempC < 0.0f ? -1.0f : static_cast<int>(gw.groupTempC * 10.0f + 0.5f) / 10.0f; // estimate, shown C
+#endif
+#ifdef GM_BREW_GUARD
+    const Controller::BrewGuardStatus bg = controller->getBrewGuard();
+    JsonObject guard = doc["bg"].to<JsonObject>();
+    guard["h"] = bg.hold; // 0 shots start, 1 held by the boost warm-up, 2 the boiler is too hot
+    guard["max"] = bg.limit;
+    guard["s"] = bg.secondsToLimit; // -1 unknown
+    guard["o"] = bg.offTarget;
+    guard["c"] = static_cast<uint8_t>(bg.cooling); // 0 not offered, 1 possible, 2 running, 3 tank low
+    guard["cs"] = bg.coolingSecondsLeft;           // -1 unknown
+    guard["cr"] = bg.coolingResult;                // 0 none, 1 cooled, 2 not cooling, 3 time ran out, 4 tank low, 5 stopped
+#endif
     // Same text as the display's standby label, so headless users see starting/waiting/error states too.
     JsonObject sys = doc["sys"].to<JsonObject>();
     sys["s"] = systemStateKey(controller->getSystemState());

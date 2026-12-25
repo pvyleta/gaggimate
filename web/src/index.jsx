@@ -21,6 +21,7 @@ import lazy from 'preact-iso/lazy';
 
 import ApiService, { ApiServiceContext } from './services/ApiService.js';
 import { Navigation } from './components/Navigation.jsx';
+import { LeftOverProfileBanner } from './components/LeftOverProfileBanner.jsx';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faBars } from '@fortawesome/free-solid-svg-icons/faBars';
 
@@ -113,6 +114,7 @@ export function App() {
           />
           <div className='flex flex-1 flex-col overflow-x-hidden overflow-y-auto'>
             <div className='flex min-h-0 w-full flex-1 flex-col p-4'>
+              <LeftOverProfileBanner />
               <div className='grid min-h-0 flex-1 grid-cols-1'>
                 <div className='min-h-0'>
                   <ErrorBoundary>

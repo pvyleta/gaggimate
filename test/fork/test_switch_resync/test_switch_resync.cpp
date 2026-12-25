@@ -292,6 +292,20 @@ void test_handler_after_the_window_a_flip_is_a_press() {
     rig.expect({{BREW, Event::PRESS}});
 }
 
+// A brew switch flipped on while the boost warm-up holds shots (ADR 50) is refused once and must not start a shot later:
+// a switch left on reports nothing more, however long the hold lasts.
+void test_handler_a_switch_left_on_presses_once() {
+    Rig rig(latching());
+    rig.linkUp();
+    rig.advance(SwitchResync::WINDOW_MS);
+    rig.raw(BREW, ON);
+    rig.expect({{BREW, Event::PRESS}});
+    rig.advance(15UL * 60UL * 1000UL);
+    rig.expect({});
+    rig.raw(BREW, OFF);
+    rig.expect({{BREW, Event::RELEASE}});
+}
+
 void test_handler_both_switches_found_on_never_make_a_combo() {
     Rig rig(latching(true));
     rig.linkUp();
@@ -383,6 +397,7 @@ int main(int, char **) {
     RUN_TEST(test_handler_a_switch_on_through_a_restart_is_not_pressed_twice);
     RUN_TEST(test_handler_a_switch_read_off_first_and_on_a_moment_later_is_not_pressed);
     RUN_TEST(test_handler_after_the_window_a_flip_is_a_press);
+    RUN_TEST(test_handler_a_switch_left_on_presses_once);
     RUN_TEST(test_handler_both_switches_found_on_never_make_a_combo);
     RUN_TEST(test_handler_a_combo_held_through_a_restart_stays_the_combo);
     RUN_TEST(test_handler_a_combo_ends_when_one_switch_was_turned_off_during_the_restart);

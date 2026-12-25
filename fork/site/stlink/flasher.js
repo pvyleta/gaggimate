@@ -130,8 +130,10 @@ async function start() {
       progress: f => {
         ui.bar.value = f;
       },
+      erasing: () => {
+        erased = true;
+      },
       step: name => {
-        if (name.startsWith('Erasing')) erased = true;
         if (name.startsWith('Starting')) verified = true;
         setStep(name);
       },
@@ -197,5 +199,5 @@ if (!('usb' in navigator)) {
   window.addEventListener('beforeunload', event => {
     if (busy) event.preventDefault();
   });
-  loadSiteRelease();
+  await loadSiteRelease();
 }

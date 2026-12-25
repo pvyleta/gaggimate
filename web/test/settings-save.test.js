@@ -6,6 +6,7 @@ import {
   savedFormState,
   withAutotunePid,
   withEditedKey,
+  withLaterEdits,
   withoutGainKeys,
   withSchedules,
 } from '../src/pages/Settings/settingsForm.js';
@@ -78,6 +79,67 @@ test('a changed part of a combined setting sends the whole setting', () => {
   });
 });
 
+test('fields that limit each other are sent together', () => {
+  const from = {
+    emptyTankDistance: 200,
+    fullTankDistance: 100,
+    systemLedBrightness: 200,
+    systemLedMinBrightness: 100,
+    baristaLedBrightness: 180,
+    baristaLedMinBrightness: 80,
+  };
+  assert.deepEqual(save({ ...from, fullTankDistance: '90' }, { from }), {
+    emptyTankDistance: '200',
+    fullTankDistance: '90',
+  });
+  assert.deepEqual(save({ ...from, systemLedMinBrightness: '90' }, { from }), {
+    systemLedBrightness: '200',
+    systemLedMinBrightness: '90',
+  });
+  assert.deepEqual(save({ ...from, baristaLedBrightness: '170' }, { from }), {
+    baristaLedBrightness: '170',
+    baristaLedMinBrightness: '80',
+  });
+});
+
+test('after a save the standby display toggle follows the stored brightness', () => {
+  assert.equal(savedFormState({ standbyBrightness: 40 }).form.standbyDisplayEnabled, true);
+  assert.equal(savedFormState({ standbyBrightness: 0 }).form.standbyDisplayEnabled, false);
+});
+
+test('fields edited while a save is out are kept and sent by the next save', () => {
+  const submitted = { ...loaded, targetSteamTemp: '140' };
+  const current = { ...submitted, brewDelay: '1500' };
+  const response = { ...loaded, targetSteamTemp: 140, homekit: false };
+  const form = withLaterEdits(response, submitted, current, new Set());
+  assert.equal(form.homekit, false);
+  assert.deepEqual(save(form, { from: response }), { brewDelay: '1500' });
+});
+
+test('a key applied while a save is out keeps its value, also when it equals the submitted one', () => {
+  const response = { ...loaded, brewDelay: 900 };
+  assert.equal(withLaterEdits(response, loaded, loaded, new Set(['brewDelay'])).brewDelay, 1200);
+});
+
+test('gains an autotune changed while a save is out are not taken for edits', () => {
+  const current = withAutotunePid(loaded, '30.056,0.334,138.830,0.735');
+  const response = { ...loaded, pid: '31,0.3,139', kf: '0.7' };
+  assert.equal(withLaterEdits(response, loaded, current, new Set()).pid, '31,0.3,139');
+  const typed = withLaterEdits(response, loaded, current, new Set(['pid']));
+  assert.equal(typed.pid, '30.056,0.334,138.830');
+});
+
+test('a standby brightness edited while a save is out keeps its toggle', () => {
+  const submitted = { ...loaded, standbyDisplayEnabled: true, standbyBrightness: 8 };
+  const { form: response } = savedFormState({ ...loaded, standbyBrightness: 0 });
+  const current = { ...submitted, standbyBrightness: '12' };
+  const form = withLaterEdits(response, submitted, current, new Set());
+  assert.equal(form.standbyDisplayEnabled, true);
+  assert.equal(save(form, { from: response }).standbyBrightness, '12');
+  const unedited = withLaterEdits(response, submitted, submitted, new Set());
+  assert.equal(unedited.standbyDisplayEnabled, false);
+});
+
 test('turning the standby display off sends brightness 0', () => {
   const from = { ...loaded, standbyDisplayEnabled: true, standbyBrightness: 40 };
   assert.deepEqual(save({ ...from, standbyDisplayEnabled: false }, { from }), {
@@ -104,13 +166,26 @@ test('a second save does not send back schedules another client changed', () => 
     standbyBrightness: 0,
     autowakeupSchedules: '06:30|1111100',
   };
-  const { form, schedules, loaded: after } = savedFormState(response, false);
+  const { form, schedules, loaded: after } = savedFormState(response);
   assert.deepEqual(
     save(withSchedules({ ...form, brewDelay: '1500' }, schedules), { from: after }),
     {
       brewDelay: '1500',
     },
   );
+});
+
+test('a save keeps the dashboard layout, which is stored in the browser', t => {
+  const storage = { getItem: key => (key === 'dashboardLayout' ? 'order-last' : null) };
+  globalThis.window = { localStorage: storage };
+  globalThis.localStorage = storage;
+  t.after(() => {
+    delete globalThis.window;
+    delete globalThis.localStorage;
+  });
+  const { form, loaded: after } = savedFormState({ standbyBrightness: 0 });
+  assert.equal(form.dashboardLayout, 'order-last');
+  assert.equal(after.dashboardLayout, 'order-last');
 });
 
 test('changed wake-up schedules are sent', () => {

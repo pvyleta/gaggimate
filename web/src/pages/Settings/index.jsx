@@ -4,7 +4,14 @@ import { faFileExport } from '@fortawesome/free-solid-svg-icons/faFileExport';
 import { faFileImport } from '@fortawesome/free-solid-svg-icons/faFileImport';
 import { faEllipsisVertical } from '@fortawesome/free-solid-svg-icons/faEllipsisVertical';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { useCallback, useContext, useEffect, useRef, useState } from 'preact/hooks';
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'preact/hooks';
 import { useLocation, useRoute } from 'preact-iso';
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import { t } from '@lingui/core/macro';
@@ -75,6 +82,7 @@ import {
   splitPidString,
   withAutotunePid,
   withEditedKey,
+  withLaterEdits,
   withoutGainKeys,
   withSchedules,
 } from './settingsForm.js';
@@ -196,6 +204,8 @@ export function Settings() {
 
   const [importNotice, setImportNotice] = useState(null);
   const [appliedKeys, setAppliedKeys] = useState(() => new Set());
+  const appliedKeysRef = useRef(appliedKeys); // For a save, which outlives the render it started in.
+  appliedKeysRef.current = appliedKeys;
 
   const [fetchedSettings, setFetchedSettings] = useState(() => getCachedSettings());
   const [isLoading, setIsLoading] = useState(!fetchedSettings);
@@ -236,7 +246,6 @@ export function Settings() {
       const settingsWithToggle = transformFetchedSettings(fetchedSettings);
       const parsedSchedules = parseAutoWakeupSchedules(fetchedSettings.autowakeupSchedules);
       setAutoWakeupSchedules(parsedSchedules);
-      setClock24h(!!fetchedSettings.clock24hFormat);
       setFormData(settingsWithToggle);
       setLoadedData(withSchedules(settingsWithToggle, parsedSchedules));
     } else {
@@ -246,6 +255,12 @@ export function Settings() {
       setAutoWakeupSchedules(defaultSchedules);
     }
   }, [fetchedSettings]);
+
+  // The other pages show times in the format the form has, however it got there: loaded, edited, imported or saved.
+  // Not in useEffect: Preact drops one that is still waiting when the page is left.
+  useLayoutEffect(() => {
+    if (formData.clock24hFormat !== undefined) setClock24h(formData.clock24hFormat);
+  }, [formData.clock24hFormat]);
 
   // Autotune saves its gains on the module by itself. Show them, and listen here rather than on the Calibration tab, so
   // that the result is caught after a switch to another tab.
@@ -271,9 +286,6 @@ export function Settings() {
       setAppliedKeys(prev => withEditedKey(prev, key));
       if (CHECKBOX_KEYS.includes(key)) {
         value = !formData[key];
-      }
-      if (key === 'clock24hFormat') {
-        setClock24h(value);
       }
       if (key === 'standbyDisplayEnabled') {
         value = !formData.standbyDisplayEnabled;
@@ -311,6 +323,7 @@ export function Settings() {
     updateSettingsCache(settings);
     setFormData(prev => ({ ...prev, [key]: value }));
     setLoadedData(prev => ({ ...prev, [key]: value }));
+    setAppliedKeys(prev => new Set([...prev].filter(applied => applied !== key)));
   }, []);
 
   const addAutoWakeupSchedule = () => {
@@ -368,34 +381,53 @@ export function Settings() {
         loadedData,
         appliedKeys,
       );
-      const formDataToSubmit = buildSubmitFormData(fields, restart);
+      // From here on the set collects only keys applied while the save is out.
+      setAppliedKeys(new Set());
+      let isSaved = false;
 
       try {
         if (!(await confirmProfileApply(formData, undefined, new Set(Object.keys(fields))))) return;
+        // The confirmation dialog stops the page, so a result that arrived meanwhile is only handled after this.
+        await new Promise(resolve => setTimeout(resolve));
+        // An autotune finished before the save went out: its gains are stored already, and older ones must not replace them.
+        if (autotunedRef.current !== autotunedBefore) {
+          delete fields.pid;
+          delete fields.kf;
+        }
         let data = await requestSettings({
           method: 'POST',
-          body: formDataToSubmit,
+          body: buildSubmitFormData(fields, restart),
         });
         if (!restart && data.machineHardwareApplyPending) data = await waitForMachineHardware();
+        isSaved = true; // Also when the read below fails: the module has the values, so they are not sent again.
+        setImportNotice(current => (current === importNotice ? null : current));
 
         // An autotune finished while the save was out, and the response may be from before it or after it. Only a new read
         // says which gains the module holds now. If it fails, the response is not applied: the page keeps the result.
-        if (autotunedRef.current !== autotunedBefore) data = await requestSettings();
+        for (let seen = autotunedBefore; seen !== autotunedRef.current; ) {
+          seen = autotunedRef.current;
+          data = await requestSettings();
+        }
 
-        const saved = savedFormState(data, formData.standbyDisplayEnabled);
+        const saved = savedFormState(data);
         updateSettingsCache(data);
-        setFormData(saved.form);
-        // Schedules edited while the save was out stay; they differ from the saved ones, so the next save sends them.
+        // Edits made while the save was out stay; they differ from the saved values, so the next save sends them.
+        setFormData(current =>
+          withLaterEdits(saved.form, formData, current, appliedKeysRef.current),
+        );
         setAutoWakeupSchedules(current =>
           current === submittedSchedules ? saved.schedules : current,
         );
         setLoadedData(saved.loaded);
-        setImportNotice(null);
-        setAppliedKeys(new Set());
       } catch (error) {
         console.error('Failed to save settings:', error);
         window.alert(error.message);
       } finally {
+        if (!isSaved) {
+          const unsavedKeys =
+            autotunedRef.current === autotunedBefore ? appliedKeys : withoutGainKeys(appliedKeys);
+          setAppliedKeys(later => new Set([...unsavedKeys, ...later]));
+        }
         setSubmitting(false);
       }
     },
@@ -404,6 +436,7 @@ export function Settings() {
       loadedData,
       autowakeupSchedules,
       appliedKeys,
+      importNotice,
       tab,
       route,
       isLoading,
@@ -439,7 +472,6 @@ export function Settings() {
       setFormData(prev => ({ ...prev, ...fields }));
       setAppliedKeys(prev => new Set([...prev, ...Object.keys(fields)]));
       if (schedules) setAutoWakeupSchedules(schedules);
-      if (fields.clock24hFormat !== undefined) setClock24h(fields.clock24hFormat);
       if (fields.dashboardLayout !== undefined) setDashboardLayout(fields.dashboardLayout);
       setImportNotice({ error: false, name: file.name, count, ignored });
     } catch (error) {
@@ -457,7 +489,6 @@ export function Settings() {
     setFormData(form);
     setLoadedData(withSchedules(form, schedules));
     setAutoWakeupSchedules(schedules);
-    setClock24h(!!current?.clock24hFormat);
     setImportNotice(null);
     setAppliedKeys(new Set());
   }, [fetchedSettings]);
@@ -587,6 +618,7 @@ export function Settings() {
             <button
               type='button'
               className='btn btn-sm btn-ghost'
+              disabled={submitting && !importNotice.error}
               onClick={importNotice.error ? () => setImportNotice(null) : onDiscardImport}
             >
               {importNotice.error ? t`Dismiss` : t`Discard`}

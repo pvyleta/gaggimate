@@ -1,5 +1,6 @@
 import { createContext } from 'preact';
 import { parseWarningStates } from '../utils/warnings.js';
+import { parseBrewGuard } from '../utils/brewGuard.js';
 import { signal } from '@preact/signals';
 import uuidv4 from '../utils/uuid.js';
 import { isApp } from '../app/platform.js';
@@ -235,6 +236,13 @@ export default class ApiService {
     map('gtv', 'grindTargetVolume', v => v || 0);
     map('gt', 'grindTarget', v => v || 0);
     map('gact', 'grindActive', v => v || false);
+    map('gwh', 'brewHeld', v => !!v); // the boost warm-up holds shots and flushes back
+    map('gwp', 'warmupPhase', v => Number(v) || 0); // 0 idle, 1 boost, 2 coast, 3 settle, 4 done
+    map('gwb', 'boostSecondsLeft', v => Number(v) || 0);
+    map('gwg', 'groupState', v => ['unknown', 'warming', 'warm'][Number(v)] || 'unknown');
+    map('gwt', 'groupSecondsLeft', v => (Number(v) >= 0 ? Number(v) : null)); // null: no estimate
+    map('bg', 'brewGuard', parseBrewGuard);
+    map('gwe', 'groupTempEst', v => (Number(v) >= 0 ? Number(v) : null)); // shown C; null: no estimate
     map('cw', 'currentWeight', v => v || 0);
     map('smartDose', 'smartDose');
     map('bc', 'bluetoothConnected', v => v || false);

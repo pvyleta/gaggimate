@@ -16,7 +16,9 @@ import {
   parseProfileSelection,
   profileProblems,
   profileToForm,
+  profileValuesToForm,
   currentProfileValues,
+  isProfileFieldLocked,
   changedProfileValues,
   profileSupported,
   PROFILE_FIELDS,
@@ -33,9 +35,11 @@ export function MachineProfileControl({
   const { t } = useLingui();
   const fileInput = useRef();
   const [activeId, setActiveId] = useState(null);
+  const [savedSettings, setSavedSettings] = useState(null);
   const refreshActive = () =>
     requestSettings()
       .then(saved => {
+        setSavedSettings(saved);
         setActiveId(parseProfileSelection(saved.machineProfileSelection)?.id || '');
       })
       .catch(() => setActiveId(null));
@@ -139,6 +143,29 @@ export function MachineProfileControl({
     selected ? changedProfileValues(selected, currentValues).map(([key]) => key) : [],
   );
   const modified = selected && problems.length === 0 && !updated && changedKeys.size > 0;
+  // What a newly picked, not yet saved profile replaced: the machine's saved values, without the fields that were edited
+  // since and those the profile locks.
+  const savedValues = savedSettings
+    ? currentProfileValues(
+        savedSettings,
+        savedSettings.machineProfileCapabilities,
+        !!savedSettings.machineHardwareConfiguration,
+      )
+    : {};
+  const replacedValues =
+    selection?.settings && problems.length === 0
+      ? Object.fromEntries(
+          changedProfileValues(selection, savedValues)
+            .map(([key]) => [key, savedValues[key]])
+            .filter(
+              ([key, value]) =>
+                value !== undefined &&
+                !changedKeys.has(key) &&
+                !isProfileFieldLocked(formData, key),
+            ),
+        )
+      : {};
+  const resetValue = key => setFields(profileValuesToForm({ [key]: selected.settings[key] }));
   const formatValue = (key, value) => {
     if (typeof value === 'boolean') return value ? t`Enabled` : t`Disabled`;
     if (PROFILE_FIELDS[key]?.options?.[value]) return PROFILE_FIELDS[key].options[value];
@@ -369,19 +396,33 @@ export function MachineProfileControl({
       {!wizard && (
         <p className='text-sm opacity-70'>
           <Trans>
-            Selecting a profile prefills the values. Save to apply. Choose Custom to edit machine
-            values.
+            Selecting a profile prefills the values. Save to apply. You can change single values and
+            keep the profile.
           </Trans>
+          {formData.machineProfileCapabilities?.dualBoiler && (
+            <>
+              {' '}
+              <Trans>Choose Custom to edit the dual boiler hardware.</Trans>
+            </>
+          )}
         </p>
+      )}
+      {!wizard && Object.keys(replacedValues).length > 0 && (
+        <button
+          type='button'
+          className='btn btn-sm btn-outline'
+          disabled={disabled || busy}
+          onClick={() => setFields(profileValuesToForm(replacedValues))}
+        >
+          <Trans>Keep my current values</Trans>
+        </button>
       )}
       {!wizard && selected && (
         <div className='text-sm'>
           {modified && (
             <div role='status' className='machine-profile-difference flex items-center gap-2'>
               <span>
-                <Trans>
-                  Settings differ from this profile. Reload to restore profile defaults.
-                </Trans>
+                <Trans>Some values differ from this profile. Reload to restore all of them.</Trans>
               </span>
               <button
                 type='button'
@@ -395,19 +436,35 @@ export function MachineProfileControl({
               </button>
             </div>
           )}
-          <details className='mt-2'>
+          <details className='mt-2' open={modified}>
             <summary>
               <Trans>Profile values</Trans>
             </summary>
             <dl className='grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1 pt-2'>
               {Object.entries(selected.settings).map(([key, value]) => {
                 const changed = changedKeys.has(key) && currentValues[key] !== undefined;
+                const label = (PROFILE_FIELDS[key]?.label || key).replace('(Ω)', '(kΩ)');
                 return (
                   <Fragment key={key}>
-                    <dt>{(PROFILE_FIELDS[key]?.label || key).replace('(Ω)', '(kΩ)')}</dt>
+                    <dt>{label}</dt>
                     <dd className={changed ? 'machine-profile-difference font-medium' : ''}>
                       {formatValue(key, value)}
-                      {changed && <> → {formatValue(key, currentValues[key])}</>}
+                      {changed && (
+                        <>
+                          {' → '}
+                          {formatValue(key, currentValues[key])}
+                          <button
+                            type='button'
+                            className='hover:bg-warning/10 ml-1 rounded-md p-1'
+                            aria-label={t`Restore the profile's value: ${label}`}
+                            title={t`Restore the profile's value: ${label}`}
+                            disabled={disabled || busy}
+                            onClick={() => resetValue(key)}
+                          >
+                            <FontAwesomeIcon icon={faRotateRight} />
+                          </button>
+                        </>
+                      )}
                     </dd>
                   </Fragment>
                 );

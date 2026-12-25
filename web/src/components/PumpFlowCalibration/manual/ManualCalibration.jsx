@@ -24,7 +24,7 @@ const live = computed(() => {
 const STEPS_PER_PRESSURE = [STEP.SETUP, STEP.SHORT, STEP.LONG];
 
 export default function ManualCalibration({ currentCoeffs, onApplied }) {
-  const c = useManualCalibration({ currentCoeffs, onApplied });
+  const c = useManualCalibration({ onApplied });
 
   return (
     <div className='space-y-3'>

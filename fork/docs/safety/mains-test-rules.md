@@ -25,8 +25,9 @@ rules step by step, and the [hazard log](hazard-log.md) says what each stop guar
    along (SQ-02). The owner updates from a release with Update in the web UI or the app
    ([ADR 17](../adr/0017-the-module-updates-over-wi-fi.md)). An agent may install a release or a test build with
    `fork/scripts/bench/gm.py update` ([ADR 19](../adr/0019-no-nightly-agents-publish-and-install.md)), after
-   `fork/scripts/dev/install_needs_owner.py`: a build that changes the controller, the J1 link or the module's process
-   code waits for the owner's yes (AGENTS.md hard rule 5, [ADR 23](../adr/0023-what-an-agent-may-install-without.md)).
+   `fork/scripts/dev/install_needs_owner.py`: a build that changes what switches the heater, pump or valve (the paths in
+   that script) waits for the owner's yes (AGENTS.md hard rule 5,
+   [ADR 23](../adr/0023-what-an-agent-may-install-without.md)).
    The first such update was done off mains (SQ-05 stage 2, L-179). USB (COM3) and the ST-Link stay the fallback, under
    rule 1. Updates from upstream's releases, which would break the drop-in (formerly R-17), are closed by T-02.
 5. **Cables at the machine.**

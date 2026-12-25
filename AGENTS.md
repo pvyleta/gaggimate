@@ -158,7 +158,8 @@ Every change goes through a pull request, docs included; the full procedure is i
    uses `--merge`). Swap the issue's label to `status: in review`. Never merge past the gate.
 4. Fix or answer every review comment and failed check, then resolve the thread. From the second round on, push only
    fixes for correctness, safety, a broken check or a real gap in the issue, all in one push; answer the rest in the
-   thread. Never write `@claude` in a comment.
+   thread. Never write `@claude` in a comment. Replies to CodeRabbit and other LLM reviewers, on this repository and on
+   the owner's upstream pull requests, need no yes from the owner; a reply to a human does.
 5. After the merge, fast-forward the main checkout's `master` (git-workflow.md, "After the merge").
 
 ## Documentation conventions
@@ -170,6 +171,14 @@ Every change goes through a pull request, docs included; the full procedure is i
   issue says why, what to do and when it is done (`.github/ISSUE_TEMPLATE/task.yml`), and gets one priority label:
   `P1` (safety, daily use, or blocking other work), `P2` (worth doing once P1 is clear) or `P3` (backlog). Say which in
   your report, and change a label with a comment when an issue's worth changes.
+- An issue's title is `[Type] [Component] What it is about`, such as `[Bug] [Controller] The latch hold does not watch the
+  alt relay`; an old ID comes after the brackets. Pull request titles stay conventional commits.
+  - Type: `Bug` (something is broken), `Feature` (something new or changed for the user or the firmware) or `Request`
+    (any other work: tests, clean-up, docs, bench work, questions).
+  - Component: `DrinksUI`, `WebUI`, `Display` (the module's firmware and the wide display), `Controller`, `Bootloader`,
+    `Simulator`, `App` (the phone app), `Website` (install guide and flash pages), `Tools` (scripts, builds, releases),
+    `CI` (checks and reviewers), `Docs` or `Hardware` (boards and work at the machine). For more than one, take the one
+    where most of the change is.
 - A finding that lasts goes in the doc of its topic or a dated page of `fork/docs/lab-notebook/`; a decision becomes a
   new ADR in `fork/docs/adr/`. The ledger is gone ([ADR 29](fork/docs/adr/0029-docs-with-standard-names.md)); its IDs
   are never reused.

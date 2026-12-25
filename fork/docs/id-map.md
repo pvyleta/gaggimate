@@ -200,24 +200,24 @@ Older records (the ADRs that came from the ledger, the lab notebook) keep the na
 | LEDGER.md section 8 | [hardware/gaggiuino-v3-board.md](hardware/gaggiuino-v3-board.md) |
 | LEDGER.md section 12 | [lab-notebook/dead-ends.md](lab-notebook/dead-ends.md) |
 | LEDGER.md sections 9, 10, 11 | the [hazard log](safety/hazard-log.md), the [ADRs](adr/README.md), [ISSUES.md](ISSUES.md) |
-| HANDOVER.md section 1 | [lab-notebook/handover-2026-12-09.md](lab-notebook/handover-2026-12-09.md) |
-| HANDOVER.md section 2 | [lab-notebook/handover-2026-12-09.md](lab-notebook/handover-2026-12-09.md) |
-| HANDOVER.md section 3 | [lab-notebook/handover-2026-12-09.md](lab-notebook/handover-2026-12-09.md) |
-| HANDOVER.md section 4 | [lab-notebook/handover-2026-12-09.md](lab-notebook/handover-2026-12-09.md) |
-| HANDOVER.md section 5 | [lab-notebook/handover-2026-12-09.md](lab-notebook/handover-2026-12-09.md) |
-| HANDOVER.md section 6 | [lab-notebook/handover-2026-12-09.md](lab-notebook/handover-2026-12-09.md) |
+| HANDOVER.md section 1 | [lab-notebook/handover-2026-12-09.md](https://github.com/pvyleta/gaggimate/blob/af00354380dc69c1cce3a35434cf4e38e47eb52e/fork/docs/lab-notebook/handover-2026-12-09.md) |
+| HANDOVER.md section 2 | [lab-notebook/handover-2026-12-09.md](https://github.com/pvyleta/gaggimate/blob/af00354380dc69c1cce3a35434cf4e38e47eb52e/fork/docs/lab-notebook/handover-2026-12-09.md) |
+| HANDOVER.md section 3 | [lab-notebook/handover-2026-12-09.md](https://github.com/pvyleta/gaggimate/blob/af00354380dc69c1cce3a35434cf4e38e47eb52e/fork/docs/lab-notebook/handover-2026-12-09.md) |
+| HANDOVER.md section 4 | [lab-notebook/handover-2026-12-09.md](https://github.com/pvyleta/gaggimate/blob/af00354380dc69c1cce3a35434cf4e38e47eb52e/fork/docs/lab-notebook/handover-2026-12-09.md) |
+| HANDOVER.md section 5 | [lab-notebook/handover-2026-12-09.md](https://github.com/pvyleta/gaggimate/blob/af00354380dc69c1cce3a35434cf4e38e47eb52e/fork/docs/lab-notebook/handover-2026-12-09.md) |
+| HANDOVER.md section 6 | [lab-notebook/handover-2026-12-09.md](https://github.com/pvyleta/gaggimate/blob/af00354380dc69c1cce3a35434cf4e38e47eb52e/fork/docs/lab-notebook/handover-2026-12-09.md) |
 | HANDOVER.md section 7 | [development/testing.md](development/testing.md) |
 | HANDOVER.md section 8 | [development/troubleshooting.md](development/troubleshooting.md) |
 | HANDOVER.md section 9 | [glossary.md](glossary.md) |
 | HANDOVER.md section 10 | [hardware/sources.md](hardware/sources.md) |
-| HANDOVER.md section 11 | [lab-notebook/handover-2026-12-09.md](lab-notebook/handover-2026-12-09.md) |
-| PLAN.md section 1 | [lab-notebook/plan-2026-12.md](lab-notebook/plan-2026-12.md) |
+| HANDOVER.md section 11 | [lab-notebook/handover-2026-12-09.md](https://github.com/pvyleta/gaggimate/blob/af00354380dc69c1cce3a35434cf4e38e47eb52e/fork/docs/lab-notebook/handover-2026-12-09.md) |
+| PLAN.md section 1 | [lab-notebook/plan-2026-12.md](https://github.com/pvyleta/gaggimate/blob/af00354380dc69c1cce3a35434cf4e38e47eb52e/fork/docs/lab-notebook/plan-2026-12.md) |
 | PLAN.md section 2 | [architecture/overview.md](architecture/overview.md) |
 | PLAN.md section 3 | [safety/mains-test-rules.md](safety/mains-test-rules.md) |
-| PLAN.md section 4 | [lab-notebook/plan-2026-12.md](lab-notebook/plan-2026-12.md) |
-| PLAN.md section 5 | [lab-notebook/plan-2026-12.md](lab-notebook/plan-2026-12.md) |
+| PLAN.md section 4 | [lab-notebook/plan-2026-12.md](https://github.com/pvyleta/gaggimate/blob/af00354380dc69c1cce3a35434cf4e38e47eb52e/fork/docs/lab-notebook/plan-2026-12.md) |
+| PLAN.md section 5 | [lab-notebook/plan-2026-12.md](https://github.com/pvyleta/gaggimate/blob/af00354380dc69c1cce3a35434cf4e38e47eb52e/fork/docs/lab-notebook/plan-2026-12.md) |
 | PLAN.md section 6 | [runbooks/rollback.md](runbooks/rollback.md) |
-| PLAN.md section 7 | [lab-notebook/plan-2026-12.md](lab-notebook/plan-2026-12.md) |
+| PLAN.md section 7 | [lab-notebook/plan-2026-12.md](https://github.com/pvyleta/gaggimate/blob/af00354380dc69c1cce3a35434cf4e38e47eb52e/fork/docs/lab-notebook/plan-2026-12.md) |
 | RELEASES.md | [runbooks/releasing.md](runbooks/releasing.md) |
 | UPSTREAM.md | [runbooks/upstream-merge.md](runbooks/upstream-merge.md) |
 | AT-THE-MACHINE.md | [runbooks/at-the-machine.md](runbooks/at-the-machine.md) |

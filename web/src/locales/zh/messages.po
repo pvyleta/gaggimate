@@ -204,6 +204,10 @@ msgstr "未测量的压力保留其原系数。"
 msgid "A process started on the machine at the same moment, so this run did not start. That process was left running."
 msgstr "机器上在同一时刻启动了另一个过程，因此本次测试未启动。该过程仍在继续。"
 
+#: src/components/LeftOverProfileBanner.jsx
+msgid "A pump tool's run was cut off and left its profile selected, so the machine stays cold."
+msgstr "泵的运行被中断，其曲线仍处于选中状态，因此机器不会加热。"
+
 #: src/pages/Settings/tabs/GeneralTab.jsx
 msgid "Access Point Password"
 msgstr "热点密码"
@@ -595,6 +599,7 @@ msgstr "平均重量流量"
 #: src/components/PumpFlowCalibration/Footer.jsx
 #: src/pages/DashboardSettings/index.jsx
 #: src/pages/Home/BrewConfirmModal.jsx
+#: src/pages/Home/CoolBoilerModal.jsx
 #: src/pages/ProfileEdit/ExtendedProfileForm.jsx
 #: src/pages/ProfileEdit/StandardProfileForm.jsx
 #: src/pages/Settings/tabs/SystemTab.jsx
@@ -668,6 +673,14 @@ msgstr "蓝牙秤"
 msgid "Bluetooth, {rssi}dB (Roundtrip: {lat} ms, Resends: {rtx})"
 msgstr "蓝牙，{rssi}dB（往返：{lat} ms，重发：{rtx}）"
 
+#: src/pages/Home/CoolBoilerModal.jsx
+msgid "Boiler {boiler} °C, stops at {target} °C."
+msgstr ""
+
+#: src/pages/Home/BrewConfirmModal.jsx
+msgid "Boiler {boiler} °C, target {target} °C."
+msgstr ""
+
 #: src/app/notifications.js
 msgid "Boiler at {temperature} °C"
 msgstr "锅炉温度 {temperature} °C"
@@ -675,6 +688,14 @@ msgstr "锅炉温度 {temperature} °C"
 #: src/pages/Settings/PluginCard.jsx
 msgid "Boiler Refill Plugin"
 msgstr "锅炉补水插件"
+
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "Boost Warm-up"
+msgstr ""
+
+#: src/pages/Home/cards/ActionCard.jsx
+msgid "Boost warm-up. Shots once it cools to {targetC} °C."
+msgstr ""
 
 #: src/app/machineStatus.js
 #: src/pages/Home/utils.js
@@ -879,6 +900,10 @@ msgstr "请检查与咖啡机的连接，然后重试。"
 msgid "Choose another machine"
 msgstr "选择其他咖啡机"
 
+#: src/components/MachineProfileControl.jsx
+msgid "Choose Custom to edit the dual boiler hardware."
+msgstr "选择“自定义”以编辑双锅炉硬件。"
+
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "Choose which source to prefer when both hardware and Bluetooth scales are available."
 msgstr "选择同时存在硬件秤和蓝牙秤时优先使用的来源。"
@@ -919,6 +944,7 @@ msgstr "点击打开库。使用下方的导入或将文件拖放到此处进行
 #: src/app/MachineSetup.jsx
 #: src/components/VisualizerUploadModal.jsx
 #: src/pages/Home/BrewConfirmModal.jsx
+#: src/pages/Home/CoolBoilerModal.jsx
 #: src/pages/Settings/PatchNotes.jsx
 #: src/pages/ShotHistory/ConfirmDeleteModal.jsx
 msgid "Close"
@@ -1147,6 +1173,8 @@ msgstr "收敛增益"
 msgid "Convert to Pro"
 msgstr "转换为 Pro"
 
+#: src/pages/Home/BoilerNotice.jsx
+#: src/pages/Home/CoolBoilerModal.jsx
 #: src/pages/Settings/tabs/CalibrationTab.jsx
 msgid "Cool the boiler"
 msgstr "冷却锅炉"
@@ -1159,7 +1187,31 @@ msgstr "已冷却到 {target} °C。"
 msgid "Cooled to {target} °C. The machine is in Standby."
 msgstr "已冷却到 {target} °C。机器处于待机状态。"
 
-#: src/components/PumpFlowCalibration/manual/runShot.js
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Cooled. Close the wand."
+msgstr ""
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Cooling stopped, tank low. Close the wand."
+msgstr ""
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Cooling stopped. Close the wand."
+msgstr ""
+
+#: src/pages/Home/cards/ProfileCard.jsx
+msgid "Cooling the boiler"
+msgstr ""
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Cooling: {degrees} °C"
+msgstr ""
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Cooling: {degrees} °C, about {left} s left"
+msgstr ""
+
+#: src/components/PumpFlowCalibration/manual/putBack.js
 msgid "Could not delete calibration profile: {message}"
 msgstr "无法删除校准曲线：{message}"
 
@@ -1196,10 +1248,6 @@ msgstr "无法加载发行说明"
 msgid "Could not load the saved profile."
 msgstr "无法加载已保存的曲线。"
 
-#: src/components/PumpFlowCalibration/manual/runShot.js
-msgid "Could not put the machine in Standby: {reason}"
-msgstr "无法将机器切换到待机：{reason}"
-
 #: src/pages/ProfileEdit/ProfileImageUpload.jsx
 msgid "Could not read this image."
 msgstr "无法读取此图片。"
@@ -1208,7 +1256,7 @@ msgstr "无法读取此图片。"
 msgid "Could not remove image"
 msgstr "无法移除图片"
 
-#: src/components/PumpFlowCalibration/manual/runShot.js
+#: src/components/PumpFlowCalibration/manual/putBack.js
 msgid "Could not restore previous profile: {message}"
 msgstr "无法恢复之前的曲线：{message}"
 
@@ -1237,7 +1285,6 @@ msgid "Create Profile"
 msgstr "创建曲线"
 
 #: src/components/PumpFlowCalibration/manual/useManualCalibration.js
-#: src/utils/pumpFlowCalibration.js
 msgid "Current coefficients are not numeric: \"{raw}\""
 msgstr "当前系数不是数值：“{raw}”"
 
@@ -2104,6 +2151,10 @@ msgstr "字段"
 msgid "File export failed."
 msgstr "文件导出失败。"
 
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Fill the tank to cool the boiler."
+msgstr ""
+
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Fill the water tank and close the steam knob."
 msgstr "请加满水箱并关闭蒸汽旋钮。"
@@ -2250,6 +2301,10 @@ msgctxt "date range start"
 msgid "From"
 msgstr "从"
 
+#: src/pages/Settings/tabs/MachineTab.jsx
+msgid "From cold, heats the boiler up to 130 °C to warm the group faster. Learns your machine over the first mornings. Keep the portafilter in. Shots and flushes wait for brew temperature."
+msgstr ""
+
 #: src/pages/DashboardSettings/index.jsx
 msgctxt "panel view"
 msgid "Full"
@@ -2331,6 +2386,10 @@ msgstr "全局指标平均值"
 msgid "Go Home"
 msgstr "返回首页"
 
+#: src/components/LeftOverProfileBanner.jsx
+msgid "Go to Standby and select {label}"
+msgstr "进入待机并选择 {label}"
+
 #: src/pages/SetupWizard/WifiStep.jsx
 msgid "Good"
 msgstr "良好"
@@ -2381,6 +2440,14 @@ msgstr "研磨目标"
 #: src/pages/Home/utils.js
 msgid "Grinding"
 msgstr "研磨中"
+
+#: src/pages/Home/cards/ActionCard.jsx
+msgid "Group not warm yet. Press again to brew."
+msgstr ""
+
+#: src/pages/Home/cards/ActionCard.jsx
+msgid "Group warming up."
+msgstr ""
 
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "Hardware"
@@ -2672,6 +2739,10 @@ msgstr "{field} 的值无效：{valueError}"
 msgid "iOS only lets GaggiMate stay connected to your machines while the app is open. Notifications stop a few seconds after you switch to another app or lock your phone."
 msgstr "iOS 仅允许 GaggiMate 在应用打开时与咖啡机保持连接。切换到其他应用或锁屏几秒后，通知将停止。"
 
+#: src/components/MachineProfileControl.jsx
+msgid "Keep my current values"
+msgstr "保留我当前的数值"
+
 #: src/pages/Settings/PluginCard.jsx
 msgid "Keep selected profile"
 msgstr "保持所选曲线"
@@ -2711,6 +2782,10 @@ msgstr "上周"
 #: src/pages/Settings/tabs/CleaningSection.jsx
 msgid "Last: {lastTime} · {shotsSince, plural, one {# shot since} other {# shots since}}"
 msgstr "上次：{lastTime} · {shotsSince, plural, other {此后 # 次萃取}}"
+
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "Leave Steam mode first."
+msgstr "请先退出蒸汽模式。"
 
 #: src/pages/ShotAnalyzer/components/library/LibrarySection.jsx
 msgid "Length (Long)"
@@ -3301,7 +3376,7 @@ msgstr "未添加备注"
 msgid "No other machines found."
 msgstr "未找到其他咖啡机。"
 
-#: src/components/PumpFlowCalibration/manual/runShot.js
+#: src/components/PumpFlowCalibration/manual/putBack.js
 msgid "No other profile found to switch back to."
 msgstr "未找到可切换回去的其他曲线。"
 
@@ -3399,6 +3474,7 @@ msgid "Not connected"
 msgstr "未连接"
 
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
+#: src/components/PumpFlowCalibration/manual/putBack.js
 #: src/components/PumpFlowCalibration/manual/runShot.js
 msgid "Not connected to the machine"
 msgstr "未连接到咖啡机"
@@ -3471,6 +3547,7 @@ msgctxt "pump mode"
 msgid "Off"
 msgstr "关闭"
 
+#: src/pages/Home/BoilerNotice.jsx
 #: src/pages/Home/cards/MachineLevelsCard.jsx
 #: src/utils/metricDefinitions.js
 msgid "OK"
@@ -3562,6 +3639,10 @@ msgstr "打开状态操作菜单"
 #: src/pages/Settings/PluginCard.jsx
 msgid "Open the Home app on your iOS device, select Add Accessory, and enter the setup code shown above."
 msgstr "在 iOS 设备上打开“家庭”App，选择“添加配件”，然后输入上方显示的设置代码。"
+
+#: src/pages/Home/CoolBoilerModal.jsx
+msgid "Open the steam wand into a jug."
+msgstr ""
 
 #: src/pages/ShotAnalyzer/components/EmptyState.jsx
 msgid "Opens imported external shots and profiles temporarily without saving them to the browser library."
@@ -4536,9 +4617,17 @@ msgstr "重启"
 msgid "Restore profile defaults"
 msgstr "恢复配置默认值"
 
+#: src/components/MachineProfileControl.jsx
+msgid "Restore the profile's value: {label}"
+msgstr "恢复配置文件的数值：{label}"
+
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Restoring previous profile..."
 msgstr "正在恢复之前的曲线..."
+
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "Restoring the previous profile is waiting for the connection."
+msgstr "正在等待连接恢复，以恢复之前的曲线。"
 
 #: src/pages/ShotAnalyzer/components/shotChart/controls/chartReplayControls.jsx
 msgid "Resume replay"
@@ -4921,8 +5010,8 @@ msgid "Selected profile"
 msgstr "已选曲线"
 
 #: src/components/MachineProfileControl.jsx
-msgid "Selecting a profile prefills the values. Save to apply. Choose Custom to edit machine values."
-msgstr "选择配置会预填参数，保存后生效。选择“自定义”可编辑咖啡机参数。"
+msgid "Selecting a profile prefills the values. Save to apply. You can change single values and keep the profile."
+msgstr "选择配置文件会预填数值。保存后生效。您可以修改个别数值并保留该配置文件。"
 
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Selecting calibration profile..."
@@ -4972,10 +5061,6 @@ msgstr "设置最大列数。在较小屏幕上会使用更少的列以保持指
 #: src/pages/Settings/index.jsx
 msgid "Settings"
 msgstr "设置"
-
-#: src/components/MachineProfileControl.jsx
-msgid "Settings differ from this profile. Reload to restore profile defaults."
-msgstr "设置与此配置不一致。重新加载以恢复配置默认值。"
 
 #: src/pages/Settings/tabs/GeneralTab.jsx
 msgid "Settings for this phone, like the theme and notifications, are in <0>App Settings</0>. The dashboard layout is in the dashboard's customize view."
@@ -5314,6 +5399,10 @@ msgstr "部分萃取没有萃取时间戳。请选择日期处理方式。"
 msgid "Some shots have no usable shot timestamp. Date filtering may exclude them unless upload time is available."
 msgstr "部分萃取没有可用的萃取时间戳。除非有上传时间，否则日期筛选可能会将其排除。"
 
+#: src/components/MachineProfileControl.jsx
+msgid "Some values differ from this profile. Reload to restore all of them."
+msgstr "部分数值与此配置文件不同。重新加载可全部恢复。"
+
 #: src/pages/ShotAnalyzer/components/shotDetails/ShotDetailsCard.jsx
 #: src/pages/ShotHistory/ShotNotesCard.jsx
 msgid "Sour"
@@ -5395,6 +5484,7 @@ msgid "Start calibration"
 msgstr "开始校准"
 
 #: src/components/BoilerCooling.jsx
+#: src/pages/Home/CoolBoilerModal.jsx
 msgid "Start cooling"
 msgstr "开始冷却"
 
@@ -5542,6 +5632,7 @@ msgid "Still in steam mode"
 msgstr "仍处于蒸汽模式"
 
 #: src/components/BoilerCooling.jsx
+#: src/components/PumpFlowCalibration/Footer.jsx
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "Stop"
@@ -5563,6 +5654,14 @@ msgstr "停止回放并恢复图表"
 #: src/pages/ProfileEdit/ExtendedPhase.jsx
 msgid "Stop when"
 msgstr "停止条件"
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Stopped after 60 s, not cool yet. Check the tank."
+msgstr ""
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Stopped, not cooling. Check the wand and the tank."
+msgstr ""
 
 #: src/pages/ShotAnalyzer/services/analyzer/exitReasons.js
 msgid "Stopped: Manually"
@@ -6012,6 +6111,18 @@ msgstr "磨豆机通过此地址访问 GaggiMate，因此两者需处于同一�
 msgid "The heater runs at full power for up to 10 seconds. The test passes as soon as the boiler temperature has risen by a few degrees, which can take up to 30 more seconds on a larger boiler."
 msgstr "加热器将以全功率运行最多 10 秒。锅炉温度上升几度后即通过测试，较大的锅炉可能还需要最多 30 秒。"
 
+#: src/app/AppSettings.jsx
+msgid "The latest update needs a newer version of the app. Install that first."
+msgstr "最新的更新需要更新版本的应用。请先安装新版应用。"
+
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "The machine did not start the run."
+msgstr "咖啡机未启动本次测试。"
+
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "The machine did not take this run's profile ({reason}), so nothing was started. Wait a moment and try again."
+msgstr "咖啡机未接受本次测试的曲线（{reason}），因此未启动任何过程。请稍候再试。"
+
 #: src/app/appSettings.js
 msgid "The machine has been in steam mode for 5 minutes."
 msgstr "咖啡机已处于蒸汽模式 5 分钟。"
@@ -6024,6 +6135,10 @@ msgstr "咖啡机正忙，请稍后重试。"
 msgid "The machine is busy. Stop the running process and try again."
 msgstr "咖啡机正忙。请停止正在运行的过程后重试。"
 
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "The machine is not ready. The Dashboard shows why."
+msgstr "咖啡机尚未就绪。原因见仪表盘。"
+
 #: src/pages/SetupWizard/index.jsx
 msgid "The machine restarts and connects to your network. Connect this device to {ssid} as well, then open <0>http://{host}</0> or scan the QR code on the machine's display."
 msgstr "咖啡机将重启并连接到你的网络。请将此设备也连接到 {ssid}，然后打开 <0>http://{host}</0> 或扫描咖啡机屏幕上的二维码。"
@@ -6035,6 +6150,14 @@ msgstr "Measure 阶段平均为 {holdPressure} bar，而不是 {pressure} bar。
 #: src/components/PumpFlowCalibration/manual/useManualCalibration.js
 msgid "The Measure phase lasted {holdTime} s of {holdSeconds} s. Was the run stopped early?"
 msgstr "Measure 阶段持续了 {holdTime} 秒（共 {holdSeconds} 秒）。运行是否提前停止了？"
+
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "The mode or profile was changed on the machine while the connection was down, so this run did not put it in Standby."
+msgstr "连接中断期间，咖啡机上的模式或曲线已更改，因此本次测试没有将其切换到待机状态。"
+
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "The mode or profile was changed on the machine, so this run did not start."
+msgstr "咖啡机上的模式或曲线已更改，因此本次测试未启动。"
 
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "The physical reservoir sensor takes priority."
@@ -6051,6 +6174,10 @@ msgstr "此配置可能在这次萃取记录后已被更新。你可以在配置
 #: src/pages/Settings/PluginCard.jsx
 msgid "The profile's dose is saved to the shot history."
 msgstr "曲线的粉量会保存到萃取历史中。"
+
+#: src/components/PumpFlowCalibration/manual/useManualCalibration.js
+msgid "The pump model on the machine changed between the two runs at {pressure} bar. Repeat both runs."
+msgstr "在 {pressure} bar 的两次测试之间，咖啡机上的泵模型发生了变化。请重做两次测试。"
 
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "The pump never drops below this while it has a pressure or flow target above zero, so the motor driver does not shut down mid-shot. 0 turns it off."
@@ -6079,6 +6206,10 @@ msgstr "萃取记录中没有 {pressure} bar 的 Measure 阶段。运行是否�
 #: src/components/PumpFlowCalibration/manual/useManualCalibration.js
 msgid "The shot log shows no pump flow."
 msgstr "萃取记录中没有水泵流量。"
+
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "The stop is waiting for the connection. To stop the run now, stop it at the machine."
+msgstr "停止操作正在等待连接恢复。如需立即停止本次测试，请在咖啡机上停止。"
 
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "The temperature did not rise. Check the heater wiring, the SSR and the thermal fuses."
@@ -6124,6 +6255,10 @@ msgstr "主题"
 #: src/pages/Settings/tabs/GeneralTab.jsx
 msgid "Theme & Notifications"
 msgstr "主题与通知"
+
+#: src/components/LeftOverProfileBanner.jsx
+msgid "There is no other profile to brew with. Create one on the Profiles page."
+msgstr "没有其他可用于冲煮的曲线。请在曲线页面创建一条。"
 
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "Thermal Feedforward Gain"
@@ -6234,6 +6369,14 @@ msgstr "切换固定曲线优先"
 #: src/pages/ShotAnalyzer/components/library/LibrarySection.jsx
 msgid "Toggle pinned shots first"
 msgstr "切换固定萃取优先"
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Too hot to brew: {degrees} °C. Wait for {limit} °C, about {minutes} min."
+msgstr ""
+
+#: src/pages/Home/BoilerNotice.jsx
+msgid "Too hot to brew: {degrees} °C. Wait for {limit} °C."
+msgstr ""
 
 #: src/pages/ShotAnalyzer/components/analysisTable/AnalysisTable.jsx
 #: src/pages/Statistics/components/PhaseStatistics.jsx

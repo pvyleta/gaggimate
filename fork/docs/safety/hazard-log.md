@@ -53,18 +53,19 @@ first cannot be told: the cutout is a second stop, not one that opens early and 
 | ID | Hazard | Harm | Can it happen here | What stops it today |
 |---|---|---|---|---|
 | H-01 | Boiler overheats, reading true | Medium | Yes | 170 C cut-off, task watchdog, fail-safe; the cutout and the thermal fuse |
-| H-02 | Boiler overheats, reading wrong but plausible | Medium | Yes | Heater-rise check (ADR 43; not yet tried on the machine), the standby timeout, the cutout and the thermal fuse |
+| H-02 | Boiler overheats, reading wrong but plausible | Medium | Yes | Heater-rise check (ADR 43; in daily use, never made to trip on the machine), the standby timeout, the cutout and the thermal fuse |
 | H-03 | Heater stuck on in hardware | Medium | Yes | Only the cutout, the thermal fuse and the power switch |
 | H-04 | Loads switch on at power-up or reset | Low | The valve, for microseconds to milliseconds, on a BlackPill with an LED on PC13 (assumed); the rest no | Hardware, then the bootloader and each image's first instructions |
 | H-05 | Pump left on when the zero-cross stops | Low | Yes | Zero-cross watchdog (T-71) |
 | H-06 | Pump or valve stuck on in hardware | Low | Yes, rare | Only the power switch and the pump's fuse |
 | H-07 | Outputs left on when the module goes away | Low | Yes | 20 s link-loss stop |
-| H-08 | The machine starts by itself | Low | Yes | Switch resync (T-69, T-96); nothing against a network user |
+| H-08 | The machine starts by itself | Low | Yes | Switch resync (T-69, T-96); nothing against a network user or, once the wide display is fitted, a stray touch |
 | H-09 | Pump driven on a wrong pressure reading | Low | Yes | The OPV; the stale-pressure stop (T-72) |
 | H-10 | Pressure or hot water where nobody expects it at idle | Low | Yes | The valve's rest state (UNVERIFIED); accepted (ADR 33) |
 | H-11 | A bad firmware image on a board | Low | Yes | Release-only installs, image checks, slots with trial; outputs off throughout |
 | H-12 | Electric shock while working on the machine | High | Yes | The mains rules |
 | H-13 | Controller firmware faults or hangs | Low | Yes | Fail-safe, task watchdog, hardware watchdog |
+| H-14 | Steam or boiling water at the group or the wand after steaming | Medium | Yes | No shot above 98 C (ADR 53); nothing against a flush |
 
 ## Hazards
 
@@ -72,7 +73,8 @@ first cannot be told: the cutout is a second stop, not one that opens early and 
 
 - **Cause.** The heater is driven past the setpoint by the controller itself: a fault in the PID or the setpoint path, a
   command that lands just after a stop (the race in faults-and-watchdog.md section 7.3, *The latch hold*), the heater task
-  stalled with its pin high, or a hung processor. Also an autotune that runs too long.
+  stalled with its pin high, or a hung processor. Also an autotune that runs too long. The optional boost warm-up
+  (ADR 50) raises the module's setpoint on purpose, to at most 130 C for at most 6 minutes, well below the cut-off.
 - **Can it happen here.** Yes; it is software.
 - **Harm.** Medium. The boiler is sealed while the steam knob is shut, so its pressure follows its temperature: about
   4.4 bar above the air at 155 C (steam), 6.9 bar at 170 C and 9 bar at 180 C, the thermal fuse (DERIVED from steam
@@ -92,7 +94,8 @@ first cannot be told: the cutout is a second stop, not one that opens early and 
   resumes (`runaway.robot`); a stalled task, the heater's with the heater on among them, and a fault turn every output
   off (`safety.robot`). BENCH: the outputs read
   off over SWD at a stop (T-13). The 170 C stop has never tripped on the machine, which is as it should be.
-- **Open.** Nothing that changes the risk. T-83 (#174) asks for machine evidence of the cut-off.
+- **Open.** Nothing that changes the risk. Machine evidence of the cut-off (T-83): accepted, skipped on the owner's word
+  (2026-12-24, #431). It cannot be tried on the machine without overheating the boiler.
 
 ### H-02: The boiler overheats while its reading looks normal
 
@@ -123,10 +126,16 @@ Was R-26 and R-T95-1.
   - A reading that freezes at a fault, drops to 0 C or below, or fails half its reads trips the sensor-error count
     (H-01): that covers an open or unplugged thermocouple, not a short or a loose one.
 - **Established.** DERIVED (faults-and-watchdog.md section 7). The check: host-tested (36 cases,
-  `test_heater_rise_guard`), sim-tested (`heater_rise.robot`). Not yet seen on the machine.
-- **Open.** Not yet tried on the machine (T-93, #184): a cold heat-up and a steam session with the check on, after an
-  autotune, show whether it trips falsely. In the model's slow version this machine's window is within 0.5 s of a false
-  trip (faults-and-watchdog.md section 7.5).
+  `test_heater_rise_guard`), sim-tested (`heater_rise.robot`). On the machine in daily use since 2026-12-13
+  (UNVERIFIED: from the install's report, with no log line kept;
+  [lab notebook, 2026-12-24](../lab-notebook/2026-12-24.md)); it was never made to trip there.
+- **Open.** Nothing planned. A recorded run on the machine (T-93): accepted, skipped on the owner's word (2026-12-24,
+  #431); daily use with the check on stands in for it. The owner remembers no error 65 in those days and no autotune
+  after 2026-12-13 (a recollection, UNVERIFIED). The window in force was not read. With no stored step response it was
+  35 s or 45 s, depending on whether the Gaggia Classic profile was still selected (it was on 2026-12-07 and was not on
+  2026-12-24), and it is 35 s since that profile was selected again on 2026-12-24 (DERIVED, ADR 44). In the model's slow
+  version the 20.9 s window, calculated from this machine's measurement (T-27), is within 0.5 s of a false trip
+  (faults-and-watchdog.md section 7.5). A false trip stops the heater until a restart and shows error 65.
 
 ### H-03: The heater is stuck on in hardware
 
@@ -174,7 +183,9 @@ Was R-07.
   registers and flash; every STM32 controller build fails unless that is its first call
   (`fork/scripts/build/stm32_sources.py`). BENCH, outputs read low over SWD from 2 ms after a reset (L-168). The pin's level with an LED is
   DERIVED, not measured.
-- **Open.** Whether one mains half-cycle moves the valve (UNVERIFIED). The pin's level on a board with an LED, measured.
+- **Open.** Nothing planned. Not measured: whether one mains half-cycle moves the valve, and the pin's level on a board
+  with an LED (both UNVERIFIED). The owner chose to assume the less favourable answer instead of checking a board
+  (2026-12-10, [ADR 36](../adr/0036-blackpills-are-assumed-the-less-favourable-variant.md)).
 
 ### H-05: The pump stays on when the zero-cross stops
 
@@ -231,16 +242,21 @@ Was R-24.
     watchdog reset, a fault, a brown-out, an update), and at power-on with startup mode Brew (L-194).
   - Anyone on the home network can start a shot, a flush, hot water or steam: the web UI and its WebSocket have no login
     (upstream's design). HomeKit needs pairing first, and MQTT only publishes.
+  - On the wide touch display ([ADR 47](../adr/0047-a-wide-touch-display-replaces-the-module.md)), a touch nobody meant: a
+    splash, steam, a cloth or a bad read of the touch chip presses Start, or wakes the machine from Standby into heating.
+    One read is enough for a press (`WideDriver::readTouch()`).
 - **Can it happen here.** Yes. The owner's rockers latch. One bench power-up started a shot by itself before T-96
-  (L-T96-1).
+  (L-T96-1). By touch not yet: the display is not on the machine (#374).
 - **Harm.** Low: hot water from the group head into the drip tray, or Steam mode heating with nobody there, which a stock
   Classic with its steam switch on does too. A hand under the group at that moment could be scalded.
 - **What stops it today.** The module's switch resync (T-69, widened by T-96; `GM_SWITCH_RESYNC`): a rocker found on within
   5 s of a link-up is its state, not a press, until it has been off. Each process ends by itself (profile end, 120 s of
-  hot water, 10 minutes of steam pump) and the standby timeout ends heating. Nothing limits a user on the network.
+  hot water, 10 minutes of steam pump) and the standby timeout ends heating. Nothing limits a user on the network, and
+  nothing tells a stray touch from a meant one.
 - **Established.** Host-tested (`test_switch_resync`). BENCH: with T-96, two power-ups with the brew rocker on started no
-  shot, off mains (L-T96-1); not yet on mains.
-- **Open.** The network is the owner's to secure; no firmware change proposed.
+  shot, off mains (L-T96-1); not yet on mains. The touch: VERIFIED in code; how often the chip misreports is UNVERIFIED.
+- **Open.** The stray touch (#441), before the display goes on the machine. The network is the owner's to secure; no
+  firmware change proposed.
 
 ### H-09: The pump is driven on a wrong pressure reading
 
@@ -327,8 +343,24 @@ Was R-16.
 - **Established.** Host-tested and sim-tested (`safety.robot`, `fault_traps.robot`, `reset_flags.robot`). BENCH: the
   outputs read off over SWD at a stop (T-13); daily use on mains since 2026-12-07 (L-167); the traps and a stalled
   rocker or heater task on the board, off mains, 2026-12-11 (#219).
-- **Open.** A day of use with the rocker tasks watched (#218); a stalled pump task with its gate on, which needs mains
-  (#175).
+- **Open.** Nothing planned. A day of use with the rocker tasks watched: accepted on the owner's word (2026-12-24, #431);
+  daily use since 2026-12-12 stands in for it. A stalled pump task with its gate on, which needs mains: accepted,
+  skipped on the owner's word (same day); it passes in the simulator, and the same stop was seen on the board off mains
+  for the heater and brew-switch tasks (#219).
+
+### H-14: Steam or boiling water comes out after steaming
+
+- **Cause.** The boiler stays far above brew temperature after steam: 157 C on return to Brew, and about 17 minutes to
+  93 C (BENCH 2026-12-24, #380). Water let out then leaves partly as steam.
+- **Can it happen here.** Yes, after every steam session, by a shot, a flush, or cooling the boiler.
+- **Harm.** Medium: a scald at the group head or the wand.
+- **What stops it today.** The module starts no shot above 98 C, or above a hotter profile's target plus 2 C
+  ([ADR 53](../adr/0053-no-shot-on-an-overheated-boiler.md)). Cooling goes out of the steam wand, starts only after a
+  person confirmed where the steam comes out, and ends by itself within 60 s, or within 20 s of the boiler no longer
+  cooling. A flush is held only during a boost warm-up (ADR 50): after steam it lets steam out at the group.
+- **Established.** Host-tested (`test_brew_guard`) and sim-tested (`BrewGuardTests`), against a simple boiler model. Not on
+  the machine.
+- **Open.** A cooling on the machine: how much steam comes first, and how long it takes.
 
 ## Former risk entries
 

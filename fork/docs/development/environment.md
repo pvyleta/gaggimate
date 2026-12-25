@@ -87,7 +87,7 @@ Python packages in the user site, all installed with the owner's yes:
 Check with `python -m pip check` and `python ~/.platformio/packages/tool-esptoolpy/esptool.py version`. When the esptool
 packages went in (2026-12-07), `esptool.py version` printed 4.9.0, `espsecure.py --help` loaded,
 `espefuse.py --chip esp32s3 --virt summary` and `check_error` ran to the end on a virtual chip (exit 0), and `pip check`
-found no broken requirements (VERIFIED). No stand-in module on `PYTHONPATH` is needed any more.
+found no broken requirements (VERIFIED).
 
 ### 2.3 Host compiler for the native tests
 
@@ -192,7 +192,7 @@ compiled and never go stale.
 switch to the script's set-up waits for the owner (T-59): run the script with `-DryRun` and read it (it would copy the
 hook into `~\.ccache`, update the hook's path in the comment of `ccache.conf` and point `PLATFORMIO_EXTRA_SCRIPTS`
 there; `CCACHE_DIR` and `base_dir` stay as they are, so the warm cache stays valid), run it for real, restart the Claude
-app, VS Code and the terminals, then delete `~\bin\pio_ccache.py`. Not checked yet (as of 2026-12-09): the display envs
+app, VS Code and the terminals, then delete `~\bin\pio_ccache.py`. Not checked yet: the display envs
 through the repository's hook, and the script itself against the real user environment.
 
 Not set up (looked at on 2026-12-08; lab notebook): more PlatformIO jobs (it already runs one per core), Defender
@@ -291,15 +291,15 @@ Commits use a repository-local `user.name` and `user.email`, the email being the
 Only the owner can push a workflow that uses the token's right to approve: a pull request from a fork gets a read-only
 token, and the upstream workflows that ask for `pull-requests: write` are disabled.
 
-**Workflows** (state read 2026-12-12):
+**Workflows** (state read 2026-12-24):
 
 | Workflow | File | State | What |
 |---|---|---|---|
 | Fork CI | `fork-ci.yml` | active | The fork's checks (4.2). |
 | Fork sim nightly | `fork-sim-nightly.yml` | active | The whole BlackPill simulator suite on `master` (4.2). |
 | Claude review | `claude-review.yml` | active | The required review and approval (4.3). |
-| Fork upstream reviews | `fork-upstream-reviews.yml` | active | Hourly since 2026-12-23 (#420): copies new review comments, reviews and comments on the owner's open upstream pull requests into the issue "Review comments on upstream pull requests", each in a code block so it pings no one and links nothing back. The Claude scheduled task "Upstream PR review comments" (set up 2026-12-23 in the owner's claude.ai project, daily 19:13 UTC, a new thread each run) handles them and marks each with a :+1:. Closing the issue does not stop the copies; disabling the workflow does. |
-| CodeRabbit trigger | `fork-coderabbit.yml` | active | Posts `@coderabbitai review` on every push to a pull request into `master` or a `feature/*` branch (4.3, ADR 51); its required job `coderabbit` waits while CodeRabbit's review runs (ADR 52). |
+| Fork upstream reviews | `fork-upstream-reviews.yml` | active | Hourly: copies new review comments, reviews (one without text only when it approves or requests changes), comments, closes and merges of the owner's upstream pull requests, open or closed in the last 7 days, into the issue "Review comments on upstream pull requests", each in a code block so it pings no one and links nothing back. The Claude scheduled task "Upstream PR review comments" (set up 2026-12-23 in the owner's claude.ai project, daily 19:13 UTC, a new thread each run) handles them and marks each with a :+1:. Closing the issue does not stop the copies; disabling the workflow does. |
+| CodeRabbit trigger | `fork-coderabbit.yml` | active | Posts `@coderabbitai review` on every push to a pull request into `master` or a `feature/*` branch (4.3, ADR 51); its required job `coderabbit` waits while CodeRabbit's review runs (ADR 52). Also when the base branch changes (4.3), and an edited title or description runs `coderabbit` again without asking CodeRabbit. |
 | Claude | `claude.yml` | disabled manually | The Claude GitHub Action, on the owner's `@claude` only (4.3). Disabled 2026-12-12: in over 1,200 runs it never completed one, and every comment and review started a skipped run. |
 | CodeQL | none (default setup) | active | 4.3 |
 | `check.yml` | `check.yml` | active | Upstream's: `platformio check` on the stock `display` (not blocking) and `controller` envs. |
@@ -308,7 +308,7 @@ token, and the upstream workflows that ask for `pull-requests: write` are disabl
 | Deploy PR Preview | `pr-flash.yml` | disabled manually | Upstream's: it deploys previews with `contents: write` and `pull-requests: write`. |
 | Fork APK | `fork-apk.yml` | active (2026-12-11) | The fork's phone app (#325, releasing.md section 10): builds the `fork` Android build type when a release is published and attaches the APK; `contents: write` only in its publish job. JDK 21 (Temurin), the runner's Android SDK, Node from `.nvmrc`. |
 | Fork Pages | `fork-pages.yml` | active (2026-12-11) | The install guide in `fork/site/`, published to GitHub Pages on a push to `master` that changes it, on a published release and by hand (see the install guide below). |
-| Fork PR conflicts | `fork-pr-conflicts.yml` | active (2026-12-19) | After every push, for the pull requests into and from the pushed branch: Claude Sonnet merges the base into a conflicted pull request of the owner's, or the pull request gets the `conflict` label and a comment ([ADR 49](../adr/0049-a-workflow-resolves-merge-conflicts.md)). Pushes through the Claude GitHub App. Since 2026-12-20 the resolve job runs in a `workflow_dispatch` run that the check job starts on `master` (claude-code-action refuses push events), with `allowed_bots: github-actions`; check and resolve have `pull-requests: write` for the label and comment (#398). |
+| Fork PR conflicts | `fork-pr-conflicts.yml` | active (2026-12-19) | After every push, for the pull requests into and from the pushed branch: Claude Sonnet merges the base into a conflicted pull request of the owner's, or the pull request gets the `conflict` label and a comment ([ADR 49](../adr/0049-a-workflow-resolves-merge-conflicts.md)). Pushes through the Claude GitHub App. The resolve job runs in a `workflow_dispatch` run that the check job starts on `master` (claude-code-action refuses push events), with `allowed_bots: github-actions`; check and resolve have `pull-requests: write` for the label and comment (#398). Leaves a conflict in a safety or merge-gate file to a person, Claude may push only to the pull request's own branch and only changes to the conflicted files (a pre-push hook checks), and a run started by hand with a number tries a labelled pull request again (#437). |
 
 Upstream's workflows are disabled in the settings, not in the files. Keep them off: a new upstream workflow arrives
 enabled with an upstream merge, so check after one. `fork/scripts/release/release_fork.sh` refuses to run while any
@@ -320,7 +320,7 @@ workflow that publishes releases is active on the fork.
 |---|---|---|---|
 | `CLAUDE_CODE_OAUTH_TOKEN` | 2026-12-08 | the Claude review, the Claude GitHub Action and `fork-pr-conflicts.yml` | `claude setup-token` (4.5) |
 | `SONAR_TOKEN` | 2026-12-08 | the `sonar` job | SonarQube Cloud (4.5) |
-| `CODERABBIT_TRIGGER_TOKEN` | asked for 2026-12-23 | `fork-coderabbit.yml` | the owner's fine-grained token: this repository only, Pull requests read and write, one year (4.3) |
+| `CODERABBIT_TRIGGER_TOKEN` | 2026-12-23, working since then | `fork-coderabbit.yml` | the owner's fine-grained token: this repository only, one year (4.3). Which permissions it needs is not verified |
 | `MATEUINO_KEYSTORE_BASE64`, `MATEUINO_KEYSTORE_PASSWORD`, `MATEUINO_KEY_ALIAS`, `MATEUINO_KEY_PASSWORD` | 2026-12-12 | `fork-apk.yml`: the APK's signing key | `keytool` on the owner's PC, key and passwords in a folder outside the repo (back it up), releasing.md section 10.2 |
 
 **Labels and the project board.** Work is tracked in GitHub Issues with labels and one
@@ -335,11 +335,11 @@ workflow that publishes releases is active on the fork.
 | `safety`, `needs: owner`, `needs: machine`, `on hold`, `shelved` | ADR 27 (2026-12-09) | Touches a safety path; waits for the owner's decision; waits for the owner's hands at the machine; parked; set aside by the owner. |
 | `side-quest` | not recorded | A larger piece of work whose cards are sub-issues. |
 | `status: in progress`, `status: in review` | 2026-12-12 | Someone works on the issue; its pull request is open. At most one; the closed issue needs none. Labels because agents can't reach the project board from cloud sessions. |
-| `conflict` | 2026-12-19 | The pull request does not merge into its base, and `fork-pr-conflicts.yml` could not resolve it: merge the base in by hand. The workflow adds and removes it ([ADR 49](../adr/0049-a-workflow-resolves-merge-conflicts.md)). |
+| `conflict` | 2026-12-19 | The pull request does not merge into its base, and `fork-pr-conflicts.yml` could not resolve it or left it to a person: merge the base in by hand. The workflow adds and removes it ([ADR 49](../adr/0049-a-workflow-resolves-merge-conflicts.md)). |
 
 **Dependabot** (`.github/dependabot.yml`): npm in `web/` weekly with grouped updates, npm in
-`fork/web-tests/` monthly (since 2026-12-23, #403), and the Actions monthly: those of
-the workflows and, since 2026-12-11 (#240), those of the composite actions in `.github/actions/*`, which use
+`fork/web-tests/` monthly, and the Actions monthly: those of
+the workflows, those of the composite actions in `.github/actions/*`, which use
 `actions/cache`, `actions/setup-python` and `actions/upload-artifact` too.
 
 ### 4.2 The fork's CI
@@ -360,18 +360,18 @@ runs everything.
 | Job | Runs when | What it installs and runs |
 |---|---|---|
 | `changes` | always | Finds the base commit and decides which jobs are needed (above). |
-| `format` | always | Python 3.11, `pip install clang-format==20.1.8`, fetches upstream's `master` to find the fork's own files, then `fork/scripts/ci/check_format.sh`: fails on a changed line that clang-format would rewrite and on a file the fork added that is not formatted, except the generated `fork/ui-wide/eez/`, which `build_wide_ui.sh` formats (since 2026-12-15, #371). A failure of `git clang-format` itself (an exit above 1, or 1 with no diff) fails it too (since 2026-12-11, #240; before, it passed as "formatted"). |
-| `doc-refs` | always | Python 3.12 (since 2026-12-11, #240, for unittest's exit 5 when it ran no tests: a test file below that was renamed, moved or emptied fails the job; 3.11 passed it with "Ran 0 tests"), `markdown-it-py` from `fork/scripts/ci/doc-refs-requirements.txt` (hash-pinned), then `fork/scripts/ci/check_doc_refs.py`: fails on an ID in a source file that the docs do not define ([ADR 18](../adr/0018-helpful-ids-stay-in-code-comments.md)) and on a relative link in the fork's Markdown (`fork/`, `AGENTS.md`, `CLAUDE.md`) that points at no tracked file. Also the host tests of `check_doc_refs.py`, `claude_review.py`, `shard_robot.py`, `fork/scripts/dev/install_needs_owner.py` (the install gate of AGENTS.md hard rule 5), `fork/scripts/build/test_slot_layout.py` (the Python copies of the slot header layout against `gm_slots_logic.h`; since 2026-12-11) and `fork/scripts/build/test_merge_module_image.py` (the module's first-install image; since 2026-12-11). Since 2026-12-15 (#371) also `check_wide_ui.py` and its tests: the wide display's generated UI declares the same screens, variables and actions as upstream's ([ADR 47](../adr/0047-a-wide-touch-display-replaces-the-module.md)). Since 2026-12-11 (#321) also Node from `.nvmrc` and `node --test "fork/site/stlink/test/*.test.js"`: the install guide's browser ST-Link flasher against a simulated ST-Link and STM32F411. |
+| `format` | always | Python 3.11, `pip install clang-format==20.1.8`, fetches upstream's `master` to find the fork's own files, then `fork/scripts/ci/check_format.sh`: fails on a changed line that clang-format would rewrite and on a file the fork added that is not formatted, except the generated `fork/ui-wide/eez/`, which `build_wide_ui.sh` formats. A failure of `git clang-format` itself (an exit above 1, or 1 with no diff) fails it too. |
+| `doc-refs` | always | Python 3.12 (for unittest's exit 5 when it ran no tests: a test file below that was renamed, moved or emptied fails the job), `markdown-it-py` from `fork/scripts/ci/doc-refs-requirements.txt` (hash-pinned), then `fork/scripts/ci/check_doc_refs.py`: fails on an ID in a source file that the docs do not define ([ADR 18](../adr/0018-helpful-ids-stay-in-code-comments.md)) and on a relative link in the fork's Markdown (`fork/`, `AGENTS.md`, `CLAUDE.md`) that points at no tracked file. Also the host tests of `check_doc_refs.py`, `claude_review.py`, `shard_robot.py`, `fork/scripts/dev/install_needs_owner.py` (the install gate of AGENTS.md hard rule 5), `fork/scripts/build/test_slot_layout.py` (the Python copies of the slot header layout against `gm_slots_logic.h`) and `fork/scripts/build/test_merge_module_image.py` (the module's first-install image). Also the tests of `fork/scripts/bench/gm.py` and `drill.py` (`pip install websocket-client==1.8.0`), `check_upstream_stock.py` and `fork/scripts/dev/prepare_checkout.py`. Also `check_wide_ui.py` and its tests: the wide display's generated UI declares the same screens, variables and actions as upstream's ([ADR 47](../adr/0047-a-wide-touch-display-replaces-the-module.md)). Also the tests of `coderabbit_wait.py` ([ADR 52](../adr/0052-the-gate-waits-for-a-running-coderabbit-review.md)) and `upstream_reviews.py` (#420). Also Node from `.nvmrc` and `node --test "fork/site/stlink/test/*.test.js"`: the install guide's browser ST-Link flasher against a simulated ST-Link and STM32F411. |
 | `stm32` | code | `fork/scripts/ci/build_report.sh` builds `controller-stm32-blackpill`, its slot builds `-a` and `-b`, `stm32-bootloader`, and the test-fault builds `controller-stm32-blackpill-faulttest` and `-faulttest-a`, and reports their flash, RAM and image sizes in the job summary. It fails if `nm` finds `gm_test_fault_poll` in a daily image or not in a test-fault one (the two test-fault builds and the check added 2026-12-11, #235). |
 | `stock` | code, pull requests only | `fork/scripts/ci/compare_images.sh <base> controller`: fails if the stock controller differs from the base's, unless the pull request has the label `stock-binary-changed`. |
-| `module` | code | Node from `.nvmrc`, then `scripts/build_webui.sh`, `fork/scripts/build/build_controller_images.sh` and `display-headless-n16r8`, then merges the module's first-install image (`fork/scripts/build/merge_module_image.py`) and uploads it as the artifact `display-headless-n16r8-factory`, kept 7 days (since 2026-12-11). Since 2026-12-23 (#373) the same for the wide display, `display-wide-191`, and `build_report.sh` fails if a display image other than the demo's holds the simulator's controller. |
+| `module` | code | Node from `.nvmrc`, then `scripts/build_webui.sh`, `fork/scripts/build/build_controller_images.sh` and `display-headless-n16r8`, then merges the module's first-install image (`fork/scripts/build/merge_module_image.py`) and uploads it as the artifact `display-headless-n16r8-factory`, kept 7 days. The same for the wide display, `display-wide-191`, and `build_report.sh` fails if a display image other than the demo's holds the simulator's controller. Also builds the desk demo, `display-wide-demo`, and keeps nothing of it. The artifacts are for the bench only: they hold the merge with the base branch and are stamped `v0.0.0-g<merge commit>` ([wide-display.md](../hardware/wide-display.md) section 5 says what to install). |
 | `native` | code | Every host test suite (`python3 -m platformio test -e native`), with the OTA load test against `test/ota_common/chaos_server.py` (port 8765, 60 iterations). |
-| `sim` | code | apt `libsdl2-dev` (from universe, which the job enables because the `ubuntu-26.04` runner image does not, #215), `pip install websocket-client==1.8.0`, Node from `.nvmrc`, `build_webui.sh`, `display-sim`, then `fork/scripts/sim_tests/run_suite.py`: the simulator headless, the black-box tests against it. Since 2026-12-15 (#371) the same tests a second time against `display-sim-wide`, the wide display's simulator (`GM_SIM_ENV`). |
+| `sim` | code | apt `libsdl2-dev` (from universe, which the job enables because the `ubuntu-26.04` runner image does not, #215), `pip install websocket-client==1.8.0`, Node from `.nvmrc`, `build_webui.sh`, `display-sim`, then `fork/scripts/sim_tests/run_suite.py`: the simulator headless, the black-box tests against it. The same tests a second time against `display-sim-wide`, the wide display's simulator (`GM_SIM_ENV`). |
 | `stm32-sim` | stm32sim | The BlackPill simulator's Robot tests without the ones tagged `slow`, in two shards on two runners ([ADR 25](../adr/0025-ci-runs-the-blackpill-sim-robot.md)); below. Limit 30 minutes per shard. |
-| `web` | web | `npm ci`, `npm run lint:check`, `node --test`, `npm run build`. Among the tests, `web/test/catalogs.test.js` fails on a message in `web/src` that is in no `web/src/locales/*/messages.po`, which the built UI would show as its ID; `npm run i18n:extract` adds it. Empty translations pass (since 2026-12-11, #288). |
-| `web-browser` | web | `npm ci` in `web/` and `fork/web-tests/`, `npx playwright install --with-deps chromium firefox webkit` (universe enabled first, as in `sim`), then `npm test`: the built web UI in the three browsers against a mocked machine. A failed test runs once more with a trace; when the job fails, the report with screenshots and traces is the artifact `web-browser-report`, kept 14 days (since 2026-12-23, #403). |
+| `web` | web | `npm ci`, `npm run lint:check`, `node --test`, `npm run build`. Among the tests, `web/test/catalogs.test.js` fails on a message in `web/src` that is in no `web/src/locales/*/messages.po`, which the built UI would show as its ID; `npm run i18n:extract` adds it. Empty translations pass. |
+| `web-browser` | web | `npm ci` in `web/` and `fork/web-tests/`, `npx playwright install --with-deps chromium firefox webkit` (universe enabled first, as in `sim`), then `npm test`: the built web UI in the three browsers against a mocked machine. A failed test runs once more with a trace; when the job fails, the report with screenshots and traces is the artifact `web-browser-report`, kept 14 days. |
 | `cppcheck` | code | `pio check` (cppcheck) on the STM32 env over the controller-side files the fork added (`fork/scripts/ci/cppcheck_fork.sh`): fails on a medium or high finding, not on a low one. Upstream's `check.yml` covers `src/controller` and `src/display` on the ESP32 envs. |
-| `sonar` | `SONAR_TOKEN` is set; pushes to `master` and pull requests into it | A compile database and a build of `controller-stm32-blackpill`, then `SonarSource/sonarqube-scan-action` (v8.5.1, pinned by SHA) with `sonar-project.properties`. Not limited to code changes: its quality gate is a required check, so a documentation-only pull request needs it too. SonarQube Cloud's free plan analyses only `master` and pull requests into it. |
+| `sonar` | `SONAR_TOKEN` is set; pushes to `master` and pull requests into it | A compile database and a build of `controller-stm32-blackpill`, the fork's display files from the compile database of `display-wide-191` (no build), then `SonarSource/sonarqube-scan-action` (v8.5.1, pinned by SHA) with `sonar-project.properties`. It restores the `module` job's PlatformIO cache, which holds both toolchains, and does not save it. Not limited to code changes: its quality gate is a required check, so a documentation-only pull request needs it too. SonarQube Cloud's free plan analyses only `master` and pull requests into it. |
 | `ci-gate` | always | `jq` over the other jobs' results: fails if any failed or was cancelled. It runs whatever happened before it, because a required check that is skipped counts as passed. |
 
 **How images are compared.** `compare_images.sh <base> [env...]` builds the base and the head one after the other in
@@ -403,13 +403,13 @@ wrong.
 when it fails). A scheduled run first asks `gh run list` for the last run that passed (permission `actions: read`) and
 runs the tests only when `fork/scripts/ci/changes.sh` against that commit says `stm32sim=true`; a run by hand always
 runs them. That step runs in bash with pipefail and fails unless `changes.sh` answers `true` or `false`, so a failed
-`changes.sh` fails the run instead of passing it with no test job (since 2026-12-11, #240). It is not a required check: GitHub mails a failed scheduled run to whoever last changed the schedule. It is
+`changes.sh` fails the run instead of passing it with no test job. It is not a required check: GitHub mails a failed scheduled run to whoever last changed the schedule. It is
 the run to check before a release ([releasing.md](../runbooks/releasing.md)).
 
-**The install guide on GitHub Pages.** `.github/workflows/fork-pages.yml` (since 2026-12-11) builds `fork/site/` with
+**The install guide on GitHub Pages.** `.github/workflows/fork-pages.yml` builds `fork/site/` with
 `actions/jekyll-build-pages` and deploys it with `actions/deploy-pages` to `https://pvyleta.github.io/gaggimate/`, adding
 the latest release's `display-headless-n16r8-factory.bin` and an ESP Web Tools manifest for the guide's browser flasher
-(`fork/site/README.md`), and (since 2026-12-11, #321) the release's two BlackPill files and a `blackpill.json` for the
+(`fork/site/README.md`), and the release's two BlackPill files and a `blackpill.json` for the
 browser ST-Link flasher. It runs on a push to `master` that changes `fork/site/` or the workflow, and by hand; a
 published release (not a pre-release) starts it again on `master`, because the `github-pages` environment deploys only
 from the default branch. It needs the repository's Pages source set to "GitHub Actions" (Settings > Pages) and the
@@ -418,12 +418,12 @@ by upstream's `build-nightly.yml` and `pr-flash.yml`, is then no longer served.
 
 **Shared set-up.** Every PlatformIO job uses the composite action `.github/actions/fork-setup-pio`: `actions/cache` for
 `~/.platformio` and `~/.cache/pip` (keyed by the job's cache name, `platformio.ini` and `fork/platformio.ini`), Python
-3.11, `pip install platformio==6.2.0`. GitHub's own actions are pinned by major version, others by SHA; Dependabot moves
+3.11, `pip install platformio==6.2.0`. With `restore-only` a job uses another job's cache without saving it, so that
+each cache has one writer (`sonar`). GitHub's own actions are pinned by major version, others by SHA; Dependabot moves
 them.
 
-**Not in CI:** the Python tests of `fork/scripts/dev/` other than `install_needs_owner.py` (`prepare_checkout.py`,
-`setup_ccache.ps1`), of `fork/scripts/ci/check_upstream_stock.py` and of `fork/scripts/bench/gm.py` and `drill.py`. Run them on the PC
-with `python -m unittest discover -s <folder> -p "test_*.py"`.
+**Not in CI:** the tests of `fork/scripts/dev/setup_ccache.ps1`, which skip themselves off Windows. Run them on the PC
+with `python -m unittest discover -s fork/scripts/dev -p "test_setup_ccache.py"`.
 
 **The checks on the PC:** `bash fork/scripts/ci/changes.sh origin/master`, `python fork/scripts/ci/check_doc_refs.py`,
 `bash fork/scripts/ci/check_format.sh <base>` (needs the deepened histories of 4.1),
@@ -439,7 +439,7 @@ with `python -m unittest discover -s <folder> -p "test_*.py"`.
 | SonarQube Cloud | Organization `pvyleta`, project `pvyleta_gaggimate`, public, free plan; the analysis runs in CI (job `sonar`). It reports the check `SonarCloud Code Analysis`. No coverage is measured, so coverage is left out of the quality gate. Findings that do not fit the fork's code are excluded in the properties file, each with its reason (below). | `sonar-project.properties` | `SONAR_TOKEN` |
 | CodeQL | Default setup (Settings > Code security), not a workflow file: actions, c-cpp, csharp, javascript-typescript and python. Only the aggregate check `CodeQL` is required, not the `Analyze (...)` jobs. | none | none |
 | Claude GitHub Action | `claude.yml`, with the Claude GitHub App on the repository. Disabled in the settings since 2026-12-12 (unused); enabled, it runs only when the owner writes `@claude` in a comment or review, never by itself, and not on a pull request from another repository: it reads the pull request first and ends without running the action ([ADR 41](../adr/0041-the-review-reads-its-rules-from-the-base.md), 2026-12-12). | `.github/workflows/claude.yml` | `CLAUDE_CODE_OAUTH_TOKEN` |
-| CodeRabbit | GitHub App on the free open-source plan; reviews every pull request into `master` and the `feature/*` branches; its approval is not needed but its threads must be resolved, and it never requests changes ([ADR 51](../adr/0051-coderabbit-reviews-every-pull-request.md), 2026-12-23). Below 10 stars it reviews only when asked, and not when a bot asks: `fork-coderabbit.yml` posts `@coderabbitai review` with the owner's token on every push (not for Dependabot or other repositories). The free plan has a review limit; past it CodeRabbit posts a notice instead. The required check `coderabbit` (`fork/scripts/ci/coderabbit_wait.py`, from the base branch) holds the merge while a review of the pushed commit runs, at most 40 minutes, and passes when none starts within 150 s ([ADR 52](../adr/0052-the-gate-waits-for-a-running-coderabbit-review.md)). `.claude/settings.json` still denies `coderabbit` and `cr` with `--use-credits` (5). | `.coderabbit.yaml`, `.github/workflows/fork-coderabbit.yml` | `CODERABBIT_TRIGGER_TOKEN` |
+| CodeRabbit | GitHub App on the free open-source plan; reviews every pull request into `master` and the `feature/*` branches; its approval is not needed but its threads must be resolved, and it never requests changes ([ADR 51](../adr/0051-coderabbit-reviews-every-pull-request.md), 2026-12-23). Below 10 stars it reviews only when asked, and not when a bot asks: `fork-coderabbit.yml` posts `@coderabbitai review` with the owner's token on every push (not for Dependabot or other repositories). The free plan has a review limit; past it CodeRabbit posts a notice instead. The required check `coderabbit` (`fork/scripts/ci/coderabbit_wait.py`, from the base branch) holds the merge while a review of the pushed commit runs, at most 40 minutes, and passes when none starts within 150 s ([ADR 52](../adr/0052-the-gate-waits-for-a-running-coderabbit-review.md)). Also waits when the request for the review timed out, a change of the base branch asks again, and a newer push ends the wait for the older commit. `.claude/settings.json` still denies `coderabbit` and `cr` with `--use-credits` (5). | `.coderabbit.yaml`, `.github/workflows/fork-coderabbit.yml` | `CODERABBIT_TRIGGER_TOKEN` |
 
 How the Claude review behaves:
 
@@ -453,17 +453,13 @@ How the Claude review behaves:
 - The review's text ends with the `gh run rerun` command that reviews the same commit again, for after a blocking
   finding was answered in its thread instead of fixed. A rerun of an older run, after a newer push, fails on purpose.
 - The script and `rules.md` run from the pull request's base commit, so a change to them takes effect once merged. A
-  base commit without the script fails the review; until 2026-12-11 (#240) the pull request's own copy ran then, a
-  fallback for the pull requests that brought the script and moved it under `fork/`. Since 2026-12-11 (#240) the STRICT
-  paths also cover `TemperatureSensor.h` (the 170 C limit), the zero-cross watchdog and `fork/platformio.ini`, and the
-  settled point about `check_doc_refs.py`'s earlier hand-written parser is gone (markdown-it-py parses that case as
-  GitHub does). A
+  base commit without the script fails the review. A
   pull request that changes the review's own files (`claude-review.yml`, `.github/claude-review/`, `claude_review.py`)
   is approved like any other
   ([ADR 37](../adr/0037-the-claude-review-approves-changes-to-itself.md)). The workflow file itself still comes from the pull request,
   a gap ADR 21 accepts: it can
   point the review at the pull request's own script and rules (ADR 37).
-- Since 2026-12-12 (#313) `AGENTS.md` and `CLAUDE.md` come from the base commit too: the script copies them next to
+- `AGENTS.md` and `CLAUDE.md` come from the base commit too: the script copies them next to
   `task.md`, which names that copy as the repository's rules, so a pull request that changes them is judged by the
   ones already merged. The review runs with `--setting-sources user`, so Claude Code loads no settings, hooks or
   `CLAUDE.md` from the checkout. The pinned action also swaps the root's Claude Code files (`CLAUDE.md`, `AGENTS.md`,
@@ -475,6 +471,29 @@ How the Claude review behaves:
   never requests changes. Dismissing one is the owner's call:
   `gh api -X PUT repos/pvyleta/gaggimate/pulls/<n>/reviews/<id>/dismissals -f message=... -f event=DISMISS`.
 
+Which of the fork's code SonarQube Cloud analyses (read 2026-12-24):
+
+- **Sources:** `fork/stm32`, `fork/lib`, `fork/display` and `fork/scripts`, and `fork/wide`, `fork/ui-wide`
+  and `fork/site/stlink`, without the generated `fork/ui-wide/eez/` and the vendored `fork/site/stlink/webstlink/`.
+  **Tests:** `test/` (with `test/fork/`), and `fork/web-tests` and `fork/site/stlink/test`. An earlier
+  "0 findings in the fork's files" (#91, #319) covers only the folders listed then.
+- **Not listed:** `sim/` (upstream's, with a few files of the fork's), `fork/sim-stm32/`, and the install guide's pages
+  and styles in `fork/site/`.
+- **C++ gets rules only when the compile database compiles it.** Any other file is counted but gets no C++ rules, so its
+  0 findings mean nothing; a header needs a compiled file that includes it. In the API such a file has `ncloc` but no
+  `complexity`. The scan step's log names every file it analysed.
+- **C++ with rules:** what `controller-stm32-blackpill` compiles (VERIFIED, the scan's log and the API, 2026-12-24), and
+  the `.cpp` files of `fork/display`, `fork/wide` and `fork/ui-wide` with the headers they include (VERIFIED,
+  2026-12-24: the scan of pull request 463 detected `xtensa-esp32s3-elf-g++` and analysed the 7 files; before #440 none
+  of `fork/display` had rules).
+- **Taint analysis for C and C++ no longer runs** (8 rules, such as path and command injection). SonarQube Cloud skips
+  it when the compile database mixes two target platforms (VERIFIED, the same scan's log). Until #440 it ran on the
+  BlackPill's code only and had raised no finding.
+- **C++ without rules:** the BlackPill's bootloader (`fork/stm32/bootloader/` and the parts of `fork/stm32/lib/boot/` only
+  it uses), all code behind `GM_STM32_SLOTS` (`gm_slots.cpp`, parts of `gm_controller_hooks.cpp`), `fork/stm32/test_fault/`,
+  the headers that only upstream's display code includes (`ProfileBoilerStep.h`, `ScaledTempOffset.h`,
+  `DrinksRequests.h`, `OtaTag.h`, `UpdateCheckSchedule.h`), and upstream's `src/display/` with the fork's hooks in it.
+
 How SonarQube Cloud's findings are handled:
 
 - A finding in the fork's files is fixed, or excluded in `sonar-project.properties` with an entry of
@@ -483,14 +502,15 @@ How SonarQube Cloud's findings are handled:
 - The exclusions live in the file, not in SonarQube Cloud's UI ("accept", "false positive"), so that each is reviewed in
   a pull request, versioned with the code and kept if the project is imported again. They take effect in the next
   analysis of `master`.
-- Since 2026-12-12 (#319) the file excludes: `cpp:S8417` (an atomic order other than `seq_cst`) in `fork/stm32/`;
+- The file excludes: `cpp:S8417` (an atomic order other than `seq_cst`) in `fork/stm32/`;
   `pythonsecurity:S8707` and `S8703` (a path or an address from a command-line argument) in the bench, build and CI
-  scripts; `python:S5332` (HTTP and WS) in the bench tools and, since 2026-12-23, the sim tests; `shell:S4790` (MD5 for a cache folder's name) in
-  `fork/scripts/sim.sh`; and `cpp:S5813` and `cpp:S5816` (`strlen`, `strncpy`) in the STM32 `Preferences.h`.
+  scripts; `python:S5332` (HTTP and WS) in the bench tools and the sim tests; `shell:S4790` (MD5 for a cache folder's name) in
+  `fork/scripts/sim.sh`; `cpp:S5813` and `cpp:S5816` (`strlen`, `strncpy`) in the STM32 `Preferences.h`; and, since
+  2026-12-24 (#440), `javascript:S7767` (`1 << 0` read as a truncation) in the browser flasher's `blackpill-flash.js`.
 
 ### 4.4 The merge gate
 
-The ruleset "master merge gate" (id 29035421, Settings > Rules) protects the default branch. Since 2026-12-23 a second
+The ruleset "master merge gate" (id 29035421, Settings > Rules) protects the default branch. A second
 ruleset, "feature merge gate" (id 30323118), protects the long-lived `feature/*` branches with the same rules and checks
 except `SonarCloud Code Analysis`, which the free plan runs only for pull requests into `master`. Every workflow behind
 the checks runs for pull requests into any branch, `fork-coderabbit.yml` for `master` and `feature/**`. The rules:
