@@ -6194,6 +6194,14 @@ msgstr "咖啡机尚未就绪。原因见仪表盘。"
 msgid "The machine is warming up."
 msgstr "机器正在预热。"
 
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "The machine refused the run: the boiler is above {limit} °C."
+msgstr ""
+
+#: src/components/PumpFlowCalibration/manual/runShot.js
+msgid "The machine refused the run: the boost warm-up holds runs until the boiler is down at its target."
+msgstr ""
+
 #: src/pages/SetupWizard/index.jsx
 msgid "The machine restarts and connects to your network. Connect this device to {ssid} as well, then open <0>http://{host}</0> or scan the QR code on the machine's display."
 msgstr "咖啡机将重启并连接到你的网络。请将此设备也连接到 {ssid}，然后打开 <0>http://{host}</0> 或扫描咖啡机屏幕上的二维码。"
