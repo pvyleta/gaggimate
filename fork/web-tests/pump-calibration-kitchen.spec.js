@@ -148,6 +148,7 @@ test('the set-up shows the flow, says which way to turn and goes on by itself on
   const readings = setInterval(() => machine.report({ pr: 1, fl: 2.6 }), 500);
   try {
     await expect(page.getByText('Good, leave the valve there')).toBeVisible();
+    await expect(page.locator('.bg-success', { hasText: 'ml/s' })).toBeVisible();
     await expect(page.getByRole('heading', { name: '1 bar · 30 s run' })).toBeVisible({
       timeout: 15_000,
     });

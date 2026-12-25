@@ -240,6 +240,7 @@ function LivePanel({ pressure, holdSeconds, advice }) {
   const bar = Number.isFinite(current) ? current.toFixed(2) : '—';
   const mlPerSecond = Number.isFinite(flow) ? flow.toFixed(1) : '—';
   const power = Number.isFinite(pumpPower) ? Math.round(pumpPower) : '—';
+  const valveGood = process?.a === 1 && holdSeconds === undefined && advice === 'hold';
   let state = t`Please wait...`;
   if (process?.a === 1) {
     if (holdSeconds === undefined) state = adviceText(advice);
@@ -247,7 +248,9 @@ function LivePanel({ pressure, holdSeconds, advice }) {
     else state = t`Build...`;
   }
   return (
-    <div className='bg-neutral text-neutral-content flex items-center justify-between rounded-md p-3'>
+    <div
+      className={`${valveGood ? 'bg-success text-success-content' : 'bg-neutral text-neutral-content'} flex items-center justify-between rounded-md p-3`}
+    >
       <div>
         <div className='flex flex-wrap gap-x-6 font-mono text-3xl'>
           <span>{bar} bar</span>
