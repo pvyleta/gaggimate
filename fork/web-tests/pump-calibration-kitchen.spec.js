@@ -245,8 +245,21 @@ test('a refused save says why and can be tried again', async ({ page, machine })
       await next(page).click();
     }
   }
-  await page.route('**/api/settings', route => route.fulfill({ status: 500 }), { times: 1 });
+  let answerSave;
+  const saveAnswered = new Promise(resolve => (answerSave = resolve));
+  await page.route(
+    '**/api/settings',
+    async route => {
+      await saveAnswered;
+      await route.fulfill({ status: 500 });
+    },
+    { times: 1 },
+  );
   await button(page, 'Save to machine').click();
+  // The save under way is of the weights shown.
+  await expect(button(page, 'Back')).toBeDisabled();
+  await expect(button(page, 'Cancel')).toBeDisabled();
+  answerSave();
   await expect(page.getByRole('alert')).toContainText('Save failed');
   await button(page, 'Save to machine').click();
   await expect(page.getByText('Saved to machine.')).toBeVisible();

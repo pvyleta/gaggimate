@@ -3652,7 +3652,7 @@ msgstr "Ouvrez un peu la vanne"
 
 #: src/components/BoilerCooling.jsx
 msgid "Open the wand slowly."
-msgstr ""
+msgstr "Ouvrez la buse vapeur lentement."
 
 #: src/pages/ShotAnalyzer/components/EmptyState.jsx
 msgid "Opens imported external shots and profiles temporarily without saving them to the browser library."

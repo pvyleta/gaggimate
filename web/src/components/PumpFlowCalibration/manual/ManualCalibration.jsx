@@ -1,5 +1,5 @@
 import { computed } from '@preact/signals';
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useId, useRef } from 'preact/hooks';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faSpinner } from '@fortawesome/free-solid-svg-icons/faSpinner';
 import { t } from '@lingui/core/macro';
@@ -194,6 +194,7 @@ function CancelButton({ c }) {
     <SecondaryButton
       className={`mr-auto ${armed ? 'text-error' : ''}`}
       onClick={() => (nothingDone ? c.reset() : armOrRun(c.reset))}
+      disabled={c.saving}
     >
       {armed ? t`Discard the calibration?` : t`Cancel`}
     </SecondaryButton>
@@ -204,7 +205,7 @@ function CancelButton({ c }) {
 function BackButton({ c }) {
   if (c.step !== STEP.LONG && c.step !== STEP.SUMMARY) return null;
   return (
-    <SecondaryButton onClick={c.back}>
+    <SecondaryButton onClick={c.back} disabled={c.saving}>
       <Trans>Back</Trans>
     </SecondaryButton>
   );
@@ -214,6 +215,7 @@ function BackButton({ c }) {
 function WeightForm({ c }) {
   const { t } = useLingui();
   const input = useRef(null);
+  const hintId = useId();
   useEffect(() => input.current?.focus(), []);
   const grams = c.grams[c.step] ?? '';
   const valid = !Number.isNaN(parseGrams(grams));
@@ -235,17 +237,18 @@ function WeightForm({ c }) {
           type='text'
           inputMode='decimal'
           autoComplete='off'
+          aria-describedby={hintId}
           className='input input-bordered w-28 text-right font-mono text-lg'
           value={grams}
           onInput={e => c.setGrams(c.step, e.target.value)}
         />
       </label>
-      <p className='text-base-content/70 text-sm'>
+      <p id={hintId} role='status' className='text-base-content/70 text-sm'>
         {grams.trim() && !valid
           ? t`Enter the grams as a number.`
           : t`Machine estimate: ${estimated} ml`}
       </p>
-      <Notices c={c} />
+      <Notices c={c} blockedText={c.error ? startBlockText(blocked.value) : null} />
       <Buttons>
         <CancelButton c={c} />
         <BackButton c={c} />
