@@ -399,6 +399,76 @@ class Rising {
     int _level = 1 << 20; // below the bottom: empty
 };
 
+// A program's steps along one line, each as long as its time, with gaps between: those done in cream, the current one
+// filling. Drawn in one object, however many steps there are.
+class Segments {
+  public:
+    void create(lv_obj_t *parent, int x, int y, int w) {
+        _obj = plain(parent);
+        lv_obj_set_size(_obj, w, kHeight);
+        lv_obj_set_pos(_obj, x, y - kHeight / 2);
+        lv_obj_clear_flag(_obj, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(_obj, onDraw, LV_EVENT_DRAW_MAIN, this);
+    }
+    lv_obj_t *obj() const { return _obj; }
+    // The steps' lengths in seconds; the current one and how far it is, 0 to 1.
+    void set(const std::vector<float> &lengths, size_t current, float part) {
+        part = std::max(0.0f, std::min(part, 1.0f));
+        const int partPx = static_cast<int>(part * 64.0f);
+        if (lengths == _lengths && current == _current && partPx == _partPx)
+            return;
+        _lengths = lengths;
+        _current = current;
+        _part = part;
+        _partPx = partPx;
+        lv_obj_invalidate(_obj);
+    }
+
+  private:
+    static constexpr int kHeight = 6;
+    static constexpr int kGap = 3;
+
+    static void onDraw(lv_event_t *e) {
+        auto *self = static_cast<Segments *>(lv_event_get_user_data(e));
+        lv_draw_ctx_t *ctx = lv_event_get_draw_ctx(e);
+        lv_area_t a;
+        lv_obj_get_coords(self->_obj, &a);
+        float sum = 0.0f;
+        for (float l : self->_lengths)
+            sum += l;
+        const int n = static_cast<int>(self->_lengths.size());
+        const int span = lv_area_get_width(&a) - kGap * (n - 1);
+        if (n == 0 || sum <= 0.0f || span <= n)
+            return;
+        lv_draw_rect_dsc_t track, done;
+        lv_draw_rect_dsc_init(&track);
+        track.radius = kHeight / 2;
+        track.bg_color = lv_color_hex(0x50545C);
+        done = track;
+        done.bg_color = cream();
+        float x = a.x1;
+        for (int i = 0; i < n; i++) {
+            const float w = std::max(2.0f, span * self->_lengths[i] / sum);
+            lv_area_t r{static_cast<lv_coord_t>(x), a.y1, static_cast<lv_coord_t>(x + w - 1), a.y2};
+            lv_draw_rect(ctx, &track, &r);
+            const float f = i < static_cast<int>(self->_current)    ? 1.0f
+                            : i == static_cast<int>(self->_current) ? self->_part
+                                                                    : 0.0f;
+            if (f > 0.0f) {
+                r.x2 = static_cast<lv_coord_t>(x + std::max<float>(kHeight, w * f) - 1);
+                lv_draw_rect(ctx, &done, &r);
+            }
+            x += w + kGap;
+        }
+    }
+
+    lv_obj_t *_obj = nullptr;
+    std::vector<float> _lengths;
+    size_t _current = 0;
+    float _part = 0.0f;
+    int _partPx = -1;
+};
+
 } // namespace drinks_ui
 
 #endif // DRINKS_WIDGETS_H

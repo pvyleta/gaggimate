@@ -103,8 +103,18 @@ class DrinksHome {
     drinks_ui::Tint _tint;      // the multiply layer
     lv_obj_t *_dots = nullptr;
     lv_obj_t *_sheet = nullptr;
-    lv_obj_t *_descale = nullptr; // asks before descaling starts
-    std::string _afterDescale;    // the drink to select again once the descale has ended
+    lv_obj_t *_descale = nullptr; // asks before descaling starts, before the rinse and after it
+    lv_obj_t *_descaleTitle = nullptr;
+    lv_obj_t *_descaleText = nullptr;
+    lv_obj_t *_descaleLeft = nullptr; // the buttons' labels
+    lv_obj_t *_descaleRight = nullptr;
+    std::string _afterDescale; // the drink to select again once the descale has ended
+    // The one-tank descale (DescalePlan.h): descaler, then the question to rinse, the rinse, and the question after it.
+    enum class Descale : uint8_t { None, Descaling, AskRinse, Rinsing, AskAgain };
+    Descale _descaleStage = Descale::None;
+    unsigned long _descaleStartedMs = 0; // millis() at its start, to know its process from an older one
+    bool _descaleRan = false;            // seen running since
+    bool _descaleNearEnd = false;        // when last seen running: at the end of its last step
 
     bool _visible = false;
     bool _showingNumber = true;
@@ -161,6 +171,9 @@ class DrinksHome {
     void buildDescale();
     static void onDescaleButton(lv_event_t *e);
     void restoreAfterDescale();
+    void askDescale(Descale stage);
+    bool runDescale(bool rinse);
+    void watchDescale();
     bool takePull();        // the pictures for pullSheetByDriver; false if it could not
     bool takeShot();        // draws _row into the picture, if it changed; false if it could not
     void showShot(bool on); // the picture in place of the row, or the row again

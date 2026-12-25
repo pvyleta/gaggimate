@@ -106,6 +106,9 @@ SCREENS = [
     ("I2", "descale-ask", "Descale question", "Sheet"),
     ("I3", "descale", "Descale", "Start on the question"),
     ("I4", "backflush", "Backflush", "Started on the web"),
+    ("I5", "descale-soak", "Descale, a soak", "Between two portions"),
+    ("I6", "descale-rinse-ask", "Rinse question", "The descaler through"),
+    ("I7", "descale-done-ask", "Rinse done", "Continue, the rinse through"),
     ("J1", "hot-number", "Too hot", "Boiler above the limit"),
     ("J2", "hot-brew", "Brew screen, too hot", "Start cools"),
     ("J3", "hot-brew-tank", "Brew screen, too hot, tank low", "No cooling"),
@@ -401,10 +404,28 @@ class Gallery:
         self.snap("flush")
         self.wait("process.active==false", timeout=20)
         self.home()
+        # A small tank and short soaks: the whole program, both questions included, in about three minutes.
+        tank = json.loads(self.m.http("GET", "/api/settings")[2])["tankSize"]
+        self.settings(tankSize=500)
+        self.post("/sim/descale?soak=6")
         self.sheet("descale")
-        self.tap(*YES, 6.0)
+        self.tap(*YES, 20.0)
         self.wait("process.active==true")
         self.snap("descale")
+        self.wait("process.stage==infusion", timeout=90)
+        time.sleep(2)
+        self.snap("descale-soak")
+        self.wait("process.active==false", timeout=90)
+        time.sleep(2.5)
+        self.snap("descale-rinse-ask")
+        self.tap(*YES)
+        self.wait("process.active==true")
+        self.wait("process.active==false", timeout=150)
+        time.sleep(2.5)
+        self.snap("descale-done-ask")
+        self.tap(*NO)
+        self.post("/sim/descale?soak=0")
+        self.settings(tankSize=tank)
         self.home()
         profile = next(p for p in self.request("req:profiles:list")["profiles"] if "Backflush" in p["label"])
         self.request("req:profiles:select", {"id": profile["id"]})

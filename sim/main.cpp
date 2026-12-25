@@ -13,6 +13,7 @@
 #include <display/plugins/ShotHistoryPlugin.h>
 #include <display/ui/default/DefaultUI.h>
 #if defined(GM_WIDE_UI) && defined(GM_DRINKS)
+#include <DescalePlan.h>
 #include <GroupView.h>
 #endif
 #include <fstream>
@@ -154,6 +155,15 @@ int main(int argc, char **argv) {
         o.view.boosting = o.view.boostSecondsLeft > 0;
         o.view.warmSecondsLeft = static_cast<uint32_t>(req->arg("warm").toInt());
         o.view.groupTempC = req->hasArg("temp") ? req->arg("temp").toFloat() : -1.0f;
+        req->send(200, "text/plain", "ok\n");
+    });
+    //   POST /sim/descale?soak=5               the drinks descale's soaks shortened to 5 s; soak=0 restores them
+    gm_web_sim_route("/sim/descale", [](AsyncWebServerRequest *req) {
+        if (req->method() != HTTP_POST || !req->hasArg("soak")) {
+            req->send(400, "text/plain", "POST /sim/descale?soak=s\n");
+            return;
+        }
+        descale_plan::simSoakSeconds() = req->arg("soak").toFloat();
         req->send(200, "text/plain", "ok\n");
     });
 #endif
