@@ -205,12 +205,11 @@ export function parseGrams(text) {
     : Number.NaN;
 }
 
-// One run's weighed water over the pump model's estimate for it (1 g of water is 1 ml), or NaN without both. Shown per
-// run so the owner sees how far the estimate is off; the saved factor still comes from the difference of two runs.
-export function runRatio(grams, pumped) {
-  return Number.isFinite(grams) && grams > 0 && Number.isFinite(pumped) && pumped > 0
-    ? grams / pumped
-    : Number.NaN;
+// Catches a mistyped weight right after its run: no pump is this far from the estimate, see computeFactor().
+export function checkWeight(grams, pumped) {
+  const ratio = grams / pumped;
+  if (!(ratio >= MIN_FACTOR && ratio <= MAX_FACTOR))
+    throw new CalibrationError('weight-off', { pumped });
 }
 
 // The factor for one pressure from its short and long run, each { grams, pumped, holdTime, coeffs }. Both estimates must
@@ -270,6 +269,17 @@ export function summaryCoefficients(current, factors, saved) {
     next = null;
   }
   return { from: current, to: next };
+}
+
+// Both settings side by side for the summary: the pump flow (ml/s) at each pressure, before and new.
+export function flowChanges(from, to) {
+  const before = parseCoefficients(from);
+  const next = parseCoefficients(to);
+  return CALIBRATION_PRESSURES.map((pressure, i) => ({
+    pressure,
+    from: before[i],
+    to: next[i],
+  }));
 }
 
 // One run's entry in a { [pressure]: { short, long } } map, the others as they were.
