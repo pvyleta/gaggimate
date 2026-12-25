@@ -56,13 +56,13 @@ function Intro({ currentCoeffs, connected, onBegin }) {
   return (
     <>
       <p className='text-base-content/70 text-sm'>
-        <Trans>Put a jug of at least 0.5 l on a scale under the steam wand. Fill the tank.</Trans>
+        <Trans>Put a jug of at least 0.7 l on a scale under the steam wand. Fill the tank.</Trans>
       </p>
       <div role='alert' className='alert alert-warning text-sm'>
         <span>
           <Trans>
-            In each set-up run, turn the steam valve until the pressure is right and the flow is 2
-            to 3 ml/s. Then leave the valve alone for both measuring runs.
+            In each set-up run, turn the steam valve until the pressure is right and the flow is at
+            least 2 ml/s. Then leave the valve alone for both measuring runs.
           </Trans>
         </span>
       </div>
@@ -126,8 +126,8 @@ function RunStep({ c }) {
       <p className='text-base-content/70 text-sm'>
         {isSetup ? (
           <Trans>
-            Start the run and turn the steam valve until it shows {pressure} bar and 2 to 3 ml/s. It
-            stops by itself once both hold steady.
+            Start the run and turn the steam valve until it shows {pressure} bar and at least 2
+            ml/s. It stops by itself once both hold steady.
           </Trans>
         ) : (
           <Trans>

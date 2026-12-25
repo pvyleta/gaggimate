@@ -2680,7 +2680,7 @@ msgid "Importing shot or profile"
 msgstr "Importando extracción o perfil"
 
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "In each set-up run, turn the steam valve until the pressure is right and the flow is 2 to 3 ml/s. Then leave the valve alone for both measuring runs."
+msgid "In each set-up run, turn the steam valve until the pressure is right and the flow is at least 2 ml/s. Then leave the valve alone for both measuring runs."
 msgstr ""
 
 #: src/pages/ShotAnalyzer/components/shotChart/controls/chartReplayControls.jsx
@@ -4372,7 +4372,7 @@ msgid "pumped, estimated"
 msgstr "bombeado, estimado"
 
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "Put a jug of at least 0.5 l on a scale under the steam wand. Fill the tank."
+msgid "Put a jug of at least 0.7 l on a scale under the steam wand. Fill the tank."
 msgstr ""
 
 #: src/pages/Statistics/utils/statisticsSearchDsl.js
@@ -5545,7 +5545,7 @@ msgid "Start run"
 msgstr "Iniciar la prueba"
 
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "Start the run and turn the steam valve until it shows {pressure} bar and 2 to 3 ml/s. It stops by itself once both hold steady."
+msgid "Start the run and turn the steam valve until it shows {pressure} bar and at least 2 ml/s. It stops by itself once both hold steady."
 msgstr ""
 
 #: src/pages/ShotAnalyzer/utils/columns.js

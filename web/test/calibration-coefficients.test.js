@@ -9,7 +9,7 @@ import test, { beforeEach } from 'node:test';
 const stubs = {
   'preact/hooks': [
     'export const useCallback = fn => fn;',
-    'export const useContext = () => ({});',
+    'export const useContext = () => ({ on() {}, off() {}, request: async () => ({}) });',
     'export const useEffect = () => {};',
     'export const useRef = initial => globalThis.testSlot(() => ({ current: initial }))[0];',
     'export const useState = initial => globalThis.testSlot(initial);',
