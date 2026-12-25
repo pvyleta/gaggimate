@@ -40,6 +40,17 @@ export function startBlockText(block) {
   return null;
 }
 
+// Why the module ignored a start, where its status says: it refuses a run without a reply.
+export function notStartedText(brewGuard) {
+  if (brewGuard?.hold === 'warm-up')
+    return t`The machine refused the run: the boost warm-up holds runs until the boiler is down at its target.`;
+  if (brewGuard?.hold === 'too-hot') {
+    const limit = brewGuard.limit;
+    return t`The machine refused the run: the boiler is above ${limit} °C.`;
+  }
+  return t`The machine did not start the run.`;
+}
+
 export const otherProcessText = () =>
   t`A process started on the machine at the same moment, so this run did not start. That process was left running.`;
 
@@ -204,7 +215,7 @@ export function startCalibrationShot(
           endWait?.reject(new Error(otherProcessText()));
         } else if (Date.now() - startSentAt > START_TIMEOUT_MS) {
           // Counted only on a report that nothing runs: with the connection lost the run may well have started.
-          endWait?.reject(new Error(t`The machine did not start the run.`));
+          endWait?.reject(new Error(notStartedText(machine.value.status?.brewGuard)));
         }
       });
     });

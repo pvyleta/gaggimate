@@ -701,6 +701,21 @@ test('a start the module ignores ends the run after the start timeout, through t
   ]);
 });
 
+for (const [brewGuard, reason] of [
+  [{ hold: 'warm-up', limit: 98 }, /boost warm-up holds runs/],
+  [{ hold: 'too-hot', limit: 98 }, /the boiler is above 98 °C/],
+]) {
+  test(`a start the module refuses says why (${brewGuard.hold})`, async () => {
+    const run = startCalibrationShot(api, { profile, record: false, log: () => {} });
+    await until(() => activated(api));
+    setStatus({ brewGuard });
+    api.status(null);
+    await wait(120);
+    api.status(null);
+    await assert.rejects(run.done, reason);
+  });
+}
+
 test('the start timeout does not end a run that may be going on', async () => {
   const run = startCalibrationShot(api, { profile, record: false, log: () => {} });
   await until(() => activated(api));
