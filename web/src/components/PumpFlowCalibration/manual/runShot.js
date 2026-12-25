@@ -316,7 +316,7 @@ export function startCalibrationShot(
     const shotId = await waitForSavedShot(preIds);
     onStep('download');
     log(t`Downloading shot #${shotId}`);
-    const shot = await fetchAndParseShot(shotId, msg => log(msg, 'warn'));
+    const shot = await fetchAndParseShot(shotId, msg => log(msg));
     return { stopped: false, shot };
   };
 

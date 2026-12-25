@@ -3,14 +3,15 @@ import test from 'node:test';
 import { parseBinaryShot } from '../src/pages/ShotHistory/parseBinaryShot.js';
 import {
   BUILD_MAX_S,
+  checkWeight,
   computeFactor,
+  flowChanges,
   holdPhaseName,
   measureRun,
   measuredCoefficients,
   newCoefficients,
   parseCoefficients,
   parseGrams,
-  runRatio,
   runProfile,
   setupProfile,
   setupWatch,
@@ -187,11 +188,11 @@ test('a shot log read by the history parser gives the hold by its phase name, wi
   assert.ok(Math.abs(run.pumped - (19 * 6 + 41 * 4) * 0.25) < 1e-6, run.pumped);
 });
 
-test("a run's ratio is the weighed water over the estimate, and NaN without both", () => {
-  assert.equal(runRatio(168, 179).toFixed(3), '0.939');
-  assert.ok(Number.isNaN(runRatio(Number.NaN, 179)));
-  assert.ok(Number.isNaN(runRatio(0, 179)));
-  assert.ok(Number.isNaN(runRatio(168, 0)));
+test('the summary shows the flow at each pressure, before and new', () => {
+  assert.deepEqual(flowChanges('10.205,5.521', '9.680,4.860'), [
+    { pressure: 1, from: 10.205, to: 9.68 },
+    { pressure: 9, from: 5.521, to: 4.86 },
+  ]);
 });
 
 test('repeating a run forgets only that run of that pressure', () => {
@@ -294,4 +295,12 @@ test('the note names the run, the weight and the pump model it was measured with
     weightNote(9, 60, 219.5, { pumped: 215.04, coeffs: '9.601,4.726' }),
     'Pump calibration: 9 bar, 60 s, 219.5 g weighed, 215.0 ml estimated, coefficients 9.601,4.726',
   );
+});
+
+test('a weight far from the estimate is refused right after its run', () => {
+  checkWeight(119, 125);
+  checkWeight(63, 125);
+  for (const grams of [0, 11.9, 1190]) {
+    assert.throws(() => checkWeight(grams, 125), { code: 'weight-off' });
+  }
 });

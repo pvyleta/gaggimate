@@ -4,7 +4,7 @@ import { shotFile } from './shot-files.js';
 
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 const next = page => button(page, 'Next');
-const weight = page => page.getByLabel('Weight in the cup (g)');
+const weight = page => page.getByLabel('Water in the jug (g)');
 
 const FLOW = { 1: 8, 9: 4 };
 const run = (pressure, seconds) =>
@@ -53,11 +53,12 @@ test.beforeEach(({ machine }) => {
 
 testPumpTool('pump calibration with a kitchen scale', {
   open,
-  card: 'Kitchen scale',
+  // The mode buttons leave once the wizard is open; the other mode's text stays, hidden.
+  card: 'Place a scale with a cup',
   start: 'Start run',
   restart: 'Start run',
   profileId: 'pump-flow-calibration-setup',
-  stopped: 'Set-up stopped before the pressure and flow held steady. Repeat it.',
+  stopped: 'Set-up stopped. Start it again.',
 });
 
 test('measures both pressures with typed weights and saves the new coefficients', async ({
@@ -85,19 +86,20 @@ test('measures both pressures with typed weights and saves the new coefficients'
           name: `${pressure} bar · ${seconds} s run`,
         }),
       ).toBeVisible();
-      await expect(next(page)).toBeDisabled();
+      await expect(next(page)).toBeHidden();
       await button(page, 'Start run').click();
       await running(machine);
       machine.finish();
       machine.saveShot(run(pressure, seconds));
-      await weight(page).fill(grams);
-      await next(page).click();
+      await expect(next(page)).toBeDisabled();
+      await expect(weight(page)).toBeFocused();
+      await page.keyboard.type(grams);
+      await page.keyboard.press('Enter');
     }
-    await expect(page.getByRole('heading', { name: `${pressure} bar · Result` })).toBeVisible();
-    await button(page, pressure === 1 ? 'Next: 9 bar' : 'Show coefficients').click();
   }
 
-  await expect(page.getByText('11.000,4.500', { exact: true })).toBeVisible();
+  await expect(page.getByRole('row', { name: '1 bar 10 11 (+10 %)' })).toBeVisible();
+  await expect(page.getByRole('row', { name: '9 bar 5 4.5 (−10 %)' })).toBeVisible();
   await expect.poll(() => machine.notes.size).toBe(4);
   expect(machine.notes.get(1).notes).toMatch(
     /^Pump calibration: 1 bar, 30 s, 300 g weighed, .* ml estimated, coefficients 10,5$/,
@@ -108,7 +110,7 @@ test('measures both pressures with typed weights and saves the new coefficients'
   expect(machine.settingsSaves).toEqual([]);
 
   await button(page, 'Save to machine').click();
-  await expect(page.getByText('Coefficients saved to machine: 11.000,4.500')).toBeVisible();
+  await expect(page.getByText('Saved to machine.')).toBeVisible();
   expect(machine.settingsSaves).toEqual([{ pumpModelCoeffs: '11.000,4.500' }]);
 });
 
@@ -123,7 +125,7 @@ test('takes no weight for a measuring run that was stopped or that another proce
   await stopButton(page).click();
   await expect(page.getByText('Run stopped; repeat it to get a weight.')).toBeVisible();
   await expect(weight(page)).toBeHidden();
-  await expect(next(page)).toBeDisabled();
+  await expect(next(page)).toBeHidden();
 
   await button(page, 'Start run').click();
   await running(machine);
@@ -131,7 +133,7 @@ test('takes no weight for a measuring run that was stopped or that another proce
   machine.saveShot(run(1, 30));
   await expect(page.getByText('Run not recorded')).toBeVisible();
   await expect(weight(page)).toBeHidden();
-  await expect(next(page)).toBeDisabled();
+  await expect(next(page)).toBeHidden();
 });
 
 test('the set-up shows the flow, says which way to turn and goes on by itself once both hold', async ({
@@ -147,7 +149,7 @@ test('the set-up shows the flow, says which way to turn and goes on by itself on
 
   const readings = setInterval(() => machine.report({ pr: 1, fl: 2.6 }), 500);
   try {
-    await expect(page.getByText('Good, leave the valve there')).toBeVisible();
+    await expect(page.getByText('Good, leave it there')).toBeVisible();
     await expect(page.locator('.bg-success', { hasText: 'ml/s' })).toBeVisible();
     await expect(page.getByRole('heading', { name: '1 bar · 30 s run' })).toBeVisible({
       timeout: 15_000,
@@ -177,9 +179,101 @@ test('refuses a measuring run below 2 ml/s and offers the set-up again', async (
   );
   await expect(page.getByRole('alert')).toContainText('The flow averaged 1.7 ml/s');
   await expect(weight(page)).toBeHidden();
-  await expect(next(page)).toBeDisabled();
+  await expect(next(page)).toBeHidden();
   // One click starts it.
   await button(page, 'Repeat set-up').click();
   await expect(page.getByRole('heading', { name: '1 bar · Set the steam valve' })).toBeVisible();
   await running(machine);
+});
+
+test('a mistyped weight is corrected on the way back, without a new run', async ({
+  page,
+  machine,
+}) => {
+  await open(page);
+  await expect(page.getByText('Step 1 of 6')).toBeVisible();
+  await setUp(page, machine, 1);
+  const measure = async seconds => {
+    await button(page, 'Start run').click();
+    await running(machine);
+    machine.finish();
+    machine.saveShot(run(1, seconds));
+  };
+  await measure(30);
+  await weight(page).fill('30x');
+  await expect(page.getByText('Enter the grams as a number.')).toBeVisible();
+  await expect(next(page)).toBeDisabled();
+  await weight(page).fill('3000');
+  await next(page).click();
+  await expect(page.getByRole('alert')).toContainText(
+    'Check the weight: the machine estimates 278',
+  );
+  // Near enough to the estimate to show only against the next run.
+  await weight(page).fill('550');
+  await next(page).click();
+  await measure(60);
+  await weight(page).fill('540');
+  await next(page).click();
+  await expect(page.getByRole('alert')).toContainText('The 60 s run must weigh more');
+  await button(page, 'Back').click();
+  await expect(weight(page)).toHaveValue('550');
+  await weight(page).fill('300');
+  await next(page).click();
+  await expect(weight(page)).toHaveValue('540');
+  await next(page).click();
+  await expect(page.getByRole('heading', { name: '9 bar · Set the steam valve' })).toBeVisible();
+  await expect(page.getByText('Step 4 of 6')).toBeVisible();
+  await expect.poll(() => machine.notes.get(1).notes).toContain(' 300 g weighed');
+});
+
+test('a refused save says why and can be tried again', async ({ page, machine }) => {
+  await open(page);
+  for (const [pressure, short, long] of [
+    [1, '300', '564'],
+    [9, '130', '238'],
+  ]) {
+    await setUp(page, machine, pressure);
+    for (const [seconds, grams] of [
+      [30, short],
+      [60, long],
+    ]) {
+      await button(page, 'Start run').click();
+      await running(machine);
+      machine.finish();
+      machine.saveShot(run(pressure, seconds));
+      await weight(page).fill(grams);
+      await next(page).click();
+    }
+  }
+  await page.route('**/api/settings', route => route.fulfill({ status: 500 }), { times: 1 });
+  await button(page, 'Save to machine').click();
+  await expect(page.getByRole('alert')).toContainText('Save failed');
+  await button(page, 'Save to machine').click();
+  await expect(page.getByText('Saved to machine.')).toBeVisible();
+  await expect(page.getByRole('alert')).toBeHidden();
+});
+
+test('Repeat run goes back to the start of its step, and Cancel asks first', async ({
+  page,
+  machine,
+}) => {
+  await open(page);
+  await expect(page.getByRole('button', { name: 'Bluetooth scale' })).toBeHidden();
+  await setUp(page, machine, 1);
+  await button(page, 'Start run').click();
+  await running(machine);
+  machine.finish();
+  machine.saveShot(run(1, 30));
+  await expect(weight(page)).toBeVisible();
+  const starts = machine.sent('req:process:activate').length;
+  await button(page, 'Repeat run').click();
+  await expect(page.getByText('Empty and tare the jug')).toBeVisible();
+  await expect(button(page, 'Start run')).toBeEnabled();
+  expect(machine.sent('req:process:activate')).toHaveLength(starts);
+
+  await button(page, 'Cancel').click();
+  await expect(page.getByRole('heading', { name: '1 bar · 30 s run' })).toBeVisible();
+  await button(page, 'Discard the calibration?').click();
+  await expect(button(page, 'Start calibration')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Bluetooth scale' })).toBeVisible();
 });

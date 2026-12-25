@@ -137,7 +137,7 @@ async function measure(hook, kind, factor) {
 }
 
 async function measurePressure(hook, factor) {
-  hook().goTo(STEP.SHORT); // the set-up needs live readings, which the stub does not send
+  hook().back(); // the set-up needs live readings, which the stub does not send
   await measure(hook, STEP.SHORT, factor);
   await measure(hook, STEP.LONG, factor);
 }
@@ -146,28 +146,28 @@ test('the kitchen-scale calibration starts from the pump model each pressure was
   globalThis.testShot = kitchenShot;
   const hook = render(() => useManualCalibration({}));
   hook().begin();
-  const first = hook().pressure;
   await measurePressure(hook, 1.1);
   assert.equal(hook().error, null);
   machineCoeffs = '1.000,1.000';
-  hook().next();
   await measurePressure(hook, 1.1);
-  hook().next();
   assert.equal(hook().step, STEP.SUMMARY);
-  const expected = { 1: ['10,1', '11.000,1.100'], 9: ['1,5', '1.100,5.500'] }[first];
-  assert.deepEqual([hook().fromCoeffs, hook().newCoeffs], expected);
+  assert.deepEqual(hook().changes, [
+    { pressure: 1, from: 10, to: 11 },
+    { pressure: 9, from: 1, to: 1.1 },
+  ]);
 });
 
 test('the kitchen-scale calibration refuses two runs measured with different pump models', async () => {
   globalThis.testShot = kitchenShot;
   const hook = render(() => useManualCalibration({}));
   hook().begin();
-  hook().goTo(STEP.SHORT);
+  hook().back();
   await measure(hook, STEP.SHORT, 1.1);
   machineCoeffs = '1.000,1.000';
   await measure(hook, STEP.LONG, 1.1);
   assert.match(hook().error, /The pump model on the machine changed between the two runs/);
-  assert.equal(hook().newCoeffs, null);
+  assert.equal(hook().step, STEP.LONG);
+  assert.deepEqual(hook().changes, []);
 });
 
 test('the kitchen-scale calibration refuses a polynomial model at its first run', async () => {
