@@ -65,8 +65,8 @@ would feed the PC. So flash the display over USB with J1 unplugged, and never co
 ## 5. Firmware
 
 `env:display-wide-191`: upstream's display firmware with [the wide layout and the drinks UI](../../ui-wide/README.md) and
-the module's features ([overview.md](../architecture/overview.md) section 3.2). It carries the BlackPill's builds and updates it over
-J1 at each start, as the module does.
+the module's features ([overview.md](../architecture/overview.md) section 3.2). It carries the BlackPill's builds and
+updates it over J1 at each start, as the module does.
 
 First install, J1 unplugged:
 
@@ -96,11 +96,24 @@ The display starts with default settings. Carry the module's over:
    everything that names one: the favourites, the selected profile, the startup profile and a Mahlkönig grinder's recipe
    profiles. A machine configuration imported from a file (Settings, Machine) is in neither export: export it there and
    import it on the display before the settings.
-3. Put the machine in Standby, leave the heater off for at least a minute
-   ([#429](https://github.com/pvyleta/gaggimate/issues/429)) and run the PID autotune. The export does not hold the boiler's
-   step response, which sets the heater-rise check's window.
+3. Set up the drinks on the web UI's Drinks page, after the profiles: a drink names its profile by ID.
+4. Run the PID autotune; it waits by itself until the heater and pump have been off for a minute. The export does not hold
+   the boiler's step response, which sets the heater-rise check's window.
 
-## 7. Sources
+## 7. The first start on the machine
+
+The way back is the module: move the four wires over again, with the machine unplugged. It keeps its settings.
+
+1. On a PC's USB, J1 unplugged: the screen shows that no controller answers. Measure 5 V between `VSYS` and `G`.
+2. Machine unplugged at the wall: move the four wires (section 2). Unplug the display's USB.
+3. Set the machine up as [mains-test-rules.md](../safety/mains-test-rules.md) says, then power it.
+4. The display links to the controller, and the web UI shows the controller's log and the versions of both boards.
+5. With the pump and heater at rest, touch the glass with a wet finger and wipe it with a cloth: nothing may start
+   ([#441](https://github.com/pvyleta/gaggimate/issues/441)). Drop water on the glass: Stop still works during a flush.
+6. One flush, one shot stopped by hand, one drink with steam after it.
+7. An update over Wi-Fi.
+
+## 8. Sources
 
 LilyGo's `LilyGo-AMOLED-Series` at `1f2f3fb6` (`README.MD`, `src/LilyGo_AMOLED.h`,
 `schematic/T-Display-S3-AMOLED-Touch.pdf`) and `T-Display-S3-AMOLED` at `edd13333` (`image/T-Display-S3-AMOLED.jpg`), read
