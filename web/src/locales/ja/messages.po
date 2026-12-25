@@ -6158,6 +6158,7 @@ msgstr "マシンがビジー状態です。実行中のプロセスを停止し
 msgid "The machine is not ready. The Dashboard shows why."
 msgstr "マシンの準備ができていません。理由はダッシュボードに表示されます。"
 
+#: src/components/PumpFlowCalibration/manual/runShot.js
 #: src/components/TubeFill.jsx
 msgid "The machine is warming up."
 msgstr "マシンは予熱中です。"
@@ -6213,6 +6214,10 @@ msgstr "三方弁を閉じた状態で、圧力が上がらなくなるまでポ
 #: src/components/TubeFill.jsx
 msgid "The run ended early. The machine is in Standby."
 msgstr "途中で終了しました。マシンはスタンバイ中です。"
+
+#: src/components/TubeFill.jsx
+msgid "The run ended. The machine is in Standby."
+msgstr "終了しました。マシンはスタンバイ中です。"
 
 #: src/pages/Settings/tabs/BluetoothTab.jsx
 msgid "The scale was found, but the Bluetooth connection failed. Try again or restart the scale."

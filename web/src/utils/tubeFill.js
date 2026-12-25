@@ -48,5 +48,5 @@ export function tubeFillBlock(state) {
   return null;
 }
 
-// Whether a run that ended by itself after this long ran to its end, and was not stopped at the machine.
+// Whether a run seen for this long ran to its end, and was not stopped at the machine.
 export const ranToEnd = elapsedMs => elapsedMs >= (TUBE_FILL_S - 3) * 1000;

@@ -26,7 +26,7 @@ export default function BoilerCooling() {
   const { t } = useLingui();
   const target = COOLING_TARGET_C;
   const minutes = COOLING_MAX_S / 60;
-  const { running, logs, start, stop } = useToolRun();
+  const { running, busy, logs, start, stop } = useToolRun();
 
   const { connected, temperature, blocked } = live.value;
   const alreadyCool = temperature > 0 && temperature <= target;
@@ -72,7 +72,7 @@ export default function BoilerCooling() {
           <button
             type='button'
             className='btn btn-primary'
-            disabled={!!blocked || alreadyCool}
+            disabled={busy || !!blocked || alreadyCool}
             title={startBlockText(blocked) ?? undefined}
             onClick={startCooling}
           >

@@ -21,7 +21,7 @@ const blocked = computed(() => tubeFillBlock(machine.value));
 // wizard, where `disabled` keeps it from starting during one of the wizard's own tests.
 export default function TubeFill({ disabled = false }) {
   const { t } = useLingui();
-  const { running, logs, start, stop } = useToolRun();
+  const { running, busy, logs, start, stop } = useToolRun();
   const seconds = TUBE_FILL_S;
   const millilitres = TUBE_FILL_ML;
   const maxTemperature = TUBE_FILL_MAX_C;
@@ -34,10 +34,12 @@ export default function TubeFill({ disabled = false }) {
 
   const startFill = () =>
     start(tubeFillProfile(), {
-      onEnd: ({ stopped, leftToOther, elapsedMs }, log) => {
+      onEnd: ({ stopped, leftToOther, seenMs, elapsedMs }, log) => {
         if (leftToOther) return;
         if (stopped) log(t`Stopped. The machine is in Standby.`, 'warn');
-        else if (ranToEnd(elapsedMs)) log(t`Tube filled. The machine is in Standby.`, 'ok');
+        else if (ranToEnd(seenMs)) log(t`Tube filled. The machine is in Standby.`, 'ok');
+        // Without a connection at its end, it may have been stopped at the machine.
+        else if (ranToEnd(elapsedMs)) log(t`The run ended. The machine is in Standby.`, 'warn');
         else log(t`The run ended early. The machine is in Standby.`, 'warn');
       },
     });
@@ -63,7 +65,7 @@ export default function TubeFill({ disabled = false }) {
           <button
             type='button'
             className='btn btn-primary'
-            disabled={disabled || !!blocked.value}
+            disabled={disabled || busy || !!blocked.value}
             onClick={startFill}
           >
             <Trans>Start tube fill</Trans>

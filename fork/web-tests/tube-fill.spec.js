@@ -1,5 +1,5 @@
 import { test, expect, MODE } from './machine.js';
-import { cardWith, expectProfileRestored, started, testPumpTool } from './pump-tool.js';
+import { cardWith, expectProfileRestored, started, stopButton, testPumpTool } from './pump-tool.js';
 
 const CARD = 'Removes air from the tube of a pressure sensor';
 const startButton = page => page.getByRole('button', { name: 'Start tube fill' });
@@ -28,12 +28,34 @@ for (const [what, seconds, text] of [
     await startButton(page).click();
     await started(machine);
     await page.clock.fastForward(seconds * 1000);
+    machine.report();
     machine.finish();
     await expect(cardWith(page, CARD).getByText(text)).toBeVisible();
     expect(machine.status.m).toBe(MODE.STANDBY);
     await expectProfileRestored(machine);
   });
 }
+
+test('does not claim a fill whose end it did not see', async ({ page, machine }) => {
+  await page.clock.install();
+  await open(page);
+  await startButton(page).click();
+  await started(machine);
+  await page.clock.fastForward(90 * 1000);
+  machine.finish();
+  await expect(cardWith(page, CARD).getByText('The run ended. The machine is in')).toBeVisible();
+});
+
+test('only one tool runs at a time', async ({ page, machine }) => {
+  await open(page);
+  const cool = page.getByRole('button', { name: 'Start cooling' });
+  await startButton(page).click();
+  await expect(cool).toBeDisabled();
+  await started(machine);
+  await stopButton(page).click();
+  await expectProfileRestored(machine);
+  await expect(cool).toBeEnabled();
+});
 
 test('does not start above 98 °C or in the boost warm-up', async ({ page, machine }) => {
   await open(page);

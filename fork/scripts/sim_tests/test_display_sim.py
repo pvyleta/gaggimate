@@ -998,7 +998,7 @@ class KitchenScaleCalibrationTests(SimTestCase):
             before = self.run_profile(profile)
             self.wait(["target_temp==1"], 3, "the heater's target is the profile's 1 C")
             self.wait(["flow>1.5"], 4, "the pump gives about 2 ml/s")
-            self.wait(["flow>0.5", "flow<1.5"], 6, "then about 1 ml/s")
+            self.wait(["process.active==true", "process.phase==Tube fill 2", "flow>0.5", "flow<1.5"], 6, "then about 1 ml/s")
             self.wait(["process.active==false"], 10, "the run ends by itself")
             deadline = time.monotonic() + 5
             while time.monotonic() < deadline:

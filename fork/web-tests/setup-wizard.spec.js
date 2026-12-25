@@ -88,6 +88,15 @@ test('the tube fill runs before the tests, and not during one', async ({ page, m
   machine.event({ tp: 'evt:setup:test', test: 'heater', state: 'running', phase: 'settling' });
   await expect(start).toBeDisabled();
   machine.event({ tp: 'evt:setup:test', test: 'heater', state: 'passed' });
+  await expect(start).toBeEnabled();
+
+  // A test that ends while the connection is down is not reported later.
+  machine.event({ tp: 'evt:setup:test', test: 'heater', state: 'running', phase: 'settling' });
+  await expect(start).toBeDisabled();
+  await machine.drop();
+  await expect(start).toBeEnabled();
+  machine.event({ tp: 'evt:setup:test', test: 'heater', state: 'passed' });
+  await expect(button(page, 'Stop')).toBeHidden();
 
   await start.click();
   await expect.poll(() => machine.status.puid).toBe('tube-fill');

@@ -238,11 +238,17 @@ function TubeFillStep() {
   const apiService = useContext(ApiServiceContext);
   // Cold water in the boiler would fail the heating test, which goes on with the machine in Standby.
   const [testRunning, setTestRunning] = useState(false);
+  const { connected } = machine.value;
 
   useEffect(() => {
     const id = apiService.on('evt:setup:test', event => setTestRunning(event.state === 'running'));
     return () => apiService.off('evt:setup:test', id);
   }, [apiService]);
+
+  // A test that ends while the connection is down does not report it later; one still running reports every 250 ms.
+  useEffect(() => {
+    if (!connected) setTestRunning(false);
+  }, [connected]);
 
   return (
     <div className='bg-base-200 space-y-3 rounded-lg p-4'>

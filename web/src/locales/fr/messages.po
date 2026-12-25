@@ -6158,6 +6158,7 @@ msgstr "La machine est occupée. Arrêtez le processus en cours et réessayez."
 msgid "The machine is not ready. The Dashboard shows why."
 msgstr "La machine n'est pas prête. Le tableau de bord indique pourquoi."
 
+#: src/components/PumpFlowCalibration/manual/runShot.js
 #: src/components/TubeFill.jsx
 msgid "The machine is warming up."
 msgstr "La machine chauffe."
@@ -6213,6 +6214,10 @@ msgstr "La pompe tourne avec l'électrovanne 3 voies fermée jusqu'à ce que la 
 #: src/components/TubeFill.jsx
 msgid "The run ended early. The machine is in Standby."
 msgstr "Le cycle s'est terminé prématurément. La machine est en Standby."
+
+#: src/components/TubeFill.jsx
+msgid "The run ended. The machine is in Standby."
+msgstr "Le cycle est terminé. La machine est en Standby."
 
 #: src/pages/Settings/tabs/BluetoothTab.jsx
 msgid "The scale was found, but the Bluetooth connection failed. Try again or restart the scale."

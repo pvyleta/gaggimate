@@ -6158,6 +6158,7 @@ msgstr "咖啡机正忙。请停止正在运行的过程后重试。"
 msgid "The machine is not ready. The Dashboard shows why."
 msgstr "咖啡机尚未就绪。原因见仪表盘。"
 
+#: src/components/PumpFlowCalibration/manual/runShot.js
 #: src/components/TubeFill.jsx
 msgid "The machine is warming up."
 msgstr "机器正在预热。"
@@ -6213,6 +6214,10 @@ msgstr "泵将在三通阀关闭的状态下运行，直到压力不再上升。
 #: src/components/TubeFill.jsx
 msgid "The run ended early. The machine is in Standby."
 msgstr "运行提前结束。机器处于待机状态。"
+
+#: src/components/TubeFill.jsx
+msgid "The run ended. The machine is in Standby."
+msgstr "运行已结束。机器处于待机状态。"
 
 #: src/pages/Settings/tabs/BluetoothTab.jsx
 msgid "The scale was found, but the Bluetooth connection failed. Try again or restart the scale."
