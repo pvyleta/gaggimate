@@ -12,7 +12,8 @@
 // malloc() takes blocks from about this many bytes on from PSRAM. With the framework's 4 KB, the TCP segments of one page
 // load (1.5 KB each) used up the wide display's internal memory, and Wi-Fi could not send again until a restart (#532).
 #ifdef GM_WIDE_DISPLAY
-constexpr size_t MALLOC_PSRAM_FROM = 256;
+extern size_t mallocPsramFrom; // measurement build: set at the start (fork/wide/MemProbe.cpp)
+#define MALLOC_PSRAM_FROM mallocPsramFrom
 #else
 constexpr size_t MALLOC_PSRAM_FROM = CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL;
 #endif
