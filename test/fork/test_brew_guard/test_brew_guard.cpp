@@ -88,7 +88,7 @@ void test_a_boiler_that_does_not_cool_ends_it() {
     Cooling c;
     uint32_t at = 0;
     // The steam valve shut or the tank empty: the boiler only loses heat to the room.
-    TEST_ASSERT_EQUAL(Result::Stalled, run(c, 0, [](uint32_t ms) { return 157.0f - 0.00004f * static_cast<float>(ms); }, at));
+    TEST_ASSERT_EQUAL(Result::Stalled, run(c, 0, [](uint32_t ms) { return 157.0f - 0.00006f * static_cast<float>(ms); }, at));
     TEST_ASSERT_EQUAL_UINT32(STALL_MS, at);
 }
 
@@ -243,10 +243,10 @@ void test_from_steam_the_time_limit_ends_it_where_a_shot_may_start() {
     TEST_ASSERT_GREATER_THAN_FLOAT(TARGET, c.lowest);
 }
 
-// What the pump gives at a low flow is not measured.
+// The pump gave what was asked within 4 % at 1 bar and about 2 ml/s (BENCH 2026-12-25, #494).
 void test_the_taper_is_no_stall_when_the_pump_gives_less_or_more() {
     for (const float from : {99.0f, 103.0f, 106.0f, 112.0f, 118.0f, 130.0f, 155.0f})
-        for (const float pump : {0.7f, 1.0f, 1.5f})
+        for (const float pump : {0.85f, 1.0f, 1.5f})
             TEST_ASSERT_NOT_EQUAL(Result::Stalled, cool(from, pump).result);
     // At half it may end early, but where a shot may start.
     for (const float from : {99.0f, 106.0f, 118.0f})
@@ -293,6 +293,15 @@ constexpr float AFTER_A_MILK_DRINK[] = {
     102.76f, 102.62f, 102.52f, 102.38f, 102.27f, 102.20f, 102.07f, 101.88f, 101.66f, 101.53f, 101.47f, 101.29f, 101.22f, 100.98f,
     100.77f, 100.68f, 100.51f, 100.50f, 100.40f, 100.13f, 100.01f, 99.97f,  99.76f,  99.60f,  99.51f,  99.45f,  99.27f,  99.22f,
     99.04f,  98.87f,  98.74f,  98.55f,  98.50f,  98.40f,  98.26f,  98.14f,  98.03f,  97.85f};
+
+// The same falls as a cooling with the steam valve shut: from about 105 C it ends as stalled. A hotter boiler loses more heat
+// to the room, and there the time limit ends it.
+void test_a_logged_fall_without_water_is_a_stall_from_105() {
+    uint32_t at = 0;
+    Cooling c;
+    TEST_ASSERT_EQUAL(Result::Stalled, run(c, 0, [](uint32_t ms) { return AFTER_20_S_OF_STEAM[20 + ms / 5000]; }, at));
+    TEST_ASSERT_EQUAL_UINT32(STALL_MS, at);
+}
 constexpr float AFTER_A_SECOND_MILK_DRINK[] = {
     148.47f, 148.10f, 146.92f, 144.97f, 142.89f, 140.96f, 139.16f, 137.62f, 136.31f, 135.17f, 134.10f, 133.11f, 132.26f, 131.46f,
     130.77f, 130.08f, 129.39f, 128.76f, 128.17f, 127.53f, 127.01f, 126.54f, 126.04f, 125.53f, 125.03f, 124.53f, 124.14f, 123.77f,
@@ -375,6 +384,7 @@ int main(int, char **) {
     RUN_TEST(test_the_taper_is_no_stall_when_the_pump_gives_less_or_more);
     RUN_TEST(test_a_shut_steam_valve_still_ends_it_in_the_taper);
     RUN_TEST(test_the_flow_falls_with_the_distance);
+    RUN_TEST(test_a_logged_fall_without_water_is_a_stall_from_105);
     RUN_TEST(test_the_time_to_the_limit_matches_the_logged_falls);
     RUN_TEST(test_the_time_to_the_limit_is_zero_below_it_and_unknown_early);
     RUN_TEST(test_no_time_for_a_boiler_that_holds_or_heats);

@@ -116,7 +116,7 @@ SCREENS = [
     ("J5", "cooling", "Cooling", "Cool on the question"),
     ("J6", "cooled", "Cooled", "Target reached"),
     ("J7", "cool-stopped", "Cooling stopped", "Stop while cooling"),
-    ("J8", "cool-stalled", "Not cooling", "Boiler does not fall for 20 s"),
+    ("J8", "cool-stalled", "Not cooling", "Boiler does not fall for 40 s"),
     ("J9", "cool-timeout", "Not cool yet", "60 s over, target not reached"),
     ("J10", "cool-tank", "Tank low while cooling", "Tank runs low"),
     ("K1", "info", "Info", "Tap the Wi-Fi icon"),

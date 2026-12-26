@@ -26,9 +26,9 @@ constexpr uint32_t ASK_OPEN_MS = 60000UL;    // a second press of the brew switc
 constexpr float COOLING_PRESSURE_BAR = 1.0f; // the owner wants a gentle stream; 2 bar gave 8 ml/s (BENCH 2026-12-25, #488)
 constexpr uint32_t COOLING_MAX_S = 90;       // about half a litre at that pressure
 constexpr uint32_t STALL_MS = 40000UL;       // cooling ends unless the reading falls STALL_C within this time. At the start
-constexpr float STALL_C = 2.0f;              // a person opens the steam valve, steam leaves before any water, and the
-                                             // reading trails: 20 s was too short (BENCH 2026-12-26, #524), and also for the
-                                             // slow fall at TAPER_MIN_ML_S
+constexpr float STALL_C = 3.0f;              // a person opens the steam valve, steam leaves before any water, and the
+                                             // reading trails: 20 s was too short (BENCH 2026-12-26, #524). Below about
+                                             // 105 C a boiler without water falls more slowly than this (BENCH 2026-12-24, #495)
 constexpr float TAPER_C = 12.0f;             // cooling gives less water from this far above the target,
 constexpr float TAPER_FULL_ML_S = 6.0f;      // from about what 1 bar gives through the open wand (DERIVED from 2 bar)
 constexpr float TAPER_MIN_ML_S = 2.0f;       // down to this: at 3 the reading went on to 4 C under the target (#499)
