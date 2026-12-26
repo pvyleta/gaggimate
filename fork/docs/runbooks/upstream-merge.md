@@ -157,10 +157,23 @@ GM_COMPARE_DIR=/tmp/gm-compare-up bash fork/scripts/ci/compare_images.sh upstrea
 
   It accepts a changed constant only if the constant moved by as many lines as its source line did, and no other byte of
   the image may differ apart from the ELF hash and the checksum. The fork's fixes in the shared controller code (such as
-  #269, #273 and #355) make it report more: on 2026-12-26 it said `2 other differences` (the image size, and 82 more
-  instructions), and for the `master` before that merge the same two, with 80. Compare with the previous merge the same
-  way, with `GM_COMPARE_HEAD` set to the old `master` and the old `upstream-base` as the base. A difference that only the
-  merge has is the fork leaking into the stock build: find it before going on.
+  #269, #273 and #355) change the instruction count, and then it stops there and checks no constants. So compare the
+  functions instead, against the last merge. Before `upstream-base` moves, build that one the same way:
+
+  ```bash
+  GM_COMPARE_HEAD=origin/master GM_COMPARE_DIR=/tmp/gm-compare-old \
+      bash fork/scripts/ci/compare_images.sh origin/upstream-base controller
+  nm=~/.platformio/packages/toolchain-xtensa-esp32s3/bin/xtensa-esp32s3-elf-nm
+  sizes() { "$nm" -S -C --defined-only "$1" | awk 'NF > 3 {s = $2; $1 = $2 = $3 = ""; print $0, s}' | sort; }
+  for run in old up; do
+      out=/tmp/gm-compare-$run/out
+      diff <(sizes $out/base/controller/firmware.elf) <(sizes $out/head/controller/firmware.elf) | grep '^[<>]' >/tmp/$run.txt
+  done
+  diff /tmp/old.txt /tmp/up.txt && echo "the fork changes the same functions as before"
+  ```
+
+  A function that only the new merge changes is the fork leaking into the stock build, unless a conflict you resolved
+  explains it: find it before going on. On 2026-12-26 both lists were the same.
 
 ## 6. The pull request: a merge commit
 
