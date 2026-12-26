@@ -20,3 +20,7 @@ The ST-Link flasher: `stlink/blackpill-flash.js` does the STM32F411's checks, er
 transport of webstlink (`stlink/webstlink/`, MIT), and `stlink/flasher.js` is the page's side. `node --test
 "fork/site/stlink/test/*.test.js"` runs it against a simulated ST-Link and chip (CI's `doc-refs` job runs it too); only a
 real BlackPill shows that it works on hardware.
+
+"Show the Wi-Fi password" in the guide's step 3: `module/module-log.js` restarts the module over Web Serial and finds the
+password in its log, and `module/wifi-password.js` is the page's side. The password stays in the page. `node --test
+"fork/site/module/test/*.test.js"` runs it against a simulated port (also in `doc-refs`).

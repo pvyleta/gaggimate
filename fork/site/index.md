@@ -112,17 +112,33 @@ If it cannot connect, hold **BOOT**, tap **RST**, release BOOT and try again. Wi
 
 ## Step 3: first start
 
-1. In the flasher, choose **Logs & Console** and press the module's RST. Note the **password** printed under *WiFi
-   Access Point started* (SSID `GaggiMate`).
-2. Unplug the USB-C, close the machine, plug it in and switch it on. It stays in Standby for up to a minute while the
+With the module still on USB, click the button, pick the port and note the password of the module's Wi-Fi.
+
+<div id="wfp" markdown="0">
+  <p><button id="wfp-start">Show the Wi-Fi password</button></p>
+  <p id="wfp-found" hidden>Wi-Fi <code>GaggiMate</code>, password <code id="wfp-password"></code>
+    <button id="wfp-copy">Copy</button></p>
+  <p id="wfp-status" role="status"></p>
+  <p id="wfp-unsupported" hidden>Your browser cannot read the USB port. Use Chrome or Edge on a PC.</p>
+</div>
+<style>
+  #wfp-password { font-size: 1.2em; white-space: pre-wrap; user-select: all; }
+  #wfp-status:empty { display: none; }
+</style>
+<script type="module" src="module/wifi-password.js"></script>
+
+1. Unplug the USB-C, close the machine, plug it in and switch it on. It stays in Standby for up to a minute while the
    module checks the controller.
-3. Join the Wi-Fi `GaggiMate` and open **http://4.4.4.1/**. The wizard asks for the machine, runs a heater and pump test
+2. Join the Wi-Fi `GaggiMate` and open **http://4.4.4.1/**. The wizard asks for the machine, runs a heater and pump test
    (fill the tank, remove the portafilter, cup under the group) and joins your Wi-Fi. Then the machine is at
    **http://gaggimate.local/**.
-4. In the settings, set **Pressure Sensor Rating** to your transducer (Gaggiuino kits: **12 bar**) and **Alt Relay / SSR2
+3. In the settings, set **Pressure Sensor Rating** to your transducer (Gaggiuino kits: **12 bar**) and **Alt Relay / SSR2
    Function** to *None*.
-5. Put the machine in **Standby** and wait a minute: the boiler must not be heating. Then run **PID Autotune** once, with
+4. Put the machine in **Standby** and wait a minute: the boiler must not be heating. Then run **PID Autotune** once, with
    water in the tank.
+
+If the module later cannot join your Wi-Fi, it opens `GaggiMate` again with the same password. To read it again, unplug the
+machine, connect the module's USB-C to the PC and use the button above.
 
 ## Updates
 

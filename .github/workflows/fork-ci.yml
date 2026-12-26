@@ -138,6 +138,8 @@ jobs:
         with:
           node-version-file: .nvmrc
       - run: node --test "fork/site/stlink/test/*.test.js"
+      # The install guide's "Show the Wi-Fi password", against a simulated serial port.
+      - run: node --test "fork/site/module/test/*.test.js"
 
   stm32:
     needs: changes

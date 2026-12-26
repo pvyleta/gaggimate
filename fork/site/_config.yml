@@ -6,6 +6,8 @@ exclude:
   - README.md
   - stlink/package.json
   - stlink/test
+  - module/package.json
+  - module/test
   - stlink/webstlink/README.md
 defaults:
   - scope:
