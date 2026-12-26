@@ -36,7 +36,8 @@ constexpr float TAPER_MIN_ML_S = 2.0f;       // down to this: at 3 the reading w
 constexpr float TAPER_STEP_ML_S = 0.5f;      // a change of flow is a message to the controller
 constexpr float FORECAST_S = 8.0f;           // without water the reading falls on by its slope times this: 6 to 9 s in the
                                              // three logged coolings (BENCH 2026-12-25 and 26, #499)
-constexpr float FORECAST_MAX_C = 5.0f;       // but no more than this, so that it never ends where cooling is still offered
+constexpr float FORECAST_MAX_C = 5.0f;       // but no more than this, or than brewLimit() leaves: it never
+                                             // ends where cooling is still offered
 constexpr uint32_t COOLED_FOR_MS = 500;      // there for this long, so that one low reading does not end it
 constexpr uint32_t RESULT_SHOWN_MS = 120000UL; // how long the UIs show how the cooling ended
 
@@ -210,7 +211,7 @@ class Cooling {
     }
 
     // How much further the reading falls when the water stops now, C.
-    float fallToCome() const { return std::fmin(FORECAST_MAX_C, FORECAST_S * fall.rate()); }
+    float fallToCome() const { return std::fmin(std::fmin(FORECAST_MAX_C, brewLimit(goal) - goal), FORECAST_S * fall.rate()); }
 
     // The most water to give now, ml/s; 0 for no limit but the pressure. A missing reading gets the least.
     float flowLimit(float shown) const {

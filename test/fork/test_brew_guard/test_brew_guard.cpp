@@ -18,8 +18,9 @@ constexpr float TARGET = 93.0f;
 constexpr uint32_t STEP_MS = 100;
 
 // Runs a cooling whose reading falls `rate` C/s from `from`; returns how it ended, with the time in `atMs`.
-template <class Temp> Result run(Cooling &c, uint32_t t0, Temp temp, uint32_t &atMs, uint32_t tankLowFromMs = UINT32_MAX) {
-    c.start(t0, temp(0), TARGET);
+template <class Temp>
+Result run(Cooling &c, uint32_t t0, Temp temp, uint32_t &atMs, uint32_t tankLowFromMs = UINT32_MAX, float target = TARGET) {
+    c.start(t0, temp(0), target);
     for (uint32_t ms = STEP_MS; ms <= 120000; ms += STEP_MS) {
         const Result r = c.update(t0 + ms, temp(ms), ms >= tankLowFromMs);
         if (r != Result::None) {
@@ -147,11 +148,13 @@ void test_the_fall_to_come_matches_the_logged_coolings() {
 }
 
 void test_a_steep_fall_does_not_end_it_where_cooling_is_still_offered() {
-    Cooling c;
-    uint32_t at = 0;
-    const auto steep = [](uint32_t ms) { return 157.0f - 0.01f * static_cast<float>(ms); };
-    TEST_ASSERT_EQUAL(Result::Cooled, run(c, 0, steep, at));
-    TEST_ASSERT_FALSE(coolingUseful(steep(at), TARGET));
+    const auto steep = [](uint32_t ms) { return 157.0f - 0.001f * static_cast<float>(ms); };
+    for (const float target : {80.0f, TARGET, 94.0f, 96.0f, 100.0f}) {
+        Cooling c;
+        uint32_t at = 0;
+        TEST_ASSERT_EQUAL(Result::Cooled, run(c, 0, steep, at, UINT32_MAX, target));
+        TEST_ASSERT_FALSE(coolingUseful(steep(at), target));
+    }
 }
 
 void test_a_low_tank_ends_it_at_once() {

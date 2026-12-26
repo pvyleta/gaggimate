@@ -41,7 +41,7 @@ All of it is in the module (`fork/display/BrewGuard.h`, `GM_BREW_GUARD`); temper
    balance fitted to them, a cooling from 106 C takes 71 to 79 ml and goes to about 92 C, instead of 90 to 98 ml and 89 to
    90 C (DERIVED). The balance: boiler, water and the group's share take about 2.1 kJ/K, about 7 ml of tank water per
    degree. It is not used as a fixed amount of water: the slope already counts the heat that leaves as steam. The limit of
-   5 C keeps the end where cooling is no longer offered. Not yet run on the machine.
+   5 C, less for a target above 93 C, keeps the end where cooling is no longer offered. Not yet run on the machine.
 
    With the valve open and before the first water, the pressure gives the boiler's own temperature through the steam
    table: from 136 to 120 C it matched the reading of 8 s later within 2 C (BENCH 2026-12-26, #499), which supports the
