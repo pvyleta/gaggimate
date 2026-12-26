@@ -25,6 +25,7 @@
 #include <display/ui/default/eez/eez-flow.h>
 #include <display/ui/default/eez/screens.h>
 #include <string_view>
+#include <vector>
 
 namespace {
 
@@ -653,13 +654,12 @@ void DrinksShot::drawFoam(int oldSurface) {
     const float t = (lv_tick_get() % 600000u) / 1000.0f;
     // A sine from a table: two thousand sinf calls a frame cost the device about a tenth of each second.
     constexpr int kSineSize = 1024;
-    static float sine[kSineSize];
-    static bool sineReady = false;
-    if (!sineReady) {
+    static const std::vector<float> sine = [] { // on the heap, so in PSRAM
+        std::vector<float> table(kSineSize);
         for (int i = 0; i < kSineSize; i++)
-            sine[i] = std::sin(6.2831853f * i / kSineSize);
-        sineReady = true;
-    }
+            table[i] = std::sin(6.2831853f * i / kSineSize);
+        return table;
+    }();
     auto wave = [](float turns) { // sin(2 pi turns)
         return sine[static_cast<int>(std::floor(turns * kSineSize)) & (kSineSize - 1)];
     };
