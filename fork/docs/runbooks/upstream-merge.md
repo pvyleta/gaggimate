@@ -2,8 +2,9 @@
 
 How to bring upstream GaggiMate's changes into the fork: fetch them, merge them on a branch, review them for the STM32
 port, test and build, land the merge as a merge commit, and get it onto the machine. It is for the agent who does the
-merge when the owner asks for one; run it from top to bottom. The rules behind it are in
-[git-workflow.md](../development/git-workflow.md) and AGENTS.md.
+merge; run it from top to bottom. A scheduled Claude task checks upstream every Monday and starts a merge when there is
+something new ([environment.md](../development/environment.md)); the owner can also ask for one. The rules behind it are
+in [git-workflow.md](../development/git-workflow.md) and AGENTS.md.
 
 ## 1. Before you start
 
@@ -220,3 +221,4 @@ resolved, and what needed review.
 | Date | Upstream merged | Conflicts | What needed review | Detail |
 |---|---|---|---|---|
 | 2026-12-08 | `459b16f` to `27fe64d`, after `v1.10.0` | none | Module side only, two one-line fixes in `GaggiMateClient`: the UART's head start over BLE on every boot (upstream #1094), and the UART pump task at priority 11, above AsyncTCP (upstream #1098). The fork's `ControllerLog::pumpStep()` and log channel run in that task, so they now run above AsyncTCP too; they take one mutex (with priority inheritance) and queue short frames | Pull request #30; L-185 in the [lab notebook](../lab-notebook/2026-12-08.md) |
+| 2026-12-26 | `27fe64d` to `37ae7f67`, after `v1.10.0` | `Controller.cpp`, the disconnect callback: the fork's `activateStandby()` stays (L-158), upstream's `applyConnectionPriority(true)` follows it | The profile cards' colours, the accented font, the `waiting_controller` field and the forget-controller action were carried into the wide project; its standby screen has no "Pair new controller" button, as it has no Bluetooth controller to pair. The stock controller image changes: same-core IPC calls run on the caller's stack (`3906902`). The safety stops, the link protocol and the machine profiles are unchanged | #516 |
