@@ -367,7 +367,9 @@ Was R-16.
 - **Established.** Host-tested (`test_brew_guard`) and sim-tested (`BrewGuardTests`), against a simple boiler model. BENCH
   2026-12-25 (#488), at 2 bar: a shot refused at 118 C from the web UI and the brew switch; a cooling from 106 C gave
   steam for about 10 s, then water, and ended by itself after 27 s and 190 ml.
-- **Open.** A cooling at 1 bar, and one from full steam temperature, on the machine (#499).
+  BENCH 2026-12-26 (#499), at 1 bar: from 144 C only steam left the wand for the first 45 s, then water; it ended by itself
+  at 94 C after 90 s and 163 ml.
+- **Open.** A cooling whose knob is opened slowly ends too early, as stalled (#524).
 
 ## Former risk entries
 

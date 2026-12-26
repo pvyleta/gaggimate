@@ -1,7 +1,7 @@
 # 53. No shot on an overheated boiler, and cooling goes through the steam wand
 
-- **Status:** Accepted. The block, the question and a first cooling ran on the machine on 2026-12-25 (#488); the gentler cooling
-  of point 3 (#499) is host- and sim-tested only.
+- **Status:** Accepted. The block, the question and a first cooling ran on the machine on 2026-12-25 (#488), the gentler
+  cooling of point 3 on 2026-12-26 (#499).
 - **Date:** 2026-12-24
 - **Decided by:** Owner: the block above 98 C, the question off the target, the option to cool, and the higher limit for a
   hot profile (2026-12-24, #470); less water near the target, and less pressure (2026-12-25, #499). The way out of the
@@ -31,8 +31,9 @@ All of it is in the module (`fork/display/BrewGuard.h`, `GM_BREW_GUARD`); temper
    2 C in 20 s (the steam valve shut, or the tank empty), or when a tank sensor reads low. The module ends it, so a closed
    page does not leave it running. Over the last 12 C the flow falls in step with the distance, to 3 ml/s: the reading
    trails the boiler by about 10 s. The first cooling, at 2 bar and full flow to the end, went from 106 C to the target in
-   27 s with 190 ml, and then on to 84.7 C (BENCH 2026-12-25, #488). A model fitted to that run gives 90 to 92 C now, and
-   from 155 C about 97 C at the end of the 90 s (DERIVED, rough).
+   27 s with 190 ml, and then on to 84.7 C (BENCH 2026-12-25, #488). The gentler one
+   (BENCH 2026-12-26, #499) went from 101 C to the target in 22 s with 71 ml, and on to 88.8 C; from 144 C it reached 94 C in
+   its 90 s with 163 ml, half of that time steam alone, and went on to 88.8 C too.
 4. **The boost warm-up (ADR 50) keeps its own hold.** While it boosts or coasts, cooling is not offered: the group needs
    that heat.
 
