@@ -1381,8 +1381,12 @@ class DrinksScreenTest(SimTestCase):
             self.assertFalse(gm._process_active(self.m.status()), "a process started")
 
     def drinks_shown(self):
-        r, g, b = self.pixel(*self.RING)
-        return r > 200 and g > 200 and b > 180  # cream: the warm drinks
+        def cream(x, y):
+            r, g, b = self.pixel(x, y)
+            return r > 200 and g > 200 and b > 180
+
+        # The warm drinks' ring; Info has the code's cream there too, and at the bottom left, where the drinks are black.
+        return cream(*self.RING) and not cream(18, 225)
 
     def home(self, drinks):
         reply = self.m.request("req:drinks:list", timeout=10)
@@ -1603,7 +1607,7 @@ class DrinksHomeTests(DrinksScreenTest):
         self.tap(375, 14)  # beside the status bar's Wi-Fi icon
         self.assertFalse(self.drinks_shown(), "Info did not open")
         # The welcome's code comes from the same fill; the welcome itself shows only on a fresh start.
-        self.assertLess(self.dark_pixels(52, 42, 180, 170), 0.8 * 128 * 128, "Info's code is empty")
+        self.assertLess(self.dark_pixels(33, 33, 207, 207), 0.8 * 174 * 174, "Info's code is empty")
         self.tap(400, 112, 100, 112)  # sideways: Info stays
         self.assertFalse(self.drinks_shown(), "a sideways swipe closed Info")
         self.tap(268, 212)  # a tap: the drinks
