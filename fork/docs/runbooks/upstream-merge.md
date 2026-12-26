@@ -158,11 +158,11 @@ GM_COMPARE_DIR=/tmp/gm-compare-up bash fork/scripts/ci/compare_images.sh upstrea
   It accepts a changed constant only if the constant moved by as many lines as its source line did, and no other byte of
   the image may differ apart from the ELF hash and the checksum. The fork's fixes in the shared controller code (such as
   #269, #273 and #355) change the instruction count, and then it stops there and checks no constants. So compare the
-  functions instead, against the last merge. Before `upstream-base` moves, build that one the same way:
+  functions instead, against the last merge. Before the new merge lands, build that one the same way:
 
   ```bash
   GM_COMPARE_HEAD=origin/master GM_COMPARE_DIR=/tmp/gm-compare-old \
-      bash fork/scripts/ci/compare_images.sh origin/upstream-base controller
+      bash fork/scripts/ci/compare_images.sh "$(git merge-base origin/master upstream/master)" controller
   nm=~/.platformio/packages/toolchain-xtensa-esp32s3/bin/xtensa-esp32s3-elf-nm
   sizes() { "$nm" -S -C --defined-only "$1" | awk 'NF > 3 {s = $2; $1 = $2 = $3 = ""; print $0, s}' | sort; }
   for run in old up; do
