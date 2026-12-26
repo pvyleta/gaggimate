@@ -28,6 +28,7 @@ class DrinksSystem {
 
   private:
     enum class View { Hidden, Standby, Welcome, Info, Program };
+    enum class Code { None, JoinWifi, WebUi };
     void build();
     void buildStandby();
     void buildAccess();
@@ -60,12 +61,12 @@ class DrinksSystem {
 
     lv_obj_t *_access = nullptr; // the welcome and Info: a QR code and text beside it
     lv_obj_t *_qr = nullptr;
-    lv_obj_t *_qrCaption = nullptr;
     lv_obj_t *_accessTitle = nullptr;
     lv_obj_t *_accessText = nullptr;
     lv_obj_t *_continue = nullptr;
     lv_obj_t *_backHint = nullptr;
     bool _qrFilled = false;
+    Code _code = Code::None; // what the QR code leads to
 
     lv_obj_t *_program = nullptr; // under the status bar
     lv_obj_t *_programSymbol = nullptr;

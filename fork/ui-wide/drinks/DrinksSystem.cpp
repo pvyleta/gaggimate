@@ -22,12 +22,14 @@ using namespace drinks_ui;
 namespace {
 constexpr uint32_t kUpdateMs = 250;
 constexpr int kScreenH = 240; // standby, the welcome and Info cover the status bar too
-constexpr int kQrBox = 152;   // the code on cream, with the quiet zone scanners need
-constexpr int kQrSize = 132;
-constexpr int kQrX = 40 + kQrBox / 2;
-constexpr int kQrY = 104;
-constexpr int kTextX = 220; // the text beside the code starts here
-constexpr int kTextW = kWidth - kTextX - 24;
+// The code is as large as the display's height allows: 29 squares of 6 px, which hold the network's name and password,
+// and the quiet zone of 4 squares on each side that scanners need.
+constexpr int kQrSquare = 6;
+constexpr int kQrSize = 29 * kQrSquare;
+constexpr int kQrBox = kQrSize + 8 * kQrSquare;
+constexpr int kQrEdge = (kScreenH - kQrBox) / 2;
+constexpr int kTextX = kQrEdge + kQrBox + 20; // the text beside the code starts here
+constexpr int kTextW = kWidth - kTextX - 16;
 constexpr int kNameY = 162 - kTop;
 constexpr int kStepY = 92 - kTop;
 constexpr int kTimeY = 138 - kTop;
@@ -150,10 +152,9 @@ void DrinksSystem::buildAccess() {
     lv_obj_set_style_radius(box, 12, 0);
     lv_obj_set_style_bg_color(box, kCream, 0);
     lv_obj_set_style_bg_opa(box, LV_OPA_COVER, 0);
-    lv_obj_set_pos(box, kQrX - kQrBox / 2, kQrY - kQrBox / 2);
+    lv_obj_set_pos(box, kQrEdge, kQrEdge);
     _qr = lv_qrcode_create(box, kQrSize, lv_color_black(), kCream);
     lv_obj_center(_qr);
-    _qrCaption = label(_access, &drinks_font_text_20, kGrey);
     _accessTitle = label(_access, &drinks_font_text_24, kCream);
     lv_obj_set_pos(_accessTitle, kTextX, 34);
     _accessText = label(_access, &drinks_font_text_20, kGrey);
@@ -371,12 +372,24 @@ void DrinksSystem::updateAccess() {
     const bool welcome = _view == View::Welcome;
     const bool ap = _ui->isApActive();
     const bool online = !ap && WiFi.status() == WL_CONNECTED;
+    const Code code = ap ? Code::JoinWifi : online ? Code::WebUi : Code::None;
+    if (code != _code) {
+        _code = code;
+        _qrFilled = false; // the network changed: the code changes with it
+    }
     if (!_qrFilled)
         _qrFilled = _ui->fillAccessQrCode(_qr);
     setHidden(lv_obj_get_parent(_qr), !ap && !online);
     setHidden(_continue, !welcome);
     setHidden(_backHint, welcome);
-    setText(_accessTitle, welcome ? "Welcome" : "GaggiMate");
+    const char *title = "GaggiMate";
+    if (welcome)
+        title = "Welcome";
+    else if (ap)
+        title = "Scan to join its Wi-Fi";
+    else if (online)
+        title = "Scan for the web UI";
+    setText(_accessTitle, title);
     std::string text;
     if (welcome) {
         text = "Scan the code to set up your machine.";
@@ -394,11 +407,6 @@ void DrinksSystem::updateAccess() {
             text += "\nWi-Fi: not connected";
     }
     setText(_accessText, text.c_str());
-    if (setText(_qrCaption, ap ? "Join its Wi-Fi" : online ? "Open the web UI" : "")) {
-        lv_obj_update_layout(_qrCaption);
-        centreAt(_qrCaption, kQrX, kQrY + kQrBox / 2 + 20);
-        _qrFilled = false; // the network changed: the code changes with it
-    }
 }
 
 void DrinksSystem::updateProgram() {
