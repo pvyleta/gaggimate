@@ -781,7 +781,7 @@ void WebUIPlugin::handleSettings(AsyncWebServerRequest *request) const {
                 settings->setGroupWarmup(parseBoolArg(request->arg("groupWarmup")));
 #endif
 #ifdef GM_DRINKS
-            if (request->hasArg("tankSize"))
+            if (request->hasArg("tankSize") && request->arg("tankSize").toInt() > 0) // an emptied field keeps the size
                 settings->setTankMl(descale_plan::clampTank(request->arg("tankSize").toInt()));
 #endif
             if (request->hasArg("flushDuration"))

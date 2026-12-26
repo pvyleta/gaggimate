@@ -1562,6 +1562,8 @@ class DrinksHomeTests(DrinksScreenTest):
         self.m.http("POST", "/api/settings", form={"tankSize": 500})  # 420 ml: 300 and 120
         self.addCleanup(lambda: self.m.http("POST", "/api/settings", form={"tankSize": tank}))
         self.assertEqual(self.get_json("/api/settings")["tankSize"], 500)
+        self.m.http("POST", "/api/settings", form={"tankSize": ""})  # an emptied field
+        self.assertEqual(self.get_json("/api/settings")["tankSize"], 500)
         self.post("/sim/descale?soak=3")
         self.addCleanup(lambda: self.post("/sim/descale?soak=0"))
 
