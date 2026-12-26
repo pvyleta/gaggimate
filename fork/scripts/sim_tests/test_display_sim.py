@@ -1407,7 +1407,7 @@ class DrinksScreenTest(SimTestCase):
         profile = before[0]["profile"]
         mine = [dict(d, profile=profile) for d in drinks]
         self.assertNotIn("error", save_drinks(self.m, mine))
-        self.tap(295, 194)  # Continue, past a first start's welcome screen
+        self.tap(402, 186)  # Continue, past a first start's welcome screen
         gm.set_mode(self.m, "brew")
         deadline = time.monotonic() + 90  # the sim heats in about a minute and holds 10 s
         while not self.drinks_shown():

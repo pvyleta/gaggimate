@@ -30,6 +30,10 @@ constexpr int kQrBox = kQrSize + 8 * kQrSquare;
 constexpr int kQrEdge = (kScreenH - kQrBox) / 2;
 constexpr int kTextX = kQrEdge + kQrBox + 20; // the text beside the code starts here
 constexpr int kTextW = kWidth - kTextX - 16;
+constexpr int kTextY = 42;
+constexpr int kTextSpace = 4; // between two lines
+constexpr int kContinueW = 150;
+constexpr int kContinueH = 48;
 constexpr int kNameY = 162 - kTop;
 constexpr int kStepY = 92 - kTop;
 constexpr int kTimeY = 138 - kTop;
@@ -160,12 +164,11 @@ void DrinksSystem::buildAccess() {
     _accessText = label(_access, &drinks_font_text_20, kGrey);
     lv_obj_set_width(_accessText, kTextW);
     lv_label_set_long_mode(_accessText, LV_LABEL_LONG_DOT);
-    lv_obj_set_style_text_line_space(_accessText, 4, 0);
-    lv_obj_set_pos(_accessText, kTextX, 42);
+    lv_obj_set_style_text_line_space(_accessText, kTextSpace, 0);
+    lv_obj_set_pos(_accessText, kTextX, kTextY);
 
     _continue = plain(_access);
-    lv_obj_set_size(_continue, 150, 48);
-    lv_obj_set_pos(_continue, kTextX, 180);
+    lv_obj_set_size(_continue, kContinueW, kContinueH);
     lv_obj_set_style_radius(_continue, 24, 0);
     lv_obj_set_style_bg_color(_continue, kCream, 0);
     lv_obj_set_style_bg_opa(_continue, LV_OPA_COVER, 0);
@@ -417,6 +420,13 @@ void DrinksSystem::updateAccess() {
         text += std::string("\nDisplay ") + BUILD_GIT_VERSION + "\nController " + _controller->getSystemInfo().version.c_str();
     }
     setText(_accessText, text.c_str());
+    if (welcome) { // Continue stands in the middle of what the code and the text leave free
+        lv_point_t size;
+        lv_txt_get_size(&size, text.c_str(), &drinks_font_text_20, 0, kTextSpace, kTextW, LV_TEXT_FLAG_NONE);
+        const int textEnd = kTextY + std::min<int>(size.y, lv_obj_get_height(_accessText));
+        const int codeEnd = kQrEdge + kQrBox;
+        lv_obj_set_pos(_continue, (codeEnd + kWidth - kContinueW) / 2, (textEnd + kScreenH - kContinueH) / 2);
+    }
 }
 
 void DrinksSystem::updateProgram() {
