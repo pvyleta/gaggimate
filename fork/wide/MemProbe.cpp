@@ -114,3 +114,9 @@ extern "C" int __wrap_esp_wifi_internal_tx(wifi_interface_t ifx, void *buffer, u
     (result == ESP_OK ? sent : refused)++;
     return result;
 }
+extern "C" esp_err_t __real_esp_wifi_internal_tx_by_ref(wifi_interface_t ifx, void *buffer, size_t len, void *netstackBuf);
+extern "C" esp_err_t __wrap_esp_wifi_internal_tx_by_ref(wifi_interface_t ifx, void *buffer, size_t len, void *netstackBuf) {
+    const esp_err_t result = __real_esp_wifi_internal_tx_by_ref(ifx, buffer, len, netstackBuf);
+    (result == ESP_OK ? sent : refused)++;
+    return result;
+}
