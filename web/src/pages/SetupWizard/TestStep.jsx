@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useState } from 'preact/hooks';
+import { useCallback, useContext, useEffect, useLayoutEffect, useState } from 'preact/hooks';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { msg } from '@lingui/core/macro';
 import { ApiServiceContext, machine } from '../../services/ApiService.js';
@@ -240,7 +240,8 @@ function TubeFillStep() {
   const [testRunning, setTestRunning] = useState(false);
   const { connected } = machine.value;
 
-  useEffect(() => {
+  // Before the button shows, so that it cannot be pressed in a test whose report came just before.
+  useLayoutEffect(() => {
     const id = apiService.on('evt:setup:test', event => setTestRunning(event.state === 'running'));
     return () => apiService.off('evt:setup:test', id);
   }, [apiService]);
