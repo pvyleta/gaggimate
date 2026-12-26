@@ -1937,6 +1937,14 @@ class DrinksGrindTests(DrinksScreenTest):
         r, g, b = self.pixel(178, 186)  # the question's filled Wait
         return r > 200 and g > 200 and b > 180
 
+    def brew_screen_after_grind(self):
+        # The status says that the grind is over before the screen does: until then Start is still Stop, and a swipe up is
+        # ignored.
+        deadline = time.monotonic() + 5
+        while self.pixel(*self.START)[0] > 100:  # Stop's red square; Start's black triangle is there next
+            self.assertLess(time.monotonic(), deadline, "Stop still shows after the grind")
+            time.sleep(0.2)
+
     def test_a_drink_that_grinds_asks_before_the_grind_while_the_group_warms(self):
         self.grind_drink()
         self.set_group("state=warming")
@@ -1952,6 +1960,7 @@ class DrinksGrindTests(DrinksScreenTest):
         self.tap(358, 186)  # Brew now
         self.wait(["grind_active==1"], 5, "Brew now grinds first")
         self.wait(["grind_active==0"], 40, "the grind runs its time")
+        self.brew_screen_after_grind()
         self.tap(*self.START)
         self.assertFalse(self.asking(), "the brew after the grind asked again")
         self.wait(["process.active==true"], 5, "the brew after the grind")
@@ -1966,6 +1975,7 @@ class DrinksGrindTests(DrinksScreenTest):
         self.tap(358, 186)  # Brew now
         self.wait(["grind_active==1"], 5, "Brew now grinds first")
         self.wait(["grind_active==0"], 40, "the grind runs its time")
+        self.brew_screen_after_grind()
         self.tap(268, 200, 268, 30)  # up: the drinks, and another drink instead of the ground coffee's
         deadline = time.monotonic() + 5  # a slow runner may still be sliding the brew screen away
         while not self.drinks_shown():
