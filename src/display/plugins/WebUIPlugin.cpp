@@ -1,6 +1,4 @@
 #include "WebUIPlugin.h"
-#include <esp_system.h>
-#include <esp_timer.h>
 #include <DNSServer.h>
 #include <LittleFS.h>
 #include <SD_MMC.h>
@@ -13,12 +11,16 @@
 #include <display/models/profile.h>
 #include <display/plugins/BLEScalePlugin.h>
 #include <display/plugins/ShotHistoryPlugin.h>
+#include <display/util/IdleTurn.h>
 #include <display/webassets/web_ui_manifest.h>
 #include <esp32-hal-psram.h>
 #include <esp_core_dump.h>
 #include <esp_err.h>
+#include <esp_freertos_hooks.h>
 #include <esp_heap_caps.h>
 #include <esp_partition.h>
+#include <esp_system.h>
+#include <esp_timer.h>
 #include <mbedtls/platform.h>
 #include <vector>
 #include <version.h>
@@ -27,6 +29,10 @@
 #endif
 
 static WebUIPlugin *g_webUIPlugin = nullptr;
+
+// The idle task of the core that AsyncTCP, lwIP and Wi-Fi run on.
+static IdleTurn idleTurn;
+static bool idleTurnWatched = false;
 
 // Route mbedTLS allocations to PSRAM.
 static void *mbedtlsPsramCalloc(size_t n, size_t size) { // NOSONAR
@@ -176,9 +182,15 @@ void WebUIPlugin::serveWebAsset(AsyncWebServerRequest *request) {
     }
 
     // Serve straight from the memory-mapped flash blob — no copy into RAM, no
-    // filesystem read. AsyncProgmemResponse streams from the pointer in chunks.
-    AsyncWebServerResponse *response =
-        request->beginResponse(200, asset->contentType, gWebUiBlobStart + asset->offset, asset->length);
+    // filesystem read. Before each piece it lets an overdue idle task run (IdleTurn.h).
+    AsyncWebServerResponse *response = request->beginResponse(
+        asset->contentType, asset->length, [asset](uint8_t *buffer, size_t maxLen, size_t index) -> size_t {
+            if (idleTurnWatched)
+                idleTurn.wait(millis, [] { vTaskDelay(1); });
+            const size_t length = std::min<size_t>(maxLen, asset->length - index);
+            memcpy(buffer, gWebUiBlobStart + asset->offset + index, length);
+            return length;
+        });
     if (asset->gzip) {
         response->addHeader("Content-Encoding", "gzip");
     }
@@ -193,6 +205,13 @@ void WebUIPlugin::serveWebAsset(AsyncWebServerRequest *request) {
 }
 
 void WebUIPlugin::setupServer() {
+    idleTurn.taken(millis());
+    idleTurnWatched = esp_register_freertos_idle_hook_for_cpu(
+                          [] {
+                              idleTurn.taken(millis());
+                              return true; // not again before the next interrupt
+                          },
+                          0) == ESP_OK;
     server.on("/connecttest.txt", [](AsyncWebServerRequest *request) {
         request->redirect("http://logout.net");
     }); // windows 11 captive portal workaround

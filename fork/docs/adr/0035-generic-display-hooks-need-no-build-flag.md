@@ -29,7 +29,9 @@ the stock display firmware behaves as before. These are such changes:
   pixels pushed to the panel, with `FrameAnimation`, `FrameArea`, `StripSlide`, `SheetPull` and `DragResult`. A driver that
   overrides none of them changes screens at once, and builds without a screen leave the calls out;
 - since 2026-12-26 (PR 539, to free 4 KB of internal RAM): `ShotHistoryPlugin::ioBuffer` is a vector in PSRAM, allocated in
-  `setup()`.
+  `setup()`;
+- since 2026-12-26 (#541, a fix of an upstream bug): `WebUIPlugin::serveWebAsset()` waits for core 0's idle task when that is
+  overdue (`src/display/util/IdleTurn.h`).
 
 PR 412 also made two changes without a flag that the stock `display` image does show. They are fixes of upstream bugs:
 
