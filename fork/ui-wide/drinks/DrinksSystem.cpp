@@ -406,7 +406,7 @@ void DrinksSystem::updateProgram() {
     float elapsed = 0.0f, total = 0.0f;
     bool running = false;
     size_t phaseIndex = 0;
-    bool held = false; // a hold-to-flush, while the finger is down
+    bool held = false; // a hold-to-flush: no end of its own
     float phaseElapsed = 0.0f, phaseLength = 0.0f, phaseMl = 0.0f, phasePumped = 0.0f;
     std::vector<float> lengths;
     {
@@ -426,7 +426,7 @@ void DrinksSystem::updateProgram() {
             elapsed = (end - bp->processStarted) / 1000.0f;
             total = bp->getTotalDuration() / 1000.0f;
             running = bp->isActive();
-            held = bp->holdPhase && bp->phaseIndex == 0;
+            held = bp->holdPhase; // a hold-to-flush, its drain and its end included
             const unsigned long now = bp->finished != 0 ? bp->finished : ::millis();
             phaseIndex = bp->phaseIndex;
             phaseElapsed = (now - bp->currentPhaseStarted) / 1000.0f;
