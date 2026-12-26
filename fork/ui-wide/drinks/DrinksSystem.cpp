@@ -159,7 +159,6 @@ void DrinksSystem::buildAccess() {
     lv_obj_set_pos(_accessTitle, kTextX, 12);
     _accessText = label(_access, &drinks_font_text_20, kGrey);
     lv_obj_set_width(_accessText, kTextW);
-    lv_obj_set_height(_accessText, 7 * 25); // lines: to the hint; a long password takes the versions' place
     lv_label_set_long_mode(_accessText, LV_LABEL_LONG_DOT);
     lv_obj_set_style_text_line_space(_accessText, 4, 0);
     lv_obj_set_pos(_accessText, kTextX, 42);
@@ -383,6 +382,8 @@ void DrinksSystem::updateAccess() {
     setHidden(lv_obj_get_parent(_qr), !ap && !online);
     setHidden(_continue, !welcome);
     setHidden(_backHint, welcome);
+    // Lines of 25 px, down to Continue or to the hint: a long password takes the place of what follows it.
+    lv_obj_set_height(_accessText, (welcome ? 5 : 7) * 25);
     const char *title = "GaggiMate";
     if (welcome)
         title = "Welcome";
@@ -397,7 +398,7 @@ void DrinksSystem::updateAccess() {
         const String password = _controller->getSettings().getWifiApPassword();
         if (!password.isEmpty())
             network += std::string("\nPassword: ") + password.c_str();
-        network += "\nhttp://4.4.4.1";
+        network += std::string("\nOpen ") + WIFI_AP_IP.toString().c_str();
     }
     std::string text;
     if (welcome) {
