@@ -14,7 +14,9 @@ After a change to the project, run `bash fork/scripts/dev/build_wide_ui.sh` and 
 
 The project must keep upstream's screens, variables and actions, with the same names; only the widgets and their layout
 may differ. CI checks this (`fork/scripts/ci/check_wide_ui.py`). When an upstream merge changes upstream's project, make
-the same change in this one. Widgets that `DefaultUI.cpp` names must exist here too, or the wide build fails.
+the same change in this one. One difference is on purpose: this standby screen has no "Pair new controller" button, as
+the display's controller is on J1, not Bluetooth. Widgets that `DefaultUI.cpp` names must exist here too, or the wide
+build fails.
 
 ## Layout
 
