@@ -83,8 +83,10 @@ void BLEScalePlugin::setup(Controller *controller, PluginManager *manager) {
 
     manager->on("controller:bluetooth:connect", [this](Event const &) {
         if (this->controller != nullptr && this->controller->getMode() != MODE_STANDBY) {
+#ifndef GM_BLE_ON_DEMAND // there, update() starts Bluetooth and the scan if a scale is used
             ESP_LOGI("BLEScalePlugin", "Resuming scanning");
             scan();
+#endif
             active = true;
         }
     });
@@ -101,8 +103,10 @@ void BLEScalePlugin::setup(Controller *controller, PluginManager *manager) {
     manager->on("controller:grind:start", [this](Event const &) { onProcessStart(); });
     manager->on("controller:mode:change", [this](Event const &event) {
         if (event.getInt("value") != MODE_STANDBY) {
+#ifndef GM_BLE_ON_DEMAND // there, update() starts Bluetooth and the scan if a scale is used
             ESP_LOGI("BLEScalePlugin", "Resuming scanning");
             scan();
+#endif
             active = true;
             shutdownPending = false;
         } else {
@@ -143,7 +147,11 @@ void BLEScalePlugin::loop() {
     const unsigned long now = millis();
     if (scanRequested.exchange(false)) {
         // No running scan (scale connected, scanner missing) closes the window right away.
+#ifdef GM_BLE_ON_DEMAND
+        const bool scanning = scanner != nullptr && (scanner->isScanRunning() || (active && !bluetoothUp)); // about to start
+#else
         const bool scanning = scanner != nullptr && scanner->isScanRunning();
+#endif
         scanWindowOpen = true;
         scanDeadline = now + (scanning ? SCAN_WINDOW_MS : 0);
     }
@@ -172,6 +180,10 @@ void BLEScalePlugin::update() {
 
     if (!active)
         return;
+#ifdef GM_BLE_ON_DEMAND
+    if (!startBluetooth())
+        return;
+#endif
 
     if (scale != nullptr) {
         if (!hasConnectedScale) {
@@ -209,6 +221,31 @@ void BLEScalePlugin::update() {
         maintainScan(millis());
     }
 }
+
+#ifdef GM_BLE_ON_DEMAND
+bool BLEScalePlugin::startBluetooth() {
+    if (bluetoothUp)
+        return true;
+    if (!bluetoothWanted && controller->getSettings().getSavedScale() == "")
+        return false;
+    // NimBLE restarts the board when its start runs out of memory, so do not try without room for it.
+    const size_t internalFree = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
+    if (internalFree < BLUETOOTH_START_MIN_FREE) {
+        ESP_LOGW("BLEScalePlugin", "Bluetooth not started: %u bytes of internal memory free", (unsigned)internalFree);
+        return false;
+    }
+    // As BleClientTransport::init() sets it up for the controller, whose link is the wire here.
+    NimBLEDevice::init("GPBLC");
+    NimBLEDevice::setPower(ESP_PWR_LVL_P9);
+    NimBLEDevice::setMTU(BLE_MTU);
+    NimBLEDevice::setSecurityAuth(true, false, true);
+    NimBLEDevice::setSecurityIOCap(BLE_HS_IO_NO_INPUT_OUTPUT);
+    bluetoothUp = true;
+    ESP_LOGI("BLEScalePlugin", "Bluetooth started, internal memory %u -> %u bytes free", (unsigned)internalFree,
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
+    return true;
+}
+#endif
 
 // Keeps the scale scan alive and bounded while no scale is connected.
 void BLEScalePlugin::maintainScan(unsigned long now) {
@@ -251,6 +288,9 @@ void BLEScalePlugin::connect(const std::string &uuid) {
 }
 
 void BLEScalePlugin::scan() {
+#ifdef GM_BLE_ON_DEMAND
+    bluetoothWanted = true;
+#endif
     scanRequested = true;
     if (scale != nullptr && scale->isConnected()) {
         return;
@@ -259,6 +299,10 @@ void BLEScalePlugin::scan() {
         ESP_LOGE("BLEScalePlugin", "Scanner not initialized, cannot start scan");
         return;
     }
+#ifdef GM_BLE_ON_DEMAND
+    if (!bluetoothUp)
+        return; // update() starts both
+#endif
     scanner->initializeAsyncScan();
 }
 

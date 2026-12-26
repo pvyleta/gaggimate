@@ -24,7 +24,9 @@ void GaggiMateClient::init(const String &deviceName) {
         if (_incompatibleCb)
             _incompatibleCb(info);
     });
+#ifndef GM_BLE_ON_DEMAND // there, the wire is the only link, and BLEScalePlugin starts Bluetooth for a scale
     _link.add(LinkType::Ble, _ble);
+#endif
     if (_uart) {
         _link.add(LinkType::Uart, *_uart);
         _link.setPreferred(LinkType::Uart);
@@ -32,7 +34,9 @@ void GaggiMateClient::init(const String &deviceName) {
     _link.onSelect([this](LinkType active) { onLinkSelected(active); });
     _link.onReject([this](LinkType) { _ble.disconnect(); }); // only BLE can lose, UART preempts
     _endpoint.begin();
+#ifndef GM_BLE_ON_DEMAND
     _ble.init(deviceName);
+#endif
 
     if (_uart) {
         _uartOta->begin();

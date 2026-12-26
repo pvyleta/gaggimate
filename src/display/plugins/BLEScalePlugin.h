@@ -14,6 +14,10 @@ constexpr unsigned long SCAN_WINDOW_MS = 5000;
 // Restart period of the continuous scale scan; NimBLE keeps advertisers whose scan response never arrived until the scan ends.
 constexpr unsigned long SCAN_REFRESH_MS = 60000;
 
+#ifdef GM_BLE_ON_DEMAND
+constexpr size_t BLUETOOTH_START_MIN_FREE = 64 * 1024; // Bluetooth takes about 45 KB of internal memory (#532)
+#endif
+
 class BLEScalePlugin : public Plugin {
   public:
     BLEScalePlugin();
@@ -70,6 +74,10 @@ class BLEScalePlugin : public Plugin {
     void onProcessStart() const;
     void pollScaleMetadata();
 
+#ifdef GM_BLE_ON_DEMAND
+    // Starts Bluetooth once a scale is saved or a scan was asked for; true when it runs. It stays on until the restart.
+    bool startBluetooth();
+#endif
     void maintainScan(unsigned long now);
     void establishConnection();
     void emitScanComplete();
@@ -82,6 +90,10 @@ class BLEScalePlugin : public Plugin {
 
     std::atomic<bool> scanRequested{false};   // set by scan() from any task, consumed in loop()
     std::atomic<bool> forgetRequested{false}; // set by forget() from any task, consumed in loop()
+#ifdef GM_BLE_ON_DEMAND
+    std::atomic<bool> bluetoothWanted{false}; // set by scan() from any task
+    std::atomic<bool> bluetoothUp{false};
+#endif
     bool scanWindowOpen = false;
     unsigned long scanDeadline = 0;
     unsigned long scanRunningSince = 0; // 0 = scanner not running
