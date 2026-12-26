@@ -514,7 +514,7 @@ def started(gallery, use, settings=None, arguments=()):
         raise RuntimeError(f"port {run_suite.PORT} is taken; stop that simulator first")
     scratch = tempfile.mkdtemp(prefix="gm-gallery-")
     try:
-        process = run_suite.start_simulator(PROGRAM, scratch, os.path.join(scratch, "sim.log"), 60, settings, arguments)
+        process = run_suite.start_simulator(PROGRAM, scratch, os.path.join(scratch, "sim.log"), 60, settings, arguments=arguments)
         try:
             gallery.connect()
             use(process)

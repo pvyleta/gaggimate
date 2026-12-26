@@ -73,7 +73,7 @@ def tail(path, lines=60):
         return "".join(f.readlines()[-lines:])
 
 
-def start_simulator(program, folder, log_path, start_timeout, settings=None, arguments=(), environment=None):
+def start_simulator(program, folder, log_path, start_timeout, settings=None, environment=None, arguments=()):
     if settings:  # stored settings the firmware finds at its start (sim/platform/Preferences.h)
         os.makedirs(os.path.join(folder, "sim_data", "nvs"), exist_ok=True)
         with open(os.path.join(folder, "sim_data", "nvs", "controller.json"), "w", encoding="utf-8") as f:
