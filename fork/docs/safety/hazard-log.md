@@ -361,7 +361,7 @@ Was R-16.
 - **Harm.** Medium: a scald at the group head or the wand.
 - **What stops it today.** The module starts no shot above 98 C, or above a hotter profile's target plus 2 C
   ([ADR 53](../adr/0053-no-shot-on-an-overheated-boiler.md)). Cooling goes out of the steam wand, starts only after a
-  person confirmed where the steam comes out, and ends by itself within 90 s, or within 20 s of the boiler no longer
+  person confirmed where the steam comes out, and ends by itself within 90 s, or within 40 s of the boiler no longer
   cooling. It pumps at 1 bar, and the texts say to open the wand slowly: after a heat-up the closed boiler holds about
   11 bar, which the module cannot let out except at the group. A flush is held only during a boost warm-up (ADR 50): after steam it lets steam out at the group.
 - **Established.** Host-tested (`test_brew_guard`) and sim-tested (`BrewGuardTests`), against a simple boiler model. BENCH
@@ -369,7 +369,7 @@ Was R-16.
   steam for about 10 s, then water, and ended by itself after 27 s and 190 ml.
   BENCH 2026-12-26 (#499), at 1 bar: from 144 C only steam left the wand for the first 45 s, then water; it ended by itself
   at 94 C after 90 s and 163 ml.
-- **Open.** A cooling whose knob is opened slowly ends too early, as stalled (#524).
+- **Open.** On the machine: a cooling with the knob opened slowly, which ended too early before (#524).
 
 ## Former risk entries
 

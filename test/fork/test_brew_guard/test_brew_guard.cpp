@@ -88,7 +88,7 @@ void test_a_boiler_that_does_not_cool_ends_it() {
     Cooling c;
     uint32_t at = 0;
     // The steam valve shut or the tank empty: the boiler only loses heat to the room.
-    TEST_ASSERT_EQUAL(Result::Stalled, run(c, 0, [](uint32_t ms) { return 157.0f - 0.00006f * static_cast<float>(ms); }, at));
+    TEST_ASSERT_EQUAL(Result::Stalled, run(c, 0, [](uint32_t ms) { return 157.0f - 0.00004f * static_cast<float>(ms); }, at));
     TEST_ASSERT_EQUAL_UINT32(STALL_MS, at);
 }
 
@@ -105,6 +105,24 @@ void test_readings_that_stop_coming_end_it() {
     uint32_t at = 0;
     TEST_ASSERT_EQUAL(Result::Stalled, run(c, 0, [](uint32_t ms) { return ms == 0 ? 157.0f : 0.0f; }, at));
     TEST_ASSERT_EQUAL_UINT32(STALL_MS, at);
+}
+
+// The owner's boiler from the start of a cooling, a reading a second (BENCH 2026-12-26, #524). The steam valve was opened
+// slowly: the first water came after 11 s, and the reading had fallen 1.7 C when the cooling ended as stalled at 20 s. The
+// rest is without water.
+constexpr float OPENED_SLOWLY[] = {106.02f, 105.82f, 105.78f, 105.71f, 105.61f, 105.55f, 105.52f, 105.36f, 105.29f, 105.27f,
+                                   105.07f, 104.95f, 104.83f, 104.78f, 104.76f, 104.76f, 104.68f, 104.57f, 104.48f, 104.34f,
+                                   104.34f, 104.13f, 103.93f, 103.77f, 103.52f, 103.27f, 103.06f, 102.88f, 102.76f, 102.61f,
+                                   102.50f, 102.35f, 102.29f, 102.14f, 101.97f, 101.79f, 101.62f, 101.40f, 101.19f, 100.96f};
+
+void test_a_steam_valve_opened_slowly_is_no_stall() {
+    Cooling c;
+    c.start(0, OPENED_SLOWLY[0], TARGET);
+    uint32_t ms = 0;
+    for (const float shown : OPENED_SLOWLY) {
+        TEST_ASSERT_EQUAL(Result::None, c.update(ms, shown, false));
+        ms += 1000;
+    }
 }
 
 void test_a_low_tank_ends_it_at_once() {
@@ -212,8 +230,8 @@ void test_less_water_near_the_target_ends_close_to_it() {
     for (const float from : {100.0f, 106.0f, 118.0f}) {
         const Cooled c = cool(from);
         TEST_ASSERT_EQUAL(Result::Cooled, c.result);
-        TEST_ASSERT_LESS_THAN_FLOAT(60.0f, c.seconds);
-        TEST_ASSERT_GREATER_THAN_FLOAT(TARGET - 3.0f, c.lowest);
+        TEST_ASSERT_LESS_THAN_FLOAT(75.0f, c.seconds);
+        TEST_ASSERT_GREATER_THAN_FLOAT(TARGET - 2.5f, c.lowest);
     }
 }
 
@@ -238,7 +256,7 @@ void test_the_taper_is_no_stall_when_the_pump_gives_less_or_more() {
 void test_a_shut_steam_valve_still_ends_it_in_the_taper() {
     const Cooled c = cool(100.0f, 0.0f);
     TEST_ASSERT_EQUAL(Result::Stalled, c.result);
-    TEST_ASSERT_FLOAT_WITHIN(1.0f, 20.0f, c.seconds);
+    TEST_ASSERT_FLOAT_WITHIN(1.0f, 0.001f * STALL_MS, c.seconds);
 }
 
 void test_the_flow_falls_with_the_distance() {
@@ -350,6 +368,7 @@ int main(int, char **) {
     RUN_TEST(test_it_never_runs_longer_than_its_limit);
     RUN_TEST(test_a_stop_by_hand_is_its_result_and_an_end_by_itself_keeps_its_own);
     RUN_TEST(test_the_time_left_while_cooling);
+    RUN_TEST(test_a_steam_valve_opened_slowly_is_no_stall);
     RUN_TEST(test_the_boiler_model_repeats_the_logged_cooling);
     RUN_TEST(test_less_water_near_the_target_ends_close_to_it);
     RUN_TEST(test_from_steam_the_time_limit_ends_it_where_a_shot_may_start);

@@ -25,11 +25,13 @@ constexpr float COOLING_ABOVE_C = 5.0f;      // cooling is offered further than 
 constexpr uint32_t ASK_OPEN_MS = 60000UL;    // a second press of the brew switch answers the question this long
 constexpr float COOLING_PRESSURE_BAR = 1.0f; // the owner wants a gentle stream; 2 bar gave 8 ml/s (BENCH 2026-12-25, #488)
 constexpr uint32_t COOLING_MAX_S = 90;       // about half a litre at that pressure
-constexpr uint32_t STALL_MS = 20000UL;       // cooling ends unless the reading falls STALL_C within this time,
-constexpr float STALL_C = 2.0f;              // which also leaves time to open the steam valve after the start
+constexpr uint32_t STALL_MS = 40000UL;       // cooling ends unless the reading falls STALL_C within this time. At the start
+constexpr float STALL_C = 2.0f;              // a person opens the steam valve, steam leaves before any water, and the
+                                             // reading trails: 20 s was too short (BENCH 2026-12-26, #524), and also for the
+                                             // slow fall at TAPER_MIN_ML_S
 constexpr float TAPER_C = 12.0f;             // cooling gives less water from this far above the target,
 constexpr float TAPER_FULL_ML_S = 6.0f;      // from about what 1 bar gives through the open wand (DERIVED from 2 bar)
-constexpr float TAPER_MIN_ML_S = 3.0f;       // down to this: at 2 the stall stop could end it early
+constexpr float TAPER_MIN_ML_S = 2.0f;       // down to this: at 3 the reading went on to 4 C under the target (#499)
 constexpr float TAPER_STEP_ML_S = 0.5f;      // a change of flow is a message to the controller
 constexpr uint32_t COOLED_FOR_MS = 500;      // at the target for this long, so that one low reading does not end it
 constexpr uint32_t RESULT_SHOWN_MS = 120000UL; // how long the UIs show how the cooling ended
