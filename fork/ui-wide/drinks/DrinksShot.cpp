@@ -23,6 +23,7 @@
 #include <display/core/process/GrindProcess.h>
 #include <display/ui/default/DefaultUI.h>
 #include <display/ui/default/eez/eez-flow.h>
+#include <display/ui/default/eez/screens.h>
 
 namespace {
 
@@ -254,12 +255,15 @@ void DrinksShot::tintStatusBar() {
     const bool full = _view == View::Done || (_view == View::Running && _surfaceY <= -kTop);
     lv_obj_t *screen = lv_scr_act();
     lv_obj_t *want = full ? screen : nullptr;
+    // Black under the bar, as the drinks; in the Light theme the bar's texts are dark, so its own white stays.
+    const lv_color_t base =
+        _controller->getSettings().getThemeMode() == 1 ? lv_color_hex(theme_colors[1][1] & 0xFFFFFF) : lv_color_black();
     if (want != _tinted && _tinted != nullptr)
-        lv_obj_set_style_bg_color(_tinted, lv_color_black(), LV_PART_MAIN);
+        lv_obj_set_style_bg_color(_tinted, base, LV_PART_MAIN);
     _tinted = want;
     // The EEZ screens set their theme's colour as a local style, and set it again on a change of theme: it is checked on
     // every pass, for whichever screen shows.
-    const lv_color_t c = _tinted != nullptr ? lv_color_hex(kCoffeeTopRgb) : lv_color_black();
+    const lv_color_t c = _tinted != nullptr ? lv_color_hex(kCoffeeTopRgb) : base;
     if (lv_color_to32(lv_obj_get_style_bg_color(screen, LV_PART_MAIN)) != lv_color_to32(c))
         lv_obj_set_style_bg_color(screen, c, LV_PART_MAIN);
 }
