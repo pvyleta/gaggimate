@@ -27,7 +27,9 @@ the stock display firmware behaves as before. These are such changes:
 - since 2026-12-26 (PR 518, for screens that follow the finger): `DefaultUI::onSwipe()`, which replaces
   `slideToNextScreen()`, and the drag it runs in `DefaultUI::loop()`; `Driver`'s calls for a drag, a strip, a sheet and
   pixels pushed to the panel, with `FrameAnimation`, `FrameArea`, `StripSlide`, `SheetPull` and `DragResult`. A driver that
-  overrides none of them changes screens at once, and builds without a screen leave the calls out.
+  overrides none of them changes screens at once, and builds without a screen leave the calls out;
+- since 2026-12-26 (PR 539, to free 4 KB of internal RAM): `ShotHistoryPlugin::ioBuffer` is a vector in PSRAM, allocated in
+  `setup()`.
 
 PR 412 also made two changes without a flag that the stock `display` image does show. They are fixes of upstream bugs:
 
