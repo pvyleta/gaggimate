@@ -9,6 +9,14 @@
 #define CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL 4096
 #endif
 
+// malloc() takes blocks from about this many bytes on from PSRAM. With the framework's 4 KB, the TCP segments of one page
+// load (1.5 KB each) used up the wide display's internal memory, and Wi-Fi could not send again until a restart (#532).
+#ifdef GM_WIDE_DISPLAY
+constexpr size_t MALLOC_PSRAM_FROM = 256;
+#else
+constexpr size_t MALLOC_PSRAM_FROM = CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL;
+#endif
+
 // AsyncWebSocket queues every outgoing message as a
 // std::shared_ptr<std::vector<uint8_t>> with no allocator hook, so
 // makeBuffer() lands any payload below CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL
@@ -21,7 +29,7 @@
 inline AsyncWebSocketSharedBuffer makePsramWsBuffer(size_t size) {
     heap_caps_malloc_extmem_enable(64);
     auto buffer = std::make_shared<std::vector<uint8_t>>(size);
-    heap_caps_malloc_extmem_enable(CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL);
+    heap_caps_malloc_extmem_enable(MALLOC_PSRAM_FROM);
     return buffer;
 }
 
