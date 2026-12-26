@@ -37,6 +37,7 @@ constexpr uint32_t FADE_MS = 180;
 constexpr uint32_t MEMORY_LOG_MS = 60000;
 constexpr int DRAG_STARTS_PX = 15; // LVGL waits for 50, which feels late when the screen follows the finger
 constexpr uint32_t TOUCH_READ_MS = 10;
+constexpr BaseType_t TOUCH_CORE = 1; // the UI task's
 constexpr uint32_t LANDED_MS = 150;
 constexpr uint32_t RELEASED_MS = 20; // the chip can miss a few reads in a row
 constexpr int RELEASED_READS = 2;
@@ -61,6 +62,36 @@ inline uint16_t blend(uint32_t a, uint32_t b, uint32_t step) {
 bool answers(uint8_t address) {
     Wire.beginTransmission(address);
     return Wire.endTransmission() == 0;
+}
+
+struct I2cStart {
+    TaskHandle_t caller;
+    bool plus;
+    bool touch;
+};
+
+void startI2c(I2cStart &start) {
+    Wire.begin(PIN_SDA, PIN_SCL);
+    start.plus = answers(RTC_ADDRESS);
+    start.touch = answers(TOUCH_ADDRESS);
+}
+
+// The I2C interrupt runs on the core that starts Wire, and setup() runs on the other one. ESP-IDF 4.4's interrupt still
+// writes its state after it has reported a transfer as done. A task on another core can have started the next transfer by
+// then, its state is lost, and the interrupt fires without end until the watchdog restarts the display. On the core of the
+// tasks that read the touch, the interrupt always finishes first (#535).
+void startI2cOnTouchCore(I2cStart &start) {
+    start.caller = xTaskGetCurrentTaskHandle();
+    const auto task = [](void *arg) {
+        auto *s = static_cast<I2cStart *>(arg);
+        startI2c(*s);
+        xTaskNotifyGive(s->caller);
+        vTaskDelete(nullptr);
+    };
+    if (xTaskCreatePinnedToCore(task, "i2c", 4096, &start, 2, nullptr, TOUCH_CORE) == pdPASS)
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    else
+        startI2c(start);
 }
 
 // The Plus wires the same panel to plain SPI, which needs LilyGo's own start-up sequence.
@@ -106,9 +137,10 @@ void WideDriver::init() {
     digitalWrite(PIN_POWER, HIGH);
     delay(50);
 
-    Wire.begin(PIN_SDA, PIN_SCL);
-    const bool plus = answers(RTC_ADDRESS);
-    ESP_LOGI(TAG, "1.91\" %s, touch %s", plus ? "Plus (SPI)" : "(QSPI)", answers(TOUCH_ADDRESS) ? "found" : "silent or asleep");
+    I2cStart i2c = {};
+    startI2cOnTouchCore(i2c);
+    const bool plus = i2c.plus;
+    ESP_LOGI(TAG, "1.91\" %s, touch %s", plus ? "Plus (SPI)" : "(QSPI)", i2c.touch ? "found" : "silent or asleep");
 
     if (plus) {
         bus = new Arduino_ESP32SPI(PIN_D1, PIN_CS, PIN_SCK, PIN_D0, GFX_NOT_DEFINED);
@@ -347,7 +379,8 @@ template <typename Show> void WideDriver::followUntilLifted(Show show) {
 void WideDriver::startWatching() {
     if (watcher == nullptr) {
         watcherDone = xSemaphoreCreateBinary();
-        if (watcherDone == nullptr || xTaskCreatePinnedToCore(watchTask, "touch", 4096, this, 2, &watcher, 0) != pdPASS) {
+        if (watcherDone == nullptr ||
+            xTaskCreatePinnedToCore(watchTask, "touch", 4096, this, 2, &watcher, TOUCH_CORE) != pdPASS) {
             watcher = nullptr;
             return;
         }
