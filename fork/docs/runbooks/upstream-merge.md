@@ -155,9 +155,12 @@ GM_COMPARE_DIR=/tmp/gm-compare-up bash fork/scripts/ci/compare_images.sh upstrea
   python fork/scripts/ci/check_upstream_stock.py /tmp/gm-compare-up/out
   ```
 
-  It must end with `0 other differences`. It accepts a changed constant only if the constant moved by as many lines as its
-  source line did, and no other byte of the image may differ apart from the ELF hash and the checksum. Anything else is
-  the fork leaking into the stock build: find it before going on.
+  It accepts a changed constant only if the constant moved by as many lines as its source line did, and no other byte of
+  the image may differ apart from the ELF hash and the checksum. The fork's fixes in the shared controller code (such as
+  #269, #273 and #355) make it report more: on 2026-12-26 it said `2 other differences` (the image size, and 82 more
+  instructions), and for the `master` before that merge the same two, with 80. Compare with the previous merge the same
+  way, with `GM_COMPARE_HEAD` set to the old `master` and the old `upstream-base` as the base. A difference that only the
+  merge has is the fork leaking into the stock build: find it before going on.
 
 ## 6. The pull request: a merge commit
 

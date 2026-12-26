@@ -266,8 +266,8 @@ OneDrive: `git clone --depth 1 https://github.com/pvyleta/gaggimate.git`, then
 
 `fork/scripts/ci/check_format.sh` (through `fork_files.sh`) and the upstream merge need, in both histories, the commit
 where the fork last took upstream's code: `git merge-base HEAD upstream/master`. The branch `upstream-base` names it,
-and each upstream merge moves it ([upstream-merge.md](../runbooks/upstream-merge.md)); it is upstream's `27fe64d` of
-2026-12-08 (read 2026-12-10). Deepen both histories to just before it:
+and each upstream merge moves it ([upstream-merge.md](../runbooks/upstream-merge.md)); it is the newest commit in
+that page's section 8. Deepen both histories to just before it:
 `git fetch --shallow-since=2026-11-20 origin master`, then `git fetch --shallow-since=2026-11-20 upstream master`. Any
 date before that commit works.
 
