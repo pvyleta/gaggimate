@@ -1554,6 +1554,50 @@ class DrinksHomeTests(DrinksScreenTest):
             self.assertGreater(remaining, 0, f"the drink's profile did not come back: {self.m.status()['profile']!r}")
             self.m.receive(min(remaining, 0.5))
 
+    def test_descale_runs_one_tank_then_asks_to_rinse(self):
+        # The one-tank descale: portions of the tank less 15 %, soaks between, then the rinse once asked, then Done.
+        self.home([{"id": "t-a", "name": "A", "weight": 36}])
+        drink_profile = self.m.status()["profile"]
+        tank = self.get_json("/api/settings")["tankSize"]
+        self.m.http("POST", "/api/settings", form={"tankSize": 500})  # 420 ml: 300 and 120
+        self.addCleanup(lambda: self.m.http("POST", "/api/settings", form={"tankSize": tank}))
+        self.assertEqual(self.get_json("/api/settings")["tankSize"], 500)
+        self.m.http("POST", "/api/settings", form={"tankSize": ""})  # an emptied field
+        self.assertEqual(self.get_json("/api/settings")["tankSize"], 500)
+        self.post("/sim/descale?soak=3")
+        self.addCleanup(lambda: self.post("/sim/descale?soak=0"))
+
+        def phases_until_idle(timeout):
+            seen = []
+            deadline = time.monotonic() + timeout
+            while True:
+                status = self.m.status()
+                process = status.get("process") or {}
+                if process.get("phase") and process.get("phase") not in seen:
+                    seen.append(process["phase"])
+                if not process.get("active") and seen:
+                    return seen
+                self.assertLess(time.monotonic(), deadline, f"the program did not end: {seen}")
+                self.m.receive(0.3)
+
+        self.tap(268, 40, 268, 220)
+        self.tap(468, 112)  # Descale
+        self.tap(358, 186)  # Start
+        self.wait(["process.active==true"], 5, "the descale")
+        seen = phases_until_idle(180)
+        self.assertEqual(seen[:3], ["Portion 1 of 2 \u00b7 300 ml", "Soak 1 of 1", "Portion 2 of 2 \u00b7 120 ml"], seen)
+        time.sleep(1.5)
+        self.assertEqual(self.m.status()["profile"], drink_profile, "the drink did not come back while it asks")
+        self.tap(358, 186)  # Continue: the rinse
+        self.wait(["process.active==true"], 5, "the rinse")
+        seen = phases_until_idle(180)
+        self.assertEqual(seen[:2], ["Rinse 1 of 2 \u00b7 300 ml", "Rinse 2 of 2 \u00b7 120 ml"], seen)
+        time.sleep(1.5)
+        self.tap(178, 186)  # Done
+        self.assert_stays_idle()
+        self.assertTrue(self.drinks_shown(), "Done did not lead to the drinks")
+        self.assertEqual(self.m.status()["profile"], drink_profile)
+
     def test_the_wifi_icon_opens_info(self):
         self.home([{"id": "t-a", "name": "A", "weight": 36}])
         self.tap(375, 14)  # beside the status bar's Wi-Fi icon

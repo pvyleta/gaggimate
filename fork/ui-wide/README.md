@@ -95,7 +95,7 @@ The drinks UI never shows upstream's menu (#423): every way to it leads to the d
 icon opens Info (the web UI's QR code, the versions and the network); a tap or a swipe up leads back to the drinks. Past shots are in the web UI; the
 display keeps no shot history. No other upstream screen shows either (`drinks/DrinksSystem`, `drinks/DrinksAsk`):
 standby, which is also the start-up and fault screen (a large dim clock; with upstream's status line, red for a fault, a smaller bright one; all of it moves a few pixels each minute against burn-in), the
-first start's welcome, Info, the cleaning programs (descale: the step, the time, a bar to the total and Stop; a flush: water rising behind the seconds left, and Stop) and the
+first start's welcome, Info, the cleaning programs (a flush: water rising behind the seconds left, and Stop; the descale: one tank, its size in the web's Settings > Machine, less 15 %, through the steam wand in 300 ml portions with soaks between, then the question to rinse the tank, the rinse with the same amount of water, and Done or Rinse again; `fork/display/DescalePlan.h`; a descale started on the web runs upstream's program) and the
 warning question have drinks versions; the profile picker leads to the drinks. The summary's graph is `drinks/DrinksGraph`: bar and ml/s on the left scale, the weight
 (or pump %) on the right, seconds along the bottom.
 

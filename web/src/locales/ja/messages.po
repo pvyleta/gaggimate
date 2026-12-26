@@ -3202,6 +3202,10 @@ msgid "milliliter per second"
 msgstr "ミリリットル/秒"
 
 #: src/pages/Settings/tabs/MachineTab.jsx
+msgid "millilitre"
+msgstr ""
+
+#: src/pages/Settings/tabs/MachineTab.jsx
 msgid "millimeter"
 msgstr "ミリメートル"
 
@@ -7043,6 +7047,7 @@ msgstr "フェーズの送水量"
 
 #: src/pages/Home/cards/MachineLevelsCard.jsx
 #: src/pages/Home/cards/WaterLevelCard.jsx
+#: src/pages/Settings/tabs/MachineTab.jsx
 #: src/utils/panelDefinitions.js
 msgid "Water Tank"
 msgstr "水タンク"

@@ -3202,6 +3202,10 @@ msgid "milliliter per second"
 msgstr "milliliter per second"
 
 #: src/pages/Settings/tabs/MachineTab.jsx
+msgid "millilitre"
+msgstr "millilitre"
+
+#: src/pages/Settings/tabs/MachineTab.jsx
 msgid "millimeter"
 msgstr "millimeter"
 
@@ -7043,6 +7047,7 @@ msgstr "Water pumped in phase"
 
 #: src/pages/Home/cards/MachineLevelsCard.jsx
 #: src/pages/Home/cards/WaterLevelCard.jsx
+#: src/pages/Settings/tabs/MachineTab.jsx
 #: src/utils/panelDefinitions.js
 msgid "Water Tank"
 msgstr "Water Tank"

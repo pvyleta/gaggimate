@@ -82,6 +82,10 @@ class DrinksSystem {
     lv_obj_t *_flushUnit = nullptr;
     lv_obj_t *_flushOf = nullptr;
     bool _flush = false;
+    // A descale in the same look: the step's time left big, its name under it, the steps as segments and the total.
+    drinks_ui::Segments _steps;
+    lv_obj_t *_stepsTotal = nullptr;
+    bool _descale = false;
     lv_obj_t *_programTrack = nullptr;
     lv_obj_t *_programBar = nullptr;
     lv_obj_t *_stop = nullptr;

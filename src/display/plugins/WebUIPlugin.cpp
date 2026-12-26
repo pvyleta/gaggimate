@@ -22,6 +22,9 @@
 #include <mbedtls/platform.h>
 #include <vector>
 #include <version.h>
+#ifdef GM_DRINKS
+#include <DescalePlan.h>
+#endif
 
 static WebUIPlugin *g_webUIPlugin = nullptr;
 
@@ -777,6 +780,10 @@ void WebUIPlugin::handleSettings(AsyncWebServerRequest *request) const {
             if (request->hasArg("groupWarmup"))
                 settings->setGroupWarmup(parseBoolArg(request->arg("groupWarmup")));
 #endif
+#ifdef GM_DRINKS
+            if (request->hasArg("tankSize") && request->arg("tankSize").toInt() > 0) // an emptied field keeps the size
+                settings->setTankMl(descale_plan::clampTank(request->arg("tankSize").toInt()));
+#endif
             if (request->hasArg("flushDuration"))
                 settings->setFlushDuration(request->arg("flushDuration").toInt());
             if (request->hasArg("warnWaterLevel"))
@@ -975,6 +982,9 @@ void WebUIPlugin::handleSettings(AsyncWebServerRequest *request) const {
     doc["momentaryButtons"] = settings.isMomentaryButtons();
 #ifdef GM_GROUP_WARMUP
     doc["groupWarmup"] = settings.isGroupWarmup(); // absent on a firmware without it, so the web UI hides the toggle
+#endif
+#ifdef GM_DRINKS
+    doc["tankSize"] = settings.getTankMl(); // absent without the drinks UI, so the web UI hides it
 #endif
     doc["flushDuration"] = settings.getFlushDuration();
     doc["warnWaterLevel"] = settings.getWarnWaterLevel();
