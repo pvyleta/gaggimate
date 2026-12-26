@@ -70,7 +70,8 @@ void test_cooling_ends_at_the_target() {
     uint32_t at = 0;
     const Result r = run(c, 5000, [](uint32_t ms) { return 157.0f - 0.004f * static_cast<float>(ms); }, at);
     TEST_ASSERT_EQUAL(Result::Cooled, r);
-    TEST_ASSERT_UINT32_WITHIN(200, 16500, at); // 64 C at 4 C/s, and half a second at the target
+    // 64 C at 4 C/s less the 5 C still to come, and half a second there.
+    TEST_ASSERT_UINT32_WITHIN(200, 15250, at);
     TEST_ASSERT_FALSE(c.isRunning());
 }
 
@@ -125,6 +126,34 @@ void test_a_steam_valve_opened_slowly_is_no_stall() {
     }
 }
 
+// The last 6 s with water of two coolings at 3 ml/s, a reading every half second, and the lowest reading after them (BENCH
+// 2026-12-26, #499).
+constexpr float FROM_101[] = {95.2f,  95.14f, 94.92f, 94.54f, 94.36f, 94.29f, 94.05f,
+                              93.67f, 93.58f, 93.24f, 93.13f, 92.89f, 92.59f};
+constexpr float FROM_144[] = {99.78f, 99.02f, 98.91f, 98.16f, 98.05f, 97.27f, 97.14f,
+                              96.36f, 96.2f,  95.36f, 95.13f, 94.56f, 94.4f};
+
+template <size_t N> float lowestForecast(const float (&temps)[N]) {
+    Cooling c;
+    c.start(0, 120.0f, 60.0f); // a target it does not reach
+    for (size_t i = 0; i < N; i++)
+        c.update(static_cast<uint32_t>(i) * 500, temps[i], false);
+    return temps[N - 1] - c.fallToCome();
+}
+
+void test_the_fall_to_come_matches_the_logged_coolings() {
+    TEST_ASSERT_FLOAT_WITHIN(1.0f, 88.8f, lowestForecast(FROM_101));
+    TEST_ASSERT_FLOAT_WITHIN(1.0f, 88.8f, lowestForecast(FROM_144));
+}
+
+void test_a_steep_fall_does_not_end_it_where_cooling_is_still_offered() {
+    Cooling c;
+    uint32_t at = 0;
+    const auto steep = [](uint32_t ms) { return 157.0f - 0.01f * static_cast<float>(ms); };
+    TEST_ASSERT_EQUAL(Result::Cooled, run(c, 0, steep, at));
+    TEST_ASSERT_FALSE(coolingUseful(steep(at), TARGET));
+}
+
 void test_a_low_tank_ends_it_at_once() {
     Cooling c;
     uint32_t at = 0;
@@ -163,7 +192,8 @@ void test_the_time_left_while_cooling() {
     TEST_ASSERT_EQUAL_INT32(-1, c.secondsLeft(0));
     for (uint32_t ms = STEP_MS; ms <= 8000; ms += STEP_MS)
         c.update(ms, 157.0f - 0.004f * static_cast<float>(ms), false);
-    TEST_ASSERT_INT32_WITHIN(3, 9, c.secondsLeft(8000)); // 32 C at 4 C/s are 8 s; the fall is taken to slow down a little
+    // 32 C less the 5 C still to come, at 4 C/s, are 7 s; the fall is taken to slow down.
+    TEST_ASSERT_INT32_WITHIN(3, 8, c.secondsLeft(8000));
 }
 
 // A boiler cooled in a loop with Cooling: water and metal, read through a sensor that trails them. The constants are fitted
@@ -196,19 +226,23 @@ struct Cooled {
     float seconds, ml, lowest;
 };
 
-// `pump` is what the pump gives of the flow asked for; 0 is a shut steam valve.
-Cooled cool(float from, float pump = 1.0f, bool taper = true, float open = Boiler::OPEN_ML_S) {
+// `pump` is what the pump gives of the flow asked for; 0 is a shut steam valve. Without `gentle` it runs at full flow until the
+// reading is at the target.
+Cooled cool(float from, float pump = 1.0f, bool gentle = true, float open = Boiler::OPEN_ML_S) {
     Boiler b(from);
     Cooling c;
     c.start(0, from, TARGET);
     Cooled out{Result::None, 0.0f, 0.0f, from};
     for (int i = 1; i <= 3000; i++) {
         if (out.result == Result::None) {
-            const float limit = taper ? c.flowLimit(b.reading) : 0.0f;
+            const float limit = gentle ? c.flowLimit(b.reading) : 0.0f;
             const float flow = pump * (limit > 0.0f ? std::fmin(limit, open) : open);
             b.step(flow, 0.0f);
             out.ml += flow * Boiler::DT;
-            out.result = c.update(static_cast<uint32_t>(i) * STEP_MS, b.reading, false);
+            if (gentle)
+                out.result = c.update(static_cast<uint32_t>(i) * STEP_MS, b.reading, false);
+            else if (b.reading <= TARGET)
+                out.result = Result::Cooled;
             out.seconds = static_cast<float>(i) * Boiler::DT;
         } else {
             b.step(0.0f, std::fmin(100.0f, std::fmax(0.0f, 14.0f + 2.9f * (TARGET - b.reading))));
@@ -226,12 +260,12 @@ void test_the_boiler_model_repeats_the_logged_cooling() {
     TEST_ASSERT_FLOAT_WITHIN(1.5f, 84.7f, c.lowest);
 }
 
-void test_less_water_near_the_target_ends_close_to_it() {
+void test_a_cooling_ends_close_to_the_target() {
     for (const float from : {100.0f, 106.0f, 118.0f}) {
         const Cooled c = cool(from);
         TEST_ASSERT_EQUAL(Result::Cooled, c.result);
         TEST_ASSERT_LESS_THAN_FLOAT(75.0f, c.seconds);
-        TEST_ASSERT_GREATER_THAN_FLOAT(TARGET - 2.5f, c.lowest);
+        TEST_ASSERT_FLOAT_WITHIN(2.0f, TARGET, c.lowest);
     }
 }
 
@@ -373,13 +407,15 @@ int main(int, char **) {
     RUN_TEST(test_a_boiler_that_does_not_cool_ends_it);
     RUN_TEST(test_a_tank_that_runs_dry_on_the_way_ends_it);
     RUN_TEST(test_readings_that_stop_coming_end_it);
+    RUN_TEST(test_the_fall_to_come_matches_the_logged_coolings);
+    RUN_TEST(test_a_steep_fall_does_not_end_it_where_cooling_is_still_offered);
     RUN_TEST(test_a_low_tank_ends_it_at_once);
     RUN_TEST(test_it_never_runs_longer_than_its_limit);
     RUN_TEST(test_a_stop_by_hand_is_its_result_and_an_end_by_itself_keeps_its_own);
     RUN_TEST(test_the_time_left_while_cooling);
     RUN_TEST(test_a_steam_valve_opened_slowly_is_no_stall);
     RUN_TEST(test_the_boiler_model_repeats_the_logged_cooling);
-    RUN_TEST(test_less_water_near_the_target_ends_close_to_it);
+    RUN_TEST(test_a_cooling_ends_close_to_the_target);
     RUN_TEST(test_from_steam_the_time_limit_ends_it_where_a_shot_may_start);
     RUN_TEST(test_the_taper_is_no_stall_when_the_pump_gives_less_or_more);
     RUN_TEST(test_a_shut_steam_valve_still_ends_it_in_the_taper);

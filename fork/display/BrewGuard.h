@@ -10,9 +10,10 @@
 //
 // A person can cool the boiler: cold tank water goes through it and out of the steam wand, with the heater off. The wand,
 // because the first water out of a boiler above 100 C is steam, and hands or a portafilter may be at the group. Cooling
-// ends it at the target, when the boiler stops cooling (the steam valve shut, or the tank empty) or after COOLING_MAX_S.
-// The reading trails the boiler by about 10 s, so full flow up to the target leaves the boiler far below it: over the last
-// TAPER_C the flow falls in step with the distance.
+// ends it when the reading is about to reach the target, when the boiler stops cooling (the steam valve shut, or the tank empty)
+// or after COOLING_MAX_S. The reading trails the boiler, so full flow up to the target leaves the boiler far below it: over the
+// last TAPER_C the flow falls in step with the distance, and the pump stops as soon as the fall that is still to come ends at the
+// target.
 //
 // All temperatures are the shown ones, with the Temperature Offset taken off. This is not one of the controller's safety
 // stops and changes none of them. Pure, no Arduino: test/fork/test_brew_guard.
@@ -33,7 +34,10 @@ constexpr float TAPER_C = 12.0f;             // cooling gives less water from th
 constexpr float TAPER_FULL_ML_S = 6.0f;      // from about what 1 bar gives through the open wand (DERIVED from 2 bar)
 constexpr float TAPER_MIN_ML_S = 2.0f;       // down to this: at 3 the reading went on to 4 C under the target (#499)
 constexpr float TAPER_STEP_ML_S = 0.5f;      // a change of flow is a message to the controller
-constexpr uint32_t COOLED_FOR_MS = 500;      // at the target for this long, so that one low reading does not end it
+constexpr float FORECAST_S = 8.0f;           // without water the reading falls on by its slope times this: 6 to 9 s in the
+                                             // three logged coolings (BENCH 2026-12-25 and 26, #499)
+constexpr float FORECAST_MAX_C = 5.0f;       // but no more than this, so that it never ends where cooling is still offered
+constexpr uint32_t COOLED_FOR_MS = 500;      // there for this long, so that one low reading does not end it
 constexpr uint32_t RESULT_SHOWN_MS = 120000UL; // how long the UIs show how the cooling ended
 
 inline float brewLimit(float target) { return std::fmax(BREW_MAX_C, target + ABOVE_TARGET_C); }
@@ -98,6 +102,19 @@ class FallEstimate {
         return static_cast<int32_t>(std::ceil(tau * std::log((last.temp - ROOM_C) / (goal - ROOM_C))));
     }
 
+    // How fast the reading fell over the last RATE_MS, C/s; 0 while unknown or when it rose.
+    float rate() const {
+        if (count == 0)
+            return 0.0f;
+        const Sample &last = samples[count - 1];
+        for (int i = count - 1; i >= 0; i--) {
+            const uint32_t ago = last.ms - samples[i].ms;
+            if (ago >= RATE_MS)
+                return std::fmax(0.0f, (samples[i].temp - last.temp) * 1000.0f / static_cast<float>(ago));
+        }
+        return 0.0f;
+    }
+
     int32_t secondsToAlone(float goal) const {
         if (count < MIN_SAMPLES || goal <= ROOM_C)
             return UNKNOWN;
@@ -139,6 +156,7 @@ class FallEstimate {
   private:
     static constexpr float RISE_C = 1.0f;
     static constexpr float MIN_FALL_C = 0.5f;
+    static constexpr uint32_t RATE_MS = 3000;
     struct Sample {
         uint32_t ms;
         float temp;
@@ -168,7 +186,7 @@ class Cooling {
         if (!running)
             return Result::None;
         fall.add(nowMs, shown);
-        if (shown > 0.0f && shown <= goal) {
+        if (shown > 0.0f && shown - fallToCome() <= goal) {
             if (!below) {
                 below = true;
                 belowSince = nowMs;
@@ -190,6 +208,9 @@ class Cooling {
             return finish(nowMs, Result::TimedOut);
         return Result::None;
     }
+
+    // How much further the reading falls when the water stops now, C.
+    float fallToCome() const { return std::fmin(FORECAST_MAX_C, FORECAST_S * fall.rate()); }
 
     // The most water to give now, ml/s; 0 for no limit but the pressure. A missing reading gets the least.
     float flowLimit(float shown) const {
@@ -215,9 +236,9 @@ class Cooling {
     bool isRunning() const { return running; }
     Result lastResult(uint32_t nowMs) const { return nowMs - endMs < RESULT_SHOWN_MS ? result : Result::None; }
 
-    // Seconds until the target, at most what is left of COOLING_MAX_S; -1 while unknown or not running.
+    // Seconds until the water stops, at most what is left of COOLING_MAX_S; -1 while unknown or not running.
     int32_t secondsLeft(uint32_t nowMs) const {
-        const int32_t left = running ? fall.secondsTo(goal) : FallEstimate::UNKNOWN;
+        const int32_t left = running ? fall.secondsTo(goal + fallToCome()) : FallEstimate::UNKNOWN;
         if (left < 0)
             return FallEstimate::UNKNOWN;
         const uint32_t elapsed = (nowMs - startMs) / 1000UL;

@@ -1138,9 +1138,9 @@ class BrewGuardTests(SimTestCase):
         status = self.wait(["other.bg.c==2", "process.active==true"], 5, "cooling runs")
         self.assertIn("Cool", str(status["process"]))
         self.wait(["target_temp<50"], 5, "the heater is off")
-        self.wait([f"temp<{target + 6}", "target_flow>0", "target_flow<=3.5"], 60, "less water near the target")
+        self.wait([f"temp<{target + 8}", "target_flow>0", "target_flow<=4"], 60, "less water near the target")
         status = self.wait(["other.bg.c==0", "other.bg.cr==1"], 60, "cooling ends by itself")
-        self.assertLessEqual(status["temp"], target + 1)
+        self.assertLessEqual(status["temp"], target + 5)  # the rest of the fall comes without water
         self.wait([f"target_temp=={target}"], 10, "the boiler holds the brew temperature again")
         self.m.send({"tp": "req:cool:start"})
         self.assertFalse(gm._process_active(self.status_after(1.5)), "a boiler at the target is not cooled")

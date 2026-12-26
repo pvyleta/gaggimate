@@ -370,7 +370,7 @@ Was R-16.
   2026-12-25 (#488), at 2 bar: a shot refused at 118 C from the web UI and the brew switch; a cooling from 106 C gave
   steam for about 10 s, then water, and ended by itself after 27 s and 190 ml.
   BENCH 2026-12-26 (#499), at 1 bar: from 144 C only steam left the wand for the first 45 s, then water; it ended by itself
-  at 94 C after 90 s and 163 ml.
+  at 94 C after 90 s and 163 ml. It now stops earlier, up to 5 C above the target (ADR 53): not run on the machine.
 - **Open.** On the machine: a cooling with the knob opened slowly, which ended too early before (#524).
 
 ## Former risk entries
