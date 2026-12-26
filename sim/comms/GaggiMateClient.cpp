@@ -14,7 +14,7 @@ const std::vector<uint32_t> ADDONS = {8};
 const std::vector<uint32_t> ADDONS = {};
 #endif
 const char *const SWITCH_FILE = "sim_data/switches"; // "<brew> <steam>", 1 = on
-}
+} // namespace
 
 GaggiMateClient::GaggiMateClient() {
     // Forward the mock's telemetry to whatever the firmware registered.

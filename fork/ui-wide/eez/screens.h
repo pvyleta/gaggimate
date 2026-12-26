@@ -375,12 +375,12 @@ typedef struct _objects_t {
     lv_obj_t *obj43;
     lv_obj_t *profile_chart;
     lv_obj_t *obj44;
+    lv_obj_t *obj45;
     lv_obj_t *image_preview;
     lv_obj_t *profile_preview;
-    lv_obj_t *obj45;
-    lv_obj_t *list_view;
     lv_obj_t *obj46;
     lv_obj_t *obj47;
+    lv_obj_t *list_view;
     lv_obj_t *obj48;
     lv_obj_t *obj49;
     lv_obj_t *obj50;
@@ -407,11 +407,13 @@ typedef struct _objects_t {
     lv_obj_t *obj71;
     lv_obj_t *obj72;
     lv_obj_t *obj73;
+    lv_obj_t *obj74;
+    lv_obj_t *obj75;
     lv_obj_t *select_profile_1;
     lv_obj_t *previous_profile_1;
     lv_obj_t *next_profile_1;
-    lv_obj_t *obj74;
-    lv_obj_t *obj75;
+    lv_obj_t *obj76;
+    lv_obj_t *obj77;
     lv_obj_t *welcome_icon;
     lv_obj_t *standby_icons_2;
     lv_obj_t *wifi_icon_2;
@@ -419,7 +421,7 @@ typedef struct _objects_t {
     lv_obj_t *update_icon_2;
     lv_obj_t *status_1;
     lv_obj_t *qrcode_welcome;
-    lv_obj_t *obj76;
+    lv_obj_t *obj78;
 } objects_t;
 
 extern objects_t objects;
@@ -494,9 +496,11 @@ enum Colors {
     COLOR_ID_TEMPERATURE,
     COLOR_ID_PRESSURE,
     COLOR_ID_WARNING,
+    COLOR_ID_CARD_SHADE,
+    COLOR_ID_BORDER_SHADE,
 };
 void change_color_theme(uint32_t themeIndex);
-extern uint32_t theme_colors[3][9];
+extern uint32_t theme_colors[3][11];
 
 #ifdef __cplusplus
 }
