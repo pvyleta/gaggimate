@@ -12,3 +12,11 @@
 #include "eez/styles.h"
 #include "eez/ui.h"
 #include "eez/vars.h"
+
+#include <display/drivers/Driver.h>
+
+namespace wide_ui {
+// What slides in the profile picker: the profile's picture (chart_preview, simple_preview) and its name below. Both as placed in
+// the EEZ project; the buttons beside them stay still.
+constexpr FrameArea PROFILE_AREAS[] = {{104, 30, 164, 164}, {94, 200, 184, 24}};
+} // namespace wide_ui

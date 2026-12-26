@@ -180,6 +180,8 @@ class GaggiMateClient {
         _errorCode = code;
         _errorPending = true; // delivered in loop(), outside the web server's request handling
     }
+    // Sim only (#470): the boiler's temperature, held there or left to fall back to the setpoint.
+    void simulateBoilerTemperature(float temp, bool hold) { _mock.setBoilerTemperature(temp, hold); }
     void onAutotuneResult(AutotuneResultCallback cb) { _autotuneResultCb = std::move(cb); }
     void onVolumetricMeasurement(VolumetricCallback cb) { _volumetricCb = std::move(cb); }
     void onScaleMeasurement(ScaleCallback cb) { _scaleCb = std::move(cb); }

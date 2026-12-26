@@ -24,7 +24,7 @@ class SdlDriver : public Driver {
     bool shouldQuit() const;
     bool screenshot(const char *path); // writes a BMP of the current frame; false if it could not
     // Fork: a touch for runs without a window (POST /sim/tap): pressed at (x, y), moved to (toX, toY), released.
-    void tap(int x, int y, int toX, int toY);
+    void tap(int x, int y, int toX, int toY, int reads = 0); // reads: how long it stays pressed, 0 for the default
 
   private:
     static SdlDriver *instance;

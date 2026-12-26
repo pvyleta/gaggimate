@@ -688,10 +688,11 @@ The stock envs (`controller`, `display`, `display-headless-8m`) see none of this
 
 ### 11.4 Releases
 
-`fork/scripts/release/release_fork.sh --build` runs `build_controller_images.sh` before it builds the bootloader and the
-module, and its checks refuse a module image that does not hold both slot builds of the tag byte for byte. A release ships
-the module's image, which carries the controller, plus the bootloader and the slot A image (header and image) for the
-ST-Link, for recovery only. The details are in [releasing.md](../runbooks/releasing.md).
+`fork/scripts/release/release_fork.sh --build` runs `build_controller_images.sh` before it builds the bootloader, the
+module and the wide display, and its checks refuse a display image that does not hold both slot builds of the tag byte
+for byte. A release ships both boards' images, which carry the controller, plus the bootloader and the slot A image
+(header and image) for the ST-Link, for recovery only. The details are in
+[releasing.md](../runbooks/releasing.md) section 8.1.
 
 ### 11.5 Flashing over the ST-Link
 

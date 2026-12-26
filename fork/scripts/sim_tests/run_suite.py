@@ -73,7 +73,7 @@ def tail(path, lines=60):
         return "".join(f.readlines()[-lines:])
 
 
-def start_simulator(program, folder, log_path, start_timeout, settings=None, environment=None):
+def start_simulator(program, folder, log_path, start_timeout, settings=None, environment=None, arguments=()):
     if settings:  # stored settings the firmware finds at its start (sim/platform/Preferences.h)
         os.makedirs(os.path.join(folder, "sim_data", "nvs"), exist_ok=True)
         with open(os.path.join(folder, "sim_data", "nvs", "controller.json"), "w", encoding="utf-8") as f:
@@ -81,7 +81,7 @@ def start_simulator(program, folder, log_path, start_timeout, settings=None, env
     # GAGGIMATE_SIM_OTA_OFFER: the update check finds an update, so that a test can press Update (sim/web/GitHubOTA.h).
     env = dict(os.environ, SDL_VIDEODRIVER="offscreen", GAGGIMATE_SIM_OTA_OFFER="1", **(environment or {}))
     with open(log_path, "wb") as log:
-        process = subprocess.Popen([program], cwd=folder, env=env, stdin=subprocess.DEVNULL, stdout=log,
+        process = subprocess.Popen([program, *arguments], cwd=folder, env=env, stdin=subprocess.DEVNULL, stdout=log,
                                    stderr=subprocess.STDOUT)
     deadline = time.monotonic() + start_timeout
     while not port_answers():

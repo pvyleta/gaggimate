@@ -46,3 +46,77 @@ Try it on the board itself, on a PC's USB and never on the machine: `python -m p
 --upload-port <port>`. It runs on the simulator's made-up controller and has no link to a real one. It logs each touch.
 
 `screenshots/` holds a picture of each screen from the simulator, for review.
+
+## The drinks home
+
+With `GM_DRINKS` the home is drawn in code (`drinks/`, #381): over the brew screen, below the status bar (y 26–240), on
+LVGL's top layer. It shows when the machine idles in brew mode and hides on every other screen.
+
+| What | Where |
+|---|---|
+| Warm-up number | centre (268, ~108), its line under it at y 196 and the progress line at y 214 |
+| Drink buttons | 112 px rings at x 67, 201, 335, 469, centre y 100; the name from y 164 down, up to three lines |
+| Badges | steam puff at the ring's top right, play at its bottom right |
+| Gestures | sideways: the row follows the finger and settles on a column; down: the status sheet; up: nothing (no menu, #423) |
+| Status sheet | pulled down by the finger; Standby, Flush, Steam, Water, Grind (with a grinder set up) and Descale (asks first) along y 112, 20 px in from the edges with equal gaps between the names; an up arrow to close |
+
+Coloured parts are drawn white and multiplied by one gradient layer (`LV_BLEND_MODE_MULTIPLY`). Fonts and icons are
+generated: `python fork/ui-wide/drinks/tools/gen_assets.py` writes `drinks/assets/`; never edit those by hand. The
+icons' drawings are in `web/src/pages/Drinks/drinkIcons.json`, which the web UI's Drinks page draws too.
+The drinks replace the number once the boiler is at its target and no boost holds shots (`fork/display/WarmUp.h`); they
+fade in. While the group head still warms (#380, `fork/display/GroupView.h`), the status bar has one countdown,
+Ready in N min, once the warm-up estimates it after the boost (Warming up before that); Start waits during the boost, and afterwards a shot (or a drink's grind) asks first, Wait or Brew now.
+
+With the module's boiler check (#470, `fork/display/GuardView.h`, needs `GM_BREW_GUARD`): a boiler above the shot's limit
+shows the number again with TOO HOT and the time to the limit, and the status bar says Too hot to brew. On the brew
+screen the boiler's temperature and the limit replace the target, and Start becomes Cool: after a question (steam wand
+open into a jug; it shows the boiler and the target) cold water runs through the boiler on the cleaning programs' screen (temperature, target, a
+bar, Stop) until it reaches the target, then a note says how it ended (OK). A boiler off its target asks before the
+shot or the drink's grind, naming both temperatures, in place of the group's question. The sim's `/sim/boiler` sets the
+mock's temperature.
+
+A tap on a drink selects it and opens its brew screen (#394; one tap since 2026-12-24, the brew switch brews the selected one, marked with a play badge): the drink, its target weight
+and temperature, and Start in the fourth column, labelled Brew or Grind by what the press will do. It slides down over the home; a swipe up (its arrow at the bottom) or a
+minute untouched goes back to the drinks; a tap shows the profile's graph (`fork/display/ProfilePlan.h`: pressure and
+flow, or the pump's power), which a tap or a swipe up closes. Start
+or the brew switch brews it, and the screen carries on as the shot.
+
+The shot (`drinks/DrinksShot`, #385) covers the home and upstream's status screen while a brew runs (not a flush or
+other utility brew): the drink and its name in the first column, the weight in the centre with the time under it and
+then the profile (one font size down when the line is too long; no pressure, Petr 2026-12-24), stop in the fourth column (it stops on the press, not the release), and the coffee rising from the bottom, on behind the status bar to the top of
+the panel when the shot ends (weight against the target, else time against the profile). Afterwards a summary shows for
+30 s (5 s for a drink that steams next, then the steam screen),
+with a Graph button in the fourth column; leaving it goes back to the drinks, and the controller drops the shot once
+the brew has settled (4 s after its end). What the graph draws is kept by `fork/display/ShotTrace.h`.
+
+The drinks UI never shows upstream's menu (#423): every way to it leads to the drinks. A tap on the status bar's Wi-Fi
+icon opens Info (the web UI's QR code, the versions and the network); a tap or a swipe up leads back to the drinks. Past shots are in the web UI; the
+display keeps no shot history. No other upstream screen shows either (`drinks/DrinksSystem`, `drinks/DrinksAsk`):
+standby, which is also the start-up and fault screen (a large dim clock; with upstream's status line, red for a fault, a smaller bright one; all of it moves a few pixels each minute against burn-in), the
+first start's welcome, Info, the cleaning programs (descale: the step, the time, a bar to the total and Stop; a flush: water rising behind the seconds left, and Stop) and the
+warning question have drinks versions; the profile picker leads to the drinks. The summary's graph is `drinks/DrinksGraph`: bar and ml/s on the left scale, the weight
+(or pump %) on the right, seconds along the bottom.
+
+Steam, Water and Grind from the sheet open their own screens in the drinks' look (`drinks/DrinksMode`, #423): the
+mode's icon in the first column, its number in the middle (the temperature, coloured cold blue to warm amber as it
+heats, or the grind's seconds or grams), the target under it (a preset, set on the web: no minus or plus), and in the last column the steam's puff, or Start and Stop for water and the grind (Stop on the press, Start on a still tap). A swipe up stops what
+runs and goes back to the drinks.
+
+A drink can grind first (#424), when a grinder is set up: the first press (Start, the brew switch, the web) grinds,
+showing only the weight, or the time when nothing weighs it; once it ends, Start is back and the next press brews. A
+brew switch left on never brews: the switch acts only when it changes (`Controller::drinkGrindsNow()`).
+
+Around the shot (`fork/display/DrinksPlugin`, #386): at start the default (first) drink is selected, so the machine heats
+for it and the brew switch starts it. A steam drink switches to steam when its shot ends (shots under 7.5 s excepted)
+and back to brew after its timeout; a standby drink goes to standby once the summary has shown.
+
+### Pictures of every screen
+
+```bash
+python3 fork/ui-wide/drinks/tools/gallery.py    # Linux or WSL, about 2 minutes after the build
+```
+
+It builds the simulator, drives it through every drinks screen and state, and writes to `out/drinks-gallery/`: `index.html`
+with all the pictures in it, one PNG a screen, and `all.png`. `--no-build` uses the last build; `--only STEP` retakes one group. It needs
+PlatformIO, SDL2 (`libsdl2-dev`), Pillow 10.1 or later and `websocket-client`, and the web UI built once (`scripts/build_webui.sh`).
+Run it after a change to a drinks screen. A new screen goes into the script's `SCREENS`, with a step that reaches it.

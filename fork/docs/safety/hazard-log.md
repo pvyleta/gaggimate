@@ -244,7 +244,11 @@ Was R-24.
     (upstream's design). HomeKit needs pairing first, and MQTT only publishes.
   - On the wide touch display ([ADR 47](../adr/0047-a-wide-touch-display-replaces-the-module.md)), a touch nobody meant: a
     splash, steam, a cloth or a bad read of the touch chip presses Start, or wakes the machine from Standby into heating.
-    One read is enough for a press (`WideDriver::readTouch()`).
+    A touch counts once it was read twice, 10 ms apart (`fork/wide/TouchGuard.h`). Nothing limits how long a touch may
+    rest on a button: water or a cloth on Start counts as a tap when it goes away, however long it lay there. The 5 s
+    limit in that file covers only a drag that the picture follows.
+  - In the drinks UI, a drink with steam after it switches to Steam by itself when its shot ends, and back to Brew after its
+    timeout (1 to 30 minutes, 10 by default). Boiler Fill's pump run then waits for a touch or the next brew.
 - **Can it happen here.** Yes. The owner's rockers latch. One bench power-up started a shot by itself before T-96
   (L-T96-1). By touch not yet: the display is not on the machine (#374).
 - **Harm.** Low: hot water from the group head into the drip tray, or Steam mode heating with nobody there, which a stock
@@ -252,10 +256,11 @@ Was R-24.
 - **What stops it today.** The module's switch resync (T-69, widened by T-96; `GM_SWITCH_RESYNC`): a rocker found on within
   5 s of a link-up is its state, not a press, until it has been off. Each process ends by itself (profile end, 120 s of
   hot water, 10 minutes of steam pump) and the standby timeout ends heating. Nothing limits a user on the network, and
-  nothing tells a stray touch from a meant one.
+  a touch read twice counts as meant, whoever or whatever made it.
 - **Established.** Host-tested (`test_switch_resync`). BENCH: with T-96, two power-ups with the brew rocker on started no
-  shot, off mains (L-T96-1); not yet on mains. The touch: VERIFIED in code; how often the chip misreports is UNVERIFIED.
-- **Open.** The stray touch (#441), before the display goes on the machine. The network is the owner's to secure; no
+  shot, off mains (L-T96-1); not yet on mains. The touch: host-tested
+  (`test_wide_touch`) and tried on a desk with scripted touches (#441); a wet finger, a cloth and steam are UNVERIFIED.
+- **Open.** The wet finger and cloth test (#374), at the display's first start on the machine. The network is the owner's to secure; no
   firmware change proposed.
 
 ### H-09: The pump is driven on a wrong pressure reading

@@ -1,3 +1,10 @@
+#if defined(GM_WIDE_UI) && defined(GM_DRINKS)
+#include <drinks/DrinksAsk.h> // fork/ui-wide
+#include <drinks/DrinksHome.h>
+#include <drinks/DrinksMode.h>
+#include <drinks/DrinksShot.h>
+#include <drinks/DrinksSystem.h>
+#endif
 #include "DefaultUI.h"
 
 #include <WiFi.h>
@@ -6,6 +13,7 @@
 #include <display/core/process/BrewProcess.h>
 #include <display/core/process/Process.h>
 #include <display/core/zones.h>
+#include <iterator>
 #ifndef GAGGIMATE_SIM // hardware panel drivers are device-only
 #include <display/drivers/AmoledDisplayDriver.h>
 #include <display/drivers/LilyGoDriver.h>
@@ -239,6 +247,12 @@ void DefaultUI::init() {
         if (welcomeActive && controller->getSettings().isSetupDone())
             onWelcomeContinue();
     });
+#if defined(GM_WIDE_UI) && defined(GM_DRINKS)
+    pluginManager->on("profiles:profile:save", [this](Event const &) {
+        if (drinksHome != nullptr)
+            drinksHome->onProfileSaved();
+    });
+#endif
     pluginManager->on("controller:brew:start", [this](Event const &event) { changeScreen(SCREEN_ID_STATUS_SCREEN); });
     pluginManager->on("controller:brew:clear", [this](Event const &event) {
         if (eez_flow_get_current_screen() == SCREEN_ID_STATUS_SCREEN) {
@@ -338,6 +352,10 @@ static bool pointerPressed() {
 }
 
 void DefaultUI::loop() {
+    if (panelDriver != nullptr && panelDriver->fingerJustLanded() && !rerender && drag == Drag::None) {
+        lv_task_handler();
+        return;
+    }
     const unsigned long now = ::millis();
     const unsigned long diff = now - lastRender;
 
@@ -358,11 +376,31 @@ void DefaultUI::loop() {
         }
     }
 
-    if ((controller->isActive() && diff > RERENDER_INTERVAL_ACTIVE) || diff > RERENDER_INTERVAL_IDLE) {
+    unsigned long activeInterval = RERENDER_INTERVAL_ACTIVE;
+#if defined(GM_WIDE_UI) && defined(GM_DRINKS)
+    // Under a drinks screen only the status bar's numbers show: a few updates a second do, and the drawing time goes to
+    // the drinks. Uncovered, the screen catches up at once. Nothing that runs the shot depends on these passes.
+    const bool covered = (drinksHome != nullptr && drinksHome->visible()) || (drinksShot != nullptr && drinksShot->visible()) ||
+                         (drinksMode != nullptr && drinksMode->visible()) ||
+                         (drinksSystem != nullptr && drinksSystem->visible()) || (drinksAsk != nullptr && drinksAsk->visible());
+    if (covered)
+        activeInterval = DRINKS_COVERED_INTERVAL;
+    else if (drinksCovered)
+        rerender = true;
+    drinksCovered = covered;
+#endif
+    if ((controller->isActive() && diff > activeInterval) || diff > RERENDER_INTERVAL_IDLE) {
         rerender = true;
     }
 
-    if (rerender) {
+    bool renderNow = rerender;
+#if defined(GM_WIDE_UI) && defined(GM_DRINKS)
+    // The status events (a pressure change of 0.1 bar, a degree) ask for a pass about ten times a second during a shot;
+    // under a drinks screen they wait for the interval. A change of screen does not wait.
+    if (covered && diff < DRINKS_COVERED_INTERVAL && targetScreen == currentScreen)
+        renderNow = false;
+#endif
+    if (renderNow) {
         rerender = false;
         lastRender = now;
         applyTheme();
@@ -397,9 +435,32 @@ void DefaultUI::loop() {
         currentScreen = static_cast<ScreensEnum>(eez_flow_get_current_screen());
         updateProfilePreview();
         const bool profileChanged = frameChange == FrameChange::SlideLeft || frameChange == FrameChange::SlideRight;
-        if (panelDriver != nullptr && (currentScreen != previousScreen || profileChanged))
-            panelDriver->animateNextFrame(frameChange);
+        const bool changed = currentScreen != previousScreen || profileChanged;
+        if (panelDriver != nullptr && changed && !skipAnimation) {
+            FrameAnimation animation;
+            animation.change = frameChange;
+            animation.followFinger = drag == Drag::Starting;
+            if (animation.followFinger && dragStillTop > 0) {
+                dragArea = {0, dragStillTop, static_cast<int16_t>(lv_disp_get_hor_res(nullptr)),
+                            static_cast<int16_t>(lv_disp_get_ver_res(nullptr) - dragStillTop)};
+                animation.areas = &dragArea;
+                animation.areaCount = 1;
+            }
+#ifdef GM_WIDE_UI
+            if (profileChanged) {
+                animation.areas = wide_ui::PROFILE_AREAS;
+                animation.areaCount = std::size(wide_ui::PROFILE_AREAS);
+            }
+#endif
+            panelDriver->animateNextFrame(animation);
+        }
+        skipAnimation = false;
         frameChange = FrameChange::Fade;
+        if (drag == Drag::Starting) {
+            drag = Drag::Running;
+            if (!changed)
+                finishDrag(DragResult::Settled);
+        }
         effect_mgr.evaluate_all();
 
         if (currentScreen == SCREEN_ID_STANDBY_SCREEN) {
@@ -413,7 +474,28 @@ void DefaultUI::loop() {
         }
     }
 
+#if defined(GM_WIDE_UI) && defined(GM_DRINKS)
+    // A screen this pass loaded gets its first tick at once, so that it shows its values from its first frame on.
+    if (!covered || currentScreen != lastTickScreen || now - lastUiTick >= DRINKS_COVERED_INTERVAL) {
+        lastUiTick = now;
+        lastTickScreen = currentScreen;
+        ui_tick();
+    }
+#else
     ui_tick();
+#endif
+#if defined(GM_WIDE_UI) && defined(GM_DRINKS)
+    if (drinksHome != nullptr)
+        drinksHome->loop(currentScreen, targetScreen);
+    if (drinksShot != nullptr)
+        drinksShot->loop();
+    if (drinksMode != nullptr)
+        drinksMode->loop();
+    if (drinksSystem != nullptr)
+        drinksSystem->loop();
+    if (drinksAsk != nullptr)
+        drinksAsk->loop();
+#endif
     // EEZ owns visibility. Pulse only the selected Automagic icon while not ready.
     // Restore every other icon so a state change cannot leave it dimmed.
     static uint32_t lastDoseBlinkUpdate = 0;
@@ -431,6 +513,11 @@ void DefaultUI::loop() {
         }
     }
     lv_task_handler();
+    if (drag == Drag::Running) {
+        const DragResult result = panelDriver->dragResult();
+        if (result != DragResult::Pending)
+            finishDrag(result);
+    }
 }
 
 void DefaultUI::loopProfiles() {
@@ -522,6 +609,11 @@ void DefaultUI::onWelcomeContinue() {
 }
 
 void DefaultUI::changeScreen(ScreensEnum screen) {
+#if defined(GM_WIDE_UI) && defined(GM_DRINKS)
+    // The drinks UI has no menu: what it held is on the drinks' sheet, and every way back to it leads to the drinks.
+    if (screen == SCREEN_ID_MENU_SCREEN_NEW || screen == SCREEN_ID_NEW_PROFILE_SCREEN)
+        screen = SCREEN_ID_BREW_SCREEN; // the profile picker too: a drink names its profile, chosen on the web
+#endif
     targetScreen = welcomeActive ? SCREEN_ID_WELCOME_SCREEN : screen;
     brewScreenState = BrewScreenState::Brew;
     rerender = true;
@@ -558,6 +650,67 @@ void DefaultUI::onPreviousProfile() {
     rerender = true;
 }
 
+void DefaultUI::openMenu() {
+    controller->deactivate();
+    controller->setMode(MODE_BREW);
+    changeScreen(SCREEN_ID_MENU_SCREEN_NEW);
+}
+
+void DefaultUI::onSwipe(FrameChange change, int16_t stillTop) {
+    const bool follow = panelDriver != nullptr && panelDriver->canFollowFinger() && drag == Drag::None;
+    dragFromScreen = currentScreen;
+    dragFromBrewState = brewScreenState;
+    dragFromDetails = profileDetailsVisible;
+    if (change == FrameChange::SlideUp) {
+        if (!follow || currentScreen == SCREEN_ID_MENU_SCREEN_NEW) {
+            openMenu();
+            return;
+        }
+        changeScreen(SCREEN_ID_MENU_SCREEN_NEW); // only shown so far: letting go early must not end a shot
+        frameChange = change;
+    } else if (change == FrameChange::SlideDown) {
+        changeScreen(SCREEN_ID_BREW_SCREEN);
+        if (!follow)
+            return;
+        frameChange = change;
+    } else {
+        const int before = currentProfileIdx;
+        if (change == FrameChange::SlideLeft)
+            onNextProfile();
+        else
+            onPreviousProfile();
+        if (!follow || currentProfileIdx == before)
+            return;
+    }
+    dragChange = change;
+    dragStillTop = stillTop;
+    drag = Drag::Starting;
+}
+
+void DefaultUI::finishDrag(DragResult result) {
+    drag = Drag::None;
+    if (result == DragResult::Settled) {
+        if (dragChange == FrameChange::SlideUp)
+            openMenu();
+        return;
+    }
+    if (dragChange == FrameChange::SlideUp || dragChange == FrameChange::SlideDown) {
+        // Something else, such as the end of a shot, may have chosen another screen meanwhile; that one stays.
+        if (targetScreen == (dragChange == FrameChange::SlideUp ? SCREEN_ID_MENU_SCREEN_NEW : SCREEN_ID_BREW_SCREEN)) {
+            changeScreen(dragFromScreen);
+            brewScreenState = dragFromBrewState;
+        }
+    } else {
+        std::lock_guard<std::mutex> guard(profilesMutex);
+        const int previous = currentProfileIdx + (dragChange == FrameChange::SlideLeft ? -1 : 1);
+        if (previous >= 0 && previous < static_cast<int>(favoritedProfileIds.size()))
+            currentProfileIdx = previous;
+        profileDetailsVisible = dragFromDetails;
+        rerender = true;
+    }
+    skipAnimation = true; // the panel already shows the old screen again
+}
+
 void DefaultUI::onProfileDetailToggle() {
     profileDetailsVisible = !profileDetailsVisible;
     rerender = true;
@@ -590,6 +743,25 @@ void DefaultUI::setupPanel() {
     applyGaugeSetpointStyle(gaugeSetpointsInside);
     setupState();
     applyTheme();
+#if defined(GM_WIDE_UI) && defined(GM_DRINKS)
+    drinksHome = new DrinksHome(controller, this);
+    drinksHome->init();
+    drinksShot = new DrinksShot(controller, this);
+    drinksShot->init();
+    drinksHome->onOpenDrink([this](const drinks::Drink &drink) { drinksShot->open(drink, drinksHome->root()); });
+    drinksHome->onIdleDrink([this](const drinks::Drink &drink) { drinksShot->prepare(drink); });
+    drinksShot->homeShown([this] { return drinksHome->visible(); });
+    drinksMode = new DrinksMode(controller, this);
+    drinksMode->init();
+    drinksMode->coveredBy([this] { return drinksShot->visible(); });
+    drinksHome->coveredBy([this] { return drinksShot->visible() || drinksMode->visible(); });
+    drinksShot->pictureOfUnder([this](uint32_t bytes) { return drinksHome->pictureOfDrinks(bytes); });
+    drinksSystem = new DrinksSystem(controller, this);
+    drinksSystem->init();
+    drinksSystem->coveredBy([this] { return drinksShot->visible(); });
+    drinksAsk = new DrinksAsk(controller, this);
+    drinksAsk->init();
+#endif
     // First run boots straight into the welcome screen; it stays until the setup wizard finishes or is skipped
     welcomeActive = !controller->getSettings().isSetupDone();
     if (welcomeActive) {
@@ -1472,10 +1644,15 @@ void DefaultUI::applyTheme() {
 }
 
 void DefaultUI::loopTask(void *arg) {
+#ifdef GM_WIDE_DISPLAY // draws a frame in 16 ms, so a longer pause would show
+    constexpr uint32_t PAUSE_MS = 5;
+#else
+    constexpr uint32_t PAUSE_MS = 25;
+#endif
     auto *ui = static_cast<DefaultUI *>(arg);
     while (true) {
         ui->loop();
-        vTaskDelay(25 / portTICK_PERIOD_MS);
+        vTaskDelay(PAUSE_MS / portTICK_PERIOD_MS);
     }
 }
 

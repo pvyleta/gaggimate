@@ -23,7 +23,11 @@ the stock display firmware behaves as before. These are such changes:
   it could; its answer queue keeps up to 200 B of each answer instead of 6;
 - since 2026-12-23 (PR 412, for the wide display of [ADR 47](0047-a-wide-touch-display-replaces-the-module.md)):
   `FrameChange` and `Driver::animateNextFrame()`, which `DefaultUI::loop()` calls when the screen or the profile changes and
-  which does nothing unless a driver overrides it; `DefaultUI::slideToNextScreen()`, called on the swipe up to the menu.
+  which does nothing unless a driver overrides it;
+- since 2026-12-26 (PR 518, for screens that follow the finger): `DefaultUI::onSwipe()`, which replaces
+  `slideToNextScreen()`, and the drag it runs in `DefaultUI::loop()`; `Driver`'s calls for a drag, a strip, a sheet and
+  pixels pushed to the panel, with `FrameAnimation`, `FrameArea`, `StripSlide`, `SheetPull` and `DragResult`. A driver that
+  overrides none of them changes screens at once, and builds without a screen leave the calls out.
 
 PR 412 also made two changes without a flag that the stock `display` image does show. They are fixes of upstream bugs:
 

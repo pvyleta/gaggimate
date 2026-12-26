@@ -264,7 +264,13 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # One runner per simulator: one after the other, the two runs took longer than the 30-minute limit.
+    strategy:
+      fail-fast: false
+      matrix:
+        env: [display-sim, display-sim-wide]
+    # The wide one took 27 minutes on 2026-12-25 (the plain one 12).
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
         with:
@@ -286,16 +292,12 @@ jobs:
           pip install websocket-client==1.8.0
       - name: Build the web UI
         run: bash scripts/build_webui.sh
+      # display-sim-wide is the wide display's simulator (ADR 47): the firmware is the same, the UI is the wide layout.
       - name: Build the simulator
-        run: python3 -m platformio run -e display-sim
-      - name: Run the tests against it
-        run: python3 fork/scripts/sim_tests/run_suite.py -v
-      # The same tests against the wide display's simulator (ADR 47): the firmware is the same, the UI is the wide layout.
-      - name: Build the wide display's simulator
-        run: python3 -m platformio run -e display-sim-wide
+        run: python3 -m platformio run -e ${{ matrix.env }}
       - name: Run the tests against it
         env:
-          GM_SIM_ENV: display-sim-wide
+          GM_SIM_ENV: ${{ matrix.env }}
         run: python3 fork/scripts/sim_tests/run_suite.py -v
 
   # The BlackPill sim (SQ-07, T-87): the real bootloader and slot A image in Renode 1.17.1, and the Robot tests in

@@ -12,6 +12,9 @@
 #include <display/core/Controller.h>
 #include <display/plugins/ShotHistoryPlugin.h>
 #include <display/ui/default/DefaultUI.h>
+#if defined(GM_WIDE_UI) && defined(GM_DRINKS)
+#include <GroupView.h>
+#endif
 #include <fstream>
 #include <iterator>
 #include <sim_tasks.h>
@@ -89,6 +92,7 @@ int main(int argc, char **argv) {
     // Fork: drive the screen without a window, to try a layout and take pictures of it (the wide display, #372).
     //   POST /sim/tap?x=100&y=50               a touch at that point of the screen
     //   POST /sim/tap?x=100&y=50&tox=300&toy=50  a swipe from there to (tox, toy)
+    //   ...&reads=N                            pressed for N reads of the input (30 ms each), 2 for a tap
     //   POST /sim/screenshot                   the screen as a BMP, in the response
     // The picture goes through a fixed file in the simulator's folder: a path from the caller would let any web page
     // open in a browser overwrite a file of the user's.
@@ -100,7 +104,8 @@ int main(int argc, char **argv) {
         const int x = req->arg("x").toInt();
         const int y = req->arg("y").toInt();
         SdlDriver::getInstance()->tap(x, y, req->hasArg("tox") ? req->arg("tox").toInt() : x,
-                                      req->hasArg("toy") ? req->arg("toy").toInt() : y);
+                                      req->hasArg("toy") ? req->arg("toy").toInt() : y,
+                                      req->hasArg("reads") ? req->arg("reads").toInt() : 0);
         req->send(200, "text/plain", "ok\n");
     });
     gm_web_sim_route("/sim/screenshot", [](AsyncWebServerRequest *req) {
@@ -116,6 +121,56 @@ int main(int argc, char **argv) {
         std::ifstream file(SHOT, std::ios::binary);
         const std::vector<uint8_t> bmp((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
         req->send(req->beginResponse(200, "image/bmp", bmp.data(), bmp.size()));
+    });
+#if defined(GM_WIDE_UI) && defined(GM_DRINKS)
+    //   GET  /sim/screen                       "screen=N covered=0|1": the EEZ screen, and whether a drinks screen hides it
+    gm_web_sim_route("/sim/screen", [](AsyncWebServerRequest *req) {
+        DefaultUI *ui = controller.getUI();
+        if (ui == nullptr) {
+            req->send(503, "text/plain", "no UI yet\n");
+            return;
+        }
+        req->send(200, "text/plain",
+                  String("screen=") + static_cast<int>(ui->getCurrentScreen()) +
+                      " covered=" + (ui->drinksCoverScreen() ? "1" : "0") + "\n");
+    });
+    //   POST /sim/group?state=warming&held=0&boost=90  the group warm-up's state as the drinks screens see it
+    //   (unknown, warming or warm; held: shots held; boost: the boost's seconds left; temp: the group's estimate, shown C);
+    //   state=off ends the override
+    gm_web_sim_route("/sim/group", [](AsyncWebServerRequest *req) {
+        const String state = req->arg("state");
+        if (req->method() != HTTP_POST || state.isEmpty()) {
+            req->send(400, "text/plain",
+                      "POST /sim/group?state=off|unknown|warming|warm[&held=0|1][&boost=s][&warm=s][&temp=C]\n");
+            return;
+        }
+        group_view::SimOverride &o = group_view::simOverride();
+        o.set = state != "off";
+        o.view.group = state == "warming" ? group_view::GroupView::Group::Warming
+                       : state == "warm"  ? group_view::GroupView::Group::Warm
+                                          : group_view::GroupView::Group::Unknown;
+        o.view.held = req->arg("held").toInt() != 0;
+        o.view.boostSecondsLeft = static_cast<uint32_t>(req->arg("boost").toInt());
+        o.view.boosting = o.view.boostSecondsLeft > 0;
+        o.view.warmSecondsLeft = static_cast<uint32_t>(req->arg("warm").toInt());
+        o.view.groupTempC = req->hasArg("temp") ? req->arg("temp").toFloat() : -1.0f;
+        req->send(200, "text/plain", "ok\n");
+    });
+#endif
+    //   POST /sim/boiler?temp=112&hold=1       the mock's boiler at 112 C (raw, before the Temperature Offset), held there
+    //   with hold=1, else left to the model; the answer says whether the module checks the boiler before a shot
+    gm_web_sim_route("/sim/boiler", [](AsyncWebServerRequest *req) {
+        const float temp = req->arg("temp").toFloat();
+        if (req->method() != HTTP_POST || !(temp > 0.0f)) {
+            req->send(400, "text/plain", "POST /sim/boiler?temp=C[&hold=0|1]\n");
+            return;
+        }
+        controller.getClientController()->simulateBoilerTemperature(temp, req->arg("hold").toInt() != 0);
+#ifdef GM_BREW_GUARD
+        req->send(200, "text/plain", "guard=1\n");
+#else
+        req->send(200, "text/plain", "guard=0\n");
+#endif
     });
     gm_web_sim_route("/sim/controller/heater", [](AsyncWebServerRequest *req) {
         req->send(200, "text/plain", controller.getClientController()->lastBoilerStepResponse() + "\n");

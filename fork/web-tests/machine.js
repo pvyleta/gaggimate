@@ -80,11 +80,38 @@ export const PROFILES = [
   },
 ];
 
-// The module as the web UI sees it: the WebSocket API with profiles that saves change, one process that starts and stops,
+export const DRINKS = [
+  {
+    id: 'd1',
+    name: 'Espresso',
+    icon: 'auto',
+    profile: 'classic',
+    weight: 0,
+    after: 'none',
+    steamTimeout: 10,
+    grind: false,
+  },
+  {
+    id: 'd2',
+    name: 'Cappuccino',
+    icon: 'auto',
+    profile: 'nine-bar',
+    weight: 38,
+    after: 'steam',
+    steamTimeout: 10,
+    grind: false,
+  },
+];
+
+// The module as the web UI sees it: the WebSocket API with profiles and drinks that saves change, one process that starts and stops,
 // the shot files and /api/settings. A request it has no answer for fails the test, so a page cannot quietly depend on
 // something the mock leaves out.
 export class Machine {
   profiles = structuredClone(PROFILES);
+  drinks = structuredClone(DRINKS);
+  // Changes with each save. A save must name the one it started from.
+  drinksRev = 1;
+  grindAvailable = false;
   status = structuredClone(STATUS);
   settings = { setupDone: true };
   // The bytes of each saved shot, by id, and what the index says about it.
@@ -98,8 +125,13 @@ export class Machine {
   // By request type: a function from the request to the response's fields, or to null for a reply that gets lost and for a
   // command, which has none. Tests replace entries to make a call fail.
   handlers = {
-    // A module that keeps no drinks. The navigation asks on every page once the Drinks page (#383) is in.
-    'req:drinks:list': () => ({ error: 'Drinks unavailable' }),
+    'req:drinks:list': () => this.#drinksAnswer(),
+    'req:drinks:save': ({ drinks, rev }) => {
+      if (rev !== this.drinksRev) return { error: 'The drinks changed elsewhere: reload the page' };
+      this.drinks = drinks;
+      this.drinksRev++;
+      return this.#drinksAnswer();
+    },
     'req:profiles:list': () => ({ profiles: this.profiles }),
     'req:profiles:load': ({ id }) => ({ profile: this.profiles.find(p => p.id === id) }),
     'req:profiles:save': ({ profile }) => {
@@ -171,6 +203,10 @@ export class Machine {
   // Settles once the machine takes connections again.
   #reachable = Promise.resolve();
   #setReachable = () => {};
+
+  #drinksAnswer() {
+    return { drinks: this.drinks, rev: this.drinksRev, grindAvailable: this.grindAvailable };
+  }
 
   sent(type) {
     return this.requests.filter(r => r.tp === type);

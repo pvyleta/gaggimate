@@ -24,6 +24,10 @@
 #ifdef GM_PROFILE_BOILER_STEP
 #include <ProfileBoilerStep.h>
 #endif
+#ifdef GM_DRINKS
+#include <DrinksGrind.h>
+#include <DrinksPlugin.h>
+#endif
 #ifdef GM_GROUP_WARMUP
 #include <GroupWarmup.h>
 #endif
@@ -159,6 +163,9 @@ void Controller::setup() {
 #endif
 #ifdef GM_MODULE_ROLLBACK // the fork's: a new module image is kept only once it runs healthy
     pluginManager->registerPlugin(&ModuleRollback::instance());
+#endif
+#ifdef GM_DRINKS // the fork's: what a drink does around its shot (#386)
+    pluginManager->registerPlugin(&DrinksPlugin::instance());
 #endif
     pluginManager->setup(this);
 
@@ -1604,8 +1611,37 @@ void Controller::activate(bool ignoreWarnings) {
     // Never create a process while startup is incomplete or the controller is
     // absent. The UI can be reached by tapping through the startup screen, and
     // previously its Start action ran against a half-initialized BLE session.
+#ifdef GM_DRINKS
+    // Boiler Fill's run held after a drink's steam: it goes first, and the brew follows it.
+    if (mode == MODE_BREW && loaded && comms.isConnected() && isReady() && DrinksPlugin::instance().fillBeforeBrew(isActive()))
+        return;
+#endif
     if (isActive() || !loaded || !comms.isConnected() || !isReady())
         return;
+#ifdef GM_DRINKS
+    if (drinkGrindsNow()) {
+#ifdef GM_BREW_GUARD
+        // The shot's own checks come ahead of its grind, so that no coffee is ground for a shot that is held or would
+        // ask; the answer then covers the brew of that coffee.
+        const BrewGuardStatus guardNow = getBrewGuard();
+        if (guardNow.hold != 0)
+            return;
+        if (!ignoreWarnings && (guardNow.offTarget || warnings.hasError())) {
+            rememberBrewAsk();
+            pluginManager->trigger("controller:brew:confirm");
+            return;
+        }
+        drinkGroundAnswered = ignoreWarnings;
+#endif
+        activateGrind();
+        drinkGround = isGrindActive(); // a grind that did not start leaves the next press to grind
+        return;
+    }
+#ifdef GM_BREW_GUARD
+    if (drinkGround && drinkGroundAnswered)
+        ignoreWarnings = true;
+#endif
+#endif
     if (mode == MODE_BREW && profileManager->getSelectedProfile().phases.empty()) {
         ESP_LOGW(LOG_TAG, "Brew requested but profile id %s has no phases", profileManager->getSelectedProfile().id.c_str());
         return;
@@ -1654,6 +1690,9 @@ void Controller::activate(bool ignoreWarnings) {
     }
     switch (mode) {
     case MODE_BREW:
+#ifdef GM_DRINKS
+        drinkGround = false; // the next cup grinds again
+#endif
         startProcess(new BrewProcess(profileManager->getSelectedProfile(),
                                      profileManager->getSelectedProfile().isVolumetric() && isVolumetricAvailable()
                                          ? ProcessTarget::VOLUMETRIC
@@ -1851,6 +1890,10 @@ void Controller::setMode(int newMode) {
     }
     if (mode == MODE_BREW && previousMode != MODE_BREW)
         flushPending = true; // entering brew mode, including wake-up from standby
+#ifdef GM_DRINKS
+    if (mode != MODE_BREW)
+        drinkGround = false; // after steam or standby the coffee is ground afresh
+#endif
     steamReady = false;
 #ifdef GM_BREW_GUARD
     takeBrewAsk(); // a question from before the change is no longer open
@@ -2038,6 +2081,10 @@ VolumetricMeasurementSource Controller::getEffectiveScaleSource() const {
 }
 
 VolumetricMeasurementSource Controller::getGrindScaleSource() const {
+#ifdef GM_SIM_SCALE // the demo weighs the grind on its simulated scale
+    if (isHardwareScaleHealthy())
+        return VolumetricMeasurementSource::HARDWARE;
+#endif
     return isBluetoothScaleHealthy() ? VolumetricMeasurementSource::BLUETOOTH : VolumetricMeasurementSource::INACTIVE;
 }
 
@@ -2219,6 +2266,10 @@ void Controller::handleBrewButton(bool pressed) {
                 break;
             }
 #endif
+#if defined(GM_DRINKS) && !defined(GAGGIMATE_HEADLESS)
+            if (DrinksPlugin::instance().askBeforeBrew())
+                break; // the group still warms: the drinks screen asks, a second press brews
+#endif
 #ifdef GM_BREW_GUARD
             activate(takeBrewAsk());
 #else
@@ -2344,10 +2395,43 @@ void Controller::handleProfileButton(bool pressed, const String &id) {
 }
 
 #ifdef GM_DRINKS
-bool Controller::selectDrink(const std::string &id) {
-    drinks::Drink drink;
-    if (drinkStore == nullptr || !drinkStore->select(id, drink) || !profileManager->selectProfile(drink.profileId.c_str()))
+bool Controller::drinkGrindsNow() {
+    if (mode != MODE_BREW || drinkStore == nullptr || drinkGround || !drinks::grindAvailable(this))
         return false;
+    // Only while the machine brews the selected drink: a profile picked by hand, or a utility one, brews at once.
+    drinks::Drink drink;
+    return drinkStore->selected(drink) && drink.grindFirst && drink.profileId == profileManager->getSelectedProfile().id.c_str();
+}
+
+bool Controller::selectDrink(const std::string &id) {
+    if (drinkStore == nullptr)
+        return false;
+    {
+        drinks::Drink before;
+        if (!drinkStore->selected(before) || before.id != id)
+            drinkGround = false; // another drink grinds afresh
+    }
+    // Remembered only once its profile is selected, so that the selection never names a drink that cannot brew. A save
+    // from the web can change the drink in between: then the profile is selected again from the drink as stored.
+    drinks::Drink drink;
+    bool applied = false;
+    const String before = profileManager->getSelectedProfile().id;
+    for (int attempt = 0; attempt < 3 && !applied; attempt++) {
+        const auto list = drinkStore->list();
+        const auto it = std::find_if(list.begin(), list.end(), [&id](const drinks::Drink &d) { return d.id == id; });
+        if (it == list.end() || !profileManager->selectProfile(it->profileId.c_str()))
+            break;
+        drink = drinks::Drink();
+        applied = drinkStore->select(id, drink, &it->profileId);
+        if (!applied && drink.id != id)
+            break; // deleted in between
+    }
+    if (!applied) {
+        // A selection that failed leaves the profile as it was.
+        if (profileManager->getSelectedProfile().id != before)
+            profileManager->selectProfile(before);
+        return false;
+    }
     // Only the profile in memory changes: the drink's weight never overwrites the profile's own.
     Profile &profile = profileManager->getSelectedProfile();
     const float adjust = drinks::weightAdjustment(drink, profile.isVolumetric() ? profile.getTotalVolume() : 0.0f);

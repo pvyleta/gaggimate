@@ -702,7 +702,9 @@
  *----------*/
 
 /*1: Enable API to take snapshot for object*/
+#ifndef LV_USE_SNAPSHOT /* a build may turn it on */
 #define LV_USE_SNAPSHOT 0
+#endif
 
 /*1: Enable Monkey test*/
 #define LV_USE_MONKEY 0

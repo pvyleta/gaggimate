@@ -181,13 +181,13 @@ bool SdlDriver::installSDCard() { return SD_MMC.begin("/sdcard", true, false); }
 
 bool SdlDriver::shouldQuit() const { return s_quit; }
 
-void SdlDriver::tap(int x, int y, int toX, int toY) {
+void SdlDriver::tap(int x, int y, int toX, int toY, int reads) {
     // Two reads pressed make a click and stay short of a long press; a swipe moves over eight.
     s_tapX0 = x;
     s_tapY0 = y;
     s_tapX1 = toX;
     s_tapY1 = toY;
-    s_tapReads = (x == toX && y == toY) ? 2 : 8;
+    s_tapReads = reads > 0 ? reads : (x == toX && y == toY) ? 2 : 8;
     s_tapLeft = s_tapReads;
     s_mouseX = toX;
     s_mouseY = toY;

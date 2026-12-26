@@ -144,6 +144,10 @@ class Controller {
     DrinkStore *getDrinkStore() { return drinkStore; }
     // Selects the drink: its profile, with the brew ending at the drink's weight. False when there is no such drink.
     bool selectDrink(const std::string &id);
+    // The next press grinds for the selected drink rather than brews (#424).
+    bool drinkGrindsNow();
+    // The selected drink's coffee is ground and waits for its brew.
+    bool drinkIsGround() const { return drinkGround; }
 #endif
 #ifndef GAGGIMATE_HEADLESS
     DefaultUI *getUI() const { return ui; }
@@ -313,6 +317,12 @@ class Controller {
     Driver *driver = nullptr;
 #ifdef GM_DRINKS
     DrinkStore *drinkStore = nullptr;
+    // The selected drink grinds first (#424): set once its grind has started, so the next press brews; cleared by that
+    // brew and by another drink. A switch left on never brews: the switch acts only when it changes.
+    bool drinkGround = false;
+#ifdef GM_BREW_GUARD
+    bool drinkGroundAnswered = false; // the question before that grind was answered with Brew
+#endif
 #endif
 #ifndef GAGGIMATE_HEADLESS
     DefaultUI *ui = nullptr;
