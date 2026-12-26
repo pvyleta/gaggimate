@@ -406,6 +406,7 @@ void DrinksSystem::updateProgram() {
     float elapsed = 0.0f, total = 0.0f;
     bool running = false;
     size_t phaseIndex = 0;
+    bool held = false; // a hold-to-flush, while the finger is down
     float phaseElapsed = 0.0f, phaseLength = 0.0f, phaseMl = 0.0f, phasePumped = 0.0f;
     std::vector<float> lengths;
     {
@@ -425,6 +426,7 @@ void DrinksSystem::updateProgram() {
             elapsed = (end - bp->processStarted) / 1000.0f;
             total = bp->getTotalDuration() / 1000.0f;
             running = bp->isActive();
+            held = bp->holdPhase && bp->phaseIndex == 0;
             const unsigned long now = bp->finished != 0 ? bp->finished : ::millis();
             phaseIndex = bp->phaseIndex;
             phaseElapsed = (now - bp->currentPhaseStarted) / 1000.0f;
@@ -512,9 +514,11 @@ void DrinksSystem::updateProgram() {
     }
     if (flush) {
         char left[8], of[16];
-        const float remaining = total > 0.0f ? std::max(total - elapsed, 0.0f) : elapsed;
-        std::snprintf(left, sizeof(left), "%d", static_cast<int>(total > 0.0f ? std::ceil(remaining) : remaining));
-        if (total > 0.0f)
+        // Its first phase carries the hold's safety cap, so the total says nothing while it is held.
+        const bool timed = total > 0.0f && !held;
+        const float remaining = timed ? std::max(total - elapsed, 0.0f) : elapsed;
+        std::snprintf(left, sizeof(left), "%d", static_cast<int>(timed ? std::ceil(remaining) : remaining));
+        if (timed)
             std::snprintf(of, sizeof(of), "of %d s", static_cast<int>(std::lround(total)));
         else
             of[0] = '\0';
@@ -529,7 +533,7 @@ void DrinksSystem::updateProgram() {
                            kTimeY - 46 + lv_obj_get_height(_flushLeft) / 2 - lv_obj_get_height(_flushUnit) - 14);
             centreAt(_flushOf, kFlushX, kPillY);
         }
-        _water.set(total > 0.0f ? elapsed / total : std::min(elapsed / 10.0f, 1.0f));
+        _water.set(timed ? elapsed / total : std::min(elapsed / 10.0f, 1.0f));
     }
     bool moved = setText(_programName, name.c_str());
     moved = setText(_programStep, step.c_str()) || moved;
