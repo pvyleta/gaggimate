@@ -4,8 +4,7 @@ stands in for a standby without a clock, and a tap on it wakes the machine."""
 import time
 import unittest
 
-import gm
-from drinks_boot import DrinksBootTest
+from drinks_boot import DrinksBootTest, gm
 
 
 class NoClockTests(DrinksBootTest):
