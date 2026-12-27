@@ -1,5 +1,5 @@
-// The wide display's touch guard: a touch that never ends must not freeze the screen, and a touch too short to place
-// must not press what lies under the last one.
+// The wide display's touch rules: a touch that never ends must not freeze the screen, a touch too short to place must not
+// press what lies under the last one, and a few missed reads must not end a swipe.
 
 #include "../../../fork/wide/TouchGuard.h"
 #include <unity.h>
@@ -75,6 +75,12 @@ void test_a_moving_finger_is_followed_for_longer() {
     TEST_ASSERT_TRUE(limit.over(240, 100, 4900));
 }
 
+void test_swipes_in_a_row_share_one_limit() {
+    FollowLimit limit(100, 100, 4000, 1000);
+    TEST_ASSERT_FALSE(limit.over(200, 100, 5900));
+    TEST_ASSERT_TRUE(limit.over(300, 100, 6000));
+}
+
 void test_a_creeping_touch_ends_too() {
     FollowLimit limit(0, 100, 0);
     int x = 0;
@@ -113,6 +119,30 @@ void test_a_stuck_touch_that_jumps_once_is_no_finger() {
     TEST_ASSERT_FALSE(read(guard, true, 400, 100, 1120));
 }
 
+void test_misses_after_a_slow_picture_do_not_end_a_swipe() {
+    TouchRelease release;
+    release.seen(); // at 1000, then the picture takes 20 ms
+    release.missed(1021);
+    release.missed(1024);
+    TEST_ASSERT_FALSE(release.lifted(1025));
+    release.seen();
+    release.missed(1050);
+    release.missed(1053);
+    TEST_ASSERT_FALSE(release.lifted(1053));
+}
+
+void test_a_finger_gone_for_10_ms_has_lifted() {
+    TouchRelease release;
+    TEST_ASSERT_FALSE(release.lifted(5000));
+    release.missed(1000);
+    TEST_ASSERT_FALSE(release.lifted(1030)); // one miss alone says nothing
+    release.missed(1009);
+    TEST_ASSERT_FALSE(release.lifted(1009));
+    TEST_ASSERT_TRUE(release.lifted(1010));
+    release.seen();
+    TEST_ASSERT_FALSE(release.lifted(1040));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_a_touch_passes_at_its_second_read);
@@ -124,9 +154,12 @@ int main() {
     RUN_TEST(test_a_second_tap_in_the_same_place_passes);
     RUN_TEST(test_a_still_touch_ends_the_following);
     RUN_TEST(test_a_moving_finger_is_followed_for_longer);
+    RUN_TEST(test_swipes_in_a_row_share_one_limit);
     RUN_TEST(test_a_creeping_touch_ends_too);
     RUN_TEST(test_a_stuck_touch_is_ignored_until_it_lifts);
     RUN_TEST(test_stop_works_while_a_touch_is_stuck);
     RUN_TEST(test_a_stuck_touch_that_jumps_once_is_no_finger);
+    RUN_TEST(test_misses_after_a_slow_picture_do_not_end_a_swipe);
+    RUN_TEST(test_a_finger_gone_for_10_ms_has_lifted);
     return UNITY_END();
 }

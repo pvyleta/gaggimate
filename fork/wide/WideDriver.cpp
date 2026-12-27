@@ -39,16 +39,18 @@ constexpr int DRAG_STARTS_PX = 15; // LVGL waits for 50, which feels late when t
 constexpr uint32_t TOUCH_READ_MS = 10;
 constexpr BaseType_t TOUCH_CORE = 1; // the UI task's
 constexpr uint32_t LANDED_MS = 150;
-constexpr uint32_t RELEASED_MS = 20; // the chip can miss a few reads in a row
-constexpr int RELEASED_READS = 2;
 constexpr float FLICK_PX_PER_MS = 0.3f; // let go at this speed, a drag goes on where it was heading
 constexpr float QUICK_PX_PER_MS = 0.5f; // a finger already gone when the drag began: a swipe above this, else a slipped tap
 constexpr int MEANT_PX = 20;            // or having gone this far
 constexpr float SETTLES_FROM = 0.4f;    // let go slower, it settles from this far in
 constexpr float SHEET_SETTLES_FROM = 0.5f;
 constexpr float THROW_MS = 150; // a row let go moves on as far as its speed would take it in this time
-constexpr int PAST_END = 3;     // past its end, a row moves this many times less than the finger
-constexpr int GAP_PX = 48;      // between the old and the new picture when they slide sideways
+// Swipes that follow on each other keep the UI task waiting. The last one caught still has 2 s before FollowLimit ends it.
+constexpr uint32_t CATCH_UNTIL_MS = FollowLimit::LONGEST_MS - 2000;
+constexpr uint32_t REST_MS = 60;   // a touch beside a settling row hurries it to its place
+constexpr uint32_t CATCH_MS = 100; // a settled row waits this long for the next swipe: LVGL then draws, blind to the touch
+constexpr int PAST_END = 3;        // past its end, a row moves this many times less than the finger
+constexpr int GAP_PX = 48;         // between the old and the new picture when they slide sideways
 
 // a to b in 32 steps, all three colours of an RGB565 pixel at once
 inline uint16_t blend(uint32_t a, uint32_t b, uint32_t step) {
@@ -57,6 +59,12 @@ inline uint16_t blend(uint32_t a, uint32_t b, uint32_t step) {
     b = (b | b << 16) & MASK;
     const uint32_t mixed = ((a * (32 - step) + b * step) >> 5) & MASK;
     return static_cast<uint16_t>(mixed | mixed >> 16);
+}
+
+// Where a movement is after this share of its time: quick at first, slow at the end.
+float eased(float from, float to, float share) {
+    const float left = 1.0f - share;
+    return to + (from - to) * left * left * left;
 }
 
 bool answers(uint8_t address) {
@@ -88,10 +96,12 @@ void startI2cOnTouchCore(I2cStart &start) {
         xTaskNotifyGive(s->caller);
         vTaskDelete(nullptr);
     };
-    if (xTaskCreatePinnedToCore(task, "i2c", 4096, &start, 2, nullptr, TOUCH_CORE) == pdPASS)
+    if (xTaskCreatePinnedToCore(task, "i2c", 4096, &start, 2, nullptr, TOUCH_CORE) == pdPASS) {
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
-    else
+    } else {
+        ESP_LOGW(TAG, "no memory for the I2C start task: touch reads can restart the display");
         startI2c(start);
+    }
 }
 
 // The Plus wires the same panel to plain SPI, which needs LilyGo's own start-up sequence.
@@ -260,8 +270,7 @@ void WideDriver::animateNextFrame(const FrameAnimation &next) {
 template <typename Show> void WideDriver::ease(float from, float to, uint32_t duration, Show show) {
     const uint32_t start = millis();
     for (uint32_t t = 0; t < duration; t = millis() - start) {
-        const float left = 1.0f - static_cast<float>(t) / duration;
-        show(to + (from - to) * left * left * left);
+        show(eased(from, to, static_cast<float>(t) / duration));
     }
 }
 
@@ -321,7 +330,7 @@ void WideDriver::beginDrag() {
     dragSpeed = fingerTravel() / static_cast<float>(std::max<uint32_t>(touchedAt - touchStartAt, 1)); // on average so far
     dragRead = false;
     abandoned = false;
-    silent = 0;
+    release.seen();
 }
 
 // Reads the finger once. False without one.
@@ -329,10 +338,10 @@ bool WideDriver::readDrag() {
     int16_t x;
     int16_t y;
     if (!readTouch(&x, &y)) {
-        ++silent;
+        release.missed(millis());
         return false;
     }
-    silent = 0;
+    release.seen();
     const int before = fingerTravel();
     const uint32_t beforeAt = touchedAt;
     trackTouch(x, y);
@@ -342,15 +351,15 @@ bool WideDriver::readDrag() {
     return true;
 }
 
-bool WideDriver::lifted() const { return silent >= RELEASED_READS && millis() - touchedAt >= RELEASED_MS; }
+bool WideDriver::lifted() const { return release.lifted(millis()); }
 
-// Calls show() after every read of the finger until it lifts, or has been there too long to be a finger.
-template <typename Show> void WideDriver::followUntilLifted(Show show) {
+// Calls show() after every read of the finger until it lifts, or has been there too long to be a finger, counted from since.
+template <typename Show> void WideDriver::followUntilLifted(Show show, uint32_t since) {
 #ifdef GM_WIDE_TOUCH_LOG
     const uint32_t start = millis();
     uint32_t frames = 0;
 #endif
-    FollowLimit limit(touchX, touchY, millis());
+    FollowLimit limit(touchX, touchY, millis(), since);
     while (!lifted()) {
         if (limit.over(touchX, touchY, millis())) {
             abandoned = true;
@@ -369,6 +378,7 @@ template <typename Show> void WideDriver::followUntilLifted(Show show) {
 #endif
     }
     touching = false; // the next touch is a new one, even if it lands before LVGL reads again
+    owesRelease = true;
 #ifdef GM_WIDE_TOUCH_LOG
     ESP_LOGI(TAG, "drag: %u frames in %u ms, let go after %d px, %d px/s", (unsigned)frames, (unsigned)(millis() - start),
              fingerTravel(), (int)(dragSpeed * 1000));
@@ -422,41 +432,89 @@ bool WideDriver::settles(float share, float from) const {
 // Moves the new picture with the finger until it lifts. Returns how far in it is then, 0 to 1, and sets drag.
 float WideDriver::followFinger(const uint16_t *next) {
     stopWatching();
-    followUntilLifted([&] { pushMixed(previousFrame, next, dragged()); });
+    followUntilLifted([&] { pushMixed(previousFrame, next, dragged()); }, millis());
     const float shown = dragged();
     const bool settle = settles(shown, SETTLES_FROM);
     drag = settle ? DragResult::Settled : DragResult::Back;
     return shown;
 }
 
+// Whether a new finger has landed while the driver moves a row by itself. Then the next drag starts at it.
+bool WideDriver::fingerLands() {
+    int16_t x;
+    int16_t y;
+    const bool touched = readTouch(&x, &y);
+    if (!guard.passes(touched, x, y, touchX, touchY, millis()))
+        return false;
+    touchStartX = x;
+    touchStartY = y;
+    touchStartAt = millis();
+    trackTouch(x, y);
+    release.seen();
+    touching = true;
+    return true;
+}
+
 int16_t WideDriver::slideStrip(const StripSlide &slide) {
     const FrameAnimation pending = animation;
     animation = FrameAnimation{};
     animation.change = FrameChange::SlideLeft;
-    float at = slide.start;
-    const auto show = [&] {
-        at = slide.start + fingerTravel();
+    const uint32_t startedAt = millis();
+    const float column = std::max<int16_t>(slide.column, 1);
+    float start = slide.start;
+    float at = start;
+    float target = start;
+    const auto follow = [&] {
+        at = start + fingerTravel();
         if (at < 0)
             at /= PAST_END;
         else if (at > slide.last)
             at = slide.last + (at - slide.last) / PAST_END;
         pushStrip(slide, static_cast<int>(at));
     };
-    beginDrag();
-    show();
-    followUntilLifted(show);
+    bool caught = false; // by a new finger, while it settled
+    do {
+        beginDrag();
+        follow();
+        followUntilLifted(follow, startedAt);
+        // A finger that only stopped the row does not choose another place for it.
+        if (!caught || std::abs(fingerTravel()) >= DRAG_STARTS_PX) {
+            target = roundf((at + dragSpeed * THROW_MS) / column) * column;
+            if (dragSpeed > FLICK_PX_PER_MS)
+                target = std::max(target, ceilf(at / column) * column);
+            else if (dragSpeed < -FLICK_PX_PER_MS)
+                target = std::min(target, floorf(at / column) * column);
+            target = std::min(std::max(target, 0.0f), static_cast<float>(slide.last));
+        }
+
+        const auto duration = static_cast<uint32_t>(SLIDE_MS * std::min(std::max(fabsf(target - at) / column, 0.3f), 1.0f));
+        const bool mayCatch = millis() - startedAt < CATCH_UNTIL_MS;
+        caught = false;
+        const float from = at;
+        const uint32_t settlesAt = millis();
+        for (uint32_t t = 0; t < duration + (mayCatch ? CATCH_MS : 0) && !caught; t = millis() - settlesAt) {
+            if (at != target || t < duration) {
+                at = t < duration ? eased(from, target, static_cast<float>(t) / duration) : target;
+                pushStrip(slide, static_cast<int>(at));
+            } else {
+                delay(3);
+            }
+            if (!mayCatch || !fingerLands())
+                continue;
+            const FrameArea &row = slide.area;
+            caught = touchX >= row.x && touchX < row.x + row.w && touchY >= row.y && touchY < row.y + row.h;
+            if (!caught) { // it is for another control: LVGL gets it next, as a touch that has passed the guard
+                ease(at, target, REST_MS, [&](float x) { pushStrip(slide, static_cast<int>(x)); });
+                break;
+            }
+        }
+        start = at; // where the finger would be: past an end, the row moves less than it
+        if (at < 0)
+            start = at * PAST_END;
+        else if (at > slide.last)
+            start = slide.last + (at - slide.last) * PAST_END;
+    } while (caught);
     animation = pending;
-
-    const float column = std::max<int16_t>(slide.column, 1);
-    float target = roundf((at + dragSpeed * THROW_MS) / column) * column;
-    if (dragSpeed > FLICK_PX_PER_MS)
-        target = std::max(target, ceilf(at / column) * column);
-    else if (dragSpeed < -FLICK_PX_PER_MS)
-        target = std::min(target, floorf(at / column) * column);
-    target = std::min(std::max(target, 0.0f), static_cast<float>(slide.last));
-
-    const auto duration = static_cast<uint32_t>(SLIDE_MS * std::min(std::max(fabsf(target - at) / column, 0.3f), 1.0f));
-    ease(at, target, duration, [&](float x) { pushStrip(slide, static_cast<int>(x)); });
     pushStrip(slide, static_cast<int>(target));
     return static_cast<int16_t>(target);
 }
@@ -492,7 +550,7 @@ bool WideDriver::pullSheet(const SheetPull &pull) {
     };
     beginDrag();
     show();
-    followUntilLifted(show);
+    followUntilLifted(show, millis());
     const bool settle = settles((pull.opening ? open : h - open) / h, SHEET_SETTLES_FROM);
     animation = pending;
 
@@ -613,11 +671,22 @@ uint8_t WideDriver::getPoint(int16_t *x, int16_t *y, uint8_t) {
         *y = touchY;
         return !lifted();
     }
+    // After a drag LVGL ignores the touch until it has read a release. The next finger can land while the row still settles,
+    // and LVGL would take it for the old one and ignore the whole swipe.
+    if (owesRelease) {
+        owesRelease = false;
+        return 0;
+    }
     uint8_t touched = readTouch(x, y);
-    if (!touched && touching && millis() - touchedAt < RELEASED_MS) { // a missed read must not end a drag or double a tap
-        *x = touchX;
-        *y = touchY;
-        return 1;
+    if (touched) {
+        release.seen();
+    } else if (touching) {
+        release.missed(millis());
+        if (!lifted()) { // a missed read must not end a drag or double a tap
+            *x = touchX;
+            *y = touchY;
+            return 1;
+        }
     }
 #ifdef GM_WIDE_TOUCH_LOG
     const int16_t firstX = touched ? *x : 0;

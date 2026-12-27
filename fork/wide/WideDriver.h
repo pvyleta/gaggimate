@@ -58,7 +58,8 @@ class WideDriver : public Driver, public Display {
     void beginDrag();
     bool readDrag();
     bool lifted() const;
-    template <typename Show> void followUntilLifted(Show show);
+    bool fingerLands();
+    template <typename Show> void followUntilLifted(Show show, uint32_t since);
     void startWatching();
     void stopWatching();
     static void watchTask(void *arg);
@@ -91,10 +92,11 @@ class WideDriver : public Driver, public Display {
     bool touching = false;
     TouchGuard guard;
 
-    float dragSpeed = 0.0f;     // px/ms, in the direction of the change
-    bool dragRead = false;      // the finger was still down after the drag began
-    bool abandoned = false;     // the finger never lifted, so the drag goes back
-    std::atomic<int> silent{0}; // reads without a finger, in a row
+    float dragSpeed = 0.0f; // px/ms, in the direction of the change
+    bool dragRead = false;  // the finger was still down after the drag began
+    bool abandoned = false; // the finger never lifted, so the drag goes back
+    TouchRelease release;
+    bool owesRelease = false; // a drag has ended and LVGL has not been told
     std::atomic<bool> watch{false};
     bool watching = false; // the watcher has the touch chip
     TaskHandle_t watcher = nullptr;

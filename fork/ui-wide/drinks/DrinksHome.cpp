@@ -54,6 +54,7 @@ constexpr int kBarY = 222 - kTop;
 constexpr int kPillY = 192 - kTop; // BOOST or COOLING, clear of the number above and the bar below
 constexpr uint32_t kFadeMs = 600;
 constexpr uint32_t kUpdateMs = 250;
+constexpr uint32_t kSwipesOverMs = 3000; // what takes long to draw waits this long for another swipe
 constexpr int kInkSteps = 16;
 constexpr int kTintSteps = 40;
 constexpr int kSheetActions = 6; // Grind shows only with a grinder set up
@@ -600,9 +601,11 @@ void DrinksHome::update(uint32_t now) {
     rebuildDrinks();
     placeSheetActions(); // a grinder set up or taken away since
     // Ahead of the next swipe, so that it starts at once; not under a finger, which it would keep waiting.
-    if (_shotStale && lv_disp_get_inactive_time(nullptr) > 300)
+    if (_shotHeld && lv_disp_get_inactive_time(nullptr) > kSwipesOverMs)
+        showShot(false);
+    else if (_shotStale && lv_disp_get_inactive_time(nullptr) > 300)
         takeShot();
-    else if (_pullStale && _sheetShown == Sheet::None && lv_disp_get_inactive_time(nullptr) > 300)
+    else if (_pullStale && _sheetShown == Sheet::None && lv_disp_get_inactive_time(nullptr) > kSwipesOverMs)
         takePull(); // one picture a pass: each takes a few frames' time
     else if (_idleDrink && !_showingNumber && _sheetShown == Sheet::None && lv_disp_get_inactive_time(nullptr) > 300) {
         const int i = drinks::indexOf(_drinks, _selectedId);
@@ -867,6 +870,7 @@ void DrinksHome::onDrinkTapped(size_t index) {
     const drinks::Drink &d = _drinks[index];
     // One tap selects the drink and opens its brew screen (Petr, 2026-12-24): "selected" is no step of its own.
     const bool selected = d.id == _selectedId;
+    showShot(false); // the picture does not show the choice
     const std::string previous = _selectedId;
     if (!selected) {
         // Shown before the profile is read and the choice written to flash, which takes a moment on the module.
@@ -977,11 +981,14 @@ bool DrinksHome::slideByDriver() {
         lv_indev_wait_release(indev);
         lv_indev_reset(indev, nullptr);
     }
+    // LVGL has seen no touch while the driver slid, and drawing the buttons and the sheet's pictures now would keep the next
+    // swipe waiting. The picture stays until the swipes are over, and a tap on it counts (onStripScroll()).
+    lv_disp_trig_activity(nullptr);
+    _shotHeld = true;
     lv_async_call(
         [](void *p) {
             auto *self = static_cast<DrinksHome *>(p);
             lv_obj_scroll_to_x(self->_strip, self->_slidTo, LV_ANIM_OFF);
-            self->showShot(false);
             self->updateDots();
         },
         this);
@@ -992,8 +999,13 @@ bool DrinksHome::slideByDriver() {
 }
 
 void DrinksHome::showShot(bool on) {
-    if (on == !lv_obj_has_flag(_shot, LV_OBJ_FLAG_HIDDEN))
+    if (!on)
+        _shotHeld = false;
+    if (on == !lv_obj_has_flag(_shot, LV_OBJ_FLAG_HIDDEN)) {
+        if (on)
+            takeShot(); // held since the last slide, and the row may have changed
         return;
+    }
     if (on && !takeShot())
         return;
     // The picture first, so that the row keeps its width for the scroll.
@@ -1035,7 +1047,7 @@ void DrinksHome::onStripScroll(lv_event_t *e) {
     } else if (code == LV_EVENT_SCROLL_END) {
         self->settleStrip(LV_ANIM_ON);
         const int x = lv_obj_get_scroll_x(self->_strip);
-        if (x % kColumnW == 0) // settled: the buttons again
+        if (x % kColumnW == 0 && !self->_shotHeld) // settled: the buttons again
             self->showShot(false);
     }
     self->updateDots();

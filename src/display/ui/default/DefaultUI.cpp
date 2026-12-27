@@ -194,7 +194,12 @@ void DefaultUI::reloadProfiles() { profileLoaded = 0; }
 DefaultUI::DefaultUI(Controller *controller, Driver *driver, PluginManager *pluginManager)
     : controller(controller), panelDriver(driver), pluginManager(pluginManager) {
     setupPanel();
-    xTaskCreatePinnedToCore(loopTask, "DefaultUI::loop", configMINIMAL_STACK_SIZE * 6, this, 1, &taskHandle, 1);
+#ifdef GM_WIDE_DISPLAY
+    constexpr uint32_t stackSize = configMINIMAL_STACK_SIZE * 9; // six left about 600 bytes free while the drinks row slides
+#else
+    constexpr uint32_t stackSize = configMINIMAL_STACK_SIZE * 6;
+#endif
+    xTaskCreatePinnedToCore(loopTask, "DefaultUI::loop", stackSize, this, 1, &taskHandle, 1);
 }
 
 void DefaultUI::init() {

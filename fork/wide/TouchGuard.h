@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <cstdint>
 #include <cstdlib>
 
@@ -13,7 +14,9 @@ class FollowLimit {
     static constexpr uint32_t STILL_MS = 2000;
     static constexpr uint32_t LONGEST_MS = 5000; // water can also creep
 
-    FollowLimit(int x, int y, uint32_t now) : x(x), y(y), start(now), movedAt(now) {}
+    FollowLimit(int x, int y, uint32_t now) : FollowLimit(x, y, now, now) {}
+    // since: when the UI task began to wait, which can be a few swipes earlier
+    FollowLimit(int x, int y, uint32_t now, uint32_t since) : x(x), y(y), start(since), movedAt(now) {}
 
     bool over(int atX, int atY, uint32_t now) {
         if (std::abs(atX - x) > STILL_PX || std::abs(atY - y) > STILL_PX) {
@@ -29,6 +32,27 @@ class FollowLimit {
     int y;
     uint32_t start;
     uint32_t movedAt;
+};
+
+// Decides when a finger is gone. The chip can miss a few reads in a row, so the misses themselves must last. Counted from
+// the last read that found the finger, the 20 ms a picture takes to go out would use up that time, and two misses 3 ms
+// apart would end a swipe under a moving finger. One task reports the reads, another may ask.
+class TouchRelease {
+  public:
+    static constexpr int GONE_READS = 2;
+    static constexpr uint32_t GONE_MS = 10; // longer, and a row let go stands still before it settles
+
+    void seen() { misses = 0; }
+    void missed(uint32_t now) {
+        if (misses == 0)
+            missedAt = now;
+        ++misses;
+    }
+    bool lifted(uint32_t now) const { return misses >= GONE_READS && now - missedAt >= GONE_MS; }
+
+  private:
+    std::atomic<int> misses{0}; // in a row
+    std::atomic<uint32_t> missedAt{0};
 };
 
 // Decides whether a touch the UI does not know about yet may reach it.
