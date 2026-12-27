@@ -39,6 +39,7 @@ BOOTS = (
     ("boot_startup_mode.py", {"sm": "1"}, None),  # startup mode Brew
     ("boot_wifi_late.py", None, {"GAGGIMATE_SIM_WIFI_JOIN_MS": "15000"}),
     ("boot_wifi_never.py", None, {"GAGGIMATE_SIM_WIFI_JOIN_MS": "-1"}),
+    ("boot_save_and_restart.py", None, None),  # ends the simulator
 )
 
 

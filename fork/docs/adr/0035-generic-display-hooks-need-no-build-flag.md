@@ -38,7 +38,9 @@ PR 412:
   not redraw an image button that only changes its picture;
 - `in_menu` follows the screen about to show (`targetScreen`), so that a new screen does not draw the wrong icon first;
 - since 2026-12-26 (#541): `WebUIPlugin::serveWebAsset()` waits, 0.25 s at most for each piece of a file, for core 0's idle
-  task when that is overdue (`src/display/util/IdleTurn.h`).
+  task when that is overdue (`src/display/util/IdleTurn.h`);
+- since 2026-12-27 (#544): a settings save with `restart` restarts from `WebUIPlugin::loop()` 2 s later. In the handler, the
+  restart came before the reply was sent, and the web UI showed "Saving failed".
 
 Everything else stays as ADR 28 and hard rule 3 say. The controller's code is not covered: the stock `controller` binary
 must stay identical.

@@ -98,6 +98,7 @@ class AsyncWebServerRequest {
     int _method = HTTP_GET;
     std::map<std::string, std::string> _args;
     std::string _body;
+    std::string _reply; // sent once the handler has returned, as the real library does
     int _fd;
     AsyncWebServer *_server;
 };

@@ -222,7 +222,7 @@ static std::string httpReason(int code) {
     }
 }
 
-static void writeResponse(int fd, AsyncWebServerResponse *resp) {
+static std::string serialize(const AsyncWebServerResponse *resp) {
     const uint8_t *body = resp->_blob ? resp->_blob : (const uint8_t *)resp->_body.data();
     size_t bodyLen = resp->_blob ? resp->_blobLen : resp->_body.size();
     std::string head = "HTTP/1.1 " + std::to_string(resp->_code) + " " + httpReason(resp->_code) + "\r\n";
@@ -233,9 +233,9 @@ static void writeResponse(int fd, AsyncWebServerResponse *resp) {
     // The companion app (web/, `vite --mode app`) is served from another origin; let it talk to the simulator.
     head += "Access-Control-Allow-Origin: *\r\n";
     head += "Connection: close\r\n\r\n";
-    sendAll(fd, head.data(), head.size());
     if (bodyLen)
-        sendAll(fd, body, bodyLen);
+        head.append((const char *)body, bodyLen);
+    return head;
 }
 
 AsyncWebServerResponse *AsyncWebServerRequest::beginResponse(int code, const String &contentType, const uint8_t *content,
@@ -263,7 +263,7 @@ AsyncResponseStream *AsyncWebServerRequest::beginResponseStream(const String &co
 }
 
 void AsyncWebServerRequest::send(AsyncWebServerResponse *response) {
-    writeResponse(_fd, response);
+    _reply = serialize(response);
     delete response;
 }
 void AsyncWebServerRequest::send(int code, const String &contentType, const String &body) {
@@ -271,7 +271,7 @@ void AsyncWebServerRequest::send(int code, const String &contentType, const Stri
     r._code = code;
     r._contentType = contentType;
     r._body.assign(body.c_str(), body.length());
-    writeResponse(_fd, &r);
+    _reply = serialize(&r);
 }
 void AsyncWebServerRequest::send(FS &fs, const String &path, const String &contentType) {
     File f = fs.open(path.c_str(), "r");
@@ -286,13 +286,13 @@ void AsyncWebServerRequest::send(FS &fs, const String &path, const String &conte
     while ((n = f.read(chunk, sizeof(chunk))) > 0)
         r._body.append((const char *)chunk, n);
     f.close();
-    writeResponse(_fd, &r);
+    _reply = serialize(&r);
 }
 void AsyncWebServerRequest::redirect(const String &url) {
     AsyncWebServerResponse r;
     r._code = 302;
     r.addHeader("Location", url);
-    writeResponse(_fd, &r);
+    _reply = serialize(&r);
 }
 
 // ---- server ----------------------------------------------------------------
@@ -550,6 +550,7 @@ bool AsyncWebServer::handleHttp(Conn &c) {
     }
 
     dispatch(c, req);
+    sendAll(c.fd, req._reply.data(), req._reply.size());
     return true; // Connection: close
 }
 
