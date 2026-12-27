@@ -4,6 +4,9 @@
 #include "DrinksSystem.h"
 
 #include "DrinksAssets.h"
+#ifdef GM_CONTROLLER_SLOTS
+#include <ControllerSlots.h>
+#endif
 #include <GuardView.h>
 #include <WiFi.h>
 #include <algorithm>
@@ -42,6 +45,13 @@ constexpr int kBarX = 140;          // the time's bar, between the name's column
 constexpr int kBarW = 260;
 constexpr int kPillY = 174 - kTop;
 constexpr int kHintY = 231;
+// The start screen's cup: drinks_start_cup, drawn at 2.5 px a unit, and the room inside it, which the coffee fills. The
+// picture stands a little left, so that the cup with its handle is in the middle.
+constexpr int kCupX = (kWidth - 120) / 2 - 6, kCupY = 34;
+constexpr int kCupInsideX = 30, kCupInsideTop = 38, kCupInsideW = 55, kCupInsideH = 57;
+constexpr int kStartTextY = 186;
+constexpr uint32_t kFillMs = 300;
+const lv_color_t kStartCoffee = lv_color_hex(0x965C32);
 const lv_color_t kCream = cream();
 const lv_color_t kGrey = lv_color_hex(0xB8BCC4);
 const lv_color_t kAmber = lv_color_hex(0xFFB054);
@@ -112,12 +122,88 @@ Fault faultOf(const Controller *controller) {
 }
 } // namespace
 
-void DrinksSystem::init() { build(); }
+void DrinksSystem::init() {
+    build();
+    show(View::Start); // from the first frame on
+}
 
 void DrinksSystem::build() {
+    buildStart();
     buildStandby();
     buildAccess();
     buildProgram();
+}
+
+void DrinksSystem::buildStart() {
+    _start = cover(0, kScreenH);
+    // The coffee is a tall pill, cut off at its level: round at the bottom as the cup, flat on top.
+    _startCoffee = plain(_start);
+    lv_obj_set_pos(_startCoffee, kCupX + kCupInsideX, kCupY + kCupInsideTop + kCupInsideH);
+    lv_obj_set_size(_startCoffee, kCupInsideW, 0);
+    lv_obj_t *pill = plain(_startCoffee);
+    lv_obj_set_size(pill, kCupInsideW, kCupInsideH + kCupInsideW);
+    lv_obj_set_style_radius(pill, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(pill, kStartCoffee, 0);
+    lv_obj_set_style_bg_opa(pill, LV_OPA_COVER, 0);
+    lv_obj_align(pill, LV_ALIGN_BOTTOM_MID, 0, 0);
+    lv_obj_t *cup = lv_img_create(_start);
+    lv_img_set_src(cup, &drinks_start_cup);
+    lv_obj_set_style_img_recolor(cup, kCream, 0);
+    lv_obj_set_style_img_recolor_opa(cup, LV_OPA_COVER, 0);
+    lv_obj_set_pos(cup, kCupX, kCupY);
+    _startText = label(_start, &drinks_font_text_24, kGrey);
+    lv_obj_set_width(_startText, kWidth);
+    lv_obj_set_style_text_align(_startText, LV_TEXT_ALIGN_CENTER, 0);
+    lv_label_set_text(_startText, "Starting");
+    lv_obj_set_pos(_startText, 0, kStartTextY - lv_font_get_line_height(&drinks_font_text_24) / 2);
+}
+
+// The coffee rises to this many of its three parts.
+void DrinksSystem::fillCup(int parts) {
+    if (parts == _startParts)
+        return;
+    _startParts = parts;
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, _startCoffee);
+    lv_anim_set_values(&a, lv_obj_get_style_height(_startCoffee, LV_PART_MAIN), kCupInsideH * parts / 3);
+    lv_anim_set_time(&a, kFillMs);
+    lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
+    lv_anim_set_exec_cb(&a, [](void *var, int32_t h) {
+        auto *coffee = static_cast<lv_obj_t *>(var);
+        lv_obj_set_height(coffee, h);
+        lv_obj_set_y(coffee, kCupY + kCupInsideTop + kCupInsideH - h);
+    });
+    lv_anim_start(&a);
+}
+
+// False once the start is over.
+bool DrinksSystem::updateStart(uint32_t now) {
+    if (_start == nullptr)
+        return false;
+    const SystemState state = _controller->getSystemState();
+    start_screen::Input in;
+    in.ready = state == SYSTEM_READY;
+    in.noAnswer = state == SYSTEM_WAITING_CONTROLLER;
+    in.updating = state == SYSTEM_UPDATING;
+    in.fault = state == SYSTEM_ERROR;
+#ifdef GM_CONTROLLER_SLOTS
+    in.checking = ControllerSlots::instance().starting();
+#endif
+    // A controller of another version is brought up to date by that check; without one it is a fault.
+    if (state == SYSTEM_PROTOCOL_MISMATCH)
+        (in.checking ? in.ready : in.fault) = true;
+    in.busy = _controller->isActive();
+    in.network = _ui->hasAccess();
+    in.welcome = _ui->isWelcomeActive();
+    if (_startTracker.update(now, in)) {
+        fillCup(_startTracker.parts());
+        setText(_startText, _startTracker.updating() ? "Updating the controller" : "Starting");
+        return true;
+    }
+    if (Driver *panel = _ui->getPanelDriver())
+        panel->animateNextFrame(FrameAnimation{}); // fades into what follows
+    return false;
 }
 
 void DrinksSystem::buildStandby() {
@@ -256,13 +342,21 @@ void DrinksSystem::show(View view) {
     if (view == _view)
         return;
     _view = view;
+    if (_start != nullptr) {
+        setHidden(_start, view != View::Start);
+        if (view != View::Start) {
+            lv_anim_del(_startCoffee, nullptr);
+            lv_obj_del(_start);
+            _start = nullptr;
+        }
+    }
     setHidden(_standby, view != View::Standby);
     setHidden(_access, view != View::Welcome && view != View::Info);
     setHidden(_program, view != View::Program);
     _qrFilled = false;
     _lastUpdateMs = 0;
-    for (lv_obj_t *o : {_standby, _access, _program})
-        if (!lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN))
+    for (lv_obj_t *o : {_start, _standby, _access, _program})
+        if (o != nullptr && !lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN))
             lv_obj_move_foreground(o); // over the drinks screens built before it; the questions come later
 }
 
@@ -288,9 +382,11 @@ void DrinksSystem::loop() {
     default:
         break;
     }
-    show(want);
     const uint32_t now = lv_tick_get();
-    if (_view == View::Hidden || (now - _lastUpdateMs < kUpdateMs && _lastUpdateMs != 0))
+    if (updateStart(now))
+        want = View::Start;
+    show(want);
+    if (_view == View::Hidden || _view == View::Start || (now - _lastUpdateMs < kUpdateMs && _lastUpdateMs != 0))
         return;
     _lastUpdateMs = now;
     if (_view == View::Standby)
@@ -374,7 +470,7 @@ void DrinksSystem::updateStandby() {
 void DrinksSystem::updateAccess() {
     const bool welcome = _view == View::Welcome;
     const bool ap = _ui->isApActive();
-    const bool online = !ap && WiFi.status() == WL_CONNECTED;
+    const bool online = !ap && _ui->hasAccess() && WiFi.status() == WL_CONNECTED;
     const Code code = ap ? Code::JoinWifi : online ? Code::WebUi : Code::None;
     if (code != _code) {
         _code = code;
@@ -382,11 +478,12 @@ void DrinksSystem::updateAccess() {
     }
     if (!_qrFilled)
         _qrFilled = _ui->fillAccessQrCode(_qr);
-    setHidden(lv_obj_get_parent(_qr), !ap && !online);
+    setHidden(lv_obj_get_parent(_qr), !_qrFilled || code == Code::None);
     setHidden(_continue, !welcome);
     setHidden(_backHint, welcome);
     // Lines of 25 px, down to Continue or to the hint: a long password takes the place of what follows it.
-    lv_obj_set_height(_accessText, (welcome ? 5 : 7) * 25);
+    const int textH = (welcome ? 5 : 7) * 25;
+    lv_obj_set_height(_accessText, textH);
     const char *title = "GaggiMate";
     if (welcome)
         title = "Welcome";
@@ -423,7 +520,7 @@ void DrinksSystem::updateAccess() {
     if (welcome) { // Continue stands in the middle of what the code and the text leave free
         lv_point_t size;
         lv_txt_get_size(&size, text.c_str(), &drinks_font_text_20, 0, kTextSpace, kTextW, LV_TEXT_FLAG_NONE);
-        const int textEnd = kTextY + std::min<int>(size.y, lv_obj_get_height(_accessText));
+        const int textEnd = kTextY + std::min<int>(size.y, textH);
         const int codeEnd = kQrEdge + kQrBox;
         lv_obj_set_pos(_continue, (codeEnd + kWidth - kContinueW) / 2, (textEnd + kScreenH - kContinueH) / 2);
     }
@@ -597,7 +694,11 @@ void DrinksSystem::updateProgram() {
 
 void DrinksSystem::onWake(lv_event_t *e) { action_on_wakeup(e); } // as upstream's standby: refused while not ready
 
-void DrinksSystem::onContinue(lv_event_t *e) { action_on_welcome_continue(e); }
+// Remembered, so that the next starts go on without the welcome. The web's setup still offers itself until it is done.
+void DrinksSystem::onContinue(lv_event_t *e) {
+    static_cast<DrinksSystem *>(lv_event_get_user_data(e))->_controller->getSettings().setWelcomeSeen(true);
+    action_on_welcome_continue(e);
+}
 
 void DrinksSystem::onInfoBack(lv_event_t *e) {
     auto *self = static_cast<DrinksSystem *>(lv_event_get_user_data(e));

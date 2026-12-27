@@ -89,11 +89,13 @@ class DefaultUI {
     // The drinks' own Info and welcome screens show the same QR code as upstream's. False while there is nothing to
     // encode yet (no network), so the caller tries again.
     bool fillAccessQrCode(lv_obj_t *qrcode) {
-        if (!apActive && !wifiConnected)
+        if (!hasAccess())
             return false;
         updateAccessQrCode(qrcode);
         return true;
     }
+    bool hasAccess() const { return apActive || wifiConnected; }
+    bool isWelcomeActive() const { return welcomeActive; }
     bool isApActive() const { return apActive; }
 #endif
 
