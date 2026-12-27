@@ -39,8 +39,6 @@ constexpr int DRAG_STARTS_PX = 15; // LVGL waits for 50, which feels late when t
 constexpr uint32_t TOUCH_READ_MS = 10;
 constexpr BaseType_t TOUCH_CORE = 1; // the UI task's
 constexpr uint32_t LANDED_MS = 150;
-constexpr uint32_t RELEASED_MS = 20; // the chip can miss a few reads in a row
-constexpr int RELEASED_READS = 2;
 constexpr float FLICK_PX_PER_MS = 0.3f; // let go at this speed, a drag goes on where it was heading
 constexpr float QUICK_PX_PER_MS = 0.5f; // a finger already gone when the drag began: a swipe above this, else a slipped tap
 constexpr int MEANT_PX = 20;            // or having gone this far
@@ -88,10 +86,12 @@ void startI2cOnTouchCore(I2cStart &start) {
         xTaskNotifyGive(s->caller);
         vTaskDelete(nullptr);
     };
-    if (xTaskCreatePinnedToCore(task, "i2c", 4096, &start, 2, nullptr, TOUCH_CORE) == pdPASS)
+    if (xTaskCreatePinnedToCore(task, "i2c", 4096, &start, 2, nullptr, TOUCH_CORE) == pdPASS) {
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
-    else
+    } else {
+        ESP_LOGW(TAG, "no memory for the I2C start task: touch reads can restart the display");
         startI2c(start);
+    }
 }
 
 // The Plus wires the same panel to plain SPI, which needs LilyGo's own start-up sequence.
@@ -321,7 +321,7 @@ void WideDriver::beginDrag() {
     dragSpeed = fingerTravel() / static_cast<float>(std::max<uint32_t>(touchedAt - touchStartAt, 1)); // on average so far
     dragRead = false;
     abandoned = false;
-    silent = 0;
+    release.seen();
 }
 
 // Reads the finger once. False without one.
@@ -329,10 +329,10 @@ bool WideDriver::readDrag() {
     int16_t x;
     int16_t y;
     if (!readTouch(&x, &y)) {
-        ++silent;
+        release.missed(millis());
         return false;
     }
-    silent = 0;
+    release.seen();
     const int before = fingerTravel();
     const uint32_t beforeAt = touchedAt;
     trackTouch(x, y);
@@ -342,7 +342,7 @@ bool WideDriver::readDrag() {
     return true;
 }
 
-bool WideDriver::lifted() const { return silent >= RELEASED_READS && millis() - touchedAt >= RELEASED_MS; }
+bool WideDriver::lifted() const { return release.lifted(millis()); }
 
 // Calls show() after every read of the finger until it lifts, or has been there too long to be a finger.
 template <typename Show> void WideDriver::followUntilLifted(Show show) {
@@ -614,10 +614,15 @@ uint8_t WideDriver::getPoint(int16_t *x, int16_t *y, uint8_t) {
         return !lifted();
     }
     uint8_t touched = readTouch(x, y);
-    if (!touched && touching && millis() - touchedAt < RELEASED_MS) { // a missed read must not end a drag or double a tap
-        *x = touchX;
-        *y = touchY;
-        return 1;
+    if (touched) {
+        release.seen();
+    } else if (touching) {
+        release.missed(millis());
+        if (!lifted()) { // a missed read must not end a drag or double a tap
+            *x = touchX;
+            *y = touchY;
+            return 1;
+        }
     }
 #ifdef GM_WIDE_TOUCH_LOG
     const int16_t firstX = touched ? *x : 0;

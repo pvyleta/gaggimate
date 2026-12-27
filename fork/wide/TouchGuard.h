@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <cstdint>
 #include <cstdlib>
 
@@ -29,6 +30,27 @@ class FollowLimit {
     int y;
     uint32_t start;
     uint32_t movedAt;
+};
+
+// Decides when a finger is gone. The chip can miss a few reads in a row, so the misses themselves must last. Counted from
+// the last read that found the finger, the 20 ms a picture takes to go out would use up that time, and two misses 3 ms
+// apart would end a swipe under a moving finger. One task reports the reads, another may ask.
+class TouchRelease {
+  public:
+    static constexpr int GONE_READS = 2;
+    static constexpr uint32_t GONE_MS = 20;
+
+    void seen() { misses = 0; }
+    void missed(uint32_t now) {
+        if (misses == 0)
+            missedAt = now;
+        ++misses;
+    }
+    bool lifted(uint32_t now) const { return misses >= GONE_READS && now - missedAt >= GONE_MS; }
+
+  private:
+    std::atomic<int> misses{0}; // in a row
+    std::atomic<uint32_t> missedAt{0};
 };
 
 // Decides whether a touch the UI does not know about yet may reach it.
