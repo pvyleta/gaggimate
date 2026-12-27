@@ -449,6 +449,7 @@ bool WideDriver::fingerLands() {
     touchStartY = y;
     touchStartAt = millis();
     trackTouch(x, y);
+    release.seen();
     touching = true;
     return true;
 }
@@ -501,10 +502,8 @@ int16_t WideDriver::slideStrip(const StripSlide &slide) {
                 continue;
             const FrameArea &row = slide.area;
             caught = touchX >= row.x && touchX < row.x + row.w && touchY >= row.y && touchY < row.y + row.h;
-            if (!caught) { // it is for another control: LVGL reads it next
-                touching = false;
+            if (!caught) // it is for another control: LVGL gets it next, as a touch that has passed the guard
                 break;
-            }
         }
         start = at; // where the finger would be: past an end, the row moves less than it
         if (at < 0)
