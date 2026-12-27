@@ -393,6 +393,7 @@ export function Settings() {
         if (autotunedRef.current !== autotunedBefore) {
           delete fields.pid;
           delete fields.kf;
+          delete fields.boilerStep;
         }
         let data = await requestSettings({
           method: 'POST',

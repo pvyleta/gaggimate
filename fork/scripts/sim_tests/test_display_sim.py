@@ -300,6 +300,18 @@ class SettingsTests(SimTestCase):
         self.assertEqual(self.get_json("/api/settings")["targetSteamTemp"], before)
 
 
+@fork_only
+class BoilerStepTests(SimTestCase):
+    def test_the_settings_carry_the_boiler_step(self):
+        before = self.get_json("/api/settings")["boilerStep"]
+        self.addCleanup(lambda: self.m.http("POST", "/api/settings", form={"boilerStep": before}))
+        step = "8.000,4.740,1.4990"
+        self.m.http("POST", "/api/settings", form={"boilerStep": step})
+        self.assertEqual(self.get_json("/api/settings")["boilerStep"], step)
+        self.m.http("POST", "/api/settings", form={"boilerStep": "8.000,0,1.4990"})
+        self.assertEqual(self.get_json("/api/settings")["boilerStep"], step, "a broken value was stored")
+
+
 class MachineProfileCase(SimTestCase):
     """Helpers for the machine profile endpoint, /api/machine-profiles; no tests of its own."""
 
