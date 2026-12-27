@@ -47,6 +47,7 @@ constexpr float SHEET_SETTLES_FROM = 0.5f;
 constexpr float THROW_MS = 150; // a row let go moves on as far as its speed would take it in this time
 // Swipes that follow on each other keep the UI task waiting. The last one caught still has 2 s before FollowLimit ends it.
 constexpr uint32_t CATCH_UNTIL_MS = FollowLimit::LONGEST_MS - 2000;
+constexpr uint32_t REST_MS = 60;   // a touch beside a settling row hurries it to its place
 constexpr uint32_t CATCH_MS = 100; // a settled row waits this long for the next swipe: LVGL then draws, blind to the touch
 constexpr int PAST_END = 3;        // past its end, a row moves this many times less than the finger
 constexpr int GAP_PX = 48;         // between the old and the new picture when they slide sideways
@@ -502,8 +503,10 @@ int16_t WideDriver::slideStrip(const StripSlide &slide) {
                 continue;
             const FrameArea &row = slide.area;
             caught = touchX >= row.x && touchX < row.x + row.w && touchY >= row.y && touchY < row.y + row.h;
-            if (!caught) // it is for another control: LVGL gets it next, as a touch that has passed the guard
+            if (!caught) { // it is for another control: LVGL gets it next, as a touch that has passed the guard
+                ease(at, target, REST_MS, [&](float x) { pushStrip(slide, static_cast<int>(x)); });
                 break;
+            }
         }
         start = at; // where the finger would be: past an end, the row moves less than it
         if (at < 0)
