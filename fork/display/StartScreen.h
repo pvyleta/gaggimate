@@ -17,7 +17,7 @@ struct Input {
     bool fault = false;    // it reports an error: that has a screen of its own
     bool updating = false; // it is being updated
     bool checking = false; // whether it needs an update is not decided yet, or the startup mode still waits for that
-    bool busy = false;     // something runs already, such as a shot from the brew switch
+    bool busy = false;     // something runs already, such as a shot from the brew switch or an autotune
     bool network = false;  // on the home Wi-Fi, or the display's own network is open
     bool welcome = false;  // the Welcome follows, whose QR code needs the network
 };

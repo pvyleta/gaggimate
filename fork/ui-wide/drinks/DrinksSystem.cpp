@@ -193,7 +193,7 @@ bool DrinksSystem::updateStart(uint32_t now) {
     // A controller of another version is brought up to date by that check; without one it is a fault.
     if (state == SYSTEM_PROTOCOL_MISMATCH)
         (in.checking ? in.ready : in.fault) = true;
-    in.busy = _controller->isActive();
+    in.busy = _controller->isActive() || state == SYSTEM_AUTOTUNING;
     in.network = _ui->hasAccess();
     in.welcome = _ui->isWelcomeActive();
     if (_startTracker.update(now, in)) {

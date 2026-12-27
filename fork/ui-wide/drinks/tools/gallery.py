@@ -496,7 +496,7 @@ class Gallery:
         for step in range(1, 5):
             time.sleep(12)
             self.boiler(125 - 4 * step)
-        self.wait("process.active==false", timeout=40)
+        self.wait("process.active==false", timeout=60)
         time.sleep(1.5)
         self.snap("cool-timeout")
         self.tap(*OK)
