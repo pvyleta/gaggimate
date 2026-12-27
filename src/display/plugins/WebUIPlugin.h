@@ -4,13 +4,13 @@
 #define ELEGANTOTA_USE_ASYNC_WEBSERVER 1
 
 #include <DNSServer.h>
+#include <atomic>
 #include <memory>
 
 #include "GitHubOTA.h"
 #ifdef GM_OTA_INSTALL_TAG
 #include "OtaTag.h"
 #include <UpdateClaim.h>
-#include <atomic>
 #endif
 #ifdef GM_OTA_START_GATE
 #include <display/core/OtaStartGate.h>
@@ -26,6 +26,7 @@
 
 constexpr size_t UPDATE_CHECK_INTERVAL = 30 * 60 * 1000;
 constexpr size_t DNS_PERIOD = 50;
+constexpr unsigned long RESTART_DELAY = 2000; // long enough to send a lost packet of the reply again
 
 const String LOCAL_URL = "http://4.4.4.1/";
 // The fork's envs override these with build flags (GM_OTA_RELEASE_URL, GM_OTA_DISPLAY_FIRMWARE,
@@ -96,7 +97,7 @@ class WebUIPlugin : public Plugin {
     // (catch-all for any path not claimed by an explicit route). [GM-106]
     void serveWebAsset(AsyncWebServerRequest *request);
     void handleMachineProfiles(AsyncWebServerRequest *request);
-    void handleSettings(AsyncWebServerRequest *request) const;
+    void handleSettings(AsyncWebServerRequest *request);
     void handleBLEScaleList(AsyncWebServerRequest *request);
     void handleBLEScaleScan(AsyncWebServerRequest *request);
     void handleBLEScaleConnect(AsyncWebServerRequest *request);
@@ -127,6 +128,9 @@ class WebUIPlugin : public Plugin {
     gm_update_check::Schedule updateCheck;
 #endif
     long lastDns = 0;
+    // Set on the AsyncTCP task by a settings save that asks for a restart; loop() restarts RESTART_DELAY after it.
+    std::atomic<unsigned long> restartRequestedAt{0};
+    std::atomic<bool> restartRequested{false};
     bool updating = false;
     bool apMode = false;
     bool serverRunning = false;
