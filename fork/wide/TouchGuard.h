@@ -38,7 +38,7 @@ class FollowLimit {
 class TouchRelease {
   public:
     static constexpr int GONE_READS = 2;
-    static constexpr uint32_t GONE_MS = 20;
+    static constexpr uint32_t GONE_MS = 10; // longer, and a row let go stands still before it settles
 
     void seen() { misses = 0; }
     void missed(uint32_t now) {

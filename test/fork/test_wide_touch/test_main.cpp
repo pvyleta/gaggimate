@@ -125,14 +125,14 @@ void test_misses_after_a_slow_picture_do_not_end_a_swipe() {
     TEST_ASSERT_FALSE(release.lifted(1053));
 }
 
-void test_a_finger_gone_for_20_ms_has_lifted() {
+void test_a_finger_gone_for_10_ms_has_lifted() {
     TouchRelease release;
     TEST_ASSERT_FALSE(release.lifted(5000));
     release.missed(1000);
     TEST_ASSERT_FALSE(release.lifted(1030)); // one miss alone says nothing
-    release.missed(1019);
-    TEST_ASSERT_FALSE(release.lifted(1019));
-    TEST_ASSERT_TRUE(release.lifted(1020));
+    release.missed(1009);
+    TEST_ASSERT_FALSE(release.lifted(1009));
+    TEST_ASSERT_TRUE(release.lifted(1010));
     release.seen();
     TEST_ASSERT_FALSE(release.lifted(1040));
 }
@@ -153,6 +153,6 @@ int main() {
     RUN_TEST(test_stop_works_while_a_touch_is_stuck);
     RUN_TEST(test_a_stuck_touch_that_jumps_once_is_no_finger);
     RUN_TEST(test_misses_after_a_slow_picture_do_not_end_a_swipe);
-    RUN_TEST(test_a_finger_gone_for_20_ms_has_lifted);
+    RUN_TEST(test_a_finger_gone_for_10_ms_has_lifted);
     return UNITY_END();
 }

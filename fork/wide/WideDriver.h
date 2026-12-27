@@ -58,6 +58,7 @@ class WideDriver : public Driver, public Display {
     void beginDrag();
     bool readDrag();
     bool lifted() const;
+    bool fingerLands();
     template <typename Show> void followUntilLifted(Show show);
     void startWatching();
     void stopWatching();
