@@ -136,6 +136,7 @@ void DrinksSystem::build() {
 
 void DrinksSystem::buildStart() {
     _start = cover(0, kScreenH);
+    lv_obj_add_event_cb(_start, onStartTap, LV_EVENT_CLICKED, this);
     // The coffee is a tall pill, cut off at its level: round at the bottom as the cup, flat on top.
     _startCoffee = plain(_start);
     lv_obj_set_pos(_startCoffee, kCupX + kCupInsideX, kCupY + kCupInsideTop + kCupInsideH);
@@ -196,6 +197,8 @@ bool DrinksSystem::updateStart(uint32_t now) {
     in.busy = _controller->isActive() || state == SYSTEM_AUTOTUNING;
     in.network = _ui->hasAccess();
     in.welcome = _ui->isWelcomeActive();
+    // The display's own network has no internet to take the time from.
+    in.noClock = _ui->getCurrentScreen() == SCREEN_ID_STANDBY_SCREEN && !_ui->isApActive() && textOf(objects.time)[0] == '\0';
     if (_startTracker.update(now, in)) {
         fillCup(_startTracker.parts());
         setText(_startText, _startTracker.updating() ? "Updating the controller" : "Starting");
@@ -690,6 +693,12 @@ void DrinksSystem::updateProgram() {
         _badge.show("Cleaning", kCleaning, progress);
     else
         _badge.hide();
+}
+
+// The full cup waiting for the time stands in for standby: a tap wakes the machine.
+void DrinksSystem::onStartTap(lv_event_t *e) {
+    if (static_cast<DrinksSystem *>(lv_event_get_user_data(e))->_startTracker.waitsForClock())
+        action_on_wakeup(e);
 }
 
 void DrinksSystem::onWake(lv_event_t *e) { action_on_wakeup(e); } // as upstream's standby: refused while not ready

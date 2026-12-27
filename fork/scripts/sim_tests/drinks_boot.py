@@ -1,4 +1,4 @@
-"""What the wide display's start tests share: boot_welcome.py and boot_welcome_seen.py."""
+"""What the wide display's start tests share: boot_welcome.py, boot_welcome_seen.py and boot_no_clock.py."""
 
 import os
 import struct
