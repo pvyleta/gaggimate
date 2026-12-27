@@ -4,6 +4,7 @@ import { Trans } from '@lingui/react/macro';
 import { machine } from '../../services/ApiService.js';
 import { startBlock } from '../../utils/machineProcess.js';
 import { PHASE } from './constants.js';
+import KeepPageOpen from '../KeepPageOpen.jsx';
 import IdleSection from './IdleSection.jsx';
 import LogPanel from './LogPanel.jsx';
 import Footer from './Footer.jsx';
@@ -56,6 +57,8 @@ function BluetoothCalibration({ currentCoeffs, onApplied }) {
   return (
     <div>
       {phase === PHASE.IDLE && <IdleSection currentCoeffs={currentCoeffs} />}
+
+      {(phase === PHASE.RUNNING || phase === PHASE.ANALYZING) && <KeepPageOpen />}
 
       {logs.length > 0 && <LogPanel logs={logs} />}
 

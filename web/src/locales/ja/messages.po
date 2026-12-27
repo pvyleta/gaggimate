@@ -2818,6 +2818,10 @@ msgstr "現在の値を維持"
 msgid "Keep selected profile"
 msgstr "選択中のプロファイルを維持"
 
+#: src/components/KeepPageOpen.jsx
+msgid "Keep this page open until it ends."
+msgstr ""
+
 #: src/pages/ShotAnalyzer/components/shotChart/controls/ShotChartControls.jsx
 msgid "Keep this window focused while the replay is being recorded."
 msgstr "リプレイの録画中はこのウィンドウを前面に表示したままにしてください。"

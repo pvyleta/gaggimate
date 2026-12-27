@@ -2818,6 +2818,10 @@ msgstr "保留我当前的数值"
 msgid "Keep selected profile"
 msgstr "保持所选曲线"
 
+#: src/components/KeepPageOpen.jsx
+msgid "Keep this page open until it ends."
+msgstr ""
+
 #: src/pages/ShotAnalyzer/components/shotChart/controls/ShotChartControls.jsx
 msgid "Keep this window focused while the replay is being recorded."
 msgstr "录制回放时请保持此窗口处于焦点。"

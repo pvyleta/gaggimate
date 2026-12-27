@@ -193,7 +193,7 @@ test('the dashboard takes over a clock format another client set, after a save',
   await save.click();
   await expect(page.locator('#clock24hFormat')).toBeChecked();
   await expect(save).toBeEnabled();
-  // Through a link, because the format does not outlive a page load.
+  // Through a link: a page load would read the format from the machine.
   await page.evaluate(() => {
     const link = document.createElement('a');
     link.href = '/';

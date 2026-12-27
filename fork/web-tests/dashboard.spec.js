@@ -154,3 +154,15 @@ test('selects a favorite profile', async ({ page, machine }) => {
   await button(page, 'Start').click();
   await expect(page.getByText('Now Brewing · Nine bar')).toBeVisible();
 });
+
+test('shows recent shots in the 24-hour format after a page load', async ({ page, machine }) => {
+  // The card with the times needs a window 700 px high, more than the phone's.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.addInitScript(() => localStorage.setItem('dashboardShowRecentShots', 'true'));
+  machine.saveShot(Buffer.alloc(0), { profile: 'Classic' });
+  machine.settings.clock24hFormat = true;
+  await page.goto('/');
+  // The page holds the date twice, for narrow and wide screens.
+  const date = page.getByText(/2026, \d\d:\d\d/).filter({ visible: true });
+  await expect(date).toHaveText(/\d\d:\d\d$/);
+});

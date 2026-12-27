@@ -6,6 +6,7 @@ import { t } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { machine } from '../../../services/ApiService.js';
 import { SETUP_MAX_S, holdPhaseName, parseGrams } from '../../../utils/manualPumpCalibration.js';
+import KeepPageOpen from '../../KeepPageOpen.jsx';
 import { PrimaryButton, SecondaryButton } from '../Buttons.jsx';
 import { startBlock } from '../../../utils/machineProcess.js';
 import { useConfirmAction } from '../../../hooks/useConfirmAction.js';
@@ -156,6 +157,7 @@ function RunButtons({ c }) {
   if (c.running) {
     return (
       <>
+        <KeepPageOpen />
         <Notices c={c} />
         <Buttons>
           <button type='button' className={`btn btn-error ${MAIN_BUTTON}`} onClick={c.stop}>
