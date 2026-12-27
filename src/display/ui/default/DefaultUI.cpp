@@ -764,6 +764,9 @@ void DefaultUI::setupPanel() {
 #endif
     // First run boots straight into the welcome screen; it stays until the setup wizard finishes or is skipped
     welcomeActive = !controller->getSettings().isSetupDone();
+#if defined(GM_WIDE_UI) && defined(GM_DRINKS)
+    welcomeActive = welcomeActive && !controller->getSettings().isWelcomeSeen(); // Continue there is remembered (#547)
+#endif
     if (welcomeActive) {
         eez_flow_set_screen(SCREEN_ID_WELCOME_SCREEN, LV_SCR_LOAD_ANIM_NONE, 0, 0);
         currentScreen = targetScreen = SCREEN_ID_WELCOME_SCREEN;

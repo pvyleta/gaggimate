@@ -2,6 +2,7 @@
 #define DRINKS_SYSTEM_H
 
 #include "DrinksWidgets.h"
+#include <StartScreen.h>
 #include <WideUiFirst.h> // the wide layout's screens and objects, ahead of upstream's same-guarded headers
 #include <functional>
 #include <lvgl.h>
@@ -10,7 +11,9 @@ class Controller;
 class DefaultUI;
 
 // The screens around the drinks, in their look, over upstream's (Petr, 2026-12-24: no stock screen in the drinks UI):
-// - standby, which is also the start-up and the error screen: the clock, and upstream's status line under it (waiting
+// - the start: a cup that fills with the display, the network and the controller, until the next screen can show
+//   complete (#547, fork/display/StartScreen.h);
+// - standby, which is also the error screen: the clock, and upstream's status line under it (waiting
 //   for the controller, a fault, an update, the autotune), in red while the machine is in an error state;
 // - the welcome of a first start, with the QR code to set the machine up, and Continue;
 // - Info, from the status bar's Wi-Fi icon: the QR code of the web UI, the versions and the network;
@@ -27,9 +30,12 @@ class DrinksSystem {
     void coveredBy(std::function<bool()> covered) { _coveredBy = std::move(covered); }
 
   private:
-    enum class View { Hidden, Standby, Welcome, Info, Program };
+    enum class View { Hidden, Start, Standby, Welcome, Info, Program };
     enum class Code { None, JoinWifi, WebUi };
     void build();
+    void buildStart();
+    bool updateStart(uint32_t now);
+    void fillCup(int parts);
     void buildStandby();
     void buildAccess();
     void buildProgram();
@@ -49,6 +55,12 @@ class DrinksSystem {
     std::function<bool()> _coveredBy;
     View _view = View::Hidden;
     uint32_t _lastUpdateMs = 0;
+
+    start_screen::Tracker _startTracker;
+    lv_obj_t *_start = nullptr; // the whole screen; deleted once the start is over
+    lv_obj_t *_startCoffee = nullptr;
+    lv_obj_t *_startText = nullptr;
+    int _startParts = 0;
 
     lv_obj_t *_standby = nullptr; // the whole screen, status bar included
     lv_obj_t *_clock = nullptr;

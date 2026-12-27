@@ -43,6 +43,14 @@ class ControllerSlots : public Plugin {
     // StartupModeHold::LIMIT_MS has passed.
     void loop() override;
 
+#ifdef GM_DRINKS
+    // True until the start-up check has decided and a held mode has been switched to: the drinks UI's start screen waits.
+    bool starting() {
+        std::lock_guard<std::mutex> lock(_holdLock);
+        return checking() || _hold.holding();
+    }
+#endif
+
   private:
     ControllerSlots() = default;
 

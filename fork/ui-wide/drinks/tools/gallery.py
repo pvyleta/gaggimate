@@ -64,7 +64,7 @@ SCREENS = [
     ("A2", "welcome", "Welcome, on Wi-Fi", "First start, Wi-Fi set"),
     ("A3", "standby", "Standby", "Sheet"),
     ("A4", "standby-12h", "Standby, 12-hour clock", "12-hour clock in the settings"),
-    ("A5", "updating", "Updating", "An update runs"),
+    ("A7", "start-update", "Start", "Switched on; the line says Starting unless the controller is updated"),
     ("A6", "autotuning", "Autotune", "Autotune runs"),
     ("B1", "fault-controller", "No controller", "The controller does not answer"),
     ("B2", "fault-pump", "Pump fault", "Error 64"),
@@ -123,6 +123,7 @@ SCREENS = [
 ]
 # What the simulator cannot show, with where it would be.
 UNREACHABLE = [
+    ("Updating", "A5: standby while the web updates the display or the controller; the simulator's update ends at once."),
     ("Versions don't match", "Fault screen like B1; the simulator's controller always has the display's version."),
     ("Grind by weight", "H6 and G7 in grams; needs a scale that weighs the grind."),
 ]
@@ -229,10 +230,10 @@ class Gallery:
 
     # --- the screens, in the order that costs least ------------------------------------------------------------------------
 
-    def updating(self):
+    def start_update(self):
         self.wait("state==updating", timeout=30)  # the simulator updates its stand-in controller at start
         time.sleep(0.5)
-        self.snap("updating")
+        self.snap("start-update")
 
     def standby(self):
         self.rest()
@@ -243,7 +244,7 @@ class Gallery:
         self.settings(clock24hFormat="true")
 
     def welcome(self, name):
-        time.sleep(3)
+        time.sleep(8)  # past the controller's update
         self.snap(name)
 
     def faults(self):
@@ -495,7 +496,7 @@ class Gallery:
         for step in range(1, 5):
             time.sleep(12)
             self.boiler(125 - 4 * step)
-        self.wait("process.active==false", timeout=40)
+        self.wait("process.active==false", timeout=60)
         time.sleep(1.5)
         self.snap("cool-timeout")
         self.tap(*OK)
@@ -548,8 +549,8 @@ def started(gallery, use, settings=None, arguments=()):
 
 def run_group(gallery, steps):
     def use(process):
-        if "updating" in steps:
-            gallery.step(gallery.updating)
+        if "start_update" in steps:
+            gallery.step(gallery.start_update)
         run_suite.wait_for_update_at_start(process, 120)
         with open(os.path.join(ROOT, "data", "p", "9bar.json"), encoding="utf-8") as f:
             profile = dict(json.load(f), id="g-9bar")
@@ -557,7 +558,7 @@ def run_group(gallery, steps):
         rev = gallery.request("req:drinks:list")["rev"]
         gallery.request("req:drinks:save", {"drinks": [dict(d, profile="g-9bar") for d in DRINKS], "rev": rev})
         for name in steps:
-            if name not in ("updating", "welcome"):
+            if name not in ("start_update", "welcome"):
                 gallery.step(getattr(gallery, name))
 
     if steps != ["welcome"]:
@@ -570,7 +571,7 @@ def run_group(gallery, steps):
 
 # Each group runs in a simulator of its own, about as long as the others.
 GROUPS = [
-    ["updating", "standby", "faults", "warming", "boost"],
+    ["start_update", "standby", "faults", "warming", "boost"],
     ["drinks", "brew_screens", "questions", "autotune"],
     ["shot", "steam"],
     ["water_and_grind", "cleaning", "hot_boiler"],

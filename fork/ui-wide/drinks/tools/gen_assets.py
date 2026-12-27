@@ -37,6 +37,7 @@ FONTS = [
 ]
 
 ICON_PX = 62
+START_CUP_PX = 120  # the start screen's cup; DrinksSystem.cpp places the coffee inside it
 # The web UI's drinks page draws the same icons from the same file.
 ICONS_JSON = os.path.join(ROOT, "..", "..", "..", "web", "src", "pages", "Drinks", "drinkIcons.json")
 with open(ICONS_JSON, encoding="utf-8") as f:
@@ -71,9 +72,9 @@ def puff_svg(px):
             'd="M8.6 16 l-0.9 3.6 M12 16 v4 M15.4 16 l0.9 3.6"/></svg>')
 
 
-def icon_svg(body, px):
+def icon_svg(body, px, stroke=3):
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{px}" height="{px}" viewBox="0 0 48 48" fill="none" '
-            f'stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">{body}</svg>')
+            f'stroke="#fff" stroke-width="{stroke}" stroke-linecap="round" stroke-linejoin="round">{body}</svg>')
 
 
 def alpha_of(page, svg, w, h):
@@ -107,6 +108,8 @@ def icons():
         out.append(c_image("drinks_icon_puff_button", alpha_of(page, puff_svg(PUFF_BUTTON_PX), PUFF_BUTTON_PX,
                                                                PUFF_BUTTON_PX)))
         out.append(c_image("drinks_icon_snow", alpha_of(page, snow_svg(SNOW_PX), SNOW_PX, SNOW_PX)))
+        out.append(c_image("drinks_start_cup", alpha_of(page, icon_svg(ICONS["cup"], START_CUP_PX, 2.4), START_CUP_PX,
+                                                       START_CUP_PX)))
         browser.close()
     with open(os.path.join(ASSETS, "drinks_icons.c"), "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(out))

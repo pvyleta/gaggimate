@@ -244,6 +244,7 @@ class Settings {
 #endif
 #ifdef GM_DRINKS
     int getTankMl() const { return tankMl.get(); }
+    bool isWelcomeSeen() const { return welcomeSeen.get(); }
 #endif
     String getPumpModelCoeffs() const { return pumpModelCoeffs.get(); }
     String getPumpSlipCoeffs() const { return pumpSlipCoeffs.get(); }
@@ -416,6 +417,7 @@ class Settings {
 #endif
 #ifdef GM_DRINKS
     void setTankMl(int ml) { tankMl.set(ml); }
+    void setWelcomeSeen(bool seen) { welcomeSeen.set(seen); }
 #endif
     void setHeaterCoordinationEnabled(bool enabled);
     void setHeaterHandoverMs(int handoverMs);
@@ -566,6 +568,7 @@ class Settings {
 #endif
 #ifdef GM_DRINKS
     Property<int> tankMl{registry, "tank_ml", 2000}; // the water tank, for the drinks UI's descale (fork/display/DescalePlan.h)
+    Property<bool> welcomeSeen{registry, "welcome_ok", false}; // Continue on the drinks UI's Welcome (#547)
 #endif
     Property<String> wifiSsid{registry, "ws", ""};
     Property<String> wifiPassword{registry, "wp", ""};
