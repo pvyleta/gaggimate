@@ -13,7 +13,7 @@ BASE = f"http://{os.environ['GM_SIM_HOST']}"
 
 class SaveAndRestartTests(unittest.TestCase):
     def test_the_save_is_answered_before_the_restart(self):
-        fields = {"wifiSsid": "Home", "wifiPassword": "long enough", "setupDone": "1", "restart": "1"}
+        fields = {"wifiSsid": "Home", "setupDone": "1", "restart": "1"}
         body = urllib.parse.urlencode(fields).encode()
         with urllib.request.urlopen(f"{BASE}/api/settings", data=body, timeout=10) as response:
             settings = json.load(response)
