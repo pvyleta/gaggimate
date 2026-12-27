@@ -56,8 +56,8 @@ export function withEditedKey(appliedKeys, key) {
 
 // An autotune result replaces the gains on the module and in the form, so earlier gains must not be sent on top of it.
 export function withoutGainKeys(appliedKeys) {
-  if (!appliedKeys.has('pid') && !appliedKeys.has('kf')) return appliedKeys;
-  return new Set([...appliedKeys].filter(key => key !== 'pid' && key !== 'kf'));
+  const kept = [...appliedKeys].filter(key => !['pid', 'kf', 'boilerStep'].includes(key));
+  return kept.length === appliedKeys.size ? appliedKeys : new Set(kept);
 }
 
 // Form fields that are parts of one stored setting, or that limit each other. A change to one saves them all: the page
@@ -120,10 +120,11 @@ export function buildSubmitFormData(fields, restart) {
 }
 
 // Puts autotuned gains into a loaded form and leaves its other, possibly unsaved, fields alone. A form that has not
-// loaded stays empty, so that it does not pass for a loaded one.
+// loaded stays empty, so that it does not pass for a loaded one. The boiler's step response in it is older than the
+// gains now, so an export leaves it out until the page loads again.
 export function withAutotunePid(formData, pidString) {
   if (!pidString || !Object.keys(formData).length) return formData;
-  return { ...formData, ...splitPidString(pidString) };
+  return { ...formData, ...splitPidString(pidString), boilerStep: undefined };
 }
 
 export function splitButtons(buttonBehavior) {

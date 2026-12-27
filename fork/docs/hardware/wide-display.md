@@ -97,8 +97,10 @@ The display starts with default settings. Carry the module's over:
    profiles. A machine configuration imported from a file (Settings, Machine) is in neither export: export it there and
    import it on the display before the settings.
 3. Set up the drinks on the web UI's Drinks page, after the profiles: a drink names its profile by ID.
-4. Run the PID autotune; it waits by itself until the heater and pump have been off for a minute. The export does not hold
-   the boiler's step response, which sets the heater-rise check's window.
+4. The settings file also holds the boiler's step response from the module's last autotune, which sets the heater-rise
+   check's window. A module on an older version doesn't export it: its controller log has the values, in the line `Heater
+   rise window ...` of the controller's start. Add them to `settings.json` before the import, as
+   `"boilerStep": "delay,lag,rise"`. Without them, run the PID autotune.
 
 ## 7. The first start on the machine
 

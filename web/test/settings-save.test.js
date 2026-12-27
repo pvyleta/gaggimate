@@ -211,3 +211,16 @@ test('a form that has not loaded, or a result without gains, is left as it is', 
   assert.equal(withAutotunePid(empty, '30.056,0.334,138.830,0.735'), empty);
   assert.equal(withAutotunePid(loaded, undefined), loaded);
 });
+
+test('the boiler step response goes with an import, and an autotune drops an older one', () => {
+  const step = { ...loaded, boilerStep: '9.000,4.600,1.4800' };
+  assert.deepEqual(save(step, { from: step }), {});
+  assert.deepEqual(
+    save({ ...loaded, boilerStep: '8.000,4.740,1.4990' }, { applied: new Set(['boilerStep']) }),
+    { boilerStep: '8.000,4.740,1.4990' },
+  );
+  const tuned = withAutotunePid(step, '30.056,0.334,138.830,0.735');
+  assert.equal(JSON.parse(JSON.stringify(tuned)).boilerStep, undefined);
+  assert.deepEqual(save(tuned, { from: tuned }), {});
+  assert.deepEqual([...withoutGainKeys(new Set(['boilerStep', 'brewDelay']))], ['brewDelay']);
+});
