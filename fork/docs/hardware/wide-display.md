@@ -100,7 +100,8 @@ The display starts with default settings. Carry the module's over:
 4. The settings file also holds the boiler's step response from the module's last autotune, which sets the heater-rise
    check's window. A module on an older version doesn't export it: its controller log has the values, in the line `Heater
    rise window ...` of the controller's start. Add them to `settings.json` before the import, as
-   `"boilerStep": "delay,lag,rise"`. Without them, run the PID autotune.
+   `"boilerStep": "delay,lag,rise"`. If the line shows zeros or 14 s, 8.5 s and 1.0 C/s (the machine profile's stand-in),
+   or there is none, run the PID autotune instead.
 
 ## 7. The first start on the machine
 

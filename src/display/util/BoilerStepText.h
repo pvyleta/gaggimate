@@ -1,6 +1,6 @@
 #pragma once
 #include <cmath>
-#include <cstdio>
+#include <cstdlib>
 #include <initializer_list>
 
 // The `boilerStep` setting as text: "delay,lag,rate" (seconds, seconds, C/s) from the PID autotune, or empty when no
@@ -14,15 +14,12 @@ inline bool valid(const char *text) {
         return false;
     if (text[0] == '\0')
         return true;
-    float delayS = 0.0f;
-    float lagS = 0.0f;
-    float rateCPerS = 0.0f;
-    char rest = '\0';
-    if (std::sscanf(text, "%f,%f,%f%c", &delayS, &lagS, &rateCPerS, &rest) != 3)
-        return false;
-    for (const float value : {delayS, lagS, rateCPerS}) {
-        if (!std::isfinite(value) || value <= 0.0f)
+    for (const char separator : {',', ',', '\0'}) {
+        char *end = nullptr;
+        const float value = std::strtof(text, &end);
+        if (end == text || *end != separator || !std::isfinite(value) || value <= 0.0f)
             return false;
+        text = end + 1;
     }
     return true;
 }
