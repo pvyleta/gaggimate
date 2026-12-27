@@ -40,7 +40,9 @@ PR 412:
 - since 2026-12-26 (#541): `WebUIPlugin::serveWebAsset()` waits, 0.25 s at most for each piece of a file, for core 0's idle
   task when that is overdue (`src/display/util/IdleTurn.h`);
 - since 2026-12-27 (#544): a settings save with `restart` restarts from `WebUIPlugin::loop()` 2 s later. In the handler, the
-  restart came before the reply was sent, and the web UI showed "Saving failed".
+  restart came before the reply was sent, and the web UI showed "Saving failed";
+- since 2026-12-28 (#556; from 2026-12-26 on the wide display only, #532): `setup()` lets `malloc()` take blocks of 256 bytes
+  and more from PSRAM (`src/display/util/PsramWsBuffer.h`), so that a page load does not use up Wi-Fi's internal memory.
 
 Everything else stays as ADR 28 and hard rule 3 say. The controller's code is not covered: the stock `controller` binary
 must stay identical.
