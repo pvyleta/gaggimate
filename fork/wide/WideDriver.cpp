@@ -44,7 +44,9 @@ constexpr float QUICK_PX_PER_MS = 0.5f; // a finger already gone when the drag b
 constexpr int MEANT_PX = 20;            // or having gone this far
 constexpr float SETTLES_FROM = 0.4f;    // let go slower, it settles from this far in
 constexpr float SHEET_SETTLES_FROM = 0.5f;
-constexpr float THROW_MS = 150;    // a row let go moves on as far as its speed would take it in this time
+constexpr float THROW_MS = 150; // a row let go moves on as far as its speed would take it in this time
+// Swipes that follow on each other keep the UI task waiting. The last one caught still has 2 s before FollowLimit ends it.
+constexpr uint32_t CATCH_UNTIL_MS = FollowLimit::LONGEST_MS - 2000;
 constexpr uint32_t CATCH_MS = 100; // a settled row waits this long for the next swipe: LVGL then draws, blind to the touch
 constexpr int PAST_END = 3;        // past its end, a row moves this many times less than the finger
 constexpr int GAP_PX = 48;         // between the old and the new picture when they slide sideways
@@ -350,13 +352,13 @@ bool WideDriver::readDrag() {
 
 bool WideDriver::lifted() const { return release.lifted(millis()); }
 
-// Calls show() after every read of the finger until it lifts, or has been there too long to be a finger.
-template <typename Show> void WideDriver::followUntilLifted(Show show) {
+// Calls show() after every read of the finger until it lifts, or has been there too long to be a finger, counted from since.
+template <typename Show> void WideDriver::followUntilLifted(Show show, uint32_t since) {
 #ifdef GM_WIDE_TOUCH_LOG
     const uint32_t start = millis();
     uint32_t frames = 0;
 #endif
-    FollowLimit limit(touchX, touchY, millis());
+    FollowLimit limit(touchX, touchY, millis(), since);
     while (!lifted()) {
         if (limit.over(touchX, touchY, millis())) {
             abandoned = true;
@@ -429,7 +431,7 @@ bool WideDriver::settles(float share, float from) const {
 // Moves the new picture with the finger until it lifts. Returns how far in it is then, 0 to 1, and sets drag.
 float WideDriver::followFinger(const uint16_t *next) {
     stopWatching();
-    followUntilLifted([&] { pushMixed(previousFrame, next, dragged()); });
+    followUntilLifted([&] { pushMixed(previousFrame, next, dragged()); }, millis());
     const float shown = dragged();
     const bool settle = settles(shown, SETTLES_FROM);
     drag = settle ? DragResult::Settled : DragResult::Back;
@@ -472,7 +474,7 @@ int16_t WideDriver::slideStrip(const StripSlide &slide) {
     do {
         beginDrag();
         follow();
-        followUntilLifted(follow);
+        followUntilLifted(follow, startedAt);
         // A finger that only stopped the row does not choose another place for it.
         if (!caught || std::abs(fingerTravel()) >= DRAG_STARTS_PX) {
             target = roundf((at + dragSpeed * THROW_MS) / column) * column;
@@ -484,7 +486,7 @@ int16_t WideDriver::slideStrip(const StripSlide &slide) {
         }
 
         const auto duration = static_cast<uint32_t>(SLIDE_MS * std::min(std::max(fabsf(target - at) / column, 0.3f), 1.0f));
-        const bool mayCatch = millis() - startedAt < FollowLimit::LONGEST_MS; // the UI task waits all this time
+        const bool mayCatch = millis() - startedAt < CATCH_UNTIL_MS;
         caught = false;
         const float from = at;
         const uint32_t settlesAt = millis();
@@ -495,7 +497,14 @@ int16_t WideDriver::slideStrip(const StripSlide &slide) {
             } else {
                 delay(3);
             }
-            caught = mayCatch && fingerLands();
+            if (!mayCatch || !fingerLands())
+                continue;
+            const FrameArea &row = slide.area;
+            caught = touchX >= row.x && touchX < row.x + row.w && touchY >= row.y && touchY < row.y + row.h;
+            if (!caught) { // it is for another control: LVGL reads it next
+                touching = false;
+                break;
+            }
         }
         start = at; // where the finger would be: past an end, the row moves less than it
         if (at < 0)
@@ -539,7 +548,7 @@ bool WideDriver::pullSheet(const SheetPull &pull) {
     };
     beginDrag();
     show();
-    followUntilLifted(show);
+    followUntilLifted(show, millis());
     const bool settle = settles((pull.opening ? open : h - open) / h, SHEET_SETTLES_FROM);
     animation = pending;
 

@@ -75,6 +75,12 @@ void test_a_moving_finger_is_followed_for_longer() {
     TEST_ASSERT_TRUE(limit.over(240, 100, 4900));
 }
 
+void test_swipes_in_a_row_share_one_limit() {
+    FollowLimit limit(100, 100, 4000, 1000);
+    TEST_ASSERT_FALSE(limit.over(200, 100, 5900));
+    TEST_ASSERT_TRUE(limit.over(300, 100, 6000));
+}
+
 void test_a_creeping_touch_ends_too() {
     FollowLimit limit(0, 100, 0);
     int x = 0;
@@ -148,6 +154,7 @@ int main() {
     RUN_TEST(test_a_second_tap_in_the_same_place_passes);
     RUN_TEST(test_a_still_touch_ends_the_following);
     RUN_TEST(test_a_moving_finger_is_followed_for_longer);
+    RUN_TEST(test_swipes_in_a_row_share_one_limit);
     RUN_TEST(test_a_creeping_touch_ends_too);
     RUN_TEST(test_a_stuck_touch_is_ignored_until_it_lifts);
     RUN_TEST(test_stop_works_while_a_touch_is_stuck);

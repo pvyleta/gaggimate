@@ -14,7 +14,9 @@ class FollowLimit {
     static constexpr uint32_t STILL_MS = 2000;
     static constexpr uint32_t LONGEST_MS = 5000; // water can also creep
 
-    FollowLimit(int x, int y, uint32_t now) : x(x), y(y), start(now), movedAt(now) {}
+    FollowLimit(int x, int y, uint32_t now) : FollowLimit(x, y, now, now) {}
+    // since: when the UI task began to wait, which can be a few swipes earlier
+    FollowLimit(int x, int y, uint32_t now, uint32_t since) : x(x), y(y), start(since), movedAt(now) {}
 
     bool over(int atX, int atY, uint32_t now) {
         if (std::abs(atX - x) > STILL_PX || std::abs(atY - y) > STILL_PX) {
