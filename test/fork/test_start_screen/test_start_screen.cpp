@@ -132,6 +132,41 @@ void test_a_welcome_still_waiting_after_an_update_says_starting() {
     TEST_ASSERT_FALSE(t.updating());
 }
 
+void test_standby_waits_for_the_time() {
+    Tracker t;
+    Input in;
+    in.ready = in.checking = in.noClock = true;
+    TEST_ASSERT_TRUE(t.update(0, in));
+    TEST_ASSERT_FALSE(t.waitsForClock());
+    in.checking = false;
+    TEST_ASSERT_TRUE(t.update(9000, in));
+    TEST_ASSERT_TRUE(t.waitsForClock());
+    TEST_ASSERT_TRUE(t.update(12000, in));
+    in.noClock = false;
+    TEST_ASSERT_TRUE(t.update(12100, in));
+    TEST_ASSERT_FALSE(t.waitsForClock());
+    TEST_ASSERT_FALSE(t.update(12100 + kSettleMs, in));
+}
+
+void test_a_time_that_does_not_come_does_not_hold_it() {
+    Tracker t;
+    Input in;
+    in.ready = in.noClock = true;
+    TEST_ASSERT_TRUE(t.update(1000, in));
+    TEST_ASSERT_TRUE(t.update(1000 + kClockMs - 1, in));
+    t.update(1000 + kClockMs, in);
+    TEST_ASSERT_FALSE(t.waitsForClock());
+    TEST_ASSERT_FALSE(t.update(1000 + kClockMs + kSettleMs, in));
+}
+
+void test_a_missing_controller_does_not_wait_for_the_time() {
+    Tracker t;
+    Input in;
+    in.noAnswer = in.noClock = true;
+    t.update(0, in);
+    TEST_ASSERT_FALSE(t.update(kSettleMs, in));
+}
+
 } // namespace
 
 int main(int, char **) {
@@ -145,5 +180,8 @@ int main(int, char **) {
     RUN_TEST(test_a_fault_or_a_shot_ends_it_at_once);
     RUN_TEST(test_only_the_welcome_waits_for_the_network);
     RUN_TEST(test_a_welcome_still_waiting_after_an_update_says_starting);
+    RUN_TEST(test_standby_waits_for_the_time);
+    RUN_TEST(test_a_time_that_does_not_come_does_not_hold_it);
+    RUN_TEST(test_a_missing_controller_does_not_wait_for_the_time);
     return UNITY_END();
 }

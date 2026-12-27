@@ -46,6 +46,7 @@ class DrinksSystem {
     void updateProgram();
 
     static void onWake(lv_event_t *e);
+    static void onStartTap(lv_event_t *e);
     static void onContinue(lv_event_t *e);
     static void onInfoBack(lv_event_t *e);
     static void onStop(lv_event_t *e);

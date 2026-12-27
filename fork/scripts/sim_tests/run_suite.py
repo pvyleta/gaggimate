@@ -45,6 +45,7 @@ if os.environ.get("GM_SIM_ENV") == "display-sim-wide":  # the drinks UI's start 
     BOOTS += (
         ("boot_welcome.py", None, None),
         ("boot_welcome_seen.py", {"welcome_ok": "1"}, None),
+        ("boot_no_clock.py", {"welcome_ok": "1"}, {"GAGGIMATE_SIM_CLOCK_MS": "-1"}),
     )
 
 
