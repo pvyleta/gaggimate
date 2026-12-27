@@ -369,6 +369,7 @@ template <typename Show> void WideDriver::followUntilLifted(Show show) {
 #endif
     }
     touching = false; // the next touch is a new one, even if it lands before LVGL reads again
+    owesRelease = true;
 #ifdef GM_WIDE_TOUCH_LOG
     ESP_LOGI(TAG, "drag: %u frames in %u ms, let go after %d px, %d px/s", (unsigned)frames, (unsigned)(millis() - start),
              fingerTravel(), (int)(dragSpeed * 1000));
@@ -612,6 +613,12 @@ uint8_t WideDriver::getPoint(int16_t *x, int16_t *y, uint8_t) {
         *x = touchX;
         *y = touchY;
         return !lifted();
+    }
+    // After a drag LVGL ignores the touch until it has read a release. The next finger can land while the row still settles,
+    // and LVGL would take it for the old one and ignore the whole swipe.
+    if (owesRelease) {
+        owesRelease = false;
+        return 0;
     }
     uint8_t touched = readTouch(x, y);
     if (touched) {

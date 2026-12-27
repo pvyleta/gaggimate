@@ -95,6 +95,7 @@ class WideDriver : public Driver, public Display {
     bool dragRead = false;  // the finger was still down after the drag began
     bool abandoned = false; // the finger never lifted, so the drag goes back
     TouchRelease release;
+    bool owesRelease = false; // a drag has ended and LVGL has not been told
     std::atomic<bool> watch{false};
     bool watching = false; // the watcher has the touch chip
     TaskHandle_t watcher = nullptr;
