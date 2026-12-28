@@ -608,7 +608,7 @@ void Controller::setupWifi() {
 
     if (settings.getWifiSsid() != "" && settings.getWifiPassword() != "") {
         WiFi.setHostname(settings.getMdnsName().c_str());
-        WiFi.mode(WIFI_STA);
+        const bool radioReady = WiFi.mode(WIFI_STA);
         WiFi.setAutoReconnect(true);
         WiFi.config(INADDR_NONE, INADDR_NONE, INADDR_NONE, INADDR_NONE);
 
@@ -669,6 +669,8 @@ void Controller::setupWifi() {
             wifiJoining = true;
             ESP_LOGI(LOG_TAG, "Still connecting to WiFi, continuing in the background");
         }
+        // Before loop() can report the join: mDNS advertises the ID from that event.
+        loadIdentity(radioReady);
     } else {
         startAccessPoint();
     }
@@ -712,7 +714,7 @@ void Controller::startAccessPoint() {
     WiFi.mode(WIFI_AP_STA);
     WiFi.softAPConfig(WIFI_AP_IP, WIFI_AP_IP, WIFI_SUBNET_MASK);
     const String ssid = apSsid();
-    WiFi.softAP(ssid.c_str(), secured ? apPassword.c_str() : nullptr);
+    const bool radioReady = WiFi.softAP(ssid.c_str(), secured ? apPassword.c_str() : nullptr);
     WiFi.setTxPower(WIFI_POWER_19_5dBm);
     // Credentials block so headless users can read the AP login from serial.
     ESP_LOGI(LOG_TAG, "========================================");
@@ -725,8 +727,15 @@ void Controller::startAccessPoint() {
     }
     ESP_LOGI(LOG_TAG, "  Web UI:   http://%s/", WIFI_AP_IP.toString().c_str());
     ESP_LOGI(LOG_TAG, "========================================");
+    loadIdentity(radioReady);
     // Joining a network reaches controller:wifi:connect through STA_GOT_IP and loop(); an access point has no such event.
     pluginManager->trigger("controller:wifi:connect", "AP", 1);
+}
+
+void Controller::loadIdentity(bool radioReady) {
+    // A stored UUID can be read offline. Generating one requires entropy from the active Wi-Fi radio.
+    if (!identity.begin(radioReady))
+        ESP_LOGE(LOG_TAG, "Device identity unavailable; continuing without discovery ID");
 }
 
 void Controller::loop() {

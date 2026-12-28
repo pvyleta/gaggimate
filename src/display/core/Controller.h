@@ -1,6 +1,7 @@
 #ifndef CONTROLLER_H
 #define CONTROLLER_H
 
+#include "DeviceIdentity.h"
 #include "GaggiMateClient.h"
 #include "PluginManager.h"
 #include "Settings.h"
@@ -139,6 +140,7 @@ class Controller {
     Process *getLastProcess() const { return lastProcess.get(); }
     std::recursive_mutex &getProcessLock() const { return processMutex; }
     Settings &getSettings() { return settings; }
+    const char *getDeviceId() const { return identity.get(); }
     ProfileManager *getProfileManager() { return profileManager; }
 #ifdef GM_DRINKS // the fork's drinks (#381)
     DrinkStore *getDrinkStore() { return drinkStore; }
@@ -266,6 +268,7 @@ class Controller {
     void pollWifiJoin();
     void onWifiJoined();
     void startAccessPoint();
+    void loadIdentity(bool radioReady);
 
     // Functional methods
     void updateControl();
@@ -334,6 +337,7 @@ class Controller {
     ButtonHandler buttons;
     hw_timer_t *timer = nullptr;
     Settings settings;
+    DeviceIdentity identity;
     PluginManager *pluginManager{};
     ProfileManager *profileManager{};
     WarningManager warnings;
