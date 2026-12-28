@@ -5,6 +5,7 @@
 
 #include "DrinksAssets.h"
 #include "DrinksGraph.h"
+#include "DrinksRest.h"
 #include "DrinksWidgets.h"
 #include <DrinksPlugin.h>
 #include <GroupView.h>
@@ -1360,7 +1361,7 @@ bool DrinksShot::releasedOnStart() const {
     lv_indev_t *indev = lv_indev_get_act();
     // A touch read only once (a splash, a cloth) is no tap; the wide display's driver drops it, by reading every touch
     // a second time.
-    if (indev == nullptr || _touchMoved || _stopHeld)
+    if (indev == nullptr || _touchMoved || _stopHeld || restedTouch())
         return false;
     lv_point_t at;
     lv_indev_get_point(indev, &at);
@@ -1413,6 +1414,8 @@ void DrinksShot::onSteam(lv_event_t *e) {
         self->_stopHeld = false;
         return;
     }
+    if (restedTouch())
+        return;
     DrinksPlugin::instance().steamNow(); // the summary stays; the steam screen follows it
 }
 

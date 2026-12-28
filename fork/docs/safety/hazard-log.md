@@ -59,7 +59,7 @@ first cannot be told: the cutout is a second stop, not one that opens early and 
 | H-05 | Pump left on when the zero-cross stops | Low | Yes | Zero-cross watchdog (T-71) |
 | H-06 | Pump or valve stuck on in hardware | Low | Yes, rare | Only the power switch and the pump's fuse |
 | H-07 | Outputs left on when the module goes away | Low | Yes | 20 s link-loss stop |
-| H-08 | The machine starts by itself | Low | Yes | Switch resync (T-69, T-96); nothing against a network user or, once the wide display is fitted, a stray touch |
+| H-08 | The machine starts by itself | Low | Yes | Switch resync (T-69, T-96); on the wide display, no tap from a touch over 1 s; nothing against a network user or a shorter stray touch |
 | H-09 | Pump driven on a wrong pressure reading | Low | Yes | The OPV; the stale-pressure stop (T-72) |
 | H-10 | Pressure or hot water where nobody expects it at idle | Low | Yes | The valve's rest state (UNVERIFIED); accepted (ADR 33) |
 | H-11 | A bad firmware image on a board | Low | Yes | Release-only installs, image checks, slots with trial; outputs off throughout |
@@ -244,9 +244,8 @@ Was R-24.
     (upstream's design). HomeKit needs pairing first, and MQTT only publishes.
   - On the wide touch display ([ADR 47](../adr/0047-a-wide-touch-display-replaces-the-module.md)), a touch nobody meant: a
     splash, steam, a cloth or a bad read of the touch chip presses Start, or wakes the machine from Standby into heating.
-    A touch counts once it was read twice, 10 ms apart (`fork/wide/TouchGuard.h`). Nothing limits how long a touch may
-    rest on a button: water or a cloth on Start counts as a tap when it goes away, however long it lay there. The 5 s
-    limit in that file covers only a drag that the picture follows.
+    A touch counts once it was read twice, 10 ms apart (`fork/wide/TouchGuard.h`). Water or a cloth that lies on Start
+    for less than 1 s, or that the chip loses and finds again within that time, still counts as a tap when it goes away.
   - In the drinks UI, a drink with steam after it switches to Steam by itself when its shot ends, and back to Brew after its
     timeout (1 to 30 minutes, 10 by default). Boiler Fill's pump run then waits for a touch or the next brew.
 - **Can it happen here.** Yes. The owner's rockers latch. One bench power-up started a shot by itself before T-96
@@ -255,11 +254,13 @@ Was R-24.
   Classic with its steam switch on does too. A hand under the group at that moment could be scalded.
 - **What stops it today.** The module's switch resync (T-69, widened by T-96; `GM_SWITCH_RESYNC`): a rocker found on within
   5 s of a link-up is its state, not a press, until it has been off. Each process ends by itself (profile end, 120 s of
-  hot water, 10 minutes of steam pump) and the standby timeout ends heating. Nothing limits a user on the network, and
-  a touch read twice counts as meant, whoever or whatever made it.
+  hot water, 10 minutes of steam pump) and the standby timeout ends heating. On the wide
+  display, a touch longer than 1 s ends without a tap on every button that starts the pump or the heater
+  (`fork/ui-wide/drinks/DrinksRest.h`, #519); a held flush, which runs while it is touched, is the exception. Nothing limits
+  a user on the network.
 - **Established.** Host-tested (`test_switch_resync`). BENCH: with T-96, two power-ups with the brew rocker on started no
   shot, off mains (L-T96-1); not yet on mains. The touch: host-tested
-  (`test_wide_touch`) and tried on a desk with scripted touches (#441); a wet finger, a cloth and steam are UNVERIFIED.
+  (`test_wide_touch`) and tried on a desk with scripted touches (#441). The 1 s limit: sim-tested; a wet finger, a cloth and steam are UNVERIFIED.
 - **Open.** The wet finger and cloth test (#374), at the display's first start on the machine. The network is the owner's to secure; no
   firmware change proposed.
 

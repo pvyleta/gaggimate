@@ -1444,6 +1444,23 @@ class DrinksScreenTest(SimTestCase):
 class DrinksHomeTests(DrinksScreenTest):
     """#384: the wide display's home: the big number while warming, then the drinks, the swipes and the sheet."""
 
+    def test_a_touch_that_rested_on_a_button_starts_nothing(self):
+        """#519: water or a cloth on Start or on the sheet's Steam goes away after more than a second."""
+        self.home([{"id": "t-a", "name": "A", "weight": 36}])
+        self.tap(67, 104)  # its brew screen
+        self.tap(*self.STOP, reads=50)  # 1.5 s on Start
+        self.assert_stays_idle()
+        self.tap(*self.STOP)
+        self.wait(["process.active==true"], 5, "a tap on Start still brews")
+        self.stop()
+        self.tap(268, 120, 268, 20)  # back to the drinks
+        self.tap(268, 40, 268, 220)  # the sheet
+        self.tap(228, 112, reads=50)  # 1.5 s on Steam
+        time.sleep(1)  # until it lifts
+        self.wait(["mode==brew"], 3, "the touch that rested on Steam changed nothing")
+        self.tap(228, 112)
+        self.wait(["mode==steam"], 5, "a tap on Steam still switches")
+
     def test_a_double_tap_on_the_last_drink_does_not_brew(self):
         # The fourth drink's column lies under Start: the tap that opens the brew screen, tapped twice, brews nothing.
         self.home([{"id": f"t-{c}", "name": c.upper(), "weight": 36} for c in "abcd"])
