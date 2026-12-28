@@ -26,12 +26,11 @@ export function createLogParser() {
       return null;
     }
     if (inAccessPoint) {
-        ssid = /\bSSID: +(.+)$/.exec(line)?.[1] ?? ssid;
-        const password = /\bPassword: (.+)$/.exec(line)?.[1];
-        if (password === '<open network>')
-            return {kind : 'open'};
-        if (password)
-            return {kind : 'password', ssid, password};
+      ssid = /\bSSID: +(.+)$/.exec(line)?.[1] ?? ssid;
+      const password = /\bPassword: (.+)$/.exec(line)?.[1];
+      // A reset can garble the name's line: without it the page asks to try again.
+      if (ssid && password === '<open network>') return { kind: 'open', ssid };
+      if (ssid && password) return { kind: 'password', ssid, password };
     }
     return /\bConnected to .+ with IP address /.test(line) ? { kind: 'joined' } : null;
   }
@@ -58,8 +57,8 @@ async function restartModule(port) {
 
 /**
  * Restarts the module and follows its log on a port that is not open yet.
- * Resolves to `{ kind }`: `password` (with `ssid` and `password`), `open` (the
- * network has none), `joined` (it is on the home Wi-Fi), `timeout` (a log, but
+ * Resolves to `{ kind }`: `password` (with `ssid` and `password`), `open` (with
+ * `ssid`, the network has no password), `joined` (it is on the home Wi-Fi), `timeout` (a log, but
  * none of these) or `silent` (nothing came).
  */
 export async function readAccessPoint(port, { timeoutMs = TIMEOUT_MS } = {}) {
