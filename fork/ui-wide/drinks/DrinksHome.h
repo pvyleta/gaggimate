@@ -139,6 +139,7 @@ class DrinksHome {
     uint32_t _shotBytes = 0;
     lv_coord_t _slidTo = 0;    // where the driver's slide settled
     bool _pressOnShot = false; // the touch began on the picture, while the row settled
+    bool _shotHeld = false;    // the picture stays after a slide by the driver, for the next swipe
     bool _shotStale = true;    // _row has changed since the picture was taken
     bool _rowBuilt = false;    // the row's objects match _drinks; false: build them again
     lv_color_t _ink{};         // the drinks' colour
