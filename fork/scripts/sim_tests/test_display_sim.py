@@ -1933,6 +1933,39 @@ class DrinksHotBoilerTests(DrinksScreenTest):
         r, g, b = self.pixel(469 - 30, 104)
         self.assertTrue(r > 200 and g > 200 and b > 180, f"#576: not back on the brew screen: {(r, g, b)}")
 
+    def test_start_cools_from_5_degrees_over_the_target(self):
+        """#580: under the 98 C limit too, where a shot would only ask."""
+        self.boiler(93, hold=False)
+        self.home([{"id": "t-a", "name": "A", "weight": 36}])
+        self.addCleanup(lambda: self.post("/sim/boiler?temp=93&hold=0"))
+        profile = self.m.request("req:profiles:load", {"id": self.default_profile()["id"]}, timeout=10)["profile"]
+        profile.pop("id")
+        profile.update(label="Sim 87", temperature=87)
+        saved = self.m.request("req:profiles:save", {"profile": profile}, timeout=10)["profile"]["id"]
+        self.addCleanup(lambda: self.m.request("req:profiles:delete", {"id": saved}, timeout=10))
+        drinks = self.m.request("req:drinks:list", timeout=10)["drinks"]
+        self.assertNotIn("error", save_drinks(self.m, [dict(d, profile=saved) for d in drinks]))
+        self.boiler(91)
+        time.sleep(2)
+        self.tap(67, 104)  # the brew screen
+        self.wait(["target_temp==87"], 5, "the drink's temperature")
+        time.sleep(1)
+        start = (430, 60, 508, 150)
+        brew = self.bright(self.post("/sim/screenshot"), *start)
+        self.boiler(93)
+        time.sleep(2)
+        self.save("cool-below-the-limit")
+        self.assertNotEqual(brew, self.bright(self.post("/sim/screenshot"), *start), "Start is no Cool at 6 C over")
+        self.tap(*self.START)
+        self.assertTrue(self.asking(), "Cool did not ask")
+        self.tap(*self.YES)
+        self.wait(["process.active==true"], 5, "the cooling")
+        time.sleep(1.5)
+        self.assertTrue(self.colour_near((0x6E, 0x9B, 0xFF), 430, 168, 508, 182, 30), "no Cooling pill under Stop")
+        self.stop()
+        time.sleep(1)
+        self.tap(*self.OK)
+
     def cool_from_the_brew_screen(self):
         self.tap(268, 120)  # the number: the drinks come up
         self.tap(67, 104)  # the brew screen
