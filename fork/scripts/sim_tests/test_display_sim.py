@@ -1578,6 +1578,19 @@ class DrinksHomeTests(DrinksScreenTest):
         self.tap(228, 112)  # Steam, third of the sheet's six
         self.wait(["mode==steam"], 5, "steam from the sheet")
 
+    def test_the_bar_says_when_the_boiler_is_off_the_drinks_temperature(self):
+        """#572: after a drink with another temperature is picked, in amber, until the boiler is there."""
+        self.home([{"id": "t-a", "name": "A", "weight": 36}])
+        self.addCleanup(lambda: self.post("/sim/boiler?temp=93&hold=0"))
+        amber, bar = (255, 176, 84), (100, 4, 280, 26)
+        self.post("/sim/group?state=warm")
+        self.post("/sim/boiler?temp=93&hold=1")
+        time.sleep(2)
+        self.assertFalse(self.colour_near(amber, *bar), "a text at the drink's temperature")
+        self.post("/sim/boiler?temp=86&hold=1")
+        time.sleep(2)
+        self.assertTrue(self.colour_near(amber, *bar), "no text off the drink's temperature")
+
     def test_a_swipe_from_the_top_edge_opens_the_sheet(self):
         self.home([{"id": "t-a", "name": "A", "weight": 36}])
         self.tap(150, 0, 150, 200)  # starts on the status bar, as a finger from above the panel does
