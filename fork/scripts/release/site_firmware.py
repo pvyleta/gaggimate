@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Fetches the firmware the site's flash page offers (fork/site/flash.md): the last few releases and test builds.
 
-    python3 fork/scripts/release/site_firmware.py fork/site/firmware
+    python3 fork/scripts/release/site_firmware.py
 
-Writes <folder>/versions.json, which the page's pickers read, and for each version <folder>/<tag>/ with its files and an
-ESP Web Tools manifest for the module. .github/workflows/fork-pages.yml runs it with GH_TOKEN and GITHUB_REPOSITORY set.
+Writes fork/site/firmware/versions.json, which the page's pickers read, and next to it a folder for each tag with its
+files and an ESP Web Tools manifest for the module. .github/workflows/fork-pages.yml runs it with GH_TOKEN and GITHUB_REPOSITORY set.
 """
 
 import json
@@ -12,6 +12,8 @@ import os
 import re
 import subprocess
 import sys
+
+FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "site", "firmware")
 
 # About 4 MB each, all of it part of the published site.
 KEEP_RELEASES = 5
@@ -56,7 +58,7 @@ def write_json(path, value):
         json.dump(value, f)
 
 
-def main(folder):
+def main():
     repo = os.environ["GITHUB_REPOSITORY"]
     listing = subprocess.run(
         ["gh", "api", f"repos/{repo}/releases?per_page=100"], check=True, stdout=subprocess.PIPE, encoding="utf-8"
@@ -65,18 +67,16 @@ def main(folder):
     if not any(not v["test"] for v in versions):
         # The page then says so; the guide is published all the same.
         print("::warning::no release has the files for both boards", file=sys.stderr)
-    os.makedirs(folder, exist_ok=True)
+    os.makedirs(FOLDER, exist_ok=True)
     for version in versions:
         tag = version["tag"]
-        target = os.path.join(folder, tag)
+        target = os.path.join(FOLDER, tag)
         patterns = [arg for name in FILES for arg in ("-p", name)]
         subprocess.run(["gh", "release", "download", tag, "-R", repo, "-D", target, *patterns], check=True)
         write_json(os.path.join(target, "manifest.json"), manifest(tag))
         print(f"- {tag}{' (test build)' if version['test'] else ''}")
-    write_json(os.path.join(folder, "versions.json"), {"versions": versions})
+    write_json(os.path.join(FOLDER, "versions.json"), {"versions": versions})
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        sys.exit(__doc__)
-    main(sys.argv[1])
+    main()
