@@ -153,8 +153,8 @@ struct DrinksPicture {
     uint32_t version = 0;         // the same as long as the drinks look the same; 0: unknown
 };
 
-// For a change that the panel and LVGL's frame already show, after Driver::pullSheet(): drawing it again would take about
-// 130 ms on the display, with the touch unread. Only the status bar, which the driver leaves alone, is drawn again.
+// For a change that the panel and LVGL's frame already show, after Driver::pullSheet() or slideSheet(): drawing it again would
+// take about 130 ms on the display, with the touch unread. Only the status bar, which the driver leaves alone, is drawn again.
 template <typename Change> void withoutRedraw(Change change) {
     lv_disp_t *disp = lv_disp_get_default();
     lv_disp_enable_invalidation(disp, false);

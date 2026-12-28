@@ -676,8 +676,8 @@ void DrinksHome::update(uint32_t now) {
     // Ahead of the next swipe, so that it starts at once; not under a finger, which it would keep waiting.
     if (_shotHeld && lv_disp_get_inactive_time(nullptr) > kSwipesOverMs)
         showShot(false);
-    else if (_shotStale && lv_disp_get_inactive_time(nullptr) > 300)
-        takeShot();
+    else if (_shotStale && lv_disp_get_inactive_time(nullptr) > (covered() ? kSwipesOverMs : 300))
+        takeShot(); // later under the brew screen: the swipe back to the drinks often comes at once
     else if (_pullStale && _sheetShown == Sheet::None && lv_disp_get_inactive_time(nullptr) > kSwipesOverMs)
         takePull(); // one picture a pass: each takes a few frames' time
     else if (_idleDrink && !_showingNumber && _sheetShown == Sheet::None && lv_disp_get_inactive_time(nullptr) > 300) {
@@ -963,9 +963,9 @@ void DrinksHome::onDrinkTapped(size_t index) {
     const drinks::Drink &d = _drinks[index];
     // One tap selects the drink and opens its brew screen (Petr, 2026-12-24): "selected" is no step of its own.
     const bool selected = d.id == _selectedId;
-    showShot(false); // the picture does not show the choice
     const std::string previous = _selectedId;
     if (!selected) {
+        showShot(false); // the picture does not show the choice
         // Shown before the profile is read and the choice written to flash, which takes a moment on the module.
         _selectedId = d.id;
         applySelection();

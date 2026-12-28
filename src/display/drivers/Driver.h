@@ -86,7 +86,8 @@ class Driver {
     // LVGL's frame then holds what the panel shows, so the caller need not have the area drawn again.
     virtual bool pullSheet(const SheetPull &pull) { return pull.opening; }
     virtual bool canSlideSheet() const { return false; }
-    // Slides the sheet all the way down (opening) or up, with no finger. Blocks until it is there.
+    // Slides the sheet all the way down (opening) or up, with no finger. Blocks until it is there. LVGL's frame then holds
+    // what the panel shows, as after pullSheet().
     virtual void slideSheet(const SheetPull &pull) {}
     virtual bool canPushPixels() const { return false; }
     // Shows a picture at once, outside LVGL's drawing. Row r starts at r * stride, in LVGL's byte order. The area must

@@ -544,9 +544,8 @@ uint16_t *WideDriver::frameAt(const FrameArea &area) {
 
 bool WideDriver::pullSheet(const SheetPull &asked) {
     SheetPull pull = asked;
-    uint16_t *frame = frameAt(pull.area);
     if (pull.sheet == nullptr)
-        pull.sheet = frame; // LVGL draws nothing while this runs
+        pull.sheet = frameAt(pull.area); // LVGL draws nothing while this runs
     const FrameAnimation pending = animation;
     animation = FrameAnimation{};
     animation.change = pull.opening ? FrameChange::SlideDown : FrameChange::SlideUp;
@@ -566,27 +565,33 @@ bool WideDriver::pullSheet(const SheetPull &asked) {
     const bool ends = settle == pull.opening;
     const float target = ends ? h : 0.0f;
     const auto duration = static_cast<uint32_t>(SLIDE_MS * std::max(fabsf(target - open) / h, 0.3f));
+    settleSheet(pull, open, target, duration);
+    return ends;
+}
+
+// Moves the sheet on by itself to one of its ends, sooner when a finger lands, and leaves the picture in LVGL's frame.
+void WideDriver::settleSheet(const SheetPull &pull, float from, float to, uint32_t duration) {
+    const auto show = [&](float at) { pushSheet(pull, static_cast<int>(at)); };
     const uint32_t settlesAt = millis();
     for (uint32_t t = 0; t < duration; t = millis() - settlesAt) {
-        const float at = eased(open, target, static_cast<float>(t) / duration);
-        pushSheet(pull, static_cast<int>(at));
+        const float at = eased(from, to, static_cast<float>(t) / duration);
+        show(at);
         if (fingerLands()) { // LVGL gets it next, as a touch that has passed the guard
-            ease(at, target, std::min(REST_MS, duration - t), [&](float to) { pushSheet(pull, static_cast<int>(to)); });
+            ease(at, to, std::min(REST_MS, duration - t), show);
             break;
         }
     }
-    pushSheet(pull, static_cast<int>(target));
-    const uint16_t *shown = ends ? pull.sheet : pull.under;
+    show(to);
+    uint16_t *frame = frameAt(pull.area);
+    const uint16_t *shown = to > 0 ? pull.sheet : pull.under;
     for (int y = 0; shown != frame && y < pull.area.h; y++)
         memcpy(frame + y * WIDTH, shown + y * pull.stride, pull.area.w * sizeof(uint16_t));
-    return ends;
 }
 
 void WideDriver::slideSheet(const SheetPull &pull) {
     const float h = pull.area.h;
     const float target = pull.opening ? h : 0.0f;
-    ease(h - target, target, SLIDE_MS, [&](float at) { pushSheet(pull, static_cast<int>(at)); });
-    pushSheet(pull, static_cast<int>(target));
+    settleSheet(pull, h - target, target, SLIDE_MS);
 }
 
 // Shows the sheet's last rows above, as many as are open, and what it covers below them.
