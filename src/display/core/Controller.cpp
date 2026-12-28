@@ -9,6 +9,8 @@
 #include <ctime>
 #include <display/config.h>
 #include <display/core/constants.h>
+#include <esp_wifi.h>
+#include <iterator>
 #ifdef GM_REMOTE_LOG
 #include <ControllerLog.h> // fork/display
 #endif
@@ -753,7 +755,27 @@ void Controller::loadIdentity(bool radioReady) {
         ESP_LOGE(LOG_TAG, "Device identity unavailable; continuing without discovery ID");
 }
 
+// BENCH ONLY (#589), never merge: moves the access point between channels, 45 s each, with nothing else changed.
+static void benchChannel(HomeWifiRetry &retry) {
+    static constexpr uint8_t CHANNELS[] = {1, 6, 1, 11, 1, 6, 3, 9};
+    static int current = -1;
+    const long t = static_cast<long>(millis()) - 25000;
+    if (t < 0)
+        return;
+    retry.stop(); // its tries would change channels meanwhile
+    const int phase = std::min<int>(t / 45000, std::size(CHANNELS) - 1);
+    if (phase == current)
+        return;
+    current = phase;
+    wifi_config_t ap = {};
+    esp_wifi_get_config(WIFI_IF_AP, &ap);
+    ap.ap.channel = CHANNELS[phase];
+    const esp_err_t set = esp_wifi_set_config(WIFI_IF_AP, &ap);
+    ESP_LOGW("BENCH", "channel phase %d: asked for %d, set=%d, now on %d", phase, CHANNELS[phase], set, WiFi.channel());
+}
+
 void Controller::loop() {
+    benchChannel(homeWifiRetry);
     pollWifiJoin();
 
     // Act on WiFi link-state changes flagged by the (small-stack) event task here
