@@ -28,13 +28,16 @@ All of it is in the module (`fork/display/BrewGuard.h`, `GM_BREW_GUARD`); temper
 3. **A person can cool the boiler.** Cold tank water goes through it and out of the steam wand at 1 bar, brew valve
    shut and heater off, as the web UI's calibration tool does. It starts only from a button, after a text that says
    where the steam comes out, and stops when the forecast (below) reaches the target, by hand, on a mode change, after
-   90 s, when the reading has not fallen by 3 C in 40 s (the steam valve shut, or the tank empty), or when a tank sensor
-   reads low. The module ends it, so a closed page does not leave it running. Over the last 12 C the flow falls in step
-   with the distance, to 2 ml/s: the reading trails the boiler by about 10 s. The first cooling, at 2 bar and full flow
-   to the end, went from 106 C to the target in 27 s with 190 ml, and then on to 84.7 C (BENCH 2026-12-25, #488). The
-   gentler one, at 3 ml/s in the end (BENCH 2026-12-26, #499), went from 101 C to the target in 22 s with 71 ml, and on
-   to 88.8 C; from 144 C it reached 94 C in its 90 s with 163 ml, half of that time steam alone, and went on to 88.8 C
-   too. At 2 ml/s the model ends about 1 C higher (DERIVED, #524).
+   180 s, when the reading has not fallen by 3 C in 40 s (the steam valve shut, or the tank empty; at a temperature
+   where a shot may start, that counts as cooled), or when a tank sensor reads low. The module ends it, so a closed
+   page does not leave it running. Over the last 12 C the flow falls in step with the distance, to 2 ml/s: the reading
+   trails the boiler by about 10 s. The first cooling, at 2 bar and full flow to the end, went from 106 C to the target
+   in 27 s with 190 ml, and then on to 84.7 C (BENCH 2026-12-25, #488). The gentler one, at 3 ml/s in the end (BENCH
+   2026-12-26, #499), went from 101 C to the target in 22 s with 71 ml, and on to 88.8 C; from 144 C it reached 94 C in
+   its 90 s with 163 ml, half of that time steam alone, and went on to 88.8 C too. The limit was 90 s until a cooling
+   from 154 C ended at 112 C (BENCH 2026-12-28, #499): the pump waits until the boiler is below 1 bar, and only steam
+   left for the first 70 s. The owner asked for more; the model needs about 130 s and half a litre from 155 C
+   (DERIVED). At 2 ml/s the model ends about 1 C higher (DERIVED, #524).
 
    So the water stops before the reading is at the target. **The forecast:** without water the reading falls on by its
    slope over the last 3 s times 8 s, at most 5 C. In the three logged coolings it was 6 to 9 s (BENCH, #499). In a heat
@@ -48,7 +51,7 @@ All of it is in the module (`fork/display/BrewGuard.h`, `GM_BREW_GUARD`); temper
    8 s. Once the pump runs, the pressure is the pump's.
 
    The 40 s leave time to open the valve and for the slow fall near the target; at 2 C in 20 s a cooling that worked was
-   ended. With the valve shut, a boiler above about 105 C falls fast enough by itself, so there the 90 s limit ends it.
+   ended. With the valve shut, a boiler above about 105 C falls fast enough by itself, so there the 180 s limit ends it.
 4. **The boost warm-up (ADR 50) keeps its own hold.** While it boosts or coasts, cooling is not offered: the group needs
    that heat.
 

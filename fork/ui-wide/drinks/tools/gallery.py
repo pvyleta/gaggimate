@@ -118,7 +118,7 @@ SCREENS = [
     ("J6", "cooled", "Cooled", "Target reached"),
     ("J7", "cool-stopped", "Cooling stopped", "Stop while cooling"),
     ("J8", "cool-stalled", "Not cooling", "Boiler does not fall for 40 s"),
-    ("J9", "cool-timeout", "Not cool yet", "60 s over, target not reached"),
+    ("J9", "cool-timeout", "Not cool yet", "3 min over, target not reached"),
     ("J10", "cool-tank", "Tank low while cooling", "Tank runs low"),
     ("K1", "info", "Info", "Tap the Wi-Fi icon"),
 ]
@@ -498,9 +498,9 @@ class Gallery:
         self.snap("cool-stalled")
         self.tap(*OK)
         self.start_cooling()
-        for step in range(1, 5):
+        for step in range(1, 14):
             time.sleep(12)
-            self.boiler(125 - 4 * step)
+            self.boiler(125 - 2 * step)
         self.wait("process.active==false", timeout=60)
         time.sleep(1.5)
         self.snap("cool-timeout")
