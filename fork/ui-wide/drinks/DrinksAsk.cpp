@@ -37,7 +37,7 @@ void DrinksAsk::init() {
     lv_obj_set_style_text_align(_text, LV_TEXT_ALIGN_CENTER, 0);
     lv_label_set_long_mode(_text, LV_LABEL_LONG_WRAP);
 
-    auto button = [&](int x, bool filled, lv_obj_t **text) {
+    auto button = [&](int x, lv_obj_t **text) {
         lv_obj_t *b = plain(_root);
         lv_obj_set_size(b, kButtonW, kButtonH);
         lv_obj_set_pos(b, x - kButtonW / 2, 186 - kTop - kButtonH / 2);
@@ -45,14 +45,13 @@ void DrinksAsk::init() {
         lv_obj_set_style_border_width(b, 2, 0);
         lv_obj_set_style_border_color(b, cream(), 0);
         lv_obj_set_style_bg_color(b, cream(), 0);
-        lv_obj_set_style_bg_opa(b, filled ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
         lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
-        *text = label(b, &drinks_font_text_20, filled ? lv_color_black() : cream());
+        *text = label(b, &drinks_font_text_20, cream());
         lv_obj_add_event_cb(b, onButton, LV_EVENT_CLICKED, this);
         return b;
     };
-    button(kWidth / 2 - 90, true, &_noLabel); // the safe answer is the filled one
-    _yes = button(kWidth / 2 + 90, false, &_yesLabel);
+    button(kWidth / 2 - 90, &_noLabel);
+    _yes = button(kWidth / 2 + 90, &_yesLabel);
     lv_obj_set_user_data(_yes, reinterpret_cast<void *>(1));
     lv_obj_add_flag(_root, LV_OBJ_FLAG_HIDDEN);
 }
@@ -91,6 +90,11 @@ Wording resultWording(uint8_t result) {
 }
 } // namespace
 
+void DrinksAsk::fill(lv_obj_t *text, bool filled) {
+    lv_obj_set_style_bg_opa(lv_obj_get_parent(text), filled ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+    lv_obj_set_style_text_color(text, filled ? lv_color_black() : cream(), 0);
+}
+
 void DrinksAsk::show(Question q) {
     _shown = q;
     setHidden(_root, q == Question::None);
@@ -115,6 +119,10 @@ void DrinksAsk::show(Question q) {
     lv_label_set_text(_title, w.title);
     lv_label_set_text(_text, w.text);
     lv_label_set_text(_noLabel, w.no);
+    // The filled answer is the advised one: Wait before a shot, but Cool for who has just tapped Cool.
+    const bool advisesYes = q == Question::Cool;
+    fill(_noLabel, !advisesYes);
+    fill(_yesLabel, advisesYes);
     setHidden(_yes, w.yes == nullptr);
     if (w.yes != nullptr)
         lv_label_set_text(_yesLabel, w.yes);
