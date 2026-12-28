@@ -71,7 +71,9 @@ generated: `python fork/ui-wide/drinks/tools/gen_assets.py` writes `drinks/asset
 icons' drawings are in `web/src/pages/Drinks/drinkIcons.json`, which the web UI's Drinks page draws too.
 The drinks replace the number once the boiler is at its target and no boost holds shots (`fork/display/WarmUp.h`); they
 fade in. While the group head still warms (#380, `fork/display/GroupView.h`), the status bar has one countdown,
-Ready in N min, once the warm-up estimates it after the boost (Warming up before that); Start waits during the boost, and afterwards a shot (or a drink's grind) asks first, Wait or Brew now.
+Group warm in N min, once the warm-up estimates it after the boost (Warming up or Group warming before that): amber while
+no shot is possible yet, green once one is (no hold, the boiler at its target). Start waits during the boost, and
+afterwards a shot (or a drink's grind) asks first, Wait or Brew now.
 
 With the module's boiler check (#470, `fork/display/GuardView.h`, needs `GM_BREW_GUARD`): a boiler above the shot's limit
 shows the number again with TOO HOT and the time to the limit, and the status bar says Too hot to brew. On the brew

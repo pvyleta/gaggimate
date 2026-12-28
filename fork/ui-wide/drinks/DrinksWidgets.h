@@ -2,6 +2,8 @@
 #define DRINKS_WIDGETS_H
 
 #include "DrinksAssets.h"
+#include <GroupView.h>
+#include <GuardView.h>
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -154,15 +156,33 @@ inline void setY(lv_obj_t *obj, lv_coord_t y) {
 // that names it, both in the activity's colour (Petr's pick, 2026-12-24).
 // Between the boiler's target and a warm group head (#380): brewing is allowed, after a question. In the status bar,
 // in one place on the drinks and the brew screen, as the bar's other states.
-constexpr int kGroupHintX = 232; // the bar's free middle, between the temperature and the icons
+constexpr int kGroupHintX = 188; // the bar's free part, between the temperature and the arrow
 constexpr int kDownArrowX = 306; // the sheet's arrow: right of the hint's longest text, left of the Wi-Fi icon
 inline lv_obj_t *groupHint() {
     lv_obj_t *l = label(lv_layer_top(), &drinks_font_text_16, lv_color_hex(0xFFB054));
-    lv_label_set_text(l, "Group warming");
-    lv_obj_update_layout(l);
-    centreAt(l, kGroupHintX, kTop / 2);
     lv_obj_add_flag(l, LV_OBJ_FLAG_HIDDEN);
     return l;
+}
+
+// Words and colours the hint, and returns whether it has anything to say. Amber: no shot yet. Green: a shot is
+// possible and only the group still warms (Petr, 2026-12-28).
+inline bool setGroupHint(lv_obj_t *l, const guard_view::GuardView &boiler, const group_view::GroupView &group) {
+    const bool canBrew = !group.held && !boiler.tooHot && boiler.nearTarget;
+    char buf[32];
+    const char *text = guard_view::statusText(boiler, buf, sizeof(buf));
+    const bool green = text == nullptr && canBrew;
+    if (text == nullptr)
+        text = group_view::statusText(group, canBrew, buf, sizeof(buf));
+    if (text == nullptr)
+        return false;
+    const lv_color_t colour = lv_color_hex(green ? 0x8FD07C : 0xFFB054);
+    if (lv_obj_get_style_text_color(l, LV_PART_MAIN).full != colour.full)
+        lv_obj_set_style_text_color(l, colour, 0);
+    if (setText(l, text)) {
+        lv_obj_update_layout(l);
+        centreAt(l, kGroupHintX, kTop / 2);
+    }
+    return true;
 }
 
 namespace activity {

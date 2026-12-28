@@ -275,16 +275,8 @@ void DrinksShot::tintStatusBar() {
 void DrinksShot::updateGroupHint(View view) {
     const group_view::GroupView group = group_view::groupView(_controller);
     const guard_view::GuardView boiler = guard_view::guardView(_controller);
-    char buf[24];
-    const char *text = guard_view::statusText(boiler, buf, sizeof(buf));
-    if (text == nullptr)
-        text = group_view::statusText(group, buf, sizeof(buf));
     const bool ready = view == View::Ready || view == View::Plan;
-    if (text != nullptr && setText(_groupHint, text)) {
-        lv_obj_update_layout(_groupHint);
-        centreAt(_groupHint, kGroupHintX, kTop / 2);
-    }
-    setHidden(_groupHint, !ready || text == nullptr);
+    setHidden(_groupHint, !setGroupHint(_groupHint, boiler, group) || !ready);
     showBoiler(ready, boiler);
     // While the boost holds shots, or the boiler is too hot with no way to cool it here, Start shows that it waits.
     // A boiler too hot answers for itself: Cool stays live even while the warm-up still holds shots.

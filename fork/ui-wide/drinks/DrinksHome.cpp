@@ -552,15 +552,7 @@ void DrinksHome::update(uint32_t now) {
     setHidden(_numberView, !number);
     setHidden(_tint.obj(), !number); // a multiply layer over the drinks would slow every frame of their scrolling
     setHidden(_drinksView, number);
-    char hint[24];
-    const char *hintText = guard_view::statusText(boiler, hint, sizeof(hint));
-    if (hintText == nullptr)
-        hintText = group_view::statusText(_group, hint, sizeof(hint));
-    _groupHintWanted = !number && hintText != nullptr;
-    if (hintText != nullptr && setText(_groupHint, hintText)) {
-        lv_obj_update_layout(_groupHint);
-        centreAt(_groupHint, kGroupHintX, kTop / 2);
-    }
+    _groupHintWanted = setGroupHint(_groupHint, boiler, _group) && !number;
     setHidden(_dots, true); // the row's place shows in the drinks at its edges; the room went to bigger buttons
 
     const float fraction = warm ? 1.0f : warm_up::colourFraction(temp, target);

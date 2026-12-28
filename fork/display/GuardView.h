@@ -14,6 +14,7 @@ struct GuardView {
     float limit = 0.0f;          // C, shown temperature
     int32_t secondsToLimit = -1; // -1 unknown
     bool offTarget = false;      // a shot asks first
+    bool nearTarget = true;      // near enough to the shot's temperature to brew, also where no warning is set to ask
     enum class Cooling : uint8_t { NotOffered, Possible, Running, TankLow } cooling = Cooling::NotOffered;
     int32_t coolingSecondsLeft = -1; // -1 unknown
     enum class Result : uint8_t { None, Cooled, Stalled, TimedOut, TankLow, Stopped } result = Result::None;
@@ -40,6 +41,7 @@ template <class C> GuardView guardView(C *controller) {
     v.limit = s.limit;
     v.secondsToLimit = s.secondsToLimit;
     v.offTarget = s.offTarget;
+    v.nearTarget = !controller->isBrewOffTarget();
     v.cooling = static_cast<GuardView::Cooling>(static_cast<uint8_t>(s.cooling));
     v.coolingSecondsLeft = s.coolingSecondsLeft;
     v.result = s.coolingResult <= 5 ? static_cast<GuardView::Result>(s.coolingResult) : GuardView::Result::None;

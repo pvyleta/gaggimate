@@ -34,7 +34,7 @@ inline SimOverride &simOverride() {
 }
 #endif
 
-// One countdown to ready (Petr, 2026-12-24), in whole minutes rounded up, 0 while unknown: the warm-up's estimate of
+// One countdown to a warm group (Petr, 2026-12-24), in whole minutes rounded up, 0 while unknown: the warm-up's estimate of
 // the group, which it gives once the boost has ended and which only counts down. The boost alone has no total yet.
 inline uint32_t readyMinutes(const GroupView &v) {
     if (v.boosting || (!v.held && v.group != GroupView::Group::Warming))
@@ -42,14 +42,15 @@ inline uint32_t readyMinutes(const GroupView &v) {
     return (v.warmSecondsLeft + 59) / 60;
 }
 
-// What to say in the status bar about the group, nullptr for nothing; buf holds the text when it has a time left.
-inline const char *statusText(const GroupView &v, char *buf, unsigned n) {
+// What to say in the status bar about the group, nullptr for nothing; buf holds the text when it has a time left. The
+// countdown names the group: a shot is possible long before it ends (Petr, 2026-12-28).
+inline const char *statusText(const GroupView &v, bool canBrew, char *buf, unsigned n) {
     if (!v.boosting && !v.held && v.group != GroupView::Group::Warming)
         return nullptr;
     const uint32_t minutes = readyMinutes(v);
     if (minutes == 0)
-        return "Warming up";
-    std::snprintf(buf, n, "Ready in %u min", static_cast<unsigned>(minutes));
+        return canBrew ? "Group warming" : "Warming up";
+    std::snprintf(buf, n, "Group warm in %u min", static_cast<unsigned>(minutes));
     return buf;
 }
 
