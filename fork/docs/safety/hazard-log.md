@@ -362,7 +362,7 @@ Was R-16.
 - **Harm.** Medium: a scald at the group head or the wand.
 - **What stops it today.** The module starts no shot above 98 C, or above a hotter profile's target plus 2 C
   ([ADR 53](../adr/0053-no-shot-on-an-overheated-boiler.md)). Cooling goes out of the steam wand, starts only after a
-  person confirmed where the steam comes out, and ends by itself within 90 s, or within 40 s of the reading falling by
+  person confirmed where the steam comes out, and ends by itself within 180 s, or within 40 s of the reading falling by
   less than 3 C (below about 105 C; a hotter boiler falls faster than that with no water at all). It pumps at 1 bar, and
   the texts say to open the wand slowly: after a heat-up the closed boiler holds about 11 bar, which the module cannot
   let out except at the group. A flush is held only during a boost warm-up (ADR 50): after steam it lets steam out at
@@ -371,7 +371,11 @@ Was R-16.
   2026-12-25 (#488), at 2 bar: a shot refused at 118 C from the web UI and the brew switch; a cooling from 106 C gave
   steam for about 10 s, then water, and ended by itself after 27 s and 190 ml.
   BENCH 2026-12-26 (#499), at 1 bar: from 144 C only steam left the wand for the first 45 s, then water; it ended by itself
-  at 94 C after 90 s and 163 ml. It now stops earlier, up to 5 C above the target (ADR 53): not run on the machine.
+  at 94 C after 90 s and 163 ml. It now stops earlier, up to 5 C above the target (ADR 53).
+  BENCH 2026-12-28 (#499), at 1 bar: from 154 C only steam for the first 70 s; the limit of then 90 s ended it at 112 C. The
+  boiler fell below 98 C by itself within a minute.
+  A second one, started at 99.4 C, ended by itself after 20 s and 56 ml; the lowest reading was 92.9 C for a target of 93 C.
+  A third, from 114 C, ended by itself after 39 s and about 130 ml, at a reading of about 97 C; the lowest was 90.6 C.
 - **Open.** On the machine: a cooling with the knob opened slowly, which ended too early before (#524).
 
 ## Former risk entries
