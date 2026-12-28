@@ -20,19 +20,34 @@ fast-forwards to `origin/master`.
 warns about commits that exist only on the local `master`, and in a new session worktree runs
 `fork/scripts/dev/prepare_checkout.py`. Claude Code runs it through a SessionStart hook.
 
+## Issue status
+
+The status is GitHub's own, the coloured button under the issue's title. It is not a label.
+
+| Status | When |
+|---|---|
+| Backlog | Not scheduled; every `priority: P3` issue nobody works on |
+| Todo | P1 or P2, not started |
+| In progress | Someone works on it, or it is merged and a check on the machine is left |
+| In review | Its pull request is open |
+| Done, Not planned, Duplicate | Closed |
+
+Set it with `gh api -X PATCH repos/pvyleta/gaggimate/issues/<n> -f status="In progress"` and read it with
+`gh api repos/pvyleta/gaggimate/issues/<n> --jq .status.name`. GitHub sets it by itself when the issue is closed.
+
 ## A change, step by step
 
 Docs go this way too.
 
 1. **Branch** from `origin/master`: `<issue>-short-name` (such as `142-pump-gate`), or `fix/...` and `docs/...` for work
-   without an issue. Put `status: in progress` on the issue.
+   without an issue. Set the issue's status to In progress ([Issue status](#issue-status)).
 2. **Commit** with a conventional message: `feat(stm32): ...`, `fix(controller): ...`, `docs: ...`. Format C/C++ first
    (AGENTS.md hard rule 8).
 3. **Push and open the pull request**: `git push -u origin <branch>`, then
    `gh pr create -R pvyleta/gaggimate --base master --title "..." --body-file <file>`. The body follows
    `.github/pull_request_template.md` and names its issue with `Closes #NN`, or `Part of #NN` when the issue stays open.
-   The title becomes the squash commit's message. One issue is one pull request. Swap the issue's label to
-   `status: in review`.
+   The title becomes the squash commit's message. One issue is one pull request. Set the issue's status
+   to In review.
 4. **Turn auto-merge on**: `gh pr merge <number> -R pvyleta/gaggimate --auto --squash`. GitHub merges once everything is
    green. Never merge past the gate (`gh pr merge --admin`, or the owner's bypass): that is the owner's. A pull request
    that cannot read the repository's secrets (from Dependabot or another fork) gets no SonarQube Cloud result and stays
