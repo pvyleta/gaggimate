@@ -38,6 +38,7 @@ constexpr int kDrinkD = 112;
 constexpr int kDrinkY = 100 - kTop;
 constexpr int kCaptionTop = 164 - kTop; // the drink's name, up to three lines down from here, clear of the ring
 constexpr int kStripH = kHeight;        // to the bottom: a three-line name reaches y 227
+constexpr int kBarIconsX = 177;         // the status bar's row of icons and the clock, 300 wide
 constexpr int kDotsY = 216 - kTop;
 constexpr int kHintY = 231 - kTop;
 constexpr int kSheetInset = 20;
@@ -45,8 +46,8 @@ constexpr int kSheetInset = 20;
 constexpr int kSheetButtonD = 74;
 constexpr int kSheetButtonY = 104 - kTop;
 constexpr int kSheetNameY = 168 - kTop;
-constexpr int kInfoHitX = 320; // over the status bar's Wi-Fi icon (about x 360) and its neighbours
-constexpr int kInfoHitW = 130;
+constexpr int kInfoHitX = 305; // over the status bar's Wi-Fi icon (from x 320) and its neighbours
+constexpr int kInfoHitW = 145;
 constexpr int kInfoSlopPx = 12; // a touch that moves more is a swipe, not a tap on the icon
 constexpr int kBarX = 118;
 constexpr int kBarW = 300;
@@ -69,6 +70,16 @@ const lv_color_t kHottest = lv_color_hex(0xD03A12); // a boost's peak
 } // namespace
 
 DrinksHome::DrinksHome(Controller *controller, DefaultUI *ui) : _controller(controller), _ui(ui) {}
+
+void DrinksHome::creamThemes() {
+    // The dark themes' text and icons, which the status bar has from the EEZ screens, in the drinks' colours. The Light
+    // theme writes dark on a light bar and stays.
+    constexpr int kText = 0, kSecondText = 3;
+    for (const int theme : {0, 2}) {
+        theme_colors[theme][kText] = lv_color_to32(cream());
+        theme_colors[theme][kSecondText] = lv_color_to32(creamMuted());
+    }
+}
 
 void DrinksHome::init() {
     _root = plain(lv_layer_top());
@@ -104,7 +115,7 @@ void DrinksHome::init() {
     // A swipe down opens the sheet (standby, flush, steam, water, grind, descale).
     // Its arrow sits in the status bar (Petr, 2026-12-24), right of the bar's hint and clear of the icons; the bar is
     // above this overlay, so the arrow is on the top layer itself and shows only with the drinks.
-    _downArrow = label(lv_layer_top(), &lv_font_montserrat_14, lv_color_hex(0x8A8F99));
+    _downArrow = label(lv_layer_top(), &lv_font_montserrat_14, creamHint());
     lv_label_set_text(_downArrow, LV_SYMBOL_DOWN);
     lv_obj_update_layout(_downArrow);
     lv_obj_set_pos(_downArrow, kDownArrowX - lv_obj_get_width(_downArrow) / 2, (kTop - lv_obj_get_height(_downArrow)) / 2);
@@ -212,7 +223,7 @@ void DrinksHome::buildSheet() {
     }
     placeSheetActions();
     // Swipe up closes it: the same arrow as on the drinks.
-    lv_obj_t *up = label(_sheet, &lv_font_montserrat_14, lv_color_hex(0x8A8F99));
+    lv_obj_t *up = label(_sheet, &lv_font_montserrat_14, creamHint());
     lv_label_set_text(up, LV_SYMBOL_UP);
     lv_obj_update_layout(up);
     centreAt(up, kWidth / 2, kHintY);
@@ -266,7 +277,7 @@ void DrinksHome::buildDescale() {
     lv_obj_set_style_bg_opa(_descale, LV_OPA_COVER, 0);
     lv_obj_add_flag(_descale, LV_OBJ_FLAG_CLICKABLE);
     _descaleTitle = label(_descale, &drinks_font_text_24, kCream);
-    _descaleText = label(_descale, &drinks_font_text_20, lv_color_hex(0xB8BCC4));
+    _descaleText = label(_descale, &drinks_font_text_20, creamMuted());
     lv_obj_set_width(_descaleText, 500);
     lv_obj_set_style_text_align(_descaleText, LV_TEXT_ALIGN_CENTER, 0);
     lv_label_set_long_mode(_descaleText, LV_LABEL_LONG_WRAP);
@@ -468,29 +479,50 @@ void DrinksHome::loop(ScreensEnum current, ScreensEnum target) {
     setHidden(_groupHint, !_groupHintWanted || !_visible || covered());
     const bool screenChanged = current != _fontScreen;
     if (screenChanged || now - _lastUpdateMs >= kUpdateMs) {
-        // The status bar's temperature and pressure, above the drinks and the shot and on the menu, a size up: the
-        // bar looks the same on all three, so it can stand still while the rest slides. Checked on a change of screen,
-        // before its first frame, and on every update: the EEZ screens are built after init() and again on a change
-        // of theme.
+        // The status bar's temperature, pressure and clock, all one size, above the drinks and the shot and on the menu, a
+        // size up: the bar looks the same on all three, so it can stand still while the rest slides. Checked on a change
+        // of screen, before its first frame, and on every update: the EEZ screens are built after init() and again on a
+        // change of theme.
         _fontScreen = current;
-        for (lv_obj_t *t :
-             {objects.brew_dials__temp_text, objects.brew_dials__temp_text_full, objects.brew_dials__pressure_text,
-              objects.status_dials__temp_text, objects.status_dials__temp_text_full, objects.status_dials__pressure_text,
-              objects.new_menu_dials__temp_text, objects.new_menu_dials__temp_text_full, objects.new_menu_dials__pressure_text,
-              objects.steam_dials__temp_text, objects.steam_dials__temp_text_full, objects.steam_dials__pressure_text,
-              objects.water_dials__temp_text, objects.water_dials__temp_text_full, objects.water_dials__pressure_text,
-              objects.grind_dials__temp_text, objects.grind_dials__temp_text_full, objects.grind_dials__pressure_text}) {
+        for (lv_obj_t *t : {objects.brew_dials__temp_text,
+                            objects.brew_dials__temp_text_full,
+                            objects.brew_dials__pressure_text,
+                            objects.status_dials__temp_text,
+                            objects.status_dials__temp_text_full,
+                            objects.status_dials__pressure_text,
+                            objects.new_menu_dials__temp_text,
+                            objects.new_menu_dials__temp_text_full,
+                            objects.new_menu_dials__pressure_text,
+                            objects.steam_dials__temp_text,
+                            objects.steam_dials__temp_text_full,
+                            objects.steam_dials__pressure_text,
+                            objects.water_dials__temp_text,
+                            objects.water_dials__temp_text_full,
+                            objects.water_dials__pressure_text,
+                            objects.grind_dials__temp_text,
+                            objects.grind_dials__temp_text_full,
+                            objects.grind_dials__pressure_text,
+                            objects.brew_dials__obj9,
+                            objects.status_dials__obj9,
+                            objects.new_menu_dials__obj9,
+                            objects.steam_dials__obj9,
+                            objects.water_dials__obj9,
+                            objects.grind_dials__obj9}) {
             if (t != nullptr && lv_obj_get_style_text_font(t, LV_PART_MAIN) != &drinks_font_text_24)
                 lv_obj_set_style_text_font(t, &drinks_font_text_24, 0);
         }
-        // Its clock larger too (Petr, 2026-12-25).
-        for (lv_obj_t *t : {objects.brew_dials__obj9, objects.status_dials__obj9, objects.new_menu_dials__obj9,
-                            objects.steam_dials__obj9, objects.water_dials__obj9, objects.grind_dials__obj9}) {
-            if (t != nullptr && lv_obj_get_style_text_font(t, LV_PART_MAIN) != &drinks_font_text_21)
-                lv_obj_set_style_text_font(t, &drinks_font_text_21, 0);
+        // The row that ends in the clock: its line is taller than the row, which must not scroll for it; and moved left,
+        // so that a pressure of 10 bar and more keeps clear of the clock.
+        for (lv_obj_t *clock : {objects.brew_dials__obj9, objects.status_dials__obj9, objects.new_menu_dials__obj9,
+                                objects.steam_dials__obj9, objects.water_dials__obj9, objects.grind_dials__obj9}) {
+            lv_obj_t *row = clock != nullptr ? lv_obj_get_parent(clock) : nullptr;
+            if (row != nullptr && lv_obj_has_flag(row, LV_OBJ_FLAG_SCROLLABLE)) {
+                lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
+                lv_obj_set_pos(row, kBarIconsX, 1); // on the line of the temperature and the pressure
+            }
         }
     }
-    if (now - _lastUpdateMs >= kUpdateMs) {
+    if (now - _lastUpdateMs >= kUpdateMs || _ui->barDegreesChanged()) {
         _lastUpdateMs = now;
         _group = group_view::groupView(_controller);
         _warm.update(now, _controller->getCurrentTemp(), _controller->getTargetTemp(), _group.held);
@@ -548,7 +580,7 @@ void DrinksHome::update(uint32_t now) {
 
     if (number) {
         char buf[48];
-        std::snprintf(buf, sizeof(buf), "%d\xC2\xB0", wholeDegrees(temp));
+        std::snprintf(buf, sizeof(buf), "%d\xC2\xB0", _ui->barDegrees());
         setText(_number, buf);
         const lv_coord_t barW = static_cast<lv_coord_t>(kBarW * _warm.progress());
         if (lv_obj_get_width(_bar) != barW)

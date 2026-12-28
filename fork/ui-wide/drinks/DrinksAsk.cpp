@@ -31,7 +31,7 @@ void DrinksAsk::init() {
     lv_obj_add_flag(_root, LV_OBJ_FLAG_CLICKABLE); // nothing under it takes a press
 
     _title = label(_root, &drinks_font_text_24, cream());
-    _text = label(_root, &drinks_font_text_20, lv_color_hex(0xB8BCC4));
+    _text = label(_root, &drinks_font_text_20, creamMuted());
     lv_obj_set_width(_text, kTextW);
     lv_obj_set_style_text_align(_text, LV_TEXT_ALIGN_CENTER, 0);
     lv_label_set_long_mode(_text, LV_LABEL_LONG_WRAP);
@@ -150,7 +150,7 @@ void DrinksAsk::wordWarnings() {
     _offTarget = boiler.offTarget;
     if (_offTarget) {
         const int shot = wholeDegrees(_controller->getProfileManager()->getSelectedProfile().temperature);
-        const int now = wholeDegrees(_controller->getCurrentTemp());
+        const int now = _ui->barDegrees();
         char buf[96];
         std::snprintf(buf, sizeof(buf), "The boiler isn't at %d\xC2\xB0 yet", shot);
         title = buf;
@@ -191,8 +191,7 @@ void DrinksAsk::loop() {
         // Short (Petr, 2026-12-24): what to do, the boiler now, and where it stops.
         char buf[96];
         std::snprintf(buf, sizeof(buf), "Open the steam wand slowly into a jug.\nBoiler %d\xC2\xB0, it stops at %d\xC2\xB0.",
-                      wholeDegrees(_controller->getCurrentTemp()),
-                      wholeDegrees(_controller->getProfileManager()->getSelectedProfile().temperature));
+                      _ui->barDegrees(), wholeDegrees(_controller->getProfileManager()->getSelectedProfile().temperature));
         if (_coolText != buf) {
             _coolText = buf;
             if (_shown == want)

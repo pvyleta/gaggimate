@@ -86,6 +86,10 @@ class DefaultUI {
 #if defined(GM_WIDE_UI) && defined(GM_DRINKS)
     // For the simulator's tests: whether a drinks screen covered the EEZ screen on the last pass.
     bool drinksCoverScreen() const { return drinksCovered; }
+    // The temperature as the status bar shows it now, and whether it changed on this pass. The drinks' screens show this
+    // number, so that it changes together with the bar's.
+    int barDegrees() const { return shownDegrees; }
+    bool barDegreesChanged() const { return degreesChanged; }
     // The drinks' own Info and welcome screens show the same QR code as upstream's. False while there is nothing to
     // encode yet (no network), so the caller tries again.
     bool fillAccessQrCode(lv_obj_t *qrcode) {
@@ -243,6 +247,8 @@ class DefaultUI {
     bool drinksCovered = false; // a drinks screen covered the EEZ screen on the last pass
     unsigned long lastUiTick = 0;
     ScreensEnum lastTickScreen = SCREEN_ID_STANDBY_SCREEN;
+    int shownDegrees = 0;
+    bool degreesChanged = false;
 #endif
     ProfileManager *profileManager;
 

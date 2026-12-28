@@ -64,7 +64,7 @@ constexpr uint32_t kCoffeeBottomRgb = 0x24120A;
 const lv_color_t kCrema = lv_color_hex(0xC8955A);
 const lv_color_t kCremaLight = lv_color_hex(0xE6C08C);
 const lv_color_t kStopRed = lv_color_hex(0xC0392B);
-const lv_color_t kMuted = lv_color_hex(0xB8AFA4);
+const lv_color_t kMuted = creamMuted();
 const lv_color_t kPressedCream = lv_color_hex(0xA89F94);
 const lv_color_t kTooHot = lv_color_hex(0xE04A1E);
 
@@ -171,7 +171,7 @@ void DrinksShot::init() {
     lv_obj_center(_snow);
     lv_obj_add_flag(_snow, LV_OBJ_FLAG_HIDDEN);
     // Where the swipe goes: up, back to the drinks, as the home's arrow to the menu.
-    _backHint = label(_root, &lv_font_montserrat_14, lv_color_hex(0x8A8F99));
+    _backHint = label(_root, &lv_font_montserrat_14, creamHint());
     lv_label_set_text(_backHint, LV_SYMBOL_UP);
     lv_obj_update_layout(_backHint);
     centreAt(_backHint, kWidth / 2, kHintY);
@@ -309,7 +309,7 @@ void DrinksShot::showBoiler(bool ready, const guard_view::GuardView &boiler) {
         std::snprintf(buf, sizeof(buf),
                       "%d \xC2\xB0"
                       "C",
-                      wholeDegrees(_controller->getCurrentTemp()));
+                      _ui->barDegrees());
         if (!_hotShown)
             lv_obj_set_style_text_color(_sub, kTooHot, 0);
         setText(_sub, buf);
@@ -930,7 +930,7 @@ std::string DrinksShot::keyOf(const drinks::Drink &drink) const {
     std::snprintf(buf, sizeof(buf), "|%d|%.0f|%d|", static_cast<int>(drink.icon), target,
                   wholeDegrees(_controller->getTargetTemp()));
     const guard_view::GuardView boiler = guard_view::guardView(_controller);
-    const int hot = boiler.tooHot ? wholeDegrees(_controller->getCurrentTemp()) : 0; // as showBoiler() draws it
+    const int hot = boiler.tooHot ? _ui->barDegrees() : 0; // as showBoiler() draws it
     return drink.id + "|" + drink.name + "|" + p.label.c_str() + buf + (_controller->drinkGrindsNow() ? "g" : "b") +
            std::to_string(hot) + (boiler.cooling == guard_view::GuardView::Cooling::Possible ? "c" : "");
 }
@@ -1034,7 +1034,7 @@ void DrinksShot::loop() {
         show(View::Hidden);
     tintStatusBar(); // the screen under the summary can change while it shows
     followScreen();
-    if (now - _lastUpdateMs < kUpdateMs)
+    if (now - _lastUpdateMs < kUpdateMs && !_ui->barDegreesChanged())
         return;
     updateGroupHint(_view);
     _lastUpdateMs = now;

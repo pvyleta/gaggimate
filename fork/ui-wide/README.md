@@ -54,6 +54,10 @@ Try it on the board itself, on a PC's USB and never on the machine: `python -m p
 With `GM_DRINKS` the home is drawn in code (`drinks/`, #381): over the brew screen, below the status bar (y 26–240), on
 LVGL's top layer. It shows when the machine idles in brew mode and hides on every other screen.
 
+Text and icons are cream (`drinks_ui::cream()`), darker cream for second lines and hints, never white or grey; the EEZ
+screens' dark themes get the same colours at the start. Every temperature on a screen is the status bar's number
+(`DefaultUI::barDegrees()`), so that the two change together.
+
 | What | Where |
 |---|---|
 | Warm-up number | centre (268, ~108), its line under it at y 196 and the progress line at y 214 |
