@@ -24,8 +24,6 @@
 #include <display/core/process/BrewProcess.h>
 #include <display/core/process/GrindProcess.h>
 #include <display/ui/default/DefaultUI.h>
-#include <display/ui/default/eez/eez-flow.h>
-#include <display/ui/default/eez/screens.h>
 #include <display/util/PsramStlAllocator.h>
 #include <string_view>
 #include <vector>
@@ -927,7 +925,8 @@ std::string DrinksShot::keyOf(const drinks::Drink &drink) const {
     const guard_view::GuardView boiler = guard_view::guardView(_controller);
     const int hot = boiler.tooHot ? _ui->barDegrees() : 0; // as showBoiler() draws it
     return drink.id + "|" + drink.name + "|" + p.label.c_str() + buf + (_controller->drinkGrindsNow() ? "g" : "b") +
-           std::to_string(hot) + (boiler.cooling == guard_view::GuardView::Cooling::Possible ? "c" : "");
+           std::to_string(hot) + (boiler.cooling == guard_view::GuardView::Cooling::Possible ? "c" : "") +
+           (group_view::groupView(_controller).held ? "h" : ""); // Start is dimmed
 }
 
 void DrinksShot::prepare(const drinks::Drink &drink) {
