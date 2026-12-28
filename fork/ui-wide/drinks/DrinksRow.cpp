@@ -169,9 +169,9 @@ void DrinksRow::onPress(lv_event_code_t code) {
     lv_indev_get_point(indev, &at);
     lv_area_t strip;
     lv_obj_get_coords(_strip, &strip);
-    const int column = (lv_obj_get_scroll_x(_strip) + at.x - strip.x1) / _columnW;
+    const int x = lv_obj_get_scroll_x(_strip) + at.x - strip.x1;
     if (_events.onPicture)
-        _events.onPicture(column, code);
+        _events.onPicture(x < 0 ? -1 : x / _columnW, x % _columnW, code);
 }
 
 void DrinksRow::onEvent(lv_event_t *e) {

@@ -18,8 +18,8 @@ class DrinksRow {
         // Just before the picture is taken.
         std::function<void()> beforePicture;
         // PRESSED, PRESSING and CLICKED of a touch that began on the picture, while the row settled: no button gets it. The
-        // column is the one under the finger.
-        std::function<void(int column, lv_event_code_t code)> onPicture;
+        // column is the one under the finger, `x` the finger's place within it.
+        std::function<void(int column, int x, lv_event_code_t code)> onPicture;
     };
 
     // `background` fills the row where it has to be more than black.

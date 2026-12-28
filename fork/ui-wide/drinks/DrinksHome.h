@@ -85,7 +85,7 @@ class DrinksHome {
     int _sheetPressed = -1;         // the action whose button on the row's picture the touch began on
     void placeSheetActions();
     bool prepareSheetRow(); // after a swipe and ahead of the next; true if it drew the row's picture
-    void onSheetPicture(int column, lv_event_code_t code);
+    void onSheetPicture(int column, int x, lv_event_code_t code);
     void sheetTouch(int action, lv_event_code_t code);
     std::function<void(const drinks::Drink &)> _idleDrink;
     warm_up::Tracker _warm;

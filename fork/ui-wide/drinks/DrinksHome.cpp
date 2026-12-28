@@ -117,7 +117,7 @@ void DrinksHome::init() {
     events.touched = [this] { touch(); };
     events.moved = [this] { changed(); };
     events.beforePicture = [this] { endFade(); }; // a finger did not wait for it, and the picture would stay as dark
-    events.onPicture = [this](int column, lv_event_code_t code) {
+    events.onPicture = [this](int column, int, lv_event_code_t code) {
         if (code == LV_EVENT_PRESSED && lv_indev_get_act() != nullptr)
             lv_indev_get_point(lv_indev_get_act(), &_pressPoint);
         if (code == LV_EVENT_CLICKED && !takeSwipe() && column >= 0 && column < static_cast<int>(_drinks.size()))
@@ -193,7 +193,7 @@ void DrinksHome::buildSheet() {
     DrinksRow::Events events;
     events.touched = [this] { touch(); };
     events.moved = [this] { updateDots(); };
-    events.onPicture = [this](int column, lv_event_code_t code) { onSheetPicture(column, code); };
+    events.onPicture = [this](int column, int x, lv_event_code_t code) { onSheetPicture(column, x, code); };
     _sheetRow.create(_sheet, _ui, kSheetRowH, kColumnW, kSheetColour, std::move(events));
     _dots = plain(_sheet);
     lv_obj_set_size(_dots, kWidth, 8);
@@ -1062,15 +1062,14 @@ void DrinksHome::onSheetButton(lv_event_t *e) {
     self->sheetTouch(action, lv_event_get_code(e));
 }
 
-void DrinksHome::onSheetPicture(int column, lv_event_code_t code) {
+void DrinksHome::onSheetPicture(int column, int x, lv_event_code_t code) {
     if (code == LV_EVENT_PRESSED) {
         // Only on a button, as when the buttons show.
         _sheetPressed = -1;
         lv_point_t at;
         lv_indev_get_point(lv_indev_get_act(), &at);
         if (column >= 0 && column < static_cast<int>(_sheetColumns.size()) &&
-            std::hypot(at.x - (column - _sheetRow.first()) * kColumnW - kColumnW / 2, at.y - kTop - kSheetButtonY) <=
-                kSheetButtonD / 2)
+            std::hypot(x - kColumnW / 2, at.y - kTop - kSheetButtonY) <= kSheetButtonD / 2)
             _sheetPressed = _sheetColumns[static_cast<size_t>(column)];
     }
     if (_sheetPressed >= 0)
