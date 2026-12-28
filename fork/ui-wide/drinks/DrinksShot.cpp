@@ -958,6 +958,7 @@ void DrinksShot::open(const drinks::Drink &drink, lv_obj_t *under) {
     fill(drink);
     _readyAtMs = lv_tick_get();
     _drinkId = drink.id;
+    _backAfterCooling = false;
     _under = under;
     show(View::Ready);
     slideIn(drawn); // down over the drinks, by itself
@@ -1144,8 +1145,20 @@ void DrinksShot::loop() {
     // Another process (the boiler's cooling, #470) shows on its own screen.
     if ((_view == View::Ready || _view == View::Plan) &&
         (mode != MODE_BREW || _ui->isBrewConfirmVisible() || _controller->isActive() || now - _readyAtMs >= kReadyShownMs)) {
+        _backAfterCooling = guard_view::guardView(_controller).cooling == guard_view::GuardView::Cooling::Running;
         show(View::Hidden);
         return;
+    }
+    if (_backAfterCooling && (_view != View::Hidden || mode != MODE_BREW)) {
+        _backAfterCooling = false; // something else came since
+    } else if (_backAfterCooling && !_controller->isActive() && _homeShown && _homeShown()) {
+        // Where Cool was tapped, under the note on how the cooling ended.
+        _backAfterCooling = false;
+        _readyAtMs = _openedAtMs = now;
+        lv_obj_t *over = lv_obj_get_child(lv_layer_top(), -1);
+        show(View::Ready);
+        if (over != _root) // the note, on top before
+            lv_obj_move_foreground(over);
     }
     if (_view == View::Ready && _controller->drinkGrindsNow() != _startGrinds)
         setStartLabel(!_startGrinds); // after the grind: the next press brews

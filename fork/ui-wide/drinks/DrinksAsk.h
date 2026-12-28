@@ -22,6 +22,7 @@ class DrinksAsk {
     enum class Question { None, Group, Warnings, Cool, Cooled };
     static void onButton(lv_event_t *e);
     void show(Question q);
+    static void fill(lv_obj_t *text, bool filled); // the button around a text
     void wordWarnings();
 
     Controller *_controller;
@@ -29,7 +30,7 @@ class DrinksAsk {
     lv_obj_t *_root = nullptr;
     lv_obj_t *_title = nullptr;
     lv_obj_t *_text = nullptr;
-    lv_obj_t *_noLabel = nullptr;
+    lv_obj_t *_noLabel = nullptr; // each in its button
     lv_obj_t *_yes = nullptr;
     lv_obj_t *_yesLabel = nullptr;
     Question _shown = Question::None;

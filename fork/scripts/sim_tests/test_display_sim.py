@@ -1848,6 +1848,7 @@ class DrinksHotBoilerTests(DrinksScreenTest):
     """#470: a boiler too hot holds the shot and Start cools it, after a question; one off its target asks first."""
 
     START = (469, 104)
+    CREAM = (255, 237, 210)
     ASK_BG = (8, 12, 16)  # the question's background, 0x0A0E14 on the panel
     YES = (358, 186)  # the question's second answer: Cool, or Brew now
     OK = (268, 186)  # the only answer to how the cooling ended
@@ -1917,6 +1918,8 @@ class DrinksHotBoilerTests(DrinksScreenTest):
         self.save("hot-brew")
         self.tap(*self.START)  # Cool: a question first
         self.assertTrue(self.asking(), "Cool did not ask")
+        self.assertTrue(self.colour_near(self.CREAM, 300, 184, 304, 188), "#574: Cool is not the filled answer")
+        self.assertFalse(self.colour_near(self.CREAM, 120, 184, 124, 188), "#574: Back is filled too")
         self.assert_stays_idle(1.0)
         self.tap(*self.YES)
         self.wait(["process.active==true"], 5, "the cooling")
@@ -1930,6 +1933,8 @@ class DrinksHotBoilerTests(DrinksScreenTest):
         self.save("hot-cooled")
         self.tap(*self.OK)
         self.assertFalse(self.asking(), "OK did not close it")
+        r, g, b = self.pixel(469 - 30, 104)
+        self.assertTrue(r > 200 and g > 200 and b > 180, f"#576: not back on the brew screen: {(r, g, b)}")
 
     def cool_from_the_brew_screen(self):
         self.tap(268, 120)  # the number: the drinks come up
