@@ -2,6 +2,7 @@
 #if defined(GM_DRINKS)
 
 #include "DrinksShot.h"
+#include <WideUiFirst.h> // the wide layout's objects, ahead of upstream's same-guarded headers
 
 #include "DrinksAssets.h"
 #include "DrinksGraph.h"
@@ -23,8 +24,6 @@
 #include <display/core/process/BrewProcess.h>
 #include <display/core/process/GrindProcess.h>
 #include <display/ui/default/DefaultUI.h>
-#include <display/ui/default/eez/eez-flow.h>
-#include <display/ui/default/eez/screens.h>
 #include <display/util/PsramStlAllocator.h>
 #include <string_view>
 #include <vector>
@@ -275,19 +274,21 @@ void DrinksShot::updateGroupHint(View view) {
     const group_view::GroupView group = group_view::groupView(_controller);
     const guard_view::GuardView boiler = guard_view::guardView(_controller);
     const bool ready = view == View::Ready || view == View::Plan;
-    setHidden(_groupHint, !setGroupHint(_groupHint, boiler, group) || !ready);
+    setHidden(_groupHint,
+              !setGroupHint(_groupHint, boiler, group, objects.obj0__steam_switch_on, objects.brew_dials__obj9) || !ready);
     showBoiler(ready, boiler);
     // While the boost holds shots, or the boiler is too hot with no way to cool it here, Start shows that it waits.
-    // A boiler too hot answers for itself: Cool stays live even while the warm-up still holds shots.
-    const lv_opa_t opa = ready && (boiler.tooHot ? !_startCools : group.held) ? LV_OPA_40 : LV_OPA_COVER;
+    // Cool stays live even while the warm-up still holds shots.
+    const lv_opa_t opa = ready && !_startCools && (boiler.tooHot || group.held) ? LV_OPA_40 : LV_OPA_COVER;
     if (lv_obj_get_style_opa(_start, 0) != opa)
         lv_obj_set_style_opa(_start, opa, 0);
 }
 
-// Too hot to brew (#470): the boiler's temperature in place of the target, the limit under it, and Start cools.
+// Too hot to brew (#470): the boiler's temperature in place of the target and the limit under it. Start cools wherever a
+// cooling is offered, also below that limit.
 void DrinksShot::showBoiler(bool ready, const guard_view::GuardView &boiler) {
     const bool hot = ready && boiler.tooHot;
-    const bool cools = hot && boiler.cooling == guard_view::GuardView::Cooling::Possible;
+    const bool cools = ready && boiler.cooling == guard_view::GuardView::Cooling::Possible;
     if (cools != _startCools) {
         _startCools = cools;
         setHidden(_play, cools);
@@ -924,7 +925,8 @@ std::string DrinksShot::keyOf(const drinks::Drink &drink) const {
     const guard_view::GuardView boiler = guard_view::guardView(_controller);
     const int hot = boiler.tooHot ? _ui->barDegrees() : 0; // as showBoiler() draws it
     return drink.id + "|" + drink.name + "|" + p.label.c_str() + buf + (_controller->drinkGrindsNow() ? "g" : "b") +
-           std::to_string(hot) + (boiler.cooling == guard_view::GuardView::Cooling::Possible ? "c" : "");
+           std::to_string(hot) + (boiler.cooling == guard_view::GuardView::Cooling::Possible ? "c" : "") +
+           (group_view::groupView(_controller).held ? "h" : ""); // Start is dimmed
 }
 
 void DrinksShot::prepare(const drinks::Drink &drink) {
@@ -1330,10 +1332,10 @@ bool DrinksShot::pullOut() {
     lv_disp_trig_activity(nullptr); // LVGL saw no touch meanwhile: no picture is taken before the next swipe has had its chance
     if (open)
         return true;
-    if (_view == View::Ready)
+    if (_view == View::Ready && _homeShown && _homeShown())
         withoutRedraw([this] { leave(); });
     else
-        leave(); // the summary goes only once the drinks are up
+        leave(); // the drinks are not up: a summary waits for them, or another screen has come under the brew screen
     return true;
 #else
     return false;
@@ -1410,13 +1412,14 @@ void DrinksShot::start() {
         return;
     }
     const guard_view::GuardView boiler = guard_view::guardView(_controller);
-    if (boiler.tooHot) {
-        // Held until the boiler falls to the limit; Start cools it where it can, after a question. This comes before
-        // the warm-up's hold, which can outlast its boost when steam heated the boiler meanwhile.
-        if (boiler.cooling == guard_view::GuardView::Cooling::Possible)
-            DrinksPlugin::instance().askCooling();
+    // Start cools the boiler where it can, after a question. This comes before the warm-up's hold, which can outlast its
+    // boost when steam heated the boiler meanwhile.
+    if (boiler.cooling == guard_view::GuardView::Cooling::Possible) {
+        DrinksPlugin::instance().askCooling();
         return;
     }
+    if (boiler.tooHot)
+        return; // held until the boiler falls to the limit
     if (group_view::groupView(_controller).held)
         return; // the boost or its coast: the warm-up holds the shot, and the status bar says why
     if (DrinksPlugin::instance().askBeforeBrew())
