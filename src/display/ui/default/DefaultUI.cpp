@@ -206,7 +206,8 @@ void DefaultUI::init() {
     profileManager = controller->getProfileManager();
     auto triggerRender = [this](Event const &) { rerender = true; };
     pluginManager->on("boiler:currentTemperature:change", [=](Event const &event) {
-        int newTemp = static_cast<int>(event.getFloat("value"));
+        // Rounded as the screens print it: cut off, the number shown would wait for the idle pass.
+        const float newTemp = std::rint(event.getFloat("value"));
         if (newTemp != currentTemp) {
             currentTemp = newTemp;
             rerender = true;
@@ -481,10 +482,14 @@ void DefaultUI::loop() {
 
 #if defined(GM_WIDE_UI) && defined(GM_DRINKS)
     // A screen this pass loaded gets its first tick at once, so that it shows its values from its first frame on.
+    degreesChanged = false;
     if (!covered || currentScreen != lastTickScreen || now - lastUiTick >= DRINKS_COVERED_INTERVAL) {
         lastUiTick = now;
         lastTickScreen = currentScreen;
         ui_tick();
+        const int degrees = static_cast<int>(std::lrint(boiler.current_temperature())); // as the bar's "%.f" rounds
+        degreesChanged = degrees != shownDegrees;
+        shownDegrees = degrees;
     }
 #else
     ui_tick();
@@ -743,6 +748,9 @@ void DefaultUI::onVolumetricDelete() {
 }
 
 void DefaultUI::setupPanel() {
+#if defined(GM_WIDE_UI) && defined(GM_DRINKS)
+    DrinksHome::creamThemes(); // before the screens are built with the themes' colours
+#endif
     ui_init();
     gaugeSetpointsInside = controller->areGaugeSetpointsInside();
     applyGaugeSetpointStyle(gaugeSetpointsInside);
@@ -959,7 +967,7 @@ void DefaultUI::positionMenuIcon(lv_obj_t *obj, int angle, int radius) {
 void DefaultUI::updateState() {
     const auto &settings = controller->getSettings();
     mode = controller->getMode();
-    currentTemp = static_cast<int>(controller->getCurrentTemp());
+    currentTemp = std::rint(controller->getCurrentTemp());
     targetTemp = static_cast<int>(controller->getTargetTemp());
     pressureAvailable = controller->getSystemInfo().capabilities.pressure ? 1 : 0;
     wifiConnected = WiFi.status() == WL_CONNECTED;

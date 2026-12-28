@@ -23,6 +23,9 @@ constexpr int kButtonY = 104 - kTop;
 
 // A warm white: in 16-bit colour it stays apart from white (Petr asked for it a little creamier, 2026-12-25).
 inline lv_color_t cream() { return lv_color_hex(0xFFEDD2); }
+// The same cream darker, for the second line of a screen and for hints: no white or cold grey beside it (Petr, 2026-12-28).
+inline lv_color_t creamMuted() { return lv_color_hex(0xB8AB97); }
+inline lv_color_t creamHint() { return lv_color_hex(0x8C8273); }
 
 // Whole degrees as every drinks screen shows them, so that 86.5 reads the same everywhere (half away from zero).
 inline int wholeDegrees(float c) { return static_cast<int>(std::lround(c)); }
@@ -152,7 +155,7 @@ inline void setY(lv_obj_t *obj, lv_coord_t y) {
 // Between the boiler's target and a warm group head (#380): brewing is allowed, after a question. In the status bar,
 // in one place on the drinks and the brew screen, as the bar's other states.
 constexpr int kGroupHintX = 232; // the bar's free middle, between the temperature and the icons
-constexpr int kDownArrowX = 322; // the sheet's arrow: right of the hint's longest text, left of the Wi-Fi icon
+constexpr int kDownArrowX = 306; // the sheet's arrow: right of the hint's longest text, left of the Wi-Fi icon
 inline lv_obj_t *groupHint() {
     lv_obj_t *l = label(lv_layer_top(), &drinks_font_text_16, lv_color_hex(0xFFB054));
     lv_label_set_text(l, "Group warming");

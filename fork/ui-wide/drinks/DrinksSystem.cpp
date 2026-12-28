@@ -53,11 +53,11 @@ constexpr int kStartTextY = 186;
 constexpr uint32_t kFillMs = 300;
 const lv_color_t kStartCoffee = lv_color_hex(0x965C32);
 const lv_color_t kCream = cream();
-const lv_color_t kGrey = lv_color_hex(0xB8BCC4);
+const lv_color_t kGrey = creamMuted();
 const lv_color_t kAmber = lv_color_hex(0xFFB054);
 const lv_color_t kFault = lv_color_hex(0xFF6A4D);
 const lv_color_t kClockDim = lv_color_hex(0x5E5A52); // the idle clock: readable across the room, not glaring
-const lv_color_t kHintDim = lv_color_hex(0x43474E);  // no brighter than the clock
+const lv_color_t kHintDim = lv_color_hex(0x4A453D);  // no brighter than the clock
 const lv_color_t kStopRed = lv_color_hex(0xC0392B);
 const lv_color_t kCleaning = lv_color_hex(0x5A8C8C);
 const lv_color_t kWaterPill = lv_color_hex(0x5E7FA6);
@@ -268,7 +268,7 @@ void DrinksSystem::buildAccess() {
     lv_obj_add_event_cb(_continue, onContinue, LV_EVENT_CLICKED, this);
 
     // Info goes back on a swipe up, as the drinks' other screens, or on a tap.
-    _backHint = label(_access, &lv_font_montserrat_14, lv_color_hex(0x8A8F99));
+    _backHint = label(_access, &lv_font_montserrat_14, creamHint());
     lv_label_set_text(_backHint, LV_SYMBOL_UP);
     lv_obj_update_layout(_backHint);
     centreAt(_backHint, kWidth / 2, kHintY);
@@ -304,7 +304,7 @@ void DrinksSystem::buildProgram() {
     _programTrack = plain(_program);
     lv_obj_set_size(_programTrack, kBarW, 6);
     lv_obj_set_style_radius(_programTrack, 3, 0);
-    lv_obj_set_style_bg_color(_programTrack, lv_color_white(), 0);
+    lv_obj_set_style_bg_color(_programTrack, kCream, 0);
     lv_obj_set_style_bg_opa(_programTrack, 80, 0);
     lv_obj_set_pos(_programTrack, kBarX, kTotalY - 3);
     _programBar = plain(_programTrack);
@@ -389,7 +389,8 @@ void DrinksSystem::loop() {
     if (updateStart(now))
         want = View::Start;
     show(want);
-    if (_view == View::Hidden || _view == View::Start || (now - _lastUpdateMs < kUpdateMs && _lastUpdateMs != 0))
+    if (_view == View::Hidden || _view == View::Start ||
+        (now - _lastUpdateMs < kUpdateMs && _lastUpdateMs != 0 && !_ui->barDegreesChanged()))
         return;
     _lastUpdateMs = now;
     if (_view == View::Standby)
@@ -590,7 +591,7 @@ void DrinksSystem::updateProgram() {
         char buf[24];
         std::snprintf(buf, sizeof(buf), "Target %d\xC2\xB0", wholeDegrees(target));
         step = buf;
-        std::snprintf(a, sizeof(a), "%d\xC2\xB0", wholeDegrees(now));
+        std::snprintf(a, sizeof(a), "%d\xC2\xB0", _ui->barDegrees());
         if (boiler.coolingSecondsLeft >= 0)
             mmss(b, sizeof(b), "", static_cast<float>(boiler.coolingSecondsLeft));
         else

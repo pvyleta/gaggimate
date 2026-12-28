@@ -1771,6 +1771,8 @@ class DrinksHotBoilerTests(DrinksScreenTest):
     ASK_BG = (8, 12, 16)  # the question's background, 0x0A0E14 on the panel
     YES = (358, 186)  # the question's second answer: Cool, or Brew now
     OK = (268, 186)  # the only answer to how the cooling ended
+    BAR_TEMP = (0, 0, 60, 26)  # the status bar's temperature
+    NUMBER = (100, 40, 436, 170)  # the big number, above its line
 
     def boiler(self, temp, hold=True):
         body = self.post(f"/sim/boiler?temp={temp}&hold={1 if hold else 0}").decode()
@@ -1784,6 +1786,44 @@ class DrinksHotBoilerTests(DrinksScreenTest):
         if os.environ.get("GM_SIM_SHOT_DIR"):
             with open(os.path.join(os.environ["GM_SIM_SHOT_DIR"], f"{name}.bmp"), "wb") as f:
                 f.write(self.post("/sim/screenshot"))
+
+    def bright(self, bmp, x0, y0, x1, y1):
+        """Which pixels of a part of the screen are lit, as one string: the same text gives the same string."""
+        offset, width, height, bpp = struct.unpack("<I", bmp[10:14])[0], *struct.unpack("<ii", bmp[18:26]), bmp[28]
+        size, row = bpp // 8, (bpp // 8 * width + 3) & ~3
+        lit = []
+        for y in range(y0, y1, 2):
+            at = offset + (height - 1 - y if height > 0 else y) * row
+            lit += ["1" if max(bmp[at + x * size : at + x * size + 3]) > 90 else "0" for x in range(x0, x1)]
+        return "".join(lit)
+
+    def test_the_bar_and_the_big_number_change_together(self):
+        self.boiler(93, hold=False)  # skips at once on a build without the check
+        self.home([{"id": "t-a", "name": "A", "weight": 36}])
+        self.addCleanup(lambda: self.post("/sim/boiler?temp=93&hold=0"))
+        self.boiler(119)
+        time.sleep(2)
+        pairs = []
+        for step in range(14):
+            self.boiler(119 - 0.3 * step)
+            until = time.monotonic() + 0.9
+            while time.monotonic() < until:
+                bmp = self.post("/sim/screenshot")
+                pairs.append((self.bright(bmp, *self.BAR_TEMP), self.bright(bmp, *self.NUMBER)))
+        # A picture taken while a frame was being drawn can hold half of it: only what two in a row show counts.
+        def differs(a, b, pixels):  # the big number's colour changes too, which moves a few pixels of its edges
+            return sum(x != y for x, y in zip(a, b)) > pixels
+
+        def same(a, b):
+            return not differs(a[0], b[0], 0) and not differs(a[1], b[1], 200)
+
+        steady = [pair for pair, following in zip(pairs, pairs[1:]) if same(pair, following)]
+        changes = 0
+        for before, after in zip(steady, steady[1:]):
+            bar, number = differs(before[0], after[0], 0), differs(before[1], after[1], 200)
+            self.assertEqual(bar, number, "the bar's temperature and the big number changed at different times")
+            changes += number
+        self.assertGreaterEqual(changes, 3, "the big number did not change")
 
     def test_start_cools_a_boiler_too_hot_after_a_question(self):
         self.boiler(93, hold=False)  # skips at once on a build without the check

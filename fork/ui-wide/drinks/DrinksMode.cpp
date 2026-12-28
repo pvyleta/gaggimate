@@ -32,7 +32,7 @@ constexpr int kPillY = 174 - kTop;   // the activity's pill, under the action's 
 constexpr float kSteamReadyC = 5.0f; // as upstream counts steam ready: within this of its target
 
 const lv_color_t kCream = cream();
-const lv_color_t kMuted = lv_color_hex(0xB8BCC4);
+const lv_color_t kMuted = creamMuted();
 const lv_color_t kCold = lv_color_hex(0x6E9BFF); // the drinks' warm-up blend, cold to warm
 const lv_color_t kHot = lv_color_hex(0xFFB054);
 const lv_color_t kStopRed = lv_color_hex(0xC0392B);
@@ -109,7 +109,7 @@ void DrinksMode::build() {
     _actionLabel = label(_root, &drinks_font_text_20, kCream);
     _badge.build(_root, kButtonD, kColumnX[3], kButtonY, kPillY, &drinks_font_text_16);
 
-    lv_obj_t *up = label(_root, &lv_font_montserrat_14, lv_color_hex(0x8A8F99));
+    lv_obj_t *up = label(_root, &lv_font_montserrat_14, creamHint());
     lv_label_set_text(up, LV_SYMBOL_UP);
     lv_obj_update_layout(up);
     centreAt(up, kWidth / 2, kHintY);
@@ -134,7 +134,7 @@ void DrinksMode::loop() {
     if (mode != _shownMode)
         show(mode);
     const uint32_t now = lv_tick_get();
-    if (now - _lastUpdateMs < kUpdateMs)
+    if (now - _lastUpdateMs < kUpdateMs && !_ui->barDegreesChanged())
         return;
     _lastUpdateMs = now;
     update();
@@ -210,7 +210,7 @@ void DrinksMode::update() {
     } else {
         const float temp = _controller->getCurrentTemp();
         const float target = _controller->getTargetTemp();
-        std::snprintf(buf, sizeof(buf), "%d", static_cast<int>(std::lround(temp)));
+        std::snprintf(buf, sizeof(buf), "%d", _ui->barDegrees());
         setNumber(buf, true);
         setText(_unit, "\xC2\xB0"
                        "C");

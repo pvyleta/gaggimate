@@ -30,6 +30,8 @@ class DrinksHome {
   public:
     DrinksHome(Controller *controller, DefaultUI *ui);
 
+    // The dark themes' white becomes the drinks' cream. Before ui_init().
+    static void creamThemes();
     void init();
     // Every UI loop. Shows the home over the brew screen when the machine idles in brew mode, hides it otherwise.
     void loop(ScreensEnum current, ScreensEnum target);

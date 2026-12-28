@@ -17,7 +17,7 @@ using namespace drinks_ui;
 const lv_color_t kCream = cream();
 const lv_color_t kPressure = lv_color_hex(0x5B9BFF);
 const lv_color_t kFlow = lv_color_hex(0x3CC8B4);
-const lv_color_t kMutedText = lv_color_hex(0xB8BCC4);
+const lv_color_t kMutedText = creamMuted();
 constexpr int kChartX = 40;                                        // right of the bar scale
 constexpr int kChartW = kColumnX[3] - kButtonD / 2 - 46 - kChartX; // the weight scale, then the back button
 constexpr int kChartY = 32;
