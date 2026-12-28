@@ -8,14 +8,14 @@ const ui = {
   start: $('wfp-start'),
   status: $('wfp-status'),
   found: $('wfp-found'),
+  ssid: $('wfp-ssid'),
   password: $('wfp-password'),
   copy: $('wfp-copy'),
 };
 
 const MESSAGES = {
-  open: 'The Wi-Fi GaggiMate has no password.',
   joined: 'The module is on your home Wi-Fi: open http://gaggimate.local/.',
-  timeout: 'The log shows no password. Try again.',
+  timeout: 'The log does not show the Wi-Fi. Try again.',
   silent: 'The module sent nothing. On a two-port board, use the port marked COM or UART.',
 };
 
@@ -41,10 +41,13 @@ async function start() {
     showStatus('Restarting the module and reading its log. This takes up to a minute.');
     const outcome = await readAccessPoint(port);
     if (outcome.kind === 'password') {
+      ui.ssid.textContent = outcome.ssid;
       ui.password.textContent = outcome.password;
       ui.copy.textContent = 'Copy';
       ui.found.hidden = false;
       showStatus('');
+    } else if (outcome.kind === 'open') {
+      showStatus(`The Wi-Fi ${outcome.ssid} has no password.`);
     } else {
       showStatus(MESSAGES[outcome.kind]);
     }

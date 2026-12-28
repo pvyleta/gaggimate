@@ -13,6 +13,10 @@ class NoWifiTests(unittest.TestCase):
             self.assertIn(step, text)
         self.assertEqual(sorted(steps, key=text.index), steps, text)
 
+    def test_the_access_point_has_the_end_of_the_mac_address_in_its_name(self):
+        with open(os.environ["GM_SIM_LOG"], encoding="utf-8", errors="replace") as f:
+            self.assertRegex(f.read(), r"SSID: +GaggiMate-1100\b")
+
 
 if __name__ == "__main__":
     unittest.main()

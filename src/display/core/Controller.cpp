@@ -53,6 +53,7 @@
 #include <display/plugins/SmartGrindPlugin.h>
 #include <display/plugins/WebUIPlugin.h>
 #include <display/plugins/mahlkonig/MahlkonigPlugin.h>
+#include <display/util/ApSsid.h>
 #include <display/util/FsUtil.h>
 #ifndef GAGGIMATE_SIM // network/BLE plugins are device-only
 #include <display/plugins/BLEScalePlugin.h>
@@ -710,12 +711,13 @@ void Controller::startAccessPoint() {
     WiFi.setAutoReconnect(false);
     WiFi.mode(WIFI_AP_STA);
     WiFi.softAPConfig(WIFI_AP_IP, WIFI_AP_IP, WIFI_SUBNET_MASK);
-    WiFi.softAP(WIFI_AP_SSID, secured ? apPassword.c_str() : nullptr);
+    const String ssid = apSsid();
+    WiFi.softAP(ssid.c_str(), secured ? apPassword.c_str() : nullptr);
     WiFi.setTxPower(WIFI_POWER_19_5dBm);
     // Credentials block so headless users can read the AP login from serial.
     ESP_LOGI(LOG_TAG, "========================================");
     ESP_LOGI(LOG_TAG, "  WiFi Access Point started");
-    ESP_LOGI(LOG_TAG, "  SSID:     %s", WIFI_AP_SSID);
+    ESP_LOGI(LOG_TAG, "  SSID:     %s", ssid.c_str());
     if (secured) {
         ESP_LOGI(LOG_TAG, "  Password: %s", apPassword.c_str());
     } else {

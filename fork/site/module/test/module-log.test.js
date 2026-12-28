@@ -5,7 +5,7 @@ import { createLogParser, readAccessPoint } from '../module-log.js';
 
 const prefix = '[  2514][I][Controller.cpp:712] startAccessPoint(): [Controller] ';
 const accessPoint = password =>
-  ['========', '  WiFi Access Point started', '  SSID:     GaggiMate', `  Password: ${password}`]
+  ['========', '  WiFi Access Point started', '  SSID:     GaggiMate-1A2B', `  Password: ${password}`]
     .map(line => `${prefix}${line}\r\n`)
     .join('');
 const joined = `${prefix}Connected to Home with IP address 192.0.2.7\r\n`;
@@ -50,7 +50,7 @@ test('finds the password in a log cut anywhere', () => {
   for (let cut = 0; cut < log.length; cut++) {
     const parse = createLogParser();
     const outcome = parse(log.slice(0, cut)) ?? parse(log.slice(cut));
-    assert.deepEqual(outcome, { kind: 'password', password: 'aB3dE6gH9k' });
+    assert.deepEqual(outcome, { kind: 'password', ssid: 'GaggiMate-1A2B', password: 'aB3dE6gH9k' });
   }
 });
 
@@ -65,13 +65,19 @@ test('ignores a password outside the access point block', () => {
 });
 
 test('tells an open network and a joined home Wi-Fi apart', () => {
-  assert.deepEqual(createLogParser()(accessPoint('<open network>')), { kind: 'open' });
+  assert.deepEqual(createLogParser()(accessPoint('<open network>')), { kind: 'open', ssid: 'GaggiMate-1A2B' });
   assert.deepEqual(createLogParser()(joined), { kind: 'joined' });
+});
+
+test('gives no password without the name of its network', () => {
+  const garbled = log => log.replace('SSID:', 'S\u0000ID:');
+  assert.equal(createLogParser()(garbled(accessPoint('aB3dE6gH9k'))), null);
+  assert.equal(createLogParser()(garbled(accessPoint('<open network>'))), null);
 });
 
 test('restarts the module, reads the password and closes the port', async () => {
   const port = mockPort(['boot\r\n', accessPoint('aB3dE6gH9k')]);
-  assert.deepEqual(await readAccessPoint(port), { kind: 'password', password: 'aB3dE6gH9k' });
+  assert.deepEqual(await readAccessPoint(port), { kind: 'password', ssid: 'GaggiMate-1A2B', password: 'aB3dE6gH9k' });
   assert.deepEqual(port.opened, { baudRate: 115200 });
   assert.deepEqual(port.signals, [
     { dataTerminalReady: false, requestToSend: true },
