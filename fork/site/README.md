@@ -4,6 +4,8 @@ The source of the GitHub Pages site that tells Gaggiuino owners how to install t
 `going-back.md` (back to Gaggiuino), `flash.md` (both boards from the browser, code in `flash/`, `stlink/` and `module/`),
 `blackpill.md` (a pointer to it, for old links) and `assets/`. `_layouts/default.html` and `assets/site.css` replace the
 theme's look with a light and dark one that follows the system setting, with a toggle the browser remembers.
+`_layouts/flash.html` and `assets/flash.css` are the flash page's own: laid out like GaggiMate's flasher
+(https://ota.gaggimate.eu), in amber and with its own name, so that nobody takes one for the other.
 `.github/workflows/fork-pages.yml` builds it with Jekyll and publishes it with the firmware the flash page offers:
 `fork/scripts/release/site_firmware.py` fetches the files of the last 5 releases and 3 test builds, about 4 MB each, into
 `firmware/` (generated, not in git) with an ESP Web Tools manifest for each and the list in `versions.json`. A version
@@ -22,7 +24,7 @@ transport of webstlink (`stlink/webstlink/`, MIT), and `stlink/flasher.js` is th
 "fork/site/stlink/test/*.test.js"` runs it against a simulated ST-Link and chip (CI's `doc-refs` job runs it too); only a
 real BlackPill shows that it works on hardware.
 
-The module card: ESP Web Tools' button installs the picked version. "Show the Wi-Fi password" is `module/module-log.js`,
+The module card: ESP Web Tools' button installs the picked version. "Show Wi-Fi password" is `module/module-log.js`,
 which restarts the module over Web Serial and finds the password in its log, and `module/wifi-password.js`, the page's
 side; the password and its QR code (`module/qrcode/`, vendored, MIT) stay in the page. "Change Wi-Fi" is the Improv
 project's button; the module answers it on its COM port in builds with `GM_IMPROV_UART0`. `node --test
