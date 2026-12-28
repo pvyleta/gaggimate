@@ -47,7 +47,7 @@ constexpr float SHEET_SETTLES_FROM = 0.5f;
 constexpr float THROW_MS = 150; // a row let go moves on as far as its speed would take it in this time
 // Swipes that follow on each other keep the UI task waiting. The last one caught still has 2 s before FollowLimit ends it.
 constexpr uint32_t CATCH_UNTIL_MS = FollowLimit::LONGEST_MS - 2000;
-constexpr uint32_t REST_MS = 60;   // a touch beside a settling row hurries it to its place
+constexpr uint32_t REST_MS = 60;   // a touch beside a settling row, or on a settling sheet, hurries it to its place
 constexpr uint32_t CATCH_MS = 100; // a settled row waits this long for the next swipe: LVGL then draws, blind to the touch
 constexpr int PAST_END = 3;        // past its end, a row moves this many times less than the finger
 constexpr int GAP_PX = 48;         // between the old and the new picture when they slide sideways
@@ -537,7 +537,16 @@ void WideDriver::pushStrip(const StripSlide &slide, int x) {
     panel->endWrite();
 }
 
-bool WideDriver::pullSheet(const SheetPull &pull) {
+// Where the area starts in LVGL's frame: in direct mode its one buffer holds the whole picture.
+uint16_t *WideDriver::frameAt(const FrameArea &area) {
+    return static_cast<uint16_t *>(lv_disp_get_default()->driver->draw_buf->buf1) + area.y * WIDTH + area.x;
+}
+
+bool WideDriver::pullSheet(const SheetPull &asked) {
+    SheetPull pull = asked;
+    uint16_t *frame = frameAt(pull.area);
+    if (pull.sheet == nullptr)
+        pull.sheet = frame; // LVGL draws nothing while this runs
     const FrameAnimation pending = animation;
     animation = FrameAnimation{};
     animation.change = pull.opening ? FrameChange::SlideDown : FrameChange::SlideUp;
@@ -557,8 +566,19 @@ bool WideDriver::pullSheet(const SheetPull &pull) {
     const bool ends = settle == pull.opening;
     const float target = ends ? h : 0.0f;
     const auto duration = static_cast<uint32_t>(SLIDE_MS * std::max(fabsf(target - open) / h, 0.3f));
-    ease(open, target, duration, [&](float at) { pushSheet(pull, static_cast<int>(at)); });
+    const uint32_t settlesAt = millis();
+    for (uint32_t t = 0; t < duration; t = millis() - settlesAt) {
+        const float at = eased(open, target, static_cast<float>(t) / duration);
+        pushSheet(pull, static_cast<int>(at));
+        if (fingerLands()) { // LVGL gets it next, as a touch that has passed the guard
+            ease(at, target, std::min(REST_MS, duration - t), [&](float to) { pushSheet(pull, static_cast<int>(to)); });
+            break;
+        }
+    }
     pushSheet(pull, static_cast<int>(target));
+    const uint16_t *shown = ends ? pull.sheet : pull.under;
+    for (int y = 0; shown != frame && y < pull.area.h; y++)
+        memcpy(frame + y * WIDTH, shown + y * pull.stride, pull.area.w * sizeof(uint16_t));
     return ends;
 }
 

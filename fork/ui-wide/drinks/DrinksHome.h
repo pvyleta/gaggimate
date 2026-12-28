@@ -49,8 +49,8 @@ class DrinksHome {
     // Whether another drinks screen lies over the home: the brew screen, a shot or a mode screen.
     void coveredBy(std::function<bool()> covered) { _coveredBy = std::move(covered); }
     void onIdleDrink(std::function<void(const drinks::Drink &)> idle) { _idleDrink = std::move(idle); }
-    // The drinks as they show, without the sheet, if the picture taken for the sheet is current and `bytes` long.
-    const void *pictureOfDrinks(uint32_t bytes) const;
+    // The picture taken for the sheet, if it is current and `bytes` long.
+    drinks_ui::DrinksPicture pictureOfDrinks(uint32_t bytes) const;
 
   private:
     enum class Sheet : uint8_t { None, Status, Descale };
@@ -137,6 +137,8 @@ class DrinksHome {
     void *_sheetBuf = nullptr;
     uint32_t _pullBytes = 0;
     bool _pullStale = true;
+    uint32_t _version = 1;                                 // see DrinksPicture
+    void changed();                                        // the drinks or the sheet look different
     ScreensEnum _fontScreen = static_cast<ScreensEnum>(0); // the screen the status bar's font was last set on
     uint32_t _shotBytes = 0;
     lv_coord_t _slidTo = 0;    // where the driver's slide settled

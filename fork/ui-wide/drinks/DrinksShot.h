@@ -31,7 +31,7 @@ class DrinksShot {
     // The drink's brew screen, idle: its target and a start button. The brew switch or start runs it.
     void open(const drinks::Drink &drink, lv_obj_t *under = nullptr); // under: what the brew screen slides over
     // The picture of the drinks the home keeps for its own sheet, if it is current: the slide need not take its own.
-    void pictureOfUnder(std::function<const void *(uint32_t bytes)> picture) { _underPicture = std::move(picture); }
+    void pictureOfUnder(std::function<drinks_ui::DrinksPicture(uint32_t bytes)> picture) { _underPicture = std::move(picture); }
     // Whether the drinks are up: leaving the summary waits for them.
     void homeShown(std::function<bool()> shown) { _homeShown = std::move(shown); }
     // While hidden: the drink's brew screen drawn ahead, so that a tap opens it at once. Cheap when it is already.
@@ -86,8 +86,9 @@ class DrinksShot {
     uint32_t _slideBytes = 0;
     std::string _drinkName; // as set, for the graph's title: the label may hold it cut short
     std::string _profileName;
-    std::string _preparedKey; // what _slideSheet shows of a brew screen drawn ahead; empty: nothing
-    std::function<const void *(uint32_t bytes)> _underPicture;
+    std::string _preparedKey; // the brew screen that _slideSheet shows; empty: none
+    std::function<drinks_ui::DrinksPicture(uint32_t bytes)> _underPicture;
+    uint32_t _underVersion = 0;       // of the drinks in _slideUnder; 0: unknown
     std::vector<lv_color_t> _bandBuf; // the band pushRows sends
     // A label over the band, drawn once over black: its pixels are its colour scaled by its coverage, so it can be
     // laid over the coffee in the band without LVGL drawing it again each frame.
@@ -148,11 +149,12 @@ class DrinksShot {
     void placeNumber();
     std::string keyOf(const drinks::Drink &drink) const; // all a brew screen shows of the drink
     void fill(const drinks::Drink &drink);
+    bool takeSheet(const drinks::Drink &drink); // the filled brew screen into _slideSheet; false if it could not
     void setChildren(View view);
     void tintStatusBar();
     bool slideBuffers();
-    bool takeSlide(bool sheetTaken = false); // the pictures for slideIn and pullOut; false if it could not
-    void slideIn(bool sheetTaken);
+    const uint16_t *drinksUnder(); // their picture, for slideIn and pullOut; null if it could not be taken
+    void slideIn(const drinks::Drink &drink, bool sheetTaken);
     bool pullOut(); // under the finger, back to the drinks; false if the driver cannot
     void leave();
     void setCaption(const std::string &name, const std::string &profile);
