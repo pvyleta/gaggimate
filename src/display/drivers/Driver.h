@@ -47,7 +47,9 @@ struct StripSlide {
 
 // A sheet that the finger pulls down over what shows, or pushes back up. Row r of either picture starts at r * stride.
 struct SheetPull {
-    const uint16_t *sheet = nullptr; // the open sheet as LVGL draws it, as big as area
+    // The open sheet as LVGL draws it, as big as area. Null for a pullSheet() that closes it: what shows there now, with
+    // the screen's width as the stride.
+    const uint16_t *sheet = nullptr;
     const uint16_t *under = nullptr; // what it covers, as big as area
     int16_t stride = 0;              // pixels per row of both pictures
     FrameArea area{};                // where the open sheet sits
@@ -81,6 +83,7 @@ class Driver {
     virtual int16_t slideStrip(const StripSlide &slide) { return slide.start; }
     virtual bool canPullSheet() const { return false; }
     // Called with the finger down. Blocks until it has lifted and the sheet has settled, and returns whether it is open then.
+    // LVGL's frame then holds what the panel shows, so the caller need not have the area drawn again.
     virtual bool pullSheet(const SheetPull &pull) { return pull.opening; }
     virtual bool canSlideSheet() const { return false; }
     // Slides the sheet all the way down (opening) or up, with no finger. Blocks until it is there.

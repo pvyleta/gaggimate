@@ -24,8 +24,6 @@
 #include <display/core/process/BrewProcess.h>
 #include <display/core/process/GrindProcess.h>
 #include <display/ui/default/DefaultUI.h>
-#include <display/ui/default/eez/eez-flow.h>
-#include <display/ui/default/eez/screens.h>
 #include <display/util/PsramStlAllocator.h>
 #include <string_view>
 #include <vector>
@@ -246,7 +244,6 @@ void DrinksShot::show(View view) {
         tintStatusBar();
         return;
     }
-    _preparedKey.clear(); // the picture drawn ahead is now in use, or out of date
     lv_obj_clear_flag(_root, LV_OBJ_FLAG_HIDDEN);
     lv_obj_move_foreground(_root);
     setChildren(view);
@@ -928,15 +925,15 @@ std::string DrinksShot::keyOf(const drinks::Drink &drink) const {
     const guard_view::GuardView boiler = guard_view::guardView(_controller);
     const int hot = boiler.tooHot ? _ui->barDegrees() : 0; // as showBoiler() draws it
     return drink.id + "|" + drink.name + "|" + p.label.c_str() + buf + (_controller->drinkGrindsNow() ? "g" : "b") +
-           std::to_string(hot) + (boiler.cooling == guard_view::GuardView::Cooling::Possible ? "c" : "");
+           std::to_string(hot) + (boiler.cooling == guard_view::GuardView::Cooling::Possible ? "c" : "") +
+           (group_view::groupView(_controller).held ? "h" : ""); // Start is dimmed
 }
 
 void DrinksShot::prepare(const drinks::Drink &drink) {
 #if defined(GM_DRIVER_PULLS_SHEET)
     if (_view != View::Hidden)
         return;
-    std::string key = keyOf(drink);
-    if (key == _preparedKey)
+    if (keyOf(drink) == _preparedKey)
         return;
     Driver *driver = _ui->getPanelDriver();
     if (driver == nullptr || !driver->canSlideSheet() || !slideBuffers())
@@ -944,15 +941,25 @@ void DrinksShot::prepare(const drinks::Drink &drink) {
     // Hidden, so nothing of this reaches the panel; a snapshot draws its object all the same.
     fill(drink);
     setChildren(View::Ready);
-    lv_img_dsc_t dsc;
-    lv_obj_update_layout(_root);
-    if (lv_snapshot_take_to_buf(_root, LV_IMG_CF_TRUE_COLOR, &dsc, _slideSheet, _slideBytes) == LV_RES_OK &&
-        dsc.header.w == kWidth)
-        _preparedKey = std::move(key);
-    else
-        _preparedKey.clear();
+    takeSheet(drink);
 #else
     (void)drink;
+#endif
+}
+
+bool DrinksShot::takeSheet(const drinks::Drink &drink) {
+#if defined(GM_DRIVER_PULLS_SHEET)
+    _preparedKey.clear();
+    lv_img_dsc_t dsc;
+    lv_obj_update_layout(_root);
+    if (lv_snapshot_take_to_buf(_root, LV_IMG_CF_TRUE_COLOR, &dsc, _slideSheet, _slideBytes) != LV_RES_OK ||
+        dsc.header.w != kWidth)
+        return false;
+    _preparedKey = keyOf(drink);
+    return true;
+#else
+    (void)drink;
+    return false;
 #endif
 }
 
@@ -964,7 +971,7 @@ void DrinksShot::open(const drinks::Drink &drink, lv_obj_t *under) {
     _backAfterCooling = false;
     _under = under;
     show(View::Ready);
-    slideIn(drawn); // down over the drinks, by itself
+    slideIn(drink, drawn); // down over the drinks, by itself
     // From the slide's end: the panel reads no touch while it slides, so a second tap is read only after it.
     _openedAtMs = lv_tick_get();
 }
@@ -1259,47 +1266,50 @@ bool DrinksShot::slideBuffers() {
         _slideSheet = lv_mem_alloc(bytes);
         _slideBytes = _slideUnder != nullptr && _slideSheet != nullptr ? bytes : 0;
         _preparedKey.clear();
+        _underVersion = 0;
     }
     return _slideBytes > 0;
 }
 
-bool DrinksShot::takeSlide(bool sheetTaken) {
+const uint16_t *DrinksShot::drinksUnder() {
 #if defined(GM_DRIVER_PULLS_SHEET)
-    // The brew screen as it shows, and the drinks under it: what the driver slides between. Each picture costs
-    // about a tenth of a second on the module, so one that is already at hand is copied or kept.
+    // A picture costs about a tenth of a second on the module, so one that is still right is used again.
     if (_under == nullptr || !slideBuffers())
-        return false;
-    const uint32_t bytes = lv_snapshot_buf_size_needed(_root, LV_IMG_CF_TRUE_COLOR);
-    lv_img_dsc_t dsc;
-    const void *drinks = _underPicture ? _underPicture(bytes) : nullptr;
-    if (drinks != nullptr)
-        std::memcpy(_slideUnder, drinks, bytes);
-    else if (lv_snapshot_take_to_buf(_under, LV_IMG_CF_TRUE_COLOR, &dsc, _slideUnder, _slideBytes) != LV_RES_OK ||
-             dsc.header.w != kWidth)
-        return false;
-    if (sheetTaken)
-        return true;
-    lv_obj_update_layout(_root);
-    return lv_snapshot_take_to_buf(_root, LV_IMG_CF_TRUE_COLOR, &dsc, _slideSheet, _slideBytes) == LV_RES_OK &&
-           dsc.header.w == kWidth;
+        return nullptr;
+    const DrinksPicture drinks = _underPicture ? _underPicture(_slideBytes) : DrinksPicture{};
+    if (drinks.pixels != nullptr)
+        return static_cast<const uint16_t *>(drinks.pixels);
+    if (drinks.version == 0 || drinks.version != _underVersion) {
+        _underVersion = 0;
+        lv_img_dsc_t dsc;
+        if (lv_snapshot_take_to_buf(_under, LV_IMG_CF_TRUE_COLOR, &dsc, _slideUnder, _slideBytes) != LV_RES_OK ||
+            dsc.header.w != kWidth)
+            return nullptr;
+        _underVersion = drinks.version;
+    }
+    return static_cast<const uint16_t *>(_slideUnder);
 #else
-    (void)sheetTaken;
-    return false;
+    return nullptr;
 #endif
 }
 
-void DrinksShot::slideIn(bool sheetTaken) {
+void DrinksShot::slideIn(const drinks::Drink &drink, bool sheetTaken) {
 #ifdef GM_DRIVER_PULLS_SHEET
     Driver *driver = _ui->getPanelDriver();
-    if (driver == nullptr || !driver->canSlideSheet() || !takeSlide(sheetTaken))
+    if (driver == nullptr || !driver->canSlideSheet())
         return;
     SheetPull slide;
+    slide.under = drinksUnder();
+    if (slide.under == nullptr || !(sheetTaken || takeSheet(drink)))
+        return;
     slide.sheet = static_cast<const uint16_t *>(_slideSheet);
-    slide.under = static_cast<const uint16_t *>(_slideUnder);
     slide.stride = static_cast<int16_t>(kWidth);
     slide.area = {0, static_cast<int16_t>(kTop), static_cast<int16_t>(kWidth), static_cast<int16_t>(kHeight)};
     slide.opening = true;
     driver->slideSheet(slide); // returns once it has settled; LVGL's next frame is the same picture
+#else
+    (void)drink;
+    (void)sheetTaken;
 #endif
 }
 
@@ -1307,19 +1317,25 @@ bool DrinksShot::pullOut() {
 #ifdef GM_DRIVER_PULLS_SHEET
     Driver *driver = _ui->getPanelDriver();
     lv_indev_t *indev = lv_indev_get_act();
-    if (indev == nullptr || driver == nullptr || !driver->canPullSheet() || !takeSlide())
+    if (indev == nullptr || driver == nullptr || !driver->canPullSheet())
         return false;
-    SheetPull pull;
-    pull.sheet = static_cast<const uint16_t *>(_slideSheet);
-    pull.under = static_cast<const uint16_t *>(_slideUnder);
+    SheetPull pull; // no picture of this screen: the driver moves what shows, so the finger need not wait for one
+    pull.under = drinksUnder();
+    if (pull.under == nullptr)
+        return false;
     pull.stride = static_cast<int16_t>(kWidth);
     pull.area = {0, static_cast<int16_t>(kTop), static_cast<int16_t>(kWidth), static_cast<int16_t>(kHeight)};
     pull.opening = false;
     const bool open = driver->pullSheet(pull); // returns once the finger has lifted and it has settled
     lv_indev_wait_release(indev);
     lv_indev_reset(indev, nullptr);
-    if (!open)
-        leave();
+    lv_disp_trig_activity(nullptr); // LVGL saw no touch meanwhile: no picture is taken before the next swipe has had its chance
+    if (open)
+        return true;
+    if (_view == View::Ready && _homeShown && _homeShown())
+        withoutRedraw([this] { leave(); });
+    else
+        leave(); // the drinks are not up: a summary waits for them, or another screen has come under the brew screen
     return true;
 #else
     return false;

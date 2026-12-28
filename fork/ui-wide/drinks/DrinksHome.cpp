@@ -267,7 +267,7 @@ void DrinksHome::placeSheetActions() {
         centreAt(_sheetButtons[action], x, kSheetButtonY);
         lv_obj_set_pos(_sheetNames[action], x - lv_obj_get_width(_sheetNames[action]) / 2, kSheetNameTop);
     }
-    _pullStale = true;
+    changed();
 }
 
 void DrinksHome::buildAsk() {
@@ -588,7 +588,7 @@ void DrinksHome::update(uint32_t now) {
     const bool number = warm_up::showNumber(warm, now, _lastTouchMs, _touched);
     if (number != _showingNumber) {
         _showingNumber = number;
-        _pullStale = true;
+        changed();
         if (number)
             showSheet(Sheet::None);
     }
@@ -687,8 +687,16 @@ void DrinksHome::update(uint32_t now) {
     }
 }
 
-const void *DrinksHome::pictureOfDrinks(uint32_t bytes) const {
-    return !_pullStale && _pullBytes >= bytes && _sheetShown == Sheet::None && !_showingNumber ? _underBuf : nullptr;
+void DrinksHome::changed() {
+    _pullStale = true;
+    if (++_version == 0)
+        _version = 1;
+}
+
+drinks_ui::DrinksPicture DrinksHome::pictureOfDrinks(uint32_t bytes) const {
+    if (_sheetShown != Sheet::None || _showingNumber || fading())
+        return {};
+    return {!_pullStale && _pullBytes >= bytes ? _underBuf : nullptr, _version};
 }
 
 void DrinksHome::rebuildDrinks() {
@@ -723,7 +731,7 @@ void DrinksHome::rebuildDrinks() {
     lv_obj_clean(_row);
     lv_obj_set_size(_row, std::max<lv_coord_t>(static_cast<lv_coord_t>(_drinks.size()) * kColumnW, kWidth), kStripH);
     _shotStale = true;
-    _pullStale = true;
+    changed();
     _cells.clear();
     for (size_t i = 0; i < _drinks.size(); i++) {
         const drinks::Drink &d = _drinks[i];
@@ -810,7 +818,7 @@ void DrinksHome::applySelection() {
             continue; // a style set redraws, even to the same value
         c.selected = selected ? 1 : 0;
         _shotStale = true;
-        _pullStale = true;
+        changed();
         lv_obj_set_style_bg_opa(c.button, selected ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
         lv_obj_set_style_img_recolor(c.icon, selected ? lv_color_black() : _ink, 0);
         if (selected)
@@ -822,7 +830,7 @@ void DrinksHome::applySelection() {
 
 void DrinksHome::applyInk() {
     _shotStale = true;
-    _pullStale = true;
+    changed();
     for (Cell &c : _cells) {
         lv_obj_set_style_border_color(c.button, _ink, 0);
         lv_obj_set_style_bg_color(c.button, _ink, 0);
@@ -837,7 +845,7 @@ void DrinksHome::applyInk() {
 }
 
 void DrinksHome::updateDots() {
-    _pullStale = true; // the row moved
+    changed(); // the row moved
     // One dot per drink once they don't all fit; the ones in view are bright.
     const int n = static_cast<int>(_drinks.size());
     if (static_cast<int>(lv_obj_get_child_cnt(_dots)) != (n > 4 ? n : 0)) {
@@ -921,7 +929,8 @@ bool DrinksHome::pullSheetByDriver(bool opening) {
     const bool open = driver->pullSheet(pull); // returns once the finger has lifted and the sheet has settled
     lv_indev_wait_release(indev);
     lv_indev_reset(indev, nullptr);
-    showSheet(open ? Sheet::Status : Sheet::None);
+    lv_disp_trig_activity(nullptr); // LVGL saw no touch meanwhile: no picture is taken before the next swipe has had its chance
+    withoutRedraw([&] { showSheet(open ? Sheet::Status : Sheet::None); });
     return true;
 #else
     (void)opening;
