@@ -1964,7 +1964,12 @@ class DrinksHotBoilerTests(DrinksScreenTest):
         profile.pop("id")
         profile.update(label="Sim 87", temperature=87)
         saved = self.m.request("req:profiles:save", {"profile": profile}, timeout=10)["profile"]["id"]
-        self.addCleanup(lambda: self.m.request("req:profiles:delete", {"id": saved}, timeout=10))
+
+        def delete():  # a selected profile cannot be deleted
+            self.select_profile(self.default_profile()["id"])
+            self.assertNotIn("error", self.m.request("req:profiles:delete", {"id": saved}, timeout=10))
+
+        self.addCleanup(delete)
         drinks = self.m.request("req:drinks:list", timeout=10)["drinks"]
         self.assertNotIn("error", save_drinks(self.m, [dict(d, profile=saved) for d in drinks]))
         self.boiler(91)
