@@ -753,7 +753,32 @@ void Controller::loadIdentity(bool radioReady) {
         ESP_LOGE(LOG_TAG, "Device identity unavailable; continuing without discovery ID");
 }
 
+// BENCH ONLY (#589), never merge: twice in each 90 s phase of the link the display scans, to tell how well it hears.
+static void benchScan(HomeWifiRetry &retry) {
+    static unsigned long nextAt = 45000;
+    static bool asked = false;
+    if (millis() < nextAt)
+        return;
+    retry.stop(); // its tries would change channels meanwhile
+    if (!asked) {
+        asked = true;
+        WiFi.scanNetworks(true);
+        nextAt += 10000;
+        return;
+    }
+    const int n = WiFi.scanComplete();
+    int best = -127;
+    for (int i = 0; i < n; i++)
+        best = std::max<int>(best, WiFi.RSSI(i));
+    ESP_LOGW("BENCH", "link phase %lu: the display hears %d networks, the strongest at %d dBm; mode=%d channel=%d",
+             millis() / 90000, n, best, WiFi.getMode(), WiFi.channel());
+    WiFi.scanDelete();
+    asked = false;
+    nextAt += 20000;
+}
+
 void Controller::loop() {
+    benchScan(homeWifiRetry);
     pollWifiJoin();
 
     // Act on WiFi link-state changes flagged by the (small-stack) event task here

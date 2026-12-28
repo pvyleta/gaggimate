@@ -1,4 +1,5 @@
 #include "GaggiMateClient.h"
+#include <algorithm>
 #include <esp_log.h>
 
 GaggiMateClient::GaggiMateClient() = default;
@@ -33,13 +34,13 @@ void GaggiMateClient::init(const String &deviceName) {
     _link.onReject([this](LinkType) { _ble.disconnect(); }); // only BLE can lose, UART preempts
     _endpoint.begin();
     _ble.init(deviceName);
+    _ble.setSearchEnabled(false);
 
     if (_uart) {
         _uartOta->begin();
         _uartPort->setRxBufferSize(gm_uart::RX_BUFFER_SIZE);
         _uartPort->setTxBufferSize(gm_uart::TX_BUFFER_SIZE);
-        _uartPort->begin(_uartBaud, SERIAL_8N1, _uartRxPin, _uartTxPin);
-        _uart->begin();
+        _uart->begin(); // the bench opens the port in benchLink()
         ESP_LOGI("GaggiMateClient", "Controller link on UART rx=%u tx=%u @ %u baud", _uartRxPin, _uartTxPin,
                  static_cast<unsigned>(_uartBaud));
     }
@@ -48,10 +49,6 @@ void GaggiMateClient::init(const String &deviceName) {
     if (xTaskCreatePinnedToCore(pumpTask, "GaggiMateClient", PUMP_TASK_STACK, this, PUMP_TASK_PRIORITY, &_pumpTaskHandle, 0) ==
         pdPASS) {
         _endpoint.setPumpTask(_pumpTaskHandle);
-        if (_uart) {
-            TaskHandle_t task = _pumpTaskHandle;
-            _uartPort->onReceive([task]() { xTaskNotifyGive(task); });
-        }
     } else {
         _pumpTaskHandle = nullptr;
         ESP_LOGE("GaggiMateClient", "Failed to create pump task; pumping from loop() instead");
@@ -60,7 +57,7 @@ void GaggiMateClient::init(const String &deviceName) {
 
 // The wire keeps listening while BLE carries the session; once it is up, the radio link goes away and stops searching.
 void GaggiMateClient::onLinkSelected(LinkType active) {
-    _ble.setSearchEnabled(active != LinkType::Uart);
+    _ble.setSearchEnabled(false); // bench: no BLE search in any phase
     if (active == LinkType::Uart)
         _ble.disconnect();
 }
@@ -95,11 +92,34 @@ OtaSender *GaggiMateClient::getOtaSender() {
     return &_bleOta;
 }
 
+// BENCH ONLY (#589), never merge: the port to the controller is closed for 90 s from power-on, then open and closed for 90 s
+// each, to tell whether the link or the plain connection silences the access point. Runs on the task that owns the port.
+void GaggiMateClient::benchLink() {
+    static int current = -1;
+    const int phase = std::min<int>(millis() / 90000, 3);
+    if (phase == current)
+        return;
+    current = phase;
+    if (phase % 2 == 1) {
+        _uartPort->begin(_uartBaud, SERIAL_8N1, _uartRxPin, _uartTxPin);
+        TaskHandle_t task = _pumpTaskHandle;
+        _uartPort->onReceive([task]() { xTaskNotifyGive(task); });
+    } else if (phase > 0) {
+        _uartPort->end();
+        pinMode(_uartRxPin, INPUT);
+        pinMode(_uartTxPin, INPUT);
+    }
+    ESP_LOGW("BENCH", "phase %d: link %s, rx=%d tx=%d", phase, phase % 2 == 1 ? "open" : "closed", digitalRead(_uartRxPin),
+             digitalRead(_uartTxPin));
+}
+
 void GaggiMateClient::pumpTask(void *arg) {
     auto *self = static_cast<GaggiMateClient *>(arg);
     for (;;) {
-        if (self->_uart)
+        if (self->_uart) {
+            self->benchLink();
             self->_uart->loop();
+        }
         self->_endpoint.loop();
 #ifdef GM_REMOTE_LOG
         if (self->_pumpPassCb)

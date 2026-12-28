@@ -183,6 +183,7 @@ class GaggiMateClient {
     // interval.
     TaskHandle_t _pumpTaskHandle = nullptr;
     static void pumpTask(void *arg);
+    void benchLink();
     static constexpr uint32_t PUMP_TASK_STACK = 4096;
     static constexpr UBaseType_t PUMP_TASK_PRIORITY = 11; // above AsyncTCP (10): a slow web request must not starve the link
     static constexpr uint32_t PUMP_IDLE_INTERVAL_MS = 10;
