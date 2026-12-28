@@ -473,7 +473,7 @@ void DrinksHome::loop(ScreensEnum current, ScreensEnum target) {
     setHidden(_downArrow, !show || lv_obj_has_flag(_drinksView, LV_OBJ_FLAG_HIDDEN) ||
                               !lv_obj_has_flag(_sheet, LV_OBJ_FLAG_HIDDEN) || covered());
     // In the bar's middle, or right of its message when one shows (Petr, 2026-12-25).
-    const int arrowX = (_groupHintWanted ? kDownArrowX : kWidth / 2) - lv_obj_get_width(_downArrow) / 2;
+    const int arrowX = (_groupHintWanted ? groupHintArrowX(_groupHint) : kWidth / 2) - lv_obj_get_width(_downArrow) / 2;
     if (lv_obj_get_x(_downArrow) != arrowX)
         lv_obj_set_x(_downArrow, arrowX);
     // The icon answers only with the drinks on top: under the brew screen, a shot or a mode screen it is not there.
@@ -552,7 +552,8 @@ void DrinksHome::update(uint32_t now) {
     setHidden(_numberView, !number);
     setHidden(_tint.obj(), !number); // a multiply layer over the drinks would slow every frame of their scrolling
     setHidden(_drinksView, number);
-    _groupHintWanted = setGroupHint(_groupHint, boiler, _group) && !number;
+    _groupHintWanted =
+        setGroupHint(_groupHint, boiler, _group, objects.obj0__steam_switch_on, objects.brew_dials__obj9) && !number;
     setHidden(_dots, true); // the row's place shows in the drinks at its edges; the room went to bigger buttons
 
     const float fraction = warm ? 1.0f : warm_up::colourFraction(temp, target);
