@@ -52,6 +52,7 @@ class WideDriver : public Driver, public Display {
 
     WideDriver() = default;
     uint8_t readTouch(int16_t *x, int16_t *y);
+    uint8_t readChip(int16_t *x, int16_t *y);
     void pushPart(const uint16_t *frame, const lv_area_t &part);
     void playChange(uint16_t *next);
     float followFinger(const uint16_t *next);

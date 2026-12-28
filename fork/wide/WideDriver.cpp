@@ -52,6 +52,45 @@ constexpr uint32_t CATCH_MS = 100; // a settled row waits this long for the next
 constexpr int PAST_END = 3;        // past its end, a row moves this many times less than the finger
 constexpr int GAP_PX = 48;         // between the old and the new picture when they slide sideways
 
+// BENCH: what the touch and the sheet do, printed only once no finger has come for 3 s, because printing keeps the next one
+// waiting. T/t: the chip reports a finger / none, at x, y. GAP: ms without a read. PULL, FRAME, LIFT, SETTLED: pullSheet().
+struct TraceEvent {
+    uint32_t at;
+    const char *what;
+    int a, b;
+};
+TraceEvent trace[400];
+size_t traced = 0;
+uint32_t readAt = 0;
+uint32_t fingerAt = 0;
+bool fingerSeen = false;
+
+void note(const char *what, int a = 0, int b = 0) {
+    if (traced < sizeof(trace) / sizeof(trace[0]))
+        trace[traced++] = {millis(), what, a, b};
+}
+
+void noteRead(bool touched, int x, int y) {
+    const uint32_t now = millis();
+    if (readAt != 0 && now - readAt > 40)
+        note("GAP", static_cast<int>(now - readAt));
+    readAt = now;
+    if (touched)
+        fingerAt = now;
+    if (touched != fingerSeen)
+        note(touched ? "T" : "t", touched ? x : 0, touched ? y : 0);
+    fingerSeen = touched;
+}
+
+void printTrace() {
+    if (traced == 0 || fingerSeen || millis() - fingerAt < 3000)
+        return;
+    for (size_t i = 0; i < traced; i++)
+        ESP_LOGI(TAG, "swipe %u %s %d %d", (unsigned)trace[i].at, trace[i].what, trace[i].a, trace[i].b);
+    traced = 0;
+    readAt = 0; // the printing is no gap
+}
+
 // a to b in 32 steps, all three colours of an RGB565 pixel at once
 inline uint16_t blend(uint32_t a, uint32_t b, uint32_t step) {
     constexpr uint32_t MASK = 0x07E0F81F;
@@ -543,6 +582,7 @@ uint16_t *WideDriver::frameAt(const FrameArea &area) {
 }
 
 bool WideDriver::pullSheet(const SheetPull &asked) {
+    note("PULL", asked.opening, asked.sheet == nullptr);
     SheetPull pull = asked;
     if (pull.sheet == nullptr)
         pull.sheet = frameAt(pull.area); // LVGL draws nothing while this runs
@@ -558,7 +598,9 @@ bool WideDriver::pullSheet(const SheetPull &asked) {
     };
     beginDrag();
     show();
+    note("FRAME", fingerTravel());
     followUntilLifted(show, millis());
+    note("LIFT", fingerTravel(), static_cast<int>(dragSpeed * 1000));
     const bool settle = settles((pull.opening ? open : h - open) / h, SHEET_SETTLES_FROM);
     animation = pending;
 
@@ -586,11 +628,13 @@ void WideDriver::settleSheet(const SheetPull &pull, float from, float to, uint32
     const uint16_t *shown = to > 0 ? pull.sheet : pull.under;
     for (int y = 0; shown != frame && y < pull.area.h; y++)
         memcpy(frame + y * WIDTH, shown + y * pull.stride, pull.area.w * sizeof(uint16_t));
+    note("SETTLED", to > 0);
 }
 
 void WideDriver::slideSheet(const SheetPull &pull) {
     const float h = pull.area.h;
     const float target = pull.opening ? h : 0.0f;
+    note("SLIDE");
     settleSheet(pull, h - target, target, SLIDE_MS);
 }
 
@@ -691,6 +735,7 @@ void WideDriver::logMemory() {
 
 uint8_t WideDriver::getPoint(int16_t *x, int16_t *y, uint8_t) {
     logMemory();
+    printTrace();
     if (watching) { // the chip is the watcher's
         *x = touchX;
         *y = touchY;
@@ -762,6 +807,12 @@ uint8_t WideDriver::getPoint(int16_t *x, int16_t *y, uint8_t) {
 
 // The chip sleeps until a finger wakes it and does not answer until then, so silence means no touch.
 uint8_t WideDriver::readTouch(int16_t *x, int16_t *y) {
+    const uint8_t touched = readChip(x, y);
+    noteRead(touched, *x, *y);
+    return touched;
+}
+
+uint8_t WideDriver::readChip(int16_t *x, int16_t *y) {
     Wire.beginTransmission(TOUCH_ADDRESS);
     Wire.write(TOUCH_REG_FINGERS);
     if (Wire.endTransmission() != 0) {

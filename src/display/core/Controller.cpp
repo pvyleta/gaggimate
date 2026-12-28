@@ -1516,7 +1516,8 @@ void Controller::updateControl() {
     // atomic update.
     BoilerCommand boiler;
     boiler.index = 0;
-    boiler.setpoint = targetTemp;
+    boiler.setpoint = 0.0f; // BENCH: this build never asks for heat, water or the valve
+    (void)targetTemp;
     PumpCommand pump;
     pump.index = 0;
     RelayCommand relay; // index 0 = brew valve
@@ -1617,6 +1618,12 @@ void Controller::updateControl() {
         pump.power = active ? proc->getPumpValue() : 0;
     }
 
+    pump = PumpCommand{}; // BENCH
+    pump.index = 0;
+    pump.mode = PumpControlMode::Power;
+    pump.power = 0;
+    relay.open = false;
+    altRelayActive = false;
     if (full || pump != lastPump)
         batch[count++] = comms.buildPumpControl(pump.index, pump.mode, pump.power, pump.pressure, pump.flow);
     if (full || relay != lastRelay)
