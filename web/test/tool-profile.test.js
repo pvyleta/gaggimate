@@ -1,15 +1,28 @@
 // When the web UI says that a pump tool's profile was left selected, and which profile it offers instead.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { CALIBRATION_PROFILE } from '../src/components/PumpFlowCalibration/profile.js';
 import { coolingProfile } from '../src/utils/boilerCooling.js';
 import { runProfile, setupProfile } from '../src/utils/manualPumpCalibration.js';
-import { leftOverProfile, profileToPutBack } from '../src/utils/toolProfile.js';
+import { leftOverProfile, profileToPutBack, TOOL_PROFILE_IDS } from '../src/utils/toolProfile.js';
 import { tubeFillProfile } from '../src/utils/tubeFill.js';
 
 const state = (status = {}, connected = true) => ({
   connected,
   status: { selectedProfileId: 'boiler-cooling', process: null, ...status },
+});
+
+test('the module cleans up after the same profiles', () => {
+  const header = readFileSync(
+    new URL('../../fork/display/ToolRunCleanup.h', import.meta.url),
+    'utf8',
+  );
+  const [, list] = /PROFILE_IDS\[\] = \{([^}]+)\}/.exec(header);
+  assert.deepEqual(
+    [...list.matchAll(/"([^"]+)"/g)].map(m => m[1]),
+    [...TOOL_PROFILE_IDS],
+  );
 });
 
 test("every tool's profile counts as left over while nothing runs", () => {

@@ -1,7 +1,8 @@
 // The profiles the pump tools (the pump calibrations, Cool the boiler, Tube fill) select for a run and delete after it. The page
 // puts the machine back, so a page that dies during a run leaves the tool's profile selected, with a brew temperature of
-// 20 or 30 °C. This tells that state and which profile to put back. No I/O but localStorage and no Lingui, so the host
-// tests can import it; small, because every page loads it.
+// 20 or 30 °C, until the module puts it back after a minute (fork/display/ToolRunCleanup.h). This tells that state and
+// which profile to put back. No I/O but localStorage and no Lingui, so the host tests can import it; small, because every
+// page loads it.
 import { signal } from '@preact/signals';
 
 export const CALIBRATION_PROFILE_ID = 'pump-flow-calibration';
@@ -10,7 +11,8 @@ export const RUN_PROFILE_ID = 'pump-flow-calibration-run';
 export const COOLING_PROFILE_ID = 'boiler-cooling';
 export const TUBE_FILL_PROFILE_ID = 'tube-fill';
 
-const TOOL_PROFILE_IDS = new Set([
+// The module has the same list: PROFILE_IDS in fork/display/ToolRunCleanup.h.
+export const TOOL_PROFILE_IDS = new Set([
   CALIBRATION_PROFILE_ID,
   SETUP_PROFILE_ID,
   RUN_PROFILE_ID,

@@ -1020,6 +1020,25 @@ class KitchenScaleCalibrationTests(SimTestCase):
         finally:
             self.remove_profile(profile["id"])
 
+    def test_the_module_puts_the_machine_back_when_the_tools_page_is_gone(self):
+        """No page selects Standby and the previous profile after this run, so the module does, a minute after its end."""
+        previous = self.default_profile()["id"]
+        self.select_profile(previous)
+        profile = {"id": "boiler-cooling", "label": "[Utility] Cool the boiler", "type": "pro", "temperature": 20,
+                   "utility": True, "phases": [
+                       {"name": "Cool", "phase": "brew", "valve": 0, "duration": 2, "temperature": 0,
+                        "transition": {"type": "instant", "duration": 0, "adaptive": True},
+                        "pump": {"target": "flow", "pressure": 0, "flow": 2}}]}
+        try:
+            self.run_profile(profile)
+            self.wait(["process.active==false"], 10, "the run ends by itself")
+            self.wait(["mode==brew", "profile_id==boiler-cooling"], 3, "nobody has put the machine back yet")
+            self.wait(["mode==standby", f"profile_id=={previous}"], 70, "the module puts the machine back")
+            self.assertNotIn("boiler-cooling", [p["id"] for p in self.profiles()])
+        finally:
+            if "boiler-cooling" in [p["id"] for p in self.profiles()]:
+                self.remove_profile("boiler-cooling")
+
 
 @fork_only
 class ScaledTempOffsetTests(SimTestCase):

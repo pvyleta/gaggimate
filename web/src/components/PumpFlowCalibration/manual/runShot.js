@@ -70,7 +70,7 @@ export function profileToRestore(selected, earlier = null) {
  * Runs one calibration profile on the machine, for the Bluetooth-scale and kitchen-scale calibrations, Cool the
  * boiler and Tube fill: save and select the profile, brew mode, start, wait for the end; then Standby, put the previous profile back
  * and delete the calibration profile, so that the machine is not left on it. All of that needs this page: if it is closed
- * during the run, LeftOverProfileBanner offers the clean-up on the next one.
+ * during the run, the module does the clean-up a minute after its end, and LeftOverProfileBanner offers it before that.
  *
  * It never takes over another process: it does not start while the module reports one active or while the socket is
  * down, and it checks again before it changes the mode and before it starts the process. The module starts whatever its

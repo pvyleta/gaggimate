@@ -34,6 +34,9 @@
 #ifdef GM_BREW_GUARD
 #include <BrewGuard.h>
 #endif
+#ifdef GM_TOOL_RUN_CLEANUP
+#include <ToolRunCleanupPlugin.h>
+#endif
 #include <display/core/process/BrewProcess.h>
 #include <display/core/process/GrindProcess.h>
 #include <display/core/process/PumpProcess.h>
@@ -163,6 +166,9 @@ void Controller::setup() {
 #endif
 #ifdef GM_MODULE_ROLLBACK // the fork's: a new module image is kept only once it runs healthy
     pluginManager->registerPlugin(&ModuleRollback::instance());
+#endif
+#ifdef GM_TOOL_RUN_CLEANUP // the fork's: puts the machine back after a pump tool whose page is gone (#513)
+    pluginManager->registerPlugin(new ToolRunCleanupPlugin());
 #endif
 #ifdef GM_DRINKS // the fork's: what a drink does around its shot (#386)
     pluginManager->registerPlugin(&DrinksPlugin::instance());
