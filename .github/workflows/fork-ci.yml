@@ -271,8 +271,8 @@ jobs:
       fail-fast: false
       matrix:
         env: [display-sim, display-sim-wide]
-    # The wide one took 27 minutes on 2026-12-25 (the plain one 12).
-    timeout-minutes: 40
+    # The wide one took 37 to 40 minutes on 2026-12-28 (the plain one 16).
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
         with:
