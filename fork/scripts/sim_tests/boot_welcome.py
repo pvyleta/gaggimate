@@ -17,7 +17,10 @@ class WelcomeTests(DrinksBootTest):
 
         def remembered():
             with open(stored, encoding="utf-8") as f:
-                return "welcome_ok" in json.load(f)
+                try:
+                    return "welcome_ok" in json.load(f)
+                except json.JSONDecodeError:
+                    return False  # read while the simulator was writing it
 
         self.wait_until(remembered, 8, "Continue was not stored")
 
