@@ -177,6 +177,8 @@ class DrinksHome {
     void askDescale(Descale stage);
     bool runDescale(bool rinse);
     void watchDescale();
+    bool fading() const;    // the drinks still fade in over the number
+    void endFade();         // shows them in full at once
     bool takePull();        // the pictures for pullSheetByDriver; false if it could not
     bool takeShot();        // draws _row into the picture, if it changed; false if it could not
     void showShot(bool on); // the picture in place of the row, or the row again

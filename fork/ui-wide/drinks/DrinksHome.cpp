@@ -627,6 +627,8 @@ void DrinksHome::update(uint32_t now) {
     }
     rebuildDrinks();
     placeSheetActions(); // a grinder set up or taken away since
+    if (fading())
+        return; // a picture taken now would be as dark as the drinks still are
     // Ahead of the next swipe, so that it starts at once; not under a finger, which it would keep waiting.
     if (_shotHeld && lv_disp_get_inactive_time(nullptr) > kSwipesOverMs)
         showShot(false);
@@ -811,6 +813,15 @@ void DrinksHome::updateDots() {
         lv_obj_set_style_bg_opa(lv_obj_get_child(_dots, i), i >= first && i < first + 4 ? LV_OPA_COVER : 90, 0);
 }
 
+bool DrinksHome::fading() const { return lv_obj_get_style_opa(_drinksView, 0) != LV_OPA_COVER; }
+
+void DrinksHome::endFade() {
+    if (!fading())
+        return;
+    lv_anim_del(_drinksView, nullptr);
+    lv_obj_remove_local_style_prop(_drinksView, LV_STYLE_OPA, 0);
+}
+
 bool DrinksHome::takePull() {
 #ifdef GM_DRIVER_PULLS_SHEET
     // Both pictures the driver pulls the sheet with, taken while nothing moves where it can be: the first movement
@@ -828,6 +839,7 @@ bool DrinksHome::takePull() {
     }
     // A snapshot draws its object even when hidden, but not a hidden child: the drinks are taken with the sheet
     // hidden, and the sheet as it is. Hiding an open sheet for the moment redraws it once; a closed one is left alone.
+    endFade(); // a finger did not wait for it
     const bool open = _sheetShown != Sheet::None;
     lv_img_dsc_t dsc;
     if (open)
@@ -970,6 +982,7 @@ bool DrinksHome::takeShot() {
         _shotBuf = lv_mem_alloc(bytes); // in PSRAM on the device
         _shotBytes = _shotBuf != nullptr ? bytes : 0;
     }
+    endFade(); // a finger did not wait for it, and the picture would stay as dark as the drinks are now
     if (_shotBuf == nullptr || lv_snapshot_take_to_buf(_row, LV_IMG_CF_TRUE_COLOR, &_shotDsc, _shotBuf, _shotBytes) != LV_RES_OK)
         return false;
     lv_img_cache_invalidate_src(&_shotDsc);
