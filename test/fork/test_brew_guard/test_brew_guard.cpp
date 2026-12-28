@@ -21,7 +21,7 @@ constexpr uint32_t STEP_MS = 100;
 template <class Temp>
 Result run(Cooling &c, uint32_t t0, Temp temp, uint32_t &atMs, uint32_t tankLowFromMs = UINT32_MAX, float target = TARGET) {
     c.start(t0, temp(0), target);
-    for (uint32_t ms = STEP_MS; ms <= 120000; ms += STEP_MS) {
+    for (uint32_t ms = STEP_MS; ms <= (COOLING_MAX_S + 30) * 1000UL; ms += STEP_MS) {
         const Result r = c.update(t0 + ms, temp(ms), ms >= tankLowFromMs);
         if (r != Result::None) {
             atMs = ms;
@@ -168,7 +168,7 @@ void test_it_never_runs_longer_than_its_limit() {
     Cooling c;
     uint32_t at = 0;
     TEST_ASSERT_EQUAL(Result::TimedOut,
-                      run(c, UINT32_MAX - 30000, [](uint32_t ms) { return 157.0f - 0.0005f * static_cast<float>(ms); }, at));
+                      run(c, UINT32_MAX - 30000, [](uint32_t ms) { return 157.0f - 0.0003f * static_cast<float>(ms); }, at));
     TEST_ASSERT_EQUAL_UINT32(COOLING_MAX_S * 1000UL, at); // across the wrap of millis()
 }
 
@@ -272,12 +272,11 @@ void test_a_cooling_ends_close_to_the_target() {
     }
 }
 
-void test_from_steam_the_time_limit_ends_it_where_a_shot_may_start() {
+void test_from_steam_it_reaches_the_target_within_the_limit() {
     const Cooled c = cool(155.0f);
-    TEST_ASSERT_EQUAL(Result::TimedOut, c.result);
-    TEST_ASSERT_FLOAT_WITHIN(1.0f, COOLING_MAX_S, c.seconds);
-    TEST_ASSERT_LESS_THAN_FLOAT(BREW_MAX_C, c.lowest);
-    TEST_ASSERT_GREATER_THAN_FLOAT(TARGET, c.lowest);
+    TEST_ASSERT_EQUAL(Result::Cooled, c.result);
+    TEST_ASSERT_LESS_THAN_FLOAT(COOLING_MAX_S, c.seconds);
+    TEST_ASSERT_FLOAT_WITHIN(2.0f, TARGET, c.lowest);
 }
 
 // The pump gave what was asked within 4 % at 1 bar and about 2 ml/s (BENCH 2026-12-25, #494).
@@ -330,6 +329,21 @@ constexpr float AFTER_A_MILK_DRINK[] = {
     102.76f, 102.62f, 102.52f, 102.38f, 102.27f, 102.20f, 102.07f, 101.88f, 101.66f, 101.53f, 101.47f, 101.29f, 101.22f, 100.98f,
     100.77f, 100.68f, 100.51f, 100.50f, 100.40f, 100.13f, 100.01f, 99.97f,  99.76f,  99.60f,  99.51f,  99.45f,  99.27f,  99.22f,
     99.04f,  98.87f,  98.74f,  98.55f,  98.50f,  98.40f,  98.26f,  98.14f,  98.03f,  97.85f};
+
+void test_a_slow_end_below_the_limit_is_cooled() {
+    Cooling c;
+    uint32_t at = 0;
+    // Too slow for the forecast to reach the target: it falls for 65 s, then rests at 97 C until the stall time is over.
+    TEST_ASSERT_EQUAL(Result::Cooled, run(c, 0, [](uint32_t ms) { return std::fmax(97.0f, 110.0f - 0.0002f * ms); }, at));
+    TEST_ASSERT_GREATER_THAN_UINT32(65000 + STALL_MS / 2, at);
+}
+
+void test_a_boiler_below_the_limit_that_never_fell_is_a_stall() {
+    Cooling c;
+    uint32_t at = 0;
+    TEST_ASSERT_EQUAL(Result::Stalled, run(c, 0, [](uint32_t) { return 97.5f; }, at));
+    TEST_ASSERT_EQUAL_UINT32(STALL_MS, at);
+}
 
 // The same falls as a cooling with the steam valve shut: from about 105 C it ends as stalled. A hotter boiler loses more heat
 // to the room, and there the time limit ends it.
@@ -419,10 +433,12 @@ int main(int, char **) {
     RUN_TEST(test_a_steam_valve_opened_slowly_is_no_stall);
     RUN_TEST(test_the_boiler_model_repeats_the_logged_cooling);
     RUN_TEST(test_a_cooling_ends_close_to_the_target);
-    RUN_TEST(test_from_steam_the_time_limit_ends_it_where_a_shot_may_start);
+    RUN_TEST(test_from_steam_it_reaches_the_target_within_the_limit);
     RUN_TEST(test_the_taper_is_no_stall_when_the_pump_gives_less_or_more);
     RUN_TEST(test_a_shut_steam_valve_still_ends_it_in_the_taper);
     RUN_TEST(test_the_flow_falls_with_the_distance);
+    RUN_TEST(test_a_slow_end_below_the_limit_is_cooled);
+    RUN_TEST(test_a_boiler_below_the_limit_that_never_fell_is_a_stall);
     RUN_TEST(test_a_logged_fall_without_water_is_a_stall_from_105);
     RUN_TEST(test_the_time_to_the_limit_matches_the_logged_falls);
     RUN_TEST(test_the_time_to_the_limit_is_zero_below_it_and_unknown_early);

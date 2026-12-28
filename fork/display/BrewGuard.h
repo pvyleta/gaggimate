@@ -25,7 +25,8 @@ constexpr float OFF_TARGET_C = 2.0f;         // a shot further than this from th
 constexpr float COOLING_ABOVE_C = 5.0f;      // cooling is offered further than this above the target, and above brewLimit()
 constexpr uint32_t ASK_OPEN_MS = 60000UL;    // a second press of the brew switch answers the question this long
 constexpr float COOLING_PRESSURE_BAR = 1.0f; // the owner wants a gentle stream; 2 bar gave 8 ml/s (BENCH 2026-12-25, #488)
-constexpr uint32_t COOLING_MAX_S = 90;       // about half a litre at that pressure
+constexpr uint32_t COOLING_MAX_S = 180;      // from 154 C only steam leaves for the first 70 s: 90 s ended it at 112 C (BENCH
+                                             // 2026-12-28, #499). About a litre at that pressure, were it all water
 constexpr uint32_t STALL_MS = 40000UL;       // cooling ends unless the reading falls STALL_C within this time. At the start
 constexpr float STALL_C = 3.0f;              // a person opens the steam valve, steam leaves before any water, and the
                                              // reading trails: 20 s was too short (BENCH 2026-12-26, #524). Below about
@@ -179,6 +180,7 @@ class Cooling {
         goal = target;
         belowSince = 0;
         below = false;
+        fell = false;
         fall.reset();
     }
 
@@ -202,9 +204,12 @@ class Cooling {
         if (shown > 0.0f && shown <= mark - STALL_C) {
             mark = shown;
             markMs = nowMs;
+            fell = true;
         }
+        // The last degrees go slowly when the metal still gives off its heat from steaming: cool enough for a shot is cooled.
+        // A reading that never fell means no water, however low it is.
         if (nowMs - markMs >= STALL_MS)
-            return finish(nowMs, Result::Stalled);
+            return finish(nowMs, fell && shown > 0.0f && !tooHot(shown, goal) ? Result::Cooled : Result::Stalled);
         if (nowMs - startMs >= COOLING_MAX_S * 1000UL)
             return finish(nowMs, Result::TimedOut);
         return Result::None;
@@ -260,6 +265,7 @@ class Cooling {
     uint32_t startMs = 0, markMs = 0, belowSince = 0, endMs = 0;
     float mark = 0.0f, goal = 0.0f;
     bool below = false;
+    bool fell = false; // by STALL_C at least once
     FallEstimate fall{500};
 };
 
