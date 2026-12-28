@@ -16,7 +16,7 @@ class DefaultUI;
 // - standby, which is also the error screen: the clock, and upstream's status line under it (waiting
 //   for the controller, a fault, an update, the autotune), in red while the machine is in an error state;
 // - the welcome of a first start, with the QR code to set the machine up, and Continue;
-// - Info, from the status bar's Wi-Fi icon: the QR code of the web UI, the versions and the network;
+// - Info, from the sheet's Wi-Fi button: the QR code of the web UI, the versions and the network;
 // - a cleaning program running (descale, a timed flush): its step, the time and Stop; or the boiler cooling through the
 //   steam wand (#470): its temperature falling to the shot's.
 // Upstream's screen stays under it, and the controller's own handling of each case is unchanged.

@@ -43,17 +43,12 @@ constexpr int kStripH = kHeight;        // to the bottom: a three-line name reac
 constexpr int kBarIconsX = 177;         // the status bar's row of icons and the clock, 300 wide
 constexpr int kDotsY = 216 - kTop;
 constexpr int kHintY = 231 - kTop;
-constexpr int kSheetInset = 20;
-// The sheet's row, larger and centred in the space under the bar (Petr, 2026-12-24).
-constexpr int kSheetButtonD = 74;
-constexpr int kSheetButtonY = 104 - kTop;
-constexpr int kSheetNameTop = 155 - kTop; // Backflush takes two lines from here
-// With a grinder set up the row holds seven: smaller buttons and names.
-constexpr int kSheetFullButtonD = 60;
-constexpr int kSheetFit = 6;
-constexpr int kInfoHitX = 305; // over the status bar's Wi-Fi icon (from x 320) and its neighbours
-constexpr int kInfoHitW = 145;
-constexpr int kInfoSlopPx = 12; // a touch that moves more is a swipe, not a tap on the icon
+// The sheet's row, on the drinks' columns: it scrolls as they do, so that it can hold any number of buttons (#592).
+constexpr int kSheetButtonD = 96;
+constexpr int kSheetButtonY = 100 - kTop;
+constexpr int kSheetNameTop = 158 - kTop;
+constexpr int kSheetRowH = 196 - kTop; // the dots and the arrow stay below it
+constexpr int kInView = kWidth / kColumnW;
 constexpr int kBarX = 118;
 constexpr int kBarW = 300;
 constexpr int kBarY = 222 - kTop;
@@ -66,11 +61,13 @@ constexpr int kTintSteps = 40;
 constexpr int kActionDescale = 4;
 constexpr int kActionGrind = 5; // shows only with a grinder set up
 constexpr int kActionBackflush = 6;
+constexpr int kActionWifi = 7;
 
 const lv_color_t kCream = cream();
 const lv_color_t kCold = lv_color_hex(0x6E9BFF);
 const lv_color_t kHot = lv_color_hex(0xFFB054);
 const lv_color_t kHottest = lv_color_hex(0xD03A12); // a boost's peak
+const lv_color_t kSheetColour = lv_color_hex(0x0A0E14);
 const lv_color_t kWifiOff = lv_color_hex(0xFF3B30);
 
 // The first icon of a status bar's row, where the EEZ screens show the Wi-Fi while it is connected.
@@ -116,24 +113,18 @@ void DrinksHome::init() {
     _drinksView = plain(_root);
     lv_obj_set_size(_drinksView, kWidth, kHeight);
     _groupHint = groupHint();
-    // The row scrolls sideways only, a column at a time; an up or down swipe on it stays a gesture for the root.
-    _strip = plain(_drinksView);
-    lv_obj_set_size(_strip, kWidth, kStripH);
-    lv_obj_add_flag(_strip, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_SCROLL_MOMENTUM | LV_OBJ_FLAG_SCROLL_ELASTIC);
-    lv_obj_clear_flag(_strip, LV_OBJ_FLAG_SCROLL_CHAIN_HOR | LV_OBJ_FLAG_SCROLL_CHAIN_VER);
-    lv_obj_set_scroll_dir(_strip, LV_DIR_HOR);
-    lv_obj_set_scrollbar_mode(_strip, LV_SCROLLBAR_MODE_OFF);
-    lv_obj_add_event_cb(_strip, onStripScroll, LV_EVENT_SCROLL_BEGIN, this);
-    lv_obj_add_event_cb(_strip, onStripScroll, LV_EVENT_SCROLL, this);
-    // LVGL's own snap can leave a fast throw past the row's end, so the row settles on a column here.
-    lv_obj_add_event_cb(_strip, onStripScroll, LV_EVENT_SCROLL_END, this);
-    lv_obj_add_event_cb(_strip, onStripScroll, LV_EVENT_PRESSED, this);
-    lv_obj_add_event_cb(_strip, onStripScroll, LV_EVENT_CLICKED, this);
-    _row = plain(_strip);
-    lv_obj_add_flag(_row, LV_OBJ_FLAG_GESTURE_BUBBLE | LV_OBJ_FLAG_EVENT_BUBBLE);
-    _shot = lv_img_create(_strip);
-    lv_obj_add_flag(_shot, LV_OBJ_FLAG_HIDDEN | LV_OBJ_FLAG_GESTURE_BUBBLE | LV_OBJ_FLAG_EVENT_BUBBLE);
-    // A swipe down opens the sheet (standby, flush, steam, water, grind, backflush, descale).
+    DrinksRow::Events events;
+    events.touched = [this] { touch(); };
+    events.moved = [this] { changed(); };
+    events.beforePicture = [this] { endFade(); }; // a finger did not wait for it, and the picture would stay as dark
+    events.onPicture = [this](int column, int, lv_event_code_t code) {
+        if (code == LV_EVENT_PRESSED && lv_indev_get_act() != nullptr)
+            lv_indev_get_point(lv_indev_get_act(), &_pressPoint);
+        if (code == LV_EVENT_CLICKED && !takeSwipe() && column >= 0 && column < static_cast<int>(_drinks.size()))
+            onDrinkTapped(static_cast<size_t>(column));
+    };
+    _row.create(_drinksView, _ui, kStripH, kColumnW, lv_color_black(), std::move(events));
+    // A swipe down opens the sheet (standby, flush, steam, water, grind, backflush, descale, Wi-Fi).
     // Its arrow sits in the status bar (Petr, 2026-12-24), right of the bar's hint and clear of the icons; the bar is
     // above this overlay, so the arrow is on the top layer itself and shows only with the drinks.
     _downArrow = label(lv_layer_top(), &lv_font_montserrat_14, creamHint());
@@ -146,11 +137,6 @@ void DrinksHome::init() {
     _tint.create(_root);
     lv_obj_set_size(_tint.obj(), kWidth, kHeight);
 
-    // Cream, above the tint.
-    _dots = plain(_root);
-    lv_obj_set_size(_dots, kWidth, 8);
-    lv_obj_set_pos(_dots, 0, kDotsY - 4);
-
     buildSheet();
     lv_obj_add_flag(_root, LV_OBJ_FLAG_HIDDEN);
     // Upstream's status bar stays above the drinks, on its own screen: a swipe down that starts on it, as one from the
@@ -162,15 +148,6 @@ void DrinksHome::init() {
     lv_obj_clear_flag(_topEdge, LV_OBJ_FLAG_GESTURE_BUBBLE | LV_OBJ_FLAG_EVENT_BUBBLE);
     lv_obj_add_flag(_topEdge, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_event_cb(_topEdge, onTopEdge, LV_EVENT_GESTURE, this);
-    // The machine's info (the web UI's address and QR code): a tap on the status bar's Wi-Fi icon, with room around
-    // it, over the top edge's area.
-    _infoHit = plain(lv_layer_top());
-    lv_obj_set_size(_infoHit, kInfoHitW, kTop + 12);
-    lv_obj_set_pos(_infoHit, kInfoHitX, 0);
-    lv_obj_clear_flag(_infoHit, LV_OBJ_FLAG_GESTURE_BUBBLE | LV_OBJ_FLAG_EVENT_BUBBLE);
-    lv_obj_add_flag(_infoHit, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_HIDDEN);
-    for (lv_event_code_t code : {LV_EVENT_PRESSED, LV_EVENT_PRESSING, LV_EVENT_GESTURE, LV_EVENT_CLICKED})
-        lv_obj_add_event_cb(_infoHit, onInfo, code, this);
 }
 
 void DrinksHome::buildNumberView() {
@@ -210,18 +187,26 @@ void DrinksHome::buildSheet() {
     // Swipe down: status and quick actions, over the whole home.
     _sheet = plain(_root);
     lv_obj_set_size(_sheet, kWidth, kHeight);
-    lv_obj_set_style_bg_color(_sheet, lv_color_hex(0x0A0E14), 0);
+    lv_obj_set_style_bg_color(_sheet, kSheetColour, 0);
     lv_obj_set_style_bg_opa(_sheet, LV_OPA_COVER, 0);
     lv_obj_add_flag(_sheet, LV_OBJ_FLAG_CLICKABLE);
+    DrinksRow::Events events;
+    events.touched = [this] { touch(); };
+    events.moved = [this] { updateDots(); };
+    events.onPicture = [this](int column, int x, lv_event_code_t code) { onSheetPicture(column, x, code); };
+    _sheetRow.create(_sheet, _ui, kSheetRowH, kColumnW, kSheetColour, std::move(events));
+    _dots = plain(_sheet);
+    lv_obj_set_size(_dots, kWidth, 8);
+    lv_obj_set_pos(_dots, 0, kDotsY - 4);
     struct Action {
         const char *symbol;
         const char *name;
     };
     static const Action actions[kSheetActions] = {
-        {LV_SYMBOL_POWER, "Standby"},   {LV_SYMBOL_REFRESH, "Flush"},  {LV_SYMBOL_UP, "Steam"},         {LV_SYMBOL_TINT, "Water"},
-        {LV_SYMBOL_SHUFFLE, "Descale"}, {LV_SYMBOL_SETTINGS, "Grind"}, {LV_SYMBOL_LOOP, "Back-\nflush"}};
+        {LV_SYMBOL_POWER, "Standby"},   {LV_SYMBOL_REFRESH, "Flush"},  {LV_SYMBOL_UP, "Steam"},       {LV_SYMBOL_TINT, "Water"},
+        {LV_SYMBOL_SHUFFLE, "Descale"}, {LV_SYMBOL_SETTINGS, "Grind"}, {LV_SYMBOL_LOOP, "Backflush"}, {LV_SYMBOL_WIFI, "Wi-Fi"}};
     for (int i = 0; i < kSheetActions; i++) {
-        lv_obj_t *b = circle(_sheet, kSheetButtonD, kWidth / 2, kSheetButtonY); // placed by placeSheetActions()
+        lv_obj_t *b = circle(_sheetRow.content(), kSheetButtonD, kColumnW / 2, kSheetButtonY); // placed by placeSheetActions()
         lv_obj_set_style_border_width(b, 2, 0);
         lv_obj_set_style_border_color(b, kCream, 0);
         lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
@@ -231,12 +216,12 @@ void DrinksHome::buildSheet() {
         lv_obj_add_event_cb(b, onSheetButton, LV_EVENT_CLICKED, this);
         lv_obj_add_event_cb(b, onSheetButton, LV_EVENT_PRESSED, this);
         lv_obj_add_event_cb(b, onSheetButton, LV_EVENT_PRESSING, this);
-        lv_obj_t *s = label(b, &lv_font_montserrat_24, kCream);
+        lv_obj_t *s = label(b, &lv_font_montserrat_34, kCream);
         lv_label_set_text(s, actions[i].symbol);
         lv_obj_center(s);
-        lv_obj_t *n = label(_sheet, &drinks_font_text_21, kCream);
+        lv_obj_t *n = label(_sheetRow.content(), &drinks_font_text_21, kCream);
+        lv_obj_set_width(n, kColumnW);
         lv_obj_set_style_text_align(n, LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_set_style_text_line_space(n, -4, 0);
         lv_label_set_text(n, actions[i].name);
         _sheetButtons[i] = b;
         _sheetNames[i] = n;
@@ -252,38 +237,28 @@ void DrinksHome::buildSheet() {
 }
 
 void DrinksHome::placeSheetActions() {
-    // Along one row, evenly: Grind beside the other modes when a grinder is set up, the cleaning programs last.
-    static const int order[kSheetActions] = {0, 1, 2, 3, kActionGrind, kActionBackflush, kActionDescale};
+    // Along one row: Grind beside the other modes when a grinder is set up, then the cleaning programs, the Wi-Fi last.
+    static const int order[kSheetActions] = {0, 1, 2, 3, kActionGrind, kActionBackflush, kActionDescale, kActionWifi};
     const bool grind = drinks::grindAvailable(_controller);
     if (grind == _sheetHasGrind && _sheetPlaced)
         return;
     _sheetHasGrind = grind;
     _sheetPlaced = true;
-    // The buttons evenly spaced (Petr, 2026-12-24), the outer names inset from the edges, where the panel's rounded
-    // corners and bezel would cut them.
-    const int shown = grind ? kSheetActions : kSheetActions - 1;
-    const bool full = shown > kSheetFit;
-    const int d = full ? kSheetFullButtonD : kSheetButtonD;
+    _sheetColumns.clear();
     for (int action : order) {
-        lv_obj_set_size(_sheetButtons[action], d, d);
-        lv_obj_set_style_text_font(_sheetNames[action], full ? &drinks_font_text_16 : &drinks_font_text_21, 0);
-    }
-    lv_obj_update_layout(_sheet);
-    const int x0 = kSheetInset + lv_obj_get_width(_sheetNames[order[0]]) / 2;
-    const int x1 = kWidth - kSheetInset - lv_obj_get_width(_sheetNames[order[kSheetActions - 1]]) / 2;
-    int i = 0;
-    for (int action : order) {
-        if (action == kActionGrind && !grind) {
-            lv_obj_add_flag(_sheetButtons[action], LV_OBJ_FLAG_HIDDEN);
-            lv_obj_add_flag(_sheetNames[action], LV_OBJ_FLAG_HIDDEN);
+        const bool shown = action != kActionGrind || grind;
+        setHidden(_sheetButtons[action], !shown);
+        setHidden(_sheetNames[action], !shown);
+        if (!shown)
             continue;
-        }
-        const int x = x0 + (x1 - x0) * i++ / (shown - 1);
-        lv_obj_clear_flag(_sheetButtons[action], LV_OBJ_FLAG_HIDDEN);
-        lv_obj_clear_flag(_sheetNames[action], LV_OBJ_FLAG_HIDDEN);
-        centreAt(_sheetButtons[action], x, kSheetButtonY);
-        lv_obj_set_pos(_sheetNames[action], x - lv_obj_get_width(_sheetNames[action]) / 2, kSheetNameTop);
+        const int left = static_cast<int>(_sheetColumns.size()) * kColumnW;
+        lv_obj_set_pos(_sheetButtons[action], left + (kColumnW - kSheetButtonD) / 2, kSheetButtonY - kSheetButtonD / 2);
+        lv_obj_set_pos(_sheetNames[action], left, kSheetNameTop);
+        _sheetColumns.push_back(action);
     }
+    _sheetRow.setColumns(static_cast<int>(_sheetColumns.size()));
+    _sheetRow.layOut();
+    updateDots();
     changed();
 }
 
@@ -536,8 +511,6 @@ void DrinksHome::loop(ScreensEnum current, ScreensEnum target) {
     const int arrowX = (_groupHintWanted ? groupHintArrowX(_groupHint) : kWidth / 2) - lv_obj_get_width(_downArrow) / 2;
     if (lv_obj_get_x(_downArrow) != arrowX)
         lv_obj_set_x(_downArrow, arrowX);
-    // The icon answers only with the drinks on top: under the brew screen, a shot or a mode screen it is not there.
-    setHidden(_infoHit, !_visible || covered());
     setHidden(_topEdge, !_visible || covered());
     setHidden(_groupHint, !_groupHintWanted || !_visible || covered());
     const bool screenChanged = current != _fontScreen;
@@ -617,7 +590,6 @@ void DrinksHome::update(uint32_t now) {
     setHidden(_drinksView, number);
     _groupHintWanted =
         setGroupHint(_groupHint, boiler, _group, objects.obj0__steam_switch_on, objects.brew_dials__obj9) && !number;
-    setHidden(_dots, true); // the row's place shows in the drinks at its edges; the room went to bigger buttons
 
     const float fraction = warm ? 1.0f : warm_up::colourFraction(temp, target);
     if (warm) {
@@ -679,6 +651,7 @@ void DrinksHome::update(uint32_t now) {
             lv_obj_set_pos(_numberTarget, kBarX + kBarW + 12, kBarY - lv_obj_get_height(_numberTarget) / 2);
             lv_obj_set_pos(_numberLeft, kBarX - 12 - lv_obj_get_width(_numberLeft), kBarY - lv_obj_get_height(_numberLeft) / 2);
         }
+        prepareSheetRow();
         return;
     }
     // The drinks take one flat colour: cream once warm, else the temperature's, in steps so that it changes rarely.
@@ -694,17 +667,28 @@ void DrinksHome::update(uint32_t now) {
     if (fading())
         return; // a picture taken now would be as dark as the drinks still are
     // Ahead of the next swipe, so that it starts at once; not under a finger, which it would keep waiting.
-    if (_shotHeld && lv_disp_get_inactive_time(nullptr) > kSwipesOverMs)
-        showShot(false);
-    else if (_shotStale && lv_disp_get_inactive_time(nullptr) > (covered() ? kSwipesOverMs : 300))
-        takeShot(); // later under the brew screen: the swipe back to the drinks often comes at once
+    if (prepareSheetRow())
+        return; // one picture a pass: each takes a few frames' time
+    if (_row.pictureHeld() && lv_disp_get_inactive_time(nullptr) > kSwipesOverMs)
+        _row.showPicture(false);
+    else if (_row.pictureStale() && lv_disp_get_inactive_time(nullptr) > (covered() ? kSwipesOverMs : 300))
+        _row.takePicture(); // later under the brew screen: the swipe back to the drinks often comes at once
     else if (_pullStale && _sheetShown == Sheet::None && lv_disp_get_inactive_time(nullptr) > kSwipesOverMs)
-        takePull(); // one picture a pass: each takes a few frames' time
+        takePull();
     else if (_idleDrink && !_showingNumber && _sheetShown == Sheet::None && lv_disp_get_inactive_time(nullptr) > 300) {
         const int i = drinks::indexOf(_drinks, _selectedId);
         if (i >= 0)
             _idleDrink(_drinks[i]);
     }
+}
+
+bool DrinksHome::prepareSheetRow() {
+    const uint32_t idle = lv_disp_get_inactive_time(nullptr);
+    if (_sheetRow.pictureHeld() && idle > kSwipesOverMs)
+        _sheetRow.showPicture(false);
+    else if (_sheetRow.pictureStale() && idle > (covered() ? kSwipesOverMs : 300))
+        return _sheetRow.takePicture();
+    return false;
 }
 
 void DrinksHome::changed() {
@@ -747,10 +731,9 @@ void DrinksHome::rebuildDrinks() {
     }
     _rowBuilt = true;
 
-    showShot(false);
-    lv_obj_clean(_row);
-    lv_obj_set_size(_row, std::max<lv_coord_t>(static_cast<lv_coord_t>(_drinks.size()) * kColumnW, kWidth), kStripH);
-    _shotStale = true;
+    _row.showPicture(false);
+    lv_obj_clean(_row.content());
+    _row.setColumns(static_cast<int>(_drinks.size()));
     changed();
     _cells.clear();
     for (size_t i = 0; i < _drinks.size(); i++) {
@@ -758,7 +741,7 @@ void DrinksHome::rebuildDrinks() {
         const Look &look = _looks[i];
         void *index = reinterpret_cast<void *>(static_cast<intptr_t>(i));
         // A column of its own, so that the row snaps to columns.
-        lv_obj_t *cell = plain(_row);
+        lv_obj_t *cell = plain(_row.content());
         lv_obj_set_size(cell, kColumnW, kStripH);
         lv_obj_set_pos(cell, static_cast<lv_coord_t>(i) * kColumnW, 0);
         const int x = kColumnW / 2;
@@ -824,10 +807,8 @@ void DrinksHome::rebuildDrinks() {
         c.name = name;
         _cells.push_back(c);
     }
-    lv_obj_update_layout(_strip);
-    settleStrip(LV_ANIM_OFF); // the row may have shrunk under its scroll
+    _row.layOut();
     applySelection();
-    updateDots();
 }
 
 void DrinksHome::applySelection() {
@@ -837,7 +818,7 @@ void DrinksHome::applySelection() {
         if (c.selected == (selected ? 1 : 0))
             continue; // a style set redraws, even to the same value
         c.selected = selected ? 1 : 0;
-        _shotStale = true;
+        _row.changed();
         changed();
         lv_obj_set_style_bg_opa(c.button, selected ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
         lv_obj_set_style_img_recolor(c.icon, selected ? lv_color_black() : _ink, 0);
@@ -849,7 +830,7 @@ void DrinksHome::applySelection() {
 }
 
 void DrinksHome::applyInk() {
-    _shotStale = true;
+    _row.changed();
     changed();
     for (Cell &c : _cells) {
         lv_obj_set_style_border_color(c.button, _ink, 0);
@@ -865,24 +846,22 @@ void DrinksHome::applyInk() {
 }
 
 void DrinksHome::updateDots() {
-    changed(); // the row moved
-    // One dot per drink once they don't all fit; the ones in view are bright.
-    const int n = static_cast<int>(_drinks.size());
-    if (static_cast<int>(lv_obj_get_child_cnt(_dots)) != (n > 4 ? n : 0)) {
-        _dotsFirst = -1;
+    // One dot per button of the sheet once they don't all fit; the ones in view are bright.
+    const int n = static_cast<int>(_sheetColumns.size());
+    const int first = _sheetRow.first();
+    if (first == _dotsFirst && n == _dotsCount)
+        return;
+    if (n != _dotsCount) {
         lv_obj_clean(_dots);
-        for (int i = 0; n > 4 && i < n; i++) {
+        for (int i = 0; n > kInView && i < n; i++) {
             lv_obj_t *dot = circle(_dots, 7, kWidth / 2 + (i * 2 - (n - 1)) * 7, 4);
             lv_obj_set_style_bg_color(dot, kCream, 0);
         }
     }
-    const int first = (lv_obj_get_scroll_x(_strip) + kColumnW / 2) / kColumnW;
-    if (first == _dotsFirst && n == _dotsCount)
-        return;
     _dotsFirst = first;
     _dotsCount = n;
-    for (int i = 0; n > 4 && i < n; i++)
-        lv_obj_set_style_bg_opa(lv_obj_get_child(_dots, i), i >= first && i < first + 4 ? LV_OPA_COVER : 90, 0);
+    for (int i = 0; n > kInView && i < n; i++)
+        lv_obj_set_style_bg_opa(lv_obj_get_child(_dots, i), i >= first && i < first + kInView ? LV_OPA_COVER : 90, 0);
 }
 
 bool DrinksHome::fading() const { return lv_obj_get_style_opa(_drinksView, 0) != LV_OPA_COVER; }
@@ -921,6 +900,9 @@ bool DrinksHome::takePull() {
                        dsc.header.w == kWidth;
     if (open)
         lv_obj_clear_flag(_sheet, LV_OBJ_FLAG_HIDDEN);
+    // The sheet's picture is of its row's start, where it always opens; until it is back there, the pictures stay stale.
+    if (!_sheetRow.atStart())
+        return under;
     const bool sheet = under && lv_snapshot_take_to_buf(_sheet, LV_IMG_CF_TRUE_COLOR, &dsc, _sheetBuf, _pullBytes) == LV_RES_OK &&
                        dsc.header.w == kWidth; // the stride both pictures share
     _pullStale = !sheet;
@@ -938,10 +920,13 @@ bool DrinksHome::pullSheetByDriver(bool opening) {
     lv_indev_t *indev = lv_indev_get_act();
     if (indev == nullptr || driver == nullptr || !driver->canPullSheet())
         return false;
+    if (opening)
+        _sheetRow.toStart(); // a finger may have moved it since it was hidden
     if (_pullStale && !takePull())
         return false;
     SheetPull pull;
-    pull.sheet = static_cast<const uint16_t *>(_sheetBuf);
+    // Scrolled along its row, the sheet goes up as it shows now.
+    pull.sheet = _sheetRow.atStart() ? static_cast<const uint16_t *>(_sheetBuf) : nullptr;
     pull.under = static_cast<const uint16_t *>(_underBuf);
     pull.stride = static_cast<int16_t>(kWidth);
     pull.area = {0, static_cast<int16_t>(kTop), static_cast<int16_t>(kWidth), static_cast<int16_t>(kHeight)};
@@ -959,6 +944,9 @@ bool DrinksHome::pullSheetByDriver(bool opening) {
 }
 
 void DrinksHome::showSheet(Sheet sheet) {
+    // The sheet always opens on its first buttons; one that a swipe up did not close keeps its place.
+    if (sheet != Sheet::Status || _sheetShown != Sheet::Status)
+        _sheetRow.toStart();
     _sheetShown = sheet;
     for (auto [obj, shown] : {std::pair<lv_obj_t *, bool>{_sheet, sheet == Sheet::Status},
                               {_ask, sheet == Sheet::Descale || sheet == Sheet::Backflush}}) {
@@ -985,7 +973,7 @@ void DrinksHome::onDrinkTapped(size_t index) {
     const bool selected = d.id == _selectedId;
     const std::string previous = _selectedId;
     if (!selected) {
-        showShot(false); // the picture does not show the choice
+        _row.showPicture(false); // the picture does not show the choice
         // Shown before the profile is read and the choice written to flash, which takes a moment on the module.
         _selectedId = d.id;
         applySelection();
@@ -1040,135 +1028,6 @@ void DrinksHome::onRootEvent(lv_event_t *e) {
     }
 }
 
-void DrinksHome::settleStrip(lv_anim_enable_t anim) {
-    const int x = lv_obj_get_scroll_x(_strip);
-    const int last = std::max(0, static_cast<int>(_drinks.size()) - 4) * kColumnW;
-    const int column = std::min(last, std::max(0, (x + kColumnW / 2) / kColumnW * kColumnW));
-    if (column != x)
-        lv_obj_scroll_to_x(_strip, column, anim);
-}
-
-bool DrinksHome::takeShot() {
-#if LV_USE_SNAPSHOT
-    if (!_shotStale)
-        return true;
-    const uint32_t bytes = lv_snapshot_buf_size_needed(_row, LV_IMG_CF_TRUE_COLOR);
-    if (bytes > _shotBytes) {
-        lv_mem_free(_shotBuf);
-        _shotBuf = lv_mem_alloc(bytes); // in PSRAM on the device
-        _shotBytes = _shotBuf != nullptr ? bytes : 0;
-    }
-    endFade(); // a finger did not wait for it, and the picture would stay as dark as the drinks are now
-    if (_shotBuf == nullptr || lv_snapshot_take_to_buf(_row, LV_IMG_CF_TRUE_COLOR, &_shotDsc, _shotBuf, _shotBytes) != LV_RES_OK)
-        return false;
-    lv_img_cache_invalidate_src(&_shotDsc);
-    lv_img_set_src(_shot, &_shotDsc);
-    _shotStale = false;
-    return true;
-#else
-    return false;
-#endif
-}
-
-bool DrinksHome::slideByDriver() {
-#ifdef GM_DRIVER_SLIDES_STRIP
-    // The driver sends the picture straight to the panel, without LVGL drawing a frame: as the profile picker does.
-    // Only under a finger: the scroll that ends a slide sends SCROLL_BEGIN too, with no touch behind it.
-    Driver *driver = _ui->getPanelDriver();
-    if (lv_indev_get_act() == nullptr || driver == nullptr || !driver->canSlideStrip() ||
-        lv_obj_has_flag(_shot, LV_OBJ_FLAG_HIDDEN))
-        return false;
-    lv_area_t at;
-    lv_obj_get_coords(_strip, &at);
-    StripSlide slide;
-    slide.pixels = static_cast<const uint16_t *>(_shotBuf);
-    slide.width = static_cast<int16_t>(_shotDsc.header.w);
-    slide.height = static_cast<int16_t>(_shotDsc.header.h);
-    slide.stride = slide.width;
-    slide.area = {static_cast<int16_t>(at.x1), static_cast<int16_t>(at.y1), static_cast<int16_t>(kWidth),
-                  static_cast<int16_t>(kStripH)};
-    slide.start = static_cast<int16_t>(lv_obj_get_scroll_x(_strip));
-    slide.column = static_cast<int16_t>(kColumnW);
-    slide.last = static_cast<int16_t>(std::max(0, static_cast<int>(_drinks.size()) - 4) * kColumnW);
-    _slidTo = driver->slideStrip(slide); // returns once the finger has lifted and the row has settled
-    // The finger is gone: LVGL's own scroll and throw end, and the row takes the place the panel already shows.
-    lv_indev_t *indev = lv_indev_get_act();
-    if (indev != nullptr) {
-        lv_indev_wait_release(indev);
-        lv_indev_reset(indev, nullptr);
-    }
-    // LVGL has seen no touch while the driver slid, and drawing the buttons and the sheet's pictures now would keep the next
-    // swipe waiting. The picture stays until the swipes are over, and a tap on it counts (onStripScroll()).
-    lv_disp_trig_activity(nullptr);
-    _shotHeld = true;
-    lv_async_call(
-        [](void *p) {
-            auto *self = static_cast<DrinksHome *>(p);
-            lv_obj_scroll_to_x(self->_strip, self->_slidTo, LV_ANIM_OFF);
-            self->updateDots();
-        },
-        this);
-    return true;
-#else
-    return false;
-#endif
-}
-
-void DrinksHome::showShot(bool on) {
-    if (!on)
-        _shotHeld = false;
-    if (on == !lv_obj_has_flag(_shot, LV_OBJ_FLAG_HIDDEN)) {
-        if (on)
-            takeShot(); // held since the last slide, and the row may have changed
-        return;
-    }
-    if (on && !takeShot())
-        return;
-    // The picture first, so that the row keeps its width for the scroll.
-    setHidden(on ? _shot : _row, false);
-    setHidden(on ? _row : _shot, true);
-}
-
-void DrinksHome::onStripScroll(lv_event_t *e) {
-    auto *self = static_cast<DrinksHome *>(lv_event_get_user_data(e));
-    self->touch();
-    const lv_event_code_t code = lv_event_get_code(e);
-    if (code == LV_EVENT_PRESSED || code == LV_EVENT_CLICKED) {
-        // A tap while the row still settles lands on the picture, not on a button: the column under it is the drink.
-        // The press decides: the row may have settled and come back by the click.
-        lv_indev_t *indev = lv_indev_get_act();
-        if (code == LV_EVENT_PRESSED) {
-            self->_pressOnShot = !lv_obj_has_flag(self->_shot, LV_OBJ_FLAG_HIDDEN);
-            if (indev != nullptr)
-                lv_indev_get_point(indev, &self->_pressPoint);
-            return;
-        }
-        if (!self->_pressOnShot || indev == nullptr)
-            return;
-        self->_pressOnShot = false;
-        if (self->takeSwipe())
-            return;
-        lv_point_t at;
-        lv_indev_get_point(indev, &at);
-        lv_area_t strip;
-        lv_obj_get_coords(self->_strip, &strip);
-        const int index = (lv_obj_get_scroll_x(self->_strip) + at.x - strip.x1) / kColumnW;
-        if (index >= 0 && index < static_cast<int>(self->_drinks.size()))
-            self->onDrinkTapped(static_cast<size_t>(index));
-        return;
-    }
-    if (code == LV_EVENT_SCROLL_BEGIN) {
-        self->showShot(true);
-        self->slideByDriver();
-    } else if (code == LV_EVENT_SCROLL_END) {
-        self->settleStrip(LV_ANIM_ON);
-        const int x = lv_obj_get_scroll_x(self->_strip);
-        if (x % kColumnW == 0 && !self->_shotHeld) // settled: the buttons again
-            self->showShot(false);
-    }
-    self->updateDots();
-}
-
 void DrinksHome::onDrinkEvent(lv_event_t *e) {
     auto *self = static_cast<DrinksHome *>(lv_event_get_user_data(e));
     const lv_event_code_t code = lv_event_get_code(e);
@@ -1200,68 +1059,91 @@ bool DrinksHome::takeSwipe() {
 void DrinksHome::onSheetButton(lv_event_t *e) {
     auto *self = static_cast<DrinksHome *>(lv_event_get_user_data(e));
     const int action = static_cast<int>(reinterpret_cast<intptr_t>(lv_obj_get_user_data(lv_event_get_current_target(e))));
-    const lv_event_code_t code = lv_event_get_code(e);
+    self->sheetTouch(action, lv_event_get_code(e));
+}
+
+void DrinksHome::onSheetPicture(int column, int x, lv_event_code_t code) {
+    if (code == LV_EVENT_PRESSED) {
+        // Only on a button, as when the buttons show.
+        _sheetPressed = -1;
+        lv_point_t at;
+        lv_indev_get_point(lv_indev_get_act(), &at);
+        if (column >= 0 && column < static_cast<int>(_sheetColumns.size()) &&
+            std::hypot(x - kColumnW / 2, at.y - kTop - kSheetButtonY) <= kSheetButtonD / 2)
+            _sheetPressed = _sheetColumns[static_cast<size_t>(column)];
+    }
+    if (_sheetPressed >= 0)
+        sheetTouch(_sheetPressed, code);
+}
+
+void DrinksHome::sheetTouch(int action, lv_event_code_t code) {
     if (code == LV_EVENT_PRESSED) {
         if (lv_indev_get_act() != nullptr)
-            lv_indev_get_point(lv_indev_get_act(), &self->_pressPoint);
+            lv_indev_get_point(lv_indev_get_act(), &_pressPoint);
         // Read once per touch: a save from the web between press and click must not move the flush to the other.
-        self->_flushHeld = self->_controller->getSettings().getFlushDuration() == 0;
-        self->_flushPressMs = lv_tick_get();
-        self->_flushOriginSet = false;
-        self->_flushMoved = false;
+        _flushHeld = _controller->getSettings().getFlushDuration() == 0;
+        _flushPressMs = lv_tick_get();
+        _flushOriginSet = false;
+        _flushMoved = false;
         return;
     }
     if (code == LV_EVENT_PRESSING) {
-        if (action != 1 || !self->_flushHeld || self->_flushMoved || !self->stillHeld())
+        if (action != 1 || !_flushHeld || _flushMoved || !stillHeld())
             return;
     }
-    if (code == LV_EVENT_CLICKED && self->takeSwipe())
+    if (code == LV_EVENT_CLICKED && takeSwipe())
         return;
     if (action != 1 && code != LV_EVENT_CLICKED)
         return;
     if (action == 1) {
         // Held: the pump runs while the finger is down, so it starts once the press has stayed put a moment. Timed: on
         // the click. Either way a swipe that starts on Flush (to close the sheet) starts nothing.
-        if (code != (self->_flushHeld ? LV_EVENT_PRESSING : LV_EVENT_CLICKED))
+        if (code != (_flushHeld ? LV_EVENT_PRESSING : LV_EVENT_CLICKED))
             return;
-        self->_flushMoved = true; // started: once per touch
+        _flushMoved = true; // started: once per touch
     }
-    // Standby and the way to a cleaning program's question start nothing, and a held flush is meant to last.
-    if (code == LV_EVENT_CLICKED && action != 0 && action != kActionDescale && action != kActionBackflush && restedTouch())
+    // Standby, Info and the way to a cleaning program's question start nothing, and a held flush is meant to last.
+    if (code == LV_EVENT_CLICKED && action != 0 && action != kActionDescale && action != kActionBackflush &&
+        action != kActionWifi && restedTouch())
         return;
     if (action == kActionDescale) {
-        self->askDescale(Cleaning::None); // the tank's size may have changed on the web
-        self->showSheet(Sheet::Descale);
+        askDescale(Cleaning::None); // the tank's size may have changed on the web
+        showSheet(Sheet::Descale);
         return;
     }
     if (action == kActionBackflush) {
-        self->askBackflush();
-        self->showSheet(Sheet::Backflush);
+        askBackflush();
+        showSheet(Sheet::Backflush);
         return;
     }
-    self->showSheet(Sheet::None);
+    showSheet(Sheet::None);
     switch (action) {
     case 0:
-        self->_controller->activateStandby();
+        _controller->activateStandby();
         break;
     case 1:
-        self->_controller->onFlush();
+        _controller->onFlush();
         // As upstream's flush button: always, since the release ends only a held flush, whichever onFlush() started.
-        self->_ui->onTouchFlushStart();
-        if (self->_flushHeld) {
-            if (!self->_flushOriginSet)
-                self->_flushOrigin = self->_pressPoint;
-            self->_flushWatched = true;
+        _ui->onTouchFlushStart();
+        if (_flushHeld) {
+            if (!_flushOriginSet)
+                _flushOrigin = _pressPoint;
+            _flushWatched = true;
         }
         break;
     case 2:
-        self->_controller->setMode(MODE_STEAM);
+        _controller->setMode(MODE_STEAM);
         break;
     case 3:
-        self->_controller->setMode(MODE_WATER);
+        _controller->setMode(MODE_WATER);
         break;
     case kActionGrind:
-        self->_controller->setMode(MODE_GRIND);
+        _controller->setMode(MODE_GRIND);
+        break;
+    case kActionWifi:
+        // Info: the web UI's address and QR code. Its Back leads to upstream's menu, which the drinks UI turns into the
+        // drinks (#423).
+        _ui->changeScreen(SCREEN_ID_INFO_SCREEN);
         break;
     default:
         break;
@@ -1312,39 +1194,6 @@ void DrinksHome::onTopEdge(lv_event_t *e) {
         return;
     lv_indev_wait_release(indev);
     self->onGesture(lv_indev_get_gesture_dir(indev));
-}
-
-void DrinksHome::onInfo(lv_event_t *e) {
-    auto *self = static_cast<DrinksHome *>(lv_event_get_user_data(e));
-    lv_indev_t *indev = lv_indev_get_act();
-    if (indev == nullptr)
-        return;
-    lv_point_t at;
-    lv_indev_get_point(indev, &at);
-    switch (lv_event_get_code(e)) {
-    case LV_EVENT_PRESSED:
-        self->_infoPress = at;
-        self->_infoMoved = false;
-        break;
-    case LV_EVENT_PRESSING:
-        if (std::abs(at.x - self->_infoPress.x) > kInfoSlopPx || std::abs(at.y - self->_infoPress.y) > kInfoSlopPx)
-            self->_infoMoved = true;
-        break;
-    case LV_EVENT_GESTURE:
-        // A swipe that starts on the status bar is the home's own: down opens the sheet.
-        self->_infoMoved = true;
-        lv_indev_wait_release(indev);
-        self->onGesture(lv_indev_get_gesture_dir(indev));
-        break;
-    case LV_EVENT_CLICKED:
-        // Only a still tap, and only with the drinks on top. Info's Back leads to upstream's menu, which the drinks UI
-        // turns into the drinks (#423).
-        if (!self->_infoMoved && !self->covered())
-            self->_ui->changeScreen(SCREEN_ID_INFO_SCREEN);
-        break;
-    default:
-        break;
-    }
 }
 
 bool DrinksHome::covered() const { return _coveredBy && _coveredBy(); }

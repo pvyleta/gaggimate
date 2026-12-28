@@ -64,7 +64,7 @@ screens' dark themes get the same colours at the start. Every temperature on a s
 | Drink buttons | 112 px rings at x 67, 201, 335, 469, centre y 100; the name from y 164 down, up to three lines |
 | Badges | steam puff at the ring's top right, play at its bottom right |
 | Gestures | sideways: the row follows the finger and settles on a column; down: the status sheet; up: nothing (no menu, #423) |
-| Status sheet | pulled down by the finger; Standby, Flush, Steam, Water, Grind (with a grinder set up), Backflush and Descale (both ask first) along y 104, evenly spaced, 20 px in from the edges; seven in the row have smaller buttons and names; an up arrow to close |
+| Status sheet | pulled down by the finger; Standby, Flush, Steam, Water, Grind (with a grinder set up), Backflush, Descale (both ask first) and Wi-Fi (Info): 96 px rings on the drinks' columns, centre y 100, four in view; sideways: the row follows the finger and settles on a column, as the drinks do (`drinks/DrinksRow`), with a dot per button at y 216; it always opens on the first four; an up arrow to close |
 
 Coloured parts are drawn white and multiplied by one gradient layer (`LV_BLEND_MODE_MULTIPLY`). Fonts and icons are
 generated: `python fork/ui-wide/drinks/tools/gen_assets.py` writes `drinks/assets/`; never edit those by hand. The
@@ -97,8 +97,8 @@ the panel when the shot ends (weight against the target, else time against the p
 with a Graph button in the fourth column; leaving it goes back to the drinks, and the controller drops the shot once
 the brew has settled (4 s after its end). What the graph draws is kept by `fork/display/ShotTrace.h`.
 
-The drinks UI never shows upstream's menu (#423): every way to it leads to the drinks. A tap on the status bar's Wi-Fi
-icon opens Info (the web UI's QR code, the versions and the network); a tap or a swipe up leads back to the drinks. Past shots are in the web UI; the
+The drinks UI never shows upstream's menu (#423): every way to it leads to the drinks. Wi-Fi on the status
+sheet opens Info (the web UI's QR code, the versions and the network); a tap or a swipe up leads back to the drinks. Past shots are in the web UI; the
 display keeps no shot history. No other upstream screen shows either (`drinks/DrinksSystem`, `drinks/DrinksAsk`):
 the start (`fork/display/StartScreen.h`: a cup that fills with the display, the network and the controller, until the next screen can show complete, standby with its time), standby, which is also the fault screen (a large dim clock; with upstream's status line, red for a fault, a smaller bright one; all of it moves a few pixels each minute against burn-in), the
 first start's welcome, until its Continue or the web's setup, Info, the cleaning programs (a flush: water rising behind the seconds left, and Stop; a backflush: its step, the time and Stop, and the drink comes back after it; the descale: one tank, its size in the web's Settings > Machine, less 15 %, through the steam wand in 300 ml portions with soaks between, then the question to rinse the tank, the rinse with the same amount of water, and Done or Rinse again; `fork/display/DescalePlan.h`; a descale started on the web runs upstream's program) and the
