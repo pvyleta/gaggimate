@@ -1,6 +1,8 @@
-// Reads the password of the module's own Wi-Fi from its log over Web Serial. The firmware prints it each time it opens
-// that network (Controller::startAccessPoint() in src/display/core/Controller.cpp): right after a start with no home
-// Wi-Fi saved, 30 s after a start whose home Wi-Fi does not answer, and not at all once it has joined.
+// Reads the name and password of the module's own Wi-Fi from its log over Web
+// Serial. The firmware prints it each time it opens that network
+// (Controller::startAccessPoint() in src/display/core/Controller.cpp): right
+// after a start with no home Wi-Fi saved, 30 s after a start whose home Wi-Fi
+// does not answer, and not at all once it has joined.
 
 const BAUD_RATE = 115200;
 const RESET_MS = 100;
@@ -16,6 +18,7 @@ const COLOUR = /\u001b\[[0-9;]*m/g;
 export function createLogParser() {
   let rest = '';
   let inAccessPoint = false;
+  let ssid = '';
 
   function parseLine(line) {
     if (line.includes('WiFi Access Point started')) {
@@ -23,9 +26,12 @@ export function createLogParser() {
       return null;
     }
     if (inAccessPoint) {
-      const password = /\bPassword: (.+)$/.exec(line)?.[1];
-      if (password === '<open network>') return { kind: 'open' };
-      if (password) return { kind: 'password', password };
+        ssid = /\bSSID: +(.+)$/.exec(line)?.[1] ?? ssid;
+        const password = /\bPassword: (.+)$/.exec(line)?.[1];
+        if (password === '<open network>')
+            return {kind : 'open'};
+        if (password)
+            return {kind : 'password', ssid, password};
     }
     return /\bConnected to .+ with IP address /.test(line) ? { kind: 'joined' } : null;
   }
@@ -51,8 +57,9 @@ async function restartModule(port) {
 }
 
 /**
- * Restarts the module and follows its log on a port that is not open yet. Resolves to `{ kind }`:
- * `password` (with `password`), `open` (the network has none), `joined` (it is on the home Wi-Fi), `timeout` (a log, but
+ * Restarts the module and follows its log on a port that is not open yet.
+ * Resolves to `{ kind }`: `password` (with `ssid` and `password`), `open` (the
+ * network has none), `joined` (it is on the home Wi-Fi), `timeout` (a log, but
  * none of these) or `silent` (nothing came).
  */
 export async function readAccessPoint(port, { timeoutMs = TIMEOUT_MS } = {}) {

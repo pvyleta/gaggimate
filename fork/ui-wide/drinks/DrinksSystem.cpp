@@ -16,6 +16,7 @@
 #include <display/core/constants.h>
 #include <display/core/process/BrewProcess.h>
 #include <display/ui/default/DefaultUI.h>
+#include <display/util/ApSsid.h>
 #include <eez/actions.h>
 #include <string>
 #include <version.h>
@@ -497,7 +498,7 @@ void DrinksSystem::updateAccess() {
     setText(_accessTitle, title);
     std::string network; // the display's own, for a computer, which can't scan the code
     if (ap) {
-        network = "Wi-Fi: GaggiMate";
+        network = std::string("Wi-Fi: ") + apSsid().c_str();
         const String password = _controller->getSettings().getWifiApPassword();
         if (!password.isEmpty())
             network += std::string("\nPassword: ") + password.c_str();

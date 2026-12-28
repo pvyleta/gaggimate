@@ -24,6 +24,7 @@
 #include <display/main.h>
 #include <display/plugins/SmartDosePlugin.h>
 #include <display/ui/utils/effects.h>
+#include <display/util/ApSsid.h>
 #include <esp32-hal-psram.h>
 #include <utility>
 
@@ -853,9 +854,9 @@ void DefaultUI::updateAccessQrCode(lv_obj_t *qrcode) {
             escaped += c;
         }
         if (escaped.isEmpty()) {
-            content = "WIFI:S:GaggiMate;;;;";
+            content = "WIFI:S:" + apSsid() + ";;;;";
         } else {
-            content = "WIFI:S:GaggiMate;T:WPA;P:" + escaped + ";;";
+            content = "WIFI:S:" + apSsid() + ";T:WPA;P:" + escaped + ";;";
         }
     } else if (wifiConnected) {
         content = "http://" + WiFi.localIP().toString() + "/";
@@ -1039,7 +1040,7 @@ void DefaultUI::updateSystemStatus() {
     const String ip = apActive ? String("4.4.4.1") : WiFi.localIP().toString();
     if (stringChanged(systemStatus.ip(), ip.c_str()))
         systemStatus.ip(ip.c_str());
-    const String network = apActive ? String("GaggiMate") : systemStatus.wifi() ? settings.getWifiSsid() : String("Disconnected");
+    const String network = apActive ? apSsid() : systemStatus.wifi() ? settings.getWifiSsid() : String("Disconnected");
     if (stringChanged(systemStatus.network(), network.c_str()))
         systemStatus.network(network.c_str());
     systemStatus.ap_active(apActive);

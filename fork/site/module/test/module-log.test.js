@@ -4,10 +4,11 @@ import { test } from 'node:test';
 import { createLogParser, readAccessPoint } from '../module-log.js';
 
 const prefix = '[  2514][I][Controller.cpp:712] startAccessPoint(): [Controller] ';
-const accessPoint = password =>
-  ['========', '  WiFi Access Point started', '  SSID:     GaggiMate', `  Password: ${password}`]
-    .map(line => `${prefix}${line}\r\n`)
-    .join('');
+const accessPoint =
+    password => ['========', '  WiFi Access Point started',
+                 '  SSID:     GaggiMate-1A2B', `  Password: ${password}`]
+                    .map(line => `${prefix}${line}\r\n`)
+                    .join('');
 const joined = `${prefix}Connected to Home with IP address 192.0.2.7\r\n`;
 
 /** A serial port that sends `chunks` (strings or errors) once the module has been restarted. */
@@ -50,7 +51,9 @@ test('finds the password in a log cut anywhere', () => {
   for (let cut = 0; cut < log.length; cut++) {
     const parse = createLogParser();
     const outcome = parse(log.slice(0, cut)) ?? parse(log.slice(cut));
-    assert.deepEqual(outcome, { kind: 'password', password: 'aB3dE6gH9k' });
+    assert.deepEqual(
+        outcome,
+        {kind : 'password', ssid : 'GaggiMate-1A2B', password : 'aB3dE6gH9k'});
   }
 });
 
@@ -71,7 +74,9 @@ test('tells an open network and a joined home Wi-Fi apart', () => {
 
 test('restarts the module, reads the password and closes the port', async () => {
   const port = mockPort(['boot\r\n', accessPoint('aB3dE6gH9k')]);
-  assert.deepEqual(await readAccessPoint(port), { kind: 'password', password: 'aB3dE6gH9k' });
+  assert.deepEqual(
+      await readAccessPoint(port),
+      {kind : 'password', ssid : 'GaggiMate-1A2B', password : 'aB3dE6gH9k'});
   assert.deepEqual(port.opened, { baudRate: 115200 });
   assert.deepEqual(port.signals, [
     { dataTerminalReady: false, requestToSend: true },
