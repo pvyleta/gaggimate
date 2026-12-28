@@ -1330,10 +1330,10 @@ bool DrinksShot::pullOut() {
     lv_disp_trig_activity(nullptr); // LVGL saw no touch meanwhile: no picture is taken before the next swipe has had its chance
     if (open)
         return true;
-    if (_view == View::Ready)
+    if (_view == View::Ready && _homeShown && _homeShown())
         withoutRedraw([this] { leave(); });
     else
-        leave(); // the summary goes only once the drinks are up
+        leave(); // the drinks are not up: a summary waits for them, or another screen has come under the brew screen
     return true;
 #else
     return false;
