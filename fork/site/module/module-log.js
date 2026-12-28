@@ -1,12 +1,12 @@
 // Reads the name and password of the module's own Wi-Fi from its log over Web
 // Serial. The firmware prints it each time it opens that network
 // (Controller::startAccessPoint() in src/display/core/Controller.cpp): right
-// after a start with no home Wi-Fi saved, 30 s after a start whose home Wi-Fi
-// does not answer, and not at all once it has joined.
+// after a start with no home Wi-Fi saved, about 12 s after a start whose home
+// Wi-Fi does not answer, and not at all once it has joined.
 
 const BAUD_RATE = 115200;
 const RESET_MS = 100;
-// A start, the 30 s it waits for the home Wi-Fi, and some room.
+// A start, the 12 s it waits for the home Wi-Fi, and some room.
 const TIMEOUT_MS = 60000;
 
 // The reset garbles the line for a moment; the port recovers from these and gets a new reader.

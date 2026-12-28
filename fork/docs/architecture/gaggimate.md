@@ -212,7 +212,7 @@ The web UI is the only interface, apart from the machine's own switches, which t
 
 The display joins the saved Wi-Fi in the background (`pollWifiJoin()`); the controller link does not wait for it. After
 10 s without a join it opens its access point and tries the saved network again from there: after 15 s, then a minute
-after each failed try, or 5 minutes while a client is on the access point, and never during a shot or an update
+after each failed try, or 5 minutes while a client is on the access point. No try starts during a process or an update
 (`src/display/util/HomeWifiRetry.h`). Once joined it closes the access point, without a restart. The drinks UI shows a red
 crossed-out Wi-Fi icon while the display is off the home Wi-Fi. Without a saved network, or after the 10 s, the display
 starts an access point with the SSID `GaggiMate` at `4.4.4.1` (`WIFI_AP_IP` in `Controller.h`; with `GM_AP_NAME_PER_DEVICE`
@@ -221,6 +221,11 @@ wizard can scan for networks. Its WPA2 password is generated at the first start 
 settings. The display prints the SSID, the password and the web UI's address on its serial log, so a headless user can
 read the login there; such a log therefore holds a password in plain text and stays out of the repository (AGENTS.md,
 hard rule 4).
+
+The access point opens on channel 6 or 11, whichever receives less from other networks in a scan of about 2 s just before
+(`src/display/util/ApChannel.h`). The library's default, channel 1, is left out: on the wide display with the controller
+wired to it, the access point was never on the air on 1 and 3, and always on 6, 8, 9 and 11 (BENCH 2026-12-29, #595). The
+cause is not known, and a scan does not show it: 1 and 3 looked the emptiest.
 
 ### 4.4 Boards and flashing
 

@@ -659,14 +659,42 @@ void Controller::setupWifi() {
         // Before loop() can report the join: mDNS advertises the ID from that event.
         loadIdentity(radioReady);
     } else {
-        startAccessPoint();
+        loadIdentity(WiFi.mode(WIFI_STA));
+        scanForApChannel();
     }
 
     pluginManager->on("ota:update:start", [this](Event const &) { this->updating = true; });
     pluginManager->on("ota:update:end", [this](Event const &) { this->updating = false; });
 }
 
+// The scan runs beside the start; pollWifiJoin() opens the access point when it is through.
+void Controller::scanForApChannel() {
+    WiFi.scanDelete();
+    WiFi.scanNetworks(true);
+    apScanStartedAt = millis();
+    apScanning = true;
+}
+
+uint8_t Controller::pickApChannel() {
+    ApChannel channel;
+    const int found = WiFi.scanComplete(); // negative when it failed or is not through
+    for (int i = 0; i < found; i++)
+        channel.add(WiFi.channel(i), WiFi.RSSI(i));
+    WiFi.scanDelete();
+    ESP_LOGI(LOG_TAG, "Access point channel %u, %d networks heard", channel.best(), found);
+    return channel.best();
+}
+
 void Controller::pollWifiJoin() {
+    if (apScanning) {
+        if (WiFi.scanComplete() == WIFI_SCAN_RUNNING && millis() - apScanStartedAt < WIFI_AP_SCAN_TIMEOUT_MS)
+            return;
+        apScanning = false;
+        startAccessPoint(pickApChannel());
+        if (settings.getWifiSsid() != "" && settings.getWifiPassword() != "")
+            homeWifiRetry.start(millis());
+        return;
+    }
     if (isApConnection) {
         // A process or an update needs the radio, or its timing, more than the home network does.
         switch (homeWifiRetry.update(millis(), WiFi.softAPgetStationNum() > 0, isActive() || updating)) {
@@ -692,8 +720,7 @@ void Controller::pollWifiJoin() {
         ESP_LOGI(LOG_TAG, "Timed out while connecting to WiFi");
         WiFi.setAutoReconnect(false);
         WiFi.disconnect(false, true); // the radio stays on: Bluetooth runs by now, and the access point follows
-        startAccessPoint();
-        homeWifiRetry.start(millis());
+        scanForApChannel();
     }
 }
 
@@ -717,7 +744,7 @@ void Controller::onWifiJoined() {
     sntp_init();
 }
 
-void Controller::startAccessPoint() {
+void Controller::startAccessPoint(uint8_t channel) {
     isApConnection = true;
     const String apPassword = settings.getWifiApPassword();
     // WPA2 requires >= 8 chars; fall back to an open AP if somehow shorter.
@@ -727,7 +754,7 @@ void Controller::startAccessPoint() {
     WiFi.mode(WIFI_AP_STA);
     WiFi.softAPConfig(WIFI_AP_IP, WIFI_AP_IP, WIFI_SUBNET_MASK);
     const String ssid = apSsid();
-    const bool radioReady = WiFi.softAP(ssid.c_str(), secured ? apPassword.c_str() : nullptr);
+    const bool radioReady = WiFi.softAP(ssid.c_str(), secured ? apPassword.c_str() : nullptr, channel);
     WiFi.setTxPower(WIFI_POWER_19_5dBm);
     if (!radioReady)
         ESP_LOGE(LOG_TAG, "The access point did not start");

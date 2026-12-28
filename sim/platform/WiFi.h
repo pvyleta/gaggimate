@@ -144,7 +144,7 @@ class WiFiClass {
     }
     const char *disconnectReasonName(wifi_err_reason_t) { return "SIM"; }
 
-    bool softAP(const char *ssid, const char *pass = nullptr) {
+    bool softAP(const char *ssid, const char *pass = nullptr, int = 1) {
         (void)ssid;
         (void)pass;
         _ip = IPAddress(4, 4, 4, 1);

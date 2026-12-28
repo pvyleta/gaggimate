@@ -49,6 +49,7 @@ constexpr int ALT_RELAY_NONE = 0;
 constexpr int ALT_RELAY_GRIND = 1;
 constexpr int ALT_RELAY_STEAM_BOILER = 2;
 
+constexpr unsigned long WIFI_AP_SCAN_TIMEOUT_MS = 5000; // the scan that picks the access point's channel takes about 2 s
 constexpr int WIFI_CONNECT_TIMEOUT_MS = 10000; // then the access point opens, and HomeWifiRetry goes on
 constexpr int DEFAULT_WIFI_AP_TIMEOUT_MS = 600000;
 constexpr int DEFAULT_WIFI_AP_PASSWORD_LENGTH = 10; // generated AP password length (alphanumeric)
