@@ -68,6 +68,10 @@ void WebUIPlugin::setup(Controller *_controller, PluginManager *_pluginManager) 
         OTA_DISPLAY_FIRMWARE, OTA_DISPLAY_FILESYSTEM, "board-firmware.bin");
     pluginManager->on("controller:wifi:connect", [this](Event const &event) {
         apMode = event.getInt("AP");
+        if (!apMode && dnsServer != nullptr) { // the access point closed, and its captive portal with it
+            dnsServer->stop();
+            dnsServer.reset();
+        }
 #ifdef GM_OTA_CHECK_RETRY
         // Here, not in start(): start() returns early once the server runs, and a reconnect must restart the retries.
         updateCheck.networkUp(millis(), !ota->getCurrentVersion().isEmpty());

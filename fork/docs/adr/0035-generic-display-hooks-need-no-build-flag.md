@@ -44,7 +44,10 @@ PR 412:
 - since 2026-12-28 (#556; from 2026-12-26 on the wide display only, #532): `setup()` lets `malloc()` take blocks of 256 bytes
   and more from PSRAM (`src/display/util/PsramWsBuffer.h`), so that a page load does not use up Wi-Fi's internal memory;
 - since 2026-12-28 (#534): `WebUIPlugin` reads how full the storage is in a short task. LittleFS walks the whole file system
-  for it, which held the main loop after each update check with a page open.
+  for it, which held the main loop after each update check with a page open;
+- since 2026-12-28 (#589): the start no longer waits for Wi-Fi before the controller link. After 10 s without a join the
+  access point opens as before, and `HomeWifiRetry` keeps trying the saved network from there, which upstream does only at
+  the next start.
 
 Everything else stays as ADR 28 and hard rule 3 say. The controller's code is not covered: the stock `controller` binary
 must stay identical.

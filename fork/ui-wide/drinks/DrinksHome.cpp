@@ -9,6 +9,7 @@
 
 #include <DescalePlan.h>
 #include <DrinksGrind.h>
+#include <WiFi.h>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -70,6 +71,22 @@ const lv_color_t kCream = cream();
 const lv_color_t kCold = lv_color_hex(0x6E9BFF);
 const lv_color_t kHot = lv_color_hex(0xFFB054);
 const lv_color_t kHottest = lv_color_hex(0xD03A12); // a boost's peak
+const lv_color_t kWifiOff = lv_color_hex(0xFF3B30);
+
+// The first icon of a status bar's row, where the EEZ screens show the Wi-Fi while it is connected.
+void showWifiOff(lv_obj_t *row, bool off) {
+    lv_obj_t *icon = lv_obj_get_child(row, 0);
+    if (!lv_obj_check_type(icon, &lv_img_class) || lv_img_get_src(icon) != &drinks_icon_wifi_off) {
+        if (!off)
+            return;
+        icon = lv_img_create(row);
+        lv_img_set_src(icon, &drinks_icon_wifi_off);
+        lv_obj_set_style_img_recolor(icon, kWifiOff, 0);
+        lv_obj_set_style_img_recolor_opa(icon, LV_OPA_COVER, 0);
+        lv_obj_move_to_index(icon, 0);
+    }
+    setHidden(icon, !off);
+}
 
 } // namespace
 
@@ -557,6 +574,7 @@ void DrinksHome::loop(ScreensEnum current, ScreensEnum target) {
             if (t != nullptr && lv_obj_get_style_text_font(t, LV_PART_MAIN) != &drinks_font_text_24)
                 lv_obj_set_style_text_font(t, &drinks_font_text_24, 0);
         }
+        const bool wifiOff = !_controller->isWifiJoining() && (_ui->isApActive() || WiFi.status() != WL_CONNECTED);
         // The row that ends in the clock: its line is taller than the row, which must not scroll for it; and moved left,
         // so that a pressure of 10 bar and more keeps clear of the clock.
         for (lv_obj_t *clock : {objects.brew_dials__obj9, objects.status_dials__obj9, objects.new_menu_dials__obj9,
@@ -566,6 +584,8 @@ void DrinksHome::loop(ScreensEnum current, ScreensEnum target) {
                 lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
                 lv_obj_set_pos(row, kBarIconsX, 1); // on the line of the temperature and the pressure
             }
+            if (row != nullptr)
+                showWifiOff(row, wifiOff);
         }
     }
     if (now - _lastUpdateMs >= kUpdateMs || _ui->barDegreesChanged()) {

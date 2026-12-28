@@ -190,11 +190,10 @@ The module joins the saved Wi-Fi network and answers at `gaggimate.local` (mDNS;
 default `gaggimate`). It serves the web UI, the API, the WebSocket at `/ws` and, in `GM_REMOTE_LOG` builds, the BlackPill's
 log ([remote-log.md](../architecture/remote-log.md)). `fork/scripts/bench/gm.py` drives it like the web UI does.
 
-When it cannot join within 30 s of a start, it opens its own access point at 4.4.4.1. The name is `GaggiMate-` and the
+When it cannot join within 10 s of a start, it opens its own access point at 4.4.4.1. The name is `GaggiMate-` and the
 last 4 hex digits of its MAC address, and the password is generated at the first start
-([gaggimate.md](../architecture/gaggimate.md) section 4.3). It opens the access point only at a start and does not try the
-home network again until the next start or until its Wi-Fi settings are saved
-([#217](https://github.com/pvyleta/gaggimate/issues/217); L-212 in the [lab notebook](../lab-notebook/2026-12-09.md)).
+([gaggimate.md](../architecture/gaggimate.md) section 4.3). It opens the access point only at a start, and goes back to the home
+network by itself when that answers ([#589](https://github.com/pvyleta/gaggimate/issues/589)).
 
 `/api/settings` and the first boot's serial log hold passwords in plain text: never copy them into the repo or a reply.
 
@@ -203,7 +202,5 @@ home network again until the next start or until its Wi-Fi settings are saved
 - The module restarted three times by itself after the first start on mains of the first release, cause unknown
   (L-180, [#149](https://github.com/pvyleta/gaggimate/issues/149)). At each start it now notes its reset reason, and a
   core dump if there is one, in the log it serves at `/api/controller/log` (`ControllerLog.cpp`, `ModuleResetReport.h`).
-- After falling back to its access point the module never tries the home Wi-Fi again
-  ([#217](https://github.com/pvyleta/gaggimate/issues/217)).
 - The SD card is shelved ([#113](https://github.com/pvyleta/gaggimate/issues/113)).
 - Whether the module's USB 5 V reaches its 5V pin (section 4).
