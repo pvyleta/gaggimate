@@ -1,7 +1,8 @@
 // Host shim for Arduino WiFi.h. STA begin() immediately "connects" and fires the
 // registered events so the firmware's Wi-Fi flow runs; otherwise it stays in AP
 // mode. With GAGGIMATE_SIM_WIFI_JOIN_MS=N the join takes N ms, or
-// never happens (-1). Just enough surface for Controller::setupWifi and the UI status checks.
+// never happens (-1); with GAGGIMATE_SIM_WIFI_ON_MS=N the network is off for the first N ms of the run. Just enough surface for
+// Controller::setupWifi and the UI status checks.
 #pragma once
 
 #include "Arduino.h" // millis()
@@ -115,6 +116,8 @@ class WiFiClass {
         (void)pass;
         const char *joinMs = getenv("GAGGIMATE_SIM_WIFI_JOIN_MS");
         _joinMs = joinMs != nullptr ? atol(joinMs) : 0;
+        const char *onMs = getenv("GAGGIMATE_SIM_WIFI_ON_MS");
+        _onMs = onMs != nullptr ? strtoul(onMs, nullptr, 10) : 0;
         _beganAt = millis();
         _joining = true;
         status();
@@ -125,7 +128,7 @@ class WiFiClass {
     void setSortMethod(wifi_sort_method_t) {}
     void setTxPower(wifi_power_t) {}
     wl_status_t status() {
-        if (_joining && _joinMs >= 0 && millis() - _beganAt >= static_cast<unsigned long>(_joinMs)) {
+        if (_joining && _joinMs >= 0 && millis() - _beganAt >= static_cast<unsigned long>(_joinMs) && millis() >= _onMs) {
             _joining = false;
             _status = WL_CONNECTED;
             _ip = IPAddress(192, 168, 1, 123);
@@ -145,6 +148,11 @@ class WiFiClass {
         (void)ssid;
         (void)pass;
         _ip = IPAddress(4, 4, 4, 1);
+        return true;
+    }
+    bool softAPdisconnect(bool wifioff = false) {
+        if (wifioff)
+            _mode = WIFI_MODE_STA;
         return true;
     }
     bool softAPConfig(IPAddress, IPAddress, IPAddress) { return true; }
@@ -195,6 +203,7 @@ class WiFiClass {
     bool _joining = false;
     long _joinMs = 0;
     unsigned long _beganAt = 0;
+    unsigned long _onMs = 0;
     wifi_mode_t _mode = WIFI_MODE_NULL;
     IPAddress _ip{0, 0, 0, 0};
 };

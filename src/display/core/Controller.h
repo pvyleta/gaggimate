@@ -13,6 +13,7 @@
 #include <display/core/WarningManager.h>
 #include <display/core/process/Process.h>
 #include <display/drivers/Driver.h>
+#include <display/util/HomeWifiRetry.h>
 #include <memory>
 #include <mutex>
 #include <vector>
@@ -80,6 +81,9 @@ class Controller {
     bool isGrindActive() const;
     bool isBrewActive() const;
     bool isUpdating() const;
+
+    // The home Wi-Fi still has time to answer after the start: too early to call it missing.
+    bool isWifiJoining() const { return wifiJoining; }
     bool isAutotuning() const;
     bool isReady() const;
 #ifdef GM_GROUP_WARMUP
@@ -268,6 +272,7 @@ class Controller {
     void pollWifiJoin();
     void onWifiJoined();
     void startAccessPoint();
+    void leaveAccessPoint();
     void loadIdentity(bool radioReady);
 
     // Functional methods
@@ -401,7 +406,8 @@ class Controller {
     mutable std::mutex autotuneRestMutex; // the comms callbacks, the logic task and whoever changes the mode
 #endif
     bool isApConnection = false;
-    bool wifiJoining = false; // past the start's own wait, until joined or WIFI_CONNECT_TIMEOUT_MS
+    bool wifiJoining = false; // from the start until joined or WIFI_CONNECT_TIMEOUT_MS
+    HomeWifiRetry homeWifiRetry;
     unsigned long wifiJoinStartedAt = 0;
     // WiFi up/down is signalled (flag only) from the Arduino WiFi event task and
     // acted on in loop(): doing server/socket/mDNS start-stop in that small-stack

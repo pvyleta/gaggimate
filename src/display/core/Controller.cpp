@@ -654,21 +654,8 @@ void Controller::setupWifi() {
         WiFi.begin(settings.getWifiSsid(), settings.getWifiPassword());
         WiFi.setTxPower(WIFI_POWER_19_5dBm);
         wifiJoinStartedAt = millis();
-        for (int attempts = 0; attempts < WIFI_CONNECT_ATTEMPTS; attempts++) {
-            if (WiFi.status() == WL_CONNECTED) {
-                break;
-            }
-            delay(500);
-            Serial.print(".");
-        }
-        Serial.println("");
-        if (WiFi.status() == WL_CONNECTED) {
-            onWifiJoined();
-        } else {
-            // The start goes on, so that the controller link does not wait for the network; pollWifiJoin() follows the join.
-            wifiJoining = true;
-            ESP_LOGI(LOG_TAG, "Still connecting to WiFi, continuing in the background");
-        }
+        // The start goes on, so that the controller link does not wait for the network; pollWifiJoin() follows the join.
+        wifiJoining = true;
         // Before loop() can report the join: mDNS advertises the ID from that event.
         loadIdentity(radioReady);
     } else {
@@ -680,6 +667,21 @@ void Controller::setupWifi() {
 }
 
 void Controller::pollWifiJoin() {
+    if (isApConnection) {
+        // A process or an update needs the radio, or its timing, more than the home network does.
+        switch (homeWifiRetry.update(millis(), WiFi.softAPgetStationNum() > 0, isActive() || updating)) {
+        case HomeWifiRetry::Action::Begin:
+            ESP_LOGI(LOG_TAG, "Trying the home WiFi again");
+            WiFi.begin(settings.getWifiSsid(), settings.getWifiPassword());
+            break;
+        case HomeWifiRetry::Action::GiveUp:
+            WiFi.disconnect();
+            break;
+        case HomeWifiRetry::Action::None:
+            break;
+        }
+        return;
+    }
     if (!wifiJoining)
         return;
     if (WiFi.status() == WL_CONNECTED) {
@@ -691,7 +693,18 @@ void Controller::pollWifiJoin() {
         WiFi.setAutoReconnect(false);
         WiFi.disconnect(false, true); // the radio stays on: Bluetooth runs by now, and the access point follows
         startAccessPoint();
+        homeWifiRetry.start(millis());
     }
+}
+
+// The home Wi-Fi answered while the access point was open: from here on as after a join at the start.
+void Controller::leaveAccessPoint() {
+    ESP_LOGI(LOG_TAG, "Home WiFi is back, closing the access point");
+    homeWifiRetry.stop();
+    isApConnection = false;
+    WiFi.softAPdisconnect(true);
+    WiFi.setAutoReconnect(true);
+    onWifiJoined();
 }
 
 void Controller::onWifiJoined() {
@@ -709,13 +722,15 @@ void Controller::startAccessPoint() {
     const String apPassword = settings.getWifiApPassword();
     // WPA2 requires >= 8 chars; fall back to an open AP if somehow shorter.
     const bool secured = apPassword.length() >= WIFI_AP_PASSWORD_MIN_LENGTH;
-    // APSTA keeps an idle station for setup-wizard network scans; it never connects until the next boot
+    // APSTA keeps a station for setup-wizard network scans and for homeWifiRetry
     WiFi.setAutoReconnect(false);
     WiFi.mode(WIFI_AP_STA);
     WiFi.softAPConfig(WIFI_AP_IP, WIFI_AP_IP, WIFI_SUBNET_MASK);
     const String ssid = apSsid();
     const bool radioReady = WiFi.softAP(ssid.c_str(), secured ? apPassword.c_str() : nullptr);
     WiFi.setTxPower(WIFI_POWER_19_5dBm);
+    if (!radioReady)
+        ESP_LOGE(LOG_TAG, "The access point did not start");
     // Credentials block so headless users can read the AP login from serial.
     ESP_LOGI(LOG_TAG, "========================================");
     ESP_LOGI(LOG_TAG, "  WiFi Access Point started");
@@ -745,10 +760,15 @@ void Controller::loop() {
     // on the main loop. Disconnect before connect so a flap is ordered correctly.
     if (wifiDisconnectedPending) {
         wifiDisconnectedPending = false;
-        pluginManager->trigger("controller:wifi:disconnect");
+        if (isApConnection)
+            homeWifiRetry.failed(millis()); // the access point is what the plugins are connected to, and it stays
+        else
+            pluginManager->trigger("controller:wifi:disconnect");
     }
     if (wifiConnectedPending) {
         wifiConnectedPending = false;
+        if (isApConnection && WiFi.status() == WL_CONNECTED) // not for a join that came just as the start gave up
+            leaveAccessPoint();
         pluginManager->trigger("controller:wifi:connect", "AP", isApConnection ? 1 : 0);
     }
 

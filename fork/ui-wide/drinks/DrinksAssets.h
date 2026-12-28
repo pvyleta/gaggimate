@@ -29,7 +29,8 @@ LV_IMG_DECLARE(drinks_icon_bean);
 LV_IMG_DECLARE(drinks_icon_puff);
 LV_IMG_DECLARE(drinks_icon_puff_button);
 LV_IMG_DECLARE(drinks_start_cup);
-LV_IMG_DECLARE(drinks_icon_snow); // cooling the boiler
+LV_IMG_DECLARE(drinks_icon_snow);     // cooling the boiler
+LV_IMG_DECLARE(drinks_icon_wifi_off); // not on the home Wi-Fi
 
 inline const lv_img_dsc_t *drinkIconImage(drinks::Icon icon) {
     switch (icon) {
