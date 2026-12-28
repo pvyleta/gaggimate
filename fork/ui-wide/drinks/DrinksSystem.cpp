@@ -61,7 +61,7 @@ const lv_color_t kHintDim = lv_color_hex(0x4A453D);  // no brighter than the clo
 const lv_color_t kStopRed = lv_color_hex(0xC0392B);
 const lv_color_t kCleaning = lv_color_hex(0x5A8C8C);
 const lv_color_t kWaterPill = lv_color_hex(0x5E7FA6);
-constexpr uint32_t kWaterTopRgb = 0x7898BE, kWaterBottomRgb = 0x22384F, kWaterSurfaceRgb = 0xC4D6EA;
+constexpr uint32_t kWaterTopRgb = 0x7898BE, kWaterBottomRgb = 0x22384F, kWaterSurfaceRgb = 0x8FB0D6;
 constexpr int kStepsX = 150, kStepsY = 206 - kTop, kStepsW = 230; // a descale's steps, under its step's name
 constexpr int kFlushX = 262;                                      // the middle, between the name's column and Stop's
 const lv_color_t kCool = lv_color_hex(0x6E9BFF);                  // cooling the boiler
