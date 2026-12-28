@@ -39,6 +39,21 @@ void test_nothing_otherwise() {
     TEST_ASSERT_NULL(text(v));
 }
 
+void test_off_the_target_says_where_the_boiler_goes() {
+    char buf[32];
+    GuardView v;
+    v.temp = 86.7f;
+    v.target = 93.0f;
+    TEST_ASSERT_NULL(guard_view::offTargetText(v, buf, sizeof(buf))); // near enough for a shot
+    v.nearTarget = false;
+    TEST_ASSERT_EQUAL_STRING("Heating to 93\xC2\xB0", guard_view::offTargetText(v, buf, sizeof(buf)));
+    v.temp = 93.0f;
+    v.target = 86.5f;
+    TEST_ASSERT_EQUAL_STRING("Cooling to 87\xC2\xB0", guard_view::offTargetText(v, buf, sizeof(buf))); // as the question rounds
+    v.temp = 0.0f;                                                                                     // no reading
+    TEST_ASSERT_NULL(guard_view::offTargetText(v, buf, sizeof(buf)));
+}
+
 // Without GM_BREW_GUARD the view is the default one: nothing held, nothing to say.
 struct NoController {};
 void test_without_the_check_nothing_is_held() {
@@ -57,6 +72,7 @@ int main() {
     RUN_TEST(test_cooling_shows_its_time_left);
     RUN_TEST(test_too_hot_says_so);
     RUN_TEST(test_nothing_otherwise);
+    RUN_TEST(test_off_the_target_says_where_the_boiler_goes);
     RUN_TEST(test_without_the_check_nothing_is_held);
     return UNITY_END();
 }

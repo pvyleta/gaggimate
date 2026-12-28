@@ -174,6 +174,8 @@ inline bool setGroupHint(lv_obj_t *l, const guard_view::GuardView &boiler, const
     if (text == nullptr)
         text = group_view::statusText(group, canBrew, buf, sizeof(buf));
     if (text == nullptr)
+        text = guard_view::offTargetText(boiler, buf, sizeof(buf));
+    if (text == nullptr)
         return false;
     const lv_color_t colour = lv_color_hex(green ? 0x8FD07C : 0xFFB054);
     if (lv_obj_get_style_text_color(l, LV_PART_MAIN).full != colour.full)
