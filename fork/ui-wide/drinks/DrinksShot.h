@@ -153,9 +153,10 @@ class DrinksShot {
     void setChildren(View view);
     void tintStatusBar();
     bool slideBuffers();
-    const uint16_t *drinksUnder(); // their picture, for slideIn and pullOut; null if it could not be taken
-    void slideIn(const drinks::Drink &drink, bool sheetTaken);
-    bool pullOut(); // under the finger, back to the drinks; false if the driver cannot
+    // Their picture, for slideIn and pullOut; null if it could not be taken. shown: they are what the panel shows now.
+    const uint16_t *drinksUnder(bool shown);
+    bool slideIn(const drinks::Drink &drink); // the filled brew screen; false if it did not come up
+    bool pullOut();                           // under the finger, back to the drinks; false if the driver cannot
     void leave();
     void setCaption(const std::string &name, const std::string &profile);
     void setCaptionText(const char *text);
