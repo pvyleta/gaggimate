@@ -67,8 +67,8 @@ extra heat must leave the boiler again before the shot.
    shown °C, -1 when nothing watches the group; within about 8 °C of the model's group once shots are free, 8.1 °C at worst on a group a quarter heavier, DERIVED) and the group (`gwg`). `gwt` runs the
    group estimate forward from the coast on: the boiler coasts down with the heater off, giving its heat to the group
    (`C * rate - 1` times the boiler's heat capacity) and about 3 % duty to the room, then the group closes in on steady.
-   It is unknown while boosting, since the heat still to come is not known, and on a start without a boost. It never
-   counts up, except after a new brew temperature, and when the forward run says less it drops to that; it is 0 only
+   It is unknown while boosting, since the heat still to come is not known, and on a start without a boost until the fit
+   says warm. It never counts up, except after a new brew temperature, and when the forward run says less it drops to that; it is 0 only
    once the group counts as warm, and a count that ran out early stays at 1. In the model it starts within 2 minutes of the real time
    on the fitted group and within 3 with the group a quarter heavier or lighter (DERIVED). `gwg`: warming while the warm-up watches, warm once the fit says so, unknown when nothing watches it
    (feature off, a start without a boost cut short before the fit). After a boost the group is judged from an estimate instead, so that
