@@ -1177,7 +1177,9 @@ class BrewGuardTests(SimTestCase):
         self.assertIn("Cool", str(status["process"]))
         self.wait(["target_temp<50"], 5, "the heater is off")
         self.wait([f"temp<{target + 8}", "target_flow>0", "target_flow<=4"], 60, "less water near the target")
-        status = self.wait(["other.bg.c==0", "other.bg.cr==1"], 60, "cooling ends by itself")
+        self.wait(["other.bg.c==0", "other.bg.cr==1"], 60, "cooling ends by itself")
+        # The end arrives a message ahead of its temperature, which is still the last one's, half a second older.
+        status = self.status_after(0.7)
         self.assertLessEqual(status["temp"], target + 5)  # the rest of the fall comes without water
         self.wait([f"target_temp=={target}"], 10, "the boiler holds the brew temperature again")
         self.m.send({"tp": "req:cool:start"})
@@ -1555,6 +1557,19 @@ class DrinksHomeTests(DrinksScreenTest):
         self.tap(268, 40, 268, 220)
         self.tap(228, 112)  # Steam, third of the sheet's six
         self.wait(["mode==steam"], 5, "steam from the sheet")
+
+    def test_the_bar_says_when_the_boiler_is_off_the_drinks_temperature(self):
+        """#572: after a drink with another temperature is picked, in amber, until the boiler is there."""
+        self.home([{"id": "t-a", "name": "A", "weight": 36}])
+        self.addCleanup(lambda: self.post("/sim/boiler?temp=93&hold=0"))
+        amber, bar = (255, 176, 84), (100, 4, 280, 26)
+        self.post("/sim/group?state=warm")
+        self.post("/sim/boiler?temp=93&hold=1")
+        time.sleep(2)
+        self.assertFalse(self.colour_near(amber, *bar), "a text at the drink's temperature")
+        self.post("/sim/boiler?temp=86&hold=1")
+        time.sleep(2)
+        self.assertTrue(self.colour_near(amber, *bar), "no text off the drink's temperature")
 
     def test_a_swipe_from_the_top_edge_opens_the_sheet(self):
         self.home([{"id": "t-a", "name": "A", "weight": 36}])
