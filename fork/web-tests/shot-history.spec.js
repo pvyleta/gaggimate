@@ -48,6 +48,28 @@ test('opens a shot and saves its notes', async ({ page, machine }) => {
   await expect(page.getByText('Sweet')).toBeVisible();
 });
 
+test('Cancel puts the stored notes back', async ({ page, machine }) => {
+  await open(page, machine);
+  await expand(page).click();
+  const notes = page.getByPlaceholder('Tasting notes');
+
+  await button(page, 'Edit').click();
+  await notes.fill('Never saved');
+  await button(page, '★').nth(1).click();
+  await button(page, 'Cancel').click();
+  await expect(page.getByText('No notes added')).toBeVisible();
+  await expect(page.locator('button.text-yellow-400')).toHaveCount(0);
+
+  await button(page, 'Edit').click();
+  await notes.fill('Sweet');
+  await button(page, 'Save').click();
+  await button(page, 'Edit').click();
+  await notes.fill('Sour');
+  await button(page, 'Cancel').click();
+  await expect(page.getByText('Sweet')).toBeVisible();
+  expect(machine.sent('req:history:notes:save')).toHaveLength(1);
+});
+
 test('finds and sorts shots', async ({ page, machine }) => {
   await open(page, machine);
   const [sort, filter] = [page.locator('select').first(), page.locator('select').last()];

@@ -12,6 +12,7 @@ import {
   tubeFillProfile,
 } from '../utils/tubeFill.js';
 import { startBlockText } from './PumpFlowCalibration/manual/runShot.js';
+import KeepPageOpen from './KeepPageOpen.jsx';
 import LogPanel from './PumpFlowCalibration/LogPanel.jsx';
 import { useToolRun } from './useToolRun.js';
 
@@ -55,6 +56,7 @@ export default function TubeFill({ disabled = false }) {
       {!running && blocked.value && (
         <p className='text-warning text-sm'>{blockText(blocked.value)}</p>
       )}
+      {running && <KeepPageOpen />}
       {logs.length > 0 && <LogPanel logs={logs} />}
       <div className='flex justify-end'>
         {running ? (

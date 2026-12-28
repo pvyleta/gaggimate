@@ -10,6 +10,7 @@ import {
 } from '../utils/boilerCooling.js';
 import { startBlock } from '../utils/machineProcess.js';
 import { startBlockText } from './PumpFlowCalibration/manual/runShot.js';
+import KeepPageOpen from './KeepPageOpen.jsx';
 import LogPanel from './PumpFlowCalibration/LogPanel.jsx';
 import { useToolRun } from './useToolRun.js';
 
@@ -82,6 +83,7 @@ export default function BoilerCooling() {
         )}
       </div>
       {!running && blocked && <p className='text-warning text-sm'>{startBlockText(blocked)}</p>}
+      {running && <KeepPageOpen />}
       {logs.length > 0 && <LogPanel logs={logs} />}
     </div>
   );

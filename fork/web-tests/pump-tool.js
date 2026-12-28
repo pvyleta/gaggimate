@@ -17,6 +17,8 @@ export async function expectProfileRestored(machine) {
   expect(machine.status.puid).toBe('classic');
 }
 
+const KEEP_OPEN = 'Keep this page open until it ends.';
+
 const modes = machine => machine.sent('req:change-mode').map(r => r.mode);
 
 // What the tools on the Calibration tab that run the pump have in common. A tool is
@@ -41,9 +43,11 @@ export function testPumpTool(name, { open, card, start, restart, profileId, stop
       await expect(stopButton(page)).toBeVisible();
       await started(machine);
       expect(machine.status.puid).toBe(profileId);
+      await says(page, KEEP_OPEN);
 
       await stopButton(page).click();
       await says(page, stopped);
+      await expect(page.getByText(KEEP_OPEN)).toHaveCount(0);
       await expect(stopButton(page)).toBeHidden();
       expect(machine.sent('req:process:deactivate')).toHaveLength(1);
       expect(modes(machine)).toEqual([MODE.BREW, MODE.STANDBY]);
