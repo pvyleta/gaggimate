@@ -209,7 +209,7 @@ module_status       print what it knows
 | `tests/*.robot`, `tests/common.resource` | The Robot Framework suites and what they share, for `renode-test`, run by `fork/scripts/sim.sh stm32 test`. |
 | `tests/j1.py` | J1 from the test's side, as Renode monitor commands (IronPython): frames, BEGIN/DATA/END from `slot.bin`, the expected answers. |
 | `tests/module.py` | The module stand-in on J1 (above), also what `run.sh --heat` starts. |
-| `upstream/` | The flash sector-table and DMA circular-mode fixes as patches for Renode, with issue texts. Not sent: the owner decides. |
+| `upstream/` | The fixes offered to Renode, with links to its issues and pull requests. |
 
 ## Known gaps
 
