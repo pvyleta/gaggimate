@@ -9,6 +9,8 @@
 #include <ctime>
 #include <display/config.h>
 #include <display/core/constants.h>
+#include <esp_phy_init.h>
+#include <esp_wifi.h>
 #ifdef GM_REMOTE_LOG
 #include <ControllerLog.h> // fork/display
 #endif
@@ -753,7 +755,78 @@ void Controller::loadIdentity(bool radioReady) {
         ESP_LOGE(LOG_TAG, "Device identity unavailable; continuing without discovery ID");
 }
 
+// BENCH ONLY (#589), never merge: a minute each of what tells a weak supply or a bad radio calibration from a transmitter that
+// does not work. The mode, the heater, the pump and the valve are left alone.
+#ifndef BENCH_SSID
+#define BENCH_SSID "" // the network that phase 4 knocks at with a wrong password; given at build time, never committed
+#endif
+static void benchSupply(HomeWifiRetry &retry) {
+    static int current = -1;
+    static unsigned long nextAt = 0;
+    static bool asked = false;
+    const bool second = esp_reset_reason() == ESP_RST_SW;
+    const long t = static_cast<long>(millis()) - 30000;
+    if (t < 0)
+        return;
+    const int phase = std::min<int>(t / 60000, second ? 1 : 5);
+    retry.stop(); // its tries would change channels meanwhile
+    if (phase != current) {
+        current = phase;
+        const char *what = "as it is";
+        if (second) {
+            what = "as it is, after a full radio calibration";
+        } else if (phase == 1) {
+            what = "panel power off";
+            pinMode(38, OUTPUT);
+            digitalWrite(38, LOW);
+        } else if (phase == 2) {
+            what = "panel power off, 2 dBm";
+            WiFi.setTxPower(WIFI_POWER_2dBm);
+        } else if (phase == 3) {
+            what = "panel power off, 19.5 dBm";
+            WiFi.setTxPower(WIFI_POWER_19_5dBm);
+        } else if (phase == 4) {
+            what = "knocks at a network with a wrong password";
+            if (strlen(BENCH_SSID) > 0) {
+                WiFi.scanDelete();
+                esp_wifi_set_storage(WIFI_STORAGE_RAM);
+                WiFi.begin(BENCH_SSID, "wrong-password");
+            }
+        } else if (phase == 5) {
+            ESP_LOGW("BENCH", "erasing the radio calibration: %d, restarting", esp_phy_erase_cal_data_in_nvs());
+            delay(200);
+            esp_restart();
+        }
+        ESP_LOGW("BENCH", "supply phase %d: %s", phase, what);
+        nextAt = millis() + 15000;
+        asked = false;
+    }
+    if (millis() < nextAt)
+        return;
+    if (phase == 4 && !second) { // a scan would end the knocking
+        ESP_LOGW("BENCH", "supply phase 4: status=%d battery=%lu mV", WiFi.status(), analogReadMilliVolts(4));
+        nextAt += 10000;
+        return;
+    }
+    if (!asked) {
+        asked = true;
+        WiFi.scanNetworks(true);
+        nextAt += 10000;
+        return;
+    }
+    const int n = WiFi.scanComplete();
+    int best = -127;
+    for (int i = 0; i < n; i++)
+        best = std::max<int>(best, WiFi.RSSI(i));
+    ESP_LOGW("BENCH", "supply phase %d: hears %d networks, strongest %d dBm; mode=%d channel=%d tx=%d battery=%lu mV chip=%.0f C",
+             phase, n, best, WiFi.getMode(), WiFi.channel(), WiFi.getTxPower(), analogReadMilliVolts(4), temperatureRead());
+    WiFi.scanDelete();
+    asked = false;
+    nextAt += 10000;
+}
+
 void Controller::loop() {
+    benchSupply(homeWifiRetry);
     pollWifiJoin();
 
     // Act on WiFi link-state changes flagged by the (small-stack) event task here
