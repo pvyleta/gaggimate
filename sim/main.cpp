@@ -39,6 +39,7 @@ int main(int argc, char **argv) {
         }
     }
 
+    gm_sim_run_task("StorageFigures"); // WebUIPlugin's read of how full the storage is
     gm_sim_run_task("CtrlSlots"); // the fork's controller update at start runs against SimJ1's controller
     controller.setup(); // builds the UI, installs the SDL driver, marks screen ready
 

@@ -6,6 +6,7 @@
 #include <DNSServer.h>
 #include <atomic>
 #include <memory>
+#include <mutex>
 
 #include "GitHubOTA.h"
 #ifdef GM_OTA_INSTALL_TAG
@@ -104,7 +105,23 @@ class WebUIPlugin : public Plugin {
     void handleBLEScaleInfo(AsyncWebServerRequest *request);
     void handleBLEScaleForget(AsyncWebServerRequest *request);
     void updateOTAStatus(const String &version);
+    void sendOTAStatus();
     void updateOTAProgress(uint8_t phase, int progress);
+
+    // How full the storage is. LittleFS counts its blocks by walking the whole file system, so a short task does it. The status
+    // goes out with the last figures, and again when the task found new ones.
+    struct StorageFigures {
+        size_t flashTotal = 0; // 0: not read yet
+        size_t flashUsed = 0;
+        uint64_t sdTotal = 0;
+        uint64_t sdUsed = 0;
+    };
+    void refreshStorage();
+    void readStorage();
+    std::mutex storageMutex; // guards `storage`
+    StorageFigures storage;
+    std::atomic<bool> storageReading{false};
+    std::atomic<bool> storageChanged{false};
 
     // Core dump download
     void handleCoreDumpDownload(AsyncWebServerRequest *request);

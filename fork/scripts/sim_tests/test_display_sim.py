@@ -404,6 +404,13 @@ class InstallByTagTests(SimTestCase):
         settings = self.next_event("res:ota-settings", 10)
         self.assertIs(settings.get("installTag"), True, settings)
 
+    def test_a_page_gets_the_storage_figures_soon_after_it_asks(self):
+        # Read in a task: the first answer after a start goes out without them, and another follows with them.
+        self.m.events.clear()
+        self.m.send({"tp": "req:ota-settings"})
+        settings = self.next_event("res:ota-settings", 10, match=lambda e: "spiffsTotal" in e)
+        self.assertEqual((settings["spiffsTotal"], settings["spiffsUsed"], settings["spiffsUsedPct"]), (16 << 20, 1 << 20, 6))
+
     def test_a_tag_that_would_leave_the_download_url_is_refused(self):
         for tag in ("v1.10.0-g1a2b3c4/../x", "..", "v1.10.0-g1a2b3c4?x=1", "v1.10.0 "):
             with self.subTest(tag=tag):
