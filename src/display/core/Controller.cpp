@@ -739,6 +739,17 @@ void Controller::loadIdentity(bool radioReady) {
 }
 
 void Controller::loop() {
+    // BENCH ONLY (#589), never merge: as in the machine, Wi-Fi preferred and awake before the access point opens, then a
+    // minute of standby and a minute awake in turn, so that the scale scan stops and starts under the access point.
+    static int benchAwake = -1;
+    const unsigned long benchNow = millis();
+    const int benchWanted = benchNow < 15000 ? -1 : benchNow < 120000 ? 1 : (benchNow / 60000) % 2;
+    if (benchWanted >= 0 && benchWanted != benchAwake) {
+        benchAwake = benchWanted;
+        esp_coex_preference_set(ESP_COEX_PREFER_WIFI);
+        setMode(benchAwake ? MODE_BREW : MODE_STANDBY);
+        ESP_LOGW(LOG_TAG, "BENCH %s", benchAwake ? "awake: scale scan on" : "standby: scale scan off");
+    }
     pollWifiJoin();
 
     // Act on WiFi link-state changes flagged by the (small-stack) event task here
