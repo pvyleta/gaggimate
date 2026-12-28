@@ -157,16 +157,59 @@ inline void setY(lv_obj_t *obj, lv_coord_t y) {
 // Between the boiler's target and a warm group head (#380): brewing is allowed, after a question. In the status bar,
 // in one place on the drinks and the brew screen, as the bar's other states.
 constexpr int kGroupHintX = 188; // the bar's free part, between the temperature and the arrow
-constexpr int kDownArrowX = 306; // the sheet's arrow: right of the hint's longest text, left of the Wi-Fi icon
+constexpr int kDownArrowX = 306; // the sheet's arrow while the hint shows, further right where the hint needs it
+constexpr int kDownArrowW = 14;
+constexpr int kHintGap = 8;
+constexpr int kNoWarningRight = 66; // the end of a three-digit temperature
+constexpr int kNoIconLeft = 327;    // the first of three icons before the clock
 inline lv_obj_t *groupHint() {
     lv_obj_t *l = label(lv_layer_top(), &drinks_font_text_16, lv_color_hex(0xFFB054));
+    rolling(l);
     lv_obj_add_flag(l, LV_OBJ_FLAG_HIDDEN);
     return l;
 }
 
+// Keeps the hint between the last warning and the arrow, and rolls a text longer than that. The warnings and the icons
+// are given by one child of their rows, which are laid out only on the screen that shows.
+inline void placeGroupHint(lv_obj_t *l, const lv_obj_t *warning, const lv_obj_t *icon) {
+    int left = kNoWarningRight, right = kNoIconLeft;
+    const auto eachShown = [](const lv_obj_t *child, const auto &use) {
+        const lv_obj_t *row = child != nullptr ? lv_obj_get_parent(child) : nullptr;
+        for (uint32_t i = 0; row != nullptr && i < lv_obj_get_child_cnt(row); i++) {
+            const lv_obj_t *o = lv_obj_get_child(row, static_cast<int32_t>(i));
+            if (!lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN) && lv_obj_get_width(o) > 0)
+                use(o->coords);
+        }
+    };
+    eachShown(warning, [&](const lv_area_t &a) { left = std::max<int>(left, a.x2); });
+    int first = kWidth;
+    eachShown(icon, [&](const lv_area_t &a) { first = std::min<int>(first, a.x1); });
+    if (first < kWidth)
+        right = first;
+    left += kHintGap;
+    right -= kHintGap + kDownArrowW + kHintGap;
+    lv_point_t size;
+    lv_txt_get_size(&size, lv_label_get_text(l), lv_obj_get_style_text_font(l, LV_PART_MAIN),
+                    lv_obj_get_style_text_letter_space(l, LV_PART_MAIN), 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    const int width = std::max(1, std::min<int>(size.x, right - left));
+    const int x = std::clamp(kGroupHintX - width / 2, left, std::max(left, right - width));
+    if (lv_obj_get_style_width(l, LV_PART_MAIN) != width)
+        lv_obj_set_width(l, width);
+    if (lv_obj_get_style_x(l, LV_PART_MAIN) != x)
+        lv_obj_set_x(l, x);
+    setY(l, (kTop - size.y) / 2);
+}
+
+// The middle of the sheet's arrow beside the hint.
+inline int groupHintArrowX(const lv_obj_t *l) {
+    const int end = lv_obj_get_style_x(l, LV_PART_MAIN) + lv_obj_get_style_width(l, LV_PART_MAIN);
+    return std::max(kDownArrowX, end + kHintGap + kDownArrowW / 2);
+}
+
 // Words and colours the hint, and returns whether it has anything to say. Amber: no shot yet. Green: a shot is
 // possible and only the group still warms (Petr, 2026-12-28).
-inline bool setGroupHint(lv_obj_t *l, const guard_view::GuardView &boiler, const group_view::GroupView &group) {
+inline bool setGroupHint(lv_obj_t *l, const guard_view::GuardView &boiler, const group_view::GroupView &group,
+                         const lv_obj_t *warning, const lv_obj_t *icon) {
     const bool canBrew = !group.held && !boiler.tooHot && boiler.nearTarget;
     char buf[32];
     const char *text = guard_view::statusText(boiler, buf, sizeof(buf));
@@ -180,10 +223,9 @@ inline bool setGroupHint(lv_obj_t *l, const guard_view::GuardView &boiler, const
     const lv_color_t colour = lv_color_hex(green ? 0x8FD07C : 0xFFB054);
     if (lv_obj_get_style_text_color(l, LV_PART_MAIN).full != colour.full)
         lv_obj_set_style_text_color(l, colour, 0);
-    if (setText(l, text)) {
-        lv_obj_update_layout(l);
-        centreAt(l, kGroupHintX, kTop / 2);
-    }
+    if (setText(l, text))
+        rollFromStart(l);
+    placeGroupHint(l, warning, icon);
     return true;
 }
 

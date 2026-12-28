@@ -1558,6 +1558,23 @@ class DrinksHomeTests(DrinksScreenTest):
         self.tap(228, 112)  # Steam, third of the sheet's six
         self.wait(["mode==steam"], 5, "steam from the sheet")
 
+    def test_the_bars_text_keeps_clear_of_the_warnings(self):
+        """#579: it lay over the last of the icons beside the temperature."""
+        self.home([{"id": "t-a", "name": "A", "weight": 36}])
+        self.addCleanup(lambda: self.post("/sim/group?state=off"))
+        self.addCleanup(lambda: self.post("/sim/boiler?temp=93&hold=0"))
+        # Two icons of 20 px, the last one ends at 109.
+        self.m.http("POST", "/api/settings", form={"warnFlush": 1, "warnTemperature": 1})
+        green, icon = (143, 208, 124), (255, 190, 32)
+        self.post("/sim/boiler?temp=86&hold=1")  # not steady at the target for 20 s after it
+        time.sleep(1)
+        self.post("/sim/boiler?temp=93&hold=1")
+        self.post("/sim/group?state=warming&warm=790")
+        time.sleep(2)
+        self.assertTrue(self.colour_near(icon, 86, 2, 110, 24), "no second warning")
+        self.assertFalse(self.colour_near(green, 56, 2, 112, 24), "the text lies over the warnings")
+        self.assertTrue(self.colour_near(green, 114, 2, 300, 24), "no text")
+
     def test_the_bar_says_when_the_boiler_is_off_the_drinks_temperature(self):
         """#572: after a drink with another temperature is picked, in amber, until the boiler is there."""
         self.home([{"id": "t-a", "name": "A", "weight": 36}])

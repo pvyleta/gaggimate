@@ -2,6 +2,7 @@
 #if defined(GM_DRINKS)
 
 #include "DrinksShot.h"
+#include <WideUiFirst.h> // the wide layout's objects, ahead of upstream's same-guarded headers
 
 #include "DrinksAssets.h"
 #include "DrinksGraph.h"
@@ -276,7 +277,8 @@ void DrinksShot::updateGroupHint(View view) {
     const group_view::GroupView group = group_view::groupView(_controller);
     const guard_view::GuardView boiler = guard_view::guardView(_controller);
     const bool ready = view == View::Ready || view == View::Plan;
-    setHidden(_groupHint, !setGroupHint(_groupHint, boiler, group) || !ready);
+    setHidden(_groupHint,
+              !setGroupHint(_groupHint, boiler, group, objects.obj0__steam_switch_on, objects.brew_dials__obj9) || !ready);
     showBoiler(ready, boiler);
     // While the boost holds shots, or the boiler is too hot with no way to cool it here, Start shows that it waits.
     // A boiler too hot answers for itself: Cool stays live even while the warm-up still holds shots.
