@@ -4,6 +4,7 @@
 #include "DrinksSystem.h"
 
 #include "DrinksAssets.h"
+#include "DrinksRest.h"
 #ifdef GM_CONTROLLER_SLOTS
 #include <ControllerSlots.h>
 #endif
@@ -699,11 +700,14 @@ void DrinksSystem::updateProgram() {
 
 // The full cup waiting for the time stands in for standby: a tap wakes the machine.
 void DrinksSystem::onStartTap(lv_event_t *e) {
-    if (static_cast<DrinksSystem *>(lv_event_get_user_data(e))->_startTracker.waitsForClock())
+    if (static_cast<DrinksSystem *>(lv_event_get_user_data(e))->_startTracker.waitsForClock() && !restedTouch())
         action_on_wakeup(e);
 }
 
-void DrinksSystem::onWake(lv_event_t *e) { action_on_wakeup(e); } // as upstream's standby: refused while not ready
+void DrinksSystem::onWake(lv_event_t *e) {
+    if (!restedTouch())
+        action_on_wakeup(e); // as upstream's standby: refused while not ready
+}
 
 // Remembered, so that the next starts go on without the welcome. The web's setup still offers itself until it is done.
 void DrinksSystem::onContinue(lv_event_t *e) {

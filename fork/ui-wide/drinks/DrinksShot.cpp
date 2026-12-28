@@ -5,6 +5,7 @@
 
 #include "DrinksAssets.h"
 #include "DrinksGraph.h"
+#include "DrinksRest.h"
 #include "DrinksWidgets.h"
 #include <DrinksPlugin.h>
 #include <GroupView.h>
@@ -1180,15 +1181,15 @@ void DrinksShot::onRootClicked(lv_event_t *e) {
             return;                                // the finger took it up, or let it back down
         lv_indev_wait_release(lv_indev_get_act()); // no click on what the swipe started on
     } else if (self->_view == View::Running && self->releasedOnStart()) {
-        self->_controller->deactivate(); // a tap that lifted on Stop: its press was reported elsewhere
+        self->_controller->deactivate(); // lifted on Stop, however long it was held: its press was reported elsewhere
         return;
     } else if (self->_view == View::Ready) {
         if (lv_tick_get() - self->_openedAtMs < kOpenGraceMs)
             return; // the tap that opened it, tapped again
-        if (self->releasedOnStart())
-            self->start(); // a tap that lifted on Start is Start, wherever its press was reported
-        else
+        if (!self->releasedOnStart())
             self->show(View::Plan); // a tap shows what the profile will do; only a swipe up leaves
+        else if (!restedTouch())
+            self->start(); // a tap that lifted on Start is Start, wherever its press was reported
         return;
     }
     self->leave();
@@ -1375,7 +1376,7 @@ void DrinksShot::onStart(lv_event_t *e) {
         self->_stopHeld = false;
         return;
     }
-    if (self->releasedOnStart())
+    if (self->releasedOnStart() && !restedTouch())
         self->start();
     self->_stopHeld = false;
 }
@@ -1413,6 +1414,8 @@ void DrinksShot::onSteam(lv_event_t *e) {
         self->_stopHeld = false;
         return;
     }
+    if (restedTouch())
+        return;
     DrinksPlugin::instance().steamNow(); // the summary stays; the steam screen follows it
 }
 

@@ -4,6 +4,7 @@
 #include "DrinksHome.h"
 
 #include "DrinksAssets.h"
+#include "DrinksRest.h"
 #include "DrinksWidgets.h"
 
 #include <DescalePlan.h>
@@ -342,6 +343,8 @@ void DrinksHome::askDescale(Descale stage) {
 void DrinksHome::onDescaleButton(lv_event_t *e) {
     auto *self = static_cast<DrinksHome *>(lv_event_get_user_data(e));
     const bool go = lv_obj_get_user_data(lv_event_get_current_target(e)) != nullptr;
+    if (go && restedTouch())
+        return;
     self->showSheet(Sheet::None);
     const Descale stage = self->_descaleStage;
     if (!go || self->_controller->isActive()) {
@@ -1142,6 +1145,9 @@ void DrinksHome::onSheetButton(lv_event_t *e) {
             return;
         self->_flushMoved = true; // started: once per touch
     }
+    // Standby and the way to the descale's question start nothing, and a held flush is meant to last.
+    if (code == LV_EVENT_CLICKED && action != 0 && action != kActionDescale && restedTouch())
+        return;
     if (action == kActionDescale) {
         self->askDescale(Descale::None); // the tank's size may have changed on the web
         self->showSheet(Sheet::Descale);

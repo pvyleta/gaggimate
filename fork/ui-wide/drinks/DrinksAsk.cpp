@@ -4,6 +4,7 @@
 #include "DrinksAsk.h"
 
 #include "DrinksAssets.h"
+#include "DrinksRest.h"
 #include "DrinksWidgets.h"
 #include <DrinksPlugin.h>
 #include <GroupView.h>
@@ -216,6 +217,8 @@ void DrinksAsk::loop() {
 void DrinksAsk::onButton(lv_event_t *e) {
     auto *self = static_cast<DrinksAsk *>(lv_event_get_user_data(e));
     const bool yes = lv_obj_get_user_data(lv_event_get_current_target(e)) != nullptr;
+    if (yes && restedTouch())
+        return;
     switch (self->_shown) {
     case Question::Warnings:
         // As upstream's warning dialog answers.

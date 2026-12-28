@@ -6,6 +6,7 @@
 #include "DrinksMode.h"
 
 #include "DrinksAssets.h"
+#include "DrinksRest.h"
 #include "DrinksWidgets.h"
 #include <WarmUp.h>
 
@@ -351,7 +352,7 @@ void DrinksMode::onAction(lv_event_t *e) {
         else
             self->_controller->deactivate();
         lv_indev_wait_release(lv_indev_get_act()); // its release starts nothing
-    } else if (!press && self->_actionState == 2) {
+    } else if (!press && self->_actionState == 2 && !restedTouch()) {
         if (self->_shownMode == MODE_GRIND)
             self->_controller->activateGrind();
         else
