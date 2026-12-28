@@ -330,14 +330,23 @@ constexpr float AFTER_A_MILK_DRINK[] = {
     100.77f, 100.68f, 100.51f, 100.50f, 100.40f, 100.13f, 100.01f, 99.97f,  99.76f,  99.60f,  99.51f,  99.45f,  99.27f,  99.22f,
     99.04f,  98.87f,  98.74f,  98.55f,  98.50f,  98.40f,  98.26f,  98.14f,  98.03f,  97.85f};
 
-// The same falls as a cooling with the steam valve shut: from about 105 C it ends as stalled. A hotter boiler loses more heat
-// to the room, and there the time limit ends it.
 void test_a_slow_end_below_the_limit_is_cooled() {
     Cooling c;
     uint32_t at = 0;
-    TEST_ASSERT_EQUAL(Result::Cooled, run(c, 0, [](uint32_t ms) { return std::fmax(96.0f, 110.0f - 0.0005f * ms); }, at));
+    // Too slow for the forecast to reach the target: it falls for 65 s, then rests at 97 C until the stall time is over.
+    TEST_ASSERT_EQUAL(Result::Cooled, run(c, 0, [](uint32_t ms) { return std::fmax(97.0f, 110.0f - 0.0002f * ms); }, at));
+    TEST_ASSERT_GREATER_THAN_UINT32(65000 + STALL_MS / 2, at);
 }
 
+void test_a_boiler_below_the_limit_that_never_fell_is_a_stall() {
+    Cooling c;
+    uint32_t at = 0;
+    TEST_ASSERT_EQUAL(Result::Stalled, run(c, 0, [](uint32_t) { return 97.5f; }, at));
+    TEST_ASSERT_EQUAL_UINT32(STALL_MS, at);
+}
+
+// The same falls as a cooling with the steam valve shut: from about 105 C it ends as stalled. A hotter boiler loses more heat
+// to the room, and there the time limit ends it.
 void test_a_logged_fall_without_water_is_a_stall_from_105() {
     uint32_t at = 0;
     Cooling c;
@@ -429,6 +438,7 @@ int main(int, char **) {
     RUN_TEST(test_a_shut_steam_valve_still_ends_it_in_the_taper);
     RUN_TEST(test_the_flow_falls_with_the_distance);
     RUN_TEST(test_a_slow_end_below_the_limit_is_cooled);
+    RUN_TEST(test_a_boiler_below_the_limit_that_never_fell_is_a_stall);
     RUN_TEST(test_a_logged_fall_without_water_is_a_stall_from_105);
     RUN_TEST(test_the_time_to_the_limit_matches_the_logged_falls);
     RUN_TEST(test_the_time_to_the_limit_is_zero_below_it_and_unknown_early);

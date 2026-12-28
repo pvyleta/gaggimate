@@ -375,6 +375,7 @@ Was R-16.
   BENCH 2026-12-28 (#499), at 1 bar: from 154 C only steam for the first 70 s; the limit of then 90 s ended it at 112 C. The
   boiler fell below 98 C by itself within a minute.
   A second one, started at 99.4 C, ended by itself after 20 s and 56 ml; the lowest reading was 92.9 C for a target of 93 C.
+  A third, from 114 C, ended by itself after 39 s and about 130 ml, at a reading of about 97 C; the lowest was 90.6 C.
 - **Open.** On the machine: a cooling with the knob opened slowly, which ended too early before (#524).
 
 ## Former risk entries

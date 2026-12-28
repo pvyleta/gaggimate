@@ -28,8 +28,8 @@ All of it is in the module (`fork/display/BrewGuard.h`, `GM_BREW_GUARD`); temper
 3. **A person can cool the boiler.** Cold tank water goes through it and out of the steam wand at 1 bar, brew valve
    shut and heater off, as the web UI's calibration tool does. It starts only from a button, after a text that says
    where the steam comes out, and stops when the forecast (below) reaches the target, by hand, on a mode change, after
-   180 s, when the reading has not fallen by 3 C in 40 s (the steam valve shut, or the tank empty; at a temperature
-   where a shot may start, that counts as cooled), or when a tank sensor reads low. The module ends it, so a closed
+   180 s, when the reading has not fallen by 3 C in 40 s (the steam valve shut, or the tank empty; after a
+   first fall and where a shot may start, that counts as cooled), or when a tank sensor reads low. The module ends it, so a closed
    page does not leave it running. Over the last 12 C the flow falls in step with the distance, to 2 ml/s: the reading
    trails the boiler by about 10 s. The first cooling, at 2 bar and full flow to the end, went from 106 C to the target
    in 27 s with 190 ml, and then on to 84.7 C (BENCH 2026-12-25, #488). The gentler one, at 3 ml/s in the end (BENCH
@@ -44,7 +44,9 @@ All of it is in the module (`fork/display/BrewGuard.h`, `GM_BREW_GUARD`); temper
    balance fitted to them, a cooling from 106 C takes 71 to 79 ml and goes to about 92 C, instead of 90 to 98 ml and 89 to
    90 C (DERIVED). The balance: boiler, water and the group's share take about 2.1 kJ/K, about 7 ml of tank water per
    degree. It is not used as a fixed amount of water: the slope already counts the heat that leaves as steam. The limit of
-   5 C, less for a target above 93 C, keeps the end where cooling is no longer offered. Not yet run on the machine.
+   5 C, less for a target above 93 C, keeps the end where cooling is no longer offered. On the machine (BENCH 2026-12-28, #499) a cooling from
+   114 C stopped at about 97 C after 39 s and 130 ml, and the reading went on to 90.6 C for a target of 93 C; one from
+   99.4 C stopped after 20 s and 56 ml and went on to 92.9 C.
 
    With the valve open and before the first water, the pressure gives the boiler's own temperature through the steam
    table: from 136 to 120 C it matched the reading of 8 s later within 2 C (BENCH 2026-12-26, #499), which supports the

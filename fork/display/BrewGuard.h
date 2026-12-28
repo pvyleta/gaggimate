@@ -180,6 +180,7 @@ class Cooling {
         goal = target;
         belowSince = 0;
         below = false;
+        fell = false;
         fall.reset();
     }
 
@@ -203,10 +204,12 @@ class Cooling {
         if (shown > 0.0f && shown <= mark - STALL_C) {
             mark = shown;
             markMs = nowMs;
+            fell = true;
         }
         // The last degrees go slowly when the metal still gives off its heat from steaming: cool enough for a shot is cooled.
+        // A reading that never fell means no water, however low it is.
         if (nowMs - markMs >= STALL_MS)
-            return finish(nowMs, shown > 0.0f && !tooHot(shown, goal) ? Result::Cooled : Result::Stalled);
+            return finish(nowMs, fell && shown > 0.0f && !tooHot(shown, goal) ? Result::Cooled : Result::Stalled);
         if (nowMs - startMs >= COOLING_MAX_S * 1000UL)
             return finish(nowMs, Result::TimedOut);
         return Result::None;
@@ -262,6 +265,7 @@ class Cooling {
     uint32_t startMs = 0, markMs = 0, belowSince = 0, endMs = 0;
     float mark = 0.0f, goal = 0.0f;
     bool below = false;
+    bool fell = false; // by STALL_C at least once
     FallEstimate fall{500};
 };
 
