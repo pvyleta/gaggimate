@@ -108,8 +108,8 @@ class WebUIPlugin : public Plugin {
     void sendOTAStatus();
     void updateOTAProgress(uint8_t phase, int progress);
 
-    // How full the storage is. LittleFS counts its blocks by walking the whole file system, which takes about a second, so a
-    // short task does it. The status goes out with the last figures, and again when the task found new ones.
+    // How full the storage is. LittleFS counts its blocks by walking the whole file system, so a short task does it. The status
+    // goes out with the last figures, and again when the task found new ones.
     struct StorageFigures {
         size_t flashTotal = 0; // 0: not read yet
         size_t flashUsed = 0;

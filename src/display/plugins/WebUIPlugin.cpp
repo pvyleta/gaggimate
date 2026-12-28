@@ -1166,12 +1166,13 @@ void WebUIPlugin::updateOTAStatus(const String &version) {
 void WebUIPlugin::refreshStorage() {
     if (storageReading.exchange(true))
         return;
+    // On core 1: the task watchdog and IdleTurn.h need core 0's idle task to run.
     const BaseType_t created = xTaskCreatePinnedToCore(
         [](void *param) {
             static_cast<WebUIPlugin *>(param)->readStorage();
             vTaskDelete(NULL);
         },
-        "StorageFigures", configMINIMAL_STACK_SIZE * 6, this, 1, NULL, 0);
+        "StorageFigures", configMINIMAL_STACK_SIZE * 6, this, 1, NULL, 1);
     if (created != pdPASS) {
         ESP_LOGW("WebUIPlugin", "No task to read the storage figures");
         storageReading = false;
