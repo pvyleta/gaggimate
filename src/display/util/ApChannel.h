@@ -9,9 +9,9 @@
 #include <iterator>
 
 // Picks the channel of the display's own access point from a scan: the one that receives the least from other networks.
-// Channel 1 is not a candidate, although it is the library's default and overlaps with neither of these two: on the wide
-// display with the controller wired to it, the access point was never on the air on 1 and 3, and always on 6, 8, 9 and 11.
-// A scan does not show that: 1 and 3 looked the emptiest. Pure, no Arduino: test/fork/test_ap_channel.
+// Channel 1 is not a candidate, although it is the library's default and overlaps with neither of these two: on the owner's
+// wide display the access point was off the air on 1 and 3 for minutes on end, and always there on 6, 8, 9 and 11. A scan does
+// not show that: 1 and 3 looked the emptiest. Pure, no Arduino: test/fork/test_ap_channel.
 class ApChannel {
   public:
     static constexpr uint8_t CANDIDATES[] = {6, 11};

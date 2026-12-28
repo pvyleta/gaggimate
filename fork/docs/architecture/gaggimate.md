@@ -223,9 +223,10 @@ read the login there; such a log therefore holds a password in plain text and st
 hard rule 4).
 
 The access point opens on channel 6 or 11, whichever receives less from other networks in a scan of about 2 s just before
-(`src/display/util/ApChannel.h`). The library's default, channel 1, is left out: on the wide display with the controller
-wired to it, the access point was never on the air on 1 and 3, and always on 6, 8, 9 and 11 (BENCH 2026-12-29, #595). The
-cause is not known, and a scan does not show it: 1 and 3 looked the emptiest.
+(`src/display/util/ApChannel.h`). The library's default, channel 1, is left out: on the owner's wide display, with the
+controller connected, the access point was never on the air on 1 and 3, and always on 6, 8, 9 and 11; without it, channel 1
+worked only at times (BENCH 2026-12-29, #595). The cause is not known, and a scan does not show it: 1 and 3 looked the
+emptiest.
 
 ### 4.4 Boards and flashing
 
