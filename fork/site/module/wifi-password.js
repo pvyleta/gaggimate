@@ -1,4 +1,4 @@
-// "Show the Wi-Fi password" on the module card of the flash page (fork/site/flash.md).
+// "Show Wi-Fi password" on the flash page (fork/site/flash.md).
 
 import { readAccessPoint } from './module-log.js';
 import { wifiQrSvg } from './wifi-qr.js';

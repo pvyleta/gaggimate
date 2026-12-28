@@ -96,7 +96,7 @@ after a full erase, but are untested.
 
 ## Step 3: first start
 
-With the module still on USB, click **Show the Wi-Fi password** on the [flash page](flash.md#wi-fi-password) and note the
+With the module still on USB, click **Show Wi-Fi password** on the [flash page](flash.md#wi-fi-password) and note the
 name and password of the module's Wi-Fi, or scan the QR code with your phone.
 
 1. Unplug the USB-C, close the machine, plug it in and switch it on. It stays in Standby for up to a minute while the

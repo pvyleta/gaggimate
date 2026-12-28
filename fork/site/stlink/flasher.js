@@ -7,16 +7,18 @@ import { USB_FILTERS, FlashError, checkImages, closeStlink, flashBlackPill, open
 
 const $ = id => document.getElementById(id);
 const ui = {
-  root: $('stf'),
   unsupported: $('stf-unsupported'),
   form: $('stf-form'),
-  unplugged: $('stf-unplugged'),
+  unplugged: $('unplugged'),
   siteChoice: $('stf-src-site'),
   siteLabel: $('stf-src-site-label'),
   localChoice: $('stf-src-local'),
   bootloaderFile: $('stf-file-bootloader'),
   slotAFile: $('stf-file-slot-a'),
+  local: $('stf-local'),
+  tag: $('stf-tag'),
   start: $('stf-start'),
+  run: $('stf-run'),
   steps: $('stf-steps'),
   bar: $('stf-bar'),
   result: $('stf-result'),
@@ -53,6 +55,8 @@ function updateStart() {
   const filesReady = ui.localChoice.checked
     ? ui.bootloaderFile.files.length === 1 && ui.slotAFile.files.length === 1
     : picked !== null;
+  ui.tag.textContent = ui.localChoice.checked ? 'Files from my PC' : (picked?.tag ?? '');
+  ui.tag.hidden = ui.tag.textContent === '';
   ui.start.disabled = busy || !ui.unplugged.checked || !filesReady;
 }
 
@@ -65,7 +69,10 @@ async function fetchBytes(url) {
 function showPicked(version) {
   picked = version;
   ui.siteChoice.disabled = version === null;
-  if (version === null) ui.localChoice.checked = true;
+  if (version === null) {
+    ui.localChoice.checked = true;
+    ui.local.open = true;
+  }
   ui.siteLabel.textContent = version ? `Version ${version.tag}` : 'This site has no version to flash';
   updateStart();
 }
@@ -109,6 +116,7 @@ async function start() {
   if (busy) return;
   busy = true;
   updateStart();
+  ui.run.hidden = false;
   ui.result.hidden = true;
   ui.steps.textContent = '';
   ui.log.textContent = '';
