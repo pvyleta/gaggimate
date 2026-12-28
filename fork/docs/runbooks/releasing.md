@@ -407,7 +407,7 @@ and `--yes`. It never creates, moves or pushes a release's tag; for a test build
 | Asset | From | Use |
 |---|---|---|
 | `display-headless-n16r8-firmware.bin` | `.pio/build/display-headless-n16r8/firmware.bin` | The module. Its update downloads exactly this name (`GM_OTA_DISPLAY_FIRMWARE`). The web UI and the controller's two slot builds are inside it. |
-| `display-headless-n16r8-factory.bin` | `fork/scripts/build/merge_module_image.py` over the env's `bootloader.bin` and `partitions.bin`, `docs/boot_app0.bin` and the image above | The module's first install over USB, from Gaggiuino or a blank module, written at `0x0`. The install guide's browser flasher writes it ([fork/site/](../../site/README.md)); `.github/workflows/fork-pages.yml` copies the latest release's file onto the site. Never downloaded by the module. |
+| `display-headless-n16r8-factory.bin` | `fork/scripts/build/merge_module_image.py` over the env's `bootloader.bin` and `partitions.bin`, `docs/boot_app0.bin` and the image above | The module's first install over USB, from Gaggiuino or a blank module, written at `0x0`. The site's flash page writes it ([fork/site/](../../site/README.md)); `.github/workflows/fork-pages.yml` copies the last few versions' files onto the site. Never downloaded by the module. |
 | `display-wide-191-firmware.bin`, `display-wide-191-factory.bin` | the same from `env:display-wide-191` | The same two for the [wide touch display](../hardware/wide-display.md) in the module's place. The site does not offer its factory image. |
 | `controller-stm32-blackpill-bootloader.bin` | `.pio/build/stm32-bootloader/firmware.bin` | The BlackPill's bootloader, for the ST-Link at `0x08000000`. Recovery only. |
 | `controller-stm32-blackpill-slot-a.bin` | `fork/scripts/build/gm_slot_header.py` over the slot A build the display images hold (`src/display/controllerimages/controller-a.bin`) | Slot A, header (sequence 1, confirmed) and image, for the ST-Link at `0x08004000`; erase sector 6 (`0x08040000`) as well, as `pio run -e controller-stm32-blackpill-a -t upload` does. Recovery only. |
@@ -471,7 +471,7 @@ publishes the APK and nothing else. Upstream's publishing workflows are disabled
 | `ota-testbench.yml` (upstream) | every push, tags included, and pull requests | `disabled_manually` | Nothing. Fork CI's `native` job runs the same tests. |
 | `fork-ci.yml` | pull requests and pushes to `master` | active | Nothing. |
 | `fork-apk.yml` | a published release, by hand, and pull requests that touch the app | active | Nothing: it runs when the release is published, and attaches the APK to that release (section 10). |
-| `fork-pages.yml` | pushes to `master` that change the install guide, a published release, and by hand | active | Nothing: it runs when the release is published, and rebuilds the install guide so it points at the new release. |
+| `fork-pages.yml` | pushes to `master` that change the install guide, a published release or test build, and by hand | active | Nothing: it runs when the release is published, and puts its files on the site's flash page. |
 | `fork-sim-nightly.yml` | a nightly schedule, and by hand | active | Nothing. |
 | `fork-coderabbit.yml` | pull requests into `master` and `feature/**` | active | Nothing. |
 | `fork-pr-conflicts.yml` | every pushed branch, and by hand | active | Nothing: it does not run for tags. |
