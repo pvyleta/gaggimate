@@ -152,6 +152,8 @@ the owner's PC; [environment.md](../development/environment.md)) and carries bot
 115200 baud with `ESP_LOG` included, although the build sets `ARDUINO_USB_CDC_ON_BOOT=1` (BENCH, L-157). The other USB-C
 port is not used.
 
+- The home Wi-Fi can be set over this port with **Change Wi-Fi** on the site's flash page: builds with `GM_IMPROV_UART0`
+  answer Improv there (UNVERIFIED, from the code; [#356](https://github.com/pvyleta/gaggimate/issues/356)).
 - Always pass `--upload-port COM3`, or PlatformIO may pick the BlackPill's port.
 - PlatformIO's esptool needs Python packages that it does not bring along
   ([troubleshooting.md](../development/troubleshooting.md), L-160).

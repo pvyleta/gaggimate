@@ -1,7 +1,6 @@
 # The fork's install guide for Gaggiuino hardware on GitHub Pages (fork/site/, fork/site/README.md).
-# It publishes the guide together with the latest release's first-install image of the module and an ESP Web Tools
-# manifest, and the release's two BlackPill files for the browser ST-Link flasher, so both flashers load their images
-# from the site itself (release downloads carry no CORS headers).
+# It publishes the guide together with the module's and the BlackPill's first-install files of the last few versions,
+# which the flash page (flash.md) loads from the site itself (release downloads carry no CORS headers).
 # The repository's Pages source must be "GitHub Actions" (Settings > Pages).
 name: Fork Pages
 
@@ -10,6 +9,7 @@ on:
     branches: [master]
     paths:
       - "fork/site/**"
+      - "fork/scripts/release/site_firmware.py"
       - ".github/workflows/fork-pages.yml"
   release:
     types: [published]
@@ -24,10 +24,10 @@ concurrency:
 
 jobs:
   # A release run has the release's tag as its ref, and the github-pages environment deploys only from the default
-  # branch. So a published release (not a pre-release: test builds are never offered) starts this workflow again on the
-  # default branch, which then fetches that release as the latest. A workflow_dispatch started with GITHUB_TOKEN runs.
+  # branch. So a published release or test build starts this workflow again on the default branch, which then fetches
+  # its files. A workflow_dispatch started with GITHUB_TOKEN runs.
   redispatch:
-    if: github.event_name == 'release' && !github.event.release.prerelease
+    if: github.event_name == 'release'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -45,34 +45,10 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Fetch the latest release's flasher images
+      - name: Fetch the versions' files for the flash page
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          asset=display-headless-n16r8-factory.bin
-          # releases/latest: the newest release that is no draft and no pre-release, the one the module's update offers.
-          tag="$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq .tag_name)"
-          mkdir -p fork/site/firmware
-          if gh release download "$tag" -R "$GITHUB_REPOSITORY" -p "$asset" -D fork/site/firmware; then
-            printf '{"name":"GaggiMate for Gaggiuino hardware (ESP32-S3 N16R8 module)","version":"%s","new_install_prompt_erase":true,"builds":[{"chipFamily":"ESP32-S3","parts":[{"path":"%s","offset":0}]}]}\n' \
-              "$tag" "$asset" >fork/site/firmware/manifest.json
-            echo "Flasher: $tag, $(stat -c %s "fork/site/firmware/$asset") bytes" >>"$GITHUB_STEP_SUMMARY"
-          else
-            # Releases before the first-install image have none; the guide's button then reports that it found no
-            # firmware, and the page is published anyway.
-            echo "::warning::release $tag has no $asset: the browser flasher has no image until a release carries one"
-          fi
-          # The BlackPill's two files, for the browser ST-Link flasher (blackpill.md), which reads blackpill.json.
-          bl=controller-stm32-blackpill-bootloader.bin
-          sa=controller-stm32-blackpill-slot-a.bin
-          if gh release download "$tag" -R "$GITHUB_REPOSITORY" -p "$bl" -p "$sa" -D fork/site/firmware \
-            && [[ -f "fork/site/firmware/$bl" && -f "fork/site/firmware/$sa" ]]; then
-            printf '{"version":"%s","bootloader":"%s","slotA":"%s"}\n' "$tag" "$bl" "$sa" >fork/site/firmware/blackpill.json
-            echo "ST-Link flasher: $tag" >>"$GITHUB_STEP_SUMMARY"
-          else
-            echo "::warning::release $tag lacks the BlackPill files: the ST-Link flasher asks for files from the PC"
-          fi
+        run: python3 fork/scripts/release/site_firmware.py fork/site/firmware >>"$GITHUB_STEP_SUMMARY"
       - uses: actions/configure-pages@v6
       - uses: actions/jekyll-build-pages@v1
         with:
