@@ -3,12 +3,14 @@
 #include "esp_coexist.h"
 #include "esp_sntp.h"
 #include <LittleFS.h>
+#include <NimBLEDevice.h>
 #include <SD_MMC.h>
 #include <algorithm>
 #include <cmath>
 #include <ctime>
 #include <display/config.h>
 #include <display/core/constants.h>
+#include <esp_wifi.h>
 #ifdef GM_REMOTE_LOG
 #include <ControllerLog.h> // fork/display
 #endif
@@ -753,7 +755,83 @@ void Controller::loadIdentity(bool radioReady) {
         ESP_LOGE(LOG_TAG, "Device identity unavailable; continuing without discovery ID");
 }
 
+// BENCH ONLY (#589), never merge: a minute each of what might bring the access point back on the air. It leaves the mode,
+// the heater, the pump and the valve alone. In the middle of each minute the display scans too, to tell how well it hears.
+static void benchPhases(HomeWifiRetry &retry) {
+    static int current = -1;
+    static bool scanAsked = false, scanTold = false;
+    const long t = static_cast<long>(millis()) - 40000;
+    if (t < 0 || t / 60000 > 6)
+        return;
+    const int phase = t / 60000;
+    const long in = t % 60000;
+    NimBLEScan *ble = NimBLEDevice::getScan();
+    if (phase != current) {
+        current = phase;
+        scanAsked = scanTold = false;
+        retry.stop(); // its tries would change channels meanwhile
+        const char *what = "as it is";
+        switch (phase) {
+        case 1:
+        case 6:
+            what = "BLE scan on";
+            ble->setInterval(500);
+            ble->setWindow(100);
+            ble->start(0, nullptr, false);
+            break;
+        case 2:
+            what = "BLE scan off, coexistence balanced";
+            ble->stop();
+            esp_coex_preference_set(ESP_COEX_PREFER_BALANCE);
+            break;
+        case 3:
+            what = "coexistence for Wi-Fi, 8.5 dBm";
+            esp_coex_preference_set(ESP_COEX_PREFER_WIFI);
+            WiFi.setTxPower(WIFI_POWER_8_5dBm);
+            break;
+        case 4: {
+            what = "access point restarted, 19.5 dBm";
+            const String ssid = WiFi.softAPSSID();
+            wifi_config_t ap = {};
+            esp_wifi_get_config(WIFI_IF_AP, &ap);
+            char psk[65] = {};
+            memcpy(psk, ap.ap.password, 64);
+            const bool off = WiFi.softAPdisconnect(true);
+            delay(200);
+            const bool on = WiFi.softAP(ssid.c_str(), strlen(psk) >= 8 ? psk : nullptr);
+            WiFi.setTxPower(WIFI_POWER_19_5dBm);
+            ESP_LOGW("BENCH", "restart off=%d on=%d", off, on);
+            break;
+        }
+        case 5:
+            what = "access point only, no station";
+            WiFi.mode(WIFI_AP);
+            break;
+        default:
+            break;
+        }
+        ESP_LOGW("BENCH", "phase %d: %s; mode=%d channel=%d tx=%d ble=%d", phase, what, WiFi.getMode(), WiFi.channel(),
+                 WiFi.getTxPower(), ble->isScanning());
+    }
+    if (phase == 5)
+        return; // a scan would switch the station on again
+    if (!scanAsked && in > 35000) {
+        scanAsked = true;
+        WiFi.scanNetworks(true);
+    }
+    if (scanAsked && !scanTold && in > 50000) {
+        scanTold = true;
+        const int n = WiFi.scanComplete();
+        int best = -127;
+        for (int i = 0; i < n; i++)
+            best = std::max<int>(best, WiFi.RSSI(i));
+        ESP_LOGW("BENCH", "phase %d: the display hears %d networks, the strongest at %d dBm", phase, n, best);
+        WiFi.scanDelete();
+    }
+}
+
 void Controller::loop() {
+    benchPhases(homeWifiRetry);
     pollWifiJoin();
 
     // Act on WiFi link-state changes flagged by the (small-stack) event task here
