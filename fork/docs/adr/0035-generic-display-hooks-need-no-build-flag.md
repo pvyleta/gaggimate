@@ -42,7 +42,9 @@ PR 412:
 - since 2026-12-27 (#544): a settings save with `restart` restarts from `WebUIPlugin::loop()` 2 s later. In the handler, the
   restart came before the reply was sent, and the web UI showed "Saving failed";
 - since 2026-12-28 (#556; from 2026-12-26 on the wide display only, #532): `setup()` lets `malloc()` take blocks of 256 bytes
-  and more from PSRAM (`src/display/util/PsramWsBuffer.h`), so that a page load does not use up Wi-Fi's internal memory.
+  and more from PSRAM (`src/display/util/PsramWsBuffer.h`), so that a page load does not use up Wi-Fi's internal memory;
+- since 2026-12-28 (#534): `WebUIPlugin` reads how full the storage is in a short task. LittleFS walks the whole file system
+  for it, which held the main loop after each update check with a page open.
 
 Everything else stays as ADR 28 and hard rule 3 say. The controller's code is not covered: the stock `controller` binary
 must stay identical.

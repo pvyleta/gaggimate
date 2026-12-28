@@ -132,6 +132,7 @@ void WebUIPlugin::loop() {
 #ifdef GM_OTA_CHECK_RETRY
     if (!controller->isActive() && updateCheck.due(now)) {
         ota->checkForUpdates();
+        ESP_LOGI("WebUIPlugin", "Checked for updates in %lu ms", millis() - now);
         pluginManager->trigger("ota:update:status", "value", ota->isUpdateAvailable() || ota->isUpdateAvailable(true));
         // The check blocks for the TLS round trips: time the next one from its end.
         updateCheck.checked(millis(), !ota->getCurrentVersion().isEmpty());
@@ -144,11 +145,14 @@ void WebUIPlugin::loop() {
 #else
     if (!controller->isActive() && (lastUpdateCheck == 0 || now - lastUpdateCheck > UPDATE_CHECK_INTERVAL)) {
         ota->checkForUpdates();
+        ESP_LOGI("WebUIPlugin", "Checked for updates in %lu ms", millis() - now);
         pluginManager->trigger("ota:update:status", "value", ota->isUpdateAvailable() || ota->isUpdateAvailable(true));
         lastUpdateCheck = now;
         updateOTAStatus(ota->getCurrentVersion());
     }
 #endif
+    if (storageChanged.exchange(false))
+        sendOTAStatus();
     wsHandler.loop(now);
     if (now > lastDns + DNS_PERIOD && dnsServer != nullptr) {
         lastDns = now;
@@ -1155,6 +1159,56 @@ void WebUIPlugin::handleBLEScaleInfo(AsyncWebServerRequest *request) {
 void WebUIPlugin::updateOTAStatus(const String &version) {
     if (!wsHandler.hasClients())
         return;
+    refreshStorage();
+    sendOTAStatus();
+}
+
+void WebUIPlugin::refreshStorage() {
+    if (storageReading.exchange(true))
+        return;
+    const BaseType_t created = xTaskCreatePinnedToCore(
+        [](void *param) {
+            static_cast<WebUIPlugin *>(param)->readStorage();
+            vTaskDelete(NULL);
+        },
+        "StorageFigures", configMINIMAL_STACK_SIZE * 6, this, 1, NULL, 0);
+    if (created != pdPASS) {
+        ESP_LOGW("WebUIPlugin", "No task to read the storage figures");
+        storageReading = false;
+    }
+}
+
+void WebUIPlugin::readStorage() {
+    const unsigned long started = millis();
+    StorageFigures now;
+    {
+        // The size of the partition never changes, and asking for it walks the file system too.
+        std::lock_guard<std::mutex> lock(storageMutex);
+        now.flashTotal = storage.flashTotal;
+    }
+    if (now.flashTotal == 0)
+        now.flashTotal = LittleFS.totalBytes();
+    now.flashUsed = LittleFS.usedBytes();
+    if (controller->isSDCard()) {
+        now.sdTotal = SD_MMC.cardSize();
+        now.sdUsed = SD_MMC.usedBytes();
+    }
+    bool changed;
+    {
+        std::lock_guard<std::mutex> lock(storageMutex);
+        changed = now.flashTotal != storage.flashTotal || now.flashUsed != storage.flashUsed || now.sdTotal != storage.sdTotal ||
+                  now.sdUsed != storage.sdUsed;
+        storage = now;
+    }
+    ESP_LOGI("WebUIPlugin", "Read the storage figures in %lu ms", millis() - started);
+    storageReading = false;
+    if (changed)
+        storageChanged = true; // loop() sends them
+}
+
+void WebUIPlugin::sendOTAStatus() {
+    if (!wsHandler.hasClients())
+        return;
     Settings const &settings = controller->getSettings();
     JsonDocument doc(&psramAllocator);
     doc["latestVersion"] = ota->getCurrentVersion();
@@ -1175,17 +1229,18 @@ void WebUIPlugin::updateOTAStatus(const String &version) {
     doc["updating"] = updating || tagRequested;
     doc["installTag"] = true; // req:ota-start takes a "tag" (fork/scripts/bench/gm.py update)
 #endif
-    // LittleFS usage metrics
+    StorageFigures figures;
     {
-        size_t total = LittleFS.totalBytes();
-        size_t used = LittleFS.usedBytes();
-        size_t freeBytes = total > used ? (total - used) : 0;
+        std::lock_guard<std::mutex> lock(storageMutex);
+        figures = storage;
+    }
+    if (figures.flashTotal > 0) {
+        const size_t total = figures.flashTotal;
+        const size_t used = figures.flashUsed;
         doc["spiffsTotal"] = static_cast<uint32_t>(total);
         doc["spiffsUsed"] = static_cast<uint32_t>(used);
-        doc["spiffsFree"] = static_cast<uint32_t>(freeBytes);
-        if (total > 0) {
-            doc["spiffsUsedPct"] = static_cast<uint8_t>((used * 100) / total);
-        }
+        doc["spiffsFree"] = static_cast<uint32_t>(total > used ? total - used : 0);
+        doc["spiffsUsedPct"] = static_cast<uint8_t>((static_cast<uint64_t>(used) * 100) / total);
     }
     // Memory usage metrics
     {
@@ -1200,17 +1255,14 @@ void WebUIPlugin::updateOTAStatus(const String &version) {
 #ifndef GAGGIMATE_HEADLESS
     doc["uiTaskHealth"] = controller->getUI()->isTaskHealthy();
 #endif
-    if (controller->isSDCard()) {
-        const uint64_t total = SD_MMC.cardSize();
-        const uint64_t used = SD_MMC.usedBytes();
-        const uint64_t freeBytes = total > used ? (total - used) : 0;
+    if (figures.sdTotal > 0) {
+        const uint64_t total = figures.sdTotal;
+        const uint64_t used = figures.sdUsed;
         doc["sdTotal"] = total;
         doc["sdUsed"] = used;
-        doc["sdFree"] = freeBytes;
-        if (total > 0) {
-            // Provide integer percentage to avoid float JSON
-            doc["sdUsedPct"] = static_cast<uint8_t>((used * 100) / total);
-        }
+        doc["sdFree"] = total > used ? total - used : 0;
+        // Provide integer percentage to avoid float JSON
+        doc["sdUsedPct"] = static_cast<uint8_t>((used * 100) / total);
     }
     wsHandler.broadcastJson(doc);
 }
