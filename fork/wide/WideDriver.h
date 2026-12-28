@@ -66,6 +66,7 @@ class WideDriver : public Driver, public Display {
     template <typename Show> void ease(float from, float to, uint32_t duration, Show show);
     bool settles(float share, float from) const;
     void pushSheet(const SheetPull &pull, int open);
+    static uint16_t *frameAt(const FrameArea &area);
     void pushStrip(const StripSlide &slide, int x);
     bool slidesVertically() const;
     void trackTouch(int16_t x, int16_t y);

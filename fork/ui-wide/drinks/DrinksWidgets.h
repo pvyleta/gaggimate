@@ -147,6 +147,23 @@ inline bool setText(lv_obj_t *l, const char *text) {
     return true;
 }
 
+// The drinks as they show, without the sheet.
+struct DrinksPicture {
+    const void *pixels = nullptr; // null: none is at hand
+    uint32_t version = 0;         // the same as long as the drinks look the same; 0: unknown
+};
+
+// For a change that the panel and LVGL's frame already show, after Driver::pullSheet(): drawing it again would take about
+// 130 ms on the display, with the touch unread. Only the status bar, which the driver leaves alone, is drawn again.
+template <typename Change> void withoutRedraw(Change change) {
+    lv_disp_t *disp = lv_disp_get_default();
+    lv_disp_enable_invalidation(disp, false);
+    change();
+    lv_disp_enable_invalidation(disp, true);
+    const lv_area_t bar{0, 0, kWidth - 1, kTop - 1};
+    lv_obj_invalidate_area(lv_scr_act(), &bar);
+}
+
 inline void setY(lv_obj_t *obj, lv_coord_t y) {
     if (lv_obj_get_y(obj) != y)
         lv_obj_set_y(obj, y);

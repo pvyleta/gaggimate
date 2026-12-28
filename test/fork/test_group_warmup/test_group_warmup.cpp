@@ -321,11 +321,142 @@ void test_boost_seconds_left() {
     Plant q;
     morning(whole, q);
     TEST_ASSERT_EQUAL(static_cast<int>(Warmup::Group::Warm), static_cast<int>(whole.groupState()));
-    Warmup cut;
-    cut.configure("", RATE);
-    Plant c;
-    morning(cut, c, true, 3600, 300);
-    TEST_ASSERT_EQUAL(static_cast<int>(Warmup::Group::Unknown), static_cast<int>(cut.groupState()));
+}
+
+// A warm-up run in pieces, each with its target and with or without a draw: cold water into the boiler, in K per second.
+struct Watch {
+    Warmup w;
+    Plant p;
+    uint32_t s = 0;
+    bool knownThroughout = true; // the group never unknown, nor its countdown once the boost was over
+    bool rose = false;           // the countdown went up
+    uint32_t warmAtS = 0;
+
+    explicit Watch(float start = 22.0f) {
+        w.configure("", RATE, 101.0f - Plant().groupSteady());
+        p.tb = p.tg = start;
+        w.update(0, p.tb, 0.0f, 0.0f, false, true);
+    }
+    void run(uint32_t seconds, float target = TARGET, bool idle = true, float drawKps = 0.0f) {
+        int32_t last = w.groupSecondsLeft();
+        for (const uint32_t end = s + seconds; s < end;) {
+            s++;
+            const float sp = w.update(s * 1000, p.tb, p.duty(w.isBoosting() ? w.boostSetpoint() : target), target, idle, true);
+            p.step(p.duty(sp), 1.0f);
+            p.tb -= drawKps;
+            const int32_t left = w.groupSecondsLeft();
+            if (w.groupState() == Warmup::Group::Unknown || (left < 0 && !w.isBoosting()) || w.groupTempC() < 0.0f)
+                knownThroughout = false;
+            if (last >= 0 && left > last)
+                rose = true;
+            last = left;
+            if (warmAtS == 0 && w.groupState() == Warmup::Group::Warm)
+                warmAtS = s;
+        }
+    }
+    // Until shots are free and the group still warms.
+    void toSettle() {
+        while (s < 3600 && w.getPhase() != Phase::Settle)
+            run(1);
+        run(10);
+    }
+};
+
+// A flush or a shot in the warm-up ends what it teaches, not the estimate: the countdown goes on and the group counts
+// as warm about when it would have.
+void test_the_countdown_goes_on_through_a_flush_and_a_shot() {
+    Watch quiet;
+    quiet.toSettle();
+    quiet.run(1200);
+    TEST_ASSERT_TRUE(quiet.warmAtS > 0);
+    struct Draw {
+        uint32_t seconds;
+        float kps;
+    };
+    for (const Draw d : {Draw{5, 1.0f}, Draw{30, 0.4f}}) {
+        Watch v;
+        v.toSettle();
+        TEST_ASSERT_EQUAL(static_cast<int>(Warmup::Group::Warming), static_cast<int>(v.w.groupState()));
+        const int32_t before = v.w.groupSecondsLeft();
+        TEST_ASSERT_TRUE(before > 60);
+        // A shot's phases can have a temperature of their own: not a new brew temperature.
+        v.run(d.seconds, TARGET - 3.0f, false, d.kps);
+        TEST_ASSERT_EQUAL(static_cast<int>(Phase::Done), static_cast<int>(v.w.getPhase()));
+        TEST_ASSERT_EQUAL(static_cast<int>(Warmup::Group::Warming), static_cast<int>(v.w.groupState()));
+        TEST_ASSERT_INT32_WITHIN(5, before - static_cast<int32_t>(d.seconds), v.w.groupSecondsLeft());
+        v.run(1200);
+        TEST_ASSERT_TRUE(v.knownThroughout);
+        TEST_ASSERT_FALSE(v.rose);
+        TEST_ASSERT_UINT32_WITHIN(45, quiet.warmAtS, v.warmAtS);
+        TEST_ASSERT_EQUAL_INT32(0, v.w.groupSecondsLeft());
+        TEST_ASSERT_FALSE(v.w.isWarm()); // the duty fit has stopped, as before
+    }
+}
+
+// A drink with another temperature picked after the warm-up: a hotter one has the group warming again, with a new
+// countdown, a cooler one finds it warm. Shots are not held and nothing boosts.
+void test_a_new_target_after_the_warm_up_is_followed() {
+    // From cold with a boost, and from hot, where only the duty fit says warm.
+    for (const float start : {22.0f, TARGET - 3.0f}) {
+        Watch v(start);
+        v.run(2700);
+        TEST_ASSERT_TRUE(v.w.isWarm());
+        TEST_ASSERT_EQUAL(static_cast<int>(Warmup::Group::Warm), static_cast<int>(v.w.groupState()));
+        v.run(1, TARGET + 5.0f);
+        TEST_ASSERT_EQUAL(static_cast<int>(Warmup::Group::Warming), static_cast<int>(v.w.groupState()));
+        const int32_t left = v.w.groupSecondsLeft();
+        TEST_ASSERT_TRUE(left > 60 && left < 600);
+        TEST_ASSERT_FALSE(v.w.isBoosting());
+        TEST_ASSERT_FALSE(v.w.holdsBrew(v.s * 1000));
+        const uint32_t from = v.s;
+        v.warmAtS = 0;
+        v.rose = false;
+        v.run(900, TARGET + 5.0f);
+        TEST_ASSERT_FALSE(v.rose);
+        TEST_ASSERT_UINT32_WITHIN(30, from + static_cast<uint32_t>(left), v.warmAtS);
+        v.run(1, TARGET - 5.0f);
+        TEST_ASSERT_EQUAL(static_cast<int>(Warmup::Group::Warm), static_cast<int>(v.w.groupState()));
+        TEST_ASSERT_EQUAL_INT32(0, v.w.groupSecondsLeft());
+        TEST_ASSERT_FALSE(v.w.holdsBrew(v.s * 1000));
+    }
+    // Picked after a flush cut the warm-up short, too.
+    Watch f;
+    f.toSettle();
+    f.run(5, TARGET, false, 1.0f);
+    f.run(1);
+    const int32_t before = f.w.groupSecondsLeft();
+    f.run(1, TARGET + 4.0f);
+    TEST_ASSERT_TRUE(f.w.groupSecondsLeft() > before);
+}
+
+// Steam in the warm-up: its target is not the brew temperature, the estimate goes on, and the group is not called warm
+// while shots are held.
+void test_the_estimate_goes_on_through_steam() {
+    Watch v;
+    v.run(60);
+    TEST_ASSERT_TRUE(v.w.isBoosting());
+    v.run(180, 155.0f, false);
+    TEST_ASSERT_EQUAL(static_cast<int>(Warmup::Group::Warming), static_cast<int>(v.w.groupState()));
+    v.run(1800);
+    TEST_ASSERT_TRUE(v.knownThroughout);
+    TEST_ASSERT_EQUAL(static_cast<int>(Warmup::Group::Warm), static_cast<int>(v.w.groupState()));
+
+    // A bad reading pauses it; the setting off and standby end it.
+    const float est = v.w.groupTempC();
+    v.w.update(++v.s * 1000, 0.0f, 0.0f, TARGET, true, true);
+    TEST_ASSERT_EQUAL_FLOAT(est, v.w.groupTempC());
+    v.w.update(++v.s * 1000, std::nanf(""), 0.0f, TARGET, true, true);
+    TEST_ASSERT_EQUAL_FLOAT(est, v.w.groupTempC());
+    TEST_ASSERT_EQUAL(static_cast<int>(Warmup::Group::Warm), static_cast<int>(v.w.groupState()));
+    v.w.update(++v.s * 1000, TARGET, 0.0f, TARGET, true, false);
+    TEST_ASSERT_EQUAL(static_cast<int>(Warmup::Group::Unknown), static_cast<int>(v.w.groupState()));
+    TEST_ASSERT_EQUAL_INT32(GROUP_LEFT_UNKNOWN, v.w.groupSecondsLeft());
+
+    Watch z;
+    z.toSettle();
+    z.w.update(++z.s * 1000, TARGET, 0.0f, 0.0f, false, true);
+    TEST_ASSERT_EQUAL(static_cast<int>(Warmup::Group::Unknown), static_cast<int>(z.w.groupState()));
+    TEST_ASSERT_EQUAL_FLOAT(GROUP_TEMP_UNKNOWN, z.w.groupTempC());
 }
 
 // The UIs hear "warm" from the estimate, never after the duty fit and minutes before it on the group it was fitted to,
@@ -752,6 +883,9 @@ int main() {
     RUN_TEST(test_boost_seconds_left);
     RUN_TEST(test_the_group_is_called_warm_soon_and_close);
     RUN_TEST(test_group_seconds_left_counts_down);
+    RUN_TEST(test_the_countdown_goes_on_through_a_flush_and_a_shot);
+    RUN_TEST(test_a_new_target_after_the_warm_up_is_followed);
+    RUN_TEST(test_the_estimate_goes_on_through_steam);
     RUN_TEST(test_warm_start_does_not_boost);
     RUN_TEST(test_a_shot_during_the_boost_hands_back_at_once);
     RUN_TEST(test_a_new_target_keeps_the_boost_and_the_hold);
