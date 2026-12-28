@@ -106,10 +106,11 @@ SCREENS = [
     ("I1", "flush", "Flush", "Sheet"),
     ("I2", "descale-ask", "Descale question", "Sheet"),
     ("I3", "descale", "Descale", "Start on the question"),
-    ("I4", "backflush", "Backflush", "Started on the web"),
+    ("I4", "backflush", "Backflush", "Start on the question"),
     ("I5", "descale-soak", "Descale, a soak", "Between two portions"),
     ("I6", "descale-rinse-ask", "Rinse question", "The descaler through"),
     ("I7", "descale-done-ask", "Rinse done", "Continue, the rinse through"),
+    ("I8", "backflush-ask", "Backflush question", "Sheet"),
     ("J1", "hot-number", "Too hot", "Boiler above the limit"),
     ("J2", "hot-brew", "Brew screen, too hot", "Start cools"),
     ("J3", "hot-brew-tank", "Brew screen, too hot, tank low", "No cooling"),
@@ -139,7 +140,7 @@ DRINKS = [
 COLUMN = {d["id"]: 67 + 134 * i for i, d in enumerate(DRINKS)}
 ACTION = (469, 104)  # Start, Stop, Graph, Steam
 NO, YES, OK = (178, 186), (358, 186), (268, 186)
-SHEET = {"standby": 68, "flush": 148, "steam": 228, "water": 308, "grind": 388, "descale": 468}
+SHEET = {"standby": 54, "flush": 126, "steam": 197, "water": 269, "grind": 340, "backflush": 412, "descale": 483}
 
 
 class Gallery:
@@ -433,10 +434,9 @@ class Gallery:
         self.post("/sim/descale?soak=0")
         self.settings(tankSize=tank)
         self.home()
-        profile = next(p for p in self.request("req:profiles:list")["profiles"] if "Backflush" in p["label"])
-        self.request("req:profiles:select", {"id": profile["id"]})
-        time.sleep(1)
-        self.m.send({"tp": "req:process:activate"})
+        self.sheet("backflush")
+        self.snap("backflush-ask")
+        self.tap(*YES)
         self.wait("process.active==true")
         time.sleep(14)
         self.snap("backflush")

@@ -46,7 +46,10 @@ constexpr int kSheetInset = 20;
 // The sheet's row, larger and centred in the space under the bar (Petr, 2026-12-24).
 constexpr int kSheetButtonD = 74;
 constexpr int kSheetButtonY = 104 - kTop;
-constexpr int kSheetNameY = 168 - kTop;
+constexpr int kSheetNameTop = 155 - kTop; // Backflush takes two lines from here
+// With a grinder set up the row holds seven: smaller buttons and names.
+constexpr int kSheetFullButtonD = 60;
+constexpr int kSheetFit = 6;
 constexpr int kInfoHitX = 305; // over the status bar's Wi-Fi icon (from x 320) and its neighbours
 constexpr int kInfoHitW = 145;
 constexpr int kInfoSlopPx = 12; // a touch that moves more is a swipe, not a tap on the icon
@@ -59,9 +62,9 @@ constexpr uint32_t kUpdateMs = 250;
 constexpr uint32_t kSwipesOverMs = 3000; // what takes long to draw waits this long for another swipe
 constexpr int kInkSteps = 16;
 constexpr int kTintSteps = 40;
-constexpr int kSheetActions = 6; // Grind shows only with a grinder set up
 constexpr int kActionDescale = 4;
-constexpr int kActionGrind = 5;
+constexpr int kActionGrind = 5; // shows only with a grinder set up
+constexpr int kActionBackflush = 6;
 
 const lv_color_t kCream = cream();
 const lv_color_t kCold = lv_color_hex(0x6E9BFF);
@@ -113,7 +116,7 @@ void DrinksHome::init() {
     lv_obj_add_flag(_row, LV_OBJ_FLAG_GESTURE_BUBBLE | LV_OBJ_FLAG_EVENT_BUBBLE);
     _shot = lv_img_create(_strip);
     lv_obj_add_flag(_shot, LV_OBJ_FLAG_HIDDEN | LV_OBJ_FLAG_GESTURE_BUBBLE | LV_OBJ_FLAG_EVENT_BUBBLE);
-    // A swipe down opens the sheet (standby, flush, steam, water, grind, descale).
+    // A swipe down opens the sheet (standby, flush, steam, water, grind, backflush, descale).
     // Its arrow sits in the status bar (Petr, 2026-12-24), right of the bar's hint and clear of the icons; the bar is
     // above this overlay, so the arrow is on the top layer itself and shows only with the drinks.
     _downArrow = label(lv_layer_top(), &lv_font_montserrat_14, creamHint());
@@ -197,12 +200,11 @@ void DrinksHome::buildSheet() {
         const char *symbol;
         const char *name;
     };
-    static const Action actions[kSheetActions] = {{LV_SYMBOL_POWER, "Standby"},   {LV_SYMBOL_REFRESH, "Flush"},
-                                                  {LV_SYMBOL_UP, "Steam"},        {LV_SYMBOL_TINT, "Water"},
-                                                  {LV_SYMBOL_SHUFFLE, "Descale"}, {LV_SYMBOL_SETTINGS, "Grind"}};
+    static const Action actions[kSheetActions] = {
+        {LV_SYMBOL_POWER, "Standby"},   {LV_SYMBOL_REFRESH, "Flush"},  {LV_SYMBOL_UP, "Steam"},         {LV_SYMBOL_TINT, "Water"},
+        {LV_SYMBOL_SHUFFLE, "Descale"}, {LV_SYMBOL_SETTINGS, "Grind"}, {LV_SYMBOL_LOOP, "Back-\nflush"}};
     for (int i = 0; i < kSheetActions; i++) {
-        const int x = kWidth / 2; // placed by placeSheetActions()
-        lv_obj_t *b = circle(_sheet, kSheetButtonD, x, kSheetButtonY);
+        lv_obj_t *b = circle(_sheet, kSheetButtonD, kWidth / 2, kSheetButtonY); // placed by placeSheetActions()
         lv_obj_set_style_border_width(b, 2, 0);
         lv_obj_set_style_border_color(b, kCream, 0);
         lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
@@ -216,9 +218,9 @@ void DrinksHome::buildSheet() {
         lv_label_set_text(s, actions[i].symbol);
         lv_obj_center(s);
         lv_obj_t *n = label(_sheet, &drinks_font_text_21, kCream);
+        lv_obj_set_style_text_align(n, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_set_style_text_line_space(n, -4, 0);
         lv_label_set_text(n, actions[i].name);
-        lv_obj_update_layout(n);
-        centreAt(n, x, kSheetNameY);
         _sheetButtons[i] = b;
         _sheetNames[i] = n;
     }
@@ -229,12 +231,12 @@ void DrinksHome::buildSheet() {
     lv_obj_update_layout(up);
     centreAt(up, kWidth / 2, kHintY);
     lv_obj_add_flag(_sheet, LV_OBJ_FLAG_HIDDEN);
-    buildDescale();
+    buildAsk();
 }
 
 void DrinksHome::placeSheetActions() {
-    // Along one row, evenly: Grind beside the other modes when a grinder is set up, Descale last.
-    static const int order[kSheetActions] = {0, 1, 2, 3, kActionGrind, kActionDescale};
+    // Along one row, evenly: Grind beside the other modes when a grinder is set up, the cleaning programs last.
+    static const int order[kSheetActions] = {0, 1, 2, 3, kActionGrind, kActionBackflush, kActionDescale};
     const bool grind = drinks::grindAvailable(_controller);
     if (grind == _sheetHasGrind && _sheetPlaced)
         return;
@@ -242,18 +244,16 @@ void DrinksHome::placeSheetActions() {
     _sheetPlaced = true;
     // The buttons evenly spaced (Petr, 2026-12-24), the outer names inset from the edges, where the panel's rounded
     // corners and bezel would cut them.
-    int first = -1, last = -1, shown = 0;
+    const int shown = grind ? kSheetActions : kSheetActions - 1;
+    const bool full = shown > kSheetFit;
+    const int d = full ? kSheetFullButtonD : kSheetButtonD;
     for (int action : order) {
-        if (action == kActionGrind && !grind)
-            continue;
-        lv_obj_update_layout(_sheetNames[action]);
-        if (first < 0)
-            first = action;
-        last = action;
-        shown++;
+        lv_obj_set_size(_sheetButtons[action], d, d);
+        lv_obj_set_style_text_font(_sheetNames[action], full ? &drinks_font_text_16 : &drinks_font_text_21, 0);
     }
-    const int x0 = kSheetInset + lv_obj_get_width(_sheetNames[first]) / 2;
-    const int x1 = kWidth - kSheetInset - lv_obj_get_width(_sheetNames[last]) / 2;
+    lv_obj_update_layout(_sheet);
+    const int x0 = kSheetInset + lv_obj_get_width(_sheetNames[order[0]]) / 2;
+    const int x1 = kWidth - kSheetInset - lv_obj_get_width(_sheetNames[order[kSheetActions - 1]]) / 2;
     int i = 0;
     for (int action : order) {
         if (action == kActionGrind && !grind) {
@@ -265,25 +265,26 @@ void DrinksHome::placeSheetActions() {
         lv_obj_clear_flag(_sheetButtons[action], LV_OBJ_FLAG_HIDDEN);
         lv_obj_clear_flag(_sheetNames[action], LV_OBJ_FLAG_HIDDEN);
         centreAt(_sheetButtons[action], x, kSheetButtonY);
-        centreAt(_sheetNames[action], x, kSheetNameY);
+        lv_obj_set_pos(_sheetNames[action], x - lv_obj_get_width(_sheetNames[action]) / 2, kSheetNameTop);
     }
     _pullStale = true;
 }
 
-void DrinksHome::buildDescale() {
-    // The descale's questions: before it starts, before the rinse and after it. Left ends it, right goes on.
-    _descale = plain(_root);
-    lv_obj_set_size(_descale, kWidth, kHeight);
-    lv_obj_set_style_bg_color(_descale, lv_color_hex(0x0A0E14), 0);
-    lv_obj_set_style_bg_opa(_descale, LV_OPA_COVER, 0);
-    lv_obj_add_flag(_descale, LV_OBJ_FLAG_CLICKABLE);
-    _descaleTitle = label(_descale, &drinks_font_text_24, kCream);
-    _descaleText = label(_descale, &drinks_font_text_20, creamMuted());
-    lv_obj_set_width(_descaleText, 500);
-    lv_obj_set_style_text_align(_descaleText, LV_TEXT_ALIGN_CENTER, 0);
-    lv_label_set_long_mode(_descaleText, LV_LABEL_LONG_WRAP);
+void DrinksHome::buildAsk() {
+    // The cleaning programs' questions: before a backflush, and before a descale, its rinse and after it. Left ends it,
+    // right goes on.
+    _ask = plain(_root);
+    lv_obj_set_size(_ask, kWidth, kHeight);
+    lv_obj_set_style_bg_color(_ask, lv_color_hex(0x0A0E14), 0);
+    lv_obj_set_style_bg_opa(_ask, LV_OPA_COVER, 0);
+    lv_obj_add_flag(_ask, LV_OBJ_FLAG_CLICKABLE);
+    _askTitle = label(_ask, &drinks_font_text_24, kCream);
+    _askText = label(_ask, &drinks_font_text_20, creamMuted());
+    lv_obj_set_width(_askText, 500);
+    lv_obj_set_style_text_align(_askText, LV_TEXT_ALIGN_CENTER, 0);
+    lv_label_set_long_mode(_askText, LV_LABEL_LONG_WRAP);
     auto button = [&](int x, bool filled, lv_obj_t **text) {
-        lv_obj_t *b = plain(_descale);
+        lv_obj_t *b = plain(_ask);
         lv_obj_set_size(b, 150, 48);
         lv_obj_set_pos(b, x - 75, 186 - kTop - 24);
         lv_obj_set_style_radius(b, 24, 0);
@@ -296,24 +297,24 @@ void DrinksHome::buildDescale() {
         lv_obj_center(*text);
         return b;
     };
-    lv_obj_add_event_cb(button(kWidth / 2 - 90, false, &_descaleLeft), onDescaleButton, LV_EVENT_CLICKED, this);
-    lv_obj_t *go = button(kWidth / 2 + 90, true, &_descaleRight);
+    lv_obj_add_event_cb(button(kWidth / 2 - 90, false, &_askLeft), onAskButton, LV_EVENT_CLICKED, this);
+    lv_obj_t *go = button(kWidth / 2 + 90, true, &_askRight);
     lv_obj_set_user_data(go, reinterpret_cast<void *>(1));
-    lv_obj_add_event_cb(go, onDescaleButton, LV_EVENT_CLICKED, this);
-    lv_obj_add_flag(_descale, LV_OBJ_FLAG_HIDDEN);
-    askDescale(Descale::None);
+    lv_obj_add_event_cb(go, onAskButton, LV_EVENT_CLICKED, this);
+    lv_obj_add_flag(_ask, LV_OBJ_FLAG_HIDDEN);
+    askDescale(Cleaning::None);
 }
 
-void DrinksHome::askDescale(Descale stage) {
+void DrinksHome::askDescale(Cleaning stage) {
     const int tank = descale_plan::clampTank(_controller->getSettings().getTankMl());
     char text[128];
     const char *title, *left, *right;
-    if (stage == Descale::AskRinse) {
+    if (stage == Cleaning::AskRinse) {
         title = "Descaler done";
         std::snprintf(text, sizeof(text), "Rinse the tank, fill it with water.\nEmpty the jug, keep the steam wand open.");
         left = "Stop";
         right = "Continue";
-    } else if (stage == Descale::AskAgain) {
+    } else if (stage == Cleaning::AskAgain) {
         title = "Rinse done";
         std::snprintf(text, sizeof(text), "Close the steam wand.");
         left = "Done";
@@ -329,37 +330,59 @@ void DrinksHome::askDescale(Descale stage) {
         left = "Cancel";
         right = "Start";
     }
-    lv_label_set_text(_descaleTitle, title);
-    lv_label_set_text(_descaleText, text);
-    lv_label_set_text(_descaleLeft, left);
-    lv_label_set_text(_descaleRight, right);
-    lv_obj_update_layout(_descale);
-    centreAt(_descaleTitle, kWidth / 2, 54 - kTop);
-    centreAt(_descaleText, kWidth / 2, 108 - kTop);
-    lv_obj_center(_descaleLeft);
-    lv_obj_center(_descaleRight);
+    wordAsk(title, text, left, right);
 }
 
-void DrinksHome::onDescaleButton(lv_event_t *e) {
+void DrinksHome::askBackflush() {
+    float seconds = 0.0f;
+    for (const Phase &phase : makeBackflushProfile(BACKFLUSH_PROFILE_ID).phases)
+        seconds += phase.duration;
+    char text[64];
+    std::snprintf(text, sizeof(text), "Put in the blind basket.\n%d s.", static_cast<int>(std::lround(seconds)));
+    wordAsk("Backflush?", text, "Cancel", "Start");
+}
+
+void DrinksHome::wordAsk(const char *title, const char *text, const char *left, const char *right) {
+    lv_label_set_text(_askTitle, title);
+    lv_label_set_text(_askText, text);
+    lv_label_set_text(_askLeft, left);
+    lv_label_set_text(_askRight, right);
+    lv_obj_update_layout(_ask);
+    centreAt(_askTitle, kWidth / 2, 54 - kTop);
+    centreAt(_askText, kWidth / 2, 108 - kTop);
+    lv_obj_center(_askLeft);
+    lv_obj_center(_askRight);
+}
+
+void DrinksHome::onAskButton(lv_event_t *e) {
     auto *self = static_cast<DrinksHome *>(lv_event_get_user_data(e));
     const bool go = lv_obj_get_user_data(lv_event_get_current_target(e)) != nullptr;
     if (go && restedTouch())
         return;
-    self->showSheet(Sheet::None);
-    const Descale stage = self->_descaleStage;
-    if (!go || self->_controller->isActive()) {
-        if (stage == Descale::AskRinse || stage == Descale::AskAgain) {
-            self->_descaleStage = Descale::None;
-            self->askDescale(Descale::None);
-        }
-        self->restoreAfterDescale();
+    if (self->_sheetShown == Sheet::Backflush) {
+        // Its water runs through the group: held as a shot is, and the status bar says why.
+        if (go && (group_view::groupView(self->_controller).held || guard_view::guardView(self->_controller).tooHot))
+            return;
+        self->showSheet(Sheet::None);
+        if (go && !self->_controller->isActive())
+            self->runBackflush();
         return;
     }
-    if (!self->runDescale(stage != Descale::None)) {
-        self->_descaleStage = Descale::None;
-        self->askDescale(Descale::None);
+    self->showSheet(Sheet::None);
+    const Cleaning stage = self->_cleaning;
+    if (!go || self->_controller->isActive()) {
+        if (stage == Cleaning::AskRinse || stage == Cleaning::AskAgain) {
+            self->_cleaning = Cleaning::None;
+            self->askDescale(Cleaning::None);
+        }
+        self->restoreAfterCleaning();
+        return;
     }
-    self->restoreAfterDescale();
+    if (!self->runDescale(stage != Cleaning::None)) {
+        self->_cleaning = Cleaning::None;
+        self->askDescale(Cleaning::None);
+    }
+    self->restoreAfterCleaning();
 }
 
 // As upstream's cleaning schedule starts its descale: its utility profile, in brew mode, here with the steps from the
@@ -381,20 +404,36 @@ bool DrinksHome::runDescale(bool rinse) {
             profile.phases.push_back(systemPhase(name, PhaseType::PHASE_TYPE_BREW, 0, st.seconds, 100, st.ml));
         }
     }
-    if (_afterDescale.empty())
-        _afterDescale = _selectedId;
-    _descaleStage = rinse ? Descale::Rinsing : Descale::Descaling;
-    _descaleStartedMs = ::millis();
-    _descaleRan = false;
-    _descaleNearEnd = false;
-    _controller->setMode(MODE_BREW);
-    _controller->activate(); // as upstream's: a warning set to Error still asks first
+    startCleaning(rinse ? Cleaning::Rinsing : Cleaning::Descaling);
     return true;
 }
 
-// Once its process has ended: through its last step, it asks what next; stopped, or never started, it is over.
-void DrinksHome::watchDescale() {
-    if (_descaleStage != Descale::Descaling && _descaleStage != Descale::Rinsing)
+// As upstream's cleaning schedule starts its backflush. The schedule sees it start and resets "Backflush due".
+void DrinksHome::runBackflush() {
+    if (_controller->getProfileManager()->selectProfile(BACKFLUSH_PROFILE_ID))
+        startCleaning(Cleaning::Backflushing);
+}
+
+// The cleaning profile is selected: runs it, and the drink comes back after it.
+void DrinksHome::startCleaning(Cleaning stage) {
+    if (_afterCleaning.empty())
+        _afterCleaning = _selectedId;
+    _cleaning = stage;
+    _cleaningStartedMs = ::millis();
+    _cleaningRan = false;
+    _cleaningNearEnd = false;
+    _controller->setMode(MODE_BREW);
+    _controller->activate(); // as upstream's: a warning set to Error still asks first
+}
+
+bool DrinksHome::cleaningRuns() const {
+    return _cleaning == Cleaning::Descaling || _cleaning == Cleaning::Rinsing || _cleaning == Cleaning::Backflushing;
+}
+
+// Once its process has ended: a descale through its last step asks what next; stopped, never started, or a backflush, it
+// is over.
+void DrinksHome::watchCleaning() {
+    if (!cleaningRuns())
         return;
     // The controller drops a utility process as soon as it ends, so where it is comes from watching it run: in its last
     // step, and that step done but for the last half second (or its water pumped), it went through; else it was stopped.
@@ -403,8 +442,9 @@ void DrinksHome::watchDescale() {
         Process *p = _controller->getProcess();
         if (p != nullptr && p->getType() == MODE_BREW && p->isActive()) {
             auto *bp = static_cast<BrewProcess *>(p);
-            if (bp->profile.id == DESCALING_PROFILE_ID && static_cast<long>(bp->processStarted - _descaleStartedMs) >= 0) {
-                _descaleRan = true;
+            const char *id = _cleaning == Cleaning::Backflushing ? BACKFLUSH_PROFILE_ID : DESCALING_PROFILE_ID;
+            if (bp->profile.id == id && static_cast<long>(bp->processStarted - _cleaningStartedMs) >= 0) {
+                _cleaningRan = true;
                 float targetMl = 0.0f;
                 for (const Target &t : bp->currentPhase.targets) {
                     if (t.type == TargetType::TARGET_TYPE_PUMPED)
@@ -412,31 +452,34 @@ void DrinksHome::watchDescale() {
                 }
                 const unsigned long inPhase = ::millis() - bp->currentPhaseStarted;
                 const bool last = bp->phaseIndex + 1 == bp->profile.phases.size();
-                _descaleNearEnd = last && (inPhase + 500 >= bp->getPhaseDuration() ||
-                                           (targetMl > 0.0f && bp->waterPumped - bp->phaseStartedPumped >= targetMl - 15.0f));
+                _cleaningNearEnd = last && (inPhase + 500 >= bp->getPhaseDuration() ||
+                                            (targetMl > 0.0f && bp->waterPumped - bp->phaseStartedPumped >= targetMl - 15.0f));
                 return;
             }
         }
     }
     // The start can take a moment, and a warning set to Error asks first.
-    if (_controller->isActive() || _ui->isBrewConfirmVisible() || (!_descaleRan && ::millis() - _descaleStartedMs < 5000))
+    if (_controller->isActive() || _ui->isBrewConfirmVisible() || (!_cleaningRan && ::millis() - _cleaningStartedMs < 5000))
         return;
-    const bool through = _descaleRan && _descaleNearEnd;
-    ESP_LOGI("DrinksHome", "Descale %s ended %s", _descaleStage == Descale::Rinsing ? "rinse" : "program",
-             through ? "through its last step" : "before its end");
-    const Descale next = !through ? Descale::None : _descaleStage == Descale::Descaling ? Descale::AskRinse : Descale::AskAgain;
-    _descaleStage = next;
+    const bool through = _cleaningRan && _cleaningNearEnd;
+    const char *program = _cleaning == Cleaning::Backflushing ? "Backflush"
+                          : _cleaning == Cleaning::Rinsing    ? "Rinse"
+                                                              : "Descale";
+    ESP_LOGI("DrinksHome", "%s ended %s", program, through ? "through its last step" : "before its end");
+    const Cleaning next = !through || _cleaning == Cleaning::Backflushing ? Cleaning::None
+                          : _cleaning == Cleaning::Descaling              ? Cleaning::AskRinse
+                                                                          : Cleaning::AskAgain;
+    _cleaning = next;
     askDescale(next);
 }
 
-void DrinksHome::restoreAfterDescale() {
-    // Also while it asks what next: the brew switch would run the descale's steps again.
-    if (_afterDescale.empty() || _descaleStage == Descale::Descaling || _descaleStage == Descale::Rinsing ||
-        _controller->isActive() || _ui->isBrewConfirmVisible())
+void DrinksHome::restoreAfterCleaning() {
+    // Also while a descale asks what next: the brew switch would run its steps again.
+    if (_afterCleaning.empty() || cleaningRuns() || _controller->isActive() || _ui->isBrewConfirmVisible())
         return;
-    // The profile in memory holds the descale's steps: the drink's own comes back from flash.
-    const std::string id = std::move(_afterDescale);
-    _afterDescale.clear();
+    // After a descale the profile in memory holds its steps: the drink's own comes back from flash.
+    const std::string id = std::move(_afterCleaning);
+    _afterCleaning.clear();
     _controller->selectDrink(id);
 }
 
@@ -453,8 +496,8 @@ void DrinksHome::loop(ScreensEnum current, ScreensEnum target) {
     if (_controller->getMode() == MODE_STANDBY)
         _warm.reset();
     watchHeldFlush();
-    watchDescale();
-    restoreAfterDescale(); // once the descale has ended, finished or stopped
+    watchCleaning();
+    restoreAfterCleaning(); // once the cleaning has ended, finished or stopped
     const bool show = shouldShow(current, target);
     if (show != _visible) {
         _visible = show;
@@ -468,7 +511,7 @@ void DrinksHome::loop(ScreensEnum current, ScreensEnum target) {
         }
     }
     // The descale's next question, once the drinks are back.
-    if (_visible && (_descaleStage == Descale::AskRinse || _descaleStage == Descale::AskAgain) && _sheetShown != Sheet::Descale)
+    if (_visible && (_cleaning == Cleaning::AskRinse || _cleaning == Cleaning::AskAgain) && _sheetShown != Sheet::Descale)
         showSheet(Sheet::Descale);
     setHidden(_downArrow, !show || lv_obj_has_flag(_drinksView, LV_OBJ_FLAG_HIDDEN) ||
                               !lv_obj_has_flag(_sheet, LV_OBJ_FLAG_HIDDEN) || covered());
@@ -887,7 +930,8 @@ bool DrinksHome::pullSheetByDriver(bool opening) {
 
 void DrinksHome::showSheet(Sheet sheet) {
     _sheetShown = sheet;
-    for (auto [obj, shown] : {std::pair<lv_obj_t *, bool>{_sheet, sheet == Sheet::Status}, {_descale, sheet == Sheet::Descale}}) {
+    for (auto [obj, shown] : {std::pair<lv_obj_t *, bool>{_sheet, sheet == Sheet::Status},
+                              {_ask, sheet == Sheet::Descale || sheet == Sheet::Backflush}}) {
         if (shown) {
             lv_obj_clear_flag(obj, LV_OBJ_FLAG_HIDDEN);
             lv_obj_move_foreground(obj);
@@ -923,18 +967,20 @@ void DrinksHome::onDrinkTapped(size_t index) {
         applySelection();
         return;
     }
+    _controller->updateLastAction(); // a drink chosen is use: the standby time starts again. A bare touch, which
+                                     // water or a cloth can make too, is not
     if (_openDrink)
         _openDrink(d);
 }
 
 void DrinksHome::onGesture(lv_dir_t dir) {
     touch();
-    if (_sheetShown == Sheet::Descale) {
+    if (_sheetShown == Sheet::Descale || _sheetShown == Sheet::Backflush) {
         showSheet(Sheet::None); // any swipe: the same as the left button
-        if (_descaleStage == Descale::AskRinse || _descaleStage == Descale::AskAgain) {
-            _descaleStage = Descale::None;
-            askDescale(Descale::None);
-            restoreAfterDescale();
+        if (_cleaning == Cleaning::AskRinse || _cleaning == Cleaning::AskAgain) {
+            _cleaning = Cleaning::None;
+            askDescale(Cleaning::None);
+            restoreAfterCleaning();
         }
         return;
     }
@@ -1150,12 +1196,17 @@ void DrinksHome::onSheetButton(lv_event_t *e) {
             return;
         self->_flushMoved = true; // started: once per touch
     }
-    // Standby and the way to the descale's question start nothing, and a held flush is meant to last.
-    if (code == LV_EVENT_CLICKED && action != 0 && action != kActionDescale && restedTouch())
+    // Standby and the way to a cleaning program's question start nothing, and a held flush is meant to last.
+    if (code == LV_EVENT_CLICKED && action != 0 && action != kActionDescale && action != kActionBackflush && restedTouch())
         return;
     if (action == kActionDescale) {
-        self->askDescale(Descale::None); // the tank's size may have changed on the web
+        self->askDescale(Cleaning::None); // the tank's size may have changed on the web
         self->showSheet(Sheet::Descale);
+        return;
+    }
+    if (action == kActionBackflush) {
+        self->askBackflush();
+        self->showSheet(Sheet::Backflush);
         return;
     }
     self->showSheet(Sheet::None);

@@ -53,7 +53,8 @@ class DrinksHome {
     const void *pictureOfDrinks(uint32_t bytes) const;
 
   private:
-    enum class Sheet : uint8_t { None, Status, Descale };
+    enum class Sheet : uint8_t { None, Status, Descale, Backflush };
+    static constexpr int kSheetActions = 7;
     // What a selection changes on a drink's column, so that a tap restyles it without building the row again.
     struct Cell {
         lv_obj_t *button;
@@ -72,14 +73,14 @@ class DrinksHome {
     Controller *_controller;
     DefaultUI *_ui;
     std::function<void(const drinks::Drink &)> _openDrink;
-    lv_obj_t *_sheetButtons[6]{};
+    lv_obj_t *_sheetButtons[kSheetActions]{};
     lv_obj_t *_topEdge = nullptr; // over the status bar: a swipe that starts there is the drinks'
     lv_obj_t *_infoHit = nullptr; // a tap on the status bar's Wi-Fi icon opens the info screen
     lv_point_t _infoPress{0, 0};
     bool _infoMoved = false;
     std::function<bool()> _coveredBy;
     lv_obj_t *_downArrow = nullptr; // the sheet's arrow, in the status bar
-    lv_obj_t *_sheetNames[6]{};
+    lv_obj_t *_sheetNames[kSheetActions]{};
     bool _sheetHasGrind = false;
     bool _sheetPlaced = false;
     void placeSheetActions();
@@ -105,18 +106,19 @@ class DrinksHome {
     drinks_ui::Tint _tint;      // the multiply layer
     lv_obj_t *_dots = nullptr;
     lv_obj_t *_sheet = nullptr;
-    lv_obj_t *_descale = nullptr; // asks before descaling starts, before the rinse and after it
-    lv_obj_t *_descaleTitle = nullptr;
-    lv_obj_t *_descaleText = nullptr;
-    lv_obj_t *_descaleLeft = nullptr; // the buttons' labels
-    lv_obj_t *_descaleRight = nullptr;
-    std::string _afterDescale; // the drink to select again once the descale has ended
+    lv_obj_t *_ask = nullptr; // asks before a backflush, before a descale, its rinse and after it
+    lv_obj_t *_askTitle = nullptr;
+    lv_obj_t *_askText = nullptr;
+    lv_obj_t *_askLeft = nullptr; // the buttons' labels
+    lv_obj_t *_askRight = nullptr;
+    std::string _afterCleaning; // the drink to select again once the cleaning has ended
     // The one-tank descale (DescalePlan.h): descaler, then the question to rinse, the rinse, and the question after it.
-    enum class Descale : uint8_t { None, Descaling, AskRinse, Rinsing, AskAgain };
-    Descale _descaleStage = Descale::None;
-    unsigned long _descaleStartedMs = 0; // millis() at its start, to know its process from an older one
-    bool _descaleRan = false;            // seen running since
-    bool _descaleNearEnd = false;        // when last seen running: at the end of its last step
+    // A backflush only runs.
+    enum class Cleaning : uint8_t { None, Descaling, AskRinse, Rinsing, AskAgain, Backflushing };
+    Cleaning _cleaning = Cleaning::None;
+    unsigned long _cleaningStartedMs = 0; // millis() at its start, to know its process from an older one
+    bool _cleaningRan = false;            // seen running since
+    bool _cleaningNearEnd = false;        // when last seen running: at the end of its last step
 
     bool _visible = false;
     bool _showingNumber = true;
@@ -171,12 +173,17 @@ class DrinksHome {
     void settleStrip(lv_anim_enable_t anim);
     bool slideByDriver(); // the panel's driver slides the picture with the finger, where it can
     bool pullSheetByDriver(bool opening);
-    void buildDescale();
-    static void onDescaleButton(lv_event_t *e);
-    void restoreAfterDescale();
-    void askDescale(Descale stage);
+    void buildAsk();
+    static void onAskButton(lv_event_t *e);
+    void restoreAfterCleaning();
+    void askDescale(Cleaning stage);
+    void askBackflush();
+    void wordAsk(const char *title, const char *text, const char *left, const char *right);
     bool runDescale(bool rinse);
-    void watchDescale();
+    void runBackflush();
+    void startCleaning(Cleaning stage);
+    bool cleaningRuns() const;
+    void watchCleaning();
     bool fading() const;    // the drinks still fade in over the number
     void endFade();         // shows them in full at once
     bool takePull();        // the pictures for pullSheetByDriver; false if it could not
