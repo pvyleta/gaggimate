@@ -1,25 +1,17 @@
-# Fixes to offer Renode (SQ-07 stage 4b)
+# Fixes offered to Renode
 
-Two of the four model gaps that stage 4b closed (stage 3, G1 and G3) are bugs in Renode's own STM32F4 models, worth offering
-upstream. This folder holds the patches and an issue text for each. **Nothing has been sent: whether to open the issues or
-pull requests is the owner's call**, as is anything else made public in the fork's name.
+Bugs in Renode's STM32F4 models that the sim's own models (`../models/`) work around. When a fix is in a Renode release that
+the sim uses, check whether its model here can go.
 
-| File | What |
-|---|---|
-| `0001-STM32F4_FlashController-sector-table.patch` | Sectors 4 and 5 get their real sizes, 64 KB and 128 KB (2 lines). |
-| `issue-stm32f4-flash-sector-table.md` | The issue text for it, and the other flash gaps the fork models but does not offer as a patch. |
-| `0002-STM32DMA-circular-mode.patch` | Circular mode, EN cleared at the end of a normal transfer, a stream restarting from its programmed addresses. |
-| `issue-stm32dma-circular-mode.md` | The issue text for it. |
+| Bug | Upstream | Our model |
+|---|---|---|
+| A circular DMA stream stops after one buffer | [issue 1205](https://github.com/renode/renode/issues/1205), [our PR 348](https://github.com/renode/renode-infrastructure/pull/348) | `GaggiF411Dma.cs` |
+| `EN` stays set after a normal DMA transfer | [issue 986](https://github.com/renode/renode/issues/986), [PR 242](https://github.com/renode/renode-infrastructure/pull/242) by others | `GaggiF411Dma.cs` |
+| A re-enabled DMA stream goes on from its old offset | [issue 1045](https://github.com/renode/renode/issues/1045), [PR 281](https://github.com/renode/renode-infrastructure/pull/281) by others | `GaggiF411Dma.cs` |
+| Flash sectors 4 and 5 have the wrong size | [issue 1206](https://github.com/renode/renode/issues/1206), [our PR 349](https://github.com/renode/renode-infrastructure/pull/349) | `GaggiF411Flash.cs` |
+| A timer's `EGR.UG` does not load a preloaded `ARR` | [issue 1000](https://github.com/renode/renode/issues/1000), [our PR 350](https://github.com/renode/renode-infrastructure/pull/350) | `GaggiF411Timer.cs` |
+| `RCC_CSR` reset flags are not kept, and the watchdog does not set `IWDGRSTF` | [PR 253](https://github.com/renode/renode-infrastructure/pull/253) by others | `GaggiF411Rcc.cs`, `GaggiF411Iwdg.cs` |
 
-- Both patches are against [renode-infrastructure](https://github.com/renode/renode-infrastructure) commit `137582ff`
-  (2026-11-22), the sources of Renode 1.17.1. They apply with `git apply` from that repository's root; checked
-  2026-12-08 on a copy of the two files. Neither was built inside Renode's own tree.
-  - The DMA patch is what runs here: `models/GaggiF411Dma.cs` is the patched file under another class name, and
-    `fork/scripts/sim.sh stm32 test` passes with it.
-  - The flash patch has not been run at all. The sim uses `models/GaggiF411Flash.cs`, a separate model with its own
-    sector table (`SectorOffsets`), not Renode's `Sectors` dictionary that the patch changes. The tests show that the
-    bootloader works with the F411 layout the patch sets, not that the patched file builds or behaves.
-- Licence: the patched files are Renode's, under the MIT licence. Offering the patches means licensing these changes under
-  MIT, which the owner decides along with posting them.
-- Before posting, check the manual references in the issue texts against the current reference manuals: this session read
-  RM0383's sector layout through the fork's own code and benches (L-165, T-32), not the PDF.
+- Our PR 348 is not the code in `GaggiF411Dma.cs`: it only adds the reload, and keeps the count from the last write to
+  `SxNDTR` instead of the count at enable.
+- The pull requests come with their own unit tests. The sim's Robot tests have not run with them.

@@ -2,7 +2,7 @@
 // SQ-07's stage 3 feasibility report (#92) section 5.
 // The STM32F411's DMA controller for Renode 1.17.1, in place of the stock STM32DMA. Renode compiles
 // this file at load time (`include @GaggiF411Dma.cs`). It is Renode's STM32DMA.cs (renode-infrastructure 137582ff, MIT
-// licence, Copyright (c) 2010-2025 Antmicro) with three changes, the patch offered upstream in fork/sim-stm32/upstream/:
+// licence, Copyright (c) 2010-2025 Antmicro) with three changes, also offered upstream (fork/sim-stm32/upstream/README.md):
 //
 // - Circular mode (CIRC): when NDTR reaches 0, it reloads with the value it had when the stream was enabled and the memory
 //   and peripheral addresses start again from SxM0AR and SxPAR; the stream stays enabled (RM0383 9.3.10). The stock model
