@@ -1177,7 +1177,9 @@ class BrewGuardTests(SimTestCase):
         self.assertIn("Cool", str(status["process"]))
         self.wait(["target_temp<50"], 5, "the heater is off")
         self.wait([f"temp<{target + 8}", "target_flow>0", "target_flow<=4"], 60, "less water near the target")
-        status = self.wait(["other.bg.c==0", "other.bg.cr==1"], 60, "cooling ends by itself")
+        self.wait(["other.bg.c==0", "other.bg.cr==1"], 60, "cooling ends by itself")
+        # The end arrives a message ahead of its temperature, which is still the last one's, half a second older.
+        status = self.status_after(0.7)
         self.assertLessEqual(status["temp"], target + 5)  # the rest of the fall comes without water
         self.wait([f"target_temp=={target}"], 10, "the boiler holds the brew temperature again")
         self.m.send({"tp": "req:cool:start"})
