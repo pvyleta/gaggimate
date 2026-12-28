@@ -290,7 +290,8 @@ Commits use a repository-local `user.name` and `user.email`, the email being the
 | Code scanning | CodeQL default setup, weekly; actions, c-cpp, csharp, javascript-typescript, python | 2026-12-08 | 4.3 |
 
 Only the owner can push a workflow that uses the token's right to approve: a pull request from a fork gets a read-only
-token, and the upstream workflows that ask for `pull-requests: write` are disabled.
+token, and the upstream workflows that ask for `pull-requests: write` are disabled. The exception is `fork-cla.yml`, which
+anybody can start (`pull_request_target`): its token can only set a commit status, and it never checks out the code.
 
 **Workflows** (state read 2026-12-24):
 
