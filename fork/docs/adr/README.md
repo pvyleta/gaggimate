@@ -97,3 +97,4 @@ Number 50 came with [pull request 388](https://github.com/pvyleta/gaggimate/pull
 | [51](0051-coderabbit-reviews-every-pull-request.md) | CodeRabbit reviews every pull request, and its threads must be resolved | Accepted; supersedes ADR 48; amended by ADR 52 | 2026-12-23 | |
 | [52](0052-the-gate-waits-for-a-running-coderabbit-review.md) | The gate waits for a CodeRabbit review only while it runs | Accepted; amends ADR 51 | 2026-12-23 | |
 | [53](0053-no-shot-on-an-overheated-boiler.md) | No shot on an overheated boiler, and cooling goes through the steam wand | Accepted | 2026-12-24 | |
+| [54](0054-contributors-agree-to-a-cla.md) | Contributors agree to a CLA on their pull request | Accepted | 2026-12-28 | |

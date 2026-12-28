@@ -290,7 +290,8 @@ Commits use a repository-local `user.name` and `user.email`, the email being the
 | Code scanning | CodeQL default setup, weekly; actions, c-cpp, csharp, javascript-typescript, python | 2026-12-08 | 4.3 |
 
 Only the owner can push a workflow that uses the token's right to approve: a pull request from a fork gets a read-only
-token, and the upstream workflows that ask for `pull-requests: write` are disabled.
+token, and the upstream workflows that ask for `pull-requests: write` are disabled. The exception is `fork-cla.yml`, which
+anybody can start (`pull_request_target`): its token can only set a commit status, and it never checks out the code.
 
 **Workflows** (state read 2026-12-24):
 
@@ -311,6 +312,7 @@ token, and the upstream workflows that ask for `pull-requests: write` are disabl
 | Fork APK | `fork-apk.yml` | active (2026-12-11) | The fork's phone app (#325, releasing.md section 10): builds the `fork` Android build type when a release is published and attaches the APK; `contents: write` only in its publish job. JDK 21 (Temurin), the runner's Android SDK, Node from `.nvmrc`. |
 | Fork Pages | `fork-pages.yml` | active (2026-12-11) | The install guide in `fork/site/`, published to GitHub Pages on a push to `master` that changes it, on a published release or test build and by hand (see the install guide below). |
 | Fork PR conflicts | `fork-pr-conflicts.yml` | active (2026-12-19) | After every push, for the pull requests into and from the pushed branch: Claude Sonnet merges the base into a conflicted pull request of the owner's, or the pull request gets the `conflict` label and a comment ([ADR 49](../adr/0049-a-workflow-resolves-merge-conflicts.md)). Pushes through the Claude GitHub App. The resolve job runs in a `workflow_dispatch` run that the check job starts on `master` (claude-code-action refuses push events), with `allowed_bots: github-actions`; check and resolve have `pull-requests: write` for the label and comment (#398). Leaves a conflict in a safety or merge-gate file to a person, Claude may push only to the pull request's own branch and only changes to the conflicted files (a pre-push hook checks), and a run started by hand with a number tries a labelled pull request again (#437). |
+| Fork CLA | `fork-cla.yml` | active (2026-12-28) | The status `CLA` on pull requests of others than the owner: red until the author agrees to [the CLA](../../CLA.md) in a comment ([ADR 54](../adr/0054-contributors-agree-to-a-cla.md)). Not a required check. |
 
 Upstream's workflows are disabled in the settings, not in the files. Keep them off: a new upstream workflow arrives
 enabled with an upstream merge, so check after one. `fork/scripts/release/release_fork.sh` refuses to run while any
