@@ -64,7 +64,7 @@ screens' dark themes get the same colours at the start. Every temperature on a s
 | Drink buttons | 112 px rings at x 67, 201, 335, 469, centre y 100; the name from y 164 down, up to three lines |
 | Badges | steam puff at the ring's top right, play at its bottom right |
 | Gestures | sideways: the row follows the finger and settles on a column; down: the status sheet; up: nothing (no menu, #423) |
-| Status sheet | pulled down by the finger; Standby, Flush, Steam, Water, Grind (with a grinder set up) and Descale (asks first) along y 112, 20 px in from the edges with equal gaps between the names; an up arrow to close |
+| Status sheet | pulled down by the finger; Standby, Flush, Steam, Water, Grind (with a grinder set up), Backflush and Descale (both ask first) along y 104, evenly spaced, 20 px in from the edges; seven in the row have smaller buttons and names; an up arrow to close |
 
 Coloured parts are drawn white and multiplied by one gradient layer (`LV_BLEND_MODE_MULTIPLY`). Fonts and icons are
 generated: `python fork/ui-wide/drinks/tools/gen_assets.py` writes `drinks/assets/`; never edit those by hand. The
@@ -101,7 +101,7 @@ The drinks UI never shows upstream's menu (#423): every way to it leads to the d
 icon opens Info (the web UI's QR code, the versions and the network); a tap or a swipe up leads back to the drinks. Past shots are in the web UI; the
 display keeps no shot history. No other upstream screen shows either (`drinks/DrinksSystem`, `drinks/DrinksAsk`):
 the start (`fork/display/StartScreen.h`: a cup that fills with the display, the network and the controller, until the next screen can show complete, standby with its time), standby, which is also the fault screen (a large dim clock; with upstream's status line, red for a fault, a smaller bright one; all of it moves a few pixels each minute against burn-in), the
-first start's welcome, until its Continue or the web's setup, Info, the cleaning programs (a flush: water rising behind the seconds left, and Stop; the descale: one tank, its size in the web's Settings > Machine, less 15 %, through the steam wand in 300 ml portions with soaks between, then the question to rinse the tank, the rinse with the same amount of water, and Done or Rinse again; `fork/display/DescalePlan.h`; a descale started on the web runs upstream's program) and the
+first start's welcome, until its Continue or the web's setup, Info, the cleaning programs (a flush: water rising behind the seconds left, and Stop; a backflush: its step, the time and Stop, and the drink comes back after it; the descale: one tank, its size in the web's Settings > Machine, less 15 %, through the steam wand in 300 ml portions with soaks between, then the question to rinse the tank, the rinse with the same amount of water, and Done or Rinse again; `fork/display/DescalePlan.h`; a descale started on the web runs upstream's program) and the
 warning question have drinks versions; the profile picker leads to the drinks. The summary's graph is `drinks/DrinksGraph`: bar and ml/s on the left scale, the weight
 (or pump %) on the right, seconds along the bottom.
 
