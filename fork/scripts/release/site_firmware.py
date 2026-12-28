@@ -61,9 +61,12 @@ def write_json(path, value):
 def main():
     repo = os.environ["GITHUB_REPOSITORY"]
     listing = subprocess.run(
-        ["gh", "api", f"repos/{repo}/releases?per_page=100"], check=True, stdout=subprocess.PIPE, encoding="utf-8"
+        ["gh", "api", "--paginate", "--slurp", f"repos/{repo}/releases?per_page=100"],
+        check=True,
+        stdout=subprocess.PIPE,
+        encoding="utf-8",
     )
-    versions = choose(json.loads(listing.stdout))
+    versions = choose([release for page in json.loads(listing.stdout) for release in page])
     if not any(not v["test"] for v in versions):
         # The page then says so; the guide is published all the same.
         print("::warning::no release has the files for both boards", file=sys.stderr)

@@ -13,14 +13,14 @@ const ui = {
   installButton: $('mod-install-button'),
 };
 
-let versions = [];
+let versions = null;
 let current = null;
 const listeners = [];
 
-/** Calls `listener` with the picked version (null when the site has none), now and after every change. */
+/** Calls `listener` with the picked version (null when the site has none), once the list is there and after every change. */
 export function onVersion(listener) {
   listeners.push(listener);
-  listener(current);
+  if (versions) listener(current);
 }
 
 function pick() {
@@ -39,17 +39,19 @@ function showChannel() {
   pick();
 }
 
-try {
-  versions = await loadVersions();
-} catch {
-  versions = [];
+function show(loaded) {
+  versions = loaded;
+  for (const option of ui.channel.options) {
+    option.disabled = versionsIn(versions, option.value).length === 0;
+  }
+  ui.channel.value = CHANNELS.find(channel => versionsIn(versions, channel).length > 0) ?? CHANNELS[0];
+  ui.channel.disabled = versions.length === 0;
+  ui.version.disabled = versions.length === 0;
+  ui.none.hidden = versions.length > 0;
+  showChannel();
 }
-for (const option of ui.channel.options) {
-  option.disabled = versionsIn(versions, option.value).length === 0;
-}
-ui.channel.value = CHANNELS.find(channel => versionsIn(versions, channel).length > 0) ?? CHANNELS[0];
-ui.channel.disabled = ui.version.disabled = versions.length === 0;
-ui.none.hidden = versions.length > 0;
+
 ui.channel.addEventListener('change', showChannel);
 ui.version.addEventListener('change', pick);
-showChannel();
+// Not awaited at the top level: the flasher imports this file and takes files from the PC meanwhile.
+loadVersions().then(show, () => show([]));

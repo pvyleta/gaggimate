@@ -11,7 +11,8 @@ export function wifiText(ssid, password) {
 /** An SVG element's markup, black on white whatever the page's theme. */
 export function wifiQrSvg(ssid, password) {
   const code = qrcode(0, 'M');
-  code.addData(wifiText(ssid, password));
+  // The library encodes a string's low bytes only, so it gets the UTF-8 bytes as characters.
+  code.addData(String.fromCodePoint(...new TextEncoder().encode(wifiText(ssid, password))));
   code.make();
   return code.createSvgTag({ cellSize: 4, margin: 16, scalable: true });
 }
