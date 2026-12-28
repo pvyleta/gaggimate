@@ -15,8 +15,7 @@ class LateWifiTests(unittest.TestCase):
         self.assertEqual(sorted(steps, key=text.index), steps, text)
         self.assertNotIn("Access Point started", text)
 
-    def test_the_device_has_its_id_before_a_slow_join(self):
-        # mDNS advertises the ID when the join is reported, so it has to be loaded by then.
+    def test_the_device_has_its_id_after_a_slow_join(self):
         folder = os.path.dirname(os.environ["GM_SIM_LOG"])
         with open(os.path.join(folder, "sim_data", "nvs", "identity.json"), encoding="utf-8") as f:
             self.assertIn("deviceId", json.load(f))
