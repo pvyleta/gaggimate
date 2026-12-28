@@ -68,7 +68,7 @@ const char *groupText(const group_view::GroupView &g, int target, char *buf, uns
     if (g.groupTempC >= 0.0f)
         used = std::snprintf(buf, n, "Group ~%d\xC2\xB0, target %d\xC2\xB0", wholeDegrees(g.groupTempC), target);
     if (minutes > 0 && used >= 0 && static_cast<unsigned>(used) < n)
-        std::snprintf(buf + used, n - used, used > 0 ? ", ready in %u min" : "Ready in %u min", static_cast<unsigned>(minutes));
+        std::snprintf(buf + used, n - used, used > 0 ? ", warm in %u min" : "Warm in %u min", static_cast<unsigned>(minutes));
     else if (used <= 0)
         buf[0] = '\0';
     return buf;

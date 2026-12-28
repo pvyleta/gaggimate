@@ -79,8 +79,9 @@ SCREENS = [
     ("C5", "warm-coast", "Cooling after the boost", "Boost over, boiler above the target"),
     ("D1", "home", "Drinks", "Boiler at the target"),
     ("D2", "home-scrolled", "Drinks, scrolled", "Swipe left"),
-    ("D3", "home-group", "Group still warming", "Countdown in the status bar"),
+    ("D3", "home-group", "Group still warming", "Countdown in the status bar, green: a shot is possible"),
     ("D4", "sheet", "Sheet", "Swipe down"),
+    ("D5", "home-group-wait", "No shot yet, group warming", "Countdown in amber: the boiler is off its target"),
     ("E1", "brew", "Ready", "Tap a drink"),
     ("E2", "brew-plan", "Profile graph", "Tap the brew screen"),
     ("E3", "brew-grind", "Drink that grinds first", "Tap a drink with Grind on"),
@@ -309,6 +310,10 @@ class Gallery:
         self.group("state=warming&warm=230&temp=86.4")
         time.sleep(1)
         self.snap("home-group")
+        self.boiler(85)
+        time.sleep(2)
+        self.snap("home-group-wait")
+        self.boiler(93)
         self.group("state=warm")
         self.sheet()
         self.snap("sheet")

@@ -1905,6 +1905,29 @@ class DrinksHotBoilerTests(DrinksScreenTest):
         self.wait(["process.active==true"], 5, "the cooling")
         time.sleep(1.5)
 
+    def test_the_countdown_is_green_only_once_a_shot_is_possible(self):
+        amber, green, bar = (255, 176, 84), (143, 208, 124), (100, 2, 280, 24)
+        self.boiler(93)
+        self.home([{"id": "t-a", "name": "A", "weight": 36}])
+        self.addCleanup(lambda: self.post("/sim/boiler?temp=93&hold=0"))
+        self.addCleanup(lambda: self.post("/sim/group?state=off"))
+        self.post("/sim/group?state=warming&warm=230")
+        for screen in ("the drinks", "the brew screen"):
+            if screen == "the brew screen":
+                self.tap(67, 104)
+            time.sleep(1)
+            self.assertTrue(self.colour_near(green, *bar), f"{screen}: not green with only the group cold")
+            self.post("/sim/group?state=warming&held=1&warm=230")
+            time.sleep(1)
+            self.assertTrue(self.colour_near(amber, *bar), f"{screen}: not amber while shots are held")
+            self.post("/sim/group?state=warming&warm=230")
+            self.boiler(85)
+            time.sleep(2)
+            self.assertTrue(self.colour_near(amber, *bar), f"{screen}: not amber with the boiler off its target")
+            self.assertFalse(self.colour_near(green, *bar), f"{screen}: still green")
+            self.boiler(93)
+            time.sleep(2)
+
     def test_cool_works_while_the_warm_up_still_holds_shots(self):
         # Steam chosen during the boost: the warm-up's hold outlasts it, and the boiler is too hot.
         self.boiler(93, hold=False)
