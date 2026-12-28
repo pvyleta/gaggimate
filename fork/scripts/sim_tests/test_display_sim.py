@@ -1452,7 +1452,9 @@ class DrinksHomeTests(DrinksScreenTest):
         self.assert_stays_idle()
         self.tap(*self.STOP)
         self.wait(["process.active==true"], 5, "a tap on Start still brews")
-        self.stop()
+        time.sleep(1.5)
+        self.tap(469, 172, reads=50)  # 1.5 s below Stop, as when the touch chip reports the press beside it
+        self.wait(["process.active==false"], 5, "a long touch still stops the shot")
         self.tap(268, 120, 268, 20)  # back to the drinks
         self.tap(268, 40, 268, 220)  # the sheet
         self.tap(228, 112, reads=50)  # 1.5 s on Steam
