@@ -1552,6 +1552,28 @@ class DrinksHomeTests(DrinksScreenTest):
         self.tap(469, 104)  # Start, on the brew screen that tap opened
         self.wait(["process.active==true"], 5, "the tap, then Start")
 
+    def test_the_first_swipe_after_the_warm_up_shows_the_drinks(self):
+        """#568: the picture the row slides with was taken while the drinks faded in, and was black."""
+        self.home([{"id": f"t-{c}", "name": c.upper(), "weight": 36} for c in "abcde"])
+        self.addCleanup(lambda: self.post("/sim/boiler?temp=93&hold=0"))
+        gm.set_mode(self.m, "standby")
+        self.post("/sim/boiler?temp=55&hold=1")
+        time.sleep(3)  # longer than a touch keeps the drinks up: the number shows, and the drinks fade in over it
+        gm.set_mode(self.m, "brew")
+        time.sleep(2)
+        self.assertFalse(self.drinks_shown(), "no number while the boiler is cold")
+        self.post("/sim/boiler?temp=93&hold=1")
+        deadline = time.monotonic() + 30
+        while not self.drinks_shown():
+            self.assertLess(time.monotonic(), deadline, "the drinks never showed")
+            time.sleep(0.5)
+        time.sleep(1.5)  # the fade is over
+        self.post("/sim/tap?x=400&y=104&tox=200&toy=104&reads=60")  # a slow swipe, looked at on its way
+        time.sleep(1)
+        area = (0, 60, 536, 150)
+        dark = self.dark_pixels(*area)
+        self.assertLess(dark, 0.97 * 536 * 90, "the drinks vanished under the finger")
+
     def test_swipe_down_opens_the_sheet(self):
         self.home([{"id": "t-a", "name": "A", "weight": 36}])
         self.tap(268, 40, 268, 220)
