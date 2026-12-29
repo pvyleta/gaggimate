@@ -96,6 +96,11 @@ The controller's safety stops run on the BlackPill and do not depend on the modu
   the autotune) is on, with its own error 65 (`-DGM_HEATER_RISE_GUARD` and `-DGM_HEATER_RISE_TRIP`;
   [ADR 43](../adr/0043-the-heater-rise-check-is-on.md)). The latch hold that came with it is in every STM32 build.
 
+The weight a shot shows without a scale is the controller's estimate from the pump's flow (upstream's
+`PressureController::virtualScale()`). Upstream starts counting when the estimated puck conductance settles, which is
+when the pressure stops rising. With `-DGM_WEIGHT_SATURATION_START` (#603) the count also starts once 45 ml has gone into
+the puck at 0.8 bar or more, whichever comes first, so that a shot whose pressure creeps up is counted too.
+
 The controller logs to the BlackPill's USB-C port (USB CDC) and, in builds with `GM_REMOTE_LOG`, also over J1 to the module
 ([remote-log.md](remote-log.md)). The same port takes the serial command `S` (a status dump).
 
