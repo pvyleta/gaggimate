@@ -13,6 +13,7 @@
 #include <display/core/WarningManager.h>
 #include <display/core/process/Process.h>
 #include <display/drivers/Driver.h>
+#include <display/util/ApChannel.h>
 #include <display/util/HomeWifiRetry.h>
 #include <memory>
 #include <mutex>
@@ -271,7 +272,10 @@ class Controller {
     void setupWifi();
     void pollWifiJoin();
     void onWifiJoined();
-    void startAccessPoint();
+    void scanForApChannel();
+    void searchApChannel();
+    bool openAccessPoint(uint8_t channel);
+    void startAccessPoint(uint8_t channel);
     void leaveAccessPoint();
     void loadIdentity(bool radioReady);
 
@@ -407,6 +411,13 @@ class Controller {
 #endif
     bool isApConnection = false;
     bool wifiJoining = false; // from the start until joined or WIFI_CONNECT_TIMEOUT_MS
+    enum class ApSearch { None, Scanning, Measuring };
+    ApSearch apSearch = ApSearch::None; // the search for the access point's channel, before it opens or when it turned noisy
+    unsigned long apScanStartedAt = 0;
+    ApChannel apChannel;
+    size_t apMeasured = 0;
+    uint8_t apChannelInUse = 0;
+    ApChannelWatch apChannelWatch;
     HomeWifiRetry homeWifiRetry;
     unsigned long wifiJoinStartedAt = 0;
     // WiFi up/down is signalled (flag only) from the Arduino WiFi event task and

@@ -144,7 +144,7 @@ class WiFiClass {
     }
     const char *disconnectReasonName(wifi_err_reason_t) { return "SIM"; }
 
-    bool softAP(const char *ssid, const char *pass = nullptr) {
+    bool softAP(const char *ssid, const char *pass = nullptr, int = 1) {
         (void)ssid;
         (void)pass;
         _ip = IPAddress(4, 4, 4, 1);
@@ -160,7 +160,7 @@ class WiFiClass {
     int softAPgetStationNum() { return 0; }
     String macAddress() { return String("AA:BB:CC:DD:EE:FF"); }
     // Fake neighbourhood for the setup wizard; results are ready immediately and SCAN_DONE fires synchronously.
-    int16_t scanNetworks(bool = false) {
+    int16_t scanNetworks(bool = false, bool = false) {
         _scan = {{"HomeNetwork", -48, WIFI_AUTH_WPA2_PSK, 6},
                  {"HomeNetwork", -71, WIFI_AUTH_WPA2_PSK, 11},
                  {"Neighbour 5G", -77, WIFI_AUTH_WPA2_PSK, 1},

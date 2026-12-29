@@ -212,7 +212,7 @@ The web UI is the only interface, apart from the machine's own switches, which t
 
 The display joins the saved Wi-Fi in the background (`pollWifiJoin()`); the controller link does not wait for it. After
 10 s without a join it opens its access point and tries the saved network again from there: after 15 s, then a minute
-after each failed try, or 5 minutes while a client is on the access point, and never during a shot or an update
+after each failed try, or 5 minutes while a client is on the access point. No try starts during a process or an update
 (`src/display/util/HomeWifiRetry.h`). Once joined it closes the access point, without a restart. The drinks UI shows a red
 crossed-out Wi-Fi icon while the display is off the home Wi-Fi. Without a saved network, or after the 10 s, the display
 starts an access point with the SSID `GaggiMate` at `4.4.4.1` (`WIFI_AP_IP` in `Controller.h`; with `GM_AP_NAME_PER_DEVICE`
@@ -221,6 +221,18 @@ wizard can scan for networks. Its WPA2 password is generated at the first start 
 settings. The display prints the SSID, the password and the web UI's address on its serial log, so a headless user can
 read the login there; such a log therefore holds a password in plain text and stays out of the repository (AGENTS.md,
 hard rule 4).
+
+The access point opens on channel 1, 6 or 11 (`src/display/util/ApChannel.h`; the library's default is always 1), about 5 s
+after the join is given up. A scan, 5 s at most, tells which receives least from other networks, and three rounds of
+measurements, about a second, leave out a channel with noise above -85 dBm or out of the range (-115 dBm and below). If all
+are loud, it is the least loud one, and 6 when nothing tells them apart. While nobody is connected and nothing runs, the
+display measures its channel every minute, and after two loud results in a row it searches again and moves to a quiet one.
+
+The scan alone would pick the wrong one. On the owner's wide display the access point was silent on channels 1 and 3, which
+looked the emptiest, because a strong source that is not Wi-Fi drowned the other networks there as well (BENCH 2026-12-29,
+#595): -72 to -78 dBm, against -92 to -96 on every channel at another place. The driver reported every frame as sent all the
+same. The noise comes from an undocumented function and register of the ESP32-S3's radio library
+(`src/display/util/ChannelNoise.h`); other chips skip that part.
 
 ### 4.4 Boards and flashing
 
