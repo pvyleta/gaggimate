@@ -15,6 +15,7 @@
 #if defined(GM_WIDE_UI) && defined(GM_DRINKS)
 #include <DescalePlan.h>
 #include <GroupView.h>
+#include <IdleClock.h>
 #endif
 #include <fstream>
 #include <iterator>
@@ -156,6 +157,16 @@ int main(int argc, char **argv) {
         o.view.boosting = o.view.boostSecondsLeft > 0;
         o.view.warmSecondsLeft = static_cast<uint32_t>(req->arg("warm").toInt());
         o.view.groupTempC = req->hasArg("temp") ? req->arg("temp").toFloat() : -1.0f;
+        req->send(200, "text/plain", "ok\n");
+    });
+    //   POST /sim/clock?after=5                the clock shows after 5 s without use; after=0 restores the ten minutes
+    gm_web_sim_route("/sim/clock", [](AsyncWebServerRequest *req) {
+        if (req->method() != HTTP_POST || !req->hasArg("after")) {
+            req->send(400, "text/plain", "POST /sim/clock?after=s\n");
+            return;
+        }
+        const long seconds = req->arg("after").toInt();
+        idle_clock::simShowAfterMs() = seconds > 0 ? static_cast<uint32_t>(seconds) * 1000u : idle_clock::kShowAfterMs;
         req->send(200, "text/plain", "ok\n");
     });
     //   POST /sim/descale?soak=5               the drinks descale's soaks shortened to 5 s; soak=0 restores them

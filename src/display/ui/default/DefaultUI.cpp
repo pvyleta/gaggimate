@@ -775,6 +775,7 @@ void DefaultUI::setupPanel() {
     drinksSystem->coveredBy([this] { return drinksShot->visible(); });
     drinksAsk = new DrinksAsk(controller, this);
     drinksAsk->init();
+    drinksSystem->questionShown([this] { return drinksAsk->visible(); });
 #endif
     // First run boots straight into the welcome screen; it stays until the setup wizard finishes or is skipped
     welcomeActive = !controller->getSettings().isSetupDone();
