@@ -10,6 +10,7 @@
 #include <display/config.h>
 #include <display/core/constants.h>
 #include <display/util/ChannelNoise.h>
+#include <esp_wifi.h>
 #ifdef GM_REMOTE_LOG
 #include <ControllerLog.h> // fork/display
 #endif
@@ -697,6 +698,8 @@ void Controller::searchApChannel() {
         apSearch = ApSearch::Measuring;
         return;
     }
+    if (isActive() || updating) // the measurements and the opening of the access point would hold it up
+        return;
     if (apMeasured < ApChannel::COUNT * ApChannel::ROUNDS) {
         const size_t candidate = apMeasured++ % ApChannel::COUNT;
         const uint8_t channel = ApChannel::CANDIDATES[candidate];
@@ -736,6 +739,8 @@ void Controller::pollWifiJoin() {
             break;
         }
         const bool inUse = WiFi.softAPgetStationNum() > 0 || isActive() || updating;
+        if (!inUse && !homeWifiRetry.isTrying())
+            returnToApChannel();
         if (apChannelWatch.isDue(millis(), inUse, homeWifiRetry.isTrying())) {
             const int noise = channelNoise(apChannelInUse);
             ESP_LOGI(LOG_TAG, "Noise on the access point's channel %u: %d dBm", apChannelInUse, noise);
@@ -744,18 +749,27 @@ void Controller::pollWifiJoin() {
         }
         return;
     }
-    if (!wifiJoining)
+    if (!wifiJoining) {
+        if (homeWifiLoss.isLost(millis(), WiFi.status() == WL_CONNECTED, isActive() || updating)) {
+            ESP_LOGI(LOG_TAG, "Home WiFi is lost, opening the access point");
+            giveUpHomeWifi();
+        }
         return;
+    }
     if (WiFi.status() == WL_CONNECTED) {
         wifiJoining = false;
         onWifiJoined();
     } else if (millis() - wifiJoinStartedAt >= WIFI_CONNECT_TIMEOUT_MS) {
         wifiJoining = false;
         ESP_LOGI(LOG_TAG, "Timed out while connecting to WiFi");
-        WiFi.setAutoReconnect(false);
-        WiFi.disconnect(false, true); // the radio stays on: Bluetooth runs by now, and the access point follows
-        scanForApChannel();
+        giveUpHomeWifi();
     }
+}
+
+void Controller::giveUpHomeWifi() {
+    WiFi.setAutoReconnect(false);
+    WiFi.disconnect(false, true); // the radio stays on: Bluetooth runs by now, and the access point follows
+    scanForApChannel();
 }
 
 // The home Wi-Fi answered while the access point was open: from here on as after a join at the start.
@@ -776,6 +790,18 @@ void Controller::onWifiJoined() {
     sntp_set_sync_mode(SNTP_SYNC_MODE_SMOOTH);
     sntp_setservername(0, NTP_SERVER);
     sntp_init();
+}
+
+// A try for the home Wi-Fi takes the access point along to that network's channel and leaves it there when the join fails.
+void Controller::returnToApChannel() {
+    if (millis() - apChannelReturnedAt < 1000 || WiFi.scanComplete() == WIFI_SCAN_RUNNING) // a scan visits every channel
+        return;
+    apChannelReturnedAt = millis();
+    const uint8_t channel = WiFi.channel();
+    if (channel == apChannelInUse)
+        return;
+    const esp_err_t result = esp_wifi_set_channel(apChannelInUse, WIFI_SECOND_CHAN_NONE);
+    ESP_LOGI(LOG_TAG, "Access point back from channel %u to %u: %s", channel, apChannelInUse, esp_err_to_name(result));
 }
 
 bool Controller::openAccessPoint(uint8_t channel) {

@@ -213,7 +213,8 @@ The web UI is the only interface, apart from the machine's own switches, which t
 The display joins the saved Wi-Fi in the background (`pollWifiJoin()`); the controller link does not wait for it. After
 10 s without a join it opens its access point and tries the saved network again from there: after 15 s, then a minute
 after each failed try, or 5 minutes while a client is on the access point. No try starts during a process or an update
-(`src/display/util/HomeWifiRetry.h`). Once joined it closes the access point, without a restart. The drinks UI shows a red
+(`src/display/util/HomeWifiRetry.h`). Once joined it closes the access point, without a restart. When the home Wi-Fi
+is lost for a minute, the access point opens again in the same way (`HomeWifiLoss` in the same file). The drinks UI shows a red
 crossed-out Wi-Fi icon while the display is off the home Wi-Fi. Without a saved network, or after the 10 s, the display
 starts an access point with the SSID `GaggiMate` at `4.4.4.1` (`WIFI_AP_IP` in `Controller.h`; with `GM_AP_NAME_PER_DEVICE`
 `GaggiMate-XXXX`, the last 4 hex digits of the MAC address, `fork/display/ApName.h`), in AP and station mode so the setup
@@ -226,7 +227,8 @@ The access point opens on channel 1, 6 or 11 (`src/display/util/ApChannel.h`; th
 after the join is given up. A scan, 5 s at most, tells which receives least from other networks, and three rounds of
 measurements, about a second, leave out a channel with noise above -85 dBm or out of the range (-115 dBm and below). If all
 are loud, it is the least loud one, and 6 when nothing tells them apart. While nobody is connected and nothing runs, the
-display measures its channel every minute, and after two loud results in a row it searches again and moves to a quiet one.
+display measures its channel every minute, and after two loud results in a row it searches again and moves to a quiet one. A
+failed try for the home Wi-Fi can leave the access point on that network's channel (DERIVED); it then goes back to its own.
 
 The scan alone would pick the wrong one. On the owner's wide display the access point was silent on channels 1 and 3, which
 looked the emptiest, because a strong source that is not Wi-Fi drowned the other networks there as well (BENCH 2026-12-29,

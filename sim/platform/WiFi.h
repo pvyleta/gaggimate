@@ -1,7 +1,8 @@
 // Host shim for Arduino WiFi.h. STA begin() immediately "connects" and fires the
 // registered events so the firmware's Wi-Fi flow runs; otherwise it stays in AP
 // mode. With GAGGIMATE_SIM_WIFI_JOIN_MS=N the join takes N ms, or
-// never happens (-1); with GAGGIMATE_SIM_WIFI_ON_MS=N the network is off for the first N ms of the run. Just enough surface for
+// never happens (-1); with GAGGIMATE_SIM_WIFI_ON_MS=N the network is off for the first N ms of the run,
+// and with GAGGIMATE_SIM_WIFI_OFF_MS=N it is off from then on. Just enough surface for
 // Controller::setupWifi and the UI status checks.
 #pragma once
 
@@ -118,8 +119,12 @@ class WiFiClass {
         _joinMs = joinMs != nullptr ? atol(joinMs) : 0;
         const char *onMs = getenv("GAGGIMATE_SIM_WIFI_ON_MS");
         _onMs = onMs != nullptr ? strtoul(onMs, nullptr, 10) : 0;
+        const char *offMs = getenv("GAGGIMATE_SIM_WIFI_OFF_MS");
+        _offMs = offMs != nullptr ? strtoul(offMs, nullptr, 10) : 0;
         _beganAt = millis();
         _joining = true;
+        if (_mode == WIFI_MODE_APSTA)
+            _channel = 2; // the radio has one channel, and a join takes the access point along
         status();
         return true;
     }
@@ -128,11 +133,17 @@ class WiFiClass {
     void setSortMethod(wifi_sort_method_t) {}
     void setTxPower(wifi_power_t) {}
     wl_status_t status() {
-        if (_joining && _joinMs >= 0 && millis() - _beganAt >= static_cast<unsigned long>(_joinMs) && millis() >= _onMs) {
+        const bool off = _offMs != 0 && millis() >= _offMs;
+        if (off && _status == WL_CONNECTED) {
+            _status = WL_CONNECTION_LOST;
+            fire(ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
+        }
+        if (!off && _joining && _joinMs >= 0 && millis() - _beganAt >= static_cast<unsigned long>(_joinMs) && millis() >= _onMs) {
             _joining = false;
             _status = WL_CONNECTED;
             _ip = IPAddress(192, 168, 1, 123);
-            fireConnect();
+            fire(ARDUINO_EVENT_WIFI_STA_CONNECTED);
+            fire(ARDUINO_EVENT_WIFI_STA_GOT_IP);
         }
         return _status;
     }
@@ -144,9 +155,10 @@ class WiFiClass {
     }
     const char *disconnectReasonName(wifi_err_reason_t) { return "SIM"; }
 
-    bool softAP(const char *ssid, const char *pass = nullptr, int = 1) {
+    bool softAP(const char *ssid, const char *pass = nullptr, int channel = 1) {
         (void)ssid;
         (void)pass;
+        _channel = channel;
         _ip = IPAddress(4, 4, 4, 1);
         return true;
     }
@@ -177,18 +189,17 @@ class WiFiClass {
     String SSID(uint8_t i) { return i < _scan.size() ? String(_scan[i].ssid) : String(); }
     int32_t RSSI(uint8_t i) { return i < _scan.size() ? _scan[i].rssi : 0; }
     wifi_auth_mode_t encryptionType(uint8_t i) { return i < _scan.size() ? _scan[i].auth : WIFI_AUTH_OPEN; }
+    int32_t channel() { return _channel; }
+    void simSetChannel(uint8_t channel) { _channel = channel; }
     int32_t channel(uint8_t i) { return i < _scan.size() ? _scan[i].channel : 0; }
 
   private:
-    void fireConnect() {
+    void fire(WiFiEvent_t event) {
         WiFiEventInfo_t info;
         memset(&info, 0, sizeof(info));
         for (auto &c : _cbs)
-            if (c.first == ARDUINO_EVENT_WIFI_STA_CONNECTED)
-                c.second(ARDUINO_EVENT_WIFI_STA_CONNECTED, info);
-        for (auto &c : _cbs)
-            if (c.first == ARDUINO_EVENT_WIFI_STA_GOT_IP)
-                c.second(ARDUINO_EVENT_WIFI_STA_GOT_IP, info);
+            if (c.first == event)
+                c.second(event, info);
     }
 
     struct ScanResult {
@@ -204,7 +215,9 @@ class WiFiClass {
     long _joinMs = 0;
     unsigned long _beganAt = 0;
     unsigned long _onMs = 0;
+    unsigned long _offMs = 0;
     wifi_mode_t _mode = WIFI_MODE_NULL;
+    int32_t _channel = 0;
     IPAddress _ip{0, 0, 0, 0};
 };
 

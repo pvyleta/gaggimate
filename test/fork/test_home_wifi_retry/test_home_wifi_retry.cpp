@@ -70,6 +70,32 @@ void test_no_try_after_the_home_wifi_is_joined() {
     expect(Action::None, retry, START + HomeWifiRetry::CLIENT_INTERVAL_MS * 2);
 }
 
+void test_a_lost_home_wifi_is_given_up_after_the_wait() {
+    HomeWifiLoss loss;
+    TEST_ASSERT_FALSE(loss.isLost(START - 1, true, false));
+    TEST_ASSERT_FALSE(loss.isLost(START, false, false));
+    TEST_ASSERT_FALSE(loss.isLost(START + HomeWifiLoss::WAIT_MS - 1, false, false));
+    TEST_ASSERT_TRUE(loss.isLost(START + HomeWifiLoss::WAIT_MS, false, false));
+    TEST_ASSERT_FALSE(loss.isLost(START + HomeWifiLoss::WAIT_MS + 1, false, false)); // once a loss
+}
+
+void test_a_short_drop_starts_the_wait_anew() {
+    HomeWifiLoss loss;
+    loss.isLost(START, false, false);
+    TEST_ASSERT_FALSE(loss.isLost(START + HomeWifiLoss::WAIT_MS - 1, true, false));
+    const uint32_t t = START + HomeWifiLoss::WAIT_MS;
+    TEST_ASSERT_FALSE(loss.isLost(t, false, false));
+    TEST_ASSERT_FALSE(loss.isLost(t + HomeWifiLoss::WAIT_MS - 1, false, false));
+    TEST_ASSERT_TRUE(loss.isLost(t + HomeWifiLoss::WAIT_MS, false, false));
+}
+
+void test_a_busy_machine_delays_giving_up() {
+    HomeWifiLoss loss;
+    loss.isLost(START, false, true);
+    TEST_ASSERT_FALSE(loss.isLost(START + HomeWifiLoss::WAIT_MS, false, true));
+    TEST_ASSERT_TRUE(loss.isLost(START + HomeWifiLoss::WAIT_MS + 1, false, false));
+}
+
 } // namespace
 
 int main() {
@@ -80,5 +106,8 @@ int main() {
     RUN_TEST(test_a_client_makes_the_tries_rarer_but_not_the_first);
     RUN_TEST(test_a_busy_machine_delays_the_try);
     RUN_TEST(test_no_try_after_the_home_wifi_is_joined);
+    RUN_TEST(test_a_lost_home_wifi_is_given_up_after_the_wait);
+    RUN_TEST(test_a_short_drop_starts_the_wait_anew);
+    RUN_TEST(test_a_busy_machine_delays_giving_up);
     return UNITY_END();
 }
