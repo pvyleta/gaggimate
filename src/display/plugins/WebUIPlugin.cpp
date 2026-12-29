@@ -1,4 +1,7 @@
 #include "WebUIPlugin.h"
+#ifdef GM_BENCH_MEM
+#include <BenchMem.h>
+#endif
 #include <DNSServer.h>
 #include <LittleFS.h>
 #include <SD_MMC.h>
@@ -255,6 +258,9 @@ void WebUIPlugin::setupServer() {
               [](AsyncWebServerRequest *request) { request->redirect(LOCAL_URL); });       // firefox captive portal call home
     server.on("/success.txt", [](AsyncWebServerRequest *request) { request->send(200); }); // firefox captive portal call home
     server.on("/ncsi.txt", [](AsyncWebServerRequest *request) { request->redirect(LOCAL_URL); }); // windows call home
+#ifdef GM_BENCH_MEM
+    benchMemRoutes(server);
+#endif
     server.on("/api/settings", [this](AsyncWebServerRequest *request) { handleSettings(request); });
     server.on("/api/status", [this](AsyncWebServerRequest *request) {
         AsyncResponseStream *response = request->beginResponseStream("application/json");

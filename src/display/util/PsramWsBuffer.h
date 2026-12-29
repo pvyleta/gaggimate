@@ -3,6 +3,9 @@
 
 #include <ESPAsyncWebServer.h>
 #include <esp_heap_caps.h>
+#ifdef GM_BENCH_MEM
+#include <BenchMem.h>
+#endif
 
 // malloc() takes blocks from about this many bytes on from PSRAM. With the framework's 4 KB
 // (CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL, fixed in its prebuilt libraries), the 1.5 KB TCP segments of a page load can use up
@@ -22,7 +25,11 @@ constexpr size_t MALLOC_PSRAM_FROM = 256;
 inline AsyncWebSocketSharedBuffer makePsramWsBuffer(size_t size) {
     heap_caps_malloc_extmem_enable(64);
     auto buffer = std::make_shared<std::vector<uint8_t>>(size);
+#ifdef GM_BENCH_MEM
+    heap_caps_malloc_extmem_enable(benchMallocFrom);
+#else
     heap_caps_malloc_extmem_enable(MALLOC_PSRAM_FROM);
+#endif
     return buffer;
 }
 

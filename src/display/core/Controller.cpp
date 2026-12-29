@@ -1127,7 +1127,9 @@ void Controller::pollWaitingAutotune() {
     }
     if (step == AutotuneRest::Step::Start) {
         ESP_LOGI(LOG_TAG, "Boiler at rest: starting the autotune");
+#ifndef GM_BENCH_MEM
         comms.sendAutotune(request.testTime, request.samples, request.heaterWattage);
+#endif
     } else if (step == AutotuneRest::Step::GiveUp) {
         ESP_LOGW(LOG_TAG, "Autotune not started: heater and pump did not stay off for %lu s",
                  static_cast<unsigned long>(AutotuneRest::REST_MS / 1000));
@@ -1168,6 +1170,9 @@ void Controller::startProcess(Process *process) {
 }
 
 void Controller::startProcessLocked(std::unique_ptr<Process> process, std::vector<const char *> &events) {
+#ifdef GM_BENCH_MEM
+    return;
+#endif
     if (isActiveLocked() || !isReady()) {
         return;
     }
@@ -1619,6 +1624,11 @@ void Controller::updateControl() {
     targetTemp = applyGroupWarmup(shownTarget, targetTemp, active && !(proc != nullptr && proc->getType() == MODE_GRIND));
 #endif
 
+#ifdef GM_BENCH_MEM // heater, pump and valve stay off whatever else asks
+    active = false;
+    targetTemp = 0.0f;
+#endif
+
     bool altRelayActive = false;
     if (active && proc->isAltRelayActive()) {
         if (proc->getType() == MODE_GRIND && settings.getAltRelayFunction() == ALT_RELAY_GRIND) {
@@ -2007,6 +2017,9 @@ void Controller::setAutomaticMode(int newMode) {
 }
 
 void Controller::setMode(int newMode) {
+#ifdef GM_BENCH_MEM
+    newMode = MODE_STANDBY;
+#endif
     if (systemInfo.capabilities.dualBoiler && (newMode == MODE_STEAM || newMode == MODE_WATER))
         newMode = MODE_BREW;
 #ifdef GM_AUTOTUNE_REST
@@ -2019,6 +2032,9 @@ void Controller::setMode(int newMode) {
     Event modeEvent = pluginManager->trigger("controller:mode:change", "value", newMode);
     const int previousMode = mode;
     mode = modeEvent.getInt("value");
+#ifdef GM_BENCH_MEM
+    mode = MODE_STANDBY;
+#endif
     if (systemInfo.capabilities.dualBoiler) {
         if (mode == MODE_STANDBY) {
             if (previousMode != MODE_STANDBY && settings.getDefaultSteamMode() == 2)
