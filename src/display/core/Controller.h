@@ -277,6 +277,8 @@ class Controller {
     bool openAccessPoint(uint8_t channel);
     void startAccessPoint(uint8_t channel);
     void leaveAccessPoint();
+    void giveUpHomeWifi();
+    void returnToApChannel();
     void loadIdentity(bool radioReady);
 
     // Functional methods
@@ -417,8 +419,10 @@ class Controller {
     ApChannel apChannel;
     size_t apMeasured = 0;
     uint8_t apChannelInUse = 0;
+    unsigned long apChannelReturnedAt = 0;
     ApChannelWatch apChannelWatch;
     HomeWifiRetry homeWifiRetry;
+    HomeWifiLoss homeWifiLoss;
     unsigned long wifiJoinStartedAt = 0;
     // WiFi up/down is signalled (flag only) from the Arduino WiFi event task and
     // acted on in loop(): doing server/socket/mDNS start-stop in that small-stack

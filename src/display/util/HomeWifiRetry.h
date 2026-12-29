@@ -63,4 +63,27 @@ class HomeWifiRetry {
     uint32_t since = 0; // the access point's opening, a try's start or its end
 };
 
+// When the display stops waiting for a home Wi-Fi it was on and opens its own access point, so that it stays reachable.
+class HomeWifiLoss {
+  public:
+    static constexpr uint32_t WAIT_MS = 60000; // longer than most routers' channel change, shorter than their restart
+
+    // Call it steadily after a join. busy: something runs that the radio must not disturb. It delays the end only.
+    bool isLost(uint32_t now, bool connected, bool busy) {
+        if (connected || !counting) {
+            counting = !connected;
+            since = now;
+            return false;
+        }
+        if (busy || now - since < WAIT_MS)
+            return false;
+        counting = false;
+        return true;
+    }
+
+  private:
+    bool counting = false;
+    uint32_t since = 0; // when the connection was first seen gone
+};
+
 #endif // HOMEWIFIRETRY_H
