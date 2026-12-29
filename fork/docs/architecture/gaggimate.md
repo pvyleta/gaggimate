@@ -222,11 +222,16 @@ settings. The display prints the SSID, the password and the web UI's address on 
 read the login there; such a log therefore holds a password in plain text and stays out of the repository (AGENTS.md,
 hard rule 4).
 
-The access point opens on channel 6 or 11, whichever receives less from other networks in a scan of about 2 s just before
-(`src/display/util/ApChannel.h`). The library's default, channel 1, is left out: on the owner's wide display, with the
-controller connected, the access point was never on the air on 1 and 3, and always on 6, 8, 9 and 11; without it, channel 1
-worked only at times (BENCH 2026-12-29, #595). The cause is not known, and a scan does not show it: 1 and 3 looked the
-emptiest.
+The access point opens on channel 1, 6 or 11 (`src/display/util/ApChannel.h`; the library's default is always 1). A scan of
+about 2 s, 5 s at most, tells which receives least from other networks, and three rounds of measurements, about a second,
+leave out a channel with noise above -85 dBm. Without a result it is 6. While nobody is connected and nothing runs, the
+display measures its channel every minute, and after two loud results in a row it searches again and moves.
+
+The scan alone would pick the wrong one. On the owner's wide display the access point was silent on channels 1 and 3, which
+looked the emptiest, because a strong source that is not Wi-Fi drowned the other networks there as well (BENCH 2026-12-29,
+#595): -72 to -78 dBm, against -92 to -96 on every channel at another place. The driver reported every frame as sent all the
+same. The noise comes from an undocumented function and register of the ESP32-S3's radio library
+(`src/display/util/ChannelNoise.h`); other chips skip that part.
 
 ### 4.4 Boards and flashing
 

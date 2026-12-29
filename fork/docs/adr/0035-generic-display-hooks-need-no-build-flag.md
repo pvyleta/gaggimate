@@ -48,8 +48,8 @@ PR 412:
 - since 2026-12-28 (#589): the start no longer waits for Wi-Fi before the controller link. After 10 s without a join the
   access point opens as before, and `HomeWifiRetry` keeps trying the saved network from there, which upstream does only at
   the next start;
-- since 2026-12-29 (#595): the access point opens on channel 6 or 11, picked by a scan, no longer on the library's channel 1
-  (`src/display/util/ApChannel.h`).
+- since 2026-12-29 (#595): the access point opens on channel 1, 6 or 11, picked by a scan and by the noise, no longer always on
+  the library's channel 1 (`src/display/util/ApChannel.h`).
 
 Everything else stays as ADR 28 and hard rule 3 say. The controller's code is not covered: the stock `controller` binary
 must stay identical.

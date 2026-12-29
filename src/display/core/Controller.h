@@ -273,7 +273,8 @@ class Controller {
     void pollWifiJoin();
     void onWifiJoined();
     void scanForApChannel();
-    uint8_t pickApChannel();
+    void searchApChannel();
+    bool openAccessPoint(uint8_t channel);
     void startAccessPoint(uint8_t channel);
     void leaveAccessPoint();
     void loadIdentity(bool radioReady);
@@ -410,8 +411,13 @@ class Controller {
 #endif
     bool isApConnection = false;
     bool wifiJoining = false; // from the start until joined or WIFI_CONNECT_TIMEOUT_MS
-    bool apScanning = false;  // from the end of the join until the access point opens
+    enum class ApSearch { None, Scanning, Measuring };
+    ApSearch apSearch = ApSearch::None; // the search for the access point's channel, before it opens or when it turned noisy
     unsigned long apScanStartedAt = 0;
+    ApChannel apChannel;
+    size_t apMeasured = 0;
+    uint8_t apChannelInUse = 0;
+    ApChannelWatch apChannelWatch;
     HomeWifiRetry homeWifiRetry;
     unsigned long wifiJoinStartedAt = 0;
     // WiFi up/down is signalled (flag only) from the Arduino WiFi event task and

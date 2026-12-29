@@ -8,27 +8,103 @@
 #include <cstdlib>
 #include <iterator>
 
-// Picks the channel of the display's own access point from a scan: the one that receives the least from other networks.
-// Channel 1 is not a candidate, although it is the library's default and overlaps with neither of these two: on the owner's
-// wide display the access point was off the air on 1 and 3 for minutes on end, and always there on 6, 8, 9 and 11. A scan does
-// not show that: 1 and 3 looked the emptiest. Pure, no Arduino: test/fork/test_ap_channel.
+// Picks the channel of the display's own access point: of the usual three that do not overlap, the one that receives the
+// least from other networks, leaving out those with loud noise. A scan does not show that noise: another kind of radio near
+// the owner's wide display kept its access point off the air on channels 1 to 3, which looked the emptiest because other
+// networks were drowned there too (#595). Pure, no Arduino: test/fork/test_ap_channel.
 class ApChannel {
   public:
-    static constexpr uint8_t CANDIDATES[] = {6, 11};
-    static constexpr int OVERLAP = 5; // networks this many channels apart no longer disturb each other
+    // The first wins a tie. Not 1, the library's default: every access point that never chose a channel is there.
+    static constexpr uint8_t CANDIDATES[] = {6, 11, 1};
+    static constexpr size_t COUNT = std::size(CANDIDATES);
+    static constexpr size_t ROUNDS = 3; // of noise measurements over the candidates, about a second in all
+    static constexpr int OVERLAP = 5;   // networks this many channels apart no longer disturb each other
 
+    // In dBm. Measured near that radio: -72 to -78, and out of range (-126 and below) at its centre; elsewhere -92 to -96.
+    static constexpr int LOUD = -85;
+    static constexpr int OUT_OF_RANGE = -115;
+    static constexpr int UNKNOWN = 0;
+
+    static bool isLoud(int noise) { return noise != UNKNOWN && (noise > LOUD || noise <= OUT_OF_RANGE); }
+
+    // A network that a scan heard.
     void add(int channel, int rssi) {
-        for (size_t i = 0; i < std::size(CANDIDATES); i++) {
+        for (size_t i = 0; i < COUNT; i++) {
             const int distance = std::abs(channel - static_cast<int>(CANDIDATES[i]));
             if (distance < OVERLAP)
                 heard[i] += std::pow(10.0f, static_cast<float>(rssi) / 10.0f) * static_cast<float>(OVERLAP - distance) / OVERLAP;
         }
     }
 
-    uint8_t best() const { return CANDIDATES[std::min_element(std::begin(heard), std::end(heard)) - std::begin(heard)]; }
+    // The loudest measurement counts: the source may pause during the others.
+    void addNoise(size_t candidate, int dbm) {
+        if (dbm != UNKNOWN && (noise[candidate] == UNKNOWN || loudness(dbm) > loudness(noise[candidate])))
+            noise[candidate] = dbm;
+    }
+
+    size_t bestCandidate() const {
+        size_t best = 0;
+        for (size_t i = 1; i < COUNT; i++) {
+            if (isBetter(i, best))
+                best = i;
+        }
+        return best;
+    }
+
+    uint8_t best() const { return CANDIDATES[bestCandidate()]; }
+    bool allLoud() const { return isLoud(noise[bestCandidate()]); }
 
   private:
-    float heard[std::size(CANDIDATES)] = {}; // mW, weighted by the overlap
+    bool isBetter(size_t a, size_t b) const {
+        if (isLoud(noise[a]) != isLoud(noise[b]))
+            return isLoud(noise[b]);
+        if (isLoud(noise[a]))
+            return loudness(noise[a]) < loudness(noise[b]);
+        return heard[a] < heard[b];
+    }
+
+    static int loudness(int dbm) { return dbm <= OUT_OF_RANGE ? 0 : dbm; }
+
+    float heard[COUNT] = {}; // mW, weighted by the overlap
+    int noise[COUNT] = {};   // UNKNOWN until measured
+};
+
+// When the open access point's channel is measured again, and when it is given up. Only while nobody is connected: a move
+// would cut them off, and somebody who is connected shows that the channel works.
+class ApChannelWatch {
+  public:
+    static constexpr uint32_t INTERVAL_MS = 60000;
+    static constexpr int LOUD_IN_A_ROW = 2;
+
+    void start(uint32_t now) {
+        since = now;
+        loud = 0;
+    }
+
+    // blocked: a client is connected, or something runs that the radio must not disturb.
+    bool isDue(uint32_t now, bool blocked) {
+        if (blocked) {
+            start(now);
+            return false;
+        }
+        if (now - since < INTERVAL_MS)
+            return false;
+        since = now;
+        return true;
+    }
+
+    // Takes a measurement; true when it is time to look for another channel.
+    bool measured(int noise) {
+        loud = ApChannel::isLoud(noise) ? loud + 1 : 0;
+        if (loud < LOUD_IN_A_ROW)
+            return false;
+        loud = 0;
+        return true;
+    }
+
+  private:
+    uint32_t since = 0;
+    int loud = 0;
 };
 
 #endif // APCHANNEL_H
