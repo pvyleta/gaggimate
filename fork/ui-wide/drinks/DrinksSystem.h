@@ -2,6 +2,7 @@
 #define DRINKS_SYSTEM_H
 
 #include "DrinksWidgets.h"
+#include <IdleClock.h>
 #include <StartScreen.h>
 #include <WideUiFirst.h> // the wide layout's screens and objects, ahead of upstream's same-guarded headers
 #include <functional>
@@ -15,6 +16,8 @@ class DefaultUI;
 //   complete (#547, fork/display/StartScreen.h);
 // - standby, which is also the error screen: the clock, and upstream's status line under it (waiting
 //   for the controller, a fault, an update, the autotune), in red while the machine is in an error state;
+// - the same clock while the machine is on, once nobody has used it for ten minutes (#604, fork/display/IdleClock.h): the
+//   boiler's temperature under it, and a touch leads back to the screen it covers;
 // - the welcome of a first start, with the QR code to set the machine up, and Continue;
 // - Info, from the sheet's Wi-Fi button: the QR code of the web UI, the versions and the network;
 // - a cleaning program running (descale, a timed flush): its step, the time and Stop; or the boiler cooling through the
@@ -29,6 +32,9 @@ class DrinksSystem {
     // While this says so, the cleaning program's view waits behind what covers it (the drinks' own shot).
     void coveredBy(std::function<bool()> covered) { _coveredBy = std::move(covered); }
 
+    // Says whether a question shows: a new one wakes the display from the clock, as a touch does.
+    void questionShown(std::function<bool()> question) { _question = std::move(question); }
+
   private:
     enum class View { Hidden, Start, Standby, Welcome, Info, Program };
     enum class Code { None, JoinWifi, WebUi };
@@ -40,6 +46,7 @@ class DrinksSystem {
     void buildAccess();
     void buildProgram();
     void show(View view);
+    bool updateIdleClock(uint32_t now);
     void updateStandby();
     bool updateFault();
     void updateAccess();
@@ -54,6 +61,11 @@ class DrinksSystem {
     Controller *_controller;
     DefaultUI *_ui;
     std::function<bool()> _coveredBy;
+    std::function<bool()> _question;
+    idle_clock::Tracker _idleClock;
+    bool _idle = false; // the clock shows over a screen in use, not on standby
+    bool _questionShown = false;
+    uint32_t _questionAtMs = 0;
     View _view = View::Hidden;
     uint32_t _lastUpdateMs = 0;
 

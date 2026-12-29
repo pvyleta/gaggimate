@@ -64,6 +64,7 @@ SCREENS = [
     ("A2", "welcome", "Welcome, on Wi-Fi", "First start, Wi-Fi set"),
     ("A3", "standby", "Standby", "Sheet"),
     ("A4", "standby-12h", "Standby, 12-hour clock", "12-hour clock in the settings"),
+    ("A8", "idle-clock", "Clock while on", "In brew, 10 minutes without a touch"),
     ("A7", "start-update", "Start", "Switched on; the line says Starting unless the controller is updated"),
     ("A6", "autotuning", "Autotune", "Autotune runs"),
     ("B1", "fault-controller", "No controller", "The controller does not answer"),
@@ -255,6 +256,11 @@ class Gallery:
         time.sleep(6)  # the clock's text follows a few seconds later
         self.snap("standby-12h")
         self.settings(clock24hFormat="true")
+        self.home()
+        self.post("/sim/clock?after=1")
+        time.sleep(3)
+        self.snap("idle-clock")
+        self.post("/sim/clock?after=0")
 
     def welcome(self, name):
         time.sleep(8)  # past the controller's update

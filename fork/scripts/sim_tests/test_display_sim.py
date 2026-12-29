@@ -2563,6 +2563,46 @@ class DrinksNoStockScreenTests(DrinksScreenTest):
         self.assertLess(lit[-1], 526, "the clock runs off the right edge")
         self.assertGreater(lit[-1] - lit[0], 300, "the clock is cut short: no AM or PM?")
 
+    def test_the_clock_shows_in_brew_after_a_while_without_use(self):
+        """#604: the clock comes over the drinks, the machine stays on, and a touch only brings the drinks back."""
+        def clock_shown():
+            # Dim digits, and nothing bright, as every other screen has.
+            return (self.colour_near((0x5E, 0x5A, 0x52), 60, 60, 476, 180, slack=6)
+                    and not self.colour_near((0xFF, 0xED, 0xD2), 0, 0, 536, 240, slack=60))
+
+        def wait_for_clock(seconds):
+            deadline = time.monotonic() + seconds
+            while not clock_shown():
+                self.assertLess(time.monotonic(), deadline, "the clock never showed")
+                time.sleep(0.5)
+
+        self.home([{"id": "t-a", "name": "A", "weight": 36}])
+        self.addCleanup(lambda: self.post("/sim/clock?after=0"))
+        self.post("/sim/clock?after=6")
+        self.tap(67, 104)  # the drink's brew screen
+        self.tap(268, 100, 268, 20)  # and back
+        self.assertTrue(self.drinks_shown(), "the clock came before its time")
+        wait_for_clock(15)
+        if os.environ.get("GM_SIM_SHOT_DIR"):
+            with open(os.path.join(os.environ["GM_SIM_SHOT_DIR"], "idle-clock.bmp"), "wb") as f:
+                f.write(self.post("/sim/screenshot"))
+        self.wait(["mode==brew", "target_temp>0"], 5, "the heating stays on under the clock")
+        self.tap(67, 104)  # on the drink under the clock
+        self.assertTrue(self.drinks_shown(), "a touch did not bring the drinks back, or it opened one")
+        self.assert_stays_idle(1.0)
+        self.tap(67, 104)
+        self.tap(469, 104)  # Start
+        self.wait(["process.active==true"], 5, "the shot")
+        time.sleep(8)
+        self.assertFalse(clock_shown(), "the clock covered a running shot")
+        self.stop()
+        wait_for_clock(20)  # over the shot's summary too
+        gm.set_mode(self.m, "standby")
+        time.sleep(1.5)
+        self.assertTrue(clock_shown(), "no clock on standby")
+        self.tap(268, 100)
+        self.wait(["mode==brew"], 5, "on standby a touch wakes the machine")
+
     def test_a_fault_ends_the_shot_and_says_what_to_do(self):
         # Every fault that stops shots shows its name in red and one step under it, in the clock's place.
         self.home([{"id": "t-a", "name": "A", "weight": 36}])
