@@ -369,7 +369,7 @@ static void benchShow() {
     static int highest = -1;
     static uint32_t last = 0;
     if (number == nullptr) {
-        lv_obj_t *cover = lv_obj_create(lv_layer_top());
+        lv_obj_t *cover = lv_obj_create(lv_layer_sys()); // the drinks screens bring themselves to the front of the top layer
         lv_obj_remove_style_all(cover);
         lv_obj_set_size(cover, lv_pct(100), lv_pct(100));
         lv_obj_set_style_bg_color(cover, lv_color_black(), 0);
@@ -394,7 +394,7 @@ static void benchShow() {
         highest = std::max(highest, level);
     lv_obj_set_style_text_color(number, fresh ? lv_color_white() : lv_color_hex(0x707070), 0);
     lv_label_set_text_fmt(number, "%d", level);
-    lv_label_set_text_fmt(text, "Noise, channel 1\nQuiet: 4\nHighest: %d%s", highest, fresh ? "" : "\nNo reading now");
+    lv_label_set_text_fmt(text, "Noise, channel 1\nQuiet: 4\nHighest: %d%s", highest, fresh ? "" : "\nVery loud");
 }
 
 void DefaultUI::loop() {
