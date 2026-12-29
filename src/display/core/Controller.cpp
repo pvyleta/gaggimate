@@ -758,7 +758,7 @@ void Controller::loadIdentity(bool radioReady) {
 }
 
 // BENCH ONLY (#595), never merge: does the display notice by itself that a channel is unusable? On each channel it listens
-// for 1.5 s, then times 20 broadcast frames from the call to the driver's report that they went out.
+// for 4 s, then times 20 broadcast frames from the call to the driver's report that they went out.
 extern "C" int wDev_GetNoiseFloor(void); // answers from a stored value
 // Takes a new measurement, for up to 10 ms. The result is in quarter dBm and clamped to -98..-88 dBm; it is positive when
 // the measurement did not finish. The register keeps the value before the clamp.
@@ -772,9 +772,65 @@ volatile int benchNoise = 0;
 SemaphoreHandle_t benchSent = nullptr;
 volatile bool benchOk = false;
 
-void benchHeard(void *buf, wifi_promiscuous_pkt_type_t) {
-    const auto &rx = static_cast<const wifi_promiscuous_pkt_t *>(buf)->rx_ctrl;
+// Who sends on the channel. Filled by the Wi-Fi task while listening, read once listening is off.
+struct BenchSender {
+    uint8_t address[6];
+    uint8_t cell[6];
+    uint32_t management, control, data, retries, airUs, reservedUs;
+    uint16_t longestReservation;
+    int8_t best;
+};
+BenchSender benchSenders[48];
+volatile int benchSenderCount = 0;
+volatile uint32_t benchAirUs = 0;
+
+uint32_t benchAirTime(const wifi_pkt_rx_ctrl_t &rx) {
+    static const uint8_t HALF_MBPS[16] = {2, 4, 11, 22, 2, 4, 11, 22, 96, 48, 24, 12, 108, 72, 36, 18};
+    static const uint8_t HT_HALF_MBPS[8] = {13, 26, 39, 52, 78, 104, 117, 130};
+    const uint32_t bits = rx.sig_len * 8U;
+    if (rx.sig_mode == 0)
+        return bits * 2 / HALF_MBPS[rx.rate & 15] + ((rx.rate & 15) < 8 ? 192 : 20);
+    return bits * 2 / (HT_HALF_MBPS[rx.mcs & 7] * (rx.cwb ? 2U : 1U)) + 36;
+}
+
+void benchHeard(void *buf, wifi_promiscuous_pkt_type_t type) {
+    const auto *packet = static_cast<const wifi_promiscuous_pkt_t *>(buf);
+    const auto &rx = packet->rx_ctrl;
     benchFrames++;
+    if (type != WIFI_PKT_MISC && rx.sig_len >= 14) {
+        const uint8_t *frame = packet->payload;
+        const uint32_t air = benchAirTime(rx);
+        benchAirUs += air;
+        // Acknowledgements and clear-to-send frames name only their receiver: they count under the address "0".
+        const bool named = type != WIFI_PKT_CTRL || (frame[0] >> 4) == 0xB || (frame[0] >> 4) == 0x8;
+        static const uint8_t NOBODY[6] = {};
+        const uint8_t *address = named ? frame + 10 : NOBODY;
+        int at = 0;
+        while (at < benchSenderCount && memcmp(benchSenders[at].address, address, 6) != 0)
+            at++;
+        if (at < static_cast<int>(sizeof(benchSenders) / sizeof(benchSenders[0]))) {
+            BenchSender &sender = benchSenders[at];
+            if (at == benchSenderCount) {
+                sender = {};
+                memcpy(sender.address, address, 6);
+                sender.best = -127;
+                benchSenderCount = at + 1;
+            }
+            if (type != WIFI_PKT_CTRL)
+                memcpy(sender.cell, (frame[1] & 3) == 1 ? frame + 4 : (frame[1] & 3) == 2 ? frame + 10 : frame + 16, 6);
+            sender.management += type == WIFI_PKT_MGMT ? 1 : 0;
+            sender.control += type == WIFI_PKT_CTRL ? 1 : 0;
+            sender.data += type == WIFI_PKT_DATA ? 1 : 0;
+            sender.retries += (frame[1] >> 3) & 1;
+            sender.airUs += air;
+            const uint16_t reserved = frame[2] | (frame[3] << 8);
+            if (reserved < 32768) {
+                sender.reservedUs += reserved;
+                sender.longestReservation = std::max(sender.longestReservation, reserved);
+            }
+            sender.best = std::max<int8_t>(sender.best, rx.rssi);
+        }
+    }
     if (rx.rssi > benchBest)
         benchBest = rx.rssi;
     benchNoise = rx.noise_floor;
@@ -798,6 +854,10 @@ void benchSense(void *) {
     const esp_err_t added = esp_now_add_peer(&peer);
     ESP_LOGW("BENCH", "sense: init=%d peer=%d", init, added);
     esp_wifi_set_promiscuous_rx_cb(benchHeard);
+    const wifi_promiscuous_filter_t everything = {.filter_mask = WIFI_PROMIS_FILTER_MASK_ALL};
+    esp_wifi_set_promiscuous_filter(&everything);
+    const wifi_promiscuous_filter_t control = {.filter_mask = WIFI_PROMIS_CTRL_FILTER_MASK_ALL};
+    esp_wifi_set_promiscuous_ctrl_filter(&control);
     for (int round = 1;; round++) {
         for (const uint8_t channel : ORDER) {
             TickType_t start = xTaskGetTickCount();
@@ -809,23 +869,42 @@ void benchSense(void *) {
             benchFrames = 0;
             benchBest = -127;
             benchNoise = 0;
+            benchSenderCount = 0;
+            benchAirUs = 0;
             esp_wifi_set_promiscuous(true);
             int lowest = 1000;
             int highest = -1000;
-            for (int i = 0; i < 15; i++) {
+            for (int i = 0; i < 40; i++) {
                 vTaskDelay(pdMS_TO_TICKS(100));
                 const int raw = wDev_GetNoiseFloor();
                 lowest = std::min(lowest, raw);
                 highest = std::max(highest, raw);
             }
             esp_wifi_set_promiscuous(false);
+            vTaskDelay(pdMS_TO_TICKS(20)); // a frame may still be on its way through the callback
+            std::sort(benchSenders, benchSenders + benchSenderCount,
+                      [](const BenchSender &a, const BenchSender &b) { return a.airUs + a.reservedUs > b.airUs + b.reservedUs; });
+            ESP_LOGW("BENCH", "air round %d ch %d: %u ms of 4000 on the air, %d senders", round, channel,
+                     static_cast<unsigned>(benchAirUs / 1000), benchSenderCount);
+            for (int i = 0; i < std::min(static_cast<int>(benchSenderCount), 6); i++) {
+                const BenchSender &from = benchSenders[i];
+                const uint8_t *a = from.address;
+                const uint8_t *c = from.cell;
+                ESP_LOGW("BENCH",
+                         "sender round %d ch %d: %02x:%02x:%02x:%02x:%02x:%02x cell %02x:%02x:%02x:%02x:%02x:%02x best %d, mgmt %u ctrl "
+                         "%u data %u, repeated %u, air %u us, reserved %u us, longest reservation %u us",
+                         round, channel, a[0], a[1], a[2], a[3], a[4], a[5], c[0], c[1], c[2], c[3], c[4], c[5], from.best,
+                         static_cast<unsigned>(from.management), static_cast<unsigned>(from.control),
+                         static_cast<unsigned>(from.data), static_cast<unsigned>(from.retries), static_cast<unsigned>(from.airUs),
+                         static_cast<unsigned>(from.reservedUs), from.longestReservation);
+            }
             int unfinished = 0;
             int measuredSum = 0;
             int measuredMin = 1000;
             int measuredMax = -1000;
             for (int i = 0; i < 20; i++) {
                 unfinished += ram_check_noise_floor() > 0 ? 1 : 0;
-                const int measured = (static_cast<int>(REG_READ(0x6001CC50) & 0x3FF) - 1024) / 4;
+                const int measured = (static_cast<int>(REG_READ(0x6001C050) & 0x3FF) - 1024) / 4;
                 measuredSum += measured;
                 measuredMin = std::min(measuredMin, measured);
                 measuredMax = std::max(measuredMax, measured);
@@ -874,7 +953,7 @@ void benchSense(void *) {
 } // namespace
 
 void Controller::loop() {
-    static const BaseType_t bench = xTaskCreatePinnedToCore(benchSense, "bench", 5120, nullptr, 2, nullptr, 0);
+    static const BaseType_t bench = xTaskCreatePinnedToCore(benchSense, "bench", 6144, nullptr, 2, nullptr, 0);
     (void)bench;
     homeWifiRetry.stop(); // its tries would change channels meanwhile
     pollWifiJoin();
