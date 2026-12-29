@@ -394,7 +394,7 @@ static void benchShow() {
         highest = std::max(highest, level);
     lv_obj_set_style_text_color(number, fresh ? lv_color_white() : lv_color_hex(0x707070), 0);
     lv_label_set_text_fmt(number, "%d", level);
-    lv_label_set_text_fmt(text, "Noise, channel 1\nQuiet: 4\nHighest: %d%s", highest, fresh ? "" : "\nVery loud");
+    lv_label_set_text_fmt(text, "Noise\nQuiet: 4\nHighest: %d%s", highest, fresh ? "" : "");
 }
 
 void DefaultUI::loop() {

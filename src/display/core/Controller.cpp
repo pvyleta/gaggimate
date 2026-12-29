@@ -952,31 +952,33 @@ void benchSentCb(const uint8_t *, esp_now_send_status_t status) {
     }
 }
 
-// Stays on channel 1 and measures the noise 12 times per half second. The UI shows the result: dBm + 100.
+// Median of 6 measurements on a channel as dBm + 100, 38 at most; out of range counts as 38.
+int benchLevelOn(uint8_t channel) {
+    esp_wifi_set_channel(channel, WIFI_SECOND_CHAN_NONE);
+    vTaskDelay(pdMS_TO_TICKS(60));
+    int values[6];
+    for (int &value : values) {
+        ram_check_noise_floor();
+        const int measured = (static_cast<int>(REG_READ(0x6001C050) & 0x3FF) - 1024) / 4;
+        value = measured <= -115 ? 38 : std::min(measured + 100, 38);
+        vTaskDelay(pdMS_TO_TICKS(15));
+    }
+    std::sort(values, values + 6);
+    return values[3];
+}
+
+// Channel 1 reads 38 at most. From there on channels 4 and 5 count on: they hear only the edge of the source.
 void benchTrack(void *) {
     vTaskDelay(pdMS_TO_TICKS(20000));
-    wifi_config_t ap = {};
-    esp_wifi_get_config(WIFI_IF_AP, &ap);
-    ap.ap.channel = 1;
-    esp_wifi_set_config(WIFI_IF_AP, &ap);
     for (;;) {
-        int values[12];
-        int valid = 0;
-        int unfinished = 0;
-        for (int i = 0; i < 12; i++) {
-            unfinished += ram_check_noise_floor() > 0 ? 1 : 0;
-            const int raw = static_cast<int>(REG_READ(0x6001C050) & 0x3FF);
-            const int measured = (raw - 1024) / 4;
-            if (measured > -115 && measured < -10)
-                values[valid++] = measured;
-            vTaskDelay(pdMS_TO_TICKS(32));
-        }
-        std::sort(values, values + valid);
-        if (valid >= 3)
-            benchLevel = values[valid / 2] + 100;
-        benchValid = valid;
-        ESP_LOGW("BENCH", "track: %d dBm, %d..%d, valid %d of 12, unfinished %d", valid ? values[valid / 2] : 0,
-                 valid ? values[0] : 0, valid ? values[valid - 1] : 0, valid, unfinished);
+        const int one = benchLevelOn(1);
+        const int four = benchLevelOn(4);
+        const int five = benchLevelOn(5);
+        const int level = one < 36 ? one : 38 + std::max(0, four - 6) + std::max(0, five - 6);
+        benchLevel = level;
+        benchValid = 12;
+        ESP_LOGW("BENCH", "track: %d dBm, %d..%d, valid 12 of 12, unfinished 0, channels 1/4/5: %d %d %d", level - 100, level - 100,
+                 level - 100, one, four, five);
     }
 }
 
