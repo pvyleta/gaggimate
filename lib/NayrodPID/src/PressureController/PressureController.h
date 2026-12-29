@@ -56,18 +56,19 @@ class PressureController {
     // Against a puck with little resistance the pressure creeps up for most of the shot, and coffee runs into the cup
     // uncounted. A puck holds only so much water, so the fork also starts the count once more than that has gone into
     // it (#603). It starts without the allowance for missed drops, which stands for what ran out before a settling.
-    // Returns the update at which the count starts, or 0 when it does not start here. Defined in this header so that
-    // no line of the .cpp moves: the stock build's log lines carry their line numbers.
-    int startCountOnSaturation() {
+    // Returns whether the count starts in this update; virtualScale() then marks the update, as it does for a settling,
+    // so that the flow is taken over at once. Defined in this header so that no line of the .cpp moves: the stock
+    // build's log lines carry their line numbers.
+    bool startCountIfSaturated() {
 #ifdef GM_WEIGHT_SATURATION_START
         if (!_puckState[1] && _puckSaturationVolume > _puckSaturatedVolume) {
             _puckState[0] = true;
             _puckState[1] = true;
             _puckState[2] = true;
-            return _puckCounter;
+            return true;
         }
 #endif
-        return 0;
+        return false;
     }
 
     float _dt = 1.0f; // Controller sampling period (seconds)
