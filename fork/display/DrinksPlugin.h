@@ -10,7 +10,7 @@
 
 // What the drinks do around a shot (#386). At start the default (first) drink is selected, so the machine heats for
 // it and the brew switch, which brews the selected profile, starts it. When a drink's shot ends, its after-shot step
-// runs: steam, then back to brew after the drink's timeout; or standby once the shot's summary has been shown.
+// runs: steam, then back to brew after the drink's timeout.
 class DrinksPlugin : public Plugin {
   public:
     void setup(Controller *controller, PluginManager *pluginManager) override;
@@ -51,7 +51,6 @@ class DrinksPlugin : public Plugin {
     mutable std::mutex _lock;
     after_shot::Planner _planner;
     bool _steamPending = false;
-    uint32_t _standbyAtMs = 0; // 0: none pending
     uint32_t _lastTickMs = 0;
     bool _leavingQuietly = false; // only the loop task sets it, around its own setMode()
     bool _fillHeld = false;       // Boiler Fill's run after steam waits for the next touch or brew

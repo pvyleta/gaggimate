@@ -11,11 +11,11 @@ export const MAX_STEAM_TIMEOUT_MIN = 30;
 export const DEFAULT_STEAM_TIMEOUT_MIN = 10;
 export const ESPRESSO_MAX_WEIGHT_G = 50;
 
-export const AFTER_SHOT = ['none', 'steam', 'standby'];
-
 // SVG bodies by icon name, in the builder's order. 'auto' is not among them: it resolves through iconFor().
 export const ICONS = iconData.icons;
 export const ICON_NAMES = Object.keys(ICONS);
+// The mark of a drink that steams afterwards, viewBox 0 0 24 24.
+export const STEAM_ICON = iconData.steam;
 
 // The weight a profile's brew ends at: the last weight or ratio stop, as Profile::getTotalVolume() reads it. 0 when
 // the profile has no weight end.
@@ -97,9 +97,9 @@ export function drinkError(drink, profileIds) {
   return '';
 }
 
-// The drink with another after-shot action. The steam timeout is hidden unless steam follows, so leaving steam puts
+// The drink with steam after the shot, or without. The steam timeout is hidden unless steam follows, so leaving steam puts
 // back the default for a value that would block the save.
-export function withAfter(drink, after) {
+export function withSteam(drink, steam) {
   const timeout = Number(drink.steamTimeout);
   const valid =
     Number.isInteger(timeout) &&
@@ -107,8 +107,8 @@ export function withAfter(drink, after) {
     timeout <= MAX_STEAM_TIMEOUT_MIN;
   return {
     ...drink,
-    after,
-    steamTimeout: after === 'steam' || valid ? drink.steamTimeout : DEFAULT_STEAM_TIMEOUT_MIN,
+    after: steam ? 'steam' : 'none',
+    steamTimeout: steam || valid ? drink.steamTimeout : DEFAULT_STEAM_TIMEOUT_MIN,
   };
 }
 
@@ -124,7 +124,7 @@ export function toSaveRequest(list, rev) {
       icon: d.icon || 'auto',
       profile: d.profile,
       weight: Number(d.weight) || 0,
-      after: AFTER_SHOT.includes(d.after) ? d.after : 'none',
+      after: d.after === 'steam' ? 'steam' : 'none',
       steamTimeout: Number(d.steamTimeout),
       grind: !!d.grind,
     })),

@@ -2402,7 +2402,7 @@ class DrinksGrindTests(DrinksScreenTest):
 @fork_only
 @unittest.skipUnless(WIDE, "the drinks' after-shot steps (GM_SIM_ENV=display-sim-wide)")
 class DrinksAfterShotTests(DrinksScreenTest):
-    """#386: a cappuccino steams after its shot and goes back to brew after its timeout; a drink can end in standby."""
+    """#386: a cappuccino steams after its shot and goes back to brew after its timeout."""
 
     def test_a_cappuccino_steams_then_goes_back_to_brew_quietly(self):
         # Boiler Fill on: leaving steam by the drink's timeout holds its pump run until the screen is touched.
@@ -2470,12 +2470,6 @@ class DrinksAfterShotTests(DrinksScreenTest):
         self.tap(469, 104)
         self.wait(["mode==steam"], 5, "Steam on the summary")
         gm.set_mode(self.m, "brew")
-
-    def test_a_drink_can_end_in_standby(self):
-        self.brew({"id": "t-s", "name": "Last one", "weight": 36, "after": "standby"})
-        time.sleep(8)
-        self.stop()
-        self.wait(["mode==standby"], 35, "standby once the summary has shown")
 
 
 # The settings page's own save code (web/src/pages/Settings/settingsForm.js): what the stale page below sends.
