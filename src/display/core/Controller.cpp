@@ -1,3 +1,4 @@
+#include <soc/soc.h>
 #include "Controller.h"
 #include "ArduinoJson.h"
 #include "esp_coexist.h"
@@ -758,7 +759,10 @@ void Controller::loadIdentity(bool radioReady) {
 
 // BENCH ONLY (#595), never merge: does the display notice by itself that a channel is unusable? On each channel it listens
 // for 1.5 s, then times 20 broadcast frames from the call to the driver's report that they went out.
-extern "C" int wDev_GetNoiseFloor(void);
+extern "C" int wDev_GetNoiseFloor(void); // answers from a stored value
+// Takes a new measurement, for up to 10 ms. The result is in quarter dBm and clamped to -98..-88 dBm; it is positive when
+// the measurement did not finish. The register keeps the value before the clamp.
+extern "C" int16_t ram_check_noise_floor(void);
 
 namespace {
 
@@ -815,6 +819,20 @@ void benchSense(void *) {
                 highest = std::max(highest, raw);
             }
             esp_wifi_set_promiscuous(false);
+            int unfinished = 0;
+            int measuredSum = 0;
+            int measuredMin = 1000;
+            int measuredMax = -1000;
+            for (int i = 0; i < 20; i++) {
+                unfinished += ram_check_noise_floor() > 0 ? 1 : 0;
+                const int measured = (static_cast<int>(REG_READ(0x6001CC50) & 0x3FF) - 1024) / 4;
+                measuredSum += measured;
+                measuredMin = std::min(measuredMin, measured);
+                measuredMax = std::max(measuredMax, measured);
+                vTaskDelay(pdMS_TO_TICKS(20));
+            }
+            ESP_LOGW("BENCH", "measured round %d ch %d: noise average %d dBm, %d..%d, unfinished %d of 20", round, channel,
+                     measuredSum / 20, measuredMin, measuredMax, unfinished);
             int ok = 0;
             int late = 0;
             int refused = 0;
