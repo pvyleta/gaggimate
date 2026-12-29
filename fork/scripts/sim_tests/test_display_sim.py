@@ -1289,9 +1289,9 @@ class BrewGuardTests(SimTestCase):
 
 
 WIDE = os.environ.get("GM_SIM_ENV") == "display-sim-wide"
-# The columns of the drinks' sheet with a grinder set up, as the simulator starts: four in view, the rest a swipe further.
+# The columns of the drinks' sheet with a grinder set up, as the simulator starts: five in view, the rest a swipe further.
 SHEET = ("standby", "flush", "steam", "water", "grind", "backflush", "descale", "wifi")
-SHEET_X = {name: 67 + 134 * (i % 4) for i, name in enumerate(SHEET)}  # their middle is at y 100
+SHEET_X = {name: 53 + 107 * (i if i < 5 else i - 3) for i, name in enumerate(SHEET)}  # their middle is at y 104
 
 
 @fork_only
@@ -1451,7 +1451,7 @@ class DrinksScreenTest(SimTestCase):
         """Pulls the sheet down and taps one of its buttons, scrolling its row where that is out of view."""
         self.tap(268, 40, 268, 220)
         if action is not None:
-            if SHEET.index(action) >= 4:
+            if SHEET.index(action) >= 5:
                 self.scroll_sheet()
             self.tap(SHEET_X[action], 100)
 
@@ -1812,13 +1812,13 @@ class DrinksHomeTests(DrinksScreenTest):
         self.home([{"id": "t-a", "name": "A", "weight": 36}])
         self.sheet()
         self.scroll_sheet()
-        self.tap(201, 100)  # seven buttons, the last four in view: Water, Backflush, Descale, Wi-Fi
+        self.tap(267, 100)  # seven buttons, the last five in view: Steam, Water, Backflush, Descale, Wi-Fi
         self.tap(358, 186)
         self.wait(["process.active==true"], 5, "the backflush")
         self.assertIn("Backflush", self.m.status()["profile"])
 
     def test_the_sheet_scrolls_and_opens_on_its_first_buttons(self):
-        """#592: four buttons in view; a sideways swipe shows the rest, and the next time it starts over."""
+        """#592: five buttons in view; a sideways swipe shows the rest, and the next time it starts over."""
         self.home([{"id": "t-a", "name": "A", "weight": 36}])
         self.sheet()
         first = self.post("/sim/screenshot")
