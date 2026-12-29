@@ -92,6 +92,7 @@ struct MachineProfileSelectionCodec {
     static std::atomic<esp_err_t> lastError;
 };
 
+inline volatile bool benchHomeAway = false; // bench only
 class Settings;
 using SettingsCallback = std::function<void(Settings *)>;
 
@@ -248,7 +249,7 @@ class Settings {
 #endif
     String getPumpModelCoeffs() const { return pumpModelCoeffs.get(); }
     String getPumpSlipCoeffs() const { return pumpSlipCoeffs.get(); }
-    String getWifiSsid() const { return wifiSsid.get(); }
+    String getWifiSsid() const { return benchHomeAway ? String("gm-bench-away") : wifiSsid.get(); }
     String getWifiPassword() const { return wifiPassword.get(); }
     String getWifiApPassword() const { return wifiApPassword.get(); }
     String getMdnsName() const { return mdnsName.get(); }

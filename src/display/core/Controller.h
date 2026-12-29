@@ -279,6 +279,7 @@ class Controller {
     void startAccessPoint(uint8_t channel);
     void leaveAccessPoint();
     void giveUpHomeWifi();
+    void benchStep();
     void returnToApChannel();
     void loadIdentity(bool radioReady);
 

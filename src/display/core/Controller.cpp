@@ -669,6 +669,7 @@ void Controller::setupWifi() {
     pluginManager->on("ota:update:end", [this](Event const &) { this->updating = false; });
 }
 
+static int benchVariant = -1; // BENCH ONLY
 // The scan runs beside the start; pollWifiJoin() opens the access point when it is through.
 void Controller::scanForApChannel() {
     WiFi.scanDelete();
@@ -703,13 +704,17 @@ void Controller::searchApChannel() {
     if (apMeasured < ApChannel::COUNT * ApChannel::ROUNDS) {
         const size_t candidate = apMeasured++ % ApChannel::COUNT;
         const uint8_t channel = ApChannel::CANDIDATES[candidate];
-        const int noise = channelNoise(channel);
+        const int noise = benchVariant == 3 ? ApChannel::UNKNOWN : channelNoise(channel);
         ESP_LOGI(LOG_TAG, "Noise on channel %u: %d dBm", channel, noise);
         apChannel.addNoise(candidate, noise);
         return;
     }
     apSearch = ApSearch::None;
     if (!isApConnection) {
+        if (benchVariant == 2) {
+            WiFi.mode(WIFI_OFF);
+            delay(100);
+        }
         startAccessPoint(apChannel.best());
         if (settings.getWifiSsid() != "" && settings.getWifiPassword() != "")
             homeWifiRetry.start(millis());
@@ -720,7 +725,65 @@ void Controller::searchApChannel() {
     apChannelWatch.start(millis());
 }
 
+// BENCH ONLY, never merge: loses the home Wi-Fi by itself and tries variants of what follows (#599).
+static const char *const BENCH_NAMES[] = {"as merged", "no channel return", "radio restarted", "no noise measurement",
+                                          "no home tries"};
+static void benchState(const char *what, int inUse, bool trying, int search) {
+    uint8_t primary = 0;
+    wifi_second_chan_t second = WIFI_SECOND_CHAN_NONE;
+    const esp_err_t e = esp_wifi_get_channel(&primary, &second);
+    wifi_config_t conf{};
+    esp_wifi_get_config(WIFI_IF_AP, &conf);
+    wifi_ps_type_t ps = WIFI_PS_NONE;
+    esp_wifi_get_ps(&ps);
+    wifi_bandwidth_t bw = WIFI_BW_HT20;
+    esp_wifi_get_bandwidth(WIFI_IF_AP, &bw);
+    ESP_LOGI("BENCH", "%s v%d mode=%d ch=%u+%d(%d) cfg=%u inUse=%d status=%d trying=%d search=%d scan=%d ps=%d bw=%d heap=%u", what,
+             benchVariant, (int)WiFi.getMode(), primary, (int)second, (int)e, conf.ap.channel, inUse, (int)WiFi.status(), trying,
+             search, (int)WiFi.scanComplete(), (int)ps, (int)bw, (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
+}
+
+void Controller::benchStep() {
+    static unsigned long since = 0, lastLog = 0;
+    static bool apSeen = false;
+    const unsigned long now = millis();
+    if (now - lastLog >= 1000) {
+        lastLog = now;
+        benchState("state", apChannelInUse, homeWifiRetry.isTrying(), (int)apSearch);
+    }
+    if (!benchHomeAway) {
+        if (isApConnection || WiFi.status() != WL_CONNECTED) {
+            since = now;
+            return;
+        }
+        if (now - since < 20000)
+            return;
+        benchVariant = (benchVariant + 1) % 5;
+        ESP_LOGW("BENCH", "=== variant %d: %s, home Wi-Fi goes away", benchVariant, BENCH_NAMES[benchVariant]);
+        benchHomeAway = true;
+        apSeen = false;
+        WiFi.begin(settings.getWifiSsid(), settings.getWifiPassword()); // not on the air: reconnects as after a real loss
+        return;
+    }
+    if (!isApConnection)
+        return;
+    if (!apSeen) {
+        apSeen = true;
+        since = now;
+        ESP_LOGW("BENCH", "=== variant %d: access point open", benchVariant);
+    }
+    if (benchVariant == 4)
+        homeWifiRetry.stop();
+    if (now - since >= 90000 && !homeWifiRetry.isTrying()) {
+        ESP_LOGW("BENCH", "=== variant %d: home Wi-Fi comes back", benchVariant);
+        benchHomeAway = false;
+        homeWifiRetry.start(now - HomeWifiRetry::FIRST_MS);
+        since = now;
+    }
+}
+
 void Controller::pollWifiJoin() {
+    benchStep();
     if (apSearch != ApSearch::None) {
         searchApChannel();
         return;
@@ -739,7 +802,7 @@ void Controller::pollWifiJoin() {
             break;
         }
         const bool inUse = WiFi.softAPgetStationNum() > 0 || isActive() || updating;
-        if (!inUse && !homeWifiRetry.isTrying())
+        if (benchVariant != 1 && !inUse && !homeWifiRetry.isTrying())
             returnToApChannel();
         if (apChannelWatch.isDue(millis(), inUse, homeWifiRetry.isTrying())) {
             const int noise = channelNoise(apChannelInUse);
@@ -767,6 +830,7 @@ void Controller::pollWifiJoin() {
 }
 
 void Controller::giveUpHomeWifi() {
+    benchState("lost", apChannelInUse, homeWifiRetry.isTrying(), (int)apSearch);
     WiFi.setAutoReconnect(false);
     WiFi.disconnect(false, true); // the radio stays on: Bluetooth runs by now, and the access point follows
     scanForApChannel();
