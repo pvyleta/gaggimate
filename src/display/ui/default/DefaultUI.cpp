@@ -358,6 +358,45 @@ static bool pointerPressed() {
     return false;
 }
 
+// BENCH ONLY (#595), never merge: the noise on channel 1 as a big number over everything.
+extern volatile int benchLevel;
+extern volatile int benchValid;
+LV_FONT_DECLARE(drinks_font_number_190);
+LV_FONT_DECLARE(drinks_font_text_24);
+static void benchShow() {
+    static lv_obj_t *number = nullptr;
+    static lv_obj_t *text = nullptr;
+    static int highest = -1;
+    static uint32_t last = 0;
+    if (number == nullptr) {
+        lv_obj_t *cover = lv_obj_create(lv_layer_top());
+        lv_obj_remove_style_all(cover);
+        lv_obj_set_size(cover, lv_pct(100), lv_pct(100));
+        lv_obj_set_style_bg_color(cover, lv_color_black(), 0);
+        lv_obj_set_style_bg_opa(cover, LV_OPA_COVER, 0);
+        number = lv_label_create(cover);
+        lv_obj_set_style_text_font(number, &drinks_font_number_190, 0);
+        lv_obj_align(number, LV_ALIGN_LEFT_MID, 24, 0);
+        lv_label_set_text(number, "");
+        text = lv_label_create(cover);
+        lv_obj_set_style_text_font(text, &drinks_font_text_24, 0);
+        lv_obj_set_style_text_color(text, lv_color_white(), 0);
+        lv_obj_set_width(text, 230);
+        lv_obj_align(text, LV_ALIGN_RIGHT_MID, -16, 0);
+        lv_label_set_text(text, "Starting...");
+    }
+    if (benchLevel < 0 || millis() - last < 250)
+        return;
+    last = millis();
+    const int level = benchLevel;
+    const bool fresh = benchValid >= 3;
+    if (fresh)
+        highest = std::max(highest, level);
+    lv_obj_set_style_text_color(number, fresh ? lv_color_white() : lv_color_hex(0x707070), 0);
+    lv_label_set_text_fmt(number, "%d", level);
+    lv_label_set_text_fmt(text, "Noise, channel 1\nQuiet: 4\nHighest: %d%s", highest, fresh ? "" : "\nNo reading now");
+}
+
 void DefaultUI::loop() {
     if (panelDriver != nullptr && panelDriver->fingerJustLanded() && !rerender && drag == Drag::None) {
         lv_task_handler();
@@ -475,7 +514,7 @@ void DefaultUI::loop() {
                 const Settings &settings = controller->getSettings();
                 const unsigned long now = millis();
                 if (now - standbyEnterTime >= settings.getStandbyBrightnessTimeout()) {
-                    setBrightness(settings.getStandbyBrightness());
+                    setBrightness(settings.getMainBrightness()); // bench: stays readable
                 }
             }
         }
@@ -523,6 +562,7 @@ void DefaultUI::loop() {
                 lv_obj_set_style_img_opa(icon, opacity, LV_PART_MAIN | LV_STATE_DEFAULT);
         }
     }
+    benchShow();
     lv_task_handler();
     if (drag == Drag::Running) {
         const DragResult result = panelDriver->dragResult();

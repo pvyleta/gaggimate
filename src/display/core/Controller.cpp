@@ -759,6 +759,8 @@ void Controller::loadIdentity(bool radioReady) {
 
 // BENCH ONLY (#595), never merge: does the display notice by itself that a channel is unusable? On each channel it listens
 // for 4 s, then times 20 broadcast frames from the call to the driver's report that they went out.
+volatile int benchLevel = -1;
+volatile int benchValid = 0;
 extern "C" int wDev_GetNoiseFloor(void); // answers from a stored value
 // Takes a new measurement, for up to 10 ms. The result is in quarter dBm and clamped to -98..-88 dBm; it is positive when
 // the measurement did not finish. The register keeps the value before the clamp.
@@ -841,7 +843,7 @@ void benchSentCb(const uint8_t *, esp_now_send_status_t status) {
     xSemaphoreGive(benchSent);
 }
 
-void benchSense(void *) {
+[[maybe_unused]] void benchSense(void *) {
     static const uint8_t ALL[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
     static const uint8_t ORDER[] = {1, 6, 3, 11, 2, 9, 4, 13, 5, 8, 7, 12, 10};
     vTaskDelay(pdMS_TO_TICKS(25000));
@@ -950,10 +952,38 @@ void benchSense(void *) {
     }
 }
 
+// Stays on channel 1 and measures the noise 12 times per half second. The UI shows the result: dBm + 100.
+void benchTrack(void *) {
+    vTaskDelay(pdMS_TO_TICKS(20000));
+    wifi_config_t ap = {};
+    esp_wifi_get_config(WIFI_IF_AP, &ap);
+    ap.ap.channel = 1;
+    esp_wifi_set_config(WIFI_IF_AP, &ap);
+    for (;;) {
+        int values[12];
+        int valid = 0;
+        int unfinished = 0;
+        for (int i = 0; i < 12; i++) {
+            unfinished += ram_check_noise_floor() > 0 ? 1 : 0;
+            const int raw = static_cast<int>(REG_READ(0x6001C050) & 0x3FF);
+            const int measured = (raw - 1024) / 4;
+            if (measured > -115 && measured < -10)
+                values[valid++] = measured;
+            vTaskDelay(pdMS_TO_TICKS(32));
+        }
+        std::sort(values, values + valid);
+        if (valid >= 3)
+            benchLevel = values[valid / 2] + 100;
+        benchValid = valid;
+        ESP_LOGW("BENCH", "track: %d dBm, %d..%d, valid %d of 12, unfinished %d", valid ? values[valid / 2] : 0,
+                 valid ? values[0] : 0, valid ? values[valid - 1] : 0, valid, unfinished);
+    }
+}
+
 } // namespace
 
 void Controller::loop() {
-    static const BaseType_t bench = xTaskCreatePinnedToCore(benchSense, "bench", 6144, nullptr, 2, nullptr, 0);
+    static const BaseType_t bench = xTaskCreatePinnedToCore(benchTrack, "bench", 6144, nullptr, 2, nullptr, 0);
     (void)bench;
     homeWifiRetry.stop(); // its tries would change channels meanwhile
     pollWifiJoin();
