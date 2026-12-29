@@ -68,7 +68,7 @@ screens' dark themes get the same colours at the start. Every temperature on a s
 
 Coloured parts are drawn white and multiplied by one gradient layer (`LV_BLEND_MODE_MULTIPLY`). Fonts and icons are
 generated: `python fork/ui-wide/drinks/tools/gen_assets.py` writes `drinks/assets/`; never edit those by hand. The
-icons' drawings are in `web/src/pages/Drinks/drinkIcons.json`, which the web UI's Drinks page draws too.
+icons' and the steam mark's drawings are in `web/src/pages/Drinks/drinkIcons.json`, which the web UI's Drinks page draws too.
 The drinks replace the number once the boiler is at its target and no boost holds shots (`fork/display/WarmUp.h`); they
 fade in. While the group head still warms (#380, `fork/display/GroupView.h`), the status bar has one countdown,
 Group warm in N min, once the warm-up estimates it after the boost (Warming up or Group warming before that): amber while
@@ -116,7 +116,7 @@ brew switch left on never brews: the switch acts only when it changes (`Controll
 
 Around the shot (`fork/display/DrinksPlugin`, #386): at start the default (first) drink is selected, so the machine heats
 for it and the brew switch starts it. A steam drink switches to steam when its shot ends (shots under 7.5 s excepted)
-and back to brew after its timeout; a standby drink goes to standby once the summary has shown.
+and back to brew after its timeout.
 
 ### Pictures of every screen
 

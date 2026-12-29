@@ -24,7 +24,7 @@ constexpr uint8_t kDefaultSteamTimeoutMin = 10;
 // Under this weight a drink without milk gets the espresso cup; at or above it the lungo glass.
 constexpr float kEspressoMaxWeightG = 50.0f;
 
-enum class AfterShot : uint8_t { None, Steam, Standby };
+enum class AfterShot : uint8_t { None, Steam };
 
 // The icons the builder offers. Auto picks one from the drink itself (iconFor()).
 enum class Icon : uint8_t { Auto, Espresso, Cup, Lungo, Latte, Cappuccino, Cortado, Mug, Takeaway, Americano, Bean };
@@ -114,23 +114,11 @@ inline Icon iconFromName(const char *name) {
     return Icon::Auto;
 }
 
-inline const char *afterName(AfterShot after) {
-    switch (after) {
-    case AfterShot::Steam:
-        return "steam";
-    case AfterShot::Standby:
-        return "standby";
-    default:
-        return "none";
-    }
-}
+inline const char *afterName(AfterShot after) { return after == AfterShot::Steam ? "steam" : "none"; }
 
+// Any other name reads as None, so a file with the standby step that drinks once had still loads.
 inline AfterShot afterFromName(const char *name) {
-    if (name != nullptr && std::strcmp(name, "steam") == 0)
-        return AfterShot::Steam;
-    if (name != nullptr && std::strcmp(name, "standby") == 0)
-        return AfterShot::Standby;
-    return AfterShot::None;
+    return name != nullptr && std::strcmp(name, "steam") == 0 ? AfterShot::Steam : AfterShot::None;
 }
 
 // The icon the home screen shows. Auto follows the drink, so it stays right when its weight or after-shot step changes:

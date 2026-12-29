@@ -5,14 +5,14 @@
 
 #include <Drinks.h>
 
-// What a drink does once its shot ends (#386): nothing, steam (and back to brew after the drink's timeout), or
-// standby. Pure: the drinks plugin feeds it the shot's start and end and the time, and carries out what it returns.
+// What a drink does once its shot ends (#386): nothing, or steam (and back to brew after the drink's
+// timeout). Pure: the drinks plugin feeds it the shot's start and end and the time, and carries out what it returns.
 namespace after_shot {
 
 // Shots up to this long were stopped by mistake or failed; the shot history drops them too, so they start nothing.
 constexpr uint32_t kMinShotMs = 7500;
 
-enum class Action : uint8_t { None, Steam, OfferSteam, Standby, BackToBrew };
+enum class Action : uint8_t { None, Steam, OfferSteam, BackToBrew };
 
 class Planner {
   public:
@@ -30,22 +30,15 @@ class Planner {
     Action onShotEnd(bool utility, uint32_t durationMs, uint32_t now, bool finished) {
         const drinks::AfterShot after = _after;
         _after = drinks::AfterShot::None;
-        if (utility || durationMs <= kMinShotMs)
+        if (utility || durationMs <= kMinShotMs || after != drinks::AfterShot::Steam)
             return Action::None;
-        switch (after) {
-        case drinks::AfterShot::Steam:
-            if (!finished) {
-                _offerTimeoutMs = _steamTimeoutMs;
-                return Action::OfferSteam;
-            }
-            _steaming = true;
-            _steamSince = now;
-            return Action::Steam;
-        case drinks::AfterShot::Standby:
-            return Action::Standby;
-        default:
-            return Action::None;
+        if (!finished) {
+            _offerTimeoutMs = _steamTimeoutMs;
+            return Action::OfferSteam;
         }
+        _steaming = true;
+        _steamSince = now;
+        return Action::Steam;
     }
 
     // The offered steam taken: it runs as if the shot had finished, timeout included. False when none was offered.

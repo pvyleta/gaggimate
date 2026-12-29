@@ -10,7 +10,7 @@ import {
   nextDrinkId,
   profileWeight,
   toSaveRequest,
-  withAfter,
+  withSteam,
 } from '../src/pages/Drinks/drinks.js';
 
 const byWeight = weight => ({ phases: [{ targets: [{ type: 'volumetric', value: weight }] }] });
@@ -97,13 +97,13 @@ test('the save request sends trimmed names and numbers', () => {
 
 test('leaving steam puts back a steam timeout that would block the save', () => {
   assert.equal(
-    withAfter(drink({ after: 'steam', steamTimeout: 0 }), 'none').steamTimeout,
+    withSteam(drink({ after: 'steam', steamTimeout: 0 }), false).steamTimeout,
     DEFAULT_STEAM_TIMEOUT_MIN,
   );
   assert.equal(
-    drinkError(withAfter(drink({ after: 'steam', steamTimeout: 99 }), 'standby'), profiles),
+    drinkError(withSteam(drink({ after: 'steam', steamTimeout: 99 }), false), profiles),
     '',
   );
-  assert.equal(withAfter(drink({ after: 'steam', steamTimeout: 12 }), 'none').steamTimeout, 12);
-  assert.equal(withAfter(drink({ steamTimeout: 0 }), 'steam').steamTimeout, 0); // shown, so the user fixes it
+  assert.equal(withSteam(drink({ after: 'steam', steamTimeout: 12 }), false).steamTimeout, 12);
+  assert.equal(withSteam(drink({ steamTimeout: 0 }), true).steamTimeout, 0); // shown, so the user fixes it
 });

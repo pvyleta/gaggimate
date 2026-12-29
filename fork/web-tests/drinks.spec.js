@@ -6,6 +6,8 @@ const list = page => page.getByTestId('drinks-list').getByRole('listitem');
 const preview = page => page.getByTestId('drinks-preview');
 const name = page => page.getByTestId('drink-name');
 const weight = page => page.getByTestId('drink-weight');
+const steam = page => page.getByTestId('drink-steam');
+const steamBadge = scope => scope.getByTestId('steam-badge');
 const save = page => page.getByTestId('drinks-save');
 const savedDrinks = machine => machine.sent('req:drinks:save').map(r => r.drinks);
 
@@ -27,7 +29,10 @@ test('saves an edited drink', async ({ page, machine }) => {
   await name(page).fill(' Morning ');
   await weight(page).fill('42');
   await page.getByTestId('drink-profile').selectOption({ label: 'Nine bar' });
-  await page.getByRole('button', { name: 'Steam', exact: true }).click();
+  await expect(steamBadge(list(page).nth(0))).toHaveCount(0);
+  await steam(page).check();
+  await expect(steamBadge(list(page).nth(0))).toBeVisible();
+  await expect(steamBadge(preview(page))).toHaveCount(2);
   await page.getByLabel('Back to brew temperature after (min)').fill('8');
   await expect(preview(page)).toContainText('Morning');
   await expect(list(page).nth(0)).toContainText('42 g · Nine bar');
@@ -48,6 +53,18 @@ test('saves an edited drink', async ({ page, machine }) => {
       cappuccino,
     ],
   ]);
+});
+
+test('takes steam off a drink', async ({ page, machine }) => {
+  await page.goto('/drinks');
+  await list(page).nth(1).getByRole('button').click();
+  await expect(steam(page)).toBeChecked();
+  await steam(page).uncheck();
+  await expect(steamBadge(list(page).nth(1))).toHaveCount(0);
+  await save(page).click();
+
+  await expect(page.getByText('Saved.')).toBeVisible();
+  expect(savedDrinks(machine)).toEqual([[espresso, { ...cappuccino, after: 'none' }]]);
 });
 
 test('adds a drink and deletes another', async ({ page, machine }) => {

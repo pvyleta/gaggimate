@@ -41,8 +41,9 @@ START_CUP_PX = 120  # the start screen's cup; DrinksSystem.cpp places the coffee
 # The web UI's drinks page draws the same icons from the same file.
 ICONS_JSON = os.path.join(ROOT, "..", "..", "..", "web", "src", "pages", "Drinks", "drinkIcons.json")
 with open(ICONS_JSON, encoding="utf-8") as f:
-    ICONS = json.load(f)["icons"]
-# Steam: a cloud over three jets, thick enough to read on the badge.
+    DRAWINGS = json.load(f)
+ICONS = DRAWINGS["icons"]
+PUFF = DRAWINGS["steam"]  # a cloud over three jets, thick enough to read on the badge
 PUFF_PX = 26
 PUFF_BUTTON_PX = 52  # the Steam button's; LVGL 8 cannot zoom an alpha-only image
 SNOW_PX = 40  # cooling the boiler (#470): on Cool, black on cream, and on the cooling screen
@@ -79,9 +80,7 @@ def snow_svg(px):
 
 def puff_svg(px):
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{px}" height="{px}" viewBox="0 0 24 24" fill="none" '
-            'stroke="#fff" stroke-linecap="round" stroke-linejoin="round"><path stroke-width="2.5" d="M5.2 12.6 '
-            'a3.4 3.4 0 0 1 1.2-6.2 a5.2 5.2 0 0 1 9.8-1.2 a3.7 3.7 0 0 1 2.8 7.4"/><path stroke-width="2.3" '
-            'd="M8.6 16 l-0.9 3.6 M12 16 v4 M15.4 16 l0.9 3.6"/></svg>')
+            f'stroke="#fff" stroke-linecap="round" stroke-linejoin="round">{PUFF}</svg>')
 
 
 def icon_svg(body, px, stroke=3):

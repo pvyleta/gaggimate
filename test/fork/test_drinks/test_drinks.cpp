@@ -32,7 +32,6 @@ void test_auto_icon_follows_weight_and_milk() {
     TEST_ASSERT_EQUAL(Icon::Lungo, iconFor(make("a", 50)));
     TEST_ASSERT_EQUAL(Icon::Lungo, iconFor(make("a", 110)));
     TEST_ASSERT_EQUAL(Icon::Cappuccino, iconFor(make("a", 110, AfterShot::Steam)));
-    TEST_ASSERT_EQUAL(Icon::Espresso, iconFor(make("a", 36, AfterShot::Standby)));
 }
 
 void test_auto_icon_uses_the_profile_weight_when_the_drink_keeps_it() {
@@ -48,9 +47,10 @@ void test_icon_and_after_names_round_trip() {
         TEST_ASSERT_EQUAL(n.icon, iconFromName(iconName(n.icon)));
     TEST_ASSERT_EQUAL(Icon::Auto, iconFromName("teapot"));
     TEST_ASSERT_EQUAL(Icon::Auto, iconFromName(nullptr));
-    for (AfterShot a : {AfterShot::None, AfterShot::Steam, AfterShot::Standby})
+    for (AfterShot a : {AfterShot::None, AfterShot::Steam})
         TEST_ASSERT_EQUAL(a, afterFromName(afterName(a)));
-    TEST_ASSERT_EQUAL(AfterShot::None, afterFromName("dance"));
+    TEST_ASSERT_EQUAL(AfterShot::None, afterFromName("standby")); // stored by an earlier build
+    TEST_ASSERT_EQUAL(AfterShot::None, afterFromName(nullptr));
 }
 
 void test_a_good_list_passes() {

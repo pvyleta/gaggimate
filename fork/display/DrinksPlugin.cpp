@@ -15,8 +15,6 @@
 #include <lvgl.h>
 
 namespace {
-// Standby waits for the shot's summary on the wide display (30 s), so the result is seen first.
-constexpr uint32_t kStandbyDelayMs = 30000;
 constexpr uint32_t kTickMs = 1000;
 // An unanswered question about the group goes away: a later press asks afresh.
 constexpr uint32_t kAskShownMs = 60000;
@@ -56,7 +54,6 @@ void DrinksPlugin::onBrewStart() {
     _planner.onShotStart(isDrink ? &drink : nullptr);
     // A new brew overrides a step the last one left waiting.
     _steamPending = false;
-    _standbyAtMs = 0;
 }
 
 void DrinksPlugin::onBrewEnd() {
@@ -76,18 +73,8 @@ void DrinksPlugin::onBrewEnd() {
     }
     std::lock_guard<std::mutex> guard(_lock);
     // Carried out in loop(): this runs inside the controller's own event dispatch.
-    switch (_planner.onShotEnd(utility, durationMs, millis(), finished)) {
-    case after_shot::Action::Steam:
+    if (_planner.onShotEnd(utility, durationMs, millis(), finished) == after_shot::Action::Steam)
         _steamPending = true;
-        break;
-    case after_shot::Action::Standby:
-        _standbyAtMs = millis() + kStandbyDelayMs;
-        if (_standbyAtMs == 0)
-            _standbyAtMs = 1;
-        break;
-    default:
-        break;
-    }
 }
 
 void DrinksPlugin::loop() {
@@ -97,15 +84,11 @@ void DrinksPlugin::loop() {
     if (_askingAboutGroup && (now - _askedAtMs >= kAskShownMs || _controller->getMode() != MODE_BREW || _controller->isActive() ||
                               group_view::groupView(_controller).group != group_view::GroupView::Group::Warming))
         _askingAboutGroup = false;
-    bool steam = false, standby = false, backToBrew = false;
+    bool steam = false, backToBrew = false;
     {
         std::lock_guard<std::mutex> guard(_lock);
         steam = _steamPending;
         _steamPending = false;
-        if (_standbyAtMs != 0 && static_cast<int32_t>(now - _standbyAtMs) >= 0) {
-            standby = true;
-            _standbyAtMs = 0;
-        }
         // Not in the pass that switches to steam: the tick would read the brew mode as steam left by hand.
         if (!steam && now - _lastTickMs >= kTickMs) {
             _lastTickMs = now;
@@ -115,8 +98,6 @@ void DrinksPlugin::loop() {
     // A new shot, or the owner choosing another mode meanwhile, overrides a step still waiting.
     if (steam && _controller->getMode() == MODE_BREW && !_controller->isActive())
         _controller->setMode(MODE_STEAM);
-    if (standby && _controller->getMode() == MODE_BREW && !_controller->isActive())
-        _controller->activateStandby();
     if (backToBrew) {
         // As the brew switch leaves steam, but quietly: nobody may be there, so Boiler Fill's pump run waits until the
         // screen is touched or a brew starts.

@@ -10,7 +10,6 @@ import { Spinner } from '../../components/Spinner.jsx';
 import { machine } from '../../services/ApiService.js';
 import { useApiService, useProfileList } from '../../services/hooks.js';
 import {
-  AFTER_SHOT,
   ICONS,
   ICON_NAMES,
   MAX_DRINKS,
@@ -19,47 +18,54 @@ import {
   MAX_WEIGHT_G,
   MIN_STEAM_TIMEOUT_MIN,
   MIN_WEIGHT_G,
+  STEAM_ICON,
   drinkError,
   drinkWeight,
   iconFor,
   moveDrink,
   newDrink,
   toSaveRequest,
-  withAfter,
+  withSteam,
 } from './drinks.js';
 
 // The home screen shows four drinks a page.
 const PAGE_SIZE = 4;
 
-// The icon as a mask over the text colour, so it follows the theme like the rest of the text.
+// An icon as a mask over the text colour, so it follows the theme like the rest of the text.
+const mask = (body, size, strokeWidth) => {
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" fill="none" stroke="#000" ` +
+    `stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+};
 const iconMasks = Object.fromEntries(
-  Object.entries(ICONS).map(([name, body]) => {
-    const svg =
-      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" stroke="#000" ` +
-      `stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
-    return [name, `url("data:image/svg+xml,${encodeURIComponent(svg)}")`];
-  }),
+  Object.entries(ICONS).map(([name, body]) => [name, mask(body, 48, 3)]),
 );
+const steamMask = mask(STEAM_ICON, 24, 2.5);
 
-export function DrinkIcon({ name, className = 'h-6 w-6' }) {
-  const mask = iconMasks[name];
+function MaskIcon({ image, className }) {
   return (
     <span
       className={`inline-block bg-current ${className}`}
-      style={{ maskImage: mask, WebkitMaskImage: mask, maskSize: '100%', WebkitMaskSize: '100%' }}
+      style={{ maskImage: image, WebkitMaskImage: image, maskSize: '100%', WebkitMaskSize: '100%' }}
       aria-hidden='true'
     />
   );
 }
 
-function SteamPuff({ className }) {
+export function DrinkIcon({ name, className = 'h-6 w-6' }) {
+  return <MaskIcon image={iconMasks[name]} className={className} />;
+}
+
+// The machine's mark of a drink that steams afterwards: the steam cut out of a filled circle.
+function SteamBadge({ className }) {
   return (
-    <svg viewBox='0 0 18 14' className={className} aria-hidden='true'>
-      <path
-        d='M4.5 12.5 a3.5 3.5 0 0 1 0-7 a4.5 4.5 0 0 1 8.5-1.5 a3.6 3.6 0 0 1 0.5 8.5 Z'
-        fill='currentColor'
-      />
-    </svg>
+    <span
+      className={`flex aspect-square items-center justify-center rounded-full ${className}`}
+      data-testid='steam-badge'
+    >
+      <MaskIcon image={steamMask} className='h-[65%] w-[65%]' />
+    </span>
   );
 }
 
@@ -92,7 +98,7 @@ function Preview({ drinks, profilesById, focusIndex }) {
               >
                 <DrinkIcon name={iconFor(d, profile)} className='h-[56%] w-[56%]' />
                 {d.after === 'steam' && (
-                  <SteamPuff className='absolute -top-[4%] -right-[10%] h-[30%] w-[30%] text-[#f3ead8]' />
+                  <SteamBadge className='absolute -top-[8%] left-[70%] w-[40%] border-2 border-black bg-[#f3ead8] text-black' />
                 )}
               </div>
               <div className='mt-[6%] line-clamp-2 w-full text-center text-[clamp(8px,2.6vw,15px)] leading-tight font-semibold break-words'>
@@ -147,7 +153,9 @@ function DrinkList({ drinks, profilesById, editingId, onEdit, onMove, onAdd, can
                 <span className='min-w-0 flex-1'>
                   <span className='flex items-center gap-1 font-semibold'>
                     <span className='truncate'>{d.name}</span>
-                    {d.after === 'steam' && <SteamPuff className='h-3 w-4 shrink-0' />}
+                    {d.after === 'steam' && (
+                      <SteamBadge className='bg-base-content text-base-100 w-6 shrink-0' />
+                    )}
                   </span>
                   <span className='text-base-content/60 block truncate text-sm'>
                     {subtitle(d, profile)}
@@ -186,7 +194,6 @@ function DrinkForm({ drink, profiles, profile, grindAvailable, onChange, onDelet
   const { t } = useLingui();
   const set = field => e => onChange({ ...drink, [field]: e.currentTarget.value });
   const profileEnd = drinkWeight({ weight: 0 }, profile);
-  const afterLabels = { none: t`Nothing`, steam: t`Steam`, standby: t`Standby` };
   const errors = {
     name: t`Give the drink a name.`,
     nameLength: t`Use at most ${MAX_NAME_LENGTH} characters.`,
@@ -280,23 +287,18 @@ function DrinkForm({ drink, profiles, profile, grindAvailable, onChange, onDelet
         </label>
       </div>
 
-      <div>
-        <span className='mb-1 block text-sm font-medium'>
-          <Trans>After the shot</Trans>
+      <label className='label cursor-pointer justify-start gap-3'>
+        <input
+          type='checkbox'
+          className='toggle toggle-primary'
+          checked={drink.after === 'steam'}
+          onChange={e => onChange(withSteam(drink, e.currentTarget.checked))}
+          data-testid='drink-steam'
+        />
+        <span className='label-text text-sm'>
+          <Trans>Steam after the shot</Trans>
         </span>
-        <div className='join'>
-          {AFTER_SHOT.map(after => (
-            <button
-              key={after}
-              type='button'
-              className={`join-item btn btn-sm ${drink.after === after ? 'btn-primary' : 'btn-outline'}`}
-              onClick={() => onChange(withAfter(drink, after))}
-            >
-              {afterLabels[after]}
-            </button>
-          ))}
-        </div>
-      </div>
+      </label>
 
       {drink.after === 'steam' && (
         <label className='form-control w-56'>
