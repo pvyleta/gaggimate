@@ -24,6 +24,8 @@ class HomeWifiRetry {
 
     void stop() { enabled = trying = false; }
 
+    bool isTrying() const { return trying; }
+
     // The station reported that it could not join.
     void failed(uint32_t now) {
         if (trying)
