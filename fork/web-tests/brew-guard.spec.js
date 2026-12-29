@@ -55,6 +55,10 @@ test('a boost can hold flushes only, and on older firmware holds both', async ({
   await expect(flush).toBeHidden();
   machine.report({ gwf: false });
   await expect(flush).toBeVisible();
+  // The firmware is replaced by an older one while the page is open.
+  delete machine.status.gwf;
+  machine.report({ gwh: true });
+  await expect(flush).toBeHidden();
 });
 
 test('while it cools the dashboard counts down, stops on a press and says how it ended', async ({

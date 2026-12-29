@@ -44,6 +44,7 @@ test('nothing starts on a hot boiler or without a connection; the boost warm-up 
   assert.equal(tubeFillBlock(state({}, false)), START_BLOCK.DISCONNECTED);
   // The steam process that Steam mode keeps running is the run's to end.
   assert.equal(tubeFillBlock(state({ mode: 2, process: { a: 1 } })), null);
+  assert.equal(tubeFillBlock(state({ mode: 2, process: { a: 1, l: 'Flush' } })), START_BLOCK.BUSY);
   assert.equal(
     tubeFillBlock(state({ mode: 2, process: { a: 1 }, currentTemperature: 120 })),
     TUBE_FILL_BLOCK.TOO_HOT,

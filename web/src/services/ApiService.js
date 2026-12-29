@@ -240,7 +240,8 @@ export default class ApiService {
     map('gt', 'grindTarget', v => v || 0);
     map('gact', 'grindActive', v => v || false);
     map('gwh', 'brewHeld', v => !!v); // the boost warm-up holds shots back
-    map('gwf', 'flushHeld', v => !!v); // and flushes; older firmware sends only gwh, for both
+    // And flushes: gwf comes in the same frame. Older firmware sends only gwh, for both.
+    map('gwh', 'flushHeld', v => !!(message.gwf ?? v));
     map('gwp', 'warmupPhase', v => Number(v) || 0); // 0 idle, 1 boost, 2 coast, 3 settle, 4 done
     map('gwb', 'boostSecondsLeft', v => Number(v) || 0);
     map('gwg', 'groupState', v => ['unknown', 'warming', 'warm'][Number(v)] || 'unknown');

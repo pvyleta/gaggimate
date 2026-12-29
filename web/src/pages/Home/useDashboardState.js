@@ -50,7 +50,7 @@ export function useDashboardState() {
   // The boost warm-up has the boiler above brew temperature: the firmware refuses shots and flushes.
   // With a cool profile it refuses only flushes.
   const brewHeld = isBrewing && !isActive && !isFinished && !!s.brewHeld;
-  const flushHeld = isBrewing && !isActive && !isFinished && !!(s.flushHeld ?? s.brewHeld);
+  const flushHeld = isBrewing && !isActive && !isFinished && !!s.flushHeld;
   // The boiler is above the limit for a shot, and no warm-up is the reason: the firmware refuses shots, not flushes.
   const tooHot = isBrewing && !isActive && !isFinished && brewGuard?.hold === 'too-hot';
   // Shots are allowed again, but the warm-up still sees the group taking heat: a shot asks first. Off the target the

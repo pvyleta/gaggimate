@@ -27,6 +27,8 @@ export function startBlock(state, { fromSteam = false } = {}) {
   if (!state?.connected) return START_BLOCK.DISCONNECTED;
   if (state.status?.mode === MODE_STEAM) {
     if (!fromSteam) return START_BLOCK.STEAM;
+    // A flush runs in Steam mode too. It reports its phase, the steam process none.
+    if (processActive(state.status) && state.status.process.l) return START_BLOCK.BUSY;
   } else if (processActive(state.status)) return START_BLOCK.BUSY;
   const system = state.status?.system;
   if (system && system.state !== 'ready') return START_BLOCK.NOT_READY;
