@@ -16,6 +16,7 @@ testPumpTool('Tube fill', {
   restart: 'Start tube fill',
   profileId: 'tube-fill',
   stopped: 'Stopped. The machine is in Standby.',
+  fromSteam: true,
 });
 
 for (const [what, seconds, text] of [
@@ -66,9 +67,12 @@ test('does not start above 98 °C', async ({ page, machine }) => {
   await expect(startButton(page)).toBeEnabled();
 });
 
-for (const [from, status] of [
+for (const [from, status, modes = [MODE.BREW, MODE.STANDBY]] of [
   ['Standby', { m: MODE.STANDBY }],
+  ['Water', { m: MODE.WATER }],
   ['the boost warm-up', { m: MODE.BREW, ct: 60, gwh: true }],
+  // By way of Standby: straight to Brew, the module would run its boiler fill first.
+  ['Steam', { m: MODE.STEAM, process: { a: 1 } }, [MODE.STANDBY, MODE.BREW, MODE.STANDBY]],
 ]) {
   test(`starts from ${from} and ends in Standby`, async ({ page, machine }) => {
     await page.clock.install();
@@ -86,6 +90,7 @@ for (const [from, status] of [
     machine.report();
     machine.finish();
     await expect(cardWith(page, CARD).getByText('Tube filled.')).toBeVisible();
+    expect(machine.sent('req:change-mode').map(r => r.mode)).toEqual(modes);
     expect(machine.status.m).toBe(MODE.STANDBY);
     await expectProfileRestored(machine);
   });

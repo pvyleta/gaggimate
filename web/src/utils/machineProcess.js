@@ -13,19 +13,21 @@ export const START_BLOCK = Object.freeze({
   NOT_READY: 'not-ready',
 });
 
-const MODE_STEAM = 2;
+export const MODE_STEAM = 2;
 
 export const processActive = status => status?.process?.a === 1;
 
 // Why a run may not start now, or null. With the socket down the module's state is unknown, so nothing starts; a
 // process still reported active, even one that is ending, blocks until a frame says it has ended. In Steam mode the module keeps
-// a steam process active while the boiler is hot, so waiting for its end does not help: the mode has to change first.
+// a steam process active while the boiler is hot, so waiting for its end does not help: the mode has to change first,
+// by hand, or by the run itself where it leaves Steam mode (`fromSteam`).
 // Unless its system state is ready (an error, an update, an autotune, no link to the controller), the module ignores both
 // the mode change and the start.
-export function startBlock(state) {
+export function startBlock(state, { fromSteam = false } = {}) {
   if (!state?.connected) return START_BLOCK.DISCONNECTED;
-  if (state.status?.mode === MODE_STEAM) return START_BLOCK.STEAM;
-  if (processActive(state.status)) return START_BLOCK.BUSY;
+  if (state.status?.mode === MODE_STEAM) {
+    if (!fromSteam) return START_BLOCK.STEAM;
+  } else if (processActive(state.status)) return START_BLOCK.BUSY;
   const system = state.status?.system;
   if (system && system.state !== 'ready') return START_BLOCK.NOT_READY;
   return null;

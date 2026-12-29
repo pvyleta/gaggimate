@@ -39,9 +39,10 @@ export function tubeFillProfile() {
 }
 
 // Why a tube fill may not start now, or null: startBlock()'s reasons, and a boiler that is too hot. The boost warm-up is
-// none: the firmware does not hold a run with a target this low, and its start ends the boost.
+// none: the firmware does not hold a run with a target this low, and its start ends the boost. Nor is Steam mode, which
+// the run leaves by itself.
 export function tubeFillBlock(state) {
-  const block = startBlock(state);
+  const block = startBlock(state, { fromSteam: true });
   if (block) return block;
   if (state.status.currentTemperature > TUBE_FILL_MAX_C) return TUBE_FILL_BLOCK.TOO_HOT;
   return null;

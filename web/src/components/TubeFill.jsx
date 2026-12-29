@@ -34,6 +34,7 @@ export default function TubeFill({ disabled = false }) {
 
   const startFill = () =>
     start(tubeFillProfile(), {
+      fromSteam: true,
       onEnd: ({ stopped, leftToOther, seenMs, elapsedMs }, log) => {
         if (leftToOther) return;
         if (stopped) log(t`Stopped. The machine is in Standby.`, 'warn');

@@ -483,7 +483,8 @@ void WebSocketHandler::publishState(unsigned long now) {
     doc["gact"] = controller->isGrindActive() ? 1 : 0;
     doc["up"] = updateAvailableProvider ? updateAvailableProvider() : false;
 #ifdef GM_GROUP_WARMUP
-    doc["gwh"] = controller->isBrewHeldByGroupWarmup(); // shots and flushes wait for the boost warm-up
+    doc["gwh"] = controller->isBrewHeldByGroupWarmup();  // shots wait for the boost warm-up
+    doc["gwf"] = controller->isFlushHeldByGroupWarmup(); // flushes do, with a cool profile selected too
     const Controller::GroupWarmupStatus gw = controller->getGroupWarmupStatus();
     doc["gwp"] = gw.phase; // 0 idle, 1 boost, 2 coast, 3 settle, 4 done
     doc["gwb"] = gw.boostSecondsLeft;

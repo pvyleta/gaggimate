@@ -27,8 +27,12 @@ const modes = machine => machine.sent('req:change-mode').map(r => r.mode);
 //   start, restart  the names of its start button, the first time and after a run that did not work out;
 //   profileId       the profile its run saves and selects;
 //   stopped         what it says after a Stop;
+//   fromSteam       set for a tool that starts in Steam mode too;
 //   shot            the file of a complete run, for a tool that reads its run from the shot history.
-export function testPumpTool(name, { open, card, start, restart, profileId, stopped, shot }) {
+export function testPumpTool(
+  name,
+  { open, card, start, restart, profileId, stopped, fromSteam = false, shot },
+) {
   test.describe(name, () => {
     const button = (page, name) => page.getByRole('button', { name, exact: true });
     const says = (page, text) =>
@@ -162,11 +166,15 @@ export function testPumpTool(name, { open, card, start, restart, profileId, stop
 
     for (const [reason, status, text] of [
       ['another process runs', { process: SHOT }, 'Another process is running on the machine.'],
-      [
-        'the machine is in Steam mode',
-        { m: MODE.STEAM, process: { a: 1 } },
-        'Leave Steam mode first.',
-      ],
+      ...(fromSteam
+        ? []
+        : [
+            [
+              'the machine is in Steam mode',
+              { m: MODE.STEAM, process: { a: 1 } },
+              'Leave Steam mode first.',
+            ],
+          ]),
       [
         'the machine is not ready',
         { sys: { s: 'error', m: 'Boiler too hot', c: 2 } },
