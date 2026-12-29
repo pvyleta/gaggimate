@@ -31,7 +31,7 @@ test('the profile sends 2 and 1 ml/s in turn through the group, heater off, for 
   assert.equal(TUBE_FILL_ML, 135);
 });
 
-test('nothing starts on a hot boiler, in the boost warm-up or without a connection', () => {
+test('nothing starts on a hot boiler or without a connection; the boost warm-up does not matter', () => {
   const state = (status, connected = true) => ({
     connected,
     status: { process: null, currentTemperature: 20, ...status },
@@ -39,7 +39,7 @@ test('nothing starts on a hot boiler, in the boost warm-up or without a connecti
   assert.equal(tubeFillBlock(state({})), null);
   assert.equal(tubeFillBlock(state({ currentTemperature: TUBE_FILL_MAX_C })), null);
   assert.equal(tubeFillBlock(state({ currentTemperature: 98.1 })), TUBE_FILL_BLOCK.TOO_HOT);
-  assert.equal(tubeFillBlock(state({ brewHeld: true })), TUBE_FILL_BLOCK.WARM_UP);
+  assert.equal(tubeFillBlock(state({ brewHeld: true })), null);
   assert.equal(tubeFillBlock(state({ process: { a: 1 } })), START_BLOCK.BUSY);
   assert.equal(tubeFillBlock(state({}, false)), START_BLOCK.DISCONNECTED);
 });

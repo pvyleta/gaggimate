@@ -1449,7 +1449,7 @@ Controller::GroupWarmupStatus Controller::getGroupWarmupStatus() const {
 // after a trip to Steam).
 bool Controller::isFlushHeldByGroupWarmup() const {
     std::lock_guard<std::recursive_mutex> guard(processMutex);
-    return groupWarmup.holdsBrew(millis());
+    return groupWarmup.holdsFlush(millis());
 }
 
 float Controller::applyGroupWarmup(float shownTarget, float boilerTarget, bool active) {

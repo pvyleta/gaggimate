@@ -655,9 +655,9 @@ void test_a_new_target_keeps_the_boost_and_the_hold() {
     TEST_ASSERT_FALSE(h.holdsBrew(2000));
 }
 
-// A boost cut short by a cool tool's profile (the kitchen-scale calibration at 30 C, 2026-12-25): its run starts on the
-// cool boiler, mid-boost or in the coast, while a shot at brewing temperature still waits and a hot boiler holds both.
-void test_a_cool_run_on_a_cool_boiler_is_not_held() {
+// A boost cut short by a cool tool's profile (the calibrations, tube fill): its run starts mid-boost or in the coast, on a
+// hot boiler too, while a shot at brewing temperature still waits. A flush waits until the boiler is cool.
+void test_a_cool_run_is_not_held() {
     const float cool = 30.4f; // 30 C shown, raw
     Warmup w;
     w.configure("", RATE, 6.0f);
@@ -670,8 +670,9 @@ void test_a_cool_run_on_a_cool_boiler_is_not_held() {
     TEST_ASSERT_FALSE(w.holdsBrew(3000));
     w.update(4000, 32.6f, 0.0f, cool, true, true);
     TEST_ASSERT_FALSE(w.holdsBrew(4000));
+    TEST_ASSERT_FALSE(w.holdsFlush(4000));
 
-    // A boosted boiler, hot: a cool profile picked in the coast waits.
+    // A boosted boiler, hot: a cool profile picked in the coast.
     Warmup h;
     h.configure("", RATE, 6.0f);
     Plant p;
@@ -682,7 +683,18 @@ void test_a_cool_run_on_a_cool_boiler_is_not_held() {
         p.step(p.duty(sp), 1.0f);
     }
     TEST_ASSERT_TRUE(p.tb > COOL_RUN_C);
-    h.update(s * 1000, p.tb, 0.0f, cool, true, true);
+    TEST_ASSERT_EQUAL_FLOAT(cool, h.update(s * 1000, p.tb, 0.0f, cool, true, true)); // the boost ends
+    TEST_ASSERT_FALSE(h.holdsBrew(s * 1000));
+    TEST_ASSERT_TRUE(h.holdsFlush(s * 1000));
+
+    // By way of standby, as the tube fill runs (#606). It does not free the shots that wait for the boiler.
+    s++;
+    h.update(s * 1000, p.tb, 0.0f, 0.0f, false, true);
+    s++;
+    TEST_ASSERT_EQUAL_FLOAT(cool, h.update(s * 1000, p.tb, 0.0f, cool, true, true));
+    TEST_ASSERT_FALSE(h.holdsBrew(s * 1000));
+    s++;
+    h.update(s * 1000, p.tb, 0.0f, TARGET, true, true);
     TEST_ASSERT_TRUE(h.holdsBrew(s * 1000));
 }
 
@@ -889,7 +901,7 @@ int main() {
     RUN_TEST(test_warm_start_does_not_boost);
     RUN_TEST(test_a_shot_during_the_boost_hands_back_at_once);
     RUN_TEST(test_a_new_target_keeps_the_boost_and_the_hold);
-    RUN_TEST(test_a_cool_run_on_a_cool_boiler_is_not_held);
+    RUN_TEST(test_a_cool_run_is_not_held);
     RUN_TEST(test_bad_reading_or_switch_off_hands_back);
     RUN_TEST(test_only_a_start_from_standby_boosts);
     RUN_TEST(test_a_start_waits_for_the_boiler_fill_at_power_on);
