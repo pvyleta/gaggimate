@@ -81,13 +81,14 @@ class ApChannelWatch {
         loud = 0;
     }
 
-    // blocked: a client is connected, or something runs that the radio must not disturb.
-    bool isDue(uint32_t now, bool blocked) {
-        if (blocked) {
+    // inUse: a client is connected, or something runs that the radio must not disturb; the watch starts over after it.
+    // joining: a try for the home Wi-Fi has the radio. It only delays: the tries come as often as the measurements.
+    bool isDue(uint32_t now, bool inUse, bool joining) {
+        if (inUse) {
             start(now);
             return false;
         }
-        if (now - since < INTERVAL_MS)
+        if (joining || now - since < INTERVAL_MS)
             return false;
         since = now;
         return true;

@@ -2,6 +2,7 @@
 #include <unity.h>
 
 #include "../../../src/display/util/ApChannel.h"
+#include "../../../src/display/util/HomeWifiRetry.h"
 
 void setUp() {}
 void tearDown() {}
@@ -71,10 +72,10 @@ void test_the_watch_gives_up_after_two_loud_measurements_in_a_row() {
 void test_the_watch_waits_while_a_client_is_connected() {
     ApChannelWatch watch;
     watch.start(0);
-    TEST_ASSERT_FALSE(watch.isDue(ApChannelWatch::INTERVAL_MS - 1, false));
-    TEST_ASSERT_TRUE(watch.isDue(ApChannelWatch::INTERVAL_MS, false));
-    TEST_ASSERT_FALSE(watch.isDue(ApChannelWatch::INTERVAL_MS * 3, true));
-    TEST_ASSERT_FALSE(watch.isDue(ApChannelWatch::INTERVAL_MS * 3 + 1, false));
+    TEST_ASSERT_FALSE(watch.isDue(ApChannelWatch::INTERVAL_MS - 1, false, false));
+    TEST_ASSERT_TRUE(watch.isDue(ApChannelWatch::INTERVAL_MS, false, false));
+    TEST_ASSERT_FALSE(watch.isDue(ApChannelWatch::INTERVAL_MS * 3, true, false));
+    TEST_ASSERT_FALSE(watch.isDue(ApChannelWatch::INTERVAL_MS * 3 + 1, false, false));
 }
 
 void test_one_strong_network_outweighs_several_weak_ones() {
@@ -100,6 +101,29 @@ void test_channels_without_overlap_do_not_count() {
     TEST_ASSERT_EQUAL_UINT8(6, channel.best());
 }
 
+// The tries for a home network that is away come a minute apart, as the measurements do.
+void test_the_watch_measures_between_the_tries_for_the_home_wifi() {
+    ApChannelWatch watch;
+    HomeWifiRetry retry;
+    watch.start(0);
+    retry.start(0);
+    int measurements = 0;
+    bool gaveUp = false;
+    uint32_t tryStarted = 0;
+    for (uint32_t now = 0; now < 5 * ApChannelWatch::INTERVAL_MS + 30000; now += 5) {
+        if (retry.update(now, false, false) == HomeWifiRetry::Action::Begin)
+            tryStarted = now;
+        if (retry.isTrying() && now - tryStarted >= 3400) // the station reports that the network is not there
+            retry.failed(now);
+        if (watch.isDue(now, false, retry.isTrying())) {
+            measurements++;
+            gaveUp = watch.measured(-73) || gaveUp;
+        }
+    }
+    TEST_ASSERT_GREATER_OR_EQUAL(4, measurements);
+    TEST_ASSERT_TRUE(gaveUp);
+}
+
 } // namespace
 
 int main(int, char **) {
@@ -112,6 +136,7 @@ int main(int, char **) {
     RUN_TEST(test_with_noise_everywhere_the_least_loud_wins);
     RUN_TEST(test_the_watch_gives_up_after_two_loud_measurements_in_a_row);
     RUN_TEST(test_the_watch_waits_while_a_client_is_connected);
+    RUN_TEST(test_the_watch_measures_between_the_tries_for_the_home_wifi);
     RUN_TEST(test_one_strong_network_outweighs_several_weak_ones);
     RUN_TEST(test_a_neighbouring_channel_counts);
     RUN_TEST(test_channels_without_overlap_do_not_count);

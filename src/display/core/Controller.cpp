@@ -735,8 +735,8 @@ void Controller::pollWifiJoin() {
         case HomeWifiRetry::Action::None:
             break;
         }
-        const bool blocked = WiFi.softAPgetStationNum() > 0 || isActive() || updating || homeWifiRetry.isTrying();
-        if (apChannelWatch.isDue(millis(), blocked)) {
+        const bool inUse = WiFi.softAPgetStationNum() > 0 || isActive() || updating;
+        if (apChannelWatch.isDue(millis(), inUse, homeWifiRetry.isTrying())) {
             const int noise = channelNoise(apChannelInUse);
             ESP_LOGI(LOG_TAG, "Noise on the access point's channel %u: %d dBm", apChannelInUse, noise);
             if (apChannelWatch.measured(noise))
