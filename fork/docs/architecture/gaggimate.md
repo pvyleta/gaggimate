@@ -228,7 +228,7 @@ after the join is given up. A scan, 5 s at most, tells which receives least from
 measurements, about a second, leave out a channel with noise above -85 dBm or out of the range (-115 dBm and below). If all
 are loud, it is the least loud one, and 6 when nothing tells them apart. While nobody is connected and nothing runs, the
 display measures its channel every minute, and after two loud results in a row it searches again and moves to a quiet one. A
-failed try for the home Wi-Fi can leave the access point on that network's channel; it then goes back to its own.
+failed try for the home Wi-Fi can leave the access point on that network's channel (DERIVED); it then goes back to its own.
 
 The scan alone would pick the wrong one. On the owner's wide display the access point was silent on channels 1 and 3, which
 looked the emptiest, because a strong source that is not Wi-Fi drowned the other networks there as well (BENCH 2026-12-29,

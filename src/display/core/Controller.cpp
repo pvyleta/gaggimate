@@ -698,6 +698,8 @@ void Controller::searchApChannel() {
         apSearch = ApSearch::Measuring;
         return;
     }
+    if (isActive() || updating) // the measurements and the opening of the access point would hold it up
+        return;
     if (apMeasured < ApChannel::COUNT * ApChannel::ROUNDS) {
         const size_t candidate = apMeasured++ % ApChannel::COUNT;
         const uint8_t channel = ApChannel::CANDIDATES[candidate];
