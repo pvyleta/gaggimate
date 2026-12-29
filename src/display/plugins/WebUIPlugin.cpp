@@ -12,6 +12,7 @@
 #include <display/plugins/BLEScalePlugin.h>
 #include <display/plugins/ShotHistoryPlugin.h>
 #include <display/util/BoilerStepText.h>
+#include <display/util/CaptivePortal.h>
 #include <display/util/IdleTurn.h>
 #include <display/webassets/web_ui_manifest.h>
 #include <esp32-hal-psram.h>
@@ -187,6 +188,10 @@ static const WebAsset *findWebAsset(const String &path) {
 }
 
 void WebUIPlugin::serveWebAsset(AsyncWebServerRequest *request) {
+    if (apMode && captive_portal::isForeignHost(request->host().c_str())) {
+        request->redirect(LOCAL_URL);
+        return;
+    }
     String path = request->url();
     if (path.isEmpty() || path == "/") {
         path = WEB_UI_INDEX_PATH;

@@ -48,6 +48,9 @@ PR 412:
 - since 2026-12-28 (#589): the start no longer waits for Wi-Fi before the controller link. After 10 s without a join the
   access point opens as before, and `HomeWifiRetry` keeps trying the saved network from there, which upstream does only at
   the next start;
+- since 2026-12-29 (#597): while the access point is open, `WebUIPlugin::serveWebAsset()` redirects a request for a foreign
+  host to `http://4.4.4.1/` (`src/display/util/CaptivePortal.h`). Upstream redirects a fixed list of paths, and a phone
+  that checks for the internet on another path got the web UI's 404 page;
 - since 2026-12-29 (#595): the access point opens on channel 1, 6 or 11, picked by a scan and by the noise, no longer always on
   the library's channel 1 (`src/display/util/ApChannel.h`).
 
