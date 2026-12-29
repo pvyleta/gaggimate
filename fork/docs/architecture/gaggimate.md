@@ -222,10 +222,11 @@ settings. The display prints the SSID, the password and the web UI's address on 
 read the login there; such a log therefore holds a password in plain text and stays out of the repository (AGENTS.md,
 hard rule 4).
 
-The access point opens on channel 1, 6 or 11 (`src/display/util/ApChannel.h`; the library's default is always 1). A scan of
-about 2 s, 5 s at most, tells which receives least from other networks, and three rounds of measurements, about a second,
-leave out a channel with noise above -85 dBm. Without a result it is 6. While nobody is connected and nothing runs, the
-display measures its channel every minute, and after two loud results in a row it searches again and moves.
+The access point opens on channel 1, 6 or 11 (`src/display/util/ApChannel.h`; the library's default is always 1), about 5 s
+after the join is given up. A scan, 5 s at most, tells which receives least from other networks, and three rounds of
+measurements, about a second, leave out a channel with noise above -85 dBm or out of the range (-115 dBm and below). If all
+are loud, it is the least loud one, and 6 when nothing tells them apart. While nobody is connected and nothing runs, the
+display measures its channel every minute, and after two loud results in a row it searches again and moves to a quiet one.
 
 The scan alone would pick the wrong one. On the owner's wide display the access point was silent on channels 1 and 3, which
 looked the emptiest, because a strong source that is not Wi-Fi drowned the other networks there as well (BENCH 2026-12-29,
