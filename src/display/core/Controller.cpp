@@ -680,7 +680,6 @@ void Controller::scanForApChannel() {
 void Controller::searchApChannel() {
     if (isApConnection && (isActive() || updating || WiFi.softAPgetStationNum() > 0)) {
         WiFi.scanDelete();
-        openAccessPoint(apChannelInUse); // the measurements may have left another one
         apSearch = ApSearch::None;
         apChannelWatch.start(millis());
         return;
@@ -712,7 +711,8 @@ void Controller::searchApChannel() {
         if (settings.getWifiSsid() != "" && settings.getWifiPassword() != "")
             homeWifiRetry.start(millis());
     } else {
-        openAccessPoint(apChannel.allLoud() ? apChannelInUse : apChannel.best()); // without a quiet one a move gains nothing
+        if (!apChannel.allLoud() && apChannel.best() != apChannelInUse) // without a quiet one a move gains nothing
+            openAccessPoint(apChannel.best());
     }
     apChannelWatch.start(millis());
 }
@@ -736,9 +736,11 @@ void Controller::pollWifiJoin() {
             break;
         }
         const bool blocked = WiFi.softAPgetStationNum() > 0 || isActive() || updating || homeWifiRetry.isTrying();
-        if (apChannelWatch.isDue(millis(), blocked) && apChannelWatch.measured(channelNoise(apChannelInUse))) {
-            ESP_LOGI(LOG_TAG, "Channel %u became noisy, looking for another", apChannelInUse);
-            scanForApChannel();
+        if (apChannelWatch.isDue(millis(), blocked)) {
+            const int noise = channelNoise(apChannelInUse);
+            ESP_LOGI(LOG_TAG, "Noise on the access point's channel %u: %d dBm", apChannelInUse, noise);
+            if (apChannelWatch.measured(noise))
+                scanForApChannel();
         }
         return;
     }
