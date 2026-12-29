@@ -35,6 +35,7 @@ export function ActionCard({
   warnings = [],
   systemMessage = '',
   brewHeld = false,
+  flushHeld = false,
   tooHot = false,
   brewGuard = null,
   startCooling,
@@ -48,7 +49,7 @@ export function ActionCard({
   const showStandby = mode === 0;
   const showSteam = mode === 2;
 
-  const showFlush = isBrewing && (isFlushing || (!isActive && !isFinished && !brewHeld)); // stays mounted while held
+  const showFlush = isBrewing && (isFlushing || (!isActive && !isFinished && !flushHeld)); // stays mounted while held
   const grindValue =
     grindTarget === 1 && volumetricAvailable
       ? `${grindTargetVolume}g`
@@ -180,6 +181,7 @@ ActionCard.propTypes = {
   warnings: PropTypes.array,
   systemMessage: PropTypes.string,
   brewHeld: PropTypes.bool,
+  flushHeld: PropTypes.bool,
   tooHot: PropTypes.bool,
   brewGuard: PropTypes.object,
   startCooling: PropTypes.func,

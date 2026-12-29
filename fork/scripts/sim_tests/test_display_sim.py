@@ -1092,6 +1092,68 @@ class GroupWarmupTests(SimTestCase):
             self.set_warmup(False)
             gm.set_mode(self.m, "standby")
 
+    def test_a_tube_fill_starts_from_steam_by_way_of_standby(self):
+        """#606: the web UI selects Standby first, which ends the steam process; then the run starts as from Standby."""
+        previous = self.default_profile()["id"]
+        gm.set_mode(self.m, "standby")
+        self.wait(["temp<80"], 240, "the boiler is below 98 C")
+        profile = {"id": "tube-fill", "label": "[Utility] Tube fill", "type": "pro", "temperature": 1, "utility": True,
+                   "phases": [{"name": "Tube fill 1", "phase": "brew", "valve": 1, "duration": 2, "temperature": 0,
+                               "transition": {"type": "instant", "duration": 0, "adaptive": True},
+                               "pump": {"target": "flow", "pressure": 0, "flow": 2}}]}
+        try:
+            gm.set_mode(self.m, "steam")
+            self.wait(["mode==steam", "target_temp>100"], 5, "steam heats the boiler")
+            gm.set_mode(self.m, "standby")
+            self.wait(["mode==standby", "process.active==false"], 3, "no steam process is left")
+            reply = self.m.request("req:profiles:save", {"profile": profile}, timeout=10)
+            self.assertFalse(reply.get("error"), reply)
+            self.select_profile("tube-fill")
+            gm.set_mode(self.m, "brew")
+            self.wait(["target_temp==1", "temp<98"], 5, "the heater stays off")
+            self.m.send({"tp": "req:process:activate"})
+            self.wait(["process.active==true", "process.phase==Tube fill 1"], 5, "the run starts")
+            self.wait(["process.active==false"], 10, "the run ends")
+        finally:
+            gm.set_mode(self.m, "standby")
+            self.select_profile(previous)
+            self.m.request("req:profiles:delete", {"id": "tube-fill"}, timeout=10)
+
+    def test_a_tube_fill_starts_during_the_boost_and_from_standby_after_it(self):
+        """#606: the web UI's Tube fill, with its 1 C target, does not wait for the boost's heat; a shot does."""
+        previous = self.default_profile()["id"]
+        self.select_profile(previous)
+        profile = {"id": "tube-fill", "label": "[Utility] Tube fill", "type": "pro", "temperature": 1, "utility": True,
+                   "phases": [{"name": "Tube fill 1", "phase": "brew", "valve": 1, "duration": 2, "temperature": 0,
+                               "transition": {"type": "instant", "duration": 0, "adaptive": True},
+                               "pump": {"target": "flow", "pressure": 0, "flow": 2}}]}
+        gm.set_mode(self.m, "standby")
+        self.wait(["temp<50"], 240, "the boiler cools in standby")
+        self.set_warmup(True)
+        try:
+            reply = self.m.request("req:profiles:save", {"profile": profile}, timeout=10)
+            self.assertFalse(reply.get("error"), reply)
+            for from_standby in (False, True):
+                self.brew_mode()
+                self.wait(["temp>65", "temp<95", "other.gwh==true"], 60, "the boost holds shots on a hot boiler")
+                if from_standby:
+                    gm.set_mode(self.m, "standby")
+                self.select_profile("tube-fill")
+                gm.set_mode(self.m, "brew")
+                self.wait(["target_temp==1", "other.gwh==false", "other.gwf==true", "temp>50"], 5, "only a flush is held")
+                self.m.send({"tp": "req:process:activate"})
+                self.wait(["process.active==true"], 5, "the run starts")
+                self.wait(["process.active==false"], 10, "the run ends")
+                gm.set_mode(self.m, "standby")
+                self.select_profile(previous)
+                self.wait(["mode==standby", "target_temp==0"], 5, "the heater stays off")
+                self.wait(["temp<50"], 240, "the boiler cools for the next boost")
+        finally:
+            self.set_warmup(False)
+            gm.set_mode(self.m, "standby")
+            self.select_profile(previous)
+            self.m.request("req:profiles:delete", {"id": "tube-fill"}, timeout=10)
+
 
 @fork_only
 class BrewGuardTests(SimTestCase):

@@ -16,6 +16,7 @@ testPumpTool('Tube fill', {
   restart: 'Start tube fill',
   profileId: 'tube-fill',
   stopped: 'Stopped. The machine is in Standby.',
+  fromSteam: true,
 });
 
 for (const [what, seconds, text] of [
@@ -57,14 +58,40 @@ test('only one tool runs at a time', async ({ page, machine }) => {
   await expect(cool).toBeEnabled();
 });
 
-test('does not start above 98 °C or in the boost warm-up', async ({ page, machine }) => {
+test('does not start above 98 °C', async ({ page, machine }) => {
   await open(page);
   machine.report({ ct: 99 });
   await expect(cardWith(page, CARD).getByText('The boiler is above 98 °C.')).toBeVisible();
   await expect(startButton(page)).toBeDisabled();
-  machine.report({ ct: 60, gwh: true });
-  await expect(cardWith(page, CARD).getByText('The machine is warming up.')).toBeVisible();
-  await expect(startButton(page)).toBeDisabled();
-  machine.report({ gwh: false });
+  machine.report({ ct: 98 });
   await expect(startButton(page)).toBeEnabled();
 });
+
+for (const [from, status, modes = [MODE.BREW, MODE.STANDBY]] of [
+  ['Standby', { m: MODE.STANDBY }],
+  ['Water', { m: MODE.WATER }],
+  ['the boost warm-up', { m: MODE.BREW, ct: 60, gwh: true }],
+  // By way of Standby: straight to Brew, the module would run its boiler fill first.
+  ['Steam', { m: MODE.STEAM, process: { a: 1 } }, [MODE.STANDBY, MODE.BREW, MODE.STANDBY]],
+]) {
+  test(`starts from ${from} and ends in Standby`, async ({ page, machine }) => {
+    await page.clock.install();
+    // As the module does: the boost holds no run with the tube fill's target.
+    const select = machine.handlers['req:profiles:select'];
+    machine.handlers['req:profiles:select'] = r => {
+      if (r.id === 'tube-fill') machine.report({ gwh: false });
+      return select(r);
+    };
+    await open(page);
+    machine.report(status);
+    await startButton(page).click();
+    await started(machine);
+    await page.clock.fastForward(90 * 1000);
+    machine.report();
+    machine.finish();
+    await expect(cardWith(page, CARD).getByText('Tube filled.')).toBeVisible();
+    expect(machine.sent('req:change-mode').map(r => r.mode)).toEqual(modes);
+    expect(machine.status.m).toBe(MODE.STANDBY);
+    await expectProfileRestored(machine);
+  });
+}

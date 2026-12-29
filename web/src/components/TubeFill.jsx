@@ -29,12 +29,12 @@ export default function TubeFill({ disabled = false }) {
 
   const blockText = block => {
     if (block === TUBE_FILL_BLOCK.TOO_HOT) return t`The boiler is above ${maxTemperature} °C.`;
-    if (block === TUBE_FILL_BLOCK.WARM_UP) return t`The machine is warming up.`;
     return startBlockText(block);
   };
 
   const startFill = () =>
     start(tubeFillProfile(), {
+      fromSteam: true,
       onEnd: ({ stopped, leftToOther, seenMs, elapsedMs }, log) => {
         if (leftToOther) return;
         if (stopped) log(t`Stopped. The machine is in Standby.`, 'warn');

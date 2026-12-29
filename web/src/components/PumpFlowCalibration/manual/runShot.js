@@ -13,6 +13,7 @@ import {
 } from '../constants.js';
 import { deleteProfile, restoreFailed, restoreProfile } from './putBack.js';
 import {
+  MODE_STEAM,
   START_BLOCK,
   processActive,
   processInFrame,
@@ -88,7 +89,8 @@ export function profileToRestore(selected, earlier = null) {
  * 'left-to-other' (brew mode was set: Standby is sent, or held back for another process), 'restore' and 'delete', again
  * for each time a lost connection makes the clean-up start over;
  * `keepShotAfterOther`, for a scale that weighs during the shot, so that water another process pumps later does not
- * change the weight; `fallbackProfileId`, see profileToRestore().
+ * change the weight; `fallbackProfileId`, see profileToRestore(); `fromSteam` to start in Steam mode too, which the run
+ * then leaves by way of Standby.
  *
  * Returns { stop, done }. stop() ends the run early. done resolves, after the clean-up, to { stopped, shot,
  * leftToOther }. leftToOther is set when another process was reported during the run or at its end: Standby was then
@@ -108,6 +110,7 @@ export function startCalibrationShot(
     onStep = () => {},
     keepShotAfterOther = false,
     fallbackProfileId = null,
+    fromSteam = false,
   },
 ) {
   const listeners = [];
@@ -273,8 +276,24 @@ export function startCalibrationShot(
     throw new Error(t`The mode or profile was changed on the machine, so this run did not start.`);
   };
 
+  // By way of Standby: from Steam straight to Brew the module runs the boiler fill, which would block this run. Standby
+  // ends the steam process.
+  const leaveSteam = async () => {
+    apiService.send({ tp: 'req:change-mode', mode: MODE_STANDBY });
+    const deadline = Date.now() + START_STATE_TIMEOUT_MS;
+    for (;;) {
+      const { status } = machine.value;
+      if (status.mode !== MODE_STEAM && !processActive(status)) return;
+      if (Date.now() >= deadline) break;
+      await new Promise(r => setTimeout(r, START_STATE_POLL_MS));
+    }
+    throw new Error(startBlockText(startBlock(machine.value)));
+  };
+
   // The steps up to the end of the process and, when recorded, its shot log. Refused at its start, it changes nothing.
   const runShot = async () => {
+    if (machine.value.status.mode === MODE_STEAM) await leaveSteam();
+    if (stopRequested) return { stopped: true, shot: null };
     onStep('save');
     await requestAccepted({ tp: 'req:profiles:save', profile }, profileRefusedText);
     onStep('select');
@@ -415,7 +434,7 @@ export function startCalibrationShot(
   const run = async () => {
     // Refused before anything on the machine changes; nothing to put back.
     const checkStart = () => {
-      const block = startBlock(machine.value);
+      const block = startBlock(machine.value, { fromSteam });
       if (block) throw new Error(startBlockText(block));
     };
     checkStart();
