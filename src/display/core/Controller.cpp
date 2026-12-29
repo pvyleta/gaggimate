@@ -678,6 +678,13 @@ void Controller::scanForApChannel() {
 
 // Runs from the main loop, one step a call, until the access point is open on the channel found.
 void Controller::searchApChannel() {
+    if (isApConnection && (isActive() || updating || WiFi.softAPgetStationNum() > 0)) {
+        WiFi.scanDelete();
+        openAccessPoint(apChannelInUse); // the measurements may have left another one
+        apSearch = ApSearch::None;
+        apChannelWatch.start(millis());
+        return;
+    }
     if (apSearch == ApSearch::Scanning) {
         const int found = WiFi.scanComplete(); // negative when it failed or is not through
         if (found == WIFI_SCAN_RUNNING && millis() - apScanStartedAt < WIFI_AP_SCAN_TIMEOUT_MS)
@@ -705,9 +712,7 @@ void Controller::searchApChannel() {
         if (settings.getWifiSsid() != "" && settings.getWifiPassword() != "")
             homeWifiRetry.start(millis());
     } else {
-        // Without a quiet channel a move gains nothing, and a client that came meanwhile keeps the channel it found.
-        const bool stay = apChannel.allLoud() || WiFi.softAPgetStationNum() > 0;
-        openAccessPoint(stay ? apChannelInUse : apChannel.best());
+        openAccessPoint(apChannel.allLoud() ? apChannelInUse : apChannel.best()); // without a quiet one a move gains nothing
     }
     apChannelWatch.start(millis());
 }
