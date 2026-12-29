@@ -307,10 +307,6 @@ msgstr "Erweiterte Hardware-Einstellungen"
 msgid "After the restart, reconnect to your Wi-Fi network and open Settings → Machine to configure your machine before use."
 msgstr "Verbinde dich nach dem Neustart wieder mit deinem Wi-Fi-Netzwerk und öffne Einstellungen → Maschine, um deine Maschine vor der Verwendung zu konfigurieren."
 
-#: src/pages/Drinks/index.jsx
-msgid "After the shot"
-msgstr ""
-
 #: src/pages/SetupWizard/MachineStep.jsx
 msgid "Alba add-on"
 msgstr "Alba-Add-on"
@@ -3605,10 +3601,6 @@ msgstr "Die Notizen für Shot #{shotId} konnten nicht geladen werden. Es wurde n
 msgid "Notes for shot #{shotId} could not be saved. Check the connection and reopen that shot before editing again."
 msgstr "Die Notizen für Shot #{shotId} konnten nicht gespeichert werden. Prüfe die Verbindung und öffne diesen Shot erneut, bevor du weiterbearbeitest."
 
-#: src/pages/Drinks/index.jsx
-msgid "Nothing"
-msgstr ""
-
 #: src/app/AppSettings.jsx
 msgid "Notifications"
 msgstr "Benachrichtigungen"
@@ -5517,10 +5509,6 @@ msgctxt "column preset"
 msgid "Standard"
 msgstr "Standard"
 
-#: src/pages/Drinks/index.jsx
-msgid "Standby"
-msgstr ""
-
 #: src/app/machineStatus.js
 #: src/pages/Home/utils.js
 #: src/pages/Settings/tabs/GeneralTab.jsx
@@ -5666,15 +5654,15 @@ msgstr "Statistik-Such-DSL"
 msgid "Std Dev"
 msgstr "Std.-Abw."
 
-#: src/pages/Drinks/index.jsx
-msgid "Steam"
-msgstr ""
-
 #: src/app/machineStatus.js
 #: src/pages/Home/utils.js
 msgctxt "machine mode"
 msgid "Steam"
 msgstr "Dampf"
+
+#: src/pages/Drinks/index.jsx
+msgid "Steam after the shot"
+msgstr ""
 
 #: src/pages/Home/cards/MachineLevelsCard.jsx
 msgid "Steam Boiler"

@@ -1,6 +1,7 @@
-// The page side of "Show the Wi-Fi password" in the guide's step 3 (fork/site/index.md).
+// "Show Wi-Fi password" on the flash page (fork/site/flash.md).
 
 import { readAccessPoint } from './module-log.js';
+import { wifiQrSvg } from './wifi-qr.js';
 
 const $ = id => document.getElementById(id);
 const ui = {
@@ -11,6 +12,7 @@ const ui = {
   ssid: $('wfp-ssid'),
   password: $('wfp-password'),
   copy: $('wfp-copy'),
+  qr: $('wfp-qr'),
 };
 
 const MESSAGES = {
@@ -35,6 +37,7 @@ async function start() {
   ui.start.disabled = true;
   ui.found.hidden = true;
   ui.password.textContent = '';
+  ui.qr.replaceChildren();
   showStatus('');
   try {
     const port = await navigator.serial.requestPort();
@@ -44,6 +47,7 @@ async function start() {
       ui.ssid.textContent = outcome.ssid;
       ui.password.textContent = outcome.password;
       ui.copy.textContent = 'Copy';
+      ui.qr.innerHTML = wifiQrSvg(outcome.ssid, outcome.password);
       ui.found.hidden = false;
       showStatus('');
     } else if (outcome.kind === 'open') {

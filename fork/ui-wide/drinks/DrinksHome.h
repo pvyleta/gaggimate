@@ -13,6 +13,7 @@
 #include <GuardView.h>
 #include <WarmUp.h>
 
+#include "DrinksRow.h"
 #include "DrinksWidgets.h"
 #include <WideUiFirst.h> // the wide layout's screens and objects, ahead of upstream's same-guarded headers
 
@@ -54,7 +55,7 @@ class DrinksHome {
 
   private:
     enum class Sheet : uint8_t { None, Status, Descale, Backflush };
-    static constexpr int kSheetActions = 7;
+    static constexpr int kSheetActions = 8;
     // What a selection changes on a drink's column, so that a tap restyles it without building the row again.
     struct Cell {
         lv_obj_t *button;
@@ -75,15 +76,17 @@ class DrinksHome {
     std::function<void(const drinks::Drink &)> _openDrink;
     lv_obj_t *_sheetButtons[kSheetActions]{};
     lv_obj_t *_topEdge = nullptr; // over the status bar: a swipe that starts there is the drinks'
-    lv_obj_t *_infoHit = nullptr; // a tap on the status bar's Wi-Fi icon opens the info screen
-    lv_point_t _infoPress{0, 0};
-    bool _infoMoved = false;
     std::function<bool()> _coveredBy;
     lv_obj_t *_downArrow = nullptr; // the sheet's arrow, in the status bar
     lv_obj_t *_sheetNames[kSheetActions]{};
     bool _sheetHasGrind = false;
     bool _sheetPlaced = false;
+    std::vector<int> _sheetColumns; // the action in each column of the sheet's row
+    int _sheetPressed = -1;         // the action whose button on the row's picture the touch began on
     void placeSheetActions();
+    bool prepareSheetRow(); // after a swipe and ahead of the next; true if it drew the row's picture
+    void onSheetPicture(int column, int x, lv_event_code_t code);
+    void sheetTouch(int action, lv_event_code_t code);
     std::function<void(const drinks::Drink &)> _idleDrink;
     warm_up::Tracker _warm;
 
@@ -102,11 +105,11 @@ class DrinksHome {
     lv_obj_t *_barTrack = nullptr;
     lv_obj_t *_bar = nullptr;
     lv_obj_t *_drinksView = nullptr;
-    lv_obj_t *_strip = nullptr; // the scrolling row of drinks
-    drinks_ui::Tint _tint;      // the multiply layer
-    lv_obj_t *_dots = nullptr;
+    drinks_ui::Tint _tint; // the multiply layer
     lv_obj_t *_sheet = nullptr;
-    lv_obj_t *_ask = nullptr; // asks before a backflush, before a descale, its rinse and after it
+    DrinksRow _sheetRow;
+    lv_obj_t *_dots = nullptr; // the sheet's: which of its buttons are in view
+    lv_obj_t *_ask = nullptr;  // asks before a backflush, before a descale, its rinse and after it
     lv_obj_t *_askTitle = nullptr;
     lv_obj_t *_askText = nullptr;
     lv_obj_t *_askLeft = nullptr; // the buttons' labels
@@ -130,11 +133,7 @@ class DrinksHome {
     std::string _selectedId;
     std::vector<Cell> _cells;
     std::vector<Look> _looks;
-    // While the row moves, a picture of it moves instead: one image is far quicker to draw than its buttons and labels.
-    lv_obj_t *_row = nullptr;  // the columns, as wide as all of them
-    lv_obj_t *_shot = nullptr; // the picture of _row, shown in its place while the row moves
-    lv_img_dsc_t _shotDsc{};
-    void *_shotBuf = nullptr;
+    DrinksRow _row;            // the drinks
     void *_underBuf = nullptr; // the drinks and the sheet, for a driver that pulls the sheet with the finger
     void *_sheetBuf = nullptr;
     uint32_t _pullBytes = 0;
@@ -142,14 +141,9 @@ class DrinksHome {
     uint32_t _version = 1;                                 // see DrinksPicture
     void changed();                                        // the drinks or the sheet look different
     ScreensEnum _fontScreen = static_cast<ScreensEnum>(0); // the screen the status bar's font was last set on
-    uint32_t _shotBytes = 0;
-    lv_coord_t _slidTo = 0;    // where the driver's slide settled
-    bool _pressOnShot = false; // the touch began on the picture, while the row settled
-    bool _shotHeld = false;    // the picture stays after a slide by the driver, for the next swipe
-    bool _shotStale = true;    // _row has changed since the picture was taken
-    bool _rowBuilt = false;    // the row's objects match _drinks; false: build them again
-    lv_color_t _ink{};         // the drinks' colour
-    int _inkStep = -2;         // _ink's step of the warm-up colour, -1 once warm
+    bool _rowBuilt = false;                                // the row's objects match _drinks; false: build them again
+    lv_color_t _ink{};                                     // the drinks' colour
+    int _inkStep = -2;                                     // _ink's step of the warm-up colour, -1 once warm
     int _dotsFirst = -1;
     int _dotsCount = -1;
     std::atomic<bool> _profilesChanged{false};
@@ -172,8 +166,6 @@ class DrinksHome {
     void applySelection();
     void applyInk(); // recolours the built row in place
     void updateDots();
-    void settleStrip(lv_anim_enable_t anim);
-    bool slideByDriver(); // the panel's driver slides the picture with the finger, where it can
     bool pullSheetByDriver(bool opening);
     void buildAsk();
     static void onAskButton(lv_event_t *e);
@@ -186,11 +178,9 @@ class DrinksHome {
     void startCleaning(Cleaning stage);
     bool cleaningRuns() const;
     void watchCleaning();
-    bool fading() const;    // the drinks still fade in over the number
-    void endFade();         // shows them in full at once
-    bool takePull();        // the pictures for pullSheetByDriver; false if it could not
-    bool takeShot();        // draws _row into the picture, if it changed; false if it could not
-    void showShot(bool on); // the picture in place of the row, or the row again
+    bool fading() const; // the drinks still fade in over the number
+    void endFade();      // shows them in full at once
+    bool takePull();     // the pictures for pullSheetByDriver; false if it could not
     void setTint(lv_color_t top, lv_color_t bottom);
     void showSheet(Sheet sheet);
     void touch();
@@ -202,9 +192,7 @@ class DrinksHome {
     static void onDrinkEvent(lv_event_t *e);
     static void onSheetButton(lv_event_t *e);
     static void onTopEdge(lv_event_t *e);
-    static void onInfo(lv_event_t *e);
     bool covered() const;
-    static void onStripScroll(lv_event_t *e);
 };
 
 #endif // DRINKS_HOME_H

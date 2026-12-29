@@ -73,15 +73,11 @@ The same pins as Gaggiuino.
 1. Unplug the machine and open it. The BlackPill stays in its socket.
 2. Wire the ST-Link to the BlackPill's 4-pin SWD header: **3V3 to 3.3V, DIO to SWDIO, CLK to SWCLK, GND to GND**. Plug
    the ST-Link into the PC.
-3. Once per PC, let programs reach the ST-Link (details on the [flasher's page](blackpill.md#the-usb-driver)):
-   - **Windows:** in [Zadig](https://zadig.akeo.ie/), *Options > List All Devices*, pick **STM32 STLink**, choose
-     **WinUSB**, *Install Driver*.
-   - **Linux:** install the `stlink-tools` or `openocd` package for its udev rule, then replug the ST-Link.
-   - **macOS:** nothing to do.
-4. Flash with the **[browser flasher](blackpill.md)** in Chrome or Edge. If it cannot be used, the fallback is
-   OpenOCD ([xPack build](https://github.com/xpack-dev-tools/openocd-xpack/releases) on Windows, `openocd` package on
-   Linux, `brew install open-ocd` on macOS) with the two `controller-stm32-blackpill-*.bin` files from the
-   [latest release](https://github.com/pvyleta/gaggimate/releases/latest), in their folder:
+3. Once per PC, set up [the ST-Link's USB driver](flash.md#the-usb-driver).
+4. Flash with the BlackPill card of the **[flash page](flash.md#blackpill)** in Chrome or Edge. <a id="openocd"></a>If it
+   cannot be used, the fallback is OpenOCD ([xPack build](https://github.com/xpack-dev-tools/openocd-xpack/releases) on
+   Windows, `openocd` package on Linux, `brew install open-ocd` on macOS) with the two `controller-stm32-blackpill-*.bin`
+   files from the [latest release](https://github.com/pvyleta/gaggimate/releases/latest), in their folder:
 
    ```
    openocd -f interface/stlink.cfg -f target/stm32f4x.cfg -c "init; reset halt; stm32f4x mass_erase 0; flash write_image controller-stm32-blackpill-bootloader.bin 0x08000000 bin; verify_image controller-stm32-blackpill-bootloader.bin 0x08000000 bin; flash write_image controller-stm32-blackpill-slot-a.bin 0x08004000 bin; verify_image controller-stm32-blackpill-slot-a.bin 0x08004000 bin; reset run; shutdown"
@@ -96,36 +92,12 @@ after a full erase, but are untested.
 ## Step 2: flash the ESP32-S3 module
 
 1. Connect the module's USB-C to the PC (on a two-port board, the one marked **COM** or **UART**).
-2. Click the button, pick the port, choose **Install** and allow the erase.
-
-<script type="module" src="https://unpkg.com/esp-web-tools@10.5.2/dist/web/install-button.js?module"></script>
-<esp-web-install-button manifest="firmware/manifest.json">
-  <button slot="activate">Install GaggiMate on the module</button>
-  <span slot="unsupported">Your browser cannot flash over USB. Use Chrome or Edge on a PC.</span>
-  <span slot="not-allowed">Open this page over https to flash.</span>
-</esp-web-install-button>
-
-If it cannot connect, hold **BOOT**, tap **RST**, release BOOT and try again. Without the browser:
-`esptool --chip esp32s3 erase_flash`, then
-`esptool --chip esp32s3 write_flash 0x0 display-headless-n16r8-factory.bin` (from the
-[latest release](https://github.com/pvyleta/gaggimate/releases/latest)).
+2. Install the same version with the Module card of the **[flash page](flash.md#module)**.
 
 ## Step 3: first start
 
-With the module still on USB, click the button, pick the port and note the name and password of the module's Wi-Fi.
-
-<div id="wfp" markdown="0">
-  <p><button id="wfp-start">Show the Wi-Fi password</button></p>
-  <p id="wfp-found" hidden>Wi-Fi <code id="wfp-ssid"></code>, password <code id="wfp-password"></code>
-    <button id="wfp-copy">Copy</button></p>
-  <p id="wfp-status" role="status"></p>
-  <p id="wfp-unsupported" hidden>Your browser cannot read the USB port. Use Chrome or Edge on a PC.</p>
-</div>
-<style>
-  #wfp-password { font-size: 1.2em; white-space: pre-wrap; user-select: all; }
-  #wfp-status:empty { display: none; }
-</style>
-<script type="module" src="module/wifi-password.js"></script>
+With the module still on USB, click **Show Wi-Fi password** on the [flash page](flash.md#wi-fi-password) and note the
+name and password of the module's Wi-Fi, or scan the QR code with your phone.
 
 1. Unplug the USB-C, close the machine, plug it in and switch it on. It stays in Standby for up to a minute while the
    module checks the controller.
@@ -137,8 +109,9 @@ With the module still on USB, click the button, pick the port and note the name 
 4. Put the machine in **Standby** and wait a minute: the boiler must not be heating. Then run **PID Autotune** once, with
    water in the tank.
 
-If the module later cannot join your Wi-Fi, it opens its own Wi-Fi again with the same password. To read it again, unplug the
-machine, connect the module's USB-C to the PC and use the button above.
+If the module later cannot join your Wi-Fi, it opens its own Wi-Fi again with the same password. To read the password again
+or change the home Wi-Fi, unplug the machine, connect the module's USB-C to the PC and use the
+[flash page](flash.md#wi-fi-password).
 
 ## Updates
 

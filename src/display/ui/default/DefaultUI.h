@@ -101,6 +101,7 @@ class DefaultUI {
     bool hasAccess() const { return apActive || wifiConnected; }
     bool isWelcomeActive() const { return welcomeActive; }
     bool isApActive() const { return apActive; }
+    const char *clockText() { return systemStatus.time(); } // as the status bar shows it, "" without a time
 #endif
 
     void markDirty() { rerender = true; }

@@ -18,9 +18,7 @@ test('a boiler above the limit takes the start button away and offers cooling', 
 
   machine.handlers['req:cool:start'] = () => null;
   await page.getByRole('button', { name: 'Cool the boiler' }).click();
-  await expect(page.getByRole('dialog')).toContainText(
-    'Boiler 157 °C, stops at 93 °C.',
-  );
+  await expect(page.getByRole('dialog')).toContainText('Boiler 157 °C, stops at 93 °C.');
   expect(machine.sent('req:cool:start')).toHaveLength(0);
   await page.getByRole('button', { name: 'Start cooling' }).click();
   await expect.poll(() => machine.sent('req:cool:start').length).toBe(1);
@@ -39,6 +37,28 @@ test('cooling is offered while the hold of a boost that Steam cut short still st
   await page.getByRole('button', { name: 'Cool the boiler' }).click();
   await page.getByRole('button', { name: 'Start cooling' }).click();
   await expect.poll(() => machine.sent('req:cool:start').length).toBe(1);
+});
+
+test('a boost can hold flushes only, and on older firmware holds both', async ({
+  page,
+  machine,
+}) => {
+  await page.goto('/');
+  const flush = page.getByRole('button', { name: 'Flush water' });
+  await expect(flush).toBeVisible();
+  machine.report({ gwh: true });
+  await expect(start(page)).toBeHidden();
+  await expect(flush).toBeHidden();
+  // A cool profile is selected.
+  machine.report({ gwh: false, gwf: true });
+  await expect(start(page)).toBeVisible();
+  await expect(flush).toBeHidden();
+  machine.report({ gwf: false });
+  await expect(flush).toBeVisible();
+  // The firmware is replaced by an older one while the page is open.
+  delete machine.status.gwf;
+  machine.report({ gwh: true });
+  await expect(flush).toBeHidden();
 });
 
 test('while it cools the dashboard counts down, stops on a press and says how it ended', async ({

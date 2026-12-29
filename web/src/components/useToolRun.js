@@ -34,7 +34,8 @@ export function useToolRun() {
   // onStatus(message) gets every status report during the run; onEnd(result, log) says how the run ended, result being
   // what startCalibrationShot() resolves to, with the time from the start to the run's last report (seenMs) and to its end
   // (elapsedMs, later than the real end when the connection was down).
-  const start = async (profile, { onStatus = () => {}, onEnd }) => {
+  // fromSteam: see startCalibrationShot().
+  const start = async (profile, { fromSteam = false, onStatus = () => {}, onEnd }) => {
     // Two runs at once would mix up which profile to put back.
     if (runRef.current || toolRuns.value > 0) return;
     setLogs([]);
@@ -45,6 +46,7 @@ export function useToolRun() {
     const run = startCalibrationShot(apiService, {
       profile,
       record: false,
+      fromSteam,
       log: pushLog,
       onStep: step => {
         if (step === 'start') startedAt = Date.now();

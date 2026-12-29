@@ -13,6 +13,8 @@
 #include <display/core/WarningManager.h>
 #include <display/core/process/Process.h>
 #include <display/drivers/Driver.h>
+#include <display/util/ApChannel.h>
+#include <display/util/HomeWifiRetry.h>
 #include <memory>
 #include <mutex>
 #include <vector>
@@ -80,10 +82,14 @@ class Controller {
     bool isGrindActive() const;
     bool isBrewActive() const;
     bool isUpdating() const;
+
+    // The home Wi-Fi still has time to answer after the start: too early to call it missing.
+    bool isWifiJoining() const { return wifiJoining; }
     bool isAutotuning() const;
     bool isReady() const;
 #ifdef GM_GROUP_WARMUP
     // The boost warm-up holds shots and flushes back: the boiler is above brew temperature (fork/display/GroupWarmup.h).
+    // With a cool profile selected it holds flushes only.
     bool isBrewHeldByGroupWarmup() const;
     bool isFlushHeldByGroupWarmup() const;
     struct GroupWarmupStatus {
@@ -267,7 +273,13 @@ class Controller {
     void setupWifi();
     void pollWifiJoin();
     void onWifiJoined();
-    void startAccessPoint();
+    void scanForApChannel();
+    void searchApChannel();
+    bool openAccessPoint(uint8_t channel);
+    void startAccessPoint(uint8_t channel);
+    void leaveAccessPoint();
+    void giveUpHomeWifi();
+    void returnToApChannel();
     void loadIdentity(bool radioReady);
 
     // Functional methods
@@ -401,7 +413,17 @@ class Controller {
     mutable std::mutex autotuneRestMutex; // the comms callbacks, the logic task and whoever changes the mode
 #endif
     bool isApConnection = false;
-    bool wifiJoining = false; // past the start's own wait, until joined or WIFI_CONNECT_TIMEOUT_MS
+    bool wifiJoining = false; // from the start until joined or WIFI_CONNECT_TIMEOUT_MS
+    enum class ApSearch { None, Scanning, Measuring };
+    ApSearch apSearch = ApSearch::None; // the search for the access point's channel, before it opens or when it turned noisy
+    unsigned long apScanStartedAt = 0;
+    ApChannel apChannel;
+    size_t apMeasured = 0;
+    uint8_t apChannelInUse = 0;
+    unsigned long apChannelReturnedAt = 0;
+    ApChannelWatch apChannelWatch;
+    HomeWifiRetry homeWifiRetry;
+    HomeWifiLoss homeWifiLoss;
     unsigned long wifiJoinStartedAt = 0;
     // WiFi up/down is signalled (flag only) from the Arduino WiFi event task and
     // acted on in loop(): doing server/socket/mDNS start-stop in that small-stack

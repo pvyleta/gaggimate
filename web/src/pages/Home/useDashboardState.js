@@ -48,7 +48,9 @@ export function useDashboardState() {
   const flushFinished = !!p?.u && isFinished;
   const isFlushing = flushPending || flushRunning;
   // The boost warm-up has the boiler above brew temperature: the firmware refuses shots and flushes.
+  // With a cool profile it refuses only flushes.
   const brewHeld = isBrewing && !isActive && !isFinished && !!s.brewHeld;
+  const flushHeld = isBrewing && !isActive && !isFinished && !!s.flushHeld;
   // The boiler is above the limit for a shot, and no warm-up is the reason: the firmware refuses shots, not flushes.
   const tooHot = isBrewing && !isActive && !isFinished && brewGuard?.hold === 'too-hot';
   // Shots are allowed again, but the warm-up still sees the group taking heat: a shot asks first. Off the target the
@@ -134,8 +136,8 @@ export function useDashboardState() {
   }, [flushRunning]);
   // A flush sent just before the hold reached this page was refused.
   useEffect(() => {
-    if (brewHeld) setFlushPending(false);
-  }, [brewHeld]);
+    if (flushHeld) setFlushPending(false);
+  }, [flushHeld]);
   // A finished flush clears itself; nobody wants to confirm a flush like a shot.
   useEffect(() => {
     if (flushFinished) apiService.send({ tp: 'req:process:clear' });
@@ -163,6 +165,7 @@ export function useDashboardState() {
     systemReady,
     systemMessage,
     brewHeld,
+    flushHeld,
     tooHot,
     brewGuard,
     isCooling,

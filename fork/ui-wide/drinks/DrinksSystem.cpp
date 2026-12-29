@@ -365,6 +365,23 @@ void DrinksSystem::show(View view) {
             lv_obj_move_foreground(o); // over the drinks screens built before it; the questions come later
 }
 
+// Whether the clock covers the screen the machine is on.
+bool DrinksSystem::updateIdleClock(uint32_t now) {
+    const bool question = _question && _question();
+    if (question && !_questionShown)
+        _questionAtMs = now;
+    _questionShown = question;
+    const lv_indev_t *touch = lv_indev_get_next(nullptr);
+    const unsigned long lastAction = _controller->getLastActionAt(); // read before the time, so that the difference cannot wrap
+    idle_clock::Input in;
+    in.machineIdleMs = millis() - lastAction;
+    in.touchIdleMs = std::min<uint32_t>(lv_disp_get_inactive_time(nullptr), now - _questionAtMs);
+    in.touching = touch != nullptr && touch->proc.state == LV_INDEV_STATE_PRESSED;
+    in.running = _controller->isActive();
+    in.hasTime = _ui->clockText()[0] != '\0';
+    return _idleClock.update(in);
+}
+
 void DrinksSystem::loop() {
     if (_standby == nullptr)
         return;
@@ -388,8 +405,21 @@ void DrinksSystem::loop() {
         break;
     }
     const uint32_t now = lv_tick_get();
+    const bool idle = updateIdleClock(now) && want != View::Standby && want != View::Welcome;
+    if (idle)
+        want = View::Standby;
     if (updateStart(now))
         want = View::Start;
+    if (idle != _idle && want != View::Start) {
+        _idle = idle;
+        _lastUpdateMs = 0;
+        if (idle || want != View::Standby) { // from the clock to standby only the line under it changes
+            const Settings &settings = _controller->getSettings();
+            _ui->setBrightness(idle ? settings.getStandbyBrightness() : settings.getMainBrightness());
+            if (Driver *panel = _ui->getPanelDriver())
+                panel->animateNextFrame(FrameAnimation{});
+        }
+    }
     show(want);
     if (_view == View::Hidden || _view == View::Start ||
         (now - _lastUpdateMs < kUpdateMs && _lastUpdateMs != 0 && !_ui->barDegreesChanged()))
@@ -428,12 +458,12 @@ bool DrinksSystem::updateFault() {
 void DrinksSystem::updateStandby() {
     if (updateFault())
         return;
-    const char *time = textOf(objects.time);
+    const char *time = _idle ? _ui->clockText() : textOf(objects.time);
     const bool hasTime = time[0] != '\0';
     bool moved = setText(_clock, hasTime ? time : "");
     setHidden(_clock, !hasTime);
     // Upstream works its status line out for its own standby screen, which stays under this one.
-    const char *status = textOf(objects.status);
+    const char *status = _idle ? "" : textOf(objects.status);
     const bool fault = _controller->isErrorState();
     lv_obj_set_style_text_color(_status, fault ? kFault : kAmber, 0);
     if (setText(_status, status)) {
@@ -442,6 +472,15 @@ void DrinksSystem::updateStandby() {
     }
     setHidden(_status, status[0] == '\0');
     setHidden(_wakeHint, status[0] != '\0');
+    // While the machine is on, its temperature in the hint's place tells it from standby.
+    char hint[16] = "Touch to wake";
+    if (_idle)
+        std::snprintf(hint, sizeof(hint), "%d\xC2\xB0", _ui->barDegrees());
+    if (setText(_wakeHint, hint)) {
+        lv_obj_set_style_text_color(_wakeHint, _idle ? kClockDim : kHintDim, 0);
+        lv_obj_update_layout(_wakeHint);
+        centreAt(_wakeHint, kWidth / 2, kHintY - 10);
+    }
     const bool idle = status[0] == '\0';
     // The large clock for a 24-hour time; a 12-hour one with its " PM" is too wide and takes the smaller font, still
     // dim. "00:00", the widest, measures about 390 px, well clear of the edges with the burn-in shifts below.
@@ -705,6 +744,8 @@ void DrinksSystem::onStartTap(lv_event_t *e) {
 }
 
 void DrinksSystem::onWake(lv_event_t *e) {
+    if (static_cast<DrinksSystem *>(lv_event_get_user_data(e))->_idle)
+        return; // the machine is awake: the touch only ends the clock
     if (!restedTouch())
         action_on_wakeup(e); // as upstream's standby: refused while not ready
 }

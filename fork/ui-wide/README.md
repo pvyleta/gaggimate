@@ -64,11 +64,11 @@ screens' dark themes get the same colours at the start. Every temperature on a s
 | Drink buttons | 112 px rings at x 67, 201, 335, 469, centre y 100; the name from y 164 down, up to three lines |
 | Badges | steam puff at the ring's top right, play at its bottom right |
 | Gestures | sideways: the row follows the finger and settles on a column; down: the status sheet; up: nothing (no menu, #423) |
-| Status sheet | pulled down by the finger; Standby, Flush, Steam, Water, Grind (with a grinder set up), Backflush and Descale (both ask first) along y 104, evenly spaced, 20 px in from the edges; seven in the row have smaller buttons and names; an up arrow to close |
+| Status sheet | pulled down by the finger; Standby, Flush, Steam, Water, Grind (with a grinder set up), Backflush, Descale (both ask first) and Wi-Fi (Info): 96 px rings on the drinks' columns, centre y 100, four in view; sideways: the row follows the finger and settles on a column, as the drinks do (`drinks/DrinksRow`), with a dot per button at y 216; it always opens on the first four; an up arrow to close |
 
 Coloured parts are drawn white and multiplied by one gradient layer (`LV_BLEND_MODE_MULTIPLY`). Fonts and icons are
 generated: `python fork/ui-wide/drinks/tools/gen_assets.py` writes `drinks/assets/`; never edit those by hand. The
-icons' drawings are in `web/src/pages/Drinks/drinkIcons.json`, which the web UI's Drinks page draws too.
+icons' and the steam mark's drawings are in `web/src/pages/Drinks/drinkIcons.json`, which the web UI's Drinks page draws too.
 The drinks replace the number once the boiler is at its target and no boost holds shots (`fork/display/WarmUp.h`); they
 fade in. While the group head still warms (#380, `fork/display/GroupView.h`), the status bar has one countdown,
 Group warm in N min, once the warm-up estimates it after the boost (Warming up or Group warming before that): amber while
@@ -97,10 +97,11 @@ the panel when the shot ends (weight against the target, else time against the p
 with a Graph button in the fourth column; leaving it goes back to the drinks, and the controller drops the shot once
 the brew has settled (4 s after its end). What the graph draws is kept by `fork/display/ShotTrace.h`.
 
-The drinks UI never shows upstream's menu (#423): every way to it leads to the drinks. A tap on the status bar's Wi-Fi
-icon opens Info (the web UI's QR code, the versions and the network); a tap or a swipe up leads back to the drinks. Past shots are in the web UI; the
+The drinks UI never shows upstream's menu (#423): every way to it leads to the drinks. Wi-Fi on the status
+sheet opens Info (the web UI's QR code, the versions and the network); a tap or a swipe up leads back to the drinks. Past shots are in the web UI; the
 display keeps no shot history. No other upstream screen shows either (`drinks/DrinksSystem`, `drinks/DrinksAsk`):
-the start (`fork/display/StartScreen.h`: a cup that fills with the display, the network and the controller, until the next screen can show complete, standby with its time), standby, which is also the fault screen (a large dim clock; with upstream's status line, red for a fault, a smaller bright one; all of it moves a few pixels each minute against burn-in), the
+the start (`fork/display/StartScreen.h`: a cup that fills with the display, the network and the controller, until the next screen can show complete, standby with its time), standby, which is also the fault screen (a large dim clock; with upstream's status line, red for a fault, a smaller bright one; all of it moves a few pixels each minute against burn-in; the
+same clock, with the boiler's temperature under it, covers the screen in use after ten minutes without a touch or a run, `fork/display/IdleClock.h`, and the heating's standby time does not depend on it), the
 first start's welcome, until its Continue or the web's setup, Info, the cleaning programs (a flush: water rising behind the seconds left, and Stop; a backflush: its step, the time and Stop, and the drink comes back after it; the descale: one tank, its size in the web's Settings > Machine, less 15 %, through the steam wand in 300 ml portions with soaks between, then the question to rinse the tank, the rinse with the same amount of water, and Done or Rinse again; `fork/display/DescalePlan.h`; a descale started on the web runs upstream's program) and the
 warning question have drinks versions; the profile picker leads to the drinks. The summary's graph is `drinks/DrinksGraph`: bar and ml/s on the left scale, the weight
 (or pump %) on the right, seconds along the bottom.
@@ -116,7 +117,7 @@ brew switch left on never brews: the switch acts only when it changes (`Controll
 
 Around the shot (`fork/display/DrinksPlugin`, #386): at start the default (first) drink is selected, so the machine heats
 for it and the brew switch starts it. A steam drink switches to steam when its shot ends (shots under 7.5 s excepted)
-and back to brew after its timeout; a standby drink goes to standby once the summary has shown.
+and back to brew after its timeout.
 
 ### Pictures of every screen
 

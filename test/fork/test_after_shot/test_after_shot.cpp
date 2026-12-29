@@ -59,11 +59,12 @@ void test_a_shot_stopped_by_hand_only_offers_steam() {
     TEST_ASSERT_FALSE(p.steamOffered());
 }
 
-void test_standby_after_the_shot() {
+void test_a_drink_without_steam_does_nothing() {
     Planner p;
-    const auto d = drink(drinks::AfterShot::Standby);
+    const auto d = drink(drinks::AfterShot::None);
     p.onShotStart(&d);
-    TEST_ASSERT_EQUAL(Action::Standby, static_cast<int>(p.onShotEnd(false, 27000, 0, true)));
+    TEST_ASSERT_EQUAL(Action::None, static_cast<int>(p.onShotEnd(false, 27000, 0, true)));
+    TEST_ASSERT_FALSE(p.steaming());
 }
 
 void test_short_utility_or_drinkless_shots_do_nothing() {
@@ -79,7 +80,7 @@ void test_short_utility_or_drinkless_shots_do_nothing() {
 
 void test_one_end_per_start() {
     Planner p;
-    const auto d = drink(drinks::AfterShot::Standby);
+    const auto d = drink(drinks::AfterShot::Steam);
     p.onShotStart(&d);
     p.onShotEnd(false, 27000, 0, true);
     TEST_ASSERT_EQUAL(Action::None, static_cast<int>(p.onShotEnd(false, 27000, 0, true)));
@@ -89,7 +90,7 @@ int main() {
     UNITY_BEGIN();
     RUN_TEST(test_steam_then_back_to_brew_after_the_timeout);
     RUN_TEST(test_leaving_steam_by_hand_cancels_the_return);
-    RUN_TEST(test_standby_after_the_shot);
+    RUN_TEST(test_a_drink_without_steam_does_nothing);
     RUN_TEST(test_short_utility_or_drinkless_shots_do_nothing);
     RUN_TEST(test_one_end_per_start);
     RUN_TEST(test_a_shot_stopped_by_hand_only_offers_steam);

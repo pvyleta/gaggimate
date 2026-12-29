@@ -15,7 +15,7 @@ export const TUBE_FILL_MAX_C = 98;
 // Below any room, so the heater stays off.
 const TUBE_FILL_TEMPERATURE = 1;
 
-export const TUBE_FILL_BLOCK = Object.freeze({ TOO_HOT: 'too-hot', WARM_UP: 'warm-up' });
+export const TUBE_FILL_BLOCK = Object.freeze({ TOO_HOT: 'too-hot' });
 
 // A utility profile, so the module does not save it to the shot history.
 export function tubeFillProfile() {
@@ -38,12 +38,12 @@ export function tubeFillProfile() {
   };
 }
 
-// Why a tube fill may not start now, or null: startBlock()'s reasons, a boiler that is too hot, and the boost warm-up,
-// during which the firmware starts nothing.
+// Why a tube fill may not start now, or null: startBlock()'s reasons, and a boiler that is too hot. The boost warm-up is
+// none: the firmware does not hold a run with a target this low, and its start ends the boost. Nor is Steam mode, which
+// the run leaves by itself.
 export function tubeFillBlock(state) {
-  const block = startBlock(state);
+  const block = startBlock(state, { fromSteam: true });
   if (block) return block;
-  if (state.status.brewHeld) return TUBE_FILL_BLOCK.WARM_UP;
   if (state.status.currentTemperature > TUBE_FILL_MAX_C) return TUBE_FILL_BLOCK.TOO_HOT;
   return null;
 }

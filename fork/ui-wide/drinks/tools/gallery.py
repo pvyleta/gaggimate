@@ -64,6 +64,7 @@ SCREENS = [
     ("A2", "welcome", "Welcome, on Wi-Fi", "First start, Wi-Fi set"),
     ("A3", "standby", "Standby", "Sheet"),
     ("A4", "standby-12h", "Standby, 12-hour clock", "12-hour clock in the settings"),
+    ("A8", "idle-clock", "Clock while on", "In brew, 10 minutes without a touch"),
     ("A7", "start-update", "Start", "Switched on; the line says Starting unless the controller is updated"),
     ("A6", "autotuning", "Autotune", "Autotune runs"),
     ("B1", "fault-controller", "No controller", "The controller does not answer"),
@@ -81,6 +82,7 @@ SCREENS = [
     ("D2", "home-scrolled", "Drinks, scrolled", "Swipe left"),
     ("D3", "home-group", "Group still warming", "Countdown in the status bar, green: a shot is possible"),
     ("D4", "sheet", "Sheet", "Swipe down"),
+    ("D6", "sheet-scrolled", "Sheet, scrolled", "Swipe left on the sheet"),
     ("D5", "home-group-wait", "No shot yet, group warming", "Countdown in amber: the boiler is off its target"),
     ("E1", "brew", "Ready", "Tap a drink"),
     ("E2", "brew-plan", "Profile graph", "Tap the brew screen"),
@@ -121,7 +123,7 @@ SCREENS = [
     ("J8", "cool-stalled", "Not cooling", "Boiler does not fall for 40 s"),
     ("J9", "cool-timeout", "Not cool yet", "3 min over, target not reached"),
     ("J10", "cool-tank", "Tank low while cooling", "Tank runs low"),
-    ("K1", "info", "Info", "Tap the Wi-Fi icon"),
+    ("K1", "info", "Info", "Wi-Fi on the sheet"),
 ]
 # What the simulator cannot show, with where it would be.
 UNREACHABLE = [
@@ -140,7 +142,7 @@ DRINKS = [
 COLUMN = {d["id"]: 67 + 134 * i for i, d in enumerate(DRINKS)}
 ACTION = (469, 104)  # Start, Stop, Graph, Steam
 NO, YES, OK = (178, 186), (358, 186), (268, 186)
-SHEET = {"standby": 54, "flush": 126, "steam": 197, "water": 269, "grind": 340, "backflush": 412, "descale": 483}
+SHEET = ("standby", "flush", "steam", "water", "grind", "backflush", "descale", "wifi")  # four in view, then the rest
 
 
 class Gallery:
@@ -228,7 +230,17 @@ class Gallery:
     def sheet(self, action=None):
         self.swipe(268, 40, 268, 220)
         if action:
-            self.tap(SHEET[action], 112, 1.5)
+            self.sheet_button(action)
+
+    def sheet_button(self, action):
+        index = SHEET.index(action)
+        if index >= 4:
+            self.scroll_sheet()
+        self.tap(67 + 134 * (index % 4), 100, 1.5)
+
+    def scroll_sheet(self):
+        for _ in range(2):  # to its end, however far one swipe throws it
+            self.swipe(480, 100, 60, 100, 1.8)
 
     # --- the screens, in the order that costs least ------------------------------------------------------------------------
 
@@ -244,6 +256,11 @@ class Gallery:
         time.sleep(6)  # the clock's text follows a few seconds later
         self.snap("standby-12h")
         self.settings(clock24hFormat="true")
+        self.home()
+        self.post("/sim/clock?after=1")
+        time.sleep(3)
+        self.snap("idle-clock")
+        self.post("/sim/clock?after=0")
 
     def welcome(self, name):
         time.sleep(8)  # past the controller's update
@@ -318,10 +335,12 @@ class Gallery:
         self.group("state=warm")
         self.sheet()
         self.snap("sheet")
-        self.tap(SHEET["descale"], 112)
+        self.scroll_sheet()
+        self.snap("sheet-scrolled")
+        self.sheet_button("descale")
         self.snap("descale-ask")
         self.tap(*NO)
-        self.tap(375, 14)
+        self.sheet("wifi")
         self.snap("info")
         self.tap(268, 212)
 

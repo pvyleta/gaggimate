@@ -1092,6 +1092,68 @@ class GroupWarmupTests(SimTestCase):
             self.set_warmup(False)
             gm.set_mode(self.m, "standby")
 
+    def test_a_tube_fill_starts_from_steam_by_way_of_standby(self):
+        """#606: the web UI selects Standby first, which ends the steam process; then the run starts as from Standby."""
+        previous = self.default_profile()["id"]
+        gm.set_mode(self.m, "standby")
+        self.wait(["temp<80"], 240, "the boiler is below 98 C")
+        profile = {"id": "tube-fill", "label": "[Utility] Tube fill", "type": "pro", "temperature": 1, "utility": True,
+                   "phases": [{"name": "Tube fill 1", "phase": "brew", "valve": 1, "duration": 2, "temperature": 0,
+                               "transition": {"type": "instant", "duration": 0, "adaptive": True},
+                               "pump": {"target": "flow", "pressure": 0, "flow": 2}}]}
+        try:
+            gm.set_mode(self.m, "steam")
+            self.wait(["mode==steam", "target_temp>100"], 5, "steam heats the boiler")
+            gm.set_mode(self.m, "standby")
+            self.wait(["mode==standby", "process.active==false"], 3, "no steam process is left")
+            reply = self.m.request("req:profiles:save", {"profile": profile}, timeout=10)
+            self.assertFalse(reply.get("error"), reply)
+            self.select_profile("tube-fill")
+            gm.set_mode(self.m, "brew")
+            self.wait(["target_temp==1", "temp<98"], 5, "the heater stays off")
+            self.m.send({"tp": "req:process:activate"})
+            self.wait(["process.active==true", "process.phase==Tube fill 1"], 5, "the run starts")
+            self.wait(["process.active==false"], 10, "the run ends")
+        finally:
+            gm.set_mode(self.m, "standby")
+            self.select_profile(previous)
+            self.m.request("req:profiles:delete", {"id": "tube-fill"}, timeout=10)
+
+    def test_a_tube_fill_starts_during_the_boost_and_from_standby_after_it(self):
+        """#606: the web UI's Tube fill, with its 1 C target, does not wait for the boost's heat; a shot does."""
+        previous = self.default_profile()["id"]
+        self.select_profile(previous)
+        profile = {"id": "tube-fill", "label": "[Utility] Tube fill", "type": "pro", "temperature": 1, "utility": True,
+                   "phases": [{"name": "Tube fill 1", "phase": "brew", "valve": 1, "duration": 2, "temperature": 0,
+                               "transition": {"type": "instant", "duration": 0, "adaptive": True},
+                               "pump": {"target": "flow", "pressure": 0, "flow": 2}}]}
+        gm.set_mode(self.m, "standby")
+        self.wait(["temp<50"], 240, "the boiler cools in standby")
+        self.set_warmup(True)
+        try:
+            reply = self.m.request("req:profiles:save", {"profile": profile}, timeout=10)
+            self.assertFalse(reply.get("error"), reply)
+            for from_standby in (False, True):
+                self.brew_mode()
+                self.wait(["temp>65", "temp<95", "other.gwh==true"], 60, "the boost holds shots on a hot boiler")
+                if from_standby:
+                    gm.set_mode(self.m, "standby")
+                self.select_profile("tube-fill")
+                gm.set_mode(self.m, "brew")
+                self.wait(["target_temp==1", "other.gwh==false", "other.gwf==true", "temp>50"], 5, "only a flush is held")
+                self.m.send({"tp": "req:process:activate"})
+                self.wait(["process.active==true"], 5, "the run starts")
+                self.wait(["process.active==false"], 10, "the run ends")
+                gm.set_mode(self.m, "standby")
+                self.select_profile(previous)
+                self.wait(["mode==standby", "target_temp==0"], 5, "the heater stays off")
+                self.wait(["temp<50"], 240, "the boiler cools for the next boost")
+        finally:
+            self.set_warmup(False)
+            gm.set_mode(self.m, "standby")
+            self.select_profile(previous)
+            self.m.request("req:profiles:delete", {"id": "tube-fill"}, timeout=10)
+
 
 @fork_only
 class BrewGuardTests(SimTestCase):
@@ -1227,8 +1289,9 @@ class BrewGuardTests(SimTestCase):
 
 
 WIDE = os.environ.get("GM_SIM_ENV") == "display-sim-wide"
-# The x of the drinks' sheet's buttons with a grinder set up, as the simulator starts; their middle is at y 104.
-SHEET = {"standby": 54, "flush": 126, "steam": 197, "water": 269, "grind": 340, "backflush": 412, "descale": 483}
+# The columns of the drinks' sheet with a grinder set up, as the simulator starts: four in view, the rest a swipe further.
+SHEET = ("standby", "flush", "steam", "water", "grind", "backflush", "descale", "wifi")
+SHEET_X = {name: 67 + 134 * (i % 4) for i, name in enumerate(SHEET)}  # their middle is at y 100
 
 
 @fork_only
@@ -1301,7 +1364,7 @@ class WideLayoutTests(SimTestCase):
         # The drinks home (#384) covers the brew screen, and has no menu (#423): water is on its sheet.
         self.post("/sim/tap?x=268&y=40&tox=268&toy=220")
         time.sleep(1.0)
-        self.tap(SHEET["water"], 112)
+        self.tap(SHEET_X["water"], 100)
         self.wait(["mode==water"], 5, "water from the sheet")
         self.tap(430, 112)  # the action button, the same spot on every screen
         self.wait(["process.active==true"], 5, "the water button")
@@ -1383,6 +1446,19 @@ class DrinksScreenTest(SimTestCase):
         self.post(f"/sim/tap?x={x}&y={y}" + (f"&tox={tox}&toy={toy}" if tox is not None else "")
                   + (f"&reads={reads}" if reads else ""))
         time.sleep(1.0)
+
+    def sheet(self, action=None):
+        """Pulls the sheet down and taps one of its buttons, scrolling its row where that is out of view."""
+        self.tap(268, 40, 268, 220)
+        if action is not None:
+            if SHEET.index(action) >= 4:
+                self.scroll_sheet()
+            self.tap(SHEET_X[action], 100)
+
+    def scroll_sheet(self):
+        for _ in range(2):  # to its end, however far one swipe throws it
+            self.tap(480, 100, 60, 100)
+            time.sleep(0.8)  # it settles
 
     def pixel(self, x, y):
         bmp = self.post("/sim/screenshot")
@@ -1486,11 +1562,11 @@ class DrinksHomeTests(DrinksScreenTest):
         self.tap(469, 172, reads=50)  # 1.5 s below Stop, as when the touch chip reports the press beside it
         self.wait(["process.active==false"], 5, "a long touch still stops the shot")
         self.tap(268, 120, 268, 20)  # back to the drinks
-        self.tap(268, 40, 268, 220)  # the sheet
-        self.tap(SHEET["steam"], 112, reads=50)  # 1.5 s on Steam
+        self.sheet()
+        self.tap(SHEET_X["steam"], 100, reads=50)  # 1.5 s on Steam
         time.sleep(1)  # until it lifts
         self.wait(["mode==brew"], 3, "the touch that rested on Steam changed nothing")
-        self.tap(SHEET["steam"], 112)
+        self.tap(SHEET_X["steam"], 100)
         self.wait(["mode==steam"], 5, "a tap on Steam still switches")
 
     def test_a_double_tap_on_the_last_drink_does_not_brew(self):
@@ -1578,8 +1654,7 @@ class DrinksHomeTests(DrinksScreenTest):
 
     def test_swipe_down_opens_the_sheet(self):
         self.home([{"id": "t-a", "name": "A", "weight": 36}])
-        self.tap(268, 40, 268, 220)
-        self.tap(SHEET["steam"], 112)
+        self.sheet("steam")
         self.wait(["mode==steam"], 5, "steam from the sheet")
 
     def test_the_bars_text_keeps_clear_of_the_warnings(self):
@@ -1615,17 +1690,16 @@ class DrinksHomeTests(DrinksScreenTest):
     def test_a_swipe_from_the_top_edge_opens_the_sheet(self):
         self.home([{"id": "t-a", "name": "A", "weight": 36}])
         self.tap(150, 0, 150, 200)  # starts on the status bar, as a finger from above the panel does
-        self.tap(SHEET["steam"], 112)
+        self.tap(SHEET_X["steam"], 100)
         self.wait(["mode==steam"], 5, "steam from the sheet")
 
     def test_flush_from_the_sheet(self):
         self.home([{"id": "t-a", "name": "A", "weight": 36}])
         self.assertNotEqual(self.get_json("/api/settings").get("flushDuration", 5), 0)  # a timed flush: a tap runs it
-        self.tap(268, 40, 268, 220)
-        self.tap(SHEET["flush"], 112, SHEET["flush"], 40)  # a swipe up that starts on Flush closes the sheet and flushes nothing
+        self.sheet()
+        self.tap(SHEET_X["flush"], 100, SHEET_X["flush"], 40)  # a swipe up that starts on Flush closes the sheet and flushes nothing
         self.assert_stays_idle()
-        self.tap(268, 40, 268, 220)
-        self.tap(SHEET["flush"], 112)
+        self.sheet("flush")
         self.wait(["process.active==true"], 5, "flush from the sheet")
 
     def test_a_held_flush_starts_only_on_a_still_press(self):
@@ -1633,34 +1707,30 @@ class DrinksHomeTests(DrinksScreenTest):
         duration = self.get_json("/api/settings").get("flushDuration", 5)
         self.m.http("POST", "/api/settings", form={"flushDuration": 0})
         self.addCleanup(lambda: self.m.http("POST", "/api/settings", form={"flushDuration": duration}))
-        self.tap(268, 40, 268, 220)
-        self.tap(SHEET["flush"], 112, SHEET["flush"], 40)  # a swipe up that starts on Flush closes the sheet and runs no pump
+        self.sheet()
+        self.tap(SHEET_X["flush"], 100, SHEET_X["flush"], 40)  # a swipe up that starts on Flush closes the sheet and runs no pump
         self.assert_stays_idle()
-        self.tap(268, 40, 268, 220)
-        self.tap(SHEET["flush"], 112, reads=3)  # a quick tap: shorter than the hold
+        self.sheet()
+        self.tap(SHEET_X["flush"], 100, reads=3)  # a quick tap: shorter than the hold
         self.assert_stays_idle()
-        self.tap(268, 40, 268, 220)
-        self.tap(SHEET["flush"], 112, SHEET["flush"], 30, reads=30)  # a slow swipe up from Flush, about 0.9 s
+        self.sheet()
+        self.tap(SHEET_X["flush"], 100, SHEET_X["flush"], 30, reads=30)  # a slow swipe up from Flush, about 0.9 s
         self.assert_stays_idle()
-        self.tap(268, 40, 268, 220)
-        self.tap(SHEET["flush"], 112, reads=60)  # held about 1.8 s
+        self.sheet()
+        self.tap(SHEET_X["flush"], 100, reads=60)  # held about 1.8 s
         self.wait(["process.active==true"], 2, "a held flush")
         self.wait(["process.active==false"], 5, "the flush ends with the release")
 
     def test_descale_asks_first_and_the_drink_comes_back(self):
         self.home([{"id": "t-a", "name": "A", "weight": 36}])
         drink_profile = self.m.status()["profile"]
-        descale = (SHEET["descale"], 112)
-        self.tap(268, 40, 268, 220)
-        self.tap(*descale)
+        self.sheet("descale")
         self.tap(268, 100, 268, 220)  # a swipe on the question: as Cancel
         self.assert_stays_idle()
-        self.tap(268, 40, 268, 220)
-        self.tap(*descale)
+        self.sheet("descale")
         self.tap(178, 186)  # Cancel
         self.assert_stays_idle()
-        self.tap(268, 40, 268, 220)
-        self.tap(*descale)
+        self.sheet("descale")
         self.tap(358, 186)  # Start
         self.wait(["process.active==true"], 5, "the descale")
         self.assertIn("Descale", self.m.status()["profile"])
@@ -1695,8 +1765,7 @@ class DrinksHomeTests(DrinksScreenTest):
         self.assertGreaterEqual(self.get_json("/api/settings")["shotsSinceBackflush"], 1)
 
         def ask():
-            self.tap(268, 40, 268, 220)
-            self.tap(SHEET["backflush"], 112)
+            self.sheet("backflush")
 
         ask()
         self.tap(268, 100, 268, 220)  # a swipe on the question: as Cancel
@@ -1729,8 +1798,7 @@ class DrinksHomeTests(DrinksScreenTest):
         self.home([{"id": "t-a", "name": "A", "weight": 36}])
         drink_profile = self.m.status()["profile"]
         self.addCleanup(lambda: self.post("/sim/boiler?temp=93&hold=0"))
-        self.tap(268, 40, 268, 220)
-        self.tap(SHEET["backflush"], 112)
+        self.sheet("backflush")
         self.post("/sim/boiler?temp=120&hold=1")
         time.sleep(2)
         self.tap(358, 186)  # Start: nothing, and nothing later
@@ -1742,16 +1810,35 @@ class DrinksHomeTests(DrinksScreenTest):
         self.m.http("POST", "/api/settings", form={"altRelayFunction": 0})
         self.addCleanup(lambda: self.m.http("POST", "/api/settings", form={"altRelayFunction": relay}))
         self.home([{"id": "t-a", "name": "A", "weight": 36}])
-        self.tap(268, 40, 268, 220)
-        self.tap(310, 112)  # Water, fourth of six
-        self.wait(["mode==water"], 5, "water from the sheet")
-        self.tap(268, 200, 268, 30)
-        self.wait(["mode==brew"], 5, "back to the drinks")
-        self.tap(268, 40, 268, 220)
-        self.tap(392, 112)  # Backflush, the fifth
+        self.sheet()
+        self.scroll_sheet()
+        self.tap(201, 100)  # seven buttons, the last four in view: Water, Backflush, Descale, Wi-Fi
         self.tap(358, 186)
         self.wait(["process.active==true"], 5, "the backflush")
         self.assertIn("Backflush", self.m.status()["profile"])
+
+    def test_the_sheet_scrolls_and_opens_on_its_first_buttons(self):
+        """#592: four buttons in view; a sideways swipe shows the rest, and the next time it starts over."""
+        self.home([{"id": "t-a", "name": "A", "weight": 36}])
+        self.sheet()
+        first = self.post("/sim/screenshot")
+        self.scroll_sheet()
+        self.assertNotEqual(self.post("/sim/screenshot"), first, "the row did not move")
+        self.assert_stays_idle()  # the swipe pressed none of the buttons it passed
+        self.assertEqual(self.m.status()["mode"], "brew")
+        self.tap(67, 180, 67, 40)  # up from a scrolled row closes the sheet
+        self.assertTrue(self.drinks_shown(), "the swipe up did not close the scrolled sheet")
+        self.sheet("water")
+        self.wait(["mode==water"], 5, "the first buttons again")
+        self.tap(268, 200, 268, 30)
+        self.wait(["mode==brew"], 5, "back to the drinks")
+        self.sheet()
+        self.scroll_sheet()
+        for _ in range(2):  # and back
+            self.tap(60, 100, 480, 100)
+            time.sleep(0.8)
+        self.tap(SHEET_X["water"], 100)
+        self.wait(["mode==water"], 5, "the first buttons after a swipe back")
 
     def test_choosing_a_drink_restarts_the_standby_time(self):
         """#564: a drink with the profile already selected changes nothing on the machine, but is use all the same."""
@@ -1794,8 +1881,7 @@ class DrinksHomeTests(DrinksScreenTest):
                 self.assertLess(time.monotonic(), deadline, f"the program did not end: {seen}")
                 self.m.receive(0.3)
 
-        self.tap(268, 40, 268, 220)
-        self.tap(SHEET["descale"], 112)
+        self.sheet("descale")
         self.tap(358, 186)  # Start
         self.wait(["process.active==true"], 5, "the descale")
         seen = phases_until_idle(180)
@@ -1812,9 +1898,12 @@ class DrinksHomeTests(DrinksScreenTest):
         self.assertTrue(self.drinks_shown(), "Done did not lead to the drinks")
         self.assertEqual(self.m.status()["profile"], drink_profile)
 
-    def test_the_wifi_icon_opens_info(self):
+    def test_the_sheets_wifi_button_opens_info(self):
+        """#592: Info is on the sheet; the status bar's icon only shows."""
         self.home([{"id": "t-a", "name": "A", "weight": 36}])
         self.tap(375, 14)  # beside the status bar's Wi-Fi icon
+        self.assertTrue(self.drinks_shown(), "the status bar still opens Info")
+        self.sheet("wifi")
         self.assertFalse(self.drinks_shown(), "Info did not open")
         # The welcome's code comes from the same fill; the welcome itself shows only on a fresh start.
         self.assertLess(self.dark_pixels(33, 33, 207, 207), 0.8 * 174 * 174, "Info's code is empty")
@@ -1822,22 +1911,15 @@ class DrinksHomeTests(DrinksScreenTest):
         self.assertFalse(self.drinks_shown(), "a sideways swipe closed Info")
         self.tap(268, 212)  # a tap: the drinks
         self.assertTrue(self.drinks_shown(), "Info did not lead back to the drinks")
-        self.tap(385, 10, 385, 200)  # a swipe down that starts on the icon: the sheet, not Info
-        self.tap(SHEET["water"], 112)  # Water, on the sheet
-        self.wait(["mode==water"], 5, "the sheet from a swipe begun on the icon")
-        self.tap(268, 200, 268, 30)
-        self.wait(["mode==brew"], 5, "back to the drinks")
-        self.tap(67, 104)  # the brew screen: the icon is not there
-        self.tap(375, 14)
-        self.tap(268, 220, 268, 30)  # up: the drinks, with no Info under the brew screen
-        self.assertTrue(self.drinks_shown(), "the icon opened Info under the brew screen")
+        self.tap(385, 10, 385, 200)  # a swipe down that starts on the bar's icons: the sheet
+        self.tap(SHEET_X["water"], 100)
+        self.wait(["mode==water"], 5, "the sheet from a swipe begun on the icons")
 
     def test_no_menu_ever_and_the_sheet_holds_its_places(self):
         self.home([{"id": "t-a", "name": "A", "weight": 36}])
         self.tap(268, 220, 268, 30)  # up: nothing
         self.assertTrue(self.drinks_shown(), "the swipe up left the drinks")
-        self.tap(268, 40, 268, 220)
-        self.tap(SHEET["grind"], 112)  # Grind: a grinder on the alt relay is the default
+        self.sheet("grind")  # Grind: a grinder on the alt relay is the default
         self.wait(["mode==grind"], 5, "grind from the sheet")
         self.tap(268, 200, 268, 30)  # up: back to the drinks
         self.wait(["mode==brew"], 5, "the swipe up back to brew")
@@ -1852,15 +1934,13 @@ class DrinksHomeTests(DrinksScreenTest):
     def test_water_and_grind_start_and_stop_in_the_drinks_look(self):
         self.home([{"id": "t-a", "name": "A", "weight": 36}])
         for mode, active in (("water", "process.active"), ("grind", "grind_active")):
-            self.tap(268, 40, 268, 220)
-            self.tap(SHEET[mode], 112)
+            self.sheet(mode)
             self.wait([f"mode=={mode}"], 5, f"{mode} from the sheet")
             self.assertTrue(self.mode_screen_shown(), f"no drinks-look {mode} screen")
             self.tap(469, 190, 469, 60)  # a swipe up begun on Start: back to the drinks, nothing runs
             self.wait(["mode==brew"], 5, "the swipe up")
             self.assert_stays_idle()
-            self.tap(268, 40, 268, 220)
-            self.tap(SHEET[mode], 112)
+            self.sheet(mode)
             self.wait([f"mode=={mode}"], 5, f"{mode} again")
             self.tap(*self.ACTION)
             self.wait([f"{active}==" + ("true" if mode == "water" else "1")], 5, f"Start runs {mode}")
@@ -1872,8 +1952,7 @@ class DrinksHomeTests(DrinksScreenTest):
 
     def test_steam_shows_its_temperature_in_the_drinks_look(self):
         self.home([{"id": "t-a", "name": "A", "weight": 36}])
-        self.tap(268, 40, 268, 220)
-        self.tap(SHEET["steam"], 112)
+        self.sheet("steam")
         self.wait(["mode==steam"], 5, "steam from the sheet")
         r, g, b = self.pixel(469 - 41, 104)
         self.assertTrue(r > 200 and g > 200 and b > 180, "no ready circle on the steam screen")
@@ -2385,7 +2464,7 @@ class DrinksGrindTests(DrinksScreenTest):
 @fork_only
 @unittest.skipUnless(WIDE, "the drinks' after-shot steps (GM_SIM_ENV=display-sim-wide)")
 class DrinksAfterShotTests(DrinksScreenTest):
-    """#386: a cappuccino steams after its shot and goes back to brew after its timeout; a drink can end in standby."""
+    """#386: a cappuccino steams after its shot and goes back to brew after its timeout."""
 
     def test_a_cappuccino_steams_then_goes_back_to_brew_quietly(self):
         # Boiler Fill on: leaving steam by the drink's timeout holds its pump run until the screen is touched.
@@ -2453,12 +2532,6 @@ class DrinksAfterShotTests(DrinksScreenTest):
         self.tap(469, 104)
         self.wait(["mode==steam"], 5, "Steam on the summary")
         gm.set_mode(self.m, "brew")
-
-    def test_a_drink_can_end_in_standby(self):
-        self.brew({"id": "t-s", "name": "Last one", "weight": 36, "after": "standby"})
-        time.sleep(8)
-        self.stop()
-        self.wait(["mode==standby"], 35, "standby once the summary has shown")
 
 
 # The settings page's own save code (web/src/pages/Settings/settingsForm.js): what the stale page below sends.
@@ -2552,6 +2625,46 @@ class DrinksNoStockScreenTests(DrinksScreenTest):
         self.assertLess(lit[-1], 526, "the clock runs off the right edge")
         self.assertGreater(lit[-1] - lit[0], 300, "the clock is cut short: no AM or PM?")
 
+    def test_the_clock_shows_in_brew_after_a_while_without_use(self):
+        """#604: the clock comes over the drinks, the machine stays on, and a touch only brings the drinks back."""
+        def clock_shown():
+            # Dim digits, and nothing bright, as every other screen has.
+            return (self.colour_near((0x5E, 0x5A, 0x52), 60, 60, 476, 180, slack=6)
+                    and not self.colour_near((0xFF, 0xED, 0xD2), 0, 0, 536, 240, slack=60))
+
+        def wait_for_clock(seconds):
+            deadline = time.monotonic() + seconds
+            while not clock_shown():
+                self.assertLess(time.monotonic(), deadline, "the clock never showed")
+                time.sleep(0.5)
+
+        self.home([{"id": "t-a", "name": "A", "weight": 36}])
+        self.addCleanup(lambda: self.post("/sim/clock?after=0"))
+        self.post("/sim/clock?after=6")
+        self.tap(67, 104)  # the drink's brew screen
+        self.tap(268, 100, 268, 20)  # and back
+        self.assertTrue(self.drinks_shown(), "the clock came before its time")
+        wait_for_clock(15)
+        if os.environ.get("GM_SIM_SHOT_DIR"):
+            with open(os.path.join(os.environ["GM_SIM_SHOT_DIR"], "idle-clock.bmp"), "wb") as f:
+                f.write(self.post("/sim/screenshot"))
+        self.wait(["mode==brew", "target_temp>0"], 5, "the heating stays on under the clock")
+        self.tap(67, 104)  # on the drink under the clock
+        self.assertTrue(self.drinks_shown(), "a touch did not bring the drinks back, or it opened one")
+        self.assert_stays_idle(1.0)
+        self.tap(67, 104)
+        self.tap(469, 104)  # Start
+        self.wait(["process.active==true"], 5, "the shot")
+        time.sleep(8)
+        self.assertFalse(clock_shown(), "the clock covered a running shot")
+        self.stop()
+        wait_for_clock(20)  # over the shot's summary too
+        gm.set_mode(self.m, "standby")
+        time.sleep(1.5)
+        self.assertTrue(clock_shown(), "no clock on standby")
+        self.tap(268, 100)
+        self.wait(["mode==brew"], 5, "on standby a touch wakes the machine")
+
     def test_a_fault_ends_the_shot_and_says_what_to_do(self):
         # Every fault that stops shots shows its name in red and one step under it, in the clock's place.
         self.home([{"id": "t-a", "name": "A", "weight": 36}])
@@ -2593,12 +2706,11 @@ class DrinksNoStockScreenTests(DrinksScreenTest):
         time.sleep(4)
         self.home([{"id": "t-a", "name": "A", "weight": 36}])
         self.assert_covered("the drinks")
-        self.tap(375, 14)
+        self.sheet("wifi")
         self.assert_covered("Info")
         self.tap(268, 120, 268, 20)  # up: back
         self.assertTrue(self.drinks_shown(), "Info did not lead back to the drinks")
-        self.tap(268, 40, 268, 220)
-        self.tap(SHEET["descale"], 112)  # Descale, then Start
+        self.sheet("descale")  # Descale, then Start
         self.tap(358, 186)
         self.wait(["process.active==true"], 5, "the descale")
         self.assert_covered("the descale")

@@ -8,6 +8,9 @@ exclude:
   - stlink/test
   - module/package.json
   - module/test
+  - module/qrcode/README.md
+  - flash/package.json
+  - flash/test
   - stlink/webstlink/README.md
 defaults:
   - scope:

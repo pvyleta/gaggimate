@@ -1,27 +1,31 @@
-// The page side of the browser ST-Link flasher (fork/site/blackpill.md): picks the files, asks for the ST-Link, runs
+// The BlackPill card of the flash page (fork/site/flash.md): takes the files, asks for the ST-Link, runs
 // blackpill-flash.js and shows its steps, progress and log.
 
+import { onVersion } from '../flash/picker.js';
+import { bootloaderPath, slotAPath } from '../flash/versions.js';
 import { USB_FILTERS, FlashError, checkImages, closeStlink, flashBlackPill, openStlink } from './blackpill-flash.js';
 
 const $ = id => document.getElementById(id);
 const ui = {
-  root: $('stf'),
   unsupported: $('stf-unsupported'),
   form: $('stf-form'),
-  unplugged: $('stf-unplugged'),
+  unplugged: $('unplugged'),
   siteChoice: $('stf-src-site'),
   siteLabel: $('stf-src-site-label'),
   localChoice: $('stf-src-local'),
   bootloaderFile: $('stf-file-bootloader'),
   slotAFile: $('stf-file-slot-a'),
+  local: $('stf-local'),
+  tag: $('stf-tag'),
   start: $('stf-start'),
+  run: $('stf-run'),
   steps: $('stf-steps'),
   bar: $('stf-bar'),
   result: $('stf-result'),
   log: $('stf-log'),
 };
 
-let siteRelease = null;
+let picked = null;
 let busy = false;
 
 function log(line) {
@@ -31,7 +35,7 @@ function log(line) {
 
 function showResult(ok, html) {
   ui.result.hidden = false;
-  ui.result.className = ok ? 'stf-ok' : 'stf-fail';
+  ui.result.className = ok ? 'flash-ok' : 'flash-fail';
   ui.result.innerHTML = html;
 }
 
@@ -50,7 +54,9 @@ function setStep(name) {
 function updateStart() {
   const filesReady = ui.localChoice.checked
     ? ui.bootloaderFile.files.length === 1 && ui.slotAFile.files.length === 1
-    : siteRelease !== null;
+    : picked !== null;
+  ui.tag.textContent = ui.localChoice.checked ? 'Files from my PC' : (picked?.tag ?? '');
+  ui.tag.hidden = ui.tag.textContent === '';
   ui.start.disabled = busy || !ui.unplugged.checked || !filesReady;
 }
 
@@ -60,18 +66,14 @@ async function fetchBytes(url) {
   return new Uint8Array(await response.arrayBuffer());
 }
 
-async function loadSiteRelease() {
-  try {
-    const response = await fetch('firmware/blackpill.json', { cache: 'no-cache' });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    siteRelease = await response.json();
-    ui.siteLabel.textContent = `The BlackPill files of release ${siteRelease.version}, from this site`;
-  } catch {
-    siteRelease = null;
-    ui.siteChoice.disabled = true;
+function showPicked(version) {
+  picked = version;
+  ui.siteChoice.disabled = version === null;
+  if (version === null) {
     ui.localChoice.checked = true;
-    ui.siteLabel.textContent = 'This site has no copy of the release files: choose them below';
+    ui.local.open = true;
   }
+  ui.siteLabel.textContent = version ? `Version ${version.tag}` : 'This site has no version to flash';
   updateStart();
 }
 
@@ -83,11 +85,12 @@ async function readImages() {
     log(`Files from this PC: ${ui.bootloaderFile.files[0].name}, ${ui.slotAFile.files[0].name}`);
     return { bootloader, slotA };
   }
+  const version = picked;
   const [bootloader, slotA] = await Promise.all([
-    fetchBytes(`firmware/${siteRelease.bootloader}`),
-    fetchBytes(`firmware/${siteRelease.slotA}`),
+    fetchBytes(bootloaderPath(version)),
+    fetchBytes(slotAPath(version)),
   ]);
-  log(`Release ${siteRelease.version}: ${siteRelease.bootloader}, ${siteRelease.slotA}`);
+  log(`Version ${version.tag}`);
   return { bootloader, slotA };
 }
 
@@ -96,7 +99,7 @@ function explainUsbError(error) {
   const text = String(error?.message ?? error);
   if (/Access denied|SecurityError/i.test(text)) {
     return (
-      'The browser may not open the ST-Link: it needs the USB driver (see above), and no other program may be ' +
+      'The browser may not open the ST-Link: it needs the USB driver, and no other program may be ' +
       'using it.'
     );
   }
@@ -113,6 +116,7 @@ async function start() {
   if (busy) return;
   busy = true;
   updateStart();
+  ui.run.hidden = false;
   ui.result.hidden = true;
   ui.steps.textContent = '';
   ui.log.textContent = '';
@@ -143,7 +147,7 @@ async function start() {
     showResult(
       true,
       '<strong>Done: both files written and every byte read back and matched.</strong> Unplug the ST-Link from the PC, ' +
-        'then remove its wires from the BlackPill, and go on with step 2 of the guide.',
+        'then remove its wires from the BlackPill, and go on with the module.',
     );
   } catch (error) {
     for (const li of ui.steps.querySelectorAll('li.stf-now')) li.className = 'stf-failed';
@@ -151,7 +155,7 @@ async function start() {
       log('No ST-Link was chosen.');
       showResult(
         false,
-        'No ST-Link was chosen. Plug it in and try again. Not in the list? It needs the USB driver (see above).',
+        'No ST-Link was chosen. Plug it in and try again. Not in the list? It needs the USB driver.',
       );
     } else {
       log(`ERROR: ${error?.message ?? error}`);
@@ -162,7 +166,7 @@ async function start() {
           (hint ? `<br>${escapeHtml(hint)}` : '') +
           (verified
             ? '<br>Both files were written and every byte read back and matched: only the final reset failed. Unplug ' +
-              'the ST-Link from the PC and plug it back in to start the new firmware, or simply go on with step 2.'
+              'the ST-Link from the PC and plug it back in to start the new firmware, or simply go on with the module.'
             : erased
             ? '<br>The chip was already erased, so the BlackPill will not start until a flash completes. That is ' +
               'safe with the machine unplugged: fix the cause and run this again, or use the OpenOCD line in the guide.'
@@ -199,5 +203,5 @@ if (!('usb' in navigator)) {
   window.addEventListener('beforeunload', event => {
     if (busy) event.preventDefault();
   });
-  await loadSiteRelease();
+  onVersion(showPicked);
 }

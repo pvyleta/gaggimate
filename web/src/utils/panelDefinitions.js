@@ -148,6 +148,7 @@ export const PANEL_DEFINITIONS = [
       warnings: ds.warnings,
       systemMessage: ds.systemMessage,
       brewHeld: ds.brewHeld,
+      flushHeld: ds.flushHeld,
       tooHot: ds.tooHot,
       brewGuard: ds.brewGuard,
       startCooling: ds.startCooling,

@@ -39,8 +39,8 @@
 //
 // The controller's own stops are untouched: MAX_BOOST_C is below the steam temperature the boiler reaches daily, the boost
 // ends after MAX_BOOST_MS whatever happens, and any shot, mode change or bad reading hands the boiler back to the target
-// at once; a new brew temperature re-aims the boost at it, and a grind does not end it. The module refuses shots and
-// flushes while holdsBrew(). Pure, no Arduino: test/fork/test_group_warmup.
+// at once; a new brew temperature re-aims the boost at it, and a grind does not end it. The module refuses shots
+// while holdsBrew() and flushes while holdsFlush(). Pure, no Arduino: test/fork/test_group_warmup.
 namespace group_warmup {
 
 constexpr float MAX_BOOST_C = 130.0f;       // highest boiler setpoint while boosting, raw boiler temperature
@@ -74,9 +74,10 @@ constexpr uint32_t MAX_STEP_MS = 5000; // longer gaps between updates are not in
 // would leave the group as boiling water and steam. A boiler not back at the target by this time after the boost (a stuck
 // reading) frees them.
 constexpr uint32_t MAX_COAST_HOLD_MS = 10 * 60000UL;
-// The hold is about the boost's heat, which only a target near brewing temperature has to wait out. A run with a target
-// at or below this (the calibrations, tube fill and the web's cooling run 25 to 30 C) on a boiler no warmer than this has
-// none of that heat to fear, and starts, even mid-boost: its start ends the boost. Raw boiler temperature, C.
+// A run with a target at or below this (the calibrations, tube fill and the web's cooling run 1 to 30 C) does not wait for
+// the boost's heat, which would take many minutes to go: it starts, even mid-boost, and ends the boost. BrewGuard.h
+// still refuses one through the group on a boiler above its limit. A flush has no such check, so with that target it
+// waits until the boiler too is down here. Raw boiler temperature, C.
 constexpr float COOL_RUN_C = 50.0f;
 // A start that finds a process running waits this long for it to end: at power-on the Boiler Fill plugin runs the pump
 // for a few seconds (5 s by default) just as Brew begins. Short, so that a shot pulled at once does not skew T0; a start
@@ -255,9 +256,9 @@ class Warmup {
         groupWarmEst = false;
     }
 
-    static bool coolRun(float boiler, float target) {
-        return target > 0.0f && target <= COOL_RUN_C && boiler > 0.0f && boiler <= COOL_RUN_C;
-    }
+    static bool coolTarget(float target) { return target > 0.0f && target <= COOL_RUN_C; }
+
+    static bool coolRun(float boiler, float target) { return coolTarget(target) && boiler > 0.0f && boiler <= COOL_RUN_C; }
 
     float step(uint32_t nowMs, float boiler, float duty, float target, bool idle, bool enabled) {
         const bool started = target > 0.0f && lastTarget <= 0.0f;
@@ -324,8 +325,10 @@ class Warmup {
   public:
     Phase getPhase() const { return phase; }
     bool isBoosting() const { return phase == Phase::Boost; }
-    // A shot or a flush must wait: the boiler is boosted, or not yet back down at the target.
-    bool holdsBrew(uint32_t nowMs) const {
+    // A shot must wait: the boiler is boosted, or not yet back down at the target. A run with a cool target does not.
+    bool holdsBrew(uint32_t nowMs) const { return !coolTarget(lastTarget) && holdsFlush(nowMs); }
+    // A flush must wait, for the same heat.
+    bool holdsFlush(uint32_t nowMs) const {
         if (!hold || coolRun(lastBoiler, lastTarget))
             return false;
         return phase == Phase::Boost || nowMs - holdSinceMs < MAX_COAST_HOLD_MS;
