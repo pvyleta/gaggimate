@@ -9,6 +9,9 @@
 #include <ctime>
 #include <display/config.h>
 #include <display/core/constants.h>
+#include <esp_now.h>
+#include <esp_timer.h>
+#include <esp_wifi.h>
 #ifdef GM_REMOTE_LOG
 #include <ControllerLog.h> // fork/display
 #endif
@@ -753,7 +756,109 @@ void Controller::loadIdentity(bool radioReady) {
         ESP_LOGE(LOG_TAG, "Device identity unavailable; continuing without discovery ID");
 }
 
+// BENCH ONLY (#595), never merge: does the display notice by itself that a channel is unusable? On each channel it listens
+// for 1.5 s, then times 20 broadcast frames from the call to the driver's report that they went out.
+extern "C" int wDev_GetNoiseFloor(void);
+
+namespace {
+
+volatile uint32_t benchFrames = 0;
+volatile int benchBest = -127;
+volatile int benchNoise = 0;
+SemaphoreHandle_t benchSent = nullptr;
+volatile bool benchOk = false;
+
+void benchHeard(void *buf, wifi_promiscuous_pkt_type_t) {
+    const auto &rx = static_cast<const wifi_promiscuous_pkt_t *>(buf)->rx_ctrl;
+    benchFrames++;
+    if (rx.rssi > benchBest)
+        benchBest = rx.rssi;
+    benchNoise = rx.noise_floor;
+}
+
+void benchSentCb(const uint8_t *, esp_now_send_status_t status) {
+    benchOk = status == ESP_NOW_SEND_SUCCESS;
+    xSemaphoreGive(benchSent);
+}
+
+void benchSense(void *) {
+    static const uint8_t ALL[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+    static const uint8_t ORDER[] = {1, 6, 3, 11, 2, 9, 4, 13, 5, 8, 7, 12, 10};
+    vTaskDelay(pdMS_TO_TICKS(25000));
+    benchSent = xSemaphoreCreateBinary();
+    const esp_err_t init = esp_now_init();
+    esp_now_register_send_cb(benchSentCb);
+    esp_now_peer_info_t peer = {};
+    memcpy(peer.peer_addr, ALL, 6);
+    peer.ifidx = WIFI_IF_AP;
+    const esp_err_t added = esp_now_add_peer(&peer);
+    ESP_LOGW("BENCH", "sense: init=%d peer=%d", init, added);
+    esp_wifi_set_promiscuous_rx_cb(benchHeard);
+    for (int round = 1;; round++) {
+        for (const uint8_t channel : ORDER) {
+            TickType_t start = xTaskGetTickCount();
+            wifi_config_t ap = {};
+            esp_wifi_get_config(WIFI_IF_AP, &ap);
+            ap.ap.channel = channel;
+            esp_wifi_set_config(WIFI_IF_AP, &ap);
+            vTaskDelay(pdMS_TO_TICKS(500));
+            benchFrames = 0;
+            benchBest = -127;
+            benchNoise = 0;
+            esp_wifi_set_promiscuous(true);
+            int lowest = 1000;
+            int highest = -1000;
+            for (int i = 0; i < 15; i++) {
+                vTaskDelay(pdMS_TO_TICKS(100));
+                const int raw = wDev_GetNoiseFloor();
+                lowest = std::min(lowest, raw);
+                highest = std::max(highest, raw);
+            }
+            esp_wifi_set_promiscuous(false);
+            int ok = 0;
+            int late = 0;
+            int refused = 0;
+            int64_t longest = 0;
+            int64_t sum = 0;
+            for (int i = 0; i < 20; i++) {
+                xSemaphoreTake(benchSent, 0);
+                const int64_t from = esp_timer_get_time();
+                if (esp_now_send(ALL, ALL, sizeof(ALL)) != ESP_OK) {
+                    refused++;
+                    vTaskDelay(pdMS_TO_TICKS(20));
+                    continue;
+                }
+                if (xSemaphoreTake(benchSent, pdMS_TO_TICKS(150)) != pdTRUE) {
+                    late++;
+                    continue;
+                }
+                const int64_t took = esp_timer_get_time() - from;
+                ok += benchOk ? 1 : 0;
+                sum += took;
+                longest = std::max(longest, took);
+                vTaskDelay(pdMS_TO_TICKS(10));
+            }
+            const int answered = 20 - late - refused;
+            uint8_t primary = 0;
+            wifi_second_chan_t second = WIFI_SECOND_CHAN_NONE;
+            esp_wifi_get_channel(&primary, &second);
+            ESP_LOGW(
+                "BENCH",
+                "sense round %d ch %d (radio on %d/%d): heard %u frames, best %d, noise %d, raw noise %d..%d; sent ok %d late %d "
+                "refused %d, average %d us, longest %d us",
+                round, channel, primary, second, static_cast<unsigned>(benchFrames), benchBest, benchNoise, lowest, highest, ok,
+                late, refused, answered > 0 ? static_cast<int>(sum / answered) : -1, static_cast<int>(longest));
+            vTaskDelayUntil(&start, pdMS_TO_TICKS(12000)); // the PC needs time to see each channel
+        }
+    }
+}
+
+} // namespace
+
 void Controller::loop() {
+    static const BaseType_t bench = xTaskCreatePinnedToCore(benchSense, "bench", 5120, nullptr, 2, nullptr, 0);
+    (void)bench;
+    homeWifiRetry.stop(); // its tries would change channels meanwhile
     pollWifiJoin();
 
     // Act on WiFi link-state changes flagged by the (small-stack) event task here

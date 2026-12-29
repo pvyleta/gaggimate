@@ -33,6 +33,7 @@ void GaggiMateClient::init(const String &deviceName) {
     _link.onReject([this](LinkType) { _ble.disconnect(); }); // only BLE can lose, UART preempts
     _endpoint.begin();
     _ble.init(deviceName);
+    _ble.setSearchEnabled(false); // bench
 
     if (_uart) {
         _uartOta->begin();
@@ -60,7 +61,7 @@ void GaggiMateClient::init(const String &deviceName) {
 
 // The wire keeps listening while BLE carries the session; once it is up, the radio link goes away and stops searching.
 void GaggiMateClient::onLinkSelected(LinkType active) {
-    _ble.setSearchEnabled(active != LinkType::Uart);
+    _ble.setSearchEnabled(false); // bench: BLE takes turns on the radio
     if (active == LinkType::Uart)
         _ble.disconnect();
 }
