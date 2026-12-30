@@ -148,6 +148,7 @@ class WiFiClass {
         return _status;
     }
     IPAddress localIP() { return _ip; }
+    int32_t RSSI() { return -55; }
     bool disconnect(bool = false, bool = false) {
         _joining = false;
         _status = WL_DISCONNECTED;

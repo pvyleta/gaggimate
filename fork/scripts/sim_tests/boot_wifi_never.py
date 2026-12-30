@@ -3,8 +3,15 @@
 import http.client
 import json
 import os
+import re
 import time
 import unittest
+import urllib.request
+
+
+def display_log():
+    with urllib.request.urlopen(f"http://{os.environ['GM_SIM_HOST']}/api/display/log?since=0", timeout=5) as response:
+        return response.read().decode("utf-8")
 
 
 def get(path, host):
@@ -47,6 +54,25 @@ class NoWifiTests(unittest.TestCase):
         folder = os.path.dirname(os.environ["GM_SIM_LOG"])
         with open(os.path.join(folder, "sim_data", "nvs", "identity.json"), encoding="utf-8") as f:
             self.assertIn("deviceId", json.load(f))
+
+    def test_the_display_log_holds_the_run_before_and_no_password(self):
+        folder = os.path.join(os.path.dirname(os.environ["GM_SIM_LOG"]), "sim_data", "littlefs")
+        deadline = time.monotonic() + 30
+        while True:
+            with open(os.path.join(folder, "log.txt"), encoding="utf-8") as f:
+                saved = f.read()
+            if "Access Point started" in saved and "Web UI:" in saved:
+                break
+            self.assertLess(time.monotonic(), deadline, saved)
+            time.sleep(0.5)
+        for text in (saved, display_log()):
+            self.assertTrue(text.startswith("logged before the power-off\n"), text[:200])
+            self.assertIn("Start, version", text)
+            self.assertIn("Password: ***\n", text)
+        with open(os.environ["GM_SIM_LOG"], encoding="utf-8", errors="replace") as f:
+            password = re.search(r"  Password: (\S+)", f.read()).group(1)
+        self.assertNotIn(password, saved)
+        self.assertNotIn(password, display_log())
 
 
 if __name__ == "__main__":

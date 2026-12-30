@@ -1,5 +1,8 @@
 #include "ImprovPlugin.h"
 
+#ifdef GM_DISPLAY_LOG
+#include <DisplayLog.h> // fork/display
+#endif
 #include <ImprovWiFiLibrary.h>
 #include <display/core/Controller.h>
 #include <version.h>
@@ -39,6 +42,9 @@ void ImprovPlugin::loop() {
     // The library reads one byte per handleSerial() call; drain the RX buffer
     // each pass so a multi-byte command isn't dribbled out over many 50ms loops.
     while (!rebootPending && port.available() > 0) {
+#ifdef GM_DISPLAY_LOG // the fork's: the command that sends the display's own log over USB (#615)
+        DisplayLog::instance().onSerial(static_cast<char>(port.peek()), port);
+#endif
         improv->handleSerial();
     }
     if (rebootPending) {

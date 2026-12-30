@@ -674,6 +674,21 @@ class ControllerLogTests(SimTestCase):
 
 
 @fork_only
+class DisplayLogTests(SimTestCase):
+    """GM_DISPLAY_LOG: the display's own log (fork/display/DisplayLog.h). boot_wifi_never.py checks what is saved."""
+
+    def test_the_log_is_served_and_read_on_from_a_position(self):
+        status, headers, body = self.m.http("GET", "/api/display/log?since=0")
+        self.assertEqual(status, 200, body[:200])
+        self.assertIn(b"======== Start, version", body)
+        following = headers["X-Log-Next"]
+        self.m.request("req:profiles:list")
+        status, headers, body = self.m.http("GET", f"/api/display/log?since={following}")
+        self.assertEqual((status, headers["X-Log-Start"]), (200, following))
+        self.assertIn(b"Handling request: req:profiles:list", body)
+
+
+@fork_only
 class ControllerErrorMessageTests(SimTestCase):
     """GM_CONTROLLER_SLOTS (T-89): the fork's own controller errors have a message of their own in the status that the
     web UI and the app show, not "Unknown error". The mock controller's hook (sim/main.cpp) reports an error; code 0 is
