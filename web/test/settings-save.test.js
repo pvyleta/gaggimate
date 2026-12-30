@@ -140,6 +140,19 @@ test('a standby brightness edited while a save is out keeps its toggle', () => {
   assert.equal(unedited.standbyDisplayEnabled, false);
 });
 
+test('a save keeps the dashboard layout, which is stored in the browser', t => {
+  const storage = { getItem: key => (key === 'dashboardLayout' ? 'order-last' : null) };
+  globalThis.window = { localStorage: storage };
+  globalThis.localStorage = storage;
+  t.after(() => {
+    delete globalThis.window;
+    delete globalThis.localStorage;
+  });
+  const { form, loaded: after } = savedFormState({ standbyBrightness: 0 });
+  assert.equal(form.dashboardLayout, 'order-last');
+  assert.equal(after.dashboardLayout, 'order-last');
+});
+
 test('turning the standby display off sends brightness 0', () => {
   const from = { ...loaded, standbyDisplayEnabled: true, standbyBrightness: 40 };
   assert.deepEqual(save({ ...from, standbyDisplayEnabled: false }, { from }), {
@@ -173,19 +186,6 @@ test('a second save does not send back schedules another client changed', () => 
       brewDelay: '1500',
     },
   );
-});
-
-test('a save keeps the dashboard layout, which is stored in the browser', t => {
-  const storage = { getItem: key => (key === 'dashboardLayout' ? 'order-last' : null) };
-  globalThis.window = { localStorage: storage };
-  globalThis.localStorage = storage;
-  t.after(() => {
-    delete globalThis.window;
-    delete globalThis.localStorage;
-  });
-  const { form, loaded: after } = savedFormState({ standbyBrightness: 0 });
-  assert.equal(form.dashboardLayout, 'order-last');
-  assert.equal(after.dashboardLayout, 'order-last');
 });
 
 test('changed wake-up schedules are sent', () => {

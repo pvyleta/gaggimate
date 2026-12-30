@@ -76,8 +76,7 @@ has_env() {
 }
 
 build_side() {
-    local side=$1 commit=$2 env file log
-    local sensorlib=https://github.com/lewisxhe/SensorLib.git#e3579bc8ec2a2f329c08d1bb3e28ef3ba5b1a205
+    local side=$1 commit=$2 env log
     git -C "$TREE" checkout --quiet --force --detach "$commit"
     git -C "$TREE" clean -qffdx -e .pio
     rm -rf "$TREE/.pio/build"
@@ -86,14 +85,6 @@ build_side() {
         git -C "$ROOT" show "$head:scripts/auto_firmware_version.py" >"$TREE/scripts/auto_firmware_version.py"
         echo "compare_images: the $side cannot pin its stamp; building it with the head's auto_firmware_version.py"
     fi
-    # PlatformIO's registry no longer has SensorLib 0.2.3, which older commits ask for: they get the same version from Git.
-    for file in platformio.ini lib/GaggiMateController/library.json; do
-        if grep -qsE 'lewisxhe/SensorLib( @ |": ")0\.2\.3' "$TREE/$file"; then
-            sed -i -e "s|lewisxhe/SensorLib @ 0\.2\.3|$sensorlib|" \
-                -e "s|\"lewisxhe/SensorLib\": \"0\.2\.3\"|\"SensorLib\": \"$sensorlib\"|" "$TREE/$file"
-            echo "compare_images: SensorLib 0.2.3 from Git in the $side's $file"
-        fi
-    done
     for env in "${envs[@]}"; do
         mkdir -p "$OUT/$side/$env"
         if ! has_env "$env"; then

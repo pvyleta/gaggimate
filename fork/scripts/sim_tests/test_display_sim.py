@@ -904,11 +904,9 @@ def masked_text_frame(payload):
     return bytes([0x81, 0x80 | len(payload)]) + key + bytes(b ^ key[i % 4] for i, b in enumerate(payload))
 
 
-@fork_only
 class ClientResetTests(SimTestCase):
     """#295: a client that resets its connection while the simulator writes to it ends that connection, not the simulator.
-    The simulator's web server (sim/web/ESPAsyncWebServer.cpp) ignores SIGPIPE. Upstream's does not: after a reset, its
-    first write to the socket fails and the second raises SIGPIPE, which ends the program with exit status -13."""
+    The simulator's web server (sim/web/ESPAsyncWebServer.cpp) ignores SIGPIPE, which would end the program."""
 
     UPGRADE = (b"GET /ws HTTP/1.1\r\nHost: sim\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
                b"Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n")
@@ -2701,7 +2699,6 @@ console.log(JSON.stringify(Object.fromEntries(buildSubmitFormData(changedFields(
 """
 
 
-@fork_only
 class StaleSettingsSaveTests(SimTestCase):
     """#400: a settings page saves only what changed on it, so it does not undo what another session changed since."""
 

@@ -236,8 +236,8 @@ more than its name says:
   client that resets while replies wait to be sent ends it with exit status -13, #295). Nothing in the firmware under test
   is at fault (L-184).
 - **Fix:** `AsyncWebServer::begin()` in `sim/web/ESPAsyncWebServer.cpp` ignores SIGPIPE, so the write fails and only that
-  connection ends; `ClientResetTests` in the sim tests checks it. Upstream's simulator still has it, so a run with
-  `--upstream` can still end this way.
+  connection ends; `ClientResetTests` in the sim tests checks it. Upstream's
+  simulator does the same since 2026-12-30 (upstream #1132).
 
 ### 4.10 A sim test early in the suite fails with "no Default profile" or "stayed in standby mode"
 
