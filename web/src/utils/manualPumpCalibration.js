@@ -49,6 +49,7 @@ const STILL_REL = 0.02;
 const SETUP_BUILD_MS = 8000;
 // Samples come every few hundred ms, so a full hold logs a little less than its length.
 const MIN_HOLD_FRACTION = 0.9;
+const LATE_START_MS = 1000;
 
 export class CalibrationError extends Error {
   constructor(code, params = {}) {
@@ -182,7 +183,9 @@ export function measureRun(samples, pressure, holdSeconds) {
     throw new CalibrationError('pressure-off', { pressure, holdPressure });
   }
   // Same integration as the Bluetooth-scale tool: each sample's flow (ml/s) over the interval before it (ms).
-  let pumped = 0;
+  // A log can start seconds late, when the module takes long to open its file: the water until then is in the first
+  // sample's own count (wp, ml). An early first sample may still carry the count of the run before.
+  let pumped = samples[0].t > LATE_START_MS ? samples[0].wp : 0;
   for (let i = 1; i < samples.length; i++) {
     pumped += (samples[i].fl / 1000) * (samples[i].t - samples[i - 1].t);
   }

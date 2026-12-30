@@ -100,6 +100,14 @@ test('a run reports the whole volume pumped, the hold time and its pressure', ()
   assert.equal(run.holdPressure, 1);
 });
 
+test('a log that starts late takes the water until then from the machine count', () => {
+  const whole = samples({ pressure: 1, holdS: 30 });
+  const late = whole.filter(s => s.t >= 4000).map(s => ({ ...s, wp: 8 * (s.t / 1000) }));
+  assert.equal(measureRun(late, 1, 30).pumped, measureRun(whole, 1, 30).pumped);
+  // The count of the run before does not get in.
+  assert.equal(measureRun([{ ...whole[0], wp: 250 }, ...whole.slice(1)], 1, 30).pumped, 280);
+});
+
 test('a run without the hold phase, cut short or off the pressure is refused', () => {
   assert.throws(() => measureRun(samples({ pressure: 1, holdS: 10 }), 9, 10), codeOf('no-hold'));
   assert.throws(() => measureRun(samples({ pressure: 1, holdS: 5 }), 1, 10), codeOf('hold-short'));
