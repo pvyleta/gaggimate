@@ -119,8 +119,6 @@ jobs:
       # The copies of upstream review comments must not ping anyone or link back upstream.
       - run: python -m unittest discover -s fork/scripts/ci -p "test_upstream_reviews.py"
       - run: python fork/scripts/ci/check_wide_ui.py
-      # The check that decides whether an install needs the owner's yes (AGENTS.md hard rule 5).
-      - run: python -m unittest discover -s fork/scripts/dev -p "test_install_needs_owner.py"
       # The tool that installs builds on the machine and reads it, and the guided drill for tests on it, against a
       # made-up machine. The same client version as in the sim job.
       - run: pip install websocket-client==1.8.0

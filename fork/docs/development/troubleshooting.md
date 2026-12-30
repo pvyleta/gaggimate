@@ -133,8 +133,7 @@ redirected AppData folder and power settings that slow builds are in [environmen
 ### 3.4 Flashing over the ST-Link replaces more than the image
 
 The BlackPill has a bootloader and two slots, and a new controller normally reaches it through the module
-([releasing.md](../runbooks/releasing.md)). The ST-Link is for recovery and for the bootloader, and flashing over it
-happens only when the owner asks, with the machine unplugged at the wall (AGENTS.md, hard rule 5). Each env's upload does
+([releasing.md](../runbooks/releasing.md)). The ST-Link is for recovery and for the bootloader. Each env's upload does
 more than its name says:
 
 - `python -m platformio run -e controller-stm32-blackpill-a -t upload` writes `slot.bin` (the slot header, sequence 1

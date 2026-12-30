@@ -38,10 +38,10 @@ reach `master` with no person having seen it. Now:
 
 - **A person resolves a conflict in a safety or merge-gate file.** Before Claude runs,
   `fork/scripts/ci/conflict_guard.py` tests the conflicted files against the review's STRICT paths
-  (`.github/claude-review/rules.md`) and the paths that make an install wait for the owner (`PATHS` in
-  `fork/scripts/dev/install_needs_owner.py`). One match hands the whole merge over, with the label and a comment that
-  names the matching files. The script and both lists come from the default branch, so a pull request cannot loosen
-  them.
+  (`.github/claude-review/rules.md`) and the paths of the code that switches the heater, pump or valve (`MACHINE_PATHS`
+  in the script itself since [ADR 57](0057-agents-install-firmware-without-asking.md)). One match hands the whole merge
+  over, with the label and a comment that names the matching files. The script and both lists come from the default
+  branch, so a pull request cannot loosen them.
 - **Claude may push only to the pull request's own branch.** Its other git commands are fixed too, except the arguments
   of `git add` and `git rm`, and it may edit only files of the checkout outside `.git`, whose config could make git run
   another program. The workflow writes the history of the conflicted files to a file for it.

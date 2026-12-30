@@ -71,4 +71,5 @@ The 0.3 bar and the 0.02 bar a second are provisional until a steaming with pres
   under the Steam Pump Cutoff.
 - The status's target pressure in Steam is the Steam Pump Cutoff at rest and the resting pressure while the pump refills.
 - The boiler cut-offs, the 10-minute steam limit and the link-loss stop are untouched. The change is in the module only;
-  it changes when the pump runs, so its install waits for the owner (ADR 23).
+  it changes when the pump runs, so its install waited for the owner (ADR 23) until
+  [ADR 57](0057-agents-install-firmware-without-asking.md).

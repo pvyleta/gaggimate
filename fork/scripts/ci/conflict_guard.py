@@ -5,9 +5,9 @@
     python3 conflict_guard.py --check-push <the pull request's commit> <the base's commit>
 
 --branch: run it in the checkout with the conflicted merge. A person resolves a conflict in any file on the review's
-STRICT paths (.github/claude-review/rules.md) or on the paths whose change makes an install wait for the owner
-(install_needs_owner.py). Both lists are read from the copies beside this script, not from the checkout: the workflow
-takes them from the default branch, so a pull request cannot shorten its own list.
+STRICT paths (.github/claude-review/rules.md) or on the paths of the code that switches the heater, the pump or the valve
+(MACHINE_PATHS below). The workflow takes this script and the rules from the default branch, not from the checkout, so a
+pull request cannot shorten its own list.
 
 Writes to GITHUB_OUTPUT (or prints):
   verdict  "resolve", "flag", or empty when the merge has no conflicts
@@ -32,10 +32,60 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE), str(HERE.parent / "dev")]
+sys.path.insert(0, str(HERE))
 
 import claude_review  # noqa: E402
-import install_needs_owner  # noqa: E402
+
+# What switches the heater, the pump or the valve, as git pathspecs from the checkout's root.
+MACHINE_PATHS = (
+    "lib/GaggiMateController",
+    "lib/NanoPbComm",
+    "lib/NayrodPID",
+    "src/controller",
+    "fork/stm32",
+    # The build scripts decide which bytes the module embeds and sends to the BlackPill, and how they are stamped.
+    "fork/scripts/build",
+    "scripts/auto_firmware_version.py",
+    # Linked into the controller too (GearpumpAddon.h includes MCP4725.h from here).
+    "lib/overrides",
+    "platformio.ini",
+    "fork/platformio.ini",
+    "src/display/core/process",
+    "src/display/core/Controller.*",
+    "fork/display/ControllerSlots.*",
+    "fork/display/StartupModeHold.h",
+    # Sets the boiler setpoint while the boost warm-up runs (ADR 50).
+    "fork/display/GroupWarmup.h",
+    # Starts and ends the pump run that cools the boiler (#470).
+    "fork/display/BrewGuard.h",
+    "fork/lib/gm_j1",
+    "fork/lib/gm_hooks",
+    "src/display/core/ButtonHandler.*",
+    "src/display/core/SwitchResync.h",
+    "src/display/plugins/BoilerFillPlugin.cpp",
+    # The same code at its places before the moves under fork/ (#210, #232), for a build from before them.
+    "src/display/core/ControllerSlots.*",
+    "src/display/core/StartupModeHold.h",
+    "ports/stm32",
+    "src/stm32_bootloader",
+    "scripts/stm32_sources.py",
+    "scripts/build_controller_images.sh",
+    "scripts/embed_controller_images*",
+    "scripts/gm_slot_header.py",
+    "scripts/stm32_slot_image.py",
+    "scripts/stm32_bootloader_build.py",
+    # The fork's own display code sets the boiler setpoint (ScaledTempOffset.h) and the heater-rise window
+    # (ProfileBoilerStep.h). Listed as a whole, so that a new file here is covered without an entry of its own.
+    "fork/display",
+    # The wide display's J1 pins and their idle level.
+    "fork/wide",
+    # The screens and actions that turn a touch into a start, as ButtonHandler does for a switch.
+    "fork/ui-wide",
+    "src/display/ui/default/DefaultUI.*",
+    "src/display/ui/default/eez/actions.cpp",
+    # Switches the machine to Brew on a schedule, so the heater comes on with nobody there.
+    "src/display/plugins/AutoWakeupPlugin.*",
+)
 
 LIST_LIMIT = 50  # names in a comment
 # The branch's name becomes part of a permission rule in the action's arguments, where a quote, a bracket, a comma or a
@@ -48,17 +98,17 @@ def conflicted_files() -> list[str]:
     return sorted({os.fsdecode(name) for name in out.stdout.split(b"\0") if name})
 
 
-def on_install_gate(path: str) -> bool:
-    """Whether a git pathspec of install_needs_owner.PATHS covers the path: the file, its folder or a wildcard, where
+def switches_the_machine(path: str) -> bool:
+    """Whether a git pathspec of MACHINE_PATHS covers the path: the file, its folder or a wildcard, where
     git's * also crosses folders, as fnmatch's does."""
     return any(
         path == spec or path.startswith(spec + "/") or fnmatch.fnmatchcase(path, spec)
-        for spec in install_needs_owner.PATHS
+        for spec in MACHINE_PATHS
     )
 
 
 def for_a_person(files: list[str], rules: claude_review.Rules) -> list[str]:
-    return [f for f in files if rules.strict_areas([f]) or on_install_gate(f)]
+    return [f for f in files if rules.strict_areas([f]) or switches_the_machine(f)]
 
 
 def markdown_list(files: list[str]) -> str:

@@ -69,14 +69,13 @@ OTA_CHAOS_URL=http://127.0.0.1:8765 OTA_LOAD_ITERATIONS=60 python3 -m platformio
 ### 2.4 Scripts and the web app
 
 The fork's Python scripts that have host tests keep them next to the script, as `test_*.py`; the header of each says how
-to run it, usually `python -m unittest discover -s <folder> -p "test_*.py"`. For `fork/scripts/bench/gm.py`:
-`python -m unittest discover -s fork/scripts/bench -p "test_*.py"`, with no machine needed. CI's `doc-refs` job runs the
-tests of fifteen: `check_doc_refs.py`, `claude_review.py`, `shard_robot.py`, the shards of `run_suite.py`
-(`test_shard_sim.py`), `coderabbit_wait.py`, `conflict_guard.py`, `check_wide_ui.py`, `upstream_reviews.py`,
-`check_upstream_stock.py`, `install_needs_owner.py`, `prepare_checkout.py`, `gm.py`, `drill.py`,
-`merge_module_image.py`, and `fork/scripts/build/test_slot_layout.py`, which holds the Python copies
-of the slot header layout to the bootloader's `gm_slots_logic.h`. Only the tests of `setup_ccache.ps1` run on the PC: they
-skip themselves off Windows.
+to run it, usually `python -m unittest discover -s <folder> -p "test_*.py"`. For `fork/scripts/bench/gm.py`: `python -m
+unittest discover -s fork/scripts/bench -p "test_*.py"`, with no machine needed. CI's `doc-refs` job runs the tests of
+fourteen: `check_doc_refs.py`, `claude_review.py`, `shard_robot.py`, the shards of `run_suite.py` (`test_shard_sim.py`),
+`coderabbit_wait.py`, `conflict_guard.py`, `check_wide_ui.py`, `upstream_reviews.py`, `check_upstream_stock.py`,
+`prepare_checkout.py`, `gm.py`, `drill.py`, `merge_module_image.py`, and `fork/scripts/build/test_slot_layout.py`, which
+holds the Python copies of the slot header layout to the bootloader's `gm_slots_logic.h`. Only the tests of
+`setup_ccache.ps1` run on the PC: they skip themselves off Windows.
 
 The web app's checks run in `web/`: `npm ci`, then `npm run lint:check`, `node --test` and `npm run build`.
 
@@ -303,15 +302,13 @@ it as "sim-tested". The machine is still needed for:
 - real temperatures and pressures: neither the mock nor the plant is calibrated.
 
 The safety paths (the boiler temperature cut-offs, the 20 s link-loss stop, the pump gate's zero-cross watchdog, the
-fail-safe and the task watchdog) and anything on mains always need the set-up in
-[mains-test-rules.md](../safety/mains-test-rules.md), whatever the simulators show.
+fail-safe and the task watchdog) are verified only on the machine, whatever the simulators show.
 
-Put a build on the machine yourself when it needs a check there: publish it as a test build and install it with
-`python fork/scripts/bench/gm.py update <tag>`, after `fork/scripts/dev/install_needs_owner.py` has said whether the
-install needs the owner's yes (AGENTS.md, hard rule 5). Read the machine with `gm.py`, the wide display's screen with `gm.py display`
-([remote-screen.md](../architecture/remote-screen.md)), and the controller's log over Wi-Fi
-with `fork/scripts/bench/remote_log.py` ([fork/scripts/bench/README.md](../../scripts/bench/README.md)). Ask the owner
-only for what needs hands or eyes at the machine.
+Put a build on the machine yourself when it needs a check there: publish it as a test build and install it with `python
+fork/scripts/bench/gm.py update <tag>`, without asking (AGENTS.md, hard rule 5). Read the machine with `gm.py`, the wide
+display's screen with `gm.py display` ([remote-screen.md](../architecture/remote-screen.md)), and the controller's log
+over Wi-Fi with `fork/scripts/bench/remote_log.py` ([fork/scripts/bench/README.md](../../scripts/bench/README.md)). Ask
+the owner only for what needs hands or eyes at the machine.
 
 ## 7. Re-checking the evidence
 

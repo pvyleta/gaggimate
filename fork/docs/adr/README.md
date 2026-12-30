@@ -62,11 +62,11 @@ Number 50 came with [pull request 388](https://github.com/pvyleta/gaggimate/pull
 | [16](0016-the-fork-code-at-upstream-bar.md) | The fork's code at upstream's bar, not sent upstream | Accepted; amended by ADR 18 | 2026-12-08 | D-16 |
 | [17](0017-the-module-updates-over-wi-fi.md) | The module updates over Wi-Fi from the fork's releases | Accepted; amended by ADR 19, ADR 39 and ADR 40 | 2026-12-08 | D-17 |
 | [18](0018-helpful-ids-stay-in-code-comments.md) | Helpful IDs stay in code comments | Accepted | 2026-12-08 | D-18 |
-| [19](0019-no-nightly-agents-publish-and-install.md) | No nightly; agents publish and install test builds | Accepted; amended by ADR 23 and ADR 40 | 2026-12-08 | D-19 |
+| [19](0019-no-nightly-agents-publish-and-install.md) | No nightly; agents publish and install test builds | Accepted; amended by ADRs 23, 40 and 57 | 2026-12-08 | D-19 |
 | [20](0020-merge-commits-allowed-for-upstream-merges.md) | Merge commits allowed for upstream merges | Accepted | 2026-12-08 | D-20 |
 | [21](0021-a-claude-review-replaces-coderabbit-in.md) | A Claude review replaces CodeRabbit in the merge gate | Accepted; amended by ADR 37, ADR 38, ADR 51 and ADR 52 | 2026-12-09 | D-21 |
 | [22](0022-one-file-per-ledger-entry-and.md) | One file per ledger entry and card | Superseded by ADR 27 and ADR 29 | 2026-12-09 | D-T74-1 |
-| [23](0023-what-an-agent-may-install-without.md) | What an agent may install without asking | Accepted; amended by the install script (#208) | 2026-12-09 | D-T80-1 |
+| [23](0023-what-an-agent-may-install-without.md) | What an agent may install without asking | Superseded by [ADR 57](0057-agents-install-firmware-without-asking.md) | 2026-12-09 | D-T80-1 |
 | [24](0024-the-standby-timeout-caps-a-steam.md) | The standby timeout caps a steam rocker left on | Accepted | 2026-12-09 | D-T82-1 |
 | [25](0025-ci-runs-the-blackpill-sim-robot.md) | CI runs the BlackPill sim's Robot tests | Accepted | 2026-12-09 | D-T87-1 |
 | [26](0026-the-heater-rise-check-is-off.md) | The heater-rise check is off and shelved | Superseded by ADR 43; amended by #312 (the latch hold) | 2026-12-09 | D-T95-1 |
@@ -100,3 +100,4 @@ Number 50 came with [pull request 388](https://github.com/pvyleta/gaggimate/pull
 | [54](0054-contributors-agree-to-a-cla.md) | Contributors agree to a CLA on their pull request | Accepted | 2026-12-28 | |
 | [55](0055-the-steam-pump-starts-when-the-pressure-drops.md) | In Steam the pump starts when the pressure drops below what the closed boiler holds | Superseded by [ADR 56](0056-the-steam-pump-refills-back-to-the-resting-pressure.md) | 2026-12-30 | |
 | [56](0056-the-steam-pump-refills-back-to-the-resting-pressure.md) | In Steam the pump starts when the pressure falls, and refills back to the pressure from before | Accepted | 2026-12-30 | |
+| [57](0057-agents-install-firmware-without-asking.md) | Agents install firmware without asking, and electrical safety at the machine is the owner's | Accepted; supersedes ADR 23, amends ADR 19 | 2026-12-30 | |
