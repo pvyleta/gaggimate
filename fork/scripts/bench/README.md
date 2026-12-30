@@ -18,6 +18,7 @@ $G profiles                            # id, label, utility, selected; `profile 
 $G shots --limit 5                     # recent shots; `shot <id>` gives phases and min/avg/max, --csv FILE the samples
 $G settings targetSteamTemp pid        # passwords redacted; --show-secrets only when a task needs one
 $G log --tail 50                       # controller log (GM_REMOTE_LOG builds); `console S` prints the status dump
+$G log --display --all                 # the display's own log, also from before a restart or a power-off
 ```
 
 Commands that change the machine:
@@ -111,6 +112,7 @@ the machine on the bench. Python needs `pyserial` (PlatformIO brings it). OpenOC
 |---|---|
 | `stm32_log.py <log>` | Reads the controller's USB log (BlackPill USB-C, VID 0483 PID 5740) into a file, holds DTR so the controller logs, reopens after every reset or reflash, and sends whatever is written to `<log>.cmd` (`S` = status dump). Keep it running for the whole session. |
 | `remote_log.py <log> [host]` | SQ-03: the same over Wi-Fi, through the module (`gaggimate.local` by default), with no cable: polls `/api/controller/log` and posts what is written to `<log>.cmd` to `/api/controller/console`. Lines starting `[module]` come from the module (link up and down, missing frames). Needs both boards built with `-DGM_REMOTE_LOG` (on the owner's machine since 2026-12-07, L-167); stdlib only. Keeps reading across a module restart. The first choice for log checks: no cable at the machine. If J1 or the module is down there is nothing to read: use `stm32_log.py`. |
+| `display_log_usb.py <port> <file>` | Fetches the display's own log over its USB port, also from before the last restart or power-off, for when its Wi-Fi does not work ([display-log.md](../../docs/architecture/display-log.md)). Over Wi-Fi: `gm.py log --display --all`. |
 | `esp_log.py <port> <log> [--no-reset]` | Reads the headless module's CH343 port (its log, `ESP_LOG` included, is on UART0 at 115200). Without `--no-reset` it reboots the module once so a first boot's Wi-Fi password is captured. `reset <s>` written to `<log>.cmd` holds the module in reset for `<s>` seconds while the reader keeps the port. |
 | `esp_hold_reset.py <port> <s>` | Holds the module in reset for `<s>` seconds, then lets it boot: a link loss without touching J1. |
 | `wait_log.py <log> <from_line> <regex> <timeout_s>` | Waits for a line in a log after a given line count, then prints what arrived. |

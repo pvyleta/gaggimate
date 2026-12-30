@@ -14,6 +14,9 @@
 #ifdef GM_REMOTE_LOG
 #include <ControllerLog.h> // fork/display
 #endif
+#ifdef GM_DISPLAY_LOG
+#include <DisplayLog.h>
+#endif
 #ifdef GM_CONTROLLER_SLOTS
 #include <ControllerSlots.h>
 #endif
@@ -106,6 +109,9 @@ void Controller::setup() {
     if (!LittleFS.begin(true, "/littlefs", 16)) {
         Serial.println(F("An Error has occurred while mounting LittleFS"));
     }
+#ifdef GM_DISPLAY_LOG // the fork's: the display's own log, kept in RAM and flash (#615)
+    DisplayLog::instance().begin();
+#endif
 
     setupPanel();
 
@@ -149,6 +155,9 @@ void Controller::setup() {
 #endif
 #ifdef GM_REMOTE_LOG // the fork's: before WebUIPlugin, whose server it adds routes to
     pluginManager->registerPlugin(&ControllerLog::instance());
+#endif
+#ifdef GM_DISPLAY_LOG // the fork's: before WebUIPlugin, for the same reason
+    pluginManager->registerPlugin(&DisplayLog::instance());
 #endif
     pluginManager->registerPlugin(new WebUIPlugin());
     if (settings.isMahlkonigActive()) {
@@ -703,7 +712,7 @@ void Controller::searchApChannel() {
         const int found = WiFi.scanComplete(); // negative when it failed or is not through
         if (found == WIFI_SCAN_RUNNING && millis() - apScanStartedAt < WIFI_AP_SCAN_TIMEOUT_MS)
             return;
-        apChannel = {};
+        apChannel.startSearch();
         for (int i = 0; i < found; i++)
             apChannel.add(WiFi.channel(i), WiFi.RSSI(i));
         WiFi.scanDelete();
@@ -758,8 +767,10 @@ void Controller::pollWifiJoin() {
         if (apChannelWatch.isDue(millis(), inUse, homeWifiRetry.isTrying())) {
             const int noise = channelNoise(apChannelInUse);
             ESP_LOGI(LOG_TAG, "Noise on the access point's channel %u: %d dBm", apChannelInUse, noise);
-            if (apChannelWatch.measured(noise))
+            if (apChannelWatch.measured(noise)) {
+                apChannel.markLoud(apChannelInUse);
                 scanForApChannel();
+            }
         }
         return;
     }

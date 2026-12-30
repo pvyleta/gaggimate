@@ -188,6 +188,9 @@ def main():
             break
         boot_folder = tempfile.mkdtemp(prefix="gm-sim-boot-")
         boot_log = os.path.join(boot_folder, "sim.log")
+        os.makedirs(os.path.join(boot_folder, "sim_data", "littlefs"))
+        with open(os.path.join(boot_folder, "sim_data", "littlefs", "log.txt"), "w", encoding="utf-8") as f:
+            f.write("logged before the power-off\n")  # the display's log of the run before (boot_wifi_never.py)
         try:
             process = start_simulator(program, boot_folder, boot_log, args.start_timeout, settings, environment)
         except RuntimeError as e:

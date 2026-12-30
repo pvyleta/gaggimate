@@ -14,6 +14,7 @@ controller log, and the WebSocket /ws for status, profiles, modes and processes.
     python fork/scripts/bench/gm.py settings                  passwords redacted unless --show-secrets
     python fork/scripts/bench/gm.py set targetSteamTemp=145   any /api/settings field; KEY=@file reads the value from a file
     python fork/scripts/bench/gm.py log --follow              controller log (GM_REMOTE_LOG builds); `console S` sends a command
+    python fork/scripts/bench/gm.py log --display --all       the display's own log (GM_DISPLAY_LOG builds)
     python fork/scripts/bench/gm.py update                    the versions of both boards; `update <tag>` installs that release
     python fork/scripts/bench/gm.py display ui                the texts the display shows; `display screenshot F`, `display tap`
 
@@ -1033,23 +1034,29 @@ def cmd_set(m, args):
 
 
 def cmd_log(m, args):
-    since = args.since
+    path, missing = "/api/controller/log", "no controller log: both boards need a GM_REMOTE_LOG build"
+    if args.display:
+        path, missing = "/api/display/log", "no display log: the module needs a GM_DISPLAY_LOG build"
+    since = 0 if args.all else args.since
     end = time.monotonic() + args.seconds if args.seconds else None
     while True:
         query = f"?since={since}" if since is not None else ""
-        status, headers, body = m.http("GET", f"/api/controller/log{query}")
+        status, headers, body = m.http("GET", f"{path}{query}")
         if status == 404:
-            raise GmError("no controller log: both boards need a GM_REMOTE_LOG build")
+            raise GmError(missing)
         if status >= 400:
-            raise GmError(f"controller log answered {status}")
+            raise GmError(f"the log answered {status}")
         text = body.decode("utf-8", errors="replace")
         if args.tail and since is None:
             text = "\n".join(text.splitlines()[-args.tail:]) + ("\n" if text else "")
         sys.stdout.write(text)
         sys.stdout.flush()
         since = int(headers.get("X-Log-Next", 0))
+        if args.all and body:
+            continue  # one answer holds 16 KB
         if not args.follow or (end is not None and time.monotonic() >= end):
-            print(f"## next={since} link={headers.get('X-Log-Link', '?')}", file=sys.stderr)
+            link = headers.get("X-Log-Link")
+            print(f"## next={since}" + (f" link={link}" if link else ""), file=sys.stderr)
             return EXIT_OK
         time.sleep(0.5)
 
@@ -1738,6 +1745,8 @@ def build_parser():
     p.set_defaults(run=cmd_set)
 
     p = sub.add_parser("log", help="the controller log held by the module (GM_REMOTE_LOG builds)")
+    p.add_argument("--display", action="store_true", help="the display's own log instead (GM_DISPLAY_LOG builds)")
+    p.add_argument("--all", action="store_true", help="everything that is kept, not only the newest 16 KB")
     p.add_argument("--since", type=int, help="log position to start from (printed as next= on stderr)")
     p.add_argument("--tail", type=int, help="only the last N lines of the first read")
     p.add_argument("--follow", "-f", action="store_true", help="keep printing new lines")
