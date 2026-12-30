@@ -7,6 +7,8 @@
 //   GET  /api/display/ui?id=N            what that frame shows: its texts and what can be pressed, as JSON
 //   GET  /api/display/screenshot?id=N    that frame as a BMP
 //   GET  /api/display/info               which build runs, from which slot
+//   POST /api/display/record?ms=N        records what every frame shows for N ms
+//   GET  /api/display/record             the frames recorded, each as ui gives one
 //   POST /api/display/tap?x=&y=[&tox=&toy=][&ms=]   a finger on the panel; only with GM_REMOTE_TOUCH
 //
 // ui and screenshot answer 202 until the frame is there. Reading changes nothing on the screen. A touch presses what a

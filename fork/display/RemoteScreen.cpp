@@ -4,6 +4,7 @@
 #include "RemoteScreenParts.h"
 #include <Arduino.h>
 #include <ESPAsyncWebServer.h>
+#include <algorithm>
 #include <atomic>
 #include <cstring>
 #include <lvgl.h>
@@ -135,18 +136,70 @@ void describe(std::string &out, lv_obj_t *obj, const char *layer, int depth, int
         describe(out, lv_obj_get_child(obj, static_cast<int32_t>(i)), layer, depth + 1, opa);
 }
 
+// Everything on the panel, as the JSON list of objects.
+void describeObjects(std::string &out) {
+    lv_disp_t *disp = lv_disp_get_default();
+    out += '[';
+    describe(out, lv_disp_get_scr_act(disp), "screen", 0, 255);
+    describe(out, lv_disp_get_layer_top(disp), "top", 0, 255);
+    describe(out, lv_disp_get_layer_sys(disp), "sys", 0, 255);
+    out += "\n]";
+}
+
+std::string frameHead(uint32_t ms) {
+    return "\"ms\":" + std::to_string(ms) + ",\"width\":" + std::to_string(lv_disp_get_hor_res(nullptr)) +
+           ",\"height\":" + std::to_string(lv_disp_get_ver_res(nullptr)) + ",\"objects\":";
+}
+
 std::shared_ptr<std::string> describeScreen(uint32_t id) {
     auto out = std::make_shared<std::string>();
     out->reserve(16384);
-    const lv_disp_t *disp = lv_disp_get_default();
-    *out += "{\"id\":" + std::to_string(id) + ",\"ms\":" + std::to_string(millis()) +
-            ",\"width\":" + std::to_string(lv_disp_get_hor_res(nullptr)) +
-            ",\"height\":" + std::to_string(lv_disp_get_ver_res(nullptr)) + ",\"objects\":[";
-    describe(*out, lv_disp_get_scr_act(const_cast<lv_disp_t *>(disp)), "screen", 0, 255);
-    describe(*out, lv_disp_get_layer_top(const_cast<lv_disp_t *>(disp)), "top", 0, 255);
-    describe(*out, lv_disp_get_layer_sys(const_cast<lv_disp_t *>(disp)), "sys", 0, 255);
-    *out += "\n]}\n";
+    *out += "{\"id\":" + std::to_string(id) + "," + frameHead(millis());
+    describeObjects(*out);
+    *out += "}\n";
     return out;
+}
+
+// The recorder: what every frame showed while it runs, so that a test sees a screen that was there for one frame only.
+// A frame that shows the same as the one before is not kept.
+struct Recorded {
+    uint32_t ms;
+    std::string objects;
+};
+constexpr uint32_t RECORD_LONGEST_MS = 15000;
+constexpr size_t RECORD_FRAMES = 64;
+constexpr size_t RECORD_BYTES = 512 * 1024;
+
+std::atomic<uint32_t> recordAsked{0}; // for how long a caller wants a recording, until LVGL's task takes it
+std::atomic<bool> recording{false};
+std::vector<Recorded> recorded; // guarded by `lock`
+size_t recordedBytes = 0;       // LVGL's task only
+uint32_t recordUntil = 0;
+void (*monitorOf)(lv_disp_drv_t *, uint32_t, uint32_t) = nullptr; // the driver's own, called after ours
+
+void recordFrame() {
+    std::string objects;
+    objects.reserve(8192);
+    describeObjects(objects);
+    const std::lock_guard<std::mutex> hold(lock);
+    if (!recorded.empty() && recorded.back().objects == objects)
+        return;
+    recordedBytes += objects.size();
+    recorded.push_back({static_cast<uint32_t>(millis()), std::move(objects)});
+    if (recorded.size() >= RECORD_FRAMES || recordedBytes >= RECORD_BYTES)
+        recording = false;
+}
+
+// LVGL calls this when it has drawn a frame, back at the top of its drawing and not deep inside it.
+void frameDrawn(lv_disp_drv_t *drv, uint32_t time, uint32_t pixels) {
+    if (recording) {
+        if (static_cast<int32_t>(millis() - recordUntil) >= 0)
+            recording = false;
+        else
+            recordFrame();
+    }
+    if (monitorOf != nullptr)
+        monitorOf(drv, time, pixels);
 }
 
 void copyRows(std::vector<uint8_t> &bmp, int width, const lv_area_t &area, const lv_color_t *from, int fromWidth) {
@@ -177,6 +230,18 @@ void poll(lv_timer_t *) {
     lv_disp_t *disp = lv_disp_get_default();
     if (disp == nullptr)
         return;
+    if (const uint32_t ms = recordAsked.exchange(0)) {
+        {
+            const std::lock_guard<std::mutex> hold(lock);
+            recorded.clear();
+        }
+        recordedBytes = 0;
+        recordUntil = millis() + std::min(ms, RECORD_LONGEST_MS);
+        recording = true;
+        recordFrame(); // what shows as it starts
+    } else if (recording && static_cast<int32_t>(millis() - recordUntil) >= 0) {
+        recording = false; // no frame came to end it
+    }
     const uint32_t id = asked.load();
     {
         const std::lock_guard<std::mutex> hold(lock);
@@ -265,7 +330,13 @@ String info() {
 
 } // namespace
 
-void begin() { lv_timer_create(poll, POLL_MS, nullptr); }
+void begin() {
+    lv_timer_create(poll, POLL_MS, nullptr);
+    if (lv_disp_t *disp = lv_disp_get_default()) {
+        monitorOf = disp->driver->monitor_cb;
+        disp->driver->monitor_cb = frameDrawn;
+    }
+}
 
 void touchWith(Touch with) { touch = with; }
 
@@ -304,6 +375,37 @@ void routes(AsyncWebServer &server) {
         request->send(request->beginResponse("image/bmp", picture->size(), [picture](uint8_t *buffer, size_t room, size_t index) {
             const size_t count = std::min(room, picture->size() - index);
             memcpy(buffer, picture->data() + index, count);
+            return count;
+        }));
+    });
+    server.on("/api/display/record", [](AsyncWebServerRequest *request) {
+        if (request->method() == HTTP_POST) {
+            const long ms = request->hasArg("ms") ? request->arg("ms").toInt() : 3000;
+            if (ms <= 0) {
+                request->send(400, "text/plain", "POST /api/display/record?ms=N\n");
+                return;
+            }
+            recordAsked = static_cast<uint32_t>(ms);
+            request->send(200, "text/plain", "ok\n");
+            return;
+        }
+        auto out = std::make_shared<std::string>();
+        {
+            const std::lock_guard<std::mutex> hold(lock);
+            *out += "{\"recording\":";
+            *out += recording || recordAsked != 0 ? "true" : "false";
+            *out += ",\"frames\":[";
+            for (const Recorded &frame : recorded) {
+                *out += out->back() == '[' ? "\n{" : ",\n{";
+                *out += frameHead(frame.ms);
+                *out += frame.objects;
+                *out += '}';
+            }
+            *out += "\n]}\n";
+        }
+        request->send(request->beginResponse("application/json", out->size(), [out](uint8_t *buffer, size_t room, size_t index) {
+            const size_t count = std::min(room, out->size() - index);
+            memcpy(buffer, out->data() + index, count);
             return count;
         }));
     });

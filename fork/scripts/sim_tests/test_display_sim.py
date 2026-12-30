@@ -2782,6 +2782,22 @@ class RemoteScreenTests(DrinksScreenTest):
         gm.screen_tap(self.m, 268, 200, 268, 20)
         self.assertIsNotNone(gm.screen_wait_text(self.m, "Flush", gone=True, timeout=5), self.shown())
 
+    def test_a_recording_holds_every_screen_on_the_way(self):
+        self.home(self.DRINKS)
+        gm.screen_tap(self.m, 268, 40, 268, 220)  # the sheet
+        ui = gm.screen_wait_text(self.m, "Water", timeout=5)
+        self.assertIsNotNone(ui, self.shown())
+        (water,) = gm.screen_find(ui, "Water", exact=True)
+        point = gm.screen_press_point(ui, water)
+        frames = gm.screen_record(self.m, 2.5, lambda: gm.screen_tap(self.m, *point))
+        texts = [[o["text"] for o in gm.screen_texts(f)] for f in frames]
+        self.assertIn("Flush", texts[0], "the first frame is what showed as the recording began: the sheet")
+        self.assertIn("Start", texts[-1], "the last frame is the water screen")
+        self.assertNotIn("Flush", texts[-1])
+        self.assertEqual(sorted(f["ms"] for f in frames), [f["ms"] for f in frames])
+        self.assertLess(frames[-1]["ms"] - frames[0]["ms"], 3500)
+        self.m.wait_for([condition("mode==water")], 5)
+
     def test_info_names_the_build(self):
         info = self.get_json("/api/display/info")
         self.assertEqual((info["width"], info["height"], info["touch"]), (536, 240, True))

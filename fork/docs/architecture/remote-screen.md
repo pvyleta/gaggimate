@@ -19,6 +19,9 @@ with it stays a bench build: on the machine the rules for a command that heats o
 ([the bench README](../../scripts/bench/README.md)), and a normal build goes back on after the test. The module without a
 screen and the stock envs have neither flag.
 
+Reading gives away nothing new. The display shows its own network's password on some screens, and `GET /api/settings`
+already returns that password and the home Wi-Fi's to anyone who reaches the web server.
+
 ## 2. What the display serves
 
 | Call | Answer |
@@ -26,6 +29,8 @@ screen and the stock envs have neither flag.
 | `POST /api/display/capture` | `{"id": N}`: a frame is taken within 30 ms |
 | `GET /api/display/ui?id=N` | what frame N shows, as JSON; 202 until it is taken |
 | `GET /api/display/screenshot?id=N` | frame N as a BMP (16 bits a pixel, rows from the top); kept for a minute |
+| `POST /api/display/record?ms=N` | records what every frame shows for N ms (3 s unless said, 15 s at most) |
+| `GET /api/display/record` | `{"recording": false, "frames": [...]}`: the frames recorded, each as `ui` gives one |
 | `GET /api/display/info` | version, build time, the image's hash (`elfSha256`), the slot it runs from, the panel's size, whether it takes a touch |
 | `POST /api/display/tap?x=&y=[&tox=&toy=][&ms=]` | a finger down at (x, y), moving to (tox, toy) in `ms`, then up. 80 ms for a tap and 250 ms for a swipe unless `ms` says otherwise, 5 s at most |
 
@@ -63,6 +68,16 @@ itself: a sheet pulled by the finger, a drinks row or a screen sliding (`WideDri
 `slideSheet()`, `playChange()`). A capture during such a move waits for it, since the move holds the UI task.
 
 A picture is a quarter of a megabyte of PSRAM, held for a minute after it was taken.
+
+### 3.1 The recorder
+
+A screen that shows for one frame is gone before a capture can ask for it. The recorder keeps what every frame showed:
+LVGL calls `monitor_cb` after each frame it has drawn, and while a recording runs the objects are read there and kept if
+they differ from the frame before. The first frame is what showed as the recording began. It ends after its time, after 64
+frames or 512 KB. `gm.py display record --tap-text Water` shows it: on master of 2026-12-30 the drinks appear between the
+pull-down menu and the water screen for one frame ([#612](https://github.com/pvyleta/gaggimate/issues/612)).
+
+It keeps texts, not pictures, and like a capture it sees what LVGL drew, not the driver's own moves.
 
 ## 4. How a touch is taken
 

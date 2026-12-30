@@ -1509,6 +1509,31 @@ def screen_wait_text(m, text, gone=False, timeout=10.0, exact=False):
         time.sleep(0.2)
 
 
+def screen_record(m, seconds, action=None):
+    """Record what every frame shows for `seconds`, running `action()` once it has begun.
+
+    Returns the frames that differ from the one before, oldest first, each as screen_capture() gives one, with "ms". The
+    first is what showed at the start. So a screen that was there for one frame is in the list.
+    """
+    status, _headers, body = m.http("POST", f"/api/display/record?ms={int(seconds * 1000)}")
+    if status != 200:
+        raise GmError(f"POST /api/display/record answered {status}: {body.decode(errors='replace').strip()}")
+    time.sleep(0.1)  # its first frame is taken
+    if action is not None:
+        action()
+    deadline = time.monotonic() + seconds + 5
+    while True:
+        record = m.http_json("GET", "/api/display/record")
+        if not record["recording"]:
+            break
+        if time.monotonic() > deadline:
+            raise GmError("the display's recording did not end")
+        time.sleep(0.2)
+    for frame in record["frames"]:
+        mark_shown(frame["objects"])
+    return record["frames"]
+
+
 def screen_tap(m, x, y, tox=None, toy=None, ms=None):
     query = {"x": x, "y": y}
     if tox is not None:
@@ -1558,6 +1583,18 @@ def cmd_display(m, args):
         met = ui is not None
         emit({"met": met, "texts": [o["text"] for o in screen_texts(ui or screen_capture(m)[0])]})
         return EXIT_OK if met else EXIT_FAIL
+    if args.action == "record":
+        action = None
+        if args.tap_text is not None:
+            ui, _bmp = screen_capture(m)
+            found = screen_find(ui, args.tap_text)
+            if len(found) != 1:
+                raise GmError(f"{len(found)} texts on the screen match {args.tap_text!r}")
+            point = screen_press_point(ui, found[0])
+            action = lambda: screen_tap(m, *point)  # noqa: E731
+        frames = screen_record(m, args.seconds, action)
+        emit([{"ms": f["ms"] - frames[0]["ms"], "texts": [o["text"] for o in screen_texts(f)]} for f in frames])
+        return EXIT_OK
     if args.action == "tap":
         if args.text is not None:
             ui, _bmp = screen_capture(m)
@@ -1735,6 +1772,9 @@ def build_parser():
     a.add_argument("--gone", action="store_true", help="wait until it no longer shows")
     a.add_argument("--exact", action="store_true", help="the whole text, not a part of it")
     a.add_argument("--timeout", type=float, default=10.0)
+    a = actions.add_parser("record", help="the texts of every frame drawn for a while: shows a screen that flashes by")
+    a.add_argument("--seconds", type=float, default=3.0)
+    a.add_argument("--tap-text", help="press this text once the recording runs (bench build)")
     a = actions.add_parser("tap", help="press a point or a text (bench build; presses Start like a finger)")
     a.add_argument("at", nargs="*", type=int, metavar="X Y")
     a.add_argument("--text", help="press the middle of this text")
