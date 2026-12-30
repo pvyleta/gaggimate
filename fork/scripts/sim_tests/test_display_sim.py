@@ -1525,8 +1525,10 @@ class DrinksScreenTest(SimTestCase):
         profile = before[0]["profile"]
         mine = [dict(d, profile=profile) for d in drinks]
         self.assertNotIn("error", save_drinks(self.m, mine))
-        # The first test after a start comes while the start screen still shows, and a tap then is lost.
-        self.assertIsNotNone(gm.screen_wait_text(self.m, "Starting", gone=True, timeout=30), "the start screen stays")
+        # The first test after a start comes while the start screen or the controller's update still shows, and a tap
+        # then is lost.
+        for text in ("Starting", "Updating the controller"):
+            self.assertIsNotNone(gm.screen_wait_text(self.m, text, gone=True, timeout=60), f'"{text}" stays')
         self.tap(402, 186)  # Continue, past a first start's welcome screen
         gm.set_mode(self.m, "brew")
         deadline = time.monotonic() + 90  # the sim heats in about a minute and holds 10 s
