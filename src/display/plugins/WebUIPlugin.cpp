@@ -1081,7 +1081,7 @@ void WebUIPlugin::handleSettings(AsyncWebServerRequest *request) {
     serializeJson(doc, *response);
     request->send(response);
 
-    // The server sends the reply only after this handler returns, so loop() restarts, once the reply has had time to go out.
+    // The server sends the reply only after this handler returns, so loop() restarts once the reply has had time to go out.
     if (request->method() == HTTP_POST && request->hasArg("restart")) {
         restartRequestedAt = millis();
         restartRequested = true;

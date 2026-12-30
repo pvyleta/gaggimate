@@ -112,10 +112,6 @@ if ! in_wsl && [[ "$(uname -s)" != Linux ]]; then
     if [[ "${1:-}" == shot && -n "${2:-}" ]]; then set -- shot "$(to_wsl "$2")" "${@:3}"; fi
     distro=()
     [[ -n "${GM_SIM_DISTRO:-}" ]] && distro=(-d "$GM_SIM_DISTRO")
-    # WSL hands on only the variables that WSLENV names, so a build time the caller pinned would not reach do_build.
-    if [[ -n "${SOURCE_DATE_EPOCH:-}" ]]; then
-        export SOURCE_DATE_EPOCH WSLENV="${WSLENV:+$WSLENV:}SOURCE_DATE_EPOCH"
-    fi
     # -e runs bash directly; without it wsl.exe hands the line to a login shell, which expands $ and quotes again.
     exec env MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' wsl.exe "${distro[@]}" --cd "$(pwd -W)" -e bash "$wsl_script" "${wide[@]}" "$@"
 fi
@@ -395,19 +391,15 @@ build_locked() {
     create_generated_sources
     # Linux git cannot read a worktree made by Windows git, and the copy has no git data, so the build prints "not a
     # git repository" and stamps an empty version. Harmless here: the simulator's update code is a stub.
-    # A fixed build time (SOURCE_DATE_EPOCH, read by scripts/auto_firmware_version.py and GCC) keeps src/version.h the
-    # same from one build to the next; with the current time, every build would recompile the files that include it. Nothing
-    # in the firmware reads BUILD_TIMESTAMP. HEAD's commit time would be nicer, but git cannot read this worktree here.
-    local epoch="${SOURCE_DATE_EPOCH:-0}"
     if [[ "$SRC" == "$ROOT" ]]; then
-        (cd "$ROOT" && SOURCE_DATE_EPOCH="$epoch" PLATFORMIO_WORKSPACE_DIR="$WORKSPACE" "$PIO" run -e "$SIM_ENV")
+        (cd "$ROOT" && PLATFORMIO_WORKSPACE_DIR="$WORKSPACE" "$PIO" run -e "$SIM_ENV")
         return
     fi
     # Compiler messages name the copy's files. Name the checkout's instead, so that a fix goes where it is kept.
     local from to
     from="$(printf '%s/' "$SRC" | sed 's/[][\.*^$|]/\\&/g')"
     to="$(printf '%s/' "$ROOT" | sed 's/[\&|]/\\&/g')"
-    (cd "$SRC" && SOURCE_DATE_EPOCH="$epoch" PYTHONUNBUFFERED=1 PLATFORMIO_WORKSPACE_DIR="$WORKSPACE" \
+    (cd "$SRC" && PYTHONUNBUFFERED=1 PLATFORMIO_WORKSPACE_DIR="$WORKSPACE" \
         "$PIO" run -e "$SIM_ENV") 2>&1 | sed -u "s|$from|$to|g"
 }
 
@@ -529,7 +521,7 @@ build_upstream() {
             cp -p "$SRC/$assets/$file" "$UPSTREAM_TREE/$assets/"
     done
     create_generated_sources "$UPSTREAM_TREE"
-    (cd "$UPSTREAM_TREE" && SOURCE_DATE_EPOCH=0 PYTHONUNBUFFERED=1 PLATFORMIO_WORKSPACE_DIR="$UPSTREAM_WORKSPACE" \
+    (cd "$UPSTREAM_TREE" && PYTHONUNBUFFERED=1 PLATFORMIO_WORKSPACE_DIR="$UPSTREAM_WORKSPACE" \
         "$PIO" run -e display-sim)
 }
 
