@@ -48,7 +48,7 @@ $G display info --image .pio/build/display-wide-191/firmware.bin   # exit 0 only
 $G display ui                          # the texts that show, with where they are (--all: every object)
 $G display screenshot "$TEMP/screen.png"   # the picture, and the texts of the same frame (.png needs Pillow, .bmp nothing)
 $G display wait "Flush" --timeout 5    # exit 0 when the text shows; --gone when it no longer does
-$G display record --seconds 3 --tap-text Water   # the texts of every frame drawn: a screen that flashes by is in the list
+$G display record --seconds 3 --tap-text Water   # the texts of every frame drawn, up to 64 frames or 512 KB
 $G display tap --text Espresso         # bench build (display-wide-191-touch): presses the button the text names
 $G display tap 469 104                 # or a point
 $G display swipe 268 40 268 220        # from x y to x y; --ms for a slower one

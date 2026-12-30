@@ -1537,8 +1537,11 @@ def screen_record(m, seconds, action=None):
     """Record what every frame shows for `seconds`, running `action()` once it has begun.
 
     Returns the frames that differ from the one before, oldest first, each as screen_capture() gives one, with "ms". The
-    first is what showed at the start. So a screen that was there for one frame is in the list.
+    first is what showed at the start. So a screen that was there for one frame is in the list, unless the display stopped
+    before it: a recording ends after 64 frames or 512 KB.
     """
+    if action is not None and seconds < 0.5:
+        raise GmError("a recording with an action takes at least 0.5 s: the action starts 0.1 s after it")
     status, _headers, body = display_call(m, "POST", f"/api/display/record?ms={int(seconds * 1000)}", NO_SCREEN)
     if status != 200 or body.strip() != b"ok":
         raise GmError(f"POST /api/display/record answered {status}: {body[:200].decode(errors='replace').strip()}")

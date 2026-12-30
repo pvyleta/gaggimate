@@ -869,6 +869,10 @@ class ScreenTests(unittest.TestCase):
         self.assertEqual([o["text"] for o in gm.screen_texts(ui)], ["93°", "Go", "Alpha", "Beta"])
         self.assertEqual(gm.screen_texts(ui, hidden=True)[1]["text"], "Brew")
 
+    def test_a_recording_too_short_for_its_action_is_refused(self):
+        with self.assertRaises(gm.GmError):
+            gm.screen_record(None, 0.05, lambda: None)
+
     def test_find_ignores_case_and_takes_a_part(self):
         ui = self.ui()
         self.assertEqual(len(gm.screen_find(ui, "alp")), 1)

@@ -1615,6 +1615,10 @@ class DrinksScreenTest(SimTestCase):
         profile = before[0]["profile"]
         mine = [dict(d, profile=profile) for d in drinks]
         self.assertNotIn("error", save_drinks(self.m, mine))
+        # The first test after a start comes while the start screen or the controller's update still shows, and a tap
+        # then is lost.
+        for text in ("Starting", "Updating the controller"):
+            self.assertIsNotNone(gm.screen_wait_text(self.m, text, gone=True, timeout=60), f'"{text}" stays')
         self.tap(402, 186)  # Continue, past a first start's welcome screen
         gm.set_mode(self.m, "brew")
         deadline = time.monotonic() + 90  # the sim heats in about a minute and holds 10 s
@@ -2746,7 +2750,7 @@ class RemoteScreenTests(DrinksScreenTest):
         self.assertNotIn("Flush", texts[-1])
         self.assertEqual(sorted(f["ms"] for f in frames), [f["ms"] for f in frames])
         self.assertLess(frames[-1]["ms"] - frames[0]["ms"], 3500)
-        self.m.wait_for([condition("mode==water")], 5)
+        self.wait(["mode==water"], 5, "a tap on the sheet's Water")
 
     def test_info_names_the_build(self):
         info = self.get_json("/api/display/info")
