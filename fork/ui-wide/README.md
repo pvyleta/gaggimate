@@ -90,7 +90,7 @@ flow, or the pump's power), which a tap or a swipe up closes. Start
 or the brew switch brews it, and the screen carries on as the shot.
 
 The shot (`drinks/DrinksShot`, #385) covers the home and upstream's status screen while a brew runs (not a flush or
-other utility brew): the drink and its name in the first column, the weight in the centre with the time under it and
+other utility brew, nor a pump tool's run): the drink and its name in the first column, the weight in the centre with the time under it and
 then the profile (one font size down when the line is too long; no pressure, Petr 2026-12-24), stop in the fourth column (it stops on the press, not the release), and the coffee rising from the bottom, on behind the status bar to the top of
 the panel when the shot ends (weight against the target, else time against the profile). Afterwards a summary shows for
 30 s (5 s for a drink that steams next, then the steam screen),
@@ -102,7 +102,7 @@ sheet opens Info (the web UI's QR code, the versions and the network); a tap or 
 display keeps no shot history. No other upstream screen shows either (`drinks/DrinksSystem`, `drinks/DrinksAsk`):
 the start (`fork/display/StartScreen.h`: a cup that fills with the display, the network and the controller, until the next screen can show complete, standby with its time), standby, which is also the fault screen (a large dim clock; with upstream's status line, red for a fault, a smaller bright one; all of it moves a few pixels each minute against burn-in; the
 same clock, with the boiler's temperature under it, covers the screen in use after ten minutes without a touch or a run, `fork/display/IdleClock.h`, and the heating's standby time does not depend on it), the
-first start's welcome, until its Continue or the web's setup, Info, the cleaning programs (a flush: water rising behind the seconds left, and Stop; a backflush: its step, the time and Stop, and the drink comes back after it; the descale: one tank, its size in the web's Settings > Machine, less 15 %, through the steam wand in 300 ml portions with soaks between, then the question to rinse the tank, the rinse with the same amount of water, and Done or Rinse again; `fork/display/DescalePlan.h`; a descale started on the web runs upstream's program) and the
+first start's welcome, until its Continue or the web's setup, Info, the cleaning programs (a flush: water rising behind the seconds left, and Stop; a backflush: its step, the time and Stop, and the drink comes back after it; the descale: one tank, its size in the web's Settings > Machine, less 15 %, through the steam wand in 300 ml portions with soaks between, then the question to rinse the tank, the rinse with the same amount of water, and Done or Rinse again; `fork/display/DescalePlan.h`; a descale started on the web runs upstream's program; a pump tool of the web UI: "Calibration in progress", "Cooling in progress" or "Tube fill in progress", and Stop, #645) and the
 warning question have drinks versions; the profile picker leads to the drinks. The summary's graph is `drinks/DrinksGraph`: bar and ml/s on the left scale, the weight
 (or pump %) on the right, seconds along the bottom.
 

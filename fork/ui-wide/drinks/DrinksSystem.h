@@ -21,7 +21,7 @@ class DefaultUI;
 // - the welcome of a first start, with the QR code to set the machine up, and Continue;
 // - Info, from the sheet's Wi-Fi button: the QR code of the web UI, the versions and the network;
 // - a cleaning program running (descale, a timed flush): its step, the time and Stop; or the boiler cooling through the
-//   steam wand (#470): its temperature falling to the shot's.
+//   steam wand (#470): its temperature falling to the shot's; or a pump tool of the web UI (#645).
 // Upstream's screen stays under it, and the controller's own handling of each case is unchanged.
 class DrinksSystem {
   public:
@@ -97,6 +97,7 @@ class DrinksSystem {
     lv_obj_t *_programSymbol = nullptr;
     lv_obj_t *_programSnow = nullptr; // in the symbol's place while the boiler cools
     bool _cooling = false;
+    bool _snowShown = false;
     float _coolFrom = 0.0f; // C, where the cooling started, for its bar
     lv_obj_t *_programName = nullptr;
     lv_obj_t *_programStep = nullptr;

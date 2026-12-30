@@ -23,6 +23,19 @@ inline bool isToolProfile(const std::string &id) {
     return false;
 }
 
+// What a tool's run does, for a display that shows it.
+enum class Tool : uint8_t { None, Calibration, Cooling, TubeFill };
+
+inline Tool toolOf(const std::string &id) {
+    if (!isToolProfile(id))
+        return Tool::None;
+    if (id == "boiler-cooling")
+        return Tool::Cooling;
+    if (id == "tube-fill")
+        return Tool::TubeFill;
+    return Tool::Calibration;
+}
+
 class Cleanup {
   public:
     // A page that is still there needs up to 35 s after a run, to wait for the shot's log and fetch it, and a few seconds
