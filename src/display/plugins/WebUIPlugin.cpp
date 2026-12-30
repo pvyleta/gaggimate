@@ -78,6 +78,13 @@ void WebUIPlugin::setup(Controller *_controller, PluginManager *_pluginManager) 
         updateCheck.networkUp(millis(), !ota->getCurrentVersion().isEmpty());
 #endif
         start();
+        // Here, not in start(), which returns early when the server already ran on a home Wi-Fi that was then lost.
+        if (apMode && dnsServer == nullptr) {
+            dnsServer = std::make_unique<DNSServer>();
+            dnsServer->setTTL(3600);
+            dnsServer->start(53, "*", WIFI_AP_IP);
+            ESP_LOGI("WebUIPlugin", "Started catchall DNS for captive portal");
+        }
     });
     // Intentionally do NOT stop the server on a WiFi disconnect: the listen
     // socket survives a reconnect, and tearing it down only to rebind moments
@@ -360,12 +367,6 @@ void WebUIPlugin::start() {
     }
     server.begin();
     ESP_LOGI("WebUIPlugin", "Started webserver");
-    if (apMode) {
-        dnsServer = std::make_unique<DNSServer>();
-        dnsServer->setTTL(3600);
-        dnsServer->start(53, "*", WIFI_AP_IP);
-        ESP_LOGI("WebUIPlugin", "Started catchall DNS for captive portal");
-    }
 #ifndef GM_OTA_CHECK_RETRY // the Wi-Fi connect handler starts updateCheck
     lastUpdateCheck = millis();
 #endif

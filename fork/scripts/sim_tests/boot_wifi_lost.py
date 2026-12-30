@@ -12,7 +12,7 @@ class WifiLostTests(unittest.TestCase):
             return f.read()
 
     def test_the_access_point_opens_when_the_home_wifi_stays_away_and_keeps_its_channel(self):
-        steps = ["Connected to ", "Home WiFi is lost", "Access point channel ", "Access Point started",
+        steps = ["Connected to ", "Home WiFi is lost", "Access point channel ", "Access Point started", "Started catchall DNS",
                  "Trying the home WiFi again", "Access point back from channel 2 to 1"]  # fmt: skip
         deadline = time.monotonic() + 150
         while steps[-1] not in self.log():
