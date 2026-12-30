@@ -25,8 +25,8 @@ showed is in the [lab notebook](lab-notebook/README.md) by date.
   [sheet](https://github.com/pvyleta/gaggimate/blob/af00354380dc69c1cce3a35434cf4e38e47eb52e/fork/docs/lab-notebook/st-link-sitting-2026-12-11.md) and [results](lab-notebook/2026-12-11.md)).
 - The BlackPill updates through the module over J1, and the module updates over Wi-Fi from the fork's releases
   ([firmware-update.md](architecture/firmware-update.md), [releasing.md](runbooks/releasing.md)).
-- The work is tracked in [GitHub Issues](https://github.com/pvyleta/gaggimate/issues) and on the
-  [project board](https://github.com/users/pvyleta/projects/1); every open issue has a priority, P3 being the backlog.
+- The work is tracked in [GitHub Issues](https://github.com/pvyleta/gaggimate/issues); every open
+  issue has a priority, P3 being the backlog.
   The repository and its docs were restructured in December 2026
   ([#205](https://github.com/pvyleta/gaggimate/issues/205)).
 

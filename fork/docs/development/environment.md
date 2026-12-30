@@ -40,7 +40,7 @@ from Git Bash, except `fork/scripts/sim.sh`, which works from both.
 | Tool | Version | Since | Install | Why, and notes |
 |---|---|---|---|---|
 | Git for Windows (Git Bash) | 2.55.0 | 2026-12-05 | its installer | `core.autocrlf=true` in the system config (2.8). `git push` goes through Git Credential Manager (`credential.helper=manager`, Git for Windows' default), whose sign-in also pushes workflow files. |
-| GitHub CLI `gh` | 2.103.3 | 2026-12-05 | its installer, then `gh auth login` (HTTPS, keyring) | Token scopes `repo`, `read:org`, `gist`, `project` and `workflow`. The first three, `gh`'s default, were enough for every call, repository settings and rulesets included; `project` is for the project board (`gh project`). `git push` does not use this token. If git is set to use it (`gh auth setup-git`), it needs `workflow` (`gh auth refresh -s workflow`), or pushes that change `.github/workflows/` are refused. Always pass `-R pvyleta/gaggimate`: `gh` can pick upstream. |
+| GitHub CLI `gh` | 2.103.3 | 2026-12-05 | its installer, then `gh auth login` (HTTPS, keyring) | Token scopes `repo`, `read:org`, `gist`, `project` and `workflow`. The first three, `gh`'s default, were enough for every call, repository settings and rulesets included; `project` was for the project board (`gh project`), closed on 2026-12-30. `git push` does not use this token. If git is set to use it (`gh auth setup-git`), it needs `workflow` (`gh auth refresh -s workflow`), or pushes that change `.github/workflows/` are refused. Always pass `-R pvyleta/gaggimate`: `gh` can pick upstream. |
 | Python | 3.13.14, Microsoft Store | 2026-12-05 | Microsoft Store | Runs PlatformIO and every script (2.2). |
 | Node.js, npm | 26.13.1, 11.20.0 | not recorded | its installer | The web app (2.5). CI uses `.nvmrc` (`lts/krypton`, Node 24); Node 26 also works. |
 | WinLibs GCC (MinGW-w64, UCRT) | GCC 16.2.0, ccache 4.14.2 | 2026-12-06 | `winget install BrechtSanders.WinLibs.POSIX.UCRT` | The host tests (2.3) and the compiler cache (2.7). |
@@ -327,8 +327,7 @@ workflow that publishes releases is active on the fork.
 | `CODERABBIT_TRIGGER_TOKEN` | 2026-12-23, working since then | `fork-coderabbit.yml` | the owner's fine-grained token: this repository only, one year (4.3). Which permissions it needs is not verified |
 | `MATEUINO_KEYSTORE_BASE64`, `MATEUINO_KEYSTORE_PASSWORD`, `MATEUINO_KEY_ALIAS`, `MATEUINO_KEY_PASSWORD` | 2026-12-12 | `fork-apk.yml`: the APK's signing key | `keytool` on the owner's PC, key and passwords in a folder outside the repo (back it up), releasing.md section 10.2 |
 
-**Labels and the project board.** Work is tracked in GitHub Issues with labels and one
-[project board](https://github.com/users/pvyleta/projects/1)
+**Labels.** Work is tracked in GitHub Issues with labels
 ([ADR 27](../adr/0027-work-is-tracked-in-github-issues.md)). An issue's status is GitHub's own
 status, not a label ([git-workflow.md](git-workflow.md#issue-status)). Besides GitHub's default labels:
 

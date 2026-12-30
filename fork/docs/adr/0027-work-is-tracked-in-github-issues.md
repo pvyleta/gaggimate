@@ -3,6 +3,8 @@
 - **Status:** Accepted
 - **Date:** 2026-12-09
 - **Decided by:** Owner
+- **Amended:** 2026-12-30: the project board is closed; an issue's own status says where it stands
+  ([git-workflow.md](../development/git-workflow.md#issue-status))
 
 ## Context
 
