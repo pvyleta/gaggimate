@@ -11,11 +11,13 @@
 // A closed boiler that holds steam sits at the saturation pressure of its water. Steam leaving through the wand takes the
 // pressure below that at once, long before the boiler reading moves. So here the limit follows the reading: the saturation
 // pressure a margin below the shown temperature, and never less than the setting. The margin keeps the pump off with the
-// wand shut, where the water may be cooler than the shown temperature says. It is the Temperature Offset setting plus
-// BASE_MARGIN_C: the offset is the machine's own measure of how far its sensor sits from the water, so a machine whose
-// sensor reads far from the water gets more room, and one with no offset gets the base alone. A boiler still full of
-// water after a shot reads far above any of this (the pump's own pressure, held in), and gets nothing until the wand has
-// let water out.
+// wand shut, where the water may be cooler than the shown temperature says.
+//
+// The margin is the Temperature Offset setting plus BASE_MARGIN_C, the owner's choice so that it fits other machines and
+// other offsets (#86). The offset is the boiler-to-group-head loss at brew temperature (ScaledTempOffset.h), and in Steam
+// the shown temperature already has it taken off whole. So it is no measure of how far the sensor sits from the boiler's
+// water: it stands in for one, giving a machine with a larger offset more room. A boiler still full of water after a shot
+// reads far above any of this (the pump's own pressure, held in), and gets nothing until the wand has let water out.
 //
 // A wrong margin cannot overfill: once the boiler is full the pressure climbs to the limit and the controller stops the
 // pump there, as it does at the setting. Pure, no Arduino: test/fork/test_steam_refill.

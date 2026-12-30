@@ -30,8 +30,10 @@ In the module (`fork/display/SteamRefill.h`, `GM_STEAM_REFILL`), the pressure li
    Pump Cutoff setting. A closed boiler that holds steam sits at the saturation pressure of its water, and steam leaving
    takes the pressure below that at once.
 2. **The margin is the Temperature Offset setting plus 2 C.** It keeps the pump off with the wand shut, where the water may
-   be cooler than the shown temperature. The offset is each machine's own measure of how far its sensor sits from the
-   water, so the room grows with it; a negative offset counts as none. On the owner's machine (offset 8 C) the margin is
+   be cooler than the shown temperature. The offset is the boiler-to-group-head loss at brew temperature, and in Steam
+   the shown temperature already has it taken off whole; it is no measured gap between the sensor and the boiler's
+   water. The owner chose it to stand in for one, so that the room grows with a machine's offset. A negative offset
+   counts as none. On the owner's machine (offset 8 C) the margin is
    10 C, and at 155 C the limit is 3.1 bar in place of 2. With no offset it is 2 C, 4.1 bar at 155 C. The 2 C is
    provisional until a steaming with pressure is recorded on the machine.
 3. **Nothing else changes.** The flow is the setting's. The controller still takes the lower of the duty for the flow and
