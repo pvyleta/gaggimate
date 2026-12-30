@@ -45,6 +45,9 @@
 #ifdef GM_TOOL_RUN_CLEANUP
 #include <ToolRunCleanupPlugin.h>
 #endif
+#ifdef GM_REMOTE_SCREEN
+#include <RemoteScreen.h>
+#endif
 #include <display/core/process/BrewProcess.h>
 #include <display/core/process/GrindProcess.h>
 #include <display/core/process/PumpProcess.h>
@@ -184,6 +187,10 @@ void Controller::setup() {
 #endif
 #ifdef GM_TOOL_RUN_CLEANUP // the fork's: puts the machine back after a pump tool whose page is gone (#513)
     pluginManager->registerPlugin(new ToolRunCleanupPlugin());
+#endif
+#ifdef GM_REMOTE_SCREEN // the fork's: the screen read over the web server (fork/display/RemoteScreen.h)
+    pluginManager->on("webui:server:setup",
+                      [](Event const &event) { remote_screen::routes(*event.getPointer<AsyncWebServer>("server")); });
 #endif
 #ifdef GM_DRINKS // the fork's: what a drink does around its shot (#386)
     pluginManager->registerPlugin(&DrinksPlugin::instance());
