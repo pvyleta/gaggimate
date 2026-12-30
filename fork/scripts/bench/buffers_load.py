@@ -3,7 +3,8 @@
 python buffers_load.py <host> <web_ui_manifest.h> <out.json> [order, default ABCDABCD]
 
 Per setting: a display restart, 10 pages by one browser, 5 rounds of two browsers at once, then 30 downloads of the file
-nearest 56 KB, 6 at a time with a 10 s limit. Stops at the first setting that the display does not come back with."""
+nearest 56 KB, 6 at a time with a 10 s limit. A setting that takes the display down is noted, and the next one runs once it
+answers again. Without an answer for 5 minutes, it stops."""
 import concurrent.futures as cf
 import http.client
 import json
@@ -103,24 +104,47 @@ def choose(name):
     raise RuntimeError(f"did not come back with setting {name}")
 
 
+def answers_again():
+    end = time.monotonic() + 300
+    while time.monotonic() < end:
+        try:
+            return json.loads(call("GET", "/api/bench", 5)[1])
+        except (OSError, http.client.HTTPException, ValueError):
+            time.sleep(2)
+    raise RuntimeError("no answer for 5 minutes")
+
+
+def measure(name, run):
+    choose(name)
+    for phase, load in (("idle", lambda: time.sleep(6)), ("1 browser", lambda: pages(1, 10)),
+                        ("2 browsers", lambda: pages(2, 5)), ("downloads", downloads)):
+        before = bench()
+        retry("POST", "/api/bench/reset")
+        data = load() or {}
+        run[phase] = data  # the counts stay if the display does not answer below
+        try:
+            after = bench()
+        except RuntimeError:
+            after = answers_again()
+            data["silent_after"] = True
+        data.update(after)
+        print(name, phase, json.dumps(data), flush=True)
+        if after["uptime_ms"] < before["uptime_ms"]:
+            raise RuntimeError(f"the display restarted during {phase}: reason {after['reset_reason']}")
+
+
 def main():
     results = {"big_file_bytes": big[1], "page_requests": len(assets) + 1, "runs": []}
     try:
         for name in order:
             run = {"setting": name}
             results["runs"].append(run)
-            choose(name)
-            for phase, load in (("idle", lambda: time.sleep(6)), ("1 browser", lambda: pages(1, 10)),
-                                ("2 browsers", lambda: pages(2, 5)), ("downloads", downloads)):
-                before = json.loads(retry("GET", "/api/bench"))
-                retry("POST", "/api/bench/reset")
-                data = load() or {}
-                after = bench()
-                data.update(after)
-                run[phase] = data
-                print(name, phase, json.dumps(data), flush=True)
-                if after["uptime_ms"] < before["uptime_ms"]:
-                    raise RuntimeError(f"the display restarted during {name}, {phase}: reason {after['reset_reason']}")
+            try:
+                measure(name, run)
+            except RuntimeError as problem:
+                run["problem"] = str(problem)
+                print(name, "PROBLEM:", problem, flush=True)
+                answers_again()
     except RuntimeError as problem:
         results["stopped"] = str(problem)
         print("STOPPED:", problem)
