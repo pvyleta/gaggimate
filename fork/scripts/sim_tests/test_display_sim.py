@@ -121,7 +121,8 @@ class SimTestCase(unittest.TestCase):
 
     def heat_for_brew(self):
         target = self.brew_mode()
-        self.wait([f"temp>={target - 2}"], HEAT_TIMEOUT_S, "heating to the brew temperature")
+        # From both sides: an earlier test can leave the boiler above 98 C, where the fork starts no shot (BrewGuard.h).
+        self.wait([f"temp>={target - 2}", f"temp<={target + 2}"], HEAT_TIMEOUT_S, "the boiler reaches the brew temperature")
         return target
 
     def newest_shot_ids(self):
