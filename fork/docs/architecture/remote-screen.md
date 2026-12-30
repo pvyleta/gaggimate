@@ -100,4 +100,7 @@ says which of the two app slots runs: a load over USB into the other one changes
   with the touch build a tap, a swipe down, a swipe along the row and a swipe up from a brew screen.
 - A text drawn as a picture is not listed: the drinks row while it slides is one picture of itself.
 - `covers` knows opaque backgrounds only. A picture over a text does not mark it as covered.
-- The simulator has no panel driver, so the moves of section 3 and the touch path of section 4 are the device's alone.
+- The simulators `display-sim` and `display-sim-wide` have no panel driver, so the moves of section 3 are not in them.
+  `display-sim-wide-panel` runs the wide display's driver on a stand-in panel and records what it shows
+  ([testing.md](../development/testing.md) section 3.1). The touch chip and the panel's own timing stay the device's
+  alone.

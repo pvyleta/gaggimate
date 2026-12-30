@@ -273,6 +273,10 @@ jobs:
       fail-fast: false
       matrix:
         env: [display-sim, display-sim-wide]
+        # The wide display's own driver on a stand-in panel (#629): only the tests of its slides, the rest ran above.
+        include:
+          - env: display-sim-wide-panel
+            only: -k PanelDriverTests
     # The wide one took 37 to 40 minutes on 2026-12-28 (the plain one 16).
     timeout-minutes: 60
     steps:
@@ -302,7 +306,7 @@ jobs:
       - name: Run the tests against it
         env:
           GM_SIM_ENV: ${{ matrix.env }}
-        run: python3 fork/scripts/sim_tests/run_suite.py -v
+        run: python3 fork/scripts/sim_tests/run_suite.py -v ${{ matrix.only }}
 
   # The BlackPill sim (SQ-07, T-87): the real bootloader and slot A image in Renode 1.17.1, and the Robot tests in
   # fork/sim-stm32/tests/ against them (boot, updates over J1, reset flags, DMA, clocks, fault traps, the safety stops).

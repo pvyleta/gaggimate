@@ -2743,6 +2743,20 @@ class PanelDriverTests(DrinksScreenTest):
         (label,) = gm.screen_find(ui, text, exact=True)
         return ui, label
 
+    def test_no_drinks_show_between_the_sheet_and_the_water_screen(self):
+        """#612: the panel went sheet, drinks, water."""
+        self.home(self.DRINKS)
+        drinks = self.now()
+        gm.screen_tap(self.m, 268, 40, 268, 220, 600)
+        time.sleep(1.5)
+        self.addCleanup(lambda: gm.set_mode(self.m, "brew"))
+        point = gm.screen_press_point(*self.found("Water"))
+        pictures = self.pictures(lambda: gm.screen_tap(self.m, *point), settle=2.5)
+        self.wait(["mode==water"], 5, "a tap on the sheet's Water")
+        self.assertGreater(len(pictures), 1, "the panel never changed")
+        nearest = min(self.differs(drinks, p) for p in pictures)
+        self.assertGreater(nearest, 200, "the drinks showed on the way to the water screen")
+
     def test_a_sheet_let_go_near_the_top_goes_back(self):
         self.home(self.DRINKS)
         before = self.now()
