@@ -116,6 +116,15 @@ void test_the_recorded_steamings_are_refilled_from_opening_to_shutting() {
     }
 }
 
+void test_a_jump_of_the_pressure_does_not_choke_the_flow() {
+    // The rule before put back 11 ml here: the flow fell to its least with the jump and never came back
+    const Replay r = replay(WITH_A_JUMP, 150.0f);
+    TEST_ASSERT_EQUAL(1, r.openings);
+    TEST_ASSERT_FLOAT_WITHIN(1.0f, 60.0f, r.openedAt);
+    TEST_ASSERT_FLOAT_WITHIN(1.0f, 102.0f, r.shutAt);
+    TEST_ASSERT_FLOAT_WITHIN(2.5f, 18.5f, r.ml);
+}
+
 void test_a_shut_boiler_keeps_the_settings() {
     Boiler b;
     b.hold(30.0f);
@@ -192,7 +201,7 @@ void test_missing_heat_is_left_out_of_the_balance() {
     b.go(3.6f, 144.0f, 8.0f);
     TEST_ASSERT_TRUE(b.tracker.isOpen());
     TEST_ASSERT_FALSE(b.tracker.isHeatArriving());
-    TEST_ASSERT_LESS_THAN_FLOAT(0.25f, b.pump.flowMlPerS);
+    TEST_ASSERT_LESS_THAN_FLOAT(0.3f, b.pump.flowMlPerS);
     // The pressure climbs with the knob open: only heat does that
     b.go(3.7f, 145.0f, 8.0f);
     TEST_ASSERT_TRUE(b.tracker.isHeatArriving());
@@ -205,10 +214,11 @@ void test_heat_that_goes_missing_with_the_knob_open_raises_the_flow_only_slowly(
     b.go(3.2f, 154.0f, 1.0f);
     b.now.heaterPercent = 60.0f;
     b.go(3.21f, 154.0f, 20.0f);
-    const float before = b.tracker.steamGPerS(b.now.pressureBar);
+    const float before = b.tracker.steamGPerS(0.0f);
     b.now.heaterPercent = 90.0f; // asked for more, and the pressure falls all the same
     b.go(2.8f, 150.0f, 10.0f);
-    TEST_ASSERT_LESS_THAN_FLOAT(before * 1.25f, b.tracker.steamGPerS(b.now.pressureBar));
+    // Per bar of absolute pressure, over 10 s
+    TEST_ASSERT_LESS_OR_EQUAL_FLOAT(before + UP_PER_S * 10.0f * 1.05f, b.tracker.steamGPerS(0.0f));
 }
 
 void test_the_flow_stays_within_the_settings_reach() {
@@ -293,6 +303,7 @@ int main(int, char **) {
     RUN_TEST(test_saturation_matches_the_steam_tables);
     RUN_TEST(test_no_steam_pressure_without_a_sane_target);
     RUN_TEST(test_the_recorded_steamings_are_refilled_from_opening_to_shutting);
+    RUN_TEST(test_a_jump_of_the_pressure_does_not_choke_the_flow);
     RUN_TEST(test_a_shut_boiler_keeps_the_settings);
     RUN_TEST(test_the_heater_cycling_on_a_full_boiler_opens_nothing);
     RUN_TEST(test_the_pump_runs_while_the_pressure_climbs_with_the_knob_open);

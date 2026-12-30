@@ -1,7 +1,8 @@
 # 58. While the wand is open the steam pump puts back what leaves
 
-- **Status:** Accepted; supersedes [ADR 56](0056-the-steam-pump-refills-back-to-the-resting-pressure.md). Host-tested, also
-  on two recorded steamings, and sim-tested; not yet tried on the machine.
+- **Status:** Accepted; supersedes [ADR 56](0056-the-steam-pump-refills-back-to-the-resting-pressure.md). Tried on
+  the machine once on 2026-12-30: it started and stopped with the knob, and put back too little (point 4 is the fix, not yet
+  tried).
 - **Date:** 2026-12-30
 - **Decided by:** Owner: the pump should start earlier and run for the whole steaming, and its flow should be calculated from
   the rate of the pressure drop instead of being fixed (2026-12-30, #86). How the knob is read and the rate worked out, and
@@ -41,18 +42,23 @@ In the module (`fork/display/SteamRefill.h`, `GM_STEAM_REFILL`), while the steam
    which the pressure gives), divided by the heat of evaporation.
 3. **Heat that does not arrive is left out.** With the knob shut, a boiler that warms by 0.3 kW less than it was asked to
    marks the heater as missing. The mark goes when a balance without the heater would need less than no steam.
-4. **The steam per bar of absolute pressure rises by at most 2 % a second** and falls at once, until the knob is opened
-   further. A heater that drops out during a steaming therefore raises the flow only slowly.
+4. **The steam per bar of absolute pressure follows its estimate slowly**: down with a time constant of 3 s, up by at most
+   0.006 g/s per bar each second, until the knob is opened further. A heater that drops out during a steaming therefore raises
+   the flow only slowly. A jump of the pressure with the knob open, as the third recording has (0.45 bar for 2 s,
+   BENCH 2026-12-30), chokes the flow only for a moment; the first version fell at once, rose by 2 % a second and put back
+   11 ml where this one puts back 19 (host test).
 5. **The flow stays between a quarter and twice the Steam Pump Assist setting** (0.1 to 0.8 ml/s). Above the steam
    pressure at the target it stays at the setting at most: the boiler is still full there, and what is pumped in pushes
-   water out of the wand.
-6. **The pump's limit follows the pressure down, 1.5 bar above it, to 1.5 bar above the steam pressure at the target.** It
-   does not follow it up.
+   water out of the wand. For the first 2.5 s after each opening there is no slope yet, and the flow is the most that this
+   point allows. When the heater turns out to be back, the flow goes to the full balance at once.
+6. **The pump's limit starts 1.5 bar above the pressure after the opening, at most at the pressure held before it.** It
+   follows the pressure down to 1.5 bar above the steam pressure at the target, and not up.
 7. **Shut, everything is as upstream:** the pump runs below the Steam Pump Cutoff at the setting's flow. A cutoff of 0 stays
    "no limit", an assist of 0 stays off.
 
-Played back through this rule, the recordings get 26 and 18 ml, from the opening to the shutting (host test). The pressure
-in them is that of the old rule, so this checks the knob and the size of the flow, not how the boiler answers.
+Played back through this rule, the two recordings above get 29 and 21 ml, and the third, made with the first version
+of it, 19 ml for a jug that gained 27 g, about half of it water from the full boiler (host test). The pressure in them is
+that of the rule before, so this checks the knob and the size of the flow, not how the boiler answers.
 
 ## Alternatives
 
@@ -66,7 +72,7 @@ in them is that of the old rule, so this checks the knob and the size of the flo
 ## Consequences
 
 - The numbers in point 2 are the owner's boiler. Another heater or boiler gets a wrong rate, within the bounds of point 5.
-- If a shutting is missed, the boiler fills until the pressure steps up or reaches the limit: about 6 bar, below the 11.5 bar
-  that every shot leaves.
+- If a shutting is missed, the boiler fills until the pressure steps up or reaches the limit: about 6 bar, or in the first
+  seconds at most the pressure held before the opening.
 - The status's target pressure and target flow in Steam show the pump's limit and the calculated flow.
 - The boiler cut-offs, the 10-minute steam limit and the link-loss stop are untouched. The change is in the module only.
