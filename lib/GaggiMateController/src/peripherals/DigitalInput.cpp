@@ -31,7 +31,6 @@ void DigitalInput::loopTask(void *arg) {
     auto *input = static_cast<DigitalInput *>(arg);
     while (true) {
         input->loop();
-        input->markWatched();
         vTaskDelay(INPUT_CHECK_INTERVAL_MS / portTICK_PERIOD_MS);
     }
 }

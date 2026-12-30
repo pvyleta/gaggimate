@@ -1,5 +1,4 @@
 #include "GaggiMateServer.h"
-#include <GmUartPort.h>
 #include <cstdio>
 #include <cstring>
 #include <esp_log.h>
@@ -44,7 +43,9 @@ void GaggiMateServer::init(const String &deviceName, const String &hardware, con
                 _updateStartCb();
         });
         _uartOta->begin();
-        gmUartBegin(_uartPort, _uartBaud, _uartRxPin, _uartTxPin, gm_uart::RX_BUFFER_SIZE, gm_uart::TX_BUFFER_SIZE);
+        _uartPort->setRxBufferSize(gm_uart::RX_BUFFER_SIZE);
+        _uartPort->setTxBufferSize(gm_uart::TX_BUFFER_SIZE);
+        _uartPort->begin(_uartBaud, SERIAL_8N1, _uartRxPin, _uartTxPin);
         _uart->begin();
         ESP_LOGI("GaggiMateServer", "Display link on UART rx=%u tx=%u @ %u baud", _uartRxPin, _uartTxPin,
                  static_cast<unsigned>(_uartBaud));
@@ -57,8 +58,7 @@ void GaggiMateServer::init(const String &deviceName, const String &hardware, con
     }
     if (_uart) {
         TaskHandle_t task = _taskHandle;
-        // Wakes the pump task on UART RX. The STM32 build has no such callback: its pump task polls every 15 ms.
-        GM_UART_ON_RECEIVE(_uartPort, [task]() { xTaskNotifyGive(task); });
+        _uartPort->onReceive([task]() { xTaskNotifyGive(task); });
     }
 }
 
@@ -82,10 +82,6 @@ void GaggiMateServer::pumpTask(void *arg) {
         if (self->_uart)
             self->_uart->loop();
         self->_endpoint.loop();
-#ifdef GM_REMOTE_LOG
-        if (self->_pumpPassCb)
-            self->_pumpPassCb(); // after the protocol's own sends, so a log frame never goes ahead of them
-#endif
         // Woken early by UART RX; the timeout paces keepalives and the retransmit check.
         ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(15));
     }
@@ -141,16 +137,13 @@ gm::Payload GaggiMateServer::buildButtonState(uint8_t index, bool pressed) {
     return p;
 }
 
-gm::Payload GaggiMateServer::buildAutotuneResult(float kp, float ki, float kd, float kf, float delayS, float lagS, float rate) {
+gm::Payload GaggiMateServer::buildAutotuneResult(float kp, float ki, float kd, float kf) {
     gm::Payload p = gaggimate_Payload_init_zero;
     p.which_content = gaggimate_Payload_autotune_result_tag;
     p.content.autotune_result.kp = kp;
     p.content.autotune_result.ki = ki;
     p.content.autotune_result.kd = kd;
     p.content.autotune_result.kf = kf;
-    p.content.autotune_result.delay_s = delayS;
-    p.content.autotune_result.lag_s = lagS;
-    p.content.autotune_result.rate = rate;
     return p;
 }
 
@@ -195,8 +188,8 @@ void GaggiMateServer::sendSensorData(float temperature, float pressure, float pu
 
 void GaggiMateServer::sendButtonState(uint8_t index, bool pressed) { _endpoint.send(buildButtonState(index, pressed)); }
 
-void GaggiMateServer::sendAutotuneResult(float kp, float ki, float kd, float kf, float delayS, float lagS, float rate) {
-    _endpoint.send(buildAutotuneResult(kp, ki, kd, kf, delayS, lagS, rate));
+void GaggiMateServer::sendAutotuneResult(float kp, float ki, float kd, float kf) {
+    _endpoint.send(buildAutotuneResult(kp, ki, kd, kf));
 }
 
 void GaggiMateServer::sendVolumetricMeasurement(float volume) { _endpoint.sendUnreliable(buildVolumetricMeasurement(volume)); }

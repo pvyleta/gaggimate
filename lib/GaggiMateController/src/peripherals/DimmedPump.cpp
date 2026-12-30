@@ -2,7 +2,6 @@
 
 #include <ExtensionIOXL9555.hpp>
 #include <GaggiMateController.h>
-#include <GmTaskMarks.h>
 
 DimmedPump::DimmedPump(uint8_t ssr_pin, uint8_t sense_pin, PressureSensor *pressure_sensor, PressureControlRate controlRate)
     : _ssr_pin(ssr_pin), _sense_pin(sense_pin), _psm(_sense_pin, _ssr_pin, 100, FALLING, 1, 4), _pressureSensor(pressure_sensor),
@@ -29,29 +28,9 @@ void DimmedPump::loop() {
     const bool fresh = _pressureSensor->consumeAverage();
     if (fresh)
         _currentPressure = _pressureSensor->getAveragedPressure();
-#ifdef GM_PLATFORM_STM32
-    if (holdForStalePressure())
-        return;
-#endif
     updatePower(fresh, _pressureSensor->getSampleTime(), elapsed);
     _currentFlow = _pressureController.getPumpFlowRate();
 }
-
-#ifdef GM_PLATFORM_STM32
-// With no pressure sample for STALE_MS (T-72, gm_pressure_guard_logic.h) a pressure or flow target cannot be regulated:
-// both need the reading, and a frozen one below the target would drive the pump harder for the rest of the shot.
-// So the pump stays off and moves no water, and the pressure controller is not updated: it neither integrates nor estimates
-// on the stale value, and takes up where it stopped once samples come again. A POWER command needs no reading and runs on.
-// If the reading stays stale, GmControllerHooks::checkPressureReading() ends the shot with an error after FAULT_MS.
-bool DimmedPump::holdForStalePressure() {
-    if (_mode == ControlMode::POWER || !gm_pressure_stale())
-        return false;
-    _power = 0.0f;
-    _currentFlow = 0.0f;
-    _psm.set(0);
-    return true;
-}
-#endif
 
 void DimmedPump::setPower(float setpoint) {
     ESP_LOGV(LOG_TAG, "Setting power to %2f", setpoint);
@@ -65,10 +44,6 @@ void DimmedPump::setPower(float setpoint) {
         _currentFlow = 0.0f;
     }
     _psm.set(static_cast<int>(_binaryMode ? (_power > 0 ? 100.0f : 0.0f) : _power));
-#ifdef GM_PLATFORM_STM32
-    // T-71: PSM would drive the gate low only at the next zero-cross edge, which may never come.
-    _psm.cutGateIfOff();
-#endif
 }
 
 float DimmedPump::getCoffeeVolume() { return _pressureController.getCoffeeOutputEstimate(); }
@@ -91,7 +66,6 @@ void DimmedPump::loopTask(void *arg) {
     uint8_t intervalIndex = 0;
     while (true) {
         pump->loop();
-        GM_TASK_ALIVE(TASK_PUMP);
         xTaskDelayUntil(&lastWake, pdMS_TO_TICKS(pressureControlIntervalMs(pump->_controlRate, intervalIndex)));
         intervalIndex = (intervalIndex + 1) % 3;
     }

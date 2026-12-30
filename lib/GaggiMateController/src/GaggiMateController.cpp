@@ -3,8 +3,6 @@
 #include "utilities.h"
 #include <Arduino.h>
 #include <ExtensionIOXL9555.hpp>
-#include <GmControllerHooks.h>
-#include <GmLinkWatch.h>
 #include <Preferences.h>
 #include <peripherals/DimmedPump.h>
 #include <peripherals/SimplePump.h>
@@ -69,16 +67,12 @@ void GaggiMateController::setup() {
     }
     heater = std::make_unique<Heater>(
         this->brewTemperature.get(), _config.heaterPin, [this]() { thermalRunawayShutdown(); },
-        [this](float Kp, float Ki, float Kd, float Kf, float delayS, float lagS, float rate) {
-            _comms.sendAutotuneResult(Kp, Ki, Kd, Kf, delayS, lagS, rate);
-        },
+        [this](float Kp, float Ki, float Kd, float Kf) { _comms.sendAutotuneResult(Kp, Ki, Kd, Kf); },
         [this]() { _comms.sendError(ERROR_CODE_AUTOTUNE_TIMEOUT); });
     if (_config.capabilites.dualBoiler) {
         heater2 = std::make_unique<Heater>(
             this->steamTemperature.get(), _config.altPin, [this]() { thermalRunawayShutdown(); },
-            [this](float Kp, float Ki, float Kd, float Kf, float delayS, float lagS, float rate) {
-                _comms.sendAutotuneResult(Kp, Ki, Kd, Kf, delayS, lagS, rate);
-            },
+            [this](float Kp, float Ki, float Kd, float Kf) { _comms.sendAutotuneResult(Kp, Ki, Kd, Kf); },
             [this]() { _comms.sendError(ERROR_CODE_AUTOTUNE_TIMEOUT); });
         heaterCoordinator = std::make_unique<HeaterCoordinator>(heater.get(), heater2.get());
         refill = std::make_unique<SimpleRelay>(_config.refillPin, _config.valveOn);
@@ -186,7 +180,6 @@ void GaggiMateController::setup() {
 
     // A display plugged onto the board talks over the ext header: ext4 = our RX, ext5 = our TX.
     _comms.enableUart(_config.ext4Pin, _config.ext5Pin);
-    GmControllerHooks::uartEnabled(_comms);
     // Flash writes stall the control loops, so a UART update starts from all outputs off.
     _comms.onUpdateStart([this]() { stopOutputs(); });
     // Steam switch held at power-on opens the BLE pairing window; read it here since steamBtn->setup() runs later.
@@ -348,7 +341,6 @@ void GaggiMateController::setup() {
         }
         heater->setFeedforwardScale(settings.kf);
         heater->setTunings(settings.kp, settings.ki, settings.kd);
-        GmControllerHooks::boilerStepResponse(*this, settings.boiler_delay_s, settings.boiler_lag_s, settings.boiler_rate);
         if (heater2 != nullptr) {
             heater2->setTunings(settings.steam_kp, settings.steam_ki, settings.steam_kd);
         }
@@ -441,7 +433,7 @@ void GaggiMateController::loop() {
         hardwareScale->setBrewingActive(scaleActivity);
     }
 
-    if (link_watch::timedOut(lastPingTime, millis, PING_TIMEOUT_SECONDS)) {
+    if (lastPingTime < now && (now - lastPingTime) / 1000 > PING_TIMEOUT_SECONDS) {
         handlePingTimeout();
     }
     if (_config.capabilites.dualBoiler)
@@ -458,7 +450,7 @@ void GaggiMateController::loop() {
         sendTankLevel();
     }
     if (errorState != ERROR_CODE_NONE && errorState != ERROR_CODE_TIMEOUT) {
-        ESP_LOGW("GaggiMateController", "Error state: %d", errorState.load());
+        ESP_LOGW("GaggiMateController", "Error state: %d", errorState);
     }
     delay(_config.capabilites.dualBoiler ? 50 : 250);
     if (Serial.available()) {
@@ -478,11 +470,6 @@ void GaggiMateController::sendTankLevel() {
 void GaggiMateController::registerBoardConfig(ControllerConfig config) { configs.push_back(config); }
 
 void GaggiMateController::detectBoard() {
-#ifdef GAGGIUINO_V3
-    // Fixed hardware: the Gaggiuino PCB v3 has no GaggiMate ID divider, so the ID pins are not used (ADR 8, ADR 30).
-    _config = GAGGIUINO_V3_CONFIG;
-    ESP_LOGI(LOG_TAG, "Using Board: %s (fixed configuration)", _config.name.c_str());
-#else
     constexpr int MAX_DETECT_RETRIES = 3;
     pinMode(DETECT_EN_PIN, OUTPUT);
     pinMode(DETECT_VALUE_PIN, INPUT_PULLDOWN);
@@ -507,7 +494,6 @@ void GaggiMateController::detectBoard() {
     ESP_LOGE(LOG_TAG, "No compatible board detected after %d attempts. Restarting...", MAX_DETECT_RETRIES);
     delay(5000);
     ESP.restart();
-#endif // GAGGIUINO_V3
 }
 
 void GaggiMateController::updateDualBoilerOutputs(unsigned long now) {
@@ -525,10 +511,6 @@ void GaggiMateController::updateDualBoilerOutputs(unsigned long now) {
 }
 
 void GaggiMateController::detectAddon() {
-#ifdef GM_PLATFORM_STM32
-    // STM32 port: the Gaggiuino v3 has no add-on port, and TwoWire::begin(sda, scl, clock) is an ESP32 signature.
-    return;
-#else
     const bool sharedAdcBus = (_config.capabilites.pressure || _config.capabilites.dualBoiler) &&
                               _config.ext3Pin == _config.pressureSda && _config.ext2Pin == _config.pressureScl;
     TwoWire &bus = sharedAdcBus ? Wire1 : Wire;
@@ -547,14 +529,14 @@ void GaggiMateController::detectAddon() {
             }
         }
     }
-#endif // GM_PLATFORM_STM32
 }
 
 void GaggiMateController::handlePing() {
-    link_watch::clearTimeout(errorState, ERROR_CODE_TIMEOUT, ERROR_CODE_NONE);
+    if (errorState == ERROR_CODE_TIMEOUT) {
+        errorState = ERROR_CODE_NONE;
+    }
     lastPingTime = millis();
     ESP_LOGV(LOG_TAG, "Ping received, system is alive");
-    GmControllerHooks::modulePing(lastPingTime);
 }
 
 void GaggiMateController::clearRetainedOutputDemands() { steamRequestedSetpoint = 0.0f; }
@@ -578,18 +560,22 @@ void GaggiMateController::stopOutputs() {
 void GaggiMateController::handlePingTimeout() {
     // Turn off the heater and pump as a safety measure
     stopOutputs();
-    // A communication timeout must not turn a latched thermal fault into a recoverable error, and loop() re-enters every
-    // 250 ms while timed out: only the healthy->timeout transition goes on.
-    if (!link_watch::raiseTimeout(errorState, ERROR_CODE_NONE, ERROR_CODE_TIMEOUT))
+    // A communication timeout must not turn a latched thermal fault into a recoverable error.
+    if (errorState != ERROR_CODE_NONE && errorState != ERROR_CODE_TIMEOUT)
         return;
     // On the healthy->timeout transition, drop the BLE link. An in-band error
     // notify can be silently swallowed on a wedged GATT (the failure mode this
     // is here to recover from), but LL_TERMINATE_IND propagates reliably at
     // the link layer. The display's existing disconnect path then rebuilds
-    // the link and re-sends control state.
-    ESP_LOGE(LOG_TAG, "Ping timeout detected. Turning off heater and pump for safety.");
-    if (!_comms.isUpdating())
-        _comms.disconnect();
+    // the link and re-sends control state. loop() re-enters every 250 ms while
+    // timed out -- guard so we don't repeatedly bounce the connection or spam
+    // the log.
+    if (errorState != ERROR_CODE_TIMEOUT) {
+        ESP_LOGE(LOG_TAG, "Ping timeout detected. Turning off heater and pump for safety.");
+        if (!_comms.isUpdating())
+            _comms.disconnect();
+    }
+    errorState = ERROR_CODE_TIMEOUT;
 }
 
 void GaggiMateController::thermalRunawayShutdown() {
@@ -731,14 +717,13 @@ void GaggiMateController::storeMachineHardware(const gm::MachineHardwareSettings
 
 void GaggiMateController::handleSerialCommand(char c) {
     if (c == 'S') {
-        GmControllerHooks::statusDumpBegin();
         ESP_LOGI("Controller", "");
         ESP_LOGI("Controller", "╔════════════════╗");
         ESP_LOGI("Controller", "║ Status Summary ║");
         ESP_LOGI("Controller", "╠════════════════╝");
         ESP_LOGI("Controller", "║");
         ESP_LOGI("Controller", "╠═ Error codes");
-        ESP_LOGI("Controller", "║  ├─ Controller Error: %d", errorState.load());
+        ESP_LOGI("Controller", "║  ├─ Controller Error: %d", errorState);
         ESP_LOGI("Controller", "║  └─ Thermocouple Error: %d", brewTemperature->isErrorState());
         ESP_LOGI("Controller", "║");
         ESP_LOGI("Controller", "╠═ Readings");
@@ -778,7 +763,6 @@ void GaggiMateController::handleSerialCommand(char c) {
         ESP_LOGI("Controller", "║  ├─ Heap: %d / %d (%.2f%%)", (total - free), total, (100.0f * (total - free)) / total);
         ESP_LOGI("Controller", "║  └─ Fragmentation: %.2f%%", fragmentation);
         ESP_LOGI("Controller", "");
-        GmControllerHooks::statusDumpEnd();
     } else {
         ESP_LOGI("Controller", "Unrecognized Input! Available commands: S (Status)");
     }

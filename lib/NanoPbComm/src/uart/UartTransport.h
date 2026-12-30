@@ -18,9 +18,6 @@ class UartTransport : public Transport {
     enum Channel : uint8_t {
         CHANNEL_PROTOCOL = 0, // nanopb Frames, delivered through Transport::onData
         CHANNEL_OTA = 1,      // controller firmware update, see UartOta.h
-#ifdef GM_REMOTE_LOG
-        CHANNEL_LOG = 2, // the controller's log and serial console, see UartLog.h
-#endif
         CHANNEL_COUNT
     };
 

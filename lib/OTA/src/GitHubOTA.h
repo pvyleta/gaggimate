@@ -13,14 +13,6 @@ constexpr uint8_t PHASE_CONTROLLER_FW = 3;
 constexpr uint8_t PHASE_FINISHED = 4;
 constexpr uint8_t PHASE_FAILED = 5;
 
-// Build flag GM_OTA_NO_CONTROLLER_UPDATE: upstream's controller update (an ESP32 image) does not fit a BlackPill, whose
-// controller comes with the module (releasing.md 2.4): none is offered, reported as available or attempted.
-#ifdef GM_OTA_NO_CONTROLLER_UPDATE
-constexpr bool OTA_CONTROLLER_UPDATES_ENABLED = false;
-#else
-constexpr bool OTA_CONTROLLER_UPDATES_ENABLED = true;
-#endif
-
 using phase_callback_t = std::function<void(uint8_t phase)>;
 using progress_callback_t = std::function<void(uint8_t phase, int progress)>;
 
@@ -38,13 +30,8 @@ class GitHubOTA {
     void update(bool controller = true, bool display = true, OtaSender *controllerLink = nullptr);
     void setReleaseUrl(const String &release_url);
     void setControllerVersion(const String &controller_version);
-#ifdef GM_OTA_INSTALL_TAG
-    // Fork: installs the module image of one named release, whatever its version, and restarts. base_url ends in a slash.
-    void installDisplay(const String &base_url);
-#endif
 
   private:
-    bool displayUpdateOffered() const;
     bool flashDisplayFirmware(const String &url);
     void setPhase(uint8_t newPhase);
 

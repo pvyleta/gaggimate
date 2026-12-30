@@ -2,13 +2,12 @@
 #define DIGITALINPUT_H
 
 #include <Arduino.h>
-#include <GmTaskMarks.h> // a watched input's task marks the task watchdog (T-83)
 
 constexpr int INPUT_CHECK_INTERVAL_MS = 100;
 
 using input_callback_t = std::function<void(const bool state)>;
 
-class DigitalInput : public GmWatchedTask {
+class DigitalInput {
   public:
     DigitalInput(uint8_t pin, const input_callback_t &callback, int debounce_count = 1, int release_debounce_count = 0);
     void setup();

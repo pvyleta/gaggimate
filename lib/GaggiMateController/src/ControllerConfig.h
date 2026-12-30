@@ -303,8 +303,4 @@ const ControllerConfig GM_MAX_REV10 = {.name = "GaggiMate Max Rev 1.x",
                                        .pressureControlRate = PressureControlRate::Hz60,
                                        .ntcTiming = {{{}, {}, {100, 1120.355f}, {100, 1120.355f}}}};
 
-#ifdef GAGGIUINO_V3
-#include <GaggiuinoV3Board.h> // the fork's board, fork/stm32/lib/board: GAGGIUINO_V3_CONFIG
-#endif
-
 #endif // CONTROLLERCONFIG_H

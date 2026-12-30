@@ -1,6 +1,5 @@
 #include "GitHubOTA.h"
 #include "EspHttpTransport.h"
-#include "OtaTag.h"
 #include "ResumableDownloader.h"
 #include "ca_bundle.h"
 #include "common.h"
@@ -57,8 +56,8 @@ void GitHubOTA::checkForUpdates() {
         _latest_version_string = semver_str;
         semver_free(&_latest_version);
         _latest_version = from_string(semver_str.c_str());
-        _screen_update_required = displayUpdateOffered();
-        _controller_update_required = OTA_CONTROLLER_UPDATES_ENABLED && update_required(_latest_version, _controller_version);
+        _screen_update_required = update_required(_latest_version, _version);
+        _controller_update_required = update_required(_latest_version, _controller_version);
     } else {
         _latest_url = _release_url + "/";
         _latest_url.replace("tag", "download");
@@ -73,24 +72,16 @@ void GitHubOTA::checkForUpdates() {
         _latest_version_string = version;
         semver_free(&_latest_version);
         _latest_version = from_string(version.c_str());
-        _screen_update_required = displayUpdateOffered();
-        _controller_update_required = OTA_CONTROLLER_UPDATES_ENABLED && update_required(_latest_version, _controller_version);
+        _screen_update_required = update_required(_latest_version, _version);
+        _controller_update_required = update_required(_latest_version, _controller_version);
     }
 }
 
 String GitHubOTA::getCurrentVersion() const { return _latest_version_string; }
 
-bool GitHubOTA::displayUpdateOffered() const {
-#ifdef GM_OTA_INSTALL_TAG
-    return gm_ota::offered(_version.prerelease, _latest_version.prerelease, update_required(_latest_version, _version));
-#else
-    return update_required(_latest_version, _version);
-#endif
-}
-
 bool GitHubOTA::isUpdateAvailable(bool controller) const {
     if (controller) {
-        return OTA_CONTROLLER_UPDATES_ENABLED && _controller_update_required;
+        return _controller_update_required;
     }
     return _screen_update_required;
 }
@@ -113,7 +104,7 @@ void GitHubOTA::update(bool controller, bool display, OtaSender *controllerLink)
         return;
     }
 
-    if (OTA_CONTROLLER_UPDATES_ENABLED && controller && update_required(_latest_version, _controller_version)) {
+    if (controller && update_required(_latest_version, _controller_version)) {
         ESP_LOGI(TAG, "Controller update is required, running firmware update.");
         setPhase(PHASE_CONTROLLER_FW);
         if (!_controller_ota.update(controllerLink, _latest_url + _controller_firmware_name)) {
@@ -125,7 +116,7 @@ void GitHubOTA::update(bool controller, bool display, OtaSender *controllerLink)
         updateExecuted = true;
     }
 
-    if (display && displayUpdateOffered()) {
+    if (display && update_required(_latest_version, _version)) {
         ESP_LOGI(TAG, "Update is required, running firmware update.");
         setPhase(PHASE_DISPLAY_FW);
         if (!flashDisplayFirmware(_latest_url + _firmware_name)) {
@@ -148,28 +139,6 @@ void GitHubOTA::update(bool controller, bool display, OtaSender *controllerLink)
 }
 
 void GitHubOTA::setReleaseUrl(const String &release_url) { this->_release_url = release_url; }
-
-#ifdef GM_OTA_INSTALL_TAG
-void GitHubOTA::installDisplay(const String &base_url) {
-    const char *TAG = "installDisplay";
-    OtaWatchdogRelax watchdogRelax;
-
-    if (!base_url.startsWith("https://")) {
-        ESP_LOGE(TAG, "Refusing non-HTTPS release URL: %s", base_url.c_str());
-        setPhase(PHASE_FAILED);
-        return;
-    }
-    setPhase(PHASE_DISPLAY_FW);
-    if (!flashDisplayFirmware(base_url + _firmware_name)) {
-        ESP_LOGE(TAG, "Display update failed");
-        setPhase(PHASE_FAILED);
-        return;
-    }
-    setPhase(PHASE_FINISHED);
-    delay(1000);
-    ESP.restart();
-}
-#endif
 
 bool GitHubOTA::flashDisplayFirmware(const String &url) {
     const char *TAG = "flashDisplayFirmware";
@@ -244,5 +213,5 @@ bool GitHubOTA::flashDisplayFirmware(const String &url) {
 void GitHubOTA::setControllerVersion(const String &controller_version) {
     semver_free(&_controller_version);
     _controller_version = from_string(controller_version.substring(1).c_str());
-    _controller_update_required = OTA_CONTROLLER_UPDATES_ENABLED && update_required(_latest_version, _controller_version);
+    _controller_update_required = update_required(_latest_version, _controller_version);
 }

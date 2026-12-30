@@ -4,11 +4,7 @@
 #include "Endpoint.h"
 #include "GaggiMateComm.h"
 #include "LinkSelector.h"
-#ifdef GM_NO_BLE
-#include <NoBleServerTransport.h> // STM32 port: no radio, a link that never connects
-#else
 #include "ble/BleServerTransport.h"
-#endif
 #include "uart/UartOtaReceiver.h"
 #include "uart/UartTransport.h"
 #include <Arduino.h>
@@ -56,9 +52,7 @@ class GaggiMateServer {
     gm::Payload buildSensorData(float temperature, float pressure, float puckFlow, float pumpFlow, float puckResistance,
                                 float pumpPower = 0.0f, float heaterPower = 0.0f, float waterPumped = 0.0f);
     gm::Payload buildButtonState(uint8_t index, bool pressed);
-    // delayS, lagS and rate: the step response the gains were computed from (AutotuneResult), 0 when unknown.
-    gm::Payload buildAutotuneResult(float kp, float ki, float kd, float kf, float delayS = 0.0f, float lagS = 0.0f,
-                                    float rate = 0.0f);
+    gm::Payload buildAutotuneResult(float kp, float ki, float kd, float kf);
     gm::Payload buildVolumetricMeasurement(float volume);
     gm::Payload buildScaleMeasurement(float weight, float cell1Weight = 0.0f, float cell2Weight = 0.0f, bool cell1Valid = false,
                                       bool cell2Valid = false);
@@ -69,7 +63,7 @@ class GaggiMateServer {
     void sendSensorData(float temperature, float pressure, float puckFlow, float pumpFlow, float puckResistance,
                         float pumpPower = 0.0f, float heaterPower = 0.0f);
     void sendButtonState(uint8_t index, bool pressed);
-    void sendAutotuneResult(float kp, float ki, float kd, float kf, float delayS = 0.0f, float lagS = 0.0f, float rate = 0.0f);
+    void sendAutotuneResult(float kp, float ki, float kd, float kf);
     void sendVolumetricMeasurement(float volume);
     void sendScaleMeasurement(float weight, float cell1Weight = 0.0f, float cell2Weight = 0.0f, bool cell1Valid = false,
                               bool cell2Valid = false);
@@ -81,14 +75,6 @@ class GaggiMateServer {
 
     // Forget the paired display and advertise openly again (re-pairing escape hatch, e.g. after a screen swap).
     void clearBonds() { _ble.clearBonds(); }
-
-#ifdef GM_REMOTE_LOG
-    // The wired link and its port (null without enableUart()), and a step run on the pump task after every pass of the
-    // UART loop. Register before init(); the remote log (gm_remote_log.h, SQ-03) sends from there.
-    UartTransport *uartTransport() { return _uart.get(); }
-    HardwareSerial *uartPort() { return _uartPort; }
-    void onPumpPass(std::function<void()> cb) { _pumpPassCb = std::move(cb); }
-#endif
 
     // Send a pre-built payload / batch of payloads (one frame).
     void send(const gm::Payload &payload) { _endpoint.send(payload); }
@@ -128,9 +114,6 @@ class GaggiMateServer {
     LinkSelector _link;
     Endpoint _endpoint{_link};
     std::function<void()> _updateStartCb;
-#ifdef GM_REMOTE_LOG
-    std::function<void()> _pumpPassCb;
-#endif
     gm::SystemInfo _systemInfo = gaggimate_SystemInfo_init_zero;
     // The connect-time SystemInfo can go out before the display is listening; the first ping proves the session is ready.
     bool _sentSystemInfoAfterHandshake = false;

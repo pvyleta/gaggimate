@@ -5,9 +5,6 @@
 #include "PressureSensor.h"
 #include "Pump.h"
 #include <Arduino.h>
-#ifdef GM_PLATFORM_STM32
-#include <gm_zero_cross.h> // T-71: the zero-cross watchdog sees the PSM level, and an off command cuts the gate at once
-#endif
 
 class DimmedPump : public Pump {
   public:
@@ -44,19 +41,11 @@ class DimmedPump : public Pump {
     void setBinaryMode(bool binaryMode);
     // Floor (0..100) for a pump with a pressure or flow setpoint above zero, so an FOC drive keeps spinning.
     void setMinPower(float minPower);
-#ifdef GM_PLATFORM_STM32
-    // True when the pump has a pressure or flow target, so it regulates on the pressure reading (T-72).
-    bool regulatesOnPressure() const { return _mode != ControlMode::POWER && (_ctrlPressure > 0.0f || _ctrlFlow > 0.0f); }
-#endif
 
   private:
     uint8_t _ssr_pin;
     uint8_t _sense_pin;
-#ifdef GM_PLATFORM_STM32
-    zero_cross::WatchedPsm _psm;
-#else
     PSM _psm;
-#endif
     PressureSensor *_pressureSensor;
     const PressureControlRate _controlRate;
     PressureController _pressureController;
@@ -85,9 +74,6 @@ class DimmedPump : public Pump {
 
     void updatePower(bool freshPressure, float sampleTime, float elapsed);
     int64_t _lastUpdateUs = 0;
-#ifdef GM_PLATFORM_STM32
-    bool holdForStalePressure(); // T-72, defined in DimmedPump.cpp
-#endif
     void onPressureUpdate(float pressure);
 
     const char *LOG_TAG = "DimmedPump";
