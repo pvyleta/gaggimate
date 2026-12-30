@@ -144,7 +144,7 @@ found no broken requirements (VERIFIED).
 
 PlatformIO's compiles can go through ccache. With a warm cache a full rebuild of `display-headless-n16r8` takes under a
 minute instead of three to four, the images stay byte for byte the same, and a fresh worktree gets every file from the
-cache (measurements of 2026-12-08 and 2026-12-09 in the lab notebook). The hook and its set-up script are in the
+cache (measurements of 2026-12-08, 2026-12-09 and 2026-12-30 in the lab notebook). The hook and its set-up script are in the
 repository, `fork/scripts/dev/pio_ccache.py` and `fork/scripts/dev/setup_ccache.ps1`:
 
 ```powershell
@@ -175,12 +175,13 @@ throw-away folders). What it sets up:
      scripts, they stay, one entry per line: PlatformIO adds the variable to a project's own `extra_scripts` after a new
      line and then splits at new lines only, so a comma would glue two names into one.
    - `CCACHE_DIR=%USERPROFILE%\.ccache`, outside AppData on purpose (2.8).
-4. `%CCACHE_DIR%\ccache.conf` holds `base_dir = <the folder of the main checkout, forward slashes>` and
-   `hash_dir = false`. Every worktree lives inside the main checkout's folder (`.claude\worktrees\`), so they all share
-   one cache. The script finds that folder through `git rev-parse --git-common-dir`, so it gives the same answer from
-   any worktree. This is the narrowest folder that holds them all: ccache rewrites every path under `base_dir`
-   relative to the build's folder, and a wider folder (for example the user profile, which holds `~\.platformio`) would
-   rewrite more than the project's own files. For worktrees outside the checkout, pass `-BaseDir <folder>`.
+4. `%CCACHE_DIR%\ccache.conf` holds `base_dir = <the folder that holds the main checkout, forward slashes>` and
+   `hash_dir = false`. Worktrees inside the main checkout (`.claude\worktrees\`) and next to it (`..\gaggimate-<name>`)
+   then share one cache. A worktree anywhere else gets nothing from it for the display envs. The script finds the main
+   checkout through `git rev-parse --git-common-dir`, so it gives the same answer from any worktree. ccache rewrites
+   every path under `base_dir` relative to the build's folder, and the user profile, which holds `~\.platformio`, would
+   be too wide: where the checkout sits directly in it or in a drive's root, the script takes the checkout's own folder.
+   `-BaseDir <folder>` sets another.
 5. Restart the Claude app, VS Code and open terminals: they read environment variables only when they start.
 
 Use: `ccache -s` shows the statistics. `CCACHE_DISABLE=1` skips it for one build. Deleting `PLATFORMIO_EXTRA_SCRIPTS`

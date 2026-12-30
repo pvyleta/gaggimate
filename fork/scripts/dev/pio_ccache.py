@@ -5,7 +5,8 @@ It is loaded for every PlatformIO project through the user environment variable
     PLATFORMIO_EXTRA_SCRIPTS=pre:<path of this file, with forward slashes>
 The cache is in the user environment variable CCACHE_DIR, outside AppData on purpose: the Claude desktop app is a
 packaged app, and Windows redirects its child processes' writes under AppData\\Local to a private copy. The ccache.conf
-there sets base_dir to the main checkout's folder and hash_dir = false, so that all worktrees share one cache.
+there sets base_dir to the folder that holds the main checkout, and hash_dir = false, so that the worktrees in it and next
+to it share one cache.
 Statistics: ccache -s. Bypass it for one build: set CCACHE_DISABLE=1. Remove it: delete PLATFORMIO_EXTRA_SCRIPTS.
 If ccache is not on PATH, this script does nothing.
 

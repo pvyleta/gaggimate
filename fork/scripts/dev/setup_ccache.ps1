@@ -6,8 +6,9 @@
     Does four things, each only when it is not already so (running it twice changes nothing the second time):
       1. copies fork/scripts/dev/pio_ccache.py (the hook) to <CcacheDir>\pio_ccache.py. The cache folder is a stable place
          that outlives any checkout or branch, so a PlatformIO run never fails on a hook file that has gone missing;
-      2. writes <CcacheDir>\ccache.conf: base_dir = the main checkout's folder, hash_dir = false. Every worktree lives
-         inside that folder, so all of them share one cache. Other lines of an existing file stay as they are;
+      2. writes <CcacheDir>\ccache.conf: base_dir = the folder that holds the main checkout, hash_dir = false.
+         Worktrees inside the checkout and next to it then share one cache. Other lines of an existing file stay as they
+         are;
       3. sets the user environment variable CCACHE_DIR to <CcacheDir>;
       4. sets the user environment variable PLATFORMIO_EXTRA_SCRIPTS to pre:<the copied hook>. An entry of that
          variable that is another script stays; an older copy of this hook is replaced.
@@ -27,8 +28,8 @@
     The cache folder. Default: %USERPROFILE%\.ccache, outside AppData on purpose (environment.md section 2.8).
 
 .PARAMETER BaseDir
-    The folder for base_dir. Default: the folder of this repository's main checkout (the one that holds the .git
-    folder, whichever worktree this script is run from).
+    The folder for base_dir. Default: the folder that holds this repository's main checkout, whichever worktree this script
+    is run from. If that is a drive's root, or holds the user profile or is it, the main checkout's own folder.
 
 .EXAMPLE
     powershell -NoProfile -ExecutionPolicy Bypass -File fork\scripts\dev\setup_ccache.ps1 -DryRun
@@ -83,6 +84,19 @@ function Get-MainCheckout([string]$RepoRoot) {
     return $RepoRoot
 }
 
+# The narrowest folder that holds the worktrees next to the main checkout as well as those inside it. The user profile and
+# anything above it are too wide: they hold ~\.platformio, and ccache would rewrite the paths of the toolchains too.
+function Get-DefaultBase([string]$MainCheckout, [string]$UserProfile) {
+    $parent = Split-Path -Parent $MainCheckout
+    if (-not $parent) { return $MainCheckout }
+    $prefix = (ConvertTo-Slashes $parent) + '/'
+    if ($prefix -match '^([A-Za-z]:)?/$') { return $MainCheckout }
+    if ($UserProfile -and ((ConvertTo-Slashes $UserProfile) + '/').StartsWith($prefix, 'OrdinalIgnoreCase')) {
+        return $MainCheckout
+    }
+    return $parent
+}
+
 # PlatformIO appends the variable to a project's own extra_scripts after a new line, then splits the whole text at new
 # lines only, so a ", " between two entries would glue them into one name. The entries are therefore always separated by
 # new lines. A value that has none is read as PlatformIO reads it alone, split at ", ". Ours replaces an earlier copy
@@ -121,8 +135,8 @@ function Get-ConfText([string]$Existing, [string]$CacheDir, [string]$Hook, [stri
                 '# every program.',
                 $hookLine,
                 '',
-                "# Hash paths under the main checkout's folder relative to the build's folder, and leave that",
-                '# folder out of the hash, so that every worktree shares the same cache entries.',
+                "# Hash paths under this folder relative to the build's folder, and leave that folder out of the",
+                '# hash, so that every worktree under it shares the same cache entries.',
                 $baseLine,
                 $hashLine,
                 '') -join "`n")
@@ -172,7 +186,7 @@ function Invoke-Setup {
     }
 
     $repoRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))  # fork/scripts/dev
-    if (-not $BaseDir) { $BaseDir = Get-MainCheckout $repoRoot }
+    if (-not $BaseDir) { $BaseDir = Get-DefaultBase (Get-MainCheckout $repoRoot) $env:USERPROFILE }
     $base = ConvertTo-Slashes ([IO.Path]::GetFullPath($BaseDir))
     if (-not $CcacheDir) { throw 'there is no cache folder to use: pass -CcacheDir' }
     # CCACHE_DIR must be absolute: every build runs from another folder.
