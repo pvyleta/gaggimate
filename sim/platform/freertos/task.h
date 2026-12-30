@@ -1,11 +1,10 @@
 // Host shim for freertos/task.h.
 //
-// xTaskCreate* start nothing, except a task sim/main.cpp names (sim_tasks.h): the
-// simulator does not otherwise spawn the firmware's FreeRTOS tasks. Instead sim/main.cpp drives the single-iteration loop methods
+// xTaskCreate* are deliberate no-ops: the simulator never spawns the firmware's
+// FreeRTOS tasks. Instead sim/main.cpp drives the single-iteration loop methods
 // cooperatively on the main thread (keeps LVGL/SDL single-threaded on macOS).
 #pragma once
 
-#include "../sim_tasks.h"
 #include "FreeRTOS.h"
 #include "esp32-hal.h"
 #include <stdint.h>
@@ -21,8 +20,10 @@ typedef enum { eRunning = 0, eReady, eBlocked, eSuspended, eDeleted, eInvalid } 
 
 static inline BaseType_t xTaskCreatePinnedToCore(TaskFunction_t fn, const char *name, uint32_t stack, void *param,
                                                  UBaseType_t prio, TaskHandle_t *handle, BaseType_t core) {
-    gm_sim_start_task(name, fn, param); // nothing, unless sim/main.cpp named the task
+    (void)fn;
+    (void)name;
     (void)stack;
+    (void)param;
     (void)prio;
     (void)core;
     if (handle)

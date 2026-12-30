@@ -6,12 +6,6 @@
 
 static ImprovPlugin *instance = nullptr;
 
-#ifdef GM_IMPROV_UART0 // the fork's: a board whose USB port is a USB-serial chip on UART0, not the ESP32's own USB
-static HardwareSerial &port = Serial0;
-#else
-static auto &port = Serial;
-#endif
-
 static ImprovTypes::ChipFamily currentChipFamily() { return ImprovTypes::CF_ESP32_S3; }
 
 void ImprovPlugin::setup(Controller *_controller, PluginManager *pluginManager) {
@@ -23,10 +17,7 @@ void ImprovPlugin::setup(Controller *_controller, PluginManager *pluginManager) 
     deviceName = settings.getMdnsName();
     deviceUrl = "http://" + settings.getMdnsName() + ".local/";
 
-#ifdef GM_IMPROV_UART0
-    port.begin(115200); // the log's speed: it goes on writing to the same port
-#endif
-    improv = new ImprovWiFi(&port);
+    improv = new ImprovWiFi(&Serial);
     improv->setDeviceInfo(currentChipFamily(), "GaggiMate", firmwareVersion.c_str(), deviceName.c_str(), deviceUrl.c_str());
     improv->setCustomConnectWiFi(onConnectWifi);
     improv->onImprovConnected(onConnected);
@@ -38,11 +29,11 @@ void ImprovPlugin::loop() {
     }
     // The library reads one byte per handleSerial() call; drain the RX buffer
     // each pass so a multi-byte command isn't dribbled out over many 50ms loops.
-    while (!rebootPending && port.available() > 0) {
+    while (!rebootPending && Serial.available() > 0) {
         improv->handleSerial();
     }
     if (rebootPending) {
-        port.flush(); // let the Improv success/device-URL response drain first
+        Serial.flush(); // let the Improv success/device-URL response drain first
         delay(200);
         ESP.restart();
     }

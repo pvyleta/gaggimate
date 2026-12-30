@@ -9,7 +9,9 @@ static constexpr char LOG_TAG[] = "WifiStaWd";
 
 void WifiStaWatchdogPlugin::setup(Controller *c, PluginManager *pluginManager) {
     controller = c;
-    armed = !controller->getSettings().getWifiSsid().isEmpty() && !controller->getSettings().getWifiPassword().isEmpty();
+    ssid = controller->getSettings().getWifiSsid();
+    pass = controller->getSettings().getWifiPassword();
+    armed = ssid.length() > 0 && pass.length() > 0;
     lastConnectedMs = millis();
     lastReassocMs = 0;
 
@@ -60,6 +62,5 @@ void WifiStaWatchdogPlugin::forceReassoc() {
 
     WiFi.disconnect(false); // reset state machine, keep stored wifi_config_t
     delay(50);
-    // Read now, not at the start: HomeWifiRetry joins a network saved since then without a restart.
-    WiFi.begin(controller->getSettings().getWifiSsid(), controller->getSettings().getWifiPassword());
+    WiFi.begin(ssid.c_str(), pass.c_str());
 }

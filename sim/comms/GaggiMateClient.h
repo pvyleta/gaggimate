@@ -8,9 +8,6 @@
 #include "MachineHardwareSettings.h"
 #include "MockController.h"
 #include <Arduino.h>
-#ifdef GM_REMOTE_LOG // as the module's env: the fork's plugins talk over J1 (SimJ1)
-#include "SimJ1.h"
-#endif
 #include <cstdint>
 #include <functional>
 #include <vector>
@@ -63,8 +60,7 @@ class GaggiMateClient {
         std::function<void(float temperature, float temperature2, float pressure, float puckFlow, float pumpFlow,
                            float puckResistance, float pumpPower, float heaterPower, float waterPumped)>;
     using ButtonCallback = std::function<void(uint8_t index, bool pressed)>;
-    using AutotuneResultCallback =
-        std::function<void(float kp, float ki, float kd, float kf, float delayS, float lagS, float rate)>;
+    using AutotuneResultCallback = std::function<void(float kp, float ki, float kd, float kf)>;
     using VolumetricCallback = std::function<void(float volume)>;
     using ScaleCallback =
         std::function<void(float weight, float cell1Weight, float cell2Weight, bool cell1Valid, bool cell2Valid)>;
@@ -80,7 +76,7 @@ class GaggiMateClient {
     void init(const String &deviceName);
     void loop();
 
-    bool isReadyForConnection() const { return _initialized && !_down; }
+    bool isReadyForConnection() const { return _initialized; }
     bool connectToServer();
     bool isConnected() const { return _connected; }
     void disconnect() { _connected = false; }
@@ -95,10 +91,6 @@ class GaggiMateClient {
     LinkType getLinkType() const { return _connected ? LinkType::Ble : LinkType::None; }
     int getRssi() const { return _connected ? -50 : 0; }
     OtaSender *getOtaSender() { return nullptr; }
-#ifdef GM_REMOTE_LOG
-    UartTransport *uartTransport() { return &_j1.module(); }
-    void onPumpPass(std::function<void()> cb) { _pumpPassCb = std::move(cb); }
-#endif
 
     // build*: compose a command without sending.
     gm::Payload buildPing();
@@ -106,8 +98,7 @@ class GaggiMateClient {
     gm::Payload buildPumpControl(uint8_t index, PumpControlMode mode, float power, float pressure, float flow);
     gm::Payload buildRelayControl(uint8_t index, bool open);
     gm::Payload buildHeaterSettings(float kp, float ki, float kd, float kf, bool heaterCoordinationEnabled, uint32_t handoverMs,
-                                    float steamKp, float steamKi, float steamKd, float boilerDelayS = 0.0f,
-                                    float boilerLagS = 0.0f, float boilerRate = 0.0f);
+                                    float steamKp, float steamKi, float steamKd);
     gm::Payload buildPumpSettings(float a, float b, float c, float d, float commutationGain, float convergenceGain,
                                   float integralGain, float maxPower);
     gm::Payload buildAutotune(uint32_t testTime, uint32_t samples, uint32_t heaterWattage);
@@ -124,17 +115,7 @@ class GaggiMateClient {
     void sendPumpControl(uint8_t index, PumpControlMode mode, float power, float pressure, float flow);
     void sendRelayControl(uint8_t index, bool open);
     void sendHeaterSettings(float kp, float ki, float kd, float kf, bool heaterCoordinationEnabled, uint32_t handoverMs,
-                            float steamKp, float steamKi, float steamKd, float boilerDelayS = 0.0f, float boilerLagS = 0.0f,
-                            float boilerRate = 0.0f);
-    // The boiler step response of the last heater settings, "delay,lag,rate", for the sim's test hook.
-    String lastBoilerStepResponse() const { return _lastBoilerStep; }
-    // An autotune result as a controller sends it, with or without the step response (an older controller sends none);
-    // delivered in loop(), outside the web server's request handling.
-    void simulateAutotuneResult(bool withStepResponse) {
-        _autotuneWithStep = withStepResponse;
-        _autotunePending = true;
-        _autotuneDueMs = millis();
-    }
+                            float steamKp, float steamKi, float steamKd);
     // The mock accepts any hardware configuration at once, like a controller that needs no restart.
     void sendMachineHardware(const gm::MachineHardwareSettings &settings) {
         if (_machineHardwareCb)
@@ -158,31 +139,11 @@ class GaggiMateClient {
     void onSystemInfo(SystemInfoCallback cb) { _systemInfoCb = std::move(cb); }
     void onSensorData(SensorCallback cb) { _sensorCb = std::move(cb); }
     void onButtonState(ButtonCallback cb) { _buttonCb = std::move(cb); }
-    // Sim only: inject a physical button edge as if the controller board reported it: at once while the link is up,
-    // otherwise in the controller's start-up report once the link is back (T-69).
+    // Sim only: inject a physical button edge as if the controller board reported it.
     void simulateButton(uint8_t index, bool pressed) {
-        if (index >= SWITCH_COUNT)
-            return;
-        _switch[index] = pressed;
-        _switchChanged[index] = true;
-        loopSwitches();
+        if (_buttonCb)
+            _buttonCb(index, pressed);
     }
-    // Sim only (T-69): the brew (0) or steam (1) rocker set to `on`, reported from loop() while the link is up. Kept in
-    // sim_data/switches, so that a rocker left on is still on at the simulator's next start, as on the machine. False if
-    // that file could not be written.
-    bool setSwitch(uint8_t index, bool on);
-    // Sim only (T-69): the controller restarts. The link drops at the next loop() and comes back after `downMs`. With
-    // `settleMs` the controller's inputs read every rocker off at first and a rocker that is on reads on `settleMs` later:
-    // what the machine's controller reported on 2026-12-09 (T-96).
-    void simulateControllerRestart(uint32_t downMs, uint32_t settleMs = 0);
-    // Sim only (T-89): the controller reports error `code` at the next loop() while the link is up, as its Error message
-    // would; 0 (ERROR_CODE_NONE) is the report that clears one.
-    void simulateControllerError(int code) {
-        _errorCode = code;
-        _errorPending = true; // delivered in loop(), outside the web server's request handling
-    }
-    // Sim only (#470): the boiler's temperature, held there or left to fall back to the setpoint.
-    void simulateBoilerTemperature(float temp, bool hold) { _mock.setBoilerTemperature(temp, hold); }
     void onAutotuneResult(AutotuneResultCallback cb) { _autotuneResultCb = std::move(cb); }
     void onVolumetricMeasurement(VolumetricCallback cb) { _volumetricCb = std::move(cb); }
     void onScaleMeasurement(ScaleCallback cb) { _scaleCb = std::move(cb); }
@@ -193,40 +154,12 @@ class GaggiMateClient {
     void onError(ErrorCallback cb) { _errorCb = std::move(cb); }
 
   private:
-    // After each link-up the mock reports both rockers, as the controller's DigitalInput reports its first read once the
-    // pump's 1 s start-up count is done (L-157).
-    static constexpr uint8_t SWITCH_COUNT = 2;
-    static constexpr uint32_t SWITCH_REPORT_DELAY_MS = 1200;
-
-    void loopSwitches();
-    bool saveSwitches() const;
-
     MockController _mock;
-#ifdef GM_REMOTE_LOG
-    SimJ1 _j1;
-    std::function<void()> _pumpPassCb;
-#endif
-    bool _switch[SWITCH_COUNT] = {};
-    bool _switchChanged[SWITCH_COUNT] = {};
-    bool _switchReportDue = false;
-    uint32_t _switchReportAt = 0;
-    bool _restartPending = false;
-    uint32_t _restartDownMs = 0;
-    uint32_t _restartSettleMs = 0;
-    uint32_t _settleMs = 0; // of the current start; 0: the first report is the rockers' state
-    bool _settleDue = false;
-    uint32_t _settleAt = 0;
-    bool _down = false;
-    uint32_t _downUntil = 0;
-    bool _errorPending = false;
-    int _errorCode = 0;
 
     bool _initialized = false;
     bool _connected = false;
     bool _pendingConnect = false;
     bool _autotunePending = false;
-    bool _autotuneWithStep = true;
-    String _lastBoilerStep;
     uint32_t _autotuneDueMs = 0;
 
     ConnectionCallback _connCb;

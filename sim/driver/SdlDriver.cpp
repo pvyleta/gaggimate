@@ -12,17 +12,9 @@ float g_simScaleTarget = -1.0f;
 float g_simScaleOffset = 0.0f;
 static constexpr float SIM_CUP_WEIGHT = 62.4f; // g, empty dosing cup
 
-#ifdef GM_WIDE_UI
-// Fork: the wide display's panel, a 536x240 rectangle (ADR 47).
-static constexpr int DISP_W = 536;
-static constexpr int DISP_H = 240;
-static constexpr bool ROUND_PANEL = false;
-#else
 // The LilyGo T-RGB panel the default UI targets is 480x480.
 static constexpr int DISP_W = 480;
 static constexpr int DISP_H = 480;
-static constexpr bool ROUND_PANEL = true;
-#endif
 
 static SDL_Window *s_window = nullptr;
 static SDL_Renderer *s_renderer = nullptr;
@@ -38,11 +30,6 @@ static lv_color_t *s_buf = nullptr;
 static int s_mouseX = 0;
 static int s_mouseY = 0;
 static bool s_mousePressed = false;
-// A touch from POST /sim/tap: pressed for s_tapReads reads of the input, moving from (x0, y0) to (x1, y1). Counting
-// reads rather than milliseconds means a slow loop cannot miss the press.
-static int s_tapReads = 0;
-static int s_tapLeft = 0;
-static int s_tapX0 = 0, s_tapY0 = 0, s_tapX1 = 0, s_tapY1 = 0;
 static bool s_quit = false;
 
 static void disp_flush(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t *color_p) {
@@ -53,15 +40,6 @@ static void disp_flush(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t *co
 
 static void mouse_read(lv_indev_drv_t *drv, lv_indev_data_t *data) {
     (void)drv;
-    if (s_tapLeft > 0) {
-        const int done = s_tapReads - s_tapLeft;
-        const int steps = s_tapReads > 1 ? s_tapReads - 1 : 1;
-        data->point.x = s_tapX0 + (s_tapX1 - s_tapX0) * done / steps;
-        data->point.y = s_tapY0 + (s_tapY1 - s_tapY0) * done / steps;
-        data->state = LV_INDEV_STATE_PR;
-        s_tapLeft--;
-        return;
-    }
     data->point.x = s_mouseX;
     data->point.y = s_mouseY;
     data->state = s_mousePressed ? LV_INDEV_STATE_PR : LV_INDEV_STATE_REL;
@@ -89,7 +67,7 @@ void SdlDriver::init() {
         for (int y = 0; y < DISP_H; y++) {
             for (int x = 0; x < DISP_W; x++) {
                 const double dx = x + 0.5 - cx, dy = y + 0.5 - cy;
-                px[y * DISP_W + x] = (!ROUND_PANEL || dx * dx + dy * dy <= r * r) ? 0x00000000u : bezel;
+                px[y * DISP_W + x] = (dx * dx + dy * dy <= r * r) ? 0x00000000u : bezel;
             }
         }
         SDL_UpdateTexture(s_mask, nullptr, px.data(), DISP_W * (int)sizeof(uint32_t));
@@ -181,30 +159,16 @@ bool SdlDriver::installSDCard() { return SD_MMC.begin("/sdcard", true, false); }
 
 bool SdlDriver::shouldQuit() const { return s_quit; }
 
-void SdlDriver::tap(int x, int y, int toX, int toY, int reads) {
-    // Two reads pressed make a click and stay short of a long press; a swipe moves over eight.
-    s_tapX0 = x;
-    s_tapY0 = y;
-    s_tapX1 = toX;
-    s_tapY1 = toY;
-    s_tapReads = reads > 0 ? reads : (x == toX && y == toY) ? 2 : 8;
-    s_tapLeft = s_tapReads;
-    s_mouseX = toX;
-    s_mouseY = toY;
-}
-
-bool SdlDriver::screenshot(const char *path) {
+void SdlDriver::screenshot(const char *path) {
     SDL_SetRenderDrawColor(s_renderer, BEZEL_R, BEZEL_G, BEZEL_B, 0xFF);
     SDL_RenderClear(s_renderer);
     SDL_RenderCopy(s_renderer, s_texture, nullptr, nullptr);
     SDL_RenderCopy(s_renderer, s_mask, nullptr, nullptr); // round off the corners
     SDL_Surface *surface = SDL_CreateRGBSurfaceWithFormat(0, DISP_W, DISP_H, 16, SDL_PIXELFORMAT_RGB565);
-    bool saved = false;
     if (surface) {
-        saved = SDL_RenderReadPixels(s_renderer, nullptr, SDL_PIXELFORMAT_RGB565, surface->pixels, surface->pitch) == 0 &&
-                SDL_SaveBMP(surface, path) == 0;
+        SDL_RenderReadPixels(s_renderer, nullptr, SDL_PIXELFORMAT_RGB565, surface->pixels, surface->pitch);
+        SDL_SaveBMP(surface, path);
         SDL_FreeSurface(surface);
     }
     SDL_RenderPresent(s_renderer);
-    return saved;
 }

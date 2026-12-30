@@ -94,16 +94,11 @@ inline long random(long howbig) { return howbig ? (rand() % howbig) : 0; }
 inline long random(long howsmall, long howbig) { return howbig > howsmall ? howsmall + random(howbig - howsmall) : howsmall; }
 inline void randomSeed(unsigned long seed) { srand((unsigned)seed); }
 
-// Host clock is already wall-clock; NTP setup calls are no-ops. With GAGGIMATE_SIM_CLOCK_MS=N the time is known N ms after
-// the start, or never (-1).
+// Host clock is already wall-clock; NTP setup calls are no-ops.
 inline void configTime(long, int, const char *, const char * = nullptr, const char * = nullptr) {}
 inline void configTzTime(const char *, const char *, const char * = nullptr, const char * = nullptr) {}
 inline bool getLocalTime(struct tm *info, uint32_t ms = 5000) {
     (void)ms;
-    static const char *const clockMs = getenv("GAGGIMATE_SIM_CLOCK_MS");
-    static const long knownAt = clockMs != nullptr ? atol(clockMs) : 0;
-    if (knownAt < 0 || millis() < static_cast<unsigned long>(knownAt))
-        return false;
     time_t now = time(nullptr);
     localtime_r(&now, info);
     return true;

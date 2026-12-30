@@ -9,36 +9,6 @@
 #include <ctime>
 #include <display/config.h>
 #include <display/core/constants.h>
-#include <display/util/ChannelNoise.h>
-#include <esp_wifi.h>
-#ifdef GM_REMOTE_LOG
-#include <ControllerLog.h> // fork/display
-#endif
-#ifdef GM_CONTROLLER_SLOTS
-#include <ControllerSlots.h>
-#endif
-#ifdef GM_MODULE_ROLLBACK
-#include <ModuleRollback.h>
-#endif
-#ifdef GM_SCALED_TEMP_OFFSET
-#include <ScaledTempOffset.h>
-#endif
-#ifdef GM_PROFILE_BOILER_STEP
-#include <ProfileBoilerStep.h>
-#endif
-#ifdef GM_DRINKS
-#include <DrinksGrind.h>
-#include <DrinksPlugin.h>
-#endif
-#ifdef GM_GROUP_WARMUP
-#include <GroupWarmup.h>
-#endif
-#ifdef GM_BREW_GUARD
-#include <BrewGuard.h>
-#endif
-#ifdef GM_TOOL_RUN_CLEANUP
-#include <ToolRunCleanupPlugin.h>
-#endif
 #include <display/core/process/BrewProcess.h>
 #include <display/core/process/GrindProcess.h>
 #include <display/core/process/PumpProcess.h>
@@ -55,7 +25,6 @@
 #include <display/plugins/SmartGrindPlugin.h>
 #include <display/plugins/WebUIPlugin.h>
 #include <display/plugins/mahlkonig/MahlkonigPlugin.h>
-#include <display/util/ApSsid.h>
 #include <display/util/FsUtil.h>
 #ifndef GAGGIMATE_SIM // network/BLE plugins are device-only
 #include <display/plugins/BLEScalePlugin.h>
@@ -71,8 +40,6 @@
 #include <display/drivers/HeadlessDriver.h>
 #elif defined(GAGGIMATE_SIM)
 #include <SdlDriver.h> // desktop SDL panel stands in for the hardware drivers
-#elif defined(GM_WIDE_DISPLAY) // the fork's wide display (ADR 47)
-#include <WideDriver.h>
 #else
 #include <Preferences.h>
 #include <display/drivers/AmoledDisplayDriver.h>
@@ -120,10 +87,6 @@ void Controller::setup() {
     }
     profileManager = new ProfileManager(fs, "/p", settings, pluginManager);
     profileManager->setup();
-#ifdef GM_DRINKS // the fork's drinks (#381), next to the profiles they point at
-    drinkStore = new DrinkStore(fs, "/drinks.json", profileManager);
-    drinkStore->setup();
-#endif
 #ifndef GAGGIMATE_SIM // mDNS/HomeKit are device-only
     if (settings.isHomekit())
         pluginManager->registerPlugin(new HomekitPlugin(settings.getWifiSsid(), settings.getWifiPassword()));
@@ -140,9 +103,6 @@ void Controller::setup() {
     if (settings.isHomeAssistant()) {
         pluginManager->registerPlugin(new MQTTPlugin());
     }
-#endif
-#ifdef GM_REMOTE_LOG // the fork's: before WebUIPlugin, whose server it adds routes to
-    pluginManager->registerPlugin(&ControllerLog::instance());
 #endif
     pluginManager->registerPlugin(new WebUIPlugin());
     if (settings.isMahlkonigActive()) {
@@ -164,18 +124,6 @@ void Controller::setup() {
     pluginManager->registerPlugin(new AutoWakeupPlugin());
     pluginManager->registerPlugin(new CleaningSchedulePlugin());
     pluginManager->registerPlugin(new SetupWizardPlugin());
-#ifdef GM_CONTROLLER_SLOTS // the fork's: the controller update at start
-    pluginManager->registerPlugin(&ControllerSlots::instance());
-#endif
-#ifdef GM_MODULE_ROLLBACK // the fork's: a new module image is kept only once it runs healthy
-    pluginManager->registerPlugin(&ModuleRollback::instance());
-#endif
-#ifdef GM_TOOL_RUN_CLEANUP // the fork's: puts the machine back after a pump tool whose page is gone (#513)
-    pluginManager->registerPlugin(new ToolRunCleanupPlugin());
-#endif
-#ifdef GM_DRINKS // the fork's: what a drink does around its shot (#386)
-    pluginManager->registerPlugin(&DrinksPlugin::instance());
-#endif
     pluginManager->setup(this);
 
     pluginManager->on("profiles:profile:save", [this](Event const &event) {
@@ -218,7 +166,7 @@ void Controller::connect() {
     initialized = true;
 }
 
-#if !defined(GAGGIMATE_HEADLESS) && !defined(GAGGIMATE_SIM) && !defined(GM_WIDE_DISPLAY)
+#if !defined(GAGGIMATE_HEADLESS) && !defined(GAGGIMATE_SIM)
 // NVS values for the cached panel detection result (GM-140) — only append, never renumber
 enum PanelModel : uint8_t { PANEL_UNKNOWN = 0, PANEL_LILYGO = 1, PANEL_AMOLED = 2, PANEL_WAVESHARE = 3 };
 #endif
@@ -252,9 +200,6 @@ void Controller::setupPanel() {
     driver->init();
 #elif defined(GAGGIMATE_SIM)
     driver = SdlDriver::getInstance(); // desktop SDL panel
-    driver->init();
-#elif defined(GM_WIDE_DISPLAY)
-    driver = WideDriver::getInstance();
     driver->init();
 #else
     // The panel can't change after flashing, so cache the detection result in NVS
@@ -329,52 +274,17 @@ static void parseFloatCsv(const String &csv, float *out, size_t count, float def
     }
 }
 
-#ifdef GM_GROUP_WARMUP
-// The boost warm-up of the group head (fork/display/GroupWarmup.h, #380). One controller per module, so file scope.
-namespace {
-group_warmup::Warmup groupWarmup;
-std::atomic<float> groupWarmupRate{0.0f}; // the boiler's full-power rise, C/s; setHeaterSettings() may run on another task
-std::atomic<bool> groupWarmupConfigured{false};
-float groupWarmupBoiler = 0.0f; // the raw boiler reading, before the Temperature Offset
-group_warmup::Phase groupWarmupLogged = group_warmup::Phase::Idle;
-} // namespace
-#endif
-
-#ifdef GM_BREW_GUARD
-// The boiler's temperature at the start of a shot (fork/display/BrewGuard.h, #470). Used under processMutex.
-namespace {
-brew_guard::Cooling cooling;
-brew_guard::FallEstimate boilerFall{5000}; // over the last minute, with nothing cooling the boiler
-bool brewAsked = false;                    // a start was answered with a question
-unsigned long brewAskedAt = 0;
-String brewAskedProfile;
-
-// Water through the group head, as opposed to the pump tools' runs through the steam wand.
-bool drawsThroughGroup(const Profile &profile) {
-    return std::any_of(profile.phases.begin(), profile.phases.end(), [](const Phase &phase) { return phase.valve != 0; });
-}
-} // namespace
-#endif
-
 void Controller::setupBluetooth() {
     // Boards plugged onto the controller PCB also offer a wired link; whichever link connects first is used.
     if (driver->supportsUART()) {
         const UartConf uart = driver->getUARTConf();
         comms.enableUart(uart.rxPin, uart.txPin);
     }
-    // The wired link's transport exists now, and no task reads it yet: a plugin hooks onto it here (the fork's controller log).
-    pluginManager->trigger("controller:link:setup");
     comms.init("GPBLC");
     comms.onSendFailed([this]() { requestStateResend(); });
     comms.onConnectionChanged([this](bool connected) {
         if (!connected)
             hardwareSessionReady = false;
-#ifdef GM_AUTOTUNE_REST
-        if (!connected) {
-            std::lock_guard<std::mutex> lock(autotuneRestMutex);
-            autotuneRest.linkLost();
-        }
-#endif
         tankLevelKnown = false;
         tofLevelKnown = false;
         steamLevelKnown = false;
@@ -384,15 +294,10 @@ void Controller::setupBluetooth() {
             waitingForController = false;
             applyConnectionPriority(true);
             requestStateResend();
-#ifdef GM_SWITCH_RESYNC
-            buttons.onLinkUp(millis()); // the switch states the controller reports next may be from its start (L-194)
-#endif
         } else if (initialized) {
             pluginManager->trigger("controller:bluetooth:disconnect");
             waitingForController = true;
-            // End the running process too: setMode() alone would leave a brew active in standby, and after the reconnect
-            // updateControl() would command its valve and pump again while the UI showed standby (L-158). Same as onError().
-            activateStandby();
+            setMode(MODE_STANDBY);
             applyConnectionPriority(true);
         }
     });
@@ -416,9 +321,6 @@ void Controller::setupBluetooth() {
     comms.onSensorData([this](float temp, float temp2, float pressure, float puckFlow, float pumpFlow, float puckResistance,
                               float pumpPower, float heaterPower, float waterPumped) {
         onTempRead(temp);
-#ifdef GM_GROUP_WARMUP
-        groupWarmupBoiler = temp;
-#endif
         onPressureRead(pressure);
         this->currentSteamTemp = temp2;
         this->currentPuckFlow = puckFlow;
@@ -427,12 +329,6 @@ void Controller::setupBluetooth() {
         this->currentHeaterPower = heaterPower;
         this->currentPuckResistance = puckResistance;
         this->currentWaterPumped = waterPumped;
-#ifdef GM_AUTOTUNE_REST
-        {
-            std::lock_guard<std::mutex> lock(autotuneRestMutex);
-            autotuneRest.report(heaterPower, pumpPower, millis());
-        }
-#endif
         pluginManager->trigger("pump:puck-flow:change", "value", puckFlow);
         pluginManager->trigger("pump:flow:change", "value", pumpFlow);
         pluginManager->trigger("pump:puck-resistance:change", "value", puckResistance);
@@ -479,10 +375,8 @@ void Controller::setupBluetooth() {
             ESP_LOGE(LOG_TAG, "Received error %d", error);
         }
     });
-    comms.onAutotuneResult([this](float Kp, float Ki, float Kd, float Kf, float delayS, float lagS, float rate) {
-        ESP_LOGI(LOG_TAG,
-                 "Received autotune values: Kp=%.3f, Ki=%.3f, Kd=%.3f, Kf=%.3f (combined); delay %.2f s, lag %.2f s, %.3f C/s",
-                 Kp, Ki, Kd, Kf, delayS, lagS, rate);
+    comms.onAutotuneResult([this](float Kp, float Ki, float Kd, float Kf) {
+        ESP_LOGI(LOG_TAG, "Received autotune values: Kp=%.3f, Ki=%.3f, Kd=%.3f, Kf=%.3f (combined)", Kp, Ki, Kd, Kf);
         // Guard: older controller firmware could emit zero/NaN gains (#672
         // class). Reject — keep existing PID, surface as "Autotune Failed".
         if (!std::isfinite(Kp) || !std::isfinite(Ki) || !std::isfinite(Kd) || !std::isfinite(Kf) || Kp <= 0.0f ||
@@ -496,13 +390,6 @@ void Controller::setupBluetooth() {
         // Store in simplified format with combined Kf
         snprintf(pid, sizeof(pid), "%.3f,%.3f,%.3f,%.3f", Kp, Ki, Kd, Kf);
         settings.setPid(String(pid));
-        // The boiler's step response the gains came from, which the controller can use for its own checks; a controller
-        // that does not send it leaves zeros, and the step response of an earlier autotune no longer matches the gains.
-        char step[48] = "";
-        if (std::isfinite(delayS) && std::isfinite(lagS) && std::isfinite(rate) && delayS > 0.0f && lagS > 0.0f && rate > 0.0f)
-            snprintf(step, sizeof(step), "%.3f,%.3f,%.4f", delayS, lagS, rate);
-        settings.setBoilerStepResponse(String(step));
-        setHeaterSettings(); // the controller already runs the new gains; this brings it the step response
         pluginManager->trigger("controller:autotune:result");
         autotuning = false;
     });
@@ -576,7 +463,7 @@ void Controller::onSystemInfo(const char *hardware, const char *version, uint32_
         if (!mismatch && settings.getStartupMode() == MODE_STANDBY)
             activateStandby();
         pluginManager->trigger("controller:ready");
-        setAutomaticMode(settings.getStartupMode());
+        setMode(settings.getStartupMode());
     }
     pluginManager->trigger("controller:bluetooth:connect");
 }
@@ -610,7 +497,7 @@ void Controller::setupWifi() {
 
     if (settings.getWifiSsid() != "" && settings.getWifiPassword() != "") {
         WiFi.setHostname(settings.getMdnsName().c_str());
-        const bool radioReady = WiFi.mode(WIFI_STA);
+        WiFi.mode(WIFI_STA);
         WiFi.setAutoReconnect(true);
         WiFi.config(INADDR_NONE, INADDR_NONE, INADDR_NONE, INADDR_NONE);
 
@@ -655,215 +542,78 @@ void Controller::setupWifi() {
         WiFi.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL);
         WiFi.begin(settings.getWifiSsid(), settings.getWifiPassword());
         WiFi.setTxPower(WIFI_POWER_19_5dBm);
-        wifiJoinStartedAt = millis();
-        // The start goes on, so that the controller link does not wait for the network; pollWifiJoin() follows the join.
-        wifiJoining = true;
-        // Before loop() can report the join: mDNS advertises the ID from that event.
-        loadIdentity(radioReady);
-    } else {
-        loadIdentity(WiFi.mode(WIFI_STA));
-        scanForApChannel();
+        for (int attempts = 0; attempts < WIFI_CONNECT_ATTEMPTS; attempts++) {
+            if (WiFi.status() == WL_CONNECTED) {
+                break;
+            }
+            delay(500);
+            Serial.print(".");
+        }
+        Serial.println("");
+        if (WiFi.status() == WL_CONNECTED) {
+            ESP_LOGI(LOG_TAG, "Connected to %s with IP address %s", settings.getWifiSsid().c_str(),
+                     WiFi.localIP().toString().c_str());
+            configTzTime(resolve_timezone(settings.getTimezone()), NTP_SERVER);
+            setenv("TZ", resolve_timezone(settings.getTimezone()), 1);
+            tzset();
+            sntp_set_sync_mode(SNTP_SYNC_MODE_SMOOTH);
+            sntp_setservername(0, NTP_SERVER);
+            sntp_init();
+        } else {
+            WiFi.disconnect(true, true);
+            ESP_LOGI(LOG_TAG, "Timed out while connecting to WiFi");
+            Serial.println("Timed out while connecting to WiFi");
+        }
+    }
+    bool radioReady = WiFi.status() == WL_CONNECTED;
+    if (!radioReady) {
+        isApConnection = true;
+        const String apPassword = settings.getWifiApPassword();
+        // WPA2 requires >= 8 chars; fall back to an open AP if somehow shorter.
+        const bool secured = apPassword.length() >= WIFI_AP_PASSWORD_MIN_LENGTH;
+        // APSTA keeps an idle station for setup-wizard network scans; it never connects until the next boot
+        WiFi.setAutoReconnect(false);
+        WiFi.mode(WIFI_AP_STA);
+        WiFi.softAPConfig(WIFI_AP_IP, WIFI_AP_IP, WIFI_SUBNET_MASK);
+        radioReady = WiFi.softAP(WIFI_AP_SSID, secured ? apPassword.c_str() : nullptr);
+        WiFi.setTxPower(WIFI_POWER_19_5dBm);
+        // Credentials block so headless users can read the AP login from serial.
+        ESP_LOGI(LOG_TAG, "========================================");
+        ESP_LOGI(LOG_TAG, "  WiFi Access Point started");
+        ESP_LOGI(LOG_TAG, "  SSID:     %s", WIFI_AP_SSID);
+        if (secured) {
+            ESP_LOGI(LOG_TAG, "  Password: %s", apPassword.c_str());
+        } else {
+            ESP_LOGI(LOG_TAG, "  Password: <open network>");
+        }
+        ESP_LOGI(LOG_TAG, "  Web UI:   http://%s/", WIFI_AP_IP.toString().c_str());
+        ESP_LOGI(LOG_TAG, "========================================");
     }
 
     pluginManager->on("ota:update:start", [this](Event const &) { this->updating = true; });
     pluginManager->on("ota:update:end", [this](Event const &) { this->updating = false; });
-}
 
-// The scan runs beside the start; pollWifiJoin() opens the access point when it is through.
-void Controller::scanForApChannel() {
-    WiFi.scanDelete();
-    WiFi.scanNetworks(true, true); // hidden networks take air time too
-    apScanStartedAt = millis();
-    apSearch = ApSearch::Scanning;
-}
-
-// Runs from the main loop, one step a call, until the access point is open on the channel found.
-void Controller::searchApChannel() {
-    if (isApConnection && (isActive() || updating || WiFi.softAPgetStationNum() > 0)) {
-        WiFi.scanDelete();
-        apSearch = ApSearch::None;
-        apChannelWatch.start(millis());
-        return;
-    }
-    if (apSearch == ApSearch::Scanning) {
-        const int found = WiFi.scanComplete(); // negative when it failed or is not through
-        if (found == WIFI_SCAN_RUNNING && millis() - apScanStartedAt < WIFI_AP_SCAN_TIMEOUT_MS)
-            return;
-        apChannel = {};
-        for (int i = 0; i < found; i++)
-            apChannel.add(WiFi.channel(i), WiFi.RSSI(i));
-        WiFi.scanDelete();
-        ESP_LOGI(LOG_TAG, "Access point scan: %d networks", found);
-        apMeasured = 0;
-        apSearch = ApSearch::Measuring;
-        return;
-    }
-    if (isActive() || updating) // the measurements and the opening of the access point would hold it up
-        return;
-    if (apMeasured < ApChannel::COUNT * ApChannel::ROUNDS) {
-        const size_t candidate = apMeasured++ % ApChannel::COUNT;
-        const uint8_t channel = ApChannel::CANDIDATES[candidate];
-        const int noise = channelNoise(channel);
-        ESP_LOGI(LOG_TAG, "Noise on channel %u: %d dBm", channel, noise);
-        apChannel.addNoise(candidate, noise);
-        return;
-    }
-    apSearch = ApSearch::None;
-    if (!isApConnection) {
-        startAccessPoint(apChannel.best());
-        if (settings.getWifiSsid() != "" && settings.getWifiPassword() != "")
-            homeWifiRetry.start(millis());
-    } else {
-        if (!apChannel.allLoud() && apChannel.best() != apChannelInUse) // without a quiet one a move gains nothing
-            openAccessPoint(apChannel.best());
-    }
-    apChannelWatch.start(millis());
-}
-
-void Controller::pollWifiJoin() {
-    if (apSearch != ApSearch::None) {
-        searchApChannel();
-        return;
-    }
-    if (isApConnection) {
-        // A process or an update needs the radio, or its timing, more than the home network does.
-        switch (homeWifiRetry.update(millis(), WiFi.softAPgetStationNum() > 0, isActive() || updating)) {
-        case HomeWifiRetry::Action::Begin:
-            ESP_LOGI(LOG_TAG, "Trying the home WiFi again");
-            WiFi.begin(settings.getWifiSsid(), settings.getWifiPassword());
-            break;
-        case HomeWifiRetry::Action::GiveUp:
-            WiFi.disconnect();
-            break;
-        case HomeWifiRetry::Action::None:
-            break;
-        }
-        const bool inUse = WiFi.softAPgetStationNum() > 0 || isActive() || updating;
-        if (!inUse && !homeWifiRetry.isTrying())
-            returnToApChannel();
-        if (apChannelWatch.isDue(millis(), inUse, homeWifiRetry.isTrying())) {
-            const int noise = channelNoise(apChannelInUse);
-            ESP_LOGI(LOG_TAG, "Noise on the access point's channel %u: %d dBm", apChannelInUse, noise);
-            if (apChannelWatch.measured(noise))
-                scanForApChannel();
-        }
-        return;
-    }
-    if (!wifiJoining) {
-        if (homeWifiLoss.isLost(millis(), WiFi.status() == WL_CONNECTED, isActive() || updating)) {
-            ESP_LOGI(LOG_TAG, "Home WiFi is lost, opening the access point");
-            giveUpHomeWifi();
-        }
-        return;
-    }
-    if (WiFi.status() == WL_CONNECTED) {
-        wifiJoining = false;
-        onWifiJoined();
-    } else if (millis() - wifiJoinStartedAt >= WIFI_CONNECT_TIMEOUT_MS) {
-        wifiJoining = false;
-        ESP_LOGI(LOG_TAG, "Timed out while connecting to WiFi");
-        giveUpHomeWifi();
-    }
-}
-
-void Controller::giveUpHomeWifi() {
-    WiFi.setAutoReconnect(false);
-    WiFi.disconnect(false, true); // the radio stays on: Bluetooth runs by now, and the access point follows
-    scanForApChannel();
-}
-
-// The home Wi-Fi answered while the access point was open: from here on as after a join at the start.
-void Controller::leaveAccessPoint() {
-    ESP_LOGI(LOG_TAG, "Home WiFi is back, closing the access point");
-    homeWifiRetry.stop();
-    isApConnection = false;
-    WiFi.softAPdisconnect(true);
-    WiFi.setAutoReconnect(true);
-    onWifiJoined();
-}
-
-void Controller::onWifiJoined() {
-    ESP_LOGI(LOG_TAG, "Connected to %s with IP address %s", settings.getWifiSsid().c_str(), WiFi.localIP().toString().c_str());
-    configTzTime(resolve_timezone(settings.getTimezone()), NTP_SERVER);
-    setenv("TZ", resolve_timezone(settings.getTimezone()), 1);
-    tzset();
-    sntp_set_sync_mode(SNTP_SYNC_MODE_SMOOTH);
-    sntp_setservername(0, NTP_SERVER);
-    sntp_init();
-}
-
-// A try for the home Wi-Fi takes the access point along to that network's channel and leaves it there when the join fails.
-void Controller::returnToApChannel() {
-    if (millis() - apChannelReturnedAt < 1000 || WiFi.scanComplete() == WIFI_SCAN_RUNNING) // a scan visits every channel
-        return;
-    apChannelReturnedAt = millis();
-    const uint8_t channel = WiFi.channel();
-    if (channel == apChannelInUse)
-        return;
-    const esp_err_t result = esp_wifi_set_channel(apChannelInUse, WIFI_SECOND_CHAN_NONE);
-    ESP_LOGI(LOG_TAG, "Access point back from channel %u to %u: %s", channel, apChannelInUse, esp_err_to_name(result));
-}
-
-bool Controller::openAccessPoint(uint8_t channel) {
-    const String apPassword = settings.getWifiApPassword();
-    // WPA2 requires >= 8 chars; fall back to an open AP if somehow shorter.
-    const bool secured = apPassword.length() >= WIFI_AP_PASSWORD_MIN_LENGTH;
-    apChannelInUse = channel;
-    ESP_LOGI(LOG_TAG, "Access point channel %u", channel);
-    return WiFi.softAP(apSsid().c_str(), secured ? apPassword.c_str() : nullptr, channel);
-}
-
-void Controller::startAccessPoint(uint8_t channel) {
-    isApConnection = true;
-    const String apPassword = settings.getWifiApPassword();
-    const bool secured = apPassword.length() >= WIFI_AP_PASSWORD_MIN_LENGTH;
-    // APSTA keeps a station for setup-wizard network scans and for homeWifiRetry
-    WiFi.setAutoReconnect(false);
-    WiFi.mode(WIFI_AP_STA);
-    WiFi.softAPConfig(WIFI_AP_IP, WIFI_AP_IP, WIFI_SUBNET_MASK);
-    const String ssid = apSsid();
-    const bool radioReady = openAccessPoint(channel);
-    WiFi.setTxPower(WIFI_POWER_19_5dBm);
-    if (!radioReady)
-        ESP_LOGE(LOG_TAG, "The access point did not start");
-    // Credentials block so headless users can read the AP login from serial.
-    ESP_LOGI(LOG_TAG, "========================================");
-    ESP_LOGI(LOG_TAG, "  WiFi Access Point started");
-    ESP_LOGI(LOG_TAG, "  SSID:     %s", ssid.c_str());
-    if (secured) {
-        ESP_LOGI(LOG_TAG, "  Password: %s", apPassword.c_str());
-    } else {
-        ESP_LOGI(LOG_TAG, "  Password: <open network>");
-    }
-    ESP_LOGI(LOG_TAG, "  Web UI:   http://%s/", WIFI_AP_IP.toString().c_str());
-    ESP_LOGI(LOG_TAG, "========================================");
-    loadIdentity(radioReady);
-    // Joining a network reaches controller:wifi:connect through STA_GOT_IP and loop(); an access point has no such event.
-    pluginManager->trigger("controller:wifi:connect", "AP", 1);
-}
-
-void Controller::loadIdentity(bool radioReady) {
     // A stored UUID can be read offline. Generating one requires entropy from the active Wi-Fi radio.
     if (!identity.begin(radioReady))
         ESP_LOGE(LOG_TAG, "Device identity unavailable; continuing without discovery ID");
+
+    // STA path: STA_GOT_IP handler already set wifiConnectedPending; loop()
+    // dispatches controller:wifi:connect from there. AP path has no STA_GOT_IP,
+    // so it needs the explicit trigger here.
+    if (isApConnection) {
+        pluginManager->trigger("controller:wifi:connect", "AP", 1);
+    }
 }
 
 void Controller::loop() {
-    pollWifiJoin();
-
     // Act on WiFi link-state changes flagged by the (small-stack) event task here
     // on the main loop. Disconnect before connect so a flap is ordered correctly.
     if (wifiDisconnectedPending) {
         wifiDisconnectedPending = false;
-        if (isApConnection)
-            homeWifiRetry.failed(millis()); // the access point is what the plugins are connected to, and it stays
-        else
-            pluginManager->trigger("controller:wifi:disconnect");
+        pluginManager->trigger("controller:wifi:disconnect");
     }
     if (wifiConnectedPending) {
         wifiConnectedPending = false;
-        if (isApConnection && WiFi.status() == WL_CONNECTED) // not for a join that came just as the start gave up
-            leaveAccessPoint();
         pluginManager->trigger("controller:wifi:connect", "AP", isApConnection ? 1 : 0);
     }
 
@@ -963,12 +713,6 @@ void Controller::loopLogic() {
                 processEnded = true;
             }
         }
-#ifdef GM_BREW_GUARD
-        if (updateCoolingLocked()) {
-            deactivateLocked(events);
-            processEnded = true;
-        }
-#endif
 
         // Handle last process - Calculate auto delay
         if (lastProcess != nullptr && !lastProcess->isComplete()) {
@@ -1005,9 +749,6 @@ void Controller::loopLogic() {
         deactivateGrind();
     if (mode != MODE_STANDBY && settings.getStandbyTimeout() > 0 && now > lastAction + settings.getStandbyTimeout())
         activateStandby();
-#ifdef GM_AUTOTUNE_REST
-    pollWaitingAutotune();
-#endif
 
     loopControl();
 }
@@ -1064,18 +805,6 @@ String Controller::getSystemStateMessage() const {
         return systemInfo.protocolVersion > gm_proto::PROTOCOL_VERSION ? "Version mismatch, update display"
                                                                        : "Version mismatch, update controller";
     case SYSTEM_ERROR:
-#ifdef GM_CONTROLLER_SLOTS
-        // Only the fork's STM32 controller, the one this module serves, sends this error; it clears by itself (L-199).
-        if (error == ERROR_CODE_PRESSURE_SENSOR)
-            return "Pressure sensor error";
-        // Also the fork's STM32 controller only: the pump's zero-cross stopped with the pump on, and it holds every output
-        // off until it restarts (L-196).
-        if (error == ERROR_CODE_ZERO_CROSS)
-            return "Pump zero-cross lost, restart...";
-        // The heater ran hard and the boiler's reading did not rise; it holds every output off until it restarts (#352).
-        if (error == ERROR_CODE_HEATER_RISE)
-            return "Boiler not heating, check thermocouple";
-#endif
         return error == ERROR_CODE_RUNAWAY ? "Temperature error, restart..." : "Unknown error";
     case SYSTEM_WAITING_CONTROLLER:
         return "Waiting for controller...";
@@ -1102,56 +831,9 @@ void Controller::autotune(int testTime, int samples, int heaterWattage) {
         activateStandby();
     }
     autotuning = true;
-#ifdef GM_AUTOTUNE_REST
-    // The module counts as autotuning from here on; pollWaitingAutotune() sends the request once the boiler is at rest.
-    {
-        std::lock_guard<std::mutex> lock(autotuneRestMutex);
-        autotuneRest.request({testTime, samples, heaterWattage}, millis());
-    }
-#else
     comms.sendAutotune(testTime, samples, heaterWattage);
-#endif
     pluginManager->trigger("controller:autotune:start");
 }
-
-#ifdef GM_AUTOTUNE_REST
-// The events go out without the lock: their handlers may call back into the controller.
-void Controller::pollWaitingAutotune() {
-    AutotuneRest::Request request{};
-    AutotuneRest::Step step;
-    {
-        std::lock_guard<std::mutex> lock(autotuneRestMutex);
-        if (!autotuning)
-            autotuneRest.drop(); // the result or the timeout of an earlier autotune came in and ended the state
-        step = autotuneRest.poll(millis(), request);
-    }
-    if (step == AutotuneRest::Step::Start) {
-        ESP_LOGI(LOG_TAG, "Boiler at rest: starting the autotune");
-        comms.sendAutotune(request.testTime, request.samples, request.heaterWattage);
-    } else if (step == AutotuneRest::Step::GiveUp) {
-        ESP_LOGW(LOG_TAG, "Autotune not started: heater and pump did not stay off for %lu s",
-                 static_cast<unsigned long>(AutotuneRest::REST_MS / 1000));
-        autotuning = false;
-        pluginManager->trigger("controller:autotune:failed");
-    }
-}
-
-bool Controller::isAutotuneWaiting() const {
-    std::lock_guard<std::mutex> lock(autotuneRestMutex);
-    return autotuneRest.isWaiting();
-}
-
-void Controller::dropWaitingAutotune() {
-    {
-        std::lock_guard<std::mutex> lock(autotuneRestMutex);
-        if (!autotuneRest.drop())
-            return;
-    }
-    ESP_LOGI(LOG_TAG, "Autotune dropped before it started: the mode changed");
-    autotuning = false;
-    pluginManager->trigger("controller:autotune:failed");
-}
-#endif
 
 void Controller::startProcess(Process *process) {
     std::unique_ptr<Process> owned(process);
@@ -1172,11 +854,6 @@ void Controller::startProcessLocked(std::unique_ptr<Process> process, std::vecto
         return;
     }
     processCompleted = false;
-#ifdef GM_BREW_GUARD
-    cooling.stopped(millis());
-    cooling.forget();  // how it ended is old news once something else runs
-    brewAsked = false; // answered on a screen: the next press of the brew switch asks again
-#endif
     this->currentProcess = std::move(process);
     applyConnectionPriority(); // shot started -> tight BLE interval
     events.push_back("controller:process:start");
@@ -1313,33 +990,8 @@ void Controller::setHeaterSettings() {
     parseFloatCsv(settings.getPid(), pid, 4, 0.0f);
     float steamPid[3];
     parseFloatCsv(settings.getSteamPid(), steamPid, 3, 0.0f);
-    float step[3];
-    parseFloatCsv(settings.getBoilerStepResponse(), step, 3, 0.0f);
-#ifdef GM_GROUP_WARMUP
-    // Only a measured rate: the profile's step below errs slow for the rise check, which would size the boost too big.
-    const float measuredRate = step[0] > 0.0f && step[1] > 0.0f && step[2] > 0.0f ? step[2] : 0.0f;
-#endif
-#ifdef GM_PROFILE_BOILER_STEP
-    // No autotune has measured this boiler: the selected machine profile's step response, if it has one, so that the
-    // heater-rise check need not wait its longest (fork/display/ProfileBoilerStep.h).
-    if (!(step[0] > 0.0f && step[1] > 0.0f && step[2] > 0.0f)) {
-        JsonDocument selection;
-        ProfileBoilerStep::Step fallback{};
-        if (!deserializeJson(selection, settings.getMachineProfileSelection()) &&
-            ProfileBoilerStep::forProfile(selection["id"] | "", fallback)) {
-            step[0] = fallback.delayS;
-            step[1] = fallback.lagS;
-            step[2] = fallback.rateCPerS;
-        }
-    }
-#endif
-#ifdef GM_GROUP_WARMUP
-    groupWarmupRate = measuredRate;
-    groupWarmupConfigured = false;
-#endif
     comms.sendHeaterSettings(pid[0], pid[1], pid[2], pid[3], settings.isHeaterCoordinationEnabled(),
-                             static_cast<uint32_t>(settings.getHeaterHandoverMs()), steamPid[0], steamPid[1], steamPid[2],
-                             step[0], step[1], step[2]);
+                             static_cast<uint32_t>(settings.getHeaterHandoverMs()), steamPid[0], steamPid[1], steamPid[2]);
 }
 
 int Controller::getTargetGrindDuration() const { return settings.getTargetGrindDuration(); }
@@ -1432,164 +1084,6 @@ void Controller::lowerGrindTarget() {
     }
 }
 
-#ifdef GM_GROUP_WARMUP
-// Read from the UI, web and BLE tasks; updateControl() updates the model under the same lock.
-bool Controller::isBrewHeldByGroupWarmup() const {
-    std::lock_guard<std::recursive_mutex> guard(processMutex);
-    return mode == MODE_BREW && groupWarmup.holdsBrew(millis());
-}
-
-Controller::GroupWarmupStatus Controller::getGroupWarmupStatus() const {
-    std::lock_guard<std::recursive_mutex> guard(processMutex);
-    return {static_cast<uint8_t>(groupWarmup.getPhase()), groupWarmup.boostSecondsLeft(millis()),
-            static_cast<uint8_t>(groupWarmup.groupState()), groupWarmup.groupSecondsLeft(), groupWarmup.groupTempC()};
-}
-
-// A flush runs through the group in any mode, so it waits whatever the mode is (a request sent from Brew can land
-// after a trip to Steam).
-bool Controller::isFlushHeldByGroupWarmup() const {
-    std::lock_guard<std::recursive_mutex> guard(processMutex);
-    return groupWarmup.holdsFlush(millis());
-}
-
-float Controller::applyGroupWarmup(float shownTarget, float boilerTarget, bool active) {
-    if (!groupWarmupConfigured) {
-        // Set before the rate is read: a setHeaterSettings() on another task that stores a new rate clears it again.
-        groupWarmupConfigured = true;
-        JsonDocument selection;
-        const char *profileId = deserializeJson(selection, settings.getMachineProfileSelection()) ? "" : selection["id"] | "";
-        const group_warmup::ProfileGuess guess = group_warmup::profileGuess(profileId);
-        groupWarmup.configure(settings.getGroupWarmupLearned().c_str(), groupWarmupRate, 0.0f, guess.factor, guess.rate);
-    }
-    // The offset actually applied at this target, which is less than the setting below 95 C with a scaled offset.
-    groupWarmup.setGroupOffset(boilerTarget - shownTarget);
-    // A grind draws no water: the warm-up goes on through it, so the shot after it still waits and asks.
-    const bool idle = (mode == MODE_BREW || mode == MODE_GRIND) && !active;
-    const float setpoint = groupWarmup.update(millis(), groupWarmupBoiler, currentHeaterPower / 100.0f, boilerTarget, idle,
-                                              settings.isGroupWarmup());
-    const group_warmup::Phase phase = groupWarmup.getPhase();
-    if (phase != groupWarmupLogged) {
-        groupWarmupLogged = phase;
-        ESP_LOGI(LOG_TAG, "Group warm-up: phase %d, boiler %.1f C, target %.1f C, need %.3f s/K, warm %d, steady duty %.4f",
-                 static_cast<int>(phase), groupWarmupBoiler, boilerTarget, groupWarmup.heatNeed(), groupWarmup.isWarm(),
-                 groupWarmup.lastSteadyDuty());
-    }
-    if (groupWarmup.takeLearned()) {
-        ESP_LOGI(LOG_TAG, "Group warm-up learned %.3f s/K, samples %s", groupWarmup.lastSample(), groupWarmup.learned().c_str());
-        settings.setGroupWarmupLearned(String(groupWarmup.learned().c_str()));
-    }
-    return setpoint;
-}
-
-#endif
-#ifdef GM_BREW_GUARD
-bool Controller::isBrewOffTarget() const {
-    std::lock_guard<std::recursive_mutex> guard(processMutex);
-    return mode == MODE_BREW && brew_guard::offTarget(currentTemp, profileManager->getSelectedProfile().temperature);
-}
-
-Controller::CoolingState Controller::coolingStateLocked() const {
-    if (cooling.isRunning())
-        return CoolingState::Running;
-    // A dual boiler's brew boiler has no way out but the group head.
-    if (mode != MODE_BREW || isActiveLocked() || systemInfo.capabilities.dualBoiler)
-        return CoolingState::NotOffered;
-#ifdef GM_GROUP_WARMUP
-    // The boost needs the boiler's heat for the group.
-    const group_warmup::Phase phase = groupWarmup.getPhase();
-    if (phase == group_warmup::Phase::Boost || phase == group_warmup::Phase::Coast)
-        return CoolingState::NotOffered;
-#endif
-    if (!brew_guard::coolingUseful(currentTemp, profileManager->getSelectedProfile().temperature))
-        return CoolingState::NotOffered;
-    return isTankLow() ? CoolingState::TankLow : CoolingState::Possible;
-}
-
-Controller::BrewGuardStatus Controller::getBrewGuard() const {
-    std::lock_guard<std::recursive_mutex> guard(processMutex);
-    const unsigned long now = millis();
-    brew_guard::Hold hold = brew_guard::Hold::None;
-    const float target = profileManager->getSelectedProfile().temperature;
-    const float limit = brew_guard::brewLimit(target);
-    if (mode == MODE_BREW && brew_guard::tooHot(currentTemp, target))
-        hold = brew_guard::Hold::TooHot;
-#ifdef GM_GROUP_WARMUP
-    // Over the boost and its coast the warm-up says when shots start again; after a trip to Steam the heat is steam's.
-    const group_warmup::Phase phase = groupWarmup.getPhase();
-    if (isBrewHeldByGroupWarmup() &&
-        (hold == brew_guard::Hold::None || phase == group_warmup::Phase::Boost || phase == group_warmup::Phase::Coast))
-        hold = brew_guard::Hold::WarmUp;
-#endif
-    BrewGuardStatus status{};
-    status.hold = static_cast<uint8_t>(hold);
-    status.limit = limit;
-    status.secondsToLimit = hold == brew_guard::Hold::TooHot ? boilerFall.secondsToAlone(limit) : 0;
-    status.offTarget = isBrewOffTarget() && settings.getWarnTemperature() != WARNING_LEVEL_IGNORE;
-    status.cooling = coolingStateLocked();
-    status.coolingSecondsLeft = cooling.secondsLeft(now);
-    status.coolingResult = static_cast<uint8_t>(cooling.lastResult(now));
-    return status;
-}
-
-void Controller::startCooling() {
-    if (!loaded || !comms.isConnected() || !isReady())
-        return;
-    auto process = std::make_unique<BrewProcess>(COOLING_PROFILE, ProcessTarget::TIME);
-    std::vector<const char *> events;
-    {
-        std::lock_guard<std::recursive_mutex> guard(processMutex);
-        if (coolingStateLocked() != CoolingState::Possible)
-            return;
-        clearLocked(events);
-        startProcessLocked(std::move(process), events);
-        if (currentProcess == nullptr)
-            return; // an update or an error came in between
-        cooling.start(millis(), currentTemp, profileManager->getSelectedProfile().temperature);
-        events.push_back("controller:brew:start");
-    }
-    ESP_LOGI(LOG_TAG, "Cooling the boiler from %.1f C through the steam wand", currentTemp);
-    updateControl(); // same immediate send as startProcess()
-    dispatchEvents(events);
-}
-
-// True when the running cooling has to end. Every other way it can end goes through deactivateLocked().
-bool Controller::updateCoolingLocked() {
-    const unsigned long now = millis();
-    if (!cooling.isRunning()) {
-        if (currentHeaterPower > brew_guard::FallEstimate::HEATING_PERCENT)
-            boilerFall.reset();
-        else
-            boilerFall.add(now, currentTemp);
-        return false;
-    }
-    boilerFall.reset();
-    if (mode != MODE_BREW)
-        return true; // another mode heats to its own temperature
-    const brew_guard::Result result = cooling.update(now, currentTemp, isTankLow());
-    if (result == brew_guard::Result::None)
-        return false;
-    ESP_LOGI(LOG_TAG, "Cooling ended at %.1f C, result %d", currentTemp, static_cast<int>(result));
-    return true;
-}
-
-void Controller::rememberBrewAsk() {
-    std::lock_guard<std::recursive_mutex> guard(processMutex);
-    brewAsked = true;
-    brewAskedAt = millis();
-    brewAskedProfile = profileManager->getSelectedProfile().id;
-}
-
-// The brew switch pressed again after a question about the same profile is its answer. A machine without a screen has no
-// other way to give it.
-bool Controller::takeBrewAsk() {
-    std::lock_guard<std::recursive_mutex> guard(processMutex);
-    const bool answers = brewAsked && millis() - brewAskedAt < brew_guard::ASK_OPEN_MS &&
-                         brewAskedProfile == profileManager->getSelectedProfile().id;
-    brewAsked = false;
-    return answers;
-}
-
-#endif
 void Controller::updateControl() {
     // Never drive a controller whose protocol version we don't match -- the
     // commands could be misinterpreted (OTA recovery still works; see onSystemInfo).
@@ -1605,19 +1099,9 @@ void Controller::updateControl() {
     bool active = isActiveLocked();
 
     float targetTemp = getTargetTemp();
-#ifdef GM_GROUP_WARMUP
-    const float shownTarget = targetTemp;
-#endif
     if (targetTemp > .0f) {
-#ifdef GM_SCALED_TEMP_OFFSET
-        targetTemp = ScaledTempOffset::toBoiler(targetTemp, static_cast<float>(settings.getTemperatureOffset()));
-#else
         targetTemp = targetTemp + static_cast<float>(settings.getTemperatureOffset());
-#endif
     }
-#ifdef GM_GROUP_WARMUP
-    targetTemp = applyGroupWarmup(shownTarget, targetTemp, active && !(proc != nullptr && proc->getType() == MODE_GRIND));
-#endif
 
     bool altRelayActive = false;
     if (active && proc->isAltRelayActive()) {
@@ -1659,12 +1143,8 @@ void Controller::updateControl() {
                     pump.pressure += settings.getPressureOffset();
                 }
                 pump.flow = brewProcess->getPumpFlow();
-#ifdef GM_BREW_GUARD
-                if (cooling.isRunning())
-                    pump.flow = cooling.flowLimit(currentTemp);
-#endif
                 targetPressure = brewProcess->getPumpPressure();
-                targetFlow = pump.flow;
+                targetFlow = brewProcess->getPumpFlow();
                 handled = true;
             }
         }
@@ -1752,66 +1232,14 @@ void Controller::activate(bool ignoreWarnings) {
     // Never create a process while startup is incomplete or the controller is
     // absent. The UI can be reached by tapping through the startup screen, and
     // previously its Start action ran against a half-initialized BLE session.
-#ifdef GM_DRINKS
-    // Boiler Fill's run held after a drink's steam: it goes first, and the brew follows it.
-    if (mode == MODE_BREW && loaded && comms.isConnected() && isReady() && DrinksPlugin::instance().fillBeforeBrew(isActive()))
-        return;
-#endif
     if (isActive() || !loaded || !comms.isConnected() || !isReady())
         return;
-#ifdef GM_DRINKS
-    if (drinkGrindsNow()) {
-#ifdef GM_BREW_GUARD
-        // The shot's own checks come ahead of its grind, so that no coffee is ground for a shot that is held or would
-        // ask; the answer then covers the brew of that coffee.
-        const BrewGuardStatus guardNow = getBrewGuard();
-        if (guardNow.hold != 0)
-            return;
-        if (!ignoreWarnings && (guardNow.offTarget || warnings.hasError())) {
-            rememberBrewAsk();
-            pluginManager->trigger("controller:brew:confirm");
-            return;
-        }
-        drinkGroundAnswered = ignoreWarnings;
-#endif
-        activateGrind();
-        drinkGround = isGrindActive(); // a grind that did not start leaves the next press to grind
-        return;
-    }
-#ifdef GM_BREW_GUARD
-    if (drinkGround && drinkGroundAnswered)
-        ignoreWarnings = true;
-#endif
-#endif
     if (mode == MODE_BREW && profileManager->getSelectedProfile().phases.empty()) {
         ESP_LOGW(LOG_TAG, "Brew requested but profile id %s has no phases", profileManager->getSelectedProfile().id.c_str());
         return;
     }
-#ifdef GM_GROUP_WARMUP
-    if (isBrewHeldByGroupWarmup()) {
-        ESP_LOGI(LOG_TAG, "Brew held: the boost warm-up has the boiler above brew temperature");
-        return;
-    }
-#endif
     // An error-level warning turns the start into a confirmation request; the UIs answer with activate(true).
-    bool ask = warnings.hasError();
-#ifdef GM_BREW_GUARD
-    if (mode == MODE_BREW) {
-        const Profile &profile = profileManager->getSelectedProfile();
-        const bool group = drawsThroughGroup(profile);
-        if (group && brew_guard::tooHot(currentTemp, profile.temperature)) {
-            ESP_LOGI(LOG_TAG, "Brew held: the boiler is at %.1f C, above %.0f C", currentTemp,
-                     brew_guard::brewLimit(profile.temperature));
-            return;
-        }
-        if (group && !profile.utility && isBrewOffTarget() && settings.getWarnTemperature() != WARNING_LEVEL_IGNORE)
-            ask = true;
-    }
-#endif
-    if (mode == MODE_BREW && !ignoreWarnings && ask) {
-#ifdef GM_BREW_GUARD
-        rememberBrewAsk();
-#endif
+    if (mode == MODE_BREW && !ignoreWarnings && warnings.hasError()) {
         pluginManager->trigger("controller:brew:confirm");
         return;
     }
@@ -1831,9 +1259,6 @@ void Controller::activate(bool ignoreWarnings) {
     }
     switch (mode) {
     case MODE_BREW:
-#ifdef GM_DRINKS
-        drinkGround = false; // the next cup grinds again
-#endif
         startProcess(new BrewProcess(profileManager->getSelectedProfile(),
                                      profileManager->getSelectedProfile().isVolumetric() && isVolumetricAvailable()
                                          ? ProcessTarget::VOLUMETRIC
@@ -1859,12 +1284,7 @@ void Controller::activate(bool ignoreWarnings) {
 }
 
 // A UI declined the brew confirmation; every UI showing it dismisses.
-void Controller::cancelBrewConfirm() {
-#ifdef GM_BREW_GUARD
-    takeBrewAsk(); // the question is answered: the next press asks again
-#endif
-    pluginManager->trigger("controller:brew:confirm:cancel");
-}
+void Controller::cancelBrewConfirm() { pluginManager->trigger("controller:brew:confirm:cancel"); }
 
 void Controller::deactivate() {
     std::vector<const char *> events;
@@ -1897,9 +1317,6 @@ void Controller::deactivateLocked(std::vector<const char *> &events) {
         return;
     }
     lastProcess = std::move(currentProcess);
-#ifdef GM_BREW_GUARD
-    cooling.stopped(millis()); // no effect once it has ended by itself, or for another process
-#endif
     bool utility = false;
     // A process that was stopped by hand or ran out on time never stamped its own end; status reads elapsed time from it.
     if (lastProcess->getType() == MODE_BREW) {
@@ -1999,19 +1416,9 @@ bool Controller::isBrewActive() const {
 
 int Controller::getMode() const { return mode; }
 
-// A mode the module chooses on its own (the startup mode, the auto-wakeup's Brew). A plugin may take it over, to apply it
-// later: it stops the event's propagation.
-void Controller::setAutomaticMode(int newMode) {
-    if (!pluginManager->trigger("controller:mode:automatic", "value", newMode).stopPropagation)
-        setMode(newMode);
-}
-
 void Controller::setMode(int newMode) {
     if (systemInfo.capabilities.dualBoiler && (newMode == MODE_STEAM || newMode == MODE_WATER))
         newMode = MODE_BREW;
-#ifdef GM_AUTOTUNE_REST
-    dropWaitingAutotune(); // a controller error and a link loss come through here too, on their way to Standby
-#endif
     if (newMode == MODE_STANDBY) {
         waterValveActive = false;
         waterButtonPressed = false;
@@ -2031,14 +1438,7 @@ void Controller::setMode(int newMode) {
     }
     if (mode == MODE_BREW && previousMode != MODE_BREW)
         flushPending = true; // entering brew mode, including wake-up from standby
-#ifdef GM_DRINKS
-    if (mode != MODE_BREW)
-        drinkGround = false; // after steam or standby the coffee is ground afresh
-#endif
     steamReady = false;
-#ifdef GM_BREW_GUARD
-    takeBrewAsk(); // a question from before the change is no longer open
-#endif
 
     updateLastAction();
     setTargetTemp(getTargetTemp());
@@ -2046,11 +1446,7 @@ void Controller::setMode(int newMode) {
 }
 
 void Controller::onTempRead(float temperature) {
-#ifdef GM_SCALED_TEMP_OFFSET
-    float temp = ScaledTempOffset::toShown(temperature, static_cast<float>(settings.getTemperatureOffset()));
-#else
     float temp = temperature - static_cast<float>(settings.getTemperatureOffset());
-#endif
     Event event = pluginManager->trigger("boiler:currentTemperature:change", "value", temp);
     currentTemp = event.getFloat("value");
 }
@@ -2222,10 +1618,6 @@ VolumetricMeasurementSource Controller::getEffectiveScaleSource() const {
 }
 
 VolumetricMeasurementSource Controller::getGrindScaleSource() const {
-#ifdef GM_SIM_SCALE // the demo weighs the grind on its simulated scale
-    if (isHardwareScaleHealthy())
-        return VolumetricMeasurementSource::HARDWARE;
-#endif
     return isBluetoothScaleHealthy() ? VolumetricMeasurementSource::BLUETOOTH : VolumetricMeasurementSource::INACTIVE;
 }
 
@@ -2269,12 +1661,6 @@ bool Controller::isHardwareScaleHealthy() const {
 void Controller::onFlush() {
     if (!isMachineHardwareReady())
         return;
-#ifdef GM_GROUP_WARMUP
-    if (isFlushHeldByGroupWarmup()) {
-        ESP_LOGI(LOG_TAG, "Flush held: the boost warm-up has the boiler above brew temperature");
-        return;
-    }
-#endif
     // Allocate outside the lock; reachable from the UI, AsyncTCP and BLE tasks (GM-147).
     const int duration = settings.getFlushDuration();
     Profile profile = FLUSH_PROFILE;
@@ -2355,14 +1741,6 @@ void Controller::onButtonEvent(uint8_t index, ButtonHandler::Event event) {
         else if (behavior == "water" && systemInfo.capabilities.dualBoiler)
             handleWaterButton(false);
         break;
-#ifdef GM_SWITCH_RESYNC
-    case Event::FOUND_ON: // no action until the switch has been off and on again; only the "steam switch on" warning follows
-        ESP_LOGI(LOG_TAG, "Button %d (%s) was on when the controller link came up: no action until it has been off", index,
-                 behavior.c_str());
-        if (behavior == "steam" && !systemInfo.capabilities.dualBoiler)
-            steamSwitchOn = true;
-        break;
-#endif
     }
 }
 
@@ -2407,15 +1785,7 @@ void Controller::handleBrewButton(bool pressed) {
                 break;
             }
 #endif
-#if defined(GM_DRINKS) && !defined(GAGGIMATE_HEADLESS)
-            if (DrinksPlugin::instance().askBeforeBrew())
-                break; // the group still warms: the drinks screen asks, a second press brews
-#endif
-#ifdef GM_BREW_GUARD
-            activate(takeBrewAsk());
-#else
             activate();
-#endif
         } else if (settings.isMomentaryButtons()) { // second press stops the shot
             deactivate();
             clear();
@@ -2527,62 +1897,9 @@ void Controller::handleProfileButton(bool pressed, const String &id) {
     }
     std::vector<String> profileIds = profileManager->listProfiles();
     if (std::find(profileIds.begin(), profileIds.end(), id) != profileIds.end() && profileManager->selectProfile(id)) {
-#ifdef GM_BREW_GUARD
-        activate(takeBrewAsk());
-#else
         activate();
-#endif
     }
 }
-
-#ifdef GM_DRINKS
-bool Controller::drinkGrindsNow() {
-    if (mode != MODE_BREW || drinkStore == nullptr || drinkGround || !drinks::grindAvailable(this))
-        return false;
-    // Only while the machine brews the selected drink: a profile picked by hand, or a utility one, brews at once.
-    drinks::Drink drink;
-    return drinkStore->selected(drink) && drink.grindFirst && drink.profileId == profileManager->getSelectedProfile().id.c_str();
-}
-
-bool Controller::selectDrink(const std::string &id) {
-    if (drinkStore == nullptr)
-        return false;
-    {
-        drinks::Drink before;
-        if (!drinkStore->selected(before) || before.id != id)
-            drinkGround = false; // another drink grinds afresh
-    }
-    // Remembered only once its profile is selected, so that the selection never names a drink that cannot brew. A save
-    // from the web can change the drink in between: then the profile is selected again from the drink as stored.
-    drinks::Drink drink;
-    bool applied = false;
-    const String before = profileManager->getSelectedProfile().id;
-    for (int attempt = 0; attempt < 3 && !applied; attempt++) {
-        const auto list = drinkStore->list();
-        const auto it = std::find_if(list.begin(), list.end(), [&id](const drinks::Drink &d) { return d.id == id; });
-        if (it == list.end() || !profileManager->selectProfile(it->profileId.c_str()))
-            break;
-        drink = drinks::Drink();
-        applied = drinkStore->select(id, drink, &it->profileId);
-        if (!applied && drink.id != id)
-            break; // deleted in between
-    }
-    if (!applied) {
-        // A selection that failed leaves the profile as it was.
-        if (profileManager->getSelectedProfile().id != before)
-            profileManager->selectProfile(before);
-        return false;
-    }
-    // Only the profile in memory changes: the drink's weight never overwrites the profile's own.
-    Profile &profile = profileManager->getSelectedProfile();
-    const float adjust = drinks::weightAdjustment(drink, profile.isVolumetric() ? profile.getTotalVolume() : 0.0f);
-    if (adjust != 0.0f) {
-        profile.adjustVolumetricTarget(adjust);
-        handleProfileUpdate();
-    }
-    return true;
-}
-#endif
 
 void Controller::handleProfileUpdate() {
     pluginManager->trigger("boiler:targetTemperature:change", "value", profileManager->getSelectedProfile().temperature);

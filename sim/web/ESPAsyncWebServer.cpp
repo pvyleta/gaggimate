@@ -6,7 +6,6 @@
 #include <arpa/inet.h>
 #include <cctype>
 #include <cerrno>
-#include <csignal>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -24,10 +23,6 @@ void gm_web_pump() {
     for (auto *s : g_servers)
         s->pump();
 }
-
-static std::vector<std::pair<std::string, ArRequestHandlerFunction>> g_simRoutes;
-
-void gm_web_sim_route(const char *uri, ArRequestHandlerFunction handler) { g_simRoutes.emplace_back(uri, std::move(handler)); }
 
 // ---- SHA1 + base64 (for the WebSocket handshake) --------------------------
 namespace {
@@ -130,8 +125,7 @@ std::string base64(const uint8_t *data, size_t len) {
     return out;
 }
 
-// Returns false when the connection is gone.
-bool sendAll(int fd, const void *data, size_t len) {
+void sendAll(int fd, const void *data, size_t len) {
     const char *p = (const char *)data;
     size_t sent = 0;
     while (sent < len) {
@@ -141,10 +135,9 @@ bool sendAll(int fd, const void *data, size_t len) {
         } else if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) {
             continue;
         } else {
-            return false;
+            break;
         }
     }
-    return true;
 }
 
 void sendWsFrame(int fd, uint8_t opcode, const uint8_t *data, size_t len) {
@@ -222,7 +215,7 @@ static std::string httpReason(int code) {
     }
 }
 
-static std::string serialize(const AsyncWebServerResponse *resp) {
+static void writeResponse(int fd, AsyncWebServerResponse *resp) {
     const uint8_t *body = resp->_blob ? resp->_blob : (const uint8_t *)resp->_body.data();
     size_t bodyLen = resp->_blob ? resp->_blobLen : resp->_body.size();
     std::string head = "HTTP/1.1 " + std::to_string(resp->_code) + " " + httpReason(resp->_code) + "\r\n";
@@ -233,9 +226,9 @@ static std::string serialize(const AsyncWebServerResponse *resp) {
     // The companion app (web/, `vite --mode app`) is served from another origin; let it talk to the simulator.
     head += "Access-Control-Allow-Origin: *\r\n";
     head += "Connection: close\r\n\r\n";
+    sendAll(fd, head.data(), head.size());
     if (bodyLen)
-        head.append((const char *)body, bodyLen);
-    return head;
+        sendAll(fd, body, bodyLen);
 }
 
 AsyncWebServerResponse *AsyncWebServerRequest::beginResponse(int code, const String &contentType, const uint8_t *content,
@@ -263,7 +256,7 @@ AsyncResponseStream *AsyncWebServerRequest::beginResponseStream(const String &co
 }
 
 void AsyncWebServerRequest::send(AsyncWebServerResponse *response) {
-    _reply = serialize(response);
+    writeResponse(_fd, response);
     delete response;
 }
 void AsyncWebServerRequest::send(int code, const String &contentType, const String &body) {
@@ -271,7 +264,7 @@ void AsyncWebServerRequest::send(int code, const String &contentType, const Stri
     r._code = code;
     r._contentType = contentType;
     r._body.assign(body.c_str(), body.length());
-    _reply = serialize(&r);
+    writeResponse(_fd, &r);
 }
 void AsyncWebServerRequest::send(FS &fs, const String &path, const String &contentType) {
     File f = fs.open(path.c_str(), "r");
@@ -286,13 +279,13 @@ void AsyncWebServerRequest::send(FS &fs, const String &path, const String &conte
     while ((n = f.read(chunk, sizeof(chunk))) > 0)
         r._body.append((const char *)chunk, n);
     f.close();
-    _reply = serialize(&r);
+    writeResponse(_fd, &r);
 }
 void AsyncWebServerRequest::redirect(const String &url) {
     AsyncWebServerResponse r;
     r._code = 302;
     r.addHeader("Location", url);
-    _reply = serialize(&r);
+    writeResponse(_fd, &r);
 }
 
 // ---- server ----------------------------------------------------------------
@@ -307,9 +300,6 @@ AsyncStaticWebHandler &AsyncWebServer::serveStatic(const char *uri, FS &fs, cons
 void AsyncWebServer::begin() {
     if (_listenFd >= 0)
         return;
-    // A client may close its socket while a reply or a WebSocket frame is still being sent to it. By default that write
-    // raises SIGPIPE, which ends the whole simulator; ignored, the write fails with EPIPE and only that connection ends.
-    signal(SIGPIPE, SIG_IGN);
     uint16_t port = _port < 1024 ? 8080 : _port; // avoid needing root for :80
     _listenFd = socket(AF_INET, SOCK_STREAM, 0);
     int yes = 1;
@@ -495,8 +485,7 @@ bool AsyncWebServer::handleHttp(Conn &c) {
         std::string resp = "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
                            "Sec-WebSocket-Accept: " +
                            base64(digest, 20) + "\r\n\r\n";
-        if (!sendAll(c.fd, resp.data(), resp.size()))
-            return true; // the client is gone, so close without reporting a connect
+        sendAll(c.fd, resp.data(), resp.size());
         c.isWs = true;
         static uint32_t s_nextId = 1;
         c.client = new AsyncWebSocketClient(s_nextId++, c.fd);
@@ -524,7 +513,6 @@ bool AsyncWebServer::handleHttp(Conn &c) {
 
     AsyncWebServerRequest req(c.fd, this);
     req._url = String(path.c_str());
-    req._host = String(headers["host"].c_str());
     req._body = body;
     req._method = method == "POST" ? HTTP_POST : method == "PUT" ? HTTP_PUT : method == "DELETE" ? HTTP_DELETE : HTTP_GET;
     auto parseArgs = [&](const std::string &s) {
@@ -551,18 +539,11 @@ bool AsyncWebServer::handleHttp(Conn &c) {
     }
 
     dispatch(c, req);
-    sendAll(c.fd, req._reply.data(), req._reply.size());
     return true; // Connection: close
 }
 
 void AsyncWebServer::dispatch(Conn &c, AsyncWebServerRequest &req) {
     std::string path(req._url.c_str());
-    for (auto &r : g_simRoutes) {
-        if (r.first == path) {
-            r.second(&req);
-            return;
-        }
-    }
     for (auto &r : _routes) {
         const bool uriMatch = r._prefix ? path.rfind(r._uri, 0) == 0 : r._uri == path;
         if ((r._method == HTTP_ANY || (r._method & req._method)) && uriMatch && (!r._filter || r._filter(&req))) {

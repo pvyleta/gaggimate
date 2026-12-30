@@ -21,6 +21,8 @@ class WifiStaWatchdogPlugin : public Plugin {
     static constexpr unsigned long STA_REASSOC_BACKOFF_MS = 30000;
 
     Controller *controller = nullptr;
+    String ssid;
+    String pass;
     unsigned long lastConnectedMs = 0;
     unsigned long lastReassocMs = 0;
     bool armed = false;
