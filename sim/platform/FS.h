@@ -122,7 +122,9 @@ class FS {
     size_t usedBytes() { return 1u * 1024u * 1024u; }
 
   protected:
-    std::string _root; // host directory backing this filesystem
+    std::string _root;   // host directory backing this filesystem
+    size_t _maxName = 0; // longest file or directory name it takes, 0 for no limit
+    bool nameFits(const char *path) const;
     std::string hostPath(const char *logical) const;
 };
 
