@@ -132,7 +132,7 @@ static void test_it_saves_across_the_wrap_of_millis() {
 // ---- The command over USB ----------------------------------------------------------------------------------------------
 
 static int found(const char *typed) {
-    gm::WordWatch watch("GMLOG\n");
+    gm::WordWatch watch("SHOWLOG\n");
     int count = 0;
     for (; *typed != '\0'; ++typed)
         count += watch.take(*typed) ? 1 : 0;
@@ -140,9 +140,9 @@ static int found(const char *typed) {
 }
 
 static void test_the_command_is_found_among_other_characters() {
-    TEST_ASSERT_EQUAL_INT(1, found("GMLOG\n"));
-    TEST_ASSERT_EQUAL_INT(2, found("xxGMLOG\nIMPROVGMGMLOG\n"));
-    TEST_ASSERT_EQUAL_INT(0, found("GMLO\nGMLOG"));
+    TEST_ASSERT_EQUAL_INT(1, found("SHOWLOG\n"));
+    TEST_ASSERT_EQUAL_INT(2, found("xxSHOWLOG\nIMPROVSHSHOWLOG\n"));
+    TEST_ASSERT_EQUAL_INT(0, found("SHOWLO\nSHOWLOG"));
 }
 
 int main(int, char **) {

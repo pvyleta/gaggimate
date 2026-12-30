@@ -2,7 +2,7 @@
 #define DISPLAY_LOG_H
 
 // The display's own log, kept in RAM and saved to flash, so that a fault can be read after it happened: over Wi-Fi at
-// /api/display/log, over USB with the command GMLOG, and after a restart, a crash or a power-off. Built with -DGM_DISPLAY_LOG
+// /api/display/log, over USB with the command SHOWLOG, and after a restart, a crash or a power-off. Built with -DGM_DISPLAY_LOG
 // and -Wl,--wrap=log_printfv. Design: fork/docs/architecture/display-log.md.
 #ifdef GM_DISPLAY_LOG
 
@@ -54,7 +54,7 @@ class DisplayLog : public Plugin {
     bool _updating = false;
     unsigned long _stateAt = 0;
 
-    gm::WordWatch _command{"GMLOG\n"};
+    gm::WordWatch _command{"SHOWLOG\n"};
     std::atomic<Print *> _port{nullptr};
     uint64_t _sendFrom = 0;
     uint64_t _sendTo = 0;

@@ -31,7 +31,7 @@ screen is used. Two lines a minute with the time, the Wi-Fi's state, channel and
   and the `X-Log-Start` and `X-Log-Next` headers work as in [remote-log.md 3.1](remote-log.md). Anyone on the network can
   read it, as they can the settings.
 - **Over USB**, when the Wi-Fi does not work: `python fork/scripts/bench/display_log_usb.py <port> <file>`, with the machine
-  unplugged at the wall. It sends the line `GMLOG`, and the log comes at about 10 KB/s. Meanwhile the display keeps its new lines
+  unplugged at the wall. It sends the line `SHOWLOG`, and the log comes at about 10 KB/s. Meanwhile the display keeps its new lines
   but does not print them.
 
 Each start begins with `======== Start, version ... ========`. The number in front of a line is milliseconds since that start; the

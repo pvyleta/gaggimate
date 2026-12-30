@@ -1,6 +1,6 @@
 """Fetch the display's own log over its USB port, for when its Wi-Fi does not work (display-log.md).
 
-Sends the command GMLOG and writes the log the display keeps to a file: also what it logged before the last restart or
+Sends the command SHOWLOG and writes the log the display keeps to a file: also what it logged before the last restart or
 power-off. Opens the port with DTR and RTS released, so that it does not reset the board. Needs a GM_DISPLAY_LOG build.
 Over Wi-Fi, use `gm.py log --display --all` instead.
 
@@ -29,7 +29,7 @@ def extract(data):
 
 
 def fetch(port):
-    port.write(b"GMLOG\n")
+    port.write(b"SHOWLOG\n")
     data = b""
     started = False
     deadline = time.monotonic() + WAIT_S
@@ -45,7 +45,7 @@ def fetch(port):
         if END in data[-len(chunk) - len(END):]:
             return extract(data)
     if not started:
-        sys.exit("no answer to GMLOG: is this the display's port, and a GM_DISPLAY_LOG build?")
+        sys.exit("no answer to SHOWLOG: is this the display's port, and a GM_DISPLAY_LOG build?")
     sys.exit("the display stopped before the end of its log; try again")
 
 
