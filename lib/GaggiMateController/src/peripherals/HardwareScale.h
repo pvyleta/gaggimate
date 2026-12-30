@@ -108,7 +108,7 @@ class HardwareScale {
     portMUX_TYPE _read_mux = portMUX_INITIALIZER_UNLOCKED;
 
     const char *LOG_TAG = "HardwareScale";
-    static void loopTask(void *arg);
+    [[noreturn]] static void loopTask(void *arg); // the definition is [[noreturn]]; GCC 12 wants the first declaration to say so
 
     RawReading readRaw();
     bool waitUntilReady(unsigned long timeoutMs) const;

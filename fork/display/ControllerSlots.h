@@ -1,0 +1,116 @@
+#ifndef CONTROLLER_SLOTS_H
+#define CONTROLLER_SLOTS_H
+
+// A display plugin (Controller::setup() registers it). Once after each module boot, brings the BlackPill to the controller build
+// this module carries (firmware-update.md 8 and 8.3). Built with -DGM_CONTROLLER_SLOTS (env:display-headless-n16r8) and the two
+// slot builds that fork/scripts/build/build_controller_images.sh puts in src/display/controllerimages/ (embedded by
+// fork/scripts/build/embed_controller_images_pre.py). No button and no web UI change: it runs on its own, in its own task.
+//
+// 1. Wait for J1, ask INFO (UartOtaSlots.h). No answer: the controller has no update support; log it and stop.
+// 2. planUpdate(): up to date, a rejected copy (never sent again), a confirmed copy in the free slot (ACTIVATE), or a transfer.
+//    A transfer that would erase the only confirmed build (the current one still on trial) first switches back to that build
+//    with ACTIVATE and plans again, so the transfer goes to the trial's slot.
+// 3. The application acts only while the machine is idle, so the module waits for Standby first. The startup mode and the
+//    auto-wakeup's Brew wait until the check has decided (holdMode(), StartupModeHold.h), so at start the machine is still in
+//    Standby.
+// 4. ACTIVATE or BEGIN/DATA/END, sent by upstream's UartOtaSender, between ota:update:start and ota:update:end.
+//    Refused as busy: plan and try again after a growing wait, for about two minutes (busyRetryDelayMs()). ACTIVATE refused
+//    because the slot's activations are used up: send the build into that slot instead, once, and remember the slot in the
+//    preferences, so that later starts neither ask again nor repeat a transfer that failed (activateStep()).
+// 5. INFO every second until an application answers, which ends the check, then every 10 s for 5 minutes in all: log whether
+//    the slot just written confirmed itself or was rejected. If the bootloader answers instead, it waits after a failure:
+//    ABORT ends its wait at once, and otherwise INFO pauses for longer than its 30 s give-up, so asking never keeps it there
+//    (followUpStep()).
+// Every step is logged with ESP_LOG and into the controller log served over Wi-Fi (ControllerLog, /api/controller/log).
+#ifdef GM_CONTROLLER_SLOTS
+
+#include "StartupModeHold.h"
+#include <UartOtaSlots.h>
+#include <atomic>
+#include <display/core/Plugin.h>
+#include <memory>
+#include <mutex>
+#include <uart/UartOtaSender.h>
+
+class ControllerSlots : public Plugin {
+  public:
+    static ControllerSlots &instance();
+
+    // Registers the plugin's events and starts the task, which waits for the link.
+    void setup(Controller *controller, PluginManager *pluginManager) override;
+
+    // On the Arduino loop, the task that applies the startup mode: switches to a held mode once the check has decided or
+    // StartupModeHold::LIMIT_MS has passed.
+    void loop() override;
+
+#ifdef GM_DRINKS
+    // True until the start-up check has decided and a held mode has been switched to: the drinks UI's start screen waits.
+    bool starting() {
+        std::lock_guard<std::mutex> lock(_holdLock);
+        return checking() || _hold.holding();
+    }
+#endif
+
+  private:
+    ControllerSlots() = default;
+
+    // For a mode that the module chooses on its own (the startup mode, the auto-wakeup's Brew). True if the mode waits for the
+    // start-up check to decide, and loop() switches to it then; false if the caller switches to it now.
+    bool holdMode(int mode);
+
+    enum class Phase : uint8_t {
+        Off,        // no check runs: built without the images, or the task did not start
+        Checking,   // from setup() until the check decides, or until it sends ACTIVATE or BEGIN
+        Installing, // from then until the controller's application answers again: the link drops on the controller's resets
+        Done,
+    };
+
+    // How an install step ended.
+    enum class Outcome : uint8_t {
+        Done,             // the controller took it
+        Busy,             // the application refused: the machine is not idle. Nothing changed; try again
+        NoActivationLeft, // ACTIVATE refused: the slot's activation pairs are used up. The bootloader waits
+        Failed,           // anything else; the follow-up shows what runs
+    };
+
+    static constexpr uint8_t INFO_RETRIES = 2; // an application without slot support stays silent
+    static constexpr unsigned long FOLLOW_UP_INTERVAL_MS = 10000;
+    static constexpr unsigned long RESTART_POLL_MS = 1000; // until the application answers after its restart
+    static constexpr unsigned long FOLLOW_UP_MS = 5 * 60 * 1000;
+    // No INFO for this long once a bootloader that waits would not leave on ABORT. Longer than its 30 s give-up after the last
+    // request (GIVE_UP_MS in fork/stm32/bootloader/boot_update.cpp), with room for its clock: on the HSI fallback it runs up to
+    // 8 % slow (firmware-update.md 2).
+    static constexpr unsigned long BOOTLOADER_PAUSE_MS = 40000;
+
+    Controller *_controller = nullptr;
+    PluginManager *_plugins = nullptr;
+    std::atomic<Phase> _phase{Phase::Off};
+    std::mutex _holdLock; // _hold is used from the Arduino loop, the logic task and the web server
+    StartupModeHold _hold;
+    UartTransport *_uart = nullptr;
+    std::unique_ptr<UartOtaSender> _sender; // the task's, on the OTA channel
+    gm_uart_ota::SpentSlot _spent;          // only the task uses it; kept in the preferences
+
+    static void taskFn(void *arg);
+    bool checking() const;
+    void decided();
+    void dropHeld(const char *why);
+    void run();
+    bool machineIdle() const;
+    bool info(gm_uart_ota::InfoAnswer &out);
+    bool nextPlan(const uint8_t bundled[gm_uart_ota::SLOT_COUNT][gm_uart_ota::MD5_LEN], gm_uart_ota::InfoAnswer &state,
+                  gm_uart_ota::Plan &plan, bool retry);
+    bool afterBusy(uint8_t &refusals);
+    Outcome revert(uint8_t slot, const gm_uart_ota::InfoAnswer &state);
+    Outcome activate(uint8_t slot, const uint8_t md5[gm_uart_ota::MD5_LEN], uint8_t who);
+    Outcome activateOrSend(uint8_t slot, const gm_uart_ota::InfoAnswer &state, gm_uart_ota::ActivateStep step);
+    Outcome send(uint8_t slot, uint8_t who);
+    void loadSpent();
+    void saveSpent();
+    void forgetSpent();
+    void followUp(uint8_t slot);
+    void note(const char *fmt, ...) __attribute__((format(printf, 2, 3)));
+};
+
+#endif // GM_CONTROLLER_SLOTS
+#endif // CONTROLLER_SLOTS_H

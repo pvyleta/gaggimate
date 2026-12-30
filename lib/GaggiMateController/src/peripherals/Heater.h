@@ -16,8 +16,9 @@ using heater_error_callback_t = std::function<void()>;
 using heater_autotune_fail_callback_t = std::function<void()>;
 // Kff = combinedKff = output units per watt (disturbance feedforward), derived
 // in Heater::loopAutotune as 1000 / heaterWattage when wattage > 0; 0 when the
-// caller didn't supply a wattage.
-using pid_result_callback_t = std::function<void(float Kp, float Ki, float Kd, float Kff)>;
+// caller didn't supply a wattage. delayS, lagS and rate are the step response the
+// gains were computed from (Autotune's dead time, lag and steepest rise in degC/s).
+using pid_result_callback_t = std::function<void(float Kp, float Ki, float Kd, float Kff, float delayS, float lagS, float rate)>;
 
 class HeaterCoordinator;
 
@@ -30,7 +31,15 @@ class Heater {
 
     void setSetpoint(float setpoint);
     float getSetpoint() { return setpoint; };
-    float getDutyCycle() const { return output / TUNER_OUTPUT_SPAN * 100.0f; }
+    float getDutyCycle() const {
+#ifdef GM_PLATFORM_STM32
+        // stop(), a zero setpoint and a sensor error switch the pin off but leave the last output, which would be
+        // reported for a heater that is off. Autotune drives the pin with no setpoint.
+        if (sensor->isErrorState() || (!autotuning && setpoint <= 0.0f))
+            return 0.0f;
+#endif
+        return output / TUNER_OUTPUT_SPAN * 100.0f;
+    }
     void setTunings(float Kp, float Ki, float Kd);
     void autotune(int testTimeSec, int windowSize, int heaterWattage);
     bool isAutotuning() const { return autotuning; }

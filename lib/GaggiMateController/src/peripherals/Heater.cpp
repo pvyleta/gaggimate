@@ -1,6 +1,7 @@
 #include "Heater.h"
 #include "HeaterCoordinator.h"
 #include <Arduino.h>
+#include <GmTaskMarks.h>
 #include <algorithm>
 #include <cmath>
 
@@ -139,6 +140,7 @@ void Heater::loopAutotune() {
     long microseconds;
     long loopInterval = (static_cast<long>(TUNER_OUTPUT_SPAN) - 1L) * 1000L;
     while (autotuning && !autotuner->isFinished()) {
+        GM_TASK_ALIVE(TASK_HEATER);
         microseconds = micros();
         // Re-check sensor every iteration. Heater::loop entry gate sampled
         // once — mid-test fault would leave relay stuck at full power for
@@ -207,7 +209,8 @@ void Heater::loopAutotune() {
     // cpp:S1117).
     const float kffFromWattage = autotuneHeaterWattage > 0 ? TUNER_OUTPUT_SPAN / static_cast<float>(autotuneHeaterWattage) : 0.0f;
 
-    pid_callback(autotuner->getKp() * 1000.0f, autotuner->getKi() * 1000.0f, autotuner->getKd() * 1000.0f, kffFromWattage);
+    pid_callback(autotuner->getKp() * 1000.0f, autotuner->getKi() * 1000.0f, autotuner->getKd() * 1000.0f, kffFromWattage,
+                 autotuner->getSystemDelay(), autotuner->getSystemTau2(), autotuner->getSystemGain());
 
     setTunings(autotuner->getKp() * 1000.0f, autotuner->getKi() * 1000.0f, autotuner->getKd() * 1000.0f);
     setFeedforwardScale(kffFromWattage);
@@ -294,6 +297,7 @@ void Heater::loopTask(void *arg) {
     auto *heater = static_cast<Heater *>(arg);
     while (true) {
         heater->loop();
+        GM_TASK_ALIVE(TASK_HEATER);
         xTaskDelayUntil(&lastWake, pdMS_TO_TICKS(10));
     }
 }

@@ -9,13 +9,13 @@ HeaterCoordinator::HeaterCoordinator(Heater *brew, Heater *steam) : heaters{brew
 }
 
 void HeaterCoordinator::configure(bool heaterCoordinationEnabled, uint32_t handoverMs) {
-    std::lock_guard<std::mutex> lock(mutex);
+    std::lock_guard<HeaterCoordinatorMutex> lock(mutex);
     this->heaterCoordinationEnabled = heaterCoordinationEnabled;
     this->handoverMs = std::clamp(handoverMs, MIN_HANDOVER_MS, MAX_HANDOVER_MS);
 }
 
 void HeaterCoordinator::request(Heater *heater, bool on) {
-    std::lock_guard<std::mutex> lock(mutex);
+    std::lock_guard<HeaterCoordinatorMutex> lock(mutex);
     const int channel = heater == heaters[0] ? 0 : 1;
     const int other = 1 - channel;
     const uint32_t now = millis();

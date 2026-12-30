@@ -27,7 +27,9 @@ class GaggiMateClient {
         std::function<void(float temperature, float temperature2, float pressure, float puckFlow, float pumpFlow,
                            float puckResistance, float pumpPower, float heaterPower, float waterPumped)>;
     using ButtonCallback = std::function<void(uint8_t index, bool pressed)>;
-    using AutotuneResultCallback = std::function<void(float kp, float ki, float kd, float kf)>;
+    // delayS, lagS and rate: the boiler's step response the gains came from, 0 from a controller that does not send it.
+    using AutotuneResultCallback =
+        std::function<void(float kp, float ki, float kd, float kf, float delayS, float lagS, float rate)>;
     using VolumetricCallback = std::function<void(float volume)>;
     using ScaleCallback =
         std::function<void(float weight, float cell1Weight, float cell2Weight, bool cell1Valid, bool cell2Valid)>;
@@ -60,6 +62,16 @@ class GaggiMateClient {
     // Forget the paired controller so the display can pair to a different one.
     void clearBonds() { _ble.clearBonds(); }
 
+#if defined(GM_REMOTE_LOG) || defined(GM_CONTROLLER_SLOTS)
+    // The wired link (null without enableUart()). The controller log (ControllerLog, SQ-03) listens on its log channel; the
+    // controller update at start (ControllerSlots, SQ-02) talks on its OTA channel.
+    UartTransport *uartTransport() { return _uart.get(); }
+#endif
+#ifdef GM_REMOTE_LOG
+    // A step run on the pump task after every pass of the UART loop. Register before init().
+    void onPumpPass(std::function<void()> cb) { _pumpPassCb = std::move(cb); }
+#endif
+
     // EWMA-smoothed send->ACK round-trip (ms); hasLatency() is false until the first ACK of a link.
     uint32_t getLatencyMs() const { return _endpoint.latencyMs(); }
     uint32_t getLastLatencyMs() const { return _endpoint.lastLatencyMs(); }
@@ -77,8 +89,10 @@ class GaggiMateClient {
     gm::Payload buildBoilerControl(uint8_t index, BoilerControlMode mode, float setpoint);
     gm::Payload buildPumpControl(uint8_t index, PumpControlMode mode, float power, float pressure, float flow);
     gm::Payload buildRelayControl(uint8_t index, bool open);
+    // boilerDelayS, boilerLagS and boilerRate: the brew boiler's step response from the last autotune, 0 when unknown.
     gm::Payload buildHeaterSettings(float kp, float ki, float kd, float kf, bool heaterCoordinationEnabled, uint32_t handoverMs,
-                                    float steamKp, float steamKi, float steamKd);
+                                    float steamKp, float steamKi, float steamKd, float boilerDelayS = 0.0f,
+                                    float boilerLagS = 0.0f, float boilerRate = 0.0f);
     gm::Payload buildPumpSettings(float a, float b, float c, float d, float commutationGain, float convergenceGain,
                                   float integralGain, float maxPower, float slipA, float slipB, float slipC, float slipD,
                                   float minPower = 0.0f);
@@ -107,7 +121,8 @@ class GaggiMateClient {
     void sendPumpControl(uint8_t index, PumpControlMode mode, float power, float pressure, float flow);
     void sendRelayControl(uint8_t index, bool open); // index 0 = brew valve, 1 = alt relay
     void sendHeaterSettings(float kp, float ki, float kd, float kf, bool heaterCoordinationEnabled, uint32_t handoverMs,
-                            float steamKp, float steamKi, float steamKd);
+                            float steamKp, float steamKi, float steamKd, float boilerDelayS = 0.0f, float boilerLagS = 0.0f,
+                            float boilerRate = 0.0f);
     void sendPumpSettings(float a, float b, float c, float d, float commutationGain, float convergenceGain, float integralGain,
                           float maxPower, float slipA, float slipB, float slipC, float slipD, float minPower = 0.0f);
     void sendAutotune(uint32_t testTime, uint32_t samples, uint32_t heaterWattage);
@@ -160,6 +175,9 @@ class GaggiMateClient {
     unsigned long _bleReadySince = 0;
     LinkSelector _link;
     Endpoint _endpoint{_link};
+#ifdef GM_REMOTE_LOG
+    std::function<void()> _pumpPassCb;
+#endif
 
     // Sole runner of the UART RX drain and the endpoint's send pump; woken by sends/ACKs/UART RX, else ticks at the idle
     // interval.

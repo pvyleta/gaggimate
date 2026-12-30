@@ -103,12 +103,14 @@ class GaggiMateController {
     std::vector<ControllerConfig> configs;
 
     String _version;
-    unsigned long lastPingTime = 0;
+    std::atomic<unsigned long> lastPingTime{0}; // set on GmDispatch, which runs the handlers, read on the loop task
     unsigned long lastLedHealthCheck = 0;
     unsigned long lastTankLevelSend = 0;
-    size_t errorState = ERROR_CODE_NONE;
+    std::atomic<size_t> errorState{ERROR_CODE_NONE}; // changed on GmDispatch and the loop, thermocouple and heater tasks
 
     const char *LOG_TAG = "GaggiMateController";
+
+    friend class GmControllerHooks; // the fork's side (fork/lib/gm_hooks/src/GmControllerHooks.h)
 };
 
 #endif // GAGGIMATECONTROLLER_H

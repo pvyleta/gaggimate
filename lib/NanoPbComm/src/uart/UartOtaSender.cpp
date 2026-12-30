@@ -11,30 +11,35 @@ UartOtaSender::~UartOtaSender() {
         vQueueDelete(_responses);
 }
 
-void UartOtaSender::begin() {
+bool UartOtaSender::begin() {
     if (_responses == nullptr)
-        _responses = xQueueCreate(4, sizeof(Response));
+        _responses = xQueueCreate(4, sizeof(Answer));
     if (_responses == nullptr) {
         ESP_LOGE(LOG_TAG, "Failed to allocate response queue; controller updates disabled");
-        return;
+        return false;
     }
     _transport.onChannelData(UartTransport::CHANNEL_OTA, [this](const uint8_t *data, size_t length) { onData(data, length); });
+    return true;
 }
 
 void UartOtaSender::onData(const uint8_t *data, size_t length) {
     if (length < RESPONSE_LEN || (data[0] & RESPONSE_FLAG) == 0)
         return;
-    Response r{static_cast<uint8_t>(data[0] & ~RESPONSE_FLAG), data[1], getU32(data + 2)};
-    xQueueSend(_responses, &r, 0); // run() drains stale entries, so dropping on a full queue is fine
+    static Answer answer; // the transport's loop() thread is the only caller
+    answer.length = static_cast<uint16_t>(std::min(length, MAX_ANSWER));
+    memcpy(answer.data, data, answer.length);
+    xQueueSend(_responses, &answer, 0); // request() drains stale entries, so dropping on a full queue is fine
 }
 
-bool UartOtaSender::transact(const uint8_t *request, size_t length, unsigned long timeoutMs, Response &out) {
-    const uint8_t cmd = request[0];
-    for (uint8_t attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+bool UartOtaSender::request(const uint8_t *data, size_t length, Answer &out, uint8_t retries, unsigned long timeoutMs) {
+    if (_responses == nullptr)
+        return false;
+    const uint8_t cmd = data[0];
+    for (uint8_t attempt = 0; attempt <= retries; attempt++) {
         if (attempt > 0)
-            ESP_LOGW(LOG_TAG, "No response to 0x%02x, retry %u/%u", cmd, attempt, MAX_RETRIES);
+            ESP_LOGW(LOG_TAG, "No response to 0x%02x, retry %u/%u", cmd, attempt, retries);
         xQueueReset(_responses); // anything queued belongs to an earlier, already settled request
-        if (!_transport.sendOn(UartTransport::CHANNEL_OTA, request, length)) {
+        if (!_transport.sendOn(UartTransport::CHANNEL_OTA, data, length)) {
             vTaskDelay(pdMS_TO_TICKS(100));
             continue;
         }
@@ -45,17 +50,17 @@ bool UartOtaSender::transact(const uint8_t *request, size_t length, unsigned lon
                 break;
             if (xQueueReceive(_responses, &out, deadline - now) != pdTRUE)
                 break;
-            if (out.cmd == cmd)
+            if ((out.data[0] & ~RESPONSE_FLAG) == cmd)
                 return true;
         }
     }
     return false;
 }
 
-void UartOtaSender::sendAbort() {
-    const uint8_t abort = CMD_ABORT;
-    Response ignored{};
-    transact(&abort, 1, RESPONSE_TIMEOUT_MS, ignored);
+void UartOtaSender::abort() {
+    const uint8_t abortRequest = CMD_ABORT;
+    Answer ignored;
+    request(&abortRequest, 1, ignored);
 }
 
 bool UartOtaSender::run(uint32_t size, const uint8_t md5[MD5_LEN], const ReadFn &read, const ProgressFn &progress) {
@@ -67,57 +72,71 @@ bool UartOtaSender::run(uint32_t size, const uint8_t md5[MD5_LEN], const ReadFn 
         ESP_LOGE(LOG_TAG, "Controller not connected");
         return false;
     }
+    Result result;
+    return transfer(size, md5, read, progress, result);
+}
 
-    Response r{};
+bool UartOtaSender::transfer(uint32_t size, const uint8_t md5[MD5_LEN], const ReadFn &read, const ProgressFn &progress,
+                             Result &result) {
+    Answer &r = result.answer;
     uint8_t beginReq[BEGIN_LEN];
     beginReq[0] = CMD_BEGIN;
     putU32(beginReq + 1, size);
     memcpy(beginReq + 5, md5, MD5_LEN);
-    if (!transact(beginReq, sizeof(beginReq), RESPONSE_TIMEOUT_MS, r) || r.status != STATUS_OK) {
-        ESP_LOGE(LOG_TAG, "Controller refused the update (status %u, value %u)", r.status, static_cast<unsigned>(r.value));
+    result.command = CMD_BEGIN;
+    result.offset = 0;
+    result.answered = request(beginReq, sizeof(beginReq), r);
+    if (!result.answered || r.status() != STATUS_OK) {
+        ESP_LOGE(LOG_TAG, "Controller refused the update (status %u, value %u)", r.status(), static_cast<unsigned>(r.value()));
         return false;
     }
     ESP_LOGI(LOG_TAG, "Sending %u bytes to the controller", static_cast<unsigned>(size));
 
     uint32_t offset = 0;
     progress(0, size);
+    result.command = CMD_DATA;
     while (offset < size) {
         const size_t len = std::min<size_t>(CHUNK_SIZE, size - offset);
+        result.offset = offset;
         _txBuf[0] = CMD_DATA;
         putU32(_txBuf + 1, offset);
         if (read(offset, _txBuf + DATA_HEADER_LEN, len) != len) {
             ESP_LOGE(LOG_TAG, "Could not read image at offset %u", static_cast<unsigned>(offset));
-            sendAbort();
+            abort();
             return false;
         }
-        if (!transact(_txBuf, DATA_HEADER_LEN + len, RESPONSE_TIMEOUT_MS, r)) {
+        result.answered = request(_txBuf, DATA_HEADER_LEN + len, r);
+        if (!result.answered) {
             ESP_LOGE(LOG_TAG, "Controller stopped responding at offset %u", static_cast<unsigned>(offset));
-            sendAbort();
+            abort();
             return false;
         }
-        if (r.status == STATUS_BAD_OFFSET && r.value <= size) {
+        if (r.status() == STATUS_BAD_OFFSET && r.value() <= size) {
             // Controller is somewhere else in the image (e.g. we missed an ACK twice); pick up where it is.
-            ESP_LOGW(LOG_TAG, "Resyncing from %u to %u", static_cast<unsigned>(offset), static_cast<unsigned>(r.value));
-            offset = r.value;
+            ESP_LOGW(LOG_TAG, "Resyncing from %u to %u", static_cast<unsigned>(offset), static_cast<unsigned>(r.value()));
+            offset = r.value();
             continue;
         }
-        if (r.status != STATUS_OK) {
-            ESP_LOGE(LOG_TAG, "Write failed at offset %u (status %u, value %u)", static_cast<unsigned>(offset), r.status,
-                     static_cast<unsigned>(r.value));
-            sendAbort();
+        if (r.status() != STATUS_OK) {
+            ESP_LOGE(LOG_TAG, "Write failed at offset %u (status %u, value %u)", static_cast<unsigned>(offset), r.status(),
+                     static_cast<unsigned>(r.value()));
+            abort();
             return false;
         }
-        offset = r.value;
+        offset = r.value();
         progress(offset, size);
     }
 
     const uint8_t endReq = CMD_END;
-    if (!transact(&endReq, 1, END_TIMEOUT_MS, r)) {
+    result.command = CMD_END;
+    result.offset = offset;
+    result.answered = request(&endReq, 1, r, MAX_RETRIES, END_TIMEOUT_MS);
+    if (!result.answered) {
         ESP_LOGE(LOG_TAG, "No response to END; controller state unknown");
         return false;
     }
-    if (r.status != STATUS_OK) {
-        ESP_LOGE(LOG_TAG, "Controller rejected the image (status %u, error %u)", r.status, static_cast<unsigned>(r.value));
+    if (r.status() != STATUS_OK) {
+        ESP_LOGE(LOG_TAG, "Controller rejected the image (status %u, error %u)", r.status(), static_cast<unsigned>(r.value()));
         return false;
     }
     ESP_LOGI(LOG_TAG, "Controller verified the image and is rebooting");
