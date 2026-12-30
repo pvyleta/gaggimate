@@ -14,6 +14,7 @@
 #include <display/core/process/Process.h>
 #include <display/drivers/Driver.h>
 #include <display/util/ApChannel.h>
+#include <display/util/HomeWifiAnswer.h>
 #include <display/util/HomeWifiRetry.h>
 #include <memory>
 #include <mutex>
@@ -424,6 +425,9 @@ class Controller {
     ApChannelWatch apChannelWatch;
     HomeWifiRetry homeWifiRetry;
     HomeWifiLoss homeWifiLoss;
+    HomeWifiUse homeWifiUse;
+    HomeWifiAnswer homeWifiAnswer;
+    bool homeWifiUnusable = false; // why the access point opened: joined, but without answers
     unsigned long wifiJoinStartedAt = 0;
     // WiFi up/down is signalled (flag only) from the Arduino WiFi event task and
     // acted on in loop(): doing server/socket/mDNS start-stop in that small-stack

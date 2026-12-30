@@ -738,7 +738,7 @@ void Controller::searchApChannel() {
     if (!isApConnection) {
         startAccessPoint(apChannel.best());
         if (settings.getWifiSsid() != "" && settings.getWifiPassword() != "")
-            homeWifiRetry.start(millis());
+            homeWifiRetry.start(millis(), homeWifiUnusable);
     } else {
         if (!apChannel.allLoud() && apChannel.best() != apChannelInUse) // without a quiet one a move gains nothing
             openAccessPoint(apChannel.best());
@@ -753,12 +753,21 @@ void Controller::pollWifiJoin() {
     }
     if (isApConnection) {
         // A process or an update needs the radio, or its timing, more than the home network does.
-        switch (homeWifiRetry.update(millis(), WiFi.softAPgetStationNum() > 0, isActive() || updating)) {
+        switch (
+            homeWifiRetry.update(millis(), WiFi.softAPgetStationNum() > 0, isActive() || updating, homeWifiAnswer.answered())) {
         case HomeWifiRetry::Action::Begin:
             ESP_LOGI(LOG_TAG, "Trying the home WiFi again");
             WiFi.begin(settings.getWifiSsid(), settings.getWifiPassword());
             break;
+        case HomeWifiRetry::Action::Ask:
+            homeWifiAnswer.ask();
+            break;
+        case HomeWifiRetry::Action::Accept:
+            leaveAccessPoint();
+            return;
         case HomeWifiRetry::Action::GiveUp:
+            if (WiFi.status() == WL_CONNECTED)
+                ESP_LOGI(LOG_TAG, "Home WiFi joined, but it does not answer");
             WiFi.disconnect();
             break;
         case HomeWifiRetry::Action::None:
@@ -778,8 +787,13 @@ void Controller::pollWifiJoin() {
         return;
     }
     if (!wifiJoining) {
-        if (homeWifiLoss.isLost(millis(), WiFi.status() == WL_CONNECTED, isActive() || updating)) {
-            ESP_LOGI(LOG_TAG, "Home WiFi is lost, opening the access point");
+        const bool busy = isActive() || updating;
+        if (homeWifiUse.shouldAsk(millis(), homeWifiAnswer.answered(), busy))
+            homeWifiAnswer.ask();
+        homeWifiUnusable = homeWifiUse.isUnusable();
+        const bool lost = homeWifiLoss.isLost(millis(), WiFi.status() == WL_CONNECTED, busy);
+        if (lost || (homeWifiUnusable && !busy)) {
+            ESP_LOGI(LOG_TAG, "Home WiFi %s, opening the access point", homeWifiUnusable ? "does not answer" : "is lost");
             giveUpHomeWifi();
         }
         return;
@@ -800,7 +814,7 @@ void Controller::giveUpHomeWifi() {
     scanForApChannel();
 }
 
-// The home Wi-Fi answered while the access point was open: from here on as after a join at the start.
+// The home Wi-Fi works again while the access point is open: from here on as after a join at the start.
 void Controller::leaveAccessPoint() {
     ESP_LOGI(LOG_TAG, "Home WiFi is back, closing the access point");
     homeWifiRetry.stop();
@@ -808,9 +822,11 @@ void Controller::leaveAccessPoint() {
     WiFi.softAPdisconnect(true);
     WiFi.setAutoReconnect(true);
     onWifiJoined();
+    pluginManager->trigger("controller:wifi:connect", "AP", 0);
 }
 
 void Controller::onWifiJoined() {
+    homeWifiUse.start(millis());
     ESP_LOGI(LOG_TAG, "Connected to %s with IP address %s", settings.getWifiSsid().c_str(), WiFi.localIP().toString().c_str());
     configTzTime(resolve_timezone(settings.getTimezone()), NTP_SERVER);
     setenv("TZ", resolve_timezone(settings.getTimezone()), 1);
@@ -890,9 +906,10 @@ void Controller::loop() {
     }
     if (wifiConnectedPending) {
         wifiConnectedPending = false;
-        if (isApConnection && WiFi.status() == WL_CONNECTED) // not for a join that came just as the start gave up
-            leaveAccessPoint();
-        pluginManager->trigger("controller:wifi:connect", "AP", isApConnection ? 1 : 0);
+        if (!isApConnection)
+            pluginManager->trigger("controller:wifi:connect", "AP", 0);
+        else if (WiFi.status() == WL_CONNECTED) // not for a join that came just as the start gave up
+            homeWifiRetry.joined(millis());
     }
 
     warnings.loop();
