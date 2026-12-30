@@ -1290,9 +1290,10 @@ class BrewGuardTests(SimTestCase):
 
 @fork_only
 class SteamRefillTests(SimTestCase):
-    """GM_STEAM_REFILL (#86): in Steam the pump's pressure limit follows the boiler, the saturation pressure 10 C below the
-    shown temperature, and is never less than the Steam Pump Cutoff setting (fork/display/SteamRefill.h). The limit is the
-    status's target pressure; the simulated controller does not act on it."""
+    """GM_STEAM_REFILL (#86): in Steam the pump's pressure limit follows the boiler, the saturation pressure a margin below
+    the shown temperature, and is never less than the Steam Pump Cutoff setting. The margin is the Temperature Offset plus
+    2 C (fork/display/SteamRefill.h). The limit is the status's target pressure; the simulated controller does not act on
+    it."""
 
     @staticmethod
     def saturation_bar(temp):
@@ -1307,13 +1308,23 @@ class SteamRefillTests(SimTestCase):
         self.assertEqual(self.get_json("/api/settings")["steamPumpCutoff"], 2)
         gm.set_mode(self.m, "steam")
         self.wait(["mode==steam", f"temp>={target - 1}", "target_pressure>0"], 120, "at the steam target the pump is armed")
-        deadline = time.monotonic() + 1  # status() answers from the last frame received
+        return self.settled(1)
+
+    def settled(self, seconds):
+        deadline = time.monotonic() + seconds  # status() answers from the last frame received
         while (left := deadline - time.monotonic()) > 0:
             self.m.receive(min(left, 0.5))
         return self.m.status()
 
-    def test_at_steam_temperature_the_limit_is_above_the_setting(self):
+    def test_at_steam_temperature_the_limit_is_above_the_setting_by_the_offset_s_margin(self):
+        offset = self.get_json("/api/settings")["temperatureOffset"]
+        self.addCleanup(lambda: self.m.http("POST", "/api/settings", form={"temperatureOffset": offset}))
+        self.m.http("POST", "/api/settings", form={"temperatureOffset": 0})
         status = self.steam_at(155)
+        self.assertAlmostEqual(status["target_pressure"], self.saturation_bar(status["temp"] - 2), delta=0.15, msg=status)
+        self.m.http("POST", "/api/settings", form={"temperatureOffset": 8})
+        self.wait(["temp>=154", "target_pressure<3.6"], 60, "with an offset of 8 C the limit is lower")
+        status = self.settled(3)
         self.assertGreater(status["target_pressure"], 2.8, status)
         self.assertAlmostEqual(status["target_pressure"], self.saturation_bar(status["temp"] - 10), delta=0.15, msg=status)
 

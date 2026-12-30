@@ -10,19 +10,25 @@
 //
 // A closed boiler that holds steam sits at the saturation pressure of its water. Steam leaving through the wand takes the
 // pressure below that at once, long before the boiler reading moves. So here the limit follows the reading: the saturation
-// pressure MARGIN_C below it, and never less than the setting. The margin keeps the pump off with the wand shut, where the
-// water is somewhat cooler than the reading says. A boiler still full of water after a shot reads far above any of this
-// (the pump's own pressure, held in), and gets nothing until the wand has let water out.
+// pressure a margin below the shown temperature, and never less than the setting. The margin keeps the pump off with the
+// wand shut, where the water may be cooler than the shown temperature says. It is the Temperature Offset setting plus
+// BASE_MARGIN_C: the offset is the machine's own measure of how far its sensor sits from the water, so a machine whose
+// sensor reads far from the water gets more room, and one with no offset gets the base alone. A boiler still full of
+// water after a shot reads far above any of this (the pump's own pressure, held in), and gets nothing until the wand has
+// let water out.
 //
 // A wrong margin cannot overfill: once the boiler is full the pressure climbs to the limit and the controller stops the
 // pump there, as it does at the setting. Pure, no Arduino: test/fork/test_steam_refill.
 namespace steam_refill {
 
-// How far below the boiler reading the water may be before the pump starts. Provisional until a steaming is recorded on
-// the machine (#86).
-constexpr float MARGIN_C = 10.0f;
-// The boiler's cut-off is 170 C, so no reading that counts asks for more than the saturation pressure at 160 C.
+// The margin's part that does not come from the Temperature Offset. Provisional until a steaming is recorded on the
+// machine (#86).
+constexpr float BASE_MARGIN_C = 2.0f;
+// About the saturation pressure at 160 C: more than any steam target asks for, and the most a wild reading can.
 constexpr float MAX_LIMIT_BAR = 5.1f;
+
+// How far below the shown temperature the water may be before the pump starts. A negative offset counts as none.
+inline float marginC(float offsetC) { return BASE_MARGIN_C + (offsetC > 0.0f ? offsetC : 0.0f); }
 
 // Saturation pressure of water in bar above the air, 0 at 100 C and below. Antoine's equation with the constants for 99 to
 // 374 C, within 1 % of the steam tables from 100 to 180 C.
@@ -33,12 +39,12 @@ inline float saturationBar(float tempC) {
     return std::max(0.0f, mmHg * 0.00133322f - 1.01325f);
 }
 
-// The pressure limit of the steam pump for a boiler reading (the shown temperature) and the cutoff setting. A setting of 0
-// means no limit, as upstream reads it, and stays that.
-inline float pumpLimit(float boilerC, float cutoffBar) {
+// The pressure limit of the steam pump for the shown boiler temperature, the cutoff setting and the Temperature Offset
+// setting. A cutoff of 0 means no limit, as upstream reads it, and stays that.
+inline float pumpLimit(float shownC, float cutoffBar, float offsetC) {
     if (!(cutoffBar > 0.0f))
         return cutoffBar;
-    const float follows = std::min(saturationBar(boilerC - MARGIN_C), MAX_LIMIT_BAR);
+    const float follows = std::min(saturationBar(shownC - marginC(offsetC)), MAX_LIMIT_BAR);
     return follows > cutoffBar ? follows : cutoffBar; // a reading that is not a number keeps the setting
 }
 
