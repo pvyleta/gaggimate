@@ -1,15 +1,15 @@
 """Run the tests in this folder against the display simulator, several simulators side by side (T-85).
 
     python3 fork/scripts/sim_tests/run_suite.py [--target upstream] [-k PATTERN] [-v] [-f] [--list]
-                                                [--jobs N] [--speed X]
+                                                [--jobs N] [--real-clock]
 
 The simulator is the one PlatformIO built for display-sim, or for the env in $GM_SIM_ENV (display-sim-wide: the wide
 display): <workspace>/build/<env>/program, where the workspace is $PLATFORMIO_WORKSPACE_DIR or else this checkout's
 .pio, as for `pio run -e display-sim`. fork/scripts/sim.sh test sets it in WSL, after the build and once it holds the simulator's port; CI runs this straight after its own build.
 
 Each test class and each boot_*.py file is a part: it gets a simulator of its own, so no part sees what another one left.
---jobs of them run at a time, each on its own port. Their clocks run --speed times as fast as the PC's
-(sim/platform/sim_clock.h), and the tests' waits with them (simtime.py). Upstream's simulator can do neither.
+--jobs of them run at a time, each on its own port. Their clocks move only while a test waits (simtime.py), so a test
+takes the time the PC needs to compute it. Upstream's simulator can do neither.
 
 A simulator runs in a new temporary folder (under $TMPDIR), so it starts on an empty sim_data/: the Default profile
 and no shots. That folder holds the simulator's output in sim.log. It is deleted when the part's tests pass, and kept,
@@ -39,8 +39,7 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))  # fork/scripts/sim_tests
 PORT = 8080  # the simulator's own (sim/web/ESPAsyncWebServer.cpp)
-DEFAULT_JOBS = 8  # they mostly wait: eight take about two CPUs
-DEFAULT_SPEED = 8.0
+DEFAULT_JOBS = os.cpu_count() or 4
 STOPPED = 3  # a part's exit status when its simulator was stopped from outside (sim.sh stop)
 # The last line of the fork's controller update at start in the simulator: its stand-in controller runs sim-old in slot A,
 # and the module carries sim-new (sim/comms/SimJ1.cpp). test_display_sim.ControllerLogTests checks the steps before it.
@@ -118,37 +117,45 @@ def tail(path, lines=60):
         return "".join(f.readlines()[-lines:])
 
 
-def start_simulator(program, folder, log_path, start_timeout, settings=None, environment=None, arguments=(), port=PORT):
+def start_simulator(program, folder, log_path, start_timeout, settings=None, environment=None, arguments=(), port=PORT,
+                    clock=time):
+    """clock: simtime, for a simulator with a mocked clock."""
     if settings:  # stored settings the firmware finds at its start (sim/platform/Preferences.h)
         os.makedirs(os.path.join(folder, "sim_data", "nvs"), exist_ok=True)
         with open(os.path.join(folder, "sim_data", "nvs", "controller.json"), "w", encoding="utf-8") as f:
             json.dump(settings, f)
     # GAGGIMATE_SIM_OTA_OFFER: the update check finds an update, so that a test can press Update (sim/web/GitHubOTA.h).
     # SDL draws by itself and without waiting for a screen's refresh: with several simulators at a time, OpenGL in
-    # software takes most of the PC, and the wait would be long on a fast clock.
+    # software takes most of the PC, and the wait is real time.
     env = dict(os.environ, SDL_VIDEODRIVER="offscreen", SDL_RENDER_DRIVER="software", SDL_RENDER_VSYNC="0",
                GAGGIMATE_SIM_OTA_OFFER="1", GAGGIMATE_SIM_PORT=str(port), **(environment or {}))
+    fds = ()
+    if clock is not time:
+        fds = (clock.start().fileno(),)
+        env["GAGGIMATE_SIM_CLOCK_FD"] = str(fds[0])
     with open(log_path, "wb") as log:
         process = subprocess.Popen([program, *arguments], cwd=folder, env=env, stdin=subprocess.DEVNULL, stdout=log,
-                                   stderr=subprocess.STDOUT)
-    deadline = time.monotonic() + start_timeout
+                                   stderr=subprocess.STDOUT, pass_fds=fds)
+    if fds:
+        clock.started()
+    deadline = clock.monotonic() + start_timeout
     while not port_answers(port=port):
         if process.poll() is not None:
             print(tail(log_path), file=sys.stderr)
             raise ended(process, "before it answered")
-        if time.monotonic() > deadline:
+        if clock.monotonic() > deadline:
             stop(process)
             raise RuntimeError(f"the simulator did not answer on port {port} within {start_timeout} s")
-        time.sleep(0.05)
+        clock.sleep(0.05)
     return process
 
 
-def wait_for_update_at_start(process, timeout, port=PORT):
+def wait_for_update_at_start(process, timeout, port=PORT, clock=time):
     """The fork's simulator updates its stand-in controller at start (fork/display/ControllerSlots.cpp). Until that update
     sends, the status reads "ready"; a test that leaves Standby meanwhile makes the update wait for the next Standby, which a
     later test's tearDown selects, and the update then runs during the test after it: it refuses profile requests and
     restarts the controller (#295). So the tests begin once the controller log shows the update confirmed."""
-    deadline = time.monotonic() + timeout
+    deadline = clock.monotonic() + timeout
     text = ""
     while True:
         try:
@@ -161,9 +168,9 @@ def wait_for_update_at_start(process, timeout, port=PORT):
             return
         if process.poll() is not None:
             raise ended(process, "during the update at start")
-        if time.monotonic() > deadline:
+        if clock.monotonic() > deadline:
             raise RuntimeError(f"no {UPDATE_AT_START_DONE!r} in the controller log within {timeout:.0f} s:\n{text}")
-        time.sleep(0.05)
+        clock.sleep(0.05)
 
 
 def load_tests(target, patterns=(), port=PORT):
@@ -218,7 +225,10 @@ def run_part(args):
     import gm
     import simtime
 
-    simtime.use_in(gm)
+    clock = time
+    if not args.real_clock:
+        clock = simtime
+        simtime.use_in(gm)
     boot = {files.removesuffix(".py"): (settings, environment) for files, settings, environment in BOOTS}
     settings, environment = boot.get(args.part, (CLASS_SETTINGS if args.target == "fork" else None, None))
 
@@ -230,14 +240,14 @@ def run_part(args):
             f.write("logged before the power-off\n")  # the display's log of the run before (boot_wifi_never.py)
     try:
         process = start_simulator(simulator_program(), folder, log_path, args.start_timeout, settings, environment,
-                                  port=port)
+                                  port=port, clock=clock)
     except RuntimeError as e:
         print(f"run_suite.py: {e}; its output: {log_path}", file=sys.stderr)
         return STOPPED if isinstance(e, SimulatorStopped) else 1
     passed = stopped = False
     try:
         if args.target == "fork" and args.part not in boot:
-            wait_for_update_at_start(process, args.update_timeout, port)
+            wait_for_update_at_start(process, args.update_timeout, port, clock)
         passed = run_tests(tests, args)
         if process.poll() is not None and args.part != "boot_save_and_restart":
             print(f"run_suite.py: the simulator ended during the tests (exit status {process.returncode})",
@@ -261,8 +271,9 @@ def run_parts(args, parts):
     """Every part in a process of its own, args.jobs at a time. Returns the names of those that failed."""
     command = [sys.executable, os.path.abspath(__file__), "--target", args.target]
     command += [f"-k={pattern}" for pattern in args.patterns] + ["-v"] * args.verbose + ["-f"] * args.failfast
+    command += ["--real-clock"] * args.real_clock
     command += [f"--start-timeout={args.start_timeout}", f"--update-timeout={args.update_timeout}"]
-    environment = dict(os.environ, GAGGIMATE_SIM_SPEED=str(args.speed), PYTHONUNBUFFERED="1")
+    environment = dict(os.environ, PYTHONUNBUFFERED="1")
 
     stop_all = threading.Event()  # after -f's first failure or a stopped simulator: start no other part
 
@@ -301,9 +312,8 @@ def main():
     parser.add_argument("--list", action="store_true", help="print the names of the tests and run nothing")
     parser.add_argument("-v", dest="verbose", action="count", default=0, help="name each test")
     parser.add_argument("-f", dest="failfast", action="store_true", help="stop at the first failure")
-    parser.add_argument("--jobs", type=int, default=DEFAULT_JOBS, help="simulators at a time (default %(default)s)")
-    parser.add_argument("--speed", type=float, default=DEFAULT_SPEED,
-                        help="how many times as fast as the PC's their clocks run, 1 to 50 (default %(default)s)")
+    parser.add_argument("--jobs", type=int, default=DEFAULT_JOBS, help="simulators at a time (default: one per CPU, %(default)s)")
+    parser.add_argument("--real-clock", action="store_true", help="the simulators' clocks run as the PC's does")
     parser.add_argument("--start-timeout", type=float, default=60, help="seconds for the simulator to answer")
     parser.add_argument("--update-timeout", type=float, default=120,
                         help="seconds for the fork's controller update at start to confirm, before the first test")
@@ -311,10 +321,10 @@ def main():
     args = parser.parse_args()
     if args.part:
         return run_part(args)
-    if args.jobs < 1 or not 1 <= args.speed <= 50:
-        parser.error("--jobs starts at 1, and --speed goes from 1 to 50")
+    if args.jobs < 1:
+        parser.error("--jobs starts at 1")
     if args.target == "upstream":
-        args.jobs, args.speed = 1, 1.0
+        args.jobs, args.real_clock = 1, True
 
     parts = load_tests(args.target, args.patterns)
     if args.list:
@@ -330,7 +340,7 @@ def main():
 
     started = time.monotonic()
     print(f"run_suite.py: {sum(map(len, parts.values()))} tests in {len(parts)} parts on {program}, {args.jobs} at a time, "
-          f"{args.speed:g} times as fast as the PC's clock", flush=True)
+          f"on {'the real' if args.real_clock else 'a mocked'} clock", flush=True)
     failed = run_parts(args, parts)
     took = f"in {time.monotonic() - started:.0f} s"
     if failed:

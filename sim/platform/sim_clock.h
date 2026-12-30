@@ -1,12 +1,24 @@
-// The simulator's clock: the PC's, or GAGGIMATE_SIM_SPEED times as fast (1 to 50). The firmware's timers, its waits and
-// the mock machine all go by it, so a test of 60 s takes 60 s / speed. The tests read the same clock
-// (fork/scripts/sim_tests/simtime.py).
+// The simulator's clock. By itself it is the PC's. With GAGGIMATE_SIM_CLOCK_FD, a socket that the starting process hands
+// over, it is a mocked one, which the tests move (fork/scripts/sim_tests/simtime.py):
+//   - it stands still until the socket gets "run <us> <0|1>\n", and then runs for that long; with 1 it stops early, once a
+//     WebSocket message has gone out. The answer is the time in us since the start.
+//   - it moves only while the firmware waits, by exactly as long as it waits, so nothing takes as long as the PC needs for
+//     it, and a slow PC sees the same run as a fast one.
+//   - the time of day starts at 10:08 UTC on 2026-01-05.
 #pragma once
 
-#include <chrono>
+#include <stdint.h>
 
 // Microseconds since the start.
-long long gm_sim_micros();
+int64_t gm_sim_micros();
 
-// How long the PC sleeps for a wait of `us` on the simulator's clock.
-std::chrono::microseconds gm_sim_wait(long long us);
+// delay(), for the main loop and for a task (sim_tasks.h).
+void gm_sim_sleep_us(int64_t us);
+
+// At the top of the main loop: with a mocked clock, serves the web server until the clock may move on.
+void gm_sim_wait_for_go();
+
+// A WebSocket message has gone out.
+void gm_sim_message_sent();
+
+bool gm_sim_clock_mocked();

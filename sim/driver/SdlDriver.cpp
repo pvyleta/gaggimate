@@ -7,6 +7,7 @@
 #include <cstring>
 #include <display/main.h>
 #include <lvgl.h>
+#include <sim_clock.h>
 #ifdef GM_REMOTE_TOUCH
 #include <RemoteScreen.h> // fork/display
 #include <RemoteScreenParts.h>
@@ -253,6 +254,8 @@ void SdlDriver::panelShow() {
     SDL_RenderClear(s_renderer);
     SDL_RenderCopy(s_renderer, s_texture, nullptr, nullptr);
     SDL_RenderPresent(s_renderer);
+    if (gm_sim_clock_mocked())
+        gm_sim_sleep_us(10000); // about what the real panel takes for a picture; the driver's slides draw with no other wait
     if (s_recording && s_recorded.size() < 64u * 1024 * 1024)
         recordPanel();
 }
