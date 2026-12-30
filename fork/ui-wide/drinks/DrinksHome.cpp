@@ -72,20 +72,28 @@ const lv_color_t kHot = lv_color_hex(0xFFB054);
 const lv_color_t kHottest = lv_color_hex(0xD03A12); // a boost's peak
 const lv_color_t kSheetColour = lv_color_hex(0x0A0E14);
 const lv_color_t kWifiOff = lv_color_hex(0xFF3B30);
+const lv_color_t kWifiOwn = lv_color_hex(0x4DA3FF);
+
+enum class WifiSign { None, Off, Own }; // Own: the display's own Wi-Fi is on and can be joined
 
 // The first icon of a status bar's row, where the EEZ screens show the Wi-Fi while it is connected.
-void showWifiOff(lv_obj_t *row, bool off) {
+void showWifiSign(lv_obj_t *row, WifiSign sign) {
+    static int marker; // tells our icon from the EEZ one
     lv_obj_t *icon = lv_obj_get_child(row, 0);
-    if (!lv_obj_check_type(icon, &lv_img_class) || lv_img_get_src(icon) != &drinks_icon_wifi_off) {
-        if (!off)
+    if (lv_obj_get_user_data(icon) != &marker) {
+        if (sign == WifiSign::None)
             return;
         icon = lv_img_create(row);
-        lv_img_set_src(icon, &drinks_icon_wifi_off);
-        lv_obj_set_style_img_recolor(icon, kWifiOff, 0);
+        lv_obj_set_user_data(icon, &marker);
         lv_obj_set_style_img_recolor_opa(icon, LV_OPA_COVER, 0);
         lv_obj_move_to_index(icon, 0);
     }
-    setHidden(icon, !off);
+    setHidden(icon, sign == WifiSign::None);
+    const void *src = sign == WifiSign::Own ? &img_wifi_20x20 : &drinks_icon_wifi_off;
+    if (sign == WifiSign::None || lv_img_get_src(icon) == src)
+        return;
+    lv_img_set_src(icon, src);
+    lv_obj_set_style_img_recolor(icon, sign == WifiSign::Own ? kWifiOwn : kWifiOff, 0);
 }
 
 } // namespace
@@ -554,7 +562,9 @@ void DrinksHome::loop(ScreensEnum current, ScreensEnum target) {
             if (t != nullptr && lv_obj_get_style_text_font(t, LV_PART_MAIN) != &drinks_font_text_24)
                 lv_obj_set_style_text_font(t, &drinks_font_text_24, 0);
         }
-        const bool wifiOff = !_controller->isWifiJoining() && (_ui->isApActive() || WiFi.status() != WL_CONNECTED);
+        const WifiSign wifi = _ui->isApActive()                                                ? WifiSign::Own
+                              : !_controller->isWifiJoining() && WiFi.status() != WL_CONNECTED ? WifiSign::Off
+                                                                                               : WifiSign::None;
         // The row that ends in the clock: its line is taller than the row, which must not scroll for it; and moved left,
         // so that a pressure of 10 bar and more keeps clear of the clock.
         for (lv_obj_t *clock : {objects.brew_dials__obj9, objects.status_dials__obj9, objects.new_menu_dials__obj9,
@@ -565,7 +575,7 @@ void DrinksHome::loop(ScreensEnum current, ScreensEnum target) {
                 lv_obj_set_pos(row, kBarIconsX, 1); // on the line of the temperature and the pressure
             }
             if (row != nullptr)
-                showWifiOff(row, wifiOff);
+                showWifiSign(row, wifi);
         }
     }
     if (now - _lastUpdateMs >= kUpdateMs || _ui->barDegreesChanged()) {
