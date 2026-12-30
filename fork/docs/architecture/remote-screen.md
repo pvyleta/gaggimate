@@ -56,10 +56,11 @@ when a later object with `covers` lies over its middle.
 ## 3. How a frame is taken
 
 `remote_screen::begin()` starts an LVGL timer on the UI task (`DefaultUI::setupPanel()`). The web server's handlers run
-on another task and only raise the number of the frame asked for. The timer sees it, reads the objects into the JSON, puts
-its own function in the place of the driver's `flush_cb`, marks the screen and both layers for redrawing and draws at once
-(`lv_refr_now()`). Its function copies what LVGL hands the driver and then calls the driver. No other code runs between
-the reading and the drawing, so the texts and the picture are of one moment.
+on another task and only raise the number of the frame asked for. The timer sees it, puts its own function in the place of
+the driver's `flush_cb`, marks the screen and both layers for redrawing, draws at once (`lv_refr_now()`) and then reads the
+objects into the JSON. Its function copies what LVGL hands the driver and then calls the driver. Drawing moves the
+animations on and lays the objects out, and no other code runs between the drawing and the reading, so the texts and the
+picture are of one moment.
 
 The objects are read in the timer and not in the flush, because the flush runs deep in the UI task's small stack.
 

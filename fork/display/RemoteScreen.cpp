@@ -223,21 +223,26 @@ void keepFrame(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t *pixels) {
     drawTo(drv, area, pixels);
 }
 
-// Takes a frame when one is asked for. The texts are read first and the frame is drawn at once, here, so that no other
-// code runs between the two and both show the same moment. Reading the objects stays out of the drawing itself: that
-// runs deep in the task's small stack.
+// Takes a frame when one is asked for. The frame is drawn at once, here, and the texts are read right after it: drawing
+// first moves the animations on and lays the objects out, so both show the same moment, and no other code runs between
+// the two. Reading the objects stays out of the drawing itself: that runs deep in the task's small stack.
 void poll(lv_timer_t *) {
     lv_disp_t *disp = lv_disp_get_default();
     if (disp == nullptr)
         return;
-    if (const uint32_t ms = recordAsked.exchange(0)) {
-        {
-            const std::lock_guard<std::mutex> hold(lock);
+    uint32_t ms = 0;
+    {
+        // Under the lock the GET takes, so that it never sees neither a recording asked for nor one running.
+        const std::lock_guard<std::mutex> hold(lock);
+        ms = recordAsked.exchange(0);
+        if (ms != 0) {
             recorded.clear();
+            recordedBytes = 0;
+            recordUntil = millis() + std::min(ms, RECORD_LONGEST_MS);
+            recording = true;
         }
-        recordedBytes = 0;
-        recordUntil = millis() + std::min(ms, RECORD_LONGEST_MS);
-        recording = true;
+    }
+    if (ms != 0) {
         recordFrame(); // what shows as it starts
     } else if (recording && static_cast<int32_t>(millis() - recordUntil) >= 0) {
         recording = false; // no frame came to end it
@@ -252,7 +257,6 @@ void poll(lv_timer_t *) {
     }
     next = Frame();
     next.id = id;
-    next.ui = describeScreen(id);
     const int width = lv_disp_get_hor_res(disp);
     const int height = lv_disp_get_ver_res(disp);
     next.picture = std::make_shared<std::vector<uint8_t>>(bmpSize(width, height));
@@ -265,6 +269,7 @@ void poll(lv_timer_t *) {
     lv_refr_now(disp);
     disp->driver->flush_cb = drawTo;
     drawTo = nullptr;
+    next.ui = describeScreen(id);
     if (!next.drawn) // a panel that is not drawn to: the texts are of the objects as they stand
         next.picture.reset();
     next.at = millis();
