@@ -25,8 +25,8 @@ showed is in the [lab notebook](lab-notebook/README.md) by date.
   [sheet](https://github.com/pvyleta/gaggimate/blob/af00354380dc69c1cce3a35434cf4e38e47eb52e/fork/docs/lab-notebook/st-link-sitting-2026-12-11.md) and [results](lab-notebook/2026-12-11.md)).
 - The BlackPill updates through the module over J1, and the module updates over Wi-Fi from the fork's releases
   ([firmware-update.md](architecture/firmware-update.md), [releasing.md](runbooks/releasing.md)).
-- The work is tracked in [GitHub Issues](https://github.com/pvyleta/gaggimate/issues) and on the
-  [project board](https://github.com/users/pvyleta/projects/1); every open issue has a priority, P3 being the backlog.
+- The work is tracked in [GitHub Issues](https://github.com/pvyleta/gaggimate/issues); every open
+  issue has a priority, P3 being the backlog.
   The repository and its docs were restructured in December 2026
   ([#205](https://github.com/pvyleta/gaggimate/issues/205)).
 
@@ -34,7 +34,7 @@ showed is in the [lab notebook](lab-notebook/README.md) by date.
 
 | Folder or file | What it holds |
 |---|---|
-| [architecture/](architecture/overview.md) | How the fork works: the [overview](architecture/overview.md), [the STM32 port](architecture/stm32-port.md), [updating the BlackPill](architecture/firmware-update.md), [faults and watchdogs](architecture/faults-and-watchdog.md), [the remote log](architecture/remote-log.md), and [upstream GaggiMate, as far as the fork depends on it](architecture/gaggimate.md) |
+| [architecture/](architecture/overview.md) | How the fork works: the [overview](architecture/overview.md), [the STM32 port](architecture/stm32-port.md), [updating the BlackPill](architecture/firmware-update.md), [faults and watchdogs](architecture/faults-and-watchdog.md), [the remote log](architecture/remote-log.md), [the display's own log](architecture/display-log.md), [the display's screen over Wi-Fi](architecture/remote-screen.md), and [upstream GaggiMate, as far as the fork depends on it](architecture/gaggimate.md) |
 | [hardware/](hardware/gaggiuino-v3-board.md) | [The Gaggiuino board and its pin map](hardware/gaggiuino-v3-board.md), [the module](hardware/module.md), [the wide display](hardware/wide-display.md) that will replace it, [the machine after the Gaggiuino install](hardware/modded-classic.md), [operating the Gaggia Classic](hardware/gaggia-classic.md), [sources](hardware/sources.md) |
 | [safety/](safety/hazard-log.md) | [The hazard log](safety/hazard-log.md) and [the rules for work on the machine](safety/mains-test-rules.md) |
 | [runbooks/](runbooks/releasing.md) | Step by step: [releasing](runbooks/releasing.md), [merging upstream](runbooks/upstream-merge.md), [at the machine](runbooks/at-the-machine.md), [rollback](runbooks/rollback.md), [the machine drill](runbooks/machine-drill.md) |

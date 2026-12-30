@@ -8,6 +8,7 @@
 typedef std::timed_mutex *SemaphoreHandle_t;
 
 static inline SemaphoreHandle_t xSemaphoreCreateMutex() { return new std::timed_mutex; }
+static inline SemaphoreHandle_t xSemaphoreCreateBinary() { return new std::timed_mutex; } // fork (#629): never taken there
 static inline void vSemaphoreDelete(SemaphoreHandle_t mutex) { delete mutex; }
 static inline BaseType_t xSemaphoreTake(SemaphoreHandle_t mutex, TickType_t wait) {
     if (wait == portMAX_DELAY) {

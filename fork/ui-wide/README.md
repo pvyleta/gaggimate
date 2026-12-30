@@ -64,7 +64,7 @@ screens' dark themes get the same colours at the start. Every temperature on a s
 | Drink buttons | 112 px rings at x 67, 201, 335, 469, centre y 100; the name from y 164 down, up to three lines |
 | Badges | steam puff at the ring's top right, play at its bottom right |
 | Gestures | sideways: the row follows the finger and settles on a column; down: the status sheet; up: nothing (no menu, #423) |
-| Status sheet | pulled down by the finger; Standby, Flush, Steam, Water, Grind (with a grinder set up), Backflush, Descale (both ask first) and Wi-Fi (Info): 96 px rings on the drinks' columns, centre y 100, four in view; sideways: the row follows the finger and settles on a column, as the drinks do (`drinks/DrinksRow`), with a dot per button at y 216; it always opens on the first four; an up arrow to close |
+| Status sheet | pulled down by the finger; Standby, Flush, Steam, Water, Grind (with a grinder set up), Backflush, Descale (both ask first) and Wi-Fi (Info): 76 px rings, centre y 104, five in view; sideways: the row follows the finger and settles on a column, as the drinks do (`drinks/DrinksRow`), with a dot per button at y 216; it always opens on the first five; a tapped button's screen replaces the sheet with no drinks in between; an up arrow to close |
 
 Coloured parts are drawn white and multiplied by one gradient layer (`LV_BLEND_MODE_MULTIPLY`). Fonts and icons are
 generated: `python fork/ui-wide/drinks/tools/gen_assets.py` writes `drinks/assets/`; never edit those by hand. The

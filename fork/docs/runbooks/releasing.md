@@ -239,6 +239,9 @@ installing it is section 7.
    that name, and checks them as for a release (section 8.2). Then it pushes the tag (`git push origin <sha>:refs/tags/<tag>`) and
    publishes the pre-release (`gh release create <tag> --verify-tag --prerelease --latest=false`) with the assets of
    section 8.1. It asks nothing, and prints the install command at the end.
+   - `--display display-wide-191` (or `display-headless-n16r8`) builds and publishes only the board that is on J1, which
+     saves the other's build. The other board cannot install that test build, and the site's flash page leaves out one
+     without the module's image.
    - `--dry-run` runs every check, stages the files and prints the push and the `gh` command; it pushes and publishes
      nothing. `--skip-web` reuses the web UI already in `src/display/webassets/`.
    - Run again for a commit that is already published, it says so and stops, after its checks (and its build, with
@@ -399,7 +402,7 @@ images for the ST-Link (section 8.1).
 ## 8. What the release script publishes and checks
 
 `fork/scripts/release/release_fork.sh --help` lists the options: `--test`, `--dry-run`, `--ignore-tag-state` (dry run
-only), `--build`, `--skip-web` (with `--build`), `--no-app-bundle`, `--build-dir DIR` (inside the checkout, not with `--build`), `--notes-file FILE`, `--draft`
+only), `--build`, `--display ENV` (with `--test`), `--skip-web` (with `--build`), `--no-app-bundle`, `--build-dir DIR` (inside the checkout, not with `--build`), `--notes-file FILE`, `--draft`
 and `--yes`. It never creates, moves or pushes a release's tag; for a test build it pushes the new tag and moves none.
 
 ### 8.1 The assets
@@ -411,7 +414,7 @@ and `--yes`. It never creates, moves or pushes a release's tag; for a test build
 | `display-wide-191-firmware.bin`, `display-wide-191-factory.bin` | the same from `env:display-wide-191` | The same two for the [wide touch display](../hardware/wide-display.md) in the module's place. The site does not offer its factory image. |
 | `controller-stm32-blackpill-bootloader.bin` | `.pio/build/stm32-bootloader/firmware.bin` | The BlackPill's bootloader, for the ST-Link at `0x08000000`. Recovery only. |
 | `controller-stm32-blackpill-slot-a.bin` | `fork/scripts/build/gm_slot_header.py` over the slot A build the display images hold (`src/display/controllerimages/controller-a.bin`) | Slot A, header (sequence 1, confirmed) and image, for the ST-Link at `0x08004000`; erase sector 6 (`0x08040000`) as well, as `pio run -e controller-stm32-blackpill-a -t upload` does. Recovery only. |
-| `app-web.zip`, `app-web.json` | `web/scripts/package-app-bundle.sh`, built at staging with `APP_RELEASE_REPO` set to the fork and the tag as the bundle's version | The phone app's web UI and the manifest its live update reads (section 10). Skipped by `--no-app-bundle`. |
+| `app-web.zip`, `app-web.json` | `web/scripts/package-app-bundle.sh`, built at staging with `APP_RELEASE_REPO` set to the fork and the tag as the bundle's version | The phone app's web UI and the manifest its live update reads (section 10). Not in a test build; `--no-app-bundle` skips it for a release. |
 | `mateuino.apk` | the `fork-apk.yml` workflow, a few minutes after a release is published | The fork's phone app (section 10). Not made by the script, and not for test builds, which are pre-releases. |
 
 There is no controller image without the bootloader: the BlackPill runs the bootloader and its slots, and such an image,

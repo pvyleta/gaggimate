@@ -6,11 +6,19 @@
 #include <cmath>
 #include <cstring>
 #include <display/drivers/common/LV_Helper.h>
+#include <esp32-hal-psram.h>
 #include <esp_heap_caps.h>
 #include <esp_log.h>
+#ifdef GM_REMOTE_TOUCH
+#include <RemoteScreen.h> // fork/display
+#include <RemoteScreenParts.h>
+#endif
 
 namespace {
 constexpr const char *TAG = "WideDriver";
+#ifdef GM_REMOTE_TOUCH
+remote_screen::RemoteTouch remoteTouch; // a test's finger, in the chip's place while it is down
+#endif
 
 constexpr int8_t PIN_D0 = 18; // MOSI on the Plus
 constexpr int8_t PIN_D1 = 7;  // DC on the Plus
@@ -89,6 +97,10 @@ void startI2c(I2cStart &start) {
 // then, its state is lost, and the interrupt fires without end until the watchdog restarts the display. On the core of the
 // tasks that read the touch, the interrupt always finishes first (#535).
 void startI2cOnTouchCore(I2cStart &start) {
+#ifdef GAGGIMATE_SIM // one thread there, and no interrupt
+    startI2c(start);
+    return;
+#endif
     start.caller = xTaskGetCurrentTaskHandle();
     const auto task = [](void *arg) {
         auto *s = static_cast<I2cStart *>(arg);
@@ -176,6 +188,10 @@ void WideDriver::init() {
     touch->gesture_limit = DRAG_STARTS_PX;
     touch->gesture_min_velocity = 0; // counted per read, so at this rate a slow drag would never start
     lv_timer_set_period(touch->read_timer, TOUCH_READ_MS);
+#ifdef GM_REMOTE_TOUCH
+    remote_screen::touchWith(
+        [](int x0, int y0, int x1, int y1, uint32_t ms) { remoteTouch.start(x0, y0, x1, y1, ms, millis()); });
+#endif
 }
 
 UartConf WideDriver::getUARTConf() { return {PIN_UART_TX, PIN_UART_RX}; }
@@ -387,6 +403,9 @@ template <typename Show> void WideDriver::followUntilLifted(Show show, uint32_t 
 
 // LVGL can take longer to draw the new picture than a quick swipe lasts, so a task of its own follows the finger meanwhile.
 void WideDriver::startWatching() {
+#ifdef GAGGIMATE_SIM // the simulator has no second task: the finger is read again when the picture is drawn (#629)
+    return;
+#endif
     if (watcher == nullptr) {
         watcherDone = xSemaphoreCreateBinary();
         if (watcherDone == nullptr ||
@@ -762,6 +781,11 @@ uint8_t WideDriver::getPoint(int16_t *x, int16_t *y, uint8_t) {
 
 // The chip sleeps until a finger wakes it and does not answer until then, so silence means no touch.
 uint8_t WideDriver::readTouch(int16_t *x, int16_t *y) {
+#ifdef GM_REMOTE_TOUCH
+    // Here, under everything that reads the chip, so that a remote finger goes the whole way of a real one.
+    if (remoteTouch.at(millis(), x, y))
+        return 1;
+#endif
     Wire.beginTransmission(TOUCH_ADDRESS);
     Wire.write(TOUCH_REG_FINGERS);
     if (Wire.endTransmission() != 0) {

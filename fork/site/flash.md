@@ -176,6 +176,12 @@ SUBSYSTEMS=="usb", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="374b", TAG+="uacc
   </details>
 </section>
 
+<script>
+  // ESP Web Tools and the Improv button each bring the same Material elements (md-ripple and others), and a second
+  // define() of a name throws: the dialog opened second would stay empty. The first definition serves both.
+  const define = customElements.define.bind(customElements);
+  customElements.define = (name, ...rest) => customElements.get(name) || define(name, ...rest);
+</script>
 <script type="module" src="https://unpkg.com/esp-web-tools@10.5.2/dist/web/install-button.js?module"></script>
 <script type="module" src="https://unpkg.com/@improv-wifi/serial-sdk@3.1.1/dist/web/serial-launch-button.js?module"></script>
 <script type="module" src="flash/picker.js"></script>

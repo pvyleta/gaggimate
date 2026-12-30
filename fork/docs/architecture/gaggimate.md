@@ -213,9 +213,19 @@ The web UI is the only interface, apart from the machine's own switches, which t
 The display joins the saved Wi-Fi in the background (`pollWifiJoin()`); the controller link does not wait for it. After
 10 s without a join it opens its access point and tries the saved network again from there: after 15 s, then a minute
 after each failed try, or 5 minutes while a client is on the access point. No try starts during a process or an update
-(`src/display/util/HomeWifiRetry.h`). Once joined it closes the access point, without a restart. When the home Wi-Fi
-is lost for a minute, the access point opens again in the same way (`HomeWifiLoss` in the same file). The drinks UI shows a red
-crossed-out Wi-Fi icon while the display is off the home Wi-Fi. Without a saved network, or after the 10 s, the display
+(`src/display/util/HomeWifiRetry.h`). Once the network answers it closes the access point, without a restart. When the home Wi-Fi
+is lost for a minute, the access point opens again in the same way (`HomeWifiLoss` in the same file).
+
+A joined network can still be of no use: on a disturbed channel the display joins and hears no answers (BENCH
+2026-12-30, #624: 0 of 610 pings answered in 10 minutes). So it sends the router an ARP request every 5 s, and any frame
+sent to the display alone counts as an answer (`src/display/util/HomeWifiAnswer.h`). With fewer than 9 answers to the
+last 36 questions, 3 minutes, the access point opens too (`HomeWifiUse`); this also covers joins that keep breaking off.
+Questions during a process or an update do not count. From the access point, a joined network has to answer 8 of at most
+10 questions, one a second, before the access point closes; a process or an update holds the questions up. After a join
+that fails this, or after such an opening, the next try comes 5 minutes later, so that a phone has time to join.
+
+The drinks UI shows a blue Wi-Fi icon while the access point is open, and a red crossed-out one while the display is on
+no Wi-Fi. Without a saved network, or after the 10 s, the display
 starts an access point with the SSID `GaggiMate` at `4.4.4.1` (`WIFI_AP_IP` in `Controller.h`; with `GM_AP_NAME_PER_DEVICE`
 `GaggiMate-XXXX`, the last 4 hex digits of the MAC address, `fork/display/ApName.h`), in AP and station mode so the setup
 wizard can scan for networks. Its WPA2 password is generated at the first start (10 characters) and kept in the
@@ -223,12 +233,16 @@ settings. The display prints the SSID, the password and the web UI's address on 
 read the login there; such a log therefore holds a password in plain text and stays out of the repository (AGENTS.md,
 hard rule 4).
 
-The access point opens on channel 1, 6 or 11 (`src/display/util/ApChannel.h`; the library's default is always 1), about 5 s
-after the join is given up. A scan, 5 s at most, tells which receives least from other networks, and three rounds of
-measurements, about a second, leave out a channel with noise above -85 dBm or out of the range (-115 dBm and below). If all
-are loud, it is the least loud one, and 6 when nothing tells them apart. While nobody is connected and nothing runs, the
-display measures its channel every minute, and after two loud results in a row it searches again and moves to a quiet one. A
-failed try for the home Wi-Fi can leave the access point on that network's channel (DERIVED); it then goes back to its own.
+The access point opens on channel 1, 6 or 11 (`src/display/util/ApChannel.h`; the library's default is always 1), about 10 s
+after the join is given up. A scan, 5 s at most, tells which receives least from other networks, and 15 rounds of
+measurements, about 5 s, leave out a channel with noise above -85 dBm or out of the range (-115 dBm and below). A channel
+comes second when it was loud before, since the start, or when nobody is heard within two channels of it while others are
+heard elsewhere: a noise source can pause for longer than a second (BENCH 2026-12-30, #599: -97 dBm on all three, and
+nothing of the access point was received on channel 1 a few seconds later). The time that the display waits for the home
+Wi-Fi can't be used for measuring, because the join needs the radio. If all are loud, it is the least loud one, and 6 when
+nothing tells them apart. While nobody is connected and nothing runs, the display measures its channel every 15 s, and after
+two loud results in a row it searches again and moves to a quiet one. A failed try for the home Wi-Fi can leave the access
+point on that network's channel (DERIVED); it then goes back to its own.
 
 The scan alone would pick the wrong one. On the owner's wide display the access point was silent on channels 1 and 3, which
 looked the emptiest, because a strong source that is not Wi-Fi drowned the other networks there as well (BENCH 2026-12-29,

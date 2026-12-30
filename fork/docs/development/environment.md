@@ -40,7 +40,7 @@ from Git Bash, except `fork/scripts/sim.sh`, which works from both.
 | Tool | Version | Since | Install | Why, and notes |
 |---|---|---|---|---|
 | Git for Windows (Git Bash) | 2.55.0 | 2026-12-05 | its installer | `core.autocrlf=true` in the system config (2.8). `git push` goes through Git Credential Manager (`credential.helper=manager`, Git for Windows' default), whose sign-in also pushes workflow files. |
-| GitHub CLI `gh` | 2.103.3 | 2026-12-05 | its installer, then `gh auth login` (HTTPS, keyring) | Token scopes `repo`, `read:org`, `gist`, `project` and `workflow`. The first three, `gh`'s default, were enough for every call, repository settings and rulesets included; `project` is for the project board (`gh project`). `git push` does not use this token. If git is set to use it (`gh auth setup-git`), it needs `workflow` (`gh auth refresh -s workflow`), or pushes that change `.github/workflows/` are refused. Always pass `-R pvyleta/gaggimate`: `gh` can pick upstream. |
+| GitHub CLI `gh` | 2.103.3 | 2026-12-05 | its installer, then `gh auth login` (HTTPS, keyring) | Token scopes `repo`, `read:org`, `gist`, `project` and `workflow`. The first three, `gh`'s default, were enough for every call, repository settings and rulesets included; `project` was for the project board (`gh project`), closed on 2026-12-30. `git push` does not use this token. If git is set to use it (`gh auth setup-git`), it needs `workflow` (`gh auth refresh -s workflow`), or pushes that change `.github/workflows/` are refused. Always pass `-R pvyleta/gaggimate`: `gh` can pick upstream. |
 | Python | 3.13.14, Microsoft Store | 2026-12-05 | Microsoft Store | Runs PlatformIO and every script (2.2). |
 | Node.js, npm | 26.13.1, 11.20.0 | not recorded | its installer | The web app (2.5). CI uses `.nvmrc` (`lts/krypton`, Node 24); Node 26 also works. |
 | WinLibs GCC (MinGW-w64, UCRT) | GCC 16.2.0, ccache 4.14.2 | 2026-12-06 | `winget install BrechtSanders.WinLibs.POSIX.UCRT` | The host tests (2.3) and the compiler cache (2.7). |
@@ -143,9 +143,11 @@ found no broken requirements (VERIFIED).
 ### 2.7 Compiler cache (ccache)
 
 PlatformIO's compiles can go through ccache. With a warm cache a full rebuild of `display-headless-n16r8` takes under a
-minute instead of three to four, the images stay byte for byte the same, and a fresh worktree gets every file from the
-cache (measurements of 2026-12-08 and 2026-12-09 in the lab notebook). The hook and its set-up script are in the
-repository, `fork/scripts/dev/pio_ccache.py` and `fork/scripts/dev/setup_ccache.ps1`:
+minute instead of three to four, the images hold the same code, and a fresh worktree gets nearly every file from the
+cache (measurements of 2026-12-08, 2026-12-09 and 2026-12-30 in the lab notebook). An ESP32 image built from another
+worktree's cache entries differs in the ELF file's SHA-256 it carries, because debug information names that worktree. The
+hook and its set-up script are in the repository, `fork/scripts/dev/pio_ccache.py` and
+`fork/scripts/dev/setup_ccache.ps1`:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File fork\scripts\dev\setup_ccache.ps1 -DryRun   # what it would change
@@ -168,6 +170,8 @@ throw-away folders). What it sets up:
    - Prefixing `CC` and `CXX` with ccache breaks on Windows. SCons moves a long command into an `@file` and keeps only
      the first word, so ccache gets `@file` as the compiler.
    - Calling ccache by its full path pushes long commands past cmd.exe's length limit.
+   - `-DLV_CONF_PATH` holds the checkout's full path. The hook leaves it out of the hash and hashes the file it names
+     instead; otherwise ccache runs the preprocessor on every file of a display build in a new worktree.
    - The command lines stay as they are, so SCons does not rebuild everything when ccache is switched on or off, and
      `compile_commands.json` does not change.
 3. Two user environment variables, set with `[Environment]::SetEnvironmentVariable(<name>, <value>, 'User')`:
@@ -175,12 +179,13 @@ throw-away folders). What it sets up:
      scripts, they stay, one entry per line: PlatformIO adds the variable to a project's own `extra_scripts` after a new
      line and then splits at new lines only, so a comma would glue two names into one.
    - `CCACHE_DIR=%USERPROFILE%\.ccache`, outside AppData on purpose (2.8).
-4. `%CCACHE_DIR%\ccache.conf` holds `base_dir = <the folder of the main checkout, forward slashes>` and
-   `hash_dir = false`. Every worktree lives inside the main checkout's folder (`.claude\worktrees\`), so they all share
-   one cache. The script finds that folder through `git rev-parse --git-common-dir`, so it gives the same answer from
-   any worktree. This is the narrowest folder that holds them all: ccache rewrites every path under `base_dir`
-   relative to the build's folder, and a wider folder (for example the user profile, which holds `~\.platformio`) would
-   rewrite more than the project's own files. For worktrees outside the checkout, pass `-BaseDir <folder>`.
+4. `%CCACHE_DIR%\ccache.conf` holds `base_dir = <the folder that holds the main checkout, forward slashes>` and
+   `hash_dir = false`. Worktrees inside the main checkout (`.claude\worktrees\`) and next to it (`..\gaggimate-<name>`)
+   then share one cache. A worktree anywhere else gets nothing from it for the display envs. The script finds the main
+   checkout through `git rev-parse --git-common-dir`, so it gives the same answer from any worktree. ccache rewrites
+   every path under `base_dir` relative to the build's folder, and the user profile, which holds `~\.platformio`, would
+   be too wide: where the checkout sits directly in it or in a drive's root, the script takes the checkout's own folder.
+   `-BaseDir <folder>` sets another.
 5. Restart the Claude app, VS Code and open terminals: they read environment variables only when they start.
 
 Use: `ccache -s` shows the statistics. `CCACHE_DISABLE=1` skips it for one build. Deleting `PLATFORMIO_EXTRA_SCRIPTS`
@@ -188,13 +193,14 @@ turns it off. ccache refuses files with `.incbin` (the embedded web UI and contr
 compiled and never go stale.
 
 **The owner's PC (read 2026-12-10)** runs the cache as set up by hand on 2026-12-08, before the script existed:
-`CCACHE_DIR=%USERPROFILE%\.ccache` with the `base_dir` and `hash_dir` above, and
-`PLATFORMIO_EXTRA_SCRIPTS=pre:%USERPROFILE%/bin/pio_ccache.py`, an older copy of the same hook, which keeps working. The
+`CCACHE_DIR=%USERPROFILE%\.ccache` with the `hash_dir` above, a `base_dir` that was the main checkout's own folder until
+2026-12-30 and is the folder that holds it since then (#637, changed by hand in `ccache.conf`), and
+`PLATFORMIO_EXTRA_SCRIPTS=pre:%USERPROFILE%/bin/pio_ccache.py`, a copy of the hook as of 2026-12-30 (#637). The
 switch to the script's set-up waits for the owner (T-59): run the script with `-DryRun` and read it (it would copy the
 hook into `~\.ccache`, update the hook's path in the comment of `ccache.conf` and point `PLATFORMIO_EXTRA_SCRIPTS`
 there; `CCACHE_DIR` and `base_dir` stay as they are, so the warm cache stays valid), run it for real, restart the Claude
-app, VS Code and the terminals, then delete `~\bin\pio_ccache.py`. Not checked yet: the display envs
-through the repository's hook, and the script itself against the real user environment.
+app, VS Code and the terminals, then delete `~\bin\pio_ccache.py`. Not checked yet: the script itself against the real
+user environment.
 
 Not set up (looked at on 2026-12-08; lab notebook): more PlatformIO jobs (it already runs one per core), Defender
 exclusions for builds, a Dev Drive, and ccache in CI.
@@ -327,8 +333,7 @@ workflow that publishes releases is active on the fork.
 | `CODERABBIT_TRIGGER_TOKEN` | 2026-12-23, working since then | `fork-coderabbit.yml` | the owner's fine-grained token: this repository only, one year (4.3). Which permissions it needs is not verified |
 | `MATEUINO_KEYSTORE_BASE64`, `MATEUINO_KEYSTORE_PASSWORD`, `MATEUINO_KEY_ALIAS`, `MATEUINO_KEY_PASSWORD` | 2026-12-12 | `fork-apk.yml`: the APK's signing key | `keytool` on the owner's PC, key and passwords in a folder outside the repo (back it up), releasing.md section 10.2 |
 
-**Labels and the project board.** Work is tracked in GitHub Issues with labels and one
-[project board](https://github.com/users/pvyleta/projects/1)
+**Labels.** Work is tracked in GitHub Issues with labels
 ([ADR 27](../adr/0027-work-is-tracked-in-github-issues.md)). An issue's status is GitHub's own
 status, not a label ([git-workflow.md](git-workflow.md#issue-status)). Besides GitHub's default labels:
 
@@ -365,12 +370,12 @@ runs everything.
 |---|---|---|
 | `changes` | always | Finds the base commit and decides which jobs are needed (above). |
 | `format` | always | Python 3.11, `pip install clang-format==20.1.8`, fetches upstream's `master` to find the fork's own files, then `fork/scripts/ci/check_format.sh`: fails on a changed line that clang-format would rewrite and on a file the fork added that is not formatted, except the generated `fork/ui-wide/eez/`, of which only the changed lines are checked, and the drinks' generated fonts and icons (`fork/ui-wide/drinks/assets/`). A failure of `git clang-format` itself (an exit above 1, or 1 with no diff) fails it too. |
-| `doc-refs` | always | Python 3.12 (for unittest's exit 5 when it ran no tests: a test file below that was renamed, moved or emptied fails the job), `markdown-it-py` from `fork/scripts/ci/doc-refs-requirements.txt` (hash-pinned), then `fork/scripts/ci/check_doc_refs.py`: fails on an ID in a source file that the docs do not define ([ADR 18](../adr/0018-helpful-ids-stay-in-code-comments.md)) and on a relative link in the fork's Markdown (`fork/`, `AGENTS.md`, `CLAUDE.md`) that points at no tracked file. Also the host tests of `check_doc_refs.py`, `claude_review.py`, `shard_robot.py`, `fork/scripts/dev/install_needs_owner.py` (the install gate of AGENTS.md hard rule 5), `fork/scripts/build/test_slot_layout.py` (the Python copies of the slot header layout against `gm_slots_logic.h`) and `fork/scripts/build/test_merge_module_image.py` (the module's first-install image). Also the tests of `fork/scripts/bench/gm.py` and `drill.py` (`pip install websocket-client==1.8.0`), `check_upstream_stock.py` and `fork/scripts/dev/prepare_checkout.py`. Also `check_wide_ui.py` and its tests: the wide display's generated UI declares the same screens, variables and actions as upstream's ([ADR 47](../adr/0047-a-wide-touch-display-replaces-the-module.md)). Also the tests of `coderabbit_wait.py` ([ADR 52](../adr/0052-the-gate-waits-for-a-running-coderabbit-review.md)) and `upstream_reviews.py` (#420). Also Node from `.nvmrc` and `node --test "fork/site/stlink/test/*.test.js"`: the install guide's browser ST-Link flasher against a simulated ST-Link and STM32F411, and `node --test "fork/site/module/test/*.test.js" "fork/site/flash/test/*.test.js"`: the flash page's Wi-Fi password button against a simulated serial port, and its version list (2026-12-28, #356). Also the tests of `fork/scripts/release/site_firmware.py`, which picks the versions that page offers. |
+| `doc-refs` | always | Python 3.12 (for unittest's exit 5 when it ran no tests: a test file below that was renamed, moved or emptied fails the job), `markdown-it-py` from `fork/scripts/ci/doc-refs-requirements.txt` (hash-pinned), then `fork/scripts/ci/check_doc_refs.py`: fails on an ID in a source file that the docs do not define ([ADR 18](../adr/0018-helpful-ids-stay-in-code-comments.md)) and on a relative link in the fork's Markdown (`fork/`, `AGENTS.md`, `CLAUDE.md`) that points at no tracked file. Also the host tests of `check_doc_refs.py`, `claude_review.py`, `shard_robot.py`, the shards of `fork/scripts/sim_tests/run_suite.py` (`test_shard_sim.py`), `fork/scripts/dev/install_needs_owner.py` (the install gate of AGENTS.md hard rule 5), `fork/scripts/build/test_slot_layout.py` (the Python copies of the slot header layout against `gm_slots_logic.h`) and `fork/scripts/build/test_merge_module_image.py` (the module's first-install image). Also the tests of `fork/scripts/bench/gm.py` and `drill.py` (`pip install websocket-client==1.8.0`), `check_upstream_stock.py` and `fork/scripts/dev/prepare_checkout.py`. Also `check_wide_ui.py` and its tests: the wide display's generated UI declares the same screens, variables and actions as upstream's ([ADR 47](../adr/0047-a-wide-touch-display-replaces-the-module.md)). Also the tests of `coderabbit_wait.py` ([ADR 52](../adr/0052-the-gate-waits-for-a-running-coderabbit-review.md)) and `upstream_reviews.py` (#420). Also Node from `.nvmrc` and `node --test "fork/site/stlink/test/*.test.js"`: the install guide's browser ST-Link flasher against a simulated ST-Link and STM32F411, and `node --test "fork/site/module/test/*.test.js" "fork/site/flash/test/*.test.js"`: the flash page's Wi-Fi password button against a simulated serial port, and its version list (2026-12-28, #356). Also the tests of `fork/scripts/release/site_firmware.py`, which picks the versions that page offers. |
 | `stm32` | code | `fork/scripts/ci/build_report.sh` builds `controller-stm32-blackpill`, its slot builds `-a` and `-b`, `stm32-bootloader`, and the test-fault builds `controller-stm32-blackpill-faulttest` and `-faulttest-a`, and reports their flash, RAM and image sizes in the job summary. It fails if `nm` finds `gm_test_fault_poll` in a daily image or not in a test-fault one (the two test-fault builds and the check added 2026-12-11, #235). |
 | `stock` | code, pull requests only | `fork/scripts/ci/compare_images.sh <base> controller`: fails if the stock controller differs from the base's, unless the pull request has the label `stock-binary-changed`. |
 | `module` | code | Node from `.nvmrc`, then `scripts/build_webui.sh`, `fork/scripts/build/build_controller_images.sh` and `display-headless-n16r8`, then merges the module's first-install image (`fork/scripts/build/merge_module_image.py`) and uploads it as the artifact `display-headless-n16r8-factory`, kept 7 days. The same for the wide display, `display-wide-191`, and `build_report.sh` fails if a display image other than the demo's holds the simulator's controller. Also builds the desk demo, `display-wide-demo`, and keeps nothing of it. The artifacts are for the bench only: they hold the merge with the base branch and are stamped `v0.0.0-g<merge commit>` ([wide-display.md](../hardware/wide-display.md) section 5 says what to install). |
 | `native` | code | Every host test suite (`python3 -m platformio test -e native`), with the OTA load test against `test/ota_common/chaos_server.py` (port 8765, 60 iterations). |
-| `sim` | code | apt `libsdl2-dev` (from universe, which the job enables because the `ubuntu-26.04` runner image does not, #215), `pip install websocket-client==1.8.0`, Node from `.nvmrc`, `build_webui.sh`, `display-sim`, then `fork/scripts/sim_tests/run_suite.py`: the simulator headless, the black-box tests against it. The same tests against `display-sim-wide`, the wide display's simulator (`GM_SIM_ENV`), on a second runner (a matrix over the two envs, since 2026-12-25: one after the other they passed the 30-minute limit). Limit 60 minutes per runner (2026-12-28): the wide one took up to 40. |
+| `sim` | code | apt `libsdl2-dev` (from universe, which the job enables because the `ubuntu-26.04` runner image does not, #215), `pip install websocket-client==1.8.0`, Node from `.nvmrc`, `build_webui.sh`, `display-sim`, then `fork/scripts/sim_tests/run_suite.py`: the simulator headless, the black-box tests against it. The same tests against `display-sim-wide`, the wide display's simulator (`GM_SIM_ENV`). Each simulator's tests are split over several runners, two for the plain one and three for the wide one (`run_suite.py --shard`, balanced by `fork/scripts/sim_tests/weights.txt`, since 2026-12-30, #588). A sixth runner builds `display-sim-wide-panel`, the wide display's own driver on a stand-in panel, and runs only `PanelDriverTests` (`run_suite.py -k`, since 2026-12-30, #629). Limit 30 minutes per runner. |
 | `stm32-sim` | stm32sim | The BlackPill simulator's Robot tests without the ones tagged `slow`, in two shards on two runners ([ADR 25](../adr/0025-ci-runs-the-blackpill-sim-robot.md)); below. Limit 30 minutes per shard. |
 | `web` | web | `npm ci`, `npm run lint:check`, `node --test`, `npm run build`. Among the tests, `web/test/catalogs.test.js` fails on a message in `web/src` that is in no `web/src/locales/*/messages.po`, which the built UI would show as its ID; `npm run i18n:extract` adds it. Empty translations pass. |
 | `web-browser` | web | `npm ci` in `web/` and `fork/web-tests/`, `npx playwright install --with-deps chromium firefox webkit` (universe enabled first, as in `sim`), then `npm test`: the built web UI in the three browsers against a mocked machine. A failed test runs once more with a trace; when the job fails, the report with screenshots and traces is the artifact `web-browser-report`, kept 14 days. |

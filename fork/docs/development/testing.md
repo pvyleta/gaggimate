@@ -71,9 +71,10 @@ OTA_CHAOS_URL=http://127.0.0.1:8765 OTA_LOAD_ITERATIONS=60 python3 -m platformio
 The fork's Python scripts that have host tests keep them next to the script, as `test_*.py`; the header of each says how
 to run it, usually `python -m unittest discover -s <folder> -p "test_*.py"`. For `fork/scripts/bench/gm.py`:
 `python -m unittest discover -s fork/scripts/bench -p "test_*.py"`, with no machine needed. CI's `doc-refs` job runs the
-tests of fourteen: `check_doc_refs.py`, `claude_review.py`, `shard_robot.py`, `coderabbit_wait.py`, `conflict_guard.py`,
-`check_wide_ui.py`, `upstream_reviews.py`, `check_upstream_stock.py`, `install_needs_owner.py`, `prepare_checkout.py`,
-`gm.py`, `drill.py`, `merge_module_image.py`, and `fork/scripts/build/test_slot_layout.py`, which holds the Python copies
+tests of fifteen: `check_doc_refs.py`, `claude_review.py`, `shard_robot.py`, the shards of `run_suite.py`
+(`test_shard_sim.py`), `coderabbit_wait.py`, `conflict_guard.py`, `check_wide_ui.py`, `upstream_reviews.py`,
+`check_upstream_stock.py`, `install_needs_owner.py`, `prepare_checkout.py`, `gm.py`, `drill.py`,
+`merge_module_image.py`, and `fork/scripts/build/test_slot_layout.py`, which holds the Python copies
 of the slot header layout to the bootloader's `gm_slots_logic.h`. Only the tests of `setup_ccache.ps1` run on the PC: they
 skip themselves off Windows.
 
@@ -141,6 +142,14 @@ bash fork/scripts/sim.sh stop
   `display-sim-wide`: the same firmware with the 536 × 240 layout from `fork/ui-wide/`
   ([ADR 47](../adr/0047-a-wide-touch-display-replaces-the-module.md)). `--wide test` runs the same tests against it, as
   CI's `sim` job does.
+- `--panel` in its place runs `display-sim-wide-panel` (#629): the wide layout with the display's own driver,
+  `fork/wide/WideDriver.cpp`, on stand-ins for the panel and the touch chip (`sim/panel/`). The driver's own moves run in
+  it: the sheet under the finger, the drinks row, a screen sliding in or out. `POST /sim/panel/record?on=1` keeps every
+  picture the panel shows until `on=0`, and `GET /sim/panel/record` returns them, each as its time in ms (4 bytes) and
+  every fourth pixel of every fourth row (134 × 60, 16 bits each). `PanelDriverTests` use it and run only there; CI's
+  `sim` job runs them. Not in it: the watcher task of the touch, the mouse (touch comes over `/sim/tap` and
+  `/api/display/tap` only) and the real panel's speed (a full picture takes 16 ms here). DERIVED from the code, sim-tested
+  2026-12-30.
 
 `bash fork/scripts/sim.sh run --headless --ota-offer` sets `GAGGIMATE_SIM_OTA_OFFER=1`:
 the simulator's stand-in for `GitHubOTA` then finds an update for both boards and reports the phases of `update()`. It
@@ -167,7 +176,9 @@ to 30 minutes (`run --wait SECONDS` changes that; 0 does not wait).
 `bash fork/scripts/sim.sh test` (in the background, about 3 minutes) builds, waits for its turn, starts the simulator on
 an empty state in a temporary folder (not the checkout's `sim_data/`), and runs the tests in `fork/scripts/sim_tests/`
 against it; it exits non-zero if one fails, and then keeps the folder with the simulator's `sim.log`. After `--` it passes
-`-k PATTERN`, `-v` and `-f` on to the test runner (`run_suite.py`). CI's `sim` job runs the same tests.
+`-k PATTERN`, `-v`, `-f` and `--shard N/M` (one part of the tests) on to the test runner (`run_suite.py`). CI's `sim`
+job runs the same tests, split over several runners by `fork/scripts/sim_tests/weights.txt`: add a new test class that
+takes over 30 seconds there.
 
 The tests talk to the simulator as the web UI and `gm.py` talk to the module, over HTTP and `/ws`. Since the mock runs on
 the PC's clock, they check what happens and ranges, never exact readings. There are two kinds:
@@ -179,6 +190,11 @@ the PC's clock, they check what happens and ranges, never exact readings. There 
 merge base with `upstream/master`), built with this checkout's web UI bundle. A test that fails on the fork but passes
 there is a regression the fork brought in. A display feature that the simulator can reach gets a test here, marked
 `@fork_only`.
+
+A test reads the screen and presses it through the calls the real wide display has too
+([remote-screen.md](../architecture/remote-screen.md)), with `gm.py`'s helpers: `screen_capture()` for the texts and the
+picture of one frame, `screen_find()` and `screen_wait_text()` for a text that shows, `screen_press_point()` for the button
+a text names, `screen_tap()` for a tap or a swipe, `screen_record()` for every frame drawn during an action (up to 64 frames or 512 KB, then it stops). Prefer a text to a pixel or a fixed point: `RemoteScreenTests` shows how.
 
 ### 3.4 When the simulator does not build
 
@@ -292,7 +308,8 @@ fail-safe and the task watchdog) and anything on mains always need the set-up in
 
 Put a build on the machine yourself when it needs a check there: publish it as a test build and install it with
 `python fork/scripts/bench/gm.py update <tag>`, after `fork/scripts/dev/install_needs_owner.py` has said whether the
-install needs the owner's yes (AGENTS.md, hard rule 5). Read the machine with `gm.py`, and the controller's log over Wi-Fi
+install needs the owner's yes (AGENTS.md, hard rule 5). Read the machine with `gm.py`, the wide display's screen with `gm.py display`
+([remote-screen.md](../architecture/remote-screen.md)), and the controller's log over Wi-Fi
 with `fork/scripts/bench/remote_log.py` ([fork/scripts/bench/README.md](../../scripts/bench/README.md)). Ask the owner
 only for what needs hands or eyes at the machine.
 

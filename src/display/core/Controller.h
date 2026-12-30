@@ -14,6 +14,7 @@
 #include <display/core/process/Process.h>
 #include <display/drivers/Driver.h>
 #include <display/util/ApChannel.h>
+#include <display/util/HomeWifiAnswer.h>
 #include <display/util/HomeWifiRetry.h>
 #include <memory>
 #include <mutex>
@@ -23,6 +24,9 @@
 #endif
 #ifdef GM_DRINKS
 #include <DrinkStore.h> // fork/display
+#endif
+#ifdef GM_STEAM_REFILL
+#include <SteamRefill.h> // fork/display
 #endif
 #ifndef GAGGIMATE_HEADLESS
 #include <display/ui/default/DefaultUI.h>
@@ -359,6 +363,9 @@ class Controller {
     float currentSteamTemp = 0.0f;
     float pressure = 0.0f;
     float targetPressure = 0.0f;
+#ifdef GM_STEAM_REFILL
+    steam_refill::Tracker steamRefill; // when the steam pump puts water back (#86); used by updateControl() only
+#endif
     float currentPuckFlow = 0.0f;
     float currentPumpFlow = 0.0f;
     float currentPumpPower = 0.0f;
@@ -424,6 +431,9 @@ class Controller {
     ApChannelWatch apChannelWatch;
     HomeWifiRetry homeWifiRetry;
     HomeWifiLoss homeWifiLoss;
+    HomeWifiUse homeWifiUse;
+    HomeWifiAnswer homeWifiAnswer;
+    bool homeWifiUnusable = false; // why the access point opened: joined, but without answers
     unsigned long wifiJoinStartedAt = 0;
     // WiFi up/down is signalled (flag only) from the Arduino WiFi event task and
     // acted on in loop(): doing server/socket/mDNS start-stop in that small-stack

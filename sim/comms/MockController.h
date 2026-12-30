@@ -26,6 +26,11 @@ class MockController {
         temperature = temp;
         heldTemp = hold ? temp : 0.0f;
     }
+    // Sim only (#86): the pressure reading held at `bar` while `hold`, else left to the model again.
+    void setPressure(float bar, bool hold) {
+        pressure = bar;
+        heldPressure = hold ? bar : -1.0f;
+    }
 
     SensorFn onSensor;
     VolumetricFn onVolumetric;
@@ -42,6 +47,7 @@ class MockController {
     float temperature = 21.0f;
     float targetTemp = 0.0f; // boiler setpoint (0 = off)
     float heldTemp = 0.0f;   // the boiler stays here while above 0
+    float heldPressure = -1.0f; // the pressure stays here while 0 or above
 
     PumpControlMode pumpMode = PumpControlMode::Power;
     float pumpPower = 0.0f;      // 0..100

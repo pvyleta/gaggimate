@@ -41,6 +41,8 @@ int main(int argc, char **argv) {
     }
 
     gm_sim_run_task("StorageFigures"); // WebUIPlugin's read of how full the storage is
+    gm_sim_run_task("UpdateCheck");    // WebUIPlugin's search for the latest release
+    gm_sim_run_task("SaveLog");        // the fork's display log goes to its file
     gm_sim_run_task("CtrlSlots");      // the fork's controller update at start runs against SimJ1's controller
     controller.setup(); // builds the UI, installs the SDL driver, marks screen ready
 
@@ -125,6 +127,22 @@ int main(int argc, char **argv) {
         const std::vector<uint8_t> bmp((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
         req->send(req->beginResponse(200, "image/bmp", bmp.data(), bmp.size()));
     });
+#ifdef GM_SIM_WIDE_PANEL
+    // Fork (#629): what the panel showed while the display's own driver moved pictures on it.
+    //   POST /sim/panel/record?on=1            keeps every picture the panel shows from now on; on=0 stops
+    //   GET  /sim/panel/record                 the pictures: for each the time in ms (4 bytes), then every fourth pixel of
+    //                                          every fourth row, 16 bits each
+    gm_web_sim_route("/sim/panel/record", [](AsyncWebServerRequest *req) {
+        SdlDriver *panel = SdlDriver::getInstance();
+        if (req->method() == HTTP_POST) {
+            panel->panelRecord(req->arg("on").toInt() != 0);
+            req->send(200, "text/plain", "ok\n");
+            return;
+        }
+        const std::vector<uint8_t> &pictures = panel->panelRecording();
+        req->send(req->beginResponse(200, "application/octet-stream", pictures.data(), pictures.size()));
+    });
+#endif
 #if defined(GM_WIDE_UI) && defined(GM_DRINKS)
     //   GET  /sim/screen                       "screen=N covered=0|1": the EEZ screen, and whether a drinks screen hides it
     gm_web_sim_route("/sim/screen", [](AsyncWebServerRequest *req) {
@@ -193,6 +211,16 @@ int main(int argc, char **argv) {
 #else
         req->send(200, "text/plain", "guard=0\n");
 #endif
+    });
+    //   POST /sim/pressure?bar=3.3&hold=1      the mock's pressure reading at 3.3 bar, held there with hold=1, else left
+    //   to the model again (#86: the pressure a steam wand leaves in the boiler)
+    gm_web_sim_route("/sim/pressure", [](AsyncWebServerRequest *req) {
+        if (req->method() != HTTP_POST || !req->hasArg("bar")) {
+            req->send(400, "text/plain", "POST /sim/pressure?bar=BAR[&hold=0|1]\n");
+            return;
+        }
+        controller.getClientController()->simulatePressure(req->arg("bar").toFloat(), req->arg("hold").toInt() != 0);
+        req->send(200, "text/plain", "ok\n");
     });
     gm_web_sim_route("/sim/controller/heater", [](AsyncWebServerRequest *req) {
         req->send(200, "text/plain", controller.getClientController()->lastBoilerStepResponse() + "\n");

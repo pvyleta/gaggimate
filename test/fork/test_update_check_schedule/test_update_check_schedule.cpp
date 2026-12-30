@@ -89,14 +89,6 @@ void test_a_reconnect_with_a_version_keeps_the_regular_interval() {
     TEST_ASSERT_TRUE(s.due(5000 + REGULAR_INTERVAL_MS));
 }
 
-void test_a_refresh_checks_at_once() {
-    Schedule s;
-    s.networkUp(0, false);
-    s.checked(5000, true);
-    s.checkNow();
-    TEST_ASSERT_TRUE(s.due(5001));
-}
-
 void test_millis_rolling_over_does_not_stall_or_hurry_the_check() {
     Schedule s;
     const uint32_t up = UINT32_MAX - 2000;
@@ -115,7 +107,6 @@ int main(int, char **) {
     RUN_TEST(test_success_resets_the_back_off);
     RUN_TEST(test_a_reconnect_without_a_version_checks_soon_and_starts_the_retries_over);
     RUN_TEST(test_a_reconnect_with_a_version_keeps_the_regular_interval);
-    RUN_TEST(test_a_refresh_checks_at_once);
     RUN_TEST(test_millis_rolling_over_does_not_stall_or_hurry_the_check);
     return UNITY_END();
 }

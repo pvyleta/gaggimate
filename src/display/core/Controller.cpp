@@ -14,6 +14,9 @@
 #ifdef GM_REMOTE_LOG
 #include <ControllerLog.h> // fork/display
 #endif
+#ifdef GM_DISPLAY_LOG
+#include <DisplayLog.h>
+#endif
 #ifdef GM_CONTROLLER_SLOTS
 #include <ControllerSlots.h>
 #endif
@@ -38,6 +41,9 @@
 #endif
 #ifdef GM_TOOL_RUN_CLEANUP
 #include <ToolRunCleanupPlugin.h>
+#endif
+#ifdef GM_REMOTE_SCREEN
+#include <RemoteScreen.h>
 #endif
 #include <display/core/process/BrewProcess.h>
 #include <display/core/process/GrindProcess.h>
@@ -71,6 +77,9 @@
 #include <display/drivers/HeadlessDriver.h>
 #elif defined(GAGGIMATE_SIM)
 #include <SdlDriver.h> // desktop SDL panel stands in for the hardware drivers
+#ifdef GM_SIM_WIDE_PANEL
+#include <WideDriver.h> // fork/wide
+#endif
 #elif defined(GM_WIDE_DISPLAY) // the fork's wide display (ADR 47)
 #include <WideDriver.h>
 #else
@@ -100,6 +109,9 @@ void Controller::setup() {
     if (!LittleFS.begin(true, "/littlefs", 16)) {
         Serial.println(F("An Error has occurred while mounting LittleFS"));
     }
+#ifdef GM_DISPLAY_LOG // the fork's: the display's own log, kept in RAM and flash (#615)
+    DisplayLog::instance().begin();
+#endif
 
     setupPanel();
 
@@ -144,6 +156,9 @@ void Controller::setup() {
 #ifdef GM_REMOTE_LOG // the fork's: before WebUIPlugin, whose server it adds routes to
     pluginManager->registerPlugin(&ControllerLog::instance());
 #endif
+#ifdef GM_DISPLAY_LOG // the fork's: before WebUIPlugin, for the same reason
+    pluginManager->registerPlugin(&DisplayLog::instance());
+#endif
     pluginManager->registerPlugin(new WebUIPlugin());
     if (settings.isMahlkonigActive()) {
         pluginManager->registerPlugin(new MahlkonigPlugin());
@@ -172,6 +187,10 @@ void Controller::setup() {
 #endif
 #ifdef GM_TOOL_RUN_CLEANUP // the fork's: puts the machine back after a pump tool whose page is gone (#513)
     pluginManager->registerPlugin(new ToolRunCleanupPlugin());
+#endif
+#ifdef GM_REMOTE_SCREEN // the fork's: the screen read over the web server (fork/display/RemoteScreen.h)
+    pluginManager->on("webui:server:setup",
+                      [](Event const &event) { remote_screen::routes(*event.getPointer<AsyncWebServer>("server")); });
 #endif
 #ifdef GM_DRINKS // the fork's: what a drink does around its shot (#386)
     pluginManager->registerPlugin(&DrinksPlugin::instance());
@@ -251,7 +270,11 @@ void Controller::setupPanel() {
     driver = HeadlessDriver::getInstance(); // no panel, only the board's SD slot and controller UART
     driver->init();
 #elif defined(GAGGIMATE_SIM)
+#ifdef GM_SIM_WIDE_PANEL // fork: the wide display's own driver, on a stand-in for its panel (sim/panel/)
+    driver = WideDriver::getInstance();
+#else
     driver = SdlDriver::getInstance(); // desktop SDL panel
+#endif
     driver->init();
 #elif defined(GM_WIDE_DISPLAY)
     driver = WideDriver::getInstance();
@@ -689,7 +712,7 @@ void Controller::searchApChannel() {
         const int found = WiFi.scanComplete(); // negative when it failed or is not through
         if (found == WIFI_SCAN_RUNNING && millis() - apScanStartedAt < WIFI_AP_SCAN_TIMEOUT_MS)
             return;
-        apChannel = {};
+        apChannel.startSearch();
         for (int i = 0; i < found; i++)
             apChannel.add(WiFi.channel(i), WiFi.RSSI(i));
         WiFi.scanDelete();
@@ -712,7 +735,7 @@ void Controller::searchApChannel() {
     if (!isApConnection) {
         startAccessPoint(apChannel.best());
         if (settings.getWifiSsid() != "" && settings.getWifiPassword() != "")
-            homeWifiRetry.start(millis());
+            homeWifiRetry.start(millis(), homeWifiUnusable);
     } else {
         if (!apChannel.allLoud() && apChannel.best() != apChannelInUse) // without a quiet one a move gains nothing
             openAccessPoint(apChannel.best());
@@ -727,12 +750,21 @@ void Controller::pollWifiJoin() {
     }
     if (isApConnection) {
         // A process or an update needs the radio, or its timing, more than the home network does.
-        switch (homeWifiRetry.update(millis(), WiFi.softAPgetStationNum() > 0, isActive() || updating)) {
+        switch (
+            homeWifiRetry.update(millis(), WiFi.softAPgetStationNum() > 0, isActive() || updating, homeWifiAnswer.answered())) {
         case HomeWifiRetry::Action::Begin:
             ESP_LOGI(LOG_TAG, "Trying the home WiFi again");
             WiFi.begin(settings.getWifiSsid(), settings.getWifiPassword());
             break;
+        case HomeWifiRetry::Action::Ask:
+            homeWifiAnswer.ask();
+            break;
+        case HomeWifiRetry::Action::Accept:
+            leaveAccessPoint();
+            return;
         case HomeWifiRetry::Action::GiveUp:
+            if (WiFi.status() == WL_CONNECTED)
+                ESP_LOGI(LOG_TAG, "Home WiFi joined, but it does not answer");
             WiFi.disconnect();
             break;
         case HomeWifiRetry::Action::None:
@@ -744,14 +776,21 @@ void Controller::pollWifiJoin() {
         if (apChannelWatch.isDue(millis(), inUse, homeWifiRetry.isTrying())) {
             const int noise = channelNoise(apChannelInUse);
             ESP_LOGI(LOG_TAG, "Noise on the access point's channel %u: %d dBm", apChannelInUse, noise);
-            if (apChannelWatch.measured(noise))
+            if (apChannelWatch.measured(noise)) {
+                apChannel.markLoud(apChannelInUse);
                 scanForApChannel();
+            }
         }
         return;
     }
     if (!wifiJoining) {
-        if (homeWifiLoss.isLost(millis(), WiFi.status() == WL_CONNECTED, isActive() || updating)) {
-            ESP_LOGI(LOG_TAG, "Home WiFi is lost, opening the access point");
+        const bool busy = isActive() || updating;
+        if (homeWifiUse.shouldAsk(millis(), homeWifiAnswer.answered(), busy))
+            homeWifiAnswer.ask();
+        homeWifiUnusable = homeWifiUse.isUnusable();
+        const bool lost = homeWifiLoss.isLost(millis(), WiFi.status() == WL_CONNECTED, busy);
+        if (lost || (homeWifiUnusable && !busy)) {
+            ESP_LOGI(LOG_TAG, "Home WiFi %s, opening the access point", homeWifiUnusable ? "does not answer" : "is lost");
             giveUpHomeWifi();
         }
         return;
@@ -772,7 +811,7 @@ void Controller::giveUpHomeWifi() {
     scanForApChannel();
 }
 
-// The home Wi-Fi answered while the access point was open: from here on as after a join at the start.
+// The home Wi-Fi works again while the access point is open: from here on as after a join at the start.
 void Controller::leaveAccessPoint() {
     ESP_LOGI(LOG_TAG, "Home WiFi is back, closing the access point");
     homeWifiRetry.stop();
@@ -780,9 +819,11 @@ void Controller::leaveAccessPoint() {
     WiFi.softAPdisconnect(true);
     WiFi.setAutoReconnect(true);
     onWifiJoined();
+    pluginManager->trigger("controller:wifi:connect", "AP", 0);
 }
 
 void Controller::onWifiJoined() {
+    homeWifiUse.start(millis());
     ESP_LOGI(LOG_TAG, "Connected to %s with IP address %s", settings.getWifiSsid().c_str(), WiFi.localIP().toString().c_str());
     configTzTime(resolve_timezone(settings.getTimezone()), NTP_SERVER);
     setenv("TZ", resolve_timezone(settings.getTimezone()), 1);
@@ -862,9 +903,10 @@ void Controller::loop() {
     }
     if (wifiConnectedPending) {
         wifiConnectedPending = false;
-        if (isApConnection && WiFi.status() == WL_CONNECTED) // not for a join that came just as the start gave up
-            leaveAccessPoint();
-        pluginManager->trigger("controller:wifi:connect", "AP", isApConnection ? 1 : 0);
+        if (!isApConnection)
+            pluginManager->trigger("controller:wifi:connect", "AP", 0);
+        else if (WiFi.status() == WL_CONNECTED) // not for a join that came just as the start gave up
+            homeWifiRetry.joined(millis());
     }
 
     warnings.loop();
@@ -1638,9 +1680,17 @@ void Controller::updateControl() {
     relay.index = 0;
 
     bool handled = false;
+#ifdef GM_STEAM_REFILL
+    if (!active || proc->getType() != MODE_STEAM)
+        steamRefill.reset(); // the next steaming starts from the pressure it finds
+#endif
     if (active && systemInfo.capabilities.pressure) {
         if (proc->getType() == MODE_STEAM) {
             targetPressure = settings.getSteamPumpCutoff();
+#ifdef GM_STEAM_REFILL
+            // The pump starts when the pressure falls from what the closed boiler held, and runs until it is back (#86)
+            targetPressure = steamRefill.limit(pressure, getTargetTemp(), targetPressure, millis());
+#endif
             targetFlow = proc->getPumpValue() * 0.1f;
             relay.open = false;
             pump.mode = PumpControlMode::Flow; // flow target, pressure as the limit

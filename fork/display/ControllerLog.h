@@ -7,7 +7,7 @@
 // remote-log.md 2.3.
 #ifdef GM_REMOTE_LOG
 
-#include "LogTextRing.h"
+#include "LogStore.h"
 #include <Arduino.h>
 #include <GaggiMateClient.h>
 #include <UartLog.h>
@@ -37,13 +37,12 @@ class ControllerLog : public Plugin {
 
     static constexpr size_t PSRAM_BYTES = 32 * 1024;
     static constexpr size_t INTERNAL_BYTES = 8 * 1024;
-    static constexpr size_t MAX_REPLY_BYTES = 16 * 1024; // of one /api/controller/log answer
-    static constexpr uint32_t READ_WAIT_MS = 100;        // the web server's task waits no longer for the ring
+    static constexpr uint32_t READ_WAIT_MS = 100; // the web server's task waits no longer for the console
 
     UartTransport *_uart = nullptr;
-    SemaphoreHandle_t _mutex = nullptr; // guards _ring and _console
-    LogTextRing _ring;
-    gm_uart_log::TextTracker _tracker; // pump task only
+    LogStore _log;
+    SemaphoreHandle_t _consoleMutex = nullptr; // guards _console
+    gm_uart_log::TextTracker _tracker;         // pump task only
     std::atomic<bool> _linkUp{false};
     bool _failed = false;       // no memory for the log: the routes say so
     bool _subscribeDue = false; // pump task only: not sent yet
@@ -57,10 +56,6 @@ class ControllerLog : public Plugin {
     void handleLog(AsyncWebServerRequest *request);
     void handleConsole(AsyncWebServerRequest *request);
 
-    // The offsets of a reply: from `from`, or the newest bytes from a whole line on if `fromGiven` is false. False if the
-    // ring is busy.
-    bool span(uint64_t from, bool fromGiven, uint64_t &start, uint64_t &next);
-    bool copy(uint64_t from, char *out, size_t length); // LogTextRing::copy(); false if the ring is busy
     // Queue characters for the controller's serial command handler; false if the link is down or the queue is full.
     bool queueConsole(const char *chars, size_t length);
 
@@ -68,7 +63,6 @@ class ControllerLog : public Plugin {
     void pumpStep();                                    // pump task
     void sendConsole();                                 // pump task
     void subscribe();                                   // pump task
-    void append(const char *text, size_t length);
 };
 
 #endif // GM_REMOTE_LOG
