@@ -178,7 +178,7 @@ After `--` it passes `-k PATTERN`, `-v`, `-f`, `--jobs N` and `--speed X` on to 
 `sim` job runs the same tests.
 
 - Each test class and each `boot_*.py` file gets a simulator of its own, on an empty state in a temporary folder (not the
-  checkout's `sim_data/`). Eight run at a time, on ports from 18080 up.
+  checkout's `sim_data/`). Eight run at a time, each on a free port.
 - Their clocks run 8 times as fast as the PC's. In a test, `import simtime as time`: `time.sleep(1)` is then a second
   of the simulator's. A test that fails only on the fast clock passes with `--speed 1`: give it a wait for what it looks
   for, in place of a fixed sleep.

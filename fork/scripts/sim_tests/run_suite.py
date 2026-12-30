@@ -24,9 +24,9 @@ import collections
 import concurrent.futures
 import json
 import os
-import queue
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -39,7 +39,6 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))  # fork/scripts/sim_tests
 PORT = 8080  # the simulator's own (sim/web/ESPAsyncWebServer.cpp)
-FIRST_PORT = 18080  # the parts' simulators, from here up: a simulator that somebody uses on 8080 does not matter to them
 DEFAULT_JOBS = 8  # they mostly wait: eight take about two CPUs
 DEFAULT_SPEED = 8.0
 STOPPED = 3  # a part's exit status when its simulator was stopped from outside (sim.sh stop)
@@ -75,6 +74,11 @@ def simulator_program():
     # GM_SIM_ENV picks another simulator env, such as display-sim-wide (the wide display, ADR 47).
     env = os.environ.get("GM_SIM_ENV") or "display-sim"
     return os.path.join(os.path.abspath(workspace), "build", env, "program")
+
+
+def free_port():
+    with socket.create_server(("127.0.0.1", 0)) as server:
+        return server.getsockname()[1]
 
 
 def port_answers(timeout=1.0, port=PORT):
@@ -187,12 +191,13 @@ def run_tests(tests, args):
 
 def run_part(args):
     """In a process of its own: one part, on a new simulator."""
+    port = free_port() if args.target == "fork" else PORT  # upstream's simulator has only the one
     # Before the simulator starts: its clock runs on while Python imports the tests.
-    tests = load_tests(args.target, args.patterns, args.port)[args.part]
+    tests = load_tests(args.target, args.patterns, port)[args.part]
     if skipped_whole(tests):
         return 0 if run_tests(tests, args) else 1
-    if port_answers(port=args.port):
-        sys.exit(f"run_suite.py: something already answers on port {args.port}; stop that simulator first")
+    if port_answers(port=port):
+        sys.exit(f"run_suite.py: something already answers on port {port}; stop that simulator first")
     sys.path.insert(0, os.path.join(HERE, "..", "bench"))
     import gm
     import simtime
@@ -209,13 +214,13 @@ def run_part(args):
             f.write("logged before the power-off\n")  # the display's log of the run before (boot_wifi_never.py)
     try:
         process = start_simulator(simulator_program(), folder, log_path, args.start_timeout, settings, environment,
-                                  port=args.port)
+                                  port=port)
     except RuntimeError as e:
         sys.exit(f"run_suite.py: {e}; its output: {log_path}")
     passed = stopped = False
     try:
         if args.target == "fork" and args.part not in boot:
-            wait_for_update_at_start(process, args.update_timeout, args.port)
+            wait_for_update_at_start(process, args.update_timeout, port)
         passed = run_tests(tests, args)
         if process.poll() is not None and args.part != "boot_save_and_restart":
             print(f"run_suite.py: the simulator ended during the tests (exit status {process.returncode})",
@@ -236,9 +241,6 @@ def run_part(args):
 
 def run_parts(args, parts):
     """Every part in a process of its own, args.jobs at a time. Returns the names of those that failed."""
-    ports = queue.SimpleQueue()
-    for i in range(args.jobs):
-        ports.put(FIRST_PORT + i if args.target == "fork" else PORT)
     command = [sys.executable, os.path.abspath(__file__), "--target", args.target]
     command += [f"-k={pattern}" for pattern in args.patterns] + ["-v"] * args.verbose + ["-f"] * args.failfast
     command += [f"--start-timeout={args.start_timeout}", f"--update-timeout={args.update_timeout}"]
@@ -249,13 +251,9 @@ def run_parts(args, parts):
     def run(part):
         if stop_all.is_set():
             return None, 0
-        port = ports.get()
         started = time.monotonic()
-        try:
-            result = subprocess.run([*command, "--part", part, "--port", str(port)], env=environment, text=True,
-                                    encoding="utf-8", errors="replace", stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        finally:
-            ports.put(port)
+        result = subprocess.run([*command, "--part", part], env=environment, text=True, encoding="utf-8",
+                                errors="replace", stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         if result.returncode == STOPPED or (result.returncode and args.failfast):
             stop_all.set()
         return result, time.monotonic() - started
@@ -292,7 +290,6 @@ def main():
     parser.add_argument("--update-timeout", type=float, default=120,
                         help="seconds for the fork's controller update at start to confirm, before the first test")
     parser.add_argument("--part", help=argparse.SUPPRESS)  # how run_parts() starts this script again
-    parser.add_argument("--port", type=int, default=PORT, help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.part:
         return run_part(args)
