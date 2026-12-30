@@ -1573,6 +1573,11 @@ class DrinksScreenTest(SimTestCase):
         b, g, r = bmp[i], bmp[i + 1], bmp[i + 2]
         return r, g, b
 
+    def save(self, name):
+        if os.environ.get("GM_SIM_SHOT_DIR"):
+            with open(os.path.join(os.environ["GM_SIM_SHOT_DIR"], f"{name}.bmp"), "wb") as f:
+                f.write(self.post("/sim/screenshot"))
+
     def dark_pixels(self, x0, y0, x1, y1):
         bmp = self.post("/sim/screenshot")
         offset, width, height, bpp = struct.unpack("<I", bmp[10:14])[0], *struct.unpack("<ii", bmp[18:26]), bmp[28]
@@ -1651,6 +1656,55 @@ class DrinksScreenTest(SimTestCase):
         self.tap(*self.STOP)
         self.wait(["process.active==false"], 5, "the stop button")
         time.sleep(1.0)
+
+
+@fork_only
+@unittest.skipUnless(WIDE, "the wide display's drinks home (GM_SIM_ENV=display-sim-wide)")
+class DrinksToolRunTests(DrinksScreenTest):
+    """#645: a pump tool of the web UI (web/src/utils/toolProfile.js) says what runs, and shows no drink."""
+
+    def run_tool(self, profile_id, label, utility, shown, picture, seconds=60):
+        self.home([{"id": "t-a", "name": "A", "weight": 36}])
+        previous = self.default_profile()["id"]
+        profile = {"id": profile_id, "label": label, "type": "pro", "temperature": 20, "utility": utility, "phases": [
+            {"name": "Measure 1 bar", "phase": "brew", "valve": 0, "duration": seconds, "temperature": 0,
+             "transition": {"type": "instant", "duration": 0, "adaptive": True},
+             "pump": {"target": "pressure", "pressure": 1, "flow": 0}}]}
+        self.assertFalse(self.m.request("req:profiles:save", {"profile": profile}, timeout=10).get("error"))
+
+        def restore():
+            self.m.send({"tp": "req:process:deactivate"})
+            self.wait(["process.active==false"], 10, "the run stops")
+            gm.set_mode(self.m, "standby")  # as the tool's page does after a run
+            self.select_profile(previous)
+            self.m.request("req:profiles:delete", {"id": profile_id}, timeout=10)
+
+        self.addCleanup(restore)
+        self.select_profile(profile_id)
+        self.m.send({"tp": "req:process:activate", "ignoreWarnings": True})
+        self.wait(["process.active==true"], 10, "the run starts")
+        ui = gm.screen_wait_text(self.m, shown + " in progress", timeout=5)
+        self.assertIsNotNone(ui, "the run is not named")
+        self.assertEqual(gm.screen_find(ui, label), [], "the profile's label shows")
+        self.save(picture)
+
+    def test_a_calibration_run_says_so(self):
+        self.run_tool("pump-flow-calibration-run", "[Calibration] 1 bar, 60 s", False, "Calibration", "tool-calibration", 10)
+        # The module keeps the ended run until the page puts the machine back; it drops a utility one at once.
+        ui = gm.screen_wait_text(self.m, "Calibration run ended", timeout=20)
+        self.assertIsNotNone(ui, "the run's end is not named")
+        self.assertEqual(gm.screen_find(ui, "Graph"), [], "a shot's summary shows")
+
+    def test_the_calibrations_set_up_run_says_so(self):
+        self.run_tool("pump-flow-calibration-setup", "[Calibration] Set 1 bar", True, "Calibration", "tool-setup")
+
+    def test_a_cooling_run_says_so(self):
+        self.run_tool("boiler-cooling", "[Utility] Cool the boiler", True, "Cooling", "tool-cooling")
+        self.stop()
+        self.assertIsNotNone(gm.screen_wait_text(self.m, "Cooling in progress", gone=True, timeout=5), "it still shows")
+
+    def test_a_tube_fill_says_so(self):
+        self.run_tool("tube-fill", "[Utility] Tube fill", True, "Tube fill", "tool-tube-fill")
 
 
 @fork_only
@@ -2167,11 +2221,6 @@ class DrinksHotBoilerTests(DrinksScreenTest):
 
     def asking(self):
         return self.colour_near(self.ASK_BG, 10, 50, 30, 70, 6)
-
-    def save(self, name):
-        if os.environ.get("GM_SIM_SHOT_DIR"):
-            with open(os.path.join(os.environ["GM_SIM_SHOT_DIR"], f"{name}.bmp"), "wb") as f:
-                f.write(self.post("/sim/screenshot"))
 
     def bright(self, bmp, x0, y0, x1, y1):
         """Which pixels of a part of the screen are lit, as one string: the same text gives the same string."""
