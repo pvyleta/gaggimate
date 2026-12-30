@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import gm  # noqa: E402  (fork/scripts/bench/gm.py)
 from drinks_boot import red_wifi_icon_shows  # noqa: E402
 
-WIDE = os.environ.get("GM_SIM_ENV") == "display-sim-wide"
+WIDE = os.environ.get("GM_SIM_ENV", "").startswith("display-sim-wide")
 
 
 class WifiBackTests(unittest.TestCase):

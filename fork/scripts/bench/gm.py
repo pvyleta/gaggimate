@@ -1440,10 +1440,13 @@ def display_json(m, method, path, missing):
 
 
 def mark_shown(objects):
-    """Set "shown" on every object: False when something drawn later covers its middle. The list is in drawing order."""
+    """Set "shown" on every object: False when it is off the panel or something drawn later covers its middle.
+
+    The list is in drawing order, and an object off the panel has no width or no height left.
+    """
     for index, item in enumerate(objects):
         x, y = item["x"] + item["w"] // 2, item["y"] + item["h"] // 2
-        item["shown"] = not any(o.get("covers") and o["x"] <= x < o["x"] + o["w"] and o["y"] <= y < o["y"] + o["h"]
+        item["shown"] = item["w"] > 0 and item["h"] > 0 and not any(o.get("covers") and o["x"] <= x < o["x"] + o["w"] and o["y"] <= y < o["y"] + o["h"]
                                 for o in objects[index + 1:])
     return objects
 

@@ -125,6 +125,22 @@ int main(int argc, char **argv) {
         const std::vector<uint8_t> bmp((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
         req->send(req->beginResponse(200, "image/bmp", bmp.data(), bmp.size()));
     });
+#ifdef GM_SIM_WIDE_PANEL
+    // Fork (#629): what the panel showed while the display's own driver moved pictures on it.
+    //   POST /sim/panel/record?on=1            keeps every picture the panel shows from now on; on=0 stops
+    //   GET  /sim/panel/record                 the pictures: for each the time in ms (4 bytes), then every fourth pixel of
+    //                                          every fourth row, 16 bits each
+    gm_web_sim_route("/sim/panel/record", [](AsyncWebServerRequest *req) {
+        SdlDriver *panel = SdlDriver::getInstance();
+        if (req->method() == HTTP_POST) {
+            panel->panelRecord(req->arg("on").toInt() != 0);
+            req->send(200, "text/plain", "ok\n");
+            return;
+        }
+        const std::vector<uint8_t> &pictures = panel->panelRecording();
+        req->send(req->beginResponse(200, "application/octet-stream", pictures.data(), pictures.size()));
+    });
+#endif
 #if defined(GM_WIDE_UI) && defined(GM_DRINKS)
     //   GET  /sim/screen                       "screen=N covered=0|1": the EEZ screen, and whether a drinks screen hides it
     gm_web_sim_route("/sim/screen", [](AsyncWebServerRequest *req) {

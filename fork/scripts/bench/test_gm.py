@@ -869,6 +869,10 @@ class ScreenTests(unittest.TestCase):
         self.assertEqual([o["text"] for o in gm.screen_texts(ui)], ["93°", "Go", "Alpha", "Beta"])
         self.assertEqual(gm.screen_texts(ui, hidden=True)[1]["text"], "Brew")
 
+    def test_a_text_off_the_panel_does_not_show(self):
+        off = {"layer": "top", "type": "label", "d": 6, "x": 536, "y": 159, "w": 0, "h": 31, "text": "Gamma"}
+        self.assertFalse(gm.mark_shown([off])[0]["shown"])
+
     def test_find_ignores_case_and_takes_a_part(self):
         ui = self.ui()
         self.assertEqual(len(gm.screen_find(ui, "alp")), 1)

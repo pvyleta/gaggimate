@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstring>
 #include <display/drivers/common/LV_Helper.h>
+#include <esp32-hal-psram.h>
 #include <esp_heap_caps.h>
 #include <esp_log.h>
 #ifdef GM_REMOTE_TOUCH
@@ -96,6 +97,10 @@ void startI2c(I2cStart &start) {
 // then, its state is lost, and the interrupt fires without end until the watchdog restarts the display. On the core of the
 // tasks that read the touch, the interrupt always finishes first (#535).
 void startI2cOnTouchCore(I2cStart &start) {
+#ifdef GAGGIMATE_SIM // one thread there, and no interrupt
+    startI2c(start);
+    return;
+#endif
     start.caller = xTaskGetCurrentTaskHandle();
     const auto task = [](void *arg) {
         auto *s = static_cast<I2cStart *>(arg);
@@ -398,6 +403,9 @@ template <typename Show> void WideDriver::followUntilLifted(Show show, uint32_t 
 
 // LVGL can take longer to draw the new picture than a quick swipe lasts, so a task of its own follows the finger meanwhile.
 void WideDriver::startWatching() {
+#ifdef GAGGIMATE_SIM // the simulator has no second task: the finger is read again when the picture is drawn (#629)
+    return;
+#endif
     if (watcher == nullptr) {
         watcherDone = xSemaphoreCreateBinary();
         if (watcherDone == nullptr ||

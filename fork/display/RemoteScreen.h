@@ -31,6 +31,8 @@ void routes(AsyncWebServer &server);
 // The driver's way to put a finger on its panel: from (x0, y0) to (x1, y1) in `ms`, 0 for the usual time.
 using Touch = void (*)(int x0, int y0, int x1, int y1, uint32_t ms);
 void touchWith(Touch touch);
+// Puts that finger on the panel; nothing without a driver that takes one.
+void touch(int x0, int y0, int x1, int y1, uint32_t ms);
 
 } // namespace remote_screen
 

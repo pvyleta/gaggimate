@@ -41,7 +41,7 @@ std::atomic<uint32_t> asked{0}; // the newest id a caller was given
 Frame next;
 void (*drawTo)(lv_disp_drv_t *, const lv_area_t *, lv_color_t *) = nullptr; // the driver's flush while ours stands in
 
-Touch touch = nullptr;
+Touch touchOf = nullptr; // the driver's
 
 const char *typeOf(const lv_obj_t *obj) {
     if (lv_obj_check_type(obj, &lv_label_class))
@@ -320,7 +320,7 @@ String info() {
     out += static_cast<unsigned long>(millis());
     out += ",\"touch\":";
 #ifdef GM_REMOTE_TOUCH
-    out += touch != nullptr ? "true" : "false";
+    out += touchOf != nullptr ? "true" : "false";
 #else
     out += "false";
 #endif
@@ -338,7 +338,12 @@ void begin() {
     }
 }
 
-void touchWith(Touch with) { touch = with; }
+void touchWith(Touch with) { touchOf = with; }
+
+void touch(int x0, int y0, int x1, int y1, uint32_t ms) {
+    if (touchOf != nullptr)
+        touchOf(x0, y0, x1, y1, ms);
+}
 
 void routes(AsyncWebServer &server) {
     server.on("/api/display/capture", [](AsyncWebServerRequest *request) {
@@ -416,7 +421,7 @@ void routes(AsyncWebServer &server) {
             request->send(400, "text/plain", "POST /api/display/tap?x=N&y=N[&tox=N&toy=N][&ms=N]\n");
             return;
         }
-        if (touch == nullptr) {
+        if (touchOf == nullptr) {
             request->send(503, "text/plain", "this display's driver takes no remote touch\n");
             return;
         }
