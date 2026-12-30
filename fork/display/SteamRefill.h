@@ -22,7 +22,7 @@
 // The heater does not always deliver what it is asked for: the owner's got no power for up to a minute at a time (#649), and
 // the balance then reads far too much steam. Two things catch that. With the knob shut the boiler's temperature shows whether
 // the heat arrives; if it does not, the balance leaves the heater out until steam could no longer explain the pressure.
-// And the steam through one opening is in proportion to the absolute pressure, so the rate per bar only creeps up unless
+// And the steam through one opening is in proportion to the absolute pressure, so the rate per bar only climbs slowly unless
 // the knob is opened further.
 //
 // All of this is an estimate, so the flow stays between a quarter and twice the setting's. The pump's pressure limit follows
@@ -61,8 +61,10 @@ constexpr float MISSING_KW = 0.3f;
 constexpr float LEAST_FLOW = 0.25f;
 constexpr float MOST_FLOW = 2.0f;
 constexpr float MOST_FLOW_FULL = 1.0f;
-// How fast the steam per bar may grow through a knob that nobody opened further.
-constexpr float CREEP_PER_S = 0.02f;
+// How the steam per bar follows its estimate through a knob that nobody opened further: down over some seconds, because the
+// boiler can throw the pressure up by half a bar for a moment while steam leaves (2026-12-30), and up by this much a second.
+constexpr float DOWN_S = 3.0f;
+constexpr float UP_PER_S = 0.006f;
 constexpr float LEAST_STEAM_PER_BAR = 0.01f;
 // Less steam than this for SHUT_MS means that the knob is shut.
 constexpr float NO_STEAM_G_PER_S = 0.05f;
@@ -136,7 +138,7 @@ class Tracker {
                 heatArrives = heatShort() < MISSING_KW;
             if (moved <= -STEP_BAR || now.pressureBar < std::min(resting, steam) - DROP_BAR) {
                 open = true;
-                limitBar = now.pressureBar + HEADROOM_BAR;
+                limitBar = std::min(now.pressureBar + HEADROOM_BAR, resting);
                 opened(nowMs);
             }
         } else if (moved <= -STEP_BAR) {
@@ -274,8 +276,13 @@ class Tracker {
             shut(bar);
             return;
         }
-        perBar = std::min(perBar * (1.0f + CREEP_PER_S * dt), steam / (std::max(0.0f, bar) + 1.01325f));
-        perBar = std::max(perBar, LEAST_STEAM_PER_BAR);
+        const float seen = std::max(LEAST_STEAM_PER_BAR, steam / (std::max(0.0f, bar) + 1.01325f));
+        if (perBar >= UNKNOWN)
+            perBar = seen;
+        else if (seen < perBar)
+            perBar += (seen - perBar) * std::min(1.0f, dt / DOWN_S);
+        else
+            perBar = std::min(seen, perBar + UP_PER_S * dt);
     }
 };
 
