@@ -869,6 +869,10 @@ class ScreenTests(unittest.TestCase):
         self.assertEqual([o["text"] for o in gm.screen_texts(ui)], ["93°", "Go", "Alpha", "Beta"])
         self.assertEqual(gm.screen_texts(ui, hidden=True)[1]["text"], "Brew")
 
+    def test_a_text_off_the_panel_does_not_show(self):
+        off = {"layer": "top", "type": "label", "d": 6, "x": 536, "y": 159, "w": 0, "h": 31, "text": "Gamma"}
+        self.assertFalse(gm.mark_shown([off])[0]["shown"])
+
     def test_a_recording_too_short_for_its_action_is_refused(self):
         with self.assertRaises(gm.GmError):
             gm.screen_record(None, 0.05, lambda: None)

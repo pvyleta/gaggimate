@@ -4,6 +4,7 @@
 #include <SD_MMC.h>
 #include <algorithm>
 #include <cstdlib>
+#include <cstring>
 #include <display/main.h>
 #include <lvgl.h>
 #ifdef GM_REMOTE_TOUCH
@@ -49,6 +50,11 @@ static int s_tapReads = 0;
 static int s_tapLeft = 0;
 static int s_tapX0 = 0, s_tapY0 = 0, s_tapX1 = 0, s_tapY1 = 0;
 static bool s_quit = false;
+#ifdef GM_SIM_WIDE_PANEL
+static std::vector<uint16_t> s_panel(DISP_W *DISP_H); // what the panel shows
+static bool s_recording = false;
+static std::vector<uint8_t> s_recorded;
+#endif
 
 static void disp_flush(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t *color_p) {
     SDL_Rect r{area->x1, area->y1, area->x2 - area->x1 + 1, area->y2 - area->y1 + 1};
@@ -72,7 +78,7 @@ static void mouse_read(lv_indev_drv_t *drv, lv_indev_data_t *data) {
     data->state = s_mousePressed ? LV_INDEV_STATE_PR : LV_INDEV_STATE_REL;
 }
 
-void SdlDriver::init() {
+static void openSdlWindow() {
     if (SDL_Init(SDL_INIT_VIDEO) != 0) {
         fprintf(stderr, "SDL_Init failed: %s\n", SDL_GetError());
         exit(1);
@@ -99,6 +105,10 @@ void SdlDriver::init() {
         }
         SDL_UpdateTexture(s_mask, nullptr, px.data(), DISP_W * (int)sizeof(uint32_t));
     }
+}
+
+void SdlDriver::init() {
+    openSdlWindow();
 
     lv_init();
     s_buf = (lv_color_t *)malloc(DISP_W * DISP_H * sizeof(lv_color_t));
@@ -194,6 +204,59 @@ bool SdlDriver::installSDCard() { return SD_MMC.begin("/sdcard", true, false); }
 
 bool SdlDriver::shouldQuit() const { return s_quit; }
 
+#ifdef GM_SIM_WIDE_PANEL
+// The simulator's own taps go the way of the display's remote finger: the driver asks for it in its touch chip's place.
+void SdlDriver::tap(int x, int y, int toX, int toY, int reads) {
+    remote_screen::touch(x, y, toX, toY, reads > 0 ? reads * 30 : 0);
+}
+
+void SdlDriver::openWindow() { openSdlWindow(); }
+
+void SdlDriver::panelWrite(int x, int y, int w, int h, const uint16_t *pixels) {
+    if (x < 0 || y < 0 || w <= 0 || h <= 0 || x + w > DISP_W || y + h > DISP_H)
+        return;
+    const SDL_Rect r{x, y, w, h};
+    SDL_UpdateTexture(s_texture, &r, pixels, w * (int)sizeof(uint16_t));
+    for (int row = 0; row < h; row++)
+        memcpy(&s_panel[(y + row) * DISP_W + x], pixels + row * w, w * sizeof(uint16_t));
+}
+
+void SdlDriver::panelFill(uint16_t color) {
+    std::fill(s_panel.begin(), s_panel.end(), color);
+    SDL_UpdateTexture(s_texture, nullptr, s_panel.data(), DISP_W * (int)sizeof(uint16_t));
+}
+
+// One record: the time in ms, then every fourth pixel of every fourth row.
+static void recordPanel() {
+    const uint32_t at = millis();
+    const auto *bytes = reinterpret_cast<const uint8_t *>(&at);
+    s_recorded.insert(s_recorded.end(), bytes, bytes + sizeof(at));
+    for (int y = 0; y < DISP_H; y += 4)
+        for (int x = 0; x < DISP_W; x += 4) {
+            const uint16_t pixel = s_panel[y * DISP_W + x];
+            s_recorded.push_back(static_cast<uint8_t>(pixel));
+            s_recorded.push_back(static_cast<uint8_t>(pixel >> 8));
+        }
+}
+
+void SdlDriver::panelShow() {
+    SDL_RenderClear(s_renderer);
+    SDL_RenderCopy(s_renderer, s_texture, nullptr, nullptr);
+    SDL_RenderPresent(s_renderer);
+    if (s_recording && s_recorded.size() < 64u * 1024 * 1024)
+        recordPanel();
+}
+
+void SdlDriver::panelRecord(bool on) {
+    s_recording = on;
+    if (!on)
+        return;
+    s_recorded.clear();
+    recordPanel(); // what the panel shows at the start, so a recording is never empty
+}
+
+const std::vector<uint8_t> &SdlDriver::panelRecording() const { return s_recorded; }
+#else
 void SdlDriver::tap(int x, int y, int toX, int toY, int reads) {
     // Two reads pressed make a click and stay short of a long press; a swipe moves over eight.
     s_tapX0 = x;
@@ -205,6 +268,7 @@ void SdlDriver::tap(int x, int y, int toX, int toY, int reads) {
     s_mouseX = toX;
     s_mouseY = toY;
 }
+#endif
 
 bool SdlDriver::screenshot(const char *path) {
     SDL_SetRenderDrawColor(s_renderer, BEZEL_R, BEZEL_G, BEZEL_B, 0xFF);

@@ -282,6 +282,8 @@ jobs:
           - { env: display-sim-wide, shard: 1/3 }
           - { env: display-sim-wide, shard: 2/3 }
           - { env: display-sim-wide, shard: 3/3 }
+          # The wide display's own driver on a stand-in panel (#629): only the tests of its slides, the rest ran above.
+          - { env: display-sim-wide-panel, only: PanelDriverTests }
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -311,7 +313,13 @@ jobs:
         env:
           GM_SIM_ENV: ${{ matrix.env }}
           SHARD: ${{ matrix.shard }}
-        run: python3 fork/scripts/sim_tests/run_suite.py -v --shard "$SHARD"
+          ONLY: ${{ matrix.only }}
+        run: |
+          if [[ -n "$ONLY" ]]; then
+            python3 fork/scripts/sim_tests/run_suite.py -v -k "$ONLY"
+          else
+            python3 fork/scripts/sim_tests/run_suite.py -v --shard "$SHARD"
+          fi
 
   # The BlackPill sim (SQ-07, T-87): the real bootloader and slot A image in Renode 1.17.1, and the Robot tests in
   # fork/sim-stm32/tests/ against them (boot, updates over J1, reset flags, DMA, clocks, fault traps, the safety stops).

@@ -12,6 +12,8 @@
 #   fork/scripts/sim.sh build                 build display-sim; rebuilds the web UI bundle first if web/ is newer
 #   fork/scripts/sim.sh --wide COMMAND ...    build, run, shot or test the wide display's simulator (display-sim-wide,
 #                                        536x240, ADR 47) in place of the round one
+#   fork/scripts/sim.sh --panel COMMAND ...   the same with the wide display's own driver on a stand-in panel
+#                                        (display-sim-wide-panel): its slides run, and PanelDriverTests with them
 #   fork/scripts/sim.sh run [--headless] [--ap] [--sd] [--ota-offer] [--wait SECONDS]
 #                                        build, wait for its turn, then run until stopped; web UI on
 #                                        http://127.0.0.1:8080/
@@ -100,10 +102,10 @@ if ! in_wsl && [[ "$(uname -s)" != Linux ]]; then
         printf '/mnt/%s%s' "$(printf %s "${p:0:1}" | tr '[:upper:]' '[:lower:]')" "${p:2}"
     }
     wsl_script="$(to_wsl "$ROOT")/fork/scripts/sim.sh"
-    # --wide goes on to WSL as it came, taken off here only so that shot below finds its FILE.
+    # --wide or --panel goes on to WSL as it came, taken off here only so that shot below finds its FILE.
     wide=()
-    if [[ "${1:-}" == --wide ]]; then
-        wide=(--wide)
+    if [[ "${1:-}" == --wide || "${1:-}" == --panel ]]; then
+        wide=("$1")
         shift
     fi
     # shot's FILE, which WSL could not find as Git Bash or Windows writes it (T-63).
@@ -901,8 +903,8 @@ do_stm32() {
 
 usage() { awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "${BASH_SOURCE[0]}"; }
 
-if [[ "${1:-}" == --wide ]]; then
-    SIM_ENV="display-sim-wide"
+if [[ "${1:-}" == --wide || "${1:-}" == --panel ]]; then
+    [[ "$1" == --wide ]] && SIM_ENV="display-sim-wide" || SIM_ENV="display-sim-wide-panel"
     PROG="$WORKSPACE/build/$SIM_ENV/program"
     shift
 fi

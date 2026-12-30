@@ -53,7 +53,7 @@ BOOTS = (
     ("boot_wifi_lost.py", {"sm": "1", "welcome_ok": "1"}, {"GAGGIMATE_SIM_WIFI_OFF_MS": "15000"}),
     ("boot_save_and_restart.py", None, None),  # ends the simulator
 )
-if os.environ.get("GM_SIM_ENV") == "display-sim-wide":  # the drinks UI's start screen
+if os.environ.get("GM_SIM_ENV", "").startswith("display-sim-wide"):  # the drinks UI's start screen
     BOOTS += (
         ("boot_welcome.py", None, None),
         ("boot_welcome_seen.py", {"welcome_ok": "1"}, None),

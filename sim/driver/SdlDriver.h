@@ -3,7 +3,9 @@
 // Driver interface the hardware panels use.
 #pragma once
 
+#include <cstdint>
 #include <display/drivers/Driver.h>
+#include <vector>
 
 class SdlDriver : public Driver {
   public:
@@ -25,6 +27,17 @@ class SdlDriver : public Driver {
     bool screenshot(const char *path); // writes a BMP of the current frame; false if it could not
     // Fork: a touch for runs without a window (POST /sim/tap): pressed at (x, y), moved to (toX, toY), released.
     void tap(int x, int y, int toX, int toY, int reads = 0); // reads: how long it stays pressed, 0 for the default
+
+#ifdef GM_SIM_WIDE_PANEL
+    // Fork (#629): the window as the panel of the wide display's own driver (sim/panel/). LVGL is that driver's then.
+    void openWindow();
+    void panelWrite(int x, int y, int w, int h, const uint16_t *pixels);
+    void panelFill(uint16_t color);
+    void panelShow(); // the window shows what was written, and a recording keeps it
+    // What the panel showed, for a test: every picture shown while it records, each a quarter as wide and as high.
+    void panelRecord(bool on);
+    const std::vector<uint8_t> &panelRecording() const;
+#endif
 
   private:
     static SdlDriver *instance;

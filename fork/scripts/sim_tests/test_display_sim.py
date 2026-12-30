@@ -1378,7 +1378,7 @@ class SteamRefillTests(SimTestCase):
         self.assertEqual(status["target_pressure"], 2, status)
 
 
-WIDE = os.environ.get("GM_SIM_ENV") == "display-sim-wide"
+WIDE = os.environ.get("GM_SIM_ENV", "").startswith("display-sim-wide")
 # The columns of the drinks' sheet with a grinder set up, as the simulator starts: five in view, the rest a swipe further.
 SHEET = ("standby", "flush", "steam", "water", "grind", "backflush", "descale", "wifi")
 SHEET_X = {name: 53 + 107 * (i if i < 5 else i - 3) for i, name in enumerate(SHEET)}  # their middle is at y 104
@@ -2756,6 +2756,126 @@ class RemoteScreenTests(DrinksScreenTest):
         info = self.get_json("/api/display/info")
         self.assertEqual((info["width"], info["height"], info["touch"]), (536, 240, True))
         self.assertIn("elfSha256", info)
+
+
+PANEL = os.environ.get("GM_SIM_ENV") == "display-sim-wide-panel"
+
+
+@fork_only
+@unittest.skipUnless(PANEL, "the wide display's own driver on a stand-in panel (GM_SIM_ENV=display-sim-wide-panel)")
+class PanelDriverTests(DrinksScreenTest):
+    """#629: what the wide display's driver puts on its panel by itself, under a finger and after it has lifted.
+
+    The pictures are the ones the driver wrote, a quarter as wide and as high, so every step of a slide is in them.
+    """
+
+    DRINKS = [{"id": f"t-{c}", "name": c.upper() * 3, "weight": 36} for c in "abcdefgh"]
+    GRID = 4
+    WIDTH, HEIGHT = 536 // GRID, 240 // GRID
+    BELOW_BAR = 36 // GRID  # the status bar's clock changes by itself
+
+    def pictures(self, action, settle=1.5):
+        """The pictures the panel showed from just before `action()` until `settle` seconds after it."""
+        self.post("/sim/panel/record?on=1")
+        action()
+        time.sleep(settle)
+        self.post("/sim/panel/record?on=0")
+        _status, _headers, data = self.m.http("GET", "/sim/panel/record", timeout=30)
+        size = 4 + self.WIDTH * self.HEIGHT * 2
+        self.assertEqual(len(data) % size, 0)
+        return [data[i + 4:i + size] for i in range(0, len(data), size)]
+
+    def differs(self, a, b):
+        """How many of the pixels below the status bar differ between two pictures."""
+        first = self.BELOW_BAR * self.WIDTH * 2
+        return sum(a[i:i + 2] != b[i:i + 2] for i in range(first, len(a), 2))
+
+    def now(self):
+        """The panel as it stands."""
+        return self.pictures(lambda: None, settle=0.3)[-1]
+
+    def shown(self):
+        return [o["text"] for o in gm.screen_texts(gm.screen_capture(self.m)[0])]
+
+    def steps(self, pictures):
+        """Each picture's difference from the first, without repeats that follow each other."""
+        series = [self.differs(pictures[0], p) for p in pictures]
+        return [v for i, v in enumerate(series) if i == 0 or v != series[i - 1]]
+
+    def test_the_sheet_comes_down_with_the_finger(self):
+        self.home(self.DRINKS)
+        pictures = self.pictures(lambda: gm.screen_tap(self.m, 268, 40, 268, 220, 600))
+        steps = self.steps(pictures)
+        self.assertGreater(len(steps), 10, f"the sheet did not move with the finger: {steps}")
+        self.assertGreater(steps[-1], 1000, steps)
+        self.assertIn("Flush", self.shown())
+        # and it is the sheet LVGL has too: a tap on it lands on its button
+        gm.screen_tap(self.m, *gm.screen_press_point(*self.found("Water")))
+        self.wait(["mode==water"], 5, "a tap on the sheet's Water")
+
+    def found(self, text):
+        ui = gm.screen_capture(self.m)[0]
+        (label,) = gm.screen_find(ui, text, exact=True)
+        return ui, label
+
+    def test_no_drinks_show_between_the_sheet_and_the_water_screen(self):
+        """#612: the panel went sheet, drinks, water."""
+        self.home(self.DRINKS)
+        drinks = self.now()
+        gm.screen_tap(self.m, 268, 40, 268, 220, 600)
+        time.sleep(1.5)
+        self.addCleanup(lambda: gm.set_mode(self.m, "brew"))
+        point = gm.screen_press_point(*self.found("Water"))
+        pictures = self.pictures(lambda: gm.screen_tap(self.m, *point), settle=2.5)
+        self.wait(["mode==water"], 5, "a tap on the sheet's Water")
+        self.assertGreater(len(pictures), 1, "the panel never changed")
+        nearest = min(self.differs(drinks, p) for p in pictures)
+        self.assertGreater(nearest, 200, "the drinks showed on the way to the water screen")
+
+    def test_a_sheet_let_go_near_the_top_goes_back(self):
+        self.home(self.DRINKS)
+        before = self.now()
+        pictures = self.pictures(lambda: gm.screen_tap(self.m, 268, 40, 268, 90, 700))
+        steps = self.steps(pictures)
+        self.assertGreater(max(steps), 100, f"the sheet never came down: {steps}")
+        self.assertEqual(self.differs(before, pictures[-1]), 0, f"the drinks are not back as they were: {steps}")
+        self.assertNotIn("Flush", self.shown())
+        self.tap(67, 104)  # and the touch is read again: a drink opens
+        self.assertIn("Brew", self.shown())
+
+    def test_the_row_moves_with_the_finger_and_a_second_swipe_is_taken(self):
+        self.home(self.DRINKS)
+        self.assertIn("AAA", self.shown())
+        pictures = self.pictures(lambda: gm.screen_tap(self.m, 450, 104, 150, 104, 500))
+        self.assertGreater(len(self.steps(pictures)), 10, "the row did not move with the finger")
+        # The driver leaves the row's picture standing; the drinks under it are in their new places a moment later.
+        self.assertIsNotNone(gm.screen_wait_text(self.m, "EEE", exact=True, timeout=5), "the row is where it was")
+        self.assertNotIn("AAA", self.shown())
+        still = self.now()
+        self.assertEqual(self.differs(pictures[-1], still), 0, "the row jumped after it had stopped")
+        gm.screen_tap(self.m, 450, 104, 150, 104, 300)
+        self.assertIsNotNone(gm.screen_wait_text(self.m, "HHH", exact=True, timeout=5), "the second swipe was not taken")
+
+    def test_a_tap_slides_the_brew_screen_in_and_a_swipe_up_slides_it_out(self):
+        self.home(self.DRINKS)
+        drinks = self.now()
+        pictures = self.pictures(lambda: gm.screen_tap(self.m, 67, 104))
+        self.assertGreater(len(self.steps(pictures)), 5, "the brew screen came at once, with no slide")
+        self.assertIn("Brew", self.shown())
+        pictures = self.pictures(lambda: gm.screen_tap(self.m, 268, 200, 268, 40, 600))
+        steps = self.steps(pictures)
+        self.assertGreater(len(steps), 10, f"the brew screen did not move with the finger: {steps}")
+        self.assertNotIn("Brew", self.shown())
+        self.assertEqual(self.differs(drinks, pictures[-1]), 0, "the drinks are not back as they were")
+
+    def test_a_swipe_up_let_go_at_once_stays_on_the_brew_screen(self):
+        self.home(self.DRINKS)
+        self.tap(67, 104)
+        brew = self.now()
+        pictures = self.pictures(lambda: gm.screen_tap(self.m, 268, 200, 268, 170, 700))
+        self.assertGreater(max(self.steps(pictures)), 0, "nothing moved")
+        self.assertEqual(self.differs(brew, pictures[-1]), 0, "the brew screen is not back as it was")
+        self.assertIn("Brew", self.shown())
 
 
 if __name__ == "__main__":

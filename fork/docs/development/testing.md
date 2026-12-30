@@ -142,6 +142,14 @@ bash fork/scripts/sim.sh stop
   `display-sim-wide`: the same firmware with the 536 × 240 layout from `fork/ui-wide/`
   ([ADR 47](../adr/0047-a-wide-touch-display-replaces-the-module.md)). `--wide test` runs the same tests against it, as
   CI's `sim` job does.
+- `--panel` in its place runs `display-sim-wide-panel` (#629): the wide layout with the display's own driver,
+  `fork/wide/WideDriver.cpp`, on stand-ins for the panel and the touch chip (`sim/panel/`). The driver's own moves run in
+  it: the sheet under the finger, the drinks row, a screen sliding in or out. `POST /sim/panel/record?on=1` keeps every
+  picture the panel shows until `on=0`, and `GET /sim/panel/record` returns them, each as its time in ms (4 bytes) and
+  every fourth pixel of every fourth row (134 × 60, 16 bits each). `PanelDriverTests` use it and run only there; CI's
+  `sim` job runs them. Not in it: the watcher task of the touch, the mouse (touch comes over `/sim/tap` and
+  `/api/display/tap` only) and the real panel's speed (a full picture takes 16 ms here). DERIVED from the code, sim-tested
+  2026-12-30.
 
 `bash fork/scripts/sim.sh run --headless --ota-offer` sets `GAGGIMATE_SIM_OTA_OFFER=1`:
 the simulator's stand-in for `GitHubOTA` then finds an update for both boards and reports the phases of `update()`. It

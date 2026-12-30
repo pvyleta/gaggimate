@@ -52,3 +52,13 @@ static inline TaskHandle_t xTaskGetCurrentTaskHandle(void) { return GM_SIM_TASK_
 static inline UBaseType_t uxTaskGetStackHighWaterMark(TaskHandle_t) { return 0; }
 static inline TickType_t xTaskGetTickCount(void) { return static_cast<TickType_t>(millis()); }
 static inline void taskYIELD(void) {}
+// Fork (#629): for code whose tasks the simulator does not run (fork/wide/WideDriver.cpp): nobody waits and nobody is told.
+static inline BaseType_t xTaskNotifyGive(TaskHandle_t handle) {
+    (void)handle;
+    return pdPASS;
+}
+static inline uint32_t ulTaskNotifyTake(BaseType_t clear, TickType_t wait) {
+    (void)clear;
+    (void)wait;
+    return 0;
+}

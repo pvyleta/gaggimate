@@ -10,7 +10,7 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bench"))
 import gm  # noqa: E402  (fork/scripts/bench/gm.py)
 
-WIDE = os.environ.get("GM_SIM_ENV") == "display-sim-wide"
+WIDE = os.environ.get("GM_SIM_ENV", "").startswith("display-sim-wide")
 BAR_ICONS = (range(300, 460), range(0, 26))
 
 

@@ -80,6 +80,9 @@
 #include <display/drivers/HeadlessDriver.h>
 #elif defined(GAGGIMATE_SIM)
 #include <SdlDriver.h> // desktop SDL panel stands in for the hardware drivers
+#ifdef GM_SIM_WIDE_PANEL
+#include <WideDriver.h> // fork/wide
+#endif
 #elif defined(GM_WIDE_DISPLAY) // the fork's wide display (ADR 47)
 #include <WideDriver.h>
 #else
@@ -270,7 +273,11 @@ void Controller::setupPanel() {
     driver = HeadlessDriver::getInstance(); // no panel, only the board's SD slot and controller UART
     driver->init();
 #elif defined(GAGGIMATE_SIM)
+#ifdef GM_SIM_WIDE_PANEL // fork: the wide display's own driver, on a stand-in for its panel (sim/panel/)
+    driver = WideDriver::getInstance();
+#else
     driver = SdlDriver::getInstance(); // desktop SDL panel
+#endif
     driver->init();
 #elif defined(GM_WIDE_DISPLAY)
     driver = WideDriver::getInstance();
