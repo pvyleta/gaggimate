@@ -11,7 +11,7 @@ Status: sim-tested and built; not yet run on a display (UNVERIFIED there).
 | Where | Size | Survives |
 |---|---|---|
 | PSRAM | the newest 256 KB, the saved log read back at the start included | nothing |
-| Flash, `/log.txt` and `/log-old.txt` on LittleFS | 64 to 128 KB | a restart, a crash, a power-off, an update over Wi-Fi |
+| Flash, `/log.txt` and `/log-old.txt` on LittleFS | up to 192 KB: a file is replaced once it holds 64 KB, and one save adds up to 32 KB | a restart, a crash, a power-off, an update over Wi-Fi |
 | RTC memory: what is not in flash yet | 6 KB | a restart, a crash, a watchdog |
 
 A power-off loses at most what was logged since the last save, about a minute, and longer during a shot, an update or while the
