@@ -11,13 +11,14 @@
 // Picks the channel of the display's own access point: of the usual three that do not overlap, the one that receives the
 // least from other networks, leaving out those with loud noise. A scan does not show that noise: another kind of radio near
 // the owner's wide display kept its access point off the air on channels 1 to 3, which looked the emptiest because other
-// networks were drowned there too (#595). Pure, no Arduino: test/fork/test_ap_channel.
+// networks were drowned there too (#595). That source also pauses for seconds, and channel 1 then looks both quiet and empty
+// (#599): a channel that was loud before comes second, and so does channel 1. Pure, no Arduino: test/fork/test_ap_channel.
 class ApChannel {
   public:
     // The first wins a tie. Not 1, the library's default: every access point that never chose a channel is there.
     static constexpr uint8_t CANDIDATES[] = {6, 11, 1};
     static constexpr size_t COUNT = std::size(CANDIDATES);
-    static constexpr size_t ROUNDS = 3; // of noise measurements over the candidates, about a second in all
+    static constexpr size_t ROUNDS = 15; // of noise measurements over the candidates, about 5 s in all
     static constexpr int OVERLAP = 5;   // networks this many channels apart no longer disturb each other
 
     // In dBm. Measured near that radio: -72 to -78, and out of range (-126 and below) at its centre; elsewhere -92 to -96.
@@ -26,6 +27,14 @@ class ApChannel {
     static constexpr int UNKNOWN = 0;
 
     static bool isLoud(int noise) { return noise != UNKNOWN && (noise > LOUD || noise <= OUT_OF_RANGE); }
+
+    // Forgets the last search, except for which channels were loud: that stays until the restart.
+    void startSearch() {
+        for (size_t i = 0; i < COUNT; i++) {
+            heard[i] = 0;
+            noise[i] = UNKNOWN;
+        }
+    }
 
     // A network that a scan heard.
     void add(int channel, int rssi) {
@@ -38,6 +47,7 @@ class ApChannel {
 
     // The loudest measurement counts: the source may pause during the others.
     void addNoise(size_t candidate, int dbm) {
+        wasLoud[candidate] = wasLoud[candidate] || isLoud(dbm);
         if (dbm != UNKNOWN && (noise[candidate] == UNKNOWN || loudness(dbm) > loudness(noise[candidate])))
             noise[candidate] = dbm;
     }
@@ -55,9 +65,16 @@ class ApChannel {
     bool allLoud() const { return isLoud(noise[bestCandidate()]); }
 
   private:
+    // 0 is best.
+    int rank(size_t candidate) const {
+        if (isLoud(noise[candidate]))
+            return 2;
+        return wasLoud[candidate] || CANDIDATES[candidate] == 1 ? 1 : 0;
+    }
+
     bool isBetter(size_t a, size_t b) const {
-        if (isLoud(noise[a]) != isLoud(noise[b]))
-            return isLoud(noise[b]);
+        if (rank(a) != rank(b))
+            return rank(a) < rank(b);
         if (isLoud(noise[a]))
             return loudness(noise[a]) < loudness(noise[b]);
         return heard[a] < heard[b];
@@ -67,13 +84,14 @@ class ApChannel {
 
     float heard[COUNT] = {}; // mW, weighted by the overlap
     int noise[COUNT] = {};   // UNKNOWN until measured
+    bool wasLoud[COUNT] = {};
 };
 
 // When the open access point's channel is measured again, and when it is given up. Only while nobody is connected: a move
 // would cut them off, and somebody who is connected shows that the channel works.
 class ApChannelWatch {
   public:
-    static constexpr uint32_t INTERVAL_MS = 60000;
+    static constexpr uint32_t INTERVAL_MS = 15000;
     static constexpr int LOUD_IN_A_ROW = 2;
 
     void start(uint32_t now) {
@@ -82,7 +100,7 @@ class ApChannelWatch {
     }
 
     // inUse: a client is connected, or something runs that the radio must not disturb; the watch starts over after it.
-    // joining: a try for the home Wi-Fi has the radio. It only delays: the tries come as often as the measurements.
+    // joining: a try for the home Wi-Fi has the radio. It only delays the measurement.
     bool isDue(uint32_t now, bool inUse, bool joining) {
         if (inUse) {
             start(now);
