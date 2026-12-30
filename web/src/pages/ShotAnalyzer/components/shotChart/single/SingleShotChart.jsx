@@ -360,16 +360,15 @@ export function SingleShotChart({ shotData, profileData, results, desktopCardHei
   });
 
   useEffect(() => {
-    const mainChart = mainChartInstance.current;
-    const tempChart = tempChartInstance.current;
     const browserWindow = getBrowserWindow();
-    if (!mainChart || !tempChart || !browserWindow) return undefined;
+    if (!browserWindow) return undefined;
 
     // Full-display mode changes the available canvas box without changing the
     // chart data, so Chart.js needs an explicit resize tick after layout settles.
+    // Read the charts in the frame: by then they may have been replaced, and resizing a destroyed chart throws.
     const frameId = browserWindow.requestAnimationFrame(() => {
-      mainChart.resize();
-      tempChart.resize();
+      mainChartInstance.current?.resize();
+      tempChartInstance.current?.resize();
       updateScrubberInsets();
     });
 
@@ -936,7 +935,7 @@ export function SingleShotChart({ shotData, profileData, results, desktopCardHei
   }
 
   return (
-    <div className='flex w-full flex-col select-none lg:h-full'>
+    <div className='flex w-full select-none flex-col lg:h-full'>
       {controls}
       {charts}
     </div>

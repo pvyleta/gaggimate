@@ -12,7 +12,11 @@ import { Tooltip } from '../../../components/Tooltip.jsx';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCrosshairs } from '@fortawesome/free-solid-svg-icons/faCrosshairs';
 import { faWeightScale } from '@fortawesome/free-solid-svg-icons/faWeightScale';
-import { InputGroupField, SettingsFormField } from '../../../components/SettingsFormField.jsx';
+import {
+  InputGroupField,
+  SettingsFormField,
+  ToggleField,
+} from '../../../components/SettingsFormField.jsx';
 import { CleaningSection } from './CleaningSection.jsx';
 import { validateTankCalibration } from '../../../utils/waterLevel.js';
 
@@ -90,7 +94,7 @@ function TankDistanceField({ id, label, value, error, onChange, onUseCurrent }) 
   );
 }
 
-export function MachineTab({ formData, onChange, setField, profiles = [] }) {
+export function MachineTab({ formData, onChange, setField, applyFields, profiles = [] }) {
   const { t } = useLingui();
   const apiService = useContext(ApiServiceContext);
   const [steamPumpDraft, setSteamPumpDraft] = useState(null);
@@ -158,12 +162,7 @@ export function MachineTab({ formData, onChange, setField, profiles = [] }) {
     <div className='grid grid-cols-1 items-start gap-4 sm:gap-6 lg:grid-cols-2 lg:gap-4'>
       <div className='lg:col-span-2'>
         <Section title={t`Machine Configuration`}>
-          <MachineProfileControl
-            formData={formData}
-            setFields={values =>
-              Object.entries(values).forEach(([key, value]) => setField(key, value))
-            }
-          />
+          <MachineProfileControl formData={formData} setFields={applyFields} />
         </Section>
       </div>
       <Section title={t`Heating & Pump Settings`} className='h-full'>
@@ -205,11 +204,49 @@ export function MachineTab({ formData, onChange, setField, profiles = [] }) {
               </InputGroupField>
             )}
           </div>
+          {formData.tankSize !== undefined && (
+            <InputGroupField
+              label={t`Water Tank`}
+              htmlFor='tankSize'
+              unit='ml'
+              unitAriaLabel={t`millilitre`}
+              noMargin
+            >
+              <input
+                id='tankSize'
+                name='tankSize'
+                type='number'
+                min='500'
+                max='5000'
+                step='50'
+                placeholder='2000'
+                value={formData.tankSize}
+                onChange={onChange('tankSize')}
+              />
+            </InputGroupField>
+          )}
+          {formData.groupWarmup !== undefined && (
+            <div>
+              <ToggleField
+                label={t`Boost Warm-up`}
+                htmlFor='groupWarmup'
+                checked={!!formData.groupWarmup}
+                onChange={onChange('groupWarmup')}
+              />
+              <p className='text-base-content/85 mt-2 text-sm opacity-70'>
+                <Trans>
+                  From cold, heats the boiler up to 130 °C to warm the group faster. Learns your
+                  machine over the first mornings. Keep the portafilter in. Shots and flushes wait
+                  for brew temperature.
+                </Trans>
+              </p>
+            </div>
+          )}
           <details className='border-base-content/10 border-t pt-4'>
             <summary className='cursor-pointer font-medium'>
               <Trans>Heating Parameters</Trans>
             </summary>
-            <fieldset disabled={!!formData.machineProfileSelection} className='mt-4 space-y-4'>
+            <fieldset className='mt-4 space-y-4'>
               <div className='grid grid-cols-1 gap-4 md:grid-cols-2'>
                 <InputGroupField
                   label={machine.value.capabilities.dualBoiler ? t`Brew PID Values` : t`PID Values`}
@@ -301,7 +338,7 @@ export function MachineTab({ formData, onChange, setField, profiles = [] }) {
             <summary className='cursor-pointer font-medium'>
               <Trans>Pump Parameters</Trans>
             </summary>
-            <fieldset disabled={!!formData.machineProfileSelection} className='mt-4'>
+            <fieldset className='mt-4'>
               <div className='grid grid-cols-1 gap-4 md:grid-cols-2'>
                 <SettingsFormField
                   label={t`Pump Flow Coefficients`}

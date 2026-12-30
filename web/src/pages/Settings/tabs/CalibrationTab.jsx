@@ -1,11 +1,24 @@
-import { useState, useEffect, useCallback, useContext } from 'preact/hooks';
+import { useState, useEffect, useCallback, useContext, useRef } from 'preact/hooks';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { ApiServiceContext } from '../../../services/ApiService.js';
+import { computed, effect } from '@preact/signals';
+import { ApiServiceContext, machine } from '../../../services/ApiService.js';
 import { OverviewChart } from '../../../components/OverviewChart.jsx';
 import { Spinner } from '../../../components/Spinner.jsx';
 import Section from '../../../components/Card.jsx';
 import PumpFlowCalibration from '../../../components/PumpFlowCalibration/index.jsx';
+import BoilerCooling from '../../../components/BoilerCooling.jsx';
+import TubeFill from '../../../components/TubeFill.jsx';
 import { SettingsFormField } from '../../../components/SettingsFormField.jsx';
+import { MACHINE_PROFILES, parseProfileSelection } from '../../../utils/machineProfiles.js';
+import {
+  DEFAULT_HEATER_WATTAGE,
+  MIN_HEATER_WATTAGE,
+  MAX_HEATER_WATTAGE,
+  heaterWattageFromSelection,
+} from '../../../utils/heaterWattage.js';
+
+const system = computed(() => machine.value.status.system);
+const MODE_STANDBY = 0;
 
 export function CalibrationTab({ formData, setField }) {
   const { t } = useLingui();
@@ -17,7 +30,24 @@ export function CalibrationTab({ formData, setField }) {
   const [autotuneFailed, setAutotuneFailed] = useState(false);
   const [autotuneTime, setAutotuneTime] = useState(120);
   const [autotuneSamples, setAutotuneSamples] = useState(6);
-  const [autotuneWattage, setAutotuneWattage] = useState(1360);
+  const [autotuneWattage, setAutotuneWattage] = useState(DEFAULT_HEATER_WATTAGE);
+  // The module holds an autotune back until the boiler has rested; until it starts it can still be called off.
+  const autotuneWaiting = !!system.value?.autotuneWaiting;
+  const autotuneCancelled = useRef(false);
+  const selection = parseProfileSelection(formData.machineProfileSelection);
+  const profileWattage = heaterWattageFromSelection(selection, MACHINE_PROFILES);
+
+  // A newly selected profile without a wattage of its own gets the default, not the previous profile's number. The first
+  // load of the settings is not a new selection, so a number typed before it stays.
+  const selectedId =
+    formData.machineProfileSelection === undefined ? undefined : (selection?.id ?? '');
+  const previousId = useRef(selectedId);
+  useEffect(() => {
+    const changed = previousId.current !== undefined && previousId.current !== selectedId;
+    previousId.current = selectedId;
+    if (profileWattage !== undefined) setAutotuneWattage(profileWattage);
+    else if (changed) setAutotuneWattage(DEFAULT_HEATER_WATTAGE);
+  }, [selectedId, profileWattage]);
 
   const onStartAutotune = useCallback(() => {
     apiService.send({
@@ -26,10 +56,36 @@ export function CalibrationTab({ formData, setField }) {
       samples: autotuneSamples,
       wattage: autotuneWattage,
     });
+    autotuneCancelled.current = false;
     setAutotuneFailed(false);
     setAutotuneResult(null);
     setAutotuneActive(true);
   }, [autotuneTime, autotuneSamples, autotuneWattage, apiService]);
+
+  // The machine is in Standby already: asking for it again only ends the wait. The module ignores it once the autotune runs.
+  const onCancelAutotune = useCallback(() => {
+    autotuneCancelled.current = true;
+    apiService.send({ tp: 'req:change-mode', mode: MODE_STANDBY });
+  }, [apiService]);
+
+  // One that waits also shows on a page opened after it was asked for.
+  useEffect(() => {
+    if (!autotuneWaiting) return;
+    setAutotuneFailed(false);
+    setAutotuneResult(null);
+    setAutotuneActive(true);
+  }, [autotuneWaiting]);
+
+  // It started before the cancel arrived, so a failure from here on is a real one. A signal effect runs as the status
+  // arrives; a hook's effect runs only after the next paint, and the failure can come before that.
+  useEffect(
+    () =>
+      effect(() => {
+        const { state, autotuneWaiting: waiting } = system.value ?? {};
+        if (state === 'autotuning' && !waiting) autotuneCancelled.current = false;
+      }),
+    [],
+  );
 
   useEffect(() => {
     const resultListener = apiService.on('evt:autotune-result', msg => {
@@ -40,7 +96,8 @@ export function CalibrationTab({ formData, setField }) {
     const failedListener = apiService.on('evt:autotune-failed', () => {
       setAutotuneActive(false);
       setAutotuneResult(null);
-      setAutotuneFailed(true);
+      setAutotuneFailed(!autotuneCancelled.current);
+      autotuneCancelled.current = false;
     });
     return () => {
       apiService.off('evt:autotune-result', resultListener);
@@ -61,7 +118,11 @@ export function CalibrationTab({ formData, setField }) {
               <div className='flex items-center space-x-3'>
                 <Spinner size={8} />
                 <span className='text-base-content text-lg font-medium'>
-                  <Trans>Autotune in Progress</Trans>
+                  {autotuneWaiting ? (
+                    <Trans>Autotune starts once the boiler has rested for a minute</Trans>
+                  ) : (
+                    <Trans>Autotune in Progress</Trans>
+                  )}
                 </span>
               </div>
               <div className='alert alert-warning max-w-md'>
@@ -73,6 +134,11 @@ export function CalibrationTab({ formData, setField }) {
                   </Trans>
                 </span>
               </div>
+              {autotuneWaiting && (
+                <button type='button' className='btn btn-outline' onClick={onCancelAutotune}>
+                  <Trans>Cancel</Trans>
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -184,12 +250,12 @@ export function CalibrationTab({ formData, setField }) {
                 <input
                   id='heaterWattage'
                   type='number'
-                  min='300'
-                  max='1500'
+                  min={MIN_HEATER_WATTAGE}
+                  max={MAX_HEATER_WATTAGE}
                   className='input input-bordered w-full'
                   value={autotuneWattage}
                   onChange={e => setAutotuneWattage(Number.parseInt(e.target.value, 10) || 0)}
-                  placeholder='1360'
+                  placeholder={DEFAULT_HEATER_WATTAGE}
                 />
               </SettingsFormField>
             </div>
@@ -204,8 +270,8 @@ export function CalibrationTab({ formData, setField }) {
                   autotuneTime > 300 ||
                   autotuneSamples < 4 ||
                   autotuneSamples > 20 ||
-                  autotuneWattage < 300 ||
-                  autotuneWattage > 1500
+                  autotuneWattage < MIN_HEATER_WATTAGE ||
+                  autotuneWattage > MAX_HEATER_WATTAGE
                 }
               >
                 <Trans>Start Autotune</Trans>
@@ -222,6 +288,18 @@ export function CalibrationTab({ formData, setField }) {
           onApplied={coeffs => setField('pumpModelCoeffs', coeffs)}
         />
       </Section>
+
+      <Section title={t`Cool the boiler`} className='h-full'>
+        <BoilerCooling />
+      </Section>
+
+      {machine.value.capabilities.pressure && (
+        <Section title={t`Tube fill`} className='h-full'>
+          <div className='p-4'>
+            <TubeFill />
+          </div>
+        </Section>
+      )}
     </div>
   );
 }

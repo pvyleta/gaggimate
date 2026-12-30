@@ -26,9 +26,14 @@ export function BrewConfirmHost() {
   }, [processActive]);
 
   if (!warnings) return null;
+  // The firmware asks when the boiler is off the target (utils/brewGuard.js): both temperatures say more than its warning.
+  const { brewGuard, currentTemperature, targetTemperature } = machine.value.status;
+  const offTarget =
+    !!brewGuard?.offTarget && currentTemperature > 0 && warnings.some(w => w.key === 'temperature');
   return (
     <BrewConfirmModal
-      warnings={warnings}
+      warnings={offTarget ? warnings.filter(w => w.key !== 'temperature') : warnings}
+      temperatures={offTarget ? { boiler: currentTemperature, target: targetTemperature } : null}
       onBack={() => {
         setWarnings(null);
         apiService.send({ tp: 'req:brew:confirm:cancel' });

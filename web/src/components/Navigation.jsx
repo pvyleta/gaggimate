@@ -7,6 +7,7 @@ import { faCog } from '@fortawesome/free-solid-svg-icons/faCog';
 import { faMobileScreen } from '@fortawesome/free-solid-svg-icons/faMobileScreen';
 import { faMagnifyingGlassChart } from '@fortawesome/free-solid-svg-icons/faMagnifyingGlassChart';
 import { faChartSimple } from '@fortawesome/free-solid-svg-icons/faChartSimple';
+import { faMugHot } from '@fortawesome/free-solid-svg-icons/faMugHot';
 import { faCircleChevronLeft } from '@fortawesome/free-solid-svg-icons/faCircleChevronLeft';
 import { faCircleChevronRight } from '@fortawesome/free-solid-svg-icons/faCircleChevronRight';
 import { GmLogoIcon } from './GmLogoIcon.jsx';
@@ -23,6 +24,7 @@ import {
 import { machine } from '../services/ApiService.js';
 import { computed } from '@preact/signals';
 import { isApp } from '../app/platform.js';
+import { useDrinksSupported } from '../services/drinks.js';
 import { MachineSwitcher } from '../app/MachineSwitcher.jsx';
 import { msg } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
@@ -71,6 +73,8 @@ const NAVIGATION_SECTIONS = [
     id: 'analysis',
     showDivider: true,
     items: [
+      // Only builds that keep drinks show it (useDrinksSupported).
+      { label: msg`Drinks`, link: '/drinks', icon: faMugHot, drinks: true },
       { label: msg`Profiles`, link: '/profiles', icon: faList },
       { label: msg`Shot History`, link: '/history', icon: faTimeline },
       { label: msg`Shot Analyzer`, link: '/analyzer', icon: faMagnifyingGlassChart, isNew: false },
@@ -218,6 +222,7 @@ export function Navigation({ collapsed = false, onToggleCollapsed }) {
   // Compute the icon once per mount so the avatar doesn't reshuffle on every render.
   const randomIcon = useMemo(() => getRandomIcon(), []);
   const loc = useLocation();
+  const drinksSupported = useDrinksSupported();
 
   // Track the previous route so the collapse-on-navigation effect only fires
   // when the route actually changes, not when `collapsed` flips back to false
@@ -338,6 +343,7 @@ export function Navigation({ collapsed = false, onToggleCollapsed }) {
               {section.showDivider ? <hr className='h-5 border-0' /> : null}
               <div className='space-y-1.5'>
                 {section.items.map(item => {
+                  if (item.drinks && !drinksSupported) return null;
                   return (
                     <MenuItem
                       key={item.link}

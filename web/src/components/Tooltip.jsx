@@ -25,10 +25,13 @@ export function Tooltip({ content, children, placement = 'top', disabled = false
   }, [disabled, isVisible]);
 
   useEffect(() => {
-    if (!isVisible || !triggerRef.current || !tooltipRef.current || disabled) return;
+    // An update can still come between the tooltip's removal, which clears the refs, and this effect's cleanup.
+    const triggerElement = triggerRef.current;
+    const tooltipElement = tooltipRef.current;
+    if (!isVisible || !triggerElement || !tooltipElement || disabled) return;
 
-    const cleanup = autoUpdate(triggerRef.current, tooltipRef.current, () => {
-      computePosition(triggerRef.current, tooltipRef.current, {
+    const cleanup = autoUpdate(triggerElement, tooltipElement, () => {
+      computePosition(triggerElement, tooltipElement, {
         placement,
         strategy: 'fixed',
         middleware: [
