@@ -56,7 +56,10 @@ PR 412:
 - since 2026-12-29 (#595): the access point opens on channel 1, 6 or 11, picked by a scan and by the noise, no longer always on
   the library's channel 1 (`src/display/util/ApChannel.h`);
 - since 2026-12-29 (#599): the access point also opens when a home Wi-Fi that was joined stays away for a minute
-  (`HomeWifiLoss` in `src/display/util/HomeWifiRetry.h`); upstream keeps trying the home Wi-Fi without end.
+  (`HomeWifiLoss` in `src/display/util/HomeWifiRetry.h`); upstream keeps trying the home Wi-Fi without end;
+- since 2026-12-30 (#624): it opens as well when the home Wi-Fi is joined but the router leaves most questions unanswered for
+  3 minutes, and closes only after the router has answered again (`HomeWifiUse`, `src/display/util/HomeWifiAnswer.h`). A
+  joined network without a router address counts as one that answers.
 
 Everything else stays as ADR 28 and hard rule 3 say. The controller's code is not covered: the stock `controller` binary
 must stay identical.

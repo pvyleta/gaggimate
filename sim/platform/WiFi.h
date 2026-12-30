@@ -2,7 +2,8 @@
 // registered events so the firmware's Wi-Fi flow runs; otherwise it stays in AP
 // mode. With GAGGIMATE_SIM_WIFI_JOIN_MS=N the join takes N ms, or
 // never happens (-1); with GAGGIMATE_SIM_WIFI_ON_MS=N the network is off for the first N ms of the run,
-// and with GAGGIMATE_SIM_WIFI_OFF_MS=N it is off from then on. Just enough surface for
+// and with GAGGIMATE_SIM_WIFI_OFF_MS=N it is off from then on.
+// With GAGGIMATE_SIM_WIFI_DEAF_MS=N the network is joined but answers nothing from the first N ms on. Just enough surface for
 // Controller::setupWifi and the UI status checks.
 #pragma once
 
@@ -146,6 +147,10 @@ class WiFiClass {
             fire(ARDUINO_EVENT_WIFI_STA_GOT_IP);
         }
         return _status;
+    }
+    bool simAnswers() const {
+        const char *deafMs = getenv("GAGGIMATE_SIM_WIFI_DEAF_MS");
+        return deafMs == nullptr || millis() < strtoul(deafMs, nullptr, 10);
     }
     IPAddress localIP() { return _ip; }
     int32_t RSSI() { return -55; }

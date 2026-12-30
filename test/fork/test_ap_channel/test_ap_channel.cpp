@@ -155,7 +155,7 @@ void test_the_watch_measures_between_the_tries_for_the_home_wifi() {
     bool gaveUp = false;
     uint32_t tryStarted = 0;
     for (uint32_t now = 0; now < 5 * HomeWifiRetry::INTERVAL_MS + 30000; now += 5) {
-        if (retry.update(now, false, false) == HomeWifiRetry::Action::Begin)
+        if (retry.update(now, false, false, false) == HomeWifiRetry::Action::Begin)
             tryStarted = now;
         if (retry.isTrying() && now - tryStarted >= 3400) // the station reports that the network is not there
             retry.failed(now);

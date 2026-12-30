@@ -8,6 +8,7 @@ DrinksHomeTests               647
 DrinksAfterShotTests          296
 BrewGuardTests                257
 GroupWarmupTests              232
+boot_wifi_deaf                187
 DrinksHotBoilerTests          176
 DrinksNoStockScreenTests      167
 KitchenScaleCalibrationTests  119
@@ -22,6 +23,7 @@ InstallByTagTests              46
 ScaledTempOffsetTests          41
 boot_wifi_back                 26
 SwitchResyncTests              20
+boot_wifi_refused              18
 UpdateButtonsTests             14
 boot_wifi_never                11
 boot_wifi_late                  8
