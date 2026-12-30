@@ -2,7 +2,7 @@
 (GAGGIMATE_SIM_WIFI_ON_MS and _DEAF_MS). run_suite.py starts it and gives its output in GM_SIM_LOG."""
 
 import os
-import time
+import simtime as time
 import unittest
 
 

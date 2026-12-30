@@ -310,7 +310,10 @@ void AsyncWebServer::begin() {
     // A client may close its socket while a reply or a WebSocket frame is still being sent to it. By default that write
     // raises SIGPIPE, which ends the whole simulator; ignored, the write fails with EPIPE and only that connection ends.
     signal(SIGPIPE, SIG_IGN);
-    uint16_t port = _port < 1024 ? 8080 : _port; // avoid needing root for :80
+    // Port 80 needs root. GAGGIMATE_SIM_PORT: another one than 8080, so that several simulators run side by side.
+    const char *asked = getenv("GAGGIMATE_SIM_PORT");
+    const uint16_t webPort = asked != nullptr && atoi(asked) >= 1024 ? atoi(asked) : 8080;
+    uint16_t port = _port < 1024 ? webPort : _port;
     _listenFd = socket(AF_INET, SOCK_STREAM, 0);
     int yes = 1;
     setsockopt(_listenFd, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(yes));

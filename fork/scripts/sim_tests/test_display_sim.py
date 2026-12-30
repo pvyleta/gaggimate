@@ -1,7 +1,7 @@
 """Black-box tests of the display firmware, run against upstream's desktop simulator (display-sim, sim/README.md).
 
 They talk to the simulator the way the web UI and fork/scripts/bench/gm.py talk to the module: HTTP and the /ws WebSocket.
-The controller behind the simulator is upstream's mock (sim/comms/MockController.cpp), which runs on the PC's clock, so
+The controller behind the simulator is upstream's mock (sim/comms/MockController.cpp), which runs on a real clock, so
 the tests check what happens and ranges, never exact readings.
 
 Two kinds of test (T-85):
@@ -27,7 +27,7 @@ import socket
 import struct
 import subprocess
 import sys
-import time
+import simtime as time
 import unittest
 import urllib.request
 import uuid
@@ -1615,6 +1615,13 @@ class DrinksScreenTest(SimTestCase):
         # The warm drinks' ring; Info has the code's cream there too, and at the bottom left, where the drinks are black.
         return cream(*self.RING) and not cream(18, 225)
 
+    def wait_for_drinks(self, what, seconds=3):
+        """The drinks after a slide: it may still run when the tap's second is over."""
+        deadline = time.monotonic() + seconds
+        while not self.drinks_shown():
+            self.assertLess(time.monotonic(), deadline, what)
+            time.sleep(0.2)
+
     def home(self, drinks):
         reply = self.m.request("req:drinks:list", timeout=10)
         before, selected = reply["drinks"], reply.get("selected")
@@ -2124,7 +2131,7 @@ class DrinksHomeTests(DrinksScreenTest):
         self.assertTrue(self.colour_near((0x60, 0x80, 0xAA), 430, 168, 508, 180), "no steam pill under the button")
         self.tap(268, 200, 268, 30)
         self.wait(["mode==brew"], 5, "the swipe up back to brew")
-        self.assertTrue(self.drinks_shown(), "steam did not lead back to the drinks")
+        self.wait_for_drinks("steam did not lead back to the drinks")
 
 
 @fork_only
@@ -2484,8 +2491,8 @@ class DrinksHotBoilerTests(DrinksScreenTest):
         self.tap(*self.START)
         self.assertTrue(self.asking(), "Start did not ask")
         self.boiler(93)  # at the drink's temperature: the question's reason is gone
-        deadline = time.time() + 5
-        while self.asking() and time.time() < deadline:
+        deadline = time.monotonic() + 5
+        while self.asking() and time.monotonic() < deadline:
             time.sleep(0.3)
         self.assertFalse(self.asking(), "the question stayed after the boiler reached its target")
         self.assert_stays_idle(1.0)

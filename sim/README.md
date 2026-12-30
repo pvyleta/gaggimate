@@ -67,6 +67,8 @@ IDE (CLion/VSCode) it shows up under the `display-sim` environment as the
   `sim_data/switches`, so a rocker left on is still on at the next start.
 - **Controller log and update** (fork): a stand-in for the BlackPill on a simulated J1 (`sim/comms/SimJ1.h`) takes the
   module's controller update at start and sends its log; both show at `/api/controller/log`.
+- **Clock and port** (fork): `GAGGIMATE_SIM_SPEED=8` runs the simulator's clock 8 times as fast as the PC's (1 to 50),
+  and `GAGGIMATE_SIM_PORT=18080` serves the WebUI there, so that several simulators run side by side.
 - **AP mode**: `--ap` clears the Wi-Fi credentials, so the display falls back to
   its access point like a fresh device (setup wizard Wi-Fi step). The next run
   without it seeds the sim network again.

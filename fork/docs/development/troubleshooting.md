@@ -247,7 +247,7 @@ more than its name says:
 - **Cause:** the fork's simulator updates its stand-in controller at start. Until that update sends, the status reads
   "ready", so a test may leave Standby first; the update then waits for the next Standby and runs during a later test,
   refusing profile requests and restarting the controller (#295).
-- **Fix:** `run_suite.py`, which `fork/scripts/sim.sh test` and CI run, starts the tests once the controller log shows
+- **Fix:** `run_suite.py`, which `fork/scripts/sim.sh test` and CI run, starts the tests of a class once the controller log shows
   `controller update: slot B runs sim-new, confirmed`. Against a simulator you started yourself, wait for that line in
   `/api/controller/log` before you run `unittest`.
 
