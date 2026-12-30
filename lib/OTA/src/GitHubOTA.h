@@ -24,6 +24,12 @@ constexpr bool OTA_CONTROLLER_UPDATES_ENABLED = true;
 using phase_callback_t = std::function<void(uint8_t phase)>;
 using progress_callback_t = std::function<void(uint8_t phase, int progress)>;
 
+// What an update check found; the version is empty if it found none.
+struct LatestRelease {
+    String url;
+    String version;
+};
+
 class GitHubOTA {
   public:
     GitHubOTA(const String &display_version, const String &controller_version, const String &release_url,
@@ -32,11 +38,15 @@ class GitHubOTA {
               const String &controller_firmware_name = "controller.bin");
 
     void init();
-    void checkForUpdates();
+    // The update check in two halves. findLatestRelease() waits for the network, for seconds, and touches nothing the other
+    // methods use, so it may run in a task of its own, one at a time. setLatestRelease() takes its result.
+    LatestRelease findLatestRelease(String release_url);
+    void setLatestRelease(const LatestRelease &release);
     bool isUpdateAvailable(bool controller = false) const;
     String getCurrentVersion() const;
     void update(bool controller = true, bool display = true, OtaSender *controllerLink = nullptr);
     void setReleaseUrl(const String &release_url);
+    String getReleaseUrl() const;
     void setControllerVersion(const String &controller_version);
 #ifdef GM_OTA_INSTALL_TAG
     // Fork: installs the module image of one named release, whatever its version, and restarts. base_url ends in a slash.

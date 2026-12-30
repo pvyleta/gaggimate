@@ -30,9 +30,6 @@ class Schedule {
         retry = FIRST_RETRY_MS;
     }
 
-    // Someone asked for a check (the web UI's Save Channel & Refresh): the next loop runs it.
-    void checkNow() { wait = 0; }
-
     bool due(uint32_t now) const { return now - from >= wait; }
 
     // A check ran. A version found waits the regular interval; none found retries sooner, backing off.

@@ -2,6 +2,7 @@
 #pragma once
 
 #include "WString.h"
+#include "esp32-hal.h"
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -24,6 +25,11 @@ constexpr uint8_t PHASE_FAILED = 5;
 using phase_callback_t = std::function<void(uint8_t phase)>;
 using progress_callback_t = std::function<void(uint8_t phase, int progress)>;
 
+struct LatestRelease {
+    String url;
+    String version;
+};
+
 class GitHubOTA {
   public:
     GitHubOTA(const String &display_version, const String &controller_version, const String &release_url,
@@ -34,7 +40,12 @@ class GitHubOTA {
     void init() {}
     // Like the real class, the latest version is known only once a check has run. The check finds this build's version,
     // or "sim" when the build has none (BUILD_GIT_VERSION is empty in the simulator's CI build).
-    void checkForUpdates() { _latest = _version.isEmpty() ? String("sim") : _version; }
+    // It takes a while, as on Wi-Fi, for a test that the main loop runs on meanwhile.
+    LatestRelease findLatestRelease(const String &) {
+        delay(2500);
+        return {"", _version.isEmpty() ? String("sim") : _version};
+    }
+    void setLatestRelease(const LatestRelease &release) { _latest = release.version; }
     // `fork/scripts/sim.sh run --ota-offer`: the last check found an update for both boards, so that Update can be tried.
     bool isUpdateAvailable(bool = false) const { return getenv("GAGGIMATE_SIM_OTA_OFFER") != nullptr; }
     String getCurrentVersion() const { return _latest; }
@@ -49,6 +60,7 @@ class GitHubOTA {
         }
     }
     void setReleaseUrl(const String &) {}
+    String getReleaseUrl() const { return ""; }
     void setControllerVersion(const String &) {}
 #ifdef GM_OTA_INSTALL_TAG
     // Nothing is downloaded or restarted: it reports the phases, so that the request can be followed over /ws.
