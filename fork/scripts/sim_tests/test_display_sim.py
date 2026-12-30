@@ -1327,10 +1327,10 @@ class BrewGuardTests(SimTestCase):
 
 @fork_only
 class SteamRefillTests(SimTestCase):
-    """GM_STEAM_REFILL (#86): in Steam the pump's pressure limit follows the boiler, the saturation pressure a margin below
-    the shown temperature, and is never less than the Steam Pump Cutoff setting. The margin is the Temperature Offset plus
-    2 C (fork/display/SteamRefill.h). The limit is the status's target pressure; the simulated controller does not act on
-    it."""
+    """GM_STEAM_REFILL (#86): in Steam the pump's pressure limit is the Steam Pump Cutoff setting until the pressure falls
+    from what the closed boiler held; then it is that resting pressure, at most the saturation pressure at the steam
+    target, until the reading is back there (fork/display/SteamRefill.h). The limit is the status's target pressure. The
+    simulated controller does not act on it, so the tests hold its pressure reading with /sim/pressure."""
 
     @staticmethod
     def saturation_bar(temp):
@@ -1338,17 +1338,21 @@ class SteamRefillTests(SimTestCase):
 
     def setUp(self):
         super().setUp()
-        settings = self.get_json("/api/settings")
-        self.before = {key: settings[key] for key in ("targetSteamTemp", "temperatureOffset")}
+        self.before = {"targetSteamTemp": self.get_json("/api/settings")["targetSteamTemp"]}
 
     def tearDown(self):
         # A boiler left at steam temperature holds the shots of the tests after this one (GM_BREW_GUARD).
         try:
             gm.set_mode(self.m, "standby")
+            self.m.http("POST", "/sim/pressure?bar=0&hold=0")
             self.m.http("POST", "/api/settings", form=self.before)
             self.wait(["temp<=90"], 240, "the boiler cools in standby")
         finally:
             super().tearDown()
+
+    def pressure(self, bar):
+        status, _h, body = self.m.http("POST", f"/sim/pressure?bar={bar}&hold=1")
+        self.assertEqual(status, 200, body[:200])
 
     def settled(self, seconds):
         deadline = time.monotonic() + seconds  # status() answers from the last frame received
@@ -1356,26 +1360,29 @@ class SteamRefillTests(SimTestCase):
             self.m.receive(min(left, 0.5))
         return self.m.status()
 
-    def steam_at(self, target, offset):
-        status, _h, body = self.m.http("POST", "/api/settings", form={"targetSteamTemp": target, "temperatureOffset": offset})
+    def steam_at(self, target, bar):
+        status, _h, body = self.m.http("POST", "/api/settings", form={"targetSteamTemp": target})
         self.assertEqual(status, 200, body[:200])
         self.assertEqual(self.get_json("/api/settings")["steamPumpCutoff"], 2)
+        self.pressure(bar)
         gm.set_mode(self.m, "steam")
-        self.wait(["mode==steam", f"temp>={target - 1}", "target_pressure>0"], 120, "at the steam target the pump is armed")
-        return self.settled(1)
+        self.wait(["mode==steam", f"temp>={target - 1}", "target_pressure==2"], 120, "at rest the limit is the setting")
 
-    def test_at_steam_temperature_the_limit_is_above_the_setting_by_the_offset_s_margin(self):
-        status = self.steam_at(155, 0)
-        self.assertAlmostEqual(status["target_pressure"], self.saturation_bar(status["temp"] - 2), delta=0.15, msg=status)
-        self.m.http("POST", "/api/settings", form={"temperatureOffset": 8})
-        self.wait(["temp>=154", "target_pressure<3.6"], 60, "with an offset of 8 C the limit is lower")
-        status = self.settled(3)
-        self.assertGreater(status["target_pressure"], 2.8, status)
-        self.assertAlmostEqual(status["target_pressure"], self.saturation_bar(status["temp"] - 10), delta=0.15, msg=status)
+    def test_a_fall_of_the_pressure_starts_the_pump_until_the_pressure_is_back(self):
+        self.steam_at(155, 4.2)
+        self.pressure(4.0)
+        self.assertEqual(self.settled(2)["target_pressure"], 2, "a fall of 0.2 bar starts nothing")
+        self.pressure(3.3)
+        self.wait(["target_pressure>=4.1", "target_pressure<=4.25"], 5, "the limit is the pressure from before the fall")
+        self.assertGreaterEqual(self.settled(5)["target_pressure"], 4.1, "the pump stays on while the wand is open")
+        self.pressure(4.2)
+        self.wait(["target_pressure==2"], 5, "the pressure is back: the setting again")
 
-    def test_a_cooler_boiler_keeps_the_setting(self):
-        status = self.steam_at(135, 0)
-        self.assertEqual(status["target_pressure"], 2, status)
+    def test_a_boiler_full_of_water_counts_as_the_steam_pressure_at_the_target(self):
+        self.steam_at(150, 11.5)
+        self.pressure(3.3)
+        top = self.saturation_bar(150)
+        self.wait([f"target_pressure>={top - 0.1}", f"target_pressure<={top + 0.1}"], 5, "the limit is the steam's own pressure")
 
 
 WIDE = os.environ.get("GM_SIM_ENV", "").startswith("display-sim-wide")

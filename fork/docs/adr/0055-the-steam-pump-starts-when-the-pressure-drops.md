@@ -1,6 +1,6 @@
 # 55. In Steam the pump starts when the pressure drops below what the closed boiler holds
 
-- **Status:** Accepted. Host-tested and sim-tested; not yet tried on the machine, and the margin is provisional (#86).
+- **Status:** Superseded by [ADR 56](0056-the-steam-pump-refills-back-to-the-resting-pressure.md)
 - **Date:** 2026-12-30
 - **Decided by:** Owner: the pump refills as soon as steam leaving through the wand lowers the pressure, as the current
   Gaggiuino firmware does, and the margin is the Temperature Offset plus 2 C, so that it fits other machines and other

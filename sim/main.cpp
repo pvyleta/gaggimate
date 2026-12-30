@@ -212,6 +212,16 @@ int main(int argc, char **argv) {
         req->send(200, "text/plain", "guard=0\n");
 #endif
     });
+    //   POST /sim/pressure?bar=3.3&hold=1      the mock's pressure reading at 3.3 bar, held there with hold=1, else left
+    //   to the model again (#86: the pressure a steam wand leaves in the boiler)
+    gm_web_sim_route("/sim/pressure", [](AsyncWebServerRequest *req) {
+        if (req->method() != HTTP_POST || !req->hasArg("bar")) {
+            req->send(400, "text/plain", "POST /sim/pressure?bar=BAR[&hold=0|1]\n");
+            return;
+        }
+        controller.getClientController()->simulatePressure(req->arg("bar").toFloat(), req->arg("hold").toInt() != 0);
+        req->send(200, "text/plain", "ok\n");
+    });
     gm_web_sim_route("/sim/controller/heater", [](AsyncWebServerRequest *req) {
         req->send(200, "text/plain", controller.getClientController()->lastBoilerStepResponse() + "\n");
     });

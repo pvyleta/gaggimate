@@ -76,7 +76,10 @@ void MockController::update() {
         if (brewValveOpen && puckWater > PUCK_ABSORBS_ML)
             fDest = std::min(fDest, WET_PUCK_MAX_FLOW);
     }
-    pressure += (pDest - pressure) * (1.0f - expf(-dt / 0.4f));
+    if (heldPressure >= 0.0f)
+        pressure = heldPressure;
+    else
+        pressure += (pDest - pressure) * (1.0f - expf(-dt / 0.4f));
     flow += (fDest - flow) * (1.0f - expf(-dt / 0.4f));
 
     // Water reaches the cup (scale) only with the brew valve open.

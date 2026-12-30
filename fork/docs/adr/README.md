@@ -98,4 +98,5 @@ Number 50 came with [pull request 388](https://github.com/pvyleta/gaggimate/pull
 | [52](0052-the-gate-waits-for-a-running-coderabbit-review.md) | The gate waits for a CodeRabbit review only while it runs | Accepted; amends ADR 51 | 2026-12-23 | |
 | [53](0053-no-shot-on-an-overheated-boiler.md) | No shot on an overheated boiler, and cooling goes through the steam wand | Accepted | 2026-12-24 | |
 | [54](0054-contributors-agree-to-a-cla.md) | Contributors agree to a CLA on their pull request | Accepted | 2026-12-28 | |
-| [55](0055-the-steam-pump-starts-when-the-pressure-drops.md) | In Steam the pump starts when the pressure drops below what the closed boiler holds | Accepted | 2026-12-30 | |
+| [55](0055-the-steam-pump-starts-when-the-pressure-drops.md) | In Steam the pump starts when the pressure drops below what the closed boiler holds | Superseded by [ADR 56](0056-the-steam-pump-refills-back-to-the-resting-pressure.md) | 2026-12-30 | |
+| [56](0056-the-steam-pump-refills-back-to-the-resting-pressure.md) | In Steam the pump starts when the pressure falls, and refills back to the pressure from before | Accepted | 2026-12-30 | |
