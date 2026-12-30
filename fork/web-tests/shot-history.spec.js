@@ -70,6 +70,34 @@ test('Cancel puts the stored notes back', async ({ page, machine }) => {
   expect(machine.sent('req:history:notes:save')).toHaveLength(1);
 });
 
+test('keeps notes the machine refused in edit mode', async ({ page, machine }) => {
+  const save = machine.handlers['req:history:notes:save'];
+  machine.handlers['req:history:notes:save'] = () => ({ error: 'Update in progress' });
+  await open(page, machine);
+  await expand(page).click();
+  const notes = page.getByPlaceholder('Tasting notes');
+  await button(page, 'Edit').click();
+  await notes.fill('Sweet');
+  await button(page, 'Save').click();
+  await expect(page.getByText('Saving failed')).toBeVisible();
+  await expect(notes).toHaveValue('Sweet');
+
+  machine.handlers['req:history:notes:save'] = save;
+  await button(page, 'Save').click();
+  await expect(button(page, 'Edit')).toBeVisible();
+  await expect(page.getByText('Saving failed')).toBeHidden();
+  expect(machine.notes.get(1)).toMatchObject({ notes: 'Sweet' });
+
+  machine.handlers['req:history:notes:save'] = () => ({ error: 'Save failed' });
+  await button(page, 'Edit').click();
+  await notes.fill('Sour');
+  await button(page, 'Save').click();
+  await expect(page.getByText('Saving failed')).toBeVisible();
+  await button(page, 'Cancel').click();
+  await expect(page.getByText('Sweet')).toBeVisible();
+  await expect(page.getByText('Saving failed')).toBeHidden();
+});
+
 test('finds and sorts shots', async ({ page, machine }) => {
   await open(page, machine);
   const [sort, filter] = [page.locator('select').first(), page.locator('select').last()];
