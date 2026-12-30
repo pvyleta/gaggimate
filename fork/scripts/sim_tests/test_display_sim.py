@@ -2591,6 +2591,79 @@ class StaleSettingsSaveTests(SimTestCase):
         self.assertEqual(self.get_json("/api/settings"), before)
 
 
+@fork_only
+@unittest.skipUnless(WIDE, "the wide display's drinks UI (GM_SIM_ENV=display-sim-wide)")
+class RemoteScreenTests(DrinksScreenTest):
+    """The screen read and touched over the web server, as a test of the real display does (fork/display/RemoteScreen.h)."""
+
+    DRINKS = [{"id": "t-a", "name": "Alpha", "weight": 36}, {"id": "t-b", "name": "Beta", "weight": 110}]
+
+    def shown(self):
+        return [o["text"] for o in gm.screen_texts(gm.screen_capture(self.m)[0])]
+
+    def test_the_texts_are_the_ones_that_show(self):
+        self.home(self.DRINKS)
+        ui, _bmp = gm.screen_capture(self.m)
+        self.assertTrue(ui["drawn"])
+        shown = [o["text"] for o in gm.screen_texts(ui)]
+        self.assertIn("Alpha", shown)
+        self.assertIn("Beta", shown)
+        under = [o["text"] for o in gm.screen_texts(ui, hidden=True) if not o["shown"]]
+        self.assertTrue(under, "the screen under the drinks has texts, and none is marked as covered")
+        self.assertFalse(set(under) & {"Alpha", "Beta"})
+
+    def test_the_picture_is_the_frame_the_texts_are_from(self):
+        self.home(self.DRINKS)
+        ui, bmp = gm.screen_capture(self.m, picture=True)
+        self.assertEqual(bmp[:2], b"BM")
+        offset, width, height, bits = struct.unpack_from("<I", bmp, 10)[0], *struct.unpack_from("<ii", bmp, 18), bmp[28]
+        self.assertEqual((width, height, bits), (ui["width"], -ui["height"], 16))
+        self.assertEqual(len(bmp), offset + width * 2 * ui["height"])
+        x, y = 67 - 30, 100  # the first drink button's cream face
+        pixel = struct.unpack_from("<H", bmp, offset + (y * width + x) * 2)[0]
+        mine = ((pixel >> 11) * 255 // 31, (pixel >> 5 & 63) * 255 // 63, (pixel & 31) * 255 // 31)
+        for got, wanted in zip(mine, self.pixel(x, y)):  # the simulator's own picture
+            self.assertAlmostEqual(got, wanted, delta=8)
+
+    def test_a_tap_on_a_drinks_name_opens_it(self):
+        self.home(self.DRINKS)
+        ui, _bmp = gm.screen_capture(self.m)
+        (name,) = gm.screen_find(ui, "Beta")
+        gm.screen_tap(self.m, *gm.screen_press_point(ui, name))  # the picture over the name, not the name
+        self.assertIsNotNone(gm.screen_wait_text(self.m, "Brew", timeout=5), self.shown())
+        self.assertEqual(self.m.request("req:drinks:list", timeout=10)["selected"], "t-b")
+        self.assert_stays_idle()
+
+    def test_a_swipe_pulls_the_sheet_down(self):
+        self.home(self.DRINKS)
+        gm.screen_tap(self.m, 268, 40, 268, 220)
+        self.assertIsNotNone(gm.screen_wait_text(self.m, "Flush", timeout=5), self.shown())
+        self.assertIn("Steam", self.shown())
+        gm.screen_tap(self.m, 268, 200, 268, 20)
+        self.assertIsNotNone(gm.screen_wait_text(self.m, "Flush", gone=True, timeout=5), self.shown())
+
+    def test_a_recording_holds_every_screen_on_the_way(self):
+        self.home(self.DRINKS)
+        gm.screen_tap(self.m, 268, 40, 268, 220)  # the sheet
+        ui = gm.screen_wait_text(self.m, "Water", timeout=5)
+        self.assertIsNotNone(ui, self.shown())
+        (water,) = gm.screen_find(ui, "Water", exact=True)
+        point = gm.screen_press_point(ui, water)
+        frames = gm.screen_record(self.m, 2.5, lambda: gm.screen_tap(self.m, *point))
+        texts = [[o["text"] for o in gm.screen_texts(f)] for f in frames]
+        self.assertIn("Flush", texts[0], "the first frame is what showed as the recording began: the sheet")
+        self.assertIn("Start", texts[-1], "the last frame is the water screen")
+        self.assertNotIn("Flush", texts[-1])
+        self.assertEqual(sorted(f["ms"] for f in frames), [f["ms"] for f in frames])
+        self.assertLess(frames[-1]["ms"] - frames[0]["ms"], 3500)
+        self.m.wait_for([condition("mode==water")], 5)
+
+    def test_info_names_the_build(self):
+        info = self.get_json("/api/display/info")
+        self.assertEqual((info["width"], info["height"], info["touch"]), (536, 240, True))
+        self.assertIn("elfSha256", info)
+
+
 if __name__ == "__main__":
     unittest.main()
 
@@ -2729,76 +2802,3 @@ class DrinksNoStockScreenTests(DrinksScreenTest):
         self.assert_covered("the warning question")
         self.tap(178, 186)  # Back, or Stop if the temperature was steady and the shot ran
         self.m.send({"tp": "req:process:deactivate"})
-
-
-@fork_only
-@unittest.skipUnless(WIDE, "the wide display's drinks UI (GM_SIM_ENV=display-sim-wide)")
-class RemoteScreenTests(DrinksScreenTest):
-    """The screen read and touched over the web server, as a test of the real display does (fork/display/RemoteScreen.h)."""
-
-    DRINKS = [{"id": "t-a", "name": "Alpha", "weight": 36}, {"id": "t-b", "name": "Beta", "weight": 110}]
-
-    def shown(self):
-        return [o["text"] for o in gm.screen_texts(gm.screen_capture(self.m)[0])]
-
-    def test_the_texts_are_the_ones_that_show(self):
-        self.home(self.DRINKS)
-        ui, _bmp = gm.screen_capture(self.m)
-        self.assertTrue(ui["drawn"])
-        shown = [o["text"] for o in gm.screen_texts(ui)]
-        self.assertIn("Alpha", shown)
-        self.assertIn("Beta", shown)
-        under = [o["text"] for o in gm.screen_texts(ui, hidden=True) if not o["shown"]]
-        self.assertTrue(under, "the screen under the drinks has texts, and none is marked as covered")
-        self.assertFalse(set(under) & {"Alpha", "Beta"})
-
-    def test_the_picture_is_the_frame_the_texts_are_from(self):
-        self.home(self.DRINKS)
-        ui, bmp = gm.screen_capture(self.m, picture=True)
-        self.assertEqual(bmp[:2], b"BM")
-        offset, width, height, bits = struct.unpack_from("<I", bmp, 10)[0], *struct.unpack_from("<ii", bmp, 18), bmp[28]
-        self.assertEqual((width, height, bits), (ui["width"], -ui["height"], 16))
-        self.assertEqual(len(bmp), offset + width * 2 * ui["height"])
-        x, y = 67 - 30, 100  # the first drink button's cream face
-        pixel = struct.unpack_from("<H", bmp, offset + (y * width + x) * 2)[0]
-        mine = ((pixel >> 11) * 255 // 31, (pixel >> 5 & 63) * 255 // 63, (pixel & 31) * 255 // 31)
-        for got, wanted in zip(mine, self.pixel(x, y)):  # the simulator's own picture
-            self.assertAlmostEqual(got, wanted, delta=8)
-
-    def test_a_tap_on_a_drinks_name_opens_it(self):
-        self.home(self.DRINKS)
-        ui, _bmp = gm.screen_capture(self.m)
-        (name,) = gm.screen_find(ui, "Beta")
-        gm.screen_tap(self.m, *gm.screen_press_point(ui, name))  # the picture over the name, not the name
-        self.assertIsNotNone(gm.screen_wait_text(self.m, "Brew", timeout=5), self.shown())
-        self.assertEqual(self.m.request("req:drinks:list", timeout=10)["selected"], "t-b")
-        self.assert_stays_idle()
-
-    def test_a_swipe_pulls_the_sheet_down(self):
-        self.home(self.DRINKS)
-        gm.screen_tap(self.m, 268, 40, 268, 220)
-        self.assertIsNotNone(gm.screen_wait_text(self.m, "Flush", timeout=5), self.shown())
-        self.assertIn("Steam", self.shown())
-        gm.screen_tap(self.m, 268, 200, 268, 20)
-        self.assertIsNotNone(gm.screen_wait_text(self.m, "Flush", gone=True, timeout=5), self.shown())
-
-    def test_a_recording_holds_every_screen_on_the_way(self):
-        self.home(self.DRINKS)
-        gm.screen_tap(self.m, 268, 40, 268, 220)  # the sheet
-        ui = gm.screen_wait_text(self.m, "Water", timeout=5)
-        self.assertIsNotNone(ui, self.shown())
-        (water,) = gm.screen_find(ui, "Water", exact=True)
-        point = gm.screen_press_point(ui, water)
-        frames = gm.screen_record(self.m, 2.5, lambda: gm.screen_tap(self.m, *point))
-        texts = [[o["text"] for o in gm.screen_texts(f)] for f in frames]
-        self.assertIn("Flush", texts[0], "the first frame is what showed as the recording began: the sheet")
-        self.assertIn("Start", texts[-1], "the last frame is the water screen")
-        self.assertNotIn("Flush", texts[-1])
-        self.assertEqual(sorted(f["ms"] for f in frames), [f["ms"] for f in frames])
-        self.assertLess(frames[-1]["ms"] - frames[0]["ms"], 3500)
-        self.m.wait_for([condition("mode==water")], 5)
-
-    def test_info_names_the_build(self):
-        info = self.get_json("/api/display/info")
-        self.assertEqual((info["width"], info["height"], info["touch"]), (536, 240, True))
-        self.assertIn("elfSha256", info)

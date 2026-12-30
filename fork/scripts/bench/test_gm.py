@@ -846,10 +846,6 @@ class ProcessTests(unittest.TestCase):
         self.assertIn("brew stop", err.getvalue())
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class ScreenTests(unittest.TestCase):
     """What gm.py makes of the display's list of objects (fork/display/RemoteScreen.h)."""
 
@@ -896,6 +892,20 @@ class ScreenTests(unittest.TestCase):
         (temperature,) = gm.screen_find(ui, "93")
         self.assertEqual(gm.screen_press_point(ui, temperature), (26, 15))
 
+    def test_a_build_without_the_routes_is_named(self):
+        """The web server answers an unknown path with the web UI's page and 200."""
+        page = (200, {"Content-Type": "text/html"}, b"<!doctype html>")
+        m = mock.Mock()
+        m.http.return_value = page
+        for call in (lambda: gm.screen_tap(m, 1, 2), lambda: gm.screen_capture(m), lambda: gm.screen_record(m, 1)):
+            with self.assertRaises(gm.GmError):
+                call()
+        m.http.return_value = (404, {}, b"")
+        with self.assertRaises(gm.GmError):
+            gm.screen_tap(m, 1, 2)
+        m.http.return_value = (200, {"Content-Type": "text/plain"}, b"ok\n")
+        gm.screen_tap(m, 1, 2)
+
     def test_the_hash_of_an_image(self):
         sha = bytes(range(32))
         image = bytearray(300)
@@ -910,3 +920,7 @@ class ScreenTests(unittest.TestCase):
                 f.write(bytes(300))
             with self.assertRaises(gm.GmError):
                 gm.image_elf_sha(path)
+
+
+if __name__ == "__main__":
+    unittest.main()

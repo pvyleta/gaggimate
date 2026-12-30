@@ -53,7 +53,7 @@ $G display tap 469 104                 # or a point
 $G display swipe 268 40 268 220        # from x y to x y; --ms for a slower one
 ```
 
-`display tap` and `display swipe` change the machine: they press what a finger would.
+`display tap`, `display swipe` and `display record --tap-text` change the machine: they press what a finger would.
 
 Rules (AGENTS.md, Working with the owner):
 

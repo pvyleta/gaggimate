@@ -1417,6 +1417,28 @@ def image_elf_sha(path):
     return head[IMAGE_ELF_SHA_AT:].hex()
 
 
+NO_SCREEN = "this build does not give out its screen: it needs GM_REMOTE_SCREEN (the wide display, the simulator)"
+NO_TOUCH = "this build takes no remote touch: it needs GM_REMOTE_TOUCH (env display-wide-191-touch, the simulator)"
+
+
+def display_call(m, method, path, missing, timeout=None):
+    """A call of the display's screen. A build without the route answers 404, or 200 with the web UI's page in its place."""
+    status, headers, body = m.http(method, path, timeout=timeout)
+    if status == 404 or (status == 200 and "html" in (headers.get("Content-Type") or "")):
+        raise GmError(missing)
+    return status, headers, body
+
+
+def display_json(m, method, path, missing):
+    status, _headers, body = display_call(m, method, path, missing)
+    if status != 200:
+        raise GmError(f"{method} {path} answered {status}: {body.decode(errors='replace').strip()}")
+    try:
+        return json.loads(body)
+    except ValueError:
+        raise GmError(missing) from None
+
+
 def mark_shown(objects):
     """Set "shown" on every object: False when something drawn later covers its middle. The list is in drawing order."""
     for index, item in enumerate(objects):
@@ -1428,12 +1450,7 @@ def mark_shown(objects):
 
 def screen_capture(m, picture=False, timeout=5.0):
     """Take the display's next frame. Returns (what it shows, its BMP or None); the texts and the picture are one frame."""
-    status, _headers, body = m.http("POST", "/api/display/capture")
-    if status == 404:
-        raise GmError("this build does not give out its screen: it needs GM_REMOTE_SCREEN (the wide display, the simulator)")
-    if status != 200:
-        raise GmError(f"POST /api/display/capture answered {status}")
-    frame = json.loads(body)["id"]
+    frame = display_json(m, "POST", "/api/display/capture", NO_SCREEN)["id"]
     deadline = time.monotonic() + timeout
     while True:
         status, headers, body = m.http("GET", f"/api/display/ui?id={frame}")
@@ -1515,15 +1532,15 @@ def screen_record(m, seconds, action=None):
     Returns the frames that differ from the one before, oldest first, each as screen_capture() gives one, with "ms". The
     first is what showed at the start. So a screen that was there for one frame is in the list.
     """
-    status, _headers, body = m.http("POST", f"/api/display/record?ms={int(seconds * 1000)}")
-    if status != 200:
-        raise GmError(f"POST /api/display/record answered {status}: {body.decode(errors='replace').strip()}")
+    status, _headers, body = display_call(m, "POST", f"/api/display/record?ms={int(seconds * 1000)}", NO_SCREEN)
+    if status != 200 or body.strip() != b"ok":
+        raise GmError(f"POST /api/display/record answered {status}: {body[:200].decode(errors='replace').strip()}")
     time.sleep(0.1)  # its first frame is taken
     if action is not None:
         action()
     deadline = time.monotonic() + seconds + 5
     while True:
-        record = m.http_json("GET", "/api/display/record")
+        record = display_json(m, "GET", "/api/display/record", NO_SCREEN)
         if not record["recording"]:
             break
         if time.monotonic() > deadline:
@@ -1540,11 +1557,9 @@ def screen_tap(m, x, y, tox=None, toy=None, ms=None):
         query.update(tox=tox, toy=toy)
     if ms:
         query["ms"] = ms
-    status, _headers, body = m.http("POST", "/api/display/tap?" + urllib.parse.urlencode(query))
-    if status == 404:
-        raise GmError("this build takes no remote touch: it needs GM_REMOTE_TOUCH (env display-wide-191-touch, the simulator)")
-    if status != 200:
-        raise GmError(f"the tap answered {status}: {body.decode(errors='replace').strip()}")
+    status, _headers, body = display_call(m, "POST", "/api/display/tap?" + urllib.parse.urlencode(query), NO_TOUCH)
+    if status != 200 or body.strip() != b"ok":
+        raise GmError(f"the tap answered {status}: {body[:200].decode(errors='replace').strip()}")
 
 
 def save_picture(bmp, path):
@@ -1563,7 +1578,7 @@ def save_picture(bmp, path):
 
 def cmd_display(m, args):
     if args.action == "info":
-        info = m.http_json("GET", "/api/display/info")
+        info = display_json(m, "GET", "/api/display/info", NO_SCREEN)
         if args.image:
             info["image"] = image_elf_sha(args.image)
             info["runs_image"] = bool(info.get("elfSha256")) and info["image"].startswith(info["elfSha256"])
