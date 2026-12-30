@@ -498,8 +498,6 @@ void DrinksHome::loop(ScreensEnum current, ScreensEnum target) {
     if (_root == nullptr)
         return;
     const uint32_t now = lv_tick_get();
-    if (_controller->getMode() == MODE_STANDBY)
-        _warm.reset();
     watchHeldFlush();
     watchCleaning();
     restoreAfterCleaning(); // once the cleaning has ended, finished or stopped
@@ -581,7 +579,9 @@ void DrinksHome::loop(ScreensEnum current, ScreensEnum target) {
     if (now - _lastUpdateMs >= kUpdateMs || _ui->barDegreesChanged()) {
         _lastUpdateMs = now;
         _group = group_view::groupView(_controller);
-        _warm.update(now, _controller->getCurrentTemp(), _controller->getTargetTemp(), _group.held);
+        // Read before the target: a wake between the two must not pair standby's target of 0 with brew mode.
+        const bool standby = _controller->getMode() == MODE_STANDBY;
+        _warm.update(now, _controller->getCurrentTemp(), _controller->getTargetTemp(), _group.held, standby);
         if (_visible)
             update(now);
     }
