@@ -283,6 +283,8 @@ build's paths, stamp and time end up in its image. It builds committed code only
   checksum and digest that follow from it, count as identical, and the report says so.
 - The work folder is `$TMPDIR/gm-compare` (or `GM_COMPARE_DIR`); the images and build logs stay in its `out/`. It takes
   several minutes.
+- Commits up to `11ea0ef` (2026-12-30) may ask for SensorLib 0.2.3, which PlatformIO's registry no longer has. To compare
+  two of them, run the script from a worktree of `11ea0ef`: it takes that version from Git.
 
 The stock `controller` must stay identical to the pull request's base (AGENTS.md, hard rule 3). CI's `stock` job runs
 `compare_images.sh <base> controller` and fails on a difference unless the pull request carries the label
