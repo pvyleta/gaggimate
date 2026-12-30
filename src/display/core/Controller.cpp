@@ -14,6 +14,9 @@
 #ifdef GM_REMOTE_LOG
 #include <ControllerLog.h> // fork/display
 #endif
+#ifdef GM_DISPLAY_LOG
+#include <DisplayLog.h>
+#endif
 #ifdef GM_CONTROLLER_SLOTS
 #include <ControllerSlots.h>
 #endif
@@ -100,6 +103,9 @@ void Controller::setup() {
     if (!LittleFS.begin(true, "/littlefs", 16)) {
         Serial.println(F("An Error has occurred while mounting LittleFS"));
     }
+#ifdef GM_DISPLAY_LOG // the fork's: the display's own log, kept in RAM and flash (#615)
+    DisplayLog::instance().begin();
+#endif
 
     setupPanel();
 
@@ -143,6 +149,9 @@ void Controller::setup() {
 #endif
 #ifdef GM_REMOTE_LOG // the fork's: before WebUIPlugin, whose server it adds routes to
     pluginManager->registerPlugin(&ControllerLog::instance());
+#endif
+#ifdef GM_DISPLAY_LOG // the fork's: before WebUIPlugin, for the same reason
+    pluginManager->registerPlugin(&DisplayLog::instance());
 #endif
     pluginManager->registerPlugin(new WebUIPlugin());
     if (settings.isMahlkonigActive()) {

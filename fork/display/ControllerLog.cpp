@@ -2,7 +2,6 @@
 
 #ifdef GM_REMOTE_LOG
 
-#include "LogTextRing.h"
 #include "ModuleResetReport.h"
 #include <ESPAsyncWebServer.h>
 #include <algorithm>
@@ -11,7 +10,6 @@
 #include <cstring>
 #include <display/core/Controller.h>
 #include <esp_core_dump.h>
-#include <esp_heap_caps.h>
 #include <esp_log.h>
 #include <esp_rom_sys.h>
 #include <esp_system.h>
@@ -57,8 +55,10 @@ void noteModuleReset(ControllerLog &log) {
     char line[128];
     if (gm::formatModuleResetReport(line, sizeof(line), static_cast<int>(esp_reset_reason()),
                                     static_cast<unsigned>(esp_rom_get_reset_reason(0)),
-                                    static_cast<unsigned>(esp_rom_get_reset_reason(1)), dump) > 0)
+                                    static_cast<unsigned>(esp_rom_get_reset_reason(1)), dump) > 0) {
         log.note("%s", line);
+        ESP_LOGI("ControllerLog", "Last restart: %s", line); // for the display's own log too
+    }
 }
 
 } // namespace
@@ -77,29 +77,19 @@ void ControllerLog::attach(GaggiMateClient &client) {
     _uart = client.uartTransport();
     if (_uart == nullptr)
         return;
-    _mutex = xSemaphoreCreateMutex();
-    size_t capacity = PSRAM_BYTES;
-    char *storage = nullptr;
-    if (_mutex != nullptr) {
-        storage = static_cast<char *>(heap_caps_malloc(capacity, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
-        if (storage == nullptr) {
-            capacity = INTERNAL_BYTES;
-            storage = static_cast<char *>(heap_caps_malloc(capacity, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
-        }
-    }
-    if (storage == nullptr) {
+    _consoleMutex = xSemaphoreCreateMutex();
+    if (_consoleMutex == nullptr || !_log.begin(PSRAM_BYTES, INTERNAL_BYTES)) {
         ESP_LOGE("ControllerLog", "No memory for the controller's log: it is not kept");
-        if (_mutex != nullptr)
-            vSemaphoreDelete(_mutex);
-        _mutex = nullptr;
+        if (_consoleMutex != nullptr)
+            vSemaphoreDelete(_consoleMutex);
+        _consoleMutex = nullptr;
         _uart = nullptr;
         _failed = true;
         return;
     }
-    _ring.attach(storage, capacity);
     _uart->onChannelData(UartTransport::CHANNEL_LOG, [this](const uint8_t *data, size_t length) { onChannel(data, length); });
     client.onPumpPass([this]() { pumpStep(); });
-    note("controller log over J1, %u bytes kept", static_cast<unsigned>(capacity));
+    note("controller log over J1, %u bytes kept", static_cast<unsigned>(_log.capacity()));
     noteModuleReset(*this);
 }
 
@@ -127,12 +117,12 @@ void ControllerLog::subscribe() {
 }
 
 void ControllerLog::sendConsole() {
-    xSemaphoreTake(_mutex, portMAX_DELAY);
+    xSemaphoreTake(_consoleMutex, portMAX_DELAY);
     if (!_linkUp)
         _consoleChars = 0; // typed for a controller that is gone
     else if (_consoleChars > 0 && _uart->sendOn(UartTransport::CHANNEL_LOG, _console, 1 + _consoleChars))
         _consoleChars = 0;
-    xSemaphoreGive(_mutex);
+    xSemaphoreGive(_consoleMutex);
 }
 
 void ControllerLog::onChannel(const uint8_t *data, size_t length) {
@@ -144,18 +134,12 @@ void ControllerLog::onChannel(const uint8_t *data, size_t length) {
         note("%u log frames from the controller missing", static_cast<unsigned>(change.framesMissed));
     if (change.linesLost > 0)
         note("controller dropped %lu log lines (its ring was full)", static_cast<unsigned long>(change.linesLost));
-    append(text.text, text.length);
-}
-
-void ControllerLog::append(const char *text, size_t length) {
-    xSemaphoreTake(_mutex, portMAX_DELAY);
-    _ring.append(text, length);
-    xSemaphoreGive(_mutex);
+    _log.append(text.text, text.length);
 }
 
 // The module's own lines in the controller's stream, in its format but with the module's clock: [ms][I][module] text
 void ControllerLog::note(const char *fmt, ...) {
-    if (_mutex == nullptr)
+    if (!_log.ready())
         return; // not attached: no wired link, so no log to add to
     char line[160];
     int used = snprintf(line, sizeof(line) - 2, "[%lu][I][module] ", millis());
@@ -172,34 +156,12 @@ void ControllerLog::note(const char *fmt, ...) {
         length = sizeof(line) - 3; // cut, as vsnprintf did
     line[length++] = '\r';
     line[length++] = '\n';
-    append(line, length);
-}
-
-bool ControllerLog::span(uint64_t from, bool fromGiven, uint64_t &start, uint64_t &next) {
-    start = next = 0;
-    if (_mutex == nullptr)
-        return true; // no wired link: an empty log
-    if (xSemaphoreTake(_mutex, pdMS_TO_TICKS(READ_WAIT_MS)) != pdTRUE)
-        return false;
-    if (!fromGiven)
-        start = _ring.lineStart(_ring.tail(MAX_REPLY_BYTES));
-    else
-        start = from < _ring.begin() || from > _ring.end() ? _ring.begin() : from; // as LogTextRing::read()
-    next = start + std::min<uint64_t>(_ring.end() - start, MAX_REPLY_BYTES);
-    xSemaphoreGive(_mutex);
-    return true;
-}
-
-bool ControllerLog::copy(uint64_t from, char *out, size_t length) {
-    if (xSemaphoreTake(_mutex, pdMS_TO_TICKS(READ_WAIT_MS)) != pdTRUE)
-        return false;
-    _ring.copy(from, out, length);
-    xSemaphoreGive(_mutex);
-    return true;
+    _log.append(line, length);
 }
 
 bool ControllerLog::queueConsole(const char *chars, size_t length) {
-    if (_mutex == nullptr || !_linkUp || length == 0 || xSemaphoreTake(_mutex, pdMS_TO_TICKS(READ_WAIT_MS)) != pdTRUE)
+    if (_consoleMutex == nullptr || !_linkUp || length == 0 ||
+        xSemaphoreTake(_consoleMutex, pdMS_TO_TICKS(READ_WAIT_MS)) != pdTRUE)
         return false;
     length = std::min(length, wire::MAX_CONSOLE);
     const bool room = _consoleChars + length <= wire::MAX_CONSOLE;
@@ -208,7 +170,7 @@ bool ControllerLog::queueConsole(const char *chars, size_t length) {
         memcpy(_console + 1 + _consoleChars, chars, length);
         _consoleChars += length;
     }
-    xSemaphoreGive(_mutex);
+    xSemaphoreGive(_consoleMutex);
     return room;
 }
 
@@ -218,50 +180,14 @@ void ControllerLog::addRoutes(AsyncWebServer &server) {
     server.on("/api/controller/console", HTTP_POST, [this](AsyncWebServerRequest *request) { handleConsole(request); });
 }
 
-// GET /api/controller/log[?since=N], the controller's log as plain text. X-Log-Start is the offset of the first byte
-// returned and X-Log-Next where to continue: a reader polls with since=<X-Log-Next>. If X-Log-Start is past its `since`, the
-// bytes in between were overwritten before it asked (or the module restarted). Without `since`: the newest 16 KB, from a whole
-// line on. X-Log-Link says whether the wire to the controller is up. The reply is read from the ring piece by piece as it
-// is sent.
+// GET /api/controller/log[?since=N], the controller's log (LogStore::serve()). X-Log-Link says whether the wire to the
+// controller is up.
 void ControllerLog::handleLog(AsyncWebServerRequest *request) {
-    constexpr const char *TYPE = "text/plain; charset=utf-8";
     if (_failed) {
         request->send(503, "text/plain", "no memory\n");
         return;
     }
-    const bool fromGiven = request->hasArg("since");
-    uint64_t from = 0;
-    if (fromGiven && !parseLogOffset(request->arg("since").c_str(), from)) {
-        request->send(400, "text/plain", "since is not an offset\n");
-        return;
-    }
-    uint64_t start = 0;
-    uint64_t next = 0;
-    if (!span(from, fromGiven, start, next)) {
-        request->send(503, "text/plain", "log busy\n");
-        return;
-    }
-    const size_t length = static_cast<size_t>(next - start);
-    AsyncWebServerResponse *response =
-        length == 0 ? request->beginResponse(200, TYPE, reinterpret_cast<const uint8_t *>(""), 0)
-                    : request->beginResponse(TYPE, length, [this, start, length](uint8_t *out, size_t room, size_t index) {
-                          const size_t piece = std::min(room, length - index);
-                          return copy(start + index, reinterpret_cast<char *>(out), piece)
-                                     ? piece
-                                     : static_cast<size_t>(RESPONSE_TRY_AGAIN);
-                      });
-    if (response == nullptr) {
-        request->send(503, "text/plain", "no memory\n");
-        return;
-    }
-    char number[24];
-    snprintf(number, sizeof(number), "%llu", static_cast<unsigned long long>(start));
-    response->addHeader("X-Log-Start", number);
-    snprintf(number, sizeof(number), "%llu", static_cast<unsigned long long>(next));
-    response->addHeader("X-Log-Next", number);
-    response->addHeader("X-Log-Link", isLinkUp() ? "up" : "down");
-    response->addHeader("Cache-Control", "no-store");
-    request->send(response);
+    _log.serve(request, isLinkUp() ? "up" : "down");
 }
 
 // POST /api/controller/console with the form field `cmd`. Its characters go to the controller's serial command handler

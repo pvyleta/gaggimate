@@ -43,12 +43,15 @@ constexpr int kStripH = kHeight;        // to the bottom: a three-line name reac
 constexpr int kBarIconsX = 177;         // the status bar's row of icons and the clock, 300 wide
 constexpr int kDotsY = 216 - kTop;
 constexpr int kHintY = 231 - kTop;
-// The sheet's row, on the drinks' columns: it scrolls as they do, so that it can hold any number of buttons (#592).
-constexpr int kSheetButtonD = 96;
-constexpr int kSheetButtonY = 100 - kTop;
-constexpr int kSheetNameTop = 158 - kTop;
+// The sheet's row scrolls as the drinks do, so that it can hold any number of buttons (#592). They are smaller and closer
+// together, so that the drinks stay what counts (Petr, 2026-12-30).
+constexpr int kSheetInView = 5;
+constexpr int kSheetColumnW = kWidth / kSheetInView;
+constexpr int kSheetButtonD = 76;
+constexpr int kSheetTouchPx = 12; // a touch this far outside a button still counts
+constexpr int kSheetButtonY = 104 - kTop;
+constexpr int kSheetNameTop = 152 - kTop;
 constexpr int kSheetRowH = 196 - kTop; // the dots and the arrow stay below it
-constexpr int kInView = kWidth / kColumnW;
 constexpr int kBarX = 118;
 constexpr int kBarW = 300;
 constexpr int kBarY = 222 - kTop;
@@ -194,7 +197,7 @@ void DrinksHome::buildSheet() {
     events.touched = [this] { touch(); };
     events.moved = [this] { updateDots(); };
     events.onPicture = [this](int column, int x, lv_event_code_t code) { onSheetPicture(column, x, code); };
-    _sheetRow.create(_sheet, _ui, kSheetRowH, kColumnW, kSheetColour, std::move(events));
+    _sheetRow.create(_sheet, _ui, kSheetRowH, kSheetColumnW, kSheetColour, std::move(events));
     _dots = plain(_sheet);
     lv_obj_set_size(_dots, kWidth, 8);
     lv_obj_set_pos(_dots, 0, kDotsY - 4);
@@ -206,21 +209,23 @@ void DrinksHome::buildSheet() {
         {LV_SYMBOL_POWER, "Standby"},   {LV_SYMBOL_REFRESH, "Flush"},  {LV_SYMBOL_UP, "Steam"},       {LV_SYMBOL_TINT, "Water"},
         {LV_SYMBOL_SHUFFLE, "Descale"}, {LV_SYMBOL_SETTINGS, "Grind"}, {LV_SYMBOL_LOOP, "Backflush"}, {LV_SYMBOL_WIFI, "Wi-Fi"}};
     for (int i = 0; i < kSheetActions; i++) {
-        lv_obj_t *b = circle(_sheetRow.content(), kSheetButtonD, kColumnW / 2, kSheetButtonY); // placed by placeSheetActions()
+        lv_obj_t *b =
+            circle(_sheetRow.content(), kSheetButtonD, kSheetColumnW / 2, kSheetButtonY); // placed by placeSheetActions()
         lv_obj_set_style_border_width(b, 2, 0);
         lv_obj_set_style_border_color(b, kCream, 0);
         lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_ext_click_area(b, kSheetTouchPx);
         lv_obj_set_user_data(b, reinterpret_cast<void *>(static_cast<intptr_t>(i)));
         // Flush takes all three: a held flush starts on PRESSING once the press has stayed still (stillHeld()), a
         // timed one on the click (onSheetButton picks).
         lv_obj_add_event_cb(b, onSheetButton, LV_EVENT_CLICKED, this);
         lv_obj_add_event_cb(b, onSheetButton, LV_EVENT_PRESSED, this);
         lv_obj_add_event_cb(b, onSheetButton, LV_EVENT_PRESSING, this);
-        lv_obj_t *s = label(b, &lv_font_montserrat_34, kCream);
+        lv_obj_t *s = label(b, &lv_font_montserrat_24, kCream);
         lv_label_set_text(s, actions[i].symbol);
         lv_obj_center(s);
-        lv_obj_t *n = label(_sheetRow.content(), &drinks_font_text_21, kCream);
-        lv_obj_set_width(n, kColumnW);
+        lv_obj_t *n = label(_sheetRow.content(), &drinks_font_text_16, kCream);
+        lv_obj_set_width(n, kSheetColumnW);
         lv_obj_set_style_text_align(n, LV_TEXT_ALIGN_CENTER, 0);
         lv_label_set_text(n, actions[i].name);
         _sheetButtons[i] = b;
@@ -251,8 +256,8 @@ void DrinksHome::placeSheetActions() {
         setHidden(_sheetNames[action], !shown);
         if (!shown)
             continue;
-        const int left = static_cast<int>(_sheetColumns.size()) * kColumnW;
-        lv_obj_set_pos(_sheetButtons[action], left + (kColumnW - kSheetButtonD) / 2, kSheetButtonY - kSheetButtonD / 2);
+        const int left = static_cast<int>(_sheetColumns.size()) * kSheetColumnW;
+        lv_obj_set_pos(_sheetButtons[action], left + (kSheetColumnW - kSheetButtonD) / 2, kSheetButtonY - kSheetButtonD / 2);
         lv_obj_set_pos(_sheetNames[action], left, kSheetNameTop);
         _sheetColumns.push_back(action);
     }
@@ -502,6 +507,8 @@ void DrinksHome::loop(ScreensEnum current, ScreensEnum target) {
             lv_obj_add_flag(_root, LV_OBJ_FLAG_HIDDEN);
         }
     }
+    if (_sheetCloses && current == target)
+        showSheet(Sheet::None);
     // The descale's next question, once the drinks are back.
     if (_visible && (_cleaning == Cleaning::AskRinse || _cleaning == Cleaning::AskAgain) && _sheetShown != Sheet::Descale)
         showSheet(Sheet::Descale);
@@ -853,15 +860,15 @@ void DrinksHome::updateDots() {
         return;
     if (n != _dotsCount) {
         lv_obj_clean(_dots);
-        for (int i = 0; n > kInView && i < n; i++) {
+        for (int i = 0; n > kSheetInView && i < n; i++) {
             lv_obj_t *dot = circle(_dots, 7, kWidth / 2 + (i * 2 - (n - 1)) * 7, 4);
             lv_obj_set_style_bg_color(dot, kCream, 0);
         }
     }
     _dotsFirst = first;
     _dotsCount = n;
-    for (int i = 0; n > kInView && i < n; i++)
-        lv_obj_set_style_bg_opa(lv_obj_get_child(_dots, i), i >= first && i < first + kInView ? LV_OPA_COVER : 90, 0);
+    for (int i = 0; n > kSheetInView && i < n; i++)
+        lv_obj_set_style_bg_opa(lv_obj_get_child(_dots, i), i >= first && i < first + kSheetInView ? LV_OPA_COVER : 90, 0);
 }
 
 bool DrinksHome::fading() const { return lv_obj_get_style_opa(_drinksView, 0) != LV_OPA_COVER; }
@@ -948,6 +955,7 @@ void DrinksHome::showSheet(Sheet sheet) {
     if (sheet != Sheet::Status || _sheetShown != Sheet::Status)
         _sheetRow.toStart();
     _sheetShown = sheet;
+    _sheetCloses = false;
     for (auto [obj, shown] : {std::pair<lv_obj_t *, bool>{_sheet, sheet == Sheet::Status},
                               {_ask, sheet == Sheet::Descale || sheet == Sheet::Backflush}}) {
         if (shown) {
@@ -1069,7 +1077,7 @@ void DrinksHome::onSheetPicture(int column, int x, lv_event_code_t code) {
         lv_point_t at;
         lv_indev_get_point(lv_indev_get_act(), &at);
         if (column >= 0 && column < static_cast<int>(_sheetColumns.size()) &&
-            std::hypot(x - kColumnW / 2, at.y - kTop - kSheetButtonY) <= kSheetButtonD / 2)
+            std::hypot(x - kSheetColumnW / 2, at.y - kTop - kSheetButtonY) <= kSheetButtonD / 2 + kSheetTouchPx)
             _sheetPressed = _sheetColumns[static_cast<size_t>(column)];
     }
     if (_sheetPressed >= 0)
@@ -1116,7 +1124,7 @@ void DrinksHome::sheetTouch(int action, lv_event_code_t code) {
         showSheet(Sheet::Backflush);
         return;
     }
-    showSheet(Sheet::None);
+    _sheetCloses = true; // with the change of screen, in loop(): hidden here, the drinks would show in between
     switch (action) {
     case 0:
         _controller->activateStandby();

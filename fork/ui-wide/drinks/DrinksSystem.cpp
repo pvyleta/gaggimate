@@ -51,7 +51,7 @@ constexpr int kHintY = 231;
 // picture stands a little left, so that the cup with its handle is in the middle.
 constexpr int kCupX = (kWidth - 120) / 2 - 6, kCupY = 34;
 constexpr int kCupInsideX = 30, kCupInsideTop = 38, kCupInsideW = 55, kCupInsideH = 57;
-constexpr int kStartTextY = 186;
+constexpr int kStartTextY = 190;
 constexpr uint32_t kFillMs = 300;
 const lv_color_t kStartCoffee = lv_color_hex(0x965C32);
 const lv_color_t kCream = cream();
@@ -154,11 +154,11 @@ void DrinksSystem::buildStart() {
     lv_obj_set_style_img_recolor(cup, kCream, 0);
     lv_obj_set_style_img_recolor_opa(cup, LV_OPA_COVER, 0);
     lv_obj_set_pos(cup, kCupX, kCupY);
-    _startText = label(_start, &drinks_font_text_24, kGrey);
+    _startText = label(_start, &drinks_font_title_34, kGrey);
     lv_obj_set_width(_startText, kWidth);
     lv_obj_set_style_text_align(_startText, LV_TEXT_ALIGN_CENTER, 0);
     lv_label_set_text(_startText, "Starting");
-    lv_obj_set_pos(_startText, 0, kStartTextY - lv_font_get_line_height(&drinks_font_text_24) / 2);
+    lv_obj_set_pos(_startText, 0, kStartTextY - lv_font_get_line_height(&drinks_font_title_34) / 2);
 }
 
 // The coffee rises to this many of its three parts.

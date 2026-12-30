@@ -116,13 +116,15 @@ SD card in 1-bit SD_MMC mode on GPIO10 to GPIO13) and adds the fork's features b
 | `GM_OTA_CHECK_RETRY` | The first release check runs a few seconds after Wi-Fi connects, and one that found no release is retried after 30 s, backing off to 30 minutes |
 | `GM_CONTROLLER_SLOTS` | Carries the two controller slot builds and brings the BlackPill to them over J1 at each start ([firmware-update.md](firmware-update.md)) |
 | `GM_REMOTE_LOG` | Receives the controller's log over J1 and serves it on Wi-Fi ([remote-log.md](remote-log.md)) |
+| `GM_DISPLAY_LOG` | Keeps the module's own log over a restart and a power-off, and serves it on Wi-Fi and USB ([display-log.md](display-log.md)) |
 | `GM_SWITCH_RESYNC` | A latching brew or steam switch that is already on when the link comes up acts only after it has been off and on again |
 | `GM_SCALED_TEMP_OFFSET` | The Temperature Offset fades from 0 at 25 °C to its full value at 95 °C, and stays full above it (steam); upstream applies it whole at every temperature |
 | `GM_PROFILE_BOILER_STEP` | Until an autotune has measured the boiler, three machine profiles (Gaggia Classic, Classic Pro, DeLonghi Dedica) give the heater-rise check a 35 s window instead of 45 s ([ADR 44](../adr/0044-machine-profiles-bring-a-heater-rise-window.md)) |
 | `GM_MODULE_ROLLBACK` | A new module image runs on trial and is kept only once it is on its network with its web server up; otherwise the previous image comes back ([ADR 39](../adr/0039-a-new-module-image-is-kept-only-once-healthy.md)) |
 | `GM_AUTOTUNE_REST` | A PID autotune waits in Standby until heater and pump have been off for a minute, so that it measures the boiler from rest ([faults-and-watchdog.md](faults-and-watchdog.md) section 7.5) |
 
-The module's own log goes to its USB-C port.
+The module's own log goes to its USB-C port and, with `GM_DISPLAY_LOG`, into its memory and flash
+([display-log.md](display-log.md)).
 
 `env:display-wide-191` is the same firmware for the wide touch display that will take the module's place: a screen, its own
 pins, and the same features (both envs take them from `[j1_display]` in `fork/platformio.ini`). Pins and wiring:
@@ -175,4 +177,5 @@ Flashing over a cable happens with the machine unplugged at the wall ([mains-tes
 - [faults-and-watchdog.md](faults-and-watchdog.md): the diagnostics, the fault post-mortem, the fault traps, the task
   watchdog, the zero-cross watchdog and the heater-rise check.
 - [remote-log.md](remote-log.md): the controller's log and serial console over J1, served on Wi-Fi by the module.
+- [display-log.md](display-log.md): the display's own log, what survives a restart and a power-off, and how to read it.
 - [gaggimate.md](gaggimate.md): GaggiMate as the fork found it, before the port.
