@@ -214,8 +214,8 @@ The display joins the saved Wi-Fi in the background (`pollWifiJoin()`); the cont
 10 s without a join it opens its access point and tries the saved network again from there: after 15 s, then a minute
 after each failed try, or 5 minutes while a client is on the access point. No try starts during a process or an update
 (`src/display/util/HomeWifiRetry.h`). Once joined it closes the access point, without a restart. When the home Wi-Fi
-is lost for a minute, the access point opens again in the same way (`HomeWifiLoss` in the same file). The drinks UI shows a red
-crossed-out Wi-Fi icon while the display is off the home Wi-Fi. Without a saved network, or after the 10 s, the display
+is lost for a minute, the access point opens again in the same way (`HomeWifiLoss` in the same file). The drinks UI shows a blue
+Wi-Fi icon while the access point is open, and a red crossed-out one while the display is on no Wi-Fi. Without a saved network, or after the 10 s, the display
 starts an access point with the SSID `GaggiMate` at `4.4.4.1` (`WIFI_AP_IP` in `Controller.h`; with `GM_AP_NAME_PER_DEVICE`
 `GaggiMate-XXXX`, the last 4 hex digits of the MAC address, `fork/display/ApName.h`), in AP and station mode so the setup
 wizard can scan for networks. Its WPA2 password is generated at the first start (10 characters) and kept in the

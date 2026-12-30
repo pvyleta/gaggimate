@@ -71,9 +71,10 @@ OTA_CHAOS_URL=http://127.0.0.1:8765 OTA_LOAD_ITERATIONS=60 python3 -m platformio
 The fork's Python scripts that have host tests keep them next to the script, as `test_*.py`; the header of each says how
 to run it, usually `python -m unittest discover -s <folder> -p "test_*.py"`. For `fork/scripts/bench/gm.py`:
 `python -m unittest discover -s fork/scripts/bench -p "test_*.py"`, with no machine needed. CI's `doc-refs` job runs the
-tests of fourteen: `check_doc_refs.py`, `claude_review.py`, `shard_robot.py`, `coderabbit_wait.py`, `conflict_guard.py`,
-`check_wide_ui.py`, `upstream_reviews.py`, `check_upstream_stock.py`, `install_needs_owner.py`, `prepare_checkout.py`,
-`gm.py`, `drill.py`, `merge_module_image.py`, and `fork/scripts/build/test_slot_layout.py`, which holds the Python copies
+tests of fifteen: `check_doc_refs.py`, `claude_review.py`, `shard_robot.py`, the shards of `run_suite.py`
+(`test_shard_sim.py`), `coderabbit_wait.py`, `conflict_guard.py`, `check_wide_ui.py`, `upstream_reviews.py`,
+`check_upstream_stock.py`, `install_needs_owner.py`, `prepare_checkout.py`, `gm.py`, `drill.py`,
+`merge_module_image.py`, and `fork/scripts/build/test_slot_layout.py`, which holds the Python copies
 of the slot header layout to the bootloader's `gm_slots_logic.h`. Only the tests of `setup_ccache.ps1` run on the PC: they
 skip themselves off Windows.
 
@@ -175,7 +176,9 @@ to 30 minutes (`run --wait SECONDS` changes that; 0 does not wait).
 `bash fork/scripts/sim.sh test` (in the background, about 3 minutes) builds, waits for its turn, starts the simulator on
 an empty state in a temporary folder (not the checkout's `sim_data/`), and runs the tests in `fork/scripts/sim_tests/`
 against it; it exits non-zero if one fails, and then keeps the folder with the simulator's `sim.log`. After `--` it passes
-`-k PATTERN`, `-v` and `-f` on to the test runner (`run_suite.py`). CI's `sim` job runs the same tests.
+`-k PATTERN`, `-v`, `-f` and `--shard N/M` (one part of the tests) on to the test runner (`run_suite.py`). CI's `sim`
+job runs the same tests, split over several runners by `fork/scripts/sim_tests/weights.txt`: add a new test class that
+takes over 30 seconds there.
 
 The tests talk to the simulator as the web UI and `gm.py` talk to the module, over HTTP and `/ws`. Since the mock runs on
 the PC's clock, they check what happens and ranges, never exact readings. There are two kinds:

@@ -121,7 +121,8 @@ class SimTestCase(unittest.TestCase):
 
     def heat_for_brew(self):
         target = self.brew_mode()
-        self.wait([f"temp>={target - 2}"], HEAT_TIMEOUT_S, "heating to the brew temperature")
+        # From both sides: an earlier test can leave the boiler above 98 C, where the fork starts no shot (BrewGuard.h).
+        self.wait([f"temp>={target - 2}", f"temp<={target + 2}"], HEAT_TIMEOUT_S, "the boiler reaches the brew temperature")
         return target
 
     def newest_shot_ids(self):
@@ -501,6 +502,27 @@ class FirstUpdateCheckTests(SimTestCase):
                 return
             time.sleep(1)
         self.fail(f"no release known 30 s into the test: {settings}")
+
+    def test_the_main_loop_runs_on_during_a_check(self):
+        # The main loop sends evt:status. The sim's check takes 2.5 s and ends with a status of its own.
+        self.m.pump(3)  # a check that already runs ends
+        self.m.events.clear()
+        self.m.send({"tp": "req:ota-settings", "update": True, "channel": "latest"})
+        self.next_event("res:ota-settings", 10)  # the answer to the request
+        self.m.events.clear()
+        started = last = time.monotonic()
+        longest = 0
+        while time.monotonic() - started < 10:
+            message = self.m.receive(1) or {}
+            now = time.monotonic()
+            if message.get("tp") == "evt:status":
+                longest = max(longest, now - last)
+                last = now
+            # The answer can be followed by one with new storage figures; the check's comes after its 2.5 s.
+            if message.get("tp") == "res:ota-settings" and now - started > 2:
+                self.assertLess(max(longest, now - last), 1.5, "the status stopped during the check")
+                return
+        self.fail("the check did not end within 10 s")
 
 
 @fork_only
@@ -1301,6 +1323,59 @@ class BrewGuardTests(SimTestCase):
             self.wait(["other.bg.c==0", "other.bg.cr==5"], 5, "steam mode ends the cooling")
         finally:
             self.m.http("POST", "/sim/switch?index=1&on=0")
+
+
+@fork_only
+class SteamRefillTests(SimTestCase):
+    """GM_STEAM_REFILL (#86): in Steam the pump's pressure limit follows the boiler, the saturation pressure a margin below
+    the shown temperature, and is never less than the Steam Pump Cutoff setting. The margin is the Temperature Offset plus
+    2 C (fork/display/SteamRefill.h). The limit is the status's target pressure; the simulated controller does not act on
+    it."""
+
+    @staticmethod
+    def saturation_bar(temp):
+        return 10 ** (8.14019 - 1810.94 / (244.485 + temp)) * 0.00133322 - 1.01325
+
+    def setUp(self):
+        super().setUp()
+        settings = self.get_json("/api/settings")
+        self.before = {key: settings[key] for key in ("targetSteamTemp", "temperatureOffset")}
+
+    def tearDown(self):
+        # A boiler left at steam temperature holds the shots of the tests after this one (GM_BREW_GUARD).
+        try:
+            gm.set_mode(self.m, "standby")
+            self.m.http("POST", "/api/settings", form=self.before)
+            self.wait(["temp<=90"], 240, "the boiler cools in standby")
+        finally:
+            super().tearDown()
+
+    def settled(self, seconds):
+        deadline = time.monotonic() + seconds  # status() answers from the last frame received
+        while (left := deadline - time.monotonic()) > 0:
+            self.m.receive(min(left, 0.5))
+        return self.m.status()
+
+    def steam_at(self, target, offset):
+        status, _h, body = self.m.http("POST", "/api/settings", form={"targetSteamTemp": target, "temperatureOffset": offset})
+        self.assertEqual(status, 200, body[:200])
+        self.assertEqual(self.get_json("/api/settings")["steamPumpCutoff"], 2)
+        gm.set_mode(self.m, "steam")
+        self.wait(["mode==steam", f"temp>={target - 1}", "target_pressure>0"], 120, "at the steam target the pump is armed")
+        return self.settled(1)
+
+    def test_at_steam_temperature_the_limit_is_above_the_setting_by_the_offset_s_margin(self):
+        status = self.steam_at(155, 0)
+        self.assertAlmostEqual(status["target_pressure"], self.saturation_bar(status["temp"] - 2), delta=0.15, msg=status)
+        self.m.http("POST", "/api/settings", form={"temperatureOffset": 8})
+        self.wait(["temp>=154", "target_pressure<3.6"], 60, "with an offset of 8 C the limit is lower")
+        status = self.settled(3)
+        self.assertGreater(status["target_pressure"], 2.8, status)
+        self.assertAlmostEqual(status["target_pressure"], self.saturation_bar(status["temp"] - 10), delta=0.15, msg=status)
+
+    def test_a_cooler_boiler_keeps_the_setting(self):
+        status = self.steam_at(135, 0)
+        self.assertEqual(status["target_pressure"], 2, status)
 
 
 WIDE = os.environ.get("GM_SIM_ENV", "").startswith("display-sim-wide")

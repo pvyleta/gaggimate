@@ -1,0 +1,50 @@
+# How long each test class, and each boot_*.py file, takes in seconds. run_suite.py --shard reads it to split the tests
+# between the runners of the CI job `sim`. It only balances the work: a name that is missing here still runs, with a
+# default weight, and a stale number costs time, not coverage.
+#
+# Measured on 2026-12-29 on a CI runner with display-sim-wide (run 52535368869). To measure again, take the times of the
+# tests' lines in the job's log.
+DrinksHomeTests               647
+DrinksAfterShotTests          296
+BrewGuardTests                257
+GroupWarmupTests              232
+DrinksHotBoilerTests          176
+DrinksNoStockScreenTests      167
+KitchenScaleCalibrationTests  119
+DrinksGrindTests              107
+boot_wifi_lost                106
+DrinksShotTests                99
+AutotuneRestTests              95
+RemoteScreenTests              90
+PanelDriverTests               90
+BrewTests                      68
+ModeTests                      51
+InstallByTagTests              46
+ScaledTempOffsetTests          41
+boot_wifi_back                 26
+SwitchResyncTests              20
+UpdateButtonsTests             14
+boot_wifi_never                11
+boot_wifi_late                  8
+WideLayoutTests                 8
+boot_no_clock                   6
+ControllerErrorMessageTests     6
+UpdateRefusedTests              4
+boot_welcome                    4
+boot_welcome_seen               4
+boot_startup_mode               4
+boot_save_and_restart           3
+ControllerLogTests              2
+ClientResetTests                2
+ProfileTests                    2
+ProfileStepResponseTests        2
+WebServerTests                  2
+StaleSettingsSaveTests          1
+DrinksTests                     1
+MachineProfileTests             1
+SettingsTests                   1
+BoilerStepTests                 1
+FirstUpdateCheckTests           1
+HeaterWattageTests              1
+AutotuneStepResponseTests       1
+UpdateStandbyTests              1

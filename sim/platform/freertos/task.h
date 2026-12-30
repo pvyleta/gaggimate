@@ -49,6 +49,7 @@ static inline eTaskState eTaskGetState(TaskHandle_t handle) {
     return eRunning;
 }
 static inline TaskHandle_t xTaskGetCurrentTaskHandle(void) { return GM_SIM_TASK_HANDLE; }
+static inline UBaseType_t uxTaskGetStackHighWaterMark(TaskHandle_t) { return 0; }
 static inline TickType_t xTaskGetTickCount(void) { return static_cast<TickType_t>(millis()); }
 static inline void taskYIELD(void) {}
 static inline UBaseType_t uxTaskGetStackHighWaterMark(TaskHandle_t handle) {
