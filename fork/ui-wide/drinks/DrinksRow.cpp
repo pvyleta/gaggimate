@@ -37,7 +37,8 @@ void DrinksRow::create(lv_obj_t *parent, DefaultUI *ui, lv_coord_t height, lv_co
 
 void DrinksRow::setColumns(int count) {
     _columns = count;
-    lv_obj_set_size(_row, std::max<lv_coord_t>(static_cast<lv_coord_t>(count) * _columnW, kWidth), _height);
+    // What the columns in view leave of the width comes after the last one, so that the row can scroll to its last place.
+    lv_obj_set_size(_row, std::max<lv_coord_t>(static_cast<lv_coord_t>(count) * _columnW + kWidth % _columnW, kWidth), _height);
     _stale = true;
 }
 
