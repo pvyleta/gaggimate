@@ -2121,6 +2121,9 @@ class DrinksHomeTests(DrinksScreenTest):
 
     def test_steam_shows_its_temperature_in_the_drinks_look(self):
         self.home([{"id": "t-a", "name": "A", "weight": 36}])
+        # Steam heats the boiler while the pictures are read, and over a hot boiler the big number shows, not the drinks.
+        self.addCleanup(lambda: self.post("/sim/boiler?temp=93&hold=0"))
+        self.post("/sim/boiler?temp=93&hold=1")
         self.sheet("steam")
         self.wait(["mode==steam"], 5, "steam from the sheet")
         r, g, b = self.pixel(469 - 41, 104)
