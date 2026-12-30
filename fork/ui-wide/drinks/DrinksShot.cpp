@@ -12,6 +12,7 @@
 #include <GroupView.h>
 #include <GuardView.h>
 #include <ProfilePlan.h>
+#include <ToolRunCleanup.h>
 
 #include <algorithm>
 #include <cmath>
@@ -1055,7 +1056,9 @@ void DrinksShot::loop() {
         Process *current = _controller->getProcess();
         Process *process = current != nullptr || !_trackedRun ? current : _controller->getLastProcess();
         auto *bp = process != nullptr && process->getType() == MODE_BREW ? static_cast<BrewProcess *>(process) : nullptr;
-        running = bp != nullptr && process == current && bp->isActive() && !bp->profile.utility;
+        // A pump tool's run (#645) shows with the cleaning programs, though a calibration's is no utility profile.
+        running = bp != nullptr && process == current && bp->isActive() && !bp->profile.utility &&
+                  !tool_run::isToolProfile(bp->profile.id.c_str());
         // A drink that grinds first (#424) grinds in brew mode; its grind shows here, upstream's grind screen does not.
         if (current != nullptr && current->getType() == MODE_GRIND && current->isActive() &&
             _controller->getMode() == MODE_BREW) {

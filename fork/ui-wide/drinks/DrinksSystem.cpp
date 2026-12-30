@@ -9,6 +9,7 @@
 #include <ControllerSlots.h>
 #endif
 #include <GuardView.h>
+#include <ToolRunCleanup.h>
 #include <WiFi.h>
 #include <algorithm>
 #include <cstdio>
@@ -45,6 +46,7 @@ constexpr int kTimeY = 138 - kTop;
 constexpr int kTotalY = 174 - kTop; // the bar's middle; the total sits under its right end
 constexpr int kBarX = 140;          // the time's bar, between the name's column and Stop's
 constexpr int kBarW = 260;
+constexpr int kStepW = 300; // "Calibration in progress" on one line
 constexpr int kPillY = 174 - kTop;
 constexpr int kHintY = 231;
 // The start screen's cup: drinks_start_cup, drawn at 2.5 px a unit, and the room inside it, which the coffee fills. The
@@ -298,7 +300,7 @@ void DrinksSystem::buildProgram() {
     lv_obj_set_style_text_align(_programName, LV_TEXT_ALIGN_CENTER, 0);
     lv_label_set_long_mode(_programName, LV_LABEL_LONG_WRAP);
     _programStep = label(_program, &drinks_font_text_24, kCream);
-    lv_obj_set_width(_programStep, 250);
+    lv_obj_set_width(_programStep, kStepW);
     lv_obj_set_style_text_align(_programStep, LV_TEXT_ALIGN_CENTER, 0);
     lv_label_set_long_mode(_programStep, LV_LABEL_LONG_WRAP);
     _programTime = label(_program, &drinks_font_value_34, kCream);
@@ -577,6 +579,7 @@ void DrinksSystem::updateProgram() {
     bool running = false;
     size_t phaseIndex = 0;
     bool held = false; // a hold-to-flush: no end of its own
+    tool_run::Tool tool = tool_run::Tool::None;
     float phaseElapsed = 0.0f, phaseLength = 0.0f, phaseMl = 0.0f, phasePumped = 0.0f;
     std::vector<float> lengths;
     {
@@ -592,6 +595,7 @@ void DrinksSystem::updateProgram() {
             if (name.rfind(kUtility, 0) == 0)
                 name.erase(0, kUtility.size());
             step = bp->currentPhase.name.c_str();
+            tool = tool_run::toolOf(bp->profile.id.c_str());
             const unsigned long end = bp->finished != 0 ? bp->finished : ::millis();
             elapsed = (end - bp->processStarted) / 1000.0f;
             total = bp->getTotalDuration() / 1000.0f;
@@ -615,8 +619,12 @@ void DrinksSystem::updateProgram() {
     if (cooling != _cooling) {
         _cooling = cooling;
         _coolFrom = _controller->getCurrentTemp();
-        setHidden(_programSymbol, cooling);
-        setHidden(_programSnow, !cooling);
+    }
+    const bool snow = cooling || tool == tool_run::Tool::Cooling;
+    if (snow != _snowShown) {
+        _snowShown = snow;
+        setHidden(_programSymbol, snow);
+        setHidden(_programSnow, !snow);
     }
     const auto mmss = [](char *out, size_t n, const char *before, float s) {
         const unsigned t = static_cast<unsigned>(s + 0.5f);
@@ -628,10 +636,10 @@ void DrinksSystem::updateProgram() {
         // The boiler's temperature falling to the shot's, the bar as far as it has come, and the time left under it.
         const float now = _controller->getCurrentTemp();
         const float target = _controller->getProfileManager()->getSelectedProfile().temperature;
-        name = "Cool";
         char buf[24];
         std::snprintf(buf, sizeof(buf), "Target %d\xC2\xB0", wholeDegrees(target));
-        step = buf;
+        name = buf;
+        step = "Cooling in progress";
         std::snprintf(a, sizeof(a), "%d\xC2\xB0", _ui->barDegrees());
         if (boiler.coolingSecondsLeft >= 0)
             mmss(b, sizeof(b), "", static_cast<float>(boiler.coolingSecondsLeft));
@@ -643,6 +651,21 @@ void DrinksSystem::updateProgram() {
         mmss(b, sizeof(b), "", total);
         if (total <= 0.0f)
             b[0] = '\0';
+    }
+    // A pump tool of the web UI (#645). A calibration and a cooling end on a pressure, a temperature or by hand, so their
+    // longest time says nothing.
+    if (tool != tool_run::Tool::None) {
+        const char *what = tool == tool_run::Tool::Cooling    ? "Cooling"
+                           : tool == tool_run::Tool::TubeFill ? "Tube fill"
+                                                              : "Calibration";
+        name.clear();
+        step = std::string(what) + (running ? " in progress" : " run ended"); // ended: until the web page goes on
+        if (tool == tool_run::Tool::Cooling)
+            std::snprintf(a, sizeof(a), "%d\xC2\xB0", _ui->barDegrees());
+        if (tool != tool_run::Tool::TubeFill) {
+            b[0] = '\0';
+            progress = -1.0f;
+        }
     }
     // A flush: the seconds left big, the water as far as it has come. A held flush has no end: its water rises over
     // ten seconds and the count goes up.
@@ -713,20 +736,25 @@ void DrinksSystem::updateProgram() {
         lv_obj_update_layout(_program);
         lv_obj_set_pos(_programName, kColumnX[0] - lv_obj_get_width(_programName) / 2,
                        kNameY - lv_font_get_line_height(&drinks_font_text_21) / 2);
-        centreAt(_programStep, kBarX + kBarW / 2, kStepY);
-        centreAt(_programTime, kBarX + kBarW / 2, kTimeY);
+        const int middle = progress < 0.0f ? kFlushX : kBarX + kBarW / 2; // over the bar, if there is one
+        centreAt(_programStep, middle, kStepY);
+        centreAt(_programTime, middle, kTimeY);
         lv_obj_set_pos(_programTotal, kBarX + kBarW - lv_obj_get_width(_programTotal), kTotalY + 8);
     }
     const lv_coord_t barW = progress > 0.0f ? static_cast<lv_coord_t>(kBarW * progress) : 0;
     if (lv_obj_get_width(_programBar) != barW)
         lv_obj_set_width(_programBar, barW);
-    const lv_color_t barColour = cooling ? kCool : kCream;
+    const lv_color_t barColour = snow ? kCool : kCream;
     if (lv_obj_get_style_bg_color(_programBar, LV_PART_MAIN).full != barColour.full)
         lv_obj_set_style_bg_color(_programBar, barColour, 0);
     setHidden(_programTrack, progress < 0.0f || flush || descale);
     setHidden(_stop, !running);
-    if (cooling)
+    if (cooling || (running && tool == tool_run::Tool::Cooling))
         _badge.show("Cooling", kCool, progress);
+    else if (running && tool == tool_run::Tool::Calibration)
+        _badge.show("Calibrating", kCleaning, progress);
+    else if (running && tool == tool_run::Tool::TubeFill)
+        _badge.show("Filling", kWaterPill, progress);
     else if (running && flush)
         _badge.show("Flushing", kWaterPill, progress);
     else if (running && descale)

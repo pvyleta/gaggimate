@@ -14,6 +14,7 @@ DrinksNoStockScreenTests      167
 KitchenScaleCalibrationTests  119
 DrinksGrindTests              107
 boot_wifi_lost                106
+DrinksToolRunTests             60
 DrinksShotTests                99
 AutotuneRestTests              95
 RemoteScreenTests              90
