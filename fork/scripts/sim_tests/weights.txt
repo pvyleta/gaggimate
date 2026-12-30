@@ -16,7 +16,6 @@ boot_wifi_lost                106
 DrinksShotTests                99
 AutotuneRestTests              95
 RemoteScreenTests              90
-PanelDriverTests               90
 BrewTests                      68
 ModeTests                      51
 InstallByTagTests              46
