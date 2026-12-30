@@ -26,9 +26,6 @@
 #ifdef GM_SCALED_TEMP_OFFSET
 #include <ScaledTempOffset.h>
 #endif
-#ifdef GM_STEAM_REFILL
-#include <SteamRefill.h>
-#endif
 #ifdef GM_PROFILE_BOILER_STEP
 #include <ProfileBoilerStep.h>
 #endif
@@ -1683,13 +1680,16 @@ void Controller::updateControl() {
     relay.index = 0;
 
     bool handled = false;
+#ifdef GM_STEAM_REFILL
+    if (!active || proc->getType() != MODE_STEAM)
+        steamRefill.reset(); // the next steaming starts from the pressure it finds
+#endif
     if (active && systemInfo.capabilities.pressure) {
         if (proc->getType() == MODE_STEAM) {
             targetPressure = settings.getSteamPumpCutoff();
 #ifdef GM_STEAM_REFILL
-            // The pump starts when steam leaving takes the pressure below what the boiler holds closed (#86)
-            targetPressure =
-                steam_refill::pumpLimit(currentTemp, targetPressure, static_cast<float>(settings.getTemperatureOffset()));
+            // The pump starts when the pressure falls from what the closed boiler held, and runs until it is back (#86)
+            targetPressure = steamRefill.limit(pressure, getTargetTemp(), targetPressure, millis());
 #endif
             targetFlow = proc->getPumpValue() * 0.1f;
             relay.open = false;
