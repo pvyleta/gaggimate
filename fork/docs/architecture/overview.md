@@ -122,6 +122,7 @@ SD card in 1-bit SD_MMC mode on GPIO10 to GPIO13) and adds the fork's features b
 | `GM_PROFILE_BOILER_STEP` | Until an autotune has measured the boiler, three machine profiles (Gaggia Classic, Classic Pro, DeLonghi Dedica) give the heater-rise check a 35 s window instead of 45 s ([ADR 44](../adr/0044-machine-profiles-bring-a-heater-rise-window.md)) |
 | `GM_MODULE_ROLLBACK` | A new module image runs on trial and is kept only once it is on its network with its web server up; otherwise the previous image comes back ([ADR 39](../adr/0039-a-new-module-image-is-kept-only-once-healthy.md)) |
 | `GM_AUTOTUNE_REST` | A PID autotune waits in Standby until heater and pump have been off for a minute, so that it measures the boiler from rest ([faults-and-watchdog.md](faults-and-watchdog.md) section 7.5) |
+| `GM_STEAM_REFILL` | In Steam the pump's pressure limit follows the boiler: the saturation pressure a margin below the shown temperature, and never less than the Steam Pump Cutoff setting, so the pump starts when steam leaving through the wand lowers the pressure. The margin is the Temperature Offset plus 2 °C ([ADR 55](../adr/0055-the-steam-pump-starts-when-the-pressure-drops.md); provisional until a recording on the machine) |
 
 The module's own log goes to its USB-C port and, with `GM_DISPLAY_LOG`, into its memory and flash
 ([display-log.md](display-log.md)).
