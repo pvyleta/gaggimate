@@ -44,23 +44,24 @@ void test_a_pause_of_the_source_does_not_hide_it() {
 }
 
 // Seen on the owner's machine: the source paused during all measurements, and channel 1 looked quiet and empty.
-void test_channel_1_is_not_taken_while_another_is_quiet() {
+void test_a_channel_where_nobody_is_heard_comes_second() {
     ApChannel channel;
-    channel.add(6, -40);
-    channel.add(11, -50);
-    channel.add(1, -90);
+    channel.add(8, -50);
+    channel.add(11, -60);
     for (const size_t candidate : {SIX, ELEVEN, ONE})
         channel.addNoise(candidate, -97);
     TEST_ASSERT_EQUAL_UINT8(11, channel.best());
 }
 
-void test_channel_1_is_taken_when_the_others_are_loud() {
-    ApChannel channel;
-    channel.add(1, -40);
-    channel.addNoise(SIX, -70);
-    channel.addNoise(ELEVEN, -70);
-    channel.addNoise(ONE, -95);
-    TEST_ASSERT_EQUAL_UINT8(1, channel.best());
+void test_the_rules_are_the_same_for_every_channel() {
+    for (const size_t quietest : {SIX, ELEVEN, ONE}) {
+        ApChannel channel;
+        for (const size_t candidate : {SIX, ELEVEN, ONE}) {
+            channel.add(ApChannel::CANDIDATES[candidate], candidate == quietest ? -85 : -40);
+            channel.addNoise(candidate, -95);
+        }
+        TEST_ASSERT_EQUAL_UINT8(ApChannel::CANDIDATES[quietest], channel.best());
+    }
 }
 
 void test_a_channel_that_was_loud_is_avoided_in_the_next_search() {
@@ -166,8 +167,8 @@ int main(int, char **) {
     RUN_TEST(test_the_measured_noise_of_the_bad_place_rules_out_channel_1);
     RUN_TEST(test_an_out_of_range_reading_is_loud);
     RUN_TEST(test_a_pause_of_the_source_does_not_hide_it);
-    RUN_TEST(test_channel_1_is_not_taken_while_another_is_quiet);
-    RUN_TEST(test_channel_1_is_taken_when_the_others_are_loud);
+    RUN_TEST(test_a_channel_where_nobody_is_heard_comes_second);
+    RUN_TEST(test_the_rules_are_the_same_for_every_channel);
     RUN_TEST(test_a_channel_that_was_loud_is_avoided_in_the_next_search);
     RUN_TEST(test_a_channel_that_was_loud_beats_one_that_is_loud_now);
     RUN_TEST(test_with_noise_everywhere_the_least_loud_wins);

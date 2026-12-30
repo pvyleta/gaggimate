@@ -11,8 +11,9 @@
 // Picks the channel of the display's own access point: of the usual three that do not overlap, the one that receives the
 // least from other networks, leaving out those with loud noise. A scan does not show that noise: another kind of radio near
 // the owner's wide display kept its access point off the air on channels 1 to 3, which looked the emptiest because other
-// networks were drowned there too (#595). That source also pauses for seconds, and channel 1 then looks both quiet and empty
-// (#599): a channel that was loud before comes second, and so does channel 1. Pure, no Arduino: test/fork/test_ap_channel.
+// networks were drowned there too (#595). Such a source can also pause while the display measures (#599). So a channel comes
+// second when it was loud before, or when nobody is heard near it while others are heard elsewhere.
+// Pure, no Arduino: test/fork/test_ap_channel.
 class ApChannel {
   public:
     // The first wins a tie. Not 1, the library's default: every access point that never chose a channel is there.
@@ -20,6 +21,7 @@ class ApChannel {
     static constexpr size_t COUNT = std::size(CANDIDATES);
     static constexpr size_t ROUNDS = 15; // of noise measurements over the candidates, about 5 s in all
     static constexpr int OVERLAP = 5;   // networks this many channels apart no longer disturb each other
+    static constexpr int NEAR = 2;      // a network at most this many channels away shows that a channel can be used
 
     // In dBm. Measured near that radio: -72 to -78, and out of range (-126 and below) at its centre; elsewhere -92 to -96.
     static constexpr int LOUD = -85;
@@ -32,6 +34,7 @@ class ApChannel {
     void startSearch() {
         for (size_t i = 0; i < COUNT; i++) {
             heard[i] = 0;
+            someoneNear[i] = false;
             noise[i] = UNKNOWN;
         }
     }
@@ -40,6 +43,8 @@ class ApChannel {
     void add(int channel, int rssi) {
         for (size_t i = 0; i < COUNT; i++) {
             const int distance = std::abs(channel - static_cast<int>(CANDIDATES[i]));
+            if (distance <= NEAR)
+                someoneNear[i] = true;
             if (distance < OVERLAP)
                 heard[i] += std::pow(10.0f, static_cast<float>(rssi) / 10.0f) * static_cast<float>(OVERLAP - distance) / OVERLAP;
         }
@@ -69,7 +74,8 @@ class ApChannel {
     int rank(size_t candidate) const {
         if (isLoud(noise[candidate]))
             return 2;
-        return wasLoud[candidate] || CANDIDATES[candidate] == 1 ? 1 : 0;
+        const bool othersHeard = std::any_of(std::begin(someoneNear), std::end(someoneNear), [](bool near) { return near; });
+        return wasLoud[candidate] || (othersHeard && !someoneNear[candidate]) ? 1 : 0;
     }
 
     bool isBetter(size_t a, size_t b) const {
@@ -83,7 +89,8 @@ class ApChannel {
     static int loudness(int dbm) { return dbm <= OUT_OF_RANGE ? 0 : dbm; }
 
     float heard[COUNT] = {}; // mW, weighted by the overlap
-    int noise[COUNT] = {};   // UNKNOWN until measured
+    bool someoneNear[COUNT] = {};
+    int noise[COUNT] = {}; // UNKNOWN until measured
     bool wasLoud[COUNT] = {};
 };
 
