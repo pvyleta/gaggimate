@@ -143,9 +143,11 @@ found no broken requirements (VERIFIED).
 ### 2.7 Compiler cache (ccache)
 
 PlatformIO's compiles can go through ccache. With a warm cache a full rebuild of `display-headless-n16r8` takes under a
-minute instead of three to four, the images stay byte for byte the same, and a fresh worktree gets every file from the
-cache (measurements of 2026-12-08 and 2026-12-09 in the lab notebook). The hook and its set-up script are in the
-repository, `fork/scripts/dev/pio_ccache.py` and `fork/scripts/dev/setup_ccache.ps1`:
+minute instead of three to four, the images hold the same code, and a fresh worktree gets nearly every file from the
+cache (measurements of 2026-12-08, 2026-12-09 and 2026-12-30 in the lab notebook). An ESP32 image built from another
+worktree's cache entries differs in the ELF file's SHA-256 it carries, because debug information names that worktree. The
+hook and its set-up script are in the repository, `fork/scripts/dev/pio_ccache.py` and
+`fork/scripts/dev/setup_ccache.ps1`:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File fork\scripts\dev\setup_ccache.ps1 -DryRun   # what it would change
@@ -168,6 +170,8 @@ throw-away folders). What it sets up:
    - Prefixing `CC` and `CXX` with ccache breaks on Windows. SCons moves a long command into an `@file` and keeps only
      the first word, so ccache gets `@file` as the compiler.
    - Calling ccache by its full path pushes long commands past cmd.exe's length limit.
+   - `-DLV_CONF_PATH` holds the checkout's full path. The hook leaves it out of the hash and hashes the file it names
+     instead; otherwise ccache runs the preprocessor on every file of a display build in a new worktree.
    - The command lines stay as they are, so SCons does not rebuild everything when ccache is switched on or off, and
      `compile_commands.json` does not change.
 3. Two user environment variables, set with `[Environment]::SetEnvironmentVariable(<name>, <value>, 'User')`:
@@ -175,12 +179,13 @@ throw-away folders). What it sets up:
      scripts, they stay, one entry per line: PlatformIO adds the variable to a project's own `extra_scripts` after a new
      line and then splits at new lines only, so a comma would glue two names into one.
    - `CCACHE_DIR=%USERPROFILE%\.ccache`, outside AppData on purpose (2.8).
-4. `%CCACHE_DIR%\ccache.conf` holds `base_dir = <the folder of the main checkout, forward slashes>` and
-   `hash_dir = false`. Every worktree lives inside the main checkout's folder (`.claude\worktrees\`), so they all share
-   one cache. The script finds that folder through `git rev-parse --git-common-dir`, so it gives the same answer from
-   any worktree. This is the narrowest folder that holds them all: ccache rewrites every path under `base_dir`
-   relative to the build's folder, and a wider folder (for example the user profile, which holds `~\.platformio`) would
-   rewrite more than the project's own files. For worktrees outside the checkout, pass `-BaseDir <folder>`.
+4. `%CCACHE_DIR%\ccache.conf` holds `base_dir = <the folder that holds the main checkout, forward slashes>` and
+   `hash_dir = false`. Worktrees inside the main checkout (`.claude\worktrees\`) and next to it (`..\gaggimate-<name>`)
+   then share one cache. A worktree anywhere else gets nothing from it for the display envs. The script finds the main
+   checkout through `git rev-parse --git-common-dir`, so it gives the same answer from any worktree. ccache rewrites
+   every path under `base_dir` relative to the build's folder, and the user profile, which holds `~\.platformio`, would
+   be too wide: where the checkout sits directly in it or in a drive's root, the script takes the checkout's own folder.
+   `-BaseDir <folder>` sets another.
 5. Restart the Claude app, VS Code and open terminals: they read environment variables only when they start.
 
 Use: `ccache -s` shows the statistics. `CCACHE_DISABLE=1` skips it for one build. Deleting `PLATFORMIO_EXTRA_SCRIPTS`
@@ -188,13 +193,14 @@ turns it off. ccache refuses files with `.incbin` (the embedded web UI and contr
 compiled and never go stale.
 
 **The owner's PC (read 2026-12-10)** runs the cache as set up by hand on 2026-12-08, before the script existed:
-`CCACHE_DIR=%USERPROFILE%\.ccache` with the `base_dir` and `hash_dir` above, and
-`PLATFORMIO_EXTRA_SCRIPTS=pre:%USERPROFILE%/bin/pio_ccache.py`, an older copy of the same hook, which keeps working. The
+`CCACHE_DIR=%USERPROFILE%\.ccache` with the `hash_dir` above, a `base_dir` that was the main checkout's own folder until
+2026-12-30 and is the folder that holds it since then (#637, changed by hand in `ccache.conf`), and
+`PLATFORMIO_EXTRA_SCRIPTS=pre:%USERPROFILE%/bin/pio_ccache.py`, a copy of the hook as of 2026-12-30 (#637). The
 switch to the script's set-up waits for the owner (T-59): run the script with `-DryRun` and read it (it would copy the
 hook into `~\.ccache`, update the hook's path in the comment of `ccache.conf` and point `PLATFORMIO_EXTRA_SCRIPTS`
 there; `CCACHE_DIR` and `base_dir` stay as they are, so the warm cache stays valid), run it for real, restart the Claude
-app, VS Code and the terminals, then delete `~\bin\pio_ccache.py`. Not checked yet: the display envs
-through the repository's hook, and the script itself against the real user environment.
+app, VS Code and the terminals, then delete `~\bin\pio_ccache.py`. Not checked yet: the script itself against the real
+user environment.
 
 Not set up (looked at on 2026-12-08; lab notebook): more PlatformIO jobs (it already runs one per core), Defender
 exclusions for builds, a Dev Drive, and ccache in CI.

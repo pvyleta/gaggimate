@@ -52,9 +52,9 @@ describes upstream's part and is accurate.
 5. **Remotes, test builds and installs.** Never push to `upstream`, and never push `master`: it changes only through
    merged pull requests. Agents push their branches to `origin` and open pull requests without asking. When a test
    needs it or the owner says so, an agent may publish a committed change as a test build
-   (`fork/scripts/release/release_fork.sh --test --build`) and install a test build or a release on the module over
-   Wi-Fi (`python fork/scripts/bench/gm.py update <tag>`, which also replaces the BlackPill's controller); say that you
-   did, and what both boards run now. Before an install, run
+   (`fork/scripts/release/release_fork.sh --test --build`, with `--display <env>` for only the board on J1) and install a
+   test build or a release on the module over Wi-Fi (`python fork/scripts/bench/gm.py update <tag>`, which also replaces
+   the BlackPill's controller); say that you did, and what both boards run now. Before an install, run
    `python fork/scripts/dev/install_needs_owner.py <module> <controller> <new tag>` (the two versions `gm.py update`
    alone prints): exit 1 or 2 means the build changes what switches the heater, pump or valve, or that it cannot tell,
    and the install waits for the owner's yes ([ADR 23](fork/docs/adr/0023-what-an-agent-may-install-without.md)). A

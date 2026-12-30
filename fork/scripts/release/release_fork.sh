@@ -12,6 +12,7 @@ set -euo pipefail
 #   controller-stm32-blackpill-slot-a.bin      slot A, header and image, for the ST-Link at 0x08004000 (recovery only)
 #   app-web.zip, app-web.json                  the phone app's web UI and the manifest its live update reads. The APK
 #                                              itself is attached later by the fork-apk workflow (releasing.md section 10).
+#                                              Not in a test build.
 # It builds nothing unless asked (--build), checks that the files really are the clean commit's and carry the version they
 # are published as, and then runs `gh release create` against origin. With --dry-run it prints the commands instead and
 # publishes nothing. For a release it never creates, moves or pushes a tag. For a test build (--test) it pushes the new
@@ -40,9 +41,11 @@ Options:
                         with the version. For looking at the rest before a tag exists.
   --build               Build first: the web UI, the controller's slot builds (fork/scripts/build/build_controller_images.sh), then
                         the bootloader, the module and the wide display. Default: use what is in .pio/build.
+  --display ENV         With --test: build, check and publish only this display's images (display-headless-n16r8 or
+                        display-wide-191), when only that board is to install the test build. The other cannot install it.
   --skip-web            With --build: do not rebuild the web UI; use src/display/webassets/ as it is.
   --no-app-bundle       Do not build and attach the phone app's web bundle (app-web.zip, app-web.json). It needs Node and
-                        takes a minute; without it a release does not update the app's UI.
+                        takes a minute; without it a release does not update the app's UI. A test build never has it.
   --build-dir DIR       Where PlatformIO put its output (default .pio/build), inside this checkout. Not with --build,
                         which builds there.
   --notes-file FILE     Release notes (default: a generated text with commit, files and SHA-256).
@@ -63,6 +66,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 
 # The boards that can sit on J1. Each asks a release for <env>-firmware.bin (GM_OTA_DISPLAY_FIRMWARE, fork/platformio.ini).
 DISPLAY_ENVS=(display-headless-n16r8 display-wide-191)
+has_display() { [[ " ${DISPLAY_ENVS[*]} " == *" $1 "* ]]; }
 BOOT_ENV="stm32-bootloader"
 BOOT_ASSET="controller-stm32-blackpill-bootloader.bin"
 SLOT_A_ASSET="controller-stm32-blackpill-slot-a.bin"
@@ -81,6 +85,7 @@ BUILD=0
 SKIP_WEB=0
 NO_APP_BUNDLE=0
 DRAFT=0
+ONLY_DISPLAY=""
 BUILD_DIR=".pio/build"
 NOTES_FILE=""
 
@@ -94,6 +99,11 @@ while [[ $# -gt 0 ]]; do
     --skip-web) SKIP_WEB=1; shift ;;
     --no-app-bundle) NO_APP_BUNDLE=1; shift ;;
     --draft) DRAFT=1; shift ;;
+    --display)
+        [[ $# -ge 2 ]] || die "--display needs a value"
+        ONLY_DISPLAY="$2"
+        shift 2
+        ;;
     --build-dir)
         [[ $# -ge 2 ]] || die "--build-dir needs a value"
         BUILD_DIR="$2"
@@ -128,6 +138,13 @@ else
         usage >&2
         exit 1
     }
+fi
+# The app looks for its bundle only in the latest release, which a test build never is.
+if [[ $TEST -eq 1 ]]; then NO_APP_BUNDLE=1; fi
+if [[ -n "$ONLY_DISPLAY" ]]; then
+    [[ $TEST -eq 1 ]] || die "--display is only for --test: a release carries every display board's image"
+    has_display "$ONLY_DISPLAY" || die "--display $ONLY_DISPLAY: not one of ${DISPLAY_ENVS[*]}"
+    DISPLAY_ENVS=("$ONLY_DISPLAY")
 fi
 [[ $IGNORE_TAG_STATE -eq 0 || $DRY_RUN -eq 1 ]] || die "--ignore-tag-state is only allowed together with --dry-run"
 [[ $SKIP_WEB -eq 0 || $BUILD -eq 1 ]] || die "--skip-web only makes sense with --build"
@@ -578,9 +595,13 @@ else
         echo
         echo "| File | Use |"
         echo "|---|---|"
-        echo "| \`display-headless-n16r8-firmware.bin\` | The ESP32-S3 N16R8 headless module. Its own update (web UI or app) downloads this file from this fork. It carries the BlackPill's controller ($STAMP) and installs it over J1 at the module's next start. |"
-        echo "| \`display-headless-n16r8-factory.bin\` | The module's first install over USB (from Gaggiuino or a blank module): write it at 0x0, with the install guide's browser flasher or esptool. It holds the ESP32 bootloader, the partition table and the image above. |"
-        echo "| \`display-wide-191-firmware.bin\`, \`display-wide-191-factory.bin\` | The same two for the wide touch display (LilyGo T-Display-S3 AMOLED 1.91\" touch) in the module's place. |"
+        if has_display display-headless-n16r8; then
+            echo "| \`display-headless-n16r8-firmware.bin\` | The ESP32-S3 N16R8 headless module. Its own update (web UI or app) downloads this file from this fork. It carries the BlackPill's controller ($STAMP) and installs it over J1 at the module's next start. |"
+            echo "| \`display-headless-n16r8-factory.bin\` | The module's first install over USB (from Gaggiuino or a blank module): write it at 0x0, with the install guide's browser flasher or esptool. It holds the ESP32 bootloader, the partition table and the image above. |"
+        fi
+        if has_display display-wide-191; then
+            echo "| \`display-wide-191-firmware.bin\`, \`display-wide-191-factory.bin\` | The wide touch display (LilyGo T-Display-S3 AMOLED 1.91\" touch) on J1: its update over Wi-Fi, with the BlackPill's controller ($STAMP), and its first install over USB, written at 0x0. |"
+        fi
         echo "| \`$BOOT_ASSET\` | The BlackPill's bootloader, for the ST-Link only: write it at 0x08000000. Recovery; never sent over the air. |"
         echo "| \`$SLOT_A_ASSET\` | The BlackPill's controller in slot A (header and image), for the ST-Link only: write it at 0x08004000 and erase sector 6 (0x08040000), as \`pio run -e controller-stm32-blackpill-a -t upload\` does. Recovery; never sent over the air. |"
         if [[ $NO_APP_BUNDLE -eq 0 ]]; then
@@ -650,5 +671,6 @@ NOW_SHA="$(remote_sha "$TAG")" || die "could not read the tags on origin again; 
 "${CMD[@]}"
 echo "==> Done: https://github.com/$REPO/releases/tag/$TAG"
 if [[ $TEST -eq 1 ]]; then
-    echo "Install it on the module: python fork/scripts/bench/gm.py update $TAG"
+    if [[ -n "$ONLY_DISPLAY" ]]; then echo "Only $ONLY_DISPLAY can install it."; fi
+    echo "Install it on the display board: python fork/scripts/bench/gm.py update $TAG"
 fi

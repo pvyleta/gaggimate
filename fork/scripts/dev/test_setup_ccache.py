@@ -7,6 +7,7 @@ Skipped where there is no powershell.exe.
 """
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -107,15 +108,33 @@ class SetupCcacheTest(unittest.TestCase):
                 "max_size = 5G\r\n# a note\r\nbase_dir = C:/base/repo\r\nhash_dir = false\r\n",
             )
 
-    def test_default_base_dir_is_the_main_checkouts_folder(self):
+    def test_default_base_dir_holds_the_worktrees_next_to_the_checkout(self):
+        cases = [
+            ("C:\\Users\\x\\code\\repo", "C:/Users/x/code"),
+            # Too wide: the user profile, a folder above it, a drive's root.
+            ("C:\\Users\\x\\repo", "C:/Users/x/repo"),
+            ("C:\\users\\X\\repo", "C:/users/X/repo"),
+            ("C:\\Users\\repo", "C:/Users/repo"),
+            ("D:\\repo", "D:/repo"),
+            # Only starts like the user profile's folder.
+            ("C:\\Users\\xy\\repo", "C:/Users/xy"),
+        ]
+        body = "".join("ConvertTo-Slashes (Get-DefaultBase '%s' 'C:\\Users\\x')\n" % main for main, _ in cases)
+        self.assertEqual(self.run_harness(body).splitlines(), [base for _, base in cases])
+
+    def test_default_base_dir_comes_from_the_main_checkout(self):
         common = subprocess.run(
             ["git", "-C", REPO, "rev-parse", "--git-common-dir"], capture_output=True, text=True, check=False
         )
         if common.returncode != 0:
             self.skipTest("git cannot say where the main checkout is")
         main = os.path.dirname(os.path.abspath(os.path.join(REPO, common.stdout.strip())))
+        parent = os.path.dirname(main)
+        profile = os.environ["USERPROFILE"]
+        too_wide = parent == os.path.dirname(parent) or (profile + os.sep).lower().startswith((parent + os.sep).lower())
         out = self.run_ps("-DryRun", "-NoEnv", "-CcacheDir", self.cache)
-        self.assertIn("base_dir = " + slashes(main), out)
+        base = re.search(r"base_dir = (.*?) and hash_dir", out).group(1)
+        self.assertEqual(base, slashes(main if too_wide else parent))
 
     def test_user_environment_is_set_once(self):
         out = self.run_harness(
