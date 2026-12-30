@@ -23,7 +23,7 @@ class WifiLostTests(unittest.TestCase):
         self.addCleanup(m.close)
         icon = []  # (seconds, red) at each change of the wide display's Wi-Fi icon
         began = time.monotonic()
-        steps = ["Connected to ", "Home WiFi is lost", "Access point channel ", "Access Point started",
+        steps = ["Connected to ", "Home WiFi is lost", "Access point channel ", "Access Point started", "Started catchall DNS",
                  "Trying the home WiFi again", "Access point back from channel 2 to 1"]  # fmt: skip
         deadline = time.monotonic() + 150
         while steps[-1] not in self.log():
