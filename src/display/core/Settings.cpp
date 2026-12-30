@@ -220,6 +220,8 @@ void Settings::setPid(const String &pid) { this->pid.set(pid); }
 
 void Settings::setSteamPid(const String &pid) { steamPid.set(pid); }
 
+void Settings::setBoilerStepResponse(const String &step) { boilerStepResponse.set(step); }
+
 void Settings::setHeaterCoordinationEnabled(bool enabled) { heaterCoordinationEnabled.set(enabled); }
 
 void Settings::setHeaterHandoverMs(int handoverMs) {

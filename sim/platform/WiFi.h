@@ -1,10 +1,15 @@
 // Host shim for Arduino WiFi.h. STA begin() immediately "connects" and fires the
 // registered events so the firmware's Wi-Fi flow runs; otherwise it stays in AP
-// mode. Just enough surface for Controller::setupWifi and the UI status checks.
+// mode. With GAGGIMATE_SIM_WIFI_JOIN_MS=N the join takes N ms, or
+// never happens (-1); with GAGGIMATE_SIM_WIFI_ON_MS=N the network is off for the first N ms of the run,
+// and with GAGGIMATE_SIM_WIFI_OFF_MS=N it is off from then on. Just enough surface for
+// Controller::setupWifi and the UI status checks.
 #pragma once
 
+#include "Arduino.h" // millis()
 #include "IPAddress.h"
 #include "WString.h"
+#include <cstdlib>
 #include <cstring>
 #include <functional>
 #include <stdint.h>
@@ -110,27 +115,56 @@ class WiFiClass {
     bool begin(const char *ssid, const char *pass = nullptr) {
         (void)ssid;
         (void)pass;
-        _status = WL_CONNECTED;
-        _ip = IPAddress(192, 168, 1, 123);
-        fireConnect();
+        const char *joinMs = getenv("GAGGIMATE_SIM_WIFI_JOIN_MS");
+        _joinMs = joinMs != nullptr ? atol(joinMs) : 0;
+        const char *onMs = getenv("GAGGIMATE_SIM_WIFI_ON_MS");
+        _onMs = onMs != nullptr ? strtoul(onMs, nullptr, 10) : 0;
+        const char *offMs = getenv("GAGGIMATE_SIM_WIFI_OFF_MS");
+        _offMs = offMs != nullptr ? strtoul(offMs, nullptr, 10) : 0;
+        _beganAt = millis();
+        _joining = true;
+        if (_mode == WIFI_MODE_APSTA)
+            _channel = 2; // the radio has one channel, and a join takes the access point along
+        status();
         return true;
     }
     bool begin(const String &ssid, const String &pass) { return begin(ssid.c_str(), pass.c_str()); }
     void setScanMethod(wifi_scan_method_t) {}
     void setSortMethod(wifi_sort_method_t) {}
     void setTxPower(wifi_power_t) {}
-    wl_status_t status() { return _status; }
+    wl_status_t status() {
+        const bool off = _offMs != 0 && millis() >= _offMs;
+        if (off && _status == WL_CONNECTED) {
+            _status = WL_CONNECTION_LOST;
+            fire(ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
+        }
+        if (!off && _joining && _joinMs >= 0 && millis() - _beganAt >= static_cast<unsigned long>(_joinMs) && millis() >= _onMs) {
+            _joining = false;
+            _status = WL_CONNECTED;
+            _ip = IPAddress(192, 168, 1, 123);
+            fire(ARDUINO_EVENT_WIFI_STA_CONNECTED);
+            fire(ARDUINO_EVENT_WIFI_STA_GOT_IP);
+        }
+        return _status;
+    }
     IPAddress localIP() { return _ip; }
     bool disconnect(bool = false, bool = false) {
+        _joining = false;
         _status = WL_DISCONNECTED;
         return true;
     }
     const char *disconnectReasonName(wifi_err_reason_t) { return "SIM"; }
 
-    bool softAP(const char *ssid, const char *pass = nullptr) {
+    bool softAP(const char *ssid, const char *pass = nullptr, int channel = 1) {
         (void)ssid;
         (void)pass;
+        _channel = channel;
         _ip = IPAddress(4, 4, 4, 1);
+        return true;
+    }
+    bool softAPdisconnect(bool wifioff = false) {
+        if (wifioff)
+            _mode = WIFI_MODE_STA;
         return true;
     }
     bool softAPConfig(IPAddress, IPAddress, IPAddress) { return true; }
@@ -138,7 +172,7 @@ class WiFiClass {
     int softAPgetStationNum() { return 0; }
     String macAddress() { return String("AA:BB:CC:DD:EE:FF"); }
     // Fake neighbourhood for the setup wizard; results are ready immediately and SCAN_DONE fires synchronously.
-    int16_t scanNetworks(bool = false) {
+    int16_t scanNetworks(bool = false, bool = false) {
         _scan = {{"HomeNetwork", -48, WIFI_AUTH_WPA2_PSK, 6},
                  {"HomeNetwork", -71, WIFI_AUTH_WPA2_PSK, 11},
                  {"Neighbour 5G", -77, WIFI_AUTH_WPA2_PSK, 1},
@@ -155,18 +189,17 @@ class WiFiClass {
     String SSID(uint8_t i) { return i < _scan.size() ? String(_scan[i].ssid) : String(); }
     int32_t RSSI(uint8_t i) { return i < _scan.size() ? _scan[i].rssi : 0; }
     wifi_auth_mode_t encryptionType(uint8_t i) { return i < _scan.size() ? _scan[i].auth : WIFI_AUTH_OPEN; }
+    int32_t channel() { return _channel; }
+    void simSetChannel(uint8_t channel) { _channel = channel; }
     int32_t channel(uint8_t i) { return i < _scan.size() ? _scan[i].channel : 0; }
 
   private:
-    void fireConnect() {
+    void fire(WiFiEvent_t event) {
         WiFiEventInfo_t info;
         memset(&info, 0, sizeof(info));
         for (auto &c : _cbs)
-            if (c.first == ARDUINO_EVENT_WIFI_STA_CONNECTED)
-                c.second(ARDUINO_EVENT_WIFI_STA_CONNECTED, info);
-        for (auto &c : _cbs)
-            if (c.first == ARDUINO_EVENT_WIFI_STA_GOT_IP)
-                c.second(ARDUINO_EVENT_WIFI_STA_GOT_IP, info);
+            if (c.first == event)
+                c.second(event, info);
     }
 
     struct ScanResult {
@@ -178,7 +211,13 @@ class WiFiClass {
     std::vector<ScanResult> _scan;
     std::vector<std::pair<WiFiEvent_t, WiFiEventFuncCb>> _cbs;
     wl_status_t _status = WL_DISCONNECTED;
+    bool _joining = false;
+    long _joinMs = 0;
+    unsigned long _beganAt = 0;
+    unsigned long _onMs = 0;
+    unsigned long _offMs = 0;
     wifi_mode_t _mode = WIFI_MODE_NULL;
+    int32_t _channel = 0;
     IPAddress _ip{0, 0, 0, 0};
 };
 

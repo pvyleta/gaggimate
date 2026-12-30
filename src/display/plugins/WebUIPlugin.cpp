@@ -1,6 +1,4 @@
 #include "WebUIPlugin.h"
-#include <esp_system.h>
-#include <esp_timer.h>
 #include <DNSServer.h>
 #include <LittleFS.h>
 #include <SD_MMC.h>
@@ -13,17 +11,30 @@
 #include <display/models/profile.h>
 #include <display/plugins/BLEScalePlugin.h>
 #include <display/plugins/ShotHistoryPlugin.h>
+#include <display/util/BoilerStepText.h>
+#include <display/util/CaptivePortal.h>
+#include <display/util/IdleTurn.h>
 #include <display/webassets/web_ui_manifest.h>
 #include <esp32-hal-psram.h>
 #include <esp_core_dump.h>
 #include <esp_err.h>
+#include <esp_freertos_hooks.h>
 #include <esp_heap_caps.h>
 #include <esp_partition.h>
+#include <esp_system.h>
+#include <esp_timer.h>
 #include <mbedtls/platform.h>
 #include <vector>
 #include <version.h>
+#ifdef GM_DRINKS
+#include <DescalePlan.h>
+#endif
 
 static WebUIPlugin *g_webUIPlugin = nullptr;
+
+// The idle task of the core that AsyncTCP, lwIP and Wi-Fi run on.
+static IdleTurn idleTurn;
+static bool idleTurnWatched = false;
 
 // Route mbedTLS allocations to PSRAM.
 static void *mbedtlsPsramCalloc(size_t n, size_t size) { // NOSONAR
@@ -58,6 +69,14 @@ void WebUIPlugin::setup(Controller *_controller, PluginManager *_pluginManager) 
         OTA_DISPLAY_FIRMWARE, OTA_DISPLAY_FILESYSTEM, "board-firmware.bin");
     pluginManager->on("controller:wifi:connect", [this](Event const &event) {
         apMode = event.getInt("AP");
+        if (!apMode && dnsServer != nullptr) { // the access point closed, and its captive portal with it
+            dnsServer->stop();
+            dnsServer.reset();
+        }
+#ifdef GM_OTA_CHECK_RETRY
+        // Here, not in start(): start() returns early once the server runs, and a reconnect must restart the retries.
+        updateCheck.networkUp(millis(), !ota->getCurrentVersion().isEmpty());
+#endif
         start();
     });
     // Intentionally do NOT stop the server on a WiFi disconnect: the listen
@@ -91,14 +110,31 @@ void WebUIPlugin::setup(Controller *_controller, PluginManager *_pluginManager) 
 }
 
 void WebUIPlugin::loop() {
+    if (restartRequested && millis() - restartRequestedAt >= RESTART_DELAY) {
+        ESP.restart();
+    }
+#ifdef GM_OTA_INSTALL_TAG
+    if (tagRequested) {
+        installRequestedTag();
+    }
+#endif
     if (updating) {
+#ifndef GM_OTA_START_GATE // startUpdate() has raised it already
         // Pass which component is being flashed: a controller update streams the
         // firmware over the controller link (BLE wants low latency), a display update
         // is over Wi-Fi (wants BLE to stay out of the radio's way). "" = both.
         pluginManager->trigger("ota:update:start", "component", updateComponent);
-        ota->update(updateComponent != "display", updateComponent != "controller",
+#else
+        // startUpdate() set Standby; the download blocks this loop, which sends the mode, until the module restarts.
+        wsHandler.publishStateNow();
+#endif
+        ota->update(OTA_CONTROLLER_UPDATES_ENABLED && updateComponent != "display", updateComponent != "controller",
                     controller->getClientController()->getOtaSender());
+#ifdef GM_OTA_START_GATE
+        releaseUpdate();
+#else
         pluginManager->trigger("ota:update:end");
+#endif
         updating = false;
     }
     if (!serverRunning) {
@@ -109,12 +145,30 @@ void WebUIPlugin::loop() {
     // must not have the control loop stalled for the duration of the handshake, nor compete
     // with it for memory. isActive() is the reliable "a process is running" signal. Subtraction
     // (not now > last + interval) keeps the interval check millis()-rollover-safe.
+#ifdef GM_OTA_CHECK_RETRY
+    if (!controller->isActive() && updateCheck.due(now)) {
+        ota->checkForUpdates();
+        ESP_LOGI("WebUIPlugin", "Checked for updates in %lu ms", millis() - now);
+        pluginManager->trigger("ota:update:status", "value", ota->isUpdateAvailable() || ota->isUpdateAvailable(true));
+        // The check blocks for the TLS round trips: time the next one from its end.
+        updateCheck.checked(millis(), !ota->getCurrentVersion().isEmpty());
+        if (ota->getCurrentVersion().isEmpty()) {
+            ESP_LOGW("WebUIPlugin", "Update check found no release; next try in %lu s",
+                     static_cast<unsigned long>(updateCheck.waitMs() / 1000));
+        }
+        updateOTAStatus(ota->getCurrentVersion());
+    }
+#else
     if (!controller->isActive() && (lastUpdateCheck == 0 || now - lastUpdateCheck > UPDATE_CHECK_INTERVAL)) {
         ota->checkForUpdates();
+        ESP_LOGI("WebUIPlugin", "Checked for updates in %lu ms", millis() - now);
         pluginManager->trigger("ota:update:status", "value", ota->isUpdateAvailable() || ota->isUpdateAvailable(true));
         lastUpdateCheck = now;
         updateOTAStatus(ota->getCurrentVersion());
     }
+#endif
+    if (storageChanged.exchange(false))
+        sendOTAStatus();
     wsHandler.loop(now);
     if (now > lastDns + DNS_PERIOD && dnsServer != nullptr) {
         lastDns = now;
@@ -134,6 +188,10 @@ static const WebAsset *findWebAsset(const String &path) {
 }
 
 void WebUIPlugin::serveWebAsset(AsyncWebServerRequest *request) {
+    if (apMode && captive_portal::isForeignHost(request->host().c_str())) {
+        request->redirect(LOCAL_URL);
+        return;
+    }
     String path = request->url();
     if (path.isEmpty() || path == "/") {
         path = WEB_UI_INDEX_PATH;
@@ -152,9 +210,15 @@ void WebUIPlugin::serveWebAsset(AsyncWebServerRequest *request) {
     }
 
     // Serve straight from the memory-mapped flash blob — no copy into RAM, no
-    // filesystem read. AsyncProgmemResponse streams from the pointer in chunks.
-    AsyncWebServerResponse *response =
-        request->beginResponse(200, asset->contentType, gWebUiBlobStart + asset->offset, asset->length);
+    // filesystem read. Before each piece it lets an overdue idle task run (IdleTurn.h).
+    AsyncWebServerResponse *response = request->beginResponse(
+        asset->contentType, asset->length, [asset](uint8_t *buffer, size_t maxLen, size_t index) -> size_t {
+            if (idleTurnWatched)
+                idleTurn.wait(millis, [] { vTaskDelay(1); });
+            const size_t length = std::min<size_t>(maxLen, asset->length - index);
+            memcpy(buffer, gWebUiBlobStart + asset->offset + index, length);
+            return length;
+        });
     if (asset->gzip) {
         response->addHeader("Content-Encoding", "gzip");
     }
@@ -169,6 +233,13 @@ void WebUIPlugin::serveWebAsset(AsyncWebServerRequest *request) {
 }
 
 void WebUIPlugin::setupServer() {
+    idleTurn.taken(millis());
+    idleTurnWatched = esp_register_freertos_idle_hook_for_cpu(
+                          [] {
+                              idleTurn.taken(millis());
+                              return true; // not again before the next interrupt
+                          },
+                          0) == ESP_OK;
     server.on("/connecttest.txt", [](AsyncWebServerRequest *request) {
         request->redirect("http://logout.net");
     }); // windows 11 captive portal workaround
@@ -194,6 +265,11 @@ void WebUIPlugin::setupServer() {
         serializeJson(doc, *response);
         request->send(response);
     });
+    // Routes of other plugins (the fork's controller log): they listen and add them to this server.
+    Event serverSetup;
+    serverSetup.id = "webui:server:setup";
+    serverSetup.setPointer("server", &server);
+    pluginManager->trigger(serverSetup);
     server.on("/api/scales/list", [this](AsyncWebServerRequest *request) { handleBLEScaleList(request); });
     server.on("/api/scales/connect", [this](AsyncWebServerRequest *request) { handleBLEScaleConnect(request); });
     server.on("/api/scales/scan", [this](AsyncWebServerRequest *request) { handleBLEScaleScan(request); });
@@ -290,7 +366,9 @@ void WebUIPlugin::start() {
         dnsServer->start(53, "*", WIFI_AP_IP);
         ESP_LOGI("WebUIPlugin", "Started catchall DNS for captive portal");
     }
+#ifndef GM_OTA_CHECK_RETRY // the Wi-Fi connect handler starts updateCheck
     lastUpdateCheck = millis();
+#endif
     serverRunning = true;
 }
 
@@ -312,13 +390,60 @@ void WebUIPlugin::handleOTASettings(JsonDocument &request) {
         if (!request["channel"].isNull()) {
             controller->getSettings().setOTAChannel(request["channel"].as<String>() == "latest" ? "latest" : "nightly");
             ota->setReleaseUrl(RELEASE_URL + (controller->getSettings().getOTAChannel() == "latest" ? "latest" : "tag/nightly"));
+#ifdef GM_OTA_CHECK_RETRY
+            updateCheck.checkNow();
+#else
             lastUpdateCheck = 0;
+#endif
         }
     }
     updateOTAStatus("Checking...");
 }
 
 void WebUIPlugin::handleOTAStart(JsonDocument &request) {
+#ifdef GM_OTA_INSTALL_TAG
+    // A request that names a tag installs that tag or nothing: it must never fall through to the latest release.
+    if (!request["tag"].isNull()) {
+        const String tag = request["tag"].as<String>();
+        const String rid = request["rid"] | "";
+        if (!gm_ota::isInstallableTag(tag.c_str())) {
+            refuseTag(tag, rid, "not a tag the download URL can take");
+        } else if (updating || tagRequested || controller->isUpdating() || !UpdateClaim::take()) {
+            refuseTag(tag, rid, "another update is under way");
+        } else {
+            // Reserved here, on the task that handles every WebSocket request: no mode change from one is half way through,
+            // and every later one finds the machine updating and is refused, as is the start of a process.
+            pluginManager->trigger("ota:update:start", "component", "display");
+            if (tagInstallAllowed()) {
+                updateTag = tag;
+                updateRid = rid;
+                tagRequested = true;
+            } else {
+                pluginManager->trigger("ota:update:end");
+                UpdateClaim::release();
+                refuseTag(tag, rid, "the machine is not idle in Standby");
+            }
+        }
+        return;
+    }
+    if (tagRequested) {
+        ESP_LOGW("WebUIPlugin", "An install by tag is under way; ignoring the update request");
+        return;
+    }
+#endif
+#ifdef GM_OTA_NO_CONTROLLER_UPDATE
+    // Refuse a controller-only request outright; "" (both) still reaches the display, because
+    // GitHubOTA::update() leaves the controller out.
+    if (request["cp"].is<String>() && request["cp"].as<String>() == "controller") {
+        ESP_LOGW("WebUIPlugin", "Controller updates are disabled in this build; ignoring the request");
+        return;
+    }
+#endif
+#ifdef GM_OTA_START_GATE
+    if (!startUpdate(request["cp"] | "", request["rid"] | "")) {
+        return;
+    }
+#endif
     updating = true;
     if (request["cp"].is<String>()) {
         updateComponent = request["cp"].as<String>();
@@ -326,6 +451,97 @@ void WebUIPlugin::handleOTAStart(JsonDocument &request) {
         updateComponent = "";
     }
 }
+
+#ifdef GM_OTA_START_GATE
+// Runs on the task that handles every WebSocket request, so no mode change from one is half way through. The update is
+// reserved before the machine is looked at: from then on it reads "updating" and no process or autotune can start
+// (Controller::isReady()), so the look below sees every one that started before. Refused, it leaves the machine as it was.
+bool WebUIPlugin::startUpdate(const String &component, const String &rid) {
+    const bool otherUpdate = !takeUpdate(component);
+    // The same parts loop() passes to ota->update(): a stale page, the app or a script can ask when nothing is offered.
+    const bool offered =
+        ota_start_gate::offered(OTA_CONTROLLER_UPDATES_ENABLED && component != "display", ota->isUpdateAvailable(true),
+                                component != "controller", ota->isUpdateAvailable(false));
+    const ota_start_gate::Refusal refusal =
+        ota_start_gate::refusal(otherUpdate, controller->isActive(), controller->isAutotuning(), offered);
+    if (refusal != ota_start_gate::Refusal::None) {
+        if (!otherUpdate) {
+            releaseUpdate();
+        }
+        refuseUpdate(component, rid, ota_start_gate::reason(refusal));
+        return false;
+    }
+    // Standby before the download: the heater's target drops, and the module restarts into Standby anyway.
+    controller->onOTAUpdate();
+    return true;
+}
+
+// False if another update holds the module. Otherwise the update is this request's, raised as ota:update:start.
+bool WebUIPlugin::takeUpdate(const String &component) {
+    if (updating || controller->isUpdating()) {
+        return false;
+    }
+#ifdef GM_OTA_INSTALL_TAG
+    // The other writers (UpdateClaim.h): an install by tag, and the controller update at start.
+    if (tagRequested || !UpdateClaim::take()) {
+        return false;
+    }
+#endif
+    pluginManager->trigger("ota:update:start", "component", component);
+    return true;
+}
+
+void WebUIPlugin::releaseUpdate() {
+    pluginManager->trigger("ota:update:end");
+#ifdef GM_OTA_INSTALL_TAG
+    UpdateClaim::release();
+#endif
+}
+
+// To every client: req:ota-start has no answer of its own. The request's id, if it had one, tells its sender it is meant.
+void WebUIPlugin::refuseUpdate(const String &component, const String &rid, const char *reason) {
+    ESP_LOGW("WebUIPlugin", "Not starting the update: %s", reason);
+    JsonDocument doc(&psramAllocator);
+    doc["tp"] = "evt:ota-refused";
+    doc["cp"] = component;
+    doc["rid"] = rid;
+    doc["reason"] = reason;
+    wsHandler.broadcastJson(doc);
+}
+#endif
+
+#ifdef GM_OTA_INSTALL_TAG
+// A refusal carries its request's id, so that no other client takes it for the end of its own install.
+void WebUIPlugin::refuseTag(const String &tag, const String &rid, const char *reason) {
+    ESP_LOGW("WebUIPlugin", "Not installing '%s': %s", tag.c_str(), reason);
+    JsonDocument doc(&psramAllocator);
+    doc["tp"] = "evt:ota-refused";
+    doc["tag"] = tag;
+    doc["rid"] = rid;
+    doc["reason"] = reason;
+    wsHandler.broadcastJson(doc);
+}
+
+// "updating" is this install's own reservation by now, so it is not asked about.
+bool WebUIPlugin::tagInstallAllowed() const {
+    return gm_ota::installAllowed(controller->getMode() == MODE_STANDBY, controller->isActive(), controller->isAutotuning(),
+                                  false);
+}
+
+void WebUIPlugin::installRequestedTag() {
+    // Once more, on the main task right before the write: a button, a schedule or another plugin can have changed the mode
+    // from outside the WebSocket.
+    if (tagInstallAllowed()) {
+        ESP_LOGI("WebUIPlugin", "Installing %s", updateTag.c_str());
+        ota->installDisplay(RELEASE_URL + "download/" + updateTag + "/"); // returns only when the install failed
+    } else {
+        refuseTag(updateTag, updateRid, "the machine is not idle in Standby");
+    }
+    pluginManager->trigger("ota:update:end");
+    UpdateClaim::release();
+    tagRequested = false;
+}
+#endif
 
 // Booleans are only touched when present, so a partial POST keeps the rest (GM-214).
 static void writeMachineHardware(JsonObject object, const gm::MachineHardwareSettings &value) {
@@ -394,7 +610,7 @@ void WebUIPlugin::handleMachineProfiles(AsyncWebServerRequest *request) {
     request->send(response);
 }
 
-void WebUIPlugin::handleSettings(AsyncWebServerRequest *request) const {
+void WebUIPlugin::handleSettings(AsyncWebServerRequest *request) {
     const uint32_t previousHardwareHash = machineHardwareHash(controller->getSettings().getMachineHardware());
     // Dual-boiler fields are only exposed when the POST validator will accept them back.
     const bool hardwareSupported =
@@ -543,6 +759,8 @@ void WebUIPlugin::handleSettings(AsyncWebServerRequest *request) const {
                 settings->setSteamPid(request->arg("steamPid"));
             if (request->hasArg("pid"))
                 settings->setPid(request->arg("pid"));
+            if (request->hasArg("boilerStep") && BoilerStepText::valid(request->arg("boilerStep").c_str()))
+                settings->setBoilerStepResponse(request->arg("boilerStep"));
             if (request->hasArg("pumpModelCoeffs"))
                 settings->setPumpModelCoeffs(request->arg("pumpModelCoeffs"));
             if (request->hasArg("pumpSlipCoeffs"))
@@ -607,6 +825,14 @@ void WebUIPlugin::handleSettings(AsyncWebServerRequest *request) const {
                 settings->setHomeAssistantTopic(request->arg("haTopic"));
             if (request->hasArg("momentaryButtons"))
                 settings->setMomentaryButtons(parseBoolArg(request->arg("momentaryButtons")));
+#ifdef GM_GROUP_WARMUP
+            if (request->hasArg("groupWarmup"))
+                settings->setGroupWarmup(parseBoolArg(request->arg("groupWarmup")));
+#endif
+#ifdef GM_DRINKS
+            if (request->hasArg("tankSize") && request->arg("tankSize").toInt() > 0) // an emptied field keeps the size
+                settings->setTankMl(descale_plan::clampTank(request->arg("tankSize").toInt()));
+#endif
             if (request->hasArg("flushDuration"))
                 settings->setFlushDuration(request->arg("flushDuration").toInt());
             if (request->hasArg("warnWaterLevel"))
@@ -766,6 +992,7 @@ void WebUIPlugin::handleSettings(AsyncWebServerRequest *request) const {
     doc["heaterCoordinationEnabled"] = settings.isHeaterCoordinationEnabled();
     doc["heaterHandoverMs"] = settings.getHeaterHandoverMs();
     doc["pid"] = settings.getPid();
+    doc["boilerStep"] = settings.getBoilerStepResponse(); // so that a settings file carries it with the gains
     doc["steamPid"] = settings.getSteamPid();
     doc["pumpModelCoeffs"] = settings.getPumpModelCoeffs();
     doc["pumpSlipCoeffs"] = settings.getPumpSlipCoeffs();
@@ -803,6 +1030,12 @@ void WebUIPlugin::handleSettings(AsyncWebServerRequest *request) const {
     doc["apMode"] = apMode; // read-only, the setup wizard offers Wi-Fi setup in AP mode
     doc["deviceIp"] = apMode ? WIFI_AP_IP.toString() : WiFi.localIP().toString(); // read-only, for plugin setup hints
     doc["momentaryButtons"] = settings.isMomentaryButtons();
+#ifdef GM_GROUP_WARMUP
+    doc["groupWarmup"] = settings.isGroupWarmup(); // absent on a firmware without it, so the web UI hides the toggle
+#endif
+#ifdef GM_DRINKS
+    doc["tankSize"] = settings.getTankMl(); // absent without the drinks UI, so the web UI hides it
+#endif
     doc["flushDuration"] = settings.getFlushDuration();
     doc["warnWaterLevel"] = settings.getWarnWaterLevel();
     doc["warnFlush"] = settings.getWarnFlush();
@@ -859,8 +1092,11 @@ void WebUIPlugin::handleSettings(AsyncWebServerRequest *request) const {
     serializeJson(doc, *response);
     request->send(response);
 
-    if (request->method() == HTTP_POST && request->hasArg("restart"))
-        ESP.restart();
+    // The server sends the reply only after this handler returns, so loop() restarts, once the reply has had time to go out.
+    if (request->method() == HTTP_POST && request->hasArg("restart")) {
+        restartRequestedAt = millis();
+        restartRequested = true;
+    }
 }
 
 void WebUIPlugin::handleBLEScaleList(AsyncWebServerRequest *request) {
@@ -943,6 +1179,57 @@ void WebUIPlugin::handleBLEScaleInfo(AsyncWebServerRequest *request) {
 void WebUIPlugin::updateOTAStatus(const String &version) {
     if (!wsHandler.hasClients())
         return;
+    refreshStorage();
+    sendOTAStatus();
+}
+
+void WebUIPlugin::refreshStorage() {
+    if (storageReading.exchange(true))
+        return;
+    // On core 1: the task watchdog and IdleTurn.h need core 0's idle task to run.
+    const BaseType_t created = xTaskCreatePinnedToCore(
+        [](void *param) {
+            static_cast<WebUIPlugin *>(param)->readStorage();
+            vTaskDelete(NULL);
+        },
+        "StorageFigures", configMINIMAL_STACK_SIZE * 6, this, 1, NULL, 1);
+    if (created != pdPASS) {
+        ESP_LOGW("WebUIPlugin", "No task to read the storage figures");
+        storageReading = false;
+    }
+}
+
+void WebUIPlugin::readStorage() {
+    const unsigned long started = millis();
+    StorageFigures now;
+    {
+        // The size of the partition never changes, and asking for it walks the file system too.
+        std::lock_guard<std::mutex> lock(storageMutex);
+        now.flashTotal = storage.flashTotal;
+    }
+    if (now.flashTotal == 0)
+        now.flashTotal = LittleFS.totalBytes();
+    now.flashUsed = LittleFS.usedBytes();
+    if (controller->isSDCard()) {
+        now.sdTotal = SD_MMC.cardSize();
+        now.sdUsed = SD_MMC.usedBytes();
+    }
+    bool changed;
+    {
+        std::lock_guard<std::mutex> lock(storageMutex);
+        changed = now.flashTotal != storage.flashTotal || now.flashUsed != storage.flashUsed || now.sdTotal != storage.sdTotal ||
+                  now.sdUsed != storage.sdUsed;
+        storage = now;
+    }
+    ESP_LOGI("WebUIPlugin", "Read the storage figures in %lu ms", millis() - started);
+    storageReading = false;
+    if (changed)
+        storageChanged = true; // loop() sends them
+}
+
+void WebUIPlugin::sendOTAStatus() {
+    if (!wsHandler.hasClients())
+        return;
     Settings const &settings = controller->getSettings();
     JsonDocument doc(&psramAllocator);
     doc["latestVersion"] = ota->getCurrentVersion();
@@ -959,17 +1246,22 @@ void WebUIPlugin::updateOTAStatus(const String &version) {
     doc["latestVersion"] = ota->getCurrentVersion();
     doc["channel"] = settings.getOTAChannel();
     doc["updating"] = updating;
-    // LittleFS usage metrics
+#ifdef GM_OTA_INSTALL_TAG
+    doc["updating"] = updating || tagRequested;
+    doc["installTag"] = true; // req:ota-start takes a "tag" (fork/scripts/bench/gm.py update)
+#endif
+    StorageFigures figures;
     {
-        size_t total = LittleFS.totalBytes();
-        size_t used = LittleFS.usedBytes();
-        size_t freeBytes = total > used ? (total - used) : 0;
+        std::lock_guard<std::mutex> lock(storageMutex);
+        figures = storage;
+    }
+    if (figures.flashTotal > 0) {
+        const size_t total = figures.flashTotal;
+        const size_t used = figures.flashUsed;
         doc["spiffsTotal"] = static_cast<uint32_t>(total);
         doc["spiffsUsed"] = static_cast<uint32_t>(used);
-        doc["spiffsFree"] = static_cast<uint32_t>(freeBytes);
-        if (total > 0) {
-            doc["spiffsUsedPct"] = static_cast<uint8_t>((used * 100) / total);
-        }
+        doc["spiffsFree"] = static_cast<uint32_t>(total > used ? total - used : 0);
+        doc["spiffsUsedPct"] = static_cast<uint8_t>((static_cast<uint64_t>(used) * 100) / total);
     }
     // Memory usage metrics
     {
@@ -984,17 +1276,14 @@ void WebUIPlugin::updateOTAStatus(const String &version) {
 #ifndef GAGGIMATE_HEADLESS
     doc["uiTaskHealth"] = controller->getUI()->isTaskHealthy();
 #endif
-    if (controller->isSDCard()) {
-        const uint64_t total = SD_MMC.cardSize();
-        const uint64_t used = SD_MMC.usedBytes();
-        const uint64_t freeBytes = total > used ? (total - used) : 0;
+    if (figures.sdTotal > 0) {
+        const uint64_t total = figures.sdTotal;
+        const uint64_t used = figures.sdUsed;
         doc["sdTotal"] = total;
         doc["sdUsed"] = used;
-        doc["sdFree"] = freeBytes;
-        if (total > 0) {
-            // Provide integer percentage to avoid float JSON
-            doc["sdUsedPct"] = static_cast<uint8_t>((used * 100) / total);
-        }
+        doc["sdFree"] = total > used ? total - used : 0;
+        // Provide integer percentage to avoid float JSON
+        doc["sdUsedPct"] = static_cast<uint8_t>((used * 100) / total);
     }
     wsHandler.broadcastJson(doc);
 }

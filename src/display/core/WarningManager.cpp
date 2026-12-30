@@ -71,6 +71,10 @@ void WarningManager::evaluate() {
     active[WARNING_SCALE_BATTERY] =
         !hardwareSelected && scaleConnected && BLEScales.hasBatteryLevel() && BLEScales.getBatteryLevel() < 20;
     active[WARNING_TEMPERATURE] = !temperatureStable;
+#ifdef GM_BREW_GUARD
+    // A shot off the target asks first, and the question lists the active warnings.
+    active[WARNING_TEMPERATURE] = active[WARNING_TEMPERATURE] || controller->isBrewOffTarget();
+#endif
     const String selectedProfile = settings.getSelectedProfile();
     active[WARNING_BACKFLUSH] = selectedProfile != BACKFLUSH_PROFILE_ID && CleaningSchedulePlugin::isBackflushDue(settings);
     active[WARNING_DESCALING] = selectedProfile != DESCALING_PROFILE_ID && CleaningSchedulePlugin::isDescalingDue(settings);

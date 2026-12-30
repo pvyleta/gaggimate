@@ -13,7 +13,8 @@ bool Driver::supportsSDCard() { return false; }
 bool Driver::installSDCard() { return false; }
 
 void HeadlessDriver::init() {
-    // GPIO43 boots as the UART0 console; park it idle-high so our log output never reaches the controller's RX.
+    // Hold the link's TX line idle-high from boot until the UART takes it over. On GPIO43 (the default) this also keeps
+    // the UART0 console, which boots on that pin, from reaching the controller's RX.
     pinMode(UART_TX_PIN, OUTPUT);
     digitalWrite(UART_TX_PIN, HIGH);
 }

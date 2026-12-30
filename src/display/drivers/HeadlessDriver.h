@@ -3,6 +3,27 @@
 
 #include "Driver.h"
 
+// Defaults match the GaggiMate headless PCB. A module with fixed wiring overrides them per environment with -D flags
+// (see env:display-headless-n16r8) instead of editing this file.
+#ifndef GM_HEADLESS_SD_D0_PIN
+#define GM_HEADLESS_SD_D0_PIN 39
+#endif
+#ifndef GM_HEADLESS_SD_CLK_PIN
+#define GM_HEADLESS_SD_CLK_PIN 40
+#endif
+#ifndef GM_HEADLESS_SD_CMD_PIN
+#define GM_HEADLESS_SD_CMD_PIN 41
+#endif
+#ifndef GM_HEADLESS_SD_D3_PIN
+#define GM_HEADLESS_SD_D3_PIN 42
+#endif
+#ifndef GM_HEADLESS_UART_TX_PIN
+#define GM_HEADLESS_UART_TX_PIN 43 // reaches the controller's ext4 (its RX)
+#endif
+#ifndef GM_HEADLESS_UART_RX_PIN
+#define GM_HEADLESS_UART_RX_PIN 44 // reaches the controller's ext5 (its TX)
+#endif
+
 // Board support for the screenless display PCB: SD card slot and a UART link to the controller it plugs onto.
 class HeadlessDriver : public Driver {
   public:
@@ -22,13 +43,12 @@ class HeadlessDriver : public Driver {
     }
 
   private:
-    static constexpr uint8_t SD_D0_PIN = 39;
-    static constexpr uint8_t SD_CLK_PIN = 40;
-    static constexpr uint8_t SD_CMD_PIN = 41;
-    static constexpr uint8_t SD_D3_PIN = 42;
-    // GPIO43 reaches the controller's ext4, GPIO44 its ext5.
-    static constexpr uint8_t UART_TX_PIN = 43;
-    static constexpr uint8_t UART_RX_PIN = 44;
+    static constexpr uint8_t SD_D0_PIN = GM_HEADLESS_SD_D0_PIN;
+    static constexpr uint8_t SD_CLK_PIN = GM_HEADLESS_SD_CLK_PIN;
+    static constexpr uint8_t SD_CMD_PIN = GM_HEADLESS_SD_CMD_PIN;
+    static constexpr uint8_t SD_D3_PIN = GM_HEADLESS_SD_D3_PIN;
+    static constexpr uint8_t UART_TX_PIN = GM_HEADLESS_UART_TX_PIN;
+    static constexpr uint8_t UART_RX_PIN = GM_HEADLESS_UART_RX_PIN;
 
     static HeadlessDriver *instance;
 

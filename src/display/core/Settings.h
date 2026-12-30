@@ -236,6 +236,16 @@ class Settings {
     bool setMachineProfileSelection(const String &v);
     String getPid() const { return pid.get(); }
     String getSteamPid() const { return steamPid.get(); }
+    // The brew boiler's step response from the last autotune, "delay,lag,rate" (seconds, seconds, C/s); empty when unknown.
+    String getBoilerStepResponse() const { return boilerStepResponse.get(); }
+#ifdef GM_GROUP_WARMUP
+    bool isGroupWarmup() const { return groupWarmup.get(); }
+    String getGroupWarmupLearned() const { return groupWarmupLearned.get(); }
+#endif
+#ifdef GM_DRINKS
+    int getTankMl() const { return tankMl.get(); }
+    bool isWelcomeSeen() const { return welcomeSeen.get(); }
+#endif
     String getPumpModelCoeffs() const { return pumpModelCoeffs.get(); }
     String getPumpSlipCoeffs() const { return pumpSlipCoeffs.get(); }
     String getWifiSsid() const { return wifiSsid.get(); }
@@ -400,6 +410,15 @@ class Settings {
     void setDelayAdjust(bool delay_adjust);
     void setPid(const String &pid);
     void setSteamPid(const String &pid);
+    void setBoilerStepResponse(const String &step);
+#ifdef GM_GROUP_WARMUP
+    void setGroupWarmup(bool enabled) { groupWarmup.set(enabled); }
+    void setGroupWarmupLearned(const String &learned) { groupWarmupLearned.set(learned); }
+#endif
+#ifdef GM_DRINKS
+    void setTankMl(int ml) { tankMl.set(ml); }
+    void setWelcomeSeen(bool seen) { welcomeSeen.set(seen); }
+#endif
     void setHeaterCoordinationEnabled(bool enabled);
     void setHeaterHandoverMs(int handoverMs);
     void setPumpModelCoeffs(const String &pumpModelCoeffs);
@@ -542,6 +561,15 @@ class Settings {
     Property<int> standbyTimeout{registry, "sbt", DEFAULT_STANDBY_TIMEOUT_MS};
     Property<String> pid{registry, "pid", DEFAULT_PID};
     Property<String> steamPid{registry, "steamPid", ""};
+    Property<String> boilerStepResponse{registry, "boilerStep", ""};
+#ifdef GM_GROUP_WARMUP
+    Property<bool> groupWarmup{registry, "gw_on", false};      // boost warm-up of the group head (#380)
+    Property<String> groupWarmupLearned{registry, "gw_c", ""}; // its learned heat need, fork/display/GroupWarmup.h
+#endif
+#ifdef GM_DRINKS
+    Property<int> tankMl{registry, "tank_ml", 2000}; // the water tank, for the drinks UI's descale (fork/display/DescalePlan.h)
+    Property<bool> welcomeSeen{registry, "welcome_ok", false}; // Continue on the drinks UI's Welcome (#547)
+#endif
     Property<String> wifiSsid{registry, "ws", ""};
     Property<String> wifiPassword{registry, "wp", ""};
     Property<String> wifiApPassword{registry, "wap", ""}; // empty until generated on first start

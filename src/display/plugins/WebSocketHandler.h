@@ -46,6 +46,11 @@ class WebSocketHandler {
     void onOtaSettings(RequestHandler handler) { otaSettingsHandler = std::move(handler); }
     void onOtaStart(RequestHandler handler) { otaStartHandler = std::move(handler); }
     void setUpdateAvailableProvider(std::function<bool()> provider) { updateAvailableProvider = std::move(provider); }
+#ifdef GM_OTA_START_GATE
+    // The slow part of evt:status at once, also with no client: the main loop is about to block on an update's download,
+    // and clients, and any that connect meanwhile, should see the mode it set.
+    void publishStateNow() { publishState(millis()); }
+#endif
 
   private:
     void handleWebSocketData(AsyncWebSocket *server, AsyncWebSocketClient *client, AwsEventType type, void *arg, uint8_t *data,

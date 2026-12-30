@@ -37,6 +37,8 @@ struct AwsFrameInfo {
     uint64_t len = 0;
 };
 
+#define RESPONSE_TRY_AGAIN 0xFFFFFFFF // a filler with nothing to give yet; the simulator's response is filled at once
+
 class AsyncWebServerResponse {
   public:
     virtual ~AsyncWebServerResponse() = default;
@@ -73,6 +75,7 @@ class AsyncWebServerRequest {
     AsyncWebServerRequest(int fd, AsyncWebServer *server) : _fd(fd), _server(server) {}
 
     const String &url() const { return _url; }
+    const String &host() const { return _host; }
     int method() const { return _method; }
     bool hasArg(const char *name) const { return _args.count(name) > 0; }
     bool hasArg(const String &name) const { return hasArg(name.c_str()); }
@@ -93,9 +96,11 @@ class AsyncWebServerRequest {
 
     // Populated by the server before dispatch.
     String _url;
+    String _host;
     int _method = HTTP_GET;
     std::map<std::string, std::string> _args;
     std::string _body;
+    std::string _reply; // sent once the handler has returned, as the real library does
     int _fd;
     AsyncWebServer *_server;
 };
@@ -232,3 +237,6 @@ class AsyncWebServer {
 
 // Pump every running AsyncWebServer once (call from the simulator main loop).
 void gm_web_pump();
+
+// A route that every server answers before its own: the simulator's test hooks under /sim/ (sim/main.cpp).
+void gm_web_sim_route(const char *uri, ArRequestHandlerFunction handler);
