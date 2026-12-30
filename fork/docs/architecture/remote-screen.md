@@ -74,8 +74,9 @@ A picture is a quarter of a megabyte of PSRAM, held for a minute after it was ta
 A screen that shows for one frame is gone before a capture can ask for it. The recorder keeps what every frame showed:
 LVGL calls `monitor_cb` after each frame it has drawn, and while a recording runs the objects are read there and kept if
 they differ from the frame before. The first frame is what showed as the recording began. It ends after its time, after 64
-frames or 512 KB. `gm.py display record --tap-text Water` shows it: in the simulator, on master of 2026-12-30, the drinks appear
-between the pull-down menu and the water screen for one frame (VERIFIED there) ([#612](https://github.com/pvyleta/gaggimate/issues/612)).
+frames or 512 KB. `gm.py display record --tap-text Water` lists the frames between the pull-down menu and the water
+screen. In the simulator, before the fix of [#612](https://github.com/pvyleta/gaggimate/issues/612), the drinks were among
+them for one frame (VERIFIED there, 2026-12-30); since the fix the recording goes from the menu to the water screen.
 
 It keeps texts, not pictures, and like a capture it sees what LVGL drew, not the driver's own moves.
 
