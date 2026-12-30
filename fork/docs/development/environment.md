@@ -189,7 +189,8 @@ turns it off. ccache refuses files with `.incbin` (the embedded web UI and contr
 compiled and never go stale.
 
 **The owner's PC (read 2026-12-10)** runs the cache as set up by hand on 2026-12-08, before the script existed:
-`CCACHE_DIR=%USERPROFILE%\.ccache` with the `base_dir` and `hash_dir` above, and
+`CCACHE_DIR=%USERPROFILE%\.ccache` with the `hash_dir` above, a `base_dir` that was the main checkout's own folder until
+2026-12-30 and is the folder that holds it since then (#637, changed by hand in `ccache.conf`), and
 `PLATFORMIO_EXTRA_SCRIPTS=pre:%USERPROFILE%/bin/pio_ccache.py`, an older copy of the same hook, which keeps working. The
 switch to the script's set-up waits for the owner (T-59): run the script with `-DryRun` and read it (it would copy the
 hook into `~\.ccache`, update the hook's path in the comment of `ccache.conf` and point `PLATFORMIO_EXTRA_SCRIPTS`

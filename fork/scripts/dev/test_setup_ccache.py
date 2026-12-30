@@ -128,10 +128,13 @@ class SetupCcacheTest(unittest.TestCase):
         )
         if common.returncode != 0:
             self.skipTest("git cannot say where the main checkout is")
-        main = slashes(os.path.dirname(os.path.abspath(os.path.join(REPO, common.stdout.strip()))))
+        main = os.path.dirname(os.path.abspath(os.path.join(REPO, common.stdout.strip())))
+        parent = os.path.dirname(main)
+        profile = os.environ["USERPROFILE"]
+        too_wide = parent == os.path.dirname(parent) or (profile + os.sep).lower().startswith((parent + os.sep).lower())
         out = self.run_ps("-DryRun", "-NoEnv", "-CcacheDir", self.cache)
         base = re.search(r"base_dir = (.*?) and hash_dir", out).group(1)
-        self.assertIn(base, (main, slashes(os.path.dirname(main))))
+        self.assertEqual(base, slashes(main if too_wide else parent))
 
     def test_user_environment_is_set_once(self):
         out = self.run_harness(
