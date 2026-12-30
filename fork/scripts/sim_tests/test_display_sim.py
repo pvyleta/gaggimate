@@ -1299,16 +1299,19 @@ class SteamRefillTests(SimTestCase):
     def saturation_bar(temp):
         return 10 ** (8.14019 - 1810.94 / (244.485 + temp)) * 0.00133322 - 1.01325
 
-    def steam_at(self, target):
-        before = self.get_json("/api/settings")["targetSteamTemp"]
-        self.addCleanup(lambda: self.m.http("POST", "/api/settings", form={"targetSteamTemp": before}))
-        self.addCleanup(lambda: gm.set_mode(self.m, "standby"))
-        status, _h, body = self.m.http("POST", "/api/settings", form={"targetSteamTemp": target})
-        self.assertEqual(status, 200, body[:200])
-        self.assertEqual(self.get_json("/api/settings")["steamPumpCutoff"], 2)
-        gm.set_mode(self.m, "steam")
-        self.wait(["mode==steam", f"temp>={target - 1}", "target_pressure>0"], 120, "at the steam target the pump is armed")
-        return self.settled(1)
+    def setUp(self):
+        super().setUp()
+        settings = self.get_json("/api/settings")
+        self.before = {key: settings[key] for key in ("targetSteamTemp", "temperatureOffset")}
+
+    def tearDown(self):
+        # A boiler left at steam temperature holds the shots of the tests after this one (GM_BREW_GUARD).
+        try:
+            gm.set_mode(self.m, "standby")
+            self.m.http("POST", "/api/settings", form=self.before)
+            self.wait(["temp<=90"], 240, "the boiler cools in standby")
+        finally:
+            super().tearDown()
 
     def settled(self, seconds):
         deadline = time.monotonic() + seconds  # status() answers from the last frame received
@@ -1316,11 +1319,16 @@ class SteamRefillTests(SimTestCase):
             self.m.receive(min(left, 0.5))
         return self.m.status()
 
+    def steam_at(self, target, offset):
+        status, _h, body = self.m.http("POST", "/api/settings", form={"targetSteamTemp": target, "temperatureOffset": offset})
+        self.assertEqual(status, 200, body[:200])
+        self.assertEqual(self.get_json("/api/settings")["steamPumpCutoff"], 2)
+        gm.set_mode(self.m, "steam")
+        self.wait(["mode==steam", f"temp>={target - 1}", "target_pressure>0"], 120, "at the steam target the pump is armed")
+        return self.settled(1)
+
     def test_at_steam_temperature_the_limit_is_above_the_setting_by_the_offset_s_margin(self):
-        offset = self.get_json("/api/settings")["temperatureOffset"]
-        self.addCleanup(lambda: self.m.http("POST", "/api/settings", form={"temperatureOffset": offset}))
-        self.m.http("POST", "/api/settings", form={"temperatureOffset": 0})
-        status = self.steam_at(155)
+        status = self.steam_at(155, 0)
         self.assertAlmostEqual(status["target_pressure"], self.saturation_bar(status["temp"] - 2), delta=0.15, msg=status)
         self.m.http("POST", "/api/settings", form={"temperatureOffset": 8})
         self.wait(["temp>=154", "target_pressure<3.6"], 60, "with an offset of 8 C the limit is lower")
@@ -1329,7 +1337,7 @@ class SteamRefillTests(SimTestCase):
         self.assertAlmostEqual(status["target_pressure"], self.saturation_bar(status["temp"] - 10), delta=0.15, msg=status)
 
     def test_a_cooler_boiler_keeps_the_setting(self):
-        status = self.steam_at(135)
+        status = self.steam_at(135, 0)
         self.assertEqual(status["target_pressure"], 2, status)
 
 
