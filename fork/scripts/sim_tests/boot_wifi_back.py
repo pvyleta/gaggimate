@@ -2,16 +2,15 @@
 run_suite.py starts it and gives its output in GM_SIM_LOG."""
 
 import os
-import struct
 import sys
 import time
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bench"))
 import gm  # noqa: E402  (fork/scripts/bench/gm.py)
+from drinks_boot import red_wifi_icon_shows  # noqa: E402
 
 WIDE = os.environ.get("GM_SIM_ENV") == "display-sim-wide"
-BAR_ICONS = (range(300, 460), range(0, 26))
 
 
 class WifiBackTests(unittest.TestCase):
@@ -24,16 +23,7 @@ class WifiBackTests(unittest.TestCase):
             return f.read()
 
     def red_icon_shows(self):
-        code, _headers, bmp = self.m.http("POST", "/sim/screenshot")
-        self.assertEqual(code, 200, bmp[:200])
-        offset, width, height, size = (struct.unpack_from("<I", bmp, 10)[0], *struct.unpack_from("<ii", bmp, 18), bmp[28] // 8)
-        red = 0
-        for y in BAR_ICONS[1]:
-            for x in BAR_ICONS[0]:
-                i = offset + (height - 1 - y if height > 0 else y) * ((size * width + 3) & ~3) + x * size
-                b, g, r = bmp[i], bmp[i + 1], bmp[i + 2]
-                red += r > 180 and g < 90 and b < 90
-        return red > 15
+        return red_wifi_icon_shows(self.m)
 
     def wait_until(self, condition, seconds, what):
         deadline = time.monotonic() + seconds
