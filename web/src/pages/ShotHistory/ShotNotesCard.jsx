@@ -1,4 +1,4 @@
-import { useState, useEffect, useContext, useCallback, useRef } from 'preact/hooks';
+import { useState, useEffect, useContext, useCallback } from 'preact/hooks';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { ApiServiceContext } from '../../services/ApiService.js';
 import { Spinner } from '../../components/Spinner.jsx';
@@ -21,9 +21,6 @@ export default function ShotNotesCard({ shot, onNotesUpdate, onNotesLoaded }) {
     balanceTaste: 'balanced',
     notes: '',
   });
-
-  // The notes as the machine has them, for Cancel.
-  const storedNotes = useRef(notes);
 
   const [loading, setLoading] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
@@ -86,7 +83,6 @@ export default function ShotNotesCard({ shot, onNotesUpdate, onNotesLoaded }) {
           loadedNotes.ratio = calculateRatio(loadedNotes.doseIn, loadedNotes.doseOut);
         }
 
-        storedNotes.current = loadedNotes;
         setNotes(loadedNotes);
         setInitialLoaded(true);
         // Pass loaded notes to parent
@@ -109,7 +105,6 @@ export default function ShotNotesCard({ shot, onNotesUpdate, onNotesLoaded }) {
           notes: '',
         };
 
-        storedNotes.current = defaultNotes;
         setNotes(defaultNotes);
         setInitialLoaded(true);
         if (onNotesLoaded) {
@@ -137,7 +132,6 @@ export default function ShotNotesCard({ shot, onNotesUpdate, onNotesLoaded }) {
         id: shot.id,
         notes,
       });
-      storedNotes.current = notes;
       setIsEditing(false);
       if (onNotesUpdate) {
         onNotesUpdate(notes);
@@ -147,11 +141,6 @@ export default function ShotNotesCard({ shot, onNotesUpdate, onNotesLoaded }) {
     } finally {
       setLoading(false);
     }
-  };
-
-  const cancelEdit = () => {
-    setNotes(storedNotes.current);
-    setIsEditing(false);
   };
 
   const handleInputChange = (field, value) => {
@@ -229,7 +218,11 @@ export default function ShotNotesCard({ shot, onNotesUpdate, onNotesLoaded }) {
           </button>
         ) : (
           <div className='flex gap-2'>
-            <button onClick={cancelEdit} className='btn btn-sm btn-ghost' disabled={loading}>
+            <button
+              onClick={() => setIsEditing(false)}
+              className='btn btn-sm btn-ghost'
+              disabled={loading}
+            >
               <Trans>Cancel</Trans>
             </button>
             <button onClick={saveNotes} className='btn btn-sm btn-primary' disabled={loading}>

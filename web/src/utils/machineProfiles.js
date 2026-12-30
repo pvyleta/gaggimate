@@ -2,7 +2,6 @@ import { t } from '@lingui/core/macro';
 import { requestSettings } from './settingsRequest.js';
 import fields from '../data/machineProfileFields.json';
 import { splitPidString } from '../pages/Settings/settingsForm.js';
-import { normalizeHeaterWattage } from './heaterWattage.js';
 
 const modules = import.meta.glob('../data/machineProfiles/*.json', {
   eager: true,
@@ -42,8 +41,7 @@ export function isProfileFieldLocked(formData, key) {
       !!(formData.machineProfileCapabilities?.dualBoiler ?? profile.requires?.dualBoiler)
     );
   }
-  // Only the dual boiler hardware needs Custom.
-  return !!fields[key]?.hardware || ['heaterCoordinationEnabled', 'heaterHandoverMs'].includes(key);
+  return true;
 }
 
 export function profileSupported(key, capabilities = {}, hardware = false) {
@@ -74,7 +72,6 @@ export function normalizeProfile(input) {
     'id',
     'name',
     'revision',
-    'heaterWattage',
     'requires',
     'settings',
     'plugins',
@@ -82,7 +79,6 @@ export function normalizeProfile(input) {
   ];
   if (Object.keys(input).some(key => !allowed.includes(key)))
     throw new Error('Unknown profile property.');
-  const heaterWattage = normalizeHeaterWattage(input.heaterWattage);
   if (
     'locks' in input &&
     (!input.locks ||
@@ -160,7 +156,6 @@ export function normalizeProfile(input) {
     id: input.id,
     name: input.name.trim(),
     revision: input.revision,
-    ...(heaterWattage !== undefined ? { heaterWattage } : {}),
     requires,
     settings,
     ...(input.plugins ? { plugins: input.plugins } : {}),
@@ -226,15 +221,10 @@ export function profileProblems(profile, settings, machine) {
     return [t`The ${profileName} profile is not supported by your current board or firmware.`];
   return [];
 }
-// The form edits the gains and the feedforward gain of `pid` as two fields.
-export function profileValuesToForm(values) {
-  return 'pid' in values ? { ...values, ...splitPidString(values.pid) } : { ...values };
-}
 export function profileToForm(profile) {
-  return {
-    ...profileValuesToForm(profile.settings),
-    machineProfileSelection: JSON.stringify(profile),
-  };
+  const values = { ...profile.settings };
+  if ('pid' in values) Object.assign(values, splitPidString(values.pid));
+  return { ...values, machineProfileSelection: JSON.stringify(profile) };
 }
 export function currentProfileValues(settings, capabilities, hardware) {
   const values = {};
@@ -263,9 +253,8 @@ export function changedProfileValues(profile, current) {
   });
 }
 
-// Compare against saved device values, rather than unsaved form edits. The whole form is validated, since a check can
-// span two fields, but only the keys in `sentKeys` (when given) are listed.
-export async function confirmProfileApply(formData, confirmChanges, sentKeys) {
+// Compare against saved device values, rather than unsaved form edits.
+export async function confirmProfileApply(formData, confirmChanges) {
   const saved = await requestSettings();
   const selected = parseProfileSelection(formData.machineProfileSelection);
   if (selected?.settings) {
@@ -285,7 +274,7 @@ export async function confirmProfileApply(formData, confirmChanges, sentKeys) {
   const changed = changedProfileValues(
     { settings: values },
     currentProfileValues(saved, caps, !!saved.machineHardwareConfiguration),
-  ).filter(([key]) => !sentKeys || sentKeys.has(key));
+  );
   if (!changed.length) return true;
   if (confirmChanges) return confirmChanges(changed);
   return window.confirm(

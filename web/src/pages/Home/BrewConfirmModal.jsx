@@ -5,10 +5,8 @@ import { WarningIcon } from '../../components/WarningIcon.jsx';
 import { WARNING_LEVEL } from '../../utils/warnings.js';
 
 // Portaled to <body> and lifted above the sidebar (z-9999) so the backdrop dims the whole page.
-export function BrewConfirmModal({ warnings, temperatures = null, onBack, onIgnore }) {
+export function BrewConfirmModal({ warnings, onBack, onIgnore }) {
   const { t } = useLingui();
-  const boiler = Math.round(temperatures?.boiler);
-  const target = Math.round(temperatures?.target);
   return createPortal(
     <div
       className='modal modal-open z-[10000]'
@@ -20,18 +18,9 @@ export function BrewConfirmModal({ warnings, temperatures = null, onBack, onIgno
         <h3 id='brew-confirm-title' className='text-lg font-bold'>
           <Trans>Start brew anyway?</Trans>
         </h3>
-        {temperatures && (
-          <p className='py-2 text-sm'>
-            <Trans>
-              Boiler {boiler} °C, target {target} °C.
-            </Trans>
-          </p>
-        )}
-        {warnings.length > 0 && (
-          <p className='text-base-content/70 py-2 text-sm'>
-            <Trans>The following warnings are currently active:</Trans>
-          </p>
-        )}
+        <p className='text-base-content/70 py-2 text-sm'>
+          <Trans>The following warnings are currently active:</Trans>
+        </p>
         <ul className='space-y-2'>
           {warnings.map(w => (
             <li key={w.key} className='flex items-center gap-3'>
@@ -60,7 +49,6 @@ export function BrewConfirmModal({ warnings, temperatures = null, onBack, onIgno
 
 BrewConfirmModal.propTypes = {
   warnings: PropTypes.array.isRequired,
-  temperatures: PropTypes.shape({ boiler: PropTypes.number, target: PropTypes.number }),
   onBack: PropTypes.func.isRequired,
   onIgnore: PropTypes.func.isRequired,
 };

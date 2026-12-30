@@ -1,6 +1,5 @@
 import { createContext } from 'preact';
 import { parseWarningStates } from '../utils/warnings.js';
-import { parseBrewGuard } from '../utils/brewGuard.js';
 import { signal } from '@preact/signals';
 import uuidv4 from '../utils/uuid.js';
 import { isApp } from '../app/platform.js';
@@ -140,9 +139,6 @@ export default class ApiService {
       this._onHardwareScale(message);
     } else if (message.tp.startsWith('evt:scale:')) {
       this._onScaleEvent(message);
-    } else if (message.tp === 'evt:autotune-result' && this.state === machine) {
-      // The cache holds the shown machine's settings only, so another machine's result must not reach it.
-      cacheAutotunePid(message.pid);
     }
     for (const listener of listeners) {
       listener(message);
@@ -239,15 +235,6 @@ export default class ApiService {
     map('gtv', 'grindTargetVolume', v => v || 0);
     map('gt', 'grindTarget', v => v || 0);
     map('gact', 'grindActive', v => v || false);
-    map('gwh', 'brewHeld', v => !!v); // the boost warm-up holds shots back
-    // And flushes: gwf comes in the same frame. Older firmware sends only gwh, for both.
-    map('gwh', 'flushHeld', v => !!(message.gwf ?? v));
-    map('gwp', 'warmupPhase', v => Number(v) || 0); // 0 idle, 1 boost, 2 coast, 3 settle, 4 done
-    map('gwb', 'boostSecondsLeft', v => Number(v) || 0);
-    map('gwg', 'groupState', v => ['unknown', 'warming', 'warm'][Number(v)] || 'unknown');
-    map('gwt', 'groupSecondsLeft', v => (Number(v) >= 0 ? Number(v) : null)); // null: no estimate
-    map('bg', 'brewGuard', parseBrewGuard);
-    map('gwe', 'groupTempEst', v => (Number(v) >= 0 ? Number(v) : null)); // shown C; null: no estimate
     map('cw', 'currentWeight', v => v || 0);
     map('smartDose', 'smartDose');
     map('bc', 'bluetoothConnected', v => v || false);
@@ -266,12 +253,7 @@ export default class ApiService {
     map('cv', 'currentCoffeeVolume', v => v ?? 0);
     map('up', 'update', v => !!v);
     map('warn', 'warnings', parseWarningStates);
-    map('sys', 'system', v => ({
-      state: v?.s ?? 'ready',
-      message: v?.m ?? '',
-      code: v?.c ?? 0,
-      autotuneWaiting: v?.aw ?? false,
-    }));
+    map('sys', 'system', v => ({ state: v?.s ?? 'ready', message: v?.m ?? '', code: v?.c ?? 0 }));
     status.activeTargetWeight = (status.process?.a && status.targetWeight) || 0;
     status.timestamp = new Date();
 
@@ -413,12 +395,6 @@ export const getCachedSettings = () => settingsData;
 export const updateSettingsCache = data => {
   settingsData = data;
   settingsCache = Promise.resolve(data);
-};
-
-// The module saves autotuned gains by itself. A settings page opened later from an old cached copy would show the old
-// gains.
-const cacheAutotunePid = pid => {
-  if (settingsData && pid) updateSettingsCache({ ...settingsData, pid });
 };
 
 export const invalidateSettingsCache = () => {

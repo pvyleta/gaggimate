@@ -13,29 +13,13 @@ export BUNDLE_VERSION="${BUNDLE_VERSION:-$(git describe --tags --dirty --match "
 npm run build:app
 
 rm -f "$OUT_DIR/app-web.zip"
-if command -v zip >/dev/null 2>&1; then
-  (cd dist-app && zip -qr -X "$OUT_DIR/app-web.zip" .)
-else
-  # Git Bash on Windows has no zip; Python's zipfile writes the same layout (paths relative to dist-app).
-  PY="$(command -v python3 || command -v python)"
-  "$PY" -I -c '
-import os, sys, zipfile
-src, out = sys.argv[1:]
-with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-    for root, dirs, files in os.walk(src):
-        dirs.sort()
-        for f in sorted(files):
-            p = os.path.join(root, f)
-            z.write(p, os.path.relpath(p, src).replace(os.sep, "/"))
-' dist-app "$OUT_DIR/app-web.zip"
-fi
+(cd dist-app && zip -qr -X "$OUT_DIR/app-web.zip" .)
 
 node -e '
-const [out, version, url, minAppVersion, minForkAppVersion] = process.argv.slice(1);
+const [out, version, url, minAppVersion] = process.argv.slice(1);
 const fs = require("fs");
 const checksum = require("crypto").createHash("sha256").update(fs.readFileSync(`${out}/app-web.zip`)).digest("hex");
-fs.writeFileSync(`${out}/app-web.json`, JSON.stringify({ version, url, checksum, minAppVersion, minForkAppVersion }, null, 2) + "\n");
+fs.writeFileSync(`${out}/app-web.json`, JSON.stringify({ version, url, checksum, minAppVersion }, null, 2) + "\n");
 ' "$OUT_DIR" "$BUNDLE_VERSION" "https://github.com/$REPO/releases/download/$TAG/app-web.zip" \
-  "$(node -p "require('./package.json').appMinNativeVersion")" \
-  "$(node -p "require('./package.json').forkAppMinVersion")"
+  "$(node -p "require('./package.json').appMinNativeVersion")"
 echo "App bundle $BUNDLE_VERSION -> $OUT_DIR/app-web.zip"

@@ -2,7 +2,7 @@
 // Embedded (instead of loaded from the machine) so calibration runs are
 // reproducible regardless of which profiles the user has stored.
 
-import { CALIBRATION_PROFILE_ID } from '../../utils/toolProfile.js';
+export const CALIBRATION_PROFILE_ID = 'pump-flow-calibration';
 
 export const CALIBRATION_PROFILE = {
   id: CALIBRATION_PROFILE_ID,

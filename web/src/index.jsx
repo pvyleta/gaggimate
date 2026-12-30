@@ -21,7 +21,6 @@ import lazy from 'preact-iso/lazy';
 
 import ApiService, { ApiServiceContext } from './services/ApiService.js';
 import { Navigation } from './components/Navigation.jsx';
-import { LeftOverProfileBanner } from './components/LeftOverProfileBanner.jsx';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faBars } from '@fortawesome/free-solid-svg-icons/faBars';
 
@@ -31,7 +30,6 @@ import { faBars } from '@fortawesome/free-solid-svg-icons/faBars';
 const Home = lazy(() => import('./pages/Home/index.jsx').then(m => m.Home));
 const NotFound = lazy(() => import('./pages/_404.jsx').then(m => m.NotFound));
 const Settings = lazy(() => import('./pages/Settings/index.jsx').then(m => m.Settings));
-const Drinks = lazy(() => import('./pages/Drinks/index.jsx').then(m => m.Drinks));
 const ProfileList = lazy(() => import('./pages/ProfileList/index.jsx').then(m => m.ProfileList));
 const ProfileEdit = lazy(() => import('./pages/ProfileEdit/index.jsx').then(m => m.ProfileEdit));
 const ShotHistory = lazy(() => import('./pages/ShotHistory/index.jsx').then(m => m.ShotHistory));
@@ -115,7 +113,6 @@ export function App() {
           />
           <div className='flex flex-1 flex-col overflow-x-hidden overflow-y-auto'>
             <div className='flex min-h-0 w-full flex-1 flex-col p-4'>
-              <LeftOverProfileBanner />
               <div className='grid min-h-0 flex-1 grid-cols-1'>
                 <div className='min-h-0'>
                   <ErrorBoundary>
@@ -126,7 +123,6 @@ export function App() {
                         <Route path='/' component={Home} />
                         <Route path='/setup' component={SetupWizard} />
                         <Route path='/dashboard-settings' component={DashboardSettings} />
-                        <Route path='/drinks' component={Drinks} />
                         <Route path='/profiles' component={ProfileList} />
                         <Route path='/profiles/:id' component={ProfileEdit} />
                         <Route path='/settings/:tab?' component={Settings} />
