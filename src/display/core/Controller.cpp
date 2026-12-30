@@ -744,8 +744,10 @@ void Controller::pollWifiJoin() {
         if (apChannelWatch.isDue(millis(), inUse, homeWifiRetry.isTrying())) {
             const int noise = channelNoise(apChannelInUse);
             ESP_LOGI(LOG_TAG, "Noise on the access point's channel %u: %d dBm", apChannelInUse, noise);
-            if (apChannelWatch.measured(noise))
+            if (apChannelWatch.measured(noise)) {
+                apChannel.markLoud(apChannelInUse);
                 scanForApChannel();
+            }
         }
         return;
     }

@@ -20,8 +20,8 @@ class ApChannel {
     static constexpr uint8_t CANDIDATES[] = {6, 11, 1};
     static constexpr size_t COUNT = std::size(CANDIDATES);
     static constexpr size_t ROUNDS = 15; // of noise measurements over the candidates, about 5 s in all
-    static constexpr int OVERLAP = 5;   // networks this many channels apart no longer disturb each other
-    static constexpr int NEAR = 2;      // a network at most this many channels away shows that a channel can be used
+    static constexpr int OVERLAP = 5;    // networks this many channels apart no longer disturb each other
+    static constexpr int NEAR = 2;       // a network at most this many channels away shows that a channel can be used
 
     // In dBm. Measured near that radio: -72 to -78, and out of range (-126 and below) at its centre; elsewhere -92 to -96.
     static constexpr int LOUD = -85;
@@ -48,6 +48,12 @@ class ApChannel {
             if (distance < OVERLAP)
                 heard[i] += std::pow(10.0f, static_cast<float>(rssi) / 10.0f) * static_cast<float>(OVERLAP - distance) / OVERLAP;
         }
+    }
+
+    // The open access point's channel turned loud, which the measurements of the next search may miss.
+    void markLoud(uint8_t channel) {
+        for (size_t i = 0; i < COUNT; i++)
+            wasLoud[i] = wasLoud[i] || CANDIDATES[i] == channel;
     }
 
     // The loudest measurement counts: the source may pause during the others.

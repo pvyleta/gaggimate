@@ -76,6 +76,15 @@ void test_a_channel_that_was_loud_is_avoided_in_the_next_search() {
     TEST_ASSERT_FALSE(channel.allLoud());
 }
 
+void test_the_open_channel_that_turned_loud_is_left() {
+    ApChannel channel;
+    channel.markLoud(6);
+    channel.startSearch();
+    for (const size_t candidate : {SIX, ELEVEN, ONE})
+        channel.addNoise(candidate, -97);
+    TEST_ASSERT_EQUAL_UINT8(11, channel.best());
+}
+
 void test_a_channel_that_was_loud_beats_one_that_is_loud_now() {
     ApChannel channel;
     channel.addNoise(ONE, -73);
@@ -170,6 +179,7 @@ int main(int, char **) {
     RUN_TEST(test_a_channel_where_nobody_is_heard_comes_second);
     RUN_TEST(test_the_rules_are_the_same_for_every_channel);
     RUN_TEST(test_a_channel_that_was_loud_is_avoided_in_the_next_search);
+    RUN_TEST(test_the_open_channel_that_turned_loud_is_left);
     RUN_TEST(test_a_channel_that_was_loud_beats_one_that_is_loud_now);
     RUN_TEST(test_with_noise_everywhere_the_least_loud_wins);
     RUN_TEST(test_the_watch_gives_up_after_two_loud_measurements_in_a_row);
