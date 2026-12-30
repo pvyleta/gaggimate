@@ -105,14 +105,14 @@ void test_the_recorded_steamings_are_refilled_from_opening_to_shutting() {
         TEST_ASSERT_EQUAL(1, wide.openings);
         TEST_ASSERT_FLOAT_WITHIN(1.0f, 29.0f, wide.openedAt);
         TEST_ASSERT_FLOAT_WITHIN(1.0f, 87.0f, wide.shutAt);
-        TEST_ASSERT_FLOAT_WITHIN(5.0f, 24.0f, wide.ml);
+        TEST_ASSERT_FLOAT_WITHIN(2.5f, 25.0f, wide.ml);
 
         // The jug gained 21 g. The balance alone, with the heat that never came, would put back about 27 ml.
         const Replay barely = replay(BARELY_OPEN, target);
         TEST_ASSERT_EQUAL(1, barely.openings);
         TEST_ASSERT_FLOAT_WITHIN(1.0f, 296.0f, barely.openedAt);
         TEST_ASSERT_FLOAT_WITHIN(1.0f, 372.0f, barely.shutAt);
-        TEST_ASSERT_FLOAT_WITHIN(4.0f, 19.0f, barely.ml);
+        TEST_ASSERT_FLOAT_WITHIN(2.0f, 18.0f, barely.ml);
     }
 }
 
@@ -122,7 +122,7 @@ void test_a_jump_of_the_pressure_does_not_choke_the_flow() {
     TEST_ASSERT_EQUAL(1, r.openings);
     TEST_ASSERT_FLOAT_WITHIN(1.0f, 60.0f, r.openedAt);
     TEST_ASSERT_FLOAT_WITHIN(1.0f, 102.0f, r.shutAt);
-    TEST_ASSERT_FLOAT_WITHIN(2.5f, 18.5f, r.ml);
+    TEST_ASSERT_FLOAT_WITHIN(2.0f, 18.5f, r.ml);
 }
 
 void test_a_shut_boiler_keeps_the_settings() {
