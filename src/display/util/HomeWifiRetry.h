@@ -40,6 +40,7 @@ class HomeWifiRetry {
             return;
         trying = checking = true;
         asked = answers = 0;
+        waiting = false;
         since = now - ASK_MS; // the first question at once
     }
 
@@ -50,12 +51,12 @@ class HomeWifiRetry {
     }
 
     // answered: the router answered the question before. busy: something runs that the radio must not disturb. It delays a
-    // try and does not end one.
+    // try or the questions, and does not end them.
     Action update(uint32_t now, bool clientConnected, bool busy, bool answered) {
         if (!enabled)
             return Action::None;
         if (checking)
-            return check(now, answered);
+            return check(now, busy, answered);
         if (trying) {
             if (now - since < TRY_MS)
                 return Action::None;
@@ -71,11 +72,18 @@ class HomeWifiRetry {
     }
 
   private:
-    Action check(uint32_t now, bool answered) {
+    Action check(uint32_t now, bool busy, bool answered) {
+        if (busy) { // the question before it is not counted
+            if (waiting)
+                asked--;
+            waiting = false;
+            since = now;
+            return Action::None;
+        }
         if (now - since < ASK_MS)
             return Action::None;
         since = now;
-        if (asked > 0 && answered)
+        if (waiting && answered)
             answers++;
         if (answers >= MIN_ANSWERS) {
             stop();
@@ -86,6 +94,7 @@ class HomeWifiRetry {
             return Action::GiveUp;
         }
         asked++;
+        waiting = true;
         return Action::Ask;
     }
 
@@ -100,6 +109,7 @@ class HomeWifiRetry {
     bool checking = false; // joined, and asking the router
     int asked = 0;
     int answers = 0;
+    bool waiting = false; // for the answer to a question
     uint32_t wait = FIRST_MS;
     uint32_t since = 0; // the access point's opening, a try's start or its end, or the last question
 };

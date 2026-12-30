@@ -114,6 +114,20 @@ void test_a_home_wifi_that_drops_during_the_questions_is_tried_again_later() {
     expect(Action::Begin, retry, t + 4000 + HomeWifiRetry::UNUSABLE_INTERVAL_MS);
 }
 
+void test_a_process_holds_the_questions_up() {
+    HomeWifiRetry retry;
+    retry.start(START);
+    uint32_t t = START + HomeWifiRetry::FIRST_MS;
+    expect(Action::Begin, retry, t);
+    retry.joined(t);
+    expect(Action::Ask, retry, t);
+    for (int i = 0; i < 30; i++)
+        expect(Action::None, retry, t += HomeWifiRetry::ASK_MS, false, true, true);
+    for (int i = 0; i < 3; i++) // the question before the process counts neither as a miss nor as an answer
+        expect(Action::Ask, retry, t += HomeWifiRetry::ASK_MS);
+    expect(Action::GiveUp, retry, t + HomeWifiRetry::ASK_MS);
+}
+
 void test_the_first_try_waits_when_the_home_wifi_did_not_answer() {
     HomeWifiRetry retry;
     retry.start(START, true);
@@ -200,6 +214,7 @@ int main() {
     RUN_TEST(test_the_home_wifi_is_accepted_after_most_answers);
     RUN_TEST(test_a_home_wifi_without_answers_is_given_up_and_tried_again_later);
     RUN_TEST(test_a_home_wifi_that_drops_during_the_questions_is_tried_again_later);
+    RUN_TEST(test_a_process_holds_the_questions_up);
     RUN_TEST(test_the_first_try_waits_when_the_home_wifi_did_not_answer);
     RUN_TEST(test_a_home_wifi_without_answers_is_unusable_after_three_minutes);
     RUN_TEST(test_a_weak_home_wifi_stays_and_a_hopeless_one_does_not);
