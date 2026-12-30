@@ -209,20 +209,16 @@ Never use GitHub's "Sync fork" button: it goes round the review, the tests and t
 Merging changes nothing on the machine. Before anything built from the merge is installed, `test_frozen_link` must have
 passed on the merged commit (CI's `native` job runs it on every pull request).
 
-1. **Install.** An agent may publish the merge as a test build and install it over Wi-Fi under AGENTS.md hard rule 5
-   ([releasing.md](releasing.md)). First run
-   `python fork/scripts/dev/install_needs_owner.py <module> <controller> <new tag>` (`python fork/scripts/bench/gm.py
-   update` alone prints the `module` and `controller` versions). A merge that changes what switches the heater,
-   pump or valve (the paths in that script) makes it exit 1, and the install then waits for the owner's yes
-   ([ADR 23](../adr/0023-what-an-agent-may-install-without.md)). A release, and flashing over a cable, happen only when the
-   owner asks. The module brings the BlackPill's controller along at its next start.
+1. **Install.** An agent publishes the merge as a test build and installs it over Wi-Fi without asking, under AGENTS.md
+   hard rule 5 ([releasing.md](releasing.md)). A release happens only when the owner asks. The module brings the
+   BlackPill's controller along at its next start.
 2. **Check it** over Wi-Fi, with the controller log running
    (`python -u fork/scripts/bench/remote_log.py <file outside the repo>`):
    - `gm.py update` names the new build on both boards;
    - the log shows the controller's `[boot]` report, the module's `controller update:` lines and `[module] link up`;
    - `gm.py status` reaches `ready`, not `mismatch` (a protocol mismatch, section 4);
    - a heat-up and one shot. The owner sets the machine up for the shot: water in the tank, a portafilter and cup, the drip
-     tray in place ([mains-test-rules.md](../safety/mains-test-rules.md), [at-the-machine.md](at-the-machine.md)).
+     tray in place ([at-the-machine.md](at-the-machine.md)).
 
    The protocol version itself is in the module's `System info:` line (`proto=` the controller's, `local=` the module's),
    which only the module's own USB log carries.

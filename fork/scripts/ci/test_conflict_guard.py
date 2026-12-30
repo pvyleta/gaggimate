@@ -40,7 +40,7 @@ class DecideTest(unittest.TestCase):
                 self.assertIn(f"`{path}`", result["reason"])
                 self.assertEqual(result["branch"], "")
 
-    def test_a_conflict_on_an_install_gate_path_is_flagged(self):
+    def test_a_conflict_on_code_that_switches_the_machine_is_flagged(self):
         for path in (
             "platformio.ini",
             "lib/NayrodPID/src/x.cpp",

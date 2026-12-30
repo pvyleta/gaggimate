@@ -875,8 +875,7 @@ A test-fault build faults on purpose, so that the stop, the record and the reset
 CI's `stm32` job builds every STM32 env and fails if `gm_test_fault_poll` is in a daily image or missing from a faulttest one
 (`fork/scripts/ci/build_report.sh`), and a daily env given `-DGM_STM32_TEST_FAULT` does not link. `fork/scripts/build/build_controller_images.sh` and
 `fork/scripts/release/release_fork.sh` refuse to run while `PLATFORMIO_BUILD_FLAGS` is set, so a test-fault build never
-rides into the module or a release. Flashing over the ST-Link happens only when the owner asks, with the machine unplugged
-at the wall (AGENTS.md hard rule 5). Build and flash a test build of slot A, then the normal one again:
+rides into the module or a release. Build and flash a test build of slot A, then the normal one again:
 
 ```powershell
 $env:PYTHONUTF8 = "1"

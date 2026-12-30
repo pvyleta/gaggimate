@@ -1,6 +1,6 @@
 # 23. What an agent may install without asking
 
-- **Status:** Accepted; amended by #208 (since 2026-12-10 the list of paths is `fork/scripts/dev/install_needs_owner.py`)
+- **Status:** Superseded by [ADR 57](0057-agents-install-firmware-without-asking.md); amended by #208 (since 2026-12-10 the list of paths is `fork/scripts/dev/install_needs_owner.py`)
   and by #240 (since 2026-12-11 the script takes the versions both boards run)
 - **Date:** 2026-12-09
 - **Decided by:** Owner (T-80, option 3)

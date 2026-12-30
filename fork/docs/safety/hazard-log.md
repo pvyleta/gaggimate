@@ -176,8 +176,8 @@ Was R-07.
   every controller image does it again in `SystemInit()`, the first call of its `Reset_Handler`, about 200 instructions
   after a reset (`__wrap_SystemInit()` in `fork/stm32/lib/runtime/src/gm_failsafe.cpp`, #255), so an image without the
   bootloader leaves them floating for microseconds too, not until `setup()`; and `setup()` does it a third time
-  (`fork/stm32/app/main.cpp`). The rule that cable flashing happens unplugged (AGENTS.md hard rule 1) covers the time in
-  reset and in the ROM bootloader.
+  (`fork/stm32/app/main.cpp`). The rule that cable flashing happens unplugged ([rule 1](mains-test-rules.md)) covers the
+  time in reset and in the ROM bootloader.
 - **Established.** VERIFIED, schematics: the V3's pull-downs and valve stage (L-032, L-012), WeAct's LED on PC13 (blue,
   1 or 1.5 kohm; V2.0 and V3.1). VERIFIED, disassembly: `Reset_Handler` calls `__wrap_SystemInit()`, which reads only
   registers and flash; every STM32 controller build fails unless that is its first call

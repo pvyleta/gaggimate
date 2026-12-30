@@ -216,10 +216,11 @@ So on a BlackPill with an LED on PC13, the valve may be on while PC13 floats:
 | At power-up, while the chip holds itself in reset after the supply comes up | 0.5 to 3 ms (tRSTTEMPO, STM32F411 datasheet, VERIFIED) |
 | While NRST is held, a debugger holds the core in or just after reset (every flash over the ST-Link), or the ROM bootloader runs (BOOT0, DFU) | As long as it lasts |
 
-In the first two, K1 conducts while its LED is lit and then to the end of that mains half-cycle, so the valve gets at most
-the time PC13 floats plus one half-cycle, about 13 ms (11 ms at 60 Hz), with the pump off; whether a solenoid valve moves in that time is UNVERIFIED. The third happens only
-when flashing over a cable, which is done with the machine unplugged at the wall (AGENTS.md hard rule 1). That rule is
-the one thing a board with an LED on PC13 needs that a board without one does not.
+In the first two, K1 conducts while its LED is lit and then to the end of that mains half-cycle, so the valve gets at
+most the time PC13 floats plus one half-cycle, about 13 ms (11 ms at 60 Hz), with the pump off; whether a solenoid valve
+moves in that time is UNVERIFIED. The third happens only when flashing over a cable, which is done with the machine
+unplugged at the wall ([mains-test-rules.md](../safety/mains-test-rules.md) rule 1). That rule is the one thing a board
+with an LED on PC13 needs that a board without one does not.
 
 ## 5. The zero-cross detector
 

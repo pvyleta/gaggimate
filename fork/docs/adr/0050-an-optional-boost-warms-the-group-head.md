@@ -137,8 +137,8 @@ learns its own value from the next.
 - Safety: the 130 C cap is below the steam temperature the boiler reaches daily (about 150 C), far below the 170 C cut-off and
   the 180 C fuse. Every controller stop is untouched; a module that stops talking is caught by the 20 s link-loss stop
   as before. The heater-rise check sees the same climb as a steam heat-up.
-- The build changes what the heater is driven to when the setting is on: installing it needs the owner's yes and the
-  set-up of the mains rules (AGENTS.md hard rule 5). Its first runs on the machine are the test: a cold-start log with a
+- The build changes what the heater is driven to when the setting is on: installing it needed the owner's yes until
+  [ADR 57](0057-agents-install-firmware-without-asking.md). Its first runs on the machine are the test: a cold-start log with a
   thermometer in the group.
 - While it boosts, the module shows the boiler above the target temperature, and shots and flushes wait. Only the web
   dashboard says why; a display with a screen just does not start them.
