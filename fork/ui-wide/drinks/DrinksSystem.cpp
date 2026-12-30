@@ -558,7 +558,7 @@ void DrinksSystem::updateAccess() {
             text = std::string("Wi-Fi: ") + _controller->getSettings().getWifiSsid().c_str() + "\n" +
                    WiFi.localIP().toString().c_str();
         else
-            text = "Wi-Fi: not connected";
+            text = "Wi-Fi: not connected\nIts own opens within about a minute";
         text += std::string("\nDisplay ") + BUILD_GIT_VERSION + "\nController " + _controller->getSystemInfo().version.c_str();
     }
     setText(_accessText, text.c_str());

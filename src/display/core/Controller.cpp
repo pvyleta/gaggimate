@@ -698,7 +698,7 @@ void Controller::searchApChannel() {
         const int found = WiFi.scanComplete(); // negative when it failed or is not through
         if (found == WIFI_SCAN_RUNNING && millis() - apScanStartedAt < WIFI_AP_SCAN_TIMEOUT_MS)
             return;
-        apChannel = {};
+        apChannel.startSearch();
         for (int i = 0; i < found; i++)
             apChannel.add(WiFi.channel(i), WiFi.RSSI(i));
         WiFi.scanDelete();
@@ -753,8 +753,10 @@ void Controller::pollWifiJoin() {
         if (apChannelWatch.isDue(millis(), inUse, homeWifiRetry.isTrying())) {
             const int noise = channelNoise(apChannelInUse);
             ESP_LOGI(LOG_TAG, "Noise on the access point's channel %u: %d dBm", apChannelInUse, noise);
-            if (apChannelWatch.measured(noise))
+            if (apChannelWatch.measured(noise)) {
+                apChannel.markLoud(apChannelInUse);
                 scanForApChannel();
+            }
         }
         return;
     }

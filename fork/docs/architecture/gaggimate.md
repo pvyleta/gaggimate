@@ -223,12 +223,16 @@ settings. The display prints the SSID, the password and the web UI's address on 
 read the login there; such a log therefore holds a password in plain text and stays out of the repository (AGENTS.md,
 hard rule 4).
 
-The access point opens on channel 1, 6 or 11 (`src/display/util/ApChannel.h`; the library's default is always 1), about 5 s
-after the join is given up. A scan, 5 s at most, tells which receives least from other networks, and three rounds of
-measurements, about a second, leave out a channel with noise above -85 dBm or out of the range (-115 dBm and below). If all
-are loud, it is the least loud one, and 6 when nothing tells them apart. While nobody is connected and nothing runs, the
-display measures its channel every minute, and after two loud results in a row it searches again and moves to a quiet one. A
-failed try for the home Wi-Fi can leave the access point on that network's channel (DERIVED); it then goes back to its own.
+The access point opens on channel 1, 6 or 11 (`src/display/util/ApChannel.h`; the library's default is always 1), about 10 s
+after the join is given up. A scan, 5 s at most, tells which receives least from other networks, and 15 rounds of
+measurements, about 5 s, leave out a channel with noise above -85 dBm or out of the range (-115 dBm and below). A channel
+comes second when it was loud before, since the start, or when nobody is heard within two channels of it while others are
+heard elsewhere: a noise source can pause for longer than a second (BENCH 2026-12-30, #599: -97 dBm on all three, and
+nothing of the access point was received on channel 1 a few seconds later). The time that the display waits for the home
+Wi-Fi can't be used for measuring, because the join needs the radio. If all are loud, it is the least loud one, and 6 when
+nothing tells them apart. While nobody is connected and nothing runs, the display measures its channel every 15 s, and after
+two loud results in a row it searches again and moves to a quiet one. A failed try for the home Wi-Fi can leave the access
+point on that network's channel (DERIVED); it then goes back to its own.
 
 The scan alone would pick the wrong one. On the owner's wide display the access point was silent on channels 1 and 3, which
 looked the emptiest, because a strong source that is not Wi-Fi drowned the other networks there as well (BENCH 2026-12-29,
