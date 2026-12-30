@@ -113,8 +113,9 @@ void WebUIPlugin::loop() {
     if (restartRequested && millis() - restartRequestedAt >= RESTART_DELAY) {
         ESP.restart();
     }
-    // An update waits for a running check to end, so that the two never compete for memory.
-    const bool checking = checkState == CheckState::Running;
+    // An update waits until a running check has ended and its result is taken: the two never compete for memory, and the
+    // update installs the release that the check found.
+    const bool checking = checkState != CheckState::Idle;
 #ifdef GM_OTA_INSTALL_TAG
     if (tagRequested && !checking) {
         installRequestedTag();
