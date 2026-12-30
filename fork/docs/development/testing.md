@@ -180,6 +180,11 @@ merge base with `upstream/master`), built with this checkout's web UI bundle. A 
 there is a regression the fork brought in. A display feature that the simulator can reach gets a test here, marked
 `@fork_only`.
 
+A test reads the screen and presses it through the calls the real wide display has too
+([remote-screen.md](../architecture/remote-screen.md)), with `gm.py`'s helpers: `screen_capture()` for the texts and the
+picture of one frame, `screen_find()` and `screen_wait_text()` for a text that shows, `screen_press_point()` for the button
+a text names, `screen_tap()` for a tap or a swipe. Prefer a text to a pixel or a fixed point: `RemoteScreenTests` shows how.
+
 ### 3.4 When the simulator does not build
 
 If the simulator does not build with your change, fix it inside `sim/` or behind `GAGGIMATE_SIM`, never in the stock
@@ -292,7 +297,8 @@ fail-safe and the task watchdog) and anything on mains always need the set-up in
 
 Put a build on the machine yourself when it needs a check there: publish it as a test build and install it with
 `python fork/scripts/bench/gm.py update <tag>`, after `fork/scripts/dev/install_needs_owner.py` has said whether the
-install needs the owner's yes (AGENTS.md, hard rule 5). Read the machine with `gm.py`, and the controller's log over Wi-Fi
+install needs the owner's yes (AGENTS.md, hard rule 5). Read the machine with `gm.py`, the wide display's screen with `gm.py display`
+([remote-screen.md](../architecture/remote-screen.md)), and the controller's log over Wi-Fi
 with `fork/scripts/bench/remote_log.py` ([fork/scripts/bench/README.md](../../scripts/bench/README.md)). Ask the owner
 only for what needs hands or eyes at the machine.
 

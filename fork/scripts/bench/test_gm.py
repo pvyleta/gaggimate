@@ -848,3 +848,65 @@ class ProcessTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ScreenTests(unittest.TestCase):
+    """What gm.py makes of the display's list of objects (fork/display/RemoteScreen.h)."""
+
+    def ui(self):
+        objects = [
+            {"layer": "screen", "type": "label", "d": 2, "x": 51, "y": 23, "w": 74, "h": 37, "text": "Brew"},
+            {"layer": "top", "type": "obj", "d": 1, "x": 0, "y": 21, "w": 536, "h": 219, "press": True, "covers": True},
+            {"layer": "top", "type": "obj", "d": 6, "x": 6, "y": 39, "w": 122, "h": 122, "press": True, "covers": True},
+            {"layer": "top", "type": "obj", "d": 6, "x": 89, "y": 120, "w": 42, "h": 42, "press": True, "covers": True},
+            {"layer": "top", "type": "label", "d": 6, "x": 0, "y": 159, "w": 138, "h": 31, "text": "Alpha"},
+            {"layer": "top", "type": "obj", "d": 6, "x": 140, "y": 39, "w": 122, "h": 122, "press": True, "covers": True},
+            {"layer": "top", "type": "label", "d": 6, "x": 134, "y": 159, "w": 138, "h": 31, "text": "Beta"},
+            {"layer": "top", "type": "obj", "d": 2, "x": 422, "y": 57, "w": 94, "h": 94, "press": True, "covers": True},
+            {"layer": "top", "type": "label", "d": 3, "x": 452, "y": 80, "w": 40, "h": 48, "text": "Go"},
+            {"layer": "top", "type": "label", "d": 1, "x": 5, "y": 0, "w": 43, "h": 31, "text": "93°"},
+        ]
+        return {"width": 536, "height": 240, "objects": gm.mark_shown(objects)}
+
+    def test_a_text_under_another_screen_does_not_show(self):
+        ui = self.ui()
+        self.assertEqual([o["text"] for o in gm.screen_texts(ui)], ["93°", "Go", "Alpha", "Beta"])
+        self.assertEqual(gm.screen_texts(ui, hidden=True)[1]["text"], "Brew")
+
+    def test_find_ignores_case_and_takes_a_part(self):
+        ui = self.ui()
+        self.assertEqual(len(gm.screen_find(ui, "alp")), 1)
+        self.assertEqual(gm.screen_find(ui, "alp", exact=True), [])
+        self.assertEqual(gm.screen_find(ui, "Brew"), [])
+
+    def test_a_name_under_a_button_presses_that_button(self):
+        ui = self.ui()
+        (alpha,) = gm.screen_find(ui, "Alpha")
+        (beta,) = gm.screen_find(ui, "Beta")
+        self.assertEqual(gm.screen_press_point(ui, alpha), (67, 100))  # not the small badge beside the name
+        self.assertEqual(gm.screen_press_point(ui, beta), (201, 100))
+
+    def test_a_text_on_a_button_is_pressed_itself(self):
+        ui = self.ui()
+        (go,) = gm.screen_find(ui, "Go")
+        self.assertEqual(gm.screen_press_point(ui, go), (472, 104))
+
+    def test_a_text_with_no_button_is_pressed_itself(self):
+        ui = self.ui()
+        (temperature,) = gm.screen_find(ui, "93")
+        self.assertEqual(gm.screen_press_point(ui, temperature), (26, 15))
+
+    def test_the_hash_of_an_image(self):
+        sha = bytes(range(32))
+        image = bytearray(300)
+        struct.pack_into("<I", image, 32, 0xABCD5432)
+        image[176:208] = sha
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "firmware.bin")
+            with open(path, "wb") as f:
+                f.write(image)
+            self.assertEqual(gm.image_elf_sha(path), sha.hex())
+            with open(path, "wb") as f:
+                f.write(bytes(300))
+            with self.assertRaises(gm.GmError):
+                gm.image_elf_sha(path)

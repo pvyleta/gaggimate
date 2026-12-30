@@ -39,6 +39,21 @@ $G update v1.10.0-g1a2b3c4             # install that release or test build over
 $G update --latest                     # the module's own Update: the latest release, if newer
 ```
 
+The wide display's screen ([remote-screen.md](../../docs/architecture/remote-screen.md)), also in the simulator:
+
+```bash
+$G display info                        # the build that runs, its slot and its image's hash
+$G display info --image .pio/build/display-wide-191/firmware.bin   # exit 0 only if the display runs exactly this image
+$G display ui                          # the texts that show, with where they are (--all: every object)
+$G display screenshot "$TEMP/screen.png"   # the picture, and the texts of the same frame (.png needs Pillow, .bmp nothing)
+$G display wait "Flush" --timeout 5    # exit 0 when the text shows; --gone when it no longer does
+$G display tap --text Espresso         # bench build (display-wide-191-touch): presses the button the text names
+$G display tap 469 104                 # or a point
+$G display swipe 268 40 268 220        # from x y to x y; --ms for a slower one
+```
+
+`display tap` and `display swipe` change the machine: they press what a finger would.
+
 Rules (AGENTS.md, Working with the owner):
 
 - Reading is fine at any time. Commands that change the machine run only when the owner asked for them in this

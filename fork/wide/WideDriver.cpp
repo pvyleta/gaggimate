@@ -8,9 +8,16 @@
 #include <display/drivers/common/LV_Helper.h>
 #include <esp_heap_caps.h>
 #include <esp_log.h>
+#ifdef GM_REMOTE_TOUCH
+#include <RemoteScreen.h> // fork/display
+#include <RemoteScreenParts.h>
+#endif
 
 namespace {
 constexpr const char *TAG = "WideDriver";
+#ifdef GM_REMOTE_TOUCH
+remote_screen::RemoteTouch remoteTouch; // a test's finger, in the chip's place while it is down
+#endif
 
 constexpr int8_t PIN_D0 = 18; // MOSI on the Plus
 constexpr int8_t PIN_D1 = 7;  // DC on the Plus
@@ -176,6 +183,10 @@ void WideDriver::init() {
     touch->gesture_limit = DRAG_STARTS_PX;
     touch->gesture_min_velocity = 0; // counted per read, so at this rate a slow drag would never start
     lv_timer_set_period(touch->read_timer, TOUCH_READ_MS);
+#ifdef GM_REMOTE_TOUCH
+    remote_screen::touchWith(
+        [](int x0, int y0, int x1, int y1, uint32_t ms) { remoteTouch.start(x0, y0, x1, y1, ms, millis()); });
+#endif
 }
 
 UartConf WideDriver::getUARTConf() { return {PIN_UART_TX, PIN_UART_RX}; }
@@ -762,6 +773,11 @@ uint8_t WideDriver::getPoint(int16_t *x, int16_t *y, uint8_t) {
 
 // The chip sleeps until a finger wakes it and does not answer until then, so silence means no touch.
 uint8_t WideDriver::readTouch(int16_t *x, int16_t *y) {
+#ifdef GM_REMOTE_TOUCH
+    // Here, under everything that reads the chip, so that a remote finger goes the whole way of a real one.
+    if (remoteTouch.at(millis(), x, y))
+        return 1;
+#endif
     Wire.beginTransmission(TOUCH_ADDRESS);
     Wire.write(TOUCH_REG_FINGERS);
     if (Wire.endTransmission() != 0) {

@@ -15,6 +15,7 @@ controller log, and the WebSocket /ws for status, profiles, modes and processes.
     python fork/scripts/bench/gm.py set targetSteamTemp=145   any /api/settings field; KEY=@file reads the value from a file
     python fork/scripts/bench/gm.py log --follow              controller log (GM_REMOTE_LOG builds); `console S` sends a command
     python fork/scripts/bench/gm.py update                    the versions of both boards; `update <tag>` installs that release
+    python fork/scripts/bench/gm.py display ui                the texts the display shows; `display screenshot F`, `display tap`
 
 Run `gm.py -h` or `gm.py <command> -h` for the rest. The host is gaggimate.local, or $GM_HOST, or --host; NAME:PORT
 reaches the display simulator (`--host 127.0.0.1:8080`, fork/scripts/sim.sh).
@@ -1400,6 +1401,185 @@ def cmd_update(m, args):
 
 
 # ---------------------------------------------------------------------------------------------------------------------
+# The display's screen (GM_REMOTE_SCREEN builds, fork/display/RemoteScreen.h)
+# ---------------------------------------------------------------------------------------------------------------------
+
+# Where a firmware image holds the hash of its ELF file (esp_app_desc_t.app_elf_sha256), which /api/display/info reports.
+IMAGE_ELF_SHA_AT, IMAGE_APP_MAGIC_AT, IMAGE_APP_MAGIC = 176, 32, 0xABCD5432
+
+
+def image_elf_sha(path):
+    """The hash that tells one firmware image from another with the same version text."""
+    with open(path, "rb") as f:
+        head = f.read(IMAGE_ELF_SHA_AT + 32)
+    if len(head) < IMAGE_ELF_SHA_AT + 32 or struct.unpack_from("<I", head, IMAGE_APP_MAGIC_AT)[0] != IMAGE_APP_MAGIC:
+        raise GmError(f"{path} is not an ESP32 application image (firmware.bin)")
+    return head[IMAGE_ELF_SHA_AT:].hex()
+
+
+def mark_shown(objects):
+    """Set "shown" on every object: False when something drawn later covers its middle. The list is in drawing order."""
+    for index, item in enumerate(objects):
+        x, y = item["x"] + item["w"] // 2, item["y"] + item["h"] // 2
+        item["shown"] = not any(o.get("covers") and o["x"] <= x < o["x"] + o["w"] and o["y"] <= y < o["y"] + o["h"]
+                                for o in objects[index + 1:])
+    return objects
+
+
+def screen_capture(m, picture=False, timeout=5.0):
+    """Take the display's next frame. Returns (what it shows, its BMP or None); the texts and the picture are one frame."""
+    status, _headers, body = m.http("POST", "/api/display/capture")
+    if status == 404:
+        raise GmError("this build does not give out its screen: it needs GM_REMOTE_SCREEN (the wide display, the simulator)")
+    if status != 200:
+        raise GmError(f"POST /api/display/capture answered {status}")
+    frame = json.loads(body)["id"]
+    deadline = time.monotonic() + timeout
+    while True:
+        status, headers, body = m.http("GET", f"/api/display/ui?id={frame}")
+        if status == 200:
+            break
+        if status != 202 or time.monotonic() > deadline:
+            raise GmError(f"no frame {frame} from the display: {status} {body.decode(errors='replace').strip()}")
+        time.sleep(0.05)
+    ui = json.loads(body)
+    ui["drawn"] = headers.get("X-Frame-Drawn") == "1"
+    mark_shown(ui["objects"])
+    bmp = None
+    if picture:
+        status, _headers, bmp = m.http("GET", f"/api/display/screenshot?id={frame}", timeout=30)
+        if status != 200:
+            raise GmError(f"no picture of frame {frame}: {status} {bmp.decode(errors='replace').strip()}")
+    return ui, bmp
+
+
+def screen_texts(ui, hidden=False):
+    """The texts on the screen, top to bottom and left to right; with `hidden`, also those under another screen."""
+    labels = [o for o in ui["objects"] if o["type"] == "label" and o.get("text") and (hidden or o["shown"])]
+    return sorted(labels, key=lambda o: (o["y"], o["x"]))
+
+
+def screen_find(ui, text, exact=False):
+    """The shown texts that are `text`, or without `exact` contain it, whatever the case."""
+    wanted = text.casefold()
+    return [o for o in screen_texts(ui)
+            if (o["text"].casefold() == wanted if exact else wanted in o["text"].casefold())]
+
+
+def screen_press_point(ui, label):
+    """Where to press for a text: on it when a button lies under it, else on the button it names.
+
+    A button's name can stand beside it (a drink's name under its picture). Then the button is the largest object that
+    answers a press among those drawn in the text's group and above or below it, or failing that left or right of it.
+    """
+    objects = ui["objects"]
+    x, y = label["x"] + label["w"] // 2, label["y"] + label["h"] // 2
+    half = ui["width"] * ui["height"] // 2  # larger is a whole screen that takes swipes, not a button
+
+    def button(o):
+        return o.get("press") and o["shown"] and o["w"] * o["h"] < half
+
+    if any(button(o) and o["x"] <= x < o["x"] + o["w"] and o["y"] <= y < o["y"] + o["h"] for o in objects):
+        return x, y
+    at = next(i for i, o in enumerate(objects) if o is label)
+    first = at
+    while first > 0 and objects[first - 1]["d"] >= label["d"]:
+        first -= 1
+    last = at
+    while last + 1 < len(objects) and objects[last + 1]["d"] >= label["d"]:
+        last += 1
+    group = [o for o in objects[first:last + 1] if o["d"] == label["d"] and button(o)]
+    for beside in (lambda o: o["x"] <= x < o["x"] + o["w"], lambda o: o["y"] <= y < o["y"] + o["h"]):
+        found = [o for o in group if beside(o)]
+        if found:
+            target = max(found, key=lambda o: o["w"] * o["h"])
+            return target["x"] + target["w"] // 2, target["y"] + target["h"] // 2
+    return x, y
+
+
+def screen_wait_text(m, text, gone=False, timeout=10.0, exact=False):
+    """Wait until `text` shows (or, with `gone`, no longer does). Returns the frame, or None on timeout."""
+    deadline = time.monotonic() + timeout
+    while True:
+        ui, _bmp = screen_capture(m)
+        if bool(screen_find(ui, text, exact)) != gone:
+            return ui
+        if time.monotonic() > deadline:
+            return None
+        time.sleep(0.2)
+
+
+def screen_tap(m, x, y, tox=None, toy=None, ms=None):
+    query = {"x": x, "y": y}
+    if tox is not None:
+        query.update(tox=tox, toy=toy)
+    if ms:
+        query["ms"] = ms
+    status, _headers, body = m.http("POST", "/api/display/tap?" + urllib.parse.urlencode(query))
+    if status == 404:
+        raise GmError("this build takes no remote touch: it needs GM_REMOTE_TOUCH (env display-wide-191-touch, the simulator)")
+    if status != 200:
+        raise GmError(f"the tap answered {status}: {body.decode(errors='replace').strip()}")
+
+
+def save_picture(bmp, path):
+    if path.lower().endswith(".bmp"):
+        with open(path, "wb") as f:
+            f.write(bmp)
+        return
+    try:
+        import io
+
+        from PIL import Image
+    except ImportError:
+        raise GmError("another format than .bmp needs Pillow: python -m pip install --user pillow") from None
+    Image.open(io.BytesIO(bmp)).convert("RGB").save(path)
+
+
+def cmd_display(m, args):
+    if args.action == "info":
+        info = m.http_json("GET", "/api/display/info")
+        if args.image:
+            info["image"] = image_elf_sha(args.image)
+            info["runs_image"] = bool(info.get("elfSha256")) and info["image"].startswith(info["elfSha256"])
+        emit(info)
+        return EXIT_OK if not args.image or info["runs_image"] else EXIT_FAIL
+    if args.action == "ui":
+        ui, _bmp = screen_capture(m)
+        emit(ui if args.all else [{k: o[k] for k in ("text", "x", "y", "w", "h")} for o in screen_texts(ui)])
+        return EXIT_OK
+    if args.action == "screenshot":
+        ui, bmp = screen_capture(m, picture=True)
+        save_picture(bmp, args.out)
+        emit({"saved": args.out, "texts": [o["text"] for o in screen_texts(ui)]})
+        return EXIT_OK
+    if args.action == "wait":
+        ui = screen_wait_text(m, args.text, gone=args.gone, timeout=args.timeout, exact=args.exact)
+        met = ui is not None
+        emit({"met": met, "texts": [o["text"] for o in screen_texts(ui or screen_capture(m)[0])]})
+        return EXIT_OK if met else EXIT_FAIL
+    if args.action == "tap":
+        if args.text is not None:
+            ui, _bmp = screen_capture(m)
+            found = screen_find(ui, args.text, args.exact)
+            if len(found) != 1:
+                raise GmError(f"{len(found)} texts on the screen match {args.text!r}: "
+                              f"{[o['text'] for o in (found or screen_texts(ui))]}")
+            x, y = screen_press_point(ui, found[0])
+        elif len(args.at) == 2:
+            x, y = args.at
+        else:
+            raise GmError("tap X Y, or tap --text TEXT")
+        screen_tap(m, x, y, ms=args.ms)
+        emit({"tapped": [x, y]})
+        return EXIT_OK
+    x, y, tox, toy = args.at  # swipe
+    screen_tap(m, x, y, tox, toy, args.ms)
+    emit({"swiped": [x, y, tox, toy]})
+    return EXIT_OK
+
+
+# ---------------------------------------------------------------------------------------------------------------------
 # Command line
 # ---------------------------------------------------------------------------------------------------------------------
 
@@ -1541,6 +1721,29 @@ def build_parser():
     p.add_argument("--reply", action="store_true", help="wait for the res: answer with a matching rid")
     p.add_argument("--timeout", type=float, default=3.0)
     p.set_defaults(run=cmd_ws)
+
+    p = sub.add_parser("display", help="what the display shows, and a finger on it (wide display, simulator)")
+    actions = p.add_subparsers(dest="action", required=True, metavar="action")
+    a = actions.add_parser("info", help="the build that runs and its slot; --image tells whether it is that firmware.bin")
+    a.add_argument("--image", help="a firmware.bin: exit 1 unless the display runs exactly this image")
+    a = actions.add_parser("ui", help="the texts on the screen, with where they are")
+    a.add_argument("--all", action="store_true", help="every object, also what another screen covers")
+    a = actions.add_parser("screenshot", help="the screen as a picture")
+    a.add_argument("out", help="file to write: .bmp, or with Pillow .png")
+    a = actions.add_parser("wait", help="wait until a text shows (exit 1 on timeout)")
+    a.add_argument("text")
+    a.add_argument("--gone", action="store_true", help="wait until it no longer shows")
+    a.add_argument("--exact", action="store_true", help="the whole text, not a part of it")
+    a.add_argument("--timeout", type=float, default=10.0)
+    a = actions.add_parser("tap", help="press a point or a text (bench build; presses Start like a finger)")
+    a.add_argument("at", nargs="*", type=int, metavar="X Y")
+    a.add_argument("--text", help="press the middle of this text")
+    a.add_argument("--exact", action="store_true")
+    a.add_argument("--ms", type=int, help="how long the finger stays down")
+    a = actions.add_parser("swipe", help="move a finger from X Y to TOX TOY (bench build)")
+    a.add_argument("at", nargs=4, type=int, metavar="N")
+    a.add_argument("--ms", type=int, help="how long the swipe takes")
+    p.set_defaults(run=cmd_display)
 
     return parser
 

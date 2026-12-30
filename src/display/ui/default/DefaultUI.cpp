@@ -6,6 +6,9 @@
 #include <drinks/DrinksSystem.h>
 #endif
 #include "DefaultUI.h"
+#ifdef GM_REMOTE_SCREEN
+#include <RemoteScreen.h> // fork/display
+#endif
 
 #include <WiFi.h>
 #include <display/core/Controller.h>
@@ -753,6 +756,9 @@ void DefaultUI::setupPanel() {
     DrinksHome::creamThemes(); // before the screens are built with the themes' colours
 #endif
     ui_init();
+#ifdef GM_REMOTE_SCREEN
+    remote_screen::begin(); // fork/display/RemoteScreen.h
+#endif
     gaugeSetpointsInside = controller->areGaugeSetpointsInside();
     applyGaugeSetpointStyle(gaugeSetpointsInside);
     setupState();

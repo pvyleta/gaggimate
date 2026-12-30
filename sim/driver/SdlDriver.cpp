@@ -2,9 +2,13 @@
 
 #include <SDL.h>
 #include <SD_MMC.h>
+#include <algorithm>
 #include <cstdlib>
 #include <display/main.h>
 #include <lvgl.h>
+#ifdef GM_REMOTE_TOUCH
+#include <RemoteScreen.h> // fork/display
+#endif
 #include <vector>
 
 SdlDriver *SdlDriver::instance = nullptr;
@@ -112,6 +116,11 @@ void SdlDriver::init() {
     indev_drv.type = LV_INDEV_TYPE_POINTER;
     indev_drv.read_cb = mouse_read;
     lv_indev_drv_register(&indev_drv);
+#ifdef GM_REMOTE_TOUCH // fork: the device's remote touch (fork/display/RemoteScreen.h) lands on the simulator's own
+    remote_screen::touchWith([](int x0, int y0, int x1, int y1, uint32_t ms) {
+        SdlDriver::getInstance()->tap(x0, y0, x1, y1, ms == 0 ? 0 : std::max<int>(2, static_cast<int>(ms / 30)));
+    });
+#endif
 }
 
 void SdlDriver::pumpAndRender() {
