@@ -28,7 +28,7 @@
 #                                        (T-85); exits non-zero if one fails. --upstream: the same tests on
 #                                        upstream's firmware at REF (default: the merge base with upstream/master),
 #                                        without the fork's features, built with this checkout's web UI bundle.
-#                                        After --: run_suite.py's -k PATTERN (as unittest's), -v, -f
+#                                        After --: run_suite.py's -k PATTERN (as unittest's) or --shard N/M, -v, -f
 #   fork/scripts/sim.sh status                show which checkout's simulator runs, and which runs are queued
 #   fork/scripts/sim.sh stop [--force]        stop this checkout's simulator, and cancel its runs that have not started yet;
 #                                        --force also stops another checkout's simulator
