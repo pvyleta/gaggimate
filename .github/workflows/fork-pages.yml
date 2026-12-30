@@ -1,0 +1,73 @@
+# The fork's install guide for Gaggiuino hardware on GitHub Pages (fork/site/, fork/site/README.md).
+# It publishes the guide together with the module's and the BlackPill's first-install files of the last few versions,
+# which the flash page (flash.md) loads from the site itself (release downloads carry no CORS headers).
+# The repository's Pages source must be "GitHub Actions" (Settings > Pages).
+name: Fork Pages
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "fork/site/**"
+      - "fork/scripts/release/site_firmware.py"
+      - ".github/workflows/fork-pages.yml"
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-pages
+  cancel-in-progress: false
+
+jobs:
+  # A release run has the release's tag as its ref, and the github-pages environment deploys only from the default
+  # branch. So a published release or test build starts this workflow again on the default branch, which then fetches
+  # its files. A workflow_dispatch started with GITHUB_TOKEN runs.
+  redispatch:
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run fork-pages.yml -R "$GITHUB_REPOSITORY" --ref "${{ github.event.repository.default_branch }}"
+
+  build:
+    if: github.event_name != 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Fetch the versions' files for the flash page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 fork/scripts/release/site_firmware.py >>"$GITHUB_STEP_SUMMARY"
+      - uses: actions/configure-pages@v6
+      - uses: actions/jekyll-build-pages@v1
+        with:
+          source: fork/site
+          destination: _site
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

@@ -1,6 +1,6 @@
 name: Compatibility Request
 description: Request to check if an espresso machine is compatible with GaggiMate. Please search the issues tab before submitting a form.
-title: "[Compatibility Request] Machine Name - Model"
+title: "[Request] [Hardware] Compatibility: machine name and model"
 labels: [compatibility]
 assignees: []
 
