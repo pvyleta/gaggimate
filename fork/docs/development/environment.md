@@ -143,9 +143,11 @@ found no broken requirements (VERIFIED).
 ### 2.7 Compiler cache (ccache)
 
 PlatformIO's compiles can go through ccache. With a warm cache a full rebuild of `display-headless-n16r8` takes under a
-minute instead of three to four, the images stay byte for byte the same, and a fresh worktree gets every file from the
-cache (measurements of 2026-12-08, 2026-12-09 and 2026-12-30 in the lab notebook). The hook and its set-up script are in the
-repository, `fork/scripts/dev/pio_ccache.py` and `fork/scripts/dev/setup_ccache.ps1`:
+minute instead of three to four, the images hold the same code, and a fresh worktree gets nearly every file from the
+cache (measurements of 2026-12-08, 2026-12-09 and 2026-12-30 in the lab notebook). An ESP32 image built from another
+worktree's cache entries differs in the ELF file's SHA-256 it carries, because debug information names that worktree. The
+hook and its set-up script are in the repository, `fork/scripts/dev/pio_ccache.py` and
+`fork/scripts/dev/setup_ccache.ps1`:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File fork\scripts\dev\setup_ccache.ps1 -DryRun   # what it would change
@@ -168,6 +170,8 @@ throw-away folders). What it sets up:
    - Prefixing `CC` and `CXX` with ccache breaks on Windows. SCons moves a long command into an `@file` and keeps only
      the first word, so ccache gets `@file` as the compiler.
    - Calling ccache by its full path pushes long commands past cmd.exe's length limit.
+   - `-DLV_CONF_PATH` holds the checkout's full path. The hook leaves it out of the hash and hashes the file it names
+     instead; otherwise ccache runs the preprocessor on every file of a display build in a new worktree.
    - The command lines stay as they are, so SCons does not rebuild everything when ccache is switched on or off, and
      `compile_commands.json` does not change.
 3. Two user environment variables, set with `[Environment]::SetEnvironmentVariable(<name>, <value>, 'User')`:
@@ -191,12 +195,12 @@ compiled and never go stale.
 **The owner's PC (read 2026-12-10)** runs the cache as set up by hand on 2026-12-08, before the script existed:
 `CCACHE_DIR=%USERPROFILE%\.ccache` with the `hash_dir` above, a `base_dir` that was the main checkout's own folder until
 2026-12-30 and is the folder that holds it since then (#637, changed by hand in `ccache.conf`), and
-`PLATFORMIO_EXTRA_SCRIPTS=pre:%USERPROFILE%/bin/pio_ccache.py`, an older copy of the same hook, which keeps working. The
+`PLATFORMIO_EXTRA_SCRIPTS=pre:%USERPROFILE%/bin/pio_ccache.py`, a copy of the hook as of 2026-12-30 (#637). The
 switch to the script's set-up waits for the owner (T-59): run the script with `-DryRun` and read it (it would copy the
 hook into `~\.ccache`, update the hook's path in the comment of `ccache.conf` and point `PLATFORMIO_EXTRA_SCRIPTS`
 there; `CCACHE_DIR` and `base_dir` stay as they are, so the warm cache stays valid), run it for real, restart the Claude
-app, VS Code and the terminals, then delete `~\bin\pio_ccache.py`. Not checked yet: the display envs
-through the repository's hook, and the script itself against the real user environment.
+app, VS Code and the terminals, then delete `~\bin\pio_ccache.py`. Not checked yet: the script itself against the real
+user environment.
 
 Not set up (looked at on 2026-12-08; lab notebook): more PlatformIO jobs (it already runs one per core), Defender
 exclusions for builds, a Dev Drive, and ccache in CI.
