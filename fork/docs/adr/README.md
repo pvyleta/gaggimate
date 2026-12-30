@@ -70,7 +70,7 @@ Number 50 came with [pull request 388](https://github.com/pvyleta/gaggimate/pull
 | [24](0024-the-standby-timeout-caps-a-steam.md) | The standby timeout caps a steam rocker left on | Accepted | 2026-12-09 | D-T82-1 |
 | [25](0025-ci-runs-the-blackpill-sim-robot.md) | CI runs the BlackPill sim's Robot tests | Accepted | 2026-12-09 | D-T87-1 |
 | [26](0026-the-heater-rise-check-is-off.md) | The heater-rise check is off and shelved | Superseded by ADR 43; amended by #312 (the latch hold) | 2026-12-09 | D-T95-1 |
-| [27](0027-work-is-tracked-in-github-issues.md) | Work is tracked in GitHub Issues | Accepted | 2026-12-09 | |
+| [27](0027-work-is-tracked-in-github-issues.md) | Work is tracked in GitHub Issues | Accepted; amended (the project board is closed) | 2026-12-09 | |
 | [28](0028-the-fork-own-files-live-under-fork.md) | The fork's own files live under fork/ | Accepted; amended by ADR 35 | 2026-12-09 | |
 | [29](0029-docs-with-standard-names.md) | Docs with standard names; the ledger split up | Accepted | 2026-12-10 | |
 | [30](0030-remove-the-boot-time-hardware-check.md) | The boot-time hardware check goes | Accepted | 2026-12-10 | |

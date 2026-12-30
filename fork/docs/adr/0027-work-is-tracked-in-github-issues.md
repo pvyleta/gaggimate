@@ -1,6 +1,6 @@
 # 27. Work is tracked in GitHub Issues
 
-- **Status:** Accepted
+- **Status:** Accepted; amended on 2026-12-30 (the project board is closed; [Issue status](../development/git-workflow.md#issue-status))
 - **Date:** 2026-12-09
 - **Decided by:** Owner
 

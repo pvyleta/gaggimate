@@ -1,6 +1,6 @@
 # Issues
 
-Work on the fork is tracked in [GitHub Issues](https://github.com/pvyleta/gaggimate/issues) and on the fork's project board. The
+Work on the fork is tracked in [GitHub Issues](https://github.com/pvyleta/gaggimate/issues). The
 task cards (`T-NN`), side quests (`SQ-NN`), the ledger's questions (`Q-NN`) and the ideas in `SHELVED.md` were moved
 there on 2026-12-09, done and shelved ones included, each as an issue that keeps its old ID in its title and links its
 pull requests. The files as they last stood are at commit
