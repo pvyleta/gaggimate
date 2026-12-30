@@ -129,6 +129,7 @@ class DrinksHome {
     uint32_t _lastTouchMs = 0;
     uint32_t _lastUpdateMs = 0;
     Sheet _sheetShown = Sheet::None;
+    bool _sheetCloses = false; // a button was tapped: closes in loop(), with the change of screen
     std::vector<drinks::Drink> _drinks;
     std::string _selectedId;
     std::vector<Cell> _cells;

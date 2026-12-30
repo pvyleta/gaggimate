@@ -31,6 +31,7 @@ static inline size_t heap_caps_get_free_size(uint32_t caps) {
     (void)caps;
     return 4u * 1024u * 1024u;
 }
+static inline size_t heap_caps_get_minimum_free_size(uint32_t caps) { return heap_caps_get_free_size(caps); }
 static inline size_t heap_caps_get_total_size(uint32_t caps) {
     (void)caps;
     return 8u * 1024u * 1024u;

@@ -167,8 +167,8 @@ appears in the log; `S` returns the status dump.
   then the newest 4 KB are kept and the module reports the count of lines lost. The ring holds about 0.8 s of the fastest
   sending rate.
 - **32 KB on the module,** lost when the module restarts.
-- **Not the module's own log.** The module's ESP32 log stays on its USB-C port; only its `[module]` lines are in this
-  stream. Serving the module's own log over Wi-Fi (SQ-03 stage 3, `/api/module/log`) is not built.
+- **Not the module's own log.** Only the module's `[module]` lines are in this stream; its own log is at `/api/display/log`
+  ([display-log.md](display-log.md)).
 - **No authentication.** Anyone on the Wi-Fi network can read the log and send `S`, as anyone there can already run the
   machine from the web UI.
 - **Memory.** On the BlackPill the feature costs about 1.1 KB of flash and 4.4 KB of static RAM, nearly all of the RAM

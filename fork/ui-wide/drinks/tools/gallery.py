@@ -142,7 +142,7 @@ DRINKS = [
 COLUMN = {d["id"]: 67 + 134 * i for i, d in enumerate(DRINKS)}
 ACTION = (469, 104)  # Start, Stop, Graph, Steam
 NO, YES, OK = (178, 186), (358, 186), (268, 186)
-SHEET = ("standby", "flush", "steam", "water", "grind", "backflush", "descale", "wifi")  # four in view, then the rest
+SHEET = ("standby", "flush", "steam", "water", "grind", "backflush", "descale", "wifi")  # five in view, then the rest
 
 
 class Gallery:
@@ -234,9 +234,10 @@ class Gallery:
 
     def sheet_button(self, action):
         index = SHEET.index(action)
-        if index >= 4:
+        if index >= 5:
             self.scroll_sheet()
-        self.tap(67 + 134 * (index % 4), 100, 1.5)
+            index -= 3
+        self.tap(53 + 107 * index, 104, 1.5)
 
     def scroll_sheet(self):
         for _ in range(2):  # to its end, however far one swipe throws it
