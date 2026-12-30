@@ -213,10 +213,14 @@ bool ProfileManager::saveProfile(Profile &profile) {
 
     // Write a temp file and rename it over the profile, so a failed or interrupted write never truncates the old one.
     const String path = profilePath(profile.id);
-    const String tmpPath = path + ".tmp";
+    // Its name is shorter than the profile's: a file system can take the one and refuse a longer one (LittleFS keeps the limit it
+    // was formatted with, 32 characters in images of some tools).
+    const String tmpPath = _dir + "/" + profile.id + ".tmp";
     File file = _fs->open(tmpPath, "w");
-    if (!file)
+    if (!file) {
+        ESP_LOGE("ProfileManager", "Could not create %s", tmpPath.c_str());
         return false;
+    }
 
     JsonDocument doc(&psramAllocator);
     JsonObject obj = doc.to<JsonObject>();

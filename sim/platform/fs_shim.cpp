@@ -21,6 +21,11 @@ std::string FS::hostPath(const char *logical) const {
     return _root + p;
 }
 
+bool FS::nameFits(const char *path) const {
+    const std::string p = path ? path : "";
+    return _maxName == 0 || p.size() - (p.find_last_of('/') + 1) <= _maxName; // npos + 1 is 0
+}
+
 // Create every directory component of a host path (like `mkdir -p`).
 static void makeHostDirs(const std::string &path) {
     std::string acc;
@@ -38,6 +43,8 @@ static void makeHostDirs(const std::string &path) {
 
 File FS::open(const char *path, const char *mode, bool create) {
     (void)create;
+    if (!nameFits(path))
+        return File();
     std::string host = hostPath(path);
 
     struct stat st;
@@ -74,11 +81,15 @@ bool FS::exists(const char *path) {
 }
 bool FS::remove(const char *path) { return ::remove(hostPath(path).c_str()) == 0; }
 bool FS::mkdir(const char *path) {
+    if (!nameFits(path))
+        return false;
     makeHostDirs(hostPath(path));
     return true;
 }
 bool FS::rmdir(const char *path) { return ::rmdir(hostPath(path).c_str()) == 0; }
-bool FS::rename(const char *from, const char *to) { return ::rename(hostPath(from).c_str(), hostPath(to).c_str()) == 0; }
+bool FS::rename(const char *from, const char *to) {
+    return nameFits(to) && ::rename(hostPath(from).c_str(), hostPath(to).c_str()) == 0;
+}
 
 File File::openNextFile(const char *mode) {
     if (!_h || !_h->dir)
@@ -137,6 +148,8 @@ String File::getNextFileName(bool *isDir) {
 
 bool LittleFSFS::begin(bool, const char *, uint8_t, const char *) {
     _root = "sim_data/littlefs";
+    // A device's LittleFS keeps the limit it was formatted with: 255, or 32 from an image that some tools made.
+    _maxName = 32;
     ::mkdir("sim_data", 0755);
     ::mkdir(_root.c_str(), 0755);
     return true;
