@@ -1,11 +1,11 @@
 # Rules for work on the machine
 
-These rules hold for every session at the machine: bring-up, flashing, and any test while the machine is on mains.
+These rules are for anyone who works on such a machine: bring-up, flashing, and any test while the machine is on mains.
 The [hazard log](hazard-log.md) says what each stop guards against.
 
 On the owner's machine, mains, cables and electrical safety are the owner's alone: agents do not ask about them, remind of
-them, check them or wait for them ([ADR 57](../adr/0057-agents-install-firmware-without-asking.md)). Rule 2 binds agents
-too.
+them, check them or wait for them ([ADR 57](../adr/0057-agents-install-firmware-without-asking.md)). Rules 2, 3
+and 6, and in rule 4 the wait for a running process, bind agents there.
 
 1. **Mains is lethal.** Flashing over a cable (the ST-Link or the module's USB) and bring-up happen with the machine
    unplugged at the wall, so no load can switch. Probing the board while mains is applied needs an isolation
@@ -23,13 +23,13 @@ too.
    removing its flags is the owner's call.
 3. **No hardware or cable changes** ([ADR 11](../adr/0011-goal-a-drop-in-software-swap.md)). Unplugging and replugging
    a connector for a test, or lifting the BlackPill out of its socket to flash it, is fine.
-4. **Updates of the module over Wi-Fi only from the fork's own releases and test builds, with no process running.**
+4. **Updates over Wi-Fi only from the fork's own releases and test builds, with no process running.**
    This is the one exception to rule 1: such an update may run with the machine on mains, and it brings the controller
    along (SQ-02). The owner updates from a release with Update in the web UI or the app
    ([ADR 17](../adr/0017-the-module-updates-over-wi-fi.md)). An agent installs a release or a test build with
    `fork/scripts/bench/gm.py update`, without asking (AGENTS.md hard rule 5).
-   The first such update was done off mains (SQ-05 stage 2, L-179). USB (COM3) and the ST-Link stay the fallback, under
-   rule 1. Updates from upstream's releases, which would break the drop-in (formerly R-17), are closed by T-02.
+   The first such update was done off mains (SQ-05 stage 2, L-179). USB (COM3) and the ST-Link stay the fallback; rule
+   1 covers them. Updates from upstream's releases, which would break the drop-in (formerly R-17), are closed by T-02.
 5. **Cables at the machine.**
    - J1 stays connected. Its four wires stay on the module's pins, also while the module is flashed over USB with the
      machine unplugged; that has been done on the machine with no harm (BENCH, L-167, L-171).

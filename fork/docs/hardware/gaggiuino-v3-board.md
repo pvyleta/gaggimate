@@ -218,9 +218,10 @@ So on a BlackPill with an LED on PC13, the valve may be on while PC13 floats:
 
 In the first two, K1 conducts while its LED is lit and then to the end of that mains half-cycle, so the valve gets at
 most the time PC13 floats plus one half-cycle, about 13 ms (11 ms at 60 Hz), with the pump off; whether a solenoid valve
-moves in that time is UNVERIFIED. The third happens only when flashing over a cable, which is done with the machine
-unplugged at the wall ([mains-test-rules.md](../safety/mains-test-rules.md) rule 1). That rule is the one thing a board
-with an LED on PC13 needs that a board without one does not.
+moves in that time is UNVERIFIED. The third happens only when flashing over a cable, which [mains-test-rules.md](../safety/mains-test-rules.md)
+rule 1 asks to do with the machine unplugged at the wall. With mains on, nothing else keeps the valve shut in that time. That
+rule is the one thing a board with an LED on PC13 needs that a board without one does not; on the owner's machine it is the
+owner's call ([ADR 57](../adr/0057-agents-install-firmware-without-asking.md)).
 
 ## 5. The zero-cross detector
 

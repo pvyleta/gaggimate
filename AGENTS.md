@@ -52,8 +52,8 @@ describes upstream's part and is accurate.
    logs outside the repo, and copy only the findings into the issue or the lab notebook.
 5. **Remotes, test builds and installs.** Install firmware on the owner's machine without asking, on both boards,
    whatever the build changes, over Wi-Fi, USB or the ST-Link
-   ([ADR 57](fork/docs/adr/0057-agents-install-firmware-without-asking.md)). If the machine is brewing, steaming or
-   calibrating, wait for the end. Afterwards say what both boards run. When the work calls for it, publish a committed
+   ([ADR 57](fork/docs/adr/0057-agents-install-firmware-without-asking.md)). If a process is running (brew, steam,
+   hot water, flush, calibration), wait for the end: `gm.py update` checks it, a cable flash does not. Afterwards say what both boards run. When the work calls for it, publish a committed
    change as a test build (`fork/scripts/release/release_fork.sh --test --build`, with `--display <env>` for only the
    board on J1) and install it, or a release, over Wi-Fi (`python fork/scripts/bench/gm.py update <tag>`, which also
    replaces the BlackPill's controller). Releases (`-mateuino<N>`), other tags, and moving or deleting tags and releases
@@ -98,7 +98,8 @@ git clang-format                                          # after `git add`: for
   tests, in `fork/web-tests/`: [testing.md](fork/docs/development/testing.md) section 2.5.
 - The machine has `core.autocrlf=true`: check diffs for line-ending noise.
 - A new controller normally reaches the BlackPill through the module
-  ([releasing.md](fork/docs/runbooks/releasing.md) section 2.4), and the ST-Link is for recovery and the bootloader. Always pass `--upload-port` (COM3 on the owner's PC) when flashing the module over USB.
+  ([releasing.md](fork/docs/runbooks/releasing.md) section 2.4), and the ST-Link is for recovery and the bootloader. Always pass
+  `--upload-port` (COM3 on the owner's PC) when flashing the module over USB.
 
 ## Testing
 

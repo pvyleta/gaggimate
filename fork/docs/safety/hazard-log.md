@@ -169,15 +169,16 @@ Was R-07.
   the numbers are in [the board](../hardware/gaggiuino-v3-board.md) section 4.3.
 - **Harm.** Low: the valve opens with the pump off, for at most the time PC13 floats plus one mains half-cycle (about
   13 ms) after a reset or at power-up, so at worst a short spurt from the group head. Longer only while the chip is held
-  in reset or runs the ROM bootloader, which happens only when flashing over a cable, with the machine unplugged at the
-  wall.
+  in reset or runs the ROM bootloader, which happens only when flashing over a cable. With mains on, the valve can
+  then stay open for as long as that lasts, and a hot boiler under pressure lets water or steam out at the group.
 - **What stops it today.** The board's pull-downs, for every output but the valve on a board with such an LED. On top,
   the bootloader drives all four outputs low as push-pull within its first 34 instructions after every reset (T-30);
   every controller image does it again in `SystemInit()`, the first call of its `Reset_Handler`, about 200 instructions
   after a reset (`__wrap_SystemInit()` in `fork/stm32/lib/runtime/src/gm_failsafe.cpp`, #255), so an image without the
   bootloader leaves them floating for microseconds too, not until `setup()`; and `setup()` does it a third time
-  (`fork/stm32/app/main.cpp`). The rule that cable flashing happens unplugged ([rule 1](mains-test-rules.md)) covers the
-  time in reset and in the ROM bootloader.
+  (`fork/stm32/app/main.cpp`). Nothing in the firmware or on the board covers the time in reset and in
+  the ROM bootloader: only having mains off does ([rule 1](mains-test-rules.md)). On the owner's machine that is the
+  owner's call, and agents do not check it ([ADR 57](../adr/0057-agents-install-firmware-without-asking.md)).
 - **Established.** VERIFIED, schematics: the V3's pull-downs and valve stage (L-032, L-012), WeAct's LED on PC13 (blue,
   1 or 1.5 kohm; V2.0 and V3.1). VERIFIED, disassembly: `Reset_Handler` calls `__wrap_SystemInit()`, which reads only
   registers and flash; every STM32 controller build fails unless that is its first call
@@ -328,6 +329,8 @@ Was R-08.
 - **Harm.** High.
 - **What stops it today.** The mains rules ([mains-test-rules.md](mains-test-rules.md)): bring-up and cable flashing with
   the machine unplugged at the wall, probing on mains only with an isolation transformer and an RCD, updates over Wi-Fi.
+  On the owner's machine the owner, who does the hands-on work, decides on them, and agents do not check them
+  ([ADR 57](../adr/0057-agents-install-firmware-without-asking.md)).
   On the board, optocouplers and an SSR separate the mains side from the processor (L-031).
 - **Established.** The rules; the separation from the schematic (L-031). Whether the kitchen circuit has an RCD is not
   recorded.

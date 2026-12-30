@@ -350,7 +350,9 @@ as in section 7.2. It refuses when the module offers nothing within `--check-tim
 
 ### 7.5 Over USB, the fallback
 
-For cables and mains, see [mains-test-rules.md](../safety/mains-test-rules.md).
+[mains-test-rules.md](../safety/mains-test-rules.md) has the machine unplugged at the wall for this. On the owner's machine
+that is the owner's call, and agents do not ask ([ADR 57](../adr/0057-agents-install-firmware-without-asking.md)). Wait
+for a running process to end.
 
 1. Build from one commit: `bash scripts/build_webui.sh`, then `bash fork/scripts/build/build_controller_images.sh`, then
    `python -m platformio run -e display-headless-n16r8`. The module's build stops if the controller images carry another
@@ -358,7 +360,7 @@ For cables and mains, see [mains-test-rules.md](../safety/mains-test-rules.md).
    the same build and checks the result; with `--ignore-tag-state` any tag of the release scheme will do, since the tag
    and stamp checks are then warnings.
 2. Connect the PC to the module's USB-C port with the serial chip ([module.md](../hardware/module.md) section 5.2). J1
-   may stay connected while mains is off (L-167, L-171). Flash with
+   stays connected (L-167, L-171). Flash with
    `python -m platformio run -e display-headless-n16r8 -t upload --upload-port COM3` (COM3 on the owner's PC). Always
    name the port, or PlatformIO may pick the BlackPill's.
 3. The controller update runs at the module's next start, before the startup mode is applied (section 2.4). It waits for
@@ -366,7 +368,7 @@ For cables and mains, see [mains-test-rules.md](../safety/mains-test-rules.md).
 
 ### 7.6 The BlackPill over the ST-Link, for recovery
 
-The ST-Link is for recovering the BlackPill and for changing its bootloader, under the same rules as section 7.5:
+The ST-Link is for recovering the BlackPill and for changing its bootloader, as section 7.5 says for mains and running processes:
 
 ```bash
 python -m platformio run -e stm32-bootloader -t upload
