@@ -99,5 +99,6 @@ Number 50 came with [pull request 388](https://github.com/pvyleta/gaggimate/pull
 | [53](0053-no-shot-on-an-overheated-boiler.md) | No shot on an overheated boiler, and cooling goes through the steam wand | Accepted | 2026-12-24 | |
 | [54](0054-contributors-agree-to-a-cla.md) | Contributors agree to a CLA on their pull request | Accepted | 2026-12-28 | |
 | [55](0055-the-steam-pump-starts-when-the-pressure-drops.md) | In Steam the pump starts when the pressure drops below what the closed boiler holds | Superseded by [ADR 56](0056-the-steam-pump-refills-back-to-the-resting-pressure.md) | 2026-12-30 | |
-| [56](0056-the-steam-pump-refills-back-to-the-resting-pressure.md) | In Steam the pump starts when the pressure falls, and refills back to the pressure from before | Accepted | 2026-12-30 | |
+| [56](0056-the-steam-pump-refills-back-to-the-resting-pressure.md) | In Steam the pump starts when the pressure falls, and refills back to the pressure from before | Superseded by [ADR 58](0058-the-steam-pump-puts-back-what-leaves-while-the-wand-is-open.md) | 2026-12-30 | |
 | [57](0057-agents-install-firmware-without-asking.md) | Agents install firmware without asking, and electrical safety at the machine is the owner's | Accepted; supersedes ADR 23, amends ADR 19 | 2026-12-30 | |
+| [58](0058-the-steam-pump-puts-back-what-leaves-while-the-wand-is-open.md) | While the wand is open the steam pump puts back what leaves | Accepted; supersedes ADR 56 | 2026-12-30 | |

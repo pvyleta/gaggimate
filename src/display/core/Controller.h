@@ -364,7 +364,7 @@ class Controller {
     float pressure = 0.0f;
     float targetPressure = 0.0f;
 #ifdef GM_STEAM_REFILL
-    steam_refill::Tracker steamRefill; // when the steam pump puts water back (#86); used by updateControl() only
+    steam_refill::Tracker steamRefill; // what the steam pump puts back (#86); used by updateControl() only
 #endif
     float currentPuckFlow = 0.0f;
     float currentPumpFlow = 0.0f;

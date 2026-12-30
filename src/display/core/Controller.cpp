@@ -1687,11 +1687,14 @@ void Controller::updateControl() {
     if (active && systemInfo.capabilities.pressure) {
         if (proc->getType() == MODE_STEAM) {
             targetPressure = settings.getSteamPumpCutoff();
-#ifdef GM_STEAM_REFILL
-            // The pump starts when the pressure falls from what the closed boiler held, and runs until it is back (#86)
-            targetPressure = steamRefill.limit(pressure, getTargetTemp(), targetPressure, millis());
-#endif
             targetFlow = proc->getPumpValue() * 0.1f;
+#ifdef GM_STEAM_REFILL
+            // While the wand is open the pump puts back what leaves as steam (#86)
+            const steam_refill::Pump refill = steamRefill.update({pressure, currentTemp, currentHeaterPower, currentPumpFlow},
+                                                                 {getTargetTemp(), targetPressure, targetFlow}, millis());
+            targetPressure = refill.limitBar;
+            targetFlow = refill.flowMlPerS;
+#endif
             relay.open = false;
             pump.mode = PumpControlMode::Flow; // flow target, pressure as the limit
             pump.flow = targetFlow;

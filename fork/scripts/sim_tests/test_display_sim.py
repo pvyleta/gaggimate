@@ -1327,14 +1327,10 @@ class BrewGuardTests(SimTestCase):
 
 @fork_only
 class SteamRefillTests(SimTestCase):
-    """GM_STEAM_REFILL (#86): in Steam the pump's pressure limit is the Steam Pump Cutoff setting until the pressure falls
-    from what the closed boiler held; then it is that resting pressure, at most the saturation pressure at the steam
-    target, until the reading is back there (fork/display/SteamRefill.h). The limit is the status's target pressure. The
-    simulated controller does not act on it, so the tests hold its pressure reading with /sim/pressure."""
-
-    @staticmethod
-    def saturation_bar(temp):
-        return 10 ** (8.14019 - 1810.94 / (244.485 + temp)) * 0.00133322 - 1.01325
+    """GM_STEAM_REFILL (#86): in Steam the pump runs from the moment the wand's knob opens until it is shut, at the rate at
+    which steam leaves; both are read from the pressure (fork/display/SteamRefill.h). At rest the pump has the settings: the
+    Steam Pump Cutoff as its limit and the assist's flow. The simulated controller acts on neither and its heater asks for
+    almost nothing at temperature, so the tests move its pressure reading with /sim/pressure and let it fall for steam."""
 
     def setUp(self):
         super().setUp()
@@ -1368,21 +1364,32 @@ class SteamRefillTests(SimTestCase):
         gm.set_mode(self.m, "steam")
         self.wait(["mode==steam", f"temp>={target - 1}", "target_pressure==2"], 120, "at rest the limit is the setting")
 
-    def test_a_fall_of_the_pressure_starts_the_pump_until_the_pressure_is_back(self):
-        self.steam_at(155, 4.2)
-        self.pressure(4.0)
-        self.assertEqual(self.settled(2)["target_pressure"], 2, "a fall of 0.2 bar starts nothing")
-        self.pressure(3.3)
-        self.wait(["target_pressure>=4.1", "target_pressure<=4.25"], 5, "the limit is the pressure from before the fall")
-        self.assertGreaterEqual(self.settled(5)["target_pressure"], 4.1, "the pump stays on while the wand is open")
-        self.pressure(4.2)
-        self.wait(["target_pressure==2"], 5, "the pressure is back: the setting again")
+    def fall(self, bar, per_second, seconds):
+        """The pressure sinks as it does while steam leaves. Returns the status at the end."""
+        start = time.monotonic()
+        while (gone := time.monotonic() - start) < seconds:
+            self.pressure(round(bar - per_second * gone, 3))
+            self.m.receive(0.2)
+        return self.m.status()
 
-    def test_a_boiler_full_of_water_counts_as_the_steam_pressure_at_the_target(self):
+    def test_the_pump_runs_from_opening_the_wand_to_shutting_it(self):
+        self.steam_at(155, 4.2)
+        self.assertAlmostEqual(self.settled(3)["target_flow"], 0.4, places=2, msg="at rest the flow is the setting")
+        self.pressure(3.4)
+        self.wait(["target_pressure>=5"], 3, "a step down opens: the limit goes above the steam pressure")
+        slow = self.fall(3.4, 0.12, 8)
+        self.assertGreaterEqual(slow["target_pressure"], 5, "the pump stays on while the wand is open")
+        self.assertLess(slow["target_flow"], 0.4, "little steam leaves: less than the setting")
+        fast = self.fall(slow["pressure"] - 0.7, 0.2, 5)  # opened further
+        self.assertGreater(fast["target_flow"], slow["target_flow"] + 0.05, "a faster fall is more steam")
+        self.pressure(fast["pressure"] + 0.9)
+        self.wait(["target_pressure==2"], 3, "a step up shuts: the setting again")
+
+    def test_a_boiler_full_of_water_gets_no_more_than_the_setting(self):
         self.steam_at(150, 11.5)
-        self.pressure(3.3)
-        top = self.saturation_bar(150)
-        self.wait([f"target_pressure>={top - 0.1}", f"target_pressure<={top + 0.1}"], 5, "the limit is the steam's own pressure")
+        self.pressure(9)
+        self.wait(["target_pressure>=10", "target_pressure<=11"], 3, "the pump works against the pressure that is there")
+        self.assertLessEqual(self.fall(9, 0.4, 6)["target_flow"], 0.41)
 
 
 WIDE = os.environ.get("GM_SIM_ENV", "").startswith("display-sim-wide")
