@@ -120,12 +120,15 @@ void WebUIPlugin::loop() {
     if (restartRequested && millis() - restartRequestedAt >= RESTART_DELAY) {
         ESP.restart();
     }
+    // An update waits until a running check has ended and its result is taken: the two never compete for memory, and the
+    // update installs the release that the check found.
+    const bool checking = checkState != CheckState::Idle;
 #ifdef GM_OTA_INSTALL_TAG
-    if (tagRequested) {
+    if (tagRequested && !checking) {
         installRequestedTag();
     }
 #endif
-    if (updating) {
+    if (updating && !checking) {
 #ifndef GM_OTA_START_GATE // startUpdate() has raised it already
         // Pass which component is being flashed: a controller update streams the
         // firmware over the controller link (BLE wants low latency), a display update
@@ -148,32 +151,20 @@ void WebUIPlugin::loop() {
         return;
     }
     const unsigned long now = millis();
-    // Skip the (blocking, TLS) update check while a process is active: a brew/steam/grind
-    // must not have the control loop stalled for the duration of the handshake, nor compete
-    // with it for memory. isActive() is the reliable "a process is running" signal. Subtraction
+    // Start no update check while a process is active: a brew/steam/grind must not compete
+    // with its TLS handshake for memory. isActive() is the reliable "a process is running" signal. Subtraction
     // (not now > last + interval) keeps the interval check millis()-rollover-safe.
+    if (checkState == CheckState::Done) {
+        finishUpdateCheck();
+    }
 #ifdef GM_OTA_CHECK_RETRY
-    if (!controller->isActive() && updateCheck.due(now)) {
-        ota->checkForUpdates();
-        ESP_LOGI("WebUIPlugin", "Checked for updates in %lu ms", millis() - now);
-        pluginManager->trigger("ota:update:status", "value", ota->isUpdateAvailable() || ota->isUpdateAvailable(true));
-        // The check blocks for the TLS round trips: time the next one from its end.
-        updateCheck.checked(millis(), !ota->getCurrentVersion().isEmpty());
-        if (ota->getCurrentVersion().isEmpty()) {
-            ESP_LOGW("WebUIPlugin", "Update check found no release; next try in %lu s",
-                     static_cast<unsigned long>(updateCheck.waitMs() / 1000));
-        }
-        updateOTAStatus(ota->getCurrentVersion());
-    }
+    const bool checkDue = updateCheck.due(now);
 #else
-    if (!controller->isActive() && (lastUpdateCheck == 0 || now - lastUpdateCheck > UPDATE_CHECK_INTERVAL)) {
-        ota->checkForUpdates();
-        ESP_LOGI("WebUIPlugin", "Checked for updates in %lu ms", millis() - now);
-        pluginManager->trigger("ota:update:status", "value", ota->isUpdateAvailable() || ota->isUpdateAvailable(true));
-        lastUpdateCheck = now;
-        updateOTAStatus(ota->getCurrentVersion());
-    }
+    const bool checkDue = lastUpdateCheck == 0 || now - lastUpdateCheck > UPDATE_CHECK_INTERVAL;
 #endif
+    if (checkState == CheckState::Idle && !controller->isActive() && (checkRequested || checkDue)) {
+        startUpdateCheck();
+    }
     if (storageChanged.exchange(false))
         sendOTAStatus();
     wsHandler.loop(now);
@@ -391,11 +382,7 @@ void WebUIPlugin::handleOTASettings(JsonDocument &request) {
         if (!request["channel"].isNull()) {
             controller->getSettings().setOTAChannel(request["channel"].as<String>() == "latest" ? "latest" : "nightly");
             ota->setReleaseUrl(RELEASE_URL + (controller->getSettings().getOTAChannel() == "latest" ? "latest" : "tag/nightly"));
-#ifdef GM_OTA_CHECK_RETRY
-            updateCheck.checkNow();
-#else
-            lastUpdateCheck = 0;
-#endif
+            checkRequested = true; // after the URL: loop() clears it before it reads the URL
         }
     }
     updateOTAStatus("Checking...");
@@ -1182,6 +1169,52 @@ void WebUIPlugin::updateOTAStatus(const String &version) {
         return;
     refreshStorage();
     sendOTAStatus();
+}
+
+void WebUIPlugin::startUpdateCheck() {
+    checkRequested = false;
+    checkUrl = ota->getReleaseUrl();
+    foundRelease = {};
+    checkState = CheckState::Running;
+    // On core 1, as in refreshStorage(). The stack is as large as the main loop's, which ran the TLS handshake before.
+    const BaseType_t created = xTaskCreatePinnedToCore(
+        [](void *param) {
+            static_cast<WebUIPlugin *>(param)->findLatestRelease();
+            vTaskDelete(NULL);
+        },
+        "UpdateCheck", UPDATE_CHECK_STACK_SIZE, this, 1, NULL, 1);
+    if (created != pdPASS) {
+        ESP_LOGW("WebUIPlugin", "No task to check for updates");
+        checkState = CheckState::Done; // a check that found nothing
+    }
+}
+
+// Runs in the task. Until it sets Done, checkUrl and foundRelease are the task's; after that they are loop()'s.
+void WebUIPlugin::findLatestRelease() {
+    const unsigned long started = millis();
+    foundRelease = ota->findLatestRelease(checkUrl);
+    ESP_LOGI("WebUIPlugin", "Checked for updates in %lu ms, %u bytes of stack left", millis() - started,
+             static_cast<unsigned>(uxTaskGetStackHighWaterMark(NULL)));
+    checkState = CheckState::Done;
+}
+
+void WebUIPlugin::finishUpdateCheck() {
+    checkState = CheckState::Idle;
+    if (checkRequested) {
+        return; // the channel changed meanwhile: this release is the old channel's, and loop() checks again
+    }
+    ota->setLatestRelease(foundRelease);
+    pluginManager->trigger("ota:update:status", "value", ota->isUpdateAvailable() || ota->isUpdateAvailable(true));
+#ifdef GM_OTA_CHECK_RETRY
+    updateCheck.checked(millis(), !ota->getCurrentVersion().isEmpty());
+    if (ota->getCurrentVersion().isEmpty()) {
+        ESP_LOGW("WebUIPlugin", "Update check found no release; next try in %lu s",
+                 static_cast<unsigned long>(updateCheck.waitMs() / 1000));
+    }
+#else
+    lastUpdateCheck = millis();
+#endif
+    updateOTAStatus(ota->getCurrentVersion());
 }
 
 void WebUIPlugin::refreshStorage() {

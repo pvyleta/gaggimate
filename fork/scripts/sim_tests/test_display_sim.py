@@ -502,6 +502,27 @@ class FirstUpdateCheckTests(SimTestCase):
             time.sleep(1)
         self.fail(f"no release known 30 s into the test: {settings}")
 
+    def test_the_main_loop_runs_on_during_a_check(self):
+        # The main loop sends evt:status. The sim's check takes 2.5 s and ends with a status of its own.
+        self.m.pump(3)  # a check that already runs ends
+        self.m.events.clear()
+        self.m.send({"tp": "req:ota-settings", "update": True, "channel": "latest"})
+        self.next_event("res:ota-settings", 10)  # the answer to the request
+        self.m.events.clear()
+        started = last = time.monotonic()
+        longest = 0
+        while time.monotonic() - started < 10:
+            message = self.m.receive(1) or {}
+            now = time.monotonic()
+            if message.get("tp") == "evt:status":
+                longest = max(longest, now - last)
+                last = now
+            # The answer can be followed by one with new storage figures; the check's comes after its 2.5 s.
+            if message.get("tp") == "res:ota-settings" and now - started > 2:
+                self.assertLess(max(longest, now - last), 1.5, "the status stopped during the check")
+                return
+        self.fail("the check did not end within 10 s")
+
 
 @fork_only
 class UpdateStandbyTests(SimTestCase):

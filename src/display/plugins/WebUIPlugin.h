@@ -26,6 +26,7 @@
 #include <display/util/PsramAllocator.h>
 
 constexpr size_t UPDATE_CHECK_INTERVAL = 30 * 60 * 1000;
+constexpr uint32_t UPDATE_CHECK_STACK_SIZE = 8192;
 constexpr size_t DNS_PERIOD = 50;
 constexpr unsigned long RESTART_DELAY = 2000; // long enough to send a lost packet of the reply again
 
@@ -104,6 +105,16 @@ class WebUIPlugin : public Plugin {
     void handleBLEScaleConnect(AsyncWebServerRequest *request);
     void handleBLEScaleInfo(AsyncWebServerRequest *request);
     void handleBLEScaleForget(AsyncWebServerRequest *request);
+    // The update check waits for GitHub for seconds, so a short task does it. loop() starts it and takes its result.
+    enum class CheckState : uint8_t { Idle, Running, Done };
+    void startUpdateCheck();
+    void findLatestRelease();
+    void finishUpdateCheck();
+    std::atomic<CheckState> checkState{CheckState::Idle};
+    std::atomic<bool> checkRequested{false}; // the channel changed: check at once
+    String checkUrl;
+    LatestRelease foundRelease;
+
     void updateOTAStatus(const String &version);
     void sendOTAStatus();
     void updateOTAProgress(uint8_t phase, int progress);
