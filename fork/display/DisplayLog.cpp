@@ -207,9 +207,12 @@ size_t DisplayLog::write(uint64_t from, uint64_t to) {
     char piece[PIECE_BYTES];
     while (file && from + written < to) {
         const size_t length = static_cast<size_t>(std::min<uint64_t>(sizeof(piece), to - from - written));
-        if (!_log.copy(from + written, piece, length) || file.write(reinterpret_cast<const uint8_t *>(piece), length) != length)
+        if (!_log.copy(from + written, piece, length))
             break;
-        written += length;
+        const size_t accepted = file.write(reinterpret_cast<const uint8_t *>(piece), length);
+        written += accepted; // a part too: it is in the file, and the next save must not write it again
+        if (accepted != length)
+            break;
     }
     file.close();
     return written;

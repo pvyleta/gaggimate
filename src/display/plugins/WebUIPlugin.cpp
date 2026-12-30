@@ -150,13 +150,14 @@ void WebUIPlugin::loop() {
     if (!serverRunning) {
         return;
     }
+    if (checkState == CheckState::Done) {
+        finishUpdateCheck();
+    }
+    // Read after finishUpdateCheck(), which stamps the check's end: an earlier time would count as 49 days past it.
     const unsigned long now = millis();
     // Start no update check while a process is active: a brew/steam/grind must not compete
     // with its TLS handshake for memory. isActive() is the reliable "a process is running" signal. Subtraction
     // (not now > last + interval) keeps the interval check millis()-rollover-safe.
-    if (checkState == CheckState::Done) {
-        finishUpdateCheck();
-    }
 #ifdef GM_OTA_CHECK_RETRY
     const bool checkDue = updateCheck.due(now);
 #else

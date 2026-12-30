@@ -37,9 +37,9 @@ In the module (`fork/display/SteamRefill.h`, `GM_STEAM_REFILL`), the pressure li
    10 C, and at 155 C the limit is 3.1 bar in place of 2. With no offset it is 2 C, 4.1 bar at 155 C. The 2 C is
    provisional until a steaming with pressure is recorded on the machine.
 3. **Nothing else changes.** The flow is the setting's. The controller still takes the lower of the duty for the flow and
-   the duty that holds the limit, so the pump fades out at the limit. A cutoff of 0 stays "no limit". The limit never
-   exceeds 5.1 bar, about the saturation pressure at 160 C. The steam assist still starts within 5 C of the steam target and
-   ends after 10 minutes.
+   the duty that holds the limit, so the pump fades out at the limit. A cutoff of 0 stays "no limit". The limit
+   follows the temperature up to 5.1 bar, about the saturation pressure at 160 C; a cutoff set higher still counts. The steam
+   assist still starts within 5 C of the steam target and ends after 10 minutes.
 
 ## Alternatives
 
