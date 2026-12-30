@@ -1642,6 +1642,11 @@ class DrinksScreenTest(SimTestCase):
         while not self.drinks_shown():
             self.assertLess(time.monotonic(), deadline, "the drinks never showed")
             time.sleep(2)
+        # They fade in over 0.6 s, and drinks_shown() is content before the end: wait until the ring's colour stays.
+        ring = None
+        while ring != (ring := self.pixel(*self.RING)):
+            self.assertLess(time.monotonic(), deadline, "the drinks never stopped fading in")
+            time.sleep(0.3)
 
     def brew(self, drink=None):
         self.home([drink or {"id": "t-a", "name": "A", "weight": 36}])
