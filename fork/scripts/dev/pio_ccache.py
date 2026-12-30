@@ -18,9 +18,14 @@ It wraps the process launch (SPAWN) rather than the CC and CXX variables:
   compile_commands.json is unchanged.
 A link through g++ goes through ccache too; ccache sees no -c and runs the linker directly. ccache refuses to cache
 sources with .incbin (the embedded web UI and controller images), so those are always compiled.
+
+-DLV_CONF_PATH holds the checkout's full path, which base_dir does not make relative, so in a new worktree ccache would run
+the preprocessor on every file of a display build before it finds the entry. The hook leaves that option out of the hash
+and puts the content of the file it names in.
 """
 
 import os
+import re
 import shutil
 
 Import("env")  # noqa: F821
@@ -39,9 +44,18 @@ if found and not env.get("CCACHE_SPAWN_WRAPPED"):  # noqa: F821
             name = name[:-4]
         return name.endswith(("-gcc", "-g++", "-cc", "-c++")) or name in ("gcc", "g++", "cc", "c++")
 
+    # From the options and not from a command's arguments: on Windows those can be in an @file.
+    flags = env.GetProjectOption("build_flags", "")  # noqa: F821
+    flags = " ".join(flags) if isinstance(flags, (list, tuple)) else flags
+    lv_conf = re.search(r'-DLV_CONF_PATH="?([^"\s]+)', flags.replace("\\", "/").replace('/"', '"'))
+    ccache_settings = {}
+    if lv_conf and os.path.isfile(lv_conf.group(1)):
+        ccache_settings = {"CCACHE_IGNOREOPTIONS": "-DLV_CONF_PATH=*", "CCACHE_EXTRAFILES": lv_conf.group(1)}
+
     def ccache_spawn(sh, escape, cmd, args, spawn_env):
         if args and is_compiler(args[0]):
             args = ["ccache"] + list(args)
+            spawn_env = {**spawn_env, **ccache_settings}
         return spawn(sh, escape, cmd, args, spawn_env)
 
     env["SPAWN"] = ccache_spawn  # noqa: F821
