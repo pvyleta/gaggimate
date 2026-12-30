@@ -2750,7 +2750,7 @@ class RemoteScreenTests(DrinksScreenTest):
         self.assertNotIn("Flush", texts[-1])
         self.assertEqual(sorted(f["ms"] for f in frames), [f["ms"] for f in frames])
         self.assertLess(frames[-1]["ms"] - frames[0]["ms"], 3500)
-        self.m.wait_for([condition("mode==water")], 5)
+        self.wait(["mode==water"], 5, "a tap on the sheet's Water")
 
     def test_info_names_the_build(self):
         info = self.get_json("/api/display/info")

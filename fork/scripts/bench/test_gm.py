@@ -873,6 +873,10 @@ class ScreenTests(unittest.TestCase):
         off = {"layer": "top", "type": "label", "d": 6, "x": 536, "y": 159, "w": 0, "h": 31, "text": "Gamma"}
         self.assertFalse(gm.mark_shown([off])[0]["shown"])
 
+    def test_a_recording_too_short_for_its_action_is_refused(self):
+        with self.assertRaises(gm.GmError):
+            gm.screen_record(None, 0.05, lambda: None)
+
     def test_find_ignores_case_and_takes_a_part(self):
         ui = self.ui()
         self.assertEqual(len(gm.screen_find(ui, "alp")), 1)

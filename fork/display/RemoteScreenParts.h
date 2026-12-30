@@ -36,7 +36,8 @@ class RemoteTouch {
         const std::lock_guard<std::mutex> hold(_lock);
         if (!_down)
             return false;
-        const uint32_t elapsed = now - _since;
+        // A `now` read before start() can get here after it: that is no time passed, not a wrap.
+        const uint32_t elapsed = static_cast<int32_t>(now - _since) < 0 ? 0 : now - _since;
         if (elapsed >= _ms) {
             _down = false;
             return false;

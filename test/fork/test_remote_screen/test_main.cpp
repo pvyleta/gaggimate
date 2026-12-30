@@ -30,6 +30,16 @@ void test_a_tap_stays_in_place_and_lifts() {
     TEST_ASSERT_FALSE(touch.at(1000, &x, &y)); // lifted for good, whatever the clock says later
 }
 
+void test_a_clock_read_before_the_start_does_not_lift_the_finger() {
+    RemoteTouch touch;
+    int16_t x = 0;
+    int16_t y = 0;
+    touch.start(67, 104, 67, 104, 0, 1000);
+    TEST_ASSERT_TRUE(touch.at(999, &x, &y)); // read by the driver just before the web task's start()
+    TEST_ASSERT_EQUAL(67, x);
+    TEST_ASSERT_TRUE(touch.at(1001, &x, &y));
+}
+
 void test_a_swipe_moves_in_a_straight_line() {
     RemoteTouch touch;
     int16_t x = 0;
@@ -103,6 +113,7 @@ int main() {
     UNITY_BEGIN();
     RUN_TEST(test_no_finger_until_one_is_put_down);
     RUN_TEST(test_a_tap_stays_in_place_and_lifts);
+    RUN_TEST(test_a_clock_read_before_the_start_does_not_lift_the_finger);
     RUN_TEST(test_a_swipe_moves_in_a_straight_line);
     RUN_TEST(test_a_swipe_leftwards_and_over_the_clocks_wrap);
     RUN_TEST(test_a_touch_never_holds_the_panel_for_long);
