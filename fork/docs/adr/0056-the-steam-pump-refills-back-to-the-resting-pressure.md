@@ -1,6 +1,6 @@
 # 56. In Steam the pump starts when the pressure falls, and refills back to the pressure from before
 
-- **Status:** Accepted. Host-tested and sim-tested; not yet tried on the machine, and its numbers are provisional (#86).
+- **Status:** Superseded by [ADR 58](0058-the-steam-pump-puts-back-what-leaves-while-the-wand-is-open.md)
 - **Date:** 2026-12-30
 - **Decided by:** Owner: "once pressure starts dropping we need to refill back to same pressure. There is no other way
   than that the water left through the wand" (2026-12-30, #86). The numbers, and what counts as the pressure from before
@@ -38,7 +38,7 @@ In the module (`fork/display/SteamRefill.h`, `GM_STEAM_REFILL`), replacing the r
    Cutoff again. While the pump runs the resting pressure stays as it was.
 4. **The resting pressure counts for no more than the saturation pressure at the steam target**, and that for no more
    than 5.1 bar. A boiler full of water therefore counts as holding its steam pressure: at a target of 155 C the pump
-   starts at 4.1 bar and stops at 4.4 bar.
+   starts at 4.1 bar and stops at 4.3 bar.
 5. **Nothing else changes.** Below the Steam Pump Cutoff the pump runs as before, and a cutoff of 0 stays "no limit". The
    steam assist still starts within 5 C of the steam target and ends after 10 minutes. The Temperature Offset no longer
    takes part.
