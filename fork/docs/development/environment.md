@@ -399,8 +399,7 @@ slot A image (`controller-stm32-blackpill-faulttest-a`) with the runner's Platfo
 `fork/sim-stm32/tests/`, one per CPU at once.
 `fork/scripts/ci/shard_robot.py` gives every file to exactly one shard, split by the seconds in
 `fork/sim-stm32/tests/weights.txt`, longest first; a file the weights do not list still runs, with a default weight.
-The weights (measured on CI runners on 2026-12-10) give each shard about 1,260 s of Robot files, and the two shards'
-jobs took 6.6 and 9.4 minutes that day (lab notebook). The test run prints a heartbeat line every 60 s (the Robot files
+The weights (measured on 2026-12-30) give each shard about 850 s of Robot files. The test run prints a heartbeat line every 60 s (the Robot files
 running, their CPU time, the newest output) and stops after `GM_STM32_TEST_LIMIT` seconds (1500 in CI), naming the
 files still running. When a shard fails or is cancelled, its build logs and Robot results are uploaded
 (`stm32-sim-results-1` and `-2`, kept 14 days). The tests wait in virtual time, so a slow runner makes them slower, not

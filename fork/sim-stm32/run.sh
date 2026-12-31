@@ -106,8 +106,13 @@ APP_UNUSED_VECTOR="$(addr "$APP_DIR/firmware.elf" 'gm_unused_vector')"
 APP_STACK_HOOK="$(addr "$APP_DIR/firmware.elf" 'vApplicationStackOverflowHook')"
 APP_PM_BOOT="$(addr "$APP_DIR/firmware.elf" 'gm_postmortem_boot()')"
 APP_GATE_OFF="$(addr "$APP_DIR/firmware.elf" 'gm_pump_gate_off()')"
+APP_LOOP="$(addr "$APP_DIR/firmware.elf" 'loop')"
+APP_CPS="$(addr "$APP_DIR/firmware.elf" 'PSM::cps()')"
 BL_RESET="$(addr "$BOOT_DIR/firmware.elf" 'Reset_Handler')"
 BL_UPDATE="$(addr "$BOOT_DIR/firmware.elf" 'boot::runUpdate(gm_slots::SlotState const*)')"
+
+python3 "$HERE/sleep_when_idle.py" "$APP_DIR/slot.bin" "$APP_LOOP" "$APP_CPS" "$OUT/slot.bin" ||
+    die "no image to simulate"
 
 LOG="$OUT/controller-log.txt"
 
@@ -135,7 +140,7 @@ mark() { # address, text, then NAME=0xADDRESS for each 32-bit word to log as it 
     printf '$sensors=@%s\n$plant=@%s\n$svd=@%s\n' "$HERE/gaggiuino_v3_sensors.repl" \
         "$HERE/gaggiuino_v3_plant.repl" "$SVD"
     printf '$repl=@%s\n$boot=@%s\n$slot=@%s\n$bootelf=@%s\n$appelf=@%s\n' \
-        "$HERE/blackpill_f411ce.repl" "$BOOT_DIR/firmware.bin" "$APP_DIR/slot.bin" \
+        "$HERE/blackpill_f411ce.repl" "$BOOT_DIR/firmware.bin" "$OUT/slot.bin" \
         "$BOOT_DIR/firmware.elf" "$APP_DIR/firmware.elf"
     echo "include @$HERE/gaggimate_blackpill.resc"
     # The plant's own lines (outputs, boiler, pressure) go into the controller log too, between the firmware's.

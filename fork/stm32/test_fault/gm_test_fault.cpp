@@ -163,7 +163,7 @@ class WatchedTaskStopper {
         _suspendedAt = xTaskGetTickCount();
         _suspended = next;
         // The uptime of the suspension, which the sim's tests compare with the stop's in the post-mortem record
-        // (fork/sim-stm32/tests/safety.robot).
+        // (fork/sim-stm32/tests/task_stalls.robot).
         gm_log('W', "test", "suspended task %s at %lu ms to stall slot %s", shortName, static_cast<unsigned long>(suspendedMs),
                task_watchdog::LABELS[slot]);
         return _state;
