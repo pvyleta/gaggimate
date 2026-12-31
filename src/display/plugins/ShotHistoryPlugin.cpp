@@ -35,6 +35,8 @@ constexpr float MAX_PLAUSIBLE_WEIGHT_DELTA = 5.0f; // grams per sample
 // Native scale flow older than this is ignored and vf falls back to the derived flow.
 constexpr unsigned long SCALE_FLOW_STALE_MS = 1000;
 
+constexpr unsigned long SLOW_OPEN_MS = 500; // creating a shot's file is logged from here on
+
 uint16_t encodeUnsigned(float value, float scale, uint16_t maxValue) {
     if (!std::isfinite(value)) {
         return 0;
@@ -134,34 +136,12 @@ void ShotHistoryPlugin::record() {
     bool shouldRecord = recording || extendedRecording;
 
     if (shouldRecord && (controller->getMode() == MODE_BREW || extendedRecording)) {
-        if (!isFileOpen) {
-            if (!fs->exists("/h")) {
-                fs->mkdir("/h");
+        if (sampleCount == 0) {
+            if (isFileOpen) { // of a long shot that ended just before this one started
+                currentFile.close();
+                isFileOpen = false;
             }
-            currentFile = fs->open("/h/" + currentId + ".slog", FILE_WRITE);
-            if (currentFile) {
-                isFileOpen = true;
-                // Prepare header
-                memset(&header, 0, sizeof(header));
-                header.magic = SHOT_LOG_MAGIC;
-                header.version = SHOT_LOG_VERSION;
-                header.reserved0 = (uint8_t)SHOT_LOG_SAMPLE_SIZE; // record sample size actually used
-                header.headerSize = SHOT_LOG_HEADER_SIZE;
-                header.sampleInterval = SHOT_LOG_SAMPLE_INTERVAL_MS;
-                header.fieldsMask = SHOT_LOG_FIELDS_MASK_ALL;
-                header.startEpoch = getTime();
-                Profile profile = controller->getProfileManager()->getSelectedProfile();
-                strncpy(header.profileId, profile.id.c_str(), sizeof(header.profileId) - 1);
-                header.profileId[sizeof(header.profileId) - 1] = '\0';
-                strncpy(header.profileName, profile.label.c_str(), sizeof(header.profileName) - 1);
-                header.profileName[sizeof(header.profileName) - 1] = '\0';
-                header.phaseTransitionCount = 0; // Initialize phase transition count
-                // Brew delay (ms) the shot ran with; round and clamp into the uint16_t field
-                double delayMs = currentBrewDelay > 0.0 ? currentBrewDelay + 0.5 : 0.0;
-                header.brewDelayMs = delayMs > 65535.0 ? 65535 : static_cast<uint16_t>(delayMs);
-                // Write header placeholder
-                currentFile.write(reinterpret_cast<const uint8_t *>(&header), sizeof(header));
-            }
+            prepareHeader();
         }
         // Derived weight flow (vf fallback, see selectWeightFlow): derive from the same non-negative weight we
         // store in sample.v so the two can never disagree, and skip the EMA update
@@ -218,10 +198,11 @@ void ShotHistoryPlugin::record() {
             }
         }
 
-        if (isFileOpen) {
-            if (ioBufferPos + sizeof(sample) > ioBuffer.size()) {
-                flushBuffer();
-            }
+        if (ioBufferPos + sizeof(sample) > ioBuffer.size() && (isFileOpen || openFile(currentId))) {
+            writeSamples(ioBufferPos);
+            ioBufferPos = 0;
+        }
+        if (ioBufferPos + sizeof(sample) <= ioBuffer.size()) {
             memcpy(ioBuffer.data() + ioBufferPos, &sample, sizeof(sample));
             ioBufferPos += sizeof(sample);
             sampleCount++;
@@ -275,70 +256,136 @@ void ShotHistoryPlugin::record() {
             }
         }
     }
-    if (!recording && !extendedRecording && isFileOpen) {
-        flushBuffer();
-        // Patch header with sampleCount and duration
-        header.sampleCount = sampleCount;
-        header.durationMs = millis() - shotStart;
-        header.finalExitReason = finalExitReason; // why the shot ended (last phase exit or manual abort)
-        float finalWeight = maxRecordedWeight;
-        header.finalWeight = finalWeight > 0.0f ? encodeUnsigned(finalWeight, WEIGHT_SCALE, WEIGHT_MAX_VALUE) : 0;
+    if (!recording && !extendedRecording && sampleCount > 0) {
+        saveShot();
+        sampleCount = 0;
+        ioBufferPos = 0;
+    }
+}
+
+void ShotHistoryPlugin::prepareHeader() {
+    memset(&header, 0, sizeof(header));
+    header.magic = SHOT_LOG_MAGIC;
+    header.version = SHOT_LOG_VERSION;
+    header.reserved0 = (uint8_t)SHOT_LOG_SAMPLE_SIZE; // record sample size actually used
+    header.headerSize = SHOT_LOG_HEADER_SIZE;
+    header.sampleInterval = SHOT_LOG_SAMPLE_INTERVAL_MS;
+    header.fieldsMask = SHOT_LOG_FIELDS_MASK_ALL;
+    header.startEpoch = getTime();
+    Profile profile = controller->getProfileManager()->getSelectedProfile();
+    strncpy(header.profileId, profile.id.c_str(), sizeof(header.profileId) - 1);
+    header.profileId[sizeof(header.profileId) - 1] = '\0';
+    strncpy(header.profileName, profile.label.c_str(), sizeof(header.profileName) - 1);
+    header.profileName[sizeof(header.profileName) - 1] = '\0';
+    header.phaseTransitionCount = 0; // Initialize phase transition count
+    // Brew delay (ms) the shot ran with; round and clamp into the uint16_t field
+    double delayMs = currentBrewDelay > 0.0 ? currentBrewDelay + 0.5 : 0.0;
+    header.brewDelayMs = delayMs > 65535.0 ? 65535 : static_cast<uint16_t>(delayMs);
+}
+
+bool ShotHistoryPlugin::openFile(const String &id) {
+    const unsigned long start = millis();
+    if (!fs->exists("/h")) {
+        fs->mkdir("/h");
+    }
+    currentFile = fs->open("/h/" + id + ".slog", FILE_WRITE);
+    isFileOpen = static_cast<bool>(currentFile);
+    const unsigned long took = millis() - start;
+    if (!isFileOpen) {
+        ESP_LOGE("ShotHistoryPlugin", "Could not create the log of shot %s", id.c_str());
+        return false;
+    }
+    if (took > SLOW_OPEN_MS) {
+        ESP_LOGW("ShotHistoryPlugin", "Creating the log of shot %s took %lu ms", id.c_str(), took);
+    }
+    currentFile.write(reinterpret_cast<const uint8_t *>(&header), sizeof(header));
+    return true;
+}
+
+// Making the file can take seconds, and the next shot may start meanwhile: startRecording() then resets the fields of the
+// shot, so all that this one still needs is copied first.
+void ShotHistoryPlugin::saveShot() {
+    const String id = currentId;
+    const float dose = shotDose;
+    header.sampleCount = sampleCount;
+    header.durationMs = millis() - shotStart;
+    header.finalExitReason = finalExitReason; // why the shot ended (last phase exit or manual abort)
+    const float finalWeight = maxRecordedWeight;
+    header.finalWeight = finalWeight > 0.0f ? encodeUnsigned(finalWeight, WEIGHT_SCALE, WEIGHT_MAX_VALUE) : 0;
+    const uint16_t avgTemp = tempSampleCount ? static_cast<uint16_t>(tempSumScaled / tempSampleCount) : 0;
+    const uint16_t maxPressure = maxPressureScaled;
+    const uint16_t avgFlow = positiveFlowCount ? static_cast<uint16_t>(flowSumScaled / positiveFlowCount) : 0;
+    const size_t bytes = ioBufferPos;
+
+    pluginManager->trigger("history:shot:recorded"); // final weight and pumped water are taken
+
+    const bool failedShot = header.durationMs <= 7500; // Exclude failed shots and flushes
+    if (failedShot && !isFileOpen) {
+        return;
+    }
+    if (!failedShot) {
+        controller->getSettings().setHistoryIndex(controller->getSettings().getHistoryIndex() + 1);
+    }
+
+    if (isFileOpen) { // a shot longer than the buffer: its header was written before the shot's end
+        writeSamples(bytes);
         currentFile.seek(0, SeekSet);
         currentFile.write(reinterpret_cast<const uint8_t *>(&header), sizeof(header));
-        currentFile.close();
-        isFileOpen = false;
-        pluginManager->trigger("history:shot:recorded"); // final weight and pumped water are written
-        unsigned long duration = header.durationMs;
-        if (duration <= 7500) { // Exclude failed shots and flushes
-            fs->remove("/h/" + currentId + ".slog");
-        } else {
-            controller->getSettings().setHistoryIndex(controller->getSettings().getHistoryIndex() + 1);
-            cleanupHistory();
+    } else if (openFile(id)) {
+        writeSamples(bytes);
+    } else {
+        return;
+    }
+    currentFile.close();
+    isFileOpen = false;
+    if (failedShot) {
+        fs->remove("/h/" + id + ".slog");
+        return;
+    }
+    cleanupHistory();
 
-            // Merge so notes saved during extended recording keep a user-entered dose
-            if (shotDose > 0.0f) {
-                JsonDocument notes(&psramAllocator);
-                loadNotes(currentId, notes);
-                if (notes["doseIn"].isNull() || notes["doseIn"].as<String>().isEmpty()) {
-                    notes["doseIn"] = String(shotDose, 1);
-                    saveNotes(currentId, notes);
-                }
-            }
-
-            // Always create a complete index entry via upsert.
-            // If an early entry exists, it gets overwritten with final data.
-            // If no early entry exists, a new one is appended.
-            ShotIndexEntry indexEntry{};
-            indexEntry.id = currentId.toInt();
-            indexEntry.timestamp = header.startEpoch;
-            indexEntry.duration = header.durationMs;
-            indexEntry.volume = header.finalWeight;
-            indexEntry.rating = 0;
-            indexEntry.flags = SHOT_FLAG_COMPLETED | (fs->exists(resolveNotesPath(currentId.toInt())) ? SHOT_FLAG_HAS_NOTES : 0);
-            strncpy(indexEntry.profileId, header.profileId, sizeof(indexEntry.profileId) - 1);
-            indexEntry.profileId[sizeof(indexEntry.profileId) - 1] = '\0';
-            strncpy(indexEntry.profileName, header.profileName, sizeof(indexEntry.profileName) - 1);
-            indexEntry.profileName[sizeof(indexEntry.profileName) - 1] = '\0';
-            indexEntry.avgTemp = tempSampleCount ? static_cast<uint16_t>(tempSumScaled / tempSampleCount) : 0;
-            indexEntry.maxPressure = maxPressureScaled;
-            indexEntry.avgFlow = positiveFlowCount ? static_cast<uint16_t>(flowSumScaled / positiveFlowCount) : 0;
-
-            if (!appendToIndex(indexEntry)) {
-                ESP_LOGE("ShotHistoryPlugin", "CRITICAL: Failed to add completed shot %u to index", indexEntry.id);
-            }
-
-            // Notify clients the shot is actually persisted. The brew process's
-            // isActive/isFinished state (used elsewhere for UI) can go inactive
-            // well before extended recording (BLE scale weight settling, see
-            // endRecording()) finishes writing this entry, so the dashboard
-            // listens for this event instead of inferring timing from that state.
-            if (pluginManager) {
-                Event savedEvent;
-                savedEvent.id = "evt:history-shot-saved";
-                savedEvent.setInt("id", indexEntry.id);
-                pluginManager->trigger(savedEvent);
-            }
+    // Merge so notes saved during extended recording keep a user-entered dose
+    if (dose > 0.0f) {
+        JsonDocument notes(&psramAllocator);
+        loadNotes(id, notes);
+        if (notes["doseIn"].isNull() || notes["doseIn"].as<String>().isEmpty()) {
+            notes["doseIn"] = String(dose, 1);
+            saveNotes(id, notes);
         }
+    }
+
+    // Always create a complete index entry via upsert.
+    // If an early entry exists, it gets overwritten with final data.
+    // If no early entry exists, a new one is appended.
+    ShotIndexEntry indexEntry{};
+    indexEntry.id = id.toInt();
+    indexEntry.timestamp = header.startEpoch;
+    indexEntry.duration = header.durationMs;
+    indexEntry.volume = header.finalWeight;
+    indexEntry.rating = 0;
+    indexEntry.flags = SHOT_FLAG_COMPLETED | (fs->exists(resolveNotesPath(id.toInt())) ? SHOT_FLAG_HAS_NOTES : 0);
+    strncpy(indexEntry.profileId, header.profileId, sizeof(indexEntry.profileId) - 1);
+    indexEntry.profileId[sizeof(indexEntry.profileId) - 1] = '\0';
+    strncpy(indexEntry.profileName, header.profileName, sizeof(indexEntry.profileName) - 1);
+    indexEntry.profileName[sizeof(indexEntry.profileName) - 1] = '\0';
+    indexEntry.avgTemp = avgTemp;
+    indexEntry.maxPressure = maxPressure;
+    indexEntry.avgFlow = avgFlow;
+
+    if (!appendToIndex(indexEntry)) {
+        ESP_LOGE("ShotHistoryPlugin", "CRITICAL: Failed to add completed shot %u to index", indexEntry.id);
+    }
+
+    // Notify clients the shot is actually persisted. The brew process's
+    // isActive/isFinished state (used elsewhere for UI) can go inactive
+    // well before extended recording (BLE scale weight settling, see
+    // endRecording()) finishes writing this entry, so the dashboard
+    // listens for this event instead of inferring timing from that state.
+    if (pluginManager) {
+        Event savedEvent;
+        savedEvent.id = "evt:history-shot-saved";
+        savedEvent.setInt("id", indexEntry.id);
+        pluginManager->trigger(savedEvent);
     }
 }
 
@@ -369,7 +416,6 @@ void ShotHistoryPlugin::startRecording() {
     lastActiveWeight = 0.0f;
     maxRecordedWeight = 0.0f;
     currentProfileName = controller->getProfileManager()->getSelectedProfile().label;
-    recording = true;
     extendedRecording = false;
     sampleCount = 0;
     ioBufferPos = 0;
@@ -383,6 +429,7 @@ void ShotHistoryPlugin::startRecording() {
     lastRecordedPhase = 0xFF;                                      // Invalid value to detect first phase
     finalExitReason = static_cast<uint8_t>(PhaseExitReason::NONE); // Reset shot-end reason
     shotDose = 0.0f;
+    recording = true; // last: the recorder's task samples from here on
 }
 
 unsigned long ShotHistoryPlugin::getTime() {
@@ -440,8 +487,8 @@ void ShotHistoryPlugin::endExtendedRecording() {
 }
 
 void ShotHistoryPlugin::recordPhaseTransition(uint8_t phaseNumber, uint16_t sampleIndex, uint8_t reason) {
-    // Only record if we have space and a valid header
-    if (header.phaseTransitionCount >= 12 || !isFileOpen) {
+    // Only record if we have space
+    if (header.phaseTransitionCount >= 12) {
         return;
     }
 
@@ -719,10 +766,9 @@ void ShotHistoryPlugin::loopTask(void *arg) {
     }
 }
 
-void ShotHistoryPlugin::flushBuffer() {
-    if (isFileOpen && ioBufferPos > 0) {
-        currentFile.write(ioBuffer.data(), ioBufferPos);
-        ioBufferPos = 0;
+void ShotHistoryPlugin::writeSamples(size_t bytes) {
+    if (currentFile.write(ioBuffer.data(), bytes) != bytes) {
+        ESP_LOGE("ShotHistoryPlugin", "Could not write all of a shot's log");
     }
 }
 
@@ -945,7 +991,7 @@ bool ShotHistoryPlugin::deleteAllHistory(size_t &deleted) {
 }
 
 const char *ShotHistoryPlugin::startAsyncDeleteAll() {
-    if (recording || extendedRecording || isFileOpen) {
+    if (recording || extendedRecording || isFileOpen || sampleCount > 0) {
         return "Recording in progress";
     }
     if (rebuildInProgress) {

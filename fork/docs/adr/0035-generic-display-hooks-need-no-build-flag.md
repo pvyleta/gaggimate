@@ -55,7 +55,9 @@ PR 412:
   (`HomeWifiLoss` in `src/display/util/HomeWifiRetry.h`); upstream keeps trying the home Wi-Fi without end;
 - since 2026-12-30 (#624): it opens as well when the home Wi-Fi is joined but the router leaves most questions unanswered for
   3 minutes, and closes only after the router has answered again (`HomeWifiUse`, `src/display/util/HomeWifiAnswer.h`). A
-  joined network without a router address counts as one that answers.
+  joined network without a router address counts as one that answers;
+- since 2026-12-31 (#648): `ShotHistoryPlugin` keeps a shot's samples in memory (32 KB of PSRAM, 4.5 minutes) and creates its
+  file when the shot ends. Upstream creates it at the first sample, which once held the samples back for 7 s.
 
 Everything else stays as ADR 28 and hard rule 3 say. The controller's code is not covered: the stock `controller` binary
 must stay identical.

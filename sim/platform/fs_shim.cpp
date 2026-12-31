@@ -10,6 +10,11 @@
 #include <sys/types.h>
 #include <unistd.h>
 
+#include <sim_clock.h>
+
+static uint32_t slowShotFileMs = 0;
+void gm_sim_slow_shot_file(uint32_t ms) { slowShotFileMs = ms; }
+
 namespace fs {
 
 std::string FS::hostPath(const char *logical) const {
@@ -63,6 +68,10 @@ File FS::open(const char *path, const char *mode, bool create) {
         size_t slash = host.find_last_of('/');
         if (slash != std::string::npos)
             makeHostDirs(host.substr(0, slash));
+        if (slowShotFileMs > 0 && host.size() > 5 && host.compare(host.size() - 5, 5, ".slog") == 0) {
+            gm_sim_sleep_us(static_cast<int64_t>(slowShotFileMs) * 1000);
+            slowShotFileMs = 0;
+        }
     }
 
     FILE *fp = fopen(host.c_str(), mode ? mode : "r");

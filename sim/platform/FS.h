@@ -14,6 +14,9 @@
 #define FILE_WRITE "w"
 #define FILE_APPEND "a"
 
+// The next shot log takes this long to open (POST /sim/shot-file, sim/main.cpp).
+void gm_sim_slow_shot_file(uint32_t ms);
+
 namespace fs {
 
 enum SeekMode { SeekSet = 0, SeekCur = 1, SeekEnd = 2 };
