@@ -45,6 +45,15 @@ void ProfileManager::setup() {
             _settings.setStartupProfile("");
         }
     }
+    _unread = listProfiles();
+}
+
+void ProfileManager::readAhead() {
+    if (_unread.empty())
+        return;
+    JsonDocument doc(&psramAllocator);
+    readProfile(_unread.back(), doc);
+    _unread.pop_back();
 }
 
 bool ProfileManager::ensureDirectory() const {
@@ -134,7 +143,7 @@ void ProfileManager::migrate(const std::vector<String> &existingProfiles) {
     }
 }
 
-std::vector<String> ProfileManager::listProfiles() {
+std::vector<String> ProfileManager::scanDirectory() {
     std::vector<String> uuids;
     File root = _fs->open(_dir);
     if (!root || !root.isDirectory()) {
@@ -143,22 +152,31 @@ std::vector<String> ProfileManager::listProfiles() {
         return uuids;
     }
 
-    File file = root.openNextFile();
-    while (file) {
-        String name = file.name();
-        if (name.endsWith(".json") && !fs_util::isHiddenPath(name)) {
+    // Names only: openNextFile() would open every profile.
+    bool isDir = false;
+    for (String name = root.getNextFileName(&isDir); !name.isEmpty(); name = root.getNextFileName(&isDir)) {
+        if (!isDir && name.endsWith(".json") && !fs_util::isHiddenPath(name)) {
             int start = name.lastIndexOf('/') + 1;
             int end = name.lastIndexOf('.');
             uuids.push_back(name.substring(start, end));
         }
-        file.close();
-        file = root.openNextFile();
     }
     // SPIFFS has a small open-file table; failing to close the directory
     // handle here exhausts it within ~30 list calls and causes subsequent
     // loadProfile open() calls to fail silently — the root cause of profiles
     // disappearing from the UI once the user has many of them on SD/SPIFFS.
     root.close();
+    return uuids;
+}
+
+std::vector<String> ProfileManager::listProfiles() {
+    std::vector<String> uuids;
+    {
+        std::lock_guard<std::mutex> guard(_filesMutex);
+        if (_ids.empty())
+            _ids = scanDirectory();
+        uuids = _ids;
+    }
 
     std::vector<String> ordered;
     auto stored = _settings.getProfileOrder();
@@ -176,15 +194,28 @@ std::vector<String> ProfileManager::listProfiles() {
     return ordered;
 }
 
-bool ProfileManager::loadProfile(const String &uuid, Profile &outProfile) {
+bool ProfileManager::readProfile(const String &uuid, JsonDocument &doc) {
+    std::lock_guard<std::mutex> guard(_filesMutex);
+    const auto known = _texts.find(uuid.c_str());
+    if (known != _texts.end())
+        return !deserializeJson(doc, known->second.c_str(), known->second.size());
+
     File file = _fs->open(profilePath(uuid), "r");
     if (!file)
         return false;
-
-    JsonDocument doc(&psramAllocator);
-    DeserializationError err = deserializeJson(doc, file);
+    PsramText text(file.size(), '\0');
+    const size_t length = file.read(reinterpret_cast<uint8_t *>(text.data()), text.size());
     file.close();
-    if (err)
+    // A file that did not read well is not kept: the next call tries it again.
+    if (length != text.size() || deserializeJson(doc, text.c_str(), text.size()))
+        return false;
+    _texts.emplace(uuid.c_str(), std::move(text));
+    return true;
+}
+
+bool ProfileManager::loadProfile(const String &uuid, Profile &outProfile) {
+    JsonDocument doc(&psramAllocator);
+    if (!readProfile(uuid, doc))
         return false;
 
     if (!parseProfile(doc.as<JsonObject>(), outProfile)) {
@@ -194,6 +225,34 @@ bool ProfileManager::loadProfile(const String &uuid, Profile &outProfile) {
     const auto &favoritedProfiles = _settings.getFavoritedProfiles();
     outProfile.favorite = std::find(favoritedProfiles.begin(), favoritedProfiles.end(), outProfile.id) != favoritedProfiles.end();
     return true;
+}
+
+bool ProfileManager::writeProfileFile(const String &uuid, JsonDocument &doc) {
+    std::lock_guard<std::mutex> guard(_filesMutex);
+    // Write a temp file and rename it over the profile, so a failed or interrupted write never truncates the old one.
+    const String path = profilePath(uuid);
+    // Its name is shorter than the profile's: a file system can take the one and refuse a longer one (LittleFS keeps the limit it
+    // was formatted with, 32 characters in images of some tools).
+    const String tmpPath = _dir + "/" + uuid + ".tmp";
+    File file = _fs->open(tmpPath, "w");
+    if (!file) {
+        ESP_LOGE("ProfileManager", "Could not create %s", tmpPath.c_str());
+        return false;
+    }
+
+    PsramText text(measureJson(doc), '\0');
+    serializeJson(doc, text.data(), text.size());
+    bool ok = file.write(reinterpret_cast<const uint8_t *>(text.data()), text.size()) == text.size();
+    file.close();
+    // FAT (SD card) cannot rename onto an existing file, LittleFS can; remove first only if the plain rename fails.
+    ok = ok && (_fs->rename(tmpPath, path) || (_fs->remove(path) && _fs->rename(tmpPath, path)));
+    if (!ok && _fs->exists(path)) // keep the temp file if the old profile is already gone
+        _fs->remove(tmpPath);
+    _texts.erase(PsramText(uuid.c_str()));
+    if (ok)
+        _texts.emplace(uuid.c_str(), std::move(text));
+    _ids.clear();
+    return ok;
 }
 
 bool ProfileManager::saveProfile(Profile &profile) {
@@ -211,27 +270,10 @@ bool ProfileManager::saveProfile(Profile &profile) {
 
     ESP_LOGI("ProfileManager", "Saving profile %s", profile.id.c_str());
 
-    // Write a temp file and rename it over the profile, so a failed or interrupted write never truncates the old one.
-    const String path = profilePath(profile.id);
-    // Its name is shorter than the profile's: a file system can take the one and refuse a longer one (LittleFS keeps the limit it
-    // was formatted with, 32 characters in images of some tools).
-    const String tmpPath = _dir + "/" + profile.id + ".tmp";
-    File file = _fs->open(tmpPath, "w");
-    if (!file) {
-        ESP_LOGE("ProfileManager", "Could not create %s", tmpPath.c_str());
-        return false;
-    }
-
     JsonDocument doc(&psramAllocator);
     JsonObject obj = doc.to<JsonObject>();
     writeProfile(obj, profile);
-
-    bool ok = serializeJson(doc, file) > 0;
-    file.close();
-    // FAT (SD card) cannot rename onto an existing file, LittleFS can; remove first only if the plain rename fails.
-    ok = ok && (_fs->rename(tmpPath, path) || (_fs->remove(path) && _fs->rename(tmpPath, path)));
-    if (!ok && _fs->exists(path)) // keep the temp file if the old profile is already gone
-        _fs->remove(tmpPath);
+    const bool ok = writeProfileFile(profile.id, doc);
     if (profile.id == selectedProfile.id) {
         selectedProfile = Profile{};
         loadSelectedProfile(selectedProfile);
@@ -260,10 +302,16 @@ bool ProfileManager::deleteProfile(const String &uuid) {
     if (hasProfileImage(uuid)) {
         _fs->remove(profile_image::path(uuid));
     }
+    std::lock_guard<std::mutex> guard(_filesMutex);
+    _texts.erase(PsramText(uuid.c_str()));
+    _ids.clear();
     return _fs->remove(profilePath(uuid));
 }
 
-bool ProfileManager::profileExists(const String &uuid) { return _fs->exists(profilePath(uuid)); }
+bool ProfileManager::profileExists(const String &uuid) {
+    std::lock_guard<std::mutex> guard(_filesMutex);
+    return _texts.find(uuid.c_str()) != _texts.end() || _fs->exists(profilePath(uuid));
+}
 
 bool ProfileManager::hasProfileImage(const String &uuid) {
     return profile_image::isValidId(uuid) && _fs->exists(profile_image::path(uuid));

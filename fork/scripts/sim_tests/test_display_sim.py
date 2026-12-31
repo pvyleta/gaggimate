@@ -283,6 +283,38 @@ class ProfileTests(SimTestCase):
         self.assertFalse(reply.get("error"), reply)
         self.assertNotIn(new_id, [p["id"] for p in self.profiles()])
 
+    @fork_only
+    def test_the_list_comes_from_memory_and_follows_every_change(self):
+        """#659: with the files moved away the list stays whole, also after a profile was saved, renamed and deleted."""
+        folder = os.path.join(os.path.dirname(os.environ["GM_SIM_LOG"]), "sim_data", "littlefs", "p")
+        away = folder + "-away"
+
+        def listed_without_files():
+            os.rename(folder, away)
+            try:
+                return {p["id"]: p["label"] for p in self.profiles()}
+            finally:
+                os.rename(away, folder)
+
+        before = {p["id"]: p["label"] for p in self.profiles()}
+        self.assertEqual(listed_without_files(), before)
+
+        profile = {k: v for k, v in self.default_profile().items() if k not in ("id", "selected", "favorite")}
+        for label in ("sim-test new", "sim-test renamed"):
+            profile["label"] = label
+            reply = self.m.request("req:profiles:save", {"profile": profile}, timeout=10)
+            self.assertFalse(reply.get("error"), reply)
+            profile["id"] = reply["profile"]["id"]
+            self.assertEqual({p["id"]: p["label"] for p in self.profiles()}, {**before, profile["id"]: label})
+            self.assertEqual(listed_without_files(), {**before, profile["id"]: label})
+            with open(os.path.join(folder, profile["id"] + ".json"), encoding="utf-8") as f:
+                self.assertEqual(json.load(f)["label"], label)
+
+        reply = self.m.request("req:profiles:delete", {"id": profile["id"]}, timeout=10)
+        self.assertFalse(reply.get("error"), reply)
+        self.assertEqual({p["id"]: p["label"] for p in self.profiles()}, before)
+        self.assertEqual(listed_without_files(), before)
+
     def test_the_utility_profiles_are_there(self):
         ids = {p["id"] for p in self.profiles()}
         self.assertTrue({"flush", "descale"} <= ids, ids)

@@ -924,6 +924,7 @@ void Controller::loop() {
 
     warnings.loop();
     pluginManager->loop();
+    profileManager->readAhead();
     buttons.loop(millis()); // deferred combo presses + long-press timing
 
     if (screenReady && !initialized) {
