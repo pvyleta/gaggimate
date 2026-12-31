@@ -108,7 +108,7 @@ warning question have drinks versions; the profile picker leads to the drinks. T
 
 Steam, Water and Grind from the sheet open their own screens in the drinks' look (`drinks/DrinksMode`, #423): the
 mode's icon in the first column, its number in the middle (the temperature, coloured cold blue to warm amber as it
-heats, the estimated ml of this pour while water runs, or the grind's seconds or grams), the target under it (a preset, set on the web: no minus or plus; after Stop, the ml poured beside it), and in the last column the steam's puff, or Start and Stop for water and the grind (Stop on the press, Start on a still tap). A swipe up stops what
+heats, the estimated ml of this pour while water runs, or the grind's seconds or grams), the target under it (a preset, set on the web: no minus or plus; after Stop, the ml poured beside it), and in the last column the steam's puff (a tap turns steam off and goes back to the drinks), or Start and Stop for water and the grind (Stop on the press, Start on a still tap). A swipe up stops what
 runs and goes back to the drinks.
 
 A drink can grind first (#424), when a grinder is set up: the first press (Start, the brew switch, the web) grinds,
