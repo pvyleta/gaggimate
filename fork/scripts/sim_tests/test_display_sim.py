@@ -2349,6 +2349,27 @@ class DrinksHomeTests(DrinksScreenTest):
         self.wait(["mode==brew"], 5, "the swipe up back to brew")
         self.wait_for_drinks("steam did not lead back to the drinks")
 
+    def test_a_tap_on_the_steam_screens_button_turns_steam_off(self):
+        """#685: while the boiler heats and once steam is ready."""
+        self.home([{"id": "t-a", "name": "A", "weight": 36}])
+        self.addCleanup(lambda: self.post("/sim/boiler?temp=93&hold=0"))
+        steam_temp = self.get_json("/api/settings")["targetSteamTemp"]
+        for temp, ready in ((93, False), (steam_temp, True)):
+            with self.subTest(ready=ready):
+                self.post("/sim/boiler?temp=93&hold=1")
+                self.wait_for_drinks("the drinks before steam")
+                self.sheet("steam")
+                self.wait(["mode==steam"], 5, "steam from the sheet")
+                self.post(f"/sim/boiler?temp={temp}&hold=1")
+                self.wait([f"temp>={temp - 1}"], 10, "the boiler's temperature")
+                time.sleep(1)
+                r, _g, _b = self.pixel(469 - 32, 104)  # inside the ring, beside the puff: cream once ready
+                self.assertEqual(r > 200, ready, f"the button's fill: {r}")
+                self.tap(*self.ACTION)
+                self.wait(["mode==brew"], 5, "the tap on the button turned steam off")
+        self.post("/sim/boiler?temp=93&hold=1")
+        self.wait_for_drinks("steam did not lead back to the drinks")
+
 
 @fork_only
 @unittest.skipUnless(WIDE, "the wide display's drinks shot (GM_SIM_ENV=display-sim-wide)")

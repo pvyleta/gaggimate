@@ -11,8 +11,8 @@ class DefaultUI;
 // Steam, hot water and grinding from the drinks sheet, in the drinks' look (#423): the mode's icon in the first
 // column, its number big in the middle (the temperature, coloured from cold blue to warm amber as it heats, the ml
 // while water pours, or the grind), its target under it with minus and plus, and in the last column what the mode does: Ready
-// once steam is hot, Start and Stop for water and the grind. A swipe up goes back to the drinks. Covers upstream's mode screens
-// while the machine is in one of these modes.
+// once steam is hot (a tap turns steam off), Start and Stop for water and the grind. A swipe up goes back to the drinks.
+// Covers upstream's mode screens while the machine is in one of these modes.
 class DrinksMode {
   public:
     DrinksMode(Controller *controller, DefaultUI *ui);
@@ -29,6 +29,7 @@ class DrinksMode {
     void build();
     void show(int mode);
     void update();
+    void leave(); // stops what runs and goes back to the drinks
     bool updatePour();
     void setNumber(const char *text, bool temperature);
     void setAction(bool running);

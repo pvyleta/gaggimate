@@ -237,9 +237,11 @@ void DrinksMode::update() {
             const int state = hot ? 1 : 0;
             if (state != _actionState) {
                 _actionState = state;
-                // Steam has no start: the wand's valve is the control. The circle tells when the steam is ready.
-                lv_obj_clear_flag(_action, LV_OBJ_FLAG_CLICKABLE);
+                // Steam has no start: the wand's valve is the control. The circle tells when the steam is ready, and a
+                // tap on it, heating or ready, turns steam off.
+                lv_obj_add_flag(_action, LV_OBJ_FLAG_CLICKABLE);
                 lv_obj_set_style_bg_opa(_action, hot ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+                lv_obj_set_style_bg_opa(_action, hot ? LV_OPA_COVER : LV_OPA_40, LV_STATE_PRESSED);
                 lv_label_set_text(_actionGlyph, "");
                 lv_obj_set_style_img_recolor(_actionPuff, hot ? lv_color_black() : kCream, 0);
                 setHidden(_actionPuff, false);
@@ -319,6 +321,7 @@ void DrinksMode::setAction(bool running) {
     setHidden(_actionPuff, true);
     lv_obj_add_flag(_action, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_style_bg_opa(_action, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_opa(_action, LV_OPA_COVER, LV_STATE_PRESSED);
     lv_obj_set_style_text_color(_actionGlyph, running ? kStopRed : lv_color_black(), 0);
     lv_label_set_text(_actionGlyph, running ? LV_SYMBOL_STOP : LV_SYMBOL_PLAY);
     lv_obj_align(_actionGlyph, LV_ALIGN_CENTER, running ? 0 : 3, 0);
@@ -336,14 +339,18 @@ void DrinksMode::showBadge(const char *word, lv_color_t colour, float progress) 
     setHidden(_actionLabel, word != nullptr);
 }
 
+void DrinksMode::leave() {
+    if (_controller->isActive())
+        _controller->deactivate(); // steam, water or the grind stops before the drinks come back
+    _controller->setMode(MODE_BREW);
+}
+
 void DrinksMode::onGesture(lv_event_t *e) {
     auto *self = static_cast<DrinksMode *>(lv_event_get_user_data(e));
     if (lv_indev_get_gesture_dir(lv_indev_get_act()) != LV_DIR_TOP)
         return;
     lv_indev_wait_release(lv_indev_get_act());
-    if (self->_controller->isActive())
-        self->_controller->deactivate(); // water or the grind stops before the drinks come back
-    self->_controller->setMode(MODE_BREW);
+    self->leave();
 }
 
 void DrinksMode::onMinus(lv_event_t *e) {
@@ -365,7 +372,8 @@ void DrinksMode::onPlus(lv_event_t *e) {
 }
 
 void DrinksMode::onAction(lv_event_t *e) {
-    // Stop on the press, as the shot's; Start on a tap's lift, so that a swipe begun on it runs nothing.
+    // Stop on the press, as the shot's; Start on a tap's lift, so that a swipe begun on it runs nothing. Steam goes off on
+    // the lift too: a finger still down as the shot's summary gives way to this screen must not turn it off.
     auto *self = static_cast<DrinksMode *>(lv_event_get_user_data(e));
     const bool press = lv_event_get_code(e) == LV_EVENT_PRESSED;
     if (press && self->_actionState == 3) {
@@ -379,6 +387,8 @@ void DrinksMode::onAction(lv_event_t *e) {
             self->_controller->activateGrind();
         else
             self->_controller->activate();
+    } else if (!press && self->_shownMode == MODE_STEAM) {
+        self->leave();
     }
     self->_lastUpdateMs = lv_tick_get() - kUpdateMs;
 }
