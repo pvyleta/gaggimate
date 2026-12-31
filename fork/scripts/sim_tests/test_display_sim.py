@@ -2208,6 +2208,41 @@ class DrinksHomeTests(DrinksScreenTest):
             self.tap(268, 200, 268, 30)
             self.wait(["mode==brew"], 5, "back to the drinks")
 
+    def poured_ml(self):
+        """The ml on the water screen: the number while water pours, the line under it after Stop."""
+        texts = [o["text"] for o in gm.screen_texts(gm.screen_capture(self.m)[0])]
+        if "ml" in texts:
+            return max(int(t) for t in texts if t.isdigit())
+        return next((int(t.split(" ml ")[0]) for t in texts if " ml " in t), None)
+
+    def test_water_shows_the_ml_of_each_pour(self):
+        """#677"""
+        self.home([{"id": "t-a", "name": "A", "weight": 36}])
+        self.sheet("water")
+        self.wait(["mode==water"], 5, "water from the sheet")
+        self.assertIsNone(self.poured_ml(), "an amount before any water")
+        self.tap(*self.ACTION)
+        self.wait(["process.active==true"], 5, "Start")
+        time.sleep(4)
+        early = self.poured_ml()
+        time.sleep(4)
+        late = self.poured_ml()
+        self.assertGreater(early, 0)
+        self.assertGreater(late, early)
+        self.tap(*self.ACTION)
+        self.wait(["process.active==false"], 5, "Stop")
+        time.sleep(2)
+        poured = self.poured_ml()
+        self.assertGreaterEqual(poured, late, "the amount stays after Stop")
+        self.tap(*self.ACTION)
+        self.wait(["process.active==true"], 5, "Start again")
+        time.sleep(1.5)
+        self.assertLess(self.poured_ml(), poured, "the second pour counts from its own start")
+        self.tap(*self.ACTION)
+        self.wait(["process.active==false"], 5, "Stop again")
+        self.tap(268, 200, 268, 30)
+        self.wait(["mode==brew"], 5, "back to the drinks")
+
     def test_steam_shows_its_temperature_in_the_drinks_look(self):
         self.home([{"id": "t-a", "name": "A", "weight": 36}])
         # Steam heats the boiler while the pictures are read, and over a hot boiler the big number shows, not the drinks.

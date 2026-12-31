@@ -103,6 +103,7 @@ SCREENS = [
     ("H2", "steam-ready", "Steam, ready", ""),
     ("H3", "water", "Water", "Sheet"),
     ("H4", "water-running", "Water, running", "Start"),
+    ("H7", "water-poured", "Water, stopped", "Stop"),
     ("H5", "grind", "Grind", "Sheet, with a grinder set up"),
     ("H6", "grind-running", "Grind, running", "Start"),
     ("I1", "flush", "Flush", "Sheet"),
@@ -423,6 +424,9 @@ class Gallery:
             self.tap(*ACTION, 2.5)
             self.snap(f"{mode}-running")
             self.tap(*ACTION)
+            if mode == "water":
+                time.sleep(1)
+                self.snap("water-poured")
             self.swipe(268, 200, 268, 30)
             self.wait("mode==brew")
 
