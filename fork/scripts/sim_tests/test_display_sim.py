@@ -226,6 +226,28 @@ class BrewTests(SimTestCase):
         self.assertTrue(6 <= max(pressures) <= 12.5, f"peak pressure {max(pressures)}")
         self.assertLess(abs(sum(temps) / len(temps) - target), 5)
 
+    @fork_only
+    def test_a_shot_log_starts_with_the_shot_when_its_file_is_slow_to_open(self):
+        """#648: on the display, making the file once took 7 s."""
+        self.select_profile(self.default_profile()["id"])
+        self.heat_for_brew()
+        status, _headers, body = self.m.http("POST", "/sim/shot-file?open=3000")
+        self.assertEqual(status, 200, body)
+        self.m.events.clear()
+        self.m.send({"tp": "req:process:activate", "ignoreWarnings": True})
+        self.wait(["process.active==true"], 10, "the brew starts")
+        self.m.pump(12)
+        self.m.send({"tp": "req:process:deactivate"})
+        saved = self.next_event("evt:history-shot-saved", 30)
+
+        header, samples = gm.fetch_shot(self.m, int(saved["id"]))
+        self.assertFalse(header["incomplete"], header)
+        times = [s["time_ms"] for s in samples]
+        self.assertLess(times[0], 1000)
+        self.assertLess(max(b - a for a, b in zip(times, times[1:])), 1000)
+        self.assertEqual(header["phases"][0]["sample"], 0, header["phases"])
+        self.assertLess(header["duration_s"], 20)
+
     def test_a_brew_stopped_early_ends_at_once(self):
         self.select_profile(self.default_profile()["id"])
         self.heat_for_brew()
@@ -1034,6 +1056,25 @@ class KitchenScaleCalibrationTests(SimTestCase):
             self.assertEqual(set(self.newest_shot_ids()), before)
         finally:
             self.remove_profile(profile["id"])
+
+    @fork_only
+    def test_the_log_of_a_shot_longer_than_the_modules_buffer_is_whole(self):
+        """The module keeps 4.5 minutes of samples before it writes the file (ShotHistoryPlugin.h)."""
+        profile = {"id": "long-run", "label": "Long run", "type": "pro", "temperature": 30,
+                   "phases": [self.pressure_phase(f"Part {i + 1}", "brew", 100, 1, "instant") for i in range(3)]}
+        try:
+            self.run_profile(profile)
+            self.wait(["process.active==false"], 320, "the run ends by itself")
+            saved = self.next_event("evt:history-shot-saved", 30)
+        finally:
+            self.remove_profile(profile["id"])
+        header, samples = gm.fetch_shot(self.m, int(saved["id"]))
+        self.assertFalse(header["incomplete"], header)
+        self.assertGreater(header["duration_s"], 295)
+        times = [s["time_ms"] for s in samples]
+        self.assertLess(times[0], 1000)
+        self.assertLess(max(b - a for a, b in zip(times, times[1:])), 1000)
+        self.assertEqual([p["name"] for p in header["phases"]], ["Part 1", "Part 2", "Part 3"])
 
     def test_a_run_holds_the_pressure_for_its_time_after_reaching_it(self):
         profile = {"id": "pump-flow-calibration-run", "label": "[Calibration] 9 bar, 10 s", "type": "pro",

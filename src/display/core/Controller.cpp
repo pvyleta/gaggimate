@@ -1972,7 +1972,7 @@ void Controller::afterDeactivate() {
                !static_cast<BrewProcess *>(lastProcess.get())->isUtility();
     }
     if (!shot)
-        comms.tare(); // shots tare on history:shot:recorded, once their final weight is written
+        comms.tare(); // shots tare on history:shot:recorded, once their final weight is taken
     relaxPending = true;
     relaxRequestedAt = millis();
 }
