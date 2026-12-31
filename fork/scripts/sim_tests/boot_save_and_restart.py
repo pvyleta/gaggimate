@@ -2,7 +2,7 @@
 
 import json
 import os
-import time
+import simtime as time
 import unittest
 import urllib.error
 import urllib.parse

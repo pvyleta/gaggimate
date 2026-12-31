@@ -30,14 +30,14 @@
 #                                        (T-85); exits non-zero if one fails. --upstream: the same tests on
 #                                        upstream's firmware at REF (default: the merge base with upstream/master),
 #                                        without the fork's features, built with this checkout's web UI bundle.
-#                                        After --: run_suite.py's -k PATTERN (as unittest's) or --shard N/M, -v, -f
+#                                        After --: run_suite.py's -k PATTERN (as unittest's), -v, -f, --jobs N, --speed X
 #   fork/scripts/sim.sh status                show which checkout's simulator runs, and which runs are queued
 #   fork/scripts/sim.sh stop [--force]        stop this checkout's simulator, and cancel its runs that have not started yet;
 #                                        --force also stops another checkout's simulator
 #   fork/scripts/sim.sh webui                 rebuild the web UI bundle now
 #   fork/scripts/sim.sh reset                 delete this checkout's sim_data/
 #
-# Only one display simulator runs at a time, because every one listens on port 8080: run, shot and test take turns.
+# run, shot and test take turns: the simulators of run and shot listen on port 8080, those of test on free ports.
 # Until `wait` returns, port 8080 may be another checkout's simulator. A checkout with an older copy of this script does not
 # queue, and its stop stops any simulator.
 #

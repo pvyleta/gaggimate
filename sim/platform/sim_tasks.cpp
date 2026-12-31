@@ -1,6 +1,7 @@
 #include "sim_tasks.h"
 
 #include "freertos/queue.h"
+#include "sim_clock.h"
 
 #include <chrono>
 #include <condition_variable>
@@ -60,7 +61,7 @@ void gm_sim_sleep(uint32_t ms) {
         holding = false;
         lock().unlock();
     }
-    std::this_thread::sleep_for(std::chrono::milliseconds(ms));
+    std::this_thread::sleep_for(gm_sim_wait(ms * 1000LL));
     if (held) {
         lock().lock();
         holding = true;
@@ -89,7 +90,7 @@ BaseType_t xQueueSend(QueueHandle_t queue, const void *item, TickType_t) {
 BaseType_t xQueueReceive(QueueHandle_t queue, void *out, TickType_t wait) {
     if (queue->items.empty() && holding) {
         std::unique_lock<std::mutex> held(lock(), std::adopt_lock);
-        queued().wait_for(held, std::chrono::milliseconds(wait), [queue] { return !queue->items.empty(); });
+        queued().wait_for(held, gm_sim_wait(wait * 1000LL), [queue] { return !queue->items.empty(); });
         held.release();
     }
     if (queue->items.empty())

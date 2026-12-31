@@ -4,7 +4,7 @@ import http.client
 import json
 import os
 import re
-import time
+import simtime as time
 import unittest
 import urllib.request
 
