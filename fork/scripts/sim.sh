@@ -30,14 +30,14 @@
 #                                        (T-85); exits non-zero if one fails. --upstream: the same tests on
 #                                        upstream's firmware at REF (default: the merge base with upstream/master),
 #                                        without the fork's features, built with this checkout's web UI bundle.
-#                                        After --: run_suite.py's -k PATTERN (as unittest's) or --shard N/M, -v, -f
+#                                        After --: run_suite.py's -k PATTERN (as unittest's), -v, -f, --jobs N, --real-clock
 #   fork/scripts/sim.sh status                show which checkout's simulator runs, and which runs are queued
 #   fork/scripts/sim.sh stop [--force]        stop this checkout's simulator, and cancel its runs that have not started yet;
 #                                        --force also stops another checkout's simulator
 #   fork/scripts/sim.sh webui                 rebuild the web UI bundle now
 #   fork/scripts/sim.sh reset                 delete this checkout's sim_data/
 #
-# Only one display simulator runs at a time, because every one listens on port 8080: run, shot and test take turns.
+# run, shot and test take turns: the simulators of run and shot listen on port 8080, those of test on free ports.
 # Until `wait` returns, port 8080 may be another checkout's simulator. A checkout with an older copy of this script does not
 # queue, and its stop stops any simulator.
 #
@@ -57,7 +57,7 @@
 #                                        build, then run the Robot tests in fork/sim-stm32/tests/ with renode-test; exits
 #                                        non-zero if one fails. Also builds the test-fault slot A image
 #                                        (env:controller-stm32-blackpill-faulttest-a) into .pio/build-faulttest for
-#                                        fault_traps.robot and safety.robot. Without files: every file, longest
+#                                        the tests that stop the controller. Without files: every file, longest
 #                                        first by tests/weights.txt, leaving out the tests tagged slow unless --slow
 #                                        (pull-request CI leaves them out; the nightly CI run and the checks before a
 #                                        release run them, fork/sim-stm32/README.md). --shard N/M: the same for CI's shard N
@@ -112,10 +112,6 @@ if ! in_wsl && [[ "$(uname -s)" != Linux ]]; then
     if [[ "${1:-}" == shot && -n "${2:-}" ]]; then set -- shot "$(to_wsl "$2")" "${@:3}"; fi
     distro=()
     [[ -n "${GM_SIM_DISTRO:-}" ]] && distro=(-d "$GM_SIM_DISTRO")
-    # WSL hands on only the variables that WSLENV names, so a build time the caller pinned would not reach do_build.
-    if [[ -n "${SOURCE_DATE_EPOCH:-}" ]]; then
-        export SOURCE_DATE_EPOCH WSLENV="${WSLENV:+$WSLENV:}SOURCE_DATE_EPOCH"
-    fi
     # -e runs bash directly; without it wsl.exe hands the line to a login shell, which expands $ and quotes again.
     exec env MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' wsl.exe "${distro[@]}" --cd "$(pwd -W)" -e bash "$wsl_script" "${wide[@]}" "$@"
 fi
@@ -158,7 +154,7 @@ RENODE_SHA256=ac94177678f0ad8f76f0a95bb1b8ad666b448d9a71545b1a06c80b3a847f8d9c
 RENODE_DIR="$HOME/.local/opt/renode_$RENODE_VERSION-portable"
 RENODE_VENV="$HOME/.venvs/renode"
 STM32_ENVS=(stm32-bootloader controller-stm32-blackpill-a)
-# The test-fault slot A image for fork/sim-stm32/tests/fault_traps.robot and safety.robot. A build folder of its own: the extra
+# The test-fault slot A image for the Robot files that stop the controller (SETUP_FAULTTEST). A build folder of its own: the extra
 # flag changes PlatformIO's project checksum, which would otherwise wipe .pio/build and the normal images in it. Fault 3 ten
 # seconds after boot; each test writes the kind it wants into the image's RAM.
 STM32_FAULTTEST_ENV=controller-stm32-blackpill-faulttest-a
@@ -395,19 +391,15 @@ build_locked() {
     create_generated_sources
     # Linux git cannot read a worktree made by Windows git, and the copy has no git data, so the build prints "not a
     # git repository" and stamps an empty version. Harmless here: the simulator's update code is a stub.
-    # A fixed build time (SOURCE_DATE_EPOCH, read by scripts/auto_firmware_version.py and GCC) keeps src/version.h the
-    # same from one build to the next; with the current time, every build would recompile the files that include it. Nothing
-    # in the firmware reads BUILD_TIMESTAMP. HEAD's commit time would be nicer, but git cannot read this worktree here.
-    local epoch="${SOURCE_DATE_EPOCH:-0}"
     if [[ "$SRC" == "$ROOT" ]]; then
-        (cd "$ROOT" && SOURCE_DATE_EPOCH="$epoch" PLATFORMIO_WORKSPACE_DIR="$WORKSPACE" "$PIO" run -e "$SIM_ENV")
+        (cd "$ROOT" && PLATFORMIO_WORKSPACE_DIR="$WORKSPACE" "$PIO" run -e "$SIM_ENV")
         return
     fi
     # Compiler messages name the copy's files. Name the checkout's instead, so that a fix goes where it is kept.
     local from to
     from="$(printf '%s/' "$SRC" | sed 's/[][\.*^$|]/\\&/g')"
     to="$(printf '%s/' "$ROOT" | sed 's/[\&|]/\\&/g')"
-    (cd "$SRC" && SOURCE_DATE_EPOCH="$epoch" PYTHONUNBUFFERED=1 PLATFORMIO_WORKSPACE_DIR="$WORKSPACE" \
+    (cd "$SRC" && PYTHONUNBUFFERED=1 PLATFORMIO_WORKSPACE_DIR="$WORKSPACE" \
         "$PIO" run -e "$SIM_ENV") 2>&1 | sed -u "s|$from|$to|g"
 }
 
@@ -529,7 +521,7 @@ build_upstream() {
             cp -p "$SRC/$assets/$file" "$UPSTREAM_TREE/$assets/"
     done
     create_generated_sources "$UPSTREAM_TREE"
-    (cd "$UPSTREAM_TREE" && SOURCE_DATE_EPOCH=0 PYTHONUNBUFFERED=1 PLATFORMIO_WORKSPACE_DIR="$UPSTREAM_WORKSPACE" \
+    (cd "$UPSTREAM_TREE" && PYTHONUNBUFFERED=1 PLATFORMIO_WORKSPACE_DIR="$UPSTREAM_WORKSPACE" \
         "$PIO" run -e display-sim)
 }
 

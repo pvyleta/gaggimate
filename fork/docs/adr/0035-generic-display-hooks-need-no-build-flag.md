@@ -39,10 +39,6 @@ PR 412:
 - `in_menu` follows the screen about to show (`targetScreen`), so that a new screen does not draw the wrong icon first;
 - since 2026-12-26 (#541): `WebUIPlugin::serveWebAsset()` waits, 0.25 s at most for each piece of a file, for core 0's idle
   task when that is overdue (`src/display/util/IdleTurn.h`);
-- since 2026-12-27 (#544): a settings save with `restart` restarts from `WebUIPlugin::loop()` 2 s later. In the handler, the
-  restart came before the reply was sent, and the web UI showed "Saving failed";
-- since 2026-12-28 (#556; from 2026-12-26 on the wide display only, #532): `setup()` lets `malloc()` take blocks of 256 bytes
-  and more from PSRAM (`src/display/util/PsramWsBuffer.h`), so that a page load does not use up Wi-Fi's internal memory;
 - since 2026-12-28 (#534): `WebUIPlugin` reads how full the storage is in a short task. LittleFS walks the whole file system
   for it, which held the main loop after each update check with a page open;
 - since 2026-12-30 (#534): `WebUIPlugin` checks for updates in a short task. The check waits for GitHub, for 3 to 12 s in
@@ -59,7 +55,11 @@ PR 412:
   (`HomeWifiLoss` in `src/display/util/HomeWifiRetry.h`); upstream keeps trying the home Wi-Fi without end;
 - since 2026-12-30 (#624): it opens as well when the home Wi-Fi is joined but the router leaves most questions unanswered for
   3 minutes, and closes only after the router has answered again (`HomeWifiUse`, `src/display/util/HomeWifiAnswer.h`). A
-  joined network without a router address counts as one that answers.
+  joined network without a router address counts as one that answers;
+- since 2026-12-31 (#648): `ShotHistoryPlugin` keeps a shot's samples in memory (32 KB of PSRAM, 4.5 minutes) and creates its
+  file when the shot ends. Upstream creates it at the first sample, which once held the samples back for 7 s;
+- since 2026-12-31 (#659): `ProfileManager` keeps the profile files in PSRAM, read one per pass of the main loop after the
+  start. Reading them all for each web page held up the live values for 1 to 4 s.
 
 Everything else stays as ADR 28 and hard rule 3 say. The controller's code is not covered: the stock `controller` binary
 must stay identical.

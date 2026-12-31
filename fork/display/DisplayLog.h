@@ -8,6 +8,7 @@
 
 #include "DisplayLogText.h"
 #include "LogStore.h"
+#include "MachineLog.h"
 #include <Arduino.h>
 #include <atomic>
 #include <cstdarg>
@@ -34,11 +35,11 @@ class DisplayLog : public Plugin {
   private:
     DisplayLog() = default;
 
-    static constexpr size_t PSRAM_BYTES = 256 * 1024;
-    static constexpr size_t FILE_BYTES = 64 * 1024;     // the newer file becomes the older one at this size
+    static constexpr size_t PSRAM_BYTES = 512 * 1024;
+    static constexpr size_t FILE_BYTES = 128 * 1024;    // the newer file becomes the older one at this size
     static constexpr size_t MAX_SAVE_BYTES = 32 * 1024; // of one save; a flood of lines is not worth more of the flash
     static constexpr size_t PIECE_BYTES = 512;
-    static constexpr unsigned long STATE_MS = 60000;
+    static constexpr unsigned long WIFI_MS = 5000; // how often the Wi-Fi is looked at
     static constexpr const char *NEWER = "/log.txt";
     static constexpr const char *OLDER = "/log-old.txt";
 
@@ -52,7 +53,14 @@ class DisplayLog : public Plugin {
     std::atomic<bool> _saving{false};
     bool _saveFailed = false;
     bool _updating = false;
-    unsigned long _stateAt = 0;
+
+    gm::MachineLog _machine;
+    gm::StateTimer _stateTimer;
+    unsigned long _wifiAt = 0;
+    int _weakest = 0; // the home Wi-Fi's signal since the last state line, dBm; 0: none yet
+    int _strongest = 0;
+    unsigned long _passAt = 0;
+    unsigned long _longestPass = 0; // of the main loop since the last state line, ms
 
     gm::WordWatch _command{"SHOWLOG\n"};
     std::atomic<Print *> _port{nullptr};
@@ -64,7 +72,11 @@ class DisplayLog : public Plugin {
     void startSave();
     void save();
     size_t write(uint64_t from, uint64_t to);
+    void logMachine(unsigned long now);
+    void watchState(unsigned long now);
     void logState();
+    void logStart();
+    bool isBusy() const;
     void sendPiece();
 };
 

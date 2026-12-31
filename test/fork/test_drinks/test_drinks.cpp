@@ -90,12 +90,6 @@ void test_bad_lists_are_refused() {
     TEST_ASSERT_EQUAL(Error::BadWeight, validate(std::vector<Drink>{make("a", 4.9f)}, anyProfile));
     TEST_ASSERT_EQUAL(Error::BadWeight, validate(std::vector<Drink>{make("a", 500.1f)}, anyProfile));
     TEST_ASSERT_EQUAL(Error::BadWeight, validate(std::vector<Drink>{make("a", -1)}, anyProfile));
-
-    d = make("a", 36);
-    d.steamTimeoutMin = 0;
-    TEST_ASSERT_EQUAL(Error::BadTimeout, validate(std::vector<Drink>{d}, anyProfile));
-    d.steamTimeoutMin = kMaxSteamTimeoutMin + 1;
-    TEST_ASSERT_EQUAL(Error::BadTimeout, validate(std::vector<Drink>{d}, anyProfile));
 }
 
 void test_every_error_has_a_text() {
@@ -127,8 +121,7 @@ void test_a_name_is_cut_on_a_character_boundary() {
 }
 
 void test_a_file_keeps_its_good_drinks() {
-    Drink wide = make("b", 36);
-    wide.steamTimeoutMin = 45; // as a newer build with wider limits might write
+    Drink wide = make("b", kMaxWeightG + 100); // as a newer build with wider limits might write
     Drink gone = make("c", 36);
     gone.profileId = "deleted";
     const auto kept = keepValid(std::vector<Drink>{make("a", 36), wide, gone, make("a", 40), make("d", 18)}, anyProfile);
@@ -146,7 +139,7 @@ void test_the_revision_follows_the_content() {
     changed[1].weightG = 41;
     TEST_ASSERT_NOT_EQUAL(revision(list), revision(changed));
     changed = list;
-    changed[0].steamTimeoutMin = 11;
+    changed[0].after = AfterShot::Steam;
     TEST_ASSERT_NOT_EQUAL(revision(list), revision(changed));
     TEST_ASSERT_NOT_EQUAL(revision(list), revision(std::vector<Drink>{make("b", 40), make("a", 36)})); // the order too
     TEST_ASSERT_NOT_EQUAL(revision(list), revision(std::vector<Drink>{}));

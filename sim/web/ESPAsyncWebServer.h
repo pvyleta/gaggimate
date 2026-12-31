@@ -202,6 +202,7 @@ class AsyncWebServer {
     void begin();
     void end();
 
+    void pollFds(std::vector<struct pollfd> &fds) const;
     void pump(); // process pending sockets (called from gm_web_pump)
 
   private:
@@ -237,6 +238,8 @@ class AsyncWebServer {
 
 // Pump every running AsyncWebServer once (call from the simulator main loop).
 void gm_web_pump();
+// The sockets it reads, for a poll() that waits until there is something to serve.
+void gm_web_poll_fds(std::vector<struct pollfd> &fds);
 
 // A route that every server answers before its own: the simulator's test hooks under /sim/ (sim/main.cpp).
 void gm_web_sim_route(const char *uri, ArRequestHandlerFunction handler);

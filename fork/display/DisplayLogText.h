@@ -102,7 +102,8 @@ template <size_t CAP> struct KeptText {
 };
 
 // When the log is written to flash: once a minute, or after half a minute when much is waiting. Erasing flash stops both cores
-// for some tens of milliseconds, so not during a shot or an update, and not while the screen is touched, for up to 5 minutes.
+// for some tens of milliseconds, so not while the pump runs or during an update, and not while the screen is touched, for up to 5
+// minutes.
 class LogSaveTimer {
   public:
 #ifdef GM_DISPLAY_LOG_SAVE_MS

@@ -22,6 +22,16 @@ void test_a_tools_profile_left_selected_is_due_after_the_wait() {
     TEST_ASSERT_EQUAL_STRING("espresso", c.previous().c_str());
 }
 
+void test_every_tools_profile_says_what_it_does() {
+    using tool_run::Tool;
+    TEST_ASSERT_TRUE(tool_run::toolOf("pump-flow-calibration") == Tool::Calibration);
+    TEST_ASSERT_TRUE(tool_run::toolOf("pump-flow-calibration-setup") == Tool::Calibration);
+    TEST_ASSERT_TRUE(tool_run::toolOf("pump-flow-calibration-run") == Tool::Calibration);
+    TEST_ASSERT_TRUE(tool_run::toolOf("boiler-cooling") == Tool::Cooling);
+    TEST_ASSERT_TRUE(tool_run::toolOf("tube-fill") == Tool::TubeFill);
+    TEST_ASSERT_TRUE(tool_run::toolOf("espresso") == Tool::None);
+}
+
 void test_the_wait_starts_when_the_run_ends() {
     Cleanup c;
     c.selected("tube-fill", 0);
@@ -69,6 +79,7 @@ void test_the_clock_may_roll_over() {
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_a_tools_profile_left_selected_is_due_after_the_wait);
+    RUN_TEST(test_every_tools_profile_says_what_it_does);
     RUN_TEST(test_the_wait_starts_when_the_run_ends);
     RUN_TEST(test_the_page_that_puts_it_back_in_time_leaves_nothing_to_do);
     RUN_TEST(test_the_next_run_of_a_tool_starts_the_wait_again);

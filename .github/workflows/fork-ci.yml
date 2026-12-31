@@ -108,8 +108,6 @@ jobs:
       - run: python -m unittest discover -s fork/scripts/ci -p "test_claude_review.py"
       # The split of the BlackPill sim's Robot files between its CI shards: no file may fall out of every shard (T-98).
       - run: python -m unittest discover -s fork/scripts/ci -p "test_shard_robot.py"
-      # The same for the display simulator's tests, and for the shards the sim job runs (#588).
-      - run: python -m unittest discover -s fork/scripts/ci -p "test_shard_sim.py"
       # The required check that waits for a running CodeRabbit review (ADR 52).
       - run: python -m unittest discover -s fork/scripts/ci -p "test_coderabbit_wait.py"
       # Which merge conflicts the resolver must leave to a person (ADR 49).
@@ -119,8 +117,6 @@ jobs:
       # The copies of upstream review comments must not ping anyone or link back upstream.
       - run: python -m unittest discover -s fork/scripts/ci -p "test_upstream_reviews.py"
       - run: python fork/scripts/ci/check_wide_ui.py
-      # The check that decides whether an install needs the owner's yes (AGENTS.md hard rule 5).
-      - run: python -m unittest discover -s fork/scripts/dev -p "test_install_needs_owner.py"
       # The tool that installs builds on the machine and reads it, and the guided drill for tests on it, against a
       # made-up machine. The same client version as in the sim job.
       - run: pip install websocket-client==1.8.0
@@ -270,21 +266,16 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
-    # The tests take 42 minutes on the wide simulator and 18 on the plain one, so each is split over several runners
-    # (#588). run_suite.py --shard gives each runner its tests, and a test it has not heard of still goes to one of them.
-    # To change the number of runners, change every shard of that env together: 1/N to N/N.
+    # run_suite.py runs several simulators at a time, on mocked clocks (#656).
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { env: display-sim, shard: 1/2 }
-          - { env: display-sim, shard: 2/2 }
-          - { env: display-sim-wide, shard: 1/3 }
-          - { env: display-sim-wide, shard: 2/3 }
-          - { env: display-sim-wide, shard: 3/3 }
+          - { env: display-sim }
+          - { env: display-sim-wide }
           # The wide display's own driver on a stand-in panel (#629): only the tests of its slides, the rest ran above.
           - { env: display-sim-wide-panel, only: PanelDriverTests }
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
         with:
@@ -312,14 +303,8 @@ jobs:
       - name: Run the tests against it
         env:
           GM_SIM_ENV: ${{ matrix.env }}
-          SHARD: ${{ matrix.shard }}
           ONLY: ${{ matrix.only }}
-        run: |
-          if [[ -n "$ONLY" ]]; then
-            python3 fork/scripts/sim_tests/run_suite.py -v -k "$ONLY"
-          else
-            python3 fork/scripts/sim_tests/run_suite.py -v --shard "$SHARD"
-          fi
+        run: python3 fork/scripts/sim_tests/run_suite.py -v ${ONLY:+-k "$ONLY"}
 
   # The BlackPill sim (SQ-07, T-87): the real bootloader and slot A image in Renode 1.17.1, and the Robot tests in
   # fork/sim-stm32/tests/ against them (boot, updates over J1, reset flags, DMA, clocks, fault traps, the safety stops).

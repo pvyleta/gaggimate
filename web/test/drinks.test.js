@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  DEFAULT_STEAM_TIMEOUT_MIN,
   ICON_NAMES,
   drinkError,
   iconFor,
@@ -10,7 +9,6 @@ import {
   nextDrinkId,
   profileWeight,
   toSaveRequest,
-  withSteam,
 } from '../src/pages/Drinks/drinks.js';
 
 const byWeight = weight => ({ phases: [{ targets: [{ type: 'volumetric', value: weight }] }] });
@@ -74,12 +72,10 @@ test('a drink is refused for what the module refuses', () => {
   assert.equal(drinkError(drink({ weight: 4 }), profiles), 'weight');
   assert.equal(drinkError(drink({ weight: 501 }), profiles), 'weight');
   assert.equal(drinkError(drink({ weight: 36 }), profiles), '');
-  assert.equal(drinkError(drink({ steamTimeout: 0 }), profiles), 'steamTimeout');
-  assert.equal(drinkError(drink({ steamTimeout: 31 }), profiles), 'steamTimeout');
 });
 
 test('the save request sends trimmed names and numbers', () => {
-  const req = toSaveRequest([drink({ name: ' Lungo ', weight: '110', steamTimeout: '7' })]);
+  const req = toSaveRequest([drink({ name: ' Lungo ', weight: '110' })]);
   assert.equal(req.tp, 'req:drinks:save');
   assert.deepEqual(req.drinks[0], {
     id: 'd1',
@@ -88,22 +84,8 @@ test('the save request sends trimmed names and numbers', () => {
     profile: 'p1',
     weight: 110,
     after: 'none',
-    steamTimeout: 7,
     grind: false,
   });
   assert.equal(toSaveRequest([drink({ grind: true })]).drinks[0].grind, true);
   assert.equal(toSaveRequest([drink()], 1234).rev, 1234); // the list the edits started from
-});
-
-test('leaving steam puts back a steam timeout that would block the save', () => {
-  assert.equal(
-    withSteam(drink({ after: 'steam', steamTimeout: 0 }), false).steamTimeout,
-    DEFAULT_STEAM_TIMEOUT_MIN,
-  );
-  assert.equal(
-    drinkError(withSteam(drink({ after: 'steam', steamTimeout: 99 }), false), profiles),
-    '',
-  );
-  assert.equal(withSteam(drink({ after: 'steam', steamTimeout: 12 }), false).steamTimeout, 12);
-  assert.equal(withSteam(drink({ steamTimeout: 0 }), true).steamTimeout, 0); // shown, so the user fixes it
 });

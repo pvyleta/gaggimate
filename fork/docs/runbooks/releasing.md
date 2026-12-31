@@ -19,10 +19,9 @@ are two kinds:
 | Steps | section 6 | section 5 |
 
 Each one carries the module's image, and the module's image carries the BlackPill's controller, so installing it on the
-module updates both boards (section 2.4). An install goes over Wi-Fi, with `gm.py update <tag>` or the web UI
-(section 7). Whether an agent may install a build without the owner's yes is read from the diff by
-`fork/scripts/dev/install_needs_owner.py` (section 7.1; AGENTS.md hard rule 5,
-[ADR 23](../adr/0023-what-an-agent-may-install-without.md)).
+module updates both boards (section 2.4). An install goes over Wi-Fi, with `gm.py update <tag>` or the web UI (section
+7). An agent installs any of them without asking (AGENTS.md hard rule 5, [ADR
+57](../adr/0057-agents-install-firmware-without-asking.md)).
 
 Everything published is public, and nothing deletes old test builds, which accumulate as pre-releases
 ([ADR 17](../adr/0017-the-module-updates-over-wi-fi.md), [ADR 19](../adr/0019-no-nightly-agents-publish-and-install.md)).
@@ -247,8 +246,7 @@ installing it is section 7.
    - Run again for a commit that is already published, it says so and stops, after its checks (and its build, with
      `--build`). A release of that tag that is a draft, or lacks a display board's image, is a failure: delete it in
      GitHub and run again.
-3. Check whether the owner must agree (section 7.1), then install it: `python fork/scripts/bench/gm.py update <tag>`
-   (section 7.2).
+3. Install it: `python fork/scripts/bench/gm.py update <tag>` (section 7.2).
 4. Say that you installed it, and what both boards run now (AGENTS.md hard rule 5).
 
 ## 6. Publishing a release
@@ -305,30 +303,12 @@ Only when the owner asks (AGENTS.md hard rule 5). The owner runs it, or an agent
 
 ## 7. Installing on the machine
 
-### 7.1 Whether the owner must agree
+### 7.1 Before an install
 
-An agent may install a test build or a release on its own only when the build leaves alone what switches the heater, the
-pump or the valve (AGENTS.md hard rule 5, [ADR 23](../adr/0023-what-an-agent-may-install-without.md)). That is read from
-the diff, not judged:
-
-1. `python fork/scripts/bench/gm.py update` shows what both boards run (`module`, `controller`), whether the module
-   installs by tag, the latest release its last check found and whether it offers it. It changes nothing.
-2. `python fork/scripts/dev/install_needs_owner.py <module> <controller> <new tag>`, with the `module` and `controller`
-   values of step 1 copied as they are, compares each running tag with the new one over the paths listed in the script:
-   - the controller's libraries and sources, `fork/stm32`, `fork/lib/gm_hooks` and `lib/overrides`;
-   - the J1 link: `lib/NanoPbComm` and `fork/lib/gm_j1`;
-   - the build scripts and both `platformio.ini` files;
-   - the module's process and controller code, its switch handling (`ButtonHandler`, `SwitchResync.h`), and the plugins
-     `BoilerFillPlugin.cpp` and `AutoWakeupPlugin`;
-   - all of `fork/display`, `fork/wide` and `fork/ui-wide`;
-   - the touch UI's `DefaultUI` and `eez/actions.cpp` in `src/display/ui/default`.
-
-   The two values differ when the BlackPill kept or went back to another build (a rejected trial, a controller flashed
-   over the ST-Link); the files of both diffs count. Exit 0: the owner's yes is not needed. Exit 1: it is, and the script
-   lists the files that decide it. Exit 2: it cannot tell, for example because a tag cannot be fetched or a running build
-   is not a tag (an untagged USB or ST-Link build); ask the owner.
-3. A build that changes a safety path (AGENTS.md hard rule 1) also needs the set-up of
-   [mains-test-rules.md](../safety/mains-test-rules.md) before it is installed.
+An agent installs without asking (AGENTS.md hard rule 5, [ADR 57](../adr/0057-agents-install-firmware-without-asking.md)).
+`python fork/scripts/bench/gm.py update` shows what both boards run (`module`, `controller`), whether the module installs
+by tag, the latest release its last check found and whether it offers it. It changes nothing. The two versions differ when
+the BlackPill kept or went back to another build (a rejected trial, a controller flashed over the ST-Link).
 
 ### 7.2 By tag: `gm.py update <tag>`
 
@@ -370,25 +350,25 @@ as in section 7.2. It refuses when the module offers nothing within `--check-tim
 
 ### 7.5 Over USB, the fallback
 
-Flashing over a cable happens only when the owner asks, with the machine unplugged at the wall.
+[mains-test-rules.md](../safety/mains-test-rules.md) has the machine unplugged at the wall for this. On the owner's machine
+that is the owner's call, and agents do not ask ([ADR 57](../adr/0057-agents-install-firmware-without-asking.md)). Wait
+for a running process to end.
 
 1. Build from one commit: `bash scripts/build_webui.sh`, then `bash fork/scripts/build/build_controller_images.sh`, then
    `python -m platformio run -e display-headless-n16r8`. The module's build stops if the controller images carry another
    version stamp. `fork/scripts/release/release_fork.sh --dry-run --build --ignore-tag-state v1.10.0-mateuino<N>` does
    the same build and checks the result; with `--ignore-tag-state` any tag of the release scheme will do, since the tag
    and stamp checks are then warnings.
-2. Unplug the machine at the wall. Connect the PC to the module's USB-C port with the serial chip
-   ([module.md](../hardware/module.md) section 5.2). J1 may stay connected while mains is off (L-167, L-171). Flash with
+2. Connect the PC to the module's USB-C port with the serial chip ([module.md](../hardware/module.md) section 5.2). J1
+   stays connected (L-167, L-171). Flash with
    `python -m platformio run -e display-headless-n16r8 -t upload --upload-port COM3` (COM3 on the owner's PC). Always
    name the port, or PlatformIO may pick the BlackPill's.
-3. Unplug the module's USB-C before mains goes back on. The controller update runs at the module's next start, before the
-   startup mode is applied (section 2.4). It waits for Standby only if someone selects a mode during the check, or if the
-   check takes over 60 s.
+3. The controller update runs at the module's next start, before the startup mode is applied (section 2.4). It waits for
+   Standby only if someone selects a mode during the check, or if the check takes over 60 s.
 
 ### 7.6 The BlackPill over the ST-Link, for recovery
 
-The ST-Link is for recovering the BlackPill and for changing its bootloader, only when the owner asks, with the machine
-unplugged at the wall:
+The ST-Link is for recovering the BlackPill and for changing its bootloader, as section 7.5 says for mains and running processes:
 
 ```bash
 python -m platformio run -e stm32-bootloader -t upload

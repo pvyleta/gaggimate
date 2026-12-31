@@ -1,6 +1,7 @@
 // Host implementation behind the ESPAsyncWebServer shim: a minimal non-blocking
 // HTTP/1.1 + WebSocket (RFC 6455) server, pumped from the simulator main loop.
 #include "ESPAsyncWebServer.h"
+#include "sim_clock.h"
 
 #include <algorithm>
 #include <arpa/inet.h>
@@ -23,6 +24,11 @@ static std::vector<AsyncWebServer *> g_servers;
 void gm_web_pump() {
     for (auto *s : g_servers)
         s->pump();
+}
+
+void gm_web_poll_fds(std::vector<pollfd> &fds) {
+    for (const auto *s : g_servers)
+        s->pollFds(fds);
 }
 
 static std::vector<std::pair<std::string, ArRequestHandlerFunction>> g_simRoutes;
@@ -164,6 +170,7 @@ void sendWsFrame(int fd, uint8_t opcode, const uint8_t *data, size_t len) {
     sendAll(fd, frame.data(), frame.size());
     if (len)
         sendAll(fd, data, len);
+    gm_sim_message_sent();
 }
 } // namespace
 
@@ -307,10 +314,13 @@ AsyncStaticWebHandler &AsyncWebServer::serveStatic(const char *uri, FS &fs, cons
 void AsyncWebServer::begin() {
     if (_listenFd >= 0)
         return;
-    // A client may close its socket while a reply or a WebSocket frame is still being sent to it. By default that write
-    // raises SIGPIPE, which ends the whole simulator; ignored, the write fails with EPIPE and only that connection ends.
+    // A client that closes its connection while a reply or a WebSocket frame is still being written to it would raise
+    // SIGPIPE and end the simulator; ignored, the write fails with EPIPE and only that connection is dropped.
     signal(SIGPIPE, SIG_IGN);
-    uint16_t port = _port < 1024 ? 8080 : _port; // avoid needing root for :80
+    // Port 80 needs root. GAGGIMATE_SIM_PORT: another one than 8080, so that several simulators run side by side.
+    const char *asked = getenv("GAGGIMATE_SIM_PORT");
+    const uint16_t webPort = asked != nullptr && atoi(asked) >= 1024 ? atoi(asked) : 8080;
+    uint16_t port = _port < 1024 ? webPort : _port;
     _listenFd = socket(AF_INET, SOCK_STREAM, 0);
     int yes = 1;
     setsockopt(_listenFd, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(yes));
@@ -350,6 +360,12 @@ void AsyncWebServer::acceptNew() {
         setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
         _conns.push_back(Conn{fd});
     }
+}
+
+void AsyncWebServer::pollFds(std::vector<pollfd> &fds) const {
+    fds.push_back({_listenFd, POLLIN, 0});
+    for (const Conn &c : _conns)
+        fds.push_back({c.fd, POLLIN, 0});
 }
 
 void AsyncWebServer::pump() {

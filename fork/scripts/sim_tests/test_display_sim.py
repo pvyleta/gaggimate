@@ -1,7 +1,7 @@
 """Black-box tests of the display firmware, run against upstream's desktop simulator (display-sim, sim/README.md).
 
 They talk to the simulator the way the web UI and fork/scripts/bench/gm.py talk to the module: HTTP and the /ws WebSocket.
-The controller behind the simulator is upstream's mock (sim/comms/MockController.cpp), which runs on the PC's clock, so
+The controller behind the simulator is upstream's mock (sim/comms/MockController.cpp), so
 the tests check what happens and ranges, never exact readings.
 
 Two kinds of test (T-85):
@@ -27,7 +27,7 @@ import socket
 import struct
 import subprocess
 import sys
-import time
+import simtime as time
 import unittest
 import urllib.request
 import uuid
@@ -226,6 +226,28 @@ class BrewTests(SimTestCase):
         self.assertTrue(6 <= max(pressures) <= 12.5, f"peak pressure {max(pressures)}")
         self.assertLess(abs(sum(temps) / len(temps) - target), 5)
 
+    @fork_only
+    def test_a_shot_log_starts_with_the_shot_when_its_file_is_slow_to_open(self):
+        """#648: on the display, making the file once took 7 s."""
+        self.select_profile(self.default_profile()["id"])
+        self.heat_for_brew()
+        status, _headers, body = self.m.http("POST", "/sim/shot-file?open=3000")
+        self.assertEqual(status, 200, body)
+        self.m.events.clear()
+        self.m.send({"tp": "req:process:activate", "ignoreWarnings": True})
+        self.wait(["process.active==true"], 10, "the brew starts")
+        self.m.pump(12)
+        self.m.send({"tp": "req:process:deactivate"})
+        saved = self.next_event("evt:history-shot-saved", 30)
+
+        header, samples = gm.fetch_shot(self.m, int(saved["id"]))
+        self.assertFalse(header["incomplete"], header)
+        times = [s["time_ms"] for s in samples]
+        self.assertLess(times[0], 1000)
+        self.assertLess(max(b - a for a, b in zip(times, times[1:])), 1000)
+        self.assertEqual(header["phases"][0]["sample"], 0, header["phases"])
+        self.assertLess(header["duration_s"], 20)
+
     def test_a_brew_stopped_early_ends_at_once(self):
         self.select_profile(self.default_profile()["id"])
         self.heat_for_brew()
@@ -282,6 +304,38 @@ class ProfileTests(SimTestCase):
             reply = self.m.request("req:profiles:delete", {"id": new_id}, timeout=10)
         self.assertFalse(reply.get("error"), reply)
         self.assertNotIn(new_id, [p["id"] for p in self.profiles()])
+
+    @fork_only
+    def test_the_list_comes_from_memory_and_follows_every_change(self):
+        """#659: with the files moved away the list stays whole, also after a profile was saved, renamed and deleted."""
+        folder = os.path.join(os.path.dirname(os.environ["GM_SIM_LOG"]), "sim_data", "littlefs", "p")
+        away = folder + "-away"
+
+        def listed_without_files():
+            os.rename(folder, away)
+            try:
+                return {p["id"]: p["label"] for p in self.profiles()}
+            finally:
+                os.rename(away, folder)
+
+        before = {p["id"]: p["label"] for p in self.profiles()}
+        self.assertEqual(listed_without_files(), before)
+
+        profile = {k: v for k, v in self.default_profile().items() if k not in ("id", "selected", "favorite")}
+        for label in ("sim-test new", "sim-test renamed"):
+            profile["label"] = label
+            reply = self.m.request("req:profiles:save", {"profile": profile}, timeout=10)
+            self.assertFalse(reply.get("error"), reply)
+            profile["id"] = reply["profile"]["id"]
+            self.assertEqual({p["id"]: p["label"] for p in self.profiles()}, {**before, profile["id"]: label})
+            self.assertEqual(listed_without_files(), {**before, profile["id"]: label})
+            with open(os.path.join(folder, profile["id"] + ".json"), encoding="utf-8") as f:
+                self.assertEqual(json.load(f)["label"], label)
+
+        reply = self.m.request("req:profiles:delete", {"id": profile["id"]}, timeout=10)
+        self.assertFalse(reply.get("error"), reply)
+        self.assertEqual({p["id"]: p["label"] for p in self.profiles()}, before)
+        self.assertEqual(listed_without_files(), before)
 
     def test_the_utility_profiles_are_there(self):
         ids = {p["id"] for p in self.profiles()}
@@ -709,6 +763,24 @@ class DisplayLogTests(SimTestCase):
         self.assertEqual((status, headers["X-Log-Start"]), (200, following))
         self.assertIn(b"Handling request: req:profiles:list", body)
 
+    def test_a_flush_can_be_read_second_by_second(self):
+        gm.set_mode(self.m, "brew")
+        self.addCleanup(gm.set_mode, self.m, "standby")
+        _status, headers, _body = self.m.http("GET", "/api/display/log")
+        self.m.send({"tp": "req:flush:start"})
+        self.wait(["process.active==true"], 10, "the flush starts")
+        self.wait(["process.active==false"], 60, "the flush ends by itself")
+        time.sleep(8)  # a line holds six readings
+        _status, _headers, log = self.m.http("GET", f"/api/display/log?since={headers['X-Log-Next']}")
+        reading = rb" [\d.]+/\d+/[\d.]+/\d+/[\d.]+"
+        for part in (
+            rb"Brew starts: profile Flush, heater gains [\d.,]+, pump [\d.,]+, offset \d+ C",
+            rb"Brew on, 1 s, target [\d.]+ \([\d.]+\), C/heater/bar/pump/ml/s:(" + reading + rb")+\n",
+            rb"Brew ends: [\d.]+ ml pumped",
+            rb"Brew, 1 s, target",
+        ):
+            self.assertRegex(log, part)
+
 
 @fork_only
 class ControllerErrorMessageTests(SimTestCase):
@@ -904,11 +976,9 @@ def masked_text_frame(payload):
     return bytes([0x81, 0x80 | len(payload)]) + key + bytes(b ^ key[i % 4] for i, b in enumerate(payload))
 
 
-@fork_only
 class ClientResetTests(SimTestCase):
     """#295: a client that resets its connection while the simulator writes to it ends that connection, not the simulator.
-    The simulator's web server (sim/web/ESPAsyncWebServer.cpp) ignores SIGPIPE. Upstream's does not: after a reset, its
-    first write to the socket fails and the second raises SIGPIPE, which ends the program with exit status -13."""
+    The simulator's web server (sim/web/ESPAsyncWebServer.cpp) ignores SIGPIPE, which would end the program."""
 
     UPGRADE = (b"GET /ws HTTP/1.1\r\nHost: sim\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
                b"Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n")
@@ -987,6 +1057,25 @@ class KitchenScaleCalibrationTests(SimTestCase):
         finally:
             self.remove_profile(profile["id"])
 
+    @fork_only
+    def test_the_log_of_a_shot_longer_than_the_modules_buffer_is_whole(self):
+        """The module keeps 4.5 minutes of samples before it writes the file (ShotHistoryPlugin.h)."""
+        profile = {"id": "long-run", "label": "Long run", "type": "pro", "temperature": 30,
+                   "phases": [self.pressure_phase(f"Part {i + 1}", "brew", 100, 1, "instant") for i in range(3)]}
+        try:
+            self.run_profile(profile)
+            self.wait(["process.active==false"], 320, "the run ends by itself")
+            saved = self.next_event("evt:history-shot-saved", 30)
+        finally:
+            self.remove_profile(profile["id"])
+        header, samples = gm.fetch_shot(self.m, int(saved["id"]))
+        self.assertFalse(header["incomplete"], header)
+        self.assertGreater(header["duration_s"], 295)
+        times = [s["time_ms"] for s in samples]
+        self.assertLess(times[0], 1000)
+        self.assertLess(max(b - a for a, b in zip(times, times[1:])), 1000)
+        self.assertEqual([p["name"] for p in header["phases"]], ["Part 1", "Part 2", "Part 3"])
+
     def test_a_run_holds_the_pressure_for_its_time_after_reaching_it(self):
         profile = {"id": "pump-flow-calibration-run", "label": "[Calibration] 9 bar, 10 s", "type": "pro",
                    "temperature": 30,
@@ -1029,6 +1118,10 @@ class KitchenScaleCalibrationTests(SimTestCase):
             before = self.run_profile(profile)
             self.wait(["target_temp==20"], 10, "the heater's target is the profile's 20 C")
             self.wait(["pressure>0.7"], 15, "the pump builds about 1 bar")
+            _s, _h, body = self.m.http("GET", "/api/settings")
+            full = float(json.loads(body)["pumpModelCoeffs"].split(",")[0])  # ml/s at 1 bar and full power
+            self.wait([f"target_flow>{0.58 * full}", f"target_flow<{0.62 * full}"], 5,
+                      "a run over 2 minutes is held to 60 % of the pump (#675)")
             self.m.send({"tp": "req:process:deactivate"})
             self.wait(["process.active==false"], 10, "the cooling run stops when asked")
             deadline = time.monotonic() + 5
@@ -1327,14 +1420,10 @@ class BrewGuardTests(SimTestCase):
 
 @fork_only
 class SteamRefillTests(SimTestCase):
-    """GM_STEAM_REFILL (#86): in Steam the pump's pressure limit is the Steam Pump Cutoff setting until the pressure falls
-    from what the closed boiler held; then it is that resting pressure, at most the saturation pressure at the steam
-    target, until the reading is back there (fork/display/SteamRefill.h). The limit is the status's target pressure. The
-    simulated controller does not act on it, so the tests hold its pressure reading with /sim/pressure."""
-
-    @staticmethod
-    def saturation_bar(temp):
-        return 10 ** (8.14019 - 1810.94 / (244.485 + temp)) * 0.00133322 - 1.01325
+    """GM_STEAM_REFILL (#86): in Steam the pump runs from the moment the wand's knob opens until it is shut, at the rate at
+    which steam leaves; both are read from the pressure (fork/display/SteamRefill.h). At rest the pump has the settings: the
+    Steam Pump Cutoff as its limit and the assist's flow. The simulated controller acts on neither and its heater asks for
+    almost nothing at temperature, so the tests move its pressure reading with /sim/pressure and let it fall for steam."""
 
     def setUp(self):
         super().setUp()
@@ -1368,21 +1457,37 @@ class SteamRefillTests(SimTestCase):
         gm.set_mode(self.m, "steam")
         self.wait(["mode==steam", f"temp>={target - 1}", "target_pressure==2"], 120, "at rest the limit is the setting")
 
-    def test_a_fall_of_the_pressure_starts_the_pump_until_the_pressure_is_back(self):
-        self.steam_at(155, 4.2)
-        self.pressure(4.0)
-        self.assertEqual(self.settled(2)["target_pressure"], 2, "a fall of 0.2 bar starts nothing")
-        self.pressure(3.3)
-        self.wait(["target_pressure>=4.1", "target_pressure<=4.25"], 5, "the limit is the pressure from before the fall")
-        self.assertGreaterEqual(self.settled(5)["target_pressure"], 4.1, "the pump stays on while the wand is open")
-        self.pressure(4.2)
-        self.wait(["target_pressure==2"], 5, "the pressure is back: the setting again")
+    def fall(self, bar, per_second, seconds):
+        """The pressure sinks as it does while steam leaves. Returns the status at the end."""
+        start = time.monotonic()
+        while (gone := time.monotonic() - start) < seconds:
+            self.pressure(round(bar - per_second * gone, 3))
+            self.m.receive(0.2)
+        return self.m.status()
 
-    def test_a_boiler_full_of_water_counts_as_the_steam_pressure_at_the_target(self):
+    def test_the_pump_runs_from_opening_the_wand_to_shutting_it(self):
+        _status, headers, _body = self.m.http("GET", "/api/display/log")
+        self.steam_at(155, 4.2)
+        self.assertAlmostEqual(self.settled(3)["target_flow"], 0.4, places=2, msg="at rest the flow is the setting")
+        self.pressure(3.4)
+        self.wait(["target_pressure>=5"], 3, "a step down opens: the limit goes above the steam pressure")
+        slow = self.fall(3.4, 0.12, 8)
+        self.assertGreaterEqual(slow["target_pressure"], 5, "the pump stays on while the wand is open")
+        self.assertLess(slow["target_flow"], 0.4, "little steam leaves: less than the setting")
+        fast = self.fall(slow["pressure"] - 0.7, 0.2, 5)  # opened further
+        self.assertGreater(fast["target_flow"], slow["target_flow"] + 0.05, "a faster fall is more steam")
+        self.pressure(fast["pressure"] + 0.9)
+        self.wait(["target_pressure==2"], 3, "a step up shuts: the setting again")
+        # The display's log tells the steaming (fork/display/SteamLog.h, MachineLog.h)
+        _status, _headers, log = self.m.http("GET", f"/api/display/log?since={headers['X-Log-Next']}")
+        for part in (rb"Steam on, 1 s, target 155\.0 .*C/heater/bar/pump/ml/s: [\d.]+/\d+/4\.20/", rb"Steam wand open: 3\.\d+ bar", rb"Steam wand shut after \d+ s: "):
+            self.assertRegex(log, part)
+
+    def test_a_boiler_full_of_water_gets_no_more_than_the_setting(self):
         self.steam_at(150, 11.5)
-        self.pressure(3.3)
-        top = self.saturation_bar(150)
-        self.wait([f"target_pressure>={top - 0.1}", f"target_pressure<={top + 0.1}"], 5, "the limit is the steam's own pressure")
+        self.pressure(9)
+        self.wait(["target_pressure>=10", "target_pressure<=11"], 3, "the pump works against the pressure that is there")
+        self.assertLessEqual(self.fall(9, 0.4, 6)["target_flow"], 0.41)
 
 
 WIDE = os.environ.get("GM_SIM_ENV", "").startswith("display-sim-wide")
@@ -1492,10 +1597,8 @@ class DrinksTests(SimTestCase):
         before = self.drinks()["drinks"]
         profile = before[0]["profile"]
         mine = [
-            {"id": "t-esp", "name": "Espresso", "icon": "auto", "profile": profile, "weight": 36, "after": "none",
-             "steamTimeout": 5},
-            {"id": "t-cap", "name": "Cappuccino", "icon": "auto", "profile": profile, "weight": 40, "after": "steam",
-             "steamTimeout": 4},
+            {"id": "t-esp", "name": "Espresso", "icon": "auto", "profile": profile, "weight": 36, "after": "none"},
+            {"id": "t-cap", "name": "Cappuccino", "icon": "auto", "profile": profile, "weight": 40, "after": "steam"},
         ]
         try:
             reply = save_drinks(self.m, mine)
@@ -1566,6 +1669,11 @@ class DrinksScreenTest(SimTestCase):
         b, g, r = bmp[i], bmp[i + 1], bmp[i + 2]
         return r, g, b
 
+    def save(self, name):
+        if os.environ.get("GM_SIM_SHOT_DIR"):
+            with open(os.path.join(os.environ["GM_SIM_SHOT_DIR"], f"{name}.bmp"), "wb") as f:
+                f.write(self.post("/sim/screenshot"))
+
     def dark_pixels(self, x0, y0, x1, y1):
         bmp = self.post("/sim/screenshot")
         offset, width, height, bpp = struct.unpack("<I", bmp[10:14])[0], *struct.unpack("<ii", bmp[18:26]), bmp[28]
@@ -1603,6 +1711,13 @@ class DrinksScreenTest(SimTestCase):
         # The warm drinks' ring; Info has the code's cream there too, and at the bottom left, where the drinks are black.
         return cream(*self.RING) and not cream(18, 225)
 
+    def wait_for_drinks(self, what, seconds=3):
+        """The drinks after a slide: it may still run when the tap's second is over."""
+        deadline = time.monotonic() + seconds
+        while not self.drinks_shown():
+            self.assertLess(time.monotonic(), deadline, what)
+            time.sleep(0.2)
+
     def home(self, drinks):
         reply = self.m.request("req:drinks:list", timeout=10)
         before, selected = reply["drinks"], reply.get("selected")
@@ -1632,6 +1747,11 @@ class DrinksScreenTest(SimTestCase):
         while not self.drinks_shown():
             self.assertLess(time.monotonic(), deadline, "the drinks never showed")
             time.sleep(2)
+        # They fade in over 0.6 s, and drinks_shown() is content before the end: wait until the ring's colour stays.
+        ring = None
+        while ring != (ring := self.pixel(*self.RING)):
+            self.assertLess(time.monotonic(), deadline, "the drinks never stopped fading in")
+            time.sleep(0.3)
 
     def brew(self, drink=None):
         self.home([drink or {"id": "t-a", "name": "A", "weight": 36}])
@@ -1644,6 +1764,55 @@ class DrinksScreenTest(SimTestCase):
         self.tap(*self.STOP)
         self.wait(["process.active==false"], 5, "the stop button")
         time.sleep(1.0)
+
+
+@fork_only
+@unittest.skipUnless(WIDE, "the wide display's drinks home (GM_SIM_ENV=display-sim-wide)")
+class DrinksToolRunTests(DrinksScreenTest):
+    """#645: a pump tool of the web UI (web/src/utils/toolProfile.js) says what runs, and shows no drink."""
+
+    def run_tool(self, profile_id, label, utility, shown, picture, seconds=60):
+        self.home([{"id": "t-a", "name": "A", "weight": 36}])
+        previous = self.default_profile()["id"]
+        profile = {"id": profile_id, "label": label, "type": "pro", "temperature": 20, "utility": utility, "phases": [
+            {"name": "Measure 1 bar", "phase": "brew", "valve": 0, "duration": seconds, "temperature": 0,
+             "transition": {"type": "instant", "duration": 0, "adaptive": True},
+             "pump": {"target": "pressure", "pressure": 1, "flow": 0}}]}
+        self.assertFalse(self.m.request("req:profiles:save", {"profile": profile}, timeout=10).get("error"))
+
+        def restore():
+            self.m.send({"tp": "req:process:deactivate"})
+            self.wait(["process.active==false"], 10, "the run stops")
+            gm.set_mode(self.m, "standby")  # as the tool's page does after a run
+            self.select_profile(previous)
+            self.m.request("req:profiles:delete", {"id": profile_id}, timeout=10)
+
+        self.addCleanup(restore)
+        self.select_profile(profile_id)
+        self.m.send({"tp": "req:process:activate", "ignoreWarnings": True})
+        self.wait(["process.active==true"], 10, "the run starts")
+        ui = gm.screen_wait_text(self.m, shown + " in progress", timeout=5)
+        self.assertIsNotNone(ui, "the run is not named")
+        self.assertEqual(gm.screen_find(ui, label), [], "the profile's label shows")
+        self.save(picture)
+
+    def test_a_calibration_run_says_so(self):
+        self.run_tool("pump-flow-calibration-run", "[Calibration] 1 bar, 60 s", False, "Calibration", "tool-calibration", 10)
+        # The module keeps the ended run until the page puts the machine back; it drops a utility one at once.
+        ui = gm.screen_wait_text(self.m, "Calibration run ended", timeout=20)
+        self.assertIsNotNone(ui, "the run's end is not named")
+        self.assertEqual(gm.screen_find(ui, "Graph"), [], "a shot's summary shows")
+
+    def test_the_calibrations_set_up_run_says_so(self):
+        self.run_tool("pump-flow-calibration-setup", "[Calibration] Set 1 bar", True, "Calibration", "tool-setup")
+
+    def test_a_cooling_run_says_so(self):
+        self.run_tool("boiler-cooling", "[Utility] Cool the boiler", True, "Cooling", "tool-cooling")
+        self.stop()
+        self.assertIsNotNone(gm.screen_wait_text(self.m, "Cooling in progress", gone=True, timeout=5), "it still shows")
+
+    def test_a_tube_fill_says_so(self):
+        self.run_tool("tube-fill", "[Utility] Tube fill", True, "Tube fill", "tool-tube-fill")
 
 
 @fork_only
@@ -1730,6 +1899,20 @@ class DrinksHomeTests(DrinksScreenTest):
         self.assert_stays_idle()
         self.tap(469, 104)  # Start, on the brew screen that tap opened
         self.wait(["process.active==true"], 5, "the tap, then Start")
+
+    def test_a_saved_order_shows_from_its_first_drink(self):
+        """#682: a row scrolled aside hid the drink that a save had moved to the front."""
+        drinks = [{"id": f"t-{c}", "name": c * 3, "weight": 36} for c in "ABCDE"]
+        self.home(drinks)
+        self.tap(400, 100, 60, 100)  # to the end of the row
+        self.assertIsNotNone(gm.screen_wait_text(self.m, "EEE", exact=True, timeout=5), "the row did not scroll")
+        stored = self.m.request("req:drinks:list", timeout=10)["drinks"]
+        self.assertNotIn("error", save_drinks(self.m, [stored[4], *stored[:4]]))
+        time.sleep(2)
+        ui, _ = gm.screen_capture(self.m)
+        (first,) = gm.screen_find(ui, "EEE", exact=True)
+        self.assertLess(first["x"] + first["w"] / 2, 134, "the new first drink is not in the first column")
+        self.assertGreater(first["w"], 30, "the new first drink is cut off")
 
     def test_the_first_swipe_after_the_warm_up_shows_the_drinks(self):
         """#568: the picture the row slides with was taken while the drinks faded in, and was black."""
@@ -1836,11 +2019,25 @@ class DrinksHomeTests(DrinksScreenTest):
         self.wait(["process.active==true"], 5, "the descale")
         self.assertIn("Descale", self.m.status()["profile"])
         self.m.send({"tp": "req:process:deactivate"})  # stopped halfway
+        self.assert_heater_off("Stopped")
+        self.tap(358, 186)  # Rinse: the tank first
+        self.assert_heater_off("Rinse the tank, fill it with water.")
+        self.tap(178, 186)  # Stop
+        self.assert_heater_off("Close the steam wand.")
+        self.tap(178, 186)  # Done
         deadline = time.monotonic() + 10
         while self.m.status()["profile"] != drink_profile:
             remaining = deadline - time.monotonic()
             self.assertGreater(remaining, 0, f"the drink's profile did not come back: {self.m.status()['profile']!r}")
             self.m.receive(min(remaining, 0.5))
+
+    def assert_heater_off(self, text):
+        """#672: a question with the steam wand open; the drink, and with it the heater, comes back only after Done."""
+        self.assertIsNotNone(gm.screen_wait_text(self.m, text), f"no {text!r}")
+        self.wait(["process.active==false", "target_temp==0"], 5, "the end, with no heat")
+        self.m.send({"tp": "req:process:activate"})  # the brew switch: nothing
+        self.assert_stays_idle()
+        self.assertEqual(self.m.status()["target_temp"], 0, f"the boiler heats at {text!r}")
 
     def wait_for_profile(self, label, seconds=10):
         deadline = time.monotonic() + seconds
@@ -1902,9 +2099,51 @@ class DrinksHomeTests(DrinksScreenTest):
         self.sheet("backflush")
         self.post("/sim/boiler?temp=120&hold=1")
         time.sleep(2)
+        self.assertIsNotNone(gm.screen_wait_text(self.m, "The boiler is too hot."), "the question does not say why")
         self.tap(358, 186)  # Start: nothing, and nothing later
         self.assert_stays_idle()
         self.assertEqual(self.m.status()["profile"], drink_profile)
+
+    def test_backflush_starts_during_the_boost(self):
+        """#570: it needs no warm group, so it does not wait for the boost as a shot does."""
+        self.home([{"id": "t-a", "name": "A", "weight": 36}])
+        gm.set_mode(self.m, "standby")
+        self.addCleanup(lambda: self.post("/sim/boiler?temp=93&hold=0"))
+        self.addCleanup(lambda: self.m.http("POST", "/api/settings", form={"groupWarmup": "false"}))
+        self.post("/sim/boiler?temp=40&hold=1")
+        self.wait(["temp<45"], 10, "a cold boiler")
+        self.m.http("POST", "/api/settings", form={"groupWarmup": "true"})
+        gm.set_mode(self.m, "brew")
+        self.wait(["other.gwp==1", "other.gwh==true"], 10, "the boost holds shots")
+        time.sleep(1)
+        self.sheet("backflush")
+        self.tap(358, 186)  # Start
+        self.wait(["process.active==true"], 5, "the backflush")
+        self.assertIn("Backflush", self.m.status()["profile"])
+        self.tap(*self.STOP)
+        self.wait(["process.active==false"], 5, "Stop")
+
+    def test_a_run_from_the_sheet_shows_no_drinks_first(self):
+        """#570: the drinks showed for a moment between Start and the running backflush."""
+        self.home([{"id": "t-a", "name": "Nodrink", "weight": 36}])
+        for action, starts in (("backflush", (358, 186)), ("descale", (358, 186)), ("flush", None)):
+            with self.subTest(action):
+                if starts is None:
+                    self.sheet()
+                    starts = (SHEET_X[action], 100)
+                else:
+                    self.sheet(action)
+                frames = gm.screen_record(self.m, 2.5, lambda: self.tap(*starts))
+                texts = [[o["text"] for o in gm.screen_texts(f)] for f in frames]
+                self.wait(["process.active==true"], 5, action)
+                self.assertGreater(len(texts), 1, "nothing changed on the screen")
+                self.assertFalse([t for t in texts if "Nodrink" in t], texts)
+                self.tap(*self.STOP)
+                self.wait(["process.active==false"], 10, "the end")
+                if action == "descale":
+                    self.assert_heater_off("Stopped")
+                    self.tap(178, 186)  # Done
+                self.assertIsNotNone(gm.screen_wait_text(self.m, "Nodrink"), "no drinks after it")
 
     def test_the_sheet_without_a_grinder(self):
         relay = self.get_json("/api/settings")["altRelayFunction"]
@@ -1987,14 +2226,21 @@ class DrinksHomeTests(DrinksScreenTest):
         self.wait(["process.active==true"], 5, "the descale")
         seen = phases_until_idle(180)
         self.assertEqual(seen[:3], ["Portion 1 of 2 \u00b7 300 ml", "Soak 1 of 1", "Portion 2 of 2 \u00b7 120 ml"], seen)
-        time.sleep(1.5)
-        self.assertEqual(self.m.status()["profile"], drink_profile, "the drink did not come back while it asks")
+        self.assert_heater_off("Descaler done")
+        reply = self.m.request("req:profiles:save", {"profile": dict(self.default_profile(), id="", label="Other")}, timeout=10)
+        self.addCleanup(lambda: self.m.request("req:profiles:delete", {"id": reply["profile"]["id"]}, timeout=10))
+        self.assert_heater_off("Descaler done")  # though the save read the descale's steps back
+        self.tap(268, 100, 268, 220)  # a swipe: nothing
+        self.assert_heater_off("Descaler done")
+        self.tap(320, 186, 390, 186, reads=60)  # a slow one along Continue: nothing
+        self.assert_heater_off("Descaler done")
         self.tap(358, 186)  # Continue: the rinse
         self.wait(["process.active==true"], 5, "the rinse")
         seen = phases_until_idle(180)
-        self.assertEqual(seen[:2], ["Rinse 1 of 2 \u00b7 300 ml", "Rinse 2 of 2 \u00b7 120 ml"], seen)
-        time.sleep(1.5)
+        self.assertEqual(seen[:3], ["Rinse 1 of 2 \u00b7 300 ml", "Pause 1 of 1", "Rinse 2 of 2 \u00b7 120 ml"], seen)
+        self.assert_heater_off("Rinse done")
         self.tap(178, 186)  # Done
+        self.wait(["target_temp>80"], 5, "the drink's heat")
         self.assert_stays_idle()
         self.assertTrue(self.drinks_shown(), "Done did not lead to the drinks")
         self.assertEqual(self.m.status()["profile"], drink_profile)
@@ -2051,8 +2297,46 @@ class DrinksHomeTests(DrinksScreenTest):
             self.tap(268, 200, 268, 30)
             self.wait(["mode==brew"], 5, "back to the drinks")
 
+    def poured_ml(self):
+        """The ml on the water screen: the number while water pours, the line under it after Stop."""
+        texts = [o["text"] for o in gm.screen_texts(gm.screen_capture(self.m)[0])]
+        if "ml" in texts:
+            return max(int(t) for t in texts if t.isdigit())
+        return next((int(t.split(" ml ")[0]) for t in texts if " ml " in t), None)
+
+    def test_water_shows_the_ml_of_each_pour(self):
+        """#677"""
+        self.home([{"id": "t-a", "name": "A", "weight": 36}])
+        self.sheet("water")
+        self.wait(["mode==water"], 5, "water from the sheet")
+        self.assertIsNone(self.poured_ml(), "an amount before any water")
+        self.tap(*self.ACTION)
+        self.wait(["process.active==true"], 5, "Start")
+        time.sleep(4)
+        early = self.poured_ml()
+        time.sleep(4)
+        late = self.poured_ml()
+        self.assertGreater(early, 0)
+        self.assertGreater(late, early)
+        self.tap(*self.ACTION)
+        self.wait(["process.active==false"], 5, "Stop")
+        time.sleep(2)
+        poured = self.poured_ml()
+        self.assertGreaterEqual(poured, late, "the amount stays after Stop")
+        self.tap(*self.ACTION)
+        self.wait(["process.active==true"], 5, "Start again")
+        time.sleep(1.5)
+        self.assertLess(self.poured_ml(), poured, "the second pour counts from its own start")
+        self.tap(*self.ACTION)
+        self.wait(["process.active==false"], 5, "Stop again")
+        self.tap(268, 200, 268, 30)
+        self.wait(["mode==brew"], 5, "back to the drinks")
+
     def test_steam_shows_its_temperature_in_the_drinks_look(self):
         self.home([{"id": "t-a", "name": "A", "weight": 36}])
+        # Steam heats the boiler while the pictures are read, and over a hot boiler the big number shows, not the drinks.
+        self.addCleanup(lambda: self.post("/sim/boiler?temp=93&hold=0"))
+        self.post("/sim/boiler?temp=93&hold=1")
         self.sheet("steam")
         self.wait(["mode==steam"], 5, "steam from the sheet")
         r, g, b = self.pixel(469 - 41, 104)
@@ -2063,7 +2347,7 @@ class DrinksHomeTests(DrinksScreenTest):
         self.assertTrue(self.colour_near((0x60, 0x80, 0xAA), 430, 168, 508, 180), "no steam pill under the button")
         self.tap(268, 200, 268, 30)
         self.wait(["mode==brew"], 5, "the swipe up back to brew")
-        self.assertTrue(self.drinks_shown(), "steam did not lead back to the drinks")
+        self.wait_for_drinks("steam did not lead back to the drinks")
 
 
 @fork_only
@@ -2160,11 +2444,6 @@ class DrinksHotBoilerTests(DrinksScreenTest):
 
     def asking(self):
         return self.colour_near(self.ASK_BG, 10, 50, 30, 70, 6)
-
-    def save(self, name):
-        if os.environ.get("GM_SIM_SHOT_DIR"):
-            with open(os.path.join(os.environ["GM_SIM_SHOT_DIR"], f"{name}.bmp"), "wb") as f:
-                f.write(self.post("/sim/screenshot"))
 
     def bright(self, bmp, x0, y0, x1, y1):
         """Which pixels of a part of the screen are lit, as one string: the same text gives the same string."""
@@ -2428,8 +2707,8 @@ class DrinksHotBoilerTests(DrinksScreenTest):
         self.tap(*self.START)
         self.assertTrue(self.asking(), "Start did not ask")
         self.boiler(93)  # at the drink's temperature: the question's reason is gone
-        deadline = time.time() + 5
-        while self.asking() and time.time() < deadline:
+        deadline = time.monotonic() + 5
+        while self.asking() and time.monotonic() < deadline:
             time.sleep(0.3)
         self.assertFalse(self.asking(), "the question stayed after the boiler reached its target")
         self.assert_stays_idle(1.0)
@@ -2565,14 +2844,14 @@ class DrinksGrindTests(DrinksScreenTest):
 @fork_only
 @unittest.skipUnless(WIDE, "the drinks' after-shot steps (GM_SIM_ENV=display-sim-wide)")
 class DrinksAfterShotTests(DrinksScreenTest):
-    """#386: a cappuccino steams after its shot and goes back to brew after its timeout."""
+    """#386: a cappuccino steams after its shot and goes back to brew after ten minutes."""
 
     def test_a_cappuccino_steams_then_goes_back_to_brew_quietly(self):
-        # Boiler Fill on: leaving steam by the drink's timeout holds its pump run until the screen is touched.
+        # Boiler Fill on: going back to brew by itself holds its pump run until the screen is touched.
         fill = self.get_json("/api/settings").get("boilerFillActive", False)
         self.m.http("POST", "/api/settings", form={"boilerFillActive": "true"})
         self.addCleanup(lambda: self.m.http("POST", "/api/settings", form={"boilerFillActive": str(fill).lower()}))
-        self.brew({"id": "t-c", "name": "Cappuccino", "weight": 10, "after": "steam", "steamTimeout": 1})
+        self.brew({"id": "t-c", "name": "Cappuccino", "weight": 10, "after": "steam"})
         self.wait(["process.active==false"], 120, "the shot ends by itself")
         self.wait(["mode==steam"], 5, "steam after the cappuccino")
         time.sleep(1)  # the summary, coffee low on the left, stays on top of the steam screen
@@ -2582,7 +2861,7 @@ class DrinksAfterShotTests(DrinksScreenTest):
             with open(os.path.join(os.environ["GM_SIM_SHOT_DIR"], "after-cappuccino.bmp"), "wb") as f:
                 f.write(self.post("/sim/screenshot"))
         self.assertLessEqual(sum(self.pixel(20, 220)), 40, "the summary still covers the steam screen")
-        self.wait(["mode==brew"], 75, "back to brew a minute later")
+        self.wait(["mode==brew"], 610, "back to brew ten minutes later")
         self.assert_stays_idle(4.0)  # no fill with nobody there
         self.tap(268, 230)  # any touch
         self.wait(["process.active==true"], 5, "the held boiler fill on the touch")
@@ -2596,11 +2875,11 @@ class DrinksAfterShotTests(DrinksScreenTest):
         warn = self.get_json("/api/settings")["warnFlush"]  # a "flush recommended" error would ask to confirm the shot
         self.m.http("POST", "/api/settings", form={"warnFlush": 0})
         self.addCleanup(lambda: self.m.http("POST", "/api/settings", form={"warnFlush": warn}))
-        self.brew({"id": "t-c", "name": "Cappuccino", "weight": 10, "after": "steam", "steamTimeout": 1})
+        self.brew({"id": "t-c", "name": "Cappuccino", "weight": 10, "after": "steam"})
         self.wait(["process.active==true"], 1, "the shot")
         self.wait(["process.active==false"], 120, "the shot ends by itself")
         self.wait(["mode==steam"], 5, "steam after the cappuccino")
-        self.wait(["mode==brew"], 75, "back to brew a minute later")
+        self.wait(["mode==brew"], 610, "back to brew ten minutes later")
         self.assert_stays_idle(3.0)
         # From steam temperature: a module that checks the boiler (#470) holds a shot until it is back under the limit.
         deadline = time.monotonic() + 60
@@ -2622,7 +2901,7 @@ class DrinksAfterShotTests(DrinksScreenTest):
         self.wait(["process.active==false"], 5, "the switch off stops the shot")
 
     def test_a_cappuccino_stopped_by_hand_offers_steam(self):
-        self.brew({"id": "t-c", "name": "Cappuccino", "weight": 36, "after": "steam", "steamTimeout": 1})
+        self.brew({"id": "t-c", "name": "Cappuccino", "weight": 36, "after": "steam"})
         time.sleep(8)  # longer than a mistaken start
         self.stop()
         time.sleep(2)
@@ -2645,7 +2924,6 @@ console.log(JSON.stringify(Object.fromEntries(buildSubmitFormData(changedFields(
 """
 
 
-@fork_only
 class StaleSettingsSaveTests(SimTestCase):
     """#400: a settings page saves only what changed on it, so it does not undo what another session changed since."""
 

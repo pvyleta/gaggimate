@@ -2,34 +2,27 @@
 # of the CI job `stm32-sim` (T-98) and to start the longest first. It only balances the work: a file that is missing here
 # still runs, with a default weight, and a stale number costs time, not coverage.
 #
-# Measured on 2026-12-10 on CI runners (4 vCPUs, four files at once; run 48429702919, the two shards of pull request 228,
-# after #223 split the long files). Refresh them when a file's tests change much: each `Running suite ... tests/<file>.robot`
-# line of the job log and the `Suite ... finished` line after it give the file's time.
-# safety: estimated on 2026-12-11, not measured in CI. #175 added four tests that took about as long on the PC as its
-# three before, so its 191 s doubled, until a CI run measures it. failsafe_entries: estimated on 2026-12-11 (#280), seven
-# tests like safety.robot's at about 27 s each, until a CI run measures it. runaway: estimated on 2026-12-11, its two
-# tests and a third that watches about 10 s of virtual time after the boot, until a CI run measures it. refusals:
-# estimated on 2026-12-12 (#316), two more tests of about 9 s of virtual time each (a boot, then a 4 s watch), about 30 s
-# each on a runner, until a CI run measures it.
-safety        380
-runaway       360
-failsafe_entries 200
-fault_traps   294
-pressure      264
-no_trap       240
-zero_cross    213
-plant         204
-refusals      250
-heater_rise   180
-clocks        120
-followup_info 100
-followup       97
-boot           84
-flash          57
-reset_flags    19
-dma            16
-models         11
-# Only the slow tests (boiler_hold, about 380 s on the owner's PC with eight files at once, not yet weighed in CI): pull
-# requests skip them, so they weigh what an empty file costs, and the nightly run, which nobody waits for, carries them
-# unbalanced.
-boiler_hold     5
+# Measured on 2026-12-31 on a cloud machine with 4 CPUs, four files at once (#657). Refresh them when a file's tests change
+# much: the `Suite ... finished` lines of a CI job's log give each file's time.
+heater_rise      103
+pressure         96
+followup_info    92
+followup         92
+runaway          84
+zero_cross       82
+plant            78
+no_trap          74
+refusals         73
+failsafe_entries 67
+clocks           65
+task_stalls      57
+flash            49
+safety           45
+fault_traps      45
+boot             36
+reset_flags      14
+models           12
+dma              10
+# Only the slow tests (boiler_hold): pull requests skip them, so they weigh what an empty file costs, and the nightly run,
+# which nobody waits for, carries them unbalanced.
+boiler_hold      5

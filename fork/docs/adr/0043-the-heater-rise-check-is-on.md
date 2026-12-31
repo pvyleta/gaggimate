@@ -47,14 +47,15 @@ response, and an older module sends none, which leaves the 45 s default.
   the host test's model needs up to 20.5 s, so a boiler that slow would trip falsely with it; a false trip stops the
   heater until a restart and names itself in the log (`Heater runaway: output ...`).
 - The owner has to run the autotune once after installing it, or the 45 s default applies.
-- Installing a build with this change needs the owner's yes and the set-up of the mains rules (AGENTS.md hard rule 5).
+- Installing a build with this change needed the owner's yes until
+  [ADR 57](0057-agents-install-firmware-without-asking.md).
 
 ## Amendment, 2026-12-24: 45 s during an autotune
 
 - **Status:** Accepted
 - **Decided by:** Owner, 2026-12-25, when asked whether to merge this change
   ([#429](https://github.com/pvyleta/gaggimate/issues/429)). The decision covers the merge; installing a build with it
-  is asked separately (AGENTS.md hard rule 5).
+  was a separate question until ADR 57.
 
 While the heater autotunes, the check uses the 45 s window in place of the stored one. An autotune on a boiler that is
 still heating stores a window of about 10 s. Every cold heat-up then trips error 65, and so would the power step of the

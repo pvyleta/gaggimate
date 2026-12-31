@@ -12,6 +12,7 @@ unsigned long micros(void);
 void delay(uint32_t ms);
 void delayMicroseconds(uint32_t us);
 void yield(void);
+static inline float temperatureRead(void) { return 45.0f; } // the chip's
 
 #ifdef __cplusplus
 }

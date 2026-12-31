@@ -623,10 +623,6 @@ msgstr "Voltar"
 msgid "Back to analyzer"
 msgstr "Voltar ao analisador"
 
-#: src/pages/Drinks/index.jsx
-msgid "Back to brew temperature after (min)"
-msgstr ""
-
 #: src/pages/Settings/tabs/CleaningSection.jsx
 msgid "Backflush"
 msgstr "Retrolavagem"
@@ -2471,6 +2467,13 @@ msgstr "gramas"
 msgid "grams per second"
 msgstr "gramas por segundo"
 
+#: src/app/AppSettings.jsx
+#: src/pages/Settings/tabs/GeneralTab.jsx
+#: src/utils/themeManager.js
+msgctxt "theme"
+msgid "Graphite"
+msgstr ""
+
 #: src/pages/ShotAnalyzer/components/shotDetails/ShotDetailsCard.jsx
 msgid "Grind"
 msgstr "Moagem"
@@ -3234,6 +3237,20 @@ msgstr "Brilho mínimo"
 msgctxt "column type"
 msgid "Min/Max"
 msgstr "Mín./Máx."
+
+#: src/app/AppSettings.jsx
+#: src/pages/Settings/tabs/GeneralTab.jsx
+#: src/utils/themeManager.js
+msgctxt "theme"
+msgid "Minimal Dark"
+msgstr ""
+
+#: src/app/AppSettings.jsx
+#: src/pages/Settings/tabs/GeneralTab.jsx
+#: src/utils/themeManager.js
+msgctxt "theme"
+msgid "Minimal Light"
+msgstr ""
 
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "Minimum Pump Power (0 - 1)"
@@ -4913,6 +4930,7 @@ msgstr "Salvando perfil de calibração..."
 
 #: src/pages/SetupWizard/index.jsx
 #: src/pages/SetupWizard/MachineStep.jsx
+#: src/pages/ShotHistory/ShotNotesCard.jsx
 msgid "Saving failed"
 msgstr "Falha ao salvar"
 
@@ -5610,8 +5628,8 @@ msgid "Start run"
 msgstr "Iniciar a execução"
 
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "Start the run, then turn the steam valve until the pressure is {pressure} bar and the flow at least 2 ml/s. The run stops by itself."
-msgstr "Inicie a execução e gire a válvula de vapor até a pressão ser de {pressure} bar e a vazão de pelo menos 2 ml/s. A execução para sozinha."
+msgid "Start the run, then turn the steam valve until the pressure is {pressure} bar and the flow at least {setupFlow} ml/s. The run stops by itself."
+msgstr "Inicie a execução e gire a válvula de vapor até a pressão ser de {pressure} bar e a vazão de pelo menos {setupFlow} ml/s. A execução para sozinha."
 
 #: src/components/TubeFill.jsx
 msgid "Start tube fill"
@@ -6202,10 +6220,6 @@ msgstr "O arquivo não contém um objeto de configurações."
 msgid "The firmware version is not known yet"
 msgstr ""
 
-#: src/components/PumpFlowCalibration/manual/useManualCalibration.js
-msgid "The flow averaged {holdFlow} ml/s, below {MIN_FLOW} ml/s. Repeat the set-up and open the steam valve a little."
-msgstr "A vazão média foi de {holdFlow} ml/s, abaixo de {MIN_FLOW} ml/s. Repita o ajuste e abra um pouco a válvula de vapor."
-
 #: src/pages/Home/BrewConfirmModal.jsx
 msgid "The following warnings are currently active:"
 msgstr "Os seguintes avisos estão ativos no momento:"
@@ -6247,7 +6261,6 @@ msgid "The machine is not ready. The Dashboard shows why."
 msgstr "A máquina não está pronta. O Dashboard mostra o motivo."
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
-#: src/components/TubeFill.jsx
 msgid "The machine is warming up."
 msgstr "A máquina está a aquecer."
 
@@ -6786,10 +6799,6 @@ msgstr "Enviando..."
 #: src/pages/Settings/tabs/CalibrationTab.jsx
 msgid "Upper bound on the identification test. Most espresso boilers resolve within 60–120 s. Extend if Autotune fails before peak slope is detected."
 msgstr "Limite superior do teste de identificação. A maioria das caldeiras de espresso se resolve em 60–120 s. Aumente se o autoajuste falhar antes de detectar a inclinação máxima."
-
-#: src/pages/Drinks/index.jsx
-msgid "Use {MIN_STEAM_TIMEOUT_MIN} to {MAX_STEAM_TIMEOUT_MIN} minutes."
-msgstr ""
 
 #: src/pages/Drinks/index.jsx
 msgid "Use {MIN_WEIGHT_G} to {MAX_WEIGHT_G} g, or leave it empty for the profile's own end."

@@ -44,8 +44,17 @@ void test_warm_stays_warm() {
     TEST_ASSERT_TRUE(t.warm());
     t.update(kSec, 80, 93); // a dip after a shot
     TEST_ASSERT_TRUE(t.warm());
-    t.reset();
+}
+
+void test_standby_forgets_and_a_cold_wake_is_not_warm() {
+    Tracker t;
+    t.update(0, 93, 93);
+    TEST_ASSERT_TRUE(t.warm());
+    t.update(kSec, 55, 0, false, true); // standby's target is 0, below any boiler
     TEST_ASSERT_FALSE(t.warm());
+    t.update(2 * kSec, 55, 93); // on again, with no standby update in between
+    TEST_ASSERT_FALSE(t.warm());
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, t.progress());
 }
 
 void test_no_reading_yet_decides_nothing() {
@@ -88,6 +97,7 @@ int main(int, char **) {
     RUN_TEST(test_a_cold_start_is_warm_at_the_target);
     RUN_TEST(test_a_boost_passing_the_target_is_not_warm_until_it_is_back);
     RUN_TEST(test_warm_stays_warm);
+    RUN_TEST(test_standby_forgets_and_a_cold_wake_is_not_warm);
     RUN_TEST(test_no_reading_yet_decides_nothing);
     RUN_TEST(test_the_time_to_target_comes_from_the_rise);
     RUN_TEST(test_the_number_comes_back_a_minute_after_a_touch);

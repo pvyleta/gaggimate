@@ -1,5 +1,5 @@
 *** Settings ***
-Documentation       What safety.robot, failsafe_entries.robot and runaway.robot share: the module stand-in's setpoint, the
+Documentation       What safety, task_stalls, failsafe_entries and runaway.robot share: the module stand-in's setpoint, the
 ...                 plant's lines for an output coming on, switching the outputs on as the module would, and the checks of
 ...                 a stop from the test-fault image.
 Resource            ${CURDIR}/common.resource

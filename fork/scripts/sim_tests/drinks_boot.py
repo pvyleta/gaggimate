@@ -3,7 +3,7 @@
 import os
 import struct
 import sys
-import time
+import simtime as time
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bench"))

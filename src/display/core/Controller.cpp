@@ -39,6 +39,9 @@
 #ifdef GM_BREW_GUARD
 #include <BrewGuard.h>
 #endif
+#ifdef GM_PUMP_DUTY
+#include <PumpDuty.h>
+#endif
 #ifdef GM_TOOL_RUN_CLEANUP
 #include <ToolRunCleanupPlugin.h>
 #endif
@@ -351,6 +354,16 @@ static void parseFloatCsv(const String &csv, float *out, size_t count, float def
         start = comma + 1;
     }
 }
+
+#ifdef GM_PUMP_DUTY
+// A cleaning or tool program in a phase longer than the pump may run at full power (fork/display/PumpDuty.h, #675).
+static bool longPumpRun(Process *process) {
+    if (process->getType() != MODE_BREW)
+        return false;
+    const auto *brew = static_cast<BrewProcess *>(process);
+    return pump_duty::longRun(brew->profile.utility, brew->currentPhase.duration);
+}
+#endif
 
 #ifdef GM_GROUP_WARMUP
 // The boost warm-up of the group head (fork/display/GroupWarmup.h, #380). One controller per module, so file scope.
@@ -911,6 +924,7 @@ void Controller::loop() {
 
     warnings.loop();
     pluginManager->loop();
+    profileManager->readAhead();
     buttons.loop(millis()); // deferred combo presses + long-press timing
 
     if (screenReady && !initialized) {
@@ -1478,7 +1492,8 @@ void Controller::lowerGrindTarget() {
 // Read from the UI, web and BLE tasks; updateControl() updates the model under the same lock.
 bool Controller::isBrewHeldByGroupWarmup() const {
     std::lock_guard<std::recursive_mutex> guard(processMutex);
-    return mode == MODE_BREW && groupWarmup.holdsBrew(millis());
+    // A cleaning program needs no warm group; activate() still refuses one through the group above the brew limit.
+    return mode == MODE_BREW && !profileManager->getSelectedProfile().utility && groupWarmup.holdsBrew(millis());
 }
 
 Controller::GroupWarmupStatus Controller::getGroupWarmupStatus() const {
@@ -1687,11 +1702,14 @@ void Controller::updateControl() {
     if (active && systemInfo.capabilities.pressure) {
         if (proc->getType() == MODE_STEAM) {
             targetPressure = settings.getSteamPumpCutoff();
-#ifdef GM_STEAM_REFILL
-            // The pump starts when the pressure falls from what the closed boiler held, and runs until it is back (#86)
-            targetPressure = steamRefill.limit(pressure, getTargetTemp(), targetPressure, millis());
-#endif
             targetFlow = proc->getPumpValue() * 0.1f;
+#ifdef GM_STEAM_REFILL
+            // While the wand is open the pump puts back what leaves as steam (#86)
+            const steam_refill::Pump refill = steamRefill.update({pressure, currentTemp, currentHeaterPower, currentPumpFlow},
+                                                                 {getTargetTemp(), targetPressure, targetFlow}, millis());
+            targetPressure = refill.limitBar;
+            targetFlow = refill.flowMlPerS;
+#endif
             relay.open = false;
             pump.mode = PumpControlMode::Flow; // flow target, pressure as the limit
             pump.flow = targetFlow;
@@ -1713,12 +1731,25 @@ void Controller::updateControl() {
                 if (cooling.isRunning())
                     pump.flow = cooling.flowLimit(currentTemp);
 #endif
+#ifdef GM_PUMP_DUTY
+                if (longPumpRun(proc) && (pressureTarget || pump.flow > 0.0f)) { // a flow target of 0 is no flow, not no limit
+                    float coeffs[4];
+                    parseFloatCsv(settings.getPumpModelCoeffs(), coeffs, 4, NAN);
+                    // The phase's own pressure, not the one of its transition: a changed limit is a message to the controller.
+                    pump.flow = pump_duty::cappedFlow(pump.flow, coeffs, brewProcess->currentPhase.pumpAdvanced.pressure);
+                }
+#endif
                 targetPressure = brewProcess->getPumpPressure();
                 targetFlow = pump.flow;
                 handled = true;
             }
         }
     }
+#ifdef GM_STEAM_REFILL
+    if (const char *line = steamLog.update({pressure, currentTemp, currentHeaterPower, currentPumpFlow}, mode == MODE_STEAM,
+                                           steamRefill.isOpen(), millis()))
+        ESP_LOGI(LOG_TAG, "%s", line);
+#endif
 
     // Only send components that changed since the last update. The controller is
     // stateful and every message is acknowledged, so re-sending unchanged values
@@ -1780,6 +1811,10 @@ void Controller::updateControl() {
         relay.open = active && proc->isRelayActive();
         pump.mode = PumpControlMode::Power;
         pump.power = active ? proc->getPumpValue() : 0;
+#ifdef GM_PUMP_DUTY
+        if (active && longPumpRun(proc))
+            pump.power = pump_duty::cappedPower(pump.power);
+#endif
     }
 
     if (full || pump != lastPump)
@@ -1937,7 +1972,7 @@ void Controller::afterDeactivate() {
                !static_cast<BrewProcess *>(lastProcess.get())->isUtility();
     }
     if (!shot)
-        comms.tare(); // shots tare on history:shot:recorded, once their final weight is written
+        comms.tare(); // shots tare on history:shot:recorded, once their final weight is taken
     relaxPending = true;
     relaxRequestedAt = millis();
 }

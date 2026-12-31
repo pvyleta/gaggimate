@@ -60,7 +60,7 @@ controller link, no pressure stuck at one value while the pump runs, and no 0 ba
 **Final checks**, also run alone after days of normal use with `python fork\scripts\bench\drill.py --check`: the
 machine's error code; the controller's log for a fail-safe stop report, a task-watchdog stop (#174), a zero-cross trip
 (#163), error 66 or a gap in the pressure samples or ADC errors (#164), and watchdog resets; and each shot's pressure
-graph for a drop to 0 bar. The module keeps only the newest 32 KB of the controller's log
+graph for a drop to 0 bar. The module keeps only the newest 256 KB of the controller's log
 ([remote-log.md](../architecture/remote-log.md)), and the controller's 10 s reports fill that in well under a day, so a
 line from earlier in days of use is gone: `--check` reads the whole ring and says which span it covered (the controller's
 own ms stamps). Run it soon after anything odd. A fail-safe stop report does not last either: the controller marks it

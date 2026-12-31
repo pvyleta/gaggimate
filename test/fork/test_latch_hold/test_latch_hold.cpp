@@ -8,6 +8,7 @@
 #include <atomic>
 #include <initializer_list>
 #include <stddef.h>
+#include <vector>
 
 #include <GaggiMateComm.h>
 #include <LatchHold.h>
@@ -19,6 +20,7 @@ using latch_hold::latchUnlessLatched;
 using latch_hold::Outputs;
 using latch_hold::outputsBackOnWhileLatched;
 using latch_hold::outputsOf;
+using latch_hold::reportChange;
 
 namespace {
 
@@ -270,6 +272,44 @@ void test_a_timeout_cleared_between_the_load_and_the_store_is_tried_again() {
     TEST_ASSERT_EQUAL_INT(2, error.compares);
 }
 
+// ---- Reporting a change of the pressure sensor error ----
+
+void test_a_change_is_reported_once() {
+    for (size_t to : {NONE, PRESSURE}) {
+        std::atomic<size_t> error{to};
+        std::vector<size_t> sent;
+        reportChange(error, to, [&](size_t e) { sent.push_back(e); });
+        TEST_ASSERT_EQUAL_UINT32(1, sent.size());
+        TEST_ASSERT_EQUAL_UINT32(to, sent[0]);
+    }
+}
+
+void test_a_runaway_reported_before_the_change_is_sent_again_after_it() {
+    // The thermocouple task latches and reports the runaway after the loop task stored the change and before it sends it.
+    for (size_t to : {NONE, PRESSURE}) {
+        std::atomic<size_t> error{RUNAWAY};
+        std::vector<size_t> sent{RUNAWAY};
+        reportChange(error, to, [&](size_t e) { sent.push_back(e); });
+        TEST_ASSERT_EQUAL_UINT32(3, sent.size());
+        TEST_ASSERT_EQUAL_UINT32(to, sent[1]);
+        TEST_ASSERT_EQUAL_UINT32(RUNAWAY, sent[2]);
+    }
+}
+
+void test_a_runaway_latched_during_the_send_is_sent_last() {
+    std::atomic<size_t> error{NONE};
+    std::vector<size_t> sent;
+    reportChange(error, NONE, [&](size_t e) {
+        if (sent.empty()) {
+            error = RUNAWAY;
+            sent.push_back(RUNAWAY); // its own report, ahead of the one being sent
+        }
+        sent.push_back(e);
+    });
+    TEST_ASSERT_EQUAL_UINT32(3, sent.size());
+    TEST_ASSERT_EQUAL_UINT32(RUNAWAY, sent.back());
+}
+
 int main(int, char **) {
     UNITY_BEGIN();
     RUN_TEST(test_the_code_values_are_the_protocols);
@@ -294,5 +334,8 @@ int main(int, char **) {
     RUN_TEST(test_a_latched_fault_stays_the_one_reported);
     RUN_TEST(test_a_runaway_latched_between_the_load_and_the_store_is_not_overwritten);
     RUN_TEST(test_a_timeout_cleared_between_the_load_and_the_store_is_tried_again);
+    RUN_TEST(test_a_change_is_reported_once);
+    RUN_TEST(test_a_runaway_reported_before_the_change_is_sent_again_after_it);
+    RUN_TEST(test_a_runaway_latched_during_the_send_is_sent_last);
     return UNITY_END();
 }

@@ -14,6 +14,9 @@
 #define FILE_WRITE "w"
 #define FILE_APPEND "a"
 
+// The next shot log takes this long to open (POST /sim/shot-file, sim/main.cpp).
+void gm_sim_slow_shot_file(uint32_t ms);
+
 namespace fs {
 
 enum SeekMode { SeekSet = 0, SeekCur = 1, SeekEnd = 2 };
@@ -122,7 +125,9 @@ class FS {
     size_t usedBytes() { return 1u * 1024u * 1024u; }
 
   protected:
-    std::string _root; // host directory backing this filesystem
+    std::string _root;   // host directory backing this filesystem
+    size_t _maxName = 0; // longest file or directory name it takes, 0 for no limit
+    bool nameFits(const char *path) const;
     std::string hostPath(const char *logical) const;
 };
 

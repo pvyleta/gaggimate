@@ -54,6 +54,10 @@ All of it is in the module (`fork/display/BrewGuard.h`, `GM_BREW_GUARD`); temper
 
    The 40 s leave time to open the valve and for the slow fall near the target; at 2 C in 20 s a cooling that worked was
    ended. With the valve shut, a boiler above about 105 C falls fast enough by itself, so there the 180 s limit ends it.
+
+   The pump is rated for 2 minutes on, 1 minute off. In place of a pause, cooling runs it at 60 % power at most, by a flow
+   limit from the pump's calibration (the owner, 2026-12-31, #675; `fork/display/PumpDuty.h`). The web UI's cooling
+   profile gets the same cap.
 4. **The boost warm-up (ADR 50) keeps its own hold.** While it boosts or coasts, cooling is not offered: the group needs
    that heat.
 

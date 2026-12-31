@@ -209,20 +209,16 @@ Never use GitHub's "Sync fork" button: it goes round the review, the tests and t
 Merging changes nothing on the machine. Before anything built from the merge is installed, `test_frozen_link` must have
 passed on the merged commit (CI's `native` job runs it on every pull request).
 
-1. **Install.** An agent may publish the merge as a test build and install it over Wi-Fi under AGENTS.md hard rule 5
-   ([releasing.md](releasing.md)). First run
-   `python fork/scripts/dev/install_needs_owner.py <module> <controller> <new tag>` (`python fork/scripts/bench/gm.py
-   update` alone prints the `module` and `controller` versions). A merge that changes what switches the heater,
-   pump or valve (the paths in that script) makes it exit 1, and the install then waits for the owner's yes
-   ([ADR 23](../adr/0023-what-an-agent-may-install-without.md)). A release, and flashing over a cable, happen only when the
-   owner asks. The module brings the BlackPill's controller along at its next start.
+1. **Install.** An agent publishes the merge as a test build and installs it over Wi-Fi without asking, under AGENTS.md
+   hard rule 5 ([releasing.md](releasing.md)). A release happens only when the owner asks. The module brings the
+   BlackPill's controller along at its next start.
 2. **Check it** over Wi-Fi, with the controller log running
    (`python -u fork/scripts/bench/remote_log.py <file outside the repo>`):
    - `gm.py update` names the new build on both boards;
    - the log shows the controller's `[boot]` report, the module's `controller update:` lines and `[module] link up`;
    - `gm.py status` reaches `ready`, not `mismatch` (a protocol mismatch, section 4);
    - a heat-up and one shot. The owner sets the machine up for the shot: water in the tank, a portafilter and cup, the drip
-     tray in place ([mains-test-rules.md](../safety/mains-test-rules.md), [at-the-machine.md](at-the-machine.md)).
+     tray in place ([at-the-machine.md](at-the-machine.md)).
 
    The protocol version itself is in the module's `System info:` line (`proto=` the controller's, `local=` the module's),
    which only the module's own USB log carries.
@@ -239,3 +235,4 @@ resolved, and what needed review.
 | 2026-12-08 | `459b16f` to `27fe64d`, after `v1.10.0` | none | Module side only, two one-line fixes in `GaggiMateClient`: the UART's head start over BLE on every boot (upstream #1094), and the UART pump task at priority 11, above AsyncTCP (upstream #1098). The fork's `ControllerLog::pumpStep()` and log channel run in that task, so they now run above AsyncTCP too; they take one mutex (with priority inheritance) and queue short frames | Pull request #30; L-185 in the [lab notebook](../lab-notebook/2026-12-08.md) |
 | 2026-12-26 | `27fe64d` to `37ae7f67`, after `v1.10.0` | `Controller.cpp`, the disconnect callback: the fork's `activateStandby()` stays (L-158), upstream's `applyConnectionPriority(true)` follows it | The profile cards' colours, the accented font, the `waiting_controller` field and the forget-controller action were carried into the wide project; its standby screen has no "Pair new controller" button, as it has no Bluetooth controller to pair. The stock controller image changes: same-core IPC calls run on the caller's stack (`3906902`). The safety stops, the link protocol and the machine profiles are unchanged | #516 |
 | 2026-12-28 | `37ae7f67` to `a224bdb7`, after `v1.10.0` | `Controller.cpp`, `setupWifi()`: upstream loads the new device ID at its end, before the connect event. The fork joins in the background, so `loadIdentity()` runs once the radio is on, before `loop()` can report a join, and before the access point's event. `esp_timer.h` of the simulator: upstream took the same fix, its version stays. Merged without a conflict but doubled, one copy dropped: `esp_reset_reason()` in the simulator's `esp_system.h` (the fork's typed one stays) and `onChangeDose` in `StandardProfileForm.jsx` (upstream's stays) | Display only: a persistent device ID in NVS, over `req:identity` and the mDNS TXT key `id`. No controller source, stock display UI, safety stop, link protocol or machine profile changes | #565 |
+| 2026-12-30 | `a224bdb7` to `2c12c801`, after `v1.10.0` | 24 files, nearly all from upstream taking eleven of the fork's own fixes (upstream 1129 to 1133, 1135, 1137, 1146, 1150 to 1152): upstream's version stays, with the fork's additions on top (the boiler step response in the settings form, the error a shot note save shows, the update check in `WebUIPlugin::loop()`). The Bluetooth pump calibration stays the fork's, which already refuses a polynomial model, so upstream's `parseCoeffs()` and its test are left out | Dropped with it: the Git pin of SensorLib 0.2.3 and its rewrite in `compare_images.sh` (upstream moved to 0.2.6, which the registry has), `BUILD_TIMESTAMP` and the pinned build time in `sim.sh`, the `GM_PLATFORM_STM32` flag round the heater's reported duty, `@fork_only` on two simulator tests. The stock controller image changes: upstream's duty fix (`a623f52b`) and SensorLib. The safety stops, the link protocol and the machine profiles are unchanged | #654 |

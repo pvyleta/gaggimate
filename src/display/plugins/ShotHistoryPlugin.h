@@ -54,7 +54,7 @@ class ShotHistoryPlugin : public Plugin {
     int findEntryPosition(File &indexFile, const ShotIndexHeader &header, uint32_t shotId);
     bool readEntryAtPosition(File &indexFile, size_t position, ShotIndexEntry &entry);
     bool writeEntryAtPosition(File &indexFile, size_t position, const ShotIndexEntry &entry);
-    void saveNotes(const String &id, const JsonDocument &notes);
+    bool saveNotes(const String &id, const JsonDocument &notes);
     void loadNotes(const String &id, JsonDocument &notes);
     String resolveNotesPath(uint32_t id);
     void startRecording();
@@ -80,7 +80,9 @@ class ShotHistoryPlugin : public Plugin {
     File currentFile;
     ShotLogHeader header{};
     uint32_t sampleCount = 0;
-    static constexpr size_t IO_BUFFER_SIZE = 4096;
+    // The samples of 4.5 minutes. Creating the file can take seconds, so a shot stays here until it ends, or until this is
+    // full.
+    static constexpr size_t IO_BUFFER_SIZE = 32 * 1024;
     // Sized in setup(): PSRAM is not available yet when this global object is constructed.
     std::vector<uint8_t, PsramStlAllocator<uint8_t>> ioBuffer;
     size_t ioBufferPos = 0; // bytes used
@@ -122,7 +124,10 @@ class ShotHistoryPlugin : public Plugin {
     std::atomic<bool> deleteAllInProgress{false};
 
     xTaskHandle taskHandle;
-    void flushBuffer();
+    void prepareHeader();
+    bool openFile(const String &id);
+    void saveShot();
+    void writeSamples(size_t bytes);
     static void loopTask(void *arg);
 };
 

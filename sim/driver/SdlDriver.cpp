@@ -7,6 +7,7 @@
 #include <cstring>
 #include <display/main.h>
 #include <lvgl.h>
+#include <sim_clock.h>
 #ifdef GM_REMOTE_TOUCH
 #include <RemoteScreen.h> // fork/display
 #include <RemoteScreenParts.h>
@@ -50,6 +51,7 @@ static int s_tapReads = 0;
 static int s_tapLeft = 0;
 static int s_tapX0 = 0, s_tapY0 = 0, s_tapX1 = 0, s_tapY1 = 0;
 static bool s_quit = false;
+static bool s_changed = true; // the window does not show the texture's newest picture yet
 #ifdef GM_SIM_WIDE_PANEL
 static std::vector<uint16_t> s_panel(DISP_W *DISP_H); // what the panel shows
 static bool s_recording = false;
@@ -59,6 +61,7 @@ static std::vector<uint8_t> s_recorded;
 static void disp_flush(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t *color_p) {
     SDL_Rect r{area->x1, area->y1, area->x2 - area->x1 + 1, area->y2 - area->y1 + 1};
     SDL_UpdateTexture(s_texture, &r, color_p, r.w * (int)sizeof(lv_color_t));
+    s_changed = true;
     lv_disp_flush_ready(drv);
 }
 
@@ -144,6 +147,9 @@ void SdlDriver::pumpAndRender() {
         case SDL_QUIT:
             s_quit = true;
             break;
+        case SDL_WINDOWEVENT: // uncovered or moved: the window may have lost its picture
+            s_changed = true;
+            break;
         case SDL_MOUSEMOTION:
             s_mouseX = e.motion.x;
             s_mouseY = e.motion.y;
@@ -193,6 +199,9 @@ void SdlDriver::pumpAndRender() {
             break;
         }
     }
+    if (!s_changed) // most turns of the loop: drawing the same picture again took most of the simulator's CPU time
+        return;
+    s_changed = false;
     SDL_SetRenderDrawColor(s_renderer, BEZEL_R, BEZEL_G, BEZEL_B, 0xFF);
     SDL_RenderClear(s_renderer);
     SDL_RenderCopy(s_renderer, s_texture, nullptr, nullptr);
@@ -217,6 +226,7 @@ void SdlDriver::panelWrite(int x, int y, int w, int h, const uint16_t *pixels) {
         return;
     const SDL_Rect r{x, y, w, h};
     SDL_UpdateTexture(s_texture, &r, pixels, w * (int)sizeof(uint16_t));
+    s_changed = true;
     for (int row = 0; row < h; row++)
         memcpy(&s_panel[(y + row) * DISP_W + x], pixels + row * w, w * sizeof(uint16_t));
 }
@@ -224,6 +234,7 @@ void SdlDriver::panelWrite(int x, int y, int w, int h, const uint16_t *pixels) {
 void SdlDriver::panelFill(uint16_t color) {
     std::fill(s_panel.begin(), s_panel.end(), color);
     SDL_UpdateTexture(s_texture, nullptr, s_panel.data(), DISP_W * (int)sizeof(uint16_t));
+    s_changed = true;
 }
 
 // One record: the time in ms, then every fourth pixel of every fourth row.
@@ -243,6 +254,8 @@ void SdlDriver::panelShow() {
     SDL_RenderClear(s_renderer);
     SDL_RenderCopy(s_renderer, s_texture, nullptr, nullptr);
     SDL_RenderPresent(s_renderer);
+    if (gm_sim_clock_mocked())
+        gm_sim_sleep_us(10000); // about what the real panel takes for a picture; the driver's slides draw with no other wait
     if (s_recording && s_recorded.size() < 64u * 1024 * 1024)
         recordPanel();
 }

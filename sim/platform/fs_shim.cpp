@@ -10,6 +10,11 @@
 #include <sys/types.h>
 #include <unistd.h>
 
+#include <sim_clock.h>
+
+static uint32_t slowShotFileMs = 0;
+void gm_sim_slow_shot_file(uint32_t ms) { slowShotFileMs = ms; }
+
 namespace fs {
 
 std::string FS::hostPath(const char *logical) const {
@@ -19,6 +24,11 @@ std::string FS::hostPath(const char *logical) const {
     if (p[0] != '/')
         p = "/" + p;
     return _root + p;
+}
+
+bool FS::nameFits(const char *path) const {
+    const std::string p = path ? path : "";
+    return _maxName == 0 || p.size() - (p.find_last_of('/') + 1) <= _maxName; // npos + 1 is 0
 }
 
 // Create every directory component of a host path (like `mkdir -p`).
@@ -38,6 +48,8 @@ static void makeHostDirs(const std::string &path) {
 
 File FS::open(const char *path, const char *mode, bool create) {
     (void)create;
+    if (!nameFits(path))
+        return File();
     std::string host = hostPath(path);
 
     struct stat st;
@@ -56,6 +68,10 @@ File FS::open(const char *path, const char *mode, bool create) {
         size_t slash = host.find_last_of('/');
         if (slash != std::string::npos)
             makeHostDirs(host.substr(0, slash));
+        if (slowShotFileMs > 0 && host.size() > 5 && host.compare(host.size() - 5, 5, ".slog") == 0) {
+            gm_sim_sleep_us(static_cast<int64_t>(slowShotFileMs) * 1000);
+            slowShotFileMs = 0;
+        }
     }
 
     FILE *fp = fopen(host.c_str(), mode ? mode : "r");
@@ -74,11 +90,15 @@ bool FS::exists(const char *path) {
 }
 bool FS::remove(const char *path) { return ::remove(hostPath(path).c_str()) == 0; }
 bool FS::mkdir(const char *path) {
+    if (!nameFits(path))
+        return false;
     makeHostDirs(hostPath(path));
     return true;
 }
 bool FS::rmdir(const char *path) { return ::rmdir(hostPath(path).c_str()) == 0; }
-bool FS::rename(const char *from, const char *to) { return ::rename(hostPath(from).c_str(), hostPath(to).c_str()) == 0; }
+bool FS::rename(const char *from, const char *to) {
+    return nameFits(to) && ::rename(hostPath(from).c_str(), hostPath(to).c_str()) == 0;
+}
 
 File File::openNextFile(const char *mode) {
     if (!_h || !_h->dir)
@@ -137,6 +157,8 @@ String File::getNextFileName(bool *isDir) {
 
 bool LittleFSFS::begin(bool, const char *, uint8_t, const char *) {
     _root = "sim_data/littlefs";
+    // A device's LittleFS keeps the limit it was formatted with: 255, or 32 from an image that some tools made.
+    _maxName = 32;
     ::mkdir("sim_data", 0755);
     ::mkdir(_root.c_str(), 0755);
     return true;

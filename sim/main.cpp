@@ -19,6 +19,7 @@
 #endif
 #include <fstream>
 #include <iterator>
+#include <sim_clock.h>
 #include <sim_tasks.h>
 #include <vector>
 
@@ -222,6 +223,16 @@ int main(int argc, char **argv) {
         controller.getClientController()->simulatePressure(req->arg("bar").toFloat(), req->arg("hold").toInt() != 0);
         req->send(200, "text/plain", "ok\n");
     });
+    //   POST /sim/shot-file?open=3000          the next shot log takes 3 s to open (#648)
+    gm_web_sim_route("/sim/shot-file", [](AsyncWebServerRequest *req) {
+        const long ms = req->arg("open").toInt();
+        if (req->method() != HTTP_POST || !req->hasArg("open") || ms < 0) {
+            req->send(400, "text/plain", "POST /sim/shot-file?open=ms\n");
+            return;
+        }
+        gm_sim_slow_shot_file(static_cast<uint32_t>(ms));
+        req->send(200, "text/plain", "ok\n");
+    });
     gm_web_sim_route("/sim/controller/heater", [](AsyncWebServerRequest *req) {
         req->send(200, "text/plain", controller.getClientController()->lastBoilerStepResponse() + "\n");
     });
@@ -247,6 +258,7 @@ int main(int argc, char **argv) {
     bool shotTaken = false;
 
     while (!drv->shouldQuit()) {
+        gm_sim_wait_for_go();
         controller.loop();      // connection lifecycle, comms pump, plugins
         controller.loopLogic(); // process + control logic (normally a FreeRTOS task)
 

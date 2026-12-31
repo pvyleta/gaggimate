@@ -96,7 +96,8 @@ value, and `DimmedPump` holds a pump that has a pressure or flow target off, sin
 reading (a plain power command runs on). If the reading stays stale for 1 s (`FAULT_MS`) while the pump has such a target,
 `checkPressureReading()` on the loop task sets error 66 and calls `stopOutputs()`. After 1 s of samples without a gap
 (`CLEAR_MS`) it clears the error by itself and sends `ERROR_CODE_NONE`. It changes `errorState` only from none to 66 and
-back, each in one compare-and-set, so it never overwrites or clears a thermal fault. Rules in
+back, each in one compare-and-set, so it never overwrites or clears a thermal fault. A thermal fault latched while the
+change is being sent is sent again after it (`latch_hold::reportChange()`), so the display keeps showing it. Rules in
 `fork/stm32/lib/runtime/src/gm_pressure_guard_logic.h`.
 
 ### 1.2 What none of them sees
@@ -841,7 +842,7 @@ is logged, but the counters and maxima keep accumulating, so the first record af
 | `test_thermocouple_cutoff` | Upstream's unchanged `Max31855Thermocouple::loop()` against a scripted chip: the over-temperature and read-error cut-off trips at its limits and holds (L-T83-1) |
 | `test_pressure_guard`, `test_i2c_recovery` | The stale-pressure rules and the I2C bus recovery |
 | `test_zero_cross` | 20 cases: the rules with a model of PSM's interrupt (debounce, divider, level accumulator). Ten minutes of full power at 50 Hz and every power at 50 and 60 Hz never trip; one missing edge never trips; edges that stop with the gate high are cut at 26 ms; an off command with no edge after it is cut; part power, an idle detector, a boot without mains, a stray edge, mains after boot, edges that resume after a fault, and the clock's wrap |
-| `test_latch_hold` | 22 cases: errors 4, 64, 65 and 66 are held and 0 and 5 are not; 4, 64 and 65 latch until a restart; each output alone counts (either boiler's setpoint and autotune, pump power, a pump target at power 0, valve, refill, aux, the alt relay); the decision; the race replayed step by step for each held error; the zero-cross fault and the heater-rise trip replace 0, 5 and 66, never a latched fault, also when another task changes the error between the load and the compare-and-set |
+| `test_latch_hold` | 25 cases: errors 4, 64, 65 and 66 are held and 0 and 5 are not; 4, 64 and 65 latch until a restart; each output alone counts (either boiler's setpoint and autotune, pump power, a pump target at power 0, valve, refill, aux, the alt relay); the decision; the race replayed step by step for each held error; the zero-cross fault and the heater-rise trip replace 0, 5 and 66, never a latched fault, also when another task changes the error between the load and the compare-and-set; a pressure error change that crosses a runaway leaves the runaway as the last error sent |
 | `test_heater_rise_guard` | 40 cases. Fifteen drive the decision directly (the trip when the window ends, 3 C in time, 2.9 C not, the rise from the lowest reading, a falling reading, each condition that holds it off, a sensor in error and NaN, the counter wrapping, a fresh start after a trip). Six check the window: 45 s without a step response or with a broken one, 20.9 s for this machine's, the rise term for a slow boiler, the clamp to 10 and 45 s, a set window, a valve open without the pump. Fifteen run it against the two boiler models with the owner's PID gains, the 0.25 C steps and the controller's filter, each with the window its own autotune gives and the slow one also with the measured one's: the first heat-up from 20 C and from 5 C, a 60 s flush, a 2-minute shot, shots back to back, hot water, three minutes of steaming, steam from cold, an autotune from cold and from hot, setpoint steps up and down, Standby and back; none trips, and no window runs past 16 s (measured model) or 21 s (slow model). A sensor stuck at 30 C trips one window after the start, one that comes off at brew temperature trips with the boiler below 140 C (20.9 s) or 167 C (45 s), and Brew without mains trips after 45 s. Four cover an autotune: it runs under the 45 s window whatever is stored, the stored window is back after it, one under a stored 10 s window does not trip, and a sensor stuck during one trips after 45 s |
 | `test_autotune_rest` | 14 cases: the module's wait before an autotune (`fork/display/AutotuneRest.h`). Nine drive the rule: nothing starts without a request, a machine long in Standby starts at once, the rest counts from the last heat, a running pump is no rest, heat during the wait starts it again, it gives up after 2 minutes, a dropped autotune does not start, a lost link starts the rest again, the counter may wrap. Five run the boiler model: an autotune right after heating or a flush measures a short dead time and a window that trips, and after the rest it measures as from rest |
 | `test_profile_boiler_step` | 3 cases: the step response that three machine profiles bring before an autotune ([ADR 44](../adr/0044-machine-profiles-bring-a-heater-rise-window.md)) gives a 35 s window, longer than the 20.9 s this machine measured, and every other profile keeps 45 s |
@@ -858,7 +859,8 @@ time, so that one image covers every kind.
 |---|---|
 | `no_trap.robot` | A normal image boots for a minute of virtual time with no trap handler hit |
 | `fault_traps.robot` | Test faults 3 to 8 each stop through their own vector and leave the expected record. Renode answers a read of unmapped memory with 0, so fault 1 is left to the bench; it does not model `HFNMIENA`, which makes no difference since the stop turns the MPU off first |
-| `safety.robot` | A fault turns every output off at once, and so do a failed `configASSERT` in the kernel (fault 12) and `abort()` (fault 13); a stalled loop task (fault 2) trips the task watchdog and the next boot reports it, to the module too; a stalled brew switch task (fault 9) trips it as well, and so do a stalled heater task with the heater on (fault 10) and a stalled pump task with the pump running (fault 11), each within its timeout plus one check of the stall |
+| `safety.robot` | A fault turns every output off at once, and so do a failed `configASSERT` in the kernel (fault 12) and `abort()` (fault 13) |
+| `task_stalls.robot` | A stalled loop task (fault 2) trips the task watchdog and the next boot reports it, to the module too; a stalled brew switch task (fault 9) trips it as well, and so do a stalled heater task with the heater on (fault 10) and a stalled pump task with the pump running (fault 11), each within its timeout plus one check of the stall |
 | `failsafe_entries.robot` | The fail-safe's other entries turn every output off at once and leave their record: the malloc-failed hook (fault 14), an unused interrupt vector (15), the core's `Error_Handler()` (16), NMI (17) and the stack-overflow hook (18); stalled thermocouple (19) and ADC (20) tasks trip the task watchdog |
 | `runaway.robot` | A thermocouple reading open circuit and a boiler past 170 C each trip the runaway stop, and the stop holds |
 | `boot.robot`, `plant.robot` | The link-loss stop, with no module at all, and with the outputs on when the pings stop |
@@ -875,8 +877,7 @@ A test-fault build faults on purpose, so that the stop, the record and the reset
 CI's `stm32` job builds every STM32 env and fails if `gm_test_fault_poll` is in a daily image or missing from a faulttest one
 (`fork/scripts/ci/build_report.sh`), and a daily env given `-DGM_STM32_TEST_FAULT` does not link. `fork/scripts/build/build_controller_images.sh` and
 `fork/scripts/release/release_fork.sh` refuse to run while `PLATFORMIO_BUILD_FLAGS` is set, so a test-fault build never
-rides into the module or a release. Flashing over the ST-Link happens only when the owner asks, with the machine unplugged
-at the wall (AGENTS.md hard rule 5). Build and flash a test build of slot A, then the normal one again:
+rides into the module or a release. Build and flash a test build of slot A, then the normal one again:
 
 ```powershell
 $env:PYTHONUTF8 = "1"
@@ -943,7 +944,7 @@ record's.
 | 19 | Suspends the thermocouple's task; the heater's task heats on with the last reading | Within 1.1 s of the suspension `stop=task-stall task=tc ipsr=0`, then the reset as for 2; otherwise as for 10 |
 | 20 | Suspends the ADC's task, so the pressure samples stop. In POWER mode, as in the sim's test, the pump runs on; with a pressure target the stale guard holds it off after 100 ms and raises the pressure-sensor error after 1 s | Within 2.1 s of the suspension `stop=task-stall task=adc ipsr=0`, then the reset as for 2; otherwise as for 10 |
 
-In every kind the outputs must go off at the moment of the stop. The sim checks that (`safety.robot`, `failsafe_entries.robot`); on the board it was
+In every kind the outputs must go off at the moment of the stop. The sim checks that (`safety.robot`, `task_stalls.robot`, `failsafe_entries.robot`); on the board it was
 seen for kinds 9 and 10, the heater output driven low at the stop (section 9.4).
 
 ### 9.4 Not yet verified on the machine

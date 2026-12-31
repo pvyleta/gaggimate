@@ -28,7 +28,7 @@
 constexpr size_t UPDATE_CHECK_INTERVAL = 30 * 60 * 1000;
 constexpr uint32_t UPDATE_CHECK_STACK_SIZE = 8192;
 constexpr size_t DNS_PERIOD = 50;
-constexpr unsigned long RESTART_DELAY = 2000; // long enough to send a lost packet of the reply again
+constexpr unsigned long RESTART_DELAY = 2000; // from a save's reply to the restart it asked for
 
 const String LOCAL_URL = "http://4.4.4.1/";
 // The fork's envs override these with build flags (GM_OTA_RELEASE_URL, GM_OTA_DISPLAY_FIRMWARE,
@@ -156,7 +156,7 @@ class WebUIPlugin : public Plugin {
     gm_update_check::Schedule updateCheck;
 #endif
     long lastDns = 0;
-    // Set on the AsyncTCP task by a settings save that asks for a restart; loop() restarts RESTART_DELAY after it.
+    // Set on the AsyncTCP task by a settings save that asks for a restart.
     std::atomic<unsigned long> restartRequestedAt{0};
     std::atomic<bool> restartRequested{false};
     bool updating = false;

@@ -133,8 +133,7 @@ class RulesTest(unittest.TestCase):
             (".github/workflows/claude-review.yml", "The merge gate"),
             (".github/claude-review/rules.md", "The merge gate"),
             ("fork/scripts/ci/claude_review.py", "The merge gate"),
-            ("fork/scripts/dev/install_needs_owner.py", "The merge gate"),
-            ("fork/scripts/dev/test_install_needs_owner.py", "The merge gate"),
+            ("fork/scripts/ci/conflict_guard.py", "The merge gate"),
         ]:
             self.assertIn(area, self.rules.strict_areas([path]), path)
 

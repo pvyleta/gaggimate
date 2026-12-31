@@ -19,11 +19,13 @@ enum class Phase : uint8_t { Heating, Warm };
 
 class Tracker {
   public:
-    // Forget everything: the boiler went to standby.
-    void reset() { *this = Tracker(); }
-
-    // held: shots are held (a boost, or its coast back down).
-    void update(uint32_t nowMs, float tempC, float targetC, bool held = false) {
+    // held: shots are held (a boost, or its coast back down). standby: forget everything. The target is 0 then, which
+    // any boiler is above, so it must not count as reached. The mode decides, not the target: a profile's may be 0 too.
+    void update(uint32_t nowMs, float tempC, float targetC, bool held = false, bool standby = false) {
+        if (standby) {
+            *this = Tracker();
+            return;
+        }
         if (tempC <= 0.0f)
             return; // no reading from the controller yet
         if (!_started) {

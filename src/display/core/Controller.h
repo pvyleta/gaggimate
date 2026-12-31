@@ -26,6 +26,7 @@
 #include <DrinkStore.h> // fork/display
 #endif
 #ifdef GM_STEAM_REFILL
+#include <SteamLog.h>    // fork/display
 #include <SteamRefill.h> // fork/display
 #endif
 #ifndef GAGGIMATE_HEADLESS
@@ -78,6 +79,9 @@ class Controller {
     int getMode() const;
 
     float getTargetTemp() const;
+#ifdef GM_DISPLAY_LOG
+    float getBoilerSetpoint() const { return lastBoiler.setpoint; } // as sent to the controller, for the display's log
+#endif
     float getTargetSteamTemp() const;
     int getTargetGrindDuration() const;
     virtual float getCurrentTemp() const { return currentTemp; }
@@ -93,7 +97,7 @@ class Controller {
     bool isReady() const;
 #ifdef GM_GROUP_WARMUP
     // The boost warm-up holds shots and flushes back: the boiler is above brew temperature (fork/display/GroupWarmup.h).
-    // With a cool profile selected it holds flushes only.
+    // With a cool or a utility profile selected it holds flushes only.
     bool isBrewHeldByGroupWarmup() const;
     bool isFlushHeldByGroupWarmup() const;
     struct GroupWarmupStatus {
@@ -364,7 +368,8 @@ class Controller {
     float pressure = 0.0f;
     float targetPressure = 0.0f;
 #ifdef GM_STEAM_REFILL
-    steam_refill::Tracker steamRefill; // when the steam pump puts water back (#86); used by updateControl() only
+    steam_refill::Tracker steamRefill; // what the steam pump puts back (#86); used by updateControl() only
+    steam_refill::Log steamLog;        // and what the display's log keeps of it
 #endif
     float currentPuckFlow = 0.0f;
     float currentPumpFlow = 0.0f;

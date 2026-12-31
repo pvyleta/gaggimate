@@ -615,10 +615,6 @@ msgstr "返回"
 msgid "Back to analyzer"
 msgstr "返回分析器"
 
-#: src/pages/Drinks/index.jsx
-msgid "Back to brew temperature after (min)"
-msgstr ""
-
 #: src/pages/Settings/tabs/CleaningSection.jsx
 msgid "Backflush"
 msgstr "反冲洗"
@@ -2463,6 +2459,13 @@ msgstr "克"
 msgid "grams per second"
 msgstr "克/秒"
 
+#: src/app/AppSettings.jsx
+#: src/pages/Settings/tabs/GeneralTab.jsx
+#: src/utils/themeManager.js
+msgctxt "theme"
+msgid "Graphite"
+msgstr "石墨"
+
 #: src/pages/ShotAnalyzer/components/shotDetails/ShotDetailsCard.jsx
 msgid "Grind"
 msgstr "研磨"
@@ -3226,6 +3229,20 @@ msgstr "最小亮度"
 msgctxt "column type"
 msgid "Min/Max"
 msgstr "最小/最大"
+
+#: src/app/AppSettings.jsx
+#: src/pages/Settings/tabs/GeneralTab.jsx
+#: src/utils/themeManager.js
+msgctxt "theme"
+msgid "Minimal Dark"
+msgstr "极简深色"
+
+#: src/app/AppSettings.jsx
+#: src/pages/Settings/tabs/GeneralTab.jsx
+#: src/utils/themeManager.js
+msgctxt "theme"
+msgid "Minimal Light"
+msgstr "极简浅色"
 
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "Minimum Pump Power (0 - 1)"
@@ -4905,6 +4922,7 @@ msgstr "正在保存校准曲线..."
 
 #: src/pages/SetupWizard/index.jsx
 #: src/pages/SetupWizard/MachineStep.jsx
+#: src/pages/ShotHistory/ShotNotesCard.jsx
 msgid "Saving failed"
 msgstr "保存失败"
 
@@ -5602,8 +5620,8 @@ msgid "Start run"
 msgstr "开始运行"
 
 #: src/components/PumpFlowCalibration/manual/ManualCalibration.jsx
-msgid "Start the run, then turn the steam valve until the pressure is {pressure} bar and the flow at least 2 ml/s. The run stops by itself."
-msgstr "开始运行，然后转动蒸汽阀，直到压力为 {pressure} bar 且流量至少为 2 ml/s。运行会自动停止。"
+msgid "Start the run, then turn the steam valve until the pressure is {pressure} bar and the flow at least {setupFlow} ml/s. The run stops by itself."
+msgstr "开始运行，然后转动蒸汽阀，直到压力为 {pressure} bar 且流量至少为 {setupFlow} ml/s。运行会自动停止。"
 
 #: src/components/TubeFill.jsx
 msgid "Start tube fill"
@@ -6194,10 +6212,6 @@ msgstr "文件中不包含设置对象。"
 msgid "The firmware version is not known yet"
 msgstr "固件版本尚未确定"
 
-#: src/components/PumpFlowCalibration/manual/useManualCalibration.js
-msgid "The flow averaged {holdFlow} ml/s, below {MIN_FLOW} ml/s. Repeat the set-up and open the steam valve a little."
-msgstr "平均流量为 {holdFlow} ml/s，低于 {MIN_FLOW} ml/s。请重新调整，并稍微开大蒸汽阀。"
-
 #: src/pages/Home/BrewConfirmModal.jsx
 msgid "The following warnings are currently active:"
 msgstr "当前有以下警告："
@@ -6239,7 +6253,6 @@ msgid "The machine is not ready. The Dashboard shows why."
 msgstr "咖啡机尚未就绪。原因见仪表盘。"
 
 #: src/components/PumpFlowCalibration/manual/runShot.js
-#: src/components/TubeFill.jsx
 msgid "The machine is warming up."
 msgstr "机器正在预热。"
 
@@ -6778,10 +6791,6 @@ msgstr "上传中..."
 #: src/pages/Settings/tabs/CalibrationTab.jsx
 msgid "Upper bound on the identification test. Most espresso boilers resolve within 60–120 s. Extend if Autotune fails before peak slope is detected."
 msgstr "辨识测试的时长上限。大多数意式咖啡机锅炉在 60–120 秒内完成。如果自动整定在检测到峰值斜率前失败，请延长此值。"
-
-#: src/pages/Drinks/index.jsx
-msgid "Use {MIN_STEAM_TIMEOUT_MIN} to {MAX_STEAM_TIMEOUT_MIN} minutes."
-msgstr ""
 
 #: src/pages/Drinks/index.jsx
 msgid "Use {MIN_WEIGHT_G} to {MAX_WEIGHT_G} g, or leave it empty for the profile's own end."

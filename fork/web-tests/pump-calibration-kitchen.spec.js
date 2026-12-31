@@ -7,6 +7,7 @@ const next = page => button(page, 'Next');
 const weight = page => page.getByLabel('Water in the jug (g)');
 
 const FLOW = { 1: 8, 9: 4 };
+const SETUP_FLOW = { 1: 3, 9: 2 }; // the least that the set-up accepts
 const run = (pressure, seconds) =>
   shotFile([
     {
@@ -35,7 +36,10 @@ async function setUp(page, machine, pressure, click = 'Start run') {
   await expect(next(page)).toBeHidden();
   await button(page, click).click();
   await running(machine);
-  const readings = setInterval(() => machine.report({ pr: pressure, fl: 2.6 }), 500);
+  const readings = setInterval(
+    () => machine.report({ pr: pressure, fl: SETUP_FLOW[pressure] }),
+    500,
+  );
   try {
     await expect(page.getByRole('heading', { name: `${pressure} bar · 30 s run` })).toBeVisible({
       timeout: 15_000,
@@ -143,11 +147,11 @@ test('the set-up shows the flow, says which way to turn and goes on by itself on
   await open(page);
   await button(page, 'Start run').click();
   await running(machine);
-  machine.report({ pr: 1, fl: 1.7 });
-  await expect(page.getByText('1.7 ml/s')).toBeVisible();
+  machine.report({ pr: 1, fl: 2.7 });
+  await expect(page.getByText('2.7 ml/s')).toBeVisible();
   await expect(page.getByText('Open the valve a little')).toBeVisible();
 
-  const readings = setInterval(() => machine.report({ pr: 1, fl: 2.6 }), 500);
+  const readings = setInterval(() => machine.report({ pr: 1, fl: 3 }), 500);
   try {
     await expect(page.getByText('Good, leave it there')).toBeVisible();
     await expect(page.locator('.bg-success', { hasText: 'ml/s' })).toBeVisible();
@@ -162,10 +166,7 @@ test('the set-up shows the flow, says which way to turn and goes on by itself on
   await expectProfileRestored(machine);
 });
 
-test('refuses a measuring run below 2 ml/s and offers the set-up again', async ({
-  page,
-  machine,
-}) => {
+test('a measuring run takes less flow than the set-up asked for', async ({ page, machine }) => {
   await open(page);
   await setUp(page, machine, 1);
   await button(page, 'Start run').click();
@@ -177,13 +178,25 @@ test('refuses a measuring run below 2 ml/s and offers the set-up again', async (
       { name: 'Measure 1 bar', seconds: 30, pressure: 1, flow: 1.7 },
     ]),
   );
-  await expect(page.getByRole('alert')).toContainText('The flow averaged 1.7 ml/s');
-  await expect(weight(page)).toBeHidden();
-  await expect(next(page)).toBeHidden();
-  // One click starts it.
-  await button(page, 'Repeat set-up').click();
-  await expect(page.getByRole('heading', { name: '1 bar · Set the steam valve' })).toBeVisible();
+  await expect(weight(page)).toBeFocused();
+  await expect(page.getByRole('alert')).toBeHidden();
+});
+
+test('the measuring time stays on one line on a phone', async ({ page, machine }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await open(page);
+  await setUp(page, machine, 1);
+  await button(page, 'Start run').click();
   await running(machine);
+  machine.report({
+    process: { ...machine.status.process, l: 'Measure 1 bar', pp: 28_000 },
+  });
+  const time = page.getByText('Measuring: 28 of 30 s');
+  await expect(time).toBeVisible();
+  const lines = await time.evaluate(
+    el => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight),
+  );
+  expect(lines).toBeLessThan(1.5);
 });
 
 test('a mistyped weight is corrected on the way back, without a new run', async ({

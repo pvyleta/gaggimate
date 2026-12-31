@@ -69,14 +69,13 @@ OTA_CHAOS_URL=http://127.0.0.1:8765 OTA_LOAD_ITERATIONS=60 python3 -m platformio
 ### 2.4 Scripts and the web app
 
 The fork's Python scripts that have host tests keep them next to the script, as `test_*.py`; the header of each says how
-to run it, usually `python -m unittest discover -s <folder> -p "test_*.py"`. For `fork/scripts/bench/gm.py`:
-`python -m unittest discover -s fork/scripts/bench -p "test_*.py"`, with no machine needed. CI's `doc-refs` job runs the
-tests of fifteen: `check_doc_refs.py`, `claude_review.py`, `shard_robot.py`, the shards of `run_suite.py`
-(`test_shard_sim.py`), `coderabbit_wait.py`, `conflict_guard.py`, `check_wide_ui.py`, `upstream_reviews.py`,
-`check_upstream_stock.py`, `install_needs_owner.py`, `prepare_checkout.py`, `gm.py`, `drill.py`,
-`merge_module_image.py`, and `fork/scripts/build/test_slot_layout.py`, which holds the Python copies
-of the slot header layout to the bootloader's `gm_slots_logic.h`. Only the tests of `setup_ccache.ps1` run on the PC: they
-skip themselves off Windows.
+to run it, usually `python -m unittest discover -s <folder> -p "test_*.py"`. For `fork/scripts/bench/gm.py`: `python -m
+unittest discover -s fork/scripts/bench -p "test_*.py"`, with no machine needed. CI's `doc-refs` job runs the tests of
+thirteen: `check_doc_refs.py`, `claude_review.py`, `shard_robot.py`,
+`coderabbit_wait.py`, `conflict_guard.py`, `check_wide_ui.py`, `upstream_reviews.py`, `check_upstream_stock.py`,
+`prepare_checkout.py`, `gm.py`, `drill.py`, `merge_module_image.py`, and `fork/scripts/build/test_slot_layout.py`, which
+holds the Python copies of the slot header layout to the bootloader's `gm_slots_logic.h`. Only the tests of
+`setup_ccache.ps1` run on the PC: they skip themselves off Windows.
 
 The web app's checks run in `web/`: `npm ci`, then `npm run lint:check`, `node --test` and `npm run build`.
 
@@ -158,8 +157,8 @@ downloads nothing, so a real download and the module's restart are not covered. 
 
 ### 3.2 One simulator at a time
 
-Every display simulator listens on port 8080, so checkouts take turns. `run`, `shot` and `test` build, then queue for up
-to 30 minutes (`run --wait SECONDS` changes that; 0 does not wait).
+The simulator of `run` and `shot` listens on port 8080, and those of `test` on free ports, but all three take turns: they
+build, then queue for up to 30 minutes (`run --wait SECONDS` changes that; 0 does not wait).
 
 - **Talk to port 8080 only after `wait` has succeeded.** Until then the port may be another checkout's simulator.
 - If `wait` fails, test nothing and read `run`'s output. A failed `wait` leaves `run` queued, and it would take the
@@ -173,15 +172,22 @@ to 30 minutes (`run --wait SECONDS` changes that; 0 does not wait).
 
 ### 3.3 The black-box tests
 
-`bash fork/scripts/sim.sh test` (in the background, about 3 minutes) builds, waits for its turn, starts the simulator on
-an empty state in a temporary folder (not the checkout's `sim_data/`), and runs the tests in `fork/scripts/sim_tests/`
-against it; it exits non-zero if one fails, and then keeps the folder with the simulator's `sim.log`. After `--` it passes
-`-k PATTERN`, `-v`, `-f` and `--shard N/M` (one part of the tests) on to the test runner (`run_suite.py`). CI's `sim`
-job runs the same tests, split over several runners by `fork/scripts/sim_tests/weights.txt`: add a new test class that
-takes over 30 seconds there.
+`bash fork/scripts/sim.sh test` (in the background, about 2 minutes) builds, waits for its turn, and runs the tests in
+`fork/scripts/sim_tests/`; it exits non-zero if one fails, and then keeps the folder with that simulator's `sim.log`.
+After `--` it passes `-k PATTERN`, `-v`, `-f`, `--jobs N` and `--real-clock` on to the test runner (`run_suite.py`). CI's
+`sim` job runs the same tests.
 
-The tests talk to the simulator as the web UI and `gm.py` talk to the module, over HTTP and `/ws`. Since the mock runs on
-the PC's clock, they check what happens and ranges, never exact readings. There are two kinds:
+- Each test class and each `boot_*.py` file gets a simulator of its own, on an empty state in a temporary folder (not the
+  checkout's `sim_data/`). One runs per CPU at a time, each on a free port.
+- Their clocks are mocked: the simulator's time stands still until a test waits, and then moves by exactly that wait. In a
+  test, `import simtime as time`: `time.sleep(1)` lets the simulator run a second, in a few milliseconds of the PC's. A
+  loop that neither waits nor calls `self.m` never ends.
+- The simulator's time of day starts at 10:08 UTC on 2026-01-05.
+- With `--upstream` one simulator runs at a time, on the PC's clock: upstream's has neither setting. `--real-clock` puts
+  the fork's simulators on the PC's clock too, still one per CPU.
+
+The tests talk to the simulator as the web UI and `gm.py` talk to the module, over HTTP and `/ws`. The machine
+behind it is a mock, so they check what happens and ranges, never exact readings. There are two kinds:
 
 - **Upstream's behaviour**, the default: it must hold on upstream's firmware and on the fork's alike.
 - **The fork's features**, marked `@fork_only`: skipped when the target is upstream.
@@ -203,8 +209,8 @@ envs (AGENTS.md, hard rule 3).
 
 ## 4. The BlackPill simulator
 
-The real bootloader (`env:stm32-bootloader`) and the real slot A image (`env:controller-stm32-blackpill-a`) boot unchanged
-on a simulated STM32F411 in Renode 1.17.1. Models stand in for the flash, the reset flags, the watchdog, the DMA, the
+The real bootloader (`env:stm32-bootloader`) and the real slot A image (`env:controller-stm32-blackpill-a`) boot on a
+simulated STM32F411 in Renode 1.17.1, unchanged but for two waits in which the simulated CPU sleeps. Models stand in for the flash, the reset flags, the watchdog, the DMA, the
 clocks and the timers, for the two sensors, and for the machine around the board: a plant with the mains zero-cross, the
 boiler and the pump circuit. A stand-in for the module's protocol side keeps J1 up and sends commands. How it works, its
 models, the monitor commands and its known gaps: [fork/sim-stm32/README.md](../../sim-stm32/README.md).
@@ -284,6 +290,8 @@ build's paths, stamp and time end up in its image. It builds committed code only
   checksum and digest that follow from it, count as identical, and the report says so.
 - The work folder is `$TMPDIR/gm-compare` (or `GM_COMPARE_DIR`); the images and build logs stay in its `out/`. It takes
   several minutes.
+- Commits up to `11ea0ef` (2026-12-30) may ask for SensorLib 0.2.3, which PlatformIO's registry no longer has. To compare
+  two of them, run the script from a worktree of `11ea0ef`: it takes that version from Git.
 
 The stock `controller` must stay identical to the pull request's base (AGENTS.md, hard rule 3). CI's `stock` job runs
 `compare_images.sh <base> controller` and fails on a difference unless the pull request carries the label
@@ -303,15 +311,13 @@ it as "sim-tested". The machine is still needed for:
 - real temperatures and pressures: neither the mock nor the plant is calibrated.
 
 The safety paths (the boiler temperature cut-offs, the 20 s link-loss stop, the pump gate's zero-cross watchdog, the
-fail-safe and the task watchdog) and anything on mains always need the set-up in
-[mains-test-rules.md](../safety/mains-test-rules.md), whatever the simulators show.
+fail-safe and the task watchdog) are verified only on the machine, whatever the simulators show.
 
-Put a build on the machine yourself when it needs a check there: publish it as a test build and install it with
-`python fork/scripts/bench/gm.py update <tag>`, after `fork/scripts/dev/install_needs_owner.py` has said whether the
-install needs the owner's yes (AGENTS.md, hard rule 5). Read the machine with `gm.py`, the wide display's screen with `gm.py display`
-([remote-screen.md](../architecture/remote-screen.md)), and the controller's log over Wi-Fi
-with `fork/scripts/bench/remote_log.py` ([fork/scripts/bench/README.md](../../scripts/bench/README.md)). Ask the owner
-only for what needs hands or eyes at the machine.
+Put a build on the machine yourself when it needs a check there: publish it as a test build and install it with `python
+fork/scripts/bench/gm.py update <tag>`, without asking (AGENTS.md, hard rule 5). Read the machine with `gm.py`, the wide
+display's screen with `gm.py display` ([remote-screen.md](../architecture/remote-screen.md)), and the controller's log
+over Wi-Fi with `fork/scripts/bench/remote_log.py` ([fork/scripts/bench/README.md](../../scripts/bench/README.md)). Ask
+the owner only for what needs hands or eyes at the machine.
 
 ## 7. Re-checking the evidence
 

@@ -19,7 +19,7 @@ class MockController {
     void setBoiler(const BoilerCommand &c);
     void setPump(const PumpCommand &c);
     void setRelay(const RelayCommand &c);
-    void tareScale() { weight = 0.0f; }
+    void tareScale() { weight = pumpedWater = 0.0f; }
     void tareCup() { cupWeight = 0.0f; }
     // Sim only (#470): the boiler at `temp`, held there while `hold`, else left to the model from there.
     void setBoilerTemperature(float temp, bool hold) {
@@ -60,5 +60,6 @@ class MockController {
     float flow = 0.0f;     // ml/s
     float weight = 0.0f;   // g accumulated on the scale
     float puckWater = 0.0f; // ml since the brew valve opened, the first of which stay in the puck
+    float pumpedWater = 0.0f; // ml since the last tare, whichever way it left
     float cupWeight = 0.0f; // g on the scale under the cup
 };

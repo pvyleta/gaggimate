@@ -138,7 +138,7 @@ jobs:
           ref: ${{ steps.pr.outputs.head }}
           fetch-depth: 0
           persist-credentials: false
-      # The guard reads its lists from claude_review.py's rules and from install_needs_owner.py. All of it is the default
+      # The guard has one list of its own and reads the other from claude_review.py's rules. All of it is the default
       # branch's: a pull request must not loosen the list it is judged by, and a stacked one's base may be older.
       - name: Take the scripts and the guard's lists from the default branch
         if: steps.pr.outputs.skip != 'true'
@@ -148,7 +148,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/tools"
           git fetch --quiet --no-tags origin "refs/heads/$DEFAULT"
           git archive FETCH_HEAD "$SCRIPT" "$GUARD" fork/scripts/ci/claude_review.py \
-            fork/scripts/dev/install_needs_owner.py .github/claude-review/rules.md | tar -x -C "$RUNNER_TEMP/tools"
+            .github/claude-review/rules.md | tar -x -C "$RUNNER_TEMP/tools"
       - name: Merge the base in
         if: steps.pr.outputs.skip != 'true'
         id: merge

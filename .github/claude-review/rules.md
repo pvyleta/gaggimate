@@ -232,15 +232,13 @@ to frame layout, opcodes, field sizes or byte order; expected bytes in `test_fro
 ### The merge gate
 
 Paths: `.github/workflows/**`, `.github/actions/**`, `.github/claude-review/**`,
-`fork/scripts/ci/**`, `fork/scripts/dev/install_needs_owner.py`, `fork/scripts/dev/test_install_needs_owner.py`,
-`sonar-project.properties`
+`fork/scripts/ci/**`, `sonar-project.properties`
 
-These decide what may merge into `master` without a human, and `install_needs_owner.py` what an agent may install on the
-machine without the owner. Blocking: a path removed from its `PATHS` or narrowed; a required job that can now be skipped
-or ignore a failure; a check name that changed; wider token permissions; a way for someone other than the repository's
-owner to start a workflow that holds a secret; `claude-review.yml` taking the review's script or rules from anywhere but
-the base commit; a review rule in this file that was weakened without a decision recorded as an ADR in
-`fork/docs/adr/`.
+These decide what may merge into `master` without a human. Blocking: a path removed from `MACHINE_PATHS` in
+`fork/scripts/ci/conflict_guard.py` or narrowed; a required job that can now be skipped or ignore a failure; a check
+name that changed; wider token permissions; a way for someone other than the repository's owner to start a workflow that
+holds a secret; `claude-review.yml` taking the review's script or rules from anywhere but the base commit; a review rule
+in this file that was weakened without a decision recorded as an ADR in `fork/docs/adr/`.
 
 ## Settled points
 

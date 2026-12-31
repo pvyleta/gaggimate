@@ -103,6 +103,7 @@ SCREENS = [
     ("H2", "steam-ready", "Steam, ready", ""),
     ("H3", "water", "Water", "Sheet"),
     ("H4", "water-running", "Water, running", "Start"),
+    ("H7", "water-poured", "Water, stopped", "Stop"),
     ("H5", "grind", "Grind", "Sheet, with a grinder set up"),
     ("H6", "grind-running", "Grind, running", "Start"),
     ("I1", "flush", "Flush", "Sheet"),
@@ -113,6 +114,8 @@ SCREENS = [
     ("I6", "descale-rinse-ask", "Rinse question", "The descaler through"),
     ("I7", "descale-done-ask", "Rinse done", "Continue, the rinse through"),
     ("I8", "backflush-ask", "Backflush question", "Sheet"),
+    ("I9", "tool-calibration", "Pump calibration", "Started on the web page"),
+    ("I10", "tool-tube-fill", "Tube fill", "Started on the web page"),
     ("J1", "hot-number", "Too hot", "Boiler above the limit"),
     ("J2", "hot-brew", "Brew screen, too hot", "Start cools"),
     ("J3", "hot-brew-tank", "Brew screen, too hot, tank low", "No cooling"),
@@ -123,6 +126,7 @@ SCREENS = [
     ("J8", "cool-stalled", "Not cooling", "Boiler does not fall for 40 s"),
     ("J9", "cool-timeout", "Not cool yet", "3 min over, target not reached"),
     ("J10", "cool-tank", "Tank low while cooling", "Tank runs low"),
+    ("J11", "tool-cooling", "Cooling from the web page", "Cool the boiler on the web page"),
     ("K1", "info", "Info", "Wi-Fi on the sheet"),
 ]
 # What the simulator cannot show, with where it would be.
@@ -134,10 +138,10 @@ UNREACHABLE = [
 
 DRINKS = [
     {"id": "g-esp", "name": "Espresso", "weight": 36},
-    {"id": "g-cap", "name": "Cappuccino", "weight": 36, "after": "steam", "steamTimeout": 10},
+    {"id": "g-cap", "name": "Cappuccino", "weight": 36, "after": "steam"},
     {"id": "g-lun", "name": "Lungo", "weight": 60},
     {"id": "g-gri", "name": "Fresh ground espresso", "weight": 36, "grind": True},
-    {"id": "g-lat", "name": "Latte", "weight": 40, "icon": "latte", "after": "steam", "steamTimeout": 10},
+    {"id": "g-lat", "name": "Latte", "weight": 40, "icon": "latte", "after": "steam"},
 ]
 COLUMN = {d["id"]: 67 + 134 * i for i, d in enumerate(DRINKS)}
 ACTION = (469, 104)  # Start, Stop, Graph, Steam
@@ -420,6 +424,9 @@ class Gallery:
             self.tap(*ACTION, 2.5)
             self.snap(f"{mode}-running")
             self.tap(*ACTION)
+            if mode == "water":
+                time.sleep(1)
+                self.snap("water-poured")
             self.swipe(268, 200, 268, 30)
             self.wait("mode==brew")
 
@@ -460,6 +467,26 @@ class Gallery:
         self.wait("process.active==true")
         time.sleep(14)
         self.snap("backflush")
+
+    def pump_tools(self):
+        """The web UI's pump tools: each runs a profile of its own (web/src/utils/toolProfile.js)."""
+        before = self.m.status()["profile_id"]
+        for tool, utility, name in (("pump-flow-calibration-run", False, "tool-calibration"),
+                                    ("tube-fill", True, "tool-tube-fill"), ("boiler-cooling", True, "tool-cooling")):
+            self.home()
+            self.request("req:profiles:save", {"profile": {
+                "id": tool, "label": tool, "type": "pro", "temperature": 20, "utility": utility,
+                "phases": [{"name": "Run", "phase": "brew", "valve": 0, "duration": 90, "temperature": 0,
+                            "transition": {"type": "instant", "duration": 0, "adaptive": True},
+                            "pump": {"target": "pressure", "pressure": 1, "flow": 0}}]}})
+            self.request("req:profiles:select", {"id": tool})
+            self.m.send({"tp": "req:process:activate", "ignoreWarnings": True})
+            self.wait("process.active==true")
+            time.sleep(8)
+            self.snap(name)
+            self.rest()
+            self.request("req:profiles:select", {"id": before})
+            self.request("req:profiles:delete", {"id": tool})
 
     def hot_brew_screen(self):
         self.home()
@@ -600,7 +627,7 @@ GROUPS = [
     ["drinks", "brew_screens", "questions", "autotune"],
     ["shot", "steam"],
     ["water_and_grind", "cleaning", "hot_boiler"],
-    ["hot_boiler_slow", "welcome"],
+    ["hot_boiler_slow", "pump_tools", "welcome"],
 ]
 
 
