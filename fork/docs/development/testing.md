@@ -157,8 +157,8 @@ downloads nothing, so a real download and the module's restart are not covered. 
 
 ### 3.2 One simulator at a time
 
-Every display simulator listens on port 8080, so checkouts take turns. `run`, `shot` and `test` build, then queue for up
-to 30 minutes (`run --wait SECONDS` changes that; 0 does not wait).
+The simulator of `run` and `shot` listens on port 8080, and those of `test` on free ports, but all three take turns: they
+build, then queue for up to 30 minutes (`run --wait SECONDS` changes that; 0 does not wait).
 
 - **Talk to port 8080 only after `wait` has succeeded.** Until then the port may be another checkout's simulator.
 - If `wait` fails, test nothing and read `run`'s output. A failed `wait` leaves `run` queued, and it would take the

@@ -90,7 +90,7 @@ def reserve_port():
     listen there meanwhile."""
     reserved = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     reserved.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    reserved.bind(("", 0))
+    reserved.bind(("127.0.0.1", 0))
     return reserved
 
 

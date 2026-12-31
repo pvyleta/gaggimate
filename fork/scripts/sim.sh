@@ -37,7 +37,7 @@
 #   fork/scripts/sim.sh webui                 rebuild the web UI bundle now
 #   fork/scripts/sim.sh reset                 delete this checkout's sim_data/
 #
-# Only one display simulator runs at a time, because every one listens on port 8080: run, shot and test take turns.
+# run, shot and test take turns: the simulators of run and shot listen on port 8080, those of test on free ports.
 # Until `wait` returns, port 8080 may be another checkout's simulator. A checkout with an older copy of this script does not
 # queue, and its stop stops any simulator.
 #
