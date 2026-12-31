@@ -139,14 +139,17 @@ def start_simulator(program, folder, log_path, start_timeout, settings=None, env
     if fds:
         clock.started()
     deadline = clock.monotonic() + start_timeout
-    while not port_answers(port=port):
-        if process.poll() is not None:
-            print(tail(log_path), file=sys.stderr)
-            raise ended(process, "before it answered")
-        if clock.monotonic() > deadline:
-            stop(process)
-            raise RuntimeError(f"the simulator did not answer on port {port} within {start_timeout} s")
-        clock.sleep(0.05)
+    try:
+        while not port_answers(port=port):
+            if process.poll() is not None:
+                print(tail(log_path), file=sys.stderr)
+                raise ended(process, "before it answered")
+            if clock.monotonic() > deadline:
+                raise RuntimeError(f"the simulator did not answer on port {port} within {start_timeout} s")
+            clock.sleep(0.05)
+    except BaseException:
+        stop(process)
+        raise
     return process
 
 

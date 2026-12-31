@@ -32,6 +32,8 @@ class _Clock:
                     raise ConnectionResetError
                 answer += part
             self.now_us = int(answer)
+        except TimeoutError:
+            raise RuntimeError("the simulator's clock did not answer for 120 s") from None
         except (ConnectionError, BrokenPipeError):  # the simulator has ended: time goes on for whoever waits
             self.now_us += us
 

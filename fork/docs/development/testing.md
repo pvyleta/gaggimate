@@ -183,8 +183,8 @@ After `--` it passes `-k PATTERN`, `-v`, `-f`, `--jobs N` and `--real-clock` on 
   test, `import simtime as time`: `time.sleep(1)` lets the simulator run a second, in a few milliseconds of the PC's. A
   loop that neither waits nor calls `self.m` never ends.
 - The simulator's time of day starts at 10:08 UTC on 2026-01-05.
-- With `--upstream` one simulator runs at a time, on the PC's clock: upstream's has neither setting. `--real-clock` does
-  the same for the fork's clock.
+- With `--upstream` one simulator runs at a time, on the PC's clock: upstream's has neither setting. `--real-clock` puts
+  the fork's simulators on the PC's clock too, still one per CPU.
 
 The tests talk to the simulator as the web UI and `gm.py` talk to the module, over HTTP and `/ws`. The machine
 behind it is a mock, so they check what happens and ranges, never exact readings. There are two kinds:

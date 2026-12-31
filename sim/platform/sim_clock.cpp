@@ -20,6 +20,7 @@ const std::chrono::steady_clock::time_point g_start = std::chrono::steady_clock:
 int64_t g_goUntil = 0;
 bool g_stopAtMessage = false;
 bool g_answerDue = false;
+bool g_sentWhileStill = false; // a message, since the last answer
 
 int clockFd() {
     static const int fd = [] {
@@ -47,8 +48,8 @@ void readCommand() {
         _exit(2);
     }
     pending.erase(0, end + 1);
-    g_goUntil = gm_sim_micros() + us;
     g_stopAtMessage = stop != 0;
+    g_goUntil = g_stopAtMessage && g_sentWhileStill ? 0 : gm_sim_micros() + us;
     g_answerDue = true;
 }
 } // namespace
@@ -60,6 +61,7 @@ int64_t gm_sim_real_micros() {
 }
 
 void gm_sim_message_sent() {
+    g_sentWhileStill = true;
     if (g_stopAtMessage)
         g_goUntil = 0;
 }
@@ -70,6 +72,7 @@ void gm_sim_wait_for_go() {
     while (gm_sim_micros() >= g_goUntil) {
         if (g_answerDue) {
             g_answerDue = false;
+            g_sentWhileStill = false;
             const std::string now = std::to_string(gm_sim_micros()) + "\n";
             if (write(clockFd(), now.data(), now.size()) < 0)
                 _exit(0);
