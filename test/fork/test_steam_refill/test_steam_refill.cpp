@@ -3,7 +3,10 @@
 #include <unity.h>
 
 #include <cmath>
+#include <string>
+#include <vector>
 
+#include <SteamLog.h>
 #include <SteamRefill.h>
 
 #include "steamings.h"
@@ -105,14 +108,14 @@ void test_the_recorded_steamings_are_refilled_from_opening_to_shutting() {
         TEST_ASSERT_EQUAL(1, wide.openings);
         TEST_ASSERT_FLOAT_WITHIN(1.0f, 29.0f, wide.openedAt);
         TEST_ASSERT_FLOAT_WITHIN(1.0f, 87.0f, wide.shutAt);
-        TEST_ASSERT_FLOAT_WITHIN(5.0f, 24.0f, wide.ml);
+        TEST_ASSERT_FLOAT_WITHIN(2.5f, 25.0f, wide.ml);
 
         // The jug gained 21 g. The balance alone, with the heat that never came, would put back about 27 ml.
         const Replay barely = replay(BARELY_OPEN, target);
         TEST_ASSERT_EQUAL(1, barely.openings);
         TEST_ASSERT_FLOAT_WITHIN(1.0f, 296.0f, barely.openedAt);
         TEST_ASSERT_FLOAT_WITHIN(1.0f, 372.0f, barely.shutAt);
-        TEST_ASSERT_FLOAT_WITHIN(4.0f, 19.0f, barely.ml);
+        TEST_ASSERT_FLOAT_WITHIN(2.0f, 18.0f, barely.ml);
     }
 }
 
@@ -122,7 +125,40 @@ void test_a_jump_of_the_pressure_does_not_choke_the_flow() {
     TEST_ASSERT_EQUAL(1, r.openings);
     TEST_ASSERT_FLOAT_WITHIN(1.0f, 60.0f, r.openedAt);
     TEST_ASSERT_FLOAT_WITHIN(1.0f, 102.0f, r.shutAt);
-    TEST_ASSERT_FLOAT_WITHIN(2.5f, 18.5f, r.ml);
+    TEST_ASSERT_FLOAT_WITHIN(2.0f, 18.5f, r.ml);
+}
+
+void test_the_log_tells_a_steaming() {
+    Log log;
+    std::vector<std::string> lines;
+    uint32_t nowMs = 0;
+    const auto run = [&](int seconds, Readings now, bool inSteam, bool open) {
+        for (int i = 0; i < seconds * 10; i++, nowMs += 100)
+            if (const char *line = log.update(now, inSteam, open, nowMs))
+                lines.emplace_back(line);
+    };
+    run(5, {0.1f, 93.0f, 5.0f, 2.0f}, false, false);
+    TEST_ASSERT_EQUAL(0, lines.size());
+
+    run(5, {12.0f, 150.0f, 100.0f, 0.0f}, true, false);
+    TEST_ASSERT_EQUAL(1, lines.size());
+    TEST_ASSERT_EQUAL_STRING("Steam bar/C/heater %/pump ml/s: 12.00/150.0/100/0.00 12.00/150.0/100/0.00 12.00/150.0/100/0.00 "
+                             "12.00/150.0/100/0.00 12.00/150.0/100/0.00",
+                             lines[0].c_str());
+
+    lines.clear();
+    run(20, {3.7f, 149.9f, 49.0f, 0.5f}, true, true);
+    run(1, {5.1f, 141.6f, 75.0f, 0.0f}, true, false);
+    TEST_ASSERT_EQUAL_STRING("Steam wand open: 3.70 bar, 149.9 C", lines[0].c_str());
+    TEST_ASSERT_EQUAL(6, lines.size()); // the opening, four times five readings, the shutting
+    TEST_ASSERT_EQUAL_STRING("Steam wand shut after 20 s: 5.10 bar, 141.6 C, 10.0 ml put back", lines[5].c_str());
+
+    // Leaving Steam with the knob open ends the steaming, and the readings that did not fill a line follow
+    lines.clear();
+    run(2, {3.7f, 149.9f, 49.0f, 0.5f}, true, true);
+    run(5, {3.0f, 140.0f, 0.0f, 0.0f}, false, false);
+    TEST_ASSERT_EQUAL(3, lines.size());
+    TEST_ASSERT_EQUAL_STRING("Steam wand shut after 2 s: 3.00 bar, 140.0 C, 1.0 ml put back", lines[1].c_str());
 }
 
 void test_a_shut_boiler_keeps_the_settings() {
@@ -304,6 +340,7 @@ int main(int, char **) {
     RUN_TEST(test_no_steam_pressure_without_a_sane_target);
     RUN_TEST(test_the_recorded_steamings_are_refilled_from_opening_to_shutting);
     RUN_TEST(test_a_jump_of_the_pressure_does_not_choke_the_flow);
+    RUN_TEST(test_the_log_tells_a_steaming);
     RUN_TEST(test_a_shut_boiler_keeps_the_settings);
     RUN_TEST(test_the_heater_cycling_on_a_full_boiler_opens_nothing);
     RUN_TEST(test_the_pump_runs_while_the_pressure_climbs_with_the_knob_open);
