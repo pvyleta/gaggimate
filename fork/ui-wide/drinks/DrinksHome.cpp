@@ -318,15 +318,15 @@ void DrinksHome::askDescale(Cleaning stage) {
     char text[128];
     const char *title, *left, *right;
     if (stage == Cleaning::AskRinse) {
-        title = "Descaler done";
+        title = _descaleStopped ? "Rinse" : "Descaler done";
         std::snprintf(text, sizeof(text), "Rinse the tank, fill it with water.\nEmpty the jug, keep the steam wand open.");
         left = "Stop";
         right = "Continue";
     } else if (stage == Cleaning::AskAgain) {
-        title = "Rinse done";
+        title = _descaleStopped ? "Stopped" : "Rinse done";
         std::snprintf(text, sizeof(text), "Close the steam wand.");
         left = "Done";
-        right = "Rinse again";
+        right = _descaleStopped ? "Rinse" : "Rinse again";
     } else {
         // Its time: the soaks, and each portion at upstream's 300 ml in 40 s.
         float seconds = 0.0f;
@@ -391,24 +391,52 @@ void DrinksHome::onAskButton(lv_event_t *e) {
         }
         return;
     }
-    const Cleaning stage = self->_cleaning;
-    if (!go || self->_controller->isActive()) {
-        self->showSheet(Sheet::None);
-        if (stage == Cleaning::AskRinse || stage == Cleaning::AskAgain) {
-            self->_cleaning = Cleaning::None;
-            self->askDescale(Cleaning::None);
-        }
-        self->restoreAfterCleaning();
+    if (self->asksAfterDescale()) {
+        self->answerDescale(go);
         return;
     }
-    if (self->runDescale(stage != Cleaning::None)) {
-        self->_sheetCloses = true; // as above
-    } else {
+    if (!go || self->_controller->isActive()) {
         self->showSheet(Sheet::None);
-        self->_cleaning = Cleaning::None;
-        self->askDescale(Cleaning::None);
+        return;
     }
-    self->restoreAfterCleaning();
+    if (self->runDescale(false))
+        self->_sheetCloses = true; // as above
+    else
+        self->showSheet(Sheet::None);
+}
+
+// The questions after a descale and a rinse. Only "Done" ends it, once the steam wand is closed: the drink then comes
+// back, and with it the heater.
+void DrinksHome::answerDescale(bool go) {
+    if (_controller->isActive())
+        return;
+    Cleaning next = Cleaning::None;
+    if (_cleaning == Cleaning::AskRinse && !go) {
+        _descaleStopped = true;
+        next = Cleaning::AskAgain;
+    } else if (_cleaning == Cleaning::AskAgain && go && _descaleStopped) {
+        next = Cleaning::AskRinse; // the tank may still hold descaler
+    } else if (go) {
+        if (runDescale(true))
+            _sheetCloses = true; // as for a descale's start
+        return;                  // else the question stays
+    }
+    _cleaning = next;
+    askDescale(next);
+    if (next == Cleaning::None) {
+        showSheet(Sheet::None);
+        restoreAfterCleaning();
+    }
+}
+
+// While it asks, the steam wand is open and hands are at it. The descale's profile stays selected, with no heat, and
+// without steps, so that the brew switch does not run them again.
+void DrinksHome::keepHeaterOff() {
+    Profile &profile = _controller->getProfileManager()->getSelectedProfile();
+    if (profile.id != DESCALING_PROFILE_ID)
+        return; // another was selected elsewhere, as on the web
+    profile.temperature = 0;
+    profile.phases.clear();
 }
 
 // As upstream's cleaning schedule starts its descale: its utility profile, in brew mode, here with the steps from the
@@ -445,6 +473,7 @@ void DrinksHome::startCleaning(Cleaning stage) {
     if (_afterCleaning.empty())
         _afterCleaning = _selectedId;
     _cleaning = stage;
+    _descaleStopped = false;
     _cleaningStartedMs = ::millis();
     _cleaningRan = false;
     _cleaningNearEnd = false;
@@ -456,8 +485,8 @@ bool DrinksHome::cleaningRuns() const {
     return _cleaning == Cleaning::Descaling || _cleaning == Cleaning::Rinsing || _cleaning == Cleaning::Backflushing;
 }
 
-// Once its process has ended: a descale through its last step asks what next; stopped, never started, or a backflush, it
-// is over.
+// Once its process has ended: a descale asks what next, also when it was stopped; never started, or a backflush, it is
+// over.
 void DrinksHome::watchCleaning() {
     if (!cleaningRuns())
         return;
@@ -492,16 +521,20 @@ void DrinksHome::watchCleaning() {
                           : _cleaning == Cleaning::Rinsing    ? "Rinse"
                                                               : "Descale";
     ESP_LOGI("DrinksHome", "%s ended %s", program, through ? "through its last step" : "before its end");
-    const Cleaning next = !through || _cleaning == Cleaning::Backflushing ? Cleaning::None
-                          : _cleaning == Cleaning::Descaling              ? Cleaning::AskRinse
-                                                                          : Cleaning::AskAgain;
+    const bool wandOpen = _cleaningRan || _cleaning == Cleaning::Rinsing;
+    const Cleaning next = !wandOpen || _cleaning == Cleaning::Backflushing ? Cleaning::None
+                          : through && _cleaning == Cleaning::Descaling    ? Cleaning::AskRinse
+                                                                           : Cleaning::AskAgain;
+    _descaleStopped = next != Cleaning::None && !through;
     _cleaning = next;
+    if (next != Cleaning::None)
+        keepHeaterOff();
     askDescale(next);
 }
 
 void DrinksHome::restoreAfterCleaning() {
-    // Also while a descale asks what next: the brew switch would run its steps again.
-    if (_afterCleaning.empty() || cleaningRuns() || _controller->isActive() || _ui->isBrewConfirmVisible())
+    // Not while a descale asks what next: the drink's heat would come out of the open steam wand (#672).
+    if (_afterCleaning.empty() || cleaningRuns() || asksAfterDescale() || _controller->isActive() || _ui->isBrewConfirmVisible())
         return;
     // After a descale the profile in memory holds its steps: the drink's own comes back from flash.
     const std::string id = std::move(_afterCleaning);
@@ -537,7 +570,7 @@ void DrinksHome::loop(ScreensEnum current, ScreensEnum target) {
     if (_sheetCloses && current == target)
         showSheet(Sheet::None);
     // The descale's next question, once the drinks are back.
-    if (_visible && (_cleaning == Cleaning::AskRinse || _cleaning == Cleaning::AskAgain) && _sheetShown != Sheet::Descale)
+    if (_visible && asksAfterDescale() && _sheetShown != Sheet::Descale)
         showSheet(Sheet::Descale);
     setHidden(_downArrow, !show || lv_obj_has_flag(_drinksView, LV_OBJ_FLAG_HIDDEN) ||
                               !lv_obj_has_flag(_sheet, LV_OBJ_FLAG_HIDDEN) || covered());
@@ -1035,12 +1068,9 @@ void DrinksHome::onDrinkTapped(size_t index) {
 void DrinksHome::onGesture(lv_dir_t dir) {
     touch();
     if (_sheetShown == Sheet::Descale || _sheetShown == Sheet::Backflush) {
+        if (asksAfterDescale())
+            return;             // answered with its buttons only: the heater comes on after "Done"
         showSheet(Sheet::None); // any swipe: the same as the left button
-        if (_cleaning == Cleaning::AskRinse || _cleaning == Cleaning::AskAgain) {
-            _cleaning = Cleaning::None;
-            askDescale(Cleaning::None);
-            restoreAfterCleaning();
-        }
         return;
     }
     if (_sheetShown != Sheet::None) {
