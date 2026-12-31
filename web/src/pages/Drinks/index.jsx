@@ -14,9 +14,7 @@ import {
   ICON_NAMES,
   MAX_DRINKS,
   MAX_NAME_LENGTH,
-  MAX_STEAM_TIMEOUT_MIN,
   MAX_WEIGHT_G,
-  MIN_STEAM_TIMEOUT_MIN,
   MIN_WEIGHT_G,
   STEAM_ICON,
   drinkError,
@@ -25,7 +23,6 @@ import {
   moveDrink,
   newDrink,
   toSaveRequest,
-  withSteam,
 } from './drinks.js';
 
 // The home screen shows four drinks a page.
@@ -199,7 +196,6 @@ function DrinkForm({ drink, profiles, profile, grindAvailable, onChange, onDelet
     nameLength: t`Use at most ${MAX_NAME_LENGTH} characters.`,
     profile: t`Pick a profile.`,
     weight: t`Use ${MIN_WEIGHT_G} to ${MAX_WEIGHT_G} g, or leave it empty for the profile's own end.`,
-    steamTimeout: t`Use ${MIN_STEAM_TIMEOUT_MIN} to ${MAX_STEAM_TIMEOUT_MIN} minutes.`,
   };
 
   return (
@@ -292,30 +288,13 @@ function DrinkForm({ drink, profiles, profile, grindAvailable, onChange, onDelet
           type='checkbox'
           className='toggle toggle-primary'
           checked={drink.after === 'steam'}
-          onChange={e => onChange(withSteam(drink, e.currentTarget.checked))}
+          onChange={e => onChange({ ...drink, after: e.currentTarget.checked ? 'steam' : 'none' })}
           data-testid='drink-steam'
         />
         <span className='label-text text-sm'>
           <Trans>Steam after the shot</Trans>
         </span>
       </label>
-
-      {drink.after === 'steam' && (
-        <label className='form-control w-56'>
-          <span className='label-text mb-1 text-sm font-medium'>
-            <Trans>Back to brew temperature after (min)</Trans>
-          </span>
-          <input
-            className='input input-bordered w-full'
-            type='number'
-            min={MIN_STEAM_TIMEOUT_MIN}
-            max={MAX_STEAM_TIMEOUT_MIN}
-            step='1'
-            value={drink.steamTimeout}
-            onInput={e => onChange({ ...drink, steamTimeout: Number(e.currentTarget.value) })}
-          />
-        </label>
-      )}
 
       {grindAvailable && (
         <label className='label cursor-pointer justify-start gap-3'>

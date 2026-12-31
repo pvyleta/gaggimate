@@ -6,6 +6,11 @@
 #include <display/core/Settings.h>
 #include <display/core/utils.h>
 #include <display/models/profile.h>
+#include <display/util/PsramStlAllocator.h>
+#include <map>
+#include <mutex>
+#include <string>
+#include <vector>
 
 // System profiles are seeded when missing, stay editable, live under utility and cannot be deleted.
 constexpr const char *BACKFLUSH_PROFILE_ID = "flush";
@@ -20,6 +25,8 @@ class ProfileManager {
     ProfileManager(fs::FS *fs, String dir, Settings &settings, PluginManager *plugin_manager);
 
     void setup();
+    // Reads one profile file that is not in memory yet. The main loop calls it, so that all of them are soon after the start.
+    void readAhead();
     std::vector<String> listProfiles();
     bool loadProfile(const String &uuid, Profile &outProfile);
     bool saveProfile(Profile &profile);
@@ -44,7 +51,19 @@ class ProfileManager {
     Settings &_settings;
     fs::FS *_fs;
     String _dir;
+    // The profile files as they are stored, by id. Opening and reading them all takes 1 to 2 s of flash access, which holds
+    // up the other tasks: a web page asks for all of them. Only this class writes the files, so the copies stay right.
+    using PsramText = std::basic_string<char, std::char_traits<char>, PsramStlAllocator<char>>;
+    using FileTexts = std::map<PsramText, PsramText, std::less<>, PsramStlAllocator<std::pair<const PsramText, PsramText>>>;
+    std::mutex _filesMutex; // guards the files, _texts and _ids; never held while an event is triggered
+    FileTexts _texts;
+    std::vector<String> _ids;    // empty: read the directory
+    std::vector<String> _unread; // for readAhead(), main loop only
+
     bool ensureDirectory() const;
+    std::vector<String> scanDirectory();
+    bool readProfile(const String &uuid, JsonDocument &doc);
+    bool writeProfileFile(const String &uuid, JsonDocument &doc);
     String profilePath(const String &uuid) const;
     void migrate(const std::vector<String> &existingProfiles);
     void ensureSystemProfiles();

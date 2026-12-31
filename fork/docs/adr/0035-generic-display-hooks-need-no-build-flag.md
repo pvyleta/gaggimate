@@ -57,7 +57,9 @@ PR 412:
   3 minutes, and closes only after the router has answered again (`HomeWifiUse`, `src/display/util/HomeWifiAnswer.h`). A
   joined network without a router address counts as one that answers;
 - since 2026-12-31 (#648): `ShotHistoryPlugin` keeps a shot's samples in memory (32 KB of PSRAM, 4.5 minutes) and creates its
-  file when the shot ends. Upstream creates it at the first sample, which once held the samples back for 7 s.
+  file when the shot ends. Upstream creates it at the first sample, which once held the samples back for 7 s;
+- since 2026-12-31 (#659): `ProfileManager` keeps the profile files in PSRAM, read one per pass of the main loop after the
+  start. Reading them all for each web page held up the live values for 1 to 4 s.
 
 Everything else stays as ADR 28 and hard rule 3 say. The controller's code is not covered: the stock `controller` binary
 must stay identical.

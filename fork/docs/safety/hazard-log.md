@@ -247,8 +247,8 @@ Was R-24.
     splash, steam, a cloth or a bad read of the touch chip presses Start, or wakes the machine from Standby into heating.
     A touch counts once it was read twice, 10 ms apart (`fork/wide/TouchGuard.h`). Water or a cloth that lies on Start
     for less than 1 s, or that the chip loses and finds again within that time, still counts as a tap when it goes away.
-  - In the drinks UI, a drink with steam after it switches to Steam by itself when its shot ends, and back to Brew after its
-    timeout (1 to 30 minutes, 10 by default). Boiler Fill's pump run then waits for a touch or the next brew.
+  - In the drinks UI, a drink with steam after it switches to Steam by itself when its shot ends, and back to Brew after
+    10 minutes. Boiler Fill's pump run then waits for a touch or the next brew.
 - **Can it happen here.** Yes. The owner's rockers latch. One bench power-up started a shot by itself before T-96
   (L-T96-1). By touch not yet: the display is not on the machine (#374).
 - **Harm.** Low: hot water from the group head into the drip tray, or Steam mode heating with nobody there, which a stock

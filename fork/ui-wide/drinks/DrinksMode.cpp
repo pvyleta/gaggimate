@@ -16,6 +16,7 @@
 #include <display/core/Controller.h>
 #include <display/core/constants.h>
 #include <display/core/process/GrindProcess.h>
+#include <display/core/process/PumpProcess.h>
 #include <display/ui/default/DefaultUI.h>
 
 namespace {
@@ -144,6 +145,7 @@ void DrinksMode::loop() {
 void DrinksMode::show(int mode) {
     _shownMode = mode;
     _actionState = -1;
+    _pouredMl = 0.0f;
     const bool water = mode == MODE_WATER;
     setHidden(_icon, water);
     setHidden(_symbol, !water);
@@ -211,11 +213,19 @@ void DrinksMode::update() {
     } else {
         const float temp = _controller->getCurrentTemp();
         const float target = _controller->getTargetTemp();
-        std::snprintf(buf, sizeof(buf), "%d", _ui->barDegrees());
-        setNumber(buf, true);
-        setText(_unit, "\xC2\xB0"
-                       "C");
-        std::snprintf(buf, sizeof(buf), "Target %d\xC2\xB0", static_cast<int>(std::lround(target)));
+        const bool pouring = _shownMode == MODE_WATER && updatePour();
+        // While water pours, the number is what has come out; the status bar keeps the temperature.
+        std::snprintf(buf, sizeof(buf), "%d", pouring ? static_cast<int>(std::lround(_pouredMl)) : _ui->barDegrees());
+        setNumber(buf, !pouring);
+        setText(_unit, pouring ? "ml"
+                               : "\xC2\xB0"
+                                 "C");
+        const int targetDegrees = static_cast<int>(std::lround(target));
+        const int pouredMl = static_cast<int>(std::lround(_pouredMl));
+        if (!pouring && pouredMl > 0)
+            std::snprintf(buf, sizeof(buf), "%d ml \xC2\xB7 Target %d\xC2\xB0", pouredMl, targetDegrees);
+        else
+            std::snprintf(buf, sizeof(buf), "Target %d\xC2\xB0", targetDegrees);
         setTarget(buf);
         const float f = warm_up::colourFraction(temp, target);
         const bool hot = temp + kSteamReadyC > target;
@@ -236,14 +246,8 @@ void DrinksMode::update() {
             }
             showBadge(hot ? "Ready" : "Heating", activity::steaming(), hot ? 1.0f : f);
         } else {
-            bool pumping;
-            {
-                std::lock_guard<std::recursive_mutex> guard(_controller->getProcessLock());
-                Process *p = _controller->getProcess();
-                pumping = p != nullptr && p->getType() == MODE_WATER && p->isActive();
-            }
-            setAction(pumping);
-            if (pumping)
+            setAction(pouring);
+            if (pouring)
                 showBadge("Pouring", activity::steaming(), -1.0f);
             else
                 showBadge(nullptr, kCream, 0.0f);
@@ -251,9 +255,27 @@ void DrinksMode::update() {
     }
 }
 
+// Whether water pours now. Counts each pour from its own start, with the controller's estimate from its pump model.
+bool DrinksMode::updatePour() {
+    std::lock_guard<std::recursive_mutex> guard(_controller->getProcessLock());
+    Process *p = _controller->getProcess();
+    if (p == nullptr || p->getType() != MODE_WATER || !p->isActive())
+        return false;
+    const unsigned long started = static_cast<PumpProcess *>(p)->started;
+    if (started != _pourStarted) {
+        _pourStarted = started;
+        _pouredMl = 0.0f;
+    }
+    // The controller clears its count as the pour ends, which must not clear this one.
+    _pouredMl = std::max(_pouredMl, _controller->getCurrentWaterPumped());
+    return true;
+}
+
 void DrinksMode::setNumber(const char *text, bool temperature) {
-    if (!setText(_number, text))
+    // The same digits can change from ml to degrees, and with that their colour
+    if (!setText(_number, text) && temperature == _numberIsTemperature)
         return;
+    _numberIsTemperature = temperature;
     lv_obj_update_layout(_number);
     const int w = lv_obj_get_width(_number);
     const int h = lv_obj_get_height(_number);

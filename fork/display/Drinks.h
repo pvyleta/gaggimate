@@ -18,9 +18,6 @@ constexpr size_t kMaxNameLength = 24; // characters; about 10 fit under a button
 constexpr size_t kMaxIdLength = 32;   // bytes
 constexpr float kMinWeightG = 5.0f;
 constexpr float kMaxWeightG = 500.0f;
-constexpr uint8_t kMinSteamTimeoutMin = 1;
-constexpr uint8_t kMaxSteamTimeoutMin = 30;
-constexpr uint8_t kDefaultSteamTimeoutMin = 10;
 // Under this weight a drink without milk gets the espresso cup; at or above it the lungo glass.
 constexpr float kEspressoMaxWeightG = 50.0f;
 
@@ -36,7 +33,6 @@ struct Drink {
     std::string profileId;
     float weightG = 0.0f; // 0: the profile's own end
     AfterShot after = AfterShot::None;
-    uint8_t steamTimeoutMin = kDefaultSteamTimeoutMin;
     bool grindFirst = false; // the first press grinds, the next brews (#424); only with a grinder set up
 };
 
@@ -50,7 +46,6 @@ enum class Error : uint8_t {
     NameTooLong,
     UnknownProfile,
     BadWeight,
-    BadTimeout,
     NoList,
     Stale,
     WriteFailed,
@@ -76,8 +71,6 @@ inline const char *errorText(Error e) {
         return "Drink uses a profile that does not exist";
     case Error::BadWeight:
         return "Drink weight out of range";
-    case Error::BadTimeout:
-        return "Steam timeout out of range";
     case Error::NoList:
         return "No drinks list";
     case Error::Stale:
@@ -166,8 +159,6 @@ template <typename ProfileExists> Error validateDrink(const Drink &d, ProfileExi
         return Error::UnknownProfile;
     if (d.weightG != 0.0f && (d.weightG < kMinWeightG || d.weightG > kMaxWeightG))
         return Error::BadWeight;
-    if (d.steamTimeoutMin < kMinSteamTimeoutMin || d.steamTimeoutMin > kMaxSteamTimeoutMin)
-        return Error::BadTimeout;
     return Error::None;
 }
 
@@ -219,8 +210,7 @@ inline uint32_t revision(const std::vector<Drink> &list) {
         mix(d.profileId.data(), d.profileId.size());
         mix("\x1F", 1);
         const int32_t weight = static_cast<int32_t>(d.weightG * 10.0f + (d.weightG >= 0 ? 0.5f : -0.5f));
-        const uint8_t small[] = {static_cast<uint8_t>(d.icon), static_cast<uint8_t>(d.after), d.steamTimeoutMin,
-                                 static_cast<uint8_t>(d.grindFirst)};
+        const uint8_t small[] = {static_cast<uint8_t>(d.icon), static_cast<uint8_t>(d.after), static_cast<uint8_t>(d.grindFirst)};
         mix(&weight, sizeof(weight));
         mix(small, sizeof(small));
     }

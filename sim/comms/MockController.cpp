@@ -82,6 +82,7 @@ void MockController::update() {
         pressure += (pDest - pressure) * (1.0f - expf(-dt / 0.4f));
     flow += (fDest - flow) * (1.0f - expf(-dt / 0.4f));
 
+    pumpedWater += flow * dt;
     // Water reaches the cup (scale) only with the brew valve open.
     if (brewValveOpen && flow > 0.05f) {
         weight += flow * dt; // ~1 ml ≈ 1 g
@@ -98,7 +99,7 @@ void MockController::update() {
         const float puckResistance = flow > 0.05f ? pressure / flow : 0.0f;
         if (onSensor)
             onSensor(temperature, temperature + 40.0f, pressure, flow, flow, puckResistance, pumpPower,
-                     constrain(gain * 100.0, 0.0f, 100.0f), 0.0f);
+                     constrain(gain * 100.0, 0.0f, 100.0f), pumpedWater);
         if (onVolumetric)
             onVolumetric(weight);
         if (onCupWeight)

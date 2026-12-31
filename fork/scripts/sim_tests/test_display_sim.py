@@ -305,6 +305,38 @@ class ProfileTests(SimTestCase):
         self.assertFalse(reply.get("error"), reply)
         self.assertNotIn(new_id, [p["id"] for p in self.profiles()])
 
+    @fork_only
+    def test_the_list_comes_from_memory_and_follows_every_change(self):
+        """#659: with the files moved away the list stays whole, also after a profile was saved, renamed and deleted."""
+        folder = os.path.join(os.path.dirname(os.environ["GM_SIM_LOG"]), "sim_data", "littlefs", "p")
+        away = folder + "-away"
+
+        def listed_without_files():
+            os.rename(folder, away)
+            try:
+                return {p["id"]: p["label"] for p in self.profiles()}
+            finally:
+                os.rename(away, folder)
+
+        before = {p["id"]: p["label"] for p in self.profiles()}
+        self.assertEqual(listed_without_files(), before)
+
+        profile = {k: v for k, v in self.default_profile().items() if k not in ("id", "selected", "favorite")}
+        for label in ("sim-test new", "sim-test renamed"):
+            profile["label"] = label
+            reply = self.m.request("req:profiles:save", {"profile": profile}, timeout=10)
+            self.assertFalse(reply.get("error"), reply)
+            profile["id"] = reply["profile"]["id"]
+            self.assertEqual({p["id"]: p["label"] for p in self.profiles()}, {**before, profile["id"]: label})
+            self.assertEqual(listed_without_files(), {**before, profile["id"]: label})
+            with open(os.path.join(folder, profile["id"] + ".json"), encoding="utf-8") as f:
+                self.assertEqual(json.load(f)["label"], label)
+
+        reply = self.m.request("req:profiles:delete", {"id": profile["id"]}, timeout=10)
+        self.assertFalse(reply.get("error"), reply)
+        self.assertEqual({p["id"]: p["label"] for p in self.profiles()}, before)
+        self.assertEqual(listed_without_files(), before)
+
     def test_the_utility_profiles_are_there(self):
         ids = {p["id"] for p in self.profiles()}
         self.assertTrue({"flush", "descale"} <= ids, ids)
@@ -1565,10 +1597,8 @@ class DrinksTests(SimTestCase):
         before = self.drinks()["drinks"]
         profile = before[0]["profile"]
         mine = [
-            {"id": "t-esp", "name": "Espresso", "icon": "auto", "profile": profile, "weight": 36, "after": "none",
-             "steamTimeout": 5},
-            {"id": "t-cap", "name": "Cappuccino", "icon": "auto", "profile": profile, "weight": 40, "after": "steam",
-             "steamTimeout": 4},
+            {"id": "t-esp", "name": "Espresso", "icon": "auto", "profile": profile, "weight": 36, "after": "none"},
+            {"id": "t-cap", "name": "Cappuccino", "icon": "auto", "profile": profile, "weight": 40, "after": "steam"},
         ]
         try:
             reply = save_drinks(self.m, mine)
@@ -2253,6 +2283,41 @@ class DrinksHomeTests(DrinksScreenTest):
             self.tap(268, 200, 268, 30)
             self.wait(["mode==brew"], 5, "back to the drinks")
 
+    def poured_ml(self):
+        """The ml on the water screen: the number while water pours, the line under it after Stop."""
+        texts = [o["text"] for o in gm.screen_texts(gm.screen_capture(self.m)[0])]
+        if "ml" in texts:
+            return max(int(t) for t in texts if t.isdigit())
+        return next((int(t.split(" ml ")[0]) for t in texts if " ml " in t), None)
+
+    def test_water_shows_the_ml_of_each_pour(self):
+        """#677"""
+        self.home([{"id": "t-a", "name": "A", "weight": 36}])
+        self.sheet("water")
+        self.wait(["mode==water"], 5, "water from the sheet")
+        self.assertIsNone(self.poured_ml(), "an amount before any water")
+        self.tap(*self.ACTION)
+        self.wait(["process.active==true"], 5, "Start")
+        time.sleep(4)
+        early = self.poured_ml()
+        time.sleep(4)
+        late = self.poured_ml()
+        self.assertGreater(early, 0)
+        self.assertGreater(late, early)
+        self.tap(*self.ACTION)
+        self.wait(["process.active==false"], 5, "Stop")
+        time.sleep(2)
+        poured = self.poured_ml()
+        self.assertGreaterEqual(poured, late, "the amount stays after Stop")
+        self.tap(*self.ACTION)
+        self.wait(["process.active==true"], 5, "Start again")
+        time.sleep(1.5)
+        self.assertLess(self.poured_ml(), poured, "the second pour counts from its own start")
+        self.tap(*self.ACTION)
+        self.wait(["process.active==false"], 5, "Stop again")
+        self.tap(268, 200, 268, 30)
+        self.wait(["mode==brew"], 5, "back to the drinks")
+
     def test_steam_shows_its_temperature_in_the_drinks_look(self):
         self.home([{"id": "t-a", "name": "A", "weight": 36}])
         # Steam heats the boiler while the pictures are read, and over a hot boiler the big number shows, not the drinks.
@@ -2765,14 +2830,14 @@ class DrinksGrindTests(DrinksScreenTest):
 @fork_only
 @unittest.skipUnless(WIDE, "the drinks' after-shot steps (GM_SIM_ENV=display-sim-wide)")
 class DrinksAfterShotTests(DrinksScreenTest):
-    """#386: a cappuccino steams after its shot and goes back to brew after its timeout."""
+    """#386: a cappuccino steams after its shot and goes back to brew after ten minutes."""
 
     def test_a_cappuccino_steams_then_goes_back_to_brew_quietly(self):
-        # Boiler Fill on: leaving steam by the drink's timeout holds its pump run until the screen is touched.
+        # Boiler Fill on: going back to brew by itself holds its pump run until the screen is touched.
         fill = self.get_json("/api/settings").get("boilerFillActive", False)
         self.m.http("POST", "/api/settings", form={"boilerFillActive": "true"})
         self.addCleanup(lambda: self.m.http("POST", "/api/settings", form={"boilerFillActive": str(fill).lower()}))
-        self.brew({"id": "t-c", "name": "Cappuccino", "weight": 10, "after": "steam", "steamTimeout": 1})
+        self.brew({"id": "t-c", "name": "Cappuccino", "weight": 10, "after": "steam"})
         self.wait(["process.active==false"], 120, "the shot ends by itself")
         self.wait(["mode==steam"], 5, "steam after the cappuccino")
         time.sleep(1)  # the summary, coffee low on the left, stays on top of the steam screen
@@ -2782,7 +2847,7 @@ class DrinksAfterShotTests(DrinksScreenTest):
             with open(os.path.join(os.environ["GM_SIM_SHOT_DIR"], "after-cappuccino.bmp"), "wb") as f:
                 f.write(self.post("/sim/screenshot"))
         self.assertLessEqual(sum(self.pixel(20, 220)), 40, "the summary still covers the steam screen")
-        self.wait(["mode==brew"], 75, "back to brew a minute later")
+        self.wait(["mode==brew"], 610, "back to brew ten minutes later")
         self.assert_stays_idle(4.0)  # no fill with nobody there
         self.tap(268, 230)  # any touch
         self.wait(["process.active==true"], 5, "the held boiler fill on the touch")
@@ -2796,11 +2861,11 @@ class DrinksAfterShotTests(DrinksScreenTest):
         warn = self.get_json("/api/settings")["warnFlush"]  # a "flush recommended" error would ask to confirm the shot
         self.m.http("POST", "/api/settings", form={"warnFlush": 0})
         self.addCleanup(lambda: self.m.http("POST", "/api/settings", form={"warnFlush": warn}))
-        self.brew({"id": "t-c", "name": "Cappuccino", "weight": 10, "after": "steam", "steamTimeout": 1})
+        self.brew({"id": "t-c", "name": "Cappuccino", "weight": 10, "after": "steam"})
         self.wait(["process.active==true"], 1, "the shot")
         self.wait(["process.active==false"], 120, "the shot ends by itself")
         self.wait(["mode==steam"], 5, "steam after the cappuccino")
-        self.wait(["mode==brew"], 75, "back to brew a minute later")
+        self.wait(["mode==brew"], 610, "back to brew ten minutes later")
         self.assert_stays_idle(3.0)
         # From steam temperature: a module that checks the boiler (#470) holds a shot until it is back under the limit.
         deadline = time.monotonic() + 60
@@ -2822,7 +2887,7 @@ class DrinksAfterShotTests(DrinksScreenTest):
         self.wait(["process.active==false"], 5, "the switch off stops the shot")
 
     def test_a_cappuccino_stopped_by_hand_offers_steam(self):
-        self.brew({"id": "t-c", "name": "Cappuccino", "weight": 36, "after": "steam", "steamTimeout": 1})
+        self.brew({"id": "t-c", "name": "Cappuccino", "weight": 36, "after": "steam"})
         time.sleep(8)  # longer than a mistaken start
         self.stop()
         time.sleep(2)
