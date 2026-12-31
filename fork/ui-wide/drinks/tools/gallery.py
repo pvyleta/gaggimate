@@ -137,10 +137,10 @@ UNREACHABLE = [
 
 DRINKS = [
     {"id": "g-esp", "name": "Espresso", "weight": 36},
-    {"id": "g-cap", "name": "Cappuccino", "weight": 36, "after": "steam", "steamTimeout": 10},
+    {"id": "g-cap", "name": "Cappuccino", "weight": 36, "after": "steam"},
     {"id": "g-lun", "name": "Lungo", "weight": 60},
     {"id": "g-gri", "name": "Fresh ground espresso", "weight": 36, "grind": True},
-    {"id": "g-lat", "name": "Latte", "weight": 40, "icon": "latte", "after": "steam", "steamTimeout": 10},
+    {"id": "g-lat", "name": "Latte", "weight": 40, "icon": "latte", "after": "steam"},
 ]
 COLUMN = {d["id"]: 67 + 134 * i for i, d in enumerate(DRINKS)}
 ACTION = (469, 104)  # Start, Stop, Graph, Steam

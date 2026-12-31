@@ -91,7 +91,6 @@ void DrinkStore::toJson(const drinks::Drink &d, JsonObject obj) {
     obj["profile"] = d.profileId.c_str();
     obj["weight"] = d.weightG;
     obj["after"] = drinks::afterName(d.after);
-    obj["steamTimeout"] = d.steamTimeoutMin;
     obj["grind"] = d.grindFirst;
 }
 
@@ -103,10 +102,6 @@ drinks::Drink DrinkStore::fromJson(JsonObjectConst obj) {
     d.profileId = obj["profile"] | "";
     d.weightG = obj["weight"] | 0.0f;
     d.after = drinks::afterFromName(obj["after"] | "none");
-    // Missing, the default; anything but a whole number that fits stays out of range, so that validate() refuses it.
-    const JsonVariantConst timeout = obj["steamTimeout"];
-    const long minutes = timeout.isNull() ? drinks::kDefaultSteamTimeoutMin : timeout.is<long>() ? timeout.as<long>() : 0;
-    d.steamTimeoutMin = minutes > 0 && minutes <= 255 ? static_cast<uint8_t>(minutes) : 0;
     d.grindFirst = obj["grind"] | false;
     return d;
 }

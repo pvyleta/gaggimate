@@ -10,7 +10,7 @@
 
 // What the drinks do around a shot (#386). At start the default (first) drink is selected, so the machine heats for
 // it and the brew switch, which brews the selected profile, starts it. When a drink's shot ends, its after-shot step
-// runs: steam, then back to brew after the drink's timeout.
+// runs: steam, then back to brew after ten minutes.
 class DrinksPlugin : public Plugin {
   public:
     void setup(Controller *controller, PluginManager *pluginManager) override;
@@ -23,7 +23,7 @@ class DrinksPlugin : public Plugin {
     bool steamOffered() const;
     void steamNow();
 
-    // While the drink's steam timeout leaves steam: Boiler Fill holds its pump run until the machine is used again.
+    // While the end of a drink's steam time leaves steam: Boiler Fill holds its pump run until the machine is used again.
     bool leavingSteamQuietly() const { return _leavingQuietly; }
 
     // Controller::activate() asks before a brew: true when the held boiler fill runs first (or runs now), and the brew

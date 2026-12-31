@@ -1524,10 +1524,8 @@ class DrinksTests(SimTestCase):
         before = self.drinks()["drinks"]
         profile = before[0]["profile"]
         mine = [
-            {"id": "t-esp", "name": "Espresso", "icon": "auto", "profile": profile, "weight": 36, "after": "none",
-             "steamTimeout": 5},
-            {"id": "t-cap", "name": "Cappuccino", "icon": "auto", "profile": profile, "weight": 40, "after": "steam",
-             "steamTimeout": 4},
+            {"id": "t-esp", "name": "Espresso", "icon": "auto", "profile": profile, "weight": 36, "after": "none"},
+            {"id": "t-cap", "name": "Cappuccino", "icon": "auto", "profile": profile, "weight": 40, "after": "steam"},
         ]
         try:
             reply = save_drinks(self.m, mine)
@@ -2724,14 +2722,14 @@ class DrinksGrindTests(DrinksScreenTest):
 @fork_only
 @unittest.skipUnless(WIDE, "the drinks' after-shot steps (GM_SIM_ENV=display-sim-wide)")
 class DrinksAfterShotTests(DrinksScreenTest):
-    """#386: a cappuccino steams after its shot and goes back to brew after its timeout."""
+    """#386: a cappuccino steams after its shot and goes back to brew after ten minutes."""
 
     def test_a_cappuccino_steams_then_goes_back_to_brew_quietly(self):
-        # Boiler Fill on: leaving steam by the drink's timeout holds its pump run until the screen is touched.
+        # Boiler Fill on: going back to brew by itself holds its pump run until the screen is touched.
         fill = self.get_json("/api/settings").get("boilerFillActive", False)
         self.m.http("POST", "/api/settings", form={"boilerFillActive": "true"})
         self.addCleanup(lambda: self.m.http("POST", "/api/settings", form={"boilerFillActive": str(fill).lower()}))
-        self.brew({"id": "t-c", "name": "Cappuccino", "weight": 10, "after": "steam", "steamTimeout": 1})
+        self.brew({"id": "t-c", "name": "Cappuccino", "weight": 10, "after": "steam"})
         self.wait(["process.active==false"], 120, "the shot ends by itself")
         self.wait(["mode==steam"], 5, "steam after the cappuccino")
         time.sleep(1)  # the summary, coffee low on the left, stays on top of the steam screen
@@ -2741,7 +2739,7 @@ class DrinksAfterShotTests(DrinksScreenTest):
             with open(os.path.join(os.environ["GM_SIM_SHOT_DIR"], "after-cappuccino.bmp"), "wb") as f:
                 f.write(self.post("/sim/screenshot"))
         self.assertLessEqual(sum(self.pixel(20, 220)), 40, "the summary still covers the steam screen")
-        self.wait(["mode==brew"], 75, "back to brew a minute later")
+        self.wait(["mode==brew"], 610, "back to brew ten minutes later")
         self.assert_stays_idle(4.0)  # no fill with nobody there
         self.tap(268, 230)  # any touch
         self.wait(["process.active==true"], 5, "the held boiler fill on the touch")
@@ -2755,11 +2753,11 @@ class DrinksAfterShotTests(DrinksScreenTest):
         warn = self.get_json("/api/settings")["warnFlush"]  # a "flush recommended" error would ask to confirm the shot
         self.m.http("POST", "/api/settings", form={"warnFlush": 0})
         self.addCleanup(lambda: self.m.http("POST", "/api/settings", form={"warnFlush": warn}))
-        self.brew({"id": "t-c", "name": "Cappuccino", "weight": 10, "after": "steam", "steamTimeout": 1})
+        self.brew({"id": "t-c", "name": "Cappuccino", "weight": 10, "after": "steam"})
         self.wait(["process.active==true"], 1, "the shot")
         self.wait(["process.active==false"], 120, "the shot ends by itself")
         self.wait(["mode==steam"], 5, "steam after the cappuccino")
-        self.wait(["mode==brew"], 75, "back to brew a minute later")
+        self.wait(["mode==brew"], 610, "back to brew ten minutes later")
         self.assert_stays_idle(3.0)
         # From steam temperature: a module that checks the boiler (#470) holds a shot until it is back under the limit.
         deadline = time.monotonic() + 60
@@ -2781,7 +2779,7 @@ class DrinksAfterShotTests(DrinksScreenTest):
         self.wait(["process.active==false"], 5, "the switch off stops the shot")
 
     def test_a_cappuccino_stopped_by_hand_offers_steam(self):
-        self.brew({"id": "t-c", "name": "Cappuccino", "weight": 36, "after": "steam", "steamTimeout": 1})
+        self.brew({"id": "t-c", "name": "Cappuccino", "weight": 36, "after": "steam"})
         time.sleep(8)  # longer than a mistaken start
         self.stop()
         time.sleep(2)

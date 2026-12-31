@@ -117,7 +117,7 @@ brew switch left on never brews: the switch acts only when it changes (`Controll
 
 Around the shot (`fork/display/DrinksPlugin`, #386): at start the default (first) drink is selected, so the machine heats
 for it and the brew switch starts it. A steam drink switches to steam when its shot ends (shots under 7.5 s excepted)
-and back to brew after its timeout.
+and back to brew after 10 minutes.
 
 ### Pictures of every screen
 

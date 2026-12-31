@@ -88,7 +88,6 @@ export const DRINKS = [
     profile: 'classic',
     weight: 0,
     after: 'none',
-    steamTimeout: 10,
     grind: false,
   },
   {
@@ -98,7 +97,6 @@ export const DRINKS = [
     profile: 'nine-bar',
     weight: 38,
     after: 'steam',
-    steamTimeout: 10,
     grind: false,
   },
 ];

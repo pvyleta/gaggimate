@@ -6,9 +6,6 @@ export const MAX_DRINKS = 16;
 export const MAX_NAME_LENGTH = 24;
 export const MIN_WEIGHT_G = 5;
 export const MAX_WEIGHT_G = 500;
-export const MIN_STEAM_TIMEOUT_MIN = 1;
-export const MAX_STEAM_TIMEOUT_MIN = 30;
-export const DEFAULT_STEAM_TIMEOUT_MIN = 10;
 export const ESPRESSO_MAX_WEIGHT_G = 50;
 
 // SVG bodies by icon name, in the builder's order. 'auto' is not among them: it resolves through iconFor().
@@ -59,7 +56,6 @@ export function newDrink(list, profileId) {
     profile: profileId ?? '',
     weight: 0,
     after: 'none',
-    steamTimeout: DEFAULT_STEAM_TIMEOUT_MIN,
     grind: false,
   };
 }
@@ -86,30 +82,7 @@ export function drinkError(drink, profileIds) {
   ) {
     return 'weight';
   }
-  const timeout = Number(drink.steamTimeout);
-  if (
-    !Number.isInteger(timeout) ||
-    timeout < MIN_STEAM_TIMEOUT_MIN ||
-    timeout > MAX_STEAM_TIMEOUT_MIN
-  ) {
-    return 'steamTimeout';
-  }
   return '';
-}
-
-// The drink with steam after the shot, or without. The steam timeout is hidden unless steam follows, so leaving steam puts
-// back the default for a value that would block the save.
-export function withSteam(drink, steam) {
-  const timeout = Number(drink.steamTimeout);
-  const valid =
-    Number.isInteger(timeout) &&
-    timeout >= MIN_STEAM_TIMEOUT_MIN &&
-    timeout <= MAX_STEAM_TIMEOUT_MIN;
-  return {
-    ...drink,
-    after: steam ? 'steam' : 'none',
-    steamTimeout: steam || valid ? drink.steamTimeout : DEFAULT_STEAM_TIMEOUT_MIN,
-  };
 }
 
 // The list as req:drinks:save sends it: names trimmed, numbers as numbers. rev is the revision of the list the edits
@@ -125,7 +98,6 @@ export function toSaveRequest(list, rev) {
       profile: d.profile,
       weight: Number(d.weight) || 0,
       after: d.after === 'steam' ? 'steam' : 'none',
-      steamTimeout: Number(d.steamTimeout),
       grind: !!d.grind,
     })),
   };
