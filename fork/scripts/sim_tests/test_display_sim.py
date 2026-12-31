@@ -1045,6 +1045,10 @@ class KitchenScaleCalibrationTests(SimTestCase):
             before = self.run_profile(profile)
             self.wait(["target_temp==20"], 10, "the heater's target is the profile's 20 C")
             self.wait(["pressure>0.7"], 15, "the pump builds about 1 bar")
+            _s, _h, body = self.m.http("GET", "/api/settings")
+            full = float(json.loads(body)["pumpModelCoeffs"].split(",")[0])  # ml/s at 1 bar and full power
+            self.wait([f"target_flow>{0.58 * full}", f"target_flow<{0.62 * full}"], 5,
+                      "a run over 2 minutes is held to 60 % of the pump (#675)")
             self.m.send({"tp": "req:process:deactivate"})
             self.wait(["process.active==false"], 10, "the cooling run stops when asked")
             deadline = time.monotonic() + 5

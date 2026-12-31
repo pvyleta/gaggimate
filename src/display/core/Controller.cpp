@@ -39,6 +39,9 @@
 #ifdef GM_BREW_GUARD
 #include <BrewGuard.h>
 #endif
+#ifdef GM_PUMP_DUTY
+#include <PumpDuty.h>
+#endif
 #ifdef GM_TOOL_RUN_CLEANUP
 #include <ToolRunCleanupPlugin.h>
 #endif
@@ -351,6 +354,16 @@ static void parseFloatCsv(const String &csv, float *out, size_t count, float def
         start = comma + 1;
     }
 }
+
+#ifdef GM_PUMP_DUTY
+// A cleaning or tool program in a phase longer than the pump may run at full power (fork/display/PumpDuty.h, #675).
+static bool longPumpRun(Process *process) {
+    if (process->getType() != MODE_BREW)
+        return false;
+    const auto *brew = static_cast<BrewProcess *>(process);
+    return pump_duty::longRun(brew->profile.utility, brew->currentPhase.duration);
+}
+#endif
 
 #ifdef GM_GROUP_WARMUP
 // The boost warm-up of the group head (fork/display/GroupWarmup.h, #380). One controller per module, so file scope.
@@ -1717,6 +1730,14 @@ void Controller::updateControl() {
                 if (cooling.isRunning())
                     pump.flow = cooling.flowLimit(currentTemp);
 #endif
+#ifdef GM_PUMP_DUTY
+                if (longPumpRun(proc) && (pressureTarget || pump.flow > 0.0f)) { // a flow target of 0 is no flow, not no limit
+                    float coeffs[4];
+                    parseFloatCsv(settings.getPumpModelCoeffs(), coeffs, 4, NAN);
+                    // The phase's own pressure, not the one of its transition: a changed limit is a message to the controller.
+                    pump.flow = pump_duty::cappedFlow(pump.flow, coeffs, brewProcess->currentPhase.pumpAdvanced.pressure);
+                }
+#endif
                 targetPressure = brewProcess->getPumpPressure();
                 targetFlow = pump.flow;
                 handled = true;
@@ -1789,6 +1810,10 @@ void Controller::updateControl() {
         relay.open = active && proc->isRelayActive();
         pump.mode = PumpControlMode::Power;
         pump.power = active ? proc->getPumpValue() : 0;
+#ifdef GM_PUMP_DUTY
+        if (active && longPumpRun(proc))
+            pump.power = pump_duty::cappedPower(pump.power);
+#endif
     }
 
     if (full || pump != lastPump)

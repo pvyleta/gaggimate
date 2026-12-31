@@ -57,7 +57,7 @@ void test_the_pump_rests_in_both_programs() {
             }
         }
     }
-    TEST_ASSERT_EQUAL_FLOAT(31.0f, rinseSteps(2000)[1].seconds);
+    TEST_ASSERT_EQUAL_FLOAT(30.0f, rinseSteps(2000)[1].seconds);
 }
 
 void test_tank_sizes_outside_the_range_are_clamped() {

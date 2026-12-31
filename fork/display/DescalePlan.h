@@ -7,17 +7,15 @@
 
 // The drinks UI's descale (Petr, 2026-12-25): the steam wand opened once, one tank of descaler less a reserve pumped
 // through the wand in portions with soaks between, then, after the tank is rinsed and refilled, one tank of water, with
-// pauses for the pump. The
-// reserve keeps the pump from running the tank dry; the pumped amount is the controller's estimate, so it is checked
-// once with a jug.
+// pauses for the pump. The reserve keeps the pump from running the tank dry; the pumped amount is the controller's estimate, so
+// it is checked once with a jug.
 namespace descale_plan {
 
 constexpr float kPortionMl = 300.0f;  // as upstream's descale flushes
 constexpr float kReserve = 0.15f;     // of the tank, left in it
 constexpr float kPortionMaxS = 60.0f; // a portion's time limit, should the pumped estimate stay short
 constexpr float kSoakS = 200.0f;      // under the 300 s limit of one phase, as upstream's waits
-constexpr float kPumpRest = 0.5f;     // the pump is rated for 2 minutes on, 1 minute off: after each portion of the rinse it
-                                      // rests for half the portion's time limit
+constexpr float kPumpRestS = 30.0f;   // the pump is rated for 2 minutes on, 1 minute off: half a portion's time limit
 constexpr int kDefaultTankMl = 2000;
 constexpr int kMinTankMl = 500;
 constexpr int kMaxTankMl = 5000;
@@ -84,10 +82,9 @@ inline std::vector<Step> rinseSteps(int tankMl) {
     const int n = static_cast<int>(p.size());
     std::vector<Step> out;
     for (int i = 0; i < n; i++) {
-        const float limit = kPortionMaxS * p[i] / kPortionMl + 0.5f;
-        out.push_back(Step{Kind::Portion, p[i], limit, i + 1, n});
+        out.push_back(Step{Kind::Portion, p[i], kPortionMaxS * p[i] / kPortionMl, i + 1, n});
         if (i + 1 < n)
-            out.push_back(Step{Kind::Soak, 0.0f, std::fmin(std::ceil(limit * kPumpRest), soakSeconds()), i + 1, n - 1});
+            out.push_back(Step{Kind::Soak, 0.0f, std::fmin(kPumpRestS, soakSeconds()), i + 1, n - 1});
     }
     return out;
 }
