@@ -31,7 +31,7 @@ already returns that password and the home Wi-Fi's to anyone who reaches the web
 | `GET /api/display/screenshot?id=N` | frame N as a BMP (16 bits a pixel, rows from the top); kept for a minute |
 | `POST /api/display/record?ms=N` | records what every frame shows for N ms (3 s unless said, 15 s at most) |
 | `GET /api/display/record` | `{"recording": false, "frames": [...]}`: the frames recorded, each as `ui` gives one |
-| `GET /api/display/info` | version, build time, the image's hash (`elfSha256`), the slot it runs from, the panel's size, whether it takes a touch |
+| `GET /api/display/info` | version, the image's hash (`elfSha256`), the slot it runs from, the panel's size, whether it takes a touch |
 | `POST /api/display/tap?x=&y=[&tox=&toy=][&ms=]` | a finger down at (x, y), moving to (tox, toy) in `ms`, then up. 80 ms for a tap and 250 ms for a swipe unless `ms` says otherwise, 5 s at most |
 
 Without `id`, `ui` and `screenshot` answer with the last frame taken.

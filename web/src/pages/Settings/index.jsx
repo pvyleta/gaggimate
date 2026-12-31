@@ -262,8 +262,8 @@ export function Settings() {
     if (formData.clock24hFormat !== undefined) setClock24h(formData.clock24hFormat);
   }, [formData.clock24hFormat]);
 
-  // Autotune saves its gains on the module by itself. Show them, and listen here rather than on the Calibration tab, so
-  // that the result is caught after a switch to another tab.
+  // Listened to here rather than on the Calibration tab, so that the form also takes a result that arrives after a
+  // switch to another tab.
   const apiService = useContext(ApiServiceContext);
   const autotunedRef = useRef(0); // Counts results, so a save can tell that one arrived while it was out.
   useEffect(() => {
@@ -387,7 +387,8 @@ export function Settings() {
 
       try {
         if (!(await confirmProfileApply(formData, undefined, new Set(Object.keys(fields))))) return;
-        // The confirmation dialog stops the page, so a result that arrived meanwhile is only handled after this.
+        // The page handles nothing while the dialog is open. A turn usually lets it take a result that is already
+        // waiting; one that arrives later is missed.
         await new Promise(resolve => setTimeout(resolve));
         // An autotune finished before the save went out: its gains are stored already, and older ones must not replace them.
         if (autotunedRef.current !== autotunedBefore) {
@@ -400,11 +401,11 @@ export function Settings() {
           body: buildSubmitFormData(fields, restart),
         });
         if (!restart && data.machineHardwareApplyPending) data = await waitForMachineHardware();
-        isSaved = true; // Also when the read below fails: the module has the values, so they are not sent again.
+        isSaved = true; // Also when the read below fails: the display has the values, so they are not sent again.
         setImportNotice(current => (current === importNotice ? null : current));
 
         // An autotune finished while the save was out, and the response may be from before it or after it. Only a new read
-        // says which gains the module holds now. If it fails, the response is not applied: the page keeps the result.
+        // says which gains the display holds now. If it fails, the response is not applied: the page keeps the result.
         for (let seen = autotunedBefore; seen !== autotunedRef.current; ) {
           seen = autotunedRef.current;
           data = await requestSettings();
