@@ -758,7 +758,7 @@ void DrinksSystem::updateProgram() {
     else if (running && flush)
         _badge.show("Flushing", kWaterPill, progress);
     else if (running && descale)
-        _badge.show(step.rfind("Rinse", 0) == 0 ? "Rinsing" : "Descaling", kWaterPill, progress);
+        _badge.show(step.rfind("Rinse", 0) == 0 || step.rfind("Pause", 0) == 0 ? "Rinsing" : "Descaling", kWaterPill, progress);
     else if (running)
         _badge.show("Cleaning", kCleaning, progress);
     else

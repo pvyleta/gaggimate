@@ -118,12 +118,16 @@ class DrinksHome {
     bool _askTooHot = false;    // the backflush's question says that the boiler is too hot, and Start is dim
     std::string _afterCleaning; // the drink to select again once the cleaning has ended
     // The one-tank descale (DescalePlan.h): descaler, then the question to rinse, the rinse, and the question after it.
-    // A backflush only runs.
+    // One that is stopped asks too: the heater stays off until the steam wand is said to be closed. A backflush only runs.
     enum class Cleaning : uint8_t { None, Descaling, AskRinse, Rinsing, AskAgain, Backflushing };
     Cleaning _cleaning = Cleaning::None;
     unsigned long _cleaningStartedMs = 0; // millis() at its start, to know its process from an older one
     bool _cleaningRan = false;            // seen running since
     bool _cleaningNearEnd = false;        // when last seen running: at the end of its last step
+    bool _descaleStopped = false;         // the question after it comes from a stop, not from the rinse's end
+    bool asksAfterDescale() const { return _cleaning == Cleaning::AskRinse || _cleaning == Cleaning::AskAgain; }
+    void answerDescale(bool go);
+    void keepHeaterOff();
 
     bool _visible = false;
     bool _showingNumber = true;

@@ -1930,11 +1930,25 @@ class DrinksHomeTests(DrinksScreenTest):
         self.wait(["process.active==true"], 5, "the descale")
         self.assertIn("Descale", self.m.status()["profile"])
         self.m.send({"tp": "req:process:deactivate"})  # stopped halfway
+        self.assert_heater_off("Stopped")
+        self.tap(358, 186)  # Rinse: the tank first
+        self.assert_heater_off("Rinse the tank, fill it with water.")
+        self.tap(178, 186)  # Stop
+        self.assert_heater_off("Close the steam wand.")
+        self.tap(178, 186)  # Done
         deadline = time.monotonic() + 10
         while self.m.status()["profile"] != drink_profile:
             remaining = deadline - time.monotonic()
             self.assertGreater(remaining, 0, f"the drink's profile did not come back: {self.m.status()['profile']!r}")
             self.m.receive(min(remaining, 0.5))
+
+    def assert_heater_off(self, text):
+        """#672: a question with the steam wand open; the drink, and with it the heater, comes back only after Done."""
+        self.assertIsNotNone(gm.screen_wait_text(self.m, text), f"no {text!r}")
+        self.wait(["process.active==false", "target_temp==0"], 5, "the end, with no heat")
+        self.m.send({"tp": "req:process:activate"})  # the brew switch: nothing
+        self.assert_stays_idle()
+        self.assertEqual(self.m.status()["target_temp"], 0, f"the boiler heats at {text!r}")
 
     def wait_for_profile(self, label, seconds=10):
         deadline = time.monotonic() + seconds
@@ -2037,6 +2051,9 @@ class DrinksHomeTests(DrinksScreenTest):
                 self.assertFalse([t for t in texts if "Nodrink" in t], texts)
                 self.tap(*self.STOP)
                 self.wait(["process.active==false"], 10, "the end")
+                if action == "descale":
+                    self.assert_heater_off("Stopped")
+                    self.tap(178, 186)  # Done
                 self.assertIsNotNone(gm.screen_wait_text(self.m, "Nodrink"), "no drinks after it")
 
     def test_the_sheet_without_a_grinder(self):
@@ -2120,14 +2137,21 @@ class DrinksHomeTests(DrinksScreenTest):
         self.wait(["process.active==true"], 5, "the descale")
         seen = phases_until_idle(180)
         self.assertEqual(seen[:3], ["Portion 1 of 2 \u00b7 300 ml", "Soak 1 of 1", "Portion 2 of 2 \u00b7 120 ml"], seen)
-        time.sleep(1.5)
-        self.assertEqual(self.m.status()["profile"], drink_profile, "the drink did not come back while it asks")
+        self.assert_heater_off("Descaler done")
+        reply = self.m.request("req:profiles:save", {"profile": dict(self.default_profile(), id="", label="Other")}, timeout=10)
+        self.addCleanup(lambda: self.m.request("req:profiles:delete", {"id": reply["profile"]["id"]}, timeout=10))
+        self.assert_heater_off("Descaler done")  # though the save read the descale's steps back
+        self.tap(268, 100, 268, 220)  # a swipe: nothing
+        self.assert_heater_off("Descaler done")
+        self.tap(320, 186, 390, 186, reads=60)  # a slow one along Continue: nothing
+        self.assert_heater_off("Descaler done")
         self.tap(358, 186)  # Continue: the rinse
         self.wait(["process.active==true"], 5, "the rinse")
         seen = phases_until_idle(180)
-        self.assertEqual(seen[:2], ["Rinse 1 of 2 \u00b7 300 ml", "Rinse 2 of 2 \u00b7 120 ml"], seen)
-        time.sleep(1.5)
+        self.assertEqual(seen[:3], ["Rinse 1 of 2 \u00b7 300 ml", "Pause 1 of 1", "Rinse 2 of 2 \u00b7 120 ml"], seen)
+        self.assert_heater_off("Rinse done")
         self.tap(178, 186)  # Done
+        self.wait(["target_temp>80"], 5, "the drink's heat")
         self.assert_stays_idle()
         self.assertTrue(self.drinks_shown(), "Done did not lead to the drinks")
         self.assertEqual(self.m.status()["profile"], drink_profile)
