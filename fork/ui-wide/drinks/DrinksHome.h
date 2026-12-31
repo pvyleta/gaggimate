@@ -114,6 +114,8 @@ class DrinksHome {
     lv_obj_t *_askText = nullptr;
     lv_obj_t *_askLeft = nullptr; // the buttons' labels
     lv_obj_t *_askRight = nullptr;
+    lv_obj_t *_askGo = nullptr; // the right one's button
+    bool _askTooHot = false;    // the backflush's question says that the boiler is too hot, and Start is dim
     std::string _afterCleaning; // the drink to select again once the cleaning has ended
     // The one-tank descale (DescalePlan.h): descaler, then the question to rinse, the rinse, and the question after it.
     // A backflush only runs.
@@ -173,6 +175,7 @@ class DrinksHome {
     void restoreAfterCleaning();
     void askDescale(Cleaning stage);
     void askBackflush();
+    bool backflushTooHot() const;
     void wordAsk(const char *title, const char *text, const char *left, const char *right);
     bool runDescale(bool rinse);
     void runBackflush();

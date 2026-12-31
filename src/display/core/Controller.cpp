@@ -1478,7 +1478,8 @@ void Controller::lowerGrindTarget() {
 // Read from the UI, web and BLE tasks; updateControl() updates the model under the same lock.
 bool Controller::isBrewHeldByGroupWarmup() const {
     std::lock_guard<std::recursive_mutex> guard(processMutex);
-    return mode == MODE_BREW && groupWarmup.holdsBrew(millis());
+    // A cleaning program needs no warm group; activate() still refuses one through the group above the brew limit.
+    return mode == MODE_BREW && !profileManager->getSelectedProfile().utility && groupWarmup.holdsBrew(millis());
 }
 
 Controller::GroupWarmupStatus Controller::getGroupWarmupStatus() const {

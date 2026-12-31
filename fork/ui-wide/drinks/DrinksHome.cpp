@@ -6,6 +6,9 @@
 #include "DrinksAssets.h"
 #include "DrinksRest.h"
 #include "DrinksWidgets.h"
+#ifdef GM_BREW_GUARD
+#include <BrewGuard.h>
+#endif
 
 #include <DescalePlan.h>
 #include <DrinksGrind.h>
@@ -303,9 +306,9 @@ void DrinksHome::buildAsk() {
         return b;
     };
     lv_obj_add_event_cb(button(kWidth / 2 - 90, false, &_askLeft), onAskButton, LV_EVENT_CLICKED, this);
-    lv_obj_t *go = button(kWidth / 2 + 90, true, &_askRight);
-    lv_obj_set_user_data(go, reinterpret_cast<void *>(1));
-    lv_obj_add_event_cb(go, onAskButton, LV_EVENT_CLICKED, this);
+    _askGo = button(kWidth / 2 + 90, true, &_askRight);
+    lv_obj_set_user_data(_askGo, reinterpret_cast<void *>(1));
+    lv_obj_add_event_cb(_askGo, onAskButton, LV_EVENT_CLICKED, this);
     lv_obj_add_flag(_ask, LV_OBJ_FLAG_HIDDEN);
     askDescale(Cleaning::None);
 }
@@ -338,16 +341,28 @@ void DrinksHome::askDescale(Cleaning stage) {
     wordAsk(title, text, left, right);
 }
 
+// As the controller refuses it. Not guardView(): that is about the drink, and names the warm-up first during the boost.
+bool DrinksHome::backflushTooHot() const {
+#ifdef GM_BREW_GUARD
+    return brew_guard::tooHot(_controller->getCurrentTemp(), makeBackflushProfile(BACKFLUSH_PROFILE_ID).temperature);
+#else
+    return false;
+#endif
+}
+
 void DrinksHome::askBackflush() {
     float seconds = 0.0f;
     for (const Phase &phase : makeBackflushProfile(BACKFLUSH_PROFILE_ID).phases)
         seconds += phase.duration;
     char text[64];
     std::snprintf(text, sizeof(text), "Put in the blind basket.\n%d s.", static_cast<int>(std::lround(seconds)));
-    wordAsk("Backflush?", text, "Cancel", "Start");
+    _askTooHot = backflushTooHot();
+    wordAsk("Backflush?", _askTooHot ? "The boiler is too hot." : text, "Cancel", "Start");
+    lv_obj_set_style_opa(_askGo, _askTooHot ? LV_OPA_40 : LV_OPA_COVER, 0);
 }
 
 void DrinksHome::wordAsk(const char *title, const char *text, const char *left, const char *right) {
+    lv_obj_set_style_opa(_askGo, LV_OPA_COVER, 0);
     lv_label_set_text(_askTitle, title);
     lv_label_set_text(_askText, text);
     lv_label_set_text(_askLeft, left);
@@ -365,17 +380,20 @@ void DrinksHome::onAskButton(lv_event_t *e) {
     if (go && restedTouch())
         return;
     if (self->_sheetShown == Sheet::Backflush) {
-        // Its water runs through the group: held as a shot is, and the status bar says why.
-        if (go && (group_view::groupView(self->_controller).held || guard_view::guardView(self->_controller).tooHot))
+        // Its water runs through the group, but it needs no warm one: only a boiler that is too hot holds it.
+        if (go && self->backflushTooHot())
             return;
-        self->showSheet(Sheet::None);
-        if (go && !self->_controller->isActive())
+        if (go && !self->_controller->isActive()) {
             self->runBackflush();
+            self->_sheetCloses = true; // with the change of screen, in loop(): hidden here, the drinks would show in between
+        } else {
+            self->showSheet(Sheet::None);
+        }
         return;
     }
-    self->showSheet(Sheet::None);
     const Cleaning stage = self->_cleaning;
     if (!go || self->_controller->isActive()) {
+        self->showSheet(Sheet::None);
         if (stage == Cleaning::AskRinse || stage == Cleaning::AskAgain) {
             self->_cleaning = Cleaning::None;
             self->askDescale(Cleaning::None);
@@ -383,7 +401,10 @@ void DrinksHome::onAskButton(lv_event_t *e) {
         self->restoreAfterCleaning();
         return;
     }
-    if (!self->runDescale(stage != Cleaning::None)) {
+    if (self->runDescale(stage != Cleaning::None)) {
+        self->_sheetCloses = true; // as above
+    } else {
+        self->showSheet(Sheet::None);
         self->_cleaning = Cleaning::None;
         self->askDescale(Cleaning::None);
     }
@@ -578,6 +599,8 @@ void DrinksHome::loop(ScreensEnum current, ScreensEnum target) {
     }
     if (now - _lastUpdateMs >= kUpdateMs || _ui->barDegreesChanged()) {
         _lastUpdateMs = now;
+        if (_sheetShown == Sheet::Backflush && backflushTooHot() != _askTooHot)
+            askBackflush();
         _group = group_view::groupView(_controller);
         // Read before the target: a wake between the two must not pair standby's target of 0 with brew mode.
         const bool standby = _controller->getMode() == MODE_STANDBY;
