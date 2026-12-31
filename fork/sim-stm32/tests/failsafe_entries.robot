@@ -1,5 +1,5 @@
 *** Comments ***
-#280: the fail-safe's entries that safety.robot does not reach, and the two watched tasks it does not stall. Each test
+#280: the fail-safe's entries that safety.robot does not reach, and the two watched tasks task_stalls.robot does not stall. Each test
 switches the heater, the valve, the pump (at full power) and the alt relay on through the module stand-in, as
 safety.robot's do, sets a kind of the test-fault image of slot A (fork/stm32/test_fault/gm_test_fault.cpp), and checks
 that every output goes off at the stop, which pins driveOutputsOff() (gm_failsafe.cpp) for all four outputs, that none
