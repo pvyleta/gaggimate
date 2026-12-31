@@ -207,8 +207,8 @@ envs (AGENTS.md, hard rule 3).
 
 ## 4. The BlackPill simulator
 
-The real bootloader (`env:stm32-bootloader`) and the real slot A image (`env:controller-stm32-blackpill-a`) boot unchanged
-on a simulated STM32F411 in Renode 1.17.1. Models stand in for the flash, the reset flags, the watchdog, the DMA, the
+The real bootloader (`env:stm32-bootloader`) and the real slot A image (`env:controller-stm32-blackpill-a`) boot on a
+simulated STM32F411 in Renode 1.17.1, unchanged but for two waits in which the simulated CPU sleeps. Models stand in for the flash, the reset flags, the watchdog, the DMA, the
 clocks and the timers, for the two sensors, and for the machine around the board: a plant with the mains zero-cross, the
 boiler and the pump circuit. A stand-in for the module's protocol side keeps J1 up and sends commands. How it works, its
 models, the monitor commands and its known gaps: [fork/sim-stm32/README.md](../../sim-stm32/README.md).

@@ -2,26 +2,26 @@
 # of the CI job `stm32-sim` (T-98) and to start the longest first. It only balances the work: a file that is missing here
 # still runs, with a default weight, and a stale number costs time, not coverage.
 #
-# Measured on 2026-12-30 on a cloud machine with 4 CPUs, four files at once (#657). Refresh them when a file's tests change
+# Measured on 2026-12-31 on a cloud machine with 4 CPUs, four files at once (#657). Refresh them when a file's tests change
 # much: the `Suite ... finished` lines of a CI job's log give each file's time.
-failsafe_entries 231
-fault_traps      205
-task_stalls      144
-safety           113
-pressure         106
-heater_rise      104
-zero_cross       98
-plant            94
-followup_info    93
-followup         93
-runaway          91
-clocks           83
-refusals         74
-no_trap          71
-flash            44
-boot             31
-reset_flags      13
-models           11
+heater_rise      103
+pressure         96
+followup_info    92
+followup         92
+runaway          84
+zero_cross       82
+plant            78
+no_trap          74
+refusals         73
+failsafe_entries 67
+clocks           65
+task_stalls      57
+flash            49
+safety           45
+fault_traps      45
+boot             36
+reset_flags      14
+models           12
 dma              10
 # Only the slow tests (boiler_hold): pull requests skip them, so they weigh what an empty file costs, and the nightly run,
 # which nobody waits for, carries them unbalanced.

@@ -92,7 +92,7 @@ first cannot be told: the cutout is a second stop, not one that opens early and 
 - **Established.** VERIFIED in code. Host-tested: the cut-off's thresholds and window (`test_thermocouple_cutoff`,
   L-T83-1). Sim-tested: a boiler past 170 C and an open thermocouple each trip the stop, and it holds when the module
   resumes (`runaway.robot`); a stalled task, the heater's with the heater on among them, and a fault turn every output
-  off (`safety.robot`). BENCH: the outputs read
+  off (`task_stalls.robot`, `safety.robot`). BENCH: the outputs read
   off over SWD at a stop (T-13). The 170 C stop has never tripped on the machine, which is as it should be.
 - **Open.** Nothing that changes the risk. Machine evidence of the cut-off (T-83): accepted, skipped on the owner's word
   (2026-12-24, #431). It cannot be tried on the machine without overheating the boiler.
@@ -349,9 +349,9 @@ Was R-16.
   guard regions fault at once (T-61); the task watchdog resets the chip when the loop, heater, thermocouple, ADC or pump
   task, or a rocker task, misses its mark (T-05, T-83); the hardware watchdog resets
   a hung processor; the next boot reports what stopped it (T-15).
-- **Established.** Host-tested and sim-tested (`safety.robot`, `fault_traps.robot`, `reset_flags.robot`). BENCH: the
-  outputs read off over SWD at a stop (T-13); daily use on mains since 2026-12-07 (L-167); the traps and a stalled
-  rocker or heater task on the board, off mains, 2026-12-11 (#219).
+- **Established.** Host-tested and sim-tested (`safety.robot`, `task_stalls.robot`, `fault_traps.robot`,
+  `reset_flags.robot`). BENCH: the outputs read off over SWD at a stop (T-13); daily use on mains since
+  2026-12-07 (L-167); the traps and a stalled rocker or heater task on the board, off mains, 2026-12-11 (#219).
 - **Open.** Nothing planned. A day of use with the rocker tasks watched: accepted on the owner's word (2026-12-24, #431);
   daily use since 2026-12-12 stands in for it. A stalled pump task with its gate on, which needs mains: accepted,
   skipped on the owner's word (same day); it passes in the simulator, and the same stop was seen on the board off mains
