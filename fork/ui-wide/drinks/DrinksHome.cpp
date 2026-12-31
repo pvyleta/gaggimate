@@ -793,7 +793,8 @@ void DrinksHome::rebuildDrinks() {
     for (const auto &d : list)
         key += "|" + d.id + "," + d.name + "," + drinks::iconName(d.icon) + "," + std::to_string(d.weightG) + "," + d.profileId +
                "," + drinks::afterName(d.after);
-    if (key != _shownKey || _profilesChanged.exchange(false)) {
+    const bool listChanged = key != _shownKey;
+    if (_profilesChanged.exchange(false) || listChanged) {
         // What the row shows of each drink's profile, read from flash only when the drinks or the profiles change.
         _shownKey = key;
         _drinks = list;
@@ -889,6 +890,8 @@ void DrinksHome::rebuildDrinks() {
         _cells.push_back(c);
     }
     _row.layOut();
+    if (listChanged)
+        _row.toStart(); // a row scrolled aside would hide the drink that a save put first
     applySelection();
 }
 
