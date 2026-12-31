@@ -114,8 +114,13 @@ test('says so when the machine ignores the start', async ({ page, machine }) => 
   machine.handlers['req:cool:cold'] = () => null;
   await startButton(page).click();
   await expect(startButton(page)).toBeDisabled();
-  await page.clock.fastForward(5_500);
-  await expect(card(page).getByText('The machine did not start the run.')).toBeVisible();
+  // The page starts its wait only after it has drawn the button, so one jump of the clock may come too early.
+  await expect(async () => {
+    await page.clock.fastForward(5_500);
+    await expect(card(page).getByText('The machine did not start the run.')).toBeVisible({
+      timeout: 500,
+    });
+  }).toPass();
   await expect(startButton(page)).toBeEnabled();
 });
 

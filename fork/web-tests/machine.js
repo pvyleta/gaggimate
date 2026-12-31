@@ -132,14 +132,9 @@ export class Machine {
       return this.#drinksAnswer();
     },
     'req:profiles:list': () => ({ profiles: this.profiles }),
-    'req:profiles:load': ({ id }) => ({
-      profile: this.profiles.find(p => p.id === id),
-    }),
+    'req:profiles:load': ({ id }) => ({ profile: this.profiles.find(p => p.id === id) }),
     'req:profiles:save': ({ profile }) => {
-      const saved = {
-        ...profile,
-        id: profile.id ?? `new-${this.profiles.length}`,
-      };
+      const saved = { ...profile, id: profile.id ?? `new-${this.profiles.length}` };
       const at = this.profiles.findIndex(p => p.id === saved.id);
       if (at < 0) this.profiles.push(saved);
       else this.profiles[at] = saved;
@@ -195,9 +190,7 @@ export class Machine {
       this.shots.delete(Number(id));
       return { msg: 'Ok' };
     },
-    'req:history:notes:get': ({ id }) => ({
-      notes: this.notes.get(Number(id)) ?? null,
-    }),
+    'req:history:notes:get': ({ id }) => ({ notes: this.notes.get(Number(id)) ?? null }),
     'req:history:notes:save': ({ id, notes }) => {
       this.notes.set(Number(id), notes);
       this.shotInfo.get(Number(id)).rating = notes.rating;
@@ -211,11 +204,7 @@ export class Machine {
   #setReachable = () => {};
 
   #drinksAnswer() {
-    return {
-      drinks: this.drinks,
-      rev: this.drinksRev,
-      grindAvailable: this.grindAvailable,
-    };
+    return { drinks: this.drinks, rev: this.drinksRev, grindAvailable: this.grindAvailable };
   }
 
   sent(type) {
@@ -236,9 +225,7 @@ export class Machine {
   // The selected profile's process is now in this phase.
   enterPhase(index) {
     const { phase, name } = this.profiles.find(p => p.id === this.status.puid).phases[index];
-    this.report({
-      process: { a: 1, s: phase === 'brew' ? 'brew' : 'infusion', l: name },
-    });
+    this.report({ process: { a: 1, s: phase === 'brew' ? 'brew' : 'infusion', l: name } });
   }
 
   // The process ends by itself.
@@ -284,9 +271,7 @@ export class Machine {
         if (route.request().method() === 'POST') {
           // The Settings page sends a multipart form, the other pages a URL-encoded one.
           const body = new Response(route.request().postDataBuffer(), {
-            headers: {
-              'content-type': route.request().headers()['content-type'],
-            },
+            headers: { 'content-type': route.request().headers()['content-type'] },
           });
           const fields = Object.fromEntries(await body.formData());
           this.settingsSaves.push(fields);
@@ -295,10 +280,7 @@ export class Machine {
         return route.fulfill({ json: this.settings });
       }
       if (/^\/api\/history\/(index|recent)\.bin$/.test(pathname)) {
-        const shots = [...this.shots.keys()].map(id => ({
-          ...this.shotInfo.get(id),
-          id,
-        }));
+        const shots = [...this.shots.keys()].map(id => ({ ...this.shotInfo.get(id), id }));
         // recent.bin holds only the newest ones, the newest first.
         const limit = searchParams.get('limit');
         return route.fulfill({

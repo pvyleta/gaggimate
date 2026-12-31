@@ -87,12 +87,7 @@ test('offers another profile when the machine refuses the one it named', async (
 
 test('says so when there is no other profile', async ({ page, machine }) => {
   machine.profiles = [
-    {
-      ...machine.profiles[0],
-      id: TOOL_PROFILE,
-      label: 'Tube fill',
-      utility: true,
-    },
+    { ...machine.profiles[0], id: TOOL_PROFILE, label: 'Tube fill', utility: true },
   ];
   machine.status.puid = TOOL_PROFILE;
   await page.clock.install();
