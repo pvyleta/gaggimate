@@ -66,10 +66,15 @@ On the machine with this rule (BENCH 2026-12-31 15:51, steam target 150 C, read 
 | | |
 |---|---|
 | Knob | open 2 s to let the first water out, shut 9 s, then open 48 s |
-| Pump | on within a second of the opening, off within a second of the shutting, 0.25 to 0.42 ml/s in between |
-| Put back | 16.0 ml |
-| Jug | 22.7 g, of which about 9 g steam by the heat balance; the rest is water from the full boiler, mostly in the first 12 s (DERIVED) |
+| Pump | on within a second of each opening, off within a second of each shutting; 0.25 to 0.42 ml/s in the 48 s |
+| Put back | 0.3 ml in the 2 s, 16.0 ml in the 48 s |
+| Jug, over the 48 s | 22.7 g, of which about 9 g steam; the rest is water from the full boiler, mostly in the first 12 s (DERIVED) |
 | Pressure | 10.7 bar before the opening, 5.3 bar after 12 s, 3.35 bar at the end |
+
+The 9 g are the balance of point 2 worked out afterwards with the shown temperature, which stayed at 150 C for the first 12 s.
+The rule takes the temperature from the pressure instead. While a full boiler lets out its water, the pressure falls far from
+above the steam's own, and the rule reads that as heat given off: 20 g over the 48 s (DERIVED). Point 5's bound above the
+steam pressure is what kept it at 16 ml. In the last 36 s the two balances agree, at 9 g for 11.5 ml put back.
 
 ## Alternatives
 
