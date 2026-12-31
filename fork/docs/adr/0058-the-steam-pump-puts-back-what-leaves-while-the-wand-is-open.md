@@ -1,8 +1,8 @@
 # 58. While the wand is open the steam pump puts back what leaves
 
 - **Status:** Accepted; supersedes [ADR 56](0056-the-steam-pump-refills-back-to-the-resting-pressure.md). Tried on
-  the machine once on 2026-12-30: it started and stopped with the knob, and put back too little (points 4 and 6 are changed
-  since, not yet tried).
+  the machine on 2026-12-30, and again on 2026-12-31 with points 4 and 6 as they are here: it ran from the opening of the
+  knob to the shutting and put back 16 ml where the jug gained 22.7 g.
 - **Date:** 2026-12-30
 - **Decided by:** Owner: the pump should start earlier and run for the whole steaming, and its flow should be calculated from
   the rate of the pressure drop instead of being fixed (2026-12-30, #86). How the knob is read and the rate worked out, and
@@ -60,6 +60,21 @@ In the module (`fork/display/SteamRefill.h`, `GM_STEAM_REFILL`), while the steam
 Played back through this rule, the two recordings above get 25 and 18 ml, and the third, made with the first version
 of it, 18 ml for a jug that gained 27 g, about half of it water from the full boiler (host test). The pressure in them is
 that of the rule before, so this checks the knob and the size of the flow, not how the boiler answers.
+
+On the machine with this rule (BENCH 2026-12-31 15:51, steam target 150 C, read from the display's log):
+
+| | |
+|---|---|
+| Knob | open 2 s to let the first water out, shut 9 s, then open 48 s |
+| Pump | on within a second of each opening, off within a second of each shutting; 0.25 to 0.42 ml/s in the 48 s |
+| Put back | 0.3 ml in the 2 s, 16.0 ml in the 48 s |
+| Jug, over the 48 s | 22.7 g, of which about 9 g steam; the rest is water from the full boiler, mostly in the first 12 s (DERIVED) |
+| Pressure | 10.7 bar before the opening, 5.3 bar after 12 s, 3.35 bar at the end |
+
+The 9 g are the balance of point 2 worked out afterwards with the shown temperature, which stayed at 150 C for the first 12 s.
+The rule takes the temperature from the pressure instead. While a full boiler lets out its water, the pressure falls far from
+above the steam's own, and the rule reads that as heat given off: 20 g over the 48 s (DERIVED). Point 5's bound above the
+steam pressure is what kept it at 16 ml. In the last 36 s the two balances agree, at 9 g for 11.5 ml put back.
 
 ## Alternatives
 
