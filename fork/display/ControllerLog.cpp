@@ -98,6 +98,7 @@ void ControllerLog::pumpStep() {
     if (up != _linkUp) {
         _linkUp = up;
         note("link %s", up ? "up" : "down");
+        ESP_LOGI("ControllerLog", "Controller link %s", up ? "up" : "down");
         if (up) {
             _tracker.reset(); // the controller may have restarted: its frame and loss counters start again
             _subscribeDue = true;
@@ -135,6 +136,7 @@ void ControllerLog::onChannel(const uint8_t *data, size_t length) {
     if (change.linesLost > 0)
         note("controller dropped %lu log lines (its ring was full)", static_cast<unsigned long>(change.linesLost));
     _log.append(text.text, text.length);
+    _warnings.take(text.text, text.length, millis(), [](const char *line) { ESP_LOGW("ControllerLog", "Controller: %s", line); });
 }
 
 // The module's own lines in the controller's stream, in its format but with the module's clock: [ms][I][module] text

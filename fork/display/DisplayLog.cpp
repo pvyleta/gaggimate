@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <ctime>
 #include <display/core/Controller.h>
+#include <display/core/ProfileManager.h>
 #include <esp_heap_caps.h>
 #include <esp_log.h>
 #include <freertos/task.h>
@@ -122,6 +123,9 @@ void DisplayLog::setup(Controller *controller, PluginManager *plugins) {
         event.getPointer<AsyncWebServer>("server")->on("/api/display/log", HTTP_GET,
                                                        [this](AsyncWebServerRequest *request) { _log.serve(request); });
     });
+    plugins->on("controller:brew:start", [this](Event const &) { logStart(); });
+    plugins->on("controller:brew:end",
+                [this](Event const &) { ESP_LOGI(LOG_TAG, "Brew ends: %.1f ml pumped", _controller->getCurrentWaterPumped()); });
     plugins->on("ota:update:start", [this](Event const &) { _updating = true; });
     plugins->on("ota:update:end", [this](Event const &) { _updating = false; });
 }
@@ -148,17 +152,28 @@ void DisplayLog::loop() {
     if (isSending())
         sendPiece();
     const unsigned long now = millis();
-    if (now - _stateAt >= STATE_MS) {
-        _stateAt = now;
-        logState();
+    if (_passAt != 0)
+        _longestPass = std::max(_longestPass, now - _passAt);
+    _passAt = now;
+    logMachine(now);
+    if (now - _wifiAt >= WIFI_MS) {
+        _wifiAt = now;
+        watchState(now);
     }
 #ifdef GAGGIMATE_HEADLESS
     const unsigned long sinceTouch = gm::LogSaveTimer::TOUCH_MS;
 #else
     const unsigned long sinceTouch = lv_disp_get_inactive_time(nullptr);
 #endif
-    if (!_saving && _saveTimer.isDue(now, unsaved(), _updating || _controller->isActive(), sinceTouch))
+    if (!_saving && _saveTimer.isDue(now, unsaved(), isBusy(), sinceTouch))
         startSave();
+}
+
+// A flash erase can lose a message from the controller (#660), so no save while the pump runs. A wait in Steam is no reason to
+// put it off: the machine is often switched off right after.
+bool DisplayLog::isBusy() const {
+    const bool waitsInSteam = _controller->getMode() == MODE_STEAM && _controller->getCurrentPumpPower() <= 0.0f;
+    return _updating || (_controller->isActive() && !waitsInSteam);
 }
 
 // In a task of its own, on core 1 like WebUIPlugin's StorageFigures: now and then LittleFS walks the whole file system to find
@@ -218,6 +233,46 @@ size_t DisplayLog::write(uint64_t from, uint64_t to) {
     return written;
 }
 
+void DisplayLog::logMachine(unsigned long now) {
+    static constexpr const char *MODES[] = {"Standby", "Brew", "Steam", "Water", "Grind"};
+    if (!_controller->getClientController()->isConnected())
+        return; // the readings are old
+    const int mode = _controller->getMode();
+    const gm::MachineReading reading = {mode >= 0 && mode < 5 ? MODES[mode] : "Other mode",
+                                        mode == MODE_STANDBY,
+                                        _controller->isActive(),
+                                        _controller->getCurrentTemp(),
+                                        _controller->getTargetTemp(),
+                                        _controller->getBoilerSetpoint(),
+                                        _controller->getCurrentHeaterPower(),
+                                        _controller->getCurrentPressure(),
+                                        _controller->getCurrentPumpPower(),
+                                        _controller->getCurrentPumpFlow()};
+    if (const char *line = _machine.update(reading, now))
+        ESP_LOGI(LOG_TAG, "%s", line);
+}
+
+// What a shot, a flush or a cooling runs with. The readings alone do not tell why the heater or the pump did what it did.
+void DisplayLog::logStart() {
+    const Settings &settings = _controller->getSettings();
+    ESP_LOGI(LOG_TAG, "Brew starts: profile %s, heater gains %s, pump %s, offset %d C",
+             _controller->getProfileManager()->getSelectedProfile().label.c_str(), settings.getPid().c_str(),
+             settings.getPumpModelCoeffs().c_str(), settings.getTemperatureOffset());
+}
+
+void DisplayLog::watchState(unsigned long now) {
+    const bool joined = WiFi.status() == WL_CONNECTED;
+    const int signal = joined ? static_cast<int>(WiFi.RSSI()) : 0;
+    if (signal != 0) {
+        _weakest = _weakest == 0 ? signal : std::min(_weakest, signal);
+        _strongest = _strongest == 0 ? signal : std::max(_strongest, signal);
+    }
+    const wifi_mode_t mode = WiFi.getMode();
+    const int machineMode = _controller->getMode();
+    if (_stateTimer.isDue(now, machineMode, machineMode == MODE_STANDBY, joined, mode == WIFI_MODE_AP || mode == WIFI_MODE_APSTA))
+        logState();
+}
+
 void DisplayLog::logState() {
     char clock[24] = "no time yet";
     const time_t now = time(nullptr);
@@ -227,14 +282,17 @@ void DisplayLog::logState() {
     const bool joined = WiFi.status() == WL_CONNECTED;
     const wifi_mode_t mode = WiFi.getMode();
     const bool own = mode == WIFI_MODE_AP || mode == WIFI_MODE_APSTA;
-    ESP_LOGI(LOG_TAG, "%s, mode %d; home Wi-Fi %s, signal %d dBm; own network %s, %d on it; channel %d", clock,
-             _controller->getMode(), joined ? "joined" : "not joined", joined ? static_cast<int>(WiFi.RSSI()) : 0,
-             own ? "open" : "closed", own ? static_cast<int>(WiFi.softAPgetStationNum()) : 0, static_cast<int>(WiFi.channel()));
-    ESP_LOGI(LOG_TAG, "Free memory: internal %u, least %u, largest piece %u; PSRAM %u",
+    ESP_LOGI(LOG_TAG, "%s, mode %d; home Wi-Fi %s, signal %d dBm (%d to %d); own network %s, %d on it; channel %d", clock,
+             _controller->getMode(), joined ? "joined" : "not joined", joined ? static_cast<int>(WiFi.RSSI()) : 0, _weakest,
+             _strongest, own ? "open" : "closed", own ? static_cast<int>(WiFi.softAPgetStationNum()) : 0,
+             static_cast<int>(WiFi.channel()));
+    ESP_LOGI(LOG_TAG, "Free memory: internal %u, least %u, largest piece %u; PSRAM %u; longest loop pass %lu ms; chip %.0f C",
              static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)),
              static_cast<unsigned>(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL)),
              static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL)),
-             static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_SPIRAM)));
+             static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_SPIRAM)), _longestPass, temperatureRead());
+    _weakest = _strongest = 0;
+    _longestPass = 0;
 }
 
 void DisplayLog::onSerial(char c, Print &port) {

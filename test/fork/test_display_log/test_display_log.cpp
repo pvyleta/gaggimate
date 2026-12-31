@@ -1,13 +1,15 @@
-// Unit tests: the hardware-free parts of the display's own log (fork/display/DisplayLogText.h, display-log.md): passwords
-// left out, the text kept over a restart, and when the log goes to flash.
+// Unit tests: the hardware-free parts of the display's own log (fork/display/DisplayLogText.h and MachineLog.h,
+// display-log.md): passwords left out, the text kept over a restart, when the log goes to flash, and the machine's readings.
 // Host-side, no Arduino runtime: pio test -e native -f fork/test_display_log.
 
 #include <unity.h>
 
 #include <cstdio>
 #include <string>
+#include <vector>
 
 #include <DisplayLogText.h>
+#include <MachineLog.h>
 
 void setUp() {}
 void tearDown() {}
@@ -145,6 +147,112 @@ static void test_the_command_is_found_among_other_characters() {
     TEST_ASSERT_EQUAL_INT(0, found("SHOWLO\nSHOWLOG"));
 }
 
+// ---- The machine's readings --------------------------------------------------------------------------------------------
+
+static constexpr const char *BREW = "Brew";
+static constexpr const char *STANDBY = "Standby";
+
+struct Machine {
+    gm::MachineLog log;
+    uint32_t nowMs = 5000;
+    std::vector<std::string> lines;
+
+    void run(int seconds, const gm::MachineReading &reading) {
+        lines.clear();
+        for (int i = 0; i < seconds * 10; ++i, nowMs += 100)
+            if (const char *line = log.update(reading, nowMs))
+                lines.emplace_back(line);
+    }
+};
+
+static const gm::MachineReading SHOT = {BREW, false, true, 93.1f, 93.0f, 99.0f, 45.4f, 9.012f, 62.0f, 2.311f};
+static const gm::MachineReading WAITING = {BREW, false, false, 93.0f, 93.0f, 99.0f, 5.0f, 0.0f, 0.0f, 0.0f};
+static const gm::MachineReading OFF = {STANDBY, true, false, 60.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+
+static void test_a_shot_is_read_every_second() {
+    Machine m;
+    m.run(12, SHOT);
+    TEST_ASSERT_EQUAL_size_t(2, m.lines.size());
+    TEST_ASSERT_EQUAL_STRING(
+        "Brew on, 1 s, target 93.0 (99.0), C/heater/bar/pump/ml/s: 93.1/45/9.01/62/2.31 93.1/45/9.01/62/2.31 "
+        "93.1/45/9.01/62/2.31 93.1/45/9.01/62/2.31 93.1/45/9.01/62/2.31 93.1/45/9.01/62/2.31",
+        m.lines[0].c_str());
+}
+
+static void test_the_minute_after_a_shot_too_then_every_10_seconds() {
+    Machine m;
+    m.run(3, SHOT);
+    m.run(59, WAITING);
+    TEST_ASSERT_EQUAL_size_t(10, m.lines.size()); // the shot's rest, and nine of six readings
+    TEST_ASSERT_EQUAL_STRING("Brew on, 1 s", m.lines[0].substr(0, 12).c_str());
+    TEST_ASSERT_EQUAL_STRING("Brew, 1 s, target", m.lines[1].substr(0, 17).c_str());
+    m.run(10, WAITING); // the last readings of that minute
+    m.run(600, WAITING);
+    TEST_ASSERT_EQUAL_size_t(10, m.lines.size());
+    TEST_ASSERT_EQUAL_STRING("Brew, 10 s, target", m.lines[0].substr(0, 18).c_str());
+}
+
+static void test_standby_is_read_once_a_minute() {
+    Machine m;
+    m.run(3600, OFF);
+    TEST_ASSERT_EQUAL_size_t(10, m.lines.size());
+    TEST_ASSERT_EQUAL_STRING("Standby, 60 s, target 0.0 (0.0)", m.lines[0].substr(0, 31).c_str());
+}
+
+static void test_a_line_of_readings_fits_the_log() {
+    Machine m;
+    m.run(6, {"Other mode", false, true, -100.5f, 150.0f, 150.0f, 100.0f, 12.34f, 100.0f, -10.25f});
+    TEST_ASSERT_EQUAL_size_t(1, m.lines.size());
+    TEST_ASSERT_LESS_THAN_size_t(319 - 70, m.lines[0].size()); // 70: what the log puts in front
+    TEST_ASSERT_EQUAL_STRING("/-10.25", m.lines[0].substr(m.lines[0].size() - 7).c_str());
+}
+
+// ---- The controller's warnings -----------------------------------------------------------------------------------------
+
+static std::vector<std::string> pick(gm::WarningPicker &picker, const std::string &text, uint32_t nowMs) {
+    std::vector<std::string> lines;
+    picker.take(text.data(), text.size(), nowMs, [&](const char *line) { lines.emplace_back(line); });
+    return lines;
+}
+
+static void test_warnings_and_errors_are_picked_also_in_pieces() {
+    gm::WarningPicker picker;
+    const auto lines = pick(picker, "[12][I][Heater] PID [1][W] x\r\n[13][W][Adc] slow\r\n[E] no time\r\n[14][E][Boiler] ho", 0);
+    TEST_ASSERT_EQUAL_size_t(1, lines.size());
+    TEST_ASSERT_EQUAL_STRING("[13][W][Adc] slow", lines[0].c_str());
+    const auto rest = pick(picker, "t\r\n", 0);
+    TEST_ASSERT_EQUAL_size_t(1, rest.size());
+    TEST_ASSERT_EQUAL_STRING("[14][E][Boiler] hot", rest[0].c_str());
+}
+
+static void test_a_repeated_warning_comes_once_a_minute() {
+    gm::WarningPicker picker;
+    int count = 0;
+    for (uint32_t ms = 0; ms < 120000; ms += 250)
+        count += static_cast<int>(pick(picker, "[" + std::to_string(ms) + "][W][C] Error state: 65\r\n", ms).size());
+    TEST_ASSERT_EQUAL_INT(2, count);
+    // More different ones than it remembers: the oldest is forgotten
+    for (int i = 0; i < 9; ++i)
+        TEST_ASSERT_EQUAL_size_t(1, pick(picker, "[1][W][C] " + std::to_string(i) + "\r\n", 130000 + i).size());
+    TEST_ASSERT_EQUAL_size_t(0, pick(picker, "[1][W][C] 8\r\n", 130010).size());
+    TEST_ASSERT_EQUAL_size_t(1, pick(picker, "[1][W][C] 0\r\n", 130010).size());
+}
+
+// ---- The display's state -----------------------------------------------------------------------------------------------
+
+static void test_the_state_is_written_when_it_changes_and_seldom_otherwise() {
+    gm::StateTimer timer;
+    TEST_ASSERT_TRUE(timer.isDue(5000, 0, true, true, false));
+    TEST_ASSERT_FALSE(timer.isDue(604999, 0, true, true, false));
+    TEST_ASSERT_TRUE(timer.isDue(605000, 0, true, true, false));
+    TEST_ASSERT_TRUE(timer.isDue(610000, 1, false, true, false));
+    TEST_ASSERT_TRUE(timer.isDue(910000, 1, false, true, false));
+    TEST_ASSERT_TRUE(timer.isDue(915000, 1, false, false, false)); // the home Wi-Fi is lost
+    TEST_ASSERT_FALSE(timer.isDue(974999, 1, false, false, false));
+    TEST_ASSERT_TRUE(timer.isDue(975000, 1, false, false, false));
+    TEST_ASSERT_TRUE(timer.isDue(980000, 1, false, false, true));
+}
+
 int main(int, char **) {
     UNITY_BEGIN();
     RUN_TEST(test_a_line_stays_and_loses_its_carriage_return);
@@ -159,5 +267,12 @@ int main(int, char **) {
     RUN_TEST(test_it_waits_for_a_shot_and_for_the_finger_but_not_for_ever);
     RUN_TEST(test_it_saves_across_the_wrap_of_millis);
     RUN_TEST(test_the_command_is_found_among_other_characters);
+    RUN_TEST(test_a_shot_is_read_every_second);
+    RUN_TEST(test_the_minute_after_a_shot_too_then_every_10_seconds);
+    RUN_TEST(test_standby_is_read_once_a_minute);
+    RUN_TEST(test_a_line_of_readings_fits_the_log);
+    RUN_TEST(test_warnings_and_errors_are_picked_also_in_pieces);
+    RUN_TEST(test_a_repeated_warning_comes_once_a_minute);
+    RUN_TEST(test_the_state_is_written_when_it_changes_and_seldom_otherwise);
     return UNITY_END();
 }
