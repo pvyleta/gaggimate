@@ -2,7 +2,7 @@
 run_suite.py starts it and gives its output in GM_SIM_LOG."""
 
 import os
-import time
+import simtime as time
 import unittest
 
 from boot_wifi_back import WIDE, gm, wifi_icon

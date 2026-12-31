@@ -236,8 +236,8 @@ more than its name says:
   client that resets while replies wait to be sent ends it with exit status -13, #295). Nothing in the firmware under test
   is at fault (L-184).
 - **Fix:** `AsyncWebServer::begin()` in `sim/web/ESPAsyncWebServer.cpp` ignores SIGPIPE, so the write fails and only that
-  connection ends; `ClientResetTests` in the sim tests checks it. Upstream's simulator still has it, so a run with
-  `--upstream` can still end this way.
+  connection ends; `ClientResetTests` in the sim tests checks it. Upstream's
+  simulator does the same since 2026-12-30 (upstream #1132).
 
 ### 4.10 A sim test early in the suite fails with "no Default profile" or "stayed in standby mode"
 
@@ -247,7 +247,7 @@ more than its name says:
 - **Cause:** the fork's simulator updates its stand-in controller at start. Until that update sends, the status reads
   "ready", so a test may leave Standby first; the update then waits for the next Standby and runs during a later test,
   refusing profile requests and restarting the controller (#295).
-- **Fix:** `run_suite.py`, which `fork/scripts/sim.sh test` and CI run, starts the tests once the controller log shows
+- **Fix:** `run_suite.py`, which `fork/scripts/sim.sh test` and CI run, starts the tests of a class once the controller log shows
   `controller update: slot B runs sim-new, confirmed`. Against a simulator you started yourself, wait for that line in
   `/api/controller/log` before you run `unittest`.
 

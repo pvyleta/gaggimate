@@ -299,8 +299,6 @@ bool frameFor(AsyncWebServerRequest *request, Frame &frame) {
 String info() {
     String out = "{\"version\":\"";
     out += BUILD_GIT_VERSION;
-    out += "\",\"built\":\"";
-    out += BUILD_TIMESTAMP;
     out += "\"";
 #ifndef GAGGIMATE_SIM
     // The image's own hash: two builds can carry one version text, and this tells them apart (gm.py display info --image).

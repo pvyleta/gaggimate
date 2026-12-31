@@ -48,7 +48,7 @@ export const READ_ONLY_KEYS = [
   'machineProfileSupportedFields',
 ];
 
-// The module changes the gains by itself after an autotune, and a page that missed the result shows the older ones.
+// The display changes the gains by itself after an autotune, and a page that missed the result shows the older ones.
 // Gains the user types are therefore sent even when they equal the shown ones.
 export function withEditedKey(appliedKeys, key) {
   return key === 'pid' || key === 'kf' ? new Set([...appliedKeys, key]) : appliedKeys;
@@ -70,10 +70,10 @@ const FIELD_GROUPS = [
   ['baristaLedBrightness', 'baristaLedMinBrightness'],
 ];
 
-// The module changes some settings by itself (PID gains after an autotune, learned brew and grind delays, the steam and
-// water temperatures set on the display), and other clients can change any of them. Saving only what differs from the
-// loaded values keeps an older form from writing those back. Fields set by an import or a machine profile are saved
-// even when they look unchanged, since the loaded values may be older than the module's.
+// The display changes some settings by itself (PID gains after an autotune, learned brew and grind delays, the steam
+// and water temperatures set on its screen), and other clients can change any of them. Saving only what differs from
+// the loaded values keeps an older form from writing those back. Fields set by an import or a machine profile are
+// saved even when they look unchanged, since the loaded values may be older than the display's.
 export function changedFields(formData, loaded, appliedKeys) {
   const changed = new Set(
     Object.keys(formData).filter(
@@ -119,8 +119,8 @@ export function buildSubmitFormData(fields, restart) {
   return formDataToSubmit;
 }
 
-// Puts autotuned gains into a loaded form and leaves its other, possibly unsaved, fields alone. A form that has not
-// loaded stays empty, so that it does not pass for a loaded one. The boiler's step response in it is older than the
+// Shows autotuned gains in a loaded form without touching its other, possibly unsaved, fields. A form that has not
+// loaded yet stays empty so that it is not mistaken for a loaded one. The boiler's step response in it is older than the
 // gains now, so an export leaves it out until the page loads again.
 export function withAutotunePid(formData, pidString) {
   if (!pidString || !Object.keys(formData).length) return formData;

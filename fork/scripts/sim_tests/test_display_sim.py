@@ -1,7 +1,7 @@
 """Black-box tests of the display firmware, run against upstream's desktop simulator (display-sim, sim/README.md).
 
 They talk to the simulator the way the web UI and fork/scripts/bench/gm.py talk to the module: HTTP and the /ws WebSocket.
-The controller behind the simulator is upstream's mock (sim/comms/MockController.cpp), which runs on the PC's clock, so
+The controller behind the simulator is upstream's mock (sim/comms/MockController.cpp), so
 the tests check what happens and ranges, never exact readings.
 
 Two kinds of test (T-85):
@@ -27,7 +27,7 @@ import socket
 import struct
 import subprocess
 import sys
-import time
+import simtime as time
 import unittest
 import urllib.request
 import uuid
@@ -904,11 +904,9 @@ def masked_text_frame(payload):
     return bytes([0x81, 0x80 | len(payload)]) + key + bytes(b ^ key[i % 4] for i, b in enumerate(payload))
 
 
-@fork_only
 class ClientResetTests(SimTestCase):
     """#295: a client that resets its connection while the simulator writes to it ends that connection, not the simulator.
-    The simulator's web server (sim/web/ESPAsyncWebServer.cpp) ignores SIGPIPE. Upstream's does not: after a reset, its
-    first write to the socket fails and the second raises SIGPIPE, which ends the program with exit status -13."""
+    The simulator's web server (sim/web/ESPAsyncWebServer.cpp) ignores SIGPIPE, which would end the program."""
 
     UPGRADE = (b"GET /ws HTTP/1.1\r\nHost: sim\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
                b"Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n")
@@ -1615,6 +1613,13 @@ class DrinksScreenTest(SimTestCase):
         # The warm drinks' ring; Info has the code's cream there too, and at the bottom left, where the drinks are black.
         return cream(*self.RING) and not cream(18, 225)
 
+    def wait_for_drinks(self, what, seconds=3):
+        """The drinks after a slide: it may still run when the tap's second is over."""
+        deadline = time.monotonic() + seconds
+        while not self.drinks_shown():
+            self.assertLess(time.monotonic(), deadline, what)
+            time.sleep(0.2)
+
     def home(self, drinks):
         reply = self.m.request("req:drinks:list", timeout=10)
         before, selected = reply["drinks"], reply.get("selected")
@@ -1644,6 +1649,11 @@ class DrinksScreenTest(SimTestCase):
         while not self.drinks_shown():
             self.assertLess(time.monotonic(), deadline, "the drinks never showed")
             time.sleep(2)
+        # They fade in over 0.6 s, and drinks_shown() is content before the end: wait until the ring's colour stays.
+        ring = None
+        while ring != (ring := self.pixel(*self.RING)):
+            self.assertLess(time.monotonic(), deadline, "the drinks never stopped fading in")
+            time.sleep(0.3)
 
     def brew(self, drink=None):
         self.home([drink or {"id": "t-a", "name": "A", "weight": 36}])
@@ -2114,6 +2124,9 @@ class DrinksHomeTests(DrinksScreenTest):
 
     def test_steam_shows_its_temperature_in_the_drinks_look(self):
         self.home([{"id": "t-a", "name": "A", "weight": 36}])
+        # Steam heats the boiler while the pictures are read, and over a hot boiler the big number shows, not the drinks.
+        self.addCleanup(lambda: self.post("/sim/boiler?temp=93&hold=0"))
+        self.post("/sim/boiler?temp=93&hold=1")
         self.sheet("steam")
         self.wait(["mode==steam"], 5, "steam from the sheet")
         r, g, b = self.pixel(469 - 41, 104)
@@ -2124,7 +2137,7 @@ class DrinksHomeTests(DrinksScreenTest):
         self.assertTrue(self.colour_near((0x60, 0x80, 0xAA), 430, 168, 508, 180), "no steam pill under the button")
         self.tap(268, 200, 268, 30)
         self.wait(["mode==brew"], 5, "the swipe up back to brew")
-        self.assertTrue(self.drinks_shown(), "steam did not lead back to the drinks")
+        self.wait_for_drinks("steam did not lead back to the drinks")
 
 
 @fork_only
@@ -2484,8 +2497,8 @@ class DrinksHotBoilerTests(DrinksScreenTest):
         self.tap(*self.START)
         self.assertTrue(self.asking(), "Start did not ask")
         self.boiler(93)  # at the drink's temperature: the question's reason is gone
-        deadline = time.time() + 5
-        while self.asking() and time.time() < deadline:
+        deadline = time.monotonic() + 5
+        while self.asking() and time.monotonic() < deadline:
             time.sleep(0.3)
         self.assertFalse(self.asking(), "the question stayed after the boiler reached its target")
         self.assert_stays_idle(1.0)
@@ -2701,7 +2714,6 @@ console.log(JSON.stringify(Object.fromEntries(buildSubmitFormData(changedFields(
 """
 
 
-@fork_only
 class StaleSettingsSaveTests(SimTestCase):
     """#400: a settings page saves only what changed on it, so it does not undo what another session changed since."""
 

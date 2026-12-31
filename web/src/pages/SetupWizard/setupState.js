@@ -34,7 +34,7 @@ export async function checkSetup({ fresh = false } = {}) {
   try {
     const settings = await prefetchSettings();
     setupNeeded.value = settings?.setupDone === false;
-    // The dashboard shows times without the Settings page having been open (#490).
+    // The dashboard shows times before the Settings page has been opened.
     if (settings?.clock24hFormat !== undefined) setClock24h(settings.clock24hFormat);
   } catch {
     // Older firmware or a failed fetch: never block the UI behind the wizard.

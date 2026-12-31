@@ -2,9 +2,9 @@
 #include "Arduino.h"
 #include "ESPmDNS.h"
 #include "WiFi.h"
+#include "sim_clock.h"
 #include "sim_tasks.h"
 
-#include <chrono>
 #include <cstdlib>
 #include <ctime>
 #include <thread>
@@ -24,27 +24,16 @@ EspClass ESP;
 MDNSResponder MDNS;
 WiFiClass WiFi;
 
-static std::chrono::steady_clock::time_point g_start = std::chrono::steady_clock::now();
-
 extern "C" {
 
-unsigned long millis(void) {
-    auto now = std::chrono::steady_clock::now();
-    return (unsigned long)std::chrono::duration_cast<std::chrono::milliseconds>(now - g_start).count();
-}
+unsigned long millis(void) { return (unsigned long)(gm_sim_micros() / 1000); }
 
-unsigned long micros(void) {
-    auto now = std::chrono::steady_clock::now();
-    return (unsigned long)std::chrono::duration_cast<std::chrono::microseconds>(now - g_start).count();
-}
+unsigned long micros(void) { return (unsigned long)gm_sim_micros(); }
 
 void delay(uint32_t ms) { gm_sim_sleep(ms); }
-void delayMicroseconds(uint32_t us) { std::this_thread::sleep_for(std::chrono::microseconds(us)); }
+void delayMicroseconds(uint32_t us) { gm_sim_sleep_us(us); }
 void yield(void) { std::this_thread::yield(); }
 
-int64_t esp_timer_get_time(void) {
-    auto now = std::chrono::steady_clock::now();
-    return (int64_t)std::chrono::duration_cast<std::chrono::microseconds>(now - g_start).count();
-}
+int64_t esp_timer_get_time(void) { return gm_sim_micros(); }
 
 } // extern "C"

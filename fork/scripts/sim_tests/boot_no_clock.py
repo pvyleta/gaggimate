@@ -1,7 +1,7 @@
 """A start of the wide display whose time does not come from the internet (GAGGIMATE_SIM_CLOCK_MS=-1): the start screen
 stands in for a standby without a clock, and a tap on it wakes the machine."""
 
-import time
+import simtime as time
 import unittest
 
 from drinks_boot import DrinksBootTest, gm
