@@ -150,7 +150,7 @@ Try them in this order.
    prints what follows. `remote_log.py` keeps it in a file and sends what is written to `<file>.cmd`. The stream holds the
    controller's lines, its `[boot]` report each time the module subscribes, and the module's own `[module]` lines (link
    up and down, `controller update:`). It needs J1 up; while the BlackPill runs its bootloader nothing comes, and the
-   module's 32 KB copy is lost when it restarts ([remote-log.md](../architecture/remote-log.md) section 4).
+   module's 256 KB copy is lost when it restarts ([remote-log.md](../architecture/remote-log.md) section 4).
 2. **The BlackPill's USB-C**, when J1 or the module is down: `python -u fork/scripts/bench/stm32_log.py <file>`. The
    controller writes to the port only while a host holds DTR, which the reader does; it reopens after every reset or
    flash and sends what is written to `<file>.cmd`. Each boot waits 5 s before the controller sets up its hardware

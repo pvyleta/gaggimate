@@ -8,6 +8,7 @@
 #ifdef GM_REMOTE_LOG
 
 #include "LogStore.h"
+#include "MachineLog.h"
 #include <Arduino.h>
 #include <GaggiMateClient.h>
 #include <UartLog.h>
@@ -35,7 +36,7 @@ class ControllerLog : public Plugin {
   private:
     ControllerLog() = default;
 
-    static constexpr size_t PSRAM_BYTES = 32 * 1024;
+    static constexpr size_t PSRAM_BYTES = 256 * 1024;
     static constexpr size_t INTERNAL_BYTES = 8 * 1024;
     static constexpr uint32_t READ_WAIT_MS = 100; // the web server's task waits no longer for the console
 
@@ -43,6 +44,7 @@ class ControllerLog : public Plugin {
     LogStore _log;
     SemaphoreHandle_t _consoleMutex = nullptr; // guards _console
     gm_uart_log::TextTracker _tracker;         // pump task only
+    gm::WarningPicker _warnings;               // pump task only: for the display's own log
     std::atomic<bool> _linkUp{false};
     bool _failed = false;       // no memory for the log: the routes say so
     bool _subscribeDue = false; // pump task only: not sent yet

@@ -141,23 +141,19 @@ void test_the_log_tells_a_steaming() {
     TEST_ASSERT_EQUAL(0, lines.size());
 
     run(5, {12.0f, 150.0f, 100.0f, 0.0f}, true, false);
-    TEST_ASSERT_EQUAL(1, lines.size());
-    TEST_ASSERT_EQUAL_STRING("Steam bar/C/heater %/pump ml/s: 12.00/150.0/100/0.00 12.00/150.0/100/0.00 12.00/150.0/100/0.00 "
-                             "12.00/150.0/100/0.00 12.00/150.0/100/0.00",
-                             lines[0].c_str());
+    TEST_ASSERT_EQUAL(0, lines.size());
 
-    lines.clear();
     run(20, {3.7f, 149.9f, 49.0f, 0.5f}, true, true);
     run(1, {5.1f, 141.6f, 75.0f, 0.0f}, true, false);
     TEST_ASSERT_EQUAL_STRING("Steam wand open: 3.70 bar, 149.9 C", lines[0].c_str());
-    TEST_ASSERT_EQUAL(6, lines.size()); // the opening, four times five readings, the shutting
-    TEST_ASSERT_EQUAL_STRING("Steam wand shut after 20 s: 5.10 bar, 141.6 C, 10.0 ml put back", lines[5].c_str());
+    TEST_ASSERT_EQUAL(2, lines.size());
+    TEST_ASSERT_EQUAL_STRING("Steam wand shut after 20 s: 5.10 bar, 141.6 C, 10.0 ml put back", lines[1].c_str());
 
-    // Leaving Steam with the knob open ends the steaming, and the readings that did not fill a line follow
+    // Leaving Steam with the knob open ends the steaming
     lines.clear();
     run(2, {3.7f, 149.9f, 49.0f, 0.5f}, true, true);
     run(5, {3.0f, 140.0f, 0.0f, 0.0f}, false, false);
-    TEST_ASSERT_EQUAL(3, lines.size());
+    TEST_ASSERT_EQUAL(2, lines.size());
     TEST_ASSERT_EQUAL_STRING("Steam wand shut after 2 s: 3.00 bar, 140.0 C, 1.0 ml put back", lines[1].c_str());
 }
 

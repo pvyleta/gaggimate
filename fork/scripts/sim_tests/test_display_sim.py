@@ -709,6 +709,24 @@ class DisplayLogTests(SimTestCase):
         self.assertEqual((status, headers["X-Log-Start"]), (200, following))
         self.assertIn(b"Handling request: req:profiles:list", body)
 
+    def test_a_flush_can_be_read_second_by_second(self):
+        gm.set_mode(self.m, "brew")
+        self.addCleanup(gm.set_mode, self.m, "standby")
+        _status, headers, _body = self.m.http("GET", "/api/display/log")
+        self.m.send({"tp": "req:flush:start"})
+        self.wait(["process.active==true"], 10, "the flush starts")
+        self.wait(["process.active==false"], 60, "the flush ends by itself")
+        time.sleep(8)  # a line holds six readings
+        _status, _headers, log = self.m.http("GET", f"/api/display/log?since={headers['X-Log-Next']}")
+        reading = rb" [\d.]+/\d+/[\d.]+/\d+/[\d.]+"
+        for part in (
+            rb"Brew starts: profile Flush, heater gains [\d.,]+, pump [\d.,]+, offset \d+ C",
+            rb"Brew on, 1 s, target [\d.]+ \([\d.]+\), C/heater/bar/pump/ml/s:(" + reading + rb")+\n",
+            rb"Brew ends: [\d.]+ ml pumped",
+            rb"Brew, 1 s, target",
+        ):
+            self.assertRegex(log, part)
+
 
 @fork_only
 class ControllerErrorMessageTests(SimTestCase):
@@ -1383,9 +1401,9 @@ class SteamRefillTests(SimTestCase):
         self.assertGreater(fast["target_flow"], slow["target_flow"] + 0.05, "a faster fall is more steam")
         self.pressure(fast["pressure"] + 0.9)
         self.wait(["target_pressure==2"], 3, "a step up shuts: the setting again")
-        # The display's log tells the steaming (fork/display/SteamLog.h)
+        # The display's log tells the steaming (fork/display/SteamLog.h, MachineLog.h)
         _status, _headers, log = self.m.http("GET", f"/api/display/log?since={headers['X-Log-Next']}")
-        for part in (rb"Steam bar/C/heater %/pump ml/s: 4\.20/", rb"Steam wand open: 3\.\d+ bar", rb"Steam wand shut after \d+ s: "):
+        for part in (rb"Steam on, 1 s, target 155\.0 .*C/heater/bar/pump/ml/s: [\d.]+/\d+/4\.20/", rb"Steam wand open: 3\.\d+ bar", rb"Steam wand shut after \d+ s: "):
             self.assertRegex(log, part)
 
     def test_a_boiler_full_of_water_gets_no_more_than_the_setting(self):

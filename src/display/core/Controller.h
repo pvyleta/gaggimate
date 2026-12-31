@@ -79,6 +79,9 @@ class Controller {
     int getMode() const;
 
     float getTargetTemp() const;
+#ifdef GM_DISPLAY_LOG
+    float getBoilerSetpoint() const { return lastBoiler.setpoint; } // as sent to the controller, for the display's log
+#endif
     float getTargetSteamTemp() const;
     int getTargetGrindDuration() const;
     virtual float getCurrentTemp() const { return currentTemp; }

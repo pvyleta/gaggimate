@@ -11,7 +11,7 @@ reading the controller's log or changing the code that carries it. The design an
 
 The controller logs to the BlackPill's USB-C port (USB CDC). With `-DGM_REMOTE_LOG` every finished log line also goes into
 a ring on the BlackPill, from which it is sent over J1 on a channel of its own (`UartTransport::CHANNEL_LOG`, channel 2;
-[overview.md](overview.md) section 3 lists the channels). The module keeps the last 32 KB of it, serves it at
+[overview.md](overview.md) section 3 lists the channels). The module keeps the last 256 KB of it, serves it at
 `GET /api/controller/log`, and passes the characters posted to `POST /api/controller/console` back to the controller's
 serial command handler, as if typed on the USB port. The USB log is unchanged and stays the fallback.
 
@@ -100,7 +100,7 @@ baud.
 ### 2.3 On the module
 
 `fork/display/ControllerLog.cpp` holds the module's side, a display plugin that `Controller::setup()` registers. It
-attaches to the wired link at `controller:link:setup`, which `Controller::setupBluetooth()` raises after `enableUart()`. It keeps the text in a `LogTextRing` (`LogTextRing.h`) of 32 KB in PSRAM,
+attaches to the wired link at `controller:link:setup`, which `Controller::setupBluetooth()` raises after `enableUart()`. It keeps the text in a `LogTextRing` (`LogTextRing.h`) of 256 KB in PSRAM,
 or 8 KB of internal RAM if no PSRAM is free. Every byte gets an offset counted from 0 at the module's boot, and the ring
 keeps the newest bytes. The ring is in RAM, so a module restart empties it and the offsets start again.
 
@@ -166,13 +166,13 @@ appears in the log; `S` returns the status dump.
 - **4 KB on the controller.** Lines logged while the module is not subscribed stay in the controller's ring until it fills;
   then the newest 4 KB are kept and the module reports the count of lines lost. The ring holds about 0.8 s of the fastest
   sending rate.
-- **32 KB on the module,** lost when the module restarts.
-- **Not the module's own log.** Only the module's `[module]` lines are in this stream; its own log is at `/api/display/log`
+- **256 KB on the module,** lost when the module restarts. Warnings and errors are also in the display's own log, which survives that
   ([display-log.md](display-log.md)).
+- **Not the module's own log.** Only the module's `[module]` lines are in this stream; its own log is at `/api/display/log`.
 - **No authentication.** Anyone on the Wi-Fi network can read the log and send `S`, as anyone there can already run the
   machine from the web UI.
 - **Memory.** On the BlackPill the feature costs about 1.1 KB of flash and 4.4 KB of static RAM, nearly all of the RAM
-  the 4 KB ring. On the module it costs about 4 KB of flash and 32 KB of PSRAM; a log request is copied out of the ring
+  the 4 KB ring. On the module it costs about 4 KB of flash and 256 KB of PSRAM; a log request is copied out of the ring
   piece by piece and allocates no reply buffer of its own. The build figures behind these, from 2026-12-07, are in the
   lab notebook (L-161).
 - **Control timing.** The log path never waits on a control task's behalf: a line goes in with a bounded copy, and a frame
