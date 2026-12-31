@@ -93,6 +93,9 @@ wait (2026-12-30, #657). So the tests
 - skip the timer writes that change nothing (`models/GaggiF411Timer.cs`), two thirds of all timer writes. With both, a
   virtual second of normal running takes 1.0 s in place of 2.0 s, and that second at start 0.5 to 2 s in place of
   4.4 s (a cloud machine with 4 CPUs);
+- run the wait after a stop at 1 MIPS: `recordAndSpin()` drives the outputs off again and again until the watchdog's
+  reset 2 s later, and at 96 MIPS those register writes took 25 s of a 30 s test. A hook in `run.sh` lowers the CPU's
+  rate once the outputs are off; the reset sets it back (`models/GaggiF411Rcc.cs`);
 - let the emulation run ahead of real time (`Load The Machine` in `common.resource`): by default Renode holds virtual
   time back to real time whenever the PC could go faster, as in the bootloader and the controller's first seconds;
 - keep each file to a few minutes, so that `--jobs` and CI's shards balance; a test that needs a long watch gets a file

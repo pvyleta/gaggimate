@@ -4,7 +4,8 @@
 # and Renode's own log to a run folder outside the repo, and prints the controller log as it grows.
 #
 # Started by `fork/scripts/sim.sh stm32 run` and `stm32 test`, which build the two images and run this in WSL2 or on
-# Linux. No firmware change: the log hook sits on the function that every gm_log line already passes through.
+# Linux. The image is the board's but for the two waits that sleep_when_idle.py changes; the log hook
+# sits on the function that every gm_log line already passes through.
 #
 # Usage: fork/sim-stm32/run.sh [--for SECONDS] [--heat SETPOINT] [--monitor PORT] [--setup-only]
 #   --for SECONDS   run this much virtual time, then quit (default: run until Ctrl+C or SIGTERM)
@@ -108,6 +109,7 @@ APP_PM_BOOT="$(addr "$APP_DIR/firmware.elf" 'gm_postmortem_boot()')"
 APP_GATE_OFF="$(addr "$APP_DIR/firmware.elf" 'gm_pump_gate_off()')"
 APP_LOOP="$(addr "$APP_DIR/firmware.elf" 'loop')"
 APP_CPS="$(addr "$APP_DIR/firmware.elf" 'PSM::cps()')"
+APP_SPIN="$(addr "$APP_DIR/firmware.elf" '(anonymous namespace)::recordAndSpin(gm_postmortem::Stop const&)')"
 BL_RESET="$(addr "$BOOT_DIR/firmware.elf" 'Reset_Handler')"
 BL_UPDATE="$(addr "$BOOT_DIR/firmware.elf" 'boot::runUpdate(gm_slots::SlotState const*)')"
 
@@ -170,6 +172,10 @@ mark() { # address, text, then NAME=0xADDRESS for each 32-bit word to log as it 
         NAME1=0x4000287C UPMS=0x40002880
     # T-71: an off command driving the pump's gate (PA1) low itself, with GPIOA's output data register as the call found it.
     mark "$APP_GATE_OFF" 'gm_pump_gate_off (an off command drives the pump gate low)' ODR=0x40020014
+    # The end of every stop drives the outputs off again and again until the watchdog's reset. At 96 MIPS those 2 s of
+    # register writes took longer to simulate than the rest of the test. From here it runs at 1 MIPS, some thousand passes a
+    # second, until the reset, where the RCC model sets the speed again.
+    printf 'cpu AddHook %s "self.PerformanceInMips = 1"\n' "$APP_SPIN"
 } >"$OUT/setup.resc"
 
 # Loads the set-up and quits. Renode's monitor on the console prints the error, and stops at the end of its input, so a
