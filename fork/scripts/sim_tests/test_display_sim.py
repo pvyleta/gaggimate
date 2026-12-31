@@ -2148,7 +2148,7 @@ class DrinksHomeTests(DrinksScreenTest):
         self.tap(358, 186)  # Continue: the rinse
         self.wait(["process.active==true"], 5, "the rinse")
         seen = phases_until_idle(180)
-        self.assertEqual(seen[:2], ["Rinse 1 of 2 \u00b7 300 ml", "Rinse 2 of 2 \u00b7 120 ml"], seen)
+        self.assertEqual(seen[:3], ["Rinse 1 of 2 \u00b7 300 ml", "Pause 1 of 1", "Rinse 2 of 2 \u00b7 120 ml"], seen)
         self.assert_heater_off("Rinse done")
         self.tap(178, 186)  # Done
         self.wait(["target_temp>80"], 5, "the drink's heat")

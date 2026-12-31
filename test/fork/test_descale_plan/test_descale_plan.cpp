@@ -43,11 +43,21 @@ void test_every_step_stays_under_the_phase_limit() {
             TEST_ASSERT_TRUE(s.seconds < 300.0f);
 }
 
-void test_the_rinse_has_no_soaks() {
-    const std::vector<Step> s = rinseSteps(2000);
-    TEST_ASSERT_EQUAL(6, s.size());
-    for (const Step &step : s)
-        TEST_ASSERT_TRUE(step.kind == Kind::Portion);
+// The pump is rated for 2 minutes on, 1 minute off.
+void test_the_pump_rests_in_both_programs() {
+    for (int tank : {kMinTankMl, 1490, 2000, kMaxTankMl}) {
+        for (const std::vector<Step> &s : {descaleSteps(tank), rinseSteps(tank)}) {
+            TEST_ASSERT_EQUAL(2 * portions(tank).size() - 1, s.size());
+            for (size_t i = 0; i < s.size(); i++) {
+                TEST_ASSERT_TRUE(s[i].kind == (i % 2 == 0 ? Kind::Portion : Kind::Soak));
+                if (s[i].kind == Kind::Portion)
+                    TEST_ASSERT_TRUE(s[i].seconds <= 120.0f);
+                else
+                    TEST_ASSERT_TRUE(s[i].seconds >= s[i - 1].seconds / 2.0f);
+            }
+        }
+    }
+    TEST_ASSERT_EQUAL_FLOAT(31.0f, rinseSteps(2000)[1].seconds);
 }
 
 void test_tank_sizes_outside_the_range_are_clamped() {
@@ -61,7 +71,7 @@ int main(int, char **) {
     RUN_TEST(test_a_small_rest_joins_the_last_portion);
     RUN_TEST(test_soaks_come_between_portions_only);
     RUN_TEST(test_every_step_stays_under_the_phase_limit);
-    RUN_TEST(test_the_rinse_has_no_soaks);
+    RUN_TEST(test_the_pump_rests_in_both_programs);
     RUN_TEST(test_tank_sizes_outside_the_range_are_clamped);
     return UNITY_END();
 }

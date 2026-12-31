@@ -458,7 +458,7 @@ bool DrinksHome::runDescale(bool rinse) {
     for (const descale_plan::Step &st : rinse ? descale_plan::rinseSteps(tank) : descale_plan::descaleSteps(tank)) {
         char name[40];
         if (st.kind == descale_plan::Kind::Soak) {
-            std::snprintf(name, sizeof(name), "Soak %d of %d", st.number, st.of);
+            std::snprintf(name, sizeof(name), "%s %d of %d", rinse ? "Pause" : "Soak", st.number, st.of);
             profile.phases.push_back(systemPhase(name, PhaseType::PHASE_TYPE_PREINFUSION, 0, st.seconds, 0));
         } else {
             std::snprintf(name, sizeof(name), "%s %d of %d \xC2\xB7 %d ml", rinse ? "Rinse" : "Portion", st.number, st.of,
