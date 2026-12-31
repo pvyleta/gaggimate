@@ -1371,6 +1371,7 @@ class SteamRefillTests(SimTestCase):
         return self.m.status()
 
     def test_the_pump_runs_from_opening_the_wand_to_shutting_it(self):
+        _status, headers, _body = self.m.http("GET", "/api/display/log")
         self.steam_at(155, 4.2)
         self.assertAlmostEqual(self.settled(3)["target_flow"], 0.4, places=2, msg="at rest the flow is the setting")
         self.pressure(3.4)
@@ -1382,6 +1383,10 @@ class SteamRefillTests(SimTestCase):
         self.assertGreater(fast["target_flow"], slow["target_flow"] + 0.05, "a faster fall is more steam")
         self.pressure(fast["pressure"] + 0.9)
         self.wait(["target_pressure==2"], 3, "a step up shuts: the setting again")
+        # The display's log tells the steaming (fork/display/SteamLog.h)
+        _status, _headers, log = self.m.http("GET", f"/api/display/log?since={headers['X-Log-Next']}")
+        for part in (rb"Steam bar/C/heater %/pump ml/s: 4\.20/", rb"Steam wand open: 3\.\d+ bar", rb"Steam wand shut after \d+ s: "):
+            self.assertRegex(log, part)
 
     def test_a_boiler_full_of_water_gets_no_more_than_the_setting(self):
         self.steam_at(150, 11.5)

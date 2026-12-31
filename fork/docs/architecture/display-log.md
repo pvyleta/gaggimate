@@ -24,6 +24,10 @@ screen is used. Two lines a minute with the time, the Wi-Fi's state, channel and
 - **Not kept:** lines from interrupts and critical sections, the ROM's and the crash handler's output (a crash shows as `Last
   restart: reset=panic`, with the core dump's task and program counter), and what a line has beyond 319 characters.
 
+- **Steam:** in Steam one reading a second, five to a line: `Steam bar/C/heater %/pump ml/s: 4.13/150.9/46/0.40 ...`, the newest
+  last. `Steam wand open` and `Steam wand shut after 42 s: ..., 11.4 ml put back` mark the turns of the knob as the refill reads
+  them ([ADR 58](../adr/0058-the-steam-pump-puts-back-what-leaves-while-the-wand-is-open.md)). About 2 KB a minute (DERIVED).
+
 ## 2. Reading it
 
 - **Over Wi-Fi**, the home Wi-Fi or the display's own: `python fork/scripts/bench/gm.py log --display --all`, or in a browser

@@ -1722,6 +1722,11 @@ void Controller::updateControl() {
             }
         }
     }
+#ifdef GM_STEAM_REFILL
+    if (const char *line = steamLog.update({pressure, currentTemp, currentHeaterPower, currentPumpFlow}, mode == MODE_STEAM,
+                                           steamRefill.isOpen(), millis()))
+        ESP_LOGI(LOG_TAG, "%s", line);
+#endif
 
     // Only send components that changed since the last update. The controller is
     // stateful and every message is acknowledged, so re-sending unchanged values
