@@ -620,11 +620,10 @@ void DrinksSystem::updateProgram() {
         _cooling = cooling;
         _coolFrom = _controller->getCurrentTemp();
     }
-    const bool snow = cooling || tool == tool_run::Tool::Cooling;
-    if (snow != _snowShown) {
-        _snowShown = snow;
-        setHidden(_programSymbol, snow);
-        setHidden(_programSnow, !snow);
+    if (cooling != _snowShown) {
+        _snowShown = cooling;
+        setHidden(_programSymbol, cooling);
+        setHidden(_programSnow, !cooling);
     }
     const auto mmss = [](char *out, size_t n, const char *before, float s) {
         const unsigned t = static_cast<unsigned>(s + 0.5f);
@@ -633,9 +632,10 @@ void DrinksSystem::updateProgram() {
     char a[16], b[24];
     float progress = total > 0.0f ? std::min(elapsed / total, 1.0f) : -1.0f;
     if (cooling) {
-        // The boiler's temperature falling to the shot's, the bar as far as it has come, and the time left under it.
+        // The boiler's temperature falling to the shot's, or to the web UI's cold, the bar as far as it has come, and the time
+        // left under it.
         const float now = _controller->getCurrentTemp();
-        const float target = _controller->getProfileManager()->getSelectedProfile().temperature;
+        const float target = boiler.coolingGoal;
         char buf[24];
         std::snprintf(buf, sizeof(buf), "Target %d\xC2\xB0", wholeDegrees(target));
         name = buf;
@@ -652,16 +652,11 @@ void DrinksSystem::updateProgram() {
         if (total <= 0.0f)
             b[0] = '\0';
     }
-    // A pump tool of the web UI (#645). A calibration and a cooling end on a pressure, a temperature or by hand, so their
-    // longest time says nothing.
+    // A pump tool of the web UI (#645). A calibration ends on a pressure or by hand, so its longest time says nothing.
     if (tool != tool_run::Tool::None) {
-        const char *what = tool == tool_run::Tool::Cooling    ? "Cooling"
-                           : tool == tool_run::Tool::TubeFill ? "Tube fill"
-                                                              : "Calibration";
+        const char *what = tool == tool_run::Tool::TubeFill ? "Tube fill" : "Calibration";
         name.clear();
         step = std::string(what) + (running ? " in progress" : " run ended"); // ended: until the web page goes on
-        if (tool == tool_run::Tool::Cooling)
-            std::snprintf(a, sizeof(a), "%d\xC2\xB0", _ui->barDegrees());
         if (tool != tool_run::Tool::TubeFill) {
             b[0] = '\0';
             progress = -1.0f;
@@ -744,12 +739,12 @@ void DrinksSystem::updateProgram() {
     const lv_coord_t barW = progress > 0.0f ? static_cast<lv_coord_t>(kBarW * progress) : 0;
     if (lv_obj_get_width(_programBar) != barW)
         lv_obj_set_width(_programBar, barW);
-    const lv_color_t barColour = snow ? kCool : kCream;
+    const lv_color_t barColour = cooling ? kCool : kCream;
     if (lv_obj_get_style_bg_color(_programBar, LV_PART_MAIN).full != barColour.full)
         lv_obj_set_style_bg_color(_programBar, barColour, 0);
     setHidden(_programTrack, progress < 0.0f || flush || descale);
     setHidden(_stop, !running);
-    if (cooling || (running && tool == tool_run::Tool::Cooling))
+    if (cooling)
         _badge.show("Cooling", kCool, progress);
     else if (running && tool == tool_run::Tool::Calibration)
         _badge.show("Calibrating", kCleaning, progress);

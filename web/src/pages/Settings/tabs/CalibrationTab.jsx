@@ -289,9 +289,12 @@ export function CalibrationTab({ formData, setField }) {
         />
       </Section>
 
-      <Section title={t`Cool the boiler`} className='h-full'>
-        <BoilerCooling />
-      </Section>
+      {/* Not on a firmware that cannot cool this far. */}
+      {(machine.value.status.brewGuard?.coolingGoal ?? null) !== null && (
+        <Section title={t`Cool the boiler`} className='h-full'>
+          <BoilerCooling />
+        </Section>
+      )}
 
       {machine.value.capabilities.pressure && (
         <Section title={t`Tube fill`} className='h-full'>

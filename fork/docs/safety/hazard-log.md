@@ -379,6 +379,7 @@ Was R-16.
   boiler fell below 98 C by itself within a minute.
   A second one, started at 99.4 C, ended by itself after 20 s and 56 ml; the lowest reading was 92.9 C for a target of 93 C.
   A third, from 114 C, ended by itself after 39 s and about 130 ml, at a reading of about 97 C; the lowest was 90.6 C.
+  The web UI's cooling below 50 C has the same limits since #689; until then its page ended it.
 - **Open.** On the machine: a cooling with the knob opened slowly, which ended too early before (#524).
 
 ## Former risk entries

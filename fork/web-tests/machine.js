@@ -5,18 +5,19 @@ export const MODE = { STANDBY: 0, BREW: 1, STEAM: 2, WATER: 3 };
 
 // The full status snapshot the module sends when a client connects, cut to what the pages under test read.
 const STATUS = {
-  tp: 'evt:status',
-  ct: 93,
-  tt: 93,
-  pr: 0,
-  fl: 0,
-  m: MODE.BREW,
-  p: 'Classic',
-  puid: 'classic',
-  cp: true,
-  cd: true,
-  sys: { s: 'ready', m: '', c: 0 },
-  process: null,
+    tp : 'evt:status',
+    ct : 93,
+    tt : 93,
+    pr : 0,
+    fl : 0,
+    m : MODE.BREW,
+    p : 'Classic',
+    puid : 'classic',
+    cp : true,
+    cd : true,
+    sys : {s : 'ready', m : '', c : 0},
+    bg : {h : 0, max : 98, s : 0, o : false, c : 0, cs : -1, cr : 0, cg : 0},
+    process : null,
 };
 
 export const PROFILES = [

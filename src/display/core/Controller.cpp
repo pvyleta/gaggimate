@@ -1585,23 +1585,40 @@ Controller::BrewGuardStatus Controller::getBrewGuard() const {
     status.cooling = coolingStateLocked();
     status.coolingSecondsLeft = cooling.secondsLeft(now);
     status.coolingResult = static_cast<uint8_t>(cooling.lastResult(now));
+    status.coolingGoal = cooling.goalTemp();
     return status;
 }
 
-void Controller::startCooling() {
+// Not from Steam: on the way to Brew the pump fills the boiler first.
+bool Controller::canCoolToColdLocked() const {
+    return mode != MODE_STEAM && !isActiveLocked() && !systemInfo.capabilities.dualBoiler && !isTankLow() &&
+           currentTemp > brew_guard::COLD_C;
+}
+
+void Controller::startCooling(bool toCold) {
     if (!loaded || !comms.isConnected() || !isReady())
         return;
+    if (toCold) {
+        {
+            std::lock_guard<std::recursive_mutex> guard(processMutex);
+            if (!canCoolToColdLocked())
+                return;
+        }
+        if (mode != MODE_BREW)
+            setMode(MODE_BREW); // not under the lock: it calls the plugins
+    }
     auto process = std::make_unique<BrewProcess>(COOLING_PROFILE, ProcessTarget::TIME);
     std::vector<const char *> events;
     {
         std::lock_guard<std::recursive_mutex> guard(processMutex);
-        if (coolingStateLocked() != CoolingState::Possible)
+        if (mode != MODE_BREW || !(toCold ? canCoolToColdLocked() : coolingStateLocked() == CoolingState::Possible))
             return;
         clearLocked(events);
         startProcessLocked(std::move(process), events);
         if (currentProcess == nullptr)
             return; // an update or an error came in between
-        cooling.start(millis(), currentTemp, profileManager->getSelectedProfile().temperature);
+        cooling.start(millis(), currentTemp, profileManager->getSelectedProfile().temperature, toCold);
+        standbyAfterCooling = toCold;
         events.push_back("controller:brew:start");
     }
     ESP_LOGI(LOG_TAG, "Cooling the boiler from %.1f C through the steam wand", currentTemp);
@@ -1964,6 +1981,11 @@ void Controller::deactivate() {
 
 // Runs for every ended process, stopped by hand or finished on its own: stop command, tare, then relax once they are ACKed.
 void Controller::afterDeactivate() {
+#ifdef GM_BREW_GUARD
+    // Before the next command: Brew would heat the boiler again. A mode picked meanwhile stays.
+    if (standbyAfterCooling.exchange(false) && mode == MODE_BREW)
+        setMode(MODE_STANDBY);
+#endif
     updateControl();
     bool shot;
     {

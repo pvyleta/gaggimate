@@ -27,7 +27,6 @@ void test_every_tools_profile_says_what_it_does() {
     TEST_ASSERT_TRUE(tool_run::toolOf("pump-flow-calibration") == Tool::Calibration);
     TEST_ASSERT_TRUE(tool_run::toolOf("pump-flow-calibration-setup") == Tool::Calibration);
     TEST_ASSERT_TRUE(tool_run::toolOf("pump-flow-calibration-run") == Tool::Calibration);
-    TEST_ASSERT_TRUE(tool_run::toolOf("boiler-cooling") == Tool::Cooling);
     TEST_ASSERT_TRUE(tool_run::toolOf("tube-fill") == Tool::TubeFill);
     TEST_ASSERT_TRUE(tool_run::toolOf("espresso") == Tool::None);
 }
@@ -42,7 +41,7 @@ void test_the_wait_starts_when_the_run_ends() {
 
 void test_the_page_that_puts_it_back_in_time_leaves_nothing_to_do() {
     Cleanup c;
-    c.selected("boiler-cooling", 0);
+    c.selected("tube-fill", 0);
     TEST_ASSERT_FALSE(c.due(true, WAIT - 1));
     c.selected("espresso", WAIT - 1);
     TEST_ASSERT_FALSE(c.due(true, 10 * WAIT));

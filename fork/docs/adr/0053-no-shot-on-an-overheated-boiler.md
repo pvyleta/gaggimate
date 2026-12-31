@@ -56,8 +56,13 @@ All of it is in the module (`fork/display/BrewGuard.h`, `GM_BREW_GUARD`); temper
    ended. With the valve shut, a boiler above about 105 C falls fast enough by itself, so there the 180 s limit ends it.
 
    The pump is rated for 2 minutes on, 1 minute off. In place of a pause, cooling runs it at 60 % power at most, by a flow
-   limit from the pump's calibration (the owner, 2026-12-31, #675; `fork/display/PumpDuty.h`). The web UI's cooling
-   profile gets the same cap.
+   limit from the pump's calibration (the owner, 2026-12-31, #675; `fork/display/PumpDuty.h`).
+
+   **Below 50 C** (the owner, 2026-12-31, #689), for a PID autotune: the web UI's Calibration page starts the same run with
+   a fixed end at 48 C, full flow to the end and no forecast. The module selects Standby after it, however it ends: Brew
+   would heat the boiler again. The page used to do all of that itself, so with the page closed nothing but the time limit
+   ended the run. A fall of less than 3 C in 40 s ends it here too, as not cooled: from 91 C the reading reached 48 C
+   after 135 s, falling by about 9 C over its last 40 s, and went on to 42.7 C (BENCH 2026-12-31, #689).
 4. **The boost warm-up (ADR 50) keeps its own hold.** While it boosts or coasts, cooling is not offered: the group needs
    that heat.
 
