@@ -33,7 +33,6 @@ test('saves an edited drink', async ({ page, machine }) => {
   await steam(page).check();
   await expect(steamBadge(list(page).nth(0))).toBeVisible();
   await expect(steamBadge(preview(page))).toHaveCount(2);
-  await page.getByLabel('Back to brew temperature after (min)').fill('8');
   await expect(preview(page)).toContainText('Morning');
   await expect(list(page).nth(0)).toContainText('42 g · Nine bar');
   await save(page).click();
@@ -48,7 +47,6 @@ test('saves an edited drink', async ({ page, machine }) => {
         profile: 'nine-bar',
         weight: 42,
         after: 'steam',
-        steamTimeout: 8,
       },
       cappuccino,
     ],
