@@ -97,7 +97,7 @@ class Controller {
     bool isReady() const;
 #ifdef GM_GROUP_WARMUP
     // The boost warm-up holds shots and flushes back: the boiler is above brew temperature (fork/display/GroupWarmup.h).
-    // With a cool profile selected it holds flushes only.
+    // With a cool or a utility profile selected it holds flushes only.
     bool isBrewHeldByGroupWarmup() const;
     bool isFlushHeldByGroupWarmup() const;
     struct GroupWarmupStatus {

@@ -1996,9 +1996,48 @@ class DrinksHomeTests(DrinksScreenTest):
         self.sheet("backflush")
         self.post("/sim/boiler?temp=120&hold=1")
         time.sleep(2)
+        gm.screen_wait_text(self.m, "The boiler is too hot.")
         self.tap(358, 186)  # Start: nothing, and nothing later
         self.assert_stays_idle()
         self.assertEqual(self.m.status()["profile"], drink_profile)
+
+    def test_backflush_starts_during_the_boost(self):
+        """#570: it needs no warm group, so it does not wait for the boost as a shot does."""
+        self.home([{"id": "t-a", "name": "A", "weight": 36}])
+        gm.set_mode(self.m, "standby")
+        self.addCleanup(lambda: self.post("/sim/boiler?temp=93&hold=0"))
+        self.addCleanup(lambda: self.m.http("POST", "/api/settings", form={"groupWarmup": "false"}))
+        self.post("/sim/boiler?temp=40&hold=1")
+        self.wait(["temp<45"], 10, "a cold boiler")
+        self.m.http("POST", "/api/settings", form={"groupWarmup": "true"})
+        gm.set_mode(self.m, "brew")
+        self.wait(["other.gwp==1", "other.gwh==true"], 10, "the boost holds shots")
+        time.sleep(1)
+        self.sheet("backflush")
+        self.tap(358, 186)  # Start
+        self.wait(["process.active==true"], 5, "the backflush")
+        self.assertIn("Backflush", self.m.status()["profile"])
+        self.tap(*self.STOP)
+        self.wait(["process.active==false"], 5, "Stop")
+
+    def test_a_run_from_the_sheet_shows_no_drinks_first(self):
+        """#570: the drinks showed for a moment between Start and the running backflush."""
+        self.home([{"id": "t-a", "name": "Nodrink", "weight": 36}])
+        for action, starts in (("backflush", (358, 186)), ("descale", (358, 186)), ("flush", None)):
+            with self.subTest(action):
+                if starts is None:
+                    self.sheet()
+                    starts = (SHEET_X[action], 100)
+                else:
+                    self.sheet(action)
+                frames = gm.screen_record(self.m, 2.5, lambda: self.tap(*starts))
+                texts = [[o["text"] for o in gm.screen_texts(f)] for f in frames]
+                self.wait(["process.active==true"], 5, action)
+                self.assertGreater(len(texts), 1, "nothing changed on the screen")
+                self.assertFalse([t for t in texts if "Nodrink" in t], texts)
+                self.tap(*self.STOP)
+                self.wait(["process.active==false"], 10, "the end")
+                gm.screen_wait_text(self.m, "Nodrink")
 
     def test_the_sheet_without_a_grinder(self):
         relay = self.get_json("/api/settings")["altRelayFunction"]

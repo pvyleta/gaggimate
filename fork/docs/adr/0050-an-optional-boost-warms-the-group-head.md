@@ -63,6 +63,8 @@ extra heat must leave the boiler again before the shot.
    above 50 C still held it; the owner wants the tube fill to start from Standby whatever the warm-up did (#606). The
    boiler check (`fork/display/BrewGuard.h`) still refuses a run through the group above 98 C. A flush has no such check,
    so a boiler above 50 C still holds it.
+   A utility profile (backflush, descale) is not held either: it needs no warm group, and the same boiler check is its
+   only limit (the owner, 2026-12-31). Its start ends the boost too.
 6. **Warm:** the fit says less than 0.3 % of duty (about 4 W) is still going to the group. The log says so; the drinks
    UI (#369) will show it.
    The status gives the UIs the phase (`gwp`), the boost's seconds left at full power (`gwb`, nothing about the coast),
