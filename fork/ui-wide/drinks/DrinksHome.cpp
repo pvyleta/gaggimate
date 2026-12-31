@@ -303,6 +303,7 @@ void DrinksHome::buildAsk() {
         lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
         *text = label(b, &drinks_font_text_20, filled ? lv_color_black() : kCream);
         lv_obj_center(*text);
+        lv_obj_add_event_cb(b, onAskButton, LV_EVENT_PRESSED, this);
         return b;
     };
     lv_obj_add_event_cb(button(kWidth / 2 - 90, false, &_askLeft), onAskButton, LV_EVENT_CLICKED, this);
@@ -376,8 +377,13 @@ void DrinksHome::wordAsk(const char *title, const char *text, const char *left, 
 
 void DrinksHome::onAskButton(lv_event_t *e) {
     auto *self = static_cast<DrinksHome *>(lv_event_get_user_data(e));
+    if (lv_event_get_code(e) == LV_EVENT_PRESSED) {
+        if (lv_indev_get_act() != nullptr)
+            lv_indev_get_point(lv_indev_get_act(), &self->_pressPoint);
+        return;
+    }
     const bool go = lv_obj_get_user_data(lv_event_get_current_target(e)) != nullptr;
-    if (go && restedTouch())
+    if (self->takeSwipe() || (go && restedTouch()))
         return;
     if (self->_sheetShown == Sheet::Backflush) {
         // Its water runs through the group, but it needs no warm one: only a boiler that is too hot holds it.
@@ -435,8 +441,10 @@ void DrinksHome::keepHeaterOff() {
     Profile &profile = _controller->getProfileManager()->getSelectedProfile();
     if (profile.id != DESCALING_PROFILE_ID)
         return; // another was selected elsewhere, as on the web
-    profile.temperature = 0;
-    profile.phases.clear();
+    if (profile.temperature != 0)
+        profile.temperature = 0;
+    if (!profile.phases.empty())
+        profile.phases.clear();
 }
 
 // As upstream's cleaning schedule starts its descale: its utility profile, in brew mode, here with the steps from the
@@ -527,8 +535,6 @@ void DrinksHome::watchCleaning() {
                                                                            : Cleaning::AskAgain;
     _descaleStopped = next != Cleaning::None && !through;
     _cleaning = next;
-    if (next != Cleaning::None)
-        keepHeaterOff();
     askDescale(next);
 }
 
@@ -554,6 +560,8 @@ void DrinksHome::loop(ScreensEnum current, ScreensEnum target) {
     const uint32_t now = lv_tick_get();
     watchHeldFlush();
     watchCleaning();
+    if (asksAfterDescale() && !_controller->isActive())
+        keepHeaterOff();    // again and again: a profile saved on the web reads the selected one back from flash
     restoreAfterCleaning(); // once the cleaning has ended, finished or stopped
     const bool show = shouldShow(current, target);
     if (show != _visible) {

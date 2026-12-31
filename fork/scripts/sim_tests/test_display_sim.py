@@ -2138,7 +2138,12 @@ class DrinksHomeTests(DrinksScreenTest):
         seen = phases_until_idle(180)
         self.assertEqual(seen[:3], ["Portion 1 of 2 \u00b7 300 ml", "Soak 1 of 1", "Portion 2 of 2 \u00b7 120 ml"], seen)
         self.assert_heater_off("Descaler done")
+        reply = self.m.request("req:profiles:save", {"profile": dict(self.default_profile(), id="", label="Other")}, timeout=10)
+        self.addCleanup(lambda: self.m.request("req:profiles:delete", {"id": reply["profile"]["id"]}, timeout=10))
+        self.assert_heater_off("Descaler done")  # though the save read the descale's steps back
         self.tap(268, 100, 268, 220)  # a swipe: nothing
+        self.assert_heater_off("Descaler done")
+        self.tap(320, 186, 390, 186, reads=60)  # a slow one along Continue: nothing
         self.assert_heater_off("Descaler done")
         self.tap(358, 186)  # Continue: the rinse
         self.wait(["process.active==true"], 5, "the rinse")
