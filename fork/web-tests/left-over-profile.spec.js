@@ -1,7 +1,7 @@
 import { test, expect, MODE } from './machine.js';
-import { cardWith, started } from './pump-tool.js';
+import { started } from './pump-tool.js';
 
-const TOOL_PROFILE = 'boiler-cooling';
+const TOOL_PROFILE = 'tube-fill';
 // Longer than the page waits before it calls the profile left over.
 const SETTLED_MS = 46_000;
 // A recorded run on another device has nothing running for this long while it waits for its shot.
@@ -11,17 +11,16 @@ const banner = page => page.getByRole('alert').filter({ hasText: "A pump tool's 
 const putBack = (page, label) =>
   page.getByRole('button', { name: `Go to Standby and select ${label}` });
 
-async function startCooling(page, machine) {
+async function startTubeFill(page, machine) {
   await page.clock.install();
   await page.goto('/settings/calibration');
-  await expect(cardWith(page, 'Run cold water').getByText('93.0 °C')).toBeVisible();
-  await page.getByRole('button', { name: 'Start cooling' }).click();
+  await page.getByRole('button', { name: 'Start tube fill' }).click();
   await started(machine);
 }
 
 // The page dies during the run and is opened again.
 async function cutOff(page, machine) {
-  await startCooling(page, machine);
+  await startTubeFill(page, machine);
   await page.goto('/profiles');
   await expect(page.getByText('Nine bar').first()).toBeVisible();
 }
@@ -87,7 +86,9 @@ test('offers another profile when the machine refuses the one it named', async (
 });
 
 test('says so when there is no other profile', async ({ page, machine }) => {
-  machine.profiles = [{ ...machine.profiles[0], id: TOOL_PROFILE, label: 'Cool', utility: true }];
+  machine.profiles = [
+    { ...machine.profiles[0], id: TOOL_PROFILE, label: 'Tube fill', utility: true },
+  ];
   machine.status.puid = TOOL_PROFILE;
   await page.clock.install();
   await page.goto('/profiles');
@@ -98,7 +99,7 @@ test('says so when there is no other profile', async ({ page, machine }) => {
 test('does not show during a run of this page', async ({ page, machine }) => {
   // The tool's profile is selected and the run waits for its process.
   machine.handlers['req:process:activate'] = () => null;
-  await startCooling(page, machine);
+  await startTubeFill(page, machine);
   expect(machine.status.puid).toBe(TOOL_PROFILE);
   await page.clock.fastForward(SETTLED_MS);
   await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();

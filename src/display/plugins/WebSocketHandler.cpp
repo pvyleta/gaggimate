@@ -317,6 +317,8 @@ void WebSocketHandler::handleWebSocketData(AsyncWebSocket *server, AsyncWebSocke
 #ifdef GM_BREW_GUARD
                 } else if (msgType == "req:cool:start") {
                     controller->startCooling(); // req:process:deactivate stops it
+                } else if (msgType == "req:cool:cold") {
+                    controller->startCooling(true);
 #endif
                 } else if (msgType == "req:flush:start") {
                     handleFlushStart(client->id(), doc);
@@ -502,6 +504,7 @@ void WebSocketHandler::publishState(unsigned long now) {
     guard["c"] = static_cast<uint8_t>(bg.cooling); // 0 not offered, 1 possible, 2 running, 3 tank low
     guard["cs"] = bg.coolingSecondsLeft;           // -1 unknown
     guard["cr"] = bg.coolingResult;                // 0 none, 1 cooled, 2 not cooling, 3 time ran out, 4 tank low, 5 stopped
+    guard["cg"] = bg.coolingGoal;                  // of the running or the last one, C; 0 before the first
 #endif
     // Same text as the display's standby label, so headless users see starting/waiting/error states too.
     JsonObject sys = doc["sys"].to<JsonObject>();

@@ -42,7 +42,7 @@ export function startBlockText(block) {
 }
 
 // Why the module ignored a start, where its status says: it refuses a run without a reply. The brew limit holds only a
-// run that opens the valve (tube fill); the calibrations and the cooling run draw nothing through the group.
+// run that opens the valve (tube fill); the calibrations draw nothing through the group.
 export function notStartedText(brewGuard, profile) {
   if (brewGuard?.hold === 'warm-up')
     return t`The machine refused the run: the boost warm-up holds runs until the boiler is down at its target.`;
@@ -68,8 +68,8 @@ export function profileToRestore(selected, earlier = null) {
 }
 
 /**
- * Runs one calibration profile on the machine, for the Bluetooth-scale and kitchen-scale calibrations, Cool the
- * boiler and Tube fill: save and select the profile, brew mode, start, wait for the end; then Standby, put the previous profile back
+ * Runs one calibration profile on the machine, for the Bluetooth-scale and kitchen-scale calibrations and Tube
+ * fill: save and select the profile, brew mode, start, wait for the end; then Standby, put the previous profile back
  * and delete the calibration profile, so that the machine is not left on it. All of that needs this page: if it is closed
  * during the run, the module does the clean-up a minute after its end, and LeftOverProfileBanner offers it before that.
  *

@@ -1199,22 +1199,22 @@ msgid "Cool the boiler"
 msgstr "Boiler abkühlen"
 
 #: src/components/BoilerCooling.jsx
-msgid "Cooled to {target} °C."
-msgstr "Auf {target} °C abgekühlt."
+#~ msgid "Cooled to {target} °C."
+#~ msgstr "Auf {target} °C abgekühlt."
 
 #: src/components/BoilerCooling.jsx
-msgid "Cooled to {target} °C. The machine is in Standby."
-msgstr "Auf {target} °C abgekühlt. Die Maschine ist im Standby."
+#~ msgid "Cooled to {target} °C. The machine is in Standby."
+#~ msgstr "Auf {target} °C abgekühlt. Die Maschine ist im Standby."
 
-#: src/pages/Home/BoilerNotice.jsx
+#: src/components/coolingResultText.js
 msgid "Cooled. Close the wand."
 msgstr ""
 
-#: src/pages/Home/BoilerNotice.jsx
+#: src/components/coolingResultText.js
 msgid "Cooling stopped, tank low. Close the wand."
 msgstr ""
 
-#: src/pages/Home/BoilerNotice.jsx
+#: src/components/coolingResultText.js
 msgid "Cooling stopped. Close the wand."
 msgstr ""
 
@@ -2190,6 +2190,7 @@ msgstr "Felder"
 msgid "File export failed."
 msgstr "Dateiexport fehlgeschlagen."
 
+#: src/components/BoilerCooling.jsx
 #: src/pages/Home/BoilerNotice.jsx
 msgid "Fill the tank to cool the boiler."
 msgstr ""
@@ -3569,10 +3570,10 @@ msgid "Not connected to Wi-Fi"
 msgstr "Nicht mit Wi-Fi verbunden"
 
 #: src/components/BoilerCooling.jsx
-msgid "Not cool yet after {minutes} minutes; refill the tank and start again."
-msgstr "Nach {minutes} Minuten noch nicht kühl; Tank auffüllen und neu starten."
+#~ msgid "Not cool yet after {minutes} minutes; refill the tank and start again."
+#~ msgstr "Nach {minutes} Minuten noch nicht kühl; Tank auffüllen und neu starten."
 
-#: src/pages/Home/BoilerNotice.jsx
+#: src/components/coolingResultText.js
 msgid "Not cool yet. Check the tank and start again."
 msgstr ""
 
@@ -5767,7 +5768,7 @@ msgstr "Replay stoppen und Diagramm wiederherstellen"
 msgid "Stop when"
 msgstr "Stoppen, wenn"
 
-#: src/pages/Home/BoilerNotice.jsx
+#: src/components/coolingResultText.js
 msgid "Stopped, not cooling. Check the wand and the tank."
 msgstr ""
 
@@ -5779,7 +5780,6 @@ msgstr "Gestoppt: manuell"
 msgid "Stopped: Safety timeout"
 msgstr "Gestoppt: Sicherheits-Timeout"
 
-#: src/components/BoilerCooling.jsx
 #: src/components/TubeFill.jsx
 msgid "Stopped. The machine is in Standby."
 msgstr "Gestoppt. Die Maschine ist im Standby."
@@ -6228,6 +6228,7 @@ msgstr "Die Heizung läuft bis zu 10 Sekunden mit voller Leistung. Der Test ist 
 msgid "The latest update needs a newer version of the app. Install that first."
 msgstr "Das neueste Update braucht eine neuere Version der App. Installiere diese zuerst."
 
+#: src/components/BoilerCooling.jsx
 #: src/components/PumpFlowCalibration/manual/runShot.js
 msgid "The machine did not start the run."
 msgstr "Die Maschine hat den Lauf nicht gestartet."

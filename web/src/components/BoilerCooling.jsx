@@ -1,60 +1,74 @@
 import { computed } from '@preact/signals';
+import { useContext, useEffect, useState } from 'preact/hooks';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { machine } from '../services/ApiService.js';
-import {
-  COOLED_READINGS,
-  COOLING_MAX_S,
-  COOLING_TARGET_C,
-  coolingProfile,
-  countCooledReadings,
-} from '../utils/boilerCooling.js';
+import { ApiServiceContext, machine } from '../services/ApiService.js';
+import { COLD_C } from '../utils/brewGuard.js';
 import { startBlock } from '../utils/machineProcess.js';
+import { toolRuns } from '../utils/toolProfile.js';
 import { startBlockText } from './PumpFlowCalibration/manual/runShot.js';
-import KeepPageOpen from './KeepPageOpen.jsx';
-import LogPanel from './PumpFlowCalibration/LogPanel.jsx';
-import { useToolRun } from './useToolRun.js';
+import { coolingResultText } from './coolingResultText.js';
 
-const live = computed(() => ({
-  connected: machine.value.connected,
-  temperature: machine.value.status.currentTemperature,
-  // A run does not start while the socket is down or another process runs.
-  blocked: startBlock(machine.value),
-}));
+// A start shows in the machine's reports within a second; it refuses one without an answer.
+const START_SHOWS_MS = 5000;
 
-// Flushes cold water through the boiler and out of the steam wand until the boiler reads the target (#304), so that a
-// hot machine can be brought down quickly, for example before a PID autotune that needs it below 50 °C.
+const live = computed(() => {
+  const { connected, status } = machine.value;
+  const guard = status.brewGuard;
+  const toCold = guard?.coolingGoal === COLD_C;
+  return {
+    connected,
+    temperature: status.currentTemperature,
+    tankLow: status.tankLevelOK === false,
+    running: toCold && guard.cooling === 'running',
+    result: toCold ? guard.result : 'none',
+    blocked: startBlock(machine.value),
+  };
+});
+
+// Cold water through the boiler and out of the steam wand until it reads COLD_C (#304), for example before a PID autotune,
+// which needs it below 50 °C. The machine runs it and ends it in Standby, with or without this page (#689): the card
+// starts it, shows it and stops it.
 export default function BoilerCooling() {
   const { t } = useLingui();
-  const target = COOLING_TARGET_C;
-  const minutes = COOLING_MAX_S / 60;
-  const { running, busy, logs, start, stop } = useToolRun();
+  const apiService = useContext(ApiServiceContext);
+  const { connected, temperature, tankLow, running, result, blocked } = live.value;
+  const [start, setStart] = useState('none'); // 'sent' until the run shows, 'ignored' when it did not
 
-  const { connected, temperature, blocked } = live.value;
-  const alreadyCool = temperature > 0 && temperature <= target;
+  useEffect(() => {
+    // A run can also end before the page has seen it run.
+    if (running || result !== 'none') setStart('none');
+  }, [running, result]);
+  useEffect(() => {
+    if (start !== 'sent') return undefined;
+    const timer = setTimeout(
+      () => setStart(now => (now === 'sent' ? 'ignored' : now)),
+      START_SHOWS_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [start]);
 
-  const startCooling = () => {
-    let cooled = 0;
-    let reached = false;
-    return start(coolingProfile(), {
-      onStatus: m => {
-        if (!Object.prototype.hasOwnProperty.call(m, 'ct')) return;
-        cooled = countCooledReadings(cooled, Number(m.ct), target);
-        if (cooled >= COOLED_READINGS && !reached) {
-          reached = true;
-          stop();
-        }
-      },
-      onEnd: ({ stopped, leftToOther }, log) => {
-        if (leftToOther) {
-          // Not in Standby, and the run may have ended early for that process.
-          if (reached) log(t`Cooled to ${target} °C.`, 'ok');
-        } else if (reached) log(t`Cooled to ${target} °C. The machine is in Standby.`, 'ok');
-        else if (stopped) log(t`Stopped. The machine is in Standby.`, 'warn');
-        else
-          log(t`Not cool yet after ${minutes} minutes; refill the tank and start again.`, 'warn');
-      },
-    });
+  // The socket can be closed already while the app still counts as connected.
+  const send = message => {
+    try {
+      apiService.send(message);
+      return true;
+    } catch {
+      return false;
+    }
   };
+  const startCooling = () => {
+    setStart(send({ tp: 'req:cool:cold' }) ? 'sent' : 'ignored');
+  };
+  const stop = () => send({ tp: 'req:process:deactivate' }); // not sent: the button stays
+
+  const starting = start === 'sent';
+  const alreadyCool = temperature > 0 && temperature <= COLD_C;
+  let blockText = startBlockText(blocked);
+  if (!blockText && tankLow) blockText = t`Fill the tank to cool the boiler.`;
+  let note = null;
+  if (!starting && !running) {
+    note = start === 'ignored' ? t`The machine did not start the run.` : coolingResultText(result);
+  }
 
   return (
     <div className='space-y-3 p-4'>
@@ -67,24 +81,27 @@ export default function BoilerCooling() {
           {connected && Number.isFinite(temperature) ? `${temperature.toFixed(1)} °C` : '—'}
         </div>
         {running ? (
-          <button type='button' className='btn btn-error' onClick={stop}>
+          <button type='button' className='btn btn-error' disabled={!connected} onClick={stop}>
             <Trans>Stop</Trans>
           </button>
         ) : (
           <button
             type='button'
             className='btn btn-primary'
-            disabled={busy || !!blocked || alreadyCool}
-            title={startBlockText(blocked) ?? undefined}
+            disabled={starting || toolRuns.value > 0 || !!blockText || alreadyCool}
+            title={blockText ?? undefined}
             onClick={startCooling}
           >
             <Trans>Start cooling</Trans>
           </button>
         )}
       </div>
-      {!running && blocked && <p className='text-warning text-sm'>{startBlockText(blocked)}</p>}
-      {running && <KeepPageOpen />}
-      {logs.length > 0 && <LogPanel logs={logs} />}
+      {!running && !starting && blockText && <p className='text-warning text-sm'>{blockText}</p>}
+      {note && (
+        <p className='text-sm font-medium' role='status'>
+          {note}
+        </p>
+      )}
     </div>
   );
 }

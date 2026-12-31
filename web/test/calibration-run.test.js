@@ -1,11 +1,11 @@
-// The run sequence the Bluetooth-scale and kitchen-scale calibrations and Cool the boiler share (runShot.js), against a
+// The run sequence the Bluetooth-scale and kitchen-scale calibrations and Tube fill share (runShot.js), against a
 // fake socket: it must not start, stop or put in Standby a process that is not its own, and its clean-up must run to
 // the end.
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import test, { beforeEach } from 'node:test';
 import { signal } from '@preact/signals';
-import { coolingProfile } from '../src/utils/boilerCooling.js';
+import { setupProfile } from '../src/utils/manualPumpCalibration.js';
 import { previousProfile, toolRuns } from '../src/utils/toolProfile.js';
 
 // runShot's Vite-only imports (Lingui macros, the app's socket state) are stubbed for plain Node, and its waits shortened.
@@ -60,7 +60,7 @@ const { profileToRestore, startCalibrationShot } = await import(
 );
 
 const MODE_STANDBY = 0;
-const profile = coolingProfile();
+const profile = setupProfile(1);
 const own = { a: 1, l: profile.phases[0].name };
 const shot = { a: 1, s: 'infusion', l: 'Preinfusion' };
 
@@ -386,7 +386,7 @@ test('a profile that could not be put back stays remembered, and the next run pu
 test("the profile to put back is never one of the tools' own", () => {
   assert.equal(profileToRestore('daily', 'espresso'), 'daily');
   assert.equal(profileToRestore('pump-flow-calibration', 'espresso'), 'espresso');
-  assert.equal(profileToRestore('boiler-cooling', null), null);
+  assert.equal(profileToRestore('tube-fill', null), null);
   assert.equal(profileToRestore(undefined, 'pump-flow-calibration'), null);
 });
 

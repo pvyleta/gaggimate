@@ -472,7 +472,7 @@ class Gallery:
         """The web UI's pump tools: each runs a profile of its own (web/src/utils/toolProfile.js)."""
         before = self.m.status()["profile_id"]
         for tool, utility, name in (("pump-flow-calibration-run", False, "tool-calibration"),
-                                    ("tube-fill", True, "tool-tube-fill"), ("boiler-cooling", True, "tool-cooling")):
+                                    ("tube-fill", True, "tool-tube-fill")):
             self.home()
             self.request("req:profiles:save", {"profile": {
                 "id": tool, "label": tool, "type": "pro", "temperature": 20, "utility": utility,
@@ -487,6 +487,12 @@ class Gallery:
             self.rest()
             self.request("req:profiles:select", {"id": before})
             self.request("req:profiles:delete", {"id": tool})
+        self.home()
+        self.m.send({"tp": "req:cool:cold"})  # the Calibration page's, which the module runs
+        self.wait("other.bg.c==2")
+        time.sleep(8)
+        self.snap("tool-cooling")
+        self.rest()
 
     def hot_brew_screen(self):
         self.home()

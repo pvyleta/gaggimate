@@ -1207,22 +1207,22 @@ msgid "Cool the boiler"
 msgstr "Arrefecer a caldeira"
 
 #: src/components/BoilerCooling.jsx
-msgid "Cooled to {target} °C."
-msgstr "Arrefecida a {target} °C."
+#~ msgid "Cooled to {target} °C."
+#~ msgstr "Arrefecida a {target} °C."
 
 #: src/components/BoilerCooling.jsx
-msgid "Cooled to {target} °C. The machine is in Standby."
-msgstr "Arrefecida a {target} °C. A máquina está em Standby."
+#~ msgid "Cooled to {target} °C. The machine is in Standby."
+#~ msgstr "Arrefecida a {target} °C. A máquina está em Standby."
 
-#: src/pages/Home/BoilerNotice.jsx
+#: src/components/coolingResultText.js
 msgid "Cooled. Close the wand."
 msgstr ""
 
-#: src/pages/Home/BoilerNotice.jsx
+#: src/components/coolingResultText.js
 msgid "Cooling stopped, tank low. Close the wand."
 msgstr ""
 
-#: src/pages/Home/BoilerNotice.jsx
+#: src/components/coolingResultText.js
 msgid "Cooling stopped. Close the wand."
 msgstr ""
 
@@ -2198,6 +2198,7 @@ msgstr "Campos"
 msgid "File export failed."
 msgstr "Falha na exportação do arquivo."
 
+#: src/components/BoilerCooling.jsx
 #: src/pages/Home/BoilerNotice.jsx
 msgid "Fill the tank to cool the boiler."
 msgstr ""
@@ -3577,10 +3578,10 @@ msgid "Not connected to Wi-Fi"
 msgstr "Não conectado ao Wi-Fi"
 
 #: src/components/BoilerCooling.jsx
-msgid "Not cool yet after {minutes} minutes; refill the tank and start again."
-msgstr "Ainda não arrefeceu após {minutes} minutos; encha o depósito e comece de novo."
+#~ msgid "Not cool yet after {minutes} minutes; refill the tank and start again."
+#~ msgstr "Ainda não arrefeceu após {minutes} minutos; encha o depósito e comece de novo."
 
-#: src/pages/Home/BoilerNotice.jsx
+#: src/components/coolingResultText.js
 msgid "Not cool yet. Check the tank and start again."
 msgstr ""
 
@@ -5775,7 +5776,7 @@ msgstr "Parar replay e restaurar gráfico"
 msgid "Stop when"
 msgstr "Parar quando"
 
-#: src/pages/Home/BoilerNotice.jsx
+#: src/components/coolingResultText.js
 msgid "Stopped, not cooling. Check the wand and the tank."
 msgstr ""
 
@@ -5787,7 +5788,6 @@ msgstr "Parada: manual"
 msgid "Stopped: Safety timeout"
 msgstr "Parada: tempo limite de segurança"
 
-#: src/components/BoilerCooling.jsx
 #: src/components/TubeFill.jsx
 msgid "Stopped. The machine is in Standby."
 msgstr "Parado. A máquina está em Standby."
@@ -6236,6 +6236,7 @@ msgstr "O aquecedor funciona em potência máxima por até 10 segundos. O teste 
 msgid "The latest update needs a newer version of the app. Install that first."
 msgstr "A atualização mais recente precisa de uma versão mais nova do app. Instale-a primeiro."
 
+#: src/components/BoilerCooling.jsx
 #: src/components/PumpFlowCalibration/manual/runShot.js
 msgid "The machine did not start the run."
 msgstr "A máquina não iniciou a execução."

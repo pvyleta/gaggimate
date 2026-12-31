@@ -1227,6 +1227,10 @@ void Controller::startProcessLocked(std::unique_ptr<Process> process, std::vecto
     if (isActiveLocked() || !isReady()) {
         return;
     }
+#ifdef GM_BREW_GUARD
+    if (standbyAfterCooling)
+        return;
+#endif
     processCompleted = false;
 #ifdef GM_BREW_GUARD
     cooling.stopped(millis());
@@ -1585,28 +1589,74 @@ Controller::BrewGuardStatus Controller::getBrewGuard() const {
     status.cooling = coolingStateLocked();
     status.coolingSecondsLeft = cooling.secondsLeft(now);
     status.coolingResult = static_cast<uint8_t>(cooling.lastResult(now));
+    status.coolingGoal = cooling.goalTemp();
     return status;
 }
 
-void Controller::startCooling() {
+// Not from Steam: on the way to Brew the pump fills the boiler first.
+bool Controller::canCoolToColdLocked() const {
+    return mode != MODE_STEAM && !isActiveLocked() && !systemInfo.capabilities.dualBoiler && !isTankLow() &&
+           currentTemp > brew_guard::COLD_C;
+}
+
+void Controller::startCooling(bool toCold) {
     if (!loaded || !comms.isConnected() || !isReady())
         return;
+    bool leftOtherMode = false;
+    if (toCold) {
+        {
+            std::lock_guard<std::recursive_mutex> guard(processMutex);
+            if (!canCoolToColdLocked())
+                return;
+        }
+        if (mode != MODE_BREW) {
+            setMode(MODE_BREW); // not under the lock: it calls the plugins
+            leftOtherMode = true;
+        }
+    }
+    if (!startCoolingProcess(toCold)) {
+        // Refused in between: Brew would heat the boiler. Another process that started meanwhile keeps its mode.
+        if (leftOtherMode) {
+            {
+                std::lock_guard<std::recursive_mutex> guard(processMutex);
+                if (!isActiveLocked())
+                    standbyAfterCooling = true;
+            }
+            selectStandbyAfterCooling();
+        }
+        return;
+    }
+    ESP_LOGI(LOG_TAG, "Cooling the boiler from %.1f C through the steam wand", currentTemp);
+}
+
+// Brew would heat the boiler again. A mode picked meanwhile stays. The flag falls last: until then startProcessLocked()
+// refuses, so that no flush runs on into Standby.
+void Controller::selectStandbyAfterCooling() {
+    if (!standbyAfterCooling)
+        return;
+    if (mode == MODE_BREW)
+        setMode(MODE_STANDBY);
+    standbyAfterCooling = false;
+}
+
+bool Controller::startCoolingProcess(bool toCold) {
     auto process = std::make_unique<BrewProcess>(COOLING_PROFILE, ProcessTarget::TIME);
     std::vector<const char *> events;
     {
         std::lock_guard<std::recursive_mutex> guard(processMutex);
-        if (coolingStateLocked() != CoolingState::Possible)
-            return;
+        if (mode != MODE_BREW || !(toCold ? canCoolToColdLocked() : coolingStateLocked() == CoolingState::Possible))
+            return false;
         clearLocked(events);
         startProcessLocked(std::move(process), events);
         if (currentProcess == nullptr)
-            return; // an update or an error came in between
-        cooling.start(millis(), currentTemp, profileManager->getSelectedProfile().temperature);
+            return false; // an update or an error came in between
+        cooling.start(millis(), currentTemp, profileManager->getSelectedProfile().temperature, toCold);
+        standbyAfterCooling = toCold;
         events.push_back("controller:brew:start");
     }
-    ESP_LOGI(LOG_TAG, "Cooling the boiler from %.1f C through the steam wand", currentTemp);
     updateControl(); // same immediate send as startProcess()
     dispatchEvents(events);
+    return true;
 }
 
 // True when the running cooling has to end. Every other way it can end goes through deactivateLocked().
@@ -1964,6 +2014,9 @@ void Controller::deactivate() {
 
 // Runs for every ended process, stopped by hand or finished on its own: stop command, tare, then relax once they are ACKed.
 void Controller::afterDeactivate() {
+#ifdef GM_BREW_GUARD
+    selectStandbyAfterCooling(); // before the next command
+#endif
     updateControl();
     bool shot;
     {
@@ -2375,8 +2428,10 @@ void Controller::onFlush() {
         }
         clearLocked(events);
         startProcessLocked(std::move(flush), events);
-        flushPending = false;
-        events.push_back("controller:brew:start");
+        if (currentProcess != nullptr) { // null: refused
+            flushPending = false;
+            events.push_back("controller:brew:start");
+        }
     }
     updateControl(); // same immediate send as startProcess()
     dispatchEvents(events);

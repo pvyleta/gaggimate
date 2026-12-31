@@ -6,7 +6,6 @@ import {
   processInFrame,
   startBlock,
 } from '../src/utils/machineProcess.js';
-import { coolingProfile } from '../src/utils/boilerCooling.js';
 import { runProfile, setupProfile } from '../src/utils/manualPumpCalibration.js';
 import { CALIBRATION_PROFILE } from '../src/components/PumpFlowCalibration/profile.js';
 
@@ -38,12 +37,7 @@ test('Steam mode and a machine that is not ready have their own reasons', () => 
 });
 
 test("a process is the tool's own only while active in one of its profile's phases", () => {
-  for (const profile of [
-    coolingProfile(),
-    setupProfile(9),
-    runProfile(1, 30),
-    CALIBRATION_PROFILE,
-  ]) {
+  for (const profile of [setupProfile(9), runProfile(1, 30), CALIBRATION_PROFILE]) {
     for (const phase of profile.phases) {
       assert.ok(isOwnProcess({ a: 1, l: phase.name }, profile), phase.name);
       assert.ok(!isOwnProcess({ a: 0, l: phase.name }, profile), `${phase.name} ended`);

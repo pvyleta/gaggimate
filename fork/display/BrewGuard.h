@@ -15,6 +15,9 @@
 // last TAPER_C the flow falls in step with the distance, and the pump stops as soon as the fall that is still to come ends at the
 // target.
 //
+// The web UI's Calibration page cools further, to COLD_C (#689): full flow to the end, no forecast, and then Standby
+// (Controller::startCooling()), since Brew would heat the boiler again.
+//
 // All temperatures are the shown ones, with the Temperature Offset taken off. This is not one of the controller's safety
 // stops and changes none of them. Pure, no Arduino: test/fork/test_brew_guard.
 namespace brew_guard {
@@ -39,6 +42,8 @@ constexpr float FORECAST_S = 8.0f;           // without water the reading falls 
                                              // three logged coolings (BENCH 2026-12-25 and 26, #499)
 constexpr float FORECAST_MAX_C = 5.0f;       // but no more than this, or than brewLimit() leaves: it never
                                              // ends where cooling is still offered
+constexpr float COLD_C = 48.0f;              // a PID autotune needs a boiler below 50 C. Without water the reading fell on by
+                                             // about 4 C (BENCH 2026-12-31, #689), and in the last 40 s with it by about 9 C
 constexpr uint32_t COOLED_FOR_MS = 500;      // there for this long, so that one low reading does not end it
 constexpr uint32_t RESULT_SHOWN_MS = 120000UL; // how long the UIs show how the cooling ended
 
@@ -172,12 +177,14 @@ class FallEstimate {
 // One run of cold water through the boiler.
 class Cooling {
   public:
-    void start(uint32_t nowMs, float shown, float target) {
+    // `toCold`: down to COLD_C, whatever the target.
+    void start(uint32_t nowMs, float shown, float target, bool toCold = false) {
         running = true;
         result = Result::None;
         startMs = markMs = nowMs;
         mark = shown;
-        goal = target;
+        cold = toCold;
+        goal = toCold ? COLD_C : target;
         belowSince = 0;
         below = false;
         fell = false;
@@ -209,19 +216,21 @@ class Cooling {
         // The last degrees go slowly when the metal still gives off its heat from steaming: cool enough for a shot is cooled.
         // A reading that never fell means no water, however low it is.
         if (nowMs - markMs >= STALL_MS)
-            return finish(nowMs, fell && shown > 0.0f && !tooHot(shown, goal) ? Result::Cooled : Result::Stalled);
+            return finish(nowMs, fell && !cold && shown > 0.0f && !tooHot(shown, goal) ? Result::Cooled : Result::Stalled);
         if (nowMs - startMs >= COOLING_MAX_S * 1000UL)
             return finish(nowMs, Result::TimedOut);
         return Result::None;
     }
 
     // How much further the reading falls when the water stops now, C.
-    float fallToCome() const { return std::fmin(std::fmin(FORECAST_MAX_C, brewLimit(goal) - goal), FORECAST_S * fall.rate()); }
+    float fallToCome() const {
+        return cold ? 0.0f : std::fmin(std::fmin(FORECAST_MAX_C, brewLimit(goal) - goal), FORECAST_S * fall.rate());
+    }
 
     // The most water to give now, ml/s; 0 for no limit but the pressure. A missing reading gets the least.
     float flowLimit(float shown) const {
         const float above = shown - goal;
-        if (above >= TAPER_C)
+        if (cold || above >= TAPER_C)
             return 0.0f;
         const float flow = std::ceil(TAPER_FULL_ML_S * above / TAPER_C / TAPER_STEP_ML_S) * TAPER_STEP_ML_S;
         return std::fmax(TAPER_MIN_ML_S, flow);
@@ -240,6 +249,7 @@ class Cooling {
     }
 
     bool isRunning() const { return running; }
+    float goalTemp() const { return goal; } // of the running or the last one, C; 0 before the first
     Result lastResult(uint32_t nowMs) const { return nowMs - endMs < RESULT_SHOWN_MS ? result : Result::None; }
 
     // Seconds until the water stops, at most what is left of COOLING_MAX_S; -1 while unknown or not running.
@@ -264,6 +274,7 @@ class Cooling {
     Result result = Result::None;
     uint32_t startMs = 0, markMs = 0, belowSince = 0, endMs = 0;
     float mark = 0.0f, goal = 0.0f;
+    bool cold = false;
     bool below = false;
     bool fell = false; // by STALL_C at least once
     FallEstimate fall{500};
