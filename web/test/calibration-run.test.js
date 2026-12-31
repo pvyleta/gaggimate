@@ -1,14 +1,12 @@
-// The run sequence the Bluetooth-scale and kitchen-scale calibrations and Tube
-// fill share (runShot.js), against a fake socket: it must not start, stop or
-// put in Standby a process that is not its own, and its clean-up must run to
+// The run sequence the Bluetooth-scale and kitchen-scale calibrations and Tube fill share (runShot.js), against a
+// fake socket: it must not start, stop or put in Standby a process that is not its own, and its clean-up must run to
 // the end.
-import {signal} from '@preact/signals';
 import assert from 'node:assert/strict';
-import {registerHooks} from 'node:module';
-import test, {beforeEach} from 'node:test';
-
-import {setupProfile} from '../src/utils/manualPumpCalibration.js';
-import {previousProfile, toolRuns} from '../src/utils/toolProfile.js';
+import { registerHooks } from 'node:module';
+import test, { beforeEach } from 'node:test';
+import { signal } from '@preact/signals';
+import { setupProfile } from '../src/utils/manualPumpCalibration.js';
+import { previousProfile, toolRuns } from '../src/utils/toolProfile.js';
 
 // runShot's Vite-only imports (Lingui macros, the app's socket state) are stubbed for plain Node, and its waits shortened.
 const stubs = {

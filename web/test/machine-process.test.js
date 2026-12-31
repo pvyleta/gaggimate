@@ -1,16 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-
 import {
-    CALIBRATION_PROFILE
-} from '../src/components/PumpFlowCalibration/profile.js';
-import {
-    isOwnProcess,
-    processInFrame,
-    START_BLOCK,
-    startBlock,
+  START_BLOCK,
+  isOwnProcess,
+  processInFrame,
+  startBlock,
 } from '../src/utils/machineProcess.js';
-import {runProfile, setupProfile} from '../src/utils/manualPumpCalibration.js';
+import { runProfile, setupProfile } from '../src/utils/manualPumpCalibration.js';
+import { CALIBRATION_PROFILE } from '../src/components/PumpFlowCalibration/profile.js';
 
 const state = (connected, process) => ({ connected, status: { process } });
 
@@ -39,30 +36,21 @@ test('Steam mode and a machine that is not ready have their own reasons', () => 
   }
 });
 
-test(
-    "a process is the tool's own only while active in one of its profile's phases",
-    () => {
-        for (const profile of [setupProfile(9),
-                               runProfile(1, 30),
-                               CALIBRATION_PROFILE,
-        ]) {
-            for (const phase of profile.phases) {
-                assert.ok(isOwnProcess({a : 1, l : phase.name}, profile),
-                          phase.name);
-                assert.ok(!isOwnProcess({a : 0, l : phase.name}, profile),
-                          `${phase.name} ended`);
-            }
-            assert.ok(!isOwnProcess({a : 1, l : 'Brew'}, profile));
-            assert.ok(!isOwnProcess({a : 1}, profile),
-                      'a steam or water process has no phase name');
-            assert.ok(!isOwnProcess(null, profile));
-        }
-        assert.ok(
-            !isOwnProcess({a : 1, l : setupProfile(1).phases[0].name},
-                          setupProfile(9)),
-            'a run at another pressure is not this one',
-        );
-    });
+test("a process is the tool's own only while active in one of its profile's phases", () => {
+  for (const profile of [setupProfile(9), runProfile(1, 30), CALIBRATION_PROFILE]) {
+    for (const phase of profile.phases) {
+      assert.ok(isOwnProcess({ a: 1, l: phase.name }, profile), phase.name);
+      assert.ok(!isOwnProcess({ a: 0, l: phase.name }, profile), `${phase.name} ended`);
+    }
+    assert.ok(!isOwnProcess({ a: 1, l: 'Brew' }, profile));
+    assert.ok(!isOwnProcess({ a: 1 }, profile), 'a steam or water process has no phase name');
+    assert.ok(!isOwnProcess(null, profile));
+  }
+  assert.ok(
+    !isOwnProcess({ a: 1, l: setupProfile(1).phases[0].name }, setupProfile(9)),
+    'a run at another pressure is not this one',
+  );
+});
 
 test('a frame says own, other, idle, or nothing about the process', () => {
   const profile = runProfile(9, 60);

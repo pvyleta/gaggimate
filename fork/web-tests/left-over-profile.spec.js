@@ -1,5 +1,5 @@
-import {expect, MODE, test} from './machine.js';
-import {started} from './pump-tool.js';
+import { test, expect, MODE } from './machine.js';
+import { started } from './pump-tool.js';
 
 const TOOL_PROFILE = 'tube-fill';
 // Longer than the page waits before it calls the profile left over.
@@ -12,17 +12,17 @@ const putBack = (page, label) =>
   page.getByRole('button', { name: `Go to Standby and select ${label}` });
 
 async function startTubeFill(page, machine) {
-    await page.clock.install();
-    await page.goto('/settings/calibration');
-    await page.getByRole('button', {name : 'Start tube fill'}).click();
-    await started(machine);
+  await page.clock.install();
+  await page.goto('/settings/calibration');
+  await page.getByRole('button', { name: 'Start tube fill' }).click();
+  await started(machine);
 }
 
 // The page dies during the run and is opened again.
 async function cutOff(page, machine) {
-    await startTubeFill(page, machine);
-    await page.goto('/profiles');
-    await expect(page.getByText('Nine bar').first()).toBeVisible();
+  await startTubeFill(page, machine);
+  await page.goto('/profiles');
+  await expect(page.getByText('Nine bar').first()).toBeVisible();
 }
 
 // The page starts its wait at the first report it gets, so one jump of the clock may come too early.
@@ -85,19 +85,20 @@ test('offers another profile when the machine refuses the one it named', async (
   expect(machine.status.puid).toBe('nine-bar');
 });
 
-test('says so when there is no other profile', async ({page, machine}) => {
-    machine.profiles = [ {
-        ...machine.profiles[0],
-        id : TOOL_PROFILE,
-        label : 'Tube fill',
-        utility : true
-    } ];
-    machine.status.puid = TOOL_PROFILE;
-    await page.clock.install();
-    await page.goto('/profiles');
-    await appears(page, banner(page).getByText(
-                            'There is no other profile to brew with.'));
-    await expect(banner(page).getByRole('button')).toHaveCount(0);
+test('says so when there is no other profile', async ({ page, machine }) => {
+  machine.profiles = [
+    {
+      ...machine.profiles[0],
+      id: TOOL_PROFILE,
+      label: 'Tube fill',
+      utility: true,
+    },
+  ];
+  machine.status.puid = TOOL_PROFILE;
+  await page.clock.install();
+  await page.goto('/profiles');
+  await appears(page, banner(page).getByText('There is no other profile to brew with.'));
+  await expect(banner(page).getByRole('button')).toHaveCount(0);
 });
 
 test('does not show during a run of this page', async ({ page, machine }) => {

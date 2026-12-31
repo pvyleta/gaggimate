@@ -1598,32 +1598,45 @@ bool Controller::canCoolToColdLocked() const {
 void Controller::startCooling(bool toCold) {
     if (!loaded || !comms.isConnected() || !isReady())
         return;
+    bool leftOtherMode = false;
     if (toCold) {
         {
             std::lock_guard<std::recursive_mutex> guard(processMutex);
             if (!canCoolToColdLocked())
                 return;
         }
-        if (mode != MODE_BREW)
+        if (mode != MODE_BREW) {
             setMode(MODE_BREW); // not under the lock: it calls the plugins
+            leftOtherMode = true;
+        }
     }
+    if (!startCoolingProcess(toCold)) {
+        // Refused in between: Brew would heat the boiler. Another process that started meanwhile keeps its mode.
+        if (leftOtherMode && mode == MODE_BREW && !isActive())
+            setMode(MODE_STANDBY);
+        return;
+    }
+    ESP_LOGI(LOG_TAG, "Cooling the boiler from %.1f C through the steam wand", currentTemp);
+}
+
+bool Controller::startCoolingProcess(bool toCold) {
     auto process = std::make_unique<BrewProcess>(COOLING_PROFILE, ProcessTarget::TIME);
     std::vector<const char *> events;
     {
         std::lock_guard<std::recursive_mutex> guard(processMutex);
         if (mode != MODE_BREW || !(toCold ? canCoolToColdLocked() : coolingStateLocked() == CoolingState::Possible))
-            return;
+            return false;
         clearLocked(events);
         startProcessLocked(std::move(process), events);
         if (currentProcess == nullptr)
-            return; // an update or an error came in between
+            return false; // an update or an error came in between
         cooling.start(millis(), currentTemp, profileManager->getSelectedProfile().temperature, toCold);
         standbyAfterCooling = toCold;
         events.push_back("controller:brew:start");
     }
-    ESP_LOGI(LOG_TAG, "Cooling the boiler from %.1f C through the steam wand", currentTemp);
     updateControl(); // same immediate send as startProcess()
     dispatchEvents(events);
+    return true;
 }
 
 // True when the running cooling has to end. Every other way it can end goes through deactivateLocked().

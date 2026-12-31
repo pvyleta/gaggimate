@@ -41,9 +41,8 @@ export function startBlockText(block) {
   return null;
 }
 
-// Why the module ignored a start, where its status says: it refuses a run
-// without a reply. The brew limit holds only a run that opens the valve (tube
-// fill); the calibrations draw nothing through the group.
+// Why the module ignored a start, where its status says: it refuses a run without a reply. The brew limit holds only a
+// run that opens the valve (tube fill); the calibrations draw nothing through the group.
 export function notStartedText(brewGuard, profile) {
   if (brewGuard?.hold === 'warm-up')
     return t`The machine refused the run: the boost warm-up holds runs until the boiler is down at its target.`;
@@ -69,49 +68,37 @@ export function profileToRestore(selected, earlier = null) {
 }
 
 /**
- * Runs one calibration profile on the machine, for the Bluetooth-scale and
- * kitchen-scale calibrations and Tube fill: save and select the profile, brew
- * mode, start, wait for the end; then Standby, put the previous profile back
- * and delete the calibration profile, so that the machine is not left on it.
- * All of that needs this page: if it is closed during the run, the module does
- * the clean-up a minute after its end, and LeftOverProfileBanner offers it
- * before that.
+ * Runs one calibration profile on the machine, for the Bluetooth-scale and kitchen-scale calibrations and Tube
+ * fill: save and select the profile, brew mode, start, wait for the end; then Standby, put the previous profile back
+ * and delete the calibration profile, so that the machine is not left on it. All of that needs this page: if it is closed
+ * during the run, the module does the clean-up a minute after its end, and LeftOverProfileBanner offers it before that.
  *
- * It never takes over another process: it does not start while the module
- * reports one active or while the socket is down, and it checks again before it
- * changes the mode and before it starts the process. The module starts whatever
- * its mode and selected profile say, so the start also needs Brew mode and this
- * run's profile reported. A process the module reports that is not this run's
- * (by its phase name) ends the run's wait, and is then neither stopped nor put
- * in Standby.
+ * It never takes over another process: it does not start while the module reports one active or while the socket is
+ * down, and it checks again before it changes the mode and before it starts the process. The module starts whatever its
+ * mode and selected profile say, so the start also needs Brew mode and this run's profile reported. A process the
+ * module reports that is not this run's (by its phase name) ends the run's wait, and is then neither stopped nor put in
+ * Standby.
  *
- * With the connection down, a requested stop and the clean-up wait for it,
- * however long that takes. The module's first report then decides what is still
- * to do: only this run's own process is stopped, and a mode or profile that
- * somebody chose at the machine in the meantime stays.
+ * With the connection down, a requested stop and the clean-up wait for it, however long that takes. The module's first
+ * report then decides what is still to do: only this run's own process is stopped, and a mode or profile that somebody
+ * chose at the machine in the meantime stays.
  *
- * Options: `profile` to run; `prepare()`, awaited before anything on the
- * machine changes, whose error refuses the run; `record` to fetch the shot log;
- * `log(message, tone)` for the user; `onStep(step)`, called as the run reaches
- * 'save', 'select', 'brew', 'snapshot' (recorded runs), 'start', 'download'
- * (recorded runs), then in its clean-up 'standby' or 'left-to-other' (brew mode
- * was set: Standby is sent, or held back for another process), 'restore' and
- * 'delete', again for each time a lost connection makes the clean-up start
- * over; `keepShotAfterOther`, for a scale that weighs during the shot, so that
- * water another process pumps later does not change the weight;
- * `fallbackProfileId`, see profileToRestore(); `fromSteam` to start in Steam
- * mode too, which the run then leaves by way of Standby.
+ * Options: `profile` to run; `prepare()`, awaited before anything on the machine changes, whose error refuses the run;
+ * `record` to fetch the shot log; `log(message, tone)` for the user; `onStep(step)`, called as the run reaches 'save',
+ * 'select', 'brew', 'snapshot' (recorded runs), 'start', 'download' (recorded runs), then in its clean-up 'standby' or
+ * 'left-to-other' (brew mode was set: Standby is sent, or held back for another process), 'restore' and 'delete', again
+ * for each time a lost connection makes the clean-up start over;
+ * `keepShotAfterOther`, for a scale that weighs during the shot, so that water another process pumps later does not
+ * change the weight; `fallbackProfileId`, see profileToRestore(); `fromSteam` to start in Steam mode too, which the run
+ * then leaves by way of Standby.
  *
- * Returns { stop, done }. stop() ends the run early. done resolves, after the
- * clean-up, to { stopped, shot, leftToOther }. leftToOther is set when another
- * process was reported during the run or at its end: Standby was then not sent,
- * and the machine is still running that process. shot is the parsed shot log
- * when `record` is set and the run was not stopped, and, unless
- * `keepShotAfterOther` is set, no other process followed this run's (that one
- * may have pumped water into the jug); else null. It rejects with an Error
- * whose message is for the user: the run's own error, else the clean-up's: a
- * mode or profile changed at the machine while the connection was down, or the
- * error that cut the clean-up off for the last time.
+ * Returns { stop, done }. stop() ends the run early. done resolves, after the clean-up, to { stopped, shot,
+ * leftToOther }. leftToOther is set when another process was reported during the run or at its end: Standby was then
+ * not sent, and the machine is still running that process. shot is the parsed shot log when `record` is set and the
+ * run was not stopped, and, unless `keepShotAfterOther` is set, no other process followed this run's (that one may
+ * have pumped water into the jug); else null. It rejects with an Error whose message is for the user: the run's own
+ * error, else the clean-up's: a mode or profile changed at the machine while the connection was down, or the error that
+ * cut the clean-up off for the last time.
  */
 export function startCalibrationShot(
   apiService,

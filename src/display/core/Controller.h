@@ -299,6 +299,7 @@ class Controller {
 #ifdef GM_BREW_GUARD
     CoolingState coolingStateLocked() const;
     bool canCoolToColdLocked() const;
+    bool startCoolingProcess(bool toCold);
     std::atomic<bool> standbyAfterCooling{false}; // set while a cooling to cold runs, for however it ends
     bool updateCoolingLocked();
     void rememberBrewAsk();
