@@ -2428,8 +2428,10 @@ void Controller::onFlush() {
         }
         clearLocked(events);
         startProcessLocked(std::move(flush), events);
-        flushPending = false;
-        events.push_back("controller:brew:start");
+        if (currentProcess != nullptr) { // null: refused
+            flushPending = false;
+            events.push_back("controller:brew:start");
+        }
     }
     updateControl(); // same immediate send as startProcess()
     dispatchEvents(events);
