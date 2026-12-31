@@ -53,15 +53,16 @@ class PressureController {
     float getPumpDutyCycleForFlowRate() const;
 
     // virtualScale() starts counting when the puck conductance settles, which comes only once the pressure stops rising.
-    // Against a puck with little resistance the pressure creeps up for most of the shot, and coffee runs into the cup
-    // uncounted. A puck holds only so much water, so the fork also starts the count once more than that has gone into
-    // it (#603). It starts without the allowance for missed drops, which stands for what ran out before a settling.
+    // What it pumped into the puck before that is taken as lost, and weighed coffees came out about 10 g heavier than
+    // the estimate, whatever was pumped before the pressure first passed 0.8 bar (#603). So the fork starts the count
+    // in the first update that reaches here, which is the first one above 0.8 bar with water going into the puck. It
+    // starts without the allowance for missed drops, which stands for what ran out before a settling.
     // Returns whether the count starts in this update; virtualScale() then marks the update, as it does for a settling,
     // so that the flow is taken over at once. Defined in this header so that no line of the .cpp moves: the stock
     // build's log lines carry their line numbers.
-    bool startCountIfSaturated() {
-#ifdef GM_WEIGHT_SATURATION_START
-        if (!_puckState[1] && _puckSaturationVolume > _puckSaturatedVolume) {
+    bool startCountAtPressure() {
+#ifdef GM_WEIGHT_COUNT_FROM_PRESSURE
+        if (!_puckState[1]) {
             _puckState[0] = true;
             _puckState[1] = true;
             _puckState[2] = true;

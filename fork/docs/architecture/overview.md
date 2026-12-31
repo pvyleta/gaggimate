@@ -98,8 +98,10 @@ The controller's safety stops run on the BlackPill and do not depend on the modu
 
 The weight a shot shows without a scale is the controller's estimate from the pump's flow (upstream's
 `PressureController::virtualScale()`). Upstream starts counting when the estimated puck conductance settles, which is
-when the pressure stops rising. With `-DGM_WEIGHT_SATURATION_START` (#603) the count also starts once 45 ml has gone into
-the puck at 0.8 bar or more, whichever comes first, so that a shot whose pressure creeps up is counted too.
+when the pressure stops rising, and takes what went into the puck before that as lost. With
+`-DGM_WEIGHT_COUNT_FROM_PRESSURE` (#603) the count starts in the first update at 0.8 bar or more with water going into
+the puck. It fits two weighed shots that fill the group below 0.8 bar; a shot that is above 0.8 bar while the group
+still fills reads too high ([L-T603-2](../lab-notebook/2026-12-31.md)).
 
 The controller logs to the BlackPill's USB-C port (USB CDC) and, in builds with `GM_REMOTE_LOG`, also over J1 to the module
 ([remote-log.md](remote-log.md)). The same port takes the serial command `S` (a status dump).
